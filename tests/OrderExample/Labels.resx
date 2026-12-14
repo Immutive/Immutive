@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Delivery" xml:space="preserve"><value>Delivery</value></data>
+  <data name="Fee" xml:space="preserve"><value>Shipping fee</value></data>
+</root>
