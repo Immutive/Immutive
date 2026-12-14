@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using StructuralView;
+using Immutive.StructuralView;
 
 CheckPartialEnumeration();
 CheckFailure();

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>左右比較行の表示順序を決める優先側。</summary>
 internal enum ComparisonRowOrder

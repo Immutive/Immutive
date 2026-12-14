@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 
 
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>Immutable per-operation configuration. Comparers and delegates supplied by
 /// callers must themselves be stable and thread-safe.</summary>

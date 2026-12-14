@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Compiled into both the runtime and the Roslyn generator. Names are CLR
 // metadata names, never C# aliases. Keep this registry independent of target
@@ -6,7 +6,7 @@ namespace StructuralView.Engine;
 internal static class KnownScalarTypes
 {
     internal static bool IsReportValueDefinition(string? metadataName)
-        => metadataName == "StructuralView.StructureReportValue`1";
+        => metadataName == "Immutive.StructuralView.StructureReportValue`1";
 
     internal static bool Contains(string? metadataName) => metadataName is
         "System.Boolean" or "System.Char" or "System.String" or

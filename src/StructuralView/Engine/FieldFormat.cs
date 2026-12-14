@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>繰り返しの位置に依存しない、論理項目ごとの表示書式です。</summary>
 internal sealed class FieldFormat

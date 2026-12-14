@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>カタログの定義と照合し、複数の入力に再利用できる項目の選択です。</summary>
 /// <typeparam name="TSource">入力ルートの宣言型。</typeparam>

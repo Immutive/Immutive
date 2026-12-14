@@ -1,7 +1,7 @@
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>表示する項目の配置です。</summary>
 public enum StructureLayout

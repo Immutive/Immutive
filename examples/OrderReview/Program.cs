@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Net;
 using OrderExample;
-using StructuralView;
+using Immutive.StructuralView;
 
 var before = OrderCase.Before();
 var after = OrderCase.After();

@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal enum EqualityPolicyKind { Default, OrdinalString, OrdinalIgnoreCaseString, Explicit, Instance }
 

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>公開 Builder から型付きのビューと項目プロパティを生成します。</summary>
 /// <remarks>

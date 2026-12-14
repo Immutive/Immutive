@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Index the actual visible hierarchy of each side, not the original
 // inspection path or the order of aligned comparison rows. No presentation

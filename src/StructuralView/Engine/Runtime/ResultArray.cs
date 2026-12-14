@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Immutable;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>要素の順序と内容で比較する、読み取り専用の検査結果配列です。</summary>
 /// <typeparam name="T">要素の型。</typeparam>

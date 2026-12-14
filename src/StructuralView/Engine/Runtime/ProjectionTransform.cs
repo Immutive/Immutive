@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>元スナップショットと比較結果を再利用する投影操作。</summary>
 internal static class ProjectionTransform

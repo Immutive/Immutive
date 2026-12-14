@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using OrderExample;
-using StructuralView;
+using Immutive.StructuralView;
 
 CheckOrders();
 CheckScopes();

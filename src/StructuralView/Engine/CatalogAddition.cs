@@ -1,7 +1,7 @@
 using System.Globalization;
-using StructuralView.Engine.Generated;
+using Immutive.StructuralView.Engine.Generated;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Only the catalog being built binds these members. Domain plans and previously
 // bound schemas never acquire additions. A member has one definition, but its

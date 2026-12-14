@@ -1,6 +1,6 @@
 using System.Runtime.ExceptionServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Object members already have a shared layout. A row can use the same column
 // slots as Read and Compare without a pair of per-row closures and page tables.

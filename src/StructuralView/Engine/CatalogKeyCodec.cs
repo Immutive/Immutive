@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>キーを保存するためのデータです。照合には入力のキー比較規則を使います。</summary>
 /// <param name="CodecId">キーの符号化方式の識別子。</param>

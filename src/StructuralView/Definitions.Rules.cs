@@ -1,7 +1,7 @@
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 // A rule names a logical definition path, never a concrete row key or input.
 // Typed binders only configure the existing catalog and presentation engine.

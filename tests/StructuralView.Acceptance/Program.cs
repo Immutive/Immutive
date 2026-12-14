@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Reflection;
-using StructuralView;
+using Immutive.StructuralView;
 
 // ライブラリの公開 API だけを使う、依存パッケージ不要の受入テスト。
 // 表示形式の細部ではなく、注文を読み、選び、比較する意味を検証する。
@@ -403,6 +403,7 @@ Run("公開型と公開署名に内部エンジンを露出しない", () =>
     Assert(exported.Length > 0, "公開 API が存在すること。");
     foreach (var type in exported)
     {
+        Assert(type.Namespace == "Immutive.StructuralView", $"想定外の公開名前空間です。{type}");
         CheckPublicType(type);
         foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             foreach (var parameter in constructor.GetParameters()) CheckPublicType(parameter.ParameterType);
@@ -464,7 +465,7 @@ static void Throws<TException>(Action action) where TException : Exception
 
 static void CheckPublicType(Type type)
 {
-    Assert(type.Namespace is null || !type.Namespace.StartsWith("StructuralView.Engine", StringComparison.Ordinal),
+    Assert(type.Namespace is null || !type.Namespace.StartsWith("Immutive.StructuralView.Engine", StringComparison.Ordinal),
         $"内部エンジンが公開されています: {type}");
     if (type.HasElementType) CheckPublicType(type.GetElementType()!);
     if (type.IsGenericType)
@@ -503,7 +504,7 @@ sealed record ItemFixture(StructureView<ItemReport> StructureView, StructureRepe
     {
         StructureField<Item, double> price = null!;
         StructureField<Item, double> adjusted = null!;
-        var element = StructuralView.StructureView.Define<Item>(id + "/item", b =>
+        var element = Immutive.StructuralView.StructureView.Define<Item>(id + "/item", b =>
         {
             b.Scalar("Id", x => x.Id);
             price = b.Scalar("Price", x => x.Price);
@@ -511,7 +512,7 @@ sealed record ItemFixture(StructureView<ItemReport> StructureView, StructureRepe
             adjusted = b.Scalar("Adjusted", x => x.Price * x.Factor);
         });
         StructureRepeat<ItemReport, Item> rows = null!;
-        var view = StructuralView.StructureView.Define<ItemReport>(id, b =>
+        var view = Immutive.StructuralView.StructureView.Define<ItemReport>(id, b =>
             rows = b.Repeat("Items", x => x.Items, x => x.Id, element));
         return new(view, rows, price, adjusted);
     }

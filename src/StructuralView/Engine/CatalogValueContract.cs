@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Stable contract identifiers for a declared variant are supplied by
 // the owner of the logical schema; this does not infer semantic equivalence.

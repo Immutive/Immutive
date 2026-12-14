@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime;
 using System.Runtime.InteropServices;
-using StructuralView;
+using Immutive.StructuralView;
 
 const int Size = 512;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;

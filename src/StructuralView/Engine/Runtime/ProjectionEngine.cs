@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Internal normalized rules. Rule binding (attributes and typed/path options)
 // is separate from the tree transformation. No comparison or presentation

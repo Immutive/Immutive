@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Resources;
 using System.Runtime.CompilerServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // 定義時に契約を検査し、表示時に翻訳と書式化を行う。
 internal static class ReflectionPresentation
@@ -24,7 +24,7 @@ internal static class ReflectionPresentation
 
     internal static Func<CultureInfo,string?>? Label(MemberInfo member)
     {
-        if (member.GetCustomAttribute<global::StructuralView.StructureLabelAttribute>(false) is { } current)
+        if (member.GetCustomAttribute<global::Immutive.StructuralView.StructureLabelAttribute>(false) is { } current)
         {
             if (current.Provider is null) return _ => current.Text;
             var method = current.Provider.GetMethod(current.Method!, BindingFlags.Public | BindingFlags.Static,

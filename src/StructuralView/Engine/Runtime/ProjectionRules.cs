@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // 経路ごとに指定された設定だけを上書きし、表示順など他の設定は保つ。
 internal sealed record ProjectionOverride(bool? Ignore = null, int? Order = null,

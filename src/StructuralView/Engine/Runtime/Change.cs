@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>元の比較で検出された差分。表示・投影の変更は差分に含めません。</summary>
 internal abstract record Change

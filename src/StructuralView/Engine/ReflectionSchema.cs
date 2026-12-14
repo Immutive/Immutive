@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>Explicit declared-type reflection backend. It does not use generated inspection
 /// or implicitly expand runtime subtypes. Native AOT and trimming are outside its guarantees.</summary>
@@ -337,7 +337,7 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
         foreach(var candidate in schema.Members)
         {
             var inclusion=Rule(candidate.ValueType,type,candidate.Member,OptionAxis.Inclusion,
-                candidate.Member.IsDefined(typeof(global::StructuralView.StructureIgnoreAttribute),false)?MemberInclusion.Ignore:null);
+                candidate.Member.IsDefined(typeof(global::Immutive.StructuralView.StructureIgnoreAttribute),false)?MemberInclusion.Ignore:null);
             if(inclusion is MemberInclusion.Ignore)continue;
             if(string.IsNullOrWhiteSpace(candidate.Id)||!ids.Add(candidate.Id))
                 throw new InvalidOperationException($"Invalid or duplicate member ID on {type}.");
@@ -358,7 +358,7 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
     private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner)
     {
         var label=ReflectionPresentation.Label(candidate.Member);
-        var order=candidate.Member.GetCustomAttribute<global::StructuralView.StructureOrderAttribute>(false)?.Order ??
+        var order=candidate.Member.GetCustomAttribute<global::Immutive.StructuralView.StructureOrderAttribute>(false)?.Order ??
             candidate.Member.GetCustomAttribute<DisplayAttribute>()?.GetOrder();
         var projectionDefaults=order is null?null:new ProjectionOverride(Order:order);
         return new PathSegment.Member(candidate.Id, candidate.Name, candidate.Member.DeclaringType, label, projectionDefaults, owner);

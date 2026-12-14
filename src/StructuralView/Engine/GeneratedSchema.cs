@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 
-namespace StructuralView.Engine.Generated;
+namespace Immutive.StructuralView.Engine.Generated;
 
 // These types are the runtime contract used by generated code, not reflection
 // discovery APIs. All domain getters and closed generic types are emitted.

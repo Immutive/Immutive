@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Headers, state labels, headings and notes are raw text. Row and list cells
 // contain only escaped data and markup introduced by this writer.

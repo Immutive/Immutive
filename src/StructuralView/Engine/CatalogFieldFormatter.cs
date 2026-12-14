@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Internal typed binding. A field's declared storage/basic type is validated
 // before evaluation; a formatter never decides which field it is formatting.

@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>取得済みの値のツリーをたどり、ルート同士を比較します。</summary>
 internal static partial class StructureNodeExtensions

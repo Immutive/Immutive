@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>論理カタログの名前空間を識別する値です。文字列を序数で比較します。</summary>
 internal sealed record CatalogId

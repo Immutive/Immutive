@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>入力データや表示設定を含まない、保存用の選択とその形式の版です。</summary>
 /// <remarks>版と選択順を保って保存します。読み込んだ内容はカタログで検証してから使います。</remarks>

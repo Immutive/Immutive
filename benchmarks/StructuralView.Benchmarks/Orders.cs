@@ -1,4 +1,4 @@
-using StructuralView;
+using Immutive.StructuralView;
 
 [GenerateStructureView("order")]
 internal sealed record Order(IReadOnlyList<Item> Items);

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Display is evaluated against an existing projection. Formatting callbacks
 // are invoked only by the requested display operation.

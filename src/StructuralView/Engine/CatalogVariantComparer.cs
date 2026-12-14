@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // The storage comparer owns equality of non-value cases, including their tags.
 // Basic values and non-value cases cannot compare equal to one another.

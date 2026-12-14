@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Share the same mutable struct visitor through typed callbacks.
 internal sealed class ValueAdapter<TSink>(TSink sink) : IValueVisitor where TSink : struct, IValueVisitor

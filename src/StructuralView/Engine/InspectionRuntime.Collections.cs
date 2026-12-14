@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Node = StructuralView.Engine.StructureNode;
-using Segment = StructuralView.Engine.PathSegment;
+using Node = Immutive.StructuralView.Engine.StructureNode;
+using Segment = Immutive.StructuralView.Engine.PathSegment;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal static partial class InspectionRuntime
 {

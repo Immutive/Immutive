@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>単一の構造と比較結果をMarkdownとして出力します。</summary>
 internal static class MarkdownRendering

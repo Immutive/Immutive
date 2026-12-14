@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>通知中に参照できる位置。保存するときだけ ToStructurePath を呼びます。</summary>
 internal readonly ref struct VisitPath

@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>実データの位置。表示名と独立し、キーの比較規則を保持します。</summary>
 public sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyList<StructurePathSegment>

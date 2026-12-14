@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>元の左右の検査結果とメモ化された差分を保持する比較結果です。</summary>
 /// <remarks>入力は不変かつ非循環で、未評価の値・比較ポリシーは結果の利用中も安定している必要があります。</remarks>

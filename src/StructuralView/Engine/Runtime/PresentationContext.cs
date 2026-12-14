@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>表示操作で使う数値・日時のカルチャとUIリソースのカルチャ。</summary>
 internal sealed record PresentationContext

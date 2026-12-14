@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal static class InspectionSelector
 {

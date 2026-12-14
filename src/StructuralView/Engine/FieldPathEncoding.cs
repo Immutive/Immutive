@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Linked into the generator so that saved IDs never depend on the compiler host's URI rules.
 internal static class FieldPathEncoding

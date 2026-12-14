@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using static StructuralView.Engine.FieldPathEncoding;
+using static Immutive.StructuralView.Engine.FieldPathEncoding;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Metadata comes from the effective bound plan, not a second evaluator.
 internal enum CatalogKind { Unsupported, Omitted, Scalar, Object, Sequence, KeyedSequence, Map, Set }

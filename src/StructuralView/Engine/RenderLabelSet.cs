@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>出力の見出し・状態・注記をまとめた不変のラベル集合です。既定は英語です。</summary>
 internal sealed record RenderLabelSet

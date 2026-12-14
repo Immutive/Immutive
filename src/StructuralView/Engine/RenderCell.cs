@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Keep the semantic state independent of the formatted text. A user value
 // equal to a localized status label is still an ordinary value.

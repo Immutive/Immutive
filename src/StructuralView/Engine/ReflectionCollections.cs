@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Bind only typed delegates to the existing collection engine. No domain
 // enumeration or getter execution occurs while constructing this plan.
@@ -68,7 +68,7 @@ internal sealed partial class ReflectionPlanBuilder
                 if(rule is null)
                 {
                     var keys=ReflectionDescriptor.Get(element).Members
-                        .Where(x=>x.Member.IsDefined(typeof(global::StructuralView.StructureKeyAttribute),false)).ToArray();
+                        .Where(x=>x.Member.IsDefined(typeof(global::Immutive.StructuralView.StructureKeyAttribute),false)).ToArray();
                     if(keys.Length>1)
                         throw new NotSupportedException("Multiple attribute key components are not implemented yet.");
                     if(keys.Length==1)

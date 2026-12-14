@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Immutive.StructuralView</RootNamespace>
     <Description>型付きのViewを定義し、項目を選択して取得・比較・表示するライブラリ。</Description>
     <PackageId>Immutive.StructuralView</PackageId>
     <IsPackable>true</IsPackable>

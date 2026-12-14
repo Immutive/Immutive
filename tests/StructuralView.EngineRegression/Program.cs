@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using StructuralView.Engine;
+using Immutive.StructuralView.Engine;
 
 var cases = new (string Name, Action Run)[]
 {

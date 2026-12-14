@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Scalar sequences share the same comparison slot contract as flat rows,
 // with one event per matched position and no member alignment.

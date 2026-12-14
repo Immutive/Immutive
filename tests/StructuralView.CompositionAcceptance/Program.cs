@@ -1,4 +1,4 @@
-using StructuralView;
+using Immutive.StructuralView;
 
 var tests = new (string Name, Action Run)[]
 {

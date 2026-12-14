@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal sealed partial class FieldCatalog<TSource>
 {

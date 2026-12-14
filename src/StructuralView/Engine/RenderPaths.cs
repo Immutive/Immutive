@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Resolve each visible segment once on its own side, including synthetic
 // MapEntry children whose origin points to the same physical map value.

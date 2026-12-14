@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Resources;
 using System.Runtime.CompilerServices;
 using OrderExample;
-using StructuralView;
+using Immutive.StructuralView;
 
 var examples = OrderCase.ShippingExamples;
 var styles = examples.Select(row => new StructureStyle

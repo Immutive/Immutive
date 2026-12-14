@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Only declaration metadata may be shared across inputs. Keep the original
 // slots for traversal and calculate the ordinal order only for comparison.

@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // A render-only filter. RelatedChange identifies a structural boundary
 // without reconstructing it from display names or projected depth.

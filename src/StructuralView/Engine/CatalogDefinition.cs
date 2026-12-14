@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Shared declaration metadata. Selection owners and evaluation state stay private.
 internal sealed record CatalogIndex(Func<FieldReference?, bool> ReachesCycle, Func<FieldReference, FieldDefinition?> Find,

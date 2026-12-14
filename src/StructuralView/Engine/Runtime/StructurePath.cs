@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>検査ツリーのルートからの不変な相対パスです。</summary>
 [System.Diagnostics.DebuggerDisplay("{DebuggerText,nq}")]

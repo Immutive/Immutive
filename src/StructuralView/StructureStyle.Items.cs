@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>書式を適用する側です。単一の入力には Both だけを使います。</summary>
 public enum StructureSide

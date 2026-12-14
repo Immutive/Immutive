@@ -1,7 +1,7 @@
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>入力値から独立した項目定義の種類です。</summary>
 public enum StructureFieldKind

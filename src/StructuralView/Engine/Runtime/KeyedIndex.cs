@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // The original key and position are sufficient for both lookup and matching.
 // Keep original spellings even when the comparer recognizes aliases.

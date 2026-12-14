@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Reflection;
-using StructuralView.Engine.Generated;
+using Immutive.StructuralView.Engine.Generated;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal sealed partial class ReflectionPlanBuilder
 {
@@ -23,7 +23,7 @@ internal sealed partial class ReflectionPlanBuilder
     // recursive edges, collections and scalar policies use the original plan.
     private sealed class ReflectedMember<T>(SchemaMember member) : GeneratedMember<T>
     {
-        private readonly bool ignored = member.Member.IsDefined(typeof(global::StructuralView.StructureIgnoreAttribute), false);
+        private readonly bool ignored = member.Member.IsDefined(typeof(global::Immutive.StructuralView.StructureIgnoreAttribute), false);
         private readonly Lazy<object> getter = new(() =>
             ReflectionPlanBuilder.Create(nameof(TypedGetter), [typeof(T), member.ValueType], member.Member));
 

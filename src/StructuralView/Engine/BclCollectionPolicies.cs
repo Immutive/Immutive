@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal class BclCollectionPolicies
 {

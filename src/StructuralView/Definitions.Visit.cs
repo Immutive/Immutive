@@ -1,6 +1,6 @@
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>訪問中のグループが、どの規則で子を照合するかを示します。</summary>
 public enum StructureGroupKind

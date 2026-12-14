@@ -3,14 +3,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal enum SchemaShape { Scalar, Flags, Nullable, Sequence, Rectangular, Map, Set, Object }
 
 internal sealed record SchemaMember(MemberInfo Member, Type ValueType)
 {
     internal string Name => Member.Name;
-    internal string Id => Member.GetCustomAttribute<global::StructuralView.StructureIdAttribute>() is { } current
+    internal string Id => Member.GetCustomAttribute<global::Immutive.StructuralView.StructureIdAttribute>() is { } current
         ? current.Id : Name;
 }
 
@@ -47,7 +47,7 @@ internal static class ReflectionDescriptor
         if(type.IsEnum)
             return new(type,type.IsDefined(typeof(FlagsAttribute),false)?SchemaShape.Flags:SchemaShape.Scalar,[],[]);
         for(Type? current=type;current is not null;current=current.BaseType)
-            if(current.Assembly==typeof(global::StructuralView.StructureReportValue<>).Assembly && current.IsGenericType &&
+            if(current.Assembly==typeof(global::Immutive.StructuralView.StructureReportValue<>).Assembly && current.IsGenericType &&
                 KnownScalarTypes.IsReportValueDefinition(current.GetGenericTypeDefinition().FullName))
                 return new(type,SchemaShape.Scalar,[],[]);
         if(KnownScalarTypes.Contains(type.FullName) &&

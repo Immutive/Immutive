@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>ビュー内の単一値と、そこへ到達する行条件の指定です。</summary>
 public abstract class StructureSelection<T>

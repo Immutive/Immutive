@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // User-provided text is data, not Markdown syntax. Only the renderer may
 // introduce markup such as status indicators or an explicit cell line break.

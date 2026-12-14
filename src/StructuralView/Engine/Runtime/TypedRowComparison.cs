@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // The result/comparison model depends only on this internal value-plane
 // contract, never on the generated or reflection execution plans.

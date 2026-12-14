@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal static class DisplayFormatting
 {

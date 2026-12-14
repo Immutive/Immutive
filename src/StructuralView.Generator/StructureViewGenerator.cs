@@ -5,9 +5,9 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using StructuralView.Engine;
+using Immutive.StructuralView.Engine;
 
-namespace StructuralView.Generator;
+namespace Immutive.StructuralView.Generator;
 
 /// <summary>公開 Builder の呼び出しだけを生成する増分生成器です。</summary>
 [Generator(LanguageNames.CSharp)]
@@ -24,7 +24,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var targets = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "StructuralView.GenerateStructureViewAttribute",
+            "Immutive.StructuralView.GenerateStructureViewAttribute",
             static (node, _) => node is TypeDeclarationSyntax,
             static (syntax, _) => syntax);
         context.RegisterSourceOutput(targets, static (output, target) => Generate(output, target));
@@ -93,7 +93,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
                 .Append(TypeName(MemberType(node.Key!))).Append("> key").Append(node.Index)
                 .Append(" = static value => value.@").Append(node.Key!.Name).AppendLine(";");
         b.AppendLine("    /// <summary>生成したビューです。</summary>")
-            .Append("    public static global::StructuralView.StructureView<").Append(TypeName(rootType)).AppendLine("> View => node0.Value.View;")
+            .Append("    public static global::Immutive.StructuralView.StructureView<").Append(TypeName(rootType)).AppendLine("> View => node0.Value.View;")
             .AppendLine("    /// <summary>この階層の型付き項目です。</summary>")
             .Append("    public static ").Append(root.FieldsName).AppendLine(" Fields => node0.Value.Fields;")
             .AppendLine("    /// <summary>グループと要素の定義です。</summary>")
@@ -104,14 +104,14 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
             b.AppendLine("    /// <summary>一つの型の生成済み定義です。</summary>")
                 .Append("    public sealed class Node").Append(node.Index).AppendLine("\n    {")
                 .AppendLine("        /// <summary>再利用可能なビューです。</summary>")
-                .Append("        public global::StructuralView.StructureView<").Append(model).AppendLine("> View { get; }")
+                .Append("        public global::Immutive.StructuralView.StructureView<").Append(model).AppendLine("> View { get; }")
                 .AppendLine("        /// <summary>型付きの項目ハンドルです。</summary>")
                 .Append("        public ").Append(node.FieldsName).Append(" Fields { get; } = new ").Append(node.FieldsName).AppendLine("();")
                 .AppendLine("        /// <summary>子の定義です。</summary>")
                 .Append("        public ").Append(node.ChildrenName).AppendLine(" Children { get; }")
                 .Append("        internal Node").Append(node.Index).AppendLine("()\n        {")
                 .Append("            Children = new ").Append(node.ChildrenName).AppendLine("();")
-                .Append("            View = global::StructuralView.StructureView.Define<").Append(model).Append(">(")
+                .Append("            View = global::Immutive.StructuralView.StructureView.Define<").Append(model).Append(">(")
                 .Append(Literal(node == root ? id : id + "::" + node.Type.ToDisplayString())).AppendLine(", builder =>\n            {");
             foreach (var member in node.Members)
             {
@@ -146,7 +146,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
                 var handle = member.Kind == Kind.Scalar ? "StructureField" : member.Kind == Kind.Group ? "StructureGroup" : "StructureRepeat";
                 var value = member.Kind == Kind.Scalar ? TypeName(member.Type) : TypeName(member.Child!.Type);
                 b.AppendLine("        /// <summary>宣言された項目のハンドルです。</summary>")
-                    .Append("        public global::StructuralView.").Append(handle).Append('<').Append(model).Append(", ").Append(value)
+                    .Append("        public global::Immutive.StructuralView.").Append(handle).Append('<').Append(model).Append(", ").Append(value)
                     .Append("> @").Append(member.Symbol.Name).AppendLine(" { get; internal set; } = null!;");
             }
             b.AppendLine("    }")
@@ -167,7 +167,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
             SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier));
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, true);
     private static AttributeData? Attribute(ISymbol symbol, string name)
-        => symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "StructuralView." + name + "Attribute");
+        => symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "Immutive.StructuralView." + name + "Attribute");
     private static AttributeData? Annotation(ISymbol symbol, string name)
     {
         // override で属性が省略された場合は直近の基底プロパティの指定を継承する。

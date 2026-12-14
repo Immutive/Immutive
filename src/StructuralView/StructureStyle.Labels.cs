@@ -1,7 +1,7 @@
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>表示の見出しと状態の文言です。未指定の項目は UI カルチャに応じて日本語または英語になります。</summary>
 public sealed record StructureLabels

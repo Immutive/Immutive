@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // 表示設定は名前・値・キーを別々に解決する。取得時に記録した既定値は変更しない。
 internal sealed record PresentationOverride(

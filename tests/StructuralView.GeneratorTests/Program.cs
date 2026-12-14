@@ -3,8 +3,8 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using StructuralView;
-using StructuralView.Generator;
+using Immutive.StructuralView;
+using Immutive.StructuralView.Generator;
 
 var failures = new List<string>();
 var passed = 0;
@@ -19,7 +19,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("report")]
 public sealed record Report(string Name, IReadOnlyList<Item> Items)
@@ -59,7 +59,7 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Resources;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("resource")]
 public sealed record Model(
@@ -101,7 +101,7 @@ Run("グループと入れ子の一覧を型付きハンドルだけで指定", 
 using System;
 using System.Linq;
 using System.Collections.Generic;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("nested")]
 public sealed record Report(Metadata? Metadata, IReadOnlyList<Batch> Batches);
@@ -126,7 +126,7 @@ public static class Probe
 Run("生成したキーと単一値はGetterを共有し再利用とVisitorでも再評価しない", () => Execute("""
 using System;
 using System.Linq;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("shared-key")]
 public sealed record Report(Row[] Rows);
@@ -202,7 +202,7 @@ Run("キー付き自己一覧を生成し計算プロパティを維持", () => 
 using System;
 using System.Linq;
 using System.Collections.Generic;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("parts")]
 public sealed record Part([property: StructureKey] int Id, double Weight, IReadOnlyList<Part> Children)
@@ -224,7 +224,7 @@ public static class Probe
 Run("非公開 getter・static・indexer は生成対象外", () => Execute("""
 using System;
 using System.Linq;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("members")]
 public sealed class Model
@@ -246,7 +246,7 @@ public static class Probe
 Run("利用者のメンバー名と生成用型名の衝突を避ける", () => Execute("""
 using System;
 using System.Linq;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("names")]
 public sealed record Model(int View, int Fields, int Children, int FieldSet0, Child ChildSet0);
@@ -266,7 +266,7 @@ public static class Probe
 Run("異なる名前空間の生成ファイル名が衝突しない", () => Execute("""
 using System;
 using System.Linq;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample.A_B
 {
     [GenerateStructureView("first")] public sealed record Model(int Value);
@@ -291,7 +291,7 @@ namespace GeneratedSample
 Run("帳票値の基底型と具象状態を単一の型付き項目として生成", () => Execute("""
 using System;
 using System.Linq;
-using StructuralView;
+using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("report-states")]
 public sealed record Model(StructureReportValue<double> Result, StructureReportValue<double>.Value Number);
@@ -477,7 +477,7 @@ void Execute(string source)
     var errors = result.Diagnostics.Concat(compilation.GetDiagnostics()).Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     Assert(errors.Length == 0, string.Join("\n", errors.Select(d => d.ToString())));
     Assert(result.GeneratedTrees.Count() > 0, "生成されたコードが必要");
-    Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("StructuralView.Engine", StringComparison.Ordinal)), "Engine 公開契約への依存禁止");
+    Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("Immutive.StructuralView.Engine", StringComparison.Ordinal)), "Engine 公開契約への依存禁止");
     Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("System.Reflection", StringComparison.Ordinal) &&
         !t.ToString().Contains("StructureView.From<", StringComparison.Ordinal)), "生成コードの暗黙の Reflection 利用を禁止");
     using var stream = new MemoryStream();
@@ -490,7 +490,7 @@ void Execute(string source)
 
 void DiagnosticCase(string name, string id, string source) => Run(name, () =>
 {
-    var (_, result) = Generate("using StructuralView;\n" + source);
+    var (_, result) = Generate("using Immutive.StructuralView;\n" + source);
     Assert(result.Diagnostics.Any(d => d.Id == id), "診断 " + id + " が必要: " + string.Join("; ", result.Diagnostics));
     Assert(!result.GeneratedTrees.Any(), "契約違反のある部分コードを出力しない");
 });

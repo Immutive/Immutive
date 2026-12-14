@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>繰り返し定義と、そこから読み取る要素の指定です。</summary>
 internal sealed class ElementSelector

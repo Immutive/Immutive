@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Axis = (int LowerBound, int Length);
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal static class RectangularArray
 {

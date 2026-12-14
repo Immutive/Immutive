@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Typed keys are stored and validated once; the public path segment is
 // materialized only when a caller requests that key or a change needs it.

@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 
-namespace StructuralView.Engine.Generated;
+namespace Immutive.StructuralView.Engine.Generated;
 
 /// <summary>生成コード専用の型付きスキーマFactory。直接利用は想定しません。</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

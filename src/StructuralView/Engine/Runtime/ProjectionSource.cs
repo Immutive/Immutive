@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>元の左右の対応関係と差分を参照する読み取り専用情報です。</summary>
 // A side-only descendant of a structural change retains the original event

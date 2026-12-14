@@ -1,7 +1,7 @@
 using System.Globalization;
-using StructuralView.Engine.Generated;
+using Immutive.StructuralView.Engine.Generated;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal sealed partial class FieldCatalog<TSource>
 {

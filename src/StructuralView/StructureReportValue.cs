@@ -1,7 +1,7 @@
 using System.Globalization;
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 /// <summary>基本値、代替文字列、取得不可、入力に明示されたエラーのいずれかを表します。</summary>
 /// <typeparam name="T">通常の値の型です。値としてnullを許す場合はnull許容型を使います。</typeparam>

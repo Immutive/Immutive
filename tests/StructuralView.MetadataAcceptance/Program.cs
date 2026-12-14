@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
-using StructuralView;
+using Immutive.StructuralView;
 
 // 公開APIだけで、入力なし探索・項目規則・帳票値・定義監査の意味を検証する。
 var failures = new List<string>();

@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using StructuralView;
+using Immutive.StructuralView;
 
 if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");

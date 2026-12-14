@@ -1,7 +1,7 @@
 using System.Globalization;
-using StructuralView.Engine.Generated;
+using Immutive.StructuralView.Engine.Generated;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>同じ親の下で使うメンバー ID。表示名やカタログ全体で使う FieldId とは独立です。</summary>
 internal sealed record MemberId

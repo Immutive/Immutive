@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>表示項目の配置を指定します。</summary>
 internal abstract class RenderLayout

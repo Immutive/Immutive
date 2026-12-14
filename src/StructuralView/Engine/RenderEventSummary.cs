@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Count original events, not projection rows. A direct event can appear on
 // both sides, or not be represented at all after flattening/collapse.

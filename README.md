@@ -4,6 +4,8 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 [注文の実行例](examples/OrderReview/Program.cs)　｜　[表示した表](examples/OrderReview/order.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/1)
 
+利用側では `using Immutive.StructuralView;` を指定します。
+
 ## 注文のどこが変わったか
 
 送料と、明細 7 の単価と小計を確認します。単価が半分になり、数量が倍になったので、小計は変わりません。明細 8 にも変更がありますが、今回の対象は明細 7 だけです。

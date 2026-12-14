@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq.Expressions;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>比較結果を変更せずに出力構造を変換する不変設定です。</summary>
 // A builder holds one sparse override per scope; each operation owns an axis.

@@ -1,5 +1,5 @@
 using OrderExample;
-using StructuralView;
+using Immutive.StructuralView;
 
 // 注文例の入力をそのまま使い、公開プロパティごとに評価回数を記録する。
 [GenerateStructureView("order")]

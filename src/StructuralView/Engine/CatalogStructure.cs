@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>カタログの構造情報です。アプリ側で保存し、新旧の違いを照合できます。</summary>
 /// <remarks>利用者が与える型 ID の対応を版間で維持してください。入力や関数は含みません。</remarks>

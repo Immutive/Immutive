@@ -1,4 +1,4 @@
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // A declared logical field can expose a basic value type different from
 // its actual storage type. The contract is supplied by the schema owner;
@@ -31,7 +31,7 @@ internal sealed record CatalogVariantDescriptor
     internal static CatalogVariantDescriptor? Standard(Type type)
     {
         for (var current = type; current is not null; current = current.BaseType)
-            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(global::StructuralView.StructureReportValue<>))
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(global::Immutive.StructuralView.StructureReportValue<>))
                 return new(type, current.GetGenericArguments()[0]);
         return null;
     }
@@ -41,8 +41,8 @@ internal sealed record CatalogVariantDescriptor
         if (StorageType == typeof(TStorage) && BasicType == typeof(TBasic))
         {
             if (Extract is Func<TStorage, (bool, TBasic)> extract) return extract;
-            if (typeof(global::StructuralView.StructureReportValue<TBasic>).IsAssignableFrom(StorageType))
-                return static value => value is global::StructuralView.StructureReportValue<TBasic>.Value item
+            if (typeof(global::Immutive.StructuralView.StructureReportValue<TBasic>).IsAssignableFrom(StorageType))
+                return static value => value is global::Immutive.StructuralView.StructureReportValue<TBasic>.Value item
                     ? (true, item.Data) : (false, default!);
         }
         throw new ArgumentException("Variant extractor type mismatch.");

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Debugger-only previews deliberately avoid arbitrary ToString, equality,
 // user formatters, domain getters, traversal of child nodes and lazy evaluation.
@@ -78,12 +78,12 @@ internal static class InspectionDebugView
 
     internal static string Change(Change change) => change switch
     {
-        StructuralView.Engine.Change.Modified { Before: StructureNode.Scalar b, After: StructureNode.Scalar a }
+        Immutive.StructuralView.Engine.Change.Modified { Before: StructureNode.Scalar b, After: StructureNode.Scalar a }
             => "Modified " + Path(change.Path) + ": " + Value(b.Value) + " -> " + Value(a.Value),
-        StructuralView.Engine.Change.Added => "Added " + Path(change.Path),
-        StructuralView.Engine.Change.Removed => "Removed " + Path(change.Path),
-        StructuralView.Engine.Change.Modified => "Modified " + Path(change.Path),
-        StructuralView.Engine.Change.Reordered reordered
+        Immutive.StructuralView.Engine.Change.Added => "Added " + Path(change.Path),
+        Immutive.StructuralView.Engine.Change.Removed => "Removed " + Path(change.Path),
+        Immutive.StructuralView.Engine.Change.Modified => "Modified " + Path(change.Path),
+        Immutive.StructuralView.Engine.Change.Reordered reordered
             => "Reordered " + Path(change.Path) + " (Count = " + reordered.BeforeOrder.Count + ")",
         _ => "<?>"
     };

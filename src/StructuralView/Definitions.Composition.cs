@@ -1,6 +1,6 @@
-using E = StructuralView.Engine;
+using E = Immutive.StructuralView.Engine;
 
-namespace StructuralView;
+namespace Immutive.StructuralView;
 
 public sealed partial class StructureView<T>
 {

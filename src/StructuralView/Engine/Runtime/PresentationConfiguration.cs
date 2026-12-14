@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq.Expressions;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 /// <summary>比較や投影を変更せずに書式と表示名を設定する不変設定です。</summary>
 // All callbacks are evaluated at the presentation boundary, not during InspectStructure.

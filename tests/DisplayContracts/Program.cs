@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Resources;
 using OrderExample;
-using StructuralView;
+using Immutive.StructuralView;
 
 // 注文例の定義と期待値を直接利用する。数値書式だけを切り替える場合も比較は一度でよい。
 foreach (var view in new[] { OrderStructure.View, StructureView.From<Order>("orders") })

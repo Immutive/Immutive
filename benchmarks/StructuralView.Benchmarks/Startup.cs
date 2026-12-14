@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
-using StructuralView;
+using Immutive.StructuralView;
 
 internal static class Startup
 {

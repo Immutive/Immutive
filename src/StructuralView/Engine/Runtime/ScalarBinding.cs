@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal sealed record EqualityRule<T>(IEqualityComparer<T> Comparer, string? PolicyId)
 {

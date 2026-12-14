@@ -1,6 +1,6 @@
-using static StructuralView.Engine.FieldPathEncoding;
+using static Immutive.StructuralView.Engine.FieldPathEncoding;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // One node per bound shape resolver, not per CLR type or absolute path. Only
 // edges carry member identity; each occurrence gets its own path and parent.

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 // Rebind only the original provider. Each immutable transform consumes the
 // previous result, including across MapSource changes of the input type.

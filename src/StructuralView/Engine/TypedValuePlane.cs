@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
 
-namespace StructuralView.Engine;
+namespace Immutive.StructuralView.Engine;
 
 internal sealed record TypedRowMember<TSource>(PathSegment.Member Name, ScalarMetadata? Scalar = null,
     Func<IReadOnlyList<TSource>, IVisitColumn<TSource>>? CreateColumn = null,

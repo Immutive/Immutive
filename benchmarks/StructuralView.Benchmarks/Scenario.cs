@@ -1,4 +1,4 @@
-using StructuralView;
+using Immutive.StructuralView;
 
 internal sealed class Scenario(StructureView<Order> view, Counters calls, bool keyed, bool selected, Pattern pattern)
 {

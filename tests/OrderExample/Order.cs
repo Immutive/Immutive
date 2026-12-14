@@ -4,7 +4,7 @@ using System.Resources;
 namespace OrderExample;
 
 #if STRUCTURAL_VIEW
-[StructuralView.GenerateStructureView("orders")]
+[Immutive.StructuralView.GenerateStructureView("orders")]
 #endif
 public sealed record Order(
     [property: Display(Name = nameof(Labels.Delivery), ResourceType = typeof(Labels))]
@@ -19,7 +19,7 @@ public sealed record ShippingOptions(
 
 public sealed record Line(
 #if STRUCTURAL_VIEW
-    [property: StructuralView.StructureKey]
+    [property: Immutive.StructuralView.StructureKey]
 #endif
     int Id,
     [property: Display(Name = nameof(Labels.UnitPrice), ResourceType = typeof(Labels))]
