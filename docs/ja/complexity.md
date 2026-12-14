@@ -70,6 +70,8 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 順序付きストレージは、エントリのListと、キーから位置を求めるハッシュ索引を持ちます。途中への挿入・削除ではエントリを移動し、影響する位置を更新します。Builderの操作は期待`O(n)`で、キーのハッシュがすべて衝突する場合は`O(n²)`になり得ます。構築・コピーも衝突時の上界は`O(n²)`です。公開するstruct列挙子は追加領域`O(1)`でエントリを走査し、インターフェース経由の列挙ではboxingが発生する場合があります。
 
+`ValueOrderedDictionary` と Builder は、列挙せずに取得できる入力件数を使って初期容量を確保します。選択した比較方針でキーと値が等しい重複ペアは受け入れて 1 件にまとめるため、最終的な `n` が `m` より大幅に少なくても、バッファ容量 `c = O(m)` を保持する場合があります。件数を取得できない入力は容量 0 から開始し、異なるキーの数に応じて拡張します。`ValueOrderedDictionaryBuilder.Build()` は現在の `Count` に基づいて容量を確保し、現在のエントリを独立したスナップショットにコピーします。Builder 自体の容量は維持されます。[容量選択の実装](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/OrderedMap.cs)を参照してください。
+
 ## MultiMap と PriorityQueue
 
 どちらも [SpecializedCollections](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs) に実装しています。

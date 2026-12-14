@@ -70,6 +70,8 @@ Bulk dictionary operations in [ValueCollectionExtensions](https://github.com/Imm
 
 Ordered storage uses a list of entries plus a key-to-position hash index. Middle insertion/removal moves entries and updates the affected positions. A builder edit is expected `O(n)`, and can take `O(n²)` with fully colliding keys. Construction/copy likewise has a collision bound of `O(n²)`. The public struct enumerator traverses the entry list with `O(1)` additional storage; enumeration through an interface may box it.
 
+`ValueOrderedDictionary` and its builder use a known input count to reserve capacity without enumerating to obtain that count. Repeated pairs with equivalent keys and equal values under the selected comparison policies are accepted as one entry, so buffer capacity can remain `c = O(m)` even when final `n` is much smaller than `m`. Inputs without a non-enumerated count start with empty buffers and grow with the number of distinct keys. `ValueOrderedDictionaryBuilder.Build()` reserves capacity from the current `Count` and copies the current entries into an independent snapshot; the builder keeps its own buffer capacity. See the [capacity selection implementation](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/OrderedMap.cs).
+
 ## Multimap and priority queue
 
 Both implementations are in [SpecializedCollections](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs).
