@@ -50,6 +50,12 @@ Require(comparison.Changes.Count() == 2, "送料と単価の 2 件");
 Require(markdown.Contains("配送・送料") && markdown.Contains("明細・7・単価"), "日本語の経路");
 Require(WebUtility.HtmlDecode(html).Contains("Delivery / Shipping fee"), "英語の経路");
 
+// 仕入れ原価を除外し、単価はプロパティ名と独立した ID で参照する。
+var stored = new StoredOrder([new(7, 100m, 60m)]);
+var storedValues = StoredOrder.StructureSchema.Read(stored).Values.ToArray();
+Require(storedValues.Length == 2 && storedValues.Any(v => v is
+    { Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "price" }], Value: 100m }), "明細のキーと単価の ID");
+
 // 伝票番号を先に表示し、送料には言語に応じた名前と共通の数値書式を使う。
 var notice = ShippingNotice.StructureSchema.Read(new ShippingNotice(1200m, "X7"));
 var slip = notice.RenderMarkdown(japanese);

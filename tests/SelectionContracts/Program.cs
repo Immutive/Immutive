@@ -4,6 +4,7 @@ using OrderExample;
 using Immutive.StructuralView;
 
 CheckOrders();
+CheckSchemaAttributes();
 CheckScopes();
 CheckPredicate();
 CheckPredicateOwner();
@@ -61,6 +62,35 @@ static Order Reordered()
 {
     var after = OrderCase.After();
     return after with { Lines = after.Lines.Reverse().ToArray() };
+}
+
+static void CheckSchemaAttributes()
+{
+    // 4a9288b で作った定義と選択。テスト対象のコードで期待値を再生成しない。
+    static string Fixture(string name) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"order-{name}.json")).TrimEnd();
+
+    var expected = Fixture("selection");
+    var definition = StructureDefinitionSnapshot.FromJson(Fixture("definition"));
+    var before = new StoredOrder([new(7, 100m, 60m), new(8, 200m, 140m)]);
+    var after = new StoredOrder([new(8, 900m, 600m), new(7, 50m, 30m)]);
+    var generated = StoredOrder.StructureSchema;
+    Check(generated.Select(StoredOrder.StructureFields.Lines.ByKey(7).UnitPrice).SaveSelection() == expected);
+
+    foreach (var schema in new[] { generated, StructureSchema.From<StoredOrder>("orders") })
+    {
+        var price = schema.GetDescendants().Single(field => field.MemberId == "price");
+        Check(price.SchemaId == "orders" && price.Id == "auto:m:Lines/e/m:price");
+        Check(price.GetDisplayName(System.Globalization.CultureInfo.GetCultureInfo("ja-JP")) == "単価");
+        Check(!schema.GetDescendants().Any(field => field.MemberId == nameof(StoredLine.InternalCost)));
+        Check(definition.Compare(schema.ExportStructure(type => type.Name)).Count == 0);
+        var selected = schema.RestoreSelection(expected);
+        Check(selected.SaveSelection() == expected);
+        var change = selected.Compare(before, after).Changes.Single();
+        Check(change is { Kind: StructureChangeKind.Modified, Before.Value: 100m, After.Value: 50m,
+            Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "price" }] });
+        Check(schema.Read(before).Values.Count() == 4);
+    }
 }
 
 static void CheckScopes()

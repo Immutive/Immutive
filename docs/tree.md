@@ -13,7 +13,7 @@
 
 ## 型とメンバー名で選ぶ
 
-モデルを直接編集できないときは、`StructureSchema.From<T>` で公開メンバーと属性を読みます。[注文モデル](../tests/OrderExample/Order.cs) の明細は `[StructureKey]` が付いた `Id` で照合します。Reflection で読むために `[GenerateStructureSchema]` や `partial` を付ける必要はありません。[属性が一つもない場合のキーの指定](views.md#属性が一つもないモデルを使う)もできます。
+モデルを直接編集できないときは、`StructureSchema.From<T>` で公開メンバーと属性を読みます。[注文モデル](../tests/OrderExample/Order.cs) の明細は `[StructureSchemaKey]` が付いた `Id` で照合します。Reflection で読むために `[GenerateStructureSchema]` や `partial` を付ける必要はありません。[属性が一つもない場合のキーの指定](views.md#属性が一つもないモデルを使う)もできます。
 
 ```csharp
 var schema = StructureSchema.From<Order>("orders");
@@ -31,9 +31,23 @@ var comparison = selected.Compare(before, after);
 StructureTree tree = comparison.After;
 ```
 
-`Field<decimal>` は型と項目 ID の組を、注文を読む前に検査します。ここでは ID がプロパティ名と同じなので `nameof` を使えます。`[StructureId]` を指定した場合はその ID を渡します。
+`Field<decimal>` はメンバー ID を親から順にたどり、値の型を注文を読む前に検査します。ここではメンバー ID がプロパティ名と同じなので `nameof` を使えます。
 
 変更後の値のツリー `StructureTree` は `comparison.After` から再利用できます。一つの注文だけを表示するなら `selected.Read(after)` でも同じ型のツリーが得られます。
+
+## 明細の識別と項目名を分ける
+
+[別の注文モデル](../examples/OrderReview/StoredOrder.cs) では、単価のプロパティ名に依存せず、同じ項目を再び選べるようにしています。ここでは `var storedLines = StructureSchema.From<StoredOrder>("orders").Repeat<StoredLine>("Lines");` で明細の定義を取得します。
+
+| 目的 | モデルに付ける属性 | この例での使い方 |
+|---|---|---|
+| 注文の定義を識別する | `[GenerateStructureSchema("orders")]` | Reflection の場合も `StructureSchema.From<StoredOrder>("orders")` で同じ ID を指定 |
+| 並べ替え後も同じ明細を追う | `Id` に `[StructureSchemaKey]` | `ByKey(7)` で明細 7 を指定 |
+| 同じ親の下で単価を識別する | `UnitPrice` に `[StructureSchemaMemberId("price")]` | `storedLines.Element.Field<decimal>("price")` で参照 |
+| 比較や取得の対象から原価を外す | `InternalCost` に `[StructureSchemaIgnore]` | スキーマから除外され、取得時に原価を計算しない |
+| 画面の項目名を指定する | `UnitPrice` に `[StructureDisplayName("単価")]` | 表示名を変えても同じ選択を復元できる |
+
+この単価の `MemberId` は `price` です。項目の `Id` は親の経路を含む `auto:m:Lines/e/m:price` になります。どの明細を読むかは選択時に指定します。
 
 ## 各ノードを出力する
 
