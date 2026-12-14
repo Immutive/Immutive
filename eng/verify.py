@@ -90,7 +90,7 @@ def main():
     args = parser.parse_args()
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
     example = (ROOT / EXAMPLE / "Program.cs").read_text(encoding="utf-8")
-    for document in ["README.md", "docs/display.md"]:
+    for document in ["README.md", "docs/display.md", "docs/selection.md"]:
         text = (ROOT / document).read_text(encoding="utf-8")
         for code in re.findall(r"```csharp\n(.*?)```", text, re.S):
             if code.strip() not in example:

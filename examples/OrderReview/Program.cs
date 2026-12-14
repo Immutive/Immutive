@@ -67,7 +67,29 @@ foreach (var row in new[] { byText, byValue })
     Require(Equals(change.Before?.Value, 100m) && Equals(change.After?.Value, 50m), "片側が一致した行");
 }
 
+// 変更の件数だけが必要な場合は、その場で数える。
+var counter = new ChangeCounter();
+selected.VisitChanges(before, after, ref counter);
+Require(counter.Count == 2, "一度の走査で変更を数える");
+
 static void Require(bool ok, string operation)
 {
     if (!ok) throw new InvalidOperationException(operation);
+}
+
+internal struct ChangeCounter : IStructureChangeVisitor
+{
+    public int Count { get; private set; }
+
+    public bool Modified<TValue>(in StructureVisitPath path, TValue before, TValue after)
+    {
+        Count++;
+        return true;
+    }
+
+    public bool Structural(StructureChange change)
+    {
+        Count++;
+        return true;
+    }
 }
