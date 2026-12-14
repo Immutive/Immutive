@@ -28,7 +28,7 @@ public sealed class BuilderBoundaryContractTests
         builder.CopyTo(copied, 1);
         Assert.Equal(new string?[] { "before", "A", null, "b", "after" }, copied);
         Assert.Equal(original.ToArray(), builder.ToArray());
-        Assert.Equal(original.ToArray(), ((IEnumerable)builder).Cast<string?>().ToArray());
+        Assert.Equal(original.ToArray(), EnumerateNonGeneric<string?>(builder));
         var direct = new List<string?>();
         foreach (var item in builder) direct.Add(item);
         Assert.Equal(original.ToArray(), direct);
@@ -96,7 +96,7 @@ public sealed class BuilderBoundaryContractTests
         Assert.Equal("after", copy[^1]);
         Assert.True(reference.SetEquals(copy.Skip(1).Take(builder.Count)));
         Assert.True(reference.SetEquals(builder));
-        Assert.True(reference.SetEquals(((IEnumerable)builder).Cast<string>()));
+        Assert.Equal(builder.ToArray(), EnumerateNonGeneric<string>(builder));
         var direct = new List<string>();
         foreach (var item in builder) direct.Add(item);
         Assert.True(reference.SetEquals(direct));
@@ -141,7 +141,7 @@ public sealed class BuilderBoundaryContractTests
         var direct = new List<KeyValuePair<string, string>>();
         foreach (var pair in builder) direct.Add(pair);
         Assert.Equal(builder.ToArray(), direct);
-        Assert.Equal(builder.ToArray(), ((IEnumerable)builder).Cast<KeyValuePair<string, string>>().ToArray());
+        Assert.Equal(builder.ToArray(), EnumerateNonGeneric<KeyValuePair<string, string>>(builder));
         builder["a"] = "changed";
         // A live key view is a valid input; removing must not invalidate its own traversal.
         builder.RemoveRange(builder.Keys);
@@ -185,7 +185,7 @@ public sealed class BuilderBoundaryContractTests
         foreach (var pair in builder) direct.Add(pair);
         Assert.Equal(original.ToArray(), direct);
         Assert.Equal(original.ToArray(), builder.ToArray());
-        Assert.Equal(original.ToArray(), ((IEnumerable)builder).Cast<KeyValuePair<string, string>>().ToArray());
+        Assert.Equal(original.ToArray(), EnumerateNonGeneric<KeyValuePair<string, string>>(builder));
         Assert.False(builder.Remove("missing"));
         builder.Insert(1, "C", "Z");
         builder.RemoveAt(0);
@@ -245,8 +245,8 @@ public sealed class BuilderBoundaryContractTests
         Assert.Equal("A", queue.Peek());
         Assert.Equal(originalStack.ToArray(), stack.ToArray());
         Assert.Equal(originalQueue.ToArray(), queue.ToArray());
-        Assert.Equal(originalStack.ToArray(), ((IEnumerable)stack).Cast<string?>().ToArray());
-        Assert.Equal(originalQueue.ToArray(), ((IEnumerable)queue).Cast<string?>().ToArray());
+        Assert.Equal(originalStack.ToArray(), EnumerateNonGeneric<string?>(stack));
+        Assert.Equal(originalQueue.ToArray(), EnumerateNonGeneric<string?>(queue));
         var stackItems = new List<string?>();
         var queueItems = new List<string?>();
         foreach (var item in stack) stackItems.Add(item);
@@ -349,6 +349,21 @@ public sealed class BuilderBoundaryContractTests
         configuredMap.Add("a", "x");
         Assert.Equal(1, configuredMap.PairCount);
         Assert.Same(Policy, configuredMap.Build()["A"].ElementComparer);
+    }
+
+    private static T[] EnumerateNonGeneric<T>(IEnumerable source)
+    {
+        var result = new List<T>();
+        var enumerator = source.GetEnumerator();
+        try
+        {
+            while (enumerator.MoveNext()) result.Add((T)enumerator.Current!);
+        }
+        finally
+        {
+            (enumerator as IDisposable)?.Dispose();
+        }
+        return result.ToArray();
     }
 
     private sealed class ExternalDeque(IValueDeque<string> inner) : IValueDeque<string>

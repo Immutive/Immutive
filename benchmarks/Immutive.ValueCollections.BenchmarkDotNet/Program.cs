@@ -1,3 +1,5 @@
+using BenchmarkDotNet.Configs;
+using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Running;
 using Immutive.ValueCollections.Benchmarks;
 
@@ -7,7 +9,13 @@ if (args.Length == 0)
     return 2;
 }
 
-var summaries = BenchmarkSwitcher.FromAssembly(typeof(DictionaryConstructionBenchmarks).Assembly).Run(args).ToArray();
+// BDN disables directory targets in its generated runner project. Restore that
+// import so the repository's SHA-256 Source Link mapping also covers the runner.
+// Referenced product projects already import these targets by default.
+var config = DefaultConfig.Instance.AddJob(Job.Default
+    .WithMsBuildArguments("/p:ImportDirectoryBuildTargets=true")
+    .AsMutator());
+var summaries = BenchmarkSwitcher.FromAssembly(typeof(DictionaryConstructionBenchmarks).Assembly).Run(args, config).ToArray();
 if (args.Any(arg => arg is "--list" or "--help" or "-h" || arg.StartsWith("--list=", StringComparison.Ordinal)))
     return 0;
 

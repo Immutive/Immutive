@@ -230,7 +230,17 @@ public sealed class PublicApiContractReviewTests
     {
         var expected = snapshot.ToArray();
         Assert.Equal(snapshot.Count, expected.Length);
-        Assert.Equal(expected, ((IEnumerable)snapshot).Cast<T>().ToArray());
+        var actual = new List<T>();
+        var enumerator = ((IEnumerable)snapshot).GetEnumerator();
+        try
+        {
+            while (enumerator.MoveNext()) actual.Add((T)enumerator.Current!);
+        }
+        finally
+        {
+            (enumerator as IDisposable)?.Dispose();
+        }
+        Assert.Equal(expected, actual);
         using var first = snapshot.GetEnumerator();
         using var second = snapshot.GetEnumerator();
         if (expected.Length != 0)
