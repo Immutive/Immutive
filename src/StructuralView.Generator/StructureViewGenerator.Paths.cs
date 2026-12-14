@@ -59,6 +59,23 @@ public sealed partial class StructureViewGenerator
             }
             storage[node.Index] = field;
         }
+        if (nodes.Any(n => n.Members.Any(m => m.Kind == Kind.Values)))
+        {
+            // Share one typed path across all scalar element types and placements.
+            var raw = $"{Api}StructureRepeat<{model}, TValue>";
+            var selection = $"{Api}StructureSelection<{model}>";
+            b.AppendLine("    /// <summary>配列やリストから単一値を選びます。</summary>")
+                .AppendLine("    public readonly struct Values<TValue> {");
+            AppendSource(b, root, "Values", raw, "Source");
+            b.AppendLine($"        private {Api}StructureField<TValue, TValue> Item => Source.Element.Field<TValue>();");
+            Method($"{selection} All() => Source.All().Get(Item)");
+            Method($"{selection} ByIndex(int index) => Source.ByIndex(index).Get(Item)");
+            Method($"{selection} Where(global::System.Func<TValue, bool> test)",
+                "var item = Item; return Source.Where(item, test).Get(item);");
+            Method($"{selection} WhereDisplayValue({Api}StructureStyle style, global::System.Func<string, bool> test)",
+                "var item = Item; return Source.WhereDisplayValue(item, style, test).Get(item);");
+            b.AppendLine("    }");
+        }
         Path(root, "Root", null);
         foreach (var node in nodes)
         {
@@ -83,7 +100,7 @@ public sealed partial class StructureViewGenerator
             {
                 var member = node.Members[j];
                 // 自己参照の未選択の項目をルートの選択として渡させない。
-                if (member.Kind != Kind.Scalar || node == root ||
+                if (member.Kind is not (Kind.Scalar or Kind.Values) || node == root ||
                     member.Symbol.Name is "ByIndex" or "All" or "ByKey" or "Where" or "WhereDisplayValue" or "Source" or "get_Source") continue;
                 Property(Handle(member, value), PropertyName(node, member), Field(node, j));
             }
@@ -114,7 +131,9 @@ public sealed partial class StructureViewGenerator
                     var group = member.Kind == Kind.Group;
                     var method = !group ? "Repeat" : role == "Row" ? "Group" : "GroupOf";
                     var next = handle is null ? read : $"{source}.{method}({read})";
-                    Property(PathName(member.Child!, group ? "Group" : "Rows"), target, $"new({next})");
+                    var path = member.ValueElement is { } item ? $"Values<{TypeName(item)}>" :
+                        PathName(member.Child!, group ? "Group" : "Rows");
+                    Property(path, target, $"new({next})");
                 }
             }
             b.AppendLine("    }");
@@ -127,8 +146,9 @@ public sealed partial class StructureViewGenerator
             b.AppendLine($"        /// <summary>{entry ?? "型付きの定義または選択です。"}</summary>")
                 .AppendLine($"        public {modifier}{type} @{name} => {body};");
         }
-        void Method(string code) => b.AppendLine("        /// <summary>要素の範囲を指定します。</summary>")
-            .AppendLine($"        public {code};");
+        void Method(string code, string? body = null)
+            => b.AppendLine("        /// <summary>要素の範囲を指定します。</summary>")
+                .AppendLine(body is null ? $"        public {code};" : $"        public {code} {{ {body} }}");
     }
 
     private static bool HasEntryPoint(INamedTypeSymbol type)
@@ -165,7 +185,7 @@ public sealed partial class StructureViewGenerator
     private static string Handle(Member member, string source)
     {
         var type = member.Kind == Kind.Scalar ? "StructureField" : member.Kind == Kind.Group ? "StructureGroup" : "StructureRepeat";
-        var value = member.Kind == Kind.Scalar ? TypeName(member.Type) : TypeName(member.Child!.Type);
+        var value = TypeName(member.Kind == Kind.Scalar ? member.Type : member.ValueElement ?? member.Child!.Type);
         return $"{Api}{type}<{source}, {value}>";
     }
 }

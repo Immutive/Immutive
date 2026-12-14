@@ -99,6 +99,6 @@ v1.0.0 からは [Semantic Versioning](https://semver.org/lang/ja/) に従い、
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
 ```
 
-[Reflection と自作のツリー表示](docs/tree.md)　｜　[項目選択と結果の使い分け](docs/selection.md)　｜　[表示設定と検索の例](docs/display.md)　｜　[検証手順](docs/verification.md)
+[Reflection と自作のツリー表示](docs/tree.md)　｜　[項目選択と結果の使い分け](docs/selection.md)　｜　[配列の金額を選ぶ](docs/sequences.md)　｜　[表示設定と検索の例](docs/display.md)　｜　[検証手順](docs/verification.md)
 
 > 入力は結果を使い終えるまで変更しないでください。取得した値と例外は同じ評価の中で共有されます。
