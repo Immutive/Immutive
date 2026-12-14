@@ -7,7 +7,7 @@ if (args.Length == 0)
     return 2;
 }
 
-var summaries = BenchmarkSwitcher.FromAssembly(typeof(DictionaryConstructionBenchmarks).Assembly).Run(args);
+var summaries = BenchmarkSwitcher.FromAssembly(typeof(DictionaryConstructionBenchmarks).Assembly).Run(args).ToArray();
 if (args.Any(arg => arg is "--list" or "--help" or "-h" || arg.StartsWith("--list=", StringComparison.Ordinal)))
     return 0;
 

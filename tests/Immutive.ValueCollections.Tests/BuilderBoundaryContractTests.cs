@@ -19,7 +19,9 @@ public sealed class BuilderBoundaryContractTests
         input.Clear();
         Assert.Equal(3, builder.Count);
         Assert.False(builder.IsReadOnly);
-        Assert.True(builder.Contains("a"));
+        // Exercise the builder's comparer policy; Assert.Contains would perform its own lookup.
+        bool containsEquivalent = builder.Contains("a");
+        Assert.True(containsEquivalent);
         Assert.Equal(-1, builder.IndexOf("missing"));
         Assert.False(builder.Remove("missing"));
         var copied = new string?[] { "before", null, null, null, "after" };
