@@ -21,6 +21,24 @@ foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order
     }
 }
 
+// 名前と順序は別々に上書きできる。表示順を変えても比較順は変わらない。
+foreach (var notice in new[] { ShippingNotice.StructureSchema, StructureSchema.From<ShippingNotice>("shipping-notice") })
+{
+    var fee = notice.Field<decimal>("Cost");
+    var number = notice.Field<string>("TrackingNumber");
+    var ja = CultureInfo.GetCultureInfo("ja-JP");
+    var en = CultureInfo.GetCultureInfo("en-US");
+    Check(fee.GetDisplayName(ja) == "送料" && fee.GetDisplayName(en) == "Shipping fee" &&
+        number.GetDisplayName(ja) == "No.", "表示名の個別指定");
+    var change = notice.Compare(new ShippingNotice(1200m, "X7"), new ShippingNotice(1500m, "X8"));
+    var style = new StructureStyle { UICulture = ja, Culture = en };
+    var display = change.RenderMarkdown(style);
+    Check(Precedes(display, "No.", "送料") && display.Contains("1,200.00"), "表示順と標準書式の併用");
+    var numberLast = style.WithMember<ShippingNotice>(nameof(ShippingNotice.TrackingNumber), new() { Order = 3 });
+    Check(Precedes(change.RenderMarkdown(numberLast), "送料", "No."), "表示名を変更しても Display.Order を使う");
+    Check(change.Changes.Select(c => c.Path.ToString()).SequenceEqual(["$.Cost", "$.TrackingNumber"]), "元の比較順");
+}
+
 var resources = new ResourceManager(typeof(Labels));
 var dynamicSchema = DynamicSchema();
 var sources = new[] { Invoice.StructureSchema, StructureSchema.From<Invoice>("invoice"), dynamicSchema };
@@ -193,7 +211,7 @@ internal sealed class Invoice(InvoiceShipping? shipping, DateOnly? date, Invoice
     [StructureId("delivery"), Display(Name = nameof(InvoiceLabels.Shipping), ResourceType = typeof(InvoiceLabels), Order = -1)]
     public InvoiceShipping? Shipping { get { Reads++; return shipping; } }
 
-    [StructureLabel("予定日"), StructureOrder(1), Display(Name = "別の日付", Order = -10)]
+    [StructureDisplayName("予定日"), StructureDisplayOrder(1), Display(Name = "別の日付", Order = -10)]
     [DisplayFormat(DataFormatString = "{0:yyyy MMMM dd}", NullDisplayText = "日付未定")]
     public DateOnly? Date => date;
 

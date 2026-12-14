@@ -38,7 +38,7 @@ public sealed class StructureIdAttribute(string id) : Attribute
 /// <remarks>Display の Order より優先します。</remarks>
 /// <param name="order">表示順。小さい値を先に表示します。</param>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
-public sealed class StructureOrderAttribute(int order) : Attribute
+public sealed class StructureDisplayOrderAttribute(int order) : Attribute
 {
     /// <summary>表示順です。</summary>
     public int Order { get; } = order;
@@ -47,13 +47,13 @@ public sealed class StructureOrderAttribute(int order) : Attribute
 /// <summary>固定の表示名、または UI カルチャを受け取る表示名提供メソッドを指定します。</summary>
 /// <remarks>Display の Name より優先します。表示順は独立に指定できます。</remarks>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
-public sealed class StructureLabelAttribute : Attribute
+public sealed class StructureDisplayNameAttribute : Attribute
 {
     /// <summary>カルチャに依存しない表示名を指定します。</summary>
-    public StructureLabelAttribute(string text) => Text = text ?? throw new ArgumentNullException(nameof(text));
+    public StructureDisplayNameAttribute(string text) => Text = text ?? throw new ArgumentNullException(nameof(text));
 
     /// <summary>public static string? Method(CultureInfo) のメソッドを指定します。</summary>
-    public StructureLabelAttribute(Type provider, string method)
+    public StructureDisplayNameAttribute(Type provider, string method)
         => (Provider, Method) = (provider ?? throw new ArgumentNullException(nameof(provider)),
             method ?? throw new ArgumentNullException(nameof(method)));
 

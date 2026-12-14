@@ -358,7 +358,7 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
     private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner)
     {
         var label=ReflectionPresentation.Label(candidate.Member);
-        var order=candidate.Member.GetCustomAttribute<global::Immutive.StructuralView.StructureOrderAttribute>(false)?.Order ??
+        var order=candidate.Member.GetCustomAttribute<global::Immutive.StructuralView.StructureDisplayOrderAttribute>(false)?.Order ??
             candidate.Member.GetCustomAttribute<DisplayAttribute>()?.GetOrder();
         var projectionDefaults=order is null?null:new ProjectionOverride(Order:order);
         return new PathSegment.Member(candidate.Id, candidate.Name, candidate.Member.DeclaringType, label, projectionDefaults, owner);

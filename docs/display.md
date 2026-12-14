@@ -21,6 +21,18 @@
 - `GetFields()` で最上位、`GetFields(parent)` で直下を取得できます。項目の `GetDisplayName(ja)` は注文がまだなくても呼び出せます。
 - `DisplayFormat` の `DataFormatString` は値があるとき、`NullDisplayText` は値が null のときに使います。明細が存在しない場合は別の状態です。グループ全体に単一値用の表示書式は指定できません。
 
+### 配送伝票だけで項目名と順序を変える
+
+[配送伝票の定義](../examples/OrderReview/ShippingNotice.cs) では、伝票番号を先に、送料を後に表示します。生成と Reflection で同じ属性を使えます。
+
+| 変えたいもの | 指定例 | そのまま使える .NET の設定 |
+|---|---|---|
+| 固定の表示名 | `[StructureDisplayName("送料")]` | `Display.Order` と `DisplayFormat` |
+| 言語ごとの表示名 | `[StructureDisplayName(typeof(ShippingNotice), nameof(ShippingNotice.FeeName))]` | `Display.Order` と `DisplayFormat` |
+| 表示の順序 | `[StructureDisplayOrder(1)]` | `Display.Name` と `DisplayFormat` |
+
+`FeeName` は `UICulture` を受け取る `public static string FeeName(CultureInfo ui)` です。伝票番号は `Display` の「No.」を使い、送料は日本語で「送料」、英語で「Shipping fee」と表示します。表示順は小さい値が先です。比較順や保存する項目 ID は変わりません。
+
 ## 見せ方を切り替える
 
 [同じ注文を 8 通りに表示した例](../examples/OrderReview/tables.md) では、明細 7 の単価は半分、数量は 2 倍になりました。横持ちでは小計が同じだと分かり、縦持ちでは変わった項目だけを追えます。[表示例のコード](../examples/OrderReview/OrderLayouts.cs) で比較するのは最初の 1 回です。

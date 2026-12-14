@@ -254,7 +254,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     continue;
                 }
                 var display = Annotation(symbol, "Display");
-                member.Order = Attribute(symbol, "StructureOrder")?.ConstructorArguments[0].Value as int?
+                member.Order = Attribute(symbol, "StructureDisplayOrder")?.ConstructorArguments[0].Value as int?
                     ?? Named(display, "Order") as int?;
                 var label = Label(member, symbol, display);
                 if (member.Id != symbol.Name)
@@ -290,7 +290,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
 
         private string? Label(Member member, ISymbol symbol, AttributeData? display)
         {
-            if (Attribute(symbol, "StructureLabel") is { } current) return StructureLabel(symbol, current);
+            if (Attribute(symbol, "StructureDisplayName") is { } current) return StructureDisplayName(symbol, current);
             var name = Named(display, "Name") as string;
             if (Named(display, "ResourceType") is not ITypeSymbol resource)
                 return name is null ? null : Literal(name);
@@ -357,7 +357,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             return body is null ? null : "static (value, culture) => " + body;
         }
 
-        private string? StructureLabel(ISymbol symbol, AttributeData label)
+        private string? StructureDisplayName(ISymbol symbol, AttributeData label)
         {
             if (label.ConstructorArguments.Length == 1)
             {

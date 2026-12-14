@@ -50,6 +50,13 @@ Require(comparison.Changes.Count() == 2, "送料と単価の 2 件");
 Require(markdown.Contains("配送・送料") && markdown.Contains("明細・7・単価"), "日本語の経路");
 Require(WebUtility.HtmlDecode(html).Contains("Delivery / Shipping fee"), "英語の経路");
 
+// 伝票番号を先に表示し、送料には言語に応じた名前と共通の数値書式を使う。
+var notice = ShippingNotice.StructureSchema.Read(new ShippingNotice(1200m, "X7"));
+var slip = notice.RenderMarkdown(japanese);
+Require(slip.Contains("No.") && slip.Contains("送料") && slip.Contains("1,200.00") &&
+    slip.IndexOf("No.", StringComparison.Ordinal) < slip.IndexOf("送料", StringComparison.Ordinal) &&
+    notice.RenderHtml(english).Contains("Shipping fee"), "配送伝票の表示名と順序");
+
 // 入力を渡さずに選択画面の表示言語を切り替える。
 var cost = schema.Field<decimal>(nameof(Order.Shipping), nameof(ShippingOptions.Cost));
 var group = schema.GetParent(cost.Info)!;

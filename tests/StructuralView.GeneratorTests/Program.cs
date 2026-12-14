@@ -50,7 +50,7 @@ public sealed record Report(string Name, IReadOnlyList<Item> Items)
     [StructureIgnore] public double Ignored => throw new Exception("must not evaluate");
 }
 public sealed record Item([property: StructureKey] int Id,
-    [property: StructureId("price"), StructureLabel(typeof(Labels), nameof(Labels.Price)), StructureOrder(-1)] double Price);
+    [property: StructureId("price"), StructureDisplayName(typeof(Labels), nameof(Labels.Price)), StructureDisplayOrder(-1)] double Price);
 public static class Labels
 {
     public static string Price(CultureInfo culture) => culture.TwoLetterISOLanguageName == "ja" ? "単価" : "Price";
@@ -666,7 +666,7 @@ public sealed class Delivery(Status[] values)
     public Status[] Statuses { get { Reads++; return values; } }
     public int[] Other => throw new Exception("unselected");
 }
-public enum Status { [StructureLabel("配達済み")] Delivered, Open }
+public enum Status { [StructureDisplayName("配達済み")] Delivered, Open }
 public static class Probe
 {
     public static void Run()
@@ -769,7 +769,7 @@ DiagnosticCase("nullable な要素キー", "SVGEN003", """
 [GenerateStructureSchema("x")] public record Model([property: StructureKey] int? A);
 """);
 DiagnosticCase("不正なラベル提供先", "SVGEN003", """
-[GenerateStructureSchema("x")] public record Model([property: StructureLabel(typeof(Labels), "Bad")] int A);
+[GenerateStructureSchema("x")] public record Model([property: StructureDisplayName(typeof(Labels), "Bad")] int A);
 public static class Labels { public static int Bad(System.Globalization.CultureInfo c) => 1; }
 """);
 DiagnosticCase("リソースの公開文字列プロパティがない", "SVGEN003", """
@@ -896,12 +896,12 @@ internal sealed record ReflectionDisplay(
     Dictionary<DisplayBits, decimal> Map, HashSet<DisplayBits> Set, int[,] Grid);
 internal enum DisplayChoice
 {
-    [StructureLabel(typeof(DisplayLabels), nameof(DisplayLabels.First))] First
+    [StructureDisplayName(typeof(DisplayLabels), nameof(DisplayLabels.First))] First
 }
 [Flags]
 internal enum DisplayBits
 {
-    [StructureLabel("flag-one")] First = 1,
+    [StructureDisplayName("flag-one")] First = 1,
     [System.ComponentModel.DataAnnotations.Display(Name = "flag-two")] Second = 2
 }
 internal static class DisplayLabels

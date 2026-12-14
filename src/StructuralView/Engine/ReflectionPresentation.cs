@@ -24,7 +24,7 @@ internal static class ReflectionPresentation
 
     internal static Func<CultureInfo,string?>? Label(MemberInfo member)
     {
-        if (member.GetCustomAttribute<global::Immutive.StructuralView.StructureLabelAttribute>(false) is { } current)
+        if (member.GetCustomAttribute<global::Immutive.StructuralView.StructureDisplayNameAttribute>(false) is { } current)
         {
             if (current.Provider is null) return _ => current.Text;
             var method = current.Provider.GetMethod(current.Method!, BindingFlags.Public | BindingFlags.Static,
