@@ -23,6 +23,7 @@ foreach (var view in new[] { Order.StructureView, StructureView.From<Order>("ord
     CheckConcurrency(view);
 }
 CheckConcurrency(DefineOrder(counters), counters);
+CheckSelectionAndVisibility();
 CheckFormats();
 CheckMemberIdentity();
 CheckFlatten();
@@ -108,6 +109,43 @@ void CheckConcurrency(StructureView<Order> view, Counters? counts = null)
     });
     if (counts is not null)
         Check(counts is { Before: 1, After: 1, Compared: 1, Translated: > 0, Formatted: > 0 });
+}
+
+void CheckSelectionAndVisibility()
+{
+    var views = new[] { ObservedOrder.StructureView, StructureView.From<ObservedOrder>("order"), ObservedOrder.Define() };
+    foreach (var view in views)
+    {
+        var before = new ObservedOrder(OrderCase.Before());
+        var after = new ObservedOrder(OrderCase.After());
+        var lines = view.Repeat<ObservedLine>("Lines");
+        var price = lines.ByKey(7).Get(lines.Element.Field<decimal>("UnitPrice"));
+        var selected = view.Select(price).Compare(before, after);
+        Check(selected.Changes.Single() is
+            { Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "UnitPrice" }], Before.Value: 100m, After.Value: 50m });
+        Check(!selected.RenderHtml(japanese with { DifferencesOnly = false }).Contains("Shipping"));
+        Check(before.Shipping.CostReads == 0 && after.Shipping.CostReads == 0);
+
+        var full = view.Compare(before, after);
+        var changes = full.Changes.ToArray();
+        var cost = changes.Single(c => c.Path is [{ MemberId: "Shipping" }, { MemberId: "Cost" }]).Path;
+        Check(before.Shipping.CostReads == 1 && after.Shipping.CostReads == 1);
+        var flat = japanese.WithMember<ObservedOrder>("Shipping", new() { Flatten = true, Order = 1 });
+        var hidden = flat.WithPath(cost, new() { Hidden = true });
+        var text = full.RenderMarkdown(hidden);
+        Check(text.Contains("非表示の差分は1件です。") && !text.Contains("1200") && !text.Contains("1500.5"));
+
+        // 同じ経路への後の設定が Hidden を置き換える。非表示を保つ二つの指定方法も確認する。
+        var label = new StructureItemStyle { Label = ui => ui.TwoLetterISOLanguageName == "ja" ? "送料" : "Shipping fee" };
+        var renamed = hidden.WithPath(cost, label);
+        Check(Precedes(full.RenderMarkdown(renamed), "| 送料 | 1200 |", "| Lines |"));
+        Check(Precedes(full.RenderHtml(renamed with { UICulture = english.UICulture }), ">Shipping fee<", ">Lines<"));
+        Check(full.RenderMarkdown(flat.WithPath(cost, label with { Hidden = true })) == text);
+        Check(full.RenderMarkdown(renamed with { HiddenPaths = [cost] }) == text);
+        Check(full.Changes.SequenceEqual(changes));
+        Check(full.After.Values.Single(v => v.Path.Equals(cost)).Value is 1500.5m);
+        Check(before.Shipping.CostReads == 1 && after.Shipping.CostReads == 1);
+    }
 }
 
 void CheckFormats()

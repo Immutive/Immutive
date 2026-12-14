@@ -10,6 +10,7 @@
     <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../OrderExample/Order.cs" Link="Order.cs" />
+    <Compile Include="../SelectionContracts/ObservedOrder.cs" Link="ObservedOrder.cs" />
     <EmbeddedResource Include="../OrderExample/Labels*.resx" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

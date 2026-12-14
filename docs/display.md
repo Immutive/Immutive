@@ -2,6 +2,17 @@
 
 [実行例](../examples/OrderReview/Program.cs) では、変更前に単価 100 の明細が、変更後に 50 になりました。どの値を比較するかは選択で決めます。どの順序で読者に見せるかは出力時に指定します。
 
+## 送料を比較から外すか、表示だけで隠すか
+
+[注文の例](../README.md#比較する項目を決める) では、明細 7 の単価と送料が変わりました。小計は同じです。
+
+| 目的 | 操作 | `Changes` に残る変更 | 送料の取得 |
+|---|---|---|---|
+| 明細 7 の単価だけを調べる | `view.Select(line.UnitPrice)` で絞ってから比較 | 単価の 1 件 | なし |
+| 送料を含めて比較し、単価だけを見せる | 比較後に送料の経路を `HiddenPaths` に指定 | 単価と送料の 2 件 | 左右で各 1 回 |
+
+送料を隠した表には「非表示の差分は1件です。」と表示されます。表示言語や項目の順序を変えても、送料の変更は `Changes` に残り、元のツリーから金額を参照できます。取得を避けたい項目は、最初に選択から外してください。
+
 ## 表示言語と数値書式
 
 項目名には .NET の `Display`、送料の金額には `DisplayFormat` を付けます。[モデル](../tests/OrderExample/Order.cs) と [日本語](../tests/OrderExample/Labels.ja.resx)・[既定言語](../tests/OrderExample/Labels.resx) のリソースを参照してください。
@@ -25,6 +36,8 @@ var table = comparison.RenderMarkdown(byShipping);
 - 表は `UseFullPath` と `PathSeparator` で階層の見せ方を選べます。`Flatten` は表示上の親を一段省き、`FlattenSeparator` で親と子の表示名をつなげます。
 - 元の経路、メンバー、型の順で書式を探します。同じ範囲では `StructureSide.Before` や `After` に指定した書式が共通の書式に優先します。
 - 出力先を指定するときは `comparison.WriteMarkdown(writer, japanese)` または `WriteHtml` を使います。呼び出し元がライターを閉じます。
+
+> `WithPath` や `WithMember` で同じ対象を再指定すると、その対象の設定全体を置き換えます。たとえば `Hidden = true` の後に `Label` だけを指定すると、項目が再び表示されます。両方を一つの `StructureItemStyle` にまとめるか、非表示にする経路を `HiddenPaths` に指定してください。
 
 ## 表示文字列で明細を探す
 
