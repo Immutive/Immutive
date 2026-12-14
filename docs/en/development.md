@@ -35,6 +35,8 @@ For an environment with a deliberate restore configuration, pass `--nuget-config
 
 The runtime package targets `netstandard2.0` and `net10.0`. Normal CI verifies the modern asset first, then passes the same NuGet archive to a Windows job for shared Framework contract tests, a Framework consumer, and the minimum supported analyzer host. The 4.7.2 consumer is compiled against its reference assemblies; runtime checks execute on 4.8. See [supported environments](compatibility.md) for the distinction between runtime, consumer compiler, and the SDK used to build this repository.
 
+To repeat the Framework checks on Windows, install the SDK from `global.json`, SDK `8.0.100`, and .NET Framework 4.8. Place the already verified package in `artifacts` in a checkout of the same commit, then run `py -3 eng/validate.py --legacy`. This mode restores isolated consumers without rebuilding the product and writes `artifacts/legacy-verification.json` and Framework test results.
+
 There is no implicit released-package baseline. To compare against an independently selected release of this package, run:
 
 ```bash
@@ -48,6 +50,8 @@ The pinned API compatibility tool is restored only for this explicit comparison.
 Full validation collects line and branch coverage with the pinned `coverlet.collector` package through VSTest and [eng/coverage.runsettings](https://github.com/Immutive/ValueCollections/blob/main/eng/coverage.runsettings). The test SDK and collector versions are recorded with the SDK version and measurement settings. The collector uses VSTest data collectors; it does not use Microsoft Testing Platform. See the [Coverlet integration guide](https://github.com/coverlet-coverage/coverlet/blob/v10.1.1/Documentation/VSTestIntegration.md).
 
 The following scopes are reported independently:
+
+Runtime coverage is measured on the `net10.0` asset. The Framework job executes the portable asset's contracts separately; its results do not imply line or branch coverage of every target framework.
 
 | Scope | Assembly | Sources |
 | --- | --- | --- |

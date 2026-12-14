@@ -35,6 +35,8 @@ Gitのオブジェクト形式はSHA-1とSHA-256に対応します。SHA-256で�
 
 ランタイムパッケージは`netstandard2.0`と`net10.0`を対象にします。通常のCIでは現行.NET向けアセットを検証し、生成した同一のNuGetアーカイブをWindowsジョブへ渡して、Frameworkの共通契約テスト、利用コード、対応する最小のAnalyzerホストを検証します。4.7.2向けの利用コードは参照アセンブリに対してコンパイルし、実行確認には4.8を使います。実行環境・利用側コンパイラー・このリポジトリをビルドするSDKの違いは[対応環境](compatibility.md)を参照してください。
 
+WindowsでFrameworkの検証を再実行する場合は、`global.json`のSDK、SDK `8.0.100`、.NET Framework 4.8をインストールします。同じコミットのチェックアウトの`artifacts`へ検証済みパッケージを配置し、`py -3 eng/validate.py --legacy`を実行してください。製品を再ビルドせずに独立した利用プロジェクトを復元し、`artifacts/legacy-verification.json`とFrameworkのテスト結果を出力します。
+
 公開済みパッケージとの比較は暗黙に実行しません。比較対象のリリース版を明示する場合は、次のように指定します。
 
 ```bash
@@ -48,6 +50,8 @@ python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nu
 通常の検証コマンドは、バージョンを固定した`coverlet.collector`と[eng/coverage.runsettings](https://github.com/Immutive/ValueCollections/blob/main/eng/coverage.runsettings)を使い、VSTest経由で行・分岐カバレッジを収集します。テストSDKとcollectorのバージョン、実行したSDK、測定設定を結果に記録します。collectorにはVSTestのデータ収集機構を使用し、Microsoft Testing Platformは使用しません。設定の根拠は[Coverletの連携ガイド](https://github.com/coverlet-coverage/coverlet/blob/v10.1.1/Documentation/VSTestIntegration.md)を参照してください。
 
 次の対象を独立して集計します。
+
+ランタイムのカバレッジは`net10.0`アセットで測定します。Frameworkジョブでは互換用アセットの契約を別途実行検証しますが、全ターゲットの行・分岐カバレッジを測定するわけではありません。
 
 | 対象 | アセンブリ | ソース |
 | --- | --- | --- |
