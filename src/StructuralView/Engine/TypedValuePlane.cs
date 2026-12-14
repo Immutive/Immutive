@@ -4,13 +4,33 @@ using System.Reflection;
 
 namespace StructuralView.Engine;
 
-internal sealed record TypedRowMember<TSource>(PathSegment.Member Name,
-    Func<bool> IsScalar, Func<IReadOnlyList<TSource>, IVisitColumn<TSource>> CreateColumn,
+internal sealed record TypedRowMember<TSource>(PathSegment.Member Name, ScalarMetadata? Scalar = null,
+    Func<IReadOnlyList<TSource>, IVisitColumn<TSource>>? CreateColumn = null,
     Delegate? Getter = null);
 
 internal sealed record TypedRowPlan<TSource>(
-    Func<TSource, TraversalState, PathSegment, StructureNode> InspectNode,
-    TypedRowMember<TSource>[] Members, MemberLayout Layout);
+    Func<TSource, TraversalState, PathSegment, int, StructureNode> InspectRow,
+    TypedRowMember<TSource>[] Members, MemberLayout Layout)
+{
+    internal bool AllScalar { get; } = Members.All(member => member.Scalar is not null);
+
+    internal int FindKey(MemberInfo? directMember, Delegate? declaredGetter)
+    {
+        for (int i = 0; i < Members.Length; i++)
+        {
+            var member = Members[i];
+            if (directMember is not null
+                ? member.Name.DeclaringType == directMember.DeclaringType &&
+                    StringComparer.Ordinal.Equals(member.Name.OriginalName, directMember.Name)
+                : declaredGetter is not null && Equals(member.Getter, declaredGetter))
+                return i;
+        }
+        return -1;
+    }
+
+    internal Func<TSource, PathSegment, StructureNode> BindKey(TraversalState state, int keySlot)
+        => (row, identity) => InspectRow(row, state, identity, keySlot);
+}
 
 internal sealed class TypedColumn<TSource,TValue> : IVisitColumn<TSource>
 {
@@ -110,7 +130,7 @@ internal sealed class TypedRows<T> : ITypedRows,IElementSlots<T>,IVisitRows
         this.plan=plan;
         this.ancestry=ancestry;
         checkReferences=!typeof(T).IsValueType && (typeof(T).IsInterface || ancestry.HasAncestor<T>());
-        columns=Members.Select(m=>m.CreateColumn(rows)).ToArray();
+        columns=Members.Select(m=>m.CreateColumn!(rows)).ToArray();
     }
 
     // Validity checks, keys, columns and projections can revisit one position.
@@ -128,7 +148,7 @@ internal sealed class TypedRows<T> : ITypedRows,IElementSlots<T>,IVisitRows
     internal static StructureNode.Group? TryCreate(TypedRowPlan<T>? plan,IReadOnlyCollection<T> values,
         TraversalState ancestry,PathSegment segment,Type declaredType)
     {
-        if(plan is null || plan.Members.Length==0 || plan.Members.Any(m=>!m.IsScalar())) return null;
+        if(plan is null || plan.Members.Length==0 || !plan.AllScalar) return null;
         var policies=BclCollectionPolicies.Instance;
         if(policies.SequenceKind(values)!=GroupKind.Sequence ||
             !ReferenceEquals(policies.SequencePolicy(values),EqualityComparer<T>.Default)) return null;
@@ -143,23 +163,23 @@ internal sealed class TypedRows<T> : ITypedRows,IElementSlots<T>,IVisitRows
         Func<object?,CultureInfo,string?>? formatter,IInspectionEquality? valuePolicy,
         MemberInfo? directMember=null,Func<T,K>? declaredGetter=null) where K:notnull
     {
-        if(plan is null || plan.Members.Length==0 || plan.Members.Any(m=>!m.IsScalar())) return null;
+        if(plan is null || plan.Members.Length==0) return null;
+        int slot = plan.FindKey(directMember, declaredGetter);
+        if (!plan.AllScalar)
+        {
+            // 子グループを持つ行は通常のツリーで評価する。行キーと同じ取得関数の
+            // 単一値だけは、照合時に確定したキーを使う。
+            if (slot < 0 || plan.Members[slot].Scalar is not ScalarBinding<K>) return null;
+            return InspectionRuntime.InspectConfiguredKeyedSequence(BclCollectionPolicies.Instance,
+                values, segment, declaredType, key, comparer, policyId,
+                plan.BindKey(ancestry, slot),
+                standard, formatter, valuePolicy, deferChildren: true);
+        }
         BclCollectionPolicies.Instance.RequireDefaultSequencePolicy(values);
         var rows=CaptureRows(values);
         var storage=new TypedRows<T>(rows,plan,ancestry);
         var policy=InspectionIdentity.CreateTyped(comparer,policyId);
-        TypedColumn<T,K>? sharedKey=null;
-        if(directMember is not null)
-        {
-            int slot=Array.FindIndex(storage.Members,m=>m.Name.DeclaringType==directMember.DeclaringType &&
-                StringComparer.Ordinal.Equals(m.Name.OriginalName,directMember.Name));
-            if(slot>=0) sharedKey=storage.columns[slot] as TypedColumn<T,K>;
-        }
-        else if(declaredGetter is not null)
-        {
-            int slot=Array.FindIndex(storage.Members,m=>Equals(m.Getter,declaredGetter));
-            if(slot>=0) sharedKey=storage.columns[slot] as TypedColumn<T,K>;
-        }
+        var sharedKey = slot < 0 ? null : storage.columns[slot] as TypedColumn<T,K>;
         K ReadKey(int i)
         {
             var row=rows[i];
@@ -244,7 +264,7 @@ internal sealed class TypedRows<T> : ITypedRows,IElementSlots<T>,IVisitRows
     private StructureNode Row(int index)
     {
         var value=rows[index];
-        if (!Valid(value)) return plan.InspectNode(value, ancestry, RowSegment(index));
+        if (!Valid(value)) return plan.InspectRow(value, ancestry, RowSegment(index), -1);
         var cache = RowsForTraversal(scalarsOnly: false);
         var row = cache.Count == 0 ? CreateRow(index) : cache[index];
         return StructureNode.Group.ColumnRow(row, plan.Layout, typeof(T));

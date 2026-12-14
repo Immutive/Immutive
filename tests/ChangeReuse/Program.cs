@@ -5,6 +5,7 @@ CheckPartialEnumeration();
 CheckFailure();
 CheckPaths();
 CheckLifetime();
+CheckNestedKeys();
 Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
 
 static StructureView<Order> Orders(Func<Line, decimal> read, bool keyed = true)
@@ -104,6 +105,55 @@ static void CheckLifetime()
     Check(changes.Single().After!.Value is 2m);
 }
 
+static void CheckNestedKeys()
+{
+    Func<KeyedLine, int> key = x => x.Id;
+    var detail = StructureView.Define<Detail>("detail", b => b.Scalar("Amount", x => x.Amount));
+    StructureView<KeyedOrder> Define(Func<KeyedLine, int> field)
+    {
+        var lines = StructureView.Define<KeyedLine>("line", b =>
+        {
+            b.Scalar("Code", field);
+            b.Group("Detail", x => x.Detail, detail);
+        });
+        return StructureView.Define<KeyedOrder>("order", b => b.Repeat("Lines", x => x.Lines, key, lines));
+    }
+
+    foreach (var view in new[] { Define(key), StructureView.From<KeyedOrder>("order"), KeyedOrderStructure.View })
+    {
+        var lines = view.Repeat<KeyedLine>("Lines");
+        var code = lines.Element.Field<int>("Code");
+        var amount = lines.Element.Field<int>("Detail", "Amount");
+        var filtered = view.Select(lines.Where(code, value => value == 7).Get(amount));
+
+        var line = new KeyedLine(7, new(100));
+        var read = view.Read(new([line]));
+        Check(read.Values.Select(x => x.Value).SequenceEqual([7, 100]));
+        Check(read.Values.Count() == 2 && line.KeyReads == 1);
+
+        var included = new KeyedLine(7, new(100));
+        var excluded = new KeyedLine(8, new(200));
+        Check(filtered.Read(new([included, excluded])).Values.Single().Value is 100);
+        Check(included.KeyReads == 1 && excluded.KeyReads == 1);
+
+        foreach (var comparisonView in new[] { view, filtered })
+        {
+            var before = new KeyedLine(7, new(100));
+            var after = new KeyedLine(7, new(120));
+            var comparison = comparisonView.Compare(new([before]), new([after]));
+            Check(comparison.HasChanges);
+            Check(comparison.Changes.Single() is { Before.Value: 100, After.Value: 120 });
+            Check(comparison.Before.Values.Last().Value is 100 && comparison.After.Values.Last().Value is 120);
+            Check(before.KeyReads == 1 && after.KeyReads == 1);
+        }
+    }
+
+    // 項目名と型が同じでも、別の取得関数の結果を行キーで置き換えない。
+    var distinct = Define(x => x.Detail.Amount);
+    var scalar = distinct.Read(new([new(7, new(100))])).Values.First();
+    Check(scalar.Value is 100 && scalar.Path[1].Key is 7);
+}
+
 // 比較結果を手放し、差分の列挙だけを保持する。キーの復元後に元の明細一覧は不要。
 [MethodImpl(MethodImplOptions.NoInlining)]
 static (IEnumerable<StructureChange>, WeakReference, WeakReference) Detached()
@@ -123,3 +173,14 @@ static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] 
 internal sealed record Batch(IReadOnlyList<Order> Orders);
 internal sealed record Order(string Id, IReadOnlyList<Line> Lines);
 internal sealed record Line(string Id, decimal UnitPrice);
+
+[GenerateStructureView("order")]
+internal sealed record KeyedOrder(IReadOnlyList<KeyedLine> Lines);
+internal sealed record Detail(int Amount);
+internal sealed class KeyedLine(int id, Detail detail)
+{
+    internal int KeyReads;
+    [StructureKey, StructureId("Code")]
+    public int Id { get { Interlocked.Increment(ref KeyReads); return id; } }
+    public Detail Detail => detail;
+}

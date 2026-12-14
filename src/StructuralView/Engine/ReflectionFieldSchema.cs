@@ -57,7 +57,7 @@ internal sealed partial class ReflectionPlanBuilder
         var name = DescribeMember(member, typeof(T));
         var scalar = (plan.Target as ReflectionScalarPlan<TValue>)?.Scalar;
         return new(name, (value, state, segment) => plan.InspectNode(getter(value), state, segment),
-            () => scalar is not null, rows => new TypedColumn<T, TValue>(getter, scalar!, name, rows),
+            () => scalar, rows => new TypedColumn<T, TValue>(getter, scalar!, name, rows),
             getter, plan.DescribeCatalog, null);
     }
 }

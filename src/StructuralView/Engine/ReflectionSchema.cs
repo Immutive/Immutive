@@ -176,27 +176,35 @@ internal sealed class ReflectionObjectPlan(Type type,Func<PathSegment,StructureN
             }
             var valueType=member.Member is PropertyInfo property ? property.PropertyType : ((FieldInfo)member.Member).FieldType;
             var scalar=member.Plan is DeferredReflectionPlan deferred ? deferred.Target : member.Plan;
-            if (scalar.GetType()!=typeof(ReflectionScalarPlan<>).MakeGenericType(valueType)) return null;
+            if (scalar.GetType()!=typeof(ReflectionScalarPlan<>).MakeGenericType(valueType))
+            {
+                columns[i] = new(member.Name);
+                continue;
+            }
             var factory=typeof(ReflectionObjectPlan).GetMethod(nameof(CreateColumn),BindingFlags.Static|BindingFlags.NonPublic)!;
             columns[i]=(TypedRowMember<TSource>)factory.MakeGenericMethod(typeof(TSource),valueType).Invoke(null,[member,scalar])!;
         }
-        return new((value,state,segment)=>InspectNode(value,state,segment),columns,layout);
+        return new((value,state,segment,keySlot)=>InspectRow(value,state,segment,keySlot),columns,layout);
     }
 
     private static TypedRowMember<TSource> CreateColumn<TSource,TValue>(BoundReflectionMember member,ReflectionScalarPlan<TValue> plan)
     {
         var getter=ReflectionAccessors.CreateTyped<TSource,TValue>(member.Member!);
-        return new(member.Name,static ()=>true,
+        return new(member.Name, plan.Scalar,
             rows=>new TypedColumn<TSource,TValue>(getter,plan.Scalar,member.Name,rows));
     }
 
     internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
+        => InspectRow(value, state, segment, -1);
+
+    private StructureNode InspectRow(object? value, TraversalState state, PathSegment segment, int keySlot)
     {
         if (value is null) return nullNode(segment);
         var ancestry = state.Enter(value, trackReference);
         if (state.Deferred)
             return StructureNode.Group.DeferredObject(segment, layout,
-                i => boundMembers[i].Member.Plan.InspectNode(boundMembers[i].Member.Read(value),
+                i => boundMembers[i].Member.Plan.InspectNode(
+                    i == keySlot ? ((PathSegment.Key)segment).Value : boundMembers[i].Member.Read(value),
                     ancestry, boundMembers[i].Segment), type);
 
         var children = ImmutableArray.CreateBuilder<StructureNode>(boundMembers.Length);
