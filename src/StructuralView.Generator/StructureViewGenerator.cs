@@ -424,9 +424,10 @@ public sealed partial class StructureViewGenerator : IIncrementalGenerator
             var interfaces = named.AllInterfaces.Concat(new[] { named });
             var lists = interfaces.Where(i => i.OriginalDefinition.ToDisplayString() ==
                 "System.Collections.Generic.IReadOnlyList<T>").ToArray();
-            // A set or map can also implement a list interface. Indexing must never
-            // silently replace its key equality policy.
-            if (lists.Length != 1 || interfaces.Any(i => i.OriginalDefinition.ToDisplayString() is
+            // Reflection rejects conflicting element types. A list with additional
+            // set or dictionary semantics cannot silently switch to positional matching.
+            if (lists.Length != 1 || interfaces.Count(i => i.OriginalDefinition.ToDisplayString() ==
+                "System.Collections.Generic.IReadOnlyCollection<T>") != 1 || interfaces.Any(i => i.OriginalDefinition.ToDisplayString() is
                 "System.Collections.Generic.IReadOnlySet<T>" or
                 "System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>")) return null;
             return lists[0].TypeArguments[0];

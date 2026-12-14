@@ -781,6 +781,11 @@ DiagnosticCase("相互再帰", "SVGEN002", """
 [GenerateStructureView("x")] public record Model(Child Child);
 public record Child(Model Parent);
 """);
+DiagnosticCase("異なる要素型の列を暗黙に一方へ決めない", "SVGEN002", """
+using System.Collections.Generic;
+public interface Codes : IReadOnlyList<int>, IReadOnlyCollection<string> { }
+[GenerateStructureView("x")] public record Model(Codes Codes);
+""");
 DiagnosticCase("集合を位置で照合する列に変換しない", "SVGEN002", """
 using System.Collections.Generic;
 public interface Codes : IReadOnlySet<int>, IReadOnlyList<int> { }
