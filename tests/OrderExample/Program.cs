@@ -3,6 +3,9 @@ using System.Globalization;
 using System.Reflection;
 using OrderExample;
 
+if (args.Length > 1)
+    throw new ArgumentException("照合する README のパスを 1 つだけ指定してください。");
+
 var before = OrderCase.Before();
 var after = OrderCase.After();
 
@@ -51,7 +54,9 @@ Console.WriteLine(table);
 if (args.Length == 1)
 {
     var readme = File.ReadAllText(args[0]).ReplaceLineEndings("\n");
-    Require(readme.Contains(table, StringComparison.Ordinal), "README の送料表示");
+    var tables = readme.Split("\n\n", StringSplitOptions.TrimEntries)
+        .Where(block => block.StartsWith(rows[0] + "\n", StringComparison.Ordinal));
+    Require(tables.SequenceEqual([table]), "README の送料表示");
 }
 
 static void Require(bool success, string description)
