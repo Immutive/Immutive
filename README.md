@@ -6,7 +6,7 @@ Immutable .NET collections with explicit value equality and selectable storage.
 
 ## Quick start
 
-Use the `Immutive.ValueCollections` namespace. The package contains `netstandard2.0` and `net10.0` assets. CI runs the library on .NET 10 and .NET Framework 4.8, and compiles a .NET Framework 4.7.2 consumer. See [supported environments](docs/en/compatibility.md) for runtime, compiler, and analyzer requirements. This example uses C# collection expressions; older compilers can use constructors and arrays.
+Use the `Immutive.ValueCollections` namespace. The package contains `netstandard2.0` and `net10.0` assets. CI runs .NET 10 and net48 consumers (the latter on the Windows runner's installed Framework), and compiles a .NET Framework 4.7.2 consumer. See [supported environments](docs/en/compatibility.md) for runtime, compiler, and analyzer requirements. This example uses C# collection expressions; older compilers can use constructors and arrays.
 
 ```csharp
 using Immutive.ValueCollections;

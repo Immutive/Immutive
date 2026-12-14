@@ -33,9 +33,9 @@ For an environment with a deliberate restore configuration, pass `--nuget-config
 
 ## Compatibility
 
-The runtime package targets `netstandard2.0` and `net10.0`. Normal CI verifies the modern asset first, then passes the same NuGet archive to a Windows job for shared Framework contract tests, a Framework consumer, and the minimum supported analyzer host. The 4.7.2 consumer is compiled against its reference assemblies; runtime checks execute on 4.8. See [supported environments](compatibility.md) for the distinction between runtime, consumer compiler, and the SDK used to build this repository.
+The runtime package targets `netstandard2.0` and `net10.0`. Normal CI verifies the modern asset first, then passes the same NuGet archive to a Windows job for shared Framework contract tests, a Framework consumer, and the minimum supported analyzer host. The 4.7.2 consumer is compiled against its reference assemblies; net48 runtime checks use the Windows runner's installed Framework 4.8 or newer. See [supported environments](compatibility.md) for the distinction between runtime, consumer compiler, and the SDK used to build this repository.
 
-To repeat the Framework checks on Windows, install the SDK from `global.json`, SDK `8.0.100`, and .NET Framework 4.8. Place the already verified package in `artifacts` in a checkout of the same commit, then run `py -3 eng/validate.py --legacy`. This mode restores isolated consumers without rebuilding the product and writes `artifacts/legacy-verification.json` and Framework test results.
+To repeat the Framework checks on Windows, install the SDK from `global.json`, SDK `8.0.100`, and .NET Framework 4.8 or newer. Place the already verified package in `artifacts` in a checkout of the same commit, then run `py -3 eng/validate.py --legacy`. This mode restores isolated consumers without rebuilding the product and writes `artifacts/legacy-verification.json` and Framework test results.
 
 There is no implicit released-package baseline. To compare against an independently selected release of this package, run:
 

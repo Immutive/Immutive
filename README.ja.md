@@ -6,7 +6,7 @@
 
 ## クイックスタート
 
-ルート名前空間は `Immutive.ValueCollections` です。パッケージには `netstandard2.0` と `net10.0` のアセットを含めます。CIでは.NET 10と.NET Framework 4.8で実行し、.NET Framework 4.7.2向けの利用コードもコンパイルします。実行環境・コンパイラー・Analyzerの要件は[対応環境](docs/ja/compatibility.md)を参照してください。以下はC#のコレクション式を使う例です。古いコンパイラーではコンストラクターと配列を使います。
+ルート名前空間は `Immutive.ValueCollections` です。パッケージには `netstandard2.0` と `net10.0` のアセットを含めます。CIでは.NET 10とnet48向けの利用コードを実行し、.NET Framework 4.7.2向けにもコンパイルします。net48の実行にはWindowsランナーにインストールされているFrameworkを使います。実行環境・コンパイラー・Analyzerの要件は[対応環境](docs/ja/compatibility.md)を参照してください。以下はC#のコレクション式を使う例です。古いコンパイラーではコンストラクターと配列を使います。
 
 ```csharp
 using Immutive.ValueCollections;

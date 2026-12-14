@@ -6,7 +6,7 @@ namespace Immutive.ValueCollections;
 
 /// <summary>Ordered deque, separate equality domain from lists, stacks and queues.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(SpecializedFactories), nameof(SpecializedFactories.CreateIDeque))]
-public interface IValueDeque<T> : IValueSequence<T>, IEquatable<IValueDeque<T>>
+public interface IValueDeque<T> : IValueSequence<T>, IEquatable<IValueDeque<T>?>
 {
     /// <summary>Gets whether the collection is empty.</summary>
     bool IsEmpty { get; }
@@ -88,7 +88,7 @@ public sealed class ValueDeque<T> : IValueDeque<T>, IEquatable<ValueDeque<T>>
 /// <summary>Unordered set-valued multimap. Count is key count; PairCount counts distinct pairs.</summary>
 /// <remarks>Every group is a nonempty immutable set using the multimap's ValueComparer instance. Keys use KeyComparer; empty groups are removed.</remarks>
 public interface IValueMultiMap<TKey,TValue> : IValueCollection<KeyValuePair<TKey,IValueSet<TValue>>>,
-    IReadOnlyDictionary<TKey,IValueSet<TValue>>, IEquatable<IValueMultiMap<TKey,TValue>> where TKey:notnull
+    IReadOnlyDictionary<TKey,IValueSet<TValue>>, IEquatable<IValueMultiMap<TKey,TValue>?> where TKey:notnull
 {
     /// <summary>Attempts to retrieve the value set; returns false and null if the key is absent.</summary>
     new bool TryGetValue(TKey key, [MaybeNullWhen(false)] out IValueSet<TValue> value);
@@ -217,7 +217,7 @@ public sealed class ValueMultiMap<TKey,TValue> : IValueMultiMap<TKey,TValue>, IE
 /// <remarks>Enumeration follows dequeue order. Equivalent priorities retain the first priority as their representative until the bucket becomes empty, preserving enqueue order within the bucket.</remarks>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(SpecializedFactories), nameof(SpecializedFactories.CreateIPriorityQueue))]
 public interface IValuePriorityQueue<TElement,TPriority> : IValueCollection<(TElement Element,TPriority Priority)>,
-    IEquatable<IValuePriorityQueue<TElement,TPriority>> where TPriority:notnull
+    IEquatable<IValuePriorityQueue<TElement,TPriority>?> where TPriority:notnull
 {
     /// <summary>Gets the priority ordering policy; its reference identity participates in value equality.</summary>
     IComparer<TPriority> OrderingComparer { get; }

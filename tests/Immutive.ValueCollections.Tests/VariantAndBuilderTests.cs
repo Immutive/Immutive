@@ -11,7 +11,7 @@ public sealed class VariantAndBuilderTests
     {
         IValueDictionary<int, string>[] maps =
         [
-            Pairs.ToValueDictionary(), Pairs.Reverse().ToValueHashDictionary(), Pairs.ToValueSortedDictionary(),
+            Pairs.ToValueDictionary(), Enumerable.Reverse(Pairs).ToValueHashDictionary(), Pairs.ToValueSortedDictionary(),
             Pairs.ToValueSortedArrayDictionary(), Pairs.ToValueFrozenDictionary()
         ];
         foreach (var a in maps)
@@ -50,7 +50,7 @@ public sealed class VariantAndBuilderTests
     public void Ordered_dictionary_keeps_order_as_value()
     {
         var a = Pairs.ToValueOrderedDictionary();
-        var b = Pairs.Reverse().ToValueOrderedDictionary();
+        var b = Enumerable.Reverse(Pairs).ToValueOrderedDictionary();
         Assert.False(a.Equals(b));
         Assert.False(object.Equals(a, Pairs.ToValueDictionary()));
         Assert.Equal(Pairs, a.ToArray());

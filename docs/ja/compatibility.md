@@ -9,10 +9,10 @@
 | 利用環境 | 選択するアセット | CIでの検証 |
 | --- | --- | --- |
 | .NET 10 | `net10.0` | 契約テスト、カバレッジ、独立したパッケージ利用コード |
-| Windowsの.NET Framework 4.8 | `netstandard2.0` | 共通のランタイム契約テスト、独立したパッケージ利用コードの実行 |
+| .NET Framework 4.8向け（`net48`） | `netstandard2.0` | Windowsランナー搭載の4.8以降で共通契約テストと独立した利用コードを実行 |
 | .NET Framework 4.7.2 | `netstandard2.0` | 4.7.2の参照アセンブリに対する利用コードのコンパイル |
 
-Framework側でも、現行.NET向けの検証ジョブで生成した同一のNuGetアーカイブを使います。4.7.2向けのアプリケーションをインストール済みの4.8上で実行しても、4.7.2ランタイム自体の検証にはなりません。それ以前のFrameworkや、その他の.NET Standard互換ランタイムは、この実行検証表の対象外です。
+Framework側でも、現行.NET向けの検証ジョブで生成した同一のNuGetアーカイブを使います。レポートにはアプリのターゲットと、インストール済みランタイムの[レジストリRelease値](https://learn.microsoft.com/en-us/dotnet/framework/install/how-to-determine-which-versions-are-installed)を分けて記録します。net48アプリを4.8.1上で実行しても、元の4.8ランタイム自体を検証したことにはなりません。4.7.2についても同様です。それ以前のFrameworkや、その他の.NET Standard互換ランタイムは、この実行検証表の対象外です。
 
 `netstandard2.0`のアセットは`System.Collections.Immutable`、`System.Memory`、`Microsoft.Bcl.HashCode`に依存します。推移的な依存もNuGetが復元します。ValueCollectionsのDLLだけをコピーせず、PackageReferenceと通常のrestoreを使ってください。Frameworkの実行ファイルでは自動バインドリダイレクトが必要になる場合があり、パッケージ利用側の検証でも有効にしています。
 

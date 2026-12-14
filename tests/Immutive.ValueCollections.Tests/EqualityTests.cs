@@ -126,20 +126,34 @@ public sealed class EqualityTests
     }
 
     [Fact]
+    public void Every_value_equality_interface_accepts_null_and_returns_false()
+    {
+        Assert.False(((IValueList<int>)ValueArray<int>.Empty).Equals(null));
+        Assert.False(((IValueStack<int>)ValueStack<int>.Empty).Equals(null));
+        Assert.False(((IValueQueue<int>)ValueQueue<int>.Empty).Equals(null));
+        Assert.False(((IValueSet<int>)ValueSet<int>.Empty).Equals(null));
+        Assert.False(((IValueDictionary<int, int>)ValueDictionary<int, int>.Empty).Equals(null));
+        Assert.False(((IValueOrderedDictionary<int, int>)ValueOrderedDictionary<int, int>.Empty).Equals(null));
+        Assert.False(((IValueDeque<int>)ValueDeque<int>.Empty).Equals(null));
+        Assert.False(((IValueMultiMap<int, int>)ValueMultiMap<int, int>.Empty).Equals(null));
+        Assert.False(((IValuePriorityQueue<int, int>)ValuePriorityQueue<int, int>.Empty).Equals(null));
+    }
+
+    [Fact]
     public void Randomized_equal_sets_and_maps_have_identical_hashes()
     {
         var rng = new Random(314159);
         for (int i = 0; i < 100; i++)
         {
             var values = Enumerable.Range(0, 30).Select(_ => rng.Next(20)).ToArray();
-            var reversed = values.Reverse().ToArray();
+            var reversed = Enumerable.Reverse(values).ToArray();
             var a = new ValueSet<int>(values);
             var b = new ValueSet<int>(reversed);
             Assert.Equal(a, b);
             Assert.Equal(a.GetHashCode(), b.GetHashCode());
             var pairs = values.Distinct().Select(x => new KeyValuePair<int, int>(x, x*x)).ToArray();
             var x = new ValueDictionary<int, int>(pairs);
-            var y = new ValueDictionary<int, int>(pairs.Reverse());
+            var y = new ValueDictionary<int, int>(Enumerable.Reverse(pairs));
             Assert.Equal(x, y);
             Assert.Equal(x.GetHashCode(), y.GetHashCode());
         }

@@ -21,7 +21,11 @@ internal sealed class OrderedMap<TKey, TValue> : IReadOnlyCollection<KeyValuePai
 
     internal OrderedMap(IEnumerable<KeyValuePair<TKey, TValue>> source, IEqualityComparer<TKey> comparer)
     {
-        int capacity = CollectionCompatibility.TryGetCount(source, out int count) ? count : 0;
+        // The portable map exposes Count through IReadOnlyCollection, which
+        // modern LINQ's TryGetNonEnumeratedCount does not recognize.
+        int capacity = source is IReadOnlyCollection<KeyValuePair<TKey, TValue>> collection
+            ? collection.Count
+            : CollectionCompatibility.TryGetCount(source, out int count) ? count : 0;
         entries = new List<KeyValuePair<TKey, TValue>>(capacity);
         positions = new Dictionary<TKey, int>(capacity, comparer);
         foreach (var pair in source) Add(pair.Key, pair.Value);

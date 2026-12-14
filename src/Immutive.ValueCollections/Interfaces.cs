@@ -21,7 +21,7 @@ public interface IValueSequence<T> : IValueCollection<T>
 /// when that argument is null. The snapshot's <see cref="IValueSequence{T}.ElementComparer"/> is retained by updates.
 /// </remarks>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueList))]
-public interface IValueList<T> : IValueSequence<T>, IImmutableList<T>, IEquatable<IValueList<T>>
+public interface IValueList<T> : IValueSequence<T>, IImmutableList<T>, IEquatable<IValueList<T>?>
 {
     /// <summary>Returns a snapshot with the element appended.</summary>
     new IValueList<T> Add(T item);
@@ -51,7 +51,7 @@ public interface IValueList<T> : IValueSequence<T>, IImmutableList<T>, IEquatabl
 
 /// <summary>An immutable stack with value equality in top-to-bottom order.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueStack))]
-public interface IValueStack<T> : IValueSequence<T>, IImmutableStack<T>, IEquatable<IValueStack<T>>
+public interface IValueStack<T> : IValueSequence<T>, IImmutableStack<T>, IEquatable<IValueStack<T>?>
 {
     /// <summary>Gets whether the collection is empty.</summary>
     new bool IsEmpty { get; }
@@ -67,7 +67,7 @@ public interface IValueStack<T> : IValueSequence<T>, IImmutableStack<T>, IEquata
 
 /// <summary>An immutable queue with value equality in dequeue order.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueQueue))]
-public interface IValueQueue<T> : IValueSequence<T>, IImmutableQueue<T>, IEquatable<IValueQueue<T>>
+public interface IValueQueue<T> : IValueSequence<T>, IImmutableQueue<T>, IEquatable<IValueQueue<T>?>
 {
     /// <summary>Gets whether the collection is empty.</summary>
     new bool IsEmpty { get; }
@@ -83,7 +83,7 @@ public interface IValueQueue<T> : IValueSequence<T>, IImmutableQueue<T>, IEquata
 
 /// <summary>An immutable set with unordered value equality within the same element comparer identity.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueSet))]
-public interface IValueSet<T> : IValueCollection<T>, IImmutableSet<T>, IEquatable<IValueSet<T>>
+public interface IValueSet<T> : IValueCollection<T>, IImmutableSet<T>, IEquatable<IValueSet<T>?>
 #if NET5_0_OR_GREATER
     , IReadOnlySet<T>
 #endif
@@ -123,7 +123,7 @@ public interface IValueSet<T> : IValueCollection<T>, IImmutableSet<T>, IEquatabl
 /// <summary>An immutable dictionary with unordered value equality within the same key and value comparer identities.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueDictionary))]
 public interface IValueDictionary<TKey, TValue> : IValueCollection<KeyValuePair<TKey, TValue>>,
-    IImmutableDictionary<TKey, TValue>, IEquatable<IValueDictionary<TKey, TValue>> where TKey : notnull
+    IImmutableDictionary<TKey, TValue>, IEquatable<IValueDictionary<TKey, TValue>?> where TKey : notnull
 {
     /// <summary>Attempts to retrieve the associated value; returns false and the default value if absent.</summary>
     new bool TryGetValue(TKey key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue value);
@@ -150,7 +150,7 @@ public interface IValueDictionary<TKey, TValue> : IValueCollection<KeyValuePair<
 /// <summary>Insertion order is part of the value. Distinct from unordered dictionaries.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueOrderedDictionary))]
 public interface IValueOrderedDictionary<TKey, TValue> : IValueCollection<KeyValuePair<TKey, TValue>>,
-    IImmutableDictionary<TKey, TValue>, IEquatable<IValueOrderedDictionary<TKey, TValue>> where TKey : notnull
+    IImmutableDictionary<TKey, TValue>, IEquatable<IValueOrderedDictionary<TKey, TValue>?> where TKey : notnull
 {
     /// <summary>Attempts to retrieve the associated value; returns false and the default value if absent.</summary>
     new bool TryGetValue(TKey key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue value);

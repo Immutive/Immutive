@@ -9,10 +9,10 @@ The package contains `netstandard2.0` and `net10.0` runtime assemblies. NuGet se
 | Consumer | Selected asset | CI check |
 | --- | --- | --- |
 | .NET 10 | `net10.0` | Contract tests, coverage, and an isolated package consumer |
-| .NET Framework 4.8 on Windows | `netstandard2.0` | Shared runtime contract tests and an isolated package consumer |
+| .NET Framework 4.8 target (`net48`) | `netstandard2.0` | Shared contracts and an isolated consumer executed on the Windows runner's installed Framework 4.8 or newer |
 | .NET Framework 4.7.2 | `netstandard2.0` | Consumer compilation against 4.7.2 reference assemblies |
 
-The Framework checks consume the same NuGet archive produced by the modern validation job. Running a 4.7.2-targeted application on an installed 4.8 runtime is not a test of the 4.7.2 runtime. Earlier Framework versions and other .NET Standard-compatible runtimes are not part of this execution matrix.
+The Framework checks consume the same NuGet archive produced by the modern validation job. The report records the application target and the installed runtime's [registry Release value](https://learn.microsoft.com/en-us/dotnet/framework/install/how-to-determine-which-versions-are-installed) separately. Running a net48 application on Framework 4.8.1 does not test the original 4.8 runtime; the same distinction applies to 4.7.2. Earlier Framework versions and other .NET Standard-compatible runtimes are not part of this execution matrix.
 
 The `netstandard2.0` asset depends on `System.Collections.Immutable`, `System.Memory`, and `Microsoft.Bcl.HashCode`. NuGet also resolves their transitive dependencies. Use PackageReference and normal restore rather than copying only the ValueCollections DLL. Framework executables may need automatic assembly binding redirects; the package consumer checks exercise them.
 
