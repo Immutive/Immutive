@@ -114,7 +114,7 @@ foreach (var schema in new[] { Bill.StructureSchema, StructureSchema.From<Bill>(
     foreach (var example in OrderCase.ShippingExamples)
     {
         var ui = CultureInfo.GetCultureInfo(example.Language);
-        var style = new StructureStyle { UICulture = ui, Culture = CultureInfo.GetCultureInfo(example.Format), Layout = StructureLayout.Flat };
+        var style = new StructureStyle { UICulture = ui, Culture = CultureInfo.GetCultureInfo(example.Format), Layout = new StructureLayout.Flat() };
         var text = result.RenderMarkdown(style);
         var full = schema.Read(bill).RenderMarkdown(style);
         Check(text.Contains(resources.GetString("Fee", ui)!) && text.Contains("手数料"), "列挙値の翻訳 " + text);

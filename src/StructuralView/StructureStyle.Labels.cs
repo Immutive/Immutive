@@ -8,6 +8,18 @@ public sealed record StructureLabels
 {
     /// <summary>項目名の列です。</summary>
     public string? Item { get; init; }
+    /// <summary>グループ表で要素のキーや位置を表す列です。</summary>
+    public string? Key { get; init; }
+    /// <summary>最上位を表す名前です。</summary>
+    public string? Root { get; init; }
+    /// <summary>指定した経路を隠した欄です。</summary>
+    public string? Hidden { get; init; }
+    /// <summary>横持ちの表で表示対象の値がない欄です。</summary>
+    public string? NotProjected { get; init; }
+    /// <summary>同じ欄で変更前と変更後を区切る文字列です。</summary>
+    public string? InlineSeparator { get; init; }
+    /// <summary>追加や削除などで子の表示を省いた場合の注記です。</summary>
+    public string? Collapsed { get; init; }
     /// <summary>単一の入力を表示する値の列です。</summary>
     public string? Value { get; init; }
     /// <summary>変更前の列です。</summary>
@@ -51,6 +63,12 @@ public sealed record StructureLabels
         return defaults with
         {
             Item = Item ?? defaults.Item,
+            Key = Key ?? defaults.Key,
+            Root = Root ?? defaults.Root,
+            Hidden = Hidden ?? defaults.Hidden,
+            NotProjected = NotProjected ?? defaults.NotProjected,
+            InlineSeparator = InlineSeparator ?? defaults.InlineSeparator,
+            Collapsed = Collapsed ?? defaults.Collapsed,
             Value = Value ?? defaults.Value,
             Before = Before ?? defaults.Before,
             After = After ?? defaults.After,

@@ -14,6 +14,29 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
 var options = new CSharpParseOptions(LanguageVersion.CSharp14);
 var serial = 0;
 
+Run("外部から配置を増やせず、ツリーや平たい表に無効な設定を指定できない", () =>
+{
+    var (compilation, _) = Generate("""
+using Immutive.StructuralView;
+public sealed record Other : StructureLayout
+{
+    public Other(StructureLayout original) : base(original) { }
+}
+public static class Example
+{
+    public static void Run()
+    {
+        _ = new StructureLayout.Tree { Shape = StructureTableShape.Wide };
+        _ = new StructureLayout.Flat { Depth = 2 };
+        _ = new StructureLayout.Grouped(StructureTableShape.Long) { Depth = 2 };
+    }
+}
+""");
+    var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+    Assert(errors.Select(d => d.Id).Order().SequenceEqual(["CS0117", "CS0117", "CS0534"]),
+        string.Join("\n", errors.Select(d => d.ToString())));
+});
+
 Run("型付きハンドル・キー・属性と Reflection の意味が一致", () => Execute("""
 using System;
 using System.Linq;

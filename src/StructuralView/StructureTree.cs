@@ -173,8 +173,9 @@ public sealed class StructureTree
     private void Write(E.ReportWriter writer, StructureStyle? style)
     {
         style ??= new();
-        if (E.ProjectionTransform.Project(root.Value, style.Projection()) is { } projected)
-            E.TableRenderer.Write(projected, writer, style.Context(), style.Configuration(presentation));
+        var projection = style.Projection();
+        if (E.ProjectionTransform.Project(root.Value, projection) is { } projected)
+            E.TableRenderer.Write(projected, writer, style.Context(), style.Configuration(presentation, columnRules: projection?.Rules));
     }
 }
 
@@ -382,8 +383,9 @@ public sealed class StructureComparison
     private void Write(E.ReportWriter writer, StructureStyle? style)
     {
         style ??= new();
-        var projected = E.ProjectionTransform.Project(inner, style.Projection(), style.DifferencesOnly);
-        E.TableRenderer.Write(projected, writer, style.Context(), style.Configuration(presentation, comparison: true));
+        var projection = style.Projection();
+        var projected = E.ProjectionTransform.Project(inner, projection, style.DifferencesOnly);
+        E.TableRenderer.Write(projected, writer, style.Context(), style.Configuration(presentation, comparison: true, columnRules: projection?.Rules));
     }
 }
 

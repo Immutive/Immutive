@@ -3,19 +3,6 @@ using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
-/// <summary>表示する項目の配置です。</summary>
-public enum StructureLayout
-{
-    /// <summary>単一結果はツリー、比較結果は表です。</summary>
-    Auto,
-    /// <summary>全項目を一つの表に表示します。</summary>
-    Flat,
-    /// <summary>階層を保って表示します。</summary>
-    Tree,
-    /// <summary>グループごとに表を分けます。</summary>
-    Grouped
-}
-
 /// <summary>表示の言語・書式・配置です。元の値と差分は変えません。</summary>
 /// <remarks>
 /// 書式の優先順位は元の経路、メンバー、宣言型、スキーマの項目書式、数値の共通書式です。
@@ -31,10 +18,8 @@ public sealed partial record StructureStyle
     public bool UseDefaults { get; init; } = true;
     /// <summary>数値、数値を含む帳票値、数値キーの表示書式です。項目固有の書式を優先し、nullでは元の定義を使います。</summary>
     public string? NumberFormat { get; init; }
-    /// <summary>項目の配置です。</summary>
-    public StructureLayout Layout { get; init; }
-    /// <summary>表の項目名に親の名前を含めます。左右で表示パスが異なる場合は常に両方を表示します。</summary>
-    public bool UseFullPath { get; init; } = true;
+    /// <summary>表示の配置です。省略時は単一のツリーを階層表示し、比較は表示パスと値を表にします。</summary>
+    public StructureLayout? Layout { get; init; }
     /// <summary>親と子の表示名の区切りです。空文字も指定できます。</summary>
     public string PathSeparator { get; init; } = " / ";
     /// <summary>表示パスの各要素の先頭に付ける文字です。</summary>
@@ -72,7 +57,8 @@ public sealed partial record StructureStyle
         return new(ProjectionRules with { Paths = paths, UseDefaults = UseDefaults, UseMemberIds = true });
     }
 
-    internal E.RenderConfiguration Configuration(E.PresentationConfiguration? defaults = null, bool comparison = false)
+    internal E.RenderConfiguration Configuration(E.PresentationConfiguration? defaults = null, bool comparison = false,
+        E.ProjectionRules? columnRules = null)
     {
         bool configured = !Presentation.Types.IsEmpty || !Presentation.Members.IsEmpty || !Presentation.Paths.IsEmpty;
         defaults ??= E.PresentationConfiguration.Empty;
@@ -84,14 +70,8 @@ public sealed partial record StructureStyle
             });
         return new()
         {
-            Layout = Layout switch
-            {
-                StructureLayout.Auto when !comparison => null,
-                StructureLayout.Auto or StructureLayout.Flat => new E.RenderLayout.Flat { UseFullPath = UseFullPath },
-                StructureLayout.Tree => new E.RenderLayout.Tree(),
-                StructureLayout.Grouped => new E.RenderLayout.Grouped(),
-                _ => throw new ArgumentOutOfRangeException(nameof(Layout))
-            },
+            Layout = Layout,
+            ColumnRules = columnRules,
             PathFormat = PathSeparator == " / " && SegmentPrefix == "" && SegmentSuffix == "" ? null :
                 _ => new() { Separator = PathSeparator, SegmentPrefix = SegmentPrefix, SegmentSuffix = SegmentSuffix },
             Labels = Labels is null ? null : Labels.Resolve,

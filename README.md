@@ -2,7 +2,7 @@
 
 StructuralView は、.NET のデータから必要な項目を選び、値を取得・比較して、複数の言語や形式で表示するライブラリです。注文の例では、一度の比較で購入者向けの日本語の表と、配送担当者向けの英語の表を作ります。
 
-[注文の実行例](examples/OrderReview/Program.cs)　｜　[表示した表](examples/OrderReview/order.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/3)
+[注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/3)
 
 > このページと利用ガイドは開発中の v0.2 向けです。配布中のパッケージには [v0.1.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.1.0/README.md) を参照してください。
 

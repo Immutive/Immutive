@@ -83,10 +83,20 @@ def consume(native, *, package=None, source=ROOT):
 </configuration>""", encoding="utf-8")
         args = ["-c", "Release", "-warnaserror", "-p:ConsumerVersion=" + version,
                 "-p:RestorePackagesPath=" + str(root / "packages")]
+        def check_output(target, executable):
+            run(*executable, "out", cwd=root)
+            outputs = ["order.md", "order.html"]
+            # The release workflow can also validate an earlier tag.
+            if (source / EXAMPLE / "OrderLayouts.cs").is_file():
+                outputs += ["tables.md", "tables.html"]
+            for name in outputs:
+                if (root / "out" / name).read_text(encoding="utf-8") != (source / EXAMPLE / name).read_text(encoding="utf-8"):
+                    raise RuntimeError(f"{target} の実行結果と {name} が一致しません。")
+
         if native:
             run("dotnet", "publish", EXAMPLE, *args, "-r", "linux-x64", "-f", "net10.0",
                 "-p:PublishAot=true", "-o", "native", cwd=root)
-            run(root / "native/OrderReview", cwd=root)
+            check_output("Native AOT", [root / "native/OrderReview"])
         else:
             verify_sdk10(root, version, run, source / "eng/sdk10")
             for project in (EXAMPLE, TREE, COMPOSITION):
@@ -94,10 +104,7 @@ def consume(native, *, package=None, source=ROOT):
             for target in ["net10.0", "net11.0"]:
                 for project in (TREE, COMPOSITION):
                     run("dotnet", project / "bin/Release" / target / (project.name + ".dll"), cwd=root)
-                run("dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll", "out", cwd=root)
-                for name in ["order.md", "order.html"]:
-                    if (root / "out" / name).read_text(encoding="utf-8") != (source / EXAMPLE / name).read_text(encoding="utf-8"):
-                        raise RuntimeError(f"{target} の実行結果と {name} が一致しません。")
+                check_output(target, ["dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll"])
 
 
 def main():

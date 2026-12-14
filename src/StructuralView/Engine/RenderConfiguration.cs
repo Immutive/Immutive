@@ -2,29 +2,6 @@ using System.Globalization;
 
 namespace Immutive.StructuralView.Engine;
 
-/// <summary>表示項目の配置を指定します。</summary>
-internal abstract class RenderLayout
-{
-    private RenderLayout() { }
-
-    /// <summary>項目を表形式で一覧表示します。</summary>
-    public sealed class Flat : RenderLayout
-    {
-        /// <summary>項目名に表示上の祖先を含めます。左右の所属が異なる場合は常に両パスを表示します。</summary>
-        public bool UseFullPath { get; init; } = true;
-    }
-
-    /// <summary>単一構造は入れ子リスト、比較結果は階層付きの表で表示します。</summary>
-    public sealed class Tree : RenderLayout { }
-
-    /// <summary>表示グループごとに表を区切ります。</summary>
-    public sealed class Grouped : RenderLayout
-    {
-        /// <summary>ルートを0とするグループの深さです。1以上を指定します。</summary>
-        public int Depth { get; init; } = 1;
-    }
-}
-
 /// <summary>比較行の左右の値の配置を指定します。</summary>
 internal abstract class ComparisonValueLayout
 {
@@ -92,7 +69,8 @@ internal sealed class PathFormatConfiguration
 internal sealed class RenderConfiguration
 {
     /// <summary>既定は単一表示でTree、比較表示でFlatです。</summary>
-    public RenderLayout? Layout { get; init; }
+    public StructureLayout? Layout { get; init; }
+    internal ProjectionRules? ColumnRules { get; init; }
     /// <summary>左右の値の配置。既定はSideBySideです。</summary>
     public ComparisonValueLayout? ValueLayout { get; init; }
     /// <summary>変更された部分木の表示範囲。既定はCollapsedです。</summary>

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using OrderExample;
 using Immutive.StructuralView;
 
+TreeTables.Check();
 var examples = OrderCase.ShippingExamples;
 var styles = examples.Select(row => new StructureStyle
 {
@@ -73,13 +74,13 @@ void CheckOrder(StructureSchema<Order> selected)
     }
     var decorated = japanese with { SegmentPrefix = "【", SegmentSuffix = "】" };
     Check(comparison.RenderMarkdown(decorated).Contains("【配送】・【送料】"));
-    var shortNames = comparison.RenderMarkdown(japanese with { UseFullPath = false });
+    var shortNames = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Flat { UseFullPath = false } });
     Check(shortNames.Contains("| 送料 |") && !shortNames.Contains("配送・送料"));
     Check(comparison.RenderMarkdown(english with { DifferencesOnly = false }).Contains("Lines / 7 / Subtotal | 100 | 100"));
-    Check(comparison.RenderMarkdown(english with { Layout = StructureLayout.Tree }).Contains("&#160;&#160;Shipping fee"));
-    Check(comparison.RenderHtml(japanese with { Layout = StructureLayout.Grouped }).Contains("<h3>配送</h3>"));
+    Check(comparison.RenderMarkdown(english with { Layout = new StructureLayout.Tree() }).Contains("&#160;&#160;Shipping fee"));
+    Check(comparison.RenderHtml(japanese with { Layout = new StructureLayout.Grouped() }).Contains("<h3>配送</h3>"));
     Check(comparison.Before.RenderMarkdown(japanese).Contains("  - 送料 — 1,200.00"));
-    Check(comparison.After.RenderMarkdown(japanese with { Layout = StructureLayout.Flat }).Contains("配送・送料"));
+    Check(comparison.After.RenderMarkdown(japanese with { Layout = new StructureLayout.Flat() }).Contains("配送・送料"));
     var hidden = japanese.WithPath(paths[0], new() { Hidden = true });
     Check(!comparison.RenderHtml(hidden).Contains("単価"));
     Check(comparison.RenderMarkdown(hidden).Contains("非表示の差分は1件です。"));
@@ -272,7 +273,7 @@ void CheckEscaping()
 {
     var notes = StructureSchema.Define<string>("note", b => b.Scalar("Note", x => x, _ => "<注記>&"));
     var pair = notes.Compare("", "a|b\r\n<script>&\"'\\`*_[]~!");
-    var style = english with { Layout = StructureLayout.Flat, Labels = new() { Item = "<項目>|", EmptyString = "空欄" } };
+    var style = english with { Layout = new StructureLayout.Flat(), Labels = new() { Item = "<項目>|", EmptyString = "空欄" } };
     var markdown = pair.RenderMarkdown(style);
     var html = pair.RenderHtml(style);
     Check(markdown.Contains("&#60;項目&#62;&#124;") && markdown.Contains("*空欄*"));

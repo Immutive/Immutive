@@ -1,3 +1,4 @@
+using Consumer;
 using Immutive.StructuralView;
 
 var tests = new (string Name, Action Run)[]
@@ -296,13 +297,17 @@ var tests = new (string Name, Action Run)[]
     }),
     ("汎用名のアプリ型があっても公開APIを参照できる", () =>
     {
-        _ = new Consumer.Schema(); _ = new Consumer.Tree();
-        _ = new Consumer.View(); _ = new Consumer.Field(); _ = new Consumer.Group();
+        _ = new Schema(); _ = new Tree();
+        _ = new View(); _ = new Field(); _ = new Group();
+        var style = new StructureStyle { Layout = new StructureLayout.Tree() };
+        Equal(typeof(StructureLayout), style.Layout.GetType().DeclaringType);
         var schema = StructureSchema.Define<Item>("named", b => b.Scalar("Price", p => p.Price));
         Values(schema.Read(new(1, 2, 3)), 2d);
         var genericNames = new[] { "Schema", "Schema`1", "Tree", "View", "View`1", "Field`2", "Group`2", "Repeat`2", "Row`2", "Selection`1" };
-        if (typeof(StructureSchema).Assembly.GetExportedTypes().Any(type => genericNames.Contains(type.Name)))
-            throw new Exception("An old generic public type remains.");
+        // Only the qualified layout case may have one of these names. It is
+        // not imported by “using Immutive.StructuralView” into the consumer.
+        var exported = typeof(StructureSchema).Assembly.GetExportedTypes().Where(type => genericNames.Contains(type.Name));
+        Equal(typeof(StructureLayout.Tree), exported.Single());
     })
 };
 var failed = 0;

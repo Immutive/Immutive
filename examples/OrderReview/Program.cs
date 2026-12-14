@@ -21,18 +21,26 @@ var english = new StructureStyle { UICulture = en, Culture = en };
 var markdown = comparison.RenderMarkdown(japanese);
 var html = comparison.RenderHtml(english);
 
-var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = StructureLayout.Tree });
-var grouped = comparison.RenderHtml(japanese with { Layout = StructureLayout.Grouped });
+var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
+var grouped = comparison.RenderHtml(japanese with { Layout = new StructureLayout.Grouped() });
+var wide = japanese with { Layout = new StructureLayout.Flat(StructureTableShape.Wide) };
+var vertical = japanese with { Layout = new StructureLayout.Flat(StructureTableShape.Long) };
+var byLine = japanese with { Layout = new StructureLayout.Grouped(StructureTableShape.Wide) { Depth = 2 } };
 var byShipping = japanese.WithMember<Order>(nameof(Order.Shipping), new() { Order = 1 });
 var table = comparison.RenderMarkdown(byShipping);
 Require(treeMarkdown.Contains("送料") && grouped.Contains("<table") &&
     table.IndexOf("配送・送料", StringComparison.Ordinal) < table.IndexOf("明細・7・単価", StringComparison.Ordinal),
     "同じ差分の配置変更");
 
+Require(comparison.After.RenderHtml(wide).Contains(">50</td>") &&
+    comparison.RenderMarkdown(vertical).Contains("| 7 | 単価 | 100 | 50 | 変更 |") &&
+    comparison.After.RenderMarkdown(byLine).Contains("### 明細・7"), "明細を表にする");
+
 Console.Write(markdown);
 if (args.Length == 1)
 {
     Directory.CreateDirectory(args[0]);
+    OrderLayouts.Write(args[0]);
     File.WriteAllText(Path.Combine(args[0], "order.md"), markdown);
     File.WriteAllText(Path.Combine(args[0], "order.html"), html);
 }

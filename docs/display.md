@@ -23,18 +23,44 @@
 
 ## 見せ方を切り替える
 
-`japanese` は [README の表示設定](../README.md#同じ変更を日本語と英語で表示する) です。同じ比較結果に次の設定を渡せます。
+[同じ注文を 8 通りに表示した例](../examples/OrderReview/tables.md) では、明細 7 の単価は半分、数量は 2 倍になりました。横持ちでは小計が同じだと分かり、縦持ちでは変わった項目だけを追えます。[表示例のコード](../examples/OrderReview/OrderLayouts.cs) で比較するのは最初の 1 回です。
+
+| 読みたい内容 | レイアウト | 出力 |
+|---|---|---|
+| 注文の親子関係 | `Tree` | 単一入力は入れ子のリスト、比較は階層付きの表 |
+| 項目の場所と値 | `Flat()` | 1 項目ずつ、親を含む名前と値を並べた表 |
+| 配送と明細を別々に確認 | `Grouped()` | グループを見出しにした表 |
+| 明細の単価・数量・小計 | `Flat(StructureTableShape.Wide)` | 明細ごとに 1 行、項目ごとに 1 列 |
+| 変更のあった項目だけ | `Flat(StructureTableShape.Long)` | 明細と項目の組ごとに 1 行 |
+
+`japanese` は [README の表示設定](../README.md#同じ変更を日本語と英語で表示する) です。表の形は `Flat` と `Grouped` の両方で指定できます。グループ表の `Depth` はルートを 0 として数えます。明細の一覧が 1、その下の明細 7 が 2 です。
 
 ```csharp
-var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = StructureLayout.Tree });
-var grouped = comparison.RenderHtml(japanese with { Layout = StructureLayout.Grouped });
+var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
+var grouped = comparison.RenderHtml(japanese with { Layout = new StructureLayout.Grouped() });
+var wide = japanese with { Layout = new StructureLayout.Flat(StructureTableShape.Wide) };
+var vertical = japanese with { Layout = new StructureLayout.Flat(StructureTableShape.Long) };
+var byLine = japanese with { Layout = new StructureLayout.Grouped(StructureTableShape.Wide) { Depth = 2 } };
+```
+
+`comparison.After.RenderHtml(wide)` は変更後の値を並べます。`comparison.RenderMarkdown(vertical)` は変更した項目を縦に並べます。比較で変更のない値も見たいときは `DifferencesOnly = false` を指定します。
+
+- 入れ子や別々の一覧は表を分け、要素同士を掛け合わせません。縦持ちでは出現順に書き出すため、子の一覧を挟むと親の続きは別表になります。
+- 横持ちでは、同じ翻訳名でも元の項目が違えば別の列です。一つの明細だけに違う表示名を付けた場合も、その名前の列を分けます。同じ名前の列を読み分けるには `WithMember` で表示名を変えます。
+- 横持ちで表示する値がない欄は「未投影」、経路を明示して隠した欄は「非表示」です。値が null の場合や比較する片側に項目がない「欠損」と区別します。空いた欄を埋めるために元の注文を読み直すことはありません。
+- 横持ちは見出しを決めるために表示する値を保持し、空いた欄も出力します。変更がまばらなときや明細ごとに異なる表示名が多いときは縦持ちが適しています。
+
+## 項目の表示を調整する
+
+```csharp
 var byShipping = japanese.WithMember<Order>(nameof(Order.Shipping), new() { Order = 1 });
 var table = comparison.RenderMarkdown(byShipping);
 ```
 
 - `WithMember` は宣言した型とメンバー ID に合う全箇所、`WithPath` は元の経路の 1 箇所に適用します。翻訳された名前は ID に使いません。
-- 表は `UseFullPath` と `PathSeparator` で階層の見せ方を選べます。`Flatten` は表示上の親を一段省き、`FlattenSeparator` で親と子の表示名をつなげます。
+- `new StructureLayout.Flat { UseFullPath = false }` で項目名だけを表示します。親を含める場合の区切りは `StructureStyle.PathSeparator` で指定します。`Flatten` は表示上の親を一段省き、`FlattenSeparator` で親と子の表示名をつなげます。
 - 元の経路、メンバー、型の順で書式を探します。同じ範囲では `StructureSide.Before` や `After` に指定した書式が共通の書式に優先します。
+- `StructureStyle.Labels` で、表のキー列の見出し（`Key`）、最上位の名前（`Root`）、左右の区切り（`InlineSeparator`）、状態の文言（`Hidden`、`NotProjected`、`Collapsed` など）もアプリの言語に合わせられます。
 - 出力先を指定するときは `comparison.WriteMarkdown(writer, japanese)` または `WriteHtml` を使います。呼び出し元がライターを閉じます。
 
 > `WithPath` や `WithMember` で同じ対象を再指定すると、その対象の設定全体を置き換えます。たとえば `Hidden = true` の後に `Label` だけを指定すると、項目が再び表示されます。両方を一つの `StructureItemStyle` にまとめるか、非表示にする経路を `HiddenPaths` に指定してください。
