@@ -31,6 +31,7 @@ internal sealed class GeneratedSchema<T>
     private readonly bool hasScalarFormatter;
     private readonly Func<object?,CultureInfo,string?>? scalarFormatter;
     private readonly Func<object?,CultureInfo,string?>? scalarStandardFormatter;
+    internal Func<object?, CultureInfo, string?>? ValueLabel => scalarStandardFormatter;
     private readonly EqualityRule<T>? scalarEquality;
     private GeneratedSchema(bool scalar,GeneratedMember<T>[]? members,
         Func<GeneratedPlanContext,GeneratedAddress,GeneratedPlan<T>>? binder=null,
@@ -59,9 +60,10 @@ internal sealed class GeneratedSchema<T>
             scalarFormatter:formatter,scalarStandardFormatter:standardFormatter);
 
     internal static GeneratedSchema<T> ConfiguredScalar(IEqualityComparer<T>? comparer,
-        Func<T,CultureInfo,string?>? formatter, string? policyId)
+        Func<T,CultureInfo,string?>? formatter, string? policyId, Func<T,CultureInfo,string?>? valueLabel)
         => new(true,null,hasScalarFormatter:formatter is not null,
             scalarFormatter:formatter is null ? null : (value,culture)=>formatter((T)value!,culture),
+            scalarStandardFormatter:valueLabel is null ? null : (value,culture)=>valueLabel((T)value!,culture),
             scalarEquality:comparer is null && policyId is null ? null : new(comparer ?? EqualityComparer<T>.Default,policyId));
 
     /// <summary>生成専用。宣言メンバーの構造スキーマを構築します。</summary>

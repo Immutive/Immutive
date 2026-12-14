@@ -7,7 +7,7 @@ namespace StructuralView.Engine;
 // enumeration or getter execution occurs while constructing this plan.
 internal sealed class ReflectionCollectionPlan<TCollection>(
     Type declaredType, Func<PathSegment,StructureNode> nullNode,
-    Func<TCollection,TraversalState,PathSegment,StructureNode> inspectV3,Func<CatalogShape> catalog)
+    Func<TCollection,TraversalState,PathSegment,StructureNode> inspectValue,Func<CatalogShape> catalog)
     : ReflectionPlan
 {
     private readonly bool trackReference=!declaredType.IsValueType;
@@ -16,7 +16,7 @@ internal sealed class ReflectionCollectionPlan<TCollection>(
     internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
     {
         if (value is null) return nullNode(segment);
-        return inspectV3((TCollection)value, state.Enter(value, trackReference), segment);
+        return inspectValue((TCollection)value, state.Enter(value, trackReference), segment);
     }
 
 
@@ -39,7 +39,7 @@ internal sealed class ReflectionFlagsPlan<T> : ReflectionPlan where T:struct,Enu
     internal override CatalogShape DescribeCatalog()=>new(typeof(T),CatalogKind.Set,
         KeyType:typeof(T),Element:static ()=>new(typeof(T),CatalogKind.Scalar));
     internal override StructureNode InspectNode(object? value,TraversalState state,PathSegment segment)
-        => InspectionRuntime.InspectFlagsV3(Bits((T)value!),FromBits,formatter,segment);
+        => InspectionRuntime.InspectFlags(Bits((T)value!),FromBits,formatter,segment);
 
 }
 
@@ -105,7 +105,7 @@ internal sealed partial class ReflectionPlanBuilder
             {
                 if(s.Deferred && TypedRows<T>.TryCreate(rowPlan.Value,v,s,segment,type) is {} optimized)
                     return optimized;
-                return InspectionRuntime.InspectSequenceV3(BclCollectionPolicies.Instance,v,segment,type,
+                return InspectionRuntime.InspectSequence(BclCollectionPolicies.Instance,v,segment,type,
                     (x,p)=>item.InspectNode(x,s,p),scalarPlan.Value?.Scalar,s.Deferred);
             },()=>new(type,CatalogKind.Sequence,Element:item.DescribeCatalog));
     }
@@ -139,7 +139,7 @@ internal sealed partial class ReflectionPlanBuilder
                 {
                     if(s.Deferred && TypedRows<T>.TryCreateKeyed(rowPlan.Value,v,s,segment,type,key,comparer,policyId,
                         standard,null,item.ExplicitScalarPolicy,directMember) is {} optimized) return optimized;
-                    return InspectionRuntime.InspectConfiguredKeyedSequenceV3(BclCollectionPolicies.Instance,v,segment,type,key,comparer,policyId,
+                    return InspectionRuntime.InspectConfiguredKeyedSequence(BclCollectionPolicies.Instance,v,segment,type,key,comparer,policyId,
                         (x,q)=>item.InspectNode(x,s,q),standard,null,item.ExplicitScalarPolicy,s.Deferred);
                 },()=>new(type,CatalogKind.KeyedSequence,KeyType:typeof(K),Element:item.DescribeCatalog));
             }
@@ -160,7 +160,7 @@ internal sealed partial class ReflectionPlanBuilder
     {
         var standard=ReflectionPresentation.EnumFormatter(typeof(K));
         return new ReflectionCollectionPlan<IReadOnlyDictionary<K,V>>(type,nullNode,
-            (v,s,segment)=>InspectionRuntime.InspectMapV3(BclCollectionPolicies.Instance,v,segment,type,(x,q)=>item.InspectNode(x,s,q),
+            (v,s,segment)=>InspectionRuntime.InspectMap(BclCollectionPolicies.Instance,v,segment,type,(x,q)=>item.InspectNode(x,s,q),
                 item.UsesNativeScalarEquality,item.ExplicitScalarPolicy,standard,null,s.Deferred),
             ()=>new(type,CatalogKind.Map,KeyType:typeof(K),Element:item.DescribeCatalog));
     }
@@ -169,7 +169,7 @@ internal sealed partial class ReflectionPlanBuilder
     {
         var standard=ReflectionPresentation.EnumFormatter(typeof(T));
         return new ReflectionCollectionPlan<IReadOnlySet<T>>(type,nullNode,
-            (v,s,segment)=>InspectionRuntime.InspectSetV3(BclCollectionPolicies.Instance,v,segment,type,(x,q)=>item.InspectNode(x,s,q),
+            (v,s,segment)=>InspectionRuntime.InspectSet(BclCollectionPolicies.Instance,v,segment,type,(x,q)=>item.InspectNode(x,s,q),
                 item.ExplicitScalarPolicy,standard,null,s.Deferred),
             ()=>new(type,CatalogKind.Set,KeyType:typeof(T),Element:item.DescribeCatalog));
     }

@@ -55,15 +55,29 @@ public sealed partial class StructureField<T, TValue> : StructureSelection<T>
     }
 }
 
+// 表示条件だけは、選択先のビューで上書きされた書式を使うため Select まで解決を待つ。
+internal readonly struct ElementRule
+{
+    private readonly E.ElementSelector? selector;
+    internal bool SelectsAll => selector?.SelectsAll == true;
+    private readonly Func<DefinitionContext, E.ElementSelector>? display;
+
+    internal ElementRule(E.ElementSelector selector) => this.selector = selector;
+    internal ElementRule(Func<DefinitionContext, E.ElementSelector> display) => this.display = display;
+    internal E.ElementSelector Resolve(DefinitionContext target) => selector ?? display!(target);
+}
+
 internal sealed class PlacedSelection<T, TValue>(DefinitionContext context, DefinitionPath path,
-    E.ElementSelector[] selectors, DeclarationPath[] declarations) : StructureSelection<T>
+    ElementRule[] selectors, DeclarationPath[] declarations) : StructureSelection<T>
 {
     internal override E.FieldSelection Bind(DefinitionContext target)
     {
         context.RequireFamily(target);
         foreach (var declaration in declarations) declaration.Validate(target);
         var field = target.Find(path);
-        return new(typeof(TValue), field.Reference, selectors);
+        var resolved = new E.ElementSelector[selectors.Length];
+        for (int i = 0; i < selectors.Length; i++) resolved[i] = selectors[i].Resolve(target);
+        return new(typeof(TValue), field.Reference, resolved);
     }
 }
 
@@ -73,14 +87,14 @@ public sealed class StructureRepeat<T, TElement>
     private readonly Func<StructureView<TElement>> element;
     internal DefinitionContext Context { get; }
     internal DefinitionPath Path { get; }
-    internal E.ElementSelector[] OuterSelectors { get; }
+    internal ElementRule[] OuterSelectors { get; }
     internal DeclarationPath[] Declarations { get; }
 
-    internal StructureRepeat(DefinitionContext context, DefinitionPath path, E.ElementSelector[] outerSelectors,
+    internal StructureRepeat(DefinitionContext context, DefinitionPath path, ElementRule[] outerSelectors,
         StructureView<TElement> element, DeclarationPath[]? declarations = null)
         : this(context, path, outerSelectors, () => element, declarations) { }
 
-    internal StructureRepeat(DefinitionContext context, DefinitionPath path, E.ElementSelector[] outerSelectors,
+    internal StructureRepeat(DefinitionContext context, DefinitionPath path, ElementRule[] outerSelectors,
         Func<StructureView<TElement>> element, DeclarationPath[]? declarations = null)
     {
         Context = context;
@@ -118,10 +132,35 @@ public sealed class StructureRepeat<T, TElement>
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(predicate);
+        var condition = ConditionField(field);
+        return Bind(E.ElementSelector.Where(Scope(), condition.Reference, predicate));
+    }
+
+    /// <summary>指定した言語と書式で表示した文字列に一致する要素を選びます。</summary>
+    /// <remarks>比較時は片側でも条件に合えば両側の元値を比較します。条件を含む選択は保存できません。</remarks>
+    public StructureElementSelection<T, TElement> WhereDisplayValue<TValue>(
+        StructureField<TElement, TValue> field, StructureStyle style, Func<string, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(style);
+        ArgumentNullException.ThrowIfNull(predicate);
+        var condition = ConditionField(field);
+        var scope = Scope();
+        var display = style.Context();
+        // 同じ条件を複数項目が共有する場合も、各要素での判定は一度だけにする。
+        var filters = new ConditionalWeakTable<DefinitionContext, E.ElementSelector>();
+        E.ElementSelector Create(DefinitionContext target) => E.ElementSelector.WhereDisplayValue(
+            scope, condition.Reference, display, predicate,
+            style.Configuration(target.Owner<T>().Presentation).Presentation);
+        var rule = new ElementRule(target => filters.GetValue(target, Create));
+        return new(new(Context, Path.Element(), [.. OuterSelectors, rule], Element, Declarations));
+    }
+
+    private E.FieldDefinition ConditionField<TValue>(StructureField<TElement, TValue> field)
+    {
         field.Context.RequireFamily(Element.Context);
-        var target = Context.Find(Path.Element().Concat(field.Path));
         new DeclarationPath(field.Context, field.Path, Path.Element()).Validate(Context);
-        return Bind(E.ElementSelector.Where(Scope(), target.Reference, predicate));
+        return Context.Find(Path.Element().Concat(field.Path));
     }
 
     internal E.FieldDefinition Validate(DefinitionContext target)
@@ -137,7 +176,7 @@ public sealed class StructureRepeat<T, TElement>
     private E.FieldReference Scope() => Validate(Context).Reference;
 
     private StructureElementSelection<T, TElement> Bind(E.ElementSelector selector)
-        => new(new(Context, Path.Element(), [.. OuterSelectors, selector], Element, Declarations));
+        => new(new(Context, Path.Element(), [.. OuterSelectors, new ElementRule(selector)], Element, Declarations));
 }
 
 /// <summary>繰り返し要素の選択条件を保持し、その内側の項目へ進むための指定です。</summary>
@@ -177,7 +216,7 @@ public sealed class StructureGroup<T, TGroup>
 }
 
 internal sealed class Placement<T, TChild>(DefinitionContext context, DefinitionPath prefix,
-    E.ElementSelector[] selectors, StructureView<TChild> definition, DeclarationPath[]? declarations = null)
+    ElementRule[] selectors, StructureView<TChild> definition, DeclarationPath[]? declarations = null)
 {
     internal DefinitionContext Context => context;
     internal DefinitionPath Prefix => prefix;

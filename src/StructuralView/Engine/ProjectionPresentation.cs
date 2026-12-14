@@ -122,8 +122,10 @@ internal static class ProjectionPresentation
         if (label is not null) return label;
         return segment switch
         {
-            PathSegment.Member member => (rule.UseDefaultLabel != false ? member.Label?.Invoke(context.UICulture) : null) ?? member.OriginalName,
-            PathSegment.Key k => Key(k,context,rule),
+            PathSegment.Member member when rule.UseDefaultLabel == false =>
+                rules.UseMemberIds ? member.Id : member.OriginalName,
+            PathSegment.Member member => member.Label?.Invoke(context.UICulture) ?? member.OriginalName,
+            PathSegment.Key k => Key(k, context, rule, rules.NumberFormat),
             _ => Name(segment,context)
         };
     }
@@ -157,18 +159,23 @@ internal static class ProjectionPresentation
         row.Role switch
         {
             ProjectionRole.MapKey when row.Origin.Node.Segment is PathSegment.Key key =>
-                Key(key,context,rules?.Resolve(row.Origin,key:true)),
+                Key(key, context, rules?.Resolve(row.Origin, key: true), rules?.NumberFormat),
             ProjectionRole.Node when row.Origin.Node is StructureNode.Scalar scalar =>
                 ValueAt(scalar,row.Origin,context,rules),
             _ => null
         };
 
-    internal static string ValueAt(StructureNode.Scalar scalar,ProjectionOrigin origin,
-        PresentationContext context,PresentationRules? rules) =>
-        scalar.IsMapKey && scalar.Segment is PathSegment.Key key
-            ? Key(key, context, rules?.Resolve(origin, key: true))
-            : rules?.FieldFormatter?.Invoke(origin,context) ??
-        Format(scalar.Value,scalar.Formatter,scalar.StandardFormatter,context,rules?.Resolve(origin));
+    internal static string ValueAt(StructureNode.Scalar scalar, ProjectionOrigin origin,
+        PresentationContext context, PresentationRules? rules)
+    {
+        if (scalar.IsMapKey && scalar.Segment is PathSegment.Key key)
+            return Key(key, context, rules?.Resolve(origin, key: true), rules?.NumberFormat);
+        var rule = rules?.Resolve(origin);
+        return Override(scalar.Value, context, rule) ??
+            rules?.FieldFormatter?.Invoke(origin, context) ??
+            Format(scalar.Value, scalar.DeclaredType, scalar.Formatter, scalar.StandardFormatter,
+                context, rule, rules?.NumberFormat);
+    }
 
     // Unlike Change.Path, a matched source preserves the actual path on each
     // side, including ancestors whose equivalent keys have different spellings.
@@ -184,18 +191,32 @@ internal static class ProjectionPresentation
             ? new(Value(before,context),Value(after,context)) : null;
 
     internal static string Value(StructureNode.Scalar scalar, PresentationContext context) =>
-        Format(scalar.Value,scalar.Formatter,scalar.StandardFormatter,context);
+        Format(scalar.Value, scalar.DeclaredType, scalar.Formatter, scalar.StandardFormatter, context);
 
-    private static string Key(PathSegment.Key key, PresentationContext context,PresentationOverride? rule = null)
+    private static string Key(PathSegment.Key key, PresentationContext context,
+        PresentationOverride? rule = null, string? numberFormat = null)
     {
         rule?.ValidateFormatter(key.KeyType);
-        return Format(key.Value,key.Formatter,key.StandardFormatter,context,rule);
+        return Override(key.Value, context, rule) ??
+            Format(key.Value, key.KeyType, key.Formatter, key.StandardFormatter, context, rule, numberFormat);
     }
 
-    private static string Format(object? value, Func<object?,CultureInfo,string?>? formatter,
-        Func<object?,CultureInfo,string?>? standard, PresentationContext context,PresentationOverride? rule = null) =>
-        rule?.Formatter?.Invoke(value,context.Culture) ??
-        (rule?.UseDefaultFormatter != false
-            ? formatter?.Invoke(value,context.Culture) ?? standard?.Invoke(value,context.UICulture)
-            : null) ?? DisplayFormatting.Format(value,context.Culture);
+    private static string? Override(object? value, PresentationContext context, PresentationOverride? rule) =>
+        rule?.Formatter?.Invoke(value, rule.UseUICulture ? context.UICulture : context.Culture);
+
+    private static string Format(object? value, Type type, Func<object?, CultureInfo, string?>? formatter,
+        Func<object?, CultureInfo, string?>? standard, PresentationContext context,
+        PresentationOverride? rule = null, string? numberFormat = null)
+    {
+        if (rule?.UseDefaultFormatter != false)
+        {
+            var text = formatter?.Invoke(value, context.Culture) ?? standard?.Invoke(value, context.UICulture);
+            if (text is not null) return text;
+        }
+        if (numberFormat is not null && value is IFormattable number &&
+            (CatalogNumericType.IsNumeric(type) ||
+             CatalogVariantDescriptor.Standard(type) is { } report && CatalogNumericType.IsNumeric(report.BasicType)))
+            return number.ToString(numberFormat, context.Culture);
+        return DisplayFormatting.Format(value, context.Culture);
+    }
 }

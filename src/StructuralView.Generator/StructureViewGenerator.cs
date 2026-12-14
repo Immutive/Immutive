@@ -134,6 +134,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
                 if (member.Label is not null) b.Append(", label: ").Append(member.Label);
                 if (member.Format is not null) b.Append(", format: ").Append(member.Format);
                 if (member.Order is int order) b.Append(", order: ").Append(order.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (member.ValueLabel is not null) b.Append(", valueLabel: ").Append(member.ValueLabel);
                 b.AppendLine(");");
             }
             b.AppendLine("            });\n        }\n    }")
@@ -168,8 +169,16 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
     private static AttributeData? Attribute(ISymbol symbol, string name)
         => symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "StructuralView." + name + "Attribute");
     private static AttributeData? Annotation(ISymbol symbol, string name)
-        => symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() ==
-            "System.ComponentModel.DataAnnotations." + name + "Attribute");
+    {
+        // override で属性が省略された場合は直近の基底プロパティの指定を継承する。
+        for (ISymbol? current = symbol; current is not null; current = (current as IPropertySymbol)?.OverriddenProperty)
+        {
+            var match = current.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() ==
+                "System.ComponentModel.DataAnnotations." + name + "Attribute");
+            if (match is not null) return match;
+        }
+        return null;
+    }
     private static object? Named(AttributeData? attribute, string name)
         => attribute?.NamedArguments.FirstOrDefault(pair => pair.Key == name).Value.Value;
     private static ITypeSymbol MemberType(ISymbol member) => member is IPropertySymbol p ? p.Type : ((IFieldSymbol)member).Type;
@@ -201,6 +210,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
         internal string? Label { get; set; }
         internal bool HasResource { get; set; }
         internal string? Format { get; set; }
+        internal string? ValueLabel { get; set; }
         internal int? Order { get; set; }
     }
 
@@ -287,8 +297,16 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
                 var display = Annotation(symbol, "Display");
                 member.Order = Attribute(symbol, "StructureOrder")?.ConstructorArguments[0].Value as int?
                     ?? Named(display, "Order") as int?;
-                member.Label = Label(member, display);
+                var label = Label(member, symbol, display);
+                if (member.Id != symbol.Name)
+                {
+                    // ID と異なる元の名前は、表示名が得られない場合にだけ使う。
+                    label = label is null ? Literal(symbol.Name) : label + " ?? " + Literal(symbol.Name);
+                }
+                if (label is not null) member.Label = "static culture => " + label;
                 member.Format = Format(member);
+                if (scalarType.TypeKind == TypeKind.Enum)
+                    member.ValueLabel = EnumLabels(member, (INamedTypeSymbol)scalarType);
                 node.Members.Add(member);
             }
             node.Members.Sort((a, b) => System.StringComparer.Ordinal.Compare(a.Id, b.Id));
@@ -296,27 +314,32 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
             return node;
         }
 
-        private string? Label(Member member, AttributeData? display)
+        private string? EnumLabels(Member member, INamedTypeSymbol type)
         {
-            var symbol = member.Symbol;
-            var label = Attribute(symbol, "StructureLabel") is { } current
-                ? StructureLabel(symbol, current) : DisplayLabel(member, display);
-            // ID を変更した場合も、表示名を省略したときは CLR のメンバー名を使う。
-            if (member.Id == symbol.Name) return label;
-            return label is null ? "static _ => " + Literal(symbol.Name) : label + " ?? " + Literal(symbol.Name);
+            var cases = new StringBuilder();
+            var seen = new HashSet<object>();
+            foreach (var field in type.GetMembers().OfType<IFieldSymbol>())
+            {
+                if (field.ConstantValue is not { } value) continue;
+                var label = Label(member, field, Annotation(field, "Display"));
+                // 同値の別名では Reflection と同じく表示名を持つ最初の宣言を使う。
+                if (label is not null && seen.Add(value))
+                    cases.Append(TypeName(type)).Append(".@").Append(field.Name).Append(" => ").Append(label).Append(", ");
+            }
+            return cases.Length == 0 ? null : "static (value, culture) => value switch { " + cases + "_ => null }";
         }
 
-        private string? DisplayLabel(Member member, AttributeData? display)
+        private string? Label(Member member, ISymbol symbol, AttributeData? display)
         {
+            if (Attribute(symbol, "StructureLabel") is { } current) return StructureLabel(symbol, current);
             var name = Named(display, "Name") as string;
             if (Named(display, "ResourceType") is not ITypeSymbol resource)
-                return name is null ? null : "static _ => " + Literal(name);
-            if (resource is not INamedTypeSymbol type || type.IsUnboundGenericType || type.IsFileLocal ||
-                !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly) ||
+                return name is null ? null : Literal(name);
+            if (resource is not INamedTypeSymbol type || !CanReference(type) ||
                 string.IsNullOrWhiteSpace(name) || !SyntaxFacts.IsValidIdentifier(name!) ||
                 !PublicProperty(type, name!, p => p.SpecialType == SpecialType.System_String))
             {
-                Error(InvalidContract, member.Symbol,
+                Error(InvalidContract, symbol,
                     "Display の ResourceType には生成コードから参照できる型、Name にはその public static string プロパティ名を指定してください。");
                 return null;
             }
@@ -329,12 +352,20 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
                     a.ConstructorArguments.FirstOrDefault().Value as string == "System.Resources.Tools.StronglyTypedResourceBuilder") &&
                 PublicProperty(type, "ResourceManager", p => p.ToDisplayString() == "System.Resources.ResourceManager"))
                 read = owner + ".ResourceManager.GetString(" + Literal(name!) + ", culture) ?? " + read;
-            return "static culture => " + read;
+            return read;
+        }
+
+        private bool CanReference(INamedTypeSymbol type)
+        {
+            for (var owner = type; owner is not null; owner = owner.ContainingType)
+                if (owner.IsFileLocal || owner.IsUnboundGenericType) return false;
+            return compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
         }
 
         private static bool PublicProperty(INamedTypeSymbol type, string name, Func<ITypeSymbol, bool> matches)
             => type.GetMembers(name).OfType<IPropertySymbol>().Any(p =>
-                p is { IsStatic: true, IsAbstract: false, IsIndexer: false, GetMethod.DeclaredAccessibility: Accessibility.Public }
+                p is { IsStatic: true, IsAbstract: false, IsVirtual: false, IsIndexer: false,
+                    RefKind: RefKind.None, GetMethod.DeclaredAccessibility: Accessibility.Public }
                 && matches(p.Type));
 
         private string? Format(Member member)
@@ -348,7 +379,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
             }
             var composite = Named(display, "DataFormatString") as string;
             var nullText = Named(display, "NullDisplayText") as string;
-            var body = "null";
+            string? body = null;
             if (!string.IsNullOrEmpty(composite))
             {
                 try { _ = string.Format(System.Globalization.CultureInfo.InvariantCulture, composite, new object()); }
@@ -361,29 +392,29 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
             }
             if (member.Type.IsReferenceType || IsNullable(member.Type))
             {
-                if (body == "null" && nullText is null) return null;
-                body = "value is null ? " + (nullText is null ? "null" : Literal(nullText)) + " : " + body;
+                if (body is null && nullText is null) return null;
+                body = "value is null ? " + (nullText is null ? "null" : Literal(nullText)) + " : " + (body ?? "null");
             }
-            return body == "null" ? null : "static (value, culture) => " + body;
+            return body is null ? null : "static (value, culture) => " + body;
         }
 
         private string? StructureLabel(ISymbol symbol, AttributeData label)
         {
             if (label.ConstructorArguments.Length == 1)
             {
-                if (label.ConstructorArguments[0].Value is string text) return "static _ => " + Literal(text);
+                if (label.ConstructorArguments[0].Value is string text) return Literal(text);
                 Error(InvalidContract, symbol, "表示名を null にすることはできません。");
                 return null;
             }
-            if (label.ConstructorArguments[0].Value is INamedTypeSymbol provider &&
-                label.ConstructorArguments[1].Value is string name)
+            if (label.ConstructorArguments[0].Value is INamedTypeSymbol provider && CanReference(provider) &&
+                label.ConstructorArguments[1].Value is string name && SyntaxFacts.IsValidIdentifier(name))
             {
                 var methods = provider.GetMembers(name).OfType<IMethodSymbol>().Where(m => m.IsStatic &&
                     m.DeclaredAccessibility == Accessibility.Public && m.Arity == 0 &&
                     m.ReturnType.SpecialType == SpecialType.System_String && m.Parameters.Length == 1 &&
                     m.Parameters[0].RefKind == RefKind.None &&
                     m.Parameters[0].Type.ToDisplayString() == "System.Globalization.CultureInfo").ToArray();
-                if (methods.Length == 1) return "static culture => " + TypeName(provider) + ".@" + name + "(culture)";
+                if (methods.Length == 1) return TypeName(provider) + ".@" + name + "(culture)";
             }
             Error(InvalidContract, symbol, "表示名の提供先は public static string? Method(CultureInfo) のメソッドにしてください。");
             return null;

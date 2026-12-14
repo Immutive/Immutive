@@ -118,7 +118,7 @@ internal abstract class ReflectionPlan
     internal virtual TypedRowPlan<TSource>? CreateRowPlan<TSource>() => null;
     internal virtual IInspectionEquality? ExplicitScalarPolicy => null;
     internal virtual StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
-        => throw new NotSupportedException("This reflection shape has not been migrated to v3.");
+        => throw new NotSupportedException("This structure is not supported by reflection.");
 
 }
 
@@ -154,21 +154,21 @@ internal sealed class ReflectionObjectPlan(Type type,Func<PathSegment,StructureN
     ImmutableArray<BoundReflectionMember> members) : ReflectionPlan
 {
     private readonly bool trackReference=!type.IsValueType;
-    private readonly (BoundReflectionMember Member, PathSegment.Member Segment)[] v3Members =
+    private readonly (BoundReflectionMember Member, PathSegment.Member Segment)[] boundMembers =
         members.Select(member => (member, member.Name)).ToArray();
 
     private readonly MemberLayout layout = new(members.Select(member => member.Name).ToImmutableArray());
 
     internal override CatalogShape DescribeCatalog()=>new(type,CatalogKind.Object,
-        v3Members.Select(m=>new CatalogMember(m.Segment,m.Member.Plan.DescribeCatalog)).ToArray());
+        boundMembers.Select(m=>new CatalogMember(m.Segment,m.Member.Plan.DescribeCatalog)).ToArray());
 
     internal override TypedRowPlan<TSource>? CreateRowPlan<TSource>()
     {
-        if (typeof(TSource) != type || v3Members.Length == 0) return null;
-        var columns = new TypedRowMember<TSource>[v3Members.Length];
+        if (typeof(TSource) != type || boundMembers.Length == 0) return null;
+        var columns = new TypedRowMember<TSource>[boundMembers.Length];
         for (int i=0;i<columns.Length;i++)
         {
-            var member=v3Members[i].Member;
+            var member=boundMembers[i].Member;
             if (member.Member is null)
             {
                 columns[i] = (TypedRowMember<TSource>)member.Column!;
@@ -196,11 +196,11 @@ internal sealed class ReflectionObjectPlan(Type type,Func<PathSegment,StructureN
         var ancestry = state.Enter(value, trackReference);
         if (state.Deferred)
             return StructureNode.Group.DeferredObject(segment, layout,
-                i => v3Members[i].Member.Plan.InspectNode(v3Members[i].Member.Read(value),
-                    ancestry, v3Members[i].Segment), type);
+                i => boundMembers[i].Member.Plan.InspectNode(boundMembers[i].Member.Read(value),
+                    ancestry, boundMembers[i].Segment), type);
 
-        var children = ImmutableArray.CreateBuilder<StructureNode>(v3Members.Length);
-        foreach (var entry in v3Members)
+        var children = ImmutableArray.CreateBuilder<StructureNode>(boundMembers.Length);
+        foreach (var entry in boundMembers)
             children.Add(entry.Member.Plan.InspectNode(entry.Member.Read(value), ancestry, entry.Segment));
         return new StructureNode.Group(segment, GroupKind.Object, children.MoveToImmutable(), declaredType: type);
     }
@@ -333,7 +333,7 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
             if(inclusion is MemberInclusion.Ignore)continue;
             if(string.IsNullOrWhiteSpace(candidate.Id)||!ids.Add(candidate.Id))
                 throw new InvalidOperationException($"Invalid or duplicate member ID on {type}.");
-            var name=DescribeMember(candidate);
+            var name=DescribeMember(candidate, type);
             var getter=(Func<object,object?>)Create(nameof(Accessor),
                 [candidate.Member.DeclaringType!,candidate.ValueType],candidate.Member);
             members.Add(new(name,getter,Build(candidate.ValueType,type,candidate.Member),candidate.Member));
@@ -347,13 +347,13 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
         return new ReflectionObjectPlan(type,nullNode,members.OrderBy(x=>x.Name.Id,StringComparer.Ordinal).ToImmutableArray());
     }
 
-    private static PathSegment.Member DescribeMember(SchemaMember candidate)
+    private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner)
     {
         var label=ReflectionPresentation.Label(candidate.Member);
         var order=candidate.Member.GetCustomAttribute<global::StructuralView.StructureOrderAttribute>(false)?.Order ??
-            candidate.Member.GetCustomAttribute<DisplayAttribute>(false)?.GetOrder();
+            candidate.Member.GetCustomAttribute<DisplayAttribute>()?.GetOrder();
         var projectionDefaults=order is null?null:new ProjectionOverride(Order:order);
-        return new PathSegment.Member(candidate.Id,candidate.Name,candidate.Member.DeclaringType,label,projectionDefaults);
+        return new PathSegment.Member(candidate.Id, candidate.Name, candidate.Member.DeclaringType, label, projectionDefaults, owner);
     }
 
     private static object Create(string name,Type[] arguments,params object?[] values)

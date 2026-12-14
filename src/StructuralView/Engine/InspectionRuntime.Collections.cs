@@ -12,7 +12,7 @@ internal static partial class InspectionRuntime
             ? new Node.Scalar(scalar.Segment, scalar.Value, policy, scalar.Formatter, scalar.StandardFormatter)
             : throw new InvalidOperationException("Scalar policy requires a scalar node.");
 
-    internal static Node.Group InspectSequenceV3<T>(BclCollectionPolicies policies, IReadOnlyCollection<T> values, Segment segment, Type declaredType,
+    internal static Node.Group InspectSequence<T>(BclCollectionPolicies policies, IReadOnlyCollection<T> values, Segment segment, Type declaredType,
         Func<T,Segment,Node> inspect, ScalarBinding<T>? scalar, bool deferChildren)
     {
         var kind = policies.SequenceKind(values);
@@ -41,7 +41,7 @@ internal static partial class InspectionRuntime
             valuePolicy: policy ?? explicitPolicy, declaredType: declaredType);
     }
 
-    private static Node.Group InspectKeyedV3<T,K>(IEnumerable<T> values, Segment segment, Type declaredType,
+    private static Node.Group InspectKeyed<T,K>(IEnumerable<T> values, Segment segment, Type declaredType,
         GroupKind kind, Func<T,K> key, Func<K,Segment.Key> identity, Func<T,Segment,Node> inspect,
         IInspectionEquality keyPolicy, IInspectionEquality? valuePolicy,
         bool deferChildren=false,Func<IReadOnlyList<T>,object>? createSlots=null) where K:notnull
@@ -69,13 +69,13 @@ internal static partial class InspectionRuntime
             keyPolicy, valuePolicy, declaredType: declaredType);
     }
 
-    private static Segment.Key KeyV3<K>(K key, ScalarMetadata metadata) where K:notnull
+    private static Segment.Key KeySegment<K>(K key, ScalarMetadata metadata) where K:notnull
     {
         ArgumentNullException.ThrowIfNull(key);
         return new(key, metadata);
     }
 
-    internal static Node.Group InspectConfiguredKeyedSequenceV3<T,K>(BclCollectionPolicies policies, IEnumerable<T> values, Segment segment, Type declaredType,
+    internal static Node.Group InspectConfiguredKeyedSequence<T,K>(BclCollectionPolicies policies, IEnumerable<T> values, Segment segment, Type declaredType,
         Func<T,K> key, IEqualityComparer<K> comparer, string? policyId, Func<T,Segment,Node> inspect,
         Func<object?,CultureInfo,string?>? standard, Func<object?,CultureInfo,string?>? formatter,
         IInspectionEquality? valuePolicy,bool deferChildren=false) where K:notnull
@@ -83,11 +83,11 @@ internal static partial class InspectionRuntime
         policies.RequireDefaultSequencePolicy(values);
         var policy = InspectionIdentity.CreateTyped(comparer, policyId);
         var metadata = new ScalarMetadata(policy, formatter, standard);
-        return InspectKeyedV3(values, segment, declaredType, GroupKind.KeyedSequence, key,
-            k => KeyV3(k, metadata), inspect, policy, valuePolicy,deferChildren);
+        return InspectKeyed(values, segment, declaredType, GroupKind.KeyedSequence, key,
+            k => KeySegment(k, metadata), inspect, policy, valuePolicy,deferChildren);
     }
 
-    internal static Node.Group InspectMapV3<K,V>(BclCollectionPolicies policies, IReadOnlyDictionary<K,V> map, Segment segment, Type declaredType,
+    internal static Node.Group InspectMap<K,V>(BclCollectionPolicies policies, IReadOnlyDictionary<K,V> map, Segment segment, Type declaredType,
         Func<V,Segment,Node> inspect, bool nativeScalar, IInspectionEquality? explicitPolicy,
         Func<object?,CultureInfo,string?>? standard, Func<object?,CultureInfo,string?>? formatter,
         bool deferChildren=false) where K:notnull
@@ -96,13 +96,13 @@ internal static partial class InspectionRuntime
         var kp = InspectionIdentity.CreateTyped(key);
         var vp = InspectionIdentity.Create(EffectiveValueComparer(value, nativeScalar));
         var metadata = new ScalarMetadata(kp, formatter, standard);
-        return InspectKeyedV3(map, segment, declaredType, ordered ? GroupKind.KeyedSequence : GroupKind.Map,
-            x => x.Key, k => KeyV3(k, metadata),
+        return InspectKeyed(map, segment, declaredType, ordered ? GroupKind.KeyedSequence : GroupKind.Map,
+            x => x.Key, k => KeySegment(k, metadata),
             (x,s) => ApplyScalarPolicy(inspect(x.Value,s),vp), kp, explicitPolicy ?? vp,deferChildren,
             payloads=>new ElementSlots<V>(i=>payloads[i].Value));
     }
 
-    internal static Node.Group InspectSetV3<T>(BclCollectionPolicies policies, IReadOnlySet<T> values, Segment segment, Type declaredType,
+    internal static Node.Group InspectSet<T>(BclCollectionPolicies policies, IReadOnlySet<T> values, Segment segment, Type declaredType,
         Func<T,Segment,Node> inspect, IInspectionEquality? explicitPolicy,
         Func<object?,CultureInfo,string?>? standard, Func<object?,CultureInfo,string?>? formatter,
         bool deferChildren=false)
@@ -110,11 +110,11 @@ internal static partial class InspectionRuntime
         var comparer = policies.SetPolicy(values);
         var policy = InspectionIdentity.CreateTyped(comparer);
         var metadata = new ScalarMetadata(policy, formatter, standard);
-        return InspectKeyedV3(values,segment,declaredType,GroupKind.Set,x=>new SetKey<T>(x),
+        return InspectKeyed(values,segment,declaredType,GroupKind.Set,x=>new SetKey<T>(x),
             k=>new Segment.Key(k.Value,metadata),inspect,policy,explicitPolicy,deferChildren);
     }
 
-    internal static Node.Group InspectFlagsV3<T>(ulong bits, Func<ulong,T> fromBits,
+    internal static Node.Group InspectFlags<T>(ulong bits, Func<ulong,T> fromBits,
         Func<object?,CultureInfo,string?>? formatter, Segment segment) where T:struct,Enum
     {
         var children = ImmutableArray.CreateBuilder<Node>();

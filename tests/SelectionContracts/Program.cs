@@ -1,0 +1,284 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using OrderExample;
+using StructuralView;
+
+CheckOrders();
+CheckScopes();
+CheckPredicate();
+CheckStates();
+CheckCaching();
+Console.WriteLine("項目の選択・取得・比較を確認しました。");
+
+static void CheckOrders()
+{
+    var row = ObservedOrderStructure.Fields.Lines.ByKey(7);
+    var fields = ObservedOrderStructure.Children.Lines.Fields;
+    var cost = ObservedOrderStructure.Fields.Shipping.Get(ObservedOrderStructure.Children.Shipping.Fields.Cost);
+    var generated = ObservedOrderStructure.View.Select(cost, row.Get(fields.UnitPrice), row.Get(fields.Subtotal));
+
+    foreach (var selected in new[] { generated, Select(StructureView.From<ObservedOrder>("order")), Select(ObservedOrder.Define()) })
+    {
+        var before = new ObservedOrder(OrderCase.Before());
+        var after = new ObservedOrder(Reordered());
+        var comparison = selected.Compare(before, after);
+        Check(before.Shipping.CostReads == 0 && after.Shipping.CostReads == 0);
+        Check(before.Lines.Concat(after.Lines).All(x => x is { KeyReads: 0, PriceReads: 0, SubtotalReads: 0 }));
+
+        // ツリー、値一覧、差分のいずれが先に読まれても、同じ値を返す。
+        Concurrent(i =>
+        {
+            if (i % 3 == 0) _ = comparison.Before.Root.Children.SelectMany(x => x.Children).ToArray();
+            if (i % 3 == 1) _ = comparison.After.Values.First();
+            Check(comparison.HasChanges);
+            var changes = comparison.Changes.ToArray();
+            Check(changes.Length == 2 && changes.All(c => c.Kind == StructureChangeKind.Modified));
+            var fee = changes.Single(c => c.Path is [{ MemberId: "Shipping" }, { MemberId: "Cost" }]);
+            Check(fee is { Before.Value: 1200m, After.Value: 1500.5m });
+            var price = changes.Single(c => c.Path is [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "UnitPrice" }]);
+            Check(price is { Before.Value: 100m, After.Value: 50m });
+            Check(price.Path.Equals(price.Before!.Path) && price.Path.Equals(price.After!.Path));
+            Check(comparison.Before.Values.Select(x => x.Value).SequenceEqual([1200m, 100m, 100m]));
+            Check(comparison.After.Values.Select(x => x.Value).SequenceEqual([1500.5m, 50m, 100m]));
+            Check(comparison.Changes.SequenceEqual(changes));
+        });
+
+        Check(before.Shipping.CostReads == 1 && after.Shipping.CostReads == 1);
+        Check(before.Lines.Concat(after.Lines).All(x => x.KeyReads == 1));
+        Check(before.Lines[0] is { PriceReads: 1, SubtotalReads: 1 } && after.Lines[1] is { PriceReads: 1, SubtotalReads: 1 });
+        Check(before.Lines[1] is { PriceReads: 0, SubtotalReads: 0 } && after.Lines[0] is { PriceReads: 0, SubtotalReads: 0 });
+    }
+
+    static StructureView<ObservedOrder> Select(StructureView<ObservedOrder> view)
+    {
+        var lines = view.Repeat<ObservedLine>("Lines");
+        var row = lines.ByKey(7);
+        return view.Select(view.Field<decimal>("Shipping", "Cost"),
+            row.Get(lines.Element.Field<decimal>("UnitPrice")), row.Get(lines.Element.Field<decimal>("Subtotal")));
+    }
+}
+
+static Order Reordered()
+{
+    var after = OrderCase.After();
+    return after with { Lines = after.Lines.Reverse().ToArray() };
+}
+
+static void CheckScopes()
+{
+    var view = ObservedOrder.Define();
+    var lines = view.Repeat<ObservedLine>("Lines");
+    var price = lines.Element.Field<decimal>("UnitPrice");
+    var before = new ObservedOrder(OrderCase.Before());
+    var after = new ObservedOrder(Reordered());
+
+    var all = view.Select(lines.All().Get(price));
+    var changes = all.Compare(before, after).Changes.ToArray();
+    Check(changes.Count(c => c.Kind == StructureChangeKind.Modified) == 2);
+    Check(changes.Single(c => c.Kind == StructureChangeKind.Reordered) is { BeforeOrder: [7, 8], AfterOrder: [8, 7] });
+
+    var positions = ObservedOrder.Define(keyed: false);
+    var rows = positions.Repeat<ObservedLine>("Lines");
+    var second = positions.Select(rows.ByIndex(1).Get(rows.Element.Field<decimal>("UnitPrice")));
+    var change = second.Compare(before, after).Changes.Single();
+    Check(change is { Before.Value: 25m, After.Value: 50m, Path: [_, { Index: 1 }, _] });
+
+    var byKey = lines.ByKey(7).Get(price);
+    Throws<ArgumentException>(() => view.Select());
+    Throws<ArgumentException>(() => view.Select(byKey, lines.All().Get(price)));
+    Throws<ArgumentException>(() => view.Select(byKey, lines.ByKey(7).Get(price)));
+    Throws<ArgumentException>(() => view.Field<decimal>("Lines", "UnitPrice"));
+    Throws<ArgumentException>(() => view.Field<int>("Shipping", "Cost"));
+    Throws<ArgumentException>(() => view.Repeat<ObservedShipping>("Lines"));
+    Throws<ArgumentException>(() => lines.ByKey("7"));
+    Throws<ArgumentException>(() => lines.ByIndex(0));
+    Throws<ArgumentException>(() => rows.ByKey(7));
+    Throws<ArgumentOutOfRangeException>(() => rows.ByIndex(-1));
+    Throws<ArgumentException>(() => ObservedOrder.Define().Select(byKey));
+    Throws<ArgumentException>(() => lines.ByKey(7).Get(rows.Element.Field<decimal>("UnitPrice")));
+
+    // 保存データから明細の選択範囲だけを取り除いても、全件には広げない。
+    var single = view.Select(byKey);
+    var document = JsonNode.Parse(single.SaveSelection())!;
+    document["selection"]!["selections"]![0]!["elementSelectors"] = new JsonArray();
+    Throws<ArgumentException>(() => view.RestoreSelection(document.ToJsonString()));
+
+    var duplicate = new ObservedOrder(OrderCase.Before() with { Lines = [new(7, 1m, 1), new(7, 2m, 1)] });
+    var result = single.Read(duplicate);
+    var error = Throws<ArgumentException>(() => result.Values.ToArray());
+    Check(ReferenceEquals(error, Throws<ArgumentException>(() => result.Root.Children.ToArray())));
+    Check(duplicate.Lines.All(x => x is { KeyReads: 1, PriceReads: 0 }));
+}
+
+static void CheckPredicate()
+{
+    var view = ObservedOrder.Define();
+    var lines = view.Repeat<ObservedLine>("Lines");
+    var price = lines.Element.Field<decimal>("UnitPrice");
+    int tests = 0;
+    var selected = view.Select(lines.Where(price, value =>
+    {
+        Interlocked.Increment(ref tests);
+        return value >= 100m;
+    }).Get(price));
+    var before = new ObservedOrder(OrderCase.Before());
+    var after = new ObservedOrder(Reordered());
+    var comparison = selected.Compare(before, after);
+    Concurrent(_ =>
+    {
+        Check(comparison.After.Values.Single() is { Value: 50m, Path: [_, { Key: 7 }, _] });
+        Check(comparison.Before.Values.Single().Value is 100m);
+        Check(comparison.Changes.Single() is { Before.Value: 100m, After.Value: 50m });
+    });
+    Check(tests == 4 && before.Lines.Concat(after.Lines).All(x => x.PriceReads == 1));
+    Check(!selected.Read(after).Values.Any() && tests == 6);
+}
+
+static void CheckCaching()
+{
+    int reads = 0, comparisons = 0;
+    var view = StructureView.Define<Line>("line", b => b.Scalar("UnitPrice", x =>
+    {
+        Interlocked.Increment(ref reads);
+        if (x.Quantity == 0) throw new ProbeException();
+        return x.UnitPrice;
+    }));
+    var price = view.Field<decimal>("UnitPrice");
+    var before = OrderCase.Before().Lines[0];
+    var after = OrderCase.After().Lines[0];
+    var exact = view.WithComparer(price, EqualityComparer<decimal>.Create((a, b) =>
+    {
+        Interlocked.Increment(ref comparisons);
+        return a == b;
+    })).Select(price);
+    var comparison = exact.Compare(before, after);
+    Concurrent(i =>
+    {
+        if (i % 2 == 0) Check(comparison.HasChanges);
+        Check(comparison.Changes.Single() is { Before.Value: 100m, After.Value: 50m });
+        Check(comparison.Before.Values.Single().Value is 100m);
+        Check(comparison.After.Root.Children.Single().Value is 50m);
+    });
+    Check(reads == 2 && comparisons == 1);
+
+    var unchanged = exact.Compare(before, after with { UnitPrice = before.UnitPrice });
+    Concurrent(_ => Check(!unchanged.HasChanges && !unchanged.Changes.Any()));
+    Check(reads == 4 && comparisons == 2);
+    var sameRange = view.WithComparer(price, EqualityComparer<decimal>.Create(
+        (a, b) => decimal.Floor(a / 1000m) == decimal.Floor(b / 1000m),
+        a => decimal.Floor(a / 1000m).GetHashCode())).Select(price);
+    Check(!sameRange.Compare(before, after).HasChanges && comparison.HasChanges);
+    Check(reads == 6 && comparisons == 2);
+
+    var failedRead = exact.Read(before with { Quantity = 0 });
+    SameFailure(i =>
+    {
+        if (i % 2 == 0) _ = failedRead.Values.Single();
+        else _ = failedRead.Root.Children.Single();
+    });
+    Check(reads == 7);
+    var failedCompare = view.WithComparer(price, EqualityComparer<decimal>.Create((_, _) =>
+    {
+        Interlocked.Increment(ref comparisons);
+        throw new ProbeException();
+    })).Select(price).Compare(before, after);
+    SameFailure(i =>
+    {
+        if (i % 2 == 0) _ = failedCompare.HasChanges;
+        else _ = failedCompare.Changes.ToArray();
+    });
+    Check(failedCompare.Before.Values.Single().Value is 100m);
+    Check(failedCompare.After.Values.Single().Value is 50m);
+    Check(reads == 9 && comparisons == 3);
+
+    static void SameFailure(Action<int> read)
+    {
+        ProbeException? first = null;
+        Concurrent(i =>
+        {
+            var error = Throws<ProbeException>(() => read(i));
+            Interlocked.CompareExchange(ref first, error, null);
+            Check(ReferenceEquals(first, error));
+        });
+        Check(ReferenceEquals(first, Throws<ProbeException>(() => read(0))));
+    }
+}
+
+static void Concurrent(Action<int> action)
+{
+    const int count = 6;
+    using var start = new Barrier(count);
+    var tasks = Enumerable.Range(0, count).Select(i => Task.Factory.StartNew(() =>
+    {
+        start.SignalAndWait();
+        action(i);
+    }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+    Task.WaitAll(tasks);
+}
+
+static T Throws<T>(Action action) where T : Exception
+{
+    try { action(); }
+    catch (T error) { return error; }
+    throw new InvalidOperationException($"{typeof(T).Name} が発生しませんでした。");
+}
+
+static void CheckStates()
+{
+    var line = StructureView.Define<NoteLine>("line", b => b.Scalar("Note", x => x.Note));
+    var view = StructureView.Define<Notes>("notes", b => b.Repeat("Lines", x => x.Lines, x => x.Id, line));
+    var lines = view.Repeat<NoteLine>("Lines");
+    var note = line.Field<string?>("Note");
+    var all = view.Select(lines.All().Get(note));
+    var selected = view.Select(lines.ByKey(7).Get(note));
+    var empty = new Notes([]);
+    var missing = new Notes([new(8, "対象外")]);
+    var parentNull = new Notes(null);
+    var valueNull = new Notes([new(7, null)]);
+
+    Check(!all.Read(empty).Values.Any());
+    Check(!all.Compare(empty, empty).Before.Values.Any());
+    Missing(selected.Read(missing));
+    NullParent(selected.Read(parentNull));
+    NullValue(selected.Read(valueNull));
+
+    var added = selected.Compare(missing, valueNull);
+    var changed = selected.Compare(parentNull, valueNull);
+    for (int i = 0; i < 2; i++)
+    {
+        Missing(added.Before);
+        NullValue(added.After);
+        Check(added.Changes.Single() is { Kind: StructureChangeKind.Added, After.Path: [_, { Key: 7 }] });
+        NullParent(changed.Before);
+        NullValue(changed.After);
+        Check(changed.Changes.Single() is { Kind: StructureChangeKind.Modified, Path: [{ MemberId: "Lines" }] });
+    }
+
+    static void Missing(StructureResult result)
+    {
+        Check(result.Values.Single() is { Status: StructureValueStatus.Missing, Node: null, Path: [{ MemberId: "Lines" }] });
+        Check(result.Root.Children.Single() is { Kind: StructureNodeKind.Group, Children.Count: 0 });
+    }
+    static void NullParent(StructureResult result)
+    {
+        Check(result.Values.Single() is { Status: StructureValueStatus.NullAncestor, Node: null, Path: [{ MemberId: "Lines" }] });
+        Check(result.Root.Children.Single() is { Kind: StructureNodeKind.Scalar, Value: null });
+    }
+    static void NullValue(StructureResult result)
+    {
+        var value = result.Values.Single();
+        Check(value is { Status: StructureValueStatus.Present, Node.Value: null, Value: null });
+        Check(value.ValueType == typeof(string));
+        Check(value.Path is [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "Note" }]);
+        Check(result.Root.Children.Single().Children.Single().Children.Single().Path.Equals(value.Path));
+    }
+}
+
+static void Check(bool ok, [CallerArgumentExpression(nameof(ok))] string? expression = null)
+{
+    if (!ok) throw new InvalidOperationException($"期待値と一致しません。{expression}");
+}
+
+internal sealed record Notes(IReadOnlyList<NoteLine>? Lines);
+internal sealed record NoteLine(int Id, string? Note);
+internal sealed class ProbeException : Exception;

@@ -1,0 +1,238 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Resources;
+using OrderExample;
+using StructuralView;
+
+// 注文例の定義と期待値を直接利用する。数値書式だけを切り替える場合も比較は一度でよい。
+foreach (var view in new[] { OrderStructure.View, StructureView.From<Order>("orders") })
+{
+    var cost = view.Field<decimal>("Shipping", "Cost");
+    var parent = view.GetParent(cost.Info)!;
+    var comparison = view.Select(cost).Compare(OrderCase.Before(), OrderCase.After());
+    foreach (var row in OrderCase.ShippingExamples)
+    {
+        var ui = CultureInfo.GetCultureInfo(row.Language);
+        var style = new StructureStyle { UICulture = ui, Culture = CultureInfo.GetCultureInfo(row.Format), PathSeparator = row.Separator };
+        var text = comparison.RenderMarkdown(style);
+        Check(parent.GetDisplayName(ui) + row.Separator + cost.GetDisplayName(ui) == row.Path &&
+            text.Contains(row.Path), "注文例の項目名");
+        Check(text.Contains(row.Before) && text.Contains(row.After), "注文例の表示値");
+    }
+}
+
+var resources = new ResourceManager(typeof(Labels));
+var dynamicView = DynamicView();
+var sources = new[] { InvoiceStructure.View, StructureView.From<Invoice>("invoice"), dynamicView };
+var before = new Invoice(new(OrderCase.Before().Shipping.Cost, null), new(2026, 4, 3), [new(7, "ready")]);
+var after = new Invoice(new(OrderCase.After().Shipping.Cost, ""), new(2026, 5, 4), [new(7, null)]);
+var ambient = CultureInfo.CurrentUICulture;
+var expectedPaths = new[] { "$.Date", "$.Lines[7].Status", "$.delivery.Note", "$.delivery.fee" };
+var output = new Dictionary<string, string>();
+foreach (var source in sources)
+{
+    Invoice.Reads = InvoiceShipping.Reads = InvoiceLabels.Reads = 0;
+    var fee = source.Field<decimal?>("delivery", "fee");
+    var info = fee.Info;
+    var shipping = source.GetParent(info)!;
+    var selected = source.Select(fee);
+    var saved = selected.SaveSelection();
+    Check(info.MemberId == "fee" && shipping.MemberId == "delivery" && info.Id == fee.Id, "項目 ID");
+    Check(source.GetFields(shipping).Select(f => f.MemberId).SequenceEqual(["Note", "fee"]), "比較順の定義");
+    Check(Invoice.Reads == 0 && InvoiceShipping.Reads == 0 && InvoiceLabels.Reads == 0, "定義時の遅延評価");
+
+    var comparison = source.Compare(before, after);
+    Check(comparison.Changes.Select(c => c.Path.ToString()).SequenceEqual(expectedPaths), "比較順とキー");
+    Check(Invoice.Reads == 2 && InvoiceShipping.Reads == 2 && InvoiceLabels.Reads == 0, "比較時は翻訳しない");
+
+    foreach (var row in OrderCase.ShippingExamples)
+    {
+        var ui = CultureInfo.GetCultureInfo(row.Language);
+        var format = CultureInfo.GetCultureInfo(row.Format);
+        var style = new StructureStyle { UICulture = ui, Culture = format, NumberFormat = "F0" };
+        var name = shipping.GetDisplayName(ui) + row.Separator + info.GetDisplayName(ui);
+        Check(name == row.Path && info.GetDisplayName(ui) == fee.GetDisplayName(ui), "親言語と既定リソース");
+        Check(CultureInfo.CurrentUICulture == ambient, "リソース取得後の言語");
+        var markdown = comparison.RenderMarkdown(style);
+        var html = comparison.RenderHtml(style);
+        var key = row.Language + "/" + row.Format;
+        Compare(key + ".md", markdown);
+        Compare(key + ".html", html);
+        Check(markdown.Contains(row.Before) && markdown.Contains(row.After), "数値書式と項目の優先順位");
+        Check(markdown.Contains(before.Date!.Value.ToString("yyyy MMMM dd", format)), "日付の書式");
+        Check(markdown.Contains("未記入") && markdown.Contains("note()") && markdown.Contains("状態なし"), "null と空文字");
+        Check(markdown.Contains("予定日") && !markdown.Contains("別の日付"), "表示名の優先順位");
+        Check(Precedes(markdown, info.GetDisplayName(ui), "備考") && Precedes(markdown, "備考", "予定日"), "親と子の表示順");
+        Check(comparison.Changes.Select(c => c.Path.ToString()).SequenceEqual(expectedPaths), "翻訳後の比較順");
+        Check(selected.SaveSelection() == saved && source.RestoreSelection(saved).SaveSelection() == saved, "選択の同一性");
+    }
+    Check(Invoice.Reads == 2 && InvoiceShipping.Reads == 2, "再表示時の入力評価");
+    if (source != dynamicView) Check(InvoiceLabels.Reads > 0, "リソースプロパティの呼び出し");
+    var labelsBefore = InvoiceLabels.Reads;
+    var raw = comparison.RenderMarkdown(new StructureStyle { UseDefaults = false, UICulture = CultureInfo.InvariantCulture });
+    Check(raw.Contains("delivery") && raw.Contains("fee") && InvoiceLabels.Reads == labelsBefore, "既定の表示名を無効化");
+    Compare("raw", raw);
+
+    var present = selected.Read(new Invoice(new(null, ""), null, []));
+    Check(present.Values.Single() is { Status: StructureValueStatus.Present, Value: null }
+        && present.RenderMarkdown().Contains("送料未定"), "送料の null");
+    var noParent = selected.Read(new Invoice(null, null, []));
+    Check(noParent.Values.Single().Status == StructureValueStatus.NullAncestor &&
+        !noParent.RenderMarkdown().Contains("送料未定"), "途中の null");
+    var lines = source.Repeat<InvoiceLine>("Lines");
+    var missing = source.Select(lines.ByKey(8).Get(lines.Element.Field<string?>("Status"))).Read(before);
+    Check(missing.Values.Single().Status == StructureValueStatus.Missing &&
+        !missing.RenderMarkdown().Contains("状態なし"), "行なし");
+    var date = source.Select(source.Field<DateOnly?>("Date")).Read(new Invoice(null, null, []));
+    Check(date.RenderMarkdown().Contains("日付未定"), "日付の null");
+}
+
+// 列挙値と、同じ取得関数を使うキーの翻訳には書式カルチャを使わない。
+Func<Charge, ChargeKind> keyOf = x => x.Kind;
+var charges = StructureView.Define<Charge>("charges", builder =>
+{
+    builder.Scalar("Kind", keyOf, valueLabel: (kind, ui) =>
+        kind == ChargeKind.Shipping ? resources.GetString("Fee", ui) : "手数料");
+    builder.Scalar("Other", x => x.Other, valueLabel: (kind, ui) =>
+        kind == ChargeKind.Shipping ? resources.GetString("Fee", ui) : kind.HasValue ? "手数料" : null);
+});
+var defined = StructureView.Define<Bill>("bill", builder =>
+{
+    builder.Scalar("Amount", x => x.Amount, _ => "金額", format: (value, culture) => value?.ToString("N2", culture), order: 1);
+    builder.Repeat("Charges", x => x.Charges, keyOf, charges);
+});
+foreach (var view in new[] { BillStructure.View, StructureView.From<Bill>("bill"), defined })
+{
+    var chargesField = view.Repeat<Charge>("Charges");
+    var selected = view.Select(chargesField.ByKey(ChargeKind.Shipping).Get(chargesField.Element.Field<ChargeKind?>("Other")));
+    var bill = new Bill([new(ChargeKind.Shipping, ChargeKind.Service), new(ChargeKind.Service, ChargeKind.Shipping)]);
+    var result = selected.Read(bill);
+    Compare("null", view.Read(new Bill([], null)).RenderMarkdown());
+    Check(result.Values.Single() is { Value: ChargeKind.Service } entry && entry.Path[1].Key is ChargeKind.Shipping,
+        "列挙値の照合とキー");
+    foreach (var example in OrderCase.ShippingExamples)
+    {
+        var ui = CultureInfo.GetCultureInfo(example.Language);
+        var style = new StructureStyle { UICulture = ui, Culture = CultureInfo.GetCultureInfo(example.Format), Layout = StructureLayout.Flat };
+        var text = result.RenderMarkdown(style);
+        var full = view.Read(bill).RenderMarkdown(style);
+        Check(text.Contains(resources.GetString("Fee", ui)!) && text.Contains("手数料"), "列挙値の翻訳 " + text);
+        Check(full.Contains("金額") && full.Contains(example.Before), "基底プロパティの属性 " + full);
+        Compare("enum." + example.Language + example.Format, full);
+    }
+}
+
+// リソースが例外を送出しても呼び出し元の言語を維持する。
+foreach (var view in new[] { ErrorCaseStructure.View, StructureView.From<ErrorCase>("error") })
+{
+    try
+    {
+        _ = view.GetFields().Single().GetDisplayName(CultureInfo.GetCultureInfo("fr-FR"));
+        throw new InvalidOperationException("リソース例外が必要です。");
+    }
+    catch (MissingManifestResourceException)
+    {
+        Check(CultureInfo.CurrentUICulture == ambient, "例外後の言語");
+    }
+}
+Console.WriteLine("表示属性の照合に成功しました。生成・Reflection・実行時定義、3 通りの言語と書式");
+
+static void Check(bool condition, string subject)
+{
+    if (!condition) throw new InvalidOperationException(subject);
+}
+
+static bool Precedes(string text, string first, string second)
+{
+    var index = text.IndexOf(first, StringComparison.Ordinal);
+    return index >= 0 && index < text.IndexOf(second, StringComparison.Ordinal);
+}
+
+void Compare(string key, string value)
+{
+    if (!output.TryAdd(key, value)) Check(output[key] == value, $"表示結果が異なります。{key}\n{output[key]}\n{value}");
+}
+
+StructureView<Invoice> DynamicView()
+{
+    var shipping = StructureView.Define<InvoiceShipping>("shipping", builder =>
+    {
+        builder.Scalar("fee", x => x.Cost, ui => resources.GetString("Fee", ui),
+            format: (value, culture) => value?.ToString("N2", culture) ?? "送料未定", order: -1);
+        builder.Scalar("Note", x => x.Note, _ => "備考",
+            format: (value, _) => value is null ? "未記入" : $"note({value})", order: 1);
+    });
+    var line = StructureView.Define<InvoiceLine>("line", builder =>
+    {
+        builder.Scalar("Id", x => x.Id);
+        builder.Scalar("Status", x => x.Status, format: (value, _) => value is null ? "状態なし" : null);
+    });
+    return StructureView.Define<Invoice>("invoice", builder =>
+    {
+        builder.Group("delivery", x => x.Shipping!, shipping, ui => resources.GetString("Delivery", ui), order: -1);
+        builder.Scalar("Date", x => x.Date, _ => "予定日",
+            format: (value, culture) => value?.ToString("yyyy MMMM dd", culture) ?? "日付未定", order: 1);
+        builder.Repeat("Lines", x => x.Lines, x => x.Id, line);
+    });
+}
+
+[GenerateStructureView("invoice")]
+internal sealed class Invoice(InvoiceShipping? shipping, DateOnly? date, InvoiceLine[] lines)
+{
+    internal static int Reads;
+    [StructureId("delivery"), Display(Name = nameof(InvoiceLabels.Shipping), ResourceType = typeof(InvoiceLabels), Order = -1)]
+    public InvoiceShipping? Shipping { get { Reads++; return shipping; } }
+
+    [StructureLabel("予定日"), StructureOrder(1), Display(Name = "別の日付", Order = -10)]
+    [DisplayFormat(DataFormatString = "{0:yyyy MMMM dd}", NullDisplayText = "日付未定")]
+    public DateOnly? Date => date;
+
+    public InvoiceLine[] Lines => lines;
+}
+
+internal sealed class InvoiceShipping(decimal? cost, string? note)
+{
+    internal static int Reads;
+    [StructureId("fee"), Display(Name = nameof(Labels.Fee), ResourceType = typeof(Labels), Order = -1)]
+    [DisplayFormat(DataFormatString = "{0:N2}", NullDisplayText = "送料未定")]
+    public decimal? Cost { get { Reads++; return cost; } }
+
+    [Display(Name = "備考", Order = 1), DisplayFormat(DataFormatString = "note({0})", NullDisplayText = "未記入")]
+    public string? Note => note;
+}
+
+internal sealed record InvoiceLine([property: StructureKey] int Id,
+    [property: DisplayFormat(NullDisplayText = "状態なし")] string? Status);
+
+internal static class InvoiceLabels
+{
+    internal static int Reads;
+    public static string Shipping { get { Reads++; return Labels.Delivery; } }
+    public static string Missing => throw new MissingManifestResourceException();
+}
+
+[GenerateStructureView("error")]
+internal sealed record ErrorCase(
+    [property: Display(Name = nameof(InvoiceLabels.Missing), ResourceType = typeof(InvoiceLabels))] int Value);
+
+internal enum ChargeKind
+{
+    [Display(Name = nameof(Labels.Fee), ResourceType = typeof(Labels))] Shipping,
+    [Display(Name = "手数料")] Service,
+    [Display(Name = "別名")] Fee = Service
+}
+
+internal sealed record Charge([property: StructureKey] ChargeKind Kind, ChargeKind? Other);
+
+internal abstract class BillBase
+{
+    [Display(Name = "金額", Order = 1), DisplayFormat(DataFormatString = "{0:N2}")]
+    public abstract decimal? Amount { get; }
+}
+
+[GenerateStructureView("bill")]
+internal sealed class Bill(Charge[] charges, decimal? amount = 1200m) : BillBase
+{
+    public override decimal? Amount => amount;
+    public Charge[] Charges => charges;
+}

@@ -3,8 +3,7 @@ using System.Globalization;
 
 namespace StructuralView.Engine;
 
-// Sparse per-axis overrides let a path re-include a member without resetting
-// its order or its collection display. This is an internal binding experiment.
+// 経路ごとに指定された設定だけを上書きし、表示順など他の設定は保つ。
 internal sealed record ProjectionOverride(bool? Ignore = null, int? Order = null,
     bool? Flatten = null, bool? ComposeName = null, string? Separator = null,
     ProjectionShape? Shape = null, DisplayKeyRule? DisplayKey = null,
@@ -22,7 +21,8 @@ internal sealed record ProjectionRules(
     ImmutableDictionary<Type,ProjectionOverride> Types,
     ImmutableDictionary<(Type Owner,string Member),ProjectionOverride> Members,
     ImmutableDictionary<StructurePath,ProjectionOverride> Paths,
-    bool UseDefaults = true)
+    bool UseDefaults = true,
+    bool UseMemberIds = false)
 {
     internal static readonly ProjectionRules Empty = new(
         ImmutableDictionary<Type,ProjectionOverride>.Empty,
@@ -41,8 +41,10 @@ internal sealed record ProjectionRules(
             _ => null
         };
         if (type is not null && Types.TryGetValue(type,out var typed)) rule = typed.Apply(rule);
-        if (origin.Node.Segment is PathSegment.Member { DeclaringType: { } owner } member &&
-            Members.TryGetValue((owner,member.OriginalName),out var declared)) rule = declared.Apply(rule);
+        if (!Members.IsEmpty && origin.Node.Segment is PathSegment.Member member &&
+            (UseMemberIds ? member.PresentationOwner : member.DeclaringType) is { } owner &&
+            Members.TryGetValue((owner, UseMemberIds ? member.Id : member.OriginalName), out var declared))
+            rule = declared.Apply(rule);
         if (!Paths.IsEmpty && Paths.TryGetValue(origin.Path,out var exact)) rule = exact.Apply(rule);
         return rule;
     }

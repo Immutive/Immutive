@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using E = StructuralView.Engine;
 
 namespace StructuralView;
@@ -35,9 +34,12 @@ public sealed class StructureNode
         : this(inner, () => path) { }
 
     internal StructureNode(E.StructureNode inner, Func<E.StructurePath> locate)
+        : this(inner, new Lazy<StructurePath>(() => new(locate()))) { }
+
+    internal StructureNode(E.StructureNode inner, Lazy<StructurePath> path)
     {
         Inner = inner;
-        path = new(() => new(locate()));
+        this.path = path;
         Children = inner is E.StructureNode.Group group ? new ChildList(group, () => Path.Inner) : Array.Empty<StructureNode>();
     }
     /// <summary>ノードの種類です。</summary>
@@ -135,22 +137,41 @@ public sealed class StructureResult
     /// <summary>取得したツリーのルートです。</summary>
     public StructureNode Root => Volatile.Read(ref publicRoot)
         ?? LazyInitializer.EnsureInitialized(ref publicRoot, CreateRoot);
-    /// <summary>選択順の値と欠損状態です。全体取得・比較の片側ではツリー内の単一値を列挙します。</summary>
+    /// <summary>選択順の値と到達状態です。比較の片側では左右のどちらかで条件を満たした行を対象にします。全体取得ではツリー内の単一値を列挙します。</summary>
     public IEnumerable<StructureValue> Values => selectedValues ?? E.StructureNodeExtensions.EnumerateScalars(root.Value)
         .Select(entry => new StructureValue(StructureValueStatus.Present, entry.Path, entry.Scalar));
-    /// <summary>取得済みの値をMarkdownで表示します。</summary>
+    /// <summary>取得済みの値を Markdown として返します。改行は LF です。</summary>
     public string RenderMarkdown(StructureStyle? style = null)
     {
-        style ??= new();
-        var projected = E.ProjectionTransform.Project(root.Value, style.Projection());
-        return projected is null ? "" : E.MarkdownRendering.RenderMarkdown(projected, style.Context(), style.Configuration(presentation));
+        using var writer = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
+        WriteMarkdown(writer, style);
+        return writer.ToString();
     }
-    /// <summary>取得済みの値をエスケープ済みのHTML断片で表示します。</summary>
+
+    /// <summary>取得済みの値を Markdown として書き込みます。出力先の改行設定を使い、閉じません。</summary>
+    public void WriteMarkdown(TextWriter writer, StructureStyle? style = null)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        style ??= new();
+        if (E.ProjectionTransform.Project(root.Value, style.Projection()) is { } projected)
+            E.MarkdownRendering.WriteMarkdown(projected, writer, style.Context(), style.Configuration(presentation));
+    }
+
+    /// <summary>取得済みの値を HTML 断片として返します。改行は LF です。</summary>
     public string RenderHtml(StructureStyle? style = null)
     {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
+        WriteHtml(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの値を HTML 断片として書き込みます。出力先の改行設定を使い、閉じません。</summary>
+    public void WriteHtml(TextWriter writer, StructureStyle? style = null)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
         style ??= new();
-        var projected = E.ProjectionTransform.Project(root.Value, style.Projection());
-        return projected is null ? "" : E.HtmlRendering.RenderHtml(projected, style.Context(), style.Configuration(presentation));
+        if (E.ProjectionTransform.Project(root.Value, style.Projection()) is { } projected)
+            E.HtmlRendering.WriteHtml(projected, writer, style.Context(), style.Configuration(presentation));
     }
 }
 
@@ -170,9 +191,17 @@ public enum StructureChangeKind
 /// <summary>一つの変更です。表示設定は変更分類に影響しません。</summary>
 public sealed class StructureChange
 {
+    private readonly E.StructurePath location;
+    private readonly E.StructureNode? left;
+    private readonly E.StructureNode? right;
+    private E.StructureNode? beforeRoot;
+    private StructurePath? path;
+    private StructureNode? before;
+    private StructureNode? after;
+
     internal StructureChange(E.Change change, E.Comparison owner)
     {
-        Path = new(change.Path);
+        location = change.Path;
         Kind = change switch
         {
             E.Change.Added => StructureChangeKind.Added,
@@ -181,16 +210,38 @@ public sealed class StructureChange
             E.Change.Reordered => StructureChangeKind.Reordered,
             _ => throw new InvalidOperationException("Unknown change kind.")
         };
-        var before = change switch { E.Change.Removed c => c.Before, E.Change.Modified c => c.Before, _ => null };
-        var after = change switch { E.Change.Added c => c.After, E.Change.Modified c => c.After, _ => null };
-        Before = before is null ? null : new(before, () => ActualPath(owner.Before, change.Path));
-        After = after is null ? null : new(after, () => ActualPath(owner.After, change.Path));
+        left = change switch { E.Change.Removed c => c.Before, E.Change.Modified c => c.Before, _ => null };
+        right = change switch { E.Change.Added c => c.After, E.Change.Modified c => c.After, _ => null };
+        // 論理位置は削除時には変更前、それ以外は変更後の実際の位置。
+        // 変更前のキー表記が異なり得る場合だけ、復元に必要なツリーを保持する。
+        if (change is E.Change.Modified && HasKey(location)) beforeRoot = owner.Before;
         BeforeOrder = change is E.Change.Reordered order ? Array.AsReadOnly(order.BeforeOrder.Select(k => k.Value).ToArray()) : Array.Empty<object?>();
         AfterOrder = change is E.Change.Reordered reordered ? Array.AsReadOnly(reordered.AfterOrder.Select(k => k.Value).ToArray()) : Array.Empty<object?>();
     }
 
-    // Locate only an explicitly requested event side. Reuse the original
-    // indexes and cached nodes, retaining each side's actual key spelling.
+    private static bool HasKey(E.StructurePath location)
+    {
+        for (var p = location; !p.IsRoot; p = p.Parent!)
+            if (p.LastSegment is E.PathSegment.Key) return true;
+        return false;
+    }
+
+    private static T Publish<T>(ref T? slot, T value) where T : class
+        => Interlocked.CompareExchange(ref slot, value, null) ?? value;
+
+    private StructureNode CreateBefore(E.StructureNode node)
+    {
+        var root = Volatile.Read(ref beforeRoot);
+        var actual = root is null ? new Lazy<StructurePath>(Path) : Locate(root, location);
+        var result = Publish(ref before, new StructureNode(node, actual));
+        // 公開したノードが位置を解決した後は、元のツリーを保持しない。
+        if (root is not null) Volatile.Write(ref beforeRoot, null);
+        return result;
+    }
+
+    private static Lazy<StructurePath> Locate(E.StructureNode root, E.StructurePath logical)
+        => new(() => new(ActualPath(root, logical)));
+
     private static E.StructurePath ActualPath(E.StructureNode root, E.StructurePath logical)
     {
         var current = root;
@@ -218,11 +269,12 @@ public sealed class StructureChange
     /// <summary>変更の種類です。</summary>
     public StructureChangeKind Kind { get; }
     /// <summary>照合に用いた論理位置です。</summary>
-    public StructurePath Path { get; }
+    public StructurePath Path => Volatile.Read(ref path) ?? Publish(ref path, new StructurePath(location));
     /// <summary>変更前のノードです。追加・並べ替えではnullです。</summary>
-    public StructureNode? Before { get; }
+    public StructureNode? Before => left is null ? null : Volatile.Read(ref before) ?? CreateBefore(left);
     /// <summary>変更後のノードです。削除・並べ替えではnullです。</summary>
-    public StructureNode? After { get; }
+    public StructureNode? After => right is null ? null : Volatile.Read(ref after)
+        ?? Publish(ref after, new StructureNode(right, new Lazy<StructurePath>(Path)));
     /// <summary>並べ替え前の残存キー順序です。それ以外は空です。</summary>
     public IReadOnlyList<object?> BeforeOrder { get; }
     /// <summary>並べ替え後の残存キー順序です。それ以外は空です。</summary>
@@ -237,31 +289,53 @@ public sealed class StructureComparison
     private StructureResult? after;
     private ChangeCache? changes;
     private readonly E.PresentationConfiguration? presentation;
-    internal StructureComparison(E.Comparison comparison, E.PresentationConfiguration? presentation = null)
+    private readonly Func<bool, IEnumerable<E.FieldValue>>? selectedValues;
+    internal StructureComparison(E.Comparison comparison, E.PresentationConfiguration? presentation = null,
+        Func<bool, IEnumerable<E.FieldValue>>? selectedValues = null)
     {
         inner = comparison;
         this.presentation = presentation;
+        this.selectedValues = selectedValues;
     }
     private StructureResult CreateBefore()
     {
         var comparison = inner;
-        return new(() => comparison.Before, presentation: presentation);
+        return new(() => comparison.Before, selectedValues?.Invoke(true), presentation);
     }
     private StructureResult CreateAfter()
     {
         var comparison = inner;
-        return new(() => comparison.After, presentation: presentation);
+        return new(() => comparison.After, selectedValues?.Invoke(false), presentation);
     }
     private ChangeCache CreateChanges() => new(inner);
 
-    // Allocate the public change cache only for callers that enumerate changes.
-    // Keep its callback once instead of creating a delegate for every element.
-    private sealed class ChangeCache
+    private sealed class ChangeCache(E.Comparison owner) : IEnumerable<StructureChange>
     {
-        private readonly ConditionalWeakTable<E.Change, StructureChange> cache = new();
-        private readonly ConditionalWeakTable<E.Change, StructureChange>.CreateValueCallback create;
-        internal ChangeCache(E.Comparison owner) => create = change => new(change, owner);
-        internal StructureChange Get(E.Change change) => cache.GetValue(change, create);
+        private readonly List<StructureChange> entries = [];
+        private E.Comparison? pending = owner;
+
+        public IEnumerator<StructureChange> GetEnumerator() => Volatile.Read(ref pending) is { } source
+            ? Enumerate(source) : entries.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        private IEnumerator<StructureChange> Enumerate(E.Comparison source)
+        {
+            // 比較順は固定。取得済みの範囲は並行列挙でも同じ変更を返す。
+            // Getter の実行と呼び出し側への引き渡しはロックの外で行う。
+            int index = 0;
+            foreach (var change in source.Changes)
+            {
+                StructureChange entry;
+                lock (entries)
+                {
+                    if (index == entries.Count) entries.Add(new(change, source));
+                    entry = entries[index++];
+                }
+                yield return entry;
+            }
+            // 最後まで列挙できた場合だけ、以後の読み取りからロックを省く。
+            Volatile.Write(ref pending, null);
+        }
     }
     /// <summary>変更前の結果です。</summary>
     public StructureResult Before => Volatile.Read(ref before) ?? LazyInitializer.EnsureInitialized(ref before, CreateBefore);
@@ -270,21 +344,40 @@ public sealed class StructureComparison
     /// <summary>最初の差分までを調べます。</summary>
     public bool HasChanges => inner.HasChanges;
     /// <summary>差分を遅延列挙し、取得済みの変更を再利用します。</summary>
-    public IEnumerable<StructureChange> Changes => inner.Changes.Select(
-        (Volatile.Read(ref changes) ?? LazyInitializer.EnsureInitialized(ref changes, CreateChanges)).Get);
-    /// <summary>元の差分を維持してMarkdownで表示します。</summary>
+    public IEnumerable<StructureChange> Changes => Volatile.Read(ref changes)
+        ?? LazyInitializer.EnsureInitialized(ref changes, CreateChanges);
+    /// <summary>取得済みの比較結果を Markdown として返します。改行は LF です。</summary>
     public string RenderMarkdown(StructureStyle? style = null)
     {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
+        WriteMarkdown(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの比較結果を Markdown として書き込みます。出力先の改行設定を使い、閉じません。</summary>
+    public void WriteMarkdown(TextWriter writer, StructureStyle? style = null)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
         style ??= new();
         var projected = E.ProjectionTransform.Project(inner, style.Projection(), style.DifferencesOnly);
-        return E.MarkdownRendering.RenderMarkdown(projected, style.Context(), style.Configuration(presentation));
+        E.MarkdownRendering.WriteMarkdown(projected, writer, style.Context(), style.Configuration(presentation, comparison: true));
     }
-    /// <summary>元の差分を維持してHTML断片で表示します。</summary>
+
+    /// <summary>取得済みの比較結果を HTML 断片として返します。改行は LF です。</summary>
     public string RenderHtml(StructureStyle? style = null)
     {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
+        WriteHtml(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの比較結果を HTML 断片として書き込みます。出力先の改行設定を使い、閉じません。</summary>
+    public void WriteHtml(TextWriter writer, StructureStyle? style = null)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
         style ??= new();
         var projected = E.ProjectionTransform.Project(inner, style.Projection(), style.DifferencesOnly);
-        return E.HtmlRendering.RenderHtml(projected, style.Context(), style.Configuration(presentation));
+        E.HtmlRendering.WriteHtml(projected, writer, style.Context(), style.Configuration(presentation, comparison: true));
     }
 }
 
@@ -302,5 +395,9 @@ public sealed partial class StructureView<T>
     /// <summary>同じ定義と選択で二つの入力を比較します。</summary>
     /// <remarks>条件で選択した行は、左右の一方でも条件に一致すれば両側を比較します。</remarks>
     public StructureComparison Compare(T before, T after)
-        => new(CompareCore(before, after), Presentation);
+    {
+        if (PreparedSelection is not { } selected) return new(CompareCore(before, after), Presentation);
+        var evaluation = selected.EvaluateComparison(before, after);
+        return new(evaluation.Comparison, Presentation, evaluation.Values);
+    }
 }

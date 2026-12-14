@@ -11,12 +11,9 @@ internal static class ReflectionPresentation
 {
     internal static Func<object?, CultureInfo, string?>? Formatter(MemberInfo? member)
     {
-        if (member?.GetCustomAttribute<DisplayFormatAttribute>(false) is not { } display) return null;
+        if (member?.GetCustomAttribute<DisplayFormatAttribute>() is not { } display) return null;
         var composite = display.DataFormatString;
-        // NullDisplayText の既定値も空文字なので、明示指定した空文字と区別する。
-        var explicitNullText = member.CustomAttributes.Single(a => a.AttributeType == typeof(DisplayFormatAttribute))
-            .NamedArguments.Any(a => a.MemberName == nameof(DisplayFormatAttribute.NullDisplayText));
-        var nullText = explicitNullText ? display.NullDisplayText : null;
+        var nullText = display.NullDisplayText;
         if (!string.IsNullOrEmpty(composite))
         {
             _ = string.Format(CultureInfo.InvariantCulture, composite, new object());
@@ -36,7 +33,7 @@ internal static class ReflectionPresentation
                 throw new InvalidOperationException($"Invalid structure label provider on {member.Name}.");
             return (Func<CultureInfo, string?>)method.CreateDelegate(typeof(Func<CultureInfo, string?>));
         }
-        var display = member.GetCustomAttribute<DisplayAttribute>(false);
+        var display = member.GetCustomAttribute<DisplayAttribute>();
         var name = display?.Name;
         var resource = display?.ResourceType;
         if (resource is null) return name is null ? null : _ => name;

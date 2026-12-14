@@ -64,7 +64,7 @@ public sealed partial class StructureView<T>
 
     internal E.StructureNode InspectCore(T input) => inspect(input);
     internal E.Comparison CompareCore(T before, T after) => compare(before, after);
-    private E.PresentationConfiguration Presentation => defaultPresentation?.Value ?? E.PresentationConfiguration.Empty;
+    internal E.PresentationConfiguration Presentation => defaultPresentation?.Value ?? E.PresentationConfiguration.Empty;
     private E.PresentationConfiguration CreatePresentation()
         => context.CreatePresentation(Catalog, E.PresentationConfiguration.Empty);
 
@@ -233,12 +233,17 @@ public sealed class StructureBuilder<T>
     internal DefinitionPath HandlePath(string id) => handlePrefix.Concat(DefinitionPath.Members([id]));
 
     /// <summary>単一値を登録し、同じ値型の項目ハンドルを返します。</summary>
+    /// <remarks>
+    /// label は UI カルチャで項目名を返します。値にはまず format で数値・日付の書式を適用し、
+    /// 結果が null なら valueLabel で UI カルチャに応じた表示名を取得します。
+    /// いずれも表示時だけに呼び出し、値やキーの比較には使いません。
+    /// </remarks>
     public StructureField<T, TValue> Scalar<TValue>(string id, Func<T, TValue> read,
         Func<CultureInfo, string?>? label = null, IEqualityComparer<TValue>? comparer = null,
         Func<TValue, CultureInfo, string?>? format = null, StructureFieldContract? contract = null,
-        int? order = null)
+        int? order = null, Func<TValue, CultureInfo, string?>? valueLabel = null)
     {
-        builder.ConfiguredScalar(new(id), read, label, comparer, format, contract?.ComparisonId, order);
+        builder.ConfiguredScalar(new(id), read, label, comparer, format, contract?.ComparisonId, order, valueLabel);
         context.Register(id, typeof(TValue));
         context.RegisterScalar(id, comparer, format, contract);
         return new(HandleContext, HandlePath(id));

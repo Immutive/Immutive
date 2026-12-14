@@ -54,6 +54,49 @@ public static class Probe
 }
 """));
 
+Run("リソース生成型の検索とキー名の異なるプロパティ", () => Execute("""
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Resources;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("resource")]
+public sealed record Model(
+    [property: Display(ResourceType = typeof(Labels), Name = nameof(Labels.Cost))] decimal Fee,
+    [property: Display(ResourceType = typeof(Labels), Name = nameof(Labels.Note))] string Text);
+[System.CodeDom.Compiler.GeneratedCode("System.Resources.Tools.StronglyTypedResourceBuilder", "1.0")]
+public static class Labels
+{
+    public static ResourceManager ResourceManager { get; } = new Manager();
+    public static string Cost => throw new Exception("カルチャを指定したキー検索が必要です。");
+    public static string Note => ResourceManager.GetString("note-value", CultureInfo.CurrentUICulture)!;
+    private sealed class Manager : ResourceManager
+    {
+        public override string? GetString(string name, CultureInfo? culture)
+            => name == nameof(Note) ? null : culture!.Name + "/" + name;
+    }
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        var original = CultureInfo.CurrentUICulture;
+        foreach (var view in new[] { ModelStructure.View, StructureView.From<Model>("resource") })
+        {
+            var fee = view.Field<decimal>("Fee");
+            var note = view.Field<string>("Text");
+            foreach (var name in new[] { "ja-JP", "en-US", "ja-JP" })
+            {
+                var ui = CultureInfo.GetCultureInfo(name);
+                if (fee.GetDisplayName(ui) != name + "/Cost" || note.GetDisplayName(ui) != name + "/note-value" ||
+                    CultureInfo.CurrentUICulture != original) throw new Exception("表示言語が一致しません。");
+            }
+        }
+    }
+}
+"""));
+
 Run("グループと入れ子の一覧を型付きハンドルだけで指定", () => Execute("""
 using System;
 using System.Linq;
@@ -435,6 +478,8 @@ void Execute(string source)
     Assert(errors.Length == 0, string.Join("\n", errors.Select(d => d.ToString())));
     Assert(result.GeneratedTrees.Count() > 0, "生成されたコードが必要");
     Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("StructuralView.Engine", StringComparison.Ordinal)), "Engine 公開契約への依存禁止");
+    Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("System.Reflection", StringComparison.Ordinal) &&
+        !t.ToString().Contains("StructureView.From<", StringComparison.Ordinal)), "生成コードの暗黙の Reflection 利用を禁止");
     using var stream = new MemoryStream();
     var emitted = compilation.Emit(stream);
     Assert(emitted.Success, string.Join("\n", emitted.Diagnostics));

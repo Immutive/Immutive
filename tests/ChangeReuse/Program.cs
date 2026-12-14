@@ -1,0 +1,125 @@
+using System.Runtime.CompilerServices;
+using StructuralView;
+
+CheckPartialEnumeration();
+CheckFailure();
+CheckPaths();
+CheckLifetime();
+Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
+
+static StructureView<Order> Orders(Func<Line, decimal> read, bool keyed = true)
+{
+    var lines = StructureView.Define<Line>("line", b => b.Scalar("UnitPrice", read));
+    return StructureView.Define<Order>("order", b =>
+    {
+        if (keyed) b.Repeat("Lines", x => x.Lines, x => x.Id, lines, StringComparer.OrdinalIgnoreCase);
+        else b.Repeat("Lines", x => x.Lines, lines);
+    });
+}
+
+static void CheckPartialEnumeration()
+{
+    int reads = 0;
+    var view = Orders(x => { Interlocked.Increment(ref reads); return x.UnitPrice; });
+    var before = new Order("order", Enumerable.Range(0, 64).Select(i => new Line($"row{i}", i)).ToArray());
+    var after = new Order("order", before.Lines.Select(x => new Line(x.Id.ToUpperInvariant(), x.UnitPrice + 1)).ToArray());
+    var comparison = view.Compare(before, after);
+    var changes = comparison.Changes;
+    using var cursor = changes.GetEnumerator();
+    Check(reads == 0);
+    Check(cursor.MoveNext() && reads == 2);
+    Check(comparison.HasChanges && ReferenceEquals(cursor.Current, changes.First()) && reads == 2);
+
+    // 最初の列挙を途中で止めたまま、他の読み手が最後まで進む。
+    var snapshots = new StructureChange[8][];
+    Parallel.For(0, snapshots.Length, i =>
+    {
+        snapshots[i] = (i % 2 == 0 ? changes : comparison.Changes).ToArray();
+        Check(snapshots[i][0].Before!.Path[1].Key is "row0");
+        Check(snapshots[i][0].After!.Path[1].Key is "ROW0");
+    });
+    var all = changes.ToArray();
+    Check(all.Length == before.Lines.Count && snapshots.All(x => x.SequenceEqual(all)));
+    int index = 0;
+    do Check(ReferenceEquals(cursor.Current, all[index++])); while (cursor.MoveNext());
+    Check(index == all.Length && reads == 2 * index);
+}
+
+static void CheckFailure()
+{
+    int attempts = 0;
+    var failure = new InvalidOperationException("unavailable");
+    var view = Orders(x =>
+    {
+        if (x.UnitPrice >= 0) return x.UnitPrice;
+        Interlocked.Increment(ref attempts);
+        throw failure;
+    });
+    var comparison = view.Compare(new("order", [new("a", 1), new("b", -1)]),
+        new("order", [new("a", 2), new("b", 3)]));
+    var first = comparison.Changes.First();
+    Check(attempts == 0);
+    Parallel.For(0, 8, _ =>
+    {
+        using var cursor = comparison.Changes.GetEnumerator();
+        Check(cursor.MoveNext() && ReferenceEquals(first, cursor.Current));
+        try { cursor.MoveNext(); }
+        catch (InvalidOperationException error) when (ReferenceEquals(failure, error)) { return; }
+        throw new InvalidOperationException("未評価の変更に到達した時点で同じ例外を返してください。");
+    });
+    Check(attempts == 1 && ReferenceEquals(first, comparison.Changes.First()));
+}
+
+static void CheckPaths()
+{
+    var orders = Orders(x => x.UnitPrice);
+    var batch = StructureView.Define<Batch>("batch", b =>
+        b.Repeat("Orders", x => x.Orders, x => x.Id, orders, StringComparer.OrdinalIgnoreCase));
+    var before = new Order("order", [new("old", 1), new("b", 2), new("c", 3)]);
+    var after = new Order("ORDER", [new("B", 2), new("new", 1), new("C", 4)]);
+    var changes = batch.Compare(new([before]), new([after])).Changes.ToArray();
+    Check(changes.Length == 3);
+    var removed = changes.Single(x => x.Kind == StructureChangeKind.Removed);
+    var added = changes.Single(x => x.Kind == StructureChangeKind.Added);
+    var edited = changes.Single(x => x.Kind == StructureChangeKind.Modified);
+    Check(removed.After is null && removed.Before!.Path is [_, { Key: "order" }, _, { Key: "old" }]);
+    Check(added.Before is null && added.After!.Path is [_, { Key: "ORDER" }, _, { Key: "new" }]);
+    Check(edited.Before!.Path is [_, { Key: "order" }, _, { Key: "c" }, _]);
+    Check(edited.After!.Path is [_, { Key: "ORDER" }, _, { Key: "C" }, _]);
+
+    var positions = Orders(x => x.UnitPrice, keyed: false);
+    var lines = positions.Repeat<Line>("Lines");
+    var last = positions.Select(lines.ByIndex(2).Get(lines.Element.Field<decimal>("UnitPrice")));
+    var change = last.Compare(before, after).Changes.Single();
+    Check(change.Before!.Path[1].Index == 2 && change.After!.Path[1].Index == 2);
+}
+
+static void CheckLifetime()
+{
+    var (changes, before, after) = Detached();
+    GC.Collect();
+    GC.WaitForPendingFinalizers();
+    GC.Collect();
+    Check(!before.IsAlive && !after.IsAlive);
+    Check(changes.Single().After!.Value is 2m);
+}
+
+// 比較結果を手放し、差分の列挙だけを保持する。キーの復元後に元の明細一覧は不要。
+[MethodImpl(MethodImplOptions.NoInlining)]
+static (IEnumerable<StructureChange>, WeakReference, WeakReference) Detached()
+{
+    var before = new Order("order", [new("a", 1)]);
+    var after = new Order("order", [new("A", 2)]);
+    var changes = Orders(x => x.UnitPrice).Compare(before, after).Changes;
+    Check(changes.Single().Before!.Path[1].Key is "a");
+    return (changes, new(before.Lines), new(after.Lines));
+}
+
+static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] string? expression = null)
+{
+    if (!condition) throw new InvalidOperationException(expression);
+}
+
+internal sealed record Batch(IReadOnlyList<Order> Orders);
+internal sealed record Order(string Id, IReadOnlyList<Line> Lines);
+internal sealed record Line(string Id, decimal UnitPrice);

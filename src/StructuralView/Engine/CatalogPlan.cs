@@ -538,13 +538,14 @@ internal sealed class CatalogPlan<TSource>
             return owner.StandardCodec(left.Scope, left.KeyType) is not null && Equals(left.Key, right.Key);
         }
 
-        internal IEnumerable<(int SelectionIndex, Result Result)> Read(Session input)
+        internal IEnumerable<(int SelectionIndex, Result Result)> Read(Session input, Session? other = null)
         {
             owner.RequireOwner(input);
-            return ReadCore(input);
+            if (other is not null) owner.RequireOwner(other);
+            return ReadCore(input, other);
         }
 
-        private IEnumerable<(int SelectionIndex, Result Result)> ReadCore(Session input)
+        private IEnumerable<(int SelectionIndex, Result Result)> ReadCore(Session input, Session? other)
         {
             // Distinct requests can resolve to the same actual key under the input comparer.
             // Missing keys have only a parent path, so never coalesce those results.
@@ -553,7 +554,7 @@ internal sealed class CatalogPlan<TSource>
             {
                 var id = cursors[i].Definition.Id;
                 bool checkOverlap = runtimeOverlapFields?.Contains(id) == true;
-                foreach (var result in selections[i].Read(input))
+                foreach (var result in selections[i].Read(input, other))
                 {
                     if (checkOverlap && result.Status == Status.Present && !(seen ??= []).Add((id, result.Path)))
                         throw new ArgumentException("Overlapping field selection.");
@@ -606,25 +607,28 @@ internal sealed class CatalogPlan<TSource>
 
         internal IEnumerable<int> MatchingSlots(StructureNode.Group group, Binding.Filter filter, bool keysOnly)
         {
+            var matches = Matcher(group, filter, keysOnly);
+            for (int i = 0; i < group.Children.Count; i++)
+                if (matches(i)) yield return i;
+        }
+
+        // 比較の片側の値一覧にもツリーと同じ行条件を使う。
+        // 判定済みの値と例外は左右それぞれのセッションで共有する。
+        internal Predicate<int> Matcher(StructureNode.Group group, Binding.Filter filter, bool keysOnly)
+        {
             var current = Current.Matches(group, filter, Path);
             var ignored = keysOnly ? CollectionPolicyChange.ValueEquality : CollectionPolicyChange.None;
-            // A single inspection has no peer. Only a comparison includes rows
-            // whose counterpart matched on the other side.
             if (Other is null || !Other.LogicalRoot.TryGetNode(Path, out var node) ||
                 node is not StructureNode.Group peer || (group.GetPolicyChanges(peer) & ~ignored) != CollectionPolicyChange.None)
-            {
-                for (int i = 0; i < current.Count; i++)
-                    if (current[i]) yield return i;
-                yield break;
-            }
+                return i => current[i];
 
             var other = Other.Matches(peer, filter, Path);
-            for (int i = 0; i < current.Count; i++)
+            return i =>
             {
-                if (current[i]) { yield return i; continue; }
+                if (current[i]) return true;
                 int matched = group.FindPeerSlot(i, peer);
-                if (matched >= 0 && other[matched]) yield return i;
-            }
+                return matched >= 0 && other[matched];
+            };
         }
     }
 
@@ -1066,15 +1070,15 @@ internal sealed class CatalogPlan<TSource>
 
     internal sealed class PreparedSelection(CatalogPlan<TSource> owner,Definition definition, ImmutableArray<Binding> bindings)
     {
-        internal IEnumerable<Result> Read(Session session)
+        internal IEnumerable<Result> Read(Session session, Session? other = null)
         {
             owner.RequireOwner(session);
-            return ReadCore(session);
+            return ReadCore(session, other);
         }
 
-        private IEnumerable<Result> ReadCore(Session session)
+        private IEnumerable<Result> ReadCore(Session session, Session? other)
         {
-            foreach(var result in Visit(session,session.LogicalRoot,StructurePath.Root,0,0))yield return result;
+            foreach(var result in Visit(session,other,session.LogicalRoot,StructurePath.Root,0,0))yield return result;
         }
 
         internal Cursor CreateCursor(CatalogPlan<TSource> expected)
@@ -1095,7 +1099,7 @@ internal sealed class CatalogPlan<TSource>
             };
             if (!compatible || group.KeyType != step.KeyType) throw new InvalidOperationException("Collection contract mismatch.");
         }
-        private IEnumerable<Result> Visit(Session session, StructureNode node, StructurePath path, int stepIndex, int bindingIndex)
+        private IEnumerable<Result> Visit(Session session, Session? other, StructureNode node, StructurePath path, int stepIndex, int bindingIndex)
         {
             if (stepIndex == definition.Steps.Length)
             {
@@ -1113,7 +1117,7 @@ internal sealed class CatalogPlan<TSource>
             {
                 if (group.Kind != GroupKind.Object) throw new InvalidOperationException("Expected object.");
                 int slot = MemberSlot(group, member);
-                foreach (var result in Visit(session, group.Children[slot], path.Append(group.MemberIdentity(slot)), stepIndex + 1, bindingIndex))
+                foreach (var result in Visit(session, other, group.Children[slot], path.Append(group.MemberIdentity(slot)), stepIndex + 1, bindingIndex))
                     yield return result;
                 yield break;
             }
@@ -1131,7 +1135,8 @@ internal sealed class CatalogPlan<TSource>
                 yield return new(Status.Missing, path, null);
                 yield break;
             }
-            var matches = binding is Binding.Filter filter ? session.Matches(group, filter, path) : null;
+            var matches = binding is Binding.Filter filter
+                ? new FilterContext(session, other, path).Matcher(group, filter, step.MapKey) : null;
             bool many = binding is Binding.All or Binding.Filter;
             // Resolve once per collection. Read the same cached node as Row would,
             // without constructing the row group and two iterators for every match.
@@ -1141,7 +1146,7 @@ internal sealed class CatalogPlan<TSource>
             bool found = false;
             for (int i = start; i < group.Children.Count; i++)
             {
-                if (matches is not null && !matches[i]) continue;
+                if (matches is not null && !matches(i)) continue;
                 PathSegment identity = step.Kind == CatalogKind.Sequence ? new PathSegment.Index(i) : group.KeyIdentity(i);
                 found = true;
                 var childPath = path.Append(identity);
@@ -1153,7 +1158,7 @@ internal sealed class CatalogPlan<TSource>
                 else if (read?.Invoke(i) is { } scalar)
                     yield return new(Status.Present, childPath.Append(scalar.Segment), scalar);
                 else
-                    foreach (var result in Visit(session, group.Children[i], childPath, stepIndex + 1, bindingIndex + 1))
+                    foreach (var result in Visit(session, other, group.Children[i], childPath, stepIndex + 1, bindingIndex + 1))
                         yield return result;
                 if (!many) yield break;
             }

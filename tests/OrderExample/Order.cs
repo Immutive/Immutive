@@ -3,18 +3,30 @@ using System.Resources;
 
 namespace OrderExample;
 
-internal sealed record Order(
+#if STRUCTURAL_VIEW
+[StructuralView.GenerateStructureView("orders")]
+#endif
+public sealed record Order(
     [property: Display(Name = nameof(Labels.Delivery), ResourceType = typeof(Labels))]
     ShippingOptions Shipping,
+    [property: Display(Name = nameof(Labels.Lines), ResourceType = typeof(Labels))]
     IReadOnlyList<Line> Lines);
 
-internal sealed record ShippingOptions(
+public sealed record ShippingOptions(
     [property: Display(Name = nameof(Labels.Fee), ResourceType = typeof(Labels))]
     [property: DisplayFormat(DataFormatString = "{0:N2}")]
     decimal Cost);
 
-internal sealed record Line(int Id, decimal UnitPrice, int Quantity)
+public sealed record Line(
+#if STRUCTURAL_VIEW
+    [property: StructuralView.StructureKey]
+#endif
+    int Id,
+    [property: Display(Name = nameof(Labels.UnitPrice), ResourceType = typeof(Labels))]
+    decimal UnitPrice,
+    int Quantity)
 {
+    [Display(Name = nameof(Labels.Subtotal), ResourceType = typeof(Labels))]
     public decimal Subtotal => UnitPrice * Quantity;
 }
 
@@ -22,6 +34,9 @@ public static class Labels
 {
     private static readonly ResourceManager Resources = new(typeof(Labels));
 
+    public static string Lines => Resources.GetString(nameof(Lines))!;
+    public static string UnitPrice => Resources.GetString(nameof(UnitPrice))!;
+    public static string Subtotal => Resources.GetString(nameof(Subtotal))!;
     public static string Delivery => Resources.GetString(nameof(Delivery))!;
     public static string Fee => Resources.GetString(nameof(Fee))!;
 }

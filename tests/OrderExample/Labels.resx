@@ -2,4 +2,7 @@
 <root>
   <data name="Delivery" xml:space="preserve"><value>Delivery</value></data>
   <data name="Fee" xml:space="preserve"><value>Shipping fee</value></data>
+  <data name="Lines" xml:space="preserve"><value>Lines</value></data>
+  <data name="UnitPrice" xml:space="preserve"><value>Unit price</value></data>
+  <data name="Subtotal" xml:space="preserve"><value>Subtotal</value></data>
 </root>

@@ -20,17 +20,17 @@ internal static class GeneratedSchemaFactory
         ArgumentNullException.ThrowIfNull(key);
         _ = InspectionIdentity.CreateTyped(comparer, policyId);
         return KeyedCore<IReadOnlyList<TSource>?, TSource, TKey>(
-            x => x!, () => schema.Definition, key, comparer ?? EqualityComparer<TKey>.Default, policyId);
+            x => x!, () => schema.Definition, key, comparer ?? EqualityComparer<TKey>.Default, policyId, schema.KeyLabel(key));
     }
 
     private static GeneratedPlan<C> Collection<C>(
-        Func<C,TraversalState,PathSegment,StructureNode> inspectV3,Func<CatalogShape> catalog)
+        Func<C,TraversalState,PathSegment,StructureNode> inspectValue,Func<CatalogShape> catalog)
     {
         bool track=!typeof(C).IsValueType;
         StructureNode InspectNode(C value, TraversalState state, PathSegment segment)
         {
             if (value is null) return StructureNode.Scalar.Create(segment, value);
-            return inspectV3(value, state.Enter(value, track), segment);
+            return inspectValue(value, state.Enter(value, track), segment);
         }
         return new(InspectNode,Catalog:catalog);
     }
@@ -43,7 +43,7 @@ internal static class GeneratedSchemaFactory
     public static GeneratedSchema<T> Flags<T>(Func<T,ulong> bits, Func<ulong,T> fromBits,
         Func<object?,CultureInfo,string?>? formatter) where T:struct,Enum
         => GeneratedSchema<T>.FromBinder((_,_)=>new(
-            (v,_,s)=>InspectionRuntime.InspectFlagsV3(bits(v),fromBits,formatter,s)));
+            (v,_,s)=>InspectionRuntime.InspectFlags(bits(v),fromBits,formatter,s)));
 
     /// <summary>生成専用。Nullableの構造スキーマを作成します。</summary>
     /// <typeparam name="T">値型。</typeparam>
@@ -69,7 +69,7 @@ internal static class GeneratedSchemaFactory
                 var values=convert(v);
                 if (s.Deferred && TypedRows<T>.TryCreate(item.RowPlan?.Invoke(),values,s,segment,typeof(C)) is {} optimized)
                     return optimized;
-                return InspectionRuntime.InspectSequenceV3(BclCollectionPolicies.Instance,values,segment,typeof(C),
+                return InspectionRuntime.InspectSequence(BclCollectionPolicies.Instance,values,segment,typeof(C),
                     (x,p)=>item.InspectNode(x,s,p),item.Scalar,s.Deferred);
             },()=>new(typeof(C),CatalogKind.Sequence,Element:item.DescribeCatalog));
         public GeneratedPlan<C> Keyed<K>(Func<T,K> key,IEqualityComparer<K> comparer,string? policyId,
@@ -88,7 +88,7 @@ internal static class GeneratedSchemaFactory
                     var values=convert(v);
                     if(s.Deferred && TypedRows<T>.TryCreateKeyed(item.RowPlan?.Invoke(),values,s,segment,typeof(C),key,
                         comparer,policyId,keyFormatter,customKeyFormatter,item.ExplicitScalarPolicy,directMember,declaredGetter) is {} optimized) return optimized;
-                    return InspectionRuntime.InspectConfiguredKeyedSequenceV3(BclCollectionPolicies.Instance,values,segment,typeof(C),key,comparer,policyId,
+                    return InspectionRuntime.InspectConfiguredKeyedSequence(BclCollectionPolicies.Instance,values,segment,typeof(C),key,comparer,policyId,
                         (x,q)=>item.InspectNode(x,s,q),keyFormatter,customKeyFormatter,item.ExplicitScalarPolicy,s.Deferred);
                 },()=>new(typeof(C),CatalogKind.KeyedSequence,KeyType:typeof(K),Element:item.DescribeCatalog));
     }
@@ -175,7 +175,7 @@ internal static class GeneratedSchemaFactory
         {
             var item=schema().Bind(context,default);
             return Collection<C>(
-                (v,s,segment)=>InspectionRuntime.InspectMapV3(BclCollectionPolicies.Instance,convert(v),segment,typeof(C),(x,q)=>item.InspectNode(x,s,q),
+                (v,s,segment)=>InspectionRuntime.InspectMap(BclCollectionPolicies.Instance,convert(v),segment,typeof(C),(x,q)=>item.InspectNode(x,s,q),
                     item.UsesNativeScalarEquality,item.ExplicitScalarPolicy,formatter,customFormatter,s.Deferred),
                 ()=>new(typeof(C),CatalogKind.Map,KeyType:typeof(K),Element:item.DescribeCatalog));
         });
@@ -194,7 +194,7 @@ internal static class GeneratedSchemaFactory
         {
             var item=schema().Bind(context,default);
             return Collection<C>(
-                (v,s,segment)=>InspectionRuntime.InspectSetV3(BclCollectionPolicies.Instance,convert(v),segment,typeof(C),(x,q)=>item.InspectNode(x,s,q),
+                (v,s,segment)=>InspectionRuntime.InspectSet(BclCollectionPolicies.Instance,convert(v),segment,typeof(C),(x,q)=>item.InspectNode(x,s,q),
                     item.ExplicitScalarPolicy,formatter,customFormatter,s.Deferred),
                 ()=>new(typeof(C),CatalogKind.Set,KeyType:typeof(T),Element:item.DescribeCatalog));
         });

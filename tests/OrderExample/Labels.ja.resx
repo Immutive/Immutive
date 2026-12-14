@@ -2,4 +2,7 @@
 <root>
   <data name="Delivery" xml:space="preserve"><value>配送</value></data>
   <data name="Fee" xml:space="preserve"><value>送料</value></data>
+  <data name="Lines" xml:space="preserve"><value>明細</value></data>
+  <data name="UnitPrice" xml:space="preserve"><value>単価</value></data>
+  <data name="Subtotal" xml:space="preserve"><value>小計</value></data>
 </root>

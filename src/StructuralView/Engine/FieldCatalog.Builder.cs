@@ -111,7 +111,8 @@ internal sealed partial class FieldCatalog<TSource>
         {
             RequireOpen();
             ArgumentNullException.ThrowIfNull(getter);
-            members.Add(GeneratedMember<TSource>.Create(new(name, label: label, projectionDefaults: projectionDefaults), getter, () => schema, fieldId: fixedId));
+            members.Add(GeneratedMember<TSource>.Create(new(name, label: label, projectionDefaults: projectionDefaults,
+                presentationOwner: typeof(TSource)), getter, () => schema, keyFormatter: schema.ValueLabel, fieldId: fixedId));
         }
     }
 }

@@ -3,6 +3,11 @@ using System.Globalization;
 namespace StructuralView;
 
 /// <summary>公開 Builder から型付きのビューと項目プロパティを生成します。</summary>
+/// <remarks>
+/// 各階層で Display の名前・リソース・表示順と、単一値に指定した DisplayFormat の複合書式・null の文言を使います。
+/// リソースは表示時の UI カルチャで取得し、数値・日付は書式カルチャで表示します。
+/// 通常の列挙値にも表示名を指定できます。Flags 列挙型は明示的なビューで扱ってください。
+/// </remarks>
 /// <param name="id">保存する選択に使う、安定したビュー ID。</param>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, Inherited = false)]
 public sealed class GenerateStructureViewAttribute(string id) : Attribute
@@ -29,6 +34,7 @@ public sealed class StructureIdAttribute(string id) : Attribute
 }
 
 /// <summary>表示上の並び順を指定します。値の比較順序や項目 ID は変えません。</summary>
+/// <remarks>Display の Order より優先します。</remarks>
 /// <param name="order">表示順。小さい値を先に表示します。</param>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
 public sealed class StructureOrderAttribute(int order) : Attribute
@@ -38,6 +44,7 @@ public sealed class StructureOrderAttribute(int order) : Attribute
 }
 
 /// <summary>固定の表示名、または UI カルチャを受け取る表示名提供メソッドを指定します。</summary>
+/// <remarks>Display の Name より優先します。表示順は独立に指定できます。</remarks>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
 public sealed class StructureLabelAttribute : Attribute
 {

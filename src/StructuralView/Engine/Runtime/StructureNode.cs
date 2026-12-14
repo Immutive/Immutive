@@ -37,17 +37,21 @@ internal abstract record PathSegment
         public string Id { get; }
         internal string OriginalName { get; }
         internal Type? DeclaringType { get; }
+        // その階層で表示規則を引くための入力型。宣言の同一性や経路の比較には使わない。
+        internal Type? PresentationOwner { get; }
         internal Func<CultureInfo, string?>? Label { get; }
         // Immutable declaration metadata; deliberately excluded from identity.
         internal ProjectionOverride? ProjectionDefaults { get; }
 
         internal Member(string id, string? originalName = null, Type? declaringType = null,
-            Func<CultureInfo, string?>? label = null, ProjectionOverride? projectionDefaults = null)
+            Func<CultureInfo, string?>? label = null, ProjectionOverride? projectionDefaults = null,
+            Type? presentationOwner = null)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Member ID must be nonempty.", nameof(id));
             Id = id;
             OriginalName = originalName ?? id;
             DeclaringType = declaringType;
+            PresentationOwner = presentationOwner ?? declaringType;
             Label = label;
             ProjectionDefaults = projectionDefaults;
         }
@@ -143,7 +147,7 @@ internal abstract record StructureNode
         if (Segment is not PathSegment.Member original)
             throw new ArgumentException("Only a member can be placed directly.");
         return this with { Segment = new PathSegment.Member(member.Id, original.OriginalName,
-            original.DeclaringType, original.Label, original.ProjectionDefaults) };
+            original.DeclaringType, original.Label, original.ProjectionDefaults, original.PresentationOwner) };
     }
 
     private StructureNode(PathSegment segment)

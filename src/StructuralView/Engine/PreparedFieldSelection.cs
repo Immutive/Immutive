@@ -121,8 +121,18 @@ internal sealed class PreparedFieldSelection<TSource>
         return (() => batch.InspectStructure(session), ReadSession(session));
     }
 
-    private IEnumerable<FieldValue> ReadSession(CatalogPlan<TSource>.Session session)
-        => batch.Read(session).Select(entry =>
+    // ツリーでは欠損した行を作らないため、片側の値一覧は比較に使った
+    // セッションから直接求める。左右の条件判定も比較時と共有する。
+    internal (Comparison Comparison, Func<bool, IEnumerable<FieldValue>> Values) EvaluateComparison(TSource before, TSource after)
+    {
+        var left = plan.Open(before);
+        var right = plan.Open(after);
+        return (batch.CompareStructure(left, right),
+            isBefore => isBefore ? ReadSession(left, right) : ReadSession(right, left));
+    }
+
+    private IEnumerable<FieldValue> ReadSession(CatalogPlan<TSource>.Session session, CatalogPlan<TSource>.Session? other = null)
+        => batch.Read(session, other).Select(entry =>
         {
             var selection = selections[entry.SelectionIndex];
             var result = entry.Result;
