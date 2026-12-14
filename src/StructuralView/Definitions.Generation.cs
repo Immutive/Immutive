@@ -17,6 +17,7 @@ public sealed class GenerateStructureViewAttribute(string id) : Attribute
 }
 
 /// <summary>このメンバーを既定の構造から除外します。</summary>
+/// <remarks>照合キーを兼ねているときは、行の見出しや保存する選択にキーが残ります。</remarks>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
 public sealed class StructureIgnoreAttribute : Attribute;
 

@@ -1,6 +1,6 @@
 # StructuralView
 
-.NET の注文データから、確認したい項目だけを読み、二つの注文の違いを調べます。比較結果をそのまま使って、購入者には日本語、配送担当者には英語で表示できます。
+StructuralView は、.NET のデータから必要な項目を選び、値を取得・比較して、複数の言語や形式で表示するライブラリです。注文の例では、一度の比較で購入者向けの日本語の表と、配送担当者向けの英語の表を作ります。
 
 [注文の実行例](examples/OrderReview/Program.cs)　｜　[表示した表](examples/OrderReview/order.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/1)
 

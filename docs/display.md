@@ -37,4 +37,14 @@ var byValue = lines.Where(fields.UnitPrice, amount => amount >= 100m);
 
 `byText` は画面に表示する共通書式で金額が「100.00」になる行を選びます。`byValue` は元の数値を使います。比較では片側だけが一致する場合も両方の行を調べるので、明細 7 の単価が 100 から 50 に変わったことを確認できます。
 
-> 関数を含む選択は保存できません。キーや位置で選択した場合は `selected.SaveSelection()` と `view.RestoreSelection(json)` を使えます。言語は復元後に選べます。
+## 選んだ項目を次回も使う
+
+キーや位置で指定した項目は、次のように保存して別の言語で表示できます。任意の関数を含む選択は保存できません。
+
+```csharp
+var saved = selected.SaveSelection();
+var restored = view.RestoreSelection(saved);
+var replay = restored.Compare(before, after);
+```
+
+> `[StructureIgnore]` で単独の項目を除外しても、`[StructureKey]` を兼ねる値は行の見出しや経路に現れます。`ByKey` で選ぶと保存した JSON にもキーが含まれます。照合には共有してよい識別子を使ってください。
