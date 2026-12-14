@@ -119,7 +119,7 @@ static void CheckNestedKeys()
         return StructureView.Define<KeyedOrder>("order", b => b.Repeat("Lines", x => x.Lines, key, lines));
     }
 
-    foreach (var view in new[] { Define(key), StructureView.From<KeyedOrder>("order"), KeyedOrderStructure.View })
+    foreach (var view in new[] { Define(key), StructureView.From<KeyedOrder>("order"), KeyedOrder.StructureView })
     {
         var lines = view.Repeat<KeyedLine>("Lines");
         var code = lines.Element.Field<int>("Code");

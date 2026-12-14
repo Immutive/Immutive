@@ -5,7 +5,7 @@ using Immutive.StructuralView;
 internal static class Startup
 {
     private static StructureView<Order> Create(bool generated) =>
-        generated ? OrderStructure.View : StructureView.From<Order>("order");
+        generated ? Order.StructureView : StructureView.From<Order>("order");
 
     // 新しいプロセスで、入力作成後から最初の差分列挙が終わるまでの費用を測る。
     internal static void Child(bool generated, Input input)

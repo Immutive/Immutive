@@ -9,12 +9,15 @@ import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from verify_sdk10 import verify_sdk10
+
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTION = ROOT / "StructuralView.slnx"
 PROJECTS = [ROOT / p.attrib["Path"] for p in ET.parse(SOLUTION).iter("Project")]
 PACKAGE_ID = "Immutive.StructuralView"
 EXAMPLE = Path("examples/OrderReview")
 TREE = Path("examples/OrderTree")
+COMPOSITION = Path("examples/ViewComposition")
 AOT_PROJECT = "StructuralView.AotSmoke"
 
 
@@ -55,7 +58,7 @@ def consume(native):
         feed.mkdir()
         version = verify_package(feed)
         shutil.copy(ROOT / "global.json", root)
-        for path in [EXAMPLE, TREE, Path("tests/OrderExample")]:
+        for path in [EXAMPLE, TREE, COMPOSITION, Path("tests/OrderExample")]:
             shutil.copytree(ROOT / path, root / path, ignore=shutil.ignore_patterns("bin", "obj"))
         (root / "NuGet.Config").write_text("""<configuration>
   <packageSources>
@@ -77,10 +80,12 @@ def consume(native):
                 "-p:PublishAot=true", "-o", "native", cwd=root)
             run(root / "native/OrderReview", cwd=root)
         else:
-            run("dotnet", "build", EXAMPLE, *args, cwd=root)
-            run("dotnet", "build", TREE, *args, cwd=root)
+            verify_sdk10(root, version, run)
+            for project in (EXAMPLE, TREE, COMPOSITION):
+                run("dotnet", "build", project, *args, cwd=root)
             for target in ["net10.0", "net11.0"]:
-                run("dotnet", TREE / "bin/Release" / target / "OrderTree.dll", cwd=root)
+                for project in (TREE, COMPOSITION):
+                    run("dotnet", project / "bin/Release" / target / (project.name + ".dll"), cwd=root)
                 run("dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll", "out", cwd=root)
                 for name in ["order.md", "order.html"]:
                     if (root / "out" / name).read_text(encoding="utf-8") != (ROOT / EXAMPLE / name).read_text(encoding="utf-8"):
@@ -92,7 +97,13 @@ def main():
     parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
     args = parser.parse_args()
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
-    guides = {"README.md": EXAMPLE, "docs/display.md": EXAMPLE, "docs/selection.md": EXAMPLE, "docs/tree.md": TREE}
+    guides = {
+        "README.md": EXAMPLE,
+        "docs/display.md": EXAMPLE,
+        "docs/selection.md": EXAMPLE,
+        "docs/tree.md": TREE,
+        "docs/views.md": COMPOSITION,
+    }
     for document, folder in guides.items():
         example = (ROOT / folder / "Program.cs").read_text(encoding="utf-8")
         text = (ROOT / document).read_text(encoding="utf-8")

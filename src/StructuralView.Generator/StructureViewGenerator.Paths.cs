@@ -1,0 +1,171 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis;
+
+namespace Immutive.StructuralView.Generator;
+
+public sealed partial class StructureViewGenerator
+{
+    private const string Api = "global::Immutive.StructuralView.";
+
+    private static void EmitPaths(StringBuilder b, string id, Node root, IReadOnlyList<Node> nodes)
+    {
+        var model = TypeName(root.Type);
+        // A real member hides the extension. Keep the two entry points together in that case.
+        bool conflict = root.Type.Name is "StructureView" or "Fields" ||
+            root.Type.TypeKind == TypeKind.Interface && root.Type.AllInterfaces.Any(HasEntryPoint);
+        for (var type = root.Type; type is not null; type = type.BaseType)
+            conflict |= HasEntryPoint(type);
+        if (!conflict) b.AppendLine($"    extension({model}) {{");
+        Property($"{Api}StructureView<{model}>", conflict ? "View" : "StructureView", "node0.Value.View",
+            "入力を読み取り、比較するための共通のビューです。");
+        Property(PathName(root, "Root"), "Fields", "default", "生成したビューの項目を型付きで指定します。");
+        if (!conflict) b.AppendLine("    }");
+        foreach (var node in nodes)
+        {
+            var source = TypeName(node.Type);
+            var i = node.Index;
+            var name = Literal(node == root ? id : id + "::" + node.Type.ToDisplayString());
+            b.AppendLine($"    private sealed class Node{i} {{")
+                .AppendLine($"        internal {Api}StructureView<{source}> View {{ get; }}");
+            for (int j = 0; j < node.Members.Count; j++)
+                b.AppendLine($"        internal {Handle(node.Members[j], source)} M{j} = null!;");
+            b.AppendLine($"        internal Node{i}() {{")
+                .AppendLine($"            View = {Api}StructureView.Define<{source}>({name}, builder => {{");
+            for (int j = 0; j < node.Members.Count; j++)
+            {
+                b.Append($"                M{j} = builder.");
+                AppendMember(b, node, node.Members[j]);
+            }
+            b.AppendLine("            });\n        }\n    }");
+        }
+
+        // Each role is generated once per type, even for shared or recursive subtrees.
+        var groups = new HashSet<Node>();
+        var repeats = new HashSet<Node>();
+        var storage = new string[nodes.Count];
+        foreach (var node in nodes)
+        {
+            var field = $"node{node.Index}";
+            foreach (var member in node.Members)
+            {
+                if (member.Kind == Kind.Group) groups.Add(member.Child!);
+                if (member.Kind == Kind.Repeat) repeats.Add(member.Child!);
+                if (member.Symbol.Name != field) continue;
+                var ns = root.Type.ContainingNamespace;
+                var prefix = ns.IsGlobalNamespace ? "" : ns.ToDisplayString() + ".";
+                field = $"global::{prefix}@{root.Type.Name}Structure.{field}";
+            }
+            storage[node.Index] = field;
+        }
+        Path(root, "Root", null);
+        foreach (var node in nodes)
+        {
+            var value = TypeName(node.Type);
+            if (groups.Contains(node))
+                Path(node, "Group", $"{Api}StructureGroup<{model}, {value}>");
+            if (!repeats.Contains(node)) continue;
+            Path(node, "Row", $"{Api}StructureElementSelection<{model}, {value}>");
+            var rows = PathName(node, "Rows");
+            var row = PathName(node, "Row");
+            var raw = $"{Api}StructureRepeat<{model}, {value}>";
+            b.AppendLine("    /// <summary>繰り返しと要素の範囲指定です。</summary>")
+                .AppendLine($"    public readonly struct {rows} {{");
+            AppendSource(b, node, rows, raw, "Source");
+            Method($"{row} All() => new(Source.All())");
+            if (node.Key is {} key) Method($"{row} ByKey({TypeName(MemberType(key))} key) => new(Source.ByKey(key))");
+            else Method($"{row} ByIndex(int index) => new(Source.ByIndex(index))");
+            var field = $"{Api}StructureField<{value}, TValue> field";
+            Method($"{row} Where<TValue>({field}, global::System.Func<TValue, bool> test) => new(Source.Where(field, test))");
+            Method($"{row} WhereDisplayValue<TValue>({field}, {Api}StructureStyle style, global::System.Func<string, bool> test) => new(Source.WhereDisplayValue(field, style, test))");
+            for (int j = 0; j < node.Members.Count; j++)
+            {
+                var member = node.Members[j];
+                // 自己参照の未選択の項目をルートの選択として渡させない。
+                if (member.Kind != Kind.Scalar || node == root ||
+                    member.Symbol.Name is "ByIndex" or "All" or "ByKey" or "Where" or "WhereDisplayValue" or "Source" or "get_Source") continue;
+                Property(Handle(member, value), PropertyName(node, member), Field(node, j));
+            }
+            b.AppendLine("    }");
+        }
+
+        string Field(Node node, int index) => $"{storage[node.Index]}.Value.M{index}";
+
+        void Path(Node node, string role, string? handle)
+        {
+            var name = PathName(node, role);
+            var source = AvailableName(node, "Source");
+            b.AppendLine("    /// <summary>この位置で選べる項目です。</summary>")
+                .AppendLine($"    public readonly struct {name} {{");
+            if (handle is not null) AppendSource(b, node, name, handle, source);
+            for (int j = 0; j < node.Members.Count; j++)
+            {
+                var member = node.Members[j];
+                var read = Field(node, j);
+                var target = PropertyName(node, member);
+                if (member.Kind == Kind.Scalar)
+                {
+                    if (handle is null) Property(Handle(member, model), target, read);
+                    else Property($"{Api}StructureSelection<{model}>", target, $"{source}.Get({read})");
+                }
+                else
+                {
+                    var group = member.Kind == Kind.Group;
+                    var method = !group ? "Repeat" : role == "Row" ? "Group" : "GroupOf";
+                    var next = handle is null ? read : $"{source}.{method}({read})";
+                    Property(PathName(member.Child!, group ? "Group" : "Rows"), target, $"new({next})");
+                }
+            }
+            b.AppendLine("    }");
+        }
+        void Property(string type, string name, string body, string? entry = null)
+        {
+            var modifier = entry is not null ? "static " : name is
+                "ToString" or "GetType" or "GetHashCode" or "Equals" or "ReferenceEquals" or "MemberwiseClone"
+                ? "new " : "";
+            b.AppendLine($"        /// <summary>{entry ?? "型付きの定義または選択です。"}</summary>")
+                .AppendLine($"        public {modifier}{type} @{name} => {body};");
+        }
+        void Method(string code) => b.AppendLine("        /// <summary>要素の範囲を指定します。</summary>")
+            .AppendLine($"        public {code};");
+    }
+
+    private static bool HasEntryPoint(INamedTypeSymbol type)
+        => type.GetMembers("StructureView").Length != 0 || type.GetMembers("Fields").Length != 0;
+
+    private static void AppendSource(StringBuilder b, Node node, string name, string handle, string property)
+    {
+        // A member named "field" would collide with the C# 14 backing-field keyword.
+        var storage = AvailableName(node, "_source");
+        b.AppendLine($"        private readonly {handle}? {storage};")
+            .AppendLine($"        internal {name}({handle} value) => {storage} = value;")
+            .AppendLine("        /// <summary>拡張や選択に使う元の指定です。</summary>")
+            .AppendLine($"        public {handle} {property} => {storage} ?? throw new global::System.InvalidOperationException();");
+    }
+
+    private static string PropertyName(Node node, Member member)
+    {
+        // Two public fields Count and get_Count are legal. Two properties with
+        // those names would share the same metadata name as the first getter.
+        var name = member.Symbol.Name;
+        if (!name.StartsWith("get_", System.StringComparison.Ordinal)) return name;
+        var property = name.Substring(4);
+        return node.Members.Any(m => m.Symbol.Name == property) ? AvailableName(node, "_" + name) : name;
+    }
+
+    private static string PathName(Node node, string role) => AvailableName(node, role + node.Index);
+
+    private static string AvailableName(Node node, string name)
+    {
+        while (node.Members.Any(m => m.Symbol.Name == name || m.Symbol.Name == "get_" + name)) name += "_";
+        return name;
+    }
+
+    private static string Handle(Member member, string source)
+    {
+        var type = member.Kind == Kind.Scalar ? "StructureField" : member.Kind == Kind.Group ? "StructureGroup" : "StructureRepeat";
+        var value = member.Kind == Kind.Scalar ? TypeName(member.Type) : TypeName(member.Child!.Type);
+        return $"{Api}{type}<{source}, {value}>";
+    }
+}

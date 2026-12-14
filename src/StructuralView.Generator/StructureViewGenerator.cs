@@ -11,7 +11,7 @@ namespace Immutive.StructuralView.Generator;
 
 /// <summary>公開 Builder の呼び出しだけを生成する増分生成器です。</summary>
 [Generator(LanguageNames.CSharp)]
-public sealed class StructureViewGenerator : IIncrementalGenerator
+public sealed partial class StructureViewGenerator : IIncrementalGenerator
 {
     private static readonly DiagnosticDescriptor InvalidModel = Rule("SVGEN001", "生成対象が不正です");
     private static readonly DiagnosticDescriptor Unsupported = Rule("SVGEN002", "生成対象の形状に対応していません");
@@ -53,7 +53,7 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
         var root = graph.Build(type, null);
         if (root is null || graph.Failed) return;
         var source = Emit(type, companion, id!, root, graph.Nodes);
-        output.AddSource(type.ToDisplayString() + ".StructureView.g.cs", source);
+        output.AddSource(type.ToDisplayString().Replace("@", "") + ".StructureView.g.cs", source);
     }
 
     private static string Emit(INamedTypeSymbol rootType, string companion, string id, Node root, IReadOnlyList<Node> nodes)
@@ -92,74 +92,32 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
             b.Append("    private static readonly global::System.Func<").Append(TypeName(node.Type)).Append(", ")
                 .Append(TypeName(MemberType(node.Key!))).Append("> key").Append(node.Index)
                 .Append(" = static value => value.@").Append(node.Key!.Name).AppendLine(";");
-        b.AppendLine("    /// <summary>生成したビューです。</summary>")
-            .Append("    public static global::Immutive.StructuralView.StructureView<").Append(TypeName(rootType)).AppendLine("> View => node0.Value.View;")
-            .AppendLine("    /// <summary>この階層の型付き項目です。</summary>")
-            .Append("    public static ").Append(root.FieldsName).AppendLine(" Fields => node0.Value.Fields;")
-            .AppendLine("    /// <summary>グループと要素の定義です。</summary>")
-            .Append("    public static ").Append(root.ChildrenName).AppendLine(" Children => node0.Value.Children;");
-        foreach (var node in nodes)
-        {
-            var model = TypeName(node.Type);
-            b.AppendLine("    /// <summary>一つの型の生成済み定義です。</summary>")
-                .Append("    public sealed class Node").Append(node.Index).AppendLine("\n    {")
-                .AppendLine("        /// <summary>再利用可能なビューです。</summary>")
-                .Append("        public global::Immutive.StructuralView.StructureView<").Append(model).AppendLine("> View { get; }")
-                .AppendLine("        /// <summary>型付きの項目ハンドルです。</summary>")
-                .Append("        public ").Append(node.FieldsName).Append(" Fields { get; } = new ").Append(node.FieldsName).AppendLine("();")
-                .AppendLine("        /// <summary>子の定義です。</summary>")
-                .Append("        public ").Append(node.ChildrenName).AppendLine(" Children { get; }")
-                .Append("        internal Node").Append(node.Index).AppendLine("()\n        {")
-                .Append("            Children = new ").Append(node.ChildrenName).AppendLine("();")
-                .Append("            View = global::Immutive.StructuralView.StructureView.Define<").Append(model).Append(">(")
-                .Append(Literal(node == root ? id : id + "::" + node.Type.ToDisplayString())).AppendLine(", builder =>\n            {");
-            foreach (var member in node.Members)
-            {
-                b.Append("                Fields.@").Append(member.Symbol.Name).Append(" = builder.");
-                if (member.Kind == Kind.Scalar) b.Append("Scalar");
-                else if (member.Kind == Kind.Group) b.Append("Group");
-                else b.Append(member.Self ? "RepeatSelf" : "Repeat");
-                b.Append('(').Append(Literal(member.Id)).Append(", ");
-                if (member.Kind == Kind.Scalar && SymbolEqualityComparer.Default.Equals(member.Symbol, node.Key))
-                    b.Append("key").Append(node.Index);
-                else
-                {
-                    b.Append("static value => value.@").Append(member.Symbol.Name);
-                    if (member.Kind != Kind.Scalar && member.Type.IsReferenceType) b.Append('!');
-                }
-                if (member.Kind == Kind.Repeat && member.Child!.Key is not null)
-                    b.Append(", key").Append(member.Child.Index);
-                if (member.Kind != Kind.Scalar && !member.Self)
-                    b.Append(", Children.@").Append(member.Symbol.Name).Append(".View");
-                if (member.Label is not null) b.Append(", label: ").Append(member.Label);
-                if (member.Format is not null) b.Append(", format: ").Append(member.Format);
-                if (member.Order is int order) b.Append(", order: ").Append(order.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                if (member.ValueLabel is not null) b.Append(", valueLabel: ").Append(member.ValueLabel);
-                b.AppendLine(");");
-            }
-            b.AppendLine("            });\n        }\n    }")
-                .AppendLine("    /// <summary>この階層の型付きハンドルです。</summary>")
-                .Append("    public sealed class ").Append(node.FieldsName).AppendLine("\n    {")
-                .Append("        internal ").Append(node.FieldsName).AppendLine("() { }");
-            foreach (var member in node.Members)
-            {
-                var handle = member.Kind == Kind.Scalar ? "StructureField" : member.Kind == Kind.Group ? "StructureGroup" : "StructureRepeat";
-                var value = member.Kind == Kind.Scalar ? TypeName(member.Type) : TypeName(member.Child!.Type);
-                b.AppendLine("        /// <summary>宣言された項目のハンドルです。</summary>")
-                    .Append("        public global::Immutive.StructuralView.").Append(handle).Append('<').Append(model).Append(", ").Append(value)
-                    .Append("> @").Append(member.Symbol.Name).AppendLine(" { get; internal set; } = null!;");
-            }
-            b.AppendLine("    }")
-                .AppendLine("    /// <summary>配置前の、再利用可能な子の定義です。</summary>")
-                .Append("    public sealed class ").Append(node.ChildrenName).AppendLine("\n    {")
-                .Append("        internal ").Append(node.ChildrenName).AppendLine("() { }");
-            foreach (var member in node.Members.Where(m => m.Kind != Kind.Scalar))
-                b.AppendLine("        /// <summary>このグループまたは要素の定義です。</summary>")
-                    .Append("        public Node").Append(member.Child!.Index).Append(" @").Append(member.Symbol.Name)
-                    .Append(" => node").Append(member.Child.Index).AppendLine(".Value;");
-            b.AppendLine("    }");
-        }
+        EmitPaths(b, id, root, nodes);
         return b.AppendLine("}").ToString();
+    }
+
+    private static void AppendMember(StringBuilder b, Node node, Member member)
+    {
+        if (member.Kind == Kind.Scalar) b.Append("Scalar");
+        else if (member.Kind == Kind.Group) b.Append("Group");
+        else b.Append(member.Self ? "RepeatSelf" : "Repeat");
+        b.Append('(').Append(Literal(member.Id)).Append(", ");
+        if (member.Kind == Kind.Scalar && SymbolEqualityComparer.Default.Equals(member.Symbol, node.Key))
+            b.Append("key").Append(node.Index);
+        else
+        {
+            b.Append("static value => value.@").Append(member.Symbol.Name);
+            if (member.Kind != Kind.Scalar && member.Type.IsReferenceType) b.Append('!');
+        }
+        if (member.Kind == Kind.Repeat && member.Child!.Key is not null)
+            b.Append(", key").Append(member.Child.Index);
+        if (member.Kind != Kind.Scalar && !member.Self)
+            b.Append(", node").Append(member.Child!.Index).Append(".Value.View");
+        if (member.Label is not null) b.Append(", label: ").Append(member.Label);
+        if (member.Format is not null) b.Append(", format: ").Append(member.Format);
+        if (member.Order is int order) b.Append(", order: ").Append(order.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (member.ValueLabel is not null) b.Append(", valueLabel: ").Append(member.ValueLabel);
+        b.AppendLine(");");
     }
 
     private static string TypeName(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat
@@ -191,13 +149,6 @@ public sealed class StructureViewGenerator : IIncrementalGenerator
         internal List<Member> Members { get; } = new();
         internal ISymbol? Key { get; set; }
         internal bool Active { get; set; }
-        internal string FieldsName => UniqueName("FieldSet" + Index);
-        internal string ChildrenName => UniqueName("ChildSet" + Index);
-        private string UniqueName(string candidate)
-        {
-            while (Members.Any(m => m.Symbol.Name == candidate)) candidate += "_";
-            return candidate;
-        }
     }
     private sealed class Member(ISymbol symbol, string id, ITypeSymbol type, Kind kind)
     {

@@ -6,14 +6,10 @@ using Immutive.StructuralView;
 var before = OrderCase.Before();
 var after = OrderCase.After();
 
-var view = OrderStructure.View;
-var shipping = OrderStructure.Fields.Shipping;
-var line = OrderStructure.Fields.Lines.ByKey(7);
-var fields = OrderStructure.Children.Lines.Fields;
-var selected = view.Select(
-    shipping.Get(OrderStructure.Children.Shipping.Fields.Cost),
-    line.Get(fields.UnitPrice),
-    line.Get(fields.Subtotal));
+var view = Order.StructureView;
+var fields = Order.Fields;
+var line = fields.Lines.ByKey(7);
+var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 
 var values = selected.Read(after).Values;
 var comparison = selected.Compare(before, after);
@@ -56,13 +52,13 @@ var replay = restored.Compare(before, after);
 Require(replay.RenderHtml(english) == html && replay.RenderMarkdown(japanese) == markdown, "別言語での復元");
 
 // 表示文字列に対する条件と、値そのものに対する条件を使い分ける。
-var lines = OrderStructure.Fields.Lines;
+var lines = fields.Lines;
 var display = japanese with { NumberFormat = "N2" };
-var byText = lines.WhereDisplayValue(fields.UnitPrice, display, text => text == "100.00");
-var byValue = lines.Where(fields.UnitPrice, amount => amount >= 100m);
+var byText = lines.WhereDisplayValue(lines.UnitPrice, display, text => text == "100.00");
+var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 foreach (var row in new[] { byText, byValue })
 {
-    var result = view.Select(row.Get(fields.UnitPrice)).Compare(before, after);
+    var result = view.Select(row.UnitPrice).Compare(before, after);
     var change = result.Changes.Single();
     Require(Equals(change.Before?.Value, 100m) && Equals(change.After?.Value, 50m), "片側が一致した行");
 }

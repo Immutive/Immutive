@@ -1,0 +1,100 @@
+using System.Globalization;
+using Immutive.StructuralView;
+using OrderExample;
+
+var before = OrderCase.Before();
+var after = OrderCase.After();
+var unitPrice = Order.Fields.Lines.ByKey(7).UnitPrice;
+var view = Order.StructureView.Select(unitPrice);
+var comparison = view.Compare(before, after);
+if (comparison.Before.Values.Single().Value is not 100m || comparison.After.Values.Single().Value is not 50m ||
+    comparison.Changes.Single().Path[^2].Key is not 7 || view.Read(after).Values.Single().Value is not 50m)
+    throw new InvalidOperationException("明細 7 の単価を確認できません。");
+
+// どちらのビューも Line.Id の [StructureKey] を使う。税額は実行時に追加する。
+var generated = Order.StructureView;
+var items = Order.Fields.Lines;
+var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
+var reflected = StructureView.From<Order>("orders");
+var lines = reflected.Repeat<Line>(nameof(Order.Lines));
+var reflectedSelection = WithTax(reflected, lines, lines.Element.Field<decimal>(nameof(Line.UnitPrice)));
+
+Check("生成 + Extend", generatedSelection.Compare(before, after));
+Check("Reflection + Extend", reflectedSelection.Compare(before, after));
+
+// 属性のない型を Reflection で読むと、Id という項目があっても位置で照合する。
+var plainBefore = new PlainOrder([new(7, 100m, 1), new(8, 25m, 1)]);
+var plainAfter = new PlainOrder([new(8, 40m, 1), new(7, 50m, 2)]);
+var positional = StructureView.From<PlainOrder>("positional-orders");
+var rows = positional.Repeat<PlainLine>(nameof(PlainOrder.Lines));
+var first = positional.Select(rows.ByIndex(0).Get(rows.Element.Field<int>(nameof(PlainLine.Id))));
+var change = first.Compare(plainBefore, plainAfter).Changes.Single();
+if (change.Before?.Value is not 7 || change.After?.Value is not 8)
+    throw new InvalidOperationException("先頭の明細は 7 から 8 に変わります。");
+Console.WriteLine($"属性なし + Reflection  先頭の明細 {change.Before.Value} → {change.After.Value}");
+
+// 明細の公開項目をそのまま使い、税額の計算と、親で使うキーだけを指定する。
+var reflectedLine = StructureView.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
+var plainComparison = SelectById(reflectedLine).Compare(plainBefore, plainAfter);
+Check("属性なし + Reflection + Define", plainComparison);
+
+// 注文の型や照合規則に触れず、同じ比較を二つの言語で表示する。
+var price = new StructureItemStyle
+{
+    Label = culture => culture.TwoLetterISOLanguageName == "ja" ? "単価" : "Unit price"
+}.WithFormat<decimal>((value, culture) => value.ToString("N2", culture));
+var style = new StructureStyle { Culture = CultureInfo.GetCultureInfo("en-US") }
+    .WithMember<PlainLine>(nameof(PlainLine.UnitPrice), price);
+var japanese = plainComparison.RenderMarkdown(style with { UICulture = CultureInfo.GetCultureInfo("ja-JP") });
+var english = plainComparison.RenderMarkdown(style with { UICulture = CultureInfo.GetCultureInfo("en-US") });
+if (!japanese.Contains("単価") || !english.Contains("Unit price") ||
+    !japanese.Contains("50.00") || !english.Contains("50.00") || plainComparison.Changes.Count() != 1)
+    throw new InvalidOperationException("単価の表示と差分件数が一致しません。");
+
+// 明細の項目も自分で定義する場合は、必要な単価と税額だけを登録できる。
+var manualLine = StructureView.Define<PlainLine>("line", b =>
+{
+    b.Scalar(nameof(PlainLine.UnitPrice), line => line.UnitPrice);
+    b.Scalar("Tax", Tax);
+});
+Check("属性なし + Define", SelectById(manualLine).Compare(plainBefore, plainAfter));
+
+static decimal Tax(PlainLine line) => line.UnitPrice * line.Quantity * 0.10m;
+
+static StructureView<PlainOrder> SelectById(StructureView<PlainLine> item)
+{
+    var view = StructureView.Define<PlainOrder>("plain-orders", b =>
+        b.Repeat(nameof(PlainOrder.Lines), order => order.Lines, line => line.Id, item));
+    var row = view.Repeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
+    return view.Select(row.Get(item.Field<decimal>(nameof(PlainLine.UnitPrice))),
+        row.Get(item.Field<decimal>("Tax")));
+}
+
+static StructureView<Order> WithTax(StructureView<Order> source, StructureRepeat<Order, Line> lines,
+    StructureField<Line, decimal> unitPrice)
+{
+    var row = lines.ByKey(7);
+    var price = row.Get(unitPrice);
+    StructureField<Line, decimal> tax = null!;
+    var extended = source.Extend(lines, "tax", b =>
+        tax = b.Scalar("Tax", line => line.Subtotal * 0.10m));
+
+    if (source.GetDescendants().Any(field => field.MemberId == "Tax") ||
+        !extended.GetDescendants().Any(field => field.MemberId == "Tax"))
+        throw new InvalidOperationException("拡張したビューだけに税額が必要です。");
+    return extended.Select(price, row.Get(tax));
+}
+
+static void Check(string name, StructureComparison comparison)
+{
+    var before = comparison.Before.Values.Select(value => value.Value).ToArray();
+    var after = comparison.After.Values.Select(value => value.Value).ToArray();
+    var change = comparison.Changes.Single();
+    if (!before.SequenceEqual([100m, 10m]) || !after.SequenceEqual([50m, 10m]) ||
+        change.Path[^2].Key is not 7 || change.Path[^1].MemberId != nameof(Line.UnitPrice))
+        throw new InvalidOperationException($"{name} で明細 7 の単価と税額が期待値と異なります。");
+    Console.WriteLine($"{name}  明細 7 の単価 {before[0]} → {after[0]}、税額 {before[1]} → {after[1]}");
+}
+
+sealed record PlainOrder(IReadOnlyList<PlainLine> Lines);
+sealed record PlainLine(int Id, decimal UnitPrice, int Quantity);

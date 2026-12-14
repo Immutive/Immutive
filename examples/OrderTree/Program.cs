@@ -30,7 +30,7 @@ if (!result.Values.Select(v => v.Value).SequenceEqual([1500.5m, 50m, 100m]) ||
     throw new InvalidOperationException("注文の値または表示が期待と異なります。");
 
 // 生成した定義でも同じ選択を復元して照合する。
-var generated = OrderStructure.View.RestoreSelection(selected.SaveSelection()).Read(after);
+var generated = Order.StructureView.RestoreSelection(selected.SaveSelection()).Read(after);
 if (japanese != RenderTree(generated.Root, ja, ja) || english != RenderTree(generated.Root, en, en))
     throw new InvalidOperationException("生成した定義と Reflection で表示が異なります。");
 

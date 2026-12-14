@@ -28,11 +28,13 @@ var table = comparison.RenderMarkdown(byShipping);
 
 ## 表示文字列で明細を探す
 
+[項目選択の例](selection.md) で取得した `fields` は `Order.Fields` です。
+
 ```csharp
-var lines = OrderStructure.Fields.Lines;
+var lines = fields.Lines;
 var display = japanese with { NumberFormat = "N2" };
-var byText = lines.WhereDisplayValue(fields.UnitPrice, display, text => text == "100.00");
-var byValue = lines.Where(fields.UnitPrice, amount => amount >= 100m);
+var byText = lines.WhereDisplayValue(lines.UnitPrice, display, text => text == "100.00");
+var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 ```
 
 `byText` は画面に表示する共通書式で金額が「100.00」になる行を選びます。`byValue` は元の数値を使います。比較では片側だけが一致する場合も両方の行を調べるので、明細 7 の単価が 100 から 50 に変わったことを確認できます。

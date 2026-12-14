@@ -17,17 +17,13 @@
    └─ 小計 Subtotal  （単価 × 数量）
 ```
 
-`Fields` はその階層の項目、`Children` はグループや繰り返しの内側の定義を表します。たとえば `fields.UnitPrice` は明細に共通の単価です。どの明細を読むかを `ByKey(7)` で決め、`line.Get(fields.UnitPrice)` で明細 7 の単価を指定します。
+`Order.StructureView` には、このツリーの読み方と比較方法が定義されています。`Order.Fields` はツリーの項目を名前で指定するための入口です。たとえば `Order.Fields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.Fields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
 
 ```csharp
-var view = OrderStructure.View;
-var shipping = OrderStructure.Fields.Shipping;
-var line = OrderStructure.Fields.Lines.ByKey(7);
-var fields = OrderStructure.Children.Lines.Fields;
-var selected = view.Select(
-    shipping.Get(OrderStructure.Children.Shipping.Fields.Cost),
-    line.Get(fields.UnitPrice),
-    line.Get(fields.Subtotal));
+var view = Order.StructureView;
+var fields = Order.Fields;
+var line = fields.Lines.ByKey(7);
+var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 ```
 
 `Select` は組み合わせを検査し、選んだ範囲を読むビューを返します。ここまで注文の値は読みません。明細の照合には各行のキーが必要です。明細 8 の単価は読みません。
@@ -38,6 +34,8 @@ var selected = view.Select(
 | 全明細 | `All()` | 一覧の照合規則に従う |
 | 先頭の要素 | `ByIndex(0)` | 位置で照合する一覧の先頭を読む。キー付きの注文例では使えない |
 | 条件に合う明細 | [元の値や表示文字列で絞り込む](display.md#表示文字列で明細を探す) | 比較では片側でも合えば両側を調べる |
+
+> 明細に `Source` や `Where` など一覧の操作と同名の項目がある場合も、範囲を指定した後なら `lines.ByKey(7).Source` のように選べます。条件に使う項目の定義は、たとえば文字列なら `lines.Source.Element.Field<string>("Source")` で取得できます。
 
 ## 結果を取り出す
 

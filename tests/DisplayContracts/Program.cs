@@ -5,7 +5,7 @@ using OrderExample;
 using Immutive.StructuralView;
 
 // 注文例の定義と期待値を直接利用する。数値書式だけを切り替える場合も比較は一度でよい。
-foreach (var view in new[] { OrderStructure.View, StructureView.From<Order>("orders") })
+foreach (var view in new[] { Order.StructureView, StructureView.From<Order>("orders") })
 {
     var cost = view.Field<decimal>("Shipping", "Cost");
     var parent = view.GetParent(cost.Info)!;
@@ -23,7 +23,7 @@ foreach (var view in new[] { OrderStructure.View, StructureView.From<Order>("ord
 
 var resources = new ResourceManager(typeof(Labels));
 var dynamicView = DynamicView();
-var sources = new[] { InvoiceStructure.View, StructureView.From<Invoice>("invoice"), dynamicView };
+var sources = new[] { Invoice.StructureView, StructureView.From<Invoice>("invoice"), dynamicView };
 var before = new Invoice(new(OrderCase.Before().Shipping.Cost, null), new(2026, 4, 3), [new(7, "ready")]);
 var after = new Invoice(new(OrderCase.After().Shipping.Cost, ""), new(2026, 5, 4), [new(7, null)]);
 var ambient = CultureInfo.CurrentUICulture;
@@ -101,7 +101,7 @@ var defined = StructureView.Define<Bill>("bill", builder =>
     builder.Scalar("Amount", x => x.Amount, _ => "金額", format: (value, culture) => value?.ToString("N2", culture), order: 1);
     builder.Repeat("Charges", x => x.Charges, keyOf, charges);
 });
-foreach (var view in new[] { BillStructure.View, StructureView.From<Bill>("bill"), defined })
+foreach (var view in new[] { Bill.StructureView, StructureView.From<Bill>("bill"), defined })
 {
     var chargesField = view.Repeat<Charge>("Charges");
     var other = chargesField.Element.Field<ChargeKind?>("Other");
@@ -133,7 +133,7 @@ foreach (var view in new[] { BillStructure.View, StructureView.From<Bill>("bill"
 }
 
 // リソースが例外を送出しても呼び出し元の言語を維持する。
-foreach (var view in new[] { ErrorCaseStructure.View, StructureView.From<ErrorCase>("error") })
+foreach (var view in new[] { ErrorCase.StructureView, StructureView.From<ErrorCase>("error") })
 {
     try
     {

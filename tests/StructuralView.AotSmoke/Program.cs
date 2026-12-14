@@ -4,10 +4,9 @@ using Immutive.StructuralView;
 if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");
 
-var source = AotReportStructure.View;
-var items = AotReportStructure.Fields.Items;
-var price = AotReportStructure.Children.Items.Fields.Price;
-var selected = source.Select(items.ByKey(7).Get(price));
+var source = AotReport.StructureView;
+var items = AotReport.Fields.Items;
+var selected = source.Select(items.ByKey(7).Price);
 var before = new AotReport([new AotItem(7, 10), new AotItem(8, 20)]);
 var after = new AotReport([new AotItem(8, 20), new AotItem(7, 11)]);
 var restored = source.RestoreSelection(selected.SaveSelection());

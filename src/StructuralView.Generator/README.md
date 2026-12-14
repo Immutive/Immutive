@@ -1,3 +1,10 @@
 # StructuralView.Generator
 
-`Immutive.StructuralView` に同梱する .NET のソース生成器です。`[GenerateStructureView("orders")]` を付けた `Order` 型から、`OrderStructure.View` と項目選択に使う `OrderStructure.Fields` を生成します。
+`Immutive.StructuralView` に同梱するソース生成器です。`[GenerateStructureView("orders")]` を付けた `Order` 型に、C# 14 の静的拡張プロパティを生成します。モデルの名前空間を `using` で読み込んで使います。`partial` は不要です。
+
+- `Order.StructureView` で入力を読み、比較します。
+- `Order.Fields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定します。
+
+型名が `Fields` や `StructureView` の場合や、型・基底型に同名のメンバーがある場合は、生成したクラスの `OrderStructure.View` と `OrderStructure.Fields` から使います。
+
+同じ型が `Count` と `get_Count` という二つの公開フィールドを持つときは、生成するプロパティのアクセサー名と重なるため、後者を `_get_Count` として公開します。項目 ID は元のままです。

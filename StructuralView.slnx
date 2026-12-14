@@ -2,6 +2,7 @@
   <Project Path="benchmarks/StructuralView.Benchmarks/StructuralView.Benchmarks.csproj" />
   <Project Path="examples/OrderReview/OrderReview.csproj" />
   <Project Path="examples/OrderTree/OrderTree.csproj" />
+  <Project Path="examples/ViewComposition/ViewComposition.csproj" />
   <Project Path="src/StructuralView/StructuralView.csproj" />
   <Project Path="src/StructuralView.Generator/StructuralView.Generator.csproj" />
   <Project Path="tests/ChangeReuse/ChangeReuse.csproj" />

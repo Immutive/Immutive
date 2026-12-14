@@ -16,7 +16,7 @@ var english = styles[1];
 var shippingFirstStyles = styles.Select(s => s.WithMember<Order>("Shipping", new() { Order = 1 })).ToArray();
 var reference = new Dictionary<(string Path, string Format), string>();
 var counters = new Counters();
-foreach (var view in new[] { OrderStructure.View, StructureView.From<Order>("orders"), DefineOrder() })
+foreach (var view in new[] { Order.StructureView, StructureView.From<Order>("orders"), DefineOrder() })
 {
     CheckOrder(Select(view, shippingFirst: true));
     CheckOrder(Select(view, shippingFirst: false));
@@ -166,7 +166,7 @@ void CheckMemberIdentity()
     var plain = english with { UseDefaults = false, Culture = culture, NumberFormat = "F1" };
     var customized = plain.WithMember<OrderSummary>("fee", new() { Label = _ => "Fee" });
     culture.NumberFormat.NumberDecimalSeparator = ".";
-    foreach (var view in new[] { OrderSummaryStructure.View, StructureView.From<OrderSummary>("summary"), dynamicView })
+    foreach (var view in new[] { OrderSummary.StructureView, StructureView.From<OrderSummary>("summary"), dynamicView })
     {
         var result = view.Read(input);
         Check(result.RenderMarkdown(plain).Contains("- fee — 12,3"));

@@ -18,17 +18,15 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 ### 比較する項目を決める
 
-[注文モデル](tests/OrderExample/Order.cs) では、`Order` に `[GenerateStructureView("orders")]` を、各明細の `Id` に `[StructureKey]` を指定しています。生成された `OrderStructure` から項目を選びます。明細 7 はキーが 7 の明細です。
+[注文モデル](tests/OrderExample/Order.cs) では、`Order` に `[GenerateStructureView("orders")]` を、各明細の `Id` に `[StructureKey]` を指定しています。C# 14 の静的拡張プロパティを使うため、モデルに `partial` は不要です。別の名前空間から使うときは `using OrderExample;` でモデルの名前空間を読み込みます。
+
+`Order.StructureView` は注文の読み方と比較方法を定めたビューです。`Order.Fields` から、そのビューで使う項目をコード補完で指定できます。[ビューの仕組みと属性を使わない例](docs/views.md)
 
 ```csharp
-var view = OrderStructure.View;
-var shipping = OrderStructure.Fields.Shipping;
-var line = OrderStructure.Fields.Lines.ByKey(7);
-var fields = OrderStructure.Children.Lines.Fields;
-var selected = view.Select(
-    shipping.Get(OrderStructure.Children.Shipping.Fields.Cost),
-    line.Get(fields.UnitPrice),
-    line.Get(fields.Subtotal));
+var view = Order.StructureView;
+var fields = Order.Fields;
+var line = fields.Lines.ByKey(7);
+var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 
 var values = selected.Read(after).Values;
 var comparison = selected.Compare(before, after);

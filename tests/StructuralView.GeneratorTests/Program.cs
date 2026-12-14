@@ -11,7 +11,7 @@ var passed = 0;
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
     .Select(path => MetadataReference.CreateFromFile(path)).Cast<MetadataReference>()
     .Append(MetadataReference.CreateFromFile(typeof(StructureView).Assembly.Location)).ToArray();
-var options = new CSharpParseOptions(LanguageVersion.Preview);
+var options = new CSharpParseOptions(LanguageVersion.CSharp14);
 var serial = 0;
 
 Run("型付きハンドル・キー・属性と Reflection の意味が一致", () => Execute("""
@@ -36,9 +36,9 @@ public static class Probe
 {
     public static void Run()
     {
-        var generated = ReportStructure.View;
-        var row = ReportStructure.Fields.Items.ByKey(7);
-        var selected = generated.Select(row.Get(ReportStructure.Children.Items.Fields.Price));
+        var generated = Report.StructureView;
+        var row = Report.Fields.Items.ByKey(7);
+        var selected = generated.Select(row.Price);
         var before = new Report("a", new Item[] { new(7, 10), new(8, 20) });
         var after = new Report("b", new Item[] { new(8, 20), new(7, 11) });
         var result = selected.Compare(before, after);
@@ -82,7 +82,7 @@ public static class Probe
     public static void Run()
     {
         var original = CultureInfo.CurrentUICulture;
-        foreach (var view in new[] { ModelStructure.View, StructureView.From<Model>("resource") })
+        foreach (var view in new[] { Model.StructureView, StructureView.From<Model>("resource") })
         {
             var fee = view.Field<decimal>("Fee");
             var note = view.Field<string>("Text");
@@ -112,12 +112,12 @@ public static class Probe
 {
     public static void Run()
     {
-        var batch = ReportStructure.Fields.Batches.ByKey("target");
-        var reading = batch.Repeat(ReportStructure.Children.Batches.Fields.Readings).ByKey(2);
-        var selected = ReportStructure.View.Select(reading.Get(ReportStructure.Children.Batches.Children.Readings.Fields.Value));
+        var batch = Report.Fields.Batches.ByKey("target");
+        var reading = batch.Readings.ByKey(2);
+        var selected = Report.StructureView.Select(reading.Value);
         var input = new Report(null, new Batch[] { new("target", new Reading[] { new(1, 10), new(2, 20) }) });
         if (!Equals(selected.Read(input).Values.Single().Value, 20d)) throw new Exception("nested");
-        var text = ReportStructure.View.Select(ReportStructure.Fields.Metadata.Get(ReportStructure.Children.Metadata.Fields.Text));
+        var text = Report.StructureView.Select(Report.Fields.Metadata.Text);
         if (text.Read(input).Values.Single().Status != StructureValueStatus.NullAncestor) throw new Exception("null ancestor");
     }
 }
@@ -150,7 +150,7 @@ public static class Probe
 {
     public static void Run()
     {
-        var view = ReportStructure.View;
+        var view = Report.StructureView;
         var before = new Report(new[] { new Row(7, 10), new Row(8, 20) });
         var after = new Report(new[] { new Row(7, 11), new Row(8, 20) });
         Counts.Reset();
@@ -213,10 +213,10 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = PartStructure.View.Select(PartStructure.Fields.Children.ByKey(2).Get(PartStructure.Fields.Squared));
+        var selected = Part.StructureView.Select(Part.Fields.Children.ByKey(2).Squared);
         var input = new Part(1, 3, new Part[] { new(2, 4, Array.Empty<Part>()) });
         if (!Equals(selected.Read(input).Values.Single().Value, 16d)) throw new Exception("self repeat");
-        if (!ReferenceEquals(PartStructure.View, PartStructure.Children.Children.View)) throw new Exception("self definition");
+        if (!ReferenceEquals(Part.StructureView, Part.Fields.Children.Source.Element)) throw new Exception("self definition");
     }
 }
 """));
@@ -238,7 +238,7 @@ public static class Probe
 {
     public static void Run()
     {
-        if (!Equals(ModelStructure.View.Read(new Model()).Values.Single().Value, 42)) throw new Exception("member discovery");
+        if (!Equals(Model.StructureView.Read(new Model()).Values.Single().Value, 42)) throw new Exception("member discovery");
     }
 }
 """));
@@ -256,17 +256,131 @@ public static class Probe
     public static void Run()
     {
         var selected = ModelStructure.View.Select(ModelStructure.Fields.FieldSet0,
-            ModelStructure.Fields.ChildSet0.Get(ModelStructure.Children.ChildSet0.Fields.Value));
+            ModelStructure.Fields.ChildSet0.Value);
         var values = selected.Read(new Model(1, 2, 3, 4, new Child(5))).Values.Select(v => v.Value).ToArray();
         if (values.Length != 2 || !values.Contains(4) || !values.Contains(5)) throw new Exception("name collision");
     }
 }
 """));
 
+Run("静的な入口から同じ定義を共有し、同じ型を使う二つの経路を区別", () => Execute("""
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("deliveries")]
+public sealed record Order(Location Shipping, Location Billing, Location[] Stops, int Root0, int node0);
+public sealed record Location(int Source, int All, int node1);
+public static class Probe
+{
+    public static void Run()
+    {
+        var fields = Order.Fields;
+        var view = Order.StructureView;
+        if (!ReferenceEquals(view, Order.StructureView) || typeof(Order).GetProperty("Fields") is not null ||
+            typeof(Order).GetProperty("StructureView") is not null) throw new Exception("extension scope");
+
+        var selected = view.Select(fields.Shipping.Source, fields.Billing.Source,
+            fields.Stops.ByIndex(0).All, fields.Stops.All().node1, fields.Root0, fields.node0);
+        var input = new Order(new(1, 0, 0), new(2, 0, 0), [new(0, 3, 4)], 5, 6);
+        var restored = view.RestoreSelection(selected.SaveSelection());
+        if (!restored.Read(input).Values.Select(x => x.Value).SequenceEqual(new object[] { 1, 2, 3, 4, 5, 6 }))
+            throw new Exception("reused group and list");
+    }
+}
+"""));
+
+Run("基底型のプロパティが静的な入口と衝突するときは生成クラスを使用", () => Execute("""
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+public abstract class Base { public static string StructureView => "model"; }
+[GenerateStructureView("derived")]
+public sealed class Order : Base { public int Count => 2; }
+public static class Probe
+{
+    public static void Run()
+    {
+        var view = OrderStructure.View.Select(OrderStructure.Fields.Count);
+        if (Order.StructureView != "model" || !Equals(view.Read(new Order()).Values.Single().Value, 2))
+            throw new Exception("base type collision");
+    }
+}
+"""));
+
+Run("拡張プロパティと同じ型名や C# の field を使っても警告を出さない", () => Execute("""
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("fields")]
+public sealed record Fields(Line Item, Line[] Lines);
+[GenerateStructureView("structure")]
+public sealed record StructureView(int Value);
+[GenerateStructureView("keyword")]
+public sealed record @class(int Value);
+public sealed class Line
+{
+    public int field => 1;
+    public int _source => 2;
+    public int get_Source => 4;
+    public readonly int Count = 5;
+    public readonly int get_Count = 6;
+    public new int ToString => 3;
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        var selected = FieldsStructure.View.Select(FieldsStructure.Fields.Item.field,
+            FieldsStructure.Fields.Lines.All()._source, FieldsStructure.Fields.Lines.ByIndex(0).ToString,
+            FieldsStructure.Fields.Item.get_Source, FieldsStructure.Fields.Item.Count,
+            FieldsStructure.Fields.Item._get_Count);
+        var result = selected.Read(new Fields(new Line(), [new Line()]));
+        if (!result.Values.Select(x => x.Value).SequenceEqual(new object[] { 1, 2, 3, 4, 5, 6 }))
+            throw new Exception("conflicting member");
+        if (!Equals(@class.StructureView.Read(new @class(9)).Values.Single().Value, 9))
+            throw new Exception("keyword");
+        var scalar = StructureViewStructure.View.Select(StructureViewStructure.Fields.Value);
+        if (!Equals(scalar.Read(new StructureView(42)).Values.Single().Value, 42))
+            throw new Exception("conflicting type");
+    }
+}
+"""));
+
+Run("キーの型違い、照合方法の取り違え、一覧の範囲指定漏れをコンパイル時に検出", () =>
+{
+    var (compilation, generated) = Generate("""
+using Immutive.StructuralView;
+[GenerateStructureView("keyed")]
+public sealed record Order(Line[] Lines, Other[] Others);
+public sealed record Line([property: StructureKey] int Id, decimal Price);
+public sealed record Other(decimal Price);
+public static class Probe
+{
+    public static void Run()
+    {
+        var lines = Order.Fields.Lines;
+        _ = lines.ByKey("7");
+        _ = lines.ByIndex(0);
+        _ = Order.Fields.Others.ByKey(7);
+        _ = Order.StructureView.Select(lines.Price);
+    }
+}
+""");
+    Assert(!generated.Diagnostics.Any(), "生成器のエラーではなく利用側で検出");
+    var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+    Assert(errors.Select(d => d.Id).SequenceEqual(["CS1503", "CS1061", "CS1061", "CS1503"]),
+        string.Join("\n", errors.Select(d => d.ToString())));
+});
+
 Run("異なる名前空間の生成ファイル名が衝突しない", () => Execute("""
 using System;
 using System.Linq;
 using Immutive.StructuralView;
+using GeneratedSample.A_B;
+using GeneratedSample.A;
 namespace GeneratedSample.A_B
 {
     [GenerateStructureView("first")] public sealed record Model(int Value);
@@ -281,8 +395,8 @@ namespace GeneratedSample
     {
         public static void Run()
         {
-            if (!Equals(A_B.ModelStructure.View.Read(new A_B.Model(1)).Values.Single().Value, 1) ||
-                !Equals(A.B_ModelStructure.View.Read(new A.B_Model(2)).Values.Single().Value, 2)) throw new Exception("hint collision");
+            if (!Equals(A_B.Model.StructureView.Read(new A_B.Model(1)).Values.Single().Value, 1) ||
+                !Equals(A.B_Model.StructureView.Read(new A.B_Model(2)).Values.Single().Value, 2)) throw new Exception("hint collision");
         }
     }
 }
@@ -299,7 +413,7 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = ModelStructure.View.Select(ModelStructure.Fields.Result, ModelStructure.Fields.Number);
+        var selected = Model.StructureView.Select(Model.Fields.Result, Model.Fields.Number);
         var value = new Model(new StructureReportValue<double>.Error("E1"), new(12));
         var values = selected.Read(value).Values.ToArray();
         if (values.Length != 2 || !values.Any(v => v.Value is StructureReportValue<double>.Error) ||
@@ -474,7 +588,9 @@ void Assert(bool condition, string message)
 void Execute(string source)
 {
     var (compilation, result) = Generate(source);
-    var errors = result.Diagnostics.Concat(compilation.GetDiagnostics()).Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+    var errors = result.Diagnostics.Concat(compilation.GetDiagnostics()).Where(d =>
+        d.Severity == DiagnosticSeverity.Error || d.Severity == DiagnosticSeverity.Warning &&
+        d.Location.SourceTree is { } tree && result.GeneratedTrees.Contains(tree)).ToArray();
     Assert(errors.Length == 0, string.Join("\n", errors.Select(d => d.ToString())));
     Assert(result.GeneratedTrees.Count() > 0, "生成されたコードが必要");
     Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("Immutive.StructuralView.Engine", StringComparison.Ordinal)), "Engine 公開契約への依存禁止");
