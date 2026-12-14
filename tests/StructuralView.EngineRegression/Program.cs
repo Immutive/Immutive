@@ -1,3 +1,4 @@
+using Result = Immutive.StructuralView.StructureComparison;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Immutive.StructuralView.Engine;
@@ -61,7 +62,7 @@ static void LazyFailure(bool reflection)
     var failure = Check.Throws<InvalidOperationException>(() => comparison.Changes.ToArray());
     Check.Equal("late getter failure", failure.Message);
     Check.Same(failure, Check.Throws<InvalidOperationException>(() => comparison.Changes.ToArray()));
-    Check.Same(failure, Check.Throws<InvalidOperationException>(() => comparison.RenderMarkdown()));
+    Check.Same(failure, Check.Throws<InvalidOperationException>(() => new Result(comparison).RenderMarkdown()));
     Check.Same(first, comparison.Changes.First());
     Check.True(comparison.HasChanges);
     Check.Equal(2, before.ReadCount());
@@ -78,7 +79,7 @@ static void ConcurrentReuse(bool reflection)
     {
         Check.True(comparison.HasChanges);
         observed[index] = comparison.Changes.ToArray();
-        Check.True(comparison.RenderMarkdown(PresentationContext.ForCulture(CultureInfo.InvariantCulture)).Length > 0);
+        Check.True(new Result(comparison).RenderMarkdown(new() { Culture = CultureInfo.InvariantCulture, UICulture = CultureInfo.InvariantCulture }).Length > 0);
     });
     var completed = comparison.Changes.ToArray();
     Check.Equal(2, completed.Length);
@@ -122,7 +123,7 @@ static void TypedComparer(bool reflection)
     Check.Equal(2, changes.Length);
     Check.Equal(3, counter.Calls);
     Check.Same(first, changes[0]);
-    _ = comparison.Project(changesOnly: false).RenderMarkdown();
+    _ = new Result(comparison).RenderMarkdown(new() { DifferencesOnly = false });
     _ = comparison.Before.EnumerateNodes().ToArray();
     _ = comparison.After.EnumerateScalars().ToArray();
     Check.Equal(3, counter.Calls, "表示や再列挙でComparerを再実行しない");
@@ -241,7 +242,7 @@ static void TypedConcurrentComparerFailure()
             {
                 case 0: _ = comparison.HasChanges; break;
                 case 1: _ = comparison.Changes.ToArray(); break;
-                default: _ = comparison.RenderMarkdown(); break;
+                default: _ = new Result(comparison).RenderMarkdown(); break;
             }
         });
         Check.Equal(130, comparison.Before.EnumerateScalars().Count());
@@ -251,7 +252,7 @@ static void TypedConcurrentComparerFailure()
     foreach (var actual in failures) Check.Same(failure, actual);
     Check.Same(failure, Check.Throws<InvalidOperationException>(() => _ = comparison.HasChanges));
     Check.Same(failure, Check.Throws<InvalidOperationException>(() => comparison.Changes.ToArray()));
-    Check.Same(failure, Check.Throws<InvalidOperationException>(() => comparison.RenderMarkdown()));
+    Check.Same(failure, Check.Throws<InvalidOperationException>(() => new Result(comparison).RenderMarkdown()));
     Check.Equal(1, comparer.Calls, "失敗したComparerも同じ比較結果では一回だけ実行する");
     foreach (var row in left.Concat(right))
     {
@@ -296,7 +297,7 @@ static void KeyGetterReuse(bool reflection)
     Check.True(rows.TypedRows is not null);
     _ = comparison.Before.EnumerateNodes().ToArray();
     _ = comparison.After.EnumerateNodes().ToArray();
-    _ = comparison.RenderMarkdown();
+    _ = new Result(comparison).RenderMarkdown();
     foreach (var row in before.Concat(after))
     {
         Check.Equal(1, row.KeyReads(), "キー照合と項目表示で同じGetter値を共有");

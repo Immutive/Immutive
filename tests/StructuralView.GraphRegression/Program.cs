@@ -1,3 +1,4 @@
+using Result = Immutive.StructuralView.StructureComparison;
 using Immutive.StructuralView.Engine;
 
 var cases = new (string Name, Action Run)[]
@@ -231,7 +232,7 @@ static void RootPlacement()
     Check.Equal(0, sourceMaps);
     Check.False(compare.HasChanges);
     Check.Equal(2, sourceMaps);
-    _ = compare.RenderMarkdown();
+    _ = new Result(compare).RenderMarkdown();
     Check.Equal(2, sourceMaps);
 }
 

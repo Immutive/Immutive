@@ -152,9 +152,7 @@ public sealed class StructureResult
     public void WriteMarkdown(TextWriter writer, StructureStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        style ??= new();
-        if (E.ProjectionTransform.Project(root.Value, style.Projection()) is { } projected)
-            E.MarkdownRendering.WriteMarkdown(projected, writer, style.Context(), style.Configuration(presentation));
+        Write(new E.MarkdownReportWriter(writer), style);
     }
 
     /// <summary>取得済みの値を HTML 断片として返します。改行は LF です。</summary>
@@ -169,9 +167,14 @@ public sealed class StructureResult
     public void WriteHtml(TextWriter writer, StructureStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(writer);
+        Write(new E.HtmlReportWriter(writer), style);
+    }
+
+    private void Write(E.ReportWriter writer, StructureStyle? style)
+    {
         style ??= new();
         if (E.ProjectionTransform.Project(root.Value, style.Projection()) is { } projected)
-            E.HtmlRendering.WriteHtml(projected, writer, style.Context(), style.Configuration(presentation));
+            E.TableRenderer.Write(projected, writer, style.Context(), style.Configuration(presentation));
     }
 }
 
@@ -358,9 +361,7 @@ public sealed class StructureComparison
     public void WriteMarkdown(TextWriter writer, StructureStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        style ??= new();
-        var projected = E.ProjectionTransform.Project(inner, style.Projection(), style.DifferencesOnly);
-        E.MarkdownRendering.WriteMarkdown(projected, writer, style.Context(), style.Configuration(presentation, comparison: true));
+        Write(new E.MarkdownReportWriter(writer), style);
     }
 
     /// <summary>取得済みの比較結果を HTML 断片として返します。改行は LF です。</summary>
@@ -375,9 +376,14 @@ public sealed class StructureComparison
     public void WriteHtml(TextWriter writer, StructureStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(writer);
+        Write(new E.HtmlReportWriter(writer), style);
+    }
+
+    private void Write(E.ReportWriter writer, StructureStyle? style)
+    {
         style ??= new();
         var projected = E.ProjectionTransform.Project(inner, style.Projection(), style.DifferencesOnly);
-        E.HtmlRendering.WriteHtml(projected, writer, style.Context(), style.Configuration(presentation, comparison: true));
+        E.TableRenderer.Write(projected, writer, style.Context(), style.Configuration(presentation, comparison: true));
     }
 }
 
