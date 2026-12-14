@@ -1,0 +1,377 @@
+using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+
+namespace StructuralView.Engine;
+
+/// <summary>Explicit declared-type reflection backend. It does not use generated inspection
+/// or implicitly expand runtime subtypes. Native AOT and trimming are outside its guarantees.</summary>
+internal static class ReflectionSchema
+{
+    /// <summary>宣言型の元スナップショットをReflectionで取得します。</summary>
+    /// <typeparam name="T">対象の宣言型。</typeparam>
+    /// <param name="value">対象値。</param>
+    /// <param name="options">比較設定。nullは既定。</param>
+    [RequiresUnreferencedCode("Reflection inspection requires public members and attribute metadata.")]
+    [RequiresDynamicCode("Reflection inspection constructs closed generic execution plans at runtime.")]
+    public static StructureNode InspectStructure<T>(T value, StructureConfiguration? options = null)
+        => GetPlan<T>(options ?? StructureConfiguration.Empty)
+            .InspectNode(value, TraversalState.Root, PathSegment.Root.Instance);
+
+    /// <summary>宣言型Tの左右の構造と差分を取得します。</summary>
+    /// <typeparam name="T">対象の宣言型。</typeparam>
+    /// <param name="before">変更前。</param>
+    /// <param name="after">変更後。</param>
+    /// <param name="options">比較設定。nullは既定。</param>
+    [RequiresUnreferencedCode("Reflection inspection requires public members and attribute metadata.")]
+    [RequiresDynamicCode("Reflection inspection constructs closed generic execution plans at runtime.")]
+    public static Comparison CompareStructure<T>(T before, T after, StructureConfiguration? options = null)
+    {
+        var plan = GetPlan<T>(options ?? StructureConfiguration.Empty);
+        return new(() => plan.InspectNode(before, TraversalState.Root, PathSegment.Root.Instance),
+            () => plan.InspectNode(after, TraversalState.Root, PathSegment.Root.Instance),
+            !typeof(T).IsValueType && ReferenceEquals(before, after));
+    }
+
+    /// <summary>オブジェクト型の公開メンバーを調べ、入力を読まずに再利用可能な項目定義を取得します。</summary>
+    /// <typeparam name="T">メンバーを持つクラス、構造体またはインターフェイス。</typeparam>
+    /// <exception cref="NotSupportedException">単一値、コレクションなど、オブジェクトの定義を持たない型です。</exception>
+    [RequiresUnreferencedCode("Reflection inspection requires public members and attribute metadata.")]
+    [RequiresDynamicCode("Reflection inspection constructs closed generic execution plans at runtime.")]
+    public static FieldSchema<T> CreateFieldSchema<T>() => ReflectionPlanBuilder.ObjectDefinition<T>.Schema.Value;
+
+    /// <summary>入力値を読まずに宣言型の実効カタログを構築します。</summary>
+    /// <typeparam name="T">入力ルートの宣言型。</typeparam>
+    [RequiresUnreferencedCode("Reflection inspection requires public members and attribute metadata.")]
+    [RequiresDynamicCode("Reflection inspection constructs closed generic execution plans at runtime.")]
+    public static FieldCatalog<T> CreateFieldCatalog<T>(CatalogId id, StructureConfiguration? options = null)
+        => FieldCatalog<T>.BindRoot(additions => new(id, metadata => CreateCatalogPlan<T>(options, metadata, additions)));
+
+    internal static CatalogPlan<T> CreateCatalogPlan<T>(StructureConfiguration? options, CatalogMetadata metadata,
+        CatalogAddition[]? additions=null)
+    {
+        var plan = additions is not null
+            ? new ReflectionPlanBuilder(options ?? StructureConfiguration.Empty, additions).Build(typeof(T))
+            : GetPlan<T>(options ?? StructureConfiguration.Empty);
+        return new(plan.DescribeCatalog(),value=>plan.InspectNode(value,TraversalState.Root,PathSegment.Root.Instance),metadata);
+    }
+
+    private static ReflectionPlan GetPlan<T>(StructureConfiguration options)
+        => options.GetPlan(typeof(T), static (type, settings) => new ReflectionPlanBuilder(settings).Build(type));
+}
+
+// A deferred child can safely retain its parent's immutable ancestry.
+// Only entering a structural node adds a frame. Scalar leaves share it.
+internal sealed class TraversalState
+{
+    internal const int MaxDepth = 256;
+    private readonly TraversalState? parent;
+    private readonly object? tracked;
+    private readonly int depth;
+    internal bool Deferred { get; }
+    internal static TraversalState Root { get; } = new(true);
+    internal TraversalState(bool deferred = false) => Deferred = deferred;
+
+    private TraversalState(TraversalState parent, object? tracked)
+    {
+        this.parent = parent;
+        this.tracked = tracked;
+        depth = parent.depth + 1;
+        Deferred = parent.Deferred;
+    }
+
+    // A row can only reference an ancestor assignable to its declared type.
+    internal bool HasAncestor<T>()
+    {
+        for (var frame = this; frame is not null; frame = frame.parent)
+            if (frame.tracked is T) return true;
+        return false;
+    }
+
+    internal bool CanDescend => depth < MaxDepth;
+
+    internal bool CanEnter(object value, bool trackReference)
+    {
+        if (!CanDescend) return false;
+        if (trackReference)
+            for (var frame = this; frame is not null; frame = frame.parent)
+                if (ReferenceEquals(value, frame.tracked)) return false;
+        return true;
+    }
+
+    internal TraversalState Enter(object value, bool trackReference)
+    {
+        if (!CanEnter(value, trackReference))
+            throw new InvalidOperationException(depth >= MaxDepth
+                ? "Inspection depth limit exceeded." : "Cycle in inspection input.");
+        return new(this, trackReference ? value : null);
+    }
+}
+
+internal abstract class ReflectionPlan
+{
+    internal virtual bool UsesNativeScalarEquality => false;
+    internal virtual CatalogShape DescribeCatalog()=>new(typeof(void),CatalogKind.Unsupported);
+    internal virtual TypedRowPlan<TSource>? CreateRowPlan<TSource>() => null;
+    internal virtual IInspectionEquality? ExplicitScalarPolicy => null;
+    internal virtual StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
+        => throw new NotSupportedException("This reflection shape has not been migrated to v3.");
+
+}
+
+internal sealed class DeferredReflectionPlan : ReflectionPlan
+{
+    internal ReflectionPlan Target { get; set; } = null!;
+    internal override bool UsesNativeScalarEquality => Target.UsesNativeScalarEquality;
+    internal override CatalogShape DescribeCatalog()=>Target.DescribeCatalog();
+    internal override TypedRowPlan<TSource>? CreateRowPlan<TSource>() => Target.CreateRowPlan<TSource>();
+    internal override IInspectionEquality? ExplicitScalarPolicy => Target.ExplicitScalarPolicy;
+    internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
+        => Target.InspectNode(value, state, segment);
+
+}
+
+internal sealed class ReflectionScalarPlan<T>(ScalarBinding<T> binding) : ReflectionPlan
+{
+    internal ReflectionScalarPlan(EqualityRule<T>? equality, Func<object?, CultureInfo, string?>? attributeFormatter)
+        : this(new(equality, attributeFormatter, ReflectionPresentation.EnumFormatter(typeof(T)))) { }
+
+    internal ScalarBinding<T> Scalar { get; } = binding;
+    internal override bool UsesNativeScalarEquality => Scalar.UsesNativeScalarEquality;
+    internal override CatalogShape DescribeCatalog()=>new(typeof(T),CatalogKind.Scalar);
+    internal override IInspectionEquality? ExplicitScalarPolicy => Scalar.ExplicitScalarPolicy;
+    internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
+        => Scalar.CreateNode(value,segment);
+}
+
+internal sealed record BoundReflectionMember(PathSegment.Member Name,Func<object,object?> Read,ReflectionPlan Plan,
+    MemberInfo? Member, object? Column = null);
+
+internal sealed class ReflectionObjectPlan(Type type,Func<PathSegment,StructureNode> nullNode,
+    ImmutableArray<BoundReflectionMember> members) : ReflectionPlan
+{
+    private readonly bool trackReference=!type.IsValueType;
+    private readonly (BoundReflectionMember Member, PathSegment.Member Segment)[] v3Members =
+        members.Select(member => (member, member.Name)).ToArray();
+
+    private readonly MemberLayout layout = new(members.Select(member => member.Name).ToImmutableArray());
+
+    internal override CatalogShape DescribeCatalog()=>new(type,CatalogKind.Object,
+        v3Members.Select(m=>new CatalogMember(m.Segment,m.Member.Plan.DescribeCatalog)).ToArray());
+
+    internal override TypedRowPlan<TSource>? CreateRowPlan<TSource>()
+    {
+        if (typeof(TSource) != type || v3Members.Length == 0) return null;
+        var columns = new TypedRowMember<TSource>[v3Members.Length];
+        for (int i=0;i<columns.Length;i++)
+        {
+            var member=v3Members[i].Member;
+            if (member.Member is null)
+            {
+                columns[i] = (TypedRowMember<TSource>)member.Column!;
+                continue;
+            }
+            var valueType=member.Member is PropertyInfo property ? property.PropertyType : ((FieldInfo)member.Member).FieldType;
+            var scalar=member.Plan is DeferredReflectionPlan deferred ? deferred.Target : member.Plan;
+            if (scalar.GetType()!=typeof(ReflectionScalarPlan<>).MakeGenericType(valueType)) return null;
+            var factory=typeof(ReflectionObjectPlan).GetMethod(nameof(CreateColumn),BindingFlags.Static|BindingFlags.NonPublic)!;
+            columns[i]=(TypedRowMember<TSource>)factory.MakeGenericMethod(typeof(TSource),valueType).Invoke(null,[member,scalar])!;
+        }
+        return new((value,state,segment)=>InspectNode(value,state,segment),columns,layout);
+    }
+
+    private static TypedRowMember<TSource> CreateColumn<TSource,TValue>(BoundReflectionMember member,ReflectionScalarPlan<TValue> plan)
+    {
+        var getter=ReflectionAccessors.CreateTyped<TSource,TValue>(member.Member!);
+        return new(member.Name,static ()=>true,
+            rows=>new TypedColumn<TSource,TValue>(getter,plan.Scalar,member.Name,rows));
+    }
+
+    internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
+    {
+        if (value is null) return nullNode(segment);
+        var ancestry = state.Enter(value, trackReference);
+        if (state.Deferred)
+            return StructureNode.Group.DeferredObject(segment, layout,
+                i => v3Members[i].Member.Plan.InspectNode(v3Members[i].Member.Read(value),
+                    ancestry, v3Members[i].Segment), type);
+
+        var children = ImmutableArray.CreateBuilder<StructureNode>(v3Members.Length);
+        foreach (var entry in v3Members)
+            children.Add(entry.Member.Plan.InspectNode(entry.Member.Read(value), ancestry, entry.Segment));
+        return new StructureNode.Group(segment, GroupKind.Object, children.MoveToImmutable(), declaredType: type);
+    }
+
+
+
+}
+
+internal sealed class ReflectionNullablePlan<T>(ReflectionPlan underlying) : ReflectionPlan
+{
+    internal override CatalogShape DescribeCatalog()=>underlying.DescribeCatalog() with { Type=typeof(T) };
+    internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
+        => value is null ? StructureNode.Scalar.Create(segment, default(T))
+            : InspectionIdentity.LiftNullable(underlying.InspectNode(value, state, segment), InspectionEquality<T>.Default);
+
+
+}
+
+internal static class ReflectionAccessors
+{
+    private delegate TValue StructGetter<T,TValue>(ref T receiver);
+    internal static Func<object,object?> Create<T,TValue>(MemberInfo member)
+    {
+        var getter=CreateTyped<T,TValue>(member);
+        return receiver=>getter((T)receiver);
+    }
+
+    internal static Func<T,TValue> CreateTyped<T,TValue>(MemberInfo member)
+    {
+        if(member is PropertyInfo p)
+        {
+            try
+            {
+                if(typeof(T).IsValueType)
+                {
+                    var getter=p.GetMethod!.CreateDelegate<StructGetter<T,TValue>>();
+                    return receiver=>{var copy=receiver;return getter(ref copy);};
+                }
+                var referenceGetter=p.GetMethod!.CreateDelegate<Func<T,TValue>>();
+                return referenceGetter;
+            }
+            catch(ArgumentException) { }
+            catch(MemberAccessException) { }
+            return receiver=>
+            {
+                try { return (TValue)p.GetValue(receiver)!; }
+                catch(TargetInvocationException ex) when(ex.InnerException is not null)
+                {
+                    ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                    throw;
+                }
+            };
+        }
+        var field=(FieldInfo)member;
+        return receiver=>(TValue)field.GetValue(receiver)!;
+    }
+}
+
+// Plan graph belongs to one operation. Recursive schemas use deferred slots;
+// traversal state is never retained by a resolved plan.
+internal sealed partial class ReflectionPlanBuilder(StructureConfiguration options, CatalogAddition[]? additions = null)
+{
+    private readonly record struct Address(Type Type,Type? Owner,MemberInfo? Member,bool Element);
+    private readonly Dictionary<Address,DeferredReflectionPlan> plans=[];
+    private int depth;
+
+    internal ReflectionPlan Build(Type type,Type? owner=null,MemberInfo? member=null,bool element=false)
+    {
+        var address=new Address(type,owner,member,element);
+        if(plans.TryGetValue(address,out var existing))return existing;
+        if(plans.Count>=4096||depth>=128)
+            throw new NotSupportedException("Field schema exceeds the supported complexity.");
+        var slot=new DeferredReflectionPlan();
+        plans.Add(address,slot);
+        depth++;
+        try { slot.Target=Resolve(type,owner,member,element);return slot; }
+        finally { depth--; }
+    }
+
+    private object? Rule(Type type,Type? owner,MemberInfo? member,OptionAxis axis,
+        object? memberAttribute=null,object? typeAttribute=null,object? fallback=null)
+        => options.Resolve(owner??type,member,type,axis,memberAttribute,typeAttribute,fallback);
+
+    private ReflectionPlan Resolve(Type type,Type? owner,MemberInfo? member,bool element)
+    {
+        if(type.ContainsGenericParameters||type.IsByRefLike||type.IsPointer||type.IsByRef||
+            type.IsFunctionPointer||type==typeof(void))
+            throw new NotSupportedException($"Unsupported structure type: {type}.");
+        var ruleMember=element?null:member;
+        var decomposition=Rule(type,owner,ruleMember,OptionAxis.Decomposition);
+        var equality=Rule(type,owner,ruleMember,OptionAxis.Equality);
+        var attributeFormatter=element?null:ReflectionPresentation.Formatter(member);
+        var nullable=Nullable.GetUnderlyingType(type);
+        if(decomposition is Decomposition.Atomic && ruleMember is not null &&
+            options.Rules.ContainsKey(new(owner??type,ruleMember,OptionAxis.Identity)))
+            throw new InvalidOperationException("Sequence identity override cannot be applied to an atomic collection.");
+        if(decomposition is Decomposition.Atomic)
+            return (ReflectionPlan)Create(nameof(ScalarPlan),[type],equality,attributeFormatter);
+        var schema=ReflectionDescriptor.Get(type);
+        bool knownScalar=schema.Shape==SchemaShape.Scalar||
+            nullable is not null&&ReflectionDescriptor.Get(nullable).Shape==SchemaShape.Scalar;
+        if(decomposition is not Decomposition.Structural&&knownScalar)
+            return (ReflectionPlan)Create(nameof(ScalarPlan),[type],equality,attributeFormatter);
+        if(equality is not null||attributeFormatter is not null)
+            throw new InvalidOperationException("Scalar equality or formatting requires scalar decomposition.");
+        if(nullable is not null)
+        {
+            if(decomposition is Decomposition.Structural)
+                throw new NotSupportedException("Explicit structural override on Nullable is not implemented.");
+            return (ReflectionPlan)Create(nameof(NullablePlan), [type], Build(nullable));
+        }
+
+        var nullNode=(Func<PathSegment,StructureNode>)Create(nameof(NullFactory),[type]);
+        if(schema.Shape!=SchemaShape.Object)
+        {
+            if(decomposition is Decomposition.Structural)
+                throw new NotSupportedException("Structural override of non-object shapes is not implemented yet.");
+            return BindCollection(schema,nullNode,element?null:owner,element?null:member);
+        }
+        if(schema.Members.Length==0)
+            throw new NotSupportedException($"No eligible members on {type}.");
+
+        options.ValidateMembers(type,schema.Members.Select(m=>m.Member));
+        var members=ImmutableArray.CreateBuilder<BoundReflectionMember>();
+        var ids=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var candidate in schema.Members)
+        {
+            var inclusion=Rule(candidate.ValueType,type,candidate.Member,OptionAxis.Inclusion,
+                candidate.Member.IsDefined(typeof(global::StructuralView.StructureIgnoreAttribute),false)?MemberInclusion.Ignore:null);
+            if(inclusion is MemberInclusion.Ignore)continue;
+            if(string.IsNullOrWhiteSpace(candidate.Id)||!ids.Add(candidate.Id))
+                throw new InvalidOperationException($"Invalid or duplicate member ID on {type}.");
+            var name=DescribeMember(candidate);
+            var getter=(Func<object,object?>)Create(nameof(Accessor),
+                [candidate.Member.DeclaringType!,candidate.ValueType],candidate.Member);
+            members.Add(new(name,getter,Build(candidate.ValueType,type,candidate.Member),candidate.Member));
+        }
+        foreach (var rule in additions ?? [])
+        {
+            if (rule.Reflection(type) is not { } extra) continue;
+            if (!ids.Add(extra.Name.Id)) throw new InvalidOperationException("Duplicate member ID.");
+            members.Add(extra);
+        }
+        return new ReflectionObjectPlan(type,nullNode,members.OrderBy(x=>x.Name.Id,StringComparer.Ordinal).ToImmutableArray());
+    }
+
+    private static PathSegment.Member DescribeMember(SchemaMember candidate)
+    {
+        var label=ReflectionPresentation.Label(candidate.Member);
+        var order=candidate.Member.GetCustomAttribute<global::StructuralView.StructureOrderAttribute>(false)?.Order ??
+            candidate.Member.GetCustomAttribute<DisplayAttribute>(false)?.GetOrder();
+        var projectionDefaults=order is null?null:new ProjectionOverride(Order:order);
+        return new PathSegment.Member(candidate.Id,candidate.Name,candidate.Member.DeclaringType,label,projectionDefaults);
+    }
+
+    private static object Create(string name,Type[] arguments,params object?[] values)
+    {
+        var method=typeof(ReflectionPlanBuilder).GetMethod(name,BindingFlags.Static|BindingFlags.NonPublic)!;
+        try { return method.MakeGenericMethod(arguments).Invoke(null,values)!; }
+        catch(TargetInvocationException ex) when(ex.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+            throw;
+        }
+    }
+
+    private static ReflectionPlan ScalarPlan<T>(object? equality,object? attributeFormatter)
+        => new ReflectionScalarPlan<T>((EqualityRule<T>?)equality,
+            (Func<object?,CultureInfo,string?>?)attributeFormatter);
+    private static ReflectionPlan NullablePlan<T>(ReflectionPlan underlying) => new ReflectionNullablePlan<T>(underlying);
+    private static Func<PathSegment,StructureNode> NullFactory<T>()=>static s=>StructureNode.Scalar.Create(s,default(T));
+    private static Func<object,object?> Accessor<T,TValue>(MemberInfo member)
+        => ReflectionAccessors.Create<T,TValue>(member);
+}

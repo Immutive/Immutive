@@ -1,0 +1,58 @@
+using System.Globalization;
+
+namespace StructuralView;
+
+/// <summary>公開 Builder から型付きのビューと項目プロパティを生成します。</summary>
+/// <param name="id">保存する選択に使う、安定したビュー ID。</param>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, Inherited = false)]
+public sealed class GenerateStructureViewAttribute(string id) : Attribute
+{
+    /// <summary>ビューの安定した名前空間です。</summary>
+    public string Id { get; } = id ?? throw new ArgumentNullException(nameof(id));
+}
+
+/// <summary>このメンバーを既定の構造から除外します。</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
+public sealed class StructureIgnoreAttribute : Attribute;
+
+/// <summary>このメンバーを、一覧の要素を照合する一意なキーにします。</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
+public sealed class StructureKeyAttribute : Attribute;
+
+/// <summary>C# の名前から独立した、同じ親の中で一意の項目 ID を指定します。</summary>
+/// <param name="id">正規化や翻訳を行わない項目 ID。</param>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
+public sealed class StructureIdAttribute(string id) : Attribute
+{
+    /// <summary>項目の識別子です。</summary>
+    public string Id { get; } = id ?? throw new ArgumentNullException(nameof(id));
+}
+
+/// <summary>表示上の並び順を指定します。値の比較順序や項目 ID は変えません。</summary>
+/// <param name="order">表示順。小さい値を先に表示します。</param>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
+public sealed class StructureOrderAttribute(int order) : Attribute
+{
+    /// <summary>表示順です。</summary>
+    public int Order { get; } = order;
+}
+
+/// <summary>固定の表示名、または UI カルチャを受け取る表示名提供メソッドを指定します。</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, Inherited = false)]
+public sealed class StructureLabelAttribute : Attribute
+{
+    /// <summary>カルチャに依存しない表示名を指定します。</summary>
+    public StructureLabelAttribute(string text) => Text = text ?? throw new ArgumentNullException(nameof(text));
+
+    /// <summary>public static string? Method(CultureInfo) のメソッドを指定します。</summary>
+    public StructureLabelAttribute(Type provider, string method)
+        => (Provider, Method) = (provider ?? throw new ArgumentNullException(nameof(provider)),
+            method ?? throw new ArgumentNullException(nameof(method)));
+
+    /// <summary>固定の表示名です。</summary>
+    public string? Text { get; }
+    /// <summary>カルチャごとの表示名を提供する型です。</summary>
+    public Type? Provider { get; }
+    /// <summary>表示名を提供する public static メソッド名です。</summary>
+    public string? Method { get; }
+}

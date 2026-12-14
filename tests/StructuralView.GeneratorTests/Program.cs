@@ -1,0 +1,517 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using StructuralView;
+using StructuralView.Generator;
+
+var failures = new List<string>();
+var passed = 0;
+var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+    .Select(path => MetadataReference.CreateFromFile(path)).Cast<MetadataReference>()
+    .Append(MetadataReference.CreateFromFile(typeof(StructureView).Assembly.Location)).ToArray();
+var options = new CSharpParseOptions(LanguageVersion.Preview);
+var serial = 0;
+
+Run("型付きハンドル・キー・属性と Reflection の意味が一致", () => Execute("""
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Globalization;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("report")]
+public sealed record Report(string Name, IReadOnlyList<Item> Items)
+{
+    [StructureIgnore] public double Ignored => throw new Exception("must not evaluate");
+}
+public sealed record Item([property: StructureKey] int Id,
+    [property: StructureId("price"), StructureLabel(typeof(Labels), nameof(Labels.Price)), StructureOrder(-1)] double Price);
+public static class Labels
+{
+    public static string Price(CultureInfo culture) => culture.TwoLetterISOLanguageName == "ja" ? "単価" : "Price";
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        var generated = ReportStructure.View;
+        var row = ReportStructure.Fields.Items.ByKey(7);
+        var selected = generated.Select(row.Get(ReportStructure.Children.Items.Fields.Price));
+        var before = new Report("a", new Item[] { new(7, 10), new(8, 20) });
+        var after = new Report("b", new Item[] { new(8, 20), new(7, 11) });
+        var result = selected.Compare(before, after);
+        if (result.Changes.Count() != 1 || !Equals(result.After.Values.Single().Value, 11d)) throw new Exception("generated selection");
+        var reflected = StructureView.From<Report>("report");
+        var items = reflected.Repeat<Item>("Items");
+        var reflection = reflected.Select(items.ByKey(7).Get(items.Element.Field<double>("price"))).Compare(before, after);
+        if (reflection.Changes.Count() != 1) throw new Exception("reflection key/ID");
+        var japanese = new StructureStyle { UICulture = CultureInfo.GetCultureInfo("ja-JP") };
+        if (!result.RenderMarkdown(japanese).Contains("単価") || !reflection.RenderMarkdown(japanese).Contains("単価")) throw new Exception("label parity");
+        if (generated.Read(before).Values.Count() != 5 || reflected.Read(before).Values.Count() != 5) throw new Exception("ignore parity");
+    }
+}
+"""));
+
+Run("グループと入れ子の一覧を型付きハンドルだけで指定", () => Execute("""
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("nested")]
+public sealed record Report(Metadata? Metadata, IReadOnlyList<Batch> Batches);
+public sealed record Metadata(string? Text);
+public sealed record Batch([property: StructureKey] string Id, IReadOnlyList<Reading> Readings);
+public sealed record Reading([property: StructureKey] int Id, double Value);
+public static class Probe
+{
+    public static void Run()
+    {
+        var batch = ReportStructure.Fields.Batches.ByKey("target");
+        var reading = batch.Repeat(ReportStructure.Children.Batches.Fields.Readings).ByKey(2);
+        var selected = ReportStructure.View.Select(reading.Get(ReportStructure.Children.Batches.Children.Readings.Fields.Value));
+        var input = new Report(null, new Batch[] { new("target", new Reading[] { new(1, 10), new(2, 20) }) });
+        if (!Equals(selected.Read(input).Values.Single().Value, 20d)) throw new Exception("nested");
+        var text = ReportStructure.View.Select(ReportStructure.Fields.Metadata.Get(ReportStructure.Children.Metadata.Fields.Text));
+        if (text.Read(input).Values.Single().Status != StructureValueStatus.NullAncestor) throw new Exception("null ancestor");
+    }
+}
+"""));
+
+Run("生成したキーと単一値はGetterを共有し再利用とVisitorでも再評価しない", () => Execute("""
+using System;
+using System.Linq;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("shared-key")]
+public sealed record Report(Row[] Rows);
+public sealed class Row(int id, double value)
+{
+    [StructureKey, StructureId("identity")]
+    public int Id { get { Counts.Keys++; return id; } }
+    public double Value { get { Counts.Values++; return value; } }
+}
+public static class Counts
+{
+    public static int Keys, Values;
+    public static void Reset() => Keys = Values = 0;
+    public static void Require(int keys, int values)
+    {
+        if (Keys != keys || Values != values)
+            throw new Exception($"Getter counts: {Keys}/{Values}, expected {keys}/{values}");
+    }
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        var view = ReportStructure.View;
+        var before = new Report(new[] { new Row(7, 10), new Row(8, 20) });
+        var after = new Report(new[] { new Row(7, 11), new Row(8, 20) });
+        Counts.Reset();
+        var read = view.Read(before);
+        if (read.Values.Count() != 4) throw new Exception("read values");
+        Counts.Require(2, 2);
+        _ = read.Values.ToArray();
+        _ = read.RenderMarkdown();
+        Counts.Require(2, 2);
+
+        Counts.Reset();
+        var comparison = view.Compare(before, after);
+        if (!comparison.HasChanges || comparison.Changes.Count() != 1) throw new Exception("changes");
+        _ = comparison.Before.Values.ToArray();
+        _ = comparison.After.Values.ToArray();
+        _ = comparison.RenderMarkdown();
+        Counts.Require(4, 4);
+
+        Counts.Reset();
+        var values = new ValueVisitor();
+        if (!view.VisitValues(before, ref values) || values.Count != 4) throw new Exception("visit values");
+        Counts.Require(2, 2);
+        Counts.Reset();
+        var changes = new ChangeVisitor();
+        if (!view.VisitChanges(before, after, ref changes) || changes.Count != 1) throw new Exception("visit changes");
+        Counts.Require(4, 4);
+
+        Counts.Reset();
+        var first = new ValueVisitor { StopAfterFirst = true };
+        if (view.VisitValues(before, ref first) || first.Count != 1) throw new Exception("visit stop");
+        Counts.Require(2, 1);
+    }
+    private struct ValueVisitor : IStructureValueVisitor
+    {
+        public int Count;
+        public bool StopAfterFirst;
+        public bool Value<T>(in StructureVisitPath path, T value) { Count++; return !StopAfterFirst; }
+    }
+    private struct ChangeVisitor : IStructureChangeVisitor
+    {
+        public int Count;
+        public bool Modified<T>(in StructureVisitPath path, T before, T after) { Count++; return true; }
+        public bool Structural(StructureChange change) => throw new Exception("unexpected structural change");
+    }
+}
+"""));
+
+Run("キー付き自己一覧を生成し計算プロパティを維持", () => Execute("""
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("parts")]
+public sealed record Part([property: StructureKey] int Id, double Weight, IReadOnlyList<Part> Children)
+{
+    public double Squared => Weight * Weight;
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        var selected = PartStructure.View.Select(PartStructure.Fields.Children.ByKey(2).Get(PartStructure.Fields.Squared));
+        var input = new Part(1, 3, new Part[] { new(2, 4, Array.Empty<Part>()) });
+        if (!Equals(selected.Read(input).Values.Single().Value, 16d)) throw new Exception("self repeat");
+        if (!ReferenceEquals(PartStructure.View, PartStructure.Children.Children.View)) throw new Exception("self definition");
+    }
+}
+"""));
+
+Run("非公開 getter・static・indexer は生成対象外", () => Execute("""
+using System;
+using System.Linq;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("members")]
+public sealed class Model
+{
+    public int Value => 42;
+    public int Hidden { private get; set; }
+    public static int Static => throw new Exception();
+    public int this[int index] => throw new Exception();
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        if (!Equals(ModelStructure.View.Read(new Model()).Values.Single().Value, 42)) throw new Exception("member discovery");
+    }
+}
+"""));
+
+Run("利用者のメンバー名と生成用型名の衝突を避ける", () => Execute("""
+using System;
+using System.Linq;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("names")]
+public sealed record Model(int View, int Fields, int Children, int FieldSet0, Child ChildSet0);
+public sealed record Child(int Value);
+public static class Probe
+{
+    public static void Run()
+    {
+        var selected = ModelStructure.View.Select(ModelStructure.Fields.FieldSet0,
+            ModelStructure.Fields.ChildSet0.Get(ModelStructure.Children.ChildSet0.Fields.Value));
+        var values = selected.Read(new Model(1, 2, 3, 4, new Child(5))).Values.Select(v => v.Value).ToArray();
+        if (values.Length != 2 || !values.Contains(4) || !values.Contains(5)) throw new Exception("name collision");
+    }
+}
+"""));
+
+Run("異なる名前空間の生成ファイル名が衝突しない", () => Execute("""
+using System;
+using System.Linq;
+using StructuralView;
+namespace GeneratedSample.A_B
+{
+    [GenerateStructureView("first")] public sealed record Model(int Value);
+}
+namespace GeneratedSample.A
+{
+    [GenerateStructureView("second")] public sealed record B_Model(int Value);
+}
+namespace GeneratedSample
+{
+    public static class Probe
+    {
+        public static void Run()
+        {
+            if (!Equals(A_B.ModelStructure.View.Read(new A_B.Model(1)).Values.Single().Value, 1) ||
+                !Equals(A.B_ModelStructure.View.Read(new A.B_Model(2)).Values.Single().Value, 2)) throw new Exception("hint collision");
+        }
+    }
+}
+"""));
+
+Run("帳票値の基底型と具象状態を単一の型付き項目として生成", () => Execute("""
+using System;
+using System.Linq;
+using StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("report-states")]
+public sealed record Model(StructureReportValue<double> Result, StructureReportValue<double>.Value Number);
+public static class Probe
+{
+    public static void Run()
+    {
+        var selected = ModelStructure.View.Select(ModelStructure.Fields.Result, ModelStructure.Fields.Number);
+        var value = new Model(new StructureReportValue<double>.Error("E1"), new(12));
+        var values = selected.Read(value).Values.ToArray();
+        if (values.Length != 2 || !values.Any(v => v.Value is StructureReportValue<double>.Error) ||
+            !values.Any(v => v.Value is StructureReportValue<double>.Value { Data: 12 })) throw new Exception("scalar states");
+        if (!selected.Compare(value, value with { Result = new StructureReportValue<double>.Text("E1") }).HasChanges)
+            throw new Exception("distinct report states");
+    }
+}
+"""));
+
+Run("Reflection の enum・Flags・BCL 表示とコレクションを維持", () =>
+{
+    var view = StructureView.From<ReflectionDisplay>("reflection-display");
+    var input = new ReflectionDisplay(12.34m, DisplayChoice.First, DisplayBits.First | DisplayBits.Second,
+        [2, 3], new() { [DisplayBits.First | DisplayBits.Second] = 7m },
+        new() { DisplayBits.First }, new int[,] { { 4, 5 } });
+    var style = new StructureStyle
+    {
+        Culture = System.Globalization.CultureInfo.GetCultureInfo("de-DE"),
+        UICulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE")
+    };
+    var rendered = view.Read(input).RenderMarkdown(style);
+    Assert(rendered.Contains("BCL amount", StringComparison.Ordinal) && rendered.Contains("12,3", StringComparison.Ordinal),
+        "Display/DisplayFormat と数値 Culture");
+    Assert(rendered.Contains("erste", StringComparison.Ordinal), "通常 enum の Culture ラベル");
+    Assert(rendered.Contains("flag-one; flag-two", StringComparison.Ordinal), "Flags キーのビットごとの表示と Culture 区切り");
+    Assert(view.Read(input with { Amount = null }).RenderMarkdown(style).Contains("empty", StringComparison.Ordinal),
+        "nullable 値の DisplayFormat");
+    var changes = view.Compare(input with { Bits = DisplayBits.First }, input).Changes;
+    Assert(changes.Any(c => c.Kind == StructureChangeKind.Added), "Flags の追加を構造で比較");
+});
+
+Run("通常の Visitor は型を保って集計", () =>
+{
+    var view = StructureView.Define<Sample>("visitor", b =>
+    {
+        b.Scalar("A", x => x.A);
+        b.Scalar("B", x => x.B);
+    });
+    var sink = new SumVisitor();
+    Assert(view.VisitValues(new(2, 3), ref sink), "全件完了");
+    Assert(sink.Total == 5 && sink.Count == 2 && sink.EnterCount == 1 && sink.LeaveCount == 1, "値・階層通知");
+    var classSink = new ClassVisitor();
+    Assert(view.VisitValues(new(4, 5), classSink) && classSink.Count == 2, "参照型の受け手");
+});
+
+Run("Visitor の早期停止後は getter を呼ばない", () =>
+{
+    var secondReads = 0;
+    var view = StructureView.Define<Sample>("early-stop", b =>
+    {
+        b.Scalar("A", x => x.A);
+        b.Scalar("B", x => { secondReads++; return x.B; });
+    });
+    var sink = new StopVisitor();
+    Assert(!view.VisitValues(new(2, 3), ref sink), "停止結果");
+    Assert(sink.Count == 1 && secondReads == 0, "停止後の評価禁止");
+});
+
+Run("Visitor の例外時にも構造体の状態を書き戻す", () =>
+{
+    var view = StructureView.Define<Sample>("throw", b => b.Scalar("A", x => x.A));
+    var sink = new ThrowVisitor();
+    try { view.VisitValues(new(2, 3), ref sink); throw new Exception("例外が必要"); }
+    catch (ArithmeticException) { }
+    Assert(sink.Count == 1, "例外時の ref 状態");
+});
+
+Run("差分 Visitor の宣言型・停止・例外時状態", () =>
+{
+    var view = StructureView.Define<Sample>("changes", b =>
+    {
+        b.Scalar("A", x => x.A);
+        b.Scalar("B", x => x.B);
+    });
+    var complete = new DifferenceVisitor();
+    Assert(view.VisitChanges(new(2, 3), new(5, 7), ref complete), "全件差分");
+    Assert(complete.Count == 2 && complete.Delta == 7, "型付き変更");
+    var stopped = new DifferenceVisitor { Stop = true };
+    Assert(!view.VisitChanges(new(2, 3), new(5, 7), ref stopped) && stopped.Count == 1, "差分停止");
+    var failed = new DifferenceVisitor { Throw = true };
+    try { view.VisitChanges(new(2, 3), new(5, 7), ref failed); throw new Exception("例外が必要"); }
+    catch (ArithmeticException) { }
+    Assert(failed.Count == 1, "差分例外時状態");
+});
+
+DiagnosticCase("重複した ID", "SVGEN003", """
+[GenerateStructureView("x")] public record Model([property: StructureId("same")] int A, [property: StructureId("same")] int B);
+""");
+DiagnosticCase("重複した要素キー", "SVGEN003", """
+[GenerateStructureView("x")] public record Model([property: StructureKey] int A, [property: StructureKey] int B);
+""");
+DiagnosticCase("nullable な要素キー", "SVGEN003", """
+[GenerateStructureView("x")] public record Model([property: StructureKey] int? A);
+""");
+DiagnosticCase("不正なラベル提供先", "SVGEN003", """
+[GenerateStructureView("x")] public record Model([property: StructureLabel(typeof(Labels), "Bad")] int A);
+public static class Labels { public static int Bad(System.Globalization.CultureInfo c) => 1; }
+""");
+DiagnosticCase("リソースの公開文字列プロパティがない", "SVGEN003", """
+using System.ComponentModel.DataAnnotations;
+[GenerateStructureView("x")] public record Model([property: Display(ResourceType = typeof(Labels), Name = "Fee")] decimal Fee);
+public static class Labels { public static int Fee => 0; }
+""");
+DiagnosticCase("生成コードから参照できないリソース型", "SVGEN003", """
+using System.ComponentModel.DataAnnotations;
+[GenerateStructureView("x")] public class Model
+{
+    private static class Labels { public static string Fee => "送料"; }
+    [Display(ResourceType = typeof(Labels), Name = nameof(Labels.Fee))]
+    public decimal Fee => 1;
+}
+""");
+DiagnosticCase("リソース名が未指定", "SVGEN003", """
+using System.ComponentModel.DataAnnotations;
+[GenerateStructureView("x")] public record Model([property: Display(ResourceType = typeof(Labels))] string Text);
+public static class Labels { }
+""");
+DiagnosticCase("単一値の複合書式が存在しない引数を参照", "SVGEN003", """
+using System.ComponentModel.DataAnnotations;
+[GenerateStructureView("x")] public record Model([property: DisplayFormat(DataFormatString = "{1:N2}")] decimal Fee);
+""");
+DiagnosticCase("グループへ単一値の書式を適用", "SVGEN003", """
+using System.ComponentModel.DataAnnotations;
+[GenerateStructureView("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] Delivery Shipping);
+public record Delivery(decimal Fee);
+""");
+DiagnosticCase("相互再帰", "SVGEN002", """
+[GenerateStructureView("x")] public record Model(Child Child);
+public record Child(Model Parent);
+""");
+DiagnosticCase("多次元配列", "SVGEN002", """
+[GenerateStructureView("x")] public record Model(double[,] Values);
+""");
+DiagnosticCase("Flags enum の暗黙な意味変更を禁止", "SVGEN002", """
+[System.Flags] public enum Bits { A = 1, B = 2 }
+[GenerateStructureView("x")] public record Model(Bits? Value);
+""");
+DiagnosticCase("ジェネリックな生成ルート", "SVGEN001", """
+[GenerateStructureView("x")] public record Model<T>(T Value);
+""");
+DiagnosticCase("生成する型名の衝突", "SVGEN001", """
+[GenerateStructureView("x")] public record Model(int Value);
+public static class ModelStructure { }
+""");
+
+Console.WriteLine($"生成・Visitor検証: {passed} 件成功、{failures.Count} 件失敗");
+foreach (var failure in failures) Console.Error.WriteLine(failure);
+return failures.Count == 0 ? 0 : 1;
+
+void Run(string name, Action test)
+{
+    try { test(); passed++; Console.WriteLine("PASS " + name); }
+    catch (Exception error) { failures.Add(name + ": " + error); Console.WriteLine("FAIL " + name); }
+}
+
+void Assert(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}
+
+(Compilation Compilation, GeneratorDriverRunResult Result) Generate(string source)
+{
+    var compilation = CSharpCompilation.Create("GeneratedProbe" + ++serial,
+        [CSharpSyntaxTree.ParseText(source, options)], references,
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+    GeneratorDriver driver = CSharpGeneratorDriver.Create([new StructureViewGenerator().AsSourceGenerator()], parseOptions: options);
+    driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out _);
+    return (updated, driver.GetRunResult());
+}
+
+void Execute(string source)
+{
+    var (compilation, result) = Generate(source);
+    var errors = result.Diagnostics.Concat(compilation.GetDiagnostics()).Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+    Assert(errors.Length == 0, string.Join("\n", errors.Select(d => d.ToString())));
+    Assert(result.GeneratedTrees.Count() > 0, "生成されたコードが必要");
+    Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("StructuralView.Engine", StringComparison.Ordinal)), "Engine 公開契約への依存禁止");
+    using var stream = new MemoryStream();
+    var emitted = compilation.Emit(stream);
+    Assert(emitted.Success, string.Join("\n", emitted.Diagnostics));
+    stream.Position = 0;
+    var assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
+    assembly.GetType("GeneratedSample.Probe", true)!.GetMethod("Run", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null);
+}
+
+void DiagnosticCase(string name, string id, string source) => Run(name, () =>
+{
+    var (_, result) = Generate("using StructuralView;\n" + source);
+    Assert(result.Diagnostics.Any(d => d.Id == id), "診断 " + id + " が必要: " + string.Join("; ", result.Diagnostics));
+    Assert(!result.GeneratedTrees.Any(), "契約違反のある部分コードを出力しない");
+});
+
+internal sealed record Sample(double A, double B);
+internal sealed record ReflectionDisplay(
+    [property: System.ComponentModel.DataAnnotations.Display(Name = "BCL amount", Order = -1),
+               System.ComponentModel.DataAnnotations.DisplayFormat(DataFormatString = "{0:F1}", NullDisplayText = "empty")] decimal? Amount,
+    DisplayChoice Choice, DisplayBits Bits, int[] Counts,
+    Dictionary<DisplayBits, decimal> Map, HashSet<DisplayBits> Set, int[,] Grid);
+internal enum DisplayChoice
+{
+    [StructureLabel(typeof(DisplayLabels), nameof(DisplayLabels.First))] First
+}
+[Flags]
+internal enum DisplayBits
+{
+    [StructureLabel("flag-one")] First = 1,
+    [System.ComponentModel.DataAnnotations.Display(Name = "flag-two")] Second = 2
+}
+internal static class DisplayLabels
+{
+    public static string First(System.Globalization.CultureInfo culture)
+        => culture.TwoLetterISOLanguageName == "de" ? "erste" : "first";
+}
+internal struct SumVisitor : IStructureValueVisitor
+{
+    internal double Total;
+    internal int Count;
+    internal int EnterCount;
+    internal int LeaveCount;
+    public bool Enter(in StructureVisitPath path, StructureGroupKind kind) { EnterCount++; return true; }
+    public bool Leave(in StructureVisitPath path, StructureGroupKind kind) { LeaveCount++; return true; }
+    public bool Value<T>(in StructureVisitPath path, T value)
+    {
+        if (typeof(T) != typeof(double)) throw new InvalidOperationException("declared type");
+        Total += Unsafe.As<T, double>(ref value); Count++; return true;
+    }
+}
+internal sealed class ClassVisitor : IStructureValueVisitor
+{
+    internal int Count;
+    public bool Value<T>(in StructureVisitPath path, T value) { Count++; return true; }
+}
+internal struct StopVisitor : IStructureValueVisitor
+{
+    internal int Count;
+    public bool Value<T>(in StructureVisitPath path, T value) { Count++; return false; }
+}
+internal struct ThrowVisitor : IStructureValueVisitor
+{
+    internal int Count;
+    public bool Value<T>(in StructureVisitPath path, T value) { Count++; throw new ArithmeticException("expected"); }
+}
+internal struct DifferenceVisitor : IStructureChangeVisitor
+{
+    internal int Count;
+    internal double Delta;
+    internal bool Stop;
+    internal bool Throw;
+    public bool Modified<T>(in StructureVisitPath path, T before, T after)
+    {
+        if (typeof(T) != typeof(double)) throw new InvalidOperationException("declared type");
+        Count++; Delta += Unsafe.As<T, double>(ref after) - Unsafe.As<T, double>(ref before);
+        if (Throw) throw new ArithmeticException("expected");
+        return !Stop;
+    }
+    public bool Structural(StructureChange change) => throw new InvalidOperationException("unexpected structural change");
+}
