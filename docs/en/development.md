@@ -54,6 +54,8 @@ The following scopes are reported independently:
 
 `artifacts/coverage-summary.json` contains exact covered/total counts, per-file results, uncovered class/method/line locations, and incomplete branch counts. `artifacts/coverage-summary.md` provides the readable summary. The original Cobertura report and TRX remain under the current test run directory. Missing or empty product measurements, unexpected assemblies, malformed branch data, and differences between detailed counts and Cobertura totals fail validation.
 
+VSTest can attach byte-identical copies of the same Cobertura report. The harness counts those copies once and records every attachment path and the content's SHA-256. Different report contents fail validation rather than being implicitly merged. When tests fail but coverage is available, the report is marked as diagnostic, the test failure remains the final outcome, and the report is rejected as a future baseline.
+
 No handwritten product files or auto-properties are excluded, and there are no additional attribute filters. Any measured generated source under `obj` appears in a separate section; it does not raise the handwritten scores. Files without reported sequence points are listed for review, including declaration-only files. Counts follow Coverlet's method/line entries, so multiple methods on a single source line remain distinct. A zero denominator is reported as `n/a`, and incomplete results never round up to 100% in the displayed summary.
 
 Coverlet's instrumentation does not count every compiler-generated instruction. In particular, [Coverlet 10.1.1 omits unreachable branches](https://github.com/coverlet-coverage/coverlet/releases/tag/v10.1.1). These tool semantics are recorded with the report. Coverage describes execution of instrumented code; it does not prove that all public contracts are correct.
@@ -64,7 +66,7 @@ The goal is 100% of measured handwritten lines and branches in each assembly. Wi
 python3 eng/validate.py --coverage-baseline path/to/reviewed-coverage-summary.json
 ```
 
-Each assembly's line and branch coverage ratio must not decrease. Comparison uses exact counts, not rounded percentages. A baseline collected with different tool versions, SDK, target framework, build configuration, or coverage settings requires review and a new measurement. The current output file cannot serve as its own baseline.
+Each assembly's line and branch coverage ratio must not decrease. Comparison uses exact counts, not rounded percentages and accepts only baselines from passing test runs. A baseline collected with different tool versions, SDK, target framework, build configuration, or coverage settings requires review and a new measurement. The current output file cannot serve as its own baseline.
 
 ## Focused mutation checks
 
@@ -83,7 +85,7 @@ The configuration limits the changed product files, uses per-test coverage, and 
 The default solution builds QuickStart and the dependency-free semantic smoke project. It does not execute performance measurements. Run the smoke checks when relevant:
 
 ```bash
-dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release
+dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release -- --smoke
 ```
 
 The separate BenchmarkDotNet project restores its own dependency and is outside the default solution and normal CI verification. Retained snapshots are measured separately and reported as JSON. See the [benchmark guide](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.md) for the operation matrix, comparers, invocation filters, and interpretation of each result.

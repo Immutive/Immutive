@@ -2,7 +2,7 @@
 
 [日本語](../ja/complexity.md)
 
-This document specifies the current implementation's asymptotic costs. The storage choices below are established by the linked source files; the bounds are derived from those algorithms. They are not benchmark measurements. No measured throughput, allocation counts, or crossover sizes are specified.
+This document specifies the current implementation's asymptotic costs. The storage choices below are established by the linked source files; the bounds are derived from those algorithms. They are not benchmark measurements. This page contains no measured throughput, allocation counts, or crossover sizes. The [benchmark guide](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.md) describes reproducible measurements and their interpretation.
 
 ## Cost model
 
@@ -66,6 +66,8 @@ For `ValueSortedArrayDictionary`, `Clone()` calls the `SortedList(IDictionary, I
 
 Bulk dictionary operations in [ValueCollectionExtensions](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) use the native persistent operation or one builder for built-in representations. Hash/frozen storage therefore avoids a full snapshot copy for every input item: expected total table work is `O(n + m)`, followed by one snapshot build. Persistent hash work is bounded by `O(m H(n + m))` plus freezing; sorted-tree work by `O(m log(n + m))` plus freezing. Sorted-array output includes its final `O((n + m) log(n + m))` construction. Collision bounds and `RemoveRange`'s input-key buffer still apply. An external `IValueDictionary` falls back to repeated single operations, so its own update cost determines the total.
 
+`ValueOrderedDictionary.AddRange` and `SetItems` make one private copy per call and then edit it: expected `O(n + m)` time and up to `O(n + m)` resulting storage. They preserve existing positions and append new keys in input order. `RemoveRange` also copies once, but each successful removal shifts later entries. With `r <= min(n, m)` removed keys, its expected bound is `O(n + m + rn)`, with `O(n)` output storage. The inherited standard interface dispatches to these concrete bulk operations. An external ordered-dictionary implementation's defaults perform repeated single operations; see [ImmutableOrderedDictionaryOperations](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ImmutableOrderedDictionaryOperations.cs). Ordered and unordered value equality remain distinct domains.
+
 ## Multimap and priority queue
 
 Both implementations are in [SpecializedCollections](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs).
@@ -83,28 +85,28 @@ The priority queue uses a sorted dictionary of FIFO queues, not a binary heap. I
 
 Builder implementations: [Builders.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/Builders.cs), [SpecializedBuilders.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedBuilders.cs).
 
-Native tree builders share a compatible immutable root when created. Edits can mutate private unfrozen nodes; paths shared with a prior snapshot must be copied. `Build()` freezes the unfrozen region in `O(u)` time, up to `O(n)` for a wholly changed tree. A subsequent build without edits can reuse the frozen root in `O(1)`, although the value-collection wrapper may be new. This is not a constant-time guarantee for every build after edits.
+Native tree builders share a compatible immutable root when created. Edits can mutate private unfrozen nodes; paths shared with a prior snapshot must be copied. `Build()` freezes the unfrozen region in `O(u + 1)` time, up to `O(n)` for a wholly changed nonempty tree. A subsequent build without edits can reuse the frozen root in `O(1)`, although the value-collection wrapper may be new. This is not a constant-time guarantee for every build after edits.
 
 | Builder / storage | Create from matching snapshot | Mutable operations | `Build()` |
 | --- | --- | --- | --- |
-| `ValueListBuilder`, `Persistent` | `O(1)` from `ValueList` | Index and single edits `O(log n)`; value search `O(n)` | Native freeze `O(u)` |
+| `ValueListBuilder`, `Persistent` | `O(1)` from `ValueList` | Index and single edits `O(log n)`; value search `O(n)` | Native freeze `O(u + 1)` |
 | `ValueListBuilder`, `Array` | `O(n)` copy | Index/set `O(1)`; append amortized `O(1)`; middle insert/remove `O(n)` | `O(n)` copy on every build |
-| `ValueSetBuilder`, `PersistentHash` | `O(1)` with identical comparer | `H(n)` membership/add/remove | Native freeze `O(u)` |
-| `ValueSetBuilder`, `Sorted` | `O(1)` with matching policies | `O(log n)` membership/add/remove | Native freeze `O(u)` |
+| `ValueSetBuilder`, `PersistentHash` | `O(1)` with identical comparer | `H(n)` membership/add/remove | Native freeze `O(u + 1)` |
+| `ValueSetBuilder`, `Sorted` | `O(1)` with matching policies | `O(log n)` membership/add/remove | Native freeze `O(u + 1)` |
 | `ValueSetBuilder`, `Hash` / `Frozen` | Expected `O(n)` materialization | Expected `O(1)` membership/add/remove; growth or collisions can be linear | Hash copy or frozen rebuild; expected `O(n)` every time |
-| `ValueDictionaryBuilder`, `PersistentHash` / `Sorted` | `O(1)` with matching storage and policies | `H(n)` / `O(log n)` key operations | Native freeze `O(u)` |
+| `ValueDictionaryBuilder`, `PersistentHash` / `Sorted` | `O(1)` with matching storage and policies | `H(n)` / `O(log n)` key operations | Native freeze `O(u + 1)` |
 | `ValueDictionaryBuilder`, `Hash` / `Frozen` | Expected `O(n)` copy/materialization | Expected `O(1)` key operations; growth or collisions can be linear | Hash copy or frozen rebuild; expected `O(n)` every time |
 | `ValueDictionaryBuilder`, `SortedArray` | `O(n log n)` from a sorted-array snapshot | Uses a mutable sorted-tree builder: `O(log n)` key operations | Expected `O(n log n)` full construction; hash deduplication collision bound `O(n²)` |
 | `ValueOrderedDictionaryBuilder` | Expected `O(n)` | Key lookup/add/set expected `O(1)`; middle insert/remove `O(n)` | Expected `O(n)` full construction |
 | `ValueStackBuilder` | `O(n)` buffer/reversal | Peek/pop `O(1)`; push amortized `O(1)`, growth `O(n)` | **`O(n)`**: copies to a temporary array and creates persistent stack nodes |
 | `ValueQueueBuilder` | `O(n)` copy | Peek/dequeue `O(1)`; enqueue amortized `O(1)`, growth `O(n)` | `O(n)` persistent queue construction |
-| `ValueDequeBuilder` | `O(1)` from `ValueDeque` | End insert/remove `O(log n)` | Native freeze `O(u)` |
+| `ValueDequeBuilder` | `O(1)` from `ValueDeque` | End insert/remove `O(log n)` | Native freeze `O(u + 1)` |
 | `ValueMultiMapBuilder` | `O(1)` from `ValueMultiMap` | First touch of a group adds outer lookup; inner operations use `H(g)`; tracks edited groups | Freezes edited groups and updates the outer tree; see below |
 | `ValuePriorityQueueBuilder` | `O(1)` from `ValuePriorityQueue` | Outer operations `O(log(b + 1))`; FIFO dequeue may reverse `q` nodes | Freezes outer-tree nodes; existing FIFO snapshots are reused |
 
 Creating a builder from another representation or different comparer may enumerate and rebuild the source. Hash/frozen/ordered builder rows have the same hash-collision qualifications as their constructors. Mutable buffer capacity can outlive removed items. Snapshot `Build()` does not invalidate the builder, and later edits preserve all previous snapshots.
 
-For `ValueMultiMapBuilder`, let `d` be the edited groups. A build includes inner freezing, roughly `d` outer-tree updates, and outer freezing. Replacing an existing group can also invoke value-set equality when the old and new groups have equal counts. Thus the cost is `O(u + d H(n + d))` **plus those group equality costs**, not simply `O(d)` or the number of added pairs. Empty groups touched by unsuccessful removals can also remain in the edit table until the next build.
+For `ValueMultiMapBuilder`, let `d` be the edited groups. A build includes inner freezing, roughly `d` outer-tree updates, and outer freezing. Replacing an existing group can also invoke value-set equality when the old and new groups have equal counts. Thus the cost is `O(1 + u + d H(n + d))` **plus those group equality costs**, not simply `O(d)` or the number of added pairs. Empty groups touched by unsuccessful removals can also remain in the edit table until the next build.
 
 ## Standard interfaces and list fallbacks
 
@@ -113,7 +115,7 @@ The standard bridges are in [Interfaces.cs](https://github.com/Immutive/ValueCol
 | API | Current algorithm and cost |
 | --- | --- |
 | Standard set `TryGetValue` | Scans stored elements to return the actual representative: `O(n)`, including hash/frozen sets |
-| Standard dictionary `TryGetKey` | Scans keys to return the actual representative: `O(n)`, including hash/frozen dictionaries |
+| Standard dictionary `TryGetKey` | Scans keys to return the actual representative: `O(n)`, including hash/frozen and insertion-ordered dictionaries |
 | Value-sequence `Contains` and one-argument value-list `IndexOf` | Linear search with stored `ElementComparer`: `O(n)` |
 | Standard list `IndexOf` / `LastIndexOf` with range/comparer | Traverses from the beginning through the requested range; worst `O(n)`, not guaranteed `O(count)` for a small range near the end |
 | Standard list `Remove(value, comparer)` / `Replace` | Linear search plus one representation-specific remove/set |
@@ -144,6 +146,19 @@ Comparer reference identity and semantic domain checks take constant time. Count
 The first instance `GetHashCode()` is `O(n)` for ordinary collections, `O(n + p)` for a multimap, and `O(n + b)` for a priority queue. It enumerates contents; a multimap can reuse hashes already cached on its nested sets. The completed hash is cached per snapshot, making later calls `O(1)`. Concurrent first calls may duplicate computation. Hashing can initialize queue reversal caches, so a first hash is not universally allocation-free. A new snapshot is not promised an incrementally updated hash.
 
 The public `ValueEquality.*Hash` helpers recompute their result on every call. A cached hash does not turn general equality into a constant-time operation. Hashes are process-local and require stable element/comparer behavior; they are not persistent identifiers.
+
+## Choosing what to measure
+
+The following are deductions from the cost model, not measured rankings or size thresholds.
+
+| Workload | Useful comparison |
+| --- | --- |
+| Construct once, then mostly read | Compare direct construction with input-initialized builders, and compare array/hash/frozen lookup plus steady-state storage. Frozen's read-oriented layout does not remove its construction cost. |
+| Many edits, one resulting snapshot | Compare a builder with repeated immutable updates, including builder creation and the final build. A copied-table builder can avoid one whole-table copy per edit; a direct constructor can still be cheaper for already-available input. |
+| Frequent snapshots or retained earlier versions | Compare persistent trees with copied arrays/tables and measure the versions that remain reachable. Freezing after every edit still requires copying paths shared with earlier tree snapshots. |
+| Repeated equality or dictionary-key use of a collection | Measure independent equal snapshots and actual first/cached instance hashes separately. Cached hashing does not cache general equality. |
+
+For `k` retained, changed snapshots of approximately fixed positive size `n`, a persistent tree with path copying can use `O(n + k log n)` collection storage, while full array/table copies can require `O(kn)` under the capacity assumptions above. These describe reachable storage, not all bytes allocated during the edits or peak working memory. Element-owned objects are still shared references unless the application replaces them. The [retention experiment](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.md#first-use-and-memory) reports managed-heap estimates separately from BenchmarkDotNet's per-operation allocation counts.
 
 ## BCL evidence
 

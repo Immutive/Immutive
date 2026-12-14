@@ -5,5 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

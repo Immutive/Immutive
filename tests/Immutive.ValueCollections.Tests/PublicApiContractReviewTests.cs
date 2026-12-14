@@ -156,6 +156,50 @@ public sealed class PublicApiContractReviewTests
     }
 
     [Fact]
+    public void Priority_buckets_retain_the_first_representative_across_construction_and_updates()
+    {
+        var policy = StringComparer.OrdinalIgnoreCase;
+        string firstPriority = new('A', 1);
+        string equivalentPriority = new('a', 1);
+        string otherPriority = new('B', 1);
+        (int Element, string Priority)[] entries =
+            [(1, firstPriority), (2, equivalentPriority), (3, otherPriority)];
+        var constructed = new ValuePriorityQueue<int, string>(entries, policy, policy);
+        var updated = new ValuePriorityQueue<int, string>([], policy, policy);
+        var builder = new ValuePriorityQueueBuilder<int, string>(policy, policy);
+        foreach (var (element, priority) in entries)
+        {
+            updated = updated.Enqueue(element, priority);
+            builder.Enqueue(element, priority);
+        }
+        var built = builder.Build();
+        var bulk = new ValuePriorityQueue<int, string>([(1, firstPriority)], policy, policy)
+            .EnqueueRange([(2, equivalentPriority), (3, otherPriority)]);
+        IValuePriorityQueue<int, string>[] snapshots = [constructed, updated, built, bulk];
+        (int Element, string Priority)[] expected =
+            [(1, firstPriority), (2, firstPriority), (3, otherPriority)];
+
+        foreach (var snapshot in snapshots)
+        {
+            Assert.Equal(expected, snapshot.ToArray());
+            Assert.Same(firstPriority, snapshot.Peek().Priority);
+            var afterFirst = snapshot.Dequeue();
+            Assert.Same(firstPriority, afterFirst.Peek().Priority);
+            var recreated = afterFirst.Dequeue().Enqueue(4, equivalentPriority);
+            Assert.Equal(4, recreated.Peek().Element);
+            Assert.Same(equivalentPriority, recreated.Peek().Priority);
+            Assert.Equal(expected, snapshot.ToArray());
+        }
+
+        Assert.Same(firstPriority, builder.Dequeue().Priority);
+        Assert.Same(firstPriority, builder.Build().Peek().Priority);
+        Assert.Same(firstPriority, builder.Dequeue().Priority);
+        builder.Enqueue(4, equivalentPriority);
+        Assert.Same(equivalentPriority, builder.Build().Peek().Priority);
+        Assert.Equal(expected, built.ToArray());
+    }
+
+    [Fact]
     public void Snapshot_enumeration_is_consistent_through_generic_and_nongeneric_views()
     {
         int[] values = [2, 1, 3];

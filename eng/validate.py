@@ -17,7 +17,7 @@ from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 import zipfile
 
-from coverage_summary import compare_baseline, configuration as coverage_configuration, display, read_report, write_summary
+from coverage_summary import compare_baseline, configuration as coverage_configuration, display, read_report, select_report, write_summary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,9 +105,9 @@ def check_repository() -> str:
     return version
 
 
-def run(*args: str, capture: bool = False):
+def run(*args: str, capture: bool = False, allow_failure: bool = False):
     print("+ " + shlex.join(str(arg) for arg in args), flush=True)
-    return subprocess.run(args, cwd=ROOT, text=True, check=not capture,
+    return subprocess.run(args, cwd=ROOT, text=True, check=not capture and not allow_failure,
                           stdout=subprocess.PIPE if capture else None,
                           stderr=subprocess.STDOUT if capture else None)
 
@@ -228,7 +228,22 @@ def check_consumer(version: str) -> None:
         ET.SubElement(sources, "add", key="local", value=str(ARTIFACTS))
         ET.ElementTree(configuration).write(config, encoding="utf-8", xml_declaration=True)
         program = work / "Program.cs"
-        program.write_text((ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8"), encoding="utf-8")
+        packed_contracts = """
+System.Collections.Immutable.IImmutableDictionary<int, string> ordered =
+    new ValueOrderedDictionary<int, string>([new(2, "two"), new(1, "one")]);
+var orderedUpdate = ordered.SetItems([new(2, "updated"), new(3, "three")])
+    .AddRange([new(4, "four")]);
+if (orderedUpdate is not IValueOrderedDictionary<int, string> orderedValues ||
+    !orderedValues.Keys.SequenceEqual([2, 1, 3, 4]) || ordered[2] != "two")
+    throw new InvalidOperationException("Packed ordered dictionary contract failed.");
+ValueDeque<int> deque = new ValueDequeBuilder<int>().Build();
+ValueMultiMap<int, string> map = new ValueMultiMapBuilder<int, string>().Build();
+ValuePriorityQueue<string, int> queue = new ValuePriorityQueueBuilder<string, int>().Build();
+if (deque.Count != 0 || map.PairCount != 0 || queue.Count != 0)
+    throw new InvalidOperationException("Packed concrete builder return contract failed.");
+"""
+        program.write_text((ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8") +
+                           "\n" + packed_contracts, encoding="utf-8")
         restore(project, config, work / "packages")
         build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false", "-warnaserror"]
         run(*build)
@@ -308,37 +323,59 @@ def main() -> int:
                         "--collect", "XPlat Code Coverage", "--settings", str(ROOT / "eng/coverage.runsettings")]
                 test_result = results / "tests.trx"
                 report["coverage"] = {"status": "requested", "results_directory": str(results.relative_to(ROOT))}
-                run(*test)
+                test_run = run(*test, allow_failure=True)
                 require(test_result.is_file(), "The test run produced no TRX result.")
                 counters = ET.parse(test_result).getroot().find(".//{*}Counters")
                 require(counters is not None and int(counters.get("executed", "0")) > 0,
                         "The test run executed no tests.")
                 report["tests"] = dict(counters.attrib)
                 report["test_results"] = str(test_result.relative_to(ROOT))
-                report["steps"].append(phase)
+                test_passed = test_run.returncode == 0 and not any(
+                    int(counters.get(key, "0")) for key in ("failed", "error", "timeout", "aborted", "notRunnable"))
+                if test_passed:
+                    report["steps"].append(phase)
                 phase = "coverage"
-                coverage_files = list(results.rglob("coverage.cobertura.xml"))
-                require(len(coverage_files) == 1, f"Expected one fresh Cobertura report for the test project; found {len(coverage_files)}.")
-                coverage = read_report(coverage_files[0], ROOT, measurement)
-                coverage["commit"] = report["commit"]
-                coverage["working_tree_dirty"] = report["working_tree_dirty"]
-                coverage["reports"] = [str(coverage_files[0].relative_to(ROOT))]
-                regressions = compare_baseline(coverage, previous) if previous is not None else []
-                coverage["regression_gate"] = {
-                    "status": "failed" if regressions else "passed" if previous is not None else "not configured (measurement only)",
-                    "baseline": str(coverage_baseline) if coverage_baseline else None, "regressions": regressions,
-                }
-                write_summary(coverage, ARTIFACTS)
-                report["coverage"] = {
-                    "status": "measured", "summary": "artifacts/coverage-summary.json", "details": "artifacts/coverage-summary.md",
-                    "components": {name: {kind: component[kind] for kind in ("handwritten", "generated")}
-                                   for name, component in coverage["components"].items()},
-                    "regression_gate": coverage["regression_gate"],
-                }
+                try:
+                    coverage_files = sorted(results.rglob("coverage.cobertura.xml"))
+                    selected, report_hash = select_report(coverage_files)
+                    coverage = read_report(selected, ROOT, measurement)
+                    coverage["status"] = "measured" if test_passed else "diagnostic_failed_test_run"
+                    coverage["test_run"] = {"status": "passed" if test_passed else "failed", "exit_code": test_run.returncode,
+                                            "counters": report["tests"]}
+                    coverage["commit"] = report["commit"]
+                    coverage["working_tree_dirty"] = report["working_tree_dirty"]
+                    coverage["reports"] = [str(path.relative_to(ROOT)) for path in coverage_files]
+                    coverage["report_sha256"] = report_hash
+                    regressions = compare_baseline(coverage, previous) if previous is not None and test_passed else []
+                    gate_status = "failed" if regressions else "passed" if previous is not None else "not configured (measurement only)"
+                    coverage["regression_gate"] = {
+                        "status": gate_status if test_passed else "not evaluated (tests failed)",
+                        "baseline": str(coverage_baseline) if coverage_baseline else None, "regressions": regressions,
+                    }
+                    write_summary(coverage, ARTIFACTS)
+                    report["coverage"] = {
+                        "status": coverage["status"], "summary": "artifacts/coverage-summary.json", "details": "artifacts/coverage-summary.md",
+                        "components": {name: {kind: component[kind] for kind in ("handwritten", "generated")}
+                                       for name, component in coverage["components"].items()},
+                        "regression_gate": coverage["regression_gate"],
+                    }
+                except (ValueError, OSError, ET.ParseError) as error:
+                    report["coverage"] = {"status": "not measured", "error": str(error)}
+                    if not test_passed:
+                        print(f"Coverage diagnostics unavailable after test failure: {error}", file=sys.stderr, flush=True)
+                        phase = "test"
+                        test_run.check_returncode()
+                        require(False, "TRX contains test failures; coverage diagnostics are also unavailable.")
+                    raise
                 for name, component in coverage["components"].items():
                     values = component["handwritten"]
                     print(f"Coverage {name}: lines {display(values['lines'])}; branches {display(values['branches'])}.", flush=True)
                 print("Uncovered locations and measurement conditions: artifacts/coverage-summary.md and .json.", flush=True)
+                if not test_passed:
+                    phase = "test"
+                    print("Coverage is diagnostic only because the test run failed; it cannot be a baseline.", file=sys.stderr, flush=True)
+                    test_run.check_returncode()
+                    require(False, "TRX contains test failures despite a zero test process exit code.")
                 require(not regressions, "Coverage regressed: " + "; ".join(regressions))
                 report["steps"].append(phase)
                 phase = "pack"

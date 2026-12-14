@@ -207,7 +207,7 @@ public sealed class ValueMultiMap<TKey,TValue> : IValueMultiMap<TKey,TValue>, IE
 }
 
 /// <summary>Priority and FIFO tie order are part of value identity; lower priorities dequeue first.</summary>
-/// <remarks>Enumeration follows dequeue order. Equivalent priorities use one representative priority and preserve enqueue order within their bucket.</remarks>
+/// <remarks>Enumeration follows dequeue order. Equivalent priorities retain the first priority as their representative until the bucket becomes empty, preserving enqueue order within the bucket.</remarks>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(SpecializedFactories), nameof(SpecializedFactories.CreateIPriorityQueue))]
 public interface IValuePriorityQueue<TElement,TPriority> : IValueCollection<(TElement Element,TPriority Priority)>,
     IEquatable<IValuePriorityQueue<TElement,TPriority>> where TPriority:notnull
@@ -222,7 +222,7 @@ public interface IValuePriorityQueue<TElement,TPriority> : IValueCollection<(TEl
     bool IsEmpty {get;}
     /// <summary>Returns the next element without removing it; throws when empty.</summary>
     (TElement Element,TPriority Priority) Peek();
-    /// <summary>Returns a queue with the element enqueued; equivalent priorities preserve FIFO order when applicable.</summary>
+    /// <summary>Enqueues the element, preserving FIFO order and the representative priority of any existing equivalent-priority bucket.</summary>
     IValuePriorityQueue<TElement,TPriority> Enqueue(TElement element,TPriority priority);
     /// <summary>Returns a queue with the next entry removed; throws if empty.</summary>
     IValuePriorityQueue<TElement,TPriority> Dequeue();
@@ -296,10 +296,14 @@ public sealed class ValuePriorityQueue<TElement,TPriority> : IValuePriorityQueue
     private KeyValuePair<TPriority,ValueQueue<TElement>> First()=>IsEmpty?throw new InvalidOperationException("Empty priority queue."):buckets.First();
     /// <summary>Returns the next element without removing it; throws when empty.</summary>
     public (TElement Element,TPriority Priority) Peek(){var pair=First();return(pair.Value.Peek(),pair.Key);}
-    /// <summary>Returns a queue with the element enqueued; equivalent priorities preserve FIFO order when applicable.</summary>
+    /// <summary>Enqueues the element, preserving FIFO order and the representative priority of any existing equivalent-priority bucket.</summary>
     public ValuePriorityQueue<TElement,TPriority> Enqueue(TElement element,TPriority priority)
     {
-        if(buckets.TryGetKey(priority,out var actual))Sorting<TPriority>.RequireSame(priority,actual,PriorityComparer);
+        if(buckets.TryGetKey(priority,out var actual))
+        {
+            Sorting<TPriority>.RequireSame(priority,actual,PriorityComparer);
+            priority=actual;
+        }
         var queue=buckets.TryGetValue(priority,out var q)?q:new ValueQueue<TElement>(Array.Empty<TElement>(),ElementComparer);
         return new(buckets.SetItem(priority,queue.Enqueue(element)),checked(Count+1),PriorityComparer,ElementComparer);
     }

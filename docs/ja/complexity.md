@@ -2,7 +2,7 @@
 
 [English](../en/complexity.md)
 
-この文書は、現在の実装の漸近的なコストを定義します。格納方式はリンク先のソースコードで確認できる事実で、計算量はそのアルゴリズムから導出したものです。ベンチマークの実測値ではありません。スループット、割り当てバイト数、実装間の性能が逆転する要素数は規定していません。
+この文書は、現在の実装の漸近的なコストを定義します。格納方式はリンク先のソースコードで確認できる事実で、計算量はそのアルゴリズムから導出したものです。ベンチマークの実測値ではありません。このページでは、スループット、割り当てバイト数、実装間の性能が逆転する要素数を規定していません。実測方法と結果の解釈は[ベンチマークガイド](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.ja.md)を参照してください。
 
 ## 計算モデル
 
@@ -66,6 +66,8 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 [ValueCollectionExtensions](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) の辞書一括操作は、組み込み実装に対してネイティブの永続操作または 1 つの Builder を使います。Hash/Frozen は各入力ごとのスナップショット全体コピーを避け、期待 `O(n + m)` のテーブル処理後に 1 回構築します。永続ハッシュは `O(m H(n + m))` に凍結処理を加えた上界、ソート済み木は `O(m log(n + m))` に凍結処理を加えた上界です。SortedArray 出力には最後の `O((n + m) log(n + m))` の構築が加わります。ハッシュ衝突時の条件と、`RemoveRange` の入力キー用バッファも適用されます。外部の `IValueDictionary` 実装には単一操作を反復するため、その更新コストに依存します。
 
+`ValueOrderedDictionary.AddRange` と `SetItems` は、呼び出しごとに 1 回コピーしてから編集します。期待時間は `O(n + m)`、結果の格納領域は最大 `O(n + m)` です。既存キーの位置を保ち、新規キーを入力順で末尾に追加します。`RemoveRange` もコピーは 1 回ですが、削除に成功するたびに後続エントリを移動します。実際に削除したキーを `r <= min(n, m)` 件とすると、期待時間の上界は `O(n + m + rn)`、出力領域は `O(n)` です。継承した標準インターフェースも、組み込み型ではこれらの一括操作を呼びます。外部の OrderedDictionary 実装の既定動作は単一操作の反復です。[ImmutableOrderedDictionaryOperations](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ImmutableOrderedDictionaryOperations.cs)を参照してください。挿入順付きと順序を持たない辞書の値等価性は別のドメインです。
+
 ## MultiMap と PriorityQueue
 
 どちらも [SpecializedCollections](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs) に実装しています。
@@ -83,28 +85,28 @@ PriorityQueue の内部構造は、優先度をキーにしたソート済み辞
 
 実装: [Builders.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/Builders.cs)、[SpecializedBuilders.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedBuilders.cs)。
 
-ネイティブの木構造 Builder は、互換の不変ルートから作成するときにそのルートを共有します。未凍結の専有ノードは直接編集でき、過去のスナップショットと共有する経路はコピーします。`Build()` は未凍結領域を `O(u)` 時間で確定し、木全体が変更済みなら最大 `O(n)` です。その後、編集せずに再度 Build すると凍結済みルートを `O(1)` で再利用できますが、ValueCollection のラッパーは新規になる場合があります。編集後のすべての Build が定数時間という意味ではありません。
+ネイティブの木構造 Builder は、互換の不変ルートから作成するときにそのルートを共有します。未凍結の専有ノードは直接編集でき、過去のスナップショットと共有する経路はコピーします。`Build()` は未凍結領域を `O(u + 1)` 時間で確定し、空でない木全体が変更済みなら最大 `O(n)` です。その後、編集せずに再度 Build すると凍結済みルートを `O(1)` で再利用できますが、ValueCollection のラッパーは新規になる場合があります。編集後のすべての Build が定数時間という意味ではありません。
 
 | Builder・格納方式 | 同じ形式のスナップショットからの作成 | 可変操作 | `Build()` |
 | --- | --- | --- | --- |
-| `ValueListBuilder` / `Persistent` | `ValueList` から `O(1)` | インデックス・単一編集 `O(log n)`、値検索 `O(n)` | ネイティブ凍結 `O(u)` |
+| `ValueListBuilder` / `Persistent` | `ValueList` から `O(1)` | インデックス・単一編集 `O(log n)`、値検索 `O(n)` | ネイティブ凍結 `O(u + 1)` |
 | `ValueListBuilder` / `Array` | コピー `O(n)` | インデックス・置換 `O(1)`、末尾追加は償却 `O(1)`、途中挿入・削除 `O(n)` | 毎回コピー `O(n)` |
-| `ValueSetBuilder` / `PersistentHash` | Comparer が同一なら `O(1)` | 検索・追加・削除 `H(n)` | ネイティブ凍結 `O(u)` |
-| `ValueSetBuilder` / `Sorted` | 方針が一致すれば `O(1)` | 検索・追加・削除 `O(log n)` | ネイティブ凍結 `O(u)` |
+| `ValueSetBuilder` / `PersistentHash` | Comparer が同一なら `O(1)` | 検索・追加・削除 `H(n)` | ネイティブ凍結 `O(u + 1)` |
+| `ValueSetBuilder` / `Sorted` | 方針が一致すれば `O(1)` | 検索・追加・削除 `O(log n)` | ネイティブ凍結 `O(u + 1)` |
 | `ValueSetBuilder` / `Hash`・`Frozen` | 期待 `O(n)` | 検索・追加・削除は期待 `O(1)`。拡張・衝突で線形になる場合あり | ハッシュコピーまたは Frozen 再構築。毎回期待 `O(n)` |
-| `ValueDictionaryBuilder` / `PersistentHash`・`Sorted` | 形式・方針が一致すれば `O(1)` | キー操作 `H(n)` / `O(log n)` | ネイティブ凍結 `O(u)` |
+| `ValueDictionaryBuilder` / `PersistentHash`・`Sorted` | 形式・方針が一致すれば `O(1)` | キー操作 `H(n)` / `O(log n)` | ネイティブ凍結 `O(u + 1)` |
 | `ValueDictionaryBuilder` / `Hash`・`Frozen` | コピー・構築で期待 `O(n)` | キー操作は期待 `O(1)`。拡張・衝突で線形になる場合あり | ハッシュコピーまたは Frozen 再構築。毎回期待 `O(n)` |
 | `ValueDictionaryBuilder` / `SortedArray` | SortedArray から `O(n log n)` | 編集用にはソート済み木を使用。キー操作 `O(log n)` | 全体構築で期待 `O(n log n)`。重複排除の衝突時上界 `O(n²)` |
 | `ValueOrderedDictionaryBuilder` | 期待 `O(n)` | キー検索・追加・置換は期待 `O(1)`。途中挿入・削除 `O(n)` | 全体構築で期待 `O(n)` |
 | `ValueStackBuilder` | バッファ・反転処理 `O(n)` | Peek・Pop `O(1)`。Push は償却 `O(1)`、容量拡張時 `O(n)` | **`O(n)`**。一時配列にコピーし、永続 Stack のノードを構築 |
 | `ValueQueueBuilder` | コピー `O(n)` | Peek・Dequeue `O(1)`。Enqueue は償却 `O(1)`、容量拡張時 `O(n)` | 永続 Queue の構築 `O(n)` |
-| `ValueDequeBuilder` | `ValueDeque` から `O(1)` | 両端への挿入・削除 `O(log n)` | ネイティブ凍結 `O(u)` |
+| `ValueDequeBuilder` | `ValueDeque` から `O(1)` | 両端への挿入・削除 `O(log n)` | ネイティブ凍結 `O(u + 1)` |
 | `ValueMultiMapBuilder` | `ValueMultiMap` から `O(1)` | グループの初回編集は外側の検索を追加。内側操作 `H(g)`。編集グループを記録 | 編集グループを凍結して外側を更新。下記参照 |
 | `ValuePriorityQueueBuilder` | `ValuePriorityQueue` から `O(1)` | 外側操作 `O(log(b + 1))`。FIFO の Dequeue は `q` ノード反転の場合あり | 外側の木を凍結。既存 FIFO スナップショットは再利用 |
 
 別の形式・Comparer から Builder を作る場合は、入力の列挙と再構築が必要になることがあります。Hash/Frozen/Ordered の行には、各コンストラクターと同じハッシュ衝突時の条件が適用されます。可変バッファは削除後も容量を保持できます。Build は Builder を無効にせず、後続の編集も以前のスナップショットを変更しません。
 
-`ValueMultiMapBuilder` の Build は、編集した `d` グループの内側の凍結、約 `d` 回の外側更新、外側の凍結を含みます。旧グループと新グループの要素数が同じ場合には、置換時に値集合の等価比較も呼ぶ場合があります。したがって `O(u + d H(n + d))` **にそのグループ等価比較のコストを加えた評価**になり、単純な `O(d)` や追加ペア数だけでは評価できません。存在しない値の削除で作成した空グループも、次の Build までは編集テーブルに残る場合があります。
+`ValueMultiMapBuilder` の Build は、編集した `d` グループの内側の凍結、約 `d` 回の外側更新、外側の凍結を含みます。旧グループと新グループの要素数が同じ場合には、置換時に値集合の等価比較も呼ぶ場合があります。したがって `O(1 + u + d H(n + d))` **にそのグループ等価比較のコストを加えた評価**になり、単純な `O(d)` や追加ペア数だけでは評価できません。存在しない値の削除で作成した空グループも、次の Build までは編集テーブルに残る場合があります。
 
 ## 標準インターフェースと List の共通実装
 
@@ -113,7 +115,7 @@ PriorityQueue の内部構造は、優先度をキーにしたソート済み辞
 | API | 現在のアルゴリズムと計算量 |
 | --- | --- |
 | 標準 Set の `TryGetValue` | 保存された代表要素を返すため線形走査。Hash/Frozen を含め `O(n)` |
-| 標準 Dictionary の `TryGetKey` | 保存された代表キーを返すため線形走査。Hash/Frozen を含め `O(n)` |
+| 標準 Dictionary の `TryGetKey` | 保存された代表キーを返すため線形走査。Hash/Frozen・挿入順付き Dictionary を含め `O(n)` |
 | ValueSequence の `Contains`、ValueList の 1 引数 `IndexOf` | 保存した `ElementComparer` で線形検索。`O(n)` |
 | 範囲・Comparer 指定の標準 List `IndexOf` / `LastIndexOf` | 先頭から対象範囲まで列挙。最悪 `O(n)`。末尾付近の狭い範囲でも `O(count)` とは限らない |
 | 標準 List `Remove(value, comparer)` / `Replace` | 線形検索と、格納方式に応じた 1 回の削除・置換 |
@@ -144,6 +146,19 @@ Comparer の参照同一性と意味上のコレクション種別は定数時�
 インスタンスの最初の `GetHashCode()` は、通常のコレクションで `O(n)`、MultiMap で `O(n + p)`、PriorityQueue で `O(n + b)` です。内容を列挙し、MultiMap は内側の集合で計算済みのハッシュを再利用できます。計算完了後はスナップショットごとにキャッシュし、後続呼び出しは `O(1)` です。複数スレッドによる初回呼び出しでは計算が重複する場合があります。Queue の反転キャッシュを初期化する場合もあるため、初回ハッシュが常に割り当てなしとは限りません。新しいスナップショットのハッシュを差分更新する保証はありません。
 
 公開ヘルパー `ValueEquality.*Hash` は呼び出しごとに再計算します。ハッシュのキャッシュによって、一般の等価比較が定数時間になるわけではありません。ハッシュはプロセス内の値であり、要素・Comparer の安定した動作を必要とします。永続識別子には使用できません。
+
+## 測定対象の選び方
+
+以下は計算モデルから導いた判断材料であり、実測による順位や要素数のしきい値ではありません。
+
+| 利用パターン | 有用な比較 |
+| --- | --- |
+| 1 回構築し、主に参照する | 直接構築と入力付き Builder、Array・Hash・Frozen の検索と定常時の格納量を比較します。Frozen の参照向けの構造にも構築コストがあります。 |
+| 多数の編集後に 1 つのスナップショットを作る | Builder の作成・編集・Build 全体と単一更新反復を比較します。コピー型テーブルの Builder は編集ごとの全体コピーを省けますが、入力が既にある場合は直接構築のほうが低コストの場合もあります。 |
+| 頻繁にスナップショットを作る、過去の版を保持する | 永続木と配列・テーブルのコピーを比較し、実際に参照を保持する版のメモリを測ります。毎回 Build する場合は、木でも過去の版と共有する編集経路をコピーします。 |
+| 等価比較を繰り返す、コレクションを辞書キーにする | 独立した等しいスナップショットの比較と、実際の初回／キャッシュ済みインスタンスハッシュを分けて測ります。ハッシュのキャッシュは一般の等価比較をキャッシュしません。 |
+
+おおむね一定の正の要素数 `n` で、内容の変わった `k` 個のスナップショットを保持するとします。経路コピーを行う永続木の格納量は `O(n + k log n)` に抑えられますが、配列・テーブルを全体コピーする形式では、前述の容量条件のもとで `O(kn)` を要する場合があります。これは到達可能な格納領域であり、編集中の総割り当て量やピークメモリではありません。要素自身のオブジェクトは、アプリケーションで置き換えない限り参照を共有します。[保持メモリの測定](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.ja.md#初回処理とメモリ)では、マネージドヒープの推定値と BenchmarkDotNet の操作当たり割り当て量を分けて報告します。
 
 ## 委譲先 BCL の根拠
 

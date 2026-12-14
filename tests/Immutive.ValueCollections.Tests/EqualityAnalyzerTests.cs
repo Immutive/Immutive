@@ -70,6 +70,7 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M<T, U, V>(T a, T b) where T : class, U where U : V where V : IValueSet<int> => a != b;")]
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b, bool choose) => (object)(choose ? a : b) == (object)b;")]
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (System.Collections.Immutable.IImmutableList<int>)a == (System.Collections.Immutable.IImmutableList<int>)b;")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (((a))) == ((b));")]
     public async Task Known_collection_through_constraint_chain_or_standard_interface_cast_is_reported(string method)
         => Assert.Equal("VC001", Assert.Single(await Analyze("static class C { " + method + " }")).Id);
 
@@ -77,6 +78,8 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M<T>(T a) where T : class, IValueList<int> => a == default(T);")]
     [InlineData("static bool M(IValueList<int> a) => (object)a == default(object);")]
     [InlineData("static bool M(dynamic a, dynamic b) => a == b;")]
+    [InlineData("static bool M(int? a, int? b) => a == b;")]
+    [InlineData("static bool M(IValueList<int>? a) => ((a)) == (((null)));")]
     [InlineData("static bool M(System.Collections.Immutable.IImmutableList<int> a, System.Collections.Immutable.IImmutableList<int> b) => a == b;")]
     public async Task Null_dynamic_and_unknown_standard_collection_comparisons_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));

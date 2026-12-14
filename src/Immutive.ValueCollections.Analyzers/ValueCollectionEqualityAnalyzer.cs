@@ -73,11 +73,6 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
                 operand = conversion.Operand;
                 continue;
             }
-            if (operand is IParenthesizedOperation parenthesized)
-            {
-                operand = parenthesized.Operand;
-                continue;
-            }
             return false;
         }
     }
@@ -122,11 +117,6 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
                 (conversion.Conversion.IsIdentity || conversion.Conversion.IsReference || conversion.IsImplicit))
             {
                 operand = conversion.Operand;
-                continue;
-            }
-            if (operand is IParenthesizedOperation parenthesized)
-            {
-                operand = parenthesized.Operand;
                 continue;
             }
             return false;

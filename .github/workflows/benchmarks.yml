@@ -1,0 +1,58 @@
+name: Benchmarks
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'benchmarks/**'
+      - 'Directory.Build.*'
+      - 'global.json'
+      - '.github/workflows/benchmarks.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Focused workload family
+        type: choice
+        options: [core, construction, read, update, equality, first-use, specialized]
+        default: core
+      job:
+        description: ShortRun observation or adaptive default measurement
+        type: choice
+        options: [short, default]
+        default: short
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || 25 }}
+    env:
+      BENCHMARK_PROFILE: ${{ inputs.profile || 'core' }}
+      BENCHMARK_JOB: ${{ inputs.job || 'short' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Validate workloads and BenchmarkDotNet process pipeline
+        run: python3 benchmarks/run.py smoke
+      - name: Measure a bounded workload family
+        run: python3 benchmarks/run.py measure --profile "$BENCHMARK_PROFILE" --job "$BENCHMARK_JOB"
+      - name: Estimate retained snapshot memory in isolated processes
+        run: python3 benchmarks/run.py retained
+      - name: Keep runtime, measurements, and retained-memory samples
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: benchmarks-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+          path: artifacts/benchmarks/**
+          if-no-files-found: warn

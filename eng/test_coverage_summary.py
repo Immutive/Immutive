@@ -1,12 +1,19 @@
 """Regression checks for failure modes that can falsely inflate coverage results."""
 
 from copy import deepcopy
+from contextlib import redirect_stderr, redirect_stdout
+import hashlib
+import io
+import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
-from coverage_summary import COMPONENTS, compare_baseline, display, metric, read_report
+import validate
+from coverage_summary import COMPONENTS, compare_baseline, display, metric, read_report, select_report
 
 
 class CoverageSummaryTests(unittest.TestCase):
@@ -47,7 +54,9 @@ class CoverageSummaryTests(unittest.TestCase):
 
     def read(self):
         ET.ElementTree(self.document).write(self.report, encoding="utf-8")
-        return read_report(self.report, self.root, {"collector_version": "10.1.1"})
+        summary = read_report(self.report, self.root, {"collector_version": "10.1.1"})
+        summary["test_run"] = {"status": "passed"}
+        return summary
 
     def test_method_duplicates_and_shared_source_lines_match_raw_totals(self):
         summary = self.read()
@@ -102,6 +111,68 @@ class CoverageSummaryTests(unittest.TestCase):
     def test_empty_or_incomplete_measurements_never_display_100_percent(self):
         self.assertEqual(display(metric(0, 0)), "n/a (0/0)")
         self.assertTrue(display(metric(99999, 100000)).startswith("99.99%"))
+
+    def test_identical_vstest_attachment_copies_count_once_but_conflicting_reports_fail(self):
+        self.read()
+        mirror = self.root / "trx-attachment" / "coverage.cobertura.xml"
+        mirror.parent.mkdir()
+        content = self.report.read_bytes()
+        mirror.write_bytes(content)
+        selected, digest = select_report([mirror, self.report])
+        self.assertEqual(selected, self.report)
+        self.assertEqual(digest, hashlib.sha256(content).hexdigest())
+        mirror.write_bytes(content + b"\n")
+        with self.assertRaisesRegex(ValueError, "Conflicting Cobertura reports"):
+            select_report([self.report, mirror])
+        with self.assertRaisesRegex(ValueError, "no fresh Cobertura report"):
+            select_report([])
+
+    def test_failed_test_measurements_cannot_be_a_baseline(self):
+        summary = self.read()
+        baseline = deepcopy(summary)
+        baseline["test_run"]["status"] = "failed"
+        with self.assertRaisesRegex(ValueError, "passing test run"):
+            compare_baseline(summary, baseline)
+        baseline["status"] = "diagnostic_failed_test_run"
+        with self.assertRaisesRegex(ValueError, "measured coverage-summary"):
+            compare_baseline(summary, baseline)
+
+    def test_failed_test_run_keeps_diagnostics_and_never_packs(self):
+        self.read()
+        content = self.report.read_bytes()
+        artifacts = self.root / "artifacts"
+        commands = []
+
+        def fake_run(*args, **kwargs):
+            commands.append(args)
+            if args[:2] == ("dotnet", "test"):
+                results = Path(args[args.index("--results-directory") + 1])
+                (results / "tests.trx").write_text(
+                    '<TestRun><ResultSummary><Counters total="1" executed="1" passed="0" failed="1"/></ResultSummary></TestRun>',
+                    encoding="utf-8")
+                for name in ("collector", "trx-attachment"):
+                    directory = results / name
+                    directory.mkdir()
+                    (directory / "coverage.cobertura.xml").write_bytes(content)
+                return subprocess.CompletedProcess(args, 1)
+            output = "10.0.405\n" if args[:2] == ("dotnet", "--version") else ""
+            return subprocess.CompletedProcess(args, 0, stdout=output)
+
+        with mock.patch.object(validate, "ROOT", self.root), mock.patch.object(validate, "ARTIFACTS", artifacts), \
+             mock.patch.object(validate, "check_repository", return_value="0.1.0-alpha.1"), \
+             mock.patch.object(validate, "coverage_configuration", return_value={"collector_version": "10.1.1"}), \
+             mock.patch.object(validate, "run", side_effect=fake_run), mock.patch("sys.argv", ["validate.py"]), \
+             redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            exit_code = validate.main()
+        verification = json.loads((artifacts / "verification.json").read_text())
+        coverage = json.loads((artifacts / "coverage-summary.json").read_text())
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(verification["failed_step"], "test")
+        self.assertEqual(coverage["status"], "diagnostic_failed_test_run")
+        self.assertEqual(coverage["test_run"]["status"], "failed")
+        self.assertEqual(len(coverage["reports"]), 2)
+        self.assertIn("Diagnostic only", (artifacts / "coverage-summary.md").read_text())
+        self.assertFalse(any(command[:2] == ("dotnet", "pack") for command in commands))
 
 
 if __name__ == "__main__":

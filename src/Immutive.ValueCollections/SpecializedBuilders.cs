@@ -133,10 +133,14 @@ public sealed class ValuePriorityQueueBuilder<TElement,TPriority> where TPriorit
     }
     /// <summary>Gets the number of elements or entries.</summary>
     public int Count{get;private set;}
-    /// <summary>Enqueues the element; equivalent priorities preserve FIFO order when applicable.</summary>
+    /// <summary>Enqueues the element, preserving FIFO order and the representative priority of any existing equivalent-priority bucket.</summary>
     public void Enqueue(TElement element,TPriority priority)
     {
-        if(buckets.TryGetKey(priority,out var actual))Sorting<TPriority>.RequireSame(priority,actual,PriorityComparer);
+        if(buckets.TryGetKey(priority,out var actual))
+        {
+            Sorting<TPriority>.RequireSame(priority,actual,PriorityComparer);
+            priority=actual;
+        }
         var queue=buckets.TryGetValue(priority,out var q)?q:new ValueQueue<TElement>(Array.Empty<TElement>(),ElementComparer);
         buckets[priority]=queue.Enqueue(element);Count=checked(Count+1);
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import posixpath
@@ -85,6 +86,17 @@ def source_path(filename: str, sources: list[str], assembly: str) -> str:
     return matches.pop()
 
 
+def select_report(paths: list[Path]) -> tuple[Path, str]:
+    """Accept VSTest's byte-identical attachment copies, never merge different runs."""
+    require(bool(paths), "The requested coverage collector produced no fresh Cobertura report.")
+    ordered = sorted(paths)
+    content = ordered[0].read_bytes()
+    for path in ordered[1:]:
+        require(path.read_bytes() == content,
+                f"Conflicting Cobertura reports: {ordered[0]} and {path}. Only byte-identical attachment copies may be deduplicated.")
+    return ordered[0], hashlib.sha256(content).hexdigest()
+
+
 def read_report(path: Path, root: Path, measurement: dict) -> dict:
     document = ET.parse(path).getroot()
     require(document.tag == "coverage", "Expected a Cobertura coverage report.")
@@ -161,6 +173,8 @@ def read_report(path: Path, root: Path, measurement: dict) -> dict:
 def compare_baseline(summary: dict, baseline: dict) -> list[str]:
     require(isinstance(baseline, dict) and baseline.get("schema_version") == summary["schema_version"] and baseline.get("status") == "measured",
             "The coverage baseline must be a measured coverage-summary.json from this harness.")
+    require(isinstance(baseline.get("test_run"), dict) and baseline["test_run"].get("status") == "passed",
+            "The coverage baseline must come from a passing test run; diagnostic measurements are not baselines.")
     require(baseline.get("measurement") == summary["measurement"],
             "The coverage baseline used different tools or measurement settings; review and measure a new baseline.")
     require(isinstance(baseline.get("components"), dict), "The coverage baseline has no component measurements.")
@@ -203,7 +217,10 @@ def display(value: dict) -> str:
 def write_summary(summary: dict, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "coverage-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    lines = ["## Product coverage", "", "| Component | Lines | Branches |", "| --- | --- | --- |"]
+    lines = ["## Product coverage", ""]
+    if summary["status"] == "diagnostic_failed_test_run":
+        lines += ["**Diagnostic only: the associated test run failed. These measurements cannot serve as a baseline.**", ""]
+    lines += ["| Component | Lines | Branches |", "| --- | --- | --- |"]
     for name, component in summary["components"].items():
         for scope in ("handwritten", "generated"):
             values = component[scope]

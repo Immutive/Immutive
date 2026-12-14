@@ -91,7 +91,7 @@ public sealed class StandardInterfaceTests
         Assert.Throws<ArgumentNullException>(() => list.RemoveRange(null!, null));
         Assert.Throws<ArgumentNullException>(() => list.RemoveAll(null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => list.IndexOf("a", -1, 1, null));
-        Assert.Throws<ArgumentOutOfRangeException>(() => list.IndexOf("a", 3, 0, null));
+        Assert.Throws<ArgumentOutOfRangeException>("index", () => list.IndexOf("a", 3, 0, null));
         Assert.Throws<ArgumentOutOfRangeException>(() => list.IndexOf("a", 1, -1, null));
         Assert.Throws<ArgumentOutOfRangeException>(() => list.IndexOf("a", 1, int.MaxValue, null));
         Assert.Throws<ArgumentOutOfRangeException>(() => list.LastIndexOf("a", -1, 0, null));

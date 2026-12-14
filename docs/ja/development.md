@@ -54,6 +54,8 @@ python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nu
 
 `artifacts/coverage-summary.json`には、実行済み数・総数、ファイル別の結果、未実行のクラス・メソッド・行、不完全な分岐の数を保存します。`artifacts/coverage-summary.md`には読みやすい一覧を出力します。元のCoberturaレポートとTRXは、そのテスト実行のディレクトリに残ります。製品の測定結果が欠落・空の場合、対象外のアセンブリが混入した場合、分岐データが不正な場合、詳細の集計値がCoberturaの総計に一致しない場合は検証を失敗させます。
 
+VSTestが、同じCoberturaレポートの完全に同一なコピーを複数添付する場合があります。この場合は1回だけ集計し、すべての添付パスと内容のSHA-256を記録します。内容が異なるレポートは暗黙に結合せず、検証を失敗させます。テスト失敗時でもカバレッジが取得できた場合は、診断用であることを明記して保存します。最終結果はテスト失敗のままとし、そのレポートは以後の基準値に使用できません。
+
 手書きの製品ファイルと自動プロパティは除外せず、属性による追加除外も設定しません。`obj`配下の生成ソースが計測された場合は別欄へ記録し、手書きコードの達成率には混ぜません。シーケンスポイントが報告されなかったファイルも、宣言だけのファイルを含めて確認用に列挙します。計数単位はCoverletの「メソッド内の行」に合わせるため、同じソース行にある別のメソッドも残ります。分母がゼロの場合は`n/a`とし、未実行箇所がある測定値を丸めて100%と表示することはありません。
 
 Coverletは、コンパイラーが生成するすべての命令を計数するわけではありません。特に[Coverlet 10.1.1は到達不能分岐を除外します](https://github.com/coverlet-coverage/coverlet/releases/tag/v10.1.1)。これらの測定条件はレポートにも記載します。カバレッジが示すのは計測対象コードの実行状況であり、公開契約がすべて正しいことの証明ではありません。
@@ -64,7 +66,7 @@ Coverletは、コンパイラーが生成するすべての命令を計数する
 python3 eng/validate.py --coverage-baseline path/to/reviewed-coverage-summary.json
 ```
 
-各アセンブリの行・分岐カバレッジが、それぞれ基準を下回らないことを要求します。比較には丸めた割合ではなく正確な計数値を使います。ツールのバージョン、SDK、対象フレームワーク、ビルド構成、測定設定が異なる基準は、レビューと再測定が必要です。今回の出力ファイルを、それ自身の基準にはできません。
+各アセンブリの行・分岐カバレッジが、それぞれ基準を下回らないことを要求します。比較には丸めた割合ではなく正確な計数値を使い、テストに合格した実行のレポートだけを基準として受け付けます。ツールのバージョン、SDK、対象フレームワーク、ビルド構成、測定設定が異なる基準は、レビューと再測定が必要です。今回の出力ファイルを、それ自身の基準にはできません。
 
 ## 対象を絞ったミューテーションテスト
 
@@ -83,7 +85,7 @@ dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutati
 既定のソリューションでは、QuickStartと追加依存のない動作確認用プロジェクトをビルドします。性能測定は実行しません。関係する変更の動作確認には、次のコマンドを使用します。
 
 ```bash
-dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release
+dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release -- --smoke
 ```
 
 BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復元するため、既定のソリューションと通常のCI検証の対象外です。スナップショット保持は別に測定し、JSONへ記録します。操作の比較表、comparer、実行時のフィルター、結果の解釈は[benchmarkガイド](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.ja.md)を参照してください。
