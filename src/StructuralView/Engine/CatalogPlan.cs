@@ -7,7 +7,7 @@ namespace Immutive.StructuralView.Engine;
 internal enum CatalogKind { Unsupported, Omitted, Scalar, Object, Sequence, KeyedSequence, Map, Set }
 internal sealed record CatalogMember(PathSegment.Member Identity, Func<CatalogShape> Shape, string? FieldId = null);
 internal sealed record CatalogShape(Type Type, CatalogKind Kind,
-    IReadOnlyList<CatalogMember>? Members = null, Type? KeyType = null, Func<CatalogShape>? Element = null);
+    IReadOnlyList<CatalogMember>? Members = null, Type? KeyType = null, Func<CatalogShape>? Element = null, string? KeyPolicyId = null);
 
 // A numeric category is not a promise that a particular rounding or
 // formatting operation is supported (for example, Complex and BigInteger).
@@ -54,7 +54,11 @@ internal sealed class CatalogPlan<TSource>
     // Unlike leaf-derived metadata this includes empty groups and repeated
     // scopes with no scalar descendants. Root metadata is retained internally.
     internal sealed record GroupDefinition(string Id,Type Type,CatalogKind Kind,
-        ImmutableArray<Step> Steps,Type? KeyType=null,Type? ElementType=null);
+        ImmutableArray<Step> Steps, FieldRepetition? Repetition = null)
+    {
+        internal Type? KeyType => Repetition?.KeyType;
+        internal Type? ElementType => Repetition?.ElementType;
+    }
 
     private readonly Dictionary<string, Definition> fields;
     private readonly Dictionary<string, GroupDefinition> groups;
@@ -229,7 +233,7 @@ internal sealed class CatalogPlan<TSource>
         {
             string id=Qualify(catalogId,g.Id);
             if(definitions.ContainsKey(id)||!groupDefinitions.TryAdd(id,new(id,g.Type,g.Kind,
-                MountSteps(g.Steps),g.KeyType,g.ElementType)))
+                MountSteps(g.Steps),g.Repetition)))
                 throw new ArgumentException("Duplicate group identity.");
         }
         return new(definitions,groupDefinitions,input=>Attach(inspect(input),0));
@@ -355,7 +359,7 @@ internal sealed class CatalogPlan<TSource>
         var groupDefinitions=new Dictionary<string,CatalogPlan<TInput>.GroupDefinition>(StringComparer.Ordinal);
         foreach(var definition in groups.Values)
             groupDefinitions.Add(definition.Id,new(definition.Id,definition.Type,definition.Kind,
-                ConvertSteps(definition.Steps),definition.KeyType,definition.ElementType));
+                ConvertSteps(definition.Steps),definition.Repetition));
         return new(definitions,groupDefinitions,input=>inspect(map(input)));
     }
 
@@ -521,9 +525,12 @@ internal sealed class CatalogPlan<TSource>
             }
         }
 
-        internal CatalogKeyCodec? KeyCodec(int selection, int selector)
-            => cursors[selection].Bindings[selector] is Binding.ByKey key
-                ? owner.StandardCodec(key.Scope, key.KeyType) : null;
+        internal SavedElementSelector ExportSelector(int selection, int index, ElementSelector selector)
+        {
+            var binding = cursors[selection].Bindings[index];
+            var codec = binding is Binding.ByKey key ? owner.StandardCodec(key.Scope, key.KeyType) : null;
+            return selector.Export(codec, owner.groups[binding.Scope].Repetition!);
+        }
 
         private bool OverlapKnown(Binding first, Binding second)
         {
@@ -948,9 +955,9 @@ internal sealed class CatalogPlan<TSource>
         else if (shape.Kind is CatalogKind.Sequence or CatalogKind.KeyedSequence or CatalogKind.Map or CatalogKind.Set)
         {
             var element = shape.Element!();
-            groups.Add(id, new(id, shape.Type, shape.Kind, steps, shape.KeyType, element.Type));
-            var repeat = metadata.Add(id, parent, FieldKind.Repeated, null, origin?.Identity,
-                repetition: new FieldRepetition(shape.Kind, element.Type, shape.KeyType));
+            var repetition = new FieldRepetition(shape.Kind, element.Type, shape.KeyType, shape.KeyPolicyId);
+            groups.Add(id, new(id, shape.Type, shape.Kind, steps, repetition));
+            var repeat = metadata.Add(id, parent, FieldKind.Repeated, null, origin?.Identity, repetition: repetition);
             if (shape.Kind == CatalogKind.Map)
             {
                 string key = "auto:" + Append(path, "k");

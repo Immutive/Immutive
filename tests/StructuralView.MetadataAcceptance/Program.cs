@@ -425,7 +425,7 @@ Run("構造JSONは入力を読まずに保存・復元・比較", () =>
     var json = snapshot.ToJson();
     var restored = StructureDefinitionSnapshot.FromJson(json);
     Equal("snapshot", restored.ViewId);
-    Equal(1, restored.Version);
+    Equal(2, restored.Version);
     Equal(0, snapshot.Compare(restored).Count);
     Equal(0, reads);
     Assert(json.Contains("integration-v1", StringComparison.Ordinal), "監査用の明示IDを含めること。");

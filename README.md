@@ -89,6 +89,8 @@ var html = comparison.RenderHtml(english);
 
 ## バージョンと互換性
 
+保存した選択は [一覧の照合方法と規則 ID](docs/keys.md#保存した選択を復元する) を検査して復元します。両方で規則 ID が未指定の場合、同じ意味かどうかはアプリで確認してください。保存形式 1 の `ByKey` と `All` は当時の規則を確認できないため、選択し直す必要があります。
+
 v0 系では、使い勝手や設計の見直しに伴い、公開 API や動作を変更することがあります。利用するバージョンを固定し、更新時に[変更点と移行方法](https://github.com/Immutive/StructuralView/issues?q=is%3Aissue+label%3Abreaking-change)を確認してください。
 
 v1.0.0 からは [Semantic Versioning](https://semver.org/lang/ja/) に従い、公開 API の後方互換性を維持します。互換性を保つ機能追加ではマイナーバージョン、修正ではパッチバージョンを上げます。互換性を損なう変更はメジャーバージョンを上げるときに限ります。

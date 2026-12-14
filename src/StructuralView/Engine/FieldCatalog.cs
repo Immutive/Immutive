@@ -16,7 +16,7 @@ internal enum FieldKind
 /// <summary>入力値なしで参照できる繰り返し項目の実効定義です。</summary>
 internal sealed class FieldRepetition
 {
-    internal FieldRepetition(CatalogKind kind, Type elementType, Type? keyType)
+    internal FieldRepetition(CatalogKind kind, Type elementType, Type? keyType, string? keyPolicyId)
     {
         Kind = kind switch
         {
@@ -28,6 +28,7 @@ internal sealed class FieldRepetition
         };
         ElementType = elementType;
         KeyType = keyType;
+        KeyPolicyId = keyPolicyId;
     }
 
     /// <summary>実効スキーマの列、キー付き列、辞書、集合の種別です。</summary>
@@ -38,6 +39,7 @@ internal sealed class FieldRepetition
 
     /// <summary>照合キーの宣言型です。位置で照合する列では null、集合では要素型です。</summary>
     public Type? KeyType { get; }
+    internal string? KeyPolicyId { get; }
 }
 
 /// <summary>入力値や出現位置に依存しない論理項目の定義です。</summary>
@@ -61,15 +63,21 @@ internal sealed class FieldDefinition
     }
 
     internal string? MemberId => member?.Id;
+    internal PathSegment.Member? Member => member;
 
     internal bool SameDeclaration(FieldDefinition other)
     {
         if (Kind != other.Kind || ValueType != other.ValueType) return false;
         if (ReferenceEquals(member, other.member)) return true;
+        // Two WithKey branches can use different selectors with the same key type.
+        // Both can accept the original handle, but not each other's bound keys.
+        if (member?.KeySource is not null && other.member?.KeySource is not null) return false;
+        var left = member?.KeySource ?? member;
+        var right = other.member?.KeySource ?? other.member;
+        if (ReferenceEquals(left, right)) return true;
         // Reflection may bind the same CLR member in independent parent plans.
-        return member?.DeclaringType is { } declaring && other.member is { } candidate &&
-            candidate.DeclaringType == declaring && candidate.OriginalName == member.OriginalName &&
-            candidate.Id == member.Id;
+        return left?.DeclaringType is { } declaring && right?.DeclaringType == declaring &&
+            right.OriginalName == left.OriginalName && right.Id == left.Id;
     }
 
     internal FieldDefinition QualifyAddition(CatalogAddition placement)

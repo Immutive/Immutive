@@ -35,6 +35,13 @@ internal sealed partial class ReflectionPlanBuilder
         internal override Func<object?, CultureInfo, string?>? KeyFormatter =>
             ReflectionPresentation.EnumFormatter(member.ValueType);
 
+        internal override GeneratedMember<T> WithKey<TElement, TKey>(PathSegment.Member name,
+            FieldSchema<TElement> element, Func<TElement, TKey> key, IEqualityComparer<TKey> comparer,
+            string? policyId, Func<object?, CultureInfo, string?>? formatter)
+            => (GeneratedMember<T>)ReflectionPlanBuilder.Create(nameof(KeyedMember),
+                [typeof(T), member.ValueType, typeof(TElement), typeof(TKey)],
+                name, Getter, element, key, comparer, policyId, formatter);
+
         internal override BoundGeneratedMember<T>? Bind(GeneratedPlanContext context)
         {
             if (context.Rule(member.ValueType, Address, OptionAxis.Inclusion,
@@ -46,6 +53,17 @@ internal sealed partial class ReflectionPlanBuilder
             return (BoundGeneratedMember<T>)ReflectionPlanBuilder.Create(nameof(BindField),
                 [typeof(T), member.ValueType], member, plan, Getter);
         }
+    }
+
+    private static GeneratedMember<T> KeyedMember<T, TCollection, TElement, TKey>(
+        PathSegment.Member name, Func<T, TCollection> read, FieldSchema<TElement> element,
+        Func<TElement, TKey> key, IEqualityComparer<TKey> comparer, string? policyId,
+        Func<object?, CultureInfo, string?>? formatter)
+        where TCollection : IReadOnlyCollection<TElement> where TKey : notnull
+    {
+        var sequence = GeneratedSchemaFactory.KeyedCore<TCollection, TElement, TKey>(
+            static items => items, () => element.Definition, key, comparer, policyId, formatter);
+        return GeneratedMember<T>.Create(name, read, () => sequence);
     }
 
     private static object TypedGetter<T, TValue>(MemberInfo member)

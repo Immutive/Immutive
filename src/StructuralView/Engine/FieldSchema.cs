@@ -43,6 +43,35 @@ internal sealed class FieldSchema<TSource>
         this.members = members;
     }
 
+    internal GeneratedMember<TSource> Member(string id)
+        => members[MemberIndex(id)];
+
+    private int MemberIndex(string id)
+    {
+        for (int i = 0; i < members.Length; i++)
+            if (!members[i].IgnoredByDefault && members[i].DefinitionName == id) return i;
+        throw new ArgumentException("Expected a member directly on the reusable definition.", nameof(id));
+    }
+
+    internal FieldSchema<TSource> WithKey<TElement, TKey>(FieldDefinition scope, FieldSchema<TElement> element,
+        Func<TElement, TKey> key, IEqualityComparer<TKey> comparer, string? policyId,
+        Func<object?, CultureInfo, string?>? formatter) where TKey : notnull
+    {
+        var original = scope.Member!;
+        var index = MemberIndex(original.Id);
+        var revised = members[index].WithKey(original with { KeySource = original },
+            element, key, comparer, policyId, formatter);
+        return new(this, index, revised);
+    }
+
+    private FieldSchema(FieldSchema<TSource> original, int index, GeneratedMember<TSource> replacement)
+    {
+        members = (GeneratedMember<TSource>[])original.members.Clone();
+        members[index] = replacement;
+        selfEdges = original.selfEdges;
+        Definition = BindDefinition(original.Definition.InlineDefinition);
+    }
+
     private FieldSchema(Action<Builder> define, FieldSchema<TSource>? existing)
     {
         ArgumentNullException.ThrowIfNull(define);
@@ -50,6 +79,11 @@ internal sealed class FieldSchema<TSource>
         members = FieldCatalog<TSource>.Builder.BuildMembers(fields => define(builder = new(fields)), existing?.members);
         selfEdges = builder!.SelfEdges is { } added
             ? [.. existing?.selfEdges ?? [], .. added] : existing?.selfEdges;
+        Definition = BindDefinition(existing?.Definition.InlineDefinition ?? true);
+    }
+
+    private GeneratedSchema<TSource> BindDefinition(bool inline)
+    {
         var bound = selfEdges is null ? members : members.Concat(selfEdges.Select(bind => bind(this)))
             .OrderBy(member => member.DefinitionName, StringComparer.Ordinal).ToArray();
         string? previous = null;
@@ -58,10 +92,10 @@ internal sealed class FieldSchema<TSource>
             if (member.IgnoredByDefault) continue;
             var name = member.DefinitionName;
             if (name == previous)
-                throw new ArgumentException($"Duplicate field name: {name}", nameof(define));
+                throw new ArgumentException($"Duplicate field name: {name}", "define");
             previous = name;
         }
-        Definition = selfEdges is null && (existing?.Definition.InlineDefinition ?? true) ? GeneratedSchema<TSource>.DefinedObject(bound)
+        return selfEdges is null && inline ? GeneratedSchema<TSource>.DefinedObject(bound)
             : GeneratedSchema<TSource>.Object(bound);
     }
 

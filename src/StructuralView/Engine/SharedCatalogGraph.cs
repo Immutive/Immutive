@@ -185,7 +185,7 @@ internal sealed partial class SharedCatalogGraph
                 key ? null : CatalogVariantDescriptor.Standard(shape.Type)),
             CatalogKind.Object => new(reference, parent, FieldKind.Group, null, member, false, null),
             _ => new(reference, parent, FieldKind.Repeated, null, member, false,
-                new(shape.Kind, node.Children[^1].Child.Shape.Type, shape.KeyType))
+                new(shape.Kind, node.Children[^1].Child.Shape.Type, shape.KeyType, shape.KeyPolicyId))
         };
     }
 

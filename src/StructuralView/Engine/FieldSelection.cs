@@ -73,16 +73,18 @@ internal sealed class ElementSelector
         return new(scope, condition: new(field, null, text => predicate((string)text!), context, presentation));
     }
 
-    internal SavedElementSelector Export(CatalogKeyCodec? codec)
+    internal SavedElementSelector Export(CatalogKeyCodec? codec, FieldRepetition repetition)
     {
         if (condition is not null)
             throw new NotSupportedException("Predicate selectors cannot be saved.");
         FieldSelectionSnapshot.RequireReference(Scope);
-        if (index is int position) return new(Scope, SavedRepeatKind.ByIndex, Index: position);
-        if (keyType is null) return new(Scope, SavedRepeatKind.All);
+        if (repetition.KeyPolicyId is { } policyId) FieldSelectionSnapshot.RequireText(policyId);
+        var match = new SavedElementMatch(repetition.Kind, repetition.KeyPolicyId);
+        if (index is int position) return new(Scope, SavedRepeatKind.ByIndex, match, Index: position);
+        if (keyType is null) return new(Scope, SavedRepeatKind.All, match);
         if (key is null || codec is null)
             throw new NotSupportedException("No standard codec for this key.");
-        return new(Scope, SavedRepeatKind.ByKey, Key: codec.Encode(key));
+        return new(Scope, SavedRepeatKind.ByKey, match, Key: codec.Encode(key));
     }
 
     internal static ElementSelector FromBinding<T>(FieldReference scope, CatalogPlan<T>.Binding binding)

@@ -87,7 +87,20 @@ sealed record PlainLine(int Id, decimal UnitPrice, int Quantity);
 
 `StructureView.From<PlainOrder>("orders")` は公開メンバーを読み取ります。この例では `Id` という名前だけからキーを推測しないので、並べ替えると `ByIndex(0)` が指す明細は 7 から 8 に変わります。
 
-同じ明細を追うには、明細の項目を Reflection で取得し、注文に明細一覧を定義するときに `line => line.Id` を指定します。
+並べ替えの前後で同じ明細 7 の単価を調べるには、`WithKey` で明細の照合方法だけを変えます。元のビューでは引き続き位置で指定できます。
+
+```csharp
+var positional = StructureView.From<PlainOrder>("positional-orders");
+var rows = positional.Repeat<PlainLine>(nameof(PlainOrder.Lines));
+var id = rows.Element.Field<int>(nameof(PlainLine.Id));
+var keyed = positional.WithKey(rows, id, policyId: "order-line-id");
+var line7 = keyed.Repeat(rows).ByKey(7);
+var unit = keyed.Select(line7.Get(rows.Element.Field<decimal>(nameof(PlainLine.UnitPrice))));
+```
+
+`unit.Compare(plainBefore, plainAfter)` は単価 100 から 50 への変更を返します。[照合キーと設定の保存](keys.md)では、生成したビューでの指定と、規則を変更したときの扱いを説明します。
+
+注文に含める項目を自分で定義するなら、`Define` と `Repeat` を使えます。次の例では、税額を追加した別のビューで明細を読みます。
 
 ```csharp
 var reflectedLine = StructureView.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
@@ -107,11 +120,11 @@ static StructureView<PlainOrder> SelectById(StructureView<PlainLine> item)
 }
 ```
 
-`Define` で作った親に含まれるのは登録した項目です。親に送料も必要なら、その項目も登録します。`From<T>` で取得した一覧の照合キーだけを後から変える操作はありません。`WithComparer` は単一の値の等価性を設定します。
+`Define` で作った親に含まれるのは登録した項目です。親に送料も必要なら、その項目も登録します。既存の親にある送料をそのまま残したいときは、`WithKey` で一覧だけを指定します。`WithComparer` は単一値の等価性を設定します。
 
 ### 設定を保存して別のバージョンで使う
 
-`SaveSelection` は選んだ項目と要素の指定を保存します。復元できても、アプリの計算式やキーの同一性まで同じとは限りません。たとえば、大文字と小文字を区別するかどうかで、キー `A` に対して `a` の行が見つかるかが変わります。`ExportStructure` で得た定義の比較でも、このキーの照合規則の違いは検出されません。照合方法を変えるときはアプリで代表的な保存データと期待値を照合してください。
+`SaveSelection` は選んだ項目と、その項目へたどる途中の各一覧の照合方法を保存します。明細の選択を復元するときは、`RestoreSelection` が現在の定義と照合します。定義全体の違いは `ExportStructure` の結果を比較して確認できます。どちらもアプリが指定した `policyId` を使います。[未指定の場合や古い設定の扱い](keys.md#保存した選択を復元する)も確認してください。
 
 ### 表示名と書式も実行時に決める
 

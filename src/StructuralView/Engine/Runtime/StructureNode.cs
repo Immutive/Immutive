@@ -39,6 +39,9 @@ internal abstract record PathSegment
         internal Type? DeclaringType { get; }
         // その階層で表示規則を引くための入力型。宣言の同一性や経路の比較には使わない。
         internal Type? PresentationOwner { get; }
+        // For a member transformed by WithKey, keep the original declaration.
+        // Logical path equality remains based exclusively on Id.
+        internal Member? KeySource { get; init; }
         internal Func<CultureInfo, string?>? Label { get; }
         // Immutable declaration metadata; deliberately excluded from identity.
         internal ProjectionOverride? ProjectionDefaults { get; }

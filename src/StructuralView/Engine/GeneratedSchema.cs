@@ -228,6 +228,18 @@ internal abstract class GeneratedMember<T>
     internal abstract Func<object?,CultureInfo,string?>? KeyFormatter { get; }
     internal abstract BoundGeneratedMember<T>? Bind(GeneratedPlanContext context);
 
+    // The generated and explicitly defined object lists have this exact declaration.
+    // A reflected member retains its concrete collection type in its own adapter.
+    internal virtual GeneratedMember<T> WithKey<TElement, TKey>(PathSegment.Member name,
+        FieldSchema<TElement> element, Func<TElement, TKey> key, IEqualityComparer<TKey> comparer,
+        string? policyId, Func<object?, CultureInfo, string?>? formatter) where TKey : notnull
+    {
+        var read = (Func<T, IReadOnlyList<TElement>?>)Getter;
+        var sequence = GeneratedSchemaFactory.KeyedCore<IReadOnlyList<TElement>?, TElement, TKey>(
+            static items => items!, () => element.Definition, key, comparer, policyId, formatter);
+        return Create(name, read, () => sequence);
+    }
+
     /// <summary>生成専用。宣言メンバーの記述子を構築します。</summary>
     /// <typeparam name="TValue">メンバーの宣言型。</typeparam>
     /// <param name="name">元の比較用メンバーセグメント。</param>

@@ -34,7 +34,7 @@ internal sealed class PreparedFieldSelection<TSource>
     internal static PreparedFieldSelection<TSource> Restore(FieldCatalog<TSource> catalog, FieldSelectionSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.Version != FieldSelectionSnapshot.CurrentVersion)
+        if (snapshot.Version is not (1 or FieldSelectionSnapshot.CurrentVersion))
             throw new FieldSelectionRestoreException([new(null, null, "Unsupported selection version.")]);
         if (snapshot.Selections.Count == 0)
             throw new FieldSelectionRestoreException([new(null, null, "No selected fields.")]);
@@ -80,6 +80,16 @@ internal sealed class PreparedFieldSelection<TSource>
             if (binding?.Scope is null || !catalog.TryGetField(binding.Scope, out var field) || field.Repetition is null)
                 throw new ArgumentException("Expected a known repeat scope.");
             var scope = catalog.Resolve(FieldSelectionSnapshot.RequireReference(binding.Scope));
+            if (snapshot.Version == 1)
+            {
+                // v1 did not record how All was aligned or which rule produced a key.
+                // ByIndex is the only unambiguous repeat selector in that version.
+                if (binding.Match is not null || binding.Kind != SavedRepeatKind.ByIndex)
+                    throw new ArgumentException($"Selection version 1 cannot verify matching rules for '{scope}'. Select the field again.");
+            }
+            else if (binding.Match is not { } match || match.Kind != field.Repetition.Kind ||
+                !StringComparer.Ordinal.Equals(match.KeyPolicyId, field.Repetition.KeyPolicyId))
+                throw new ArgumentException($"The matching rule for '{scope}' differs or is missing. Select the field again.");
             return binding switch
             {
                 { Kind: SavedRepeatKind.All, Index: null, Key: null } => new CatalogPlan<TSource>.PersistedBinding.All(scope),
@@ -103,7 +113,7 @@ internal sealed class PreparedFieldSelection<TSource>
             var reference = FieldSelectionSnapshot.RequireReference(selection.Reference);
             var selectors = new SavedElementSelector[selection.ElementSelectors.Count];
             for (int j = 0; j < selectors.Length; j++)
-                selectors[j] = selection.ElementSelectors[j].Export(batch.KeyCodec(i, j));
+                selectors[j] = batch.ExportSelector(i, j, selection.ElementSelectors[j]);
             saved[i] = new(reference, selectors);
         }
         return new(FieldSelectionSnapshot.CurrentVersion, saved);

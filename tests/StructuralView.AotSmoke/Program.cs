@@ -18,6 +18,13 @@ var comparison = selected.Compare(before, after);
 if (comparison.Changes.Count() != 1 || !comparison.RenderMarkdown().Contains("11", StringComparison.Ordinal))
     throw new InvalidOperationException("Unexpected generated comparison.");
 
+var lines = AotInvoice.StructureFields.Lines;
+var keyed = AotInvoice.StructureView.WithKey(lines.Source, lines.Id, policyId: "invoice-line");
+var price = keyed.Repeat(lines.Source).ByKey(7).Get(lines.Price);
+var saved = keyed.Select(price).SaveSelection();
+if (keyed.RestoreSelection(saved).Read(new([new(8, 20), new(7, 11)])).Values.Single().Value is not 11d)
+    throw new InvalidOperationException("Unexpected transformed definition.");
+
 var visitor = new Sum();
 if (!selected.VisitValues(after, ref visitor) || visitor.Value != 11)
     throw new InvalidOperationException("Unexpected typed visitor result.");

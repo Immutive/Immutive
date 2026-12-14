@@ -34,6 +34,7 @@ public sealed class StructureDefinitionField
         };
         ValueTypeId = field.ValueTypeId;
         KeyTypeId = field.KeyTypeId;
+        KeyPolicyId = field.KeyPolicyId;
         ArrayRank = field.ArrayRank;
         UnitId = field.UnitId;
         CalculationId = field.CalculationId;
@@ -52,6 +53,8 @@ public sealed class StructureDefinitionField
     public string? ValueTypeId { get; }
     /// <summary>利用側が指定したキー型の安定IDです。</summary>
     public string? KeyTypeId { get; }
+    /// <summary>キー照合に対して利用側が宣言した規則のID。未宣言の場合はnull。</summary>
+    public string? KeyPolicyId { get; }
     /// <summary>多次元配列の場合の次元数です。</summary>
     public int? ArrayRank { get; }
     /// <summary>単位の識別子です。</summary>
@@ -96,7 +99,10 @@ public sealed class StructureDefinitionSnapshot
     private readonly StructureDefinitionDocument document;
     private readonly Dictionary<E.FieldReference, DefinitionSemanticContract> semantics;
 
-    internal StructureDefinitionSnapshot(E.CatalogStructure structure, ImmutableArray<DefinitionSemanticContract> contracts)
+    private const int CurrentVersion = 2;
+
+    internal StructureDefinitionSnapshot(E.CatalogStructure structure, ImmutableArray<DefinitionSemanticContract> contracts,
+        int version = CurrentVersion)
     {
         ArgumentNullException.ThrowIfNull(structure);
         if (contracts.IsDefault) throw new ArgumentException("Missing semantic contracts.", nameof(contracts));
@@ -111,7 +117,9 @@ public sealed class StructureDefinitionSnapshot
             if (contract.ComparisonId is null && contract.MeaningId is null)
                 throw new ArgumentException("An empty semantic contract is not required.", nameof(contracts));
         }
-        document = new("StructuralView.Definition", 1, structure, contracts);
+        if (version == 1 && structure.Sources.Any(s => s.Nodes.Any(n => n.KeyPolicyId is not null)))
+            throw new ArgumentException("Key policy IDs require definition version 2.");
+        document = new("StructuralView.Definition", version, structure, contracts);
     }
 
     /// <summary>保存形式の版です。</summary>
@@ -137,13 +145,16 @@ public sealed class StructureDefinitionSnapshot
         {
             throw new ArgumentException("The definition snapshot is not valid JSON data.", nameof(json), error);
         }
-        if (saved.Format != "StructuralView.Definition" || saved.Version != 1 || saved.Structure is null)
+        if (saved.Format != "StructuralView.Definition" || saved.Version is not (1 or CurrentVersion) || saved.Structure is null)
             throw new ArgumentException("Unsupported definition snapshot format or version.", nameof(json));
-        return new(saved.Structure, saved.Semantics);
+        return new(saved.Structure, saved.Semantics, saved.Version);
     }
 
     /// <summary>同じView IDの新旧を照合し、追加・削除・親・型・単位・計算規則などの違いを返します。</summary>
-    /// <remarks>許容する変更は利用側で判断します。翻訳や表示書式の変更は含みません。</remarks>
+    /// <remarks>
+    /// 許容する変更は利用側で判断します。翻訳や表示書式の変更は含みません。
+    /// 形式 1 のキー規則 ID は未指定として扱います。両側で未指定の場合、規則の違いは検出できません。
+    /// </remarks>
     public IReadOnlyList<StructureDefinitionDifference> Compare(StructureDefinitionSnapshot after)
     {
         ArgumentNullException.ThrowIfNull(after);

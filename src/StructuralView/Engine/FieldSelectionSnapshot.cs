@@ -1,10 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace Immutive.StructuralView.Engine;
 
 /// <summary>入力データや表示設定を含まない、保存用の選択とその形式の版です。</summary>
 /// <remarks>版と選択順を保って保存します。読み込んだ内容はカタログで検証してから使います。</remarks>
 internal sealed class FieldSelectionSnapshot
 {
-    internal const int CurrentVersion = 1;
+    internal const int CurrentVersion = 2;
 
     // A serializer could replace a lone surrogate and silently select a different field or key.
     internal static string RequireText(string value)
@@ -71,13 +73,19 @@ internal enum SavedRepeatKind
     ByKey = 3
 }
 
+// All selects a whole collection, but still depends on how two inputs are aligned.
+// A null policy ID is an explicit absence of a claim about the key semantics.
+internal sealed record SavedElementMatch([property: JsonRequired] GroupKind Kind,
+    [property: JsonRequired] string? KeyPolicyId);
+
 /// <summary>保存された繰り返し指定です。種別とデータの整合は復元時に検証します。</summary>
 /// <param name="Scope">対象の繰り返しの完全修飾参照。</param>
 /// <param name="Kind">保存された指定方法。</param>
 /// <param name="Index">ByIndex のときだけ指定する 0 始まりの位置。</param>
 /// <param name="Key">ByKey のときだけ指定する保存用キー。</param>
+/// <param name="Match">この位置の照合方法。形式 1 のときだけ省略されます。</param>
 internal sealed record SavedElementSelector(FieldReference Scope, SavedRepeatKind Kind,
-    int? Index = null, CatalogKeyToken? Key = null);
+    SavedElementMatch? Match, int? Index = null, CatalogKeyToken? Key = null);
 
 /// <summary>復元できない選択の位置と理由です。設定全体の不備では位置と参照は null です。</summary>
 /// <param name="SelectionIndex">保存された選択の 0 始まりの位置。</param>

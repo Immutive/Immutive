@@ -174,11 +174,16 @@ public sealed partial class StructureView<T>
     public string SaveSelection()
     {
         var prepared = PreparedSelection ?? throw new InvalidOperationException("Select fields before saving a selection.");
-        return JsonSerializer.Serialize(new StructureSelectionDocument("StructuralView.Selection", 1, Id, prepared.Export()),
+        return JsonSerializer.Serialize(new StructureSelectionDocument("StructuralView.Selection", E.FieldSelectionSnapshot.CurrentVersion, Id, prepared.Export()),
             StructureSelectionJsonContext.Default.StructureSelectionDocument);
     }
 
     /// <summary>保存した選択を現在の定義と照合し、すべて有効な場合だけビューを返します。</summary>
+    /// <remarks>
+    /// 保存時と現在の繰り返しの種別、宣言されたキー規則 ID を検査します。
+    /// 双方で規則 ID が未指定の場合、関数の意味は検査できません。
+    /// 形式 1 の ByKey と All は元の規則を確認できないため、項目を選び直してください。
+    /// </remarks>
     public StructureView<T> RestoreSelection(string json)
     {
         RequireComplete();
@@ -193,7 +198,8 @@ public sealed partial class StructureView<T>
         {
             throw new ArgumentException("The saved selection is not a valid selection document.", nameof(json), error);
         }
-        if (document.Format != "StructuralView.Selection" || document.Version != 1 || document.ViewId != Id || document.Selection is null)
+        if (document.Format != "StructuralView.Selection" || document.Selection is null ||
+            document.Version != document.Selection.Version || document.ViewId != Id)
             throw new ArgumentException("The selection format, version, or view ID does not match.", nameof(json));
         try { return Selected(Catalog.Restore(document.Selection)); }
         catch (E.FieldSelectionRestoreException error)
