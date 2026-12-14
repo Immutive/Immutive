@@ -37,7 +37,7 @@ public static class Probe
     public static void Run()
     {
         var generated = Report.StructureView;
-        var row = Report.Fields.Items.ByKey(7);
+        var row = Report.StructureFields.Items.ByKey(7);
         var selected = generated.Select(row.Price);
         var before = new Report("a", new Item[] { new(7, 10), new(8, 20) });
         var after = new Report("b", new Item[] { new(8, 20), new(7, 11) });
@@ -112,12 +112,12 @@ public static class Probe
 {
     public static void Run()
     {
-        var batch = Report.Fields.Batches.ByKey("target");
+        var batch = Report.StructureFields.Batches.ByKey("target");
         var reading = batch.Readings.ByKey(2);
         var selected = Report.StructureView.Select(reading.Value);
         var input = new Report(null, new Batch[] { new("target", new Reading[] { new(1, 10), new(2, 20) }) });
         if (!Equals(selected.Read(input).Values.Single().Value, 20d)) throw new Exception("nested");
-        var text = Report.StructureView.Select(Report.Fields.Metadata.Text);
+        var text = Report.StructureView.Select(Report.StructureFields.Metadata.Text);
         if (text.Read(input).Values.Single().Status != StructureValueStatus.NullAncestor) throw new Exception("null ancestor");
     }
 }
@@ -213,10 +213,10 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = Part.StructureView.Select(Part.Fields.Children.ByKey(2).Squared);
+        var selected = Part.StructureView.Select(Part.StructureFields.Children.ByKey(2).Squared);
         var input = new Part(1, 3, new Part[] { new(2, 4, Array.Empty<Part>()) });
         if (!Equals(selected.Read(input).Values.Single().Value, 16d)) throw new Exception("self repeat");
-        if (!ReferenceEquals(Part.StructureView, Part.Fields.Children.Source.Element)) throw new Exception("self definition");
+        if (!ReferenceEquals(Part.StructureView, Part.StructureFields.Children.Source.Element)) throw new Exception("self definition");
     }
 }
 """));
@@ -249,19 +249,62 @@ using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("names")]
-public sealed record Model(int View, int Fields, int Children, int FieldSet0, Child ChildSet0);
+public sealed record Model(int View, int StructureFields, int Children, int FieldSet0, Child ChildSet0);
 public sealed record Child(int Value);
 public static class Probe
 {
     public static void Run()
     {
-        var selected = ModelStructure.View.Select(ModelStructure.Fields.FieldSet0,
-            ModelStructure.Fields.ChildSet0.Value);
+        var selected = ModelStructure.View.Select(ModelStructure.StructureFields.FieldSet0,
+            ModelStructure.StructureFields.ChildSet0.Value);
         var values = selected.Read(new Model(1, 2, 3, 4, new Child(5))).Values.Select(v => v.Value).ToArray();
         if (values.Length != 2 || !values.Contains(4) || !values.Contains(5)) throw new Exception("name collision");
     }
 }
 """));
+
+Run("Fields はモデルの項目として読み、StructureFields から選べる", () => Execute("""
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureView("order")]
+public sealed record Order(int Fields);
+public static class Probe
+{
+    public static void Run()
+    {
+        var input = new Order(7);
+        var view = Order.StructureView.Select(Order.StructureFields.Fields);
+        var restored = Order.StructureView.RestoreSelection(view.SaveSelection());
+        var reflected = StructureView.From<Order>("order");
+        if (restored.Read(input).Values.Single().Value is not 7 ||
+            reflected.RestoreSelection(view.SaveSelection()).Read(input).Values.Single().Value is not 7)
+            throw new Exception("ordinary member named Fields");
+    }
+}
+"""));
+
+Run("生成した項目の入口は StructureFields だけにする", () =>
+{
+    var (compilation, generated) = Generate("""
+using Immutive.StructuralView;
+[GenerateStructureView("orders")]
+public sealed record Order(int Amount);
+public static class Probe
+{
+    public static void Run()
+    {
+        _ = Order.StructureView.Select(Order.StructureFields.Amount);
+        _ = Order.Fields;
+    }
+}
+""");
+    Assert(!generated.Diagnostics.Any(), "生成器は正常に完了する");
+    var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+    Assert(errors is [{ Id: "CS0117" }] && errors[0].Location.SourceTree?.GetText().ToString(errors[0].Location.SourceSpan) == "Fields",
+        string.Join("\n", errors.Select(d => d.ToString())));
+});
 
 Run("静的な入口から同じ定義を共有し、同じ型を使う二つの経路を区別", () => Execute("""
 using System;
@@ -275,9 +318,9 @@ public static class Probe
 {
     public static void Run()
     {
-        var fields = Order.Fields;
+        var fields = Order.StructureFields;
         var view = Order.StructureView;
-        if (!ReferenceEquals(view, Order.StructureView) || typeof(Order).GetProperty("Fields") is not null ||
+        if (!ReferenceEquals(view, Order.StructureView) || typeof(Order).GetProperty("StructureFields") is not null ||
             typeof(Order).GetProperty("StructureView") is not null) throw new Exception("extension scope");
 
         var selected = view.Select(fields.Shipping.Source, fields.Billing.Source,
@@ -302,7 +345,7 @@ public static class Probe
 {
     public static void Run()
     {
-        var view = OrderStructure.View.Select(OrderStructure.Fields.Count);
+        var view = OrderStructure.View.Select(OrderStructure.StructureFields.Count);
         if (Order.StructureView != "model" || !Equals(view.Read(new Order()).Values.Single().Value, 2))
             throw new Exception("base type collision");
     }
@@ -315,7 +358,7 @@ using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
 [GenerateStructureView("fields")]
-public sealed record Fields(Line Item, Line[] Lines);
+public sealed record StructureFields(Line Item, Line[] Lines);
 [GenerateStructureView("structure")]
 public sealed record StructureView(int Value);
 [GenerateStructureView("keyword")]
@@ -333,16 +376,16 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = FieldsStructure.View.Select(FieldsStructure.Fields.Item.field,
-            FieldsStructure.Fields.Lines.All()._source, FieldsStructure.Fields.Lines.ByIndex(0).ToString,
-            FieldsStructure.Fields.Item.get_Source, FieldsStructure.Fields.Item.Count,
-            FieldsStructure.Fields.Item._get_Count);
-        var result = selected.Read(new Fields(new Line(), [new Line()]));
+        var selected = StructureFieldsStructure.View.Select(StructureFieldsStructure.StructureFields.Item.field,
+            StructureFieldsStructure.StructureFields.Lines.All()._source, StructureFieldsStructure.StructureFields.Lines.ByIndex(0).ToString,
+            StructureFieldsStructure.StructureFields.Item.get_Source, StructureFieldsStructure.StructureFields.Item.Count,
+            StructureFieldsStructure.StructureFields.Item._get_Count);
+        var result = selected.Read(new StructureFields(new Line(), [new Line()]));
         if (!result.Values.Select(x => x.Value).SequenceEqual(new object[] { 1, 2, 3, 4, 5, 6 }))
             throw new Exception("conflicting member");
         if (!Equals(@class.StructureView.Read(new @class(9)).Values.Single().Value, 9))
             throw new Exception("keyword");
-        var scalar = StructureViewStructure.View.Select(StructureViewStructure.Fields.Value);
+        var scalar = StructureViewStructure.View.Select(StructureViewStructure.StructureFields.Value);
         if (!Equals(scalar.Read(new StructureView(42)).Values.Single().Value, 42))
             throw new Exception("conflicting type");
     }
@@ -361,10 +404,10 @@ public static class Probe
 {
     public static void Run()
     {
-        var lines = Order.Fields.Lines;
+        var lines = Order.StructureFields.Lines;
         _ = lines.ByKey("7");
         _ = lines.ByIndex(0);
-        _ = Order.Fields.Others.ByKey(7);
+        _ = Order.StructureFields.Others.ByKey(7);
         _ = Order.StructureView.Select(lines.Price);
     }
 }
@@ -413,7 +456,7 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = Model.StructureView.Select(Model.Fields.Result, Model.Fields.Number);
+        var selected = Model.StructureView.Select(Model.StructureFields.Result, Model.StructureFields.Number);
         var value = new Model(new StructureReportValue<double>.Error("E1"), new(12));
         var values = selected.Read(value).Values.ToArray();
         if (values.Length != 2 || !values.Any(v => v.Value is StructureReportValue<double>.Error) ||

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 355" role="img" aria-labelledby="title description">
   <title id="title">明細 7 の単価を選んで読み、比較する</title>
-  <desc id="description">注文の読み方を定めた Order.StructureView に、Order.Fields から指定した明細 7 の単価を渡す。Select までに注文データは不要。Read で変更後の単価 50 を、Compare で 100 から 50 への変更を得る。</desc>
+  <desc id="description">注文の読み方を定めた Order.StructureView に、Order.StructureFields から指定した明細 7 の単価を渡す。Select までに注文データは不要。Read で変更後の単価 50 を、Compare で 100 から 50 への変更を得る。</desc>
   <defs>
     <style>
       text { font-family: 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', sans-serif; font-size: 17px; fill: #172c42 }
@@ -22,7 +22,7 @@
   <text class="code" x="42" y="101">Order.StructureView</text>
   <text x="42" y="136">注文全体の読み方・比べ方</text>
   <rect x="24" y="190" width="265" height="139" rx="9" fill="#fff" stroke="#b3c6d6"/>
-  <text class="code" x="42" y="225">Order.Fields</text>
+  <text class="code" x="42" y="225">Order.StructureFields</text>
   <text class="code" x="60" y="251">.Lines.ByKey(7)</text>
   <text class="code" x="60" y="277">.UnitPrice</text>
   <text class="teal" x="42" y="310">対象は明細 7 の単価</text>

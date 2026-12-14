@@ -13,8 +13,8 @@ Console.WriteLine("項目の選択・取得・比較を確認しました。");
 
 static void CheckOrders()
 {
-    var row = ObservedOrder.Fields.Lines.ByKey(7);
-    var generated = ObservedOrder.StructureView.Select(ObservedOrder.Fields.Shipping.Cost, row.UnitPrice, row.Subtotal);
+    var row = ObservedOrder.StructureFields.Lines.ByKey(7);
+    var generated = ObservedOrder.StructureView.Select(ObservedOrder.StructureFields.Shipping.Cost, row.UnitPrice, row.Subtotal);
 
     foreach (var selected in new[] { generated, Select(StructureView.From<ObservedOrder>("order")), Select(ObservedOrder.Define()) })
     {

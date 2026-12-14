@@ -5,7 +5,7 @@ if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");
 
 var source = AotReport.StructureView;
-var items = AotReport.Fields.Items;
+var items = AotReport.StructureFields.Items;
 var selected = source.Select(items.ByKey(7).Price);
 var before = new AotReport([new AotItem(7, 10), new AotItem(8, 20)]);
 var after = new AotReport([new AotItem(8, 20), new AotItem(7, 11)]);

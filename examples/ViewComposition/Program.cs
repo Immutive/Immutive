@@ -4,7 +4,7 @@ using OrderExample;
 
 var before = OrderCase.Before();
 var after = OrderCase.After();
-var unitPrice = Order.Fields.Lines.ByKey(7).UnitPrice;
+var unitPrice = Order.StructureFields.Lines.ByKey(7).UnitPrice;
 var view = Order.StructureView.Select(unitPrice);
 var comparison = view.Compare(before, after);
 if (comparison.Before.Values.Single().Value is not 100m || comparison.After.Values.Single().Value is not 50m ||
@@ -13,7 +13,7 @@ if (comparison.Before.Values.Single().Value is not 100m || comparison.After.Valu
 
 // どちらのビューも Line.Id の [StructureKey] を使う。税額は実行時に追加する。
 var generated = Order.StructureView;
-var items = Order.Fields.Lines;
+var items = Order.StructureFields.Lines;
 var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
 var reflected = StructureView.From<Order>("orders");
 var lines = reflected.Repeat<Line>(nameof(Order.Lines));

@@ -17,11 +17,11 @@
    └─ 小計 Subtotal  （単価 × 数量）
 ```
 
-`Order.StructureView` には、このツリーの読み方と比較方法が定義されています。`Order.Fields` はツリーの項目を名前で指定するための入口です。たとえば `Order.Fields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.Fields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
+`Order.StructureView` には、このツリーの読み方と比較方法が定義されています。`Order.StructureFields` はツリーの項目を名前で指定するための入口です。たとえば `Order.StructureFields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.StructureFields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
 
 ```csharp
 var view = Order.StructureView;
-var fields = Order.Fields;
+var fields = Order.StructureFields;
 var line = fields.Lines.ByKey(7);
 var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 ```

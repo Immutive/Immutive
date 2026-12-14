@@ -28,7 +28,7 @@ var table = comparison.RenderMarkdown(byShipping);
 
 ## 表示文字列で明細を探す
 
-[項目選択の例](selection.md) で取得した `fields` は `Order.Fields` です。
+[項目選択の例](selection.md) で取得した `fields` は `Order.StructureFields` です。
 
 ```csharp
 var lines = fields.Lines;
@@ -49,4 +49,4 @@ var restored = view.RestoreSelection(saved);
 var replay = restored.Compare(before, after);
 ```
 
-> `[StructureIgnore]` で単独の項目を除外しても、`[StructureKey]` を兼ねる値は行の見出しや経路に現れます。`ByKey` で選ぶと保存した JSON にもキーが含まれます。照合には共有してよい識別子を使ってください。
+> レコードの位置パラメーターでは `[property: StructureIgnore]` のように公開プロパティを対象にします。`field:` は非公開の格納先に付くため、公開プロパティの値は除外されません。`[StructureIgnore]` で単独の項目を除外しても、`[StructureKey]` を兼ねる値は行の見出しや経路に現れます。`ByKey` で選ぶと保存した JSON にもキーが含まれます。照合には共有してよい識別子を使ってください。

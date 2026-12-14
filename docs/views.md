@@ -11,14 +11,14 @@
 | 書き方 | 役割 | 例 |
 |---|---|---|
 | `Order.StructureView` | 注文を読む、比較する、対象を絞る | `Order.StructureView.Compare(before, after)` で全体を比較 |
-| `Order.Fields` | 生成時に分かる項目を、型と名前で指定する | `Order.Fields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定 |
+| `Order.StructureFields` | 生成時に分かる項目を、型と名前で指定する | `Order.StructureFields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定 |
 
-同じ注文型から、送料だけのビューや、税額を追加したビューも作れます。どれも型は `StructureView<Order>` です。`Order.Fields` で指定できるのは、このうち生成時に決まった項目です。
+同じ注文型から、送料だけのビューや、税額を追加したビューも作れます。どれも型は `StructureView<Order>` です。`Order.StructureFields` で指定できるのは、このうち生成時に決まった項目です。
 
 明細 7 の単価だけを比較してみます。
 
 ```csharp
-var unitPrice = Order.Fields.Lines.ByKey(7).UnitPrice;
+var unitPrice = Order.StructureFields.Lines.ByKey(7).UnitPrice;
 var view = Order.StructureView.Select(unitPrice);
 var comparison = view.Compare(before, after);
 ```
@@ -34,7 +34,7 @@ var comparison = view.Compare(before, after);
 - 項目を選ぶ画面では、`view.GetFields()` で最上位の定義、`view.GetFields(parent)` でその直下の定義を取得します。実行時に追加した項目も、そのビューからたどれます。
 - 特定の注文の内容を表示する画面では、`result = view.Read(order)` の `result.Root.Children` から[値のツリー](tree.md)をたどります。`result.Values` なら値を順に処理できます。
 
-`Order.Fields` は生成した定義を参照するためのショートカットです。このプロパティ自体は項目も値も保持しません。実行時に追加した項目は、そのとき受け取った項目や、拡張後のビューから指定します。
+`Order.StructureFields` は生成した定義を参照するためのショートカットです。このプロパティ自体は項目も値も保持しません。実行時に追加した項目は、そのとき受け取った項目や、拡張後のビューから指定します。
 
 ## 明細に税額を追加する
 
@@ -50,7 +50,7 @@ var comparison = view.Compare(before, after);
 
 ```csharp
 var generated = Order.StructureView;
-var items = Order.Fields.Lines;
+var items = Order.StructureFields.Lines;
 var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
 var reflected = StructureView.From<Order>("orders");
 var lines = reflected.Repeat<Line>(nameof(Order.Lines));
@@ -109,6 +109,10 @@ static StructureView<PlainOrder> SelectById(StructureView<PlainLine> item)
 
 `Define` で作った親に含まれるのは登録した項目です。親に送料も必要なら、その項目も登録します。`From<T>` で取得した一覧の照合キーだけを後から変える操作はありません。`WithComparer` は単一の値の等価性を設定します。
 
+### 設定を保存して別のバージョンで使う
+
+`SaveSelection` は選んだ項目と要素の指定を保存します。復元できても、アプリの計算式やキーの同一性まで同じとは限りません。たとえば、大文字と小文字を区別するかどうかで、キー `A` に対して `a` の行が見つかるかが変わります。`ExportStructure` で得た定義の比較でも、このキーの照合規則の違いは検出されません。照合方法を変えるときはアプリで代表的な保存データと期待値を照合してください。
+
 ### 表示名と書式も実行時に決める
 
 ```csharp
@@ -130,4 +134,4 @@ var english = plainComparison.RenderMarkdown(style with { UICulture = CultureInf
 dotnet run --project examples/ViewComposition -c Release -f net10.0
 ```
 
-> 生成したプロパティを別の名前空間から呼ぶときは、モデルの名前空間を `using` で読み込みます。型名が `Fields` や `StructureView` の場合や、型・基底型に同名のメンバーがある場合は、`OrderStructure.Fields` と `OrderStructure.View` を使います。Reflection を使う例には、実行時の型情報と動的コード生成が必要です。
+> 生成したプロパティを別の名前空間から呼ぶときは、モデルの名前空間を `using` で読み込みます。型名が `StructureFields` や `StructureView` の場合や、型・基底型に同名のメンバーがある場合は、`OrderStructure.StructureFields` と `OrderStructure.View` を使います。Reflection を使う例には、実行時の型情報と動的コード生成が必要です。

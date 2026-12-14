@@ -20,11 +20,11 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 [注文モデル](tests/OrderExample/Order.cs) では、`Order` に `[GenerateStructureView("orders")]` を、各明細の `Id` に `[StructureKey]` を指定しています。C# 14 の静的拡張プロパティを使うため、モデルに `partial` は不要です。別の名前空間から使うときは `using OrderExample;` でモデルの名前空間を読み込みます。
 
-`Order.StructureView` は注文の読み方と比較方法を定めたビューです。`Order.Fields` から、そのビューで使う項目をコード補完で指定できます。[ビューの仕組みと属性を使わない例](docs/views.md)
+`Order.StructureView` は注文の読み方と比較方法を定めたビューです。`Order.StructureFields` から、そのビューで使う項目をコード補完で指定できます。[ビューの仕組みと属性を使わない例](docs/views.md)
 
 ```csharp
 var view = Order.StructureView;
-var fields = Order.Fields;
+var fields = Order.StructureFields;
 var line = fields.Lines.ByKey(7);
 var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 
@@ -68,6 +68,12 @@ var html = comparison.RenderHtml(english);
 | ja-JP | de-DE | 配送・送料 | 1.200,00 | 1.500,50 |
 
 1 行目と 3 行目は、表示言語を日本語にしたまま、数値の桁区切りと小数点だけを切り替えた例です。
+
+## バージョンと互換性
+
+v0 系では、使い勝手や設計の見直しに伴い、公開 API や動作を変更することがあります。利用するバージョンを固定し、更新時に[変更点と移行方法](https://github.com/Immutive/StructuralView/issues?q=is%3Aissue+label%3Abreaking-change)を確認してください。
+
+v1.0.0 からは [Semantic Versioning](https://semver.org/lang/ja/) に従い、公開 API の後方互換性を維持します。互換性を保つ機能追加ではマイナーバージョン、修正ではパッチバージョンを上げます。互換性を損なう変更はメジャーバージョンを上げるときに限ります。
 
 ## 手元で動かす
 

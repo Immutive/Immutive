@@ -24,4 +24,4 @@ def verify_sdk10(root, version, run):
     print(f".NET SDK {active}", flush=True)
     run("dotnet", "build", "Consumer", "-c", "Release", "-warnaserror",
         "-p:ConsumerVersion=" + version, "-p:RestorePackagesPath=" + str(root / "packages"), cwd=folder)
-    run("dotnet", "Consumer/bin/Release/net10.0/Consumer.dll", cwd=folder)
+    run("dotnet", "Consumer/bin/Release/net10.0/Consumer.dll", version, cwd=folder)

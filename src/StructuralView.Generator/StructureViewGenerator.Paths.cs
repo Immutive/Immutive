@@ -13,14 +13,14 @@ public sealed partial class StructureViewGenerator
     {
         var model = TypeName(root.Type);
         // A real member hides the extension. Keep the two entry points together in that case.
-        bool conflict = root.Type.Name is "StructureView" or "Fields" ||
+        bool conflict = root.Type.Name is "StructureView" or "StructureFields" ||
             root.Type.TypeKind == TypeKind.Interface && root.Type.AllInterfaces.Any(HasEntryPoint);
         for (var type = root.Type; type is not null; type = type.BaseType)
             conflict |= HasEntryPoint(type);
         if (!conflict) b.AppendLine($"    extension({model}) {{");
         Property($"{Api}StructureView<{model}>", conflict ? "View" : "StructureView", "node0.Value.View",
             "入力を読み取り、比較するための共通のビューです。");
-        Property(PathName(root, "Root"), "Fields", "default", "生成したビューの項目を型付きで指定します。");
+        Property(PathName(root, "Root"), "StructureFields", "default", "生成したビューの項目を型付きで指定します。");
         if (!conflict) b.AppendLine("    }");
         foreach (var node in nodes)
         {
@@ -132,7 +132,7 @@ public sealed partial class StructureViewGenerator
     }
 
     private static bool HasEntryPoint(INamedTypeSymbol type)
-        => type.GetMembers("StructureView").Length != 0 || type.GetMembers("Fields").Length != 0;
+        => type.GetMembers("StructureView").Length != 0 || type.GetMembers("StructureFields").Length != 0;
 
     private static void AppendSource(StringBuilder b, Node node, string name, string handle, string property)
     {

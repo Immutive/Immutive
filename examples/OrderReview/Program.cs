@@ -7,7 +7,7 @@ var before = OrderCase.Before();
 var after = OrderCase.After();
 
 var view = Order.StructureView;
-var fields = Order.Fields;
+var fields = Order.StructureFields;
 var line = fields.Lines.ByKey(7);
 var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 
