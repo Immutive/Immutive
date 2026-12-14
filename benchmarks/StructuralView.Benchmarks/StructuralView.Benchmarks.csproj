@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <TieredCompilation>false</TieredCompilation>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AssemblyMetadata Include="SDK" Value="$(NETCoreSdkVersion)" />
+  </ItemGroup>
+  <Target Name="CopyGeneratedView" AfterTargets="Build">
+    <ItemGroup>
+      <GeneratedView Include="$(CompilerGeneratedFilesOutputPath)/**/Order.StructureView.g.cs" />
+    </ItemGroup>
+    <Error Condition="'@(GeneratedView)' == ''" Text="注文モデルの生成コードが見つかりません。" />
+    <Copy SourceFiles="@(GeneratedView)" DestinationFolder="$(TargetDir)" />
+  </Target>
+</Project>
