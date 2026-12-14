@@ -16,11 +16,11 @@ var english = styles[1];
 var shippingFirstStyles = styles.Select(s => s.WithMember<Order>("Shipping", new() { Order = 1 })).ToArray();
 var reference = new Dictionary<(string Path, string Format), string>();
 var counters = new Counters();
-foreach (var view in new[] { Order.StructureView, StructureView.From<Order>("orders"), DefineOrder() })
+foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order>("orders"), DefineOrder() })
 {
-    CheckOrder(Select(view, shippingFirst: true));
-    CheckOrder(Select(view, shippingFirst: false));
-    CheckConcurrency(view);
+    CheckOrder(Select(schema, shippingFirst: true));
+    CheckOrder(Select(schema, shippingFirst: false));
+    CheckConcurrency(schema);
 }
 CheckConcurrency(DefineOrder(counters), counters);
 CheckSelectionAndVisibility();
@@ -31,17 +31,17 @@ CheckStates();
 CheckEscaping();
 Console.WriteLine("注文の表示順、翻訳と書式の優先順位、並行出力、Markdown と HTML のエスケープを確認しました。");
 
-static StructureView<Order> Select(StructureView<Order> view, bool shippingFirst)
+static StructureSchema<Order> Select(StructureSchema<Order> schema, bool shippingFirst)
 {
-    var cost = view.Field<decimal>("Shipping", "Cost");
-    var lines = view.Repeat<Line>("Lines");
+    var cost = schema.Field<decimal>("Shipping", "Cost");
+    var lines = schema.Repeat<Line>("Lines");
     var row = lines.ByKey(7);
     var price = row.Get(lines.Element.Field<decimal>("UnitPrice"));
     var subtotal = row.Get(lines.Element.Field<decimal>("Subtotal"));
-    return shippingFirst ? view.Select(cost, price, subtotal) : view.Select(price, subtotal, cost);
+    return shippingFirst ? schema.Select(cost, price, subtotal) : schema.Select(price, subtotal, cost);
 }
 
-void CheckOrder(StructureView<Order> selected)
+void CheckOrder(StructureSchema<Order> selected)
 {
     var comparison = selected.Compare(OrderCase.Before(), OrderCase.After());
     var changes = comparison.Changes.ToArray();
@@ -88,9 +88,9 @@ void CheckOrder(StructureView<Order> selected)
     Check(comparison.Before.Values.Single(v => v.Path.Equals(paths[1])).Value is 1200m);
 }
 
-void CheckConcurrency(StructureView<Order> view, Counters? counts = null)
+void CheckConcurrency(StructureSchema<Order> schema, Counters? counts = null)
 {
-    var comparison = Select(view, shippingFirst: true).Compare(OrderCase.Before(), OrderCase.After());
+    var comparison = Select(schema, shippingFirst: true).Compare(OrderCase.Before(), OrderCase.After());
     Check(comparison.Changes.Count() == 2);
     if (counts is not null)
         Check(counts is { Before: 1, After: 1, Compared: 1, Translated: 0, Formatted: 0 });
@@ -113,20 +113,20 @@ void CheckConcurrency(StructureView<Order> view, Counters? counts = null)
 
 void CheckSelectionAndVisibility()
 {
-    var views = new[] { ObservedOrder.StructureView, StructureView.From<ObservedOrder>("order"), ObservedOrder.Define() };
-    foreach (var view in views)
+    var views = new[] { ObservedOrder.StructureSchema, StructureSchema.From<ObservedOrder>("order"), ObservedOrder.Define() };
+    foreach (var schema in views)
     {
         var before = new ObservedOrder(OrderCase.Before());
         var after = new ObservedOrder(OrderCase.After());
-        var lines = view.Repeat<ObservedLine>("Lines");
+        var lines = schema.Repeat<ObservedLine>("Lines");
         var price = lines.ByKey(7).Get(lines.Element.Field<decimal>("UnitPrice"));
-        var selected = view.Select(price).Compare(before, after);
+        var selected = schema.Select(price).Compare(before, after);
         Check(selected.Changes.Single() is
             { Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "UnitPrice" }], Before.Value: 100m, After.Value: 50m });
         Check(!selected.RenderHtml(japanese with { DifferencesOnly = false }).Contains("Shipping"));
         Check(before.Shipping.CostReads == 0 && after.Shipping.CostReads == 0);
 
-        var full = view.Compare(before, after);
+        var full = schema.Compare(before, after);
         var changes = full.Changes.ToArray();
         var cost = changes.Single(c => c.Path is [{ MemberId: "Shipping" }, { MemberId: "Cost" }]).Path;
         Check(before.Shipping.CostReads == 1 && after.Shipping.CostReads == 1);
@@ -150,9 +150,9 @@ void CheckSelectionAndVisibility()
 
 void CheckFormats()
 {
-    var view = DefineOrder();
-    var cost = view.Field<decimal>("Shipping", "Cost");
-    var configured = Select(view.WithFormat(cost, (v, culture) => "送料 " + v.ToString("N1", culture)), true);
+    var schema = DefineOrder();
+    var cost = schema.Field<decimal>("Shipping", "Cost");
+    var configured = Select(schema.WithFormat(cost, (v, culture) => "送料 " + v.ToString("N1", culture)), true);
     var comparison = configured.Compare(OrderCase.Before(), OrderCase.After());
     var path = comparison.Changes.Single(x => x.Before!.Value is 1200m).Path;
     var number = styles[2] with { NumberFormat = "F1" };
@@ -188,7 +188,7 @@ void CheckFormats()
     var wrong = keyed.WithPath(path, new StructureItemStyle().WithFormat<int>((_, _) => "整数"));
     Throws<InvalidOperationException>(() => comparison.RenderMarkdown(wrong));
 
-    var amounts = StructureView.Define<decimal>("amount", b => b.Scalar("Amount", x => x));
+    var amounts = StructureSchema.Define<decimal>("amount", b => b.Scalar("Amount", x => x));
     var rounded = amounts.Compare(1.01m, 1.02m);
     var collision = japanese with { NumberFormat = "F1", Labels = new() { Modified = "更新", DisplayCollision = "丸め後に一致" } };
     Check(rounded.RenderMarkdown(collision).Contains("1.0 | 1.0 | 更新 (丸め後に一致)"));
@@ -198,15 +198,15 @@ void CheckFormats()
 void CheckMemberIdentity()
 {
     var input = new OrderSummary(12.34m);
-    var dynamicView = StructureView.Define<OrderSummary>("summary", b =>
+    var dynamicSchema = StructureSchema.Define<OrderSummary>("summary", b =>
         b.Scalar("fee", x => x.ShippingFee, _ => "送料"));
     var culture = new CultureInfo("de-DE");
     var plain = english with { UseDefaults = false, Culture = culture, NumberFormat = "F1" };
     var customized = plain.WithMember<OrderSummary>("fee", new() { Label = _ => "Fee" });
     culture.NumberFormat.NumberDecimalSeparator = ".";
-    foreach (var view in new[] { OrderSummary.StructureView, StructureView.From<OrderSummary>("summary"), dynamicView })
+    foreach (var schema in new[] { OrderSummary.StructureSchema, StructureSchema.From<OrderSummary>("summary"), dynamicSchema })
     {
-        var result = view.Read(input);
+        var result = schema.Read(input);
         Check(result.RenderMarkdown(plain).Contains("- fee — 12,3"));
         Check(result.RenderMarkdown(customized).Contains("- Fee — 12,3"));
         var hidden = new List<StructurePath> { result.Values.Single().Path };
@@ -219,9 +219,9 @@ void CheckMemberIdentity()
 
 void CheckFlatten()
 {
-    var amount = StructureView.Define<decimal>("amount", b => b.Scalar("Amount", x => x, _ => "金額"));
-    var fee = StructureView.Define<decimal>("fee", b => b.Group("Inner", x => x, amount, _ => "配送料"));
-    var order = StructureView.Define<(decimal Fee, decimal Price)>("amounts", b =>
+    var amount = StructureSchema.Define<decimal>("amount", b => b.Scalar("Amount", x => x, _ => "金額"));
+    var fee = StructureSchema.Define<decimal>("fee", b => b.Group("Inner", x => x, amount, _ => "配送料"));
+    var order = StructureSchema.Define<(decimal Fee, decimal Price)>("amounts", b =>
     {
         b.Group("Delivery", x => x.Fee, fee, _ => "配送");
         b.Scalar("Price", x => x.Price, _ => "金額");
@@ -250,7 +250,7 @@ void CheckFlatten()
 
 void CheckStates()
 {
-    var states = StructureView.Define<State?>("state", b => b.Scalar("Status", x => x));
+    var states = StructureSchema.Define<State?>("state", b => b.Scalar("Status", x => x));
     var labels = new StructureLabels
     {
         Item = "内容", Before = "旧", After = "新", Change = "判定", Modified = "更新",
@@ -270,7 +270,7 @@ void CheckStates()
 
 void CheckEscaping()
 {
-    var notes = StructureView.Define<string>("note", b => b.Scalar("Note", x => x, _ => "<注記>&"));
+    var notes = StructureSchema.Define<string>("note", b => b.Scalar("Note", x => x, _ => "<注記>&"));
     var pair = notes.Compare("", "a|b\r\n<script>&\"'\\`*_[]~!");
     var style = english with { Layout = StructureLayout.Flat, Labels = new() { Item = "<項目>|", EmptyString = "空欄" } };
     var markdown = pair.RenderMarkdown(style);
@@ -295,10 +295,10 @@ void CheckEscaping()
     }
 }
 
-static StructureView<Order> DefineOrder(Counters? counts = null)
+static StructureSchema<Order> DefineOrder(Counters? counts = null)
 {
     var resources = new ResourceManager(typeof(Labels));
-    var shipping = StructureView.Define<ShippingOptions>("shipping", b =>
+    var shipping = StructureSchema.Define<ShippingOptions>("shipping", b =>
         b.Scalar("Cost", s =>
         {
             var cost = s.Cost;
@@ -321,12 +321,12 @@ static StructureView<Order> DefineOrder(Counters? counts = null)
             if (counts != null) Interlocked.Increment(ref counts.Formatted);
             return v.ToString("N2", culture);
         }));
-    var line = StructureView.Define<Line>("line", b =>
+    var line = StructureSchema.Define<Line>("line", b =>
     {
         b.Scalar("UnitPrice", x => x.UnitPrice, ui => resources.GetString("UnitPrice", ui));
         b.Scalar("Subtotal", x => x.Subtotal, ui => resources.GetString("Subtotal", ui));
     });
-    return StructureView.Define<Order>("orders", b =>
+    return StructureSchema.Define<Order>("orders", b =>
     {
         b.Group("Shipping", x => x.Shipping, shipping, ui => resources.GetString("Delivery", ui));
         b.Repeat("Lines", x => x.Lines, x => x.Id, line, label: ui => resources.GetString("Lines", ui));
@@ -357,7 +357,7 @@ internal class OrderAmounts(decimal shippingFee)
     public decimal ShippingFee => shippingFee;
 }
 
-[GenerateStructureView("summary")]
+[GenerateStructureSchema("summary")]
 internal sealed class OrderSummary(decimal shippingFee) : OrderAmounts(shippingFee);
 
 enum State { Open, Sent }

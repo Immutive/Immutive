@@ -6,29 +6,29 @@ using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
-/// <summary>入力を読む前に、再利用可能な論理ビューを定義します。</summary>
-public static class StructureView
+/// <summary>公開メンバーまたは登録した取得関数からスキーマを作ります。</summary>
+public static class StructureSchema
 {
-    /// <summary>公開メンバーを Reflection で読むビューを作成します。</summary>
+    /// <summary>公開メンバーを Reflection で読むスキーマを作成します。</summary>
     /// <remarks>保存した選択を復元する用途では同じ定義に同じ ID を指定します。</remarks>
-    [RequiresUnreferencedCode("Reflection views require public member and attribute metadata.")]
-    [RequiresDynamicCode("Reflection views construct generic execution plans at runtime.")]
-    public static StructureView<T> From<T>(string id) => StructureView<T>.FromReflection(id);
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
+    public static StructureSchema<T> From<T>(string id) => StructureSchema<T>.FromReflection(id);
 
-    /// <summary>取得関数、グループ、繰り返しからビューを定義します。</summary>
-    public static StructureView<T> Define<T>(string id, Action<StructureBuilder<T>> define)
+    /// <summary>取得関数、グループ、繰り返しからスキーマを定義します。</summary>
+    public static StructureSchema<T> Define<T>(string id, Action<StructureBuilder<T>> define)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(define);
         var context = new DefinitionContext(new object());
         var schema = E.FieldSchema<T>.Define(builder => define(new(builder, context)));
-        return StructureView<T>.FromSchema(id, schema, context);
+        return StructureSchema<T>.FromSchema(id, schema, context);
     }
 }
 
-/// <summary>入力から何を読むかを表す、不変で再利用可能なビューです。</summary>
+/// <summary>入力からどの項目をどう読み、比較するかを定めた不変のスキーマです。</summary>
 /// <remarks>定義と選択は入力を読みません。値の取得と比較は呼び出しごとに新しい評価を開始します。</remarks>
-public sealed partial class StructureView<T>
+public sealed partial class StructureSchema<T>
 {
     private readonly DefinitionContext context;
     private readonly Lazy<E.FieldSchema<T>>? schema;
@@ -40,7 +40,7 @@ public sealed partial class StructureView<T>
     internal E.PreparedFieldSelection<T>? PreparedSelection { get; }
     internal DefinitionContext Context => context;
 
-    private StructureView(E.FieldCatalog<T> catalog, DefinitionContext context,
+    private StructureSchema(E.FieldCatalog<T> catalog, DefinitionContext context,
         Lazy<E.FieldSchema<T>>? schema, Func<T, E.StructureNode> inspect,
         Func<T, T, E.Comparison> compare, E.PreparedFieldSelection<T>? prepared = null,
         Lazy<E.PresentationConfiguration>? presentation = null)
@@ -56,10 +56,10 @@ public sealed partial class StructureView<T>
         defaultPresentation = presentation ?? (context.HasPresentationRules ? new(CreatePresentation) : null);
     }
 
-    /// <summary>ビューの安定した名前空間です。</summary>
+    /// <summary>同じ定義を識別するためのスキーマ ID です。</summary>
     public string Id => Catalog.Id.Value;
 
-    /// <summary>項目を選択したビューかどうかを返します。</summary>
+    /// <summary>項目を選択したスキーマかどうかを返します。</summary>
     public bool IsSelected => PreparedSelection is not null;
 
     internal E.StructureNode InspectCore(T input) => inspect(input);
@@ -68,9 +68,9 @@ public sealed partial class StructureView<T>
     private E.PresentationConfiguration CreatePresentation()
         => context.CreatePresentation(Catalog, E.PresentationConfiguration.Empty);
 
-    [RequiresUnreferencedCode("Reflection views require public member and attribute metadata.")]
-    [RequiresDynamicCode("Reflection views construct generic execution plans at runtime.")]
-    internal static StructureView<T> FromReflection(string id)
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
+    internal static StructureSchema<T> FromReflection(string id)
     {
         var catalog = E.ReflectionSchema.CreateFieldCatalog<T>(new(id));
         return new(catalog, new(new object(), reflection: true),
@@ -78,7 +78,7 @@ public sealed partial class StructureView<T>
             catalog.InspectStructure, catalog.CompareStructure);
     }
 
-    internal static StructureView<T> FromSchema(string id, E.FieldSchema<T> schema, DefinitionContext context)
+    internal static StructureSchema<T> FromSchema(string id, E.FieldSchema<T> schema, DefinitionContext context)
     {
         var catalog = schema.CreateFieldCatalog(new(id));
         context.Attach(catalog);
@@ -86,7 +86,7 @@ public sealed partial class StructureView<T>
         return new(catalog, context, new(() => schema), catalog.InspectStructure, catalog.CompareStructure);
     }
 
-    internal StructureView<T> WithCatalog(E.FieldCatalog<T> catalog, DefinitionContext replacementContext)
+    internal StructureSchema<T> WithCatalog(E.FieldCatalog<T> catalog, DefinitionContext replacementContext)
     {
         RequireComplete();
         replacementContext.Attach(catalog);
@@ -97,17 +97,17 @@ public sealed partial class StructureView<T>
     internal E.FieldSchema<T> ReusableSchema()
     {
         RequireComplete();
-        return schema?.Value ?? throw new NotSupportedException("This view cannot be reused as an object definition.");
+        return schema?.Value ?? throw new NotSupportedException("This schema cannot be reused as an object definition.");
     }
 
     private void RequireComplete()
     {
         if (IsSelected)
-            throw new InvalidOperationException("Use the complete view to define or select fields.");
+            throw new InvalidOperationException("Use the complete schema to define or select fields.");
     }
 
-    /// <summary>項目を追加した新しいビューを返します。元のビューと既存のハンドルは変わりません。</summary>
-    public StructureView<T> Extend(Action<StructureBuilder<T>> define)
+    /// <summary>項目を追加した新しいスキーマを返します。元のスキーマと既存のハンドルは変わりません。</summary>
+    public StructureSchema<T> Extend(Action<StructureBuilder<T>> define)
     {
         ArgumentNullException.ThrowIfNull(define);
         var original = ReusableSchema();
@@ -116,8 +116,8 @@ public sealed partial class StructureView<T>
         return FromSchema(Id, extended, extendedContext);
     }
 
-    /// <summary>項目と行条件を検証し、選択した範囲を読むビューを返します。</summary>
-    public StructureView<T> Select(params StructureSelection<T>[] selections)
+    /// <summary>項目と行条件を検証し、選択した範囲を読むスキーマを返します。</summary>
+    public StructureSchema<T> Select(params StructureSelection<T>[] selections)
     {
         RequireComplete();
         ArgumentNullException.ThrowIfNull(selections);
@@ -130,7 +130,7 @@ public sealed partial class StructureView<T>
         return Selected(Catalog.Prepare(bound));
     }
 
-    private StructureView<T> Selected(E.PreparedFieldSelection<T> prepared)
+    private StructureSchema<T> Selected(E.PreparedFieldSelection<T> prepared)
         => new(Catalog, context, schema, prepared.InspectStructure, prepared.CompareStructure, prepared, defaultPresentation);
 
     /// <summary>メンバー ID の経路から、単一値の型付きハンドルを取得します。</summary>
@@ -145,8 +145,8 @@ public sealed partial class StructureView<T>
     }
 
     /// <summary>グループの型付きハンドルを取得します。</summary>
-    [RequiresUnreferencedCode("Reflection views require public member and attribute metadata.")]
-    [RequiresDynamicCode("Reflection views construct generic execution plans at runtime.")]
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
     public StructureGroup<T, TGroup> Group<TGroup>(params string[] memberIds)
     {
         var path = DefinitionPath.Members(memberIds);
@@ -154,19 +154,19 @@ public sealed partial class StructureView<T>
             throw new ArgumentException("Expected an object group.", nameof(memberIds));
         if (context.DeclaredType(path) != typeof(TGroup))
             throw new ArgumentException($"Expected a group of declared type {typeof(TGroup)}.", nameof(memberIds));
-        return new(new(context, path, [], context.ChildView<TGroup>(path, () => StructureView.From<TGroup>(Id + ":group"))));
+        return new(new(context, path, [], context.ChildSchema<TGroup>(path, () => StructureSchema.From<TGroup>(Id + ":group"))));
     }
 
     /// <summary>繰り返しの型付きハンドルを取得します。</summary>
-    [RequiresUnreferencedCode("Reflection views require public member and attribute metadata.")]
-    [RequiresDynamicCode("Reflection views construct generic execution plans at runtime.")]
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
     public StructureRepeat<T, TElement> Repeat<TElement>(params string[] memberIds)
     {
         var path = DefinitionPath.Members(memberIds);
         var field = context.Find(path);
         if (field.Repetition?.ElementType != typeof(TElement))
             throw new ArgumentException($"Expected repeated elements of declared type {typeof(TElement)}.", nameof(memberIds));
-        return new(context, path, [], context.ChildView<TElement>(path, () => StructureView.From<TElement>(Id + ":element")));
+        return new(context, path, [], context.ChildSchema<TElement>(path, () => StructureSchema.From<TElement>(Id + ":element")));
     }
 
     /// <summary>選択した項目と行条件を、版付きの JSON に保存します。</summary>
@@ -178,13 +178,13 @@ public sealed partial class StructureView<T>
             StructureSelectionJsonContext.Default.StructureSelectionDocument);
     }
 
-    /// <summary>保存した選択を現在の定義と照合し、すべて有効な場合だけビューを返します。</summary>
+    /// <summary>保存した選択を現在の定義と照合し、すべて有効な場合だけスキーマを返します。</summary>
     /// <remarks>
     /// 保存時と現在の繰り返しの種別、宣言されたキー規則 ID を検査します。
     /// 双方で規則 ID が未指定の場合、関数の意味は検査できません。
     /// 形式 1 の ByKey と All は元の規則を確認できないため、項目を選び直してください。
     /// </remarks>
-    public StructureView<T> RestoreSelection(string json)
+    public StructureSchema<T> RestoreSelection(string json)
     {
         RequireComplete();
         ArgumentNullException.ThrowIfNull(json);
@@ -200,7 +200,7 @@ public sealed partial class StructureView<T>
         }
         if (document.Format != "StructuralView.Selection" || document.Selection is null ||
             document.Version != document.Selection.Version || document.ViewId != Id)
-            throw new ArgumentException("The selection format, version, or view ID does not match.", nameof(json));
+            throw new ArgumentException("The selection format, version, or schema ID does not match.", nameof(json));
         try { return Selected(Catalog.Restore(document.Selection)); }
         catch (E.FieldSelectionRestoreException error)
         {
@@ -211,6 +211,7 @@ public sealed partial class StructureView<T>
 
 }
 
+// 保存形式ではスキーマ ID を viewId として読み書きする。
 internal sealed record StructureSelectionDocument(string Format, int Version, string ViewId,
     E.FieldSelectionSnapshot Selection);
 
@@ -219,7 +220,7 @@ internal sealed record StructureSelectionDocument(string Format, int Version, st
 [JsonSerializable(typeof(StructureSelectionDocument))]
 internal partial class StructureSelectionJsonContext : JsonSerializerContext;
 
-/// <summary>ビューの一階層へ、型付きの項目を登録します。</summary>
+/// <summary>スキーマの一階層へ、型付きの項目を登録します。</summary>
 /// <remarks>ビルダーは定義コールバックの中だけで使用できます。ID は同じ親の中で一意にします。</remarks>
 public sealed partial class StructureBuilder<T>
 {
@@ -255,19 +256,19 @@ public sealed partial class StructureBuilder<T>
         return new(HandleContext, HandlePath(id));
     }
 
-    /// <summary>再利用可能なビューを、グループとして配置します。</summary>
-    public StructureGroup<T, TGroup> Group<TGroup>(string id, Func<T, TGroup> read, StructureView<TGroup> view,
+    /// <summary>再利用可能なスキーマを、グループとして配置します。</summary>
+    public StructureGroup<T, TGroup> Group<TGroup>(string id, Func<T, TGroup> read, StructureSchema<TGroup> schema,
         Func<CultureInfo, string?>? label = null, int? order = null)
     {
-        ArgumentNullException.ThrowIfNull(view);
-        builder.Group(new(id), read, view.ReusableSchema(), label, order);
-        context.Register(id, typeof(TGroup), view, view.Context);
-        return new(new(HandleContext, HandlePath(id), [], view));
+        ArgumentNullException.ThrowIfNull(schema);
+        builder.Group(new(id), read, schema.ReusableSchema(), label, order);
+        context.Register(id, typeof(TGroup), schema, schema.Context);
+        return new(new(HandleContext, HandlePath(id), [], schema));
     }
 
     /// <summary>要素を元の位置で照合する繰り返しを配置します。</summary>
     public StructureRepeat<T, TElement> Repeat<TElement>(string id, Func<T, IReadOnlyList<TElement>?> read,
-        StructureView<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null)
+        StructureSchema<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null)
     {
         ArgumentNullException.ThrowIfNull(element);
         builder.Repeat(new(id), read, element.ReusableSchema(), label, order);
@@ -277,7 +278,7 @@ public sealed partial class StructureBuilder<T>
 
     /// <summary>要素を一意なキーで照合する繰り返しを配置します。</summary>
     public StructureRepeat<T, TElement> Repeat<TElement, TKey>(string id, Func<T, IReadOnlyList<TElement>?> read,
-        Func<TElement, TKey> key, StructureView<TElement> element, IEqualityComparer<TKey>? comparer = null,
+        Func<TElement, TKey> key, StructureSchema<TElement> element, IEqualityComparer<TKey>? comparer = null,
         string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(element);

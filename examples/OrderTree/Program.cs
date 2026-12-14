@@ -2,11 +2,11 @@ using System.Globalization;
 using OrderExample;
 using Immutive.StructuralView;
 
-var view = StructureView.From<Order>("orders");
-var cost = view.Field<decimal>(nameof(Order.Shipping), nameof(ShippingOptions.Cost));
-var lines = view.Repeat<Line>(nameof(Order.Lines));
+var schema = StructureSchema.From<Order>("orders");
+var cost = schema.Field<decimal>(nameof(Order.Shipping), nameof(ShippingOptions.Cost));
+var lines = schema.Repeat<Line>(nameof(Order.Lines));
 var line = lines.ByKey(7);
-var selected = view.Select(
+var selected = schema.Select(
     cost,
     line.Get(lines.Element.Field<decimal>(nameof(Line.UnitPrice))),
     line.Get(lines.Element.Field<decimal>(nameof(Line.Subtotal))));
@@ -14,23 +14,23 @@ var selected = view.Select(
 var before = OrderCase.Before();
 var after = OrderCase.After();
 var comparison = selected.Compare(before, after);
-var result = comparison.After;
+StructureTree tree = comparison.After;
 if (comparison.Changes.Count() != 2)
     throw new InvalidOperationException("送料と単価の 2 件が変わる想定です。");
 var ja = CultureInfo.GetCultureInfo("ja-JP");
 var en = CultureInfo.GetCultureInfo("en-US");
-var japanese = RenderTree(result.Root, ja, ja);
-var english = RenderTree(result.Root, en, en);
+var japanese = RenderTree(tree.Root, ja, ja);
+var english = RenderTree(tree.Root, en, en);
 Console.Write(japanese);
 
 // 同じ取得結果を、選択順の値とツリーの両方で確認する。
 var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "order.txt"));
-if (!result.Values.Select(v => v.Value).SequenceEqual([1500.5m, 50m, 100m]) ||
+if (!tree.Values.Select(v => v.Value).SequenceEqual([1500.5m, 50m, 100m]) ||
     japanese != expected.ReplaceLineEndings("\n") || !english.Contains("Shipping fee = 1,500.50"))
     throw new InvalidOperationException("注文の値または表示が期待と異なります。");
 
 // 生成した定義でも同じ選択を復元して照合する。
-var generated = Order.StructureView.RestoreSelection(selected.SaveSelection()).Read(after);
+var generated = Order.StructureSchema.RestoreSelection(selected.SaveSelection()).Read(after);
 if (japanese != RenderTree(generated.Root, ja, ja) || english != RenderTree(generated.Root, en, en))
     throw new InvalidOperationException("生成した定義と Reflection で表示が異なります。");
 

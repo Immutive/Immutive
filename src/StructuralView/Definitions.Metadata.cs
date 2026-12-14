@@ -63,15 +63,15 @@ public sealed class StructureFieldInfo
     internal object Family { get; }
     internal object DefinitionIdentity { get; }
     internal E.FieldDefinition Inner { get; }
-    // Root-first declaration snapshots, without a reference to the owning view.
+    // Root-first declaration snapshots, without a reference to the owning schema.
     internal E.FieldDefinition[] Ancestors { get; }
     internal StructureFieldInfo(object family, object definitionIdentity, E.FieldDefinition field,
         StructureFieldContract? contract, E.FieldDefinition[] ancestors)
         => (Family, DefinitionIdentity, Inner, Contract, Ancestors)
             = (family, definitionIdentity, field, contract, ancestors);
 
-    /// <summary>この項目を識別するViewの名前空間です。</summary>
-    public string ViewId => Inner.Reference.CatalogId.Value;
+    /// <summary>この項目が属するスキーマの ID です。</summary>
+    public string SchemaId => Inner.Reference.CatalogId.Value;
     /// <summary>この配置における安定した項目IDです。</summary>
     public string Id => Inner.Reference.FieldId.Value;
     /// <summary>宣言されたメンバーIDです。繰り返しの要素定義ではnullの場合があります。</summary>
@@ -116,12 +116,12 @@ public sealed partial class StructureField<T, TValue>
 internal sealed partial class DefinitionContext
 {
     internal object MetadataIdentity => (Volatile.Read(ref lookup)
-        ?? throw new InvalidOperationException("The view definition is not complete.")).MetadataIdentity;
+        ?? throw new InvalidOperationException("The schema is not complete.")).MetadataIdentity;
 
     internal StructureFieldInfo Describe(DefinitionPath path)
     {
         var source = Volatile.Read(ref lookup)
-            ?? throw new InvalidOperationException("The view definition is not complete.");
+            ?? throw new InvalidOperationException("The schema is not complete.");
         var resolved = source.Resolve(path);
         var declarations = resolved.Declarations;
         return new(family, source.MetadataIdentity, resolved.Field, ContractAt(path),
@@ -129,7 +129,7 @@ internal sealed partial class DefinitionContext
     }
 }
 
-public sealed partial class StructureView<T>
+public sealed partial class StructureSchema<T>
 {
     /// <summary>定義に再帰する経路が含まれるかどうかを返します。入力は読みません。</summary>
     public bool IsRecursive => Catalog.IsRecursive;
@@ -181,7 +181,7 @@ public sealed partial class StructureView<T>
         if (parent is not null && ReferenceEquals(context.MetadataIdentity, parent.DefinitionIdentity)) return true;
         if (parent is not null && (!ReferenceEquals(context.Family, parent.Family) ||
             !Catalog.TryGetField(parent.Inner.Reference, out var field) || !parent.Inner.SameDeclaration(field)))
-            throw new ArgumentException("The field belongs to a different view definition.", nameof(parent));
+            throw new ArgumentException("The field belongs to a different schema.", nameof(parent));
         if (parent is not null)
             foreach (var ancestor in parent.Ancestors)
                 if (!Catalog.TryGetField(ancestor.Reference, out var currentAncestor) || !ancestor.SameDeclaration(currentAncestor))
@@ -191,7 +191,7 @@ public sealed partial class StructureView<T>
 
     /// <summary>特定の項目の値比較だけを変更します。行のキーの照合方法は変更しません。</summary>
     /// <remarks>comparisonIdを省略した場合、この項目の比較規則の監査用IDは未宣言になります。</remarks>
-    public StructureView<T> WithComparer<TValue>(StructureField<T, TValue> field,
+    public StructureSchema<T> WithComparer<TValue>(StructureField<T, TValue> field,
         IEqualityComparer<TValue> comparer, string? comparisonId = null)
     {
         RequireComplete();
@@ -204,7 +204,7 @@ public sealed partial class StructureView<T>
     }
 
     /// <summary>特定の項目の表示書式を変更します。数値カルチャを受け取り、nullを返すと既定表示になります。</summary>
-    public StructureView<T> WithFormat<TValue>(StructureField<T, TValue> field,
+    public StructureSchema<T> WithFormat<TValue>(StructureField<T, TValue> field,
         Func<TValue, CultureInfo, string?> format)
     {
         RequireComplete();
@@ -217,7 +217,7 @@ public sealed partial class StructureView<T>
     }
 
     /// <summary>項目の単位、計算規則などの監査用識別子を変更します。入力値と比較方法は変更しません。</summary>
-    public StructureView<T> WithContract<TValue>(StructureField<T, TValue> field, StructureFieldContract contract)
+    public StructureSchema<T> WithContract<TValue>(StructureField<T, TValue> field, StructureFieldContract contract)
     {
         RequireComplete();
         ArgumentNullException.ThrowIfNull(field);

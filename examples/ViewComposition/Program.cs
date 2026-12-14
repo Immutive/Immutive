@@ -5,17 +5,17 @@ using OrderExample;
 var before = OrderCase.Before();
 var after = OrderCase.After();
 var unitPrice = Order.StructureFields.Lines.ByKey(7).UnitPrice;
-var view = Order.StructureView.Select(unitPrice);
-var comparison = view.Compare(before, after);
+var schema = Order.StructureSchema.Select(unitPrice);
+var comparison = schema.Compare(before, after);
 if (comparison.Before.Values.Single().Value is not 100m || comparison.After.Values.Single().Value is not 50m ||
-    comparison.Changes.Single().Path[^2].Key is not 7 || view.Read(after).Values.Single().Value is not 50m)
+    comparison.Changes.Single().Path[^2].Key is not 7 || schema.Read(after).Values.Single().Value is not 50m)
     throw new InvalidOperationException("明細 7 の単価を確認できません。");
 
-// どちらのビューも Line.Id の [StructureKey] を使う。税額は実行時に追加する。
-var generated = Order.StructureView;
+// どちらのスキーマも Line.Id の [StructureKey] を使う。税額は実行時に追加する。
+var generated = Order.StructureSchema;
 var items = Order.StructureFields.Lines;
 var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
-var reflected = StructureView.From<Order>("orders");
+var reflected = StructureSchema.From<Order>("orders");
 var lines = reflected.Repeat<Line>(nameof(Order.Lines));
 var reflectedSelection = WithTax(reflected, lines, lines.Element.Field<decimal>(nameof(Line.UnitPrice)));
 
@@ -25,7 +25,7 @@ Check("Reflection + Extend", reflectedSelection.Compare(before, after));
 // 属性のない型を Reflection で読むと、Id という項目があっても位置で照合する。
 var plainBefore = new PlainOrder([new(7, 100m, 1), new(8, 25m, 1)]);
 var plainAfter = new PlainOrder([new(8, 40m, 1), new(7, 50m, 2)]);
-var positional = StructureView.From<PlainOrder>("positional-orders");
+var positional = StructureSchema.From<PlainOrder>("positional-orders");
 var rows = positional.Repeat<PlainLine>(nameof(PlainOrder.Lines));
 var id = rows.Element.Field<int>(nameof(PlainLine.Id));
 var keyed = positional.WithKey(rows, id, policyId: "order-line-id");
@@ -41,7 +41,7 @@ if (change.Before?.Value is not 7 || change.After?.Value is not 8)
 Console.WriteLine($"属性なし + Reflection  先頭の明細 {change.Before.Value} → {change.After.Value}");
 
 // 明細の公開項目をそのまま使い、税額の計算と、親で使うキーだけを指定する。
-var reflectedLine = StructureView.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
+var reflectedLine = StructureSchema.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
 var plainComparison = SelectById(reflectedLine).Compare(plainBefore, plainAfter);
 Check("属性なし + Reflection + Define", plainComparison);
 
@@ -59,7 +59,7 @@ if (!japanese.Contains("単価") || !english.Contains("Unit price") ||
     throw new InvalidOperationException("単価の表示と差分件数が一致しません。");
 
 // 明細の項目も自分で定義する場合は、必要な単価と税額だけを登録できる。
-var manualLine = StructureView.Define<PlainLine>("line", b =>
+var manualLine = StructureSchema.Define<PlainLine>("line", b =>
 {
     b.Scalar(nameof(PlainLine.UnitPrice), line => line.UnitPrice);
     b.Scalar("Tax", Tax);
@@ -68,16 +68,16 @@ Check("属性なし + Define", SelectById(manualLine).Compare(plainBefore, plain
 
 static decimal Tax(PlainLine line) => line.UnitPrice * line.Quantity * 0.10m;
 
-static StructureView<PlainOrder> SelectById(StructureView<PlainLine> item)
+static StructureSchema<PlainOrder> SelectById(StructureSchema<PlainLine> item)
 {
-    var view = StructureView.Define<PlainOrder>("plain-orders", b =>
+    var schema = StructureSchema.Define<PlainOrder>("plain-orders", b =>
         b.Repeat(nameof(PlainOrder.Lines), order => order.Lines, line => line.Id, item));
-    var row = view.Repeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
-    return view.Select(row.Get(item.Field<decimal>(nameof(PlainLine.UnitPrice))),
+    var row = schema.Repeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
+    return schema.Select(row.Get(item.Field<decimal>(nameof(PlainLine.UnitPrice))),
         row.Get(item.Field<decimal>("Tax")));
 }
 
-static StructureView<Order> WithTax(StructureView<Order> source, StructureRepeat<Order, Line> lines,
+static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRepeat<Order, Line> lines,
     StructureField<Line, decimal> unitPrice)
 {
     var row = lines.ByKey(7);
@@ -88,7 +88,7 @@ static StructureView<Order> WithTax(StructureView<Order> source, StructureRepeat
 
     if (source.GetDescendants().Any(field => field.MemberId == "Tax") ||
         !extended.GetDescendants().Any(field => field.MemberId == "Tax"))
-        throw new InvalidOperationException("拡張したビューだけに税額が必要です。");
+        throw new InvalidOperationException("拡張したスキーマだけに税額が必要です。");
     return extended.Select(price, row.Get(tax));
 }
 

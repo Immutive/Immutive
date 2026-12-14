@@ -14,9 +14,9 @@ Console.WriteLine("項目の選択・取得・比較を確認しました。");
 static void CheckOrders()
 {
     var row = ObservedOrder.StructureFields.Lines.ByKey(7);
-    var generated = ObservedOrder.StructureView.Select(ObservedOrder.StructureFields.Shipping.Cost, row.UnitPrice, row.Subtotal);
+    var generated = ObservedOrder.StructureSchema.Select(ObservedOrder.StructureFields.Shipping.Cost, row.UnitPrice, row.Subtotal);
 
-    foreach (var selected in new[] { generated, Select(StructureView.From<ObservedOrder>("order")), Select(ObservedOrder.Define()) })
+    foreach (var selected in new[] { generated, Select(StructureSchema.From<ObservedOrder>("order")), Select(ObservedOrder.Define()) })
     {
         var before = new ObservedOrder(OrderCase.Before());
         var after = new ObservedOrder(Reordered());
@@ -48,11 +48,11 @@ static void CheckOrders()
         Check(before.Lines[1] is { PriceReads: 0, SubtotalReads: 0 } && after.Lines[0] is { PriceReads: 0, SubtotalReads: 0 });
     }
 
-    static StructureView<ObservedOrder> Select(StructureView<ObservedOrder> view)
+    static StructureSchema<ObservedOrder> Select(StructureSchema<ObservedOrder> schema)
     {
-        var lines = view.Repeat<ObservedLine>("Lines");
+        var lines = schema.Repeat<ObservedLine>("Lines");
         var row = lines.ByKey(7);
-        return view.Select(view.Field<decimal>("Shipping", "Cost"),
+        return schema.Select(schema.Field<decimal>("Shipping", "Cost"),
             row.Get(lines.Element.Field<decimal>("UnitPrice")), row.Get(lines.Element.Field<decimal>("Subtotal")));
     }
 }
@@ -65,13 +65,13 @@ static Order Reordered()
 
 static void CheckScopes()
 {
-    var view = ObservedOrder.Define();
-    var lines = view.Repeat<ObservedLine>("Lines");
+    var schema = ObservedOrder.Define();
+    var lines = schema.Repeat<ObservedLine>("Lines");
     var price = lines.Element.Field<decimal>("UnitPrice");
     var before = new ObservedOrder(OrderCase.Before());
     var after = new ObservedOrder(Reordered());
 
-    var all = view.Select(lines.All().Get(price));
+    var all = schema.Select(lines.All().Get(price));
     var changes = all.Compare(before, after).Changes.ToArray();
     Check(changes.Count(c => c.Kind == StructureChangeKind.Modified) == 2);
     Check(changes.Single(c => c.Kind == StructureChangeKind.Reordered) is { BeforeOrder: [7, 8], AfterOrder: [8, 7] });
@@ -83,12 +83,12 @@ static void CheckScopes()
     Check(change is { Before.Value: 25m, After.Value: 50m, Path: [_, { Index: 1 }, _] });
 
     var byKey = lines.ByKey(7).Get(price);
-    Throws<ArgumentException>(() => view.Select());
-    Throws<ArgumentException>(() => view.Select(byKey, lines.All().Get(price)));
-    Throws<ArgumentException>(() => view.Select(byKey, lines.ByKey(7).Get(price)));
-    Throws<ArgumentException>(() => view.Field<decimal>("Lines", "UnitPrice"));
-    Throws<ArgumentException>(() => view.Field<int>("Shipping", "Cost"));
-    Throws<ArgumentException>(() => view.Repeat<ObservedShipping>("Lines"));
+    Throws<ArgumentException>(() => schema.Select());
+    Throws<ArgumentException>(() => schema.Select(byKey, lines.All().Get(price)));
+    Throws<ArgumentException>(() => schema.Select(byKey, lines.ByKey(7).Get(price)));
+    Throws<ArgumentException>(() => schema.Field<decimal>("Lines", "UnitPrice"));
+    Throws<ArgumentException>(() => schema.Field<int>("Shipping", "Cost"));
+    Throws<ArgumentException>(() => schema.Repeat<ObservedShipping>("Lines"));
     Throws<ArgumentException>(() => lines.ByKey("7"));
     Throws<ArgumentException>(() => lines.ByIndex(0));
     Throws<ArgumentException>(() => rows.ByKey(7));
@@ -97,10 +97,10 @@ static void CheckScopes()
     Throws<ArgumentException>(() => lines.ByKey(7).Get(rows.Element.Field<decimal>("UnitPrice")));
 
     // 保存データから明細の選択範囲だけを取り除いても、全件には広げない。
-    var single = view.Select(byKey);
+    var single = schema.Select(byKey);
     var document = JsonNode.Parse(single.SaveSelection())!;
     document["selection"]!["selections"]![0]!["elementSelectors"] = new JsonArray();
-    Throws<ArgumentException>(() => view.RestoreSelection(document.ToJsonString()));
+    Throws<ArgumentException>(() => schema.RestoreSelection(document.ToJsonString()));
 
     var duplicate = new ObservedOrder(OrderCase.Before() with { Lines = [new(7, 1m, 1), new(7, 2m, 1)] });
     var result = single.Read(duplicate);
@@ -111,11 +111,11 @@ static void CheckScopes()
 
 static void CheckPredicate()
 {
-    var view = ObservedOrder.Define();
-    var lines = view.Repeat<ObservedLine>("Lines");
+    var schema = ObservedOrder.Define();
+    var lines = schema.Repeat<ObservedLine>("Lines");
     var price = lines.Element.Field<decimal>("UnitPrice");
     int tests = 0;
-    var selected = view.Select(lines.Where(price, value =>
+    var selected = schema.Select(lines.Where(price, value =>
     {
         Interlocked.Increment(ref tests);
         return value >= 100m;
@@ -136,12 +136,12 @@ static void CheckPredicate()
 static void CheckPredicateOwner()
 {
     int reads = 0;
-    var line = StructureView.Define<Line>("line", b =>
+    var line = StructureSchema.Define<Line>("line", b =>
     {
         b.Scalar("Price", l => l.UnitPrice);
         b.Scalar("Quantity", l => l.Quantity);
     });
-    var source = StructureView.Define<Order>("orders", b =>
+    var source = StructureSchema.Define<Order>("orders", b =>
         b.Repeat("Lines", order => order.Lines, l => l.Id, line));
     var lines = source.Repeat<Line>("Lines");
     var first = source.Extend(lines, "discount", b =>
@@ -176,16 +176,16 @@ static void CheckPredicateOwner()
 static void CheckCaching()
 {
     int reads = 0, comparisons = 0;
-    var view = StructureView.Define<Line>("line", b => b.Scalar("UnitPrice", x =>
+    var schema = StructureSchema.Define<Line>("line", b => b.Scalar("UnitPrice", x =>
     {
         Interlocked.Increment(ref reads);
         if (x.Quantity == 0) throw new ProbeException();
         return x.UnitPrice;
     }));
-    var price = view.Field<decimal>("UnitPrice");
+    var price = schema.Field<decimal>("UnitPrice");
     var before = OrderCase.Before().Lines[0];
     var after = OrderCase.After().Lines[0];
-    var exact = view.WithComparer(price, EqualityComparer<decimal>.Create((a, b) =>
+    var exact = schema.WithComparer(price, EqualityComparer<decimal>.Create((a, b) =>
     {
         Interlocked.Increment(ref comparisons);
         return a == b;
@@ -203,7 +203,7 @@ static void CheckCaching()
     var unchanged = exact.Compare(before, after with { UnitPrice = before.UnitPrice });
     Concurrent(_ => Check(!unchanged.HasChanges && !unchanged.Changes.Any()));
     Check(reads == 4 && comparisons == 2);
-    var sameRange = view.WithComparer(price, EqualityComparer<decimal>.Create(
+    var sameRange = schema.WithComparer(price, EqualityComparer<decimal>.Create(
         (a, b) => decimal.Floor(a / 1000m) == decimal.Floor(b / 1000m),
         a => decimal.Floor(a / 1000m).GetHashCode())).Select(price);
     Check(!sameRange.Compare(before, after).HasChanges && comparison.HasChanges);
@@ -216,7 +216,7 @@ static void CheckCaching()
         else _ = failedRead.Root.Children.Single();
     });
     Check(reads == 7);
-    var failedCompare = view.WithComparer(price, EqualityComparer<decimal>.Create((_, _) =>
+    var failedCompare = schema.WithComparer(price, EqualityComparer<decimal>.Create((_, _) =>
     {
         Interlocked.Increment(ref comparisons);
         throw new ProbeException();
@@ -264,12 +264,12 @@ static T Throws<T>(Action action) where T : Exception
 
 static void CheckStates()
 {
-    var line = StructureView.Define<NoteLine>("line", b => b.Scalar("Note", x => x.Note));
-    var view = StructureView.Define<Notes>("notes", b => b.Repeat("Lines", x => x.Lines, x => x.Id, line));
-    var lines = view.Repeat<NoteLine>("Lines");
+    var line = StructureSchema.Define<NoteLine>("line", b => b.Scalar("Note", x => x.Note));
+    var schema = StructureSchema.Define<Notes>("notes", b => b.Repeat("Lines", x => x.Lines, x => x.Id, line));
+    var lines = schema.Repeat<NoteLine>("Lines");
     var note = line.Field<string?>("Note");
-    var all = view.Select(lines.All().Get(note));
-    var selected = view.Select(lines.ByKey(7).Get(note));
+    var all = schema.Select(lines.All().Get(note));
+    var selected = schema.Select(lines.ByKey(7).Get(note));
     var empty = new Notes([]);
     var missing = new Notes([new(8, "対象外")]);
     var parentNull = new Notes(null);
@@ -293,17 +293,17 @@ static void CheckStates()
         Check(changed.Changes.Single() is { Kind: StructureChangeKind.Modified, Path: [{ MemberId: "Lines" }] });
     }
 
-    static void Missing(StructureResult result)
+    static void Missing(StructureTree result)
     {
         Check(result.Values.Single() is { Status: StructureValueStatus.Missing, Node: null, Path: [{ MemberId: "Lines" }] });
         Check(result.Root.Children.Single() is { Kind: StructureNodeKind.Group, Children.Count: 0 });
     }
-    static void NullParent(StructureResult result)
+    static void NullParent(StructureTree result)
     {
         Check(result.Values.Single() is { Status: StructureValueStatus.NullAncestor, Node: null, Path: [{ MemberId: "Lines" }] });
         Check(result.Root.Children.Single() is { Kind: StructureNodeKind.Scalar, Value: null });
     }
-    static void NullValue(StructureResult result)
+    static void NullValue(StructureTree result)
     {
         var value = result.Values.Single();
         Check(value is { Status: StructureValueStatus.Present, Node.Value: null, Value: null });

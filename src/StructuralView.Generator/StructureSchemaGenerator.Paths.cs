@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Immutive.StructuralView.Generator;
 
-public sealed partial class StructureViewGenerator
+public sealed partial class StructureSchemaGenerator
 {
     private const string Api = "global::Immutive.StructuralView.";
 
@@ -13,14 +13,14 @@ public sealed partial class StructureViewGenerator
     {
         var model = TypeName(root.Type);
         // A real member hides the extension. Keep the two entry points together in that case.
-        bool conflict = root.Type.Name is "StructureView" or "StructureFields" ||
+        bool conflict = root.Type.Name is "StructureSchema" or "StructureFields" ||
             root.Type.TypeKind == TypeKind.Interface && root.Type.AllInterfaces.Any(HasEntryPoint);
         for (var type = root.Type; type is not null; type = type.BaseType)
             conflict |= HasEntryPoint(type);
         if (!conflict) b.AppendLine($"    extension({model}) {{");
-        Property($"{Api}StructureView<{model}>", conflict ? "View" : "StructureView", "node0.Value.View",
-            "入力を読み取り、比較するための共通のビューです。");
-        Property(PathName(root, "Root"), "StructureFields", "default", "生成したビューの項目を型付きで指定します。");
+        Property($"{Api}StructureSchema<{model}>", conflict ? "Schema" : "StructureSchema", "node0.Value.Schema",
+            "入力を読み取り、比較するための共通のスキーマです。");
+        Property(PathName(root, "Root"), "StructureFields", "default", "生成したスキーマの項目を型付きで指定します。");
         if (!conflict) b.AppendLine("    }");
         foreach (var node in nodes)
         {
@@ -28,11 +28,11 @@ public sealed partial class StructureViewGenerator
             var i = node.Index;
             var name = Literal(node == root ? id : id + "::" + node.Type.ToDisplayString());
             b.AppendLine($"    private sealed class Node{i} {{")
-                .AppendLine($"        internal {Api}StructureView<{source}> View {{ get; }}");
+                .AppendLine($"        internal {Api}StructureSchema<{source}> Schema {{ get; }}");
             for (int j = 0; j < node.Members.Count; j++)
                 b.AppendLine($"        internal {Handle(node.Members[j], source)} M{j} = null!;");
             b.AppendLine($"        internal Node{i}() {{")
-                .AppendLine($"            View = {Api}StructureView.Define<{source}>({name}, builder => {{");
+                .AppendLine($"            Schema = {Api}StructureSchema.Define<{source}>({name}, builder => {{");
             for (int j = 0; j < node.Members.Count; j++)
             {
                 b.Append($"                M{j} = builder.");
@@ -152,7 +152,7 @@ public sealed partial class StructureViewGenerator
     }
 
     private static bool HasEntryPoint(INamedTypeSymbol type)
-        => type.GetMembers("StructureView").Length != 0 || type.GetMembers("StructureFields").Length != 0;
+        => type.GetMembers("StructureSchema").Length != 0 || type.GetMembers("StructureFields").Length != 0;
 
     private static void AppendSource(StringBuilder b, Node node, string name, string handle, string property)
     {

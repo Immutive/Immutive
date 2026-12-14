@@ -1,15 +1,15 @@
 using Immutive.StructuralView;
 
-internal sealed class Scenario(StructureView<Order> view, Counters calls, bool keyed, bool selected, Pattern pattern)
+internal sealed class Scenario(StructureSchema<Order> schema, Counters calls, bool keyed, bool selected, Pattern pattern)
 {
     private readonly string name = $"{(keyed ? "key" : "index")}/{(selected ? "price" : "full")}/{pattern}";
 
-    private StructureComparison Compare(Input input) => view.Compare(input.Before, input.After);
+    private StructureComparison Compare(Input input) => schema.Compare(input.Before, input.After);
 
     private int Visit(Input input, bool stop, List<Delta>? trace = null)
     {
         var visitor = new Visitor(stop, trace);
-        bool completed = view.VisitChanges(input.Before, input.After, ref visitor);
+        bool completed = schema.VisitChanges(input.Before, input.After, ref visitor);
         if (completed == (stop && input.Expected.Count > 0))
             throw new InvalidOperationException($"{name} N={input.Before.Items.Count} 停止状態が不正です。");
         return visitor.Count;

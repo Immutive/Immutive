@@ -5,7 +5,7 @@ using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
-/// <summary>ビュー内の単一値と、そこへ到達する行条件の指定です。</summary>
+/// <summary>スキーマ内の単一値と、そこへ到達する行条件の指定です。</summary>
 public abstract class StructureSelection<T>
 {
     internal StructureSelection() { }
@@ -55,7 +55,7 @@ public sealed partial class StructureField<T, TValue> : StructureSelection<T>
     }
 }
 
-// 表示条件だけは、選択先のビューで上書きされた書式を使うため Select まで解決を待つ。
+// 表示条件だけは、選択先のスキーマで上書きされた書式を使うため Select まで解決を待つ。
 internal readonly struct ElementRule
 {
     private readonly E.ElementSelector? selector;
@@ -81,21 +81,21 @@ internal sealed class PlacedSelection<T, TValue>(DefinitionContext context, Defi
     }
 }
 
-/// <summary>ビュー内の繰り返しと、その要素の定義です。</summary>
+/// <summary>スキーマ内の繰り返しと、その要素の定義です。</summary>
 public sealed class StructureRepeat<T, TElement>
 {
-    private readonly Func<StructureView<TElement>> element;
+    private readonly Func<StructureSchema<TElement>> element;
     internal DefinitionContext Context { get; }
     internal DefinitionPath Path { get; }
     internal ElementRule[] OuterSelectors { get; }
     internal DeclarationPath[] Declarations { get; }
 
     internal StructureRepeat(DefinitionContext context, DefinitionPath path, ElementRule[] outerSelectors,
-        StructureView<TElement> element, DeclarationPath[]? declarations = null)
+        StructureSchema<TElement> element, DeclarationPath[]? declarations = null)
         : this(context, path, outerSelectors, () => element, declarations) { }
 
     internal StructureRepeat(DefinitionContext context, DefinitionPath path, ElementRule[] outerSelectors,
-        Func<StructureView<TElement>> element, DeclarationPath[]? declarations = null)
+        Func<StructureSchema<TElement>> element, DeclarationPath[]? declarations = null)
     {
         Context = context;
         Path = path;
@@ -104,8 +104,8 @@ public sealed class StructureRepeat<T, TElement>
         Declarations = declarations ?? [new(context, path, DefinitionPath.Members([]))];
     }
 
-    /// <summary>一つの要素を読む、再利用可能なビューです。</summary>
-    public StructureView<TElement> Element => element();
+    /// <summary>一つの要素を読む、再利用可能なスキーマです。</summary>
+    public StructureSchema<TElement> Element => element();
 
     /// <summary>この入力に存在するすべての要素を選びます。</summary>
     public StructureElementSelection<T, TElement> All() => Bind(E.ElementSelector.All(Scope()));
@@ -208,7 +208,7 @@ public sealed class StructureGroup<T, TGroup>
     internal StructureGroup(Placement<T, TGroup> placement) => Placement = placement;
 
     /// <summary>このグループの再利用可能な定義です。</summary>
-    public StructureView<TGroup> Definition => Placement.Definition;
+    public StructureSchema<TGroup> Definition => Placement.Definition;
 
     /// <summary>このグループに属する単一値を選びます。</summary>
     public StructureSelection<T> Get<TValue>(StructureField<TGroup, TValue> field) => Placement.Get(field);
@@ -221,11 +221,11 @@ public sealed class StructureGroup<T, TGroup>
 }
 
 internal sealed class Placement<T, TChild>(DefinitionContext context, DefinitionPath prefix,
-    ElementRule[] selectors, StructureView<TChild> definition, DeclarationPath[]? declarations = null)
+    ElementRule[] selectors, StructureSchema<TChild> definition, DeclarationPath[]? declarations = null)
 {
     internal DefinitionContext Context => context;
     internal DefinitionPath Prefix => prefix;
-    internal StructureView<TChild> Definition => definition;
+    internal StructureSchema<TChild> Definition => definition;
     internal bool HasRowSelectors => selectors.Length != 0;
     internal DeclarationPath[] Declarations { get; } = declarations ?? [new(context, prefix, DefinitionPath.Members([]))];
 
@@ -298,9 +298,9 @@ internal sealed partial class DefinitionContext
     private readonly object family;
     private readonly bool reflection;
     private readonly Dictionary<string, DefinitionMember> members;
-    private readonly Dictionary<E.FieldReference, object> childViews;
+    private readonly Dictionary<E.FieldReference, object> childSchemas;
     private Type? sourceType;
-    private object? ownerView;
+    private object? ownerSchema;
 
     internal DefinitionContext(object family, bool reflection = false, DefinitionContext? source = null)
     {
@@ -308,8 +308,8 @@ internal sealed partial class DefinitionContext
         this.reflection = source?.reflection ?? reflection;
         sourceType = source?.sourceType;
         members = source is null ? new(StringComparer.Ordinal) : new(source.members, StringComparer.Ordinal);
-        if (source is null) childViews = [];
-        else lock (source.childViews) childViews = new(source.childViews);
+        if (source is null) childSchemas = [];
+        else lock (source.childSchemas) childSchemas = new(source.childSchemas);
         if (source is not null)
         {
             foreach (var pair in source.placedChildren) placedChildren.Add(pair.Key, pair.Value);
@@ -340,23 +340,23 @@ internal sealed partial class DefinitionContext
         internal ResolvedDefinition Resolve(DefinitionPath path) => paths.GetValue(path, resolve);
     }
 
-    internal void Register(string id, Type type, object? childView = null, DefinitionContext? child = null, bool repeated = false)
+    internal void Register(string id, Type type, object? childSchema = null, DefinitionContext? child = null, bool repeated = false)
     {
-        members.Add(id, new(type, childView, child, repeated));
+        members.Add(id, new(type, childSchema, child, repeated));
         if (child is not null) ImportRules(id, child, repeated);
     }
 
     internal void RegisterSelf(string id, Type type) => members.Add(id, new(type, null, this, true, true));
-    internal void AttachOwner(object owner) => ownerView ??= owner;
-    internal StructureView<T> Owner<T>() => ownerView as StructureView<T>
+    internal void AttachOwner(object owner) => ownerSchema ??= owner;
+    internal StructureSchema<T> Owner<T>() => ownerSchema as StructureSchema<T>
         ?? throw new InvalidOperationException("Use the recursive handle after its definition is complete.");
 
-    private sealed record DefinitionMember(Type Type, object? StructureView, DefinitionContext? Context, bool Repeated, bool Self = false);
+    private sealed record DefinitionMember(Type Type, object? StructureSchema, DefinitionContext? Context, bool Repeated, bool Self = false);
 
-    internal StructureView<TChild> ChildView<TChild>(DefinitionPath path, Func<StructureView<TChild>> create)
+    internal StructureSchema<TChild> ChildSchema<TChild>(DefinitionPath path, Func<StructureSchema<TChild>> create)
     {
         if (placedChildren.TryGetValue(PathKey(path), out var placed))
-            return placed as StructureView<TChild> ?? throw new ArgumentException("The declared child type does not match.");
+            return placed as StructureSchema<TChild> ?? throw new ArgumentException("The declared child type does not match.");
         var current = this;
         DefinitionMember? registered = null;
         for (int i = 0; i < path.Steps.Length; i++)
@@ -379,20 +379,20 @@ internal sealed partial class DefinitionContext
             }
         }
         if (registered?.Self == true)
-            return current.ownerView as StructureView<TChild> ?? throw new ArgumentException("The recursive child type does not match.");
-        if (registered?.StructureView is StructureView<TChild> view) return view;
+            return current.ownerSchema as StructureSchema<TChild> ?? throw new ArgumentException("The recursive child type does not match.");
+        if (registered?.StructureSchema is StructureSchema<TChild> schema) return schema;
         var reference = Find(path).Reference;
-        lock (childViews)
+        lock (childSchemas)
         {
-            if (childViews.TryGetValue(reference, out var cached))
-                return cached as StructureView<TChild> ?? throw new ArgumentException("The declared child type does not match.");
+            if (childSchemas.TryGetValue(reference, out var cached))
+                return cached as StructureSchema<TChild> ?? throw new ArgumentException("The declared child type does not match.");
             var created = create();
-            childViews.Add(reference, created);
+            childSchemas.Add(reference, created);
             return created;
         }
     }
 
-    [RequiresUnreferencedCode("Reflection views require public member and attribute metadata.")]
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
     internal Type DeclaredType(DefinitionPath path)
     {
         var type = sourceType ?? throw new InvalidOperationException("The definition is not complete.");
@@ -471,13 +471,13 @@ internal sealed partial class DefinitionContext
     internal ReadOnlySpan<E.FieldDefinition> Declarations(DefinitionPath path) => Resolve(path).Declarations;
 
     private ResolvedDefinition Resolve(DefinitionPath path)
-        => (Volatile.Read(ref lookup) ?? throw new InvalidOperationException("The view definition is not complete."))
+        => (Volatile.Read(ref lookup) ?? throw new InvalidOperationException("The schema is not complete."))
             .Resolve(path);
 
     internal void RequireFamily(DefinitionContext other)
     {
         if (!ReferenceEquals(family, other.Family))
-            throw new ArgumentException("The field belongs to a different view definition.");
+            throw new ArgumentException("The field belongs to a different schema.");
     }
 
     internal void RequireSamePath(DefinitionContext target, DefinitionPath path)

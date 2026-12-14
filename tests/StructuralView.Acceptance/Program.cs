@@ -9,14 +9,14 @@ var passed = 0;
 
 Run("既存モデルの読み取りと比較", () =>
 {
-    var view = StructureView.From<SimpleInvoice>("simple");
+    var schema = StructureSchema.From<SimpleInvoice>("simple");
     var data = new SimpleInvoice("sample-a", 12.5);
-    var values = view.Read(data).Values.ToArray();
+    var values = schema.Read(data).Values.ToArray();
     Equal(2, values.Length);
     Assert(values.Any(v => Equals(v.Value, "sample-a")), "注文名を読み取ること。");
     Assert(values.Any(v => Equals(v.Value, 12.5)), "数値を元の型で読み取ること。");
-    Assert(!view.Compare(data, data with { }).HasChanges, "等しいモデルに差分を作らないこと。");
-    var change = view.Compare(data, data with { Price = 13.5 }).Changes.Single();
+    Assert(!schema.Compare(data, data with { }).HasChanges, "等しいモデルに差分を作らないこと。");
+    var change = schema.Compare(data, data with { Price = 13.5 }).Changes.Single();
     Equal(StructureChangeKind.Modified, change.Kind);
     Equal(12.5, (double)change.Before!.Value!);
     Equal(13.5, (double)change.After!.Value!);
@@ -25,7 +25,7 @@ Run("既存モデルの読み取りと比較", () =>
 Run("キーに従って追加・削除・変更を分類", () =>
 {
     var fixture = ItemFixture.Create("keyed");
-    var selected = fixture.StructureView.Select(fixture.Items.All().Get(fixture.Price));
+    var selected = fixture.StructureSchema.Select(fixture.Items.All().Get(fixture.Price));
     var before = new ItemReport([new Item(1, 120, 1), new Item(2, 200, 1)]);
     var after = new ItemReport([new Item(1, 135, 1), new Item(3, 300, 1)]);
     var changes = selected.Compare(before, after).Changes.ToArray();
@@ -41,7 +41,7 @@ Run("キーに従って追加・削除・変更を分類", () =>
 Run("同じ行の集合を並べ替えた場合は Reordered", () =>
 {
     var fixture = ItemFixture.Create("reorder");
-    var selected = fixture.StructureView.Select(fixture.Items.All().Get(fixture.Price));
+    var selected = fixture.StructureSchema.Select(fixture.Items.All().Get(fixture.Price));
     var first = new Item(1, 10, 1);
     var second = new Item(2, 20, 1);
     var changes = selected.Compare(new([first, second]), new([second, first])).Changes.ToArray();
@@ -52,7 +52,7 @@ Run("同じ行の集合を並べ替えた場合は Reordered", () =>
 Run("計算結果だけを選ぶと元値の変更を数えない", () =>
 {
     var fixture = ItemFixture.Create("calculation");
-    var selected = fixture.StructureView.Select(fixture.Items.All().Get(fixture.Adjusted));
+    var selected = fixture.StructureSchema.Select(fixture.Items.All().Get(fixture.Adjusted));
     var comparison = selected.Compare(new([new Item(7, 100, 1)]), new([new Item(7, 50, 2)]));
     Assert(!comparison.HasChanges, "100 × 1 と 50 × 2 は同じ計算結果であること。");
     Equal(100d, (double)comparison.Before.Values.Single().Value!);
@@ -63,17 +63,17 @@ Run("同じキーの行で元の列と動的な計算列を選ぶ", () =>
 {
     var fixture = ItemFixture.Create("row-fields");
     var row = fixture.Items.ByKey(7);
-    var selected = fixture.StructureView.Select(row.Get(fixture.Price), row.Get(fixture.Adjusted));
+    var selected = fixture.StructureSchema.Select(row.Get(fixture.Price), row.Get(fixture.Adjusted));
     var values = selected.Read(new([new Item(8, 900, 3), new Item(7, 50, 2)])).Values.ToArray();
     Equal(2, values.Length);
     Equal(50d, (double)values[0].Value!);
     Equal(100d, (double)values[1].Value!);
 });
 
-Run("定義の拡張は元の StructureView と既存ハンドルを保持", () =>
+Run("定義の拡張は元の StructureSchema と既存ハンドルを保持", () =>
 {
     StructureField<SimpleInvoice, double> price = null!;
-    var original = StructureView.Define<SimpleInvoice>("extension", b =>
+    var original = StructureSchema.Define<SimpleInvoice>("extension", b =>
         price = b.Scalar("Price", x => x.Price));
     StructureField<SimpleInvoice, double> doubled = null!;
     var extended = original.Extend(b => doubled = b.Scalar("Doubled", x => x.Price * 2));
@@ -87,33 +87,33 @@ Run("定義の拡張は元の StructureView と既存ハンドルを保持", () 
 Run("入れ子の繰り返しを外側と内側のキーで選ぶ", () =>
 {
     StructureField<Reading, double> value = null!;
-    var readingView = StructureView.Define<Reading>("reading", b => value = b.Scalar("Value", r => r.Value));
+    var readingSchema = StructureSchema.Define<Reading>("reading", b => value = b.Scalar("Value", r => r.Value));
     StructureRepeat<InvoiceBatch, Reading> readings = null!;
-    var batchView = StructureView.Define<InvoiceBatch>("batch", b =>
-        readings = b.Repeat("Readings", x => x.Readings, x => x.Id, readingView));
+    var batchSchema = StructureSchema.Define<InvoiceBatch>("batch", b =>
+        readings = b.Repeat("Readings", x => x.Readings, x => x.Id, readingSchema));
     StructureRepeat<BatchReport, InvoiceBatch> batches = null!;
-    var view = StructureView.Define<BatchReport>("batches", b =>
-        batches = b.Repeat("Batches", x => x.Batches, x => x.Id, batchView));
+    var schema = StructureSchema.Define<BatchReport>("batches", b =>
+        batches = b.Repeat("Batches", x => x.Batches, x => x.Id, batchSchema));
     var selection = batches.ByKey("target").Repeat(readings).ByKey(2).Get(value);
-    var selected = view.Select(selection);
+    var selected = schema.Select(selection);
     var input = new BatchReport([
         new("other", [new(2, 999)]),
         new("target", [new(1, 100), new(2, 200)])]);
     Equal(200d, (double)selected.Read(input).Values.Single().Value!);
-    var restored = view.RestoreSelection(selected.SaveSelection());
+    var restored = schema.RestoreSelection(selected.SaveSelection());
     Equal(200d, (double)restored.Read(input).Values.Single().Value!);
 });
 
 Run("キーの比較規則を検索と左右照合で共有", () =>
 {
     StructureField<NamedReading, double> value = null!;
-    var readingView = StructureView.Define<NamedReading>("named-reading", b =>
+    var readingSchema = StructureSchema.Define<NamedReading>("named-reading", b =>
         value = b.Scalar("Value", x => x.Value));
     StructureRepeat<NamedReport, NamedReading> rows = null!;
-    var view = StructureView.Define<NamedReport>("named-report", b =>
-        rows = b.Repeat("Rows", x => x.Rows, x => x.Id, readingView,
+    var schema = StructureSchema.Define<NamedReport>("named-report", b =>
+        rows = b.Repeat("Rows", x => x.Rows, x => x.Id, readingSchema,
             comparer: StringComparer.OrdinalIgnoreCase, policyId: "ordinal-ignore-case"));
-    var selected = view.Select(rows.ByKey("item-a").Get(value));
+    var selected = schema.Select(rows.ByKey("item-a").Get(value));
     var comparison = selected.Compare(new([new("ITEM-A", 10)]), new([new("Item-A", 11)]));
     var changes = comparison.Changes.ToArray();
     Equal(1, changes.Length);
@@ -129,40 +129,40 @@ Run("キーの比較規則を検索と左右照合で共有", () =>
 Run("取得し直した反復ハンドルでも動的な計算列を参照", () =>
 {
     var fixture = ItemFixture.Create("rediscovered");
-    var rows = fixture.StructureView.Repeat<Item>("Items");
+    var rows = fixture.StructureSchema.Repeat<Item>("Items");
     var computed = rows.Element.Field<double>("Adjusted");
-    var selected = fixture.StructureView.Select(rows.ByKey(7).Get(computed));
+    var selected = fixture.StructureSchema.Select(rows.ByKey(7).Get(computed));
     Equal(100d, (double)selected.Read(new([new Item(7, 50, 2)])).Values.Single().Value!);
-    var originalHandle = fixture.StructureView.Select(rows.ByKey(7).Get(fixture.Adjusted));
+    var originalHandle = fixture.StructureSchema.Select(rows.ByKey(7).Get(fixture.Adjusted));
     Equal(100d, (double)originalHandle.Read(new([new Item(7, 50, 2)])).Values.Single().Value!);
 });
 
 Run("null の値・存在しない行・null の祖先を区別", () =>
 {
     StructureField<NullableReading, string?> value = null!;
-    var rowView = StructureView.Define<NullableReading>("nullable-reading", b =>
+    var rowSchema = StructureSchema.Define<NullableReading>("nullable-reading", b =>
         value = b.Scalar("Text", x => x.Text));
     StructureRepeat<NullableReport, NullableReading> rows = null!;
-    var view = StructureView.Define<NullableReport>("nullable-report", b =>
-        rows = b.Repeat("Rows", x => x.Rows, x => x.Id, rowView));
-    var selected = view.Select(rows.ByKey(1).Get(value));
+    var schema = StructureSchema.Define<NullableReport>("nullable-report", b =>
+        rows = b.Repeat("Rows", x => x.Rows, x => x.Id, rowSchema));
+    var selected = schema.Select(rows.ByKey(1).Get(value));
     var present = selected.Read(new([new(1, null)])).Values.Single();
     Equal(StructureValueStatus.Present, present.Status);
     Assert(present.Value is null, "到達した値が null でも Present であること。");
     Equal(typeof(string), present.ValueType);
     Equal(StructureValueStatus.Missing, selected.Read(new([])).Values.Single().Status);
     Equal(StructureValueStatus.NullAncestor, selected.Read(new(null)).Values.Single().Status);
-    Equal(0, view.Select(rows.All().Get(value)).Read(new([])).Values.Count());
+    Equal(0, schema.Select(rows.All().Get(value)).Read(new([])).Values.Count());
 });
 
 Run("グループの null 祖先を値の null と区別", () =>
 {
     StructureField<OptionalMetadata, string?> note = null!;
-    var metadata = StructureView.Define<OptionalMetadata>("metadata", b => note = b.Scalar("Note", x => x.Note));
+    var metadata = StructureSchema.Define<OptionalMetadata>("metadata", b => note = b.Scalar("Note", x => x.Note));
     StructureGroup<MetadataReport, OptionalMetadata> group = null!;
-    var view = StructureView.Define<MetadataReport>("metadata-report", b =>
+    var schema = StructureSchema.Define<MetadataReport>("metadata-report", b =>
         group = b.Group("Metadata", x => x.Metadata!, metadata));
-    var selected = view.Select(group.Get(note));
+    var selected = schema.Select(group.Get(note));
     Equal(StructureValueStatus.NullAncestor, selected.Read(new(null)).Values.Single().Status);
     Equal(StructureValueStatus.Present, selected.Read(new(new(null))).Values.Single().Status);
 });
@@ -170,10 +170,10 @@ Run("グループの null 祖先を値の null と区別", () =>
 Run("翻訳と丸めを変えても元の差分を保持", () =>
 {
     StructureField<SimpleInvoice, double> price = null!;
-    var view = StructureView.Define<SimpleInvoice>("localized", b =>
+    var schema = StructureSchema.Define<SimpleInvoice>("localized", b =>
         price = b.Scalar("Price", x => x.Price, culture =>
             culture.TwoLetterISOLanguageName == "ja" ? "単価" : "Price"));
-    var comparison = view.Select(price).Compare(new("s", 10.1), new("s", 10.2));
+    var comparison = schema.Select(price).Compare(new("s", 10.1), new("s", 10.2));
     var japanese = new StructureStyle
     {
         Culture = CultureInfo.InvariantCulture,
@@ -198,8 +198,8 @@ Run("翻訳と丸めを変えても元の差分を保持", () =>
 
 Run("HTML 出力は値をエスケープ", () =>
 {
-    var view = StructureView.From<SimpleInvoice>("html");
-    var html = view.Read(new("<script>alert('x')</script>", 1)).RenderHtml();
+    var schema = StructureSchema.From<SimpleInvoice>("html");
+    var html = schema.Read(new("<script>alert('x')</script>", 1)).RenderHtml();
     Assert(html.Contains("&lt;script&gt;", StringComparison.Ordinal), "文字列値を HTML として解釈しないこと。");
     Assert(!html.Contains("<script>", StringComparison.Ordinal), "実行可能な要素を生成しないこと。");
 });
@@ -207,29 +207,29 @@ Run("HTML 出力は値をエスケープ", () =>
 Run("比較対象の選択と比較後の非表示を区別", () =>
 {
     StructureField<TwoValues, double> visible = null!;
-    var view = StructureView.Define<TwoValues>("display-boundary", b =>
+    var schema = StructureSchema.Define<TwoValues>("display-boundary", b =>
     {
         visible = b.Scalar("Visible", x => x.Visible);
         b.Scalar("Rate", x => x.Hidden);
     });
     var before = new TwoValues(10, 20);
     var after = new TwoValues(11, 21);
-    var comparison = view.Compare(before, after);
+    var comparison = schema.Compare(before, after);
     var hidden = comparison.Changes.Single(c => Equals(c.Before?.Value, 20d));
     var markdown = comparison.RenderMarkdown(new StructureStyle { HiddenPaths = [hidden.Path] });
     Assert(markdown.Contains("Visible", StringComparison.Ordinal), "表示対象の行が残ること。");
     Assert(!markdown.Contains("Rate", StringComparison.Ordinal), "隠した項目名を出力しないこと。");
     Equal(2, comparison.Changes.Count());
     Equal(2, comparison.After.Values.Count());
-    Equal(1, view.Select(visible).Compare(before, after).Changes.Count());
+    Equal(1, schema.Select(visible).Compare(before, after).Changes.Count());
 });
 
 Run("同じ読み取り結果を繰り返し使っても getter は一度", () =>
 {
     StructureField<CountingInput, double> value = null!;
-    var view = StructureView.Define<CountingInput>("memoized-read", b => value = b.Scalar("Value", x => x.ReadValue()));
+    var schema = StructureSchema.Define<CountingInput>("memoized-read", b => value = b.Scalar("Value", x => x.ReadValue()));
     var input = new CountingInput(42);
-    var result = view.Select(value).Read(input);
+    var result = schema.Select(value).Read(input);
     Equal(42d, (double)result.Values.Single().Value!);
     Equal(42d, (double)result.Values.Single().Value!);
     _ = result.Root.Children.ToArray();
@@ -240,10 +240,10 @@ Run("同じ読み取り結果を繰り返し使っても getter は一度", () =
 
 Run("全体の値・表示を先に使ってもRootと評価済みの値・例外を共有", () =>
 {
-    var view = StructureView.Define<CountingInput>("deferred-public-root", b =>
+    var schema = StructureSchema.Define<CountingInput>("deferred-public-root", b =>
         b.Scalar("Value", x => x.ReadValue()));
     var input = new CountingInput(42);
-    var result = view.Read(input);
+    var result = schema.Read(input);
     Equal(0, input.ReadCount);
     Equal(42d, (double)result.Values.Single().Value!);
     Assert(result.RenderMarkdown().Contains("42", StringComparison.Ordinal), "Root取得前にも表示できること。");
@@ -263,7 +263,7 @@ Run("全体の値・表示を先に使ってもRootと評価済みの値・例�
 
     var reads = 0;
     var failure = new InvalidOperationException("shared-getter-failure");
-    var failing = StructureView.Define<CountingInput>("deferred-public-root-failure", b =>
+    var failing = StructureSchema.Define<CountingInput>("deferred-public-root-failure", b =>
         b.Scalar<double>("Value", _ => { reads++; throw failure; })).Read(input);
     Equal(0, reads);
     SameFailure(() => failing.Values.ToArray());
@@ -286,10 +286,10 @@ Run("全体の値・表示を先に使ってもRootと評価済みの値・例�
 
 Run("比較結果と左右の値・帳票は同じ評価を再利用", () =>
 {
-    var view = StructureView.Define<CountingInput>("memoized-compare", b => b.Scalar("Value", x => x.ReadValue()));
+    var schema = StructureSchema.Define<CountingInput>("memoized-compare", b => b.Scalar("Value", x => x.ReadValue()));
     var before = new CountingInput(1);
     var after = new CountingInput(2);
-    var comparison = view.Compare(before, after);
+    var comparison = schema.Compare(before, after);
     Assert(comparison.HasChanges, "値が異なること。");
     Equal(1, comparison.Changes.Count());
     Equal(1d, (double)comparison.Before.Values.Single().Value!);
@@ -303,15 +303,15 @@ Run("比較結果と左右の値・帳票は同じ評価を再利用", () =>
 
 Run("差分の公開ラッパーは並行取得でも同じ値・実キー・インスタンスを保持", () =>
 {
-    var element = StructureView.Define<NamedReading>("lazy-side-element", b => b.Scalar("Value", x => x.Value));
-    var view = StructureView.Define<NamedReport>("lazy-side", b =>
+    var element = StructureSchema.Define<NamedReading>("lazy-side-element", b => b.Scalar("Value", x => x.Value));
+    var schema = StructureSchema.Define<NamedReport>("lazy-side", b =>
         b.Repeat("Rows", x => x.Rows, x => x.Id, element, StringComparer.OrdinalIgnoreCase));
-    var comparison = view.Compare(new([new("a", 1), new("b", 2)]), new([new("B", 20), new("A", 10)]));
+    var comparison = schema.Compare(new([new("a", 1), new("b", 2)]), new([new("B", 20), new("A", 10)]));
     Assert(comparison.HasChanges, "変更を短絡検出すること。");
     var changes = comparison.Changes.ToArray();
     Equal(3, changes.Length);
-    var beforeResults = new StructureResult[16];
-    var afterResults = new StructureResult[16];
+    var beforeResults = new StructureTree[16];
+    var afterResults = new StructureTree[16];
     var snapshots = new (StructurePath Path, StructureNode? Before, StructureNode? After,
         IReadOnlyList<object?> BeforeOrder, IReadOnlyList<object?> AfterOrder)[16, changes.Length];
     Parallel.For(0, 16, i =>
@@ -350,20 +350,20 @@ Run("選択設定の保存復元は選択順とキーを維持", () =>
 {
     var fixture = ItemFixture.Create("saved-selection");
     var row = fixture.Items.ByKey(7);
-    var selected = fixture.StructureView.Select(row.Get(fixture.Adjusted), row.Get(fixture.Price));
+    var selected = fixture.StructureSchema.Select(row.Get(fixture.Adjusted), row.Get(fixture.Price));
     var saved = selected.SaveSelection();
     Assert(!string.IsNullOrWhiteSpace(saved), "保存結果が空でないこと。");
-    var restored = fixture.StructureView.RestoreSelection(saved);
+    var restored = fixture.StructureSchema.RestoreSelection(saved);
     var values = restored.Read(new([new Item(3, 700, 3), new Item(7, 50, 2)])).Values;
     SequenceEqual(new object?[] { 100d, 50d }, values.Select(v => v.Value));
-    var foreign = ItemFixture.Create("different-view");
-    Throws<ArgumentException>(() => foreign.StructureView.RestoreSelection(saved));
+    var foreign = ItemFixture.Create("different-schema");
+    Throws<ArgumentException>(() => foreign.StructureSchema.RestoreSelection(saved));
 });
 
 Run("条件を跨ぐ行を追加ではなく元キーの変更として比較", () =>
 {
     var fixture = ItemFixture.Create("threshold");
-    var selected = fixture.StructureView.Select(fixture.Items.Where(fixture.Price, x => x >= 900).Get(fixture.Price));
+    var selected = fixture.StructureSchema.Select(fixture.Items.Where(fixture.Price, x => x >= 900).Get(fixture.Price));
     var changes = selected.Compare(new([new Item(1, 800, 1)]), new([new Item(1, 950, 1)])).Changes.ToArray();
     Equal(1, changes.Length);
     Equal(StructureChangeKind.Modified, changes[0].Kind);
@@ -376,13 +376,13 @@ Run("別の定義のフィールドと誤った型を早期拒否", () =>
 {
     var fixture = ItemFixture.Create("scope-owner");
     StructureField<Item, double> foreignPrice = null!;
-    _ = StructureView.Define<Item>("foreign-item", b => foreignPrice = b.Scalar("Price", x => x.Price));
+    _ = StructureSchema.Define<Item>("foreign-item", b => foreignPrice = b.Scalar("Price", x => x.Price));
     Throws<ArgumentException>(() => fixture.Items.ByKey(7).Get(foreignPrice));
-    var reflection = StructureView.From<SimpleInvoice>("typed-lookup");
+    var reflection = StructureSchema.From<SimpleInvoice>("typed-lookup");
     Throws<ArgumentException>(() => reflection.Field<string>("Price"));
     Throws<ArgumentException>(() => reflection.Field<double>("Unknown"));
-    Throws<ArgumentException>(() => fixture.StructureView.Select(fixture.Items.ByKey("wrong-key-type").Get(fixture.Price)));
-    var groups = StructureView.From<MetadataReport>("typed-group");
+    Throws<ArgumentException>(() => fixture.StructureSchema.Select(fixture.Items.ByKey("wrong-key-type").Get(fixture.Price)));
+    var groups = StructureSchema.From<MetadataReport>("typed-group");
     Throws<ArgumentException>(() => groups.Group<OtherMetadata>("Metadata"));
     var firstGroup = groups.Group<OptionalMetadata>("Metadata");
     var secondGroup = groups.Group<OptionalMetadata>("Metadata");
@@ -393,13 +393,13 @@ Run("別の定義のフィールドと誤った型を早期拒否", () =>
 Run("重複したキーで行の対応を曖昧にしない", () =>
 {
     var fixture = ItemFixture.Create("duplicate-key");
-    var selected = fixture.StructureView.Select(fixture.Items.All().Get(fixture.Price));
+    var selected = fixture.StructureSchema.Select(fixture.Items.All().Get(fixture.Price));
     Throws<ArgumentException>(() => selected.Read(new([new Item(1, 10, 1), new Item(1, 20, 1)])).Values.ToArray());
 });
 
 Run("公開型と公開署名に内部エンジンを露出しない", () =>
 {
-    var exported = typeof(StructureView).Assembly.GetExportedTypes();
+    var exported = typeof(StructureSchema).Assembly.GetExportedTypes();
     Assert(exported.Length > 0, "公開 API が存在すること。");
     foreach (var type in exported)
     {
@@ -497,14 +497,14 @@ sealed class CountingInput(double value)
     }
 }
 
-sealed record ItemFixture(StructureView<ItemReport> StructureView, StructureRepeat<ItemReport, Item> Items,
+sealed record ItemFixture(StructureSchema<ItemReport> StructureSchema, StructureRepeat<ItemReport, Item> Items,
     StructureField<Item, double> Price, StructureField<Item, double> Adjusted)
 {
     public static ItemFixture Create(string id)
     {
         StructureField<Item, double> price = null!;
         StructureField<Item, double> adjusted = null!;
-        var element = Immutive.StructuralView.StructureView.Define<Item>(id + "/item", b =>
+        var element = Immutive.StructuralView.StructureSchema.Define<Item>(id + "/item", b =>
         {
             b.Scalar("Id", x => x.Id);
             price = b.Scalar("Price", x => x.Price);
@@ -512,8 +512,8 @@ sealed record ItemFixture(StructureView<ItemReport> StructureView, StructureRepe
             adjusted = b.Scalar("Adjusted", x => x.Price * x.Factor);
         });
         StructureRepeat<ItemReport, Item> rows = null!;
-        var view = Immutive.StructuralView.StructureView.Define<ItemReport>(id, b =>
+        var schema = Immutive.StructuralView.StructureSchema.Define<ItemReport>(id, b =>
             rows = b.Repeat("Items", x => x.Items, x => x.Id, element));
-        return new(view, rows, price, adjusted);
+        return new(schema, rows, price, adjusted);
     }
 }

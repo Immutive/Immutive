@@ -111,15 +111,15 @@ public sealed class StructureValue
     public Type? ValueType => scalar?.DeclaredType;
 }
 
-/// <summary>一つの入力の評価単位です。ツリー・値一覧・出力で評価済みの値を共有します。</summary>
-public sealed class StructureResult
+/// <summary>一つの入力から読み取る値のツリーです。ノードの探索、値の列挙、出力で取得済みの値を共有します。</summary>
+public sealed class StructureTree
 {
     private readonly Lazy<E.StructureNode> root;
     private StructureNode? publicRoot;
     private readonly IEnumerable<StructureValue>? selectedValues;
     private readonly E.PresentationConfiguration? presentation;
 
-    internal StructureResult(Func<E.StructureNode> evaluate, IEnumerable<E.FieldValue>? values = null,
+    internal StructureTree(Func<E.StructureNode> evaluate, IEnumerable<E.FieldValue>? values = null,
         E.PresentationConfiguration? presentation = null)
     {
         this.presentation = presentation;
@@ -288,8 +288,8 @@ public sealed class StructureChange
 public sealed class StructureComparison
 {
     private readonly E.Comparison inner;
-    private StructureResult? before;
-    private StructureResult? after;
+    private StructureTree? before;
+    private StructureTree? after;
     private ChangeCache? changes;
     private readonly E.PresentationConfiguration? presentation;
     private readonly Func<bool, IEnumerable<E.FieldValue>>? selectedValues;
@@ -300,12 +300,12 @@ public sealed class StructureComparison
         this.presentation = presentation;
         this.selectedValues = selectedValues;
     }
-    private StructureResult CreateBefore()
+    private StructureTree CreateBefore()
     {
         var comparison = inner;
         return new(() => comparison.Before, selectedValues?.Invoke(true), presentation);
     }
-    private StructureResult CreateAfter()
+    private StructureTree CreateAfter()
     {
         var comparison = inner;
         return new(() => comparison.After, selectedValues?.Invoke(false), presentation);
@@ -340,10 +340,10 @@ public sealed class StructureComparison
             Volatile.Write(ref pending, null);
         }
     }
-    /// <summary>変更前の結果です。</summary>
-    public StructureResult Before => Volatile.Read(ref before) ?? LazyInitializer.EnsureInitialized(ref before, CreateBefore);
-    /// <summary>変更後の結果です。</summary>
-    public StructureResult After => Volatile.Read(ref after) ?? LazyInitializer.EnsureInitialized(ref after, CreateAfter);
+    /// <summary>比較に使った変更前の値のツリーです。</summary>
+    public StructureTree Before => Volatile.Read(ref before) ?? LazyInitializer.EnsureInitialized(ref before, CreateBefore);
+    /// <summary>比較に使った変更後の値のツリーです。</summary>
+    public StructureTree After => Volatile.Read(ref after) ?? LazyInitializer.EnsureInitialized(ref after, CreateAfter);
     /// <summary>最初の差分までを調べます。</summary>
     public bool HasChanges => inner.HasChanges;
     /// <summary>差分を遅延列挙し、取得済みの変更を再利用します。</summary>
@@ -387,11 +387,11 @@ public sealed class StructureComparison
     }
 }
 
-public sealed partial class StructureView<T>
+public sealed partial class StructureSchema<T>
 {
-    /// <summary>一つの入力を取得します。同じ結果のツリー・値・出力は評価を共有します。</summary>
+    /// <summary>一つの入力から値のツリーを作ります。各項目は必要なときに読み取ります。</summary>
     /// <remarks>結果を使い終えるまで入力を変更せず、Getterは副作用のない関数にしてください。</remarks>
-    public StructureResult Read(T input)
+    public StructureTree Read(T input)
     {
         var presentation = Presentation;
         if (PreparedSelection is not { } selected) return new(() => InspectCore(input), presentation: presentation);

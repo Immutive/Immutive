@@ -13,14 +13,14 @@
 
 ## 型とメンバー名で選ぶ
 
-モデルを直接編集できないときは、`StructureView.From<T>` で公開メンバーと属性を読みます。[注文モデル](../tests/OrderExample/Order.cs) の明細は `[StructureKey]` が付いた `Id` で照合します。Reflection で読むために `[GenerateStructureView]` や `partial` を付ける必要はありません。[属性が一つもない場合のキーの指定](views.md#属性が一つもないモデルを使う)もできます。
+モデルを直接編集できないときは、`StructureSchema.From<T>` で公開メンバーと属性を読みます。[注文モデル](../tests/OrderExample/Order.cs) の明細は `[StructureKey]` が付いた `Id` で照合します。Reflection で読むために `[GenerateStructureSchema]` や `partial` を付ける必要はありません。[属性が一つもない場合のキーの指定](views.md#属性が一つもないモデルを使う)もできます。
 
 ```csharp
-var view = StructureView.From<Order>("orders");
-var cost = view.Field<decimal>(nameof(Order.Shipping), nameof(ShippingOptions.Cost));
-var lines = view.Repeat<Line>(nameof(Order.Lines));
+var schema = StructureSchema.From<Order>("orders");
+var cost = schema.Field<decimal>(nameof(Order.Shipping), nameof(ShippingOptions.Cost));
+var lines = schema.Repeat<Line>(nameof(Order.Lines));
 var line = lines.ByKey(7);
-var selected = view.Select(
+var selected = schema.Select(
     cost,
     line.Get(lines.Element.Field<decimal>(nameof(Line.UnitPrice))),
     line.Get(lines.Element.Field<decimal>(nameof(Line.Subtotal))));
@@ -28,16 +28,16 @@ var selected = view.Select(
 var before = OrderCase.Before();
 var after = OrderCase.After();
 var comparison = selected.Compare(before, after);
-var result = comparison.After;
+StructureTree tree = comparison.After;
 ```
 
 `Field<decimal>` は型と項目 ID の組を、注文を読む前に検査します。ここでは ID がプロパティ名と同じなので `nameof` を使えます。`[StructureId]` を指定した場合はその ID を渡します。
 
-変更後の値は `comparison.After` から再利用できます。一つの注文だけを表示するなら `selected.Read(after)` から同じ形式の結果を得られます。
+変更後の値のツリー `StructureTree` は `comparison.After` から再利用できます。一つの注文だけを表示するなら `selected.Read(after)` でも同じ型のツリーが得られます。
 
 ## 各ノードを出力する
 
-`RenderTree(result.Root, ja, ja)` のように、ツリーと項目名の言語、値の書式に使うカルチャを渡します。グループなら子に進み、単一値ならその場で表示します。明細の ID は位置情報から取得します。
+`RenderTree(tree.Root, ja, ja)` のように、ツリーと項目名の言語、値の書式に使うカルチャを渡します。グループなら子に進み、単一値ならその場で表示します。明細の ID は位置情報から取得します。
 
 ```csharp
 static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo culture)
@@ -82,4 +82,4 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
 dotnet run -c Release --project examples/OrderTree -f net10.0
 ```
 
-> Reflection は実行時に型情報を使います。Native AOT では [生成したビュー](../README.md) または取得関数を登録したビューを使用してください。
+> Reflection は実行時に型情報を使います。Native AOT では [生成したスキーマ](../README.md) または取得関数を登録したスキーマを使用してください。

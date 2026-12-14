@@ -116,7 +116,7 @@ internal sealed partial class DefinitionContext
         {
             var field = Find(rule.Path);
             if (field.Kind != E.FieldKind.Scalar || field.ValueType != rule.ValueType)
-                throw new ArgumentException("The configured field type does not match the view definition.");
+                throw new ArgumentException("The configured field type does not match the schema.");
             if (!rule.HasSameComparer(previous?.fieldRules.GetValueOrDefault(RuleKey(rule.Path))))
                 catalog = rule.Configure(catalog, field.Reference);
         }

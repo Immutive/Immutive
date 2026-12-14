@@ -8,7 +8,7 @@
 
 | 目的 | 操作 | `Changes` に残る変更 | 送料の取得 |
 |---|---|---|---|
-| 明細 7 の単価だけを調べる | `view.Select(line.UnitPrice)` で絞ってから比較 | 単価の 1 件 | なし |
+| 明細 7 の単価だけを調べる | `schema.Select(line.UnitPrice)` で絞ってから比較 | 単価の 1 件 | なし |
 | 送料を含めて比較し、単価だけを見せる | 比較後に送料の経路を `HiddenPaths` に指定 | 単価と送料の 2 件 | 左右で各 1 回 |
 
 送料を隠した表には「非表示の差分は1件です。」と表示されます。表示言語や項目の順序を変えても、送料の変更は `Changes` に残り、元のツリーから金額を参照できます。取得を避けたい項目は、最初に選択から外してください。
@@ -26,7 +26,7 @@
 `japanese` は [README の表示設定](../README.md#同じ変更を日本語と英語で表示する) です。同じ比較結果に次の設定を渡せます。
 
 ```csharp
-var tree = comparison.RenderMarkdown(japanese with { Layout = StructureLayout.Tree });
+var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = StructureLayout.Tree });
 var grouped = comparison.RenderHtml(japanese with { Layout = StructureLayout.Grouped });
 var byShipping = japanese.WithMember<Order>(nameof(Order.Shipping), new() { Order = 1 });
 var table = comparison.RenderMarkdown(byShipping);
@@ -58,7 +58,7 @@ var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 
 ```csharp
 var saved = selected.SaveSelection();
-var restored = view.RestoreSelection(saved);
+var restored = schema.RestoreSelection(saved);
 var replay = restored.Compare(before, after);
 ```
 

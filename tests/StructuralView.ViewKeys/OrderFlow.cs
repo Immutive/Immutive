@@ -3,33 +3,33 @@ using Immutive.StructuralView;
 
 namespace OrderFlow;
 
-[GenerateStructureView("cart")]
+[GenerateStructureSchema("cart")]
 internal sealed record Cart(int Shipping, IReadOnlyList<CartLine> Lines, int[] Discounts);
 internal sealed record CartLine(int Id, int UnitPrice, int[] Fees);
 
 internal static class OrderExample
 {
-    internal static string Run(StructureView<Cart> source, StructureRepeat<Cart, CartLine> lines, string? saved = null)
+    internal static string Run(StructureSchema<Cart> source, StructureRepeat<Cart, CartLine> lines, string? saved = null)
     {
         var before = new Cart(1200, [new(7, 100, [2, 3]), new(8, 25, [5, 6])], [10, 20]);
         var after = new Cart(1500, [new(8, 40, [9, 7]), new(7, 50, [1, 4])], [11, 15, 5]);
         var byId = source.WithKey(lines, lines.Element.Field<int>("Id"), policyId: "line-id");
         var keyed = byId.Repeat(lines);
-        var view = byId.Extend(keyed, "pricing", b => b.Scalar("Tax", line => line.UnitPrice / 10));
+        var schema = byId.Extend(keyed, "pricing", b => b.Scalar("Tax", line => line.UnitPrice / 10));
         if (saved is null)
         {
             var fields = Cart.StructureFields;
-            var extended = view.Repeat(lines);
+            var extended = schema.Repeat(lines);
             var line = extended.ByKey(7);
             var tax = extended.Element.Field<int>("Tax");
             var fees = line.Repeat(fields.Lines.Fees);
             var secondFee = fees.ByIndex(1).Get(fees.Element.Field<int>());
-            var chosen = view.Select(fields.Shipping, fields.Discounts.ByIndex(1),
+            var chosen = schema.Select(fields.Shipping, fields.Discounts.ByIndex(1),
                 line.Get(fields.Lines.UnitPrice), line.Get(tax), secondFee);
             saved = chosen.SaveSelection();
         }
 
-        var selected = view.RestoreSelection(saved);
+        var selected = schema.RestoreSelection(saved);
         var comparison = selected.Compare(before, after);
         var changes = comparison.Changes.ToArray();
         if (selected.SaveSelection() != saved || changes.Length != 5 ||

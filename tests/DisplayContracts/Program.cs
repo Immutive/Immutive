@@ -5,11 +5,11 @@ using OrderExample;
 using Immutive.StructuralView;
 
 // 注文例の定義と期待値を直接利用する。数値書式だけを切り替える場合も比較は一度でよい。
-foreach (var view in new[] { Order.StructureView, StructureView.From<Order>("orders") })
+foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order>("orders") })
 {
-    var cost = view.Field<decimal>("Shipping", "Cost");
-    var parent = view.GetParent(cost.Info)!;
-    var comparison = view.Select(cost).Compare(OrderCase.Before(), OrderCase.After());
+    var cost = schema.Field<decimal>("Shipping", "Cost");
+    var parent = schema.GetParent(cost.Info)!;
+    var comparison = schema.Select(cost).Compare(OrderCase.Before(), OrderCase.After());
     foreach (var row in OrderCase.ShippingExamples)
     {
         var ui = CultureInfo.GetCultureInfo(row.Language);
@@ -22,8 +22,8 @@ foreach (var view in new[] { Order.StructureView, StructureView.From<Order>("ord
 }
 
 var resources = new ResourceManager(typeof(Labels));
-var dynamicView = DynamicView();
-var sources = new[] { Invoice.StructureView, StructureView.From<Invoice>("invoice"), dynamicView };
+var dynamicSchema = DynamicSchema();
+var sources = new[] { Invoice.StructureSchema, StructureSchema.From<Invoice>("invoice"), dynamicSchema };
 var before = new Invoice(new(OrderCase.Before().Shipping.Cost, null), new(2026, 4, 3), [new(7, "ready")]);
 var after = new Invoice(new(OrderCase.After().Shipping.Cost, ""), new(2026, 5, 4), [new(7, null)]);
 var ambient = CultureInfo.CurrentUICulture;
@@ -67,7 +67,7 @@ foreach (var source in sources)
         Check(selected.SaveSelection() == saved && source.RestoreSelection(saved).SaveSelection() == saved, "選択の同一性");
     }
     Check(Invoice.Reads == 2 && InvoiceShipping.Reads == 2, "再表示時の入力評価");
-    if (source != dynamicView) Check(InvoiceLabels.Reads > 0, "リソースプロパティの呼び出し");
+    if (source != dynamicSchema) Check(InvoiceLabels.Reads > 0, "リソースプロパティの呼び出し");
     var labelsBefore = InvoiceLabels.Reads;
     var raw = comparison.RenderMarkdown(new StructureStyle { UseDefaults = false, UICulture = CultureInfo.InvariantCulture });
     Check(raw.Contains("delivery") && raw.Contains("fee") && InvoiceLabels.Reads == labelsBefore, "既定の表示名を無効化");
@@ -89,26 +89,26 @@ foreach (var source in sources)
 
 // 列挙値と、同じ取得関数を使うキーの翻訳には書式カルチャを使わない。
 Func<Charge, ChargeKind> keyOf = x => x.Kind;
-var charges = StructureView.Define<Charge>("charges", builder =>
+var charges = StructureSchema.Define<Charge>("charges", builder =>
 {
     builder.Scalar("Kind", keyOf, valueLabel: (kind, ui) =>
         kind == ChargeKind.Shipping ? resources.GetString("Fee", ui) : "手数料");
     builder.Scalar("Other", x => x.Other, valueLabel: (kind, ui) =>
         kind == ChargeKind.Shipping ? resources.GetString("Fee", ui) : kind.HasValue ? "手数料" : null);
 });
-var defined = StructureView.Define<Bill>("bill", builder =>
+var defined = StructureSchema.Define<Bill>("bill", builder =>
 {
     builder.Scalar("Amount", x => x.Amount, _ => "金額", format: (value, culture) => value?.ToString("N2", culture), order: 1);
     builder.Repeat("Charges", x => x.Charges, keyOf, charges);
 });
-foreach (var view in new[] { Bill.StructureView, StructureView.From<Bill>("bill"), defined })
+foreach (var schema in new[] { Bill.StructureSchema, StructureSchema.From<Bill>("bill"), defined })
 {
-    var chargesField = view.Repeat<Charge>("Charges");
+    var chargesField = schema.Repeat<Charge>("Charges");
     var other = chargesField.Element.Field<ChargeKind?>("Other");
-    var selected = view.Select(chargesField.ByKey(ChargeKind.Shipping).Get(other));
+    var selected = schema.Select(chargesField.ByKey(ChargeKind.Shipping).Get(other));
     var bill = new Bill([new(ChargeKind.Shipping, ChargeKind.Service), new(ChargeKind.Service, ChargeKind.Shipping)]);
     var result = selected.Read(bill);
-    Compare("null", view.Read(new Bill([], null)).RenderMarkdown());
+    Compare("null", schema.Read(new Bill([], null)).RenderMarkdown());
     Check(result.Values.Single() is { Value: ChargeKind.Service } entry && entry.Path[1].Key is ChargeKind.Shipping,
         "列挙値の照合とキー");
     foreach (var example in OrderCase.ShippingExamples)
@@ -116,14 +116,14 @@ foreach (var view in new[] { Bill.StructureView, StructureView.From<Bill>("bill"
         var ui = CultureInfo.GetCultureInfo(example.Language);
         var style = new StructureStyle { UICulture = ui, Culture = CultureInfo.GetCultureInfo(example.Format), Layout = StructureLayout.Flat };
         var text = result.RenderMarkdown(style);
-        var full = view.Read(bill).RenderMarkdown(style);
+        var full = schema.Read(bill).RenderMarkdown(style);
         Check(text.Contains(resources.GetString("Fee", ui)!) && text.Contains("手数料"), "列挙値の翻訳 " + text);
         Check(full.Contains("金額") && full.Contains(example.Before), "基底プロパティの属性 " + full);
         Compare("enum." + example.Language + example.Format, full);
 
         // 翻訳済みの値で検索し、変更後に条件から外れても同じキーの変更を追う。
         var filter = chargesField.WhereDisplayValue(other, style, label => label == resources.GetString("Fee", ui));
-        var matches = view.Select(filter.Get(other));
+        var matches = schema.Select(filter.Get(other));
         var updated = new Bill([new(ChargeKind.Service, ChargeKind.Service), new(ChargeKind.Shipping, ChargeKind.Service)]);
         Check(matches.Read(bill).Values.Single() is { Value: ChargeKind.Shipping, Path: [_, { Key: ChargeKind.Service }, _] }
             && !matches.Read(updated).Values.Any(), "翻訳済みの列挙値による絞り込み");
@@ -133,11 +133,11 @@ foreach (var view in new[] { Bill.StructureView, StructureView.From<Bill>("bill"
 }
 
 // リソースが例外を送出しても呼び出し元の言語を維持する。
-foreach (var view in new[] { ErrorCase.StructureView, StructureView.From<ErrorCase>("error") })
+foreach (var schema in new[] { ErrorCase.StructureSchema, StructureSchema.From<ErrorCase>("error") })
 {
     try
     {
-        _ = view.GetFields().Single().GetDisplayName(CultureInfo.GetCultureInfo("fr-FR"));
+        _ = schema.GetFields().Single().GetDisplayName(CultureInfo.GetCultureInfo("fr-FR"));
         throw new InvalidOperationException("リソース例外が必要です。");
     }
     catch (MissingManifestResourceException)
@@ -163,21 +163,21 @@ void Compare(string key, string value)
     if (!output.TryAdd(key, value)) Check(output[key] == value, $"表示結果が異なります。{key}\n{output[key]}\n{value}");
 }
 
-StructureView<Invoice> DynamicView()
+StructureSchema<Invoice> DynamicSchema()
 {
-    var shipping = StructureView.Define<InvoiceShipping>("shipping", builder =>
+    var shipping = StructureSchema.Define<InvoiceShipping>("shipping", builder =>
     {
         builder.Scalar("fee", x => x.Cost, ui => resources.GetString("Fee", ui),
             format: (value, culture) => value?.ToString("N2", culture) ?? "送料未定", order: -1);
         builder.Scalar("Note", x => x.Note, _ => "備考",
             format: (value, _) => value is null ? "未記入" : $"note({value})", order: 1);
     });
-    var line = StructureView.Define<InvoiceLine>("line", builder =>
+    var line = StructureSchema.Define<InvoiceLine>("line", builder =>
     {
         builder.Scalar("Id", x => x.Id);
         builder.Scalar("Status", x => x.Status, format: (value, _) => value is null ? "状態なし" : null);
     });
-    return StructureView.Define<Invoice>("invoice", builder =>
+    return StructureSchema.Define<Invoice>("invoice", builder =>
     {
         builder.Group("delivery", x => x.Shipping!, shipping, ui => resources.GetString("Delivery", ui), order: -1);
         builder.Scalar("Date", x => x.Date, _ => "予定日",
@@ -186,7 +186,7 @@ StructureView<Invoice> DynamicView()
     });
 }
 
-[GenerateStructureView("invoice")]
+[GenerateStructureSchema("invoice")]
 internal sealed class Invoice(InvoiceShipping? shipping, DateOnly? date, InvoiceLine[] lines)
 {
     internal static int Reads;
@@ -221,7 +221,7 @@ internal static class InvoiceLabels
     public static string Missing => throw new MissingManifestResourceException();
 }
 
-[GenerateStructureView("error")]
+[GenerateStructureSchema("error")]
 internal sealed record ErrorCase(
     [property: Display(Name = nameof(InvoiceLabels.Missing), ResourceType = typeof(InvoiceLabels))] int Value);
 
@@ -240,7 +240,7 @@ internal abstract class BillBase
     public abstract decimal? Amount { get; }
 }
 
-[GenerateStructureView("bill")]
+[GenerateStructureSchema("bill")]
 internal sealed class Bill(Charge[] charges, decimal? amount = 1200m) : BillBase
 {
     public override decimal? Amount => amount;

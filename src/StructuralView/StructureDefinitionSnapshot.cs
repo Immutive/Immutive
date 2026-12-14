@@ -21,7 +21,7 @@ public sealed class StructureDefinitionField
 {
     internal StructureDefinitionField(E.CatalogStructure.Field field, DefinitionSemanticContract? semantic)
     {
-        ParentViewId = field.Parent?.CatalogId.Value;
+        ParentSchemaId = field.Parent?.CatalogId.Value;
         ParentId = field.Parent?.FieldId.Value;
         Kind = (StructureFieldKind)field.Kind;
         Repetition = field.RepetitionKind switch
@@ -41,8 +41,8 @@ public sealed class StructureDefinitionField
         ComparisonId = semantic?.ComparisonId;
         MeaningId = semantic?.MeaningId;
     }
-    /// <summary>親項目が属するViewの名前空間です。</summary>
-    public string? ParentViewId { get; }
+    /// <summary>親項目が属するスキーマの ID です。</summary>
+    public string? ParentSchemaId { get; }
     /// <summary>親項目のIDです。最上位ではnullです。</summary>
     public string? ParentId { get; }
     /// <summary>項目の種類です。</summary>
@@ -73,15 +73,15 @@ public sealed class StructureDefinitionDifference
     internal StructureDefinitionDifference(E.FieldReference reference, E.CatalogStructure.Field? before,
         E.CatalogStructure.Field? after, DefinitionSemanticContract? beforeSemantic, DefinitionSemanticContract? afterSemantic)
     {
-        ViewId = reference.CatalogId.Value;
+        SchemaId = reference.CatalogId.Value;
         FieldId = reference.FieldId.Value;
         Before = before is null ? null : new(before, beforeSemantic);
         After = after is null ? null : new(after, afterSemantic);
         Kind = before is null ? StructureDefinitionChangeKind.Added :
             after is null ? StructureDefinitionChangeKind.Removed : StructureDefinitionChangeKind.Modified;
     }
-    /// <summary>項目が属するViewの名前空間です。</summary>
-    public string ViewId { get; }
+    /// <summary>項目が属するスキーマの ID です。</summary>
+    public string SchemaId { get; }
     /// <summary>変更された項目のIDです。</summary>
     public string FieldId { get; }
     /// <summary>追加、削除、変更の分類です。</summary>
@@ -92,7 +92,7 @@ public sealed class StructureDefinitionDifference
     public StructureDefinitionField? After { get; }
 }
 
-/// <summary>Viewの構造と、明示した意味の識別子を保存した不変データです。</summary>
+/// <summary>スキーマの構造と、明示した意味の識別子を保存した不変データです。</summary>
 /// <remarks>入力値、Getter、表示関数、比較関数は保存しません。差分なしは関数の意味の同一性を証明しません。</remarks>
 public sealed class StructureDefinitionSnapshot
 {
@@ -124,8 +124,8 @@ public sealed class StructureDefinitionSnapshot
 
     /// <summary>保存形式の版です。</summary>
     public int Version => document.Version;
-    /// <summary>起点となるViewの安定IDです。</summary>
-    public string ViewId => document.Structure.Root.Value;
+    /// <summary>起点となるスキーマの ID です。</summary>
+    public string SchemaId => document.Structure.Root.Value;
 
     /// <summary>入力や関数を含まないJSONへ変換します。</summary>
     public string ToJson()
@@ -150,7 +150,7 @@ public sealed class StructureDefinitionSnapshot
         return new(saved.Structure, saved.Semantics, saved.Version);
     }
 
-    /// <summary>同じView IDの新旧を照合し、追加・削除・親・型・単位・計算規則などの違いを返します。</summary>
+    /// <summary>同じスキーマ ID の新旧を照合し、追加・削除・親・型・単位・計算規則などの違いを返します。</summary>
     /// <remarks>
     /// 許容する変更は利用側で判断します。翻訳や表示書式の変更は含みません。
     /// 形式 1 のキー規則 ID は未指定として扱います。両側で未指定の場合、規則の違いは検出できません。
@@ -196,7 +196,7 @@ internal sealed record StructureDefinitionDocument(string Format, int Version, E
 [JsonSerializable(typeof(StructureDefinitionDocument))]
 internal partial class StructureDefinitionJsonContext : JsonSerializerContext;
 
-public sealed partial class StructureView<T>
+public sealed partial class StructureSchema<T>
 {
     /// <summary>入力を読まずに、構造と宣言した意味の識別子を保存します。</summary>
     /// <param name="typeId">CLR型ごとに一意で、版をまたいで維持する型IDを返す関数。</param>

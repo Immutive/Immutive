@@ -53,7 +53,7 @@ public interface IStructureChangeVisitor
     bool Structural(StructureChange change);
 }
 
-public sealed partial class StructureView<T>
+public sealed partial class StructureSchema<T>
 {
     /// <summary>値を一回走査します。全件を処理すると true、受け手が停止すると false です。</summary>
     /// <remarks>値を再利用する場合は Read を使用します。停止や例外までに受け取った通知は取り消しません。</remarks>

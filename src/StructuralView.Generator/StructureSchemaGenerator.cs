@@ -11,7 +11,7 @@ namespace Immutive.StructuralView.Generator;
 
 /// <summary>公開 Builder の呼び出しだけを生成する増分生成器です。</summary>
 [Generator(LanguageNames.CSharp)]
-public sealed partial class StructureViewGenerator : IIncrementalGenerator
+public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
 {
     private static readonly DiagnosticDescriptor InvalidModel = Rule("SVGEN001", "生成対象が不正です");
     private static readonly DiagnosticDescriptor Unsupported = Rule("SVGEN002", "生成対象の形状に対応していません");
@@ -24,7 +24,7 @@ public sealed partial class StructureViewGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var targets = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "Immutive.StructuralView.GenerateStructureViewAttribute",
+            "Immutive.StructuralView.GenerateStructureSchemaAttribute",
             static (node, _) => node is TypeDeclarationSyntax,
             static (syntax, _) => syntax);
         context.RegisterSourceOutput(targets, static (output, target) => Generate(output, target));
@@ -39,7 +39,7 @@ public sealed partial class StructureViewGenerator : IIncrementalGenerator
             string.IsNullOrWhiteSpace(id))
         {
             output.ReportDiagnostic(Diagnostic.Create(InvalidModel, type.Locations.FirstOrDefault(),
-                "空でないビュー ID と、公開または internal の非ジェネリックなトップレベル型を指定してください。"));
+                "空でないスキーマ ID と、公開または internal の非ジェネリックなトップレベル型を指定してください。"));
             return;
         }
         var companion = type.Name + "Structure";
@@ -53,7 +53,7 @@ public sealed partial class StructureViewGenerator : IIncrementalGenerator
         var root = graph.Build(type, null);
         if (root is null || graph.Failed) return;
         var source = Emit(type, companion, id!, root, graph.Nodes);
-        output.AddSource(type.ToDisplayString().Replace("@", "") + ".StructureView.g.cs", source);
+        output.AddSource(type.ToDisplayString().Replace("@", "") + ".StructureSchema.g.cs", source);
     }
 
     private static string Emit(INamedTypeSymbol rootType, string companion, string id, Node root, IReadOnlyList<Node> nodes)
@@ -114,7 +114,7 @@ public sealed partial class StructureViewGenerator : IIncrementalGenerator
         if (member.Kind == Kind.Repeat && member.Child!.Key is not null)
             b.Append(", key").Append(member.Child.Index);
         if (member.Child is not null && !member.Self)
-            b.Append(", node").Append(member.Child.Index).Append(".Value.View");
+            b.Append(", node").Append(member.Child.Index).Append(".Value.Schema");
         if (member.Label is not null) b.Append(", label: ").Append(member.Label);
         if (member.Format is not null) b.Append(", format: ").Append(member.Format);
         if (member.Order is int order) b.Append(", order: ").Append(order.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -181,7 +181,7 @@ public sealed partial class StructureViewGenerator : IIncrementalGenerator
             if (type.IsRefLikeType || type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface) ||
                 type.IsUnboundGenericType || type.TypeArguments.Any(a => a.TypeKind == TypeKind.TypeParameter) || Nodes.Count >= 256)
             {
-                Error(Unsupported, via ?? type, "型 '" + type + "' はこの生成経路では扱えません。明示的なビュー定義を使用してください。");
+                Error(Unsupported, via ?? type, "型 '" + type + "' はこの生成経路では扱えません。明示的なスキーマを使用してください。");
                 return null;
             }
             var node = new Node(type, Nodes.Count) { Active = true };

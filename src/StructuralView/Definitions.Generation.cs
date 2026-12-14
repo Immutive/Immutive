@@ -2,17 +2,17 @@ using System.Globalization;
 
 namespace Immutive.StructuralView;
 
-/// <summary>公開 Builder から型付きのビューと項目プロパティを生成します。</summary>
+/// <summary>モデルから型付きのスキーマと項目を指定するプロパティを生成します。</summary>
 /// <remarks>
 /// 各階層で Display の名前・リソース・表示順と、単一値に指定した DisplayFormat の複合書式・null の文言を使います。
 /// リソースは表示時の UI カルチャで取得し、数値・日付は書式カルチャで表示します。
-/// 通常の列挙値にも表示名を指定できます。Flags 列挙型は明示的なビューで扱ってください。
+/// 通常の列挙値にも表示名を指定できます。Flags 列挙型は明示的なスキーマで扱ってください。
 /// </remarks>
-/// <param name="id">保存する選択に使う、安定したビュー ID。</param>
+/// <param name="id">保存する選択に使う、安定したスキーマ ID。</param>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, Inherited = false)]
-public sealed class GenerateStructureViewAttribute(string id) : Attribute
+public sealed class GenerateStructureSchemaAttribute(string id) : Attribute
 {
-    /// <summary>ビューの安定した名前空間です。</summary>
+    /// <summary>保存と復元に使うスキーマ ID です。</summary>
     public string Id { get; } = id ?? throw new ArgumentNullException(nameof(id));
 }
 

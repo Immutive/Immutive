@@ -20,7 +20,7 @@ public sealed partial class StructureBuilder<T>
     {
         var scalar = GeneratedSchema<TElement>.ConfiguredScalar(null, null, null, valueLabel);
         builder.RepeatValues(new(id), read, scalar, label, order);
-        var element = StructureView<TElement>.FromCatalog(scalar.CreateFieldCatalog(new(id)), new(new object()));
+        var element = StructureSchema<TElement>.FromCatalog(scalar.CreateFieldCatalog(new(id)), new(new object()));
         context.Register(id, typeof(TCollection), element, element.Context, repeated: true);
         return new(HandleContext, HandlePath(id), [], element);
     }

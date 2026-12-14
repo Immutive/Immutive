@@ -3,18 +3,18 @@
 買い物かごには割引額の配列と、商品ごとの明細があります。明細は並び替わるので ID で追い、割引額と手数料は位置ごとに意味が決まっているので添字で選びます。
 
 ```csharp
-[GenerateStructureView("cart")]
+[GenerateStructureSchema("cart")]
 internal sealed record Cart(int[] Discounts, CartLine[] Lines);
 internal sealed record CartLine([property: StructureKey] int Id, int[] Fees);
 ```
 
-ビューのツリーで `Discounts` の直下にあるのは一つずつの金額です。`Lines` の下には明細があり、それぞれの `Fees` の下に手数料があります。`ByIndex(1)` は元の配列の 2 番目を指します。
+値のツリーで `Discounts` の直下にあるのは一つずつの金額です。`Lines` の下には明細があり、それぞれの `Fees` の下に手数料があります。`ByIndex(1)` は元の配列の 2 番目を指します。
 
 ```csharp
 var before = new Cart([10, 20], [new(7, [2, 3]), new(8, [5, 6])]);
 var after = new Cart([11, 15, 5], [new(8, [9, 7]), new(7, [1, 4])]);
 var fields = Cart.StructureFields;
-var selected = Cart.StructureView.Select(
+var selected = Cart.StructureSchema.Select(
     fields.Discounts.ByIndex(1),
     fields.Lines.ByKey(7).Fees.ByIndex(1));
 var comparison = selected.Compare(before, after);
@@ -38,7 +38,7 @@ var comparison = selected.Compare(before, after);
 `RepeatValues` にはコレクションと要素の宣言型を順に指定します。1 次元配列と `IReadOnlyList<T>` を実装する型に使えます。
 
 ```csharp
-var discounts = StructureView.Define<Cart>("discounts",
+var discounts = StructureSchema.Define<Cart>("discounts",
     b => b.RepeatValues<int[], int>("Discounts", cart => cart.Discounts));
 ```
 

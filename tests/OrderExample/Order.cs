@@ -4,7 +4,7 @@ using System.Resources;
 namespace OrderExample;
 
 #if STRUCTURAL_VIEW
-[Immutive.StructuralView.GenerateStructureView("orders")]
+[Immutive.StructuralView.GenerateStructureSchema("orders")]
 #endif
 public sealed record Order(
     [property: Display(Name = nameof(Labels.Delivery), ResourceType = typeof(Labels))]

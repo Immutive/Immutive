@@ -1,40 +1,43 @@
-# 注文をどう読むかを決める
+# 注文のスキーマから値のツリーを作る
 
-同じ注文でも、配送担当者は送料を、経理担当者は明細ごとの金額を見ます。どちらにも元の注文を渡せます。**ビューは、入力からどの項目をどう読み、どの値を同じとみなすかを決めた定義**です。別の注文にも繰り返し使えます。
+同じ注文でも、配送担当者は送料を、経理担当者は明細ごとの金額を見ます。用途ごとに必要な項目を決めておけば、どの注文にも同じ読み方を使えます。
+
+- **スキーマ** `StructureSchema<Order>` は、注文からどの項目をどう読み、どの値を同じとみなすかを決めた定義です。
+- **値のツリー** `StructureTree` は、スキーマに一つの注文を渡して得る結果です。明細 7 の単価なら、この注文の 50 という値を必要になったときに読み取ります。
 
 ![注文の定義から明細7の単価を選び、変更後の注文なら50、変更前後を比べると100から50への変更を得る](order-view.svg)
 
 ## なぜ注文型に二つのプロパティがあるのか
 
-[注文の型](../tests/OrderExample/Order.cs) に `[GenerateStructureView("orders")]` を付けると、C# 14 の静的拡張プロパティが二つできます。使い分けの基準は「何をするか」と「どこを対象にするか」です。
+[注文の型](../tests/OrderExample/Order.cs) に `[GenerateStructureSchema("orders")]` を付けると、C# 14 の静的拡張プロパティが二つできます。使い分けの基準は「何をするか」と「どこを対象にするか」です。
 
 | 書き方 | 役割 | 例 |
 |---|---|---|
-| `Order.StructureView` | 注文を読む、比較する、対象を絞る | `Order.StructureView.Compare(before, after)` で全体を比較 |
+| `Order.StructureSchema` | 注文を読む、比較する、対象を絞る | `Order.StructureSchema.Compare(before, after)` で全体を比較 |
 | `Order.StructureFields` | 生成時に分かる項目を、型と名前で指定する | `Order.StructureFields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定 |
 
-同じ注文型から、送料だけのビューや、税額を追加したビューも作れます。どれも型は `StructureView<Order>` です。`Order.StructureFields` で指定できるのは、このうち生成時に決まった項目です。
+同じ注文型から、送料だけのスキーマや、税額を追加したスキーマも作れます。どれも型は `StructureSchema<Order>` です。`Order.StructureFields` で指定できるのは、このうち生成時に決まった項目です。
 
 明細 7 の単価だけを比較してみます。
 
 ```csharp
 var unitPrice = Order.StructureFields.Lines.ByKey(7).UnitPrice;
-var view = Order.StructureView.Select(unitPrice);
-var comparison = view.Compare(before, after);
+var schema = Order.StructureSchema.Select(unitPrice);
+var comparison = schema.Compare(before, after);
 ```
 
 1. `unitPrice` は明細 7 の単価を指します。まだ金額はありません。
-2. `view` は単価に絞った `StructureView<Order>` です。元のビューもそのまま使えます。項目の追加や規則の設定は `Select` の前に行います。
-3. `comparison` では、`Before` と `After` から左右の値のツリーを、`Changes` から単価の変更を取得できます。片側の注文だけを読むなら `view.Read(after)` を使います。
+2. `schema` は単価に絞った `StructureSchema<Order>` です。元のスキーマもそのまま使えます。項目の追加や規則の設定は `Select` の前に行います。
+3. `comparison` では、`Before` と `After` から左右の値のツリーを、`Changes` から単価の変更を取得できます。片側の注文だけを読むなら `schema.Read(after)` を使います。
 
 比較後に表示言語を変える場合は、同じ `comparison` に別の `StructureStyle` を渡します。左右の値を表示するために、再度 `Read` を呼ぶ必要はありません。
 
 ### 項目の一覧と、値の一覧
 
-- 項目を選ぶ画面では、`view.GetFields()` で最上位の定義、`view.GetFields(parent)` でその直下の定義を取得します。実行時に追加した項目も、そのビューからたどれます。
-- 特定の注文の内容を表示する画面では、`result = view.Read(order)` の `result.Root.Children` から[値のツリー](tree.md)をたどります。`result.Values` なら値を順に処理できます。
+- 項目を選ぶ画面では、`schema.GetFields()` で最上位の定義、`schema.GetFields(parent)` でその直下の定義を取得します。実行時に追加した項目も、そのスキーマからたどれます。
+- 特定の注文の内容を表示する画面では、`StructureTree tree = schema.Read(order);` として、`tree.Root.Children` から[値のツリー](tree.md)をたどります。`tree.Values` なら値を順に処理できます。
 
-`Order.StructureFields` は生成した定義を参照するためのショートカットです。このプロパティ自体は項目も値も保持しません。実行時に追加した項目は、そのとき受け取った項目や、拡張後のビューから指定します。
+`Order.StructureFields` は生成した定義を参照するためのショートカットです。このプロパティ自体は項目も値も保持しません。実行時に追加した項目は、そのとき受け取った項目や、拡張後のスキーマから指定します。
 
 ## 明細に税額を追加する
 
@@ -49,18 +52,18 @@ var comparison = view.Compare(before, after);
 ### 生成と Reflection で同じ追加処理を使う
 
 ```csharp
-var generated = Order.StructureView;
+var generated = Order.StructureSchema;
 var items = Order.StructureFields.Lines;
 var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
-var reflected = StructureView.From<Order>("orders");
+var reflected = StructureSchema.From<Order>("orders");
 var lines = reflected.Repeat<Line>(nameof(Order.Lines));
 var reflectedSelection = WithTax(reflected, lines, lines.Element.Field<decimal>(nameof(Line.UnitPrice)));
 ```
 
-両方とも `StructureView<Order>` です。`items.Source` は生成したプロパティから、共通の API で使える明細一覧の定義を取り出します。生成した項目は生成したビューに、Reflection から得た項目はそのビューに渡します。別々に作ったビューの間で選択を渡すには、同じ ID と互換性のある定義を用意し、[保存と復元](display.md#選んだ項目を次回も使う)で検証します。
+両方とも `StructureSchema<Order>` です。`items.Source` は生成したプロパティから、共通の API で使える明細一覧の定義を取り出します。生成した項目は生成したスキーマに、Reflection から得た項目はそのスキーマに渡します。別々に作ったスキーマの間で選択を渡すには、同じ ID と互換性のある定義を用意し、[保存と復元](display.md#選んだ項目を次回も使う)で検証します。
 
 ```csharp
-static StructureView<Order> WithTax(StructureView<Order> source, StructureRepeat<Order, Line> lines,
+static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRepeat<Order, Line> lines,
     StructureField<Line, decimal> unitPrice)
 {
     var row = lines.ByKey(7);
@@ -71,12 +74,12 @@ static StructureView<Order> WithTax(StructureView<Order> source, StructureRepeat
 
     if (source.GetDescendants().Any(field => field.MemberId == "Tax") ||
         !extended.GetDescendants().Any(field => field.MemberId == "Tax"))
-        throw new InvalidOperationException("拡張したビューだけに税額が必要です。");
+        throw new InvalidOperationException("拡張したスキーマだけに税額が必要です。");
     return extended.Select(price, row.Get(tax));
 }
 ```
 
-`Extend` の定義処理はその場で実行され、税額を指す `tax` を受け取れます。計算式は必要な明細の税額を読むまで実行されません。元のビューでも使う単価と、追加した税額を一度に選べます。
+`Extend` の定義処理はその場で実行され、税額を指す `tax` を受け取れます。計算式は必要な明細の税額を読むまで実行されません。元のスキーマでも使う単価と、追加した税額を一度に選べます。
 
 ### 属性が一つもないモデルを使う
 
@@ -85,12 +88,12 @@ sealed record PlainOrder(IReadOnlyList<PlainLine> Lines);
 sealed record PlainLine(int Id, decimal UnitPrice, int Quantity);
 ```
 
-`StructureView.From<PlainOrder>("orders")` は公開メンバーを読み取ります。この例では `Id` という名前だけからキーを推測しないので、並べ替えると `ByIndex(0)` が指す明細は 7 から 8 に変わります。
+`StructureSchema.From<PlainOrder>("orders")` は公開メンバーを読み取ります。この例では `Id` という名前だけからキーを推測しないので、並べ替えると `ByIndex(0)` が指す明細は 7 から 8 に変わります。
 
-並べ替えの前後で同じ明細 7 の単価を調べるには、`WithKey` で明細の照合方法だけを変えます。元のビューでは引き続き位置で指定できます。
+並べ替えの前後で同じ明細 7 の単価を調べるには、`WithKey` で明細の照合方法だけを変えます。元のスキーマでは引き続き位置で指定できます。
 
 ```csharp
-var positional = StructureView.From<PlainOrder>("positional-orders");
+var positional = StructureSchema.From<PlainOrder>("positional-orders");
 var rows = positional.Repeat<PlainLine>(nameof(PlainOrder.Lines));
 var id = rows.Element.Field<int>(nameof(PlainLine.Id));
 var keyed = positional.WithKey(rows, id, policyId: "order-line-id");
@@ -98,24 +101,24 @@ var line7 = keyed.Repeat(rows).ByKey(7);
 var unit = keyed.Select(line7.Get(rows.Element.Field<decimal>(nameof(PlainLine.UnitPrice))));
 ```
 
-`unit.Compare(plainBefore, plainAfter)` は単価 100 から 50 への変更を返します。[照合キーと設定の保存](keys.md)では、生成したビューでの指定と、規則を変更したときの扱いを説明します。
+`unit.Compare(plainBefore, plainAfter)` は単価 100 から 50 への変更を返します。[照合キーと設定の保存](keys.md)では、生成したスキーマでの指定と、規則を変更したときの扱いを説明します。
 
-注文に含める項目を自分で定義するなら、`Define` と `Repeat` を使えます。次の例では、税額を追加した別のビューで明細を読みます。
+注文に含める項目を自分で定義するなら、`Define` と `Repeat` を使えます。次の例では、税額を追加した別のスキーマで明細を読みます。
 
 ```csharp
-var reflectedLine = StructureView.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
+var reflectedLine = StructureSchema.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
 var plainComparison = SelectById(reflectedLine).Compare(plainBefore, plainAfter);
 ```
 
 ```csharp
 static decimal Tax(PlainLine line) => line.UnitPrice * line.Quantity * 0.10m;
 
-static StructureView<PlainOrder> SelectById(StructureView<PlainLine> item)
+static StructureSchema<PlainOrder> SelectById(StructureSchema<PlainLine> item)
 {
-    var view = StructureView.Define<PlainOrder>("plain-orders", b =>
+    var schema = StructureSchema.Define<PlainOrder>("plain-orders", b =>
         b.Repeat(nameof(PlainOrder.Lines), order => order.Lines, line => line.Id, item));
-    var row = view.Repeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
-    return view.Select(row.Get(item.Field<decimal>(nameof(PlainLine.UnitPrice))),
+    var row = schema.Repeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
+    return schema.Select(row.Get(item.Field<decimal>(nameof(PlainLine.UnitPrice))),
         row.Get(item.Field<decimal>("Tax")));
 }
 ```
@@ -147,4 +150,4 @@ var english = plainComparison.RenderMarkdown(style with { UICulture = CultureInf
 dotnet run --project examples/ViewComposition -c Release -f net10.0
 ```
 
-> 生成したプロパティを別の名前空間から呼ぶときは、モデルの名前空間を `using` で読み込みます。型名が `StructureFields` や `StructureView` の場合や、型・基底型に同名のメンバーがある場合は、`OrderStructure.StructureFields` と `OrderStructure.View` を使います。Reflection を使う例には、実行時の型情報と動的コード生成が必要です。
+> 生成したプロパティを別の名前空間から呼ぶときは、モデルの名前空間を `using` で読み込みます。型名や既存のメンバー名が `StructureFields` または `StructureSchema` と重なると、二つの入口が生成クラスに移ります。例えば `Order` に同名のメンバーがある場合は `OrderStructure.Schema` と `OrderStructure.StructureFields` を使います。Reflection を使う例には、実行時の型情報と動的コード生成が必要です。

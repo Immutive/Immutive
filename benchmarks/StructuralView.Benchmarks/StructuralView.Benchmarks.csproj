@@ -11,12 +11,12 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AssemblyMetadata Include="SDK" Value="$(NETCoreSdkVersion)" />
   </ItemGroup>
-  <Target Name="CopyGeneratedView" AfterTargets="Build">
+  <Target Name="CopyGeneratedSchema" AfterTargets="Build">
     <!-- Ignore files left in obj by a generator with a different namespace. -->
     <PropertyGroup>
-      <GeneratedView>$(CompilerGeneratedFilesOutputPath)/StructuralView.Generator/Immutive.StructuralView.Generator.StructureViewGenerator/Order.StructureView.g.cs</GeneratedView>
+      <GeneratedSchema>$(CompilerGeneratedFilesOutputPath)/StructuralView.Generator/Immutive.StructuralView.Generator.StructureSchemaGenerator/Order.StructureSchema.g.cs</GeneratedSchema>
     </PropertyGroup>
-    <Error Condition="!Exists('$(GeneratedView)')" Text="注文モデルの生成コードが見つかりません。" />
-    <Copy SourceFiles="$(GeneratedView)" DestinationFolder="$(TargetDir)" />
+    <Error Condition="!Exists('$(GeneratedSchema)')" Text="注文モデルの生成コードが見つかりません。" />
+    <Copy SourceFiles="$(GeneratedSchema)" DestinationFolder="$(TargetDir)" />
   </Target>
 </Project>

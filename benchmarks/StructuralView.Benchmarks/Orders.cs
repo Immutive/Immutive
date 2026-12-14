@@ -1,6 +1,6 @@
 using Immutive.StructuralView;
 
-[GenerateStructureView("order")]
+[GenerateStructureSchema("order")]
 internal sealed record Order(IReadOnlyList<Item> Items);
 
 internal sealed record Item([property: StructureKey] int Id, decimal UnitPrice, int Quantity);
@@ -69,10 +69,10 @@ internal sealed class Counters : IEqualityComparer<decimal>, IEqualityComparer<i
     public int GetHashCode(decimal value) => value.GetHashCode();
     public int GetHashCode(int value) => value;
 
-    internal StructureView<Order> Define(bool keyed, bool selected)
+    internal StructureSchema<Order> Define(bool keyed, bool selected)
     {
         StructureField<Item, decimal> price = null!;
-        var items = StructureView.Define<Item>("item", b =>
+        var items = StructureSchema.Define<Item>("item", b =>
         {
             price = b.Scalar(nameof(Item.UnitPrice), x => { Prices++; return x.UnitPrice; },
                 label: ui => ui.TwoLetterISOLanguageName == "ja" ? "単価" : "Unit price",
@@ -80,13 +80,13 @@ internal sealed class Counters : IEqualityComparer<decimal>, IEqualityComparer<i
             b.Scalar(nameof(Item.Quantity), x => { Quantities++; return x.Quantity; }, comparer: this);
         });
         StructureRepeat<Order, Item> rows = null!;
-        var view = StructureView.Define<Order>("order", b =>
+        var schema = StructureSchema.Define<Order>("order", b =>
         {
             rows = keyed
                 ? b.Repeat(nameof(Order.Items), x => x.Items, x => { Keys++; return x.Id; }, items)
                 : b.Repeat(nameof(Order.Items), x => x.Items, items);
         });
-        return selected ? view.Select(rows.All().Get(price)) : view;
+        return selected ? schema.Select(rows.All().Get(price)) : schema;
     }
 
     internal void Reset() => Keys = Prices = Quantities = Comparisons = 0;

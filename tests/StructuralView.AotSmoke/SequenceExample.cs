@@ -2,7 +2,7 @@ using Immutive.StructuralView;
 
 namespace OrderArrays;
 
-[GenerateStructureView("cart")]
+[GenerateStructureSchema("cart")]
 internal sealed record Cart(int[] Discounts, CartLine[] Lines);
 internal sealed record CartLine([property: StructureKey] int Id, int[] Fees);
 
@@ -13,7 +13,7 @@ internal static class SequenceExample
         var before = new Cart([10, 20], [new(7, [2, 3]), new(8, [5, 6])]);
         var after = new Cart([11, 15, 5], [new(8, [9, 7]), new(7, [1, 4])]);
         var fields = Cart.StructureFields;
-        var selected = Cart.StructureView.Select(
+        var selected = Cart.StructureSchema.Select(
             fields.Discounts.ByIndex(1),
             fields.Lines.ByKey(7).Fees.ByIndex(1));
         var comparison = selected.Compare(before, after);
@@ -27,14 +27,14 @@ internal static class SequenceExample
         StructureRepeat<CartLine, int> fees = fields.Lines.Fees;
         var bound = fields.Lines.Source.ByKey(7).Repeat(fees);
         var second = bound.ByIndex(1).Get(fees.Element.Field<int>());
-        var saved = Cart.StructureView.Select(second).SaveSelection();
-        var restored = Cart.StructureView.RestoreSelection(saved);
+        var saved = Cart.StructureSchema.Select(second).SaveSelection();
+        var restored = Cart.StructureSchema.RestoreSelection(saved);
         var change = restored.Compare(before, after).Changes.Single();
         if (change.Path is not [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "Fees" }, { Index: 1 }] ||
             !Equals(change.Before?.Value, 3) || !Equals(change.After?.Value, 4))
             throw new InvalidOperationException("Unexpected nested sequence position.");
 
-        var discounts = StructureView.Define<Cart>("discounts",
+        var discounts = StructureSchema.Define<Cart>("discounts",
             b => b.RepeatValues<int[], int>("Discounts", cart => cart.Discounts));
         var visitor = new ChangeCount();
         if (!discounts.VisitChanges(before, after with { Discounts = [11, 15] }, ref visitor) || visitor.Modified != 2)

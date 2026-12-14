@@ -10,7 +10,7 @@ var failures = new List<string>();
 var passed = 0;
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
     .Select(path => MetadataReference.CreateFromFile(path)).Cast<MetadataReference>()
-    .Append(MetadataReference.CreateFromFile(typeof(StructureView).Assembly.Location)).ToArray();
+    .Append(MetadataReference.CreateFromFile(typeof(StructureSchema).Assembly.Location)).ToArray();
 var options = new CSharpParseOptions(LanguageVersion.CSharp14);
 var serial = 0;
 
@@ -21,7 +21,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("report")]
+[GenerateStructureSchema("report")]
 public sealed record Report(string Name, IReadOnlyList<Item> Items)
 {
     [StructureIgnore] public double Ignored => throw new Exception("must not evaluate");
@@ -36,14 +36,14 @@ public static class Probe
 {
     public static void Run()
     {
-        var generated = Report.StructureView;
+        var generated = Report.StructureSchema;
         var row = Report.StructureFields.Items.ByKey(7);
         var selected = generated.Select(row.Price);
         var before = new Report("a", new Item[] { new(7, 10), new(8, 20) });
         var after = new Report("b", new Item[] { new(8, 20), new(7, 11) });
         var result = selected.Compare(before, after);
         if (result.Changes.Count() != 1 || !Equals(result.After.Values.Single().Value, 11d)) throw new Exception("generated selection");
-        var reflected = StructureView.From<Report>("report");
+        var reflected = StructureSchema.From<Report>("report");
         var items = reflected.Repeat<Item>("Items");
         var reflection = reflected.Select(items.ByKey(7).Get(items.Element.Field<double>("price"))).Compare(before, after);
         if (reflection.Changes.Count() != 1) throw new Exception("reflection key/ID");
@@ -61,7 +61,7 @@ using System.Globalization;
 using System.Resources;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("resource")]
+[GenerateStructureSchema("resource")]
 public sealed record Model(
     [property: Display(ResourceType = typeof(Labels), Name = nameof(Labels.Cost))] decimal Fee,
     [property: Display(ResourceType = typeof(Labels), Name = nameof(Labels.Note))] string Text);
@@ -82,10 +82,10 @@ public static class Probe
     public static void Run()
     {
         var original = CultureInfo.CurrentUICulture;
-        foreach (var view in new[] { Model.StructureView, StructureView.From<Model>("resource") })
+        foreach (var schema in new[] { Model.StructureSchema, StructureSchema.From<Model>("resource") })
         {
-            var fee = view.Field<decimal>("Fee");
-            var note = view.Field<string>("Text");
+            var fee = schema.Field<decimal>("Fee");
+            var note = schema.Field<string>("Text");
             foreach (var name in new[] { "ja-JP", "en-US", "ja-JP" })
             {
                 var ui = CultureInfo.GetCultureInfo(name);
@@ -103,7 +103,7 @@ using System.Linq;
 using System.Collections.Generic;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("nested")]
+[GenerateStructureSchema("nested")]
 public sealed record Report(Metadata? Metadata, IReadOnlyList<Batch> Batches);
 public sealed record Metadata(string? Text);
 public sealed record Batch([property: StructureKey] string Id, IReadOnlyList<Reading> Readings);
@@ -114,10 +114,10 @@ public static class Probe
     {
         var batch = Report.StructureFields.Batches.ByKey("target");
         var reading = batch.Readings.ByKey(2);
-        var selected = Report.StructureView.Select(reading.Value);
+        var selected = Report.StructureSchema.Select(reading.Value);
         var input = new Report(null, new Batch[] { new("target", new Reading[] { new(1, 10), new(2, 20) }) });
         if (!Equals(selected.Read(input).Values.Single().Value, 20d)) throw new Exception("nested");
-        var text = Report.StructureView.Select(Report.StructureFields.Metadata.Text);
+        var text = Report.StructureSchema.Select(Report.StructureFields.Metadata.Text);
         if (text.Read(input).Values.Single().Status != StructureValueStatus.NullAncestor) throw new Exception("null ancestor");
     }
 }
@@ -128,7 +128,7 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("shared-key")]
+[GenerateStructureSchema("shared-key")]
 public sealed record Report(Row[] Rows);
 public sealed class Row(int id, double value)
 {
@@ -150,11 +150,11 @@ public static class Probe
 {
     public static void Run()
     {
-        var view = Report.StructureView;
+        var schema = Report.StructureSchema;
         var before = new Report(new[] { new Row(7, 10), new Row(8, 20) });
         var after = new Report(new[] { new Row(7, 11), new Row(8, 20) });
         Counts.Reset();
-        var read = view.Read(before);
+        var read = schema.Read(before);
         if (read.Values.Count() != 4) throw new Exception("read values");
         Counts.Require(2, 2);
         _ = read.Values.ToArray();
@@ -162,7 +162,7 @@ public static class Probe
         Counts.Require(2, 2);
 
         Counts.Reset();
-        var comparison = view.Compare(before, after);
+        var comparison = schema.Compare(before, after);
         if (!comparison.HasChanges || comparison.Changes.Count() != 1) throw new Exception("changes");
         _ = comparison.Before.Values.ToArray();
         _ = comparison.After.Values.ToArray();
@@ -171,16 +171,16 @@ public static class Probe
 
         Counts.Reset();
         var values = new ValueVisitor();
-        if (!view.VisitValues(before, ref values) || values.Count != 4) throw new Exception("visit values");
+        if (!schema.VisitValues(before, ref values) || values.Count != 4) throw new Exception("visit values");
         Counts.Require(2, 2);
         Counts.Reset();
         var changes = new ChangeVisitor();
-        if (!view.VisitChanges(before, after, ref changes) || changes.Count != 1) throw new Exception("visit changes");
+        if (!schema.VisitChanges(before, after, ref changes) || changes.Count != 1) throw new Exception("visit changes");
         Counts.Require(4, 4);
 
         Counts.Reset();
         var first = new ValueVisitor { StopAfterFirst = true };
-        if (view.VisitValues(before, ref first) || first.Count != 1) throw new Exception("visit stop");
+        if (schema.VisitValues(before, ref first) || first.Count != 1) throw new Exception("visit stop");
         Counts.Require(2, 1);
     }
     private struct ValueVisitor : IStructureValueVisitor
@@ -204,7 +204,7 @@ using System.Linq;
 using System.Collections.Generic;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("parts")]
+[GenerateStructureSchema("parts")]
 public sealed record Part([property: StructureKey] int Id, double Weight, IReadOnlyList<Part> Children)
 {
     public double Squared => Weight * Weight;
@@ -213,10 +213,10 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = Part.StructureView.Select(Part.StructureFields.Children.ByKey(2).Squared);
+        var selected = Part.StructureSchema.Select(Part.StructureFields.Children.ByKey(2).Squared);
         var input = new Part(1, 3, new Part[] { new(2, 4, Array.Empty<Part>()) });
         if (!Equals(selected.Read(input).Values.Single().Value, 16d)) throw new Exception("self repeat");
-        if (!ReferenceEquals(Part.StructureView, Part.StructureFields.Children.Source.Element)) throw new Exception("self definition");
+        if (!ReferenceEquals(Part.StructureSchema, Part.StructureFields.Children.Source.Element)) throw new Exception("self definition");
     }
 }
 """));
@@ -226,7 +226,7 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("members")]
+[GenerateStructureSchema("members")]
 public sealed class Model
 {
     public int Value => 42;
@@ -238,7 +238,7 @@ public static class Probe
 {
     public static void Run()
     {
-        if (!Equals(Model.StructureView.Read(new Model()).Values.Single().Value, 42)) throw new Exception("member discovery");
+        if (!Equals(Model.StructureSchema.Read(new Model()).Values.Single().Value, 42)) throw new Exception("member discovery");
     }
 }
 """));
@@ -248,14 +248,14 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("names")]
-public sealed record Model(int View, int StructureFields, int Children, int FieldSet0, Child ChildSet0);
+[GenerateStructureSchema("names")]
+public sealed record Model(int Schema, int StructureFields, int Children, int FieldSet0, Child ChildSet0);
 public sealed record Child(int Value);
 public static class Probe
 {
     public static void Run()
     {
-        var selected = ModelStructure.View.Select(ModelStructure.StructureFields.FieldSet0,
+        var selected = ModelStructure.Schema.Select(ModelStructure.StructureFields.FieldSet0,
             ModelStructure.StructureFields.ChildSet0.Value);
         var values = selected.Read(new Model(1, 2, 3, 4, new Child(5))).Values.Select(v => v.Value).ToArray();
         if (values.Length != 2 || !values.Contains(4) || !values.Contains(5)) throw new Exception("name collision");
@@ -268,18 +268,18 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("order")]
+[GenerateStructureSchema("order")]
 public sealed record Order(int Fields);
 public static class Probe
 {
     public static void Run()
     {
         var input = new Order(7);
-        var view = Order.StructureView.Select(Order.StructureFields.Fields);
-        var restored = Order.StructureView.RestoreSelection(view.SaveSelection());
-        var reflected = StructureView.From<Order>("order");
+        var schema = Order.StructureSchema.Select(Order.StructureFields.Fields);
+        var restored = Order.StructureSchema.RestoreSelection(schema.SaveSelection());
+        var reflected = StructureSchema.From<Order>("order");
         if (restored.Read(input).Values.Single().Value is not 7 ||
-            reflected.RestoreSelection(view.SaveSelection()).Read(input).Values.Single().Value is not 7)
+            reflected.RestoreSelection(schema.SaveSelection()).Read(input).Values.Single().Value is not 7)
             throw new Exception("ordinary member named Fields");
     }
 }
@@ -289,13 +289,13 @@ Run("生成した項目の入口は StructureFields だけにする", () =>
 {
     var (compilation, generated) = Generate("""
 using Immutive.StructuralView;
-[GenerateStructureView("orders")]
+[GenerateStructureSchema("orders")]
 public sealed record Order(int Amount);
 public static class Probe
 {
     public static void Run()
     {
-        _ = Order.StructureView.Select(Order.StructureFields.Amount);
+        _ = Order.StructureSchema.Select(Order.StructureFields.Amount);
         _ = Order.Fields;
     }
 }
@@ -311,7 +311,7 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("deliveries")]
+[GenerateStructureSchema("deliveries")]
 public sealed record Order(Location Shipping, Location Billing, Location[] Stops, int Root0, int node0);
 public sealed record Location(int Source, int All, int node1);
 public static class Probe
@@ -319,14 +319,14 @@ public static class Probe
     public static void Run()
     {
         var fields = Order.StructureFields;
-        var view = Order.StructureView;
-        if (!ReferenceEquals(view, Order.StructureView) || typeof(Order).GetProperty("StructureFields") is not null ||
-            typeof(Order).GetProperty("StructureView") is not null) throw new Exception("extension scope");
+        var schema = Order.StructureSchema;
+        if (!ReferenceEquals(schema, Order.StructureSchema) || typeof(Order).GetProperty("StructureFields") is not null ||
+            typeof(Order).GetProperty("StructureSchema") is not null) throw new Exception("extension scope");
 
-        var selected = view.Select(fields.Shipping.Source, fields.Billing.Source,
+        var selected = schema.Select(fields.Shipping.Source, fields.Billing.Source,
             fields.Stops.ByIndex(0).All, fields.Stops.All().node1, fields.Root0, fields.node0);
         var input = new Order(new(1, 0, 0), new(2, 0, 0), [new(0, 3, 4)], 5, 6);
-        var restored = view.RestoreSelection(selected.SaveSelection());
+        var restored = schema.RestoreSelection(selected.SaveSelection());
         if (!restored.Read(input).Values.Select(x => x.Value).SequenceEqual(new object[] { 1, 2, 3, 4, 5, 6 }))
             throw new Exception("reused group and list");
     }
@@ -338,15 +338,15 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-public abstract class Base { public static string StructureView => "model"; }
-[GenerateStructureView("derived")]
+public abstract class Base { public static string StructureSchema => "model"; }
+[GenerateStructureSchema("derived")]
 public sealed class Order : Base { public int Count => 2; }
 public static class Probe
 {
     public static void Run()
     {
-        var view = OrderStructure.View.Select(OrderStructure.StructureFields.Count);
-        if (Order.StructureView != "model" || !Equals(view.Read(new Order()).Values.Single().Value, 2))
+        var schema = OrderStructure.Schema.Select(OrderStructure.StructureFields.Count);
+        if (Order.StructureSchema != "model" || !Equals(schema.Read(new Order()).Values.Single().Value, 2))
             throw new Exception("base type collision");
     }
 }
@@ -357,11 +357,11 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("fields")]
+[GenerateStructureSchema("fields")]
 public sealed record StructureFields(Line Item, Line[] Lines);
-[GenerateStructureView("structure")]
-public sealed record StructureView(int Value);
-[GenerateStructureView("keyword")]
+[GenerateStructureSchema("structure")]
+public sealed record StructureSchema(int Value);
+[GenerateStructureSchema("keyword")]
 public sealed record @class(int Value);
 public sealed class Line
 {
@@ -376,17 +376,17 @@ public static class Probe
 {
     public static void Run()
     {
-        var selected = StructureFieldsStructure.View.Select(StructureFieldsStructure.StructureFields.Item.field,
+        var selected = StructureFieldsStructure.Schema.Select(StructureFieldsStructure.StructureFields.Item.field,
             StructureFieldsStructure.StructureFields.Lines.All()._source, StructureFieldsStructure.StructureFields.Lines.ByIndex(0).ToString,
             StructureFieldsStructure.StructureFields.Item.get_Source, StructureFieldsStructure.StructureFields.Item.Count,
             StructureFieldsStructure.StructureFields.Item._get_Count);
         var result = selected.Read(new StructureFields(new Line(), [new Line()]));
         if (!result.Values.Select(x => x.Value).SequenceEqual(new object[] { 1, 2, 3, 4, 5, 6 }))
             throw new Exception("conflicting member");
-        if (!Equals(@class.StructureView.Read(new @class(9)).Values.Single().Value, 9))
+        if (!Equals(@class.StructureSchema.Read(new @class(9)).Values.Single().Value, 9))
             throw new Exception("keyword");
-        var scalar = StructureViewStructure.View.Select(StructureViewStructure.StructureFields.Value);
-        if (!Equals(scalar.Read(new StructureView(42)).Values.Single().Value, 42))
+        var scalar = StructureSchemaStructure.Schema.Select(StructureSchemaStructure.StructureFields.Value);
+        if (!Equals(scalar.Read(new StructureSchema(42)).Values.Single().Value, 42))
             throw new Exception("conflicting type");
     }
 }
@@ -396,7 +396,7 @@ Run("キーの型違い、照合方法の取り違え、一覧の範囲指定漏
 {
     var (compilation, generated) = Generate("""
 using Immutive.StructuralView;
-[GenerateStructureView("keyed")]
+[GenerateStructureSchema("keyed")]
 public sealed record Order(Line[] Lines, Other[] Others);
 public sealed record Line([property: StructureKey] int Id, decimal Price);
 public sealed record Other(decimal Price);
@@ -408,7 +408,7 @@ public static class Probe
         _ = lines.ByKey("7");
         _ = lines.ByIndex(0);
         _ = Order.StructureFields.Others.ByKey(7);
-        _ = Order.StructureView.Select(lines.Price);
+        _ = Order.StructureSchema.Select(lines.Price);
     }
 }
 """);
@@ -426,11 +426,11 @@ using GeneratedSample.A_B;
 using GeneratedSample.A;
 namespace GeneratedSample.A_B
 {
-    [GenerateStructureView("first")] public sealed record Model(int Value);
+    [GenerateStructureSchema("first")] public sealed record Model(int Value);
 }
 namespace GeneratedSample.A
 {
-    [GenerateStructureView("second")] public sealed record B_Model(int Value);
+    [GenerateStructureSchema("second")] public sealed record B_Model(int Value);
 }
 namespace GeneratedSample
 {
@@ -438,8 +438,8 @@ namespace GeneratedSample
     {
         public static void Run()
         {
-            if (!Equals(A_B.Model.StructureView.Read(new A_B.Model(1)).Values.Single().Value, 1) ||
-                !Equals(A.B_Model.StructureView.Read(new A.B_Model(2)).Values.Single().Value, 2)) throw new Exception("hint collision");
+            if (!Equals(A_B.Model.StructureSchema.Read(new A_B.Model(1)).Values.Single().Value, 1) ||
+                !Equals(A.B_Model.StructureSchema.Read(new A.B_Model(2)).Values.Single().Value, 2)) throw new Exception("hint collision");
         }
     }
 }
@@ -450,13 +450,13 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("report-states")]
+[GenerateStructureSchema("report-states")]
 public sealed record Model(StructureReportValue<double> Result, StructureReportValue<double>.Value Number);
 public static class Probe
 {
     public static void Run()
     {
-        var selected = Model.StructureView.Select(Model.StructureFields.Result, Model.StructureFields.Number);
+        var selected = Model.StructureSchema.Select(Model.StructureFields.Result, Model.StructureFields.Number);
         var value = new Model(new StructureReportValue<double>.Error("E1"), new(12));
         var values = selected.Read(value).Values.ToArray();
         if (values.Length != 2 || !values.Any(v => v.Value is StructureReportValue<double>.Error) ||
@@ -474,16 +474,16 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("orders")]
+[GenerateStructureSchema("orders")]
 public sealed record Order([property: StructureId("discount"), Display(Name = "割引額")] int[]? Discounts,
     IReadOnlyList<decimal?> Fees, string?[] Codes);
 public static class Probe
 {
     public static void Run()
     {
-        var generated = Order.StructureView;
-        var reflection = StructureView.From<Order>("orders");
-        var defined = StructureView.Define<Order>("orders", b =>
+        var generated = Order.StructureSchema;
+        var reflection = StructureSchema.From<Order>("orders");
+        var defined = StructureSchema.Define<Order>("orders", b =>
         {
             b.RepeatValues<int[]?, int>("discount", o => o.Discounts, label: _ => "割引額");
             b.RepeatValues<IReadOnlyList<decimal?>, decimal?>("Fees", o => o.Fees);
@@ -496,20 +496,20 @@ public static class Probe
         var saved = selected.SaveSelection();
         var expected = reflection.Compare(before, after);
         var contract = reflection.ExportStructure(t => t.ToString());
-        foreach (var view in new[] { generated, reflection, defined })
+        foreach (var schema in new[] { generated, reflection, defined })
         {
-            if (contract.Compare(view.ExportStructure(t => t.ToString())).Count != 0) throw new Exception("schema");
-            var read = view.Read(before);
+            if (contract.Compare(schema.ExportStructure(t => t.ToString())).Count != 0) throw new Exception("schema");
+            var read = schema.Read(before);
             if (read.Root.Children.Single(c => c.Path[0].MemberId == "discount").ValueType != typeof(int[])) throw new Exception("collection type");
-            var actual = view.Compare(before, after);
+            var actual = schema.Compare(before, after);
             if (actual.Changes.Count() != 6 ||
                 !actual.Changes.Select(c => (c.Kind,c.Path)).SequenceEqual(expected.Changes.Select(c => (c.Kind,c.Path))) ||
                 actual.RenderMarkdown() != expected.RenderMarkdown() || !actual.RenderHtml().Contains("割引額"))
                 throw new Exception("whole comparison");
-            var list = view.Repeat<int>("discount");
-            var fromHandle = view.Select(list.ByIndex(1).Get(list.Element.Field<int>()));
+            var list = schema.Repeat<int>("discount");
+            var fromHandle = schema.Select(list.ByIndex(1).Get(list.Element.Field<int>()));
             if (!Equals(fromHandle.Read(before).Values.Single().Value, 20)) throw new Exception("plain handle");
-            var restored = view.RestoreSelection(saved);
+            var restored = schema.RestoreSelection(saved);
             var a = restored.Read(before).Values.ToArray();
             var b = restored.Read(after).Values.ToArray();
             if (a.Length != 4 || a[0].Path.ToString() != "$.discount[1]" || !Equals(a[0].Value, 20) ||
@@ -533,15 +533,15 @@ using System;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("cart")]
+[GenerateStructureSchema("cart")]
 internal sealed record Cart(CartLine[] Lines);
 internal sealed record CartLine([property: StructureKey] int Id, int[] Fees);
 public static class Probe
 {
     public static void Run()
     {
-        var generated = Cart.StructureView;
-        var reflected = StructureView.From<Cart>("cart");
+        var generated = Cart.StructureSchema;
+        var reflected = StructureSchema.From<Cart>("cart");
         var lines = Cart.StructureFields.Lines;
         StructureRepeat<CartLine, int> fees = lines.Fees;
         var bound = lines.Source.ByKey(7).Repeat(fees);
@@ -566,7 +566,7 @@ Run("単一値の配列で型・位置・範囲の誤りを利用側のコンパ
 {
     var (compilation, generated) = Generate("""
 using Immutive.StructuralView;
-[GenerateStructureView("cart")]
+[GenerateStructureSchema("cart")]
 internal sealed record Cart(int[] Discounts, CartLine[] Lines);
 internal sealed record CartLine(int[] Fees);
 public static class Probe
@@ -576,9 +576,9 @@ public static class Probe
         var fields = Cart.StructureFields;
         _ = fields.Discounts.ByKey(1);
         _ = fields.Discounts.ByIndex("1");
-        _ = Cart.StructureView.Select(fields.Discounts);
+        _ = Cart.StructureSchema.Select(fields.Discounts);
         StructureRepeat<CartLine, long> fees = fields.Lines.Fees;
-        _ = StructureView.Define<Cart>("cart", b => b.RepeatValues<int[], long>("Discounts", c => c.Discounts));
+        _ = StructureSchema.Define<Cart>("cart", b => b.RepeatValues<int[], long>("Discounts", c => c.Discounts));
     }
 }
 """);
@@ -595,7 +595,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("orders")]
+[GenerateStructureSchema("orders")]
 public sealed record Order(Discounts Values);
 public sealed class Discounts(int expected) : IReadOnlyList<int>
 {
@@ -609,7 +609,7 @@ public static class Probe
 {
     public static void Run()
     {
-        var generated = Order.StructureView;
+        var generated = Order.StructureSchema;
         var input = new Order(new Discounts(511));
         var selected = generated.Select(Order.StructureFields.Values.ByIndex(511));
         var read = selected.Read(input);
@@ -634,7 +634,7 @@ using System.Linq;
 using System.Globalization;
 using Immutive.StructuralView;
 namespace GeneratedSample;
-[GenerateStructureView("orders")]
+[GenerateStructureSchema("orders")]
 public sealed record Order(Line[] Lines);
 public sealed record Line([property: StructureKey] int Id, Delivery Shipping);
 public sealed class Delivery(Status[] values)
@@ -650,7 +650,7 @@ public static class Probe
     {
         var style = new StructureStyle { UICulture = CultureInfo.GetCultureInfo("ja-JP") };
         var statuses = Order.StructureFields.Lines.ByKey(7).Shipping.Statuses;
-        var selected = Order.StructureView.Select(statuses.WhereDisplayValue(style, text => text == "配達済み"));
+        var selected = Order.StructureSchema.Select(statuses.WhereDisplayValue(style, text => text == "配達済み"));
         var input = new Order([new(8, new([Status.Delivered])), new(7, new([Status.Open, Status.Delivered]))]);
         if (Delivery.Reads != 0) throw new Exception("early evaluation");
         var read = selected.Read(input);
@@ -662,7 +662,7 @@ public static class Probe
 
 Run("Reflection の enum・Flags・BCL 表示とコレクションを維持", () =>
 {
-    var view = StructureView.From<ReflectionDisplay>("reflection-display");
+    var schema = StructureSchema.From<ReflectionDisplay>("reflection-display");
     var input = new ReflectionDisplay(12.34m, DisplayChoice.First, DisplayBits.First | DisplayBits.Second,
         [2, 3], new() { [DisplayBits.First | DisplayBits.Second] = 7m },
         new() { DisplayBits.First }, new int[,] { { 4, 5 } });
@@ -671,92 +671,92 @@ Run("Reflection の enum・Flags・BCL 表示とコレクションを維持", ()
         Culture = System.Globalization.CultureInfo.GetCultureInfo("de-DE"),
         UICulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE")
     };
-    var rendered = view.Read(input).RenderMarkdown(style);
+    var rendered = schema.Read(input).RenderMarkdown(style);
     Assert(rendered.Contains("BCL amount", StringComparison.Ordinal) && rendered.Contains("12,3", StringComparison.Ordinal),
         "Display/DisplayFormat と数値 Culture");
     Assert(rendered.Contains("erste", StringComparison.Ordinal), "通常 enum の Culture ラベル");
     Assert(rendered.Contains("flag-one; flag-two", StringComparison.Ordinal), "Flags キーのビットごとの表示と Culture 区切り");
-    Assert(view.Read(input with { Amount = null }).RenderMarkdown(style).Contains("empty", StringComparison.Ordinal),
+    Assert(schema.Read(input with { Amount = null }).RenderMarkdown(style).Contains("empty", StringComparison.Ordinal),
         "nullable 値の DisplayFormat");
-    var changes = view.Compare(input with { Bits = DisplayBits.First }, input).Changes;
+    var changes = schema.Compare(input with { Bits = DisplayBits.First }, input).Changes;
     Assert(changes.Any(c => c.Kind == StructureChangeKind.Added), "Flags の追加を構造で比較");
 });
 
 Run("通常の Visitor は型を保って集計", () =>
 {
-    var view = StructureView.Define<Sample>("visitor", b =>
+    var schema = StructureSchema.Define<Sample>("visitor", b =>
     {
         b.Scalar("A", x => x.A);
         b.Scalar("B", x => x.B);
     });
     var sink = new SumVisitor();
-    Assert(view.VisitValues(new(2, 3), ref sink), "全件完了");
+    Assert(schema.VisitValues(new(2, 3), ref sink), "全件完了");
     Assert(sink.Total == 5 && sink.Count == 2 && sink.EnterCount == 1 && sink.LeaveCount == 1, "値・階層通知");
     var classSink = new ClassVisitor();
-    Assert(view.VisitValues(new(4, 5), classSink) && classSink.Count == 2, "参照型の受け手");
+    Assert(schema.VisitValues(new(4, 5), classSink) && classSink.Count == 2, "参照型の受け手");
 });
 
 Run("Visitor の早期停止後は getter を呼ばない", () =>
 {
     var secondReads = 0;
-    var view = StructureView.Define<Sample>("early-stop", b =>
+    var schema = StructureSchema.Define<Sample>("early-stop", b =>
     {
         b.Scalar("A", x => x.A);
         b.Scalar("B", x => { secondReads++; return x.B; });
     });
     var sink = new StopVisitor();
-    Assert(!view.VisitValues(new(2, 3), ref sink), "停止結果");
+    Assert(!schema.VisitValues(new(2, 3), ref sink), "停止結果");
     Assert(sink.Count == 1 && secondReads == 0, "停止後の評価禁止");
 });
 
 Run("Visitor の例外時にも構造体の状態を書き戻す", () =>
 {
-    var view = StructureView.Define<Sample>("throw", b => b.Scalar("A", x => x.A));
+    var schema = StructureSchema.Define<Sample>("throw", b => b.Scalar("A", x => x.A));
     var sink = new ThrowVisitor();
-    try { view.VisitValues(new(2, 3), ref sink); throw new Exception("例外が必要"); }
+    try { schema.VisitValues(new(2, 3), ref sink); throw new Exception("例外が必要"); }
     catch (ArithmeticException) { }
     Assert(sink.Count == 1, "例外時の ref 状態");
 });
 
 Run("差分 Visitor の宣言型・停止・例外時状態", () =>
 {
-    var view = StructureView.Define<Sample>("changes", b =>
+    var schema = StructureSchema.Define<Sample>("changes", b =>
     {
         b.Scalar("A", x => x.A);
         b.Scalar("B", x => x.B);
     });
     var complete = new DifferenceVisitor();
-    Assert(view.VisitChanges(new(2, 3), new(5, 7), ref complete), "全件差分");
+    Assert(schema.VisitChanges(new(2, 3), new(5, 7), ref complete), "全件差分");
     Assert(complete.Count == 2 && complete.Delta == 7, "型付き変更");
     var stopped = new DifferenceVisitor { Stop = true };
-    Assert(!view.VisitChanges(new(2, 3), new(5, 7), ref stopped) && stopped.Count == 1, "差分停止");
+    Assert(!schema.VisitChanges(new(2, 3), new(5, 7), ref stopped) && stopped.Count == 1, "差分停止");
     var failed = new DifferenceVisitor { Throw = true };
-    try { view.VisitChanges(new(2, 3), new(5, 7), ref failed); throw new Exception("例外が必要"); }
+    try { schema.VisitChanges(new(2, 3), new(5, 7), ref failed); throw new Exception("例外が必要"); }
     catch (ArithmeticException) { }
     Assert(failed.Count == 1, "差分例外時状態");
 });
 
 DiagnosticCase("重複した ID", "SVGEN003", """
-[GenerateStructureView("x")] public record Model([property: StructureId("same")] int A, [property: StructureId("same")] int B);
+[GenerateStructureSchema("x")] public record Model([property: StructureId("same")] int A, [property: StructureId("same")] int B);
 """);
 DiagnosticCase("重複した要素キー", "SVGEN003", """
-[GenerateStructureView("x")] public record Model([property: StructureKey] int A, [property: StructureKey] int B);
+[GenerateStructureSchema("x")] public record Model([property: StructureKey] int A, [property: StructureKey] int B);
 """);
 DiagnosticCase("nullable な要素キー", "SVGEN003", """
-[GenerateStructureView("x")] public record Model([property: StructureKey] int? A);
+[GenerateStructureSchema("x")] public record Model([property: StructureKey] int? A);
 """);
 DiagnosticCase("不正なラベル提供先", "SVGEN003", """
-[GenerateStructureView("x")] public record Model([property: StructureLabel(typeof(Labels), "Bad")] int A);
+[GenerateStructureSchema("x")] public record Model([property: StructureLabel(typeof(Labels), "Bad")] int A);
 public static class Labels { public static int Bad(System.Globalization.CultureInfo c) => 1; }
 """);
 DiagnosticCase("リソースの公開文字列プロパティがない", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
-[GenerateStructureView("x")] public record Model([property: Display(ResourceType = typeof(Labels), Name = "Fee")] decimal Fee);
+[GenerateStructureSchema("x")] public record Model([property: Display(ResourceType = typeof(Labels), Name = "Fee")] decimal Fee);
 public static class Labels { public static int Fee => 0; }
 """);
 DiagnosticCase("生成コードから参照できないリソース型", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
-[GenerateStructureView("x")] public class Model
+[GenerateStructureSchema("x")] public class Model
 {
     private static class Labels { public static string Fee => "送料"; }
     [Display(ResourceType = typeof(Labels), Name = nameof(Labels.Fee))]
@@ -765,52 +765,52 @@ using System.ComponentModel.DataAnnotations;
 """);
 DiagnosticCase("リソース名が未指定", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
-[GenerateStructureView("x")] public record Model([property: Display(ResourceType = typeof(Labels))] string Text);
+[GenerateStructureSchema("x")] public record Model([property: Display(ResourceType = typeof(Labels))] string Text);
 public static class Labels { }
 """);
 DiagnosticCase("単一値の複合書式が存在しない引数を参照", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
-[GenerateStructureView("x")] public record Model([property: DisplayFormat(DataFormatString = "{1:N2}")] decimal Fee);
+[GenerateStructureSchema("x")] public record Model([property: DisplayFormat(DataFormatString = "{1:N2}")] decimal Fee);
 """);
 DiagnosticCase("グループへ単一値の書式を適用", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
-[GenerateStructureView("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] Delivery Shipping);
+[GenerateStructureSchema("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] Delivery Shipping);
 public record Delivery(decimal Fee);
 """);
 DiagnosticCase("相互再帰", "SVGEN002", """
-[GenerateStructureView("x")] public record Model(Child Child);
+[GenerateStructureSchema("x")] public record Model(Child Child);
 public record Child(Model Parent);
 """);
 DiagnosticCase("異なる要素型の列を暗黙に一方へ決めない", "SVGEN002", """
 using System.Collections.Generic;
 public interface Codes : IReadOnlyList<int>, IReadOnlyCollection<string> { }
-[GenerateStructureView("x")] public record Model(Codes Codes);
+[GenerateStructureSchema("x")] public record Model(Codes Codes);
 """);
 DiagnosticCase("集合を位置で照合する列に変換しない", "SVGEN002", """
 using System.Collections.Generic;
 public interface Codes : IReadOnlySet<int>, IReadOnlyList<int> { }
-[GenerateStructureView("x")] public record Model(Codes Codes);
+[GenerateStructureSchema("x")] public record Model(Codes Codes);
 """);
 DiagnosticCase("Flags の配列を暗黙に単一値化しない", "SVGEN002", """
 [System.Flags] public enum Bits { A = 1, B = 2 }
-[GenerateStructureView("x")] public record Model(Bits?[] Values);
+[GenerateStructureSchema("x")] public record Model(Bits?[] Values);
 """);
 DiagnosticCase("一覧に要素用の DisplayFormat を適用しない", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
-[GenerateStructureView("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] decimal[] Fees);
+[GenerateStructureSchema("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] decimal[] Fees);
 """);
 DiagnosticCase("多次元配列", "SVGEN002", """
-[GenerateStructureView("x")] public record Model(double[,] Values);
+[GenerateStructureSchema("x")] public record Model(double[,] Values);
 """);
 DiagnosticCase("Flags enum の暗黙な意味変更を禁止", "SVGEN002", """
 [System.Flags] public enum Bits { A = 1, B = 2 }
-[GenerateStructureView("x")] public record Model(Bits? Value);
+[GenerateStructureSchema("x")] public record Model(Bits? Value);
 """);
 DiagnosticCase("ジェネリックな生成ルート", "SVGEN001", """
-[GenerateStructureView("x")] public record Model<T>(T Value);
+[GenerateStructureSchema("x")] public record Model<T>(T Value);
 """);
 DiagnosticCase("生成する型名の衝突", "SVGEN001", """
-[GenerateStructureView("x")] public record Model(int Value);
+[GenerateStructureSchema("x")] public record Model(int Value);
 public static class ModelStructure { }
 """);
 
@@ -834,7 +834,7 @@ void Assert(bool condition, string message)
     var compilation = CSharpCompilation.Create("GeneratedProbe" + ++serial,
         [CSharpSyntaxTree.ParseText(source, options)], references,
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-    GeneratorDriver driver = CSharpGeneratorDriver.Create([new StructureViewGenerator().AsSourceGenerator()], parseOptions: options);
+    GeneratorDriver driver = CSharpGeneratorDriver.Create([new StructureSchemaGenerator().AsSourceGenerator()], parseOptions: options);
     driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out _);
     return (updated, driver.GetRunResult());
 }
@@ -849,7 +849,7 @@ void Execute(string source)
     Assert(result.GeneratedTrees.Count() > 0, "生成されたコードが必要");
     Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("Immutive.StructuralView.Engine", StringComparison.Ordinal)), "Engine 公開契約への依存禁止");
     Assert(result.GeneratedTrees.All(t => !t.ToString().Contains("System.Reflection", StringComparison.Ordinal) &&
-        !t.ToString().Contains("StructureView.From<", StringComparison.Ordinal)), "生成コードの暗黙の Reflection 利用を禁止");
+        !t.ToString().Contains("StructureSchema.From<", StringComparison.Ordinal)), "生成コードの暗黙の Reflection 利用を禁止");
     using var stream = new MemoryStream();
     var emitted = compilation.Emit(stream);
     Assert(emitted.Success, string.Join("\n", emitted.Diagnostics));

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 355" role="img" aria-labelledby="title description">
   <title id="title">明細 7 の単価を選んで読み、比較する</title>
-  <desc id="description">注文の読み方を定めた Order.StructureView に、Order.StructureFields から指定した明細 7 の単価を渡す。Select までに注文データは不要。Read で変更後の単価 50 を、Compare で 100 から 50 への変更を得る。</desc>
+  <desc id="description">注文の読み方を定めた Order.StructureSchema に、Order.StructureFields から指定した明細 7 の単価を渡す。Select までに注文データは不要。Read は変更後の単価 50 を含む StructureTree を返す。Compare は単価が 100 から 50 に変わったことを示す StructureComparison を返す。</desc>
   <defs>
     <style>
       text { font-family: 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', sans-serif; font-size: 17px; fill: #172c42 }
@@ -19,7 +19,7 @@
   <text class="phase" x="601" y="39">注文を渡して得る結果</text>
   <path d="M571 19V333" stroke="#9cadbd" stroke-dasharray="5 6"/>
   <rect x="24" y="63" width="265" height="100" rx="9" fill="#fff" stroke="#b3c6d6"/>
-  <text class="code" x="42" y="101">Order.StructureView</text>
+  <text class="code" x="42" y="101">Order.StructureSchema</text>
   <text x="42" y="136">注文全体の読み方・比べ方</text>
   <rect x="24" y="190" width="265" height="139" rx="9" fill="#fff" stroke="#b3c6d6"/>
   <text class="code" x="42" y="225">Order.StructureFields</text>
@@ -32,17 +32,19 @@
   <g text-anchor="middle">
     <text class="code teal" x="435" y="151">Select</text>
     <text class="strong" x="435" y="187">明細 7 の単価</text>
-    <text x="435" y="216">だけを扱うビュー</text>
+    <text x="435" y="216">だけのスキーマ</text>
     <text x="435" y="298">入力データは不要</text>
   </g>
   <path class="wire" d="M533 166H552V115H597"/>
   <path class="wire" d="M533 206H552V261H597"/>
   <rect x="600" y="63" width="286" height="108" rx="9" fill="#fff" stroke="#b3c6d6"/>
-  <text class="code" x="619" y="100">Read(after)</text>
-  <text x="619" y="143">変更後の単価</text>
-  <text class="strong teal" x="862" y="143" text-anchor="end">50</text>
+  <text class="code" x="619" y="90">Read(after)</text>
+  <text class="code teal" x="619" y="116">StructureTree</text>
+  <text x="619" y="150">変更後の単価</text>
+  <text class="strong teal" x="862" y="150" text-anchor="end">50</text>
   <rect x="600" y="205" width="286" height="114" rx="9" fill="#fff" stroke="#b3c6d6"/>
-  <text class="code" x="619" y="245">Compare(before, after)</text>
-  <text x="619" y="290">単価の変更</text>
-  <text class="strong teal" x="862" y="290" text-anchor="end">100 → 50</text>
+  <text class="code" x="619" y="233">Compare(before, after)</text>
+  <text class="code teal" x="619" y="259">StructureComparison</text>
+  <text x="619" y="296">単価の変更</text>
+  <text class="strong teal" x="862" y="296" text-anchor="end">100 → 50</text>
 </svg>

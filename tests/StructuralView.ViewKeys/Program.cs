@@ -4,7 +4,7 @@ using Immutive.StructuralView;
 using OrderFlow;
 
 var fields = Order.StructureFields;
-var generated = Order.StructureView;
+var generated = Order.StructureSchema;
 var byId = generated.WithKey(fields.Lines.Source, fields.Lines.Id, policyId: "line-id");
 var lines = byId.Repeat(fields.Lines.Source);
 var chosen = byId.Select(fields.Shipping, lines.ByKey(7).Get(fields.Lines.Price));
@@ -13,11 +13,11 @@ var after = new Order([new(8, 20), new(7, 50)], 500);
 Assert(chosen.Compare(before, after).Changes.Single().After!.Value is 50, "price by ID");
 var saved = chosen.SaveSelection();
 
-var reflected = StructureView.From<Order>("orders");
+var reflected = StructureSchema.From<Order>("orders");
 Check("generated", generated, fields.Lines.Source, saved);
 Check("reflection", reflected, reflected.Repeat<Line>("Lines"), saved);
 
-var source = StructureView.From<Invoice>("invoice");
+var source = StructureSchema.From<Invoice>("invoice");
 var originalRows = source.Repeat<CodeLine>("Lines");
 var code = originalRows.Element.Field<string>("Code");
 var exact = source.WithKey(originalRows, code, StringComparer.Ordinal, "exact");
@@ -27,11 +27,11 @@ CheckNestedAndUnrelated();
 CheckLegacy(generated, byId, after);
 CheckConcreteCollection();
 CheckOrigins();
-var orderSelection = OrderExample.Run(Cart.StructureView, Cart.StructureFields.Lines.Source);
-var cart = StructureView.From<Cart>("cart");
+var orderSelection = OrderExample.Run(Cart.StructureSchema, Cart.StructureFields.Lines.Source);
+var cart = StructureSchema.From<Cart>("cart");
 OrderExample.Run(cart, cart.Repeat<CartLine>("Lines"), orderSelection);
 
-void Check(string route, StructureView<Order> source, StructureRepeat<Order, Line> rows, string json)
+void Check(string route, StructureSchema<Order> source, StructureRepeat<Order, Line> rows, string json)
 {
     Line.Reset();
     var id = rows.Element.Field<int>("Id");
@@ -55,9 +55,9 @@ void Check(string route, StructureView<Order> source, StructureRepeat<Order, Lin
     Reject<ArgumentException>(() => keyedRows.ByKey("7"));
     Reject<ArgumentException>(() => keyed.WithKey(keyedRows, id));
     Reject<InvalidOperationException>(() => indexed.WithKey(rows, id));
-    Reject<ArgumentException>(() => source.WithKey(rows, StructureView.From<Line>("other").Field<int>("Id")));
+    Reject<ArgumentException>(() => source.WithKey(rows, StructureSchema.From<Line>("other").Field<int>("Id")));
     Assert(Line.Counts == (0, 0), "definition and restore must not touch input");
-    Assert(indexed.Read(after).Values.Single().Value is 20, "old view still positional");
+    Assert(indexed.Read(after).Values.Single().Value is 20, "old schema still positional");
     Assert(restored.Read(after).Values.Select(v => (int)v.Value!).SequenceEqual([500, 50]), "restored selection");
 
     Line.Reset();
@@ -76,12 +76,12 @@ void Check(string route, StructureView<Order> source, StructureRepeat<Order, Lin
     var extended = keyed.Extend(keyedRows, "extra", b => b.Scalar("Tax", l => l.BasePrice / 10));
     var extendedRows = extended.Repeat(rows);
     var tax = extendedRows.Element.Field<int>("Tax");
-    var view = extended.Select(row.Get(price), row.Get(id), row.Get(tax));
-    var result = extended.RestoreSelection(view.SaveSelection()).Compare(before, after);
+    var schema = extended.Select(row.Get(price), row.Get(id), row.Get(tax));
+    var result = extended.RestoreSelection(schema.SaveSelection()).Compare(before, after);
     Assert(result.After.Values.Select(v => (int)v.Value!).SequenceEqual([50, 7, 5]), "extend + select");
     Assert(result.Changes.Count() == 2, "same row changed fields");
     Assert(Line.Counts == (4, 2), "one selected row per side and two keys per side");
-    Reject<ArgumentException>(() => view.Read(new([new(7, 1), new(7, 2)], 0)).Values.ToArray());
+    Reject<ArgumentException>(() => schema.Read(new([new(7, 1), new(7, 2)], 0)).Values.ToArray());
     int calls = 0;
     var computed = source.WithKey(rows, l => { calls++; return l.BasePrice / 10; }, policyId: "tens");
     Reject<ArgumentException>(() => computed.Select(row.Get(price)));
@@ -93,9 +93,9 @@ void Check(string route, StructureView<Order> source, StructureRepeat<Order, Lin
 
 void CheckPolicyChange()
 {
-    var item = StructureView.From<CodeLine>("line");
-    StructureView<Invoice> Define(StringComparer comparer, string? policyId) =>
-        StructureView.Define<Invoice>("invoice", b =>
+    var item = StructureSchema.From<CodeLine>("line");
+    StructureSchema<Invoice> Define(StringComparer comparer, string? policyId) =>
+        StructureSchema.Define<Invoice>("invoice", b =>
         {
             b.Scalar("Code", i => i.Code);
             b.Repeat("Lines", i => i.Lines, row => row.Code, item, comparer, policyId);
@@ -131,6 +131,7 @@ void CheckPolicyChange()
     tampered["version"] = 1;
     Reject<ArgumentException>(() => StructureDefinitionSnapshot.FromJson(tampered.ToJsonString()));
     var document = JsonNode.Parse(saved)!;
+    Assert(document["viewId"]!.GetValue<string>() == original.Id, "schema ID in saved selection");
     var selector = document["selection"]!["selections"]![0]!["elementSelectors"]![0]!;
     selector.AsObject().Remove("match");
     Reject<ArgumentException>(() => original.RestoreSelection(document.ToJsonString()));
@@ -139,13 +140,13 @@ void CheckPolicyChange()
 
 static void CheckNestedAndUnrelated()
 {
-    var line = StructureView.From<CodeLine>("line");
+    var line = StructureSchema.From<CodeLine>("line");
     var value = line.Field<int>("Price");
-    StructureView<Batch> Build(string outer, string inner, string extra)
+    StructureSchema<Batch> Build(string outer, string inner, string extra)
     {
-        var invoice = StructureView.Define<Invoice>("invoice", b =>
+        var invoice = StructureSchema.Define<Invoice>("invoice", b =>
             b.Repeat("Lines", i => i.Lines, l => l.Code, line, policyId: inner));
-        return StructureView.Define<Batch>("batch", b =>
+        return StructureSchema.Define<Batch>("batch", b =>
         {
             b.Repeat("Invoices", x => x.Invoices, i => i.Code, invoice, policyId: outer);
             b.Repeat("Extra", x => x.Extra, l => l.Code, line, policyId: extra);
@@ -164,7 +165,7 @@ static void CheckNestedAndUnrelated()
 
 static void CheckConcreteCollection()
 {
-    var source = StructureView.From<Receipt>("receipts");
+    var source = StructureSchema.From<Receipt>("receipts");
     var original = source.Repeat<Line>("Lines");
     var keyed = source.WithKey(original, original.Element.Field<int>("Id"));
     var item = keyed.Read(new([new(1, 2)])).Root.Children.Single();
@@ -174,15 +175,15 @@ static void CheckConcreteCollection()
 
 static void CheckOrigins()
 {
-    var generated = Shipment.StructureView;
+    var generated = Shipment.StructureSchema;
     var fields = Shipment.StructureFields.Lines;
-    var reflected = StructureView.From<Shipment>("shipment");
-    var item = StructureView.Define<Delivery>("delivery", b =>
+    var reflected = StructureSchema.From<Shipment>("shipment");
+    var item = StructureSchema.Define<Delivery>("delivery", b =>
     {
         b.Scalar("Id", i => i.Id);
         b.Scalar("Count", i => i.Count);
     });
-    var manual = StructureView.Define<Shipment>("shipment", b =>
+    var manual = StructureSchema.Define<Shipment>("shipment", b =>
         b.Repeat("Lines", s => s.Lines, d => d.Id, item));
     var saved = generated.Select(fields.ByKey(1).Count).SaveSelection();
     Assert(saved == reflected.RestoreSelection(saved).SaveSelection(), "attribute/Reflection");
@@ -190,7 +191,7 @@ static void CheckOrigins()
     Assert(Snapshot(generated).Compare(Snapshot(manual)).Count == 0, "same structure");
 }
 
-static void CheckLegacy(StructureView<Order> indexed, StructureView<Order> keyed, Order after)
+static void CheckLegacy(StructureSchema<Order> indexed, StructureSchema<Order> keyed, Order after)
 {
     Assert(indexed.RestoreSelection(Legacy.Scalar).Read(after).Values.Single().Value is 500, "legacy scalar");
     Assert(indexed.RestoreSelection(Legacy.Index).Read(after).Values.Single().Value is 50, "legacy index");
@@ -204,8 +205,8 @@ static void CheckLegacy(StructureView<Order> indexed, StructureView<Order> keyed
     Assert(diff.Any(d => d.Before?.KeyPolicyId is null && d.After?.KeyPolicyId == "line-id"), "unknown → explicit");
 }
 
-static StructureDefinitionSnapshot Snapshot<T>(StructureView<T> view)
-    => StructureDefinitionSnapshot.FromJson(view.ExportStructure(t => t.FullName!).ToJson());
+static StructureDefinitionSnapshot Snapshot<T>(StructureSchema<T> schema)
+    => StructureDefinitionSnapshot.FromJson(schema.ExportStructure(t => t.FullName!).ToJson());
 
 static void Reject<T>(Action action) where T : Exception
 {
@@ -219,7 +220,7 @@ static void Assert(bool test, string name)
     if (!test) throw new Exception($"{name} failed. ID, price calls {Line.Counts}");
 }
 
-[GenerateStructureView("orders")]
+[GenerateStructureSchema("orders")]
 internal sealed record Order(IReadOnlyList<Line> Lines, int Shipping)
 {
     [StructureIgnore]
@@ -241,6 +242,6 @@ internal sealed record Invoice(IReadOnlyList<CodeLine> Lines, int Code = 0);
 internal sealed record Batch(IReadOnlyList<Invoice> Invoices, IReadOnlyList<CodeLine> Extra);
 internal sealed record Receipt(Line[]? Lines);
 
-[GenerateStructureView("shipment")]
+[GenerateStructureSchema("shipment")]
 internal sealed record Shipment(IReadOnlyList<Delivery> Lines);
 internal sealed record Delivery([property: StructureKey] int Id, int Count);

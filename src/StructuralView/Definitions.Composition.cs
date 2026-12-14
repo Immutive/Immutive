@@ -2,25 +2,25 @@ using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
-public sealed partial class StructureView<T>
+public sealed partial class StructureSchema<T>
 {
-    /// <summary>入力変換を追加したビューを返します。変換は値が必要になったときに一度だけ実行されます。</summary>
-    /// <remarks>項目のIDと表示規則は維持します。選択済みの場合は先に完全なビューを変換してください。</remarks>
-    public StructureView<TInput> MapSource<TInput>(Func<TInput, T> map)
+    /// <summary>入力変換を追加したスキーマを返します。変換は値が必要になったときに一度だけ実行されます。</summary>
+    /// <remarks>項目のIDと表示規則は維持します。選択済みの場合は先に完全なスキーマを変換してください。</remarks>
+    public StructureSchema<TInput> MapSource<TInput>(Func<TInput, T> map)
     {
         RequireComplete();
         ArgumentNullException.ThrowIfNull(map);
         var mapped = Catalog.MapSource(map);
         var mappedContext = new DefinitionContext(new object(), source: context);
-        return StructureView<TInput>.FromCatalog(mapped, mappedContext);
+        return StructureSchema<TInput>.FromCatalog(mapped, mappedContext);
     }
 
-    internal static StructureView<T> FromCatalog(E.FieldCatalog<T> catalog, DefinitionContext context)
+    internal static StructureSchema<T> FromCatalog(E.FieldCatalog<T> catalog, DefinitionContext context)
         => new(catalog, context, null, catalog.InspectStructure, catalog.CompareStructure);
 
-    /// <summary>既存ビューのルートへ、独立した識別子を持つ項目を追加します。</summary>
+    /// <summary>既存スキーマのルートへ、独立した識別子を持つ項目を追加します。</summary>
     /// <remarks>追加の定義コールバックは一度だけ実行します。入力は読みません。</remarks>
-    public StructureView<T> Extend(string additionId, Action<StructureBuilder<T>> define)
+    public StructureSchema<T> Extend(string additionId, Action<StructureBuilder<T>> define)
     {
         RequireComplete();
         ArgumentException.ThrowIfNullOrWhiteSpace(additionId);
@@ -37,7 +37,7 @@ public sealed partial class StructureView<T>
 
     /// <summary>指定した繰り返しの各要素へ、計算項目や子グループを追加します。</summary>
     /// <remarks>選択条件付きの配置は指定できません。入れ子では外側をAllで指定します。既存の要素とキーを共有し、追加項目を読むまでGetterを呼びません。</remarks>
-    public StructureView<T> Extend<TElement>(StructureRepeat<T, TElement> repeat, string additionId,
+    public StructureSchema<T> Extend<TElement>(StructureRepeat<T, TElement> repeat, string additionId,
         Action<StructureBuilder<TElement>> define)
     {
         RequireComplete();
@@ -50,25 +50,25 @@ public sealed partial class StructureView<T>
         var scope = context.Find(repeat.Path);
         var element = Catalog.GetChildren(scope.Reference).SingleOrDefault(field => field.Kind == E.FieldKind.Group)
             ?? throw new ArgumentException("Extend requires object elements.", nameof(repeat));
-        var existing = context.ChildView(repeat.Path, () => repeat.Element);
+        var existing = context.ChildSchema(repeat.Path, () => repeat.Element);
         var extraContext = new DefinitionContext(existing.Context.Family);
         var schema = E.FieldSchema<TElement>.Define(builder => define(new(builder, extraContext)));
-        var extra = StructureView<TElement>.FromSchema(additionId, schema, extraContext);
+        var extra = StructureSchema<TElement>.FromSchema(additionId, schema, extraContext);
         RequireDistinctMembers(Catalog.GetChildren(element.Reference), extra.Catalog.GetChildren());
         var next = new DefinitionContext(context.Family, source: context);
         next.ImportRules(repeat.Path.Element(), extraContext);
         var childContext = new DefinitionContext(existing.Context.Family, source: existing.Context);
         childContext.IncludeMembers(extraContext);
         childContext.ImportRules(DefinitionPath.Members([]), extraContext);
-        var child = StructureView<TElement>.FromCatalog(
+        var child = StructureSchema<TElement>.FromCatalog(
             existing.Catalog.Extend(extra.Catalog, static value => value), childContext);
-        next.SetChildView(repeat.Path, child);
+        next.SetChildSchema(repeat.Path, child);
         return FromCatalog(Catalog.Extend<TElement, TElement>(scope.Reference, extra.Catalog, static value => value), next);
     }
 
     /// <summary>繰り返しの外にあるグループへ、入力ルートから計算する項目を追加します。</summary>
-    /// <remarks>Getterにはこのビューの入力ルートが渡ります。親グループがnullの場合、追加項目は評価しません。返されたフィールドはそのままSelectできます。</remarks>
-    public StructureView<T> Extend<TGroup>(StructureGroup<T, TGroup> group, string additionId,
+    /// <remarks>Getterにはこのスキーマの入力ルートが渡ります。親グループがnullの場合、追加項目は評価しません。返されたフィールドはそのままSelectできます。</remarks>
+    public StructureSchema<T> Extend<TGroup>(StructureGroup<T, TGroup> group, string additionId,
         Action<StructureBuilder<T>> define)
     {
         RequireComplete();
@@ -77,7 +77,7 @@ public sealed partial class StructureView<T>
         ArgumentNullException.ThrowIfNull(define);
         group.Placement.Validate(context);
         if (group.Placement.HasRowSelectors || group.Placement.Prefix.Steps.Contains(null))
-            throw new ArgumentException("Use a repeated element view to extend groups inside rows.", nameof(group));
+            throw new ArgumentException("Use a repeated element schema to extend groups inside rows.", nameof(group));
         var parent = context.Find(group.Placement.Prefix);
         var next = new DefinitionContext(context.Family, source: context);
         var extraContext = new DefinitionContext(context.Family);
@@ -110,7 +110,7 @@ internal sealed partial class DefinitionContext
         foreach (var pair in extra.members) members.Add(pair.Key, pair.Value);
     }
 
-    internal void SetChildView<T>(DefinitionPath path, StructureView<T> child)
+    internal void SetChildSchema<T>(DefinitionPath path, StructureSchema<T> child)
         => placedChildren[PathKey(path)] = child;
 
     internal void ImportPlacementMembers(DefinitionPath prefix, DefinitionContext extra)

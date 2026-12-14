@@ -4,8 +4,8 @@ using Immutive.StructuralView;
 
 internal static class Startup
 {
-    private static StructureView<Order> Create(bool generated) =>
-        generated ? Order.StructureView : StructureView.From<Order>("order");
+    private static StructureSchema<Order> Create(bool generated) =>
+        generated ? Order.StructureSchema : StructureSchema.From<Order>("order");
 
     // 新しいプロセスで、入力作成後から最初の差分列挙が終わるまでの費用を測る。
     internal static void Child(bool generated, Input input)
@@ -38,14 +38,14 @@ internal static class Startup
     {
         var reflected = Create(false);
         var generated = Create(true);
-        foreach (var view in new[] { reflected, generated })
+        foreach (var schema in new[] { reflected, generated })
         {
-            var changes = view.Compare(input.Before, input.After).Changes;
+            var changes = schema.Compare(input.Before, input.After).Changes;
             if (!changes.Select(Delta.Read).SequenceEqual(input.Expected))
                 throw new InvalidOperationException("生成定義または Reflection の差分が期待値と異なります。");
         }
 
-        var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Order.StructureView.g.cs"));
+        var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Order.StructureSchema.g.cs"));
         Console.WriteLine($"# Order の生成ソース {source.Length} B、{File.ReadLines(source.FullName).Count()} 行、Reflection 0 B");
         run.Limit(source.Length is > 0 and <= 8192, $"生成ソースが許容範囲外です。{source.Length} B");
         var reference = new Sample[3];

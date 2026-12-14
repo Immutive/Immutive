@@ -16,10 +16,10 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 <add key="StructuralView" value="./packages" />
 ```
 
-次の例では 0.1.0 を使用します。プロジェクトのディレクトリで実行してください。
+`VERSION` を取得したパッケージの版番号に置き換え、プロジェクトのディレクトリで実行します。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.1.0
+dotnet package add Immutive.StructuralView --version VERSION
 ```
 
 利用側では `using Immutive.StructuralView;` を指定します。
@@ -36,23 +36,34 @@ dotnet package add Immutive.StructuralView --version 0.1.0
 
 ### 比較する項目を決める
 
-[注文モデル](tests/OrderExample/Order.cs) では、`Order` に `[GenerateStructureView("orders")]` を、各明細の `Id` に `[StructureKey]` を指定しています。C# 14 の静的拡張プロパティを使うため、モデルに `partial` は不要です。別の名前空間から使うときは `using OrderExample;` でモデルの名前空間を読み込みます。
+[注文モデル](tests/OrderExample/Order.cs) では、`Order` に `[GenerateStructureSchema("orders")]` を、各明細の `Id` に `[StructureKey]` を指定しています。C# 14 の静的拡張プロパティを使うため、モデルに `partial` は不要です。別の名前空間から使うときは `using OrderExample;` でモデルの名前空間を読み込みます。
 
-`Order.StructureView` は注文の読み方と比較方法を定めたビューです。`Order.StructureFields` から、そのビューで使う項目をコード補完で指定できます。[ビューの仕組みと属性を使わない例](docs/views.md)
+`Order.StructureSchema` は、注文をどう読み、どう比べるかを定めた **スキーマ** です。`Order.StructureFields` から項目を選ぶと、対象を絞った別の `StructureSchema<Order>` ができます。注文のデータはまだ必要ありません。
 
 ```csharp
-var view = Order.StructureView;
+var schema = Order.StructureSchema;
 var fields = Order.StructureFields;
 var line = fields.Lines.ByKey(7);
-var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
+var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
+```
 
-var values = selected.Read(after).Values;
+`ByKey(7)` を `All()` に変えると全明細が対象になります。位置で照合する一覧では `ByIndex(0)` が先頭です。[スキーマの仕組みと属性を使わない例](docs/views.md)
+
+### 注文を一つ読む
+
+```csharp
+StructureTree tree = selected.Read(after);
+```
+
+`StructureTree` は、この注文の **値のツリー** です。`tree.Root` から配送と明細の枝をたどれます。`tree.Values` なら選択した順に送料 1,500.50、単価 50、小計 100 を取得できます。
+
+### 二つの注文を比べる
+
+```csharp
 var comparison = selected.Compare(before, after);
 ```
 
-- `Read` は注文を一つ読み、`Values` は指定順に送料、単価、小計を返します。`Root` からは同じ結果をツリーとしてたどれます。
-- `Compare` で得た `Changes` には、明細 7 の単価と送料の変更が含まれます。左右の値も一緒に使うときは `comparison.After.Values` などで取得済みの結果を再利用します。
-- `ByKey(7)` を `All()` に変えると全明細が対象になります。位置で照合する一覧では `ByIndex(0)` が先頭です。
+`comparison.Changes` に、明細 7 の単価と送料の変更が含まれます。比較と表示の両方が必要なときは、最初から `Compare` を使います。`comparison.Before` と `comparison.After` はそれぞれ `StructureTree` なので、`Read` を別に呼ばずに左右の値を使えます。
 
 ## 同じ変更を日本語と英語で表示する
 

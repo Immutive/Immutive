@@ -18,7 +18,7 @@ if (args is not ([] or ["--verify"]))
 
 var run = new Measurements(args.Length != 0);
 var sdk = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "SDK");
-var version = typeof(StructureView).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
+var version = typeof(StructureSchema).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
 Console.WriteLine($"# {RuntimeInformation.OSDescription} {RuntimeInformation.ProcessArchitecture}, CPU={Environment.ProcessorCount}, " +
     $"ServerGC={GCSettings.IsServerGC}, SDK={sdk.Value}, Runtime={Environment.Version}, StructuralView={version.InformationalVersion}");
 Console.WriteLine($"# N={Size}, ウォームアップ 3 回と反復数調整、7 標本、初回は別プロセスで 3 標本");
@@ -30,10 +30,10 @@ foreach (bool keyed in new[] { false, true })
     foreach (bool selected in new[] { false, true })
     {
         var calls = new Counters();
-        var view = calls.Define(keyed, selected);
+        var schema = calls.Define(keyed, selected);
         foreach (var pattern in Enum.GetValues<Pattern>())
         {
-            var scenario = new Scenario(view, calls, keyed, selected, pattern);
+            var scenario = new Scenario(schema, calls, keyed, selected, pattern);
             foreach (int size in new[] { 0, 1, 2, 63, 64, 65, 255, 256, 257, Size })
             {
                 var input = new Input(size, pattern, keyed);

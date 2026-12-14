@@ -2,23 +2,23 @@ using OrderExample;
 using Immutive.StructuralView;
 
 // 注文例の入力をそのまま使い、公開プロパティごとに評価回数を記録する。
-[GenerateStructureView("order")]
+[GenerateStructureSchema("order")]
 internal sealed class ObservedOrder(Order source)
 {
     public ObservedShipping Shipping { get; } = new(source.Shipping);
     public IReadOnlyList<ObservedLine> Lines { get; } = source.Lines.Select(x => new ObservedLine(x)).ToArray();
 
-    internal static StructureView<ObservedOrder> Define(bool keyed = true)
+    internal static StructureSchema<ObservedOrder> Define(bool keyed = true)
     {
-        var shipping = StructureView.Define<ObservedShipping>("shipping", b => b.Scalar("Cost", x => x.Cost));
+        var shipping = StructureSchema.Define<ObservedShipping>("shipping", b => b.Scalar("Cost", x => x.Cost));
         Func<ObservedLine, int> id = x => x.Id;
-        var line = StructureView.Define<ObservedLine>("line", b =>
+        var line = StructureSchema.Define<ObservedLine>("line", b =>
         {
             b.Scalar("Id", id);
             b.Scalar("UnitPrice", x => x.UnitPrice);
             b.Scalar("Subtotal", x => x.Subtotal);
         });
-        return StructureView.Define<ObservedOrder>("order", b =>
+        return StructureSchema.Define<ObservedOrder>("order", b =>
         {
             b.Group("Shipping", x => x.Shipping, shipping);
             if (keyed) b.Repeat("Lines", x => x.Lines, id, line);

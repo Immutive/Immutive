@@ -2,9 +2,9 @@ using Immutive.StructuralView;
 
 var tests = new (string Name, Action Run)[]
 {
-    ("root追加は定義callbackを一回だけ呼び、元Viewを保持", () =>
+    ("ルートへの追加は定義関数を一回だけ呼び、元のスキーマを保持", () =>
     {
-        var original = StructureView.Define<Item>("root", b => b.Scalar("Price", p => p.Price));
+        var original = StructureSchema.Define<Item>("root", b => b.Scalar("Price", p => p.Price));
         StructureField<Item, double> adjusted = null!;
         var calls = 0;
         var extended = original.Extend("calculation", b => { calls++; adjusted = b.Scalar("Adjusted", p => p.Price * p.Factor); });
@@ -17,30 +17,30 @@ var tests = new (string Name, Action Run)[]
     ("共有した要素定義のうち指定した配置だけへ追加", () =>
     {
         StructureField<Item, double> price = null!;
-        var item = StructureView.Define<Item>("item", b => price = b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("item", b => price = b.Scalar("Price", p => p.Price));
         StructureRepeat<Report, Item> left = null!, right = null!;
-        var view = StructureView.Define<Report>("report", b =>
+        var schema = StructureSchema.Define<Report>("report", b =>
         {
             left = b.Repeat("Left", p => p.Left, p => p.Id, item);
             right = b.Repeat("Right", p => p.Right, p => p.Id, item);
         });
         StructureField<Item, double> adjusted = null!;
-        var extended = view.Extend(left, "adjusted", b => adjusted = b.Scalar("Adjusted", p => p.Price * p.Factor));
+        var extended = schema.Extend(left, "adjusted", b => adjusted = b.Scalar("Adjusted", p => p.Price * p.Factor));
         var input = new Report([new(7, 50, 2)], [new(7, 30, 3)]);
         Values(extended.Select(left.ByKey(7).Get(price), left.ByKey(7).Get(adjusted), right.ByKey(7).Get(price)).Read(input), 50d, 100d, 30d);
         Throws<ArgumentException>(() => extended.Select(right.ByKey(7).Get(adjusted)));
-        Values(view.Read(input), 50d, 30d);
+        Values(schema.Read(input), 50d, 30d);
         var found = extended.Repeat<Item>("Left");
         Values(extended.Select(found.ByKey(7).Get(found.Element.Field<double>("Adjusted"))).Read(input), 100d);
     }),
     ("繰り返し追加後も選択保存と左右比較を維持", () =>
     {
         StructureField<Item, double> price = null!;
-        var item = StructureView.Define<Item>("item", b => price = b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("item", b => price = b.Scalar("Price", p => p.Price));
         StructureRepeat<Report, Item> rows = null!;
-        var view = StructureView.Define<Report>("report", b => rows = b.Repeat("Left", p => p.Left, p => p.Id, item));
+        var schema = StructureSchema.Define<Report>("report", b => rows = b.Repeat("Left", p => p.Left, p => p.Id, item));
         StructureField<Item, double> computed = null!;
-        var extended = view.Extend(rows, "calculated", b => computed = b.Scalar("Adjusted", p => p.Price * p.Factor));
+        var extended = schema.Extend(rows, "calculated", b => computed = b.Scalar("Adjusted", p => p.Price * p.Factor));
         var selected = extended.Select(rows.ByKey(7).Get(price), rows.ByKey(7).Get(computed));
         var restored = extended.RestoreSelection(selected.SaveSelection());
         Equal(1, restored.Compare(new([new(7, 100, 1)], []), new([new(7, 50, 2)], [])).Changes.Count());
@@ -48,9 +48,9 @@ var tests = new (string Name, Action Run)[]
     }),
     ("nullグループでは追加Getterを評価しない", () =>
     {
-        var item = StructureView.Define<Item?>("optional-item", b => b.Scalar("Price", p => p!.Price));
+        var item = StructureSchema.Define<Item?>("optional-item", b => b.Scalar("Price", p => p!.Price));
         StructureGroup<Container, Item?> group = null!;
-        var original = StructureView.Define<Container>("container", b => group = b.Group("Item", p => p.Item, item));
+        var original = StructureSchema.Define<Container>("container", b => group = b.Group("Item", p => p.Item, item));
         var calls = 0;
         StructureField<Container, double> computed = null!;
         var extended = original.Extend(group, "calculated", b => computed = b.Scalar("Adjusted", p => { calls++; return p.Item!.Price * p.Item.Factor; }));
@@ -64,15 +64,15 @@ var tests = new (string Name, Action Run)[]
     ("選択していない追加GetterとMapperは呼ばない", () =>
     {
         StructureField<Item, double> price = null!;
-        var original = StructureView.Define<Item>("item", b => price = b.Scalar("Price", p => p.Price));
+        var original = StructureSchema.Define<Item>("item", b => price = b.Scalar("Price", p => p.Price));
         var extended = original.Extend("bad", b => b.Scalar<int>("Unused", _ => throw new InvalidOperationException("must stay lazy")));
         Values(extended.Select(price).Read(new(7, 50, 2)), 50d);
     }),
     ("入力変換は遅延し同じ結果の各出力で共有", () =>
     {
-        var view = StructureView.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
+        var schema = StructureSchema.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
         var calls = 0;
-        var mapped = view.MapSource<Container>(value => { calls++; return value.Item!; });
+        var mapped = schema.MapSource<Container>(value => { calls++; return value.Item!; });
         var result = mapped.Read(new(new(7, 50, 2)));
         Equal(0, calls);
         Values(result, 50d);
@@ -83,47 +83,47 @@ var tests = new (string Name, Action Run)[]
     }),
     ("入れ子は外側Allで各内側行へ追加", () =>
     {
-        var item = StructureView.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
         StructureRepeat<Report, Item> inner = null!;
-        var report = StructureView.Define<Report>("report", b => inner = b.Repeat("Left", p => p.Left, p => p.Id, item));
+        var report = StructureSchema.Define<Report>("report", b => inner = b.Repeat("Left", p => p.Left, p => p.Id, item));
         StructureRepeat<Batch, Report> outer = null!;
-        var view = StructureView.Define<Batch>("batch", b => outer = b.Repeat("Reports", p => p.Reports, report));
+        var schema = StructureSchema.Define<Batch>("batch", b => outer = b.Repeat("Reports", p => p.Reports, report));
         StructureField<Item, double> computed = null!;
         var nested = outer.All().Repeat(inner);
-        var extended = view.Extend(nested, "calculation", b => computed = b.Scalar("Adjusted", p => p.Price * p.Factor));
+        var extended = schema.Extend(nested, "calculation", b => computed = b.Scalar("Adjusted", p => p.Price * p.Factor));
         Values(extended.Select(nested.ByKey(7).Get(computed)).Read(new([new([new(7, 50, 2)], []), new([new(7, 30, 3)], [])])), 100d, 90d);
-        Throws<ArgumentException>(() => view.Extend(outer.ByIndex(0).Repeat(inner), "invalid", b => b.Scalar("New", p => p.Price)));
+        Throws<ArgumentException>(() => schema.Extend(outer.ByIndex(0).Repeat(inner), "invalid", b => b.Scalar("New", p => p.Price)));
     }),
     ("同じ配置の重複名と異なる定義の配置を拒否", () =>
     {
-        var view = StructureView.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
-        Throws<ArgumentException>(() => view.Extend("same", b => b.Scalar("Price", p => p.Factor)));
+        var schema = StructureSchema.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
+        Throws<ArgumentException>(() => schema.Extend("same", b => b.Scalar("Price", p => p.Factor)));
         StructureRepeat<Report, Item> other = null!;
-        _ = StructureView.Define<Report>("other", b => other = b.Repeat("Left", p => p.Left, view));
-        var host = StructureView.Define<Report>("host", b => b.Repeat("Left", p => p.Left, view));
+        _ = StructureSchema.Define<Report>("other", b => other = b.Repeat("Left", p => p.Left, schema));
+        var host = StructureSchema.Define<Report>("host", b => b.Repeat("Left", p => p.Left, schema));
         Throws<ArgumentException>(() => host.Extend(other, "bad", b => b.Scalar("Extra", p => p.Price)));
     }),
-    ("派生Viewの再配置で追加や入力変換を黙って失わない", () =>
+    ("派生スキーマの再利用で追加や入力変換を黙って失わない", () =>
     {
-        var view = StructureView.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
-        var extended = view.Extend("calculation", b => b.Scalar("Adjusted", p => p.Price * p.Factor));
-        var mapped = view.MapSource<Container>(p => p.Item!);
-        Throws<NotSupportedException>(() => StructureView.Define<Report>("host", b => b.Repeat("Left", p => p.Left, extended)));
+        var schema = StructureSchema.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
+        var extended = schema.Extend("calculation", b => b.Scalar("Adjusted", p => p.Price * p.Factor));
+        var mapped = schema.MapSource<Container>(p => p.Item!);
+        Throws<NotSupportedException>(() => StructureSchema.Define<Report>("host", b => b.Repeat("Left", p => p.Left, extended)));
         Throws<NotSupportedException>(() => mapped.Extend(b => b.Scalar("Extra", p => p.Item!.Price)));
         Values(extended.Read(new(7, 50, 2)), 50d, 100d);
     }),
     ("追加ハンドルを同名同型の項目がある別配置で使えない", () =>
     {
-        var item = StructureView.Define<Item>("shared-item", b => b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("shared-item", b => b.Scalar("Price", p => p.Price));
         var rightDefinition = item.Extend(b => b.Scalar("Adjusted", _ => 900d));
         StructureRepeat<Report, Item> left = null!, right = null!;
-        var view = StructureView.Define<Report>("separate-placements", b =>
+        var schema = StructureSchema.Define<Report>("separate-placements", b =>
         {
             left = b.Repeat("Left", p => p.Left, p => p.Id, item);
             right = b.Repeat("Right", p => p.Right, p => p.Id, rightDefinition);
         });
         StructureField<Item, double> computed = null!;
-        var extended = view.Extend(left, "calculation", b => computed = b.Scalar("Adjusted", p => p.Price * p.Factor));
+        var extended = schema.Extend(left, "calculation", b => computed = b.Scalar("Adjusted", p => p.Price * p.Factor));
         var input = new Report([new(7, 50, 2)], [new(7, 30, 3)]);
         Values(extended.Select(left.ByKey(7).Get(computed)).Read(input), 100d);
         Throws<ArgumentException>(() => extended.Select(right.ByKey(7).Get(computed)));
@@ -131,25 +131,25 @@ var tests = new (string Name, Action Run)[]
     }),
     ("別の派生枝で追加した同名同型のハンドルを拒否", () =>
     {
-        var view = StructureView.Define<Item>("branches", b => b.Scalar("Price", p => p.Price));
+        var schema = StructureSchema.Define<Item>("branches", b => b.Scalar("Price", p => p.Price));
         StructureField<Item, double> first = null!;
-        var left = view.Extend("first-calculation", b => first = b.Scalar("Adjusted", _ => 100d));
-        var right = view.Extend("second-calculation", b => b.Scalar("Adjusted", _ => 200d));
+        var left = schema.Extend("first-calculation", b => first = b.Scalar("Adjusted", _ => 100d));
+        var right = schema.Extend("second-calculation", b => b.Scalar("Adjusted", _ => 200d));
         Values(left.Select(first).Read(new(7, 50, 2)), 100d);
         Throws<ArgumentException>(() => right.Select(first));
         StructureField<Item, double> auto = null!;
-        _ = view.Extend(b => auto = b.Scalar("Auto", _ => 300d));
-        var otherAuto = view.Extend(b => b.Scalar("Auto", _ => 400d));
+        _ = schema.Extend(b => auto = b.Scalar("Auto", _ => 300d));
+        var otherAuto = schema.Extend(b => b.Scalar("Auto", _ => 400d));
         Throws<ArgumentException>(() => otherAuto.Select(auto));
     }),
     ("グループへ追加した子グループを再探索して計算項目を使える", () =>
     {
-        var item = StructureView.Define<Item>("group-base", b => b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("group-base", b => b.Scalar("Price", p => p.Price));
         StructureGroup<Container, Item> group = null!;
-        var view = StructureView.Define<Container>("added-group", b => group = b.Group("Item", p => p.Item!, item));
-        var child = StructureView.Define<Item>("group-calculation", b => b.Scalar("Calculated", p => p.Price * p.Factor));
+        var schema = StructureSchema.Define<Container>("added-group", b => group = b.Group("Item", p => p.Item!, item));
+        var child = StructureSchema.Define<Item>("group-calculation", b => b.Scalar("Calculated", p => p.Price * p.Factor));
         var callbacks = 0;
-        var extended = view.Extend(group, "nested-group", b =>
+        var extended = schema.Extend(group, "nested-group", b =>
         {
             callbacks++;
             b.Group("Nested", p => p.Item!, child);
@@ -158,16 +158,16 @@ var tests = new (string Name, Action Run)[]
         var field = found.Definition.Field<double>("Calculated");
         Values(extended.Select(found.Get(field)).Read(new(new(7, 50, 2))), 100d);
         Throws<ArgumentException>(() => extended.Group<Container>("Item", "Nested"));
-        Throws<ArgumentException>(() => view.Group<Item>("Item", "Nested"));
+        Throws<ArgumentException>(() => schema.Group<Item>("Item", "Nested"));
         Equal(1, callbacks);
     }),
     ("グループへ追加した繰り返しを再探索して明示要素定義を保持", () =>
     {
-        var item = StructureView.Define<Item>("repeat-base", b => b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("repeat-base", b => b.Scalar("Price", p => p.Price));
         StructureGroup<Container, Item> group = null!;
-        var view = StructureView.Define<Container>("added-repeat", b => group = b.Group("Item", p => p.Item!, item));
-        var child = StructureView.Define<Item>("repeat-calculation", b => b.Scalar("Calculated", p => p.Price * p.Factor));
-        var extended = view.Extend(group, "nested-repeat", b =>
+        var schema = StructureSchema.Define<Container>("added-repeat", b => group = b.Group("Item", p => p.Item!, item));
+        var child = StructureSchema.Define<Item>("repeat-calculation", b => b.Scalar("Calculated", p => p.Price * p.Factor));
+        var extended = schema.Extend(group, "nested-repeat", b =>
             b.Repeat("NestedRows", p => new[] { p.Item! }, p => p.Id, child));
         var found = extended.Repeat<Item>("Item", "NestedRows");
         var field = found.Element.Field<double>("Calculated");
@@ -178,35 +178,35 @@ var tests = new (string Name, Action Run)[]
     }),
     ("row.Getはleafが共通でも別枝の親宣言を拒否", () =>
     {
-        var item = StructureView.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
-        var source = StructureView.Define<Report>("parent-branches", _ => { });
+        var item = StructureSchema.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
+        var source = StructureSchema.Define<Report>("parent-branches", _ => { });
         var left = source.Extend(b => b.Group("Choice", p => p.Left[0], item));
         var right = source.Extend(b => b.Group("Choice", p => p.Right[0], item));
         StructureRepeat<Batch, Report> rows = null!;
-        var view = StructureView.Define<Batch>("host", b => rows = b.Repeat("Reports", p => p.Reports, left));
+        var schema = StructureSchema.Define<Batch>("host", b => rows = b.Repeat("Reports", p => p.Reports, left));
         var input = new Batch([new([new(1, 10, 1)], [new(2, 20, 1)])]);
-        Values(view.Select(rows.ByIndex(0).Get(left.Field<double>("Choice", "Price"))).Read(input), 10d);
-        Throws<ArgumentException>(() => view.Select(rows.ByIndex(0).Get(right.Field<double>("Choice", "Price"))));
+        Values(schema.Select(rows.ByIndex(0).Get(left.Field<double>("Choice", "Price"))).Read(input), 10d);
+        Throws<ArgumentException>(() => schema.Select(rows.ByIndex(0).Get(right.Field<double>("Choice", "Price"))));
     }),
     ("Whereはleafが共通でも別枝の親宣言を拒否", () =>
     {
-        var item = StructureView.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
-        var source = StructureView.Define<Report>("parent-branches", _ => { });
+        var item = StructureSchema.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
+        var source = StructureSchema.Define<Report>("parent-branches", _ => { });
         var left = source.Extend(b => b.Group("Choice", p => p.Left[0], item));
         var right = source.Extend(b => b.Group("Choice", p => p.Right[0], item));
         StructureRepeat<Batch, Report> rows = null!;
-        var view = StructureView.Define<Batch>("host", b => rows = b.Repeat("Reports", p => p.Reports, left));
+        var schema = StructureSchema.Define<Batch>("host", b => rows = b.Repeat("Reports", p => p.Reports, left));
         var calls = 0;
         Throws<ArgumentException>(() => rows.Where(right.Field<double>("Choice", "Price"), value => { calls++; return value > 0; }));
         Equal(0, calls);
         var own = left.Field<double>("Choice", "Price");
-        Values(view.Select(rows.Where(own, value => value >= 10).Get(own))
+        Values(schema.Select(rows.Where(own, value => value >= 10).Get(own))
             .Read(new([new([new(1, 10, 1)], [new(2, 20, 1)])])), 10d);
     }),
     ("グループへの追加は同名同型の別枝handleを拒否", () =>
     {
-        var item = StructureView.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
-        var source = StructureView.Define<Report>("parent-branches", _ => { });
+        var item = StructureSchema.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
+        var source = StructureSchema.Define<Report>("parent-branches", _ => { });
         StructureGroup<Report, Item> foreign = null!, own = null!;
         _ = source.Extend(b => foreign = b.Group("Choice", p => p.Left[0], item));
         var target = source.Extend(b => own = b.Group("Choice", p => p.Right[0], item));
@@ -220,8 +220,8 @@ var tests = new (string Name, Action Run)[]
     }),
     ("繰り返しへの追加は同名同型の別枝handleを拒否", () =>
     {
-        var item = StructureView.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
-        var source = StructureView.Define<Report>("parent-branches", _ => { });
+        var item = StructureSchema.Define<Item>("shared-leaf", b => b.Scalar("Price", p => p.Price));
+        var source = StructureSchema.Define<Report>("parent-branches", _ => { });
         StructureRepeat<Report, Item> foreign = null!, own = null!;
         _ = source.Extend(b => foreign = b.Repeat("Rows", p => p.Left, item));
         var target = source.Extend(b => own = b.Repeat("Rows", p => p.Right, item));
@@ -236,37 +236,37 @@ var tests = new (string Name, Action Run)[]
     ("GroupOfは同じleafを置く別枝のグループを拒否", () =>
     {
         StructureField<Item, double> price = null!;
-        var item = StructureView.Define<Item>("shared-leaf", b => price = b.Scalar("Price", p => p.Price));
-        var source = StructureView.Define<Report>("parent-branches", _ => { });
+        var item = StructureSchema.Define<Item>("shared-leaf", b => price = b.Scalar("Price", p => p.Price));
+        var source = StructureSchema.Define<Report>("parent-branches", _ => { });
         StructureGroup<Report, Item> own = null!, foreign = null!;
         var left = source.Extend(b => own = b.Group("Choice", p => p.Left[0], item));
         _ = source.Extend(b => foreign = b.Group("Choice", p => p.Right[0], item));
         StructureGroup<Batch, Report> group = null!;
-        var view = StructureView.Define<Batch>("host", b => group = b.Group("Report", p => p.Reports[0], left));
-        Throws<ArgumentException>(() => view.Select(group.GroupOf(foreign).Get(price)));
-        Values(view.Select(group.GroupOf(own).Get(price)).Read(new([new([new(1, 10, 1)], [new(2, 20, 1)])])), 10d);
+        var schema = StructureSchema.Define<Batch>("host", b => group = b.Group("Report", p => p.Reports[0], left));
+        Throws<ArgumentException>(() => schema.Select(group.GroupOf(foreign).Get(price)));
+        Values(schema.Select(group.GroupOf(own).Get(price)).Read(new([new([new(1, 10, 1)], [new(2, 20, 1)])])), 10d);
     }),
     ("内側Repeatは同じleafを置く別枝の繰り返しを拒否", () =>
     {
         StructureField<Item, double> price = null!;
-        var item = StructureView.Define<Item>("shared-leaf", b => price = b.Scalar("Price", p => p.Price));
-        var source = StructureView.Define<Report>("parent-branches", _ => { });
+        var item = StructureSchema.Define<Item>("shared-leaf", b => price = b.Scalar("Price", p => p.Price));
+        var source = StructureSchema.Define<Report>("parent-branches", _ => { });
         StructureRepeat<Report, Item> own = null!, foreign = null!;
         var left = source.Extend(b => own = b.Repeat("Rows", p => p.Left, item));
         _ = source.Extend(b => foreign = b.Repeat("Rows", p => p.Right, item));
         StructureRepeat<Batch, Report> rows = null!;
-        var view = StructureView.Define<Batch>("host", b => rows = b.Repeat("Reports", p => p.Reports, left));
-        Throws<ArgumentException>(() => view.Select(rows.All().Repeat(foreign).ByIndex(0).Get(price)));
-        Values(view.Select(rows.All().Repeat(own).ByIndex(0).Get(price))
+        var schema = StructureSchema.Define<Batch>("host", b => rows = b.Repeat("Reports", p => p.Reports, left));
+        Throws<ArgumentException>(() => schema.Select(rows.All().Repeat(foreign).ByIndex(0).Get(price)));
+        Values(schema.Select(rows.All().Repeat(own).ByIndex(0).Get(price))
             .Read(new([new([new(1, 10, 1)], [new(2, 20, 1)])])), 10d);
     }),
     ("元の繰り返しhandleで連続追加しても全項目を再探索できる", () =>
     {
-        var item = StructureView.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
+        var item = StructureSchema.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
         StructureRepeat<Report, Item> rows = null!;
-        var view = StructureView.Define<Report>("report", b => rows = b.Repeat("Left", p => p.Left, p => p.Id, item));
+        var schema = StructureSchema.Define<Report>("report", b => rows = b.Repeat("Left", p => p.Left, p => p.Id, item));
         StructureField<Item, double> first = null!, second = null!;
-        var once = view.Extend(rows, "first-addition", b => first = b.Scalar("First", p => p.Price * 2));
+        var once = schema.Extend(rows, "first-addition", b => first = b.Scalar("First", p => p.Price * 2));
         var twice = once.Extend(rows, "second-addition", b => second = b.Scalar("Second", p => p.Price * 3));
         var input = new Report([new(7, 10, 1)], []);
         var found = twice.Repeat<Item>("Left");
@@ -280,7 +280,7 @@ var tests = new (string Name, Action Run)[]
     {
         StructureField<RecursiveItem, double> price = null!;
         StructureRepeat<RecursiveItem, RecursiveItem> children = null!;
-        var original = StructureView.Define<RecursiveItem>("recursive-owner", b =>
+        var original = StructureSchema.Define<RecursiveItem>("recursive-owner", b =>
         {
             price = b.Scalar("Price", p => p.Price);
             children = b.RepeatSelf("Children", p => p.Children, p => p.Id);
@@ -296,11 +296,12 @@ var tests = new (string Name, Action Run)[]
     }),
     ("汎用名のアプリ型があっても公開APIを参照できる", () =>
     {
+        _ = new Consumer.Schema(); _ = new Consumer.Tree();
         _ = new Consumer.View(); _ = new Consumer.Field(); _ = new Consumer.Group();
-        var view = StructureView.Define<Item>("named", b => b.Scalar("Price", p => p.Price));
-        Values(view.Read(new(1, 2, 3)), 2d);
-        var genericNames = new[] { "View", "View`1", "Field`2", "Group`2", "Repeat`2", "Row`2", "Selection`1" };
-        if (typeof(StructureView).Assembly.GetExportedTypes().Any(type => genericNames.Contains(type.Name)))
+        var schema = StructureSchema.Define<Item>("named", b => b.Scalar("Price", p => p.Price));
+        Values(schema.Read(new(1, 2, 3)), 2d);
+        var genericNames = new[] { "Schema", "Schema`1", "Tree", "View", "View`1", "Field`2", "Group`2", "Repeat`2", "Row`2", "Selection`1" };
+        if (typeof(StructureSchema).Assembly.GetExportedTypes().Any(type => genericNames.Contains(type.Name)))
             throw new Exception("An old generic public type remains.");
     })
 };
@@ -317,7 +318,7 @@ static void Equal<T>(T expected, T actual)
 {
     if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"Expected {expected}; actual {actual}");
 }
-static void Values(StructureResult result, params double[] expected)
+static void Values(StructureTree result, params double[] expected)
 {
     var actual = result.Values.Select(value => (double)value.Value!).ToArray();
     if (!actual.SequenceEqual(expected)) throw new Exception($"Expected [{string.Join(",", expected)}]; actual [{string.Join(",", actual)}]");
@@ -333,4 +334,11 @@ sealed record Report(IReadOnlyList<Item> Left, IReadOnlyList<Item> Right);
 sealed record Container(Item? Item);
 sealed record Batch(IReadOnlyList<Report> Reports);
 sealed record RecursiveItem(int Id, double Price, IReadOnlyList<RecursiveItem> Children);
-namespace Consumer { public sealed class View; public sealed class Field; public sealed class Group; }
+namespace Consumer
+{
+    public sealed class Schema;
+    public sealed class Tree;
+    public sealed class View;
+    public sealed class Field;
+    public sealed class Group;
+}

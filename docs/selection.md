@@ -17,16 +17,16 @@
    └─ 小計 Subtotal  （単価 × 数量）
 ```
 
-`Order.StructureView` には、このツリーの読み方と比較方法が定義されています。`Order.StructureFields` はツリーの項目を名前で指定するための入口です。たとえば `Order.StructureFields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.StructureFields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
+`Order.StructureSchema` には、このツリーの読み方と比較方法が定義されています。`Order.StructureFields` はツリーの項目を名前で指定するための入口です。たとえば `Order.StructureFields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.StructureFields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
 
 ```csharp
-var view = Order.StructureView;
+var schema = Order.StructureSchema;
 var fields = Order.StructureFields;
 var line = fields.Lines.ByKey(7);
-var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
+var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 ```
 
-`Select` は組み合わせを検査し、選んだ範囲を読むビューを返します。ここまで注文の値は読みません。明細の照合には各行のキーが必要です。明細 8 の単価は読みません。
+`Select` は項目と範囲の組み合わせを検査し、選んだ範囲を読む `StructureSchema<Order>` を返します。ここまで注文の値は読みません。注文を渡すと、明細の照合に必要な各明細のキーを調べます。明細 8 の単価は読みません。
 
 | 調べる範囲 | 明細の指定 | 明細の順番が変わったとき |
 |---|---|---|
@@ -39,12 +39,18 @@ var selected = view.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 
 ## 結果を取り出す
 
+一つの注文には `Read`、二つの注文には `Compare` を使います。どちらも同じ型のツリーから値を取得できます。
+
+```csharp
+StructureTree tree = selected.Read(after);
+```
+
 | 目的 | 呼び出し | この例の結果 |
 |---|---|---|
-| 注文を一つだけ読む | `selected.Read(after).Values` | 選択順に 1500.5、50、100 |
-| 選んだ項目のツリーを開く | `selected.Read(after).Root` | 配送と明細の下に選択した値 |
+| 注文を一つだけ読む | `tree.Values` | 選択順に 1500.5、50、100 |
+| 選んだ項目のツリーを開く | `tree.Root` | 配送と明細の下に選択した値 |
 | 変更を確認する | `var comparison = selected.Compare(before, after);` | `comparison.Changes` に単価と送料の 2 件 |
-| 比較に使った注文をもう一度表示する | `comparison.After.Values` | 変更後の値を取得し直さずに使える |
+| 比較に使った変更後の注文を表示する | `comparison.After.Values` | 変更後の値を取得し直さずに使える |
 
 `Read` と `Compare` は呼ぶたびに新しい評価を始めます。一つの結果からは、値の一覧、ツリー、[複数の言語での表示](display.md) を繰り返し使えます。
 
