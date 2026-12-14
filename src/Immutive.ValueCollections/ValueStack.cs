@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections;
 
 namespace Immutive.ValueCollections;
@@ -24,7 +25,7 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueStack(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         ElementComparer = comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
         if (items is ValueStack<T> stack && ReferenceEquals(ElementComparer, stack.ElementComparer))
         {
@@ -55,6 +56,14 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
     IValueStack<T> IValueStack<T>.Push(T item) => Push(item);
     IValueStack<T> IValueStack<T>.Pop() => Pop();
     IValueStack<T> IValueStack<T>.Clear() => Clear();
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    bool IImmutableStack<T>.IsEmpty => IsEmpty;
+    T IImmutableStack<T>.Peek() => ((IValueStack<T>)this).Peek();
+    IImmutableStack<T> IImmutableStack<T>.Push(T value) => ((IValueStack<T>)this).Push(value);
+    IImmutableStack<T> IImmutableStack<T>.Pop() => ((IValueStack<T>)this).Pop();
+    IImmutableStack<T> IImmutableStack<T>.Clear() => ((IValueStack<T>)this).Clear();
 
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueStack<T>? other) => Equals((IValueStack<T>?)other);

@@ -5,9 +5,9 @@ internal static class ImmutableListOperations
     internal static int IndexOf<T>(IValueList<T> source, T item, int index, int count,
         IEqualityComparer<T>? equalityComparer)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, source.Count);
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        Guard.NotNegative(index, nameof(index));
+        Guard.NotGreaterThan(index, source.Count, nameof(index));
+        Guard.NotNegative(count, nameof(count));
         if (count > source.Count - index) throw new ArgumentOutOfRangeException(nameof(count));
         if (count == 0) return -1;
 
@@ -26,10 +26,10 @@ internal static class ImmutableListOperations
     internal static int LastIndexOf<T>(IValueList<T> source, T item, int index, int count,
         IEqualityComparer<T>? equalityComparer)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        Guard.NotNegative(index, nameof(index));
         if (index >= source.Count && (source.Count != 0 || index != 0))
             throw new ArgumentOutOfRangeException(nameof(index));
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        Guard.NotNegative(count, nameof(count));
         if (count > source.Count || count > index + 1) throw new ArgumentOutOfRangeException(nameof(count));
         if (count == 0) return -1;
 
@@ -62,7 +62,7 @@ internal static class ImmutableListOperations
 
     internal static IValueList<T> RemoveAll<T>(IValueList<T> source, Predicate<T> match)
     {
-        ArgumentNullException.ThrowIfNull(match);
+        Guard.NotNull(match, nameof(match));
         var remaining = new List<T>(source.Count);
         bool changed = false;
         foreach (var item in source)
@@ -76,7 +76,7 @@ internal static class ImmutableListOperations
     internal static IValueList<T> RemoveRange<T>(IValueList<T> source, IEnumerable<T> items,
         IEqualityComparer<T>? equalityComparer)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         var comparer = equalityComparer ?? EqualityComparer<T>.Default;
         var remaining = new List<T>(source);
         bool changed = false;

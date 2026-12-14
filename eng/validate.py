@@ -105,28 +105,29 @@ def check_repository() -> str:
     return version
 
 
-def run(*args: str, capture: bool = False, allow_failure: bool = False):
+def run(*args: str, capture: bool = False, allow_failure: bool = False, cwd: Path | None = None):
     print("+ " + shlex.join(str(arg) for arg in args), flush=True)
-    return subprocess.run(args, cwd=ROOT, text=True, check=not capture and not allow_failure,
+    return subprocess.run(args, cwd=cwd or ROOT, text=True, check=not capture and not allow_failure,
                           stdout=subprocess.PIPE if capture else None,
                           stderr=subprocess.STDOUT if capture else None)
 
 
-def restore(target: Path, config: Path | None = None, packages: Path | None = None) -> None:
+def restore(target: Path, config: Path | None = None, packages: Path | None = None, cwd: Path | None = None) -> None:
     args = ["dotnet", "restore", str(target), "--disable-parallel", "-m:1", "-nr:false", "-warnaserror"]
     if config:
         args += ["--configfile", str(config)]
     if packages:
         args += ["--packages", str(packages)]
-    run(*args)
+    run(*args, cwd=cwd)
 
 
 def inspect_package(path: Path, version: str) -> str | None:
     require(path.is_file(), f"Package not found: {path}. Run the full validation command first.")
     required = {
         f"lib/net10.0/{PACKAGE_ID}.dll", f"lib/net10.0/{PACKAGE_ID}.xml",
+        f"lib/netstandard2.0/{PACKAGE_ID}.dll", f"lib/netstandard2.0/{PACKAGE_ID}.xml",
         f"analyzers/dotnet/cs/{PACKAGE_ID}.Analyzers.dll", "README.md", "README.ja.md",
-        "skills/immutive-valuecollections/SKILL.md",
+        "skills/immutive-valuecollections/SKILL.md", "LICENSE", "NOTICE",
     }
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
@@ -138,6 +139,11 @@ def inspect_package(path: Path, version: str) -> str | None:
             element.tag = element.tag.rsplit("}", 1)[-1]
         require(spec.findtext("./metadata/id") == PACKAGE_ID, "Packed package ID differs from the project.")
         require(spec.findtext("./metadata/version") == version, "Packed package version differs from the project.")
+        license_element = spec.find("./metadata/license")
+        require(license_element is not None and license_element.get("type") == "expression"
+                and license_element.text == "Apache-2.0", "Package must declare the Apache-2.0 license expression.")
+        require(archive.read("LICENSE") == (ROOT / "LICENSE").read_bytes(), "Packed license differs from the repository.")
+        require(archive.read("NOTICE") == (ROOT / "NOTICE").read_bytes(), "Packed notice differs from the repository.")
         repository = spec.find("./metadata/repository")
         require(repository is not None and repository.get("url") == REPOSITORY_URL,
                 "Packed repository metadata is missing or incorrect.")
@@ -267,10 +273,16 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Run repository and Python harness checks without invoking .NET.")
     mode.add_argument("--package-only", action="store_true", help="Check an already built package and its isolated consumer.")
+    mode.add_argument("--legacy", action="store_true", help="On Windows, validate the packed portable asset with .NET Framework and the minimum compiler host.")
     parser.add_argument("--nuget-config", type=Path, help="Explicit restore configuration for the repository and API compatibility tool.")
     parser.add_argument("--baseline", type=Path, help="Previously released package for an explicit API comparison; never compares a package with itself.")
     parser.add_argument("--coverage-baseline", type=Path, help="Previous measured coverage-summary.json for separate runtime/analyzer line and branch regression gates.")
     args = parser.parse_args()
+    if args.legacy:
+        if args.nuget_config or args.baseline or args.coverage_baseline:
+            parser.error("--legacy uses its isolated package feed and cannot be combined with baseline/configuration options.")
+        from validate_legacy import main as legacy_main
+        return legacy_main()
     config = args.nuget_config.resolve() if args.nuget_config else None
     baseline = args.baseline.resolve() if args.baseline else None
     coverage_baseline = args.coverage_baseline.resolve() if args.coverage_baseline else None
@@ -397,6 +409,7 @@ def main() -> int:
             phase = "package consumer"
             check_consumer(current)
             report["steps"].append(phase)
+            report["package_sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
         report["status"] = "passed"
         print(f"Verification passed ({report['mode']}).", flush=True)
         return 0

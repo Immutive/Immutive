@@ -12,7 +12,7 @@ public sealed class RandomizedContractTests
     {
         var random = new Random(seed);
         var model = new Dictionary<int,int>();
-        var maps = Enum.GetValues<ValueDictionaryStorage>()
+        var maps = ((ValueDictionaryStorage[])Enum.GetValues(typeof(ValueDictionaryStorage)))
             .Select(storage => new ValueDictionaryBuilder<int,int>(storage).Build()).ToArray();
         for (int step=0;step<240;step++)
         {
@@ -36,7 +36,7 @@ public sealed class RandomizedContractTests
     public void Set_variants_follow_reference(int seed)
     {
         var random=new Random(seed); var model=new HashSet<int>();
-        var sets=Enum.GetValues<ValueSetStorage>().Select(s=>new ValueSetBuilder<int>(s).Build()).ToArray();
+        var sets=((ValueSetStorage[])Enum.GetValues(typeof(ValueSetStorage))).Select(s=>new ValueSetBuilder<int>(s).Build()).ToArray();
         for(int step=0;step<200;step++)
         {
             int[] other=Enumerable.Range(0,random.Next(1,8)).Select(_=>random.Next(40)).ToArray();

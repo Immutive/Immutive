@@ -20,12 +20,12 @@ public sealed class FiniteDomainTests
             Assert.Equal(x.Equals(y),y.Equals(x));
             if(x.Equals(y))Assert.Equal(x.GetHashCode(),y.GetHashCode());
             IValueSet<int> s=new ValueSet<int>(a),t=new ValueFrozenSet<int>(b);
-            Assert.Equal(a.ToHashSet().SetEquals(b),s.Equals(t));
+            Assert.Equal(new HashSet<int>(a).SetEquals(b),s.Equals(t));
             Assert.Equal(s.Equals(t),t.Equals(s));
             if(s.Equals(t))Assert.Equal(s.GetHashCode(),t.GetHashCode());
-            Assert.Equal(a.Union(b).Order(),s.Union(b).Order());
-            Assert.Equal(a.Intersect(b).Order(),s.Intersect(b).Order());
-            Assert.Equal(a.Except(b).Order(),s.Except(b).Order());
+            Assert.Equal(a.Union(b).OrderBy(value => value),s.Union(b).OrderBy(value => value));
+            Assert.Equal(a.Intersect(b).OrderBy(value => value),s.Intersect(b).OrderBy(value => value));
+            Assert.Equal(a.Except(b).OrderBy(value => value),s.Except(b).OrderBy(value => value));
         }
     }
 }

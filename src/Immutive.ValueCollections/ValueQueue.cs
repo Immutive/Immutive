@@ -17,7 +17,7 @@ public sealed class ValueQueue<T> : IValueQueue<T>, IEquatable<ValueQueue<T>>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueQueue(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         ElementComparer = comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
         var current = ImmutableQueue<T>.Empty;
         int count = 0;
@@ -42,6 +42,14 @@ public sealed class ValueQueue<T> : IValueQueue<T>, IEquatable<ValueQueue<T>>
     IValueQueue<T> IValueQueue<T>.Enqueue(T item) => Enqueue(item);
     IValueQueue<T> IValueQueue<T>.Dequeue() => Dequeue();
     IValueQueue<T> IValueQueue<T>.Clear() => Clear();
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    bool IImmutableQueue<T>.IsEmpty => IsEmpty;
+    T IImmutableQueue<T>.Peek() => ((IValueQueue<T>)this).Peek();
+    IImmutableQueue<T> IImmutableQueue<T>.Enqueue(T value) => ((IValueQueue<T>)this).Enqueue(value);
+    IImmutableQueue<T> IImmutableQueue<T>.Dequeue() => ((IValueQueue<T>)this).Dequeue();
+    IImmutableQueue<T> IImmutableQueue<T>.Clear() => ((IValueQueue<T>)this).Clear();
 
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueQueue<T>? other) => Equals((IValueQueue<T>?)other);

@@ -15,7 +15,7 @@ public sealed class OrderedDictionaryStandardContractTests
         string storedKey = new('B', 1);
         var concrete = new ValueOrderedDictionary<string, string>(
             [new(storedKey, "X"), new("a", "Y")], StringComparer.OrdinalIgnoreCase, StringComparer.Ordinal);
-        IValueOrderedDictionary<string, string> source = external ? new ExternalOrderedMap(concrete) : concrete;
+        IValueOrderedDictionary<string, string> source = external ? new ExternalOrderedMap<string, string>(concrete) : concrete;
         IImmutableDictionary<string, string> standard = source;
 
         Assert.Same(source, standard);
@@ -76,7 +76,7 @@ public sealed class OrderedDictionaryStandardContractTests
     public void Standard_ordered_bulk_operations_validate_inputs_without_modifying_the_snapshot(bool external)
     {
         IValueOrderedDictionary<string, string> source = new ValueOrderedDictionary<string, string>([new("key", "value")]);
-        if (external) source = new ExternalOrderedMap(source);
+        if (external) source = new ExternalOrderedMap<string, string>(source);
         IImmutableDictionary<string, string> standard = source;
 
         Assert.Throws<ArgumentNullException>(() => standard.AddRange(null!));
@@ -130,28 +130,4 @@ public sealed class OrderedDictionaryStandardContractTests
         Assert.Same(StringComparer.OrdinalIgnoreCase, removed.ValueComparer);
     }
 
-    private sealed class ExternalOrderedMap(IValueOrderedDictionary<string, string> inner)
-        : IValueOrderedDictionary<string, string>
-    {
-        public IEqualityComparer<string> KeyComparer => inner.KeyComparer;
-        public IEqualityComparer<string> ValueComparer => inner.ValueComparer;
-        public int Count => inner.Count;
-        public IEnumerable<string> Keys => inner.Keys;
-        public IEnumerable<string> Values => inner.Values;
-        public string this[string key] => inner[key];
-        public KeyValuePair<string, string> GetAt(int index) => inner.GetAt(index);
-        public bool ContainsKey(string key) => inner.ContainsKey(key);
-        public bool TryGetValue(string key, [MaybeNullWhen(false)] out string value) => inner.TryGetValue(key, out value);
-        public IValueOrderedDictionary<string, string> Add(string key, string value) => new ExternalOrderedMap(inner.Add(key, value));
-        public IValueOrderedDictionary<string, string> Insert(int index, string key, string value) => new ExternalOrderedMap(inner.Insert(index, key, value));
-        public IValueOrderedDictionary<string, string> SetItem(string key, string value) => new ExternalOrderedMap(inner.SetItem(key, value));
-        public IValueOrderedDictionary<string, string> Remove(string key) => new ExternalOrderedMap(inner.Remove(key));
-        public IValueOrderedDictionary<string, string> RemoveAt(int index) => new ExternalOrderedMap(inner.RemoveAt(index));
-        public IValueOrderedDictionary<string, string> Clear() => new ExternalOrderedMap(inner.Clear());
-        public bool Equals(IValueOrderedDictionary<string, string>? other) => ValueEquality.OrderedDictionaryEquals(this, other);
-        public override bool Equals(object? other) => other is IValueOrderedDictionary<string, string> map && Equals(map);
-        public override int GetHashCode() => ValueEquality.OrderedDictionaryHash(this);
-        public IEnumerator<KeyValuePair<string, string>> GetEnumerator() => inner.GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
 }

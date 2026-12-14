@@ -7,7 +7,7 @@
 | Value contract | Standard contract | Value domain |
 |---|---|---|
 | `IValueList<T>` | `IImmutableList<T>` | Ordered elements |
-| `IValueSet<T>` | `IImmutableSet<T>` and `IReadOnlySet<T>` | Unordered distinct elements |
+| `IValueSet<T>` | `IImmutableSet<T>`; also `IReadOnlySet<T>` in the .NET 10 asset | Unordered distinct elements |
 | `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | Unordered associations |
 | `IValueOrderedDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | Associations in insertion order |
 | `IValueStack<T>` | `IImmutableStack<T>` | Top-to-bottom elements |
@@ -15,11 +15,11 @@
 
 Each value contract also exposes its domain-specific `IEquatable<IValue...>` contract. Update members on value interfaces return the value interface; invoking the standard interface returns the standard interface with the same immutable value implementation behind it.
 
-Default interface methods supply standard operations and bridges. In C#, default interface members are accessed through the interface; a concrete class need not expose a corresponding public instance method. Use an `IValueList<T>` / `IImmutableList<T>` variable for the complete standard surface.
+Concrete classes implement the value and standard operations, using explicit interface implementations where return types differ. Use an `IValueList<T>` / `IImmutableList<T>` variable for the complete standard surface; a concrete class need not expose every member as a public instance method. Interfaces contain no default implementations. External implementations must provide every required value and inherited standard member, including comparison policies and bulk operations. See [target-specific compatibility](compatibility.md).
 
 List and unordered-dictionary bulk extensions also support concrete-type calls when the concrete class has no matching instance member. Their interface members and extensions share the same operation contracts. Ordered dictionaries expose their bulk operations on both the concrete type and the value interface.
 
-The `IValueCollection<T>` and `IValueSequence<T>` markers do not define cross-domain equality. All built-in snapshots are reference types: `default` is null, and `Empty` is a non-null empty value.
+`IValueCollection<T>` is a common collection marker; `IValueSequence<T>` also exposes the element equality policy. Neither defines cross-domain equality. All built-in snapshots are reference types: `default` is null, and `Empty` is a non-null empty value.
 
 ## Equality and hashing
 
@@ -91,6 +91,8 @@ Equivalent priorities share a FIFO bucket. Its first priority remains the repres
 Generic and nongeneric enumeration observe the same immutable snapshot. Sequence domains enumerate in their documented order; ordered dictionaries retain insertion order, and sorted representations use their ordering comparer. Unordered set/map enumeration has no shared order across representations. Independently obtained enumerators can traverse the same snapshot independently.
 
 The public enumerator type depends on the representation. Read `Current` after `MoveNext` returns true and dispose the enumerator when supported; `Reset` and behavior outside a valid position depend on the underlying enumerator. Builder enumerators traverse mutable buffers and can be invalidated by edits. Build a snapshot when enumeration must remain stable during later builder changes.
+
+The ordered dictionary and its builder expose their own struct enumerators. Before the first successful `MoveNext` and after enumeration ends, generic `Current` is the default pair and non-generic `Current` throws `InvalidOperationException`. `IEnumerator.Reset` returns to the initial position. Builder edits, including replacement of an existing value, invalidate subsequent `MoveNext` and `Reset` calls. An immutable snapshot's enumerator remains independent of later builder edits.
 
 ## Builders and external implementations
 

@@ -6,7 +6,7 @@ Immutable .NET collections with explicit value equality and selectable storage.
 
 ## Quick start
 
-Target .NET 10 and use the `Immutive.ValueCollections` namespace. Development packages are produced by the repository validation command.
+Use the `Immutive.ValueCollections` namespace. The package contains `netstandard2.0` and `net10.0` assets. CI runs the library on .NET 10 and .NET Framework 4.8, and compiles a .NET Framework 4.7.2 consumer. See [supported environments](docs/en/compatibility.md) for runtime, compiler, and analyzer requirements. This example uses C# collection expressions; older compilers can use constructors and arrays.
 
 ```csharp
 using Immutive.ValueCollections;
@@ -61,6 +61,6 @@ The NuGet package includes `skills/immutive-valuecollections/SKILL.md` and its r
 
 Run `python3 eng/validate.py`. See [development commands](docs/en/development.md) for focused checks and package verification. Repository policy is in [AGENTS.md](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md); decisions and outstanding work are tracked in [Issue #7](https://github.com/Immutive/ValueCollections/issues/7).
 
-## Distribution status
+## License and distribution
 
-This repository produces development artifacts. A release license and distribution destination must be selected before publishing a package.
+Licensed under [Apache-2.0](LICENSE); attribution is in [NOTICE](NOTICE). Versioned NuGet packages are distributed as assets of [GitHub Releases](https://github.com/Immutive/ValueCollections/releases). See [installation instructions](docs/en/package.md) to restore a downloaded package from a local NuGet source. Development packages remain available in CI artifacts.

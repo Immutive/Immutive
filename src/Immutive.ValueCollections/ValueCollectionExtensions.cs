@@ -13,7 +13,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueArray<T> ToValueArray<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
     {
-        ArgumentNullException.ThrowIfNull(comparer);
+        Guard.NotNull(comparer, nameof(comparer));
         return source is ValueArray<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
     }
 
@@ -24,7 +24,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueList<T> ToValueList<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
     {
-        ArgumentNullException.ThrowIfNull(comparer);
+        Guard.NotNull(comparer, nameof(comparer));
         return source is ValueList<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
     }
 
@@ -35,7 +35,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueStack<T> ToValueStack<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
     {
-        ArgumentNullException.ThrowIfNull(comparer);
+        Guard.NotNull(comparer, nameof(comparer));
         return source is ValueStack<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
     }
 
@@ -46,7 +46,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueQueue<T> ToValueQueue<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
     {
-        ArgumentNullException.ThrowIfNull(comparer);
+        Guard.NotNull(comparer, nameof(comparer));
         return source is ValueQueue<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
     }
 
@@ -198,9 +198,9 @@ public static class ValueCollectionExtensions
     private static IEnumerable<KeyValuePair<TKey, TValue>> SelectPairs<TSource, TKey, TValue>(
         IEnumerable<TSource> source, Func<TSource, TKey> key, Func<TSource, TValue> value) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(value);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(key, nameof(key));
+        Guard.NotNull(value, nameof(value));
         return source.Select(x => new KeyValuePair<TKey, TValue>(key(x), value(x)));
     }
 
@@ -237,7 +237,7 @@ public static class ValueCollectionExtensions
     /// <remarks>This policy applies through value-sequence views; LINQ operations on an IEnumerable view use their own comparer contract.</remarks>
     public static bool Contains<T>(this IValueSequence<T> source, T item)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        Guard.NotNull(source, nameof(source));
         var comparer = source.ElementComparer;
         foreach (var value in source)
             if (comparer.Equals(value, item)) return true;
@@ -252,7 +252,7 @@ public static class ValueCollectionExtensions
     /// <summary>Returns the first matching index using the list's element equality policy, or -1 when absent.</summary>
     public static int IndexOf<T>(this IValueList<T> source, T item)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        Guard.NotNull(source, nameof(source));
         var comparer = source.ElementComparer;
         int index = 0;
         foreach (var value in source)
@@ -266,8 +266,8 @@ public static class ValueCollectionExtensions
     /// <summary>Returns a snapshot with the supplied elements appended in enumeration order.</summary>
     public static IValueList<T> AddRange<T>(this IValueList<T> source, IEnumerable<T> items)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(items, nameof(items));
         return source switch
         {
             ValueArray<T> a => a.AddRange(items),
@@ -279,10 +279,10 @@ public static class ValueCollectionExtensions
     /// <summary>Returns a snapshot with supplied elements inserted at the specified index.</summary>
     public static IValueList<T> InsertRange<T>(this IValueList<T> source, int index, IEnumerable<T> items)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, source.Count);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(items, nameof(items));
+        Guard.NotNegative(index, nameof(index));
+        Guard.NotGreaterThan(index, source.Count, nameof(index));
         if (source is ValueArray<T> a) return a.InsertRange(index, items);
         if (source is ValueList<T> l) return l.InsertRange(index, items);
         foreach (var item in items) source = source.Insert(index++, item);
@@ -292,9 +292,9 @@ public static class ValueCollectionExtensions
     /// <summary>Returns a snapshot excluding the specified index range.</summary>
     public static IValueList<T> RemoveRange<T>(this IValueList<T> source, int index, int count)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNegative(index, nameof(index));
+        Guard.NotNegative(count, nameof(count));
         if (index > source.Count - count) throw new ArgumentOutOfRangeException(nameof(count));
         if (source is ValueArray<T> a) return a.RemoveRange(index, count);
         if (source is ValueList<T> l) return l.RemoveRange(index, count);
@@ -305,7 +305,7 @@ public static class ValueCollectionExtensions
     /// <summary>Removes the first matching item using the list's element equality policy; returns the original snapshot when absent.</summary>
     public static IValueList<T> Remove<T>(this IValueList<T> source, T item)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        Guard.NotNull(source, nameof(source));
         var comparer = source.ElementComparer;
         int index = 0;
         foreach (var value in source)
@@ -317,8 +317,8 @@ public static class ValueCollectionExtensions
     public static IValueDictionary<TKey, TValue> AddRange<TKey, TValue>(this IValueDictionary<TKey, TValue> source,
         IEnumerable<KeyValuePair<TKey, TValue>> items) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(items, nameof(items));
         if (source is ValueDictionary<TKey, TValue> persistent) return persistent.AddRange(items);
         if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.AddRange(items); return b.Build(); }
         return items.Aggregate(source, (result, item) => result.Add(item.Key, item.Value));
@@ -328,8 +328,8 @@ public static class ValueCollectionExtensions
     public static IValueDictionary<TKey, TValue> SetItems<TKey, TValue>(this IValueDictionary<TKey, TValue> source,
         IEnumerable<KeyValuePair<TKey, TValue>> items) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(items, nameof(items));
         if (source is ValueDictionary<TKey, TValue> persistent) return persistent.SetItems(items);
         if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.SetItems(items); return b.Build(); }
         return items.Aggregate(source, (result, item) => result.SetItem(item.Key, item.Value));
@@ -339,8 +339,8 @@ public static class ValueCollectionExtensions
     public static IValueDictionary<TKey, TValue> RemoveRange<TKey, TValue>(this IValueDictionary<TKey, TValue> source,
         IEnumerable<TKey> keys) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(keys);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(keys, nameof(keys));
         if (source is ValueDictionary<TKey, TValue> persistent) return persistent.RemoveRange(keys);
         if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.RemoveRange(keys); return b.Build(); }
         return keys.Aggregate(source, (result, key) => result.Remove(key));
@@ -354,8 +354,8 @@ public static class ValueCollectionExtensions
     public static IValueDictionary<TKey, TValue> GetOrAdd<TKey, TValue>(this IValueDictionary<TKey, TValue> source,
         TKey key, Func<TKey, TValue> factory, out TValue value) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(factory);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(factory, nameof(factory));
         if (source.TryGetValue(key, out value!)) return source;
         value = factory(key);
         return source.Add(key, value);
@@ -365,36 +365,36 @@ public static class ValueCollectionExtensions
     public static IValueDictionary<TKey, TValue> Update<TKey, TValue>(this IValueDictionary<TKey, TValue> source,
         TKey key, Func<TValue, TValue> update) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(update);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(update, nameof(update));
         return source.SetItem(key, update(source[key]));
     }
 
     /// <summary>Returns a stack after pushing each supplied element in enumeration order.</summary>
     public static IValueStack<T> PushRange<T>(this IValueStack<T> source, IEnumerable<T> items)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(items, nameof(items));
         return items.Aggregate(source, (result, item) => result.Push(item));
     }
     /// <summary>Returns a queue after enqueuing each supplied entry in enumeration order.</summary>
     public static IValueQueue<T> EnqueueRange<T>(this IValueQueue<T> source, IEnumerable<T> items)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(source, nameof(source));
+        Guard.NotNull(items, nameof(items));
         return items.Aggregate(source, (result, item) => result.Enqueue(item));
     }
 
     /// <summary>Attempts to obtain the next element without removal; returns false if empty.</summary>
     public static bool TryPeek<T>(this IValueStack<T> source, [MaybeNullWhen(false)] out T value)
-    { ArgumentNullException.ThrowIfNull(source); if (source.IsEmpty) { value = default; return false; } value = source.Peek(); return true; }
+    { Guard.NotNull(source, nameof(source)); if (source.IsEmpty) { value = default; return false; } value = source.Peek(); return true; }
     /// <summary>Attempts to obtain the next element without removal; returns false if empty.</summary>
     public static bool TryPeek<T>(this IValueQueue<T> source, [MaybeNullWhen(false)] out T value)
-    { ArgumentNullException.ThrowIfNull(source); if (source.IsEmpty) { value = default; return false; } value = source.Peek(); return true; }
+    { Guard.NotNull(source, nameof(source)); if (source.IsEmpty) { value = default; return false; } value = source.Peek(); return true; }
     /// <summary>Attempts to obtain and remove the top element; returns false if empty.</summary>
     public static bool TryPop<T>(this IValueStack<T> source, [MaybeNullWhen(false)] out T value, out IValueStack<T> remainder)
-    { ArgumentNullException.ThrowIfNull(source); remainder = source; if (!source.TryPeek(out value)) return false; remainder = source.Pop(); return true; }
+    { Guard.NotNull(source, nameof(source)); remainder = source; if (!source.TryPeek(out value)) return false; remainder = source.Pop(); return true; }
     /// <summary>Attempts to obtain and remove the next element; returns false if empty.</summary>
     public static bool TryDequeue<T>(this IValueQueue<T> source, [MaybeNullWhen(false)] out T value, out IValueQueue<T> remainder)
-    { ArgumentNullException.ThrowIfNull(source); remainder = source; if (!source.TryPeek(out value)) return false; remainder = source.Dequeue(); return true; }
+    { Guard.NotNull(source, nameof(source)); remainder = source; if (!source.TryPeek(out value)) return false; remainder = source.Dequeue(); return true; }
 }

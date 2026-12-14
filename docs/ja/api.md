@@ -7,7 +7,7 @@
 | 値コレクションの契約 | 標準の契約 | 等価性を定義する単位 |
 |---|---|---|
 | `IValueList<T>` | `IImmutableList<T>` | 順序付きの要素 |
-| `IValueSet<T>` | `IImmutableSet<T>`、`IReadOnlySet<T>` | 順序に依存しない、重複のない要素 |
+| `IValueSet<T>` | `IImmutableSet<T>`。.NET 10のアセットでは`IReadOnlySet<T>`も実装 | 順序に依存しない、重複のない要素 |
 | `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 順序に依存しないキーと値の対応 |
 | `IValueOrderedDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 挿入順を含むキーと値の対応 |
 | `IValueStack<T>` | `IImmutableStack<T>` | 先頭から末尾に並ぶスタック要素 |
@@ -15,11 +15,11 @@
 
 各値インターフェースは、それぞれの `IEquatable<IValue...>` も提供します。値インターフェースの更新メソッドは値インターフェースを返します。標準インターフェース経由では標準の型を返しますが、実体は同じ値コレクションです。
 
-標準操作と橋渡しはデフォルトインターフェースメソッドで提供します。C#では、このメソッドはインターフェース経由で呼び出します。具象クラスに同名の公開メソッドが存在するとは限りません。標準操作を一通り使う場合は `IValueList<T>` や `IImmutableList<T>` などの型で保持してください。
+値インターフェースと標準インターフェースの操作は具象クラスが実装し、戻り値の型が異なる部分では明示的インターフェース実装を使います。標準操作を一通り使う場合は`IValueList<T>`や`IImmutableList<T>`などの型で保持してください。具象クラスにすべての操作が公開インスタンスメソッドとして存在するとは限りません。インターフェースは既定実装を持たないため、外部実装は比較方針や一括操作を含む値側・標準側の必須メンバーを提供します。[ターゲットごとの互換性](compatibility.md)も参照してください。
 
 Listと順序を持たないDictionaryの一括操作は、具象クラスに対応するインスタンスメソッドがない場合にも使えるよう、拡張メソッドを提供します。インターフェースのメソッドと拡張メソッドは、同じ操作契約に従います。OrderedDictionaryの一括操作は、具象型と値インターフェースの両方から呼び出せます。
 
-`IValueCollection<T>` と `IValueSequence<T>` はマーカーであり、異なる種類のコレクション同士の等価性を定義しません。組み込みのスナップショットはすべて参照型です。`default` はnull、`Empty` はnullではない空の値です。
+`IValueCollection<T>` はコレクション共通のマーカーであり、`IValueSequence<T>` はさらに要素の比較方針を公開します。どちらも異なる種類のコレクション同士の等価性を定義しません。組み込みのスナップショットはすべて参照型です。`default` はnull、`Empty` はnullではない空の値です。
 
 ## 等価性とハッシュ
 
@@ -91,6 +91,8 @@ Deque、MultiMap、PriorityQueueには対応する.NET標準のイミュータ�
 ジェネリック版と非ジェネリック版の列挙は、同じイミュータブルスナップショットを参照します。Sequence系は各コレクションで定めた順序、OrderedDictionaryは挿入順、Sorted系は順序Comparerに従います。順序を持たないSet／Dictionaryでは、内部表現をまたぐ共通の列挙順を保証しません。別々に取得した列挙子は、同じスナップショットを独立して列挙できます。
 
 公開される列挙子の型は内部表現によって異なります。`MoveNext` がtrueを返した後に `Current` を読み、対応する列挙子は使用後に破棄してください。`Reset` や有効な位置の外での動作は、基になる列挙子に従います。Builderの列挙子は可変バッファーを参照し、更新によって無効になる場合があります。Builderを更新しながら安定した内容を列挙する場合は、先にスナップショットを構築します。
+
+順序付き辞書とそのBuilderは、独自のstruct列挙子を公開します。最初の`MoveNext`が成功する前と列挙終了後は、ジェネリック版の`Current`が既定のペアを返し、非ジェネリック版の`Current`は`InvalidOperationException`になります。`IEnumerator.Reset`は開始前の位置へ戻します。既存値の置換を含むBuilderの編集後は、取得済み列挙子の`MoveNext`と`Reset`が無効になります。イミュータブルスナップショットの列挙子は、その後のBuilder編集から独立しています。
 
 ## Builderと外部実装
 

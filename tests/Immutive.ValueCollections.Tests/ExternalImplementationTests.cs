@@ -5,30 +5,6 @@ namespace Immutive.ValueCollections.Tests;
 
 public sealed class ExternalImplementationTests
 {
-    private sealed class ExternalOrderedMap<K,V>(IValueOrderedDictionary<K,V> inner) : IValueOrderedDictionary<K,V> where K:notnull
-    {
-        public IEqualityComparer<K> KeyComparer=>inner.KeyComparer;
-        public IEqualityComparer<V> ValueComparer=>inner.ValueComparer;
-        public int Count=>inner.Count;
-        public IEnumerable<K> Keys=>inner.Keys;
-        public IEnumerable<V> Values=>inner.Values;
-        public V this[K key]=>inner[key];
-        public bool ContainsKey(K key)=>inner.ContainsKey(key);
-        public bool TryGetValue(K key,[System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out V value)=>inner.TryGetValue(key,out value);
-        public KeyValuePair<K,V> GetAt(int index)=>inner.GetAt(index);
-        public IValueOrderedDictionary<K,V> Add(K key,V value)=>new ExternalOrderedMap<K,V>(inner.Add(key,value));
-        public IValueOrderedDictionary<K,V> Insert(int index,K key,V value)=>new ExternalOrderedMap<K,V>(inner.Insert(index,key,value));
-        public IValueOrderedDictionary<K,V> SetItem(K key,V value)=>new ExternalOrderedMap<K,V>(inner.SetItem(key,value));
-        public IValueOrderedDictionary<K,V> Remove(K key)=>new ExternalOrderedMap<K,V>(inner.Remove(key));
-        public IValueOrderedDictionary<K,V> RemoveAt(int index)=>new ExternalOrderedMap<K,V>(inner.RemoveAt(index));
-        public IValueOrderedDictionary<K,V> Clear()=>new ExternalOrderedMap<K,V>(inner.Clear());
-        public bool Equals(IValueOrderedDictionary<K,V>? other)=>ValueEquality.OrderedDictionaryEquals(this,other);
-        public override bool Equals(object? other)=>other is IValueOrderedDictionary<K,V> map&&Equals(map);
-        public override int GetHashCode()=>ValueEquality.OrderedDictionaryHash(this);
-        public IEnumerator<KeyValuePair<K,V>> GetEnumerator()=>inner.GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator()=>GetEnumerator();
-    }
-
     [Fact]
     public void External_ordered_domain_preserves_both_policies_and_order()
     {

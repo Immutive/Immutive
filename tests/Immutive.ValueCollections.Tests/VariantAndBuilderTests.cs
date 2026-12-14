@@ -65,7 +65,7 @@ public sealed class VariantAndBuilderTests
     [Fact]
     public void Builders_preserve_storage_and_isolate_snapshots()
     {
-        foreach (var storage in Enum.GetValues<ValueDictionaryStorage>())
+        foreach (var storage in ((ValueDictionaryStorage[])Enum.GetValues(typeof(ValueDictionaryStorage))))
         {
             var builder = new ValueDictionaryBuilder<int,string>(Pairs, storage);
             var a = builder.Build(); var hash = a.GetHashCode();
@@ -76,7 +76,7 @@ public sealed class VariantAndBuilderTests
             Assert.Equal(storage, a.ToBuilder().Storage);
             Assert.Equal(b.GetType(), a.SetItems(new[] { new KeyValuePair<int,string>(4,"d") }).GetType());
         }
-        foreach (var storage in Enum.GetValues<ValueSetStorage>())
+        foreach (var storage in ((ValueSetStorage[])Enum.GetValues(typeof(ValueSetStorage))))
         {
             var builder = new ValueSetBuilder<int>(new[] {1,2}, storage);
             var a = builder.Build(); builder.Add(3); var b = builder.Build();

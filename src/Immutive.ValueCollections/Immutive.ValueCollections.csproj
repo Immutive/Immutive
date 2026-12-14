@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageId>Immutive.ValueCollections</PackageId>
     <RootNamespace>Immutive.ValueCollections</RootNamespace>
@@ -12,11 +12,18 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <Description>Immutable collections with explicit structural value equality.</Description>
   </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Collections.Immutable" Version="10.0.0" />
+    <PackageReference Include="System.Memory" Version="4.6.3" />
+    <PackageReference Include="Microsoft.Bcl.HashCode" Version="1.1.1" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Immutive.ValueCollections.Analyzers/Immutive.ValueCollections.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="../Immutive.ValueCollections.Analyzers/bin/$(Configuration)/netstandard2.0/Immutive.ValueCollections.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../README.ja.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../NOTICE" Pack="true" PackagePath="/" />
     <None Include="../../docs/**/*" Pack="true" PackagePath="docs/" />
     <None Include="../../skills/**/*" Pack="true" PackagePath="skills/" />
   </ItemGroup>

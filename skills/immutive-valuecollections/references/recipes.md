@@ -1,6 +1,6 @@
 # Usage recipes
 
-Use the resolved Immutive.ValueCollections package version and .NET 10. All examples use the following namespaces:
+Use the resolved Immutive.ValueCollections package version and a supported runtime. Examples containing collection expressions require a C# 12-capable compiler. For C# 7.3 consumers, construct lists with `new ValueList<int>(new[] { 1, 2, 3 })` and pass explicitly constructed key/value arrays instead of collection expressions. All examples use the following namespaces:
 
 ```csharp
 using Immutive.ValueCollections;

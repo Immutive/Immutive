@@ -90,10 +90,12 @@ public sealed class ValueDeque<T> : IValueDeque<T>, IEquatable<ValueDeque<T>>
 public interface IValueMultiMap<TKey,TValue> : IValueCollection<KeyValuePair<TKey,IValueSet<TValue>>>,
     IReadOnlyDictionary<TKey,IValueSet<TValue>>, IEquatable<IValueMultiMap<TKey,TValue>> where TKey:notnull
 {
+    /// <summary>Attempts to retrieve the value set; returns false and null if the key is absent.</summary>
+    new bool TryGetValue(TKey key, [MaybeNullWhen(false)] out IValueSet<TValue> value);
     /// <summary>Gets the key equality policy, whose reference identity participates in value equality.</summary>
-    IEqualityComparer<TKey> KeyComparer => EqualityComparer<TKey>.Default;
+    IEqualityComparer<TKey> KeyComparer { get; }
     /// <summary>Gets the value equality policy, whose reference identity participates in value equality.</summary>
-    IEqualityComparer<TValue> ValueComparer => EqualityComparer<TValue>.Default;
+    IEqualityComparer<TValue> ValueComparer { get; }
     /// <summary>Gets the number of distinct key/value pairs.</summary>
     int PairCount {get;}
     /// <summary>Tests whether the specified key/value pair is present.</summary>
@@ -126,7 +128,7 @@ public sealed class ValueMultiMap<TKey,TValue> : IValueMultiMap<TKey,TValue>, IE
     public ValueMultiMap(IEnumerable<KeyValuePair<TKey,TValue>> pairs,
         IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(pairs);
+        Guard.NotNull(pairs, nameof(pairs));
         ValueComparer=valueComparer??EqualityComparer<TValue>.Default;
         var keys=keyComparer??EqualityComparer<TKey>.Default;
         var groups=new Dictionary<TKey,ImmutableHashSet<TValue>.Builder>(keys);
@@ -159,6 +161,11 @@ public sealed class ValueMultiMap<TKey,TValue> : IValueMultiMap<TKey,TValue>, IE
     public bool ContainsKey(TKey key)=>map.ContainsKey(key);
     /// <summary>Attempts to retrieve the associated value; returns false if the key is absent.</summary>
     public bool TryGetValue(TKey key,[MaybeNullWhen(false)]out IValueSet<TValue> value)=>map.TryGetValue(key,out value);
+
+#if NETSTANDARD2_0
+    bool IReadOnlyDictionary<TKey, IValueSet<TValue>>.TryGetValue(TKey key, out IValueSet<TValue> value)
+        => TryGetValue(key, out value!);
+#endif
     /// <summary>Tests whether the specified key/value pair is present.</summary>
     public bool Contains(TKey key,TValue value)=>map.TryGetValue(key,out var set)&&set.Contains(value);
     /// <summary>Returns a multimap with the pair added; duplicates are ignored.</summary>
@@ -213,11 +220,11 @@ public interface IValuePriorityQueue<TElement,TPriority> : IValueCollection<(TEl
     IEquatable<IValuePriorityQueue<TElement,TPriority>> where TPriority:notnull
 {
     /// <summary>Gets the priority ordering policy; its reference identity participates in value equality.</summary>
-    IComparer<TPriority> OrderingComparer => Sorting<TPriority>.Default;
+    IComparer<TPriority> OrderingComparer { get; }
     /// <summary>Gets the priority equality policy; it must agree with priority ordering.</summary>
-    IEqualityComparer<TPriority> PriorityComparer => EqualityComparer<TPriority>.Default;
+    IEqualityComparer<TPriority> PriorityComparer { get; }
     /// <summary>Gets the element equality policy, whose reference identity participates in value equality.</summary>
-    IEqualityComparer<TElement> ElementComparer => EqualityComparer<TElement>.Default;
+    IEqualityComparer<TElement> ElementComparer { get; }
     /// <summary>Gets whether the collection is empty.</summary>
     bool IsEmpty {get;}
     /// <summary>Returns the next element without removing it; throws when empty.</summary>
@@ -255,7 +262,7 @@ public sealed class ValuePriorityQueue<TElement,TPriority> : IValuePriorityQueue
         IComparer<TPriority>? orderingComparer = null, IEqualityComparer<TPriority>? priorityComparer = null,
         IEqualityComparer<TElement>? elementComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(entries);
+        Guard.NotNull(entries, nameof(entries));
         var source=entries as IValuePriorityQueue<TElement,TPriority>;
         PriorityComparer=priorityComparer??source?.PriorityComparer??EqualityComparer<TPriority>.Default;
         ElementComparer=elementComparer??source?.ElementComparer??EqualityComparer<TElement>.Default;

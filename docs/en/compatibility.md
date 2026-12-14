@@ -1,0 +1,47 @@
+# Supported environments
+
+[日本語](../ja/compatibility.md) · [Package usage](package.md) · [API contracts](api.md)
+
+## Package assets and checks
+
+The package contains `netstandard2.0` and `net10.0` runtime assemblies. NuGet selects the nearest compatible asset for the consuming project.
+
+| Consumer | Selected asset | CI check |
+| --- | --- | --- |
+| .NET 10 | `net10.0` | Contract tests, coverage, and an isolated package consumer |
+| .NET Framework 4.8 on Windows | `netstandard2.0` | Shared runtime contract tests and an isolated package consumer |
+| .NET Framework 4.7.2 | `netstandard2.0` | Consumer compilation against 4.7.2 reference assemblies |
+
+The Framework checks consume the same NuGet archive produced by the modern validation job. Running a 4.7.2-targeted application on an installed 4.8 runtime is not a test of the 4.7.2 runtime. Earlier Framework versions and other .NET Standard-compatible runtimes are not part of this execution matrix.
+
+The `netstandard2.0` asset depends on `System.Collections.Immutable`, `System.Memory`, and `Microsoft.Bcl.HashCode`. NuGet also resolves their transitive dependencies. Use PackageReference and normal restore rather than copying only the ValueCollections DLL. Framework executables may need automatic assembly binding redirects; the package consumer checks exercise them.
+
+## Compiler and analyzer
+
+Application code can use constructors, arrays, and the immutable interfaces with C# 7.3. Collection expressions such as `IValueList<int> values = [1, 2, 3]` require a compiler with C# 12 support. Nullable analysis requires a compiler with C# 8 support. These conveniences do not change the collection's runtime contract.
+
+The bundled VC001 analyzer targets Roslyn 4.8 APIs. Its minimum tested compiler host is the .NET SDK 8.0.100; Microsoft's corresponding Visual Studio version is Visual Studio 2022 17.8. The runtime library itself does not require that SDK to be installed on the user's machine. Older analyzer hosts are outside the supported development environment.
+
+## API across targets
+
+- `IValueList`, `IValueSet`, `IValueDictionary`, `IValueOrderedDictionary`, `IValueStack`, and `IValueQueue` inherit the corresponding standard immutable interfaces on both targets.
+- Interfaces contain contracts, without default interface implementations. External implementations must supply the value-interface members and inherited standard members, including comparison policies and bulk operations.
+- The .NET 10 asset additionally implements the standard `IReadOnlySet<T>` interface on value sets and set builders. That standard type is unavailable in the .NET Standard 2.0 contract. Use `IValueSet<T>` or `IImmutableSet<T>` for portable code.
+- Ordered dictionaries expose their own struct enumerator. Their public signatures do not depend on the generic BCL `OrderedDictionary` introduced in .NET 9.
+- Frozen storage remains available through the official immutable collections dependency. Its speed can differ between runtimes; the [complexity specification](complexity.md) defines the algorithmic contract.
+
+For older C# source syntax, construct a collection as follows:
+
+```csharp
+IValueList<int> values = new ValueList<int>(new[] { 1, 2, 3 });
+System.Collections.Immutable.IImmutableList<int> standard = values;
+standard = standard.Add(4);
+```
+
+## Developing this library
+
+Library development uses the SDK in `global.json` and nullable analysis. Newer C# syntax that lowers to the supported runtime contracts is permitted; features requiring a newer runtime, such as default interface implementation, must not enter the portable asset.
+
+Microsoft documents language/TFM pairings separately: using a newer language version than the one associated with a target TFM is unsupported by that policy. This library's use of newer syntax for its portable build is validated by its own compilation and runtime checks; it is not a claim that Microsoft supports every such language/TFM combination. See [C# language versioning](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-versioning).
+
+Reference: [Roslyn host versions](https://learn.microsoft.com/en-us/visualstudio/extensibility/roslyn-version-support), [.NET Standard compatibility](https://learn.microsoft.com/en-us/dotnet/standard/net-standard), and [Microsoft runtime support lifecycle](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).

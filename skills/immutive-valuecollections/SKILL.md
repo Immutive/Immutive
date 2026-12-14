@@ -5,7 +5,7 @@ description: Use Immutive.ValueCollections in C# applications. Apply when select
 
 # Use Immutive.ValueCollections
 
-Use `Immutive.ValueCollections` as the namespace and package ID. Target .NET 10. Read the skill from the project's resolved package version.
+Use `Immutive.ValueCollections` as the namespace and package ID. Read the skill from the project's resolved package version. Select its `net10.0` or `netstandard2.0` asset through NuGet; check `docs/en/compatibility.md` in that package for the tested runtime and compiler matrix. Use constructors and arrays in C# 7.3 consumers, or collection expressions with C# 12-capable compilers. Use a Roslyn 4.8 or newer host for the bundled analyzer.
 
 ## Choose the semantic domain first
 
@@ -42,7 +42,7 @@ Do not assume every builder is faster: stack Push/Pop already share nodes, while
 
 ## Interoperate with .NET
 
-Assign List, Set, Dictionary, OrderedDictionary, Stack, and Queue values to their corresponding `System.Collections.Immutable.IImmutable*` interfaces. Both dictionary domains support `IImmutableDictionary`; the ordered domain preserves insertion position and keeps its distinct value equality. Use an interface-typed variable for default interface members that the concrete class does not expose publicly.
+Assign List, Set, Dictionary, OrderedDictionary, Stack, and Queue values to their corresponding `System.Collections.Immutable.IImmutable*` interfaces. Both dictionary domains support `IImmutableDictionary`; the ordered domain preserves insertion position and keeps its distinct value equality. Use an interface-typed variable for explicitly implemented members that the concrete class does not expose publicly. Implement all inherited members when defining an external value collection; the interfaces contain no default bodies. Use `IValueSet` or `IImmutableSet` for portable set contracts because `IReadOnlySet` is additional to the .NET 10 asset.
 
 For standard list methods with an explicit equalityComparer parameter, null means `EqualityComparer<T>.Default`. Pass the stored `ElementComparer` to use it. One-argument value list Contains/IndexOf/Remove use the stored comparer; LINQ calls through IEnumerable may use default equality.
 

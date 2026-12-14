@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 
@@ -24,13 +25,13 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueDictionary<
     /// <remarks>The ordering comparer must not be null. Omitted or null key/value comparers use their default equality comparers; source policies are not inherited.</remarks>
     public ValueSortedArrayDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items, IComparer<TKey> orderingComparer, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(orderingComparer);
+        Guard.NotNull(items, nameof(items));
+        Guard.NotNull(orderingComparer, nameof(orderingComparer));
         KeyComparer = keyComparer ?? EqualityComparer<TKey>.Default;
         ValueComparer = valueComparer ?? EqualityComparer<TValue>.Default;
         // One hash table to preserve first representatives and detect equal/nonzero
         // duplicates; sort unique pairs once and append in order (no array shifts).
-        var capacity = items.TryGetNonEnumeratedCount(out var n) ? n : 0;
+        var capacity = CollectionCompatibility.TryGetCount(items, out var n) ? n : 0;
         var representatives = new Dictionary<TKey, KeyValuePair<TKey,TValue>>(capacity, KeyComparer);
         foreach (var pair in items)
         {
@@ -115,6 +116,29 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueDictionary<
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => SetItem(key, value);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Clear() => Clear();
+
+#if NETSTANDARD2_0
+    bool IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value)
+        => TryGetValue(key, out value!);
+#endif
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => ValueCollectionExtensions.AddRange(this, pairs);
+    IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => ValueCollectionExtensions.SetItems(this, items);
+    IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => ValueCollectionExtensions.RemoveRange(this, keys);
+    bool IImmutableDictionary<TKey, TValue>.Contains(KeyValuePair<TKey, TValue> pair)
+        => TryGetValue(pair.Key, out var value) && ValueComparer.Equals(value, pair.Value);
+    bool IImmutableDictionary<TKey, TValue>.TryGetKey(TKey equalKey, out TKey actualKey)
+        => ImmutableLookupOperations.TryGetKey(this, equalKey, out actualKey);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Add(TKey key, TValue value) => ((IValueDictionary<TKey, TValue>)this).Add(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => ((IValueDictionary<TKey, TValue>)this).AddRange(pairs);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => ((IValueDictionary<TKey, TValue>)this).SetItem(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => ((IValueDictionary<TKey, TValue>)this).SetItems(items);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Remove(TKey key) => ((IValueDictionary<TKey, TValue>)this).Remove(key);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => ((IValueDictionary<TKey, TValue>)this).RemoveRange(keys);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Clear() => ((IValueDictionary<TKey, TValue>)this).Clear();
+
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueSortedArrayDictionary<TKey, TValue>? other) => Equals((IValueDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>

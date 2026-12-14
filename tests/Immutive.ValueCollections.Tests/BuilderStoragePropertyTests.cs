@@ -18,7 +18,7 @@ public sealed class BuilderStoragePropertyTests
     {
         var r=new Random(seed);var p=new CollisionPolicy();
         var reference=new Dictionary<string,string?>(p);
-        var builders=Enum.GetValues<ValueDictionaryStorage>().Select(s=>new ValueDictionaryBuilder<string,string?>(
+        var builders=((ValueDictionaryStorage[])Enum.GetValues(typeof(ValueDictionaryStorage))).Select(s=>new ValueDictionaryBuilder<string,string?>(
             s,p,StringComparer.OrdinalIgnoreCase,s is ValueDictionaryStorage.Sorted or ValueDictionaryStorage.SortedArray?p:null)).ToArray();
         var history=new List<(IValueDictionary<string,string?>[] Snapshots,Dictionary<string,string?> Model)>();
         for(int i=0;i<300;i++)
@@ -62,7 +62,7 @@ public sealed class BuilderStoragePropertyTests
     public void Every_set_builder_storage_matches_independent_model(int seed)
     {
         var r=new Random(seed);var p=new CollisionPolicy();var reference=new HashSet<string>(p);
-        var builders=Enum.GetValues<ValueSetStorage>().Select(s=>new ValueSetBuilder<string>(s,p,s==ValueSetStorage.Sorted?p:null)).ToArray();
+        var builders=((ValueSetStorage[])Enum.GetValues(typeof(ValueSetStorage))).Select(s=>new ValueSetBuilder<string>(s,p,s==ValueSetStorage.Sorted?p:null)).ToArray();
         var history=new List<(IValueSet<string>[] Snapshots,HashSet<string> Model)>();
         for(int i=0;i<250;i++)
         {
@@ -99,7 +99,7 @@ public sealed class BuilderStoragePropertyTests
     {
         var r=new Random(seed);var p=StringComparer.OrdinalIgnoreCase;
         var list=new List<string?>();var stack=new Stack<string?>();var queue=new Queue<string?>();
-        var lb=Enum.GetValues<ValueListStorage>().Select(s=>new ValueListBuilder<string?>(s,p)).ToArray();
+        var lb=((ValueListStorage[])Enum.GetValues(typeof(ValueListStorage))).Select(s=>new ValueListBuilder<string?>(s,p)).ToArray();
         var sb=new ValueStackBuilder<string?>(p);var qb=new ValueQueueBuilder<string?>(p);
         var old=new List<(IValueList<string?>[] Lists,IValueStack<string?> Stack,IValueQueue<string?> Queue,string?[] L,string?[] S,string?[] Q)>();
         for(int i=0;i<300;i++)

@@ -6,7 +6,7 @@
 
 ## クイックスタート
 
-対象は.NET 10、ルート名前空間は `Immutive.ValueCollections` です。開発用パッケージはリポジトリの検証コマンドで生成します。
+ルート名前空間は `Immutive.ValueCollections` です。パッケージには `netstandard2.0` と `net10.0` のアセットを含めます。CIでは.NET 10と.NET Framework 4.8で実行し、.NET Framework 4.7.2向けの利用コードもコンパイルします。実行環境・コンパイラー・Analyzerの要件は[対応環境](docs/ja/compatibility.md)を参照してください。以下はC#のコレクション式を使う例です。古いコンパイラーではコンストラクターと配列を使います。
 
 ```csharp
 using Immutive.ValueCollections;
@@ -61,6 +61,6 @@ NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資
 
 `python3 eng/validate.py` を実行します。対象を絞った検証とパッケージ検証は[開発手順](docs/ja/development.md)、開発方針は [AGENTS.md](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md) に記載しています。判断の経緯と残作業は [Issue #7](https://github.com/Immutive/ValueCollections/issues/7) で管理します。
 
-## 配布状態
+## ライセンスと配布
 
-現在は開発用成果物を生成します。パッケージ公開前に、リリースのライセンスと配布先を決定する必要があります。
+[Apache-2.0](LICENSE)で提供し、著作権表示は[NOTICE](NOTICE)に記載しています。バージョン付きNuGetパッケージは[GitHub Releases](https://github.com/Immutive/ValueCollections/releases)のassetとして配布します。ダウンロードしたパッケージをローカルのNuGetソースから復元する方法は[導入手順](docs/ja/package.md)を参照してください。開発用パッケージはCIのartifactから取得できます。

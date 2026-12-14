@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 
@@ -8,13 +9,13 @@ namespace Immutive.ValueCollections;
 public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictionary<TKey, TValue>,
     IEquatable<ValueOrderedDictionary<TKey, TValue>> where TKey : notnull
 {
-    private readonly OrderedDictionary<TKey, TValue> items;
+    private readonly OrderedMap<TKey, TValue> items;
     private HashCache hashCache;
     /// <summary>Gets the key equality comparer; its reference identity participates in value equality.</summary>
     public IEqualityComparer<TKey> KeyComparer { get; }
     /// <summary>Gets the value equality comparer; its reference identity participates in value equality.</summary>
     public IEqualityComparer<TValue> ValueComparer { get; }
-    private ValueOrderedDictionary(OrderedDictionary<TKey, TValue> owned, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue> valueComparer)
+    private ValueOrderedDictionary(OrderedMap<TKey, TValue> owned, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue> valueComparer)
     { items = owned; KeyComparer = keyComparer; ValueComparer = valueComparer; }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueOrderedDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items)
@@ -23,7 +24,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <remarks>The key comparer must not be null. An omitted or null value comparer uses EqualityComparer&lt;TValue&gt;.Default; source policies are not inherited.</remarks>
     public ValueOrderedDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? throw new ArgumentNullException(nameof(keyComparer));
         ValueComparer = valueComparer ?? EqualityComparer<TValue>.Default;
         this.items = new(KeyComparer);
@@ -38,7 +39,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
         }
     }
     /// <summary>Gets the empty snapshot with default comparison policies.</summary>
-    public static ValueOrderedDictionary<TKey, TValue> Empty { get; } = new(new OrderedDictionary<TKey, TValue>(), EqualityComparer<TKey>.Default, EqualityComparer<TValue>.Default);
+    public static ValueOrderedDictionary<TKey, TValue> Empty { get; } = new(new OrderedMap<TKey, TValue>(), EqualityComparer<TKey>.Default, EqualityComparer<TValue>.Default);
     /// <summary>Gets the number of elements or entries.</summary>
     public int Count => items.Count;
     /// <summary>Enumerates keys in representation order.</summary>
@@ -55,7 +56,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     public bool ContainsKey(TKey key) => items.ContainsKey(key);
     /// <summary>Attempts to retrieve the associated value using the key equality policy; returns false if absent.</summary>
     public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value) => items.TryGetValue(key, out value);
-    private OrderedDictionary<TKey, TValue> Clone() => new((IEnumerable<KeyValuePair<TKey, TValue>>)items, KeyComparer);
+    private OrderedMap<TKey, TValue> Clone() => new((IEnumerable<KeyValuePair<TKey, TValue>>)items, KeyComparer);
     /// <summary>Returns a snapshot with the key/value association added; an existing key with a non-equal value throws.</summary>
     public ValueOrderedDictionary<TKey, TValue> Add(TKey key, TValue value)
     {
@@ -69,7 +70,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Adds associations in input order; new keys append and conflicting values throw.</summary>
     public ValueOrderedDictionary<TKey, TValue> AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs)
     {
-        ArgumentNullException.ThrowIfNull(pairs);
+        Guard.NotNull(pairs, nameof(pairs));
         var copy = Clone();
         foreach (var (key, value) in pairs)
         {
@@ -96,7 +97,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Applies associations in input order, retaining existing positions and appending new keys.</summary>
     public ValueOrderedDictionary<TKey, TValue> SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         var copy = Clone();
         foreach (var (key, value) in items)
             if (!copy.TryGetValue(key, out var existing) || !ValueComparer.Equals(existing, value)) copy[key] = value;
@@ -111,7 +112,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Removes supplied keys without reordering remaining entries; missing keys are ignored.</summary>
     public ValueOrderedDictionary<TKey, TValue> RemoveRange(IEnumerable<TKey> keys)
     {
-        ArgumentNullException.ThrowIfNull(keys);
+        Guard.NotNull(keys, nameof(keys));
         var copy = Clone();
         foreach (var key in keys) copy.Remove(key);
         return new(copy, KeyComparer, ValueComparer);
@@ -132,6 +133,26 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => RemoveRange(keys);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.RemoveAt(int index) => RemoveAt(index);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.Clear() => Clear();
+
+#if NETSTANDARD2_0
+    bool IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value)
+        => TryGetValue(key, out value!);
+#endif
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    bool IImmutableDictionary<TKey, TValue>.Contains(KeyValuePair<TKey, TValue> pair)
+        => TryGetValue(pair.Key, out var value) && ValueComparer.Equals(value, pair.Value);
+    bool IImmutableDictionary<TKey, TValue>.TryGetKey(TKey equalKey, out TKey actualKey)
+        => ImmutableLookupOperations.TryGetKey(this, equalKey, out actualKey);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Add(TKey key, TValue value) => ((IValueOrderedDictionary<TKey, TValue>)this).Add(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => ((IValueOrderedDictionary<TKey, TValue>)this).AddRange(pairs);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => ((IValueOrderedDictionary<TKey, TValue>)this).SetItem(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => ((IValueOrderedDictionary<TKey, TValue>)this).SetItems(items);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Remove(TKey key) => ((IValueOrderedDictionary<TKey, TValue>)this).Remove(key);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => ((IValueOrderedDictionary<TKey, TValue>)this).RemoveRange(keys);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Clear() => ((IValueOrderedDictionary<TKey, TValue>)this).Clear();
+
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueOrderedDictionary<TKey, TValue>? other) => Equals((IValueOrderedDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
@@ -145,7 +166,23 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Tests inequality of two snapshots, including null.</summary>
     public static bool operator !=(ValueOrderedDictionary<TKey, TValue>? left, ValueOrderedDictionary<TKey, TValue>? right) => !object.Equals(left, right);
     /// <summary>Returns an enumerator over this immutable snapshot in representation order.</summary>
-    public OrderedDictionary<TKey, TValue>.Enumerator GetEnumerator() => items.GetEnumerator();
-    IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => items.GetEnumerator();
-    IEnumerator IEnumerable.GetEnumerator() => items.GetEnumerator();
+    public Enumerator GetEnumerator() => new(items);
+
+    /// <summary>Enumerates entries in insertion order without exposing the backing storage type.</summary>
+    public struct Enumerator : IEnumerator<KeyValuePair<TKey, TValue>>
+    {
+        private OrderedMap<TKey, TValue>.Enumerator inner;
+        internal Enumerator(OrderedMap<TKey, TValue> items) => inner = items.GetEnumerator();
+        /// <summary>Gets the current entry.</summary>
+        public KeyValuePair<TKey, TValue> Current => inner.Current;
+        object IEnumerator.Current => inner.CurrentObject;
+        /// <summary>Advances to the next entry in this immutable snapshot.</summary>
+        public bool MoveNext() => inner.MoveNext();
+        /// <summary>Releases the enumerator; no collection storage is owned by it.</summary>
+        public void Dispose() => inner.Dispose();
+        void IEnumerator.Reset() => inner.Reset();
+    }
+
+    IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

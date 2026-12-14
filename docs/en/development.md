@@ -33,6 +33,8 @@ For an environment with a deliberate restore configuration, pass `--nuget-config
 
 ## Compatibility
 
+The runtime package targets `netstandard2.0` and `net10.0`. Normal CI verifies the modern asset first, then passes the same NuGet archive to a Windows job for shared Framework contract tests, a Framework consumer, and the minimum supported analyzer host. The 4.7.2 consumer is compiled against its reference assemblies; runtime checks execute on 4.8. See [supported environments](compatibility.md) for the distinction between runtime, consumer compiler, and the SDK used to build this repository.
+
 There is no implicit released-package baseline. To compare against an independently selected release of this package, run:
 
 ```bash
@@ -102,4 +104,4 @@ Committed documentation describes the implementation at that commit. Update both
 
 ## Packages
 
-CI creates development artifacts and does not publish them. Package licensing and the release destination must be selected before registry publication. The current work is tracked in [the migration issue](https://github.com/Immutive/ValueCollections/issues/7).
+The package uses Apache-2.0 and includes `LICENSE` and `NOTICE`. Normal CI retains development packages and prepares a release candidate without publication. A matching version tag runs the [release workflow](releasing.md) and distributes the validated archive as a GitHub Release asset. The current work is tracked in [the migration issue](https://github.com/Immutive/ValueCollections/issues/7).

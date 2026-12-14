@@ -31,6 +31,7 @@
 
 - Do not import prior Git history, repository-specific URLs, private feeds, release records, or old build outputs. Use clean builds and inspect package metadata and Source Link.
 - Work commits use `P-tan` and the GitHub-provided noreply address for author and committer; inspect both before pushing.
-- Keep required copyright and third-party license notices. Publication requires an explicitly chosen license and distribution target.
-- Development packages are CI artifacts. Do not publish a package or rewrite repository history as an incidental verification step.
+- Use Apache-2.0 and retain required copyright and third-party license notices in source and packages.
+- Version tags publish validated packages as GitHub Release assets. Development packages and release dry-runs are CI artifacts. Follow the [release procedure](docs/en/releasing.md); do not create a release or rewrite repository history as an incidental verification step.
+- Keep the netstandard2.0 and net10.0 contracts consistent. Preserve nullable analysis and validate real Framework execution separately from compiling against older reference assemblies. See [supported environments](docs/en/compatibility.md).
 - Record current progress and unresolved work in [the migration issue](https://github.com/Immutive/ValueCollections/issues/7). Never report unexecuted checks as passed.

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 
@@ -28,8 +29,8 @@ public sealed class ValueHashDictionary<TKey, TValue> : IValueDictionary<TKey, T
     {
         KeyComparer = keyComparer ?? throw new ArgumentNullException(nameof(keyComparer));
         ValueComparer = valueComparer ?? EqualityComparer<TValue>.Default;
-        ArgumentNullException.ThrowIfNull(items);
-        this.items = new(items.TryGetNonEnumeratedCount(out var count) ? count : 0, KeyComparer);
+        Guard.NotNull(items, nameof(items));
+        this.items = new(CollectionCompatibility.TryGetCount(items, out var count) ? count : 0, KeyComparer);
         foreach (var (key, value) in items)
         {
             if (this.items.TryGetValue(key, out var existing))
@@ -98,6 +99,29 @@ public sealed class ValueHashDictionary<TKey, TValue> : IValueDictionary<TKey, T
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => SetItem(key, value);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Clear() => Clear();
+
+#if NETSTANDARD2_0
+    bool IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value)
+        => TryGetValue(key, out value!);
+#endif
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => ValueCollectionExtensions.AddRange(this, pairs);
+    IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => ValueCollectionExtensions.SetItems(this, items);
+    IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => ValueCollectionExtensions.RemoveRange(this, keys);
+    bool IImmutableDictionary<TKey, TValue>.Contains(KeyValuePair<TKey, TValue> pair)
+        => TryGetValue(pair.Key, out var value) && ValueComparer.Equals(value, pair.Value);
+    bool IImmutableDictionary<TKey, TValue>.TryGetKey(TKey equalKey, out TKey actualKey)
+        => ImmutableLookupOperations.TryGetKey(this, equalKey, out actualKey);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Add(TKey key, TValue value) => ((IValueDictionary<TKey, TValue>)this).Add(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => ((IValueDictionary<TKey, TValue>)this).AddRange(pairs);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => ((IValueDictionary<TKey, TValue>)this).SetItem(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => ((IValueDictionary<TKey, TValue>)this).SetItems(items);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Remove(TKey key) => ((IValueDictionary<TKey, TValue>)this).Remove(key);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => ((IValueDictionary<TKey, TValue>)this).RemoveRange(keys);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Clear() => ((IValueDictionary<TKey, TValue>)this).Clear();
+
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueHashDictionary<TKey, TValue>? other) => Equals((IValueDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>

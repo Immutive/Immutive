@@ -4,9 +4,24 @@
 
 ## ランタイムパッケージ
 
-PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`net10.0` を対象とし、ランタイムのXMLドキュメント、VC001 Analyzer、英日ドキュメント、エージェントスキルを含みます。
+PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
-開発中は `python3 eng/validate.py` が生成したnupkgをローカルのパッケージソースから利用します。パッケージ公開にはライセンスと配布先の決定が必要です。このリポジトリから自動的にパッケージを公開する処理はありません。
+## リリース版の導入
+
+利用する[GitHub Release](https://github.com/Immutive/ValueCollections/releases)から`.nupkg`と`SHA256SUMS`をダウンロードします。チェックサムを確認し、パッケージをローカルのディレクトリに置きます。そのディレクトリをNuGetのパッケージソースとして登録し、取得した版を指定します。
+
+```bash
+dotnet nuget add source /absolute/path/to/packages --name ImmutiveReleases
+dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
+```
+
+ディレクトリと`RELEASE_VERSION`を実際の値に置き換えてください。依存パッケージを復元するため、nuget.orgなどのソースも有効にします。GitHub ReleaseのダウンロードURL自体はNuGetフィードではありません。Visual StudioではNuGetパッケージマネージャーの「パッケージソース」に同じローカルディレクトリを登録できます。
+
+[リリースワークフロー](releasing.md)は、現行.NETとWindowsの.NET Frameworkでパッケージを検証してから、バージョン付きのGitHub Releaseへ添付します。開発用パッケージは`python3 eng/validate.py`で生成し、CIのartifactとして保持します。
+
+ソースとパッケージにはApache-2.0を適用します。アーカイブに`LICENSE`と`NOTICE`を含め、NuGetのライセンス式は`Apache-2.0`です。
+
+## Analyzer
 
 VC001の重大度はWarningです。利用側でエラーにする場合は.editorconfigに `dotnet_diagnostic.VC001.severity = error` を指定できます。Analyzerは静的に識別できる値コレクションの組み込み参照比較を検出します。dynamicの実行時の値は解析しません。
 

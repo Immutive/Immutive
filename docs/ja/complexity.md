@@ -66,7 +66,9 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 [ValueCollectionExtensions](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) の辞書一括操作は、組み込み実装に対してネイティブの永続操作または 1 つの Builder を使います。Hash/Frozen は各入力ごとのスナップショット全体コピーを避け、期待 `O(n + m)` のテーブル処理後に 1 回構築します。永続ハッシュは `O(m H(n + m))` に凍結処理を加えた上界、ソート済み木は `O(m log(n + m))` に凍結処理を加えた上界です。SortedArray 出力には最後の `O((n + m) log(n + m))` の構築が加わります。ハッシュ衝突時の条件と、`RemoveRange` の入力キー用バッファも適用されます。外部の `IValueDictionary` 実装には単一操作を反復するため、その更新コストに依存します。
 
-`ValueOrderedDictionary.AddRange` と `SetItems` は、呼び出しごとに 1 回コピーしてから編集します。期待時間は `O(n + m)`、結果の格納領域は最大 `O(n + m)` です。既存キーの位置を保ち、新規キーを入力順で末尾に追加します。`RemoveRange` もコピーは 1 回ですが、削除に成功するたびに後続エントリを移動します。実際に削除したキーを `r <= min(n, m)` 件とすると、期待時間の上界は `O(n + m + rn)`、出力領域は `O(n)` です。継承した標準インターフェースも、組み込み型ではこれらの一括操作を呼びます。外部の OrderedDictionary 実装の既定動作は単一操作の反復です。[ImmutableOrderedDictionaryOperations](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ImmutableOrderedDictionaryOperations.cs)を参照してください。挿入順付きと順序を持たない辞書の値等価性は別のドメインです。
+`ValueOrderedDictionary.AddRange` と `SetItems` は、呼び出しごとに 1 回コピーしてから編集します。期待時間は `O(n + m)`、結果の格納領域は最大 `O(n + m)` です。既存キーの位置を保ち、新規キーを入力順で末尾に追加します。`RemoveRange` もコピーは 1 回ですが、削除に成功するたびに後続エントリを移動します。実際に削除したキーを `r <= min(n, m)` 件とすると、期待時間の上界は `O(n + m + rn)`、出力領域は `O(n)` です。継承した標準インターフェースも、組み込み型ではこれらの一括操作を呼びます。外部実装は、一括操作とその計算量を自身で定義します。挿入順付きと順序を持たない辞書の値等価性は別のドメインです。
+
+順序付きストレージは、エントリのListと、キーから位置を求めるハッシュ索引を持ちます。途中への挿入・削除ではエントリを移動し、影響する位置を更新します。Builderの操作は期待`O(n)`で、キーのハッシュがすべて衝突する場合は`O(n²)`になり得ます。構築・コピーも衝突時の上界は`O(n²)`です。公開するstruct列挙子は追加領域`O(1)`でエントリを走査し、インターフェース経由の列挙ではboxingが発生する場合があります。
 
 ## MultiMap と PriorityQueue
 

@@ -1,0 +1,259 @@
+"""Release identity, partial upload recovery, and immutable asset regressions."""
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import release
+
+
+class FakeGitHub:
+    def __init__(self, manifest, existing=None, assets=None):
+        self.manifest = manifest
+        self.release = deepcopy(existing)
+        self.current_assets = deepcopy(assets or [])
+        self.remote_commits = [manifest["commit"]]
+        self.writes = []
+
+    def resolve_tag(self, tag):
+        return self.remote_commits.pop(0) if len(self.remote_commits) > 1 else self.remote_commits[0]
+
+    def find_release(self, tag):
+        return self.release
+
+    def assets(self, release_id):
+        return self.current_assets
+
+    def digest(self, asset):
+        return asset["digest"].removeprefix("sha256:")
+
+    def upload(self, tag, paths):
+        self.writes.append(("upload", [path.name for path in paths]))
+        self.current_assets.extend(asset(path, len(self.current_assets) + index)
+                                   for index, path in enumerate(paths, 1))
+
+    def api(self, method, suffix, data=None):
+        self.writes.append((method, deepcopy(data)))
+        if method == "POST":
+            self.release = {**data, "id": 1, "html_url": f"https://github.com/{release.REPOSITORY}/releases/tag/{data['tag_name']}"}
+        elif method == "PATCH":
+            self.release.update(data)
+        else:
+            raise AssertionError(f"Unexpected fake API call: {method} {suffix}")
+        return self.release
+
+
+def asset(path, identifier=1):
+    return {"id": identifier, "name": path.name, "size": path.stat().st_size,
+            "state": "uploaded", "digest": f"sha256:{release.sha256(path)}"}
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.version = "1.0.0-alpha.1"
+        self.commit = "a" * 64
+        self.tag = f"v{self.version}"
+        self.package = self.root / f"{release.PACKAGE_ID}.{self.version}.nupkg"
+        self.package.write_bytes(b"verified package bytes")
+        self.output = self.root / "release"
+        self.modern = {
+            "status": "passed", "mode": "full", "version": self.version, "commit": self.commit,
+            "steps": sorted(release.FULL_STEPS), "working_tree_dirty": False, "source_link": self.commit,
+            "tests": {"executed": "194", "passed": "194", "failed": "0"},
+            "package_sha256": release.sha256(self.package),
+        }
+        self.legacy = {
+            "status": "passed", "version": self.version, "commit": self.commit,
+            "package_sha256": release.sha256(self.package),
+        }
+
+    def stage(self, tag_verified=True):
+        return release.stage_candidate(
+            self.package, self.output, version=self.version, commit=self.commit,
+            tag=self.tag, tag_verified=tag_verified, modern=self.modern, legacy=self.legacy,
+        )
+
+    def draft(self, manifest):
+        return {"id": 1, "tag_name": self.tag, "target_commitish": self.commit, "draft": True,
+                "prerelease": manifest["prerelease"], "body": release.marker(self.commit),
+                "html_url": f"https://github.com/{release.REPOSITORY}/releases/tag/{self.tag}"}
+
+    def test_tag_must_match_the_exact_canonical_package_version(self):
+        for version in ("0.1.0-alpha.1", "1.0.0", "12.3.4-rc.0"):
+            release.validate_tag(f"v{version}", version)
+        for tag, version in (("v2.0.0", "1.0.0"), ("1.0.0", "1.0.0"), ("v01.0.0", "01.0.0"),
+                             ("v1.0.0-rc.01", "1.0.0-rc.01"), ("v1.0.0+build", "1.0.0+build"),
+                             ("v1.0.0-RC.1", "1.0.0-RC.1"), ("v1.0.0\n", "1.0.0")):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                release.validate_tag(tag, version)
+
+    def test_only_full_clean_passing_verification_can_stage_a_release(self):
+        invalid = [
+            ("status", "failed"), ("mode", "package"), ("working_tree_dirty", True),
+            ("version", "2.0.0"), ("commit", "b" * 64), ("source_link", "not verified"),
+            ("package_sha256", "0" * 64),
+            ("steps", sorted(release.FULL_STEPS - {"package consumer"})),
+            ("tests", {"executed": "0"}), ("tests", {"executed": "194", "failed": "1"}),
+        ]
+        for key, value in invalid:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                release.validate_evidence({**self.modern, key: value}, self.legacy,
+                                          self.version, self.commit, release.sha256(self.package))
+
+    def test_framework_verification_must_use_the_same_package_version_commit_and_bytes(self):
+        for key, value in (("status", "failed"), ("version", "2.0.0"), ("commit", "b" * 64),
+                           ("package_sha256", "0" * 64)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                release.validate_evidence(self.modern, {**self.legacy, key: value},
+                                          self.version, self.commit, release.sha256(self.package))
+
+    def test_staging_preserves_verified_bytes_and_is_deterministic_across_reruns(self):
+        manifest = self.stage()
+        reread, paths = release.read_candidate(self.output)
+        self.assertEqual(manifest, reread)
+        self.assertEqual((self.output / self.package.name).read_bytes(), self.package.read_bytes())
+        hashes = {path.name: release.sha256(path) for path in paths}
+        self.modern["elapsed_seconds"] = 456.7
+        self.legacy["elapsed_seconds"] = 12.3
+        self.stage()
+        self.assertEqual(hashes, {path.name: release.sha256(path) for path in paths})
+
+    def test_changed_package_or_checksums_are_rejected(self):
+        self.stage()
+        staged = self.output / self.package.name
+        staged.write_bytes(b"different package bytes")
+        with self.assertRaisesRegex(ValueError, "differs"):
+            release.read_candidate(self.output)
+        self.stage()
+        (self.output / release.CHECKSUM_NAME).write_text("incorrect checksum\n")
+        with self.assertRaisesRegex(ValueError, "checksums"):
+            release.read_candidate(self.output)
+
+    def test_unexpected_candidate_files_and_paths_are_rejected(self):
+        self.stage()
+        (self.output / "unverified.nupkg").write_bytes(b"not tested")
+        with self.assertRaisesRegex(ValueError, "only"):
+            release.read_candidate(self.output)
+        (self.output / "unverified.nupkg").unlink()
+        manifest = json.loads((self.output / release.MANIFEST_NAME).read_text())
+        manifest["package_file"] = "../unverified.nupkg"
+        (self.output / release.MANIFEST_NAME).write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "package path"):
+            release.read_candidate(self.output)
+
+    def test_dry_run_candidate_cannot_publish(self):
+        manifest = self.stage(tag_verified=False)
+        _, paths = release.read_candidate(self.output)
+        client = FakeGitHub(manifest)
+        with self.assertRaisesRegex(ValueError, "dry-run"):
+            release.publish_candidate(client, manifest, paths)
+        self.assertEqual([], client.writes)
+
+    def test_non_tag_workflow_and_other_repositories_cannot_publish(self):
+        manifest = self.stage()
+        valid = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": release.REPOSITORY,
+                 "GITHUB_EVENT_NAME": "push", "GITHUB_REF": f"refs/tags/{self.tag}"}
+        release.require_publish_context(manifest, valid)
+        for key, value in (("GITHUB_ACTIONS", "false"), ("GITHUB_EVENT_NAME", "workflow_dispatch"),
+                           ("GITHUB_EVENT_NAME", "pull_request"), ("GITHUB_REPOSITORY", "someone/fork"),
+                           ("GITHUB_REF", "refs/heads/main"), ("GITHUB_REF", "refs/tags/v2.0.0")):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                release.require_publish_context(manifest, {**valid, key: value})
+
+    def test_new_release_uploads_and_verifies_all_assets_before_publishing(self):
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        client = FakeGitHub(manifest)
+        url = release.publish_candidate(client, manifest, paths)
+        self.assertEqual(["POST", "upload", "PATCH"], [write[0] for write in client.writes])
+        self.assertTrue(client.writes[0][1]["draft"])
+        self.assertFalse(client.writes[-1][1]["draft"])
+        self.assertEqual("false", client.writes[-1][1]["make_latest"])
+        self.assertEqual(client.release["html_url"], url)
+
+    def test_interrupted_draft_upload_resumes_only_missing_files(self):
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        client = FakeGitHub(manifest, self.draft(manifest), [asset(paths[0])])
+        release.publish_candidate(client, manifest, paths)
+        self.assertEqual(("upload", [path.name for path in paths[1:]]), client.writes[0])
+        self.assertEqual("PATCH", client.writes[-1][0])
+
+    def test_existing_published_release_with_identical_assets_is_unchanged(self):
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        published = {**self.draft(manifest), "draft": False}
+        client = FakeGitHub(manifest, published, [asset(path, index) for index, path in enumerate(paths)])
+        release.publish_candidate(client, manifest, paths)
+        self.assertEqual([], client.writes)
+
+    def test_mismatching_existing_asset_blocks_all_writes(self):
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        for field, value in (("digest", "sha256:" + "0" * 64), ("state", "starter"), ("size", 0)):
+            with self.subTest(field=field):
+                wrong = {**asset(paths[0]), field: value}
+                client = FakeGitHub(manifest, self.draft(manifest), [wrong])
+                with self.assertRaisesRegex(ValueError, "will not be overwritten"):
+                    release.publish_candidate(client, manifest, paths)
+                self.assertEqual([], client.writes)
+
+    def test_human_draft_and_incomplete_published_release_are_not_changed(self):
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        for existing in ({**self.draft(manifest), "body": "Human draft"},
+                         {**self.draft(manifest), "draft": False}):
+            with self.subTest(existing=existing):
+                client = FakeGitHub(manifest, existing)
+                with self.assertRaises(ValueError):
+                    release.publish_candidate(client, manifest, paths)
+                self.assertEqual([], client.writes)
+
+    def test_tag_change_before_or_during_upload_never_publishes(self):
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        for commits in (["b" * 64], [self.commit, "b" * 64]):
+            with self.subTest(commits=commits):
+                client = FakeGitHub(manifest)
+                client.remote_commits = list(commits)
+                with self.assertRaisesRegex(ValueError, "Remote tag"):
+                    release.publish_candidate(client, manifest, paths)
+                self.assertNotIn("PATCH", [write[0] for write in client.writes])
+                if client.release is not None:
+                    self.assertTrue(client.release["draft"])
+
+    def test_stable_release_uses_semantic_latest_selection(self):
+        self.version = "1.0.0"
+        self.tag = f"v{self.version}"
+        stable_package = self.root / f"{release.PACKAGE_ID}.{self.version}.nupkg"
+        self.package.rename(stable_package)
+        self.package = stable_package
+        self.modern["version"] = self.legacy["version"] = self.version
+        manifest = self.stage()
+        _, paths = release.read_candidate(self.output)
+        client = FakeGitHub(manifest)
+        release.publish_candidate(client, manifest, paths)
+        self.assertEqual("legacy", client.writes[-1][1]["make_latest"])
+
+    def test_annotated_tags_resolve_to_a_commit_and_cycles_are_rejected(self):
+        client = release.GitHub()
+        responses = [
+            {"object": {"type": "tag", "sha": "b" * 64}},
+            {"object": {"type": "tag", "sha": "c" * 64}},
+            {"object": {"type": "commit", "sha": self.commit}},
+        ]
+        with patch.object(client, "api", side_effect=responses):
+            self.assertEqual(self.commit, client.resolve_tag(self.tag))
+        cyclic = {"object": {"type": "tag", "sha": "b" * 64}}
+        with patch.object(client, "api", return_value=cyclic), self.assertRaisesRegex(ValueError, "Cyclic"):
+            client.resolve_tag(self.tag)
+
+
+if __name__ == "__main__":
+    unittest.main()

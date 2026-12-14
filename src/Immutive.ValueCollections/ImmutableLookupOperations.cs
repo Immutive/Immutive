@@ -25,7 +25,7 @@ internal static class ImmutableLookupOperations
     private static bool TryGetKey<TKey>(IEnumerable<TKey> keys, IEqualityComparer<TKey> comparer,
         TKey equalKey, out TKey actualKey) where TKey : notnull
     {
-        ArgumentNullException.ThrowIfNull(equalKey);
+        Guard.NotNull(equalKey, nameof(equalKey));
         foreach (var candidate in keys)
         {
             if (!comparer.Equals(candidate, equalKey)) continue;

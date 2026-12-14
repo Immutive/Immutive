@@ -288,8 +288,8 @@ public sealed class StandardInterfaceTests
         _ => new MinimalDictionary(new ValueDictionary<string, string>(items, Policy, Policy))
     };
 
-    // These external implementations deliberately implement only the original IValue contracts.
-    // The standard interface bridge must supply every additional standard operation.
+    // External implementations provide both the value contract and explicit standard bridges.
+    // The same implementations compile on modern .NET and .NET Framework without DIM support.
     private sealed class MinimalList(IValueList<string> items) : IValueList<string>
     {
         public int Count => items.Count;
@@ -300,6 +300,28 @@ public sealed class StandardInterfaceTests
         public IValueList<string> SetItem(int index, string item) => new MinimalList(items.SetItem(index, item));
         public IValueList<string> RemoveAt(int index) => new MinimalList(items.RemoveAt(index));
         public IValueList<string> Clear() => new MinimalList(items.Clear());
+        private IValueList<string> Wrap(IValueList<string> updated) => ReferenceEquals(items, updated) ? this : new MinimalList(updated);
+        public IValueList<string> AddRange(IEnumerable<string> values) => Wrap(items.AddRange(values));
+        public IValueList<string> InsertRange(int index, IEnumerable<string> values) => Wrap(items.InsertRange(index, values));
+        public IValueList<string> Remove(string value, IEqualityComparer<string>? comparer) => Wrap(items.Remove(value, comparer));
+        public IValueList<string> RemoveAll(Predicate<string> match) => Wrap(items.RemoveAll(match));
+        public IValueList<string> RemoveRange(IEnumerable<string> values, IEqualityComparer<string>? comparer) => Wrap(items.RemoveRange(values, comparer));
+        public IValueList<string> RemoveRange(int index, int count) => Wrap(items.RemoveRange(index, count));
+        public IValueList<string> Replace(string oldValue, string newValue, IEqualityComparer<string>? comparer) => Wrap(items.Replace(oldValue, newValue, comparer));
+        public int IndexOf(string value, int index, int count, IEqualityComparer<string>? comparer) => items.IndexOf(value, index, count, comparer);
+        public int LastIndexOf(string value, int index, int count, IEqualityComparer<string>? comparer) => items.LastIndexOf(value, index, count, comparer);
+        IImmutableList<string> IImmutableList<string>.Add(string value) => Add(value);
+        IImmutableList<string> IImmutableList<string>.AddRange(IEnumerable<string> values) => AddRange(values);
+        IImmutableList<string> IImmutableList<string>.Insert(int index, string value) => Insert(index, value);
+        IImmutableList<string> IImmutableList<string>.InsertRange(int index, IEnumerable<string> values) => InsertRange(index, values);
+        IImmutableList<string> IImmutableList<string>.Remove(string value, IEqualityComparer<string>? comparer) => Remove(value, comparer);
+        IImmutableList<string> IImmutableList<string>.RemoveAll(Predicate<string> match) => RemoveAll(match);
+        IImmutableList<string> IImmutableList<string>.RemoveRange(IEnumerable<string> values, IEqualityComparer<string>? comparer) => RemoveRange(values, comparer);
+        IImmutableList<string> IImmutableList<string>.RemoveRange(int index, int count) => RemoveRange(index, count);
+        IImmutableList<string> IImmutableList<string>.RemoveAt(int index) => RemoveAt(index);
+        IImmutableList<string> IImmutableList<string>.SetItem(int index, string value) => SetItem(index, value);
+        IImmutableList<string> IImmutableList<string>.Replace(string oldValue, string newValue, IEqualityComparer<string>? comparer) => Replace(oldValue, newValue, comparer);
+        IImmutableList<string> IImmutableList<string>.Clear() => Clear();
         public bool Equals(IValueList<string>? other) => ValueEquality.OrderedEquals(this, other);
         public override bool Equals(object? other) => other is IValueList<string> list && Equals(list);
         public override int GetHashCode() => ValueEquality.OrderedHash(this);
@@ -311,13 +333,14 @@ public sealed class StandardInterfaceTests
     {
         public int Count => items.Count;
         public IEqualityComparer<string> ElementComparer => items.ElementComparer;
-        bool IReadOnlySet<string>.Contains(string item) => items.Contains(item);
-        bool IReadOnlySet<string>.IsSubsetOf(IEnumerable<string> other) => items.IsSubsetOf(other);
-        bool IReadOnlySet<string>.IsSupersetOf(IEnumerable<string> other) => items.IsSupersetOf(other);
-        bool IReadOnlySet<string>.IsProperSubsetOf(IEnumerable<string> other) => items.IsProperSubsetOf(other);
-        bool IReadOnlySet<string>.IsProperSupersetOf(IEnumerable<string> other) => items.IsProperSupersetOf(other);
-        bool IReadOnlySet<string>.Overlaps(IEnumerable<string> other) => items.Overlaps(other);
-        bool IReadOnlySet<string>.SetEquals(IEnumerable<string> other) => items.SetEquals(other);
+        public bool Contains(string item) => items.Contains(item);
+        public bool IsSubsetOf(IEnumerable<string> other) => items.IsSubsetOf(other);
+        public bool IsSupersetOf(IEnumerable<string> other) => items.IsSupersetOf(other);
+        public bool IsProperSubsetOf(IEnumerable<string> other) => items.IsProperSubsetOf(other);
+        public bool IsProperSupersetOf(IEnumerable<string> other) => items.IsProperSupersetOf(other);
+        public bool Overlaps(IEnumerable<string> other) => items.Overlaps(other);
+        public bool SetEquals(IEnumerable<string> other) => items.SetEquals(other);
+        public bool TryGetValue(string equalValue, out string actualValue) => items.TryGetValue(equalValue, out actualValue);
         public IValueSet<string> Add(string item) => new MinimalSet(items.Add(item));
         public IValueSet<string> Remove(string item) => new MinimalSet(items.Remove(item));
         public IValueSet<string> Union(IEnumerable<string> other) => new MinimalSet(items.Union(other));
@@ -325,6 +348,13 @@ public sealed class StandardInterfaceTests
         public IValueSet<string> Except(IEnumerable<string> other) => new MinimalSet(items.Except(other));
         public IValueSet<string> SymmetricExcept(IEnumerable<string> other) => new MinimalSet(items.SymmetricExcept(other));
         public IValueSet<string> Clear() => new MinimalSet(items.Clear());
+        IImmutableSet<string> IImmutableSet<string>.Add(string value) => Add(value);
+        IImmutableSet<string> IImmutableSet<string>.Remove(string value) => Remove(value);
+        IImmutableSet<string> IImmutableSet<string>.Union(IEnumerable<string> other) => Union(other);
+        IImmutableSet<string> IImmutableSet<string>.Intersect(IEnumerable<string> other) => Intersect(other);
+        IImmutableSet<string> IImmutableSet<string>.Except(IEnumerable<string> other) => Except(other);
+        IImmutableSet<string> IImmutableSet<string>.SymmetricExcept(IEnumerable<string> other) => SymmetricExcept(other);
+        IImmutableSet<string> IImmutableSet<string>.Clear() => Clear();
         public bool Equals(IValueSet<string>? other) => ValueEquality.SetEquals(this, other);
         public override bool Equals(object? other) => other is IValueSet<string> set && Equals(set);
         public override int GetHashCode() => ValueEquality.SetHash(this);
@@ -342,10 +372,25 @@ public sealed class StandardInterfaceTests
         public IEqualityComparer<string> ValueComparer => items.ValueComparer;
         public bool ContainsKey(string key) => items.ContainsKey(key);
         public bool TryGetValue(string key, [MaybeNullWhen(false)] out string value) => items.TryGetValue(key, out value);
+#if NETFRAMEWORK
+        bool IReadOnlyDictionary<string, string>.TryGetValue(string key, out string value) => TryGetValue(key, out value!);
+#endif
         public IValueDictionary<string, string> Add(string key, string value) => new MinimalDictionary(items.Add(key, value));
         public IValueDictionary<string, string> SetItem(string key, string value) => new MinimalDictionary(items.SetItem(key, value));
         public IValueDictionary<string, string> Remove(string key) => new MinimalDictionary(items.Remove(key));
         public IValueDictionary<string, string> Clear() => new MinimalDictionary(items.Clear());
+        public IValueDictionary<string, string> AddRange(IEnumerable<KeyValuePair<string, string>> pairs) => new MinimalDictionary(items.AddRange(pairs));
+        public IValueDictionary<string, string> SetItems(IEnumerable<KeyValuePair<string, string>> pairs) => new MinimalDictionary(items.SetItems(pairs));
+        public IValueDictionary<string, string> RemoveRange(IEnumerable<string> keys) => new MinimalDictionary(items.RemoveRange(keys));
+        public bool Contains(KeyValuePair<string, string> pair) => items.Contains(pair);
+        public bool TryGetKey(string equalKey, out string actualKey) => items.TryGetKey(equalKey, out actualKey);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.Add(string key, string value) => Add(key, value);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.AddRange(IEnumerable<KeyValuePair<string, string>> pairs) => AddRange(pairs);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.SetItem(string key, string value) => SetItem(key, value);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.SetItems(IEnumerable<KeyValuePair<string, string>> pairs) => SetItems(pairs);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.Remove(string key) => Remove(key);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.RemoveRange(IEnumerable<string> keys) => RemoveRange(keys);
+        IImmutableDictionary<string, string> IImmutableDictionary<string, string>.Clear() => Clear();
         public bool Equals(IValueDictionary<string, string>? other) => ValueEquality.DictionaryEquals(this, other);
         public override bool Equals(object? other) => other is IValueDictionary<string, string> map && Equals(map);
         public override int GetHashCode() => ValueEquality.DictionaryHash(this);
@@ -362,6 +407,11 @@ public sealed class StandardInterfaceTests
         IValueStack<string> IValueStack<string>.Push(string item) => new MinimalStack(items.Push(item));
         IValueStack<string> IValueStack<string>.Pop() => new MinimalStack(items.Pop());
         IValueStack<string> IValueStack<string>.Clear() => new MinimalStack(items.Clear());
+        bool IImmutableStack<string>.IsEmpty => items.IsEmpty;
+        string IImmutableStack<string>.Peek() => items.Peek();
+        IImmutableStack<string> IImmutableStack<string>.Push(string value) => ((IValueStack<string>)this).Push(value);
+        IImmutableStack<string> IImmutableStack<string>.Pop() => ((IValueStack<string>)this).Pop();
+        IImmutableStack<string> IImmutableStack<string>.Clear() => ((IValueStack<string>)this).Clear();
         public bool Equals(IValueStack<string>? other) => ValueEquality.OrderedEquals(this, other);
         public override bool Equals(object? other) => other is IValueStack<string> stack && Equals(stack);
         public override int GetHashCode() => ValueEquality.OrderedHash(this);
@@ -378,6 +428,11 @@ public sealed class StandardInterfaceTests
         IValueQueue<string> IValueQueue<string>.Enqueue(string item) => new MinimalQueue(items.Enqueue(item));
         IValueQueue<string> IValueQueue<string>.Dequeue() => new MinimalQueue(items.Dequeue());
         IValueQueue<string> IValueQueue<string>.Clear() => new MinimalQueue(items.Clear());
+        bool IImmutableQueue<string>.IsEmpty => items.IsEmpty;
+        string IImmutableQueue<string>.Peek() => items.Peek();
+        IImmutableQueue<string> IImmutableQueue<string>.Enqueue(string value) => ((IValueQueue<string>)this).Enqueue(value);
+        IImmutableQueue<string> IImmutableQueue<string>.Dequeue() => ((IValueQueue<string>)this).Dequeue();
+        IImmutableQueue<string> IImmutableQueue<string>.Clear() => ((IValueQueue<string>)this).Clear();
         public bool Equals(IValueQueue<string>? other) => ValueEquality.OrderedEquals(this, other);
         public override bool Equals(object? other) => other is IValueQueue<string> queue && Equals(queue);
         public override int GetHashCode() => ValueEquality.OrderedHash(this);

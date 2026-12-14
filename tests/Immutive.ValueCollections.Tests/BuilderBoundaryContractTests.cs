@@ -93,7 +93,7 @@ public sealed class BuilderBoundaryContractTests
         var copy = new string[] { "before", "", "", "", "after" };
         builder.CopyTo(copy, 1);
         Assert.Equal("before", copy[0]);
-        Assert.Equal("after", copy[^1]);
+        Assert.Equal("after", copy[copy.Length - 1]);
         Assert.True(reference.SetEquals(copy.Skip(1).Take(builder.Count)));
         Assert.True(reference.SetEquals(builder));
         Assert.Equal(builder.ToArray(), EnumerateNonGeneric<string>(builder));
@@ -402,6 +402,10 @@ public sealed class BuilderBoundaryContractTests
             if (inner.TryGetValue(key, out var values)) { value = values.ToValueHashSet(); return true; }
             value = null; return false;
         }
+#if NETFRAMEWORK
+        bool IReadOnlyDictionary<string, IValueSet<string>>.TryGetValue(string key, out IValueSet<string> value)
+            => TryGetValue(key, out value!);
+#endif
         public IValueMultiMap<string, string> Add(string key, string value) => new ExternalMultiMap(inner.Add(key, value));
         public IValueMultiMap<string, string> Remove(string key, string value) => new ExternalMultiMap(inner.Remove(key, value));
         public IValueMultiMap<string, string> RemoveKey(string key) => new ExternalMultiMap(inner.RemoveKey(key));

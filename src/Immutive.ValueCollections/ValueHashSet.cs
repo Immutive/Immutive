@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections;
 
 namespace Immutive.ValueCollections;
@@ -59,7 +60,7 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     /// <summary>Returns a snapshot containing the union of this set and the supplied elements.</summary>
     public ValueHashSet<T> Union(IEnumerable<T> other)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        Guard.NotNull(other, nameof(other));
         var copy = Clone();
         copy.UnionWith(other);
         return new(copy, ElementComparer);
@@ -68,7 +69,7 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     /// <summary>Returns a snapshot containing only elements common to both sets.</summary>
     public ValueHashSet<T> Intersect(IEnumerable<T> other)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        Guard.NotNull(other, nameof(other));
         var copy = Clone();
         copy.IntersectWith(other);
         return new(copy, ElementComparer);
@@ -77,7 +78,7 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     /// <summary>Returns a snapshot excluding the supplied elements.</summary>
     public ValueHashSet<T> Except(IEnumerable<T> other)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        Guard.NotNull(other, nameof(other));
         var copy = Clone();
         copy.ExceptWith(other);
         return new(copy, ElementComparer);
@@ -86,7 +87,7 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     /// <summary>Returns a snapshot containing elements in exactly one of the two sets.</summary>
     public ValueHashSet<T> SymmetricExcept(IEnumerable<T> other)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        Guard.NotNull(other, nameof(other));
         var copy = Clone();
         copy.SymmetricExceptWith(other);
         return new(copy, ElementComparer);
@@ -101,6 +102,26 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     IValueSet<T> IValueSet<T>.Except(IEnumerable<T> items) => Except(items);
     IValueSet<T> IValueSet<T>.SymmetricExcept(IEnumerable<T> items) => SymmetricExcept(items);
     IValueSet<T> IValueSet<T>.Clear() => Clear();
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    bool IImmutableSet<T>.TryGetValue(T equalValue, out T actualValue)
+        => ImmutableLookupOperations.TryGetValue(this, equalValue, out actualValue);
+    bool IImmutableSet<T>.Contains(T value) => ((IValueSet<T>)this).Contains(value);
+    bool IImmutableSet<T>.IsSubsetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsSubsetOf(other);
+    bool IImmutableSet<T>.IsSupersetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsSupersetOf(other);
+    bool IImmutableSet<T>.IsProperSubsetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsProperSubsetOf(other);
+    bool IImmutableSet<T>.IsProperSupersetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsProperSupersetOf(other);
+    bool IImmutableSet<T>.Overlaps(IEnumerable<T> other) => ((IValueSet<T>)this).Overlaps(other);
+    bool IImmutableSet<T>.SetEquals(IEnumerable<T> other) => ((IValueSet<T>)this).SetEquals(other);
+    IImmutableSet<T> IImmutableSet<T>.Add(T value) => ((IValueSet<T>)this).Add(value);
+    IImmutableSet<T> IImmutableSet<T>.Remove(T value) => ((IValueSet<T>)this).Remove(value);
+    IImmutableSet<T> IImmutableSet<T>.Union(IEnumerable<T> other) => ((IValueSet<T>)this).Union(other);
+    IImmutableSet<T> IImmutableSet<T>.Intersect(IEnumerable<T> other) => ((IValueSet<T>)this).Intersect(other);
+    IImmutableSet<T> IImmutableSet<T>.Except(IEnumerable<T> other) => ((IValueSet<T>)this).Except(other);
+    IImmutableSet<T> IImmutableSet<T>.SymmetricExcept(IEnumerable<T> other) => ((IValueSet<T>)this).SymmetricExcept(other);
+    IImmutableSet<T> IImmutableSet<T>.Clear() => ((IValueSet<T>)this).Clear();
+
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueHashSet<T>? other) => Equals((IValueSet<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>

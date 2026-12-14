@@ -47,6 +47,32 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
     public ValueArray<T> Clear() => ReferenceEquals(ElementComparer, EqualityComparer<T>.Default) ? Empty : With(ImmutableArray<T>.Empty);
     IValueList<T> IValueList<T>.Clear() => Clear();
 
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    IValueList<T> IValueList<T>.AddRange(IEnumerable<T> items) => AddRange(items);
+    IValueList<T> IValueList<T>.InsertRange(int index, IEnumerable<T> items) => InsertRange(index, items);
+    IValueList<T> IValueList<T>.Remove(T value, IEqualityComparer<T>? equalityComparer) => ImmutableListOperations.Remove(this, value, equalityComparer);
+    IValueList<T> IValueList<T>.RemoveAll(Predicate<T> match) => ImmutableListOperations.RemoveAll(this, match);
+    IValueList<T> IValueList<T>.RemoveRange(IEnumerable<T> items, IEqualityComparer<T>? equalityComparer) => ImmutableListOperations.RemoveRange(this, items, equalityComparer);
+    IValueList<T> IValueList<T>.RemoveRange(int index, int count) => RemoveRange(index, count);
+    IValueList<T> IValueList<T>.Replace(T oldValue, T newValue, IEqualityComparer<T>? equalityComparer) => ImmutableListOperations.Replace(this, oldValue, newValue, equalityComparer);
+    int IImmutableList<T>.IndexOf(T item, int index, int count, IEqualityComparer<T>? equalityComparer)
+        => ImmutableListOperations.IndexOf(this, item, index, count, equalityComparer);
+    int IImmutableList<T>.LastIndexOf(T item, int index, int count, IEqualityComparer<T>? equalityComparer)
+        => ImmutableListOperations.LastIndexOf(this, item, index, count, equalityComparer);
+    IImmutableList<T> IImmutableList<T>.Add(T value) => ((IValueList<T>)this).Add(value);
+    IImmutableList<T> IImmutableList<T>.AddRange(IEnumerable<T> items) => ((IValueList<T>)this).AddRange(items);
+    IImmutableList<T> IImmutableList<T>.Insert(int index, T element) => ((IValueList<T>)this).Insert(index, element);
+    IImmutableList<T> IImmutableList<T>.InsertRange(int index, IEnumerable<T> items) => ((IValueList<T>)this).InsertRange(index, items);
+    IImmutableList<T> IImmutableList<T>.Remove(T value, IEqualityComparer<T>? equalityComparer) => ((IValueList<T>)this).Remove(value, equalityComparer);
+    IImmutableList<T> IImmutableList<T>.RemoveAll(Predicate<T> match) => ((IValueList<T>)this).RemoveAll(match);
+    IImmutableList<T> IImmutableList<T>.RemoveRange(IEnumerable<T> items, IEqualityComparer<T>? equalityComparer) => ((IValueList<T>)this).RemoveRange(items, equalityComparer);
+    IImmutableList<T> IImmutableList<T>.RemoveRange(int index, int count) => ((IValueList<T>)this).RemoveRange(index, count);
+    IImmutableList<T> IImmutableList<T>.RemoveAt(int index) => ((IValueList<T>)this).RemoveAt(index);
+    IImmutableList<T> IImmutableList<T>.SetItem(int index, T value) => ((IValueList<T>)this).SetItem(index, value);
+    IImmutableList<T> IImmutableList<T>.Replace(T oldValue, T newValue, IEqualityComparer<T>? equalityComparer) => ((IValueList<T>)this).Replace(oldValue, newValue, equalityComparer);
+    IImmutableList<T> IImmutableList<T>.Clear() => ((IValueList<T>)this).Clear();
+
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueArray<T>? other) => Equals((IValueList<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>

@@ -4,9 +4,24 @@
 
 ## Runtime package
 
-The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It targets `net10.0` and includes the runtime XML documentation, VC001 analyzer, English/Japanese documentation, and agent skill.
+The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
-Use the nupkg produced by `python3 eng/validate.py` from a local package source during development. Package publication requires a chosen license and destination. The repository does not automatically publish packages.
+## Install a release
+
+Download the `.nupkg` and `SHA256SUMS` from the selected [GitHub Release](https://github.com/Immutive/ValueCollections/releases). Verify the checksum, then place the archive in a local package directory. Register that directory as a NuGet package source and add the exact release version:
+
+```bash
+dotnet nuget add source /absolute/path/to/packages --name ImmutiveReleases
+dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
+```
+
+Replace the directory and `RELEASE_VERSION` with the actual values. Keep nuget.org or another source for the package's declared dependencies. A GitHub Release download URL is not itself a NuGet feed. On Visual Studio, the same local directory can be added under NuGet Package Manager > Package Sources.
+
+The [release workflow](releasing.md) validates the package on modern .NET and Windows .NET Framework before attaching it to a versioned GitHub Release. Development packages are produced by `python3 eng/validate.py` and retained as CI artifacts.
+
+The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTICE`, and its NuGet license expression is `Apache-2.0`.
+
+## Analyzer
 
 VC001 is a warning. Projects that require this diagnostic as an error can set `dotnet_diagnostic.VC001.severity = error` in their .editorconfig. The analyzer detects built-in reference equality on statically identifiable value collections; it does not analyze dynamic runtime values.
 

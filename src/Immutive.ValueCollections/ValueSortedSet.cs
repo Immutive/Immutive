@@ -23,8 +23,8 @@ public sealed class ValueSortedSet<T> : IValueSet<T>, IEquatable<ValueSortedSet<
     /// <remarks>The ordering comparer must not be null. An omitted or null equality comparer uses EqualityComparer&lt;T&gt;.Default; source policies are not inherited.</remarks>
     public ValueSortedSet(IEnumerable<T> items, IComparer<T> orderingComparer, IEqualityComparer<T>? equalityComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(orderingComparer);
+        Guard.NotNull(items, nameof(items));
+        Guard.NotNull(orderingComparer, nameof(orderingComparer));
         ElementComparer = equalityComparer ?? EqualityComparer<T>.Default;
         var builder = ImmutableSortedSet.CreateBuilder<T>(orderingComparer);
         foreach (var item in items)
@@ -80,6 +80,26 @@ public sealed class ValueSortedSet<T> : IValueSet<T>, IEquatable<ValueSortedSet<
     IValueSet<T> IValueSet<T>.Except(IEnumerable<T> items) => Except(items);
     IValueSet<T> IValueSet<T>.SymmetricExcept(IEnumerable<T> items) => SymmetricExcept(items);
     IValueSet<T> IValueSet<T>.Clear() => Clear();
+
+    // Standard immutable contracts are implemented on the concrete type so the
+    // same API can run on runtimes without default interface implementations.
+    bool IImmutableSet<T>.TryGetValue(T equalValue, out T actualValue)
+        => ImmutableLookupOperations.TryGetValue(this, equalValue, out actualValue);
+    bool IImmutableSet<T>.Contains(T value) => ((IValueSet<T>)this).Contains(value);
+    bool IImmutableSet<T>.IsSubsetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsSubsetOf(other);
+    bool IImmutableSet<T>.IsSupersetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsSupersetOf(other);
+    bool IImmutableSet<T>.IsProperSubsetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsProperSubsetOf(other);
+    bool IImmutableSet<T>.IsProperSupersetOf(IEnumerable<T> other) => ((IValueSet<T>)this).IsProperSupersetOf(other);
+    bool IImmutableSet<T>.Overlaps(IEnumerable<T> other) => ((IValueSet<T>)this).Overlaps(other);
+    bool IImmutableSet<T>.SetEquals(IEnumerable<T> other) => ((IValueSet<T>)this).SetEquals(other);
+    IImmutableSet<T> IImmutableSet<T>.Add(T value) => ((IValueSet<T>)this).Add(value);
+    IImmutableSet<T> IImmutableSet<T>.Remove(T value) => ((IValueSet<T>)this).Remove(value);
+    IImmutableSet<T> IImmutableSet<T>.Union(IEnumerable<T> other) => ((IValueSet<T>)this).Union(other);
+    IImmutableSet<T> IImmutableSet<T>.Intersect(IEnumerable<T> other) => ((IValueSet<T>)this).Intersect(other);
+    IImmutableSet<T> IImmutableSet<T>.Except(IEnumerable<T> other) => ((IValueSet<T>)this).Except(other);
+    IImmutableSet<T> IImmutableSet<T>.SymmetricExcept(IEnumerable<T> other) => ((IValueSet<T>)this).SymmetricExcept(other);
+    IImmutableSet<T> IImmutableSet<T>.Clear() => ((IValueSet<T>)this).Clear();
+
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueSortedSet<T>? other) => Equals((IValueSet<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>

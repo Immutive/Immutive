@@ -14,7 +14,7 @@ public sealed class ValueDequeBuilder<T>
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueDequeBuilder(IValueDeque<T> value)
     {
-        ArgumentNullException.ThrowIfNull(value);
+        Guard.NotNull(value, nameof(value));
         ElementComparer=value.ElementComparer;
         items=value is ValueDeque<T> deque?deque.CreateNativeBuilder():value.ToImmutableList().ToBuilder();
     }
@@ -52,7 +52,7 @@ public sealed class ValueMultiMapBuilder<TKey,TValue> where TKey:notnull
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueMultiMapBuilder(IValueMultiMap<TKey,TValue> value)
     {
-        ArgumentNullException.ThrowIfNull(value);
+        Guard.NotNull(value, nameof(value));
         KeyComparer=value.KeyComparer;ValueComparer=value.ValueComparer;PairCount=value.PairCount;
         groups=value is ValueMultiMap<TKey,TValue> concrete?concrete.Map.CreateNativeBuilder():
             ImmutableDictionary.Create<TKey,IValueSet<TValue>>(KeyComparer).AddRange(value).ToBuilder();
@@ -126,7 +126,7 @@ public sealed class ValuePriorityQueueBuilder<TElement,TPriority> where TPriorit
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValuePriorityQueueBuilder(IValuePriorityQueue<TElement,TPriority> value)
     {
-        ArgumentNullException.ThrowIfNull(value);
+        Guard.NotNull(value, nameof(value));
         PriorityComparer=value.PriorityComparer;ElementComparer=value.ElementComparer;Count=value.Count;
         var queue=value as ValuePriorityQueue<TElement,TPriority>??new ValuePriorityQueue<TElement,TPriority>(value);
         buckets=queue.CreateNativeBuilder();
@@ -164,16 +164,16 @@ public static class SpecializedExtensions
 {
     /// <summary>Returns the first element and remaining deque without mutation; returns false if empty.</summary>
     public static bool TryRemoveFirst<T>(this IValueDeque<T> value,[MaybeNullWhen(false)] out T item,out IValueDeque<T> rest)
-    { ArgumentNullException.ThrowIfNull(value);if(value.IsEmpty){item=default;rest=value;return false;}item=value.PeekFirst();rest=value.RemoveFirst();return true; }
+    { Guard.NotNull(value, nameof(value));if(value.IsEmpty){item=default;rest=value;return false;}item=value.PeekFirst();rest=value.RemoveFirst();return true; }
     /// <summary>Returns the last element and remaining deque without mutation; returns false if empty.</summary>
     public static bool TryRemoveLast<T>(this IValueDeque<T> value,[MaybeNullWhen(false)] out T item,out IValueDeque<T> rest)
-    { ArgumentNullException.ThrowIfNull(value);if(value.IsEmpty){item=default;rest=value;return false;}item=value.PeekLast();rest=value.RemoveLast();return true; }
+    { Guard.NotNull(value, nameof(value));if(value.IsEmpty){item=default;rest=value;return false;}item=value.PeekLast();rest=value.RemoveLast();return true; }
     /// <summary>Returns the next element, its priority, and the remaining queue; when empty, returns false with default element and priority and the original queue.</summary>
     public static bool TryDequeue<E,P>(this IValuePriorityQueue<E,P> value,
         [MaybeNullWhen(false)] out E element, [MaybeNullWhen(false)] out P priority,
         out IValuePriorityQueue<E,P> rest) where P:notnull
     {
-        ArgumentNullException.ThrowIfNull(value);
+        Guard.NotNull(value, nameof(value));
         if (value.IsEmpty) { element = default; priority = default; rest = value; return false; }
         (element, priority) = value.Peek();
         rest = value.Dequeue();
@@ -181,16 +181,16 @@ public static class SpecializedExtensions
     }
     /// <summary>Returns a multimap containing the supplied pairs; duplicate pairs are ignored.</summary>
     public static IValueMultiMap<K,V> AddRange<K,V>(this IValueMultiMap<K,V> value,IEnumerable<KeyValuePair<K,V>> pairs) where K:notnull
-    { ArgumentNullException.ThrowIfNull(value);ArgumentNullException.ThrowIfNull(pairs);var b=value.ToBuilder();foreach(var (k,v) in pairs)b.Add(k,v);return b.Build(); }
+    { Guard.NotNull(value, nameof(value));Guard.NotNull(pairs, nameof(pairs));var b=value.ToBuilder();foreach(var (k,v) in pairs)b.Add(k,v);return b.Build(); }
     /// <summary>Returns a queue after enqueuing each supplied entry in enumeration order.</summary>
     public static IValuePriorityQueue<E,P> EnqueueRange<E,P>(this IValuePriorityQueue<E,P> value,IEnumerable<(E Element,P Priority)> entries) where P:notnull
-    { ArgumentNullException.ThrowIfNull(value);ArgumentNullException.ThrowIfNull(entries);var b=value.ToBuilder();foreach(var (e,p) in entries)b.Enqueue(e,p);return b.Build(); }
+    { Guard.NotNull(value, nameof(value));Guard.NotNull(entries, nameof(entries));var b=value.ToBuilder();foreach(var (e,p) in entries)b.Enqueue(e,p);return b.Build(); }
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueDeque<T> ToValueDeque<T>(this IEnumerable<T> source)=>source as ValueDeque<T>??new(source);
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueDeque<T> ToValueDeque<T>(this IEnumerable<T> source,IEqualityComparer<T> comparer)
     {
-        ArgumentNullException.ThrowIfNull(comparer);
+        Guard.NotNull(comparer, nameof(comparer));
         return source is ValueDeque<T> same && ReferenceEquals(same.ElementComparer,comparer)?same:new(source,comparer);
     }
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
@@ -200,7 +200,7 @@ public static class SpecializedExtensions
     public static ValueMultiMap<TKey,TValue> ToValueMultiMap<TKey,TValue>(this IValueMultiMap<TKey,TValue> source,
         IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null) where TKey:notnull
     {
-        ArgumentNullException.ThrowIfNull(source);
+        Guard.NotNull(source, nameof(source));
         keyComparer ??= source.KeyComparer;
         valueComparer ??= source.ValueComparer;
         if (source is ValueMultiMap<TKey,TValue> same && ReferenceEquals(keyComparer, same.KeyComparer) &&
@@ -220,7 +220,7 @@ public static class SpecializedExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValuePriorityQueue<TElement,TPriority> ToValuePriorityQueue<TElement,TPriority>(this IEnumerable<(TElement Element,TPriority Priority)> source,IComparer<TPriority> orderingComparer,IEqualityComparer<TPriority>? priorityComparer=null,IEqualityComparer<TElement>? elementComparer=null) where TPriority:notnull
     {
-        ArgumentNullException.ThrowIfNull(orderingComparer);
+        Guard.NotNull(orderingComparer, nameof(orderingComparer));
         return new(source,orderingComparer,priorityComparer,elementComparer);
     }
     /// <summary>Creates a thread-confined builder preserving source policies and supported storage.</summary>

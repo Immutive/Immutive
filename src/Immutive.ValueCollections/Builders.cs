@@ -48,7 +48,7 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default.</remarks>
     public ValueListBuilder(IEnumerable<T> items, ValueListStorage storage = ValueListStorage.Persistent, IEqualityComparer<T>? comparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         Storage = storage;
         ElementComparer = comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
         this.items = storage switch
@@ -73,7 +73,7 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <summary>Adds the supplied elements or associations to the buffer.</summary>
     public void AddRange(IEnumerable<T> values)
     {
-        ArgumentNullException.ThrowIfNull(values);
+        Guard.NotNull(values, nameof(values));
         if (items is List<T> list) list.AddRange(values);
         else if (items is ImmutableList<T>.Builder builder) builder.AddRange(values);
     }
@@ -82,7 +82,7 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <summary>Inserts supplied elements at the specified index.</summary>
     public void InsertRange(int index, IEnumerable<T> values)
     {
-        ArgumentNullException.ThrowIfNull(values);
+        Guard.NotNull(values, nameof(values));
         if (items is List<T> list) list.InsertRange(index, values);
         else if (items is ImmutableList<T>.Builder builder) builder.InsertRange(index, values);
     }
@@ -135,7 +135,10 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
 }
 
 /// <summary>Mutable thread-confined set builder with selectable storage and equality policy.</summary>
-public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlySet<T>
+public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
+#if NET5_0_OR_GREATER
+    , IReadOnlySet<T>
+#endif
 {
     private readonly ISet<T> items;
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
@@ -144,7 +147,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlySet<T>
     /// <remarks>An omitted or null equality comparer inherits an IValueSet source's policy, otherwise uses the default. Sorted storage also inherits a built-in sorted source's ordering when omitted or null.</remarks>
     public ValueSetBuilder(IEnumerable<T> items, ValueSetStorage storage = ValueSetStorage.PersistentHash, IEqualityComparer<T>? comparer = null, IComparer<T>? orderingComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         ElementComparer = comparer ?? (items as IValueSet<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
         OrderingComparer = storage == ValueSetStorage.Sorted
             ? Sorting<T>.Resolve(orderingComparer ?? (items as ValueSortedSet<T>)?.OrderingComparer, ElementComparer)
@@ -181,7 +184,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlySet<T>
     /// <summary>Removes elements matching the predicate and returns the number removed.</summary>
     public int RemoveWhere(Predicate<T> predicate)
     {
-        ArgumentNullException.ThrowIfNull(predicate);
+        Guard.NotNull(predicate, nameof(predicate));
         if (items is HashSet<T> set) return set.RemoveWhere(predicate);
         var removed = items.Where(item => predicate(item)).ToArray();
         foreach (var item in removed) items.Remove(item);
@@ -242,7 +245,7 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
     /// <remarks>Omitted or null equality comparers inherit an IValueDictionary source's policies, otherwise use their defaults. Sorted storage also inherits a built-in sorted source's ordering when omitted or null.</remarks>
     public ValueDictionaryBuilder(IEnumerable<KeyValuePair<TKey, TValue>> items, ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? (items as IValueDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default;
         ValueComparer = valueComparer ?? (items as IValueDictionary<TKey,TValue>)?.ValueComparer ?? EqualityComparer<TValue>.Default;
         OrderingComparer = storage is ValueDictionaryStorage.Sorted or ValueDictionaryStorage.SortedArray
@@ -271,11 +274,11 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
         }
         else
         {
-            if (!Enum.IsDefined(storage)) throw new ArgumentOutOfRangeException(nameof(storage));
+            if (!Enum.IsDefined(typeof(ValueDictionaryStorage), storage)) throw new ArgumentOutOfRangeException(nameof(storage));
             if (items is ValueHashDictionary<TKey, TValue> hash && ReferenceEquals(hash.KeyComparer, KeyComparer) && ReferenceEquals(hash.ValueComparer, ValueComparer)) this.items = hash.CreateNativeBuilder();
             else
             {
-                this.items = new Dictionary<TKey, TValue>(items.TryGetNonEnumeratedCount(out var count) ? count : 0, KeyComparer);
+                this.items = new Dictionary<TKey, TValue>(CollectionCompatibility.TryGetCount(items, out var count) ? count : 0, KeyComparer);
                 AddRange(items);
             }
         }
@@ -315,6 +318,12 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
         if (ContainsKey(key)) return items.TryGetValue(key, out value);
         value = default; return false;
     }
+
+#if NETSTANDARD2_0
+    bool IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value)
+        => TryGetValue(key, out value!);
+#endif
+
     /// <summary>Adds an association; a conflicting value for an existing key throws.</summary>
     public void Add(TKey key, TValue value)
     {
@@ -336,15 +345,15 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
     }
     /// <summary>Adds the supplied elements or associations to the buffer.</summary>
     public void AddRange(IEnumerable<KeyValuePair<TKey, TValue>> values)
-    { ArgumentNullException.ThrowIfNull(values); foreach (var (key, value) in values) Add(key, value); }
+    { Guard.NotNull(values, nameof(values)); foreach (var (key, value) in values) Add(key, value); }
     /// <summary>Adds or replaces the supplied associations.</summary>
     public void SetItems(IEnumerable<KeyValuePair<TKey, TValue>> values)
-    { ArgumentNullException.ThrowIfNull(values); foreach (var (key, value) in values) this[key] = value; }
+    { Guard.NotNull(values, nameof(values)); foreach (var (key, value) in values) this[key] = value; }
     /// <summary>Removes the specified item, key or pair if present.</summary>
     public bool Remove(TKey key) => ContainsKey(key) && items.Remove(key);
     /// <summary>Removes the specified index range or keys.</summary>
     public void RemoveRange(IEnumerable<TKey> keys)
-    { ArgumentNullException.ThrowIfNull(keys); foreach (var key in keys.ToArray()) Remove(key); }
+    { Guard.NotNull(keys, nameof(keys)); foreach (var key in keys.ToArray()) Remove(key); }
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear() => items.Clear();
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
@@ -366,7 +375,7 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
 /// <summary>Mutable thread-confined insertion-ordered dictionary builder.</summary>
 public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<TKey, TValue> where TKey : notnull
 {
-    private readonly OrderedDictionary<TKey, TValue> items;
+    private readonly OrderedMap<TKey, TValue> items;
     /// <summary>Gets the key equality policy, whose reference identity participates in value equality.</summary>
     public IEqualityComparer<TKey> KeyComparer { get; }
     /// <summary>Gets the value equality policy, whose reference identity participates in value equality.</summary>
@@ -378,7 +387,7 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
     /// <remarks>Each omitted or null comparer inherits an IValueOrderedDictionary source's corresponding policy, otherwise uses the default equality comparer.</remarks>
     public ValueOrderedDictionaryBuilder(IEnumerable<KeyValuePair<TKey, TValue>> items, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? (items as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default;
         ValueComparer = valueComparer ?? (items as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer ?? EqualityComparer<TValue>.Default;
         this.items = new(KeyComparer);
@@ -398,6 +407,12 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
     public bool ContainsKey(TKey key) => items.ContainsKey(key);
     /// <summary>Attempts to retrieve the associated value; returns false if the key is absent.</summary>
     public bool TryGetValue(TKey key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue value) => items.TryGetValue(key, out value);
+
+#if NETSTANDARD2_0
+    bool IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value)
+        => TryGetValue(key, out value!);
+#endif
+
     /// <summary>Adds an association; a conflicting value for an existing key throws.</summary>
     public void Add(TKey key, TValue value)
     {
@@ -419,9 +434,25 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
     public ValueOrderedDictionary<TKey, TValue> Build() => new(items, KeyComparer, ValueComparer);
     /// <summary>Returns an enumerator over the current contents in representation order.</summary>
-    public OrderedDictionary<TKey, TValue>.Enumerator GetEnumerator() => items.GetEnumerator();
-    IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => items.GetEnumerator();
-    IEnumerator IEnumerable.GetEnumerator() => items.GetEnumerator();
+    public Enumerator GetEnumerator() => new(items);
+
+    /// <summary>Enumerates entries in insertion order without exposing the backing storage type.</summary>
+    public struct Enumerator : IEnumerator<KeyValuePair<TKey, TValue>>
+    {
+        private OrderedMap<TKey, TValue>.Enumerator inner;
+        internal Enumerator(OrderedMap<TKey, TValue> items) => inner = items.GetEnumerator();
+        /// <summary>Gets the current entry.</summary>
+        public KeyValuePair<TKey, TValue> Current => inner.Current;
+        object IEnumerator.Current => inner.CurrentObject;
+        /// <summary>Advances to the next entry; builder edits invalidate the enumerator.</summary>
+        public bool MoveNext() => inner.MoveNext();
+        /// <summary>Releases the enumerator; no collection storage is owned by it.</summary>
+        public void Dispose() => inner.Dispose();
+        void IEnumerator.Reset() => inner.Reset();
+    }
+
+    IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>Mutable thread-confined LIFO buffer whose snapshots enumerate top first.</summary>
@@ -445,7 +476,7 @@ public sealed class ValueStackBuilder<T> : IReadOnlyCollection<T>
     /// <summary>Removes and returns the top element; throws if empty.</summary>
     public T Pop() => items.Pop();
     /// <summary>Attempts to obtain and remove the top element; returns false if empty.</summary>
-    public bool TryPop([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value) => items.TryPop(out value);
+    public bool TryPop([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value) { if (items.Count == 0) { value = default; return false; } value = items.Pop(); return true; }
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear() => items.Clear();
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
@@ -477,7 +508,7 @@ public sealed class ValueQueueBuilder<T> : IReadOnlyCollection<T>
     /// <summary>Removes and returns the next entry; throws if empty.</summary>
     public T Dequeue() => items.Dequeue();
     /// <summary>Attempts to obtain and remove the next element; returns false if empty.</summary>
-    public bool TryDequeue([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value) => items.TryDequeue(out value);
+    public bool TryDequeue([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value) { if (items.Count == 0) { value = default; return false; } value = items.Dequeue(); return true; }
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear() => items.Clear();
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
