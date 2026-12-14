@@ -6,6 +6,7 @@ using StructuralView;
 CheckOrders();
 CheckScopes();
 CheckPredicate();
+CheckPredicateOwner();
 CheckStates();
 CheckCaching();
 Console.WriteLine("項目の選択・取得・比較を確認しました。");
@@ -132,6 +133,46 @@ static void CheckPredicate()
     });
     Check(tests == 4 && before.Lines.Concat(after.Lines).All(x => x.PriceReads == 1));
     Check(!selected.Read(after).Values.Any() && tests == 6);
+}
+
+static void CheckPredicateOwner()
+{
+    int reads = 0;
+    var line = StructureView.Define<Line>("line", b =>
+    {
+        b.Scalar("Price", l => l.UnitPrice);
+        b.Scalar("Quantity", l => l.Quantity);
+    });
+    var source = StructureView.Define<Order>("orders", b =>
+        b.Repeat("Lines", order => order.Lines, l => l.Id, line));
+    var lines = source.Repeat<Line>("Lines");
+    var first = source.Extend(lines, "discount", b =>
+        b.Scalar("Amount", l => { ++reads; return l.UnitPrice / 2; }));
+    var second = source.Extend(lines, "discount", b =>
+        b.Scalar("Amount", l => { ++reads; return l.UnitPrice / 3; }));
+    var rows = first.Repeat<Line>("Lines");
+    var amount = rows.Element.Field<decimal>("Amount");
+    var price = line.Field<decimal>("Price");
+    var quantity = line.Field<int>("Quantity");
+    var raw = rows.Where(amount, x => x == 50m);
+    var display = rows.WhereDisplayValue(amount, new StructureStyle
+    {
+        Culture = System.Globalization.CultureInfo.GetCultureInfo("de-DE"),
+        NumberFormat = "F2"
+    }, text => text == "50,00");
+
+    // 条件にしか使わない項目でも、別の宣言に差し替えてはならない。
+    foreach (var filter in new[] { raw, display })
+    {
+        Throws<ArgumentException>(() => second.Select(filter.Get(price)));
+        Check(reads == 0);
+        var selected = first.Select(filter.Get(price), filter.Get(quantity));
+        Check(reads == 0);
+        Check(selected.Read(OrderCase.Before()).Values.Select(v => v.Value).SequenceEqual([100m, 1]));
+        Check(reads == 2);
+        reads = 0;
+        Throws<NotSupportedException>(() => selected.SaveSelection());
+    }
 }
 
 static void CheckCaching()

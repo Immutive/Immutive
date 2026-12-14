@@ -104,7 +104,8 @@ var defined = StructureView.Define<Bill>("bill", builder =>
 foreach (var view in new[] { BillStructure.View, StructureView.From<Bill>("bill"), defined })
 {
     var chargesField = view.Repeat<Charge>("Charges");
-    var selected = view.Select(chargesField.ByKey(ChargeKind.Shipping).Get(chargesField.Element.Field<ChargeKind?>("Other")));
+    var other = chargesField.Element.Field<ChargeKind?>("Other");
+    var selected = view.Select(chargesField.ByKey(ChargeKind.Shipping).Get(other));
     var bill = new Bill([new(ChargeKind.Shipping, ChargeKind.Service), new(ChargeKind.Service, ChargeKind.Shipping)]);
     var result = selected.Read(bill);
     Compare("null", view.Read(new Bill([], null)).RenderMarkdown());
@@ -119,6 +120,15 @@ foreach (var view in new[] { BillStructure.View, StructureView.From<Bill>("bill"
         Check(text.Contains(resources.GetString("Fee", ui)!) && text.Contains("手数料"), "列挙値の翻訳 " + text);
         Check(full.Contains("金額") && full.Contains(example.Before), "基底プロパティの属性 " + full);
         Compare("enum." + example.Language + example.Format, full);
+
+        // 翻訳済みの値で検索し、変更後に条件から外れても同じキーの変更を追う。
+        var filter = chargesField.WhereDisplayValue(other, style, label => label == resources.GetString("Fee", ui));
+        var matches = view.Select(filter.Get(other));
+        var updated = new Bill([new(ChargeKind.Service, ChargeKind.Service), new(ChargeKind.Shipping, ChargeKind.Service)]);
+        Check(matches.Read(bill).Values.Single() is { Value: ChargeKind.Shipping, Path: [_, { Key: ChargeKind.Service }, _] }
+            && !matches.Read(updated).Values.Any(), "翻訳済みの列挙値による絞り込み");
+        Check(matches.Compare(bill, updated).Changes.Single() is
+            { Before.Value: ChargeKind.Shipping, After.Value: ChargeKind.Service }, "翻訳済みの条件から外れた行の比較");
     }
 }
 

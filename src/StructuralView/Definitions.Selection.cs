@@ -133,7 +133,7 @@ public sealed class StructureRepeat<T, TElement>
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(predicate);
         var condition = ConditionField(field);
-        return Bind(E.ElementSelector.Where(Scope(), condition.Reference, predicate));
+        return Filter(new ElementRule(E.ElementSelector.Where(Scope(), condition.Reference, predicate)), condition.Declaration);
     }
 
     /// <summary>指定した言語と書式で表示した文字列に一致する要素を選びます。</summary>
@@ -153,14 +153,19 @@ public sealed class StructureRepeat<T, TElement>
             scope, condition.Reference, display, predicate,
             style.Configuration(target.Owner<T>().Presentation).Presentation);
         var rule = new ElementRule(target => filters.GetValue(target, Create));
-        return new(new(Context, Path.Element(), [.. OuterSelectors, rule], Element, Declarations));
+        return Filter(rule, condition.Declaration);
     }
 
-    private E.FieldDefinition ConditionField<TValue>(StructureField<TElement, TValue> field)
+    private StructureElementSelection<T, TElement> Filter(ElementRule rule, DeclarationPath condition)
+        => new(new(Context, Path.Element(), [.. OuterSelectors, rule], Element, [.. Declarations, condition]));
+
+    private (E.FieldReference Reference, DeclarationPath Declaration) ConditionField<TValue>(
+        StructureField<TElement, TValue> field)
     {
         field.Context.RequireFamily(Element.Context);
-        new DeclarationPath(field.Context, field.Path, Path.Element()).Validate(Context);
-        return Context.Find(Path.Element().Concat(field.Path));
+        var declaration = new DeclarationPath(field.Context, field.Path, Path.Element());
+        declaration.Validate(Context);
+        return (Context.Find(Path.Element().Concat(field.Path)).Reference, declaration);
     }
 
     internal E.FieldDefinition Validate(DefinitionContext target)
