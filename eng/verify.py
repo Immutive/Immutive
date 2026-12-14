@@ -37,9 +37,13 @@ def contracts():
             run("dotnet", project.parent / "bin/Release" / target / (project.stem + ".dll"), *args)
 
 
-def verify_package(feed):
+def verify_package(feed, source=ROOT):
     run("dotnet", "pack", "src/StructuralView", "-c", "Release", "--no-build",
-        "-warnaserror", "-o", feed)
+        "-warnaserror", "-o", feed, cwd=source)
+    return check_package(feed)
+
+
+def check_package(feed):
     package, = feed.glob("*.nupkg")
     with ZipFile(package) as archive:
         metadata = ET.fromstring(archive.read(PACKAGE_ID + ".nuspec"))
@@ -50,16 +54,20 @@ def verify_package(feed):
         return metadata.findtext(".//{*}version")
 
 
-def consume(native):
+def consume(native, *, package=None, source=ROOT):
     # ソースを参照できない別ディレクトリで、今回の nupkg だけを選択できるようにする。
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         feed = root / "feed"
         feed.mkdir()
-        version = verify_package(feed)
-        shutil.copy(ROOT / "global.json", root)
+        if package is None:
+            version = verify_package(feed, source)
+        else:
+            shutil.copy(package, feed)
+            version = check_package(feed)
+        shutil.copy(source / "global.json", root)
         for path in [EXAMPLE, TREE, COMPOSITION, Path("tests/OrderExample")]:
-            shutil.copytree(ROOT / path, root / path, ignore=shutil.ignore_patterns("bin", "obj"))
+            shutil.copytree(source / path, root / path, ignore=shutil.ignore_patterns("bin", "obj"))
         (root / "NuGet.Config").write_text("""<configuration>
   <packageSources>
     <clear />
@@ -80,7 +88,7 @@ def consume(native):
                 "-p:PublishAot=true", "-o", "native", cwd=root)
             run(root / "native/OrderReview", cwd=root)
         else:
-            verify_sdk10(root, version, run)
+            verify_sdk10(root, version, run, source / "eng/sdk10")
             for project in (EXAMPLE, TREE, COMPOSITION):
                 run("dotnet", "build", project, *args, cwd=root)
             for target in ["net10.0", "net11.0"]:
@@ -88,7 +96,7 @@ def consume(native):
                     run("dotnet", project / "bin/Release" / target / (project.name + ".dll"), cwd=root)
                 run("dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll", "out", cwd=root)
                 for name in ["order.md", "order.html"]:
-                    if (root / "out" / name).read_text(encoding="utf-8") != (ROOT / EXAMPLE / name).read_text(encoding="utf-8"):
+                    if (root / "out" / name).read_text(encoding="utf-8") != (source / EXAMPLE / name).read_text(encoding="utf-8"):
                         raise RuntimeError(f"{target} の実行結果と {name} が一致しません。")
 
 

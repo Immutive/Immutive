@@ -2,7 +2,23 @@
 
 StructuralView は、.NET のデータから必要な項目を選び、値を取得・比較して、複数の言語や形式で表示するライブラリです。注文の例では、一度の比較で購入者向けの日本語の表と、配送担当者向けの英語の表を作ります。
 
-[注文の実行例](examples/OrderReview/Program.cs)　｜　[表示した表](examples/OrderReview/order.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/1)
+[注文の実行例](examples/OrderReview/Program.cs)　｜　[表示した表](examples/OrderReview/order.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/2)
+
+## プロジェクトに追加する
+
+[GitHub Releases](https://github.com/Immutive/StructuralView/releases) から、使う版の `.nupkg` を取得します。パッケージにはライブラリと C# 14 用のソース生成器が含まれます。
+
+.NET 10 以降のプロジェクトで、ファイルを展開せずにローカルの NuGet ソースに置きます。例えばプロジェクト直下に `packages` フォルダーを作り、プロジェクトの `NuGet.Config` の `<packageSources>` に次の 1 行を追加します。
+
+```xml
+<add key="StructuralView" value="./packages" />
+```
+
+次の例では 0.1.0 を使用します。プロジェクトのディレクトリで実行してください。
+
+```sh
+dotnet package add Immutive.StructuralView --version 0.1.0
+```
 
 利用側では `using Immutive.StructuralView;` を指定します。
 
