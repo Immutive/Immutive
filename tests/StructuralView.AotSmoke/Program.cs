@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
 using Immutive.StructuralView;
+using OrderFlow;
 
 if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");
 
 OrderArrays.SequenceExample.Check();
+OrderExample.Run(Cart.StructureView, Cart.StructureFields.Lines.Source);
 
 var source = AotReport.StructureView;
 var items = AotReport.StructureFields.Items;

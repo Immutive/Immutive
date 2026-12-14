@@ -32,6 +32,8 @@ var chosen = byId.Select(fields.Shipping, lines.ByKey(7).Get(fields.Lines.Price)
 
 要素の直下の項目をキーにすると、照合に使った値をその項目の取得にも使えます。計算したキーには、項目の代わりに `line => ...` のような関数を渡します。関数の中で参照した値は、個々の項目の読み取りと独立に取得されます。キーには同じ一覧内で重複しない、null 以外の値を使います。
 
+[割引と手数料のある注文の例](../tests/StructuralView.ViewKeys/OrderFlow.cs) では、明細 7 を ID で追い、その中の手数料を位置で選びます。計算した税額も含めて選択を保存し、生成と Reflection で同じ設定を使えます。
+
 ## 表記の違うコードを照合する
 
 [属性のない型](views.md#属性が一つもないモデルを使う)でも同じ方法を使えます。次の例の `Invoice` には明細一覧 `Lines` があり、`CodeLine` のコード `Code` が照合キーです。

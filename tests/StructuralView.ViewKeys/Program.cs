@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Immutive.StructuralView;
+using OrderFlow;
 
 var fields = Order.StructureFields;
 var generated = Order.StructureView;
@@ -26,6 +27,9 @@ CheckNestedAndUnrelated();
 CheckLegacy(generated, byId, after);
 CheckConcreteCollection();
 CheckOrigins();
+var orderSelection = OrderExample.Run(Cart.StructureView, Cart.StructureFields.Lines.Source);
+var cart = StructureView.From<Cart>("cart");
+OrderExample.Run(cart, cart.Repeat<CartLine>("Lines"), orderSelection);
 
 void Check(string route, StructureView<Order> source, StructureRepeat<Order, Line> rows, string json)
 {
