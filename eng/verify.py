@@ -14,6 +14,7 @@ SOLUTION = ROOT / "StructuralView.slnx"
 PROJECTS = [ROOT / p.attrib["Path"] for p in ET.parse(SOLUTION).iter("Project")]
 PACKAGE_ID = "Immutive.StructuralView"
 EXAMPLE = Path("examples/OrderReview")
+TREE = Path("examples/OrderTree")
 AOT_PROJECT = "StructuralView.AotSmoke"
 
 
@@ -54,7 +55,7 @@ def consume(native):
         feed.mkdir()
         version = verify_package(feed)
         shutil.copy(ROOT / "global.json", root)
-        for path in [EXAMPLE, Path("tests/OrderExample")]:
+        for path in [EXAMPLE, TREE, Path("tests/OrderExample")]:
             shutil.copytree(ROOT / path, root / path, ignore=shutil.ignore_patterns("bin", "obj"))
         (root / "NuGet.Config").write_text("""<configuration>
   <packageSources>
@@ -77,7 +78,9 @@ def consume(native):
             run(root / "native/OrderReview", cwd=root)
         else:
             run("dotnet", "build", EXAMPLE, *args, cwd=root)
+            run("dotnet", "build", TREE, *args, cwd=root)
             for target in ["net10.0", "net11.0"]:
+                run("dotnet", TREE / "bin/Release" / target / "OrderTree.dll", cwd=root)
                 run("dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll", "out", cwd=root)
                 for name in ["order.md", "order.html"]:
                     if (root / "out" / name).read_text(encoding="utf-8") != (ROOT / EXAMPLE / name).read_text(encoding="utf-8"):
@@ -89,9 +92,12 @@ def main():
     parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
     args = parser.parse_args()
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
-    example = (ROOT / EXAMPLE / "Program.cs").read_text(encoding="utf-8")
-    for document in ["README.md", "docs/display.md", "docs/selection.md"]:
+    guides = {"README.md": EXAMPLE, "docs/display.md": EXAMPLE, "docs/selection.md": EXAMPLE, "docs/tree.md": TREE}
+    for document, folder in guides.items():
+        example = (ROOT / folder / "Program.cs").read_text(encoding="utf-8")
         text = (ROOT / document).read_text(encoding="utf-8")
+        if folder == TREE and (ROOT / TREE / "order.txt").read_text(encoding="utf-8") not in text:
+            raise RuntimeError("ツリーの出力例とテストデータが一致しません。")
         for code in re.findall(r"```csharp\n(.*?)```", text, re.S):
             if code.strip() not in example:
                 raise RuntimeError(f"{document} のコードと注文例が一致しません。")

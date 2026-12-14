@@ -79,6 +79,6 @@ var html = comparison.RenderHtml(english);
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
 ```
 
-[項目選択と結果の使い分け](docs/selection.md)　｜　[表示設定と検索の例](docs/display.md)　｜　[検証手順](docs/verification.md)
+[Reflection と自作のツリー表示](docs/tree.md)　｜　[項目選択と結果の使い分け](docs/selection.md)　｜　[表示設定と検索の例](docs/display.md)　｜　[検証手順](docs/verification.md)
 
 > 入力は結果を使い終えるまで変更しないでください。取得した値と例外は同じ評価の中で共有されます。

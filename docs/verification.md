@@ -7,7 +7,7 @@ python3 eng/verify.py
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 ```
 
-最初のコマンドは警告をエラーとしてビルドし、各テスト用コンソールを起動します。生成コード、Reflection、実行時定義の値・経路・比較・書式を照合します。パッケージを一時ディレクトリで作り、ソースを参照できない利用側から [注文の例](../examples/OrderReview/Program.cs) を実行します。Markdown と HTML の出力をファイル単位で照合します。
+最初のコマンドは警告をエラーとしてビルドし、各テスト用コンソールを起動します。生成コード、Reflection、実行時定義の値・経路・比較・書式を照合します。パッケージを一時ディレクトリで作り、ソースを参照できない利用側から [注文の例](../examples/OrderReview/Program.cs) を実行します。Markdown と HTML の出力をファイル単位で照合します。[Reflection の例](tree.md) もパッケージから実行し、自作のツリー表示を生成版と照合します。
 
 二つ目のコマンドでは [性能とメモリ](../benchmarks/README.md) を調べます。時間計測は並行ビルドが終わってから実行してください。
 
