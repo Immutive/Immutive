@@ -26,7 +26,9 @@ public static class ValueEquality
     {
         var comparer = OrderedComparer(items);
         var hash = StartOrderedHash(items.Count, comparer);
-        foreach (var item in items) hash.Add(item, comparer);
+        // Passing an integer hash keeps null handling independent of the
+        // framework's HashCode.Add(value, comparer) implementation.
+        foreach (var item in items) hash.Add(item is null ? 0 : comparer.GetHashCode(item));
         return hash.ToHashCode();
     }
 
@@ -79,8 +81,8 @@ public static class ValueEquality
         }
         foreach (var (key, value) in items)
         {
-            hash.Add(key, items.KeyComparer);
-            hash.Add(value, items.ValueComparer);
+            hash.Add(key is null ? 0 : items.KeyComparer.GetHashCode(key));
+            hash.Add(value is null ? 0 : items.ValueComparer.GetHashCode(value));
         }
         return hash.ToHashCode();
     }

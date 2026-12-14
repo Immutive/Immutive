@@ -95,7 +95,7 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
         var comparer = ElementComparer;
         var builder = ValueEquality.StartOrderedHash(Count, comparer);
         for (var node = this; !node.IsEmpty; node = node.tail!)
-            builder.Add(node.item, comparer);
+            builder.Add(node.item is null ? 0 : comparer.GetHashCode(node.item));
         return hashCache.Store(builder.ToHashCode());
     }
 

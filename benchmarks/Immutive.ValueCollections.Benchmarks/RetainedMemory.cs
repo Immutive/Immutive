@@ -21,7 +21,9 @@ internal static class RetainedMemory
         string[] allowed = ["--storage", "--implementation", "--keep", "--size", "--updates", "--rounds"];
         if (options.Keys.Any(key => !allowed.Contains(key))) throw new ArgumentException("Unknown retained-memory option.");
         string Get(string key, string fallback) => options.GetValueOrDefault(key, fallback);
-        var storage = Enum.Parse<ValueDictionaryStorage>(Get("--storage", "PersistentHash"));
+        string storageName = Get("--storage", "PersistentHash");
+        bool ordered = storageName == "Ordered";
+        var storage = ordered ? default : Enum.Parse<ValueDictionaryStorage>(storageName);
         if (!Enum.IsDefined(storage)) throw new ArgumentException("Invalid storage.");
         string implementation = Get("--implementation", "Value");
         string keep = Get("--keep", "all");
@@ -36,14 +38,14 @@ internal static class RetainedMemory
 
         // Initialize code, comparer caches and native frozen layouts before taking
         // a baseline. No measurement from this warm-up is reported.
-        retained = CreateRoots(input, storage, value, all, updates);
+        retained = CreateRoots(input, storage, ordered, value, all, updates);
         retained = null;
         var samples = new Sample[rounds];
         for (int round = 0; round < rounds; round++)
         {
             long before = GC.GetTotalMemory(forceFullCollection: true);
             long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            retained = CreateRoots(input, storage, value, all, updates);
+            retained = CreateRoots(input, storage, ordered, value, all, updates);
             long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
             long liveDelta = GC.GetTotalMemory(forceFullCollection: true) - before;
             GC.KeepAlive(retained);
@@ -62,7 +64,7 @@ internal static class RetainedMemory
             processorCount = Environment.ProcessorCount,
             serverGC = GCSettings.IsServerGC,
             seed = Inputs.Seed,
-            storage = storage.ToString(), implementation, keep, n, updates, rounds,
+            storage = ordered ? "Ordered" : storage.ToString(), implementation, keep, n, updates, rounds,
             snapshotsRetained = all ? updates + 1 : 1,
             medianLiveManagedBytesDelta = sorted[sorted.Length / 2],
             minLiveManagedBytesDelta = sorted[0],
@@ -74,8 +76,9 @@ internal static class RetainedMemory
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static object[] CreateRoots(KeyValuePair<int, int>[] input, ValueDictionaryStorage storage,
-        bool useValue, bool keepAll, int updates)
+        bool ordered, bool useValue, bool keepAll, int updates)
     {
+        if (ordered) return CreateOrderedRoots(input, useValue, keepAll, updates);
         var roots = new object[keepAll ? updates + 1 : 1];
         if (useValue)
         {
@@ -94,6 +97,34 @@ internal static class RetainedMemory
             for (int i = 0; i < updates; i++)
             {
                 current = DictionaryWorkload.StandardSetItem(current, storage, input[i % input.Length].Key, -i - 1);
+                roots[keepAll ? i + 1 : 0] = current;
+            }
+        }
+        return roots;
+    }
+
+    private static object[] CreateOrderedRoots(KeyValuePair<int, int>[] input,
+        bool useValue, bool keepAll, int updates)
+    {
+        var roots = new object[keepAll ? updates + 1 : 1];
+        if (useValue)
+        {
+            var current = new ValueOrderedDictionary<int, int>(input);
+            roots[0] = current;
+            for (int i = 0; i < updates; i++)
+            {
+                current = current.SetItem(input[i % input.Length].Key, -i - 1);
+                roots[keepAll ? i + 1 : 0] = current;
+            }
+        }
+        else
+        {
+            var current = new OrderedDictionary<int, int>(input);
+            roots[0] = current;
+            for (int i = 0; i < updates; i++)
+            {
+                current = new OrderedDictionary<int, int>(current);
+                current[input[i % input.Length].Key] = -i - 1;
                 roots[keepAll ? i + 1 : 0] = current;
             }
         }

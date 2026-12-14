@@ -4,6 +4,46 @@ namespace Immutive.ValueCollections.Tests;
 public sealed class SequenceComparerTests
 {
     static readonly StringComparer Policy=StringComparer.OrdinalIgnoreCase;
+
+    private sealed class RejectNullHashComparer : IEqualityComparer<string?>
+    {
+        public bool Equals(string? left, string? right) => StringComparer.OrdinalIgnoreCase.Equals(left, right);
+        public int GetHashCode(string? value) => value is null
+            ? throw new ArgumentNullException(nameof(value))
+            : StringComparer.OrdinalIgnoreCase.GetHashCode(value);
+    }
+
+    [Fact]
+    public void Nullable_contents_hash_without_passing_null_to_the_comparer()
+    {
+        var comparer = new RejectNullHashComparer();
+        string?[] upper = [null, "A"];
+        string?[] lower = [null, "a"];
+        (IReadOnlyCollection<string?> Left, IReadOnlyCollection<string?> Right)[] sequences =
+        [
+            (new ValueArray<string?>(upper, comparer), new ValueList<string?>(lower, comparer)),
+            (new ValueStack<string?>(upper, comparer), new ValueStack<string?>(lower, comparer)),
+            (new ValueQueue<string?>(upper, comparer), new ValueQueue<string?>(lower, comparer)),
+            (new ValueDeque<string?>(upper, comparer), new ValueDeque<string?>(lower, comparer))
+        ];
+        foreach (var pair in sequences)
+        {
+            Assert.True(pair.Left.Equals(pair.Right));
+            Assert.True(pair.Right.Equals(pair.Left));
+            Assert.Equal(pair.Left.GetHashCode(), pair.Right.GetHashCode());
+            Assert.Equal(ValueEquality.OrderedHash(pair.Left), pair.Left.GetHashCode());
+        }
+
+        var ordered = new ValueOrderedDictionary<int, string?>([new(1, null), new(2, "A")], EqualityComparer<int>.Default, comparer);
+        var equalOrdered = new ValueOrderedDictionary<int, string?>([new(1, null), new(2, "a")], EqualityComparer<int>.Default, comparer);
+        Assert.True(ordered.Equals(equalOrdered));
+        Assert.Equal(ordered.GetHashCode(), equalOrdered.GetHashCode());
+        var priority = new ValuePriorityQueue<string?, int>([(null, 0), ("A", 1)], elementComparer: comparer);
+        var equalPriority = new ValuePriorityQueue<string?, int>([(null, 0), ("a", 1)], elementComparer: comparer);
+        Assert.True(priority.Equals(equalPriority));
+        Assert.Equal(priority.GetHashCode(), equalPriority.GetHashCode());
+    }
+
     [Fact]
     public void Array_list_and_builder_preserve_semantic_comparer()
     {

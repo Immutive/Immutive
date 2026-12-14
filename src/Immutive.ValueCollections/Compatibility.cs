@@ -14,12 +14,12 @@ internal static class Guard
 
     internal static void NotNegative(int value, string parameterName)
     {
-        if (value < 0) throw new ArgumentOutOfRangeException(parameterName);
+        if (value < 0) throw new ArgumentOutOfRangeException(parameterName, value, null);
     }
 
     internal static void NotGreaterThan(int value, int maximum, string parameterName)
     {
-        if (value > maximum) throw new ArgumentOutOfRangeException(parameterName);
+        if (value > maximum) throw new ArgumentOutOfRangeException(parameterName, value, null);
     }
 }
 

@@ -49,12 +49,12 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
 
     // Standard immutable contracts are implemented on the concrete type so the
     // same API can run on runtimes without default interface implementations.
-    IValueList<T> IValueList<T>.AddRange(IEnumerable<T> items) => AddRange(items);
-    IValueList<T> IValueList<T>.InsertRange(int index, IEnumerable<T> items) => InsertRange(index, items);
+    IValueList<T> IValueList<T>.AddRange(IEnumerable<T> items) => ValueCollectionExtensions.AddRange(this, items);
+    IValueList<T> IValueList<T>.InsertRange(int index, IEnumerable<T> items) => ValueCollectionExtensions.InsertRange(this, index, items);
     IValueList<T> IValueList<T>.Remove(T value, IEqualityComparer<T>? equalityComparer) => ImmutableListOperations.Remove(this, value, equalityComparer);
     IValueList<T> IValueList<T>.RemoveAll(Predicate<T> match) => ImmutableListOperations.RemoveAll(this, match);
     IValueList<T> IValueList<T>.RemoveRange(IEnumerable<T> items, IEqualityComparer<T>? equalityComparer) => ImmutableListOperations.RemoveRange(this, items, equalityComparer);
-    IValueList<T> IValueList<T>.RemoveRange(int index, int count) => RemoveRange(index, count);
+    IValueList<T> IValueList<T>.RemoveRange(int index, int count) => ValueCollectionExtensions.RemoveRange(this, index, count);
     IValueList<T> IValueList<T>.Replace(T oldValue, T newValue, IEqualityComparer<T>? equalityComparer) => ImmutableListOperations.Replace(this, oldValue, newValue, equalityComparer);
     int IImmutableList<T>.IndexOf(T item, int index, int count, IEqualityComparer<T>? equalityComparer)
         => ImmutableListOperations.IndexOf(this, item, index, count, equalityComparer);

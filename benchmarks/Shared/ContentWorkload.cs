@@ -10,7 +10,8 @@ public enum ContentKind
     HashSet,
     PersistentDictionary,
     HashDictionary,
-    Queue
+    Queue,
+    OrderedDictionary
 }
 
 public sealed class ContentWorkload
@@ -35,6 +36,7 @@ public sealed class ContentWorkload
         ContentKind.PersistentDictionary => new ValueDictionary<int, int>(Pairs),
         ContentKind.HashDictionary => new ValueHashDictionary<int, int>(Pairs),
         ContentKind.Queue => new ValueQueue<int>(Input),
+        ContentKind.OrderedDictionary => new ValueOrderedDictionary<int, int>(Pairs),
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
 
@@ -47,6 +49,7 @@ public sealed class ContentWorkload
         ContentKind.PersistentDictionary => Pairs.ToImmutableDictionary(),
         ContentKind.HashDictionary => new Dictionary<int, int>(Pairs),
         ContentKind.Queue => ImmutableQueue.CreateRange(Input),
+        ContentKind.OrderedDictionary => new OrderedDictionary<int, int>(Pairs),
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
 
@@ -61,6 +64,7 @@ public sealed class ContentWorkload
         ContentKind.PersistentDictionary or ContentKind.HashDictionary =>
             Inputs.DictionaryEqual((IReadOnlyDictionary<int, int>)left, (IReadOnlyDictionary<int, int>)right),
         ContentKind.Queue => ((ImmutableQueue<int>)left).SequenceEqual((ImmutableQueue<int>)right),
+        ContentKind.OrderedDictionary => ((OrderedDictionary<int, int>)left).SequenceEqual((OrderedDictionary<int, int>)right),
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
 }

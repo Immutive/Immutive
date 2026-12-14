@@ -44,4 +44,6 @@ standard = standard.Add(4);
 
 Microsoftの言語とTFMの対応方針では、対象TFMに対応するものより新しい言語バージョンの使用はサポート対象外です。本ライブラリは互換用ビルドで使う新しい構文を、自身のコンパイル・実行検証で確認します。任意の言語とTFMの組み合わせをMicrosoftがサポートするという意味ではありません。[C#の言語バージョン](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-versioning)を参照してください。
 
+C# 14と旧ターゲット、`System.Memory`を併用する場合、配列を変更しないLINQの反転には`Enumerable.Reverse(array)`を明示してください。`array.Reverse()`は配列を直接反転し、`void`を返すSpanの操作に解決される場合があります。Microsoftの[オーバーロード解決の変更](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/breaking-changes/compiler%20breaking%20changes%20-%20dotnet%2010#enumerablereverse)を参照してください。
+
 参考: [Roslynホストの対応表](https://learn.microsoft.com/en-us/visualstudio/extensibility/roslyn-version-support)、[.NET Standardの互換性](https://learn.microsoft.com/en-us/dotnet/standard/net-standard)、[Microsoftのランタイムサポート期間](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)。

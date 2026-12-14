@@ -349,7 +349,11 @@ public sealed class ValuePriorityQueue<TElement,TPriority> : IValuePriorityQueue
         hash.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(OrderingComparer));
         hash.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(PriorityComparer));
         hash.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(ElementComparer));
-        foreach(var (element,priority) in this){hash.Add(element,ElementComparer);hash.Add(priority,PriorityComparer);}
+        foreach(var (element,priority) in this)
+        {
+            hash.Add(element is null ? 0 : ElementComparer.GetHashCode(element));
+            hash.Add(priority is null ? 0 : PriorityComparer.GetHashCode(priority));
+        }
         return hashCache.Store(hash.ToHashCode());
     }
     /// <summary>Tests value equality, including null.</summary>

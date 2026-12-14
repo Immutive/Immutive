@@ -44,4 +44,6 @@ Library development uses the SDK in `global.json` and nullable analysis. Newer C
 
 Microsoft documents language/TFM pairings separately: using a newer language version than the one associated with a target TFM is unsupported by that policy. This library's use of newer syntax for its portable build is validated by its own compilation and runtime checks; it is not a claim that Microsoft supports every such language/TFM combination. See [C# language versioning](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-versioning).
 
+When using C# 14 with an older target and `System.Memory`, call `Enumerable.Reverse(array)` explicitly for a non-mutating LINQ reversal. `array.Reverse()` can bind to the in-place span operation, which returns `void`. See Microsoft's [documented overload-resolution change](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/breaking-changes/compiler%20breaking%20changes%20-%20dotnet%2010#enumerablereverse).
+
 Reference: [Roslyn host versions](https://learn.microsoft.com/en-us/visualstudio/extensibility/roslyn-version-support), [.NET Standard compatibility](https://learn.microsoft.com/en-us/dotnet/standard/net-standard), and [Microsoft runtime support lifecycle](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).

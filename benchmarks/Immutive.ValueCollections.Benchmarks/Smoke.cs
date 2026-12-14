@@ -75,6 +75,31 @@ internal static class Smoke
             cases++;
         }
 
+        var ordered = new OrderedDictionaryWorkload();
+        Check(ordered.Standard.SequenceEqual(ordered.Value), "Ordered/construct");
+        Check(ordered.Standard.SequenceEqual(ordered.ValueBuilderConstruct()), "Ordered/builder construct");
+        Check(Inputs.SumLookups(ordered.Standard, ordered.Probes) == Inputs.SumLookups(ordered.Value, ordered.Probes), "Ordered/lookup");
+        Check(ordered.StandardIndex() == ordered.ValueIndex(), "Ordered/index");
+        Check(ordered.StandardEnumerate() == ordered.ValueEnumerate(), "Ordered/enumeration");
+        Check(ordered.StandardReplace().SequenceEqual(ordered.ValueReplace()), "Ordered/replace");
+        Check(ordered.ValueReplace()[ordered.Edits[0].Key] == ordered.Edits[0].Value, "Ordered/changed value");
+        var inserted = ordered.ValueInsert();
+        Check(ordered.StandardInsert().SequenceEqual(inserted) && inserted.Count == OrderedDictionaryWorkload.Count + 1 &&
+            inserted.GetAt(OrderedDictionaryWorkload.Count / 2).Key == Inputs.Key(OrderedDictionaryWorkload.Count), "Ordered/insert");
+        var removed = ordered.ValueRemove();
+        Check(ordered.StandardRemove().SequenceEqual(removed) && removed.Count == OrderedDictionaryWorkload.Count - 1 &&
+            !removed.ContainsKey(ordered.Value.GetAt(OrderedDictionaryWorkload.Count / 2).Key), "Ordered/remove");
+        var orderedExpected = ordered.StandardBatch();
+        Check(orderedExpected.SequenceEqual(ordered.ValueRepeated()), "Ordered/repeated edit");
+        Check(orderedExpected.SequenceEqual(ordered.ValueBatch()), "Ordered/builder edit");
+        Check(ordered.Standard.SequenceEqual(ordered.Input) && ordered.Value.SequenceEqual(ordered.Input), "Ordered/source preserved");
+        var orderedBuilder = new ValueOrderedDictionaryBuilder<int, int>(ordered.Value);
+        var orderedPrevious = orderedBuilder.Build();
+        foreach (var pair in ordered.Edits) orderedBuilder[pair.Key] = pair.Value;
+        Check(orderedExpected.SequenceEqual(orderedBuilder.Build()), "Ordered/reuse builder");
+        Check(orderedPrevious.SequenceEqual(ordered.Input), "Ordered/previous snapshot preserved");
+        cases++;
+
         var specialized = new SpecializedWorkload();
         Check(specialized.DequeBatch().Equals(specialized.DequeRepeated()), "Deque/builder edit");
         Check(specialized.MultiMapConstruct().Equals(specialized.MultiMapBuilderConstruct()), "MultiMap/builder construct");

@@ -28,6 +28,7 @@ PROFILES = {
     "equality": ["*EqualityBenchmarks*"],
     "first-use": ["*FirstUseBenchmarks*"],
     "specialized": ["*StackQueueBenchmarks*", "*Specialized*Benchmarks*"],
+    "ordered": ["*Ordered*Benchmarks*"],
     "all": ["*"],
 }
 
@@ -92,13 +93,14 @@ def measure(args):
     run(command, OUT / f"measure-{args.profile}.log")
 
 
-def retained():
+def retained(profile):
     build(QUICK, "retention")
     destination = OUT / "retained"
     destination.mkdir(parents=True, exist_ok=True)
     results = []
     # Fresh process per implementation/store/root policy; five samples per case.
-    for storage in ("PersistentHash", "Hash", "Frozen"):
+    stores = ("Ordered",) if profile == "ordered" else ("PersistentHash", "Hash", "Frozen")
+    for storage in stores:
         for implementation in ("Standard", "Value"):
             for keep in ("latest", "all"):
                 command = [DOTNET, assembly(QUICK), "--retained", "--storage", storage,
@@ -124,7 +126,7 @@ def main():
     elif args.mode == "measure":
         measure(args)
     else:
-        retained()
+        retained(args.profile)
 
 
 if __name__ == "__main__":

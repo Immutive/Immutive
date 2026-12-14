@@ -133,8 +133,11 @@ public sealed class OrderedStorageRegressionTests
         string original = new('A', 1);
         var builder = new ValueOrderedDictionaryBuilder<string, int>([new(original, 1), new("b", 2)], StringComparer.OrdinalIgnoreCase);
         var before = builder.Build();
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Insert(-1, "c", 3));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Insert(3, "c", 3));
+        var negativeIndex = Assert.Throws<ArgumentOutOfRangeException>("index", () => builder.Insert(-1, "c", 3));
+        Assert.Equal(-1, negativeIndex.ActualValue);
+        int invalidIndex = builder.Count + 1;
+        var pastEnd = Assert.Throws<ArgumentOutOfRangeException>("index", () => builder.Insert(invalidIndex, "c", 3));
+        Assert.Equal(invalidIndex, pastEnd.ActualValue);
         Assert.Throws<ArgumentNullException>(() => builder.Insert(0, null!, 3));
         Assert.Throws<ArgumentException>(() => builder.Insert(1, "a", 99));
         Assert.Equal(before.ToArray(), builder.ToArray());

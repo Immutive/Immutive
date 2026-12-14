@@ -2,17 +2,16 @@ using BenchmarkDotNet.Attributes;
 
 namespace Immutive.ValueCollections.Benchmarks;
 
-[MemoryDiagnoser]
-public class EqualityBenchmarks
+public abstract class EqualityBenchmark
 {
-    [ParamsAllValues] public ContentKind Kind { get; set; }
+    protected abstract ContentKind WorkloadKind { get; }
     private ContentWorkload workload = null!;
     private object standardA = null!, standardB = null!, valueA = null!, valueB = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        workload = new(Kind);
+        workload = new(WorkloadKind);
         standardA = workload.CreateStandard();
         standardB = workload.CreateStandard();
         valueA = workload.CreateValue();
@@ -26,22 +25,29 @@ public class EqualityBenchmarks
     [Benchmark] public bool ValueEquals() => valueA.Equals(valueB);
 }
 
+[MemoryDiagnoser]
+public class EqualityBenchmarks : EqualityBenchmark
+{
+    [Params(ContentKind.Array, ContentKind.PersistentList, ContentKind.PersistentSet, ContentKind.HashSet,
+        ContentKind.PersistentDictionary, ContentKind.HashDictionary, ContentKind.Queue)]
+    public ContentKind Kind { get; set; }
+    protected override ContentKind WorkloadKind => Kind;
+}
+
 // No baseline ratio joins these four distinct cache-state experiments. The
 // first-use targets receive fresh, independent snapshots before EVERY iteration;
 // construction is outside the timed region. Results are normalized per snapshot.
-[MemoryDiagnoser]
-public class FirstUseBenchmarks
+public abstract class FirstUseBenchmark
 {
     public const int BatchSize = 256;
-    [Params(ContentKind.Array, ContentKind.PersistentDictionary, ContentKind.HashDictionary, ContentKind.Queue)]
-    public ContentKind Kind { get; set; }
+    protected abstract ContentKind WorkloadKind { get; }
     private ContentWorkload workload = null!;
     private object[] cachedA = null!, cachedB = null!, freshA = null!, freshB = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        workload = new(Kind);
+        workload = new(WorkloadKind);
         cachedA = CreateBatch();
         cachedB = CreateBatch();
         for (int i = 0; i < BatchSize; i++)
@@ -99,4 +105,12 @@ public class FirstUseBenchmarks
         for (int i = 0; i < BatchSize; i++) hash = unchecked(hash + cachedA[i].GetHashCode());
         return hash;
     }
+}
+
+[MemoryDiagnoser]
+public class FirstUseBenchmarks : FirstUseBenchmark
+{
+    [Params(ContentKind.Array, ContentKind.PersistentDictionary, ContentKind.HashDictionary, ContentKind.Queue)]
+    public ContentKind Kind { get; set; }
+    protected override ContentKind WorkloadKind => Kind;
 }

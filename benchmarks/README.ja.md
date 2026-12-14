@@ -18,6 +18,10 @@ python3 benchmarks/run.py measure --profile core --job short
 # 保持メモリの推定。12 条件を個別プロセスで測定
 python3 benchmarks/run.py retained
 
+# OrderedDictionary のみ。BDN 24 ケースと保持メモリ 4 条件
+python3 benchmarks/run.py measure --profile ordered --job short
+python3 benchmarks/run.py retained --profile ordered
+
 # 対象を絞り、BDN の既定の自動調整で測定
 python3 benchmarks/run.py measure --profile construction --job default
 ```
@@ -30,7 +34,7 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 
 `smoke` は標準側と Value 側の結果、更新対象が実際に変更されること、元の内容と過去の Builder スナップショットが保持されることを検証します。処理時間は測定しません。BDN の `Dry` は生成プロジェクトのビルドと子プロセス実行を確認するためのもので、**Dry の時間・割り当て量は性能の根拠に使いません**。BDN の検証・子プロセスのビルド・実行が失敗した場合や、測定結果がない場合はコマンドが失敗します。
 
-`Benchmarks` ワークフローは、関連するソースやベンチマークが変わる PR で smoke、`core` の ShortRun、保持メモリ測定を実行します。手動実行では対象と ShortRun／既定の自動調整を選択できます。通常の正しさの CI は別のワークフローです。共有 GitHub ランナーの ShortRun は観測値として扱い、誤差と警告を確認します。重要な比較は他の処理の少ないマシンで再測定してください。
+`Benchmarks` ワークフローは、関連するソースやベンチマークが変わる PR で smoke、1 つのプロファイルの ShortRun、保持メモリ測定を実行します。Ordered の格納実装、共通 Builder、Ordered 用 workload の変更では `ordered`、それ以外では `core` を選びます。全 PR で両方のマトリクスを実行しません。手動実行では対象と ShortRun／既定の自動調整を選択できます。通常の正しさの CI は別のワークフローです。共有 GitHub ランナーの ShortRun は観測値として扱い、誤差と警告を確認します。重要な比較は他の処理の少ないマシンで再測定してください。
 
 ## 測定の対象
 
@@ -43,6 +47,7 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 | `equality` | 独立に構築した同じ内容 4,096 件。標準の構造的な比較処理と Value の反復等価比較 |
 | `first-use` | 値等価性の初回／反復比較、インスタンスの初回／キャッシュ済みハッシュ。初回測定の各反復前に新しいスナップショットを準備 |
 | `specialized` | 標準の不変 Stack・Queue との比較。Deque・MultiMap・PriorityQueue は Builder と単一更新反復を比較 |
+| `ordered` | 4,096 件に固定した OrderedDictionary。構築、検索成功／失敗の混合、位置参照、置換、中央への挿入・削除、16 件の Builder 更新、具体型の列挙、等価性、初回／キャッシュ済みハッシュ |
 
 共通の構築・検索・単一更新は `N=32,4096` を使います。Builder、等価性、列挙、特殊コレクションは 4,096 件に固定します。ローカルで明示的に選べる `all` は実行ケースが大きく増えるため、通常の CI マトリクスには含めません。
 
@@ -61,22 +66,23 @@ dotnet run --project benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Rel
 | 永続ハッシュ / Hash / Sorted / Frozen Set | `ImmutableHashSet<int>` / `HashSet<int>` / `ImmutableSortedSet<int>` / `FrozenSet<int>` |
 | 永続ハッシュ / Hash / Sorted / SortedArray / Frozen Dictionary | `ImmutableDictionary<int,int>` / `Dictionary<int,int>` / `ImmutableSortedDictionary<int,int>` / `SortedList<int,int>` / `FrozenDictionary<int,int>` |
 | Stack / Queue | `ImmutableStack<int>` / `ImmutableQueue<int>` |
+| 挿入順序付き Dictionary | `OrderedDictionary<int,int>`。スナップショット更新ごとに専有コピーを作成 |
 
 可変 BCL の更新では、元の内容をコピーして編集し、専有した結果を返します。元の内容をその場で変更する処理を、不変更新と同じ条件として比較しません。不変 BCL はネイティブ Builder、Frozen は再構築を使います。可変 BCL の結果はハーネス内の専有で保護され、Value API は構造の不変性と比較方針を提供します。標準側の一括更新では Builder が外へ出ないためバッファをそのまま渡せますが、Value の `Build()` は Builder を再利用しても過去の結果を保護する必要があります。この API の差も、構築時間・割り当て量の解釈に含めます。
 
 入力は事前に用意した配列で、重複のない `int` キーと既定の比較方針を使います。Dictionary・Set のキーは奇数乗算で生成して seed 42 でシャッフルします。再現可能な 1 つの分布であり、ハッシュ衝突のストレス試験ではありません。検索は 1 呼び出しで 64 回、成功率 50% とし、BDN の結果は検索 1 回当たりに換算します。Array・List も 64 回のインデックス参照をまとめます。一括更新は Builder 作成と Build を含む **16 件の更新全体**の時間です。置換後の値は元と必ず異なり、Set への追加値は未登録です。
 
-Array の構築・単一更新・Builder 一括更新は `ImmutableArray<int>` を構造体のまま返し、余分な boxing を加えません。Dictionary・Set の検索と Dictionary の列挙は両側で共通の読み取り専用インターフェースを使います。検索時間にはループと呼び出しのコストも含まれ、具体型から直接呼ぶ 1 回のレイテンシとは限りません。
+Array の構築・単一更新・Builder 一括更新は `ImmutableArray<int>` を構造体のまま返し、余分な boxing を加えません。Dictionary・Set の検索と順序なし Dictionary の列挙は両側で共通の読み取り専用インターフェースを使います。Ordered の列挙は各具体型の構造体列挙子を使います。Ordered の位置参照は 64 回をまとめ、結果を参照 1 回当たりに換算します。検索時間にはループと呼び出しのコストも含まれ、具体型から直接呼ぶ 1 回のレイテンシとは限りません。
 
-BCL の参照同一性やオブジェクト識別用ハッシュは、値等価性の比較対象にしません。標準側は Array に `Span.SequenceEqual`、List・Queue に順序付き列挙比較、Set に集合等価比較、Dictionary に件数・検索・値比較のループを使います。既定の `int` 比較方針では内容の判定結果は一致しますが、Value API は比較方針のドメインも確認します。特殊 PriorityQueue は同一優先度で FIFO を保つため、可変二分ヒープの `PriorityQueue` を同じ更新条件の基準にはしません。特殊コレクションは同じ Value 型の構築・更新経路を比較します。OrderedDictionary、文字列キー、独自 Comparer、衝突が集中する入力、任意に分岐する版の履歴には、用途に合わせた測定の追加が必要です。
+BCL の参照同一性やオブジェクト識別用ハッシュは、値等価性の比較対象にしません。標準側は Array に `Span.SequenceEqual`、List・Queue・OrderedDictionary に順序付き列挙比較、Set に集合等価比較、順序なし Dictionary に件数・検索・値比較のループを使います。既定の `int` 比較方針では内容の判定結果は一致しますが、Value API は比較方針のドメインも確認します。特殊 PriorityQueue は同一優先度で FIFO を保つため、可変二分ヒープの `PriorityQueue` を同じ更新条件の基準にはしません。特殊コレクションは同じ Value 型の構築・更新経路を比較します。文字列キー、独自 Comparer、衝突が集中する入力、任意に分岐する版の履歴には、用途に合わせた測定の追加が必要です。
 
 ## 初回処理とメモリ
 
-`FirstUseBenchmarks` は初回測定の各反復前に、4,096 件の独立したスナップショットを 256 個用意します。初回等価比較には独立した等しい相手も作ります。準備時にこれらの等価比較・ハッシュを呼びません。反復側は同数のスナップショットを用意し、全体準備で比較・ハッシュを済ませます。結果はコレクション 1 個当たりに換算します。初回ハッシュは実際のインスタンスの `GetHashCode()` を呼び、既に参照したインスタンスの非キャッシュヘルパーで代用しません。
+`FirstUseBenchmarks` と `OrderedFirstUseBenchmarks` は共通の準備処理を使い、初回測定の各反復前に 4,096 件の独立したスナップショットを 256 個用意します。初回等価比較には独立した等しい相手も作ります。準備時にこれらの等価比較・ハッシュを呼びません。反復側は同数のスナップショットを用意し、全体準備で比較・ハッシュを済ませます。結果はコレクション 1 個当たりに換算します。初回ハッシュは実際のインスタンスの `GetHashCode()` を呼び、既に参照したインスタンスの非キャッシュヘルパーで代用しません。
 
 IterationSetup は反復ごとの呼び出しを 1 回にします。256 個をまとめて測ることでタイマーの影響を減らしますが、高速なケースでは反復時間が短くなります。BDN の最小反復時間・誤差の警告を確認し、必要なら対象を絞ってバッチ数を増やしてください。この診断用の測定で微小差を順位付けしません。「初回」はコレクションの等価比較・ハッシュ・列挙のキャッシュに関する状態であり、CPU キャッシュやプロセス起動のコールドスタートではありません。準備時の割り当ては測定外ですが、Queue の初回列挙による反転キャッシュは測定内で割り当てられます。
 
-BDN の `MemoryDiagnoser` は測定操作のマネージドメモリ割り当て量と GC の動作を示します。到達可能な過去の全スナップショットの保持量は示しません。保持メモリの別コマンドは、最新 1 版、または初期版と 64 回の更新結果を保持し、件数を 4,096 に固定します。永続ハッシュ・コピー型 Hash・Frozen の標準／Value 実装を比較します。12 条件を個別プロセスで起動し、ウォームアップ後に各 5 サンプルを取得します。
+BDN の `MemoryDiagnoser` は測定操作のマネージドメモリ割り当て量と GC の動作を示します。到達可能な過去の全スナップショットの保持量は示しません。保持メモリの別コマンドは、最新 1 版、または初期版と 64 回の更新結果を保持し、件数を 4,096 に固定します。既定は永続ハッシュ・コピー型 Hash・Frozen の標準／Value 実装を 12 条件で比較します。`retained --profile ordered` は Ordered の標準／Value、最新のみ／全版保持の 4 条件だけを実行します。各条件を個別プロセスで起動し、ウォームアップ後に 5 サンプルを取得します。
 
 保持対象を static フィールドから参照したまま `GC.GetTotalMemory(true)` の差分を取り、構築・更新中の当該スレッドの総割り当て量も記録します。入力は基準値取得より前に作ります。保持量の推定にはコレクションの格納領域とルート参照配列を含み、ネイティブ／JIT メモリ、断片化、入力自身の領域は含みません。ピークメモリでもありません。負の差分やばらつきも生データに残し、小さな単一の差分を正確なオブジェクトサイズとして扱いません。
 
