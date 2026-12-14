@@ -1,0 +1,115 @@
+"""実行形式のテストを明示的に起動し、別の作業場所で実パッケージを検証する。"""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import re
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOLUTION = ROOT / "StructuralView.slnx"
+PROJECTS = [ROOT / p.attrib["Path"] for p in ET.parse(SOLUTION).iter("Project")]
+PACKAGE_ID = "Immutive.StructuralView"
+EXAMPLE = Path("examples/OrderReview")
+AOT_PROJECT = "StructuralView.AotSmoke"
+
+
+def run(*command, cwd=ROOT):
+    print("$", *command, flush=True)
+    subprocess.run(command, check=True, cwd=cwd)
+
+
+def contracts():
+    for project in PROJECTS:
+        if project.parent.parent.name != "tests" or project.stem == AOT_PROJECT:
+            continue
+        metadata = ET.parse(project)
+        frameworks = metadata.findtext(".//TargetFrameworks") or metadata.findtext(".//TargetFramework")
+        for target in frameworks.split(";"):
+            args = ["README.md"] if project.stem == "OrderExample" else []
+            run("dotnet", project.parent / "bin/Release" / target / (project.stem + ".dll"), *args)
+
+
+def verify_package(feed):
+    run("dotnet", "pack", "src/StructuralView", "-c", "Release", "--no-build",
+        "-warnaserror", "-o", feed)
+    package, = feed.glob("*.nupkg")
+    with ZipFile(package) as archive:
+        metadata = ET.fromstring(archive.read(PACKAGE_ID + ".nuspec"))
+        if metadata.findall(".//{*}dependency"):
+            raise RuntimeError("実行時依存パッケージを検出しました。")
+        for name in ["lib/net10.0/StructuralView.dll", "analyzers/dotnet/cs/StructuralView.Generator.dll"]:
+            archive.getinfo(name)
+        return metadata.findtext(".//{*}version")
+
+
+def consume(native):
+    # ソースを参照できない別ディレクトリで、今回の nupkg だけを選択できるようにする。
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        feed = root / "feed"
+        feed.mkdir()
+        version = verify_package(feed)
+        shutil.copy(ROOT / "global.json", root)
+        for path in [EXAMPLE, Path("tests/OrderExample")]:
+            shutil.copytree(ROOT / path, root / path, ignore=shutil.ignore_patterns("bin", "obj"))
+        (root / "NuGet.Config").write_text("""<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="feed" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local"><package pattern="Immutive.StructuralView" /></packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="Microsoft.*" /><package pattern="runtime.*" /><package pattern="System.*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>""", encoding="utf-8")
+        args = ["-c", "Release", "-warnaserror", "-p:ConsumerVersion=" + version,
+                "-p:RestorePackagesPath=" + str(root / "packages")]
+        if native:
+            run("dotnet", "publish", EXAMPLE, *args, "-r", "linux-x64", "-f", "net10.0",
+                "-p:PublishAot=true", "-o", "native", cwd=root)
+            run(root / "native/OrderReview", cwd=root)
+        else:
+            run("dotnet", "build", EXAMPLE, *args, cwd=root)
+            for target in ["net10.0", "net11.0"]:
+                run("dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll", "out", cwd=root)
+                for name in ["order.md", "order.html"]:
+                    if (root / "out" / name).read_text(encoding="utf-8") != (ROOT / EXAMPLE / name).read_text(encoding="utf-8"):
+                        raise RuntimeError(f"{target} の実行結果と {name} が一致しません。")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
+    args = parser.parse_args()
+    os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
+    example = (ROOT / EXAMPLE / "Program.cs").read_text(encoding="utf-8")
+    for document in ["README.md", "docs/display.md"]:
+        text = (ROOT / document).read_text(encoding="utf-8")
+        for code in re.findall(r"```csharp\n(.*?)```", text, re.S):
+            if code.strip() not in example:
+                raise RuntimeError(f"{document} のコードと注文例が一致しません。")
+    if (ROOT / EXAMPLE / "order.md").read_text(encoding="utf-8") not in (ROOT / "README.md").read_text(encoding="utf-8"):
+        raise RuntimeError("README の変更表が注文例と一致しません。")
+    if set(PROJECTS) != {p for d in ("src", "tests", "examples", "benchmarks")
+                         for p in (ROOT / d).glob("*/*.csproj")}:
+        raise RuntimeError("プロジェクト一覧とソリューションが一致しません。")
+    run("dotnet", "build", "src/StructuralView" if args.aot else SOLUTION,
+        "-c", "Release", "-warnaserror", "-m:2")
+    if args.aot:
+        run("dotnet", "publish", "tests/" + AOT_PROJECT, "-c", "Release", "-r", "linux-x64",
+            "-warnaserror", "-m:1", "-o", "artifacts/aot")
+        run(ROOT / "artifacts/aot" / AOT_PROJECT)
+    else:
+        contracts()
+    consume(args.aot)
+
+
+if __name__ == "__main__":
+    main()

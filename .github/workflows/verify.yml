@@ -7,13 +7,22 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  order-example:
+  verify:
+    name: ${{ matrix.suite }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { os: ubuntu-latest, suite: contracts }
+          - { os: windows-latest, suite: contracts }
+          - { os: ubuntu-latest, suite: native-aot }
+          - { os: ubuntu-latest, suite: performance }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,6 +32,12 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
-      - run: dotnet build tests/OrderExample -c Release -warnaserror
-      - run: dotnet run --project tests/OrderExample -c Release --no-build -f net10.0 -- README.md
-      - run: dotnet run --project tests/OrderExample -c Release --no-build -f net11.0 -- README.md
+      - name: Check examples, contracts and package
+        if: matrix.suite == 'contracts'
+        run: python eng/verify.py
+      - name: Run Native AOT with project and package references
+        if: matrix.suite == 'native-aot'
+        run: python eng/verify.py --aot
+      - name: Verify results, allocations and relative timings
+        if: matrix.suite == 'performance'
+        run: dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify

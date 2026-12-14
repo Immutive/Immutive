@@ -1,6 +1,8 @@
 # StructuralView
 
-StructuralView は、型付きのデータから必要な項目を選び、同じ見方で値を取得・比較して、結果を複数の言語で表示するための .NET ライブラリです。現在開発中です。
+.NET の注文データから、確認したい項目だけを読み、二つの注文の違いを調べます。比較結果をそのまま使って、購入者には日本語、配送担当者には英語で表示できます。
+
+[注文の実行例](examples/OrderReview/Program.cs)　｜　[表示した表](examples/OrderReview/order.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/1)
 
 ## 注文のどこが変わったか
 
@@ -12,7 +14,50 @@ StructuralView は、型付きのデータから必要な項目を選び、同�
 | 明細 7 の単価 | 100 | 50 | 変更 |
 | 明細 7 の小計 | 100 × 1 | 50 × 2 | どちらも 100 |
 
-## 送料を相手の言語で表示する
+### 比較する項目を決める
+
+[注文モデル](tests/OrderExample/Order.cs) では、`Order` に `[GenerateStructureView("orders")]` を、各明細の `Id` に `[StructureKey]` を指定しています。生成された `OrderStructure` から項目を選びます。明細 7 はキーが 7 の明細です。
+
+```csharp
+var view = OrderStructure.View;
+var shipping = OrderStructure.Fields.Shipping;
+var line = OrderStructure.Fields.Lines.ByKey(7);
+var fields = OrderStructure.Children.Lines.Fields;
+var selected = view.Select(
+    shipping.Get(OrderStructure.Children.Shipping.Fields.Cost),
+    line.Get(fields.UnitPrice),
+    line.Get(fields.Subtotal));
+
+var values = selected.Read(after).Values;
+var comparison = selected.Compare(before, after);
+```
+
+- `Read` は注文を一つ読み、`Values` は指定順に送料、単価、小計を返します。`Root` からは同じ結果をツリーとしてたどれます。
+- `Compare` で得た `Changes` には、明細 7 の単価と送料の変更が含まれます。左右の値も一緒に使うときは `comparison.After.Values` などで取得済みの結果を再利用します。
+- `ByKey(7)` を `All()` に変えると全明細が対象になります。位置で照合する一覧では `ByIndex(0)` が先頭です。
+
+## 同じ変更を日本語と英語で表示する
+
+```csharp
+var ja = CultureInfo.GetCultureInfo("ja-JP");
+var en = CultureInfo.GetCultureInfo("en-US");
+var japanese = new StructureStyle { UICulture = ja, Culture = ja, PathSeparator = "・" };
+var english = new StructureStyle { UICulture = en, Culture = en };
+var markdown = comparison.RenderMarkdown(japanese);
+var html = comparison.RenderHtml(english);
+```
+
+| 項目 | 変更前 | 変更後 | 差分 |
+| --- | --- | --- | --- |
+| 明細 | *グループ* | *グループ* | 変更なし |
+| 明細・7 | *グループ* | *グループ* | 変更なし |
+| 明細・7・単価 | 100 | 50 | 変更 |
+| 配送 | *グループ* | *グループ* | 変更なし |
+| 配送・送料 | 1,200.00 | 1,500.50 | 変更 |
+
+グループの「変更なし」は、そのグループ自体に追加・削除や並べ替えがなかったことを表します。子の値の変更は子の行で確認できます。[英語の HTML 断片](examples/OrderReview/order.html) も同じ結果から作っています。
+
+### 表示言語と数値書式を別々に選ぶ
 
 [注文モデル](tests/OrderExample/Order.cs) では、.NET 標準の `Display` で親項目と子項目のリソース名を指定し、`DisplayFormat` で送料を小数点以下 2 桁にそろえます。
 
@@ -24,12 +69,14 @@ StructuralView は、型付きのデータから必要な項目を選び、同�
 
 1 行目と 3 行目は、表示言語を日本語にしたまま、数値の桁区切りと小数点だけを切り替えた例です。
 
-### 実行方法
+## 手元で動かす
 
-.NET 11 SDK を使い、リポジトリのルートで実行します。
+.NET 10 と 11 の SDK を用意して、リポジトリのルートで実行します。出力先のディレクトリを指定すると、Markdown と HTML を保存します。
 
 ```sh
-dotnet run --project tests/OrderExample -c Release -f net11.0 -- README.md
+dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
 ```
 
-この例は入力と期待値を確認するためのものです。標準属性から上の送料の表を作り、README と照合します。ライブラリ本体の実装状況は [v0.1](https://github.com/Immutive/StructuralView/milestone/1) で確認できます。
+[表示設定と検索の例](docs/display.md)　｜　[検証手順](docs/verification.md)
+
+> 入力は結果を使い終えるまで変更しないでください。取得した値と例外は同じ評価の中で共有されます。

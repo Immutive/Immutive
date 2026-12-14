@@ -8,3 +8,6 @@ TestResults/
 *.suo
 *.nupkg
 *.snupkg
+
+__pycache__/
+*.pyc
