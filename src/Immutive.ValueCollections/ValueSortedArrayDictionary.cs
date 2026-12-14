@@ -21,6 +21,7 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueDictionary<
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueSortedArrayDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items) : this(items, Sorting<TKey>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>The ordering comparer must not be null. Omitted or null key/value comparers use their default equality comparers; source policies are not inherited.</remarks>
     public ValueSortedArrayDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items, IComparer<TKey> orderingComparer, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);

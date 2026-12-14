@@ -25,6 +25,12 @@ jobs:
           global-json-file: global.json
       - name: Verify source, tests, documentation, and package consumer
         run: python3 eng/validate.py
+      - name: Publish measured coverage and uncovered areas
+        if: always()
+        run: |
+          if [ -f artifacts/coverage-summary.md ]; then
+            cat artifacts/coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep verification results and development package
         uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -33,6 +39,8 @@ jobs:
           retention-days: 7
           path: |
             artifacts/verification.json
+            artifacts/coverage-summary.json
+            artifacts/coverage-summary.md
             artifacts/test-results/**
             artifacts/*.nupkg
           if-no-files-found: warn

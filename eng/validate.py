@@ -17,6 +17,8 @@ from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 import zipfile
 
+from coverage_summary import compare_baseline, configuration as coverage_configuration, display, read_report, write_summary
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ID = "Immutive.ValueCollections"
@@ -248,25 +250,49 @@ def check_consumer(version: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="Run static repository and documentation checks only.")
+    mode.add_argument("--check", action="store_true", help="Run repository and Python harness checks without invoking .NET.")
     mode.add_argument("--package-only", action="store_true", help="Check an already built package and its isolated consumer.")
     parser.add_argument("--nuget-config", type=Path, help="Explicit restore configuration for the repository and API compatibility tool.")
     parser.add_argument("--baseline", type=Path, help="Previously released package for an explicit API comparison; never compares a package with itself.")
+    parser.add_argument("--coverage-baseline", type=Path, help="Previous measured coverage-summary.json for separate runtime/analyzer line and branch regression gates.")
     args = parser.parse_args()
     config = args.nuget_config.resolve() if args.nuget_config else None
     baseline = args.baseline.resolve() if args.baseline else None
+    coverage_baseline = args.coverage_baseline.resolve() if args.coverage_baseline else None
     report = {"package": PACKAGE_ID, "mode": "check" if args.check else "package" if args.package_only else "full", "steps": []}
+    report["coverage"] = {"status": "not measured", "reason": "This mode does not execute tests." if args.check or args.package_only else "The test run has not completed."}
     ARTIFACTS.mkdir(exist_ok=True)
     started = time.monotonic()
     phase = "repository"
     try:
+        require(coverage_baseline != ARTIFACTS / "coverage-summary.json", "Use an independently saved coverage baseline, not the current output file.")
+        if not args.check and not args.package_only:
+            for extension in ("json", "md"):
+                (ARTIFACTS / f"coverage-summary.{extension}").unlink(missing_ok=True)
         if config:
             require(config.is_file(), f"Restore configuration does not exist: {config}.")
         current = check_repository()
+        measurement = coverage_configuration(ROOT)
         report["version"] = current
         report["steps"].append("repository")
+        previous = None
+        if coverage_baseline:
+            require(not args.check and not args.package_only, "--coverage-baseline requires full validation.")
+            previous = json.loads(coverage_baseline.read_text(encoding="utf-8"))
+        phase = "harness"
+        run(sys.executable, "-m", "unittest", "discover", "-s", "eng", "-p", "test_*.py")
+        report["steps"].append(phase)
         if not args.check:
             if not args.package_only:
+                phase = "SDK"
+                sdk = run("dotnet", "--version", capture=True)
+                sdk.check_returncode()
+                measurement["dotnet_sdk"] = sdk.stdout.strip()
+                report["dotnet_sdk"] = sdk.stdout.strip()
+                head = run("git", "rev-parse", "--verify", "HEAD", capture=True)
+                report["commit"] = head.stdout.strip() if head.returncode == 0 else None
+                status = run("git", "status", "--porcelain", capture=True)
+                report["working_tree_dirty"] = bool(status.stdout.strip()) if status.returncode == 0 else None
                 phase = "restore"
                 restore(SOLUTION, config)
                 report["steps"].append(phase)
@@ -274,25 +300,46 @@ def main() -> int:
                 run("dotnet", "build", str(SOLUTION), "-c", "Release", "--no-restore", "-m:1", "-nr:false", "-warnaserror")
                 report["steps"].append(phase)
                 phase = "test"
+                results_root = ARTIFACTS / "test-results"
+                results_root.mkdir(exist_ok=True)
+                results = Path(tempfile.mkdtemp(prefix="run-", dir=results_root))
                 test = ["dotnet", "test", str(SOLUTION), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",
-                        "--logger", "trx;LogFileName=tests.trx", "--results-directory", str(ARTIFACTS / "test-results")]
-                test_result = ARTIFACTS / "test-results" / "tests.trx"
-                test_result.unlink(missing_ok=True)
-                collector = any(node.get("Include") == "coverlet.collector" for node in ET.parse(TEST_PROJECT).iter("PackageReference"))
-                report["coverage"] = "requested" if collector else "not configured"
-                previous_coverage = set((ARTIFACTS / "test-results").rglob("coverage.cobertura.xml"))
-                if collector:
-                    test += ["--collect", "XPlat Code Coverage"]
+                        "--logger", "trx;LogFileName=tests.trx", "--results-directory", str(results),
+                        "--collect", "XPlat Code Coverage", "--settings", str(ROOT / "eng/coverage.runsettings")]
+                test_result = results / "tests.trx"
+                report["coverage"] = {"status": "requested", "results_directory": str(results.relative_to(ROOT))}
                 run(*test)
                 require(test_result.is_file(), "The test run produced no TRX result.")
                 counters = ET.parse(test_result).getroot().find(".//{*}Counters")
                 require(counters is not None and int(counters.get("executed", "0")) > 0,
                         "The test run executed no tests.")
                 report["tests"] = dict(counters.attrib)
-                if collector:
-                    coverage_files = set((ARTIFACTS / "test-results").rglob("coverage.cobertura.xml")) - previous_coverage
-                    require(coverage_files, "The requested coverage collector produced no new Cobertura report.")
-                    report["coverage"] = [str(path.relative_to(ROOT)) for path in sorted(coverage_files)]
+                report["test_results"] = str(test_result.relative_to(ROOT))
+                report["steps"].append(phase)
+                phase = "coverage"
+                coverage_files = list(results.rglob("coverage.cobertura.xml"))
+                require(len(coverage_files) == 1, f"Expected one fresh Cobertura report for the test project; found {len(coverage_files)}.")
+                coverage = read_report(coverage_files[0], ROOT, measurement)
+                coverage["commit"] = report["commit"]
+                coverage["working_tree_dirty"] = report["working_tree_dirty"]
+                coverage["reports"] = [str(coverage_files[0].relative_to(ROOT))]
+                regressions = compare_baseline(coverage, previous) if previous is not None else []
+                coverage["regression_gate"] = {
+                    "status": "failed" if regressions else "passed" if previous is not None else "not configured (measurement only)",
+                    "baseline": str(coverage_baseline) if coverage_baseline else None, "regressions": regressions,
+                }
+                write_summary(coverage, ARTIFACTS)
+                report["coverage"] = {
+                    "status": "measured", "summary": "artifacts/coverage-summary.json", "details": "artifacts/coverage-summary.md",
+                    "components": {name: {kind: component[kind] for kind in ("handwritten", "generated")}
+                                   for name, component in coverage["components"].items()},
+                    "regression_gate": coverage["regression_gate"],
+                }
+                for name, component in coverage["components"].items():
+                    values = component["handwritten"]
+                    print(f"Coverage {name}: lines {display(values['lines'])}; branches {display(values['branches'])}.", flush=True)
+                print("Uncovered locations and measurement conditions: artifacts/coverage-summary.md and .json.", flush=True)
+                require(not regressions, "Coverage regressed: " + "; ".join(regressions))
                 report["steps"].append(phase)
                 phase = "pack"
                 run("dotnet", "pack", str(RUNTIME_PROJECT), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",

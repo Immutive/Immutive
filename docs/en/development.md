@@ -12,9 +12,9 @@ python3 eng/validate.py
 
 On Windows, `py -3 eng/validate.py` runs the same entry point when Python is installed through the Windows launcher.
 
-The command checks repository metadata, warning policy, local documentation links, and the shared QuickStart in both READMEs. It then restores, builds, tests, packs, inspects package assets and generated Source Link mappings, and compiles and runs an isolated package consumer. A separate negative consumer must fail with `VC001` and no unrelated diagnostic. The package consumer uses a fresh package cache and the package just built, rather than project references.
+The command checks repository metadata, warning and coverage configuration, local documentation links, and the shared QuickStart in both READMEs. It also runs the fast Python regression checks for the verification harness. It then restores, builds, tests with coverage, packs, inspects package assets and generated Source Link mappings, and compiles and runs an isolated package consumer. A separate negative consumer must fail with `VC001` and no unrelated diagnostic. The package consumer uses a fresh package cache and the package just built, rather than project references.
 
-Failures identify the step and preserve a summary in `artifacts/verification.json`. Test results are written under `artifacts/test-results`; development packages are written under `artifacts`. CI runs the same command and retains these artifacts for seven days.
+Failures identify the step and preserve a summary in `artifacts/verification.json`. Each test run has a fresh directory under `artifacts/test-results`. Coverage summaries and development packages are written under `artifacts`. CI runs the same command, shows coverage and uncovered areas in the job summary, and retains these artifacts for seven days.
 
 Useful focused checks:
 
@@ -25,13 +25,13 @@ dotnet run --project examples/QuickStart -c Release
 dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~StandardInterface
 ```
 
-`--check` performs static repository checks only. `--package-only` requires a package matching the current version and Release build outputs to have already been built; it still validates repository documentation and the packed consumer. When a Git commit is available, the package metadata and generated Source Link mappings must identify that commit in this repository. The report records commit mapping as unverified when there is no Git commit.
+`--check` performs repository checks and the fast Python harness checks without invoking .NET. `--package-only` requires a package matching the current version and Release build outputs to have already been built; it still validates repository documentation and the packed consumer. Neither mode measures product coverage. When a Git commit is available, the package metadata and generated Source Link mappings must identify that commit in this repository. The report records commit mapping as unverified when there is no Git commit.
 
 Both SHA-1 and SHA-256 Git object formats are supported. The build sets this repository's Source Link mapping with the full 64-character commit ID for SHA-256 and uses the SDK's standard provider for SHA-1.
 
 For an environment with a deliberate restore configuration, pass `--nuget-config path/to/nuget.config`. The repository's dependencies must be available from that configuration or the existing NuGet cache. The isolated consumer always restores from the local `artifacts` feed.
 
-## Compatibility and coverage
+## Compatibility
 
 There is no implicit released-package baseline. To compare against an independently selected release of this package, run:
 
@@ -41,21 +41,52 @@ python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nu
 
 The pinned API compatibility tool is restored only for this explicit comparison. The baseline must have a different package version; a self-comparison is rejected. API compatibility checks do not replace consumer compilation, overload-resolution tests, or behavioral contract tests.
 
-When the test project contains the `coverlet.collector` package, the full validation command collects line and branch coverage through the XPlat Code Coverage collector. Otherwise, the report records coverage as not configured. A passing test run alone must not be described as 100% coverage.
+## Coverage
+
+Full validation collects line and branch coverage with the pinned `coverlet.collector` package through VSTest and [eng/coverage.runsettings](https://github.com/Immutive/ValueCollections/blob/main/eng/coverage.runsettings). The test SDK and collector versions are recorded with the SDK version and measurement settings. The collector uses VSTest data collectors; it does not use Microsoft Testing Platform. See the [Coverlet integration guide](https://github.com/coverlet-coverage/coverlet/blob/v10.1.1/Documentation/VSTestIntegration.md).
+
+The following scopes are reported independently:
+
+| Scope | Assembly | Sources |
+| --- | --- | --- |
+| Runtime | `Immutive.ValueCollections` | `src/Immutive.ValueCollections` |
+| Analyzer | `Immutive.ValueCollections.Analyzers` | `src/Immutive.ValueCollections.Analyzers` |
+
+`artifacts/coverage-summary.json` contains exact covered/total counts, per-file results, uncovered class/method/line locations, and incomplete branch counts. `artifacts/coverage-summary.md` provides the readable summary. The original Cobertura report and TRX remain under the current test run directory. Missing or empty product measurements, unexpected assemblies, malformed branch data, and differences between detailed counts and Cobertura totals fail validation.
+
+No handwritten product files or auto-properties are excluded, and there are no additional attribute filters. Any measured generated source under `obj` appears in a separate section; it does not raise the handwritten scores. Files without reported sequence points are listed for review, including declaration-only files. Counts follow Coverlet's method/line entries, so multiple methods on a single source line remain distinct. A zero denominator is reported as `n/a`, and incomplete results never round up to 100% in the displayed summary.
+
+Coverlet's instrumentation does not count every compiler-generated instruction. In particular, [Coverlet 10.1.1 omits unreachable branches](https://github.com/coverlet-coverage/coverlet/releases/tag/v10.1.1). These tool semantics are recorded with the report. Coverage describes execution of instrumented code; it does not prove that all public contracts are correct.
+
+The goal is 100% of measured handwritten lines and branches in each assembly. Without an explicit baseline, full validation requires valid measurements and reports all gaps; it does not impose an invented numerical floor. To enforce a measured baseline, save a reviewed `coverage-summary.json` separately and run:
+
+```bash
+python3 eng/validate.py --coverage-baseline path/to/reviewed-coverage-summary.json
+```
+
+Each assembly's line and branch coverage ratio must not decrease. Comparison uses exact counts, not rounded percentages. A baseline collected with different tool versions, SDK, target framework, build configuration, or coverage settings requires review and a new measurement. The current output file cannot serve as its own baseline.
+
+## Focused mutation checks
+
+Fixed-seed reference models and small exhaustive cases cover the collection contracts. Use the optional mutation workflow to evaluate whether those assertions detect changes in the custom list operations, lookup operations, and sorting helpers:
+
+```bash
+dotnet tool restore
+cd tests/Immutive.ValueCollections.Tests
+dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
+```
+
+The configuration limits the changed product files, uses per-test coverage, and runs with two workers. This initial measurement has no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Reports stay in local/CI artifacts and are not uploaded to a dashboard. The normal verification command does not run mutation testing.
 
 ## Performance measurements
 
-The default solution builds QuickStart and the dependency-free benchmark project. The verification command does not execute performance measurements. Run the lightweight measurements when relevant:
+The default solution builds QuickStart and the dependency-free semantic smoke project. It does not execute performance measurements. Run the smoke checks when relevant:
 
 ```bash
 dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release
 ```
 
-The separate BenchmarkDotNet project restores its own benchmark dependency and is outside the default solution and CI checks. Select the affected cases for a focused measurement, for example:
-
-```bash
-dotnet run --project benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Release -- --filter '*SequenceBenchmarks.Index*'
-```
+The separate BenchmarkDotNet project restores its own dependency and is outside the default solution and normal CI verification. Retained snapshots are measured separately and reported as JSON. See the [benchmark guide](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.md) for the operation matrix, comparers, invocation filters, and interpretation of each result.
 
 Record the commit, runtime, machine, workload, and allocation results with performance conclusions. Measurements do not replace the documented complexity contracts or correctness tests.
 

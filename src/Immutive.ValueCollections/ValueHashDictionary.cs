@@ -23,6 +23,7 @@ public sealed class ValueHashDictionary<TKey, TValue> : IValueDictionary<TKey, T
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueHashDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items) : this(items, EqualityComparer<TKey>.Default, EqualityComparer<TValue>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>The key comparer must not be null. An omitted or null value comparer uses EqualityComparer&lt;TValue&gt;.Default; source policies are not inherited.</remarks>
     public ValueHashDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null)
     {
         KeyComparer = keyComparer ?? throw new ArgumentNullException(nameof(keyComparer));

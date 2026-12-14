@@ -16,6 +16,7 @@ public sealed class ValueList<T> : IValueList<T>, IEquatable<ValueList<T>>
     internal static ValueList<T> FromImmutable(ImmutableList<T> items, IEqualityComparer<T> comparer) => new(items, comparer);
     internal ImmutableList<T>.Builder CreateNativeBuilder() => items.ToBuilder();
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueList(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
         : this(items.ToImmutableList(), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
     /// <summary>Gets the empty snapshot with default comparison policies.</summary>

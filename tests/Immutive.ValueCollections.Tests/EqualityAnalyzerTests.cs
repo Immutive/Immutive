@@ -65,16 +65,51 @@ public sealed class EqualityAnalyzerTests
     public async Task Record_generated_value_equality_is_not_reported()
         => Assert.Empty(await Analyze("record Snapshot(IValueList<int> Values); static class C { static bool M(Snapshot a,Snapshot b) => a==b; }"));
 
-    private static async Task<Diagnostic[]> Analyze(string source)
+    [Theory]
+    [InlineData("static bool M<T, U>(T a, T b) where T : class, U where U : IValueList<int> => a == b;")]
+    [InlineData("static bool M<T, U, V>(T a, T b) where T : class, U where U : V where V : IValueSet<int> => a != b;")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b, bool choose) => (object)(choose ? a : b) == (object)b;")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (System.Collections.Immutable.IImmutableList<int>)a == (System.Collections.Immutable.IImmutableList<int>)b;")]
+    public async Task Known_collection_through_constraint_chain_or_standard_interface_cast_is_reported(string method)
+        => Assert.Equal("VC001", Assert.Single(await Analyze("static class C { " + method + " }")).Id);
+
+    [Theory]
+    [InlineData("static bool M<T>(T a) where T : class, IValueList<int> => a == default(T);")]
+    [InlineData("static bool M(IValueList<int> a) => (object)a == default(object);")]
+    [InlineData("static bool M(dynamic a, dynamic b) => a == b;")]
+    [InlineData("static bool M(System.Collections.Immutable.IImmutableList<int> a, System.Collections.Immutable.IImmutableList<int> b) => a == b;")]
+    public async Task Null_dynamic_and_unknown_standard_collection_comparisons_are_not_reported(string method)
+        => Assert.Empty(await Analyze("static class C { " + method + " }"));
+
+    [Fact]
+    public async Task Analyzer_without_runtime_reference_is_inactive()
+        => Assert.Empty(await Analyze("static class C { static bool M(object a, object b) => a == b; }", includeRuntimeReference: false));
+
+    [Fact]
+    public async Task Incomplete_generic_constraints_do_not_crash_analysis()
     {
-        var tree=CSharpSyntaxTree.ParseText("using System; using System.Collections.Generic; using Immutive.ValueCollections;\n"+source,
+        var diagnostics = await Analyze(
+            "static class C { static bool M<T, U>(T a, T b) where T : class, U where U : T, IValueList<int> => a == b; }",
+            allowCompilerErrors: true);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "AD0001");
+    }
+
+    private static async Task<Diagnostic[]> Analyze(string source, bool includeRuntimeReference = true, bool allowCompilerErrors = false)
+    {
+        var imports = "using System; using System.Collections.Generic;\n" +
+            (includeRuntimeReference ? "using Immutive.ValueCollections;\n" : "");
+        var tree=CSharpSyntaxTree.ParseText(imports+source,
             new CSharpParseOptions(LanguageVersion.Preview));
-        var refs=((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Append(typeof(IValueList<int>).Assembly.Location).Distinct()
+        var runtimePath = typeof(IValueList<int>).Assembly.Location;
+        var paths = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Where(path => !string.Equals(Path.GetFileName(path), Path.GetFileName(runtimePath), StringComparison.OrdinalIgnoreCase));
+        if (includeRuntimeReference) paths = paths.Append(runtimePath);
+        var refs=paths.Distinct()
             .Select(path=>MetadataReference.CreateFromFile(path));
         var compilation=CSharpCompilation.Create("EqualityAnalyzerContract",[tree],refs,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,nullableContextOptions:NullableContextOptions.Enable));
-        Assert.DoesNotContain(compilation.GetDiagnostics(),d=>d.Severity==DiagnosticSeverity.Error);
+        if (!allowCompilerErrors)
+            Assert.DoesNotContain(compilation.GetDiagnostics(),d=>d.Severity==DiagnosticSeverity.Error);
         var diagnostics=await compilation.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new ValueCollectionEqualityAnalyzer()))
             .GetAnalyzerDiagnosticsAsync();
         return diagnostics.OrderBy(d=>d.Location.SourceSpan.Start).ToArray();

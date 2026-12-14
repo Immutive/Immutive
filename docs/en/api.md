@@ -9,12 +9,15 @@
 | `IValueList<T>` | `IImmutableList<T>` | Ordered elements |
 | `IValueSet<T>` | `IImmutableSet<T>` and `IReadOnlySet<T>` | Unordered distinct elements |
 | `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | Unordered associations |
+| `IValueOrderedDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | Associations in insertion order |
 | `IValueStack<T>` | `IImmutableStack<T>` | Top-to-bottom elements |
 | `IValueQueue<T>` | `IImmutableQueue<T>` | Dequeue-order elements |
 
 Each value contract also exposes its domain-specific `IEquatable<IValue...>` contract. Update members on value interfaces return the value interface; invoking the standard interface returns the standard interface with the same immutable value implementation behind it.
 
 Default interface methods supply standard operations and bridges. In C#, default interface members are accessed through the interface; a concrete class need not expose a corresponding public instance method. Use an `IValueList<T>` / `IImmutableList<T>` variable for the complete standard surface.
+
+List and unordered-dictionary bulk extensions also support concrete-type calls when the concrete class has no matching instance member. Their interface members and extensions share the same operation contracts. Ordered dictionaries expose their bulk operations on both the concrete type and the value interface.
 
 The `IValueCollection<T>` and `IValueSequence<T>` markers do not define cross-domain equality. All built-in snapshots are reference types: `default` is null, and `Empty` is a non-null empty value.
 
@@ -32,18 +35,22 @@ Use `Equals` for interface-typed values. Same-concrete-type `==` operators imple
 
 ## Comparison policies
 
-`ToValue*` conversions preserve comparer instances from supported value sources. Specifying one comparer overrides only that policy; unspecified policies remain inherited. Changing equality may collapse entries; conflicting values for the same resulting dictionary key throw.
+`ToValue*` conversions preserve comparer instances from supported value sources. Specifying one comparer overrides only that policy; unspecified policies remain inherited. An explicit null for an optional nullable comparer means the same as omitting it. To reset an inherited policy, pass `EqualityComparer<T>.Default` explicitly. Required non-null comparer arguments reject null with `ArgumentNullException` and produce standard compiler warnings when nullable analysis is enabled. Changing equality may collapse entries; conflicting values for the same resulting dictionary key throw.
 
 Constructor defaults are explicit:
 
-| Constructor family | Omitted equality policy |
-|---|---|
-| List, array, stack, queue, deque | Inherit from an `IValueSequence<T>` input, otherwise default |
-| Set and dictionary representations; ordered dictionary | Default; pass comparers explicitly to select another domain |
-| MultiMap flat-pair constructor | Default key and value comparers |
-| Priority queue | Inherit from matching priority-queue input, otherwise default |
+| Constructor family | Omitted policies | Explicit null |
+|---|---|---|
+| List, array, stack, queue, deque | Inherit equality from an `IValueSequence<T>` input, otherwise default | Same as omission |
+| Set, hash set, frozen set | Default equality | Required comparer rejects null |
+| Dictionary, hash dictionary, frozen dictionary, ordered dictionary | Default key and value equality | Required key comparer rejects null; optional value comparer uses default |
+| Sorted set and sorted dictionaries | Default ordering and equality | Required ordering comparer rejects null; optional equality comparers use defaults |
+| MultiMap flat-pair constructor | Default key and value equality | Same as omission |
+| Priority queue | Inherit each policy from matching priority-queue input, otherwise default | Same as omission |
 
 Use conversions when changing a value snapshot's storage and retaining policy. Use constructor comparer arguments when creating a domain deliberately.
+
+Builder constructors with optional comparison policies also treat null as omission. Sequence builders inherit from `IValueSequence<T>`, set builders from `IValueSet<T>`, dictionary builders from `IValueDictionary<TKey,TValue>`, and ordered-dictionary builders from `IValueOrderedDictionary<TKey,TValue>`. Unsupported sources use defaults. Sorted builders inherit compatible built-in source ordering when available. Source-based specialized builders retain their source's policies. Without a source, optional equality policies use defaults.
 
 Sorted storage requires a total ordering satisfying `Compare(x,y) == 0` exactly when equality says the values/keys are equal. Default string ordering is ordinal. Detected ordering-zero collisions with unequal values throw; comprehensive validation of arbitrary comparer code is not performed. Supply a compatible ordering explicitly when selecting non-default equality.
 
@@ -73,12 +80,30 @@ Search comparison does not change the stored equality domain of the returned sna
 | MultiMap | Set-valued map; no empty groups; duplicate pairs collapse; `Count` counts keys, `PairCount` counts distinct pairs |
 | Priority queue | Smallest priority first; FIFO ties; duplicate entries retained; enumeration follows dequeue order |
 
-These interfaces currently expose their domain-specific immutable operations and read-only collection contracts. They do not inherit an unrelated standard immutable domain. MultiMap enumeration yields grouped `IValueSet<TValue>` values, while construction accepts flat key/value pairs. The dedicated `IValueMultiMap` conversion preserves the original value type and both comparer policies.
+Ordered dictionaries implement `IImmutableDictionary<TKey,TValue>` directly and retain their own ordered equality contract. They do not implement the unordered `IValueDictionary<TKey,TValue>` domain. `Add` and `AddRange` append new keys in input order; an existing key with an equal value keeps its representative and position. `SetItem` and `SetItems` retain existing positions and append new keys; later supplied values win unless the value comparer considers them equal. `Remove` and `RemoveRange` preserve the relative order of surviving entries. Standard `Contains(pair)` uses both key and value comparison policies, and `TryGetKey` returns the stored key representative.
+
+Deque, MultiMap, and priority queue expose their own immutable operations and read-only collection contracts because .NET has no corresponding immutable interfaces for those domains. MultiMap enumeration yields grouped `IValueSet<TValue>` values, while construction accepts flat key/value pairs. Every group is nonempty and uses the multimap's `ValueComparer` instance. The dedicated `IValueMultiMap` conversion preserves the original value type and both comparer policies.
 
 Equivalent priorities share a FIFO bucket. `Peek` and enumeration return the bucket's representative priority, which can differ from the original spelling of an equivalent input priority.
+
+## Enumeration
+
+Generic and nongeneric enumeration observe the same immutable snapshot. Sequence domains enumerate in their documented order; ordered dictionaries retain insertion order, and sorted representations use their ordering comparer. Unordered set/map enumeration has no shared order across representations. Independently obtained enumerators can traverse the same snapshot independently.
+
+The public enumerator type depends on the representation. Read `Current` after `MoveNext` returns true and dispose the enumerator when supported; `Reset` and behavior outside a valid position depend on the underlying enumerator. Builder enumerators traverse mutable buffers and can be invalidated by edits. Build a snapshot when enumeration must remain stable during later builder changes.
 
 ## Builders and external implementations
 
 Nine builders cover lists, sets, dictionaries, ordered dictionaries, stacks, queues, deques, multimaps, and priority queues. List/set/dictionary builders offer storage enums. Every built snapshot remains unchanged after further builder edits; builders themselves require thread confinement. See [Build and memory costs](complexity.md).
+
+| Builder | `Build()` return type |
+|---|---|
+| List / set / dictionary with selectable storage | `IValueList<T>` / `IValueSet<T>` / `IValueDictionary<TKey,TValue>` |
+| Ordered dictionary | `ValueOrderedDictionary<TKey,TValue>` |
+| Stack / queue / deque | `ValueStack<T>` / `ValueQueue<T>` / `ValueDeque<T>` |
+| MultiMap | `ValueMultiMap<TKey,TValue>` |
+| Priority queue | `ValuePriorityQueue<TElement,TPriority>` |
+
+`Build()` preserves content and comparison policies; it does not promise distinct object identity or a deep copy of elements. Use value equality to compare results. List builders also offer `ToValueList()` and `ToValueArray()` when a concrete representation is required.
 
 External implementations must implement one semantic equality domain, override `object.Equals` and `GetHashCode`, and support equality with any conforming implementation of that domain. Preserve comparer identity and snapshot semantics through updates. `ValueEquality` provides common algorithms; its ordered helpers require callers to enforce the semantic domain. MultiMap and priority queue implementations can delegate equality/hashing to a canonical built-in snapshot with matching policies. Marker interfaces alone do not enforce these laws.

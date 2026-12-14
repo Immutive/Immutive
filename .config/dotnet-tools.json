@@ -2,6 +2,12 @@
   "version": 1,
   "isRoot": true,
   "tools": {
+    "dotnet-stryker": {
+      "version": "5.0.0",
+      "commands": [
+        "dotnet-stryker"
+      ]
+    },
     "microsoft.dotnet.apicompat.tool": {
       "version": "10.0.103",
       "commands": [

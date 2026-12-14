@@ -23,6 +23,7 @@ public sealed class ValueDictionary<TKey, TValue> : IValueDictionary<TKey, TValu
     public ValueDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items)
         : this(items, EqualityComparer<TKey>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>The key comparer must not be null. An omitted or null value comparer uses EqualityComparer&lt;TValue&gt;.Default; source policies are not inherited.</remarks>
     public ValueDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null)
         : this(ImmutableDictionary.Create<TKey, TValue>(keyComparer ?? throw new ArgumentNullException(nameof(keyComparer)), valueComparer ?? EqualityComparer<TValue>.Default).AddRange(items)) { }
     /// <summary>Gets the empty snapshot with default comparison policies.</summary>

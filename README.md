@@ -43,7 +43,7 @@ The executable example is [examples/QuickStart](https://github.com/Immutive/Valu
 | Distinct values grouped by key | `IValueMultiMap<TKey,TValue>` | `ValueMultiMap<TKey,TValue>` |
 | Priority ordering with FIFO ties | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
 
-List, set, dictionary, stack, and queue interfaces extend their matching `System.Collections.Immutable.IImmutable*` interfaces. Value equality additionally includes the semantic domain, contents, and equality comparer identity. Array and tree list storage can compare equal; a list and a queue are different domains.
+List, set, dictionary, ordered dictionary, stack, and queue interfaces extend their matching `System.Collections.Immutable.IImmutable*` interfaces. Both dictionary domains support `IImmutableDictionary`; ordered dictionary equality also includes position. Value equality additionally includes the semantic domain, contents, and equality comparer identity. Array and tree list storage can compare equal; a list and a queue are different domains.
 
 Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks.
 

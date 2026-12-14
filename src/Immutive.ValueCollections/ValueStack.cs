@@ -21,6 +21,7 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
     }
 
     /// <summary>Input is enumerated in top-to-bottom order and snapshotted.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueStack(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);

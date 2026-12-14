@@ -1,0 +1,17 @@
+{
+  "stryker-config": {
+    "project": "Immutive.ValueCollections.csproj",
+    "configuration": "Release",
+    "test-runner": "vstest",
+    "mutate": [
+      "**/ImmutableListOperations.cs",
+      "**/ImmutableLookupOperations.cs",
+      "**/Sorting.cs"
+    ],
+    "mutation-level": "Standard",
+    "coverage-analysis": "perTest",
+    "concurrency": 2,
+    "reporters": ["cleartext", "json", "html"],
+    "thresholds": {"high": 90, "low": 70, "break": 0}
+  }
+}

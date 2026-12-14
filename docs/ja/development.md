@@ -12,9 +12,9 @@ python3 eng/validate.py
 
 WindowsでPython Launcherを使用する場合は、`py -3 eng/validate.py`でも同じ検証を実行できます。
 
-リポジトリのメタデータ、警告設定、文書内のローカルリンク、日英READMEとQuickStartの一致を確認し、restore、build、test、packを実行します。その後、パッケージ内容、生成されたSource Linkの対応関係、独立した利用プロジェクトのコンパイル・実行を検証します。誤用を含む別の利用コードでは、`VC001`だけが検出される必要があります。利用プロジェクトは新しいパッケージキャッシュから作成したnupkgを読み込み、ProjectReferenceには依存しません。
+リポジトリのメタデータ、警告・カバレッジ設定、文書内のローカルリンク、日英READMEとQuickStartの一致を確認します。検証スクリプトの高速なPython回帰テストも実行します。その後、restore、build、カバレッジ付きのtest、packを実行し、パッケージ内容、生成されたSource Linkの対応関係、独立した利用プロジェクトのコンパイル・実行を検証します。誤用を含む別の利用コードでは、`VC001`だけが検出される必要があります。利用プロジェクトは新しいパッケージキャッシュから作成したnupkgを読み込み、ProjectReferenceには依存しません。
 
-失敗した段階は画面と`artifacts/verification.json`に記録します。テスト結果は`artifacts/test-results`、開発パッケージは`artifacts`へ出力します。CIも同じ入口を使い、これらの成果物を7日間保持します。
+失敗した段階は画面と`artifacts/verification.json`に記録します。テスト実行ごとに`artifacts/test-results`配下へ新しいディレクトリを作ります。カバレッジの集計結果と開発パッケージは`artifacts`へ出力します。CIも同じ入口を使い、ジョブサマリーにカバレッジと未実行箇所を表示し、これらの成果物を7日間保持します。
 
 対象を絞って確認する例です。
 
@@ -25,13 +25,13 @@ dotnet run --project examples/QuickStart -c Release
 dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~StandardInterface
 ```
 
-`--check`はリポジトリの静的検査だけを実行します。`--package-only`には現在のバージョンに一致するnupkgとReleaseビルド出力が必要です。このモードでも、文書とパッケージ利用側の検証を行います。Gitコミットがある場合、パッケージのメタデータと生成されたSource Linkは、このリポジトリの現在のコミットを指す必要があります。Gitコミットがない場合は、その対応関係を未検証として記録します。
+`--check`は.NETを起動せず、リポジトリの検査と高速なPython回帰テストを実行します。`--package-only`には現在のバージョンに一致するnupkgとReleaseビルド出力が必要です。このモードでも、文書とパッケージ利用側の検証を行います。どちらのモードも製品のカバレッジは計測しません。Gitコミットがある場合、パッケージのメタデータと生成されたSource Linkは、このリポジトリの現在のコミットを指す必要があります。Gitコミットがない場合は、その対応関係を未検証として記録します。
 
 Gitのオブジェクト形式はSHA-1とSHA-256に対応します。SHA-256では、このリポジトリのSource Linkに64桁すべてのコミットIDを設定します。SHA-1ではSDK標準の生成処理を使用します。
 
 復元設定を明示する環境では、`--nuget-config path/to/nuget.config`を指定します。依存パッケージは、その設定の配布元または既存のNuGetキャッシュから利用できる必要があります。独立した利用プロジェクトは、常にローカルの`artifacts`フィードから復元します。
 
-## 互換性とカバレッジ
+## 互換性
 
 公開済みパッケージとの比較は暗黙に実行しません。比較対象のリリース版を明示する場合は、次のように指定します。
 
@@ -41,21 +41,52 @@ python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nu
 
 バージョンを固定したAPI互換性ツールは、この明示的な比較時にだけ復元します。基準には異なるバージョンのパッケージを指定し、自己比較は拒否します。API互換性の検査だけでは、利用側のコンパイル、オーバーロード解決、動作上の契約は検証できません。
 
-テストプロジェクトに`coverlet.collector`が設定されている場合、通常の検証コマンドはXPlat Code Coverage collectorを使ってlineとbranchのカバレッジを収集します。設定されていない場合、結果には未設定と記録します。テストが成功したという理由だけで、カバレッジ100%とは報告しません。
+## カバレッジ
+
+通常の検証コマンドは、バージョンを固定した`coverlet.collector`と[eng/coverage.runsettings](https://github.com/Immutive/ValueCollections/blob/main/eng/coverage.runsettings)を使い、VSTest経由で行・分岐カバレッジを収集します。テストSDKとcollectorのバージョン、実行したSDK、測定設定を結果に記録します。collectorにはVSTestのデータ収集機構を使用し、Microsoft Testing Platformは使用しません。設定の根拠は[Coverletの連携ガイド](https://github.com/coverlet-coverage/coverlet/blob/v10.1.1/Documentation/VSTestIntegration.md)を参照してください。
+
+次の対象を独立して集計します。
+
+| 対象 | アセンブリ | ソース |
+| --- | --- | --- |
+| ランタイム | `Immutive.ValueCollections` | `src/Immutive.ValueCollections` |
+| アナライザー | `Immutive.ValueCollections.Analyzers` | `src/Immutive.ValueCollections.Analyzers` |
+
+`artifacts/coverage-summary.json`には、実行済み数・総数、ファイル別の結果、未実行のクラス・メソッド・行、不完全な分岐の数を保存します。`artifacts/coverage-summary.md`には読みやすい一覧を出力します。元のCoberturaレポートとTRXは、そのテスト実行のディレクトリに残ります。製品の測定結果が欠落・空の場合、対象外のアセンブリが混入した場合、分岐データが不正な場合、詳細の集計値がCoberturaの総計に一致しない場合は検証を失敗させます。
+
+手書きの製品ファイルと自動プロパティは除外せず、属性による追加除外も設定しません。`obj`配下の生成ソースが計測された場合は別欄へ記録し、手書きコードの達成率には混ぜません。シーケンスポイントが報告されなかったファイルも、宣言だけのファイルを含めて確認用に列挙します。計数単位はCoverletの「メソッド内の行」に合わせるため、同じソース行にある別のメソッドも残ります。分母がゼロの場合は`n/a`とし、未実行箇所がある測定値を丸めて100%と表示することはありません。
+
+Coverletは、コンパイラーが生成するすべての命令を計数するわけではありません。特に[Coverlet 10.1.1は到達不能分岐を除外します](https://github.com/coverlet-coverage/coverlet/releases/tag/v10.1.1)。これらの測定条件はレポートにも記載します。カバレッジが示すのは計測対象コードの実行状況であり、公開契約がすべて正しいことの証明ではありません。
+
+各アセンブリの手書きコードについて、計測対象の行・分岐100%を目標にします。基準を明示しない通常の検証では、有効な測定結果を要求して不足をすべて表示し、根拠のない数値の下限は設定しません。実測値を基準にするには、レビュー済みの`coverage-summary.json`を別途保存して、次のように指定します。
+
+```bash
+python3 eng/validate.py --coverage-baseline path/to/reviewed-coverage-summary.json
+```
+
+各アセンブリの行・分岐カバレッジが、それぞれ基準を下回らないことを要求します。比較には丸めた割合ではなく正確な計数値を使います。ツールのバージョン、SDK、対象フレームワーク、ビルド構成、測定設定が異なる基準は、レビューと再測定が必要です。今回の出力ファイルを、それ自身の基準にはできません。
+
+## 対象を絞ったミューテーションテスト
+
+コレクションの契約には、固定seedの参照モデルと小さな入力集合の網羅検査を使用します。そのアサーションが、独自のリスト操作、検索操作、ソート補助処理への変更を検出できるかを調べる場合は、任意実行のミューテーション検査を使用します。
+
+```bash
+dotnet tool restore
+cd tests/Immutive.ValueCollections.Tests
+dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
+```
+
+設定では変更対象の製品ファイルを限定し、テスト単位のカバレッジを使用して、並列数2で実行します。初回の測定にはミューテーションスコアの合格下限を設けません。生存した変更をレビューし、検出済み、生存、未実行、タイムアウト、無効をレポートで区別します。生存以外の結果をすべて欠陥検出と扱ってはいけません。結果はローカルまたはCIの成果物として保持し、ダッシュボードへは送信しません。通常の検証コマンドではミューテーションテストを実行しません。
 
 ## 性能測定
 
-既定のソリューションでは、QuickStartと追加依存のない軽量benchmarkをビルドします。通常の検証コマンドは性能測定を実行しません。関係する変更を測定する場合は、次のコマンドを使用します。
+既定のソリューションでは、QuickStartと追加依存のない動作確認用プロジェクトをビルドします。性能測定は実行しません。関係する変更の動作確認には、次のコマンドを使用します。
 
 ```bash
 dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release
 ```
 
-BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復元するため、既定のソリューションとCI検証の対象外です。次のように、変更に関係するケースへ絞って測定します。
-
-```bash
-dotnet run --project benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Release -- --filter '*SequenceBenchmarks.Index*'
-```
+BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復元するため、既定のソリューションと通常のCI検証の対象外です。スナップショット保持は別に測定し、JSONへ記録します。操作の比較表、comparer、実行時のフィルター、結果の解釈は[benchmarkガイド](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.ja.md)を参照してください。
 
 性能の評価には、コミット、runtime、実行環境、負荷条件、割り当てメモリ量を併記します。測定結果に加えて、文書化した計算量の契約と正しさのテストを維持します。
 

@@ -39,6 +39,7 @@ public sealed class ValueDeque<T> : IValueDeque<T>, IEquatable<ValueDeque<T>>
     private ValueDeque(ImmutableList<T> items, IEqualityComparer<T> comparer)
     { this.items=items; ElementComparer=comparer; }
     /// <summary>Creates an immutable snapshot from the supplied entries and comparison policies.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueDeque(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
         : this(items.ToImmutableList(), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
     /// <summary>Gets the default-policy empty snapshot.</summary>
@@ -85,6 +86,7 @@ public sealed class ValueDeque<T> : IValueDeque<T>, IEquatable<ValueDeque<T>>
 }
 
 /// <summary>Unordered set-valued multimap. Count is key count; PairCount counts distinct pairs.</summary>
+/// <remarks>Every group is a nonempty immutable set using the multimap's ValueComparer instance. Keys use KeyComparer; empty groups are removed.</remarks>
 public interface IValueMultiMap<TKey,TValue> : IValueCollection<KeyValuePair<TKey,IValueSet<TValue>>>,
     IReadOnlyDictionary<TKey,IValueSet<TValue>>, IEquatable<IValueMultiMap<TKey,TValue>> where TKey:notnull
 {
@@ -120,6 +122,7 @@ public sealed class ValueMultiMap<TKey,TValue> : IValueMultiMap<TKey,TValue>, IE
     private ValueMultiMap(ValueDictionary<TKey,IValueSet<TValue>> map,int pairCount,IEqualityComparer<TValue> valueComparer)
     {this.map=map;PairCount=pairCount;ValueComparer=valueComparer;}
     /// <summary>Creates an immutable snapshot from the supplied entries and comparison policies.</summary>
+    /// <remarks>Each omitted or null comparer uses the corresponding default equality comparer. This flat-pair constructor does not inherit comparison policies.</remarks>
     public ValueMultiMap(IEnumerable<KeyValuePair<TKey,TValue>> pairs,
         IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
     {
@@ -204,6 +207,7 @@ public sealed class ValueMultiMap<TKey,TValue> : IValueMultiMap<TKey,TValue>, IE
 }
 
 /// <summary>Priority and FIFO tie order are part of value identity; lower priorities dequeue first.</summary>
+/// <remarks>Enumeration follows dequeue order. Equivalent priorities use one representative priority and preserve enqueue order within their bucket.</remarks>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(SpecializedFactories), nameof(SpecializedFactories.CreateIPriorityQueue))]
 public interface IValuePriorityQueue<TElement,TPriority> : IValueCollection<(TElement Element,TPriority Priority)>,
     IEquatable<IValuePriorityQueue<TElement,TPriority>> where TPriority:notnull
@@ -246,6 +250,7 @@ public sealed class ValuePriorityQueue<TElement,TPriority> : IValuePriorityQueue
         IEqualityComparer<TPriority> priorityComparer,IEqualityComparer<TElement> elementComparer)
     {this.buckets=buckets;Count=count;PriorityComparer=priorityComparer;ElementComparer=elementComparer;}
     /// <summary>Creates an immutable snapshot from the supplied entries and comparison policies.</summary>
+    /// <remarks>Each omitted or null policy inherits from a matching IValuePriorityQueue source, otherwise uses its default. Custom priority equality requires an explicit or inherited compatible ordering comparer.</remarks>
     public ValuePriorityQueue(IEnumerable<(TElement Element,TPriority Priority)> entries,
         IComparer<TPriority>? orderingComparer = null, IEqualityComparer<TPriority>? priorityComparer = null,
         IEqualityComparer<TElement>? elementComparer = null)

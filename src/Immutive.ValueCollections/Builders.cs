@@ -38,13 +38,14 @@ public enum ValueDictionaryStorage
     Frozen,
 }
 
-/// <summary>Mutable, thread-confined bulk construction buffer. Each Build returns a separate immutable snapshot.</summary>
+/// <summary>Mutable, thread-confined bulk construction buffer. Build returns an immutable snapshot unaffected by later edits.</summary>
 public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
 {
     private readonly IList<T> items;
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueListBuilder(ValueListStorage storage = ValueListStorage.Persistent, IEqualityComparer<T>? comparer = null) : this(Array.Empty<T>(), storage, comparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default.</remarks>
     public ValueListBuilder(IEnumerable<T> items, ValueListStorage storage = ValueListStorage.Persistent, IEqualityComparer<T>? comparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -140,6 +141,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlySet<T>
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueSetBuilder(ValueSetStorage storage = ValueSetStorage.PersistentHash, IEqualityComparer<T>? comparer = null, IComparer<T>? orderingComparer = null) : this(Array.Empty<T>(), storage, comparer, orderingComparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
+    /// <remarks>An omitted or null equality comparer inherits an IValueSet source's policy, otherwise uses the default. Sorted storage also inherits a built-in sorted source's ordering when omitted or null.</remarks>
     public ValueSetBuilder(IEnumerable<T> items, ValueSetStorage storage = ValueSetStorage.PersistentHash, IEqualityComparer<T>? comparer = null, IComparer<T>? orderingComparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -237,6 +239,7 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
     public ValueDictionaryBuilder(ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
         : this(Array.Empty<KeyValuePair<TKey, TValue>>(), storage, keyComparer, valueComparer, orderingComparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
+    /// <remarks>Omitted or null equality comparers inherit an IValueDictionary source's policies, otherwise use their defaults. Sorted storage also inherits a built-in sorted source's ordering when omitted or null.</remarks>
     public ValueDictionaryBuilder(IEnumerable<KeyValuePair<TKey, TValue>> items, ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -372,6 +375,7 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
     public ValueOrderedDictionaryBuilder(IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
         : this(Array.Empty<KeyValuePair<TKey, TValue>>(), keyComparer, valueComparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
+    /// <remarks>Each omitted or null comparer inherits an IValueOrderedDictionary source's corresponding policy, otherwise uses the default equality comparer.</remarks>
     public ValueOrderedDictionaryBuilder(IEnumerable<KeyValuePair<TKey, TValue>> items, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -429,6 +433,7 @@ public sealed class ValueStackBuilder<T> : IReadOnlyCollection<T>
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueStackBuilder(IEqualityComparer<T>? comparer = null) : this(Array.Empty<T>(), comparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default.</remarks>
     public ValueStackBuilder(IEnumerable<T> topFirst, IEqualityComparer<T>? comparer = null)
     { ElementComparer = comparer ?? (topFirst as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default; items = new(topFirst.Reverse()); }
     /// <summary>Gets the number of elements or entries.</summary>
@@ -460,6 +465,7 @@ public sealed class ValueQueueBuilder<T> : IReadOnlyCollection<T>
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueQueueBuilder(IEqualityComparer<T>? comparer = null) : this(Array.Empty<T>(), comparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default.</remarks>
     public ValueQueueBuilder(IEnumerable<T> dequeueOrder, IEqualityComparer<T>? comparer = null)
     { ElementComparer = comparer ?? (dequeueOrder as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default; items = new(dequeueOrder); }
     /// <summary>Gets the number of elements or entries.</summary>

@@ -16,11 +16,19 @@ internal static class ImmutableLookupOperations
 
     internal static bool TryGetKey<TKey, TValue>(IValueDictionary<TKey, TValue> source, TKey equalKey,
         out TKey actualKey) where TKey : notnull
+        => TryGetKey(source.Keys, source.KeyComparer, equalKey, out actualKey);
+
+    internal static bool TryGetKey<TKey, TValue>(IValueOrderedDictionary<TKey, TValue> source, TKey equalKey,
+        out TKey actualKey) where TKey : notnull
+        => TryGetKey(source.Keys, source.KeyComparer, equalKey, out actualKey);
+
+    private static bool TryGetKey<TKey>(IEnumerable<TKey> keys, IEqualityComparer<TKey> comparer,
+        TKey equalKey, out TKey actualKey) where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(equalKey);
-        foreach (var candidate in source.Keys)
+        foreach (var candidate in keys)
         {
-            if (!source.KeyComparer.Equals(candidate, equalKey)) continue;
+            if (!comparer.Equals(candidate, equalKey)) continue;
             actualKey = candidate;
             return true;
         }

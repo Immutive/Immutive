@@ -43,7 +43,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 | キーごとに重複のない値を保持 | `IValueMultiMap<TKey,TValue>` | `ValueMultiMap<TKey,TValue>` |
 | 優先度順、同じ優先度ではFIFO | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
 
-List、Set、Dictionary、Stack、Queueのインターフェースは、対応する `System.Collections.Immutable.IImmutable*` を継承します。値の等価性には、コレクションの意味、内容、等価Comparerの参照同一性が含まれます。同じ内容の配列型Listとツリー型Listは等価になり得ますが、ListとQueueは別の値です。
+List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェースは、対応する `System.Collections.Immutable.IImmutable*` を継承します。両方の辞書が `IImmutableDictionary` に対応し、順序付き辞書の値等価性には位置も含まれます。値の等価性には、コレクションの意味、内容、等価Comparerの参照同一性が含まれます。同じ内容の配列型Listとツリー型Listは等価になり得ますが、ListとQueueは別の値です。
 
 インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合に警告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。
 

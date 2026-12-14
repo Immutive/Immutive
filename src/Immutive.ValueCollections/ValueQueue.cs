@@ -14,6 +14,7 @@ public sealed class ValueQueue<T> : IValueQueue<T>, IEquatable<ValueQueue<T>>
     private ValueQueue(ImmutableQueue<T> items, int count, IEqualityComparer<T> comparer)
     { this.items = items; Count = count; ElementComparer = comparer; }
     /// <summary>Input is enumerated in dequeue order.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueQueue(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);

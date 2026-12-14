@@ -20,6 +20,7 @@ public sealed class ValueSortedSet<T> : IValueSet<T>, IEquatable<ValueSortedSet<
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueSortedSet(IEnumerable<T> items) : this(items, Sorting<T>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>The ordering comparer must not be null. An omitted or null equality comparer uses EqualityComparer&lt;T&gt;.Default; source policies are not inherited.</remarks>
     public ValueSortedSet(IEnumerable<T> items, IComparer<T> orderingComparer, IEqualityComparer<T>? equalityComparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);

@@ -14,6 +14,7 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
     private ValueArray(ImmutableArray<T> items, IEqualityComparer<T> comparer)
     { this.items = items; ElementComparer = comparer; }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueArray(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
         : this(items.ToImmutableArray(), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
     /// <summary>Gets the empty snapshot with default comparison policies.</summary>

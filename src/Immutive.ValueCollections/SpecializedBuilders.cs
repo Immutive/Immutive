@@ -31,7 +31,7 @@ public sealed class ValueDequeBuilder<T>
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear()=>items.Clear();
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
-    public IValueDeque<T> Build()=>ValueDeque<T>.FromImmutable(items.ToImmutable(),ElementComparer);
+    public ValueDeque<T> Build()=>ValueDeque<T>.FromImmutable(items.ToImmutable(),ElementComparer);
 }
 
 /// <summary>Thread-confined multimap builder; only edited key groups are thawed and frozen.</summary>
@@ -46,7 +46,9 @@ public sealed class ValueMultiMapBuilder<TKey,TValue> where TKey:notnull
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueMultiMapBuilder():this(ValueMultiMap<TKey,TValue>.Empty){}
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
-    public ValueMultiMapBuilder(IEqualityComparer<TKey> keyComparer,IEqualityComparer<TValue>? valueComparer=null):this(new ValueMultiMap<TKey,TValue>([],keyComparer,valueComparer)){}
+    /// <remarks>The key comparer must not be null. An omitted or null value comparer uses EqualityComparer&lt;TValue&gt;.Default.</remarks>
+    public ValueMultiMapBuilder(IEqualityComparer<TKey> keyComparer,IEqualityComparer<TValue>? valueComparer=null)
+        :this(new ValueMultiMap<TKey,TValue>([],keyComparer??throw new ArgumentNullException(nameof(keyComparer)),valueComparer)){}
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueMultiMapBuilder(IValueMultiMap<TKey,TValue> value)
     {
@@ -93,7 +95,7 @@ public sealed class ValueMultiMapBuilder<TKey,TValue> where TKey:notnull
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear(){groups.Clear();edited.Clear();count=0;PairCount=0;}
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
-    public IValueMultiMap<TKey,TValue> Build()
+    public ValueMultiMap<TKey,TValue> Build()
     {
         foreach(var (key,group) in edited)
         {
@@ -118,7 +120,9 @@ public sealed class ValuePriorityQueueBuilder<TElement,TPriority> where TPriorit
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValuePriorityQueueBuilder():this(ValuePriorityQueue<TElement,TPriority>.Empty){}
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
-    public ValuePriorityQueueBuilder(IComparer<TPriority> orderingComparer,IEqualityComparer<TPriority>? priorityComparer=null,IEqualityComparer<TElement>? elementComparer=null):this(new ValuePriorityQueue<TElement,TPriority>([],orderingComparer,priorityComparer,elementComparer)){}
+    /// <remarks>The ordering comparer must not be null. Omitted or null equality comparers use their defaults.</remarks>
+    public ValuePriorityQueueBuilder(IComparer<TPriority> orderingComparer,IEqualityComparer<TPriority>? priorityComparer=null,IEqualityComparer<TElement>? elementComparer=null)
+        :this(new ValuePriorityQueue<TElement,TPriority>([],orderingComparer??throw new ArgumentNullException(nameof(orderingComparer)),priorityComparer,elementComparer)){}
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValuePriorityQueueBuilder(IValuePriorityQueue<TElement,TPriority> value)
     {
@@ -147,10 +151,11 @@ public sealed class ValuePriorityQueueBuilder<TElement,TPriority> where TPriorit
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear(){buckets.Clear();Count=0;}
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
-    public IValuePriorityQueue<TElement,TPriority> Build()=>ValuePriorityQueue<TElement,TPriority>.FromImmutable(buckets.ToImmutable(),Count,PriorityComparer,ElementComparer);
+    public ValuePriorityQueue<TElement,TPriority> Build()=>ValuePriorityQueue<TElement,TPriority>.FromImmutable(buckets.ToImmutable(),Count,PriorityComparer,ElementComparer);
 }
 
 /// <summary>Construction, bulk updates and nonthrowing end operations for specialized value collections.</summary>
+/// <remarks>Omitted or null optional comparison policies inherit supported source policies; required comparer arguments must not be null.</remarks>
 public static class SpecializedExtensions
 {
     /// <summary>Returns the first element and remaining deque without mutation; returns false if empty.</summary>
@@ -179,10 +184,15 @@ public static class SpecializedExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueDeque<T> ToValueDeque<T>(this IEnumerable<T> source)=>source as ValueDeque<T>??new(source);
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
-    public static ValueDeque<T> ToValueDeque<T>(this IEnumerable<T> source,IEqualityComparer<T> comparer)=>source is ValueDeque<T> same && ReferenceEquals(same.ElementComparer,comparer)?same:new(source,comparer);
+    public static ValueDeque<T> ToValueDeque<T>(this IEnumerable<T> source,IEqualityComparer<T> comparer)
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        return source is ValueDeque<T> same && ReferenceEquals(same.ElementComparer,comparer)?same:new(source,comparer);
+    }
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
+    /// <remarks>Omitted or null comparers use their defaults; this flat-pair overload does not inherit source policies.</remarks>
     public static ValueMultiMap<TKey,TValue> ToValueMultiMap<TKey,TValue>(this IEnumerable<KeyValuePair<TKey,TValue>> pairs,IEqualityComparer<TKey>? keyComparer=null,IEqualityComparer<TValue>? valueComparer=null) where TKey:notnull=>new(pairs,keyComparer,valueComparer);
-    /// <summary>Converts a multimap without nesting its value sets, preserving each omitted comparison policy.</summary>
+    /// <summary>Converts a multimap without nesting its value sets, preserving each omitted or null comparison policy.</summary>
     public static ValueMultiMap<TKey,TValue> ToValueMultiMap<TKey,TValue>(this IValueMultiMap<TKey,TValue> source,
         IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null) where TKey:notnull
     {
@@ -204,7 +214,11 @@ public static class SpecializedExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValuePriorityQueue<TElement,TPriority> ToValuePriorityQueue<TElement,TPriority>(this IEnumerable<(TElement Element,TPriority Priority)> source) where TPriority:notnull=>source as ValuePriorityQueue<TElement,TPriority>??new(source);
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
-    public static ValuePriorityQueue<TElement,TPriority> ToValuePriorityQueue<TElement,TPriority>(this IEnumerable<(TElement Element,TPriority Priority)> source,IComparer<TPriority> orderingComparer,IEqualityComparer<TPriority>? priorityComparer=null,IEqualityComparer<TElement>? elementComparer=null) where TPriority:notnull=>new(source,orderingComparer,priorityComparer,elementComparer);
+    public static ValuePriorityQueue<TElement,TPriority> ToValuePriorityQueue<TElement,TPriority>(this IEnumerable<(TElement Element,TPriority Priority)> source,IComparer<TPriority> orderingComparer,IEqualityComparer<TPriority>? priorityComparer=null,IEqualityComparer<TElement>? elementComparer=null) where TPriority:notnull
+    {
+        ArgumentNullException.ThrowIfNull(orderingComparer);
+        return new(source,orderingComparer,priorityComparer,elementComparer);
+    }
     /// <summary>Creates a thread-confined builder preserving source policies and supported storage.</summary>
     public static ValueDequeBuilder<T> ToBuilder<T>(this IValueDeque<T> value)=>new(value);
     /// <summary>Creates a thread-confined builder preserving source policies and supported storage.</summary>

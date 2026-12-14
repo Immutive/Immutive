@@ -30,6 +30,8 @@ Keep keys, elements, and comparers stable for equality and hashing. Do not persi
 
 Use `ToValue*` to change storage while retaining comparison policies. Specify only the policies intentionally changed. Constructor defaults differ across families; pass all comparers when deliberately selecting a policy. For sorted storage, require ordering-zero exactly when equality holds. Include priority ordering identity when reasoning about priority queue equality.
 
+Required non-null comparer arguments reject null. Optional nullable comparers select the documented inherited or default policy when omitted or null. Pass `EqualityComparer<T>.Default` explicitly when switching to default equality.
+
 ## Construct and update
 
 Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot.
@@ -40,7 +42,7 @@ Do not assume every builder is faster: stack Push/Pop already share nodes, while
 
 ## Interoperate with .NET
 
-Assign List, Set, Dictionary, Stack, and Queue values to their corresponding `System.Collections.Immutable.IImmutable*` interfaces. Use an interface-typed variable for default interface members that the concrete class does not expose publicly.
+Assign List, Set, Dictionary, OrderedDictionary, Stack, and Queue values to their corresponding `System.Collections.Immutable.IImmutable*` interfaces. Both dictionary domains support `IImmutableDictionary`; the ordered domain preserves insertion position and keeps its distinct value equality. Use an interface-typed variable for default interface members that the concrete class does not expose publicly.
 
 For standard list methods with an explicit equalityComparer parameter, null means `EqualityComparer<T>.Default`. Pass the stored `ElementComparer` to use it. One-argument value list Contains/IndexOf/Remove use the stored comparer; LINQ calls through IEnumerable may use default equality.
 

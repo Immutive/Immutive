@@ -2,7 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Immutive.ValueCollections;
 
-/// <summary>Conversions and nonmutating bulk operations for value collections.</summary>
+/// <summary>Conversions and nonmutating operations for value collections, including bulk operations on concrete types.</summary>
+/// <remarks>Omitted or null optional comparison policies inherit supported source policies; required comparer arguments must not be null.</remarks>
 public static class ValueCollectionExtensions
 {
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
@@ -11,7 +12,10 @@ public static class ValueCollectionExtensions
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueArray<T> ToValueArray<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
-        => source is ValueArray<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        return source is ValueArray<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    }
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueList<T> ToValueList<T>(this IEnumerable<T> source)
@@ -19,7 +23,10 @@ public static class ValueCollectionExtensions
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueList<T> ToValueList<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
-        => source is ValueList<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        return source is ValueList<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    }
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueStack<T> ToValueStack<T>(this IEnumerable<T> source)
@@ -27,7 +34,10 @@ public static class ValueCollectionExtensions
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueStack<T> ToValueStack<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
-        => source is ValueStack<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        return source is ValueStack<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    }
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueQueue<T> ToValueQueue<T>(this IEnumerable<T> source)
@@ -35,7 +45,10 @@ public static class ValueCollectionExtensions
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueQueue<T> ToValueQueue<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
-        => source is ValueQueue<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        return source is ValueQueue<T> same && ReferenceEquals(same.ElementComparer, comparer) ? same : new(source, comparer);
+    }
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueSet<T> ToValueSet<T>(this IEnumerable<T> source)
@@ -76,7 +89,8 @@ public static class ValueCollectionExtensions
             (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default,
             (source as IValueDictionary<TKey,TValue>)?.ValueComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer);
 
-    /// <summary>Converts using the supplied key comparer, preserving the source value comparer when omitted; otherwise uses the default value comparer.</summary>
+    /// <summary>Converts using the required key comparer and optional value comparer.</summary>
+    /// <remarks>An omitted or null value comparer inherits the source's policy when supported, otherwise uses EqualityComparer&lt;TValue&gt;.Default.</remarks>
     public static ValueDictionary<TKey,TValue> ToValueDictionary<TKey,TValue>(this IEnumerable<KeyValuePair<TKey,TValue>> source,
         IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null) where TKey : notnull
         => new(source, keyComparer,
@@ -93,7 +107,8 @@ public static class ValueCollectionExtensions
             (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default,
             (source as IValueDictionary<TKey,TValue>)?.ValueComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer);
 
-    /// <summary>Converts using the supplied key comparer, preserving the source value comparer when omitted; otherwise uses the default value comparer.</summary>
+    /// <summary>Converts using the required key comparer and optional value comparer.</summary>
+    /// <remarks>An omitted or null value comparer inherits the source's policy when supported, otherwise uses EqualityComparer&lt;TValue&gt;.Default.</remarks>
     public static ValueHashDictionary<TKey,TValue> ToValueHashDictionary<TKey,TValue>(this IEnumerable<KeyValuePair<TKey,TValue>> source,
         IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null) where TKey : notnull
         => new(source, keyComparer,
@@ -150,7 +165,8 @@ public static class ValueCollectionExtensions
             (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default,
             (source as IValueDictionary<TKey,TValue>)?.ValueComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer);
 
-    /// <summary>Converts using the supplied key comparer, preserving the source value comparer when omitted; otherwise uses the default value comparer.</summary>
+    /// <summary>Converts using the required key comparer and optional value comparer.</summary>
+    /// <remarks>An omitted or null value comparer inherits the source's policy when supported, otherwise uses EqualityComparer&lt;TValue&gt;.Default.</remarks>
     public static ValueFrozenDictionary<TKey,TValue> ToValueFrozenDictionary<TKey,TValue>(this IEnumerable<KeyValuePair<TKey,TValue>> source,
         IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null) where TKey : notnull
         => new(source, keyComparer,
@@ -167,7 +183,8 @@ public static class ValueCollectionExtensions
             (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default,
             (source as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer ?? (source as IValueDictionary<TKey,TValue>)?.ValueComparer);
 
-    /// <summary>Converts using the supplied key comparer, preserving the source value comparer when omitted; otherwise uses the default value comparer.</summary>
+    /// <summary>Converts using the required key comparer and optional value comparer.</summary>
+    /// <remarks>An omitted or null value comparer inherits the source's policy when supported, otherwise uses EqualityComparer&lt;TValue&gt;.Default.</remarks>
     public static ValueOrderedDictionary<TKey,TValue> ToValueOrderedDictionary<TKey,TValue>(this IEnumerable<KeyValuePair<TKey,TValue>> source,
         IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null) where TKey : notnull
         => new(source, keyComparer,

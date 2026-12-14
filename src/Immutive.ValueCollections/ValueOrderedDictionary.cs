@@ -20,6 +20,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     public ValueOrderedDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items)
         : this(items, EqualityComparer<TKey>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    /// <remarks>The key comparer must not be null. An omitted or null value comparer uses EqualityComparer&lt;TValue&gt;.Default; source policies are not inherited.</remarks>
     public ValueOrderedDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue>? valueComparer = null)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -65,22 +66,55 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
         }
         var copy = Clone(); copy.Add(key, value); return new(copy, KeyComparer, ValueComparer);
     }
+    /// <summary>Adds associations in input order; new keys append and conflicting values throw.</summary>
+    public ValueOrderedDictionary<TKey, TValue> AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs)
+    {
+        ArgumentNullException.ThrowIfNull(pairs);
+        var copy = Clone();
+        foreach (var (key, value) in pairs)
+        {
+            if (copy.TryGetValue(key, out var existing))
+            {
+                if (!ValueComparer.Equals(existing, value))
+                    throw new ArgumentException("Conflicting values for the same key.", nameof(pairs));
+            }
+            else copy.Add(key, value);
+        }
+        return new(copy, KeyComparer, ValueComparer);
+    }
     /// <summary>Returns a snapshot with a new association inserted at the specified position.</summary>
     public ValueOrderedDictionary<TKey, TValue> Insert(int index, TKey key, TValue value)
     {
         var copy = Clone(); copy.Insert(index, key, value); return new(copy, KeyComparer, ValueComparer);
     }
-    /// <summary>Returns a snapshot with the association added or replaced.</summary>
+    /// <summary>Replaces an association at its existing position, or appends a new key.</summary>
     public ValueOrderedDictionary<TKey, TValue> SetItem(TKey key, TValue value)
     {
         if (items.TryGetValue(key, out var existing) && ValueComparer.Equals(existing, value)) return this;
         var copy = Clone(); copy[key] = value; return new(copy, KeyComparer, ValueComparer);
+    }
+    /// <summary>Applies associations in input order, retaining existing positions and appending new keys.</summary>
+    public ValueOrderedDictionary<TKey, TValue> SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var copy = Clone();
+        foreach (var (key, value) in items)
+            if (!copy.TryGetValue(key, out var existing) || !ValueComparer.Equals(existing, value)) copy[key] = value;
+        return new(copy, KeyComparer, ValueComparer);
     }
     /// <summary>Returns a snapshot without the specified key; a missing key is a no-op.</summary>
     public ValueOrderedDictionary<TKey, TValue> Remove(TKey key)
     {
         if (!items.ContainsKey(key)) return this;
         var copy = Clone(); copy.Remove(key); return new(copy, KeyComparer, ValueComparer);
+    }
+    /// <summary>Removes supplied keys without reordering remaining entries; missing keys are ignored.</summary>
+    public ValueOrderedDictionary<TKey, TValue> RemoveRange(IEnumerable<TKey> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        var copy = Clone();
+        foreach (var key in keys) copy.Remove(key);
+        return new(copy, KeyComparer, ValueComparer);
     }
     /// <summary>Returns a snapshot with the entry at the specified zero-based index removed.</summary>
     public ValueOrderedDictionary<TKey, TValue> RemoveAt(int index)
@@ -90,9 +124,12 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Returns an empty snapshot that retains the current comparison policies.</summary>
     public ValueOrderedDictionary<TKey, TValue> Clear() => Count == 0 ? this : new(Array.Empty<KeyValuePair<TKey, TValue>>(), KeyComparer, ValueComparer);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.Add(TKey key, TValue value) => Add(key, value);
+    IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => AddRange(pairs);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.Insert(int index, TKey key, TValue value) => Insert(index, key, value);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => SetItem(key, value);
+    IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => SetItems(items);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);
+    IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => RemoveRange(keys);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.RemoveAt(int index) => RemoveAt(index);
     IValueOrderedDictionary<TKey, TValue> IValueOrderedDictionary<TKey, TValue>.Clear() => Clear();
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>

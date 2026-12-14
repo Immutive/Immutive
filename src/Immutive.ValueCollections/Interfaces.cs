@@ -209,7 +209,7 @@ public interface IValueDictionary<TKey, TValue> : IValueCollection<KeyValuePair<
 /// <summary>Insertion order is part of the value. Distinct from unordered dictionaries.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueOrderedDictionary))]
 public interface IValueOrderedDictionary<TKey, TValue> : IValueCollection<KeyValuePair<TKey, TValue>>,
-    IReadOnlyDictionary<TKey, TValue>, IEquatable<IValueOrderedDictionary<TKey, TValue>> where TKey : notnull
+    IImmutableDictionary<TKey, TValue>, IEquatable<IValueOrderedDictionary<TKey, TValue>> where TKey : notnull
 {
     /// <summary>Gets the key equality policy, whose reference identity participates in value equality.</summary>
     IEqualityComparer<TKey> KeyComparer => EqualityComparer<TKey>.Default;
@@ -218,15 +218,36 @@ public interface IValueOrderedDictionary<TKey, TValue> : IValueCollection<KeyVal
     /// <summary>Gets the key/value pair at the specified zero-based position.</summary>
     KeyValuePair<TKey, TValue> GetAt(int index);
     /// <summary>Returns a map with the association added; conflicting values throw.</summary>
-    IValueOrderedDictionary<TKey, TValue> Add(TKey key, TValue value);
+    new IValueOrderedDictionary<TKey, TValue> Add(TKey key, TValue value);
+    /// <summary>Adds associations in input order; new keys append and conflicting values throw.</summary>
+    new IValueOrderedDictionary<TKey, TValue> AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs)
+        => ImmutableOrderedDictionaryOperations.AddRange(this, pairs);
     /// <summary>Returns a snapshot with the entry inserted at the specified index.</summary>
     IValueOrderedDictionary<TKey, TValue> Insert(int index, TKey key, TValue value);
-    /// <summary>Returns a snapshot with the specified element or association replaced.</summary>
-    IValueOrderedDictionary<TKey, TValue> SetItem(TKey key, TValue value);
-    /// <summary>Returns a snapshot without the specified item, key or pair if present.</summary>
-    IValueOrderedDictionary<TKey, TValue> Remove(TKey key);
+    /// <summary>Replaces an association at its existing position, or appends a new key.</summary>
+    new IValueOrderedDictionary<TKey, TValue> SetItem(TKey key, TValue value);
+    /// <summary>Applies associations in input order, retaining existing positions and appending new keys.</summary>
+    new IValueOrderedDictionary<TKey, TValue> SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items)
+        => ImmutableOrderedDictionaryOperations.SetItems(this, items);
+    /// <summary>Removes a key if present without reordering remaining entries.</summary>
+    new IValueOrderedDictionary<TKey, TValue> Remove(TKey key);
+    /// <summary>Removes supplied keys without reordering remaining entries; missing keys are ignored.</summary>
+    new IValueOrderedDictionary<TKey, TValue> RemoveRange(IEnumerable<TKey> keys)
+        => ImmutableOrderedDictionaryOperations.RemoveRange(this, keys);
     /// <summary>Returns a snapshot without the entry at the specified index.</summary>
     IValueOrderedDictionary<TKey, TValue> RemoveAt(int index);
     /// <summary>Returns an empty snapshot retaining comparison policies.</summary>
-    IValueOrderedDictionary<TKey, TValue> Clear();
+    new IValueOrderedDictionary<TKey, TValue> Clear();
+
+    bool IImmutableDictionary<TKey, TValue>.Contains(KeyValuePair<TKey, TValue> pair)
+        => TryGetValue(pair.Key, out var value) && ValueComparer.Equals(value, pair.Value);
+    bool IImmutableDictionary<TKey, TValue>.TryGetKey(TKey equalKey, out TKey actualKey)
+        => ImmutableLookupOperations.TryGetKey(this, equalKey, out actualKey);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Add(TKey key, TValue value) => Add(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs) => AddRange(pairs);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => SetItem(key, value);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items) => SetItems(items);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys) => RemoveRange(keys);
+    IImmutableDictionary<TKey, TValue> IImmutableDictionary<TKey, TValue>.Clear() => Clear();
 }

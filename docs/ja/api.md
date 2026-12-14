@@ -9,12 +9,15 @@
 | `IValueList<T>` | `IImmutableList<T>` | 順序付きの要素 |
 | `IValueSet<T>` | `IImmutableSet<T>`、`IReadOnlySet<T>` | 順序に依存しない、重複のない要素 |
 | `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 順序に依存しないキーと値の対応 |
+| `IValueOrderedDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 挿入順を含むキーと値の対応 |
 | `IValueStack<T>` | `IImmutableStack<T>` | 先頭から末尾に並ぶスタック要素 |
 | `IValueQueue<T>` | `IImmutableQueue<T>` | 取り出し順のキュー要素 |
 
 各値インターフェースは、それぞれの `IEquatable<IValue...>` も提供します。値インターフェースの更新メソッドは値インターフェースを返します。標準インターフェース経由では標準の型を返しますが、実体は同じ値コレクションです。
 
 標準操作と橋渡しはデフォルトインターフェースメソッドで提供します。C#では、このメソッドはインターフェース経由で呼び出します。具象クラスに同名の公開メソッドが存在するとは限りません。標準操作を一通り使う場合は `IValueList<T>` や `IImmutableList<T>` などの型で保持してください。
+
+Listと順序を持たないDictionaryの一括操作は、具象クラスに対応するインスタンスメソッドがない場合にも使えるよう、拡張メソッドを提供します。インターフェースのメソッドと拡張メソッドは、同じ操作契約に従います。OrderedDictionaryの一括操作は、具象型と値インターフェースの両方から呼び出せます。
 
 `IValueCollection<T>` と `IValueSequence<T>` はマーカーであり、異なる種類のコレクション同士の等価性を定義しません。組み込みのスナップショットはすべて参照型です。`default` はnull、`Empty` はnullではない空の値です。
 
@@ -32,18 +35,22 @@
 
 ## Comparerの選択
 
-`ToValue*` は、対応する値コレクションからComparerのインスタンスを引き継ぎます。一部のComparerだけを明示した場合、指定したものだけを変更し、残りは引き継ぎます。等価性を変えると要素・キーが統合される場合があります。辞書で統合先の値が競合すると例外になります。
+`ToValue*` は、対応する値コレクションからComparerのインスタンスを引き継ぎます。一部のComparerだけを明示した場合、指定したものだけを変更し、残りは引き継ぎます。省略可能でnull許容のComparer引数では、明示的なnullも省略と同じ意味です。引き継いだ比較規則を既定値へ変更する場合は、`EqualityComparer<T>.Default` を明示します。null不可の必須Comparer引数へnullを渡すと `ArgumentNullException` になり、null許容参照型の解析を有効にしたコードではコンパイラーの警告も出ます。等価性を変えると要素・キーが統合される場合があります。辞書で統合先の値が競合すると例外になります。
 
 コンストラクターの既定動作は次のとおりです。
 
-| コンストラクター | 等価Comparer省略時 |
-|---|---|
-| List、Array、Stack、Queue、Deque | 入力が `IValueSequence<T>` なら引き継ぎ、それ以外は既定Comparer |
-| Set、Dictionaryの各実装、OrderedDictionary | 既定Comparer。別の等価性を選ぶ場合は明示する |
-| MultiMapのフラットなキーと値の入力 | キーと値の既定Comparer |
-| PriorityQueue | 入力が対応するPriorityQueueなら引き継ぎ、それ以外は既定Comparer |
+| コンストラクター | Comparer省略時 | 明示的なnull |
+|---|---|---|
+| List、Array、Stack、Queue、Deque | 入力が `IValueSequence<T>` なら等価Comparerを引き継ぎ、それ以外は既定値 | 省略と同じ |
+| Set、HashSet、FrozenSet | 既定の等価Comparer | 必須Comparerはnullを拒否 |
+| Dictionary、HashDictionary、FrozenDictionary、OrderedDictionary | キーと値の既定等価Comparer | 必須のキーComparerはnullを拒否。省略可能な値Comparerは既定値 |
+| SortedSet、SortedDictionary、SortedArrayDictionary | 既定の順序Comparerと等価Comparer | 必須の順序Comparerはnullを拒否。省略可能な等価Comparerは既定値 |
+| MultiMapのフラットなキーと値の入力 | キーと値の既定等価Comparer | 省略と同じ |
+| PriorityQueue | 入力が対応するPriorityQueueなら各Comparerを引き継ぎ、それ以外は既定値 | 省略と同じ |
 
 内部表現を変え、Comparerを保持する用途には変換メソッドを使います。等価性を明示して構築する用途には、コンストラクターのComparer引数を使います。
+
+Builderの省略可能なComparer引数も、nullを省略と同じように扱います。Sequence系Builderは `IValueSequence<T>`、SetのBuilderは `IValueSet<T>`、DictionaryのBuilderは `IValueDictionary<TKey,TValue>`、OrderedDictionaryのBuilderは `IValueOrderedDictionary<TKey,TValue>` から引き継ぎます。対応しない入力では既定値を使います。Sorted系Builderは、対応する組み込み型の入力がある場合に順序Comparerも引き継ぎます。特殊なコレクションのスナップショットを受け取るBuilderは、入力のComparerを保持します。入力を持たないBuilderでは、省略可能な等価Comparerに既定値を使います。
 
 Sorted系では全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
 
@@ -73,12 +80,30 @@ Sorted系では全順序が必要で、`Compare(x,y) == 0` と等価性の判定
 | MultiMap | 値が集合となる辞書。空のグループを保持せず、重複ペアを統合。`Count` はキー数、`PairCount` は重複を除いたペア数 |
 | PriorityQueue | 最小優先度から取り出し、同じ優先度はFIFO。重複を保持し、取り出し順で列挙 |
 
-これらは固有のイミュータブル操作と読み取り専用コレクションの契約を提供します。意味の異なる標準インターフェースは継承しません。MultiMapの列挙はグループ化された `IValueSet<TValue>` を返しますが、構築時の入力はフラットなキーと値です。専用の `IValueMultiMap` 変換は、元の値型と両方のComparerを保持します。
+OrderedDictionaryは `IImmutableDictionary<TKey,TValue>` を直接実装し、順序を含む独自の等価性契約を保持します。順序に依存しない `IValueDictionary<TKey,TValue>` は実装しません。`Add` と `AddRange` は新しいキーを入力順に末尾へ追加し、既存キーに等価な値がある場合は代表値と位置を保持します。`SetItem` と `SetItems` は既存キーの位置を保持し、新しいキーを末尾へ追加します。同じキーに複数の値を指定すると、値Comparerが等価と判定する場合を除き、後の値で更新します。`Remove` と `RemoveRange` は残存する要素の相対順序を保持します。標準操作の `Contains(pair)` はキーと値の両方のComparerを使い、`TryGetKey` は格納済みの代表キーを返します。
+
+Deque、MultiMap、PriorityQueueには対応する.NET標準のイミュータブルインターフェースがないため、固有のイミュータブル操作と読み取り専用コレクションの契約を提供します。MultiMapの列挙はグループ化された `IValueSet<TValue>` を返しますが、構築時の入力はフラットなキーと値です。各グループは空ではなく、MultiMapと同一の `ValueComparer` インスタンスを使います。専用の `IValueMultiMap` 変換は、元の値型と両方のComparerを保持します。
 
 等価な優先度は同じFIFOバケットに格納します。`Peek` と列挙ではバケットの代表優先度を返すため、各入力の表記そのものとは異なる場合があります。
+
+## 列挙
+
+ジェネリック版と非ジェネリック版の列挙は、同じイミュータブルスナップショットを参照します。Sequence系は各コレクションで定めた順序、OrderedDictionaryは挿入順、Sorted系は順序Comparerに従います。順序を持たないSet／Dictionaryでは、内部表現をまたぐ共通の列挙順を保証しません。別々に取得した列挙子は、同じスナップショットを独立して列挙できます。
+
+公開される列挙子の型は内部表現によって異なります。`MoveNext` がtrueを返した後に `Current` を読み、対応する列挙子は使用後に破棄してください。`Reset` や有効な位置の外での動作は、基になる列挙子に従います。Builderの列挙子は可変バッファーを参照し、更新によって無効になる場合があります。Builderを更新しながら安定した内容を列挙する場合は、先にスナップショットを構築します。
 
 ## Builderと外部実装
 
 List、Set、Dictionary、OrderedDictionary、Stack、Queue、Deque、MultiMap、PriorityQueueの9種類にBuilderを提供します。List／Set／DictionaryのBuilderはストレージ列挙型で内部表現を選択できます。構築済みスナップショットは、その後のBuilder操作で変化しません。Builder自体は単一スレッド内で使用します。[Buildとメモリの計算量](complexity.md)を参照してください。
+
+| Builder | `Build()` の戻り値の型 |
+|---|---|
+| ストレージを選択するList／Set／Dictionary | `IValueList<T>`／`IValueSet<T>`／`IValueDictionary<TKey,TValue>` |
+| OrderedDictionary | `ValueOrderedDictionary<TKey,TValue>` |
+| Stack／Queue／Deque | `ValueStack<T>`／`ValueQueue<T>`／`ValueDeque<T>` |
+| MultiMap | `ValueMultiMap<TKey,TValue>` |
+| PriorityQueue | `ValuePriorityQueue<TElement,TPriority>` |
+
+`Build()` は内容とComparerを保持しますが、毎回異なるオブジェクトを返すことや、要素のディープコピーは保証しません。結果の比較には値の等価性を使います。ListのBuilderでは、具象型が必要な場合に `ToValueList()` と `ToValueArray()` も利用できます。
 
 外部実装は1つの等価性の単位を実装し、`object.Equals` と `GetHashCode` をオーバーライドして、同じ契約を満たす他実装とも比較できる必要があります。更新時もComparerの参照同一性とスナップショットを保持します。`ValueEquality` の順序付き比較ヘルパーでは、呼び出し側がコレクションの意味の一致を確認します。MultiMapとPriorityQueueは、同じ比較方針の組み込みスナップショットへ比較・ハッシュを委譲できます。マーカーインターフェースだけで、これらの規則が強制されるわけではありません。
