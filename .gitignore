@@ -43,6 +43,8 @@ ScaffoldingReadMe.txt
 ~$*
 *~
 CodeCoverage/
+__pycache__/
+BenchmarkDotNet.Artifacts/
 
 # MSBuild Binary and Structured Log
 *.binlog

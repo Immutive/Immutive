@@ -1,0 +1,66 @@
+# Immutive.ValueCollections
+
+値の等価性を持ち、用途に応じて内部表現を選べる.NETのイミュータブルコレクションです。
+
+[English](README.md) · [API契約](docs/ja/api.md) · [計算量とメモリ](docs/ja/complexity.md) · [開発](docs/ja/development.md)
+
+## クイックスタート
+
+対象は.NET 10、ルート名前空間は `Immutive.ValueCollections` です。開発用パッケージはリポジトリの検証コマンドで生成します。
+
+```csharp
+using Immutive.ValueCollections;
+
+IValueList<int> a = [1, 2, 3];
+IValueList<int> b = new ValueList<int>([1, 2, 3]);
+if (!a.Equals(b) || a.GetHashCode() != b.GetHashCode())
+    throw new InvalidOperationException("List equality failed.");
+
+var builder = new ValueDictionaryBuilder<string, int>(
+    keyComparer: StringComparer.OrdinalIgnoreCase);
+builder.Add("Peak", 120);
+var before = builder.Build();
+builder["peak"] = 135;
+var after = builder.Build();
+if (before["peak"] != 120 || after["Peak"] != 135)
+    throw new InvalidOperationException("Snapshot or comparer failed.");
+
+Console.WriteLine("Immutive.ValueCollections quick start passed.");
+```
+
+実行できるサンプルは [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs) にあります。
+
+## コレクションの選択
+
+| 用途 | インターフェース | 実装 |
+|---|---|---|
+| インデックスで参照する順序付きの値 | `IValueList<T>` | `ValueArray<T>`、`ValueList<T>` |
+| 順序に依存しない集合 | `IValueSet<T>` | `ValueSet<T>`、`ValueHashSet<T>`、`ValueSortedSet<T>`、`ValueFrozenSet<T>` |
+| 順序に依存しないキーと値の対応 | `IValueDictionary<TKey,TValue>` | `ValueDictionary`、`ValueHashDictionary`、`ValueSortedDictionary`、`ValueSortedArrayDictionary`、`ValueFrozenDictionary` |
+| 挿入順序も値の一部となる辞書 | `IValueOrderedDictionary<TKey,TValue>` | `ValueOrderedDictionary<TKey,TValue>` |
+| LIFO／FIFO | `IValueStack<T>`／`IValueQueue<T>` | `ValueStack<T>`／`ValueQueue<T>` |
+| 両端への追加・削除 | `IValueDeque<T>` | `ValueDeque<T>` |
+| キーごとに重複のない値を保持 | `IValueMultiMap<TKey,TValue>` | `ValueMultiMap<TKey,TValue>` |
+| 優先度順、同じ優先度ではFIFO | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
+
+List、Set、Dictionary、Stack、Queueのインターフェースは、対応する `System.Collections.Immutable.IImmutable*` を継承します。値の等価性には、コレクションの意味、内容、等価Comparerの参照同一性が含まれます。同じ内容の配列型Listとツリー型Listは等価になり得ますが、ListとQueueは別の値です。
+
+インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合に警告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。
+
+## 構築と更新
+
+更新操作はイミュータブルなスナップショットを返すため、戻り値を保持します。Builderは繰り返しの編集に使い、構築済みスナップショットを変更しません。Builderは単一スレッド内で使用します。Comparerを保持した変換には `ToValue*` を使い、[計算量仕様](docs/ja/complexity.md)に基づいて実装を選択します。Builderによる効果は内部表現によって異なります。
+
+イミュータブルなのはコレクションの構造です。格納した要素・キー・Comparerの等価性とハッシュ値は安定している必要があります。
+
+## AIエージェント向けサポート
+
+NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資料を含めます。検出・導入方法は[パッケージとエージェントの利用](docs/ja/package.md)を参照してください。NuGetのrestoreだけで、すべてのエージェントにスキルが導入されるわけではありません。
+
+## 開発
+
+`python3 eng/validate.py` を実行します。対象を絞った検証とパッケージ検証は[開発手順](docs/ja/development.md)、開発方針は [AGENTS.md](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md) に記載しています。判断の経緯と残作業は [Issue #7](https://github.com/Immutive/ValueCollections/issues/7) で管理します。
+
+## 配布状態
+
+現在は開発用成果物を生成します。パッケージ公開前に、リリースのライセンスと配布先を決定する必要があります。

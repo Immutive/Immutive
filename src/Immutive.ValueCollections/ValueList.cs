@@ -1,0 +1,68 @@
+using System.Collections;
+using System.Collections.Immutable;
+
+namespace Immutive.ValueCollections;
+
+/// <summary>Persistent immutable tree list with ordered list equality; indexed access and single edits are O(log n).</summary>
+[System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateValueList))]
+public sealed class ValueList<T> : IValueList<T>, IEquatable<ValueList<T>>
+{
+    private readonly ImmutableList<T> items;
+    private HashCache hashCache;
+    /// <summary>Gets the element equality comparer; its reference identity is part of the value domain.</summary>
+    public IEqualityComparer<T> ElementComparer { get; }
+    private ValueList(ImmutableList<T> items, IEqualityComparer<T> comparer)
+    { this.items = items; ElementComparer = comparer; }
+    internal static ValueList<T> FromImmutable(ImmutableList<T> items, IEqualityComparer<T> comparer) => new(items, comparer);
+    internal ImmutableList<T>.Builder CreateNativeBuilder() => items.ToBuilder();
+    /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
+    public ValueList(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
+        : this(items.ToImmutableList(), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
+    /// <summary>Gets the empty snapshot with default comparison policies.</summary>
+    public static ValueList<T> Empty { get; } = new(ImmutableList<T>.Empty, EqualityComparer<T>.Default);
+    /// <summary>Gets the number of elements or entries.</summary>
+    public int Count => items.Count;
+    /// <summary>Gets the element at the specified zero-based index.</summary>
+    public T this[int index] => items[index];
+
+    /// <summary>Returns a snapshot with the element appended.</summary>
+    public ValueList<T> Add(T item) => With(this.items.Add(item));
+    IValueList<T> IValueList<T>.Add(T item) => Add(item);
+    /// <summary>Returns a snapshot with the element inserted at the specified index.</summary>
+    public ValueList<T> Insert(int index, T item) => With(this.items.Insert(index, item));
+    IValueList<T> IValueList<T>.Insert(int index, T item) => Insert(index, item);
+    /// <summary>Returns a snapshot with the specified element replaced.</summary>
+    public ValueList<T> SetItem(int index, T item) => With(this.items.SetItem(index, item));
+    IValueList<T> IValueList<T>.SetItem(int index, T item) => SetItem(index, item);
+    /// <summary>Returns a snapshot with the entry at the specified zero-based index removed.</summary>
+    public ValueList<T> RemoveAt(int index) => With(this.items.RemoveAt(index));
+    IValueList<T> IValueList<T>.RemoveAt(int index) => RemoveAt(index);
+    private ValueList<T> With(ImmutableList<T> next) => ReferenceEquals(items, next) ? this : new(next, ElementComparer);
+    /// <summary>Returns a snapshot with the supplied elements appended in enumeration order.</summary>
+    public ValueList<T> AddRange(IEnumerable<T> values) => With(items.AddRange(values));
+    /// <summary>Returns a snapshot with the supplied elements inserted at the specified index in enumeration order.</summary>
+    public ValueList<T> InsertRange(int index, IEnumerable<T> values) => With(items.InsertRange(index, values));
+    /// <summary>Returns a snapshot with the specified contiguous range removed.</summary>
+    public ValueList<T> RemoveRange(int index, int count) => With(items.RemoveRange(index, count));
+    /// <summary>Returns an empty snapshot that retains the current comparison policies.</summary>
+    public ValueList<T> Clear() => ReferenceEquals(ElementComparer, EqualityComparer<T>.Default) ? Empty : With(ImmutableList<T>.Empty);
+    IValueList<T> IValueList<T>.Clear() => Clear();
+
+    /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
+    public bool Equals(ValueList<T>? other) => Equals((IValueList<T>?)other);
+    /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
+    public bool Equals(IValueList<T>? other) =>
+        other is ValueList<T> list && ReferenceEquals(ElementComparer, list.ElementComparer) && ReferenceEquals(items, list.items) || ValueEquality.OrderedEquals(this, other);
+    /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
+    public override bool Equals(object? obj) => obj is IValueList<T> other && Equals(other);
+    /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
+    public override int GetHashCode() => hashCache.TryGet(out int hash) ? hash : hashCache.Store(ValueEquality.OrderedHash(this));
+    /// <summary>Tests value equality of two snapshots, including null.</summary>
+    public static bool operator ==(ValueList<T>? left, ValueList<T>? right) => object.Equals(left, right);
+    /// <summary>Tests inequality of two snapshots, including null.</summary>
+    public static bool operator !=(ValueList<T>? left, ValueList<T>? right) => !object.Equals(left, right);
+    /// <summary>Returns an enumerator over this immutable snapshot in representation order.</summary>
+    public ImmutableList<T>.Enumerator GetEnumerator() => items.GetEnumerator();
+    IEnumerator<T> IEnumerable<T>.GetEnumerator() => ((IEnumerable<T>)items).GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<T>)items).GetEnumerator();
+}

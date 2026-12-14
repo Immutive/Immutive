@@ -1,0 +1,59 @@
+---
+name: immutive-valuecollections
+description: Use Immutive.ValueCollections in C# applications. Apply when selecting immutable collection storage, defining content equality and comparer policies, constructing with builders, interoperating with IImmutable interfaces, using multimaps or priority queues, or correcting VC001 diagnostics.
+---
+
+# Use Immutive.ValueCollections
+
+Use `Immutive.ValueCollections` as the namespace and package ID. Target .NET 10. Read the skill from the project's resolved package version.
+
+## Choose the semantic domain first
+
+- Use `IValueList<T>` for indexed, ordered values; choose `ValueArray<T>` for O(1) indexing with copying edits or `ValueList<T>` for O(log n) indexed edits.
+- Use `IValueSet<T>` for unordered unique elements and `IValueDictionary<TKey,TValue>` for unordered key/value associations.
+- Choose `ValueSet` / `ValueDictionary` for persistent updates, `ValueHashSet` / `ValueHashDictionary` for hash lookup with copied snapshots, `ValueSortedSet` / `ValueSortedDictionary` for sorted traversal, and `ValueFrozenSet` / `ValueFrozenDictionary` for read-heavy snapshots.
+- Choose `ValueSortedArrayDictionary` for compact sorted storage and binary-search lookup; budget O(n log n) for changed updates in the current implementation.
+- Use `IValueOrderedDictionary` when insertion position is part of equality.
+- Use `IValueStack`, `IValueQueue`, or `IValueDeque` for their distinct access and equality semantics.
+- Use `IValueMultiMap<TKey,TValue>` for a map of sets: Count counts keys, PairCount counts distinct pairs.
+- Use `IValuePriorityQueue<TElement,TPriority>` for minimum-priority removal with FIFO ties and preserved duplicates.
+
+Consult the version-matched package's `docs/en/complexity.md` for detailed operation, hash, builder, and retained-snapshot costs. When using an installed copy of this skill, resolve that document from the package root rather than assuming a relative repository path.
+
+## Preserve the equality policy
+
+Compare interface-typed values with `Equals` or `object.Equals`. Use `ReferenceEquals` only for intentional identity checks. Resolve VC001 instead of suppressing it.
+
+Require matching semantic domains and the same equality comparer instances. A list and a queue remain different values even when their enumerations match. Reuse custom comparer instances; do not infer equivalence from a few sample inputs.
+
+Keep keys, elements, and comparers stable for equality and hashing. Do not persist cached hash codes. Collection immutability does not deep-freeze element objects.
+
+Use `ToValue*` to change storage while retaining comparison policies. Specify only the policies intentionally changed. Constructor defaults differ across families; pass all comparers when deliberately selecting a policy. For sorted storage, require ordering-zero exactly when equality holds. Include priority ordering identity when reasoning about priority queue equality.
+
+## Construct and update
+
+Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot.
+
+Use `ToBuilder()` or the appropriate `Value...Builder` for repeated edits. Select list/set/dictionary storage with `ValueListStorage`, `ValueSetStorage`, or `ValueDictionaryStorage`. Keep the builder on one thread and call `Build()` at snapshot boundaries. Previously built snapshots remain unchanged.
+
+Do not assume every builder is faster: stack Push/Pop already share nodes, while its builder Build reconstructs the snapshot. Hash/array/frozen Build copies or rebuilds storage. Measure the workload when performance decides the representation.
+
+## Interoperate with .NET
+
+Assign List, Set, Dictionary, Stack, and Queue values to their corresponding `System.Collections.Immutable.IImmutable*` interfaces. Use an interface-typed variable for default interface members that the concrete class does not expose publicly.
+
+For standard list methods with an explicit equalityComparer parameter, null means `EqualityComparer<T>.Default`. Pass the stored `ElementComparer` to use it. One-argument value list Contains/IndexOf/Remove use the stored comparer; LINQ calls through IEnumerable may use default equality.
+
+Read stored representatives through standard set TryGetValue or dictionary TryGetKey. Their current fallback is O(n); on failure their out value is the input representative.
+
+## Handle specialized operations
+
+Use `source.ToValueMultiMap()` on an IValueMultiMap to copy it; do not treat grouped enumeration as flat input.
+
+Use `TryDequeue(out element, out priority, out remainder)` for priority queues and inspect the Boolean before consuming element or priority. Use two-out TryDequeue for ordinary queues. Empty Try removal returns the original remainder.
+
+Read [recipes](references/recipes.md) for compilable dictionary, multimap, and priority-queue examples.
+
+## Verify the consumer
+
+Build the consuming project with nullable analysis and its normal warnings enabled. Exercise content equality, comparer retention, unchanged previous snapshots, and empty Try behavior relevant to the change. Check that the actual package analyzer reports a deliberately incorrect interface reference comparison when diagnosing analyzer loading. Use the repository harness when changing the library itself.

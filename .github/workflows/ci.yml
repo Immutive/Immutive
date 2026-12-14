@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Verify source, tests, documentation, and package consumer
+        run: python3 eng/validate.py
+      - name: Keep verification results and development package
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: verification
+          retention-days: 7
+          path: |
+            artifacts/verification.json
+            artifacts/test-results/**
+            artifacts/*.nupkg
+          if-no-files-found: warn

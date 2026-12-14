@@ -1,0 +1,84 @@
+# API契約
+
+[English](../en/api.md) · [README](../../README.ja.md) · [計算量](complexity.md)
+
+## .NET標準のイミュータブルインターフェース
+
+| 値コレクションの契約 | 標準の契約 | 等価性を定義する単位 |
+|---|---|---|
+| `IValueList<T>` | `IImmutableList<T>` | 順序付きの要素 |
+| `IValueSet<T>` | `IImmutableSet<T>`、`IReadOnlySet<T>` | 順序に依存しない、重複のない要素 |
+| `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 順序に依存しないキーと値の対応 |
+| `IValueStack<T>` | `IImmutableStack<T>` | 先頭から末尾に並ぶスタック要素 |
+| `IValueQueue<T>` | `IImmutableQueue<T>` | 取り出し順のキュー要素 |
+
+各値インターフェースは、それぞれの `IEquatable<IValue...>` も提供します。値インターフェースの更新メソッドは値インターフェースを返します。標準インターフェース経由では標準の型を返しますが、実体は同じ値コレクションです。
+
+標準操作と橋渡しはデフォルトインターフェースメソッドで提供します。C#では、このメソッドはインターフェース経由で呼び出します。具象クラスに同名の公開メソッドが存在するとは限りません。標準操作を一通り使う場合は `IValueList<T>` や `IImmutableList<T>` などの型で保持してください。
+
+`IValueCollection<T>` と `IValueSequence<T>` はマーカーであり、異なる種類のコレクション同士の等価性を定義しません。組み込みのスナップショットはすべて参照型です。`default` はnull、`Empty` はnullではない空の値です。
+
+## 等価性とハッシュ
+
+- 等価性を比較する対象は、同じ型引数を持つ同じ意味のコレクションです。配列型とツリー型のList、各種のSet、各種のDictionaryは内部表現をまたいで比較できます。
+- 等価な値は、等価Comparerのインスタンスが同一である必要があります。`ReferenceEquals` で判定し、辞書ではキーと値のComparerを個別に比較します。比較規則が同じに見えても、異なるComparerインスタンスは別の等価性の単位です。
+- List、Stack、Queue、Deque、OrderedDictionaryは順序を含めて比較します。Setと通常のDictionaryでは順序を比較しません。
+- Sorted Set／Dictionaryの順序Comparerは、内部表現と列挙順を決めます。等価性には含めません。PriorityQueueでは取り出し動作を決めるため、順序Comparerの参照同一性も等価性に含めます。
+- 契約を満たす実装では `object.Equals`、型付き `Equals`、`GetHashCode` が整合します。
+- ハッシュ値はキャッシュされ、プロセス内で使用する値です。永続化や暗号学的ダイジェストには使用しません。
+- 格納した要素・キー・Comparerの等価性とハッシュ値は安定している必要があります。構築時に要素オブジェクトを深くコピーしません。Comparerはイミュータブルかつスレッドセーフで、等価性とハッシュの規則を満たし、nullはnullとのみ等価、nullのハッシュは0とする必要があります。
+
+インターフェース型の値には `Equals` を使います。同じ具象型の `==` 演算子は値を比較します。インターフェース、object、ジェネリック制約を通した組み込みの参照比較では、この演算子が呼ばれない場合があります。VC001は静的に識別できるケースを検出します。型情報を失ったobject変数やdynamicの中から、値の由来を復元する機能はありません。
+
+## Comparerの選択
+
+`ToValue*` は、対応する値コレクションからComparerのインスタンスを引き継ぎます。一部のComparerだけを明示した場合、指定したものだけを変更し、残りは引き継ぎます。等価性を変えると要素・キーが統合される場合があります。辞書で統合先の値が競合すると例外になります。
+
+コンストラクターの既定動作は次のとおりです。
+
+| コンストラクター | 等価Comparer省略時 |
+|---|---|
+| List、Array、Stack、Queue、Deque | 入力が `IValueSequence<T>` なら引き継ぎ、それ以外は既定Comparer |
+| Set、Dictionaryの各実装、OrderedDictionary | 既定Comparer。別の等価性を選ぶ場合は明示する |
+| MultiMapのフラットなキーと値の入力 | キーと値の既定Comparer |
+| PriorityQueue | 入力が対応するPriorityQueueなら引き継ぎ、それ以外は既定Comparer |
+
+内部表現を変え、Comparerを保持する用途には変換メソッドを使います。等価性を明示して構築する用途には、コンストラクターのComparer引数を使います。
+
+Sorted系では全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
+
+## Listの検索と削除
+
+値コレクションの拡張メソッドが選ばれる静的型では、`list.Contains(item)`、`list.IndexOf(item)`、`list.Remove(item)` は保存された `ElementComparer` を使います。`ValueCollectionExtensions.Contains(list, item)` と明示して呼ぶこともできます。Builderの `Contains`、`IndexOf`、`Remove` も保存されたComparerを使います。
+
+`equalityComparer` を受け取る標準操作では、nullは `EqualityComparer<T>.Default` を意味します。`IndexOf`、`LastIndexOf`、`Remove`、`Replace`、要素を指定する `RemoveRange` が対象です。保存されたComparerを使う場合は `list.ElementComparer` を渡します。`IEnumerable<T>` 経由ではLINQの既定比較が選ばれることがあるため、静的型とオーバーロードを確認してください。
+
+検索に使うComparerを変えても、戻り値のスナップショットが保持する等価性は変わりません。`Replace` は対象がない場合に例外を送出します。要素を指定する `RemoveRange` は、入力の各要素について最初の一致を1件ずつ削除します。
+
+## 検索失敗と例外
+
+- 標準Setの `TryGetValue` とDictionaryの `TryGetKey` は、格納されている代表値を返します。失敗時のout値は、標準契約どおり入力の代表値です。現在の共通実装はO(n)で走査します。
+- Dictionaryの `TryGetValue` は、失敗時にfalseとnull/defaultになり得る値を返します。辞書のキーと優先度はnull不可です。
+- 空コレクションの `Peek`、`Pop`、`Dequeue`、Dequeの削除は `InvalidOperationException` を送出します。Try拡張はfalseを返し、残りのコレクションとして元のスナップショットを返します。
+- PriorityQueueのTry操作は `TryDequeue(out element, out priority, out remainder)` です。失敗時の要素・優先度はnull/defaultになり得ます。Booleanを確認してから使います。
+- 一括操作の拡張メソッドは、空の入力でもnullのレシーバー・入力を検証します。
+- Dictionaryの `Add` は、同じキーに等価な値がある場合は変更せず、競合する値の場合は例外を送出します。`SetItem` は追加または置換します。
+
+## 特殊なコレクション
+
+| 種類 | 契約 |
+|---|---|
+| Deque | 先頭から末尾の順序と両端の更新。List／Stack／Queueとは別の等価性 |
+| OrderedDictionary | キーと値の対応に加えて挿入位置も値の一部 |
+| MultiMap | 値が集合となる辞書。空のグループを保持せず、重複ペアを統合。`Count` はキー数、`PairCount` は重複を除いたペア数 |
+| PriorityQueue | 最小優先度から取り出し、同じ優先度はFIFO。重複を保持し、取り出し順で列挙 |
+
+これらは固有のイミュータブル操作と読み取り専用コレクションの契約を提供します。意味の異なる標準インターフェースは継承しません。MultiMapの列挙はグループ化された `IValueSet<TValue>` を返しますが、構築時の入力はフラットなキーと値です。専用の `IValueMultiMap` 変換は、元の値型と両方のComparerを保持します。
+
+等価な優先度は同じFIFOバケットに格納します。`Peek` と列挙ではバケットの代表優先度を返すため、各入力の表記そのものとは異なる場合があります。
+
+## Builderと外部実装
+
+List、Set、Dictionary、OrderedDictionary、Stack、Queue、Deque、MultiMap、PriorityQueueの9種類にBuilderを提供します。List／Set／DictionaryのBuilderはストレージ列挙型で内部表現を選択できます。構築済みスナップショットは、その後のBuilder操作で変化しません。Builder自体は単一スレッド内で使用します。[Buildとメモリの計算量](complexity.md)を参照してください。
+
+外部実装は1つの等価性の単位を実装し、`object.Equals` と `GetHashCode` をオーバーライドして、同じ契約を満たす他実装とも比較できる必要があります。更新時もComparerの参照同一性とスナップショットを保持します。`ValueEquality` の順序付き比較ヘルパーでは、呼び出し側がコレクションの意味の一致を確認します。MultiMapとPriorityQueueは、同じ比較方針の組み込みスナップショットへ比較・ハッシュを委譲できます。マーカーインターフェースだけで、これらの規則が強制されるわけではありません。
