@@ -45,7 +45,7 @@ internal sealed class Measurements(bool verify)
 
     internal void Pair(string scenario, string baseline, Func<int> first, long firstBudget,
         string candidate, Func<int> second, long secondBudget, double ratioLimit,
-        Counters? calls = null, long retained = 0)
+        Counters? calls = null, long? retained = null)
     {
         string Observe(Func<int> operation, out int result)
         {
@@ -92,7 +92,7 @@ internal sealed class Measurements(bool verify)
     }
 
     internal void Print(string scenario, string operation, Sample[] samples, Sample[] baseline, long budget,
-        string counts = "-\t-\t-\t-", long retained = 0, int iterations = 1)
+        string counts = "-\t-\t-\t-", long? retained = null, int iterations = 1)
     {
         int middle = samples.Length / 2;
         var times = samples.Select(x => x.Microseconds).Order().ToArray();
@@ -100,7 +100,7 @@ internal sealed class Measurements(bool verify)
         double timeRatio = times[middle] / baseline.Select(x => x.Microseconds).Order().ElementAt(middle);
         double byteRatio = (double)bytes / baseline.Select(x => x.Bytes).Order().ElementAt(middle);
         Console.WriteLine($"{scenario}\t{operation}\t{iterations}\t{times[middle]:F3}\t{times[0]:F3}\t{times[^1]:F3}" +
-            $"\t{timeRatio:F6}\t{bytes}\t{byteRatio:F6}\t{retained}\t{counts}");
+            $"\t{timeRatio:F6}\t{bytes}\t{byteRatio:F6}\t{retained?.ToString() ?? "-"}\t{counts}");
         Limit(bytes <= budget, $"{scenario} {operation} の割当量が上限 {budget} B を超えました。実測 {bytes} B");
     }
 
