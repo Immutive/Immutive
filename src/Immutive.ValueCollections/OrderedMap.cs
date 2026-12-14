@@ -13,23 +13,25 @@ internal sealed class OrderedMap<TKey, TValue> : IReadOnlyCollection<KeyValuePai
     private readonly Dictionary<TKey, int> positions;
     private int version;
 
-    internal OrderedMap(IEqualityComparer<TKey>? comparer = null)
+    internal OrderedMap(IEqualityComparer<TKey>? comparer = null, int capacity = 0)
     {
-        entries = new List<KeyValuePair<TKey, TValue>>();
-        positions = new Dictionary<TKey, int>(comparer);
+        entries = new List<KeyValuePair<TKey, TValue>>(capacity);
+        positions = new Dictionary<TKey, int>(capacity, comparer);
     }
 
     internal OrderedMap(IEnumerable<KeyValuePair<TKey, TValue>> source, IEqualityComparer<TKey> comparer)
+        : this(comparer, GetInitialCapacity(source))
     {
-        // The portable map exposes Count through IReadOnlyCollection, which
-        // modern LINQ's TryGetNonEnumeratedCount does not recognize.
-        int capacity = source is IReadOnlyCollection<KeyValuePair<TKey, TValue>> collection
-            ? collection.Count
-            : CollectionCompatibility.TryGetCount(source, out int count) ? count : 0;
-        entries = new List<KeyValuePair<TKey, TValue>>(capacity);
-        positions = new Dictionary<TKey, int>(capacity, comparer);
         foreach (var pair in source) Add(pair.Key, pair.Value);
     }
+
+    // The portable map exposes Count through IReadOnlyCollection, which
+    // modern LINQ's TryGetNonEnumeratedCount does not recognize. Unknown-count
+    // inputs start empty; discovering capacity must never enumerate the source.
+    internal static int GetInitialCapacity(IEnumerable<KeyValuePair<TKey, TValue>> source)
+        => source is IReadOnlyCollection<KeyValuePair<TKey, TValue>> collection
+            ? collection.Count
+            : CollectionCompatibility.TryGetCount(source, out int count) ? count : 0;
 
     public int Count => entries.Count;
     internal IEnumerable<TKey> Keys { get { foreach (var pair in this) yield return pair.Key; } }

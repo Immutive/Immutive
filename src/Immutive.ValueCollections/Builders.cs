@@ -390,7 +390,7 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
         Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? (items as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default;
         ValueComparer = valueComparer ?? (items as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer ?? EqualityComparer<TValue>.Default;
-        this.items = new(KeyComparer);
+        this.items = new(KeyComparer, OrderedMap<TKey, TValue>.GetInitialCapacity(items));
         foreach (var (key, value) in items) Add(key, value);
     }
     /// <summary>Gets the number of elements or entries.</summary>

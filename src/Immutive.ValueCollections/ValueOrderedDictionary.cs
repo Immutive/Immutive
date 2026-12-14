@@ -27,7 +27,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
         Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? throw new ArgumentNullException(nameof(keyComparer));
         ValueComparer = valueComparer ?? EqualityComparer<TValue>.Default;
-        this.items = new(KeyComparer);
+        this.items = new(KeyComparer, OrderedMap<TKey, TValue>.GetInitialCapacity(items));
         foreach (var (key, value) in items)
         {
             if (this.items.TryGetValue(key, out var existing))
