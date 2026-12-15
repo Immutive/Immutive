@@ -192,6 +192,9 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int> { Item1 = a } == new ValueTuple<IValueList<int>, int> { Item1 = b };")]
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int>(a, 1) != new ValueTuple<IValueList<int>, int>(b, 1);")]
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => ((IValueList<int> Values, int Id))new() { Values = a, Id = 1 } == (b, 1);")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int>(null, 1) { Item1 = a } != (b, 1);")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (null, a) == (b, b);")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (a, a) != (null, b);")]
     public async Task Tuple_operators_report_reference_equality_in_known_collection_elements(string method)
     {
         var diagnostic = Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
@@ -221,6 +224,22 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => ((IReadOnlyCollection<int>, int))a != ((IReadOnlyCollection<int>, int))b;")]
     public async Task Tuple_standard_conversion_chains_preserve_collection_element_provenance(string method)
         => Assert.Equal("VC001", Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }")).Id);
+
+    [Theory]
+    [InlineData("static bool M((NumberCollection, int) a, (NumberCollection, int) b) => ((object, int))((NumberCollection?, int))a == ((object, int))((NumberCollection?, int))b;")]
+    [InlineData("static bool M((NumberCollection?, int) a, (NumberCollection?, int) b) => ((object, int))((NumberCollection, int))a != ((object, int))((NumberCollection, int))b;")]
+    [InlineData("static bool M<T>((T, int) a, (T, int) b) where T : struct, IValueCollection<int> => ((object, int))((T?, int))a == ((object, int))((T?, int))b;")]
+    [InlineData("static bool M((object, int) a, (NumberCollection, int) b) => a != ((object, int))((NumberCollection?, int))b;")]
+    [InlineData("static bool M((object, int) a) => a == ((object, int))((NumberCollection?, int))default((NumberCollection, int));")]
+    public async Task Tuple_nullable_element_conversions_preserve_collection_provenance(string method)
+        => Assert.Equal("VC001", Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }")).Id);
+
+    [Theory]
+    [InlineData("static bool M((NumberCollection?, int) a) => ((object, int))a == ((object, int))default((NumberCollection?, int));")]
+    [InlineData("static bool M((NumberCollection?, int) a) => ((object, int))a != ((object, int))(new NumberCollection?(), 1);")]
+    [InlineData("static bool M((int?, int) a, (object, int) b) => ((object, int))((long?, int))a == b;")]
+    public async Task Tuple_nullable_element_conversions_preserve_valid_comparisons(string method)
+        => Assert.Empty(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
 
     [Fact]
     public async Task Tuple_conversion_that_creates_a_collection_from_null_still_reports_reference_equality()
@@ -259,6 +278,9 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int>(null, 1) == (a, 1);")]
     [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int> { Item2 = 1 } != (a, 1);")]
     [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int> { Item1 = null, Item2 = 1 } == (a, 1);")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int>(a, 1) { Item1 = null } == (b, 1);")]
+    [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int>(item2: 1, item1: null) != (a, 1);")]
+    [InlineData("static bool M(IValueList<int> a) => ((IValueList<int> Values, int Id))new() { Values = null, Id = 1 } == (a, 1);")]
     public async Task Tuple_value_operators_nulls_and_unknown_elements_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
 
