@@ -42,8 +42,11 @@ internal static class ScreenExample
         if (!totals.After.Values.Select(v => v.Value).SequenceEqual([500, 10m]) ||
             totals.Changes.Single() is not { Before.Value: 8m, After.Value: 10m })
             throw new InvalidOperationException("税率を変えると税額だけが変わる想定です。");
-        if (parcels.Compare(new(false, 2), new(true, 3)).Changes.Single() is not { Before.Value: 400, After.Value: 700 })
+        if (parcels.Compare(new(false, 2), new(true, 3)).Changes.Single() is not { Before.Value: 400L, After.Value: 700L })
             throw new InvalidOperationException("保存した料金表で送料を計算できません。");
+        var high = SavedScreens.FromJson(SavedScreens.Save(rate with { PerKilogram = int.MaxValue }).ToJson());
+        if (high.Restore().Parcels.Read(new(true, 3)).Values.Single().Value is not 6_442_451_491L)
+            throw new InvalidOperationException("1 kg あたりの料金が大きいときも送料を 64 ビットで計算します。");
 
         foreach (var invalid in new[]
         {

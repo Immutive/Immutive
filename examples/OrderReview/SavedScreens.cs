@@ -31,18 +31,19 @@ internal sealed record SavedScreens(int Version, JsonElement OrderSelection, Tar
         var id = FormattableString.Invariant(
             $"{rate.Rule}/{rate.Version}/{rate.Local}/{rate.Remote}/{rate.PerKilogram}");
         return Parcel.StructureSchema.Extend(b => b.Scalar("Fee", parcel =>
-            checked((parcel.Remote ? rate.Remote : rate.Local) + parcel.Kilograms * rate.PerKilogram),
+            (parcel.Remote ? rate.Remote : rate.Local) + (long)parcel.Kilograms * rate.PerKilogram,
             contract: new(unitId: "JPY", calculationId: id)));
     }
 
     private static string TypeId(Type type) => type == typeof(int) ? "int32" :
-        type == typeof(bool) ? "bool" : throw new InvalidDataException("未登録の項目型です。");
+        type == typeof(long) ? "int64" : type == typeof(bool) ? "bool" :
+        throw new InvalidDataException("未登録の項目型です。");
 
     internal static SavedScreens Save(Tariff rate)
     {
         var order = Orders.Select(Orders.GetField<int>("Shipping"), Orders.GetField<decimal>("Tax"));
         var parcel = BuildParcel(rate);
-        var fee = parcel.Select(parcel.GetField<int>("Fee"));
+        var fee = parcel.Select(parcel.GetField<long>("Fee"));
         return new(1, JsonElement.Parse(order.SaveSelection()), rate,
             JsonElement.Parse(parcel.ExportStructure(TypeId).ToJson()), JsonElement.Parse(fee.SaveSelection()));
     }
