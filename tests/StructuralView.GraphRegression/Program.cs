@@ -371,6 +371,23 @@ static void BatchOverlaps()
     var duplicate = new FieldSelectionSnapshot(indexed.Version, [.. indexed.Selections, indexed.Selections[7]]);
     var failure = Check.Throws<FieldSelectionRestoreException>(() => sequence.Restore(duplicate));
     Check.Equal<int?>(16, failure.Errors.Single().SelectionIndex);
+
+    // 同じ瞬間でも時差を区別できる独自キーを、既定の等価性でまとめない。
+    var times = ReflectionSchema.CreateFieldCatalog<HashSet<DateTimeOffset>>(new("times"));
+    var offsets = Enumerable.Range(0, 3).Select(i => DateTimeOffset.UnixEpoch.ToOffset(TimeSpan.FromHours(i)));
+    var byOffset = offsets.Select(time =>
+        Select("times", "auto:e", ElementSelector.ByKey(Ref("times", "auto:"), time))).ToArray();
+    _ = times.Prepare(byOffset);
+
+    var tree = TreeSchema().CreateFieldCatalog(new("tree"));
+    var parent = Ref("tree", "auto:m:Children");
+    var children = Ref("tree", "auto:m:Children/e/m:Children");
+    FieldSelection Leaf(string key, ElementSelector child) => Select("tree",
+        "auto:m:Children/e/m:Children/e/m:Value", ElementSelector.ByKey(parent, key), child);
+    var leaf = ElementSelector.ByKey(children, "leaf");
+    var other = ElementSelector.ByKey(children, "other");
+    _ = tree.Prepare(Leaf("a", leaf), Leaf("b", leaf), Leaf("a", other));
+    Check.Throws<ArgumentException>(() => tree.Prepare(Leaf("a", leaf), Leaf("b", leaf), Leaf("a", ElementSelector.All(children))));
 }
 
 static void OriginOwnership()

@@ -510,19 +510,46 @@ internal sealed class CatalogPlan<TSource>
             foreach (var group in cursors.Index().GroupBy(c => c.Item.Definition.Id, StringComparer.Ordinal))
             {
                 var entries = group.ToArray();
-                if (entries.Length > 1 && entries.Any(c => c.Item.Bindings.Any(b => b is Binding.ByKey or Binding.Filter)))
+                if (entries.Length < 2) continue;
+                if (entries.Any(c => c.Item.Bindings.Any(b => b is Binding.ByKey or Binding.Filter)))
                     (runtimeOverlapFields ??= new(StringComparer.Ordinal)).Add(group.Key);
+
+                // 同じ列の位置指定または標準キーだけなら、指定を一度ずつ調べる。
+                // 入力の比較規則で初めて一致するキーは引き続き ReadCore で検査する。
+                if (entries.Length > 2 && entries.All(e => CanIndex(e.Item.Bindings)))
+                {
+                    var seen = new HashSet<Binding>(entries.Length);
+                    foreach (var (index, cursor) in entries)
+                        if (!seen.Add(cursor.Bindings[0])) Report(reportOverlap, index);
+                    continue;
+                }
+
                 for (int i = 1; i < entries.Length; i++)
                     for (int j = 0; j < i; j++)
-                        if (entries[i].Item.Bindings.Zip(entries[j].Item.Bindings).All(p =>
-                            OverlapKnown(p.First, p.Second)))
+                        if (Overlaps(entries[i].Item.Bindings, entries[j].Item.Bindings))
                         {
-                            if (reportOverlap is null)
-                                throw new ArgumentException("Overlapping field selection.", nameof(selections));
-                            reportOverlap(entries[i].Index);
+                            Report(reportOverlap, entries[i].Index);
                             break;
                         }
             }
+
+            static void Report(Action<int>? report, int index)
+            {
+                if (report is null)
+                    throw new ArgumentException("Overlapping field selection.", nameof(selections));
+                report(index);
+            }
+        }
+
+        private bool CanIndex(ImmutableArray<Binding> bindings) => bindings is [Binding.ByIndex]
+            || bindings is [Binding.ByKey key] && owner.StandardCodec(key.Scope, key.KeyType) is not null;
+
+        private bool Overlaps(ImmutableArray<Binding> left, ImmutableArray<Binding> right)
+        {
+            // 同じ項目への指定は、検証済みの繰り返しの段数と順序が一致する。
+            for (int i = 0; i < left.Length; i++)
+                if (!OverlapKnown(left[i], right[i])) return false;
+            return true;
         }
 
         internal SavedElementSelector ExportSelector(int selection, int index, ElementSelector selector)
