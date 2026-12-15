@@ -237,7 +237,7 @@ public sealed class EqualityAnalyzerTests
     [Theory]
     [InlineData("static bool M((NumberCollection?, int) a) => ((object, int))a == ((object, int))default((NumberCollection?, int));")]
     [InlineData("static bool M((NumberCollection?, int) a) => ((object, int))a != ((object, int))(new NumberCollection?(), 1);")]
-    [InlineData("static bool M((int?, int) a, (object, int) b) => ((object, int))((long?, int))a == b;")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a == ((object, int))((long?, int))default((int?, int));")]
     public async Task Tuple_nullable_element_conversions_preserve_valid_comparisons(string method)
         => Assert.Empty(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
 

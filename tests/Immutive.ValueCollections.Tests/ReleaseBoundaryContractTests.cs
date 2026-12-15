@@ -219,7 +219,6 @@ public sealed class ReleaseBoundaryContractTests
             var clearedAgain = ClearSequence(empty);
 
             Assert.Empty(clearedAgain);
-            Assert.Equal(0, clearedAgain.Count);
             Assert.Same(policy, empty.ElementComparer);
             Assert.Same(policy, clearedAgain.ElementComparer);
             Assert.True(object.Equals(empty, clearedAgain));
@@ -275,6 +274,43 @@ public sealed class ReleaseBoundaryContractTests
         Assert.Equal(("first", "b"), clearedQueue.Enqueue("first", "b").Enqueue("second", "B").Peek());
         Assert.Equal(("VALUE", "A"), queue.Peek());
         Assert.Empty(clearedQueue);
+    }
+
+    [Fact]
+    public void Multimap_equality_distinguishes_pair_counts_when_the_key_count_is_unchanged()
+    {
+        var policy = StringComparer.OrdinalIgnoreCase;
+        var source = new ValueMultiMap<string, string>([new("A", "one")], policy, policy);
+        var expanded = source.Add("a", "two");
+        Assert.Equal(source.Count, expanded.Count);
+        Assert.Equal(1, source.PairCount);
+        Assert.Equal(2, expanded.PairCount);
+        Assert.False(source.Equals(expanded));
+        Assert.False(expanded.Equals(source));
+        Assert.False(object.Equals(source, expanded));
+        Assert.True(source["a"].SetEquals(["one"]));
+        Assert.True(expanded["A"].SetEquals(["one", "two"]));
+    }
+
+    [Fact]
+    public void Empty_multimap_conversion_applies_new_policies_without_creating_groups()
+    {
+        IValueMultiMap<string, string> source = new ValueMultiMap<string, string>([],
+            StringComparer.Ordinal, StringComparer.Ordinal);
+        var converted = source.ToValueMultiMap(StringComparer.OrdinalIgnoreCase, StringComparer.OrdinalIgnoreCase);
+        Assert.Empty(converted);
+        Assert.Equal(0, converted.PairCount);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, converted.KeyComparer);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, converted.ValueComparer);
+
+        var added = converted.Add("A", "VALUE").Add("a", "value");
+        Assert.Single(added);
+        Assert.Equal(1, added.PairCount);
+        Assert.True(added.Contains("a", "value"));
+        Assert.Empty(converted);
+        Assert.Empty(source);
+        Assert.Same(StringComparer.Ordinal, source.KeyComparer);
+        Assert.Same(StringComparer.Ordinal, source.ValueComparer);
     }
 
     [Theory]
@@ -341,6 +377,25 @@ public sealed class ReleaseBoundaryContractTests
         if (array) Assert.Throws<NotSupportedException>(() => customKeys.ToValueSortedArrayDictionary());
         else Assert.Throws<NotSupportedException>(() => customKeys.ToValueSortedDictionary());
         Assert.Equal(new[] { "b", "A" }, source.Keys);
+    }
+
+    [Fact]
+    public void Sorted_set_conversions_of_ordinary_input_use_default_equality_or_explicit_policy()
+    {
+        string[] input = ["b", "A", "a"];
+        var defaultPolicy = input.ToValueSortedSet();
+        var explicitOrdering = input.ToValueSortedSet(StringComparer.Ordinal);
+        Assert.Equal(input.OrderBy(item => item, Comparer<string>.Default), defaultPolicy);
+        Assert.Same(EqualityComparer<string>.Default, defaultPolicy.ElementComparer);
+        Assert.True(defaultPolicy.Equals(explicitOrdering));
+        Assert.Equal(defaultPolicy.GetHashCode(), explicitOrdering.GetHashCode());
+
+        var changedPolicy = input.ToValueSortedSet(StringComparer.OrdinalIgnoreCase, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(new[] { "A", "b" }, changedPolicy);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, changedPolicy.ElementComparer);
+        Assert.True(((IValueSet<string>)changedPolicy).TryGetValue("a", out var representative));
+        Assert.Equal("A", representative);
+        Assert.Equal(new[] { "b", "A", "a" }, input);
     }
 
     [Fact]
