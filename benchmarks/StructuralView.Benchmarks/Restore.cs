@@ -29,6 +29,7 @@ internal static class Restore
             Measurements.Measure("select", count, () => schema.Select(fields).IsSelected ? 1 : 0);
             Measurements.Measure("save", count, () => selected.SaveSelection().Length);
             Measurements.Measure("restore", count, () => schema.RestoreSelection(json).IsSelected ? 1 : 0);
+            Measurements.Measure("read", count, () => reopened.Read(order).Values.Count(v => v.Value is decimal));
             Measurements.Measure("verify+restore", count, () => Reopen().IsSelected ? 1 : 0);
         }
     }

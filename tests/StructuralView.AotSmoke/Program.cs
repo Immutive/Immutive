@@ -14,7 +14,7 @@ var selected = source.Select(items.ByKey(7).Price);
 var before = new AotReport([new AotItem(7, 10), new AotItem(8, 20)]);
 var after = new AotReport([new AotItem(8, 20), new AotItem(7, 11)]);
 var restored = source.RestoreSelection(selected.SaveSelection());
-if (!Equals(restored.Read(after).Values.Single().Value, 11d))
+if (restored.Read(after).Values.Single() is not { SelectionIndex: 0, Value: 11d })
     throw new InvalidOperationException("Unexpected saved selection.");
 var comparison = selected.Compare(before, after);
 if (comparison.Changes.Count() != 1 || !comparison.RenderMarkdown().Contains("11", StringComparison.Ordinal))
@@ -38,6 +38,12 @@ if (keyed.RestoreSelection(saved).Read(new([new(8, 20), new(7, 11)])).Values.Sin
 var changed = keyed.Transform(lines, line => line.Without(lines.Price)
     .Extend(b => b.Scalar("Tax", item => item.Price / 10)));
 var changedLines = changed.GetRepeat(lines.Source);
+try
+{
+    changed.RestoreSelection(saved);
+    throw new InvalidOperationException("Restored a removed field.");
+}
+catch (StructureSelectionRestoreException error) when (error.Errors is [{ SelectionIndex: 0, FieldId: not null }]) { }
 var tax = changedLines.Element.GetField<double>("Tax");
 var selection = changed.Select(changedLines.ByKey(7).Get(tax));
 if (changed.RestoreSelection(selection.SaveSelection()).Read(new([new(8, 20), new(7, 10)]))

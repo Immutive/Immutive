@@ -120,9 +120,29 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 ## 設定画面で無効な指定をまとめて知らせる
 
-画面上の指定ごとに `Select(指定).SaveSelection()` の結果と、点検したい項目の `SchemaId` と `Id` をアプリに保存します。明細の照合方法を点検するときは親の一覧の ID を使います。定義全体は一度だけ `ExportStructure` で保存します。
+画面の順でまとめて `Select` に渡し、`SaveSelection()` の結果を一つ保存します。定義全体は `ExportStructure` で保存します。次に開くときは、定義の変更を点検し、選択前のスキーマで `RestoreSelection` を呼びます。
 
-[注文画面の例](../tests/SelectionContracts/SelectionScreen.cs) では、まず新旧の定義を比較します。次に画面の順に一つずつ `RestoreSelection` を試し、復元できなかった指定と定義の差分を照合します。注文を読み取らずに、次の 3 件をまとめて案内できます。
+```csharp
+try
+{
+    var selected = current.RestoreSelection(json);
+    // 定義の変更を確認したうえで selected.Read(order) に進む。
+}
+catch (StructureSelectionRestoreException error)
+{
+    foreach (var item in error.Errors)
+    {
+        var where = item.SelectionIndex is int i ? $"{i + 1} 番目" : "設定全体";
+        Console.WriteLine($"{where} {item.FieldId} {item.Message}");
+    }
+}
+```
+
+`StructureSelectionRestoreException` は `ArgumentException` を継承します。一つでも不備があると復元全体が失敗します。読み込めた各指定について、最初の不備を保存順に `Errors` で受け取れます。`SelectionIndex` は 0 始まりです。JSON として読み込めない場合や設定全体の形式・版・スキーマが合わない場合は `null` です。`SchemaId` と `FieldId` は保存時の対象項目を特定できた場合に入ります。`Message` は説明用です。
+
+[5 件の指定を点検するテスト](../tests/SelectionContracts/Program.cs) の `CheckSelectionFeedback` では、廃止した単価の ID、正しい単価、同じ指定の重複、数量の古い親 ID、整数の範囲外のキーを一括で復元します。1・3・4・5 番目が不備として返ります。入力の辞書が持つ比較器など、実際に読み取って初めて分かる重複は復元時には検出できません。
+
+[注文画面の例](../tests/SelectionContracts/SelectionScreen.cs) では、画面の各指定に、点検したい項目の `SchemaId` と `Id` も残しています。明細の照合方法を点検するときは親の一覧の ID を使います。復元できなかった指定と定義の差分を照合すると、注文を読み取らずに次の 3 件を案内できます。
 
 | 画面上の位置 | 指定 | 確認できた変更 |
 |---|---|---|
@@ -130,9 +150,9 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 | 3 | 送料 | 以前の親の下に送料がない |
 | 4 | 金額 | 以前の項目 ID がない |
 
-2 番目の明細数は復元できました。定義の差分だけでは、同じ意味の項目が別の場所に移ったのか、削除されたのかを区別できません。差分から原因が分からない場合は、保存した指定の確認を促します。
+2 番目の明細数には不備がありません。定義の差分だけでは、同じ意味の項目が別の場所に移ったのか、削除されたのかを区別できません。差分から原因が分からない場合は、保存した指定の確認を促します。
 
-一括保存した選択の `RestoreSelection` が失敗すると、公開 API が返すのは `ArgumentException` です。例外の文面から指定位置を推測するのは避けてください。また、明細 7 の単価と全明細の単価はそれぞれ復元できても、両方を同じ `Select` に渡すと重複があるため拒否されます。
+明細 7 の単価と全明細の単価はそれぞれ復元できても、両方を同じ `Select` に渡すと重複があるため拒否されます。
 
 ## 取得件数が変わる指定を画面の行に戻す
 
@@ -147,4 +167,18 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 一括の `Read` では出荷一覧の取得は 1 回です。値の `Path` から出荷や明細のキーをたどれますが、二つの欠損の `Path` はどちらも出荷 1 の明細一覧までです。`All()` や `Where` は 0 件のこともあるため、指定と値を先頭から一つずつ対応付けると行がずれます。
 
-元の指定を確実に区別するには、指定ごとに `Select` と `Read` を行い、空の結果も含めて画面の行ごとに保持します。この例では出荷一覧を 4 回取得します。条件関数はアプリで再構築します。比較時は片側だけが条件を満たしても対応する両側の値が必要になるため、同じ指定の `Compare` で前後を追います。
+`StructureValue.SelectionIndex` はこの例では `0, 1, 1, 2, 3, 3` です。選択せずに全体を読んだ場合だけ `null` になります。指定ごとに空の結果も保持するには、一括で読み取った値を次のようにまとめます。
+
+```csharp
+var selected = schema.Select(requests);
+var results = selected.Read(input).Values.ToLookup(v => v.SelectionIndex!.Value);
+var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
+```
+
+条件関数はアプリで再構築します。比較では片側だけが条件を満たしても両側の値が必要になります。同じ `Compare` の `Before.Values` と `After.Values` で指定の位置を参照できます。
+
+## DB で明細キーと項目 ID を別々に管理する
+
+[列設定の例](../tests/SelectionContracts/StoredColumns.cs) では、アプリが明細型、整数のキー、数量と単価の型を把握し、画面で指定された項目を実行時に結び付けます。保存した定義と現在の定義を比較し、変更があれば利用者に確認します。項目と親の ID を照合してから `ByKey` と `Get` で選択を作るため、選択の JSON を分解する必要はありません。
+
+この例では、同じ比較内で取得できた単一値だけを `Path` で引けるようにします。表示行の `GetSourcePath()` や値の変更の `Path` から元の値を探し、`SelectionIndex` で列設定に戻ります。欠損、親の変更、別の比較への対応付けにはこの索引を使えません。

@@ -46,7 +46,7 @@ dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.B
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restore
 ```
 
-`select` は準備済みの項目指定から選択を作り、`save` は選択を JSON に変換します。`restore` は選択の JSON を読み、重複やキー、照合規則を検査して選択を復元します。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。ファイルへの読み書き、入力の取得、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
+`select` は準備済みの項目指定から選択を作り、`save` は選択を JSON に変換します。`restore` は選択の JSON を読み、重複やキー、照合規則を検査して選択を復元します。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。`read` は復元済みの選択で注文を読み、単価を取得できた件数を数えます。ファイルへの読み書き、注文データの作成、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
 
 ## 表示用ツリーを使い回す費用
 

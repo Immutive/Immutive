@@ -1,22 +1,25 @@
 using Immutive.StructuralView;
 using OrderExample;
 
-// アプリの設定画面で選択を一つずつ保存し、注文を取得する前に点検する例。
+// 設定画面の選択をまとめて保存し、注文を取得する前に点検する例。
 internal static class SelectionScreen
 {
-    private sealed record Setting(string Name, string SchemaId, string FieldId, string Json);
+    private sealed record Setting(string Name, string SchemaId, string FieldId);
 
     private static List<(int Position, string Name, string Reason)> FindProblems(
-        Setting[] settings, StructureDefinitionSnapshot saved, StructureSchema<Order> current)
+        string json, Setting[] settings, StructureDefinitionSnapshot saved, StructureSchema<Order> current)
     {
         var changes = saved.Compare(current.ExportStructure(t => t.Name))
             .ToDictionary(d => (d.SchemaId, d.FieldId));
         var problems = new List<(int, string, string)>();
-        foreach (var (index, setting) in settings.Index())
+        try { current.RestoreSelection(json); }
+        catch (StructureSelectionRestoreException error)
         {
-            try { current.RestoreSelection(setting.Json); }
-            catch (ArgumentException)
+            foreach (var problem in error.Errors)
             {
+                if (problem.SelectionIndex is not int index || index >= settings.Length)
+                    return [(0, "設定全体", "保存した設定を確認")];
+                var setting = settings[index];
                 // 例外の文面は解析しない。定義の変更から確認できた事実だけを表示する。
                 var change = changes.GetValueOrDefault((setting.SchemaId, setting.FieldId));
                 var reason = change switch
@@ -49,29 +52,29 @@ internal static class SelectionScreen
 
         var original = Define(false);
         var snapshot = StructureDefinitionSnapshot.FromJson(original.ExportStructure(t => t.Name).ToJson());
-        // 指定ごとに、照合したい項目または親の一覧の ID を選択とともに残す。
-        Setting Save(string name, StructureFieldInfo field, StructureSelection<Order> selection) =>
-            new(name, field.SchemaId, field.Id, original.Select(selection).SaveSelection());
+        // 画面には各指定の名前と、定義の差分を調べる対象の ID を残す。
+        static Setting Save(string name, StructureFieldInfo field) => new(name, field.SchemaId, field.Id);
         var lines = original.GetRepeat<Line>("Lines");
         var price = lines.ByKey(7).Get(line.GetField<decimal>("Price"));
         var count = original.GetField<int>("Count");
         var fee = original.GetField<decimal>("Shipping", "Fee");
         var total = original.GetField<decimal>("Total");
+        string json = original.Select(price, count, fee, total).SaveSelection();
         Setting[] settings =
         [
-            Save("単価", original.GetFields().Single(f => f.MemberId == "Lines"), price),
-            Save("明細数", count.Info, count),
-            Save("送料", fee.Info, fee),
-            Save("金額", total.Info, total)
+            Save("単価", original.GetFields().Single(f => f.MemberId == "Lines")),
+            Save("明細数", count.Info),
+            Save("送料", fee.Info),
+            Save("金額", total.Info)
         ];
 
-        if (FindProblems(settings, snapshot, original).Count != 0)
+        if (FindProblems(json, settings, snapshot, original).Count != 0)
             throw new InvalidOperationException("保存した直後の選択を復元できません。");
         var current = Define(true);
-        if (!FindProblems(settings, snapshot, current).SequenceEqual([
+        if (!FindProblems(json, settings, snapshot, current).SequenceEqual([
             (1, "単価", "照合規則 ID が変更された"), (3, "送料", "以前の親に項目がない"), (4, "金額", "以前の項目 ID がない")]))
             throw new InvalidOperationException("復元できない指定を画面の順に特定できません。");
-        if (FindProblems([settings[1] with { Json = "{}" }], snapshot, current).Single().Reason != "保存した指定を確認")
+        if (FindProblems("{}", settings, snapshot, current).Single().Reason != "保存した設定を確認")
             throw new InvalidOperationException("設定の破損をスキーマの変更と誤認しました。");
         if (reads != 0) throw new InvalidOperationException("設定の点検中に入力を取得しました。");
     }
@@ -117,27 +120,33 @@ internal static class SelectionScreen
         if (reads != 1 || values is not [
             { Status: StructureValueStatus.Missing, Path: [_, { Key: 1 }, { MemberId: "Lines" }] },
             { Value: 2 }, { Value: 3 }, { Status: StructureValueStatus.Missing }, { Value: 200m }, { Value: 450m }]
-            || !values[0].Path.Equals(values[3].Path))
+            || !values[0].Path.Equals(values[3].Path)
+            || !values.Select(v => v.SelectionIndex).SequenceEqual([0, 1, 1, 2, 3, 3]))
             throw new InvalidOperationException("指定順の取得結果または欠損の位置が異なります。");
 
-        // 指定ごとに結果を束ねると、空の結果にも指定位置が残る。読み取りは独立する。
-        var columns = requests.Select(r => schema.Select(r)).ToArray();
-        StructureValue[][] ReadColumns(Shipment[] input) => columns.Select(c => c.Read(input).Values.ToArray()).ToArray();
+        // 全件・条件指定が空でも、指定の位置を空欄として残す。一覧を読むのは入力ごとに 1 回。
+        StructureValue[][] ReadColumns(Shipment[] input)
+        {
+            var results = selected.Read(input).Values.ToLookup(v => v.SelectionIndex!.Value);
+            return requests.Select((_, index) => results[index].ToArray()).ToArray();
+        }
         reads = 0;
         var grouped = ReadColumns(before);
-        if (reads != 4 || grouped is not [
+        if (reads != 1 || grouped is not [
             [{ Status: StructureValueStatus.Missing }], [{ Value: 2 }, { Value: 3 }],
             [{ Status: StructureValueStatus.Missing }], [{ Value: 200m }, { Value: 450m }]]
             || ReadColumns(empty) is not [[_], [], [_], []]
             || ReadColumns(single) is not [[_], [_], [_], [_]]
-            || ReadColumns(after)[3] is not [{ Path: [_, { Key: 1 }, _, { Key: 8 }, _], Value: 450m }])
+            || ReadColumns(after)[3] is not [{ Path: [_, { Key: 1 }, _, { Key: 8 }, _], Value: 450m }]
+            || reads != 4)
             throw new InvalidOperationException("可変件数の結果を指定ごとに区別できません。");
 
         // 比較では片側で条件に合致すれば両側の元値を比較する。
-        var comparison = columns[3].Compare(before, after);
+        var comparison = selected.Compare(before, after);
         var change = comparison.Changes.Single(x => x.Kind == StructureChangeKind.Modified);
         if (change is not { Path: [_, { Key: 1 }, _, { Key: 7 }, { MemberId: "Subtotal" }],
-            Before.Value: 200m, After.Value: 100m })
+            Before.Value: 200m, After.Value: 100m }
+            || comparison.After.Values.Single(v => v.Path.Equals(change.Path)).SelectionIndex != 3)
             throw new InvalidOperationException("並べ替え後の明細 7 の小計を追跡できません。");
 
         // 同じ値を指す指定は、個別に復元できても一括の選択では重複する。
