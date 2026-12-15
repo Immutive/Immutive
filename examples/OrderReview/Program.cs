@@ -100,6 +100,10 @@ var counter = new ChangeCounter();
 selected.VisitChanges(before, after, ref counter);
 Require(counter.Count == 2, "一度の走査で変更を数える");
 
+// 配列と読み取り専用リストの選択を、生成した定義と手書きの定義で共有する。
+AdjustmentExample.Check(Adjustments.StructureSchema);
+AdjustmentExample.Check(AdjustmentExample.Define());
+
 static void Require(bool ok, string operation)
 {
     if (!ok) throw new InvalidOperationException(operation);
