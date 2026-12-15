@@ -12,7 +12,7 @@ python3 eng/validate.py
 
 WindowsでPython Launcherを使用する場合は、`py -3 eng/validate.py`でも同じ検証を実行できます。
 
-リポジトリのメタデータ、警告・カバレッジ設定、文書内のローカルリンク、日英READMEとQuickStartの一致を確認します。検証スクリプトの高速なPython回帰テストも実行します。その後、restore、build、カバレッジ付きのtest、packを実行し、パッケージ内容、生成されたSource Linkの対応関係、独立した利用プロジェクトのコンパイル・実行を検証します。誤用を含む別の利用コードでは、`VC001`だけが検出される必要があります。利用プロジェクトは新しいパッケージキャッシュから作成したnupkgを読み込み、ProjectReferenceには依存しません。
+リポジトリのメタデータ、警告・カバレッジ設定、文書内のローカルリンク、日英READMEとQuickStartの一致を確認します。検証スクリプトの高速なPython回帰テストも実行します。その後、restore、build、カバレッジ付きのtest、packを実行し、パッケージ内容、生成されたSource Linkの対応関係、独立した利用プロジェクトのコンパイル・実行を検証します。誤用を含む各ファイルで個別に`VC001`が発生し、正常例への誤検出や無関係なコンパイルエラーがないことを確認します。同じサンプルを現行と最小対応ホストの両方で使用します。利用プロジェクトは新しいパッケージキャッシュから作成したnupkgを読み込み、ProjectReferenceには依存しません。
 
 失敗した段階は画面と`artifacts/verification.json`に記録します。テスト実行ごとに`artifacts/test-results`配下へ新しいディレクトリを作ります。カバレッジの集計結果と開発パッケージは`artifacts`へ出力します。CIも同じ入口を使い、ジョブサマリーにカバレッジと未実行箇所を表示し、これらの成果物を7日間保持します。
 
@@ -23,7 +23,10 @@ python3 eng/validate.py --check
 python3 eng/validate.py --package-only
 dotnet run --project examples/QuickStart -c Release
 dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~StandardInterface
+dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~ComplexityRegressionTests
 ```
+
+計算量の回帰テストでは、ハッシュ計算に渡された値から集合全体の不要なコピーを検出します。現行.NETでは、互換Deque変換の割り当て量も、16要素と1024要素でwarm-up後に同一スレッドで比較します。この限定的な比較では定数サイズのwrapperを許容し、参照同一性、正確なバイト数、実行時間は固定しません。割り当て戦略を意図的に変更する場合は、測定条件も見直します。
 
 `--check`は.NETを起動せず、リポジトリの検査と高速なPython回帰テストを実行します。`--package-only`には現在のバージョンに一致するnupkgとReleaseビルド出力が必要です。このモードでも、文書とパッケージ利用側の検証を行います。どちらのモードも製品のカバレッジは計測しません。Gitコミットがある場合、パッケージのメタデータと生成されたSource Linkは、このリポジトリの現在のコミットを指す必要があります。Gitコミットがない場合は、その対応関係を未検証として記録します。
 

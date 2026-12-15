@@ -12,7 +12,7 @@ python3 eng/validate.py
 
 On Windows, `py -3 eng/validate.py` runs the same entry point when Python is installed through the Windows launcher.
 
-The command checks repository metadata, warning and coverage configuration, local documentation links, and the shared QuickStart in both READMEs. It also runs the fast Python regression checks for the verification harness. It then restores, builds, tests with coverage, packs, inspects package assets and generated Source Link mappings, and compiles and runs an isolated package consumer. A separate negative consumer must fail with `VC001` and no unrelated diagnostic. The package consumer uses a fresh package cache and the package just built, rather than project references.
+The command checks repository metadata, warning and coverage configuration, local documentation links, and the shared QuickStart in both READMEs. It also runs the fast Python regression checks for the verification harness. It then restores, builds, tests with coverage, packs, inspects package assets and generated Source Link mappings, and compiles and runs an isolated package consumer. Every negative analyzer probe file must report `VC001`, with no diagnostic in valid examples and no unrelated compiler error. The same probes run in the modern and minimum-host consumers. The package consumer uses a fresh package cache and the package just built, rather than project references.
 
 Failures identify the step and preserve a summary in `artifacts/verification.json`. Each test run has a fresh directory under `artifacts/test-results`. Coverage summaries and development packages are written under `artifacts`. CI runs the same command, shows coverage and uncovered areas in the job summary, and retains these artifacts for seven days.
 
@@ -23,7 +23,10 @@ python3 eng/validate.py --check
 python3 eng/validate.py --package-only
 dotnet run --project examples/QuickStart -c Release
 dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~StandardInterface
+dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~ComplexityRegressionTests
 ```
+
+The complexity regression tests inspect hash arguments to detect unnecessary full set copies. On modern .NET they also compare warmed, same-thread allocation for compatible Deque conversions at 16 and 1024 elements. This bounded comparison allows a constant-size wrapper; it does not fix reference identity, exact byte counts, or elapsed time. Reassess the sample conditions when deliberately changing the allocation strategy.
 
 `--check` performs repository checks and the fast Python harness checks without invoking .NET. `--package-only` requires a package matching the current version and Release build outputs to have already been built; it still validates repository documentation and the packed consumer. Neither mode measures product coverage. When a Git commit is available, the package metadata and generated Source Link mappings must identify that commit in this repository. The report records commit mapping as unverified when there is no Git commit.
 

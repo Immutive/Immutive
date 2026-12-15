@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -58,17 +59,15 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
                 syntax.OperatorToken.Text));
     }
 
-    private static bool IsCollection(IOperation operand, INamedTypeSymbol marker)
+    internal static bool IsCollection(IOperation operand, INamedTypeSymbol marker)
     {
         // The implicit conversion to object or a common interface must not
-        // hide the statically known type. Explicit reference conversions also
-        // preserve identity; a user-defined conversion is a different value.
+        // hide the statically known type. A box also retains the collection
+        // value, while a user-defined conversion can produce a different value.
         while (true)
         {
             if (IsCollectionType(operand.Type, marker)) return true;
-            if (operand is IConversionOperation conversion &&
-                conversion.OperatorMethod is null &&
-                (conversion.Conversion.IsIdentity || conversion.Conversion.IsReference || conversion.IsImplicit))
+            if (operand is IConversionOperation conversion && CanUnwrap(conversion))
             {
                 operand = conversion.Operand;
                 continue;
@@ -77,9 +76,11 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool IsCollectionType(ITypeSymbol? type, INamedTypeSymbol marker)
+    internal static bool IsCollectionType(ITypeSymbol? type, INamedTypeSymbol marker)
     {
         if (type is null || type.TypeKind == TypeKind.Error) return false;
+        if (IsNullable(type))
+            return IsCollectionType(((INamedTypeSymbol)type).TypeArguments[0], marker);
         if (SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, marker)) return true;
         foreach (var iface in type.AllInterfaces)
             if (SymbolEqualityComparer.Default.Equals(iface.OriginalDefinition, marker)) return true;
@@ -106,15 +107,16 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsNull(IOperation operand)
+    internal static bool IsNull(IOperation operand)
     {
         while (true)
         {
             if (operand.ConstantValue.HasValue && operand.ConstantValue.Value is null) return true;
-            if (operand is IDefaultValueOperation && operand.Type?.IsReferenceType == true) return true;
-            if (operand is IConversionOperation conversion &&
-                conversion.OperatorMethod is null &&
-                (conversion.Conversion.IsIdentity || conversion.Conversion.IsReference || conversion.IsImplicit))
+            if (operand is IDefaultValueOperation &&
+                (operand.Type?.IsReferenceType == true || IsNullable(operand.Type))) return true;
+            if (operand is IObjectCreationOperation creation && creation.Arguments.IsEmpty &&
+                IsNullable(creation.Type)) return true;
+            if (operand is IConversionOperation conversion && CanUnwrap(conversion))
             {
                 operand = conversion.Operand;
                 continue;
@@ -122,4 +124,12 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             return false;
         }
     }
+
+    private static bool IsNullable(ITypeSymbol? type)
+        => type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
+
+    private static bool CanUnwrap(IConversionOperation conversion)
+        => conversion.OperatorMethod is null &&
+            (conversion.Conversion.IsIdentity || conversion.Conversion.IsReference || conversion.IsImplicit ||
+             conversion.GetConversion().IsBoxing);
 }

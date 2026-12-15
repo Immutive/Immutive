@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from validate import ARTIFACTS, PACKAGE_ID, ROOT, check_repository, inspect_package, require, restore, run
+from analyzer_consumer import verify_rejected_misuses, write_misuses, write_valid_cases
 
 
 MINIMUM_SDK = "8.0.100"
@@ -234,6 +235,7 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
         '</ItemGroup></Project>', encoding="utf-8")
     program = work / "Program.cs"
     program.write_text(CONSUMER, encoding="utf-8")
+    write_valid_cases(work)
     sdk = run("dotnet", "--version", capture=True, cwd=work)
     sdk.check_returncode()
     require(sdk.stdout.strip() == MINIMUM_SDK, f"Legacy consumer requires the pinned SDK {MINIMUM_SDK}.")
@@ -254,24 +256,20 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
     execution.check_returncode()
     print(execution.stdout, end="", flush=True)
     facts = verify_consumer_output(execution.stdout)
-    program.write_text(
-        "using System; using Immutive.ValueCollections;\n"
-        "internal static class Program { private static void Main() {\n"
-        "IValueList<int> a = new ValueArray<int>(new[] { 1 });\n"
-        "IValueList<int> b = new ValueList<int>(new[] { 1 });\n"
-        "Console.WriteLine(a == b); } }\n", encoding="utf-8")
+    expected_misuses = write_misuses(work)
     rejected = run(*build, "-f", "net472", capture=True, cwd=work)
-    codes = set(re.findall(r"\berror ([A-Z]+\d+)\b", rejected.stdout))
-    if rejected.returncode == 0 or codes != {"VC001"}:
+    try:
+        verify_rejected_misuses(rejected.stdout, rejected.returncode, expected_misuses)
+    except ValueError:
         print(rejected.stdout, flush=True)
-        raise ValueError(f"Minimum-host analyzer must reject the misuse with VC001 only; observed: {sorted(codes)}.")
+        raise
     return {
         "dotnet_sdk": sdk.stdout.strip(), "compiler": compiler_version.stdout.strip(), "language_version": "7.3",
         "compiled_targets": ["net472", "net48"], "executed_target": "net48",
         "runtime": {"kind": ".NET Framework", "release_key": int(facts["FRAMEWORK_RELEASE"]), "clr_version": facts["CLR_VERSION"]},
         "net472_runtime": "not executed; compilation against 4.7.2 references only",
         "selected_assets": selected, "contract_checks": int(facts["CONTRACT_CHECKS"]),
-        "analyzer": {"minimum_host": "Roslyn 4.8", "valid_consumer": "passed", "misuse": "VC001 only"},
+        "analyzer": {"minimum_host": "Roslyn 4.8", "valid_consumer": "passed", "misuse": "VC001 only", "misuse_files": sorted(expected_misuses)},
     }
 
 

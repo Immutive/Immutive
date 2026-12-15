@@ -187,10 +187,14 @@ public sealed class ExternalCollectionContractTests
     public void External_dictionary_conversions_preserve_distinct_key_and_value_policies()
     {
         var source = DictionarySource();
+        // An unsorted source has no ordering contract. Custom equality therefore
+        // requires an explicit compatible ordering, even for a StringComparer.
+        Assert.Throws<NotSupportedException>(() => source.ToValueSortedDictionary());
+        Assert.Throws<NotSupportedException>(() => source.ToValueSortedArrayDictionary());
         IValueDictionary<string, string>[] inherited =
         [
             source.ToValueDictionary(), source.ToValueHashDictionary(), source.ToValueFrozenDictionary(),
-            source.ToValueSortedDictionary(), source.ToValueSortedArrayDictionary()
+            source.ToValueSortedDictionary(KeyPolicy), source.ToValueSortedArrayDictionary(KeyPolicy)
         ];
         foreach (var result in inherited)
         {

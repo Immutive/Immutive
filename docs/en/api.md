@@ -41,7 +41,7 @@ Use `IValueSortedSet<T> : IValueSet<T>` when a set must expose sorted traversal,
 - Collection hash codes are cached and process-local. Do not persist them or use them as cryptographic digests.
 - Elements, keys, and comparers must remain stable for equality and hashing. Snapshot construction does not deep-clone element objects. Comparers must be immutable, thread-safe, satisfy equality/hash laws, and treat null only as equal to null with hash zero.
 
-Use `Equals` for interface-typed values. Same-concrete-type `==` operators implement value equality. Built-in reference comparisons through interfaces, object, or generic constraints may bypass those operators; VC001 detects statically identifiable cases. It cannot recover provenance after a value has been stored in an untyped object variable or through dynamic dispatch.
+Use `Equals` for interface-typed values. Same-concrete-type `==` operators implement value equality. Built-in reference comparisons through interfaces, object, or generic constraints may bypass those operators; VC001 detects statically identifiable cases. It follows built-in reference and boxing conversions, including nullable external struct collections. Null comparisons, explicit `Equals`/`ReferenceEquals` calls, and user-defined equality operators are allowed. A user-defined conversion to a different non-collection value ends this tracking. The analyzer cannot recover provenance after a value has been stored in an untyped object variable or through dynamic dispatch.
 
 ## Comparison policies
 

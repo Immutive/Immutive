@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from coverage_summary import compare_baseline, configuration as coverage_configuration, display, read_report, select_report, write_summary
+from analyzer_consumer import verify_rejected_misuses, write_misuses, write_valid_cases
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -264,21 +265,19 @@ if (deque.Count != 0 || map.PairCount != 0 || queue.Count != 0)
 """
         program.write_text((ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8") +
                            "\n" + packed_contracts, encoding="utf-8")
+        write_valid_cases(work)
         restore(project, config, work / "packages")
         build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false", "-warnaserror"]
         run(*build)
         run("dotnet", "run", "--project", str(project), "-c", "Release", "--no-build", "--no-restore")
-        program.write_text(
-            "using Immutive.ValueCollections;\n"
-            "IValueList<int> left = new ValueArray<int>([1]);\n"
-            "IValueList<int> right = new ValueList<int>([1]);\n"
-            "Console.WriteLine(left == right);\n", encoding="utf-8")
+        expected_misuses = write_misuses(work)
         result = run(*build, capture=True)
-        errors = set(re.findall(r"\berror ([A-Z]+\d+)\b", result.stdout))
-        if result.returncode == 0 or errors != {"VC001"}:
+        try:
+            verify_rejected_misuses(result.stdout, result.returncode, expected_misuses)
+        except ValueError:
             print(result.stdout, flush=True)
-            raise ValueError(f"Packed analyzer must reject the misuse with VC001 only; observed: {sorted(errors)}.")
-        print("Packed analyzer rejected the intentional reference-equality misuse with VC001.", flush=True)
+            raise
+        print("Packed analyzer rejected every intentional misuse with VC001: " + ", ".join(sorted(expected_misuses)), flush=True)
     print("Isolated package consumer passed.", flush=True)
 
 
