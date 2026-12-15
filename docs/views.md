@@ -175,6 +175,28 @@ var english = plainComparison.RenderMarkdown(style with { UICulture = CultureInf
 
 この指定は表示にだけ使います。キーも比較結果も同じです。モデルを編集できる場合は、[標準の Display と DisplayFormat 属性](display.md) で既定の表示を指定できます。
 
+## 単価を一度だけ取得して金額と税額に使う
+
+単価を価格表から取得するとします。単価、金額、税額の三つの `Scalar` がそれぞれ価格表を引くと、全項目を読むときに同じ単価を 3 回取得します。
+
+[アプリ側の明細型 `PricedLine`](../examples/ViewComposition/PricedLine.cs) は、単価を `Lazy<decimal>` に保持します。`Scalar` で定義した金額と、`Extend` で追加した税額が同じ単価を使います。`MapSource` で、元の明細を読むたびに新しい `PricedLine` を作ります。
+
+```csharp
+var amounts = PricedLine.Define();
+var prices = amounts.MapSource<Line>(line => new PricedLine(line, Lookup));
+var quantity = prices.GetField<int>("Quantity");
+```
+
+[実行例](../examples/ViewComposition/Program.cs) の `Lookup` は価格表を引く代わりに、呼び出し回数を数えて明細の単価を返します。`prices.Select(quantity)` で数量だけを読むと、呼び出しは 0 回です。数量 2 の明細を `prices.Read(input)` で読み、同じ結果を表示したときの出力です。
+
+```text
+単価 100、金額 200、税額 20.00、価格表の参照 1 回
+```
+
+別の `Read` では改めて単価を取得します。[一覧を比較する例](../tests/SelectionContracts/Program.cs) では、親の `Repeat` で明細を `PricedLine` に変換し、子の定義に `amounts` を使います。`ByKey(7)` で明細 7 を選ぶと、価格表を引くのは比較前後の明細 7 で各 1 回です。この例では全行分の `PricedLine` を作るので、行数が多い場合はその費用も考慮してください。
+
+計算方法や丸め規則はアプリで決めます。規則の変更を検出したい場合は `calculationId` に版を含め、変更時に更新して、保存した定義と現在の定義を比較します。`RestoreSelection` はアプリが用意したスキーマ上で選択を復元します。計算処理そのものは保存されません。
+
 ## 手元で動かす
 
 ```sh

@@ -6,6 +6,7 @@
   <ItemGroup>
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../examples/OrderReview/StoredOrder.cs" Link="StoredOrder.cs" />
+    <Compile Include="../../examples/ViewComposition/PricedLine.cs" Link="PricedLine.cs" />
     <Compile Include="../OrderExample/Order.cs" Link="Order.cs" />
     <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
     <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"

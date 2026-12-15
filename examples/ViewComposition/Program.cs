@@ -80,6 +80,27 @@ var manualLine = StructureSchema.Define<PlainLine>("line", b =>
 });
 Check("属性なし + Define", SelectById(manualLine).Compare(plainBefore, plainAfter));
 
+// 価格表の参照をカウンターで再現する。数量だけを読むときは単価が要らない。
+int lookups = 0;
+decimal Lookup(Line line)
+{
+    lookups++;
+    return line.UnitPrice;
+}
+
+var amounts = PricedLine.Define();
+var prices = amounts.MapSource<Line>(line => new PricedLine(line, Lookup));
+var quantity = prices.GetField<int>("Quantity");
+var input = new Line(7, 100m, 2);
+if (prices.Select(quantity).Read(input).Values.Single().Value is not 2 || lookups != 0)
+    throw new InvalidOperationException("数量の取得で価格表を参照しました。");
+var priced = prices.Read(input);
+var values = priced.Values.ToDictionary(v => v.Path[0].MemberId!, v => v.Value);
+_ = priced.ForDisplay(new());
+if (values["UnitPrice"] is not 100m || values["Total"] is not 200m || values["Tax"] is not 20m || lookups != 1)
+    throw new InvalidOperationException("単価・金額・税額で価格表の参照を共有できません。");
+Console.WriteLine($"単価 {values["UnitPrice"]}、金額 {values["Total"]}、税額 {values["Tax"]}、価格表の参照 {lookups} 回");
+
 static decimal Tax(PlainLine line) => line.UnitPrice * line.Quantity * 0.10m;
 
 static StructureSchema<PlainOrder> SelectById(StructureSchema<PlainLine> item)

@@ -12,6 +12,7 @@ CheckPredicate();
 CheckPredicateOwner();
 CheckStates();
 CheckCaching();
+CheckPriceSharing();
 Console.WriteLine("項目の選択・取得・比較を確認しました。");
 
 static void CheckOrders()
@@ -351,6 +352,89 @@ static void CheckCaching()
         });
         Check(ReferenceEquals(first, Throws<ProbeException>(() => read(0))));
     }
+}
+
+static void CheckPriceSharing()
+{
+    int lookups = 0;
+    decimal Lookup(Line line)
+    {
+        if (line.Id != 7) throw new InvalidOperationException("選択外の明細の単価を取得しました。");
+        Interlocked.Increment(ref lookups);
+        return line.UnitPrice;
+    }
+
+    var input = new Line(7, 100m, 2);
+    // 別の取得関数の中で同じ処理を呼んでも、自動的には共有されない。
+    var direct = StructureSchema.Define<Line>("direct", b =>
+    {
+        b.Scalar("UnitPrice", Lookup);
+        b.Scalar("Total", x => Lookup(x) * x.Quantity);
+        b.Scalar("Tax", x => Lookup(x) * x.Quantity * 0.10m);
+    });
+    var result = direct.Read(input);
+    Check(result.Values.Count() == 3 && lookups == 3);
+    _ = result.RenderMarkdown();
+    Check(lookups == 3);
+
+    lookups = 0;
+    var amounts = PricedLine.Define();
+    var prices = amounts.MapSource<Line>(line => new PricedLine(line, Lookup));
+    var total = prices.GetField<decimal>("Total");
+    var ids = prices.GetFields().Select(f => f.MemberId).ToList();
+    int totalIndex = ids.IndexOf("Total"), taxIndex = ids.IndexOf("Tax");
+    Check(total.Info.Contract?.CalculationId == "line-total/v1");
+    Check(prices.Select(prices.GetField<int>("Quantity")).Read(input).Values.Single().Value is 2);
+    var read = prices.Read(input);
+    Check(lookups == 0);
+    Concurrent(i =>
+    {
+        var node = read.Root.Children[i % 2 == 0 ? taxIndex : totalIndex];
+        Check(node.Value is decimal value && value == (i % 2 == 0 ? 20m : 200m));
+    });
+    _ = read.ForDisplay(new());
+    _ = read.RenderHtml();
+    Check(lookups == 1);
+    Check(prices.Select(total).Read(input).Values.Single().Value is 200m && lookups == 2);
+
+    // 左右で ID が同じ明細だけを追う。行を準備しても選択外の単価は取得しない。
+    var orders = StructureSchema.Define<Order>("orders", b => b.Repeat("Lines",
+        order => order.Lines.Select(line => new PricedLine(line, Lookup)).ToArray(),
+        item => item.Id, amounts));
+    var row = orders.GetRepeat<PricedLine>("Lines").ByKey(7);
+    var selection = orders.Select(row.Get(amounts.GetField<decimal>("UnitPrice")),
+        row.Get(amounts.GetField<decimal>("Total")), row.Get(amounts.GetField<decimal>("Tax")));
+    var selected = orders.RestoreSelection(selection.SaveSelection());
+    var before = OrderCase.Before();
+    var after = Reordered();
+    lookups = 0;
+    for (int attempt = 1; attempt <= 2; attempt++)
+    {
+        var comparison = selected.Compare(before, after);
+        Check(lookups == (attempt - 1) * 2);
+        Concurrent(i =>
+        {
+            if (i % 2 == 0) Check(comparison.Before.Values.Select(v => v.Value).SequenceEqual([100m, 100m, 10m]));
+            else Check(comparison.After.Values.Select(v => v.Value).SequenceEqual([50m, 100m, 10m]));
+        });
+        Check(comparison.Changes.Single().Path is [_, { Key: 7 }, { MemberId: "UnitPrice" }]);
+        Check(comparison.ForDisplay(new()).ChangeCount == 1);
+        _ = comparison.RenderMarkdown();
+        Check(lookups == attempt * 2);
+    }
+
+    // 一度失敗した参照もその読み取りの中だけで共有する。
+    int attempts = 0;
+    var failing = amounts.MapSource<Line>(line => new PricedLine(line, _ =>
+    {
+        Interlocked.Increment(ref attempts);
+        throw new ProbeException();
+    }));
+    var first = failing.Read(input);
+    var failure = Throws<ProbeException>(() => _ = first.Root.Children[totalIndex].Value);
+    Check(ReferenceEquals(failure, Throws<ProbeException>(() => _ = first.Root.Children[taxIndex].Value)) && attempts == 1);
+    Throws<ProbeException>(() => failing.Read(input).RenderMarkdown());
+    Check(attempts == 2);
 }
 
 static void Concurrent(Action<int> action)
