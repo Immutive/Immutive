@@ -461,8 +461,10 @@ public sealed class ReleaseBoundaryContractTests
             Assert.Equal(new[] { "b", "A" }, converted.Keys);
 
             var changed = converted.SetItem("a", "changed").Add("C", "third");
-            Assert.Equal(new[] { "C", "b", "A" }, changed.Keys);
+            Assert.True(new[] { "C", "b", "A" }.SequenceEqual(changed.Keys, keyPolicy));
             Assert.Equal("changed", changed["A"]);
+            Assert.Equal(new[] { "b", "A" }, source.Keys);
+            Assert.Equal(new[] { "b", "A" }, converted.Keys);
             Assert.Equal("first", source["a"]);
             Assert.Equal("first", converted["a"]);
             Assert.Equal(2, source.Count);

@@ -25,7 +25,7 @@ PROFILES = {
     ],
     "read": ["*LookupBenchmarks*", "*EnumerationBenchmarks*", "*ArrayBenchmarks.*Index", "*ListBenchmarks.*Index"],
     "update": ["*UpdateBenchmarks*", "*BuilderBenchmarks*", "*ArrayBenchmarks.*Snapshot", "*ListBenchmarks.*Snapshot"],
-    "equality": ["*EqualityBenchmarks*"],
+    "equality": ["*.EqualityBenchmarks.*", "*.OrderedEqualityBenchmarks.*"],
     "first-use": ["*FirstUseBenchmarks*"],
     "specialized": ["*StackQueueBenchmarks*", "*Specialized*Benchmarks*"],
     "ordered": ["*Ordered*Benchmarks*"],
@@ -52,6 +52,12 @@ def run(command, log):
 
 def build(project, label):
     run([DOTNET, "build", project / (project.name + ".csproj"), "-c", "Release", "--nologo"], OUT / f"{label}-build.log")
+    if project == BDN:
+        assets = json.loads((BDN / "obj" / "project.assets.json").read_text(encoding="utf-8"))
+        (OUT / "dependencies.json").write_text(json.dumps({
+            "target": "net10.0", "libraries": sorted(assets["libraries"]),
+            "direct": assets["project"]["frameworks"]["net10.0"]["dependencies"],
+        }, indent=2) + "\n", encoding="utf-8")
 
 
 def assembly(project):
@@ -82,11 +88,6 @@ def smoke():
     build(QUICK, "smoke-workloads")
     run([DOTNET, assembly(QUICK), "--smoke"], OUT / "workload-smoke.log")
     build(BDN, "smoke-bdn")
-    assets = json.loads((BDN / "obj" / "project.assets.json").read_text(encoding="utf-8"))
-    (OUT / "dependencies.json").write_text(json.dumps({
-        "target": "net10.0", "libraries": sorted(assets["libraries"]),
-        "direct": assets["project"]["frameworks"]["net10.0"]["dependencies"],
-    }, indent=2) + "\n", encoding="utf-8")
     run([DOTNET, assembly(BDN), "--competition-smoke"], OUT / "competition-smoke.log")
     run([DOTNET, assembly(BDN), "--list", "flat"], OUT / "benchmark-methods.txt")
     run([DOTNET, assembly(BDN), "--filter", "*PipelineSmokeBenchmarks*", "--job", "Dry",

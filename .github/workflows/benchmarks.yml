@@ -64,6 +64,8 @@ jobs:
           }
           competitive_shared = {
               "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Immutive.ValueCollections.BenchmarkDotNet.csproj",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Program.cs",
+              "benchmarks/Shared/Inputs.cs",
               "benchmarks/run.py",
               ".github/workflows/benchmarks.yml",
           }

@@ -154,6 +154,13 @@ public sealed class EqualityAnalyzerTests
         => Assert.Empty(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
 
     [Theory]
+    [InlineData("static bool M(IValueList<int> a) => (object)a == (object)(long?)default(int?);")]
+    [InlineData("static bool M(IValueList<int> a) => (object)(int?)default(long?) != (object)a;")]
+    [InlineData("static bool M(IValueList<int> a) => (object)a == (object)(int?)default(NumberCode?);")]
+    public async Task Scalar_nullable_conversions_preserve_known_null(string method)
+        => Assert.Empty(await Analyze("enum NumberCode { Zero } static class C { " + method + " }"));
+
+    [Theory]
     [InlineData("static bool M(ConvertibleCollection a, int b) => (int)a == b;")]
     [InlineData("static bool M(ConvertibleCollection a, string b) => (string)a != b;")]
     [InlineData("static bool M(ConvertibleCollection a, object b) => (object)(int)a == b;")]
