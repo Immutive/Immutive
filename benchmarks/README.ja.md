@@ -22,6 +22,12 @@ python3 benchmarks/run.py retained
 python3 benchmarks/run.py measure --profile ordered --job short
 python3 benchmarks/run.py retained --profile ordered
 
+# 公開版を固定した競合と、不変の結果を返す同等操作を比較
+python3 benchmarks/run.py measure --profile competitive-dictionary --job short
+python3 benchmarks/run.py measure --profile competitive-sequence --job short
+python3 benchmarks/run.py measure --profile competitive-set --job short
+python3 benchmarks/run.py retained --profile competitive-dictionary
+
 # 対象を絞り、BDN の既定の自動調整で測定
 python3 benchmarks/run.py measure --profile construction --job default
 ```
@@ -34,7 +40,7 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 
 `smoke` は標準側と Value 側の結果、更新対象が実際に変更されること、元の内容と過去の Builder スナップショットが保持されることを検証します。処理時間は測定しません。BDN の `Dry` は生成プロジェクトのビルドと子プロセス実行を確認するためのもので、**Dry の時間・割り当て量は性能の根拠に使いません**。BDN の検証・子プロセスのビルド・実行が失敗した場合や、測定結果がない場合はコマンドが失敗します。
 
-`Benchmarks` ワークフローは、関連するソースやベンチマークが変わる PR で smoke、1 つのプロファイルの ShortRun、保持メモリ測定を実行します。Ordered の格納実装、共通 Builder、Ordered 用 workload の変更では `ordered`、それ以外では `core` を選びます。全 PR で両方のマトリクスを実行しません。手動実行では対象と ShortRun／既定の自動調整を選択できます。通常の正しさの CI は別のワークフローです。共有 GitHub ランナーの ShortRun は観測値として扱い、誤差と警告を確認します。重要な比較は他の処理の少ないマシンで再測定してください。
+`Benchmarks` ワークフローは、関連する変更に応じて範囲を絞ったプロファイルを選びます。競合 workload、依存プロジェクト、実行スクリプト、ワークフローの変更では競合 3 プロファイルを別ジョブで実行します。それ以外では Ordered の格納実装・共通 Builder・Ordered 用 workload の変更を `ordered`、残りを `core` とします。手動実行では 1 プロファイルと ShortRun／既定の自動調整を選択できます。各ジョブは先に smoke を行い、辞書の対象では保持量も測定します。通常の正しさの CI は別ワークフローです。共有 GitHub ランナーの ShortRun は観測値として扱い、誤差と警告を確認します。重要な比較は他の処理の少ないマシンで再測定してください。
 
 ## 測定の対象
 
@@ -48,6 +54,9 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 | `first-use` | 値等価性の初回／反復比較、インスタンスの初回／キャッシュ済みハッシュ。初回測定の各反復前に新しいスナップショットを準備 |
 | `specialized` | 標準の不変 Stack・Queue との比較。Deque・MultiMap・PriorityQueue は Builder と単一更新反復を比較 |
 | `ordered` | 4,096 件に固定した OrderedDictionary。構築、検索成功／失敗の混合、位置参照、置換、中央への挿入・削除、16 件の Builder 更新、具体型の列挙、等価性、初回／キャッシュ済みハッシュ |
+| `competitive-dictionary` | 7 実装・4,096 件。構築、具体型での検索、単一更新、16 件更新後の最終 snapshot、列挙、内容等価性 |
+| `competitive-sequence` | 6 実装・4,096 件。構築、位置参照、単一更新、16 件更新後の最終 snapshot、列挙、内容等価性 |
+| `competitive-set` | 6 実装・4,096 件。構築、具体型での検索、単一追加、16 件追加後の最終 snapshot、列挙、内容等価性 |
 
 共通の構築・検索・単一更新は `N=32,4096` を使います。Builder、等価性、列挙、特殊コレクションは 4,096 件に固定します。ローカルで明示的に選べる `all` は実行ケースが大きく増えるため、通常の CI マトリクスには含めません。
 
@@ -72,9 +81,33 @@ dotnet run --project benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Rel
 
 入力は事前に用意した配列で、重複のない `int` キーと既定の比較方針を使います。Dictionary・Set のキーは奇数乗算で生成して seed 42 でシャッフルします。再現可能な 1 つの分布であり、ハッシュ衝突のストレス試験ではありません。検索は 1 呼び出しで 64 回、成功率 50% とし、BDN の結果は検索 1 回当たりに換算します。Array・List も 64 回のインデックス参照をまとめます。一括更新は Builder 作成と Build を含む **16 件の更新全体**の時間です。置換後の値は元と必ず異なり、Set への追加値は未登録です。
 
-Array の構築・単一更新・Builder 一括更新は `ImmutableArray<int>` を構造体のまま返し、余分な boxing を加えません。Dictionary・Set の検索と順序なし Dictionary の列挙は両側で共通の読み取り専用インターフェースを使います。Ordered の列挙は各具体型の構造体列挙子を使います。Ordered の位置参照は 64 回をまとめ、結果を参照 1 回当たりに換算します。検索時間にはループと呼び出しのコストも含まれ、具体型から直接呼ぶ 1 回のレイテンシとは限りません。
+Array の構築・単一更新・Builder 一括更新は `ImmutableArray<int>` を構造体のまま返し、余分な boxing を加えません。従来の BCL／Value 比較では Dictionary・Set の検索と順序なし Dictionary の列挙を、両側とも共通の読み取り専用インターフェースで行います。Ordered と後述の競合比較は具体型の API を使います。Ordered の位置参照は 64 回をまとめ、結果を参照 1 回当たりに換算します。検索時間にはループと呼び出しのコストも含まれます。
 
 BCL の参照同一性やオブジェクト識別用ハッシュは、値等価性の比較対象にしません。標準側は Array に `Span.SequenceEqual`、List・Queue・OrderedDictionary に順序付き列挙比較、Set に集合等価比較、順序なし Dictionary に件数・検索・値比較のループを使います。既定の `int` 比較方針では内容の判定結果は一致しますが、Value API は比較方針のドメインも確認します。特殊 PriorityQueue は同一優先度で FIFO を保つため、可変二分ヒープの `PriorityQueue` を同じ更新条件の基準にはしません。特殊コレクションは同じ Value 型の構築・更新経路を比較します。文字列キー、独自 Comparer、衝突が集中する入力、任意に分岐する版の履歴には、用途に合わせた測定の追加が必要です。
+
+## 競合コレクション
+
+第三者パッケージは BenchmarkDotNet 専用プロジェクトだけで参照します。製品パッケージと追加依存なしの smoke プロジェクトには含めません。
+
+| パッケージ | 版・ライセンス | 使用する公開型 |
+| --- | --- | --- |
+| [Badeend.ValueCollections](https://www.nuget.org/packages/Badeend.ValueCollections/0.3.2) | 0.3.2・MIT | ValueDictionary、ValueList、ValueSet。不変の内容と値等価性を提供 |
+| [ImTools.dll](https://www.nuget.org/packages/ImTools.dll/4.0.0) | 4.0.0・MIT | int 専用 API で統一した ImHashMap。永続更新 |
+| [TunnelVisionLabs.Collections.Trees](https://www.nuget.org/packages/TunnelVisionLabs.Collections.Trees/1.0.0-alpha.74) | 1.0.0-alpha.74・MIT・プレリリース | ImmutableTreeDictionary、ImmutableTreeList、ImmutableTreeSet |
+
+`ImTools.dll` は公開済みアセンブリのパッケージです。`ImTools` ソースパッケージをこの benchmark 内で再コンパイルしません。Trees は明示的に選んだプレリリースであり、安定版としての採用推奨ではありません。NuGet が解決したパッケージ情報は `dependencies.json` に保存します。
+
+辞書は 3 パッケージと BCL ImmutableDictionary／FrozenDictionary、Immutive ValueDictionary／ValueHashDictionary を比較します。列は Badeend／Trees、BCL ImmutableArray／ImmutableList、Immutive ValueArray／ValueList を比較します。集合は Badeend／Trees、BCL ImmutableHashSet／FrozenSet、Immutive ValueSet／ValueHashSet が対象です。可変 BCL の専有コピー、Sorted、Value の Frozen、Ordered、特殊コレクションは従来のプロファイルで扱います。
+
+競合の測定はすべて同じ再現可能な既定比較の int 入力 4,096 件です。検索・位置参照は 64 回をまとめ、1 回当たりへ換算します。列挙と等価比較はコレクション全体、一括更新は Builder／専有バッファの作成から最終 snapshot までの 16 件全体です。置換値は元と異なり、集合への追加値は未登録です。単一更新も元の内容を保ちます。公開 bulk API がある構築ではそれを使います。ImTools は int 専用表現と generic の unchecked bulk 構築を混用せず、純粋な AddOrUpdate の反復で作成します。同等の Builder がないため、一括更新も永続更新 16 回です。
+
+競合の検索・列挙は ImTools の Enumerate を含め、各具体型の API を使います。インターフェース経由の従来プロファイルと同一操作として時間を混ぜません。ImmutableArray の結果に boxing は加えず、最終一括更新は MoveToImmutable で件数と容量が同じ専有バッファを一度だけ引き渡します。Frozen は専有の可変バッファから再構築します。全結果は返り値またはスカラーへ集約し、BDN に消費させます。
+
+Badeend の Build は Builder の編集可能な期間を終了します。Immutive の Build は、その後に Builder を編集しても返した snapshot を保ちます。競合の一括更新は最終 snapshot を 1 つだけ作り、その Builder を再利用しません。Badeend で途中の snapshot を繰り返し取得する場合はコピーする ToValueDictionary／ToValueList／ToValueSet を使うため、終端 Build の時間をその用途のコストへ適用できません。測定前の smoke で実際の snapshot と Builder の挙動を確認します。
+
+等価比較は独立構築した同じ内容を対象とし、Badeend／Immutive は値 Equals、BCL／Trees／ImTools は構造的な操作を使います。ImTools の Count は走査であり、件数が必要な比較ではそのコストも含めます。参照同一性や識別用ハッシュで代用しません。ここではウォームアップ後の反復比較を測ります。Immutive のキャッシュ初回特性は別の first-use で確認します。既定 int で結果が同じでも、API・比較方針のドメイン・null・Builder の寿命が互換とは限りません。
+
+smoke は全競合操作の結果と元 snapshot の保持を検証します。benchmark 設定を確かめる範囲を絞ったチェックであり、第三者ライブラリ全体の正しさを証明するものではありません。1 サイズ・1 分布の結果から、全用途の速度順位、計算量、文字列・独自 Comparer・集中衝突・旧ランタイムの性能は断定しません。保持量の競合比較は辞書が対象です。
 
 ## 初回処理とメモリ
 
@@ -85,6 +118,8 @@ IterationSetup は反復ごとの呼び出しを 1 回にします。256 個を�
 BDN の `MemoryDiagnoser` は測定操作のマネージドメモリ割り当て量と GC の動作を示します。到達可能な過去の全スナップショットの保持量は示しません。保持メモリの別コマンドは、最新 1 版、または初期版と 64 回の更新結果を保持し、件数を 4,096 に固定します。既定は永続ハッシュ・コピー型 Hash・Frozen の標準／Value 実装を 12 条件で比較します。`retained --profile ordered` は Ordered の標準／Value、最新のみ／全版保持の 4 条件だけを実行します。各条件を個別プロセスで起動し、ウォームアップ後に 5 サンプルを取得します。
 
 保持対象を static フィールドから参照したまま `GC.GetTotalMemory(true)` の差分を取り、構築・更新中の当該スレッドの総割り当て量も記録します。入力は基準値取得より前に作ります。保持量の推定にはコレクションの格納領域とルート参照配列を含み、ネイティブ／JIT メモリ、断片化、入力自身の領域は含みません。ピークメモリでもありません。負の差分やばらつきも生データに残し、小さな単一の差分を正確なオブジェクトサイズとして扱いません。
+
+`retained --profile competitive-dictionary` は同じ手順を辞書 7 実装へ適用します。最新のみ／初期版＋64 回の更新結果の 14 条件を別プロセスで測り、各 5 サンプルを取得します。ルート配列には不変の結果だけを保持します。一時的な Builder やコピーは割り当て量へ含まれますが、保持対象へ意図的に残しません。列・集合の競合保持量は未実装なので、そのプロファイルでの retained 指定はエラーにします。
 
 ## 出力
 

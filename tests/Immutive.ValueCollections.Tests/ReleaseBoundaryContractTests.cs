@@ -358,6 +358,30 @@ public sealed class ReleaseBoundaryContractTests
     }
 
     [Theory]
+    [InlineData("persistent")]
+    [InlineData("hash")]
+    [InlineData("frozen")]
+    [InlineData("ordered")]
+    public void Ordinary_dictionary_input_with_explicit_keys_uses_default_value_equality(string kind)
+    {
+        KeyValuePair<string, string>[] input = [new("B", "VALUE"), new("a", "OTHER")];
+        var converted = ConvertMap(kind, input, StringComparer.OrdinalIgnoreCase, null);
+        AssertMapPolicies(converted, StringComparer.OrdinalIgnoreCase, EqualityComparer<string>.Default);
+        Assert.Equal(2, converted.Count);
+        Assert.True(converted.Contains(new("b", "VALUE")));
+        Assert.False(converted.Contains(new("b", "value")));
+        Assert.Throws<ArgumentException>(() => converted.Add("b", "value"));
+
+        var changed = converted.SetItem("b", "value");
+        input[0] = new("changed", "changed");
+        Assert.Equal("value", changed["B"]);
+        Assert.Equal("VALUE", converted["b"]);
+        Assert.Equal("OTHER", converted["A"]);
+        Assert.False(converted.ContainsKey("changed"));
+        AssertMapPolicies(changed, StringComparer.OrdinalIgnoreCase, EqualityComparer<string>.Default);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Ordered_sources_with_default_key_equality_inherit_value_policy_when_sorted(bool array)
@@ -396,6 +420,55 @@ public sealed class ReleaseBoundaryContractTests
         Assert.True(((IValueSet<string>)changedPolicy).TryGetValue("a", out var representative));
         Assert.Equal("A", representative);
         Assert.Equal(new[] { "b", "A", "a" }, input);
+    }
+
+    [Fact]
+    public void Converting_sorted_snapshots_to_the_same_storage_preserves_policies_and_snapshot_contents()
+    {
+        var keyPolicy = StringComparer.OrdinalIgnoreCase;
+        var valuePolicy = StringComparer.Ordinal;
+        var ordering = Comparer<string>.Create((left, right) => keyPolicy.Compare(right, left));
+        var set = new ValueSortedSet<string>(["A", "b"], ordering, keyPolicy);
+        int setHash = set.GetHashCode();
+        var convertedSet = set.ToValueSortedSet();
+        Assert.True(set.Equals(convertedSet));
+        Assert.Equal(setHash, convertedSet.GetHashCode());
+        Assert.Same(ordering, convertedSet.OrderingComparer);
+        Assert.Same(keyPolicy, convertedSet.ElementComparer);
+        Assert.Equal(new[] { "b", "A" }, convertedSet.ToArray());
+        var changedSet = convertedSet.Add("C").Remove("a");
+        Assert.Equal(new[] { "C", "b" }, changedSet.ToArray());
+        Assert.Equal(new[] { "b", "A" }, set.ToArray());
+        Assert.Equal(new[] { "b", "A" }, convertedSet.ToArray());
+        Assert.Equal(setHash, set.GetHashCode());
+
+        KeyValuePair<string, string>[] pairs = [new("A", "first"), new("b", "second")];
+        IValueSortedDictionary<string, string>[] dictionaries =
+        [
+            new ValueSortedDictionary<string, string>(pairs, ordering, keyPolicy, valuePolicy),
+            new ValueSortedArrayDictionary<string, string>(pairs, ordering, keyPolicy, valuePolicy)
+        ];
+        foreach (var source in dictionaries)
+        {
+            int hash = source.GetHashCode();
+            IValueSortedDictionary<string, string> converted = source is ValueSortedArrayDictionary<string, string>
+                ? source.ToValueSortedArrayDictionary()
+                : source.ToValueSortedDictionary();
+            Assert.True(source.Equals(converted));
+            Assert.Equal(hash, converted.GetHashCode());
+            Assert.Same(ordering, converted.OrderingComparer);
+            AssertMapPolicies(converted, keyPolicy, valuePolicy);
+            Assert.Equal(new[] { "b", "A" }, converted.Keys);
+
+            var changed = converted.SetItem("a", "changed").Add("C", "third");
+            Assert.Equal(new[] { "C", "b", "A" }, changed.Keys);
+            Assert.Equal("changed", changed["A"]);
+            Assert.Equal("first", source["a"]);
+            Assert.Equal("first", converted["a"]);
+            Assert.Equal(2, source.Count);
+            Assert.Equal(2, converted.Count);
+            Assert.Equal(hash, source.GetHashCode());
+        }
     }
 
     [Fact]

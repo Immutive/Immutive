@@ -22,6 +22,12 @@ python3 benchmarks/run.py retained
 python3 benchmarks/run.py measure --profile ordered --job short
 python3 benchmarks/run.py retained --profile ordered
 
+# Pinned third-party collections, equivalent immutable snapshot results.
+python3 benchmarks/run.py measure --profile competitive-dictionary --job short
+python3 benchmarks/run.py measure --profile competitive-sequence --job short
+python3 benchmarks/run.py measure --profile competitive-set --job short
+python3 benchmarks/run.py retained --profile competitive-dictionary
+
 # Adaptive BDN measurements for a selected family.
 python3 benchmarks/run.py measure --profile construction --job default
 ```
@@ -34,7 +40,7 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 
 `smoke` checks that the standard and value workloads produce the same contents, that edits change their targets, and that sources/previous builder snapshots survive. It does not time operations. Its BDN `Dry` job checks generated-project compilation and child-process execution; **Dry timings and allocation samples are not performance evidence**. A failed BDN validation, child build, execution, or empty measurement fails the command.
 
-The `Benchmarks` workflow runs smoke, one ShortRun profile, and retention when relevant source or benchmark files change in a PR. Changes to ordered storage, the shared builders, or the ordered workload select `ordered`; other changes select `core`. It does not run both matrices for every PR. Manual dispatch selects a family and either ShortRun or the adaptive default job. Ordinary correctness CI remains separate. ShortRun on a shared GitHub runner is a useful observation; inspect uncertainty and warnings before drawing a performance conclusion, and repeat important comparisons on a quiet machine.
+The `Benchmarks` workflow selects bounded profiles when relevant source or benchmark files change in a PR. Changes to competitive workloads, the benchmark dependency project, runner, or workflow run the three competitive profiles as separate jobs. Other changes to ordered storage, the shared builders, or the ordered workload select `ordered`; remaining changes select `core`. Manual dispatch selects one family and either ShortRun or the adaptive default job. Each job runs semantic smoke first; dictionary profiles also run isolated retention experiments. Ordinary correctness CI remains separate. ShortRun on a shared GitHub runner is a useful observation; inspect uncertainty and warnings before drawing a performance conclusion, and repeat important comparisons on a quiet machine.
 
 ## Workload families
 
@@ -48,6 +54,9 @@ The `Benchmarks` workflow runs smoke, one ShortRun profile, and retention when r
 | `first-use` | First/repeated value equality and first/cached instance hashes, with fresh snapshots for each first-use iteration |
 | `specialized` | Actual BCL immutable stack/queue operations; deque/multimap/priority-queue builder versus repeated value updates |
 | `ordered` | A fixed 4,096-entry ordered dictionary: construction, mixed lookup, position reads, replacement, middle insertion/removal, 16-edit builders, concrete enumeration, equality, and first/cached hashes |
+| `competitive-dictionary` | Seven implementations, 4,096 entries: construction, concrete lookup, single update, 16-edit final snapshot, enumeration, and content equality |
+| `competitive-sequence` | Six implementations, 4,096 entries: construction, indexed reads, single update, 16-edit final snapshot, enumeration, and content equality |
+| `competitive-set` | Six implementations, 4,096 entries: construction, concrete lookup, single addition, 16-addition final snapshot, enumeration, and content equality |
 
 The common construction/read/single-update families use `N=32,4096`. Builder, equality, enumeration, and specialized families use one fixed size of 4,096. `all` is available as an explicit local profile, but runs substantially more cases and is not an automatic CI matrix.
 
@@ -72,9 +81,33 @@ Mutable BCL baselines copy before updating and hand off the private result; no b
 
 Inputs are prebuilt arrays with unique `int` keys and default comparison policies. Dictionary/set keys are an odd-multiplier permutation shuffled with seed 42; this is one reproducible distribution, not a collision stress test. Each lookup invocation makes 64 probes with 50% hits. BDN normalizes those methods to one probe. Array/list index methods also perform 64 indexed reads. Update batches are reported **per complete 16-edit batch**, including builder creation and snapshot construction. Every replacement differs from the original; set additions are absent keys.
 
-Array construction, single updates, and builder batches return `ImmutableArray<int>` as a struct, without artificial boxing. Dictionary/set lookup and unordered dictionary enumeration use the common read-only interface on both sides. Ordered enumeration uses each concrete struct enumerator. Ordered position reads perform 64 indexed accesses and report one access. Single probe timings include loop and dispatch costs and do not imply a concrete-call latency.
+Array construction, single updates, and builder batches return `ImmutableArray<int>` as a struct, without artificial boxing. In the original BCL/value families, dictionary/set lookup and unordered dictionary enumeration use the common read-only interface on both sides. Ordered and competitive families use the concrete API described below. Ordered position reads perform 64 indexed accesses and report one access. Single probe timings include loop and dispatch costs and do not imply a concrete-call latency.
 
 BCL object identity hashes and reference equality are not value-semantic baselines. Equality uses `Span.SequenceEqual` for immutable arrays, sequence equality for lists/queues/ordered dictionaries, set equality for sets, and a count/lookup/value loop for unordered dictionaries. The default-int workload gives equivalent content results; the value API additionally checks its comparison-policy domain. Specialized queues preserve FIFO among equal priorities, so a mutable binary-heap `PriorityQueue` is not substituted as an equivalent update baseline. Specialized construction/edit comparisons are between paths of the same value type. String keys, custom comparers, adversarial collisions, and arbitrary branching histories require additional application-specific workloads.
+
+## Competitive collections
+
+Only the BenchmarkDotNet project references the pinned third-party packages. They are absent from the product package and dependency-free smoke project.
+
+| Package | Version / license | Selected public types |
+| --- | --- | --- |
+| [Badeend.ValueCollections](https://www.nuget.org/packages/Badeend.ValueCollections/0.3.2) | 0.3.2 / MIT | ValueDictionary, ValueList, ValueSet; immutable contents with native value equality |
+| [ImTools.dll](https://www.nuget.org/packages/ImTools.dll/4.0.0) | 4.0.0 / MIT | ImHashMap with the consistent int-specialized API; persistent updates |
+| [TunnelVisionLabs.Collections.Trees](https://www.nuget.org/packages/TunnelVisionLabs.Collections.Trees/1.0.0-alpha.74) | 1.0.0-alpha.74 / MIT / prerelease | ImmutableTreeDictionary, ImmutableTreeList, ImmutableTreeSet |
+
+`ImTools.dll` is the published assembly package; the `ImTools` source package is not recompiled into this benchmark. Trees is an explicitly selected prerelease, not a stable-release recommendation. Package identities resolved by NuGet are saved in `dependencies.json`.
+
+The dictionary family compares these three packages with BCL ImmutableDictionary/FrozenDictionary and Immutive ValueDictionary/ValueHashDictionary. The sequence family compares Badeend/Trees with BCL ImmutableArray/ImmutableList and Immutive ValueArray/ValueList. The set family compares Badeend/Trees with BCL ImmutableHashSet/FrozenSet and Immutive ValueSet/ValueHashSet. BCL mutable-copy, sorted, frozen-value, ordered, and specialized alternatives remain in the original profiles.
+
+All competitive cases use 4,096 default-int elements from the same deterministic input. Lookup/index cases contain 64 operations and are normalized per operation. Enumeration and equality are per complete collection; a batch is the complete 16-edit operation including builder/private-buffer creation and final snapshot construction. Replacement values differ from their originals, and set additions are absent. Single updates preserve the source. Constructors use public bulk APIs where available; ImTools uses repeated pure AddOrUpdate because its int-specialized representation is not mixed with generic unchecked bulk construction. Its batch also uses 16 persistent updates, since no equivalent builder is available.
+
+Concrete APIs are used consistently for competitive lookups and enumeration, including ImTools' Enumerate method. Do not combine these timings with an interface-dispatch profile as if they were the same operation. ImmutableArray results remain unboxed, and its final batch uses MoveToImmutable to hand off the exact-size private buffer once. Frozen snapshots are rebuilt from a private mutable buffer. Every benchmark result is returned or reduced to a scalar consumed by BDN.
+
+Badeend's Build ends the builder's editable lifetime; Immutive's Build permits later edits without changing the returned snapshot. The competitive batch measures one final snapshot and does not reuse that builder. For repeated intermediate Badeend snapshots the appropriate copying API is ToValueDictionary/ToValueList/ToValueSet; performance from terminal Build does not establish the cost of that different use case. Semantic smoke checks the actual snapshot and builder behavior before timing.
+
+Equality compares independently constructed equal contents. Native value Equals is used for Badeend/Immutive; BCL/Trees/ImTools use structural operations. ImTools' Count traverses the map and is included where the comparison needs a count. Identity equality or identity hashes are never substituted. Equality here is warmed repeated work; use the separate first-use profiles for cache-sensitive Immutive measurements. Default-int content equivalence does not imply interchangeable APIs, comparison-policy domains, null behavior, or builder lifetimes.
+
+The smoke command checks all competitive operations and source preservation. It is a bounded correctness check for the benchmark setup, not a verification of third-party libraries. These workloads cover one size and distribution; they do not establish universal speed rankings, asymptotic complexity, string/custom-comparer/collision performance, or performance on older runtimes. Retention currently compares dictionaries only.
 
 ## First use and memory
 
@@ -85,6 +118,8 @@ Iteration setup forces one invocation per iteration. The 256-item batch reduces 
 BDN's `MemoryDiagnoser` reports allocated managed bytes and GC activity for the measured operation. It does not report the amount retained by all reachable versions. The separate retention command holds either the latest dictionary or the initial dictionary plus 64 successive changed snapshots, keeping `Count=4096`. The default compares persistent hash, copied hash, and frozen storage for the standard/value implementations in twelve conditions. `retained --profile ordered` runs only the four ordered standard/value and latest/all conditions. Each condition has its own process and five samples after warm-up.
 
 Retention records the change in `GC.GetTotalMemory(true)` while a static root keeps the chosen versions alive, plus total current-thread allocation during construction/updates. Inputs exist before the baseline. Live-byte estimates include collection storage and root arrays; they exclude native/JIT memory, fragmentation, and input-owned data, and are not peak-memory measurements. Keep raw samples, including negative/noisy deltas. Do not treat a single small delta as an exact object-size measurement.
+
+`retained --profile competitive-dictionary` applies that same protocol to all seven dictionary implementations: 14 isolated process conditions, five samples each, latest-only or initial-plus-64 changed snapshots. The root array stores only final immutable snapshots; temporary builders and copies contribute to allocation, not deliberately retained roots. Competitive sequence/set retention is not implemented and the command rejects those selections.
 
 ## Outputs
 

@@ -97,6 +97,13 @@ internal static class TupleComparisonAnalysis
         return conversion.IsNullable && SymbolEqualityComparer.Default.Equals(sourceValue, destinationValue);
     }
 
+    private static bool PreservesNullableNull(ITypeSymbol? source, ITypeSymbol destination, SemanticModel model)
+    {
+        if (source is null || !IsNullable(source) || !IsNullable(destination)) return false;
+        var conversion = model.Compilation.ClassifyConversion(source, destination);
+        return conversion.Exists && !conversion.IsUserDefined;
+    }
+
     private static bool IsNullable(ITypeSymbol? type)
         => type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 
@@ -174,6 +181,11 @@ internal static class TupleComparisonAnalysis
                 if (origin.IsNull)
                     return new Operand(member, elementType, null, null, true, false);
                 var sourceElement = origin.ElementAt(index, TupleType(origin.Type), model);
+                // A standard nullable conversion can change the underlying numeric
+                // or enum value while still preserving null. Keep that fact separate
+                // from collection provenance; a user-defined conversion can create a value.
+                if (sourceElement.IsNull && PreservesNullableNull(sourceElement.Type, elementType, model))
+                    return new Operand(member, elementType, null, null, true, false);
                 if (sourceElement.Expression is not null &&
                     (PreservesOrigin(sourceElement.Type, elementType, model)
                         || (sourceElement.Type is null && sourceElement.IsNull

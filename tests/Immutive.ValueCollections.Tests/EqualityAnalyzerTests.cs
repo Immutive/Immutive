@@ -231,6 +231,7 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M<T>((T, int) a, (T, int) b) where T : struct, IValueCollection<int> => ((object, int))((T?, int))a == ((object, int))((T?, int))b;")]
     [InlineData("static bool M((object, int) a, (NumberCollection, int) b) => a != ((object, int))((NumberCollection?, int))b;")]
     [InlineData("static bool M((object, int) a) => a == ((object, int))((NumberCollection?, int))default((NumberCollection, int));")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a == ((object, int))((long?, int))((int?)1, 1);")]
     public async Task Tuple_nullable_element_conversions_preserve_collection_provenance(string method)
         => Assert.Equal("VC001", Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }")).Id);
 
@@ -238,8 +239,31 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M((NumberCollection?, int) a) => ((object, int))a == ((object, int))default((NumberCollection?, int));")]
     [InlineData("static bool M((NumberCollection?, int) a) => ((object, int))a != ((object, int))(new NumberCollection?(), 1);")]
     [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a == ((object, int))((long?, int))default((int?, int));")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a != ((object, int))((int?, int))default((long?, int));")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a == ((object, int))((NumberCode?, int))default((int?, int));")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))((int?, int))default((NumberCode?, int)) != ((object, int))a;")]
     public async Task Tuple_nullable_element_conversions_preserve_valid_comparisons(string method)
-        => Assert.Empty(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
+        => Assert.Empty(await Analyze(NumberCollectionSource + " enum NumberCode { Zero } static class C { " + method + " }"));
+
+    [Fact]
+    public async Task Tuple_user_defined_nullable_conversion_can_create_a_nonnull_collection()
+    {
+        const string source = """
+            readonly struct ConvertedCollection : IValueCollection<int>
+            {
+                public int Count => 1;
+                public IEnumerator<int> GetEnumerator() => ((IEnumerable<int>)new[] { 1 }).GetEnumerator();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+                public static implicit operator ConvertedCollection(int? value) => new ConvertedCollection();
+            }
+            static class C
+            {
+                static bool M((object, int) a)
+                    => a == ((object, int))((ConvertedCollection?, int))default((int?, int));
+            }
+            """;
+        Assert.Equal("VC001", Assert.Single(await Analyze(source)).Id);
+    }
 
     [Fact]
     public async Task Tuple_conversion_that_creates_a_collection_from_null_still_reports_reference_equality()

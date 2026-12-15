@@ -29,6 +29,9 @@ PROFILES = {
     "first-use": ["*FirstUseBenchmarks*"],
     "specialized": ["*StackQueueBenchmarks*", "*Specialized*Benchmarks*"],
     "ordered": ["*Ordered*Benchmarks*"],
+    "competitive-dictionary": ["*CompetitiveDictionaryBenchmarks*", "*CompetitiveDictionaryEqualityBenchmarks*"],
+    "competitive-sequence": ["*CompetitiveSequenceBenchmarks*"],
+    "competitive-set": ["*CompetitiveSetBenchmarks*"],
     "all": ["*"],
 }
 
@@ -79,6 +82,12 @@ def smoke():
     build(QUICK, "smoke-workloads")
     run([DOTNET, assembly(QUICK), "--smoke"], OUT / "workload-smoke.log")
     build(BDN, "smoke-bdn")
+    assets = json.loads((BDN / "obj" / "project.assets.json").read_text(encoding="utf-8"))
+    (OUT / "dependencies.json").write_text(json.dumps({
+        "target": "net10.0", "libraries": sorted(assets["libraries"]),
+        "direct": assets["project"]["frameworks"]["net10.0"]["dependencies"],
+    }, indent=2) + "\n", encoding="utf-8")
+    run([DOTNET, assembly(BDN), "--competition-smoke"], OUT / "competition-smoke.log")
     run([DOTNET, assembly(BDN), "--list", "flat"], OUT / "benchmark-methods.txt")
     run([DOTNET, assembly(BDN), "--filter", "*PipelineSmokeBenchmarks*", "--job", "Dry",
          "--artifacts", OUT / "dry", "--exporters", "json"], OUT / "bdn-smoke.log")
@@ -87,13 +96,16 @@ def smoke():
 def measure(args):
     build(BDN, "measurement")
     command = [DOTNET, assembly(BDN), "--filter", *PROFILES[args.profile],
-               "--artifacts", OUT / "measurement" / args.profile, "--exporters", "json", "csv", "markdown"]
+               "--artifacts", OUT / "measurement" / args.profile, "--exporters", "json"]
     if args.job != "default":
         command.extend(["--job", args.job])
     run(command, OUT / f"measure-{args.profile}.log")
 
 
 def retained(profile):
+    if profile.startswith("competitive-"):
+        competitive_retained(profile)
+        return
     build(QUICK, "retention")
     destination = OUT / "retained"
     destination.mkdir(parents=True, exist_ok=True)
@@ -111,6 +123,25 @@ def retained(profile):
                 with path.open("w", encoding="utf-8") as output:
                     subprocess.run([str(x) for x in command], cwd=ROOT, text=True, stdout=output, check=True)
                 results.append(json.loads(path.read_text(encoding="utf-8")))
+    (destination / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+
+
+def competitive_retained(profile):
+    if profile != "competitive-dictionary":
+        raise ValueError("Competitive retention currently covers dictionaries; select competitive-dictionary.")
+    build(BDN, "competitive-retention")
+    destination = OUT / "retained" / "competitive"
+    destination.mkdir(parents=True, exist_ok=True)
+    results = []
+    for implementation in ("BclImmutable", "BclFrozen", "ValuePersistent", "ValueHash", "Badeend", "ImTools", "Trees"):
+        for keep in ("latest", "all"):
+            command = [DOTNET, assembly(BDN), "--competition-retained", "--implementation", implementation,
+                       "--keep", keep, "--size", "4096", "--updates", "64", "--rounds", "5"]
+            path = destination / f"{implementation}-{keep}.json"
+            print(f"Competitive retained snapshots: {implementation}/{keep}", flush=True)
+            with path.open("w", encoding="utf-8") as output:
+                subprocess.run([str(x) for x in command], cwd=ROOT, text=True, stdout=output, check=True)
+            results.append(json.loads(path.read_text(encoding="utf-8")))
     (destination / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 

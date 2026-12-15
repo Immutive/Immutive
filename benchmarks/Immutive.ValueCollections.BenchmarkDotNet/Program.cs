@@ -3,6 +3,19 @@ using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Running;
 using Immutive.ValueCollections.Benchmarks;
 
+if (args is ["--competition-smoke"])
+{
+    CompetitiveDictionaryChecks.Run();
+    CompetitiveSequenceSetChecks.Run();
+    Console.WriteLine("Competitive workload contracts passed.");
+    return 0;
+}
+if (args.Length > 0 && args[0] == "--competition-retained")
+{
+    CompetitiveRetainedMemory.Run(args);
+    return 0;
+}
+
 if (args.Length == 0)
 {
     Console.Error.WriteLine("Choose a workload with --filter, or list methods with --list flat. See benchmarks/README.md.");
