@@ -296,6 +296,24 @@ var tests = new (string Name, Action Run)[]
         Equal(1, mapped.Compare(new(new(7, 50, 2)), new(new(7, 51, 2))).Changes.Count());
         Equal(3, calls);
     }),
+    ("別の階層から古い一覧を指定しても、除外した計算項目の ID は再登録できない", () =>
+    {
+        var source = StructureSchema.From<Batch>("batch");
+        var reports = source.GetRepeat<Report>("Reports");
+        var left = reports.Element.GetRepeat<Item>("Left");
+        var nested = reports.All().Repeat(left);
+        StructureField<Item, double> tax = null!;
+        var added = source.Transform(reports, report => report.Transform(left,
+            item => item.Extend(b => tax = b.Scalar("Tax", x => x.Price / 10))));
+        var saved = added.Select(nested.All().Get(tax)).SaveSelection();
+        var reduced = added.Transform(reports, report => report.Transform(left, item => item.Without(tax)));
+        Throws<ArgumentException>(() => reduced.RestoreSelection(saved));
+        Throws<ArgumentException>(() => reduced.Extend(nested, "again", b => b.Scalar("Tax", _ => 999d)));
+        StructureField<Item, double> fee = null!;
+        var extended = reduced.Extend(nested, "fee", b => fee = b.Scalar("Fee", x => x.Price / 20));
+        Values(extended.Select(nested.All().Get(fee)).Read(new([new([new(1, 100, 1)], [])])), 5d);
+        Throws<ArgumentException>(() => extended.RestoreSelection(saved));
+    }),
     ("入れ子は外側Allで各内側行へ追加", () =>
     {
         var item = StructureSchema.Define<Item>("item", b => b.Scalar("Price", p => p.Price));
