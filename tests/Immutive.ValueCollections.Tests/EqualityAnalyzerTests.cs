@@ -208,6 +208,35 @@ public sealed class EqualityAnalyzerTests
     }
 
     [Theory]
+    [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => ((object, int))a == ((object, int))b;")]
+    [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => ((object, int))((IReadOnlyCollection<int>, int))a != ((object, int))((IReadOnlyCollection<int>, int))b;")]
+    [InlineData("static bool M((IValueList<int>, int)? a, (IValueList<int>, int)? b) => ((object, int)?)a == ((object, int)?)b;")]
+    [InlineData("static bool M((IValueList<int>, int)? a, (IValueList<int>, int)? b) => ((object, int)?)((IReadOnlyCollection<int>, int)?)a != ((object, int)?)((IReadOnlyCollection<int>, int)?)b;")]
+    [InlineData("static bool M(((IValueList<int>, int), int) a, ((IValueList<int>, int), int) b) => (((object, int), int))a == (((object, int), int))b;")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => ((object, int))(a, 1) != ((object, int))(b, 1);")]
+    [InlineData("static bool M((NumberCollection, int) a, (NumberCollection, int) b) => ((object, int))a == ((object, int))b;")]
+    [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => ((IReadOnlyCollection<int>, int))a != ((IReadOnlyCollection<int>, int))b;")]
+    public async Task Tuple_standard_conversion_chains_preserve_collection_element_provenance(string method)
+        => Assert.Equal("VC001", Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }")).Id);
+
+    [Fact]
+    public async Task Tuple_conversion_that_creates_a_collection_from_null_still_reports_reference_equality()
+    {
+        var source = NumberCollectionSource + """
+            sealed class Source
+            {
+                public static implicit operator NumberCollection(Source value) => new NumberCollection(1);
+            }
+            static class C
+            {
+                static bool M((NumberCollection, int) a)
+                    => ((object, int))a == ((object, int))((NumberCollection, int))(default(Source), 1);
+            }
+            """;
+        Assert.Equal("VC001", Assert.Single(await Analyze(source)).Id);
+    }
+
+    [Theory]
     [InlineData("static bool M((ValueArray<int>, int) a, (ValueArray<int>, int) b) => a == b;")]
     [InlineData("static bool M(ValueArray<int> a, ValueArray<int> b) => (a, 1) != (b, 1);")]
     [InlineData("static bool M((IValueList<int>, int) a) => a == (null, 0);")]
@@ -219,6 +248,11 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M((dynamic, int) a, (dynamic, int) b) => a != b;")]
     [InlineData("static bool M((string, int) a, (string, int) b) => a == b;")]
     [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => a.Equals(b);")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a == ((object, int))default((IValueList<int>, int));")]
+    [InlineData("static bool M((IValueList<int>, int) a) => ((object, int))a != ((object, int))(null, 0);")]
+    [InlineData("static bool M((IValueList<int>, int)? a) => ((object, int)?)a == ((object, int)?)default((IValueList<int>, int)?);")]
+    [InlineData("static bool M(((IValueList<int>, int), int) a) => (((object, int), int))a != (((object, int), int))default(((IValueList<int>, int), int));")]
+    [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => ((ValueArray<int>, int))a == ((ValueArray<int>, int))b;")]
     public async Task Tuple_value_operators_nulls_and_unknown_elements_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
 
@@ -228,6 +262,11 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M(Convertible a, Plain b) => ((Plain)a, 1) == (b, 1);")]
     [InlineData("static bool M((Convertible, int) a, (Plain, int) b) => ((Plain, int))a != b;")]
     [InlineData("static bool M((ValueArray<int>, int)? a, (ValueArray<int>, int)? b) => a == b;")]
+    [InlineData("static bool M((Convertible, int) a, (object, int) b) => ((object, int))((int, int))a == b;")]
+    [InlineData("static bool M((Convertible, int) a, (object, int) b) => ((object, int))((string, int))a != b;")]
+    [InlineData("static bool M((Convertible, int) a, (object, int) b) => ((object, int))((Plain, int))a == b;")]
+    [InlineData("static bool M((Convertible, int)? a, (object, int)? b) => ((object, int)?)((int, int)?)a != b;")]
+    [InlineData("static bool M(((Convertible, int), int) a, ((object, int), int) b) => (((object, int), int))(((Plain, int), int))a == b;")]
     public async Task Tuple_binding_preserves_selected_user_defined_operators_and_value_conversions(string method)
     {
         const string types = """

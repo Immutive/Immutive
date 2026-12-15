@@ -95,8 +95,9 @@ public sealed class ConcreteValueContractTests
             Assert.Equal(!expected, unequal(right, left));
             Assert.Equal(expected, object.Equals(left, right));
             Assert.Equal(expected, object.Equals(right, left));
-            if (left is not null) Assert.Equal(expected, left.Equals(right));
-            if (right is not null) Assert.Equal(expected, right.Equals(left));
+            // Framework's IEquatable<T> metadata lacks nullable annotations; null is an intentional input here.
+            if (left is not null) Assert.Equal(expected, left.Equals(right!));
+            if (right is not null) Assert.Equal(expected, right.Equals(left!));
             if (expected && left is not null && right is not null)
                 Assert.Equal(left.GetHashCode(), right.GetHashCode());
         }
