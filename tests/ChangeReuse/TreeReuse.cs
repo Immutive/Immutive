@@ -49,6 +49,12 @@ internal static class TreeReuse
         var exact = Define(Read, exact: true);
         var other = exact.Read(order).Values.Last();
         Assert(schema.Id == exact.Id && other.Path[1].Key is "b" && !index.ContainsKey(other.Path) && reads == 5);
+
+        // 同じ規則、同じ項目 ID でも、取得関数の意味までパスでは検証できない。
+        var discounted = Define(line => line.UnitPrice / 2);
+        var discount = discounted.Read(order).Values.Last();
+        Assert(schema.Id == discounted.Id && discount.Path.Equals(path));
+        Assert(discount.Value is 100m && index[discount.Path].Value is 200m);
     }
 
     private static void CompareOnce()
