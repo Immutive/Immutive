@@ -4,11 +4,11 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 [注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/3)
 
-> このページと利用ガイドは開発中の v0.2 向けです。配布中のパッケージには [v0.1.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.1.0/README.md) を参照してください。
+> v0.1.0 から更新する場合は、[モデルの属性、表示設定、保存した選択の移行手順](docs/upgrade-0.2.md)を確認してください。[v0.1.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.1.0/README.md)も参照できます。
 
 ## プロジェクトに追加する
 
-[GitHub Releases](https://github.com/Immutive/StructuralView/releases) から、使う版の `.nupkg` を取得します。パッケージにはライブラリと C# 14 用のソース生成器が含まれます。
+[GitHub Releases の v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) から `Immutive.StructuralView.0.2.0.nupkg` を取得します。パッケージにはライブラリと C# 14 用のソース生成器が含まれます。
 
 .NET 10 以降のプロジェクトで、ファイルを展開せずにローカルの NuGet ソースに置きます。例えばプロジェクト直下に `packages` フォルダーを作り、プロジェクトの `NuGet.Config` の `<packageSources>` に次の 1 行を追加します。
 
@@ -16,13 +16,13 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 <add key="StructuralView" value="./packages" />
 ```
 
-`VERSION` を取得したパッケージの版番号に置き換え、プロジェクトのディレクトリで実行します。
+プロジェクトのディレクトリで実行します。
 
 ```sh
-dotnet package add Immutive.StructuralView --version VERSION
+dotnet package add Immutive.StructuralView --version 0.2.0
 ```
 
-利用側では `using Immutive.StructuralView;` を指定します。
+利用側では `using Immutive.StructuralView;` を指定します。[コーディングエージェント向けの手順](skills/structuralview/SKILL.md)も利用できます。
 
 ## 注文のどこが変わったか
 
