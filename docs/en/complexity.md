@@ -85,6 +85,8 @@ Both implementations are in [SpecializedCollections](https://github.com/Immutive
 
 The multimap constructor groups flat pairs, builds value sets, and freezes the outer dictionary. `Count` and `PairCount` are stored or directly available; reading either is `O(1)`. Removing a whole key does not enumerate that key's values. Converting an unchanged concrete multimap with `ToValueMultiMap()` returns it in `O(1)`; changing a comparer flattens the `p` pairs and constructs a new map.
 
+A grouped `IValueMultiMap` source can share immutable value sets among keys. `PairCount` counts each distinct key/value association, so the logical pair count can be much larger than the number of physically retained value nodes. A builder and its snapshots preserve untouched shared groups; capacity checks use the logical pair count.
+
 The priority queue uses a sorted dictionary of FIFO queues, not a binary heap. It locates the minimum bucket by starting a tree enumeration. Equal-priority entries retain FIFO order. Bucket queue reversals have the same linear-path/branching qualification as `ValueQueue`.
 
 ## Builders and snapshot cost

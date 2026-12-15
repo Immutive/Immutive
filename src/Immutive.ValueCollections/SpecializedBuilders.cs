@@ -74,9 +74,16 @@ public sealed class ValueMultiMapBuilder<TKey,TValue> where TKey:notnull
         edited.Add(key,group);return group;
     }
     /// <summary>Adds a distinct key/value pair; duplicates are ignored.</summary>
+    /// <exception cref="OverflowException">A new pair would exceed Int32.MaxValue. The contents remain unchanged.</exception>
     public void Add(TKey key,TValue item)
     {
-        var group=GetGroup(key);bool empty=group.Count==0;
+        var group=GetGroup(key);
+        if(PairCount==int.MaxValue)
+        {
+            if(group.Contains(item))return;
+            throw new OverflowException("PairCount would exceed Int32.MaxValue.");
+        }
+        bool empty=group.Count==0;
         if(group.Add(item)){PairCount=checked(PairCount+1);if(empty)count=checked(Count+1);}
     }
     /// <summary>Removes the specified item, key or pair if present.</summary>
@@ -134,6 +141,7 @@ public sealed class ValuePriorityQueueBuilder<TElement,TPriority> where TPriorit
     /// <summary>Gets the number of elements or entries.</summary>
     public int Count{get;private set;}
     /// <summary>Enqueues the element, preserving FIFO order and the representative priority of any existing equivalent-priority bucket.</summary>
+    /// <exception cref="OverflowException">The entry count would exceed Int32.MaxValue. The contents remain unchanged.</exception>
     public void Enqueue(TElement element,TPriority priority)
     {
         if(buckets.TryGetKey(priority,out var actual))
@@ -142,7 +150,8 @@ public sealed class ValuePriorityQueueBuilder<TElement,TPriority> where TPriorit
             priority=actual;
         }
         var queue=buckets.TryGetValue(priority,out var q)?q:new ValueQueue<TElement>(Array.Empty<TElement>(),ElementComparer);
-        buckets[priority]=queue.Enqueue(element);Count=checked(Count+1);
+        int nextCount=checked(Count+1);
+        buckets[priority]=queue.Enqueue(element);Count=nextCount;
     }
     /// <summary>Removes and returns the next entry; throws if empty.</summary>
     public (TElement Element,TPriority Priority) Dequeue()

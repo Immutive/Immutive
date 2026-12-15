@@ -100,6 +100,8 @@ OrderedDictionaryは `IImmutableDictionary<TKey,TValue>` を直接実装し、�
 
 Deque、MultiMap、PriorityQueueには対応する.NET標準のイミュータブルインターフェースがないため、固有のイミュータブル操作と読み取り専用コレクションの契約を提供します。MultiMapの列挙はグループ化された `IValueSet<TValue>` を返しますが、構築時の入力はフラットなキーと値です。各グループは空ではなく、MultiMapと同一の `ValueComparer` インスタンスを使います。専用の `IValueMultiMap` 変換は、元の値型と両方のComparerを保持します。
 
+`ValueMultiMapBuilder.Add`と`ValuePriorityQueueBuilder.Enqueue`は、件数が`Int32.MaxValue`を超える場合、内容を変更する前に`OverflowException`を送出します。MultiMapへの既存ペアの追加は、この上限でも内容を変えず正常に終了します。
+
 等価な優先度は同じFIFOバケットに格納します。最初の優先度をバケットが空になるまで代表値として保持し、最初の要素を取り出した後も変更しません。コンストラクター、イミュータブル操作、一括操作、Builderで同じ規則を使います。`Peek` と列挙ではこの代表優先度を返すため、各入力の表記そのものとは異なる場合があります。バケットを新しく作る場合は、そのときの優先度を新しい代表値にします。
 
 ## 列挙

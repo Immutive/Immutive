@@ -100,6 +100,8 @@ Ordered dictionaries implement `IImmutableDictionary<TKey,TValue>` directly and 
 
 Deque, MultiMap, and priority queue expose their own immutable operations and read-only collection contracts because .NET has no corresponding immutable interfaces for those domains. MultiMap enumeration yields grouped `IValueSet<TValue>` values, while construction accepts flat key/value pairs. Every group is nonempty and uses the multimap's `ValueComparer` instance. The dedicated `IValueMultiMap` conversion preserves the original value type and both comparer policies.
 
+`ValueMultiMapBuilder.Add` and `ValuePriorityQueueBuilder.Enqueue` reject a count increase beyond `Int32.MaxValue` with `OverflowException` before changing the collection contents. Adding an existing MultiMap pair remains a successful no-op at this limit.
+
 Equivalent priorities share a FIFO bucket. Its first priority remains the representative until the bucket becomes empty, including after the first element is dequeued. Constructors, immutable updates, bulk updates, and builders use the same rule. `Peek` and enumeration return this representative, which can differ from the original spelling of an equivalent input priority. Enqueuing into a newly created bucket selects a new representative.
 
 ## Enumeration
