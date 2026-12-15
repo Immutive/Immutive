@@ -255,6 +255,9 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M((IValueList<int>, int)? a) => ((object, int)?)a == ((object, int)?)default((IValueList<int>, int)?);")]
     [InlineData("static bool M(((IValueList<int>, int), int) a) => (((object, int), int))a != (((object, int), int))default(((IValueList<int>, int), int));")]
     [InlineData("static bool M((IValueList<int>, int) a, (IValueList<int>, int) b) => ((ValueArray<int>, int))a == ((ValueArray<int>, int))b;")]
+    [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int>(null, 1) == (a, 1);")]
+    [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int> { Item2 = 1 } != (a, 1);")]
+    [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int> { Item1 = null, Item2 = 1 } == (a, 1);")]
     public async Task Tuple_value_operators_nulls_and_unknown_elements_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
 
