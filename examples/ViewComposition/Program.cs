@@ -16,25 +16,39 @@ var generated = Order.StructureSchema;
 var items = Order.StructureFields.Lines;
 var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
 var reflected = StructureSchema.From<Order>("orders");
-var lines = reflected.Repeat<Line>(nameof(Order.Lines));
-var reflectedSelection = WithTax(reflected, lines, lines.Element.Field<decimal>(nameof(Line.UnitPrice)));
+var lines = reflected.GetRepeat<Line>(nameof(Order.Lines));
+var reflectedSelection = WithTax(reflected, lines, lines.Element.GetField<decimal>(nameof(Line.UnitPrice)));
 
 Check("生成 + Extend", generatedSelection.Compare(before, after));
 Check("Reflection + Extend", reflectedSelection.Compare(before, after));
+
+// 見積書では明細の小計を使わず、1 個あたりの税額を表示する。
+var quote = Order.StructureSchema.Transform(items, line => line
+    .Without(items.Subtotal)
+    .Extend(b => b.Scalar("Tax", x => x.UnitPrice / 10)));
+var quoteLines = quote.GetRepeat(items.Source);
+var tax = quoteLines.Element.GetField<decimal>("Tax");
+var tax8 = quote.Select(quoteLines.ByKey(8).Get(tax));
+var saved = tax8.SaveSelection();
+var revised = quote.RestoreSelection(saved).Compare(before, after);
+var difference = revised.Changes.Single();
+if (difference is not { Before.Value: 2.5m, After.Value: 4m })
+    throw new InvalidOperationException("明細 8 の税額を確認できません。");
+Console.WriteLine($"見積書  明細 8 の 1 個あたりの税額 {difference.Before.Value} → {difference.After.Value}");
 
 // 属性のない型を Reflection で読むと、Id という項目があっても位置で照合する。
 var plainBefore = new PlainOrder([new(7, 100m, 1), new(8, 25m, 1)]);
 var plainAfter = new PlainOrder([new(8, 40m, 1), new(7, 50m, 2)]);
 var positional = StructureSchema.From<PlainOrder>("positional-orders");
-var rows = positional.Repeat<PlainLine>(nameof(PlainOrder.Lines));
-var id = rows.Element.Field<int>(nameof(PlainLine.Id));
+var rows = positional.GetRepeat<PlainLine>(nameof(PlainOrder.Lines));
+var id = rows.Element.GetField<int>(nameof(PlainLine.Id));
 var keyed = positional.WithKey(rows, id, policyId: "order-line-id");
-var line7 = keyed.Repeat(rows).ByKey(7);
-var unit = keyed.Select(line7.Get(rows.Element.Field<decimal>(nameof(PlainLine.UnitPrice))));
+var line7 = keyed.GetRepeat(rows).ByKey(7);
+var unit = keyed.Select(line7.Get(rows.Element.GetField<decimal>(nameof(PlainLine.UnitPrice))));
 var replay = keyed.RestoreSelection(unit.SaveSelection());
 if (replay.Compare(plainBefore, plainAfter).Changes.Single() is not { Before.Value: 100m, After.Value: 50m })
     throw new InvalidOperationException("明細 7 の単価の変更を確認できません。");
-var first = positional.Select(rows.ByIndex(0).Get(rows.Element.Field<int>(nameof(PlainLine.Id))));
+var first = positional.Select(rows.ByIndex(0).Get(rows.Element.GetField<int>(nameof(PlainLine.Id))));
 var change = first.Compare(plainBefore, plainAfter).Changes.Single();
 if (change.Before?.Value is not 7 || change.After?.Value is not 8)
     throw new InvalidOperationException("先頭の明細は 7 から 8 に変わります。");
@@ -72,9 +86,9 @@ static StructureSchema<PlainOrder> SelectById(StructureSchema<PlainLine> item)
 {
     var schema = StructureSchema.Define<PlainOrder>("plain-orders", b =>
         b.Repeat(nameof(PlainOrder.Lines), order => order.Lines, line => line.Id, item));
-    var row = schema.Repeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
-    return schema.Select(row.Get(item.Field<decimal>(nameof(PlainLine.UnitPrice))),
-        row.Get(item.Field<decimal>("Tax")));
+    var row = schema.GetRepeat<PlainLine>(nameof(PlainOrder.Lines)).ByKey(7);
+    return schema.Select(row.Get(item.GetField<decimal>(nameof(PlainLine.UnitPrice))),
+        row.Get(item.GetField<decimal>("Tax")));
 }
 
 static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRepeat<Order, Line> lines,

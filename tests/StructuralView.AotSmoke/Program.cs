@@ -22,10 +22,19 @@ if (comparison.Changes.Count() != 1 || !comparison.RenderMarkdown().Contains("11
 
 var lines = AotInvoice.StructureFields.Lines;
 var keyed = AotInvoice.StructureSchema.WithKey(lines.Source, lines.Id, policyId: "invoice-line");
-var price = keyed.Repeat(lines.Source).ByKey(7).Get(lines.Price);
+var price = keyed.GetRepeat(lines.Source).ByKey(7).Get(lines.Price);
 var saved = keyed.Select(price).SaveSelection();
 if (keyed.RestoreSelection(saved).Read(new([new(8, 20), new(7, 11)])).Values.Single().Value is not 11d)
     throw new InvalidOperationException("Unexpected transformed definition.");
+
+var changed = keyed.Transform(lines, line => line.Without(lines.Price)
+    .Extend(b => b.Scalar("Tax", item => item.Price / 10)));
+var changedLines = changed.GetRepeat(lines.Source);
+var tax = changedLines.Element.GetField<double>("Tax");
+var selection = changed.Select(changedLines.ByKey(7).Get(tax));
+if (changed.RestoreSelection(selection.SaveSelection()).Read(new([new(8, 20), new(7, 10)]))
+        .Values.Single().Value is not 1d)
+    throw new InvalidOperationException("Unexpected AOT transformation.");
 
 var visitor = new Sum();
 if (!selected.VisitValues(after, ref visitor) || visitor.Value != 11)

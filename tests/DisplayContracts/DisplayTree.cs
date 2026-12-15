@@ -69,6 +69,17 @@ internal static class DisplayTree
         var invisible = comparison.ForDisplay(hidden);
         Check(invisible is { Before.Root: null, After.Root: null } && invisible.HiddenChangeCount == screen.ChangeCount);
 
+        // 明細 8 を隠すと、残る明細 7 だけからは並べ替えを確認できない。
+        var reversed = before with { Lines = before.Lines.Reverse().ToArray() };
+        var reordered = schema.Compare(before, reversed);
+        var line8 = reordered.Before.Root.Children.Single(n => n.Path is [{ MemberId: "Lines" }])
+            .Children.Single(n => n.Path is [_, { Key: 8 }]).Path;
+        var oneLine = reordered.ForDisplay(Style with { HiddenPaths = [line8], DifferencesOnly = false });
+        Check(oneLine is { ChangeCount: 1, HiddenChangeCount: 1, PartiallyVisibleChangeCount: 0 });
+        var visibleLines = oneLine.After.Root!.Children.Single(n => n.GetSourcePath() is [{ MemberId: "Lines" }]);
+        Check(visibleLines.ChangeKind == StructureChangeKind.Reordered);
+        Check(visibleLines.Children.Single().GetSourcePath() is [_, { Key: 7 }]);
+
         // 変更を一部だけ表示しても追加と削除は元の明細単位で数える。
         var hidePrice = Style.WithMember<Line>("UnitPrice", new() { Hidden = true });
         var reduced = after with { Lines = [after.Lines[1]] };

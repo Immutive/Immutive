@@ -35,6 +35,8 @@ Console.WriteLine($"{price.DisplayPath}  {previous?.Text} → {price.Text}  {pri
 - **左右を対応付ける**　`screen.Before` と `screen.After` はそれぞれ `StructureDisplayTree` です。明細を並べ替えても、`GetCounterpart` は比較時の対応に従います。相手が表示されていないときは null を返します。追加と削除は該当する側で子までたどれます。
 - **変更を数える**　この例の `ChangeCount` は 2、`HiddenChangeCount` は 1 です。追加した明細の一部を隠すと、明細の追加 1 件を `PartiallyVisibleChangeCount` に数えます。平坦化で変更箇所のノードがなくなり、変更全体が表示されている場合は `UnrepresentedChangeCount` に数えます。
 
+たとえば明細 7 と 8 の順序を入れ替えてから明細 8 を隠すと、左右とも明細 7 だけが見えます。この場合、並べ替えは `HiddenChangeCount` に 1 件として含まれます。明細一覧のノードには元の比較結果を示す `StructureChangeKind.Reordered` が残ります。
+
 `ForDisplay` は表示対象をまとめて書式化します。同じ画面を描き直すときは結果を使い回せます。比較では既定で差分に関連する項目に絞ります。全項目を表示する場合は `DifferencesOnly = false` にします。表の配置を指定する `Layout` はツリーの形に影響しません。
 
 > `GetSourcePath()` は元の位置と実際のキーを返します。非表示にしてもアクセス制御はできません。画面を共有する前に渡すデータとキーを確認してください。

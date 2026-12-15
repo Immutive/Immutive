@@ -67,8 +67,8 @@ public static class Probe
         var result = selected.Compare(before, after);
         if (result.Changes.Count() != 1 || !Equals(result.After.Values.Single().Value, 11d)) throw new Exception("generated selection");
         var reflected = StructureSchema.From<Report>("report");
-        var items = reflected.Repeat<Item>("Items");
-        var reflection = reflected.Select(items.ByKey(7).Get(items.Element.Field<double>("price"))).Compare(before, after);
+        var items = reflected.GetRepeat<Item>("Items");
+        var reflection = reflected.Select(items.ByKey(7).Get(items.Element.GetField<double>("price"))).Compare(before, after);
         if (reflection.Changes.Count() != 1) throw new Exception("reflection key/ID");
         var japanese = new StructureStyle { UICulture = CultureInfo.GetCultureInfo("ja-JP") };
         if (!result.RenderMarkdown(japanese).Contains("単価") || !reflection.RenderMarkdown(japanese).Contains("単価")) throw new Exception("label parity");
@@ -107,8 +107,8 @@ public static class Probe
         var original = CultureInfo.CurrentUICulture;
         foreach (var schema in new[] { Model.StructureSchema, StructureSchema.From<Model>("resource") })
         {
-            var fee = schema.Field<decimal>("Fee");
-            var note = schema.Field<string>("Text");
+            var fee = schema.GetField<decimal>("Fee");
+            var note = schema.GetField<string>("Text");
             foreach (var name in new[] { "ja-JP", "en-US", "ja-JP" })
             {
                 var ui = CultureInfo.GetCultureInfo(name);
@@ -415,6 +415,34 @@ public static class Probe
 }
 """));
 
+Run("同じ型を複数箇所に配置したとき、生成したグループと一覧を別々に変換できる", () => Execute("""
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureSchema("orders")]
+public sealed record Order(Line Sample, Line Backup, Line[] Lines, Line[] Others);
+public sealed record Line(int Source, decimal Price);
+public static class Probe
+{
+    public static void Run()
+    {
+        var fields = Order.StructureFields;
+        var input = new Line(7, 100m);
+        var order = new Order(input, input, [input], [input]);
+        var quote = Order.StructureSchema
+            .Transform(fields.Sample, item => item.Extend(b => b.Scalar("Tax", x => x.Price / 10)))
+            .Transform(fields.Lines, line => line.Without(fields.Lines.Price));
+        var values = quote.Read(order).Values.ToArray();
+        if (values.Length != 8 || values.Count(x => x.Value is 100m) != 3 ||
+            values.Single(x => x.Value is 10m).Path is not [{ MemberId: "Sample" }, { MemberId: "Tax" }])
+            throw new Exception("同じ要素型の別の配置も変わっています。");
+        if (Order.StructureSchema.Read(order).Values.Count(x => x.Value is 100m) != 4)
+            throw new Exception("変換元の単価が失われました。");
+    }
+}
+"""));
+
 Run("キーの型違い、照合方法の取り違え、一覧の範囲指定漏れをコンパイル時に検出", () =>
 {
     var (compilation, generated) = Generate("""
@@ -529,8 +557,8 @@ public static class Probe
                 !actual.Changes.Select(c => (c.Kind,c.Path)).SequenceEqual(expected.Changes.Select(c => (c.Kind,c.Path))) ||
                 actual.RenderMarkdown() != expected.RenderMarkdown() || !actual.RenderHtml().Contains("割引額"))
                 throw new Exception("whole comparison");
-            var list = schema.Repeat<int>("discount");
-            var fromHandle = schema.Select(list.ByIndex(1).Get(list.Element.Field<int>()));
+            var list = schema.GetRepeat<int>("discount");
+            var fromHandle = schema.Select(list.ByIndex(1).Get(list.Element.GetField<int>()));
             if (!Equals(fromHandle.Read(before).Values.Single().Value, 20)) throw new Exception("plain handle");
             var restored = schema.RestoreSelection(saved);
             var a = restored.Read(before).Values.ToArray();
@@ -568,7 +596,7 @@ public static class Probe
         var lines = Cart.StructureFields.Lines;
         StructureRepeat<CartLine, int> fees = lines.Fees;
         var bound = lines.Source.ByKey(7).Repeat(fees);
-        var typed = generated.Select(bound.ByIndex(1).Get(fees.Element.Field<int>()));
+        var typed = generated.Select(bound.ByIndex(1).Get(fees.Element.GetField<int>()));
         var direct = generated.Select(lines.ByKey(7).Fees.ByIndex(1));
         var saved = typed.SaveSelection();
         if (direct.SaveSelection() != saved) throw new Exception("different nested selection");
