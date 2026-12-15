@@ -637,6 +637,11 @@ public static class Probe
             throw new Exception("key or label");
         if (schema.Select(fields.Prices.ByKey(Region.East)).Read(input with { Prices = null })
             .Values.Single().Status != StructureValueStatus.NullAncestor) throw new Exception("null dictionary");
+        foreach (var key in new[] { fields.Prices.ByKey(Region.East), fields.Codes.ByKey(null) })
+        {
+            try { schema.Select(key).SaveSelection(); throw new Exception("unsupported saved key"); }
+            catch (NotSupportedException) { }
+        }
         var reflected = StructureSchema.From<Stock>("stock");
         var markdown = schema.Read(input).RenderMarkdown(style);
         if (!markdown.Contains("東部") || markdown != reflected.Read(input).RenderMarkdown(style))
@@ -675,6 +680,28 @@ public static class Probe
         if (revised.Read(stock).Values.Any(v => v.Value is 10m) ||
             revised.Select(fields.ByNumber.ByKey(7).Price).Read(stock).Values.Single().Value is not 20m)
             throw new Exception("independent placements");
+    }
+}
+""", checkAllWarnings: true));
+
+Run("辞書の値に使うジェネリック型の型引数ごとに null 許容注釈を維持", () => Execute("""
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureSchema("labels")]
+public sealed record Labels(Dictionary<int, Label<string>> Names, Dictionary<int, Label<string?>> Notes);
+public sealed record Label<T>(T Text);
+public static class Probe
+{
+    public static void Run()
+    {
+        var fields = Labels.StructureFields;
+        var selection = Labels.StructureSchema.Select(fields.Names.ByKey(7).Text, fields.Notes.ByKey(7).Text);
+        var input = new Labels(new() { [7] = new("A") }, new() { [7] = new(null) });
+        if (selection.Read(input).Values.ToArray() is not [{ Value: "A" }, { Status: StructureValueStatus.Present, Value: null }])
+            throw new Exception("nullability");
     }
 }
 """, checkAllWarnings: true));

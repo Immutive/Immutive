@@ -177,7 +177,8 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
 
     private sealed class ModelGraph(SourceProductionContext output, Compilation compilation)
     {
-        private readonly Dictionary<ITypeSymbol, Node> index = new(SymbolEqualityComparer.Default);
+        // 型引数内の null 許容注釈は生成するコレクションの型制約にも現れる。
+        private readonly Dictionary<ITypeSymbol, Node> index = new(SymbolEqualityComparer.IncludeNullability);
         private readonly INamedTypeSymbol? dictionary = compilation.GetTypeByMetadataName("System.Collections.Generic.Dictionary`2");
         private readonly INamedTypeSymbol? set = compilation.GetTypeByMetadataName("System.Collections.Generic.HashSet`1");
         internal List<Node> Nodes { get; } = new();
@@ -256,7 +257,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     member = new(symbol, id!, valueType, isMap ? Kind.Dictionary : Kind.Repeat) { KeyType = mapKey };
                     member.Child = Build(elementType, symbol);
                     if (member.Child is null) continue;
-                    member.Self = SymbolEqualityComparer.Default.Equals(member.Child.Type, type);
+                    member.Self = member.Child == node;
                     if (isMap && member.Child.Active)
                         Error(Unsupported, symbol, "辞書を経由する再帰定義には対応していません。");
                     else if (member.Self && member.Child.Key is null)
