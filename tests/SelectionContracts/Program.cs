@@ -6,6 +6,7 @@ using Immutive.StructuralView;
 CheckOrders();
 CheckSchemaAttributes();
 CheckSavedFields();
+CheckRuleMigration();
 CheckRequestedRows();
 SelectionScreen.CheckSavedRows();
 SelectionScreen.CheckOrigins();
@@ -69,14 +70,14 @@ static Order Reordered()
     return after with { Lines = after.Lines.Reverse().ToArray() };
 }
 
+static string Fixture(string name) =>
+    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"{name}.json")).TrimEnd();
+
 static void CheckSchemaAttributes()
 {
     // 4a9288b で作った定義と選択。テスト対象のコードで期待値を再生成しない。
-    static string Fixture(string name) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"order-{name}.json")).TrimEnd();
-
-    var expected = Fixture("selection");
-    var definition = StructureDefinitionSnapshot.FromJson(Fixture("definition"));
+    var expected = Fixture("order-selection");
+    var definition = StructureDefinitionSnapshot.FromJson(Fixture("order-definition"));
     var before = new StoredOrder([new(7, 100m, 60m), new(8, 200m, 140m)]);
     var after = new StoredOrder([new(8, 900m, 600m), new(7, 50m, 30m)]);
     var generated = StoredOrder.StructureSchema;
@@ -139,6 +140,69 @@ static void CheckSavedFields()
     Check(reads == 0);
     Check(restored.Read(new(3, 60m)).Values.Select(v => v.Value).SequenceEqual([3, 60m]));
     Check(compatiblePath.Read(new(7, 20m, 3)).Values.Single().Value is 3m && reads == 3);
+}
+
+static void CheckRuleMigration()
+{
+    // v0.2.0 で明細 7 の「税額」を保存した。アプリは定義に差があれば自動復元を止める。
+    var previous = StructureDefinitionSnapshot.FromJson(Fixture("tax-definition"));
+    var saved = Fixture("tax-selection");
+    int reads = 0;
+    IReadOnlyList<Line> Lines(Order order) { reads++; return order.Lines; }
+    StructureSchema<Order> Orders(StructureSchema<Line> line, string policy = "line/v1") =>
+        StructureSchema.Define<Order>("orders", b => b.Repeat("Lines", Lines, x => x.Id, line, policyId: policy));
+    StructureSchema<Line> Tax(decimal rate, string rule) => StructureSchema.Define<Line>("line", b =>
+        b.Scalar("tax", x => x.Subtotal * rate, label: _ => "消費税額", contract: new(calculationId: rule)));
+
+    static StructureDefinitionSnapshot Snapshot(StructureSchema<Order> current) =>
+        current.ExportStructure(t => t.Name);
+    static StructureSchema<Order> Reopen(StructureSchema<Order> current, StructureDefinitionSnapshot expected, string selection)
+    {
+        if (expected.Compare(Snapshot(current)).Count != 0) throw new InvalidDataException("定義変更を確認してください。");
+        return current.RestoreSelection(selection);
+    }
+
+    var line = Tax(0.10m, "tax/v1");
+    var renamed = Reopen(Orders(line), previous, saved);
+    Throws<ArgumentException>(() => Reopen(Orders(line), previous, "{}"));
+    var revised = Orders(Tax(0.08m, "tax/v2"));
+    var integer = Orders(StructureSchema.Define<Line>("line", b =>
+        b.Scalar("tax", x => (int)(x.Subtotal * 0.10m), contract: new(calculationId: "tax/v1"))));
+    Check(previous.Compare(Snapshot(revised)).Single() is { Before.CalculationId: "tax/v1", After.CalculationId: "tax/v2" });
+    Check(previous.Compare(Snapshot(integer)).Single() is { Before.ValueTypeId: "Decimal", After.ValueTypeId: "Int32" });
+    foreach (var changed in new[] { revised, integer })
+    {
+        // 経路は同じなので選択だけは復元できる。読み取り前に定義を検査する。
+        _ = changed.RestoreSelection(saved);
+        Throws<InvalidDataException>(() => Reopen(changed, previous, saved));
+    }
+
+    var policy = Orders(line, "line/v2");
+    var positional = StructureSchema.Define<Order>("orders", b => b.Repeat("Lines", Lines, line));
+    var grouped = StructureSchema.Define<Line>("line", b => b.Group("charges", x => x, line));
+    var moved = Orders(grouped);
+    Check(previous.Compare(Snapshot(policy)).Single() is { Before.KeyPolicyId: "line/v1", After.KeyPolicyId: "line/v2" });
+    Check(previous.Compare(Snapshot(positional)).Any(d => d.Before?.Repetition == StructureRepeatKind.KeyedSequence &&
+        d.After?.Repetition == StructureRepeatKind.Sequence));
+    Check(previous.Compare(Snapshot(moved)).Any(d => d.Kind == StructureDefinitionChangeKind.Removed && d.Before?.CalculationId == "tax/v1"));
+    foreach (var changed in new[] { policy, positional, moved })
+    {
+        Throws<InvalidDataException>(() => Reopen(changed, previous, saved));
+        Throws<ArgumentException>(() => changed.RestoreSelection(saved));
+    }
+
+    // 親が変わった場合は、同名の項目へ自動で移さず、新しい定義で明細を選び直す。
+    var row = moved.GetRepeat<Line>("Lines").ByKey(7);
+    var replacement = moved.Select(row.Get(grouped.GetField<decimal>("charges", "tax"))).SaveSelection();
+    var updated = StructureDefinitionSnapshot.FromJson(Snapshot(moved).ToJson());
+    var reselected = Reopen(moved, updated, replacement);
+    // 計算規則 ID を変え忘れると、定義と選択は一致しても値が変わる。
+    var undeclared = Reopen(Orders(Tax(0.08m, "tax/v1")), previous, saved);
+    Check(reads == 0);
+    var input = OrderCase.Before();
+    Check(renamed.Read(input).Values.Single().Value is 10m);
+    Check(reselected.Read(input).Values.Single().Value is 10m);
+    Check(undeclared.Read(input).Values.Single().Value is 8m && reads == 3);
 }
 
 static void CheckRequestedRows()
