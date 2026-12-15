@@ -3,6 +3,21 @@ using System.Net;
 using OrderExample;
 using Immutive.StructuralView;
 
+if (args is ["--save-screens", var destination])
+{
+    File.WriteAllText(destination, SavedScreens.Save(new("area-weight", 1, 300, 550, 50)).ToJson());
+    return;
+}
+if (args is ["--restore-screens", var source])
+{
+    var screens = SavedScreens.FromJson(File.ReadAllText(source)).Restore();
+    var orders = screens.Orders.Compare(new(500, 100, 8), new(500, 100, 10));
+    var parcels = screens.Parcels.Compare(new(false, 2), new(true, 3));
+    foreach (var difference in orders.Changes.Concat(parcels.Changes))
+        Console.WriteLine($"{difference.Path}  {difference.Before?.Value} → {difference.After?.Value}");
+    return;
+}
+
 var before = OrderCase.Before();
 var after = OrderCase.After();
 
@@ -105,6 +120,33 @@ AdjustmentExample.Check(Adjustments.StructureSchema);
 AdjustmentExample.Check(AdjustmentExample.Define());
 
 StockExample.CheckManual();
+CheckSavedScreens();
+
+static void CheckSavedScreens()
+{
+    var rate = new Tariff("area-weight", 1, 300, 550, 50);
+    var saved = SavedScreens.FromJson(SavedScreens.Save(rate).ToJson());
+    var (orders, parcels) = saved.Restore();
+    var totals = orders.Compare(new(500, 100, 8), new(500, 100, 10));
+    Require(totals.After.Values.Select(v => v.Value).SequenceEqual([500, 10m]) &&
+        totals.Changes.Single() is { Before.Value: 8m, After.Value: 10m }, "税率は入力ごとに変わる");
+    Require(parcels.Compare(new(false, 2), new(true, 3)).Changes.Single() is
+        { Before.Value: 400, After.Value: 700 }, "保存した料金表で送料を計算する");
+
+    foreach (var invalid in new[]
+    {
+        saved with { Version = 2 },
+        saved with { Tariff = rate with { Rule = "unknown" } },
+        saved with { Tariff = rate with { Version = 2 } },
+        saved with { Tariff = rate with { Local = -1 } },
+        saved with { Tariff = rate with { PerKilogram = 60 } }
+    })
+    {
+        try { invalid.Restore(); }
+        catch (InvalidDataException) { continue; }
+        throw new InvalidOperationException("未登録の規則や定義と一致しない料金を復元しました。");
+    }
+}
 
 static void Require(bool ok, string operation)
 {
