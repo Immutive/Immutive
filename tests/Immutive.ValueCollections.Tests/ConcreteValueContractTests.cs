@@ -46,7 +46,7 @@ public sealed class ConcreteValueContractTests
             case "frozen-set":
                 Check<ValueFrozenSet<string>>((items, policy) => new(items, policy), (a, b) => a == b, (a, b) => a != b); break;
             case "dictionary":
-                Check<ValueDictionary<int, string>>((items, policy) => new(Pairs(items), valueComparer: policy), (a, b) => a == b, (a, b) => a != b); break;
+                Check<ValueDictionary<int, string>>((items, policy) => new(Pairs(items), EqualityComparer<int>.Default, policy), (a, b) => a == b, (a, b) => a != b); break;
             case "hash-dictionary":
                 Check<ValueHashDictionary<int, string>>((items, policy) => new(Pairs(items), EqualityComparer<int>.Default, policy), (a, b) => a == b, (a, b) => a != b); break;
             case "sorted-dictionary":
@@ -56,7 +56,7 @@ public sealed class ConcreteValueContractTests
             case "frozen-dictionary":
                 Check<ValueFrozenDictionary<int, string>>((items, policy) => new(Pairs(items), EqualityComparer<int>.Default, policy), (a, b) => a == b, (a, b) => a != b); break;
             case "ordered-dictionary":
-                Check<ValueOrderedDictionary<int, string>>((items, policy) => new(Pairs(items), valueComparer: policy), (a, b) => a == b, (a, b) => a != b); break;
+                Check<ValueOrderedDictionary<int, string>>((items, policy) => new(Pairs(items), EqualityComparer<int>.Default, policy), (a, b) => a == b, (a, b) => a != b); break;
             case "multimap":
                 Check<ValueMultiMap<int, string>>((items, policy) => new(Pairs(items), valueComparer: policy), (a, b) => a == b, (a, b) => a != b); break;
             case "priority-queue":
