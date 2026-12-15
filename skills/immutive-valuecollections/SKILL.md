@@ -41,6 +41,8 @@ Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent u
 
 Use `ToBuilder()` or the appropriate `Value...Builder` for repeated edits. Select list/set/dictionary storage with `ValueListStorage`, `ValueSetStorage`, or `ValueDictionaryStorage`. Keep the builder on one thread and call `Build()` at snapshot boundaries. Previously built snapshots remain unchanged.
 
+Supply finite inputs to builder bulk operations. List range insertion/addition, dictionary bulk updates/removal, and mutating set algebra buffer inputs before editing, so self-input and lazy projections are supported; budget O(m) temporary input storage. Keep callbacks from reentering and mutating the builder.
+
 Do not assume every builder is faster: stack Push/Pop already share nodes, while its builder Build reconstructs the snapshot. Hash/array/frozen Build copies or rebuilds storage. Measure the workload when performance decides the representation.
 
 ## Interoperate with .NET

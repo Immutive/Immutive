@@ -31,11 +31,15 @@ public sealed class SortedInterfaceContractTests
         IImmutableDictionary<string, string> standard = source;
         int originalHash = source.GetHashCode();
 
+        IValueSortedDictionary<string, string>[] sortedResults =
+        [
+            source.Add("d", "D"), source.AddRange([new("d", "D"), new("e", "E")]),
+            source.SetItem("b", "changed"), source.SetItems([new("b", "changed"), new("d", "D")]),
+            source.Remove("a"), source.RemoveRange(["a", "C"]), source.Clear()
+        ];
         object[][] results =
         [
-            [source.Add("d", "D"), source.AddRange([new("d", "D"), new("e", "E")]),
-             source.SetItem("b", "changed"), source.SetItems([new("b", "changed"), new("d", "D")]),
-             source.Remove("a"), source.RemoveRange(["a", "C"]), source.Clear()],
+            sortedResults,
             [value.Add("d", "D"), value.AddRange([new("d", "D"), new("e", "E")]),
              value.SetItem("b", "changed"), value.SetItems([new("b", "changed"), new("d", "D")]),
              value.Remove("a"), value.RemoveRange(["a", "C"]), value.Clear()],
@@ -82,11 +86,15 @@ public sealed class SortedInterfaceContractTests
         IImmutableSet<string> standard = source;
         int originalHash = source.GetHashCode();
 
+        IValueSortedSet<string>[] sortedResults =
+        [
+            source.Add("d"), source.Remove("a"), source.Union(["A", "d", "D"]),
+            source.Intersect(["B", "a", "missing"]), source.Except(["a", "missing"]),
+            source.SymmetricExcept(["B", "d", "D"]), source.Clear()
+        ];
         object[][] results =
         [
-            [source.Add("d"), source.Remove("a"), source.Union(["A", "d", "D"]),
-             source.Intersect(["B", "a", "missing"]), source.Except(["a", "missing"]),
-             source.SymmetricExcept(["B", "d", "D"]), source.Clear()],
+            sortedResults,
             [value.Add("d"), value.Remove("a"), value.Union(["A", "d", "D"]),
              value.Intersect(["B", "a", "missing"]), value.Except(["a", "missing"]),
              value.SymmetricExcept(["B", "d", "D"]), value.Clear()],

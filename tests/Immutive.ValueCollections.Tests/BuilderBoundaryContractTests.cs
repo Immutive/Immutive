@@ -90,6 +90,11 @@ public sealed class BuilderBoundaryContractTests
         }
         Assert.Throws<ArgumentNullException>(() => builder.SetEquals(null!));
         Assert.Throws<ArgumentNullException>(() => builder.RemoveWhere(null!));
+        Assert.Throws<ArgumentNullException>("other", () => builder.UnionWith(null!));
+        Assert.Throws<ArgumentNullException>("other", () => builder.IntersectWith(null!));
+        Assert.Throws<ArgumentNullException>("other", () => builder.ExceptWith(null!));
+        Assert.Throws<ArgumentNullException>("other", () => builder.SymmetricExceptWith(null!));
+        Assert.True(builder.SetEquals(original));
         var copy = new string[] { "before", "", "", "", "after" };
         builder.CopyTo(copy, 1);
         Assert.Equal("before", copy[0]);
@@ -136,6 +141,9 @@ public sealed class BuilderBoundaryContractTests
         builder.Add("a", "x");
         Assert.Throws<ArgumentException>(() => builder.Add("A", "conflicting"));
         Assert.Throws<ArgumentNullException>(() => builder.TryAdd(null!, "value"));
+        Assert.Throws<ArgumentNullException>("values", () => builder.AddRange(null!));
+        Assert.Throws<ArgumentNullException>("values", () => builder.SetItems(null!));
+        Assert.Throws<ArgumentNullException>("keys", () => builder.RemoveRange(null!));
         Assert.Equal(2, builder.Count);
         var previous = builder.Build();
         var direct = new List<KeyValuePair<string, string>>();

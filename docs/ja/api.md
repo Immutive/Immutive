@@ -27,7 +27,7 @@ Listと順序を持たないDictionaryの一括操作は、具象クラスに対
 
 ソート順での列挙が必要な集合には `IValueSortedSet<T> : IValueSet<T>`、キーのソート順での列挙が必要な辞書には `IValueSortedDictionary<TKey,TValue> : IValueDictionary<TKey,TValue>` を使います。前者は `ValueSortedSet`、後者は `ValueSortedDictionary` と `ValueSortedArrayDictionary` が実装します。[各操作の計算量](complexity.md)は内部表現によって異なります。
 
-`OrderingComparer` に従う昇順で列挙します。Comparerを逆順にすれば、自然順に対しては降順になります。辞書のペア、`Keys`、`Values` は同じキー順で列挙します。Sortedインターフェース経由の更新は、対応するSortedインターフェースを返し、順序Comparerと等価Comparerのインスタンスを保持します。基底の値インターフェースや標準インターフェース経由では、その基底型を返しますが、結果の実体はSortedの契約を保持します。
+`OrderingComparer` に従う昇順で列挙します。Comparerを逆順にすれば、自然順に対しては降順になります。辞書のペア、`Keys`、`Values` は同じキー順で列挙します。Sortedインターフェースで宣言した更新メンバーは、対応するSortedインターフェースを返し、順序Comparerと等価Comparerのインスタンスを保持します。基底の値インターフェースや標準インターフェース経由では、その基底型を返しますが、結果の実体はSortedの契約を保持します。汎用の辞書拡張 `Update`／`GetOrAdd` も `IValueDictionary` を返し、実体の内部表現を保持します。
 
 `IValueSortedList` は提供しません。`IValueList` の任意位置への `Insert`、`SetItem`、末尾への追加は、ソート順を維持する挿入とは異なる操作契約です。.NETの [`SortedList<TKey,TValue>`](https://learn.microsoft.com/dotnet/api/system.collections.generic.sortedlist-2) は辞書です。配列によるコンパクトなソート済み辞書には、`IValueSortedDictionary` の実装である `ValueSortedArrayDictionary` を選択します。
 
@@ -109,6 +109,8 @@ Deque、MultiMap、PriorityQueueには対応する.NET標準のイミュータ�
 ## Builderと外部実装
 
 List、Set、Dictionary、OrderedDictionary、Stack、Queue、Deque、MultiMap、PriorityQueueの9種類にBuilderを提供します。List／Set／DictionaryのBuilderはストレージ列挙型で内部表現を選択できます。構築済みスナップショットは、その後のBuilder操作で変化しません。Builder自体は単一スレッド内で使用します。[Buildとメモリの計算量](complexity.md)を参照してください。
+
+Listの `AddRange`／`InsertRange`、Dictionaryの `AddRange`／`SetItems`／`RemoveRange`、Setの `UnionWith`／`IntersectWith`／`ExceptWith`／`SymmetricExceptWith` は、有限の入力を編集前に確定します。Builder自身や、そのBuilderから作った有限のLINQの遅延入力も使用できます。入力の処理には `O(m)` の一時領域を使用します。列挙子や比較コールバックからBuilderを再入的に変更しないでください。バッファー内の入力を適用中にエラーが起きた場合、処理済みの変更すべてを取り消す保証はありません。
 
 Sortedインターフェースの `ToBuilder()` は、外部実装を含めて `Sorted` ストレージを選択します。組み込みの `ValueSortedArrayDictionary` では `SortedArray` を保持します。
 

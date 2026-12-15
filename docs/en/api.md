@@ -27,7 +27,7 @@ List and unordered-dictionary bulk extensions also support concrete-type calls w
 
 Use `IValueSortedSet<T> : IValueSet<T>` when a set must expose sorted traversal, and `IValueSortedDictionary<TKey,TValue> : IValueDictionary<TKey,TValue>` when a dictionary must expose sorted key traversal. `ValueSortedSet` implements the former; `ValueSortedDictionary` and `ValueSortedArrayDictionary` implement the latter. Storage determines [operation costs](complexity.md).
 
-`OrderingComparer` defines ascending enumeration; reversing the comparer produces descending natural order. Dictionary entries, `Keys`, and `Values` follow the same key order. Updates through a sorted interface return that sorted interface and retain ordering and equality comparer instances. Calls through base value or standard immutable interfaces have the corresponding base return type, while the returned object retains the sorted contract.
+`OrderingComparer` defines ascending enumeration; reversing the comparer produces descending natural order. Dictionary entries, `Keys`, and `Values` follow the same key order. Update members declared on a sorted interface return that sorted interface and retain ordering and equality comparer instances. Calls through base value or standard immutable interfaces have the corresponding base return type, while the returned object retains the sorted contract. The general dictionary `Update` and `GetOrAdd` extensions also return `IValueDictionary`; they preserve the runtime representation.
 
 `IValueSortedList` is not part of the API: the positional `Insert`, `SetItem`, and append operations of `IValueList` do not express insertion constrained by a sorting policy. .NET's [`SortedList<TKey,TValue>`](https://learn.microsoft.com/dotnet/api/system.collections.generic.sortedlist-2) is a dictionary; choose `IValueSortedDictionary` with `ValueSortedArrayDictionary` for compact array-based sorted dictionary storage.
 
@@ -109,6 +109,8 @@ The ordered dictionary and its builder expose their own struct enumerators. Befo
 ## Builders and external implementations
 
 Nine builders cover lists, sets, dictionaries, ordered dictionaries, stacks, queues, deques, multimaps, and priority queues. List/set/dictionary builders offer storage enums. Every built snapshot remains unchanged after further builder edits; builders themselves require thread confinement. See [Build and memory costs](complexity.md).
+
+List builder `AddRange`/`InsertRange`, dictionary builder `AddRange`/`SetItems`/`RemoveRange`, and set builder `UnionWith`/`IntersectWith`/`ExceptWith`/`SymmetricExceptWith` consume finite inputs before editing. They accept the builder itself and finite lazy projections of it. Input processing uses O(m) temporary storage. Iterators and comparison callbacks must not reenter and mutate the builder; batch operations do not promise rollback of all changes after an error while applying the buffered items.
 
 `ToBuilder()` selects `Sorted` storage for sorted interface sources, including external implementations. A built-in `ValueSortedArrayDictionary` retains `SortedArray` storage.
 

@@ -110,6 +110,8 @@ Native tree builders share a compatible immutable root when created. Edits can m
 
 Creating a builder from another representation or different comparer may enumerate and rebuild the source. Hash/frozen/ordered builder rows have the same hash-collision qualifications as their constructors. Mutable buffer capacity can outlive removed items. Snapshot `Build()` does not invalidate the builder, and later edits preserve all previous snapshots.
 
+List builder `AddRange`/`InsertRange`, dictionary builder `AddRange`/`SetItems`/`RemoveRange`, and all four mutating set-algebra methods buffer their finite input before editing. This accepts self-input and lazy projections without changing their source mid-enumeration. Each call adds O(m) input-processing time and temporary storage to the storage-specific edit cost. Sorted set intersection/difference can additionally allocate their membership tables or current-element buffers. Immutable bulk operations that use these builders incur the same input-buffer cost.
+
 For `ValueMultiMapBuilder`, let `d` be the edited groups. A build includes inner freezing, roughly `d` outer-tree updates, and outer freezing. Replacing an existing group can also invoke value-set equality when the old and new groups have equal counts. Thus the cost is `O(1 + u + d H(n + d))` **plus those group equality costs**, not simply `O(d)` or the number of added pairs. Empty groups touched by unsuccessful removals can also remain in the edit table until the next build.
 
 ## Standard interfaces and list fallbacks

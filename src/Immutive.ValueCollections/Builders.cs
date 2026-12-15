@@ -71,20 +71,26 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <summary>Adds the item to the mutable buffer.</summary>
     public void Add(T item) => items.Add(item);
     /// <summary>Adds the supplied elements or associations to the buffer.</summary>
+    /// <remarks>Buffers the finite input before editing, allowing this builder and its lazy projections as input. Uses O(m) temporary storage for m input elements.</remarks>
     public void AddRange(IEnumerable<T> values)
     {
         Guard.NotNull(values, nameof(values));
-        if (items is List<T> list) list.AddRange(values);
-        else if (items is ImmutableList<T>.Builder builder) builder.AddRange(values);
+        var buffered = values.ToArray();
+        if (items is List<T> list) list.AddRange(buffered);
+        else if (items is ImmutableList<T>.Builder builder) builder.AddRange(buffered);
     }
     /// <summary>Inserts the item at the specified zero-based index.</summary>
     public void Insert(int index, T item) => items.Insert(index, item);
     /// <summary>Inserts supplied elements at the specified index.</summary>
+    /// <remarks>Buffers the finite input before editing, allowing this builder and its lazy projections as input. Uses O(m) temporary storage for m input elements.</remarks>
     public void InsertRange(int index, IEnumerable<T> values)
     {
         Guard.NotNull(values, nameof(values));
-        if (items is List<T> list) list.InsertRange(index, values);
-        else if (items is ImmutableList<T>.Builder builder) builder.InsertRange(index, values);
+        Guard.NotNegative(index, nameof(index));
+        Guard.NotGreaterThan(index, Count, nameof(index));
+        var buffered = values.ToArray();
+        if (items is List<T> list) list.InsertRange(index, buffered);
+        else if (items is ImmutableList<T>.Builder builder) builder.InsertRange(index, buffered);
     }
     /// <summary>Removes the specified item, key or pair if present.</summary>
     public bool Remove(T item) { int index = IndexOf(item); if (index < 0) return false; items.RemoveAt(index); return true; }
@@ -212,13 +218,48 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
     /// <summary>Tests whether the sets contain equivalent elements under the applicable equality policy.</summary>
     public bool SetEquals(IEnumerable<T> other) => EqualitySet().SetEquals(other);
     /// <summary>Adds all supplied elements to this mutable set.</summary>
-    public void UnionWith(IEnumerable<T> other) { if (items is ImmutableSortedSet<T>.Builder) { foreach (var item in other.ToArray()) Add(item); } else items.UnionWith(other); }
+    /// <remarks>Buffers the finite input before editing, allowing self-input and lazy projections with O(m) temporary storage.</remarks>
+    public void UnionWith(IEnumerable<T> other)
+    {
+        Guard.NotNull(other, nameof(other));
+        var buffered = other.ToArray();
+        if (items is ImmutableSortedSet<T>.Builder) { foreach (var item in buffered) Add(item); }
+        else items.UnionWith(buffered);
+    }
     /// <summary>Keeps only common elements in this mutable set.</summary>
-    public void IntersectWith(IEnumerable<T> other) { if (items is ImmutableSortedSet<T>.Builder) { var keep = new HashSet<T>(other, ElementComparer); foreach (var item in items.ToArray()) if (!keep.Contains(item)) Remove(item); } else items.IntersectWith(other); }
+    /// <remarks>Buffers the finite input before editing, allowing self-input and lazy projections with O(m) temporary storage in addition to the intersection's working storage.</remarks>
+    public void IntersectWith(IEnumerable<T> other)
+    {
+        Guard.NotNull(other, nameof(other));
+        var buffered = other.ToArray();
+        if (items is ImmutableSortedSet<T>.Builder)
+        {
+            var keep = new HashSet<T>(buffered, ElementComparer);
+            foreach (var item in items.ToArray()) if (!keep.Contains(item)) Remove(item);
+        }
+        else items.IntersectWith(buffered);
+    }
     /// <summary>Removes supplied elements from this mutable set.</summary>
-    public void ExceptWith(IEnumerable<T> other) { if (items is ImmutableSortedSet<T>.Builder) { foreach (var item in other.ToArray()) Remove(item); } else items.ExceptWith(other); }
+    /// <remarks>Buffers the finite input before editing, allowing self-input and lazy projections with O(m) temporary storage.</remarks>
+    public void ExceptWith(IEnumerable<T> other)
+    {
+        Guard.NotNull(other, nameof(other));
+        var buffered = other.ToArray();
+        if (items is ImmutableSortedSet<T>.Builder) { foreach (var item in buffered) Remove(item); }
+        else items.ExceptWith(buffered);
+    }
     /// <summary>Updates this mutable set to contain elements in exactly one of the two sets.</summary>
-    public void SymmetricExceptWith(IEnumerable<T> other) { if (items is ImmutableSortedSet<T>.Builder) { foreach (var item in new HashSet<T>(other, ElementComparer)) if (!Remove(item)) Add(item); } else items.SymmetricExceptWith(other); }
+    /// <remarks>Buffers the finite input before editing, allowing self-input and lazy projections with O(m) temporary storage in addition to the difference's working storage.</remarks>
+    public void SymmetricExceptWith(IEnumerable<T> other)
+    {
+        Guard.NotNull(other, nameof(other));
+        var buffered = other.ToArray();
+        if (items is ImmutableSortedSet<T>.Builder)
+        {
+            foreach (var item in new HashSet<T>(buffered, ElementComparer)) if (!Remove(item)) Add(item);
+        }
+        else items.SymmetricExceptWith(buffered);
+    }
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
     public IValueSet<T> Build() => Storage switch
     {
@@ -344,11 +385,13 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
         return true;
     }
     /// <summary>Adds the supplied elements or associations to the buffer.</summary>
+    /// <remarks>Buffers the finite input before editing, allowing this builder and its lazy projections as input. Uses O(m) temporary storage for m input pairs.</remarks>
     public void AddRange(IEnumerable<KeyValuePair<TKey, TValue>> values)
-    { Guard.NotNull(values, nameof(values)); foreach (var (key, value) in values) Add(key, value); }
+    { Guard.NotNull(values, nameof(values)); foreach (var (key, value) in values.ToArray()) Add(key, value); }
     /// <summary>Adds or replaces the supplied associations.</summary>
+    /// <remarks>Buffers the finite input before editing, allowing this builder and its lazy projections as input. Uses O(m) temporary storage for m input pairs.</remarks>
     public void SetItems(IEnumerable<KeyValuePair<TKey, TValue>> values)
-    { Guard.NotNull(values, nameof(values)); foreach (var (key, value) in values) this[key] = value; }
+    { Guard.NotNull(values, nameof(values)); foreach (var (key, value) in values.ToArray()) this[key] = value; }
     /// <summary>Removes the specified item, key or pair if present.</summary>
     public bool Remove(TKey key) => ContainsKey(key) && items.Remove(key);
     /// <summary>Removes the specified index range or keys.</summary>
