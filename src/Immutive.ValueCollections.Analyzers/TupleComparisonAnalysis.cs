@@ -167,6 +167,8 @@ internal static class TupleComparisonAnalysis
                     SyntaxFactory.IdentifierName("Value"));
             var member = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, target,
                 SyntaxFactory.IdentifierName("Item" + (index + 1).ToString(CultureInfo.InvariantCulture)));
+            if (IsConstructedElementNull(index, elementType))
+                return new Operand(member, elementType, null, null, true, false);
             if (TryGetOrigin(model, out var origin))
             {
                 if (origin.IsNull)
@@ -193,6 +195,33 @@ internal static class TupleComparisonAnalysis
                 if (current.Origin is null) return false;
                 current = current.Origin.Value;
             }
+        }
+
+        private bool IsConstructedElementNull(int index, ITypeSymbol elementType)
+        {
+            // ValueTuple constructors store their arguments in ItemN fields. Only
+            // inspect direct fields; Rest and arbitrary object data flow are not inferred.
+            if (index >= 7 || (!elementType.IsReferenceType && !IsNullable(elementType))) return false;
+            var operation = Operation;
+            while (operation is IConversionOperation { IsImplicit: true, OperatorMethod: null } conversion)
+                operation = conversion.Operand;
+            if (operation is not IObjectCreationOperation { Type: INamedTypeSymbol { IsTupleType: true } } creation)
+                return false;
+
+            bool isNull = creation.Arguments.IsEmpty;
+            foreach (var argument in creation.Arguments)
+                if (argument.Parameter?.Ordinal == index)
+                    isNull = ValueCollectionEqualityAnalyzer.IsNull(argument.Value);
+
+            if (creation.Initializer is not null)
+            {
+                string name = "Item" + (index + 1).ToString(CultureInfo.InvariantCulture);
+                foreach (var initializer in creation.Initializer.Initializers)
+                    if (initializer is ISimpleAssignmentOperation { Target: IFieldReferenceOperation field } assignment
+                        && (field.Field.CorrespondingTupleField ?? field.Field).Name == name)
+                        isNull = ValueCollectionEqualityAnalyzer.IsNull(assignment.Value);
+            }
+            return isNull;
         }
 
         private bool TryGetOrigin(SemanticModel model, out Operand origin)

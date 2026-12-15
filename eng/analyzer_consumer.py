@@ -34,6 +34,8 @@ internal static class AnalyzerValidCases
     internal static bool TupleConcreteOperator((ValueArray<int> Values, int Id) left,
                                               (ValueArray<int> Values, int Id) right)
         => left == right;
+    internal static bool ConstructedTupleNullComparison(IValueList<int> value)
+        => new ValueTuple<IValueList<int>, int> { Item2 = 1 } == (value, 1);
     // C# 7.3 cannot annotate object?; boxing default(Nullable<T>) intentionally yields null.
 #pragma warning disable CS8600
     internal static bool NullableNullComparison(ExternalNumberCollection? value)
