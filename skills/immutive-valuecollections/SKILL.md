@@ -35,6 +35,8 @@ Use `ToValue*` to change storage while retaining comparison policies. Specify on
 
 Required non-null comparer arguments reject null. Optional nullable comparers select the documented inherited or default policy when omitted or null. Pass `EqualityComparer<T>.Default` explicitly when switching to default equality.
 
+For floating-point NaN data on .NET Framework, choose `FloatingPointComparers.Double`, `Single`, `NullableDouble`, or `NullableSingle` explicitly. Reuse the same policy for the entire value domain and for external BCL hash tables before ownership transfer. Default comparer identity remains distinct. For floating-point fields inside object/tuple/application types, provide a conforming comparer for the complete type. See the package API and compatibility documents.
+
 ## Construct and update
 
 Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot.

@@ -70,6 +70,32 @@ Builder constructors with optional comparison policies also treat null as omissi
 
 Sorted storage requires a stable total ordering satisfying `Compare(x,y) == 0` exactly when equality says the values/keys are equal. Default string ordering is ordinal. Detected ordering-zero collisions with unequal values throw; comprehensive validation of arbitrary comparer code is not performed. Supply a compatible ordering explicitly when selecting non-default equality.
 
+### Floating-point comparison
+
+`FloatingPointComparers` provides reusable, typed equality policies for floating-point data:
+
+| Policy | Element type |
+|---|---|
+| `Double` | `double` |
+| `Single` | `float` |
+| `NullableDouble` | `double?` |
+| `NullableSingle` | `float?` |
+
+Each property returns the same comparer instance. All NaN signs and payloads compare equal and receive the same hash. Positive and negative zero compare equal. Other values use the runtime's numeric equality and hash behavior. Nullable policies keep null distinct from every number and give it hash zero. Comparisons and per-element hashes take O(1) time. Hash values are process-local, as with collection hashes.
+
+The constructor defaults remain those in the comparison-policy table. The explicit floating-point policy has a different comparer identity from `EqualityComparer<T>.Default`; use the same policy throughout a value domain. For floating-point fields inside an object, tuple, or application type, supply a conforming comparer for that complete type.
+
+On .NET Framework, standard default floating-point hashing can distinguish NaN payloads that numeric equality considers equal. For such data, choose the explicit policy when first constructing the collection. A hash table already built with an inconsistent policy must be rebuilt with a conforming comparer before ownership transfer.
+
+```csharp
+var policy = FloatingPointComparers.Double;
+var source = new HashSet<double>(policy) { double.NaN, 0d };
+var values = ValueHashSet<double>.UnsafeMoveFrom(ref source);
+// values keeps policy; source is a separate, empty HashSet using that policy.
+```
+
+The ownership preconditions still apply. See [supported environments](compatibility.md) for the runtime checks.
+
 ## Set relations
 
 Set relation methods use the receiver's `ElementComparer` to interpret the input as a set, including equivalent duplicate values. For example, a set containing `0, 1, 2` is a proper superset of the sequence `0, 0, 1`. This contract applies to immutable sets, their standard interface views, and mutable set builders. See [complexity and memory](complexity.md) for the temporary storage used by relation checks.

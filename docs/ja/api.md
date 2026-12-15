@@ -70,6 +70,32 @@ Builderの省略可能なComparer引数も、nullを省略と同じように扱�
 
 Sorted系では安定した全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
 
+### 浮動小数点の比較
+
+`FloatingPointComparers`は、浮動小数点データ用の型付き等価Comparerを提供します。
+
+| プロパティ | 要素型 |
+|---|---|
+| `Double` | `double` |
+| `Single` | `float` |
+| `NullableDouble` | `double?` |
+| `NullableSingle` | `float?` |
+
+各プロパティは同じComparerインスタンスを返します。NaNは符号やpayloadによらず等価となり、ハッシュ値も一致します。正負のゼロも等価です。それ以外の値はランタイムの数値等価性とハッシュに従います。Nullable用のComparerでは、nullは数値と区別し、ハッシュ値を0とします。比較と要素単位のハッシュ計算はO(1)です。ハッシュ値はコレクションのハッシュと同様に、プロセス内で使います。
+
+コンストラクターの既定値は上の比較方針の表に従います。専用Comparerは`EqualityComparer<T>.Default`とは別のインスタンスなので、等価比較するコレクションには同じComparerを使ってください。object、タプル、アプリケーション独自型の内部に浮動小数点値を含む場合は、その型全体について契約を満たすComparerを指定します。
+
+.NET Frameworkの標準ハッシュでは、数値の等価性が同じとみなすNaNのpayloadから異なるハッシュ値が得られる場合があります。このデータを扱う場合は、最初の構築時から専用Comparerを選択します。不整合な比較方針で構築済みのハッシュテーブルは、適合するComparerで再構築してから所有権を移管してください。
+
+```csharp
+var policy = FloatingPointComparers.Double;
+var source = new HashSet<double>(policy) { double.NaN, 0d };
+var values = ValueHashSet<double>.UnsafeMoveFrom(ref source);
+// valuesはpolicyを保持し、sourceは同じpolicyを使う別の空HashSetになる。
+```
+
+所有権移管の前提条件も適用されます。実行環境の検証範囲は[対応環境](compatibility.md)を参照してください。
+
 ## Setの関係判定
 
 集合の関係判定では、呼出し先の`ElementComparer`に従って入力を集合として扱い、等価な重複要素をまとめます。例えば`0, 1, 2`を含む集合は、列`0, 0, 1`の真の上位集合です。この契約はイミュータブル集合、標準インターフェース経由の呼出し、Set Builderに共通です。判定に必要な一時領域は[計算量とメモリ](complexity.md)を参照してください。

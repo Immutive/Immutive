@@ -279,6 +279,65 @@ public sealed class OwnershipTransferTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void Array_builder_consumes_unknown_count_input_once_before_build_and_move(int count)
+    {
+        var values = Enumerable.Range(1, count).ToArray();
+        var source = new SinglePassEnumerable<int>(values);
+        var builder = new ValueListBuilder<int>(source, ValueListStorage.Array);
+        Assert.Equal(1, source.EnumerationCount);
+        Assert.Equal(1, source.DisposalCount);
+
+        var old = builder.Build();
+        builder.Add(99);
+        var moved = builder.MoveToImmutable();
+        var expected = values.Concat(new[] { 99 }).ToArray();
+        Assert.Equal(values, old.ToArray());
+        Assert.Equal(expected, moved.ToArray());
+        Assert.Empty(builder);
+
+        builder.Add(100);
+        Assert.Equal(new[] { 100 }, builder.ToArray());
+        Assert.Equal(values, old.ToArray());
+        Assert.Equal(expected, moved.ToArray());
+        Assert.Equal(1, source.EnumerationCount);
+        Assert.Equal(1, source.DisposalCount);
+    }
+
+    [Theory]
+    [InlineData(ValueSetStorage.Hash)]
+    [InlineData(ValueSetStorage.Frozen)]
+    public void Hash_backed_set_builder_rebuilds_a_native_source_when_the_comparer_changes(ValueSetStorage storage)
+    {
+        var source = new ValueHashSet<string>(["A", "a", "B"], StringComparer.Ordinal);
+        int sourceHash = source.GetHashCode();
+        var policy = StringComparer.OrdinalIgnoreCase;
+        var builder = new ValueSetBuilder<string>(source, storage, policy);
+        Assert.Same(policy, builder.ElementComparer);
+        Assert.Equal(2, builder.Count);
+        bool containsEquivalentValue = builder.Contains("b");
+        Assert.True(containsEquivalentValue);
+        Assert.False(builder.Add("a"));
+
+        var old = builder.Build();
+        Assert.Same(policy, old.ElementComparer);
+        Assert.True(old.Equals(new ValueSet<string>(["a", "b"], policy)));
+        builder.Add("C");
+        var moved = builder.MoveToImmutable();
+        Assert.Empty(builder);
+        Assert.Same(policy, moved.ElementComparer);
+        Assert.True(moved.Equals(new ValueSet<string>(["a", "b", "c"], policy)));
+        builder.Add("fresh");
+        Assert.True(old.Equals(new ValueSet<string>(["a", "b"], policy)));
+        Assert.True(moved.Equals(new ValueSet<string>(["a", "b", "c"], policy)));
+
+        Assert.Same(StringComparer.Ordinal, source.ElementComparer);
+        Assert.Equal(new[] { "A", "B", "a" }, source.OrderBy(value => value, StringComparer.Ordinal).ToArray());
+        Assert.Equal(sourceHash, source.GetHashCode());
+    }
+
+    [Theory]
     [InlineData(ValueListStorage.Persistent)]
     [InlineData(ValueListStorage.Array)]
     public void List_remove_all_reports_the_public_predicate_and_preserves_the_count_contract(ValueListStorage storage)
@@ -348,6 +407,7 @@ public sealed class OwnershipTransferTests
         Assert.Throws<ArgumentNullException>("array", () => builder.CopyTo(null!, 0));
         Assert.Throws<ArgumentOutOfRangeException>("index", () => builder.CopyTo(new int[3], -1));
         Assert.Throws<ArgumentException>("array", () => builder.CopyTo(new int[2], 0));
+        Assert.Throws<ArgumentException>("array", () => builder.CopyTo(new int[3], 1));
         Assert.Throws<ArgumentException>("array", () => builder.CopyTo(new int[3], int.MaxValue));
         int[] output = [9, 0, 0, 0, 8];
         builder.CopyTo(output, 1);
@@ -385,6 +445,23 @@ public sealed class OwnershipTransferTests
     private sealed class Payload(int id)
     {
         public int Id { get; } = id;
+    }
+
+    private sealed class SinglePassEnumerable<T>(T[] values) : IEnumerable<T>
+    {
+        public int EnumerationCount { get; private set; }
+        public int DisposalCount { get; private set; }
+        public IEnumerator<T> GetEnumerator()
+        {
+            if (++EnumerationCount != 1) throw new InvalidOperationException("Input may only be enumerated once.");
+            return Enumerate().GetEnumerator();
+        }
+        private IEnumerable<T> Enumerate()
+        {
+            try { foreach (var value in values) yield return value; }
+            finally { DisposalCount++; }
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
 #if !NETFRAMEWORK

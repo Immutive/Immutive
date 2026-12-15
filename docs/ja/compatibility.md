@@ -16,6 +16,10 @@ Framework側でも、現行.NET向けの検証ジョブで生成した同一のN
 
 `netstandard2.0`のアセットは`System.Collections.Immutable`、`System.Memory`、`Microsoft.Bcl.HashCode`に依存します。推移的な依存もNuGetが復元します。ValueCollectionsのDLLだけをコピーせず、PackageReferenceと通常のrestoreを使ってください。Frameworkの実行ファイルでは自動バインドリダイレクトが必要になる場合があり、パッケージ利用側の検証でも有効にしています。
 
+## FrameworkでNaNを扱う場合
+
+Frameworkの標準Comparerでは、等価なNaNのpayloadから異なるハッシュ値が得られる場合があります。このデータを含むコレクションは、`FloatingPointComparers.Double`、`Single`、`NullableDouble`、`NullableSingle`の該当するComparerを明示して構築します。外部の標準HashSet／Dictionaryから所有権を移管する場合も、その構築時から同じ方針を適用してください。移管は格納済みのバケットを保持するため、不整合なComparerで構築済みのテーブルには再構築が必要です。契約と例は[浮動小数点の比較](api.md#浮動小数点の比較)を参照してください。object、タプル、アプリケーション独自型のComparerでは、その内部の浮動小数点フィールドについても整合させます。
+
 ## コンパイラーとAnalyzer
 
 利用コードはC# 7.3のコンストラクター、配列、イミュータブルインターフェースで記述できます。`IValueList<int> values = [1, 2, 3]`のようなコレクション式にはC# 12対応のコンパイラー、null許容参照型の解析にはC# 8対応のコンパイラーが必要です。これらの構文や解析の選択で、コレクションの実行時の契約は変わりません。

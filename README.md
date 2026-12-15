@@ -59,6 +59,8 @@ List/set/dictionary builders offer `MoveToImmutable()` to return a snapshot and 
 
 Only collection structure is immutable. Elements, keys, and comparison policies must keep stable equality and hash behavior while stored.
 
+For NaN data on .NET Framework, use the explicit [floating-point comparison policy](docs/en/api.md#floating-point-comparison) from the first construction, including external hash tables intended for ownership transfer.
+
 ## Agent support
 
 The NuGet package includes `skills/immutive-valuecollections/SKILL.md` and its references. See [package and agent usage](docs/en/package.md) for discovery and installation. Runtime restore alone does not install a skill into every agent.

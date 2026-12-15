@@ -59,6 +59,8 @@ List/Set/DictionaryのBuilderでは、`MoveToImmutable()`でスナップショ�
 
 イミュータブルなのはコレクションの構造です。格納した要素・キー・Comparerの等価性とハッシュ値は安定している必要があります。
 
+NaNを含むデータを.NET Frameworkで扱う場合は、外部ハッシュテーブルを含め、最初の構築時から[専用の浮動小数点Comparer](docs/ja/api.md#浮動小数点の比較)を指定します。
+
 ## AIエージェント向けサポート
 
 NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資料を含めます。検出・導入方法は[パッケージとエージェントの利用](docs/ja/package.md)を参照してください。NuGetのrestoreだけで、すべてのエージェントにスキルが導入されるわけではありません。

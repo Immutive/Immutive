@@ -17,12 +17,13 @@ import zipfile
 from validate import ARTIFACTS, PACKAGE_ID, ROOT, check_repository, inspect_package, require, restore, run
 from analyzer_consumer import verify_rejected_misuses, write_misuses, write_valid_cases
 from ownership_consumer import OWNERSHIP_CHECKS, write_ownership_cases
+from floating_point_consumer import FLOATING_POINT_CHECKS, write_floating_point_cases
 
 
 MINIMUM_SDK = "8.0.100"
 FRAMEWORK_TEST_PROJECT = ROOT / "tests/Immutive.ValueCollections.Framework.Tests/Immutive.ValueCollections.Framework.Tests.csproj"
 # 18 general checks, 6 sorted-set checks, and 8 checks for each of 2 sorted-dictionary representations.
-EXPECTED_CONTRACT_CHECKS = 40 + OWNERSHIP_CHECKS
+EXPECTED_CONTRACT_CHECKS = 40 + OWNERSHIP_CHECKS + FLOATING_POINT_CHECKS
 
 CONSUMER = r'''using System;
 using System.Collections.Generic;
@@ -158,6 +159,7 @@ internal static class Program
         Check(priority.Build().Peek().Element == "first");
 
         OwnershipConsumer.Verify(Check);
+        FloatingPointConsumer.Verify(Check);
         string asset = typeof(IValueList<int>).Assembly.GetCustomAttribute<TargetFrameworkAttribute>().FrameworkName;
         Check(asset == ".NETStandard,Version=v2.0");
         Check(typeof(object).Assembly.GetName().Name == "mscorlib");
@@ -239,6 +241,7 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
     program.write_text(CONSUMER, encoding="utf-8")
     write_valid_cases(work)
     write_ownership_cases(work)
+    write_floating_point_cases(work)
     sdk = run("dotnet", "--version", capture=True, cwd=work)
     sdk.check_returncode()
     require(sdk.stdout.strip() == MINIMUM_SDK, f"Legacy consumer requires the pinned SDK {MINIMUM_SDK}.")

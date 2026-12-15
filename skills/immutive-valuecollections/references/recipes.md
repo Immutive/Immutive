@@ -47,6 +47,19 @@ owned.Add("later", 2);
 
 Use the unsafe factory only when no other code can modify the transferred object through an alias. The source variable's reset alone does not establish that condition. Immutable snapshots cache hashes, so external mutation can also invalidate their use as keys. List builder moves can copy when its Array buffer has spare capacity; inspect the package's complexity table before assuming O(1).
 
+## Floating-point NaN values on Framework
+
+```csharp
+var floatingPolicy = FloatingPointComparers.Double;
+var ownedSamples = new HashSet<double>(floatingPolicy) { double.NaN, 0d };
+var samples = ValueHashSet<double>.UnsafeMoveFrom(ref ownedSamples);
+var equivalent = new ValueSet<double>(new[] { -0d, double.NaN }, floatingPolicy);
+bool sameSamples = samples.Equals(equivalent);
+// sameSamples is true; the snapshots also have the same content hash.
+```
+
+The policy treats all NaN payloads as equal and gives them the same hash, including on Framework. Use `Single` for float, or the corresponding `NullableDouble`/`NullableSingle` property for nullable elements. Build the BCL table with the policy before moving it; adoption retains its existing buckets. Ownership preconditions remain applicable. The comparers for object, tuples, or application types must account for their own fields.
+
 ## Sorted traversal through an interface
 
 ```csharp
