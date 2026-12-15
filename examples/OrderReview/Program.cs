@@ -104,6 +104,8 @@ Require(counter.Count == 2, "一度の走査で変更を数える");
 AdjustmentExample.Check(Adjustments.StructureSchema);
 AdjustmentExample.Check(AdjustmentExample.Define());
 
+StockExample.CheckManual();
+
 static void Require(bool ok, string operation)
 {
     if (!ok) throw new InvalidOperationException(operation);
