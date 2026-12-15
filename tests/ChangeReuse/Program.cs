@@ -6,6 +6,7 @@ CheckFailure();
 CheckPaths();
 CheckLifetime();
 CheckNestedKeys();
+TreeReuse.Check();
 Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
 
 static StructureSchema<Order> Orders(Func<Line, decimal> read, bool keyed = true)
