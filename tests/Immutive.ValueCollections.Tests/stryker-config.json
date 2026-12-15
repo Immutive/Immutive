@@ -10,7 +10,9 @@
       "**/Sorting.cs",
       "**/ValueEquality.cs",
       "**/OrderedMap.cs",
-      "**/HashCache.cs"
+      "**/HashCache.cs",
+      "**/Builders.cs",
+      "**/SpecializedBuilders.cs"
     ],
     "mutation-level": "Standard",
     "coverage-analysis": "perTest",

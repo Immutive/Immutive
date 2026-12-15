@@ -508,8 +508,13 @@ public sealed class ValueStackBuilder<T> : IReadOnlyCollection<T>
     public ValueStackBuilder(IEqualityComparer<T>? comparer = null) : this(Array.Empty<T>(), comparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="topFirst"/> is null.</exception>
     public ValueStackBuilder(IEnumerable<T> topFirst, IEqualityComparer<T>? comparer = null)
-    { ElementComparer = comparer ?? (topFirst as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default; items = new(topFirst.Reverse()); }
+    {
+        Guard.NotNull(topFirst, nameof(topFirst));
+        ElementComparer = comparer ?? (topFirst as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
+        items = new(topFirst.Reverse());
+    }
     /// <summary>Gets the number of elements or entries.</summary>
     public int Count => items.Count;
     /// <summary>Pushes the element onto the stack.</summary>
@@ -540,8 +545,13 @@ public sealed class ValueQueueBuilder<T> : IReadOnlyCollection<T>
     public ValueQueueBuilder(IEqualityComparer<T>? comparer = null) : this(Array.Empty<T>(), comparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="dequeueOrder"/> is null.</exception>
     public ValueQueueBuilder(IEnumerable<T> dequeueOrder, IEqualityComparer<T>? comparer = null)
-    { ElementComparer = comparer ?? (dequeueOrder as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default; items = new(dequeueOrder); }
+    {
+        Guard.NotNull(dequeueOrder, nameof(dequeueOrder));
+        ElementComparer = comparer ?? (dequeueOrder as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
+        items = new(dequeueOrder);
+    }
     /// <summary>Gets the number of elements or entries.</summary>
     public int Count => items.Count;
     /// <summary>Appends the element to the end of this FIFO queue builder.</summary>

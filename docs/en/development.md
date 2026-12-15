@@ -74,9 +74,23 @@ python3 eng/validate.py --coverage-baseline path/to/reviewed-coverage-summary.js
 
 Each assembly's line and branch coverage ratio must not decrease. Comparison uses exact counts, not rounded percentages and accepts only baselines from passing test runs. A baseline collected with different tool versions, SDK, target framework, build configuration, or coverage settings requires review and a new measurement. The current output file cannot serve as its own baseline.
 
+## Builder model properties
+
+The test projects pin `FsCheck.Xunit` and run the same builder properties on .NET 10 and the packed portable asset on Framework. These tests generate bounded operation sequences and compare each step with independent BCL models. They retain earlier snapshots and recheck their contents, comparison policies, and cached hashes after later edits. The product's immutable operations are not the reference model for these properties.
+
+Run the properties alone with:
+
+```bash
+dotnet test tests/Immutive.ValueCollections.Tests -c Release --filter FullyQualifiedName~ModelProperties
+```
+
+Each property specifies its case count, size bound, and replay seed. Integer arrays generate and shrink both the operation sequence and its arguments; small value domains exercise duplicates, removals, comparison policies, and empty transitions. The xUnit result counts properties, not generated cases or individual operations. The bounds keep normal and mutation runs reproducible without an unbounded self-insertion workload.
+
+On failure, retain FsCheck's seed, shrunk arguments, failing operation, target framework, and commit in the issue or PR. Add a focused regression for a confirmed defect. To explore another sequence distribution, change the property's `Replay` seed locally; use the seed printed in a failure to repeat that run. See the [FsCheck runner guide](https://fscheck.github.io/FsCheck/RunningTests.html) for replay and shrinking.
+
 ## Focused mutation checks
 
-Fixed-seed reference models and small exhaustive cases cover the collection contracts. Branching histories recheck retained snapshots and their public views; single-pass inputs, builder self-inputs, independent comparison policies, and concurrent first hashes exercise additional invariants. Use the focused mutation workflow to evaluate whether assertions detect changes in custom list operations, lookup operations, sorting validation, value equality, ordered storage, and hash caching:
+Fixed-seed reference models and small exhaustive cases cover the collection contracts. Branching histories recheck retained snapshots and their public views; single-pass inputs, builder self-inputs, independent comparison policies, and concurrent first hashes exercise additional invariants. Use the focused mutation workflow to evaluate whether assertions detect changes in custom list operations, lookup operations, sorting validation, value equality, ordered storage, hash caching, and builders:
 
 ```bash
 dotnet tool restore
@@ -84,7 +98,7 @@ cd tests/Immutive.ValueCollections.Tests
 dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
 ```
 
-The configuration limits mutation to six product files, uses per-test coverage, and runs with two workers. Related pull requests run this workflow, and it can also be started manually. The normal verification command does not run mutation testing. There is no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Hash-algorithm changes can preserve equality laws while changing collision distribution, so do not invent exact hash values as a public contract merely to kill those mutants. Reports stay in local/CI artifacts and are not uploaded to a dashboard.
+The configuration limits mutation to eight product files, including `Builders.cs` and `SpecializedBuilders.cs`, uses per-test coverage, and runs with two workers. Related pull requests run this workflow, and it can also be started manually. The normal verification command does not run mutation testing. There is no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Hash-algorithm changes can preserve equality laws while changing collision distribution, so do not invent exact hash values as a public contract merely to kill those mutants. Reports stay in local/CI artifacts and are not uploaded to a dashboard.
 
 The `break-on-initial-test-failure` option stops mutation testing if any initial test fails.
 

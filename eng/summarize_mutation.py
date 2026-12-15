@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "artifacts/mutation"
 EXPECTED_FILES = frozenset({"ImmutableListOperations.cs", "ImmutableLookupOperations.cs", "Sorting.cs",
-                            "ValueEquality.cs", "OrderedMap.cs", "HashCache.cs"})
+                            "ValueEquality.cs", "OrderedMap.cs", "HashCache.cs",
+                            "Builders.cs", "SpecializedBuilders.cs"})
 STATUSES = {"Killed", "Survived", "NoCoverage", "Timeout", "CompileError", "Ignored", "RuntimeError"}
 OUT_OF_SCOPE_STATUSES = {"Ignored", "CompileError"}
 
@@ -100,7 +101,7 @@ def main(argv: list[str] | None = None) -> None:
     lines += [f"| {status} | {count} | {result['out_of_scope']['counts'][status]} | {result['all_generated']['counts'][status]} |"
               for status, count in result["counts"].items()]
     lines += [f"| Total | {result['total_mutants']} | {result['out_of_scope']['total_mutants']} | {result['all_generated']['total_mutants']} |"]
-    lines += ["", "Targets: list ranges, representative lookup, comparer validation, value equality, ordered storage, and hash caching.", "",
+    lines += ["", "Targets: list ranges, representative lookup, comparer validation, value equality, ordered storage, hash caching, and builders.", "",
               "This measures a subset of runtime code. No score threshold is enforced yet.",
               "Survivors and uncovered mutants require review; timeouts and errors are listed separately.",
               "Out-of-scope Ignored and CompileError records are retained as generated metadata, not as tested or detected target mutations.",
