@@ -5,6 +5,8 @@ using Immutive.StructuralView;
 
 CheckOrders();
 CheckSchemaAttributes();
+CheckSavedFields();
+CheckRequestedRows();
 CheckScopes();
 CheckPredicate();
 CheckPredicateOwner();
@@ -90,6 +92,84 @@ static void CheckSchemaAttributes()
         Check(change is { Kind: StructureChangeKind.Modified, Before.Value: 100m, After.Value: 50m,
             Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "price" }] });
         Check(schema.Read(before).Values.Count() == 4);
+    }
+}
+
+static void CheckSavedFields()
+{
+    // 保存済み選択の解決と、型を含めた定義の検査を分ける。
+    int reads = 0;
+    var original = StructureSchema.Define<Line>("line", b =>
+    {
+        b.Scalar("units", x => { reads++; return x.Quantity; });
+        b.Scalar("amount", x => { reads++; return x.Subtotal; });
+    });
+    var units = original.GetField<int>("units");
+    var amount = original.GetField<decimal>("amount");
+    var saved = original.Select(units).SaveSelection();
+    var both = original.Select(units, amount).SaveSelection();
+    var snapshot = StructureDefinitionSnapshot.FromJson(original.ExportStructure(t => t.Name).ToJson());
+    var renamed = StructureSchema.Define<RenamedLine>("line", b =>
+    {
+        b.Scalar("units", x => { reads++; return x.Count; });
+        b.Scalar("amount", x => { reads++; return x.Total; });
+    });
+    Check(snapshot.Compare(renamed.ExportStructure(t => t.Name)).Count == 0);
+    var restored = renamed.RestoreSelection(both);
+
+    var changed = StructureSchema.Define<Line>("line", b =>
+        b.Scalar("units", x => { reads++; return (decimal)x.Quantity; }));
+    var compatiblePath = changed.RestoreSelection(saved);
+    var differences = snapshot.Compare(changed.ExportStructure(t => t.Name));
+    Check(differences.Count == 2);
+    Check(differences.Single(d => d.FieldId == units.Info.Id) is
+        { Kind: StructureDefinitionChangeKind.Modified, Before.ValueTypeId: "Int32", After.ValueTypeId: "Decimal" });
+    Check(differences.Single(d => d.FieldId == amount.Info.Id).Kind == StructureDefinitionChangeKind.Removed);
+    Throws<ArgumentException>(() => changed.RestoreSelection(both));
+    Throws<ArgumentException>(() => original.Without(units).RestoreSelection(saved));
+
+    var grouped = StructureSchema.Define<Order>("order", b => b.Group("delivery", x => x.Shipping,
+        StructureSchema.Define<ShippingOptions>("shipping", s => s.Scalar("fee", x => { reads++; return x.Cost; }))));
+    var fee = grouped.Select(grouped.GetField<decimal>("delivery", "fee")).SaveSelection();
+    var moved = StructureSchema.Define<Order>("order", b => b.Scalar("fee", x => { reads++; return x.Shipping.Cost; }));
+    Throws<ArgumentException>(() => moved.RestoreSelection(fee));
+    Check(reads == 0);
+    Check(restored.Read(new(3, 60m)).Values.Select(v => v.Value).SequenceEqual([3, 60m]));
+    Check(compatiblePath.Read(new(7, 20m, 3)).Values.Single().Value is 3m && reads == 3);
+}
+
+static void CheckRequestedRows()
+{
+    // この画面では明細と単価の型が既知。表示名に依存せず、選んだ項目とキーを保持する。
+    foreach (var schema in new[] { ObservedOrder.StructureSchema, StructureSchema.From<ObservedOrder>("order"), ObservedOrder.Define() })
+    {
+        var lines = schema.GetFields().Single(f => f.MemberId == "Lines");
+        var price = schema.GetDescendants(lines).Single(f => f.MemberId == "UnitPrice");
+        Check(lines.ElementType == typeof(ObservedLine) && price.ValueType == typeof(decimal));
+        var rows = schema.GetRepeat<ObservedLine>(lines.MemberId!);
+        var field = rows.Element.GetField<decimal>(price.MemberId!);
+        int[] requested = [10, 7, 9];
+        var saved = schema.Select(requested.Select(key => rows.ByKey(key).Get(field)).ToArray()).SaveSelection();
+        var selected = schema.RestoreSelection(saved);
+        var before = new ObservedOrder(OrderCase.Before());
+        var after = new ObservedOrder(OrderCase.After());
+        var comparison = selected.Compare(before, after);
+        var values = comparison.Before.Values.ToArray();
+        Check(values is [{ Status: StructureValueStatus.Missing }, { Value: 100m }, { Status: StructureValueStatus.Missing }]);
+        Check(values[0].Path is [{ MemberId: "Lines" }] && values[0].Path.Equals(values[2].Path));
+        Check(requested.Zip(values).Where(p => p.Second.Status == StructureValueStatus.Missing)
+            .Select(p => p.First).SequenceEqual([10, 9]));
+        var change = comparison.Changes.Single();
+        Check(change.Path.Equals(values[1].Path) && change.Path is [_, { Key: 7 }, _]);
+        var collection = schema.GetFields().Single(f => f.MemberId == change.Path[0].MemberId);
+        var match = schema.GetDescendants(collection).Single(f => f.MemberId == change.Path[2].MemberId);
+        Check(match.SchemaId == price.SchemaId && match.Id == price.Id);
+        Check(before.Lines[1].PriceReads == 0 && after.Lines[1].PriceReads == 0);
+
+        var reordered = new ObservedOrder(OrderCase.Before() with { Lines = [new(9, 90m, 1), new(10, 100m, 1)] });
+        var present = selected.Read(reordered).Values.ToArray();
+        Check(present is [{ Path: [_, { Key: 10 }, _], Value: 100m },
+            { Status: StructureValueStatus.Missing }, { Path: [_, { Key: 9 }, _], Value: 90m }]);
     }
 }
 
@@ -349,5 +429,6 @@ static void Check(bool ok, [CallerArgumentExpression(nameof(ok))] string? expres
 }
 
 internal sealed record Notes(IReadOnlyList<NoteLine>? Lines);
+internal sealed record RenamedLine(int Count, decimal Total);
 internal sealed record NoteLine(int Id, string? Note);
 internal sealed class ProbeException : Exception;
