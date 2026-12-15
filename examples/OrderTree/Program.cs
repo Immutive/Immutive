@@ -35,6 +35,7 @@ if (japanese != RenderTree(generated.Root, ja, ja) || english != RenderTree(gene
     throw new InvalidOperationException("生成した定義と Reflection で表示が異なります。");
 
 AdjustmentExample.Check(StructureSchema.From<Adjustments>("adjustments"));
+StockExample.Check(StructureSchema.From<Stock>("stock"));
 
 static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo culture)
 {
