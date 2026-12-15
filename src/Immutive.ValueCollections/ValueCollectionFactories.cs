@@ -45,8 +45,12 @@ public static class ValueCollectionFactories
     public static IValueQueue<T> CreateIValueQueue<T>(ReadOnlySpan<T> items) => CreateValueQueue(items);
     /// <summary>Creates the target immutable snapshot from the supplied span with default policies.</summary>
     public static IValueSet<T> CreateIValueSet<T>(ReadOnlySpan<T> items) => CreateValueSet(items);
+    /// <summary>Creates a sorted set snapshot from the supplied span with default ordering and equality policies.</summary>
+    public static IValueSortedSet<T> CreateIValueSortedSet<T>(ReadOnlySpan<T> items) => CreateValueSortedSet(items);
     /// <summary>Creates the target immutable snapshot from the supplied span with default policies.</summary>
     public static IValueDictionary<TKey, TValue> CreateIValueDictionary<TKey, TValue>(ReadOnlySpan<KeyValuePair<TKey, TValue>> items) where TKey : notnull => CreateValueDictionary(items);
+    /// <summary>Creates a sorted dictionary snapshot from the supplied span with default ordering and equality policies.</summary>
+    public static IValueSortedDictionary<TKey, TValue> CreateIValueSortedDictionary<TKey, TValue>(ReadOnlySpan<KeyValuePair<TKey, TValue>> items) where TKey : notnull => CreateValueSortedDictionary(items);
     /// <summary>Creates the target immutable snapshot from the supplied span with default policies.</summary>
     public static IValueOrderedDictionary<TKey, TValue> CreateIValueOrderedDictionary<TKey, TValue>(ReadOnlySpan<KeyValuePair<TKey, TValue>> items) where TKey : notnull => CreateValueOrderedDictionary(items);
 }

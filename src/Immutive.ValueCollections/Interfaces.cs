@@ -120,6 +120,33 @@ public interface IValueSet<T> : IValueCollection<T>, IImmutableSet<T>, IEquatabl
     new IValueSet<T> Clear();
 }
 
+/// <summary>An immutable set that enumerates in ascending order under its ordering comparer.</summary>
+/// <remarks>
+/// Ordering must be total and stable, and comparison must be zero exactly when the element equality policy considers two values equal.
+/// Value equality remains the unordered <see cref="IValueSet{T}"/> contract; ordering comparer identity does not participate.
+/// Updates retain both comparison policies and return sorted sets.
+/// </remarks>
+[System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueSortedSet))]
+public interface IValueSortedSet<T> : IValueSet<T>
+{
+    /// <summary>Gets the stable ordering policy used for ascending enumeration; comparison zero must agree with element equality.</summary>
+    IComparer<T> OrderingComparer { get; }
+    /// <summary>Returns a sorted snapshot containing the added element.</summary>
+    new IValueSortedSet<T> Add(T item);
+    /// <summary>Returns a sorted snapshot without the specified item if present.</summary>
+    new IValueSortedSet<T> Remove(T item);
+    /// <summary>Returns the sorted union with the supplied elements.</summary>
+    new IValueSortedSet<T> Union(IEnumerable<T> items);
+    /// <summary>Returns the sorted intersection with the supplied elements.</summary>
+    new IValueSortedSet<T> Intersect(IEnumerable<T> items);
+    /// <summary>Returns the sorted set difference excluding supplied elements.</summary>
+    new IValueSortedSet<T> Except(IEnumerable<T> items);
+    /// <summary>Returns the sorted elements in exactly one of the two sets.</summary>
+    new IValueSortedSet<T> SymmetricExcept(IEnumerable<T> items);
+    /// <summary>Returns an empty sorted snapshot retaining both comparison policies.</summary>
+    new IValueSortedSet<T> Clear();
+}
+
 /// <summary>An immutable dictionary with unordered value equality within the same key and value comparer identities.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueDictionary))]
 public interface IValueDictionary<TKey, TValue> : IValueCollection<KeyValuePair<TKey, TValue>>,
@@ -145,6 +172,33 @@ public interface IValueDictionary<TKey, TValue> : IValueCollection<KeyValuePair<
     new IValueDictionary<TKey, TValue> RemoveRange(IEnumerable<TKey> keys);
     /// <summary>Returns an empty snapshot retaining comparison policies.</summary>
     new IValueDictionary<TKey, TValue> Clear();
+}
+
+/// <summary>An immutable dictionary that enumerates associations in ascending key order under its ordering comparer.</summary>
+/// <remarks>
+/// Ordering must be total and stable, and comparison must be zero exactly when the key equality policy considers two keys equal.
+/// Value equality remains the unordered <see cref="IValueDictionary{TKey, TValue}"/> contract; ordering comparer identity does not participate.
+/// Updates retain all comparison policies and return sorted dictionaries. Keys and values follow the same association order.
+/// </remarks>
+[System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateIValueSortedDictionary))]
+public interface IValueSortedDictionary<TKey, TValue> : IValueDictionary<TKey, TValue> where TKey : notnull
+{
+    /// <summary>Gets the stable ordering policy used for ascending key enumeration; comparison zero must agree with key equality.</summary>
+    IComparer<TKey> OrderingComparer { get; }
+    /// <summary>Returns a sorted map with the association added; conflicting values throw.</summary>
+    new IValueSortedDictionary<TKey, TValue> Add(TKey key, TValue value);
+    /// <summary>Returns a sorted map with the supplied associations added; conflicting values throw.</summary>
+    new IValueSortedDictionary<TKey, TValue> AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs);
+    /// <summary>Returns a sorted map with the specified association added or replaced.</summary>
+    new IValueSortedDictionary<TKey, TValue> SetItem(TKey key, TValue value);
+    /// <summary>Returns a sorted map with the supplied associations added or replaced.</summary>
+    new IValueSortedDictionary<TKey, TValue> SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items);
+    /// <summary>Returns a sorted map without the specified key if present.</summary>
+    new IValueSortedDictionary<TKey, TValue> Remove(TKey key);
+    /// <summary>Returns a sorted map without the supplied keys.</summary>
+    new IValueSortedDictionary<TKey, TValue> RemoveRange(IEnumerable<TKey> keys);
+    /// <summary>Returns an empty sorted snapshot retaining all comparison policies.</summary>
+    new IValueSortedDictionary<TKey, TValue> Clear();
 }
 
 /// <summary>Insertion order is part of the value. Distinct from unordered dictionaries.</summary>

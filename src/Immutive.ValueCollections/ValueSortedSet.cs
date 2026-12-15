@@ -5,7 +5,7 @@ namespace Immutive.ValueCollections;
 
 /// <summary>Persistent sorted set; sorting is not part of set identity.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateValueSortedSet))]
-public sealed class ValueSortedSet<T> : IValueSet<T>, IEquatable<ValueSortedSet<T>>
+public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSortedSet<T>>
 {
     private readonly ImmutableSortedSet<T> items;
     private HashCache hashCache;
@@ -73,6 +73,13 @@ public sealed class ValueSortedSet<T> : IValueSet<T>, IEquatable<ValueSortedSet<
     public ValueSortedSet<T> SymmetricExcept(IEnumerable<T> other) { var builder = this.ToBuilder(); builder.SymmetricExceptWith(other); return (ValueSortedSet<T>)builder.Build(); }
     /// <summary>Returns an empty snapshot that retains the current comparison policies.</summary>
     public ValueSortedSet<T> Clear() => With(items.Clear());
+    IValueSortedSet<T> IValueSortedSet<T>.Add(T item) => Add(item);
+    IValueSortedSet<T> IValueSortedSet<T>.Remove(T item) => Remove(item);
+    IValueSortedSet<T> IValueSortedSet<T>.Union(IEnumerable<T> items) => Union(items);
+    IValueSortedSet<T> IValueSortedSet<T>.Intersect(IEnumerable<T> items) => Intersect(items);
+    IValueSortedSet<T> IValueSortedSet<T>.Except(IEnumerable<T> items) => Except(items);
+    IValueSortedSet<T> IValueSortedSet<T>.SymmetricExcept(IEnumerable<T> items) => SymmetricExcept(items);
+    IValueSortedSet<T> IValueSortedSet<T>.Clear() => Clear();
     IValueSet<T> IValueSet<T>.Add(T item) => Add(item);
     IValueSet<T> IValueSet<T>.Remove(T item) => Remove(item);
     IValueSet<T> IValueSet<T>.Union(IEnumerable<T> items) => Union(items);

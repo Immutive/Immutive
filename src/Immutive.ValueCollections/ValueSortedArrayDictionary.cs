@@ -6,7 +6,7 @@ namespace Immutive.ValueCollections;
 
 /// <summary>SortedList-backed snapshot with compact sorted arrays and O(log n) lookup.</summary>
 [System.Runtime.CompilerServices.CollectionBuilder(typeof(ValueCollectionFactories), nameof(ValueCollectionFactories.CreateValueSortedArrayDictionary))]
-public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueDictionary<TKey, TValue>,
+public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueSortedDictionary<TKey, TValue>,
     IEquatable<ValueSortedArrayDictionary<TKey, TValue>> where TKey : notnull
 {
     private readonly SortedList<TKey, TValue> items;
@@ -112,6 +112,16 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueDictionary<
     }
     /// <summary>Returns an empty snapshot that retains the current comparison policies.</summary>
     public ValueSortedArrayDictionary<TKey, TValue> Clear() => Count == 0 ? this : new(new SortedList<TKey, TValue>(OrderingComparer), KeyComparer, ValueComparer);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.Add(TKey key, TValue value) => Add(key, value);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs)
+        => (IValueSortedDictionary<TKey, TValue>)ValueCollectionExtensions.AddRange(this, pairs);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => SetItem(key, value);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.SetItems(IEnumerable<KeyValuePair<TKey, TValue>> items)
+        => (IValueSortedDictionary<TKey, TValue>)ValueCollectionExtensions.SetItems(this, items);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.RemoveRange(IEnumerable<TKey> keys)
+        => (IValueSortedDictionary<TKey, TValue>)ValueCollectionExtensions.RemoveRange(this, keys);
+    IValueSortedDictionary<TKey, TValue> IValueSortedDictionary<TKey, TValue>.Clear() => Clear();
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Add(TKey key, TValue value) => Add(key, value);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.SetItem(TKey key, TValue value) => SetItem(key, value);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);

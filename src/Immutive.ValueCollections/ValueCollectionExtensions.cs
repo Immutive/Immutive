@@ -69,7 +69,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueSortedSet<T> ToValueSortedSet<T>(this IEnumerable<T> source)
         => source as ValueSortedSet<T> ?? new(source,
-            Sorting<T>.Resolve(null, (source as IValueSet<T>)?.ElementComparer ?? EqualityComparer<T>.Default),
+            Sorting<T>.Resolve((source as IValueSortedSet<T>)?.OrderingComparer, (source as IValueSet<T>)?.ElementComparer ?? EqualityComparer<T>.Default),
             (source as IValueSet<T>)?.ElementComparer);
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
@@ -122,7 +122,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueSortedDictionary<TKey, TValue> ToValueSortedDictionary<TKey, TValue>(this IEnumerable<KeyValuePair<TKey, TValue>> source) where TKey : notnull
         => source as ValueSortedDictionary<TKey, TValue> ?? new(source,
-            (source as ValueSortedDictionary<TKey,TValue>)?.OrderingComparer ?? (source as ValueSortedArrayDictionary<TKey,TValue>)?.OrderingComparer ??
+            (source as IValueSortedDictionary<TKey,TValue>)?.OrderingComparer ??
                 Sorting<TKey>.Resolve(null, (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default),
             (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer,
             (source as IValueDictionary<TKey,TValue>)?.ValueComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer);
@@ -142,7 +142,7 @@ public static class ValueCollectionExtensions
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public static ValueSortedArrayDictionary<TKey, TValue> ToValueSortedArrayDictionary<TKey, TValue>(this IEnumerable<KeyValuePair<TKey, TValue>> source) where TKey : notnull
         => source as ValueSortedArrayDictionary<TKey, TValue> ?? new(source,
-            (source as ValueSortedDictionary<TKey,TValue>)?.OrderingComparer ?? (source as ValueSortedArrayDictionary<TKey,TValue>)?.OrderingComparer ??
+            (source as IValueSortedDictionary<TKey,TValue>)?.OrderingComparer ??
                 Sorting<TKey>.Resolve(null, (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default),
             (source as IValueDictionary<TKey,TValue>)?.KeyComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer,
             (source as IValueDictionary<TKey,TValue>)?.ValueComparer ?? (source as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer);
@@ -212,7 +212,7 @@ public static class ValueCollectionExtensions
         => new(source, source switch
         {
             ValueHashSet<T> => ValueSetStorage.Hash,
-            ValueSortedSet<T> => ValueSetStorage.Sorted,
+            IValueSortedSet<T> => ValueSetStorage.Sorted,
             ValueFrozenSet<T> => ValueSetStorage.Frozen,
             _ => ValueSetStorage.PersistentHash
         });
@@ -221,8 +221,8 @@ public static class ValueCollectionExtensions
         => new(source, source switch
         {
             ValueHashDictionary<TKey, TValue> => ValueDictionaryStorage.Hash,
-            ValueSortedDictionary<TKey, TValue> => ValueDictionaryStorage.Sorted,
             ValueSortedArrayDictionary<TKey, TValue> => ValueDictionaryStorage.SortedArray,
+            IValueSortedDictionary<TKey, TValue> => ValueDictionaryStorage.Sorted,
             ValueFrozenDictionary<TKey, TValue> => ValueDictionaryStorage.Frozen,
             _ => ValueDictionaryStorage.PersistentHash
         });

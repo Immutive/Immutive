@@ -144,13 +144,13 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueSetBuilder(ValueSetStorage storage = ValueSetStorage.PersistentHash, IEqualityComparer<T>? comparer = null, IComparer<T>? orderingComparer = null) : this(Array.Empty<T>(), storage, comparer, orderingComparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
-    /// <remarks>An omitted or null equality comparer inherits an IValueSet source's policy, otherwise uses the default. Sorted storage also inherits a built-in sorted source's ordering when omitted or null.</remarks>
+    /// <remarks>An omitted or null equality comparer inherits an IValueSet source's policy, otherwise uses the default. Sorted storage also inherits an IValueSortedSet source's ordering when omitted or null.</remarks>
     public ValueSetBuilder(IEnumerable<T> items, ValueSetStorage storage = ValueSetStorage.PersistentHash, IEqualityComparer<T>? comparer = null, IComparer<T>? orderingComparer = null)
     {
         Guard.NotNull(items, nameof(items));
         ElementComparer = comparer ?? (items as IValueSet<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
         OrderingComparer = storage == ValueSetStorage.Sorted
-            ? Sorting<T>.Resolve(orderingComparer ?? (items as ValueSortedSet<T>)?.OrderingComparer, ElementComparer)
+            ? Sorting<T>.Resolve(orderingComparer ?? (items as IValueSortedSet<T>)?.OrderingComparer, ElementComparer)
             : orderingComparer is null ? null : throw new ArgumentException("Ordering requires sorted storage.", nameof(orderingComparer));
         Storage = storage;
         this.items = storage switch
@@ -242,14 +242,14 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
     public ValueDictionaryBuilder(ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
         : this(Array.Empty<KeyValuePair<TKey, TValue>>(), storage, keyComparer, valueComparer, orderingComparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
-    /// <remarks>Omitted or null equality comparers inherit an IValueDictionary source's policies, otherwise use their defaults. Sorted storage also inherits a built-in sorted source's ordering when omitted or null.</remarks>
+    /// <remarks>Omitted or null equality comparers inherit an IValueDictionary source's policies, otherwise use their defaults. Sorted storage also inherits an IValueSortedDictionary source's ordering when omitted or null.</remarks>
     public ValueDictionaryBuilder(IEnumerable<KeyValuePair<TKey, TValue>> items, ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
     {
         Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? (items as IValueDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default;
         ValueComparer = valueComparer ?? (items as IValueDictionary<TKey,TValue>)?.ValueComparer ?? EqualityComparer<TValue>.Default;
         OrderingComparer = storage is ValueDictionaryStorage.Sorted or ValueDictionaryStorage.SortedArray
-            ? Sorting<TKey>.Resolve(orderingComparer ?? (items as ValueSortedDictionary<TKey,TValue>)?.OrderingComparer ?? (items as ValueSortedArrayDictionary<TKey,TValue>)?.OrderingComparer, KeyComparer)
+            ? Sorting<TKey>.Resolve(orderingComparer ?? (items as IValueSortedDictionary<TKey,TValue>)?.OrderingComparer, KeyComparer)
             : orderingComparer is null ? null : throw new ArgumentException("Ordering requires sorted storage.", nameof(orderingComparer));
         Storage = storage;
         if (storage == ValueDictionaryStorage.PersistentHash)

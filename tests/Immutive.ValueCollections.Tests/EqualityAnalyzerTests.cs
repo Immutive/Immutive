@@ -17,7 +17,9 @@ public sealed class EqualityAnalyzerTests
     [InlineData("IValueQueue<int>")]
     [InlineData("IValueDeque<int>")]
     [InlineData("IValueSet<int>")]
+    [InlineData("IValueSortedSet<int>")]
     [InlineData("IValueDictionary<string,int>")]
+    [InlineData("IValueSortedDictionary<string,int>")]
     [InlineData("IValueOrderedDictionary<string,int>")]
     [InlineData("IValueMultiMap<string,int>")]
     [InlineData("IValuePriorityQueue<string,int>")]
@@ -75,6 +77,41 @@ public sealed class EqualityAnalyzerTests
         => Assert.Equal("VC001", Assert.Single(await Analyze("static class C { " + method + " }")).Id);
 
     [Theory]
+    [InlineData("static bool M(IValueList<int> a, object b) => (object)(IReadOnlyCollection<int>)(IEnumerable<int>)(IValueList<int>)a == b;")]
+    [InlineData("static bool M(object a, IValueSet<int> b) => a != (object)(IEnumerable<int>)(IValueSet<int>)b;")]
+    [InlineData("static bool M<T, U, V, W>(T a, T b) where T : class, U, V where U : W where V : W where W : IValueSet<int> => a == b;")]
+    public async Task Reference_conversion_chains_and_converging_constraints_keep_known_collection_identity(string method)
+        => Assert.Equal("VC001", Assert.Single(await Analyze("static class C { " + method + " }")).Id);
+
+    [Theory]
+    [InlineData("static bool M(IReadOnlyList<int> a, object b) => (object)(IReadOnlyCollection<int>)(IEnumerable<int>)a == b;")]
+    [InlineData("static bool M<T, U, V, W>(T a, T b) where T : class, U, V where U : W where V : W where W : IReadOnlyList<int> => a == b;")]
+    [InlineData("static bool M<T, U>(T a) where T : class, U where U : IValueSet<int> => (object)a == (object?)default(T);")]
+    [InlineData("static bool M(IValueList<int> a) => (object)a == (object?)(IReadOnlyList<int>?)default(IValueList<int>);")]
+    public async Task Unknown_collection_constraints_and_converted_null_defaults_do_not_warn(string method)
+        => Assert.Empty(await Analyze("static class C { " + method + " }"));
+
+    [Fact]
+    public async Task User_defined_conversion_to_a_noncollection_does_not_preserve_collection_identity()
+    {
+        const string source = """
+            sealed class Plain { }
+            sealed class Collection : IValueCollection<int>
+            {
+                public int Count => 0;
+                public IEnumerator<int> GetEnumerator() => ((IEnumerable<int>)Array.Empty<int>()).GetEnumerator();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+                public static implicit operator Plain(Collection value) => new Plain();
+            }
+            static class C
+            {
+                static bool M(Collection a, Plain b) => (Plain)a == b;
+            }
+            """;
+        Assert.Empty(await Analyze(source));
+    }
+
+    [Theory]
     [InlineData("static bool M<T>(T a) where T : class, IValueList<int> => a == default(T);")]
     [InlineData("static bool M(IValueList<int> a) => (object)a == default(object);")]
     [InlineData("static bool M(dynamic a, dynamic b) => a == b;")]
@@ -94,6 +131,16 @@ public sealed class EqualityAnalyzerTests
         var diagnostics = await Analyze(
             "static class C { static bool M<T, U>(T a, T b) where T : class, U where U : T, IValueList<int> => a == b; }",
             allowCompilerErrors: true);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "AD0001");
+    }
+
+    [Theory]
+    [InlineData("static class C { static bool M(IValueList<int> a) => a == ; }")]
+    [InlineData("static class C { static bool M(IValueList<int> a, Missing b) => a == b; }")]
+    [InlineData("static class C { static bool M<T, U>(T a, T b) where T : class, U where U : Missing => a == b; }")]
+    public async Task Ordinary_incomplete_editor_sources_do_not_crash_analysis(string source)
+    {
+        var diagnostics = await Analyze(source, allowCompilerErrors: true);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "AD0001");
     }
 
