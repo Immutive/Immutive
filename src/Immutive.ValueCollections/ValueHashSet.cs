@@ -13,6 +13,26 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     public IEqualityComparer<T> ElementComparer { get; }
     private ValueHashSet(HashSet<T> owned, IEqualityComparer<T> comparer)
     { items = owned; ElementComparer = comparer; }
+    internal HashSet<T> CreateNativeBuilder() => Clone();
+    /// <summary>Takes ownership of a hash set without copying its entries and replaces the source variable with an empty set using the same comparer.</summary>
+    /// <param name="source">The exclusively owned set to transfer. The variable is empty after a successful transfer.</param>
+    /// <returns>A value set that owns the transferred storage and retains the source's comparer.</returns>
+    /// <remarks>
+    /// This operation takes O(1) time and additional storage and retains the source's allocated capacity.
+    /// The caller must stop using every other alias or mutable view that can modify the transferred set.
+    /// Changing it after transfer violates snapshot immutability and can invalidate cached hash codes.
+    /// Resetting one source variable does not establish exclusive ownership; the compiler and analyzer do not verify it.
+    /// Element objects and the comparer are not deep-cloned and must retain stable equality and hashing behavior.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+    public static ValueHashSet<T> UnsafeMoveFrom(ref HashSet<T> source)
+    {
+        Guard.NotNull(source, nameof(source));
+        var replacement = new HashSet<T>(source.Comparer);
+        var snapshot = new ValueHashSet<T>(source, source.Comparer);
+        source = replacement;
+        return snapshot;
+    }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueHashSet(IEnumerable<T> items) : this(items, EqualityComparer<T>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>

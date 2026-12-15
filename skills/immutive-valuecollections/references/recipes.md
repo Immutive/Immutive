@@ -26,6 +26,27 @@ standard = standard.SetItem("next", 140);
 
 Preserve both key and value comparer objects when converting. Use `after.ToValueFrozenDictionary()` for read-heavy lookup after construction; avoid repeated frozen updates.
 
+## Move completed construction buffers
+
+```csharp
+var builder = new ValueSetBuilder<int>(ValueSetStorage.Hash);
+builder.Add(1);
+builder.Add(2);
+IValueSet<int> snapshot = builder.MoveToImmutable();
+builder.Add(3);
+// snapshot contains 1 and 2; the reset builder contains only 3.
+
+var owned = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+{
+    ["A"] = 1
+};
+var map = ValueHashDictionary<string, int>.UnsafeMoveFrom(ref owned);
+owned.Add("later", 2);
+// map retains key comparer and only A; owned is a separate dictionary containing later.
+```
+
+Use the unsafe factory only when no other code can modify the transferred object through an alias. The source variable's reset alone does not establish that condition. Immutable snapshots cache hashes, so external mutation can also invalidate their use as keys. List builder moves can copy when its Array buffer has spare capacity; inspect the package's complexity table before assuming O(1).
+
 ## Sorted traversal through an interface
 
 ```csharp

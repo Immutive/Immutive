@@ -82,9 +82,9 @@ public sealed class EqualityOptimizationTests
     [Fact]
     public void Custom_sequence_equality_keeps_null_policy_and_comparer_identity()
     {
-        var policy = new NullOrEmptyIgnoreCaseComparer();
+        var policy = new NullableIgnoreCaseComparer();
         string?[] left = [null, "Alpha", "", "Z"];
-        string?[] right = ["", "ALPHA", null, "z"];
+        string?[] right = [null, "ALPHA", "", "z"];
         var array = new ValueArray<string?>(left, policy);
         var arrayCopy = new ValueArray<string?>(right, policy);
         var list = new ValueList<string?>(left, policy);
@@ -94,10 +94,12 @@ public sealed class EqualityOptimizationTests
         AssertEquivalent(array, listCopy);
         Assert.Equal(array.GetHashCode(), arrayCopy.GetHashCode());
         Assert.Equal(list.GetHashCode(), listCopy.GetHashCode());
-        Assert.False(array.Equals(new ValueArray<string?>(right, new NullOrEmptyIgnoreCaseComparer())));
-        Assert.False(list.Equals(new ValueList<string?>(right, new NullOrEmptyIgnoreCaseComparer())));
+        Assert.False(array.Equals(new ValueArray<string?>(right, new NullableIgnoreCaseComparer())));
+        Assert.False(list.Equals(new ValueList<string?>(right, new NullableIgnoreCaseComparer())));
         Assert.False(array.Equals(new ValueArray<string?>(right)));
         Assert.False(list.Equals(new ValueList<string?>(right)));
+        Assert.False(array.Equals(arrayCopy.SetItem(0, "")));
+        Assert.False(list.Equals(listCopy.SetItem(0, "")));
         Assert.False(array.Equals(arrayCopy.SetItem(3, "different")));
         Assert.False(list.Equals(listCopy.SetItem(3, "different")));
     }
@@ -139,19 +141,20 @@ public sealed class EqualityOptimizationTests
     public void Persistent_dictionary_equality_preserves_associations_collisions_and_policies()
     {
         var keys = new ResidueComparer();
-        var values = new NullOrEmptyIgnoreCaseComparer();
+        var values = new NullableIgnoreCaseComparer();
         KeyValuePair<int, string?>[] first = [new(1, "Alpha"), new(2, null), new(3, "Gamma")];
-        KeyValuePair<int, string?>[] second = [new(13, "GAMMA"), new(12, ""), new(11, "ALPHA")];
+        KeyValuePair<int, string?>[] second = [new(13, "GAMMA"), new(12, null), new(11, "ALPHA")];
         var left = new ValueDictionary<int, string?>(first, keys, values);
         var equal = new ValueDictionary<int, string?>(second, keys, values);
         Assert.True(left.Equals(equal));
         Assert.True(equal.Equals(left));
         Assert.Equal(left.GetHashCode(), equal.GetHashCode());
+        Assert.False(left.Equals(equal.SetItem(12, "")));
         Assert.False(left.Equals(equal.SetItem(11, "different")));
         Assert.False(left.Equals(equal.Remove(11).Add(14, "ALPHA")));
         Assert.False(left.Equals(equal.Remove(11)));
         Assert.False(left.Equals(new ValueDictionary<int, string?>(first, new ResidueComparer(), values)));
-        Assert.False(left.Equals(new ValueDictionary<int, string?>(first, keys, new NullOrEmptyIgnoreCaseComparer())));
+        Assert.False(left.Equals(new ValueDictionary<int, string?>(first, keys, new NullableIgnoreCaseComparer())));
         var hash = new ValueHashDictionary<int, string?>(second, keys, values);
         Assert.True(left.Equals((IValueDictionary<int, string?>)hash));
         Assert.True(hash.Equals((IValueDictionary<int, string?>)left));
@@ -187,10 +190,10 @@ public sealed class EqualityOptimizationTests
         public override int GetHashCode() => 0;
     }
 
-    private sealed class NullOrEmptyIgnoreCaseComparer : IEqualityComparer<string?>
+    private sealed class NullableIgnoreCaseComparer : IEqualityComparer<string?>
     {
-        public bool Equals(string? x, string? y) => StringComparer.OrdinalIgnoreCase.Equals(x ?? "", y ?? "");
-        public int GetHashCode(string? value) => string.IsNullOrEmpty(value) ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(value);
+        public bool Equals(string? x, string? y) => StringComparer.OrdinalIgnoreCase.Equals(x, y);
+        public int GetHashCode(string? value) => value is null ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(value);
     }
 
     private readonly struct SemanticValue(int key, int ignored) : IEquatable<SemanticValue>

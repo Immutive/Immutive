@@ -19,6 +19,7 @@ import zipfile
 
 from coverage_summary import compare_baseline, configuration as coverage_configuration, display, read_report, select_report, write_summary
 from analyzer_consumer import verify_rejected_misuses, write_misuses, write_valid_cases
+from ownership_consumer import write_ownership_cases
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -262,10 +263,15 @@ ValueMultiMap<int, string> map = new ValueMultiMapBuilder<int, string>().Build()
 ValuePriorityQueue<string, int> queue = new ValuePriorityQueueBuilder<string, int>().Build();
 if (deque.Count != 0 || map.PairCount != 0 || queue.Count != 0)
     throw new InvalidOperationException("Packed concrete builder return contract failed.");
+OwnershipConsumer.Verify(condition =>
+{
+    if (!condition) throw new InvalidOperationException("Packed ownership transfer contract failed.");
+});
 """
         program.write_text((ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8") +
                            "\n" + packed_contracts, encoding="utf-8")
         write_valid_cases(work)
+        write_ownership_cases(work)
         restore(project, config, work / "packages")
         build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false", "-warnaserror"]
         run(*build)

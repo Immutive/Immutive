@@ -134,4 +134,31 @@ List builder `AddRange`/`InsertRange`, dictionary builder `AddRange`/`SetItems`/
 
 `Build()` preserves content and comparison policies; it does not promise distinct object identity or a deep copy of elements. Use value equality to compare results. List builders also offer `ToValueList()` and `ToValueArray()` when a concrete representation is required.
 
+`ValueListBuilder`, `ValueSetBuilder`, and `ValueDictionaryBuilder` also provide `MoveToImmutable()`. It returns the same interface and selected representation as `Build()`, then leaves the builder empty with the same comparison policies. The builder can be reused immediately. All prior snapshots and the moved snapshot remain unchanged by later edits. Discard any views and enumerators obtained before moving and obtain fresh ones from the reset builder.
+
+Hash storage transfers the builder's privately owned table without copying entries. Array storage uses an immutable-array builder: it transfers the buffer when count equals capacity, or copies the live elements when there is spare capacity. Other storage freezes or rebuilds as `Build()` does, then clears the builder. See the [transfer costs](complexity.md#ownership-transfer) before assuming that a move is constant-time for every representation.
+
 External implementations must implement one semantic equality domain, override `object.Equals` and `GetHashCode`, and support equality with any conforming implementation of that domain. Preserve comparer identity and snapshot semantics through updates. `ValueEquality` provides common algorithms; its ordered helpers require callers to enforce the semantic domain. MultiMap and priority queue implementations can delegate equality/hashing to a canonical built-in snapshot with matching policies. Marker interfaces alone do not enforce these laws.
+
+## Transfer external storage
+
+These explicit ownership-transfer factories adopt a standard mutable collection in O(1) without copying its elements or entries:
+
+| Factory | Accepted source | Comparison policies |
+|---|---|---|
+| `ValueArray<T>.UnsafeMoveFrom(ref source, comparer)` | `T[]` | Supplied element comparer, or default when omitted/null |
+| `ValueHashSet<T>.UnsafeMoveFrom(ref source)` | `HashSet<T>` | Retains `source.Comparer` |
+| `ValueHashDictionary<TKey,TValue>.UnsafeMoveFrom(ref source, valueComparer)` | `Dictionary<TKey,TValue>` | Retains `source.Comparer` for keys; supplied value comparer, or default when omitted/null |
+
+On success, the source variable is replaced with an empty instance, preserving the source's comparer for hash sets and dictionaries. A null source throws `ArgumentNullException` naming `source`. Existing table capacity is retained by the returned snapshot; element objects are not deep-cloned. `List<T>` has no transfer factory; its normal conversion constructs independent snapshot storage.
+
+```csharp
+var source = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+{
+    ["A"] = 1
+};
+var snapshot = ValueHashDictionary<string, int>.UnsafeMoveFrom(ref source);
+source.Add("later", 2); // Edits the new empty dictionary; snapshot still contains only A.
+```
+
+**The caller must exclusively own the transferred storage.** After transfer, stop using every other alias, span, or memory view that can mutate it; an adopted array must not be returned to a pool. External modification would break snapshot immutability and could invalidate a cached hash code, including when the snapshot is a key in another collection. Resetting one `ref` variable does not establish this ownership, and neither C# nor VC001 verifies all aliases. Use the copying constructor when that precondition cannot be guaranteed. The library's own builder `MoveToImmutable()` manages this ownership internally.

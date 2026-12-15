@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 
 namespace Immutive.ValueCollections;
 
@@ -13,10 +14,31 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
     public IEqualityComparer<T> ElementComparer { get; }
     private ValueArray(ImmutableArray<T> items, IEqualityComparer<T> comparer)
     { this.items = items; ElementComparer = comparer; }
+    internal ImmutableArray<T>.Builder CreateNativeBuilder() => items.ToBuilder();
+    internal static ValueArray<T> FromImmutable(ImmutableArray<T> items, IEqualityComparer<T> comparer) => new(items, comparer);
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
     public ValueArray(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
         : this(items.ToImmutableArray(), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
+    /// <summary>Takes ownership of an array without copying its elements and replaces the source variable with an empty array.</summary>
+    /// <param name="source">The exclusively owned array to transfer. The variable is empty after a successful transfer.</param>
+    /// <param name="comparer">The element equality policy, or null to use the default policy.</param>
+    /// <returns>A value array that owns the transferred storage.</returns>
+    /// <remarks>
+    /// This operation takes O(1) time and additional storage. The caller must stop using every other alias,
+    /// span, or memory view that can modify the transferred array, and must not return it to a pool.
+    /// Changing it after transfer violates snapshot immutability and can invalidate cached hash codes.
+    /// Resetting one source variable does not establish exclusive ownership; the compiler and analyzer do not verify it.
+    /// Element objects are not deep-cloned.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+    public static ValueArray<T> UnsafeMoveFrom(ref T[] source, IEqualityComparer<T>? comparer = null)
+    {
+        Guard.NotNull(source, nameof(source));
+        var snapshot = new ValueArray<T>(ImmutableCollectionsMarshal.AsImmutableArray(source), comparer ?? EqualityComparer<T>.Default);
+        source = Array.Empty<T>();
+        return snapshot;
+    }
     /// <summary>Gets the empty snapshot with default comparison policies.</summary>
     public static ValueArray<T> Empty { get; } = new(ImmutableArray<T>.Empty, EqualityComparer<T>.Default);
     /// <summary>Gets the number of elements or entries.</summary>

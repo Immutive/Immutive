@@ -4,7 +4,7 @@
 
 ## リリースに使う情報
 
-リリースワークフローは[release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml)です。パッケージのバージョンに`v`を付けたタグのpushで公開を開始します。タグは`Directory.Build.props`の`Version`と完全に一致する必要があります。安定版とプレリリース版で同じ検証を行い、プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。
+リリースワークフローは[release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml)です。バージョンタグのpush、またはレビューしたリリース要求の`main`へのコミットで公開を開始します。タグは`Directory.Build.props`の`Version`に`v`を付けた名前と完全に一致する必要があります。安定版とプレリリース版で同じ検証を行い、プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。
 
 ライセンスはApache-2.0で、`LICENSE`と`NOTICE`を含めます。パッケージのメタデータ、Source Link、リリースのmanifestはタグが指すコミットを記録します。公開後のバージョンタグは変更しません。
 
@@ -14,7 +14,7 @@ PRでは、Linuxでの通常検証、同一アーカイブを使ったWindowsの
 
 リリースワークフローには、手動の`workflow_dispatch`によるdry-runもあります。選択したコミットと、そのコミット内のパッケージバージョンを使い、候補成果物の準備まで実行します。バージョンタグを作る前に、ワークフローの結果とartifactを確認できます。
 
-## 公開手順
+## バージョンタグによる公開
 
 1. `Directory.Build.props`の`Version`を変更し、レビューとCIを通して`main`へ取り込みます。
 2. 公開するバージョンを持つ、検証済みのmainコミットを選びます。
@@ -29,8 +29,27 @@ git push origin refs/tags/v0.1.0-alpha.1
 
 公開ジョブはリポジトリの短命な`GITHUB_TOKEN`を使います。NuGetのAPIキーや個人アクセストークンは不要です。検証には読み取り権限、Releaseの公開には`contents: write`を割り当てます。
 
+## mainへのリリース要求による公開
+
+レビュー対象の変更として、`.github/release-request.json`を追加または更新します。ファイルには次の2項目だけを指定し、バージョンを`Directory.Build.props`と一致させます。
+
+```json
+{
+  "schema": 1,
+  "version": "0.1.0-alpha.1"
+}
+```
+
+PRの検証成功後に`main`へ取り込みます。このファイルを変更するmainへのpushが、リリースワークフローを開始します。**そのmainコミットを、パッケージとバージョンタグの生成元にします。** ワークフローは同じパッケージでmodernとFrameworkの完全検証を実行し、候補成果物を準備してから、公開ジョブに書き込み権限を与えます。
+
+要求の処理では、リポジトリ、mainのpushイベント、checkoutのコミット、作業ツリー、コミットされた要求、パッケージのメタデータ、検証レポート、manifest、チェックサムを確認してからタグを作ります。タグが存在しない場合だけ作成し、ローカルとリモートの両方で対象コミットを照合します。既存タグが別コミットを指す場合は停止し、タグを移動しません。タグの確認後にmanifestを更新し、タグのワークフローと同じdraft作成・upload・digest照合で公開します。
+
+タグの作成にはrunnerの短命な`GITHUB_TOKEN`を使います。[このトークンによるpushは別のワークフローを開始しない](https://docs.github.com/en/actions/concepts/security/github_token)ため、同じ公開ジョブでリリースを完了します。手動の`workflow_dispatch`はdry-runのままで、PRからは公開しません。
+
+要求ファイルは残しておき、次のリリース要求でバージョンを更新します。通常のソース変更では、この公開経路は起動しません。ファイルの整形や削除も起動条件の変更に含まれますが、要求の欠落・形式不正・バージョン不一致はタグ作成前に失敗します。
+
 ## 中断した公開の再実行
 
-既存のReleaseとassetが、対象コミットと内容に一致する場合はタグのワークフローを再実行できます。内容の異なるassetを暗黙に上書きしません。不一致を調べ、パッケージの変更が必要な場合は新しい版を公開します。
+既存のReleaseとassetが、対象コミットと内容に一致する場合は、同じタグまたはmain要求のワークフローを再実行できます。内容の異なるassetを暗黙に上書きしません。不一致を調べ、パッケージの変更が必要な場合は新しい版を公開します。
 
 利用者は`SHA256SUMS`でダウンロードしたassetの内容を照合できます。manifestには識別情報と生成元を記録します。チェックサムは発行者の電子署名ではありません。

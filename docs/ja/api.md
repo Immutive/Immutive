@@ -134,4 +134,31 @@ Sortedインターフェースの `ToBuilder()` は、外部実装を含めて `
 
 `Build()` は内容とComparerを保持しますが、毎回異なるオブジェクトを返すことや、要素のディープコピーは保証しません。結果の比較には値の等価性を使います。ListのBuilderでは、具象型が必要な場合に `ToValueList()` と `ToValueArray()` も利用できます。
 
+`ValueListBuilder`、`ValueSetBuilder`、`ValueDictionaryBuilder` は `MoveToImmutable()` も提供します。`Build()` と同じインターフェース型・選択した実装のスナップショットを返し、Builderを同じComparerの空の状態にします。Builderは直ちに再利用できます。その後の編集で、以前に構築したスナップショットと移管したスナップショットは変化しません。移管前に取得したビューや列挙子は使わず、空に戻ったBuilderから取得し直してください。
+
+HashストレージはBuilderが所有するテーブルをコピーせずに移管します。ArrayストレージはImmutableArrayのBuilderを使い、件数と容量が一致する場合はバッファーを移管し、余剰容量がある場合は有効な要素をコピーします。それ以外のストレージは `Build()` と同様に凍結または再構築してからBuilderを空にします。実装によって費用が異なるため、[移管の計算量](complexity.md#所有権の移管)を確認してください。
+
 外部実装は1つの等価性の単位を実装し、`object.Equals` と `GetHashCode` をオーバーライドして、同じ契約を満たす他実装とも比較できる必要があります。更新時もComparerの参照同一性とスナップショットを保持します。`ValueEquality` の順序付き比較ヘルパーでは、呼び出し側がコレクションの意味の一致を確認します。MultiMapとPriorityQueueは、同じ比較方針の組み込みスナップショットへ比較・ハッシュを委譲できます。マーカーインターフェースだけで、これらの規則が強制されるわけではありません。
+
+## 外部ストレージの所有権を移管する
+
+次のファクトリーメソッドは、標準の可変コレクションを要素・エントリーのコピーなしで、O(1)で取り込みます。
+
+| ファクトリー | 入力型 | 比較方針 |
+|---|---|---|
+| `ValueArray<T>.UnsafeMoveFrom(ref source, comparer)` | `T[]` | 指定した要素Comparer。省略・nullの場合は既定値 |
+| `ValueHashSet<T>.UnsafeMoveFrom(ref source)` | `HashSet<T>` | `source.Comparer`を保持 |
+| `ValueHashDictionary<TKey,TValue>.UnsafeMoveFrom(ref source, valueComparer)` | `Dictionary<TKey,TValue>` | キーは`source.Comparer`を保持。値Comparerは指定値、省略・nullの場合は既定値 |
+
+成功すると入力変数は空のインスタンスへ置き換わります。HashSet／Dictionaryの空インスタンスも元のComparerを保持します。入力がnullの場合は、引数名`source`の`ArgumentNullException`を送出します。移管先は元のテーブル容量も保持し、要素のディープコピーはしません。`List<T>`を直接移管するファクトリーはなく、通常の変換で独立したスナップショットを構築します。
+
+```csharp
+var source = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+{
+    ["A"] = 1
+};
+var snapshot = ValueHashDictionary<string, int>.UnsafeMoveFrom(ref source);
+source.Add("later", 2); // 新しい空の辞書を編集する。snapshotの内容はAのみ。
+```
+
+**移管するストレージを、呼び出し側が独占して所有していることが前提です。** 移管後は、同じストレージを変更できる別の参照・Span・Memoryビューを使用せず、移管した配列をプールに返却しないでください。外部から変更するとスナップショットの不変性が壊れ、キャッシュ済みのハッシュや、他のコレクションのキーとしての利用も不整合になります。`ref`で1変数を空にしても、別の参照が存在しないことは保証されず、C#やVC001もすべての参照を検証しません。この前提を保証できない場合は、コピーするコンストラクターを使用します。ライブラリのBuilderの`MoveToImmutable()`では、この所有権を内部で管理します。

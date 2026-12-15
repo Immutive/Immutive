@@ -114,9 +114,28 @@ Native tree builders share a compatible immutable root when created. Edits can m
 
 Creating a builder from another representation or different comparer may enumerate and rebuild the source. Hash/frozen/ordered builder rows have the same hash-collision qualifications as their constructors. Mutable buffer capacity can outlive removed items. Snapshot `Build()` does not invalidate the builder, and later edits preserve all previous snapshots.
 
+Array list builders use `ImmutableArray<T>.Builder`, reserve a known input count without enumerating to discover it, and copy once from a `ValueArray<T>` source. `Build()` and `ToValueArray()` copy the live elements into an independent array. Array-builder `RemoveAll` compacts the live elements in one pass using `O(n)` time and `O(1)` temporary storage; range and predicate removal clear the vacated reference slots without shrinking capacity. Hash/frozen set builders copy a compatible `ValueHashSet<T>` through the native table-copy path, avoiding per-element insertion when that path applies.
+
 List builder `AddRange`/`InsertRange`, dictionary builder `AddRange`/`SetItems`/`RemoveRange`, and all four mutating set-algebra methods buffer their finite input before editing. This accepts self-input and lazy projections without changing their source mid-enumeration. Each call adds O(m) input-processing time and temporary storage to the storage-specific edit cost. Sorted set intersection/difference can additionally allocate their membership tables or current-element buffers. Immutable bulk operations that use these builders incur the same input-buffer cost.
 
 For `ValueMultiMapBuilder`, let `d` be the edited groups. A build includes inner freezing, roughly `d` outer-tree updates, and outer freezing. Replacing an existing group can also invoke value-set equality when the old and new groups have equal counts. Thus the cost is `O(1 + u + d H(n + d))` **plus those group equality costs**, not simply `O(d)` or the number of added pairs. Empty groups touched by unsuccessful removals can also remain in the edit table until the next build.
+
+## Ownership transfer
+
+`UnsafeMoveFrom(ref source)` on `ValueArray<T>`, `ValueHashSet<T>`, and `ValueHashDictionary<TKey,TValue>` takes **O(1) time and additional storage**. It keeps the existing array/table, allocates a value wrapper and an empty replacement as needed, and assigns the replacement to the source variable. It does not enumerate, hash, compare, compact, or copy the entries. Retained storage is the source's full allocated capacity `c`, which can be much larger than the live count. Enumeration and copying of an adopted sparse hash table can scan slots left by earlier removals, so use the `O(c)` bound instead of assuming `O(n)` from the current count. These factories require [exclusive ownership of the source](api.md#transfer-external-storage).
+
+`MoveToImmutable()` on list/set/dictionary builders returns the selected immutable representation and resets the builder to empty with the same comparison policies:
+
+| Builder storage | Time and additional storage | Returned storage |
+|---|---|---|
+| List `Array`, count equals capacity | `O(1)` transfer and wrapper | Existing exact-size buffer |
+| List `Array`, spare capacity | `O(n)` copy and new array | Exact-size copy; old buffer released by builder |
+| Set / Dictionary `Hash` | `O(1)` transfer, wrapper and empty replacement | Existing table, including spare capacity |
+| Persistent hash / list / sorted tree | `Build()` cost, then `O(1)` root clear | Frozen tree and its shared regions |
+| Dictionary `SortedArray` | `Build()` cost, then `O(1)` tree clear | Newly constructed sorted arrays |
+| Set / Dictionary `Frozen` | `Build()` cost plus clearing the mutable table, up to `O(c)` | Newly constructed frozen storage |
+
+The list array path uses the BCL's `DrainToImmutable()`, so spare capacity causes a documented copy rather than a capacity-mismatch exception. A move does not copy or deep-clone element objects. All previously built snapshots remain valid, and subsequent edits use the reset builder's independent storage. The original construction of an external array/table and the construction of a builder are separate costs; include them when comparing complete construction workflows.
 
 ## Standard interfaces and list fallbacks
 

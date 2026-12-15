@@ -13,7 +13,7 @@ on:
       profile:
         description: Focused workload family
         type: choice
-        options: [core, construction, read, update, equality, first-use, specialized, ordered, competitive-dictionary, competitive-sequence, competitive-set]
+        options: [core, construction, read, update, equality, first-use, specialized, ordered, competitive-dictionary, competitive-sequence, competitive-set, equality-paths, ownership]
         default: core
       job:
         description: ShortRun observation or adaptive default measurement
@@ -71,9 +71,36 @@ jobs:
           }
           competition_changed = competitive_shared.intersection(changed) or any(
               path.startswith("benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Competitive") for path in changed)
-          profiles = [requested] if requested else (
-              ["competitive-dictionary", "competitive-sequence", "competitive-set"] if competition_changed else
-              ["ordered" if ordered_files.intersection(changed) else "core"])
+          families = {
+              "competitive-dictionary": {"ValueDictionary.cs", "ValueHashDictionary.cs"},
+              "competitive-sequence": {"ValueArray.cs", "ValueList.cs"},
+              "competitive-set": {"ValueSet.cs", "ValueHashSet.cs"},
+          }
+          equality_paths = {
+              "src/Immutive.ValueCollections/ValueArray.cs",
+              "src/Immutive.ValueCollections/ValueEquality.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/ArrayEqualityPathBenchmarks.cs",
+          }
+          ownership_paths = {
+              "src/Immutive.ValueCollections/ValueArray.cs",
+              "src/Immutive.ValueCollections/ValueHashSet.cs",
+              "src/Immutive.ValueCollections/ValueHashDictionary.cs",
+              "src/Immutive.ValueCollections/Builders.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipBenchmarks.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipAllocationProbe.cs",
+          }
+          if requested:
+              profiles = [requested]
+          else:
+              profiles = [name for name, sources in families.items() if competition_changed or
+                  "src/Immutive.ValueCollections/ValueEquality.cs" in changed or
+                  any(f"src/Immutive.ValueCollections/{source}" in changed for source in sources)]
+              if not profiles:
+                  profiles = ["ordered" if ordered_files.intersection(changed) else "core"]
+              if equality_paths.intersection(changed):
+                  profiles.append("equality-paths")
+              if ownership_paths.intersection(changed):
+                  profiles.append("ownership")
           with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
               output.write(f"profiles={json.dumps(profiles)}\n")
           print(f"Selected bounded profiles: {profiles}")
@@ -104,7 +131,7 @@ jobs:
       - name: Measure a bounded workload family
         run: python3 benchmarks/run.py measure --profile "$BENCHMARK_PROFILE" --job "$BENCHMARK_JOB"
       - name: Estimate retained snapshot memory in isolated processes
-        if: matrix.profile != 'competitive-sequence' && matrix.profile != 'competitive-set'
+        if: matrix.profile != 'competitive-sequence' && matrix.profile != 'competitive-set' && matrix.profile != 'equality-paths' && matrix.profile != 'ownership'
         run: python3 benchmarks/run.py retained --profile "$BENCHMARK_PROFILE"
       - name: Keep runtime, measurements, and retained-memory samples
         if: always()

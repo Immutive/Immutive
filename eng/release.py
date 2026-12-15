@@ -1,4 +1,4 @@
-"""Prepare verified NuGet assets and publish them from a matching Git tag."""
+"""Prepare verified NuGet assets and publish by version tag or reviewed main request."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from validate import PACKAGE_ID, ROOT, SEMVER, check_repository, inspect_package
 REPOSITORY = "Immutive/ValueCollections"
 MANIFEST_NAME = "release-manifest.json"
 CHECKSUM_NAME = "SHA256SUMS"
+REQUEST_PATH = Path(".github/release-request.json")
 FULL_STEPS = {
     "repository", "harness", "restore", "build", "test", "coverage", "pack",
     "package assets", "Source Link", "package consumer",
@@ -182,6 +183,17 @@ class GitHub:
         require(value["type"] == "commit", "Release tag must point to a commit.")
         return value["sha"]
 
+    def ensure_tag(self, tag: str, commit: str) -> None:
+        references = self.api("GET", f"git/matching-refs/tags/{tag}")
+        require(isinstance(references, list), "Expected a Git tag reference list.")
+        matches = [value for value in references if value.get("ref") == f"refs/tags/{tag}"]
+        require(len(matches) <= 1, "Duplicate Git tag references.")
+        if not matches:
+            # A concurrent creation fails rather than replacing its reference.
+            self.api("POST", "git/refs", {"ref": f"refs/tags/{tag}", "sha": commit})
+        require(self.resolve_tag(tag) == commit,
+                "Existing release tag identifies another commit; it will not be moved.")
+
     def find_release(self, tag: str) -> dict | None:
         # Listing with the write token includes drafts, so interrupted uploads can resume.
         return next((release for release in self.pages("releases") if release["tag_name"] == tag), None)
@@ -267,6 +279,71 @@ def require_publish_context(manifest: dict, environment: dict) -> None:
             "Publishing is allowed only in this repository's matching tag-push workflow.")
 
 
+def require_request_context(commit: str, environment: dict) -> None:
+    validate_commit(commit)
+    require(environment.get("GITHUB_ACTIONS") == "true"
+            and environment.get("GITHUB_REPOSITORY") == REPOSITORY
+            and environment.get("GITHUB_EVENT_NAME") == "push"
+            and environment.get("GITHUB_REF") == "refs/heads/main"
+            and environment.get("GITHUB_SHA") == commit,
+            "Release requests are allowed only for this repository's matching main-push checkout.")
+
+
+def validate_request(path: Path, version: str) -> None:
+    require(path.is_file() and not path.is_symlink(), "A committed regular release-request.json is required.")
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, "Duplicate release request fields.")
+            result[key] = value
+        return result
+
+    request = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    require(isinstance(request, dict) and set(request) == {"schema", "version"}
+            and type(request["schema"]) is int and request["schema"] == 1
+            and isinstance(request["version"], str),
+            "Release request must contain exactly schema 1 and a version string.")
+    validate_tag(f"v{request['version']}", version)
+
+
+def publish_request(client: GitHub, artifacts: Path, environment: dict) -> str:
+    commit = git("rev-parse", "--verify", "HEAD")
+    require_request_context(commit, environment)
+    require(not git("status", "--porcelain"), "Release requests require a clean checkout.")
+    require(git("ls-files", "--error-unmatch", "--", REQUEST_PATH.as_posix()) == REQUEST_PATH.as_posix(),
+            "Release request must belong to the checked-out commit.")
+    version = check_repository()
+    validate_request(ROOT / REQUEST_PATH, version)
+    manifest, _ = read_candidate(artifacts / "release")
+    require(manifest["version"] == version and manifest["commit"] == commit,
+            "Release candidate belongs to another requested version or commit.")
+    package = artifacts / manifest["package_file"]
+    require(inspect_package(package, version) == commit,
+            "Packed repository commit differs from the request checkout.")
+    require(sha256(package) == manifest["package_sha256"],
+            "Release candidate differs from the verified package.")
+    modern = json.loads((artifacts / "verification.json").read_text(encoding="utf-8"))
+    legacy = json.loads((artifacts / "legacy" / "legacy-verification.json").read_text(encoding="utf-8"))
+    validate_evidence(modern, legacy, version, commit, manifest["package_sha256"])
+    tag = manifest["tag"]
+    local_tag = git("tag", "--list", tag)
+    if local_tag:
+        require(git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}") == commit,
+                "Existing local release tag identifies another commit; it will not be moved.")
+    # All request, checkout, package, manifest and verification checks precede writes.
+    client.ensure_tag(tag, commit)
+    if not local_tag:
+        git("tag", tag, commit)
+    require(git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}") == commit,
+            "The local release tag must identify the verified request checkout.")
+    require(client.resolve_tag(tag) == commit, "Remote tag changed before release preparation.")
+    stage_candidate(package, artifacts / "release", version=version, commit=commit, tag=tag,
+                    tag_verified=True, modern=modern, legacy=legacy)
+    verified, paths = read_candidate(artifacts / "release")
+    return publish_candidate(client, verified, paths)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -276,10 +353,14 @@ def main() -> int:
     prepare_parser.add_argument("--require-tag", action="store_true", help="Require that tag at HEAD.")
     publish_parser = commands.add_parser("publish", help="Publish only from a matching GitHub tag-push event.")
     publish_parser.add_argument("--assets", type=Path, default=ROOT / "artifacts" / "release")
+    request_parser = commands.add_parser("request", help="Publish a committed release request from a verified main push.")
+    request_parser.add_argument("--artifacts", type=Path, default=ROOT / "artifacts")
     args = parser.parse_args()
     try:
         if args.command == "prepare":
             prepare(args.artifacts.resolve(), args.tag, args.require_tag)
+        elif args.command == "request":
+            print(f"Requested release verified and published: {publish_request(GitHub(), args.artifacts.resolve(), os.environ)}")
         else:
             manifest, paths = read_candidate(args.assets.resolve())
             require_publish_context(manifest, os.environ)

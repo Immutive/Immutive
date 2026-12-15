@@ -10,12 +10,13 @@ from unittest.mock import patch
 import release
 
 
-class FakeGitHub:
+class FakeGitHub(release.GitHub):
     def __init__(self, manifest, existing=None, assets=None):
         self.manifest = manifest
         self.release = deepcopy(existing)
         self.current_assets = deepcopy(assets or [])
         self.remote_commits = [manifest["commit"]]
+        self.tag_present = True
         self.writes = []
 
     def resolve_tag(self, tag):
@@ -36,6 +37,15 @@ class FakeGitHub:
                                    for index, path in enumerate(paths, 1))
 
     def api(self, method, suffix, data=None):
+        if method == "GET" and suffix == f"git/matching-refs/tags/{self.manifest['tag']}":
+            return [{"ref": f"refs/tags/{self.manifest['tag']}"}] if self.tag_present else []
+        if method == "POST" and suffix == "git/refs":
+            if self.tag_present:
+                raise ValueError("GitHub rejected an existing tag reference.")
+            self.writes.append(("tag", deepcopy(data)))
+            self.tag_present = True
+            self.remote_commits = [data["sha"]]
+            return {"ref": data["ref"], "object": {"type": "commit", "sha": data["sha"]}}
         self.writes.append((method, deepcopy(data)))
         if method == "POST":
             self.release = {**data, "id": 1, "html_url": f"https://github.com/{release.REPOSITORY}/releases/tag/{data['tag_name']}"}
@@ -72,6 +82,49 @@ class ReleaseTests(unittest.TestCase):
             "status": "passed", "version": self.version, "commit": self.commit,
             "package_sha256": release.sha256(self.package),
         }
+
+    def stage_request(self):
+        manifest = self.stage(tag_verified=False)
+        request = self.root / release.REQUEST_PATH
+        request.parent.mkdir(parents=True, exist_ok=True)
+        request.write_text(json.dumps({"schema": 1, "version": self.version}), encoding="utf-8")
+        (self.root / "verification.json").write_text(json.dumps(self.modern), encoding="utf-8")
+        (self.root / "legacy").mkdir(exist_ok=True)
+        (self.root / "legacy" / "legacy-verification.json").write_text(json.dumps(self.legacy), encoding="utf-8")
+        return manifest
+
+    def run_request(self, client, *, environment=None, local_tag=None, dirty=False,
+                    tracked=True, packed_commit=None):
+        environment = environment or {
+            "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": release.REPOSITORY,
+            "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": self.commit,
+        }
+        state = {"tag": local_tag}
+        self.local_tag_writes = []
+
+        def fake_git(*args):
+            if args == ("rev-parse", "--verify", "HEAD"):
+                return self.commit
+            if args == ("status", "--porcelain"):
+                return " M unverified.cs" if dirty else ""
+            if args == ("ls-files", "--error-unmatch", "--", release.REQUEST_PATH.as_posix()):
+                return release.REQUEST_PATH.as_posix() if tracked else ""
+            if args == ("tag", "--list", self.tag):
+                return self.tag if state["tag"] else ""
+            if args == ("tag", self.tag, self.commit):
+                self.assertIsNone(state["tag"])
+                state["tag"] = self.commit
+                self.local_tag_writes.append(args)
+                return ""
+            if args == ("rev-parse", "--verify", f"refs/tags/{self.tag}^{{commit}}"):
+                return state["tag"]
+            raise AssertionError(f"Unexpected fake git command: {args}")
+
+        with patch.object(release, "ROOT", self.root), \
+                patch.object(release, "git", side_effect=fake_git), \
+                patch.object(release, "check_repository", return_value=self.version), \
+                patch.object(release, "inspect_package", return_value=packed_commit or self.commit):
+            return release.publish_request(client, self.root, environment)
 
     def stage(self, tag_verified=True):
         return release.stage_candidate(
@@ -165,6 +218,128 @@ class ReleaseTests(unittest.TestCase):
                            ("GITHUB_REF", "refs/heads/main"), ("GITHUB_REF", "refs/tags/v2.0.0")):
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 release.require_publish_context(manifest, {**valid, key: value})
+
+    def test_requests_require_the_exact_main_push_checkout_context(self):
+        manifest = self.stage_request()
+        valid = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": release.REPOSITORY,
+                 "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": self.commit}
+        release.require_request_context(self.commit, valid)
+        for key, value in (("GITHUB_ACTIONS", "false"), ("GITHUB_REPOSITORY", "someone/fork"),
+                           ("GITHUB_EVENT_NAME", "workflow_dispatch"), ("GITHUB_EVENT_NAME", "pull_request"),
+                           ("GITHUB_REF", "refs/heads/release"), ("GITHUB_REF", f"refs/tags/{self.tag}"),
+                           ("GITHUB_SHA", "b" * 64), ("GITHUB_SHA", None)):
+            with self.subTest(key=key, value=value):
+                client = FakeGitHub(manifest)
+                with self.assertRaisesRegex(ValueError, "main-push"):
+                    self.run_request(client, environment={**valid, key: value})
+                self.assertEqual([], client.writes)
+
+    def test_missing_or_malformed_requests_never_create_a_tag(self):
+        manifest = self.stage_request()
+        path = self.root / release.REQUEST_PATH
+        invalid = [None, "[]", "{}", '{"schema":true,"version":"1.0.0-alpha.1"}',
+                   '{"schema":1.0,"version":"1.0.0-alpha.1"}',
+                   '{"schema":2,"version":"1.0.0-alpha.1"}',
+                   '{"schema":1,"version":"2.0.0"}',
+                   '{"schema":1,"version":"1.0.0-alpha.1","commit":"anything"}',
+                   '{"schema":1,"version":"1.0.0-alpha.1","version":"1.0.0-alpha.1"}',
+                   '{"schema":1,"version":null}', "not json"]
+        for contents in invalid:
+            with self.subTest(contents=contents):
+                if contents is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_text(contents, encoding="utf-8")
+                client = FakeGitHub(manifest)
+                client.tag_present = False
+                with self.assertRaises(ValueError):
+                    self.run_request(client)
+                self.assertEqual([], client.writes)
+
+    def test_untracked_or_dirty_request_checkouts_never_create_a_tag(self):
+        manifest = self.stage_request()
+        for options in ({"dirty": True}, {"tracked": False}, {"packed_commit": "b" * 64}):
+            with self.subTest(options=options):
+                client = FakeGitHub(manifest)
+                client.tag_present = False
+                with self.assertRaises(ValueError):
+                    self.run_request(client, **options)
+                self.assertEqual([], client.writes)
+
+    def test_request_checks_all_verification_evidence_before_creating_a_tag(self):
+        for relative, key, value in (("verification.json", "status", "failed"),
+                                     ("verification.json", "commit", "b" * 64),
+                                     ("verification.json", "working_tree_dirty", True),
+                                     ("verification.json", "package_sha256", "0" * 64),
+                                     ("legacy/legacy-verification.json", "status", "failed"),
+                                     ("legacy/legacy-verification.json", "package_sha256", "0" * 64),
+                                     ("legacy/legacy-verification.json", "version", "2.0.0")):
+            with self.subTest(relative=relative, key=key):
+                manifest = self.stage_request()
+                path = self.root / relative
+                report = json.loads(path.read_text())
+                report[key] = value
+                path.write_text(json.dumps(report), encoding="utf-8")
+                client = FakeGitHub(manifest)
+                client.tag_present = False
+                with self.assertRaises(ValueError):
+                    self.run_request(client)
+                self.assertEqual([], client.writes)
+
+    def test_request_rejects_a_valid_manifest_for_another_commit_before_tag_creation(self):
+        manifest = self.stage_request()
+        other = "b" * 64
+        release.stage_candidate(self.package, self.output, version=self.version, commit=other,
+                                tag=self.tag, tag_verified=False,
+                                modern={**self.modern, "commit": other, "source_link": other},
+                                legacy={**self.legacy, "commit": other})
+        client = FakeGitHub(manifest)
+        client.tag_present = False
+        with self.assertRaisesRegex(ValueError, "another requested"):
+            self.run_request(client)
+        self.assertEqual([], client.writes)
+
+    def test_request_creates_a_real_tag_then_publishes_and_can_resume_without_overwriting(self):
+        manifest = self.stage_request()
+        client = FakeGitHub(manifest)
+        client.tag_present = False
+        self.run_request(client)
+        self.assertEqual(["tag", "POST", "upload", "PATCH"], [write[0] for write in client.writes])
+        self.assertEqual({"ref": f"refs/tags/{self.tag}", "sha": self.commit}, client.writes[0][1])
+        self.assertEqual([("tag", self.tag, self.commit)], self.local_tag_writes)
+        verified, paths = release.read_candidate(self.output)
+        self.assertIs(verified["tag_verified"], True)
+        self.assertEqual(self.commit, verified["commit"])
+        self.assertEqual([], release.compare_assets(client, client.current_assets, paths))
+        client.writes.clear()
+        # Re-running starts with the original untagged preflight artifact again.
+        self.stage_request()
+        self.run_request(client, local_tag=self.commit)
+        self.assertEqual([], client.writes)
+        self.assertEqual([], self.local_tag_writes)
+
+    def test_request_never_moves_a_mismatching_local_or_remote_tag(self):
+        manifest = self.stage_request()
+        for remote in (False, True):
+            with self.subTest(remote=remote):
+                client = FakeGitHub(manifest)
+                if remote:
+                    client.remote_commits = ["b" * 64]
+                else:
+                    client.tag_present = False
+                with self.assertRaisesRegex(ValueError, "will not be moved"):
+                    self.run_request(client, local_tag=None if remote else "b" * 64)
+                self.assertEqual([], client.writes)
+                self.assertEqual([], self.local_tag_writes)
+
+    def test_request_does_not_overwrite_existing_mismatching_release_assets(self):
+        manifest = self.stage_request()
+        verified = {**manifest, "tag_verified": True}
+        client = FakeGitHub(manifest, self.draft(verified))
+        client.current_assets = [{**asset(self.output / self.package.name), "digest": "sha256:" + "0" * 64}]
+        with self.assertRaisesRegex(ValueError, "will not be overwritten"):
+            self.run_request(client, local_tag=self.commit)
+        self.assertEqual([], client.writes)
 
     def test_new_release_uploads_and_verifies_all_assets_before_publishing(self):
         manifest = self.stage()

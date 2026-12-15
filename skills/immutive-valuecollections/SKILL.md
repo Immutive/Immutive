@@ -43,6 +43,10 @@ Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent u
 
 Use `ToBuilder()` or the appropriate `Value...Builder` for repeated edits. Select list/set/dictionary storage with `ValueListStorage`, `ValueSetStorage`, or `ValueDictionaryStorage`. Keep the builder on one thread and call `Build()` at snapshot boundaries. Previously built snapshots remain unchanged.
 
+Use list/set/dictionary builder `MoveToImmutable()` when handing off the current contents and starting the builder empty again. Storage and comparer policies are retained. Hash storage transfers the owned table in O(1); Array storage transfers an exact-size buffer or copies live elements when capacity is larger than count. Other storage uses normal Build costs followed by Clear. Reacquire views/enumerators after moving.
+
+`ValueArray<T>.UnsafeMoveFrom(ref T[])`, `ValueHashSet<T>.UnsafeMoveFrom(ref HashSet<T>)`, and `ValueHashDictionary<TKey,TValue>.UnsafeMoveFrom(ref Dictionary<TKey,TValue>)` adopt external storage without copying and reset the source variable to empty. Choose them only when exclusive ownership is established: no other alias, span, or memory view may modify the transferred storage, and an adopted array must not be returned to a pool. C# and VC001 do not prove this ownership. Normal constructors copy when ownership is uncertain. Hash-set/dictionary transfers retain the source comparer; array element and dictionary value comparers can be supplied explicitly.
+
 Supply finite inputs to builder bulk operations. List range insertion/addition, dictionary bulk updates/removal, and mutating set algebra buffer inputs before editing, so self-input and lazy projections are supported; budget O(m) temporary input storage. Keep callbacks from reentering and mutating the builder.
 
 Do not assume every builder is faster: stack Push/Pop already share nodes, while its builder Build reconstructs the snapshot. Hash/array/frozen Build copies or rebuilds storage. Measure the workload when performance decides the representation.
