@@ -261,6 +261,10 @@ static void CheckSelectionFeedback()
     Check(errors.Select(e => e.FieldId).SequenceEqual([
         "retired-price", "auto:m:Lines/e/m:Price", "auto:m:Lines/e/m:Quantity", "auto:m:Lines/e/m:Price"]));
     Check(errors.All(e => e.SchemaId == "orders" && !string.IsNullOrWhiteSpace(e.Message)));
+    var incomplete = JsonNode.Parse(saved)!;
+    incomplete["selection"]!["selections"]![1] = null;
+    var absent = Throws<StructureSelectionRestoreException>(() => orders.RestoreSelection(incomplete.ToJsonString()));
+    Check(absent.ParamName == "json" && absent.Errors[1] is { SelectionIndex: 1, SchemaId: null, FieldId: null });
     foreach (var broken in new[]
     {
         "{", "{}", "null", """{"selection":{}}""",

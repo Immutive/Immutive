@@ -13,6 +13,33 @@ var after = new Order([new(8, 20), new(7, 50)], 500);
 Assert(chosen.Compare(before, after).Changes.Single().After!.Value is 50, "price by ID");
 var saved = chosen.SaveSelection();
 
+// 照合方法が異なるスキーマで開いた場合、送料に続く 2 番目の指定が不正になる。
+var current = generated;
+var json = saved;
+var problems = new List<string>();
+try
+{
+    current.RestoreSelection(json);
+}
+catch (StructureSelectionRestoreException error)
+{
+    foreach (var item in error.Errors)
+    {
+        var where = item.SelectionIndex is int i ? $"{i + 1} 番目" : "設定全体";
+        problems.Add($"{where} {item.FieldId} {item.Message}");
+    }
+}
+Assert(problems.Count == 1 && problems[0].StartsWith("2 番目 ", StringComparison.Ordinal), "saved row position");
+
+var schema = byId;
+var input = before;
+StructureSelection<Order>[] requests =
+    [lines.ByKey(9).Get(fields.Lines.Price), lines.All().Get(fields.Lines.Id)];
+var selected = schema.Select(requests);
+var results = selected.Read(input).Values.ToLookup(v => v.SelectionIndex!.Value);
+var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
+Assert(columns is [[{ Status: StructureValueStatus.Missing }], [{ Value: 7 }, { Value: 8 }]], "grouped results");
+
 var reflected = StructureSchema.From<Order>("orders");
 Check("generated", generated, fields.Lines.Source, saved);
 Check("reflection", reflected, reflected.GetRepeat<Line>("Lines"), saved);

@@ -123,17 +123,17 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 画面の順でまとめて `Select` に渡し、`SaveSelection()` の結果を一つ保存します。定義全体は `ExportStructure` で保存します。次に開くときは、定義の変更を点検し、選択前のスキーマで `RestoreSelection` を呼びます。
 
 ```csharp
+var problems = new List<string>();
 try
 {
-    var selected = current.RestoreSelection(json);
-    // 定義の変更を確認したうえで selected.Read(order) に進む。
+    current.RestoreSelection(json);
 }
 catch (StructureSelectionRestoreException error)
 {
     foreach (var item in error.Errors)
     {
         var where = item.SelectionIndex is int i ? $"{i + 1} 番目" : "設定全体";
-        Console.WriteLine($"{where} {item.FieldId} {item.Message}");
+        problems.Add($"{where} {item.FieldId} {item.Message}");
     }
 }
 ```
