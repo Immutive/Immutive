@@ -43,6 +43,12 @@ internal static class CollectionKeys
         var upper = new Stock(new(ignoreCase) { ["A"] = 10m }, new(ignoreCase) { "A", "a" });
         var lower = new Stock(new(ignoreCase) { ["a"] = 10m }, new(ignoreCase) { "A" });
         Check(!schema.Compare(upper, lower).Changes.Any());
+        // 集合ではキー自身も値。対応する要素の表記差を変更 1 件として残す。
+        var renamedCode = lower with { Codes = new(ignoreCase) { "a" } };
+        var spelling = schema.Compare(upper, renamedCode).Changes.Single();
+        Check(spelling.Kind == StructureChangeKind.Modified);
+        Check(spelling.Before is { Path: [{ MemberId: "Codes" }, { Key: "A" }], Value: "A" });
+        Check(spelling.After is { Path: [{ MemberId: "Codes" }, { Key: "a" }], Value: "a" });
         var changed = new Stock(new(ignoreCase) { ["a"] = 11m }, new(ignoreCase) { "A" });
         var change = schema.Select(Price("A")).Compare(upper, changed).Changes.Single();
         Check(change.Kind == StructureChangeKind.Modified);
@@ -53,6 +59,9 @@ internal static class CollectionKeys
         var padded = new Stock(new(trim) { [" A "] = 10m }, new(trim) { " A " });
         var lookup = schema.Select(Price("A"), Code("A"));
         Check(lookup.Read(padded).Values.ToArray() is [{ Value: 10m }, { Value: " A " }]);
+        Check(lookup.Compare(upper, renamedCode).Changes.Single().After!.Value is "a");
+        Stock Copy(IEqualityComparer<string> comparer) => new(new(comparer) { [" A "] = 10m }, new(comparer) { " A " });
+        Check(!lookup.Compare(padded, Copy(trim)).Changes.Any());
 
         // 大文字と小文字を区別する場合、コードの変更は削除と追加になる。
         var exact = new Stock(new(StringComparer.Ordinal) { ["A"] = 10m }, new(StringComparer.Ordinal) { "A" });
@@ -62,10 +71,13 @@ internal static class CollectionKeys
         Check(renamed.Count(c => c.Kind == StructureChangeKind.Added) == 2);
 
         // 同じ内容でも照合規則が変われば、コレクション自体に変更がある。
-        var policies = lookup.Compare(exact, upper).Changes.ToArray();
-        Check(policies.Select(c => c.Path.Single().MemberId).Order().SequenceEqual(["Codes", "Prices"]));
-        Check(policies.All(c => c is { Kind: StructureChangeKind.Modified,
-            Before.Kind: StructureNodeKind.Group, After.Kind: StructureNodeKind.Group }));
+        foreach (var comparisonWithNewPolicy in new[] { lookup.Compare(exact, upper), lookup.Compare(padded, Copy(new TrimComparer())) })
+        {
+            var policies = comparisonWithNewPolicy.Changes.ToArray();
+            Check(policies.Select(c => c.Path.Single().MemberId).Order().SequenceEqual(["Codes", "Prices"]));
+            Check(policies.All(c => c is { Kind: StructureChangeKind.Modified,
+                Before.Kind: StructureNodeKind.Group, After.Kind: StructureNodeKind.Group }));
+        }
     }
 
     internal static void CheckSelectedPrice()
