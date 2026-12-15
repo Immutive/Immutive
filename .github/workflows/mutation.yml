@@ -11,6 +11,7 @@ on:
       - 'src/Immutive.ValueCollections/HashCache.cs'
       - 'src/Immutive.ValueCollections/Builders.cs'
       - 'src/Immutive.ValueCollections/SpecializedBuilders.cs'
+      - 'src/Immutive.ValueCollections/ValueSet.cs'
       - 'tests/**'
       - 'Directory.Build.*'
       - 'global.json'
@@ -40,7 +41,7 @@ jobs:
           global-json-file: global.json
       - name: Restore pinned tools
         run: dotnet tool restore
-      - name: Mutate immutable helpers, equality, ordered storage, hash caching, and builders
+      - name: Mutate immutable helpers, equality, ordered storage, hash caching, builders, and persistent sets
         working-directory: tests/Immutive.ValueCollections.Tests
         run: dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
       - name: Summarize measured mutation outcomes

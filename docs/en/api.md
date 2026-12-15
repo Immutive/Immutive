@@ -66,6 +66,10 @@ Builder constructors with optional comparison policies also treat null as omissi
 
 Sorted storage requires a stable total ordering satisfying `Compare(x,y) == 0` exactly when equality says the values/keys are equal. Default string ordering is ordinal. Detected ordering-zero collisions with unequal values throw; comprehensive validation of arbitrary comparer code is not performed. Supply a compatible ordering explicitly when selecting non-default equality.
 
+## Set relations
+
+Set relation methods use the receiver's `ElementComparer` to interpret the input as a set, including equivalent duplicate values. For example, a set containing `0, 1, 2` is a proper superset of the sequence `0, 0, 1`. This contract applies to immutable sets, their standard interface views, and mutable set builders. See [complexity and memory](complexity.md) for the temporary storage used by relation checks.
+
 ## List search and removal
 
 `ValueCollectionExtensions.Contains(list, item)`, the one-argument `list.Contains(item)`, `list.IndexOf(item)`, and `list.Remove(item)` use the stored element comparer when the static type selects the value extensions. Builders use the same policy for `Contains`, `IndexOf`, and `Remove`.

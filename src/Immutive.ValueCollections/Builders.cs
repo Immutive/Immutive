@@ -208,7 +208,14 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
     /// <summary>Tests strict subset membership under this set's equality policy.</summary>
     public bool IsProperSubsetOf(IEnumerable<T> other) => EqualitySet().IsProperSubsetOf(other);
     /// <summary>Tests strict superset membership under this set's equality policy.</summary>
-    public bool IsProperSupersetOf(IEnumerable<T> other) => EqualitySet().IsProperSupersetOf(other);
+    /// <remarks>Equivalent input values count once. PersistentHash storage uses O(r) temporary storage for r distinct input elements consumed.</remarks>
+    public bool IsProperSupersetOf(IEnumerable<T> other)
+    {
+        Guard.NotNull(other, nameof(other));
+        return items is ImmutableHashSet<T>.Builder hash
+            ? hash.IsProperSupersetOf(other.Distinct(ElementComparer))
+            : EqualitySet().IsProperSupersetOf(other);
+    }
     /// <summary>Tests whether every element of this set occurs in the supplied set.</summary>
     public bool IsSubsetOf(IEnumerable<T> other) => EqualitySet().IsSubsetOf(other);
     /// <summary>Tests whether every supplied element occurs in this set.</summary>

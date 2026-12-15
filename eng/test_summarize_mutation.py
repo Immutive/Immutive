@@ -84,9 +84,9 @@ class MutationSummaryTests(unittest.TestCase):
             self.assertEqual(result["counts"][status], 1)
             self.assertTrue(any(finding["status"] == status for finding in result["findings"]))
 
-    def test_production_scope_matches_eight_configured_targets_and_requires_each_file(self):
+    def test_production_scope_matches_nine_configured_targets_and_requires_each_file(self):
         targets = OBSERVED_TARGETS | {"ValueEquality.cs", "OrderedMap.cs", "HashCache.cs",
-                                      "Builders.cs", "SpecializedBuilders.cs"}
+                                      "Builders.cs", "SpecializedBuilders.cs", "ValueSet.cs"}
         self.assertEqual(EXPECTED_FILES, targets)
         config_path = Path(__file__).resolve().parents[1] / "tests/Immutive.ValueCollections.Tests/stryker-config.json"
         config = json.loads(config_path.read_text(encoding="utf-8"))["stryker-config"]
@@ -108,7 +108,7 @@ class MutationSummaryTests(unittest.TestCase):
                     summarize(incomplete)
 
     def test_production_scope_rejects_the_historical_three_target_report(self):
-        with self.assertRaisesRegex(ValueError, "missing configured targets: HashCache.cs, OrderedMap.cs, SpecializedBuilders.cs, ValueEquality.cs"):
+        with self.assertRaisesRegex(ValueError, "missing configured targets: HashCache.cs, OrderedMap.cs, SpecializedBuilders.cs, ValueEquality.cs, ValueSet.cs"):
             summarize(self.report)
 
 

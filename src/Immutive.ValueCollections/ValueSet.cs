@@ -28,7 +28,12 @@ public sealed class ValueSet<T> : IValueSet<T>, IEquatable<ValueSet<T>>
     /// <summary>Tests whether this set is a strict subset of the supplied elements under its equality policy.</summary>
     public bool IsProperSubsetOf(IEnumerable<T> other) => items.IsProperSubsetOf(other);
     /// <summary>Tests whether this set is a strict superset of the supplied elements under its equality policy.</summary>
-    public bool IsProperSupersetOf(IEnumerable<T> other) => items.IsProperSupersetOf(other);
+    /// <remarks>Equivalent input values count once. Streams the input at most once using O(r) temporary storage for r distinct elements consumed.</remarks>
+    public bool IsProperSupersetOf(IEnumerable<T> other)
+    {
+        Guard.NotNull(other, nameof(other));
+        return items.IsProperSupersetOf(other.Distinct(ElementComparer));
+    }
     /// <summary>Tests whether all elements of this set occur in the supplied elements under its equality policy.</summary>
     public bool IsSubsetOf(IEnumerable<T> other) => items.IsSubsetOf(other);
     /// <summary>Tests whether this set contains all supplied elements under its equality policy.</summary>

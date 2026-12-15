@@ -66,6 +66,10 @@ Builderの省略可能なComparer引数も、nullを省略と同じように扱�
 
 Sorted系では安定した全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
 
+## Setの関係判定
+
+集合の関係判定では、呼出し先の`ElementComparer`に従って入力を集合として扱い、等価な重複要素をまとめます。例えば`0, 1, 2`を含む集合は、列`0, 0, 1`の真の上位集合です。この契約はイミュータブル集合、標準インターフェース経由の呼出し、Set Builderに共通です。判定に必要な一時領域は[計算量とメモリ](complexity.md)を参照してください。
+
 ## Listの検索と削除
 
 値コレクションの拡張メソッドが選ばれる静的型では、`list.Contains(item)`、`list.IndexOf(item)`、`list.Remove(item)` は保存された `ElementComparer` を使います。`ValueCollectionExtensions.Contains(list, item)` と明示して呼ぶこともできます。Builderの `Contains`、`IndexOf`、`Remove` も保存されたComparerを使います。

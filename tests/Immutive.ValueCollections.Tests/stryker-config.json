@@ -12,7 +12,8 @@
       "**/OrderedMap.cs",
       "**/HashCache.cs",
       "**/Builders.cs",
-      "**/SpecializedBuilders.cs"
+      "**/SpecializedBuilders.cs",
+      "**/ValueSet.cs"
     ],
     "mutation-level": "Standard",
     "coverage-analysis": "perTest",

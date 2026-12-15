@@ -99,6 +99,7 @@ public interface IValueSet<T> : IValueCollection<T>, IImmutableSet<T>, IEquatabl
     /// <summary>Tests whether this set is a strict subset of the supplied elements.</summary>
     new bool IsProperSubsetOf(IEnumerable<T> other);
     /// <summary>Tests whether this set is a strict superset of the supplied elements.</summary>
+    /// <remarks>Equivalent input values count once under this set's ElementComparer.</remarks>
     new bool IsProperSupersetOf(IEnumerable<T> other);
     /// <summary>Tests whether this set shares any element with the supplied collection.</summary>
     new bool Overlaps(IEnumerable<T> other);

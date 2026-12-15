@@ -90,7 +90,7 @@ On failure, retain FsCheck's seed, shrunk arguments, failing operation, target f
 
 ## Focused mutation checks
 
-Fixed-seed reference models and small exhaustive cases cover the collection contracts. Branching histories recheck retained snapshots and their public views; single-pass inputs, builder self-inputs, independent comparison policies, and concurrent first hashes exercise additional invariants. Use the focused mutation workflow to evaluate whether assertions detect changes in custom list operations, lookup operations, sorting validation, value equality, ordered storage, hash caching, and builders:
+Fixed-seed reference models and small exhaustive cases cover the collection contracts. Branching histories recheck retained snapshots and their public views; single-pass inputs, builder self-inputs, independent comparison policies, and concurrent first hashes exercise additional invariants. Use the focused mutation workflow to evaluate whether assertions detect changes in custom list operations, lookup operations, sorting validation, value equality, ordered storage, hash caching, builders, and persistent sets:
 
 ```bash
 dotnet tool restore
@@ -98,7 +98,7 @@ cd tests/Immutive.ValueCollections.Tests
 dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
 ```
 
-The configuration limits mutation to eight product files, including `Builders.cs` and `SpecializedBuilders.cs`, uses per-test coverage, and runs with two workers. Related pull requests run this workflow, and it can also be started manually. The normal verification command does not run mutation testing. There is no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Hash-algorithm changes can preserve equality laws while changing collision distribution, so do not invent exact hash values as a public contract merely to kill those mutants. Reports stay in local/CI artifacts and are not uploaded to a dashboard.
+The configuration limits mutation to nine product files, including `Builders.cs`, `SpecializedBuilders.cs`, and `ValueSet.cs`, uses per-test coverage, and runs with two workers. Related pull requests run this workflow, and it can also be started manually. The normal verification command does not run mutation testing. There is no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Hash-algorithm changes can preserve equality laws while changing collision distribution, so do not invent exact hash values as a public contract merely to kill those mutants. Reports stay in local/CI artifacts and are not uploaded to a dashboard.
 
 The `break-on-initial-test-failure` option stops mutation testing if any initial test fails.
 
