@@ -36,7 +36,9 @@ The executable example is [examples/QuickStart](https://github.com/Immutive/Valu
 |---|---|---|
 | Indexed ordered values | `IValueList<T>` | `ValueArray<T>`, `ValueList<T>` |
 | Unique unordered values | `IValueSet<T>` | `ValueSet<T>`, `ValueHashSet<T>`, `ValueSortedSet<T>`, `ValueFrozenSet<T>` |
+| Unique values with sorted traversal | `IValueSortedSet<T>` | `ValueSortedSet<T>` |
 | Unordered key/value associations | `IValueDictionary<TKey,TValue>` | `ValueDictionary`, `ValueHashDictionary`, `ValueSortedDictionary`, `ValueSortedArrayDictionary`, `ValueFrozenDictionary` |
+| Key/value associations with sorted key traversal | `IValueSortedDictionary<TKey,TValue>` | `ValueSortedDictionary`, `ValueSortedArrayDictionary` |
 | Insertion order is part of the value | `IValueOrderedDictionary<TKey,TValue>` | `ValueOrderedDictionary<TKey,TValue>` |
 | LIFO / FIFO | `IValueStack<T>` / `IValueQueue<T>` | `ValueStack<T>` / `ValueQueue<T>` |
 | Access at both ends | `IValueDeque<T>` | `ValueDeque<T>` |
@@ -44,6 +46,8 @@ The executable example is [examples/QuickStart](https://github.com/Immutive/Valu
 | Priority ordering with FIFO ties | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
 
 List, set, dictionary, ordered dictionary, stack, and queue interfaces extend their matching `System.Collections.Immutable.IImmutable*` interfaces. Both dictionary domains support `IImmutableDictionary`; ordered dictionary equality also includes position. Value equality additionally includes the semantic domain, contents, and equality comparer identity. Array and tree list storage can compare equal; a list and a queue are different domains.
+
+`IValueSortedSet<T>` extends `IValueSet<T>`, and `IValueSortedDictionary<TKey,TValue>` extends `IValueDictionary<TKey,TValue>`. Their `OrderingComparer` defines ascending traversal, and their updates return the corresponding sorted interface. Sorted and hash storage retain the same unordered value equality. See [sorted contracts](docs/en/api.md#sorted-contracts) for ordering policies and implementation choices.
 
 Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks.
 

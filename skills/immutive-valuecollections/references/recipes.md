@@ -3,6 +3,9 @@
 Use the resolved Immutive.ValueCollections package version and a supported runtime. Examples containing collection expressions require a C# 12-capable compiler. For C# 7.3 consumers, construct lists with `new ValueList<int>(new[] { 1, 2, 3 })` and pass explicitly constructed key/value arrays instead of collection expressions. All examples use the following namespaces:
 
 ```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Immutive.ValueCollections;
 using System.Collections.Immutable;
 ```
@@ -22,6 +25,30 @@ standard = standard.SetItem("next", 140);
 ```
 
 Preserve both key and value comparer objects when converting. Use `after.ToValueFrozenDictionary()` for read-heavy lookup after construction; avoid repeated frozen updates.
+
+## Sorted traversal through an interface
+
+```csharp
+var keyPolicy = StringComparer.OrdinalIgnoreCase;
+var descending = Comparer<string>.Create((left, right) => keyPolicy.Compare(right, left));
+IValueSortedDictionary<string, int> sorted = new ValueSortedArrayDictionary<string, int>(
+    new[] { new KeyValuePair<string, int>("a", 1), new KeyValuePair<string, int>("C", 3) },
+    descending, keyPolicy);
+IValueDictionary<string, int> ordinary = sorted;
+IImmutableDictionary<string, int> standardSorted = sorted;
+IValueSortedDictionary<string, int> updated = sorted.SetItem("b", 2);
+var tree = updated.ToValueSortedDictionary();
+// updated.Keys and tree.Keys are C, b, a; sorted still contains only C and a.
+// ReferenceEquals(tree.OrderingComparer, descending) is true.
+bool sameValue = ordinary.Equals(new ValueHashDictionary<string, int>(sorted, keyPolicy));
+// sameValue is true: sorting does not create a separate equality domain.
+
+IValueSortedSet<int> values = new ValueSortedSet<int>(new[] { 3, 1, 2 });
+IValueSortedSet<int> more = values.Add(0);
+// more enumerates 0, 1, 2, 3 and is also an IValueSet<int> and IImmutableSet<int>.
+```
+
+Require stable, compatible ordering and equality policies. Updates through either base interface still produce sorted snapshots; use the sorted interface to retain that return type statically. Use `ToBuilder()` for repeated updates: sorted sources select `Sorted`, while a built-in `ValueSortedArrayDictionary` selects `SortedArray`.
 
 ## Multimap copy without changing the value type
 

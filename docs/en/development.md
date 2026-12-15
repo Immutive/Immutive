@@ -76,7 +76,7 @@ Each assembly's line and branch coverage ratio must not decrease. Comparison use
 
 ## Focused mutation checks
 
-Fixed-seed reference models and small exhaustive cases cover the collection contracts. Use the optional mutation workflow to evaluate whether those assertions detect changes in the custom list operations, lookup operations, and sorting helpers:
+Fixed-seed reference models and small exhaustive cases cover the collection contracts. Branching histories recheck retained snapshots and their public views; single-pass inputs, builder self-inputs, independent comparison policies, and concurrent first hashes exercise additional invariants. Use the focused mutation workflow to evaluate whether assertions detect changes in custom list operations, lookup operations, sorting validation, value equality, ordered storage, and hash caching:
 
 ```bash
 dotnet tool restore
@@ -84,7 +84,7 @@ cd tests/Immutive.ValueCollections.Tests
 dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
 ```
 
-The configuration limits the changed product files, uses per-test coverage, and runs with two workers. This initial measurement has no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Reports stay in local/CI artifacts and are not uploaded to a dashboard. The normal verification command does not run mutation testing.
+The configuration limits mutation to six product files, uses per-test coverage, and runs with two workers. Related pull requests run this workflow, and it can also be started manually. The normal verification command does not run mutation testing. There is no mutation-score pass threshold. Review survivors and distinguish killed, survived, uncovered, timed-out, and invalid mutants in the reports; do not label every non-survivor as a detected defect. Hash-algorithm changes can preserve equality laws while changing collision distribution, so do not invent exact hash values as a public contract merely to kill those mutants. Reports stay in local/CI artifacts and are not uploaded to a dashboard.
 
 ## Performance measurements
 

@@ -36,7 +36,9 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 |---|---|---|
 | インデックスで参照する順序付きの値 | `IValueList<T>` | `ValueArray<T>`、`ValueList<T>` |
 | 順序に依存しない集合 | `IValueSet<T>` | `ValueSet<T>`、`ValueHashSet<T>`、`ValueSortedSet<T>`、`ValueFrozenSet<T>` |
+| ソート順で列挙する集合 | `IValueSortedSet<T>` | `ValueSortedSet<T>` |
 | 順序に依存しないキーと値の対応 | `IValueDictionary<TKey,TValue>` | `ValueDictionary`、`ValueHashDictionary`、`ValueSortedDictionary`、`ValueSortedArrayDictionary`、`ValueFrozenDictionary` |
+| キーのソート順で列挙する辞書 | `IValueSortedDictionary<TKey,TValue>` | `ValueSortedDictionary`、`ValueSortedArrayDictionary` |
 | 挿入順序も値の一部となる辞書 | `IValueOrderedDictionary<TKey,TValue>` | `ValueOrderedDictionary<TKey,TValue>` |
 | LIFO／FIFO | `IValueStack<T>`／`IValueQueue<T>` | `ValueStack<T>`／`ValueQueue<T>` |
 | 両端への追加・削除 | `IValueDeque<T>` | `ValueDeque<T>` |
@@ -44,6 +46,8 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 | 優先度順、同じ優先度ではFIFO | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
 
 List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェースは、対応する `System.Collections.Immutable.IImmutable*` を継承します。両方の辞書が `IImmutableDictionary` に対応し、順序付き辞書の値等価性には位置も含まれます。値の等価性には、コレクションの意味、内容、等価Comparerの参照同一性が含まれます。同じ内容の配列型Listとツリー型Listは等価になり得ますが、ListとQueueは別の値です。
+
+`IValueSortedSet<T>` は `IValueSet<T>`、`IValueSortedDictionary<TKey,TValue>` は `IValueDictionary<TKey,TValue>` を継承します。`OrderingComparer` に従う昇順で列挙し、更新操作は対応するSortedインターフェースを返します。SortedとHashは、順序に依存しない同じ値等価性を使います。順序の契約と実装の選択は[Sortedの契約](docs/ja/api.md#sortedの契約)を参照してください。
 
 インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合に警告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。
 

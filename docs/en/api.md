@@ -8,12 +8,14 @@
 |---|---|---|
 | `IValueList<T>` | `IImmutableList<T>` | Ordered elements |
 | `IValueSet<T>` | `IImmutableSet<T>`; also `IReadOnlySet<T>` in the .NET 10 asset | Unordered distinct elements |
+| `IValueSortedSet<T>` | Via `IValueSet<T>`: `IImmutableSet<T>` | Same unordered set domain; sorted traversal |
 | `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | Unordered associations |
+| `IValueSortedDictionary<TKey,TValue>` | Via `IValueDictionary<TKey,TValue>`: `IImmutableDictionary<TKey,TValue>` | Same unordered dictionary domain; sorted key traversal |
 | `IValueOrderedDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | Associations in insertion order |
 | `IValueStack<T>` | `IImmutableStack<T>` | Top-to-bottom elements |
 | `IValueQueue<T>` | `IImmutableQueue<T>` | Dequeue-order elements |
 
-Each value contract also exposes its domain-specific `IEquatable<IValue...>` contract. Update members on value interfaces return the value interface; invoking the standard interface returns the standard interface with the same immutable value implementation behind it.
+Each semantic domain exposes its `IEquatable<IValue...>` contract; sorted interfaces inherit the base set or dictionary equality contract. Update members on value interfaces return the value interface; invoking the standard interface returns the standard interface with the same immutable value implementation behind it.
 
 Concrete classes implement the value and standard operations, using explicit interface implementations where return types differ. Use an `IValueList<T>` / `IImmutableList<T>` variable for the complete standard surface; a concrete class need not expose every member as a public instance method. Interfaces contain no default implementations. External implementations must provide every required value and inherited standard member, including comparison policies and bulk operations. See [target-specific compatibility](compatibility.md).
 
@@ -21,12 +23,20 @@ List and unordered-dictionary bulk extensions also support concrete-type calls w
 
 `IValueCollection<T>` is a common collection marker; `IValueSequence<T>` also exposes the element equality policy. Neither defines cross-domain equality. All built-in snapshots are reference types: `default` is null, and `Empty` is a non-null empty value.
 
+## Sorted contracts
+
+Use `IValueSortedSet<T> : IValueSet<T>` when a set must expose sorted traversal, and `IValueSortedDictionary<TKey,TValue> : IValueDictionary<TKey,TValue>` when a dictionary must expose sorted key traversal. `ValueSortedSet` implements the former; `ValueSortedDictionary` and `ValueSortedArrayDictionary` implement the latter. Storage determines [operation costs](complexity.md).
+
+`OrderingComparer` defines ascending enumeration; reversing the comparer produces descending natural order. Dictionary entries, `Keys`, and `Values` follow the same key order. Updates through a sorted interface return that sorted interface and retain ordering and equality comparer instances. Calls through base value or standard immutable interfaces have the corresponding base return type, while the returned object retains the sorted contract.
+
+`IValueSortedList` is not part of the API: the positional `Insert`, `SetItem`, and append operations of `IValueList` do not express insertion constrained by a sorting policy. .NET's [`SortedList<TKey,TValue>`](https://learn.microsoft.com/dotnet/api/system.collections.generic.sortedlist-2) is a dictionary; choose `IValueSortedDictionary` with `ValueSortedArrayDictionary` for compact array-based sorted dictionary storage.
+
 ## Equality and hashing
 
 - Values must belong to the same closed semantic domain. Lists compare across array/tree storage, and sets/maps compare across their storage implementations.
 - Equal values use the identical equality comparer instances (`ReferenceEquals`), including independent key/value comparers for maps. Distinct custom comparer objects are distinct domains even if sample comparisons agree.
 - List, stack, queue, deque, and ordered-map equality includes order. Set and ordinary dictionary equality does not.
-- Sorted set/map ordering changes representation and enumeration order, but not value identity. Priority queue ordering identity participates in equality because it determines observable dequeue behavior.
+- Sorted set/map ordering changes representation and enumeration order, but not value identity. Sorted and hash implementations with equal contents and identical equality comparer instances compare equal and have the same hash code. Priority queue ordering identity participates in equality because it determines observable dequeue behavior.
 - `object.Equals`, typed `Equals`, and `GetHashCode` agree for conforming implementations. Equal contents do not imply equal values across different domains or comparer identities.
 - Collection hash codes are cached and process-local. Do not persist them or use them as cryptographic digests.
 - Elements, keys, and comparers must remain stable for equality and hashing. Snapshot construction does not deep-clone element objects. Comparers must be immutable, thread-safe, satisfy equality/hash laws, and treat null only as equal to null with hash zero.
@@ -36,6 +46,8 @@ Use `Equals` for interface-typed values. Same-concrete-type `==` operators imple
 ## Comparison policies
 
 `ToValue*` conversions preserve comparer instances from supported value sources. Specifying one comparer overrides only that policy; unspecified policies remain inherited. An explicit null for an optional nullable comparer means the same as omitting it. To reset an inherited policy, pass `EqualityComparer<T>.Default` explicitly. Required non-null comparer arguments reject null with `ArgumentNullException` and produce standard compiler warnings when nullable analysis is enabled. Changing equality may collapse entries; conflicting values for the same resulting dictionary key throw.
+
+Sorted conversions inherit `OrderingComparer` from any corresponding `IValueSortedSet<T>` or `IValueSortedDictionary<TKey,TValue>` source, including external implementations, unless a different ordering is supplied.
 
 Constructor defaults are explicit:
 
@@ -50,9 +62,9 @@ Constructor defaults are explicit:
 
 Use conversions when changing a value snapshot's storage and retaining policy. Use constructor comparer arguments when creating a domain deliberately.
 
-Builder constructors with optional comparison policies also treat null as omission. Sequence builders inherit from `IValueSequence<T>`, set builders from `IValueSet<T>`, dictionary builders from `IValueDictionary<TKey,TValue>`, and ordered-dictionary builders from `IValueOrderedDictionary<TKey,TValue>`. Unsupported sources use defaults. Sorted builders inherit compatible built-in source ordering when available. Source-based specialized builders retain their source's policies. Without a source, optional equality policies use defaults.
+Builder constructors with optional comparison policies also treat null as omission. Sequence builders inherit from `IValueSequence<T>`, set builders from `IValueSet<T>`, dictionary builders from `IValueDictionary<TKey,TValue>`, and ordered-dictionary builders from `IValueOrderedDictionary<TKey,TValue>`. Unsupported sources use defaults. Sorted builders also inherit ordering from `IValueSortedSet<T>` or `IValueSortedDictionary<TKey,TValue>` sources. Source-based specialized builders retain their source's policies. Without a source, optional equality policies use defaults.
 
-Sorted storage requires a total ordering satisfying `Compare(x,y) == 0` exactly when equality says the values/keys are equal. Default string ordering is ordinal. Detected ordering-zero collisions with unequal values throw; comprehensive validation of arbitrary comparer code is not performed. Supply a compatible ordering explicitly when selecting non-default equality.
+Sorted storage requires a stable total ordering satisfying `Compare(x,y) == 0` exactly when equality says the values/keys are equal. Default string ordering is ordinal. Detected ordering-zero collisions with unequal values throw; comprehensive validation of arbitrary comparer code is not performed. Supply a compatible ordering explicitly when selecting non-default equality.
 
 ## List search and removal
 
@@ -97,6 +109,8 @@ The ordered dictionary and its builder expose their own struct enumerators. Befo
 ## Builders and external implementations
 
 Nine builders cover lists, sets, dictionaries, ordered dictionaries, stacks, queues, deques, multimaps, and priority queues. List/set/dictionary builders offer storage enums. Every built snapshot remains unchanged after further builder edits; builders themselves require thread confinement. See [Build and memory costs](complexity.md).
+
+`ToBuilder()` selects `Sorted` storage for sorted interface sources, including external implementations. A built-in `ValueSortedArrayDictionary` retains `SortedArray` storage.
 
 | Builder | `Build()` return type |
 |---|---|

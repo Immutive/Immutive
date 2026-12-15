@@ -28,7 +28,9 @@ public sealed class QualitySpecializedContractTests
                 Assert.True(other.Equals(original));
                 Assert.True(object.Equals(original, other));
                 Assert.Equal(original.GetHashCode(), other.GetHashCode());
-                Assert.True(lookup.Contains(other));
+                // Exercise the actual hash lookup, including GetHashCode consistency.
+                var foundInHashSet = lookup.Contains(other);
+                Assert.True(foundInHashSet);
             }
             foreach (var other in differentPolicies)
             {
@@ -36,7 +38,8 @@ public sealed class QualitySpecializedContractTests
                 Assert.False(original.Equals(other));
                 Assert.False(other.Equals(original));
                 Assert.False(object.Equals(original, other));
-                Assert.False(lookup.Contains(other));
+                var foundInHashSet = lookup.Contains(other);
+                Assert.False(foundInHashSet);
             }
         }
     }
@@ -82,7 +85,8 @@ public sealed class QualitySpecializedContractTests
         Assert.True(equal.Equals(original));
         Assert.True(object.Equals(original, equal));
         Assert.Equal(original.GetHashCode(), equal.GetHashCode());
-        Assert.True(new HashSet<IValueMultiMap<string, string>> { original }.Contains(equal));
+        var foundInHashSet = new HashSet<IValueMultiMap<string, string>> { original }.Contains(equal);
+        Assert.True(foundInHashSet);
 
         IValueMultiMap<string, string>[] differentPolicies =
         [
@@ -125,7 +129,8 @@ public sealed class QualitySpecializedContractTests
         Assert.True(equal.Equals(original));
         Assert.True(object.Equals(original, equal));
         Assert.Equal(original.GetHashCode(), equal.GetHashCode());
-        Assert.True(new HashSet<IValuePriorityQueue<string, string>> { original }.Contains(equal));
+        var foundInHashSet = new HashSet<IValuePriorityQueue<string, string>> { original }.Contains(equal);
+        Assert.True(foundInHashSet);
 
         IValuePriorityQueue<string, string>[] differentPolicies =
         [
@@ -260,7 +265,9 @@ public sealed class QualitySpecializedContractTests
             Assert.Same(policy, value.ElementComparer);
         });
         var removed = map.Remove("a", null).Remove("a", "X");
-        Assert.Equal(1, removed.Count);
+        Assert.Single(removed);
+        var remainingKeyCount = removed.Count;
+        Assert.Equal(1, remainingKeyCount);
         Assert.Equal(1, removed.PairCount);
         Assert.False(removed.ContainsKey("A"));
         Assert.True(removed.Contains("b", "Y"));
@@ -332,7 +339,9 @@ public sealed class QualitySpecializedContractTests
         foreach (var empty in new[] { original.Clear(), original.RemoveFirst(), original.RemoveLast() })
         {
             Assert.True(empty.IsEmpty);
-            Assert.Equal(0, empty.Count);
+            Assert.Empty(empty);
+            var emptyCount = empty.Count;
+            Assert.Equal(0, emptyCount);
             Assert.Same(policy, empty.ElementComparer);
             Assert.Throws<InvalidOperationException>(() => empty.PeekFirst());
             Assert.Throws<InvalidOperationException>(() => empty.PeekLast());
@@ -349,7 +358,9 @@ public sealed class QualitySpecializedContractTests
         Assert.Null(presentNull);
         Assert.Empty(remainder);
         Assert.Same(policy, remainder.ElementComparer);
-        Assert.Equal(1, original.Count);
+        Assert.Single(original);
+        var originalCount = original.Count;
+        Assert.Equal(1, originalCount);
     }
 
     [Fact]
@@ -360,7 +371,9 @@ public sealed class QualitySpecializedContractTests
         foreach (var empty in new[] { original.Clear(), original.Dequeue() })
         {
             Assert.True(empty.IsEmpty);
-            Assert.Equal(0, empty.Count);
+            Assert.Empty(empty);
+            var emptyCount = empty.Count;
+            Assert.Equal(0, emptyCount);
             Assert.Same(policy, empty.OrderingComparer);
             Assert.Same(policy, empty.PriorityComparer);
             Assert.Same(policy, empty.ElementComparer);
@@ -376,7 +389,9 @@ public sealed class QualitySpecializedContractTests
         Assert.Equal("A", presentPriority);
         Assert.Empty(rest);
         Assert.Same(policy, rest.PriorityComparer);
-        Assert.Equal(1, original.Count);
+        Assert.Single(original);
+        var originalCount = original.Count;
+        Assert.Equal(1, originalCount);
 
         IValuePriorityQueue<int, int> zero = new ValuePriorityQueue<int, int>([(0, 0)]);
         Assert.True(zero.TryDequeue(out var zeroElement, out var zeroPriority, out var afterZero));

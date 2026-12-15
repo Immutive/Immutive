@@ -8,12 +8,14 @@
 |---|---|---|
 | `IValueList<T>` | `IImmutableList<T>` | 順序付きの要素 |
 | `IValueSet<T>` | `IImmutableSet<T>`。.NET 10のアセットでは`IReadOnlySet<T>`も実装 | 順序に依存しない、重複のない要素 |
+| `IValueSortedSet<T>` | `IValueSet<T>` を介して `IImmutableSet<T>` | Setと同じ等価性。ソート順で列挙 |
 | `IValueDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 順序に依存しないキーと値の対応 |
+| `IValueSortedDictionary<TKey,TValue>` | `IValueDictionary<TKey,TValue>` を介して `IImmutableDictionary<TKey,TValue>` | Dictionaryと同じ等価性。キーのソート順で列挙 |
 | `IValueOrderedDictionary<TKey,TValue>` | `IImmutableDictionary<TKey,TValue>` | 挿入順を含むキーと値の対応 |
 | `IValueStack<T>` | `IImmutableStack<T>` | 先頭から末尾に並ぶスタック要素 |
 | `IValueQueue<T>` | `IImmutableQueue<T>` | 取り出し順のキュー要素 |
 
-各値インターフェースは、それぞれの `IEquatable<IValue...>` も提供します。値インターフェースの更新メソッドは値インターフェースを返します。標準インターフェース経由では標準の型を返しますが、実体は同じ値コレクションです。
+等価性を定義する単位ごとに `IEquatable<IValue...>` を提供し、Sortedインターフェースは基底のSet／Dictionaryの等価性契約を継承します。値インターフェースの更新メソッドは値インターフェースを返します。標準インターフェース経由では標準の型を返しますが、実体は同じ値コレクションです。
 
 値インターフェースと標準インターフェースの操作は具象クラスが実装し、戻り値の型が異なる部分では明示的インターフェース実装を使います。標準操作を一通り使う場合は`IValueList<T>`や`IImmutableList<T>`などの型で保持してください。具象クラスにすべての操作が公開インスタンスメソッドとして存在するとは限りません。インターフェースは既定実装を持たないため、外部実装は比較方針や一括操作を含む値側・標準側の必須メンバーを提供します。[ターゲットごとの互換性](compatibility.md)も参照してください。
 
@@ -21,12 +23,20 @@ Listと順序を持たないDictionaryの一括操作は、具象クラスに対
 
 `IValueCollection<T>` はコレクション共通のマーカーであり、`IValueSequence<T>` はさらに要素の比較方針を公開します。どちらも異なる種類のコレクション同士の等価性を定義しません。組み込みのスナップショットはすべて参照型です。`default` はnull、`Empty` はnullではない空の値です。
 
+## Sortedの契約
+
+ソート順での列挙が必要な集合には `IValueSortedSet<T> : IValueSet<T>`、キーのソート順での列挙が必要な辞書には `IValueSortedDictionary<TKey,TValue> : IValueDictionary<TKey,TValue>` を使います。前者は `ValueSortedSet`、後者は `ValueSortedDictionary` と `ValueSortedArrayDictionary` が実装します。[各操作の計算量](complexity.md)は内部表現によって異なります。
+
+`OrderingComparer` に従う昇順で列挙します。Comparerを逆順にすれば、自然順に対しては降順になります。辞書のペア、`Keys`、`Values` は同じキー順で列挙します。Sortedインターフェース経由の更新は、対応するSortedインターフェースを返し、順序Comparerと等価Comparerのインスタンスを保持します。基底の値インターフェースや標準インターフェース経由では、その基底型を返しますが、結果の実体はSortedの契約を保持します。
+
+`IValueSortedList` は提供しません。`IValueList` の任意位置への `Insert`、`SetItem`、末尾への追加は、ソート順を維持する挿入とは異なる操作契約です。.NETの [`SortedList<TKey,TValue>`](https://learn.microsoft.com/dotnet/api/system.collections.generic.sortedlist-2) は辞書です。配列によるコンパクトなソート済み辞書には、`IValueSortedDictionary` の実装である `ValueSortedArrayDictionary` を選択します。
+
 ## 等価性とハッシュ
 
 - 等価性を比較する対象は、同じ型引数を持つ同じ意味のコレクションです。配列型とツリー型のList、各種のSet、各種のDictionaryは内部表現をまたいで比較できます。
 - 等価な値は、等価Comparerのインスタンスが同一である必要があります。`ReferenceEquals` で判定し、辞書ではキーと値のComparerを個別に比較します。比較規則が同じに見えても、異なるComparerインスタンスは別の等価性の単位です。
 - List、Stack、Queue、Deque、OrderedDictionaryは順序を含めて比較します。Setと通常のDictionaryでは順序を比較しません。
-- Sorted Set／Dictionaryの順序Comparerは、内部表現と列挙順を決めます。等価性には含めません。PriorityQueueでは取り出し動作を決めるため、順序Comparerの参照同一性も等価性に含めます。
+- Sorted Set／Dictionaryの順序Comparerは、内部表現と列挙順を決めます。等価性には含めません。SortedとHashは、内容が等価で等価Comparerのインスタンスが同一なら、値が等価となりハッシュ値も一致します。PriorityQueueでは取り出し動作を決めるため、順序Comparerの参照同一性も等価性に含めます。
 - 契約を満たす実装では `object.Equals`、型付き `Equals`、`GetHashCode` が整合します。
 - ハッシュ値はキャッシュされ、プロセス内で使用する値です。永続化や暗号学的ダイジェストには使用しません。
 - 格納した要素・キー・Comparerの等価性とハッシュ値は安定している必要があります。構築時に要素オブジェクトを深くコピーしません。Comparerはイミュータブルかつスレッドセーフで、等価性とハッシュの規則を満たし、nullはnullとのみ等価、nullのハッシュは0とする必要があります。
@@ -36,6 +46,8 @@ Listと順序を持たないDictionaryの一括操作は、具象クラスに対
 ## Comparerの選択
 
 `ToValue*` は、対応する値コレクションからComparerのインスタンスを引き継ぎます。一部のComparerだけを明示した場合、指定したものだけを変更し、残りは引き継ぎます。省略可能でnull許容のComparer引数では、明示的なnullも省略と同じ意味です。引き継いだ比較規則を既定値へ変更する場合は、`EqualityComparer<T>.Default` を明示します。null不可の必須Comparer引数へnullを渡すと `ArgumentNullException` になり、null許容参照型の解析を有効にしたコードではコンパイラーの警告も出ます。等価性を変えると要素・キーが統合される場合があります。辞書で統合先の値が競合すると例外になります。
+
+Sortedへの変換では、順序Comparerを明示しなければ、対応する `IValueSortedSet<T>`／`IValueSortedDictionary<TKey,TValue>` の `OrderingComparer` を引き継ぎます。外部実装も対象です。
 
 コンストラクターの既定動作は次のとおりです。
 
@@ -50,9 +62,9 @@ Listと順序を持たないDictionaryの一括操作は、具象クラスに対
 
 内部表現を変え、Comparerを保持する用途には変換メソッドを使います。等価性を明示して構築する用途には、コンストラクターのComparer引数を使います。
 
-Builderの省略可能なComparer引数も、nullを省略と同じように扱います。Sequence系Builderは `IValueSequence<T>`、SetのBuilderは `IValueSet<T>`、DictionaryのBuilderは `IValueDictionary<TKey,TValue>`、OrderedDictionaryのBuilderは `IValueOrderedDictionary<TKey,TValue>` から引き継ぎます。対応しない入力では既定値を使います。Sorted系Builderは、対応する組み込み型の入力がある場合に順序Comparerも引き継ぎます。特殊なコレクションのスナップショットを受け取るBuilderは、入力のComparerを保持します。入力を持たないBuilderでは、省略可能な等価Comparerに既定値を使います。
+Builderの省略可能なComparer引数も、nullを省略と同じように扱います。Sequence系Builderは `IValueSequence<T>`、SetのBuilderは `IValueSet<T>`、DictionaryのBuilderは `IValueDictionary<TKey,TValue>`、OrderedDictionaryのBuilderは `IValueOrderedDictionary<TKey,TValue>` から引き継ぎます。対応しない入力では既定値を使います。Sorted系Builderは、`IValueSortedSet<T>`／`IValueSortedDictionary<TKey,TValue>` の入力から順序Comparerも引き継ぎます。特殊なコレクションのスナップショットを受け取るBuilderは、入力のComparerを保持します。入力を持たないBuilderでは、省略可能な等価Comparerに既定値を使います。
 
-Sorted系では全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
+Sorted系では安定した全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
 
 ## Listの検索と削除
 
@@ -97,6 +109,8 @@ Deque、MultiMap、PriorityQueueには対応する.NET標準のイミュータ�
 ## Builderと外部実装
 
 List、Set、Dictionary、OrderedDictionary、Stack、Queue、Deque、MultiMap、PriorityQueueの9種類にBuilderを提供します。List／Set／DictionaryのBuilderはストレージ列挙型で内部表現を選択できます。構築済みスナップショットは、その後のBuilder操作で変化しません。Builder自体は単一スレッド内で使用します。[Buildとメモリの計算量](complexity.md)を参照してください。
+
+Sortedインターフェースの `ToBuilder()` は、外部実装を含めて `Sorted` ストレージを選択します。組み込みの `ValueSortedArrayDictionary` では `SortedArray` を保持します。
 
 | Builder | `Build()` の戻り値の型 |
 |---|---|

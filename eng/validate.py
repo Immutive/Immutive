@@ -242,6 +242,20 @@ var orderedUpdate = ordered.SetItems([new(2, "updated"), new(3, "three")])
 if (orderedUpdate is not IValueOrderedDictionary<int, string> orderedValues ||
     !orderedValues.Keys.SequenceEqual([2, 1, 3, 4]) || ordered[2] != "two")
     throw new InvalidOperationException("Packed ordered dictionary contract failed.");
+IValueSortedDictionary<int, string> sortedMap = [new(2, "two"), new(1, "one")];
+IValueDictionary<int, string> mapContract = sortedMap;
+System.Collections.Immutable.IImmutableDictionary<int, string> standardMap = mapContract;
+if (standardMap.Add(3, "three") is not IValueSortedDictionary<int, string> updatedSortedMap ||
+    !updatedSortedMap.Keys.SequenceEqual([1, 2, 3]) || sortedMap.Count != 2 ||
+    !ReferenceEquals(sortedMap.OrderingComparer, updatedSortedMap.OrderingComparer))
+    throw new InvalidOperationException("Packed sorted dictionary contract failed.");
+IValueSortedSet<int> sortedSet = [3, 1, 2];
+IValueSet<int> setContract = sortedSet;
+System.Collections.Immutable.IImmutableSet<int> standardSet = setContract;
+if (standardSet.Add(4) is not IValueSortedSet<int> updatedSortedSet ||
+    !updatedSortedSet.SequenceEqual([1, 2, 3, 4]) || sortedSet.Count != 3 ||
+    !ReferenceEquals(sortedSet.OrderingComparer, updatedSortedSet.OrderingComparer))
+    throw new InvalidOperationException("Packed sorted set contract failed.");
 ValueDeque<int> deque = new ValueDequeBuilder<int>().Build();
 ValueMultiMap<int, string> map = new ValueMultiMapBuilder<int, string>().Build();
 ValuePriorityQueue<string, int> queue = new ValuePriorityQueueBuilder<string, int>().Build();

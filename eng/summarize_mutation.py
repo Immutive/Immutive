@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "artifacts/mutation"
-EXPECTED_FILES = {"ImmutableListOperations.cs", "ImmutableLookupOperations.cs", "Sorting.cs"}
+EXPECTED_FILES = frozenset({"ImmutableListOperations.cs", "ImmutableLookupOperations.cs", "Sorting.cs",
+                            "ValueEquality.cs", "OrderedMap.cs", "HashCache.cs"})
 STATUSES = {"Killed", "Survived", "NoCoverage", "Timeout", "CompileError", "Ignored", "RuntimeError"}
 OUT_OF_SCOPE_STATUSES = {"Ignored", "CompileError"}
 
@@ -32,7 +33,7 @@ def source_fragment(source: str, location: dict | None) -> str | None:
     return lines[first][start["column"] - 1:] + "".join(lines[first + 1:last]) + lines[last][:end["column"] - 1]
 
 
-def summarize(report: dict) -> dict:
+def summarize(report: dict, *, expected_files: frozenset[str] = EXPECTED_FILES) -> dict:
     counts: Counter[str] = Counter()
     outside_counts: Counter[str] = Counter()
     findings = []
@@ -42,7 +43,7 @@ def summarize(report: dict) -> dict:
     for name, file in report.get("files", {}).items():
         mutants = file.get("mutants", [])
         target = Path(name.replace("\\", "/")).name
-        in_scope = target in EXPECTED_FILES
+        in_scope = target in expected_files
         if in_scope:
             seen_targets.add(target)
         per_file: Counter[str] = Counter()
@@ -67,7 +68,7 @@ def summarize(report: dict) -> dict:
         if mutants or in_scope:
             destination = scoped_files if in_scope else outside_files
             destination[name] = {"counts": outcome_counts(per_file), "total_mutants": per_file.total()}
-    if missing := EXPECTED_FILES - seen_targets:
+    if missing := expected_files - seen_targets:
         raise ValueError(f"Mutation report is missing configured targets: {', '.join(sorted(missing))}.")
     if not counts or not counts["Killed"] + counts["Survived"] + counts["Timeout"]:
         raise ValueError("Mutation run did not execute any testable mutants.")
@@ -99,7 +100,7 @@ def main(argv: list[str] | None = None) -> None:
     lines += [f"| {status} | {count} | {result['out_of_scope']['counts'][status]} | {result['all_generated']['counts'][status]} |"
               for status, count in result["counts"].items()]
     lines += [f"| Total | {result['total_mutants']} | {result['out_of_scope']['total_mutants']} | {result['all_generated']['total_mutants']} |"]
-    lines += ["", "Targets: list ranges, representative lookup, and comparer validation.", "",
+    lines += ["", "Targets: list ranges, representative lookup, comparer validation, value equality, ordered storage, and hash caching.", "",
               "This measures a subset of runtime code. No score threshold is enforced yet.",
               "Survivors and uncovered mutants require review; timeouts and errors are listed separately.",
               "Out-of-scope Ignored and CompileError records are retained as generated metadata, not as tested or detected target mutations.",

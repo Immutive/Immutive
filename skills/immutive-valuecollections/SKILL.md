@@ -11,9 +11,10 @@ Use `Immutive.ValueCollections` as the namespace and package ID. Read the skill 
 
 - Use `IValueList<T>` for indexed, ordered values; choose `ValueArray<T>` for O(1) indexing with copying edits or `ValueList<T>` for O(log n) indexed edits.
 - Use `IValueSet<T>` for unordered unique elements and `IValueDictionary<TKey,TValue>` for unordered key/value associations.
+- Use `IValueSortedSet<T> : IValueSet<T>` or `IValueSortedDictionary<TKey,TValue> : IValueDictionary<TKey,TValue>` when sorted traversal must be part of the interface contract. Retain their unordered equality domain when comparing with hash storage.
 - Choose `ValueSet` / `ValueDictionary` for persistent updates, `ValueHashSet` / `ValueHashDictionary` for hash lookup with copied snapshots, `ValueSortedSet` / `ValueSortedDictionary` for sorted traversal, and `ValueFrozenSet` / `ValueFrozenDictionary` for read-heavy snapshots.
 - Choose `ValueSortedArrayDictionary` for compact sorted storage and binary-search lookup; budget O(n log n) for changed updates in the current implementation.
-- Use `IValueOrderedDictionary` when insertion position is part of equality.
+- Use `IValueOrderedDictionary` when insertion position is part of equality; keep it separate from the unordered `IValueDictionary` domain.
 - Use `IValueStack`, `IValueQueue`, or `IValueDeque` for their distinct access and equality semantics.
 - Use `IValueMultiMap<TKey,TValue>` for a map of sets: Count counts keys, PairCount counts distinct pairs.
 - Use `IValuePriorityQueue<TElement,TPriority>` for minimum-priority removal with FIFO ties and preserved duplicates.
@@ -28,13 +29,15 @@ Require matching semantic domains and the same equality comparer instances. A li
 
 Keep keys, elements, and comparers stable for equality and hashing. Do not persist cached hash codes. Collection immutability does not deep-freeze element objects.
 
-Use `ToValue*` to change storage while retaining comparison policies. Specify only the policies intentionally changed. Constructor defaults differ across families; pass all comparers when deliberately selecting a policy. For sorted storage, require ordering-zero exactly when equality holds. Include priority ordering identity when reasoning about priority queue equality.
+Use `ToValue*` to change storage while retaining comparison policies. Specify only the policies intentionally changed. Constructor defaults differ across families; pass all comparers when deliberately selecting a policy. For sorted storage, require stable total ordering with ordering-zero exactly when equality holds. Read `OrderingComparer` to determine ascending traversal; reverse the comparer for descending natural order. Sorted conversions and builders inherit it from the sorted interfaces, including external implementations. Include priority ordering identity when reasoning about priority queue equality.
 
 Required non-null comparer arguments reject null. Optional nullable comparers select the documented inherited or default policy when omitted or null. Pass `EqualityComparer<T>.Default` explicitly when switching to default equality.
 
 ## Construct and update
 
 Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot.
+
+Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent updates need a sorted return type. Base value and standard immutable interfaces preserve the sorted result at runtime. Use `IValueList` for positional edits; no `IValueSortedList` is provided. For the key/value behavior of .NET `SortedList<TKey,TValue>`, choose `IValueSortedDictionary` with `ValueSortedArrayDictionary`.
 
 Use `ToBuilder()` or the appropriate `Value...Builder` for repeated edits. Select list/set/dictionary storage with `ValueListStorage`, `ValueSetStorage`, or `ValueDictionaryStorage`. Keep the builder on one thread and call `Build()` at snapshot boundaries. Previously built snapshots remain unchanged.
 
@@ -54,7 +57,7 @@ Use `source.ToValueMultiMap()` on an IValueMultiMap to copy it; do not treat gro
 
 Use `TryDequeue(out element, out priority, out remainder)` for priority queues and inspect the Boolean before consuming element or priority. Use two-out TryDequeue for ordinary queues. Empty Try removal returns the original remainder.
 
-Read [recipes](references/recipes.md) for compilable dictionary, multimap, and priority-queue examples.
+Read [recipes](references/recipes.md) for compilable dictionary, sorted-contract, multimap, and priority-queue examples.
 
 ## Verify the consumer
 

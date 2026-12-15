@@ -6,7 +6,10 @@
     "mutate": [
       "**/ImmutableListOperations.cs",
       "**/ImmutableLookupOperations.cs",
-      "**/Sorting.cs"
+      "**/Sorting.cs",
+      "**/ValueEquality.cs",
+      "**/OrderedMap.cs",
+      "**/HashCache.cs"
     ],
     "mutation-level": "Standard",
     "coverage-analysis": "perTest",

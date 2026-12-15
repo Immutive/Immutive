@@ -19,6 +19,8 @@ from validate import ARTIFACTS, PACKAGE_ID, ROOT, check_repository, inspect_pack
 
 MINIMUM_SDK = "8.0.100"
 FRAMEWORK_TEST_PROJECT = ROOT / "tests/Immutive.ValueCollections.Framework.Tests/Immutive.ValueCollections.Framework.Tests.csproj"
+# 18 general checks, 6 sorted-set checks, and 8 checks for each of 2 sorted-dictionary representations.
+EXPECTED_CONTRACT_CHECKS = 40
 
 CONSUMER = r'''using System;
 using System.Collections.Generic;
@@ -53,6 +55,66 @@ internal static class Program
         Check(object.Equals(frozen, hashed) && frozen.GetHashCode() == hashed.GetHashCode());
         string representative;
         Check(((IImmutableSet<string>)frozen).TryGetValue("a", out representative) && representative == "A");
+
+        var descending = Comparer<string>.Create((left, right) => policy.Compare(right, left));
+        IValueSortedSet<string> sortedSet = new ValueSortedSet<string>(new[] { "A", "b" }, descending, policy);
+        IValueSet<string> baseSet = sortedSet;
+        IImmutableSet<string> standardSet = sortedSet;
+        IValueSortedSet<string> updatedSet = sortedSet.Union(new[] { "c", "B" });
+        Check(sortedSet.SequenceEqual(new[] { "b", "A" }));
+        Check(updatedSet.SequenceEqual(new[] { "c", "b", "A" }) &&
+            object.ReferenceEquals(updatedSet.OrderingComparer, descending) &&
+            object.ReferenceEquals(updatedSet.ElementComparer, policy));
+        Check(baseSet.Add("c") is IValueSortedSet<string> baseSetUpdate &&
+            baseSetUpdate.SequenceEqual(new[] { "c", "b", "A" }) &&
+            object.ReferenceEquals(baseSetUpdate.OrderingComparer, descending));
+        Check(standardSet.Except(new[] { "A" }) is IValueSortedSet<string> standardSetUpdate &&
+            standardSetUpdate.SequenceEqual(new[] { "b" }) &&
+            object.ReferenceEquals(standardSetUpdate.OrderingComparer, descending));
+        Check(sortedSet.Equals(hashed) && object.Equals(hashed, sortedSet) && sortedSet.GetHashCode() == hashed.GetHashCode());
+        var sortedSetBuilder = sortedSet.ToBuilder();
+        Check(sortedSetBuilder.Storage == ValueSetStorage.Sorted &&
+            sortedSetBuilder.Build() is IValueSortedSet<string> builtSet &&
+            builtSet.Equals(sortedSet) && object.ReferenceEquals(builtSet.OrderingComparer, descending));
+
+        var pairs = new[] { new KeyValuePair<string, int>("a", 1), new KeyValuePair<string, int>("C", 3) };
+        var valuePolicy = EqualityComparer<int>.Default;
+        IValueDictionary<string, int> hashMap = new ValueHashDictionary<string, int>(pairs, policy, valuePolicy);
+        foreach (IValueSortedDictionary<string, int> sortedMap in new IValueSortedDictionary<string, int>[]
+        {
+            new ValueSortedDictionary<string, int>(pairs, descending, policy, valuePolicy),
+            new ValueSortedArrayDictionary<string, int>(pairs, descending, policy, valuePolicy)
+        })
+        {
+            IValueDictionary<string, int> baseMap = sortedMap;
+            IImmutableDictionary<string, int> standardSortedMap = sortedMap;
+            IValueSortedDictionary<string, int> updatedMap = sortedMap.SetItems(
+                new[] { new KeyValuePair<string, int>("b", 2) });
+            Check(sortedMap.Keys.SequenceEqual(new[] { "C", "a" }) && sortedMap.Values.SequenceEqual(new[] { 3, 1 }));
+            Check(updatedMap.Keys.SequenceEqual(new[] { "C", "b", "a" }) && updatedMap.Values.SequenceEqual(new[] { 3, 2, 1 }));
+            Check(sortedMap.Count == 2 && !sortedMap.ContainsKey("b") &&
+                object.ReferenceEquals(updatedMap.OrderingComparer, descending) &&
+                object.ReferenceEquals(updatedMap.KeyComparer, policy) &&
+                object.ReferenceEquals(updatedMap.ValueComparer, valuePolicy));
+            Check(baseMap.Add("b", 2) is IValueSortedDictionary<string, int> baseMapUpdate &&
+                baseMapUpdate.Keys.SequenceEqual(new[] { "C", "b", "a" }) &&
+                object.ReferenceEquals(baseMapUpdate.OrderingComparer, descending));
+            Check(standardSortedMap.Remove("A") is IValueSortedDictionary<string, int> standardMapUpdate &&
+                standardMapUpdate.Keys.SequenceEqual(new[] { "C" }) &&
+                object.ReferenceEquals(standardMapUpdate.OrderingComparer, descending));
+            Check(sortedMap.Equals(hashMap) && object.Equals(hashMap, sortedMap) && sortedMap.GetHashCode() == hashMap.GetHashCode());
+            var convertedTree = sortedMap.ToValueSortedDictionary();
+            var convertedArray = sortedMap.ToValueSortedArrayDictionary();
+            Check(convertedTree.Keys.SequenceEqual(new[] { "C", "a" }) && convertedArray.Keys.SequenceEqual(new[] { "C", "a" }) &&
+                object.ReferenceEquals(convertedTree.OrderingComparer, descending) &&
+                object.ReferenceEquals(convertedArray.OrderingComparer, descending));
+            var sortedMapBuilder = sortedMap.ToBuilder();
+            var expectedStorage = sortedMap is ValueSortedArrayDictionary<string, int>
+                ? ValueDictionaryStorage.SortedArray : ValueDictionaryStorage.Sorted;
+            Check(sortedMapBuilder.Storage == expectedStorage &&
+                sortedMapBuilder.Build() is IValueSortedDictionary<string, int> builtMap &&
+                builtMap.Equals(sortedMap) && object.ReferenceEquals(builtMap.OrderingComparer, descending));
+        }
 
         var dictionaries = new ValueDictionaryBuilder<string, int>(ValueDictionaryStorage.Frozen, policy);
         dictionaries.Add("A", 1);
@@ -143,6 +205,17 @@ def verify_restored_asset(project: Path, packages: Path, package: Path, version:
     return selected
 
 
+def verify_consumer_output(output: str) -> dict:
+    """Reject incomplete execution as well as the wrong assembly or Windows runtime."""
+    facts = dict(re.findall(r"^([A-Z_]+)=(.+)$", output, flags=re.M))
+    require(facts.get("ASSET") == ".NETStandard,Version=v2.0", "Legacy execution did not load the portable assembly.")
+    require(int(facts.get("CONTRACT_CHECKS", "0")) == EXPECTED_CONTRACT_CHECKS,
+            f"Legacy execution must complete exactly {EXPECTED_CONTRACT_CHECKS} portable package contract checks.")
+    require(int(facts.get("FRAMEWORK_RELEASE", "0")) >= 528040, "A .NET Framework 4.8 or newer Windows runtime is required.")
+    require(bool(facts.get("CLR_VERSION")), "Legacy execution did not report the CLR version.")
+    return facts
+
+
 def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict:
     # This consumer intentionally stays in C# 7.3; the library's build language is independent.
     (work / "global.json").write_text(json.dumps({"sdk": {"version": MINIMUM_SDK, "rollForward": "disable"}}), encoding="utf-8")
@@ -180,10 +253,7 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
     execution = run(str(work / "bin/Release/net48/LegacyConsumer.exe"), capture=True, cwd=work)
     execution.check_returncode()
     print(execution.stdout, end="", flush=True)
-    facts = dict(re.findall(r"^([A-Z_]+)=(.+)$", execution.stdout, flags=re.M))
-    require(facts.get("ASSET") == ".NETStandard,Version=v2.0", "Legacy execution did not load the portable assembly.")
-    require(int(facts.get("CONTRACT_CHECKS", "0")) > 0, "No portable package contracts ran.")
-    require(int(facts.get("FRAMEWORK_RELEASE", "0")) >= 528040, "A .NET Framework 4.8 or newer Windows runtime is required.")
+    facts = verify_consumer_output(execution.stdout)
     program.write_text(
         "using System; using Immutive.ValueCollections;\n"
         "internal static class Program { private static void Main() {\n"

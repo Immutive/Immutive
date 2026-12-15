@@ -6,11 +6,15 @@ on:
       - 'src/Immutive.ValueCollections/ImmutableListOperations.cs'
       - 'src/Immutive.ValueCollections/ImmutableLookupOperations.cs'
       - 'src/Immutive.ValueCollections/Sorting.cs'
+      - 'src/Immutive.ValueCollections/ValueEquality.cs'
+      - 'src/Immutive.ValueCollections/OrderedMap.cs'
+      - 'src/Immutive.ValueCollections/HashCache.cs'
       - 'tests/**'
       - 'Directory.Build.*'
       - 'global.json'
       - '.config/dotnet-tools.json'
       - 'eng/summarize_mutation.py'
+      - 'eng/test_summarize_mutation.py'
       - '.github/workflows/mutation.yml'
   workflow_dispatch:
 
@@ -34,7 +38,7 @@ jobs:
           global-json-file: global.json
       - name: Restore pinned tools
         run: dotnet tool restore
-      - name: Mutate list ranges, representative lookup, and comparer validation
+      - name: Mutate immutable helpers, equality, ordered storage, and hash caching
         working-directory: tests/Immutive.ValueCollections.Tests
         run: dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
       - name: Summarize measured mutation outcomes

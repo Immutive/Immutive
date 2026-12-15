@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from validate_legacy import PACKAGE_ID, verify_restored_asset
+from validate_legacy import EXPECTED_CONTRACT_CHECKS, PACKAGE_ID, verify_consumer_output, verify_restored_asset
 
 
 class RestoredArtifactTests(unittest.TestCase):
@@ -44,6 +44,39 @@ class RestoredArtifactTests(unittest.TestCase):
         self.assets("net10.0")
         with self.assertRaisesRegex(ValueError, "netstandard2.0 compile asset"):
             verify_restored_asset(self.project, self.packages, self.package, self.version)
+
+
+class ConsumerOutputTests(unittest.TestCase):
+    def output(self, **overrides):
+        facts = {
+            "ASSET": ".NETStandard,Version=v2.0",
+            "FRAMEWORK_RELEASE": "528040",
+            "CLR_VERSION": "4.0.30319.42000",
+            "CONTRACT_CHECKS": str(EXPECTED_CONTRACT_CHECKS),
+        }
+        facts.update(overrides)
+        return "\n".join(f"{key}={value}" for key, value in facts.items() if value is not None) + "\n"
+
+    def test_complete_portable_contract_run_is_accepted(self):
+        facts = verify_consumer_output(self.output())
+        self.assertEqual(int(facts["CONTRACT_CHECKS"]), EXPECTED_CONTRACT_CHECKS)
+
+    def test_incomplete_or_unexpected_contract_counts_are_rejected(self):
+        for count in (None, "0", "18", str(EXPECTED_CONTRACT_CHECKS - 1), str(EXPECTED_CONTRACT_CHECKS + 1)):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "exactly .* contract checks"):
+                verify_consumer_output(self.output(CONTRACT_CHECKS=count))
+
+    def test_unintended_asset_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "portable assembly"):
+            verify_consumer_output(self.output(ASSET=".NETCoreApp,Version=v10.0"))
+
+    def test_framework_older_than_48_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "4.8 or newer"):
+            verify_consumer_output(self.output(FRAMEWORK_RELEASE="461814"))
+
+    def test_missing_runtime_report_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "CLR version"):
+            verify_consumer_output(self.output(CLR_VERSION=None))
 
 
 if __name__ == "__main__":
