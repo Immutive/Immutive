@@ -64,10 +64,20 @@ internal sealed class FieldSchema<TSource>
         return new(this, index, revised);
     }
 
-    private FieldSchema(FieldSchema<TSource> original, int index, GeneratedMember<TSource> replacement)
+    internal FieldSchema<TSource> Without(string id) => new(this, MemberIndex(id), null);
+
+    private FieldSchema(FieldSchema<TSource> original, int index, GeneratedMember<TSource>? replacement)
     {
-        members = (GeneratedMember<TSource>[])original.members.Clone();
-        members[index] = replacement;
+        if (replacement is null)
+        {
+            var source = original.members.AsSpan();
+            members = [.. source[..index], .. source[(index + 1)..]];
+        }
+        else
+        {
+            members = (GeneratedMember<TSource>[])original.members.Clone();
+            members[index] = replacement;
+        }
         selfEdges = original.selfEdges;
         Definition = BindDefinition(original.Definition.InlineDefinition);
     }

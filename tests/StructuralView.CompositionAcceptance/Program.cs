@@ -3,6 +3,37 @@ using Immutive.StructuralView;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("単一値の除外は定義と規則を取り除き、元の選択は維持", () =>
+    {
+        foreach (var source in new[]
+        {
+            StructureSchema.From<Item>("item"),
+            StructureSchema.Define<Item>("item", b =>
+            {
+                b.Scalar("Price", p => p.Price);
+                b.Scalar("Factor", p => p.Factor);
+            })
+        })
+        {
+            var price = source.Field<double>("Price");
+            var factor = source.Field<double>("Factor");
+            var original = source.WithFormat(factor, (_, _) => throw new Exception("removed formatter"))
+                .WithContract(factor, new(unitId: "factor"));
+            var saved = original.Select(factor).SaveSelection();
+            var reduced = original.Without(factor);
+            var input = new Item(1, 20, 3);
+            Values(original.RestoreSelection(saved).Read(input), 3d);
+            Values(reduced.RestoreSelection(original.Select(price).SaveSelection()).Read(input), 20d);
+            _ = reduced.Read(input).RenderMarkdown();
+            Equal(1, original.GetFields().Count(f => f.MemberId == "Factor"));
+            Equal(0, reduced.GetFields().Count(f => f.MemberId == "Factor"));
+            Throws<ArgumentException>(() => reduced.Select(factor));
+            Throws<ArgumentException>(() => reduced.RestoreSelection(saved));
+            Throws<ArgumentException>(() => reduced.Extend(b => b.Scalar("Factor", _ => 42d)));
+            Throws<ArgumentException>(() => reduced.Extend("new", b => b.Scalar("Factor", _ => 42d)));
+            Throws<InvalidOperationException>(() => original.Select(price).Without(factor));
+        }
+    }),
     ("ルートへの追加は定義関数を一回だけ呼び、元のスキーマを保持", () =>
     {
         var original = StructureSchema.Define<Item>("root", b => b.Scalar("Price", p => p.Price));
