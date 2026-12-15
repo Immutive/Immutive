@@ -14,6 +14,30 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build 
 
 標準出力を保存すると、`#` で始まる環境や判定の行を除いて TSV として読めます。実行時間を追うときは、同じランナーでほかの負荷を避けて複数回実行し、SDK、ランタイム、CPU、GC 設定も記録してください。
 
+## 1 万行の配列を走査する費用
+
+[明細を位置で照合する例](StructuralView.Benchmarks/ArrayVisitors.cs) では、同じ配列に手書きの定義（`defined`）と生成した定義（`generated`）を適用します。行番号を 0 から始まる i とし、各明細は ID が i、単価が i + 0.5、重量が 2 × i です。変更時は単価だけを 1 増やします。比較用の明細と配列は同値の場合も左右で別々に作ります。
+
+```sh
+dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
+dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net10.0/StructuralView.Benchmarks.dll --array
+dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror -p:BenchmarkFramework=net11.0
+dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.Benchmarks.dll --array
+```
+
+| 操作 | 検査する結果 |
+|---|---|
+| `array/values` | 30,000 値の合計 199,985,000 |
+| `array/values-first` | 先頭の ID 0 を受け取って停止 |
+| `array/changes` | 行番号が 10 の倍数の 1,000 件が変更、差の合計 1,000 |
+| `array/equal` | 同値の全行を調べて差分 0 件 |
+| `array/changes-first` | `array/changes` の最初の変更で停止、差は 1 |
+| `array/changes-last` | 末尾だけを変更し、最初の変更で停止、差は 1 |
+
+構造体の Visitor を `ref` で渡し、件数、合計、完了と停止を検査します。`array/startup` は別プロセスで定義の初回取得から `array/changes` の完了までを 3 回測ります。入力の作成は計測外です。ほかの行は定義を再利用し、予熱後に順番を入れ替えて 7 組測ります。配列の走査では 1 標本が約 20 ms 以上になるまで反復数を増やします（最大 16,384 回）。
+
+`time_ratio` と `alloc_ratio` の基準はその回の `defined` です。別コミットと比べるときは同じ環境で `generated` の中央値（µs）、割り当て量（B/回）、`OrderBatch` の生成ソース量を比較してください。この計測は `--verify` の対象外です。
+
 ## 保存した画面を開く費用
 
 300 件の注文明細から 1・16・128 件の単価をキーで選びます。保存した順に単価を読み直せることを確認してから、[各操作を計測します](StructuralView.Benchmarks/Restore.cs)。

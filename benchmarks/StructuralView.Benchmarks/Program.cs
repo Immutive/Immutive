@@ -7,14 +7,19 @@ using Immutive.StructuralView;
 const int Size = 512;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+if (args is ["--startup", "array-generated" or "array-defined"])
+{
+    ArrayVisitors.Child(args[1] == "array-generated");
+    return 0;
+}
 var standard = new Input(Size, Pattern.Sparse, keyed: true);
 if (args is ["--startup", "generated" or "reflection"])
 {
     Startup.Child(args[1] == "generated", standard);
     return 0;
 }
-if (args is not ([] or ["--verify"] or ["--display"] or ["--restore"]))
-    throw new ArgumentException("引数は --verify、--display または --restore を指定できます。");
+if (args is not ([] or ["--verify"] or ["--display"] or ["--restore"] or ["--array"]))
+    throw new ArgumentException("引数は --verify、--display、--restore または --array を指定できます。");
 
 var run = new Measurements(args is ["--verify"]);
 var sdk = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "SDK");
@@ -26,9 +31,16 @@ if (args is ["--restore"])
     Restore.Measure();
     return 0;
 }
-Console.WriteLine($"# N={Size}, ウォームアップ 3 回と反復数調整、7 標本" +
-    (args is ["--display"] ? "、表示済みの比較を使用" : "、初回は別プロセスで 3 標本"));
+if (args is not ["--array"])
+    Console.WriteLine($"# N={Size}, ウォームアップ 3 回と反復数調整、7 標本" +
+        (args is ["--display"] ? "、表示済みの比較を使用" : "、初回は別プロセスで 3 標本"));
 Console.WriteLine("case\tmethod\titerations\tmedian_us\tmin_us\tmax_us\ttime_ratio\tB/op\talloc_ratio\tlive_B\tkeys\tprices\tquantities\tequals");
+
+if (args is ["--array"])
+{
+    ArrayVisitors.Measure(run);
+    return run.Finish();
+}
 
 if (args is ["--display"])
 {

@@ -19,7 +19,7 @@ internal static class Startup
         Console.WriteLine($"{ticks} {bytes}");
     }
 
-    private static Sample Cold(string method)
+    internal static Sample Cold(string method)
     {
         var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true };
         if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))

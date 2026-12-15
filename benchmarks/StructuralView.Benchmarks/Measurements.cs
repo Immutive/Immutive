@@ -35,11 +35,11 @@ internal sealed class Measurements(bool verify)
             (GC.GetAllocatedBytesForCurrentThread() - allocated) / iterations);
     }
 
-    private static int Warmup(Func<int> operation)
+    private static int Warmup(Func<int> operation, int targetMicroseconds = 2_000)
     {
         for (int i = 0; i < 3; i++) operation();
         int n = 1;
-        while (n < 16384 && Run(operation, n).Microseconds * n < 2000) n *= 2;
+        while (n < 16384 && Run(operation, n).Microseconds * n < targetMicroseconds) n *= 2;
         return n;
     }
 
@@ -55,7 +55,7 @@ internal sealed class Measurements(bool verify)
 
     internal void Pair(string scenario, string baseline, Func<int> first, long firstBudget,
         string candidate, Func<int> second, long secondBudget, double ratioLimit,
-        Counters? calls = null, long? retained = null)
+        Counters? calls = null, long? retained = null, int targetMicroseconds = 2_000)
     {
         string Observe(Func<int> operation, out int result)
         {
@@ -67,8 +67,8 @@ internal sealed class Measurements(bool verify)
         string countsA = Observe(first, out int a);
         string countsB = Observe(second, out int b);
         if (a != b) throw new InvalidOperationException($"{scenario} の {baseline} と {candidate} の結果が異なります。");
-        int n = Warmup(first);
-        int m = Warmup(second);
+        int n = Warmup(first, targetMicroseconds);
+        int m = Warmup(second, targetMicroseconds);
         var left = new Sample[Rounds];
         var right = new Sample[Rounds];
         int SamplePairs(bool reverse)
