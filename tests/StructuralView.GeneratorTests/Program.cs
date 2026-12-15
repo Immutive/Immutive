@@ -1040,6 +1040,10 @@ DiagnosticCase("辞書内の直接のコレクションをオブジェクトに�
 using System.Collections.Generic;
 [GenerateStructureSchema("x")] public record Model(Dictionary<int, List<int>> Items);
 """);
+DiagnosticCase("辞書内の名前付きタプルを実フィールドと別名に二重展開しない", "SVGEN002", """
+using System.Collections.Generic;
+[GenerateStructureSchema("x")] public record Model(Dictionary<int, (string Name, decimal Price)> Products);
+""");
 DiagnosticCase("再帰する辞書を生成しない", "SVGEN002", """
 using System.Collections.Generic;
 [GenerateStructureSchema("x")] public record Model([property: StructureSchemaKey] int Id, Dictionary<int, Model> Items);

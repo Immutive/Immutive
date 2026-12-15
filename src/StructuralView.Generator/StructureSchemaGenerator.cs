@@ -247,6 +247,11 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                 }
                 else if (item is { } element)
                 {
+                    if (isMap && element is INamedTypeSymbol { IsTupleType: true })
+                    {
+                        Error(Unsupported, symbol, "辞書の値にタプルを直接指定できません。項目名を持つレコードなどを使用してください。");
+                        continue;
+                    }
                     if (element is not INamedTypeSymbol elementType ||
                         element.NullableAnnotation == NullableAnnotation.Annotated ||
                         isMap && (IsNullable(element) || IsCollection(elementType) || element.SpecialType == SpecialType.System_Object))
