@@ -17,11 +17,11 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor Rule = new(
         DiagnosticId,
         "Reference equality on a value collection",
-        "Operator '{0}' uses reference equality for a value collection; use object.Equals for value equality or ReferenceEquals for intentional identity comparison",
+        "Operator '{0}' uses reference equality for a value collection; use object.Equals for value equality or explicitly compare collection identities with ReferenceEquals",
         "Immutive.ValueCollections",
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "Immutive.ValueCollections implements content equality, but built-in reference equality does not call Equals. Null comparisons and user-defined operators are not reported.");
+        description: "Immutive.ValueCollections implements content equality, but built-in reference equality, including tuple element comparisons, does not call Equals. Null comparisons and user-defined operators are not reported.");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 
@@ -34,7 +34,21 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             var marker = start.Compilation.GetTypeByMetadataName("Immutive.ValueCollections.IValueCollection`1");
             if (marker is null) return;
             start.RegisterOperationAction(c => Analyze(c, marker), OperationKind.Binary);
+            start.RegisterOperationAction(c => AnalyzeTuple(c, marker), OperationKind.TupleBinary);
         });
+    }
+
+    private static void AnalyzeTuple(OperationAnalysisContext context, INamedTypeSymbol marker)
+    {
+        var tuple = (ITupleBinaryOperation)context.Operation;
+        if (tuple.OperatorKind is not (BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
+            || tuple.Type?.SpecialType != SpecialType.System_Boolean)
+            return;
+
+        if (TupleComparisonAnalysis.UsesReferenceEquality(tuple, marker, context.CancellationToken)
+            && tuple.Syntax is BinaryExpressionSyntax syntax)
+            context.ReportDiagnostic(Diagnostic.Create(Rule, syntax.OperatorToken.GetLocation(),
+                syntax.OperatorToken.Text));
     }
 
     private static void Analyze(OperationAnalysisContext context, INamedTypeSymbol marker)
@@ -79,31 +93,35 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
     internal static bool IsCollectionType(ITypeSymbol? type, INamedTypeSymbol marker)
     {
         if (type is null || type.TypeKind == TypeKind.Error) return false;
-        if (IsNullable(type))
-            return IsCollectionType(((INamedTypeSymbol)type).TypeArguments[0], marker);
+        if (IsDirectCollectionType(type, marker)) return true;
+        if (type is not ITypeParameterSymbol && !IsNullable(type)) return false;
+
+        // Nullable types and generic constraints share one traversal so that
+        // incomplete editor source cannot create a recursive constraint cycle.
+        var pending = new Stack<ITypeSymbol>();
+        var seen = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+        pending.Push(type);
+        while (pending.Count != 0)
+        {
+            var current = pending.Pop();
+            if (!seen.Add(current) || current.TypeKind == TypeKind.Error) continue;
+            if (IsDirectCollectionType(current, marker)) return true;
+            if (IsNullable(current))
+                pending.Push(((INamedTypeSymbol)current).TypeArguments[0]);
+            if (current is ITypeParameterSymbol parameter)
+            {
+                foreach (var constraint in parameter.ConstraintTypes)
+                    pending.Push(constraint);
+            }
+        }
+        return false;
+    }
+
+    private static bool IsDirectCollectionType(ITypeSymbol type, INamedTypeSymbol marker)
+    {
         if (SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, marker)) return true;
         foreach (var iface in type.AllInterfaces)
             if (SymbolEqualityComparer.Default.Equals(iface.OriginalDefinition, marker)) return true;
-        if (type is ITypeParameterSymbol parameter)
-        {
-            // Type parameters can be exposed through constraint chains.
-            // Guard against cycles in incomplete or erroneous source.
-            var pending = new Stack<ITypeParameterSymbol>();
-            var seen = new HashSet<ITypeParameterSymbol>(SymbolEqualityComparer.Default);
-            pending.Push(parameter);
-            while (pending.Count != 0)
-            {
-                var current = pending.Pop();
-                if (!seen.Add(current)) continue;
-                foreach (var constraint in current.ConstraintTypes)
-                {
-                    if (constraint is ITypeParameterSymbol nested)
-                        pending.Push(nested);
-                    else if (IsCollectionType(constraint, marker))
-                        return true;
-                }
-            }
-        }
         return false;
     }
 

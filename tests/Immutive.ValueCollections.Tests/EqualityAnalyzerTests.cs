@@ -262,6 +262,11 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static class C { static bool M(IValueList<int> a) => a == ; }")]
     [InlineData("static class C { static bool M(IValueList<int> a, Missing b) => a == b; }")]
     [InlineData("static class C { static bool M<T, U>(T a, T b) where T : class, U where U : Missing => a == b; }")]
+    [InlineData("static class C { static bool M<T>(T a, T b) where T : struct, Nullable<T> => (object)a == (object)b; }")]
+    [InlineData("static class C { static bool M<T, U>(T a, T b) where T : struct, U where U : struct, Nullable<T> => (object)a != (object)b; }")]
+    [InlineData("static class C { static bool M(IValueList<int> a) => (a, 1) == (, 1); }")]
+    [InlineData("static class C { static bool M(IValueList<int> a) => (a, 1) == ; }")]
+    [InlineData("static class C { static bool M((IValueList<int>, int) a, (Missing, int) b) => a == b; }")]
     public async Task Ordinary_incomplete_editor_sources_do_not_crash_analysis(string source)
     {
         var diagnostics = await Analyze(source, allowCompilerErrors: true);

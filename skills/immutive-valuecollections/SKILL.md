@@ -25,6 +25,8 @@ Consult the version-matched package's `docs/en/complexity.md` for detailed opera
 
 Compare interface-typed values with `Equals` or `object.Equals`. Use `ReferenceEquals` only for intentional identity checks. Resolve VC001 instead of suppressing it.
 
+For tuples containing interface-typed collections, use `object.Equals(leftTuple, rightTuple)`. Tuple `==` and `!=` select an operator per element and can compare a collection by reference. VC001 checks these elements and statically visible boxing conversions; for intentional identity checks, compare the collection elements explicitly.
+
 Require matching semantic domains and the same equality comparer instances. A list and a queue remain different values even when their enumerations match. Reuse custom comparer instances; do not infer equivalence from a few sample inputs.
 
 Keep keys, elements, and comparers stable for equality and hashing. Do not persist cached hash codes. Collection immutability does not deep-freeze element objects.

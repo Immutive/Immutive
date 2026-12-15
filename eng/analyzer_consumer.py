@@ -28,6 +28,17 @@ internal static class AnalyzerValidCases
     internal static bool NullComparison(IValueList<int> value) => value == null;
     internal static bool ConcreteOperator(ValueArray<int> left, ValueArray<int> right) => left == right;
     internal static bool OrdinaryBoxing(int left, int right) => (object)left == (object)right;
+    internal static bool TupleValueEquality((IValueList<int> Values, int Id) left,
+                                           (IValueList<int> Values, int Id) right)
+        => object.Equals(left, right);
+    internal static bool TupleConcreteOperator((ValueArray<int> Values, int Id) left,
+                                              (ValueArray<int> Values, int Id) right)
+        => left == right;
+    // C# 7.3 cannot annotate object?; boxing default(Nullable<T>) intentionally yields null.
+#pragma warning disable CS8600
+    internal static bool NullableNullComparison(ExternalNumberCollection? value)
+        => (object)value == (object)default(ExternalNumberCollection?);
+#pragma warning restore CS8600
 }
 """
 
@@ -43,6 +54,23 @@ internal static class InterfaceComparison
     internal static bool Compare(ExternalNumberCollection left, ExternalNumberCollection right)
         => (object)left == (object)right;
 }
+""",
+    "TupleComparison.cs": """using Immutive.ValueCollections;
+internal static class TupleComparison
+{
+    internal static bool Compare((IValueList<int> Values, int Id) left,
+                                 (IValueList<int> Values, int Id) right)
+        => left == right;
+}
+""",
+    "NullableBoxingComparison.cs": """// C# 7.3-compatible boxing syntax; either boxed operand may be null.
+#pragma warning disable CS8600
+internal static class NullableBoxingComparison
+{
+    internal static bool Compare(ExternalNumberCollection? left, ExternalNumberCollection? right)
+        => (object)left == (object)right;
+}
+#pragma warning restore CS8600
 """,
 }
 
