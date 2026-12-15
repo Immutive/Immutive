@@ -71,8 +71,10 @@ public sealed class BuilderMutationContractTests
             default: throw new ArgumentOutOfRangeException(nameof(operation));
         }
         Assert.Equal(new[] { "A" }, builder);
-        Assert.False(builder.Contains("a"));
-        Assert.True(builder.Contains("A"));
+        bool containsDifferentValue = builder.Contains("a");
+        bool containsOriginalValue = builder.Contains("A");
+        Assert.False(containsDifferentValue);
+        Assert.True(containsOriginalValue);
         Assert.Equal(new[] { "A" }, snapshot);
     }
 
