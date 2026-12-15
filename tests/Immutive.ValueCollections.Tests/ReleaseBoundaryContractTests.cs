@@ -385,7 +385,7 @@ public sealed class ReleaseBoundaryContractTests
         string[] input = ["b", "A", "a"];
         var defaultPolicy = input.ToValueSortedSet();
         var explicitOrdering = input.ToValueSortedSet(StringComparer.Ordinal);
-        Assert.Equal(input.OrderBy(item => item, Comparer<string>.Default), defaultPolicy);
+        Assert.Equal(new[] { "A", "a", "b" }, defaultPolicy.ToArray());
         Assert.Same(EqualityComparer<string>.Default, defaultPolicy.ElementComparer);
         Assert.True(defaultPolicy.Equals(explicitOrdering));
         Assert.Equal(defaultPolicy.GetHashCode(), explicitOrdering.GetHashCode());
