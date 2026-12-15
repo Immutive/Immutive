@@ -36,8 +36,8 @@ public sealed class EqualityOptimizationTests
         }
         if (count > 1)
         {
-            Assert.False(array.Equals(new ValueArray<int>(values.Reverse())));
-            Assert.False(list.Equals(new ValueList<int>(values.Reverse())));
+            Assert.False(array.Equals(new ValueArray<int>(Enumerable.Reverse(values))));
+            Assert.False(list.Equals(new ValueList<int>(Enumerable.Reverse(values))));
         }
     }
 
