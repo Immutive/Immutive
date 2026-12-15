@@ -20,6 +20,7 @@ var cases = new (string Name, Action Run)[]
     ("配置: 再帰定義への一括追加を元の定義と分離", RecursiveAdditions),
     ("選択: 取得例外と値をツリー・再列挙で共有", SelectedFailure),
     ("選択: 片側一致の条件と独自キー比較を保持", FilterAndKeys),
+    ("選択: 複数のキーと位置の重複を保存順に検出", BatchOverlaps),
     ("所有者: 選択の出所を共有定義から分離", OriginOwnership),
     ("構造保存: 再帰と配置を有限に保存し互換性を比較", StructureRoundTrip),
     ("小さいMap: キーだけ選び値のGetterを読まない", MapKeysOnly),
@@ -334,6 +335,42 @@ static void FilterAndKeys()
     Check.True(changes[0] is Change.Modified, "一方の条件一致でも左右の対応を保持");
     var saved = catalog.Prepare(new FieldSelection(value, ElementSelector.ByKey(scope, "A"))).Export();
     Check.Equal(7, (int)((FieldValue.Present)catalog.Restore(saved).Read(new([new("a", 7)])).Single()).Scalar.Value!);
+}
+
+static void BatchOverlaps()
+{
+    var catalog = BatchSchema().CreateFieldCatalog(new("batch"));
+    var scope = Ref("batch", "auto:m:Rows");
+    var value = Ref("batch", "auto:m:Rows/e/m:Value");
+    FieldSelection Key(string id) => new(value, ElementSelector.ByKey(scope, id));
+    var requests = Enumerable.Range(0, 128).Select(i => Key("K" + i)).ToArray();
+    var saved = catalog.Prepare(requests).Export();
+    var input = new Batch(Enumerable.Range(0, 128).Reverse().Select(i => new Row("K" + i, i)).ToArray());
+    Check.Sequence(Enumerable.Range(0, 128),
+        catalog.Restore(saved).Read(input).Cast<FieldValue.Present>().Select(v => (int)v.Scalar.Value!));
+    Check.Throws<ArgumentException>(() => catalog.Prepare([.. requests, Key("K0")]));
+
+    // 不明な参照を除いた後も、重複を報告する位置は元の指定順に対応する。
+    var invalid = saved.Selections.ToArray();
+    invalid[0] = new(Ref("batch", "retired"), []);
+    invalid[32] = invalid[1];
+    invalid[127] = invalid[1];
+    var error = Check.Throws<FieldSelectionRestoreException>(() => catalog.Restore(new(saved.Version, invalid)));
+    Check.Sequence<int?>([0, 32, 127], error.Errors.Select(e => e.SelectionIndex));
+
+    // K0 と k0 は入力に一致する明細がある場合だけ、同じ値を指す。
+    var aliases = catalog.Prepare([.. requests, Key("k0")]);
+    Check.True(aliases.Read(new([])).All(x => x is FieldValue.Missing));
+    Check.Throws<ArgumentException>(() => aliases.Read(input).ToArray());
+    Check.Throws<ArgumentException>(() => catalog.Prepare([.. requests, new(value, ElementSelector.All(scope))]));
+
+    var sequence = ReflectionSchema.CreateFieldCatalog<int[]>(new("sequence"));
+    var positions = Enumerable.Range(0, 16).Select(i =>
+        Select("sequence", "auto:e", ElementSelector.ByIndex(Ref("sequence", "auto:"), i))).ToArray();
+    var indexed = sequence.Prepare(positions).Export();
+    var duplicate = new FieldSelectionSnapshot(indexed.Version, [.. indexed.Selections, indexed.Selections[7]]);
+    var failure = Check.Throws<FieldSelectionRestoreException>(() => sequence.Restore(duplicate));
+    Check.Equal<int?>(16, failure.Errors.Single().SelectionIndex);
 }
 
 static void OriginOwnership()

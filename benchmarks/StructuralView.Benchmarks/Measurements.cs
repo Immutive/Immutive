@@ -43,6 +43,16 @@ internal sealed class Measurements(bool verify)
         return n;
     }
 
+    internal static void Measure(string name, int count, Func<int> operation)
+    {
+        int iterations = Warmup(operation);
+        var results = new Sample[Rounds];
+        for (int i = 0; i < Rounds; i++) results[i] = Run(operation, iterations);
+        var time = results.Select(x => x.Microseconds).Order().ElementAt(Rounds / 2);
+        var bytes = results.Select(x => x.Bytes).Order().ElementAt(Rounds / 2);
+        Console.WriteLine($"{name}\t{count}\t{iterations}\t{time:F3}\t{bytes}");
+    }
+
     internal void Pair(string scenario, string baseline, Func<int> first, long firstBudget,
         string candidate, Func<int> second, long secondBudget, double ratioLimit,
         Counters? calls = null, long? retained = null)

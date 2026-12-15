@@ -14,6 +14,16 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build 
 
 標準出力を保存すると、`#` で始まる環境や判定の行を除いて TSV として読めます。実行時間を追うときは、同じランナーでほかの負荷を避けて複数回実行し、SDK、ランタイム、CPU、GC 設定も記録してください。
 
+## 保存した画面を開く費用
+
+300 件の注文明細から 1・16・128 件の単価をキーで選びます。保存した順に単価を読み直せることを確認してから、[各操作を計測します](StructuralView.Benchmarks/Restore.cs)。
+
+```sh
+dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restore
+```
+
+`select` は準備済みの項目指定から選択を作り、`save` は選択を JSON に変換します。`restore` は選択の JSON を読み、重複やキー、照合規則を検査して選択を復元します。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。ファイルへの読み書き、入力の取得、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
+
 ## 表示用ツリーを使い回す費用
 
 自作画面で左右の単価の表示文字列を走査する場合を [別に計測できます](StructuralView.Benchmarks/Display.cs)。
