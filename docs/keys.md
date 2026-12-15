@@ -85,6 +85,8 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 ## 保存した選択を復元する
 
+計算項目を含む場合は、[再起動後に画面を開く手順と移行時の確認事項](restart.md)も参照してください。項目の選択を復元できても、値の型や計算規則が変わっていることがあります。
+
 `SaveSelection()` で取得した JSON を保存し、選択前のスキーマの `RestoreSelection(json)` に渡します。スキーマ ID と項目の対応に加え、次の確認も入力を読む前に行われます。
 
 | 設定 | 復元時の扱い |
