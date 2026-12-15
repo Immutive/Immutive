@@ -202,7 +202,8 @@ public sealed class OwnershipTransferTests
         Assert.Same(policy, empty.ElementComparer);
 
         builder.Add("fresh");
-        Assert.True(builder.Contains("FRESH"));
+        bool containsEquivalentValue = builder.Contains("FRESH");
+        Assert.True(containsEquivalentValue);
         Assert.Single(builder.Build());
         builder.Clear();
         Assert.Equal(new[] { "A", "b" }, old.OrderBy(value => value, StringComparer.Ordinal).ToArray());
