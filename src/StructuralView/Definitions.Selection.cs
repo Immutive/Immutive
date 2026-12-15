@@ -308,6 +308,7 @@ internal sealed partial class DefinitionContext
         this.reflection = source?.reflection ?? reflection;
         sourceType = source?.sourceType;
         removedIds = source?.removedIds;
+        transformScope = source?.transformScope;
         members = source is null ? new(StringComparer.Ordinal) : new(source.members, StringComparer.Ordinal);
         if (source is null) childSchemas = [];
         else lock (source.childSchemas) childSchemas = new(source.childSchemas);

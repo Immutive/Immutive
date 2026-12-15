@@ -64,6 +64,17 @@ internal sealed class FieldSchema<TSource>
         return new(this, index, revised);
     }
 
+    internal FieldSchema<TSource> WithChild<TChild>(FieldDefinition scope, FieldSchema<TChild> child)
+    {
+        var name = scope.Member!;
+        var index = MemberIndex(name.Id);
+        var original = members[index];
+        var revised = scope.Repetition is null
+            ? GeneratedMember<TSource>.Create(name, (Func<TSource, TChild>)original.Getter, () => child.Definition)
+            : original.WithElement(name, child);
+        return new(this, index, revised);
+    }
+
     internal FieldSchema<TSource> Without(string id) => new(this, MemberIndex(id), null);
 
     private FieldSchema(FieldSchema<TSource> original, int index, GeneratedMember<TSource>? replacement)
