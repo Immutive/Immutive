@@ -5,33 +5,7 @@ using Immutive.StructuralView;
 
 if (args is ["--save-screens" or "--restore-screens", ..])
 {
-    if (args.Length != 2)
-    {
-        Console.Error.WriteLine("保存先または復元する設定ファイルを 1 つ指定してください。");
-        Environment.ExitCode = 1;
-        return;
-    }
-    try
-    {
-        if (args[0] == "--save-screens")
-            File.WriteAllText(args[1], SavedScreens.Save(new("area-weight", 1, 300, 550, 50)).ToJson());
-        else
-        {
-            var screens = SavedScreens.FromJson(File.ReadAllText(args[1])).Restore();
-            var orders = screens.Orders.Compare(new(500, 100, 8), new(500, 100, 10));
-            var parcels = screens.Parcels.Compare(new(false, 2), new(true, 3));
-            foreach (var difference in orders.Changes.Concat(parcels.Changes))
-                Console.WriteLine($"{difference.Path}  {difference.Before?.Value} → {difference.After?.Value}");
-        }
-    }
-    catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or
-        System.Text.Json.JsonException or ArgumentException)
-    {
-        Console.Error.WriteLine(e is InvalidDataException ? e.Message :
-            e is IOException or UnauthorizedAccessException ? "設定ファイルとアクセス権を確認してください。" :
-            "保存した設定を復元できません。現在の画面で項目を選び直してください。");
-        Environment.ExitCode = 1;
-    }
+    Environment.ExitCode = ScreenExample.Run(args);
     return;
 }
 
@@ -137,33 +111,7 @@ AdjustmentExample.Check(Adjustments.StructureSchema);
 AdjustmentExample.Check(AdjustmentExample.Define());
 
 StockExample.CheckManual();
-CheckSavedScreens();
-
-static void CheckSavedScreens()
-{
-    var rate = new Tariff("area-weight", 1, 300, 550, 50);
-    var saved = SavedScreens.FromJson(SavedScreens.Save(rate).ToJson());
-    var (orders, parcels) = saved.Restore();
-    var totals = orders.Compare(new(500, 100, 8), new(500, 100, 10));
-    Require(totals.After.Values.Select(v => v.Value).SequenceEqual([500, 10m]) &&
-        totals.Changes.Single() is { Before.Value: 8m, After.Value: 10m }, "税率は入力ごとに変わる");
-    Require(parcels.Compare(new(false, 2), new(true, 3)).Changes.Single() is
-        { Before.Value: 400, After.Value: 700 }, "保存した料金表で送料を計算する");
-
-    foreach (var invalid in new[]
-    {
-        saved with { Version = 2 },
-        saved with { Tariff = rate with { Rule = "unknown" } },
-        saved with { Tariff = rate with { Version = 2 } },
-        saved with { Tariff = rate with { Local = -1 } },
-        saved with { Tariff = rate with { PerKilogram = 60 } }
-    })
-    {
-        try { SavedScreens.FromJson(invalid.ToJson()).Restore(); }
-        catch (InvalidDataException) { continue; }
-        throw new InvalidOperationException("未登録の規則や定義と一致しない料金を復元しました。");
-    }
-}
+ScreenExample.Check();
 
 static void Require(bool ok, string operation)
 {
