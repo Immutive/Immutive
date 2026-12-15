@@ -67,9 +67,9 @@ public sealed partial class StructureSchema<T>
         if (result is null || !result.Context.DerivedFrom(local))
             throw new ArgumentException("Return a schema derived from the supplied definition.", nameof(transform));
         if (ReferenceEquals(result, input)) return this;
-        var revised = original.WithChild(scope, result.ReusableSchema());
+        var revised = original.WithChild(scope, result.ReusableSchema(), out var declaredType);
         var next = new DefinitionContext(context.Family, source: context);
-        next.ReplaceChild(prefix, result);
+        next.ReplaceChild(prefix, result, declaredType);
         return FromSchema(Id, revised, next);
     }
 
@@ -106,12 +106,11 @@ internal sealed partial class DefinitionContext
         return local;
     }
 
-    internal void ReplaceChild<TChild>(DefinitionPath prefix, StructureSchema<TChild> child)
+    internal void ReplaceChild<TChild>(DefinitionPath prefix, StructureSchema<TChild> child, Type declaredType)
     {
         var id = prefix.Steps[0]!;
         var repeated = prefix.Steps.Length == 2;
-        var type = repeated ? typeof(IReadOnlyList<TChild>) : typeof(TChild);
-        members[id] = new(type, child, child.Context, repeated);
+        members[id] = new(declaredType, child, child.Context, repeated);
         foreach (var entry in fieldRules)
             if (entry.Value.Path.Steps.AsSpan().StartsWith(prefix.Steps)) fieldRules.Remove(entry.Key);
         ImportRules(prefix, child.Context);

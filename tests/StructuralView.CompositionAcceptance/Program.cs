@@ -101,10 +101,34 @@ var tests = new (string Name, Action Run)[]
         var transformed = first.Transform(rows, item => item.Without(item.Field<double>("Cost")));
         Values(second.RestoreSelection(json).Read(stock), 20);
         Values(transformed.RestoreSelection(json).Read(stock), 20);
+        Equal(typeof(Product[]), transformed.Read(stock).Root.Children.Single().ValueType);
+        Equal(typeof(Product[]), second.Read(stock).Root.Children.Single().ValueType);
         Throws<ArgumentException>(() => reduced.RestoreSelection(json));
         var other = source.WithKey(rows, code, StringComparer.Ordinal, "other");
         Throws<ArgumentException>(() => other.RestoreSelection(json));
         Throws<ArgumentException>(() => transformed.Select(other.Repeat(rows).ByKey("A").Get(price)));
+    }),
+    ("Reflection の IReadOnlyCollection は Transform と WithKey の両順序で宣言型を維持", () =>
+    {
+        var stock = new ProductCollection([new("a", 20, 10)]);
+        var source = StructureSchema.From<ProductCollection>("inventory");
+        var rows = source.Repeat<Product>("Products");
+        var price = rows.Element.Field<double>("Price");
+        StructureSchema<ProductCollection> ByCode(StructureSchema<ProductCollection> schema)
+            => schema.WithKey(rows, p => p.Code, StringComparer.OrdinalIgnoreCase, "code");
+        StructureSchema<ProductCollection> Reduce(StructureSchema<ProductCollection> schema)
+            => schema.Transform(rows, p => p.Without(rows.Element.Field<double>("Cost")))
+                .Transform(rows, p => p.Extend(b => b.Scalar("Tax", x => x.Price / 10)));
+        var first = Reduce(ByCode(source));
+        var second = ByCode(Reduce(source));
+        var json = first.Select(first.Repeat(rows).ByKey("A").Get(price)).SaveSelection();
+        foreach (var result in new[] { first, second })
+        {
+            Equal(typeof(IReadOnlyCollection<Product>), result.Read(stock).Root.Children.Single().ValueType);
+            Values(result.RestoreSelection(json).Read(stock), 20d);
+            Equal(1, result.GetDescendants().Count(f => f.MemberId == "Tax"));
+            Equal(0, result.GetDescendants().Count(f => f.MemberId == "Cost"));
+        }
     }),
     ("共有したグループの片側を変換し、親の比較規則・書式・契約を引き継ぐ", () =>
     {
@@ -550,6 +574,7 @@ static void Throws<TException>(Action run) where TException : Exception
 
 sealed record Item(int Id, double Price, double Factor);
 sealed record Inventory(Product[] Products);
+sealed record ProductCollection(IReadOnlyCollection<Product> Products);
 sealed record Product(string Code, double Price, double Cost);
 sealed record Pair(Product Left, Product Right);
 sealed record Stock(Part[] Parts);

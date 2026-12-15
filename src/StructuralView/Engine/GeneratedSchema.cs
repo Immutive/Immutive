@@ -230,6 +230,7 @@ internal abstract class GeneratedMember<T>
     private protected GeneratedMember() { }
     internal abstract GeneratedAddress Address { get; }
     internal abstract object Getter { get; }
+    internal abstract Type DeclaredType { get; }
     internal abstract string DefinitionName { get; }
     internal abstract bool IgnoredByDefault { get; }
     internal abstract Func<object?,CultureInfo,string?>? KeyFormatter { get; }
@@ -268,6 +269,7 @@ internal sealed class TypedGeneratedMember<T,TValue>(PathSegment.Member name,Fun
     Func<object?,CultureInfo,string?>? keyFormatter, string? fieldId):GeneratedMember<T>
 {
     internal override object Getter => getter;
+    internal override Type DeclaredType => typeof(TValue);
     internal override string DefinitionName => name.Id;
     internal override bool IgnoredByDefault => ignored;
     internal override Func<object?,CultureInfo,string?>? KeyFormatter => keyFormatter;

@@ -64,11 +64,12 @@ internal sealed class FieldSchema<TSource>
         return new(this, index, revised);
     }
 
-    internal FieldSchema<TSource> WithChild<TChild>(FieldDefinition scope, FieldSchema<TChild> child)
+    internal FieldSchema<TSource> WithChild<TChild>(FieldDefinition scope, FieldSchema<TChild> child, out Type declaredType)
     {
         var name = scope.Member!;
         var index = MemberIndex(name.Id);
         var original = members[index];
+        declaredType = original.DeclaredType;
         var revised = scope.Repetition is null
             ? GeneratedMember<TSource>.Create(name, (Func<TSource, TChild>)original.Getter, () => child.Definition)
             : original.WithElement(name, child);
