@@ -121,6 +121,61 @@ public sealed class EqualityAnalyzerTests
     public async Task Null_dynamic_and_unknown_standard_collection_comparisons_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
 
+    [Theory]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) => (object)a == (object)b;")]
+    [InlineData("static bool M(NumberCollection a, object b) => (object)a != b;")]
+    [InlineData("static bool M<T>(T a, T b) where T : struct, IValueCollection<int> => (object)a == (object)b;")]
+    [InlineData("static bool M(NumberCollection? a, NumberCollection? b) => (object?)a != (object?)b;")]
+    [InlineData("static bool M<T>(T? a, T? b) where T : struct, IValueCollection<int> => (object?)a == (object?)b;")]
+    [InlineData("static bool M(NumberCollection a) => (object)a == (object)default(NumberCollection);")]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) => (IValueCollection<int>)a == (IValueCollection<int>)b;")]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) => (IReadOnlyCollection<int>)a != (IReadOnlyCollection<int>)b;")]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) => (object)(ValueType)a == (object)(ValueType)b;")]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) => (object?)new NumberCollection?(a) != (object?)new NumberCollection?(b);")]
+    public async Task Boxing_a_statically_known_value_collection_does_not_hide_reference_comparison(string method)
+    {
+        var diagnostic = Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
+        Assert.Equal("VC001", diagnostic.Id);
+        Assert.Contains(diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan), new[] { "==", "!=" });
+    }
+
+    [Theory]
+    [InlineData("static bool M(NumberCollection? a) => (object?)a == null || null != (object?)a;")]
+    [InlineData("static bool M(NumberCollection? a) => (object?)a == (object?)default(NumberCollection?);")]
+    [InlineData("static bool M<T>(T? a) where T : struct, IValueCollection<int> => (object?)a != (object?)default(T?);")]
+    [InlineData("static bool M(NumberCollection? a) => (object?)a == (object?)new NumberCollection?();")]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) => object.Equals(a, b) || ReferenceEquals(a, b);")]
+    [InlineData("static bool M(NumberCollection a, NumberCollection b) { object left = a; object right = b; return left == right; }")]
+    [InlineData("static bool M(int a, int b) => (object)a == (object)b;")]
+    [InlineData("static bool M(int? a, int? b) => (object?)a != (object?)b;")]
+    [InlineData("static bool M<T>(T a, T b) where T : struct => (object)a == (object)b;")]
+    [InlineData("static bool M(NumberCollection a, dynamic b) => (object)a == b;")]
+    public async Task Boxing_preserves_null_exemptions_and_does_not_guess_untyped_provenance(string method)
+        => Assert.Empty(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
+
+    [Theory]
+    [InlineData("static bool M(ConvertibleCollection a, int b) => (int)a == b;")]
+    [InlineData("static bool M(ConvertibleCollection a, string b) => (string)a != b;")]
+    [InlineData("static bool M(ConvertibleCollection a, object b) => (object)(int)a == b;")]
+    [InlineData("static bool M(ConvertibleCollection a, object b) => (object)(string)a != b;")]
+    [InlineData("static bool M(ConvertibleCollection a, object b) => (object)(Plain)a == b;")]
+    public async Task User_defined_value_conversion_before_boxing_or_reference_cast_ends_collection_provenance(string method)
+    {
+        const string types = """
+            sealed class Plain { }
+            readonly struct ConvertibleCollection : IValueCollection<int>
+            {
+                public int Count => 1;
+                public IEnumerator<int> GetEnumerator() => ((IEnumerable<int>)new[] { 1 }).GetEnumerator();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+                public static explicit operator int(ConvertibleCollection value) => 1;
+                public static explicit operator string(ConvertibleCollection value) => "one";
+                public static explicit operator Plain(ConvertibleCollection value) => new Plain();
+            }
+            """;
+        Assert.Empty(await Analyze(types + " static class C { " + method + " }"));
+    }
+
     [Fact]
     public async Task Analyzer_without_runtime_reference_is_inactive()
         => Assert.Empty(await Analyze("static class C { static bool M(object a, object b) => a == b; }", includeRuntimeReference: false));
@@ -143,6 +198,17 @@ public sealed class EqualityAnalyzerTests
         var diagnostics = await Analyze(source, allowCompilerErrors: true);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "AD0001");
     }
+
+    private const string NumberCollectionSource = """
+        readonly struct NumberCollection : IValueCollection<int>
+        {
+            public NumberCollection(int item) => Item = item;
+            public int Item { get; }
+            public int Count => 1;
+            public IEnumerator<int> GetEnumerator() => ((IEnumerable<int>)new[] { Item }).GetEnumerator();
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+        """;
 
     private static async Task<Diagnostic[]> Analyze(string source, bool includeRuntimeReference = true, bool allowCompilerErrors = false)
     {
