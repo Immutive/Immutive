@@ -6,6 +6,28 @@ namespace Immutive.ValueCollections.Tests;
 
 public sealed class QualitySpecializedContractTests
 {
+    [Fact]
+    public void Ordered_equality_checks_keys_and_values_independently_at_each_position()
+    {
+        var policy = StringComparer.OrdinalIgnoreCase;
+        IValueOrderedDictionary<string, string> source =
+            new ValueOrderedDictionary<string, string>([new("a", "same"), new("b", "same")], policy, policy);
+        KeyValuePair<string, string>[][] different =
+        [
+            [new("c", "same"), new("b", "same")],
+            [new("a", "changed"), new("b", "same")],
+            [new("b", "same"), new("a", "same")]
+        ];
+        foreach (var pairs in different)
+        {
+            IValueOrderedDictionary<string, string> candidate = new ValueOrderedDictionary<string, string>(pairs, policy, policy);
+            Assert.Equal(source.Count, candidate.Count);
+            Assert.False(source.Equals(candidate));
+            Assert.False(candidate.Equals(source));
+            Assert.False(object.Equals(source, candidate));
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

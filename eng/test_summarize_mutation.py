@@ -88,7 +88,9 @@ class MutationSummaryTests(unittest.TestCase):
         targets = OBSERVED_TARGETS | {"ValueEquality.cs", "OrderedMap.cs", "HashCache.cs"}
         self.assertEqual(EXPECTED_FILES, targets)
         config_path = Path(__file__).resolve().parents[1] / "tests/Immutive.ValueCollections.Tests/stryker-config.json"
-        patterns = json.loads(config_path.read_text(encoding="utf-8"))["stryker-config"]["mutate"]
+        config = json.loads(config_path.read_text(encoding="utf-8"))["stryker-config"]
+        self.assertIs(config.get("break-on-initial-test-failure"), True)
+        patterns = config["mutate"]
         self.assertEqual({Path(pattern).name for pattern in patterns}, targets)
         self.assertEqual(len(patterns), len(targets))
         report = {"files": {f"src/{name}": {"mutants": [{"id": str(index), "status": "Killed"}]}

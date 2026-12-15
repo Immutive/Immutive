@@ -203,6 +203,14 @@ public sealed class BuilderBoundaryContractTests
         Assert.Empty(builder);
         Assert.Same(Policy, builder.Build().KeyComparer);
         Assert.Same(Policy, builder.Build().ValueComparer);
+        Assert.False(builder.ContainsKey("c"));
+        Assert.False(builder.TryGetValue("c", out var clearedValue));
+        Assert.Null(clearedValue);
+        Assert.False(builder.Remove("c"));
+        builder.Add("c", "new");
+        Assert.Single(builder);
+        Assert.Equal(new KeyValuePair<string, string>("c", "new"), builder.GetAt(0));
+        Assert.Equal("new", builder["C"]);
         Assert.Equal(new[] { "B", "a" }, original.Keys);
     }
 

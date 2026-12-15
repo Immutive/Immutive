@@ -330,6 +330,31 @@ public sealed class QualitySnapshotContractTests
     }
 
     [Theory]
+    [InlineData("replace-append")]
+    [InlineData("append-remove")]
+    [InlineData("insert-replace")]
+    [InlineData("remove-append")]
+    [InlineData("clear-append")]
+    public void Mixed_edits_cannot_restore_a_builder_enumerator(string operations)
+    {
+        var builder = new ValueOrderedDictionaryBuilder<string, int>([new("a", 1), new("b", 2)]);
+        using var enumerator = ((IEnumerable<KeyValuePair<string, int>>)builder).GetEnumerator();
+        IEnumerator nongeneric = enumerator;
+        Assert.True(enumerator.MoveNext());
+        switch (operations)
+        {
+            case "replace-append": builder["a"] = 7; builder.Add("c", 3); break;
+            case "append-remove": builder.Add("c", 3); builder.Remove("b"); break;
+            case "insert-replace": builder.Insert(1, "c", 3); builder["a"] = 7; break;
+            case "remove-append": builder.RemoveAt(1); builder.Add("c", 3); break;
+            case "clear-append": builder.Clear(); builder.Add("c", 3); break;
+            default: throw new InvalidOperationException(operations);
+        }
+        Assert.Throws<InvalidOperationException>(() => enumerator.MoveNext());
+        Assert.Throws<InvalidOperationException>(() => nongeneric.Reset());
+    }
+
+    [Theory]
     [InlineData("replace")]
     [InlineData("append")]
     [InlineData("insert")]
