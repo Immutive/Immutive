@@ -134,7 +134,7 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
                 (operand.Type?.IsReferenceType == true || IsNullable(operand.Type))) return true;
             if (operand is IObjectCreationOperation creation && creation.Arguments.IsEmpty &&
                 IsNullable(creation.Type)) return true;
-            if (operand is IConversionOperation conversion && CanUnwrap(conversion))
+            if (operand is IConversionOperation conversion && CanUnwrapNull(conversion))
             {
                 operand = conversion.Operand;
                 continue;
@@ -145,6 +145,11 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
 
     private static bool IsNullable(ITypeSymbol? type)
         => type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
+
+    private static bool CanUnwrapNull(IConversionOperation conversion)
+        => CanUnwrap(conversion) ||
+            (conversion.OperatorMethod is null && IsNullable(conversion.Operand.Type) && IsNullable(conversion.Type)
+             && conversion.GetConversion().IsNullable);
 
     private static bool CanUnwrap(IConversionOperation conversion)
         => conversion.OperatorMethod is null &&

@@ -43,6 +43,8 @@ internal static class AnalyzerValidCases
 #pragma warning restore CS8600
     // Nullable numeric conversion preserves null before boxing. Keep C# 7.3 object syntax.
 #pragma warning disable CS8600, CS8619
+    internal static bool ConvertedNullableNullComparison(IValueList<int> value)
+        => (object)value == (object)(long?)default(int?);
     internal static bool TupleConvertedNullableNullComparison((IValueList<int> Values, int Id) value)
         => ((object, int))value == ((object, int))((long?, int))default((int?, int));
 #pragma warning restore CS8600, CS8619

@@ -37,6 +37,7 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (object)a == (object)b;")]
     [InlineData("static bool M<T>(T a,T b) where T:class,IValueList<int> => a == b;")]
     [InlineData("static bool M(ValueArray<int> a,IValueList<int> b) => a == b;")]
+    [InlineData("static bool M(IValueList<int> a) => (object)a == (object)(long?)(int?)1;")]
     public async Task Known_collection_through_conversion_or_constraint_is_reported(string method)
     {
         var diagnostic=Assert.Single(await Analyze("static class C { "+method+" }"));
@@ -252,8 +253,10 @@ public sealed class EqualityAnalyzerTests
     public async Task Tuple_nullable_element_conversions_preserve_valid_comparisons(string method)
         => Assert.Empty(await Analyze(NumberCollectionSource + " enum NumberCode { Zero } static class C { " + method + " }"));
 
-    [Fact]
-    public async Task Tuple_user_defined_nullable_conversion_can_create_a_nonnull_collection()
+    [Theory]
+    [InlineData("static bool M((object, int) a) => a == ((object, int))((ConvertedCollection?, int))default((int?, int));")]
+    [InlineData("static bool M(object a) => a == (object)(ConvertedCollection?)default(int?);")]
+    public async Task User_defined_nullable_conversions_can_create_a_nonnull_collection(string method)
     {
         const string source = """
             readonly struct ConvertedCollection : IValueCollection<int>
@@ -263,13 +266,8 @@ public sealed class EqualityAnalyzerTests
                 System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
                 public static implicit operator ConvertedCollection(int? value) => new ConvertedCollection();
             }
-            static class C
-            {
-                static bool M((object, int) a)
-                    => a == ((object, int))((ConvertedCollection?, int))default((int?, int));
-            }
             """;
-        Assert.Equal("VC001", Assert.Single(await Analyze(source)).Id);
+        Assert.Equal("VC001", Assert.Single(await Analyze(source + " static class C { " + method + " }")).Id);
     }
 
     [Fact]
