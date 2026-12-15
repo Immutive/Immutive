@@ -189,6 +189,8 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M<T>((T, int) a, (T, int) b) where T : class, IValueCollection<int> => a == b;")]
     [InlineData("static bool M(NumberCollection a, NumberCollection b) => ((object)a, 1) != ((object)b, 1);")]
     [InlineData("static bool M((int, int, int, int, int, int, int, IValueList<int>) a, (int, int, int, int, int, int, int, IValueList<int>) b) => a == b;")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int> { Item1 = a } == new ValueTuple<IValueList<int>, int> { Item1 = b };")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int>(a, 1) != new ValueTuple<IValueList<int>, int>(b, 1);")]
     public async Task Tuple_operators_report_reference_equality_in_known_collection_elements(string method)
     {
         var diagnostic = Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));

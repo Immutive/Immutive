@@ -43,7 +43,7 @@ Use `IValueSortedSet<T> : IValueSet<T>` when a set must expose sorted traversal,
 
 Use `Equals` for interface-typed values. Same-concrete-type `==` operators implement value equality. Built-in reference comparisons through interfaces, object, or generic constraints may bypass those operators; VC001 detects statically identifiable cases. It follows built-in reference and boxing conversions, including nullable external struct collections.
 
-Tuple `==` and `!=` choose an operator for each element. An interface-typed collection element can therefore use reference equality; VC001 also checks these comparisons, including nested and nullable tuples. Use `object.Equals(leftTuple, rightTuple)` for tuple value equality. For intentional identity checks, compare the collection elements explicitly with `ReferenceEquals`.
+Tuple `==` and `!=` choose an operator for each element. An interface-typed collection element can therefore use reference equality; VC001 also checks these comparisons, including nested and nullable tuples. It follows known collection elements through standard tuple conversions. Use `object.Equals(leftTuple, rightTuple)` for tuple value equality. For intentional identity checks, compare the collection elements explicitly with `ReferenceEquals`.
 
 Null comparisons, explicit `Equals`/`ReferenceEquals` calls, and user-defined equality operators are allowed. A user-defined conversion to a different non-collection value ends this tracking. The analyzer cannot recover provenance after a value has been stored in an untyped object variable or through dynamic dispatch.
 

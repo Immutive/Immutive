@@ -72,6 +72,14 @@ internal static class NullableBoxingComparison
 }
 #pragma warning restore CS8600
 """,
+    "TupleConversionComparison.cs": """using Immutive.ValueCollections;
+internal static class TupleConversionComparison
+{
+    internal static bool Compare((IValueList<int> Values, int Id) left,
+                                 (IValueList<int> Values, int Id) right)
+        => ((object, int))left == ((object, int))right;
+}
+""",
 }
 
 

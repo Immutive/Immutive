@@ -77,6 +77,26 @@ internal static class TupleComparisonAnalysis
         return conversion.Exists && !conversion.IsUserDefined;
     }
 
+    private static bool PreservesOrigin(ITypeSymbol? source, ITypeSymbol destination, SemanticModel model)
+    {
+        if (source is null || source.TypeKind == TypeKind.Error || destination.TypeKind == TypeKind.Error)
+            return false;
+        var conversion = model.Compilation.ClassifyConversion(source, destination);
+        if (!conversion.Exists || conversion.IsUserDefined) return false;
+        if (conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing) return true;
+
+        // Tuple conversions can contain user-defined element conversions. Keep the
+        // container so that each element is checked separately when it is projected.
+        var sourceTuple = TupleType(source);
+        var destinationTuple = TupleType(destination);
+        if (sourceTuple is not null && destinationTuple is not null)
+            return sourceTuple.TupleElements.Length == destinationTuple.TupleElements.Length;
+
+        var sourceValue = IsNullable(source) ? ((INamedTypeSymbol)source).TypeArguments[0] : source;
+        var destinationValue = IsNullable(destination) ? ((INamedTypeSymbol)destination).TypeArguments[0] : destination;
+        return conversion.IsNullable && SymbolEqualityComparer.Default.Equals(sourceValue, destinationValue);
+    }
+
     private static bool IsNullable(ITypeSymbol? type)
         => type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 
@@ -89,7 +109,7 @@ internal static class TupleComparisonAnalysis
     private readonly struct Operand
     {
         private Operand(ExpressionSyntax expression, ITypeSymbol? type, IOperation? operation,
-            ITupleOperation? literal, bool isNull, bool isDefaultTuple)
+            ITupleOperation? literal, bool isNull, bool isDefaultTuple, OperandOrigin? origin = null)
         {
             Expression = expression;
             Type = type;
@@ -97,6 +117,7 @@ internal static class TupleComparisonAnalysis
             Literal = literal;
             IsNull = isNull;
             IsDefaultTuple = isDefaultTuple;
+            Origin = origin;
         }
 
         internal ExpressionSyntax? Expression { get; }
@@ -105,6 +126,7 @@ internal static class TupleComparisonAnalysis
         internal ITupleOperation? Literal { get; }
         internal bool IsNull { get; }
         private bool IsDefaultTuple { get; }
+        private OperandOrigin? Origin { get; }
 
         internal static Operand FromOperation(IOperation operation, SemanticModel model)
         {
@@ -119,7 +141,7 @@ internal static class TupleComparisonAnalysis
             var literal = unwrapped is ITupleOperation tuple && expression is TupleExpressionSyntax ? tuple : null;
             bool isDefaultTuple = TupleType(type) is not null && !IsNullable(type)
                 && (unwrapped is IDefaultValueOperation
-                    || unwrapped is IObjectCreationOperation { Arguments.Length: 0 });
+                    || unwrapped is IObjectCreationOperation { Arguments.Length: 0, Initializer: null });
             return new Operand(expression, type, operation, literal,
                 ValueCollectionEqualityAnalyzer.IsNull(operation), isDefaultTuple);
         }
@@ -145,11 +167,62 @@ internal static class TupleComparisonAnalysis
                     SyntaxFactory.IdentifierName("Value"));
             var member = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, target,
                 SyntaxFactory.IdentifierName("Item" + (index + 1).ToString(CultureInfo.InvariantCulture)));
+            if (TryGetOrigin(model, out var origin))
+            {
+                if (origin.IsNull)
+                    return new Operand(member, elementType, null, null, true, false);
+                var sourceElement = origin.ElementAt(index, TupleType(origin.Type), model);
+                if (sourceElement.Expression is not null &&
+                    (PreservesOrigin(sourceElement.Type, elementType, model)
+                        || (sourceElement.Type is null && sourceElement.IsNull
+                            && (elementType.IsReferenceType || IsNullable(elementType)))))
+                    return new Operand(member, elementType, null, null, sourceElement.IsNull, false,
+                        new OperandOrigin(sourceElement));
+            }
             return new Operand(member, elementType, null, null, false, false);
         }
 
         internal bool IsCollection(INamedTypeSymbol marker)
-            => ValueCollectionEqualityAnalyzer.IsCollectionType(Type, marker)
-                || (Operation is not null && ValueCollectionEqualityAnalyzer.IsCollection(Operation, marker));
+        {
+            var current = this;
+            while (true)
+            {
+                if (ValueCollectionEqualityAnalyzer.IsCollectionType(current.Type, marker)
+                    || (current.Operation is not null && ValueCollectionEqualityAnalyzer.IsCollection(current.Operation, marker)))
+                    return true;
+                if (current.Origin is null) return false;
+                current = current.Origin.Value;
+            }
+        }
+
+        private bool TryGetOrigin(SemanticModel model, out Operand origin)
+        {
+            if (Origin is not null)
+            {
+                origin = Origin.Value;
+                return true;
+            }
+
+            var operation = Operation;
+            // Ignore the surrounding operator's implicit conversions: Expression and
+            // Type describe the source expression that will be speculatively bound.
+            while (operation is IConversionOperation { IsImplicit: true, OperatorMethod: null } implicitConversion
+                && !SymbolEqualityComparer.Default.Equals(operation.Type, Type))
+                operation = implicitConversion.Operand;
+            if (operation is IConversionOperation { OperatorMethod: null } conversion
+                && TupleType(Type) is not null && TupleType(conversion.Operand.Type) is not null)
+            {
+                origin = FromOperation(conversion.Operand, model);
+                return origin.Expression is not null && Type is not null && PreservesOrigin(origin.Type, Type, model);
+            }
+            origin = default;
+            return false;
+        }
+    }
+
+    private sealed class OperandOrigin
+    {
+        internal OperandOrigin(Operand value) => Value = value;
+        internal Operand Value { get; }
     }
 }
