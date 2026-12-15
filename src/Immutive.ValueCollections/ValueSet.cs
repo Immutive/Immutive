@@ -87,8 +87,14 @@ public sealed class ValueSet<T> : IValueSet<T>, IEquatable<ValueSet<T>>
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueSet<T>? other) => Equals((IValueSet<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueSet<T>? other) =>
-        other is ValueSet<T> set && ReferenceEquals(items, set.items) || ValueEquality.SetEquals(this, other);
+    public bool Equals(IValueSet<T>? other)
+    {
+        if (other is not ValueSet<T> set) return ValueEquality.SetEquals(this, other);
+        if (ReferenceEquals(items, set.items)) return true;
+        if (Count != set.Count || !ReferenceEquals(ElementComparer, set.ElementComparer)) return false;
+        foreach (var item in items) if (!set.items.Contains(item)) return false;
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueSet<T> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>

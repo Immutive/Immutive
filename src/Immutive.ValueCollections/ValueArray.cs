@@ -81,10 +81,16 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
         if (other is not ValueArray<T> array) return ValueEquality.OrderedEquals(this, other);
         if (!ReferenceEquals(ElementComparer, array.ElementComparer)) return false;
         if (items == array.items) return true;
+#if NET10_0_OR_GREATER
+        // The comparer overload preserves arbitrary T/custom equality while
+        // allowing the runtime's default-comparer vectorized span comparison.
+        return items.AsSpan().SequenceEqual(array.items.AsSpan(), ElementComparer);
+#else
         if (Count != array.Count) return false;
         var comparer = ElementComparer;
         for (int i = 0; i < Count; i++) if (!comparer.Equals(items[i], array.items[i])) return false;
         return true;
+#endif
     }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueList<T> other && Equals(other);

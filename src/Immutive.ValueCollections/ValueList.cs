@@ -78,8 +78,22 @@ public sealed class ValueList<T> : IValueList<T>, IEquatable<ValueList<T>>
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueList<T>? other) => Equals((IValueList<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueList<T>? other) =>
-        other is ValueList<T> list && ReferenceEquals(ElementComparer, list.ElementComparer) && ReferenceEquals(items, list.items) || ValueEquality.OrderedEquals(this, other);
+    public bool Equals(IValueList<T>? other)
+    {
+        if (other is not ValueList<T> list) return ValueEquality.OrderedEquals(this, other);
+        if (!ReferenceEquals(ElementComparer, list.ElementComparer)) return false;
+        if (ReferenceEquals(items, list.items)) return true;
+        if (Count != list.Count) return false;
+        var comparer = ElementComparer;
+        using var left = items.GetEnumerator();
+        using var right = list.items.GetEnumerator();
+        while (left.MoveNext())
+        {
+            right.MoveNext(); // Both immutable lists have the same count.
+            if (!comparer.Equals(left.Current, right.Current)) return false;
+        }
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueList<T> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
