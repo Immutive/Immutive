@@ -101,6 +101,9 @@ def consume(native, *, package=None, source=ROOT):
                 "-p:PublishAot=true", "-o", "native", cwd=root)
             check_output("Native AOT", [root / "native/OrderReview"])
         else:
+            if (source / "docs/package-usage.md").is_file():
+                from verify_usage import verify_usage
+                verify_usage(next(feed.glob("*.nupkg")), source)
             verify_sdk10(root, version, run, source / "eng/sdk10")
             for project in (EXAMPLE, TREE, COMPOSITION):
                 run("dotnet", "build", project, *args, cwd=root)

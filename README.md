@@ -18,7 +18,7 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 <add key="StructuralView" value="./packages" />
 ```
 
-配布版を追加するにはプロジェクトのディレクトリで次を実行します。開発版の例は[リポジトリから直接実行](#手元で動かす)できます。
+配布版を追加するにはプロジェクトのディレクトリで次を実行します。開発版の例は[リポジトリから直接実行](#手元で動かす)できます。開発版の nupkg がある場合は、[新しいアプリで明細を比較する手順](docs/package-usage.md) から始められます。
 
 ```sh
 dotnet package add Immutive.StructuralView --version 0.2.0

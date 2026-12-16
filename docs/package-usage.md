@@ -1,0 +1,104 @@
+# パッケージだけで明細 7 の単価を比較する
+
+.NET SDK 10 または 11 と `Immutive.StructuralView.0.3.0-alpha.1.nupkg` を使います。パッケージにはライブラリと C# 14 用のソース生成器が入っています。リポジトリの取得は不要です。公開済みの版を使う場合は、[Releases](https://github.com/Immutive/StructuralView/releases) から取得した nupkg の README にある同じ版の手順を参照してください。
+
+## 新しいアプリに追加する
+
+空の作業ディレクトリに `packages` フォルダーを作り、nupkg を展開せずに置きます。以下はすべて作業ディレクトリで実行してください。`--source` でこのフォルダーだけを指定します。
+
+```sh
+dotnet new console --name OrderGuide --no-restore
+dotnet package add Immutive.StructuralView --project OrderGuide --version 0.3.0-alpha.1 --no-restore
+dotnet restore OrderGuide --source ./packages --no-http-cache
+```
+
+## 明細を ID で選ぶ
+
+`OrderGuide/Program.cs` の内容を次のコードで置き換えます。変更後の注文では明細 7 が 2 番目に移り、明細 8 の金額も変わります。明細 7 だけを選ぶので、変更は 1 件です。
+
+```csharp
+using System.Globalization;
+using Immutive.StructuralView;
+
+Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+var schema = Order.StructureSchema;
+var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
+if (args.Length == 2)
+{
+    var previous = StructureDefinitionSnapshot.FromJson(File.ReadAllText(args[0]));
+    if (previous.Compare(schema.ExportStructure(type => type.Name)).Count != 0)
+        throw new InvalidDataException("定義が変わりました。選択内容を確認してください。");
+    selected = schema.RestoreSelection(File.ReadAllText(args[1]));
+}
+
+var before = new Order([new(7, 100m), new(8, 25m)]);
+var after = new Order([new(8, 40m), new(7, 50m)]);
+var result = selected.Compare(before, after);
+var change = result.Changes.Single();
+if (change.Kind != StructureChangeKind.Modified || change.Path[1].Key is not 7 ||
+    change.Before?.Value is not 100m || change.After?.Value is not 50m)
+    throw new InvalidOperationException("明細 7 の単価を確認してください。");
+
+var ja = CultureInfo.GetCultureInfo("ja-JP");
+var screen = result.ForDisplay(new() { UICulture = ja, Culture = ja, PathSeparator = "・" });
+Console.Write(screen.RenderMarkdown());
+File.WriteAllText("order.html", screen.RenderHtml());
+
+[GenerateStructureSchema("orders")]
+public sealed record Order([property: StructureDisplayName("明細")] Line[] Lines);
+
+public sealed record Line(
+    [property: StructureSchemaKey] int Id,
+    [property: StructureSchemaMemberId("price"), StructureDisplayName("単価")] decimal UnitPrice);
+```
+
+```sh
+dotnet run --project OrderGuide -c Release --no-restore
+```
+
+[図の左側](order-view.svg)の `Select` までは注文データを使いません。右側の `Compare` で得た一つの比較結果を `ForDisplay` で書式化します。`RenderMarkdown` と `RenderHtml` は画面に表示した名前と金額を再利用します。入力は結果を使い終えるまで変更しないでください。
+
+## 出力を確認する
+
+標準出力に次の Markdown が出ます。明細の一覧自体と明細 7 自体には追加や削除がなく、その子の単価が変わっています。
+
+```markdown
+| 項目 | 変更前 | 変更後 | 差分 |
+| --- | --- | --- | --- |
+| 明細 | *グループ* | *グループ* | 変更なし |
+| 明細・7 | *グループ* | *グループ* | 変更なし |
+| 明細・7・単価 | 100 | 50 | 変更 |
+```
+
+作業ディレクトリの `order.html` には次の HTML 断片が入ります。再実行すると同じファイルを上書きします。
+
+```html
+<table><thead><tr><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">差分</th></tr></thead><tbody>
+<tr><th scope="row">明細</th><td><em>グループ</em></td><td><em>グループ</em></td><td>変更なし</td></tr>
+<tr><th scope="row">明細・7</th><td><em>グループ</em></td><td><em>グループ</em></td><td>変更なし</td></tr>
+<tr><th scope="row">明細・7・単価</th><td>100</td><td>50</td><td>変更</td></tr>
+</tbody></table>
+```
+
+## 保存した選択から同じ明細を開く
+
+移行例を試す場合だけ、[定義](../tests/SelectionContracts/Fixtures/order-definition.json)と[選択](../tests/SelectionContracts/Fixtures/order-selection.json)の JSON を作業ディレクトリに保存します。GitHub で開いた場合はファイルの内容をそのままダウンロードしてください。
+
+```sh
+dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json order-selection.json
+```
+
+この例では C# の名前が `UnitPrice` で、保存に使う項目 ID は `price` です。定義に差がないことを確認してから選択を復元すると、同じ Markdown と HTML が出ます。実際のアプリでは型に安定した識別子を使い、規則の変更も確認してください。[定義や計算式が変わった場合](restart.md) ・ [保存形式ごとの復元条件](upgrade-0.2.md)
+
+## 検証記録
+
+[エージェント向け手順](../skills/structuralview/SKILL.md)は、モデルと利用側を別のプロジェクトにして同じ明細を比較します。そちらのコードはこのページのコードと独立して実行できます。
+
+| パッケージ | SDK | このページの手順 | エージェント向けの手順 |
+|---|---|---|---|
+| 0.3.0-alpha.1 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+| 0.3.0-alpha.1 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+
+パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では各リンクのコミット ID とパッケージの記録が一致し、該当する資料がソースにあることを確認します。公開前でも実行できるように、GitHub への接続は行いません。
+
+開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.3.0-alpha.1.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。

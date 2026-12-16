@@ -1,0 +1,157 @@
+"""配布パッケージと二つの導入手順から、それぞれ空の場所に利用アプリを作る。"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = "Immutive.StructuralView"
+GUIDE = "docs/package-usage.md"
+SKILL = "skills/structuralview/SKILL.md"
+
+
+def check_links(package, source):
+    with ZipFile(package) as archive:
+        metadata = ET.fromstring(archive.read(PACKAGE + ".nuspec"))
+        version = metadata.findtext(".//{*}version")
+        commit = metadata.find(".//{*}repository").get("commit", "")
+        readme = archive.read(metadata.findtext(".//{*}readme")).decode("utf-8-sig")
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) or readme.splitlines()[0] != f"# {PACKAGE} {version}":
+        raise RuntimeError("README の版とパッケージのコミットを確認してください。")
+    if (source / ".git").exists():
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
+        if head != commit:
+            raise RuntimeError("配布物と照合する資料のコミットが一致しません。")
+    prefix = f"https://github.com/Immutive/StructuralView/blob/{commit}/"
+    expected = {GUIDE, SKILL, "docs/views.md", "docs/order-view.svg", "docs/restart.md",
+                "docs/upgrade-0.2.md", "examples/OrderReview/order.md", "examples/OrderReview/order.html"}
+    for url in re.findall(r"\]\(([^)]+)\)", readme):
+        path = url.removeprefix(prefix).split("#")[0]
+        if not url.startswith(prefix) or not (source / path).is_file():
+            raise RuntimeError(f"README のリンクが同じ版の資料を指していません。{url}")
+        expected.discard(path)
+    if expected:
+        raise RuntimeError(f"パッケージからたどれない資料があります。{sorted(expected)}")
+
+    # 図で使う選択と値が導入例に対応することを確認する。
+    drawing = ET.parse(source / "docs/order-view.svg")
+    labels = {text.text for text in drawing.findall(".//{*}text")}
+    if not {"Order.StructureSchema", ".Lines.ByKey(7)", ".UnitPrice", "50", "100 → 50"} <= labels:
+        raise RuntimeError("注文の図と明細 7 の比較例が一致しません。")
+    return version
+
+
+def blocks(text, language):
+    return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+
+def sdks():
+    installed = subprocess.check_output(["dotnet", "--list-sdks"], text=True)
+    for major in (10, 11):
+        patches = re.findall(rf"^{major}\.0\.(\d+)\s", installed, re.MULTILINE)
+        if not patches:
+            raise RuntimeError(f"安定版の .NET {major} SDK が必要です。")
+        yield f"{major}.0.{max(map(int, patches))}"
+
+
+def check_restore(root, project, version, package):
+    assets = json.loads((root / project / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
+    sources = {Path(path).resolve() for path in assets["project"]["restore"]["sources"]}
+    folders = {Path(path).resolve() for path in assets["packageFolders"]}
+    packages = {key for key, item in assets["libraries"].items() if item["type"] == "package"}
+    if (sources != {root / "packages"} or folders != {root / "cache"} or
+            packages != {f"{PACKAGE}/{version}"}):
+        raise RuntimeError(f"{project} で指定外のソース、キャッシュ、依存関係を検出しました。")
+    restored = root / "cache" / PACKAGE.lower() / version / package.name.lower()
+    if restored.read_bytes() != package.read_bytes():
+        raise RuntimeError(f"{project} の復元結果が配布物と異なります。")
+
+
+def try_guide(package, source, version, sdk, document):
+    guide = (source / document).read_text(encoding="utf-8")
+    examples = blocks(guide, "csharp")
+    paths = ["OrderGuide/Program.cs"] if document == GUIDE else ["Models/Class1.cs", "Review/Program.cs"]
+    commands = blocks(guide, "sh")
+    if len(examples) != len(paths) or len(commands) != (3 if document == GUIDE else 2):
+        raise RuntimeError(f"{document} の手順またはサンプル数を確認してください。")
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        home = root / "home"
+        home.mkdir()
+        (root / "packages").mkdir()
+        shutil.copyfile(package, root / "packages" / package.name)
+        # Visual Studio などが追加したコンピューター共通のフォルダーも使用しない。
+        (root / "NuGet.Config").write_text(
+            "<configuration><packageSources><clear /></packageSources>"
+            "<fallbackPackageFolders><clear /></fallbackPackageFolders></configuration>", encoding="utf-8")
+        (root / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "disable"}}),
+                                          encoding="utf-8")
+        # SDK 本体のみ共有する。ホーム、復元先、NuGet のキャッシュは実行ごとに分ける。
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), DOTNET_CLI_HOME=str(home),
+                   APPDATA=str(home), XDG_CONFIG_HOME=str(home), LOCALAPPDATA=str(home),
+                   NUGET_PACKAGES=str(root / "cache"), NUGET_HTTP_CACHE_PATH=str(root / "http"),
+                   NUGET_PLUGINS_CACHE_PATH=str(root / "plugins"), NUGET_SCRATCH=str(root / "scratch"),
+                   DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1",
+                   DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
+                   DOTNET_CLI_USE_MSBUILD_SERVER="0", MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false",
+                   TreatWarningsAsErrors="true")
+
+        def dotnet(*args):
+            result = subprocess.run(["dotnet", *args], cwd=root, env=env, stdout=subprocess.PIPE,
+                                    text=True, encoding="utf-8", errors="replace")
+            if result.returncode:
+                print(result.stdout)
+                result.check_returncode()
+            return result.stdout
+
+        def execute(line):
+            tool, *args = shlex.split(line)
+            if tool != "dotnet":
+                raise RuntimeError(f"{document} の dotnet コマンドを確認してください。")
+            return dotnet(*args)
+
+        if dotnet("--version").strip() != sdk:
+            raise RuntimeError(f".NET SDK {sdk} が選択されませんでした。")
+        for command in commands[0].splitlines():
+            execute(command)
+        for path, code in zip(paths, examples):
+            check_restore(root, Path(path).parent, version, package)
+            (root / path).write_text(code, encoding="utf-8")
+
+        expected, = blocks(guide, "markdown" if document == GUIDE else "text")
+        for step, command in enumerate(commands[1:]):
+            if step == 1:
+                # 移行例だけに、すでに保存してある二つの JSON を渡す。
+                for name in ["order-definition.json", "order-selection.json"]:
+                    shutil.copyfile(source / "tests/SelectionContracts/Fixtures" / name, root / name)
+                (root / "order.html").unlink()
+            output = execute(command.strip())
+            if output != expected:
+                raise RuntimeError(f"{document} の記載と標準出力が一致しません。\n{output}")
+            if document == GUIDE:
+                html, = blocks(guide, "html")
+                actual = (root / "order.html").read_text(encoding="utf-8")
+                if actual != html:
+                    raise RuntimeError(f"{document} の記載と HTML が一致しません。\n{actual}")
+        print(f"{PACKAGE} {version} / SDK {sdk} / {document}  明細 7 の単価 100 → 50 を確認しました。", flush=True)
+
+
+def verify_usage(package, source=ROOT):
+    version = check_links(package, source)
+    for sdk in sdks():
+        for guide in [GUIDE, SKILL]:
+            try_guide(package, source, version, sdk, guide)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path)
+    verify_usage(parser.parse_args().package.resolve())

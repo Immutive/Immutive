@@ -1,9 +1,11 @@
 # Immutive.StructuralView 0.3.0-alpha.1
 
-.NET 10 以降で、注文などのデータから必要な項目を選び、値の取得・比較・表示を行います。ライブラリと C# 14 用のソース生成器が含まれます。
+注文のうち、明細 7 の単価だけを比較してみましょう。明細を並べ替えても ID で追跡し、100 から 50 への変更を同じ比較結果から Markdown と HTML に出力できます。
 
-1. `using Immutive.StructuralView;` を追加し、注文モデルに `[GenerateStructureSchema("orders")]` を付けます。
-2. `Order.StructureFields` から項目を選び、`Order.StructureSchema.Select(...)` で比較対象を決めます。
-3. `Read(order)` で一つの注文を読み、`Compare(before, after)` で二つの注文を比較できます。
+.NET 10 以降で利用できます。ライブラリと C# 14 用のソース生成器が含まれます。
 
-[開発版の利用例](https://github.com/Immutive/StructuralView/blob/main/README.md) ・ [属性を使わない定義](https://github.com/Immutive/StructuralView/blob/main/docs/views.md) ・ [配布版 v0.2.0 の導入手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)
+- [新しいアプリで実行する](https://github.com/Immutive/StructuralView/blob/main/docs/package-usage.md)　パッケージを追加するコマンド、Program.cs の全文、実行結果
+- [モデルとアプリを分ける](https://github.com/Immutive/StructuralView/blob/main/skills/structuralview/SKILL.md)　コーディングエージェント向けの手順
+- [図で見る注文の比較](https://github.com/Immutive/StructuralView/blob/main/docs/order-view.svg) ・ [スキーマとツリーの使い分け](https://github.com/Immutive/StructuralView/blob/main/docs/views.md)
+- [送料も含めた Markdown](https://github.com/Immutive/StructuralView/blob/main/examples/OrderReview/order.md) ・ [英語の HTML](https://github.com/Immutive/StructuralView/blob/main/examples/OrderReview/order.html)
+- [更新時の変更点](https://github.com/Immutive/StructuralView/blob/main/docs/upgrade-0.2.md) ・ [保存した定義と選択の移行](https://github.com/Immutive/StructuralView/blob/main/docs/restart.md)

@@ -1,16 +1,85 @@
 ---
 name: structuralview
-description: Immutive.StructuralView 0.2.0 を使う .NET アプリで項目の選択、値の読み取り、比較、表示、保存した選択の移行を行うときに使います。
+description: Immutive.StructuralView を使う .NET アプリで、モデルと利用側を分けて項目を選び、値の読み取り、比較、再表示、保存した選択の移行を行うときに使います。
 ---
 
-# StructuralView で明細を比較する
+# 別のアセンブリで生成した定義から明細を比較する
 
-対象プロジェクトの .NET とパッケージの版を確認する。0.2.0 は .NET 10 以降、生成プロパティは C# 14 を使う。初めて導入するときは [GitHub Release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) の nupkg をローカルの NuGet ソースに置き、`dotnet package add Immutive.StructuralView --version 0.2.0` を実行する。
+既存アプリでは対象プロジェクトの .NET、C#、パッケージの版を確認する。モデルのプロジェクトで生成された定義を利用側で参照し、モデルの名前空間と `Immutive.StructuralView` を読み込む。Native AOT では生成または手書きの定義を使う。
 
-1. `using Immutive.StructuralView;` とモデルの名前空間を読み込む。モデルを編集できる場合は注文に `[GenerateStructureSchema("orders")]`、明細の ID に `[StructureSchemaKey]` を付ける。位置引数を使ったレコードでは `[property: StructureSchemaKey]` とする。ID は同じ注文内で一意にする。
-2. 生成した `Order.StructureSchema` で定義を取得する。手書きなら `StructureSchema.Define<T>` を使う。Native AOT では生成または手書きの経路を選ぶ。
-3. 定義の合成を終えてから `Select` で必要な項目を絞る。例えば明細 7 の単価だけなら `var selected = Order.StructureSchema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);` とする。
-4. `var result = selected.Compare(before, after);` の `Changes` を調べる。左右の値は `result.Before.Values` と `result.After.Values` を使い、同じ結果を `result.RenderMarkdown()` で表示する。入力は使い終えるまで変更しない。
-5. 明細 7 の単価が 100 から 50 に変わり、明細 8 も変わるケースを実行する。並べ替えても選んだ単価の変更だけが 1 件になり、再表示しても同じ値になることを確認する。欠損は null と区別する。
+## 新しいプロジェクトで確認する
 
-既存アプリの更新では [移行手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/docs/upgrade-0.2.md) を使う。保存した定義の比較と選択の復元を分ける。形式 1 の選択が `ByKey` か `All` を含む場合は照合規則を確認し、現在の定義で選び直す。
+.NET SDK 10 または 11 を使用する。空の作業ディレクトリの `packages` に `Immutive.StructuralView.0.3.0-alpha.1.nupkg` を展開せずに置き、作業ディレクトリから次を実行する。
+
+```sh
+dotnet new classlib --name Models --no-restore
+dotnet new console --name Review --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 0.3.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 0.3.0-alpha.1 --no-restore
+dotnet reference add Models --project Review
+dotnet restore Review --source ./packages --no-http-cache
+```
+
+`Models/Class1.cs` を置き換える。別のプロジェクトから使う注文と明細を公開し、各注文内で一意な明細 ID を指定する。
+
+```csharp
+using Immutive.StructuralView;
+
+namespace Models;
+
+[GenerateStructureSchema("orders")]
+public sealed record Order(Line[] Lines);
+
+public sealed record Line([property: StructureSchemaKey] int Id, decimal? UnitPrice);
+```
+
+`Review/Program.cs` を置き換える。定義を合成するときは、すべての項目を配置してから `Select` を呼ぶ。変更前後の値と出力には同じ比較結果を使う。入力は結果を使い終えるまで変更しない。
+
+```csharp
+using System.Globalization;
+using Immutive.StructuralView;
+using Models;
+
+Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+var schema = Order.StructureSchema;
+var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
+var before = new Order([new(7, 100m), new(8, 25m)]);
+var after = new Order([new(8, 40m), new(7, 50m)]);
+var comparison = selected.CompareTrees(selected.Read(before), selected.Read(after));
+
+if (comparison.Changes.Single() is not { Kind: StructureChangeKind.Modified, Path: [_, { Key: 7 }, _] } ||
+    comparison.Before.Values.Single().Value is not 100m ||
+    comparison.After.Values.Single().Value is not 50m)
+    throw new InvalidOperationException("選択した単価と変更件数が一致しません。");
+
+var style = new StructureStyle { Culture = CultureInfo.InvariantCulture, UICulture = new("en-US") };
+var screen = comparison.ForDisplay(style);
+var price = screen.After.Values.Single();
+var previous = screen.GetCounterpart(price);
+if (previous?.Text != "100" || price.Text != "50" ||
+    screen.RenderMarkdown() != comparison.RenderMarkdown(style) ||
+    screen.RenderHtml() != comparison.RenderHtml(style))
+    throw new InvalidOperationException("変更前後の表示を確認してください。");
+
+var missing = selected.Read(new Order([])).Values.Single();
+var empty = selected.Read(new Order([new(7, null)])).Values.Single();
+if (missing.Status != StructureValueStatus.Missing ||
+    empty is not { Status: StructureValueStatus.Present, Value: null })
+    throw new InvalidOperationException("明細の欠損と単価の null を確認してください。");
+
+Console.WriteLine($"{price.DisplayPath}  {previous.Text} → {price.Text}  {price.Status}");
+```
+
+```sh
+dotnet run --project Review -c Release --no-restore
+```
+
+期待する出力は次の 1 行。明細の順序と明細 8 の単価も変わるが、変更は選択した明細 7 の単価の 1 件となる。
+
+```text
+Lines / 7 / UnitPrice  100 → 50  Modified
+```
+
+## 保存した選択を移行する
+
+[移行の実行例](../../docs/package-usage.md#保存した選択から同じ明細を開く)で定義の比較と選択の復元を分ける。形式 1 の `ByKey` や `All` は照合規則を確認してから選び直す。[復元条件](../../docs/upgrade-0.2.md)と[変更時の確認項目](../../docs/restart.md)を参照する。
