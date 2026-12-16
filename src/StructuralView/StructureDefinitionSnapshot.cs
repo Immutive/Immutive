@@ -194,7 +194,7 @@ internal sealed record StructureDefinitionDocument(string Format, int Version, E
     ImmutableArray<DefinitionSemanticContract> Semantics);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false)]
 [JsonSerializable(typeof(StructureDefinitionDocument))]
 internal partial class StructureDefinitionJsonContext : JsonSerializerContext;
 

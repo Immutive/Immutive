@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../ExtensionScopes/BulkPricing.cs" Link="BulkPricing.cs" />
+    <Compile Include="../SelectionContracts/StoredDocuments.cs" Link="StoredDocuments.cs" />
     <Compile Include="../SelectionContracts/CombinationCases.cs" Link="CombinationCases.cs" />
     <Compile Include="../SelectionContracts/CombinationLifetime.cs" Link="CombinationLifetime.cs" />
     <Compile Include="../StructuralView.ViewKeys/OrderFlow.cs" Link="OrderFlow.cs" />

@@ -63,6 +63,14 @@ return (Orders.RestoreSelection(OrderSelection.GetRawText()),
 
 [移行テスト](../tests/SelectionContracts/Program.cs) の `CheckRuleMigration` では、v0.2.0 で保存した明細 7 の税額を使います。税額を `charges` の下へ移した場合は、新しい親の下で税額を選び直し、新しい定義と選択を一緒に保存します。税率を固定した計算で、ID を据え置いたまま 10% から 8% に変えると、同じ入力で 10 が 8 になっても定義の差分は 0 件です。
 
+## 保存データに同じ名前が二度書かれていたら
+
+[定義と選択を読み取る検査](../tests/SelectionContracts/StoredDocuments.cs)では、同じ JSON オブジェクトに同名のプロパティが複数あれば、値や記載順にかかわらず文書全体を拒否します。たとえば、明細キーに `"payload":"7"` と `"payload":"8"` があれば、どちらの明細を意図したのか判断できません。別々の明細にそれぞれ一つずつ `payload` がある場合は読み込めます。
+
+`RestoreSelection` は [設定全体の不備](keys.md#設定画面で無効な指定をまとめて知らせる) として `SelectionIndex` が null のエラーを 1 件返し、定義の `FromJson` は `ArgumentException` を投げます。以前の版で読み込めたデータでも重複があれば、元の設定を残して、保存元で項目と値を確認してから再保存してください。アプリが外側の JSON を先に読み込む場合も、重複した値の一方を捨てないようにします。
+
+[文字列キーの保存検査](../tests/SelectionContracts/UnicodeKeys.cs) では、合成済みの文字と結合文字を含む異なるキーをそれぞれ保ちます。孤立サロゲートを含むキーを JSON や保存部品に出力しようとすると `NotSupportedException` が発生します。置換文字を使って別のキーに変えてしまうのを防ぐためです。
+
 ## 古い保存形式を読み込むとき
 
 形式 1 の定義には一覧の規則 ID がありません。現在の定義で ID を付けた場合は、その差分を確認します。定義の照合と選択の復元にはそれぞれ別の確認が必要です。

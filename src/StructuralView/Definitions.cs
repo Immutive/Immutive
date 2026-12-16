@@ -277,7 +277,7 @@ internal sealed record StructureSelectionDocument(string Format, int Version, st
     E.FieldSelectionSnapshot Selection);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false)]
 [JsonSerializable(typeof(StructureSelectionDocument))]
 internal partial class StructureSelectionJsonContext : JsonSerializerContext;
 

@@ -7,6 +7,8 @@ CheckOrders();
 UseCase.Verified(8);
 CheckSchemaAttributes();
 CheckSavedFields();
+CheckDocuments();
+SavedKeys.UnicodeKeys.Check();
 UseCase.Verified(23);
 CheckRuleMigration();
 CheckRequestedRows();
@@ -113,6 +115,26 @@ static void CheckSchemaAttributes()
             Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "price" }] });
         Check(schema.Read(before).Values.Count() == 4);
     }
+}
+
+static void CheckDocuments()
+{
+    int reads = 0;
+    var line = StructureSchema.Define<StoredLine>("line", b =>
+    {
+        b.Scalar("Id", x => x.Id);
+        b.Scalar("price", x => x.UnitPrice);
+    });
+    var manual = StructureSchema.Define<StoredOrder>("orders", b =>
+        b.Repeat("Lines", x => { reads++; return x.Lines; }, x => x.Id, line));
+    foreach (var schema in new[] { StoredOrder.StructureSchema, StructureSchema.From<StoredOrder>("orders"), manual })
+    {
+        var lines = schema.GetRepeat<StoredLine>("Lines");
+        var price = lines.Element.GetField<decimal>("price");
+        var selected = schema.Select(lines.ByKey(7).Get(price), lines.ByKey(8).Get(price));
+        StoredDocuments.Check(schema, selected);
+    }
+    Check(reads == 0);
 }
 
 static void CheckSavedFields()

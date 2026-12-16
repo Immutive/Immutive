@@ -28,6 +28,7 @@ if (shipping.Read(new(null)).Values.Single().Status != StructureValueStatus.Null
     shipping.Read(new(new(3))).Values.Single().Value is not 300)
     throw new InvalidOperationException("Unexpected optional destination.");
 
+StoredDocuments.Check(source, selected);
 var restored = source.RestoreSelection(selected.SaveSelection());
 var currentReport = restored.Read(after);
 if (currentReport.Values.Single() is not { SelectionIndex: 0, Value: 11d })
