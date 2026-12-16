@@ -36,6 +36,8 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 
 実行できるサンプルは [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs) にあります。
 
+追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
+
 ## コレクションの選択
 
 | 用途 | インターフェース | 実装 |

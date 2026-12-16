@@ -221,7 +221,7 @@ def check_baseline(package: Path, baseline: Path | None, config: Path | None) ->
     return str(baseline)
 
 
-def check_consumer(version: str) -> None:
+def check_consumer(version: str, package_source: Path = ARTIFACTS) -> None:
     with tempfile.TemporaryDirectory(prefix="immutive-valuecollections-") as temporary:
         work = Path(temporary)
         project = work / "Consumer.csproj"
@@ -234,10 +234,11 @@ def check_consumer(version: str) -> None:
         configuration = ET.Element("configuration")
         sources = ET.SubElement(configuration, "packageSources")
         ET.SubElement(sources, "clear")
-        ET.SubElement(sources, "add", key="local", value=str(ARTIFACTS))
+        ET.SubElement(sources, "add", key="local", value=str(package_source))
         ET.ElementTree(configuration).write(config, encoding="utf-8", xml_declaration=True)
         program = work / "Program.cs"
         packed_contracts = """
+Recipes.Verify();
 System.Collections.Immutable.IImmutableDictionary<int, string> ordered =
     new ValueOrderedDictionary<int, string>([new(2, "two"), new(1, "one")]);
 var orderedUpdate = ordered.SetItems([new(2, "updated"), new(3, "three")])
@@ -275,6 +276,7 @@ FloatingPointConsumer.Verify(condition =>
 """
         program.write_text((ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8") +
                            "\n" + packed_contracts, encoding="utf-8")
+        (work / "Recipes.cs").write_bytes((ROOT / "examples/Recipes/Recipes.cs").read_bytes())
         write_valid_cases(work)
         write_ownership_cases(work)
         write_floating_point_cases(work)

@@ -120,7 +120,28 @@ public sealed class ValueSortedDictionary<TKey, TValue> : IValueSortedDictionary
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueSortedDictionary<TKey, TValue>? other) => Equals((IValueDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueDictionary<TKey, TValue>? other) => ValueEquality.DictionaryEquals(this, other);
+    public bool Equals(IValueDictionary<TKey, TValue>? other)
+    {
+        if (other is not ValueSortedDictionary<TKey, TValue> map || !ReferenceEquals(OrderingComparer, map.OrderingComparer))
+            return ValueEquality.DictionaryEquals(this, other);
+        if (Count != map.Count || !ReferenceEquals(KeyComparer, map.KeyComparer) ||
+            !ReferenceEquals(ValueComparer, map.ValueComparer)) return false;
+        if (ReferenceEquals(items, map.items)) return true;
+        var order = OrderingComparer;
+        var keys = KeyComparer;
+        var values = ValueComparer;
+        using var x = items.GetEnumerator();
+        using var y = map.items.GetEnumerator();
+        while (x.MoveNext())
+        {
+            y.MoveNext(); // Same count and ordering.
+            var a = x.Current;
+            var b = y.Current;
+            if (order.Compare(a.Key, b.Key) != 0 || !keys.Equals(a.Key, b.Key) ||
+                !values.Equals(a.Value, b.Value)) return false;
+        }
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueDictionary<TKey, TValue> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
