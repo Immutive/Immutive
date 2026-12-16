@@ -3,8 +3,15 @@
     <OutputType>Exe</OutputType>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <TieredCompilation>false</TieredCompilation>
+    <DefineConstants Condition="'$(External)' == 'true'">$(DefineConstants);EXTERNAL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Immutive.StructuralView" Version="[$(ConsumerVersion)]" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(External)' == 'true'">
+    <PackageReference Include="CompareNETObjects" Version="[4.84.0]" />
+    <PackageReference Include="SmartObjectDiffKit" Version="[1.0.1]" />
+    <PackageReference Include="aqua-graphcompare" Version="[1.4.0]" />
+    <PackageReference Include="ObjectDiff.Net" Version="[0.3.0]" />
   </ItemGroup>
 </Project>

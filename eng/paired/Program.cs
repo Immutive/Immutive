@@ -12,6 +12,9 @@ var methods = new List<Probe>
     Probe.For("Reflection", reflected),
     Probe.For("Selected", generated.Select(Order.StructureFields.Lines.All().Price))
 };
+#if EXTERNAL
+methods.AddRange(External.Create());
+#endif
 
 // ID は添字とも値とも重ならない。入力の並びと値から期待値を直接作る。
 foreach (int n in args is ["--quick"] ? new[] { 32 } : new[] { 128, 1024, 4096 })
@@ -30,11 +33,24 @@ foreach (int n in args is ["--quick"] ? new[] { 32 } : new[] { 128, 1024, 4096 }
         foreach (var method in methods)
         {
             var id = $"{n}\t{pattern}\t{method.Name}";
-            if (!method.Facts(left, right).OrderBy(x => x.Id).SequenceEqual(expected) ||
-                method.Count(left, right) != expected.Length || method.Any(left, right) != (expected.Length != 0))
-                throw new InvalidOperationException($"key/member/value mismatch: {id}");
-            Measure(id, "count", () => method.Count(left, right));
-            Measure(id, "first", () => method.Any(left, right) ? 1 : 0);
+            if (method.Optional && n > method.MaxSize)
+            {
+                Console.WriteLine($"# budget\t{id}");
+                continue;
+            }
+            try
+            {
+                if (!method.Facts(left, right).OrderBy(x => x.Id).SequenceEqual(expected) ||
+                    method.Count(left, right) != expected.Length || method.Any(left, right) != (expected.Length != 0))
+                    throw new InvalidOperationException("key/member/value mismatch");
+                Measure(id, "count", () => method.Count(left, right));
+                Measure(id, "first", () => method.Any(left, right) ? 1 : 0);
+            }
+            catch (Exception error) when (method.Optional && error is not OutOfMemoryException)
+            {
+                // 出力の意味が異なる場合は比率の対象から外し、原因を残す。
+                Console.WriteLine($"# incomparable\t{id}\t{error.GetType().Name}");
+            }
         }
     }
 }
@@ -45,10 +61,17 @@ foreach (var (name, right) in new (string, Order)[] {
     ("empty", new([])) })
     foreach (var probe in methods)
     {
-        int count = probe.Count(original, right);
-        if (count != (name == "reorder" ? 1 : name == "empty" ? 2 : 3))
-            throw new InvalidOperationException($"{probe.Name}/{name}: {count}");
-        Console.WriteLine($"# probe\t{probe.Name}\t{name}\t{count}");
+        try
+        {
+            int count = probe.Count(original, right);
+            if (!probe.Optional && count != (name == "reorder" ? 1 : name == "empty" ? 2 : 3))
+                throw new InvalidOperationException($"{probe.Name}/{name}: {count}");
+            Console.WriteLine($"# probe\t{probe.Name}\t{name}\t{count}");
+        }
+        catch (Exception error) when (probe.Optional && error is not OutOfMemoryException)
+        {
+            Console.WriteLine($"# probe\t{probe.Name}\t{name}\t{error.GetType().Name}");
+        }
     }
 
 static void Measure(string id, string operation, Func<int> action)
@@ -72,10 +95,14 @@ static void Measure(string id, string operation, Func<int> action)
 
 [GenerateStructureSchema("orders")]
 public sealed record Order(Line[] Lines);
-public sealed record Line([property: StructureSchemaKey] int Id, int Price);
+public sealed record Line(
+#if EXTERNAL
+    [property: SmartObjectDiffKit.DiffKey, Aqua.GraphCompare.ObjectKey]
+#endif
+    [property: StructureSchemaKey] int Id, int Price);
 internal readonly record struct Fact(int Id, int Old, int New);
 internal sealed record Probe(string Name, Func<Order, Order, int> Count, Func<Order, Order, bool> Any,
-    Func<Order, Order, IEnumerable<Fact>> Facts)
+    Func<Order, Order, IEnumerable<Fact>> Facts, bool Optional = false, int MaxSize = int.MaxValue)
 {
     internal static Probe For(string name, StructureSchema<Order> schema) =>
         new(name, (l, r) => schema.Compare(l, r).Changes.Count(), (l, r) => schema.Compare(l, r).HasChanges,

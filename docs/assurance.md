@@ -60,4 +60,10 @@ python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg
 
 [計測用の注文](../eng/paired/Program.cs)は変更なし、先頭だけ、末尾だけ、間隔を空けた変更、全件変更です。値、キー、項目、件数、変更の有無を事前に確認します。生成と Reflection、単価だけを選んだ場合の件数と最初の変更の有無を測ります。各プロセス内で予備実行後に 5 標本の中央値を求めます。実行順を組ごとに逆にし、同じ条件の結果と時間比、割り当てを `artifacts/paired` に記録します。短縮版は 32 件で 2 組、通常版は 128・1,024・4,096 件で 6 組です。版間の比率は調査用です。通常の性能ゲートとは区別します。
 
-通常の PR は短縮版、手動での Verify は通常版を実行します。`--external` で行っていた他製品との比較は [競合比較](../benchmarks/Competitors/README.md) に移しました。比較用の外部パッケージは専用の測定時にだけ復元します。
+通常の PR は短縮版、手動での Verify は通常版を実行します。どちらも外部の比較用パッケージを復元しません。
+
+### 他の実装との比較
+
+[競合比較](../benchmarks/Competitors/README.md)ではソースから生成したライブラリを使い、差分と計算項目の結果、時間、割り当て量を Git に残します。
+
+候補の nupkg 自体に対して外部 4 製品との照合を試す場合は、上記の `eng/paired/run.py` に `--external` を付けます。明細キーは[各製品の設定](../eng/paired/External.cs)と[属性](../eng/paired/Program.cs)で指定します。この追加の照合は手動のローカル実行専用です。`*-probes-external.tsv` は一度の試行で、外部製品の時間を版間の比率には含めません。単価を照合できない条件は `incomparable`、資源上限で省いた条件は `budget` と記録します。
