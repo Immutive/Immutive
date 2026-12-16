@@ -21,13 +21,19 @@ public sealed class MutationChecks
         var schema = Order.StructureSchema;
         var before = Order.Create([5, 2, 8, 3]);
         var after = Order.Create([7, 2, 3, 8], 10);
-        var changes = schema.Compare(before, after).Changes.ToArray();
+        var result = schema.Compare(before, after);
+        var changes = result.Changes.ToArray();
         Assert.Equal([StructureChangeKind.Removed, StructureChangeKind.Added, StructureChangeKind.Modified,
             StructureChangeKind.Modified, StructureChangeKind.Modified, StructureChangeKind.Reordered],
             changes.Select(c => c.Kind));
         Assert.Equal([5, 7, 2, 3, 8], changes.Take(5).Select(c => c.Path[1].Key));
         Assert.Equal([2, 8, 3], changes[^1].BeforeOrder);
         Assert.Equal([2, 3, 8], changes[^1].AfterOrder);
+
+        // An unpaired element is distinct from a matched group changing to null.
+        var view = result.ForDisplay(new());
+        Assert.False(view.Changes[0].Before!.IsBoundary);
+        Assert.False(view.Changes[1].After!.IsBoundary);
         Assert.Equal([StructureChangeKind.Removed, StructureChangeKind.Added],
             schema.Compare(before, Order.Create([2, 7, 8, 3])).Changes.Select(c => c.Kind));
         Assert.Empty(schema.Compare(before, Order.Create([5, 2, 8, 3])).Changes);
