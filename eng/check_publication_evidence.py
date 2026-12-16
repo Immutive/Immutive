@@ -13,10 +13,15 @@ def product_digest():
     digest = hashlib.sha256()
     paths = [p for p in (ROOT / "src").rglob("*") if p.is_file()
              and not {"bin", "obj"}.intersection(p.relative_to(ROOT).parts)]
-    paths += [ROOT / "Directory.Build.props", ROOT / "global.json"]
+    paths += [ROOT / "global.json"]
+    # Version-only changes must not invalidate measured runtime code.
     for path in sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix()):
         digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0")
         digest.update(hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).digest())
+    props = (ROOT / "Directory.Build.props").read_text(encoding="utf-8")
+    import re
+    props = re.sub(r"<Version>[^<]+</Version>", "<Version>VERSION</Version>", props)
+    digest.update(props.encode())
     return digest.hexdigest()
 
 
