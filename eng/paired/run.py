@@ -18,7 +18,7 @@ PACKAGE = "Immutive.StructuralView"
 BUILTIN = ("Generated", "Reflection", "Selected")
 
 
-def build(source, dest, external):
+def build(source, dest):
     with ZipFile(source) as archive:
         meta = ET.fromstring(archive.read(PACKAGE + ".nuspec"))
         version = meta.findtext(".//{*}version")
@@ -29,17 +29,12 @@ def build(source, dest, external):
     shutil.copyfile(source, feed / f"{PACKAGE}.{version}.nupkg")
     for file in ("Directory.Build.props", "global.json"):
         shutil.copyfile(ROOT / file, dest / file)
-    for file in ("Paired.csproj", "Program.cs", "External.cs"):
+    for file in ("Paired.csproj", "Program.cs"):
         shutil.copyfile(HERE / file, dest / file)
-    sources = ('<add key="public" value="https://api.nuget.org/v3/index.json" />' if external else "")
-    mapping = '<packageSource key="public"><package pattern="*" /></packageSource>' if external else ""
-    (dest / "NuGet.Config").write_text(f"""<configuration><packageSources><clear/>
-      <add key="local" value="feed" />{sources}</packageSources><packageSourceMapping>
-      <packageSource key="local"><package pattern="{PACKAGE}" /></packageSource>
-      {mapping}</packageSourceMapping></configuration>""", encoding="utf-8")
+    (dest / "NuGet.Config").write_text("""<configuration><packageSources><clear/>
+      <add key="local" value="feed" /></packageSources></configuration>""", encoding="utf-8")
     subprocess.run(["dotnet", "build", "Paired.csproj", "-c", "Release", "-warnaserror",
-                    "-p:RestorePackagesPath=" + str(dest / "packages"), "-p:ConsumerVersion=" + version,
-                    "-p:External=" + str(external).lower()], cwd=dest, check=True)
+                    "-p:RestorePackagesPath=" + str(dest / "packages"), "-p:ConsumerVersion=" + version], cwd=dest, check=True)
     restored = dest / f"packages/{PACKAGE.lower()}/{version}/{PACKAGE.lower()}.{version}.nupkg"
     if source.read_bytes() != restored.read_bytes():
         raise RuntimeError(f"パッケージの内容が異なります {source}")
@@ -82,7 +77,6 @@ def main():
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--quick", action="store_true", help="32 件、開始順を逆にした 2 組だけを実行")
-    parser.add_argument("--external", action="store_true", help="別プロセスで比較用の 4 パッケージを復元し、差分の内容を照合")
     args = parser.parse_args()
     home = ROOT / "artifacts/paired"
     home.mkdir(exist_ok=True, parents=True)
@@ -91,10 +85,8 @@ def main():
     sizes = [32] if args.quick else [128, 1024, 4096]
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        versions = {label: build(package, root / label, False)
+        versions = {label: build(package, root / label)
                     for label, package in (("base", args.baseline), ("head", args.candidate))}
-        if args.external:
-            build(args.candidate, root / "external", True)
         (out / "inputs.json").write_text(json.dumps({"packages": versions, "sizes": sizes,
             "platform": platform.platform(), "dotnet": subprocess.check_output(["dotnet", "--info"], text=True)},
             indent=2), encoding="utf-8")
@@ -114,8 +106,6 @@ def main():
                 print("size\tpattern\tmethod\toperation\tresult\tbase_us\thead_us\tbase_B\thead_B\ttime_ratio", file=stream)
                 for row in review(rows):
                     print("\t".join(row), file=stream)
-            if args.external:
-                execute("external", "probes")
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           python eng/first-use/score.py "$RUNNER_TEMP"/feed/*.nupkg
           options=(--quick)
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then options=(--external); fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then options=(); fi
           python eng/paired/run.py "$RUNNER_TEMP/Immutive.StructuralView.0.2.0.nupkg" "$RUNNER_TEMP"/feed/*.nupkg "${options[@]}"
       - name: Keep checked examples and paired measurements
         if: matrix.suite == 'contracts' && runner.os == 'Linux'

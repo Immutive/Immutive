@@ -55,9 +55,9 @@ python3 eng/first-use/score.py artifacts/candidate/*.nupkg --answer Answer.cs
 
 ```sh
 python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg --quick
-python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg --external
+python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg
 ```
 
 [計測用の注文](../eng/paired/Program.cs)は変更なし、先頭だけ、末尾だけ、間隔を空けた変更、全件変更です。値、キー、項目、件数、変更の有無を事前に確認します。生成と Reflection、単価だけを選んだ場合の件数と最初の変更の有無を測ります。各プロセス内で予備実行後に 5 標本の中央値を求めます。実行順を組ごとに逆にし、同じ条件の結果と時間比、割り当てを `artifacts/paired` に記録します。短縮版は 32 件で 2 組、通常版は 128・1,024・4,096 件で 6 組です。版間の比率は調査用です。通常の性能ゲートとは区別します。
 
-`--external` では [バージョンを固定した 4 パッケージ](../eng/paired/Paired.csproj)を別プロセスで使います。同じ明細 ID・項目・変更前後の値を返さないケースは `incomparable`、資源の上限で省いたケースは `budget` として記録し、性能比の計算から外します。並べ替えと追加・削除は実装ごとの扱いを記録します。通常の PR は短縮版、手動での Verify は外部比較を含む通常版を実行します。
+通常の PR は短縮版、手動での Verify は通常版を実行します。`--external` で行っていた他製品との比較は [競合比較](../benchmarks/Competitors/README.md) に移しました。比較用の外部パッケージは専用の測定時にだけ復元します。

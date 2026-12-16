@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "aqua-graphcompare": {
+        "type": "Direct",
+        "requested": "[1.4.0, 1.4.0]",
+        "resolved": "1.4.0",
+        "contentHash": "hAB9tbxEgzt/JfqGqoWf/4mpVrwweb7A1ckIHiU/XDnqKbRrSBIkPIL+AF7ysqh5ThVHruEeGNmDRIfNCY94BQ==",
+        "dependencies": {
+          "aqua-core": "5.4.1"
+        }
+      },
+      "CompareNETObjects": {
+        "type": "Direct",
+        "requested": "[4.84.0, 4.84.0]",
+        "resolved": "4.84.0",
+        "contentHash": "OkAQ9RYkiQkgDc+eLDYMNE+rJB99rQAbnUqZTVLlzxt5YkPuLFQHgV+Nk2iRlffPxaq5DDoM577EC8lyR6OOnQ==",
+        "dependencies": {
+          "System.Configuration.Configurationmanager": "8.0.0",
+          "System.Drawing.Common": "8.0.0"
+        }
+      },
+      "DeltaMapper": {
+        "type": "Direct",
+        "requested": "[1.2.0, 1.2.0]",
+        "resolved": "1.2.0",
+        "contentHash": "tFXoXaDh2Bc3FyUmNX90U0GzumplRNPP1vjVGEi7GksB7S+rFFMLnkY4WdT2LaE2gPZbFbiA3G9mgxOBuWeCdg==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.5"
+        }
+      },
+      "GraphQL": {
+        "type": "Direct",
+        "requested": "[8.8.5, 8.8.5]",
+        "resolved": "8.8.5",
+        "contentHash": "0dnaIzuzyRkpUfCBOWRLOnbTWcTpvK0pvWjgDTYoU3k/bu4Us1jkid7MPBhcth8I+6rg8SxhXFwNEenx53xUJg==",
+        "dependencies": {
+          "GraphQL-Parser": "9.5.0",
+          "GraphQL.Analyzers": "8.8.5"
+        }
+      },
+      "JetMapper": {
+        "type": "Direct",
+        "requested": "[1.2.3, 1.2.3]",
+        "resolved": "1.2.3",
+        "contentHash": "FNpm8+jNio9tHaGP3PhhKTbRbQiB7PMY72qb9uWBra/Szo1TkMO276LyzSBOXamOmJpkHF/8S9fPeKeoWXcW5Q==",
+        "dependencies": {
+          "Newtonsoft.Json": "13.0.3"
+        }
+      },
+      "JsonDiffPatch.Net": {
+        "type": "Direct",
+        "requested": "[2.5.0, 2.5.0]",
+        "resolved": "2.5.0",
+        "contentHash": "Hp1b5+DAQby54qPljfKRfpLTHn9c5hUxYfcmmtEJTlzD7lEkFQIwrUnjaNR99RV63nB+pJwDNBbL2kCMIiWc1g==",
+        "dependencies": {
+          "Newtonsoft.Json": "13.0.2"
+        }
+      },
+      "Mapsicle.Audit": {
+        "type": "Direct",
+        "requested": "[2.6.1, 2.6.1]",
+        "resolved": "2.6.1",
+        "contentHash": "ZqF4aJJ5nclueHkwaG/RZCmohbfOr0TsX7mN9v7X+AyDrgWwKerejePCeL7J/KELTkFwOkQS3L0FX/DHf4RMIQ==",
+        "dependencies": {
+          "Mapsicle.Fluent": "2.6.1"
+        }
+      },
+      "Mapster": {
+        "type": "Direct",
+        "requested": "[10.0.14, 10.0.14]",
+        "resolved": "10.0.14",
+        "contentHash": "lsJwj0ALW/I8LSCxF6WVa9bqp5E693CC5wDzNUxkiLWr/sD2hjNMvc1p/9A9BLMfCsK6ra4hgPYg7ILkouG2Kw==",
+        "dependencies": {
+          "Mapster.Core": "10.0.14"
+        }
+      },
+      "Newtonsoft.Json": {
+        "type": "Direct",
+        "requested": "[13.0.4, 13.0.4]",
+        "resolved": "13.0.4",
+        "contentHash": "pdgNNMai3zv51W5aq268sujXUyx7SNdE2bj1wZcWjAQrKMFZV260lbqYop1d2GM67JI1huLRwxo9ZqnfF/lC6A=="
+      },
+      "ObjectDiff.Net": {
+        "type": "Direct",
+        "requested": "[0.3.0, 0.3.0]",
+        "resolved": "0.3.0",
+        "contentHash": "DIi2EdDm51exJk1Avmwxtppxt67qy24wZ/0lzH4DDt3kUIq66e8bumcAVcWncGSJT+++WMWqiGTFiDrRu+6WsA=="
+      },
+      "Riok.Mapperly": {
+        "type": "Direct",
+        "requested": "[4.3.1, 4.3.1]",
+        "resolved": "4.3.1",
+        "contentHash": "oSE+OVLHyiojrws0QVbQaAT2YKsYbyHqJXPdV7EhGseR/dYgeWS2x1T5qY5I4E+RJkJqMSG+FyZOq4SljWgJWQ=="
+      },
+      "SmartObjectDiffKit": {
+        "type": "Direct",
+        "requested": "[1.0.1, 1.0.1]",
+        "resolved": "1.0.1",
+        "contentHash": "fUrdZHR5/rKTOdKtLzzv/ITYjIcBDPn4rA5TG8UzaRxZxfLrE9VcPIdcq2AMa1H91/HUhkRhF1izGTEU540Krw=="
+      },
+      "SystemTextJson.JsonDiffPatch": {
+        "type": "Direct",
+        "requested": "[2.0.0, 2.0.0]",
+        "resolved": "2.0.0",
+        "contentHash": "77lUHCNLQGAIi6lKQBOV1spvZJuENh8it4lLA/i8062ZUEQ0w9AFqw7qyoNYzfc/xzQ5XzDY1QIO/58DbKqvSw=="
+      },
+      "XMLUnit.Core": {
+        "type": "Direct",
+        "requested": "[2.11.2, 2.11.2]",
+        "resolved": "2.11.2",
+        "contentHash": "XzL2K/AD5GeZgrYol0yqWFOkVnWywBUw/T45JjcKN25rIdZmDYF9vYPQrNwnfLGoAMuhv+850Hcq2Wpty82ejQ=="
+      },
+      "aqua-core": {
+        "type": "Transitive",
+        "resolved": "5.4.1",
+        "contentHash": "aI1I/3m/krjJXY9VSbXno8jtl1QS9Tv4sGIl5HxXXezs+qzJ+X5tMBZpcZOlFJQW8mhcFnxLx8ka5SaimBbtng=="
+      },
+      "GraphQL-Parser": {
+        "type": "Transitive",
+        "resolved": "9.5.0",
+        "contentHash": "5XWJGKHdVi8pyD4P0EglmJmlXEGs0HzvGlEBf3+/Ve1jLYBBKIOkKvY0Ej17b9Kn1bbBxkrmghqbmsMbkLL1nQ=="
+      },
+      "GraphQL.Analyzers": {
+        "type": "Transitive",
+        "resolved": "8.8.5",
+        "contentHash": "2pmvrDAPbjNZfl7CB19cKpQ5y92A+tb1aPVZepz46KTx00/7nTojBTL9iJAOFVoKbq0I0sdZjj60aJLFKY/z8Q=="
+      },
+      "Mapsicle": {
+        "type": "Transitive",
+        "resolved": "2.6.1",
+        "contentHash": "L5gAHwawkZ3ndU1wYVFJRupsdeAuBq4q2ty2rPt1RdQ12PJJQXGDa0WzRO0lB7ej7FDYNIe+ewlA0eTpKfwqiA=="
+      },
+      "Mapsicle.Fluent": {
+        "type": "Transitive",
+        "resolved": "2.6.1",
+        "contentHash": "9X0qvVb38vcKM+X4HSYzWAvPF7UUNqXVf0K71OrFHK0VVWQ3B8GwJYtphQhF1vlOlTZTLqDleRSnWbCHeA24lQ==",
+        "dependencies": {
+          "Mapsicle": "2.6.1",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.0"
+        }
+      },
+      "Mapster.Core": {
+        "type": "Transitive",
+        "resolved": "10.0.14",
+        "contentHash": "8ad9PtJ9iKXjdwanPBGQrFb3ww0qJLkNE7y2A1vueCoqNaA2rSQZjyFvYPw9708uKTKy4zMhgKUPqNXUg/1ZUw=="
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "Transitive",
+        "resolved": "10.0.5",
+        "contentHash": "iVMtq9eRvzyhx8949EGT0OCYJfXi737SbRVzWXE5GrOgGj5AaZ9eUuxA/BSUfmOMALKn/g8KfFaNQw0eiB3lyA=="
+      },
+      "Microsoft.Win32.SystemEvents": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "9opKRyOKMCi2xJ7Bj7kxtZ1r9vbzosMvRrdEhVhDz8j8MoBGgB+WmC94yH839NPH+BclAjtQ/pyagvi/8gDLkw=="
+      },
+      "System.Configuration.ConfigurationManager": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "JlYi9XVvIREURRUlGMr1F6vOFLk7YSY4p1vHo4kX3tQ0AGrjqlRWHDi66ImHhy6qwXBG3BJ6Y1QlYQ+Qz6Xgww==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "8.0.0",
+          "System.Security.Cryptography.ProtectedData": "8.0.0"
+        }
+      },
+      "System.Diagnostics.EventLog": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "fdYxcRjQqTTacKId/2IECojlDSFvp7LP5N78+0z/xH7v/Tuw5ZAxu23Y6PTCRinqyu2ePx+Gn1098NC6jM6d+A=="
+      },
+      "System.Drawing.Common": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "JkbHJjtI/dWc5dfmEdJlbe3VwgZqCkZRtfuWFh5GOv0f+gGCfBtzMpIVkmdkj2AObO9y+oiOi81UGwH3aBYuqA==",
+        "dependencies": {
+          "Microsoft.Win32.SystemEvents": "8.0.0"
+        }
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "+TUFINV2q2ifyXauQXRwy4CiBhqvDEDZeVJU7qfxya4aRYOKzVBpN+4acx25VcPB9ywUN6C0n8drWl110PhZEg=="
+      },
+      "Immutive.StructuralView": {
+        "type": "Project"
+      }
+    },
+    "net11.0": {
+      "aqua-graphcompare": {
+        "type": "Direct",
+        "requested": "[1.4.0, 1.4.0]",
+        "resolved": "1.4.0",
+        "contentHash": "hAB9tbxEgzt/JfqGqoWf/4mpVrwweb7A1ckIHiU/XDnqKbRrSBIkPIL+AF7ysqh5ThVHruEeGNmDRIfNCY94BQ==",
+        "dependencies": {
+          "aqua-core": "5.4.1"
+        }
+      },
+      "CompareNETObjects": {
+        "type": "Direct",
+        "requested": "[4.84.0, 4.84.0]",
+        "resolved": "4.84.0",
+        "contentHash": "OkAQ9RYkiQkgDc+eLDYMNE+rJB99rQAbnUqZTVLlzxt5YkPuLFQHgV+Nk2iRlffPxaq5DDoM577EC8lyR6OOnQ==",
+        "dependencies": {
+          "System.Configuration.Configurationmanager": "8.0.0",
+          "System.Drawing.Common": "8.0.0"
+        }
+      },
+      "DeltaMapper": {
+        "type": "Direct",
+        "requested": "[1.2.0, 1.2.0]",
+        "resolved": "1.2.0",
+        "contentHash": "tFXoXaDh2Bc3FyUmNX90U0GzumplRNPP1vjVGEi7GksB7S+rFFMLnkY4WdT2LaE2gPZbFbiA3G9mgxOBuWeCdg=="
+      },
+      "GraphQL": {
+        "type": "Direct",
+        "requested": "[8.8.5, 8.8.5]",
+        "resolved": "8.8.5",
+        "contentHash": "0dnaIzuzyRkpUfCBOWRLOnbTWcTpvK0pvWjgDTYoU3k/bu4Us1jkid7MPBhcth8I+6rg8SxhXFwNEenx53xUJg==",
+        "dependencies": {
+          "GraphQL-Parser": "9.5.0",
+          "GraphQL.Analyzers": "8.8.5"
+        }
+      },
+      "JetMapper": {
+        "type": "Direct",
+        "requested": "[1.2.3, 1.2.3]",
+        "resolved": "1.2.3",
+        "contentHash": "FNpm8+jNio9tHaGP3PhhKTbRbQiB7PMY72qb9uWBra/Szo1TkMO276LyzSBOXamOmJpkHF/8S9fPeKeoWXcW5Q==",
+        "dependencies": {
+          "Newtonsoft.Json": "13.0.3"
+        }
+      },
+      "JsonDiffPatch.Net": {
+        "type": "Direct",
+        "requested": "[2.5.0, 2.5.0]",
+        "resolved": "2.5.0",
+        "contentHash": "Hp1b5+DAQby54qPljfKRfpLTHn9c5hUxYfcmmtEJTlzD7lEkFQIwrUnjaNR99RV63nB+pJwDNBbL2kCMIiWc1g==",
+        "dependencies": {
+          "Newtonsoft.Json": "13.0.2"
+        }
+      },
+      "Mapsicle.Audit": {
+        "type": "Direct",
+        "requested": "[2.6.1, 2.6.1]",
+        "resolved": "2.6.1",
+        "contentHash": "ZqF4aJJ5nclueHkwaG/RZCmohbfOr0TsX7mN9v7X+AyDrgWwKerejePCeL7J/KELTkFwOkQS3L0FX/DHf4RMIQ==",
+        "dependencies": {
+          "Mapsicle.Fluent": "2.6.1"
+        }
+      },
+      "Mapster": {
+        "type": "Direct",
+        "requested": "[10.0.14, 10.0.14]",
+        "resolved": "10.0.14",
+        "contentHash": "lsJwj0ALW/I8LSCxF6WVa9bqp5E693CC5wDzNUxkiLWr/sD2hjNMvc1p/9A9BLMfCsK6ra4hgPYg7ILkouG2Kw==",
+        "dependencies": {
+          "Mapster.Core": "10.0.14"
+        }
+      },
+      "Newtonsoft.Json": {
+        "type": "Direct",
+        "requested": "[13.0.4, 13.0.4]",
+        "resolved": "13.0.4",
+        "contentHash": "pdgNNMai3zv51W5aq268sujXUyx7SNdE2bj1wZcWjAQrKMFZV260lbqYop1d2GM67JI1huLRwxo9ZqnfF/lC6A=="
+      },
+      "ObjectDiff.Net": {
+        "type": "Direct",
+        "requested": "[0.3.0, 0.3.0]",
+        "resolved": "0.3.0",
+        "contentHash": "DIi2EdDm51exJk1Avmwxtppxt67qy24wZ/0lzH4DDt3kUIq66e8bumcAVcWncGSJT+++WMWqiGTFiDrRu+6WsA=="
+      },
+      "Riok.Mapperly": {
+        "type": "Direct",
+        "requested": "[4.3.1, 4.3.1]",
+        "resolved": "4.3.1",
+        "contentHash": "oSE+OVLHyiojrws0QVbQaAT2YKsYbyHqJXPdV7EhGseR/dYgeWS2x1T5qY5I4E+RJkJqMSG+FyZOq4SljWgJWQ=="
+      },
+      "SmartObjectDiffKit": {
+        "type": "Direct",
+        "requested": "[1.0.1, 1.0.1]",
+        "resolved": "1.0.1",
+        "contentHash": "fUrdZHR5/rKTOdKtLzzv/ITYjIcBDPn4rA5TG8UzaRxZxfLrE9VcPIdcq2AMa1H91/HUhkRhF1izGTEU540Krw=="
+      },
+      "SystemTextJson.JsonDiffPatch": {
+        "type": "Direct",
+        "requested": "[2.0.0, 2.0.0]",
+        "resolved": "2.0.0",
+        "contentHash": "77lUHCNLQGAIi6lKQBOV1spvZJuENh8it4lLA/i8062ZUEQ0w9AFqw7qyoNYzfc/xzQ5XzDY1QIO/58DbKqvSw=="
+      },
+      "XMLUnit.Core": {
+        "type": "Direct",
+        "requested": "[2.11.2, 2.11.2]",
+        "resolved": "2.11.2",
+        "contentHash": "XzL2K/AD5GeZgrYol0yqWFOkVnWywBUw/T45JjcKN25rIdZmDYF9vYPQrNwnfLGoAMuhv+850Hcq2Wpty82ejQ=="
+      },
+      "aqua-core": {
+        "type": "Transitive",
+        "resolved": "5.4.1",
+        "contentHash": "aI1I/3m/krjJXY9VSbXno8jtl1QS9Tv4sGIl5HxXXezs+qzJ+X5tMBZpcZOlFJQW8mhcFnxLx8ka5SaimBbtng=="
+      },
+      "GraphQL-Parser": {
+        "type": "Transitive",
+        "resolved": "9.5.0",
+        "contentHash": "5XWJGKHdVi8pyD4P0EglmJmlXEGs0HzvGlEBf3+/Ve1jLYBBKIOkKvY0Ej17b9Kn1bbBxkrmghqbmsMbkLL1nQ=="
+      },
+      "GraphQL.Analyzers": {
+        "type": "Transitive",
+        "resolved": "8.8.5",
+        "contentHash": "2pmvrDAPbjNZfl7CB19cKpQ5y92A+tb1aPVZepz46KTx00/7nTojBTL9iJAOFVoKbq0I0sdZjj60aJLFKY/z8Q=="
+      },
+      "Mapsicle": {
+        "type": "Transitive",
+        "resolved": "2.6.1",
+        "contentHash": "L5gAHwawkZ3ndU1wYVFJRupsdeAuBq4q2ty2rPt1RdQ12PJJQXGDa0WzRO0lB7ej7FDYNIe+ewlA0eTpKfwqiA=="
+      },
+      "Mapsicle.Fluent": {
+        "type": "Transitive",
+        "resolved": "2.6.1",
+        "contentHash": "9X0qvVb38vcKM+X4HSYzWAvPF7UUNqXVf0K71OrFHK0VVWQ3B8GwJYtphQhF1vlOlTZTLqDleRSnWbCHeA24lQ==",
+        "dependencies": {
+          "Mapsicle": "2.6.1"
+        }
+      },
+      "Mapster.Core": {
+        "type": "Transitive",
+        "resolved": "10.0.14",
+        "contentHash": "8ad9PtJ9iKXjdwanPBGQrFb3ww0qJLkNE7y2A1vueCoqNaA2rSQZjyFvYPw9708uKTKy4zMhgKUPqNXUg/1ZUw=="
+      },
+      "Microsoft.Win32.SystemEvents": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "9opKRyOKMCi2xJ7Bj7kxtZ1r9vbzosMvRrdEhVhDz8j8MoBGgB+WmC94yH839NPH+BclAjtQ/pyagvi/8gDLkw=="
+      },
+      "System.Configuration.ConfigurationManager": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "JlYi9XVvIREURRUlGMr1F6vOFLk7YSY4p1vHo4kX3tQ0AGrjqlRWHDi66ImHhy6qwXBG3BJ6Y1QlYQ+Qz6Xgww==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "8.0.0",
+          "System.Security.Cryptography.ProtectedData": "8.0.0"
+        }
+      },
+      "System.Diagnostics.EventLog": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "fdYxcRjQqTTacKId/2IECojlDSFvp7LP5N78+0z/xH7v/Tuw5ZAxu23Y6PTCRinqyu2ePx+Gn1098NC6jM6d+A=="
+      },
+      "System.Drawing.Common": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "JkbHJjtI/dWc5dfmEdJlbe3VwgZqCkZRtfuWFh5GOv0f+gGCfBtzMpIVkmdkj2AObO9y+oiOi81UGwH3aBYuqA==",
+        "dependencies": {
+          "Microsoft.Win32.SystemEvents": "8.0.0"
+        }
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "+TUFINV2q2ifyXauQXRwy4CiBhqvDEDZeVJU7qfxya4aRYOKzVBpN+4acx25VcPB9ywUN6C0n8drWl110PhZEg=="
+      },
+      "Immutive.StructuralView": {
+        "type": "Project"
+      }
+    }
+  }
+}
