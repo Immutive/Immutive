@@ -261,6 +261,19 @@ Comparisons within each run. Frozen uses a reproduction of the old path; SortedA
 
 In #36 persistent dictionary equality was 239.089 µs for ValueDictionary, 240.993 µs for generic BCL content comparison and 229.800 µs for int-specific BCL comparison. Ordered retains 8,463,024 B for 65 snapshots versus BCL 6,324,760 B. Direct construction is 42.03 µs versus BCL 23.38 µs. Simplicity and compatibility were prioritized.
 
+## Builder comparison with matched output contracts
+
+4096 dictionary entries, 16 existing-value replacements, including builder creation and final snapshot. Same-run ShortRun means. Ratios normalize to ValueHashDictionary separately for each output contract.
+
+| Implementation / operation | µs | Error (µs) | B/op | Time ratio | Allocation ratio |
+|---|---:|---:|---:|---:|---:|
+| ValueHashDictionary MoveToImmutable | 11.684 | 5.839 | 97562 | 1.00 | 1.00 |
+| Badeend Build | 16.074 | 6.462 | 97336 | 1.38 | 1.00 |
+| ValueHashDictionary Build | 24.028 | 8.322 | 194837 | 1.00 | 1.00 |
+| Badeend ToValueDictionary | 27.610 | 1.867 | 194672 | 1.15 | 1.00 |
+
+Persistent ValueDictionary Build: 1.711 µs; MoveToImmutable: 1.676 µs; both 3320 B/op. Account for measurement uncertainty when interpreting mean rankings. MoveToImmutable resets the builder, whereas Badeend Build ends editing. [Measurement log](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
+
 ## Reproduction and sources
 
 Check out the measured commit and use the profiles and filters in the benchmark guide. Record measurements of current code as a separate run. Hosted runner measurements are not performance guarantees.
