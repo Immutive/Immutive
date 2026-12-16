@@ -118,6 +118,7 @@ def main():
         "docs/selection.md": EXAMPLE,
         "docs/tree.md": TREE,
         "docs/views.md": COMPOSITION,
+        "docs/extensions.md": Path("tests/TypedPricing"),
         "docs/keys.md": Path("tests/StructuralView.ViewKeys"),
     }
     for document, folder in guides.items():
