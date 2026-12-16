@@ -28,7 +28,7 @@ public sealed class EqualityAnalyzerTests
         var source = $"static class C {{ static bool M({type}? a, {type}? b) => a == b || a != b; }}";
         var diagnostics = await Analyze(source);
         Assert.Equal(new[] {"==","!="}, diagnostics.Select(d=>d.Location.SourceTree!.GetText().ToString(d.Location.SourceSpan)));
-        Assert.All(diagnostics,d=>{Assert.Equal("VC001",d.Id);Assert.Equal(DiagnosticSeverity.Warning,d.Severity);});
+        Assert.All(diagnostics,d=>{Assert.Equal("VC001",d.Id);Assert.Equal(DiagnosticSeverity.Error,d.Severity);});
     }
 
     [Theory]
@@ -409,11 +409,11 @@ public sealed class EqualityAnalyzerTests
     [InlineData("ValueDeque<int> a", "a.RemoveLast()")]
     [InlineData("ValueMultiMap<string,int> a", "a.RemoveKey(\"key\")")]
     [InlineData("IValueList<int> a", "ValueCollectionExtensions.Remove(a, 1)")]
-    public async Task Discarded_immutable_updates_are_reported_as_information(string argument, string expression)
+    public async Task Discarded_immutable_updates_are_reported_as_errors(string argument, string expression)
     {
         var diagnostic = Assert.Single(await Analyze($"static class C {{ static void M({argument}) {{ {expression}; }} }}"));
         Assert.Equal("VC002", diagnostic.Id);
-        Assert.Equal(DiagnosticSeverity.Info, diagnostic.Severity);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal(expression, diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
     }
 
@@ -448,6 +448,46 @@ public sealed class EqualityAnalyzerTests
     [Fact]
     public async Task Unrelated_named_method_is_not_reported()
         => Assert.Empty(await Analyze("static class C { static IValueList<int> Add(IValueList<int> a) => a; static void M(IValueList<int> a) { Add(a); } }"));
+
+    [Theory]
+    [InlineData("ValueListBuilder<int> a", "a.Build()")]
+    [InlineData("ValueSetBuilder<int> a", "a.Build()")]
+    [InlineData("ValueDictionaryBuilder<int,int> a", "a.Build()")]
+    [InlineData("ValueOrderedDictionaryBuilder<int,int> a", "a.Build()")]
+    [InlineData("ValueStackBuilder<int> a", "a.Build()")]
+    [InlineData("ValueQueueBuilder<int> a", "a.Build()")]
+    [InlineData("ValueDequeBuilder<int> a", "a.Build()")]
+    [InlineData("ValueMultiMapBuilder<int,int> a", "a.Build()")]
+    [InlineData("ValuePriorityQueueBuilder<int,int> a", "a.Build()")]
+    [InlineData("ValueListBuilder<int> a", "a.ToValueList()")]
+    [InlineData("ValueListBuilder<int> a", "a.ToValueArray()")]
+    [InlineData("IEnumerable<int> a", "a.ToValueList()")]
+    [InlineData("IEnumerable<int> a", "ValueCollectionExtensions.ToValueArray(a)")]
+    [InlineData("IEnumerable<int> a", "a.ToValueDeque()")]
+    [InlineData("IValueList<int> a", "a.ToBuilder()")]
+    [InlineData("IValueDeque<int> a", "a.ToBuilder()")]
+    [InlineData("int[] a", "ValueCollectionFactories.CreateValueArray<int>(a)")]
+    [InlineData("int[] a", "SpecializedFactories.CreateDeque<int>(a)")]
+    [InlineData("ValueListBuilder<int>? a", "a?.Build()")]
+    public async Task Discarded_snapshot_or_builder_creation_is_an_error(string argument, string expression)
+    {
+        var diagnostic = Assert.Single(await Analyze($"static class C {{ static void M({argument}) {{ {expression}; }} }}"));
+        Assert.Equal("VC003", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(expression, diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
+    }
+
+    [Theory]
+    [InlineData("static void M(ValueListBuilder<int> a) { _ = a.Build(); }")]
+    [InlineData("static IValueList<int> M(ValueListBuilder<int> a) => a.Build();")]
+    [InlineData("static void M(IValueList<int> a) { a.ToBuilder().Add(1); }")]
+    [InlineData("static void M(ValueListBuilder<int> a) { a.MoveToImmutable(); }")]
+    [InlineData("static void M(int[] a) { ValueArray<int>.UnsafeMoveFrom(ref a); }")]
+    [InlineData("static void M(IValueList<int> a) { _ = a.ToValueArray(); }")]
+    [InlineData("static void M(ValueListBuilder<int>? a) { _ = a?.Build(); }")]
+    [InlineData("static IValueList<int> Build(IValueList<int> a) => a; static void M(IValueList<int> a) { Build(a); }")]
+    public async Task Used_creation_and_side_effecting_operations_are_not_reported(string method)
+        => Assert.Empty(await Analyze("static class C { " + method + " }"));
 
     private const string NumberCollectionSource = """
         readonly struct NumberCollection : IValueCollection<int>
