@@ -72,6 +72,21 @@ public sealed record StructureItemStyle
         };
     }
 
+    internal void ValidateElement(Type element, Type? key)
+    {
+        Check(Presentation);
+        Check(Presentation.Before);
+        Check(Presentation.After);
+
+        void Check(E.PresentationOverride? rule)
+        {
+            if (rule?.FormatterType is { } format && format != element)
+                throw new ArgumentException($"The element formatter must accept {element}.");
+            if (rule?.KeyFormatterType is { } keyFormat && keyFormat != key)
+                throw new ArgumentException("The key formatter does not match the collection key type.");
+        }
+    }
+
     // 表示順だけの指定で書式の探索を増やさず、書式だけの指定では元の配置を再利用する。
     internal ImmutableDictionary<TKey, E.PresentationOverride> SetPresentation<TKey>(
         ImmutableDictionary<TKey, E.PresentationOverride> rules, TKey key) where TKey : notnull =>
@@ -155,6 +170,31 @@ public sealed partial record StructureStyle
         if (repeat.Path.Steps is not [string id])
             throw new ArgumentException("Expected a direct repeat.", nameof(repeat));
         return WithMember<T>(id, item);
+    }
+
+    /// <summary>指定した繰り返しの直下にあるすべての要素に表示設定を適用します。</summary>
+    /// <remarks>
+    /// ルートからグループをたどった先も指定できます。別の繰り返しの内側は指定できません。
+    /// 辞書では値に WithFormat、キーに WithKeyFormat を使います。個々の WithPath が優先します。
+    /// </remarks>
+    public StructureStyle WithElement<T, TElement>(StructureRepeat<T, TElement> repeat, StructureItemStyle item)
+    {
+        ArgumentNullException.ThrowIfNull(repeat);
+        ArgumentNullException.ThrowIfNull(item);
+        var path = E.StructurePath.Root;
+        foreach (var step in repeat.Path.Steps)
+        {
+            if (step is null) throw new ArgumentException("Expected a repeat outside other repeats.", nameof(repeat));
+            path = path.Append(new E.PathSegment.Member(step));
+        }
+        if (path.IsRoot) throw new ArgumentException("Expected a named collection.", nameof(repeat));
+        item.ValidateElement(typeof(TElement), repeat.Validate(repeat.Context).Repetition!.KeyType);
+        var target = new E.ElementPlacement(typeof(T), path);
+        return this with
+        {
+            Presentation = Presentation with { ElementPaths = item.SetPresentation(Presentation.ElementPaths, target) },
+            ProjectionRules = ProjectionRules with { ElementPaths = item.SetProjection(ProjectionRules.ElementPaths, target) }
+        };
     }
 
     /// <summary>ルート直下の単一値を型付きで指定します。同じ型の同じメンバーに共通です。</summary>

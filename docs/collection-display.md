@@ -30,3 +30,30 @@ var screen = Cart.StructureSchema.Read(model).ForDisplay(style);
 [辞書を展開した表](../tests/RenderContracts/DictionaryTables.cs)では、表示順を表す 0 始まりの番号でキーと値をまとめます。横持ちならキーと値を別の列に、縦持ちなら別の行に出力します。たとえば商品コード Tea の価格が 100 から 120 に変わると、横持ちの比較表では同じ行に「Tea → Tea」と「100 → 120」が並びます。
 
 `WithType<T>` で型全体、`WithMember` でその型のメンバー、`WithPath` で一か所を指定できます。後者ほど優先します。同じ指定先への設定は置き換えです。`UseDefaultLabel`、`UseDefaultFormat`、`UseDefaultKeyFormat` を個別に false にすると、その項目の既定値だけを使わずに済みます。`ClearOrder = true` は指定された順序を解除します。
+
+## 辞書の値や配列の要素をまとめて表示する
+
+[料金の一覧の実行例](../tests/DisplayContracts/ElementStyles.cs)では、既読のツリーに二つの画面用の設定を適用します。新しい商品が追加されてもキーごとに書式を登録する必要はありません。
+
+```csharp
+var fields = Fees.StructureFields;
+var plain = new StructureStyle().WithTypeFormat<int>((n, c) => n.ToString("D2", c));
+var style = plain
+    .WithMember(fields.Prices.Source, new StructureItemStyle
+    {
+        CollectionDisplay = StructureCollectionDisplay.Entries
+    }.WithKeyFormat<string>((key, _) => "商品" + key))
+    .WithElement(fields.Prices.Source, new StructureItemStyle()
+        .WithFormat<int>((n, c) => n.ToString("D4", c)))
+    .WithElement(fields.Amounts.Source, new StructureItemStyle()
+        .WithFormat<int>((n, c) => n.ToString("D3", c)));
+
+var tree = Fees.StructureSchema.Read(new Fees(
+    new() { ["A"] = 7 }, [8], 9, [], new([]), new([])));
+var summary = tree.ForDisplay(plain);
+var details = tree.ForDisplay(style);
+```
+
+`summary` で 07、08、09 と表示する値が、`details` では商品 A の値 0007、料金 008、合計 09 になります。値の書式は個々の `WithPath`、`WithElement`、型の設定の順で優先します。キーの書式を `WithElement` にも指定した場合は、繰り返しの `WithMember` より優先します。左右の書式は `StructureSide.Before` と `StructureSide.After` で変えられます。
+
+`WithElement` はルートの型と、そこから繰り返しに至るメンバー ID の並びで対象を決めます。`fields.Current.Amounts.Source` の設定は同じ型の `fields.Previous.Amounts.Source` に及びません。要素がグループの場合、その中の各値に同じ書式が伝わることもありません。別の繰り返しの内側を指定すると例外になります。特定の明細の一部分だけを変える場合は、実際の要素の位置で `WithPath` を指定してください。

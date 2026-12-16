@@ -5,7 +5,7 @@ namespace Immutive.StructuralView;
 
 /// <summary>表示の言語・書式・配置です。元の値と差分は変えません。</summary>
 /// <remarks>
-/// 書式の優先順位は元の経路、メンバー、宣言型、スキーマの項目書式、数値の共通書式です。
+/// 書式の優先順位は元の経路、繰り返しの要素またはメンバー、宣言型、スキーマの項目書式、数値の共通書式です。
 /// 同じ範囲では左右別の書式を優先します。個別の書式が null を返した場合は既定の表示に戻ります。
 /// </remarks>
 public sealed partial record StructureStyle
@@ -48,7 +48,8 @@ public sealed partial record StructureStyle
     internal E.ProjectionConfiguration? Projection()
     {
         bool usePlacement = UseDefaults && UseDefaultPlacement;
-        if (usePlacement && ProjectionRules.Types.IsEmpty && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty && HiddenPaths.Count == 0)
+        if (usePlacement && ProjectionRules.Types.IsEmpty && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty &&
+            ProjectionRules.ElementPaths.IsEmpty && HiddenPaths.Count == 0)
             return null;
         var paths = ProjectionRules.Paths;
         foreach (var path in HiddenPaths)
@@ -63,7 +64,8 @@ public sealed partial record StructureStyle
     internal E.RenderConfiguration Configuration(E.PresentationConfiguration? defaults = null, bool comparison = false,
         E.ProjectionRules? columnRules = null)
     {
-        bool configured = !Presentation.Types.IsEmpty || !Presentation.Members.IsEmpty || !Presentation.Paths.IsEmpty;
+        bool configured = !Presentation.Types.IsEmpty || !Presentation.Members.IsEmpty || !Presentation.Paths.IsEmpty ||
+            !Presentation.ElementPaths.IsEmpty;
         defaults ??= E.PresentationConfiguration.Empty;
         var presentation = !configured && UseDefaults && NumberFormat is null ? defaults :
             new E.PresentationConfiguration(Presentation with

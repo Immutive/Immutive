@@ -127,7 +127,7 @@ StructureSchema<T>                         入力から独立した定義
 
 モデルに指定した[表示の既定値と翻訳キー](display-defaults.md)は、入力を取得する前に検査できます。画面ごとに上書きしても、定義の親や比較用のキーは変わりません。
 
-`ForDisplay(style)` は `StructureStyle` で指定した表示名、書式、表示順、非表示の設定を適用します。比較の左右は `GetCounterpart` で対応をたどれます。[表示言語や数値書式](display.md#表示言語と数値書式)を切り替えても、元の `Changes` は変わりません。[見積書の例](display-defaults.md)では翻訳の不足を入力データを読む前に確認できます。表示文字列を明示的に選択条件に使う `WhereDisplayValue` は、取得・比較の対象を決める操作です。
+`ForDisplay(style)` は `StructureStyle` で指定した表示名、書式、表示順、非表示の設定を適用します。繰り返しの直下の各要素には [`WithElement`](collection-display.md#辞書の値や配列の要素をまとめて表示する) で表示規則を指定できます。同じ型でも別の配置や要素の子孫には伝わりません。比較の左右は `GetCounterpart` で対応をたどれます。[表示言語や数値書式](display.md#表示言語と数値書式)を切り替えても、元の `Changes` は変わりません。[見積書の例](display-defaults.md)では翻訳の不足を入力データを読む前に確認できます。表示文字列を明示的に選択条件に使う `WhereDisplayValue` は、取得・比較の対象を決める操作です。
 
 一つの比較から[階層表示や縦持ち・横持ちの表](../examples/OrderReview/tables.md)を出せます。`StructureLayout` は出力時の配置を指定します。非表示にした値や識別キーは元の結果に残り得るため、アクセス制御はアプリが行います。
 

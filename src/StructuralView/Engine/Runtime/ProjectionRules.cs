@@ -24,6 +24,9 @@ internal sealed record ProjectionRules(
     bool UseDefaults = true,
     bool UseMemberIds = false)
 {
+    internal ImmutableDictionary<ElementPlacement, ProjectionOverride> ElementPaths { get; init; } =
+        ImmutableDictionary<ElementPlacement, ProjectionOverride>.Empty;
+
     internal static readonly ProjectionRules Empty = new(
         ImmutableDictionary<Type,ProjectionOverride>.Empty,
         ImmutableDictionary<(Type,string),ProjectionOverride>.Empty,
@@ -45,6 +48,7 @@ internal sealed record ProjectionRules(
             (UseMemberIds ? member.PresentationOwner : member.DeclaringType) is { } owner &&
             Members.TryGetValue((owner, UseMemberIds ? member.Id : member.OriginalName), out var declared))
             rule = declared.Apply(rule);
+        if (ElementPlacement.TryGet(ElementPaths, origin, out var element)) rule = element.Apply(rule);
         if (!Paths.IsEmpty && Paths.TryGetValue(origin.Path,out var exact)) rule = exact.Apply(rule);
         return rule;
     }
