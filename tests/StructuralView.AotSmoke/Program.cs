@@ -54,7 +54,7 @@ var visitor = new Sum();
 if (!selected.VisitValues(after, ref visitor) || visitor.Value != 11)
     throw new InvalidOperationException("Unexpected typed visitor result.");
 
-// The complete schema exercises typed rows/columns; a selected schema can use the
+// The complete schema exercises typed element members; a selected schema can use the
 // ordinary tree walker and therefore does not cover the same AOT dispatch.
 var allValues = new Sum();
 if (!source.VisitValues(after, ref allValues) || allValues.Value != 31)

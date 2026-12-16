@@ -9,7 +9,7 @@ internal static class ArrayVisitors
 {
     private const int Size = 10_000;
 
-    // 比較の左右は別インスタンス。位置で照合し、指定した行の単価だけを 1 上げる。
+    // 比較の左右は別インスタンス。位置で照合し、指定した明細の単価だけを 1 上げる。
     private static OrderBatch Input(Func<int, bool> changed) => new(Enumerable.Range(0, Size)
         .Select(i => new OrderLine(i, i + 0.5 + (changed(i) ? 1 : 0), 2 * i)).ToArray());
 
@@ -76,7 +76,7 @@ internal static class ArrayVisitors
     {
         var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "OrderBatch.StructureSchema.g.cs"));
         Console.WriteLine($"# OrderBatch の生成ソース {source.Length} B、{File.ReadLines(source.FullName).Count()} 行");
-        Console.WriteLine($"# 位置照合 {Size} 行、3 項目、初回は別プロセスで 3 標本、予熱後は交互に 7 組");
+        Console.WriteLine($"# 位置照合 {Size} 件、各要素に 3 項目、初回は別プロセスで 3 標本、予熱後は交互に 7 組");
         var baseline = new Sample[3];
         var candidate = new Sample[3];
         for (int i = 0; i < baseline.Length; i++)
