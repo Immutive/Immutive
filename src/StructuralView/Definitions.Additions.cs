@@ -62,13 +62,15 @@ public sealed class StructureAddedField<T, TValue> : StructureAddedField<T>
 {
     internal E.PathSegment.Member Member { get; }
     internal DefinitionPath Path { get; }
-    internal StructureAddedField(E.PathSegment.Member member, DefinitionPath? path = null)
-        => (Member, Path) = (member, path ?? new([member.Id]));
+    internal object? Binding { get; }
+    internal StructureAddedField(E.PathSegment.Member member, DefinitionPath? path = null, object? binding = null)
+        => (Member, Path, Binding) = (member, path ?? new([member.Id]), binding);
 
     internal override StructureSelection<TRoot> Place<TRoot>(Placement<TRoot, T> target) => target.Get(this);
 
     internal override E.FieldSelection Bind(DefinitionContext target)
     {
+        target.RequireView(Binding);
         var field = target.Find(Path);
         if (!ReferenceEquals(field.Member, Member))
             throw new ArgumentException("The added field does not belong to this root.");

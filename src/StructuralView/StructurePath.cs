@@ -27,7 +27,9 @@ public sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyList<Str
     /// <summary>親の位置です。ルートではnullです。</summary>
     public StructurePath? Parent => Inner.Parent is { } parent ? new(parent) : null;
     /// <summary>末尾の要素です。ルートでは null です。</summary>
-    public StructurePathSegment? LastSegment => IsRoot ? null : this[^1];
+    public StructurePathSegment? LastSegment => Inner.LastSegment is { } last
+        ? segments.IsValueCreated ? segments.Value[^1] : new(last)
+        : null;
 
     /// <summary>ルート側から順に並んだ経路要素から位置を作ります。空ならルートを返します。</summary>
     public static StructurePath Create(IEnumerable<StructurePathSegment> segments)
@@ -107,6 +109,8 @@ public sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyList<Str
     {
         E.PathSegment.Member member => "." + member.Id,
         E.PathSegment.Index index => "[" + index.Position.ToString(CultureInfo.InvariantCulture) + "]",
+        E.PathSegment.Key { Value: E.ResultArray<int> indices } =>
+            "[" + string.Join(",", indices.Select(i => i.ToString(CultureInfo.InvariantCulture))) + "]",
         E.PathSegment.Key key => "[" + Convert.ToString(key.Value, CultureInfo.InvariantCulture) + "]",
         _ => ""
     }));

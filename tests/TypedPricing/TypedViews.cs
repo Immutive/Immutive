@@ -15,6 +15,16 @@ internal static class TypedViews
         var tree = selected.Read(input);
         Check(tree.ForDisplay(new()).Values.Single().Text == "税込1100");
         Check(tree.Values.Single().Value is 1100m);
+        var other = sales.Extend(lines.Source, pricing, line => new Pricing(line with { Quantity = 0 }), out _);
+        Reject(() => other.Select(lines.ByKey(1).Get(gross)));
+        var extended = quote.Extend("note", b => b.Scalar("Note", _ => "税込"));
+        Check(extended.Select(lines.ByKey(1).Get(gross)).Read(input).Values.Single().Value is 1100m);
+        var single = lines.Source.Element;
+        var direct = single.Extend(pricing, line => new Pricing(line), out var mapped);
+        var free = single.Extend(pricing, line => new Pricing(line with { UnitPrice = 0m }), out _);
+        var amountField = mapped.Get(Pricing.StructureFields.Total);
+        Check(direct.Select(amountField).Read(input.Lines[0]).Values.Single().Value is 1100m);
+        Reject(() => free.Select(amountField));
         Reject(() => sales.Select(lines.ByKey(1).Get(gross)));
         Reject(() => quote.Extend(lines.Source, pricing, line => new Pricing(line), out _));
         Reject(() => sales.Extend(lines.Source, pricing.Select(Pricing.StructureFields.Total),

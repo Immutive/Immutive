@@ -99,6 +99,7 @@ internal static class MapAndCoordinate
         input[-2, 5] = 17;
         var value = chosen.Read(input).Values.Single();
         Check(value.Value is 17 && value.Path[^1].Key is IReadOnlyList<int> and [-2, 5]);
+        Check(value.Path.ToString().EndsWith("[-2,5]", StringComparison.Ordinal));
         var after = (int[,])input.Clone();
         after[-2, 5] = 18;
         after[-1, 4] = 1;

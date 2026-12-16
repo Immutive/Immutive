@@ -16,8 +16,13 @@ internal static partial class TableRenderer
         private object? lastSection;
         private string? lastLabel;
 
-        internal static bool HasCell(ProjectedNode node, Change? change) =>
-            node.Origin.Node is StructureNode.Scalar or StructureNode.Group { Children.Count: 0 } || change is not null;
+        // 辞書を展開すると、親・キー・値は同じ元ノードを指す。親を一つの行とし、キーと値を別の項目にする。
+        internal static bool HasCell(ProjectedNode node, Change? change) => node.Role switch
+        {
+            ProjectionRole.MapEntry => false,
+            ProjectionRole.MapKey => true,
+            _ => node.Origin.Node is StructureNode.Scalar or StructureNode.Group { Children.Count: 0 } || change is not null
+        };
 
         // Hiding the last value can leave several nested groups with no cells.
         // Walk only already projected nodes, without executing label or key callbacks.
@@ -33,7 +38,9 @@ internal static partial class TableRenderer
         // parent even when the first child is a removal. Never keep cursor entries.
         internal void Match(RenderPaths left, Entry before, RenderPaths right, Entry after)
         {
-            if (before.Row.Origin.Node is StructureNode.Group)
+            if (before.Row.Role == ProjectionRole.MapEntry ||
+                before.Row.Role == ProjectionRole.Node && before.Row.Origin.Node is StructureNode.Group &&
+                before.Parent?.Row.Role != ProjectionRole.MapEntry)
             {
                 var old = left.Path(before);
                 var current = right.Path(after);
@@ -50,7 +57,9 @@ internal static partial class TableRenderer
         }
 
         private string Pair(string old, string current) => $"{old} {output.Labels.InlineSeparator} {current}";
-        private static bool IsElement(Entry e) => e.Row.Origin.Node.Segment is PathSegment.Index or PathSegment.Key;
+        private static bool IsElement(Entry e) =>
+            e.Row.Origin.Node.Segment is PathSegment.Index or PathSegment.Key &&
+            e.Parent?.Row.Role != ProjectionRole.MapEntry;
 
         private static Entry? Element(Entry entry)
         {

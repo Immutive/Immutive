@@ -10,7 +10,7 @@ public abstract class StructureSelection<T>
 {
     internal StructureSelection() { }
     internal abstract E.FieldSelection Bind(DefinitionContext target);
-    internal virtual StructureAddedField<TItem> BindView<TItem>(DefinitionContext view)
+    internal virtual StructureAddedField<TItem> BindView<TItem>(DefinitionContext view, object binding)
         => throw new ArgumentException("Expected a scalar member outside a repeat.");
 }
 
@@ -40,8 +40,8 @@ public sealed partial class StructureField<T, TValue> : StructureSelection<T>
         return new(typeof(TValue), Validate(target).Reference);
     }
 
-    internal override StructureAddedField<TItem> BindView<TItem>(DefinitionContext view)
-        => StructureViewFields<TItem, T>.Bind(this, view);
+    internal override StructureAddedField<TItem> BindView<TItem>(DefinitionContext view, object binding)
+        => StructureViewFields<TItem, T>.Bind(this, view, binding);
 
     internal E.FieldDefinition Validate(DefinitionContext target)
     {
@@ -73,14 +73,15 @@ internal readonly struct ElementRule
 }
 
 internal sealed class PlacedSelection<T, TValue>(DefinitionContext context, DefinitionPath path,
-    ElementRule[] selectors, DeclarationPath[] declarations, E.PathSegment.Member? addition = null) : StructureSelection<T>
+    ElementRule[] selectors, DeclarationPath[] declarations, E.PathSegment.Member? addition = null,
+    object? binding = null) : StructureSelection<T>
 {
-    internal override StructureAddedField<TItem> BindView<TItem>(DefinitionContext view)
+    internal override StructureAddedField<TItem> BindView<TItem>(DefinitionContext view, object binding)
     {
-        if (selectors.Length != 0) return base.BindView<TItem>(view);
+        if (selectors.Length != 0) return base.BindView<TItem>(view, binding);
         var field = Validate(view);
         return new StructureAddedField<TItem, TValue>(field.Member ??
-            throw new ArgumentException("Expected a scalar member."), path);
+            throw new ArgumentException("Expected a scalar member."), path, binding);
     }
 
     private E.FieldDefinition Validate(DefinitionContext target)
@@ -88,6 +89,7 @@ internal sealed class PlacedSelection<T, TValue>(DefinitionContext context, Defi
         context.RequireFamily(target);
         foreach (var declaration in declarations) declaration.Validate(target);
         var field = target.Find(path);
+        target.RequireView(binding);
         if (addition is not null && !ReferenceEquals(field.Member, addition))
             throw new ArgumentException("The added field does not belong to this placement.");
         return field;
@@ -328,7 +330,7 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
     internal StructureSelection<T> Get<TValue>(StructureAddedField<TChild, TValue> field)
     {
         ArgumentNullException.ThrowIfNull(field);
-        return new PlacedSelection<T, TValue>(context, prefix.Concat(field.Path), selectors, Declarations, field.Member);
+        return new PlacedSelection<T, TValue>(context, prefix.Concat(field.Path), selectors, Declarations, field.Member, field.Binding);
     }
 
     internal StructureGroup<T, TNext> Group<TNext>(StructureGroup<TChild, TNext> group)
@@ -405,6 +407,7 @@ internal sealed partial class DefinitionContext
             foreach (var pair in source.placedChildren) placedChildren.Add(pair.Key, pair.Value);
             foreach (var pair in source.placedMembers) placedMembers.Add(pair.Key, pair.Value);
         }
+        viewBindings = source?.viewBindings;
         CopyRulesFrom(source);
     }
 

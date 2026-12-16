@@ -6,27 +6,29 @@ namespace Immutive.StructuralView;
 public sealed class StructureViewFields<TItem, TView>
 {
     private readonly DefinitionContext view;
+    private readonly object binding = new();
+    internal void Register(DefinitionContext target) => target.RegisterView(binding);
     internal StructureViewFields(DefinitionContext view) => this.view = view;
 
     /// <summary>計算モデルで宣言した単一値を指定します。子グループの単一値も選べます。</summary>
     public StructureAddedField<TItem, TValue> Get<TValue>(StructureField<TView, TValue> field)
-        => Bind(field, view);
+        => Bind(field, view, binding);
 
     /// <summary>生成された子グループの項目を指定します。要素条件付きの選択は指定できません。</summary>
     public StructureAddedField<TItem> Get(StructureSelection<TView> field)
     {
         ArgumentNullException.ThrowIfNull(field);
-        return field.BindView<TItem>(view);
+        return field.BindView<TItem>(view, binding);
     }
 
     internal static StructureAddedField<TItem, TValue> Bind<TValue>(StructureField<TView, TValue> field,
-        DefinitionContext view)
+        DefinitionContext view, object binding)
     {
         ArgumentNullException.ThrowIfNull(field);
         var declared = field.Validate(view);
         if (declared.Member is not { } member || field.Path.Steps.Contains(null))
             throw new ArgumentException("Expected a scalar member outside a repeat.", nameof(field));
-        return new(member, field.Path);
+        return new(member, field.Path, binding);
     }
 }
 
@@ -41,6 +43,7 @@ public sealed partial class StructureSchema<T>
         var next = new DefinitionContext(context.Family, source: context);
         var result = AttachView(view, map, next);
         fields = new(view.Context);
+        fields.Register(result.Context);
         return result;
     }
 
@@ -53,6 +56,7 @@ public sealed partial class StructureSchema<T>
         var scope = RepeatScope(repeat);
         var result = AttachView(repeat, scope, view, map);
         fields = new(view.Context);
+        fields.Register(result.Context);
         return result;
     }
 
@@ -67,6 +71,7 @@ public sealed partial class StructureSchema<T>
         var next = new DefinitionContext(context.Family, source: context);
         var result = AttachGroup(group, parent, view.MapSource(map), next);
         fields = new(view.Context);
+        fields.Register(result.Context);
         return result;
     }
 
@@ -114,5 +119,19 @@ public sealed partial class StructureSchema<T>
         var child = StructureSchema<TElement>.FromCatalog(existing.Catalog.Extend(extra.Catalog, map), childContext);
         next.SetChildSchema(repeat.Path, child);
         return FromCatalog(Catalog.Extend(scope.Repeat.Reference, extra.Catalog, map), next);
+    }
+}
+
+internal sealed partial class DefinitionContext
+{
+    // 同じ計算モデルを異なる入力変換で使っても、片方の指定を他方に適用させない。
+    // 派生先に識別子のみを引き継ぎ、別の入力や計算関数は保持しない。
+    private System.Collections.Immutable.ImmutableList<object>? viewBindings;
+    internal void RegisterView(object binding)
+        => viewBindings = (viewBindings ?? System.Collections.Immutable.ImmutableList<object>.Empty).Add(binding);
+    internal void RequireView(object? binding)
+    {
+        if (binding is not null && viewBindings?.Contains(binding) != true)
+            throw new ArgumentException("The field was added by a different view mapping.");
     }
 }

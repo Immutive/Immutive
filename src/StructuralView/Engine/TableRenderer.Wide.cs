@@ -26,7 +26,7 @@ internal static partial class TableRenderer
             internal string Label { get; } = label;
             internal bool Repeated { get; } = repeated;
             internal Dictionary<object, Line> Lines { get; } = new(ReferenceEqualityComparer.Instance);
-            internal Dictionary<(StructurePath, string), Column> Columns { get; } = [];
+            internal Dictionary<(StructurePath, string, ProjectionRole), Column> Columns { get; } = [];
 
             internal Column[] OrderedColumns()
             {
@@ -72,13 +72,15 @@ internal static partial class TableRenderer
                 table.Lines.Add(row, line = new(name, origin));
             // Equal translations can refer to distinct fields. A per-item label
             // is also local: it cannot silently relabel the other items.
-            if (!table.Columns.TryGetValue((relative, heading), out var column))
+            // 辞書のキーと値は元の位置が同じで、翻訳した見出しまで一致することがある。
+            var identity = (relative, heading, entry.Row.Role);
+            if (!table.Columns.TryGetValue(identity, out var column))
             {
                 var order = rules.Resolve(entry.Row.Origin).Order;
                 var position = relative.LastSegment is PathSegment.Member member &&
                     entry.Parent?.Row.Origin.Node is StructureNode.Group { Layout: { } layout }
                     ? layout.Find(member.Id) : table.Columns.Count;
-                table.Columns.Add((relative, heading), column = new(relative, heading, order, position));
+                table.Columns.Add(identity, column = new(relative, heading, order, position));
             }
             if (!line.Cells.TryAdd(column, cell))
                 throw new InvalidOperationException("Two visible values occupy the same table position.");
