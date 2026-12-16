@@ -230,11 +230,11 @@ For each operation, normalize separately to the two ValueCollections storage imp
 
 Includes source construction. Transfer-only allocations at N32 and N4096 are 40 B for Array, 104 B for HashSet and 128 B for Dictionary. Source construction still costs time.
 
-| Type | Copy (µs) | Move (µs) | Copy (B/op) | Move (B/op) |
+| Type | Copy (µs) | Move (µs) | Copy (allocated) | Move (allocated) |
 |---|---:|---:|---:|---:|
-| Array | 1.464 | 0.725 | 32856 | 16448 |
-| HashSet | 25.657 | 24.912 | 155832 | 78000 |
-| Dictionary | 64.034 | 22.043 | 194800 | 97480 |
+| Array | 2.799 | 1.481 | 32.09 KB | 16.06 KB |
+| HashSet | 27.640 | 20.302 | 152.18 KB | 76.17 KB |
+| Dictionary | 63.051 | 24.959 | 190.23 KB | 95.20 KB |
 
 ## Retained memory
 
@@ -269,12 +269,12 @@ In #36 persistent dictionary equality was 239.089 µs for ValueDictionary, 240.9
 
 | Implementation / operation | µs | Error (µs) | B/op | Time ratio | Allocation ratio |
 |---|---:|---:|---:|---:|---:|
-| ValueHashDictionary MoveToImmutable | 11.684 | 5.839 | 97562 | 1.00 | 1.00 |
-| Badeend Build | 16.074 | 6.462 | 97336 | 1.38 | 1.00 |
-| ValueHashDictionary Build | 24.028 | 8.322 | 194837 | 1.00 | 1.00 |
-| Badeend ToValueDictionary | 27.610 | 1.867 | 194672 | 1.15 | 1.00 |
+| ValueHashDictionary MoveToImmutable | 15.975 | 1.552 | 97562 | 1.00 | 1.00 |
+| Badeend Build | 22.333 | 4.673 | 97336 | 1.40 | 1.00 |
+| ValueHashDictionary Build | 32.080 | 7.800 | 194837 | 1.00 | 1.00 |
+| Badeend ToValueDictionary | 38.091 | 2.644 | 194672 | 1.19 | 1.00 |
 
-Persistent ValueDictionary Build: 1.711 µs; MoveToImmutable: 1.676 µs; both 3320 B/op. Account for measurement uncertainty when interpreting mean rankings. MoveToImmutable resets the builder, whereas Badeend Build ends editing. [Measurement log](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
+Persistent ValueDictionary Build: 2.533 µs; MoveToImmutable: 2.403 µs; both 3320 B/op. Account for measurement uncertainty when interpreting mean rankings. MoveToImmutable resets the builder, whereas Badeend Build ends editing. [Measurement log](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120894)
 
 ## Ordered and sorted equality fast paths
 
@@ -282,12 +282,21 @@ Two independent equal 4096-entry collections of integers, same ordering and equa
 
 | Type | Shared mean ± Error (µs) | Native mean ± Error (µs) | Shared / Native allocation |
 |---|---:|---:|---:|
-| Ordered dictionary | 10.682 ± 0.9402 | 4.874 ± 0.2814 | 0 / 0 B |
-| Sorted array dictionary | 126.10 ± 69.916 | 13.08 ± 1.378 | 0 / 0 B |
-| Sorted set | 144.57 ± 92.215 | 64.20 ± 4.755 | 64 / 0 B |
-| Sorted tree dictionary | 298.86 ± 115.63 | 49.15 ± 16.82 | 56 / 0 B |
+| Ordered dictionary | 10.748 ± 2.301 | 4.711 ± 1.632 | 0 / 0 B |
+| Sorted array dictionary | 113.60 ± 30.85 | 13.06 ± 16.35 | 0 / 0 B |
+| Sorted set | 128.03 ± 187.261 | 63.54 ± 5.448 | 64 / 0 B |
+| Sorted tree dictionary | 292.44 ± 52.27 | 47.88 ± 14.14 | 56 / 0 B |
 
-Error is BenchmarkDotNet's reported interval half-width, not standard deviation. The sorted shared paths have wide intervals; the measurements support the algorithmic improvement, not a precise speedup guarantee. [Measurement](https://github.com/Immutive/ValueCollections/actions/runs/49794972038/job/153412195266). An earlier same-run ordered comparison was 20.244 vs 9.810 µs, neither allocated ([log](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989)).
+Error is BenchmarkDotNet's reported interval half-width, not standard deviation. The sorted shared paths have wide intervals; the measurements support the algorithmic improvement, not a precise speedup guarantee. [Measurement](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120613). An earlier same-run ordered comparison was 20.244 vs 9.810 µs, neither allocated ([log](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989)).
+
+## Frozen equality — current measurements
+
+| Type | Shared (µs) | Native (µs) | Shared / Native time | Shared / Native allocation |
+|---|---:|---:|---:|---:|
+| FrozenSet | 11.820 | 8.545 | 1.38 | 32 / 0 B |
+| FrozenDictionary | 25.61 | 21.06 | 1.22 | 40 / 0 B |
+
+[Set](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120667) · [Dictionary](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120894)
 
 ## Reproduction and sources
 
