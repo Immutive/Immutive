@@ -29,10 +29,7 @@ public sealed partial class StructureSchema<T>
         var extraContext = new DefinitionContext(context.Family);
         var schema = E.FieldSchema<T>.Define(builder => define(new(builder, extraContext, next)));
         var extra = FromSchema(additionId, schema, extraContext);
-        RequireDistinctMembers(Catalog.GetChildren(), extra.Catalog.GetChildren());
-        next.IncludeMembers(extraContext);
-        next.ImportRules(DefinitionPath.Members([]), extraContext);
-        return FromCatalog(Catalog.Extend(extra.Catalog, static value => value), next);
+        return AttachView(extra, static value => value, next);
     }
 
     /// <summary>指定した繰り返しの各要素へ、計算項目や子グループを追加します。</summary>
@@ -44,26 +41,11 @@ public sealed partial class StructureSchema<T>
         ArgumentNullException.ThrowIfNull(repeat);
         ArgumentException.ThrowIfNullOrWhiteSpace(additionId);
         ArgumentNullException.ThrowIfNull(define);
-        repeat.Validate(context);
-        if (repeat.OuterSelectors.Any(selector => !selector.SelectsAll))
-            throw new ArgumentException("Extend an unbound repeat or use All for every outer repeat.", nameof(repeat));
-        var scope = context.Find(repeat.Path);
-        var element = Catalog.GetChildren(scope.Reference).SingleOrDefault(field => field.Kind == E.FieldKind.Group)
-            ?? throw new ArgumentException("Extend requires object elements.", nameof(repeat));
-        var existing = context.ChildSchema(repeat.Path, () => repeat.Element);
-        var extraContext = new DefinitionContext(existing.Context.Family);
+        var scope = RepeatScope(repeat);
+        var extraContext = new DefinitionContext(scope.Existing.Context.Family);
         var schema = E.FieldSchema<TElement>.Define(builder => define(new(builder, extraContext)));
         var extra = StructureSchema<TElement>.FromSchema(additionId, schema, extraContext);
-        RequireDistinctMembers(Catalog.GetChildren(element.Reference), extra.Catalog.GetChildren());
-        var next = new DefinitionContext(context.Family, source: context);
-        next.ImportRules(repeat.Path.Element(), extraContext);
-        var childContext = new DefinitionContext(existing.Context.Family, source: existing.Context);
-        childContext.IncludeMembers(extraContext);
-        childContext.ImportRules(DefinitionPath.Members([]), extraContext);
-        var child = StructureSchema<TElement>.FromCatalog(
-            existing.Catalog.Extend(extra.Catalog, static value => value), childContext);
-        next.SetChildSchema(repeat.Path, child);
-        return FromCatalog(Catalog.Extend<TElement, TElement>(scope.Reference, extra.Catalog, static value => value), next);
+        return AttachView(repeat, scope, extra, static value => value);
     }
 
     /// <summary>繰り返しの外にあるグループへ、入力ルートから計算する項目を追加します。</summary>
@@ -75,14 +57,27 @@ public sealed partial class StructureSchema<T>
         ArgumentNullException.ThrowIfNull(group);
         ArgumentException.ThrowIfNullOrWhiteSpace(additionId);
         ArgumentNullException.ThrowIfNull(define);
-        group.Placement.Validate(context);
-        if (group.Placement.HasElementSelectors || group.Placement.Prefix.Steps.Contains(null))
-            throw new ArgumentException("Extend the group on the schema of the repeated element.", nameof(group));
-        var parent = context.Find(group.Placement.Prefix);
+        var parent = GroupScope(group);
         var next = new DefinitionContext(context.Family, source: context);
         var extraContext = new DefinitionContext(context.Family);
         var schema = E.FieldSchema<T>.Define(builder => define(new(builder, extraContext, next, group.Placement.Prefix)));
         var extra = FromSchema(additionId, schema, extraContext);
+        return AttachGroup(group, parent, extra, next);
+    }
+
+    private E.FieldDefinition GroupScope<TGroup>(StructureGroup<T, TGroup> group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        group.Placement.Validate(context);
+        if (group.Placement.HasElementSelectors || group.Placement.Prefix.Steps.Contains(null))
+            throw new ArgumentException("Extend the group on the schema of the repeated element.", nameof(group));
+        return context.Find(group.Placement.Prefix);
+    }
+
+    private StructureSchema<T> AttachGroup<TGroup>(StructureGroup<T, TGroup> group, E.FieldDefinition parent,
+        StructureSchema<T> extra, DefinitionContext next)
+    {
+        var extraContext = extra.Context;
         RequireDistinctMembers(Catalog.GetChildren(parent.Reference), extra.Catalog.GetChildren());
         var existing = context.ChildSchema(group.Placement.Prefix, () => group.Definition);
         existing.Context.RequireAvailable(extraContext);

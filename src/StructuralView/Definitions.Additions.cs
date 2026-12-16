@@ -50,13 +50,22 @@ public sealed class StructureScalarBuilder<T>
     }
 }
 
-/// <summary>一括追加した項目です。グループや繰り返しの Get で配置を指定して選べます。</summary>
-public sealed class StructureAddedField<T, TValue> : StructureSelection<T>
+/// <summary>追加した単一値です。グループや繰り返しの Get で配置を指定して選べます。</summary>
+public abstract class StructureAddedField<T> : StructureSelection<T>
+{
+    internal StructureAddedField() { }
+    internal abstract StructureSelection<TRoot> Place<TRoot>(Placement<TRoot, T> target);
+}
+
+/// <summary>追加した項目の宣言型も保持する指定です。</summary>
+public sealed class StructureAddedField<T, TValue> : StructureAddedField<T>
 {
     internal E.PathSegment.Member Member { get; }
     internal DefinitionPath Path { get; }
-    internal StructureAddedField(E.PathSegment.Member member)
-        => (Member, Path) = (member, new([member.Id]));
+    internal StructureAddedField(E.PathSegment.Member member, DefinitionPath? path = null)
+        => (Member, Path) = (member, path ?? new([member.Id]));
+
+    internal override StructureSelection<TRoot> Place<TRoot>(Placement<TRoot, T> target) => target.Get(this);
 
     internal override E.FieldSelection Bind(DefinitionContext target)
     {

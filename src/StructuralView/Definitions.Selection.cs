@@ -10,6 +10,8 @@ public abstract class StructureSelection<T>
 {
     internal StructureSelection() { }
     internal abstract E.FieldSelection Bind(DefinitionContext target);
+    internal virtual StructureAddedField<TItem> BindView<TItem>(DefinitionContext view)
+        => throw new ArgumentException("Expected a scalar member outside a repeat.");
 }
 
 /// <summary>定義した単一値の型付きハンドルです。</summary>
@@ -37,6 +39,9 @@ public sealed partial class StructureField<T, TValue> : StructureSelection<T>
     {
         return new(typeof(TValue), Validate(target).Reference);
     }
+
+    internal override StructureAddedField<TItem> BindView<TItem>(DefinitionContext view)
+        => StructureViewFields<TItem, T>.Bind(this, view);
 
     internal E.FieldDefinition Validate(DefinitionContext target)
     {
@@ -70,13 +75,27 @@ internal readonly struct ElementRule
 internal sealed class PlacedSelection<T, TValue>(DefinitionContext context, DefinitionPath path,
     ElementRule[] selectors, DeclarationPath[] declarations, E.PathSegment.Member? addition = null) : StructureSelection<T>
 {
-    internal override E.FieldSelection Bind(DefinitionContext target)
+    internal override StructureAddedField<TItem> BindView<TItem>(DefinitionContext view)
+    {
+        if (selectors.Length != 0) return base.BindView<TItem>(view);
+        var field = Validate(view);
+        return new StructureAddedField<TItem, TValue>(field.Member ??
+            throw new ArgumentException("Expected a scalar member."), path);
+    }
+
+    private E.FieldDefinition Validate(DefinitionContext target)
     {
         context.RequireFamily(target);
         foreach (var declaration in declarations) declaration.Validate(target);
         var field = target.Find(path);
         if (addition is not null && !ReferenceEquals(field.Member, addition))
             throw new ArgumentException("The added field does not belong to this placement.");
+        return field;
+    }
+
+    internal override E.FieldSelection Bind(DefinitionContext target)
+    {
+        var field = Validate(target);
         var resolved = new E.ElementSelector[selectors.Length];
         for (int i = 0; i < selectors.Length; i++) resolved[i] = selectors[i].Resolve(target);
         return new(typeof(TValue), field.Reference, resolved);
@@ -243,8 +262,12 @@ public sealed class StructureElementSelection<T, TElement>
     /// <summary>選択対象の各要素に属する値項目を指定します。この時点では値を取得しません。</summary>
     public StructureSelection<T> Get<TValue>(StructureField<TElement, TValue> field) => placement.Get(field);
 
-    /// <summary>この要素に一括追加した項目を選びます。</summary>
-    public StructureSelection<T> Get<TValue>(StructureAddedField<TElement, TValue> field) => placement.Get(field);
+    /// <summary>この要素に追加した項目を選びます。</summary>
+    public StructureSelection<T> Get(StructureAddedField<TElement> field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Place(placement);
+    }
 
     /// <summary>選択対象の各要素に属するグループへ進みます。</summary>
     public StructureGroup<T, TChild> Group<TChild>(StructureGroup<TElement, TChild> group) => placement.Group(group);
@@ -265,8 +288,12 @@ public sealed class StructureGroup<T, TGroup>
     /// <summary>このグループに属する単一値を選びます。</summary>
     public StructureSelection<T> Get<TValue>(StructureField<TGroup, TValue> field) => Placement.Get(field);
 
-    /// <summary>このグループに一括追加した項目を選びます。</summary>
-    public StructureSelection<T> Get<TValue>(StructureAddedField<TGroup, TValue> field) => Placement.Get(field);
+    /// <summary>このグループに追加した項目を選びます。</summary>
+    public StructureSelection<T> Get(StructureAddedField<TGroup> field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Place(Placement);
+    }
 
     /// <summary>内側のグループを選びます。</summary>
     public StructureGroup<T, TChild> GroupOf<TChild>(StructureGroup<TGroup, TChild> group) => Placement.Group(group);

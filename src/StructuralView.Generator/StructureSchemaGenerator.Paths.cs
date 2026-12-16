@@ -122,9 +122,9 @@ public sealed partial class StructureSchemaGenerator
 
         void AddedField(Node node, string value, PathRole role)
         {
-            b.AppendLine("    /// <summary>この位置に一括追加した値を選びます。</summary>")
-                .AppendLine($"    public static {Api}StructureSelection<{model}> Get<TValue>(this {PathName(node, role)} placement,")
-                .AppendLine($"        {Api}StructureAddedField<{value}, TValue> field) => placement.{AvailableName(node, "Source")}.Get(field);");
+            b.AppendLine("    /// <summary>この位置に追加した値を選びます。</summary>")
+                .AppendLine($"    public static {Api}StructureSelection<{model}> Get(this {PathName(node, role)} placement,")
+                .AppendLine($"        {Api}StructureAddedField<{value}> field) => placement.{AvailableName(node, "Source")}.Get(field);");
         }
 
         void Repeat(Node node, string value, PathRole role)
