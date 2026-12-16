@@ -24,6 +24,7 @@ def verify_guides(root, source, run, args, version):
         "selection-parts": None,
         "bulk-pricing": ["部品と作業の同じ ID を別々に計算し、変更 3 件、変換 4 回を確認しました。"],
         "generated-shapes": ["3"],
+        "filters": ["5\n50"],
         "display-defaults": None,
     }
 
@@ -57,8 +58,8 @@ def verify_guides(root, source, run, args, version):
                 extra = '<AdditionalFiles Include="EstimateLabels.resx" />'
             write_project(folder, extra)
             projects.append((folder, output))
-    if len(projects) != 7:
-        raise RuntimeError(f"ガイドの実行例は 7 本です。検出数 {len(projects)}")
+    if len(projects) != 8:
+        raise RuntimeError(f"ガイドの実行例は 8 本です。検出数 {len(projects)}")
     inventory = Path("guides/public-types")
     (root / inventory).mkdir()
     (root / inventory / "Program.cs").write_text("""

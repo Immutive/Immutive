@@ -114,12 +114,21 @@ def consume(native, *, package=None, source=ROOT):
                     raise RuntimeError(f"{target} の実行結果と {name} が一致しません。")
 
         if native:
+            resources = None
+            if (source / "eng/package-resources").is_dir():
+                from verify_guides import stage_resources
+                resources = stage_resources(root, source)
             for target in TARGETS:
                 output = root / "native" / target
                 run("dotnet", "publish", EXAMPLE, *args, "-r", "linux-x64", "-f", target,
                     "-p:PublishAot=true", "-o", output, cwd=root)
                 check_output(f"Native AOT {target}", [output / "OrderReview"])
-                print(f"{target} Native AOT でパッケージから注文例を検証しました。", flush=True)
+                if resources:
+                    labels = root / "resources-native" / target
+                    run("dotnet", "publish", resources, *args, "-r", "linux-x64", "-f", target,
+                        "-p:PublishAot=true", "-o", labels, cwd=root)
+                    run(labels / "ResourceClient", cwd=root)
+                print(f"{target} Native AOT のパッケージ利用例 {1 + bool(resources)} 本を確認しました。", flush=True)
         else:
             if (source / "eng/compat.py").is_file():
                 run(sys.executable, source / "eng/compat.py", next(feed.glob("*.nupkg")), cwd=source)
