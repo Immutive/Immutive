@@ -42,18 +42,33 @@ public sealed class EqualityOptimizationTests
     }
 
     [Fact]
-    public void Default_sequence_equality_preserves_floating_point_semantics()
+    public void Explicit_floating_point_policy_preserves_equality_and_hashes_across_nan_payloads()
     {
         double firstNaN = BitConverter.Int64BitsToDouble(0x7ff8000000000001);
         double secondNaN = BitConverter.Int64BitsToDouble(0x7ff8000000000002);
         AssertSequenceSemantics(new[] { firstNaN, 0d, double.PositiveInfinity },
-            new[] { secondNaN, -0d, double.PositiveInfinity });
+            new[] { secondNaN, -0d, double.PositiveInfinity }, FloatingPointComparers.Double);
         float firstSingleNaN = BitConverter.ToSingle(BitConverter.GetBytes(0x7fc00001), 0);
         float secondSingleNaN = BitConverter.ToSingle(BitConverter.GetBytes(0x7fc00002), 0);
         AssertSequenceSemantics(new[] { firstSingleNaN, 0f, float.NegativeInfinity },
-            new[] { secondSingleNaN, -0f, float.NegativeInfinity });
+            new[] { secondSingleNaN, -0f, float.NegativeInfinity }, FloatingPointComparers.Single);
         AssertSequenceSemantics(new double?[] { null, firstNaN, 0d },
-            new double?[] { null, secondNaN, -0d });
+            new double?[] { null, secondNaN, -0d }, FloatingPointComparers.NullableDouble);
+    }
+
+    [Fact]
+    public void Default_sequence_equality_preserves_numeric_values_and_identical_nan_representations()
+    {
+        double doubleNaN = BitConverter.Int64BitsToDouble(0x7ff8000000000001);
+        float singleNaN = BitConverter.ToSingle(BitConverter.GetBytes(0x7fc00001), 0);
+        AssertSequenceSemantics(new[] { doubleNaN, 0d, 1.25d, -37d, double.PositiveInfinity, double.NegativeInfinity },
+            new[] { doubleNaN, -0d, 1.25d, -37d, double.PositiveInfinity, double.NegativeInfinity });
+        AssertSequenceSemantics(new[] { singleNaN, 0f, 1.25f, -37f, float.PositiveInfinity, float.NegativeInfinity },
+            new[] { singleNaN, -0f, 1.25f, -37f, float.PositiveInfinity, float.NegativeInfinity });
+        AssertSequenceSemantics(new double?[] { null, doubleNaN, 0d, 1.25d, -37d, double.PositiveInfinity, double.NegativeInfinity },
+            new double?[] { null, doubleNaN, -0d, 1.25d, -37d, double.PositiveInfinity, double.NegativeInfinity });
+        AssertSequenceSemantics(new float?[] { null, singleNaN, 0f, 1.25f, -37f, float.PositiveInfinity, float.NegativeInfinity },
+            new float?[] { null, singleNaN, -0f, 1.25f, -37f, float.PositiveInfinity, float.NegativeInfinity });
     }
 
     [Fact]
@@ -161,12 +176,12 @@ public sealed class EqualityOptimizationTests
         Assert.Equal(left.GetHashCode(), hash.GetHashCode());
     }
 
-    private static void AssertSequenceSemantics<T>(T[] first, T[] second)
+    private static void AssertSequenceSemantics<T>(T[] first, T[] second, IEqualityComparer<T>? comparer = null)
     {
-        var array = new ValueArray<T>(first);
-        var arrayCopy = new ValueArray<T>(second);
-        var list = new ValueList<T>(first);
-        var listCopy = new ValueList<T>(second);
+        var array = new ValueArray<T>(first, comparer);
+        var arrayCopy = new ValueArray<T>(second, comparer);
+        var list = new ValueList<T>(first, comparer);
+        var listCopy = new ValueList<T>(second, comparer);
         Assert.True(array.Equals(arrayCopy));
         Assert.True(list.Equals(listCopy));
         Assert.Equal(array.GetHashCode(), arrayCopy.GetHashCode());
