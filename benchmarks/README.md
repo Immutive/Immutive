@@ -46,6 +46,16 @@ dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.B
 
 `time_ratio` と `alloc_ratio` の基準はその回の `defined` です。別コミットと比べるときは同じ環境で `generated` の中央値（µs）、割り当て量（B/回）、`OrderBatch` の生成ソース量を比較してください。この計測は `--verify` の対象外です。
 
+## 生成・固定 ID・状態型を使う場合の費用
+
+```sh
+dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --definitions
+```
+
+[在庫の測定](StructuralView.Benchmarks/Definitions.cs)では同じ座標、配送オプション、部品を選び、生成・Reflection・固定 ID を付けた生成定義で変更 3 件を確かめます。`compare` は入力から比較し、`compare-trees` は取得済みの二つのツリーから毎回新しく比較します。初回の定義構築と選択の費用は含みません。
+
+`check-translations` は入力を読まずに翻訳の不足を検査します。この例では明示的な翻訳キーがなく、定義をたどる分を測ります。価格の `scalar` と `variant` は同じ独自型を使い、通常値の取り出し方だけを後者に登録します。各時間は 7 標本の中央値です。一括計算と単独の追加は[別の測定](../docs/bulk-pricing.md)で比較できます。
+
 ## 保存した画面を開く費用
 
 300 件の注文明細から 1・16・128 件の単価をキーで選びます。保存した順に単価を読み直せることを確認してから、[各操作を計測します](StructuralView.Benchmarks/Restore.cs)。
@@ -54,7 +64,9 @@ dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.B
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restore
 ```
 
-`select` は準備済みの項目指定から選択を作り、`save` は選択を JSON に変換します。`restore` は選択の JSON を読み、重複やキー、照合規則を検査して選択を復元します。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。`read` は復元済みの選択で注文を読み、単価を取得できた件数を数えます。ファイルへの読み書き、注文データの作成、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
+`select` は準備済みの項目指定から選択を作り、`save` は選択を JSON に変換します。`restore` は選択の JSON を読み、重複やキー、照合規則を検査して選択を復元します。
+
+`export-parts` と `restore-parts` は[選択を列に分けた指定](../docs/selection-parts.md)の出力と復元を測ります。実際の DB への入出力は含みません。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。`read` は復元済みの選択で注文を読み、単価を取得できた件数を数えます。ファイルへの読み書き、注文データの作成、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
 
 ## 表示用ツリーを使い回す費用
 
