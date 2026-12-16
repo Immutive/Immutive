@@ -1366,6 +1366,25 @@ DiagnosticCase("既知の単一値に構造を要求しない", "SVGEN003", """
 DiagnosticCase("単一値の生成ルートで子メンバーを生成しない", "SVGEN002", """
 [GenerateStructureSchema("x"), StructureSchemaScalar] public record Model(int Value);
 """);
+DiagnosticCase("項目が一つもない object を空のグループにしない", "SVGEN002", """
+[GenerateStructureSchema("x")] public record Model(object Item);
+""");
+DiagnosticCase("一覧の要素が空のクラスなら診断する", "SVGEN002", """
+[GenerateStructureSchema("x")] public record Model(Item[] Items);
+public sealed class Item;
+""");
+DiagnosticCase("一覧を継承したルートで Count を項目にしない", "SVGEN002", """
+[GenerateStructureSchema("x")] public sealed class Prices : System.Collections.Generic.List<int>;
+""");
+DiagnosticCase("一覧の中の辞書を位置照合にしない", "SVGEN002", """
+[GenerateStructureSchema("x")] public record Model(System.Collections.Generic.Dictionary<string, int>[] Items);
+""");
+DiagnosticCase("二重の一覧そのものが再帰する定義は無限に生成しない", "SVGEN002", """
+[GenerateStructureSchema("x")] public record Model(Model[][] Items);
+""");
+DiagnosticCase("八つ以上の値タプルを Rest と二重に展開しない", "SVGEN002", """
+[GenerateStructureSchema("x")] public record Model((int, int, int, int, int, int, int, int Last) Values);
+""");
 DiagnosticCase("異なる要素型の列を暗黙に一方へ決めない", "SVGEN002", """
 using System.Collections.Generic;
 public interface Codes : IReadOnlyList<int>, IReadOnlyCollection<string> { }

@@ -48,6 +48,24 @@ public sealed record AssemblyPlan(Part Component);
 
 ## 配列の範囲と要素
 
+### 一覧の要素がさらに一覧の場合
+
+`ImmutableArray<ImmutableArray<int>>`、`List<List<int>>`、`IReadOnlyList<IReadOnlyList<int>>`、
+`int[][]` では内側も繰り返しです。[在庫を比較する実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の
+`CheckNestedSequences` では `Stock.StructureFields.Batches.ByIndex(0).ByIndex(0)` で最初のまとまりの先頭を選びます。
+同じ長さで数量が変われば `$.Batches[0][0]` で変更を検出します。要素の内容と順序が同じで容量だけが違えば変更は 0 件です。
+
+各段で `All()` または `ByIndex(index)` を指定します。一番内側の要素がキー付きの明細なら
+`Stock.StructureFields.Lines.ByIndex(0).ByKey(1).Price` で単価を選べます。明細のキーはその一覧の中で一意にします。
+手書きの場合は `StructureSchema.SequenceValues<List<int>, int>("batch", out var quantities)` で内側を定義し、
+外側の `Repeat` に渡します。さらにもう一段追加するときやオブジェクトを要素にするときは `StructureSchema.Sequence` を使います。
+
+生成対象は位置で照合する一覧が直接 2〜32 段続き、内側の要素が単一値か null 非許容のオブジェクトの場合です。
+途中に辞書や集合を挟む場合、末端がビット集合やキー付きの単一値の場合、直接入れ子の一覧を経由して再帰する場合は、
+一段を名前付きのレコードに分けます。未対応の形状には `SVGEN002` が出ます。
+
+### 矩形配列の場合
+
 矩形配列は `Shape` と `Cells` を持つグループです。`fields.Stock.Shape` で次元ごとの下限と長さを取得できます。ある次元の長さが 0 の配列でも範囲は残り、`fields.Stock.Cells.All()` で得る要素は 0 件です。
 
 `ByCoordinate` には実際の添字を次元順に渡します。下限が負なら `ByCoordinate(-2, 5)` のように指定できます。次元数の不一致は選択時に拒否します。座標が配列の範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。セルがオブジェクトなら `fields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のようにさらに項目を選べます。

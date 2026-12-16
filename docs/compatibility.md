@@ -45,6 +45,18 @@ NuGet パッケージ ID と公開 API の名前空間は引き続き `Immutive.
 
 別のライブラリに項目を渡す場合は、例えば `StructureSelection<Order> price = lines.ByKey(7).Price;` と書けます。生成型を公開するモデル DLL だけを差し替えると、以前の戻り値の型を参照するコードが動かなくなる場合があります。呼び出し側も一緒に再ビルドします。
 
+### breaking-change — 入れ子の一覧と読み取れる項目のない型
+
+生成した定義で `List<List<int>> Batches` の内側の `Count` や `Capacity` を保存していた場合、
+移行後の定義ではその経路を復元できません。数量を選ぶ場合は `Batches.All().All()` のように
+[各段の範囲を指定](generated-shapes.md#一覧の要素がさらに一覧の場合)して保存し直します。
+件数が必要な場合は、アプリで件数を単一値として明示します。
+
+コレクション自体を継承する生成ルートは `SVGEN002` になります。一覧をレコードの項目にするか、
+Reflection で明示的に読み取ります。公開項目を読み取れない `object` なども同じ診断になります。
+具体的な宣言型にするか、値そのものを比較する場合は `StructureSchemaScalar` を指定します。
+これらの移行例は[在庫と価格表の検査](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)で確認できます。
+
 ### breaking-change — 継承とタプルの生成結果
 
 [継承とタプルの検査](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の `CheckEffectiveMembers` では、

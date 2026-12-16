@@ -40,6 +40,9 @@ public sealed partial class StructureSchemaGenerator
             {
                 var member = node.Members[j];
                 b.AppendLine($"        internal {Handle(member, source)} M{j} = null!;");
+                if (member.Nested is { } nested)
+                    for (int depth = 0; depth < nested.Count - 1; depth++)
+                        b.AppendLine($"        internal {Api}StructureRepeat<{TypeName(nested[depth])}, {TypeName(nested[depth + 1])}> B{j}_{depth} = null!;");
                 if (member.FlagElement is { } flags)
                     b.AppendLine($"        internal {Api}StructureRepeat<{TypeName(member.ValueElement!)}, {TypeName(flags)}> B{j} = null!;");
             }
@@ -69,6 +72,7 @@ public sealed partial class StructureSchemaGenerator
             {
                 if (member.Kind == Kind.Group) groups.Add(member.Child!);
                 if (member.Kind == Kind.Repeat) repeats.Add(member.Child!);
+                if (member.Nested is not null && member.Child is not null) repeats.Add(member.Child);
                 if (member.Kind == Kind.Dictionary) maps.Add(member.Child!);
                 if (member.Kind == Kind.Grid) grids.Add(member.Child!);
                 if (member.Symbol.Name != field) continue;
@@ -79,7 +83,8 @@ public sealed partial class StructureSchemaGenerator
         var flagCollections = nodes.SelectMany(n => n.Members).Where(m => m.FlagElement is not null)
             .Select(m => m.Kind).Distinct().ToArray();
         foreach (var kind in flagCollections) FlagValues(kind);
-        if (nodes.Any(n => n.Members.Any(m => m.Kind == Kind.Values && m.FlagElement is null))) Values(keyed: false);
+        if (nodes.Any(n => n.Members.Any(m => m.Kind == Kind.Values && m.FlagElement is null ||
+            m.Nested is not null && m.Child is null))) Values(keyed: false);
         if (nodes.Any(n => n.Members.Any(m => m.Kind == Kind.KeyedSequence))) Values(keyed: true, sequence: true);
         if (flagCollections.Length != 0 || nodes.Any(n => n.Members.Any(m => m.Kind is Kind.DictionaryValues or Kind.SetValues or Kind.Flags)))
             Values(keyed: true);
@@ -169,6 +174,11 @@ public sealed partial class StructureSchemaGenerator
                 "var item = Item; return Source.WhereDisplayValue(item, style, test).Get(item);");
             b.AppendLine("    }");
         }
+        foreach (var node in nodes)
+            for (int j = 0; j < node.Members.Count; j++)
+                if (node.Members[j].Nested is not null)
+                    EmitSequences(b, model, node, j, storage[node.Index] + ".Value" + (recursive ? ".Ready" : ""));
+
         Path(root, PathRole.Root, null);
         foreach (var node in nodes)
         {
@@ -287,6 +297,11 @@ public sealed partial class StructureSchemaGenerator
                 {
                     if (handle is null) Property(Handle(member, model), target, read);
                     else Property($"{Api}StructureSelection<{model}>", target, $"{source}.Get({read})");
+                }
+                else if (member.Nested is not null)
+                {
+                    var next = handle is null ? read : $"{source}.Repeat({read})";
+                    Property(SequencePath(node, j, 0, null), target, $"new({next})");
                 }
                 else if (member.FlagElement is { } flags)
                 {

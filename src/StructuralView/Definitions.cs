@@ -8,7 +8,7 @@ using E = Immutive.StructuralView.Engine;
 namespace Immutive.StructuralView;
 
 /// <summary>公開メンバーまたは登録した取得関数からスキーマを作ります。</summary>
-public static class StructureSchema
+public static partial class StructureSchema
 {
     /// <summary>公開メンバーを Reflection で読むスキーマを作成します。</summary>
     /// <remarks>保存した選択を復元する用途では同じ定義に同じ ID を指定します。</remarks>

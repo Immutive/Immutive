@@ -106,7 +106,8 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         AppendDisplay(b, member);
         var link = recursive && member.Child is not null && !member.Self;
         var suffix = link ? "Reference" : "";
-        if (member.FlagElement is not null)
+        if (member.Nested is not null) b.Append("Repeat");
+        else if (member.FlagElement is not null)
         {
             if (member.Kind == Kind.Values) b.Append("Repeat");
             else
@@ -149,17 +150,22 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             if (member.ValueLabel is not null) b.Append(", ").Append(member.ValueLabel);
             b.Append(')');
         }
+        if (member.Nested is not null)
+        {
+            b.Append(", ");
+            AppendSequence(b, member, index);
+        }
         if (member.SequenceKey is { } key)
             b.Append(", static item => ").Append(Access(member.ValueElement!, key, "item!"));
         if (member.Kind == Kind.Repeat && member.Child!.Key is not null)
             b.Append(", key").Append(member.Child.Index);
-        if (member.Child is not null && !member.Self)
+        if (member.Child is not null && !member.Self && member.Nested is null)
             b.Append(", node").Append(member.Child.Index).Append(link ? ".Value.Declaration" : ".Value.Schema");
         if (member.Label is not null) b.Append(", label: ").Append(member.Label);
         if (member.Format is not null) b.Append(", format: ").Append(member.Format);
         if (member.Order is int order) b.Append(", order: ").Append(order.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (member.ValueLabel is not null && member.FlagElement is null) b.Append(", valueLabel: ").Append(member.ValueLabel);
-        if (member.KeyLabel is not null) b.Append(", keyLabel: ").Append(member.KeyLabel);
+        if (member.ValueLabel is not null && member.FlagElement is null && member.Nested is null) b.Append(", valueLabel: ").Append(member.ValueLabel);
+        if (member.KeyLabel is not null && member.Nested is null) b.Append(", keyLabel: ").Append(member.KeyLabel);
         b.AppendLine(");");
     }
 
@@ -207,7 +213,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         => type is INamedTypeSymbol n && n.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
     private static ITypeSymbol MemberType(ISymbol member) => member is IPropertySymbol p ? p.Type : ((IFieldSymbol)member).Type;
 
-    private enum Kind { Scalar, Group, Repeat, Values, KeyedSequence, Dictionary, DictionaryValues, SetValues, Flags, Grid, GridValues }
+    private enum Kind { Scalar, Group, Repeat, Values, KeyedSequence, Dictionary, DictionaryValues, SetValues, Flags, Grid, GridValues, Nested }
     private sealed class Node(INamedTypeSymbol type, int index)
     {
         internal INamedTypeSymbol Type { get; } = type;
@@ -225,6 +231,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         internal Kind Kind { get; } = kind;
         internal Node? Child { get; set; }
         internal ITypeSymbol? ValueElement { get; set; }
+        internal IReadOnlyList<ITypeSymbol>? Nested { get; set; }
         internal ITypeSymbol? FlagElement { get; set; }
         internal ITypeSymbol? KeyType { get; set; }
         internal ISymbol? SequenceKey { get; set; }
@@ -253,9 +260,9 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         {
             type = (INamedTypeSymbol)type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
             if (index.TryGetValue(type, out var known)) return known;
-            if (via is null && Shape(type) is true)
+            if (via is null && (Shape(type) is true || IsCollection(type)))
             {
-                Error(Unsupported, type, "生成するルートは構造を持つ型にしてください。単一値のルートは Reflection で扱えます。");
+                Error(Unsupported, type, "生成するルートはオブジェクトにしてください。単一値や一覧はレコードの項目にするか、Reflection を明示して扱えます。");
                 return null;
             }
             if (type.IsRefLikeType || type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface) ||
@@ -265,10 +272,15 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                 Error(Unsupported, via ?? type, "型 '" + type + "' はこの生成経路では扱えません。明示的なスキーマを使用してください。");
                 return null;
             }
+            var all = Members(type).ToArray();
+            if (all.Length == 0)
+            {
+                Error(Unsupported, via ?? type, "型 '" + type + "' に読み取れる公開項目がありません。具体的な型を指定するか StructureSchemaScalar で単一値にしてください。");
+                return null;
+            }
             var node = new Node(type, Nodes.Count) { Active = true };
             Nodes.Add(node);
             index.Add(type, node);
-            var all = Members(type).ToArray();
             node.Key = FindKey(type, all);
             var ids = new HashSet<string>(System.StringComparer.Ordinal);
             foreach (var symbol in all)
@@ -325,6 +337,11 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     Error(Unsupported, symbol, "集合の要素には既知の単一値を指定してください。");
                     continue;
                 }
+                else if (item is not null && !grid && !isMap && IsSequenceCandidate(item))
+                {
+                    member = new(symbol, id!, valueType, Kind.Nested) { ValueElement = item };
+                    if (!BuildSequence(member, item)) continue;
+                }
                 else if (item is { } element)
                 {
                     if ((isMap || grid) && element is INamedTypeSymbol { IsTupleType: true })
@@ -334,7 +351,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     }
                     if (element is not INamedTypeSymbol elementType ||
                         !grid && element.NullableAnnotation == NullableAnnotation.Annotated ||
-                        (isMap || grid) && (IsNullable(element) || IsCollection(elementType) || element.SpecialType == SpecialType.System_Object))
+                        IsNullable(element) || IsCollection(elementType) || element.SpecialType == SpecialType.System_Object)
                     {
                         Error(Unsupported, symbol, "生成する一覧の要素には既知の単一値か、null 非許容のオブジェクト型を指定してください。");
                         continue;
@@ -355,7 +372,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     continue;
                 }
                 if (member.Child is { Active: true } && !member.Self) node.NeedsDeclaration = true;
-                scalarType = Underlying(item ?? valueType);
+                scalarType = Underlying(member.Nested?.Last() ?? item ?? valueType);
                 var display = Annotation(symbol, "Display");
                 ConfigureDisplay(member);
                 member.Order = Attribute(symbol, "StructureDisplayOrder")?.ConstructorArguments[0].Value as int?

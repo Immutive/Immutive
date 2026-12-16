@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using Immutive.StructuralView;
@@ -79,6 +80,15 @@ public sealed class Fees(int id) : BaseLine(id)
     internal new int Id => 99;
 }
 
+[GenerateStructureSchema("stock")]
+public sealed record Stock(ImmutableArray<ImmutableArray<int>> Frozen, IReadOnlyList<IReadOnlyList<int>> Listed,
+    List<List<int>> Batches, int[][] Jagged, List<int[][]> Warehouses, Line[][] Lines);
+
+public sealed class Prices : List<int>;
+[GenerateStructureSchema("sheet")]
+public sealed record PriceSheet(Prices Items, Ignored Notes, [property: StructureSchemaScalar] object Tag);
+public sealed record Ignored([property: StructureSchemaIgnore] int Code);
+
 public static class Probe
 {
     public static void Run()
@@ -90,6 +100,63 @@ public static class Probe
         CheckChoices();
         CheckScalarKeys();
         CheckEffectiveMembers();
+        CheckNestedSequences();
+    }
+
+    private static void CheckNestedSequences()
+    {
+        var fields = Stock.StructureFields;
+        var before = new Stock([[1]], [[1]], [[1]], [[1]], [[[1]]], [[new(1)]]);
+        var after = new Stock([[2]], [[2]], [[2]], [[2]], [[[2]]], [[new(1)]]);
+        var generated = Stock.StructureSchema;
+        var reflection = StructureSchema.From<Stock>("stock");
+        var saved = generated.Select(fields.Frozen.ByIndex(0).ByIndex(0), fields.Listed.All().ByIndex(0),
+            fields.Jagged.All().All(), fields.Batches.ByIndex(0).All(), fields.Warehouses.All().All().All(),
+            fields.Lines.ByIndex(0).ByKey(1).Price).SaveSelection();
+
+        foreach (var current in new[] { generated, reflection })
+        {
+            var read = current.Read(before).Values;
+            Check(read.Select(value => value.Path.ToString()).SequenceEqual([
+                "$.Batches[0][0]", "$.Frozen[0][0]", "$.Jagged[0][0]", "$.Lines[0][1].Id",
+                "$.Lines[0][1].Price", "$.Listed[0][0]", "$.Warehouses[0][0][0]"]));
+            var changes = current.Compare(before, after).Changes.ToArray();
+            Check(changes.Length == 5 && changes.All(c =>
+                c is { Kind: StructureChangeKind.Modified, Before.Value: 1, After.Value: 2 }));
+            var restored = current.RestoreSelection(saved);
+            Check(restored.SaveSelection() == saved);
+            Check(restored.Read(after).Values.OrderBy(v => v.SelectionIndex).Select(v => v.Value)
+                .SequenceEqual(new object[] { 2, 2, 2, 2, 2, 100 }));
+            Check(restored.Compare(before, after).Changes.Count() == 5);
+            var larger = before with { Batches = [new List<int>(100) { 1 }] };
+            Check(!current.Compare(before, larger).Changes.Any());
+            var line = new Line(2);
+            var original = before with { Lines = [[before.Lines[0][0], line]] };
+            var swapped = before with { Lines = [[line, before.Lines[0][0]]] };
+            Check(current.Compare(original, swapped).Changes.Single().Kind == StructureChangeKind.Reordered);
+            var empty = before with { Batches = [[]] };
+            Check(current.Compare(empty, before).Changes.Single().Kind == StructureChangeKind.Added);
+            Check(current.Compare(before, empty).Changes.Single().Kind == StructureChangeKind.Removed);
+            Check(restored.Read(before with { Frozen = [[]] }).Values.Single(v => v.SelectionIndex == 0).Status ==
+                StructureValueStatus.Missing);
+            Check(!restored.Read(empty).Values.Any(v => v.SelectionIndex == 3));
+        }
+
+        var sequence = StructureSchema.SequenceValues<List<int>, int>("batch", out var quantities);
+        StructureRepeat<Stock, List<int>> batches = null!;
+        var manual = StructureSchema.Define<Stock>("stock", builder =>
+            batches = builder.Repeat(nameof(Stock.Batches), stock => stock.Batches, sequence));
+        var item = batches.ByIndex(0).Repeat(quantities).ByIndex(0).Get(quantities.Element.GetField<int>());
+        var settings = manual.Select(item).SaveSelection();
+        Check(generated.Select(fields.Batches.ByIndex(0).ByIndex(0)).SaveSelection() == settings);
+        foreach (var source in new[] { generated, reflection, manual })
+            Check(source.RestoreSelection(settings).Compare(before, after).Changes.Single().After?.Value is 2);
+
+        var oldSheet = new PriceSheet([1, 2], new(1), 1);
+        var newSheet = new PriceSheet([1, 3], new(2), 2);
+        foreach (var source in new[] { PriceSheet.StructureSchema, StructureSchema.From<PriceSheet>("sheet") })
+            Check(source.Compare(oldSheet, newSheet).Changes.Select(c => c.Path.ToString())
+                .SequenceEqual(["$.Items[1]", "$.Tag"]));
     }
 
     private static void CheckEffectiveMembers()

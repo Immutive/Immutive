@@ -15,17 +15,19 @@ internal static class GeneratedSchemaFactory
 
     internal static GeneratedSchema<IReadOnlyList<TSource>?> AsKeyedSequence<TSource, TKey>(
         this FieldSchema<TSource> schema, Func<TSource, TKey> key,
-        IEqualityComparer<TKey>? comparer, string? policyId) where TKey : notnull
-        => schema.AsKeyedCollection<IReadOnlyList<TSource>?, TSource, TKey>(key, comparer, policyId);
+        IEqualityComparer<TKey>? comparer, string? policyId, Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
+        => schema.AsKeyedCollection<IReadOnlyList<TSource>?, TSource, TKey>(key, comparer, policyId, keyLabel);
 
     internal static GeneratedSchema<TCollection> AsKeyedCollection<TCollection, TSource, TKey>(
-        this FieldSchema<TSource> schema, Func<TSource, TKey> key, IEqualityComparer<TKey>? comparer, string? policyId)
+        this FieldSchema<TSource> schema, Func<TSource, TKey> key, IEqualityComparer<TKey>? comparer, string? policyId,
+        Func<TKey, CultureInfo, string?>? keyLabel = null)
         where TCollection : IReadOnlyCollection<TSource>? where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(key);
         _ = InspectionIdentity.CreateTyped(comparer, policyId);
         return KeyedCore<TCollection, TSource, TKey>(
-            x => x!, () => schema.Definition, key, comparer ?? EqualityComparer<TKey>.Default, policyId, schema.KeyLabel(key));
+            x => x!, () => schema.Definition, key, comparer ?? EqualityComparer<TKey>.Default, policyId,
+            keyLabel is null ? schema.KeyLabel(key) : (value, culture) => keyLabel((TKey)value!, culture));
     }
 
     private static GeneratedPlan<C> Collection<C>(
