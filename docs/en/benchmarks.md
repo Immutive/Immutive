@@ -6,7 +6,7 @@
 
 ## Measurement conditions
 
-Development measurements on 2026-12-16, run 49803664070, product code main dc3e1e09, .NET 10.0.16, SDK 10.0.405, BenchmarkDotNet 0.15.8, Linux x64. Competitors: BCL, Badeend.ValueCollections 0.3.2, ImTools.dll 4.0.0, TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74. ShortRun: one launch, three warmups and three measurements. Error is the 99.9% confidence interval half-width. CPUs are recorded in the CSV. Workload: 4096 int entries, seed 42; lookup normalized per operation from 64 operations (50% hits for dictionaries and sets). Batches include 16 edits and final snapshot creation. Equality compares independently constructed equal contents, not BCL reference equality. Do not calculate speedups across CPUs. Competitive tables use the current candidate rerun; earlier focused measurements are separate runs.
+Development measurements on 2026-12-16, run 49803664070, product code main dc3e1e09, .NET 10.0.16, SDK 10.0.405, BenchmarkDotNet 0.15.8, Linux x64. Competitors: BCL, Badeend.ValueCollections 0.3.2, ImTools.dll 4.0.0, TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74. ShortRun: one launch, three warmups and three measurements. Error is the 99.9% confidence interval half-width. Hosted CPUs by profile: sequence and array equality — AMD EPYC 7763; set and dictionary — AMD EPYC 9V74; ordered — AMD EPYC 9V45; ownership — Intel Xeon Platinum 8573C. Workload: 4096 int entries, seed 42; lookup normalized per operation from 64 operations (50% hits for dictionaries and sets). Batches include 16 edits and final snapshot creation. Equality compares independently constructed equal contents, not BCL reference equality. Do not calculate speedups across CPUs. Competitive tables use the current candidate rerun; The measured merge commit is [a2887ae6](https://github.com/Immutive/ValueCollections/commit/a2887ae6a7b994ed9efa26b12afca67f7dd4abfd59e91858b4a0941afe9157e9); its product and benchmark inputs match main dc3e1e09.
 
 ## Choosing storage
 
@@ -14,7 +14,9 @@ Consider persistent storage for frequent edits and retained histories, hash/froz
 
 ## Competitive comparison by operation (114 cases)
 
-For each operation, normalize separately to the two ValueCollections storage implementations (1.00). Ratios are candidate / reference; lower is better. Each ratio cell is time ratio / allocation ratio. A zero allocation denominator is shown as —; compare measured B/op instead. Time is ns/op, and Error is the 99.9% confidence interval half-width. Bold rows identify references. Do not compare ratios across operations or CPUs.
+For each operation, normalize separately to the two ValueCollections storage implementations (1.00). Ratios are candidate / reference; lower is better. Each ratio cell is time ratio / allocation ratio. A zero allocation denominator is shown as —; compare measured B/op instead. Time is ns/op, and Error is the 99.9% confidence interval half-width. Bold rows identify references. Do not compare ratios across operations or CPUs. Dictionary batch compares reusable Badeend output; sequence and set batch use the benchmark’s terminal Badeend output, not an identical builder lifecycle.
+
+<!-- competitive:start -->
 
 ### Sequences
 
@@ -55,11 +57,11 @@ For each operation, normalize separately to the two ValueCollections storage imp
 
 | Library / storage | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 330.55 | 98.43 | 0 | 0.98 / — | 0.00 / — |
+| BCL ImmutableArray | 330.55 | 98.43 | 0 | 0.98 / — | <0.01 / — |
 | BCL ImmutableList | 252808.59 | 10710.91 | 0 | 746.61 / — | 2.47 / — |
-| **ValueArray** | 338.61 | 4.83 | 0 | 1.00 / — | 0.00 / — |
+| **ValueArray** | 338.61 | 4.83 | 0 | 1.00 / — | <0.01 / — |
 | **ValueList** | 102169.26 | 16417.63 | 0 | 301.73 / — | 1.00 / — |
-| Badeend | 336.18 | 19.34 | 0 | 0.99 / — | 0.00 / — |
+| Badeend | 336.18 | 19.34 | 0 | 0.99 / — | <0.01 / — |
 | Trees | 667474.10 | 71821.78 | 0 | 1971.22 / — | 6.53 / — |
 
 **Indexed access (per access)**
@@ -78,7 +80,7 @@ For each operation, normalize separately to the two ValueCollections storage imp
 | Library / storage | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
 | BCL ImmutableArray | 754.53 | 292.65 | 16408 | 0.85 / 1.00 | 23.99 / 146.50 |
-| BCL ImmutableList | 22.24 | 4.67 | 72 | 0.03 / 0.00 | 0.71 / 0.64 |
+| BCL ImmutableList | 22.24 | 4.67 | 72 | 0.03 / <0.01 | 0.71 / 0.64 |
 | **ValueArray** | 886.73 | 379.20 | 16448 | 1.00 / 1.00 | 28.20 / 146.86 |
 | **ValueList** | 31.45 | 19.29 | 112 | 0.04 / 0.01 | 1.00 / 1.00 |
 | Badeend | 946.38 | 748.64 | 16456 | 1.07 / 1.00 | 30.09 / 146.93 |
@@ -114,7 +116,7 @@ For each operation, normalize separately to the two ValueCollections storage imp
 |---|---:|---:|---:|---:|---:|
 | BCL ImmutableHashSet | 54616.39 | 1657.01 | 0 | 1.03 / — | 18.96 / — |
 | BCL FrozenSet | 1132.08 | 118.86 | 0 | 0.02 / — | 0.39 / — |
-| **ValueSet** | 52905.39 | 1047.27 | 0 | 1.00 / — | 18.37 / — |
+| **ValueSet** | 52905.40 | 1047.27 | 0 | 1.00 / — | 18.37 / — |
 | **ValueHashSet** | 2880.02 | 205.85 | 0 | 0.05 / — | 1.00 / — |
 | Badeend | 3402.35 | 114.30 | 0 | 0.06 / — | 1.18 / — |
 | Trees | 60795.04 | 5603.93 | 0 | 1.15 / — | 21.11 / — |
@@ -124,7 +126,7 @@ For each operation, normalize separately to the two ValueCollections storage imp
 | Library / storage | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
 | BCL ImmutableHashSet | 265839.35 | 17705.11 | 78040 | 1.80 / — | 18.79 / — |
-| BCL FrozenSet | 8417.61 | 109.18 | 0 | 0.06 / — | 0.60 / — |
+| BCL FrozenSet | 8417.62 | 109.18 | 0 | 0.06 / — | 0.60 / — |
 | **ValueSet** | 147681.01 | 20293.19 | 0 | 1.00 / — | 10.44 / — |
 | **ValueHashSet** | 14145.74 | 1845.46 | 0 | 0.10 / — | 1.00 / — |
 | Badeend | 9843.33 | 715.75 | 0 | 0.07 / — | 0.70 / — |
@@ -162,7 +164,7 @@ For each operation, normalize separately to the two ValueCollections storage imp
 | BCL FrozenDictionary | 99189.39 | 3146.21 | 243904 | 39.16 / 73.47 | 3.09 / 1.25 |
 | **ValueDictionary** | 2533.15 | 164.43 | 3320 | 1.00 / 1.00 | 0.08 / 0.02 |
 | **ValueHashDictionary** | 32079.64 | 7800.34 | 194837 | 12.66 / 58.69 | 1.00 / 1.00 |
-| Badeend | 22333.32 | 4672.84 | 97336 | 8.82 / 29.32 | 0.70 / 0.50 |
+| Badeend (reusable) | 38091.36 | 2644.14 | 194672 | 15.04 / 58.64 | 1.19 / 1.00 |
 | ImTools | 2584.77 | 178.22 | 5080 | 1.02 / 1.53 | 0.08 / 0.03 |
 | Trees | 39257.68 | 847.42 | 11552 | 15.50 / 3.48 | 1.22 / 0.06 |
 
@@ -183,7 +185,7 @@ For each operation, normalize separately to the two ValueCollections storage imp
 | Library / storage | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
 | BCL ImmutableDictionary | 116143.14 | 3031.80 | 0 | 1.22 / — | 31.56 / — |
-| BCL FrozenDictionary | 7138.41 | 2614.60 | 0 | 0.07 / — | 1.94 / — |
+| BCL FrozenDictionary | 7138.42 | 2614.60 | 0 | 0.07 / — | 1.94 / — |
 | **ValueDictionary** | 95213.90 | 1587.33 | 0 | 1.00 / — | 25.88 / — |
 | **ValueHashDictionary** | 3679.72 | 46.01 | 0 | 0.04 / — | 1.00 / — |
 | Badeend | 4729.86 | 107.13 | 0 | 0.05 / — | 1.29 / — |
@@ -206,12 +208,12 @@ For each operation, normalize separately to the two ValueCollections storage imp
 
 | Library / storage | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 227.32 | 7.36 | 432 | 0.89 / 0.93 | 0.01 / 0.00 |
+| BCL ImmutableDictionary | 227.32 | 7.36 | 432 | 0.89 / 0.93 | 0.01 / <0.01 |
 | BCL FrozenDictionary | 97144.32 | 21560.87 | 243904 | 381.75 / 525.66 | 6.17 / 2.50 |
-| **ValueDictionary** | 254.47 | 27.58 | 464 | 1.00 / 1.00 | 0.02 / 0.00 |
+| **ValueDictionary** | 254.47 | 27.58 | 464 | 1.00 / 1.00 | 0.02 / <0.01 |
 | **ValueHashDictionary** | 15743.53 | 4069.71 | 97400 | 61.87 / 209.91 | 1.00 / 1.00 |
 | Badeend | 22274.85 | 2202.48 | 97336 | 87.53 / 209.78 | 1.41 / 1.00 |
-| ImTools | 79.61 | 13.71 | 200 | 0.31 / 0.43 | 0.01 / 0.00 |
+| ImTools | 79.61 | 13.71 | 200 | 0.31 / 0.43 | 0.01 / <0.01 |
 | Trees | 3454.62 | 181.68 | 1824 | 13.58 / 3.93 | 0.22 / 0.02 |
 
 **Equal contents**
@@ -226,15 +228,17 @@ For each operation, normalize separately to the two ValueCollections storage imp
 | ImTools | 290870.00 | 22489.00 | 176 | 1.81 / — | 13.43 / — |
 | Trees | 2268280.00 | 239500.00 | 557056 | 14.11 / — | 104.72 / — |
 
+<!-- competitive:end -->
+
 ## Ownership transfer
 
 Includes source construction. Transfer-only allocations at N32 and N4096 are 40 B for Array, 104 B for HashSet and 128 B for Dictionary. Source construction still costs time.
 
-| Type | Copy (µs) | Move (µs) | Copy (allocated) | Move (allocated) |
+| Type | Copy mean ± Error (µs) | Move mean ± Error (µs) | Copy (allocated) | Move (allocated) |
 |---|---:|---:|---:|---:|
-| Array | 2.799 | 1.481 | 32.09 KB | 16.06 KB |
-| HashSet | 27.640 | 20.302 | 152.18 KB | 76.17 KB |
-| Dictionary | 63.051 | 24.959 | 190.23 KB | 95.20 KB |
+| Array | 2.799 ± 7.446 | 1.481 ± 6.513 | 32.09 KB | 16.06 KB |
+| HashSet | 27.640 ± 29.397 | 20.302 ± 3.716 | 152.18 KB | 76.17 KB |
+| Dictionary | 63.051 ± 38.873 | 24.959 ± 8.179 | 190.23 KB | 95.20 KB |
 
 ## Retained memory
 
@@ -250,18 +254,28 @@ Includes source construction. Transfer-only allocations at N32 and N4096 are 40 
 | ImTools | 197680 | 233952 |
 | Trees | 128568 | 190608 |
 
-## Subsequent focused measurements
+### Ordered snapshots (same run)
 
-Comparisons within each run. Frozen uses a reproduction of the old path; SortedArray and Ordered compare constructor reconstruction, not the previous binary.
+| Implementation | Latest only (B) | All 65 (B) |
+|---|---:|---:|
+| BCL OrderedDictionary | 97376 | 6324760 |
+| ValueOrderedDictionary | 130296 | 8463024 |
+| ValueSortedArrayDictionary | 32960 | 2140864 |
 
-| Operation | Reference (µs) | Optimized (µs) | Reference / optimized allocation |
+[Raw retained-memory samples](../benchmark-retained-49803664070.json).
+
+## Focused comparisons (same publication run)
+
+Frozen compares a reproduction of the old path; SortedArray/Ordered compare constructor reconstruction, not the previous binary.
+
+| Operation | Reference mean ± Error (µs) | Optimized mean ± Error (µs) | Reference / optimized allocation |
 |---|---:|---:|---|
-| Hash dictionary equality (#34) | 12.503 | 11.383 | 0 / 0 B |
-| Frozen dictionary replacement (#35) | 332.30 | 67.10 | 986892 / 243912 B |
-| Sorted array dictionary Build (#37) | 208.28 | 92.78 | 442.36 / 108.16 KB (reported) |
-| Ordered dictionary Build (#38) | 41.46 | 12.65 | 127.21 / 127.21 KB (reported) |
+| Hash dictionary interface / native equality | 23.550 ± 2.697 | 21.660 ± 1.352 | 0 / 0 B |
+| Frozen dictionary replacement | 425.683 ± 97.296 | 87.126 ± 28.918 | 986892 / 243912 B |
+| Sorted array dictionary Build | 179.453 ± 73.643 | 67.781 ± 10.943 | 442.36 / 108.16 KB |
+| Ordered dictionary Build | 25.395 ± 7.194 | 7.889 ± 5.514 | 127.21 / 127.21 KB |
 
-In #36 persistent dictionary equality was 239.089 µs for ValueDictionary, 240.993 µs for generic BCL content comparison and 229.800 µs for int-specific BCL comparison. Ordered retains 8,463,024 B for 65 snapshots versus BCL 6,324,760 B. Direct construction is 42.03 µs versus BCL 23.38 µs. Simplicity and compatibility were prioritized.
+Ordered direct construction is 26.83 µs versus BCL 13.43 µs (errors 9.025 and 3.084 µs). The array equality profile compares both default and modulo-17 policies at 32 and 4096 entries, equal and last-different inputs: mean ValueArray/BCL ratios 1.01–1.14, all zero allocation. [Array profile](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120783).
 
 ## Builder comparison with matched output contracts
 

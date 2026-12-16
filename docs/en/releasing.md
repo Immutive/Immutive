@@ -4,7 +4,7 @@
 
 ## Release inputs
 
-The release workflow is [release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml). Publication starts from a version tag push or a reviewed release request committed to `main`. The tag must be `v` followed by the exact `Version` in `Directory.Build.props`. Stable and prerelease versions use the same verification path; a version with a prerelease suffix creates a prerelease.
+The release workflow is [release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml). Publication starts from a version tag push or a reviewed release request committed to `main`. The tag must be `v` followed by the exact `Version` in `Directory.Build.props`. Stable and prerelease versions use the same core verification path; stable versions additionally require fresh publication evidence; a version with a prerelease suffix creates a prerelease.
 
 The release uses Apache-2.0 and includes `LICENSE` and `NOTICE`. Its package metadata, Source Link, and release manifest identify the tagged commit. Do not change a version tag after publication.
 
@@ -53,3 +53,5 @@ Leave the request file in place and update its version for the next release requ
 Re-running the same tag or main-request workflow is allowed when the existing release and assets match the intended commit and bytes. Assets with different contents are not silently replaced. Investigate the mismatch and release a new version when the package needs to change.
 
 `SHA256SUMS` lets a consumer verify downloaded assets. The release manifest records identity and provenance; checksums are not a separate publisher signature.
+
+For 1.0.0, CI compares the actual candidate package against the checksum-verified published RC.1. Stable preflight also rejects stale benchmark inputs or inconsistent publication evidence.

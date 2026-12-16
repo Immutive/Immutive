@@ -326,6 +326,8 @@ def main() -> int:
         if config:
             require(config.is_file(), f"Restore configuration does not exist: {config}.")
         current = check_repository()
+        from check_publication_evidence import check as check_publication
+        check_publication()
         measurement = coverage_configuration(ROOT)
         report["version"] = current
         report["steps"].append("repository")

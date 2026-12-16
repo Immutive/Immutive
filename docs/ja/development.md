@@ -128,3 +128,7 @@ BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復�
 ## パッケージ
 
 パッケージはApache-2.0で提供し、`LICENSE`と`NOTICE`を含めます。通常のCIは開発用パッケージを保持し、公開せずにリリース候補を準備します。バージョンと一致するタグで[リリースワークフロー](releasing.md)を実行し、検証済みアーカイブをGitHub Releaseのassetとして配布します。現在の作業は[移植Issue](https://github.com/Immutive/ValueCollections/issues/7)で管理します。
+
+## 公開用測定データ
+
+`python3 eng/check_publication_evidence.py --write` でレビュー済みCSVから日英114行の比較表を再生成する。重点測定・保持メモリ・測定コミット・runを照合し、`docs/publication-evidence.json` のチェックサムを更新する。通常の検証では両言語の比較表、必須CSVケース、チェックサムを確認する。安定版preflightは測定基準とコミット済み性能関連入力も照合する（版番号だけの変更は許容）。API・計算量・XML・スキルの意味的なレビューは別途必要。

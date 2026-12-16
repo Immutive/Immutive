@@ -128,3 +128,7 @@ Committed documentation describes the implementation at that commit. Update both
 ## Packages
 
 The package uses Apache-2.0 and includes `LICENSE` and `NOTICE`. Normal CI retains development packages and prepares a release candidate without publication. A matching version tag runs the [release workflow](releasing.md) and distributes the validated archive as a GitHub Release asset. The current work is tracked in [the migration issue](https://github.com/Immutive/ValueCollections/issues/7).
+
+## Publication evidence
+
+Run `python3 eng/check_publication_evidence.py --write` to regenerate the 114 comparison rows in both languages from the reviewed CSV. Review focused/retained measurements and the measured commit/run, then update checksums in `docs/publication-evidence.json`. Normal validation verifies tables, required CSV cases and fingerprints. Stable release preflight also compares committed performance inputs with the verified measurement reference (version-only changes are allowed). Semantic API, complexity, XML and skill review remains a release checklist item.

@@ -4,7 +4,7 @@
 
 ## リリースに使う情報
 
-リリースワークフローは[release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml)です。バージョンタグのpush、またはレビューしたリリース要求の`main`へのコミットで公開を開始します。タグは`Directory.Build.props`の`Version`に`v`を付けた名前と完全に一致する必要があります。安定版とプレリリース版で同じ検証を行い、プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。
+リリースワークフローは[release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml)です。バージョンタグのpush、またはレビューしたリリース要求の`main`へのコミットで公開を開始します。タグは`Directory.Build.props`の`Version`に`v`を付けた名前と完全に一致する必要があります。安定版とプレリリース版で共通の検証を行い、安定版ではさらに最新の公開用測定データを確認します。プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。
 
 ライセンスはApache-2.0で、`LICENSE`と`NOTICE`を含めます。パッケージのメタデータ、Source Link、リリースのmanifestはタグが指すコミットを記録します。公開後のバージョンタグは変更しません。
 
@@ -53,3 +53,5 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 既存のReleaseとassetが、対象コミットと内容に一致する場合は、同じタグまたはmain要求のワークフローを再実行できます。内容の異なるassetを暗黙に上書きしません。不一致を調べ、パッケージの変更が必要な場合は新しい版を公開します。
 
 利用者は`SHA256SUMS`でダウンロードしたassetの内容を照合できます。manifestには識別情報と生成元を記録します。チェックサムは発行者の電子署名ではありません。
+
+1.0.0のCIでは実パッケージをチェックサム照合済みの公開RC.1と比較する。安定版preflightでは性能関連入力の不一致や公開用測定データの不整合を拒否する。

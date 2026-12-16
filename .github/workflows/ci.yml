@@ -35,6 +35,11 @@ jobs:
             gh release download v0.1.0-alpha.1 --repo Immutive/ValueCollections --dir "$baseline"
             (cd "$baseline" && sha256sum --check SHA256SUMS)
             args=(--baseline "$baseline/Immutive.ValueCollections.0.1.0-alpha.1.nupkg")
+          elif grep -Fq '<Version>1.0.0</Version>' Directory.Build.props; then
+            baseline="$RUNNER_TEMP/rc-baseline"
+            gh release download v1.0.0-rc.1 --repo Immutive/ValueCollections --dir "$baseline"
+            (cd "$baseline" && sha256sum --check SHA256SUMS)
+            args=(--baseline "$baseline/Immutive.ValueCollections.1.0.0-rc.1.nupkg")
           fi
           unset GH_TOKEN
           python3 eng/validate.py "${args[@]}"
@@ -113,6 +118,11 @@ jobs:
         with:
           name: legacy-verification
           path: artifacts/legacy
+      - name: Require fresh publication measurements for stable versions
+        run: |
+          if grep -Eq '<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>' Directory.Build.props; then
+            python3 eng/check_publication_evidence.py --release
+          fi
       - name: Prepare verified release assets without publishing
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
