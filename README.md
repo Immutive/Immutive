@@ -36,7 +36,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 
 The executable example is [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs).
 
-Additional executable examples: [sorted traversal, builder transfer, external ownership and floating point](examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
+Additional executable examples: [sorted traversal, builder transfer, external ownership and floating point](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
 
 ## Choose a collection
 
