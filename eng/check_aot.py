@@ -50,7 +50,26 @@ def verify(feed: Path):
                 '</ItemGroup></Project>', encoding="utf-8")
             (work / "Program.cs").write_text(
                 (ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8")
-                + "\nRecipes.Verify();\n", encoding="utf-8")
+                + """
+Recipes.Verify();
+var deque = new ValueDeque<int>([2, 3]);
+var extended = deque.AddFirst(1).AddLast(4);
+if (!extended.SequenceEqual([1, 2, 3, 4]) || !deque.SequenceEqual([2, 3])
+    || !extended.RemoveFirst().RemoveLast().Equals(deque))
+    throw new InvalidOperationException("Deque contract failed.");
+var groups = new ValueMultiMap<string, int>([new("A", 1)], StringComparer.OrdinalIgnoreCase);
+var grouped = groups.Add("a", 2);
+if (groups.PairCount != 1 || grouped.PairCount != 2
+    || !grouped.TryGetValue("A", out var values) || !values.Contains(2)
+    || !grouped.Remove("a", 2).Equals(groups))
+    throw new InvalidOperationException("MultiMap contract failed.");
+var queue = new ValuePriorityQueue<string, int>([("first", 1), ("late", 2)]);
+var updated = queue.Enqueue("second", 1);
+if (updated.Peek() != ("first", 1) || updated.Dequeue().Peek() != ("second", 1)
+    || queue.Count != 2 || updated.Count != 3)
+    throw new InvalidOperationException("PriorityQueue contract failed.");
+Console.WriteLine("Specialized collection contracts passed.");
+""", encoding="utf-8")
             (work / "Recipes.cs").write_bytes((ROOT / "examples/Recipes/Recipes.cs").read_bytes())
             run("dotnet", "restore", str(project), "--configfile", str(work / "nuget.config"),
                 "--packages", str(work / "packages"), cwd=work)
