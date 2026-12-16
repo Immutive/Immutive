@@ -1,0 +1,69 @@
+- public Immutive.StructuralView.StructureElementSelection<Shop.Order, Shop.Line> Shop.OrderStructure.Row1.Source { get; }
+- public Immutive.StructuralView.StructureField<Shop.Line, decimal?> Shop.OrderStructure.Rows1.Price { get; }
+- public Immutive.StructuralView.StructureField<Shop.Line, int> Shop.OrderStructure.Rows1.Id { get; }
+- public Immutive.StructuralView.StructureRepeat<Shop.Order, Shop.Line> Shop.OrderStructure.Rows1.Source { get; }
+- public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Row1.Id { get; }
+- public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Row1.Price { get; }
+- public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.All()
+- public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.ByKey(int key)
+- public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.Where<TValue>(Immutive.StructuralView.StructureField<Shop.Line, TValue> field, System.Func<TValue, bool> test)
+- public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.WhereDisplayValue<TValue>(Immutive.StructuralView.StructureField<Shop.Line, TValue> field, Immutive.StructuralView.StructureStyle style, System.Func<string, bool> test)
+- public Shop.OrderStructure.Row1.Row1()
+- public Shop.OrderStructure.Rows1 Shop.OrderStructure.Root0.Lines { get; }
+- public Shop.OrderStructure.Rows1.Rows1()
+- public readonly struct Shop.OrderStructure.Row1
+- public readonly struct Shop.OrderStructure.Rows1
+- public static Immutive.StructuralView.StructureSchema<Shop.Order> Shop.OrderStructure.Transform(this Immutive.StructuralView.StructureSchema<Shop.Order> schema, Shop.OrderStructure.Rows1 target, System.Func<Immutive.StructuralView.StructureSchema<Shop.Line>, Immutive.StructuralView.StructureSchema<Shop.Line>> transform)
++ public Immutive.StructuralView.StructureElementSelection<Shop.Catalog.Stock, Shop.Entry> Shop.Catalog_StockStructure.Element1.Source { get; }
++ public Immutive.StructuralView.StructureElementSelection<Shop.Order, Shop.Line> Shop.OrderStructure.Element1.Source { get; }
++ public Immutive.StructuralView.StructureField<Shop.Entry, int> Shop.Catalog_StockStructure.Map1<TKey>.Key { get; }
++ public Immutive.StructuralView.StructureField<Shop.Line, decimal?> Shop.OrderStructure.Repeat1.Price { get; }
++ public Immutive.StructuralView.StructureField<Shop.Line, int> Shop.OrderStructure.Repeat1.Id { get; }
++ public Immutive.StructuralView.StructureRepeat<Shop.Catalog.Stock, Shop.Entry> Shop.Catalog_StockStructure.Map1<TKey>.Source { get; }
++ public Immutive.StructuralView.StructureRepeat<Shop.Catalog.Stock, TValue> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.Source { get; }
++ public Immutive.StructuralView.StructureRepeat<Shop.Order, Shop.Line> Shop.OrderStructure.Repeat1.Source { get; }
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.Element1.Key { get; }
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.All()
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.AllKeys()
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.ByKey(TKey key)
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.Key(TKey key)
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.Where(System.Func<TValue, bool> test)
++ public Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.WhereDisplayValue(Immutive.StructuralView.StructureStyle style, System.Func<string, bool> test)
++ public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Element1.Id { get; }
++ public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Element1.Price { get; }
++ public Shop.Catalog_StockStructure.Element1 Shop.Catalog_StockStructure.Map1<TKey>.All()
++ public Shop.Catalog_StockStructure.Element1 Shop.Catalog_StockStructure.Map1<TKey>.ByKey(TKey key)
++ public Shop.Catalog_StockStructure.Element1 Shop.Catalog_StockStructure.Map1<TKey>.Where<TValue>(Immutive.StructuralView.StructureField<Shop.Entry, TValue> field, System.Func<TValue, bool> test)
++ public Shop.Catalog_StockStructure.Element1 Shop.Catalog_StockStructure.Map1<TKey>.WhereDisplayValue<TValue>(Immutive.StructuralView.StructureField<Shop.Entry, TValue> field, Immutive.StructuralView.StructureStyle style, System.Func<string, bool> test)
++ public Shop.Catalog_StockStructure.Element1.Element1()
++ public Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>.KeyedValues()
++ public Shop.Catalog_StockStructure.KeyedValues<string, string> Shop.Catalog_StockStructure.Root0.Codes { get; }
++ public Shop.Catalog_StockStructure.Map1<TKey>.Map1()
++ public Shop.Catalog_StockStructure.Map1<string> Shop.Catalog_StockStructure.Root0.Prices { get; }
++ public Shop.Catalog_StockStructure.Root0.Root0()
++ public Shop.OrderStructure.Element1 Shop.OrderStructure.Repeat1.All()
++ public Shop.OrderStructure.Element1 Shop.OrderStructure.Repeat1.ByKey(int key)
++ public Shop.OrderStructure.Element1 Shop.OrderStructure.Repeat1.Where<TValue>(Immutive.StructuralView.StructureField<Shop.Line, TValue> field, System.Func<TValue, bool> test)
++ public Shop.OrderStructure.Element1 Shop.OrderStructure.Repeat1.WhereDisplayValue<TValue>(Immutive.StructuralView.StructureField<Shop.Line, TValue> field, Immutive.StructuralView.StructureStyle style, System.Func<string, bool> test)
++ public Shop.OrderStructure.Element1.Element1()
++ public Shop.OrderStructure.Repeat1 Shop.OrderStructure.Root0.Lines { get; }
++ public Shop.OrderStructure.Repeat1.Repeat1()
++ public readonly struct Shop.Catalog_StockStructure.Element1
++ public readonly struct Shop.Catalog_StockStructure.KeyedValues<TKey, TValue>
++ public readonly struct Shop.Catalog_StockStructure.Map1<TKey>
++ public readonly struct Shop.Catalog_StockStructure.Root0
++ public readonly struct Shop.OrderStructure.Element1
++ public readonly struct Shop.OrderStructure.Repeat1
++ public static Immutive.StructuralView.StructureSchema<Shop.Catalog.Stock> Shop.Catalog_StockStructure.Transform<TKey>(this Immutive.StructuralView.StructureSchema<Shop.Catalog.Stock> schema, Shop.Catalog_StockStructure.Map1<TKey> target, System.Func<Immutive.StructuralView.StructureSchema<Shop.Entry>, Immutive.StructuralView.StructureSchema<Shop.Entry>> transform)
++ public static Immutive.StructuralView.StructureSchema<Shop.Catalog.Stock> Shop.Catalog_StockStructure.extension(Shop.Catalog.Stock).StructureSchema { get; }
++ public static Immutive.StructuralView.StructureSchema<Shop.Catalog.Stock> Shop.Catalog_StockStructure.get_StructureSchema()
++ public static Immutive.StructuralView.StructureSchema<Shop.Order> Shop.OrderStructure.Transform(this Immutive.StructuralView.StructureSchema<Shop.Order> schema, Shop.OrderStructure.Repeat1 target, System.Func<Immutive.StructuralView.StructureSchema<Shop.Line>, Immutive.StructuralView.StructureSchema<Shop.Line>> transform)
++ public static Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.AllKeys<TKey>(this Shop.Catalog_StockStructure.Map1<TKey> map)
++ public static Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.Get(this Shop.Catalog_StockStructure.Element1 placement, Immutive.StructuralView.StructureAddedField<Shop.Entry> field)
++ public static Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.Get<TValue>(this Shop.Catalog_StockStructure.Element1 element, Immutive.StructuralView.StructureField<Shop.Entry, TValue> field)
++ public static Immutive.StructuralView.StructureSelection<Shop.Catalog.Stock> Shop.Catalog_StockStructure.Key<TKey>(this Shop.Catalog_StockStructure.Map1<TKey> map, TKey key)
++ public static Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Get(this Shop.OrderStructure.Element1 placement, Immutive.StructuralView.StructureAddedField<Shop.Line> field)
++ public static Shop.Catalog_StockStructure.Root0 Shop.Catalog_StockStructure.extension(Shop.Catalog.Stock).StructureFields { get; }
++ public static Shop.Catalog_StockStructure.Root0 Shop.Catalog_StockStructure.get_StructureFields()
++ public static Shop.Catalog_StockStructure.extension(Shop.Catalog.Stock)
++ public static class Shop.Catalog_StockStructure

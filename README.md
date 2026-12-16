@@ -6,7 +6,7 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 [概念設計](docs/design.md)　｜　[注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/4)
 
-> このページは v0.3 の開発版向けです。配布中のパッケージには [v0.2.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。v0.1.0 から更新する場合は[移行手順](docs/upgrade-0.2.md)も確認してください。
+> このページは v0.3 の開発版向けです。配布中のパッケージには [v0.2.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。開発版に切り替える場合は [v0.2.0 からの変更点](docs/compatibility.md)、v0.1.0 から更新する場合は[移行手順](docs/upgrade-0.2.md)も確認してください。
 
 ## プロジェクトに追加する
 

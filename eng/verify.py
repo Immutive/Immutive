@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import re
 from xml.etree import ElementTree as ET
@@ -101,6 +102,8 @@ def consume(native, *, package=None, source=ROOT):
                 "-p:PublishAot=true", "-o", "native", cwd=root)
             check_output("Native AOT", [root / "native/OrderReview"])
         else:
+            if (source / "eng/compat.py").is_file():
+                run(sys.executable, source / "eng/compat.py", next(feed.glob("*.nupkg")), cwd=source)
             if (source / "docs/package-usage.md").is_file():
                 from verify_usage import verify_usage
                 verify_usage(next(feed.glob("*.nupkg")), source)

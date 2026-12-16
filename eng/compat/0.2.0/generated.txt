@@ -1,0 +1,32 @@
+public Immutive.StructuralView.StructureElementSelection<Shop.Order, Shop.Line> Shop.OrderStructure.Row1.Source { get; }
+public Immutive.StructuralView.StructureField<Shop.Line, decimal?> Shop.OrderStructure.Rows1.Price { get; }
+public Immutive.StructuralView.StructureField<Shop.Line, int> Shop.OrderStructure.Rows1.Id { get; }
+public Immutive.StructuralView.StructureRepeat<Shop.Order, Shop.Line> Shop.OrderStructure.Rows1.Source { get; }
+public Immutive.StructuralView.StructureRepeat<Shop.Order, TValue> Shop.OrderStructure.Values<TValue>.Source { get; }
+public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Row1.Id { get; }
+public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Row1.Price { get; }
+public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Values<TValue>.All()
+public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Values<TValue>.ByIndex(int index)
+public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Values<TValue>.Where(System.Func<TValue, bool> test)
+public Immutive.StructuralView.StructureSelection<Shop.Order> Shop.OrderStructure.Values<TValue>.WhereDisplayValue(Immutive.StructuralView.StructureStyle style, System.Func<string, bool> test)
+public Shop.OrderStructure.Root0.Root0()
+public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.All()
+public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.ByKey(int key)
+public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.Where<TValue>(Immutive.StructuralView.StructureField<Shop.Line, TValue> field, System.Func<TValue, bool> test)
+public Shop.OrderStructure.Row1 Shop.OrderStructure.Rows1.WhereDisplayValue<TValue>(Immutive.StructuralView.StructureField<Shop.Line, TValue> field, Immutive.StructuralView.StructureStyle style, System.Func<string, bool> test)
+public Shop.OrderStructure.Row1.Row1()
+public Shop.OrderStructure.Rows1 Shop.OrderStructure.Root0.Lines { get; }
+public Shop.OrderStructure.Rows1.Rows1()
+public Shop.OrderStructure.Values<TValue>.Values()
+public Shop.OrderStructure.Values<string> Shop.OrderStructure.Root0.Tags { get; }
+public readonly struct Shop.OrderStructure.Root0
+public readonly struct Shop.OrderStructure.Row1
+public readonly struct Shop.OrderStructure.Rows1
+public readonly struct Shop.OrderStructure.Values<TValue>
+public static Immutive.StructuralView.StructureSchema<Shop.Order> Shop.OrderStructure.Transform(this Immutive.StructuralView.StructureSchema<Shop.Order> schema, Shop.OrderStructure.Rows1 target, System.Func<Immutive.StructuralView.StructureSchema<Shop.Line>, Immutive.StructuralView.StructureSchema<Shop.Line>> transform)
+public static Immutive.StructuralView.StructureSchema<Shop.Order> Shop.OrderStructure.extension(Shop.Order).StructureSchema { get; }
+public static Immutive.StructuralView.StructureSchema<Shop.Order> Shop.OrderStructure.get_StructureSchema()
+public static Shop.OrderStructure.Root0 Shop.OrderStructure.extension(Shop.Order).StructureFields { get; }
+public static Shop.OrderStructure.Root0 Shop.OrderStructure.get_StructureFields()
+public static Shop.OrderStructure.extension(Shop.Order)
+public static class Shop.OrderStructure
