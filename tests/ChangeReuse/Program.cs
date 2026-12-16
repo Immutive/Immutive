@@ -9,6 +9,7 @@ CheckNestedKeys();
 TreeNavigation.Check();
 TreeReuse.Check();
 CommonOrder.Check();
+OrderRevisions.ImmutableInputs.Check();
 ReuseBoundaries.Check();
 Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
 

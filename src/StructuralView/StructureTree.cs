@@ -492,7 +492,7 @@ public sealed partial class StructureSchema<T>
     private object ReadIdentity => LazyInitializer.EnsureInitialized(ref readIdentity, static () => new object());
 
     /// <summary>一つの入力から値のツリーを作ります。各項目は必要なときに読み取ります。</summary>
-    /// <remarks>結果を使い終えるまで入力を変更せず、Getterは副作用のない関数にしてください。</remarks>
+    /// <remarks>子やキーを含めて不変かつ非循環の入力を渡します。コピーは作りません。値の取得や比較には安定し、副作用のない関数を使います。</remarks>
     public StructureTree Read(T input)
     {
         var presentation = Presentation;
@@ -526,7 +526,7 @@ public sealed partial class StructureSchema<T>
     }
 
     /// <summary>同じ定義と選択で二つの入力を比較します。</summary>
-    /// <remarks>要素の選択条件に左右の一方でも一致すれば、両側を比較します。</remarks>
+    /// <remarks>不変かつ非循環の入力を二つ渡します。同一参照の比較は省くことがあります。要素の選択条件に左右の一方でも一致すれば、両側を比較します。</remarks>
     public StructureComparison Compare(T before, T after)
     {
         if (PreparedSelection is not { } selected) return new(CompareCore(before, after), Presentation);

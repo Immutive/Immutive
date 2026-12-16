@@ -33,7 +33,7 @@ public sealed record Order(Line[] Lines);
 public sealed record Line([property: StructureSchemaKey] int Id, decimal? UnitPrice);
 ```
 
-`Review/Program.cs` を置き換える。定義を合成するときは、すべての項目を配置してから `Select` を呼ぶ。変更前後の値と出力には同じ比較結果を使う。入力は結果を使い終えるまで変更しない。
+`Review/Program.cs` を置き換える。定義を合成するときは、すべての項目を配置してから `Select` を呼ぶ。変更前後の値と出力には同じ比較結果を使う。入力全体は不変かつ非循環とする。変更前後で共有する部分も変更しない。取得・比較には安定し副作用のない関数と不変のキーを使う。
 
 ```csharp
 using System.Globalization;
