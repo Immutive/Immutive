@@ -27,12 +27,6 @@ internal sealed class OrderedMap<TKey, TValue> : IReadOnlyCollection<KeyValuePai
 
     internal OrderedMap<TKey, TValue> Copy() => new(this);
 
-    internal OrderedMap(IEnumerable<KeyValuePair<TKey, TValue>> source, IEqualityComparer<TKey> comparer)
-        : this(comparer, GetInitialCapacity(source))
-    {
-        foreach (var pair in source) Add(pair.Key, pair.Value);
-    }
-
     // The portable map exposes Count through IReadOnlyCollection, which
     // modern LINQ's TryGetNonEnumeratedCount does not recognize. Unknown-count
     // inputs start empty; discovering capacity must never enumerate the source.

@@ -80,6 +80,17 @@ internal static class RetainedMemory
     {
         if (ordered) return CreateOrderedRoots(input, useValue, keepAll, updates);
         var roots = new object[keepAll ? updates + 1 : 1];
+        if (storage == ValueDictionaryStorage.SortedArray && useValue)
+        {
+            var builder = new ValueDictionaryBuilder<int, int>(input, storage);
+            roots[0] = builder.Build();
+            for (int i = 0; i < updates; i++)
+            {
+                builder[input[i % input.Length].Key] = -i - 1;
+                roots[keepAll ? i + 1 : 0] = builder.Build();
+            }
+            return roots;
+        }
         if (useValue)
         {
             var current = DictionaryWorkload.CreateValue(input, storage);

@@ -56,6 +56,8 @@ jobs:
               ["git", "diff", "--name-only", os.environ["PR_BASE_SHA"], os.environ["PR_HEAD_SHA"]], text=True,
           ).splitlines())
           ordered_files = {
+              "src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OrderedSnapshotBenchmarks.cs",
               "src/Immutive.ValueCollections/OrderedMap.cs",
               "src/Immutive.ValueCollections/ValueOrderedDictionary.cs",
               "src/Immutive.ValueCollections/Builders.cs",
@@ -95,8 +97,10 @@ jobs:
               profiles = [name for name, sources in families.items() if competition_changed or
                   "src/Immutive.ValueCollections/ValueEquality.cs" in changed or
                   any(f"src/Immutive.ValueCollections/{source}" in changed for source in sources)]
+              if ordered_files.intersection(changed):
+                  profiles.append("ordered")
               if not profiles:
-                  profiles = ["ordered" if ordered_files.intersection(changed) else "core"]
+                  profiles = ["core"]
               if equality_paths.intersection(changed):
                   profiles.append("equality-paths")
               if ownership_paths.intersection(changed):
