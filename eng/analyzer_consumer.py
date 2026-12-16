@@ -58,6 +58,18 @@ internal static class AnalyzerValidCases
 """
 
 MISUSES = {
+    "IgnoredUpdateExtension.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateExtension
+{
+    internal static void Update(IValueList<int> value) { value.Remove(1); }
+}
+""",
+    "IgnoredUpdateConditional.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateConditional
+{
+    internal static void Update(IValueList<int> value) { value?.Add(1); }
+}
+""",
     "IgnoredUpdate.cs": """using Immutive.ValueCollections;
 internal static class IgnoredUpdate
 {
@@ -106,7 +118,7 @@ internal static class TupleConversionComparison
 
 def write_valid_cases(work: Path) -> None:
     (work / "AnalyzerValidCases.cs").write_text(VALID_CASES, encoding="utf-8")
-    (work / ".editorconfig").write_text("root = true\n[AnalyzerValidCases.cs]\ndotnet_diagnostic.VC002.severity = error\n[IgnoredUpdate.cs]\ndotnet_diagnostic.VC002.severity = error\n", encoding="utf-8")
+    (work / ".editorconfig").write_text("root = true\n[AnalyzerValidCases.cs]\ndotnet_diagnostic.VC002.severity = error\n[IgnoredUpdate*.cs]\ndotnet_diagnostic.VC002.severity = error\n", encoding="utf-8")
 
 
 def write_misuses(work: Path) -> set[str]:
@@ -117,7 +129,7 @@ def write_misuses(work: Path) -> set[str]:
 
 def verify_rejected_misuses(output: str, returncode: int, expected_files: set[str]) -> None:
     """Require exactly the expected diagnostic in every probe and no unrelated errors."""
-    expected = {(name, "VC002" if name == "IgnoredUpdate.cs" else "VC001") for name in expected_files}
+    expected = {(name, "VC002" if name.startswith("IgnoredUpdate") else "VC001") for name in expected_files}
     errors = set(re.findall(r"\berror ([A-Z]+\d+)\b", output))
     locations = {
         (location.strip().replace("\\", "/").rsplit("/", 1)[-1], rule)
