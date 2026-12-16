@@ -13,6 +13,9 @@ CommonOrder.Check();
 OrderRevisions.ImmutableInputs.Check();
 ReuseBoundaries.Check();
 StockChanges.CollectionSemantics.Check();
+ScalarTypes.ScalarLimits.Check();
+PriceChanges.SparseKeys.Check();
+LifetimeTests.EvaluationLifetime.Check();
 Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
 
 static StructureSchema<Order> Orders(Func<Line, decimal> read, bool keyed = true)

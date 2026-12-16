@@ -42,6 +42,12 @@
 | 対象 | 実行する検査 |
 |---|---|
 | 共有する定義、再帰、計算項目、再入、キーの重複と例外 | [追加先](../tests/ExtensionScopes/Program.cs)、[並行取得](../tests/ExtensionScopes/ScopeRegressions.cs)、[入力変換の区別](../tests/TypedPricing/TypedViews.cs) |
+| 通常の辞書と順序付き辞書、集合、値の比較規則 | [残存キーの相対順、実装の差し替え、キーだけの選択](../tests/ChangeReuse/CollectionSemantics.cs) |
+| 型の境界値、null、空文字列、無限大、未定義の列挙値 | [モデルから求めた 55 項目の位置・宣言型・値を、選択の復元後や訪問時にも照合](../tests/ChangeReuse/ScalarLimits.cs) |
+| 32 ビット整数の最小値と最大値、連続するキーと離れたキー | [追加・削除の位置、並べ替え、保存したキーの検索](../tests/ChangeReuse/SparseKeys.cs) |
+| 同一参照の比較と片側だけを残したときの入力の寿命 | [条件の有無、差分の列挙前・途中・完了後、値と例外の共有](../tests/ChangeReuse/SnapshotSharing.cs) |
+| 入力の列挙子、離れた要素の並行取得、読み込みを解除できる型 | [例外時の解放、未指定の値を取得しないこと、比較と描画の後の型の回収](../tests/ChangeReuse/EvaluationLifetime.cs) |
+| 遅延評価に使う内部リスト | [論理長が `int.MaxValue` の場合の位置、再入、値と例外の共有、全要素の評価後に取得関数を解放すること](../tests/StructuralView.EngineRegression/DeferredStorage.cs) |
 | 辞書・集合の照合規則、辞書キーの単独選択、多次元配列、位置照合 | [実際のキーと比較器](../tests/StructuralView.ViewKeys/CollectionKeys.cs)、[キーと座標](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)、[位置からの再検索](../tests/ChangeReuse/TreeNavigation.cs) |
 | 複数の欠損、定義が変わった後の復元、表示名が同じ項目の逆引き | [選び直す項目の特定](../tests/SelectionContracts/SelectionScreen.cs)、[追加した列の識別](../tests/SelectionContracts/StoredColumns.cs) |
 | 同じ表示になる異なる値、左右別の投影、非表示、出力の再利用 | [価格の状態](../tests/TypedPricing/PriceRecovery.cs)、[変更と表示の対応](../tests/DisplayContracts/DisplayChanges.cs)、[比較表の出力](../tests/RenderContracts/ComparisonLayout.cs) |
@@ -53,6 +59,8 @@
 [検証環境](verification.md)を用意し、リポジトリのルートで実行します。Windows と Linux の通常の .NET では、各バージョンで商品 ID が 1 と 2 の検査を 3 経路で計 **10,140 組** 確認し、同値のキーと表示・出力の検査も実行します。デバッガ用の検査も両方で実行します。
 
 ```sh
+dotnet run --project tests/ChangeReuse -c Release -f net10.0
+dotnet run --project tests/ChangeReuse -c Release -f net11.0
 dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/SelectionContracts -c Release -f net11.0
 dotnet run --project tests/DisplayContracts -c Release -f net10.0
