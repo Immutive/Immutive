@@ -22,6 +22,8 @@ jobs:
         with:
           global-json-file: global.json
           dotnet-version: 10.0.x
+      - name: Check aggregation and exclusions
+        run: python3 -m unittest discover -s benchmarks/Competitors
       - name: Compare on both runtimes and verify the report
         shell: bash
         run: |

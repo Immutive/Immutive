@@ -16,6 +16,7 @@ Linux x64、[指定の SDK](../../global.json)、.NET 10 と 11 のランタイ�
 
 | 目的 | コマンド | 出力先 |
 |---|---|---|
+| 集計の異常系を検査 | `python3 -m unittest discover -s benchmarks/Competitors` | 端末。外部パッケージの復元なし |
 | 実装中に答えと検査対象を確認 | `python3 benchmarks/Competitors/run.py --check` | 端末。計時なし |
 | 測定結果を手元で確認 | `python3 benchmarks/Competitors/run.py` | `artifacts/competitors/` |
 | 測定結果を Git に残す | `python3 benchmarks/Competitors/run.py --record` | `benchmarks/Competitors/results/` |
@@ -30,7 +31,7 @@ gh run download <実行ID> --name competitor-report --dir benchmarks/Competitors
 python3 benchmarks/Competitors/run.py --verify benchmarks/Competitors/results/<日時とコミットID>
 ```
 
-手元で測定した場合も、GitHub から取得した場合も、結果ディレクトリ全体と [測定結果の一覧](../README.md)へのリンクを同じ PR に含めます。記録を再検査するときは、測定したコミットの集計コードを使います。測定表だけを手で修正せず、検査条件を変更したら再測定します。
+手元で測定した場合も、GitHub から取得した場合も、結果ディレクトリ全体を Git に追加し、[測定結果の一覧](../README.md)から新しい記録へのリンクを同じ PR に含めます。記録を再検査するときは、測定したコミットの集計コードを使います。測定表だけを手で修正せず、検査条件を変更したら再測定します。
 
 ## 比較の範囲
 
