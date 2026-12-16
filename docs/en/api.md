@@ -70,6 +70,32 @@ Builder constructors with optional comparison policies also treat null as omissi
 
 Sorted storage requires a stable total ordering satisfying `Compare(x,y) == 0` exactly when equality says the values/keys are equal. Default string ordering is ordinal. Detected ordering-zero collisions with unequal values throw; comprehensive validation of arbitrary comparer code is not performed. Supply a compatible ordering explicitly when selecting non-default equality.
 
+### Floating-point comparison
+
+`FloatingPointComparers` provides reusable, typed equality policies for floating-point data:
+
+| Policy | Element type |
+|---|---|
+| `Double` | `double` |
+| `Single` | `float` |
+| `NullableDouble` | `double?` |
+| `NullableSingle` | `float?` |
+
+Each property returns the same comparer instance. All NaN signs and payloads compare equal and receive the same hash. Positive and negative zero compare equal. Other values use the runtime's numeric equality and hash behavior. Nullable policies keep null distinct from every number and give it hash zero. Comparisons and per-element hashes take O(1) time. Hash values are process-local, as with collection hashes.
+
+The constructor defaults remain those in the comparison-policy table. The explicit floating-point policy has a different comparer identity from `EqualityComparer<T>.Default`; use the same policy throughout a value domain. For floating-point fields inside an object, tuple, or application type, supply a conforming comparer for that complete type.
+
+On .NET Framework, standard default floating-point hashing can distinguish NaN payloads that numeric equality considers equal. For such data, choose the explicit policy when first constructing the collection. A hash table already built with an inconsistent policy must be rebuilt with a conforming comparer before ownership transfer.
+
+```csharp
+var policy = FloatingPointComparers.Double;
+var source = new HashSet<double>(policy) { double.NaN, 0d };
+var values = ValueHashSet<double>.UnsafeMoveFrom(ref source);
+// values keeps policy; source is a separate, empty HashSet using that policy.
+```
+
+The ownership preconditions still apply. See [supported environments](compatibility.md) for the runtime checks.
+
 ## Set relations
 
 Set relation methods use the receiver's `ElementComparer` to interpret the input as a set, including equivalent duplicate values. For example, a set containing `0, 1, 2` is a proper superset of the sequence `0, 0, 1`. This contract applies to immutable sets, their standard interface views, and mutable set builders. See [complexity and memory](complexity.md) for the temporary storage used by relation checks.
@@ -134,4 +160,31 @@ List builder `AddRange`/`InsertRange`, dictionary builder `AddRange`/`SetItems`/
 
 `Build()` preserves content and comparison policies; it does not promise distinct object identity or a deep copy of elements. Use value equality to compare results. List builders also offer `ToValueList()` and `ToValueArray()` when a concrete representation is required.
 
+`ValueListBuilder`, `ValueSetBuilder`, and `ValueDictionaryBuilder` also provide `MoveToImmutable()`. It returns the same interface and selected representation as `Build()`, then leaves the builder empty with the same comparison policies. The builder can be reused immediately. All prior snapshots and the moved snapshot remain unchanged by later edits. Discard any views and enumerators obtained before moving and obtain fresh ones from the reset builder.
+
+Hash storage transfers the builder's privately owned table without copying entries. Array storage uses an immutable-array builder: it transfers the buffer when count equals capacity, or copies the live elements when there is spare capacity. Other storage freezes or rebuilds as `Build()` does, then clears the builder. See the [transfer costs](complexity.md#ownership-transfer) before assuming that a move is constant-time for every representation.
+
 External implementations must implement one semantic equality domain, override `object.Equals` and `GetHashCode`, and support equality with any conforming implementation of that domain. Preserve comparer identity and snapshot semantics through updates. `ValueEquality` provides common algorithms; its ordered helpers require callers to enforce the semantic domain. MultiMap and priority queue implementations can delegate equality/hashing to a canonical built-in snapshot with matching policies. Marker interfaces alone do not enforce these laws.
+
+## Transfer external storage
+
+These explicit ownership-transfer factories adopt a standard mutable collection in O(1) without copying its elements or entries:
+
+| Factory | Accepted source | Comparison policies |
+|---|---|---|
+| `ValueArray<T>.UnsafeMoveFrom(ref source, comparer)` | `T[]` | Supplied element comparer, or default when omitted/null |
+| `ValueHashSet<T>.UnsafeMoveFrom(ref source)` | `HashSet<T>` | Retains `source.Comparer` |
+| `ValueHashDictionary<TKey,TValue>.UnsafeMoveFrom(ref source, valueComparer)` | `Dictionary<TKey,TValue>` | Retains `source.Comparer` for keys; supplied value comparer, or default when omitted/null |
+
+On success, the source variable is replaced with an empty instance, preserving the source's comparer for hash sets and dictionaries. A null source throws `ArgumentNullException` naming `source`. Existing table capacity is retained by the returned snapshot; element objects are not deep-cloned. `List<T>` has no transfer factory; its normal conversion constructs independent snapshot storage.
+
+```csharp
+var source = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+{
+    ["A"] = 1
+};
+var snapshot = ValueHashDictionary<string, int>.UnsafeMoveFrom(ref source);
+source.Add("later", 2); // Edits the new empty dictionary; snapshot still contains only A.
+```
+
+**The caller must exclusively own the transferred storage.** After transfer, stop using every other alias, span, or memory view that can mutate it; an adopted array must not be returned to a pool. External modification would break snapshot immutability and could invalidate a cached hash code, including when the snapshot is a key in another collection. Resetting one `ref` variable does not establish this ownership, and neither C# nor VC001 verifies all aliases. Use the copying constructor when that precondition cannot be guaranteed. The library's own builder `MoveToImmutable()` manages this ownership internally.

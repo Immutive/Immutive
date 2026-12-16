@@ -55,7 +55,11 @@ List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェ
 
 更新操作はイミュータブルなスナップショットを返すため、戻り値を保持します。Builderは繰り返しの編集に使い、構築済みスナップショットを変更しません。Builderは単一スレッド内で使用します。Comparerを保持した変換には `ToValue*` を使い、[計算量仕様](docs/ja/complexity.md)に基づいて実装を選択します。Builderによる効果は内部表現によって異なります。
 
+List/Set/DictionaryのBuilderでは、`MoveToImmutable()`でスナップショットを返してBuilderを空にできます。hashテーブルと正確な長さの配列バッファーはコピーせずに移管します。外部で確保した配列・HashSet・Dictionaryは、[所有権を独占する契約](docs/ja/api.md#外部ストレージの所有権を移管する)を満たす場合に、明示的な`UnsafeMoveFrom(ref source)`で取り込めます。
+
 イミュータブルなのはコレクションの構造です。格納した要素・キー・Comparerの等価性とハッシュ値は安定している必要があります。
+
+NaNを含むデータを.NET Frameworkで扱う場合は、外部ハッシュテーブルを含め、最初の構築時から[専用の浮動小数点Comparer](docs/ja/api.md#浮動小数点の比較)を指定します。
 
 ## AIエージェント向けサポート
 

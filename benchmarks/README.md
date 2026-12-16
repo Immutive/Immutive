@@ -28,6 +28,10 @@ python3 benchmarks/run.py measure --profile competitive-sequence --job short
 python3 benchmarks/run.py measure --profile competitive-set --job short
 python3 benchmarks/run.py retained --profile competitive-dictionary
 
+# Default/custom equality paths and ownership transfer, including allocation probes.
+python3 benchmarks/run.py measure --profile equality-paths --job short
+python3 benchmarks/run.py measure --profile ownership --job short
+
 # Adaptive BDN measurements for a selected family.
 python3 benchmarks/run.py measure --profile construction --job default
 ```
@@ -40,7 +44,7 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 
 `smoke` checks that the standard and value workloads produce the same contents, that edits change their targets, and that sources/previous builder snapshots survive. It does not time operations. Its BDN `Dry` job checks generated-project compilation and child-process execution; **Dry timings and allocation samples are not performance evidence**. A failed BDN validation, child build, execution, or empty measurement fails the command.
 
-The `Benchmarks` workflow selects bounded profiles when relevant source or benchmark files change in a PR. Changes to competitive workloads, shared inputs, the benchmark dependency project, execution entry point, runner, or workflow run the three competitive profiles as separate jobs. Other changes to ordered storage, the shared builders, or the ordered workload select `ordered`; remaining changes select `core`. Manual dispatch selects one family and either ShortRun or the adaptive default job. Each job runs semantic smoke first; dictionary profiles also run isolated retention experiments. Ordinary correctness CI remains separate. ShortRun on a shared GitHub runner is a useful observation; inspect uncertainty and warnings before drawing a performance conclusion, and repeat important comparisons on a quiet machine.
+The `Benchmarks` workflow selects bounded profiles when relevant source or benchmark files change in a PR. Changes to competitive workloads, shared inputs, the benchmark dependency project, execution entry point, runner, or workflow run the three competitive profiles as separate jobs. Changes to the represented array/list/dictionary/set implementations select the corresponding competitive family; common equality changes select all three. The array equality and ownership source/workload paths also select their focused profiles. Other changes to ordered storage, the shared builders, or the ordered workload select `ordered`; remaining changes select `core`. Manual dispatch selects one family and either ShortRun or the adaptive default job. Each job runs semantic smoke first; dictionary profiles also run isolated retention experiments. Ordinary correctness CI remains separate. ShortRun on a shared GitHub runner is a useful observation; inspect uncertainty and warnings before drawing a performance conclusion, and repeat important comparisons on a quiet machine.
 
 ## Workload families
 
@@ -57,8 +61,10 @@ The `Benchmarks` workflow selects bounded profiles when relevant source or bench
 | `competitive-dictionary` | Seven implementations, 4,096 entries: construction, concrete lookup, single update, 16-edit final snapshot, enumeration, and content equality |
 | `competitive-sequence` | Six implementations, 4,096 entries: construction, indexed reads, single update, 16-edit final snapshot, enumeration, and content equality |
 | `competitive-set` | Six implementations, 4,096 entries: construction, concrete lookup, single addition, 16-addition final snapshot, enumeration, and content equality |
+| `equality-paths` | Sixteen array comparisons: BCL Span/ValueArray, 32/4,096 elements, default/custom comparer, independent equal/last-different contents |
+| `ownership` | Twelve cases: fresh BCL source plus copy/unsafe adoption for arrays/hash sets/dictionaries, and 16-edit Build/MoveToImmutable batches; separate wrapper-allocation probe |
 
-The common construction/read/single-update families use `N=32,4096`. Builder, equality, enumeration, and specialized families use one fixed size of 4,096. `all` is available as an explicit local profile, but runs substantially more cases and is not an automatic CI matrix.
+The common construction/read/single-update families and focused array equality paths use `N=32,4096`. The original builder, equality, enumeration, and specialized families use one fixed size of 4,096. `all` is available as an explicit local profile, but runs substantially more cases and is not an automatic CI matrix.
 
 For a narrower selection, use BDN directly:
 
@@ -77,7 +83,15 @@ dotnet run --project benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Rel
 | Stack / queue | `ImmutableStack<int>` / `ImmutableQueue<int>` |
 | Insertion-ordered dictionary | `OrderedDictionary<int,int>` with a private copy for every snapshot update |
 
-Mutable BCL baselines copy before updating and hand off the private result; no baseline mutates the source while the value collection preserves it. Native immutable builders and frozen reconstruction produce the corresponding standard snapshots. The BCL mutable results rely on private ownership in the harness, whereas the public value APIs enforce immutable structure and carry equality policies. A standard batch can hand off its buffer because no builder escapes; a value builder's `Build()` must also preserve that snapshot if the builder is reused. Those API differences are part of interpreting construction and allocation overhead.
+Mutable BCL baselines copy before updating and hand off the private result; no baseline mutates the source while the value collection preserves it. Native immutable builders and frozen reconstruction produce the corresponding standard snapshots. The BCL mutable results rely on private ownership in the harness, whereas ordinary value constructors enforce immutable structure and carry equality policies. A standard batch can hand off its buffer because no builder escapes; a value builder's `Build()` must also preserve that snapshot if the builder is reused. `MoveToImmutable()` resets the builder, and `UnsafeMoveFrom` additionally requires the caller to stop using every alias of the transferred mutable storage. Those API differences are part of interpreting construction and allocation overhead.
+
+## Ownership and equality paths
+
+The `ownership` construction cases include allocating and populating a fresh external `int[]`, `HashSet<int>`, or `Dictionary<int,int>` and then producing a value collection. The copy and unsafe-transfer cases use the same 4,096-item input and both include source creation. Transfer includes resetting the source variable to an empty collection. Builder cases include creating a builder from an existing immutable snapshot, applying sixteen actual changes, and returning the final `Build()` or `MoveToImmutable()` result. A moved builder is empty and reusable; its previous result must survive later edits. These cases use a full-capacity array builder; spare-capacity draining can require a copy and is not represented by its timing.
+
+`measure --profile ownership` also writes `ownership-allocation.json`. This probe allocates distinct input buffers and result-root arrays before measuring `GC.GetAllocatedBytesForCurrentThread`. Each buffer is used once, and saved aliases are dropped before transfer. For each of three types, copy/transfer paths and sizes 32/4,096, it warms the exact path and records five batches of 64 wrappers. It includes the wrapper and either copied storage or the new empty replacement. It excludes input construction, JIT/native memory and result-root arrays. These are allocation counts, **not wrapper-only timings or retained/peak memory**. The regular BDN construction cases supply the end-to-end timing; an iteration-setup microbenchmark is not used to suggest a misleading transfer latency.
+
+The `equality-paths` profile compares independently constructed arrays with one shared comparison policy. Its modulo-17 inputs differ as integers while remaining equal under the custom policy; last-different cases change the final residue. BCL Span equality receives the same comparer. This separates the default fast path from the comparer fallback and successful full scans from late failure. It does not benchmark first-use hashes or replace semantic tests for other element types.
 
 Inputs are prebuilt arrays with unique `int` keys and default comparison policies. Dictionary/set keys are an odd-multiplier permutation shuffled with seed 42; this is one reproducible distribution, not a collision stress test. Each lookup invocation makes 64 probes with 50% hits. BDN normalizes those methods to one probe. Array/list index methods also perform 64 indexed reads. Update batches are reported **per complete 16-edit batch**, including builder creation and snapshot construction. Every replacement differs from the original; set additions are absent keys.
 

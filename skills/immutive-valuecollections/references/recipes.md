@@ -26,6 +26,40 @@ standard = standard.SetItem("next", 140);
 
 Preserve both key and value comparer objects when converting. Use `after.ToValueFrozenDictionary()` for read-heavy lookup after construction; avoid repeated frozen updates.
 
+## Move completed construction buffers
+
+```csharp
+var builder = new ValueSetBuilder<int>(ValueSetStorage.Hash);
+builder.Add(1);
+builder.Add(2);
+IValueSet<int> snapshot = builder.MoveToImmutable();
+builder.Add(3);
+// snapshot contains 1 and 2; the reset builder contains only 3.
+
+var owned = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+{
+    ["A"] = 1
+};
+var map = ValueHashDictionary<string, int>.UnsafeMoveFrom(ref owned);
+owned.Add("later", 2);
+// map retains key comparer and only A; owned is a separate dictionary containing later.
+```
+
+Use the unsafe factory only when no other code can modify the transferred object through an alias. The source variable's reset alone does not establish that condition. Immutable snapshots cache hashes, so external mutation can also invalidate their use as keys. List builder moves can copy when its Array buffer has spare capacity; inspect the package's complexity table before assuming O(1).
+
+## Floating-point NaN values on Framework
+
+```csharp
+var floatingPolicy = FloatingPointComparers.Double;
+var ownedSamples = new HashSet<double>(floatingPolicy) { double.NaN, 0d };
+var samples = ValueHashSet<double>.UnsafeMoveFrom(ref ownedSamples);
+var equivalent = new ValueSet<double>(new[] { -0d, double.NaN }, floatingPolicy);
+bool sameSamples = samples.Equals(equivalent);
+// sameSamples is true; the snapshots also have the same content hash.
+```
+
+The policy treats all NaN payloads as equal and gives them the same hash, including on Framework. Use `Single` for float, or the corresponding `NullableDouble`/`NullableSingle` property for nullable elements. Build the BCL table with the policy before moving it; adoption retains its existing buckets. Ownership preconditions remain applicable. The comparers for object, tuples, or application types must account for their own fields.
+
 ## Sorted traversal through an interface
 
 ```csharp

@@ -21,6 +21,27 @@ public sealed class ValueHashDictionary<TKey, TValue> : IValueDictionary<TKey, T
     internal static ValueHashDictionary<TKey, TValue> Snapshot(Dictionary<TKey, TValue> source, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue> valueComparer) =>
         new(new Dictionary<TKey, TValue>(source, keyComparer), keyComparer, valueComparer);
 
+    /// <summary>Takes ownership of a dictionary without copying its entries and replaces the source variable with an empty dictionary using the same key comparer.</summary>
+    /// <param name="source">The exclusively owned dictionary to transfer. The variable is empty after a successful transfer.</param>
+    /// <param name="valueComparer">The value equality policy, or null to use the default policy.</param>
+    /// <returns>A value dictionary that owns the transferred storage and retains the source's key comparer.</returns>
+    /// <remarks>
+    /// This operation takes O(1) time and additional storage and retains the source's allocated capacity.
+    /// The caller must stop using every other alias or mutable view that can modify the transferred dictionary.
+    /// Changing it after transfer violates snapshot immutability and can invalidate cached hash codes.
+    /// Resetting one source variable does not establish exclusive ownership; the compiler and analyzer do not verify it.
+    /// Keys, values, and comparers are not deep-cloned and must retain stable equality and hashing behavior.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+    public static ValueHashDictionary<TKey, TValue> UnsafeMoveFrom(ref Dictionary<TKey, TValue> source, IEqualityComparer<TValue>? valueComparer = null)
+    {
+        Guard.NotNull(source, nameof(source));
+        var replacement = new Dictionary<TKey, TValue>(source.Comparer);
+        var snapshot = new ValueHashDictionary<TKey, TValue>(source, source.Comparer, valueComparer ?? EqualityComparer<TValue>.Default);
+        source = replacement;
+        return snapshot;
+    }
+
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueHashDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items) : this(items, EqualityComparer<TKey>.Default, EqualityComparer<TValue>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>

@@ -7,7 +7,14 @@ if (args is ["--competition-smoke"])
 {
     CompetitiveDictionaryChecks.Run();
     CompetitiveSequenceSetChecks.Run();
+    ArrayEqualityPathChecks.Run();
+    OwnershipChecks.Run();
     Console.WriteLine("Competitive workload contracts passed.");
+    return 0;
+}
+if (args is ["--ownership-allocation"])
+{
+    OwnershipAllocationProbe.Run();
     return 0;
 }
 if (args.Length > 0 && args[0] == "--competition-retained")

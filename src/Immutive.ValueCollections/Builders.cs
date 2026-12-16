@@ -16,7 +16,7 @@ public enum ValueSetStorage
 {
     /// <summary>Persistent immutable hash tree.</summary>
     PersistentHash,
-    /// <summary>Privately owned copied hash table.</summary>
+    /// <summary>Privately owned hash table.</summary>
     Hash,
     /// <summary>Persistent sorted tree.</summary>
     Sorted,
@@ -28,7 +28,7 @@ public enum ValueDictionaryStorage
 {
     /// <summary>Persistent immutable hash tree.</summary>
     PersistentHash,
-    /// <summary>Privately owned copied hash table.</summary>
+    /// <summary>Privately owned hash table.</summary>
     Hash,
     /// <summary>Persistent sorted tree.</summary>
     Sorted,
@@ -54,9 +54,16 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
         this.items = storage switch
         {
             ValueListStorage.Persistent => items is ValueList<T> list ? list.CreateNativeBuilder() : items.ToImmutableList().ToBuilder(),
-            ValueListStorage.Array => new List<T>(items),
+            ValueListStorage.Array => CreateArrayBuilder(items),
             _ => throw new ArgumentOutOfRangeException(nameof(storage))
         };
+    }
+    private static ImmutableArray<T>.Builder CreateArrayBuilder(IEnumerable<T> source)
+    {
+        if (source is ValueArray<T> array) return array.CreateNativeBuilder();
+        var builder = ImmutableArray.CreateBuilder<T>(CollectionCompatibility.TryGetCount(source, out var count) ? count : 0);
+        builder.AddRange(source);
+        return builder;
     }
     /// <summary>Gets the snapshot storage representation.</summary>
     public ValueListStorage Storage { get; }
@@ -67,7 +74,15 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <summary>Gets whether the buffer is read-only.</summary>
     public bool IsReadOnly => false;
     /// <summary>Gets or sets the indexed element or associated value.</summary>
-    public T this[int index] { get => items[index]; set => items[index] = value; }
+    public T this[int index]
+    {
+        get { ValidateIndex(index); return items[index]; }
+        set { ValidateIndex(index); items[index] = value; }
+    }
+    private void ValidateIndex(int index)
+    {
+        if ((uint)index >= (uint)items.Count) throw new ArgumentOutOfRangeException(nameof(index));
+    }
     /// <summary>Adds the item to the mutable buffer.</summary>
     public void Add(T item) => items.Add(item);
     /// <summary>Adds the supplied elements or associations to the buffer.</summary>
@@ -76,7 +91,7 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     {
         Guard.NotNull(values, nameof(values));
         var buffered = values.ToArray();
-        if (items is List<T> list) list.AddRange(buffered);
+        if (items is ImmutableArray<T>.Builder array) array.AddRange(buffered);
         else if (items is ImmutableList<T>.Builder builder) builder.AddRange(buffered);
     }
     /// <summary>Inserts the item at the specified zero-based index.</summary>
@@ -89,7 +104,7 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
         Guard.NotNegative(index, nameof(index));
         Guard.NotGreaterThan(index, Count, nameof(index));
         var buffered = values.ToArray();
-        if (items is List<T> list) list.InsertRange(index, buffered);
+        if (items is ImmutableArray<T>.Builder array) array.InsertRange(index, buffered);
         else if (items is ImmutableList<T>.Builder builder) builder.InsertRange(index, buffered);
     }
     /// <summary>Removes the specified item, key or pair if present.</summary>
@@ -99,16 +114,49 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <summary>Removes the specified index range or keys.</summary>
     public void RemoveRange(int index, int count)
     {
-        if (items is List<T> list) list.RemoveRange(index, count);
+        if (items is ImmutableArray<T>.Builder array)
+        {
+            Guard.NotNegative(index, nameof(index));
+            Guard.NotNegative(count, nameof(count));
+            if (index > Count - count) throw new ArgumentException("The range exceeds the collection.");
+            int before = array.Count;
+            array.RemoveRange(index, count);
+            ClearRemovedArrayItems(array, before);
+        }
         else if (items is ImmutableList<T>.Builder builder) builder.RemoveRange(index, count);
     }
     /// <summary>Removes elements matching the predicate and returns the number removed.</summary>
-    public int RemoveAll(Predicate<T> predicate) => items switch
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is null.</exception>
+    public int RemoveAll(Predicate<T> predicate)
     {
-        List<T> list => list.RemoveAll(predicate),
-        ImmutableList<T>.Builder builder => builder.RemoveAll(predicate),
-        _ => throw new InvalidOperationException()
-    };
+        Guard.NotNull(predicate, nameof(predicate));
+        if (items is ImmutableArray<T>.Builder array)
+        {
+            int before = array.Count;
+            int write = 0;
+            for (int read = 0; read < before; read++)
+            {
+                T value = array[read];
+                if (!predicate(value))
+                {
+                    if (write != read) array[write] = value;
+                    write++;
+                }
+            }
+            array.Count = write;
+            return before - write;
+        }
+        if (items is ImmutableList<T>.Builder builder) return builder.RemoveAll(predicate);
+        throw new InvalidOperationException();
+    }
+    private static void ClearRemovedArrayItems(ImmutableArray<T>.Builder array, int previousCount)
+    {
+        int count = array.Count;
+        // The native range-removal path can leave references in unused slots.
+        // Restore the old count and shrink through Count, which clears that tail.
+        array.Count = previousCount;
+        array.Count = count;
+    }
     /// <summary>Returns the index of the first equivalent item, or -1 if absent.</summary>
     public int IndexOf(T item)
     {
@@ -119,21 +167,43 @@ public sealed class ValueListBuilder<T> : IList<T>, IReadOnlyList<T>
     /// <summary>Tests membership under the applicable equality policy.</summary>
     public bool Contains(T item) => IndexOf(item) >= 0;
     /// <summary>Copies contents into the destination array at the specified index.</summary>
-    public void CopyTo(T[] array, int index) => items.CopyTo(array, index);
+    public void CopyTo(T[] array, int index)
+    {
+        Guard.NotNull(array, nameof(array));
+        Guard.NotNegative(index, nameof(index));
+        if (index > array.Length || Count > array.Length - index)
+            throw new ArgumentException("The destination array is too small.", nameof(array));
+        items.CopyTo(array, index);
+    }
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear() => items.Clear();
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
     public IValueList<T> Build() => Storage switch
     {
         ValueListStorage.Persistent => ValueList<T>.FromImmutable(((ImmutableList<T>.Builder)items).ToImmutable(), ElementComparer),
-        ValueListStorage.Array => new ValueArray<T>(items, ElementComparer),
+        ValueListStorage.Array => ValueArray<T>.FromImmutable(((ImmutableArray<T>.Builder)items).ToImmutable(), ElementComparer),
         _ => throw new ArgumentOutOfRangeException(nameof(Storage))
     };
+    /// <summary>Returns an immutable snapshot and resets this builder to empty while retaining its storage and element comparer.</summary>
+    /// <remarks>
+    /// Array storage transfers its private buffer without copying when count equals capacity; otherwise it copies the live elements.
+    /// Persistent storage uses Build followed by Clear. The builder can be reused immediately and later edits preserve all snapshots.
+    /// Discard views and enumerators obtained before the move and obtain new ones from the reset builder.
+    /// </remarks>
+    public IValueList<T> MoveToImmutable()
+    {
+        if (items is ImmutableArray<T>.Builder array)
+            return ValueArray<T>.FromImmutable(array.DrainToImmutable(), ElementComparer);
+        var snapshot = Build();
+        Clear();
+        return snapshot;
+    }
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
     public ValueList<T> ToValueList() => items is ImmutableList<T>.Builder builder
         ? ValueList<T>.FromImmutable(builder.ToImmutable(), ElementComparer) : new(items, ElementComparer);
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
-    public ValueArray<T> ToValueArray() => new(items, ElementComparer);
+    public ValueArray<T> ToValueArray() => items is ImmutableArray<T>.Builder array
+        ? ValueArray<T>.FromImmutable(array.ToImmutable(), ElementComparer) : new(items, ElementComparer);
     /// <summary>Returns an enumerator over the current contents in representation order.</summary>
     public IEnumerator<T> GetEnumerator() => items.GetEnumerator();
     IEnumerator<T> IEnumerable<T>.GetEnumerator() => items.GetEnumerator();
@@ -146,7 +216,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
     , IReadOnlySet<T>
 #endif
 {
-    private readonly ISet<T> items;
+    private ISet<T> items;
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueSetBuilder(ValueSetStorage storage = ValueSetStorage.PersistentHash, IEqualityComparer<T>? comparer = null, IComparer<T>? orderingComparer = null) : this(Array.Empty<T>(), storage, comparer, orderingComparer) { }
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
@@ -163,7 +233,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
         {
             ValueSetStorage.PersistentHash => items is ValueSet<T> set && ReferenceEquals(set.ElementComparer, ElementComparer) ? set.CreateNativeBuilder() : ImmutableHashSet.Create<T>(ElementComparer).Union(items).ToBuilder(),
             ValueSetStorage.Sorted => items is ValueSortedSet<T> sorted && ReferenceEquals(sorted.ElementComparer, ElementComparer) && ReferenceEquals(sorted.OrderingComparer, OrderingComparer) ? sorted.CreateNativeBuilder() : new ValueSortedSet<T>(items, OrderingComparer!, ElementComparer).CreateNativeBuilder(),
-            ValueSetStorage.Hash or ValueSetStorage.Frozen => new HashSet<T>(items, ElementComparer),
+            ValueSetStorage.Hash or ValueSetStorage.Frozen => items is ValueHashSet<T> hash && ReferenceEquals(hash.ElementComparer, ElementComparer) ? hash.CreateNativeBuilder() : new HashSet<T>(items, ElementComparer),
             _ => throw new ArgumentOutOfRangeException(nameof(storage))
         };
     }
@@ -276,6 +346,25 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
         ValueSetStorage.Frozen => new ValueFrozenSet<T>(items, ElementComparer),
         _ => throw new ArgumentOutOfRangeException(nameof(Storage))
     };
+    /// <summary>Returns an immutable snapshot and resets this builder to empty while retaining its storage and comparison policies.</summary>
+    /// <remarks>
+    /// Hash storage transfers its private table in O(1) time without copying entries. Other storage uses Build followed by Clear.
+    /// This builder can be reused immediately; later edits do not affect returned or previously built snapshots.
+    /// Discard views and enumerators obtained before the move and obtain new ones from the reset builder.
+    /// </remarks>
+    public IValueSet<T> MoveToImmutable()
+    {
+        if (Storage == ValueSetStorage.Hash)
+        {
+            var source = (HashSet<T>)items;
+            var snapshot = ValueHashSet<T>.UnsafeMoveFrom(ref source);
+            items = source;
+            return snapshot;
+        }
+        var result = Build();
+        Clear();
+        return result;
+    }
     /// <summary>Returns an enumerator over the current contents in representation order.</summary>
     public IEnumerator<T> GetEnumerator() => items.GetEnumerator();
     IEnumerator<T> IEnumerable<T>.GetEnumerator() => items.GetEnumerator();
@@ -285,7 +374,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
 /// <summary>Mutable thread-confined dictionary builder with selectable storage and key/value policies.</summary>
 public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<TKey, TValue> where TKey : notnull
 {
-    private readonly IDictionary<TKey, TValue> items;
+    private IDictionary<TKey, TValue> items;
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueDictionaryBuilder(ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
         : this(Array.Empty<KeyValuePair<TKey, TValue>>(), storage, keyComparer, valueComparer, orderingComparer) { }
@@ -416,6 +505,25 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
         ValueDictionaryStorage.Frozen => ValueFrozenDictionary<TKey, TValue>.Snapshot((Dictionary<TKey, TValue>)items, KeyComparer, ValueComparer),
         _ => throw new ArgumentOutOfRangeException(nameof(Storage))
     };
+    /// <summary>Returns an immutable snapshot and resets this builder to empty while retaining its storage and comparison policies.</summary>
+    /// <remarks>
+    /// Hash storage transfers its private table in O(1) time without copying entries. Other storage uses Build followed by Clear.
+    /// This builder can be reused immediately; later edits do not affect returned or previously built snapshots.
+    /// Discard views and enumerators obtained before the move and obtain new ones from the reset builder.
+    /// </remarks>
+    public IValueDictionary<TKey, TValue> MoveToImmutable()
+    {
+        if (Storage == ValueDictionaryStorage.Hash)
+        {
+            var source = (Dictionary<TKey, TValue>)items;
+            var snapshot = ValueHashDictionary<TKey, TValue>.UnsafeMoveFrom(ref source, ValueComparer);
+            items = source;
+            return snapshot;
+        }
+        var result = Build();
+        Clear();
+        return result;
+    }
     /// <summary>Returns an enumerator over the current contents in representation order.</summary>
     public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator() => items.GetEnumerator();
     IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => items.GetEnumerator();

@@ -70,6 +70,32 @@ Builderの省略可能なComparer引数も、nullを省略と同じように扱�
 
 Sorted系では安定した全順序が必要で、`Compare(x,y) == 0` と等価性の判定が一致しなければなりません。文字列の既定順序はOrdinalです。比較結果が0なのに等価ではない衝突を検出した場合は例外になりますが、任意のComparerのコードを網羅的に検証するわけではありません。既定以外の等価性を選ぶ場合は、整合する順序Comparerを明示してください。
 
+### 浮動小数点の比較
+
+`FloatingPointComparers`は、浮動小数点データ用の型付き等価Comparerを提供します。
+
+| プロパティ | 要素型 |
+|---|---|
+| `Double` | `double` |
+| `Single` | `float` |
+| `NullableDouble` | `double?` |
+| `NullableSingle` | `float?` |
+
+各プロパティは同じComparerインスタンスを返します。NaNは符号やpayloadによらず等価となり、ハッシュ値も一致します。正負のゼロも等価です。それ以外の値はランタイムの数値等価性とハッシュに従います。Nullable用のComparerでは、nullは数値と区別し、ハッシュ値を0とします。比較と要素単位のハッシュ計算はO(1)です。ハッシュ値はコレクションのハッシュと同様に、プロセス内で使います。
+
+コンストラクターの既定値は上の比較方針の表に従います。専用Comparerは`EqualityComparer<T>.Default`とは別のインスタンスなので、等価比較するコレクションには同じComparerを使ってください。object、タプル、アプリケーション独自型の内部に浮動小数点値を含む場合は、その型全体について契約を満たすComparerを指定します。
+
+.NET Frameworkの標準ハッシュでは、数値の等価性が同じとみなすNaNのpayloadから異なるハッシュ値が得られる場合があります。このデータを扱う場合は、最初の構築時から専用Comparerを選択します。不整合な比較方針で構築済みのハッシュテーブルは、適合するComparerで再構築してから所有権を移管してください。
+
+```csharp
+var policy = FloatingPointComparers.Double;
+var source = new HashSet<double>(policy) { double.NaN, 0d };
+var values = ValueHashSet<double>.UnsafeMoveFrom(ref source);
+// valuesはpolicyを保持し、sourceは同じpolicyを使う別の空HashSetになる。
+```
+
+所有権移管の前提条件も適用されます。実行環境の検証範囲は[対応環境](compatibility.md)を参照してください。
+
 ## Setの関係判定
 
 集合の関係判定では、呼出し先の`ElementComparer`に従って入力を集合として扱い、等価な重複要素をまとめます。例えば`0, 1, 2`を含む集合は、列`0, 0, 1`の真の上位集合です。この契約はイミュータブル集合、標準インターフェース経由の呼出し、Set Builderに共通です。判定に必要な一時領域は[計算量とメモリ](complexity.md)を参照してください。
@@ -134,4 +160,31 @@ Sortedインターフェースの `ToBuilder()` は、外部実装を含めて `
 
 `Build()` は内容とComparerを保持しますが、毎回異なるオブジェクトを返すことや、要素のディープコピーは保証しません。結果の比較には値の等価性を使います。ListのBuilderでは、具象型が必要な場合に `ToValueList()` と `ToValueArray()` も利用できます。
 
+`ValueListBuilder`、`ValueSetBuilder`、`ValueDictionaryBuilder` は `MoveToImmutable()` も提供します。`Build()` と同じインターフェース型・選択した実装のスナップショットを返し、Builderを同じComparerの空の状態にします。Builderは直ちに再利用できます。その後の編集で、以前に構築したスナップショットと移管したスナップショットは変化しません。移管前に取得したビューや列挙子は使わず、空に戻ったBuilderから取得し直してください。
+
+HashストレージはBuilderが所有するテーブルをコピーせずに移管します。ArrayストレージはImmutableArrayのBuilderを使い、件数と容量が一致する場合はバッファーを移管し、余剰容量がある場合は有効な要素をコピーします。それ以外のストレージは `Build()` と同様に凍結または再構築してからBuilderを空にします。実装によって費用が異なるため、[移管の計算量](complexity.md#所有権の移管)を確認してください。
+
 外部実装は1つの等価性の単位を実装し、`object.Equals` と `GetHashCode` をオーバーライドして、同じ契約を満たす他実装とも比較できる必要があります。更新時もComparerの参照同一性とスナップショットを保持します。`ValueEquality` の順序付き比較ヘルパーでは、呼び出し側がコレクションの意味の一致を確認します。MultiMapとPriorityQueueは、同じ比較方針の組み込みスナップショットへ比較・ハッシュを委譲できます。マーカーインターフェースだけで、これらの規則が強制されるわけではありません。
+
+## 外部ストレージの所有権を移管する
+
+次のファクトリーメソッドは、標準の可変コレクションを要素・エントリーのコピーなしで、O(1)で取り込みます。
+
+| ファクトリー | 入力型 | 比較方針 |
+|---|---|---|
+| `ValueArray<T>.UnsafeMoveFrom(ref source, comparer)` | `T[]` | 指定した要素Comparer。省略・nullの場合は既定値 |
+| `ValueHashSet<T>.UnsafeMoveFrom(ref source)` | `HashSet<T>` | `source.Comparer`を保持 |
+| `ValueHashDictionary<TKey,TValue>.UnsafeMoveFrom(ref source, valueComparer)` | `Dictionary<TKey,TValue>` | キーは`source.Comparer`を保持。値Comparerは指定値、省略・nullの場合は既定値 |
+
+成功すると入力変数は空のインスタンスへ置き換わります。HashSet／Dictionaryの空インスタンスも元のComparerを保持します。入力がnullの場合は、引数名`source`の`ArgumentNullException`を送出します。移管先は元のテーブル容量も保持し、要素のディープコピーはしません。`List<T>`を直接移管するファクトリーはなく、通常の変換で独立したスナップショットを構築します。
+
+```csharp
+var source = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+{
+    ["A"] = 1
+};
+var snapshot = ValueHashDictionary<string, int>.UnsafeMoveFrom(ref source);
+source.Add("later", 2); // 新しい空の辞書を編集する。snapshotの内容はAのみ。
+```
+
+**移管するストレージを、呼び出し側が独占して所有していることが前提です。** 移管後は、同じストレージを変更できる別の参照・Span・Memoryビューを使用せず、移管した配列をプールに返却しないでください。外部から変更するとスナップショットの不変性が壊れ、キャッシュ済みのハッシュや、他のコレクションのキーとしての利用も不整合になります。`ref`で1変数を空にしても、別の参照が存在しないことは保証されず、C#やVC001もすべての参照を検証しません。この前提を保証できない場合は、コピーするコンストラクターを使用します。ライブラリのBuilderの`MoveToImmutable()`では、この所有権を内部で管理します。

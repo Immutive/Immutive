@@ -55,7 +55,11 @@ Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer
 
 Updates return an immutable snapshot. Retain the return value. Builders support repeated edits and preserve previously built snapshots; they are confined to one thread. Use `ToValue*` conversions to preserve existing comparer policies, and select storage using the [complexity specification](docs/en/complexity.md). Builder performance depends on the chosen representation.
 
+List/set/dictionary builders offer `MoveToImmutable()` to return a snapshot and reset the builder to empty; hash tables and exact-size array buffers can transfer without copying. Explicit `UnsafeMoveFrom(ref source)` factories adopt externally allocated arrays, hash sets, and dictionaries under an [exclusive-ownership contract](docs/en/api.md#transfer-external-storage).
+
 Only collection structure is immutable. Elements, keys, and comparison policies must keep stable equality and hash behavior while stored.
+
+For NaN data on .NET Framework, use the explicit [floating-point comparison policy](docs/en/api.md#floating-point-comparison) from the first construction, including external hash tables intended for ownership transfer.
 
 ## Agent support
 

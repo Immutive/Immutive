@@ -16,6 +16,10 @@ The Framework checks consume the same NuGet archive produced by the modern valid
 
 The `netstandard2.0` asset depends on `System.Collections.Immutable`, `System.Memory`, and `Microsoft.Bcl.HashCode`. NuGet also resolves their transitive dependencies. Use PackageReference and normal restore rather than copying only the ValueCollections DLL. Framework executables may need automatic assembly binding redirects; the package consumer checks exercise them.
 
+## Floating-point NaN values on Framework
+
+Framework's standard default floating-point comparers can give different hashes to equal NaN payloads. Use the explicit `FloatingPointComparers.Double`, `Single`, `NullableDouble`, or `NullableSingle` policy when constructing collections containing such data. Apply the same policy to external BCL HashSet/Dictionary instances before transferring their ownership. Existing tables with an inconsistent comparer require reconstruction; ownership transfer retains their stored buckets. See [floating-point comparison](api.md#floating-point-comparison) for the contract and example. A comparer for an object, tuple, or application type must account for its own floating-point fields.
+
 ## Compiler and analyzer
 
 Application code can use constructors, arrays, and the immutable interfaces with C# 7.3. Collection expressions such as `IValueList<int> values = [1, 2, 3]` require a compiler with C# 12 support. Nullable analysis requires a compiler with C# 8 support. These conveniences do not change the collection's runtime contract.

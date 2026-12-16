@@ -35,6 +35,8 @@ Use `ToValue*` to change storage while retaining comparison policies. Specify on
 
 Required non-null comparer arguments reject null. Optional nullable comparers select the documented inherited or default policy when omitted or null. Pass `EqualityComparer<T>.Default` explicitly when switching to default equality.
 
+For floating-point NaN data on .NET Framework, choose `FloatingPointComparers.Double`, `Single`, `NullableDouble`, or `NullableSingle` explicitly. Reuse the same policy for the entire value domain and for external BCL hash tables before ownership transfer. Default comparer identity remains distinct. For floating-point fields inside object/tuple/application types, provide a conforming comparer for the complete type. See the package API and compatibility documents.
+
 ## Construct and update
 
 Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot.
@@ -42,6 +44,10 @@ Use collection expressions for supported list/set/map/sequence targets and const
 Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent updates need a sorted return type. Base value and standard immutable interfaces preserve the sorted result at runtime. Use `IValueList` for positional edits; no `IValueSortedList` is provided. For the key/value behavior of .NET `SortedList<TKey,TValue>`, choose `IValueSortedDictionary` with `ValueSortedArrayDictionary`.
 
 Use `ToBuilder()` or the appropriate `Value...Builder` for repeated edits. Select list/set/dictionary storage with `ValueListStorage`, `ValueSetStorage`, or `ValueDictionaryStorage`. Keep the builder on one thread and call `Build()` at snapshot boundaries. Previously built snapshots remain unchanged.
+
+Use list/set/dictionary builder `MoveToImmutable()` when handing off the current contents and starting the builder empty again. Storage and comparer policies are retained. Hash storage transfers the owned table in O(1); Array storage transfers an exact-size buffer or copies live elements when capacity is larger than count. Other storage uses normal Build costs followed by Clear. Reacquire views/enumerators after moving.
+
+`ValueArray<T>.UnsafeMoveFrom(ref T[])`, `ValueHashSet<T>.UnsafeMoveFrom(ref HashSet<T>)`, and `ValueHashDictionary<TKey,TValue>.UnsafeMoveFrom(ref Dictionary<TKey,TValue>)` adopt external storage without copying and reset the source variable to empty. Choose them only when exclusive ownership is established: no other alias, span, or memory view may modify the transferred storage, and an adopted array must not be returned to a pool. C# and VC001 do not prove this ownership. Normal constructors copy when ownership is uncertain. Hash-set/dictionary transfers retain the source comparer; array element and dictionary value comparers can be supplied explicitly.
 
 Supply finite inputs to builder bulk operations. List range insertion/addition, dictionary bulk updates/removal, and mutating set algebra buffer inputs before editing, so self-input and lazy projections are supported; budget O(m) temporary input storage. Keep callbacks from reentering and mutating the builder.
 

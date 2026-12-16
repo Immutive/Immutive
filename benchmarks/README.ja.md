@@ -28,6 +28,10 @@ python3 benchmarks/run.py measure --profile competitive-sequence --job short
 python3 benchmarks/run.py measure --profile competitive-set --job short
 python3 benchmarks/run.py retained --profile competitive-dictionary
 
+# 既定・独自比較器の等価比較と所有権移管。後者は割り当て実験も保存します。
+python3 benchmarks/run.py measure --profile equality-paths --job short
+python3 benchmarks/run.py measure --profile ownership --job short
+
 # 対象を絞り、BDN の既定の自動調整で測定
 python3 benchmarks/run.py measure --profile construction --job default
 ```
@@ -40,7 +44,7 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 
 `smoke` は標準側と Value 側の結果、更新対象が実際に変更されること、元の内容と過去の Builder スナップショットが保持されることを検証します。処理時間は測定しません。BDN の `Dry` は生成プロジェクトのビルドと子プロセス実行を確認するためのもので、**Dry の時間・割り当て量は性能の根拠に使いません**。BDN の検証・子プロセスのビルド・実行が失敗した場合や、測定結果がない場合はコマンドが失敗します。
 
-`Benchmarks` ワークフローは、関連する変更に応じて範囲を絞ったプロファイルを選びます。競合 workload、共通入力、依存プロジェクト、実行入口・スクリプト、ワークフローの変更では競合 3 プロファイルを別ジョブで実行します。それ以外では Ordered の格納実装・共通 Builder・Ordered 用 workload の変更を `ordered`、残りを `core` とします。手動実行では 1 プロファイルと ShortRun／既定の自動調整を選択できます。各ジョブは先に smoke を行い、辞書の対象では保持量も測定します。通常の正しさの CI は別ワークフローです。共有 GitHub ランナーの ShortRun は観測値として扱い、誤差と警告を確認します。重要な比較は他の処理の少ないマシンで再測定してください。
+`Benchmarks` ワークフローは、関連する変更に応じて範囲を絞ったプロファイルを選びます。競合 workload、共通入力、依存プロジェクト、実行入口・スクリプト、ワークフローの変更では競合 3 プロファイルを別ジョブで実行します。対応する Array・List・Dictionary・Set の実装変更では、その競合プロファイルを選び、共通の等価比較変更では 3 種類とも選びます。Array の等価比較と所有権移管に関係するソース・workload の変更では、専用プロファイルも追加します。それ以外では Ordered の格納実装・共通 Builder・Ordered 用 workload の変更を `ordered`、残りを `core` とします。手動実行では 1 プロファイルと ShortRun／既定の自動調整を選択できます。各ジョブは先に smoke を行い、辞書の対象では保持量も測定します。通常の正しさの CI は別ワークフローです。共有 GitHub ランナーの ShortRun は観測値として扱い、誤差と警告を確認します。重要な比較は他の処理の少ないマシンで再測定してください。
 
 ## 測定の対象
 
@@ -57,8 +61,10 @@ dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release 
 | `competitive-dictionary` | 7 実装・4,096 件。構築、具体型での検索、単一更新、16 件更新後の最終 snapshot、列挙、内容等価性 |
 | `competitive-sequence` | 6 実装・4,096 件。構築、位置参照、単一更新、16 件更新後の最終 snapshot、列挙、内容等価性 |
 | `competitive-set` | 6 実装・4,096 件。構築、具体型での検索、単一追加、16 件追加後の最終 snapshot、列挙、内容等価性 |
+| `equality-paths` | Array の 16 ケース。BCL Span／ValueArray、32／4,096 件、既定／独自比較器、独立した同値入力／末尾不一致を比較 |
+| `ownership` | 12 ケース。新しい BCL source の作成＋コピー／危険な採用を Array・HashSet・Dictionary で比較し、16 件編集後の Build／MoveToImmutable も比較。ラッパー割り当て実験を別途出力 |
 
-共通の構築・検索・単一更新は `N=32,4096` を使います。Builder、等価性、列挙、特殊コレクションは 4,096 件に固定します。ローカルで明示的に選べる `all` は実行ケースが大きく増えるため、通常の CI マトリクスには含めません。
+共通の構築・検索・単一更新と Array の等価比較専用プロファイルは `N=32,4096` を使います。従来の Builder、等価性、列挙、特殊コレクションは 4,096 件に固定します。ローカルで明示的に選べる `all` は実行ケースが大きく増えるため、通常の CI マトリクスには含めません。
 
 さらに絞る場合は BDN を直接実行します。
 
@@ -77,7 +83,15 @@ dotnet run --project benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Rel
 | Stack / Queue | `ImmutableStack<int>` / `ImmutableQueue<int>` |
 | 挿入順序付き Dictionary | `OrderedDictionary<int,int>`。スナップショット更新ごとに専有コピーを作成 |
 
-可変 BCL の更新では、元の内容をコピーして編集し、専有した結果を返します。元の内容をその場で変更する処理を、不変更新と同じ条件として比較しません。不変 BCL はネイティブ Builder、Frozen は再構築を使います。可変 BCL の結果はハーネス内の専有で保護され、Value API は構造の不変性と比較方針を提供します。標準側の一括更新では Builder が外へ出ないためバッファをそのまま渡せますが、Value の `Build()` は Builder を再利用しても過去の結果を保護する必要があります。この API の差も、構築時間・割り当て量の解釈に含めます。
+可変 BCL の更新では、元の内容をコピーして編集し、専有した結果を返します。元の内容をその場で変更する処理を、不変更新と同じ条件として比較しません。不変 BCL はネイティブ Builder、Frozen は再構築を使います。可変 BCL の結果はハーネス内の専有で保護され、通常の Value コンストラクターは構造の不変性と比較方針を提供します。標準側の一括更新では Builder が外へ出ないためバッファをそのまま渡せますが、Value の `Build()` は Builder を再利用しても過去の結果を保護する必要があります。`MoveToImmutable()` は Builder を空にし、`UnsafeMoveFrom` は移管した可変ストレージへの全 alias を呼び出し側が使用停止することを追加の前提とします。この API の差も、構築時間・割り当て量の解釈に含めます。
+
+## 所有権移管と等価比較の専用測定
+
+`ownership` の構築ケースは、新しい `int[]`・`HashSet<int>`・`Dictionary<int,int>` の確保と内容設定から Value コレクションの作成までを含みます。コピーと危険な移管の両方で同じ 4,096 件の入力を使い、source の作成を時間へ含めます。移管時に source 変数を空へ交換する処理も含みます。Builder のケースは既存の不変 snapshot から Builder を作成し、実際に変化する 16 件を編集して `Build()` または `MoveToImmutable()` の結果を返します。移管後の Builder は空で再利用でき、その後の編集でも返した snapshot は保持されます。Array は件数と容量が一致する Builder を測定します。余剰容量がある場合の移管はコピーを必要とすることがあり、この時間には含まれません。
+
+`measure --profile ownership` は `ownership-allocation.json` も生成します。別々の入力バッファと結果を保持する配列を事前確保し、`GC.GetAllocatedBytesForCurrentThread` でラッパー作成中の割り当てを測定します。各バッファは 1 回だけ使い、保存した alias は移管前に破棄します。3 型・コピー／移管・32／4,096 件の各条件で該当経路を warmup し、64 ラッパーを 1 バッチとして 5 回記録します。Value ラッパーと、コピー先ストレージまたは交換用の空コレクションを含みます。入力構築、JIT・native メモリ、結果保持用配列は除きます。これは**割り当て量であり、ラッパー作成だけの時間・保持量・ピークメモリではありません**。通常の BDN 構築ケースで全体の時間を測定し、iteration setup を使う微小な時間測定で移管速度を示すことはしません。
+
+`equality-paths` は、独立して作成した配列を同じ比較方針で比較します。17 で割った剰余を使う独自比較器の入力は、整数としては異なる値でも同値となり、末尾不一致のケースでは最後の剰余を変更します。BCL Span にも同じ比較器を渡します。既定の高速経路と比較器の fallback、全件一致と末尾での不一致を区別できます。初回ハッシュの測定ではなく、他の要素型の意味論テストを代替するものでもありません。
 
 入力は事前に用意した配列で、重複のない `int` キーと既定の比較方針を使います。Dictionary・Set のキーは奇数乗算で生成して seed 42 でシャッフルします。再現可能な 1 つの分布であり、ハッシュ衝突のストレス試験ではありません。検索は 1 呼び出しで 64 回、成功率 50% とし、BDN の結果は検索 1 回当たりに換算します。Array・List も 64 回のインデックス参照をまとめます。一括更新は Builder 作成と Build を含む **16 件の更新全体**の時間です。置換後の値は元と必ず異なり、Set への追加値は未登録です。
 

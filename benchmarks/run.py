@@ -32,6 +32,8 @@ PROFILES = {
     "competitive-dictionary": ["*CompetitiveDictionaryBenchmarks*", "*CompetitiveDictionaryEqualityBenchmarks*"],
     "competitive-sequence": ["*CompetitiveSequenceBenchmarks*"],
     "competitive-set": ["*CompetitiveSetBenchmarks*"],
+    "equality-paths": ["*ArrayEqualityPathBenchmarks*"],
+    "ownership": ["*OwnershipConstructionBenchmarks*", "*OwnershipBuilderBenchmarks*"],
     "all": ["*"],
 }
 
@@ -101,6 +103,14 @@ def measure(args):
     if args.job != "default":
         command.extend(["--job", args.job])
     run(command, OUT / f"measure-{args.profile}.log")
+    if args.profile == "ownership":
+        # Distinct mutable sources are consumed once. Do not time tiny ownership
+        # transfers with iteration setup or repeatedly adopt an escaped alias.
+        path = OUT / "ownership-allocation.json"
+        run([DOTNET, assembly(BDN), "--ownership-allocation"], path)
+        result = json.loads(path.read_text(encoding="utf-8"))
+        if len(result["results"]) != 12:
+            raise RuntimeError("Ownership allocation probe did not report all size/type/path conditions.")
 
 
 def retained(profile):
