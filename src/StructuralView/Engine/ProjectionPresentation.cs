@@ -172,7 +172,7 @@ internal static class ProjectionPresentation
             return Key(key, context, rules?.Resolve(origin, key: true), rules?.NumberFormat);
         var rule = rules?.Resolve(origin);
         return Override(scalar.Value, context, rule) ??
-            rules?.FieldFormatter?.Invoke(origin, context) ??
+            (rule?.UseDefaultFormatter == false ? null : rules?.FieldFormatter?.Invoke(origin, context)) ??
             Format(scalar.Value, scalar.DeclaredType, scalar.Formatter, scalar.StandardFormatter,
                 context, rule, rules?.NumberFormat);
     }

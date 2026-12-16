@@ -45,7 +45,7 @@ public sealed partial record StructureStyle
 
     internal E.ProjectionConfiguration? Projection()
     {
-        if (UseDefaults && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty && HiddenPaths.Count == 0)
+        if (UseDefaults && ProjectionRules.Types.IsEmpty && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty && HiddenPaths.Count == 0)
             return null;
         var paths = ProjectionRules.Paths;
         foreach (var path in HiddenPaths)

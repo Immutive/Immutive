@@ -29,6 +29,19 @@ public sealed record StructureItemStyle
     /// <summary>平坦化した親の名前を子に付ける場合の区切りです。null なら親の名前を省きます。</summary>
     public string? FlattenSeparator { get; init; }
 
+    /// <summary>表示順の既定値を取り消し、元の順序を使います。Order と同時には指定できません。</summary>
+    public bool ClearOrder { get; init; }
+    /// <summary>繰り返しの表示方法です。null なら既定の設定を引き継ぎます。</summary>
+    public StructureCollectionDisplay? CollectionDisplay { get; init; }
+    /// <summary>子要素の表示キーの取得元です。非表示の項目も参照できます。</summary>
+    public StructureDisplayKey? DisplayKey { get; init; }
+    /// <summary>スキーマや属性の表示名を使うかどうかです。null は上位設定を引き継ぎます。</summary>
+    public bool? UseDefaultLabel { get; init; }
+    /// <summary>スキーマや属性の値書式を使うかどうかです。</summary>
+    public bool? UseDefaultFormat { get; init; }
+    /// <summary>キーの既定書式を使うかどうかです。</summary>
+    public bool? UseDefaultKeyFormat { get; init; }
+
     private static readonly E.PresentationOverride Empty = new();
     private E.PresentationOverride Presentation { get; init; } = Empty;
 
@@ -60,15 +73,30 @@ public sealed record StructureItemStyle
     // 表示順だけの指定で書式の探索を増やさず、書式だけの指定では元の配置を再利用する。
     internal ImmutableDictionary<TKey, E.PresentationOverride> SetPresentation<TKey>(
         ImmutableDictionary<TKey, E.PresentationOverride> rules, TKey key) where TKey : notnull =>
-        Label is null && ReferenceEquals(Presentation, Empty)
-            ? rules.Remove(key) : rules.SetItem(key, Presentation with { Label = Label });
+        Label is null && UseDefaultLabel is null && UseDefaultFormat is null &&
+        UseDefaultKeyFormat is null && ReferenceEquals(Presentation, Empty)
+            ? rules.Remove(key) : rules.SetItem(key, Presentation with
+            {
+                Label = Label, UseDefaultLabel = UseDefaultLabel, UseDefaultFormatter = UseDefaultFormat,
+                UseDefaultKeyFormatter = UseDefaultKeyFormat
+            });
 
     internal ImmutableDictionary<TKey, E.ProjectionOverride> SetProjection<TKey>(
-        ImmutableDictionary<TKey, E.ProjectionOverride> rules, TKey key) where TKey : notnull =>
-        Hidden is null && Order is null && Flatten is null && FlattenSeparator is null
+        ImmutableDictionary<TKey, E.ProjectionOverride> rules, TKey key) where TKey : notnull
+    {
+        if (Order is not null && ClearOrder)
+            throw new ArgumentException("Order and ClearOrder cannot both be specified.");
+        if (CollectionDisplay is { } shape && !Enum.IsDefined(shape))
+            throw new ArgumentOutOfRangeException(nameof(CollectionDisplay));
+        if (CollectionDisplay == StructureCollectionDisplay.Entries && DisplayKey is not null)
+            throw new ArgumentException("Dictionary entries already display their keys.");
+        return Hidden is null && Order is null && Flatten is null && FlattenSeparator is null &&
+            CollectionDisplay is null && DisplayKey is null && !ClearOrder
             ? rules.Remove(key) : rules.SetItem(key, new(Ignore: Hidden, Order: Order, Flatten: Flatten,
                 ComposeName: FlattenSeparator is not null ? true : Flatten == true ? false : null,
-                Separator: FlattenSeparator));
+                Separator: FlattenSeparator, Shape: (E.ProjectionShape?)CollectionDisplay,
+                DisplayKey: DisplayKey?.Rule, ClearOrder: ClearOrder));
+    }
 }
 
 public sealed partial record StructureStyle
@@ -95,6 +123,35 @@ public sealed partial record StructureStyle
         var current = rules.GetValueOrDefault(typeof(T)) ?? new();
         var rule = StructureItemStyle.Format(current, format, side, translate: translate);
         return this with { Presentation = Presentation with { Types = rules.SetItem(typeof(T), rule) } };
+    }
+
+    /// <summary>指定した宣言型の表示規則をまとめて設定します。メンバーや経路で個別に上書きできます。</summary>
+    public StructureStyle WithType<T>(StructureItemStyle item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return this with
+        {
+            Presentation = Presentation with { Types = item.SetPresentation(Presentation.Types, typeof(T)) },
+            ProjectionRules = ProjectionRules with { Types = item.SetProjection(ProjectionRules.Types, typeof(T)) }
+        };
+    }
+
+    /// <summary>ルート直下の繰り返しを型付きで指定します。同じ型の同じメンバーに共通です。</summary>
+    public StructureStyle WithMember<T, TElement>(StructureRepeat<T, TElement> repeat, StructureItemStyle item)
+    {
+        ArgumentNullException.ThrowIfNull(repeat);
+        if (repeat.Path.Steps is not [string id])
+            throw new ArgumentException("Expected a direct repeat.", nameof(repeat));
+        return WithMember<T>(id, item);
+    }
+
+    /// <summary>ルート直下の単一値を型付きで指定します。同じ型の同じメンバーに共通です。</summary>
+    public StructureStyle WithMember<T, TValue>(StructureField<T, TValue> field, StructureItemStyle item)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (field.Path.Steps is not [string id])
+            throw new ArgumentException("Expected a direct member.", nameof(field));
+        return WithMember<T>(id, item);
     }
 
     /// <summary>その階層の入力型とメンバー ID で、すべての出現位置の表示設定を指定します。</summary>
