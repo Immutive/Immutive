@@ -18,8 +18,8 @@ public sealed partial class StructureSchema<T>
         if (field.Path.Steps is not [string id])
             throw new ArgumentException("Use a scalar directly on this schema.", nameof(field));
         var next = new DefinitionContext(context.Family, source: context);
-        next.RemoveScalar(id, field.Path);
-        return FromSchema(Id, original.Without(id), next);
+        var reserved = next.RemoveScalar(id, field.Path);
+        return FromSchema(Id, original.Without(id, reserved), next);
     }
 
     /// <summary>直下のグループの定義をこの配置だけで変換します。</summary>
@@ -116,11 +116,12 @@ internal sealed partial class DefinitionContext
         ImportRules(prefix, child.Context);
     }
 
-    internal void RemoveScalar(string id, DefinitionPath path)
+    internal ImmutableHashSet<string> RemoveScalar(string id, DefinitionPath path)
     {
         members.Remove(id);
         fieldRules.Remove(RuleKey(path));
         removedIds = (removedIds ?? ImmutableHashSet<string>.Empty).Add(id);
+        return removedIds;
     }
 
     // 登録後に検査すると、呼び出し元が例外を処理した場合に項目だけが残ってしまう。

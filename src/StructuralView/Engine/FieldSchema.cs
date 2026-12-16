@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Immutive.StructuralView.Engine.Generated;
 
@@ -76,9 +77,11 @@ internal sealed class FieldSchema<TSource>
         return new(this, index, revised);
     }
 
-    internal FieldSchema<TSource> Without(string id) => new(this, MemberIndex(id), null);
+    internal FieldSchema<TSource> Without(string id, ImmutableHashSet<string> reserved)
+        => new(this, MemberIndex(id), null, reserved);
 
-    private FieldSchema(FieldSchema<TSource> original, int index, GeneratedMember<TSource>? replacement)
+    private FieldSchema(FieldSchema<TSource> original, int index, GeneratedMember<TSource>? replacement,
+        ImmutableHashSet<string>? reserved = null)
     {
         if (replacement is null)
         {
@@ -91,7 +94,7 @@ internal sealed class FieldSchema<TSource>
             members[index] = replacement;
         }
         selfEdges = original.selfEdges;
-        Definition = BindDefinition(original.Definition.InlineDefinition);
+        Definition = BindDefinition(original.Definition.InlineDefinition, reserved ?? original.Definition.RemovedIds);
     }
 
     private FieldSchema(Action<Builder> define, FieldSchema<TSource>? existing, bool keepChildren = false)
@@ -109,10 +112,10 @@ internal sealed class FieldSchema<TSource>
         }
         members = FieldCatalog<TSource>.Builder.BuildMembers(fields => define(builder = new(fields)), inherited);
         selfEdges = builder!.SelfEdges is { } added ? [.. recursive ?? [], .. added] : recursive;
-        Definition = BindDefinition(existing?.Definition.InlineDefinition ?? true);
+        Definition = BindDefinition(existing?.Definition.InlineDefinition ?? true, existing?.Definition.RemovedIds);
     }
 
-    private GeneratedSchema<TSource> BindDefinition(bool inline)
+    private GeneratedSchema<TSource> BindDefinition(bool inline, ImmutableHashSet<string>? reserved)
     {
         var bound = selfEdges is null ? members : members.Concat(selfEdges.Select(bind => bind(this)))
             .OrderBy(member => member.DefinitionName, StringComparer.Ordinal).ToArray();
@@ -125,8 +128,7 @@ internal sealed class FieldSchema<TSource>
                 throw new ArgumentException($"Duplicate field name: {name}", "define");
             previous = name;
         }
-        return selfEdges is null && inline ? GeneratedSchema<TSource>.DefinedObject(bound)
-            : GeneratedSchema<TSource>.Object(bound);
+        return GeneratedSchema<TSource>.DefinedObject(bound, selfEdges is null && inline, reserved);
     }
 
     /// <summary>定義を一度だけ構築します。Getter は入力を読むときに実行します。</summary>

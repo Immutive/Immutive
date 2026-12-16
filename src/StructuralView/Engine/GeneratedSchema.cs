@@ -16,8 +16,11 @@ internal sealed class GeneratedSchema<T>
     // A dynamic definition can place a generated child which tracks its own cycles.
     // Dynamic groups themselves may consume the same input without following an object edge.
     internal bool InlineDefinition { get; private init; }
-    internal static GeneratedSchema<T> DefinedObject(GeneratedMember<T>[] members)
-        => new(false, members) { InlineDefinition = true };
+    // 一括追加では実際の対象が決まるまで、除外済み ID を宣言ごとに保持する。
+    internal ImmutableHashSet<string>? RemovedIds { get; private init; }
+    internal static GeneratedSchema<T> DefinedObject(GeneratedMember<T>[] members,
+        bool inline = true, ImmutableHashSet<string>? removedIds = null)
+        => new(false, members) { InlineDefinition = inline, RemovedIds = removedIds };
     // A nested reflection plan uses the canonical declaration for its type.
     // An extended definition has its own identity, even for that same type.
     internal bool IsReflectedDefinition { get; private init; }
@@ -189,7 +192,13 @@ internal sealed class GeneratedSchema<T>
             if (context.Additions is { } extras)
             {
                 var added = extras.OfType<CatalogAddition.For<T>>().Where(x => x.Applies(this));
-                bound = [.. bound.Concat(added.Select(x => x.Generated())).OrderBy(m => m.Name.Id, StringComparer.Ordinal)];
+                var additions = added.Select(x =>
+                {
+                    if (RemovedIds?.Contains(x.Member.Id) == true)
+                        throw new ArgumentException("Cannot reuse a removed member ID: " + x.Member.Id);
+                    return x.Generated();
+                });
+                bound = [.. bound.Concat(additions).OrderBy(m => m.Name.Id, StringComparer.Ordinal)];
             }
             if(bound.Select(m=>m.Name.Id).Distinct(StringComparer.Ordinal).Count()!=bound.Length)
             {

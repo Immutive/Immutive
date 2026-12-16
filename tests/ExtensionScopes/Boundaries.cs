@@ -9,6 +9,7 @@ internal static class Boundaries
     internal static void Check()
     {
         NullableGroups();
+        ReservedIds();
         Composition();
         Console.WriteLine("値型の null、定義の使い回し、別の追加 ID、入力の変換、選択の境界を確認しました。");
     }
@@ -38,6 +39,54 @@ internal static class Boundaries
             Require(derived.Read(new(null)).Values.Single().Value is null);
             Reject<ArgumentException>(() => source.ExtendAll<Zone>("quote", b => b.Scalar("Number", x => x.Number)));
         }
+    }
+
+    private static void ReservedIds()
+    {
+        var line = StructureSchema.Define<Part>("part", b =>
+        {
+            b.Scalar("Id", x => x.Id);
+            b.Scalar("Quantity", x => x.Quantity);
+            b.RepeatSelf("Children", x => x.Children, x => x.Id);
+        });
+        foreach (var source in new[] { line, Part.StructureSchema })
+        {
+            var without = source.Without(source.GetField<int>("Quantity"));
+            Reject<ArgumentException>(() => without.ExtendAll<Part>("quote", b => b.Scalar("Quantity", x => 0)));
+            Reject<ArgumentException>(() => without.ExtendShared(without, "quote", b => b.Scalar("Quantity", x => 0)));
+            var parts = StructureSchema.Define<Part[]>("parts", b => b.Repeat("Items", x => x, without));
+            Reject<ArgumentException>(() => parts.ExtendShared(without, "quote", b => b.Scalar("Quantity", x => 0)));
+            var root = without.ExtendRoot(b => b.Scalar("Other", x => 1));
+            Reject<ArgumentException>(() => root.ExtendAll<Part>("quote", b => b.Scalar("Quantity", x => 0)));
+        }
+
+        var address = StructureSchema.From<Address>("address");
+        var removed = address.Without(address.GetField<int>("Zone"));
+        Reject<ArgumentException>(() => removed.ExtendAll<Address>("quote", b => b.Scalar("Zone", x => 0)));
+
+        // 同じ型でも別定義にある空き ID は使える。全配置への一括追加では一か所でも予約済みなら拒否する。
+        var other = StructureSchema.Define<Address>("other", b => b.Scalar("Area", x => x.Zone));
+        var orders = StructureSchema.Define<Order>("orders", b =>
+        {
+            b.Group("Shipping", x => x.Shipping, address);
+            b.Group("Billing", x => x.Billing, other);
+        });
+        var shipping = orders.GetGroup<Address>("Shipping");
+        var adjusted = orders.Transform(shipping, child => child.Without(child.GetField<int>("Zone")));
+        var changed = adjusted.GetGroup<Address>("Shipping").Definition;
+        Reject<ArgumentException>(() => adjusted.ExtendAll<Address>("quote", b =>
+        {
+            b.Scalar("Cost", x => 0);
+            b.Scalar("Zone", x => 1);
+        }));
+        Reject<ArgumentException>(() => adjusted.ExtendShared(changed, "quote", b => b.Scalar("Zone", x => 0)));
+        var mapped = adjusted.MapSource<Import>(i => i.Order);
+        Reject<ArgumentException>(() => mapped.ExtendAll<Address>("quote", b => b.Scalar("Zone", x => 0)));
+        Require(!adjusted.GetDescendants().Any(f => f.MemberId is "Zone" or "Cost"));
+        var accepted = adjusted.ExtendShared(other, "quote", b => b.Scalar("Zone", x => x.Zone));
+        Require(accepted.GetDescendants().Single(f => f.MemberId == "Zone").SchemaId == "quote");
+        Require(accepted.Select(accepted.GetField<int>("Billing", "Zone")).Read(new(new(1), new(2), new(3)))
+            .Values.Single().Value is 2);
     }
 
     private static void Composition()
