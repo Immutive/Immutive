@@ -64,8 +64,8 @@ foreach (var item in screen.Changes)
 var compact = japanese.WithMember<Order>(nameof(Order.Shipping),
     new() { Flatten = true, FlattenSeparator = "・" });
 var review = comparison.ForDisplay(japanese, compact);
-foreach (var (before, after) in review.EnumeratePairs(StructureComparisonOrder.Before))
-    Console.WriteLine($"{before?.Depth} {before?.Name} → {after?.Depth} {after?.Name}");
+foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonOrder.Before))
+    Console.WriteLine($"{leftNode?.Depth} {leftNode?.Name} → {rightNode?.Depth} {rightNode?.Name}");
 ```
 
 - `EnumeratePairs()` は変更後の表示順を保ちます。上の例は変更前を優先します。反対側だけにある項目は、その側で次に対応が取れる項目の直前に置きます。続く対応がなければ末尾に置きます。左右に同じ送料があっても、変更前の深さは 2、変更後は 1 です。

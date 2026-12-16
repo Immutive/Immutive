@@ -1,6 +1,13 @@
 using Immutive.StructuralView;
 
 
+var folders = Folder.StructureSchema;
+try
+{
+    _ = folders.WithKey(Folder.StructureFields.Children.Source, child => child.Id);
+    throw new InvalidOperationException("自己参照のキーを意図せず変更しました。");
+}
+catch (NotSupportedException) { }
 Boundaries.Check();
 Metadata.Check();
 ScopeRegressions.Check();
@@ -159,3 +166,7 @@ internal sealed record Address(int Zone);
 internal sealed record Part([property: StructureSchemaKey] int Id, int Quantity, Part[] Children);
 internal sealed record Branch(int Id, Link? Child);
 internal sealed record Link(int Code, Branch? Parent);
+
+
+[GenerateStructureSchema("folders")]
+internal sealed record Folder(int Id, IReadOnlyCollection<Folder> Children);

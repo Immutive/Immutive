@@ -48,6 +48,8 @@ public sealed partial class StructureSchema<T>
         var scope = repeat.Validate(context);
         if (scope.Repetition?.Kind != E.GroupKind.Sequence || repeat.Path.Steps.Length != 1)
             throw new ArgumentException("Use a positional sequence directly on this schema.", nameof(repeat));
+        if (context.IsSelf(scope.MemberId!))
+            throw new NotSupportedException("Specify the recursive key when defining the schema.");
         return scope;
     }
 

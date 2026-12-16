@@ -28,7 +28,7 @@ var chosen = byId.Select(fields.Shipping, lines.ByKey(7).Get(fields.Lines.Price)
 | `byId.Compare(before, after)` | 明細の並べ替えと明細 7 の単価変更 |
 | `chosen.Compare(before, after)` | 単価 100 から 50 への変更 1 件。送料は同額 |
 
-`WithKey` は、最上位で位置照合を使うオブジェクトの一覧に適用します。キーを指定してから、別のスキーマを組み合わせる `Extend` や `MapSource`、項目を絞る `Select` を使ってください。すでにキーがある一覧や入れ子の一覧を直接指定すると例外になります。
+`WithKey` は、最上位で位置照合を使うオブジェクトの一覧に適用します。キーを指定してから、別のスキーマを組み合わせる `Extend` や `MapSource`、項目を絞る `Select` を使ってください。すでにキーがある一覧や入れ子の一覧を直接指定すると例外になります。自己参照の一覧は、定義時にキーを指定してください。自己参照に対する `WithKey` はサポートしていません。
 
 要素の直下の項目をキーにすると、照合に使った値をその項目の取得にも使えます。計算したキーには、項目の代わりに `line => ...` のような関数を渡します。関数の中で参照した値は、個々の項目の読み取りと独立に取得されます。キーには同じ一覧内で重複しない、null 以外の値を使います。
 
@@ -189,27 +189,29 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
 商品コードだけを比較するときは `AllKeys()` を使います。個々のコードの有無を調べるときは `Key("A")` です。どちらも商品側のプロパティを読みません。`ByKey("A").Price` で選ぶのはその商品の価格です。
 
 ```csharp
-using Immutive.StructuralView;
+    var schema = Inventory.StructureSchema;
+    var items = Inventory.StructureFields.Items;
+    var codes = schema.Select(items.AllKeys());
+    var price = schema.Select(items.Key("A"), items.ByKey("A").Price);
+    var before = new Inventory(new(StringComparer.OrdinalIgnoreCase)
+        { ["A"] = new(10m), ["B"] = new(20m) });
+    var after = new Inventory(new(StringComparer.OrdinalIgnoreCase)
+        { ["a"] = new(15m), ["C"] = new(30m) });
 
-var schema = Inventory.StructureSchema;
-var items = Inventory.StructureFields.Items;
-var codes = schema.Select(items.AllKeys());
-var price = schema.Select(items.Key("A"), items.ByKey("A").Price);
-var before = new Inventory(new(StringComparer.OrdinalIgnoreCase)
-    { ["A"] = new(10m), ["B"] = new(20m) });
-var after = new Inventory(new(StringComparer.OrdinalIgnoreCase)
-    { ["a"] = new(15m), ["C"] = new(30m) });
+    foreach (var change in codes.Compare(before, after).Changes)
+        Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加
 
-foreach (var change in codes.Compare(before, after).Changes)
-    Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加
+    var saved = price.SaveSelection();
+    foreach (var value in schema.RestoreSelection(saved).Read(after).Values)
+        Console.WriteLine(value.Value); // a と 15
+```
 
-var saved = price.SaveSelection();
-foreach (var value in schema.RestoreSelection(saved).Read(after).Values)
-    Console.WriteLine(value.Value); // a と 15
+モデルの定義です。
 
+```csharp
 [GenerateStructureSchema("inventory")]
-public sealed record Inventory(Dictionary<string, Product> Items);
-public sealed record Product(decimal Price);
+public sealed record Inventory(Dictionary<string, StockProduct> Items);
+public sealed record StockProduct(decimal Price);
 ```
 
 辞書の比較器が `A` と `a` を同じキーとして扱うため、コード一覧にはこの表記差の変更は出ません。`Key("A")` で取得する値は入力側の表記 `a` です。存在しないキーは `Missing` になります。単一値の集合では `AllKeys()` と `Key(...)` はそれぞれ `All()` と `ByKey(...)` と同じです。
@@ -221,17 +223,15 @@ public sealed record Product(decimal Price);
 Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。
 
 ```csharp
-using Immutive.StructuralView;
+    var schema = StructureSchema.From<int[,]>("locations");
+    var cells = schema.GetRepeat<int>("Cells");
+    var quantity = cells.Element.GetField<int>();
+    var saved = schema.Select(cells.ByCoordinate(-2, 5).Get(quantity)).SaveSelection();
 
-var schema = StructureSchema.From<int[,]>("locations");
-var cells = schema.GetRepeat<int>("Cells");
-var quantity = cells.Element.GetField<int>();
-var saved = schema.Select(cells.ByCoordinate(-2, 5).Get(quantity)).SaveSelection();
-
-var input = (int[,])Array.CreateInstance(typeof(int), [2, 3], [-2, 4]);
-input[-2, 5] = 17;
-var value = schema.RestoreSelection(saved).Read(input).Values.Single();
-Console.WriteLine(value.Value); // 17
+    var input = (int[,])Array.CreateInstance(typeof(int), [2, 3], [-2, 4]);
+    input[-2, 5] = 17;
+    var value = schema.RestoreSelection(saved).Read(input).Values.Single();
+    Console.WriteLine(value.Value); // 17
 ```
 
 配列の次元数と添字の個数が異なる指定は選択時に拒否されます。座標が入力の範囲外なら `Missing` です。取得したセルの `Path[^1].Key` は `IReadOnlyList<int>` として参照できます。[キーと座標のテスト](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) では、定義から実行時に作った選択も同じ形式で保存できることを確認しています。

@@ -17,6 +17,20 @@ var comparison = selected.Compare(before, after);
 StructureTree tree = comparison.After;
 if (comparison.Changes.Count() != 2)
     throw new InvalidOperationException("送料と単価の 2 件が変わる想定です。");
+var linePath = StructurePath.Root.AppendMember(nameof(Order.Lines)).AppendKey(7);
+var pricePath = linePath.AppendMember(nameof(Line.UnitPrice));
+if (tree.TryGetNode(linePath, out var row))
+{
+    var relative = pricePath.RelativeTo(row.Path);
+    if (!row.TryGetNode(relative, out var price) || price.Value is not 50m)
+        throw new InvalidOperationException("明細 7 の単価を確認してください。");
+
+    var values = row.EnumerateScalars().ToArray();
+    if (values.All(item => item.Path.LastSegment?.MemberId != nameof(Line.UnitPrice)))
+        throw new InvalidOperationException("単価が明細に含まれていません。");
+}
+else throw new InvalidOperationException("明細 7 がありません。");
+
 var ja = CultureInfo.GetCultureInfo("ja-JP");
 var en = CultureInfo.GetCultureInfo("en-US");
 var japanese = RenderTree(tree.Root, ja, ja);

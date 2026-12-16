@@ -3,6 +3,40 @@ using System.Text.Json.Nodes;
 using Immutive.StructuralView;
 using OrderFlow;
 
+SelectKeys();
+static void SelectKeys()
+{
+    var schema = Inventory.StructureSchema;
+    var items = Inventory.StructureFields.Items;
+    var codes = schema.Select(items.AllKeys());
+    var price = schema.Select(items.Key("A"), items.ByKey("A").Price);
+    var before = new Inventory(new(StringComparer.OrdinalIgnoreCase)
+        { ["A"] = new(10m), ["B"] = new(20m) });
+    var after = new Inventory(new(StringComparer.OrdinalIgnoreCase)
+        { ["a"] = new(15m), ["C"] = new(30m) });
+
+    foreach (var change in codes.Compare(before, after).Changes)
+        Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加
+
+    var saved = price.SaveSelection();
+    foreach (var value in schema.RestoreSelection(saved).Read(after).Values)
+        Console.WriteLine(value.Value); // a と 15
+}
+
+ReadCell();
+static void ReadCell()
+{
+    var schema = StructureSchema.From<int[,]>("locations");
+    var cells = schema.GetRepeat<int>("Cells");
+    var quantity = cells.Element.GetField<int>();
+    var saved = schema.Select(cells.ByCoordinate(-2, 5).Get(quantity)).SaveSelection();
+
+    var input = (int[,])Array.CreateInstance(typeof(int), [2, 3], [-2, 4]);
+    input[-2, 5] = 17;
+    var value = schema.RestoreSelection(saved).Read(input).Values.Single();
+    Console.WriteLine(value.Value); // 17
+}
+
 var fields = Order.StructureFields;
 var generated = Order.StructureSchema;
 var byId = generated.WithKey(fields.Lines.Source, fields.Lines.Id, policyId: "line-id");
@@ -274,3 +308,7 @@ internal sealed record Receipt(Line[]? Lines);
 [GenerateStructureSchema("shipment")]
 internal sealed record Shipment(IReadOnlyList<Delivery> Lines);
 internal sealed record Delivery([property: StructureSchemaKey] int Id, int Count);
+
+[GenerateStructureSchema("inventory")]
+public sealed record Inventory(Dictionary<string, StockProduct> Items);
+public sealed record StockProduct(decimal Price);

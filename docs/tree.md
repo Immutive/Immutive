@@ -114,12 +114,14 @@ var pricePath = linePath.AppendMember(nameof(Line.UnitPrice));
 if (tree.TryGetNode(linePath, out var row))
 {
     var relative = pricePath.RelativeTo(row.Path);
-    if (row.TryGetNode(relative, out var price))
-        Console.WriteLine(price.Value); // 単価 50
+    if (!row.TryGetNode(relative, out var price) || price.Value is not 50m)
+        throw new InvalidOperationException("明細 7 の単価を確認してください。");
 
-    foreach (var item in row.EnumerateScalars())
-        Console.WriteLine($"{item.Path.LastSegment?.MemberId} = {item.Value}");
+    var values = row.EnumerateScalars().ToArray();
+    if (values.All(item => item.Path.LastSegment?.MemberId != nameof(Line.UnitPrice)))
+        throw new InvalidOperationException("単価が明細に含まれていません。");
 }
+else throw new InvalidOperationException("明細 7 がありません。");
 ```
 
 `row.EnumerateNodes()` は明細自身から始め、子を先頭から深さ優先でたどります。`EnumerateScalars()` はそのうち単一値のノードだけを返します。ここでは選択した単価と小計です。検索や列挙で得たノードの `Path` は、常に元のツリーのルートからの位置です。

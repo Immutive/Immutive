@@ -38,6 +38,19 @@ Require(screen.ChangeCount == 2 && screen.HiddenChangeCount == 1 &&
     price.DisplayPath == "明細・7・単価" && previous?.Text == "100" && price.Text == "50" &&
     price.Status == "変更", "購入者に表示する差分");
 
+foreach (var item in screen.Changes)
+{
+    if (item.Visibility == StructureChangeVisibility.Hidden) continue;
+    var node = item.After ?? item.Before;
+    Console.WriteLine($"{item.Change.Kind}  {node?.DisplayPath}  {item.Visibility}");
+}
+
+var compact = japanese.WithMember<Order>(nameof(Order.Shipping),
+    new() { Flatten = true, FlattenSeparator = "・" });
+var review = comparison.ForDisplay(japanese, compact);
+foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonOrder.Before))
+    Console.WriteLine($"{leftNode?.Depth} {leftNode?.Name} → {rightNode?.Depth} {rightNode?.Name}");
+
 var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
 var grouped = comparison.RenderHtml(japanese with { Layout = new StructureLayout.Grouped() });
 var wide = japanese with { Layout = new StructureLayout.Flat(StructureTableShape.Wide) };
