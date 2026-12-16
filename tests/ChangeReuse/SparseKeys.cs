@@ -13,7 +13,8 @@ internal static class SparseKeys
     [
         [], [0], [-1, 0, 1], [-1, 0, 2], [2, 0, -1], [int.MinValue, int.MinValue + 1],
         [int.MaxValue - 1, int.MaxValue], [int.MaxValue, int.MinValue], [int.MinValue, int.MaxValue],
-        [int.MinValue, int.MinValue + 1, int.MaxValue]
+        [int.MinValue, int.MinValue + 1, int.MaxValue],
+        [1, 4, 7, 10], [1, 4, 6, 10], [1, 6, 4, 10], [10, 7, 4, 1]
     ];
 
     internal static void Check()

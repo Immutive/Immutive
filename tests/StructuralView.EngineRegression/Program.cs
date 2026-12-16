@@ -7,6 +7,7 @@ var cases = new (string Name, Action Run)[]
 {
     ("遅延評価の境界、再入、並行した読み取り、評価関数の解放", DeferredStorage.Check),
     ("選択した元の位置を保ち、左右の部分集合を照合", SparsePositions.Check),
+    ("欠番がある明細の並行検索、重複、独自の照合規則", IntegerKeys.Run),
     ("デバッガ表示で入力の評価や業務データの文字列化を行わない", DebuggerPreview.Run),
     ("動的定義: 最初の差分で停止し、評価済みの例外を共有", () => LazyFailure(false)),
     ("Reflection: 最初の差分で停止し、評価済みの例外を共有", () => LazyFailure(true)),
