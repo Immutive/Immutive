@@ -53,16 +53,19 @@ def verify_package(feed, source=ROOT):
         "-warnaserror", "-o", feed, cwd=source)
     if (source / "eng/verify_distribution.py").is_file():
         verify_distribution(next(feed.glob("*.nupkg")), source)
-    return check_package(feed)
+    return check_package(feed, source)
 
 
-def check_package(feed):
+def check_package(feed, source=ROOT):
     package, = feed.glob("*.nupkg")
     with ZipFile(package) as archive:
         metadata = ET.fromstring(archive.read(PACKAGE_ID + ".nuspec"))
         if metadata.findall(".//{*}dependency"):
             raise RuntimeError("実行時依存パッケージを検出しました。")
-        for name in ["lib/net10.0/StructuralView.dll", "analyzers/dotnet/cs/StructuralView.Generator.dll"]:
+        # 古いタグの再検査だけは、その版で配布した二つの名前を使う。
+        assembly = "StructuralView" if source != ROOT and metadata.findtext(".//{*}version") in (
+            "0.1.0", "0.2.0") else PACKAGE_ID
+        for name in [f"lib/net10.0/{assembly}.dll", f"analyzers/dotnet/cs/{assembly}.Generator.dll"]:
             archive.getinfo(name)
         return metadata.findtext(".//{*}version")
 
@@ -77,7 +80,7 @@ def consume(native, *, package=None, source=ROOT):
             version = verify_package(feed, source)
         else:
             shutil.copy(package, feed)
-            version = check_package(feed)
+            version = check_package(feed, source)
         shutil.copy(source / "global.json", root)
         for path in [EXAMPLE, TREE, COMPOSITION, Path("tests/OrderExample")]:
             shutil.copytree(source / path, root / path, ignore=shutil.ignore_patterns("bin", "obj"))

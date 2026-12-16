@@ -14,9 +14,9 @@ def verify_distribution(package: Path, source: Path):
     version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
     runtime = source / "src/StructuralView/bin/Release/net10.0"
     generator = source / "src/StructuralView.Generator/bin/Release/netstandard2.0"
-    payload = {"lib/net10.0/StructuralView.dll": runtime / "StructuralView.dll",
-               "lib/net10.0/StructuralView.xml": runtime / "StructuralView.xml",
-               "analyzers/dotnet/cs/StructuralView.Generator.dll": generator / "StructuralView.Generator.dll"}
+    payload = {"lib/net10.0/Immutive.StructuralView.dll": runtime / "Immutive.StructuralView.dll",
+               "lib/net10.0/Immutive.StructuralView.xml": runtime / "Immutive.StructuralView.xml",
+               "analyzers/dotnet/cs/Immutive.StructuralView.Generator.dll": generator / "Immutive.StructuralView.Generator.dll"}
     expected = set(payload) | {NAME + ".nuspec", "README.md",
                        "[Content_Types].xml", "_rels/.rels"}
     with ZipFile(package) as archive:
@@ -38,6 +38,13 @@ def verify_distribution(package: Path, source: Path):
             data = archive.read(name)
             if data != built.read_bytes():
                 raise RuntimeError("同梱ファイルとビルド結果が一致しません。 " + name)
+            if name.endswith(".xml"):
+                docs = ET.fromstring(data)
+                members = [node.get("name") for node in docs.findall("./members/member")]
+                if (docs.findtext("assembly/name") != NAME or not all(members) or len(set(members)) != len(members)
+                        or not {"T:" + NAME + "." + item for item in
+                                ("StructureSchema`1", "StructureTree", "StructureComparison", "StructureStyle")} <= set(members)):
+                    raise RuntimeError("XML ドキュメントのアセンブリ名と公開メンバーを確認してください。")
             if not name.endswith(".dll"):
                 continue
             # CodeView の RSDS、GUID (16)、age (4) に続く UTF-8 の PDB 名を調べる。

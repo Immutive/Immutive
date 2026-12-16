@@ -32,6 +32,9 @@ def check_links(package, source):
     prefix = f"https://github.com/Immutive/StructuralView/blob/{commit}/"
     expected = {GUIDE, SKILL, "docs/views.md", "docs/order-view.svg", "docs/restart.md",
                 "docs/upgrade-0.2.md", "examples/OrderReview/order.md", "examples/OrderReview/order.html"}
+    if (source / "src/StructuralView/StructuralView.csproj").is_file() and ET.parse(
+            source / "src/StructuralView/StructuralView.csproj").findtext(".//AssemblyName") == PACKAGE:
+        expected.add("docs/compatibility.md")
     for url in re.findall(r"\]\(([^)]+)\)", readme):
         path = url.removeprefix(prefix).split("#")[0]
         if not url.startswith(prefix) or not (source / path).is_file():

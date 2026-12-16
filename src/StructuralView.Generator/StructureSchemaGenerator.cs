@@ -550,7 +550,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             if (IsNullable(type)) type = ((INamedTypeSymbol)type).TypeArguments[0];
             if (type.TypeKind == TypeKind.Enum) return true;
             for (var current = type as INamedTypeSymbol; current is not null; current = current.BaseType)
-                if (current.ContainingAssembly.Name == "StructuralView" &&
+                if (current.ContainingAssembly.Name == "Immutive.StructuralView" &&
                     KnownScalarTypes.IsReportValueDefinition(current.ContainingNamespace + "." + current.MetadataName))
                     return true;
             return KnownScalarTypes.Contains(type.ContainingNamespace + "." + type.MetadataName);

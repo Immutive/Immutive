@@ -1,4 +1,4 @@
-# StructuralView.Generator
+# Immutive.StructuralView.Generator
 
 `Immutive.StructuralView` に同梱するソース生成器です。`[GenerateStructureSchema("orders")]` を付けた `Order` 型に、C# 14 の静的拡張プロパティを生成します。モデルの名前空間を `using` で読み込んで使います。`partial` は不要です。
 

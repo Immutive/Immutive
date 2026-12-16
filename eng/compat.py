@@ -28,7 +28,8 @@ def inspect(root, package, *, candidate):
         if (metadata.findtext(".//{*}id") != PACKAGE or not re.fullmatch(r"[0-9A-Za-z.+-]+", version or "")
                 or (not candidate and version != BASE)):
             raise ValueError(f"{package} のパッケージ ID またはバージョンが不正です。")
-        generator = archive.extract("analyzers/dotnet/cs/StructuralView.Generator.dll", root)
+        assembly = PACKAGE if candidate else "StructuralView"
+        generator = archive.extract(f"analyzers/dotnet/cs/{assembly}.Generator.dll", root)
     shutil.copy(package, feed / f"{PACKAGE}.{version}.nupkg")
     for name in ("Compatibility.csproj", "Program.cs", "Contracts.cs"):
         shutil.copy(SAMPLE / name, root)
@@ -46,6 +47,7 @@ def inspect(root, package, *, candidate):
     if restored.read_bytes() != package.read_bytes():
         raise RuntimeError("利用側が復元したファイルと検査対象のパッケージが異なります。")
     subprocess.run(["dotnet", EXECUTABLE, "inspect", generator], cwd=root, check=True)
+    return version
 
 
 def read(path):
@@ -88,15 +90,23 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         current = Path(folder) / "current"
         previous = Path(folder) / "previous" if args.baseline else None
-        inspect(current, args.package, candidate=True)
+        version = inspect(current, args.package, candidate=True)
         if previous:
             inspect(previous, args.baseline, candidate=False)
             for source, destination in ((previous, current), (current, previous)):
                 subprocess.run(["dotnet", EXECUTABLE, source / "selection.json"], cwd=destination, check=True)
             subprocess.run(["dotnet", EXECUTABLE, "downgrade", current / "extended.json"], cwd=previous, check=True)
-            # 旧版で生成・コンパイル済みの利用者を、実行時 DLL だけ入れ替えて起動する。
-            runtime = EXECUTABLE.with_name("StructuralView.dll")
+            # 旧版のコンパイル済み利用者は旧名を参照する。候補版だけを置いて解決不能を確認する。
+            old = previous / EXECUTABLE.with_name("StructuralView.dll")
+            old.rename(previous / old.name)
+            runtime = EXECUTABLE.with_name(PACKAGE + ".dll")
             shutil.copyfile(current / runtime, previous / runtime)
+            subprocess.run(["dotnet", EXECUTABLE, "binding"], cwd=previous, check=True)
+            # 同じ利用側ソースを候補版で再ビルドし、旧版の選択を使って実行する。
+            subprocess.run(["dotnet", "build", "-c", "Release", "-t:Rebuild", "-warnaserror",
+                            "-p:ConsumerVersion=" + version,
+                            "-p:RestoreSources=" + str(current / "feed"),
+                            "-p:RestorePackagesPath=" + str(previous / "packages")], cwd=previous, check=True)
             subprocess.run(["dotnet", EXECUTABLE, "selection.json"], cwd=previous, check=True)
         compare(current, previous, args.update)
 

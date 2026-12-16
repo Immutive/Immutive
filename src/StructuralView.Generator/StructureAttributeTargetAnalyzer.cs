@@ -45,7 +45,7 @@ public sealed class StructureAttributeTargetAnalyzer : DiagnosticAnalyzer
         foreach (var attribute in attributes.Attributes)
         {
             if (model.GetSymbolInfo(attribute, token).Symbol is not IMethodSymbol constructor ||
-                constructor.ContainingAssembly.Name != "StructuralView" ||
+                constructor.ContainingAssembly.Name != "Immutive.StructuralView" ||
                 constructor.ContainingNamespace.ToDisplayString() != "Immutive.StructuralView") continue;
             context.ReportDiagnostic(Diagnostic.Create(FieldTarget, attribute.GetLocation(),
                 attribute.Name.ToString(), property.Name));

@@ -23,8 +23,34 @@ internal static class Contracts
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes |
             SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
+    internal static void CheckPreviousBinding()
+    {
+        var runtime = Path.Combine(AppContext.BaseDirectory, "Immutive.StructuralView.dll");
+        var previous = Assembly.GetExecutingAssembly().GetReferencedAssemblies().Single(a => a.Name == "StructuralView");
+        if (AssemblyName.GetAssemblyName(runtime).Name != "Immutive.StructuralView")
+            throw new InvalidOperationException("更新後のアセンブリがありません。");
+        try
+        {
+            Assembly.Load(previous);
+            throw new InvalidOperationException("更新前のアセンブリを解決できました。検査環境を確認してください。");
+        }
+        catch (FileNotFoundException e) when (e.FileName == previous.FullName)
+        {
+            Console.WriteLine("更新前の参照を解決するには再ビルドが必要です。");
+        }
+    }
+
     internal static async Task WriteAsync(string analyzer)
     {
+#if CANDIDATE
+        const string expected = "Immutive.StructuralView";
+#else
+        const string expected = "StructuralView";
+#endif
+        if (typeof(StructureSchema).Assembly.GetName().Name != expected ||
+            AssemblyName.GetAssemblyName(analyzer).Name != expected + ".Generator" ||
+            typeof(StructureSchema).Assembly.GetExportedTypes().Any(t => t.Namespace != "Immutive.StructuralView"))
+            throw new InvalidOperationException("アセンブリ名または公開型の名前空間が一致しません。");
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Select(p => MetadataReference.CreateFromFile(p));
         var compilation = CSharpCompilation.Create("Check", references: references);

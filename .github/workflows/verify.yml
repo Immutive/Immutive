@@ -36,6 +36,18 @@ jobs:
       - name: Check examples, contracts and package
         if: matrix.suite == 'contracts'
         run: python eng/verify.py
+      - name: Restore selections from the published v0.2.0 package and rebuild an existing consumer
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="Immutive.StructuralView.0.2.0.nupkg"
+          gh release download v0.2.0 --pattern "$file" --dir "$RUNNER_TEMP"
+          echo "96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae  $RUNNER_TEMP/$file" | sha256sum --check
+          dotnet pack src/StructuralView -c Release --no-build -warnaserror -o "$RUNNER_TEMP/feed"
+          python eng/compat.py "$RUNNER_TEMP"/feed/*.nupkg --baseline "$RUNNER_TEMP/$file"
       - name: Run Native AOT with project and package references
         if: matrix.suite == 'native-aot'
         run: python eng/verify.py --aot
