@@ -64,7 +64,7 @@ public sealed partial class StructureBuilder<T>
         G.GeneratedSchema<TCell> definition, object child, Func<StructureSchema<TCell>> cell,
         Func<CultureInfo, string?>? label, int? order)
     {
-        builder.Add(context.NewMember(id), read, G.GeneratedSchemaFactory.Rectangular<TArray, TCell>(definition), label, order);
+        builder.Add(context.NewMember(id), read, G.GeneratedSchemaFactory.Rectangular<TArray, TCell>(() => definition), label, order);
         var grid = new DefinitionContext(new object());
         grid.Register("Shape", typeof(ArrayShape));
         if (child is StructureDeclaration<TCell> declaration)

@@ -51,7 +51,8 @@ public sealed partial class StructureSchemaGenerator
                 Error(InvalidContract, symbol, "Flatten はグループに指定してください。区切りの設定には Flatten が、リソース型の指定にはキーが必要です。");
                 return;
             }
-            if (shape is < 0 or > 2 || shape == 1 && (member.Kind != Kind.Repeat || member.Child?.Key is null) ||
+            if (shape is < 0 or > 2 || shape == 1 && member.Kind != Kind.KeyedSequence &&
+                (member.Kind != Kind.Repeat || member.Child?.Key is null) ||
                 shape == 2 && member.Kind is not (Kind.Dictionary or Kind.DictionaryValues))
             {
                 Error(InvalidContract, symbol, "CollectionDisplay.List はキー付き一覧に、Entries は辞書に指定してください。");

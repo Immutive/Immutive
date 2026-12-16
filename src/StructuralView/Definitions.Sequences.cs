@@ -66,6 +66,22 @@ public sealed partial class StructureBuilder<T>
         return RegisterValues<TCollection, TElement>(id, scalar);
     }
 
+    /// <summary>各要素を単一値として比較し、一意なキーで照合します。並べ替えも検出します。</summary>
+    public StructureRepeat<T, TElement> RepeatValues<TCollection, TElement, TKey>(string id,
+        Func<T, TCollection> read, Func<TElement, TKey> key, Func<CultureInfo, string?>? label = null,
+        int? order = null, Func<TElement, CultureInfo, string?>? valueLabel = null,
+        Func<TKey, CultureInfo, string?>? keyLabel = null)
+        where TCollection : IReadOnlyCollection<TElement>? where TKey : notnull
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var scalar = GeneratedSchema<TElement>.ConfiguredScalar(null, null, null, valueLabel);
+        var sequence = GeneratedSchemaFactory.KeyedSequence<TCollection, TElement, TKey>(
+            static items => items!, () => scalar, key,
+            keyLabel is null ? null : (value, culture) => keyLabel((TKey)value!, culture));
+        builder.Add(context.NewMember(id), read, sequence, label, order);
+        return RegisterValues<TCollection, TElement>(id, scalar);
+    }
+
     /// <summary>辞書の各値を単一値として登録し、辞書のキーで照合します。</summary>
     /// <remarks>keyLabel はキーの表示、valueLabel は値の表示にだけ使います。照合には入力の辞書の比較器を使います。</remarks>
     public StructureRepeat<T, TValue> DictionaryValues<TCollection, TKey, TValue>(string id, Func<T, TCollection> read,

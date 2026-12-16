@@ -126,6 +126,9 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         else if (member.Kind is Kind.Dictionary or Kind.DictionaryValues)
             b.Append(member.Kind == Kind.Dictionary ? "Dictionary" + suffix + "<" : "DictionaryValues<").Append(TypeName(member.Type)).Append(", ")
                 .Append(TypeName(member.KeyType!)).Append(", ").Append(TypeName(member.ValueElement ?? member.Child!.Type)).Append('>');
+        else if (member.Kind == Kind.KeyedSequence)
+            b.Append("RepeatValues<").Append(TypeName(member.Type)).Append(", ")
+                .Append(TypeName(member.ValueElement!)).Append(", ").Append(TypeName(member.KeyType!)).Append('>');
         else if (member.ValueElement is { } value)
             b.Append(member.Kind == Kind.SetValues ? "SetValues<" : "RepeatValues<")
                 .Append(TypeName(member.Type)).Append(", ").Append(TypeName(value)).Append('>');
@@ -146,6 +149,8 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             if (member.ValueLabel is not null) b.Append(", ").Append(member.ValueLabel);
             b.Append(')');
         }
+        if (member.SequenceKey is { } key)
+            b.Append(", static item => item!.@").Append(key.Name);
         if (member.Kind == Kind.Repeat && member.Child!.Key is not null)
             b.Append(", key").Append(member.Child.Index);
         if (member.Child is not null && !member.Self)
@@ -194,7 +199,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         => type is INamedTypeSymbol n && n.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
     private static ITypeSymbol MemberType(ISymbol member) => member is IPropertySymbol p ? p.Type : ((IFieldSymbol)member).Type;
 
-    private enum Kind { Scalar, Group, Repeat, Values, Dictionary, DictionaryValues, SetValues, Flags, Grid, GridValues }
+    private enum Kind { Scalar, Group, Repeat, Values, KeyedSequence, Dictionary, DictionaryValues, SetValues, Flags, Grid, GridValues }
     private sealed class Node(INamedTypeSymbol type, int index)
     {
         internal INamedTypeSymbol Type { get; } = type;
@@ -214,6 +219,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         internal ITypeSymbol? ValueElement { get; set; }
         internal ITypeSymbol? FlagElement { get; set; }
         internal ITypeSymbol? KeyType { get; set; }
+        internal ISymbol? SequenceKey { get; set; }
         internal bool Self { get; set; }
         internal string? Label { get; set; }
         internal bool HasResource { get; set; }
@@ -253,15 +259,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             Nodes.Add(node);
             index.Add(type, node);
             var all = Members(type).ToArray();
-            var keys = all.Where(m => Attribute(m, "StructureSchemaKey") is not null).ToArray();
-            if (keys.Length > 1) Error(InvalidContract, type, "要素キーは型ごとに一つだけ指定できます。");
-            if (keys.Length == 1)
-            {
-                node.Key = keys[0];
-                var keyType = MemberType(keys[0]);
-                if (keyType.NullableAnnotation == NullableAnnotation.Annotated || IsNullable(keyType))
-                    Error(InvalidContract, keys[0], "キーの宣言型は null を許可しない型にしてください。");
-            }
+            node.Key = FindKey(type, all);
             var ids = new HashSet<string>(System.StringComparer.Ordinal);
             foreach (var symbol in all)
             {
@@ -299,8 +297,18 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                 else if (IsFlags(scalarType))
                     member = new(symbol, id!, valueType, Kind.Flags) { ValueElement = scalarType, KeyType = scalarType };
                 else if (item is not null && (ScalarElement(item) || IsFlags(Underlying(item))))
+                {
+                    // 一つの値として扱う型でも一覧の照合キーは有効。辞書、集合、座標は自身の照合規則を使う。
+                    var key = !grid && !isMap && !isSet && item is INamedTypeSymbol named && Shape(named) is true
+                        ? FindKey(named, Members(named)) : null;
                     member = new(symbol, id!, valueType, grid ? Kind.GridValues : isMap ? Kind.DictionaryValues :
-                        isSet ? Kind.SetValues : Kind.Values) { ValueElement = item, KeyType = isSet ? item : mapKey };
+                        isSet ? Kind.SetValues : key is null ? Kind.Values : Kind.KeyedSequence)
+                    {
+                        ValueElement = item,
+                        KeyType = key is not null ? MemberType(key) : isSet ? item : mapKey,
+                        SequenceKey = key
+                    };
+                }
                 else if (isSet)
                 {
                     Error(Unsupported, symbol, "集合の要素には既知の単一値を指定してください。");
@@ -358,13 +366,24 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                         if (isSet) member.KeyLabel = CombinedFlags(member.ValueLabel, IsNullable(item));
                     }
                 }
-                if (mapKey is INamedTypeSymbol { TypeKind: TypeKind.Enum } keyEnum)
+                if ((member.SequenceKey is null ? mapKey : member.KeyType) is INamedTypeSymbol { TypeKind: TypeKind.Enum } keyEnum)
                     member.KeyLabel = EnumLabels(member, keyEnum, IsFlags(keyEnum));
                 node.Members.Add(member);
             }
             node.Members.Sort((a, b) => System.StringComparer.Ordinal.Compare(a.Id, b.Id));
             node.Active = false;
             return node;
+        }
+
+        private ISymbol? FindKey(INamedTypeSymbol type, IEnumerable<ISymbol> members)
+        {
+            var keys = members.Where(m => Attribute(m, "StructureSchemaKey") is not null).ToArray();
+            if (keys.Length > 1) Error(InvalidContract, type, "要素キーは型ごとに一つだけ指定できます。");
+            if (keys.Length != 1) return null;
+            var keyType = MemberType(keys[0]);
+            if (keyType.NullableAnnotation == NullableAnnotation.Annotated || IsNullable(keyType))
+                Error(InvalidContract, keys[0], "キーの宣言型は null を許可しない型にしてください。");
+            return keys[0];
         }
 
         private bool? Shape(ISymbol symbol)

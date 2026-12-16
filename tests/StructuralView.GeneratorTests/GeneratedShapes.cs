@@ -45,6 +45,18 @@ public sealed record Choices([property: StructureSchemaScalar] Delivery? Packed,
 [StructureSchemaScalar]
 public sealed record Cost(int Amount);
 
+[StructureSchemaScalar]
+public sealed record Rate([property: StructureSchemaKey] int Code, decimal Amount);
+
+[GenerateStructureSchema("basket")]
+public sealed record Basket(Rate[] Items);
+
+[GenerateStructureSchema("by-category")]
+public sealed record Categories(
+    [property: StructureDisplay(CollectionDisplay = StructureCollectionDisplay.List)] IReadOnlyList<Rate> Rates,
+    Dictionary<string, Rate> RatesByName,
+    Rate[,] Matrix);
+
 public static class Probe
 {
     public static void Run()
@@ -54,6 +66,7 @@ public static class Probe
         CheckCollections();
         CheckParts();
         CheckChoices();
+        CheckScalarKeys();
     }
 
     private static void CheckGrid()
@@ -194,6 +207,49 @@ public static class Probe
         Check(selected.Read(before).RenderMarkdown().Contains("冷凍", StringComparison.Ordinal));
         Check(selected.Read(before).RenderMarkdown() == restored.Read(before).RenderMarkdown());
         Check(schema.Read(before).RenderMarkdown() == reflection.Read(before).RenderMarkdown());
+    }
+
+    private static void CheckScalarKeys()
+    {
+        var before = new Basket([new Rate(7, 12), new Rate(9, 8)]);
+        var after = new Basket([before.Items[1], before.Items[0]]);
+        var generated = Basket.StructureSchema;
+        var reflection = StructureSchema.From<Basket>("basket");
+        var manual = StructureSchema.Define<Basket>("basket", builder =>
+            builder.RepeatValues<Rate[], Rate, int>(nameof(Basket.Items), x => x.Items, rate => rate.Code));
+        var items = Basket.StructureFields.Items;
+        var selected = generated.Select(items.ByKey(7));
+        var saved = selected.SaveSelection();
+        var changed = new Basket([before.Items[1], new Rate(7, 14)]);
+        foreach (var current in new[] { generated, reflection, manual })
+        {
+            var list = current.GetFields().Single();
+            Check(list.Repetition == StructureRepeatKind.KeyedSequence && list.KeyType == typeof(int));
+            Check(current.GetFields(list).Single().Kind == StructureFieldKind.Scalar);
+            Check(current.Compare(before, after).Changes.Single().Kind == StructureChangeKind.Reordered);
+            var restored = current.RestoreSelection(saved);
+            Check(restored.SaveSelection() == saved);
+            Check(restored.Read(after).Values.Single().Value is Rate(7, 12));
+            Check(!restored.Compare(before, after).Changes.Any());
+            Check(restored.Compare(before, changed).Changes.Single() is
+                { Kind: StructureChangeKind.Modified, Before.Value: Rate(7, 12), After.Value: Rate(7, 14) });
+            Check(restored.Read(new Basket([])).Values.Single().Status == StructureValueStatus.Missing);
+            var duplicate = new Basket([before.Items[0], new Rate(7, 14)]);
+            Reject<ArgumentException>(() => restored.Read(duplicate).Values.ToArray());
+        }
+        var rates = reflection.GetRepeat<Rate>("Items");
+        var fromReflection = reflection.Select(rates.ByKey(7).Get(rates.Element.GetField<Rate>())).SaveSelection();
+        Check(generated.RestoreSelection(fromReflection).Read(after).Values.Single().Value is Rate(7, 12));
+        Check(generated.Select(items.All()).Compare(before, after).Changes.Single().Kind == StructureChangeKind.Reordered);
+        Check(generated.Select(items.Where(rate => rate.Amount < 10)).Read(before).Values.Single().Value is Rate(9, 8));
+
+        var data = new Categories(before.Items, new() { ["first"] = before.Items[0] }, new[,] { { before.Items[0] } });
+        var fields = Categories.StructureFields;
+        var all = Categories.StructureSchema.Select(fields.Rates.ByKey(7), fields.RatesByName.ByKey("first"),
+            fields.Matrix.Cells.ByCoordinate(0, 0));
+        Check(all.Read(data).Values.Count(value => value.Value is Rate(7, 12)) == 3);
+        Check(Categories.StructureSchema.Read(data).RenderMarkdown() ==
+            StructureSchema.From<Categories>("by-category").Read(data).RenderMarkdown());
     }
 
     private static void Reject<TException>(Action action) where TException : Exception

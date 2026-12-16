@@ -80,6 +80,7 @@ public sealed partial class StructureSchemaGenerator
             .Select(m => m.Kind).Distinct().ToArray();
         foreach (var kind in flagCollections) FlagValues(kind);
         if (nodes.Any(n => n.Members.Any(m => m.Kind == Kind.Values && m.FlagElement is null))) Values(keyed: false);
+        if (nodes.Any(n => n.Members.Any(m => m.Kind == Kind.KeyedSequence))) Values(keyed: true, sequence: true);
         if (flagCollections.Length != 0 || nodes.Any(n => n.Members.Any(m => m.Kind is Kind.DictionaryValues or Kind.SetValues or Kind.Flags)))
             Values(keyed: true);
         var scalarGrids = nodes.Any(n => n.Members.Any(m => m.Kind == Kind.GridValues));
@@ -134,14 +135,14 @@ public sealed partial class StructureSchemaGenerator
                 b.AppendLine($"    private static Grid<{name}<TValue, TEnum>> GridOf<TValue, TEnum>({Api}StructureGrid<{model}, TValue> grid, {bits} bits) => new(grid.Shape, new(grid.Cells, bits));");
         }
 
-        void Values(bool keyed, bool grid = false)
+        void Values(bool keyed, bool grid = false, bool sequence = false)
         {
             // Share one typed path across all scalar element types and placements.
             var raw = $"{Api}StructureRepeat<{model}, TValue>";
             var selection = $"{Api}StructureSelection<{model}>";
-            var name = grid ? "CellValues" : keyed ? "KeyedValues" : "Values";
+            var name = grid ? "CellValues" : sequence ? "KeyedSequence" : keyed ? "KeyedValues" : "Values";
             var parameters = keyed ? "TKey, TValue" : "TValue";
-            b.AppendLine(keyed ? "    /// <summary>辞書や集合から単一値を選びます。</summary>" :
+            b.AppendLine(keyed && !sequence ? "    /// <summary>辞書や集合から単一値を選びます。</summary>" :
                 "    /// <summary>配列やリストから単一値を選びます。</summary>")
                 .AppendLine($"    public readonly struct {name}<{parameters}> {{");
             AppendSource(b, root, name, raw, "Source");
@@ -150,8 +151,11 @@ public sealed partial class StructureSchemaGenerator
             if (keyed)
             {
                 Method($"{selection} ByKey(TKey key) => Source.ByKey(key).Get(Item)");
-                Method($"{selection} AllKeys() => Source.AllKeys()");
-                Method($"{selection} Key(TKey key) => Source.Key(key)");
+                if (!sequence)
+                {
+                    Method($"{selection} AllKeys() => Source.AllKeys()");
+                    Method($"{selection} Key(TKey key) => Source.Key(key)");
+                }
             }
             else if (grid)
             {
@@ -315,6 +319,7 @@ public sealed partial class StructureSchemaGenerator
                     var path = member.Kind switch
                     {
                         Kind.Values => $"Values<{TypeName(member.ValueElement!)}>",
+                        Kind.KeyedSequence => $"KeyedSequence<{TypeName(member.KeyType!)}, {TypeName(member.ValueElement!)}>",
                         Kind.DictionaryValues or Kind.SetValues or Kind.Flags => $"KeyedValues<{TypeName(member.KeyType!)}, {TypeName(member.ValueElement!)}>",
                         Kind.Dictionary => $"{PathName(member.Child!, PathRole.Dictionary)}<{TypeName(member.KeyType!)}>",
                         _ => PathName(member.Child!, group ? PathRole.Group : PathRole.Sequence)

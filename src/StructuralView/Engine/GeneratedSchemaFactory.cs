@@ -49,21 +49,6 @@ internal static class GeneratedSchemaFactory
                 formatter, segment), Catalog: FlagBits<T>.Describe));
     }
 
-    internal static GeneratedSchema<TArray> Rectangular<TArray, TCell>(GeneratedSchema<TCell> element)
-    {
-        var type = typeof(TArray);
-        if (!type.IsArray || type.GetArrayRank() < 2 || type.GetElementType() != typeof(TCell))
-            throw new ArgumentException("Expected a rectangular array of the declared cell type.");
-        return GeneratedSchema<TArray>.FromBinder((context, _) =>
-        {
-            var item = element.Bind(context, default);
-            return Collection<TArray>((array, state, segment) =>
-                RectangularArray.InspectStructure<TCell>(type, (Array)(object)array!, segment, item.Scalar,
-                    (value, key) => item.InspectNode((TCell)value!, state, key)),
-                () => RectangularArray.Describe(type, item.DescribeCatalog));
-        });
-    }
-
     /// <summary>生成専用。Nullableの構造スキーマを作成します。</summary>
     /// <typeparam name="T">値型。</typeparam>
     /// <param name="schema">非null値のスキーマ。</param>

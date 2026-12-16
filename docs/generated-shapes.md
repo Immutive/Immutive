@@ -60,6 +60,10 @@ public sealed record AssemblyPlan(Part Component);
 
 オプション全体を一つの変更として比較したい場合は、宣言を `[property: StructureSchemaScalar] Delivery Options` とし、`fields.Options` を選びます。単一値と集合では項目の種類が変わるので、保存した指定も選び直します。
 
+## 一覧の照合キーと要素の比較
+
+`[StructureSchemaScalar]` で一つの値として扱う料金にも、`[StructureSchemaKey]` で照合用のコードを指定できます。[料金の実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)の `CheckScalarKeys` では、`Basket.StructureFields.Items.ByKey(7)` で料金コード 7 の値全体を選びます。同じ 2 件を入れ替えると、一覧全体では並べ替えが 1 件、コード 7 だけの比較では変更が 0 件です。料金額を変えると、コード 7 の値全体に変更が 1 件生じます。辞書の値や矩形配列の要素として同じ料金を使う場合は、辞書のキーや配列の座標で照合します。
+
 ## 再帰する枝の扱い
 
 生成した定義は型を繰り返し参照できます。型の定義を一度だけ組み立て、利用時に必要な深さを選びます。グループに加え、キー付きの一覧、辞書の値、矩形配列の要素を経由して同じ型へ戻ることもできます。`GetDescendants(maxDepth: 3)` のように、項目を列挙する深さは明示します。
