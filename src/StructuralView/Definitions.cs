@@ -27,7 +27,7 @@ public static class StructureSchema
 }
 
 /// <summary>入力からどの項目をどう読み、比較するかを定めた不変のスキーマです。</summary>
-/// <remarks>定義と選択は入力を読みません。値の取得と比較は呼び出しごとに新しい評価を開始します。</remarks>
+/// <remarks>定義と選択は入力を読みません。Read と Compare は新しい評価を開始し、CompareTrees は Read の評価を再利用します。</remarks>
 public sealed partial class StructureSchema<T>
 {
     private readonly DefinitionContext context;

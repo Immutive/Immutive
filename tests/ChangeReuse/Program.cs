@@ -7,6 +7,7 @@ CheckPaths();
 CheckLifetime();
 CheckNestedKeys();
 TreeReuse.Check();
+ReuseBoundaries.Check();
 Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
 
 static StructureSchema<Order> Orders(Func<Line, decimal> read, bool keyed = true)
@@ -94,6 +95,21 @@ static void CheckPaths()
     var last = positions.Select(lines.ByIndex(2).Get(lines.Element.GetField<decimal>("UnitPrice")));
     var change = last.Compare(before, after).Changes.Single();
     Check(change.Before!.Path[1].Index == 2 && change.After!.Path[1].Index == 2);
+    var selected = last.Read(before);
+    Check(selected.TryGetNode(change.After!.Path, out var value) && value.Value is 3m);
+    Check(!selected.TryGetNode(positions.Read(before).Values.First().Path, out _));
+
+    var labels = StructureSchema.Define<Order>("labels", b => b.Scalar<string?>("Label", _ => null));
+    var noLabel = labels.Read(before);
+    Check(noLabel.TryGetNode(noLabel.Values.Single().Path, out var label) && label.Value is null);
+    Check(!noLabel.TryGetNode(change.Before!.Path, out _));
+
+    var storedBefore = batch.Read(new([before]));
+    var storedAfter = batch.Read(new([after]));
+    Check(storedBefore.TryGetNode(edited.After!.Path, out var actual) &&
+        actual.Path is [_, { Key: "order" }, _, { Key: "c" }, _] && actual.Value is 3m);
+    Check(storedBefore.TryGetNode(removed.Before!.Path, out _) && !storedAfter.TryGetNode(removed.Before.Path, out _));
+    Check(storedAfter.TryGetNode(added.After!.Path, out _) && !storedBefore.TryGetNode(added.After.Path, out _));
 }
 
 static void CheckLifetime()
@@ -146,6 +162,17 @@ static void CheckNestedKeys()
             Check(comparison.Changes.Single() is { Before.Value: 100, After.Value: 120 });
             Check(comparison.Before.Values.Last().Value is 100 && comparison.After.Values.Last().Value is 120);
             Check(before.KeyReads == 1 && after.KeyReads == 1);
+
+            var oldLine = new KeyedLine(7, new(100));
+            var newLine = new KeyedLine(7, new(120));
+            var left = comparisonSchema.Read(new([oldLine]));
+            var right = comparisonSchema.Read(new([newLine]));
+            var path = comparison.Changes.Single().Path;
+            Check(left.TryGetNode(path, out var original) && original.Value is 100);
+            var again = comparisonSchema.CompareTrees(left, right);
+            Check(again.Changes.Single() is { Before.Value: 100, After.Value: 120 });
+            Check(again.After.TryGetNode(path, out var revised) && revised.Value is 120);
+            Check(oldLine.KeyReads == 1 && newLine.KeyReads == 1);
         }
     }
 

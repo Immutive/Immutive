@@ -75,13 +75,14 @@ public sealed class StructureNode
             {
                 ArgumentOutOfRangeException.ThrowIfNegative(index);
                 ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
-                return cache.GetOrAdd(index, i => new(() =>
-                {
-                    var child = group.Children[i];
-                    return new(child, () => path().Append(child.Segment));
-                })).Value;
+                return cache.GetOrAdd(index, static (i, owner) => owner.Defer(i), this).Value;
             }
         }
+        private Lazy<StructureNode> Defer(int index) => new(() =>
+        {
+            var child = group.Children[index];
+            return new(child, () => path().Append(child.Segment));
+        });
         public IEnumerator<StructureNode> GetEnumerator()
         {
             for (var i = 0; i < Count; i++) yield return this[i];
@@ -121,6 +122,8 @@ public sealed partial class StructureTree
     private StructureNode? publicRoot;
     private readonly IEnumerable<StructureValue>? selectedValues;
     private readonly E.PresentationConfiguration? presentation;
+    internal object? ReadOrigin { get; init; }
+    internal E.StructureNode Materialize() => root.Value;
 
     internal StructureTree(Func<E.StructureNode> evaluate, IEnumerable<E.FieldValue>? values = null,
         E.PresentationConfiguration? presentation = null)
@@ -140,6 +143,27 @@ public sealed partial class StructureTree
     /// <summary>取得したツリーのルートです。</summary>
     public StructureNode Root => Volatile.Read(ref publicRoot)
         ?? LazyInitializer.EnsureInitialized(ref publicRoot, CreateRoot);
+
+    /// <summary>論理位置からこのツリーのノードを探します。値が null でもノードがあれば true を返します。</summary>
+    /// <remarks>選択外の位置には到達できません。欠損した値の Path は到達できた親を指す場合があります。</remarks>
+    public bool TryGetNode(StructurePath path, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out StructureNode? node)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var current = Root;
+        for (int i = 0; i < path.Count; i++)
+        {
+            int index = current.Inner is E.StructureNode.Group group ? group.FindChild(path[i].Inner) : -1;
+            if (index < 0)
+            {
+                node = null;
+                return false;
+            }
+            current = current.Children[index];
+        }
+        node = current;
+        return true;
+    }
+
     /// <summary>選択順の値と到達状態です。比較の片側では左右のどちらかで条件を満たした要素を対象にします。全体取得ではツリー内の単一値を列挙します。</summary>
     public IEnumerable<StructureValue> Values => selectedValues ?? E.StructureNodeExtensions.EnumerateScalars(root.Value)
         .Select(entry => new StructureValue(StructureValueStatus.Present, entry.Path, entry.Scalar));
@@ -259,16 +283,7 @@ public sealed class StructureChange
         {
             if (current is not E.StructureNode.Group group)
                 throw new InvalidOperationException("A change path left its source tree.");
-            var index = -1;
-            if (segment is E.PathSegment.Index position && group.Kind == E.GroupKind.Sequence)
-                index = group.FindPosition(position.Position);
-            else if (segment is E.PathSegment.Key key &&
-                group.Kind is E.GroupKind.KeyedSequence or E.GroupKind.Map or E.GroupKind.Set)
-            {
-                if (!group.TryFindKey(key, out index)) index = -1;
-            }
-            else if (segment is E.PathSegment.Member member && group.Kind == E.GroupKind.Object)
-                index = group.FindMember(member.Id);
+            int index = group.FindChild(segment);
             if (index < 0) throw new InvalidOperationException("A change path is absent from its source tree.");
             current = group.Children[index];
             actual = actual.Append(current.Segment);
@@ -396,15 +411,44 @@ public sealed partial class StructureComparison
 
 public sealed partial class StructureSchema<T>
 {
+    // スキーマ全体をツリーの寿命まで保持せずに、取得元のインスタンスだけを識別する。
+    private object? readIdentity;
+    private object ReadIdentity => LazyInitializer.EnsureInitialized(ref readIdentity, static () => new object());
+
     /// <summary>一つの入力から値のツリーを作ります。各項目は必要なときに読み取ります。</summary>
     /// <remarks>結果を使い終えるまで入力を変更せず、Getterは副作用のない関数にしてください。</remarks>
     public StructureTree Read(T input)
     {
         var presentation = Presentation;
-        if (PreparedSelection is not { } selected) return new(() => InspectCore(input), presentation: presentation);
+        if (PreparedSelection is not { } selected)
+            return new(() => InspectCore(input), presentation: presentation) { ReadOrigin = ReadIdentity };
         var evaluation = selected.Evaluate(input);
-        return new(evaluation.Root, evaluation.Values, presentation);
+        return new(evaluation.Root, evaluation.Values, presentation) { ReadOrigin = evaluation };
     }
+
+    /// <summary>このスキーマの Read で得た二つの結果を比較します。未取得の値は必要になったときに読みます。</summary>
+    /// <remarks>要素の選択条件に左右の一方でも一致すれば、両側を比較します。取得済みの値と失敗を再利用します。</remarks>
+    /// <exception cref="ArgumentException">別のスキーマインスタンスから取得したツリー、または比較結果の片側を渡しました。</exception>
+    public StructureComparison CompareTrees(StructureTree before, StructureTree after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        if (PreparedSelection is { } selected)
+        {
+            E.CatalogPlan<T>.Session Resolve(StructureTree tree, string argument)
+                => tree.ReadOrigin is E.PreparedFieldSelection<T>.Evaluation evaluation && ReferenceEquals(evaluation.Selection, selected)
+                    ? evaluation.Input : throw new ArgumentException("Expected a tree read with this selection.", argument);
+
+            var comparison = selected.CompareSessions(Resolve(before, nameof(before)), Resolve(after, nameof(after)));
+            return new(comparison.Comparison, Presentation, comparison.Values);
+        }
+        if (!ReferenceEquals(before.ReadOrigin, ReadIdentity))
+            throw new ArgumentException("Expected a tree read with this schema.", nameof(before));
+        if (!ReferenceEquals(after.ReadOrigin, ReadIdentity))
+            throw new ArgumentException("Expected a tree read with this schema.", nameof(after));
+        return new(new E.Comparison(before.Materialize, after.Materialize, ReferenceEquals(before, after)), Presentation);
+    }
+
     /// <summary>同じ定義と選択で二つの入力を比較します。</summary>
     /// <remarks>要素の選択条件に左右の一方でも一致すれば、両側を比較します。</remarks>
     public StructureComparison Compare(T before, T after)

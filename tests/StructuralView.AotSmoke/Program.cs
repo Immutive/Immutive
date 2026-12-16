@@ -14,19 +14,27 @@ var selected = source.Select(items.ByKey(7).Price);
 var before = new AotReport([new AotItem(7, 10), new AotItem(8, 20)]);
 var after = new AotReport([new AotItem(8, 20), new AotItem(7, 11)]);
 var restored = source.RestoreSelection(selected.SaveSelection());
-if (restored.Read(after).Values.Single() is not { SelectionIndex: 0, Value: 11d })
+var current = restored.Read(after);
+if (current.Values.Single() is not { SelectionIndex: 0, Value: 11d })
     throw new InvalidOperationException("Unexpected saved selection.");
 var comparison = selected.Compare(before, after);
 if (comparison.Changes.Count() != 1 || !comparison.RenderMarkdown().Contains("11", StringComparison.Ordinal))
     throw new InvalidOperationException("Unexpected generated comparison.");
 
 var style = new StructureStyle { Culture = System.Globalization.CultureInfo.InvariantCulture, NumberFormat = "F1" };
-StructureDisplayTree display = restored.Read(after).ForDisplay(style);
+StructureDisplayTree display = current.ForDisplay(style);
 var screen = comparison.ForDisplay(style);
 var amount = screen.After.Values.Single();
 if (display.Values.Single().Text != "11.0" || amount.Text != "11.0" ||
     screen.GetCounterpart(amount)?.Text != "10.0" || amount.GetSourcePath() is not [_, { Key: 7 }, _])
     throw new InvalidOperationException("Unexpected Native AOT display tree.");
+
+var reused = restored.CompareTrees(restored.Read(before), current);
+var location = amount.GetSourcePath();
+if (reused.Changes.Single().Kind != StructureChangeKind.Modified ||
+    !reused.Before.TryGetNode(location, out var oldPrice) || oldPrice.Value is not 10d ||
+    !reused.After.TryGetNode(location, out var newPrice) || newPrice.Value is not 11d)
+    throw new InvalidOperationException("Unexpected tree lookup or comparison.");
 
 var lines = AotInvoice.StructureFields.Lines;
 var prices = new Sum();

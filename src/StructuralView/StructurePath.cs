@@ -67,6 +67,7 @@ public sealed class StructurePathSegment
 {
     internal StructurePathSegment(E.PathSegment segment)
     {
+        Inner = segment;
         Kind = segment switch
         {
             E.PathSegment.Member => StructurePathSegmentKind.Member,
@@ -74,19 +75,16 @@ public sealed class StructurePathSegment
             E.PathSegment.Key => StructurePathSegmentKind.Key,
             _ => throw new ArgumentException("A path cannot contain the root.", nameof(segment))
         };
-        MemberId = (segment as E.PathSegment.Member)?.Id;
-        Index = (segment as E.PathSegment.Index)?.Position;
-        Key = (segment as E.PathSegment.Key)?.Value;
-        KeyType = (segment as E.PathSegment.Key)?.KeyType;
     }
+    internal E.PathSegment Inner { get; }
     /// <summary>要素の種類です。</summary>
     public StructurePathSegmentKind Kind { get; }
     /// <summary>メンバーの安定した識別子です。</summary>
-    public string? MemberId { get; }
+    public string? MemberId => (Inner as E.PathSegment.Member)?.Id;
     /// <summary>0から始まる元の位置です。</summary>
-    public int? Index { get; }
+    public int? Index => (Inner as E.PathSegment.Index)?.Position;
     /// <summary>元のキー値です。</summary>
-    public object? Key { get; }
+    public object? Key => (Inner as E.PathSegment.Key)?.Value;
     /// <summary>キーの宣言型です。</summary>
-    public Type? KeyType { get; }
+    public Type? KeyType => (Inner as E.PathSegment.Key)?.KeyType;
 }
