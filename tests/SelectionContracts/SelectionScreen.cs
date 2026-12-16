@@ -10,7 +10,7 @@ internal static class SelectionScreen
         string json, Setting[] settings, StructureDefinitionSnapshot saved, StructureSchema<Order> current)
     {
         var changes = saved.Compare(current.ExportStructure(t => t.Name))
-            .ToDictionary(d => (d.SchemaId, d.FieldId));
+            .ToLookup(d => (d.SchemaId, d.FieldId));
         var problems = new List<(int, string, string)>();
         try { current.RestoreSelection(json); }
         catch (StructureSelectionRestoreException error)
@@ -21,12 +21,16 @@ internal static class SelectionScreen
                     return [(0, "設定全体", "保存した設定を確認")];
                 var setting = settings[index];
                 // 例外の文面は解析しない。定義の変更から確認できた事実だけを表示する。
-                var change = changes.GetValueOrDefault((setting.SchemaId, setting.FieldId));
-                var reason = change switch
+                var related = changes[(setting.SchemaId, setting.FieldId)];
+                var removed = related.FirstOrDefault(d => d.Kind == StructureDefinitionChangeKind.Removed);
+                var reason = removed switch
                 {
-                    { Kind: StructureDefinitionChangeKind.Removed, Before.ParentId: not null } => "以前の親に項目がない",
-                    { Kind: StructureDefinitionChangeKind.Removed } => "以前の項目 ID がない",
-                    { Before: { } old, After: { } now } when old.KeyPolicyId != now.KeyPolicyId => "照合規則 ID が変更された",
+                    not null when related.Any(d => d.Kind == StructureDefinitionChangeKind.Added)
+                        => "同じ ID の項目の役割が変わった",
+                    { Before.ParentId: not null } => "以前の親に項目がない",
+                    not null => "以前の項目 ID がない",
+                    _ when related.Any(d => d.Before is { } old && d.After is { } now && old.KeyPolicyId != now.KeyPolicyId)
+                        => "照合規則 ID が変更された",
                     _ => "保存した指定を確認"
                 };
                 problems.Add((index + 1, setting.Name, reason));
@@ -77,7 +81,49 @@ internal static class SelectionScreen
         if (FindProblems("{}", settings, snapshot, current).Single().Reason != "保存した設定を確認")
             throw new InvalidOperationException("設定の破損をスキーマの変更と誤認しました。");
         if (reads != 0) throw new InvalidOperationException("設定の点検中に入力を取得しました。");
+        CheckRolesAndMoves();
         UseCase.Verified(25);
+    }
+
+    private static void CheckRolesAndMoves()
+    {
+        int reads = 0;
+        T Count<T>(T value) { reads++; return value; }
+        var host = StructureSchema.Define<Order>("orders", b => b.Scalar("Count", x => Count(x.Lines.Count)));
+        var fee = new StructureFieldContract(unitId: "JPY", meaningId: "delivery");
+        decimal Cost(Order x) => Count(x.Shipping.Cost);
+        var invoice = StructureSchema.Define<Order>("quote", b => b.Scalar("Cost", Cost, contract: fee));
+        var pinned = invoice.WithFieldId(invoice.GetField<decimal>("Cost"), "Cost");
+        var local = host.Extend(pinned, x => Count(x), out _);
+        var bulk = host.ExtendAll<Order>("quote", b => b.Scalar("Cost", Cost, contract: fee));
+
+        foreach (var (before, after) in new[] { (local, bulk), (bulk, local) })
+        {
+            var original = before.ExtendAll<Order>("extra", b => b.Scalar("Tax", x => Count(x.Shipping.Cost / 10)));
+            var count = original.GetField<int>("Count");
+            var json = original.Select(original.GetField<decimal>("Cost"), count,
+                original.GetField<decimal>("Tax")).SaveSelection();
+            // 一括追加で選ぶのは配置、違いを確かめたいのは登録時の宣言。
+            Setting[] settings = [new("送料", "quote", "Cost"), new("明細数", count.Info.SchemaId, count.Info.Id),
+                new("税額", "extra", "Tax")];
+            var saved = original.ExportStructure(t => t.Name);
+            if (FindProblems(json, settings, saved, original).Count != 0 ||
+                !FindProblems(json, settings, saved, after).SequenceEqual([
+                    (1, "送料", "同じ ID の項目の役割が変わった"), (3, "税額", "以前の項目 ID がない")]))
+                throw new InvalidOperationException("項目の役割の変更と削除を区別できません。");
+        }
+
+        var shipping = StructureSchema.Define<ShippingOptions>("shipping", b => b.Scalar("Cost", x => Count(x.Cost)));
+        StructureSchema<Order> Group(string parent)
+        {
+            var schema = StructureSchema.Define<Order>("orders", b => b.Group(parent, x => Count(x.Shipping), shipping));
+            return schema.WithFieldId(schema.GetField<decimal>(parent, "Cost"), "delivery");
+        }
+        var old = Group("Delivery");
+        var previous = old.Select(old.GetField<decimal>("Delivery", "Cost")).SaveSelection();
+        if (FindProblems(previous, [new("送料", "orders", "delivery")],
+            old.ExportStructure(t => t.Name), Group("Charges")).Count != 0 || reads != 0)
+            throw new InvalidOperationException("復元可能な親の移動を誤認したか、点検中に入力を読み取りました。");
     }
 
     private sealed record Shipment(int Id, IReadOnlyList<Line> Lines);
