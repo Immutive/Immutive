@@ -111,6 +111,16 @@ bool found = result.After.TryGetNode(path, out var unitPrice);
 
 二つとも **同じ `prices` インスタンスの `Read`** で取得します。`Select` や `RestoreSelection` をやり直した結果や、比較結果の `Before`・`After` を渡すと `ArgumentException` になります。比較相手を変えるときも `original` を使えます。未取得の値は必要なときに読みます。結果を使い終えるまで入力を変更しないでください。
 
+### 入力の型や単位が異なるとき
+
+[取り込みデータと見積りの比較例](../tests/ChangeReuse/CommonOrder.cs) では、整数の 1250 セントを同じ通貨の 12.50 に換算し、商品コードを大文字・小文字の区別なく照合します。両方を共通の明細型に変換し、同じ定義の `Read` に渡します。換算と照合規則はアプリが選びます。
+
+| 取り込みデータ | 見積り | 結果 |
+|---|---|---|
+| A、1250 セント | a、12.50 | 一致 |
+| B、400 セント | b、4.75 | 単価が 4.00 から 4.75 に変更 |
+| C、600 セント | d、6.00 | C を削除し d を追加。元の添字は両方とも 2 |
+
 ## 変更や表示行から項目の定義を調べる
 
 `Select` または `RestoreSelection` で選んだ結果では、`schema.TryGetField(change, out var field)` で変更に対応する定義を取得できます。並べ替えの場合は繰り返しの定義です。`ForDisplay` の行には `schema.TryGetField(row, out var field)` を使います。[同名の列を区別する例](../tests/SelectionContracts/StoredColumns.cs) では、単価と数量が同じ表示名でも元の定義を識別できます。
