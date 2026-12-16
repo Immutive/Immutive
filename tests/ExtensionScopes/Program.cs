@@ -23,6 +23,7 @@ Boundaries.Check();
 Metadata.Check();
 Reopen.Check();
 RecursiveContracts.Check();
+ContractMatrix.Check();
 StockTree.RecursiveMap.Check();
 ScopeRegressions.Check();
 BulkPricing.Check();

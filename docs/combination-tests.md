@@ -37,6 +37,12 @@
 - [表示と再出力](../tests/DisplayContracts/DisplayReevaluation.cs)では、キーや値で選択しても再表示や出力で一覧を読み直さないこと、継承やジェネリック型を使った項目で表示言語を戻せることを調べます。
 - [HTML の検査](../tests/RenderContracts/TableContent.cs)では、生成と Reflection、左右の辞書の表示、7 種類の配置、値を一つの欄にまとめるかどうか、優先する側の計 224 組を調べます。断片を XML として解析し、列数、見出しの `scope`、改行、特殊文字、変更した行と左右の値を照合します。[片側または両側の金額を隠した表](display.md#横持ちの欄が空くとき)では Markdown と HTML の欄を照合します。
 
+## 二つの枝から同じ宣言に戻る場合
+
+[再帰する比較規則の検査](../tests/ExtensionScopes/ContractMatrix.cs)では、部品の `Code` を大文字・小文字の区別あり、なしの 2 通りで比較します。親、子 2 か所、孫 4 か所、さらにその先で使う宣言の計 8 か所に有効な規則を独立に決め、宣言と異なる箇所だけ上書きします。
+
+256 通りの定義を一度 JSON に保存し、復元後に変更前後 **65,536 組** を照合します。期待する変更は、両者の 8 か所の規則から直接求めます。変更のない配置が報告されないこと、上書きした配置と共有する宣言に漏れがないこと、変更前後の比較 ID が正しいことを検査します。同じ宣言の組を経由する変更は最初の経路で代表されます。[再帰先の比較規則を確かめる](restart.md#再帰先の比較規則を確かめる)
+
 ## 関連する検査
 
 | 対象 | 実行する検査 |
@@ -63,6 +69,8 @@ dotnet run --project tests/ChangeReuse -c Release -f net10.0
 dotnet run --project tests/ChangeReuse -c Release -f net11.0
 dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/SelectionContracts -c Release -f net11.0
+dotnet run --project tests/ExtensionScopes -c Release -f net10.0
+dotnet run --project tests/ExtensionScopes -c Release -f net11.0
 dotnet run --project tests/DisplayContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net11.0
 dotnet run --project tests/RenderContracts -c Release -f net10.0
