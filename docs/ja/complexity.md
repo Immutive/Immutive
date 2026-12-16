@@ -72,7 +72,7 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 順序付きストレージは、エントリのListと、キーから位置を求めるハッシュ索引を持ちます。途中への挿入・削除ではエントリを移動し、影響する位置を更新します。Builderの操作は期待`O(n)`で、キーのハッシュがすべて衝突する場合は`O(n²)`になり得ます。構築・コピーも衝突時の上界は`O(n²)`です。公開するstruct列挙子は追加領域`O(1)`でエントリを走査し、インターフェース経由の列挙ではboxingが発生する場合があります。
 
-`ValueOrderedDictionary` と Builder は、列挙せずに取得できる入力件数を使って初期容量を確保します。選択した比較方針でキーと値が等しい重複ペアは受け入れて 1 件にまとめるため、最終的な `n` が `m` より大幅に少なくても、バッファ容量 `c = O(m)` を保持する場合があります。件数を取得できない入力は容量 0 から開始し、異なるキーの数に応じて拡張します。`ValueOrderedDictionaryBuilder.Build()` は現在の `Count` に基づいて容量を確保し、現在のエントリを独立したスナップショットにコピーします。Builder 自体の容量は維持されます。[容量選択の実装](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/OrderedMap.cs)を参照してください。
+`ValueOrderedDictionary` と Builder は、列挙せずに取得できる入力件数を使って初期容量を確保します。選択した比較方針でキーと値が等しい重複ペアは受け入れて 1 件にまとめるため、最終的な `n` が `m` より大幅に少なくても、バッファ容量 `c = O(m)` を保持する場合があります。件数を取得できない入力は容量 0 から開始し、異なるキーの数に応じて拡張します。`ValueOrderedDictionaryBuilder.Build()` は現在の `Count` に基づいて容量を確保し、現在のエントリを独立したスナップショットにコピーします。Builder 自体の容量は維持されます。[容量選択の実装](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/OrderedMap.cs)を参照してください。 スナップショットの複製時にはエントリのリストと位置索引をそれぞれコピーします。単一挿入時には 1 件分の追加容量を確保します。
 
 ## MultiMap と PriorityQueue
 
@@ -104,7 +104,7 @@ PriorityQueue の内部構造は、優先度をキーにしたソート済み辞
 | `ValueSetBuilder` / `Hash`・`Frozen` | 期待 `O(n)` | 検索・追加・削除は期待 `O(1)`。拡張・衝突で線形になる場合あり | ハッシュコピーまたは Frozen 再構築。毎回期待 `O(n)` |
 | `ValueDictionaryBuilder` / `PersistentHash`・`Sorted` | 形式・方針が一致すれば `O(1)` | キー操作 `H(n)` / `O(log n)` | ネイティブ凍結 `O(u + 1)` |
 | `ValueDictionaryBuilder` / `Hash`・`Frozen` | コピー・構築で期待 `O(n)` | キー操作は期待 `O(1)`。拡張・衝突で線形になる場合あり | ハッシュコピーまたは Frozen 再構築。毎回期待 `O(n)` |
-| `ValueDictionaryBuilder` / `SortedArray` | SortedArray から `O(n log n)` | 編集用にはソート済み木を使用。キー操作 `O(log n)` | 全体構築で期待 `O(n log n)`。重複排除の衝突時上界 `O(n²)` |
+| `ValueDictionaryBuilder` / `SortedArray` | SortedArray から `O(n log n)` | 編集用にはソート済み木を使用。キー操作 `O(log n)` | 木を順に列挙し、キーの等価性を検証して再ソートせず末尾に追加。期待 `O(n log n)`、ハッシュ衝突時の上界 `O(n²)` |
 | `ValueOrderedDictionaryBuilder` | 期待 `O(n)` | キー検索・追加・置換は期待 `O(1)`。途中挿入・削除 `O(n)` | 全体構築で期待 `O(n)` |
 | `ValueStackBuilder` | バッファ・反転処理 `O(n)` | Peek・Pop `O(1)`。Push は償却 `O(1)`、容量拡張時 `O(n)` | **`O(n)`**。一時配列にコピーし、永続 Stack のノードを構築 |
 | `ValueQueueBuilder` | コピー `O(n)` | Peek・Dequeue `O(1)`。Enqueue は償却 `O(1)`、容量拡張時 `O(n)` | 永続 Queue の構築 `O(n)` |

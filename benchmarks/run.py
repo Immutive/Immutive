@@ -122,9 +122,10 @@ def retained(profile):
     destination.mkdir(parents=True, exist_ok=True)
     results = []
     # Fresh process per implementation/store/root policy; five samples per case.
-    stores = ("Ordered",) if profile == "ordered" else ("PersistentHash", "Hash", "Frozen")
+    stores = ("Ordered", "SortedArray") if profile == "ordered" else ("PersistentHash", "Hash", "Frozen")
     for storage in stores:
-        for implementation in ("Standard", "Value"):
+        implementations = ("Value",) if storage == "SortedArray" else ("Standard", "Value")
+        for implementation in implementations:
             for keep in ("latest", "all"):
                 command = [DOTNET, assembly(QUICK), "--retained", "--storage", storage,
                            "--implementation", implementation, "--keep", keep,
@@ -133,7 +134,9 @@ def retained(profile):
                 print(f"Retained snapshots: {storage}/{implementation}/{keep}", flush=True)
                 with path.open("w", encoding="utf-8") as output:
                     subprocess.run([str(x) for x in command], cwd=ROOT, text=True, stdout=output, check=True)
-                results.append(json.loads(path.read_text(encoding="utf-8")))
+                result = json.loads(path.read_text(encoding="utf-8"))
+                print("Median retained bytes:", result["medianLiveManagedBytesDelta"], flush=True)
+                results.append(result)
     (destination / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 

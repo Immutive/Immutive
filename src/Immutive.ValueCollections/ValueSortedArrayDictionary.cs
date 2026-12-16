@@ -19,6 +19,26 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueSortedDicti
     public IComparer<TKey> OrderingComparer => items.Comparer;
     private ValueSortedArrayDictionary(SortedList<TKey, TValue> owned, IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue> valueComparer)
     { items = owned; KeyComparer = keyComparer; ValueComparer = valueComparer; }
+    // Tree traversal is already ordered. Distinct positions can still contain
+    // equal keys when ordering and equality disagree, so validate both policies.
+    internal static ValueSortedArrayDictionary<TKey, TValue> Snapshot(
+        ImmutableSortedDictionary<TKey, TValue>.Builder items, IEqualityComparer<TKey> keyComparer)
+    {
+        var result = new SortedList<TKey, TValue>(items.Count, items.KeyComparer);
+#if NET10_0_OR_GREATER
+        var seen = new HashSet<TKey>(items.Count, keyComparer);
+#else
+        var seen = new HashSet<TKey>(keyComparer);
+#endif
+        foreach (var pair in items)
+        {
+            if (!seen.Add(pair.Key))
+                throw new ArgumentException("Equal keys must compare as zero.", nameof(items));
+            result.Add(pair.Key, pair.Value);
+        }
+        return new(result, keyComparer, items.ValueComparer);
+    }
+
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     public ValueSortedArrayDictionary(IEnumerable<KeyValuePair<TKey, TValue>> items) : this(items, Sorting<TKey>.Default) { }
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
