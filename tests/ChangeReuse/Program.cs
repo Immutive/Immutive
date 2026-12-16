@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Immutive.StructuralView;
 
 CheckPartialEnumeration();
+CheckSingleChange();
 CheckFailure();
 CheckPaths();
 CheckLifetime();
@@ -49,6 +50,26 @@ static void CheckPartialEnumeration()
     int index = 0;
     do Check(ReferenceEquals(cursor.Current, all[index++])); while (cursor.MoveNext());
     Check(index == all.Length && reads == 2 * index);
+}
+
+static void CheckSingleChange()
+{
+    var schema = Orders(line => line.UnitPrice);
+    var original = new Order("order", [new("a", 1)]);
+    var edited = original with { Lines = [new("a", 2)] };
+    var comparison = schema.Compare(original, edited);
+    using var interrupted = comparison.Changes.GetEnumerator();
+    Check(interrupted.MoveNext());
+    var first = interrupted.Current;
+    Check(first is { Before.Value: 1m, After.Value: 2m });
+    var same = schema.Compare(original, original with { });
+    Parallel.For(0, 16, _ =>
+    {
+        Check(ReferenceEquals(first, comparison.Changes.Single()) && comparison.HasChanges);
+        Check(!same.Changes.Any() && !same.HasChanges);
+    });
+    Check(!interrupted.MoveNext());
+    Check(ReferenceEquals(first, comparison.Changes.Single()));
 }
 
 static void CheckFailure()

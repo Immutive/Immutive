@@ -406,16 +406,32 @@ public sealed partial class StructureComparison
         var comparison = inner;
         return new(() => comparison.After, selectedValues?.Invoke(false), presentation);
     }
-    private ChangeCache CreateChanges() => new(inner);
+    private ChangeCache CreateChanges()
+    {
+        // 作成だけでは入力を読まないため、初回の競合時も公開した一つだけを共有できる。
+        var candidate = new ChangeCache(inner);
+        return Interlocked.CompareExchange(ref changes, candidate, null) ?? candidate;
+    }
 
     private sealed class ChangeCache(E.Comparison owner) : IEnumerable<StructureChange>
     {
-        private readonly List<StructureChange> entries = [];
         private E.Comparison? pending = owner;
-        internal bool? CompletedHasChanges => Volatile.Read(ref pending) is null ? entries.Count != 0 : null;
+        private StructureChange? first;
+        private List<StructureChange>? entries;
+        internal bool? CompletedHasChanges => Volatile.Read(ref pending) is null ? first is not null : null;
 
-        public IEnumerator<StructureChange> GetEnumerator() => Volatile.Read(ref pending) is { } source
-            ? Enumerate(source) : entries.GetEnumerator();
+        public IEnumerator<StructureChange> GetEnumerator()
+        {
+            if (Volatile.Read(ref pending) is { } source) return Enumerate(source);
+            if (entries is not null) return entries.GetEnumerator();
+            return first is null ? Enumerable.Empty<StructureChange>().GetEnumerator() : Single(first);
+        }
+
+        private static IEnumerator<StructureChange> Single(StructureChange entry)
+        {
+            yield return entry;
+        }
+
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
         private IEnumerator<StructureChange> Enumerate(E.Comparison source)
@@ -426,11 +442,19 @@ public sealed partial class StructureComparison
             foreach (var change in source.StreamChanges())
             {
                 StructureChange entry;
-                lock (entries)
+                // 最初の差分だけで止めた場合や差分が 1 件なら、一覧の領域は不要。
+                // 内部の比較を同期に使い、リストは 2 件目で初めて作る。
+                lock (source)
                 {
-                    if (index == entries.Count) entries.Add(new(change, source));
-                    entry = entries[index++];
+                    if (index == 0) entry = first ??= new(change, source);
+                    else
+                    {
+                        entries ??= new(4) { first! };
+                        if (index == entries.Count) entries.Add(new(change, source));
+                        entry = entries[index];
+                    }
                 }
+                index++;
                 yield return entry;
             }
             // 最後まで列挙できた場合だけ、以後の読み取りからロックを省く。
@@ -445,7 +469,7 @@ public sealed partial class StructureComparison
     public bool HasChanges => Volatile.Read(ref changes)?.CompletedHasChanges ?? inner.HasChanges;
     /// <summary>差分を遅延列挙し、取得済みの変更を再利用します。</summary>
     public IEnumerable<StructureChange> Changes => Volatile.Read(ref changes)
-        ?? LazyInitializer.EnsureInitialized(ref changes, CreateChanges);
+        ?? CreateChanges();
     /// <summary>取得済みの比較結果を Markdown として返します。改行は LF です。</summary>
     public string RenderMarkdown(StructureStyle? style = null)
     {
