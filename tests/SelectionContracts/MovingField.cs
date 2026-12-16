@@ -13,12 +13,14 @@ internal static class MovingField
             b.Scalar("Fee", x => x.Fee, contract: fee));
         var first = StructureSchema.Define<Order>("orders", b =>
             b.Group("Delivery", x => x.Delivery, charges));
+        var freshCharges = StructureSchema.Define<Charges>("charges", b =>
+            b.Scalar("Fee", x => x.Fee, contract: new("JPY", meaningId: "delivery-fee")));
         var second = StructureSchema.Define<Order>("orders", b =>
-            b.Group("Estimate", x => x.Estimate, charges));
+            b.Group("Estimate", x => x.Estimate, freshCharges));
         var ambiguous = StructureSchema.Define<Order>("orders", b =>
         {
             b.Group("Delivery", x => x.Delivery, charges);
-            b.Group("Estimate", x => x.Estimate, charges);
+            b.Group("Estimate", x => x.Estimate, freshCharges);
         });
 
         var field = first.GetField<decimal>("Delivery", "Fee");

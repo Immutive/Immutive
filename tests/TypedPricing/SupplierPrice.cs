@@ -42,10 +42,20 @@ internal static class SupplierPrice
             audit.Compare(input, revised).Changes.Single().Path[0].MemberId != nameof(Quote.Purchase))
             throw new InvalidOperationException("仕入価格だけを完全一致で比較できません。");
 
+        foreach (var sign in new[] { 1, -1 })
+        {
+            var half = input with { Sale = new(Status.Received, sign * 100.005m, "") };
+            var rounded = half with { Sale = new(Status.Received, sign * 100.01m, "") };
+            if (summary.Compare(half, rounded).HasChanges)
+                throw new InvalidOperationException("端数が半分の金額をゼロから遠い側に丸めていません。");
+        }
+
         var selected = audit.Select(purchase);
         var pending = input with { Purchase = new(Status.Pending, 0m, "PENDING") };
         var failed = input with { Purchase = new(Status.Invalid, 0m, "IMPORT") };
         var text = input with { Purchase = new(Status.Note, 0m, "100.00") };
+        if (summary.Compare(input, text).Changes.Single().Kind != StructureChangeKind.Modified)
+            throw new InvalidOperationException("通常画面で数値と代替文字を区別できません。");
         if (!purchase.Info.IsNumeric || purchase.Info.BasicType != typeof(decimal)
             || selected.Read(pending).Values.Single().Value is not Price.Unavailable { Code: "PENDING" }
             || selected.Read(failed).Values.Single().Value is not Price.Error { Code: "IMPORT" })

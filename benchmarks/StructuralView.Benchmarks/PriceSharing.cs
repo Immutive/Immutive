@@ -111,6 +111,11 @@ internal static class PriceSharing
             if (plan.Single.Read(before[0]).Values.Select(v => v.Value).ToArray() is not [100m, 200m, 20m])
                 throw new InvalidOperationException($"{plan.Name} の単価・金額・税額が一致しません。");
             CheckChanges(plan.Name, plan.One.Compare(before, sparse), [0]);
+            // 先頭の要素とキー 0 を取り違えても同じ結果になる計測用データを補う。
+            var reversed = before.Reverse().ToArray();
+            var last = reversed.Select(i => i.Id == 0 ? i with { UnitPrice = 110m }
+                : i with { UnitPrice = 50m, Quantity = 3 }).ToArray();
+            CheckChanges(plan.Name, plan.One.Compare(reversed, last), [0]);
             CheckChanges(plan.Name, plan.All.Compare(before, sparse), Enumerable.Range(0, 8).Select(i => i * 64));
             CheckChanges(plan.Name, plan.All.Compare(before, all), Enumerable.Range(0, Size));
         }
