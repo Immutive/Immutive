@@ -25,7 +25,7 @@ dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
 
 VC001の重大度はWarningです。利用側でエラーにする場合は.editorconfigに `dotnet_diagnostic.VC001.severity = error` を指定できます。Analyzerは静的に識別できる値コレクションの組み込み参照比較を検出します。dynamicの実行時の値は解析しません。
 
-VC002はライブラリの値コレクション型に対する不変更新の戻り値を直接破棄した場合の情報診断です。戻り値を保持する（`values = values.Add(item)`）か、意図的な破棄を明示（`_ = values.Add(item)`）します。Builderの更新、標準不変インターフェース型からの呼び出し、拡張メソッド、条件付きアクセス、ref/out引数のあるメソッド、外部メソッドはこの診断の対象外です。必要に応じて.editorconfigに `dotnet_diagnostic.VC002.severity = warning` または `error` を指定できます。Analyzerは所有権の独占や要素の深い不変性を証明しません。
+VC002はライブラリの値コレクション型とライブラリ自身の更新用拡張メソッドに対する不変更新の戻り値を破棄した場合（直接の条件付き呼び出しを含む）の情報診断です。戻り値を保持する（`values = values.Add(item)`）か、意図的な破棄を明示（`_ = values.Add(item)`）します。Builderの更新、標準不変インターフェース型からの呼び出し、ref/out引数のあるメソッド、外部メソッド・外部拡張メソッドはこの診断の対象外です。必要に応じて.editorconfigに `dotnet_diagnostic.VC002.severity = warning` または `error` を指定できます。Analyzerは所有権の独占や要素の深い不変性を証明しません。
 
 ## 同梱スキル
 

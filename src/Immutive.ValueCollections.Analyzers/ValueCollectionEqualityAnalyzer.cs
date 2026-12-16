@@ -52,21 +52,35 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        // Only direct, discarded instance updates declared by the runtime package.
-        // Assignments, explicit discards, builders, user methods and extension methods are excluded.
-        if (invocation.Parent is not IExpressionStatementOperation ||
-            method.IsStatic || method.ReducedFrom is not null ||
-            !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, marker.ContainingAssembly) ||
-            !IsCollectionType(method.ContainingType, marker) ||
+        var declaration = method.ReducedFrom ?? method;
+        // A direct conditional call is discarded only when the invocation is the
+        // conditional's result, not when it supplies the receiver for another call.
+        if (invocation.Parent is not IExpressionStatementOperation &&
+            !(invocation.Parent is IConditionalAccessOperation conditional &&
+              ReferenceEquals(conditional.WhenNotNull, invocation) &&
+              conditional.Parent is IExpressionStatementOperation))
+            return;
+        if (!SymbolEqualityComparer.Default.Equals(declaration.ContainingAssembly, marker.ContainingAssembly) ||
             !IsCollectionType(method.ReturnType, marker))
             return;
-        foreach (var parameter in method.Parameters)
+        // Include the library's own pure-update extension contracts, not arbitrary
+        // extension methods or factory/ownership-transfer methods.
+        if (declaration.IsExtensionMethod)
+        {
+            if (declaration.Parameters.Length == 0 ||
+                !IsCollectionType(declaration.Parameters[0].Type, marker))
+                return;
+        }
+        else if (declaration.IsStatic || !IsCollectionType(declaration.ContainingType, marker))
+            return;
+        foreach (var parameter in declaration.Parameters)
             if (parameter.RefKind != RefKind.None) return;
         if (method.Name is not ("Add" or "AddRange" or "Insert" or "InsertRange" or
             "Remove" or "RemoveAll" or "RemoveRange" or "RemoveAt" or "SetItem" or
             "SetItems" or "Replace" or "Clear" or "Union" or "Intersect" or "Except" or
             "SymmetricExcept" or "Push" or "Pop" or "Enqueue" or "Dequeue" or
-            "AddFirst" or "AddLast" or "RemoveFirst" or "RemoveLast" or "RemoveKey"))
+            "AddFirst" or "AddLast" or "RemoveFirst" or "RemoveLast" or "RemoveKey" or
+            "PushRange" or "EnqueueRange" or "Update"))
             return;
         context.ReportDiagnostic(Diagnostic.Create(IgnoredUpdateRule, invocation.Syntax.GetLocation(), method.Name));
     }

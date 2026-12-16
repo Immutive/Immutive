@@ -388,6 +388,27 @@ public sealed class EqualityAnalyzerTests
     [InlineData("ValueDeque<int> a", "a.AddFirst(1)")]
     [InlineData("ValueMultiMap<string,int> a", "a.Add(\"key\", 1)")]
     [InlineData("ValuePriorityQueue<int,int> a", "a.Enqueue(1, 2)")]
+    [InlineData("IValueList<int> a", "a.AddRange(new[] { 1 })")]
+    [InlineData("IValueList<int> a", "a.Insert(0, 1)")]
+    [InlineData("IValueList<int> a", "a.InsertRange(0, new[] { 1 })")]
+    [InlineData("IValueList<int> a", "a.Remove(1)")]
+    [InlineData("IValueList<int> a", "a.RemoveAll(x => x == 1)")]
+    [InlineData("IValueList<int> a", "a.RemoveRange(0, 1)")]
+    [InlineData("IValueList<int> a", "a.Replace(1, 2, null)")]
+    [InlineData("IValueSet<int> a", "a.Intersect(new[] { 1 })")]
+    [InlineData("IValueSet<int> a", "a.Except(new[] { 1 })")]
+    [InlineData("IValueSet<int> a", "a.SymmetricExcept(new[] { 1 })")]
+    [InlineData("IValueDictionary<string,int> a", "a.SetItems(new[] { new KeyValuePair<string,int>(\"key\", 1) })")]
+    [InlineData("IValueDictionary<string,int> a", "a.Update(\"key\", x => x + 1)")]
+    [InlineData("IValueStack<int> a", "a.Pop()")]
+    [InlineData("IValueStack<int> a", "a.PushRange(new[] { 1 })")]
+    [InlineData("IValueQueue<int> a", "a.Dequeue()")]
+    [InlineData("IValueQueue<int> a", "a.EnqueueRange(new[] { 1 })")]
+    [InlineData("ValueDeque<int> a", "a.AddLast(1)")]
+    [InlineData("ValueDeque<int> a", "a.RemoveFirst()")]
+    [InlineData("ValueDeque<int> a", "a.RemoveLast()")]
+    [InlineData("ValueMultiMap<string,int> a", "a.RemoveKey(\"key\")")]
+    [InlineData("IValueList<int> a", "ValueCollectionExtensions.Remove(a, 1)")]
     public async Task Discarded_immutable_updates_are_reported_as_information(string argument, string expression)
     {
         var diagnostic = Assert.Single(await Analyze($"static class C {{ static void M({argument}) {{ {expression}; }} }}"));
@@ -408,6 +429,21 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static void M(System.Collections.Immutable.IImmutableList<int> a) { a.Add(1); }")]
     public async Task Used_updates_and_non_update_calls_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
+
+    [Fact]
+    public async Task Discarded_conditional_update_is_reported_only_for_result()
+    {
+        var diagnostic = Assert.Single(await Analyze("static class C { static void M(IValueList<int>? a) { a?.Add(1); } }"));
+        Assert.Equal("VC002", diagnostic.Id);
+        Assert.Empty(await Analyze("static class C { static void M(IValueList<int>? a) { _ = a?.Add(1); a?.Add(1).Contains(1); } }"));
+    }
+
+    [Fact]
+    public async Task Out_value_and_user_extensions_are_not_reported()
+    {
+        Assert.Empty(await Analyze("static class C { static void M(IValueDictionary<int,int> a) { a.GetOrAdd(1, x => x, out var v); Console.WriteLine(v); } }"));
+        Assert.Empty(await Analyze("static class Extensions { internal static IValueList<int> Add(this IValueList<int> a, string b) => a; } static class C { static void M(IValueList<int> a) { a.Add(\"x\"); } }"));
+    }
 
     [Fact]
     public async Task Unrelated_named_method_is_not_reported()

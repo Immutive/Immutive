@@ -1,4 +1,4 @@
-"""公開版または検証済み候補の実パッケージでLinux x64のtrim/AOTを試験する。"""
+"""公開版または検証済み候補の実パッケージでLinux/Windows x64のtrim/AOTを試験する。"""
 
 from pathlib import Path
 import argparse
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Immutive.ValueCollections"
 VERSION = "1.0.0"
 SHA256 = "345d801cd019ea0f0f3cfb39027eeb8f89fc8e66adac62e1281032a54bcf62e7"
-RID = "linux-x64"
+RIDS = ("linux-x64", "win-x64")
 
 
 def run(*args, cwd):
@@ -38,12 +38,13 @@ def package_identity(feed: Path, report: Path | None = None, commit: str | None 
     return version
 
 
-def verify(feed: Path, report: Path | None = None):
+def verify(feed: Path, report: Path | None = None, rid: str = "linux-x64"):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip() if report else None
     version = package_identity(feed, report, commit)
     for mode in ("trim", "aot"):
         with tempfile.TemporaryDirectory(prefix=f"immutive-{mode}-") as temporary:
             work = Path(temporary)
+            (work / "global.json").write_bytes((ROOT / "global.json").read_bytes())
             config = ET.Element("configuration")
             sources = ET.SubElement(config, "packageSources")
             ET.SubElement(sources, "clear")
@@ -62,7 +63,7 @@ def verify(feed: Path, report: Path | None = None):
                 '<TreatWarningsAsErrors>true</TreatWarningsAsErrors>'
                 '<ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>'
                 '<TrimmerSingleWarn>false</TrimmerSingleWarn>'
-                f'<RuntimeIdentifier>{RID}</RuntimeIdentifier><SelfContained>true</SelfContained>'
+                f'<RuntimeIdentifier>{rid}</RuntimeIdentifier><SelfContained>true</SelfContained>'
                 f'{prop}</PropertyGroup><ItemGroup>'
                 f'<PackageReference Include="{PACKAGE}" Version="[{version}]" />'
                 '</ItemGroup></Project>', encoding="utf-8")
@@ -87,19 +88,46 @@ if (updated.Peek() != ("first", 1) || updated.Dequeue().Peek() != ("second", 1)
     || queue.Count != 2 || updated.Count != 3)
     throw new InvalidOperationException("PriorityQueue contract failed.");
 Console.WriteLine("Specialized collection contracts passed.");
+var policy = StringComparer.OrdinalIgnoreCase;
+IValueSet<string> persistentSet = new ValueSet<string>(["A", "b"], policy);
+IValueSet<string> frozenSet = new ValueFrozenSet<string>(["B", "a"], policy);
+IValueSet<string> sortedSet = new ValueSortedSet<string>(["b", "A"], policy, policy);
+IValueSet<string> hashSet = new ValueHashSet<string>(["a", "B"], policy);
+if (!persistentSet.Equals(frozenSet) || !sortedSet.Equals(hashSet)
+    || persistentSet.GetHashCode() != frozenSet.GetHashCode()
+    || !frozenSet.Add("C").Contains("c") || frozenSet.Count != 2)
+    throw new InvalidOperationException("Set storage contract failed.");
+KeyValuePair<string, int>[] pairs = [new("B", 2), new("A", 1)];
+IValueDictionary<string, int> persistentMap = new ValueDictionary<string, int>(pairs, policy);
+IValueDictionary<string, int> frozenMap = new ValueFrozenDictionary<string, int>(pairs, policy);
+IValueDictionary<string, int> treeMap = new ValueSortedDictionary<string, int>(pairs, policy, policy);
+var orderedMap = new ValueOrderedDictionary<string, int>(pairs, policy);
+if (!persistentMap.Equals(frozenMap) || !treeMap.Equals(persistentMap)
+    || persistentMap.GetHashCode() != frozenMap.GetHashCode()
+    || frozenMap.SetItem("a", 3)["A"] != 3 || frozenMap["A"] != 1
+    || !orderedMap.Keys.SequenceEqual(["B", "A"]))
+    throw new InvalidOperationException("Dictionary storage contract failed.");
+var stack = new ValueStack<int>([1, 2]);
+var fifo = new ValueQueue<int>([1, 2]);
+if (stack.Push(3).Peek() != 3 || stack.Count != 2 ||
+    fifo.Enqueue(3).Dequeue().Peek() != 2 || fifo.Count != 2)
+    throw new InvalidOperationException("Stack/queue contract failed.");
+Console.WriteLine("All storage family representatives passed.");
 """, encoding="utf-8")
             (work / "Recipes.cs").write_bytes((ROOT / "examples/Recipes/Recipes.cs").read_bytes())
             run("dotnet", "restore", str(project), "--configfile", str(work / "nuget.config"),
                 "--packages", str(work / "packages"), cwd=work)
             run("dotnet", "publish", str(project), "-c", "Release", "--no-restore",
                 "-o", str(work / "published"), cwd=work)
-            run(str(work / "published/Consumer"), cwd=work)
-            print(f"{mode}: {version} / {RID} のpublishと実行に成功", flush=True)
+            executable = "Consumer.exe" if rid == "win-x64" else "Consumer"
+            run(str(work / "published" / executable), cwd=work)
+            print(f"{mode}: {version} / {rid} のpublishと実行に成功", flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("feed", type=Path)
     parser.add_argument("--candidate-report", type=Path)
+    parser.add_argument("--rid", choices=RIDS, default="linux-x64")
     args = parser.parse_args()
-    verify(args.feed.resolve(), args.candidate_report)
+    verify(args.feed.resolve(), args.candidate_report, args.rid)

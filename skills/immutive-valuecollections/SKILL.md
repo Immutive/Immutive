@@ -39,7 +39,7 @@ For floating-point NaN data on .NET Framework, choose `FloatingPointComparers.Do
 
 ## Construct and update
 
-Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot. VC002 reports directly discarded update calls as information; use an explicit discard only when intentional. It does not analyze every call form.
+Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot. VC002 reports discarded library update calls (including its own update extensions and direct conditional calls) as information; use an explicit discard only when intentional. It does not analyze every call form.
 
 Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent updates need a sorted return type. Base value and standard immutable interfaces preserve the sorted result at runtime. Use `IValueList` for positional edits; no `IValueSortedList` is provided. For the key/value behavior of .NET `SortedList<TKey,TValue>`, choose `IValueSortedDictionary` with `ValueSortedArrayDictionary`.
 

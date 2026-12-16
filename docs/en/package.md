@@ -25,7 +25,7 @@ The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTIC
 
 VC001 is a warning. Projects that require this diagnostic as an error can set `dotnet_diagnostic.VC001.severity = error` in their .editorconfig. The analyzer detects built-in reference equality on statically identifiable value collections; it does not analyze dynamic runtime values.
 
-VC002 is an informational diagnostic for directly discarded immutable update calls on library collection types. Retain the returned snapshot (`values = values.Add(item)`), or use an explicit discard (`_ = values.Add(item)`) when intentional. Builder mutations, calls via standard immutable interface types, extensions, conditional access, ref/out methods, and external methods are not analyzed by this rule. Set `dotnet_diagnostic.VC002.severity = warning` or `error` in .editorconfig if desired. The analyzer does not prove exclusive ownership or deep immutability.
+VC002 is an informational diagnostic for discarded immutable update calls on library collection types and library-owned update extensions (including direct conditional calls). Retain the returned snapshot (`values = values.Add(item)`), or use an explicit discard (`_ = values.Add(item)`) when intentional. Builder mutations, calls via standard immutable interface types, ref/out methods and external methods/extensions are not analyzed by this rule. Set `dotnet_diagnostic.VC002.severity = warning` or `error` in .editorconfig if desired. The analyzer does not prove exclusive ownership or deep immutability.
 
 ## Bundled skill
 
