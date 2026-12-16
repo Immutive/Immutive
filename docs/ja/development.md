@@ -40,7 +40,7 @@ Gitのオブジェクト形式はSHA-1とSHA-256に対応します。SHA-256で�
 
 WindowsでFrameworkの検証を再実行する場合は、`global.json`のSDK、SDK `8.0.100`、.NET Framework 4.8以降をインストールします。同じコミットのチェックアウトの`artifacts`へ検証済みパッケージを配置し、`py -3 eng/validate.py --legacy`を実行してください。製品を再ビルドせずに独立した利用プロジェクトを復元し、`artifacts/legacy-verification.json`とFrameworkのテスト結果を出力します。
 
-公開済みパッケージとの比較は暗黙に実行しません。比較対象のリリース版を明示する場合は、次のように指定します。
+CIでは `1.0.0-rc.1` を検証する際に、GitHub Releasesで公開した `0.1.0-alpha.1` のチェックサムを確認し、APIを比較します。ローカル検証では比較対象を自動選択しません。比較対象のリリース版を明示する場合は、次のように指定します。
 
 ```bash
 python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nupkg
