@@ -42,7 +42,8 @@ using Models;
 
 Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 var schema = Order.StructureSchema;
-var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
+var saved = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice).SaveSelection();
+var selected = schema.RestoreSelection(saved);
 var before = new Order([new(7, 100m), new(8, 25m)]);
 var after = new Order([new(8, 40m), new(7, 50m)]);
 var comparison = selected.CompareTrees(selected.Read(before), selected.Read(after));
@@ -81,5 +82,7 @@ Lines / 7 / UnitPrice  100 → 50  Modified
 ```
 
 ## 保存した選択を移行する
+
+`SaveSelection()` が返す文字列をそのまま保管し、次回は実行可能な定義に `RestoreSelection(saved)` を呼ぶ。ID だけを独自にシリアライズすると、項目の配置や照合規則が欠ける。変更がないときでも、取得した値は `comparison.After.Values` から読める。
 
 [移行の実行例](../../docs/package-usage.md#保存した選択から同じ明細を開く)で定義の比較と選択の復元を分ける。形式 1 の `ByKey` や `All` は照合規則を確認してから選び直す。[復元条件](../../docs/upgrade-0.2.md)と[変更時の確認項目](../../docs/restart.md)を参照する。

@@ -46,3 +46,18 @@ class QualityChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ConsoleCoverageTests(unittest.TestCase):
+    def test_line_and_branch_thresholds_are_independent(self):
+        from console_coverage import check_rates
+
+        def document(runtime, generator):
+            return StringIO(f'<coverage><packages>'
+                            f'<package name="Immutive.StructuralView" line-rate="{runtime}" branch-rate="0.8"/>'
+                            f'<package name="Immutive.StructuralView.Generator" line-rate="0.95" branch-rate="{generator}"/>'
+                            '</packages></coverage>')
+
+        check_rates(document("0.90", "0.85"))
+        for runtime, generator in [("0.89", "0.85"), ("0.90", "0.84")]:
+            with self.assertRaises(ValueError):
+                check_rates(document(runtime, generator))

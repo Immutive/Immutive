@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,6 +49,28 @@ jobs:
           echo "96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae  $RUNNER_TEMP/$file" | sha256sum --check
           dotnet pack src/StructuralView -c Release --no-build -warnaserror -o "$RUNNER_TEMP/feed"
           python eng/compat.py "$RUNNER_TEMP"/feed/*.nupkg --baseline "$RUNNER_TEMP/$file"
+      - name: Compare the packaged binaries, XML documentation, manifest and README across two worktrees
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        shell: bash
+        run: python eng/check_rebuild.py "$RUNNER_TEMP"/feed/*.nupkg
+      - name: Check first-use examples and compare package versions
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python eng/first-use/score.py "$RUNNER_TEMP"/feed/*.nupkg
+          options=(--quick)
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then options=(--external); fi
+          python eng/paired/run.py "$RUNNER_TEMP/Immutive.StructuralView.0.2.0.nupkg" "$RUNNER_TEMP"/feed/*.nupkg "${options[@]}"
+      - name: Keep checked examples and paired measurements
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage
+          path: |
+            artifacts/guides
+            artifacts/paired
+          if-no-files-found: error
       - name: Run Native AOT with project and package references
         if: matrix.suite == 'native-aot'
         run: python eng/verify.py --aot
@@ -74,3 +97,59 @@ jobs:
             echo '```'
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save performance samples
+        if: always() && matrix.suite == 'performance'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance
+          path: ${{ runner.temp }}/performance.tsv
+
+  quality:
+    name: ${{ matrix.check }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, check: coverage }
+          - { os: windows-latest, check: coverage }
+          - { os: ubuntu-latest, check: formal }
+          - { os: ubuntu-latest, check: console }
+          - { os: ubuntu-latest, check: mutation }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Set up the runtime used by the proof tool
+        if: matrix.check == 'formal'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Collect console coverage
+        if: matrix.check == 'console'
+        run: python eng/qa/console_coverage.py
+      - name: Run checks
+        if: matrix.check != 'console'
+        run: python eng/qa/check.py ${{ matrix.check }}
+      - name: Summarize the run
+        if: always()
+        shell: bash
+        run: |
+          for report in artifacts/qa/${{ matrix.check }}/*/summary.md; do
+            if test -f "$report"; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - name: Keep proof, test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.check }}-${{ matrix.os }}
+          path: artifacts/qa/${{ matrix.check }}
+          if-no-files-found: error

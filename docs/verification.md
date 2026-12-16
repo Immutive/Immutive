@@ -13,7 +13,7 @@
 | 検査 | .NET 10 | .NET 11 |
 |---|---|---|
 | 通常のテスト用コンソール | 14 本 | 14 本 |
-| ガイドの全文を別アプリで検査 | 7 本 | 7 本 |
+| ガイドの全文を別アプリで検査 | 8 本 | 8 本 |
 | パッケージの公開型を照合するアプリ | 1 本 | 1 本 |
 | 別アセンブリの翻訳を使うアプリ | 1 本 | 1 本 |
 | パッケージを使う注文・ツリー・合成例 | 3 本 | 3 本 |
@@ -23,9 +23,11 @@
 
 [文書の検査](../eng/verify_docs.py)では、Markdown の相対リンクと見出しへのリンクを確認し、README から `docs` の各 Markdown にたどり着けるか調べます。コードブロック内の例示と外部 URL は検査から除きます。
 
-さらに、[型別の規則と独自状態](type-rules.md)、[一括計算](bulk-pricing.md)、[固定 ID](stable-ids.md)、[選択の保存部品](selection-parts.md)、[生成コード](generated-shapes.md)、[表示と翻訳](display-defaults.md) の `Program.cs` をガイドから取り出し、作成したパッケージだけを参照する別々のプロジェクトで実行して出力を照合します。
+さらに、[型別の規則と独自状態](type-rules.md)、[一括計算](bulk-pricing.md)、[固定 ID](stable-ids.md)、[選択の保存部品](selection-parts.md)、[生成コード](generated-shapes.md)、[商品コードの条件](filters.md)、[表示と翻訳](display-defaults.md) の `Program.cs` をガイドから取り出し、作成したパッケージだけを参照する別々のプロジェクトで実行して出力を照合します。
 
 [配送モデル](../eng/package-resources/ShippingModels/Shipping.cs)と翻訳を含む DLL を、[注文アプリ](../eng/package-resources/ResourceClient/Program.cs)から参照します。モデル側のアセンブリにだけ翻訳の既定値があります。日本語ファイルには個口数と通常配送の訳があります。配送方法の見出しと速達の訳は不足として検出し、表示するときは既定言語を使います。生成と Reflection の両方で、日本語から英語に切り替え、日本語に戻した結果を調べます。
+
+[順序と表示の形式検証、カバレッジ、変異テスト](quality.md)と[追加の品質検査](assurance.md)はそれぞれ検査する範囲と手順を記載しています。
 
 ## 通常の検証
 
@@ -71,7 +73,7 @@ Linux x64 では C/C++ リンカーと zlib 開発用パッケージを用意し
 python3 eng/verify.py --aot
 ```
 
-生成コードと実行時に明示した定義を使うアプリ、ローカルパッケージだけを参照する注文例を .NET 10 と 11 の両方でそれぞれネイティブ実行します。[在庫の例](../examples/OrderReview/Stock.cs)では、生成と手書きの間で選択を保存・復元し、販売価格と出荷対象の表記の 2 件だけが変更になることを検証します。Reflection を利用する経路は動的コード生成とメンバー情報を必要とするため、通常の .NET の [OrderTree](../examples/OrderTree/Program.cs) で同じ結果を確認します。
+生成コードと実行時に明示した定義を使うアプリ、ローカルパッケージだけを参照する注文例と別の DLL の翻訳を使うアプリを .NET 10 と 11 の両方でそれぞれネイティブ実行します。[在庫の例](../examples/OrderReview/Stock.cs)では、生成と手書きの間で選択を保存・復元し、販売価格と出荷対象の表記の 2 件だけが変更になることを検証します。Reflection を利用する経路は動的コード生成とメンバー情報を必要とするため、通常の .NET の [OrderTree](../examples/OrderTree/Program.cs) で同じ結果を確認します。
 
 ## GitHub Release に添付するパッケージ
 

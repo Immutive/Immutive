@@ -34,6 +34,10 @@ if (args.Length == 2)
 var before = new Order([new(7, 100m), new(8, 25m)]);
 var after = new Order([new(8, 40m), new(7, 50m)]);
 var result = selected.Compare(before, after);
+var value = result.After.Values.Single();
+if (value.Status != StructureValueStatus.Present || value.Value is not 50m ||
+    schema.RestoreSelection(selected.SaveSelection()).Read(before).Values.Single().Value is not 100m)
+    throw new InvalidOperationException("復元した明細の単価を確認してください。");
 var change = result.Changes.Single();
 if (change.Kind != StructureChangeKind.Modified || change.Path[1].Key is not 7 ||
     change.Before?.Value is not 100m || change.After?.Value is not 50m)
@@ -57,6 +61,8 @@ dotnet run --project OrderGuide -c Release --no-restore
 ```
 
 [図の左側](order-view.svg)の `Select` までは注文データを使いません。右側の `Compare` で得た一つの比較結果を `ForDisplay` で書式化します。`RenderMarkdown` と `RenderHtml` は画面に表示した名前と金額を再利用します。入力は結果を使い終えるまで変更しないでください。
+
+`selected.SaveSelection()` が返す文字列を保管し、同じ定義に `schema.RestoreSelection(saved)` で復元します。変更がないときも、結果の `After.Values` から単価を読めます。明細自体が見つからない場合は `StructureValueStatus.Missing`、型を `decimal?` にして単価が未入力の場合は `Present` で値が null になります。[変更のない注文や欠損を含む実行例](../eng/first-use/Reference.cs)
 
 ## 出力を確認する
 

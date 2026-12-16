@@ -1,4 +1,5 @@
 """利用ガイドの Program.cs 全文をそれぞれ別のアプリとして実行する。"""
+from html import escape
 from pathlib import Path
 import shutil
 import subprocess
@@ -86,8 +87,33 @@ foreach (var type in typeof(StructurePath).Assembly.GetExportedTypes())
             raise RuntimeError(f"{target} の実行時の版が違います。{runtime}")
         check_types(source, cases, types)
         print(f"{target} 実行時 {runtime}、公開型 {len(types)} 件と利用場面を照合しました。", flush=True)
+        cards = []
         for folder, expected in projects:
             result = execute(folder)
             if result.rstrip() != expected.rstrip():
                 raise RuntimeError(f"{target} {folder} の出力が一致しません。{result!r}")
+            program = (root / folder / "Program.cs").read_text(encoding="utf-8")
+            cards.append(f'<section><h2>{escape(folder.name)}</h2><div><pre><code>{escape(program)}</code></pre>'
+                         f'<pre><samp>{escape(result)}</samp></pre></div></section>')
+        write_examples(source, version, runtime, cards)
         print(f"{target} 利用ガイドの実行例 {len(projects)} 件を確認しました。", flush=True)
+
+
+def write_examples(source, version, runtime, cards):
+    # 実行し照合したプログラムと標準出力だけをエスケープして並べる。
+    directory = source / "artifacts/guides"
+    directory.mkdir(exist_ok=True, parents=True)
+    page = f"""<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>検証済みの実行例</title>
+<style>
+body{{font:16px/1.65 system-ui,sans-serif;color:#132e38;max-width:96rem;margin:3vw auto;padding:0 3vw}}
+h1,h2{{line-height:1.25}}h2{{border-top:1px solid #96adb5;padding-top:1em}}
+div{{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem}}
+pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f4f7;padding:1rem;margin:0}}
+pre+pre{{background:#e6f6ec}}@media(max-width:55rem){{div{{grid-template-columns:1fr}}}}
+</style></head><body><main><h1>検証済みの実行例</h1>
+<p>Immutive.StructuralView {escape(version)} ／ .NET {escape(runtime)} ／ {len(cards)} 本</p>
+<p>各例の Program.cs と実行結果を順に示します。緑の背景は標準出力です。</p>
+{''.join(cards)}</main></body></html>"""
+    (directory / f"{runtime}.html").write_text(page, encoding="utf-8")

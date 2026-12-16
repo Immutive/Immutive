@@ -79,6 +79,8 @@ def summarize(files, out, elapsed):
                 tested.add(name)
             if name == "ProjectionEngine.cs" and operator.endswith("to ExclusiveOrAssignmentExpression mutation"):
                 controls["second inversion"] = status
+            if name == "InspectionComparison.cs" and operator == "Boolean mutation" and replacement == "true":
+                controls[("boundary", line)] = status
             if name == "StructureTree.cs" and operator == "Statement mutation" and replacement == ";":
                 controls[line] = status
             if status != "Killed":
@@ -99,3 +101,9 @@ def summarize(files, out, elapsed):
         line = source.count("\n", 0, source.index(check, source.index(SPANS[0][1]))) + 1
         if controls.get(line) != "Killed":
             raise RuntimeError(f"対照に使う {argument} の検査の削除を検出できません {controls}")
+    comparison = (PRODUCT / RUNTIME / "InspectionComparison.cs").read_text(encoding="utf-8")
+    for kind in ("Added", "Removed"):
+        check = f"return new(false, new Change.{kind}("
+        line = comparison.count("\n", 0, comparison.index(check)) + 1
+        if controls.get(("boundary", line)) != "Killed":
+            raise RuntimeError(f"{kind} をグループの置換と誤認する変異を検出できません {controls}")
