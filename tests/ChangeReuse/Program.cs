@@ -6,6 +6,7 @@ CheckFailure();
 CheckPaths();
 CheckLifetime();
 CheckNestedKeys();
+TreeNavigation.Check();
 TreeReuse.Check();
 ReuseBoundaries.Check();
 Console.WriteLine("差分の遅延評価、再列挙、実際のキーと位置を確認しました。");
@@ -116,12 +117,26 @@ static void CheckLifetime()
 {
     var (changes, before, after) = Detached();
     var (segment, label) = DetachedSegment();
+    var (path, keyLabel) = DetachedKeyPath();
     GC.Collect();
     GC.WaitForPendingFinalizers();
     GC.Collect();
     Check(!before.IsAlive && !after.IsAlive);
     Check(!label.IsAlive && segment.MemberId == "Amount");
+    Check(!keyLabel.IsAlive && path.Equals(StructurePath.Root.AppendKey("a", StringComparer.OrdinalIgnoreCase)));
     Check(changes.Single().After!.Value is 2m);
+}
+
+// キーを別の位置に連結しても、照合規則だけを残し、表示名の関数は保持しない。
+[MethodImpl(MethodImplOptions.NoInlining)]
+static (StructurePath, WeakReference) DetachedKeyPath()
+{
+    var data = new byte[100];
+    var schema = StructureSchema.Define<Dictionary<string, int>>("price", b =>
+        b.DictionaryValues<Dictionary<string, int>, string, int>("Prices", x => x,
+            keyLabel: (key, culture) => key + data.Length.ToString(culture)));
+    var tree = schema.Read(new(StringComparer.OrdinalIgnoreCase) { ["A"] = 10 });
+    return (StructurePath.Root.Append(tree.Values.Single().Path[^1]), new(data));
 }
 
 // 経路の要素だけを保存したとき、表示名の関数が参照したデータを保持しない。

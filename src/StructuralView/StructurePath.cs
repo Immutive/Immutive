@@ -26,6 +26,70 @@ public sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyList<Str
     public bool IsRoot => Inner.IsRoot;
     /// <summary>親の位置です。ルートではnullです。</summary>
     public StructurePath? Parent => Inner.Parent is { } parent ? new(parent) : null;
+    /// <summary>末尾の要素です。ルートでは null です。</summary>
+    public StructurePathSegment? LastSegment => IsRoot ? null : this[^1];
+
+    /// <summary>ルート側から順に並んだ経路要素から位置を作ります。空ならルートを返します。</summary>
+    public static StructurePath Create(IEnumerable<StructurePathSegment> segments)
+    {
+        ArgumentNullException.ThrowIfNull(segments);
+        var path = E.StructurePath.Root;
+        foreach (var segment in segments)
+        {
+            ArgumentNullException.ThrowIfNull(segment);
+            path = path.Append(segment.Inner);
+        }
+        return path.IsRoot ? Root : new(path);
+    }
+
+    /// <summary>元のキーの照合規則を保ったまま、末尾に経路要素を一つ追加します。</summary>
+    public StructurePath Append(StructurePathSegment segment)
+    {
+        ArgumentNullException.ThrowIfNull(segment);
+        return new(Inner.Append(segment.Inner));
+    }
+
+    /// <summary>メンバー ID を末尾に追加します。</summary>
+    public StructurePath AppendMember(string memberId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(memberId);
+        return new(Inner.Append(new E.PathSegment.Member(memberId)));
+    }
+
+    /// <summary>位置で照合する一覧の、選択前の 0 始まりの位置を末尾に追加します。</summary>
+    public StructurePath AppendIndex(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        return new(Inner.Append(new E.PathSegment.Index(index)));
+    }
+
+    /// <summary>一覧や辞書のキー、または集合の要素を末尾に追加します。</summary>
+    /// <remarks>キーの宣言型、比較器と規則 ID は照合対象に合わせます。集合では null も指定できます。</remarks>
+    public StructurePath AppendKey<TKey>(TKey key, IEqualityComparer<TKey>? comparer = null, string? policyId = null)
+        => new(Inner.Append(E.PathSegment.Key.CreateSetElement(key, comparer, policyId)));
+
+    /// <summary>この位置を起点に、相対位置を連結します。</summary>
+    public StructurePath Concat(StructurePath suffix)
+    {
+        ArgumentNullException.ThrowIfNull(suffix);
+        return IsRoot ? suffix : suffix.IsRoot ? this : new(Inner.Concat(suffix.Inner));
+    }
+
+    /// <summary>指定した祖先からの相対位置を返します。同じ位置ならルートです。</summary>
+    /// <exception cref="ArgumentException">この位置が指定した祖先の配下にありません。</exception>
+    public StructurePath RelativeTo(StructurePath ancestor)
+    {
+        ArgumentNullException.ThrowIfNull(ancestor);
+        var relative = Inner.RelativeTo(ancestor.Inner);
+        return relative.IsRoot ? Root : ReferenceEquals(relative, Inner) ? this : new(relative);
+    }
+
+    /// <summary>経路要素を末尾からルートに向かって列挙します。</summary>
+    public IEnumerable<StructurePathSegment> LeafFirst()
+    {
+        for (int i = Count - 1; i >= 0; i--) yield return this[i];
+    }
+
     /// <summary>指定位置の配下か判定します。</summary>
     public bool StartsWith(StructurePath ancestor)
     {
@@ -65,6 +129,15 @@ public enum StructurePathSegmentKind
 /// <summary>型を保ったメンバー、位置、キーの情報です。</summary>
 public sealed class StructurePathSegment
 {
+    // 再構築に必要な照合規則だけを残す。表示名や書式の関数は保持しない。
+    private readonly E.IInspectionEquality? keyPolicy;
+    internal E.PathSegment Inner => Kind switch
+    {
+        StructurePathSegmentKind.Member => new E.PathSegment.Member(MemberId!),
+        StructurePathSegmentKind.Index => new E.PathSegment.Index(Index!.Value),
+        _ => new E.PathSegment.Key(Key, keyPolicy!)
+    };
+
     internal StructurePathSegment(E.PathSegment segment)
     {
         Kind = segment switch
@@ -77,7 +150,7 @@ public sealed class StructurePathSegment
         MemberId = (segment as E.PathSegment.Member)?.Id;
         Index = (segment as E.PathSegment.Index)?.Position;
         Key = (segment as E.PathSegment.Key)?.Value;
-        KeyType = (segment as E.PathSegment.Key)?.KeyType;
+        keyPolicy = (segment as E.PathSegment.Key)?.Policy;
     }
     /// <summary>要素の種類です。</summary>
     public StructurePathSegmentKind Kind { get; }
@@ -88,5 +161,5 @@ public sealed class StructurePathSegment
     /// <summary>元のキー値です。</summary>
     public object? Key { get; }
     /// <summary>キーの宣言型です。</summary>
-    public Type? KeyType { get; }
+    public Type? KeyType => keyPolicy?.ValueType;
 }

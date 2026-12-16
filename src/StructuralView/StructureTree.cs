@@ -44,6 +44,10 @@ public sealed class StructureNode
     }
     /// <summary>ノードの種類です。</summary>
     public StructureNodeKind Kind => Inner is E.StructureNode.Scalar ? StructureNodeKind.Scalar : StructureNodeKind.Group;
+    /// <summary>グループが子を照合する方法です。単一値では null です。</summary>
+    public StructureGroupKind? GroupKind => Inner is E.StructureNode.Group group ? (StructureGroupKind)group.Kind : null;
+    /// <summary>子の照合に使うキーの宣言型です。キーを持たない場合は null です。</summary>
+    public Type? KeyType => (Inner as E.StructureNode.Group)?.KeyType;
     /// <summary>値またはグループの宣言型です。</summary>
     public Type? ValueType => Inner switch
     {
@@ -64,6 +68,59 @@ public sealed class StructureNode
         ArgumentNullException.ThrowIfNull(uiCulture);
         return E.ProjectionPresentation.GetDisplayName(Inner.Segment, new(CultureInfo.CurrentCulture, uiCulture));
     }
+
+    /// <summary>このノードを起点とした相対位置から子孫を探します。空の位置はこのノードを指します。</summary>
+    /// <remarks>見つかったノードの Path は元のツリーのルートからの位置です。</remarks>
+    public bool TryGetNode(StructurePath relativePath, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out StructureNode? node)
+    {
+        ArgumentNullException.ThrowIfNull(relativePath);
+        var current = this;
+        var segments = new E.StructurePath.RootFirstSegments(relativePath.Inner);
+        for (int i = 0; i < relativePath.Count; i++)
+        {
+            int index = current.Inner is E.StructureNode.Group group ? group.FindChild(segments[i]) : -1;
+            if (index < 0)
+            {
+                node = null;
+                return false;
+            }
+            current = current.Children[index];
+        }
+        node = current;
+        return true;
+    }
+
+    /// <summary>このノードと子孫を親から子へ深さ優先で列挙します。各ノードの Path は元の位置です。</summary>
+    public IEnumerable<StructureNode> EnumerateNodes()
+    {
+        yield return this;
+        if (Children.Count == 0) yield break;
+
+        // 後続の兄弟がある階層だけを保存し、列挙を止めた先の子は取得しない。
+        var pending = new Stack<(StructureNode Parent, int Next)>();
+        var parent = this;
+        int next = 0;
+        while (true)
+        {
+            var child = parent.Children[next++];
+            yield return child;
+            if (child.Children.Count != 0)
+            {
+                if (next < parent.Children.Count) pending.Push((parent, next));
+                parent = child;
+                next = 0;
+            }
+            else if (next == parent.Children.Count)
+            {
+                if (!pending.TryPop(out var frame)) yield break;
+                (parent, next) = frame;
+            }
+        }
+    }
+
+    /// <summary>このノードと子孫のうち、単一値を持つノードだけを深さ優先で列挙します。</summary>
+    public IEnumerable<StructureNode> EnumerateScalars()
+        => EnumerateNodes().Where(static node => node.Kind == StructureNodeKind.Scalar);
 
     private sealed class ChildList(E.StructureNode.Group group, Func<E.StructurePath> path) : IReadOnlyList<StructureNode>
     {
@@ -103,6 +160,8 @@ public sealed class StructureValue
         => (Status, location, this.scalar, this.selectionIndex) = (status, path, scalar, selectionIndex);
     /// <summary>到達状態です。</summary>
     public StructureValueStatus Status { get; }
+    /// <summary>辞書のキー項目を値として取得した場合に true を返します。</summary>
+    public bool IsMapKey => scalar?.IsMapKey == true;
     /// <summary>この値に対応する指定の 0 始まりの位置です。選択せずに全体を取得した場合は null です。</summary>
     public int? SelectionIndex => selectionIndex < 0 ? null : selectionIndex;
     /// <summary>到達した位置です。指定された要素がない場合は、親の繰り返しまでの位置です。</summary>
@@ -149,20 +208,7 @@ public sealed partial class StructureTree
     public bool TryGetNode(StructurePath path, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out StructureNode? node)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var current = Root;
-        var segments = new E.StructurePath.RootFirstSegments(path.Inner);
-        for (int i = 0; i < path.Count; i++)
-        {
-            int index = current.Inner is E.StructureNode.Group group ? group.FindChild(segments[i]) : -1;
-            if (index < 0)
-            {
-                node = null;
-                return false;
-            }
-            current = current.Children[index];
-        }
-        node = current;
-        return true;
+        return Root.TryGetNode(path, out node);
     }
 
     /// <summary>選択順の値と到達状態です。比較の片側では左右のどちらかで条件を満たした要素を対象にします。全体取得ではツリー内の単一値を列挙します。</summary>
@@ -220,12 +266,26 @@ public enum StructureChangeKind
     Reordered
 }
 
+/// <summary>グループの比較規則のうち、変更があった項目の組み合わせです。</summary>
+[Flags]
+public enum StructureCollectionPolicyChange
+{
+    /// <summary>規則の変更はありません。</summary>
+    None = 0,
+    /// <summary>グループの種類が変わりました。</summary>
+    Domain = 1,
+    /// <summary>キーや集合の要素を照合する規則が変わりました。</summary>
+    KeyEquality = 2,
+    /// <summary>コレクションの値の等価性を判定する規則が変わりました。</summary>
+    ValueEquality = 4,
+    /// <summary>順序を決める規則が変わりました。</summary>
+    Ordering = 8
+}
+
 /// <summary>一つの変更です。表示設定は変更分類に影響しません。</summary>
 public sealed class StructureChange
 {
-    private readonly E.StructurePath location;
-    private readonly E.StructureNode? left;
-    private readonly E.StructureNode? right;
+    internal E.Change Inner { get; }
     private E.StructureNode? beforeRoot;
     private StructurePath? path;
     private StructureNode? before;
@@ -242,13 +302,11 @@ public sealed class StructureChange
 
     internal StructureChange(E.Change change, E.Comparison owner)
     {
-        location = change.Path;
+        Inner = change;
         Kind = KindOf(change);
-        left = change switch { E.Change.Removed c => c.Before, E.Change.Modified c => c.Before, _ => null };
-        right = change switch { E.Change.Added c => c.After, E.Change.Modified c => c.After, _ => null };
         // 論理位置は削除時には変更前、それ以外は変更後の実際の位置。
         // 変更前のキー表記が異なり得る場合だけ、復元に必要なツリーを保持する。
-        if (change is E.Change.Modified && HasKey(location)) beforeRoot = owner.Before;
+        if (change is E.Change.Modified && HasKey(change.Path)) beforeRoot = owner.Before;
         BeforeOrder = change is E.Change.Reordered order ? Array.AsReadOnly(order.BeforeOrder.Select(k => k.Value).ToArray()) : Array.Empty<object?>();
         AfterOrder = change is E.Change.Reordered reordered ? Array.AsReadOnly(reordered.AfterOrder.Select(k => k.Value).ToArray()) : Array.Empty<object?>();
     }
@@ -266,7 +324,7 @@ public sealed class StructureChange
     private StructureNode CreateBefore(E.StructureNode node)
     {
         var root = Volatile.Read(ref beforeRoot);
-        var actual = root is null ? new Lazy<StructurePath>(Path) : Locate(root, location);
+        var actual = root is null ? new Lazy<StructurePath>(Path) : Locate(root, Inner.Path);
         var result = Publish(ref before, new StructureNode(node, actual));
         // 公開したノードが位置を解決した後は、元のツリーを保持しない。
         if (root is not null) Volatile.Write(ref beforeRoot, null);
@@ -281,13 +339,31 @@ public sealed class StructureChange
             ? actual : throw new InvalidOperationException("A change path is absent from its source tree.");
     /// <summary>変更の種類です。</summary>
     public StructureChangeKind Kind { get; }
+    /// <summary>順序のある一覧から削除された要素の、変更前の入力での 0 始まりの位置です。それ以外は null です。</summary>
+    public int? BeforeIndex => (Inner as E.Change.Removed)?.BeforeIndex;
+    /// <summary>順序のある一覧に追加された要素の、変更後の入力での 0 始まりの位置です。それ以外は null です。</summary>
+    public int? AfterIndex => (Inner as E.Change.Added)?.AfterIndex;
+    /// <summary>グループ全体の変更として検出した比較規則の違いです。値や要素の順序だけが変わった場合は None です。</summary>
+    public StructureCollectionPolicyChange PolicyChanges => Inner is E.Change.Modified change
+        ? (StructureCollectionPolicyChange)change.PolicyChanges : StructureCollectionPolicyChange.None;
     /// <summary>照合に用いた論理位置です。</summary>
-    public StructurePath Path => Volatile.Read(ref path) ?? Publish(ref path, new StructurePath(location));
+    public StructurePath Path => Volatile.Read(ref path) ?? Publish(ref path, new StructurePath(Inner.Path));
     /// <summary>変更前のノードです。追加・並べ替えではnullです。</summary>
-    public StructureNode? Before => left is null ? null : Volatile.Read(ref before) ?? CreateBefore(left);
+    public StructureNode? Before => Volatile.Read(ref before) ?? Inner switch
+    {
+        E.Change.Removed change => CreateBefore(change.Before),
+        E.Change.Modified change => CreateBefore(change.Before),
+        _ => null
+    };
     /// <summary>変更後のノードです。削除・並べ替えではnullです。</summary>
-    public StructureNode? After => right is null ? null : Volatile.Read(ref after)
-        ?? Publish(ref after, new StructureNode(right, new Lazy<StructurePath>(Path)));
+    public StructureNode? After => Volatile.Read(ref after) ?? Inner switch
+    {
+        E.Change.Added change => CreateAfter(change.After),
+        E.Change.Modified change => CreateAfter(change.After),
+        _ => null
+    };
+    private StructureNode CreateAfter(E.StructureNode node)
+        => Publish(ref after, new StructureNode(node, new Lazy<StructurePath>(Path)));
     /// <summary>並べ替え前の残存キー順序です。それ以外は空です。</summary>
     public IReadOnlyList<object?> BeforeOrder { get; }
     /// <summary>並べ替え後の残存キー順序です。それ以外は空です。</summary>

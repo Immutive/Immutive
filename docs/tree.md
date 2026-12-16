@@ -103,3 +103,41 @@ dotnet run -c Release --project examples/OrderTree -f net10.0
 ```
 
 > Reflection は実行時に型情報を使います。Native AOT では [生成したスキーマ](../README.md) または取得関数を登録したスキーマを使用してください。
+
+## 明細を起点に単価を探す
+
+上で取得した `tree` から明細 7 を探します。明細を開いた後は、その明細からの相対位置で項目を指定できます。
+
+```csharp
+var linePath = StructurePath.Root.AppendMember(nameof(Order.Lines)).AppendKey(7);
+var pricePath = linePath.AppendMember(nameof(Line.UnitPrice));
+if (tree.TryGetNode(linePath, out var row))
+{
+    var relative = pricePath.RelativeTo(row.Path);
+    if (row.TryGetNode(relative, out var price))
+        Console.WriteLine(price.Value); // 単価 50
+
+    foreach (var item in row.EnumerateScalars())
+        Console.WriteLine($"{item.Path.LastSegment?.MemberId} = {item.Value}");
+}
+```
+
+`row.EnumerateNodes()` は明細自身から始め、子を先頭から深さ優先でたどります。`EnumerateScalars()` はそのうち単一値のノードだけを返します。ここでは選択した単価と小計です。検索や列挙で得たノードの `Path` は、常に元のツリーのルートからの位置です。
+
+| 目的 | 操作 |
+|---|---|
+| 位置で照合する一覧の 3 番目を指定する | 一覧の位置に `AppendIndex(2)`。選択前の添字を使う |
+| 明細から単価への相対位置を注文からの位置に戻す | `linePath.Concat(relative)` |
+| 手元の経路要素を再利用する | `StructurePath.Create(segments)` でルート側から組み立てる。1 要素の追加は `Append(segment)` |
+| 末尾の項目から順に上へたどる | `pricePath.LeafFirst()` |
+
+`AppendKey` ではキーの宣言型、比較器、規則 ID を対象の一覧に合わせます。たとえば `AppendKey("A", StringComparer.OrdinalIgnoreCase, "code")` で、同じ規則を使う一覧の「a」を探せます。すでに取得したパスを使うと、照合規則も引き継げます。位置が同じかどうかは `Equals` で調べます。指定した祖先の配下にない位置を `RelativeTo` に渡すと `ArgumentException` になります。
+
+## 空の一覧や変更の理由を調べる
+
+明細一覧のノードなら、明細が 0 件でも `GroupKind` は `KeyedSequence`、`KeyType` は `typeof(int)` です。一覧自体が null のときは単一値のノードになり、どちらも null です。
+
+- 順序がある一覧の削除では `change.BeforeIndex`、追加では `change.AfterIndex` から、各入力での 0 始まりの位置が分かります。キーで絞り込んだ場合も選択前の位置です。順序を比較しない辞書や集合ではどちらも null です。
+- 辞書のキーの照合規則が変わると、辞書全体が `Modified` になり、`change.PolicyChanges` に `StructureCollectionPolicyChange.KeyEquality` が含まれます。グループの種類、値の比較規則、順序の規則の変更もフラグで区別できます。金額だけが変わったときや、同じ規則で明細を並べ替えたときは `None` です。
+
+[検索と比較のテスト](../tests/ChangeReuse/TreeNavigation.cs)では、異なるキー表記の照合、選択後の元位置、複数の比較規則が同時に変わる場合を確認しています。
