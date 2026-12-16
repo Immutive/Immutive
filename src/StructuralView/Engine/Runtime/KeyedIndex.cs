@@ -7,9 +7,9 @@ namespace Immutive.StructuralView.Engine;
 // Keep original spellings even when the comparer recognizes aliases.
 internal sealed class KeyedIndex<TKey> where TKey : notnull
 {
-    // For consecutive Int32 identities under native equality the validated
-    // order itself is the index. Other comparers must perform every check.
-    private readonly Dictionary<TKey, int>? positions;
+    // Strictly increasing Int32 keys prove uniqueness under default equality.
+    // Matching identical orders needs no lookup, even when some IDs are absent.
+    private Dictionary<TKey, int>? positions;
     private readonly ImmutableArray<TKey> order;
 
     private KeyedIndex(int count, Func<int, TKey> key, IEqualityComparer<TKey> comparer)
@@ -21,14 +21,14 @@ internal sealed class KeyedIndex<TKey> where TKey : notnull
             for (; read < count; read++)
             {
                 keys[read] = key(read);
-                if (Offset(keys[read], keys[0]) != read) break;
+                if (read > 0 && Offset(keys[read], keys[read - 1]) <= 0) break;
             }
             if (read == count)
             {
                 order = ImmutableCollectionsMarshal.AsImmutableArray(keys);
                 return;
             }
-            // Include the first gap in the duplicate check before invoking
+            // Include the first non-increasing key in the duplicate check before invoking
             // any more getters. No captured key is read from the input twice.
             read++;
         }
@@ -50,7 +50,7 @@ internal sealed class KeyedIndex<TKey> where TKey : notnull
         if (typeof(TKey) == typeof(int) && ReferenceEquals(comparer, EqualityComparer<TKey>.Default))
         {
             int i = 1;
-            while (i < keys.Length && Offset(keys[i], keys[0]) == i) i++;
+            while (i < keys.Length && Offset(keys[i], keys[i - 1]) > 0) i++;
             if (i >= keys.Length) return;
         }
         positions = new(keys.Length, comparer);
@@ -69,9 +69,26 @@ internal sealed class KeyedIndex<TKey> where TKey : notnull
     // Widen before subtraction so opposite Int32 limits never appear adjacent.
     private static long Offset(TKey key, TKey first) => (long)(int)(object)key - (int)(object)first;
 
+    // Only called for built-in Int32 equality. Build once from the captured
+    // keys, without user callbacks or any further reads of the input.
+    private Dictionary<TKey, int> SparsePositions()
+    {
+        lock (this)
+        {
+            if (positions is not null) return positions;
+            var lookup = new Dictionary<TKey, int>(order.Length);
+            for (int i = 0; i < order.Length; i++) lookup.Add(order[i], i);
+            Volatile.Write(ref positions, lookup);
+            return lookup;
+        }
+    }
+
     internal bool TryGetValue(TKey key, out int position)
     {
-        if (positions is not null) return positions.TryGetValue(key, out position);
+        if (Volatile.Read(ref positions) is { } lookup) return lookup.TryGetValue(key, out position);
+        // Strict increase makes the endpoints sufficient to test contiguity.
+        if (order.Length > 1 && Offset(order[^1], order[0]) != order.Length - 1)
+            return SparsePositions().TryGetValue(key, out position);
         long offset = order.IsEmpty ? -1 : Offset(key, order[0]);
         bool found = offset >= 0 && offset < order.Length;
         position = found ? (int)offset : 0;
@@ -84,7 +101,7 @@ internal sealed class KeyedIndex<TKey> where TKey : notnull
 
     internal KeySlotAlignment AlignSlots(KeyedIndex<TKey> after)
     {
-        var comparer = positions?.Comparer ?? EqualityComparer<TKey>.Default;
+        var comparer = Volatile.Read(ref positions)?.Comparer ?? EqualityComparer<TKey>.Default;
         // Only bypass per-element dispatch for built-in, side-effect-free equality.
         if ((typeof(TKey) == typeof(int) || typeof(TKey) == typeof(long) || typeof(TKey) == typeof(Guid)) &&
             ReferenceEquals(comparer, EqualityComparer<TKey>.Default) &&
