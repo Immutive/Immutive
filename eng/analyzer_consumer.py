@@ -28,6 +28,11 @@ internal static class AnalyzerValidCases
         value = value.Add(1);
         _ = value.Add(2);
         builder.Add(1);
+        _ = builder.Build();
+        var snapshot = builder.Build();
+        _ = snapshot.ToValueArray();
+        var copyBuilder = snapshot.ToBuilder();
+        copyBuilder.Add(2);
     }
     internal static bool ExplicitEquality(IValueList<int> left, IValueList<int> right)
         => object.Equals(left, right) || object.ReferenceEquals(left, right);
@@ -58,6 +63,36 @@ internal static class AnalyzerValidCases
 """
 
 MISUSES = {
+    "IgnoredCreationBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationBuilder
+{
+    internal static void Create(ValueListBuilder<int> value) { value.Build(); }
+}
+""",
+    "IgnoredCreationConversion.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationConversion
+{
+    internal static void Create(int[] value) { value.ToValueArray(); }
+}
+""",
+    "IgnoredCreationToBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationToBuilder
+{
+    internal static void Create(IValueList<int> value) { value.ToBuilder(); }
+}
+""",
+    "IgnoredCreationFactory.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationFactory
+{
+    internal static void Create(int[] value) { ValueCollectionFactories.CreateValueArray<int>(value); }
+}
+""",
+    "IgnoredCreationConditional.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationConditional
+{
+    internal static void Create(ValueListBuilder<int> value) { value?.Build(); }
+}
+""",
     "IgnoredUpdateExtension.cs": """using Immutive.ValueCollections;
 internal static class IgnoredUpdateExtension
 {
@@ -118,7 +153,7 @@ internal static class TupleConversionComparison
 
 def write_valid_cases(work: Path) -> None:
     (work / "AnalyzerValidCases.cs").write_text(VALID_CASES, encoding="utf-8")
-    (work / ".editorconfig").write_text("root = true\n[AnalyzerValidCases.cs]\ndotnet_diagnostic.VC002.severity = error\n[IgnoredUpdate*.cs]\ndotnet_diagnostic.VC002.severity = error\n", encoding="utf-8")
+    (work / ".editorconfig").write_text("root = true\n", encoding="utf-8")
 
 
 def write_misuses(work: Path) -> set[str]:
@@ -129,11 +164,11 @@ def write_misuses(work: Path) -> set[str]:
 
 def verify_rejected_misuses(output: str, returncode: int, expected_files: set[str]) -> None:
     """Require exactly the expected diagnostic in every probe and no unrelated errors."""
-    expected = {(name, "VC002" if name.startswith("IgnoredUpdate") else "VC001") for name in expected_files}
+    expected = {(name, "VC003" if name.startswith("IgnoredCreation") else "VC002" if name.startswith("IgnoredUpdate") else "VC001") for name in expected_files}
     errors = set(re.findall(r"\berror ([A-Z]+\d+)\b", output))
     locations = {
         (location.strip().replace("\\", "/").rsplit("/", 1)[-1], rule)
-        for location, rule in re.findall(r"(?m)^(.+?)\(\d+,\d+\):\s*error (VC00[12])\b", output)
+        for location, rule in re.findall(r"(?m)^(.+?)\(\d+,\d+\):\s*error (VC00[123])\b", output)
     }
     if returncode == 0 or errors != {rule for _, rule in expected} or locations != expected:
         raise ValueError(

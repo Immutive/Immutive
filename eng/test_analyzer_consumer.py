@@ -1,6 +1,8 @@
+import tempfile
 import unittest
+from pathlib import Path
 
-from analyzer_consumer import verify_rejected_misuses
+from analyzer_consumer import verify_rejected_misuses, write_valid_cases
 
 
 class AnalyzerConsumerTests(unittest.TestCase):
@@ -37,6 +39,21 @@ class AnalyzerConsumerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_rejected_misuses(output.replace("VC002", "VC001"), 1,
                                    {"InterfaceComparison.cs", "IgnoredUpdate.cs", "IgnoredUpdateExtension.cs"})
+
+    def test_default_severity_probes_do_not_override_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            write_valid_cases(work)
+            self.assertEqual("root = true\n", (work / ".editorconfig").read_text(encoding="utf-8"))
+
+    def test_creation_diagnostic_requires_its_own_probe(self):
+        output = ("/tmp/InterfaceComparison.cs(4,80): error VC001: reference equality\n"
+                  "/tmp/IgnoredUpdate.cs(4,25): error VC002: unused update\n"
+                  "/tmp/IgnoredCreationBuilder.cs(4,25): error VC003: unused creation\n")
+        files = {"InterfaceComparison.cs", "IgnoredUpdate.cs", "IgnoredCreationBuilder.cs"}
+        verify_rejected_misuses(output, 1, files)
+        with self.assertRaises(ValueError):
+            verify_rejected_misuses(output.replace("VC003", "VC002"), 1, files)
 
     def test_success_exit_does_not_count_as_rejection(self):
         output = "/tmp/BoxedComparison.cs(4,25): error VC001: reference equality\n"

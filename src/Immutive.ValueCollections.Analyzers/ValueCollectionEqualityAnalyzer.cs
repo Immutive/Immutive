@@ -19,7 +19,7 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         "Reference equality on a value collection",
         "Operator '{0}' uses reference equality for a value collection; use object.Equals for value equality or explicitly compare collection identities with ReferenceEquals",
         "Immutive.ValueCollections",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description: "Immutive.ValueCollections implements content equality, but built-in reference equality, including tuple element comparisons, does not call Equals. Null comparisons and user-defined operators are not reported.");
 
@@ -28,11 +28,20 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         "Ignored immutable collection update",
         "The result of '{0}' is not used; retain the returned collection snapshot",
         "Immutive.ValueCollections",
-        DiagnosticSeverity.Info,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description: "Immutable updates return a snapshot and do not change the receiver. Explicit discards are permitted.");
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule, IgnoredUpdateRule);
+    private static readonly DiagnosticDescriptor IgnoredCreationRule = new(
+        "VC003",
+        "Ignored collection or builder creation",
+        "The result of '{0}' is not used; retain the returned collection or builder",
+        "Immutive.ValueCollections",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "Snapshot construction and conversion do not change the logical contents of the source. Explicit discards are permitted.");
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule, IgnoredUpdateRule, IgnoredCreationRule);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -44,11 +53,11 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             if (marker is null) return;
             start.RegisterOperationAction(c => Analyze(c, marker), OperationKind.Binary);
             start.RegisterOperationAction(c => AnalyzeTuple(c, marker), OperationKind.TupleBinary);
-            start.RegisterOperationAction(c => AnalyzeIgnoredUpdate(c, marker), OperationKind.Invocation);
+            start.RegisterOperationAction(c => AnalyzeIgnoredResult(c, marker), OperationKind.Invocation);
         });
     }
 
-    private static void AnalyzeIgnoredUpdate(OperationAnalysisContext context, INamedTypeSymbol marker)
+    private static void AnalyzeIgnoredResult(OperationAnalysisContext context, INamedTypeSymbol marker)
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
@@ -60,9 +69,18 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
               ReferenceEquals(conditional.WhenNotNull, invocation) &&
               conditional.Parent is IExpressionStatementOperation))
             return;
-        if (!SymbolEqualityComparer.Default.Equals(declaration.ContainingAssembly, marker.ContainingAssembly) ||
-            !IsCollectionType(method.ReturnType, marker))
+        if (!SymbolEqualityComparer.Default.Equals(declaration.ContainingAssembly, marker.ContainingAssembly))
             return;
+        foreach (var parameter in declaration.Parameters)
+            if (parameter.RefKind != RefKind.None) return;
+
+        if (IsCreationMethod(declaration, method.ReturnType, marker))
+        {
+            var syntax = invocation.Parent is IConditionalAccessOperation access ? access.Syntax : invocation.Syntax;
+            context.ReportDiagnostic(Diagnostic.Create(IgnoredCreationRule, syntax.GetLocation(), method.Name));
+            return;
+        }
+        if (!IsCollectionType(method.ReturnType, marker)) return;
         // Include the library's own pure-update extension contracts, not arbitrary
         // extension methods or factory/ownership-transfer methods.
         if (declaration.IsExtensionMethod)
@@ -73,8 +91,6 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         }
         else if (declaration.IsStatic || !IsCollectionType(declaration.ContainingType, marker))
             return;
-        foreach (var parameter in declaration.Parameters)
-            if (parameter.RefKind != RefKind.None) return;
         if (method.Name is not ("Add" or "AddRange" or "Insert" or "InsertRange" or
             "Remove" or "RemoveAll" or "RemoveRange" or "RemoveAt" or "SetItem" or
             "SetItems" or "Replace" or "Clear" or "Union" or "Intersect" or "Except" or
@@ -84,6 +100,35 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             return;
         context.ReportDiagnostic(Diagnostic.Create(IgnoredUpdateRule, invocation.Syntax.GetLocation(), method.Name));
     }
+
+    private static bool IsCreationMethod(IMethodSymbol declaration, ITypeSymbol returnType, INamedTypeSymbol marker)
+    {
+        var owner = declaration.ContainingType;
+        if (!SymbolEqualityComparer.Default.Equals(owner.ContainingNamespace, marker.ContainingNamespace))
+            return false;
+        if (!declaration.IsStatic)
+            return IsBuilderType(owner, marker) && IsCollectionType(returnType, marker) &&
+                declaration.Name is "Build" or "ToValueList" or "ToValueArray";
+        if (owner.Name is "ValueCollectionFactories" or "SpecializedFactories")
+            return IsCollectionType(returnType, marker) && declaration.Name.StartsWith("Create", System.StringComparison.Ordinal);
+        if (!declaration.IsExtensionMethod || owner.Name is not ("ValueCollectionExtensions" or "SpecializedExtensions"))
+            return false;
+        if (declaration.Name == "ToBuilder") return IsBuilderType(returnType, marker);
+        return IsCollectionType(returnType, marker) && declaration.Name is
+            "ToValueArray" or "ToValueList" or "ToValueStack" or "ToValueQueue" or
+            "ToValueSet" or "ToValueHashSet" or "ToValueSortedSet" or "ToValueFrozenSet" or
+            "ToValueDictionary" or "ToValueHashDictionary" or "ToValueSortedDictionary" or
+            "ToValueSortedArrayDictionary" or "ToValueFrozenDictionary" or "ToValueOrderedDictionary" or
+            "ToValueDeque" or "ToValueMultiMap" or "ToValuePriorityQueue";
+    }
+
+    private static bool IsBuilderType(ITypeSymbol type, INamedTypeSymbol marker)
+        => type is INamedTypeSymbol named &&
+            SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, marker.ContainingAssembly) &&
+            SymbolEqualityComparer.Default.Equals(named.ContainingNamespace, marker.ContainingNamespace) &&
+            named.Name is "ValueListBuilder" or "ValueSetBuilder" or "ValueDictionaryBuilder" or
+                "ValueOrderedDictionaryBuilder" or "ValueStackBuilder" or "ValueQueueBuilder" or
+                "ValueDequeBuilder" or "ValueMultiMapBuilder" or "ValuePriorityQueueBuilder";
 
     private static void AnalyzeTuple(OperationAnalysisContext context, INamedTypeSymbol marker)
     {

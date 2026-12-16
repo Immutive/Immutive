@@ -26,7 +26,7 @@ Framework's standard default floating-point comparers can give different hashes 
 
 Application code can use constructors, arrays, and the immutable interfaces with C# 7.3. Collection expressions such as `IValueList<int> values = [1, 2, 3]` require a compiler with C# 12 support. Nullable analysis requires a compiler with C# 8 support. These conveniences do not change the collection's runtime contract.
 
-The bundled analyzer (VC001 and VC002) targets Roslyn 4.8 APIs. Its minimum tested compiler host is the .NET SDK 8.0.100; Microsoft's corresponding Visual Studio version is Visual Studio 2022 17.8. The runtime library itself does not require that SDK to be installed on the user's machine. Older analyzer hosts are outside the supported development environment.
+The bundled analyzer (VC001, VC002 and VC003) targets Roslyn 4.8 APIs. Its minimum tested compiler host is the .NET SDK 8.0.100; Microsoft's corresponding Visual Studio version is Visual Studio 2022 17.8. The runtime library itself does not require that SDK to be installed on the user's machine. Older analyzer hosts are outside the supported development environment.
 
 ## API across targets
 

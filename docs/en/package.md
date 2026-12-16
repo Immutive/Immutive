@@ -4,7 +4,7 @@
 
 ## Runtime package
 
-The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001 and VC002 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
+The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001, VC002 and VC003 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
 ## Install a release
 
@@ -23,9 +23,9 @@ The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTIC
 
 ## Analyzer
 
-VC001 is a warning. Projects that require this diagnostic as an error can set `dotnet_diagnostic.VC001.severity = error` in their .editorconfig. The analyzer detects built-in reference equality on statically identifiable value collections; it does not analyze dynamic runtime values.
+VC001, VC002 and VC003 are errors by default. VC001 was a warning in version 1.0.0; upgrading may require correcting built-in reference comparisons. Use `ReferenceEquals` for intentional identity comparisons. The analyzer detects built-in reference equality on statically identifiable value collections; it does not analyze dynamic runtime values.
 
-VC002 is an informational diagnostic for discarded immutable update calls on library collection types and library-owned update extensions (including direct conditional calls). Retain the returned snapshot (`values = values.Add(item)`), or use an explicit discard (`_ = values.Add(item)`) when intentional. Builder mutations, calls via standard immutable interface types, ref/out methods and external methods/extensions are not analyzed by this rule. Set `dotnet_diagnostic.VC002.severity = warning` or `error` in .editorconfig if desired. The analyzer does not prove exclusive ownership or deep immutability.
+VC002 is an error for discarded immutable update calls on library collection types and library-owned update extensions (including direct conditional calls). Retain the returned snapshot (`values = values.Add(item)`), or use an explicit discard (`_ = values.Add(item)`) when intentional. Builder mutations, calls via standard immutable interface types, ref/out methods and external methods/extensions are not analyzed by this rule. VC003 detects directly discarded results of library snapshot creation and conversion (`Build`, `ToValue*`, collection factory methods) and `ToBuilder`. Keep the result or explicitly discard it when intentional. Direct constructor expressions, `MoveToImmutable`, `UnsafeMoveFrom`, ref/out methods and external methods are not diagnosed by VC003. The analyzer does not prove exclusive ownership or deep immutability. Standard .editorconfig diagnostic settings remain available (for example, `dotnet_diagnostic.VC001.severity = warning` for migration); explicit correct usage is preferred.
 
 ## Bundled skill
 
@@ -42,4 +42,4 @@ Format and delivery references:
 
 ## Validation
 
-The harness verifies the actual archive's identity, runtime XML, analyzer placement, and bundled skill bytes. It builds and runs an isolated consumer with that archive, and builds deliberately incorrect reference-comparison and discarded-update samples that must report VC001 and VC002 respectively. Passing compilation alone is not treated as proof that an analyzer loaded.
+The harness verifies the actual archive's identity, runtime XML, analyzer placement, and bundled skill bytes. It builds and runs an isolated consumer with that archive, and builds deliberately incorrect reference-comparison, discarded-update and discarded-creation samples that must fail with their expected VC001, VC002 or VC003 error without severity overrides or warnings-as-errors. Passing compilation alone is not treated as proof that an analyzer loaded.

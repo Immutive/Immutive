@@ -57,7 +57,7 @@ List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェ
 
 `IValueSortedSet<T>` は `IValueSet<T>`、`IValueSortedDictionary<TKey,TValue>` は `IValueDictionary<TKey,TValue>` を継承します。`OrderingComparer` に従う昇順で列挙し、更新操作は対応するSortedインターフェースを返します。SortedとHashは、順序に依存しない同じ値等価性を使います。順序の契約と実装の選択は[Sortedの契約](docs/ja/api.md#sortedの契約)を参照してください。
 
-インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合に警告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。**VC002** は不変更新の戻り値を直接破棄する場合に情報診断を報告します。[診断の設定](docs/ja/package.md#analyzer)で必要に応じて重大度を変更できます。
+インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合にエラーを報告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。**VC002** は不変更新結果の破棄、**VC003** はライブラリのメソッドによるスナップショットやBuilderの構築結果の破棄を検出します。いずれも既定でエラーです。戻り値を保持するか、意図的な破棄を明示します。[診断の詳細](docs/ja/package.md#analyzer)を参照してください。
 
 ### 利用パターンに応じた実装の選択
 

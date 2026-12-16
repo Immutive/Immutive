@@ -1,6 +1,6 @@
 ---
 name: immutive-valuecollections
-description: Use Immutive.ValueCollections in C# applications. Apply when selecting immutable collection storage, defining content equality and comparer policies, constructing with builders, interoperating with IImmutable interfaces, using multimaps or priority queues, or correcting VC001 or VC002 diagnostics.
+description: Use Immutive.ValueCollections in C# applications. Apply when selecting immutable collection storage, defining content equality and comparer policies, constructing with builders, interoperating with IImmutable interfaces, using multimaps or priority queues, or correcting VC001, VC002 or VC003 diagnostics.
 ---
 
 # Use Immutive.ValueCollections
@@ -39,7 +39,7 @@ For floating-point NaN data on .NET Framework, choose `FloatingPointComparers.Do
 
 ## Construct and update
 
-Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot. VC002 reports discarded library update calls (including its own update extensions and direct conditional calls) as information; use an explicit discard only when intentional. It does not analyze every call form.
+Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot. VC002 reports discarded library update calls (including its own update extensions and direct conditional calls) as an error by default. VC003 reports direct discarded results of library Build, ToValue conversions, collection factory methods and ToBuilder as errors. Retain the result or use an explicit discard only when intentional. VC001 is also an error by default. These rules do not analyze every call form.
 
 Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent updates need a sorted return type. Base value and standard immutable interfaces preserve the sorted result at runtime. Use `IValueList` for positional edits; no `IValueSortedList` is provided. For the key/value behavior of .NET `SortedList<TKey,TValue>`, choose `IValueSortedDictionary` with `ValueSortedArrayDictionary`.
 

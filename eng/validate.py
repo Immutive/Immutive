@@ -282,11 +282,11 @@ FloatingPointConsumer.Verify(condition =>
         write_ownership_cases(work)
         write_floating_point_cases(work)
         restore(project, config, work / "packages")
-        build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false", "-warnaserror"]
-        run(*build)
+        build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false"]
+        run(*build, "-warnaserror")
         run("dotnet", "run", "--project", str(project), "-c", "Release", "--no-build", "--no-restore")
         expected_misuses = write_misuses(work)
-        result = run(*build, capture=True)
+        result = run(*build, "-p:TreatWarningsAsErrors=false", capture=True)
         try:
             verify_rejected_misuses(result.stdout, result.returncode, expected_misuses)
         except ValueError:

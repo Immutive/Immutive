@@ -256,14 +256,14 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
     packages = work / "packages"
     restore(project, config, packages, cwd=work)
     selected = verify_restored_asset(project, packages, package, version)
-    build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false", "-warnaserror"]
-    run(*build, cwd=work)
+    build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false"]
+    run(*build, "-warnaserror", cwd=work)
     execution = run(str(work / "bin/Release/net48/LegacyConsumer.exe"), capture=True, cwd=work)
     execution.check_returncode()
     print(execution.stdout, end="", flush=True)
     facts = verify_consumer_output(execution.stdout)
     expected_misuses = write_misuses(work)
-    rejected = run(*build, "-f", "net472", capture=True, cwd=work)
+    rejected = run(*build, "-p:TreatWarningsAsErrors=false", "-f", "net472", capture=True, cwd=work)
     try:
         verify_rejected_misuses(rejected.stdout, rejected.returncode, expected_misuses)
     except ValueError:
@@ -275,7 +275,7 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
         "runtime": {"kind": ".NET Framework", "release_key": int(facts["FRAMEWORK_RELEASE"]), "clr_version": facts["CLR_VERSION"]},
         "net472_runtime": "not executed; compilation against 4.7.2 references only",
         "selected_assets": selected, "contract_checks": int(facts["CONTRACT_CHECKS"]),
-        "analyzer": {"minimum_host": "Roslyn 4.8", "valid_consumer": "passed", "misuse": "VC001 and VC002 as expected", "misuse_files": sorted(expected_misuses)},
+        "analyzer": {"minimum_host": "Roslyn 4.8", "valid_consumer": "passed", "misuse": "VC001, VC002 and VC003 as expected", "misuse_files": sorted(expected_misuses)},
     }
 
 

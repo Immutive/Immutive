@@ -4,7 +4,7 @@
 
 ## ランタイムパッケージ
 
-PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
+PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002・VC003 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
 ## リリース版の導入
 
@@ -23,9 +23,9 @@ dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
 
 ## Analyzer
 
-VC001の重大度はWarningです。利用側でエラーにする場合は.editorconfigに `dotnet_diagnostic.VC001.severity = error` を指定できます。Analyzerは静的に識別できる値コレクションの組み込み参照比較を検出します。dynamicの実行時の値は解析しません。
+VC001・VC002・VC003は既定でエラーです。VC001は1.0.0では警告だったため、更新時には組み込み参照比較の修正が必要になる場合があります。参照同一性の比較が意図的なら `ReferenceEquals` を使用してください。Analyzerは静的に識別できる値コレクションの組み込み参照比較を検出します。dynamicの実行時の値は解析しません。
 
-VC002はライブラリの値コレクション型とライブラリ自身の更新用拡張メソッドに対する不変更新の戻り値を破棄した場合（直接の条件付き呼び出しを含む）の情報診断です。戻り値を保持する（`values = values.Add(item)`）か、意図的な破棄を明示（`_ = values.Add(item)`）します。Builderの更新、標準不変インターフェース型からの呼び出し、ref/out引数のあるメソッド、外部メソッド・外部拡張メソッドはこの診断の対象外です。必要に応じて.editorconfigに `dotnet_diagnostic.VC002.severity = warning` または `error` を指定できます。Analyzerは所有権の独占や要素の深い不変性を証明しません。
+VC002はライブラリの値コレクション型とライブラリ自身の更新用拡張メソッドに対する不変更新の戻り値を破棄した場合（直接の条件付き呼び出しを含む）のエラーです。戻り値を保持する（`values = values.Add(item)`）か、意図的な破棄を明示（`_ = values.Add(item)`）します。Builderの更新、標準不変インターフェース型からの呼び出し、ref/out引数のあるメソッド、外部メソッド・外部拡張メソッドはこの診断の対象外です。VC003は、ライブラリのスナップショット構築・変換（`Build`、`ToValue*`、コレクションファクトリー）と `ToBuilder` の戻り値の直接破棄を検出します。戻り値を保持するか意図的な破棄を明示します。直接のコンストラクター式、`MoveToImmutable`、`UnsafeMoveFrom`、ref/out引数のあるメソッド、外部メソッドはVC003の対象外です。Analyzerは所有権の独占や要素の深い不変性を証明しません。移行時には.editorconfigで `dotnet_diagnostic.VC001.severity = warning` などの設定もできますが、明示的に正しい操作を記述することを推奨します。
 
 ## 同梱スキル
 
@@ -42,4 +42,4 @@ restoreされたパッケージの `skills/immutive-valuecollections/SKILL.md` �
 
 ## 検証
 
-Harnessは、実際のパッケージ内の識別情報、XMLドキュメント、Analyzer配置、スキルのバイト一致を検証します。そのパッケージだけを参照する独立した利用プロジェクトをビルド・実行し、意図的な参照比較と不変更新結果の破棄を行うサンプルでそれぞれVC001とVC002の発生も確認します。コンパイル成功だけでAnalyzerが読み込まれたと判定しません。
+Harnessは、実際のパッケージ内の識別情報、XMLドキュメント、Analyzer配置、スキルのバイト一致を検証します。そのパッケージだけを参照する独立した利用プロジェクトをビルド・実行し、誤った参照比較・不変更新結果の破棄・構築結果の破棄を行うサンプルを重大度の昇格設定なしでビルドし、対応するVC001・VC002・VC003のエラーで失敗することも確認します。コンパイル成功だけでAnalyzerが読み込まれたと判定しません。
