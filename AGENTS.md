@@ -19,6 +19,13 @@
 - Compare construction, lookup, updates, equality, hashing, builders, allocations, and retained snapshots when changing storage. State complexity assumptions.
 - Improve the harness when a real failure, missed defect, confusing step, or unnecessary cost reveals an opportunity. Keep commands reproducible and failures actionable.
 
+## Completion gates
+
+- Before declaring a milestone complete, reconcile the acceptance criteria in its issue against the actual merged tree and evidence. Distinguish implemented, tested, documented, merged, and published; a successful workflow alone does not complete the milestone.
+- For release readiness, review open issues/PRs, current API and complexity specifications, both language documents, XML and packaged skill, executable consumers, compatibility baseline, and publication benchmark evidence. Record explicit exceptions and unverified scope in the milestone issue.
+- Publication benchmark tables and CSV must identify the measured product tree and run. Recompute ratios from shared data, verify both languages, and refresh after performance-relevant changes. Historical measurements must be labeled as such.
+- When a user identifies a missed acceptance criterion, record the cause and add a proportionate automated guard where feasible; otherwise add a concrete review gate. Update issue #7's current-state section before reporting completion.
+
 ## Documentation
 
 - Committed documentation describes the current implementation at that commit. Update the affected English/Japanese documentation, English XML comments, and executable examples in the same PR as the code.

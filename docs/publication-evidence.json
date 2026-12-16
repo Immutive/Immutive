@@ -1,0 +1,21 @@
+{
+  "run_id": 49803664070,
+  "measured_commit": "a2887ae6a7b994ed9efa26b12afca67f7dd4abfd59e91858b4a0941afe9157e9",
+  "input_reference": "dc3e1e098110e4d8133fa36976a0addaf0356f20363016a0012f5bb5fe77b1e8",
+  "competitive_csv": "benchmark-results-49803664070-competitive.csv",
+  "retained_json": "benchmark-retained-49803664070.json",
+  "profiles": {
+    "ordered": 153442120613,
+    "competitive-set": 153442120667,
+    "competitive-sequence": 153442120681,
+    "ownership": 153442120742,
+    "equality-paths": 153442120783,
+    "competitive-dictionary": 153442120894
+  },
+  "files": {
+    "benchmark-results-49803664070-competitive.csv": "08906ff0c0972c02872dd1a28a8555672cb53fb2bfb8272e5689998cc9f3d7a8",
+    "benchmark-retained-49803664070.json": "3a2c14e8e57b61dfd08290549e81936cfa8c1fe11fd26cf075b1339f8240783e",
+    "en/benchmarks.md": "4f155f3b20f6a39817ea5fb7144dfee1ac2e36ab932492d3826a0ade2f99ab0d",
+    "ja/benchmarks.md": "81d1f200e31721f75f6ae29a2a3cf7300d648d72cbc9fab8ba42fe135794f455"
+  }
+}

@@ -13,7 +13,7 @@ on:
       profile:
         description: Focused workload family
         type: choice
-        options: [core, construction, read, update, equality, first-use, specialized, ordered, competitive-dictionary, competitive-sequence, competitive-set, equality-paths, ownership]
+        options: [publication, core, construction, read, update, equality, first-use, specialized, ordered, competitive-dictionary, competitive-sequence, competitive-set, equality-paths, ownership]
         default: core
       job:
         description: ShortRun observation or adaptive default measurement
@@ -91,19 +91,21 @@ jobs:
               "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipBenchmarks.cs",
               "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipAllocationProbe.cs",
           }
-          if requested:
+          if requested == "publication":
+              profiles = [*families, "ordered", "equality-paths", "ownership"]
+          elif requested:
               profiles = [requested]
           else:
               profiles = [name for name, sources in families.items() if competition_changed or
                   "src/Immutive.ValueCollections/ValueEquality.cs" in changed or
                   any(f"src/Immutive.ValueCollections/{source}" in changed for source in sources)]
-              if ordered_files.intersection(changed):
+              if competition_changed or ordered_files.intersection(changed):
                   profiles.append("ordered")
               if not profiles:
                   profiles = ["core"]
-              if equality_paths.intersection(changed):
+              if competition_changed or equality_paths.intersection(changed):
                   profiles.append("equality-paths")
-              if ownership_paths.intersection(changed):
+              if competition_changed or ownership_paths.intersection(changed):
                   profiles.append("ownership")
           with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
               output.write(f"profiles={json.dumps(profiles)}\n")
