@@ -60,6 +60,11 @@ public sealed record AssemblyPlan(Part Component);
 手書きの場合は `StructureSchema.SequenceValues<List<int>, int>("batch", out var quantities)` で内側を定義し、
 外側の `Repeat` に渡します。さらにもう一段追加するときやオブジェクトを要素にするときは `StructureSchema.Sequence` を使います。
 
+[商品コードを比較する例](../tests/SelectionContracts/StableIds.cs) の `CheckSequenceRules` では、
+商品コードに固定 ID `sku` を付け、大文字と小文字を区別せずに比較し、大文字で表示します。
+一覧の内側で商品をキーで選んでも、保存した選択を復元しても、`a` と `A` の変更は 0 件で、表示はどちらも `A` です。
+配置先で項目 ID を付け直すには、`WithFieldId` で一覧の各段に `All()` を指定します。
+
 生成対象は位置で照合する一覧が直接 2〜32 段続き、内側の要素が単一値か null 非許容のオブジェクトの場合です。
 途中に辞書や集合を挟む場合、末端がビット集合やキー付きの単一値の場合、直接入れ子の一覧を経由して再帰する場合は、
 一段を名前付きのレコードに分けます。未対応の形状には `SVGEN002` が出ます。

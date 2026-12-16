@@ -19,6 +19,7 @@ internal static class StableIds
         CheckRepeated();
         CheckGeneratedRepeat();
         CheckRules();
+        CheckSequenceRules();
         RejectAmbiguity();
         UseCase.Verified(12);
         UseCase.Verified(26);
@@ -184,6 +185,82 @@ internal static class StableIds
             || previous.Compare(changed.ExportStructure(t => t.Name)).Count != 0)
             throw new InvalidOperationException("元のハンドル、契約、比較、表示規則のいずれかが変わりました。");
         Reject<InvalidOperationException>(() => selected.WithFieldId(group, "address"));
+    }
+
+    private sealed record Product(int Id, string Code);
+    private sealed record Stock(Product[][] Batches);
+
+    private static void CheckSequenceRules()
+    {
+        var declaration = StructureSchema.Define<Product>("product", b =>
+        {
+            b.Scalar("Id", x => x.Id);
+            b.Scalar("Code", x => x.Code);
+        });
+        var code = declaration.GetField<string>("Code");
+        var product = declaration.WithContract(code, new(meaningId: "product-code"))
+            .WithComparer(code, StringComparer.OrdinalIgnoreCase, "fold")
+            .WithFormat(code, (value, _) => value.ToUpperInvariant())
+            .WithFieldId(code, "sku");
+        var products = StructureSchema.Sequence<Product[], Product>("products", product, out var items);
+        var keyed = StructureSchema.Sequence<Product[], Product, int>("by-id", x => x.Id, product, out var byId);
+        var batches = StructureSchema.Sequence<Product[][], Product[]>("batches", keyed, out var groups);
+        var stock = StructureSchema.Define<Stock>("stock", b => b.Repeat("Batches", x => x.Batches, products));
+        var lists = stock.GetRepeat<Product[]>("Batches");
+        Product a = new(7, "a"), equivalent = new(7, "A"), changed = new(7, "B");
+        Verify(product, code, a, equivalent, changed);
+        Verify(products, items.ByIndex(0).Get(code), [a], [equivalent], [changed]);
+        Verify(keyed, byId.ByKey(7).Get(code), [a], [equivalent], [changed]);
+        Verify(batches, groups.ByIndex(0).Repeat(byId).ByKey(7).Get(code), [[a]], [[equivalent]], [[changed]]);
+        Verify(stock, lists.ByIndex(0).Repeat(items).ByIndex(0).Get(code), new([[a]]), new([[equivalent]]), new([[changed]]));
+        if (!ReferenceEquals(items.Element, products.GetRepeat<Product>().Element) ||
+            !ReferenceEquals(byId.Element, batches.GetRepeat<Product[]>().Element.GetRepeat<Product>().Element))
+            throw new InvalidOperationException("一覧の再取得で要素の定義が変わりました。");
+
+        var renamed = batches.WithFieldId(groups.All().Repeat(byId).All().Get(code), "article");
+        Verify(renamed, groups.ByIndex(0).Repeat(byId).ByKey(7).Get(code), [[a]], [[equivalent]], [[changed]], "article");
+        var filtered = groups.All().Repeat(byId).Where(code, value => value == "a").Get(code);
+        if (renamed.Select(filtered).Read([[a], [equivalent]]).Values.Single().Value is not "a")
+            throw new InvalidOperationException("固定 ID を変える前の条件で一覧を選択できません。");
+        if (renamed.TryGetField(renamed.Id, "sku", out _) || !batches.TryGetField(batches.Id, "sku", out _))
+            throw new InvalidOperationException("一覧に配置した項目の固定 ID を独立に変更できません。");
+        Reject<ArgumentException>(() => products.WithFieldId(items.ByIndex(0).Get(code), "individual"));
+        Reject<ArgumentException>(() => products.WithFieldId(items.All().Get(code), "auto:e/m:Id"));
+
+        // 配置する段で初めて兄弟の自動 ID と衝突する。
+        Reject<ArgumentException>(() => StructureSchema.Sequence<Product[], Product>("products",
+            declaration.WithFieldId(code, "auto:e/m:Id"), out _));
+        var inner = StructureSchema.Sequence<Product[], Product, int>("products", x => x.Id,
+            declaration.WithFieldId(code, "auto:e/e/m:Id"), out _);
+        Reject<ArgumentException>(() => StructureSchema.Sequence<Product[][], Product[]>("batches", inner, out _));
+        Reject<ArgumentException>(() => StructureSchema.Define<Stock>("stock", b =>
+        {
+            b.Repeat("Left", x => x.Batches, products);
+            b.Repeat("Right", x => x.Batches, products);
+        }));
+        var removed = StructureSchema.Sequence<Product[], Product>("removed", product.Without(code), out _);
+        var reduced = StructureSchema.Define<Stock>("stock", b =>
+        {
+            b.Repeat("Batches", x => x.Batches, removed);
+            b.Scalar("Count", x => x.Batches.Length);
+        });
+        Reject<ArgumentException>(() => reduced.WithFieldId(reduced.GetField<int>("Count"), "sku"));
+
+        static void Verify<T>(StructureSchema<T> schema, StructureSelection<T> selection, T a, T equivalent, T changed,
+            string id = "sku")
+        {
+            var saved = schema.Select(selection).SaveSelection();
+            var restored = schema.RestoreSelection(saved);
+            var snapshot = schema.ExportStructure(type => type.Name);
+            if (schema.Compare(a, equivalent).HasChanges || restored.Compare(a, equivalent).HasChanges
+                || restored.Compare(a, changed).Changes.Single() is not { Before.Value: "a", After.Value: "B" }
+                || restored.Read(a).ForDisplay(new()).Values.Single().Text != "A"
+                || !schema.TryGetField(schema.Id, id, out var field)
+                || field.Contract is not { MeaningId: "product-code", ComparisonId: "fold" }
+                || StructureDefinitionSnapshot.FromJson(snapshot.ToJson()).Compare(snapshot).Count != 0
+                || restored.SaveSelection() != saved)
+                throw new InvalidOperationException($"{schema.Id} で商品の比較・表示規則または固定 ID が変わりました。");
+        }
     }
 
     private sealed record Pair(Label Left, Label Right);

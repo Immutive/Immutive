@@ -29,9 +29,7 @@ public static partial class StructureSchema
         where TCollection : IReadOnlyCollection<TElement>?
     {
         var sequence = GeneratedSchemaFactory.Sequence<TCollection, TElement>(static values => values!, () => definition);
-        var schema = StructureSchema<TCollection>.FromElement(id, sequence);
-        items = new(schema.Context, DefinitionPath.Members([]), [], element);
-        return schema;
+        return StructureSchema<TCollection>.FromElement(id, sequence, element, out items);
     }
 
     /// <summary>グループを要素として持つ一覧そのものを定義し、各要素の一意なキーで照合します。</summary>
@@ -42,8 +40,6 @@ public static partial class StructureSchema
     {
         ArgumentNullException.ThrowIfNull(element);
         var sequence = element.ReusableSchema().AsKeyedCollection<TCollection, TElement, TKey>(key, comparer, policyId, keyLabel);
-        var schema = StructureSchema<TCollection>.FromElement(id, sequence);
-        items = new(schema.Context, DefinitionPath.Members([]), [], element);
-        return schema;
+        return StructureSchema<TCollection>.FromElement(id, sequence, element, out items);
     }
 }

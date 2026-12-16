@@ -108,6 +108,12 @@ internal sealed partial class DefinitionContext
     {
         var prefix = DefinitionPath.Members([id]);
         if (repeated) prefix = prefix.Element();
+        ImportChild(prefix, child);
+    }
+
+    // 名前付きの子でも、一覧の匿名要素でも、同じ配置に規則と ID を移す。
+    internal void ImportChild(DefinitionPath prefix, DefinitionContext child)
+    {
         ImportRules(prefix, child);
         ImportFieldIds(prefix, child);
     }

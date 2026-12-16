@@ -23,11 +23,9 @@ public static class StructureFlags
     private static StructureSchema<TValue> Create<TValue, TEnum>(string id, G.GeneratedSchema<TValue> set,
         Func<TEnum, CultureInfo, string?>? valueLabel, out StructureRepeat<TValue, TEnum> bits) where TEnum : struct, Enum
     {
-        var schema = StructureSchema<TValue>.FromElement(id, set);
         var scalar = G.GeneratedSchema<TEnum>.ConfiguredScalar(null, null, null, valueLabel);
         var bit = StructureSchema<TEnum>.FromCatalog(scalar.CreateFieldCatalog(new(id)), new(new object()));
-        bits = new(schema.Context, DefinitionPath.Members([]), [], bit);
-        return schema;
+        return StructureSchema<TValue>.FromElement(id, set, bit, out bits);
     }
 
     /// <summary>単一値や辞書キーを値の小さいビットから順に表示します。0 には 0 自体の表示名を使います。</summary>
@@ -53,11 +51,26 @@ public sealed partial class StructureSchema<T>
     // 要素そのものが繰り返しの場合、オブジェクトとして Extend できる定義とは区別する。
     private G.GeneratedSchema<T>? RepeatedElement { get; init; }
 
-    internal static StructureSchema<T> FromElement(string id, G.GeneratedSchema<T> element)
+    internal static StructureSchema<T> FromElement<TElement>(string id, G.GeneratedSchema<T> definition,
+        StructureSchema<TElement> element, out StructureRepeat<T, TElement> items)
     {
-        var catalog = element.CreateFieldCatalog(new(id));
-        return new(catalog, new(new object()), null, catalog.InspectStructure, catalog.CompareStructure)
-            { RepeatedElement = element };
+        var root = DefinitionPath.Members([]);
+        var context = new DefinitionContext(new object());
+        context.SetChildSchema(root, element);
+        context.ImportChild(root.Element(), element.Context);
+        var schema = FromRepeatedDefinition(id, definition, context);
+        items = new(context, root, [], element);
+        return schema;
+    }
+
+    private static StructureSchema<T> FromRepeatedDefinition(string id, G.GeneratedSchema<T> definition,
+        DefinitionContext context)
+    {
+        var catalog = definition.BuildCatalog(new(id), null, context.FixedFieldIds);
+        context.RequireAvailableIds(catalog);
+        catalog = context.ConfigureCatalog(catalog);
+        return new(catalog, context, null, catalog.InspectStructure, catalog.CompareStructure)
+            { RepeatedElement = definition };
     }
 
     internal G.GeneratedSchema<T> ReusableElement() => RepeatedElement ?? ReusableSchema().Definition;

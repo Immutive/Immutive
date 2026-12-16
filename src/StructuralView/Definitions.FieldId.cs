@@ -45,12 +45,15 @@ public sealed partial class StructureSchema<T>
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         if (field.MemberId is null || field.Reference.CatalogId != Catalog.Id)
             throw new ArgumentException("Use a named member on its own schema.", nameof(field));
-        var original = ReusableSchema();
-        var path = new DefinitionPath([.. Catalog.GetAncestors(field.Reference).Reverse().Select(item => item.MemberId),
-            field.MemberId]);
+        // 一覧自体がルートなら、先頭の匿名の繰り返しは経路に含めず、各段の要素だけを数える。
+        var ancestors = Catalog.GetAncestors(field.Reference).Reverse();
+        if (RepeatedElement is not null) ancestors = ancestors.Skip(1);
+        var path = new DefinitionPath([.. ancestors.Select(item => item.MemberId), field.MemberId]);
         var next = new DefinitionContext(context.Family, source: context);
         next.SetFieldId(path, id);
-        return FromSchema(Id, original, next);
+        return RepeatedElement is { } definition
+            ? FromRepeatedDefinition(Id, definition, next)
+            : FromSchema(Id, ReusableSchema(), next);
     }
 }
 
