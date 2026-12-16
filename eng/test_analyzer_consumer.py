@@ -29,6 +29,14 @@ class AnalyzerConsumerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_rejected_misuses(output, 1, {"BoxedComparison.cs"})
 
+    def test_distinct_diagnostics_must_match_their_own_probe(self):
+        output = ("/tmp/InterfaceComparison.cs(4,80): error VC001: reference equality\n"
+                  "/tmp/IgnoredUpdate.cs(4,25): error VC002: unused update\n")
+        verify_rejected_misuses(output, 1, {"InterfaceComparison.cs", "IgnoredUpdate.cs"})
+        with self.assertRaises(ValueError):
+            verify_rejected_misuses(output.replace("VC002", "VC001"), 1,
+                                   {"InterfaceComparison.cs", "IgnoredUpdate.cs"})
+
     def test_success_exit_does_not_count_as_rejection(self):
         output = "/tmp/BoxedComparison.cs(4,25): error VC001: reference equality\n"
         with self.assertRaises(ValueError):

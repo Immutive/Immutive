@@ -23,7 +23,16 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         isEnabledByDefault: true,
         description: "Immutive.ValueCollections implements content equality, but built-in reference equality, including tuple element comparisons, does not call Equals. Null comparisons and user-defined operators are not reported.");
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+    private static readonly DiagnosticDescriptor IgnoredUpdateRule = new(
+        "VC002",
+        "Ignored immutable collection update",
+        "The result of '{0}' is not used; retain the returned collection snapshot",
+        "Immutive.ValueCollections",
+        DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "Immutable updates return a snapshot and do not change the receiver. Explicit discards are permitted.");
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule, IgnoredUpdateRule);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -35,7 +44,31 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             if (marker is null) return;
             start.RegisterOperationAction(c => Analyze(c, marker), OperationKind.Binary);
             start.RegisterOperationAction(c => AnalyzeTuple(c, marker), OperationKind.TupleBinary);
+            start.RegisterOperationAction(c => AnalyzeIgnoredUpdate(c, marker), OperationKind.Invocation);
         });
+    }
+
+    private static void AnalyzeIgnoredUpdate(OperationAnalysisContext context, INamedTypeSymbol marker)
+    {
+        var invocation = (IInvocationOperation)context.Operation;
+        var method = invocation.TargetMethod;
+        // Only direct, discarded instance updates declared by the runtime package.
+        // Assignments, explicit discards, builders, user methods and extension methods are excluded.
+        if (invocation.Parent is not IExpressionStatementOperation ||
+            method.IsStatic || method.ReducedFrom is not null ||
+            !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, marker.ContainingAssembly) ||
+            !IsCollectionType(method.ContainingType, marker) ||
+            !IsCollectionType(method.ReturnType, marker))
+            return;
+        foreach (var parameter in method.Parameters)
+            if (parameter.RefKind != RefKind.None) return;
+        if (method.Name is not ("Add" or "AddRange" or "Insert" or "InsertRange" or
+            "Remove" or "RemoveAll" or "RemoveRange" or "RemoveAt" or "SetItem" or
+            "SetItems" or "Replace" or "Clear" or "Union" or "Intersect" or "Except" or
+            "SymmetricExcept" or "Push" or "Pop" or "Enqueue" or "Dequeue" or
+            "AddFirst" or "AddLast" or "RemoveFirst" or "RemoveLast" or "RemoveKey"))
+            return;
+        context.ReportDiagnostic(Diagnostic.Create(IgnoredUpdateRule, invocation.Syntax.GetLocation(), method.Name));
     }
 
     private static void AnalyzeTuple(OperationAnalysisContext context, INamedTypeSymbol marker)

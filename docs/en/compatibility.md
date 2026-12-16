@@ -16,7 +16,7 @@ The Framework checks consume the same NuGet archive produced by the modern valid
 
 The `netstandard2.0` asset depends on `System.Collections.Immutable`, `System.Memory`, and `Microsoft.Bcl.HashCode`. NuGet also resolves their transitive dependencies. Use PackageReference and normal restore rather than copying only the ValueCollections DLL. Framework executables may need automatic assembly binding redirects; the package consumer checks exercise them.
 
-A separate [CI experiment](https://github.com/Immutive/ValueCollections/actions/runs/49899754851) published and executed isolated consumers of the released `1.0.0` package with both trimming and Native AOT on Linux x64 (Ubuntu 26.04, .NET SDK 10.0.405). QuickStart and Recipes, including the fictional analysis workflow, passed without suppressing linker warnings. This verifies those workloads and RID only; other RIDs, all APIs, and a general AOT compatibility claim remain unverified.
+A separate [CI experiment](https://github.com/Immutive/ValueCollections/actions/runs/49899754851) published and executed isolated consumers of the released `1.0.0` package with both trimming and Native AOT on Linux x64 (Ubuntu 26.04, .NET SDK 10.0.405). QuickStart and Recipes, including the fictional analysis workflow, passed without suppressing linker warnings. [Additional checks](https://github.com/Immutive/ValueCollections/actions/runs/49900849869) also passed for Deque, MultiMap and PriorityQueue updates. This verifies those workloads and RID only; other RIDs, all APIs, and a general AOT compatibility claim remain unverified.
 
 ## Floating-point NaN values on Framework
 
@@ -26,7 +26,7 @@ Framework's standard default floating-point comparers can give different hashes 
 
 Application code can use constructors, arrays, and the immutable interfaces with C# 7.3. Collection expressions such as `IValueList<int> values = [1, 2, 3]` require a compiler with C# 12 support. Nullable analysis requires a compiler with C# 8 support. These conveniences do not change the collection's runtime contract.
 
-The bundled VC001 analyzer targets Roslyn 4.8 APIs. Its minimum tested compiler host is the .NET SDK 8.0.100; Microsoft's corresponding Visual Studio version is Visual Studio 2022 17.8. The runtime library itself does not require that SDK to be installed on the user's machine. Older analyzer hosts are outside the supported development environment.
+The bundled analyzer (VC001 and VC002) targets Roslyn 4.8 APIs. Its minimum tested compiler host is the .NET SDK 8.0.100; Microsoft's corresponding Visual Studio version is Visual Studio 2022 17.8. The runtime library itself does not require that SDK to be installed on the user's machine. Older analyzer hosts are outside the supported development environment.
 
 ## API across targets
 

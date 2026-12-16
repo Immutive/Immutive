@@ -1,11 +1,11 @@
 ---
 name: immutive-valuecollections
-description: Use Immutive.ValueCollections in C# applications. Apply when selecting immutable collection storage, defining content equality and comparer policies, constructing with builders, interoperating with IImmutable interfaces, using multimaps or priority queues, or correcting VC001 diagnostics.
+description: Use Immutive.ValueCollections in C# applications. Apply when selecting immutable collection storage, defining content equality and comparer policies, constructing with builders, interoperating with IImmutable interfaces, using multimaps or priority queues, or correcting VC001 or VC002 diagnostics.
 ---
 
 # Use Immutive.ValueCollections
 
-Use `Immutive.ValueCollections` as the namespace and package ID. Read the skill from the project's resolved package version. Select its `net10.0` or `netstandard2.0` asset through NuGet; check `docs/en/compatibility.md` in that package for the tested runtime and compiler matrix. Use constructors and arrays in C# 7.3 consumers, or collection expressions with C# 12-capable compilers. Use a Roslyn 4.8 or newer host for the bundled analyzer. Native AOT and trimming are not verified; do not claim compatibility with these publication modes.
+Use `Immutive.ValueCollections` as the namespace and package ID. Read the skill from the project's resolved package version. Select its `net10.0` or `netstandard2.0` asset through NuGet; check `docs/en/compatibility.md` in that package for the tested runtime and compiler matrix. Use constructors and arrays in C# 7.3 consumers, or collection expressions with C# 12-capable compilers. Use a Roslyn 4.8 or newer host for the bundled analyzer. Linux x64 Native AOT and trimming have been tested for the published 1.0.0 representative consumers; consult the compatibility document for limits rather than claiming general compatibility.
 
 ## Choose the semantic domain first
 
@@ -39,7 +39,7 @@ For floating-point NaN data on .NET Framework, choose `FloatingPointComparers.Do
 
 ## Construct and update
 
-Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot.
+Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot. VC002 reports directly discarded update calls as information; use an explicit discard only when intentional. It does not analyze every call form.
 
 Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent updates need a sorted return type. Base value and standard immutable interfaces preserve the sorted result at runtime. Use `IValueList` for positional edits; no `IValueSortedList` is provided. For the key/value behavior of .NET `SortedList<TKey,TValue>`, choose `IValueSortedDictionary` with `ValueSortedArrayDictionary`.
 

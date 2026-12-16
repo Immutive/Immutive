@@ -275,7 +275,7 @@ def check_minimum_host_consumer(version: str, package: Path, work: Path) -> dict
         "runtime": {"kind": ".NET Framework", "release_key": int(facts["FRAMEWORK_RELEASE"]), "clr_version": facts["CLR_VERSION"]},
         "net472_runtime": "not executed; compilation against 4.7.2 references only",
         "selected_assets": selected, "contract_checks": int(facts["CONTRACT_CHECKS"]),
-        "analyzer": {"minimum_host": "Roslyn 4.8", "valid_consumer": "passed", "misuse": "VC001 only", "misuse_files": sorted(expected_misuses)},
+        "analyzer": {"minimum_host": "Roslyn 4.8", "valid_consumer": "passed", "misuse": "VC001 and VC002 as expected", "misuse_files": sorted(expected_misuses)},
     }
 
 

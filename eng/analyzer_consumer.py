@@ -23,6 +23,12 @@ internal readonly struct ExternalNumberCollection : IValueCollection<int>
 
 internal static class AnalyzerValidCases
 {
+    internal static void ValidUpdates(IValueList<int> value, ValueListBuilder<int> builder)
+    {
+        value = value.Add(1);
+        _ = value.Add(2);
+        builder.Add(1);
+    }
     internal static bool ExplicitEquality(IValueList<int> left, IValueList<int> right)
         => object.Equals(left, right) || object.ReferenceEquals(left, right);
     internal static bool NullComparison(IValueList<int> value) => value == null;
@@ -52,6 +58,12 @@ internal static class AnalyzerValidCases
 """
 
 MISUSES = {
+    "IgnoredUpdate.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdate
+{
+    internal static void Update(IValueList<int> value) { value.Add(1); }
+}
+""",
     "InterfaceComparison.cs": """using Immutive.ValueCollections;
 internal static class InterfaceComparison
 {
@@ -94,6 +106,7 @@ internal static class TupleConversionComparison
 
 def write_valid_cases(work: Path) -> None:
     (work / "AnalyzerValidCases.cs").write_text(VALID_CASES, encoding="utf-8")
+    (work / ".editorconfig").write_text("root = true\n[AnalyzerValidCases.cs]\ndotnet_diagnostic.VC002.severity = error\n[IgnoredUpdate.cs]\ndotnet_diagnostic.VC002.severity = error\n", encoding="utf-8")
 
 
 def write_misuses(work: Path) -> set[str]:
@@ -103,15 +116,16 @@ def write_misuses(work: Path) -> set[str]:
 
 
 def verify_rejected_misuses(output: str, returncode: int, expected_files: set[str]) -> None:
-    """Require a VC001 in every probe file, with no unrelated compiler/analyzer error."""
+    """Require exactly the expected diagnostic in every probe and no unrelated errors."""
+    expected = {(name, "VC002" if name == "IgnoredUpdate.cs" else "VC001") for name in expected_files}
     errors = set(re.findall(r"\berror ([A-Z]+\d+)\b", output))
     locations = {
-        location.strip().replace("\\", "/").rsplit("/", 1)[-1]
-        for location in re.findall(r"(?m)^(.+?)\(\d+,\d+\):\s*error VC001\b", output)
+        (location.strip().replace("\\", "/").rsplit("/", 1)[-1], rule)
+        for location, rule in re.findall(r"(?m)^(.+?)\(\d+,\d+\):\s*error (VC00[12])\b", output)
     }
-    if returncode == 0 or errors != {"VC001"} or locations != expected_files:
+    if returncode == 0 or errors != {rule for _, rule in expected} or locations != expected:
         raise ValueError(
-            "Packed analyzer must reject every misuse with VC001 only; "
+            "Packed analyzer must reject every misuse with its expected diagnostic only; "
             f"exit={returncode}, errors={sorted(errors)}, "
-            f"files={sorted(locations)}, expected={sorted(expected_files)}."
+            f"files={sorted(locations)}, expected={sorted(expected)}."
         )

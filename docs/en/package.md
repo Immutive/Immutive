@@ -4,7 +4,7 @@
 
 ## Runtime package
 
-The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
+The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001 and VC002 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
 ## Install a release
 
@@ -25,6 +25,8 @@ The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTIC
 
 VC001 is a warning. Projects that require this diagnostic as an error can set `dotnet_diagnostic.VC001.severity = error` in their .editorconfig. The analyzer detects built-in reference equality on statically identifiable value collections; it does not analyze dynamic runtime values.
 
+VC002 is an informational diagnostic for directly discarded immutable update calls on library collection types. Retain the returned snapshot (`values = values.Add(item)`), or use an explicit discard (`_ = values.Add(item)`) when intentional. Builder mutations, calls via standard immutable interface types, extensions, conditional access, ref/out methods, and external methods are not analyzed by this rule. Set `dotnet_diagnostic.VC002.severity = warning` or `error` in .editorconfig if desired. The analyzer does not prove exclusive ownership or deep immutability.
+
 ## Bundled skill
 
 Read `skills/immutive-valuecollections/SKILL.md` inside the restored package, along with its adjacent references. Select the copy belonging to the project's resolved package version.
@@ -40,4 +42,4 @@ Format and delivery references:
 
 ## Validation
 
-The harness verifies the actual archive's identity, runtime XML, analyzer placement, and bundled skill bytes. It builds and runs an isolated consumer with that archive, and builds a deliberately incorrect reference-comparison sample that must report VC001. Passing compilation alone is not treated as proof that an analyzer loaded.
+The harness verifies the actual archive's identity, runtime XML, analyzer placement, and bundled skill bytes. It builds and runs an isolated consumer with that archive, and builds deliberately incorrect reference-comparison and discarded-update samples that must report VC001 and VC002 respectively. Passing compilation alone is not treated as proof that an analyzer loaded.

@@ -375,6 +375,44 @@ public sealed class EqualityAnalyzerTests
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "AD0001");
     }
 
+    [Theory]
+    [InlineData("IValueList<int> a", "a.Add(1)")]
+    [InlineData("ValueArray<int> a", "a.SetItem(0, 1)")]
+    [InlineData("IValueSet<int> a", "a.Union(new[] { 1 })")]
+    [InlineData("IValueSortedSet<int> a", "a.Clear()")]
+    [InlineData("IValueDictionary<string,int> a", "a.SetItem(\"key\", 1)")]
+    [InlineData("IValueSortedDictionary<string,int> a", "a.Remove(\"key\")")]
+    [InlineData("IValueOrderedDictionary<string,int> a", "a.RemoveAt(0)")]
+    [InlineData("IValueStack<int> a", "a.Push(1)")]
+    [InlineData("IValueQueue<int> a", "a.Enqueue(1)")]
+    [InlineData("ValueDeque<int> a", "a.AddFirst(1)")]
+    [InlineData("ValueMultiMap<string,int> a", "a.Add(\"key\", 1)")]
+    [InlineData("ValuePriorityQueue<int,int> a", "a.Enqueue(1, 2)")]
+    public async Task Discarded_immutable_updates_are_reported_as_information(string argument, string expression)
+    {
+        var diagnostic = Assert.Single(await Analyze($"static class C {{ static void M({argument}) {{ {expression}; }} }}"));
+        Assert.Equal("VC002", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Info, diagnostic.Severity);
+        Assert.Equal(expression, diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
+    }
+
+    [Theory]
+    [InlineData("static void M(IValueList<int> a) { a = a.Add(1); }")]
+    [InlineData("static void M(IValueList<int> a) { _ = a.Add(1); }")]
+    [InlineData("static IValueList<int> M(IValueList<int> a) => a.Add(1);")]
+    [InlineData("static void M(IValueList<int> a) { Console.WriteLine(a.Add(1)); }")]
+    [InlineData("static void M(ValueListBuilder<int> a) { a.Add(1); a.Clear(); }")]
+    [InlineData("static void M(List<int> a) { a.Add(1); a.Clear(); }")]
+    [InlineData("static void M(IValueList<int> a) { a.Contains(1); }")]
+    [InlineData("static void M(IValueStack<IValueList<int>> a) { a.Peek(); }")]
+    [InlineData("static void M(System.Collections.Immutable.IImmutableList<int> a) { a.Add(1); }")]
+    public async Task Used_updates_and_non_update_calls_are_not_reported(string method)
+        => Assert.Empty(await Analyze("static class C { " + method + " }"));
+
+    [Fact]
+    public async Task Unrelated_named_method_is_not_reported()
+        => Assert.Empty(await Analyze("static class C { static IValueList<int> Add(IValueList<int> a) => a; static void M(IValueList<int> a) { Add(a); } }"));
+
     private const string NumberCollectionSource = """
         readonly struct NumberCollection : IValueCollection<int>
         {

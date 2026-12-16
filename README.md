@@ -57,7 +57,7 @@ List, set, dictionary, ordered dictionary, stack, and queue interfaces extend th
 
 `IValueSortedSet<T>` extends `IValueSet<T>`, and `IValueSortedDictionary<TKey,TValue>` extends `IValueDictionary<TKey,TValue>`. Their `OrderingComparer` defines ascending traversal, and their updates return the corresponding sorted interface. Sorted and hash storage retain the same unordered value equality. See [sorted contracts](docs/en/api.md#sorted-contracts) for ordering policies and implementation choices.
 
-Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks.
+Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks. **VC002** reports direct discarded immutable update results as information; [configure diagnostics](docs/en/package.md#analyzer) as needed.
 
 ### Choose storage for the workload
 

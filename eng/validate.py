@@ -292,7 +292,7 @@ FloatingPointConsumer.Verify(condition =>
         except ValueError:
             print(result.stdout, flush=True)
             raise
-        print("Packed analyzer rejected every intentional misuse with VC001: " + ", ".join(sorted(expected_misuses)), flush=True)
+        print("Packed analyzer rejected every intentional misuse with its expected diagnostic: " + ", ".join(sorted(expected_misuses)), flush=True)
     print("Isolated package consumer passed.", flush=True)
 
 

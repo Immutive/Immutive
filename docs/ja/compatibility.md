@@ -16,7 +16,7 @@ Framework側でも、現行.NET向けの検証ジョブで生成した同一のN
 
 `netstandard2.0`のアセットは`System.Collections.Immutable`、`System.Memory`、`Microsoft.Bcl.HashCode`に依存します。推移的な依存もNuGetが復元します。ValueCollectionsのDLLだけをコピーせず、PackageReferenceと通常のrestoreを使ってください。Frameworkの実行ファイルでは自動バインドリダイレクトが必要になる場合があり、パッケージ利用側の検証でも有効にしています。
 
-公開済み `1.0.0` を使用する独立した利用プロジェクトについて、Linux x64（Ubuntu 26.04、.NET SDK 10.0.405）で[探索CI](https://github.com/Immutive/ValueCollections/actions/runs/49899754851)を実行しました。TrimmingとNative AOTの両方で発行と実行に成功し、リンカー警告を抑制せずにQuickStartとRecipes（架空の分析計測シナリオを含む）を確認しています。この確認は対象シナリオとRIDに限ります。他のRID、全API、一般的なAOT互換性の表明は未検証です。
+公開済み `1.0.0` を使用する独立した利用プロジェクトについて、Linux x64（Ubuntu 26.04、.NET SDK 10.0.405）で[探索CI](https://github.com/Immutive/ValueCollections/actions/runs/49899754851)を実行しました。TrimmingとNative AOTの両方で発行と実行に成功し、リンカー警告を抑制せずにQuickStartとRecipes（架空の分析計測シナリオを含む）を確認しています。[追加検証](https://github.com/Immutive/ValueCollections/actions/runs/49900849869)ではDeque、MultiMap、PriorityQueueの更新操作も成功しました。この確認は対象シナリオとRIDに限ります。他のRID、全API、一般的なAOT互換性の表明は未検証です。
 
 ## FrameworkでNaNを扱う場合
 
@@ -26,7 +26,7 @@ Frameworkの標準Comparerでは、等価なNaNのpayloadから異なるハッ�
 
 利用コードはC# 7.3のコンストラクター、配列、イミュータブルインターフェースで記述できます。`IValueList<int> values = [1, 2, 3]`のようなコレクション式にはC# 12対応のコンパイラー、null許容参照型の解析にはC# 8対応のコンパイラーが必要です。これらの構文や解析の選択で、コレクションの実行時の契約は変わりません。
 
-同梱VC001 AnalyzerはRoslyn 4.8のAPIを対象にします。検証する最小のコンパイラーホストは.NET SDK 8.0.100で、Microsoftの対応表ではVisual Studio 2022 17.8に相当します。アプリケーションを実行するだけの環境に、このSDKは必要ありません。それより古いAnalyzerホストは対応する開発環境に含めません。
+同梱Analyzer（VC001・VC002）はRoslyn 4.8のAPIを対象にします。検証する最小のコンパイラーホストは.NET SDK 8.0.100で、Microsoftの対応表ではVisual Studio 2022 17.8に相当します。アプリケーションを実行するだけの環境に、このSDKは必要ありません。それより古いAnalyzerホストは対応する開発環境に含めません。
 
 ## ターゲット間のAPI
 
