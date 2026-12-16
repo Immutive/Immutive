@@ -18,11 +18,11 @@ The release workflow also offers a manual `workflow_dispatch` dry run. It uses t
 
 1. Update `Version` in `Directory.Build.props` through a reviewed change and merge it to `main` after CI succeeds.
 2. Select the verified main commit whose version will be released.
-3. Create and push its matching version tag. For a commit with version `0.1.0-alpha.1`, replace `VERIFIED_MAIN_COMMIT` below with that commit ID:
+3. Create and push its matching version tag. For a commit with version `1.0.0-rc.1`, replace `VERIFIED_MAIN_COMMIT` below with that commit ID:
 
 ```bash
-git tag v0.1.0-alpha.1 VERIFIED_MAIN_COMMIT
-git push origin refs/tags/v0.1.0-alpha.1
+git tag v1.0.0-rc.1 VERIFIED_MAIN_COMMIT
+git push origin refs/tags/v1.0.0-rc.1
 ```
 
 4. The workflow verifies the tagged source, prepares the candidate, and attaches its assets to the GitHub Release. Check the run and the published assets.
@@ -36,7 +36,7 @@ Add or update `.github/release-request.json` through a reviewed change. The file
 ```json
 {
   "schema": 1,
-  "version": "0.1.0-alpha.1"
+  "version": "1.0.0-rc.1"
 }
 ```
 

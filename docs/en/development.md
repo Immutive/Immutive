@@ -40,7 +40,7 @@ The runtime package targets `netstandard2.0` and `net10.0`. Normal CI verifies t
 
 To repeat the Framework checks on Windows, install the SDK from `global.json`, SDK `8.0.100`, and .NET Framework 4.8 or newer. Place the already verified package in `artifacts` in a checkout of the same commit, then run `py -3 eng/validate.py --legacy`. This mode restores isolated consumers without rebuilding the product and writes `artifacts/legacy-verification.json` and Framework test results.
 
-There is no implicit released-package baseline. To compare against an independently selected release of this package, run:
+CI explicitly compares version `1.0.0-rc.1` to the checksum-verified `0.1.0-alpha.1` GitHub Release. Local validation has no implicit baseline. To compare against an independently selected release of this package, run:
 
 ```bash
 python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nupkg

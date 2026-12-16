@@ -18,11 +18,11 @@ PRでは、Linuxでの通常検証、同一アーカイブを使ったWindowsの
 
 1. `Directory.Build.props`の`Version`を変更し、レビューとCIを通して`main`へ取り込みます。
 2. 公開するバージョンを持つ、検証済みのmainコミットを選びます。
-3. バージョンと一致するタグを作り、pushします。バージョンが`0.1.0-alpha.1`の場合は、次の`VERIFIED_MAIN_COMMIT`を実際のコミットIDに置き換えます。
+3. バージョンと一致するタグを作り、pushします。バージョンが`1.0.0-rc.1`の場合は、次の`VERIFIED_MAIN_COMMIT`を実際のコミットIDに置き換えます。
 
 ```bash
-git tag v0.1.0-alpha.1 VERIFIED_MAIN_COMMIT
-git push origin refs/tags/v0.1.0-alpha.1
+git tag v1.0.0-rc.1 VERIFIED_MAIN_COMMIT
+git push origin refs/tags/v1.0.0-rc.1
 ```
 
 4. ワークフローがタグのソースを検証し、候補成果物を準備して、GitHub Releaseへassetを添付します。実行結果と公開されたassetを確認してください。
@@ -36,7 +36,7 @@ git push origin refs/tags/v0.1.0-alpha.1
 ```json
 {
   "schema": 1,
-  "version": "0.1.0-alpha.1"
+  "version": "1.0.0-rc.1"
 }
 ```
 
