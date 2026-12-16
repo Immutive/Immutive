@@ -68,11 +68,35 @@ StructureTree tree = selected.Read(after);
 | `comparison.Changes` を列挙 | 1 | 1 |
 | `comparison.After.Values` を列挙 | 1 | 1 |
 
-先に `Read(before)` で単価を表示してから `Compare(before, after)` を使うと、変更前の単価をもう一度取得します。最初の注文だけが届いた時点で作ったツリーを後から比較に渡す操作は、現在の公開 API にはありません。
+## 先に読んだ注文と比較する
 
-単価が 100 以上の明細を `Where` で選ぶ場合、変更前が 100、変更後が 50 なら、変更後の注文を単独で読んだ結果は空です。比較では片側が条件を満たせば両側の値を使うため、`comparison.After.Values` から 50 を取得でき、変更は 100 から 50 への値下げになります。片側だけを表示する場合でも、条件の判定に両方の入力を読むことがあります。
+最初の注文を画面に出した後で改訂版が届く場合は、最初の `Read` の結果を取っておきます。[注文の実行例](../examples/OrderReview/Program.cs) では、単価が 100 以上の明細を調べます。明細 7 の単価は 100 から 50 に下がります。`lines` は `fields.Lines` です。
 
-一つのツリーを繰り返し検索する場合、`Values` の列挙は目的の項目に達するまでに別の値も読みます。対象の明細があらかじめ分かっているなら、先に `ByKey` で選んでおきます。多数の値を何度も探す場合は、同じ結果の中で取得できた値だけを `Path` で索引化できます。欠損は同じ親の位置を指すため、[元の指定の位置](keys.md#取得件数が変わる指定を画面の行に戻す)で区別します。別の定義とパスが一致しても、取得関数が同じ意味を持つとは限りません。
+```csharp
+var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
+var prices = schema.Select(byValue.UnitPrice);
+var original = prices.Read(before);
+var path = original.Values.Single().Path;
+
+var revised = prices.Read(after);
+var result = prices.CompareTrees(original, revised);
+bool found = result.After.TryGetNode(path, out var unitPrice);
+```
+
+| 同じ位置を調べる操作 | 結果 |
+|---|---|
+| `original.TryGetNode(path, out var oldPrice)` | `true`。単価 100 |
+| `revised.TryGetNode(path, out _)` | `false`。変更後だけでは条件外 |
+| `result.After.TryGetNode(path, out var unitPrice)` | `true`。変更前が条件に合うので、変更後の単価 50 も比較対象 |
+| `result.Changes.Single().Kind` | `Modified`。明細は残っている |
+
+二つとも **同じ `prices` インスタンスの `Read`** で取得します。`Select` や `RestoreSelection` をやり直した結果や、比較結果の `Before`・`After` を渡すと `ArgumentException` になります。比較相手を変えるときも `original` を使えます。未取得の値は必要なときに読みます。結果を使い終えるまで入力を変更しないでください。
+
+## 既知の位置から値を探す
+
+明細番号が最初から分かる場合は `ByKey` で選びます。表示中の項目から元の値に戻るときは `GetSourcePath()` で論理位置を得て、`TryGetNode` に渡せます。`StructurePath.Root` はルートを指します。位置を探す途中で必要なキーや選択条件は評価されます。
+
+値が null でもノードが存在すれば `true`、その位置が選択外か存在しなければ `false` です。`Missing` の `Path` は最後に到達した親を指すことがあります。指定した値を取得できたかは `Status` で確認し、同じ位置の欠損は [元の指定の番号](keys.md#取得件数が変わる指定を画面の行に戻す) で区別します。別の定義とパスが一致しても、取得関数が同じ意味を持つとは限りません。
 
 取得関数が例外を送出した場合も、同じ結果でその項目をたどると失敗が再現します。入力を修正して再試行するときは、新しい評価を始めます。
 

@@ -650,13 +650,16 @@ internal sealed class CatalogPlan<TSource>
         // 判定済みの値と例外は左右それぞれのセッションで共有する。
         internal Predicate<int> Matcher(StructureNode.Group group, Binding.Filter filter, bool keysOnly)
         {
-            var current = Current.Matches(group, filter, Path);
+            // 各入力の判定が別の入力のキーを保持しないようにする。
+            // 元の値の条件にパスは不要。表示条件はそれぞれの実際の位置で評価する。
+            bool display = filter.Context is not null;
+            var current = Current.Matches(group, filter, display ? Path : StructurePath.Root);
             var ignored = keysOnly ? CollectionPolicyChange.ValueEquality : CollectionPolicyChange.None;
-            if (Other is null || !Other.LogicalRoot.TryGetNode(Path, out var node) ||
+            if (Other is null || !Other.LogicalRoot.TryGetNode(Path, out var node, display, out var peerPath) ||
                 node is not StructureNode.Group peer || (group.GetPolicyChanges(peer) & ~ignored) != CollectionPolicyChange.None)
                 return i => current[i];
 
-            var other = Other.Matches(peer, filter, Path);
+            var other = Other.Matches(peer, filter, peerPath);
             return i =>
             {
                 if (current[i]) return true;

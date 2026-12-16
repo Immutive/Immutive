@@ -80,24 +80,32 @@ internal static partial class StructureNodeExtensions
     /// <param name="result">成功時の元ノード。失敗時はnull。</param>
     public static bool TryGetNode(this StructureNode node, StructurePath path,
         [NotNullWhen(true)] out StructureNode? result)
+        => node.TryGetNode(path, out result, resolvePath: false, out _);
+
+    // 検索に使ったキーと、このツリーのキーは、等価でも表記や参照先が異なる。
+    internal static bool TryGetNode(this StructureNode node, StructurePath path,
+        [NotNullWhen(true)] out StructureNode? result, bool resolvePath, out StructurePath actual)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(path);
         var current = node;
-        foreach (var segment in path)
+        actual = StructurePath.Root;
+        var segments = new StructurePath.RootFirstSegments(path);
+        for (int i = 0; i < path.Count; i++)
         {
             if (current is not StructureNode.Group group)
             {
                 result = null;
                 return false;
             }
-            int index = group.FindChild(segment);
+            int index = group.FindChild(segments[i]);
             if (index < 0)
             {
                 result = null;
                 return false;
             }
             current = group.Children[index];
+            if (resolvePath) actual = actual.Append(current.Segment);
         }
         result = current;
         return true;

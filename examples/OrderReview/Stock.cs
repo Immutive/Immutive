@@ -64,5 +64,16 @@ internal static class StockExample
             !changes.Any(c => c is { Before.Value: 90m, After.Value: 80m }) ||
             !changes.Any(c => c is { Before.Value: "A", After.Value: "a" }))
             throw new InvalidOperationException("販売価格と出荷コードの表記が変わる想定です。");
+
+        var previous = selected.Read(before);
+        var current = selected.Read(after);
+        var compared = selected.CompareTrees(previous, current);
+        if (!compared.Changes.Select(c => (c.Kind, c.Path)).SequenceEqual(changes.Select(c => (c.Kind, c.Path))))
+            throw new InvalidOperationException("在庫を先に読み取っても同じ変更を検出する想定です。");
+        foreach (var value in previous.Values)
+        {
+            if (!current.TryGetNode(value.Path, out var found) || found.Path[1].Key is not "a")
+                throw new InvalidOperationException("辞書と集合のどちらも商品コードの大文字と小文字を同一視します。");
+        }
     }
 }

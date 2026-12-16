@@ -94,12 +94,20 @@ var lines = fields.Lines;
 var display = japanese with { NumberFormat = "N2" };
 var byText = lines.WhereDisplayValue(lines.UnitPrice, display, text => text == "100.00");
 var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
-foreach (var row in new[] { byText, byValue })
-{
-    var result = schema.Select(row.UnitPrice).Compare(before, after);
-    var change = result.Changes.Single();
-    Require(Equals(change.Before?.Value, 100m) && Equals(change.After?.Value, 50m), "片側が一致した行");
-}
+var prices = schema.Select(byValue.UnitPrice);
+var original = prices.Read(before);
+var path = original.Values.Single().Path;
+
+var revised = prices.Read(after);
+var result = prices.CompareTrees(original, revised);
+bool found = result.After.TryGetNode(path, out var unitPrice);
+Require(!revised.TryGetNode(path, out _) && !revised.Values.Any(), "変更後だけでは条件外");
+Require(found && unitPrice?.Value is 50m &&
+    result.Changes.Single() is { Kind: StructureChangeKind.Modified, Before.Value: 100m, After.Value: 50m },
+    "単価が下がって条件から外れた明細");
+
+var byTextChange = schema.Select(byText.UnitPrice).Compare(before, after).Changes.Single();
+Require(byTextChange is { Before.Value: 100m, After.Value: 50m }, "表示文字列が片側で一致した明細");
 
 // 変更の件数だけが必要な場合は、その場で数える。
 var counter = new ChangeCounter();

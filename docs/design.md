@@ -10,7 +10,8 @@
 StructureSchema<T>                         入力から独立した定義
 ├─ Read(input) → StructureTree             一つの入力の値
 │  └─ ForDisplay(style) → StructureDisplayTree
-└─ Compare(before, after) → StructureComparison
+├─ Compare(before, after) ───────────────┐ 入力を二つ渡す
+└─ CompareTrees(left, right) ───────────┴→ StructureComparison
    ├─ Before / After → StructureTree       比較に使った左右の値
    ├─ Changes → StructureChange の列挙     論理位置ごとの変更
    └─ ForDisplay(style) → StructureDisplayComparison
@@ -45,6 +46,8 @@ StructureSchema<T>                         入力から独立した定義
 
 一つの指定から複数の値が返る場合も、値が一つも返らない場合もあります。明細 7 と 8 を個別に指定して両方が欠けると、二つの結果の位置はどちらも親の明細一覧までになります。元の指定は `SelectionIndex` で識別します。表示名やパスの文字列表現は、保存する項目の識別子には使いません。
 
+`tree.TryGetNode(path, out node)` は、このツリーにあるノードをルートから探します。位置照合では選択前のインデックス、キー照合では比較と同じ規則を使います。たとえば大文字と小文字を区別しない場合、変更前のキー「a」で変更後の「A」に到達でき、見つかったノードの位置には実際の表記「A」が残ります。欠損した値のパスを検索すると、到達できた親が見つかる場合があります。[位置とキーのテスト](../tests/ChangeReuse/Program.cs)
+
 ## 定義を作り、対象を選び、表示を決める
 
 | 目的 | 操作 | 変わる範囲 |
@@ -70,6 +73,10 @@ StructureSchema<T>                         入力から独立した定義
 定義の構築や探索では入力を読みません。評価では、選択した値に加えて、照合に必要なキーや条件判定に使う値も読みます。必要な値を後から読むため、結果を使い終えるまで入力を変更しないでください。
 
 一回の `Read` または `Compare` の結果の中で、取得済みの値や失敗を共有します。差分と左右の詳細を表示するなら、同じ比較の `Changes`、`Before`、`After` を使います。別に `Read` を呼ぶと新しい評価が始まります。[取得回数と失敗の再利用](../tests/ChangeReuse/TreeReuse.cs)
+
+先に読んだ注文を後から改訂版と比べるときは、[同じスキーマインスタンスで読んだ二つのツリーを `CompareTrees` に渡します](selection.md#先に読んだ注文と比較する)。スキーマ ID や位置が等しくても、取得関数や照合規則が等しいとは限りません。同じ項目を改めて選んだスキーマも、別の取得元として扱います。
+
+比較で共有するのは各入力の値や条件判定です。どの要素を比較に含めるかは、相手に応じて決めます。単独で読んだツリーの内容は変わりません。比較結果の `Before` と `After` はすでに相手の条件判定を反映しているため、次の比較には元の `Read` の結果を使います。[異なる相手との並行比較](../tests/ChangeReuse/ReuseBoundaries.cs)
 
 一回だけ集計する場合は `VisitValues` と `VisitChanges` を使えます。受け手が `false` を返すと、そこで通知と走査を止めます。照合に使うキーや条件判定に必要な値は、その時点ですでに取得している場合があります。配列の走査を高速化するときも、要素の定義、論理位置、通知順と停止の扱いを保ちます。[走査のテスト](../tests/SelectionContracts/ArrayVisits.cs)
 

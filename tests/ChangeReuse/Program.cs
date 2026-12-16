@@ -115,11 +115,26 @@ static void CheckPaths()
 static void CheckLifetime()
 {
     var (changes, before, after) = Detached();
+    var (segment, label) = DetachedSegment();
     GC.Collect();
     GC.WaitForPendingFinalizers();
     GC.Collect();
     Check(!before.IsAlive && !after.IsAlive);
+    Check(!label.IsAlive && segment.MemberId == "Amount");
     Check(changes.Single().After!.Value is 2m);
+}
+
+// 経路の要素だけを保存したとき、表示名の関数が参照したデータを保持しない。
+[MethodImpl(MethodImplOptions.NoInlining)]
+static (StructurePathSegment, WeakReference) DetachedSegment()
+{
+    var data = new byte[100];
+    var schema = StructureSchema.Define<int>("amount",
+        b => b.Scalar("Amount", x => x, label: culture => data.Length.ToString(culture)));
+    var tree = schema.Read(123);
+    var path = tree.Values.Single().Path;
+    Check(tree.TryGetNode(path, out var amount) && amount.Value is 123);
+    return (path[0], new(data));
 }
 
 static void CheckNestedKeys()

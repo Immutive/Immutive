@@ -150,9 +150,10 @@ public sealed partial class StructureTree
     {
         ArgumentNullException.ThrowIfNull(path);
         var current = Root;
+        var segments = new E.StructurePath.RootFirstSegments(path.Inner);
         for (int i = 0; i < path.Count; i++)
         {
-            int index = current.Inner is E.StructureNode.Group group ? group.FindChild(path[i].Inner) : -1;
+            int index = current.Inner is E.StructureNode.Group group ? group.FindChild(segments[i]) : -1;
             if (index < 0)
             {
                 node = null;
@@ -276,20 +277,8 @@ public sealed class StructureChange
         => new(() => new(ActualPath(root, logical)));
 
     private static E.StructurePath ActualPath(E.StructureNode root, E.StructurePath logical)
-    {
-        var current = root;
-        var actual = E.StructurePath.Root;
-        foreach (var segment in logical)
-        {
-            if (current is not E.StructureNode.Group group)
-                throw new InvalidOperationException("A change path left its source tree.");
-            int index = group.FindChild(segment);
-            if (index < 0) throw new InvalidOperationException("A change path is absent from its source tree.");
-            current = group.Children[index];
-            actual = actual.Append(current.Segment);
-        }
-        return actual;
-    }
+        => E.StructureNodeExtensions.TryGetNode(root, logical, out _, resolvePath: true, out var actual)
+            ? actual : throw new InvalidOperationException("A change path is absent from its source tree.");
     /// <summary>変更の種類です。</summary>
     public StructureChangeKind Kind { get; }
     /// <summary>照合に用いた論理位置です。</summary>

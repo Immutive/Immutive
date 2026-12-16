@@ -69,6 +69,8 @@ var comparison = selected.Compare(before, after);
 
 `comparison.Changes` に、明細 7 の単価と送料の変更が含まれます。比較と表示の両方が必要なときは、最初から `Compare` を使います。`comparison.Before` と `comparison.After` はそれぞれ `StructureTree` なので、`Read` を別に呼ばずに左右の値を使えます。
 
+改訂版が後から届く場合は、同じ `selected` で読んだ二つのツリーを `selected.CompareTrees(original, revised)` に渡せます。[先に読んだ注文と比較する例](docs/selection.md#先に読んだ注文と比較する) では、`TryGetNode` で値下げ後の単価を調べます。
+
 ## 同じ変更を日本語と英語で表示する
 
 ```csharp

@@ -110,26 +110,33 @@ internal sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyCollec
             yield return cursor.LastSegment!;
     }
 
+    // 短いパスは親を最大 6 回たどる。深いツリーは配列で逆順にして線形時間で探す。
+    internal readonly struct RootFirstSegments
+    {
+        private readonly StructurePath path;
+        private readonly PathSegment[]? buffer;
+
+        internal RootFirstSegments(StructurePath path)
+        {
+            this.path = path;
+            if (path.Count <= 4) return;
+            buffer = new PathSegment[path.Count];
+            for (int i = buffer.Length - 1; i >= 0; i--)
+            {
+                buffer[i] = path.LastSegment!;
+                path = path.Parent!;
+            }
+        }
+
+        internal PathSegment this[int index] => buffer is null ? path.AncestorAt(index + 1).LastSegment! : buffer[index];
+    }
+
     /// <summary>root-first順でセグメントを列挙します。</summary>
     public IEnumerator<PathSegment> GetEnumerator()
     {
-        // A typical collection/member path needs at most six parent hops.
-        // Keep the linear buffer for deeper trees.
-        if (Count <= 4)
-        {
-            for (int depth = 1; depth <= Count; depth++)
-                yield return AncestorAt(depth).LastSegment!;
-            yield break;
-        }
-        var segments = new PathSegment[Count];
-        var cursor = this;
-        for (int i = Count - 1; i >= 0; i--)
-        {
-            segments[i] = cursor.LastSegment!;
-            cursor = cursor.Parent!;
-        }
-        foreach (var segment in segments)
-            yield return segment;
+        var segments = new RootFirstSegments(this);
+        for (int i = 0; i < Count; i++)
+            yield return segments[i];
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

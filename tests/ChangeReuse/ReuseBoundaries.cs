@@ -8,6 +8,44 @@ internal static class ReuseBoundaries
         DifferentPartners();
         FailedPredicate();
         MissingKeys();
+        ReleasePartner();
+    }
+
+    private static void ReleasePartner()
+    {
+        foreach (var display in new[] { false, true })
+        {
+            var (remaining, key) = ReadOneSide(display);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            Assert(!key.IsAlive);
+            Assert(!remaining.Values.Any());
+        }
+    }
+
+    // 片方が条件を満たせば、もう一方の判定は未評価のまま残る。
+    // その判定が、比較を終えた相手のキーを参照し続けないこと。
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (StructureTree, WeakReference) ReadOneSide(bool display)
+    {
+        var line = StructureSchema.Define<Line>("line", b => b.Scalar("Price", x => x.UnitPrice));
+        var order = StructureSchema.Define<Order>("order", b => b.Repeat("Lines", x => x.Lines, line));
+        var batch = StructureSchema.Define<Batch>("batch",
+            b => b.Repeat("Orders", x => x.Orders, x => x.Id, order, StringComparer.OrdinalIgnoreCase));
+        var orders = batch.GetRepeat<Order>("Orders");
+        var lines = orders.All().Repeat(orders.Element.GetRepeat<Line>("Lines"));
+        var price = lines.Element.GetField<decimal>("Price");
+        var match = display
+            ? lines.WhereDisplayValue(price, new(), text => text == "150")
+            : lines.Where(price, value => value >= 100m);
+        var selected = batch.Select(match.Get(price));
+        var key = new string('A', 20);
+        var left = selected.Read(new([new(key, [new("1", 150)])]));
+        var right = selected.Read(new([new(new string('a', 20), [new("1", 90)])]));
+        var comparison = selected.CompareTrees(left, right);
+        Assert(comparison.Before.Values.Single().Value is 150m);
+        return (right, new(key));
     }
 
     private static StructureSchema<Order> Define(Func<Line, decimal> read)
