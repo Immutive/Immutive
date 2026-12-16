@@ -102,7 +102,9 @@ def try_guide(package, source, version, sdk, document):
                    DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1",
                    DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
                    DOTNET_CLI_USE_MSBUILD_SERVER="0", MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false",
-                   TreatWarningsAsErrors="true")
+                   # SDK のワークロードが暗黙に追加するローカルの復元元も無効化する。
+                   DisableImplicitLibraryPacksFolder="true", DisableImplicitNuGetFallbackFolder="true",
+                   RestoreConfigFile=str(root / "NuGet.Config"), TreatWarningsAsErrors="true")
 
         def dotnet(*args):
             result = subprocess.run(["dotnet", *args], cwd=root, env=env, stdout=subprocess.PIPE,
