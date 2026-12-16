@@ -11,10 +11,22 @@
     <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
   </PropertyGroup>
   <ItemGroup>
-    <None Update="README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../StructuralView.Generator/StructuralView.Generator.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
+  <Target Name="PreparePackageReadme" BeforeTargets="_GetPackageFiles" DependsOnTargets="InitializeSourceControlInformation">
+    <PropertyGroup>
+      <_DocsRevision>$(RepositoryCommit)</_DocsRevision>
+      <_DocsRevision Condition="'$(_DocsRevision)' == ''">$(SourceRevisionId)</_DocsRevision>
+      <_DocsRevision Condition="'$(_DocsRevision)' == ''">main</_DocsRevision>
+      <_Readme>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/README.md'))</_Readme>
+      <_Readme>$(_Readme.Replace('/blob/main/', '/blob/$(_DocsRevision)/').Replace('/tree/main/', '/tree/$(_DocsRevision)/'))</_Readme>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)README.md" Lines="$([MSBuild]::Escape($(_Readme)))" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+  </Target>
   <Target Name="IncludeStructureGenerator" DependsOnTargets="ResolveReferences">
     <ItemGroup>
       <TfmSpecificPackageFile Include="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'StructuralView.Generator'">

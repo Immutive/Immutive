@@ -1,0 +1,42 @@
+"""配布する ZIP の内容と、ビルド元のコミットを突き合わせる。"""
+from pathlib import Path
+import re
+import subprocess
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+REPOSITORY = "https://github.com/Immutive/StructuralView"
+NAME = "Immutive.StructuralView"
+
+
+def verify_distribution(package: Path, source: Path):
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
+    version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
+    dlls = {"lib/net10.0/StructuralView.dll", "analyzers/dotnet/cs/StructuralView.Generator.dll"}
+    expected = dlls | {NAME + ".nuspec", "README.md", "lib/net10.0/StructuralView.xml",
+                       "[Content_Types].xml", "_rels/.rels"}
+    with ZipFile(package) as archive:
+        paths = archive.namelist()
+        props = [name for name in paths if re.fullmatch(
+            r"package/services/metadata/core-properties/[^/]+\.psmdcp", name)]
+        if len(props) != 1 or len(paths) != len(expected) + 1 or set(paths) != expected.union(props):
+            raise RuntimeError("パッケージの同梱ファイルを確認してください。")
+        metadata = ET.fromstring(archive.read(NAME + ".nuspec"))
+        repo = metadata.find(".//{*}repository")
+        for name, value in [("id", NAME), ("authors", "P-tan"), ("version", version),
+                            ("readme", "README.md")]:
+            if metadata.findtext(".//{*}" + name) != value:
+                raise RuntimeError("パッケージの登録情報が一致しません。 " + name)
+        if (repo is None or repo.get("url") != REPOSITORY or repo.get("type") != "git"
+                or repo.get("commit") != commit or metadata.findall(".//{*}dependency")):
+            raise RuntimeError("ビルド元または依存関係が一致しません。")
+        for name in dlls:
+            # CodeView の RSDS、GUID (16)、age (4) に続く UTF-8 の PDB 名を調べる。
+            data = archive.read(name)
+            paths = re.findall(rb"RSDS.{20}([^\0]+\.pdb)\0", data, re.S)
+            if len(paths) != 1 or not paths[0].replace(b"\\", b"/").startswith(b"/_/src/"):
+                raise RuntimeError("デバッグ情報のパスが正規化されていません。 " + name)
+        text = archive.read("README.md").decode("utf-8-sig").replace("\r\n", "\n")
+        template = (source / "src/StructuralView/README.md").read_text(encoding="utf-8-sig")
+        if text.strip() != template.replace("/main/", "/" + commit + "/").strip():
+            raise RuntimeError("同梱 README とソースまたは参照先のコミットが一致しません。")

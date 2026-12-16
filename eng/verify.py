@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from verify_sdk10 import verify_sdk10
+from verify_distribution import verify_distribution
 
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTION = ROOT / "StructuralView.slnx"
@@ -40,6 +41,8 @@ def contracts():
 def verify_package(feed, source=ROOT):
     run("dotnet", "pack", "src/StructuralView", "-c", "Release", "--no-build",
         "-warnaserror", "-o", feed, cwd=source)
+    if (source / "eng/verify_distribution.py").is_file():
+        verify_distribution(next(feed.glob("*.nupkg")), source)
     return check_package(feed)
 
 
