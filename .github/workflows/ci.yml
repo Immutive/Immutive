@@ -38,6 +38,17 @@ jobs:
           fi
           unset GH_TOKEN
           python3 eng/validate.py "${args[@]}"
+      - name: Validate the published RC in an isolated consumer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! grep -Fq '<Version>1.0.0-rc.1</Version>' Directory.Build.props; then exit 0; fi
+          feed="$RUNNER_TEMP/published-rc"
+          gh release download v1.0.0-rc.1 --repo Immutive/ValueCollections --dir "$feed"
+          (cd "$feed" && sha256sum --check SHA256SUMS)
+          unset GH_TOKEN
+          PYTHONPATH=eng python3 -c 'import sys; from pathlib import Path; from validate import check_consumer; check_consumer("1.0.0-rc.1", Path(sys.argv[1]))' "$feed"
       - name: Publish measured coverage and uncovered areas
         if: always()
         run: |

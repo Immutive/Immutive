@@ -274,6 +274,10 @@ source構築込みの測定。移管のみの割当はN32/N4096でArray 40 B、H
 
 永続ValueDictionaryのBuildは1.711 µs、MoveToImmutableは1.676 µs、両方3320 B/op。平均値の順位は測定誤差を考慮する必要がある。MoveToImmutableはBuilderを空にする一方、Badeend Buildは編集を終了する。 [測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
 
+## Orderedの等価比較
+
+4096件の独立したint/int辞書同士を比較。共通処理20.244 µs（Error 1.1511 µs）、位置を直接比較する処理9.810 µs（Error 0.1354 µs）。いずれもマネージド割当0 B。同一runnerのShortRun。[測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989)。
+
 ## 再現と出典
 
 測定対象のコミットをcheckoutし、benchmark guideのprofileとフィルターを使用する。現在のコードを測る場合は別の測定として記録する。共有runnerの測定値は性能保証ではない。

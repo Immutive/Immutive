@@ -102,3 +102,51 @@ public class OrderedNativeEqualityBenchmarks
     [Benchmark]
     public bool Native() => left.Equals(right);
 }
+
+[MemoryDiagnoser]
+public class OrderedSortedSetEqualityBenchmarks
+{
+    private ValueSortedSet<int> left = null!, right = null!;
+    [GlobalSetup]
+    public void Setup()
+    {
+        var input = Enumerable.Range(0, 4096).ToArray();
+        left = new(input);
+        right = new(input);
+        if (!Native() || !Shared()) throw new InvalidOperationException("Sorted equality inputs differ.");
+    }
+    [Benchmark(Baseline = true)] public bool Shared() => ValueEquality.SetEquals(left, right);
+    [Benchmark] public bool Native() => left.Equals(right);
+}
+
+[MemoryDiagnoser]
+public class OrderedSortedTreeEqualityBenchmarks
+{
+    private ValueSortedDictionary<int, int> left = null!, right = null!;
+    [GlobalSetup]
+    public void Setup()
+    {
+        var input = Inputs.Pairs(4096);
+        left = new(input);
+        right = new(input);
+        if (!Native() || !Shared()) throw new InvalidOperationException("Sorted equality inputs differ.");
+    }
+    [Benchmark(Baseline = true)] public bool Shared() => ValueEquality.DictionaryEquals(left, right);
+    [Benchmark] public bool Native() => left.Equals(right);
+}
+
+[MemoryDiagnoser]
+public class OrderedSortedArrayEqualityBenchmarks
+{
+    private ValueSortedArrayDictionary<int, int> left = null!, right = null!;
+    [GlobalSetup]
+    public void Setup()
+    {
+        var input = Inputs.Pairs(4096);
+        left = new(input);
+        right = new(input);
+        if (!Native() || !Shared()) throw new InvalidOperationException("Sorted equality inputs differ.");
+    }
+    [Benchmark(Baseline = true)] public bool Shared() => ValueEquality.DictionaryEquals(left, right);
+    [Benchmark] public bool Native() => left.Equals(right);
+}

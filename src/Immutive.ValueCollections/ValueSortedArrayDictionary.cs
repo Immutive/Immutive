@@ -172,7 +172,27 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueSortedDicti
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueSortedArrayDictionary<TKey, TValue>? other) => Equals((IValueDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueDictionary<TKey, TValue>? other) => ValueEquality.DictionaryEquals(this, other);
+    public bool Equals(IValueDictionary<TKey, TValue>? other)
+    {
+        if (other is not ValueSortedArrayDictionary<TKey, TValue> map || !ReferenceEquals(OrderingComparer, map.OrderingComparer))
+            return ValueEquality.DictionaryEquals(this, other);
+        if (Count != map.Count || !ReferenceEquals(KeyComparer, map.KeyComparer) ||
+            !ReferenceEquals(ValueComparer, map.ValueComparer)) return false;
+        if (ReferenceEquals(items, map.items)) return true;
+        var order = OrderingComparer;
+        var keys = KeyComparer;
+        var values = ValueComparer;
+        var leftKeys = items.Keys;
+        var rightKeys = map.items.Keys;
+        var leftValues = items.Values;
+        var rightValues = map.items.Values;
+        for (int i = 0; i < Count; i++)
+        {
+            if (order.Compare(leftKeys[i], rightKeys[i]) != 0 || !keys.Equals(leftKeys[i], rightKeys[i]) ||
+                !values.Equals(leftValues[i], rightValues[i])) return false;
+        }
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueDictionary<TKey, TValue> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>

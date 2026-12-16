@@ -110,7 +110,23 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueSortedSet<T>? other) => Equals((IValueSet<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueSet<T>? other) => ValueEquality.SetEquals(this, other);
+    public bool Equals(IValueSet<T>? other)
+    {
+        if (other is not ValueSortedSet<T> set || !ReferenceEquals(OrderingComparer, set.OrderingComparer))
+            return ValueEquality.SetEquals(this, other);
+        if (Count != set.Count || !ReferenceEquals(ElementComparer, set.ElementComparer)) return false;
+        if (ReferenceEquals(items, set.items)) return true;
+        var order = OrderingComparer;
+        var equality = ElementComparer;
+        using var x = items.GetEnumerator();
+        using var y = set.items.GetEnumerator();
+        while (x.MoveNext())
+        {
+            y.MoveNext(); // Same count and ordering.
+            if (order.Compare(x.Current, y.Current) != 0 || !equality.Equals(x.Current, y.Current)) return false;
+        }
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueSet<T> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>

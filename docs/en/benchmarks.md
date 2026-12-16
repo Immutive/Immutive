@@ -274,6 +274,10 @@ In #36 persistent dictionary equality was 239.089 µs for ValueDictionary, 240.9
 
 Persistent ValueDictionary Build: 1.711 µs; MoveToImmutable: 1.676 µs; both 3320 B/op. Account for measurement uncertainty when interpreting mean rankings. MoveToImmutable resets the builder, whereas Badeend Build ends editing. [Measurement log](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
 
+## Ordered equality fast path
+
+Two independent 4096-entry ordered dictionaries of int/int. Shared comparison 20.244 µs (Error 1.1511 µs), direct positional comparison 9.810 µs (Error 0.1354 µs); neither allocated managed memory. ShortRun on the same hosted runner. [Measurement](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989).
+
 ## Reproduction and sources
 
 Check out the measured commit and use the profiles and filters in the benchmark guide. Record measurements of current code as a separate run. Hosted runner measurements are not performance guarantees.
