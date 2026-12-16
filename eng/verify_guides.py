@@ -4,8 +4,16 @@ import shutil
 import subprocess
 
 from verify_cases import check_types, index
-from verify_matrix import TARGETS, launch
+from verify_matrix import TARGETS, check_targets, launch
 from verify_usage import blocks, PACKAGE
+
+
+def stage_resources(root, source):
+    resources = Path("resources")
+    shutil.copytree(source / "eng/package-resources", root / resources, ignore=shutil.ignore_patterns("bin", "obj"))
+    for project in ("ShippingModels", "ResourceClient"):
+        check_targets(root / resources / project / f"{project}.csproj")
+    return resources / "ResourceClient"
 
 
 def verify_guides(root, source, run, args, version):
@@ -60,7 +68,8 @@ foreach (var type in typeof(StructurePath).Assembly.GetExportedTypes())
     Console.WriteLine(type.FullName);
 """, encoding="utf-8")
     write_project(inventory)
-    apps = [folder for folder, _ in projects] + [inventory]
+    client = stage_resources(root, source)
+    apps = [folder for folder, _ in projects] + [inventory, client, client.parent / "ShippingModels"]
     entries = "".join(f'<Project Path="{folder.as_posix()}/{folder.name}.csproj" />' for folder in apps)
     (root / "Guides.slnx").write_text(f"<Solution>{entries}</Solution>", encoding="utf-8")
     run("dotnet", "build", "Guides.slnx", "-m:2", *args, cwd=root)
@@ -70,6 +79,7 @@ foreach (var type in typeof(StructurePath).Assembly.GetExportedTypes())
             dll = root / folder / "bin/Release" / target / f"{folder.name}.dll"
             return subprocess.check_output(launch(dll, target), cwd=root, encoding="utf-8")
 
+        run(*launch(root / client / "bin/Release" / target / "ResourceClient.dll", target), cwd=root)
         runtime, *types = execute(inventory).splitlines()
         if not runtime.startswith(target.removeprefix("net") + "."):
             raise RuntimeError(f"{target} の実行時の版が違います。{runtime}")

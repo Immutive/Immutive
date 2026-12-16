@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants Condition="'$(PublishAot)' != 'true'">$(DefineConstants);REFLECTION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ShippingModels/ShippingModels.csproj" />
+    <PackageReference Include="Immutive.StructuralView" Version="[$(ConsumerVersion)]" />
+  </ItemGroup>
+</Project>
