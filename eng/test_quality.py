@@ -1,13 +1,28 @@
 from pathlib import Path
 import tempfile
 import unittest
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from check_repository import check_project, check_project_list, parse_version
 from check_rebuild import compare
+from verify_distribution import verify_terms
 
 
 class QualityGuardTests(unittest.TestCase):
+    def test_package_terms(self):
+        def inspect(fields):
+            verify_terms(ET.fromstring(f'<package xmlns="urn:nuspec"><metadata>{fields}</metadata></package>'))
+
+        inspect("")
+        optional = "<requireLicenseAcceptance>false</requireLicenseAcceptance>"
+        inspect(optional)
+        for fields in ('<license type="expression">MIT</license>', '<license type="file">README.md</license>',
+                       "<licenseUrl>https://example.org/test</licenseUrl>", "<copyright>Test</copyright>",
+                       "<requireLicenseAcceptance>true</requireLicenseAcceptance>", optional * 2):
+            with self.subTest(fields=fields), self.assertRaisesRegex(RuntimeError, "利用条件"):
+                inspect(fields)
+
     def test_only_competitors_is_built_separately(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

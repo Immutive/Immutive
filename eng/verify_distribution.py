@@ -9,6 +9,16 @@ REPOSITORY = "https://github.com/Immutive/StructuralView"
 NAME = "Immutive.StructuralView"
 
 
+def verify_terms(metadata):
+    # 現在の配布設定に利用条件の指定はない。採用時に同梱物と期待する登録情報を一緒に更新する。
+    for name in ("license", "licenseUrl", "copyright"):
+        if metadata.find(".//{*}" + name) is not None:
+            raise RuntimeError("パッケージに想定外の利用条件があります。 " + name)
+    acceptance = metadata.findall(".//{*}requireLicenseAcceptance")
+    if len(acceptance) > 1 or (acceptance and (acceptance[0].text or "").strip().lower() != "false"):
+        raise RuntimeError("パッケージの利用条件への同意設定を確認してください。")
+
+
 def verify_distribution(package: Path, source: Path):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
     version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
@@ -26,6 +36,7 @@ def verify_distribution(package: Path, source: Path):
         if len(props) != 1 or len(paths) != len(expected) + 1 or set(paths) != expected.union(props):
             raise RuntimeError("パッケージの同梱ファイルを確認してください。")
         metadata = ET.fromstring(archive.read(NAME + ".nuspec"))
+        verify_terms(metadata)
         repo = metadata.find(".//{*}repository")
         for name, value in [("id", NAME), ("authors", "P-tan"), ("version", version),
                             ("readme", "README.md")]:
