@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Estimate_Net" xml:space="preserve"><value>商品代</value></data>
+  <data name="Freight" xml:space="preserve"><value>送料</value></data>
+  <data name="Estimate_Tax" xml:space="preserve"><value>税額</value></data>
+</root>

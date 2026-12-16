@@ -98,7 +98,7 @@ StructureSchema<T>                         入力から独立した定義
 
 ## 表示と出力
 
-`ForDisplay(style)` は `StructureStyle` で指定した表示名、書式、表示順、非表示の設定を適用します。比較の左右は `GetCounterpart` で対応をたどれます。[表示言語や数値書式](display.md#表示言語と数値書式)を切り替えても、元の `Changes` は変わりません。表示文字列を明示的に選択条件に使う `WhereDisplayValue` は、取得・比較の対象を決める操作です。
+`ForDisplay(style)` は `StructureStyle` で指定した表示名、書式、表示順、非表示の設定を適用します。比較の左右は `GetCounterpart` で対応をたどれます。[表示言語や数値書式](display.md#表示言語と数値書式)を切り替えても、元の `Changes` は変わりません。[見積書の例](display-defaults.md)では翻訳の不足を入力データを読む前に確認できます。表示文字列を明示的に選択条件に使う `WhereDisplayValue` は、取得・比較の対象を決める操作です。
 
 一つの比較から[階層表示や縦持ち・横持ちの表](../examples/OrderReview/tables.md)を出せます。`StructureLayout` は出力時の配置を指定します。非表示にした値や識別キーは元の結果に残り得るため、アクセス制御はアプリが行います。
 
@@ -115,7 +115,7 @@ StructureSchema<T>                         入力から独立した定義
 | 前回の定義と何が変わったか | `ExportStructure` と `StructureDefinitionSnapshot.Compare` | 項目の配置、宣言した型や規則の ID の違い |
 | 前回と同じ項目を選べるか | `SaveSelection` と `RestoreSelection` | 保存した指定を現在の定義と照合規則で解決できるか |
 
-選択を復元できても、型や計算の意味が変わっていることがあります。アプリが実行可能な定義を組み立て、必要な互換性を確認してから選択を復元します。関数の意味を変えたら規則 ID も更新します。同じ ID のまま税率だけを変えると、定義比較では検出できません。[再起動と移行の例](restart.md)
+選択を復元できても、型や計算の意味が変わっていることがあります。アプリが実行可能な定義を組み立て、必要な互換性を確認してから選択を復元します。関数の意味を変えたら規則 ID も更新します。同じ ID のまま税率だけを変えると、定義比較では検出できません。[再起動と移行の例](restart.md)・[再帰する部品の計算を再登録する例](../tests/ExtensionScopes/Reopen.cs)
 
 ## 設計を確かめる
 

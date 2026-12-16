@@ -15,6 +15,7 @@ try
 catch (NotSupportedException) { }
 Boundaries.Check();
 Metadata.Check();
+Reopen.Check();
 ScopeRegressions.Check();
 Addresses();
 Mutual();

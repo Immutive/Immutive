@@ -29,6 +29,7 @@ foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order
 
 Quote.Verify();
 CollectionDisplay.Verify();
+DisplayDefaults.Verify();
 
 // 名前と順序は別々に上書きできる。表示順を変えても比較順は変わらない。
 foreach (var notice in new[] { ShippingNotice.StructureSchema, StructureSchema.From<ShippingNotice>("shipping-notice") })

@@ -4,6 +4,7 @@ using Immutive.StructuralView;
 using OrderFlow;
 
 SelectKeys();
+NamedPrices.Check();
 static void SelectKeys()
 {
     var schema = Inventory.StructureSchema;

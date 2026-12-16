@@ -15,6 +15,10 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
 var options = new CSharpParseOptions(LanguageVersion.CSharp14);
 var serial = 0;
 
+Run("矩形配列の軸、座標の選択、保存と表示", ShapeContracts.CheckGrid);
+Run("Flags の符号ビット、未定義値、表示名、選択と保存", ShapeContracts.CheckFlags);
+Run("相互に参照する部品と組立の経路を有限に選ぶ", ShapeContracts.CheckParts);
+
 Run("外部から配置を増やせず、ツリーや平たい表に無効な設定を指定できない", () =>
 {
     var (compilation, _) = Generate("""
