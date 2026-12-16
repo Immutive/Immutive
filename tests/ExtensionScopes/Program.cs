@@ -1,5 +1,10 @@
 using Immutive.StructuralView;
 
+if (args is ["--measure"])
+{
+    Measurements.Run();
+    return;
+}
 
 var folders = Folder.StructureSchema;
 try

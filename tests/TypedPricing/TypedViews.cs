@@ -23,7 +23,23 @@ internal static class TypedViews
         var direct = single.Extend(pricing, line => new Pricing(line), out var mapped);
         var free = single.Extend(pricing, line => new Pricing(line with { UnitPrice = 0m }), out _);
         var amountField = mapped.Get(Pricing.StructureFields.Total);
-        Check(direct.Select(amountField).Read(input.Lines[0]).Values.Single().Value is 1100m);
+        var total = direct.Select(amountField);
+        var line = input.Lines[0];
+        var definition = direct.GetFields().Single(f => f.MemberId == "Total");
+        var choice = direct.Select(direct.GetSelection(definition));
+        foreach (var schema in new[] { total, choice, direct.RestoreSelection(total.SaveSelection()) })
+        {
+            Check(schema.Read(line).Values.Single().Value is 1100m);
+            var diff = schema.Compare(line, line with { Quantity = 3 });
+            var change = diff.Changes.Single();
+            Check(diff.HasChanges && ReferenceEquals(diff.Changes.Single(), change));
+            Check(direct.TryGetField(change, out var source) && source.Id == definition.Id);
+            var displayed = diff.ForDisplay(new()).After.Values.Single();
+            Check(displayed.Text == "税込1650");
+            Check(schema.TryGetField(displayed, out var item) && item.Id == definition.Id);
+            var same = schema.Compare(line, line with { });
+            Check(!same.Changes.Any() && !same.HasChanges);
+        }
         Reject(() => free.Select(amountField));
         Reject(() => sales.Select(lines.ByKey(1).Get(gross)));
         Reject(() => quote.Extend(lines.Source, pricing, line => new Pricing(line), out _));

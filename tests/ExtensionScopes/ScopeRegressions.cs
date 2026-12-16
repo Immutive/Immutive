@@ -7,6 +7,8 @@ internal static class ScopeRegressions
 
     internal static void Check()
     {
+        SingleMember(fail: false);
+        SingleMember(fail: true);
         ReadSibling(fail: false);
         ReadSibling(fail: true);
         DuplicateKeys(laterFailure: false);
@@ -14,6 +16,32 @@ internal static class ScopeRegressions
         CompareGrandchildren(all: false);
         CompareGrandchildren(all: true);
         Console.WriteLine("追加項目の再入、失敗の共有、重複キー、孫の並行比較を確認しました。");
+    }
+
+    private static void SingleMember(bool fail)
+    {
+        int calls = 0;
+        StructureTree tree = null!;
+        var failure = new InvalidOperationException("数量を取得できません。");
+        var definition = StructureSchema.Define<Component>("component", b =>
+        {
+            b.Scalar<int>("Id", _ => throw new Exception("未選択の ID を読みました。"));
+            b.Scalar("Quantity", p =>
+            {
+                Interlocked.Increment(ref calls);
+                Throws<InvalidOperationException>(() => tree.Root.Children.Single());
+                return fail ? throw failure : p.Quantity;
+            });
+        });
+        tree = definition.Select(definition.GetField<int>("Quantity")).Read(new(7, 3, []));
+        Parallel.For(0, 16, _ =>
+        {
+            if (fail)
+                Require(ReferenceEquals(failure, Throws<InvalidOperationException>(() => tree.Root.Children.Single())));
+            else
+                Require(tree.Root.Children.Single().Value is 3);
+        });
+        Require(calls == 1);
     }
 
     private static void ReadSibling(bool fail)

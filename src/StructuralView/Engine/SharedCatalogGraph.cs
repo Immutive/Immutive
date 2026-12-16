@@ -38,6 +38,7 @@ internal sealed partial class SharedCatalogGraph
     private readonly Node root;
     private readonly CatalogId id;
     private readonly Dictionary<string, string> pinned = new(StringComparer.Ordinal);
+    internal bool HasObjectRoot => root.Shape.Kind == CatalogKind.Object;
     internal bool IsRecursive => root.ReachesCycle;
 
     internal bool ReachesCycle(FieldReference? parent) => parent is null

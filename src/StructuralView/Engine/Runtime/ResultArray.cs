@@ -16,6 +16,7 @@ internal readonly struct ResultArray<T> : IEquatable<ResultArray<T>>, IReadOnlyL
     private ImmutableArray<T> Items => storage.IsDefault ? ImmutableArray<T>.Empty : storage;
 
     internal ImmutableArray<T> Storage => deferred is null ? Items : deferred.ToImmutableArray();
+    internal DeferredItems<T>? Deferred => deferred;
     internal int Length => Count;
 
     /// <summary>要素数を取得します。</summary>

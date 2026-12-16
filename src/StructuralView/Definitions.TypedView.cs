@@ -41,7 +41,7 @@ public sealed partial class StructureSchema<T>
         RequireComplete();
         ValidateView(view, map);
         var next = new DefinitionContext(context.Family, source: context);
-        var result = AttachView(view, map, next);
+        var result = AttachView(view.MapSource(map), next);
         fields = new(view.Context);
         fields.Register(result.Context);
         return result;
@@ -54,7 +54,7 @@ public sealed partial class StructureSchema<T>
         RequireComplete();
         ValidateView(view, map);
         var scope = RepeatScope(repeat);
-        var result = AttachView(repeat, scope, view, map);
+        var result = AttachView(repeat, scope, view.MapSource(map));
         fields = new(view.Context);
         fields.Register(result.Context);
         return result;
@@ -84,13 +84,13 @@ public sealed partial class StructureSchema<T>
             throw new NotSupportedException("Use a reusable object definition for the calculation model.");
     }
 
-    private StructureSchema<T> AttachView<TView>(StructureSchema<TView> extra, Func<T, TView> map,
+    private StructureSchema<T> AttachView(StructureSchema<T> extra,
         DefinitionContext next)
     {
-        RequireDistinctMembers(Catalog.GetChildren(), extra.Catalog.GetChildren());
+        extra.RequireDistinctMembers(Catalog.GetChildren());
         next.IncludeMembers(extra.Context);
         next.ImportRules(DefinitionPath.Members([]), extra.Context);
-        return FromCatalog(Catalog.Extend(extra.Catalog, map), next);
+        return FromCatalog(Catalog.AttachObject(null, extra.Catalog), next);
     }
 
     private (E.FieldDefinition Repeat, E.FieldDefinition Element, StructureSchema<TElement> Existing)
@@ -105,20 +105,20 @@ public sealed partial class StructureSchema<T>
         return (scope, element, context.ChildSchema(repeat.Path, () => repeat.Element));
     }
 
-    private StructureSchema<T> AttachView<TElement, TView>(StructureRepeat<T, TElement> repeat,
+    private StructureSchema<T> AttachView<TElement>(StructureRepeat<T, TElement> repeat,
         (E.FieldDefinition Repeat, E.FieldDefinition Element, StructureSchema<TElement> Existing) scope,
-        StructureSchema<TView> extra, Func<TElement, TView> map)
+        StructureSchema<TElement> extra)
     {
-        RequireDistinctMembers(Catalog.GetChildren(scope.Element.Reference), extra.Catalog.GetChildren());
+        extra.RequireDistinctMembers(Catalog.GetChildren(scope.Element.Reference));
         var next = new DefinitionContext(context.Family, source: context);
         next.ImportRules(repeat.Path.Element(), extra.Context);
         var existing = scope.Existing;
         var childContext = new DefinitionContext(existing.Context.Family, source: existing.Context);
         childContext.IncludeMembers(extra.Context);
         childContext.ImportRules(DefinitionPath.Members([]), extra.Context);
-        var child = StructureSchema<TElement>.FromCatalog(existing.Catalog.Extend(extra.Catalog, map), childContext);
+        var child = StructureSchema<TElement>.FromCatalog(existing.Catalog.AttachObject(null, extra.Catalog), childContext);
         next.SetChildSchema(repeat.Path, child);
-        return FromCatalog(Catalog.Extend(scope.Repeat.Reference, extra.Catalog, map), next);
+        return FromCatalog(Catalog.AttachElements(scope.Repeat, scope.Element, extra.Catalog), next);
     }
 }
 

@@ -8,27 +8,28 @@ namespace Immutive.StructuralView;
 public sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyList<StructurePathSegment>
 {
     internal E.StructurePath Inner { get; }
-    private readonly Lazy<StructurePathSegment[]> segments;
+    private StructurePathSegment[]? segments;
+    private StructurePathSegment[] Segments => Volatile.Read(ref segments) ??
+        LazyInitializer.EnsureInitialized(ref segments, CreateSegments);
 
-    internal StructurePath(E.StructurePath inner)
-    {
-        Inner = inner;
-        segments = new(() => inner.Select(segment => new StructurePathSegment(segment)).ToArray());
-    }
+    private StructurePathSegment[] CreateSegments()
+        => Inner.Select(static segment => new StructurePathSegment(segment)).ToArray();
+
+    internal StructurePath(E.StructurePath inner) => Inner = inner;
 
     /// <summary>ルートの位置です。</summary>
     public static StructurePath Root { get; } = new(E.StructurePath.Root);
     /// <summary>経路要素数です。</summary>
     public int Count => Inner.Count;
     /// <summary>ルートからの経路要素です。</summary>
-    public StructurePathSegment this[int index] => segments.Value[index];
+    public StructurePathSegment this[int index] => Segments[index];
     /// <summary>ルートならtrueです。</summary>
     public bool IsRoot => Inner.IsRoot;
     /// <summary>親の位置です。ルートではnullです。</summary>
     public StructurePath? Parent => Inner.Parent is { } parent ? new(parent) : null;
     /// <summary>末尾の要素です。ルートでは null です。</summary>
     public StructurePathSegment? LastSegment => Inner.LastSegment is { } last
-        ? segments.IsValueCreated ? segments.Value[^1] : new(last)
+        ? Volatile.Read(ref segments) is { } cache ? cache[^1] : new(last)
         : null;
 
     /// <summary>ルート側から順に並んだ経路要素から位置を作ります。空ならルートを返します。</summary>
@@ -115,7 +116,7 @@ public sealed class StructurePath : IEquatable<StructurePath>, IReadOnlyList<Str
         _ => ""
     }));
     /// <inheritdoc/>
-    public IEnumerator<StructurePathSegment> GetEnumerator() => ((IEnumerable<StructurePathSegment>)segments.Value).GetEnumerator();
+    public IEnumerator<StructurePathSegment> GetEnumerator() => ((IEnumerable<StructurePathSegment>)Segments).GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 

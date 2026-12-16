@@ -8,10 +8,26 @@ internal static class Boundaries
 
     internal static void Check()
     {
+        RootCollections();
         NullableGroups();
         ReservedIds();
         Composition();
         Console.WriteLine("値型の null、定義の使い回し、別の追加 ID、入力の変換、選択の境界を確認しました。");
+    }
+
+    private static void RootCollections()
+    {
+        var source = StructureSchema.From<Address[]>("addresses");
+        var repeat = source.GetRepeat<Address>();
+        var extended = source.Extend(repeat, "fees", b => b.Scalar("Fee", a => a.Zone * 2));
+        var items = extended.GetRepeat<Address>();
+        var fee = items.Element.GetField<int>("Fee");
+        var selected = extended.Select(items.ByIndex(0).Get(fee));
+        Address[] input = [new(3), new(4)];
+        Require(selected.Read(input).Values.Single().Value is 6);
+        Require(extended.RestoreSelection(selected.SaveSelection()).Read(input).Values.Single().Value is 6);
+        Require(extended.Read(input).Values.Count(v => v.Path[^1].MemberId == "Fee") == 2);
+        Reject<ArgumentException>(() => source.Extend("add", b => b.Scalar("Count", x => x.Length)));
     }
 
     private static void NullableGroups()

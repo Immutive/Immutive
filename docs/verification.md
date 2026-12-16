@@ -17,6 +17,17 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 二つ目のコマンドでは [性能とメモリ](../benchmarks/README.md) を調べます。時間計測は並行ビルドが終わってから実行してください。
 
+## 項目の追加と評価を計測する
+
+[追加先ごとの計測](../tests/ExtensionScopes/Measurements.cs) を個別に実行できます。生成した型と手書き定義を使う通常のテストは、引数を付けずに実行します。
+
+```sh
+dotnet run --project tests/ExtensionScopes -c Release -f net10.0 -- --measure
+dotnet run --project tests/ExtensionScopes -c Release -f net11.0 -- --measure
+```
+
+住所の全配置、共有した定義、配送先だけへの追加と、部品ツリーの孫 256 件のうち 1 件または全件を読む場合を区別します。`extend` は定義の追加、`cold` は追加から選択・初回取得まで、`read` は選択済みの定義の再利用、`changes` は変更の件数、`delta` は変更前後の金額の差の合計です。各操作について先に計算結果、値とキーの取得回数を検査し、ウォームアップ後 13 回の中央値を表示します。時間と割り当て量は同じ実行環境で比較してください。
+
 ## Native AOT
 
 Linux x64 では C/C++ リンカーと zlib 開発用パッケージを用意し、次を実行します。
