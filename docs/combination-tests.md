@@ -50,7 +50,7 @@
 | 共有する定義、再帰、計算項目、再入、キーの重複と例外 | [追加先](../tests/ExtensionScopes/Program.cs)、[並行取得](../tests/ExtensionScopes/ScopeRegressions.cs)、[入力変換の区別](../tests/TypedPricing/TypedViews.cs) |
 | 通常の辞書と順序付き辞書、集合、値の比較規則 | [残存キーの相対順、実装の差し替え、キーだけの選択](../tests/ChangeReuse/CollectionSemantics.cs) |
 | 型の境界値、null、空文字列、無限大、未定義の列挙値 | [モデルから求めた 55 項目の位置・宣言型・値を、選択の復元後や訪問時にも照合](../tests/ChangeReuse/ScalarLimits.cs) |
-| 32 ビット整数の最小値と最大値、連続するキーと離れたキー | [追加・削除の位置、並べ替え、保存したキーの検索](../tests/ChangeReuse/SparseKeys.cs) |
+| 32 ビット整数の最小値と最大値、連続するキーと離れたキー | [追加・削除の位置、並べ替え、保存したキーの検索](../tests/ChangeReuse/SparseKeys.cs)、[欠番と重複、独自の照合規則、初回の並行検索](../tests/StructuralView.EngineRegression/IntegerKeys.cs) |
 | 同一参照の比較と片側だけを残したときの入力の寿命 | [条件の有無、差分の列挙前・途中・完了後、値と例外の共有](../tests/ChangeReuse/SnapshotSharing.cs) |
 | 入力の列挙子、離れた要素の並行取得、読み込みを解除できる型 | [例外時の解放、未指定の値を取得しないこと、比較と描画の後の型の回収](../tests/ChangeReuse/EvaluationLifetime.cs) |
 | 遅延評価に使う内部リスト | [論理長が `int.MaxValue` の場合の位置、再入、値と例外の共有、全要素の評価後に取得関数を解放すること](../tests/StructuralView.EngineRegression/DeferredStorage.cs) |
