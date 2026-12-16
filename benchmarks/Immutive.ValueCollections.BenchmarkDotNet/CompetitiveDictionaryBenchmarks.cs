@@ -266,7 +266,7 @@ public class CompetitiveDictionaryEqualityBenchmarks
         // Independent construction excludes the reference-equality fast path.
         // Warm every comparison so all seven cases measure repeated equality.
         if (!BclImmutableContentEquals() || !BclFrozenContentEquals() ||
-            !ValuePersistentNativeEquals() || !ValueHashNativeEquals() || !BadeendNativeEquals() ||
+            !ValuePersistentNativeEquals() || !ValueHashNativeEquals() || !ValueHashInterfaceEquals() || !BadeendNativeEquals() ||
             !ImToolsContentEquals() || !TreesContentEquals())
             throw new InvalidOperationException("Competitive dictionary equality inputs differ.");
     }
@@ -282,6 +282,9 @@ public class CompetitiveDictionaryEqualityBenchmarks
 
     [Benchmark]
     public bool ValueHashNativeEquals() => left.ValueHash.Equals(right.ValueHash);
+
+    [Benchmark]
+    public bool ValueHashInterfaceEquals() => ValueEquality.DictionaryEquals(left.ValueHash, right.ValueHash);
 
     [Benchmark]
     public bool BadeendNativeEquals() => left.Badeend.Equals(right.Badeend);

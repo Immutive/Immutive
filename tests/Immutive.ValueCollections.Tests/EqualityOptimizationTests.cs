@@ -147,6 +147,10 @@ public sealed class EqualityOptimizationTests
         Assert.False(left.Equals(new ValueSet<int>([11, 12], policy)));
         Assert.False(left.Equals(new ValueSet<int>([1, 2, 3], new ResidueComparer())));
         var hash = new ValueHashSet<int>([13, 12, 11], policy);
+        var copy = new ValueHashSet<int>([1, 2, 3], policy);
+        Assert.True(copy.Equals(hash));
+        Assert.False(copy.Equals(new ValueHashSet<int>([1, 2, 4], policy)));
+        Assert.False(copy.Equals(new ValueHashSet<int>([1, 2, 3], new ResidueComparer())));
         Assert.True(left.Equals((IValueSet<int>)hash));
         Assert.True(hash.Equals((IValueSet<int>)left));
         Assert.Equal(left.GetHashCode(), hash.GetHashCode());
@@ -171,6 +175,15 @@ public sealed class EqualityOptimizationTests
         Assert.False(left.Equals(new ValueDictionary<int, string?>(first, new ResidueComparer(), values)));
         Assert.False(left.Equals(new ValueDictionary<int, string?>(first, keys, new NullableIgnoreCaseComparer())));
         var hash = new ValueHashDictionary<int, string?>(second, keys, values);
+        var copy = new ValueHashDictionary<int, string?>(first.Concat(second), keys, values);
+        Assert.True(copy.Equals(hash));
+        Assert.Equal("Alpha", copy[11]);
+        Assert.False(copy.Equals(hash.SetItem(12, "")));
+        Assert.False(copy.Equals(hash.Remove(11).Add(14, "ALPHA")));
+        Assert.False(copy.Equals(new ValueHashDictionary<int, string?>(first, new ResidueComparer(), values)));
+        Assert.False(copy.Equals(new ValueHashDictionary<int, string?>(first, keys, new NullableIgnoreCaseComparer())));
+        Assert.Throws<ArgumentException>(() => new ValueHashDictionary<int, string?>(
+            first.Append(new KeyValuePair<int, string?>(11, "different")), keys, values));
         Assert.True(left.Equals((IValueDictionary<int, string?>)hash));
         Assert.True(hash.Equals((IValueDictionary<int, string?>)left));
         Assert.Equal(left.GetHashCode(), hash.GetHashCode());
