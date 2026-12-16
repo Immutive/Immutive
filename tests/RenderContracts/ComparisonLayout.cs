@@ -39,7 +39,7 @@ internal static class ComparisonLayout
         UseCase.Verified(37);
     }
 
-    private static IEnumerable<StructureLayout> Layouts()
+    internal static IEnumerable<StructureLayout> Layouts()
     {
         yield return new StructureLayout.Tree();
         foreach (var shape in Enum.GetValues<StructureTableShape>())

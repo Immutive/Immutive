@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from verify_cases import check_types, index
 from verify_matrix import TARGETS, launch
 from verify_usage import blocks, PACKAGE
 
@@ -17,6 +18,17 @@ def verify_guides(root, source, run, args, version):
         "generated-shapes": ["3"],
         "display-defaults": None,
     }
+
+    def write_project(folder, extra=""):
+        (root / folder / f"{folder.name}.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <RootNamespace>OrderExample</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="{PACKAGE}" Version="{version}" />{extra}</ItemGroup>
+</Project>""", encoding="utf-8")
+
     projects = []
     for name, expected in guides.items():
         guide = (source / "docs" / f"{name}.md").read_text(encoding="utf-8")
@@ -35,24 +47,36 @@ def verify_guides(root, source, run, args, version):
                 for resource in (source / "tests/DisplayContracts").glob("EstimateLabels*.resx"):
                     shutil.copyfile(resource, app / resource.name)
                 extra = '<AdditionalFiles Include="EstimateLabels.resx" />'
-            (app / f"{folder.name}.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType><TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks>
-    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
-    <RootNamespace>OrderExample</RootNamespace>
-  </PropertyGroup>
-  <ItemGroup><PackageReference Include="{PACKAGE}" Version="{version}" />{extra}</ItemGroup>
-</Project>""", encoding="utf-8")
+            write_project(folder, extra)
             projects.append((folder, output))
     if len(projects) != 7:
         raise RuntimeError(f"ガイドの実行例は 7 本です。検出数 {len(projects)}")
-    entries = "".join(f'<Project Path="{folder.as_posix()}/{folder.name}.csproj" />' for folder, _ in projects)
+    inventory = Path("guides/public-types")
+    (root / inventory).mkdir()
+    (root / inventory / "Program.cs").write_text("""
+using Immutive.StructuralView;
+Console.WriteLine(Environment.Version);
+foreach (var type in typeof(StructurePath).Assembly.GetExportedTypes())
+    Console.WriteLine(type.FullName);
+""", encoding="utf-8")
+    write_project(inventory)
+    apps = [folder for folder, _ in projects] + [inventory]
+    entries = "".join(f'<Project Path="{folder.as_posix()}/{folder.name}.csproj" />' for folder in apps)
     (root / "Guides.slnx").write_text(f"<Solution>{entries}</Solution>", encoding="utf-8")
     run("dotnet", "build", "Guides.slnx", "-m:2", *args, cwd=root)
+    cases = index(source)
     for target in TARGETS:
-        for folder, expected in projects:
+        def execute(folder):
             dll = root / folder / "bin/Release" / target / f"{folder.name}.dll"
-            result = subprocess.check_output(launch(dll, target), cwd=root, encoding="utf-8")
+            return subprocess.check_output(launch(dll, target), cwd=root, encoding="utf-8")
+
+        runtime, *types = execute(inventory).splitlines()
+        if not runtime.startswith(target.removeprefix("net") + "."):
+            raise RuntimeError(f"{target} の実行時の版が違います。{runtime}")
+        check_types(source, cases, types)
+        print(f"{target} 実行時 {runtime}、公開型 {len(types)} 件と利用場面を照合しました。", flush=True)
+        for folder, expected in projects:
+            result = execute(folder)
             if result.rstrip() != expected.rstrip():
                 raise RuntimeError(f"{target} {folder} の出力が一致しません。{result!r}")
         print(f"{target} 利用ガイドの実行例 {len(projects)} 件を確認しました。", flush=True)

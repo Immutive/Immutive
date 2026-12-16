@@ -19,9 +19,11 @@ internal static partial class DisplayTree
             CheckOrder(schema);
             CheckSides(schema);
             CheckEvents(schema);
-            CheckMatching(schema);
         }
+        CheckPermutations();
         CheckReuse();
+        CheckRepeatedOutput();
+        CheckTranslations();
         UseCase.Verified(29);
         UseCase.Verified(30);
         UseCase.Verified(31);
@@ -110,6 +112,7 @@ internal static partial class DisplayTree
         var orders = Permute([1, 2, 3]).Select(ids =>
             new Order(new(0), ids.Select(i => new Line(i, 10 * i, 1)).ToArray())).ToArray();
         Check(orders.Length == 16);
+        int pairs = 0, masks = 0;
         foreach (var before in orders)
         foreach (var after in orders)
         {
@@ -121,6 +124,10 @@ internal static partial class DisplayTree
                 .SequenceEqual(screen.After.EnumerateNodes()));
             Check(screen.EnumeratePairs(StructureComparisonOrder.Before).Select(p => p.Before).OfType<StructureDisplayNode>()
                 .SequenceEqual(screen.Before.EnumerateNodes()));
+            var left = before.Lines.Select(l => l.Id).ToArray();
+            var right = after.Lines.Select(l => l.Id).ToArray();
+            pairs += CheckOrder(screen, left, right);
+            masks += CheckVisibility(comparison, style, left, right);
             VerifySide(screen.Before, before, after, StructureChangeKind.Removed);
             VerifySide(screen.After, after, before, StructureChangeKind.Added);
 
@@ -150,6 +157,8 @@ internal static partial class DisplayTree
                 }
             }
         }
+
+        Check(pairs == 512 && masks == 640);
 
         static IEnumerable<int[]> Permute(int[] ids)
         {

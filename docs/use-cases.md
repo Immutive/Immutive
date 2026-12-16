@@ -1,6 +1,6 @@
 # 利用場面と回帰テスト
 
-番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.md)です。各リンクはモデルや検査を含む実行コードです。[検証手順](verification.md)に従って、リンク先のプロジェクトを実行できます。
+番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.md)です。42〜45 は、比較・表示・出力の組み合わせを調べます。[公開型と利用場面](public-types.md)からも番号を探せます。各リンクはモデルや検査を含む実行コードです。[検証手順](verification.md)に従って、リンク先のプロジェクトを実行できます。
 
 | 番号 | 利用場面 | 確かめること | 実行例 |
 |---|---|---|---|
@@ -45,6 +45,10 @@
 | 39 | 別アセンブリから利用 | 実パッケージを使ってモデルと利用側を別々に構築して実行する | [verify_usage](../eng/verify_usage.py) |
 | 40 | 不変の入力 | 同じ住所を二か所に置き、一部を共有した改訂後も元の値を読める | [ImmutableInputs](../tests/ChangeReuse/ImmutableInputs.cs) |
 | 41 | 論理ツリー | 二重の繰り返しで定義と実要素を分け、入力なしで項目と祖先をたどれる | [Program](../tests/SelectionContracts/Program.cs) |
+| 42 | 別表記のキーで比較 | 直接比較、再比較、左右の反転と全停止位置での通知を検査する | [ComparisonOrder](../tests/SelectionContracts/ComparisonOrder.cs) |
+| 43 | 並べ替えの見え方 | 左右に見える明細から優先順と可視性を判定する | [DisplayOrder](../tests/DisplayContracts/DisplayOrder.cs) |
+| 44 | HTML の構造 | 辞書の表示方法と表の配置ごとに見出し、セル、変更行を照合する | [TableContent](../tests/RenderContracts/TableContent.cs) |
+| 45 | 横持ちの空欄 | 未投影、非表示、欠損、null、空文字列を区別する | [TableContent](../tests/RenderContracts/TableContent.cs) |
 
 ## 適用範囲
 

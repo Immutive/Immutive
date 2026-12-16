@@ -7,6 +7,7 @@ using Immutive.StructuralView;
 TreeTables.Check();
 ComparisonLayout.Check();
 DictionaryTables.Check();
+TableTests.TableContent.Check();
 var examples = OrderCase.ShippingExamples;
 var styles = examples.Select(row => new StructureStyle
 {

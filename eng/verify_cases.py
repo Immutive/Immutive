@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-MIN_CASES = 41
+MIN_CASES = 45
 PACKAGE_CASE = 39
 
 
@@ -37,3 +37,37 @@ def check_report(cases, project, target, report):
         raise RuntimeError(f"{project.name} {target} 利用場面の未実行 {sorted(expected - seen)} "
                            f"未登録 {sorted(seen - expected)}")
     return {number for number, _ in seen}
+
+
+def check_types(root, cases, exported):
+    # Type.FullName は入れ子を +、型引数の数をバッククォートと個数で表す。
+    def display(name):
+        if not name.startswith("Immutive.StructuralView."):
+            raise ValueError(f"公開型の名前空間が異なります。{name}")
+        short = name.removeprefix("Immutive.StructuralView.").replace("+", ".")
+        return re.sub(r"`(\d+)", lambda m: "<" + "," * (int(m[1]) - 1) + ">", short)
+
+    names = [display(name) for name in exported]
+    if not names or len(names) != len(set(names)):
+        raise ValueError(f"公開型の一覧が空または重複しています。{names}")
+    mapped = set()
+    covered = set()
+    phases = {"定義", "選択", "評価", "比較", "表示", "出力"}
+    text = (root / "docs/public-types.md").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if not line.startswith("| ") or line.startswith("| 操作 "):
+            continue
+        phase, ids, listed = map(str.strip, line.strip("|").split("|"))
+        references = {int(i) for i in ids.split("・")}
+        if phase not in phases or not references <= set(cases):
+            raise ValueError(f"操作または利用場面を確認してください。{line}")
+        for cell in listed.split("、"):
+            name = cell.strip("`")
+            if cell != f"`{name}`" or not name or name in mapped:
+                raise ValueError(f"公開型の表記または重複を確認してください。{cell}")
+            mapped.add(name)
+        covered.update(references)
+    if set(names) != mapped or set(cases) != covered:
+        raise ValueError(f"公開型の未登録 {sorted(set(names) - mapped)} "
+                         f"未検出 {sorted(mapped - set(names))} "
+                         f"未対応の利用場面 {sorted(set(cases) - covered)}")

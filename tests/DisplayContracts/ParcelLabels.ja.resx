@@ -1,0 +1,10 @@
+<root>
+  <data name="Shipment_n" xml:space="preserve"><value>番号</value></data>
+  <data name="Parcel_Quantity" xml:space="preserve"><value>数量</value></data>
+  <data name="Parcel_Product" xml:space="preserve"><value>商品</value></data>
+  <data name="ParcelBox_Item" xml:space="preserve"><value>内容</value></data>
+  <data name="Parcel_Charge" xml:space="preserve"><value>送料</value></data>
+  <data name="Parcel_Options" xml:space="preserve"><value>配送方法</value></data>
+  <data name="DeliveryMode_Express" xml:space="preserve"><value>速達</value></data>
+  <data name="DeliveryMode_Insured" xml:space="preserve"><value>保険</value></data>
+</root>

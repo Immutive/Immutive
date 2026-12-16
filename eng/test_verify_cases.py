@@ -6,7 +6,7 @@ import unittest
 
 from verify_docs import check_navigation
 from verify_matrix import TARGETS, check_targets, launch
-from verify_cases import MIN_CASES, PACKAGE_CASE, check_report, index
+from verify_cases import MIN_CASES, PACKAGE_CASE, check_report, check_types, index
 
 
 class CoverageTests(unittest.TestCase):
@@ -43,6 +43,22 @@ class CoverageTests(unittest.TestCase):
                 check_report(cases, self.project, "net10.0", self.report)
         self.report.write_text("1\tCheck.cs\n1\tCheck.cs", encoding="utf-8")
         self.assertEqual(check_report(cases, self.project, "net10.0", self.report), {1})
+
+    def test_types(self):
+        mapping = self.root / "docs/public-types.md"
+        lines = ["| 比較 | 01 | `Item`、`Item<,>` |", "| 評価 | 02 | `Value<>.Text` |"]
+        names = ["Immutive.StructuralView." + short for short in ("Item", "Item`2", "Value`1+Text")]
+        cases = {1, 2}
+        mapping.write_text("\n".join(lines), encoding="utf-8")
+        check_types(self.root, cases, names)
+        for actual in ([], names[1:], names + ["Immutive.StructuralView.Added"], names + names[:1], ["Item"] + names[1:]):
+            with self.assertRaises(ValueError):
+                check_types(self.root, cases, actual)
+        for entries in (lines[:1], lines + lines[:1], [s.replace("02", "01") for s in lines],
+                        [s.replace("02", "03") for s in lines]):
+            mapping.write_text("\n".join(entries), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                check_types(self.root, cases, names)
 
     def test_targets(self):
         project = self.project / "Example.csproj"

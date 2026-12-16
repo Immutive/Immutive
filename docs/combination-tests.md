@@ -22,6 +22,21 @@
 - 比較結果の画面は左を 2 桁、右を 3 桁で表示します。元の値・位置、左右の対応、表示順、変更と表示行からの定義の逆引きを調べます。
 - [計算モデルの共有](../tests/SelectionContracts/CombinationLifetime.cs)では、変換に失敗する入力を 24 回の並行処理で読み、値の取得・表示・比較を通じて同じ例外を受け取ることを確認します。同じ入力をもう一度 `Read` すると変換をやり直します。正常な別入力の結果を使った再比較では、一つの入力に対する変換を二つの項目で共有します。
 
+## 同値のキー、逆方向と途中終了
+
+[単価と商品コード](../tests/SelectionContracts/ComparisonOrder.cs)では、a・b・c から重複なく選んだ順列 16 通りと、A・B・C の 16 通りを比較します。明細のキーでは大文字と小文字を同じとみなし、値としてのコードには表記の違いを残します。変更前の単価は先頭から 0、1、null、変更後は 1、2、null です。
+
+全体、全単価、キー A の単価、単価 1 の条件で絞った単価の 4 通りを、生成・手書き・Reflection で確認します。各ランタイムで 3,072 組です。期待する変更の順序、値、位置、残ったキーの相対順を入力から計算し、直接の比較、取得済みのツリーの比較と逆方向の比較に対応させます。`StructurePath` と、実際に使われたキーの表記をそれぞれ確認します。`VisitChanges` は各停止位置と、停止せずに完了する場合を合わせて 9,930 回実行します。
+
+## 並べ替えの可視性と表の内容
+
+[左右に見える明細からの判定](../tests/DisplayContracts/DisplayOrder.cs)では、三つの明細の部分順列を左右で組み合わせ、どちらを優先しても片側にしかない明細が正しい位置に入ることを確認します。並べ替えの 5 通りには、左右で表示する明細をそれぞれ 8 通りずつ指定し、全体表示と差分だけの表示を試します。定義方法ごとに表示順 512 組、可視性 640 組です。
+
+例えば 1・2・3 から 1・3・2 への並べ替えで、左側だけで 1 を隠すと、2 と 3 の逆転は見えますがすべての明細は見えません。変更は `PartiallyVisible` になります。両側で 2 を隠すと、1 と 3 の相対順は変わらないので `Hidden` です。いずれも元の並べ替えは 1 件です。
+
+- [表示と再出力](../tests/DisplayContracts/DisplayReevaluation.cs)では、キーや値で選択しても再表示や出力で一覧を読み直さないこと、継承やジェネリック型を使った項目で表示言語を戻せることを調べます。
+- [HTML の検査](../tests/RenderContracts/TableContent.cs)では、生成と Reflection、左右の辞書の表示、7 種類の配置、値を一つの欄にまとめるかどうか、優先する側の計 224 組を調べます。断片を XML として解析し、列数、見出しの `scope`、改行、特殊文字、変更した行と左右の値を照合します。[片側または両側の金額を隠した表](display.md#横持ちの欄が空くとき)では Markdown と HTML の欄を照合します。
+
 ## 関連する検査
 
 | 対象 | 実行する検査 |
@@ -35,18 +50,22 @@
 
 ## 再現手順
 
-[検証環境](verification.md)を用意し、リポジトリのルートで実行します。Windows と Linux の通常の .NET では、各バージョンで 3 経路の合計 **10,140 組** を確認します。デバッガ用の検査も両方で実行します。
+[検証環境](verification.md)を用意し、リポジトリのルートで実行します。Windows と Linux の通常の .NET では、各バージョンで商品 ID が 1 と 2 の検査を 3 経路で計 **10,140 組** 確認し、同値のキーと表示・出力の検査も実行します。デバッガ用の検査も両方で実行します。
 
 ```sh
 dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/SelectionContracts -c Release -f net11.0
+dotnet run --project tests/DisplayContracts -c Release -f net10.0
+dotnet run --project tests/DisplayContracts -c Release -f net11.0
+dotnet run --project tests/RenderContracts -c Release -f net10.0
+dotnet run --project tests/RenderContracts -c Release -f net11.0
 dotnet run --project tests/StructuralView.EngineRegression -c Release -f net10.0
 dotnet run --project tests/StructuralView.EngineRegression -c Release -f net11.0
 ```
 
 全列挙の比較で失敗すると、定義方法、選択の種類、変更前と変更後の入力番号を表示します。番号は `CombinationCases.Inputs()` の 0 始まりの列挙順です。乱数は使いません。
 
-Linux x64 の Native AOT では [AotSmoke](../tests/StructuralView.AotSmoke/Program.cs) から同じ検査を実行します。生成と手書きで計 **6,760 組** を調べます。Reflection で定義を作る処理と、デバッガの表示属性を取得する処理は通常の .NET で確認します。
+Linux x64 の Native AOT では [AotSmoke](../tests/StructuralView.AotSmoke/Program.cs) から商品 ID が 1 と 2 の検査を実行します。生成と手書きで計 **6,760 組** を調べます。Reflection で定義を作る処理と、デバッガの表示属性を取得する処理は通常の .NET で確認します。
 
 ```sh
 python3 eng/verify.py --aot
