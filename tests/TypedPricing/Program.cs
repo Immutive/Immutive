@@ -28,6 +28,7 @@ if (!Equals(diff.After!.Value, 330m)) throw new Exception("Wrong root total");
 
 TypedViews.Check();
 PriceRecovery.Check();
+SupplierPrice.Check();
 
 [GenerateStructureSchema("orders")]
 public sealed record Order(Line[] Lines);

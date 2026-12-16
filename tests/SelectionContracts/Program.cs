@@ -12,6 +12,7 @@ CheckSelectionFeedback();
 SelectionScreen.CheckSavedRows();
 SelectionScreen.CheckOrigins();
 StoredColumns.Check();
+MovingField.Check();
 CheckScopes();
 CheckPredicate();
 CheckPredicateOwner();
