@@ -88,12 +88,17 @@ public sealed class ValueDictionary<TKey, TValue> : IValueDictionary<TKey, TValu
     public bool Equals(IValueDictionary<TKey, TValue>? other)
     {
         if (other is not ValueDictionary<TKey, TValue> map) return ValueEquality.DictionaryEquals(this, other);
-        if (ReferenceEquals(items, map.items)) return true;
-        if (Count != map.Count || !ReferenceEquals(KeyComparer, map.KeyComparer) ||
-            !ReferenceEquals(ValueComparer, map.ValueComparer)) return false;
-        var comparer = ValueComparer;
-        foreach (var pair in items)
-            if (!map.items.TryGetValue(pair.Key, out var value) || !comparer.Equals(pair.Value, value))
+        return ContentEquals(items, map.items);
+    }
+
+    private static bool ContentEquals(ImmutableDictionary<TKey, TValue> left, ImmutableDictionary<TKey, TValue> right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left.Count != right.Count || !ReferenceEquals(left.KeyComparer, right.KeyComparer) ||
+            !ReferenceEquals(left.ValueComparer, right.ValueComparer)) return false;
+        var comparer = left.ValueComparer;
+        foreach (var pair in left)
+            if (!right.TryGetValue(pair.Key, out var value) || !comparer.Equals(pair.Value, value))
                 return false;
         return true;
     }
