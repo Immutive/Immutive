@@ -19,6 +19,14 @@ internal sealed class OrderedMap<TKey, TValue> : IReadOnlyCollection<KeyValuePai
         positions = new Dictionary<TKey, int>(capacity, comparer);
     }
 
+    private OrderedMap(OrderedMap<TKey, TValue> source)
+    {
+        entries = new List<KeyValuePair<TKey, TValue>>(source.entries);
+        positions = new Dictionary<TKey, int>(source.positions, source.positions.Comparer);
+    }
+
+    internal OrderedMap<TKey, TValue> Copy() => new(this);
+
     internal OrderedMap(IEnumerable<KeyValuePair<TKey, TValue>> source, IEqualityComparer<TKey> comparer)
         : this(comparer, GetInitialCapacity(source))
     {

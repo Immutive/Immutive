@@ -501,7 +501,8 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
         ValueDictionaryStorage.PersistentHash => ValueDictionary<TKey, TValue>.FromImmutable(((ImmutableDictionary<TKey, TValue>.Builder)items).ToImmutable()),
         ValueDictionaryStorage.Hash => ValueHashDictionary<TKey, TValue>.Snapshot((Dictionary<TKey, TValue>)items, KeyComparer, ValueComparer),
         ValueDictionaryStorage.Sorted => ValueSortedDictionary<TKey, TValue>.FromImmutable(((ImmutableSortedDictionary<TKey, TValue>.Builder)items).ToImmutable(), KeyComparer),
-        ValueDictionaryStorage.SortedArray => new ValueSortedArrayDictionary<TKey, TValue>(items, OrderingComparer!, KeyComparer, ValueComparer),
+        ValueDictionaryStorage.SortedArray => ValueSortedArrayDictionary<TKey, TValue>.Snapshot(
+            (ImmutableSortedDictionary<TKey, TValue>.Builder)items, KeyComparer),
         ValueDictionaryStorage.Frozen => ValueFrozenDictionary<TKey, TValue>.Snapshot((Dictionary<TKey, TValue>)items, KeyComparer, ValueComparer),
         _ => throw new ArgumentOutOfRangeException(nameof(Storage))
     };
@@ -548,6 +549,11 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
         Guard.NotNull(items, nameof(items));
         KeyComparer = keyComparer ?? (items as IValueOrderedDictionary<TKey,TValue>)?.KeyComparer ?? EqualityComparer<TKey>.Default;
         ValueComparer = valueComparer ?? (items as IValueOrderedDictionary<TKey,TValue>)?.ValueComparer ?? EqualityComparer<TValue>.Default;
+        if (items is ValueOrderedDictionary<TKey, TValue> source && ReferenceEquals(KeyComparer, source.KeyComparer))
+        {
+            this.items = source.Clone();
+            return;
+        }
         this.items = new(KeyComparer, OrderedMap<TKey, TValue>.GetInitialCapacity(items));
         foreach (var (key, value) in items) Add(key, value);
     }
@@ -590,7 +596,7 @@ public sealed class ValueOrderedDictionaryBuilder<TKey, TValue> : IReadOnlyDicti
     /// <summary>Removes all contents without changing comparison policies.</summary>
     public void Clear() => items.Clear();
     /// <summary>Creates an immutable snapshot; later edits do not affect prior snapshots.</summary>
-    public ValueOrderedDictionary<TKey, TValue> Build() => new(items, KeyComparer, ValueComparer);
+    public ValueOrderedDictionary<TKey, TValue> Build() => ValueOrderedDictionary<TKey, TValue>.Snapshot(items, KeyComparer, ValueComparer);
     /// <summary>Returns an enumerator over the current contents in representation order.</summary>
     public Enumerator GetEnumerator() => new(items);
 

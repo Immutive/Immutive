@@ -56,7 +56,17 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     public bool ContainsKey(TKey key) => items.ContainsKey(key);
     /// <summary>Attempts to retrieve the associated value using the key equality policy; returns false if absent.</summary>
     public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value) => items.TryGetValue(key, out value);
-    private OrderedMap<TKey, TValue> Clone() => new((IEnumerable<KeyValuePair<TKey, TValue>>)items, KeyComparer);
+    internal OrderedMap<TKey, TValue> Clone() => items.Copy();
+    internal static ValueOrderedDictionary<TKey, TValue> Snapshot(OrderedMap<TKey, TValue> source,
+        IEqualityComparer<TKey> keyComparer, IEqualityComparer<TValue> valueComparer)
+        => new(source.Copy(), keyComparer, valueComparer);
+
+    private OrderedMap<TKey, TValue> CopyForInsertion()
+    {
+        var copy = new OrderedMap<TKey, TValue>(KeyComparer, checked(Count + 1));
+        foreach (var pair in items) copy.Add(pair.Key, pair.Value);
+        return copy;
+    }
     /// <summary>Returns a snapshot with the key/value association added; an existing key with a non-equal value throws.</summary>
     public ValueOrderedDictionary<TKey, TValue> Add(TKey key, TValue value)
     {
@@ -65,7 +75,7 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
             if (ValueComparer.Equals(existing, value)) return this;
             throw new ArgumentException("Conflicting values for the same key.", nameof(key));
         }
-        var copy = Clone(); copy.Add(key, value); return new(copy, KeyComparer, ValueComparer);
+        var copy = CopyForInsertion(); copy.Add(key, value); return new(copy, KeyComparer, ValueComparer);
     }
     /// <summary>Adds associations in input order; new keys append and conflicting values throw.</summary>
     public ValueOrderedDictionary<TKey, TValue> AddRange(IEnumerable<KeyValuePair<TKey, TValue>> pairs)
@@ -86,12 +96,13 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Returns a snapshot with a new association inserted at the specified position.</summary>
     public ValueOrderedDictionary<TKey, TValue> Insert(int index, TKey key, TValue value)
     {
-        var copy = Clone(); copy.Insert(index, key, value); return new(copy, KeyComparer, ValueComparer);
+        var copy = CopyForInsertion(); copy.Insert(index, key, value); return new(copy, KeyComparer, ValueComparer);
     }
     /// <summary>Replaces an association at its existing position, or appends a new key.</summary>
     public ValueOrderedDictionary<TKey, TValue> SetItem(TKey key, TValue value)
     {
-        if (items.TryGetValue(key, out var existing) && ValueComparer.Equals(existing, value)) return this;
+        if (!items.TryGetValue(key, out var existing)) return Add(key, value);
+        if (ValueComparer.Equals(existing, value)) return this;
         var copy = Clone(); copy[key] = value; return new(copy, KeyComparer, ValueComparer);
     }
     /// <summary>Applies associations in input order, retaining existing positions and appending new keys.</summary>
