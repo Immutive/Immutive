@@ -203,6 +203,9 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int>(null, 1) { Item1 = a } != (b, 1);")]
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (null, a) == (b, b);")]
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (a, a) != (null, b);")]
+    [InlineData("static bool M((int,int,int,int,int,int,int,IValueList<int>) a, (int,int,int,int,int,int,int,IValueList<int>) b) => a == b;")]
+    [InlineData("static bool M<T>(T a, T b) where T : class, IValueList<int> => ((1, (object)a), 2) != ((1, (object)b), 2);")]
+    [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => (new ValueTuple<int, IValueList<int>>(1, a), 0) == ((1, b), 0);")]
     public async Task Tuple_operators_report_reference_equality_in_known_collection_elements(string method)
     {
         var diagnostic = Assert.Single(await Analyze(NumberCollectionSource + " static class C { " + method + " }"));
@@ -310,6 +313,9 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static bool M(IValueList<int> a, IValueList<int> b) => new ValueTuple<IValueList<int>, int>(a, 1) { Item1 = null } == (b, 1);")]
     [InlineData("static bool M(IValueList<int> a) => new ValueTuple<IValueList<int>, int>(item2: 1, item1: null) != (a, 1);")]
     [InlineData("static bool M(IValueList<int> a) => ((IValueList<int> Values, int Id))new() { Values = null, Id = 1 } == (a, 1);")]
+    [InlineData("static bool M((int,int,int,int,int,int,int,IValueList<int>) a) => a == (0,0,0,0,0,0,0,null);")]
+    [InlineData("static bool M<T>(T a) where T : class, IValueList<int> => ((1, (object)a), 2) != ((1, (object?)default(T)), 2);")]
+    [InlineData("static bool M(IValueList<int> a) => (new ValueTuple<int, IValueList<int>?>(1, null), 0) == ((1, a), 0);")]
     public async Task Tuple_value_operators_nulls_and_unknown_elements_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
 
