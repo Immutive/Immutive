@@ -61,6 +61,12 @@ internal sealed partial class CatalogStructure
     /// 通常項目と一括追加の定義を切り替えた場合、同じ参照でも削除と追加を別々に返します。
     /// 各変更の許容可否は利用側で判断してください。</remarks>
     public IReadOnlyList<Difference> CompareStructure(CatalogStructure after)
+        => CompareStructure(after, [], null);
+
+    // The facade supplies all four contract IDs. Compare them at each pair of
+    // reachable declarations, including paths named by neither graph alone.
+    internal IReadOnlyList<Difference> CompareStructure(CatalogStructure after,
+        IEnumerable<FieldReference> semanticFields, Func<FieldReference, bool>? contractChanged)
     {
         ArgumentNullException.ThrowIfNull(after);
         if (Root != after.Root) throw new ArgumentException("Different catalog roots.", nameof(after));
@@ -68,7 +74,7 @@ internal sealed partial class CatalogStructure
         var afterById = after.Sources.ToDictionary(s => s.Id);
         var oldContracts = Contracts.ToDictionary(c => c.Reference);
         var newContracts = after.Contracts.ToDictionary(c => c.Reference);
-        var named = oldContracts.Keys.Union(newContracts.Keys).ToLookup(r => r.CatalogId);
+        var named = oldContracts.Keys.Union(newContracts.Keys).Union(semanticFields).ToLookup(r => r.CatalogId);
         var oldPlacements = IndexPlacements(Sources);
         var newPlacements = IndexPlacements(after.Sources);
         var result = new List<Difference>();
@@ -89,8 +95,10 @@ internal sealed partial class CatalogStructure
             {
                 // A contract can target a non-representative occurrence of a
                 // shared or recursive node. Resolve that path on both sides.
-                Apply(oldSource, before, reference, oldContracts.GetValueOrDefault(reference));
-                Apply(newSource, current, reference, newContracts.GetValueOrDefault(reference));
+                // When the caller compares effective contracts, a missing
+                // path can inherit its unit from another occurrence.
+                Apply(oldSource, before, reference, contractChanged is null ? oldContracts.GetValueOrDefault(reference) : null);
+                Apply(newSource, current, reference, contractChanged is null ? newContracts.GetValueOrDefault(reference) : null);
             }
             foreach (var item in before.Keys.Union(current.Keys).OrderBy(r => r.FieldId.Value, StringComparer.Ordinal))
             {
@@ -101,7 +109,8 @@ internal sealed partial class CatalogStructure
                     result.Add(new(item, left, null));
                     result.Add(new(item, null, right));
                 }
-                else if (left != right) result.Add(new(item, left, right));
+                else if (left != right || (left?.Kind == FieldKind.Scalar && contractChanged?.Invoke(item) == true))
+                    result.Add(new(item, left, right));
             }
         }
         return result.AsReadOnly();

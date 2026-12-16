@@ -84,6 +84,7 @@ internal static class RecursiveContracts
         }
         CheckSharedBranches(shared);
         CheckReference();
+        CheckTwoBackEdges();
     }
 
     private static void CheckSharedBranches(StructureSchema<Item> item)
@@ -102,15 +103,75 @@ internal static class RecursiveContracts
             throw new InvalidOperationException("共有した別の枝や再帰先に親の上書きが伝わりました。");
     }
 
-    private static void CheckReference()
+    private sealed record Fork(string Code, Fork? A, Fork? B);
+
+    private static StructureSchema<Fork> Forks(StructureFieldContract contract)
+    {
+        StructureDeclaration<Fork> fork = null!;
+        fork = new("fork", b =>
+        {
+            b.Scalar(nameof(Fork.Code), x => x.Code,
+                comparer: contract == Fold ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal,
+                contract: contract);
+            b.GroupReference(nameof(Fork.A), x => x.A!, fork);
+            b.GroupReference(nameof(Fork.B), x => x.B!, fork);
+        });
+        return fork.Schema;
+    }
+
+    private static void CheckTwoBackEdges()
+    {
+        var fold = Forks(Fold);
+        var exact = Forks(Exact);
+        var first = fold
+            .WithComparer(fold.GetField<string>("Code"), StringComparer.Ordinal, "exact")
+            .WithComparer(fold.GetField<string>("A", "Code"), StringComparer.Ordinal, "exact")
+            .WithComparer(fold.GetField<string>("B", "Code"), StringComparer.Ordinal, "exact")
+            .WithComparer(fold.GetField<string>("B", "A", "Code"), StringComparer.Ordinal, "exact");
+        var second = exact
+            .WithComparer(exact.GetField<string>("A", "A", "Code"), StringComparer.OrdinalIgnoreCase, "fold")
+            .WithComparer(exact.GetField<string>("A", "B", "Code"), StringComparer.OrdinalIgnoreCase, "fold");
+        // 片側ずつ見た代表経路が一致しても、左右で同じ宣言に戻る位置は異なる。
+        static Fork Input(string value) => new("", null, new("", null, new(value, null, null)));
+        if (first.Compare(Input("a"), Input("A")).HasChanges ||
+            second.Compare(Input("a"), Input("A")).Changes.Single().Path is not
+                [{ MemberId: "B" }, { MemberId: "B" }, { MemberId: "Code" }])
+            throw new InvalidOperationException("二つの再帰経路の規則を取り違えました。");
+        static Fork Other(string value) => new("", new("", new("", new(value, null, null), null), null), null);
+        if (first.Compare(Other("a"), Other("A")).HasChanges ||
+            second.Compare(Other("a"), Other("A")).Changes.Single().Path is not
+                [{ MemberId: "A" }, { MemberId: "A" }, { MemberId: "A" }, { MemberId: "Code" }])
+            throw new InvalidOperationException("別の再帰経路で有効な比較器を取り違えました。");
+        var left = Save(first);
+        var right = Save(second);
+        foreach (var (before, after, oldId, newId) in new[]
+            { (left, right, "fold", "exact"), (right, left, "exact", "fold") })
+        {
+            var changes = before.Compare(after);
+            if (!changes.Select(c => c.FieldId).Order(StringComparer.Ordinal).SequenceEqual(
+                    ["auto:m:A/m:A/m:A/m:Code", "auto:m:B/m:B/m:Code"]) ||
+                changes.Any(c => c.Kind != StructureDefinitionChangeKind.Modified ||
+                    c.Before?.ComparisonId != oldId || c.After?.ComparisonId != newId))
+                throw new InvalidOperationException("二つの再帰経路で有効な契約の違いを記録できません。");
+        }
+    }
+
+    private sealed record SharedLinks(Link Left, Link Right);
+
+    private static StructureDeclaration<Link> Links(StructureFieldContract? contract)
     {
         StructureDeclaration<Link> link = null!;
         link = new("links", b =>
         {
-            b.Scalar(nameof(Link.Name), x => x.Name, comparer: StringComparer.OrdinalIgnoreCase, contract: Fold);
+            b.Scalar(nameof(Link.Name), x => x.Name, comparer: StringComparer.OrdinalIgnoreCase, contract: contract);
             b.GroupReference(nameof(Link.Next), x => x.Next!, link);
         });
-        var original = link.Schema;
+        return link;
+    }
+
+    private static void CheckReference()
+    {
+        var original = Links(Fold).Schema;
         var child = original.GetField<string>(nameof(Link.Next), nameof(Link.Name));
         var revised = original.WithComparer(child, StringComparer.Ordinal, "exact");
         var grandchild = original.GetField<string>("Next", "Next", "Name");
@@ -120,9 +181,83 @@ internal static class RecursiveContracts
         if (Save(original).Compare(Save(unchanged)).Count != 0 ||
             revised.Compare(before, after).Changes.Single().Path is not [{ MemberId: "Next" }, { MemberId: "Name" }] ||
             child.Info.Contract != Fold || revised.GetField<string>("Next", "Name").Info.Contract != Exact ||
-            revised.GetField<string>("Next", "Next", "Name").Info.Contract != Fold ||
-            !Save(original).Compare(Save(revised)).Any(d => d is { FieldId: "auto:m:Next/m:Name",
-                Before.ComparisonId: "fold", After.ComparisonId: "exact" }))
+            revised.GetField<string>("Next", "Next", "Name").Info.Contract != Fold)
             throw new InvalidOperationException("グループの再帰先で宣言の契約が失われました。");
+
+        // 親と孫の規則は両側とも fold。子の上書きで孫が別の変更にならないこと。
+        CheckDifference(Save(original), Save(revised), child.Info.Id, Fold, Exact);
+        CheckDifference(Save(revised), Save(original), child.Info.Id, Exact, Fold);
+        CheckPlacements(original, [["Next", "Name"], ["Next", "Next", "Name"],
+            ["Next", "Next", "Next", "Next", "Next", "Name"]]);
+        CheckPlacements(original.ExtendAll<Link>("labels", b => b.Scalar("Length", x => x.Name.Length,
+            contract: new(meaningId: "length"))), [["Next", "Name"], ["Next", "Next", "Name"]]);
+
+        var shared = Links(Fold);
+        var pair = StructureSchema.Define<SharedLinks>("shared", b =>
+        {
+            b.GroupReference(nameof(SharedLinks.Left), x => x.Left, shared);
+            b.GroupReference(nameof(SharedLinks.Right), x => x.Right, shared);
+        });
+        CheckPlacements(pair, [["Left", "Name"], ["Right", "Name"], ["Right", "Next", "Name"]]);
+        CheckUnspecified();
+    }
+
+    private static void CheckDifference(StructureDefinitionSnapshot before, StructureDefinitionSnapshot after,
+        string id, StructureFieldContract? expectedOld, StructureFieldContract? expectedNew)
+    {
+        var changes = before.Compare(after);
+        if (changes is not [{ Kind: StructureDefinitionChangeKind.Modified } change] ||
+            change.FieldId != id || change.Before is null || change.After is null ||
+            Contract(change.Before) != expectedOld || Contract(change.After) != expectedNew)
+            throw new InvalidOperationException($"契約の変更が {id} だけになりません。{string.Join(", ", changes.Select(d => d.FieldId))}");
+
+        static StructureFieldContract? Contract(StructureDefinitionField field) =>
+            field is { UnitId: null, CalculationId: null, ComparisonId: null, MeaningId: null }
+                ? null : new(field.UnitId, field.CalculationId, field.ComparisonId, field.MeaningId);
+    }
+
+    private static void CheckPlacements<T>(StructureSchema<T> schema, string[][] paths)
+    {
+        // 毎回一か所だけ比較器を変え、ほかの上書きの有無にかかわらず両方向の変更を照合。
+        var fields = paths.Select(p => schema.GetField<string>(p)).ToArray();
+        var snapshots = new StructureDefinitionSnapshot[1 << fields.Length];
+        for (int mask = 0; mask < snapshots.Length; mask++)
+        {
+            var configured = schema;
+            for (int i = 0; i < fields.Length; i++)
+                if ((mask & (1 << i)) != 0)
+                    configured = configured.WithComparer(fields[i], StringComparer.Ordinal, "exact");
+            snapshots[mask] = Save(configured);
+        }
+        for (int mask = 0; mask < snapshots.Length; mask++)
+        for (int i = 0; i < fields.Length; i++)
+        {
+            if ((mask & (1 << i)) != 0) continue;
+            var before = snapshots[mask];
+            var after = snapshots[mask | (1 << i)];
+            CheckDifference(before, after, fields[i].Info.Id, Fold, Exact);
+            CheckDifference(after, before, fields[i].Info.Id, Exact, Fold);
+        }
+    }
+
+    private static void CheckUnspecified()
+    {
+        foreach (var declared in new[] { Fold, new StructureFieldContract(comparisonId: "fold"),
+            new StructureFieldContract("text", "label/v1") })
+        {
+            var given = Links(declared).Schema;
+            var first = given.GetField<string>("Next", "Name");
+            var second = given.GetField<string>("Next", "Next", "Name");
+            var cleared = given.WithContract(first, new());
+            var clearedAgain = cleared.WithContract(second, new());
+            CheckDifference(Save(given), Save(cleared), first.Info.Id, declared, null);
+            CheckDifference(Save(cleared), Save(given), first.Info.Id, null, declared);
+            CheckDifference(Save(cleared), Save(clearedAgain), second.Info.Id, declared, null);
+            var none = Links(null).Schema;
+            var child = none.WithContract(none.GetField<string>("Next", "Name"), declared);
+            var both = child.WithContract(none.GetField<string>("Next", "Next", "Name"), declared);
+            CheckDifference(Save(child), Save(both), second.Info.Id, null, declared);
+            CheckDifference(Save(both), Save(child), second.Info.Id, declared, null);
+        }
     }
 }

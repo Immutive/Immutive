@@ -145,8 +145,21 @@ internal sealed partial class CatalogStructure
 
     private static Node? Automatic(Source source, string name) => Automatic(source, name, out _);
 
-    private static Node? Automatic(Source source, string name, out FieldReference? parent)
+    // Aliases of a shared declaration reach the same edge instance in the
+    // validated source graph. Fixed IDs always name a single placement.
+    internal Edge? ContractEdge(FieldReference reference)
     {
+        var source = Sources.SingleOrDefault(s => s.Id == reference.CatalogId);
+        if (source is null || source.AppliesTo is not null) return null;
+        return Automatic(source, reference.FieldId.Value, out _, out var edge) is { Kind: null } ? edge : null;
+    }
+
+    private static Node? Automatic(Source source, string name, out FieldReference? parent)
+        => Automatic(source, name, out parent, out _);
+
+    private static Node? Automatic(Source source, string name, out FieldReference? parent, out Edge? edge)
+    {
+        edge = null;
         parent = source.Parent;
         if (!name.StartsWith("auto:", StringComparison.Ordinal)) return null;
         var node = source.Nodes[0];
@@ -163,6 +176,8 @@ internal sealed partial class CatalogStructure
         }
         if (end >= 5) parentId ??= name[..end];
         if (parentId is not null) parent = new(source.Id, new(parentId));
-        return last?.FixedId is null ? node : null;
+        if (last?.FixedId is not null) return null;
+        edge = last;
+        return node;
     }
 }

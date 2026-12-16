@@ -19,7 +19,7 @@ public enum StructureDefinitionChangeKind
 /// <summary>互換性を確認するための、入力値を含まない項目の契約です。</summary>
 public sealed class StructureDefinitionField
 {
-    internal StructureDefinitionField(E.CatalogStructure.Field field, DefinitionSemanticContract? semantic)
+    internal StructureDefinitionField(E.CatalogStructure.Field field, StructureFieldContract? contract)
     {
         ParentSchemaId = field.Parent?.CatalogId.Value;
         ParentId = field.Parent?.FieldId.Value;
@@ -36,10 +36,10 @@ public sealed class StructureDefinitionField
         KeyTypeId = field.KeyTypeId;
         KeyPolicyId = field.KeyPolicyId;
         ArrayRank = field.ArrayRank;
-        UnitId = field.UnitId;
-        CalculationId = field.CalculationId;
-        ComparisonId = semantic?.ComparisonId;
-        MeaningId = semantic?.MeaningId;
+        UnitId = contract?.UnitId;
+        CalculationId = contract?.CalculationId;
+        ComparisonId = contract?.ComparisonId;
+        MeaningId = contract?.MeaningId;
     }
     /// <summary>親項目が属するスキーマの ID です。</summary>
     public string? ParentSchemaId { get; }
@@ -71,12 +71,12 @@ public sealed class StructureDefinitionField
 public sealed class StructureDefinitionDifference
 {
     internal StructureDefinitionDifference(E.FieldReference reference, E.CatalogStructure.Field? before,
-        E.CatalogStructure.Field? after, DefinitionSemanticContract? beforeSemantic, DefinitionSemanticContract? afterSemantic)
+        E.CatalogStructure.Field? after, StructureFieldContract? beforeContract, StructureFieldContract? afterContract)
     {
         SchemaId = reference.CatalogId.Value;
         FieldId = reference.FieldId.Value;
-        Before = before is null ? null : new(before, beforeSemantic);
-        After = after is null ? null : new(after, afterSemantic);
+        Before = before is null ? null : new(before, beforeContract);
+        After = after is null ? null : new(after, afterContract);
         Kind = before is null ? StructureDefinitionChangeKind.Added :
             after is null ? StructureDefinitionChangeKind.Removed : StructureDefinitionChangeKind.Modified;
     }
@@ -158,27 +158,61 @@ public sealed class StructureDefinitionSnapshot
     public IReadOnlyList<StructureDefinitionDifference> Compare(StructureDefinitionSnapshot after)
     {
         ArgumentNullException.ThrowIfNull(after);
+        var left = new EffectiveContracts(document.Structure, semantics);
+        var right = new EffectiveContracts(after.document.Structure, after.semantics);
         var result = new List<StructureDefinitionDifference>();
-        var reported = new HashSet<E.FieldReference>();
-        foreach (var difference in document.Structure.CompareStructure(after.document.Structure))
+        foreach (var difference in document.Structure.CompareStructure(after.document.Structure,
+            semantics.Keys.Union(after.semantics.Keys), reference => left.Get(reference) != right.Get(reference)))
         {
-            reported.Add(difference.Reference);
             // A placement uses its selectable ID, but the contract belongs to the declaration.
             var declaration = difference.Declaration ?? difference.Reference;
-            result.Add(new(difference.Reference, difference.Before, difference.After,
-                semantics.GetValueOrDefault(declaration), after.semantics.GetValueOrDefault(declaration)));
-        }
-        foreach (var reference in semantics.Keys.Union(after.semantics.Keys)
-            .OrderBy(r => r.CatalogId.Value, StringComparer.Ordinal).ThenBy(r => r.FieldId.Value, StringComparer.Ordinal))
-        {
-            if (reported.Contains(reference)) continue;
-            var beforeContract = semantics.GetValueOrDefault(reference);
-            var afterContract = after.semantics.GetValueOrDefault(reference);
-            if (beforeContract == afterContract) continue;
-            result.Add(new(reference, document.Structure.FindField(reference), after.document.Structure.FindField(reference),
-                beforeContract, afterContract));
+            result.Add(new(difference.Reference, difference.Before, difference.After, left.Get(declaration), right.Get(declaration)));
         }
         return result.AsReadOnly();
+    }
+
+    // Contract paths are local to one saved graph. Two different paths refer
+    // to one contract only if they reach the same declaration edge there.
+    private sealed class EffectiveContracts
+    {
+        private readonly E.CatalogStructure structure;
+        private readonly Dictionary<E.FieldReference, StructureFieldContract> fields = [];
+        private Dictionary<E.CatalogStructure.Edge, StructureFieldContract?>? shared;
+
+        internal EffectiveContracts(E.CatalogStructure structure,
+            Dictionary<E.FieldReference, DefinitionSemanticContract> semantics)
+        {
+            this.structure = structure;
+            foreach (var entry in structure.Contracts)
+            {
+                var rule = semantics.GetValueOrDefault(entry.Reference);
+                fields.Add(entry.Reference, new(entry.UnitId, entry.CalculationId, rule?.ComparisonId, rule?.MeaningId));
+            }
+            foreach (var (reference, rule) in semantics)
+                if (!fields.ContainsKey(reference))
+                    fields.Add(reference, new(comparisonId: rule.ComparisonId, meaningId: rule.MeaningId));
+        }
+
+        internal StructureFieldContract? Get(E.FieldReference reference)
+        {
+            if (fields.TryGetValue(reference, out var explicitContract)) return explicitContract;
+            if (fields.Count == 0 || structure.ContractEdge(reference) is not { } edge) return null;
+            shared ??= IndexDeclarations();
+            return shared.GetValueOrDefault(edge);
+        }
+
+        private Dictionary<E.CatalogStructure.Edge, StructureFieldContract?> IndexDeclarations()
+        {
+            var result = new Dictionary<E.CatalogStructure.Edge, StructureFieldContract?>(ReferenceEqualityComparer.Instance);
+            foreach (var (reference, contract) in fields)
+            {
+                if (structure.ContractEdge(reference) is not { } edge) continue;
+                // An older document can have conflicting local rules at the
+                // same shared edge. Do not infer a default in that case.
+                if (!result.TryAdd(edge, contract) && result[edge] != contract) result[edge] = null;
+            }
+            return result;
+        }
     }
 
     private static void ValidateText(string? text)
@@ -205,11 +239,10 @@ public sealed partial class StructureSchema<T>
     public StructureDefinitionSnapshot ExportStructure(Func<Type, string> typeId)
     {
         ArgumentNullException.ThrowIfNull(typeId);
-        var contracts = Catalog.IncludeDeclarations(context.Contracts());
-        var structural = contracts.Where(item => item.Contract.UnitId is not null || item.Contract.CalculationId is not null)
-            .Select(item => new E.CatalogStructure.Contract(item.Reference, item.Contract.UnitId, item.Contract.CalculationId)).ToArray();
-        var semantics = contracts.Where(item => item.Contract.ComparisonId is not null || item.Contract.MeaningId is not null)
-            .Select(item => new DefinitionSemanticContract(item.Reference, item.Contract.ComparisonId, item.Contract.MeaningId)).ToImmutableArray();
-        return new(Catalog.ExportStructure(typeId, structural), semantics);
+        var contracts = new E.CatalogDeclarationContracts(context.Contracts());
+        var structure = Catalog.ExportWithDeclarations(typeId, contracts);
+        var semantics = contracts.Fields.Where(item => item.Value.ComparisonId is not null || item.Value.MeaningId is not null)
+            .Select(item => new DefinitionSemanticContract(item.Key, item.Value.ComparisonId, item.Value.MeaningId)).ToImmutableArray();
+        return new(structure, semantics);
     }
 }

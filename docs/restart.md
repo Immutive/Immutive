@@ -114,9 +114,22 @@ return (Orders.RestoreSelection(OrderSelection.GetRawText()),
 | 宣言が `fold`、親だけ `WithComparer` で `exact` | 1 件 | 0 件 |
 | 宣言が `exact` | 3 件 | 2 件 |
 
-最後の 2 通りでは親の規則が一致しても、定義を比較すると、子の `Name` の比較 ID が `fold` から `exact` に変わったと分かります。再帰する宣言を代表する一つの経路で報告します。どちらの定義でも選択は復元できます。実際に有効な契約は `GetDescendants(maxDepth: 5)` などで、対象の配置の `StructureFieldInfo.Contract` を確認します。[辞書のキーと要素、追加位置の探索](../tests/ExtensionScopes/RecursiveMap.cs)でも、指定した深さまで論理位置をたどれます。
+最後の 2 通りでは親の規則が一致しても、定義を比較すると、子の `Name` の比較 ID が `fold` から `exact` に変わったと分かります。同じ宣言の組に何度も到達する場合は、最初の経路で違いを報告します。どちらの定義でも選択は復元できます。実際に有効な契約は `GetDescendants(maxDepth: 5)` などで、対象の配置の `StructureFieldInfo.Contract` を確認します。[辞書のキーと要素、追加位置の探索](../tests/ExtensionScopes/RecursiveMap.cs)でも、指定した深さまで論理位置をたどれます。
 
 保存形式は 2 のままです。以前に保存した定義に再帰先の契約が記録されていなければ、新しい定義との照合ではその ID が未指定から指定ありに変わります。以前の比較器は保存データだけでは特定できません。保存時のアプリの宣言と、同じ入力に対する比較結果を確かめてから定義を更新してください。
+
+### 特定の配置だけを上書きした場合
+
+親、子、孫の `Name` の宣言がすべて `fold` で、子の `Next.Name` だけを `exact` に変えると、定義の変更は子の 1 件です。孫の `Next.Next.Name` には引き続き `fold` が適用されます。
+
+[二つの枝が同じ宣言を参照する例](../tests/ExtensionScopes/RecursiveContracts.cs)では、`A` と `B` のどちらをたどっても `Code` を持つ同じ型の子が現れます。次の二つの定義を比較します。
+
+| 定義 | `Code` の宣言 | 上書きする配置と比較 ID |
+|---|---|---|
+| 変更前 | `fold` | 親、`A`、`B`、`B.A` は `exact` |
+| 変更後 | `exact` | `A.A`、`A.B` は `fold` |
+
+表に挙げた 6 か所では新旧とも有効な規則が一致します。それでも、上書きの先で戻る宣言が異なるため、定義の照合では `B.B.Code` と `A.A.A.Code` の 2 か所で `fold` から `exact` への変更が分かります。入力の比較では、たとえば `B.B.Code` だけが `a` から `A` に変わった場合、変更前の定義では 0 件、変更後の定義では 1 件です。
 
 ## 送料の親グループが変わったら
 
