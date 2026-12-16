@@ -29,6 +29,14 @@ if (display.Values.Single().Text != "11.0" || amount.Text != "11.0" ||
     throw new InvalidOperationException("Unexpected Native AOT display tree.");
 
 var lines = AotInvoice.StructureFields.Lines;
+var prices = new Sum();
+var edits = new ChangeCount();
+var previous = new AotInvoice(new AotLine[] { new(7, 10), new(8, 20) });
+var current = new AotInvoice(new AotLine[] { new(7, 11), new(8, 20) });
+if (!AotInvoice.StructureSchema.VisitValues(current, ref prices) || prices.Value != 31 ||
+    !AotInvoice.StructureSchema.VisitChanges(previous, current, ref edits) || edits.Modified != 1)
+    throw new InvalidOperationException("Unexpected positional array traversal.");
+
 var keyed = AotInvoice.StructureSchema.WithKey(lines.Source, lines.Id, policyId: "invoice-line");
 var price = keyed.GetRepeat(lines.Source).ByKey(7).Get(lines.Price);
 var saved = keyed.Select(price).SaveSelection();

@@ -30,7 +30,7 @@ internal class ScalarMetadata(IInspectionEquality policy, Func<object?, CultureI
 
 // An atomic value has no descendants. Its node needs the bound equality
 // and formatting rules, but no traversal state or copy of the ancestor set.
-internal sealed class ScalarBinding<T>(EqualityRule<T>? equality,
+internal sealed partial class ScalarBinding<T>(EqualityRule<T>? equality,
     Func<object?,CultureInfo,string?>? formatter,Func<object?,CultureInfo,string?>? standard)
     : ScalarMetadata(equality?.Policy ?? InspectionEquality<T>.Default, formatter, standard)
 {

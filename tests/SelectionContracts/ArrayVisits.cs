@@ -44,6 +44,7 @@ internal static class ArrayVisits
 
     internal static void Check()
     {
+        CheckMemberCounts();
         var schema = Invoice.StructureSchema;
         var lines = Invoice.StructureFields.Lines;
         Invoice before = new([new(7, 100, 2), new(8, 200, 1)]);
@@ -78,6 +79,30 @@ internal static class ArrayVisits
         Compare(schema.Transform(lines, element => element.WithComparer(lines.Price, byTens)), before, after, quantity);
         Compare(schema.WithKey(lines.Source, lines.Id), before, new([before.Lines[1], before.Lines[0]]), "Reordered $.Lines");
 
+        var unopened = new InvoiceLine(7, 100, 2);
+        var enter = new Trace(3);
+        if (schema.VisitValues(new([unopened]), ref enter) || unopened.Reads != 0)
+            throw new InvalidOperationException("要素に入った時点で停止した後に値を取得しました。");
+        enter.Expect("+Object $", "+Sequence $.Lines", "+Object $.Lines[0]");
+
+        var failure = new ArithmeticException();
+        var failing = StructureSchema.Define<InvoiceLine>("invalid-price", b =>
+        {
+            b.Scalar("Id", x => x.Id);
+            b.Scalar<double>("Price", _ => throw failure);
+            b.Scalar("Quantity", x => x.Quantity);
+        });
+        var check = StructureSchema.Define<Invoice>("check", b => b.Repeat("Lines", x => x.Lines, failing));
+        var partial = new Trace(int.MaxValue);
+        try
+        {
+            check.VisitValues(new([unopened, unopened]), ref partial);
+            throw new InvalidOperationException("取得時の例外が失われました。");
+        }
+        catch (ArithmeticException e) when (ReferenceEquals(e, failure)) { }
+        partial.Expect("+Object $", "+Sequence $.Lines", "+Object $.Lines[0]", "$.Lines[0].Id Int32 7");
+        if (unopened.Reads != 1) throw new InvalidOperationException("取得時の例外の後も評価が続きました。");
+
         // 最初の単価で停止または例外。数量も次の明細も取得しない。
         foreach (var error in new Exception?[] { null, new ArithmeticException() })
         {
@@ -102,6 +127,52 @@ internal static class ArrayVisits
             change.Expect(price);
             if (before.Lines is not [{ Reads: 2 }, { Reads: 0 }] || after.Lines is not [{ Reads: 2 }, { Reads: 0 }])
                 throw new InvalidOperationException("差分の停止後に明細を読みました。");
+        }
+    }
+
+    private sealed record Delivery(Package[] Packages);
+    private sealed record Package(string? Code, double Fee, int Id, int? Quantity, bool Tracked);
+
+    private sealed class Paths : IStructureValueVisitor, IStructureChangeVisitor
+    {
+        internal readonly List<string> Seen = [];
+        public bool Value<T>(in StructureVisitPath path, T value) => Record(path);
+        public bool Modified<T>(in StructureVisitPath path, T before, T after) => Record(path);
+        public bool Structural(StructureChange change) => throw new InvalidOperationException(change.Path.ToString());
+        private bool Record(in StructureVisitPath path)
+        {
+            Seen.Add(path.ToPath().ToString());
+            return true;
+        }
+    }
+
+    // 同じ要素型でも定義ごとに項目数が異なる。単一値の型と null の位置も変えて検査する。
+    private static void CheckMemberCounts()
+    {
+        string[] ids = ["Code", "Fee", "Id", "Quantity", "Tracked"];
+        Package original = new("S", 1.5, 7, null, false);
+        Package revised = new(null, 1.75, 8, 3, true);
+        Delivery before = new([original, original, original]);
+        Delivery after = new([revised, original, revised]);
+        for (int count = 1; count <= ids.Length; count++)
+        {
+            var package = StructureSchema.Define<Package>("package", b =>
+            {
+                if (count >= 5) b.Scalar("Tracked", x => x.Tracked);
+                if (count >= 4) b.Scalar("Quantity", x => x.Quantity);
+                if (count >= 3) b.Scalar("Id", x => x.Id);
+                if (count >= 2) b.Scalar("Fee", x => x.Fee);
+                b.Scalar("Code", x => x.Code);
+            });
+            var schema = StructureSchema.Define<Delivery>("delivery", b =>
+                b.Repeat("Packages", x => x.Packages, package));
+            IEnumerable<string> Expected(params int[] positions) =>
+                positions.SelectMany(i => ids.Take(count).Select(id => $"$.Packages[{i}].{id}"));
+            var values = new Paths();
+            var changes = new Paths();
+            if (!schema.VisitValues(after, values) || !values.Seen.SequenceEqual(Expected(0, 1, 2)) ||
+                !schema.VisitChanges(before, after, changes) || !changes.Seen.SequenceEqual(Expected(0, 2)))
+                throw new InvalidOperationException($"要素が {count} 項目のときに通知順が変わりました。");
         }
     }
 

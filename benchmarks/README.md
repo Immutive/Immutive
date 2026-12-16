@@ -18,6 +18,10 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build 
 
 [明細を位置で照合する例](StructuralView.Benchmarks/ArrayVisitors.cs) では、同じ配列に手書きの定義（`defined`）と生成した定義（`generated`）を適用します。インデックスを 0 から始まる i とし、各明細は ID が i、単価が i + 0.5、重量が 2 × i です。変更時は単価だけを 1 増やします。比較用の明細と配列は同値の場合も左右で別々に作ります。
 
+この例では `VisitValues` と `VisitChanges` が、配列をたどる前に各項目の型と取得関数を一度だけ確定します。対象は、位置で照合し、要素の直下に単一値が 1～4 個だけあり、既定の比較を使い、取得順と比較順が同じ場合です。4 個は JIT が生成する処理の大きさを抑えるための内部上限です。スキーマには何個でも項目を置けます。
+
+途中の要素が null なら、その位置から通常のツリー走査を続けます。キー照合、項目の一部だけを選んだ比較、循環の検査が必要な場合や Native AOT でも通常の走査を使います。[停止・例外・通知順の検査](../tests/SelectionContracts/ArrayVisits.cs) は一回の走査を対象にしています。取得結果を再利用する `Read` と `Compare` は従来どおりツリーで値や差分を共有します。
+
 ```sh
 dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
 dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net10.0/StructuralView.Benchmarks.dll --array

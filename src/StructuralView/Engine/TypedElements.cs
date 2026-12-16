@@ -14,6 +14,10 @@ internal sealed record ElementPlan<TSource>(
 {
     internal bool AllScalar { get; } = Members.All(member => member.Scalar is not null);
 
+    // Bind once, only when a single-pass visitor actually reaches an eligible array.
+    private readonly Lazy<ArrayTraversal<TSource>?> traversal = new(() => ArrayTraversal<TSource>.Bind(Members));
+    internal ArrayTraversal<TSource>? Traversal => traversal.Value;
+
     internal int FindKey(MemberInfo? directMember, Delegate? declaredGetter)
     {
         for (int i = 0; i < Members.Length; i++)
@@ -241,10 +245,15 @@ internal sealed class TypedElements<T> : ITypedElements,IElementSlots<T>,IVisitE
         return cache.Count != 0 && Valid(GetElement(index)) ? cache[index] : null;
     }
 
+    private bool CanVisitArray => keys is null && !checkReferences && ancestry.CanDescend;
+
     public bool Visit(StructureNode.Group group, StructurePath path, IValueVisitor visitor)
     {
         int count = elements.Count;
-        for (int index = 0; index < count; index++)
+        int start = CanVisitArray && elements is T[] array && plan.Traversal is { } traversal
+            ? visitor.VisitArray(traversal, array, path, plan.Layout) : 0;
+        if (start < 0) return false;
+        for (int index = start; index < count; index++)
         {
             var element = GetElement(index);
             if (!Valid(element))
@@ -365,6 +374,14 @@ internal sealed class TypedElements<T> : ITypedElements,IElementSlots<T>,IVisitE
 
         private readonly StructurePath prefix;
         private readonly int[]? selected;
+
+        public int VisitPrefix(IChangeVisitor visitor)
+        {
+            if (selected is not null || match is not null || !ReferenceEquals(before.plan, after.plan) ||
+                !before.CanVisitArray || !after.CanVisitArray || before.elements is not T[] left ||
+                after.elements is not T[] right || before.plan.Traversal is not { } traversal) return 0;
+            return visitor.VisitArray(traversal, left, right, count, prefix, after.plan.Layout);
+        }
 
         public bool? TryVisit(int index, IChangeVisitor visitor)
         {
