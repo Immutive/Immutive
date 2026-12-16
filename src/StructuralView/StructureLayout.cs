@@ -14,7 +14,26 @@ public enum StructureTableShape
 /// <summary>取得済みのツリーや比較を出力するときの配置です。</summary>
 public abstract record StructureLayout
 {
-    private StructureLayout() { }
+    private StructureLayout(StructureTableShape shape = StructureTableShape.Path)
+        => InlineValues = shape == StructureTableShape.Wide;
+
+    /// <summary>変更前後の値を同じ欄に並べます。既定は横持ちの表で true、それ以外で false です。</summary>
+    public bool InlineValues { get; init; }
+
+    /// <summary>比較表で優先する表示順です。既定は変更後です。</summary>
+    public StructureComparisonOrder ComparisonOrder
+    {
+        get;
+        init => field = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = StructureComparisonOrder.After;
+
+    /// <summary>追加・削除や構造変更があった位置から表示する子孫の深さです。既定の 0 ではその位置だけ、null では全体を表示します。</summary>
+    /// <remarks>表示上の階層を省略しても、深さは元のツリーで数えます。元の差分の数は変わりません。</remarks>
+    public int? ChangedSubtreeDepth
+    {
+        get;
+        init => field = value is < 0 ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
+    } = 0;
 
     // A record has a protected copy constructor. External records cannot implement this member.
     internal abstract StructureTableShape TableShape { get; }
@@ -29,7 +48,7 @@ public abstract record StructureLayout
     public sealed record Flat : StructureLayout
     {
         /// <summary>表の形を指定します。省略すると表示パスと値を並べます。</summary>
-        public Flat(StructureTableShape shape = StructureTableShape.Path) => Shape = Validate(shape);
+        public Flat(StructureTableShape shape = StructureTableShape.Path) : base(shape) => Shape = Validate(shape);
 
         /// <summary>項目の並べ方です。</summary>
         public StructureTableShape Shape { get; }
@@ -44,7 +63,7 @@ public abstract record StructureLayout
     public sealed record Grouped : StructureLayout
     {
         /// <summary>表の形を指定します。省略するとグループからの表示パスと値を並べます。</summary>
-        public Grouped(StructureTableShape shape = StructureTableShape.Path) => Shape = Validate(shape);
+        public Grouped(StructureTableShape shape = StructureTableShape.Path) : base(shape) => Shape = Validate(shape);
 
         /// <summary>項目の並べ方です。</summary>
         public StructureTableShape Shape { get; }

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using Immutive.StructuralView;
 using OrderExample;
 
-internal static class DisplayTree
+internal static partial class DisplayTree
 {
     private static readonly CultureInfo Japanese = CultureInfo.GetCultureInfo("ja-JP");
     private static readonly StructureStyle Style = new()
@@ -17,6 +17,8 @@ internal static class DisplayTree
         foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order>("orders") })
         {
             CheckOrder(schema);
+            CheckSides(schema);
+            CheckEvents(schema);
             CheckMatching(schema);
         }
         CheckReuse();
@@ -49,6 +51,7 @@ internal static class DisplayTree
         var prices = screen.After.Values.ToArray();
         Check(prices is [{ DisplayPath: "明細・明細 8・単価", Text: "25" }, { Text: "50" }]);
         Check(prices[0].Status.Contains("表示値一致") && prices[0].ChangeKind == StructureChangeKind.Modified);
+        Check(prices[0].HasDisplayCollision && !prices[1].HasDisplayCollision);
         Check(screen.GetCounterpart(prices[0]) == screen.Before.Values.Last());
         Check(screen.After.Root!.Children.Single().ChangeKind == StructureChangeKind.Reordered);
         Check(screen.ChangeCount == comparison.Changes.Count() && screen.HiddenChangeCount == 3);
@@ -78,6 +81,8 @@ internal static class DisplayTree
         Check(oneLine is { ChangeCount: 1, HiddenChangeCount: 1, PartiallyVisibleChangeCount: 0 });
         var visibleLines = oneLine.After.Root!.Children.Single(n => n.GetSourcePath() is [{ MemberId: "Lines" }]);
         Check(visibleLines.ChangeKind == StructureChangeKind.Reordered);
+        Check(visibleLines.DirectChange == oneLine.Changes.Single() &&
+            visibleLines.DirectChange?.Visibility == StructureChangeVisibility.Hidden);
         Check(visibleLines.Children.Single().GetSourcePath() is [_, { Key: 7 }]);
 
         // 変更を一部だけ表示しても追加と削除は元の明細単位で数える。
@@ -107,6 +112,11 @@ internal static class DisplayTree
             var comparison = schema.Compare(before, after);
             var screen = comparison.ForDisplay(style);
             Check(screen.ChangeCount == comparison.Changes.Count());
+            Check(screen.Changes.Select(c => c.Change).SequenceEqual(comparison.Changes));
+            Check(screen.EnumeratePairs().Select(p => p.After).OfType<StructureDisplayNode>()
+                .SequenceEqual(screen.After.EnumerateNodes()));
+            Check(screen.EnumeratePairs(StructureComparisonOrder.Before).Select(p => p.Before).OfType<StructureDisplayNode>()
+                .SequenceEqual(screen.Before.EnumerateNodes()));
             VerifySide(screen.Before, before, after, StructureChangeKind.Removed);
             VerifySide(screen.After, after, before, StructureChangeKind.Added);
 
@@ -164,6 +174,9 @@ internal static class DisplayTree
         Parallel.For(0, 64, _ =>
         {
             var next = screen.After.Values.Single();
+            Check(screen.EnumeratePairs().Last().After == next);
+            Check(screen.EnumeratePairs(StructureComparisonOrder.Before).Last().Before == screen.GetCounterpart(next));
+            Check(screen.Changes.Single() == next.DirectChange && screen.Changes.Single().Change == comparison.Changes.Single());
             Check(next.Text == "新" && screen.GetCounterpart(next)?.Text == "旧");
             Check(next.GetSourcePath().Equals(screen.Before.Values.Single().GetSourcePath()));
         });

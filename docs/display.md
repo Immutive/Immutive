@@ -39,7 +39,42 @@ Console.WriteLine($"{price.DisplayPath}  {previous?.Text} → {price.Text}  {pri
 
 `ForDisplay` は表示対象をまとめて書式化します。同じ画面を描き直すときは結果を使い回せます。比較では既定で差分に関連する項目に絞ります。全項目を表示する場合は `DifferencesOnly = false` にします。表の配置を指定する `Layout` はツリーの形に影響しません。
 
-> `GetSourcePath()` は元の位置と実際のキーを返します。非表示にしてもアクセス制御はできません。画面を共有する前に渡すデータとキーを確認してください。
+### 変更を一件ずつ調べる
+
+`screen.Changes` には、非表示の変更も含めて、比較した順に変更が入ります。`Change` は元の `comparison.Changes` にある変更そのものです。`Before` と `After` から、その変更箇所を直接表す表示項目に移れます。追加、削除、非表示、平坦化などで対応する表示項目がない側は null です。
+
+```csharp
+foreach (var item in screen.Changes)
+{
+    if (item.Visibility == StructureChangeVisibility.Hidden) continue;
+    var node = item.After ?? item.Before;
+    Console.WriteLine($"{item.Change.Kind}  {node?.DisplayPath}  {item.Visibility}");
+}
+```
+
+- `Visibility` は変更の全体を確認できれば `Visible`、一部なら `PartiallyVisible`、確認できなければ `Hidden` です。並べ替えが見えなくても一覧の項目は残るため、項目の有無とは別に確認します。
+- 表示項目から変更へ戻るには `DirectChange` を使います。追加した明細の単価は、明細の追加に含まれます。単価の `DirectChange` は null で、`RelatedChange` は明細の追加を指します。null だった配送設定に値が入った場合、`IsBoundary` が true の配送設定で一件の変更となり、子の送料もその変更に含まれます。
+- 数値の丸めなどで、値が異なるのに書式適用後の文字列が同じになった場合は `HasDisplayCollision` が true です。翻訳した注記を解析せずに判定できます。
+
+### 左右で順序や階層を変える
+
+たとえば変更後の送料だけを一段上に出す場合は、変更前と変更後の順に二つのスタイルを渡します。表示名、言語、書式、非表示の項目を左右それぞれで決められます。差分に絞るかどうかは比較全体で決まるため、`DifferencesOnly` は両側で揃えます。
+
+```csharp
+var compact = japanese.WithMember<Order>(nameof(Order.Shipping),
+    new() { Flatten = true, FlattenSeparator = "・" });
+var review = comparison.ForDisplay(japanese, compact);
+foreach (var (before, after) in review.EnumeratePairs(StructureComparisonOrder.Before))
+    Console.WriteLine($"{before?.Depth} {before?.Name} → {after?.Depth} {after?.Name}");
+```
+
+- `EnumeratePairs()` は変更後の表示順を保ちます。上の例は変更前を優先します。反対側だけにある項目は、その側で次に対応が取れる項目の直前に置きます。続く対応がなければ末尾に置きます。左右に同じ送料があっても、変更前の深さは 2、変更後は 1 です。
+- 一つの表示ツリーや任意の表示項目から `EnumerateNodes()` を呼ぶと、起点を含めて親から子の順にたどれます。`Depth` は表示ツリーのルートを 0 とする深さです。`SourceIndex` は元の一覧での位置、`DisplayIndex` は表示上の親の中での位置です。どちらも 0 始まりです。先頭を隠すと、元の位置が 1 の明細が表示上は 0 になります。
+- `node.GetSourceNode()` は表示前の項目を返します。`review.GetSourceNode(node, StructureSide.Before)` を使えば、変更後に見えている項目から、対応する変更前の項目が非表示でも元の値を取得できます。追加した項目の変更前など、元から存在しない側は null です。
+
+[表示状態と左右の対応のテスト](../tests/DisplayContracts/DisplayChanges.cs) では、片側の非表示、平坦化、追加・削除と並べ替えの組み合わせを検証します。
+
+> 表示ツリーは元の値や変更への参照を保持します。`GetSourcePath()` には実際のキーも含まれます。非表示にしてもアクセス制御はできません。画面を共有する前に渡すデータとキーを確認してください。
 
 ## 表示言語と数値書式
 

@@ -79,7 +79,8 @@ internal static partial class TableRenderer
             return paths.Path(entry, skip);
         }
 
-        internal void Add(RenderPaths paths, Entry entry, ValuePair cell, RenderPaths? prior = null, Entry? before = null)
+        internal void Add(RenderPaths paths, Entry entry, ValuePair cell, RenderPaths? other = null,
+            Entry? counterpart = null, bool preferBefore = false)
         {
             var element = Element(entry);
             var section = Section(entry, element);
@@ -90,11 +91,11 @@ internal static partial class TableRenderer
             var name = element is null ? label :
                 renamedKeys?.GetValueOrDefault(element.Row.Source) ?? paths.Path(element, element.Depth);
             var field = Field(paths, entry, element, section);
-            if (before is not null && prior is not null)
+            if (counterpart is not null && other is not null)
             {
-                var left = Element(before);
-                var old = Field(prior, before, left, Section(before, left));
-                if (field != old) field = Pair(old, field);
+                var peer = Element(counterpart);
+                var alternate = Field(other, counterpart, peer, Section(counterpart, peer));
+                if (field != alternate) field = preferBefore ? Pair(field, alternate) : Pair(alternate, field);
             }
 
             if (wide is not null)
@@ -113,12 +114,16 @@ internal static partial class TableRenderer
                     bool grouped = output.Layout is StructureLayout.Grouped || lastSection is not null;
                     if (grouped) writer.Heading(label);
                     var key = element is null ? labels.Root : grouped ? labels.Key : label;
-                    if (cell.Before is not null) writer.Header(key, labels.Item, labels.Before, labels.After, labels.Change);
-                    else writer.Header(key, labels.Item, labels.Value);
+                    if (cell.Before is null) writer.Header(key, labels.Item, labels.Value);
+                    else if (output.Inline) writer.Header(key, labels.Item, labels.Value, labels.Change);
+                    else writer.Header(key, labels.Item, labels.Before, labels.After, labels.Change);
                 }
-                if (cell.Before is { } previous)
-                    writer.Row(writer.Escape(name), writer.Escape(field), previous, cell.Value, cell.Status!);
-                else writer.Row(writer.Escape(name), writer.Escape(field), cell.Value);
+                if (cell.Before is null)
+                    writer.Row(writer.Escape(name), writer.Escape(field), cell.Value);
+                else if (output.Inline)
+                    writer.Row(writer.Escape(name), writer.Escape(field),
+                        $"{cell.Before} {writer.Escape(output.Labels.InlineSeparator)} {cell.Value}", cell.Status!);
+                else writer.Row(writer.Escape(name), writer.Escape(field), cell.Before, cell.Value, cell.Status!);
             }
             lastSection = scope;
             lastLabel = label;
@@ -127,7 +132,7 @@ internal static partial class TableRenderer
         internal void Write(bool single = false)
         {
             if (single && lastSection is null) writer.Note(output.Labels.NoVisibleRows);
-            else wide?.Write();
+            else wide?.Write(single);
         }
     }
 }

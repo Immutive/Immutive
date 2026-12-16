@@ -93,26 +93,52 @@ internal static partial class TableRenderer
             return false;
         }
 
-        internal void Write()
+        internal void Write(bool single)
         {
             var absent = writer.State(output.Labels.NotProjected);
             var hidden = writer.State(output.Labels.Hidden);
             var separator = writer.Escape(output.Labels.InlineSeparator);
+            bool split = !single && !output.Inline;
             foreach (var table in sections.Values)
             {
                 bool grouped = output.Layout is StructureLayout.Grouped || sections.Count > 1;
                 if (grouped) writer.Heading(table.Label);
                 var first = table.Repeated ? (grouped ? output.Labels.Key : table.Label) : output.Labels.Item;
                 var columns = table.OrderedColumns();
-                writer.Header([first, .. columns.Select(c => c.Label)]);
-                var row = new string[columns.Length];
+                if (split)
+                {
+                    var headings = new string[1 + columns.Length * 3];
+                    headings[0] = first;
+                    for (int i = 0; i < columns.Length; i++)
+                    {
+                        headings[i * 3 + 1] = $"{columns[i].Label} ({output.Labels.Before})";
+                        headings[i * 3 + 2] = $"{columns[i].Label} ({output.Labels.After})";
+                        headings[i * 3 + 3] = $"{columns[i].Label} ({output.Labels.Change})";
+                    }
+                    writer.Header(headings);
+                }
+                else writer.Header([first, .. columns.Select(c => c.Label)]);
+                var row = new string[columns.Length * (split ? 3 : 1)];
                 foreach (var line in table.Lines.Values)
                 {
-                    for (int i = 0; i < row.Length; i++)
+                    for (int i = 0; i < columns.Length; i++)
                     {
                         if (!line.Cells.TryGetValue(columns[i], out var pair))
                         {
-                            row[i] = ExplicitlyHidden(line.Origin, columns[i].Path) ? hidden : absent;
+                            var state = ExplicitlyHidden(line.Origin, columns[i].Path) ? hidden : absent;
+                            if (split)
+                            {
+                                row[i * 3] = row[i * 3 + 1] = state;
+                                row[i * 3 + 2] = "";
+                            }
+                            else row[i] = state;
+                            continue;
+                        }
+                        if (split)
+                        {
+                            row[i * 3] = pair.Before!;
+                            row[i * 3 + 1] = pair.Value;
+                            row[i * 3 + 2] = pair.Status!;
                             continue;
                         }
                         row[i] = pair.Before is { } old ? $"{old} {separator} {pair.Value}" : pair.Value;

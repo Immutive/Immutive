@@ -25,12 +25,13 @@ internal readonly record struct RenderCell(RenderCellKind Kind,string? Text)
 internal readonly record struct RenderCellPair(RenderCell Before,RenderCell After,bool HasDisplayCollision)
 {
     internal static RenderCellPair From(ComparisonRow row,PresentationContext context,
-        PresentationConfiguration? before=null,PresentationConfiguration? after=null)
+        PresentationConfiguration? before=null,PresentationConfiguration? after=null,
+        PresentationContext? afterContext=null)
     {
         ArgumentNullException.ThrowIfNull(row);
         var source=(row.After??row.Before)!.Source;
         var b=RenderCell.From(row.Before,source.Before,context,before);
-        var a=RenderCell.From(row.After,source.After,context,after);
+        var a=RenderCell.From(row.After,source.After,afterContext??context,after);
         // Use the already computed strings; never format an absent side,
         // synthetic key row, or non-scalar structural boundary.
         bool collision=row.Before is {Role:ProjectionRole.Node,Origin.Node:StructureNode.Scalar}

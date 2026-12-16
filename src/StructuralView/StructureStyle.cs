@@ -74,7 +74,7 @@ public sealed partial record StructureStyle
             ColumnRules = columnRules,
             PathFormat = PathSeparator == " / " && SegmentPrefix == "" && SegmentSuffix == "" ? null :
                 _ => new() { Separator = PathSeparator, SegmentPrefix = SegmentPrefix, SegmentSuffix = SegmentSuffix },
-            Labels = Labels is null ? null : Labels.Resolve,
+            Labels = Labels,
             Presentation = presentation,
             BeforePresentation = comparison && configured ? new(presentation.Rules with { Side = E.ProjectionSide.Before }) : null,
             AfterPresentation = comparison && configured ? new(presentation.Rules with { Side = E.ProjectionSide.After }) : null

@@ -127,45 +127,45 @@ internal sealed record RenderLabelSet
     };
 
     /// <summary>RenderLabels.プロパティ名のキーとUIカルチャで解決し、未指定は日本語または英語で補います。</summary>
-    public static RenderLabelSet FromCulture(CultureInfo uiCulture, Func<string, CultureInfo, string?>? resourceResolver = null)
+    public static RenderLabelSet FromCulture(CultureInfo uiCulture, StructureLabels? labels = null)
     {
         ArgumentNullException.ThrowIfNull(uiCulture);
         var culture = CultureInfo.ReadOnly(uiCulture);
         bool japanese = culture.TwoLetterISOLanguageName == "ja";
         string Resolve(string key, string ja, string en) =>
-            resourceResolver?.Invoke("RenderLabels." + key, culture) ?? (japanese ? ja : en);
+            labels?.ResourceResolver?.Invoke("RenderLabels." + key, culture) ?? (japanese ? ja : en);
         var result = new RenderLabelSet
         {
-            Item = Resolve(nameof(Item), "項目", "Item"),
-            Key = Resolve(nameof(Key), "キー", "Key"),
-            InlineSeparator = Resolve(nameof(InlineSeparator), "→", "→"),
-            Value = Resolve(nameof(Value), "値", "Value"),
-            Before = Resolve(nameof(Before), "変更前", "Before"),
-            After = Resolve(nameof(After), "変更後", "After"),
-            Change = Resolve(nameof(Change), "差分", "Change"),
-            Added = Resolve(nameof(Added), "追加", "Added"),
-            Removed = Resolve(nameof(Removed), "削除", "Removed"),
-            Modified = Resolve(nameof(Modified), "変更", "Modified"),
-            Reordered = Resolve(nameof(Reordered), "順序変更", "Reordered"),
-            Unchanged = Resolve(nameof(Unchanged), "変更なし", "Unchanged"),
-            Root = Resolve(nameof(Root), "ルート", "Root"),
-            Group = Resolve(nameof(Group), "グループ", "Group"),
-            EmptyGroup = Resolve(nameof(EmptyGroup), "空グループ", "Empty group"),
-            Null = Resolve(nameof(Null), "null", "Null"),
-            EmptyString = Resolve(nameof(EmptyString), "空文字列", "Empty string"),
-            Missing = Resolve(nameof(Missing), "欠損", "Missing"),
-            Hidden = Resolve(nameof(Hidden), "非表示", "Hidden"),
-            NotProjected = Resolve(nameof(NotProjected), "未投影", "Not projected"),
-            Collapsed = Resolve(nameof(Collapsed), "省略", "collapsed"),
-            DisplayCollision = Resolve(nameof(DisplayCollision), "表示値一致", "same display"),
-            NoChanges = Resolve(nameof(NoChanges), "変更はありません。", "No changes."),
-            NoVisibleRows = Resolve(nameof(NoVisibleRows), "表示可能な行はありません。", "No visible rows."),
-            CollapsedEventsFormat = Resolve(nameof(CollapsedEventsFormat), "省略した差分は{0}件です。", "Collapsed events: {0}"),
-            HiddenChangesFormat = Resolve(nameof(HiddenChangesFormat), "非表示の差分は{0}件です。", "Hidden changes: {0}"),
-            PartiallyVisibleChangesFormat = Resolve(nameof(PartiallyVisibleChangesFormat), "一部表示の差分は{0}件です。", "Partially visible changes: {0}"),
-            UnrepresentedChangesFormat = Resolve(nameof(UnrepresentedChangesFormat), "対応する行がない差分は{0}件です。", "Unrepresented changes: {0}"),
-            OtherPathFormat = Resolve(nameof(OtherPathFormat), "{0}：{1}", "{0}: {1}"),
-            PathTransitionFormat = Resolve(nameof(PathTransitionFormat), "{0}：{1} → {2}：{3}", "{0}: {1} → {2}: {3}"),
+            Item = labels?.Item ?? Resolve(nameof(Item), "項目", "Item"),
+            Key = labels?.Key ?? Resolve(nameof(Key), "キー", "Key"),
+            InlineSeparator = labels?.InlineSeparator ?? Resolve(nameof(InlineSeparator), "→", "→"),
+            Value = labels?.Value ?? Resolve(nameof(Value), "値", "Value"),
+            Before = labels?.Before ?? Resolve(nameof(Before), "変更前", "Before"),
+            After = labels?.After ?? Resolve(nameof(After), "変更後", "After"),
+            Change = labels?.Change ?? Resolve(nameof(Change), "差分", "Change"),
+            Added = labels?.Added ?? Resolve(nameof(Added), "追加", "Added"),
+            Removed = labels?.Removed ?? Resolve(nameof(Removed), "削除", "Removed"),
+            Modified = labels?.Modified ?? Resolve(nameof(Modified), "変更", "Modified"),
+            Reordered = labels?.Reordered ?? Resolve(nameof(Reordered), "順序変更", "Reordered"),
+            Unchanged = labels?.Unchanged ?? Resolve(nameof(Unchanged), "変更なし", "Unchanged"),
+            Root = labels?.Root ?? Resolve(nameof(Root), "ルート", "Root"),
+            Group = labels?.Group ?? Resolve(nameof(Group), "グループ", "Group"),
+            EmptyGroup = labels?.EmptyGroup ?? Resolve(nameof(EmptyGroup), "空グループ", "Empty group"),
+            Null = labels?.Null ?? Resolve(nameof(Null), "null", "Null"),
+            EmptyString = labels?.EmptyString ?? Resolve(nameof(EmptyString), "空文字列", "Empty string"),
+            Missing = labels?.Missing ?? Resolve(nameof(Missing), "欠損", "Missing"),
+            Hidden = labels?.Hidden ?? Resolve(nameof(Hidden), "非表示", "Hidden"),
+            NotProjected = labels?.NotProjected ?? Resolve(nameof(NotProjected), "未投影", "Not projected"),
+            Collapsed = labels?.Collapsed ?? Resolve(nameof(Collapsed), "省略", "collapsed"),
+            DisplayCollision = labels?.DisplayCollision ?? Resolve(nameof(DisplayCollision), "表示値一致", "same display"),
+            NoChanges = labels?.NoChanges ?? Resolve(nameof(NoChanges), "変更はありません。", "No changes."),
+            NoVisibleRows = labels?.NoVisibleRows ?? Resolve(nameof(NoVisibleRows), "表示可能な行はありません。", "No visible rows."),
+            CollapsedEventsFormat = labels?.CollapsedEventsFormat ?? Resolve(nameof(CollapsedEventsFormat), "省略した差分は{0}件です。", "Collapsed events: {0}"),
+            HiddenChangesFormat = labels?.HiddenChangesFormat ?? Resolve(nameof(HiddenChangesFormat), "非表示の差分は{0}件です。", "Hidden changes: {0}"),
+            PartiallyVisibleChangesFormat = labels?.PartiallyVisibleChangesFormat ?? Resolve(nameof(PartiallyVisibleChangesFormat), "一部表示の差分は{0}件です。", "Partially visible changes: {0}"),
+            UnrepresentedChangesFormat = labels?.UnrepresentedChangesFormat ?? Resolve(nameof(UnrepresentedChangesFormat), "対応する行がない差分は{0}件です。", "Unrepresented changes: {0}"),
+            OtherPathFormat = labels?.OtherPathFormat ?? Resolve(nameof(OtherPathFormat), "{0}：{1}", "{0}: {1}"),
+            PathTransitionFormat = labels?.PathTransitionFormat ?? Resolve(nameof(PathTransitionFormat), "{0}：{1} → {2}：{3}", "{0}: {1} → {2}: {3}"),
         };
         result.Validate();
         return result;

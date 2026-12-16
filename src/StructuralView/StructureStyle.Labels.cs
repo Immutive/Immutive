@@ -1,5 +1,4 @@
 using System.Globalization;
-using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
@@ -57,36 +56,16 @@ public sealed record StructureLabels
     /// <summary>非表示の変更件数を引数 {0} とする書式です。</summary>
     public string? HiddenChangesFormat { get; init; }
 
-    internal E.RenderLabelSet Resolve(CultureInfo culture)
-    {
-        var defaults = E.RenderLabelSet.FromCulture(culture);
-        return defaults with
-        {
-            Item = Item ?? defaults.Item,
-            Key = Key ?? defaults.Key,
-            Root = Root ?? defaults.Root,
-            Hidden = Hidden ?? defaults.Hidden,
-            NotProjected = NotProjected ?? defaults.NotProjected,
-            InlineSeparator = InlineSeparator ?? defaults.InlineSeparator,
-            Collapsed = Collapsed ?? defaults.Collapsed,
-            Value = Value ?? defaults.Value,
-            Before = Before ?? defaults.Before,
-            After = After ?? defaults.After,
-            Change = Change ?? defaults.Change,
-            Added = Added ?? defaults.Added,
-            Removed = Removed ?? defaults.Removed,
-            Modified = Modified ?? defaults.Modified,
-            Reordered = Reordered ?? defaults.Reordered,
-            Unchanged = Unchanged ?? defaults.Unchanged,
-            DisplayCollision = DisplayCollision ?? defaults.DisplayCollision,
-            Group = Group ?? defaults.Group,
-            EmptyGroup = EmptyGroup ?? defaults.EmptyGroup,
-            Null = Null ?? defaults.Null,
-            EmptyString = EmptyString ?? defaults.EmptyString,
-            Missing = Missing ?? defaults.Missing,
-            NoChanges = NoChanges ?? defaults.NoChanges,
-            NoVisibleRows = NoVisibleRows ?? defaults.NoVisibleRows,
-            HiddenChangesFormat = HiddenChangesFormat ?? defaults.HiddenChangesFormat
-        };
-    }
+    /// <summary>折りたたみにより表示できない変更件数を引数 {0} とする書式です。</summary>
+    public string? CollapsedEventsFormat { get; init; }
+    /// <summary>一部を表示した変更件数を引数 {0} とする書式です。</summary>
+    public string? PartiallyVisibleChangesFormat { get; init; }
+    /// <summary>対応する表示位置がない変更件数を引数 {0} とする書式です。</summary>
+    public string? UnrepresentedChangesFormat { get; init; }
+    /// <summary>表示パスが変わったときの書式です。{0} と {1} は変更前の見出しとパス、{2} と {3} は変更後の見出しとパスです。</summary>
+    public string? PathTransitionFormat { get; init; }
+    /// <summary>優先する側に対応する項目がない場合の書式です。{0} は反対側の見出し、{1} はその表示パスです。</summary>
+    public string? OtherPathFormat { get; init; }
+    /// <summary>個別に指定されていない文言を「RenderLabels.プロパティ名」と UI カルチャから取得します。null を返すと既定の文言を使います。</summary>
+    public Func<string, CultureInfo, string?>? ResourceResolver { get; init; }
 }

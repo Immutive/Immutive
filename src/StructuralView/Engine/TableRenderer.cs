@@ -47,14 +47,9 @@ internal static partial class TableRenderer
             ? new ItemTable(output, writer, configuration?.ColumnRules) : null;
         var before = configuration?.BeforePresentation ?? configuration?.Presentation;
         var after = configuration?.AfterPresentation ?? configuration?.Presentation;
-        var order = configuration?.RowOrder ?? ComparisonRowOrder.After;
-        int? maxDepth = configuration?.ChangedSubtrees switch
-        {
-            SubtreeExpansion.Expanded => null,
-            SubtreeExpansion.DepthLimited limited => limited.MaxDepth,
-            _ => 0
-        };
-        var selection = RenderSubtreeFilter.Select(comparison, maxDepth, order);
+        var order = output.Layout.ComparisonOrder == StructureComparisonOrder.Before
+            ? ComparisonRowOrder.Before : ComparisonRowOrder.After;
+        var selection = RenderSubtreeFilter.Select(comparison, output.Layout.ChangedSubtreeDepth, order);
         var rows = selection.Rows;
         // The preferred side stays in preorder. Suppression can remove an
         // intermediate row, so verify both sides when any rows were omitted.
@@ -112,7 +107,7 @@ internal static partial class TableRenderer
             if (table is not null)
             {
                 table.Add(paths, entry, new(oldValue, newValue, writer.Escape(status), direct is not null),
-                    useLeft ? null : left, b);
+                    useLeft ? right : left, useLeft ? a : b, useLeft);
             }
             else if (output.Inline)
                 writer.Row(name, $"{oldValue} {writer.Escape(labels.InlineSeparator)} {newValue}", writer.Escape(status));
@@ -154,7 +149,7 @@ internal static partial class TableRenderer
             this.writer = writer;
             this.comparison = comparison;
             Layout = configuration?.Layout ?? (comparison ? DefaultComparison : DefaultTree);
-            Inline = comparison && configuration?.ValueLayout is ComparisonValueLayout.Inline;
+            Inline = comparison && Layout.InlineValues;
             (Labels, PathFormat) = RenderConfiguration.Resolve(configuration, context);
         }
 

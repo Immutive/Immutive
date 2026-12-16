@@ -20,8 +20,25 @@ public sealed partial class StructureComparison
     public StructureDisplayComparison ForDisplay(StructureStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
-        var projected = E.ProjectionTransform.Project(inner, style.Projection(), style.DifferencesOnly);
-        return new(projected, style.Context(), style.Configuration(presentation, comparison: true));
+        return ForDisplay(style, style);
+    }
+
+    /// <summary>表示対象や順序、書式を左右別に指定します。差分に絞るかどうかは両側で揃えます。</summary>
+    public StructureDisplayComparison ForDisplay(StructureStyle beforeStyle, StructureStyle afterStyle)
+    {
+        ArgumentNullException.ThrowIfNull(beforeStyle);
+        ArgumentNullException.ThrowIfNull(afterStyle);
+        if (beforeStyle.DifferencesOnly != afterStyle.DifferencesOnly)
+            throw new ArgumentException("DifferencesOnly must agree across both styles.", nameof(afterStyle));
+
+        bool shared = ReferenceEquals(beforeStyle, afterStyle);
+        var left = beforeStyle.Projection();
+        var projected = E.ProjectionTransform.Project(inner, left, shared ? left : afterStyle.Projection(),
+            beforeStyle.DifferencesOnly);
+        var before = new DisplayTreeBuilder(beforeStyle.Context(), beforeStyle.Configuration(presentation, comparison: true));
+        var after = shared ? before :
+            new DisplayTreeBuilder(afterStyle.Context(), afterStyle.Configuration(presentation, comparison: true));
+        return new(projected, Changes, before, after);
     }
 }
 
@@ -34,38 +51,34 @@ public readonly struct StructureDisplayTree
     public StructureDisplayNode? Root { get; }
 
     /// <summary>表示される単一値のノードを、画面の上から順に列挙します。</summary>
-    public IEnumerable<StructureDisplayNode> Values
-    {
-        get
-        {
-            if (Root is not { } root) yield break;
-            if (root.Kind == StructureNodeKind.Scalar) yield return root;
-            if (root.Children.Count == 0) yield break;
+    public IEnumerable<StructureDisplayNode> Values => StructureDisplayNode.Walk(Root, valuesOnly: true);
 
-            // 兄弟の数にかかわらず、各階層で次に読む位置だけを保持する。
-            var stack = new Stack<(IReadOnlyList<StructureDisplayNode> Nodes, int Index)>();
-            stack.Push((root.Children, 0));
-            while (stack.TryPop(out var frame))
-            {
-                var node = frame.Nodes[frame.Index];
-                if (frame.Index + 1 < frame.Nodes.Count) stack.Push((frame.Nodes, frame.Index + 1));
-                if (node.Kind == StructureNodeKind.Scalar) yield return node;
-                else if (node.Children.Count > 0) stack.Push((node.Children, 0));
-            }
-        }
-    }
+    /// <summary>ルートを含む全項目を、親、子の順に深さ優先で列挙します。</summary>
+    public IEnumerable<StructureDisplayNode> EnumerateNodes() => StructureDisplayNode.Walk(Root, valuesOnly: false);
+}
+
+/// <summary>表示項目が表す内容です。</summary>
+public enum StructureDisplayRole
+{
+    /// <summary>元の項目です。辞書の値も含みます。</summary>
+    Node,
+    /// <summary>辞書のキーと値をまとめる表示用の親です。</summary>
+    MapEntry,
+    /// <summary>辞書から表示用に取り出したキーです。</summary>
+    MapKey
 }
 
 /// <summary>画面に表示する項目です。文言はプレーンテキストです。</summary>
 public sealed class StructureDisplayNode
 {
-    private readonly E.StructurePath source;
+    internal E.ProjectedNode Inner { get; }
     private StructurePath? path;
 
     internal StructureDisplayNode(E.ProjectedNode node, string name, string path, E.RenderCell cell,
-        E.RenderLabelSet labels, string status, List<StructureDisplayNode>? children)
+        E.RenderLabelSet labels, int depth, DisplayTreeBuilder.Item? item, List<StructureDisplayNode>? children)
     {
-        source = node.Origin.Path;
+        Inner = node;
+        Depth = depth;
         Name = name;
         DisplayPath = path;
         Kind = cell.Kind is E.RenderCellKind.Group or E.RenderCellKind.EmptyGroup
@@ -79,13 +92,31 @@ public sealed class StructureDisplayNode
             Text = Text.Length == 0 ? state : $"{Text} ({state})";
         }
         ChangeKind = node.DirectChange is { } change ? StructureChange.KindOf(change) : null;
-        Status = status;
+        Status = item?.Status ?? "";
+        RelatedChange = item?.RelatedChange;
+        HasDisplayCollision = item?.HasDisplayCollision ?? false;
         Children = children is null ? Array.Empty<StructureDisplayNode>() : children.AsReadOnly();
     }
 
+    /// <summary>ルートを 0 とする表示上の深さです。</summary>
+    public int Depth { get; }
+    /// <summary>元の配列やリストでの 0 始まりの位置です。位置を持たない場合は null です。</summary>
+    public int? SourceIndex => Inner.Origin.Index;
+    /// <summary>表示上の親の中での 0 始まりの位置です。ルートでは null です。</summary>
+    public int? DisplayIndex => Inner.Index;
+    /// <summary>元の項目と、辞書の表示用に作った項目を区別します。</summary>
+    public StructureDisplayRole Role => Inner.Role switch
+    {
+        E.ProjectionRole.Node => StructureDisplayRole.Node,
+        E.ProjectionRole.MapEntry => StructureDisplayRole.MapEntry,
+        E.ProjectionRole.MapKey => StructureDisplayRole.MapKey,
+        _ => throw new InvalidOperationException("Unknown display role.")
+    };
+    /// <summary>表示変換前の項目です。表示用に作った辞書のキーと親では元の辞書要素を返します。</summary>
+    public StructureNode GetSourceNode() => new(Inner.Origin.Node, Inner.Origin.Path);
     /// <summary>表示変換前の位置です。実際のキー値が含まれます。</summary>
     public StructurePath GetSourcePath() => Volatile.Read(ref path)
-        ?? LazyInitializer.EnsureInitialized(ref path, () => new(source));
+        ?? LazyInitializer.EnsureInitialized(ref path, () => new(Inner.Origin.Path));
     /// <summary>この階層の表示名です。</summary>
     public string Name { get; }
     /// <summary>表示上の親から組み立てた経路です。</summary>
@@ -100,85 +131,61 @@ public sealed class StructureDisplayNode
     public string Text { get; }
     /// <summary>この項目自体に発生した変更です。</summary>
     public StructureChangeKind? ChangeKind { get; }
+    /// <summary>この項目自体に発生した変更と、その表示状態です。</summary>
+    public StructureDisplayChange? DirectChange => ChangeKind is null ? null : RelatedChange;
+    /// <summary>直接の変更、またはこの項目を含む祖先の追加・削除や構造変更です。</summary>
+    public StructureDisplayChange? RelatedChange { get; }
+    /// <summary>左右の構造が変わり、子同士を照合しない境界です。</summary>
+    public bool IsBoundary => Inner.Source.IsBoundary;
+    /// <summary>左右の単一値が変わったのに、書式を適用すると同じ文字列になる場合に true です。</summary>
+    public bool HasDisplayCollision { get; }
     /// <summary>比較での判定と注記です。単一入力の場合は空文字列です。</summary>
     public string Status { get; }
     /// <summary>表示上の子項目です。</summary>
     public IReadOnlyList<StructureDisplayNode> Children { get; }
-}
 
-/// <summary>左右の表示ツリーです。件数は比較が検出した変更を単位とします。</summary>
-public sealed class StructureDisplayComparison
-{
-    private readonly Dictionary<StructureDisplayNode, StructureDisplayNode> peers = new();
+    /// <summary>この項目と子孫を深さ優先で列挙します。深さは表示ツリーのルートを基準とします。</summary>
+    public IEnumerable<StructureDisplayNode> EnumerateNodes() => Walk(this, valuesOnly: false);
 
-    internal StructureDisplayComparison(E.ProjectedComparison comparison, E.PresentationContext context,
-        E.RenderConfiguration configuration)
+    internal static IEnumerable<StructureDisplayNode> Walk(StructureDisplayNode? root, bool valuesOnly)
     {
-        var builder = new DisplayTreeBuilder(context, configuration);
-        var before = configuration.BeforePresentation ?? configuration.Presentation;
-        var after = configuration.AfterPresentation ?? configuration.Presentation;
-        // 自作画面では追加・削除した項目の中身もたどれる。件数は元の変更単位で数える。
-        var rows = E.ProjectionTraversal.EnumerateRows(comparison).ToArray();
-        var summary = E.RenderEventSummary.Create(comparison, rows);
-        ChangeCount = summary.Total;
-        HiddenChangeCount = summary.Hidden;
-        PartiallyVisibleChangeCount = summary.Partial;
-        UnrepresentedChangeCount = summary.UnrepresentedVisible;
-        int pairs = rows.Count(row => row.Before is not null && row.After is not null);
-        var visible = new Dictionary<E.ProjectedNode, DisplayTreeBuilder.Item>(rows.Length + pairs);
-        peers.EnsureCapacity(2 * pairs);
-        foreach (var pair in rows)
-        {
-            var cells = E.RenderCellPair.From(pair, context, before, after);
-            var status = builder.Labels.Status(pair, cells, collapsed: false);
-            if (pair.Before is { } left) visible.Add(left, new(cells.Before, status));
-            if (pair.After is { } right) visible.Add(right, new(cells.After, status));
-        }
+        if (root is null) yield break;
+        if (!valuesOnly || root.Kind == StructureNodeKind.Scalar) yield return root;
+        if (root.Children.Count == 0) yield break;
 
-        // 照合順と表示順は異なる場合がある。左右の親子関係はそれぞれの元の投影から得る。
-        Before = builder.Build(comparison.Before, before, visible);
-        After = builder.Build(comparison.After, after, visible);
-        foreach (var pair in rows)
+        // 兄弟の数にかかわらず、各階層で次に読む位置だけを保持する。
+        var stack = new Stack<(IReadOnlyList<StructureDisplayNode> Nodes, int Index)>();
+        stack.Push((root.Children, 0));
+        while (stack.TryPop(out var frame))
         {
-            if (pair.Before is null || pair.After is null) continue;
-            var left = visible[pair.Before].Result!;
-            var right = visible[pair.After].Result!;
-            peers.Add(left, right);
-            peers.Add(right, left);
+            var node = frame.Nodes[frame.Index];
+            if (frame.Index + 1 < frame.Nodes.Count) stack.Push((frame.Nodes, frame.Index + 1));
+            if (!valuesOnly || node.Kind == StructureNodeKind.Scalar) yield return node;
+            if (node.Children.Count > 0) stack.Push((node.Children, 0));
         }
     }
-
-    /// <summary>変更前の表示です。</summary>
-    public StructureDisplayTree Before { get; }
-    /// <summary>変更後の表示です。</summary>
-    public StructureDisplayTree After { get; }
-    /// <summary>元の変更総数です。</summary>
-    public int ChangeCount { get; }
-    /// <summary>表示から除外された変更の数です。</summary>
-    public int HiddenChangeCount { get; }
-    /// <summary>一部のみ表示された変更の数です。</summary>
-    public int PartiallyVisibleChangeCount { get; }
-    /// <summary>表示対象のうち、平坦化などにより直接対応する項目を持たない変更の数です。</summary>
-    public int UnrepresentedChangeCount { get; }
-    /// <summary>この画面の反対側で対応する項目です。片側だけの項目や別の画面の項目では null です。</summary>
-    public StructureDisplayNode? GetCounterpart(StructureDisplayNode node) => peers.GetValueOrDefault(node);
 }
 
 internal sealed class DisplayTreeBuilder
 {
-    private readonly E.PresentationContext context;
+    internal E.PresentationContext Context { get; }
+    internal E.RenderConfiguration Configuration { get; }
     private readonly E.PathFormatConfiguration pathFormat;
     internal DisplayTreeBuilder(E.PresentationContext context, E.RenderConfiguration configuration)
     {
-        this.context = context;
+        Context = context;
+        Configuration = configuration;
         (Labels, pathFormat) = E.RenderConfiguration.Resolve(configuration, context);
     }
 
-    internal sealed class Item(E.RenderCell cell, string status)
+    internal sealed class Item(E.RenderCell cell, string status, bool collision, StructureDisplayChange? change)
     {
         internal E.RenderCell Cell => cell;
         internal string Status => status;
+        internal bool HasDisplayCollision => collision;
+        internal StructureDisplayChange? RelatedChange => change;
         internal StructureDisplayNode? Result { get; set; }
+        internal StructureDisplayNode? Counterpart { get; set; }
     }
 
     internal E.RenderLabelSet Labels { get; }
@@ -187,7 +194,7 @@ internal sealed class DisplayTreeBuilder
         Dictionary<E.ProjectedNode, Item>? visible = null)
     {
         if (root is null) return default;
-        var paths = new E.RenderPaths(context, presentation, Labels, pathFormat);
+        var paths = new E.RenderPaths(Context, presentation, Labels, pathFormat);
         var cursor = new E.RenderPathIndex.Cursor();
         var branch = new List<List<StructureDisplayNode>?>();
         StructureDisplayNode? result = null;
@@ -195,10 +202,10 @@ internal sealed class DisplayTreeBuilder
         {
             var item = visible?[node];
             var entry = cursor.MoveTo(node, depth);
-            var cell = item?.Cell ?? E.RenderCell.From(node, node.Origin.Node, context, presentation);
+            var cell = item?.Cell ?? E.RenderCell.From(node, node.Origin.Node, Context, presentation);
             var children = node.ChildCount > 0 ? new List<StructureDisplayNode>(node.ChildCount) : null;
             var output = new StructureDisplayNode(node, paths.Path(entry, depth), paths.Path(entry), cell,
-                Labels, item?.Status ?? "", children);
+                Labels, depth, item, children);
             if (item is not null) item.Result = output;
             if (depth == 0) result = output;
             else branch[depth - 1]!.Add(output);

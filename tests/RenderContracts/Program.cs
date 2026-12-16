@@ -5,6 +5,7 @@ using OrderExample;
 using Immutive.StructuralView;
 
 TreeTables.Check();
+ComparisonLayout.Check();
 var examples = OrderCase.ShippingExamples;
 var styles = examples.Select(row => new StructureStyle
 {
