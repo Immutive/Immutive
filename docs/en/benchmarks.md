@@ -274,9 +274,18 @@ In #36 persistent dictionary equality was 239.089 µs for ValueDictionary, 240.9
 
 Persistent ValueDictionary Build: 1.711 µs; MoveToImmutable: 1.676 µs; both 3320 B/op. Account for measurement uncertainty when interpreting mean rankings. MoveToImmutable resets the builder, whereas Badeend Build ends editing. [Measurement log](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
 
-## Ordered equality fast path
+## Ordered and sorted equality fast paths
 
-Two independent 4096-entry ordered dictionaries of int/int. Shared comparison 20.244 µs (Error 1.1511 µs), direct positional comparison 9.810 µs (Error 0.1354 µs); neither allocated managed memory. ShortRun on the same hosted runner. [Measurement](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989).
+Two independent equal 4096-entry collections of integers, same ordering and equality policies. ShortRun on one hosted runner. Shared means the public ValueEquality lookup/enumeration path; Native means direct positional or sorted-order traversal. Different ordering identities and cross-representation comparisons retain the shared path.
+
+| Type | Shared mean ± Error (µs) | Native mean ± Error (µs) | Shared / Native allocation |
+|---|---:|---:|---:|
+| Ordered dictionary | 10.682 ± 0.9402 | 4.874 ± 0.2814 | 0 / 0 B |
+| Sorted array dictionary | 126.10 ± 69.916 | 13.08 ± 1.378 | 0 / 0 B |
+| Sorted set | 144.57 ± 92.215 | 64.20 ± 4.755 | 64 / 0 B |
+| Sorted tree dictionary | 298.86 ± 115.63 | 49.15 ± 16.82 | 56 / 0 B |
+
+Error is BenchmarkDotNet's reported interval half-width, not standard deviation. The sorted shared paths have wide intervals; the measurements support the algorithmic improvement, not a precise speedup guarantee. [Measurement](https://github.com/Immutive/ValueCollections/actions/runs/49794972038/job/153412195266). An earlier same-run ordered comparison was 20.244 vs 9.810 µs, neither allocated ([log](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989)).
 
 ## Reproduction and sources
 
