@@ -350,10 +350,11 @@ public sealed partial class StructureBuilder<T>
     /// <summary>要素を一意なキーで照合する繰り返しを配置します。</summary>
     public StructureRepeat<T, TElement> Repeat<TElement, TKey>(string id, Func<T, IReadOnlyList<TElement>?> read,
         Func<TElement, TKey> key, StructureSchema<TElement> element, IEqualityComparer<TKey>? comparer = null,
-        string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+        string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null,
+        Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(element);
-        builder.Repeat(context.NewMember(id), read, key, element.ReusableSchema(), comparer, policyId, label, order);
+        builder.Repeat(context.NewMember(id), read, key, element.ReusableSchema(), comparer, policyId, label, order, keyLabel);
         context.Register(id, typeof(IReadOnlyList<TElement>), element, element.Context, repeated: true);
         return new(HandleContext, HandlePath(id), [], element);
     }
@@ -361,9 +362,10 @@ public sealed partial class StructureBuilder<T>
     /// <summary>子要素へ同じ定義を再帰的に適用します。</summary>
     public StructureRepeat<T, T> RepeatSelf<TKey>(string id, Func<T, IReadOnlyList<T>?> read, Func<T, TKey> key,
         IEqualityComparer<TKey>? comparer = null, string? policyId = null,
-        Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+        Func<CultureInfo, string?>? label = null, int? order = null,
+        Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
     {
-        builder.RepeatSelf(context.NewMember(id), read, key, comparer, policyId, label, order);
+        builder.RepeatSelf(context.NewMember(id), read, key, comparer, policyId, label, order, keyLabel);
         context.RegisterSelf(id, typeof(IReadOnlyList<T>));
         return new(HandleContext, HandlePath(id), [], () => context.Owner<T>());
     }

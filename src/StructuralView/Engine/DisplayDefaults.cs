@@ -51,6 +51,12 @@ internal sealed partial class FieldCatalog<TSource>
     internal IEnumerable<DisplayDefaults> DisplayDefaults() => structure.DisplayDefaults();
 }
 
+internal sealed partial class SharedCatalogGraph
+{
+    // Reflection ではルート自体が列挙値や一覧の場合にも表示名がある。
+    internal DisplayDefaults? RootDisplay { get; set; }
+}
+
 internal sealed partial class DefinitionSource
 {
     // 保存と同じ合成単位で調べる。再帰や複数箇所への配置を深さ制限なしで検査できる。
@@ -66,7 +72,8 @@ internal sealed partial class DefinitionSource
                 stack.Push(item.original);
                 continue;
             }
-            foreach (var member in item.graph!.Members())
+            if (item.graph!.RootDisplay is { } root) yield return root;
+            foreach (var member in item.graph.Members())
                 if (member.DisplayDefaults is { } defaults)
                     yield return defaults;
         }

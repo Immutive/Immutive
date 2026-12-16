@@ -39,6 +39,21 @@ internal sealed record Charge([property: StructureSchemaKey] int Id, ChargeKind 
 [StructureDisplayResource(typeof(EstimateLabels))]
 internal enum ChargeKind { Standard, Special }
 
+internal sealed record HiddenRate([property: StructureSchemaKey, StructureSchemaIgnore] ChargeKind Kind, int Amount);
+internal sealed record VisibleRate([property: StructureSchemaKey] ChargeKind Kind, int Amount);
+
+[GenerateStructureSchema("rates")]
+internal sealed record RateCard(HiddenRate[] Rates);
+
+[GenerateStructureSchema("listed")]
+internal sealed record ListedRates(VisibleRate[] Rates);
+
+[GenerateStructureSchema("kinds")]
+internal sealed record RateKinds(ChargeKind[][] Kinds);
+
+[GenerateStructureSchema("without-kinds")]
+internal sealed record WithoutKinds([property: StructureSchemaIgnore] ChargeKind Kind);
+
 internal static class EstimateLabels
 {
     internal static int Reads;
@@ -112,8 +127,56 @@ internal static class DisplayDefaults
             VerifyNested(schema);
         VerifyResources();
         VerifyEffectiveShapes();
+        VerifyEnumLabels();
         UseCase.Verified(28);
         UseCase.Verified(33);
+    }
+
+    private static void VerifyEnumLabels()
+    {
+        var missing = new StructureResourceKey(typeof(EstimateLabels), "ChargeKind_Special");
+        var standard = new StructureResourceKey(typeof(EstimateLabels), "ChargeKind_Standard");
+        var rate = StructureSchema.Define<HiddenRate>("rate", b => b.Scalar(nameof(HiddenRate.Amount), r => r.Amount));
+        var manual = StructureSchema.Define<RateCard>("rates", b => b.WithDisplayDefaults(new(), standard, missing)
+            .Repeat(nameof(RateCard.Rates), card => card.Rates, r => r.Kind, rate,
+                keyLabel: (kind, culture) => (kind == ChargeKind.Standard ? standard : missing).GetString(culture)));
+        var sample = new RateCard([new(ChargeKind.Special, 100)]);
+        var revised = new RateCard([new(ChargeKind.Special, 200)]);
+        foreach (var schema in new[] { RateCard.StructureSchema, StructureSchema.From<RateCard>("rates"), manual })
+        {
+            Check(schema.GetMissingTranslations(Fr).Single() == missing && schema.GetMissingTranslations(Ja).Count == 0);
+            var comparison = schema.Compare(sample, revised);
+            var change = comparison.Changes.Single();
+            Check(change is { Kind: StructureChangeKind.Modified, Before.Value: 100, After.Value: 200 });
+            Check(change.Path[1].Key is ChargeKind.Special);
+            foreach (var (culture, label) in new[] { (Ja, "特別"), (Fr, "Special") })
+            {
+                var displayed = comparison.ForDisplay(Japanese with { UICulture = culture });
+                var item = displayed.After.Root!.Children.Single().Children.Single();
+                Check(item.Name == label && item.GetSourcePath()[1].Key is ChargeKind.Special);
+                Check(item.Children.Single().GetSourcePath().Equals(change.Path));
+            }
+            Check(comparison.Changes.Single().Path.Equals(change.Path));
+        }
+
+        foreach (var schema in new[] { ListedRates.StructureSchema, StructureSchema.From<ListedRates>("listed") })
+            Check(schema.GetMissingTranslations(Fr).Single() == missing);
+        foreach (var schema in new[] { WithoutKinds.StructureSchema, StructureSchema.From<WithoutKinds>("without-kinds") })
+            Check(schema.GetMissingTranslations(Fr).Count == 0);
+
+        foreach (var schema in new[] { RateKinds.StructureSchema, StructureSchema.From<RateKinds>("kinds") })
+        {
+            Check(schema.GetMissingTranslations(Fr).Single() == missing);
+            Check(schema.Read(new([[ChargeKind.Special]])).ForDisplay(Japanese).Values.Single().Text == "特別");
+        }
+        Check(StructureSchema.From<ChargeKind[][]>("root").GetMissingTranslations(Fr).Single() == missing);
+        Check(StructureSchema.From<HiddenRate[]>("root").GetMissingTranslations(Fr).Single() == missing);
+        var byPosition = StructureSchema.From<RateCard>("no-key", rules =>
+            rules.For<RateCard>().Member(c => c.Rates).Elements<HiddenRate>().Positional());
+        Check(byPosition.GetMissingTranslations(Fr).Count == 0);
+        var atomic = StructureSchema.From<RateKinds>("atomic", rules =>
+            rules.For<RateKinds>().Member(c => c.Kinds).Elements<ChargeKind[]>().AsScalar());
+        Check(atomic.GetMissingTranslations(Fr).Count == 0);
     }
 
     private static void VerifyNested(StructureSchema<Offer> schema)

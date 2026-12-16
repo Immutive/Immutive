@@ -269,17 +269,19 @@ internal sealed class FieldSchema<TSource>
         /// <summary>一意なキーで照合する繰り返しを登録します。</summary>
         public void Repeat<TElement, TKey>(MemberId memberId, Func<TSource, IReadOnlyList<TElement>?> getter,
             Func<TElement, TKey> key, FieldSchema<TElement> schema, IEqualityComparer<TKey>? comparer = null,
-            string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+            string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null,
+            Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
         {
             ArgumentNullException.ThrowIfNull(schema);
-            Add(memberId, getter, schema.AsKeyedSequence(key, comparer, policyId), label, order);
+            Add(memberId, getter, schema.AsKeyedSequence(key, comparer, policyId, keyLabel), label, order);
         }
 
         internal void Repeat<TElement, TKey>(MemberId memberId, Func<TSource, IReadOnlyCollection<TElement>?> getter,
             Func<TElement, TKey> key, FieldSchema<TElement> schema, IEqualityComparer<TKey>? comparer,
-            string? policyId, Func<CultureInfo, string?>? label, int? order) where TKey : notnull
+            string? policyId, Func<CultureInfo, string?>? label, int? order,
+            Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
             => Add(memberId, getter,
-                schema.AsKeyedCollection<IReadOnlyCollection<TElement>?, TElement, TKey>(key, comparer, policyId), label, order);
+                schema.AsKeyedCollection<IReadOnlyCollection<TElement>?, TElement, TKey>(key, comparer, policyId, keyLabel), label, order);
 
         internal List<Func<FieldSchema<TSource>, GeneratedMember<TSource>>>? SelfEdges { get; private set; }
 
@@ -287,10 +289,11 @@ internal sealed class FieldSchema<TSource>
         /// <remarks>Extend で追加した項目は子孫にも適用されます。入力が祖先を参照している場合、該当箇所の評価時に循環を検出します。</remarks>
         public void RepeatSelf<TKey>(MemberId memberId, Func<TSource, IReadOnlyList<TSource>?> getter,
             Func<TSource, TKey> key, IEqualityComparer<TKey>? comparer = null,
-            string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+            string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null,
+            Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
         {
             ArgumentNullException.ThrowIfNull(key);
-            Self(memberId, getter, owner => owner.AsKeyedSequence(key, comparer, policyId), label, order);
+            Self(memberId, getter, owner => owner.AsKeyedSequence(key, comparer, policyId, keyLabel), label, order);
         }
 
         internal void Self<TCollection>(MemberId memberId, Func<TSource, TCollection> getter,

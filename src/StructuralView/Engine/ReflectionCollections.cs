@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
 
@@ -7,10 +8,14 @@ namespace Immutive.StructuralView.Engine;
 // enumeration or getter execution occurs while constructing this plan.
 internal sealed class ReflectionCollectionPlan<TCollection>(
     Type declaredType, Func<PathSegment,StructureNode> nullNode,
-    Func<TCollection,TraversalState,PathSegment,StructureNode> inspectValue,Func<CatalogShape> catalog)
+    Func<TCollection,TraversalState,PathSegment,StructureNode> inspectValue,Func<CatalogShape> catalog,
+    ReflectionPlan item, Type? keyType = null)
     : ReflectionPlan
 {
     private readonly bool trackReference=!declaredType.IsValueType;
+    internal override ImmutableArray<Type> DisplayEnums { get; } =
+        keyType is { IsEnum: true } && !item.DisplayEnums.Contains(keyType)
+            ? item.DisplayEnums.Insert(0, keyType) : item.DisplayEnums;
     internal override CatalogShape DescribeCatalog()=>catalog();
 
     internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
@@ -25,6 +30,7 @@ internal sealed class ReflectionCollectionPlan<TCollection>(
 
 internal sealed class ReflectionFlagsPlan<T> : ReflectionPlan where T:struct,Enum
 {
+    internal override ImmutableArray<Type> DisplayEnums { get; } = [typeof(T)];
     private readonly Func<object?,CultureInfo,string?>? formatter=ReflectionPresentation.EnumFormatter(typeof(T));
     internal override CatalogShape DescribeCatalog()=>FlagBits<T>.Describe();
     internal override StructureNode InspectNode(object? value,TraversalState state,PathSegment segment)
@@ -87,7 +93,7 @@ internal sealed partial class ReflectionPlanBuilder
             (array,state,segment) => RectangularArray.InspectStructure<T>(type,array,segment,
                 ((item is DeferredReflectionPlan deferred ? deferred.Target : item) as ReflectionScalarPlan<T>)?.Scalar,
                 (value,key) => item.InspectNode(value,state,key)),
-            () => RectangularArray.Describe(type,item.DescribeCatalog));
+            () => RectangularArray.Describe(type,item.DescribeCatalog), item);
 
     private static ReflectionPlan SequencePlan<T>(Type type,Func<PathSegment,StructureNode> nullNode,ReflectionPlan item)
     {
@@ -101,7 +107,7 @@ internal sealed partial class ReflectionPlanBuilder
                     return optimized;
                 return InspectionRuntime.InspectSequence(BclCollectionPolicies.Instance,v,segment,type,
                     (x,p)=>item.InspectNode(x,s,p),scalarPlan.Value?.Scalar,s.Deferred);
-            },()=>new(type,CatalogKind.Sequence,Element:item.DescribeCatalog));
+            },()=>new(type,CatalogKind.Sequence,Element:item.DescribeCatalog), item);
     }
 
     private sealed class ReflectionKeyAccessors<T> : IKeyAccessorSource<T>
@@ -135,7 +141,8 @@ internal sealed partial class ReflectionPlanBuilder
                         standard,null,item.ExplicitScalarPolicy,directMember) is {} optimized) return optimized;
                     return InspectionRuntime.InspectConfiguredKeyedSequence(BclCollectionPolicies.Instance,v,segment,type,key,comparer,policyId,
                         (x,q)=>item.InspectNode(x,s,q),standard,null,item.ExplicitScalarPolicy,s.Deferred);
-                },()=>new(type,CatalogKind.KeyedSequence,KeyType:typeof(K),Element:item.DescribeCatalog,KeyPolicyId:policyId));
+                },()=>new(type,CatalogKind.KeyedSequence,KeyType:typeof(K),Element:item.DescribeCatalog,KeyPolicyId:policyId),
+                item, standard is null ? null : typeof(K));
             }
     }
 
@@ -156,7 +163,7 @@ internal sealed partial class ReflectionPlanBuilder
         return new ReflectionCollectionPlan<IReadOnlyDictionary<K,V>>(type,nullNode,
             (v,s,segment)=>InspectionRuntime.InspectMap(BclCollectionPolicies.Instance,v,segment,type,(x,q)=>item.InspectNode(x,s,q),
                 item.UsesNativeScalarEquality,item.ExplicitScalarPolicy,standard,null,s.Deferred),
-            ()=>new(type,CatalogKind.Map,KeyType:typeof(K),Element:item.DescribeCatalog));
+            ()=>new(type,CatalogKind.Map,KeyType:typeof(K),Element:item.DescribeCatalog), item, typeof(K));
     }
 
     private static ReflectionPlan SetPlan<T>(Type type,Func<PathSegment,StructureNode> nullNode,ReflectionPlan item)
@@ -165,7 +172,7 @@ internal sealed partial class ReflectionPlanBuilder
         return new ReflectionCollectionPlan<IReadOnlySet<T>>(type,nullNode,
             (v,s,segment)=>InspectionRuntime.InspectSet(BclCollectionPolicies.Instance,v,segment,type,(x,q)=>item.InspectNode(x,s,q),
                 item.ExplicitScalarPolicy,standard,null,s.Deferred),
-            ()=>new(type,CatalogKind.Set,KeyType:typeof(T),Element:item.DescribeCatalog));
+            ()=>new(type,CatalogKind.Set,KeyType:typeof(T),Element:item.DescribeCatalog), item, typeof(T));
     }
 
 }

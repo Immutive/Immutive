@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Reflection;
@@ -43,36 +44,31 @@ internal static partial class ReflectionPresentation
         return label.GetString;
     }
 
-    internal static DisplayDefaults? Defaults(SchemaMember candidate, bool atomic, Dictionary<StructureResourceKey, MemberInfo>? automatic,
+    internal static DisplayDefaults? Defaults(SchemaMember candidate, ImmutableArray<Type> enums,
+        Dictionary<StructureResourceKey, MemberInfo>? automatic,
         out Func<CultureInfo, string?>? label)
     {
         var member = candidate.Member;
         var required = new List<StructureResourceKey>();
         label = Label(member, required, automatic);
         var display = member.GetCustomAttribute<StructureDisplayAttribute>(false);
-        var type = Nullable.GetUnderlyingType(candidate.ValueType) ?? candidate.ValueType;
-        // 単一値として扱う独自型に対して、表示名のためだけに構造の展開を要求しない。
-        if (type.IsEnum) IncludeEnum(type);
-        else if (!atomic && type.IsArray) IncludeEnum(type.GetElementType()!);
-        else if (!atomic && typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
-        {
-            foreach (var contract in type.GetInterfaces().Append(type))
-            {
-                if (!contract.IsGenericType) continue;
-                var definition = contract.GetGenericTypeDefinition();
-                if (definition == typeof(IReadOnlyDictionary<,>) || definition == typeof(IReadOnlyCollection<>))
-                    foreach (var argument in contract.GetGenericArguments()) IncludeEnum(argument);
-            }
-        }
+        IncludeEnums(enums, required, automatic);
         var defaultResource = display?.FlattenSeparatorKey is null ? null : DefaultResource(member.DeclaringType!)?.ResourceType;
         return DisplayDefaults.Create(display, [.. required], defaultResource);
+    }
 
-        void IncludeEnum(Type enumType)
-        {
-            enumType = Nullable.GetUnderlyingType(enumType) ?? enumType;
-            if (!enumType.IsEnum) return;
+    internal static DisplayDefaults? EnumDefaults(ImmutableArray<Type> enums)
+    {
+        var required = new List<StructureResourceKey>();
+        IncludeEnums(enums, required, []);
+        return DisplayDefaults.Create(null, [.. required], null);
+    }
+
+    private static void IncludeEnums(ImmutableArray<Type> enums, List<StructureResourceKey> required,
+        Dictionary<StructureResourceKey, MemberInfo>? automatic)
+    {
+        foreach (var enumType in enums)
             foreach (var field in enumType.GetFields(BindingFlags.Static | BindingFlags.Public))
                 _ = Label(field, required, automatic);
-        }
     }
 }

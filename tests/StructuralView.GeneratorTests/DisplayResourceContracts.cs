@@ -40,6 +40,16 @@ internal static class DisplayResourceContracts
         VerifySource(header, "解析", new Translation("Labels.resx", "<!DOCTYPE root [<!ENTITY x 'sample'>]><root/>"));
         VerifySource(header.Replace("int Amount", "Details Amount") + " public record Details(int Cost);", "Cost", neutral);
         VerifySource(header.Replace("int Amount", "Kind Amount") + " public enum Kind { Special }", "Special", neutral);
+        VerifySource(header.Replace("int Amount", "Kind[][] Amount") + " public enum Kind { Special }", "Special", neutral);
+        const string keyOnly = """
+            using Immutive.StructuralView;
+            public static class Labels { }
+            [StructureDisplayResource(typeof(Labels))] public enum Kind { Special }
+            public record Rate([property: StructureSchemaKey, StructureSchemaIgnore] Kind Id, int Price);
+            [GenerateStructureSchema("rates")] public record Rates(Rate[] Items);
+            """;
+        VerifySource(keyOnly, "Kind_Special", neutral);
+        VerifySource(keyOnly.Replace("StructureSchemaKey, ", ""), null, neutral);
         VerifySource(header.Replace("int Amount", "[property: StructureDisplay(Flatten = true, FlattenSeparatorKey = \"Join\")] Details Amount")
             + " public record Details([property: StructureDisplayName(\"Cost\")] int Cost);", "Join", neutral);
 

@@ -93,6 +93,13 @@ internal static class Program
 
 `GetMissingTranslations(language)` は選択前の定義全体を調べ、足りない文言を `ResourceType` と `Key` の組ごとに 1 件返します。入れ子のグループ、繰り返し、非表示の項目、列挙値、辞書の列挙キー、名前の区切りも含みます。再帰する宣言は深さを指定せずに検査できます。入力や表示関数を実行しないため、明細がまだ届いていない時点でも検査できます。
 
+一覧で照合に使う列挙値を `[StructureSchemaKey, StructureSchemaIgnore]` と宣言すると、
+項目から除いたキーも見出しに使うため、翻訳の検査対象になります。
+[料金表の例](../tests/DisplayContracts/DisplayDefaults.cs) の `VerifyEnumLabels` では、
+日本語で「特別」と表示されるキーと `ChargeKind[][]` 内の値を検査します。
+手書きの定義では、`Repeat` などの `keyLabel` に見出しを取得する関数を渡し、
+`WithDisplayDefaults` に検査対象のリソースを指定します。
+
 | 見積書の検査対象 | 不足するキー | 表示時の商品代・送料・税額 |
 |---|---|---|
 | `CultureInfo.InvariantCulture` | なし | Amount、Shipping、Tax |

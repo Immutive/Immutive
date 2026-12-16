@@ -18,10 +18,11 @@ public sealed partial class StructureBuilder<T>
     /// <summary>読み取り専用コレクションの要素を一意なキーで照合します。</summary>
     public StructureRepeat<T, TElement> Repeat<TElement, TKey>(string id, Func<T, IReadOnlyCollection<TElement>?> read,
         Func<TElement, TKey> key, StructureSchema<TElement> element, IEqualityComparer<TKey>? comparer = null,
-        string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+        string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null,
+        Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(element);
-        builder.Repeat(context.NewMember(id), read, key, element.ReusableSchema(), comparer, policyId, label, order);
+        builder.Repeat(context.NewMember(id), read, key, element.ReusableSchema(), comparer, policyId, label, order, keyLabel);
         return RegisterRepeat<IReadOnlyCollection<TElement>, TElement>(id, element);
     }
 
@@ -39,11 +40,12 @@ public sealed partial class StructureBuilder<T>
     /// <summary>同じ定義を子要素にも使い、各階層で一意なキーを照合します。</summary>
     public StructureRepeat<T, T> RepeatSelf<TKey>(string id, Func<T, IReadOnlyCollection<T>?> read,
         Func<T, TKey> key, IEqualityComparer<TKey>? comparer = null, string? policyId = null,
-        Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+        Func<CultureInfo, string?>? label = null, int? order = null,
+        Func<TKey, CultureInfo, string?>? keyLabel = null) where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(key);
         builder.Self(context.NewMember(id), read,
-            owner => owner.AsKeyedCollection<IReadOnlyCollection<T>?, T, TKey>(key, comparer, policyId), label, order);
+            owner => owner.AsKeyedCollection<IReadOnlyCollection<T>?, T, TKey>(key, comparer, policyId, keyLabel), label, order);
         context.RegisterSelf(id, typeof(IReadOnlyCollection<T>));
         return new(HandleContext, HandlePath(id), [], () => context.Owner<T>());
     }

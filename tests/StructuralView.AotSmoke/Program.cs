@@ -6,6 +6,7 @@ if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");
 
 OrderArrays.SequenceExample.Check();
+NestedQuantities.Check();
 StockReview.CheckStock.Run();
 BulkPricing.Check();
 CombinationTests.CombinationCases.Check();

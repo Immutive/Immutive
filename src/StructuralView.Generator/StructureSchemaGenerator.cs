@@ -394,7 +394,9 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                         if (isSet) member.KeyLabel = CombinedFlags(member.ValueLabel, IsNullable(item));
                     }
                 }
-                if ((member.SequenceKey is null ? mapKey : member.KeyType) is INamedTypeSymbol { TypeKind: TypeKind.Enum } keyEnum)
+                // 要素の項目から除外したキーも、一覧では見出しとして表示する。
+                var labelKey = member.Kind is Kind.Repeat or Kind.Nested ? member.Child?.Key : member.SequenceKey;
+                if ((labelKey is null ? mapKey : MemberType(labelKey)) is INamedTypeSymbol { TypeKind: TypeKind.Enum } keyEnum)
                     member.KeyLabel = EnumLabels(member, keyEnum, IsFlags(keyEnum));
                 node.Members.Add(member);
             }

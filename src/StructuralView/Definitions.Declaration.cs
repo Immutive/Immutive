@@ -77,13 +77,15 @@ public sealed partial class StructureBuilder<T>
     /// <summary>相互参照する宣言をキーで照合する繰り返しに使います。</summary>
     public StructureRepeat<T, TElement> RepeatReference<TElement, TKey>(string id,
         Func<T, IReadOnlyCollection<TElement>?> read, Func<TElement, TKey> key,
-        StructureDeclaration<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null)
+        StructureDeclaration<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null,
+        Func<TKey, CultureInfo, string?>? keyLabel = null)
         where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(key);
         var sequence = G.GeneratedSchemaFactory.KeyedSequence<IReadOnlyCollection<TElement>?, TElement, TKey>(
-            static values => values!, () => element.Reference, key, element.KeyLabel(key));
+            static values => values!, () => element.Reference, key,
+            keyLabel is null ? element.KeyLabel(key) : (value, culture) => keyLabel((TKey)value!, culture));
         builder.Add(context.NewMember(id), read, sequence, label, order);
         return RegisterRepeatReference<IReadOnlyCollection<TElement>, TElement>(id, element);
     }
