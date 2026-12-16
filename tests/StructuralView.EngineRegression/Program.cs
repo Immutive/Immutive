@@ -5,6 +5,7 @@ using Immutive.StructuralView.Engine;
 
 var cases = new (string Name, Action Run)[]
 {
+    ("デバッガ表示で入力の評価や業務データの文字列化を行わない", DebuggerPreview.Run),
     ("動的定義: 最初の差分で停止し、評価済みの例外を共有", () => LazyFailure(false)),
     ("Reflection: 最初の差分で停止し、評価済みの例外を共有", () => LazyFailure(true)),
     ("動的定義: 並行列挙と描画で値と変更イベントを共有", () => ConcurrentReuse(false)),

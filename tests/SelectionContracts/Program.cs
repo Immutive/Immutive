@@ -22,6 +22,7 @@ CheckLogicalTree();
 CheckFieldLookup();
 CheckMapOrigins();
 ArrayVisits.Check();
+CombinationTests.CombinationCases.Check(StructureSchema.From<CombinationTests.Catalog>("catalog"));
 Console.WriteLine("項目の選択・取得・比較を確認しました。");
 
 static void CheckOrders()

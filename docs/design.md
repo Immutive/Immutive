@@ -134,7 +134,7 @@ dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net10.0
 ```
 
-両方のテストが成功すると、次のように表示されます。
+[小さな入力を全列挙する検査](combination-tests.md)も実行します。それぞれのテストの最後に、成功時は次のメッセージが表示されます。
 
 ```text
 項目の選択・取得・比較を確認しました。

@@ -6,6 +6,7 @@ if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");
 
 OrderArrays.SequenceExample.Check();
+CombinationTests.CombinationCases.Check();
 OrderExample.Run(Cart.StructureSchema, Cart.StructureFields.Lines.Source);
 
 var source = AotReport.StructureSchema;

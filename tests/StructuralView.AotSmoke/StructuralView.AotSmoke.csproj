@@ -7,6 +7,8 @@
     <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../SelectionContracts/CombinationCases.cs" Link="CombinationCases.cs" />
+    <Compile Include="../SelectionContracts/CombinationLifetime.cs" Link="CombinationLifetime.cs" />
     <Compile Include="../StructuralView.ViewKeys/OrderFlow.cs" Link="OrderFlow.cs" />
     <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
     <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
