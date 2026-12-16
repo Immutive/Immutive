@@ -87,5 +87,6 @@ public sealed record AssemblyPlan(Part Component);
 リポジトリのルートで次のコマンドを実行します。[テストの起動元](../tests/StructuralView.GeneratorTests/Program.cs)が上記の検証コードを独立した C# プログラムとしてコンパイルし、警告、誤ったキー型、非ゼロ下限、null、保存と復元、比較結果と表示を検査します。
 
 ```sh
-dotnet run --project tests/StructuralView.GeneratorTests -c Release
+dotnet run --project tests/StructuralView.GeneratorTests -c Release -f net10.0
+dotnet run --project tests/StructuralView.GeneratorTests -c Release -f net11.0
 ```

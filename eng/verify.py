@@ -11,6 +11,8 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from verify_cases import PACKAGE_CASE, check_report, index
+from verify_docs import verify_docs
+from verify_matrix import TARGETS, check_targets, launch
 from verify_sdk10 import verify_sdk10
 from verify_distribution import verify_distribution
 
@@ -30,22 +32,23 @@ def run(*command, cwd=ROOT, env=None):
 
 
 def contracts(cases):
-    executed = set()
-    for project in PROJECTS:
-        if project.parent.parent.name != "tests" or project.stem == AOT_PROJECT:
-            continue
-        metadata = ET.parse(project)
-        frameworks = metadata.findtext(".//TargetFrameworks") or metadata.findtext(".//TargetFramework")
-        for target in frameworks.split(";"):
+    projects = [p for p in PROJECTS if p.parent.parent.name == "tests" and p.stem != AOT_PROJECT]
+    for project in projects:
+        check_targets(project)
+    for target in TARGETS:
+        executed = set()
+        for project in projects:
             args = ["README.md"] if project.stem == "OrderExample" else []
             with tempfile.TemporaryDirectory() as folder:
                 report = Path(folder) / "cases.tsv"
-                run("dotnet", project.parent / "bin/Release" / target / (project.stem + ".dll"), *args,
+                dll = project.parent / "bin/Release" / target / (project.stem + ".dll")
+                run(*launch(dll, target), *args,
                     env=dict(os.environ, STRUCTURALVIEW_TEST_REPORT=str(report)))
                 executed.update(check_report(cases, project.parent, target, report))
-    missing = set(cases) - executed - {PACKAGE_CASE}
-    if missing:
-        raise RuntimeError(f"実行プロジェクトのない利用場面 {sorted(missing)}")
+        missing = set(cases) - executed - {PACKAGE_CASE}
+        if missing:
+            raise RuntimeError(f"{target} 実行プロジェクトのない利用場面 {sorted(missing)}")
+        print(f"{target} コンソール {len(projects)} 本、利用場面 {len(executed)} 件を確認しました。", flush=True)
 
 
 def verify_package(feed, source=ROOT):
@@ -125,10 +128,12 @@ def consume(native, *, package=None, source=ROOT):
             verify_sdk10(root, version, run, source / "eng/sdk10")
             for project in (EXAMPLE, TREE, COMPOSITION):
                 run("dotnet", "build", project, *args, cwd=root)
-            for target in ["net10.0", "net11.0"]:
+            for target in TARGETS:
                 for project in (TREE, COMPOSITION):
-                    run("dotnet", project / "bin/Release" / target / (project.name + ".dll"), cwd=root)
-                check_output(target, ["dotnet", EXAMPLE / "bin/Release" / target / "OrderReview.dll"])
+                    dll = root / project / "bin/Release" / target / (project.name + ".dll")
+                    run(*launch(dll, target), cwd=root)
+                check_output(target, launch(root / EXAMPLE / "bin/Release" / target / "OrderReview.dll", target))
+                print(f"{target} パッケージ利用例 3 本を確認しました。", flush=True)
 
 
 def main():
@@ -137,6 +142,7 @@ def main():
     args = parser.parse_args()
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
     run(sys.executable, ROOT / "eng/test_verify_cases.py")
+    verify_docs(ROOT)
     cases = index(ROOT)
     guides = {
         "README.md": EXAMPLE,

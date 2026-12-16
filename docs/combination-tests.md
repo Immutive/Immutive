@@ -35,12 +35,13 @@
 
 ## 再現手順
 
-[検証環境](verification.md)を用意し、リポジトリのルートで実行します。Windows と Linux の通常の .NET では、各バージョンで 3 経路の合計 **10,140 組** を確認します。デバッガ用の検査は .NET 10 で実行します。
+[検証環境](verification.md)を用意し、リポジトリのルートで実行します。Windows と Linux の通常の .NET では、各バージョンで 3 経路の合計 **10,140 組** を確認します。デバッガ用の検査も両方で実行します。
 
 ```sh
 dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/SelectionContracts -c Release -f net11.0
 dotnet run --project tests/StructuralView.EngineRegression -c Release -f net10.0
+dotnet run --project tests/StructuralView.EngineRegression -c Release -f net11.0
 ```
 
 全列挙の比較で失敗すると、定義方法、選択の種類、変更前と変更後の入力番号を表示します。番号は `CombinationCases.Inputs()` の 0 始まりの列挙順です。乱数は使いません。

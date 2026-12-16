@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from verify_matrix import TARGETS, launch
 from verify_usage import blocks, PACKAGE
 
 
@@ -36,19 +37,22 @@ def verify_guides(root, source, run, args, version):
                 extra = '<AdditionalFiles Include="EstimateLabels.resx" />'
             (app / f"{folder.name}.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType><TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <RootNamespace>OrderExample</RootNamespace>
   </PropertyGroup>
   <ItemGroup><PackageReference Include="{PACKAGE}" Version="{version}" />{extra}</ItemGroup>
 </Project>""", encoding="utf-8")
             projects.append((folder, output))
+    if len(projects) != 7:
+        raise RuntimeError(f"ガイドの実行例は 7 本です。検出数 {len(projects)}")
     entries = "".join(f'<Project Path="{folder.as_posix()}/{folder.name}.csproj" />' for folder, _ in projects)
     (root / "Guides.slnx").write_text(f"<Solution>{entries}</Solution>", encoding="utf-8")
     run("dotnet", "build", "Guides.slnx", "-m:2", *args, cwd=root)
-    for folder, expected in projects:
-        result = subprocess.check_output(["dotnet", folder / f"bin/Release/net10.0/{folder.name}.dll"],
-                                         cwd=root, encoding="utf-8")
-        if result.rstrip() != expected.rstrip():
-            raise RuntimeError(f"{folder} の出力が一致しません。{result!r}")
-    print(f"利用ガイドの実行例 {len(projects)} 件を確認しました。", flush=True)
+    for target in TARGETS:
+        for folder, expected in projects:
+            dll = root / folder / "bin/Release" / target / f"{folder.name}.dll"
+            result = subprocess.check_output(launch(dll, target), cwd=root, encoding="utf-8")
+            if result.rstrip() != expected.rstrip():
+                raise RuntimeError(f"{target} {folder} の出力が一致しません。{result!r}")
+        print(f"{target} 利用ガイドの実行例 {len(projects)} 件を確認しました。", flush=True)

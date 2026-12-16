@@ -5,7 +5,8 @@
 リポジトリのルートで実行します。
 
 ```sh
-dotnet run --project tests/StructuralView.Acceptance -c Release
+dotnet run --project tests/StructuralView.Acceptance -c Release -f net10.0
+dotnet run --project tests/StructuralView.Acceptance -c Release -f net11.0
 ```
 
 各ケースの結果と成功・失敗件数を出力します。すべて成功すると終了コードは `0`、一つでも失敗すると `1` です。`dotnet test` で探索するテストプロジェクトではありません。

@@ -3,7 +3,8 @@
 追加パッケージを使わないコンソールテストです。ライブラリとは別のアセンブリから公開APIだけを呼びます。
 
 ```sh
-dotnet run --project tests/StructuralView.MetadataAcceptance -c Release
+dotnet run --project tests/StructuralView.MetadataAcceptance -c Release -f net10.0
+dotnet run --project tests/StructuralView.MetadataAcceptance -c Release -f net11.0
 ```
 
 `dotnet test` の対象ではありません。成功時は終了コード0、失敗時は終了コード1を返します。

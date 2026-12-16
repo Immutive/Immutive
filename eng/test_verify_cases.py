@@ -1,8 +1,11 @@
 """利用場面の登録、実行忘れとリンク切れを検出できるか確かめる。"""
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from verify_docs import check_navigation
+from verify_matrix import TARGETS, check_targets, launch
 from verify_cases import MIN_CASES, PACKAGE_CASE, check_report, index
 
 
@@ -10,7 +13,7 @@ class CoverageTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
+        self.root = Path(folder.name).resolve()
         self.doc = self.root / "docs/use-cases.md"
         self.doc.parent.mkdir()
         self.project = self.root / "tests/Example"
@@ -40,6 +43,34 @@ class CoverageTests(unittest.TestCase):
                 check_report(cases, self.project, "net10.0", self.report)
         self.report.write_text("1\tCheck.cs\n1\tCheck.cs", encoding="utf-8")
         self.assertEqual(check_report(cases, self.project, "net10.0", self.report), {1})
+
+    def test_targets(self):
+        project = self.project / "Example.csproj"
+        self.assertEqual(TARGETS, ("net10.0", "net11.0"))
+        for tfm in ("net10.0", "net11.0", "net11.0;net11.0", "net10.0;net11.0"):
+            project.write_text(f"<Project><TargetFrameworks>{tfm}</TargetFrameworks></Project>")
+            if tfm == "net10.0;net11.0":
+                check_targets(project)
+            else:
+                with self.assertRaises(RuntimeError):
+                    check_targets(project)
+        dll = self.project / "Example.dll"
+        framework = {"name": "Microsoft.NETCore.App", "version": "10.0.0"}
+        dll.with_suffix(".runtimeconfig.json").write_text(
+            json.dumps({"runtimeOptions": {"tfm": "net10.0", "framework": framework}}))
+        self.assertIn("LatestPatch", launch(dll, "net10.0"))
+        with self.assertRaises(RuntimeError):
+            launch(dll, "net11.0")
+
+    def test_links(self):
+        readme = self.root / "README.md"
+        self.doc.write_text("## A B\n## A B\n## [例](#a-b)\n```\n[code](ignored.md)\n```", encoding="utf-8")
+        for target in ("", "[ガイド](docs/no-file.md)", "[ガイド](docs/use-cases.md#a-b-2)"):
+            readme.write_text(target, encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                check_navigation(self.root, [readme, self.doc])
+        readme.write_text("[ガイド](docs/use-cases.md#a-b-1) [例](docs/use-cases.md#%E4%BE%8B)", encoding="utf-8")
+        check_navigation(self.root, [readme, self.doc])
 
 
 if __name__ == "__main__":

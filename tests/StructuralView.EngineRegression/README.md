@@ -3,7 +3,8 @@
 遅延評価・比較・型付き経路の意味を維持していることを確認する独立したコンソールアプリです。外部テストパッケージに依存せず、1件でも失敗すると終了コード1を返します。
 
 ```sh
-dotnet run --project tests/StructuralView.EngineRegression -c Release
+dotnet run --project tests/StructuralView.EngineRegression -c Release -f net10.0
+dotnet run --project tests/StructuralView.EngineRegression -c Release -f net11.0
 ```
 
 `dotnet test` では実行されないため、CIから上記コマンドを明示的に実行してください。公開APIの利用可能性は別アセンブリの `StructuralView.Acceptance` で検証します。

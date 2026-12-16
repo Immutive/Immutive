@@ -11,6 +11,8 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from verify_matrix import TARGETS, check_runtime
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Immutive.StructuralView"
 GUIDE = "docs/package-usage.md"
@@ -102,7 +104,7 @@ def try_guide(package, source, version, sdk, document):
                    APPDATA=str(home), XDG_CONFIG_HOME=str(home), LOCALAPPDATA=str(home),
                    NUGET_PACKAGES=str(root / "cache"), NUGET_HTTP_CACHE_PATH=str(root / "http"),
                    NUGET_PLUGINS_CACHE_PATH=str(root / "plugins"), NUGET_SCRATCH=str(root / "scratch"),
-                   DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1",
+                   DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_ROLL_FORWARD="LatestPatch",
                    DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
                    DOTNET_CLI_USE_MSBUILD_SERVER="0", MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false",
                    # SDK のワークロードが暗黙に追加するローカルの復元元も無効化する。
@@ -146,12 +148,18 @@ def try_guide(package, source, version, sdk, document):
                 actual = (root / "order.html").read_text(encoding="utf-8")
                 if actual != html:
                     raise RuntimeError(f"{document} の記載と HTML が一致しません。\n{actual}")
-        print(f"{PACKAGE} {version} / SDK {sdk} / {document}  明細 7 の単価 100 → 50 を確認しました。", flush=True)
+        app = Path(paths[-1]).parent
+        target = "net" + sdk.rsplit(".", 1)[0]
+        check_runtime(root / app / "bin/Release" / target / f"{app.name}.dll", target)
+        print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  明細 7 の単価 100 → 50 を確認しました。", flush=True)
 
 
 def verify_usage(package, source=ROOT):
     version = check_links(package, source)
-    for sdk in sdks():
+    versions = list(sdks())
+    if tuple("net" + v.rsplit(".", 1)[0] for v in versions) != TARGETS:
+        raise RuntimeError(f"導入例をビルドする SDK を確認してください。{versions}")
+    for sdk in versions:
         for guide in [GUIDE, SKILL]:
             try_guide(package, source, version, sdk, guide)
 
