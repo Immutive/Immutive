@@ -75,6 +75,12 @@ python3 eng/verify.py --aot
 
 生成コードと実行時に明示した定義を使うアプリ、ローカルパッケージだけを参照する注文例と別の DLL の翻訳を使うアプリを .NET 10 と 11 の両方でそれぞれネイティブ実行します。[在庫の例](../examples/OrderReview/Stock.cs)では、生成と手書きの間で選択を保存・復元し、販売価格と出荷対象の表記の 2 件だけが変更になることを検証します。Reflection を利用する経路は動的コード生成とメンバー情報を必要とするため、通常の .NET の [OrderTree](../examples/OrderTree/Program.cs) で同じ結果を確認します。
 
+### 別のプロジェクトが持つ翻訳を組み込む
+
+.NET SDK 11.0.101 で `ProjectReference` の参照先に翻訳を置いたところ、公開先に `ja/ShippingModels.resources.dll` があっても Native AOT のアプリでは既定言語で表示されました。ネイティブコンパイラの入力に日本語のリソースが含まれていませんでした。
+
+[利用側のプロジェクト](../eng/package-resources/ResourceClient/ResourceClient.csproj)の `IncludeShippingTranslations` は、.NET 11 の Native AOT 発行時だけ、その DLL の `AssetType` を `resources` に指定します。別のアプリで同じ現象が起きたときは、参照先のアセンブリ名に合わせてください。ライブラリからアプリのビルド設定を変更することはありません。[実行検査](../eng/package-resources/ResourceClient/Program.cs)では、日本語で不足するキー、親言語の利用、既定言語での補完、英語との切り替えを確認します。
+
 ## GitHub Release に添付するパッケージ
 
 [配布物とソースの照合](distribution.md) で同梱ファイルとデバッグ情報を確認します。配布する版が決まったら、対象コミットの main の検証結果を確認し、そのコミットのタグと空の Release 下書きを準備します。

@@ -113,6 +113,8 @@ internal static class Program
 
 生成時にも中立言語のファイルを検査したい場合は、プロジェクトに `<ItemGroup><AdditionalFiles Include="EstimateLabels.resx" /></ItemGroup>` を加えます。ファイル名をリソース型名と合わせます。生成器は不足したキー、重複したキー、同じ名前の複数のファイル、不正な XML を `SVGEN003` で通知します。[生成診断のテスト](../tests/StructuralView.GeneratorTests/DisplayResourceContracts.cs)
 
+翻訳を別プロジェクトに置いて Native AOT で発行する場合は、[言語別リソースの組み込みと検査](verification.md#別のプロジェクトが持つ翻訳を組み込む)も確認してください。
+
 ## 表示上の階層と順序を変える
 
 [明細付きの見積書](../tests/DisplayContracts/DisplayDefaults.cs) では、`Offer.Total` が見積書、`Offer.Lines` が明細、`Offer.Rates` が料率の辞書です。

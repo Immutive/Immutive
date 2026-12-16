@@ -13,10 +13,12 @@ Console.WriteLine("別アセンブリで定義した項目と列挙値の翻訳�
 static void Check(StructureSchema<Order> schema)
 {
     var missing = schema.GetMissingTranslations(CultureInfo.GetCultureInfo("ja"));
+    var neutral = schema.GetMissingTranslations(CultureInfo.InvariantCulture);
     if (!missing.Select(k => k.Key).Order(StringComparer.Ordinal).SequenceEqual(["Service_Express", "Shipment_Method"]) ||
         missing.Any(k => k.ResourceType != typeof(Labels)) ||
-        schema.GetMissingTranslations(CultureInfo.InvariantCulture).Count != 0)
-        throw new InvalidOperationException("言語ごとの翻訳不足が一致しません。");
+        neutral.Count != 0)
+        throw new InvalidOperationException($"翻訳不足が一致しません。日本語 [{string.Join(", ", missing.Select(k => k.Key))}] " +
+                                            $"既定言語 [{string.Join(", ", neutral.Select(k => k.Key))}]");
 
     var before = new Order(new(3, Service.Standard));
     var after = new Order(new(4, Service.Express));
