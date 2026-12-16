@@ -115,6 +115,7 @@ sealed record Quote(Rate Price);
 - `WithVariant` だけでは等価性も書式も変わりません。`Read`、選択、比較の値は元の `Rate` です。格納値が null のときは抽出関数を呼びません。基本型が null を許す場合は `(true, null)` で通常値の null を区別できます。
 - `WithVariantComparer` は通常値どうしに基本型の比較器、それ以外の状態どうしに元の型の比較器を使います。通常値と他の状態は必ず区別します。`WithVariantFormat` は同じ区分に従って書式を使い分けます。標準の [StructureReportValue](price-recovery.md) には抽出規則があるため `WithVariant` を省略します。
 - 選択の保存形式には関数を含めません。再開時は同じ規則を組み立ててから選択を復元します。`Equality` の `policyId` は比較器を識別します。[定義の変更を監査](restart.md)する場合は、対象項目の `WithContract` または `WithComparer`、`WithVariantComparer` に比較 ID を指定します。
+- `WithContract` はその項目の契約全体を置き換えます。先に `WithComparer` で指定した比較 ID を残したい場合は、新しい契約にも同じ ID を含めます。[更新時の検査](restart.md#更新時に規則と項目-id-を点検する)では、ID と実際の比較結果を両方確かめます。
 
 [型とメンバーの規則](../tests/TypedPricing/TypeRules.cs)と[独自の状態型](../tests/TypedPricing/StatefulPrices.cs)をまとめて検証できます。
 

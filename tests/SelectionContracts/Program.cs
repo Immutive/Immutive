@@ -11,6 +11,7 @@ CheckDocuments();
 SavedKeys.UnicodeKeys.Check();
 UseCase.Verified(23);
 CheckRuleMigration();
+UpdateAudit.Check();
 CheckRequestedRows();
 UseCase.Verified(17);
 CheckSelectionFeedback();
