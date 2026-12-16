@@ -54,15 +54,36 @@ public sealed class ValueFrozenDictionary<TKey, TValue> : IValueDictionary<TKey,
             if (ValueComparer.Equals(existing, value)) return this;
             throw new ArgumentException("Conflicting values for the same key.", nameof(key));
         }
-        return new(items.Append(new KeyValuePair<TKey, TValue>(key, value)), KeyComparer, ValueComparer);
+        return WithItem(key, value, adding: true);
     }
     /// <summary>Returns a snapshot with the association added or replaced.</summary>
     public ValueFrozenDictionary<TKey, TValue> SetItem(TKey key, TValue value)
-        => items.TryGetValue(key, out var existing) && ValueComparer.Equals(existing, value)
-            ? this : new(new ValueHashDictionary<TKey, TValue>(items, KeyComparer, ValueComparer).SetItem(key, value), KeyComparer, ValueComparer);
+    {
+        bool found = items.TryGetValue(key, out var existing);
+        return found && ValueComparer.Equals(existing!, value) ? this : WithItem(key, value, adding: !found);
+    }
+
+    private Dictionary<TKey, TValue> CopyEntries(int capacity)
+    {
+        var copy = new Dictionary<TKey, TValue>(capacity, KeyComparer);
+        foreach (var pair in items) copy.Add(pair.Key, pair.Value);
+        return copy;
+    }
+
+    private ValueFrozenDictionary<TKey, TValue> WithItem(TKey key, TValue value, bool adding)
+    {
+        var copy = CopyEntries(adding ? checked(Count + 1) : Count);
+        copy[key] = value;
+        return Snapshot(copy, KeyComparer, ValueComparer);
+    }
     /// <summary>Returns a snapshot without the specified key; a missing key is a no-op.</summary>
     public ValueFrozenDictionary<TKey, TValue> Remove(TKey key)
-        => items.ContainsKey(key) ? new(new ValueHashDictionary<TKey, TValue>(items, KeyComparer, ValueComparer).Remove(key), KeyComparer, ValueComparer) : this;
+    {
+        if (!items.ContainsKey(key)) return this;
+        var copy = CopyEntries(Count);
+        copy.Remove(key);
+        return Snapshot(copy, KeyComparer, ValueComparer);
+    }
     /// <summary>Returns an empty snapshot that retains the current comparison policies.</summary>
     public ValueFrozenDictionary<TKey, TValue> Clear() => Count == 0 ? this : new(Array.Empty<KeyValuePair<TKey, TValue>>(), KeyComparer, ValueComparer);
     IValueDictionary<TKey, TValue> IValueDictionary<TKey, TValue>.Add(TKey key, TValue value) => Add(key, value);
