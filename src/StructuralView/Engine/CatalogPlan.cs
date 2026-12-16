@@ -257,6 +257,28 @@ internal sealed class CatalogPlan<TSource>
         return new(definitions, groupDefinitions, ElementEvaluation(inspect, scope.Steps, member, extension.inspect));
     }
 
+    // The same object serves ordinary lazy tree access and the typed all-elements
+    // selection. A single key selection never allocates a list of view slots.
+    private sealed class ElementView<TElement>(StructureNode.Group group, IElementSlots<TElement> slots,
+        PathSegment.Member name, MountLayout layout, Func<TElement, StructureNode> inspect)
+        : MountedElements(slots is TypedElements<TElement> { CanProjectView: true } typed
+            && ReferenceEquals(typed, group.TypedElements) ? typed : null, name)
+    {
+        protected override StructureNode ReadView(int index) => inspect(slots.GetElement(index)).MountCatalogRoot(member);
+
+        internal StructureNode Element(int index)
+        {
+            var element = group.Children[index];
+            if (element is StructureNode.Scalar { Value: null }) return element;
+            if (element is not StructureNode.Group { Kind: GroupKind.Object } obj)
+                throw new InvalidOperationException("Expected an object element.");
+            if (Projection is not null && SharedViews() is { } views)
+                return obj.AppendSharedView(layout.For(obj), views, index);
+            return StructureNode.Group.DeferredObject(obj.Segment, layout.For(obj),
+                j => j == obj.Children.Count ? ReadView(index) : obj.Children[j], obj.DeclaredType!);
+        }
+    }
+
     internal static Func<TSource, StructureNode> ElementEvaluation<TElement>(Func<TSource, StructureNode> inspect,
         ImmutableArray<Step> steps, PathSegment.Member member, Func<TElement, StructureNode> extra)
     {
@@ -271,24 +293,15 @@ internal sealed class CatalogPlan<TSource>
             {
                 if (group.GetElementSlots<TElement>() is not { } slots)
                     throw new NotSupportedException("Element source slots are unavailable for this collection plan.");
-                var projected = slots is TypedElements<TElement> { CanProjectView: true } typed
-                    && ReferenceEquals(typed, group.TypedElements)
-                    ? new MountedElements(typed, member, ReadView)
-                    : null;
-                StructureNode ReadView(int index) => extra(slots.GetElement(index)).MountCatalogRoot(member);
-                return group.AppendElementView(i =>
-                {
-                    var element = group.Children[i];
-                    if (element is StructureNode.Scalar { Value: null }) return element;
-                    if (element is not StructureNode.Group { Kind: GroupKind.Object } obj)
-                        throw new InvalidOperationException("Expected an object element.");
-                    if (projected?.SharedViews() is { } views)
-                        return obj.AppendSharedView(mounted.For(obj), views, i);
-                    return StructureNode.Group.DeferredObject(obj.Segment, mounted.For(obj),
-                        j => j == obj.Children.Count ? ReadView(i) : obj.Children[j],
-                        obj.DeclaredType!);
-                }, projected);
+                var view = new ElementView<TElement>(group, slots, member, mounted, extra);
+                return group.AppendElementView(view.Element, view.Projection);
             }
+            return Descend(group, depth);
+        }
+
+        // Only ancestors of the mounted view need a continuation with the current depth.
+        StructureNode Descend(StructureNode.Group group, int depth)
+        {
             if (steps[depth].Scope is not null)
             {
                 PreparedSelection.ValidateCollection(group, steps[depth]);
@@ -776,12 +789,16 @@ internal sealed class CatalogPlan<TSource>
                 var layout = group.Layout is { Members.Length: 1 } original ? original : SingleLayout(member);
                 if (child.complete)
                     return group.Children.Count == 1 ? group : sharedView
-                        ? group.ProjectMembers(layout, _ => group.Children[slot])
+                        ? ProjectSharedMember(group, layout, slot)
                         : group.SelectMember(slot, layout);
                 return SelectChild(group, context, slot, member, layout, child);
             }
             return SelectChildren(group, context, sharedView);
         }
+
+        // Avoid allocating a closure for every ordinary selection in Apply.
+        private static StructureNode ProjectSharedMember(StructureNode.Group group, MemberLayout layout, int slot)
+            => group.ProjectMembers(layout, _ => group.Children[slot]);
 
         private static StructureNode SelectChild(StructureNode.Group group, FilterContext? context, int slot,
             PathSegment.Member member, MemberLayout layout, Restriction child)

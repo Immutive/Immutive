@@ -8,15 +8,18 @@ internal interface IMountSource : ITypedElements
 
 // A view mounted on a repeated object has one conversion per source element.
 // Both ordinary tree access and comparison share the same slots, including failures.
-internal sealed class MountedElements : ITypedElements
+internal abstract class MountedElements : ITypedElements
 {
-    private readonly IMountSource source;
-    private readonly PathSegment.Member member;
-    private readonly Func<int, StructureNode> read;
+    private readonly IMountSource? source;
+    protected readonly PathSegment.Member member;
     private object? storage;
 
-    internal MountedElements(IMountSource source, PathSegment.Member member, Func<int, StructureNode> read)
-        => (this.source, this.member, this.read) = (source, member, read);
+    protected MountedElements(IMountSource? source, PathSegment.Member member)
+        => (this.source, this.member) = (source, member);
+
+    // Only expose the comparison path for a source that supports typed access.
+    internal ITypedElements? Projection => source is null ? null : this;
+    protected abstract StructureNode ReadView(int index);
 
     // If the ordinary member has already run (for example, Values before
     // CompareTrees), its node owns the result. Never create a second cache.
@@ -27,7 +30,7 @@ internal sealed class MountedElements : ITypedElements
     private StructureNode View(int index) => ((DeferredInspectionList<StructureNode>)storage!)[index];
     internal string Name => member.Id;
 
-    public ITypedElements? SelectMembers(string[] ids) => source.SelectMembers(ids);
+    public ITypedElements? SelectMembers(string[] ids) => source?.SelectMembers(ids);
     public IElementComparison? BindComparison(ITypedElements other, StructurePath path, int count,
         Func<int, (int Before, int After)>? match = null) => null;
 
@@ -37,7 +40,7 @@ internal sealed class MountedElements : ITypedElements
         for (int i = 1; i < ids.Length; i++)
             if (ids[i] == ids[i - 1]) return null;
         var cache = Volatile.Read(ref storage) ?? Interlocked.CompareExchange(ref storage,
-            new DeferredInspectionList<StructureNode>(count, read), null);
+            new DeferredInspectionList<StructureNode>(count, ReadView), null);
         return ReferenceEquals(cache, this) ? null : new Selection(this, ids);
     }
 
@@ -71,7 +74,7 @@ internal sealed class MountedElements : ITypedElements
         {
             if (index >= count) return false;
             var (b, a) = Pair(index);
-            return b >= 0 && a >= 0 && before.source.IsValid(b) && after.source.IsValid(a)
+            return b >= 0 && a >= 0 && before.source!.IsValid(b) && after.source!.IsValid(a)
                 && before.View(b) is StructureNode.Group { Kind: GroupKind.Object }
                 && after.View(a) is StructureNode.Group { Kind: GroupKind.Object };
         }
@@ -87,7 +90,7 @@ internal sealed class MountedElements : ITypedElements
                 var left = Get(before.View(b), id);
                 var right = Get(after.View(a), id);
                 if (ReferenceEquals(left, right) || left.ContentEquals(right)) return null;
-                var location = path.Append(after.source.ElementSegment(a)).Append(after.member).Append(right.Segment);
+                var location = path.Append(after.source!.ElementSegment(a)).Append(after.member).Append(right.Segment);
                 return new Change.Modified(location, left, right);
             }));
             return Interlocked.CompareExchange(ref changes, candidate, null) ?? candidate;
