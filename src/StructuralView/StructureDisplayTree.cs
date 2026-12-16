@@ -91,7 +91,7 @@ public sealed class StructureDisplayNode
             var state = labels.StateLabel(cell.Kind);
             Text = Text.Length == 0 ? state : $"{Text} ({state})";
         }
-        ChangeKind = node.DirectChange is { } change ? StructureChange.KindOf(change) : null;
+        ChangeKind = node.DirectChange is null ? null : item?.RelatedChange?.Change.Kind;
         Status = item?.Status ?? "";
         RelatedChange = item?.RelatedChange;
         HasDisplayCollision = item?.HasDisplayCollision ?? false;
@@ -136,7 +136,7 @@ public sealed class StructureDisplayNode
     /// <summary>直接の変更、またはこの項目を含む祖先の追加・削除や構造変更です。</summary>
     public StructureDisplayChange? RelatedChange { get; }
     /// <summary>左右の構造が変わり、子同士を照合しない境界です。</summary>
-    public bool IsBoundary => Inner.Source.IsBoundary;
+    public bool IsBoundary => RelatedChange is not null && Inner.Source.IsBoundary;
     /// <summary>左右の単一値が変わったのに、書式を適用すると同じ文字列になる場合に true です。</summary>
     public bool HasDisplayCollision { get; }
     /// <summary>比較での判定と注記です。単一入力の場合は空文字列です。</summary>

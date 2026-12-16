@@ -23,7 +23,7 @@ internal static partial class DisplayTree
         Check(quantity.Before!.GetSourceNode().Path.Equals(quantity.Before.GetSourcePath()));
         Check(screen.GetSourceNode(source.ForDisplay(Style).Before.Root!, StructureSide.Before) is null);
 
-        // 隠した親から繰り上がった送料は左の親の直後で対応する。
+        // 平坦化で繰り上がった送料は左の親の直後で対応する。
         var pairs = screen.EnumeratePairs().ToArray();
         int index = Array.FindIndex(pairs, p => p.After == fee.After);
         Check(index > 0 && pairs[index - 1] is ({ Name: "配送" }, null) && pairs[index].Before == fee.Before);
@@ -66,6 +66,12 @@ internal static partial class DisplayTree
         Check(Keys(screen, StructureComparisonOrder.After).SequenceEqual([8, 9, 7]));
         Check(Keys(reversed, StructureComparisonOrder.After).SequenceEqual([9, 7, 8]));
         var first = screen.After.Root!.Children.Single().Children[0];
+        Check(screen.GetSourceIndex(first, StructureSide.Before) == 1);
+        Check(screen.GetSourceIndex(first, StructureSide.After) == 0);
+        var hidden = style with { HiddenPaths = [first.GetSourcePath()] };
+        var partial = schema.Compare(order, added).ForDisplay(hidden, style);
+        var shown = partial.After.Root!.Children.Single().Children.First();
+        Check(partial.GetCounterpart(shown) is null && partial.GetSourceIndex(shown, StructureSide.Before) == 1);
         var onlyLast = schema.Read(added).ForDisplay(style with { HiddenPaths = [line.GetSourcePath(), first.GetSourcePath()] });
         Check(onlyLast.EnumerateNodes().Single(n => n.SourceIndex.HasValue) is { SourceIndex: 2, DisplayIndex: 0 });
 

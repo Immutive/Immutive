@@ -126,14 +126,26 @@ public sealed class StructureDisplayComparison
     /// <remarks>片側だけにある項目の反対側や、別の画面の項目では null です。</remarks>
     public StructureNode? GetSourceNode(StructureDisplayNode node, StructureSide side)
     {
-        ArgumentNullException.ThrowIfNull(node);
-        if (side is not (StructureSide.Before or StructureSide.After))
-            throw new ArgumentOutOfRangeException(nameof(side));
-        if (!visible.ContainsKey(node.Inner)) return null;
-        var source = node.Inner.Source;
+        var source = FindSource(node, side);
+        if (source is null) return null;
         if (side == StructureSide.Before)
             return source.Before is { } before ? new(before, source.BeforePath!) : null;
         return source.After is { } after ? new(after, source.AfterPath!) : null;
+    }
+
+    /// <summary>指定した側の元の一覧での位置です。非表示でも取得でき、位置がない場合は null です。</summary>
+    public int? GetSourceIndex(StructureDisplayNode node, StructureSide side)
+    {
+        var source = FindSource(node, side);
+        return side == StructureSide.Before ? source?.BeforeIndex : source?.AfterIndex;
+    }
+
+    private E.ProjectionSource? FindSource(StructureDisplayNode node, StructureSide side)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (side is not (StructureSide.Before or StructureSide.After))
+            throw new ArgumentOutOfRangeException(nameof(side));
+        return visible.ContainsKey(node.Inner) ? node.Inner.Source : null;
     }
 
     /// <summary>左右の項目を対応付け、優先側の表示順で列挙します。表示にない側は null です。</summary>

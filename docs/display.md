@@ -70,7 +70,7 @@ foreach (var (before, after) in review.EnumeratePairs(StructureComparisonOrder.B
 
 - `EnumeratePairs()` は変更後の表示順を保ちます。上の例は変更前を優先します。反対側だけにある項目は、その側で次に対応が取れる項目の直前に置きます。続く対応がなければ末尾に置きます。左右に同じ送料があっても、変更前の深さは 2、変更後は 1 です。
 - 一つの表示ツリーや任意の表示項目から `EnumerateNodes()` を呼ぶと、起点を含めて親から子の順にたどれます。`Depth` は表示ツリーのルートを 0 とする深さです。`SourceIndex` は元の一覧での位置、`DisplayIndex` は表示上の親の中での位置です。どちらも 0 始まりです。先頭を隠すと、元の位置が 1 の明細が表示上は 0 になります。
-- `node.GetSourceNode()` は表示前の項目を返します。`review.GetSourceNode(node, StructureSide.Before)` を使えば、変更後に見えている項目から、対応する変更前の項目が非表示でも元の値を取得できます。追加した項目の変更前など、元から存在しない側は null です。
+- `node.GetSourceNode()` は表示前の項目を返します。`review.GetSourceNode(node, StructureSide.Before)` を使えば、変更後に見えている項目から、対応する変更前の項目が非表示でも元の値を取得できます。追加した項目の変更前など、元から存在しない側は null です。元の一覧での位置は同じ引数で `review.GetSourceIndex(node, StructureSide.Before)` を呼びます。
 
 [表示状態と左右の対応のテスト](../tests/DisplayContracts/DisplayChanges.cs) では、片側の非表示、平坦化、追加・削除と並べ替えの組み合わせを検証します。
 
