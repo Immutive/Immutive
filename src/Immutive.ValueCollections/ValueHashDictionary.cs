@@ -54,12 +54,18 @@ public sealed class ValueHashDictionary<TKey, TValue> : IValueDictionary<TKey, T
         this.items = new(CollectionCompatibility.TryGetCount(items, out var count) ? count : 0, KeyComparer);
         foreach (var (key, value) in items)
         {
+#if NET10_0_OR_GREATER
+            if (this.items.TryAdd(key, value)) continue;
+            if (!ValueComparer.Equals(this.items[key], value))
+                throw new ArgumentException("Conflicting values for the same key.", nameof(items));
+#else
             if (this.items.TryGetValue(key, out var existing))
             {
                 if (!ValueComparer.Equals(existing, value))
                     throw new ArgumentException("Conflicting values for the same key.", nameof(items));
             }
             else this.items.Add(key, value);
+#endif
         }
     }
 
@@ -146,7 +152,18 @@ public sealed class ValueHashDictionary<TKey, TValue> : IValueDictionary<TKey, T
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueHashDictionary<TKey, TValue>? other) => Equals((IValueDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueDictionary<TKey, TValue>? other) => ValueEquality.DictionaryEquals(this, other);
+    public bool Equals(IValueDictionary<TKey, TValue>? other)
+    {
+        if (other is not ValueHashDictionary<TKey, TValue> map) return ValueEquality.DictionaryEquals(this, other);
+        if (ReferenceEquals(this, map)) return true;
+        if (Count != map.Count || !ReferenceEquals(KeyComparer, map.KeyComparer) ||
+            !ReferenceEquals(ValueComparer, map.ValueComparer)) return false;
+        var comparer = ValueComparer;
+        foreach (var pair in items)
+            if (!map.items.TryGetValue(pair.Key, out var value) || !comparer.Equals(pair.Value, value))
+                return false;
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueDictionary<TKey, TValue> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>

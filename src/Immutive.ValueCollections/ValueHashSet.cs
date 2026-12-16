@@ -145,7 +145,15 @@ public sealed class ValueHashSet<T> : IValueSet<T>, IEquatable<ValueHashSet<T>>
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueHashSet<T>? other) => Equals((IValueSet<T>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueSet<T>? other) => ValueEquality.SetEquals(this, other);
+    public bool Equals(IValueSet<T>? other)
+    {
+        if (other is not ValueHashSet<T> set) return ValueEquality.SetEquals(this, other);
+        if (ReferenceEquals(this, set)) return true;
+        if (Count != set.Count || !ReferenceEquals(ElementComparer, set.ElementComparer)) return false;
+        foreach (var item in items)
+            if (!set.items.Contains(item)) return false;
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueSet<T> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
