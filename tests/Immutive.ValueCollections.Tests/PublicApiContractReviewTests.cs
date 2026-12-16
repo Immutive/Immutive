@@ -15,12 +15,12 @@ public sealed class PublicApiContractReviewTests
         var priorityQueue = new ValuePriorityQueue<string, int>([("A", 1)]);
         (string Parameter, Action Call)[] calls =
         [
-            ("comparer", () => source.ToValueArray(null!)),
-            ("comparer", () => source.ToValueList(null!)),
-            ("comparer", () => source.ToValueStack(null!)),
-            ("comparer", () => source.ToValueQueue(null!)),
-            ("comparer", () => source.ToValueDeque(null!)),
-            ("orderingComparer", () => priorityQueue.ToValuePriorityQueue(null!)),
+            ("comparer", () => _ = source.ToValueArray(null!)),
+            ("comparer", () => _ = source.ToValueList(null!)),
+            ("comparer", () => _ = source.ToValueStack(null!)),
+            ("comparer", () => _ = source.ToValueQueue(null!)),
+            ("comparer", () => _ = source.ToValueDeque(null!)),
+            ("orderingComparer", () => _ = priorityQueue.ToValuePriorityQueue(null!)),
             ("keyComparer", () => new ValueMultiMapBuilder<string, string>(keyComparer: null!)),
             ("orderingComparer", () => new ValuePriorityQueueBuilder<string, int>(orderingComparer: null!))
         ];

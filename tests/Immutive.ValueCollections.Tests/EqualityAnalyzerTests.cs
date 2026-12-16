@@ -468,6 +468,21 @@ public sealed class EqualityAnalyzerTests
     [InlineData("IValueDeque<int> a", "a.ToBuilder()")]
     [InlineData("int[] a", "ValueCollectionFactories.CreateValueArray<int>(a)")]
     [InlineData("int[] a", "SpecializedFactories.CreateDeque<int>(a)")]
+    [InlineData("IEnumerable<int> a", "a.ToValueStack()")]
+    [InlineData("IEnumerable<int> a", "a.ToValueQueue()")]
+    [InlineData("IEnumerable<int> a", "a.ToValueSet()")]
+    [InlineData("IEnumerable<int> a", "a.ToValueHashSet()")]
+    [InlineData("IEnumerable<int> a", "a.ToValueSortedSet()")]
+    [InlineData("IEnumerable<int> a", "a.ToValueFrozenSet()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueDictionary()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueHashDictionary()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueSortedDictionary()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueSortedArrayDictionary()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueFrozenDictionary()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueOrderedDictionary()")]
+    [InlineData("IEnumerable<KeyValuePair<int,int>> a", "a.ToValueMultiMap()")]
+    [InlineData("IEnumerable<(int Element,int Priority)> a", "a.ToValuePriorityQueue()")]
+    [InlineData("int[] a", "ValueCollectionFactories.CreateIValueList<int>(a)")]
     [InlineData("ValueListBuilder<int>? a", "a?.Build()")]
     public async Task Discarded_snapshot_or_builder_creation_is_an_error(string argument, string expression)
     {
@@ -488,6 +503,21 @@ public sealed class EqualityAnalyzerTests
     [InlineData("static IValueList<int> Build(IValueList<int> a) => a; static void M(IValueList<int> a) { Build(a); }")]
     public async Task Used_creation_and_side_effecting_operations_are_not_reported(string method)
         => Assert.Empty(await Analyze("static class C { " + method + " }"));
+
+    [Theory]
+    [InlineData("IValueList<int> a", "a.Add(1)", "VC002")]
+    [InlineData("ValueListBuilder<int> a", "a.Build()", "VC003")]
+    public async Task Void_lambda_requires_explicit_discard_for_ignored_result(string argument, string expression, string id)
+    {
+        var diagnostic = Assert.Single(await Analyze($"static class C {{ static Action M({argument}) => () => {expression}; }}"));
+        Assert.Equal(id, diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Empty(await Analyze($"static class C {{ static Action M({argument}) => () => _ = {expression}; }}"));
+    }
+
+    [Fact]
+    public async Task External_creation_extension_is_not_reported()
+        => Assert.Empty(await Analyze("static class Extensions { internal static IValueList<int> ToValueList(this IValueList<int> a, string mode) => a; } static class C { static void M(IValueList<int> a) { a.ToValueList(\"x\"); } }"));
 
     private const string NumberCollectionSource = """
         readonly struct NumberCollection : IValueCollection<int>

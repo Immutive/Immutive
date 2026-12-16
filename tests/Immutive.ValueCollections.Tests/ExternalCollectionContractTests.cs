@@ -72,8 +72,8 @@ public sealed class ExternalCollectionContractTests
         var input = new ProbeEnumerable<string>(["new"], failure);
         var actual = Assert.Throws<InvalidOperationException>(() =>
         {
-            if (insert) ValueCollectionExtensions.InsertRange(source, 2, input);
-            else ValueCollectionExtensions.AddRange(source, input);
+            if (insert) _ = ValueCollectionExtensions.InsertRange(source, 2, input);
+            else _ = ValueCollectionExtensions.AddRange(source, input);
         });
         Assert.Same(failure, actual);
         AssertConsumed(input, 1);
@@ -135,9 +135,9 @@ public sealed class ExternalCollectionContractTests
         var keys = new ProbeEnumerable<string>(["a"], failure);
         var actual = Assert.Throws<InvalidOperationException>(() =>
         {
-            if (operation == 0) ValueCollectionExtensions.AddRange(source, pairs);
-            else if (operation == 1) ValueCollectionExtensions.SetItems(source, pairs);
-            else ValueCollectionExtensions.RemoveRange(source, keys);
+            if (operation == 0) _ = ValueCollectionExtensions.AddRange(source, pairs);
+            else if (operation == 1) _ = ValueCollectionExtensions.SetItems(source, pairs);
+            else _ = ValueCollectionExtensions.RemoveRange(source, keys);
         });
         Assert.Same(failure, actual);
         if (operation == 2) AssertConsumed(keys, 1);
@@ -167,17 +167,17 @@ public sealed class ExternalCollectionContractTests
         var map = DictionarySource();
         (string Name, Action Call)[] cases =
         [
-            ("source", () => ValueCollectionExtensions.AddRange((IValueList<string>)null!, Array.Empty<string>())),
-            ("source", () => ValueCollectionExtensions.InsertRange((IValueList<string>)null!, 0, Array.Empty<string>())),
-            ("source", () => ValueCollectionExtensions.RemoveRange((IValueList<string>)null!, 0, 0)),
-            ("items", () => ValueCollectionExtensions.AddRange(list, null!)),
-            ("items", () => ValueCollectionExtensions.InsertRange(list, 0, null!)),
-            ("source", () => ValueCollectionExtensions.AddRange((IValueDictionary<string, string>)null!, Array.Empty<KeyValuePair<string, string>>())),
-            ("source", () => ValueCollectionExtensions.SetItems((IValueDictionary<string, string>)null!, Array.Empty<KeyValuePair<string, string>>())),
-            ("source", () => ValueCollectionExtensions.RemoveRange((IValueDictionary<string, string>)null!, Array.Empty<string>())),
-            ("items", () => ValueCollectionExtensions.AddRange(map, null!)),
-            ("items", () => ValueCollectionExtensions.SetItems(map, null!)),
-            ("keys", () => ValueCollectionExtensions.RemoveRange(map, null!))
+            ("source", () => _ = ValueCollectionExtensions.AddRange((IValueList<string>)null!, Array.Empty<string>())),
+            ("source", () => _ = ValueCollectionExtensions.InsertRange((IValueList<string>)null!, 0, Array.Empty<string>())),
+            ("source", () => _ = ValueCollectionExtensions.RemoveRange((IValueList<string>)null!, 0, 0)),
+            ("items", () => _ = ValueCollectionExtensions.AddRange(list, null!)),
+            ("items", () => _ = ValueCollectionExtensions.InsertRange(list, 0, null!)),
+            ("source", () => _ = ValueCollectionExtensions.AddRange((IValueDictionary<string, string>)null!, Array.Empty<KeyValuePair<string, string>>())),
+            ("source", () => _ = ValueCollectionExtensions.SetItems((IValueDictionary<string, string>)null!, Array.Empty<KeyValuePair<string, string>>())),
+            ("source", () => _ = ValueCollectionExtensions.RemoveRange((IValueDictionary<string, string>)null!, Array.Empty<string>())),
+            ("items", () => _ = ValueCollectionExtensions.AddRange(map, null!)),
+            ("items", () => _ = ValueCollectionExtensions.SetItems(map, null!)),
+            ("keys", () => _ = ValueCollectionExtensions.RemoveRange(map, null!))
         ];
         foreach (var test in cases)
             Assert.Equal(test.Name, Assert.Throws<ArgumentNullException>(test.Call).ParamName);

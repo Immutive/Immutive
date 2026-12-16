@@ -102,11 +102,11 @@ public sealed class ReleaseBoundaryContractTests
         Action[] calls =
         [
             () => new ValueSortedSet<string>(values, null!),
-            () => values.ToValueSortedSet(null!),
+            () => _ = values.ToValueSortedSet(null!),
             () => new ValueSortedDictionary<string, string>(pairs, null!),
-            () => pairs.ToValueSortedDictionary(null!),
+            () => _ = pairs.ToValueSortedDictionary(null!),
             () => new ValueSortedArrayDictionary<string, string>(pairs, null!),
-            () => pairs.ToValueSortedArrayDictionary(null!)
+            () => _ = pairs.ToValueSortedArrayDictionary(null!)
         ];
         foreach (var call in calls) Assert.Throws<ArgumentNullException>("orderingComparer", call);
     }
