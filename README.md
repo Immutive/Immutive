@@ -107,6 +107,7 @@ var html = comparison.RenderHtml(english);
 ## 用途別の実行例
 
 - [明細と別の計算モデルを型付きで合成する](docs/extensions.md)
+- [取込エラーから価格が回復した商品を探す](docs/price-recovery.md)
 - [画面から選んだ項目を定義に戻す](docs/selection.md#変更や表示行から項目の定義を調べる)
 - [辞書のキーだけを選ぶ](docs/keys.md#辞書のキーを選んで商品の増減を調べる)
 - [比較する左右で順序や階層を変える](docs/display.md#左右で順序や階層を変える)

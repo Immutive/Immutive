@@ -53,7 +53,9 @@ var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal
 | 位置で照合する一覧の先頭 | `ByIndex(items, 0)` |
 | 多次元配列の一つの要素 | `ByCoordinate(cells, 2, 4)` |
 
-辞書のキーや配列の座標を選ぶときは、繰り返し直下の `IsMapKey` が true の定義を使います。`Select` は入力を読む前に、項目の経路、条件の順序と型を検証します。`Where` と `WhereDisplayValue` を含む指定は関数を使うため保存できません。
+辞書のキーや配列の座標そのものを取得するときは、繰り返し直下の `IsMapKey` が true の定義を使います。指定した座標のセルの値を取得するときは、値の定義を選び、`ByCoordinate` で位置を絞ります。[セルを選択するテスト](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
+
+`Select` は入力を読む前に、項目の経路、条件の順序と型を検証します。`Where` と `WhereDisplayValue` を含む指定は関数を使うため保存できません。
 
 ## 結果を取り出す
 
