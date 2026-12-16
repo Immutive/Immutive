@@ -83,7 +83,9 @@ public sealed partial class StructureSchemaGenerator
                     if (member.Kind == Kind.Scalar)
                     {
                         var value = TypeName(member.Type);
-                        property(Condition(rootItem, item, value, scope), target, $"new({schema}.GetField<{value}>({ids}))");
+                        // memberIds を明示し、式ツリーを使うオーバーロードの型解決を不要にする。
+                        property(Condition(rootItem, item, value, scope), target,
+                            $"new({schema}.GetField<{value}>(memberIds: {ids}))");
                     }
                     else if (member.Kind == Kind.Group)
                         property(ConditionGroup(member.Child!, rootItem, item, scope), target, $"new({schema}, {ids})");
