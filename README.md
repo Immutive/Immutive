@@ -4,7 +4,7 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 **スキーマは単一値・グループ・繰り返しからなる論理ツリーです。** 繰り返しには、要素がどんな値や子を持つかを一度だけ定義します。入力を読むと、実際の要素をキーや位置でたどれます。行と列の配置は表を出力するときに決めます。[定義と値のツリーの対応](docs/views.md#繰り返しの中をたどる)
 
-[注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/4)
+[概念設計](docs/design.md)　｜　[注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/4)
 
 > このページは v0.3 の開発版向けです。配布中のパッケージには [v0.2.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。v0.1.0 から更新する場合は[移行手順](docs/upgrade-0.2.md)も確認してください。
 

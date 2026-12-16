@@ -11,10 +11,11 @@
 ├─ 配送 Shipping
 │  └─ 送料 Cost
 └─ 明細 Lines  （Id で照合する繰り返し）
-   ├─ Id
-   ├─ 単価 UnitPrice
-   ├─ 数量 Quantity
-   └─ 小計 Subtotal  （単価 × 数量）
+   └─ 要素 Line  （グループ）
+      ├─ Id
+      ├─ 単価 UnitPrice
+      ├─ 数量 Quantity
+      └─ 小計 Subtotal  （単価 × 数量）
 ```
 
 `Order.StructureSchema` には、このツリーの読み方と比較方法が定義されています。`Order.StructureFields` はツリーの項目を名前で指定するための入口です。たとえば `Order.StructureFields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.StructureFields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
