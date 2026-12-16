@@ -36,6 +36,7 @@ internal static class CollectionSemantics
             foreach (var result in Compare(single, Ordered("ab"), Ordered("ba")))
                 Assert(!result.HasChanges);
             CheckImplementations(full);
+            RejectUnknownEquality(full);
         }
     }
 
@@ -145,6 +146,28 @@ internal static class CollectionSemantics
                 Assert(changes.Single(c => c.Path[0].MemberId == "Labels") is { Before.Value: "Alpha", After.Value: "Beta" });
                 Assert(changes.Single(c => c.Path[0].MemberId == "Codes") is { Before.Value: "a", After.Value: "A" });
             }
+        }
+    }
+
+    private static void RejectUnknownEquality(StructureSchema<Stock> schema)
+    {
+        var valid = new Stock(new Dictionary<string, string> { ["a"] = "A" }, new HashSet<string> { "a" });
+        // 文字列を文化圏の規則で並べる場合、キー照合に必要なハッシュ規則を決められない。
+        var byName = StringComparer.InvariantCulture;
+        var map = valid with { Labels = new SortedDictionary<string, string>(byName) { ["a"] = "A" } };
+        var set = valid with { Codes = new SortedSet<string>(byName) { "a" } };
+        foreach (var input in new[] { map, set })
+        {
+            Reject(() => schema.Read(input).Root.EnumerateNodes().ToArray());
+            Reject(() => schema.Compare(valid, input).Changes.ToArray());
+            Reject(() => schema.CompareTrees(schema.Read(input), schema.Read(valid)).Changes.ToArray());
+        }
+
+        static void Reject(Action evaluate)
+        {
+            try { evaluate(); }
+            catch (NotSupportedException) { return; }
+            throw new InvalidOperationException("照合規則が分からないまま評価しました。");
         }
     }
 

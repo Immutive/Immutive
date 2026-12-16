@@ -8,7 +8,7 @@ using Immutive.StructuralView;
 namespace LifetimeTests;
 
 [GenerateStructureSchema("stock")]
-internal sealed record Stock(IReadOnlyCollection<int> Quantities);
+internal sealed record Stock(IReadOnlyCollection<int>? Quantities);
 
 [GenerateStructureSchema("orders")]
 internal sealed record Order(Line[] Lines);
@@ -39,9 +39,20 @@ internal static class EvaluationLifetime
     private static void Enumeration()
     {
         var manual = StructureSchema.Define<Stock>("stock", b =>
-            b.RepeatValues<IReadOnlyCollection<int>, int>("Quantities", x => x.Quantities));
+            b.RepeatValues<IReadOnlyCollection<int>?, int>("Quantities", x => x.Quantities));
         foreach (var full in new[] { Stock.StructureSchema, manual, StructureSchema.From<Stock>("stock") })
         {
+            var probe = new Quantities(0, false);
+            var empty = new Stock(Quantities: null);
+            var populated = new Stock(probe);
+            var forward = full.Compare(empty, populated);
+            Require(probe.Opens == 0 && forward.Changes.Single() is { Kind: StructureChangeKind.Modified,
+                Before.Kind: StructureNodeKind.Scalar, Before.Value: null, After.Kind: StructureNodeKind.Group });
+            var reverse = full.Compare(populated, empty);
+            Require(probe is { Opens: 1, Disposals: 1 } && reverse.Changes.Single() is { Kind: StructureChangeKind.Modified,
+                After.Kind: StructureNodeKind.Scalar, After.Value: null, Before.Kind: StructureNodeKind.Group });
+            Require(probe is { Opens: 2, Disposals: 2 });
+
             var items = full.GetRepeat<int>("Quantities");
             var value = items.Element.GetField<int>();
             var all = full.Select(items.All().Get(value));
@@ -73,6 +84,16 @@ internal static class EvaluationLifetime
                 Require(first is { Opens: 1, Disposals: 1 } && second is { Opens: 1, Disposals: 1 });
             }
         }
+
+        var comparer = EqualityComparer<int>.Create((x, y) => throw new FormatException(), x => x);
+        var configured = StructureSchema.From<Stock>("stock", rules => rules.For<int>().Equality(comparer));
+        var source = new Quantities(0, false);
+        var target = new Quantities(5, false);
+        var changes = configured.Compare(new(source), new(target)).Changes;
+        Require(source.Opens + target.Opens == 0);
+        var failedComparison = Failure(() => changes.Any());
+        Require(ReferenceEquals(failedComparison, Failure(() => changes.Any())));
+        Require(source is { Opens: 1, Disposals: 1 } && target is { Opens: 1, Disposals: 1 });
 
         static FormatException Failure(Action read)
         {
