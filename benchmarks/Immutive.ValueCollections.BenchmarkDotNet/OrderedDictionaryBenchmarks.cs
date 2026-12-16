@@ -81,3 +81,24 @@ public class OrderedFirstUseBenchmarks : FirstUseBenchmark
 {
     protected override ContentKind WorkloadKind => ContentKind.OrderedDictionary;
 }
+
+[MemoryDiagnoser]
+public class OrderedNativeEqualityBenchmarks
+{
+    private ValueOrderedDictionary<int, int> left = null!, right = null!;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var input = Inputs.Pairs(4096);
+        left = new(input);
+        right = new(input);
+        if (!Native() || !Shared()) throw new InvalidOperationException("Ordered equality inputs differ.");
+    }
+
+    [Benchmark(Baseline = true)]
+    public bool Shared() => ValueEquality.OrderedDictionaryEquals(left, right);
+
+    [Benchmark]
+    public bool Native() => left.Equals(right);
+}
