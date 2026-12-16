@@ -189,11 +189,11 @@ public sealed partial class StructureTree
     internal object? ReadOrigin { get; init; }
     internal E.StructureNode Materialize() => root.Value;
 
-    internal StructureTree(Func<E.StructureNode> evaluate, IEnumerable<(int SelectionIndex, E.CatalogResult Result)>? values = null,
+    internal StructureTree(Lazy<E.StructureNode> root, IEnumerable<(int SelectionIndex, E.CatalogResult Result)>? values = null,
         E.PresentationConfiguration? presentation = null)
     {
         this.presentation = presentation;
-        root = new(evaluate);
+        this.root = root;
         selectedValues = values?.Select(static entry =>
         {
             var result = entry.Result;
@@ -396,16 +396,8 @@ public sealed partial class StructureComparison
         this.presentation = presentation;
         this.selectedValues = selectedValues;
     }
-    private StructureTree CreateBefore()
-    {
-        var comparison = inner;
-        return new(() => comparison.Before, selectedValues?.Invoke(true), presentation);
-    }
-    private StructureTree CreateAfter()
-    {
-        var comparison = inner;
-        return new(() => comparison.After, selectedValues?.Invoke(false), presentation);
-    }
+    private StructureTree CreateBefore() => new(inner.BeforeRoot, selectedValues?.Invoke(true), presentation);
+    private StructureTree CreateAfter() => new(inner.AfterRoot, selectedValues?.Invoke(false), presentation);
     private ChangeCache CreateChanges()
     {
         // 作成だけでは入力を読まないため、初回の競合時も公開した一つだけを共有できる。
@@ -521,9 +513,9 @@ public sealed partial class StructureSchema<T>
     {
         var presentation = Presentation;
         if (PreparedSelection is not { } selected)
-            return new(() => InspectCore(input), presentation: presentation) { ReadOrigin = ReadIdentity };
+            return new(new(() => InspectCore(input)), presentation: presentation) { ReadOrigin = ReadIdentity };
         var evaluation = selected.Evaluate(input);
-        return new(evaluation.Root, evaluation.Results, presentation) { ReadOrigin = evaluation };
+        return new(new(evaluation.Root), evaluation.Results, presentation) { ReadOrigin = evaluation };
     }
 
     /// <summary>このスキーマの Read で得た二つの結果を比較します。未取得の値は必要になったときに読みます。</summary>

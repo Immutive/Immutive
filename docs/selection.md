@@ -111,6 +111,8 @@ bool found = result.After.TryGetNode(path, out var unitPrice);
 
 二つとも **同じ `prices` インスタンスの `Read`** で取得します。`Select` や `RestoreSelection` をやり直した結果や、比較結果の `Before`・`After` を渡すと `ArgumentException` になります。比較相手を変えるときも `original` を使えます。未取得の値は必要なときに読みます。結果を使い終えるまで入力を変更しないでください。
 
+[同じ不変の入力を比較する例](../tests/ChangeReuse/SnapshotSharing.cs)では、`prices.Compare(before, before)` と `prices.CompareTrees(original, original)` のどちらも、差分を調べるだけなら値の取得と条件判定を省きます。取得エラーも確認したいときは `Values` を列挙して対象の値を読みます。同じ `before` から二つの `Read` を作った場合は、それぞれの評価を使います。
+
 ### 入力の型や単位が異なるとき
 
 [取り込みデータと見積りの比較例](../tests/ChangeReuse/CommonOrder.cs) では、整数の 1250 セントを同じ通貨の 12.50 に換算し、商品コードを大文字・小文字の区別なく照合します。両方を共通の明細型に変換し、同じ定義の `Read` に渡します。換算と照合規則はアプリが選びます。

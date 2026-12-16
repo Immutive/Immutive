@@ -194,8 +194,14 @@ internal sealed partial class FieldCatalog<TSource>
         => declaration is { } complete ? complete.Inspect(input) : Plan.InspectStructure(input);
 
     internal Comparison CompareStructure(TSource before, TSource after)
-        => new(() => InspectStructure(before), () => InspectStructure(after),
-            !typeof(TSource).IsValueType && ReferenceEquals(before, after));
+    {
+        bool shared = !typeof(TSource).IsValueType && ReferenceEquals(before, after);
+        var left = Defer(before);
+        return new(left, shared ? left : Defer(after), shared);
+    }
+
+    // 相手の入力を同じクロージャーに含めない。片側だけを未評価で保持する場合もある。
+    private Func<StructureNode> Defer(TSource input) => () => InspectStructure(input);
 
     /// <summary>別の入力型からこのカタログの値を取得します。変換は入力の評価時に行います。</summary>
     /// <typeparam name="TInput">変換前の入力ルートの宣言型。</typeparam>

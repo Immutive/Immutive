@@ -146,10 +146,22 @@ internal sealed class PreparedFieldSelection<TSource>
 
     internal Evaluation Evaluate(TSource source) => new(this, plan.Open(source));
 
+    // 全体の比較と同様、不変の同一ルートは未評価のまま共有できる。
+    // 別々に Read した二つのツリーは入力が同じでも独立した評価を保つ。
+    private (CatalogPlan<TSource>.Session Left, CatalogPlan<TSource>.Session Right) OpenPair(TSource before, TSource after)
+    {
+        var left = plan.Open(before);
+        var right = !typeof(TSource).IsValueType && ReferenceEquals(before, after) ? left : plan.Open(after);
+        return (left, right);
+    }
+
     // ツリーでは欠損した要素を作らないため、片側の値一覧は比較に使った
     // セッションから直接求める。左右の条件判定も比較時と共有する。
     internal (Comparison Comparison, Func<bool, IEnumerable<(int SelectionIndex, CatalogResult Result)>> Values) EvaluateComparison(TSource before, TSource after)
-        => CompareSessions(plan.Open(before), plan.Open(after));
+    {
+        var (left, right) = OpenPair(before, after);
+        return CompareSessions(left, right);
+    }
 
     internal (Comparison Comparison, Func<bool, IEnumerable<(int SelectionIndex, CatalogResult Result)>> Values) CompareSessions(
         CatalogPlan<TSource>.Session left, CatalogPlan<TSource>.Session right)
@@ -179,7 +191,10 @@ internal sealed class PreparedFieldSelection<TSource>
     /// <summary>選択した項目だけを対象に左右の入力を遅延比較します。</summary>
     /// <remarks>辞書のキーだけを選ぶと実効キーの増減を比較します。条件を指定すると左右の少なくとも一方が条件に一致した要素を比較します。</remarks>
     public Comparison CompareStructure(TSource before, TSource after)
-        => batch.CompareStructure(plan.Open(before), plan.Open(after));
+    {
+        var (left, right) = OpenPair(before, after);
+        return batch.CompareStructure(left, right);
+    }
 }
 
 /// <summary>選択した単一値への到達結果です。</summary>

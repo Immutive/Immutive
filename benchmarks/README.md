@@ -46,6 +46,21 @@ dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.B
 
 `time_ratio` と `alloc_ratio` の基準はその回の `defined` です。別コミットと比べるときは同じ環境で `generated` の中央値（µs）、割り当て量（B/回）、`OrderBatch` の生成ソース量を比較してください。この計測は `--verify` の対象外です。
 
+## 不変の注文をそのまま比較する費用
+
+[同一参照の測定](StructuralView.Benchmarks/SnapshotComparison.cs)では 4,096 件の明細を持つ同じ注文を左右に渡す場合（`same`）と、別々に作った注文の先頭（`first`）または末尾（`last`）の単価だけが変わる場合を比べます。
+
+```sh
+dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
+dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net10.0/StructuralView.Benchmarks.dll --identity
+dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror -p:BenchmarkFramework=net11.0
+dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.Benchmarks.dll --identity
+```
+
+全体（`full`）、全明細の単価（`all`）、先頭のキー 7 の単価（`one`）、単価が 1200.5 以上の明細（`where`）で毎回 `Compare` を作り、変更件数を数えます。条件付きの先頭は変更後だけが条件を満たします。キー 7 だけの選択では末尾の変更を含みません。
+
+`all/reuse` は取得済みの同一ツリーを毎回 `CompareTrees` の両側に渡します。`all/read-once` は毎回一度だけ `Read` し、その結果を両側に渡します。計時に定義の構築、左右の詳細の表示、入力の保持期間の検査は含めません。片側だけを残したときの入力の寿命は[弱参照を使って別に検査します](../tests/ChangeReuse/SnapshotSharing.cs)。
+
 ## 生成・固定 ID・状態型を使う場合の費用
 
 ```sh

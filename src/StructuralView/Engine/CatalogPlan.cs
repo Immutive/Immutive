@@ -624,7 +624,7 @@ internal sealed class CatalogPlan<TSource>
         {
             owner.RequireOwner(input);
             if (other is not null) owner.RequireOwner(other);
-            return ReadCore(input, other);
+            return ReadCore(input, hasFilter ? other : null);
         }
 
         private IEnumerable<(int SelectionIndex, CatalogResult Result)> ReadCore(Session input, Session? other)
@@ -670,8 +670,13 @@ internal sealed class CatalogPlan<TSource>
         {
             owner.RequireOwner(before);
             owner.RequireOwner(after);
-            return new(() => Select(before, after), () => Select(after, before), ReferenceEquals(before, after));
+            bool shared = ReferenceEquals(before, after);
+            var left = Defer(before, hasFilter ? after : null);
+            return new(left, shared ? left : Defer(after, hasFilter ? before : null), shared);
         }
+
+        // 値の列と同様に、反対側の判定に依存する条件がある場合だけ両入力が必要。
+        private Func<StructureNode> Defer(Session current, Session? other) => () => Select(current, other);
     }
 
     internal sealed record Cursor(Definition Definition,ImmutableArray<Binding> Bindings,int StepIndex=0,int BindingIndex=0)

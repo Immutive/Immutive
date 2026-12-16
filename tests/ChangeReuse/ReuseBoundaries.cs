@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Immutive.StructuralView;
 
-internal static class ReuseBoundaries
+internal static partial class ReuseBoundaries
 {
     internal static void Check()
     {
@@ -9,6 +9,10 @@ internal static class ReuseBoundaries
         FailedPredicate();
         MissingKeys();
         ReleasePartner();
+        DetachedSides();
+        FilteredSides();
+        SameSnapshot();
+        SameFailure();
     }
 
     private static void ReleasePartner()

@@ -9,8 +9,9 @@ namespace Immutive.StructuralView.Engine;
 internal sealed class Comparison
 {
     private IEnumerable<Change>? completedChanges;
-    private readonly Lazy<StructureNode> before;
-    private readonly Lazy<StructureNode> after;
+    // 片側のツリーは対応する評価だけを使う。比較全体を保持せずに未取得の値と失敗を共有する。
+    internal Lazy<StructureNode> BeforeRoot { get; }
+    internal Lazy<StructureNode> AfterRoot { get; }
     private static readonly IEnumerable<Change> Empty = ImmutableArray<Change>.Empty;
     private AlignmentNode? root;
     private readonly bool shared;
@@ -20,8 +21,8 @@ internal sealed class Comparison
     internal Comparison(Func<StructureNode> inspectBefore, Func<StructureNode> inspectAfter, bool shared)
     {
         this.shared = shared;
-        before = new(inspectBefore);
-        after = shared ? before : new(inspectAfter);
+        BeforeRoot = new(inspectBefore);
+        AfterRoot = shared ? BeforeRoot : new(inspectAfter);
     }
 
     // The two Lazy instances already memoize all user code and failures.
@@ -38,9 +39,9 @@ internal sealed class Comparison
     }
 
     /// <summary>変更前の検査結果。必要時にルートを評価します。</summary>
-    public StructureNode Before => before.Value;
+    public StructureNode Before => BeforeRoot.Value;
     /// <summary>変更後の検査結果。必要時にルートを評価します。</summary>
-    public StructureNode After => after.Value;
+    public StructureNode After => AfterRoot.Value;
     internal AlignmentNode Root => Volatile.Read(ref root) ?? CreateRoot();
 
     /// <summary>最初の差分まで評価し、変更の有無を取得します。</summary>
