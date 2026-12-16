@@ -10,7 +10,7 @@ using TreesDictionary = TunnelVisionLabs.Collections.Trees.Immutable.ImmutableTr
 
 namespace Immutive.ValueCollections.Benchmarks;
 
-// Fixed size keeps the five-operation, seven-implementation family at 35 cases.
+// Fixed size keeps the five-operation, seven-implementation family at 35 cases, plus two focused frozen edit paths.
 // Every lookup/enumeration calls the concrete collection API. The older BCL/value
 // families intentionally measure common read-only-interface dispatch instead.
 [MemoryDiagnoser, GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory), CategoriesColumn]
@@ -18,8 +18,14 @@ public class CompetitiveDictionaryBenchmarks
 {
     internal CompetitiveDictionaryWorkload Workload { get; private set; } = null!;
 
+    private ValueFrozenDictionary<int, int> frozen = null!;
+
     [GlobalSetup]
-    public void Setup() => Workload = new();
+    public void Setup()
+    {
+        Workload = new();
+        frozen = new(Workload.Input);
+    }
 
     [Benchmark(Baseline = true), BenchmarkCategory("Construct")]
     public ImmutableDictionary<int, int> BclImmutableConstruct() => Workload.Input.ToImmutableDictionary();
@@ -106,6 +112,18 @@ public class CompetitiveDictionaryBenchmarks
             if (Workload.Trees.TryGetValue(key, out int value)) sum = unchecked(sum + value);
         return sum;
     }
+
+    [Benchmark(Baseline = true), BenchmarkCategory("FrozenEdit")]
+    public ValueFrozenDictionary<int, int> FrozenViaHashSnapshot()
+    {
+        var edit = Workload.Edits[0];
+        var hash = new ValueHashDictionary<int, int>(Workload.BclFrozen);
+        return new(hash.SetItem(edit.Key, edit.Value));
+    }
+
+    [Benchmark, BenchmarkCategory("FrozenEdit")]
+    public ValueFrozenDictionary<int, int> FrozenDirectSnapshot() =>
+        frozen.SetItem(Workload.Edits[0].Key, Workload.Edits[0].Value);
 
     [Benchmark(Baseline = true), BenchmarkCategory("SingleUpdate")]
     public ImmutableDictionary<int, int> BclImmutableSnapshot() =>
@@ -264,8 +282,8 @@ public class CompetitiveDictionaryEqualityBenchmarks
         left = new();
         right = new();
         // Independent construction excludes the reference-equality fast path.
-        // Warm every comparison so all seven cases measure repeated equality.
-        if (!BclImmutableContentEquals() || !BclFrozenContentEquals() ||
+        // Warm every comparison so all cases measure repeated equality.
+        if (!BclImmutableContentEquals() || !BclGenericEquals() || !BclFrozenContentEquals() ||
             !ValuePersistentNativeEquals() || !ValueHashNativeEquals() || !ValueHashInterfaceEquals() || !BadeendNativeEquals() ||
             !ImToolsContentEquals() || !TreesContentEquals())
             throw new InvalidOperationException("Competitive dictionary equality inputs differ.");
@@ -273,6 +291,22 @@ public class CompetitiveDictionaryEqualityBenchmarks
 
     [Benchmark(Baseline = true)]
     public bool BclImmutableContentEquals() => CompetitiveDictionaryOperations.ContentEquals(left.BclImmutable, right.BclImmutable);
+
+    [Benchmark]
+    public bool BclGenericEquals() => GenericEquals(left.BclImmutable, right.BclImmutable);
+
+    private static bool GenericEquals<TKey, TValue>(ImmutableDictionary<TKey, TValue> a,
+        ImmutableDictionary<TKey, TValue> b) where TKey : notnull
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a.Count != b.Count || !ReferenceEquals(a.KeyComparer, b.KeyComparer) ||
+            !ReferenceEquals(a.ValueComparer, b.ValueComparer)) return false;
+        var comparer = a.ValueComparer;
+        foreach (var pair in a)
+            if (!b.TryGetValue(pair.Key, out var value) || !comparer.Equals(pair.Value, value))
+                return false;
+        return true;
+    }
 
     [Benchmark]
     public bool BclFrozenContentEquals() => CompetitiveDictionaryOperations.ContentEquals(left.BclFrozen, right.BclFrozen);
@@ -397,6 +431,8 @@ public static class CompetitiveDictionaryChecks
         var w = benchmarks.Workload;
         var expected = new Dictionary<int, int>(w.Input);
         var single = new Dictionary<int, int>(expected) { [w.Edits[0].Key] = w.Edits[0].Value };
+        CheckContents(benchmarks.FrozenViaHashSnapshot(), single, "Frozen/via hash");
+        CheckContents(benchmarks.FrozenDirectSnapshot(), single, "Frozen/direct");
         var batch = new Dictionary<int, int>(expected);
         foreach (var pair in w.Edits) batch[pair.Key] = pair.Value;
         int expectedLookup = Inputs.SumLookups(expected, w.Probes);

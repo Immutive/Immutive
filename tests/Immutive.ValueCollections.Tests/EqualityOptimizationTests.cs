@@ -6,6 +6,31 @@ namespace Immutive.ValueCollections.Tests;
 
 public sealed class EqualityOptimizationTests
 {
+    [Fact]
+    public void Frozen_edits_preserve_representatives_policies_and_previous_snapshots()
+    {
+        var keys = new ResidueComparer();
+        var values = new NullableIgnoreCaseComparer();
+        var original = new ValueFrozenDictionary<int, string?>([new(1, "Alpha"), new(2, null)], keys, values);
+        Assert.Throws<ArgumentException>(() => original.Add(11, "other"));
+        Assert.Equal("Alpha", original.Add(11, "ALPHA")[1]);
+        Assert.Equal("Alpha", original.SetItem(11, "ALPHA")[1]);
+        var changed = original.SetItem(11, null);
+        Assert.Contains(1, changed.Keys);
+        Assert.Null(changed[11]);
+        var added = changed.Add(3, "new");
+        var inserted = changed.SetItem(3, "new");
+        Assert.True(added.Equals(inserted));
+        var removed = added.Remove(12);
+        Assert.False(removed.ContainsKey(2));
+        Assert.True(added.ContainsKey(2));
+        Assert.False(changed.ContainsKey(3));
+        Assert.Equal("Alpha", original[1]);
+        Assert.Same(keys, removed.KeyComparer);
+        Assert.Same(values, removed.ValueComparer);
+        Assert.Equal("new", removed[13]);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
