@@ -261,6 +261,19 @@ source構築込みの測定。移管のみの割当はN32/N4096でArray 40 B、H
 
 #36の永続辞書比較はValueDictionary 239.089 µs、BCL汎用240.993 µs、int専用229.800 µs。Orderedの65世代保持は8,463,024 B、BCL 6,324,760 B。直接構築も42.03 µs対23.38 µsでBCLが小さい。実装の簡潔さと互換性を考慮して採用した。
 
+## Builderの契約をそろえた比較
+
+4096件の辞書、16件の既存値変更、Builder生成から最終snapshotまで。ShortRun、同一run内の平均。時間比・割当比は各契約のValueHashDictionaryを1とする。
+
+| 実装・操作 | µs | Error (µs) | B/op | 時間比 | 割当比 |
+|---|---:|---:|---:|---:|---:|
+| ValueHashDictionary MoveToImmutable | 11.684 | 5.839 | 97562 | 1.00 | 1.00 |
+| Badeend Build | 16.074 | 6.462 | 97336 | 1.38 | 1.00 |
+| ValueHashDictionary Build | 24.028 | 8.322 | 194837 | 1.00 | 1.00 |
+| Badeend ToValueDictionary | 27.610 | 1.867 | 194672 | 1.15 | 1.00 |
+
+永続ValueDictionaryのBuildは1.711 µs、MoveToImmutableは1.676 µs、両方3320 B/op。平均値の順位は測定誤差を考慮する必要がある。MoveToImmutableはBuilderを空にする一方、Badeend Buildは編集を終了する。 [測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
+
 ## 再現と出典
 
 測定対象のコミットをcheckoutし、benchmark guideのprofileとフィルターを使用する。現在のコードを測る場合は別の測定として記録する。共有runnerの測定値は性能保証ではない。
