@@ -27,6 +27,7 @@ var diff = amount.Compare(before.Lines[0], after.Lines[1]).Changes.Single();
 if (!Equals(diff.After!.Value, 330m)) throw new Exception("Wrong root total");
 
 TypedViews.Check();
+ViewComparisons.Check();
 PriceRecovery.Check();
 SupplierPrice.Check();
 

@@ -506,11 +506,27 @@ internal abstract record StructureNode
             }
         }
 
+        // Both sources already cache failures. A second cache here could turn a
+        // rejected reentrant read into a permanent failure of a successful mapping.
+        internal Group AppendSharedView(MemberLayout layout, DeferredInspectionList<StructureNode> views, int index)
+            => new(Segment, layout, new MountedMembers(Children, views, index), DeclaredType!);
+
+        private sealed class MountedMembers(ResultArray<StructureNode> original,
+            DeferredInspectionList<StructureNode> views, int slot) : DeferredItems<StructureNode>(original.Count + 1)
+        {
+            public override StructureNode this[int index] => index == original.Count ? views[slot] : original[index];
+        }
+
+        internal bool HasSharedView => Children.Deferred is MountedMembers;
+
+        internal Group ProjectMembers(MemberLayout layout, Func<int, StructureNode> select)
+            => new(Segment, layout, new ProjectedItems<StructureNode>(layout.Members.Length, select), DeclaredType!);
+
         // Appending a view preserves all original scalar members. Re-enable
         // the shortcut only when a selection consists entirely of those members.
-        internal Group AppendElementView(Func<int, StructureNode> select)
-            => new(this, select, metadata?.Value, TypedElements is null or OriginalMembers
-                ? TypedElements : new OriginalMembers(TypedElements));
+        internal Group AppendElementView(Func<int, StructureNode> select, ITypedElements? mounted)
+            => new(this, select, metadata?.Value, mounted ?? (TypedElements is null or OriginalMembers
+                ? TypedElements : new OriginalMembers(TypedElements)));
 
         private sealed class OriginalMembers(ITypedElements source) : ITypedElements
         {

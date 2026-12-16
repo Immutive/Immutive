@@ -271,16 +271,23 @@ internal sealed class CatalogPlan<TSource>
             {
                 if (group.GetElementSlots<TElement>() is not { } slots)
                     throw new NotSupportedException("Element source slots are unavailable for this collection plan.");
+                var projected = slots is TypedElements<TElement> { CanProjectView: true } typed
+                    && ReferenceEquals(typed, group.TypedElements)
+                    ? new MountedElements(typed, member, ReadView)
+                    : null;
+                StructureNode ReadView(int index) => extra(slots.GetElement(index)).MountCatalogRoot(member);
                 return group.AppendElementView(i =>
                 {
                     var element = group.Children[i];
                     if (element is StructureNode.Scalar { Value: null }) return element;
                     if (element is not StructureNode.Group { Kind: GroupKind.Object } obj)
                         throw new InvalidOperationException("Expected an object element.");
+                    if (projected?.SharedViews() is { } views)
+                        return obj.AppendSharedView(mounted.For(obj), views, i);
                     return StructureNode.Group.DeferredObject(obj.Segment, mounted.For(obj),
-                        j => j == obj.Children.Count ? extra(slots.GetElement(i)).MountCatalogRoot(member) : obj.Children[j],
+                        j => j == obj.Children.Count ? ReadView(i) : obj.Children[j],
                         obj.DeclaredType!);
-                });
+                }, projected);
             }
             if (steps[depth].Scope is not null)
             {
@@ -746,7 +753,7 @@ internal sealed class CatalogPlan<TSource>
                     .ToDictionary(g => g.Key, g => new Restriction(g.Select(c => c.Next(false)).ToArray()), StringComparer.Ordinal);
         }
 
-        internal StructureNode Apply(StructureNode node, FilterContext? context)
+        internal StructureNode Apply(StructureNode node, FilterContext? context, bool sharedView = false)
         {
             if (complete)
             {
@@ -768,16 +775,22 @@ internal sealed class CatalogPlan<TSource>
                 var member = group.MemberIdentity(slot);
                 var layout = group.Layout is { Members.Length: 1 } original ? original : SingleLayout(member);
                 if (child.complete)
-                    return group.Children.Count == 1 ? group : group.SelectMember(slot, layout);
+                    return group.Children.Count == 1 ? group : sharedView
+                        ? group.ProjectMembers(layout, _ => group.Children[slot])
+                        : group.SelectMember(slot, layout);
                 return SelectChild(group, context, slot, member, layout, child);
             }
-            return SelectChildren(group, context);
+            return SelectChildren(group, context, sharedView);
         }
 
         private static StructureNode SelectChild(StructureNode.Group group, FilterContext? context, int slot,
             PathSegment.Member member, MemberLayout layout, Restriction child)
-            => StructureNode.Group.DeferredObject(group.Segment, layout, _ =>
-                child.Apply(group.Children[slot], context?.Descend(member, child.cursors)), group.DeclaredType!);
+        {
+            StructureNode Select(int _) => child.Apply(group.Children[slot],
+                context?.Descend(member, child.cursors), group.HasSharedView);
+            return group.HasSharedView ? group.ProjectMembers(layout, Select)
+                : StructureNode.Group.DeferredObject(group.Segment, layout, Select, group.DeclaredType!);
+        }
 
         // Only bind slots for the exact same declaration. Neither the input nor
         // any per-evaluation filters are part of this cached projection.
@@ -804,15 +817,20 @@ internal sealed class CatalogPlan<TSource>
             return ReferenceEquals(existing?.Source, layout) ? existing : created;
         }
 
-        private StructureNode SelectChildren(StructureNode.Group group, FilterContext? context)
+        private StructureNode SelectChildren(StructureNode.Group group, FilterContext? context, bool sharedView)
         {
             if (group.Layout is not { } layout) return SelectUnbound(group, context);
             var plan = BindMembers(layout);
-            return StructureNode.Group.DeferredObject(group.Segment, plan.Selected, i =>
+            if (sharedView) return plan.Selected == layout ? group
+                : group.ProjectMembers(plan.Selected, i => group.Children[plan.Slots[i]]);
+            StructureNode Select(int i)
             {
                 var next = plan.Children[i];
-                return next.Apply(group.Children[plan.Slots[i]], context?.Descend(plan.Selected.Members[i], next.cursors));
-            }, group.DeclaredType!);
+                return next.Apply(group.Children[plan.Slots[i]],
+                    context?.Descend(plan.Selected.Members[i], next.cursors), group.HasSharedView);
+            }
+            return group.HasSharedView ? group.ProjectMembers(plan.Selected, Select)
+                : StructureNode.Group.DeferredObject(group.Segment, plan.Selected, Select, group.DeclaredType!);
         }
 
         private StructureNode SelectUnbound(StructureNode.Group group, FilterContext? context)
@@ -848,6 +866,18 @@ internal sealed class CatalogPlan<TSource>
             !c.Step.MapKey && c.StepIndex + 2 == c.Definition.Steps.Length &&
             c.Definition.Steps[^1].Member is not null))
             selectedElements = typed.SelectMembers(Array.ConvertAll(cursors, c => c.Definition.Steps[^1].Member!));
+
+        else if (group.TypedElements is MountedElements mounted && SelectsView(cursors, mounted.Name))
+            selectedElements = mounted.SelectView(Array.ConvertAll(cursors, c => c.Definition.Steps[^1].Member!),
+                group.Children.Count);
+
+        static bool SelectsView(Cursor[] requests, string name)
+        {
+            foreach (var c in requests)
+                if (c.Binding is not Binding.All || c.Step.MapKey || c.StepIndex + 3 != c.Definition.Steps.Length ||
+                    c.Definition.Steps[^2].Member != name || c.Definition.Steps[^1].Member is null) return false;
+            return true;
+        }
 
         // One request has no overlapping ranges to group or sort. Its
         // continuation is reusable even when each input matches different slots.

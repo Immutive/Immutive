@@ -120,11 +120,34 @@ internal sealed class AlignmentNode(StructureNode? before, StructureNode? after,
     {
         if (comparison is IScalarRangeComparison range && index < range.MatchedCount)
             BindScalarChange(range.GetChange(index));
+        else if (comparison is MountedElements.Comparison mounted)
+        {
+            if (Before is StructureNode.Group left && After is StructureNode.Group right)
+                BindView(mounted, index, left, right);
+        }
         else if (comparison is IMemberComparison members && members.SupportsElement(index))
         {
             MemberComparison = members;
             ElementIndex = index;
         }
+    }
+    // A projected element has a single namespace child. Do not evaluate
+    // its mapping until that child itself is requested by the caller.
+    private void BindView(MountedElements.Comparison comparison, int index,
+        StructureNode.Group left, StructureNode.Group right)
+    {
+        expansion = new(false, null, new ProjectedItems<AlignmentNode>(1, _ =>
+        {
+            var b = left.Children[0];
+            var a = right.Children[0];
+            var child = new AlignmentNode(b, a, BeforePath!.Append(b.Segment), AfterPath!.Append(a.Segment), null, null);
+            if (b is StructureNode.Group && a is StructureNode.Group)
+            {
+                child.MemberComparison = comparison;
+                child.ElementIndex = index;
+            }
+            return child;
+        }));
     }
     internal void BindScalarChange(Change? change)
         => expansion=new(false,change,[]);

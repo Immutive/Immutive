@@ -88,13 +88,16 @@ internal static partial class StructureNodeExtensions
 
         if(parent.MemberComparison is {} members)
         {
-            return new(false,null,new DeferredInspectionList<AlignmentNode>(members.MemberCount,member=>
+            AlignmentNode Select(int member)
             {
-                int slot=members.MemberIndex(member);
+                int slot=members.MemberIndex(member, b);
                 var child=Child(b.Children[slot],a.Children[slot]);
                 child.BindScalarChange(members.GetChange(parent.ElementIndex,member));
                 return child;
-            }));
+            }
+            return new(false, null, members is MountedElements.Comparison
+                ? new ProjectedItems<AlignmentNode>(members.MemberCount, Select)
+                : new DeferredInspectionList<AlignmentNode>(members.MemberCount, Select));
         }
 
         if (b.Kind == GroupKind.Sequence)

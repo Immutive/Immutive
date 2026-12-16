@@ -57,6 +57,6 @@ internal interface IMemberComparison : IElementComparison
 {
     bool SupportsElement(int index);
     int MemberCount { get; }
-    int MemberIndex(int orderedMember);
+    int MemberIndex(int orderedMember, StructureNode.Group group);
     Change? GetChange(int index, int orderedMember);
 }

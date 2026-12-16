@@ -117,7 +117,7 @@ internal sealed class TypedMember<TSource,TValue> : IVisitMember<TSource>
 
 // When every direct member is scalar, each member can share its typed cache
 // across all elements. Their ordinary group nodes are still available on demand.
-internal sealed class TypedElements<T> : ITypedElements,IElementSlots<T>,IVisitElements
+internal sealed class TypedElements<T> : IMountSource,IElementSlots<T>,IVisitElements
 {
     private readonly IReadOnlyList<T> elements;
     private readonly ElementPlan<T> plan;
@@ -202,7 +202,10 @@ internal sealed class TypedElements<T> : ITypedElements,IElementSlots<T>,IVisitE
 
     public T GetElement(int slot)=>elements is T[] array ? array[slot] : elements[slot];
 
-    private PathSegment ElementSegment(int index) => keys is null ? new PathSegment.Index(index) : keys.KeyAt(index);
+    // A custom indexer may reenter the tree. Keep evaluation in the element slot.
+    internal bool CanProjectView => elements is not DeferredInspectionList<T>;
+    public bool IsValid(int index) => Valid(elements[index]);
+    public PathSegment ElementSegment(int index) => keys is null ? new PathSegment.Index(index) : keys.KeyAt(index);
     private bool Valid(T element) => element is not null &&
         (checkReferences ? ancestry.CanEnter(element, true) : ancestry.CanDescend);
 
@@ -403,7 +406,7 @@ internal sealed class TypedElements<T> : ITypedElements,IElementSlots<T>,IVisitE
         }
 
         public int MemberCount=>order.Length;
-        public int MemberIndex(int orderedMember)=>order[orderedMember];
+        public int MemberIndex(int orderedMember, StructureNode.Group group)=>order[orderedMember];
         private (int Before,int After) Pair(int index)=>match?.Invoke(index) ?? (index,index);
         public bool SupportsElement(int index)
         {
