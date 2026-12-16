@@ -253,6 +253,7 @@ public class CompetitiveSetBenchmarks
     internal TreeSet Tree = null!;
     internal ImmutableHashSet<int> EqualBclSet = null!;
     internal FrozenSet<int> EqualFrozen = null!;
+    private ValueFrozenSet<int> valueFrozen = null!, equalValueFrozen = null!;
     internal ValueSet<int> EqualPersistent = null!;
     internal ValueHashSet<int> EqualHash = null!;
     internal BadeendCollections.ValueSet<int> EqualBadeend = null!;
@@ -272,6 +273,10 @@ public class CompetitiveSetBenchmarks
         Tree = TreeConstruct();
         EqualBclSet = BclSetConstruct();
         EqualFrozen = FrozenConstruct();
+        valueFrozen = new(Input);
+        equalValueFrozen = new(Input);
+        if (!ValueFrozenNativeEquality() || !ValueFrozenSharedEquality())
+            throw new InvalidOperationException("Frozen set equality inputs differ.");
         EqualPersistent = ValueSetConstruct();
         EqualHash = ValueHashSetConstruct();
         EqualBadeend = BadeendConstruct();
@@ -464,6 +469,10 @@ public class CompetitiveSetBenchmarks
     public bool BclSetEquality() => BclSet.SetEquals(EqualBclSet);
     [Benchmark, BenchmarkCategory("Equality")]
     public bool FrozenEquality() => Frozen.SetEquals(EqualFrozen);
+    [Benchmark, BenchmarkCategory("Equality")]
+    public bool ValueFrozenNativeEquality() => valueFrozen.Equals(equalValueFrozen);
+    [Benchmark, BenchmarkCategory("Equality")]
+    public bool ValueFrozenSharedEquality() => ValueEquality.SetEquals(valueFrozen, equalValueFrozen);
     [Benchmark, BenchmarkCategory("Equality")]
     public bool ValueSetEquality() => Persistent.Equals(EqualPersistent);
     [Benchmark, BenchmarkCategory("Equality")]
