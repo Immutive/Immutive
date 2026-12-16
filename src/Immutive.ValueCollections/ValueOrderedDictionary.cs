@@ -167,7 +167,23 @@ public sealed class ValueOrderedDictionary<TKey, TValue> : IValueOrderedDictiona
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueOrderedDictionary<TKey, TValue>? other) => Equals((IValueOrderedDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueOrderedDictionary<TKey, TValue>? other) => ValueEquality.OrderedDictionaryEquals(this, other);
+    public bool Equals(IValueOrderedDictionary<TKey, TValue>? other)
+    {
+        if (other is not ValueOrderedDictionary<TKey, TValue> map)
+            return ValueEquality.OrderedDictionaryEquals(this, other);
+        if (Count != map.Count || !ReferenceEquals(KeyComparer, map.KeyComparer) ||
+            !ReferenceEquals(ValueComparer, map.ValueComparer)) return false;
+        if (ReferenceEquals(items, map.items)) return true;
+        var keys = KeyComparer;
+        var values = ValueComparer;
+        for (int i = 0; i < Count; i++)
+        {
+            var x = items.GetAt(i);
+            var y = map.items.GetAt(i);
+            if (!keys.Equals(x.Key, y.Key) || !values.Equals(x.Value, y.Value)) return false;
+        }
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueOrderedDictionary<TKey, TValue> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
