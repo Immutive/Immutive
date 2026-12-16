@@ -15,6 +15,7 @@ from verify_docs import verify_docs
 from verify_matrix import TARGETS, check_targets, launch
 from verify_sdk10 import verify_sdk10
 from verify_distribution import verify_distribution
+from check_repository import check_repository
 
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTION = ROOT / "StructuralView.slnx"
@@ -113,9 +114,12 @@ def consume(native, *, package=None, source=ROOT):
                     raise RuntimeError(f"{target} の実行結果と {name} が一致しません。")
 
         if native:
-            run("dotnet", "publish", EXAMPLE, *args, "-r", "linux-x64", "-f", "net10.0",
-                "-p:PublishAot=true", "-o", "native", cwd=root)
-            check_output("Native AOT", [root / "native/OrderReview"])
+            for target in TARGETS:
+                output = root / "native" / target
+                run("dotnet", "publish", EXAMPLE, *args, "-r", "linux-x64", "-f", target,
+                    "-p:PublishAot=true", "-o", output, cwd=root)
+                check_output(f"Native AOT {target}", [output / "OrderReview"])
+                print(f"{target} Native AOT でパッケージから注文例を検証しました。", flush=True)
         else:
             if (source / "eng/compat.py").is_file():
                 run(sys.executable, source / "eng/compat.py", next(feed.glob("*.nupkg")), cwd=source)
@@ -141,7 +145,8 @@ def main():
     parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
     args = parser.parse_args()
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
-    run(sys.executable, ROOT / "eng/test_verify_cases.py")
+    check_repository()
+    run(sys.executable, "-m", "unittest", "discover", "-s", "eng")
     verify_docs(ROOT)
     cases = index(ROOT)
     guides = {
@@ -169,9 +174,14 @@ def main():
     run("dotnet", "build", "src/StructuralView" if args.aot else SOLUTION,
         "-c", "Release", "-warnaserror", "-m:2")
     if args.aot:
-        run("dotnet", "publish", "tests/" + AOT_PROJECT, "-c", "Release", "-r", "linux-x64",
-            "-warnaserror", "-m:1", "-o", "artifacts/aot")
-        run(ROOT / "artifacts/aot" / AOT_PROJECT)
+        project = ROOT / "tests" / AOT_PROJECT / (AOT_PROJECT + ".csproj")
+        check_targets(project)
+        for target in TARGETS:
+            output = ROOT / "artifacts/aot" / target
+            run("dotnet", "publish", project, "-c", "Release", "-r", "linux-x64", "-f", target,
+                "-warnaserror", "-m:1", "-o", output)
+            run(output / AOT_PROJECT)
+            print(f"{target} Native AOT でプロジェクト参照の検査を実行しました。", flush=True)
     else:
         contracts(cases)
     consume(args.aot)

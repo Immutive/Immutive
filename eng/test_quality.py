@@ -1,0 +1,40 @@
+from pathlib import Path
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from check_repository import check_project, parse_version
+from check_rebuild import compare
+
+
+class QualityGuardTests(unittest.TestCase):
+    def test_release_version(self):
+        for text in ("0.2.0", "1.23.4", "0.3.0-alpha.1"):
+            self.assertEqual(tuple(map(int, text.split("-")[0].split("."))), parse_version(text))
+        for text in ("01.2.3", "v1.2.3", "1.2.3-", "1.2.3-alpha..1", "1.2.3-beta.01", "1.2"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_version(text)
+
+    def test_runtime_references_and_warning_overrides(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Library.csproj"
+            for node in ('<PackageReference Include="Test.Tools" />', '<ProjectReference Include="Tests.csproj" />',
+                         '<NoWarn>CS1591</NoWarn>', '<WarningsNotAsErrors>CS1591</WarningsNotAsErrors>',
+                         '<TreatWarningsAsErrors>false</TreatWarningsAsErrors>'):
+                path.write_text(f"<Project><ItemGroup>{node}</ItemGroup></Project>", encoding="utf-8")
+                with self.subTest(node=node), self.assertRaises(ValueError):
+                    check_project(path, product=True)
+
+    def test_rebuild_compares_payload_without_zip_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            a, b = [Path(folder) / name for name in ("a.zip", "b.zip")]
+            def write(path, code):
+                with ZipFile(path, "w") as archive:
+                    archive.writestr("lib/net10.0/Library.dll", code)
+                    archive.writestr("_rels/.rels", path.name)
+            write(a, b"code")
+            write(b, b"code")
+            compare(a, b)
+            write(b, b"other")
+            with self.assertRaisesRegex(ValueError, "Library.dll"):
+                compare(a, b)
