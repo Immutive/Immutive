@@ -5,8 +5,51 @@ namespace Immutive.StructuralView;
 
 public sealed partial class StructureBuilder<T>
 {
-    /// <summary>配列やリストの各要素を単一値として登録し、元の位置で照合します。</summary>
-    /// <typeparam name="TCollection">配列や IReadOnlyList を実装するコレクションの宣言型。</typeparam>
+    /// <summary>読み取り専用コレクションの要素を列挙順の位置で照合します。</summary>
+    /// <remarks>辞書や集合には Dictionary、DictionaryValues、SetValues を使ってください。</remarks>
+    public StructureRepeat<T, TElement> Repeat<TElement>(string id, Func<T, IReadOnlyCollection<TElement>?> read,
+        StructureSchema<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        builder.RepeatValues(context.NewMember(id), read, element.ReusableSchema().Definition, label, order);
+        return RegisterRepeat<IReadOnlyCollection<TElement>, TElement>(id, element);
+    }
+
+    /// <summary>読み取り専用コレクションの要素を一意なキーで照合します。</summary>
+    public StructureRepeat<T, TElement> Repeat<TElement, TKey>(string id, Func<T, IReadOnlyCollection<TElement>?> read,
+        Func<TElement, TKey> key, StructureSchema<TElement> element, IEqualityComparer<TKey>? comparer = null,
+        string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        builder.Repeat(context.NewMember(id), read, key, element.ReusableSchema(), comparer, policyId, label, order);
+        return RegisterRepeat<IReadOnlyCollection<TElement>, TElement>(id, element);
+    }
+
+    /// <summary>同じ定義を子要素にも使い、各階層で列挙順の位置を照合します。</summary>
+    public StructureRepeat<T, T> RepeatSelf(string id, Func<T, IReadOnlyCollection<T>?> read,
+        int? order = null, Func<CultureInfo, string?>? label = null)
+    {
+        builder.Self(context.NewMember(id), read,
+            owner => GeneratedSchemaFactory.Sequence<IReadOnlyCollection<T>?, T>(static x => x!, () => owner.Definition),
+            label, order);
+        context.RegisterSelf(id, typeof(IReadOnlyCollection<T>));
+        return new(HandleContext, HandlePath(id), [], () => context.Owner<T>());
+    }
+
+    /// <summary>同じ定義を子要素にも使い、各階層で一意なキーを照合します。</summary>
+    public StructureRepeat<T, T> RepeatSelf<TKey>(string id, Func<T, IReadOnlyCollection<T>?> read,
+        Func<T, TKey> key, IEqualityComparer<TKey>? comparer = null, string? policyId = null,
+        Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        builder.Self(context.NewMember(id), read,
+            owner => owner.AsKeyedCollection<IReadOnlyCollection<T>?, T, TKey>(key, comparer, policyId), label, order);
+        context.RegisterSelf(id, typeof(IReadOnlyCollection<T>));
+        return new(HandleContext, HandlePath(id), [], () => context.Owner<T>());
+    }
+
+    /// <summary>各要素を単一値として登録し、列挙順の位置で照合します。</summary>
+    /// <typeparam name="TCollection">配列や IReadOnlyCollection を実装するコレクションの宣言型。</typeparam>
     /// <typeparam name="TElement">一つの値として比較する要素の宣言型。</typeparam>
     /// <param name="id">同じ親の下で一意の項目 ID。</param>
     /// <param name="read">必要になったときにコレクションを取得する関数。</param>
@@ -16,7 +59,7 @@ public sealed partial class StructureBuilder<T>
     /// <remarks>要素は直接値を持ちます。ByIndex は 0 から始まる元の位置を指定します。</remarks>
     public StructureRepeat<T, TElement> RepeatValues<TCollection, TElement>(string id, Func<T, TCollection> read,
         Func<CultureInfo, string?>? label = null, int? order = null,
-        Func<TElement, CultureInfo, string?>? valueLabel = null) where TCollection : IReadOnlyList<TElement>?
+        Func<TElement, CultureInfo, string?>? valueLabel = null) where TCollection : IReadOnlyCollection<TElement>?
     {
         var scalar = GeneratedSchema<TElement>.ConfiguredScalar(null, null, null, valueLabel);
         builder.RepeatValues(context.NewMember(id), read, scalar, label, order);

@@ -240,16 +240,22 @@ internal abstract class GeneratedMember<T>
     internal abstract BoundGeneratedMember<T>? Bind(GeneratedPlanContext context);
     internal abstract GeneratedMember<T> WithElement<TElement>(PathSegment.Member name, FieldSchema<TElement> element);
 
-    // The generated and explicitly defined object lists have this exact declaration.
+    // Preserve the declared collection interface across a change in matching rules.
     // A reflected member retains its concrete collection type in its own adapter.
     internal virtual GeneratedMember<T> WithKey<TElement, TKey>(PathSegment.Member name,
         FieldSchema<TElement> element, Func<TElement, TKey> key, IEqualityComparer<TKey> comparer,
         string? policyId, Func<object?, CultureInfo, string?>? formatter) where TKey : notnull
     {
-        var read = (Func<T, IReadOnlyList<TElement>?>)Getter;
-        var sequence = GeneratedSchemaFactory.KeyedCore<IReadOnlyList<TElement>?, TElement, TKey>(
-            static items => items!, () => element.Definition, key, comparer, policyId, formatter);
-        return Create(name, read, () => sequence);
+        return DeclaredType == typeof(IReadOnlyList<TElement>)
+            ? Bind((Func<T, IReadOnlyList<TElement>?>)Getter)
+            : Bind((Func<T, IReadOnlyCollection<TElement>?>)Getter);
+
+        GeneratedMember<T> Bind<TCollection>(Func<T, TCollection> read) where TCollection : IReadOnlyCollection<TElement>?
+        {
+            var sequence = GeneratedSchemaFactory.KeyedCore<TCollection, TElement, TKey>(
+                static items => items!, () => element.Definition, key, comparer, policyId, formatter);
+            return Create(name, read, () => sequence);
+        }
     }
 
     /// <summary>生成専用。宣言メンバーの記述子を構築します。</summary>

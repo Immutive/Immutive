@@ -35,7 +35,7 @@ var comparison = selected.Compare(before, after);
 
 ## 実行時に割引額だけを定義する
 
-`RepeatValues` にはコレクションと要素の宣言型を順に指定します。1 次元配列と `IReadOnlyList<T>` を実装する型に使えます。
+`RepeatValues` にはコレクションと要素の宣言型を順に指定します。1 次元配列や、`IReadOnlyCollection<T>` を実装する一覧に使えます。
 
 ```csharp
 var discounts = StructureSchema.Define<Cart>("discounts",
@@ -51,5 +51,19 @@ var discounts = StructureSchema.Define<Cart>("discounts",
 | 金額は未確定 | `Present` | `null` |
 | 金額が確定 | `Present` | `7` |
 | 手数料の一覧が空 | `Missing` | なし |
+
+### 添字を持たない一覧で位置を選ぶ
+
+`IReadOnlyCollection<int> Costs` に、金額を 2、3 の順で入れた `Queue<int>` を渡すと、`Costs.ByIndex(1)` は 3 を選びます。添字のない一覧は列挙した順に 0 から位置が決まります。位置で比べる場合は、同じ順で列挙できるデータを使ってください。列挙時にほかの要素も取り出すことがあります。
+
+| 一覧の内容 | 生成した項目からの指定 | 手書きの定義 |
+|---|---|---|
+| 金額のような単一値 | `fields.Costs.ByIndex(1)` | `RepeatValues` |
+| ID で追う商品 | `fields.Products.ByKey(7).Price` | `Repeat` にキーの取得方法を指定 |
+| 同じ型の子部品 | `fields.Children.ByIndex(0).Id` | `RepeatSelf` で子にも同じ定義を適用 |
+
+自己参照する一覧も、要素に `[StructureSchemaKey]` があれば、親ごとにそのキーで照合します。辞書や集合を使うときは `IReadOnlyDictionary<TKey, TValue>` や `IReadOnlySet<T>` など、[照合方法が分かる型](keys.md)で宣言してください。集合を `IReadOnlyCollection<T>` として渡すと、位置による照合は拒否されます。
+
+[読み取り専用コレクションと子部品の生成テスト](../tests/StructuralView.GeneratorTests/Program.cs)では、保存した選択を Reflection の定義でも復元し、同じ値が得られることを確認します。
 
 [生成・Reflection・手書きの使い分け](views.md)　｜　[選択と取得](selection.md)

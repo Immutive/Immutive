@@ -238,7 +238,7 @@ internal sealed class FieldSchema<TSource>
 
         internal void RepeatValues<TCollection, TElement>(MemberId memberId, Func<TSource, TCollection> getter,
             GeneratedSchema<TElement> element, Func<CultureInfo, string?>? label, int? order)
-            where TCollection : IReadOnlyList<TElement>?
+            where TCollection : IReadOnlyCollection<TElement>?
             => Add(memberId, getter, GeneratedSchemaFactory.Sequence<TCollection, TElement>(static x => x!, () => element),
                 label, order);
 
@@ -263,6 +263,12 @@ internal sealed class FieldSchema<TSource>
             Add(memberId, getter, schema.AsKeyedSequence(key, comparer, policyId), label, order);
         }
 
+        internal void Repeat<TElement, TKey>(MemberId memberId, Func<TSource, IReadOnlyCollection<TElement>?> getter,
+            Func<TElement, TKey> key, FieldSchema<TElement> schema, IEqualityComparer<TKey>? comparer,
+            string? policyId, Func<CultureInfo, string?>? label, int? order) where TKey : notnull
+            => Add(memberId, getter,
+                schema.AsKeyedCollection<IReadOnlyCollection<TElement>?, TElement, TKey>(key, comparer, policyId), label, order);
+
         internal List<Func<FieldSchema<TSource>, GeneratedMember<TSource>>>? SelfEdges { get; private set; }
 
         /// <summary>同じ定義を子要素に再帰的に適用します。同じ親の中で一意なキーを指定してください。</summary>
@@ -271,15 +277,21 @@ internal sealed class FieldSchema<TSource>
             Func<TSource, TKey> key, IEqualityComparer<TKey>? comparer = null,
             string? policyId = null, Func<CultureInfo, string?>? label = null, int? order = null) where TKey : notnull
         {
+            ArgumentNullException.ThrowIfNull(key);
+            Self(memberId, getter, owner => owner.AsKeyedSequence(key, comparer, policyId), label, order);
+        }
+
+        internal void Self<TCollection>(MemberId memberId, Func<TSource, TCollection> getter,
+            Func<FieldSchema<TSource>, GeneratedSchema<TCollection>> bind, Func<CultureInfo, string?>? label, int? order)
+        {
             fields.RequireOpen();
             ArgumentNullException.ThrowIfNull(memberId);
             ArgumentNullException.ThrowIfNull(getter);
-            ArgumentNullException.ThrowIfNull(key);
             var name = new PathSegment.Member(memberId.Value, label: label,
                 projectionDefaults: order is null ? null : new(Order: order), presentationOwner: typeof(TSource));
             (SelfEdges ??= []).Add(owner =>
             {
-                var sequence = owner.AsKeyedSequence(key, comparer, policyId);
+                var sequence = bind(owner);
                 return GeneratedMember<TSource>.Create(name, getter, () => sequence);
             });
         }

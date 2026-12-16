@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Generator;
 
@@ -106,6 +107,185 @@ public static class Probe
     }
 }
 """, checkAllWarnings: true));
+
+Run("公開プロパティの格納先に指定した属性だけを情報として通知", () =>
+{
+    var (compilation, _) = Generate("""
+using System;
+using Immutive.StructuralView;
+using Key = Immutive.StructuralView.StructureSchemaKeyAttribute;
+public record Item([field: Key] int Id, [property: StructureSchemaIgnore] int InternalCost)
+{
+    [field: NonSerialized, StructureSchemaMemberId("price")]
+    public int Price { get; init; }
+    [field: StructureSchemaIgnore] public int Margin { get; init; }
+    [StructureSchemaIgnore] public int PublicField;
+    [field: StructureDisplayOrder(1)] private int Cost { get; init; }
+    [field: StructureDisplayName("種別")] public static int Kind { get; set; }
+}
+""");
+    var diagnostics = compilation.WithAnalyzers([new StructureAttributeTargetAnalyzer()])
+        .GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult().OrderBy(d => d.Location.SourceSpan.Start).ToArray();
+    Assert(diagnostics.Length == 3 && diagnostics.All(d => d.Id == "SVGEN004" && d.Severity == DiagnosticSeverity.Info),
+        string.Join("\n", diagnostics.Select(d => d.ToString())));
+    Assert(diagnostics.Select(d => d.Location.SourceTree!.GetText().ToString(d.Location.SourceSpan))
+        .SequenceEqual(["Key", "StructureSchemaMemberId(\"price\")", "StructureSchemaIgnore"]), "属性の位置");
+});
+
+Run("外側の型が異なる同名の入れ子を公開範囲に合わせて生成", () => Execute("""
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+public static class Sales
+{
+    [GenerateStructureSchema("sales")] public sealed record Order(int node0, int Amount);
+}
+internal class Purchase
+{
+    [GenerateStructureSchema("purchase")] public sealed record Order(int Id);
+}
+public static class Probe
+{
+    public static void Run()
+    {
+        var sales = Sales.Order.StructureSchema.Select(Sales.Order.StructureFields.node0);
+        var purchase = Purchase.Order.StructureSchema.Select(Purchase.Order.StructureFields.Id);
+        if (sales.Read(new(4, 5)).Values.Single().Value is not 4 ||
+            purchase.Read(new(7)).Values.Single().Value is not 7 ||
+            sales.Id != "sales" || purchase.Id != "purchase") throw new Exception("入れ子の定義が混在");
+    }
+}
+""", checkAllWarnings: true));
+
+Run("読み取り専用の一覧、辞書、集合に同じキーと位置を使って選択を復元", () => Execute("""
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureSchema("prices")]
+public sealed record Stock(IReadOnlyCollection<int> Costs, IReadOnlyCollection<Product> Products,
+    IReadOnlyDictionary<string, Product> Catalog, IReadOnlyDictionary<string, decimal>? Prices,
+    IReadOnlySet<string> Codes);
+public sealed record Product([property: StructureSchemaKey] int Id, decimal Price);
+public static class Probe
+{
+    public static void Run()
+    {
+        var fields = Stock.StructureFields;
+        var selected = Stock.StructureSchema.Select(fields.Costs.ByIndex(1), fields.Products.ByKey(7).Price,
+            fields.Catalog.ByKey("a").Price, fields.Prices.ByKey("a"), fields.Codes.ByKey("a"));
+        var before = new Stock(new Queue<int>([2, 3]), new Queue<Product>([new(7, 20m), new(4, 13m)]),
+            new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase) { ["A"] = new(9, 5m) },
+            new SortedDictionary<string, decimal>(StringComparer.OrdinalIgnoreCase) { ["A"] = 10m },
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "A" });
+        var after = before with { Products = new Queue<Product>([new(4, 17m), new(7, 21m)]) };
+        var restored = StructureSchema.From<Stock>("prices").RestoreSelection(selected.SaveSelection());
+        foreach (var schema in new[] { selected, restored })
+        {
+            if (!schema.Read(before).Values.Select(v => v.Value).SequenceEqual(new object[] { 3, 20m, 5m, 10m, "A" }))
+                throw new Exception("取得順と照合規則");
+            if (schema.Compare(before, after).Changes.Single().Kind != StructureChangeKind.Modified)
+                throw new Exception("差分");
+        }
+    }
+}
+""", checkAllWarnings: true));
+
+Run("列挙順のコレクションのキーを後から指定し、位置で照合する自己一覧をたどる", () => Execute("""
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureSchema("tree")]
+public sealed record Part(int Id, IReadOnlyCollection<Part> Children);
+[GenerateStructureSchema("batch")]
+public sealed record Batch(IReadOnlyCollection<Part> Items);
+public static class Probe
+{
+    public static void Run()
+    {
+        var part = new Part(7, new Queue<Part>([new Part(8, Array.Empty<Part>())]));
+        var selected = Part.StructureSchema.Select(Part.StructureFields.Children.ByIndex(0).Id);
+        if (selected.Read(part).Values.Single().Value is not 8) throw new Exception("子要素");
+        var fields = Batch.StructureFields.Items;
+        var schema = Batch.StructureSchema.WithKey(fields.Source, fields.Id);
+        var input = new Batch(new Queue<Part>([part]));
+        if (schema.Read(input).Root.Children.Single().ValueType != typeof(IReadOnlyCollection<Part>) ||
+            !schema.Read(input).Values.Any(v => v.Value is 8)) throw new Exception("宣言型と定義");
+    }
+}
+""", checkAllWarnings: true));
+
+Run("キー付きの自己一覧と比較器を持つ具象型を宣言から判定", () => Execute("""
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureSchema("parts")]
+public sealed record Part([property: StructureSchemaKey] int Id, IReadOnlyCollection<Part> Children,
+    SortedDictionary<string, decimal> Prices, SortedSet<string> Codes);
+public static class Probe
+{
+    public static void Run()
+    {
+        var child = new Part(7, Array.Empty<Part>(),
+            new(StringComparer.OrdinalIgnoreCase) { ["a"] = 30m }, new(StringComparer.OrdinalIgnoreCase) { "a" });
+        var input = new Part(1, new Queue<Part>([child]), new(), new());
+        var target = Part.StructureFields.Children.ByKey(7);
+        var selected = Part.StructureSchema.Select(target.Prices.ByKey("A"), target.Codes.ByKey("A"));
+        var json = selected.SaveSelection();
+        foreach (var schema in new[] { Part.StructureSchema, StructureSchema.From<Part>("parts") })
+        {
+            var read = schema.RestoreSelection(json).Read(input);
+            if (!read.Values.Select(v => v.Value).SequenceEqual(new object[] { 30m, "a" }))
+                throw new Exception("親のキーと子のキー");
+        }
+    }
+}
+""", checkAllWarnings: true));
+
+Run("一覧のインターフェースと列挙順のコレクションを区別し、生成結果を再現", () =>
+{
+    const string source = """
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Immutive.StructuralView;
+namespace GeneratedSample;
+[GenerateStructureSchema("orders📦")]
+public sealed record Order(IReadOnlyCollection<Line> Lines, Line[] Array);
+public sealed record Line(int Id, decimal Price);
+public static class Probe
+{
+    public static void Run()
+    {
+        var schema = Order.StructureSchema;
+        var lines = Order.StructureFields.Lines;
+        var input = new Order(new Queue<Line>([new(7, 20m)]), [new(7, 20m)]);
+        var changed = schema.Transform(lines, part => part.Without(lines.Price))
+            .WithKey(lines.Source, lines.Id);
+        var nodes = changed.Read(input).Root.Children;
+        if (nodes[0].ValueType != typeof(IReadOnlyList<Line>) || nodes[1].ValueType != typeof(IReadOnlyCollection<Line>))
+            throw new Exception("宣言型");
+        if (changed.Read(input).Values.Count() != 3) throw new Exception("対象を限定した変換");
+        try
+        {
+            _ = schema.Read(input with { Lines = new HashSet<Line>() }).Values.ToArray();
+            throw new Exception("集合の位置照合は拒否する");
+        }
+        catch (NotSupportedException) { }
+    }
+}
+""";
+    Execute(source, checkAllWarnings: true);
+    var first = Generate(source).Result.GeneratedTrees;
+    var second = Generate(source).Result.GeneratedTrees;
+    Assert(first.Select(t => t.ToString()).SequenceEqual(second.Select(t => t.ToString())), "同じ入力から同じソースを生成");
+});
 
 Run("リソース生成型の検索とキー名の異なるプロパティ", () => Execute("""
 using System;
@@ -1001,6 +1181,9 @@ Run("差分 Visitor の宣言型・停止・例外時状態", () =>
 DiagnosticCase("重複した ID", "SVGEN003", """
 [GenerateStructureSchema("x")] public record Model([property: StructureSchemaMemberId("same")] int A, [property: StructureSchemaMemberId("same")] int B);
 """);
+DiagnosticCase("対にならないサロゲートを含む ID", "SVGEN003", """
+[GenerateStructureSchema("x")] public record Model([property: StructureSchemaMemberId("\uD800")] int A);
+""");
 DiagnosticCase("重複した要素キー", "SVGEN003", """
 [GenerateStructureSchema("x")] public record Model([property: StructureSchemaKey] int A, [property: StructureSchemaKey] int B);
 """);
@@ -1097,6 +1280,20 @@ DiagnosticCase("Flags enum の暗黙な意味変更を禁止", "SVGEN002", """
 """);
 DiagnosticCase("ジェネリックな生成ルート", "SVGEN001", """
 [GenerateStructureSchema("x")] public record Model<T>(T Value);
+""");
+DiagnosticCase("外側がジェネリックな入れ子", "SVGEN001", """
+public class Container<T> { [GenerateStructureSchema("x")] public record Model(int Value); }
+""");
+DiagnosticCase("private な入れ子", "SVGEN001", """
+public class Container { [GenerateStructureSchema("x")] private record Model(int Value); }
+""");
+DiagnosticCase("ファイル内だけの型", "SVGEN001", """
+[GenerateStructureSchema("x")] file record Model(int Value);
+""");
+DiagnosticCase("辞書と集合の二つの意味を持つ型", "SVGEN002", """
+using System.Collections.Generic;
+public interface Mixed : IReadOnlyDictionary<string, int>, IReadOnlySet<int> { }
+[GenerateStructureSchema("x")] public record Model(Mixed Values);
 """);
 DiagnosticCase("生成する型名の衝突", "SVGEN001", """
 [GenerateStructureSchema("x")] public record Model(int Value);

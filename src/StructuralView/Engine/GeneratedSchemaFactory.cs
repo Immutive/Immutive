@@ -16,10 +16,15 @@ internal static class GeneratedSchemaFactory
     internal static GeneratedSchema<IReadOnlyList<TSource>?> AsKeyedSequence<TSource, TKey>(
         this FieldSchema<TSource> schema, Func<TSource, TKey> key,
         IEqualityComparer<TKey>? comparer, string? policyId) where TKey : notnull
+        => schema.AsKeyedCollection<IReadOnlyList<TSource>?, TSource, TKey>(key, comparer, policyId);
+
+    internal static GeneratedSchema<TCollection> AsKeyedCollection<TCollection, TSource, TKey>(
+        this FieldSchema<TSource> schema, Func<TSource, TKey> key, IEqualityComparer<TKey>? comparer, string? policyId)
+        where TCollection : IReadOnlyCollection<TSource>? where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(key);
         _ = InspectionIdentity.CreateTyped(comparer, policyId);
-        return KeyedCore<IReadOnlyList<TSource>?, TSource, TKey>(
+        return KeyedCore<TCollection, TSource, TKey>(
             x => x!, () => schema.Definition, key, comparer ?? EqualityComparer<TKey>.Default, policyId, schema.KeyLabel(key));
     }
 

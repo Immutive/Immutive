@@ -65,7 +65,8 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 ### 選択方法と対応範囲
 
 - 商品の販売価格をすべて選ぶには `fields.Products.All().Price`、出荷対象のうち商品 A だけを選ぶには `fields.Codes.ByKey("A")` を使います。値や表示文字列で絞るには `Where` や `WhereDisplayValue` を使います。辞書と集合には位置で指定する `ByIndex` はありません。
-- 生成器は `Dictionary<TKey, TValue>` と `HashSet<T>` の宣言に対応します。辞書のキーは null 非許容の単一値、値は単一値または null 非許容のオブジェクトです。集合の要素には単一値を使います。オブジェクトの集合、リストやタプルを直接値に持つ辞書、再帰する辞書などは `SVGEN002` で知らせます。
+- 生成器は `IReadOnlyDictionary<TKey, TValue>`、`IReadOnlySet<T>` と、それらを実装する `Dictionary<TKey, TValue>` や `HashSet<T>` などに対応します。辞書のキーは null 非許容の単一値、値は単一値または null 非許容のオブジェクトです。集合の要素には単一値を使います。オブジェクトの集合、リストやタプルを直接値に持つ辞書、再帰する辞書などは `SVGEN002` で知らせます。
+- 実行時には入力からキーの比較器を取得します。比較器を特定できない独自実装や、対応しない並べ替え規則を使うと `NotSupportedException` になります。たとえば `SortedDictionary<string, decimal>` では `StringComparer.Ordinal` または `StringComparer.OrdinalIgnoreCase` を指定します。
 - 手書きでは、定価表に `DictionaryValues`、商品の定義を渡す台帳に `Dictionary`、出荷対象に `SetValues` を使います。Reflection を使う場合は `StructureSchema.From<Stock>("stock")` から `GetRepeat<Product>("Products")` などで取得できます。
 - `All()` と、文字列・`Guid`・8〜64 ビットの整数のキーを指定した `ByKey` は保存・復元できます。列挙型や null のキー、条件関数を含む選択の保存は `NotSupportedException` になります。辞書や集合の比較器は入力から取得するので、選択の JSON には含まれません。
 

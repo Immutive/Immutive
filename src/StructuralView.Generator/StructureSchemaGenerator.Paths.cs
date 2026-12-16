@@ -11,7 +11,7 @@ public sealed partial class StructureSchemaGenerator
 
     private enum PathRole { Root, Group, Sequence, Dictionary, Element }
 
-    private static void EmitPaths(StringBuilder b, string id, Node root, IReadOnlyList<Node> nodes)
+    private static void EmitPaths(StringBuilder b, string id, Node root, IReadOnlyList<Node> nodes, string companion)
     {
         var model = TypeName(root.Type);
         // A real member hides the extension. Keep the two entry points together in that case.
@@ -59,7 +59,7 @@ public sealed partial class StructureSchemaGenerator
                 if (member.Symbol.Name != field) continue;
                 var ns = root.Type.ContainingNamespace;
                 var prefix = ns.IsGlobalNamespace ? "" : ns.ToDisplayString() + ".";
-                field = $"global::{prefix}@{root.Type.Name}Structure.{field}";
+                field = $"global::{prefix}@{companion}.{field}";
             }
             storage[node.Index] = field;
         }
