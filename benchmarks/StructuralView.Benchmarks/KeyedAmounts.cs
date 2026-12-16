@@ -48,7 +48,8 @@ internal static class KeyedAmounts
                 schema.Compare(before, after).Changes.Count(c => c.Kind == StructureChangeKind.Reordered)
                     != (pattern == "reverse" ? 1 : 0))
                 throw new InvalidOperationException($"{pattern} の変更した金額または順序が不正です。");
-            Measurements.Measure(pattern, size, () => Read().Count);
+            // 逆順の 4,096 件でも一標本が 1〜2 回だけの実行にならないようにする。
+            Measurements.Measure(pattern, size, () => Read().Count, targetMicroseconds: 20_000);
         }
     }
 }

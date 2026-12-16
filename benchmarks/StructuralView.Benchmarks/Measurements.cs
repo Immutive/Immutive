@@ -43,9 +43,9 @@ internal sealed class Measurements(bool verify)
         return n;
     }
 
-    internal static void Measure(string name, int count, Func<int> operation)
+    internal static void Measure(string name, int count, Func<int> operation, int targetMicroseconds = 2_000)
     {
-        int iterations = Warmup(operation);
+        int iterations = Warmup(operation, targetMicroseconds);
         var results = new Sample[Rounds];
         for (int i = 0; i < Rounds; i++) results[i] = Run(operation, iterations);
         var time = results.Select(x => x.Microseconds).Order().ElementAt(Rounds / 2);
