@@ -190,10 +190,14 @@ public sealed partial record StructureStyle
         if (path.IsRoot) throw new ArgumentException("Expected a named collection.", nameof(repeat));
         item.ValidateElement(typeof(TElement), repeat.Validate(repeat.Context).Repetition!.KeyType);
         var target = new E.ElementPlacement(typeof(T), path);
+        var display = item.SetPresentation(Presentation.ElementPaths ??
+            ImmutableDictionary<E.ElementPlacement, E.PresentationOverride>.Empty, target);
+        var placement = item.SetProjection(ProjectionRules.ElementPaths ??
+            ImmutableDictionary<E.ElementPlacement, E.ProjectionOverride>.Empty, target);
         return this with
         {
-            Presentation = Presentation with { ElementPaths = item.SetPresentation(Presentation.ElementPaths, target) },
-            ProjectionRules = ProjectionRules with { ElementPaths = item.SetProjection(ProjectionRules.ElementPaths, target) }
+            Presentation = Presentation with { ElementPaths = display.IsEmpty ? null : display },
+            ProjectionRules = ProjectionRules with { ElementPaths = placement.IsEmpty ? null : placement }
         };
     }
 

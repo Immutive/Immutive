@@ -59,8 +59,7 @@ internal sealed record PresentationRules(
     string? NumberFormat = null,
     ProjectionSide? Side = null)
 {
-    internal ImmutableDictionary<ElementPlacement, PresentationOverride> ElementPaths { get; init; } =
-        ImmutableDictionary<ElementPlacement, PresentationOverride>.Empty;
+    internal ImmutableDictionary<ElementPlacement, PresentationOverride>? ElementPaths { get; init; }
 
     internal static readonly PresentationRules Empty = new(
         ImmutableDictionary<Type, PresentationOverride>.Empty,
@@ -97,7 +96,7 @@ internal sealed record PresentationRules(
             if (scoped is not null && scoped.TryGetValue((collectionOwner, collection.OriginalName), out var item))
                 rule = item.Apply(rule);
         }
-        if (ElementPlacement.TryGet(ElementPaths, origin, out var element))
+        if (ElementPaths is not null && ElementPlacement.TryGet(ElementPaths, origin, out var element))
         {
             var local = element.ForSide(Side);
             rule = (key ? local.ForKey() : local).Apply(rule);

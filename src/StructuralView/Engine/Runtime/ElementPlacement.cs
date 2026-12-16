@@ -9,7 +9,7 @@ internal readonly record struct ElementPlacement(Type Root, StructurePath Collec
     internal static bool TryGet<TRule>(ImmutableDictionary<ElementPlacement, TRule> rules,
         ProjectionOrigin origin, [MaybeNullWhen(false)] out TRule result)
     {
-        if (!rules.IsEmpty && origin.Node.Segment is PathSegment.Key or PathSegment.Index &&
+        if (origin.Node.Segment is PathSegment.Key or PathSegment.Index &&
             origin.Path.Parent is { IsRoot: false } parent)
         {
             var first = parent;

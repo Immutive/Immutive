@@ -49,7 +49,7 @@ public sealed partial record StructureStyle
     {
         bool usePlacement = UseDefaults && UseDefaultPlacement;
         if (usePlacement && ProjectionRules.Types.IsEmpty && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty &&
-            ProjectionRules.ElementPaths.IsEmpty && HiddenPaths.Count == 0)
+            ProjectionRules.ElementPaths is null && HiddenPaths.Count == 0)
             return null;
         var paths = ProjectionRules.Paths;
         foreach (var path in HiddenPaths)
@@ -65,7 +65,7 @@ public sealed partial record StructureStyle
         E.ProjectionRules? columnRules = null)
     {
         bool configured = !Presentation.Types.IsEmpty || !Presentation.Members.IsEmpty || !Presentation.Paths.IsEmpty ||
-            !Presentation.ElementPaths.IsEmpty;
+            Presentation.ElementPaths is not null;
         defaults ??= E.PresentationConfiguration.Empty;
         var presentation = !configured && UseDefaults && NumberFormat is null ? defaults :
             new E.PresentationConfiguration(Presentation with
