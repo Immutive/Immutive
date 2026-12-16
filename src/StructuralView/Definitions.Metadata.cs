@@ -109,7 +109,7 @@ public sealed class StructureFieldInfo
     }
 }
 
-public sealed partial class StructureField<T, TValue>
+public partial class StructureField<T, TValue>
 {
     /// <summary>入力を読まずに項目の型、基本型、表示名、意味の識別子を取得します。</summary>
     public StructureFieldInfo Info => Context.Describe(Path);

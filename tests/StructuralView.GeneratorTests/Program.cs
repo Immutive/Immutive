@@ -691,6 +691,8 @@ public static class Probe
 }
 """));
 
+Run("別アセンブリで一覧と条件の対応、グループ、再帰、誤用を検査", () => ConditionContracts.Verify(references, options));
+
 Run("キーの型違い、照合方法の取り違え、一覧の範囲指定漏れをコンパイル時に検出", () =>
 {
     var (compilation, generated) = Generate("""
@@ -917,10 +919,10 @@ public static class Probe
 {
     public static void Run()
     {
-        ShipmentStructure.Repeat1 parcels = Shipment.StructureFields.Parcels;
-        ShipmentStructure.Map1<string> byCode = Shipment.StructureFields.ByCode;
-        ShipmentStructure.Element1 first = parcels.ByIndex(0);
-        ShipmentStructure.Element1 named = byCode.ByKey("A");
+        var parcels = Shipment.StructureFields.Parcels;
+        var byCode = Shipment.StructureFields.ByCode;
+        var first = parcels.ByIndex(0);
+        var named = byCode.ByKey("A");
         var input = new Shipment([new(1, new([new(7, 2)]))], new() { ["A"] = new(3, new([new(7, 4)])) });
         var schema = Shipment.StructureSchema.Transform(parcels, child => child.Without(parcels.Weight));
         var selected = schema.Select(first.Manifest.Items.ByKey(7).Count, named.Manifest.Items.All().Count,

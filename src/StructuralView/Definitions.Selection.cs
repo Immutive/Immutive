@@ -15,7 +15,7 @@ public abstract class StructureSelection<T>
 }
 
 /// <summary>定義した単一値の型付きハンドルです。</summary>
-public sealed partial class StructureField<T, TValue> : StructureSelection<T>
+public partial class StructureField<T, TValue> : StructureSelection<T>
 {
     internal DefinitionContext Context { get; }
     internal DefinitionPath Path { get; }
@@ -23,6 +23,14 @@ public sealed partial class StructureField<T, TValue> : StructureSelection<T>
     {
         Context = context;
         Path = path;
+    }
+
+    /// <summary>生成した条件に同じ宣言と経路を持たせます。入力値は読みません。</summary>
+    protected StructureField(StructureField<T, TValue> field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        Context = field.Context;
+        Path = field.Path;
     }
 
     /// <summary>この配置における安定した項目 ID です。</summary>

@@ -89,15 +89,16 @@ public sealed partial class StructureSchemaGenerator
     {
         var member = node.Members[index];
         var nested = member.Nested!;
+        var scope = member.Child is null ? null : "TScope";
         for (int depth = 0; depth < nested.Count - 1; depth++)
         {
             var name = SequencePath(node, index, depth, null);
             var raw = $"{Api}StructureRepeat<{model}, {TypeName(nested[depth])}>";
-            var next = depth < nested.Count - 2 ? SequencePath(node, index, depth + 1, null)
-                : member.Child is null ? $"Values<{TypeName(nested[depth + 1])}>" : PathName(member.Child, PathRole.Sequence);
+            var next = depth < nested.Count - 2 ? SequencePath(node, index, depth + 1, scope)
+                : member.Child is null ? $"Values<{TypeName(nested[depth + 1])}>" : $"{PathName(member.Child, PathRole.Sequence)}<{scope}>";
             var items = $"{storage}.B{index}_{depth}";
             b.AppendLine("    /// <summary>この段の範囲を決めてから、次の一覧の要素を選びます。</summary>")
-                .AppendLine($"    public readonly struct {name} {{");
+                .AppendLine($"    public readonly struct {SequencePath(node, index, depth, scope)} {{");
             AppendSource(b, node, name, raw, "Source");
             b.AppendLine("        /// <summary>この段にある全要素を対象にします。</summary>")
                 .AppendLine($"        public {next} All() => new(Source.All().Repeat({items}));")

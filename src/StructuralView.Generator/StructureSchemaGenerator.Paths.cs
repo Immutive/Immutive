@@ -179,6 +179,8 @@ public sealed partial class StructureSchemaGenerator
                 if (node.Members[j].Nested is not null)
                     EmitSequences(b, model, node, j, storage[node.Index] + ".Value" + (recursive ? ".Ready" : ""));
 
+        EmitConditions(b, root, nodes, repeats.Concat(maps).Concat(grids).Distinct().ToArray(),
+            (type, name, body) => Property(type, name, body));
         Path(root, PathRole.Root, null);
         foreach (var node in nodes)
         {
@@ -189,13 +191,27 @@ public sealed partial class StructureSchemaGenerator
                 AddedField(node, value, PathRole.Group);
             }
             if (!repeats.Contains(node) && !maps.Contains(node) && !grids.Contains(node)) continue;
+            // 同じ定義、同じ配置の条件項目を呼び出しごとに作り直さない。
+            // 未使用の配置には、入力や条件用のオブジェクトを確保しない。
+            if (node != root && node.Members.Any(m => m.Kind == Kind.Scalar))
+            {
+                b.AppendLine($"    private static class Conditions{node.Index}<TScope> {{");
+                for (int j = 0; j < node.Members.Count; j++)
+                {
+                    var member = node.Members[j];
+                    if (member.Kind != Kind.Scalar) continue;
+                    var type = Condition(false, value, TypeName(member.Type), "TScope");
+                    b.AppendLine($"        internal static readonly {type} M{j} = new({Field(node, j)});");
+                }
+                b.AppendLine("    }");
+            }
             Path(node, PathRole.Element, $"{Api}StructureElementSelection<{model}, {value}>");
             AddedField(node, value, PathRole.Element);
             if (repeats.Contains(node)) Repeat(node, value, PathRole.Sequence);
             if (grids.Contains(node))
             {
                 Repeat(node, value, PathRole.Cells);
-                b.AppendLine($"    private static Grid<{PathName(node, PathRole.Cells)}> GridOf{node.Index}({Api}StructureGrid<{model}, {value}> grid) => new(grid.Shape, new(grid.Cells));");
+                b.AppendLine($"    private static Grid<{PathName(node, PathRole.Cells)}<TScope>> GridOf{node.Index}<TScope>({Api}StructureGrid<{model}, {value}> grid) => new(grid.Shape, new(grid.Cells));");
             }
             if (maps.Contains(node))
             {
@@ -203,12 +219,12 @@ public sealed partial class StructureSchemaGenerator
                 // 値の型に Key や AllKeys があっても、辞書のキーを指定できるようにする。
                 var map = PathName(node, PathRole.Dictionary);
                 b.AppendLine("    /// <summary>辞書のキーだけをすべて選びます。</summary>")
-                    .AppendLine($"    public static {Api}StructureSelection<{model}> AllKeys<TKey>(this {map}<TKey> map) => map.Source.AllKeys();")
+                    .AppendLine($"    public static {Api}StructureSelection<{model}> AllKeys<TKey, TScope>(this {map}<TKey, TScope> map) => map.Source.AllKeys();")
                     .AppendLine("    /// <summary>指定したキーに対応する辞書のキーを選びます。</summary>")
-                    .AppendLine($"    public static {Api}StructureSelection<{model}> Key<TKey>(this {map}<TKey> map, TKey key) => map.Source.Key(key);");
+                    .AppendLine($"    public static {Api}StructureSelection<{model}> Key<TKey, TScope>(this {map}<TKey, TScope> map, TKey key) => map.Source.Key(key);");
                 // 値に Get プロパティがあっても、項目選択と Get(field) の両方を使えるようにする。
                 b.AppendLine("    /// <summary>選択した要素から指定の値を取得します。</summary>")
-                    .AppendLine($"    public static {Api}StructureSelection<{model}> Get<TValue>(this {PathName(node, PathRole.Element)} element,")
+                    .AppendLine($"    public static {Api}StructureSelection<{model}> Get<TValue, TScope>(this {PathName(node, PathRole.Element)}<TScope> element,")
                     .AppendLine($"        {Api}StructureField<{value}, TValue> field) => element.{AvailableName(node, "Source")}.Get(field);");
             }
         }
@@ -216,7 +232,7 @@ public sealed partial class StructureSchemaGenerator
         void AddedField(Node node, string value, PathRole role)
         {
             b.AppendLine("    /// <summary>この位置に追加した値を選びます。</summary>")
-                .AppendLine($"    public static {Api}StructureSelection<{model}> Get(this {PathName(node, role)} placement,")
+                .AppendLine($"    public static {Api}StructureSelection<{model}> Get<TScope>(this {PathName(node, role)}<TScope> placement,")
                 .AppendLine($"        {Api}StructureAddedField<{value}> field) => placement.{AvailableName(node, "Source")}.Get(field);");
         }
 
@@ -225,10 +241,11 @@ public sealed partial class StructureSchemaGenerator
             // 辞書のキーは値側の StructureSchemaKey と独立し、同じ値型でも配置ごとに異なり得る。
             var repeat = PathName(node, role);
             var keyType = role == PathRole.Dictionary ? AvailableName(node, "TKey") : null;
-            var element = PathName(node, PathRole.Element);
+            var scope = AvailableName(node, "TScope");
+            var element = $"{PathName(node, PathRole.Element)}<{scope}>";
             var raw = $"{Api}StructureRepeat<{model}, {value}>";
             b.AppendLine("    /// <summary>繰り返しと要素の範囲指定です。</summary>")
-                .AppendLine($"    public readonly struct {repeat}{(keyType is null ? "" : $"<{keyType}>")} {{");
+                .AppendLine($"    public readonly struct {repeat}<{(keyType is null ? "" : keyType + ", ")}{scope}> {{");
             AppendSource(b, node, repeat, raw, "Source");
             Method($"{element} All() => new(Source.All())");
             if (role == PathRole.Cells)
@@ -239,17 +256,24 @@ public sealed partial class StructureSchemaGenerator
             else if (keyType is not null) Method($"{element} ByKey({keyType} key) => new(Source.ByKey(key))");
             else if (node.Key is {} key) Method($"{element} ByKey({TypeName(MemberType(key))} key) => new(Source.ByKey(key))");
             else Method($"{element} ByIndex(int index) => new(Source.ByIndex(index))");
-            var field = $"{Api}StructureField<{value}, TValue> field";
-            Method($"{element} Where<TValue>({field}, global::System.Func<TValue, bool> test) => new(Source.Where(field, test))");
-            Method($"{element} WhereDisplayValue<TValue>({field}, {Api}StructureStyle style, global::System.Func<string, bool> test) => new(Source.WhereDisplayValue(field, style, test))");
+            var field = Condition(node == root, value, "TValue", scope);
+            var handle = node == root ? "field.Field" : "field";
+            Method($"{element} Where<TValue>({field} field, global::System.Func<TValue, bool> test) => new(Source.Where({handle}, test))");
+            Method($"{element} WhereDisplayValue<TValue>({field} field, {Api}StructureStyle style, global::System.Func<string, bool> test) => new(Source.WhereDisplayValue({handle}, style, test))");
             for (int j = 0; j < node.Members.Count; j++)
             {
                 var member = node.Members[j];
-                // 自己参照の未選択の項目をルートの選択として渡させない。
-                if ((member.Kind != Kind.Scalar && member.ValueElement is null) || node == root ||
-                    role == PathRole.Cells && member.Symbol.Name is "ByCoordinate" or "AllKeys" ||
+                if (role == PathRole.Cells && member.Symbol.Name is "ByCoordinate" or "AllKeys" ||
                     member.Symbol.Name is "ByIndex" or "All" or "ByKey" or "Where" or "WhereDisplayValue" or "Source" or "get_Source") continue;
-                Property(Handle(member, value), PropertyName(node, member), Field(node, j));
+                var target = PropertyName(node, member);
+                if (member.Kind == Kind.Scalar)
+                    Property(Condition(node == root, value, TypeName(member.Type), scope), target, node == root
+                        ? $"new({Field(node, j)})" : $"{owner}.Conditions{node.Index}<{scope}>.M{j}");
+                else if (member.Kind == Kind.Group)
+                    Property(ConditionGroup(member.Child!, node == root, value, scope), target,
+                        $"new(Source.Element, [{Literal(member.Id)}])");
+                else if (member.ValueElement is not null && node != root)
+                    Property(Handle(member, value), target, Field(node, j));
             }
             b.AppendLine("    }");
         }
@@ -271,7 +295,7 @@ public sealed partial class StructureSchemaGenerator
         void Transform(Node node, PathRole role)
         {
             var source = role == PathRole.Group ? AvailableName(node, "Source") : "Source";
-            var generic = role == PathRole.Dictionary ? "<TKey>" : "";
+            var generic = role == PathRole.Dictionary ? "<TKey, TScope>" : "<TScope>";
             var parent = $"{Api}StructureSchema<{model}>";
             var child = $"{Api}StructureSchema<{TypeName(node.Type)}>";
             b.AppendLine("    /// <summary>指定した位置だけで子のスキーマを変換します。</summary>")
@@ -286,13 +310,14 @@ public sealed partial class StructureSchemaGenerator
             var name = PathName(node, role);
             var source = AvailableName(node, "Source");
             b.AppendLine("    /// <summary>この位置で選べる項目です。</summary>")
-                .AppendLine($"    public readonly struct {name} {{");
+                .AppendLine($"    public readonly struct {name}{(handle is null ? "" : $"<{AvailableName(node, "TScope")}>")} {{");
             if (handle is not null) AppendSource(b, node, name, handle, source);
             for (int j = 0; j < node.Members.Count; j++)
             {
                 var member = node.Members[j];
                 var read = Field(node, j);
                 var target = PropertyName(node, member);
+                var scope = Scope(node, role, j);
                 if (member.Kind == Kind.Scalar)
                 {
                     if (handle is null) Property(Handle(member, model), target, read);
@@ -301,7 +326,7 @@ public sealed partial class StructureSchemaGenerator
                 else if (member.Nested is not null)
                 {
                     var next = handle is null ? read : $"{source}.Repeat({read})";
-                    Property(SequencePath(node, j, 0, null), target, $"new({next})");
+                    Property(SequencePath(node, j, 0, member.Child is null ? null : scope), target, $"new({next})");
                 }
                 else if (member.FlagElement is { } flags)
                 {
@@ -322,9 +347,10 @@ public sealed partial class StructureSchemaGenerator
                 else if (member.Kind is Kind.Grid or Kind.GridValues)
                 {
                     var cells = member.Child is null ? $"CellValues<{TypeName(member.ValueElement!)}>" :
-                        PathName(member.Child, PathRole.Cells);
+                        $"{PathName(member.Child, PathRole.Cells)}<{scope}>";
                     var grid = handle is null ? read : $"{read}.In({source})";
-                    Property($"Grid<{cells}>", target, $"{owner}.GridOf{member.Child?.Index}({grid})");
+                    var method = member.Child is null ? "GridOf" : $"GridOf{member.Child.Index}<{scope}>";
+                    Property($"Grid<{cells}>", target, $"{owner}.{method}({grid})");
                 }
                 else
                 {
@@ -336,8 +362,8 @@ public sealed partial class StructureSchemaGenerator
                         Kind.Values => $"Values<{TypeName(member.ValueElement!)}>",
                         Kind.KeyedSequence => $"KeyedSequence<{TypeName(member.KeyType!)}, {TypeName(member.ValueElement!)}>",
                         Kind.DictionaryValues or Kind.SetValues or Kind.Flags => $"KeyedValues<{TypeName(member.KeyType!)}, {TypeName(member.ValueElement!)}>",
-                        Kind.Dictionary => $"{PathName(member.Child!, PathRole.Dictionary)}<{TypeName(member.KeyType!)}>",
-                        _ => PathName(member.Child!, group ? PathRole.Group : PathRole.Sequence)
+                        Kind.Dictionary => $"{PathName(member.Child!, PathRole.Dictionary)}<{TypeName(member.KeyType!)}, {scope}>",
+                        _ => $"{PathName(member.Child!, group ? PathRole.Group : PathRole.Sequence)}<{scope}>"
                     };
                     Property(path, target, $"new({next})");
                 }

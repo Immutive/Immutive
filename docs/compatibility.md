@@ -36,7 +36,7 @@ NuGet パッケージ ID と公開 API の名前空間は引き続き `Immutive.
 
 ### breaking-change — 生成される補助型の改名
 
-一覧を扱う補助型の名前が `Rows1` から `Repeat1`、要素を選んだ後の補助型が `Row1` から `Element1` に変わりました。末尾の番号はモデルの構成で変わります。以前の型名をコードに書いている場合は、[注文の例](../eng/compat/Program.cs) のように型推論を使えます。
+一覧を扱う補助型の名前が `Rows1` から `Repeat1<TScope>`、要素を選んだ後の補助型が `Row1` から `Element1<TScope>` に変わりました。グループや辞書にも配置を区別する型引数が加わります。末尾の番号はモデルの構成で変わります。以前の型名をコードに書いている場合は、[注文の例](../eng/compat/Program.cs) のように型推論を使えます。
 
 | 更新前 | 更新後 |
 |---|---|
@@ -66,6 +66,10 @@ Reflection で明示的に読み取ります。公開項目を読み取れない
 名前付きタプル `(int A, int B) Pair` の `Pair.B` は `Pair.Item2` に書き換えます。
 自動 ID で別名の方を保存していた場合は、元の選択を残したまま実フィールドで選び直して保存します。
 同じ項目を二度数えていた比較結果や集計も確認してください。[対応するタプルの範囲](generated-shapes.md#継承した項目とタプル)
+
+### breaking-change — 繰り返しに対する条件を型で区別する
+
+[明細を商品コードで絞る例](selection.md#明細の商品のコードで絞る)のように、生成した一覧の `Where` と `WhereDisplayValue` には同じ一覧で選んだ項目を渡してください。`lines.Where(lines.Price, value => value > 10).Price` はそのまま使えます。条件の項目を `StructureField<Line, int> price` と明記して共有していた場合は、`lines.Source.Where(price, value => value > 10).Get(price)` と書き換えます。条件の付かない選択の保存形式は変わりません。
 
 ### そのほかの確認点
 
