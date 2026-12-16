@@ -15,7 +15,7 @@ from verify_docs import verify_docs
 from verify_matrix import TARGETS, check_targets, launch
 from verify_sdk10 import verify_sdk10
 from verify_distribution import verify_distribution
-from check_repository import check_repository
+from check_repository import check_project_list, check_repository
 
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTION = ROOT / "StructuralView.slnx"
@@ -177,9 +177,7 @@ def main():
                 raise RuntimeError(f"{document} のコードと注文例が一致しません。")
     if (ROOT / EXAMPLE / "order.md").read_text(encoding="utf-8") not in (ROOT / "README.md").read_text(encoding="utf-8"):
         raise RuntimeError("README の変更表が注文例と一致しません。")
-    if set(PROJECTS) != {p for d in ("src", "tests", "examples", "benchmarks")
-                         for p in (ROOT / d).glob("*/*.csproj")}:
-        raise RuntimeError("プロジェクト一覧とソリューションが一致しません。")
+    check_project_list(ROOT, PROJECTS)
     run("dotnet", "build", "src/StructuralView" if args.aot else SOLUTION,
         "-c", "Release", "-warnaserror", "-m:2")
     if args.aot:

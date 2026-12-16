@@ -3,11 +3,28 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from check_repository import check_project, parse_version
+from check_repository import check_project, check_project_list, parse_version
 from check_rebuild import compare
 
 
 class QualityGuardTests(unittest.TestCase):
+    def test_only_competitors_is_built_separately(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            normal = root / "benchmarks/Regression/Regression.csproj"
+            manual = root / "benchmarks/Competitors/Competitors.csproj"
+            normal.parent.mkdir(parents=True)
+            normal.touch()
+            with self.assertRaisesRegex(ValueError, "Competitors"):
+                check_project_list(root, [normal])
+            manual.parent.mkdir()
+            manual.touch()
+            check_project_list(root, [normal])
+            with self.assertRaisesRegex(ValueError, "Competitors"):
+                check_project_list(root, [normal, manual])
+            with self.assertRaisesRegex(ValueError, "Regression"):
+                check_project_list(root, [])
+
     def test_release_version(self):
         for text in ("0.2.0", "1.23.4", "0.3.0-alpha.1"):
             self.assertEqual(tuple(map(int, text.split("-")[0].split("."))), parse_version(text))

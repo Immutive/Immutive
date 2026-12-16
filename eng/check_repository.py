@@ -32,6 +32,18 @@ def check_project(file, *, product=False):
     return project
 
 
+def check_project_list(root, projects):
+    found = {p for d in ("src", "tests", "examples", "benchmarks")
+             for p in (root / d).glob("*/*.csproj")}
+    # 競合製品の依存は手動計測時にだけ復元する。通常の性能検査はソリューションに含める。
+    manual = root / "benchmarks/Competitors/Competitors.csproj"
+    if manual not in found or manual in projects:
+        raise ValueError(f"手動測定用のプロジェクトをソリューション外に置いてください {manual}")
+    different = (found - {manual}) ^ set(projects)
+    if different:
+        raise ValueError(f"プロジェクト一覧とソリューションが一致しません {sorted(different)}")
+
+
 def check_repository(root=ROOT):
     props = check_project(root / "Directory.Build.props")
     if props.findtext("PropertyGroup/TreatWarningsAsErrors") != "true":
