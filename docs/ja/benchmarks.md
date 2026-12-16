@@ -230,11 +230,11 @@
 
 source構築込みの測定。移管のみの割当はN32/N4096でArray 40 B、HashSet 104 B、Dictionary 128 B。source構築時間は残る。
 
-| Type | Copy (µs) | Move (µs) | Copy (B/op) | Move (B/op) |
+| Type | Copy (µs) | Move (µs) | Copy (allocated) | Move (allocated) |
 |---|---:|---:|---:|---:|
-| Array | 1.464 | 0.725 | 32856 | 16448 |
-| HashSet | 25.657 | 24.912 | 155832 | 78000 |
-| Dictionary | 64.034 | 22.043 | 194800 | 97480 |
+| Array | 2.799 | 1.481 | 32.09 KB | 16.06 KB |
+| HashSet | 27.640 | 20.302 | 152.18 KB | 76.17 KB |
+| Dictionary | 63.051 | 24.959 | 190.23 KB | 95.20 KB |
 
 ## 保持メモリ
 
@@ -269,12 +269,12 @@ source構築込みの測定。移管のみの割当はN32/N4096でArray 40 B、H
 
 | 実装・操作 | µs | Error (µs) | B/op | 時間比 | 割当比 |
 |---|---:|---:|---:|---:|---:|
-| ValueHashDictionary MoveToImmutable | 11.684 | 5.839 | 97562 | 1.00 | 1.00 |
-| Badeend Build | 16.074 | 6.462 | 97336 | 1.38 | 1.00 |
-| ValueHashDictionary Build | 24.028 | 8.322 | 194837 | 1.00 | 1.00 |
-| Badeend ToValueDictionary | 27.610 | 1.867 | 194672 | 1.15 | 1.00 |
+| ValueHashDictionary MoveToImmutable | 15.975 | 1.552 | 97562 | 1.00 | 1.00 |
+| Badeend Build | 22.333 | 4.673 | 97336 | 1.40 | 1.00 |
+| ValueHashDictionary Build | 32.080 | 7.800 | 194837 | 1.00 | 1.00 |
+| Badeend ToValueDictionary | 38.091 | 2.644 | 194672 | 1.19 | 1.00 |
 
-永続ValueDictionaryのBuildは1.711 µs、MoveToImmutableは1.676 µs、両方3320 B/op。平均値の順位は測定誤差を考慮する必要がある。MoveToImmutableはBuilderを空にする一方、Badeend Buildは編集を終了する。 [測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49780860243/job/153363628038)
+永続ValueDictionaryのBuildは2.533 µs、MoveToImmutableは2.403 µs、両方3320 B/op。平均値の順位は測定誤差を考慮する必要がある。MoveToImmutableはBuilderを空にする一方、Badeend Buildは編集を終了する。 [測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120894)
 
 ## OrderedとSortedの等価比較
 
@@ -282,12 +282,21 @@ source構築込みの測定。移管のみの割当はN32/N4096でArray 40 B、H
 
 | 型 | Shared 平均 ± Error (µs) | Native 平均 ± Error (µs) | Shared / Native 割当 |
 |---|---:|---:|---:|
-| Ordered dictionary | 10.682 ± 0.9402 | 4.874 ± 0.2814 | 0 / 0 B |
-| Sorted array dictionary | 126.10 ± 69.916 | 13.08 ± 1.378 | 0 / 0 B |
-| Sorted set | 144.57 ± 92.215 | 64.20 ± 4.755 | 64 / 0 B |
-| Sorted tree dictionary | 298.86 ± 115.63 | 49.15 ± 16.82 | 56 / 0 B |
+| Ordered dictionary | 10.748 ± 2.301 | 4.711 ± 1.632 | 0 / 0 B |
+| Sorted array dictionary | 113.60 ± 30.85 | 13.06 ± 16.35 | 0 / 0 B |
+| Sorted set | 128.03 ± 187.261 | 63.54 ± 5.448 | 64 / 0 B |
+| Sorted tree dictionary | 292.44 ± 52.27 | 47.88 ± 14.14 | 56 / 0 B |
 
-ErrorはBenchmarkDotNetの報告する区間の半幅であり、標準偏差ではありません。Sortedの共通経路の区間は広く、アルゴリズム改善を支持する測定結果ですが正確な高速化率を保証しません。[測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49794972038/job/153412195266)。過去のOrdered同一run比較は20.244対9.810 µs、両方割当0 Bでした（[ログ](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989)）。
+ErrorはBenchmarkDotNetの報告する区間の半幅であり、標準偏差ではありません。Sortedの共通経路の区間は広く、アルゴリズム改善を支持する測定結果ですが正確な高速化率を保証しません。[測定ログ](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120613)。過去のOrdered同一run比較は20.244対9.810 µs、両方割当0 Bでした（[ログ](https://github.com/Immutive/ValueCollections/actions/runs/49792986740/job/153405222989)）。
+
+## Frozen等価比較・最新測定
+
+| Type | Shared (µs) | Native (µs) | Shared / Native time | Shared / Native allocation |
+|---|---:|---:|---:|---:|
+| FrozenSet | 11.820 | 8.545 | 1.38 | 32 / 0 B |
+| FrozenDictionary | 25.61 | 21.06 | 1.22 | 40 / 0 B |
+
+[Set](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120667) · [Dictionary](https://github.com/Immutive/ValueCollections/actions/runs/49803664070/job/153442120894)
 
 ## 再現と出典
 
