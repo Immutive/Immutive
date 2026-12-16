@@ -200,9 +200,10 @@ public sealed partial class StructureSchema<T>
         RequireComplete();
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(comparer);
-        context.RequireLocalContract(field.Validate(context), anonymousComparer: comparisonId is null);
+        var declaration = field.Validate(context);
+        context.RequireLocalContract(declaration, anonymousComparer: comparisonId is null);
         var changed = new DefinitionContext(context.Family, source: context);
-        changed.SetComparer(field.Path, comparer, comparisonId);
+        changed.SetComparer(field.Path, comparer, comparisonId, declaration.Member?.DeclaredContract);
         return WithCatalog(Catalog, changed);
     }
 

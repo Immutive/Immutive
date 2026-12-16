@@ -205,7 +205,7 @@ public sealed partial class StructureSchema<T>
     public StructureDefinitionSnapshot ExportStructure(Func<Type, string> typeId)
     {
         ArgumentNullException.ThrowIfNull(typeId);
-        var contracts = context.Contracts().ToArray();
+        var contracts = Catalog.IncludeDeclarations(context.Contracts());
         var structural = contracts.Where(item => item.Contract.UnitId is not null || item.Contract.CalculationId is not null)
             .Select(item => new E.CatalogStructure.Contract(item.Reference, item.Contract.UnitId, item.Contract.CalculationId)).ToArray();
         var semantics = contracts.Where(item => item.Contract.ComparisonId is not null || item.Contract.MeaningId is not null)

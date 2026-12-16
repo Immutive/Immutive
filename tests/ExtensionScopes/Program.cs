@@ -22,6 +22,8 @@ catch (NotSupportedException) { }
 Boundaries.Check();
 Metadata.Check();
 Reopen.Check();
+RecursiveContracts.Check();
+StockTree.RecursiveMap.Check();
 ScopeRegressions.Check();
 BulkPricing.Check();
 BulkViews.Check();

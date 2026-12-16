@@ -223,9 +223,10 @@ internal sealed class FieldSchema<TSource>
 
         internal void ConfiguredScalar<TValue>(MemberId memberId, Func<TSource, TValue> getter,
             Func<CultureInfo, string?>? label, IEqualityComparer<TValue>? comparer,
-            Func<TValue, CultureInfo, string?>? format, string? policyId, int? order,
+            Func<TValue, CultureInfo, string?>? format, StructureFieldContract? contract, int? order,
             Func<TValue, CultureInfo, string?>? valueLabel)
-            => Add(memberId, getter, GeneratedSchema<TValue>.ConfiguredScalar(comparer, format, policyId, valueLabel), label, order);
+            => Add(memberId, getter, GeneratedSchema<TValue>.ConfiguredScalar(comparer, format, contract?.ComparisonId, valueLabel),
+                label, order, contract);
 
         /// <summary>子の定義を配置します。</summary>
         public void Group<TGroup>(MemberId memberId, Func<TSource, TGroup> getter, FieldSchema<TGroup> schema,
@@ -309,11 +310,11 @@ internal sealed class FieldSchema<TSource>
         }
 
         internal void Add<TValue>(MemberId memberId, Func<TSource, TValue> getter, GeneratedSchema<TValue> schema,
-            Func<CultureInfo, string?>? label, int? order = null)
+            Func<CultureInfo, string?>? label, int? order = null, StructureFieldContract? contract = null)
         {
             ArgumentNullException.ThrowIfNull(memberId);
             fields.Register(memberId.Value, getter, schema, label,
-                projectionDefaults: DisplayDefaults.WithOrder(display, order), display: display);
+                projectionDefaults: DisplayDefaults.WithOrder(display, order), display: display, contract: contract);
         }
     }
 }

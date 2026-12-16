@@ -86,6 +86,19 @@ internal sealed partial class DefinitionSource
     internal ImmutableArray<CatalogStructure.Source> Export(Func<Type, string> typeId)
     {
         var parts = new List<CatalogStructure.Source>();
+        foreach (var (item, under) in Sources())
+        {
+            var schema = item.graph!;
+            if (item.additions is null) parts.Add(schema.Export(under, typeId));
+            else item.ExportAdditions(schema, under, typeId, parts);
+        }
+        return [.. parts.OrderBy(p => p.Id.Value, StringComparer.Ordinal)];
+    }
+
+    internal IEnumerable<SharedCatalogGraph> Graphs() => Sources().Select(s => s.Item.graph!);
+
+    private IEnumerable<(DefinitionSource Item, FieldReference? Under)> Sources()
+    {
         var stack = new Stack<(DefinitionSource, FieldReference?)>();
         stack.Push((this, null));
         while (stack.TryPop(out var part))
@@ -96,14 +109,8 @@ internal sealed partial class DefinitionSource
                 stack.Push((item.extension!, item.parent ?? under));
                 stack.Push((item.original, under));
             }
-            else
-            {
-                var schema = item.graph!;
-                if (item.additions is null) parts.Add(schema.Export(under, typeId));
-                else item.ExportAdditions(schema, under, typeId, parts);
-            }
+            else yield return part;
         }
-        return [.. parts.OrderBy(p => p.Id.Value, StringComparer.Ordinal)];
     }
 
     // Remove synthetic edges from the host graph and store each batch once.

@@ -311,7 +311,7 @@ public sealed partial class StructureBuilder<T>
         Func<TValue, CultureInfo, string?>? format = null, StructureFieldContract? contract = null,
         int? order = null, Func<TValue, CultureInfo, string?>? valueLabel = null)
     {
-        builder.ConfiguredScalar(context.NewMember(id), read, label, comparer, format, contract?.ComparisonId, order, valueLabel);
+        builder.ConfiguredScalar(context.NewMember(id), read, label, comparer, format, contract, order, valueLabel);
         context.Register(id, typeof(TValue));
         context.RegisterScalar(id, comparer, format, contract);
         return new(HandleContext, HandlePath(id));

@@ -40,6 +40,7 @@ internal sealed partial class SharedCatalogGraph
     private readonly Dictionary<string, string> pinned = new(StringComparer.Ordinal);
     internal bool HasObjectRoot => root.Shape.Kind == CatalogKind.Object;
     internal bool IsRecursive => root.ReachesCycle;
+    internal bool HasDeclaredContracts { get; private set; }
 
     internal bool ReachesCycle(FieldReference? parent) => parent is null
         ? IsRecursive
@@ -117,6 +118,7 @@ internal sealed partial class SharedCatalogGraph
                         _ = Utf8.GetByteCount(name);
                         if (!pinned.TryAdd(name, next)) throw Duplicate(name);
                     }
+                    if (member.Identity.DeclaredContract is not null) HasDeclaredContracts = true;
                     var child = Resolve(member.Shape, next);
                     // 再帰する枝でも確定済みの形状だけを使い、子孫をたどり直さない。
                     member.Identity.DisplayDefaults?.ValidateShape(member.Identity.Id, child.Shape);

@@ -10,6 +10,7 @@ internal abstract record DefinitionFieldRule
 {
     internal required DefinitionPath Path { get; init; }
     internal StructureFieldContract? Contract { get; init; }
+    internal bool FromBuilder { get; init; }
     internal E.CatalogVariantDescriptor? Variant { get; init; }
     internal abstract Type ValueType { get; }
     internal abstract bool HasFormat { get; }
@@ -129,17 +130,19 @@ internal sealed partial class DefinitionContext
         fieldRules.Add(RuleKey(path), new DefinitionFieldRule<TValue>
         {
             Path = path,
+            FromBuilder = true,
             Comparer = comparer,
             Format = format,
             Contract = contract
         });
     }
 
-    internal void SetComparer<TValue>(DefinitionPath path, IEqualityComparer<TValue> comparer, string? comparisonId)
+    internal void SetComparer<TValue>(DefinitionPath path, IEqualityComparer<TValue> comparer, string? comparisonId,
+        StructureFieldContract? declared)
     {
         if (comparisonId is not null) ArgumentException.ThrowIfNullOrWhiteSpace(comparisonId);
         var previous = Rule<TValue>(path);
-        var contract = previous.Contract;
+        var contract = previous.Contract ?? declared;
         if (contract is not null || comparisonId is not null)
             contract = (contract ?? new()).WithComparison(comparisonId);
         fieldRules[RuleKey(path)] = previous with { Comparer = comparer, ApplyComparer = true, Contract = contract };
@@ -189,20 +192,28 @@ internal sealed partial class DefinitionContext
     }
 
     internal StructureFieldContract? ContractAt(DefinitionPath path, E.FieldDefinition field)
-        => Addition(field)?.Contract ?? fieldRules.GetValueOrDefault(RuleKey(path))?.Contract;
+        => Addition(field)?.Contract ?? fieldRules.GetValueOrDefault(RuleKey(path))?.Contract
+            ?? field.Member?.DeclaredContract;
 
     internal StructureFieldContract? ContractFor(E.FieldDefinition field)
     {
         if (Addition(field) is { } addition) return addition.Contract;
         foreach (var rule in fieldRules.Values)
             if (rule.Contract is not null && Find(rule.Path).Reference == field.Reference) return rule.Contract;
-        return null;
+        return field.Member?.DeclaredContract;
     }
 
     internal IEnumerable<(E.FieldReference Reference, StructureFieldContract Contract)> Contracts()
     {
         foreach (var rule in fieldRules.Values)
-            if (rule.Contract is { } contract) yield return (Find(rule.Path).Reference, contract);
+        {
+            if (rule.Contract is not { } contract) continue;
+            var field = Find(rule.Path);
+            // An override identical to an inherited contract should not create
+            // a new occurrence in the snapshot just because a deep path was used.
+            if (!rule.FromBuilder && contract == field.Member?.DeclaredContract) continue;
+            yield return (field.Reference, contract);
+        }
         if (additions is not null)
             foreach (var rule in additions.Values)
                 if (rule.Contract is { } contract) yield return (rule.Reference, contract);
