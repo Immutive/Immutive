@@ -57,6 +57,28 @@ public sealed record Categories(
     Dictionary<string, Rate> RatesByName,
     Rate[,] Matrix);
 
+[GenerateStructureSchema("entries")]
+public sealed record Entries(Line[] Lines, NewLine New, (int A, int B) Pair, (int A, int B)[] Pairs, Fees[] Fees);
+public class BaseLine(int id)
+{
+    [StructureSchemaKey] public int Id => id;
+    public virtual int Price => 0;
+}
+public sealed class Line(int id) : BaseLine(id)
+{
+    internal new int Id => 99;
+    public override int Price => base.Id * 100;
+}
+public sealed class NewLine(int id) : BaseLine(0)
+{
+    public new int Id => id;
+}
+[StructureSchemaScalar]
+public sealed class Fees(int id) : BaseLine(id)
+{
+    internal new int Id => 99;
+}
+
 public static class Probe
 {
     public static void Run()
@@ -67,6 +89,31 @@ public static class Probe
         CheckParts();
         CheckChoices();
         CheckScalarKeys();
+        CheckEffectiveMembers();
+    }
+
+    private static void CheckEffectiveMembers()
+    {
+        var before = new Entries([new(1), new(2)], new(3), (1, 2), [(1, 2)], [new(1), new(2)]);
+        var after = before with { Lines = [before.Lines[1], before.Lines[0]], New = new(4), Pair = (1, 3), Pairs = [(1, 3)] };
+        var fields = Entries.StructureFields;
+        var selected = Entries.StructureSchema.Select(fields.Lines.ByKey(2).Price, fields.New.Id,
+            fields.Pair.Item2, fields.Pairs.ByIndex(0).Item2, fields.Fees.ByKey(1));
+        var saved = selected.SaveSelection();
+        foreach (var schema in new[] { Entries.StructureSchema, StructureSchema.From<Entries>("entries") })
+        {
+            var read = schema.Read(before).Values.ToArray();
+            Check(read.Length == 12);
+            var observed = schema.Compare(before, after).Changes.ToDictionary(c => c.Path.ToString());
+            Check(observed.Count == 4 && observed["$.Lines"].Kind == StructureChangeKind.Reordered);
+            Check(observed["$.New.Id"] is { Kind: StructureChangeKind.Modified, Before.Value: 3, After.Value: 4 });
+            foreach (var path in new[] { "$.Pair.Item2", "$.Pairs[0].Item2" })
+                Check(observed[path] is { Kind: StructureChangeKind.Modified, Before.Value: 2, After.Value: 3 });
+            var restored = schema.RestoreSelection(saved);
+            var values = restored.Read(after).Values.OrderBy(value => value.SelectionIndex).Select(value => value.Value).ToArray();
+            Check(values is [200, 4, 3, 3, Fees] && ReferenceEquals(values[4], before.Fees[0]));
+            Check(restored.Compare(before, after).Changes.Count() == 3);
+        }
     }
 
     private static void CheckGrid()

@@ -64,6 +64,18 @@ public sealed record AssemblyPlan(Part Component);
 
 `[StructureSchemaScalar]` で一つの値として扱う料金にも、`[StructureSchemaKey]` で照合用のコードを指定できます。[料金の実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)の `CheckScalarKeys` では、`Basket.StructureFields.Items.ByKey(7)` で料金コード 7 の値全体を選びます。同じ 2 件を入れ替えると、一覧全体では並べ替えが 1 件、コード 7 だけの比較では変更が 0 件です。料金額を変えると、コード 7 の値全体に変更が 1 件生じます。辞書の値や矩形配列の要素として同じ料金を使う場合は、辞書のキーや配列の座標で照合します。
 
+## 継承した項目とタプル
+
+[継承とタプルの実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の `CheckEffectiveMembers` では、
+基底の公開 `Id` を派生型の `internal new Id` が隠しています。キーの取得と値の取得は両方とも基底の公開宣言を使います。
+派生型に同名の公開項目がある場合や、公開プロパティをオーバーライドした場合は派生型の宣言を使います。
+
+モデルの項目と通常の一覧の要素にある 2〜7 個の要素の値タプルは、生成と Reflection のどちらでも `Item1`、`Item2` のような実フィールドで選びます。
+例えば `(int A, int B) Pair` の 2 番目は `Entries.StructureFields.Pair.Item2` です。辞書の値、矩形配列の要素、8 個以上の要素を持つタプルでは、名前を付けたレコードで表現してください。
+
+`Span<T>` など保持できない型を取得対象や照合キーに指定した場合は、`StructureSchemaScalar` を付けても `SVGEN002` が出ます。
+読み取る必要がなければ `StructureSchemaIgnore` を指定して照合キーからも外します。[診断と別アセンブリでの検査](../tests/StructuralView.GeneratorTests/Program.cs)
+
 ## 再帰する枝の扱い
 
 生成した定義は型を繰り返し参照できます。型の定義を一度だけ組み立て、利用時に必要な深さを選びます。グループに加え、キー付きの一覧、辞書の値、矩形配列の要素を経由して同じ型へ戻ることもできます。`GetDescendants(maxDepth: 3)` のように、項目を列挙する深さは明示します。

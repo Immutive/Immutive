@@ -96,7 +96,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         foreach (var node in nodes.Where(n => n.Key is not null))
             b.Append("    private static readonly global::System.Func<").Append(TypeName(node.Type)).Append(", ")
                 .Append(TypeName(MemberType(node.Key!))).Append("> key").Append(node.Index)
-                .Append(" = static value => value.@").Append(node.Key!.Name).AppendLine(";");
+                .Append(" = static value => ").Append(Access(node.Type, node.Key!, "value")).AppendLine(";");
         EmitPaths(b, id, root, nodes, companion);
         return b.AppendLine("}").ToString();
     }
@@ -138,7 +138,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             b.Append("key").Append(node.Index);
         else
         {
-            b.Append("static value => value.@").Append(member.Symbol.Name);
+            b.Append("static value => ").Append(Access(node.Type, member.Symbol, "value"));
             if (member.Kind != Kind.Scalar && member.Type.IsReferenceType) b.Append('!');
         }
         if (member.FlagElement is { } flags)
@@ -150,7 +150,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             b.Append(')');
         }
         if (member.SequenceKey is { } key)
-            b.Append(", static item => item!.@").Append(key.Name);
+            b.Append(", static item => ").Append(Access(member.ValueElement!, key, "item!"));
         if (member.Kind == Kind.Repeat && member.Child!.Key is not null)
             b.Append(", key").Append(member.Child.Index);
         if (member.Child is not null && !member.Self)
@@ -161,6 +161,14 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         if (member.ValueLabel is not null && member.FlagElement is null) b.Append(", valueLabel: ").Append(member.ValueLabel);
         if (member.KeyLabel is not null) b.Append(", keyLabel: ").Append(member.KeyLabel);
         b.AppendLine(");");
+    }
+
+    // メンバー探索で選んだ宣言に束縛する。派生型の非公開メンバーや同名のメソッドによる隠蔽を避ける。
+    private static string Access(ITypeSymbol source, ISymbol member, string receiver)
+    {
+        if (!SymbolEqualityComparer.Default.Equals(source, member.ContainingType))
+            receiver = "((" + TypeName(member.ContainingType) + ")" + receiver + ")";
+        return receiver + ".@" + member.Name;
     }
 
     // 保存時に UTF-8 へ変換できない ID は定義の生成時に知らせる。
@@ -233,6 +241,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
     {
         // 型引数内の null 許容注釈は生成するコレクションの型制約にも現れる。
         private readonly Dictionary<ITypeSymbol, Node> index = new(SymbolEqualityComparer.IncludeNullability);
+        private readonly HashSet<ISymbol> invalidTypes = new(SymbolEqualityComparer.Default);
         private readonly INamedTypeSymbol? dictionary = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyDictionary`2");
         private readonly INamedTypeSymbol? set = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlySet`1");
         private readonly INamedTypeSymbol? list = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1");
@@ -250,6 +259,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                 return null;
             }
             if (type.IsRefLikeType || type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface) ||
+                type is { IsTupleType: true, TupleElements.Length: > 7 } ||
                 type.IsUnboundGenericType || type.TypeArguments.Any(a => a.TypeKind == TypeKind.TypeParameter) || Nodes.Count >= 256)
             {
                 Error(Unsupported, via ?? type, "型 '" + type + "' はこの生成経路では扱えません。明示的なスキーマを使用してください。");
@@ -273,6 +283,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     continue;
                 }
                 var valueType = MemberType(symbol);
+                if (!CanStore(symbol, valueType)) continue;
                 var scalarType = Underlying(valueType);
                 var typeShape = Shape(scalarType);
                 var declared = Shape(symbol) ?? typeShape;
@@ -381,9 +392,18 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             if (keys.Length > 1) Error(InvalidContract, type, "要素キーは型ごとに一つだけ指定できます。");
             if (keys.Length != 1) return null;
             var keyType = MemberType(keys[0]);
+            if (!CanStore(keys[0], keyType)) return null;
             if (keyType.NullableAnnotation == NullableAnnotation.Annotated || IsNullable(keyType))
                 Error(InvalidContract, keys[0], "キーの宣言型は null を許可しない型にしてください。");
             return keys[0];
+        }
+
+        private bool CanStore(ISymbol symbol, ITypeSymbol type)
+        {
+            if (!type.IsRefLikeType && type.TypeKind is not (TypeKind.Pointer or TypeKind.FunctionPointer)) return true;
+            if (invalidTypes.Add(symbol))
+                Error(Unsupported, symbol, "型 '" + type + "' は取得した値や照合キーとして保持できません。格納可能な型の項目を指定してください。");
+            return false;
         }
 
         private bool? Shape(ISymbol symbol)
@@ -528,6 +548,8 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                     if (member.IsStatic || member.DeclaredAccessibility != Accessibility.Public) continue;
                     if (member is IPropertySymbol p && (p.IsIndexer || p.GetMethod?.DeclaredAccessibility != Accessibility.Public)) continue;
                     if (member is not (IPropertySymbol or IFieldSymbol)) continue;
+                    // 名前付きタプルの別名と ItemN は同じフィールド。保存と照合には CLR 上の名前を使う。
+                    if (member is IFieldSymbol { CorrespondingTupleField: { } field } && member.Name != field.Name) continue;
                     if (!found.ContainsKey(member.Name)) found.Add(member.Name, member);
                     else if (type.TypeKind == TypeKind.Interface && !SymbolEqualityComparer.Default.Equals(found[member.Name].ContainingType, type) &&
                         !found[member.Name].ContainingType.AllInterfaces.Contains(owner, SymbolEqualityComparer.Default))

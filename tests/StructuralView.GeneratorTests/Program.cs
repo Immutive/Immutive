@@ -1216,6 +1216,103 @@ Run("差分 Visitor の宣言型・停止・例外時状態", () =>
     Assert(failed.Count == 1, "差分例外時状態");
 });
 
+Run("格納できない型は属性の有無を問わず元の宣言で診断し、正常な別モデルも生成する", () =>
+{
+    const string source = """
+using System;
+using Immutive.StructuralView;
+[GenerateStructureSchema("valid")] public record Valid(Line[] Lines);
+public record Line(int Id)
+{
+    [StructureSchemaIgnore] public Span<int> Unused => default;
+}
+[GenerateStructureSchema("plain")] public record Plain(int Id)
+{
+    public Span<int> PlainValue => default;
+}
+[GenerateStructureSchema("scalar")] public record Scalar(int Id)
+{
+    [StructureSchemaScalar] public Span<int> Forced => default;
+}
+[GenerateStructureSchema("key")] public record Order(Item[] Items);
+public record Item(int Id)
+{
+    [StructureSchemaIgnore, StructureSchemaKey] public Span<int> Code => default;
+}
+[GenerateStructureSchema("rates")] public record Rates(Rate[] Items);
+[StructureSchemaScalar] public record Rate(int Id)
+{
+    [StructureSchemaKey] public ReadOnlySpan<char> RateKey => default;
+}
+""";
+    var (compilation, generated) = Generate(source);
+    var diagnostics = generated.Diagnostics;
+    Assert(diagnostics.All(d => d.Id == "SVGEN002" && d.Severity == DiagnosticSeverity.Error && d.Location.IsInSource)
+        && diagnostics.Select(d => source.Substring(d.Location.SourceSpan.Start, d.Location.SourceSpan.Length))
+            .Order(StringComparer.Ordinal).SequenceEqual(["Code", "Forced", "PlainValue", "RateKey"]),
+        string.Join("\n", diagnostics.Select(d => d.ToString())));
+    Assert(generated.GeneratedTrees.Single().FilePath.EndsWith("Valid.StructureSchema.g.cs", StringComparison.Ordinal),
+        "正常なモデルだけを生成する");
+    var errors = compilation.GetDiagnostics().Where(d => d.Severity >= DiagnosticSeverity.Warning);
+    Assert(!errors.Any(), string.Join("\n", errors));
+});
+
+Run("別アセンブリで継承したキーを選択し、型や範囲を誤ると指定行で拒否する", () =>
+{
+    var (models, result) = Generate("""
+using Immutive.StructuralView;
+namespace Orders;
+[GenerateStructureSchema("order")] public record Order(Line[] Lines);
+public class Entry(int id) { [StructureSchemaKey] public int Id => id; }
+public sealed class Line(int id, decimal price) : Entry(id)
+{
+    internal new int Id => 99;
+    public decimal Price => price;
+}
+""");
+    Assert(!result.Diagnostics.Any(), string.Join("\n", result.Diagnostics));
+    using var image = new MemoryStream();
+    var emitted = models.Emit(image);
+    Assert(emitted.Success && !emitted.Diagnostics.Any(d => d.Severity >= DiagnosticSeverity.Warning),
+        string.Join("\n", emitted.Diagnostics));
+    image.Position = 0;
+    _ = AssemblyLoadContext.Default.LoadFromStream(image);
+    var withModel = references.Append(MetadataReference.CreateFromImage(image.ToArray()));
+    const string consumer = """
+using System.Linq;
+using Orders;
+public static class Reader
+{
+    public static decimal Read()
+    {
+        var lines = Order.StructureFields.Lines;
+        var selected = Order.StructureSchema.Select(lines.ByKey(7).Price);
+#if WRONG
+        _ = lines.ByKey("7");
+        _ = lines.ByIndex(7);
+        _ = Order.StructureSchema.Select(lines.Price);
+#endif
+        var input = new Order([new(7, 1.5m), new(9, 2m)]);
+        return (decimal)selected.Read(input).Values.Single().Value!;
+    }
+}
+""";
+    CSharpCompilation Compile(CSharpParseOptions parse) => CSharpCompilation.Create("Client" + ++serial,
+        [CSharpSyntaxTree.ParseText(consumer, parse)], withModel,
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+    var errors = Compile(options.WithPreprocessorSymbols("WRONG")).GetDiagnostics()
+        .Where(d => d.Severity == DiagnosticSeverity.Error)
+        .Select(d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line + 1)).ToArray();
+    Assert(errors.SequenceEqual([("CS1503", 10), ("CS1061", 11), ("CS1503", 12)]), string.Join("\n", errors));
+    using var stream = new MemoryStream();
+    var client = Compile(options).Emit(stream);
+    Assert(client.Success && !client.Diagnostics.Any(d => d.Severity >= DiagnosticSeverity.Warning),
+        string.Join("\n", client.Diagnostics));
+    stream.Position = 0;
+    var assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
+    Assert(assembly.GetType("Reader", true)!.GetMethod("Read")!.Invoke(null, null) is 1.5m, "基底のキーで単価を特定");
+});
+
 DiagnosticCase("重複した ID", "SVGEN003", """
 [GenerateStructureSchema("x")] public record Model([property: StructureSchemaMemberId("same")] int A, [property: StructureSchemaMemberId("same")] int B);
 """);
