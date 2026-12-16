@@ -118,9 +118,12 @@ jobs:
         with:
           name: legacy-verification
           path: artifacts/legacy
-      - name: Require fresh publication measurements for stable versions
+      - name: Require fresh measurements for updated publication evidence or stable versions
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if grep -Eq '<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>' Directory.Build.props; then
+          if grep -Eq '<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>' Directory.Build.props ||
+             [[ -n "$PR_BASE_SHA" && -n "$(git diff --name-only "$PR_BASE_SHA" HEAD -- docs/publication-evidence.json)" ]]; then
             python3 eng/check_publication_evidence.py --release
           fi
       - name: Prepare verified release assets without publishing

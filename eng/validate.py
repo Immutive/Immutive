@@ -164,13 +164,14 @@ def inspect_package(path: Path, version: str) -> str | None:
                         resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
                         require(resolved in names or any(entry.startswith(resolved + "/") for entry in names),
                                 f"Broken packaged link in {name}: {target}.")
-        skill_root = ROOT / "skills"
-        if skill_root.is_dir():
-            for skill_file in sorted(skill_root.rglob("*")):
-                if skill_file.is_file():
-                    relative = skill_file.relative_to(ROOT).as_posix()
-                    require(relative in names, f"Skill asset missing from package: {relative}.")
-                    require(archive.read(relative) == skill_file.read_bytes(), f"Packed skill differs from source: {relative}.")
+        for root in (ROOT / "docs", ROOT / "skills"):
+            for file in sorted(root.rglob("*")):
+                if file.is_file():
+                    relative = file.relative_to(ROOT).as_posix()
+                    require(relative in names, f"Documentation/skill asset missing from package: {relative}.")
+                    require(archive.read(relative) == file.read_bytes(), f"Packed documentation/skill differs from source: {relative}.")
+        for name in ("README.md", "README.ja.md"):
+            require(archive.read(name) == (ROOT / name).read_bytes(), f"Packed readme differs from source: {name}.")
     print("Packed assets and repository metadata passed.", flush=True)
     return commit
 

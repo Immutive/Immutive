@@ -5,7 +5,7 @@ description: Use Immutive.ValueCollections in C# applications. Apply when select
 
 # Use Immutive.ValueCollections
 
-Use `Immutive.ValueCollections` as the namespace and package ID. Read the skill from the project's resolved package version. Select its `net10.0` or `netstandard2.0` asset through NuGet; check `docs/en/compatibility.md` in that package for the tested runtime and compiler matrix. Use constructors and arrays in C# 7.3 consumers, or collection expressions with C# 12-capable compilers. Use a Roslyn 4.8 or newer host for the bundled analyzer.
+Use `Immutive.ValueCollections` as the namespace and package ID. Read the skill from the project's resolved package version. Select its `net10.0` or `netstandard2.0` asset through NuGet; check `docs/en/compatibility.md` in that package for the tested runtime and compiler matrix. Use constructors and arrays in C# 7.3 consumers, or collection expressions with C# 12-capable compilers. Use a Roslyn 4.8 or newer host for the bundled analyzer. Native AOT and trimming are not verified; do not claim compatibility with these publication modes.
 
 ## Choose the semantic domain first
 
