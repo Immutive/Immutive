@@ -16,7 +16,7 @@ The Framework checks consume the same NuGet archive produced by the modern valid
 
 The `netstandard2.0` asset depends on `System.Collections.Immutable`, `System.Memory`, and `Microsoft.Bcl.HashCode`. NuGet also resolves their transitive dependencies. Use PackageReference and normal restore rather than copying only the ValueCollections DLL. Framework executables may need automatic assembly binding redirects; the package consumer checks exercise them.
 
-Native AOT and trimming are not verified by this package’s CI, and compatibility with these publication modes is not claimed.
+A separate [CI experiment](https://github.com/Immutive/ValueCollections/actions/runs/49899754851) published and executed isolated consumers of the released `1.0.0` package with both trimming and Native AOT on Linux x64 (Ubuntu 26.04, .NET SDK 10.0.405). QuickStart and Recipes, including the fictional analysis workflow, passed without suppressing linker warnings. This verifies those workloads and RID only; other RIDs, all APIs, and a general AOT compatibility claim remain unverified.
 
 ## Floating-point NaN values on Framework
 

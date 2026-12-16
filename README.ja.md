@@ -36,7 +36,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 
 実行できるサンプルは [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs) にあります。
 
-追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
+追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点、架空のクロマトグラフィー処理](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
 
 ## コレクションの選択
 
@@ -58,6 +58,15 @@ List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェ
 `IValueSortedSet<T>` は `IValueSet<T>`、`IValueSortedDictionary<TKey,TValue>` は `IValueDictionary<TKey,TValue>` を継承します。`OrderingComparer` に従う昇順で列挙し、更新操作は対応するSortedインターフェースを返します。SortedとHashは、順序に依存しない同じ値等価性を使います。順序の契約と実装の選択は[Sortedの契約](docs/ja/api.md#sortedの契約)を参照してください。
 
 インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合に警告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。
+
+### 利用パターンに応じた実装の選択
+
+- 主に参照する信号配列やピーク一覧には、インデックス参照が定数時間の `ValueArray<T>` を第一候補とします。頻繁な編集や履歴の保持で配列全体のコピーが高コストになる場合は `ValueList<T>` を選びます。
+- 履歴を保持するキー・値の編集には、変更していない木を共有する永続型 `ValueDictionary`／`ValueSet` が第一候補です。主に参照する単一のスナップショットでは、HashとFrozenも構築コストを含めて比較します。
+- ソート順での列挙が必要な場合は、頻繁な編集にはSortedの木、位置参照が中心ならSortedArrayの辞書を検討します。挿入順そのものが値の一部になる場合はOrderedDictionaryを選びます。
+- 複数の編集から1つのスナップショットを作る場合は、Builderと単一更新の繰り返しを比較します。キャッシュキーには安定した要素・Comparerの等価性が必要で、初回ハッシュは一般に全件を走査します。
+
+これらは[計算量仕様](docs/ja/complexity.md)から導いた選択の起点であり、全条件での速度順位ではありません。代表的なデータ量、キー・Comparerのコスト、更新頻度、保持する履歴数を[ベンチマーク](docs/ja/benchmarks.md)で確認してください。
 
 ## 構築と更新
 

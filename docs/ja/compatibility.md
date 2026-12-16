@@ -16,7 +16,7 @@ Framework側でも、現行.NET向けの検証ジョブで生成した同一のN
 
 `netstandard2.0`のアセットは`System.Collections.Immutable`、`System.Memory`、`Microsoft.Bcl.HashCode`に依存します。推移的な依存もNuGetが復元します。ValueCollectionsのDLLだけをコピーせず、PackageReferenceと通常のrestoreを使ってください。Frameworkの実行ファイルでは自動バインドリダイレクトが必要になる場合があり、パッケージ利用側の検証でも有効にしています。
 
-Native AOTとトリミングはCIで未検証です。これらの発行方式への対応は表明していません。
+公開済み `1.0.0` を使用する独立した利用プロジェクトについて、Linux x64（Ubuntu 26.04、.NET SDK 10.0.405）で[探索CI](https://github.com/Immutive/ValueCollections/actions/runs/49899754851)を実行しました。TrimmingとNative AOTの両方で発行と実行に成功し、リンカー警告を抑制せずにQuickStartとRecipes（架空の分析計測シナリオを含む）を確認しています。この確認は対象シナリオとRIDに限ります。他のRID、全API、一般的なAOT互換性の表明は未検証です。
 
 ## FrameworkでNaNを扱う場合
 

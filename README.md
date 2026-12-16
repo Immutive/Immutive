@@ -36,7 +36,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 
 The executable example is [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs).
 
-Additional executable examples: [sorted traversal, builder transfer, external ownership and floating point](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
+Additional executable examples: [sorted traversal, builder transfer, external ownership, floating point, and a fictional chromatography workflow](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
 
 ## Choose a collection
 
@@ -58,6 +58,15 @@ List, set, dictionary, ordered dictionary, stack, and queue interfaces extend th
 `IValueSortedSet<T>` extends `IValueSet<T>`, and `IValueSortedDictionary<TKey,TValue>` extends `IValueDictionary<TKey,TValue>`. Their `OrderingComparer` defines ascending traversal, and their updates return the corresponding sorted interface. Sorted and hash storage retain the same unordered value equality. See [sorted contracts](docs/en/api.md#sorted-contracts) for ordering policies and implementation choices.
 
 Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks.
+
+### Choose storage for the workload
+
+- Read-mostly signal arrays and peak lists: start with `ValueArray<T>` for indexed reads; use `ValueList<T>` when frequent edits or retained versions make whole-array copies expensive.
+- Editable key/value records with history: start with persistent `ValueDictionary` or `ValueSet`. Their updates share unchanged tree storage. For a single read-mostly snapshot, compare Hash and Frozen variants, including construction cost.
+- If sorted traversal is necessary, choose the sorted tree for frequent edits or a sorted array dictionary when positional reads dominate. Use an ordered dictionary only when insertion order is part of the value.
+- For multiple edits before a snapshot, compare a builder with repeated immutable updates. A collection used as a cache key also needs stable element equality and a stable comparer; the first hash calculation generally scans its contents.
+
+These are starting choices derived from the [complexity contracts](docs/en/complexity.md), not universal speed rankings. Measure representative data sizes, key/comparer cost, update frequency, and retained history using the [benchmark guide](docs/en/benchmarks.md).
 
 ## Construction and updates
 
