@@ -57,6 +57,8 @@ internal static class CombinationCases
                         var expected = Changes(left, right).ToArray();
                         var comparison = direct.Compare(inputs[i], inputs[j]);
                         CheckChanges(schema, comparison, expected, left, right);
+                        CheckValues(left, choice, comparison.Before);
+                        CheckValues(right, choice, comparison.After);
                         var reused = reusedSelection.CompareTrees(trees[i], trees[j]);
                         CheckChanges(schema, reused, expected, left, right);
                         var display = reused.ForDisplay(Left, Right);

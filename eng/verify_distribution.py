@@ -12,8 +12,12 @@ NAME = "Immutive.StructuralView"
 def verify_distribution(package: Path, source: Path):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
     version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
-    dlls = {"lib/net10.0/StructuralView.dll", "analyzers/dotnet/cs/StructuralView.Generator.dll"}
-    expected = dlls | {NAME + ".nuspec", "README.md", "lib/net10.0/StructuralView.xml",
+    runtime = source / "src/StructuralView/bin/Release/net10.0"
+    generator = source / "src/StructuralView.Generator/bin/Release/netstandard2.0"
+    payload = {"lib/net10.0/StructuralView.dll": runtime / "StructuralView.dll",
+               "lib/net10.0/StructuralView.xml": runtime / "StructuralView.xml",
+               "analyzers/dotnet/cs/StructuralView.Generator.dll": generator / "StructuralView.Generator.dll"}
+    expected = set(payload) | {NAME + ".nuspec", "README.md",
                        "[Content_Types].xml", "_rels/.rels"}
     with ZipFile(package) as archive:
         paths = archive.namelist()
@@ -30,9 +34,13 @@ def verify_distribution(package: Path, source: Path):
         if (repo is None or repo.get("url") != REPOSITORY or repo.get("type") != "git"
                 or repo.get("commit") != commit or metadata.findall(".//{*}dependency")):
             raise RuntimeError("ビルド元または依存関係が一致しません。")
-        for name in dlls:
-            # CodeView の RSDS、GUID (16)、age (4) に続く UTF-8 の PDB 名を調べる。
+        for name, built in payload.items():
             data = archive.read(name)
+            if data != built.read_bytes():
+                raise RuntimeError("同梱ファイルとビルド結果が一致しません。 " + name)
+            if not name.endswith(".dll"):
+                continue
+            # CodeView の RSDS、GUID (16)、age (4) に続く UTF-8 の PDB 名を調べる。
             paths = re.findall(rb"RSDS.{20}([^\0]+\.pdb)\0", data, re.S)
             if len(paths) != 1 or not paths[0].replace(b"\\", b"/").startswith(b"/_/src/"):
                 raise RuntimeError("デバッグ情報のパスが正規化されていません。 " + name)

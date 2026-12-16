@@ -37,10 +37,14 @@ def inspect(root, package, *, candidate):
     }}), encoding="utf-8")
     (root / "NuGet.Config").write_text("""<configuration>
   <packageSources><clear /><add key="local" value="feed" /></packageSources>
+  <fallbackPackageFolders><clear /></fallbackPackageFolders>
 </configuration>""", encoding="utf-8")
     subprocess.run(["dotnet", "build", "-c", "Release", "-warnaserror", "-p:ConsumerVersion=" + version,
                     f"-p:Candidate={str(candidate).lower()}", "-p:RestorePackagesPath=" + str(root / "packages")],
                    cwd=root, check=True)
+    restored = root / "packages" / PACKAGE.lower() / version / f"{PACKAGE.lower()}.{version}.nupkg"
+    if restored.read_bytes() != package.read_bytes():
+        raise RuntimeError("利用側が復元したファイルと検査対象のパッケージが異なります。")
     subprocess.run(["dotnet", EXECUTABLE, "inspect", generator], cwd=root, check=True)
 
 
