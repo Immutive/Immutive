@@ -35,6 +35,8 @@ internal static class ComparisonLayout
         CheckDepth(quote.Compare(added, before), StructureChangeKind.Removed);
         Throws<ArgumentOutOfRangeException>(() => new StructureLayout.Flat { ChangedSubtreeDepth = -1 });
         Throws<ArgumentOutOfRangeException>(() => new StructureLayout.Tree { ComparisonOrder = (StructureComparisonOrder)7 });
+        UseCase.Verified(36);
+        UseCase.Verified(37);
     }
 
     private static IEnumerable<StructureLayout> Layouts()

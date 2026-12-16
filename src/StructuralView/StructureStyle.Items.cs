@@ -28,6 +28,8 @@ public sealed record StructureItemStyle
     public bool? Flatten { get; init; }
     /// <summary>平坦化した親の名前を子に付ける場合の区切りです。null なら親の名前を省きます。</summary>
     public string? FlattenSeparator { get; init; }
+    /// <summary>表示言語ごとの区切りです。null を返す場合は FlattenSeparator、未指定ならピリオドを使います。</summary>
+    public Func<CultureInfo, string?>? FlattenSeparatorProvider { get; init; }
 
     /// <summary>表示順の既定値を取り消し、元の順序を使います。Order と同時には指定できません。</summary>
     public bool ClearOrder { get; init; }
@@ -90,11 +92,12 @@ public sealed record StructureItemStyle
             throw new ArgumentOutOfRangeException(nameof(CollectionDisplay));
         if (CollectionDisplay == StructureCollectionDisplay.Entries && DisplayKey is not null)
             throw new ArgumentException("Dictionary entries already display their keys.");
-        return Hidden is null && Order is null && Flatten is null && FlattenSeparator is null &&
+        var separator = FlattenSeparator ?? (FlattenSeparatorProvider is not null ? "." : null);
+        return Hidden is null && Order is null && Flatten is null && separator is null &&
             CollectionDisplay is null && DisplayKey is null && !ClearOrder
             ? rules.Remove(key) : rules.SetItem(key, new(Ignore: Hidden, Order: Order, Flatten: Flatten,
-                ComposeName: FlattenSeparator is not null ? true : Flatten == true ? false : null,
-                Separator: FlattenSeparator, Shape: (E.ProjectionShape?)CollectionDisplay,
+                ComposeName: separator is not null ? true : Flatten == true ? false : null,
+                Separator: separator, SeparatorProvider: FlattenSeparatorProvider, Shape: (E.ProjectionShape?)CollectionDisplay,
                 DisplayKey: DisplayKey?.Rule, ClearOrder: ClearOrder));
     }
 }
@@ -134,6 +137,15 @@ public sealed partial record StructureStyle
             Presentation = Presentation with { Types = item.SetPresentation(Presentation.Types, typeof(T)) },
             ProjectionRules = ProjectionRules with { Types = item.SetProjection(ProjectionRules.Types, typeof(T)) }
         };
+    }
+
+    /// <summary>ルート直下のグループを型付きで指定します。同じ型の同じメンバーに共通です。</summary>
+    public StructureStyle WithMember<T, TGroup>(StructureGroup<T, TGroup> group, StructureItemStyle item)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        if (group.Placement.Prefix.Steps is not [string id])
+            throw new ArgumentException("Expected a direct group.", nameof(group));
+        return WithMember<T>(id, item);
     }
 
     /// <summary>ルート直下の繰り返しを型付きで指定します。同じ型の同じメンバーに共通です。</summary>

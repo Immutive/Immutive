@@ -133,17 +133,18 @@ internal sealed class GeneratedSchema<T>
         return template.Id == id ? new(template) : BuildCatalog(id, null);
     }
 
-    internal FieldCatalog<T> BuildCatalog(CatalogId id, StructureConfiguration? options)
-        => FieldCatalog<T>.BindRoot(additions => new(id, metadata => CreateCatalogPlan(options, metadata, additions)));
+    internal FieldCatalog<T> BuildCatalog(CatalogId id, StructureConfiguration? options,
+        IReadOnlyDictionary<string, string>? fixedIds = null)
+        => FieldCatalog<T>.BindRoot(additions => new(id, metadata => CreateCatalogPlan(options, metadata, additions, fixedIds)));
 
     internal CatalogPlan<T> CreateCatalogPlan(StructureConfiguration? options, CatalogMetadata metadata,
-        CatalogAddition[]? additions=null)
+        CatalogAddition[]? additions=null, IReadOnlyDictionary<string, string>? fixedIds = null)
     {
         var plan = additions is not null
             ? Bind(new GeneratedPlanContext(options ?? StructureConfiguration.Empty, additions), default)
             : options is null ? defaultPlan.Value : GetPlan(options);
         // Even an inline group can contain a recursive element.
-        return new(plan.DescribeCatalog(),value=>plan.InspectNode(value,TraversalState.Root,PathSegment.Root.Instance),metadata);
+        return new(plan.DescribeCatalog(),value=>plan.InspectNode(value,TraversalState.Root,PathSegment.Root.Instance),metadata,fixedIds);
     }
 
     private GeneratedPlan<T> GetPlan(StructureConfiguration options)
@@ -206,6 +207,7 @@ internal sealed class GeneratedSchema<T>
                 throw new InvalidOperationException("Duplicate member ID.");
             }
             bool trackReference=!typeof(T).IsValueType && !InlineDefinition;
+            bool hasViews = context.Additions is not null && bound.Any(m => m.View is not null);
             var layout = new MemberLayout(bound.Select(member => member.Name).ToImmutableArray());
             StructureNode InspectNode(T value, TraversalState state, PathSegment segment)
                 => InspectElement(value, state, segment, -1);
@@ -213,7 +215,7 @@ internal sealed class GeneratedSchema<T>
             StructureNode InspectElement(T value, TraversalState state, PathSegment segment, int keySlot)
             {
                 if (value is null) return StructureNode.Scalar.Create(segment, value);
-                var ancestry = state.Enter(value, trackReference);
+                var ancestry = state.Enter(value, trackReference, hasViews);
                 if (state.Deferred)
                     return StructureNode.Group.DeferredObject(segment, layout,
                         i => i == keySlot
@@ -226,7 +228,7 @@ internal sealed class GeneratedSchema<T>
                 return new StructureNode.Group(segment, GroupKind.Object, children.MoveToImmutable(), declaredType: typeof(T));
             }
             var elementPlan = new Lazy<ElementPlan<T>>(() => new(InspectElement,
-                bound.Select(m=>new ElementMember<T>(m.Name,m.Scalar(),m.BindMember,m.Getter)).ToArray(),layout));
+                bound.Select(m=>new ElementMember<T>(m.Name,m.Scalar(),m.BindMember,m.Getter,m.View)).ToArray(),layout));
             return new GeneratedPlan<T>(InspectNode,GetElementPlan:()=>elementPlan.Value,
                 Catalog:()=>new(typeof(T),CatalogKind.Object,
                     bound.Select(m=>new CatalogMember(m.Name,m.Catalog,m.FieldId)).ToArray()));
@@ -315,7 +317,8 @@ internal sealed class TypedGeneratedMember<T,TValue>(PathSegment.Member name,Fun
 
 internal sealed record BoundGeneratedMember<T>(PathSegment.Member Name,
     Func<T,TraversalState,PathSegment,StructureNode> InspectNode,
-    Func<ScalarMetadata?> Scalar, Func<IReadOnlyList<T>,IVisitMember<T>> BindMember,Delegate Getter,Func<CatalogShape> Catalog,string? FieldId);
+    Func<ScalarMetadata?> Scalar, Func<IReadOnlyList<T>,IVisitMember<T>>? BindMember,Delegate? Getter,
+    Func<CatalogShape> Catalog,string? FieldId, IViewMember<T>? View = null);
 
 internal sealed record GeneratedPlan<T>(Func<T,TraversalState,PathSegment,StructureNode> InspectNode,
     Func<ScalarBinding<T>?>? GetScalar=null,
@@ -359,6 +362,17 @@ internal sealed class GeneratedPlanContext(StructureConfiguration options, Catal
     internal CatalogAddition[]? Additions => additions;
     private ReflectionPlanBuilder? reflection;
     internal ReflectionPlanBuilder Reflection => reflection ??= new(options, additions);
+    // Different groups in a composed definition may use different rules for
+    // the same model. Only share reflected plans within one immutable snapshot.
+    private Dictionary<StructureConfiguration, ReflectionPlanBuilder>? configured;
+    internal ReflectionPlanBuilder ReflectionFor(StructureConfiguration? rules)
+    {
+        if (rules is null || ReferenceEquals(rules, options)) return Reflection;
+        configured ??= [];
+        if (!configured.TryGetValue(rules, out var builder)) configured.Add(rules, builder = new(rules, additions));
+        return builder;
+    }
+
     private readonly Dictionary<(object,GeneratedAddress),object> plans=[];
     private int depth;
     internal bool HasMemberRule(GeneratedAddress address,OptionAxis axis)

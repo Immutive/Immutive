@@ -45,7 +45,7 @@ internal sealed partial class SharedCatalogGraph
         ? IsRecursive
         : ResolveField(parent, out _)?.Child.ReachesCycle == true;
 
-    internal SharedCatalogGraph(CatalogId id, CatalogShape shape)
+    internal SharedCatalogGraph(CatalogId id, CatalogShape shape, IReadOnlyDictionary<string, string>? fixedIds = null)
     {
         this.id = id;
         var nodes = new Dictionary<Func<CatalogShape>, Node>();
@@ -54,10 +54,30 @@ internal sealed partial class SharedCatalogGraph
         Build(root, "auto:");
         // Check after linking: an absolute ID behind a back edge would
         // otherwise refer to infinitely many occurrences of the same member.
-        if (reused.Any(node => node.HasPinnedId))
+        if (reused.Any(node => node.HasPinnedId) || fixedIds is not null && fixedIds.Count != pinned.Count)
             throw new ArgumentException("Duplicate field or group identity in a reused definition.");
+        if (fixedIds is not null) RequireUniqueDeclarations();
         foreach (var (name, path) in pinned)
             if (name != path && Locate(name) is { } edge && edge.Member?.FieldId is null) throw Duplicate(name);
+
+        // Separate binding addresses may produce several nodes for one declaration.
+        // A path override must not silently detach one of those occurrences.
+        void RequireUniqueDeclarations()
+        {
+            var manual = new HashSet<PathSegment.Member>(ReferenceEqualityComparer.Instance);
+            var declared = new HashSet<(Type, string)>();
+            foreach (var path in fixedIds!.Keys)
+            {
+                var member = Locate(path)!.Member!.Identity;
+                if (member.DeclaringType is { } type) declared.Add((type, member.Id));
+                else manual.Add(member);
+            }
+            foreach (var node in nodes.Values.Prepend(root))
+                foreach (var edge in node.Children)
+                    if (edge.Member is { FieldId: null, Identity: var member } &&
+                        (member.DeclaringType is { } type ? declared.Contains((type, member.Id)) : manual.Contains(member)))
+                        throw new ArgumentException("A fixed ID requires a unique member declaration.");
+        }
 
         Node Resolve(Func<CatalogShape> describe, string path)
         {
@@ -84,11 +104,13 @@ internal sealed partial class SharedCatalogGraph
             if (current.Kind == CatalogKind.Object)
             {
                 var names = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var member in current.Members!.OrderBy(m => m.Identity.Id, StringComparer.Ordinal))
+                foreach (var original in current.Members!.OrderBy(m => m.Identity.Id, StringComparer.Ordinal))
                 {
-                    var segment = "m:" + Encode(member.Identity.Id);
+                    var segment = "m:" + Encode(original.Identity.Id);
                     var next = Append(path, segment);
                     if (!names.Add(segment)) throw Duplicate(next);
+                    var member = fixedIds?.TryGetValue(next, out var assigned) == true
+                        ? original with { FieldId = assigned } : original;
                     if (member.FieldId is { } name)
                     {
                         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -183,7 +205,7 @@ internal sealed partial class SharedCatalogGraph
         return shape.Kind switch
         {
             CatalogKind.Scalar => new(reference, parent, FieldKind.Scalar, shape.Type, member, key, null,
-                key ? null : CatalogVariantDescriptor.Standard(shape.Type)),
+                key ? null : shape.Variant ?? CatalogVariantDescriptor.Standard(shape.Type)),
             CatalogKind.Object => new(reference, parent, FieldKind.Group, null, member, false, null),
             _ => new(reference, parent, FieldKind.Repeated, null, member, false,
                 new(shape.Kind, node.Children[^1].Child.Shape.Type, shape.KeyType, shape.KeyPolicyId))

@@ -64,7 +64,8 @@ public sealed class StructureAddedField<T, TValue> : StructureAddedField<T>
     internal DefinitionPath Path { get; }
     internal object? Binding { get; }
     internal StructureAddedField(E.PathSegment.Member member, DefinitionPath? path = null, object? binding = null)
-        => (Member, Path, Binding) = (member, path ?? new([member.Id]), binding);
+        => (Member, Path, Binding) = (binding is BulkViewMembers members ? members.Get(member) : member,
+            path ?? new([member.Id]), binding);
 
     internal override StructureSelection<TRoot> Place<TRoot>(Placement<TRoot, T> target) => target.Get(this);
 

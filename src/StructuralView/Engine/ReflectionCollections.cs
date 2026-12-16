@@ -25,21 +25,10 @@ internal sealed class ReflectionCollectionPlan<TCollection>(
 
 internal sealed class ReflectionFlagsPlan<T> : ReflectionPlan where T:struct,Enum
 {
-    private static readonly TypeCode Code=Type.GetTypeCode(Enum.GetUnderlyingType(typeof(T)));
-    internal static ulong Bits(T value)=>Code switch
-    {
-        TypeCode.SByte=>unchecked((byte)Convert.ToSByte(value,CultureInfo.InvariantCulture)),
-        TypeCode.Int16=>unchecked((ushort)Convert.ToInt16(value,CultureInfo.InvariantCulture)),
-        TypeCode.Int32=>unchecked((uint)Convert.ToInt32(value,CultureInfo.InvariantCulture)),
-        TypeCode.Int64=>unchecked((ulong)Convert.ToInt64(value,CultureInfo.InvariantCulture)),
-        _=>Convert.ToUInt64(value,CultureInfo.InvariantCulture)
-    };
-    internal static T FromBits(ulong bits)=>(T)Enum.ToObject(typeof(T),bits);
     private readonly Func<object?,CultureInfo,string?>? formatter=ReflectionPresentation.EnumFormatter(typeof(T));
-    internal override CatalogShape DescribeCatalog()=>new(typeof(T),CatalogKind.Set,
-        KeyType:typeof(T),Element:static ()=>new(typeof(T),CatalogKind.Scalar));
+    internal override CatalogShape DescribeCatalog()=>FlagBits<T>.Describe();
     internal override StructureNode InspectNode(object? value,TraversalState state,PathSegment segment)
-        => InspectionRuntime.InspectFlags(Bits((T)value!),FromBits,formatter,segment);
+        => InspectionRuntime.InspectFlags(FlagBits<T>.Read((T)value!),FlagBits<T>.FromBits,formatter,segment);
 
 }
 

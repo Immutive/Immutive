@@ -77,6 +77,7 @@ internal static class SelectionScreen
         if (FindProblems("{}", settings, snapshot, current).Single().Reason != "保存した設定を確認")
             throw new InvalidOperationException("設定の破損をスキーマの変更と誤認しました。");
         if (reads != 0) throw new InvalidOperationException("設定の点検中に入力を取得しました。");
+        UseCase.Verified(25);
     }
 
     private sealed record Shipment(int Id, IReadOnlyList<Line> Lines);

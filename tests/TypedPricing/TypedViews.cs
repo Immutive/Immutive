@@ -72,6 +72,7 @@ internal static class TypedViews
             catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return; }
             throw new InvalidOperationException("異なる定義の混在");
         }
+        UseCase.Verified(16);
     }
 }
 

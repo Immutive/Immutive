@@ -10,6 +10,7 @@ import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from verify_cases import PACKAGE_CASE, check_report, index
 from verify_sdk10 import verify_sdk10
 from verify_distribution import verify_distribution
 
@@ -23,12 +24,13 @@ COMPOSITION = Path("examples/ViewComposition")
 AOT_PROJECT = "StructuralView.AotSmoke"
 
 
-def run(*command, cwd=ROOT):
+def run(*command, cwd=ROOT, env=None):
     print("$", *command, flush=True)
-    subprocess.run(command, check=True, cwd=cwd)
+    subprocess.run(command, check=True, cwd=cwd, env=env)
 
 
-def contracts():
+def contracts(cases):
+    executed = set()
     for project in PROJECTS:
         if project.parent.parent.name != "tests" or project.stem == AOT_PROJECT:
             continue
@@ -36,7 +38,14 @@ def contracts():
         frameworks = metadata.findtext(".//TargetFrameworks") or metadata.findtext(".//TargetFramework")
         for target in frameworks.split(";"):
             args = ["README.md"] if project.stem == "OrderExample" else []
-            run("dotnet", project.parent / "bin/Release" / target / (project.stem + ".dll"), *args)
+            with tempfile.TemporaryDirectory() as folder:
+                report = Path(folder) / "cases.tsv"
+                run("dotnet", project.parent / "bin/Release" / target / (project.stem + ".dll"), *args,
+                    env=dict(os.environ, STRUCTURALVIEW_TEST_REPORT=str(report)))
+                executed.update(check_report(cases, project.parent, target, report))
+    missing = set(cases) - executed - {PACKAGE_CASE}
+    if missing:
+        raise RuntimeError(f"実行プロジェクトのない利用場面 {sorted(missing)}")
 
 
 def verify_package(feed, source=ROOT):
@@ -104,9 +113,12 @@ def consume(native, *, package=None, source=ROOT):
         else:
             if (source / "eng/compat.py").is_file():
                 run(sys.executable, source / "eng/compat.py", next(feed.glob("*.nupkg")), cwd=source)
-            if (source / "docs/package-usage.md").is_file():
+            if source == ROOT or (source / "docs/package-usage.md").is_file():
                 from verify_usage import verify_usage
                 verify_usage(next(feed.glob("*.nupkg")), source)
+            if source == ROOT:
+                from verify_guides import verify_guides
+                verify_guides(root, source, run, args, version)
             verify_sdk10(root, version, run, source / "eng/sdk10")
             for project in (EXAMPLE, TREE, COMPOSITION):
                 run("dotnet", "build", project, *args, cwd=root)
@@ -121,6 +133,8 @@ def main():
     parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
     args = parser.parse_args()
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
+    run(sys.executable, ROOT / "eng/test_verify_cases.py")
+    cases = index(ROOT)
     guides = {
         "README.md": EXAMPLE,
         "docs/display.md": EXAMPLE,
@@ -150,8 +164,11 @@ def main():
             "-warnaserror", "-m:1", "-o", "artifacts/aot")
         run(ROOT / "artifacts/aot" / AOT_PROJECT)
     else:
-        contracts()
+        contracts(cases)
     consume(args.aot)
+    if not args.aot:
+        # 最後の別アセンブリでの利用は、実パッケージを作ってから consume 内で実行する。
+        print(f"パッケージの導入を含む利用場面 {len(cases)} 件を確認しました。")
 
 
 if __name__ == "__main__":

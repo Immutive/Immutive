@@ -52,10 +52,14 @@ internal sealed partial class FieldCatalog<TSource>
         Func<TStorage, (bool IsValue, TBasic Value)> extract)
     {
         ArgumentNullException.ThrowIfNull(extract);
+        return WithVariant(field, CatalogVariantDescriptor.Runtime(extract));
+    }
+
+    internal FieldCatalog<TSource> WithVariant(FieldReference field, CatalogVariantDescriptor descriptor)
+    {
         var definition = RequireScalar(field);
-        FieldCatalog<TSource> Apply(FieldCatalog<TSource> c) => c.WithVariant(field, extract);
+        FieldCatalog<TSource> Apply(FieldCatalog<TSource> c) => c.WithVariant(field, descriptor);
         if (declaration is not null) return Then(Configure(field, Apply), Apply);
-        var descriptor = CatalogVariantDescriptor.Runtime(extract);
         var plan = Plan.BindVariants(new Dictionary<string, CatalogVariantDescriptor> { [Resolve(field)] = descriptor });
         var fields = Fields.Select(f => f == definition ? f.WithVariant(descriptor) : f).ToArray();
         return Then<TSource>(new(Id, Array.AsReadOnly(fields), Prefixes, plan, structure), Apply);

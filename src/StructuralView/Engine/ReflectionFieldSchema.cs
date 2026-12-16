@@ -8,22 +8,26 @@ internal sealed partial class ReflectionPlanBuilder
 {
     internal static class ObjectDefinition<T>
     {
-        internal static readonly Lazy<FieldSchema<T>> Schema = new(() =>
+        internal static readonly Lazy<FieldSchema<T>> Schema = new(() => Create(null));
+
+        internal static FieldSchema<T> Create(StructureConfiguration? rules)
         {
             var schema = ReflectionDescriptor.Get(typeof(T));
             if (schema.Shape != SchemaShape.Object || schema.Members.IsEmpty)
                 throw new NotSupportedException($"Expected an object with inspectable members on {typeof(T)}.");
 
             return GeneratedSchema<T>.ReflectedObject([.. schema.Members.OrderBy(m => m.Id, StringComparer.Ordinal)
-                .Select(m => new ReflectedMember<T>(m))]).AsFieldSchema();
-        });
+                .Select(m => new ReflectedMember<T>(m, rules))]).AsFieldSchema();
+        }
     }
 
     // Adapt only the outer members needed by Extend and Group. Nested types,
     // recursive edges, collections and scalar policies use the original plan.
-    private sealed class ReflectedMember<T>(SchemaMember member, GeneratedMember<T>? positional = null) : GeneratedMember<T>
+    private sealed class ReflectedMember<T>(SchemaMember member, StructureConfiguration? rules, GeneratedMember<T>? positional = null) : GeneratedMember<T>
     {
-        private readonly bool ignored = member.Member.IsDefined(typeof(global::Immutive.StructuralView.StructureSchemaIgnoreAttribute), false);
+        private readonly bool ignored = rules?.Rules.GetValueOrDefault(new(typeof(T), member.Member, OptionAxis.Inclusion))?.Value
+            is MemberInclusion inclusion ? inclusion == MemberInclusion.Ignore
+            : member.Member.IsDefined(typeof(StructureSchemaIgnoreAttribute), false);
         private readonly Lazy<object>? getter = positional is not null ? null : new(() =>
             ReflectionPlanBuilder.Create(nameof(TypedGetter), [typeof(T), member.ValueType], member.Member));
 
@@ -54,16 +58,35 @@ internal sealed partial class ReflectionPlanBuilder
                 return (GeneratedMember<T>)ReflectionPlanBuilder.Create(nameof(MapMember),
                     [typeof(T), member.ValueType, collection.Arguments[0], typeof(TElement)], name, Getter, element);
 
+            if (rules?.Resolve(typeof(T), member.Member, typeof(TElement), OptionAxis.Identity) is IKeyRule<TElement> rule)
+                return rule.Bind(new ReflectionKeyAccessors<TElement>(), new TransformedKeys<TElement>(this, name, element));
+
             if (AttributeKey(typeof(TElement)) is { } key)
                 return (GeneratedMember<T>)ReflectionPlanBuilder.Create(nameof(AttributeKeyedMember),
                     [typeof(T), member.ValueType, typeof(TElement), key.ValueType], name, Getter, element, key.Member);
 
+            return Positional(name, element);
+        }
+
+        private GeneratedMember<T> Positional<TElement>(PathSegment.Member name, FieldSchema<TElement> element)
+        {
             // 位置で照合する繰り返しには後から WithKey を適用できる。
             // 宣言されたコレクション型とその型を使う WithKey を残し、実行計画だけを差し替える。
             var revised = positional?.WithElement(name, element)
                 ?? (GeneratedMember<T>)ReflectionPlanBuilder.Create(nameof(PositionalMember),
                     [typeof(T), member.ValueType, typeof(TElement)], name, Getter, element);
-            return new ReflectedMember<T>(member, revised);
+            return new ReflectedMember<T>(member, rules, revised);
+        }
+
+        private sealed class TransformedKeys<TElement>(ReflectedMember<T> source, PathSegment.Member name,
+            FieldSchema<TElement> element) : IKeyPlanFactory<TElement, GeneratedMember<T>>
+        {
+            public GeneratedMember<T> Positional() => source.Positional(name, element);
+
+            public GeneratedMember<T> Keyed<TKey>(Func<TElement, TKey> key, IEqualityComparer<TKey> comparer,
+                string? policyId, Func<object?, CultureInfo, string?>? standardFormatter, MemberInfo? directMember = null)
+                where TKey : notnull
+                => source.WithKey(name, element, key, comparer, policyId, standardFormatter);
         }
 
         internal override BoundGeneratedMember<T>? Bind(GeneratedPlanContext context)
@@ -74,7 +97,7 @@ internal sealed partial class ReflectionPlanBuilder
             if (string.IsNullOrWhiteSpace(member.Id))
                 throw new InvalidOperationException($"Invalid member ID on {typeof(T)}.");
 
-            var plan = context.Reflection.Build(member.ValueType, typeof(T), member.Member);
+            var plan = context.ReflectionFor(rules).Build(member.ValueType, typeof(T), member.Member);
             return (BoundGeneratedMember<T>)ReflectionPlanBuilder.Create(nameof(BindField),
                 [typeof(T), member.ValueType], member, plan, Getter);
         }

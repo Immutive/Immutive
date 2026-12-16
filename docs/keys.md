@@ -220,7 +220,7 @@ public sealed record StockProduct(decimal Price);
 
 ## 矩形配列のセルを座標で選ぶ
 
-Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。
+[生成コード](generated-shapes.md) または Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。
 
 ```csharp
     var schema = StructureSchema.From<int[,]>("locations");
@@ -242,6 +242,6 @@ Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセ
 
 ## フラグを個別に比較するか、まとめて比較するか
 
-[配送オプションの例](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) は、符号付きの `[Flags]` 列挙型を扱います。Reflection の定義は有効な各ビットを集合の要素として扱い、名前のないビットも検出します。例えば追跡と冷凍を残し、値 4 のビットだけを外すと、4 の削除が 1 件になります。空集合は 0 件です。全要素の指定を保存できます。列挙値での個別指定は実行中に使えますが、そのまま保存できません。
+[配送オプションの例](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) は、符号付きの `[Flags]` 列挙型を扱います。[生成コード](generated-shapes.md) と Reflection は有効な各ビットを集合の要素として扱い、名前のないビットも検出します。例えば追跡と冷凍を残し、値 4 のビットだけを外すと、4 の削除が 1 件になります。空集合は 0 件です。全要素の指定を保存できます。列挙値での個別指定は実行中に使えますが、そのまま保存できません。
 
 オプションをまとめて 1 件の変更として扱う場合は、手書きの `Scalar` で列挙値を取得します。ビットの追加・削除の一覧が必要な画面とは、比較する単位が変わります。

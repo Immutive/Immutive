@@ -1,5 +1,11 @@
 using Immutive.StructuralView;
 
+if (args is ["--measure-bulk"])
+{
+    Measurements.Bulk();
+    return;
+}
+
 if (args is ["--measure"])
 {
     Measurements.Run();
@@ -17,7 +23,11 @@ Boundaries.Check();
 Metadata.Check();
 Reopen.Check();
 ScopeRegressions.Check();
+BulkPricing.Check();
+BulkViews.Check();
+StablePricing.Check();
 Addresses();
+UseCase.Verified(13);
 Mutual();
 var explicitParts = StructureSchema.Define<Part>("part", b =>
 {

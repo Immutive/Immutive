@@ -50,6 +50,7 @@ internal static class ImmutableInputs
                 || before.Values.Single(v => v.Value is 100m).Path[1].Key is not 7)
                 throw new InvalidOperationException("改訂前後で値を取り違えました。");
         }
+        UseCase.Verified(40);
     }
 
     private static void CheckChanges(StructureComparison comparison)

@@ -6,7 +6,7 @@ StructuralView は、.NET のデータから必要な項目を選び、値を取
 
 **入力は不変かつ非循環とします。** 注文を訂正するときは新しい注文を作り、変わらない明細を共有できます。キー、値の取得、比較も安定し副作用がないことが前提です。[不変の入力を使う理由](docs/design.md#入力の不変性)　｜　[注文を改訂する実行例](tests/ChangeReuse/ImmutableInputs.cs)
 
-[概念設計](docs/design.md)　｜　[注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/4)
+[概念設計](docs/design.md)　｜　[利用場面と回帰テスト](docs/use-cases.md)　｜　[注文の実行例](examples/OrderReview/Program.cs)　｜　[ツリーと表の 8 通りの表示例](examples/OrderReview/tables.md)　｜　[性能の測り方](benchmarks/README.md)　｜　[開発状況](https://github.com/Immutive/StructuralView/milestone/4)
 
 > このページは v0.3 の開発版向けです。配布中のパッケージには [v0.2.0 の利用ガイド](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。開発版に切り替える場合は [v0.2.0 からの変更点](docs/compatibility.md)、v0.1.0 から更新する場合は[移行手順](docs/upgrade-0.2.md)も確認してください。
 
@@ -108,6 +108,11 @@ var html = comparison.RenderHtml(english);
 
 ## 用途別の実行例
 
+- [在庫の座標、配送オプションと再帰する部品を生成した項目で選ぶ](docs/generated-shapes.md)
+- [既存の型に共通の規則を指定し、一つの金額だけ厳密に比べる](docs/type-rules.md)
+- [部品と作業に計算モデルを一括で追加する](docs/bulk-pricing.md)
+- [親を移した送料を同じ ID で復元する](docs/stable-ids.md)
+- [入れ子の選択をデータベースの列に分けて保存する](docs/selection-parts.md)
 - [明細と別の計算モデルを型付きで合成する](docs/extensions.md)
 - [取込エラーから価格が回復した商品を探す](docs/price-recovery.md)
 - [画面から選んだ項目を定義に戻す](docs/selection.md#変更や表示行から項目の定義を調べる)

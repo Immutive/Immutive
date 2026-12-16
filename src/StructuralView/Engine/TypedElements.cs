@@ -6,7 +6,7 @@ namespace Immutive.StructuralView.Engine;
 
 internal sealed record ElementMember<TSource>(PathSegment.Member Name, ScalarMetadata? Scalar = null,
     Func<IReadOnlyList<TSource>, IVisitMember<TSource>>? BindMember = null,
-    Delegate? Getter = null);
+    Delegate? Getter = null, IViewMember<TSource>? View = null);
 
 internal sealed record ElementPlan<TSource>(
     Func<TSource, TraversalState, PathSegment, int, StructureNode> InspectElement,
@@ -42,11 +42,11 @@ internal sealed class TypedMember<TSource,TValue> : IVisitMember<TSource>
     private IReadOnlyList<TValue>? values;
     private Func<int,TValue>? readValue;
     private readonly int count;
-    internal Func<TSource,TValue> Getter { get; }
+    internal Func<TSource,TValue>? Getter { get; }
     private readonly PathSegment.Member field;
-    // Use prevalidated key values where alignment already evaluated the getter.
-    private bool validated;
-    private TValue Read(TSource element, int index) => validated ? values![index] : Getter(element);
+    // Keys already matched during alignment and shared views are read from their original positions.
+    private bool indexed;
+    private TValue Read(TSource element, int index) => indexed ? Values[index] : Getter!(element);
 
     public bool Visit(TSource element, int index, in VisitPath path, IValueVisitor visitor)
         => visitor.Value(path.Field(field), Read(element, index));
@@ -55,9 +55,7 @@ internal sealed class TypedMember<TSource,TValue> : IVisitMember<TSource>
         in VisitPath path, IChangeVisitor visitor)
     {
         var a = Read(x, left);
-        // Both sides share a getter and comparison policy. Only a validated
-        // key needs to read the other side's precomputed value.
-        var b = validated ? ((TypedMember<TSource,TValue>)rightMember).values![right] : Getter(y);
+        var b = indexed ? ((TypedMember<TSource,TValue>)rightMember).Values[right] : Getter!(y);
         return ScalarBinding<TValue>.PolicyEquals(a, b, plan.Comparer) ||
             visitor.Modified(path.Field(field), a, b);
     }
@@ -72,6 +70,15 @@ internal sealed class TypedMember<TSource,TValue> : IVisitMember<TSource>
         Getter=getter;
         count=elements.Count;
         readValue=i=>getter(elements[i]);
+    }
+
+    internal TypedMember(ScalarBinding<TValue> plan, PathSegment.Member member, int count, Func<int,TValue> read)
+    {
+        this.plan = plan;
+        this.count = count;
+        field = member;
+        readValue = read;
+        indexed = true;
     }
 
     // One-shot visitors read the getter directly and need neither retained
@@ -92,11 +99,32 @@ internal sealed class TypedMember<TSource,TValue> : IVisitMember<TSource>
         return result;
     }
 
+    // キーで 1 件だけを開いたときは、計算結果をノードと値の両方に保存しない。
+    // 全件比較が先に値を取得した場合は、取得済みの値からノードを作る。
+    private sealed class NodeValues(DeferredInspectionList<StructureNode> source) : DeferredItems<TValue>(source.Count)
+    {
+        internal DeferredInspectionList<StructureNode> Nodes => source;
+        public override TValue this[int index] => (TValue)((StructureNode.Scalar)source[index]).Value!;
+    }
+
     private DeferredInspectionList<StructureNode> CreateNodes()
     {
+        if (Getter is null && BindNodes() is NodeValues view)
+            return Interlocked.CompareExchange(ref nodes, view.Nodes, null) ?? view.Nodes;
         var candidate=new DeferredInspectionList<StructureNode>(count,
             i=>plan.CreateNode(Values[i],field));
         return Interlocked.CompareExchange(ref nodes,candidate,null) ?? candidate;
+    }
+
+    private IReadOnlyList<TValue> BindNodes()
+    {
+        if (Volatile.Read(ref values) is { } current) return current;
+        var read = Volatile.Read(ref readValue);
+        if (read is null) return Volatile.Read(ref values)!;
+        var candidate = new NodeValues(new(count, i => plan.CreateNode(read(i), field)));
+        var result = Interlocked.CompareExchange(ref values, candidate, null) ?? candidate;
+        Volatile.Write(ref readValue, null);
+        return result;
     }
 
     public bool? TryEqual(int index,ITypedMember other,int otherIndex)
@@ -111,7 +139,7 @@ internal sealed class TypedMember<TSource,TValue> : IVisitMember<TSource>
     {
         values = keys;
         readValue = null;
-        validated = true;
+        indexed = true;
     }
 }
 
@@ -134,8 +162,14 @@ internal sealed class TypedElements<T> : IMountSource,IElementSlots<T>,IVisitEle
         this.ancestry=ancestry;
         checkReferences=!typeof(T).IsValueType && (typeof(T).IsInterface || ancestry.HasAncestor<T>());
         members = new IVisitMember<T>[plan.Members.Length];
+        ViewResult? views = null;
         for (int i = 0; i < members.Length; i++)
-            members[i] = plan.Members[i].BindMember!(elements);
+        {
+            var field = plan.Members[i];
+            members[i] = field.View is { } view
+                ? view.Bind(elements, ref views)
+                : field.BindMember!(elements);
+        }
     }
 
     // Validity checks, keys, members and projections can revisit one position.
@@ -189,7 +223,7 @@ internal sealed class TypedElements<T> : IMountSource,IElementSlots<T>,IVisitEle
         {
             var element=elements[i];
             if(element is null)throw new ArgumentException("A keyed sequence element cannot be null.");
-            var value=sharedKey is null?key(element):sharedKey.Getter(element);
+            var value=sharedKey?.Getter is { } getter ? getter(element) : key(element);
             ArgumentNullException.ThrowIfNull(value);
             return value;
         }

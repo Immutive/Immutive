@@ -6,9 +6,10 @@ namespace Immutive.StructuralView;
 public sealed class StructureViewFields<TItem, TView>
 {
     private readonly DefinitionContext view;
-    private readonly object binding = new();
+    private readonly object binding;
     internal void Register(DefinitionContext target) => target.RegisterView(binding);
-    internal StructureViewFields(DefinitionContext view) => this.view = view;
+    internal StructureViewFields(DefinitionContext view, BulkViewMembers? members = null)
+        => (this.view, binding) = (view, members ?? new object());
 
     /// <summary>計算モデルで宣言した単一値を指定します。子グループの単一値も選べます。</summary>
     public StructureAddedField<TItem, TValue> Get<TValue>(StructureField<TView, TValue> field)

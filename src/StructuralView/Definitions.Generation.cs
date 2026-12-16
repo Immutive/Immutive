@@ -6,7 +6,7 @@ namespace Immutive.StructuralView;
 /// <remarks>
 /// 各階層で Display の名前・リソース・表示順と、単一値に指定した DisplayFormat の複合書式・null の文言を使います。
 /// リソースは表示時の UI カルチャで取得し、数値・日付は書式カルチャで表示します。
-/// 通常の列挙値にも表示名を指定できます。Flags 列挙型は明示的なスキーマで扱ってください。
+/// 列挙値に表示名を指定できます。Flags 列挙型は有効な各ビットを要素とする集合に展開します。
 /// </remarks>
 /// <param name="id">保存する選択に使う、安定したスキーマ ID。</param>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, Inherited = false)]

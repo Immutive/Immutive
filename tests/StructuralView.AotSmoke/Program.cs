@@ -6,6 +6,8 @@ if (RuntimeFeature.IsDynamicCodeSupported)
     throw new InvalidOperationException("Run the published Native AOT executable.");
 
 OrderArrays.SequenceExample.Check();
+StockReview.CheckStock.Run();
+BulkPricing.Check();
 CombinationTests.CombinationCases.Check();
 OrderExample.Run(Cart.StructureSchema, Cart.StructureFields.Lines.Source);
 
@@ -61,6 +63,10 @@ if (!AotInvoice.StructureSchema.VisitValues(current, ref prices) || prices.Value
 var keyed = AotInvoice.StructureSchema.WithKey(lines.Source, lines.Id, policyId: "invoice-line");
 var price = keyed.GetRepeat(lines.Source).ByKey(7).Get(lines.Price);
 var saved = keyed.Select(price).SaveSelection();
+var parts = keyed.Select(price).ExportSelection();
+if (parts.Fields.Single().Elements is not [{ KeyPolicyId: "invoice-line", Key.Payload: "7" }] ||
+    keyed.RestoreSelectionParts(parts).SaveSelection() != saved)
+    throw new InvalidOperationException("Unexpected selection parts.");
 if (keyed.RestoreSelection(saved).Read(new([new(8, 20), new(7, 11)])).Values.Single().Value is not 11d)
     throw new InvalidOperationException("Unexpected transformed definition.");
 

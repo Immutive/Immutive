@@ -40,15 +40,29 @@ internal static class GeneratedSchemaFactory
         return new(InspectNode,Catalog:catalog);
     }
 
-    /// <summary>生成専用。Flags enumの構造スキーマを作成します。</summary>
-    /// <typeparam name="T">enum型。</typeparam>
-    /// <param name="bits">幅を正規化したビットへの変換。</param>
-    /// <param name="fromBits">ビットからenumへの変換。</param>
-    /// <param name="formatter">既定の表示書式。</param>
-    public static GeneratedSchema<T> Flags<T>(Func<T,ulong> bits, Func<ulong,T> fromBits,
-        Func<object?,CultureInfo,string?>? formatter) where T:struct,Enum
-        => GeneratedSchema<T>.FromBinder((_,_)=>new(
-            (v,_,s)=>InspectionRuntime.InspectFlags(bits(v),fromBits,formatter,s)));
+    internal static GeneratedSchema<T> Flags<T>(Func<T, CultureInfo, string?>? valueLabel) where T : struct, Enum
+    {
+        Func<object?, CultureInfo, string?>? formatter = valueLabel is null ? null :
+            (value, culture) => valueLabel((T)value!, culture);
+        return GeneratedSchema<T>.FromBinder((_, _) => new(
+            (value, _, segment) => InspectionRuntime.InspectFlags(FlagBits<T>.Read(value), FlagBits<T>.FromBits,
+                formatter, segment), Catalog: FlagBits<T>.Describe));
+    }
+
+    internal static GeneratedSchema<TArray> Rectangular<TArray, TCell>(GeneratedSchema<TCell> element)
+    {
+        var type = typeof(TArray);
+        if (!type.IsArray || type.GetArrayRank() < 2 || type.GetElementType() != typeof(TCell))
+            throw new ArgumentException("Expected a rectangular array of the declared cell type.");
+        return GeneratedSchema<TArray>.FromBinder((context, _) =>
+        {
+            var item = element.Bind(context, default);
+            return Collection<TArray>((array, state, segment) =>
+                RectangularArray.InspectStructure<TCell>(type, (Array)(object)array!, segment, item.Scalar,
+                    (value, key) => item.InspectNode((TCell)value!, state, key)),
+                () => RectangularArray.Describe(type, item.DescribeCatalog));
+        });
+    }
 
     /// <summary>生成専用。Nullableの構造スキーマを作成します。</summary>
     /// <typeparam name="T">値型。</typeparam>

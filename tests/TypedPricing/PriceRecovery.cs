@@ -69,6 +69,8 @@ internal static class PriceRecovery
         Console.WriteLine($"価格が回復した商品 {id}");
         Console.WriteLine(arrived.ForDisplay(style).RenderMarkdown());
         Console.WriteLine(display.RenderMarkdown());
+        UseCase.Verified(18);
+        UseCase.Verified(22);
     }
 }
 

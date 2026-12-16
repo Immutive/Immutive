@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'OrderExample'">
+    <Compile Include="$(MSBuildThisFileDirectory)UseCase.cs" Link="UseCase.cs" />
+  </ItemGroup>
+</Project>

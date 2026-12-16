@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace Immutive.StructuralView.Engine;
 
 // 定義時に契約を検査し、表示時に翻訳と書式化を行う。
-internal static class ReflectionPresentation
+internal static partial class ReflectionPresentation
 {
     internal static Func<object?, CultureInfo, string?>? Formatter(MemberInfo? member)
     {
@@ -22,9 +22,10 @@ internal static class ReflectionPresentation
         return (value, _) => value is null ? nullText : null;
     }
 
-    internal static Func<CultureInfo,string?>? Label(MemberInfo member)
+    private static Func<CultureInfo,string?>? ExplicitLabel(MemberInfo member,
+        StructureDisplayNameAttribute? current, DisplayAttribute? display)
     {
-        if (member.GetCustomAttribute<global::Immutive.StructuralView.StructureDisplayNameAttribute>(false) is { } current)
+        if (current is not null)
         {
             if (current.Provider is null) return _ => current.Text;
             var method = current.Provider.GetMethod(current.Method!, BindingFlags.Public | BindingFlags.Static,
@@ -33,7 +34,6 @@ internal static class ReflectionPresentation
                 throw new InvalidOperationException($"Invalid structure label provider on {member.Name}.");
             return (Func<CultureInfo, string?>)method.CreateDelegate(typeof(Func<CultureInfo, string?>));
         }
-        var display = member.GetCustomAttribute<DisplayAttribute>();
         var name = display?.Name;
         var resource = display?.ResourceType;
         if (resource is null) return name is null ? null : _ => name;
@@ -95,22 +95,8 @@ internal static class ReflectionPresentation
     }
 
     private static EnumLabels BuildFlags<T>(Func<object?,CultureInfo,string?> exact) where T:struct,Enum
-        => new((value,culture)=>value is T v?FormatFlags(v,
-            ReflectionFlagsPlan<T>.Bits(v),ReflectionFlagsPlan<T>.FromBits,exact,culture):null);
-
-    // Scalar and key rendering use the same per-bit labels as the set tree.
-    // Zero is the only non-bit value for which an exact label is used.
-    private static string FormatFlags<T>(T value,ulong bits,Func<ulong,T> fromBits,
-        Func<object?,CultureInfo,string?> exact,CultureInfo culture) where T:struct,Enum
     {
-        if(bits==0 || (bits & (bits-1))==0)
-            return exact(value,culture) ?? value.ToString();
-        var labels=new List<string>();
-        while(bits!=0)
-        {
-            var flag=fromBits(InspectionRuntime.TakeLowestBit(ref bits));
-            labels.Add(exact(flag,culture) ?? flag.ToString());
-        }
-        return string.Join(culture.TextInfo.ListSeparator+" ",labels);
+        Func<T, CultureInfo, string?> label = (value, culture) => exact(value, culture);
+        return new((value, culture) => value is T flag ? StructureFlags.Format(flag, culture, label) : null);
     }
 }

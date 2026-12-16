@@ -107,12 +107,14 @@ internal sealed partial class FieldCatalog<TSource>
         }
 
         internal void Register<TValue>(string name, Func<TSource, TValue> getter, GeneratedSchema<TValue> schema,
-            Func<CultureInfo, string?>? label, string? fixedId = null, ProjectionOverride? projectionDefaults = null)
+            Func<CultureInfo, string?>? label, string? fixedId = null, ProjectionOverride? projectionDefaults = null,
+            DisplayDefaults? display = null)
         {
             RequireOpen();
             ArgumentNullException.ThrowIfNull(getter);
             members.Add(GeneratedMember<TSource>.Create(new(name, label: label, projectionDefaults: projectionDefaults,
-                presentationOwner: typeof(TSource)), getter, () => schema, keyFormatter: schema.ValueLabel, fieldId: fixedId));
+                presentationOwner: typeof(TSource)) { DisplayDefaults = display }, getter, () => schema,
+                keyFormatter: schema.ValueLabel, fieldId: fixedId));
         }
     }
 }

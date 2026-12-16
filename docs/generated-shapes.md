@@ -1,0 +1,75 @@
+# 在庫の座標、配送のビット、部品の内訳を型付きで選ぶ
+
+倉庫の在庫表から一か所の数量を選び、配送オプションの変更と一緒に確認します。部品は組立先を経由して再び部品に戻る型です。入力には末端のある不変のデータを渡します。配列や辞書は評価結果を使い終えるまで、要素も含めて変更しません。
+
+次のプログラムは C# 14 で `StructuralView` を参照して実行できます。[実行できる検証コード](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)では、同じ選択を生成した定義と Reflection の定義の間で復元します。
+
+```csharp
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+
+var before = new Inventory(
+    new int[,] { { 10, 17 } },
+    Delivery.Tracked | Delivery.Frozen,
+    new Part(1, new AssemblyPlan(new Part(5, null))));
+var after = new Inventory(
+    new int[,] { { 99, 18 } },
+    Delivery.Tracked,
+    new Part(1, new AssemblyPlan(new Part(3, null))));
+
+var fields = Inventory.StructureFields;
+var schema = Inventory.StructureSchema;
+var selected = schema.Select(
+    fields.Stock.Cells.ByCoordinate(0, 1),
+    fields.Options.All(),
+    fields.Product.Assembly.Component.Quantity);
+
+var saved = selected.SaveSelection();
+var restored = schema.RestoreSelection(saved);
+var comparison = restored.Compare(before, after);
+Console.WriteLine(comparison.Changes.Count()); // 3
+
+[GenerateStructureSchema("inventory")]
+public sealed record Inventory(int[,]? Stock, Delivery Options, Part Product);
+
+[Flags]
+public enum Delivery : sbyte
+{
+    Tracked = 1,
+    [StructureDisplayName("冷凍")] Frozen = sbyte.MinValue
+}
+
+public sealed record Part(int Quantity, AssemblyPlan? Assembly);
+public sealed record AssemblyPlan(Part Component);
+```
+
+選んだ在庫は 17 から 18、子部品の数量は 5 から 3 に変わり、冷凍の指定が一つ外れます。座標 `(0, 0)` の在庫は選んでいないので変更に含まれません。
+
+## 配列の範囲と要素
+
+矩形配列は `Shape` と `Cells` を持つグループです。`fields.Stock.Shape` で次元ごとの下限と長さを取得できます。ある次元の長さが 0 の配列でも範囲は残り、`fields.Stock.Cells.All()` で得る要素は 0 件です。
+
+`ByCoordinate` には実際の添字を次元順に渡します。下限が負なら `ByCoordinate(-2, 5)` のように指定できます。次元数の不一致は選択時に拒否します。座標が配列の範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。セルがオブジェクトなら `fields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のようにさらに項目を選べます。
+
+## 配送オプションの変更
+
+`[Flags]` は有効なビットを要素とする集合です。低いビットから順に、名前のないビットや宣言幅の符号ビットも一つずつ取得します。0 は空集合です。配送経路ごとにオプションがあれば `fields.Stops.ByIndex(0).All()` で先頭の経路のビットを選びます。
+
+`fields.Options.ByKey(Delivery.Frozen)` は特定のビットをその場で確認する指定です。列挙値のキーを含む指定の保存には対応していません。全ビットを対象にする `All()` は保存できます。
+
+オプション全体を一つの変更として比較したい場合は、宣言を `[property: StructureSchemaScalar] Delivery Options` とし、`fields.Options` を選びます。単一値と集合では項目の種類が変わるので、保存した指定も選び直します。
+
+## 再帰する枝の扱い
+
+生成した定義は型を繰り返し参照できます。型の定義を一度だけ組み立て、利用時に必要な深さを選びます。グループに加え、キー付きの一覧、辞書の値、矩形配列の要素を経由して同じ型へ戻ることもできます。`GetDescendants(maxDepth: 3)` のように、項目を列挙する深さは明示します。
+
+実際の入力の枝が祖先のオブジェクトに戻ると、その枝を評価した時点で例外になります。別々の枝から同じ末端の部品を参照することはできます。
+
+## 検証する
+
+リポジトリのルートで次のコマンドを実行します。[テストの起動元](../tests/StructuralView.GeneratorTests/Program.cs)が上記の検証コードを独立した C# プログラムとしてコンパイルし、警告、誤ったキー型、非ゼロ下限、null、保存と復元、比較結果と表示を検査します。
+
+```sh
+dotnet run --project tests/StructuralView.GeneratorTests -c Release
+```

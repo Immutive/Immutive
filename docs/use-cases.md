@@ -1,0 +1,54 @@
+# 利用場面と回帰テスト
+
+番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.md)です。各リンクはモデルや検査を含む実行コードです。[検証手順](verification.md)に従って、リンク先のプロジェクトを実行できます。
+
+| 番号 | 利用場面 | 確かめること | 実行例 |
+|---|---|---|---|
+| 01 | モデルから生成 | 矩形配列、Flags、相互再帰を生成と Reflection で確認する | [Program](../tests/StructuralView.GeneratorTests/Program.cs) |
+| 02 | 既存モデルの取り込み | 型を変更せずに対象メンバーや要素の扱いを宣言する | [TypeRules](../tests/TypedPricing/TypeRules.cs) |
+| 03 | 変更があれば保存 | HasChanges は差分の有無と一致する | [Program](../tests/SelectionContracts/Program.cs) |
+| 04 | 値と変更を集計 | VisitValues と VisitChanges は途中で停止できる | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |
+| 05 | 差分を監査 | 同じ定義の Read 同士で値と失敗を再利用し、異なる定義と比較の片側を拒否する | [TreeReuse](../tests/ChangeReuse/TreeReuse.cs) |
+| 06 | 比較範囲をモデルで指定 | 属性で単一値と構造の扱いを選ぶ | [Program](../tests/StructuralView.GeneratorTests/Program.cs) |
+| 07 | 用途別の比較 | 型の既定を項目ごとに上書きしても他の項目に波及しない | [TypeRules](../tests/TypedPricing/TypeRules.cs) |
+| 08 | 単一の入力を一覧にする | Read の Values から指定した値を得る | [Program](../tests/SelectionContracts/Program.cs) |
+| 09 | 子と順序を調べる | 元の位置と並べ替え前後の順序を区別する | [TreeNavigation](../tests/ChangeReuse/TreeNavigation.cs) |
+| 10 | 位置から再検索 | 相対パスを組み立てて部分ツリーを探す | [TreeNavigation](../tests/ChangeReuse/TreeNavigation.cs) |
+| 11 | 翻訳後の位置追跡 | 表示用の識別子を変えても比較キーと元の位置をたどれる | [CollectionDisplay](../tests/DisplayContracts/CollectionDisplay.cs) |
+| 12 | 親をまたいで項目を移す | 固定 ID の項目を再取得し、重複は拒否する | [StableIds](../tests/SelectionContracts/StableIds.cs) |
+| 13 | 定義の共有と派生 | 宣言型、共有した定義、特定の配置を区別する | [Program](../tests/ExtensionScopes/Program.cs) |
+| 14 | 計算モデルの一括追加 | 同じキーでも配置別に変換し、同じ配置の計算項目で変換を共有する | [BulkPricing](../tests/ExtensionScopes/BulkPricing.cs) |
+| 15 | 計算を組み込む | ルートと明細に計算を追加し、対象外の計算は実行しない | [Program](../tests/TypedPricing/Program.cs) |
+| 16 | 定義から項目を選ぶ | 合成後の項目を探索して選び、型付きの指定と結果を照合する | [TypedViews](../tests/TypedPricing/TypedViews.cs) |
+| 17 | 単一値を選ぶ | Select で選んだ単価をキーで特定する | [Program](../tests/SelectionContracts/Program.cs) |
+| 18 | 要素を条件と書式で絞る | 値による絞り込みと表示後の文字列による絞り込みを使い分ける | [PriceRecovery](../tests/TypedPricing/PriceRecovery.cs) |
+| 19 | 経路上の要素を選ぶ | 辞書のキーと値、矩形配列の座標を区別して復元する | [MapAndCoordinate](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) |
+| 20 | 欠損と null | 取得した null、親が null、要素なしを分ける | [Program](../tests/SelectionContracts/Program.cs) |
+| 21 | 独自の状態値 | 元の値を保ち、数値と代替文字、取得不能、エラーを扱う | [StatefulPrices](../tests/TypedPricing/StatefulPrices.cs) |
+| 22 | 回復した価格を探す | 同じ表示でも取込エラーから通常値に戻った商品だけを選ぶ | [PriceRecovery](../tests/TypedPricing/PriceRecovery.cs) |
+| 23 | 選択の保存と復元 | 設定の順序とキーを保ち、不一致を検出する | [Program](../tests/SelectionContracts/Program.cs) |
+| 24 | DB の列に保存 | 入れ子の要素指定を分解し、順序、照合規則、キーを照合して再構成する | [SelectionParts](../tests/SelectionContracts/SelectionParts.cs) |
+| 25 | 復元エラーの一括表示 | 不備を元の設定の番号に対応付ける | [SelectionScreen](../tests/SelectionContracts/SelectionScreen.cs) |
+| 26 | 保存した定義と照合 | 移動した項目を削除と追加に分けず、同じ ID の変更として検出する | [StableIds](../tests/SelectionContracts/StableIds.cs) |
+| 27 | 再帰する定義を再構成 | 規則を再登録し、改訂を検出して選択を引き継ぐ | [Reopen](../tests/ExtensionScopes/Reopen.cs) |
+| 28 | 表示構造の既定値 | モデルで宣言した既定値と画面固有の設定を照合する | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
+| 29 | 左右別の表示 | 左右に異なるスタイルを適用しても比較結果を保つ | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 30 | 表示から逆引き | 表示位置から元の値、直接の変更と関連する変更をたどる | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 31 | 左右の対応と非表示の集計 | 片側が隠れた場合を含めて左右の表示を照合する | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 32 | 翻訳・数値書式と比較 | 比較済みの値を複数の言語や数値書式で表示する | [Program](../tests/DisplayContracts/Program.cs) |
+| 33 | 表示規則とリソース | 入力を取得する前に不足している翻訳を見つける | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
+| 34 | 複数の画面で再利用 | 同じ入力の再表示で値を取り直さない | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 35 | 文字列と出力先 | Markdown・HTML の文字列と書き込み結果を照合する | [Program](../tests/RenderContracts/Program.cs) |
+| 36 | 媒体別の配置 | 出力順や展開の深さを変え、表示済みの内容を再利用する | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
+| 37 | 列名・注記・パス | 表示言語や差分に合わせて見出しと注記を確認する | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
+| 38 | 配列を順次処理 | 全件の走査と途中終了で値や変更の順序を保つ | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |
+| 39 | 別アセンブリから利用 | 実パッケージを使ってモデルと利用側を別々に構築して実行する | [verify_usage](../eng/verify_usage.py) |
+| 40 | 不変の入力 | 同じ住所を二か所に置き、一部を共有した改訂後も元の値を読める | [ImmutableInputs](../tests/ChangeReuse/ImmutableInputs.cs) |
+| 41 | 論理ツリー | 二重の繰り返しで定義と実要素を分け、入力なしで項目と祖先をたどれる | [Program](../tests/SelectionContracts/Program.cs) |
+
+## 適用範囲
+
+- 矩形配列、Flags、相互再帰は[生成してコンパイルするモデルと選択式](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)も参照してください。
+- 異なる型や単位は、[共通の定義に変換する例](../tests/ChangeReuse/CommonOrder.cs)のようにアプリで合わせます。比較時に名前から変換方法を決めることはできません。
+- 計算や絞り込みの関数はアプリで登録します。保存対象は定義の照合に必要な情報と選択です。[再起動時の扱い](restart.md)
+- 生成、手書き、Reflection で同じ操作ができる範囲では、同一入力で値、差分、保存と復元の結果を照合します。利用場面の実行だけで、すべての入力や性能を保証することはできません。[組合せテスト](combination-tests.md)・[性能の測定](../benchmarks/README.md)

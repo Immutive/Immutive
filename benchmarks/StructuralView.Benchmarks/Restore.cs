@@ -15,6 +15,7 @@ internal static class Restore
             var fields = rows.Select(i => Order.StructureFields.Items.ByKey(i.Id).UnitPrice).ToArray();
             var selected = schema.Select(fields);
             var json = selected.SaveSelection();
+            var parts = selected.ExportSelection();
             StructureSchema<Order> Reopen()
             {
                 var previous = StructureDefinitionSnapshot.FromJson(definition);
@@ -23,12 +24,16 @@ internal static class Restore
                 return schema.RestoreSelection(json);
             }
             var reopened = Reopen();
-            if (reopened.SaveSelection() != json ||
-                !reopened.Read(order).Values.Select(v => (decimal)v.Value!).SequenceEqual(rows.Select(i => i.UnitPrice)))
+            var loaded = schema.RestoreSelectionParts(parts);
+            if (reopened.SaveSelection() != json || loaded.SaveSelection() != json ||
+                !reopened.Read(order).Values.Select(v => (decimal)v.Value!).SequenceEqual(rows.Select(i => i.UnitPrice)) ||
+                !loaded.Read(order).Values.Select(v => (decimal)v.Value!).SequenceEqual(rows.Select(i => i.UnitPrice)))
                 throw new InvalidOperationException("保存した順番で単価を取得できません。");
             Measurements.Measure("select", count, () => schema.Select(fields).IsSelected ? 1 : 0);
             Measurements.Measure("save", count, () => selected.SaveSelection().Length);
             Measurements.Measure("restore", count, () => schema.RestoreSelection(json).IsSelected ? 1 : 0);
+            Measurements.Measure("export-parts", count, () => selected.ExportSelection().Fields.Count);
+            Measurements.Measure("restore-parts", count, () => schema.RestoreSelectionParts(parts).IsSelected ? 1 : 0);
             Measurements.Measure("read", count, () => reopened.Read(order).Values.Count(v => v.Value is decimal));
             Measurements.Measure("verify+restore", count, () => Reopen().IsSelected ? 1 : 0);
         }

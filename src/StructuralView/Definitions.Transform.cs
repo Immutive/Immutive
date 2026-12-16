@@ -62,7 +62,9 @@ public sealed partial class StructureSchema<T>
         var existing = context.ChildSchema(path, () => fallback);
         var prefix = scope.Repetition is null ? path : path.Element();
         var local = context.ForTransform(prefix, existing.Context);
-        var input = existing.WithCatalog(existing.Catalog, local);
+        var input = local.HasFixedFieldIds
+            ? StructureSchema<TChild>.FromSchema(existing.Id, existing.ReusableSchema(), local)
+            : existing.WithCatalog(existing.Catalog, local);
         var result = transform(input);
         if (result is null || !result.Context.DerivedFrom(local))
             throw new ArgumentException("Return a schema derived from the supplied definition.", nameof(transform));
@@ -103,6 +105,7 @@ internal sealed partial class DefinitionContext
             var path = new DefinitionPath(rule.Path.Steps[prefix.Steps.Length..]);
             local.fieldRules[RuleKey(path)] = rule.At(path);
         }
+        CopyFieldIdsTo(prefix, local);
         return local;
     }
 
@@ -113,6 +116,12 @@ internal sealed partial class DefinitionContext
         members[id] = new(declaredType, child, child.Context, repeated);
         foreach (var entry in fieldRules)
             if (entry.Value.Path.Steps.AsSpan().StartsWith(prefix.Steps)) fieldRules.Remove(entry.Key);
+        if (HasFixedFieldIds)
+        {
+            var root = AutomaticId(prefix) + "/";
+            fixedIds = fixedIds.RemoveRange(fixedIds.Keys.Where(path => path.StartsWith(root, StringComparison.Ordinal)));
+        }
+        ImportFieldIds(prefix, child.Context);
         ImportRules(prefix, child.Context);
     }
 
@@ -120,6 +129,7 @@ internal sealed partial class DefinitionContext
     {
         members.Remove(id);
         fieldRules.Remove(RuleKey(path));
+        RemoveFieldId(path);
         removedIds = (removedIds ?? ImmutableHashSet<string>.Empty).Add(id);
         return removedIds;
     }

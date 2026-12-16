@@ -12,6 +12,8 @@ internal static class TreeNavigation
         InspectEmptyGroupsAndNullValues();
         ReportOriginalPositions();
         DistinguishRulesFromValues();
+        UseCase.Verified(9);
+        UseCase.Verified(10);
     }
 
     private static void FindGeneratedAndReflectedMembers()

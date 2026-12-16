@@ -1,78 +1,123 @@
 # 見積書の表示を切り替え、翻訳の不足を調べる
 
-[見積書の実行例](../tests/DisplayContracts/DisplayDefaults.cs) では、商品代、送料、税額を比較します。生成した `Estimate.StructureSchema` と `StructureSchema.From<Estimate>("estimate")` の両方で同じ属性を使います。
+見積書の送料を購入者の画面では隠し、社内の確認画面では表示します。どちらの画面も同じ比較結果を使います。フランス語の訳が不足していれば、見積書を受け取る前に不足の一覧を作れます。
 
-## 表示の既定値を決める
-
-```csharp
-[StructureSchemaMemberId("Net")]
-[Display(Name = nameof(EstimateLabels.Estimate_Net), ResourceType = typeof(EstimateLabels))]
-[DisplayFormat(DataFormatString = "{0:N2}")]
-public decimal Amount { get; }
-```
-
-商品代のメンバー ID は `Net` です。日本語の表示名は `Estimate_Net` の訳である「商品代」、数値は小数点以下 2 桁です。税額には `[StructureDisplayOrder(-1)]` を付けて先頭に出します。
-
-見積書の一部だけを見せる画面では、`decimal` 型をまとめて隠し、商品代と税額を表示に戻します。商品代では属性の表示名と書式を外し、税額では表示順だけを解除します。
-
-```csharp
-var style = new StructureStyle
-{
-    UICulture = CultureInfo.GetCultureInfo("ja-JP"),
-    Culture = CultureInfo.InvariantCulture
-};
-var taxPath = StructurePath.Root.AppendMember(nameof(Estimate.Tax));
-var compact = style.WithType<decimal>(new() { Hidden = true })
-    .WithMember(Estimate.StructureFields.Amount,
-        new() { Hidden = false, UseDefaultLabel = false, UseDefaultFormat = false })
-    .WithPath(taxPath, new() { Hidden = false, ClearOrder = true });
-var view = comparison.ForDisplay(compact);
-```
-
-| 変更後の画面 | 先頭 | 2 番目 | 3 番目 |
-|---|---|---|---|
-| `style` | 税額 140.00 | 商品代 1,200.00 | 送料 200 |
-| `compact` | Net 1200 | 税額 140.00 | — |
-
-型、メンバー、元の経路の順に指定が優先されます。表示設定は `ForDisplay` に渡します。送料を隠しても、`comparison.Changes` には商品代、送料、税額の 3 件がこの順で残ります。[表示だけで隠す場合の注意](display.md#送料を比較から外すか表示だけで隠すか)
-
-## 入力を用意せずに翻訳を確認する
-
-`nameof` でリソースのプロパティ名を確認できても、各言語のファイルに訳が揃っているかは別途確認が必要です。[フランス語](../tests/DisplayContracts/EstimateLabels.fr.resx) は検証のために商品代の訳だけを収録しています。`GetDisplayName(fr)` は送料と税額に [既定の英語](../tests/DisplayContracts/EstimateLabels.resx) を使います。
-
-この例では、見積書の直下の項目について、アプリが「型名とメンバー ID を `_` でつなぐ」という規則を決めます。送料だけは共通のキー `Freight` を使います。各項目の `Display` に対応するプロパティを明示し、検査では `GetFields()` から必要なキーを列挙します。
-
-```csharp
-private static readonly ResourceManager ExactResources = new(typeof(EstimateLabels));
-
-private static string Key(StructureFieldInfo field)
-    => field.Id == Estimate.StructureFields.Shipping.Id ? nameof(EstimateLabels.Freight)
-        : $"{nameof(Estimate)}_{field.MemberId}";
-
-private static string[] MissingKeys(StructureSchema<Estimate> schema, CultureInfo language)
-{
-    var translations = ExactResources.GetResourceSet(language, createIfNotExists: true, tryParents: false);
-    return schema.GetFields().Select(Key)
-        .Where(key => string.IsNullOrWhiteSpace(translations?.GetString(key))).ToArray();
-}
-```
-
-検査専用の `ResourceManager` を使い、指定言語のファイルだけを調べます。ファイルがない場合は全キーが、訳が空白の場合はそのキーが不足として返ります。
-
-| 検査する言語 | 不足するキー |
-|---|---|
-| `CultureInfo.InvariantCulture` | なし |
-| [`ja`](../tests/DisplayContracts/EstimateLabels.ja.resx) | なし |
-| `fr` | `Freight`、`Estimate_Tax` |
-| `ja-JP` | `Estimate_Net`、`Freight`、`Estimate_Tax` |
-
-日本語の訳を `ja` で共用する場合は、検査対象に `ja` を指定します。表示には `ja-JP` を指定しても、親言語 `ja` の訳が使われます。
-
-## 実行する
-
-リポジトリのルートで次のコマンドを実行します。表示と翻訳の検査に加え、比較後に画面を切り替えても入力の取得回数が増えないことを確認します。
+[生成・Reflection・手書きの定義を照合する実行例](../tests/DisplayContracts/DisplayDefaults.cs) では、入れ子の明細、辞書のキー、再帰する部品も検証します。リポジトリのルートから実行できます。
 
 ```sh
 dotnet run --project tests/DisplayContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net11.0
 ```
+
+## 見積書を二つの画面に表示する
+
+[利用の準備](package-usage.md) を済ませたコンソールプロジェクトで、ルート名前空間を `OrderExample` にします。プロジェクト直下に [既定の英語](../tests/DisplayContracts/EstimateLabels.resx)、[日本語](../tests/DisplayContracts/EstimateLabels.ja.resx)、[フランス語](../tests/DisplayContracts/EstimateLabels.fr.resx) の 3 ファイルを置きます。次が `Program.cs` 全体です。
+
+```csharp
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Linq;
+using Immutive.StructuralView;
+
+namespace OrderExample;
+
+[GenerateStructureSchema("estimate")]
+[StructureDisplayResource(typeof(EstimateLabels), KeyPattern = "{Type}_{Id}")]
+internal sealed record Estimate(
+    [property: StructureSchemaMemberId("Net"), DisplayFormat(DataFormatString = "{0:N2}")]
+    decimal Amount,
+    [property: StructureDisplayResourceKey(nameof(EstimateLabels.Freight)), StructureDisplay(Hidden = true)]
+    decimal Shipping,
+    [property: StructureDisplayOrder(-1), DisplayFormat(DataFormatString = "{0:N2}")]
+    decimal Tax);
+
+internal static class EstimateLabels
+{
+    public const string Freight = nameof(Freight);
+}
+
+internal static class Program
+{
+    public static void Main()
+    {
+        var schema = Estimate.StructureSchema;
+        var fr = CultureInfo.GetCultureInfo("fr");
+        var missing = schema.GetMissingTranslations(fr);
+        Console.WriteLine("フランス語の不足　" + string.Join("、", missing.Select(x => x.Key)));
+
+        var before = new Estimate(1000m, 100m, 110m);
+        var after = new Estimate(1200m, 200m, 140m);
+        var comparison = schema.Compare(before, after);
+
+        var customer = new StructureStyle
+        {
+            UICulture = CultureInfo.GetCultureInfo("ja-JP"),
+            Culture = CultureInfo.InvariantCulture
+        };
+        var staff = customer.WithMember(Estimate.StructureFields.Shipping, new() { Hidden = false });
+        foreach (var style in new[] { customer, staff })
+        {
+            var view = comparison.ForDisplay(style);
+            Console.WriteLine(string.Join("、", view.After.Values.Select(n => n.Name + " " + n.Text)));
+        }
+        Console.WriteLine("変更は " + comparison.Changes.Count() + " 件");
+    }
+}
+```
+
+```text
+フランス語の不足　Freight、Estimate_Tax
+税額 140.00、商品代 1,200.00
+税額 140.00、商品代 1,200.00、送料 200
+変更は 3 件
+```
+
+送料の変更は `$.Shipping` に残ります。表示を切り替えても、論理ツリーの形、比較、保存済みの選択は変わりません。入力は結果を使い終わるまで不変に保ちます。非表示にした値も元の結果から読めるため、アクセス制御はアプリが行います。
+
+## 名前と翻訳キーを宣言する
+
+`StructureDisplayResource` を宣言型に付けると、その型の項目や列挙値の表示名を翻訳します。アセンブリ全体の既定値は `[assembly: StructureDisplayResource(typeof(EstimateLabels))]` で指定できます。宣言型の指定を優先します。リソース型の完全名と埋め込みリソースの基底名を合わせます。
+
+| キー規則 | 商品代に使うキー |
+|---|---|
+| `{Type}_{Member}`（既定） | `Estimate_Amount`。C# のメンバー名を使用 |
+| `{Type}_{Id}` | `Estimate_Net`。保存にも使うメンバー ID を使用 |
+| `{Namespace}_{Type}_{Member}` | `OrderExample_Estimate_Amount`。名前空間のピリオドは下線に変換 |
+
+送料は `StructureDisplayResourceKey` で共通キー `Freight` を指定します。別のリソースを使う場合はこの属性の `ResourceType` に型を指定します。同じリソースの自動生成キーが重複したときは、規則を変えるか、共用する項目に個別キーを指定します。
+
+`StructureDisplayName` や .NET 標準の `Display(Name = ...)` は自動生成する名前より優先されます。個別キーと同時には指定できません。`Display` の `Order` だけを指定した場合、翻訳は通常どおり適用されます。
+
+## 不足の検査と表示時の補完
+
+`GetMissingTranslations(language)` は選択前の定義全体を調べ、足りない文言を `ResourceType` と `Key` の組ごとに 1 件返します。入れ子のグループ、繰り返し、非表示の項目、列挙値、辞書の列挙キー、名前の区切りも含みます。再帰する宣言は深さを指定せずに検査できます。入力や表示関数を実行しないため、明細がまだ届いていない時点でも検査できます。
+
+| 見積書の検査対象 | 不足するキー | 表示時の商品代・送料・税額 |
+|---|---|---|
+| `CultureInfo.InvariantCulture` | なし | Amount、Shipping、Tax |
+| `ja` | なし | 商品代、送料、税額 |
+| `fr` | `Freight`、`Estimate_Tax` | Montant、Shipping、Tax |
+| `ja-JP` | `Estimate_Net`、`Freight`、`Estimate_Tax` | 商品代、送料、税額 |
+
+検査では指定した言語のファイルだけを調べ、空白だけの項目名も不足として扱います。表示するときは .NET のリソース検索で親言語、次に既定言語を使います。見つからなければ元のメンバー名を表示します。日本語を `ja` で共用する場合、検査対象は `ja` にします。
+
+標準の `Display(ResourceType = ...)` は `Name` をキーとして検査します。プロパティ内で別のキーを使う場合やアプリ独自の見出しには、追加の `StructureResourceKey` を `GetMissingTranslations` の第 2 引数以降に渡せます。任意の関数の中でどのキーを参照するかは推測しません。手書きの定義では `builder.WithDisplayDefaults` に検査するキーを渡し、項目の `label` には表示用の関数を指定します。[手書きの登録例](../tests/DisplayContracts/DisplayDefaults.cs)
+
+生成時にも中立言語のファイルを検査したい場合は、プロジェクトに `<ItemGroup><AdditionalFiles Include="EstimateLabels.resx" /></ItemGroup>` を加えます。ファイル名をリソース型名と合わせます。生成器は不足したキー、重複したキー、同じ名前の複数のファイル、不正な XML を `SVGEN003` で通知します。[生成診断のテスト](../tests/StructuralView.GeneratorTests/DisplayResourceContracts.cs)
+
+## 表示上の階層と順序を変える
+
+[明細付きの見積書](../tests/DisplayContracts/DisplayDefaults.cs) では、`Offer.Total` が見積書、`Offer.Lines` が明細、`Offer.Rates` が料率の辞書です。
+
+| モデルでの指定 | 表示結果 | 画面ごとに元に戻す指定 |
+|---|---|---|
+| `StructureDisplay(Hidden = true)` | 送料を隠す | `Hidden = false` |
+| `StructureDisplayOrder(-1)` | 税額を先に出す | `ClearOrder = true` |
+| `StructureDisplay(Flatten = true)` | 合計グループを省き、子だけを表示する | `Flatten = false` |
+| `StructureDisplay(CollectionDisplay = StructureCollectionDisplay.List)` | 明細 7 の表示名は先頭なら 0 | `CollectionDisplay = StructureCollectionDisplay.Original` |
+| `StructureDisplay(CollectionDisplay = StructureCollectionDisplay.Entries)` | 料率の辞書のキーと値を別々に表示する | `CollectionDisplay = StructureCollectionDisplay.Original` |
+
+`Flatten` に `FlattenSeparator = "/"` と `FlattenSeparatorKey = nameof(EstimateLabels.Join)` を指定すると、合計の名前を子に付けます。日本語では区切りの訳が空文字のため「合計商品代」、フランス語では区切りの訳がなく、指定した `/` を使って「Total/Montant」になります。元の位置はどちらも `$.Total.Net` です。区切りのリソース型は `FlattenSeparatorResourceType` で変更できます。画面側の `FlattenSeparatorProvider` は表示言語を受け取り、null を返すと固定の区切り、未指定ならピリオドを使います。
+
+画面の指定は、属性の既定値、`WithType`、`WithMember`、`WithPath` の順に各設定を上書きします。グループの指定には `Offer.StructureFields.Total.Source`、明細には `Offer.StructureFields.Lines.Source` を使えます。表示名や書式は残し、配置の既定値だけを無効にするには `UseDefaultPlacement = false` を指定します。`UseDefaults = false` は既定の項目名や書式も無効にします。

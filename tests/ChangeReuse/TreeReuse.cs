@@ -10,6 +10,7 @@ internal static class TreeReuse
         PriceFilter();
         Failure();
         Reuse();
+        UseCase.Verified(5);
     }
 
     private static StructureSchema<Order> Define(Func<Line, decimal> read, bool exact = false)

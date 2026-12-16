@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using E = Immutive.StructuralView.Engine;
 
@@ -9,6 +10,7 @@ internal abstract record DefinitionFieldRule
 {
     internal required DefinitionPath Path { get; init; }
     internal StructureFieldContract? Contract { get; init; }
+    internal E.CatalogVariantDescriptor? Variant { get; init; }
     internal abstract Type ValueType { get; }
     internal abstract bool HasFormat { get; }
     internal abstract DefinitionFieldRule At(DefinitionPath path);
@@ -38,6 +40,28 @@ internal sealed record DefinitionFieldRule<TValue> : DefinitionFieldRule
 
 internal sealed partial class DefinitionContext
 {
+    internal E.StructureConfiguration? ReflectionRules { get; set; }
+
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    internal E.StructureConfiguration? RulesForChild(DefinitionPath path, E.FieldKind kind)
+    {
+        if (!IsReflected) return null;
+        var rules = ReflectionRules ?? E.StructureConfiguration.Empty;
+        object? equality = null;
+        if (kind == E.FieldKind.Scalar && rules.Rules.Count != 0 &&
+            Find(path).Member is { DeclaringType: not null } member)
+        {
+            var parent = DeclaredType(new(path.Steps[..^1]));
+            var owner = Nullable.GetUnderlyingType(parent) ?? parent;
+            foreach (var pair in rules.Rules)
+                if (pair.Key.Axis == E.OptionAxis.ElementEquality && pair.Key.DeclaredType == owner &&
+                    pair.Key.Member is { } entry && entry.DeclaringType == member.DeclaringType &&
+                    entry.Name == member.OriginalName)
+                    equality = pair.Value.Value;
+        }
+        return rules.ForChild(kind, equality);
+    }
+
     private readonly Dictionary<string, DefinitionFieldRule> fieldRules = new(StringComparer.Ordinal);
     // A batch has a finite set of declarations, even when the host is recursive.
     // Each placement retains the member object from the declaration.
@@ -72,6 +96,9 @@ internal sealed partial class DefinitionContext
     internal void CopyRulesFrom(DefinitionContext? source)
     {
         if (source is null) return;
+        ReflectionRules = source.ReflectionRules;
+        fixedIds = source.fixedIds;
+        removedFieldIds = source.removedFieldIds;
         foreach (var pair in source.fieldRules) fieldRules.Add(pair.Key, pair.Value);
         if (source.additions is { } rules) additions = new(rules, ReferenceEqualityComparer.Instance);
     }
@@ -79,7 +106,9 @@ internal sealed partial class DefinitionContext
     internal void ImportRules(string id, DefinitionContext child, bool repeated)
     {
         var prefix = DefinitionPath.Members([id]);
-        ImportRules(repeated ? prefix.Element() : prefix, child);
+        if (repeated) prefix = prefix.Element();
+        ImportRules(prefix, child);
+        ImportFieldIds(prefix, child);
     }
 
     internal void ImportRules(DefinitionPath prefix, DefinitionContext child)
@@ -116,6 +145,9 @@ internal sealed partial class DefinitionContext
         fieldRules[RuleKey(path)] = previous with { Comparer = comparer, ApplyComparer = true, Contract = contract };
     }
 
+    internal void SetVariant<TValue>(DefinitionPath path, E.CatalogVariantDescriptor descriptor)
+        => fieldRules[RuleKey(path)] = Rule<TValue>(path) with { Variant = descriptor };
+
     internal void SetFormat<TValue>(DefinitionPath path, Func<TValue, CultureInfo, string?> format)
         => fieldRules[RuleKey(path)] = Rule<TValue>(path) with { Format = format, ApplyFormat = true };
 
@@ -137,6 +169,8 @@ internal sealed partial class DefinitionContext
             var field = Find(rule.Path);
             if (field.Kind != E.FieldKind.Scalar || field.ValueType != rule.ValueType)
                 throw new ArgumentException("The configured field type does not match the schema.");
+            if (rule.Variant is { } variant && !ReferenceEquals(field.Variant, variant))
+                catalog = catalog.WithVariant(field.Reference, variant);
             if (!rule.HasSameComparer(previous?.fieldRules.GetValueOrDefault(RuleKey(rule.Path))))
                 catalog = rule.Configure(catalog, field.Reference);
         }

@@ -22,6 +22,53 @@ internal static class Measurements
         GC.KeepAlive(sink);
     }
 
+    internal static void Bulk()
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        Console.WriteLine($"# .NET {Environment.Version}  ServerGC={GCSettings.IsServerGC}  13 samples");
+        Console.WriteLine("operation\tus/op\tB/op\tmaps\tkeys");
+        static Prices Calculate(Charge c)
+        {
+            reads++;
+            var amount = c.Quantity * c.UnitPrice;
+            return new(amount, amount * 1.1m);
+        }
+        var item = StructureSchema.Define<Charge>("charge", b =>
+        {
+            b.Scalar("Id", c => c.Id);
+            b.Scalar("Quantity", c => c.Quantity);
+            b.Scalar("UnitPrice", c => c.UnitPrice);
+        });
+        StructureRepeat<Estimate, Charge> parts = null!;
+        var source = StructureSchema.Define<Estimate>("estimate", b =>
+            parts = b.Repeat("Parts", e => e.Parts, c => { keys++; return c.Id; }, item));
+        var view = Prices.StructureSchema;
+        var single = source.Extend(parts, view, Calculate, out var one);
+        var byType = source.ExtendAll(view, (Charge c) => Calculate(c), out var all);
+        var byDefinition = source.ExtendShared(item, view, Calculate, out var shared);
+        var before = new Estimate([.. Enumerable.Range(1, 256).Select(i => new Charge(i, 1, 100m))], []);
+        var after = new Estimate([.. before.Parts.Select(c => c.Id % 16 == 1 ? c with { Quantity = 2 } : c)], []);
+        foreach (bool every in new[] { false, true })
+        {
+            var elements = every ? parts.All() : parts.ByKey(1);
+            foreach (var (name, schema, prices) in new[]
+                     { ("extend", single, one), ("type", byType, all), ("shared", byDefinition, shared) })
+            {
+                var selected = schema.Select(elements.Get(prices.Get(Prices.StructureFields.Subtotal)),
+                    elements.Get(prices.Get(Prices.StructureFields.Total)));
+                int expected = every ? 16 : 1;
+                Measure(name + (every ? "/all256" : "/one256"), () =>
+                {
+                    int total = 0;
+                    foreach (var c in selected.Compare(before, after).Changes)
+                        total += (int)((decimal)c.After!.Value! - (decimal)c.Before!.Value!);
+                    return total;
+                }, 210 * expected, every ? 512 : 2, 512);
+            }
+        }
+        GC.KeepAlive(sink);
+    }
+
     private static void Addresses(bool shared)
     {
         static StructureSchema<Address> AddressSchema() =>

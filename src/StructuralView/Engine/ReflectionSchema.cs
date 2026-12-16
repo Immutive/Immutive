@@ -41,7 +41,14 @@ internal static class ReflectionSchema
     /// <exception cref="NotSupportedException">単一値、コレクションなど、オブジェクトの定義を持たない型です。</exception>
     [RequiresUnreferencedCode("Reflection inspection requires public members and attribute metadata.")]
     [RequiresDynamicCode("Reflection inspection constructs closed generic execution plans at runtime.")]
-    public static FieldSchema<T> CreateFieldSchema<T>() => ReflectionPlanBuilder.ObjectDefinition<T>.Schema.Value;
+    public static FieldSchema<T> CreateFieldSchema<T>(StructureConfiguration? rules = null)
+    {
+        if (GetPlan<T>(rules ?? StructureConfiguration.Empty).DescribeCatalog().Kind != CatalogKind.Object)
+            throw new NotSupportedException("Only object definitions can be reused as groups or extended.");
+        return rules is null || rules.Rules.Count == 0
+            ? ReflectionPlanBuilder.ObjectDefinition<T>.Schema.Value
+            : ReflectionPlanBuilder.ObjectDefinition<T>.Create(rules);
+    }
 
     /// <summary>入力値を読まずに宣言型の実効カタログを構築します。</summary>
     /// <typeparam name="T">入力ルートの宣言型。</typeparam>
@@ -65,7 +72,7 @@ internal static class ReflectionSchema
 
 // A deferred child can safely retain its parent's immutable ancestry.
 // Only entering a structural node adds a frame. Scalar leaves share it.
-internal sealed class TraversalState
+internal class TraversalState
 {
     internal const int MaxDepth = 256;
     private readonly TraversalState? parent;
@@ -75,7 +82,7 @@ internal sealed class TraversalState
     internal static TraversalState Root { get; } = new(true);
     internal TraversalState(bool deferred = false) => Deferred = deferred;
 
-    private TraversalState(TraversalState parent, object? tracked)
+    protected TraversalState(TraversalState parent, object? tracked)
     {
         this.parent = parent;
         this.tracked = tracked;
@@ -102,12 +109,12 @@ internal sealed class TraversalState
         return true;
     }
 
-    internal TraversalState Enter(object value, bool trackReference)
+    internal TraversalState Enter(object value, bool trackReference, bool hasViews = false)
     {
         if (!CanEnter(value, trackReference))
             throw new InvalidOperationException(depth >= MaxDepth
                 ? "Inspection depth limit exceeded." : "Cycle in inspection input.");
-        return new(this, trackReference ? value : null);
+        return hasViews ? new ViewFrame(this, trackReference ? value : null) : new(this, trackReference ? value : null);
     }
 }
 
@@ -148,12 +155,13 @@ internal sealed class ReflectionScalarPlan<T>(ScalarBinding<T> binding) : Reflec
 }
 
 internal sealed record BoundReflectionMember(PathSegment.Member Name,Func<object,object?> Read,ReflectionPlan Plan,
-    MemberInfo? Member, object? ElementMember = null);
+    MemberInfo? Member, object? ElementMember = null, bool HasView = false);
 
 internal sealed class ReflectionObjectPlan(Type type,Func<PathSegment,StructureNode> nullNode,
     ImmutableArray<BoundReflectionMember> members) : ReflectionPlan
 {
     private readonly bool trackReference=!type.IsValueType;
+    private readonly bool hasViews = members.Any(m => m.HasView);
     private readonly (BoundReflectionMember Member, PathSegment.Member Segment)[] boundMembers =
         members.Select(member => (member, member.Name)).ToArray();
 
@@ -200,7 +208,7 @@ internal sealed class ReflectionObjectPlan(Type type,Func<PathSegment,StructureN
     private StructureNode InspectElement(object? value, TraversalState state, PathSegment segment, int keySlot)
     {
         if (value is null) return nullNode(segment);
-        var ancestry = state.Enter(value, trackReference);
+        var ancestry = state.Enter(value, trackReference, hasViews);
         if (state.Deferred)
             return StructureNode.Group.DeferredObject(segment, layout,
                 i => boundMembers[i].Member.Plan.InspectNode(
@@ -274,6 +282,7 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
     private readonly record struct Address(Type Type,Type? Owner,MemberInfo? Member,bool Element);
     private readonly Dictionary<Address,DeferredReflectionPlan> plans=[];
     private int depth;
+    private readonly Dictionary<StructureResourceKey, MemberInfo> automaticKeys = [];
 
     internal ReflectionPlan Build(Type type,Type? owner=null,MemberInfo? member=null,bool element=false)
     {
@@ -292,19 +301,50 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
         object? memberAttribute=null,object? typeAttribute=null,object? fallback=null)
         => options.Resolve(owner??type,member,type,axis,memberAttribute,typeAttribute,fallback);
 
+    private static Decomposition? ShapeOf(MemberInfo? target)
+    {
+        if (target is null) return null;
+        bool atomic = target.IsDefined(typeof(StructureSchemaScalarAttribute), inherit: false);
+        bool structural = target.IsDefined(typeof(StructureSchemaStructureAttribute), inherit: false);
+        if (atomic && structural)
+            throw new InvalidOperationException($"Conflicting decomposition attributes on {target.Name}.");
+        return atomic ? Decomposition.Atomic : structural ? Decomposition.Structural : null;
+    }
+
     private ReflectionPlan Resolve(Type type,Type? owner,MemberInfo? member,bool element)
     {
         if(type.ContainsGenericParameters||type.IsByRefLike||type.IsPointer||type.IsByRef||
             type.IsFunctionPointer||type==typeof(void))
             throw new NotSupportedException($"Unsupported structure type: {type}.");
         var ruleMember=element?null:member;
-        var decomposition=Rule(type,owner,ruleMember,OptionAxis.Decomposition);
-        var equality=Rule(type,owner,ruleMember,OptionAxis.Equality);
-        var attributeFormatter=element?null:ReflectionPresentation.Formatter(member);
-        var nullable=Nullable.GetUnderlyingType(type);
-        if(decomposition is Decomposition.Atomic && ruleMember is not null &&
-            options.Rules.ContainsKey(new(owner??type,ruleMember,OptionAxis.Identity)))
-            throw new InvalidOperationException("Sequence identity override cannot be applied to an atomic collection.");
+        var nullable = Nullable.GetUnderlyingType(type);
+        // Resolve the shape before applying type-wide scalar equality. A
+        // structural exception should not inherit a scalar comparer, while
+        // an explicit comparer on that same structural member is an error.
+        object? shape = ShapeOf(ruleMember);
+        object? equality = null;
+        var attributeFormatter = element ? null : ReflectionPresentation.Formatter(member);
+        if (depth == 1 && member is null && owner is null)
+        {
+            shape = options.Root;
+            equality = options.RootEquality;
+        }
+        else if (member is not null && owner is not null)
+        {
+            var shapeAxis = element ? OptionAxis.ElementDecomposition : OptionAxis.Decomposition;
+            var equalityAxis = element ? OptionAxis.ElementEquality : OptionAxis.Equality;
+            shape = options.Rules.GetValueOrDefault(new(owner, member, shapeAxis))?.Value ?? shape;
+            equality = options.Rules.GetValueOrDefault(new(owner, member, equalityAxis))?.Value;
+        }
+        var decomposition = shape ?? Rule(type, null, null, OptionAxis.Decomposition,
+            typeAttribute: ShapeOf(nullable ?? type));
+        if (shape is not Decomposition.Structural)
+            equality ??= Rule(type, null, null, OptionAxis.Equality);
+        if (decomposition is Decomposition.Atomic && ruleMember is not null && owner is not null &&
+            (options.Rules.ContainsKey(new(owner, ruleMember, OptionAxis.Identity)) ||
+             options.Rules.ContainsKey(new(owner, ruleMember, OptionAxis.ElementDecomposition)) ||
+             options.Rules.ContainsKey(new(owner, ruleMember, OptionAxis.ElementEquality))))
+            throw new InvalidOperationException("Element rules cannot be applied to an atomic collection.");
         if(decomposition is Decomposition.Atomic)
             return (ReflectionPlan)Create(nameof(ScalarPlan),[type],equality,attributeFormatter);
         var schema=ReflectionDescriptor.Get(type);
@@ -316,16 +356,14 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
             throw new InvalidOperationException("Scalar equality or formatting requires scalar decomposition.");
         if(nullable is not null)
         {
-            if(decomposition is Decomposition.Structural)
-                throw new NotSupportedException("Explicit structural override on Nullable is not implemented.");
-            return (ReflectionPlan)Create(nameof(NullablePlan), [type], Build(nullable));
+            if (knownScalar) throw new NotSupportedException("A scalar type cannot be expanded.");
+            return (ReflectionPlan)Create(nameof(NullablePlan), [type], Build(nullable, owner, member, element));
         }
 
         var nullNode=(Func<PathSegment,StructureNode>)Create(nameof(NullFactory),[type]);
         if(schema.Shape!=SchemaShape.Object)
         {
-            if(decomposition is Decomposition.Structural)
-                throw new NotSupportedException("Structural override of non-object shapes is not implemented yet.");
+            if (knownScalar) throw new NotSupportedException("A scalar type cannot be expanded.");
             return BindCollection(schema,nullNode,element?null:owner,element?null:member);
         }
         if(schema.Members.Length==0)
@@ -341,7 +379,7 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
             if(inclusion is MemberInclusion.Ignore)continue;
             if(string.IsNullOrWhiteSpace(candidate.Id)||!ids.Add(candidate.Id))
                 throw new InvalidOperationException($"Invalid or duplicate member ID on {type}.");
-            var name=DescribeMember(candidate, type);
+            var name=DescribeMember(candidate, type, automaticKeys);
             var getter=(Func<object,object?>)Create(nameof(Accessor),
                 [candidate.Member.DeclaringType!,candidate.ValueType],candidate.Member);
             members.Add(new(name,getter,Build(candidate.ValueType,type,candidate.Member),candidate.Member));
@@ -355,13 +393,15 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
         return new ReflectionObjectPlan(type,nullNode,members.OrderBy(x=>x.Name.Id,StringComparer.Ordinal).ToImmutableArray());
     }
 
-    private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner)
+    private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner,
+        Dictionary<StructureResourceKey, MemberInfo>? automatic = null)
     {
-        var label=ReflectionPresentation.Label(candidate.Member);
+        var display=ReflectionPresentation.Defaults(candidate, automatic, out var label);
         var order=candidate.Member.GetCustomAttribute<global::Immutive.StructuralView.StructureDisplayOrderAttribute>(false)?.Order ??
             candidate.Member.GetCustomAttribute<DisplayAttribute>()?.GetOrder();
-        var projectionDefaults=order is null?null:new ProjectionOverride(Order:order);
-        return new PathSegment.Member(candidate.Id, candidate.Name, candidate.Member.DeclaringType, label, projectionDefaults, owner);
+        var projectionDefaults=DisplayDefaults.WithOrder(display, order);
+        return new PathSegment.Member(candidate.Id, candidate.Name, candidate.Member.DeclaringType, label, projectionDefaults, owner)
+            { DisplayDefaults = display };
     }
 
     private static object Create(string name,Type[] arguments,params object?[] values)

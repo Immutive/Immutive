@@ -32,6 +32,8 @@ v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に�
 
 ### そのほかの確認点
 
+- 矩形配列に対する `SVGEN002` は、[生成に対応したモデル](generated-shapes.md)では出なくなります。以前から有効なモデルへの診断や、対応していない型の診断は引き続き検査します。
+- [固定 ID](stable-ids.md) の指定は任意です。既存の自動 ID と違う ID を付ける場合は、選択の移行を確認してください。[DB に保存する選択](selection-parts.md)と JSON は同じ照合規則を使います。
 - `RepeatValues<TCollection, TElement>` が受け取る型の制約を `IReadOnlyList<TElement>?` から `IReadOnlyCollection<TElement>?` に広げました。既存のリストや配列はそのまま使えます。
 - レコードの公開プロパティに指定する属性を `[field: StructureSchemaKey]` と書くと、非公開の格納先に付きます。生成時の診断 `SVGEN004` はこの指定を情報として通知します。公開プロパティをキーにしたい場合は `[property: StructureSchemaKey]` に変更し、照合規則と保存済みの選択を確認してください。
 - 選択を復元できないときは `ArgumentException` を継承した `StructureSelectionRestoreException` が発生します。従来の `catch (ArgumentException)` は引き続き使えます。例外の型を完全一致で検査している場合は条件を見直します。新しい例外の `Errors` から選び直す項目を特定できます。

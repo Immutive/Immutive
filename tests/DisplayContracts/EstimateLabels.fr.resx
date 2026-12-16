@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="Estimate_Net" xml:space="preserve"><value>Montant</value></data>
+  <data name="Offer_Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Offer_Lines" xml:space="preserve"><value>Lignes</value></data>
+  <data name="Offer_Rates" xml:space="preserve"><value>Taux</value></data>
+  <data name="OrderExample_Charge_Id" xml:space="preserve"><value>Numéro</value></data>
+  <data name="OrderExample_Charge_Kind" xml:space="preserve"><value>  </value></data>
+  <data name="ChargeKind_Standard" xml:space="preserve"><value>Normal</value></data>
 </root>

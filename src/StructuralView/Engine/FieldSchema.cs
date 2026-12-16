@@ -97,7 +97,7 @@ internal sealed class FieldSchema<TSource>
         Definition = BindDefinition(original.Definition.InlineDefinition, reserved ?? original.Definition.RemovedIds);
     }
 
-    private FieldSchema(Action<Builder> define, FieldSchema<TSource>? existing, bool keepChildren = false)
+    private FieldSchema(Action<Builder> define, FieldSchema<TSource>? existing, bool keepChildren = false, bool inline = true)
     {
         ArgumentNullException.ThrowIfNull(define);
         Builder? builder = null;
@@ -112,7 +112,7 @@ internal sealed class FieldSchema<TSource>
         }
         members = FieldCatalog<TSource>.Builder.BuildMembers(fields => define(builder = new(fields)), inherited);
         selfEdges = builder!.SelfEdges is { } added ? [.. recursive ?? [], .. added] : recursive;
-        Definition = BindDefinition(existing?.Definition.InlineDefinition ?? true, existing?.Definition.RemovedIds);
+        Definition = BindDefinition(existing?.Definition.InlineDefinition ?? inline, existing?.Definition.RemovedIds);
     }
 
     private GeneratedSchema<TSource> BindDefinition(bool inline, ImmutableHashSet<string>? reserved)
@@ -133,6 +133,7 @@ internal sealed class FieldSchema<TSource>
 
     /// <summary>定義を一度だけ構築します。Getter は入力を読むときに実行します。</summary>
     public static FieldSchema<TSource> Define(Action<Builder> define) => new(define, null);
+    internal static FieldSchema<TSource> Declare(Action<Builder> define) => new(define, null, inline: false);
 
     /// <summary>定義に従って一つの入力を遅延評価するツリーを取得します。</summary>
     /// <remarks>取得した値はこの結果の中で共有します。利用を終えるまで入力を変更しないでください。</remarks>
@@ -181,9 +182,10 @@ internal sealed class FieldSchema<TSource>
 
     /// <summary>この定義に名前空間を割り当て、入力を読まずに項目を選べるカタログを作成します。</summary>
     /// <remarks>保存した選択を復元するときは、同じ用途に同じ ID を使ってください。</remarks>
-    public FieldCatalog<TSource> CreateFieldCatalog(CatalogId id, StructureConfiguration? options = null)
+    public FieldCatalog<TSource> CreateFieldCatalog(CatalogId id, StructureConfiguration? options = null,
+        IReadOnlyDictionary<string, string>? fixedIds = null)
         // Reserve the cached template for the fixed ID supplied by the generator.
-        => Definition.BuildCatalog(id, options);
+        => Definition.BuildCatalog(id, options, fixedIds);
 
     /// <summary>項目を追加した新しい定義を返します。元の定義や作成済みのカタログには影響しません。</summary>
     /// <exception cref="ArgumentException">同じ親の中で項目名が重複しています。</exception>
@@ -205,7 +207,14 @@ internal sealed class FieldSchema<TSource>
     public sealed class Builder : ScalarBuilder
     {
         private readonly FieldCatalog<TSource>.Builder fields;
+        private readonly Builder? owner;
+        private readonly DisplayDefaults? display;
         internal Builder(FieldCatalog<TSource>.Builder fields) => this.fields = fields;
+
+        private Builder(Builder source, DisplayDefaults? display)
+            => (owner, fields, this.display) = (source.owner ?? source, source.fields, display);
+
+        internal Builder WithDisplayDefaults(DisplayDefaults? defaults) => new(this, defaults);
 
         /// <inheritdoc/>
         public override void Scalar<TValue>(MemberId memberId, Func<TSource, TValue> getter,
@@ -290,20 +299,21 @@ internal sealed class FieldSchema<TSource>
             ArgumentNullException.ThrowIfNull(memberId);
             ArgumentNullException.ThrowIfNull(getter);
             var name = new PathSegment.Member(memberId.Value, label: label,
-                projectionDefaults: order is null ? null : new(Order: order), presentationOwner: typeof(TSource));
-            (SelfEdges ??= []).Add(owner =>
+                projectionDefaults: DisplayDefaults.WithOrder(display, order), presentationOwner: typeof(TSource))
+                { DisplayDefaults = display };
+            ((owner ?? this).SelfEdges ??= []).Add(owner =>
             {
                 var sequence = bind(owner);
                 return GeneratedMember<TSource>.Create(name, getter, () => sequence);
             });
         }
 
-        private void Add<TValue>(MemberId memberId, Func<TSource, TValue> getter, GeneratedSchema<TValue> schema,
+        internal void Add<TValue>(MemberId memberId, Func<TSource, TValue> getter, GeneratedSchema<TValue> schema,
             Func<CultureInfo, string?>? label, int? order = null)
         {
             ArgumentNullException.ThrowIfNull(memberId);
             fields.Register(memberId.Value, getter, schema, label,
-                projectionDefaults: order is null ? null : new(Order: order));
+                projectionDefaults: DisplayDefaults.WithOrder(display, order), display: display);
         }
     }
 }

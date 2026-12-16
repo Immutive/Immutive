@@ -33,6 +33,7 @@ CheckFlatten();
 CheckStates();
 CheckEscaping();
 Console.WriteLine("注文の表示順、翻訳と書式の優先順位、並行出力、Markdown と HTML のエスケープを確認しました。");
+UseCase.Verified(35);
 
 static StructureSchema<Order> Select(StructureSchema<Order> schema, bool shippingFirst)
 {

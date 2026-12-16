@@ -22,6 +22,10 @@ internal static partial class DisplayTree
             CheckMatching(schema);
         }
         CheckReuse();
+        UseCase.Verified(29);
+        UseCase.Verified(30);
+        UseCase.Verified(31);
+        UseCase.Verified(34);
     }
 
     private static void CheckOrder(StructureSchema<Order> schema)

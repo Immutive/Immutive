@@ -62,15 +62,12 @@ internal sealed class SavedFieldSelection
     public IReadOnlyList<SavedElementSelector> ElementSelectors { get; }
 }
 
-/// <summary>保存できる繰り返し指定の種別です。</summary>
-internal enum SavedRepeatKind
+// 保存可能性とキーの符号化は、JSON と保存部品で共通に検査する。
+internal readonly record struct EncodedElement(FieldReference Scope, StructureSelectionKind Kind,
+    FieldRepetition Repetition, int? Index = null, StructureSelectionKey? Key = null)
 {
-    /// <summary>全要素。</summary>
-    All = 1,
-    /// <summary>元の位置で指定した要素。</summary>
-    ByIndex = 2,
-    /// <summary>キーで指定した要素。</summary>
-    ByKey = 3
+    internal SavedElementSelector ToSaved()
+        => new(Scope, Kind, new(Repetition.Kind, Repetition.KeyPolicyId), Index, Key);
 }
 
 // All selects a whole collection, but still depends on how two inputs are aligned.
@@ -84,8 +81,8 @@ internal sealed record SavedElementMatch([property: JsonRequired] GroupKind Kind
 /// <param name="Index">ByIndex のときだけ指定する 0 始まりの位置。</param>
 /// <param name="Key">ByKey のときだけ指定する保存用キー。</param>
 /// <param name="Match">この位置の照合方法。形式 1 のときだけ省略されます。</param>
-internal sealed record SavedElementSelector(FieldReference Scope, SavedRepeatKind Kind,
-    SavedElementMatch? Match, int? Index = null, CatalogKeyToken? Key = null);
+internal sealed record SavedElementSelector(FieldReference Scope, StructureSelectionKind Kind,
+    SavedElementMatch? Match, int? Index = null, StructureSelectionKey? Key = null);
 
 /// <summary>復元できない選択の位置と理由です。設定全体の不備では位置と参照は null です。</summary>
 /// <param name="SelectionIndex">保存された選択の 0 始まりの位置。</param>

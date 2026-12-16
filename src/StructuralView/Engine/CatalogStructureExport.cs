@@ -29,7 +29,7 @@ internal sealed partial class FieldCatalog<TSource>
 }
 
 // A persistent composition tree retains only schema metadata, never the input mapper.
-internal sealed class DefinitionSource
+internal sealed partial class DefinitionSource
 {
     private readonly CatalogId? id;
     private readonly SharedCatalogGraph? graph;
@@ -140,16 +140,22 @@ internal sealed partial class SharedCatalogGraph
 {
     internal bool ContainsAll(HashSet<PathSegment.Member> pending)
     {
+        foreach (var member in Members())
+            if (pending.Remove(member) && pending.Count == 0) return true;
+        return false;
+    }
+
+    internal IEnumerable<PathSegment.Member> Members()
+    {
         var seen = new HashSet<Node> { root };
         var queue = new Queue<Node>();
         queue.Enqueue(root);
         while (queue.TryDequeue(out var node))
             foreach (var edge in node.Children)
             {
-                if (edge.Member is { } member && pending.Remove(member.Identity) && pending.Count == 0) return true;
+                if (edge.Member is { } member) yield return member.Identity;
                 if (seen.Add(edge.Child)) queue.Enqueue(edge.Child);
             }
-        return false;
     }
 
     internal CatalogStructure.Source Export(FieldReference? parent, Func<Type, string> typeId,

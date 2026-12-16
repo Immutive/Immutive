@@ -6,7 +6,8 @@ namespace Immutive.StructuralView.Engine;
 // Only the catalog being built binds these members. Domain plans and previously
 // bound schemas never acquire additions. A member has one definition, but its
 // public reference also identifies the host catalog and the path to its parent.
-internal abstract class CatalogAddition(CatalogId owner, MemberId name, Func<CultureInfo, string?>? label, bool localId, Type itemType)
+internal abstract partial class CatalogAddition(CatalogId owner, MemberId name, Func<CultureInfo, string?>? label,
+    bool localId, Type itemType, PathSegment.Member? source = null)
 {
     internal CatalogId Owner => owner;
     internal string Name => name.Value;
@@ -15,7 +16,9 @@ internal abstract class CatalogAddition(CatalogId owner, MemberId name, Func<Cul
     // Preserve the catalog builder's qualified paths and original traversal order.
     internal PathSegment.Member Member { get; } = new(localId ? name.Value :
         "extension:" + FieldPathEncoding.Encode(owner.Value) + ":" + FieldPathEncoding.Encode(name.Value),
-        name.Value, label: label, presentationOwner: localId ? itemType : null);
+        source?.OriginalName ?? name.Value, label: label, projectionDefaults: source?.ProjectionDefaults,
+        presentationOwner: source?.PresentationOwner ?? (localId ? itemType : null))
+        { DisplayDefaults = source?.DisplayDefaults };
     internal abstract Type ValueType { get; }
     internal abstract BoundReflectionMember? Reflection(Type type);
 
@@ -37,7 +40,7 @@ internal abstract class CatalogAddition(CatalogId owner, MemberId name, Func<Cul
             : requested;
     }
 
-    internal sealed class Batch<T>(CatalogId owner, FieldSchema<T>? scope) : FieldSchema<T>.ScalarBuilder
+    internal sealed partial class Batch<T>(CatalogId owner, FieldSchema<T>? scope) : FieldSchema<T>.ScalarBuilder
     {
         internal CatalogId Owner => owner;
         private readonly SortedDictionary<string, CatalogAddition> members = new(StringComparer.Ordinal);
@@ -49,13 +52,17 @@ internal abstract class CatalogAddition(CatalogId owner, MemberId name, Func<Cul
         internal PathSegment.Member Add<TValue>(MemberId memberId, Func<T, TValue> getter, Func<CultureInfo, string?>? label,
             string? comparisonId = null, bool localId = true)
         {
-            if (closed) throw new InvalidOperationException("The builder is closed.");
             ArgumentNullException.ThrowIfNull(memberId);
             ArgumentNullException.ThrowIfNull(getter);
-            if (memberId.Value.StartsWith("auto:s:", StringComparison.Ordinal))
-                throw new ArgumentException("Reserved occurrence ID prefix.", nameof(memberId));
-            var added = new CatalogAddition.Scalar<T, TValue>(owner, memberId, getter, scope?.Definition, label, comparisonId, localId);
-            members.Add(memberId.Value, added);
+            return Register(new CatalogAddition.Scalar<T, TValue>(owner, memberId, getter, scope?.Definition, label, comparisonId, localId));
+        }
+
+        private PathSegment.Member Register(CatalogAddition added)
+        {
+            if (closed) throw new InvalidOperationException("The builder is closed.");
+            if (added.Name.StartsWith("auto:s:", StringComparison.Ordinal))
+                throw new ArgumentException("Reserved occurrence ID prefix.", nameof(added));
+            members.Add(added.Name, added);
             return added.Member;
         }
 
@@ -69,7 +76,8 @@ internal abstract class CatalogAddition(CatalogId owner, MemberId name, Func<Cul
     }
 
     internal abstract class For<T>(CatalogId owner, MemberId name, Func<CultureInfo, string?>? label,
-        GeneratedSchema<T>? scope, bool localId) : CatalogAddition(owner, name, label, localId, typeof(T))
+        GeneratedSchema<T>? scope, bool localId, PathSegment.Member? source = null)
+        : CatalogAddition(owner, name, label, localId, typeof(T), source)
     {
         internal bool Applies(GeneratedSchema<T> definition) => scope is null || ReferenceEquals(scope, definition);
         internal abstract BoundGeneratedMember<T> Generated();

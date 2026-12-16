@@ -15,6 +15,40 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
 var options = new CSharpParseOptions(LanguageVersion.CSharp14);
 var serial = 0;
 
+Run("生成した矩形配列・Flags・相互再帰と明示した単一値を型付きで選択し、Reflection と照合", () =>
+{
+    using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("GeneratedShapes.cs")!);
+    Execute(reader.ReadToEnd(), checkAllWarnings: true);
+    UseCase.Verified(1);
+    UseCase.Verified(6);
+});
+
+Run("座標・Flags のキー・入れ子の指定は宣言型に従う", () =>
+{
+    var (compilation, generated) = Generate("""
+using Immutive.StructuralView;
+[GenerateStructureSchema("stock")]
+public sealed record Stock(int[,] GridOf, Options Flags, Options[] Routes);
+[System.Flags] public enum Options { Tracked = 1 }
+public static class Probe
+{
+    public static void Run()
+    {
+        var fields = Stock.StructureFields;
+        _ = fields.GridOf.Cells.ByIndex(0);
+        _ = fields.GridOf.Cells.ByCoordinate("0,1");
+        _ = fields.Flags.ByIndex(0);
+        _ = fields.Flags.ByKey("Tracked");
+        _ = fields.Routes.ByIndex(0).ByKey("Tracked");
+    }
+}
+""");
+    Assert(!generated.Diagnostics.Any(), "有効なモデルを生成できる");
+    var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+    Assert(errors.Select(d => d.Id).SequenceEqual(["CS1061", "CS1503", "CS1061", "CS1503", "CS1503"]),
+        string.Join("\n", errors.Select(d => d.ToString())));
+});
+
 Run("矩形配列の軸、座標の選択、保存と表示", ShapeContracts.CheckGrid);
 Run("Flags の符号ビット、未定義値、表示名、選択と保存", ShapeContracts.CheckFlags);
 Run("相互に参照する部品と組立の経路を有限に選ぶ", ShapeContracts.CheckParts);
@@ -1226,9 +1260,14 @@ using System.ComponentModel.DataAnnotations;
 [GenerateStructureSchema("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] Delivery Shipping);
 public record Delivery(decimal Fee);
 """);
-DiagnosticCase("相互再帰", "SVGEN002", """
-[GenerateStructureSchema("x")] public record Model(Child Child);
-public record Child(Model Parent);
+DiagnosticCase("同じ項目で単一値と構造を同時に指定できない", "SVGEN003", """
+[GenerateStructureSchema("x")] public record Model([property: StructureSchemaScalar, StructureSchemaStructure] int Value);
+""");
+DiagnosticCase("既知の単一値に構造を要求しない", "SVGEN003", """
+[GenerateStructureSchema("x")] public record Model([property: StructureSchemaStructure] int Value);
+""");
+DiagnosticCase("単一値の生成ルートで子メンバーを生成しない", "SVGEN002", """
+[GenerateStructureSchema("x"), StructureSchemaScalar] public record Model(int Value);
 """);
 DiagnosticCase("異なる要素型の列を暗黙に一方へ決めない", "SVGEN002", """
 using System.Collections.Generic;
@@ -1245,11 +1284,6 @@ using System.Collections.Generic;
 public record Item(int Id);
 [GenerateStructureSchema("x")] public record Model(HashSet<Item> Items);
 """);
-DiagnosticCase("Flags を辞書キーとして暗黙に単一値化しない", "SVGEN002", """
-using System.Collections.Generic;
-[System.Flags] public enum Bits { A = 1, B = 2 }
-[GenerateStructureSchema("x")] public record Model(Dictionary<Bits, int> Items);
-""");
 DiagnosticCase("オブジェクトを辞書の単一キーにしない", "SVGEN002", """
 using System.Collections.Generic;
 public record Item(int Id);
@@ -1263,24 +1297,9 @@ DiagnosticCase("辞書内の名前付きタプルを実フィールドと別名�
 using System.Collections.Generic;
 [GenerateStructureSchema("x")] public record Model(Dictionary<int, (string Name, decimal Price)> Products);
 """);
-DiagnosticCase("再帰する辞書を生成しない", "SVGEN002", """
-using System.Collections.Generic;
-[GenerateStructureSchema("x")] public record Model([property: StructureSchemaKey] int Id, Dictionary<int, Model> Items);
-""");
-DiagnosticCase("Flags の配列を暗黙に単一値化しない", "SVGEN002", """
-[System.Flags] public enum Bits { A = 1, B = 2 }
-[GenerateStructureSchema("x")] public record Model(Bits?[] Values);
-""");
 DiagnosticCase("一覧に要素用の DisplayFormat を適用しない", "SVGEN003", """
 using System.ComponentModel.DataAnnotations;
 [GenerateStructureSchema("x")] public record Model([property: DisplayFormat(DataFormatString = "{0:N2}")] decimal[] Fees);
-""");
-DiagnosticCase("多次元配列", "SVGEN002", """
-[GenerateStructureSchema("x")] public record Model(double[,] Values);
-""");
-DiagnosticCase("Flags enum の暗黙な意味変更を禁止", "SVGEN002", """
-[System.Flags] public enum Bits { A = 1, B = 2 }
-[GenerateStructureSchema("x")] public record Model(Bits? Value);
 """);
 DiagnosticCase("ジェネリックな生成ルート", "SVGEN001", """
 [GenerateStructureSchema("x")] public record Model<T>(T Value);
@@ -1303,6 +1322,8 @@ DiagnosticCase("生成する型名の衝突", "SVGEN001", """
 [GenerateStructureSchema("x")] public record Model(int Value);
 public static class ModelStructure { }
 """);
+
+Run("表示属性、リソースの競合、追加ファイルの検査", () => DisplayResourceContracts.Verify(references, options));
 
 Console.WriteLine($"生成・Visitor検証: {passed} 件成功、{failures.Count} 件失敗");
 foreach (var failure in failures) Console.Error.WriteLine(failure);

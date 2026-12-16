@@ -47,5 +47,6 @@ internal static class Reopen
         // 互換性を判断した後、選択を引き継ぐ場合は新しい規則が適用される。
         if (changed.RestoreSelection(selection).Read(input).Values.Single().Value is not 360 || reads != 2)
             throw new InvalidOperationException("再登録した金額の規則が適用されません。");
+        UseCase.Verified(27);
     }
 }

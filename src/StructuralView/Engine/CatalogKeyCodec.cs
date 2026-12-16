@@ -3,19 +3,13 @@ using System.Numerics;
 
 namespace Immutive.StructuralView.Engine;
 
-/// <summary>キーを保存するためのデータです。照合には入力のキー比較規則を使います。</summary>
-/// <param name="CodecId">キーの符号化方式の識別子。</param>
-/// <param name="Version">この方式の版。</param>
-/// <param name="Payload">表示言語に依存しない値の表現。</param>
-internal sealed record CatalogKeyToken(string CodecId, int Version, string Payload);
-
 internal abstract class CatalogKeyCodec
 {
     internal abstract Type KeyType { get; }
     internal abstract string Id { get; }
     internal abstract int Version { get; }
 
-    internal void Validate(CatalogKeyToken token)
+    internal void Validate(StructureSelectionKey token)
     {
         ArgumentNullException.ThrowIfNull(token);
         if(!StringComparer.Ordinal.Equals(Id,token.CodecId)||Version!=token.Version)
@@ -23,8 +17,8 @@ internal abstract class CatalogKeyCodec
         ArgumentNullException.ThrowIfNull(token.Payload);
     }
 
-    internal abstract CatalogKeyToken Encode(object key);
-    internal abstract object Decode(CatalogKeyToken token);
+    internal abstract StructureSelectionKey Encode(object key);
+    internal abstract object Decode(StructureSelectionKey token);
 
     internal static CatalogKeyCodec? Standard(Type type)
         => type==typeof(string)?StringCodec:
@@ -50,9 +44,7 @@ internal abstract class CatalogKeyCodec
         if (input.Length > 32 * 12 - 1) throw new FormatException("Coordinate is too long.");
         var parts = input.Split(',');
         if (parts.Length is < 2 or > 32) throw new FormatException("Invalid coordinate dimension.");
-        var result = new ResultArray<int>(System.Collections.Immutable.ImmutableArray.CreateRange(
-            parts.Select(p => int.Parse(p, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture))));
-        return EncodeCoordinate(result) == input ? result : throw new FormatException("Noncanonical coordinate.");
+        return new(System.Collections.Immutable.ImmutableArray.CreateRange(parts.Select(Integer<int>.Decode)));
     }
 
     private static readonly CatalogKeyCodec StringCodec=new Typed<string>("string",1,
@@ -67,9 +59,20 @@ internal abstract class CatalogKeyCodec
             typeof(T)==typeof(sbyte)?"int8":typeof(T)==typeof(short)?"int16":
             typeof(T)==typeof(ushort)?"uint16":typeof(T)==typeof(int)?"int32":
             typeof(T)==typeof(uint)?"uint32":typeof(T)==typeof(long)?"int64":"uint64";
-        internal static readonly CatalogKeyCodec Codec=new Typed<T>(GetId(),1,
-            x=>x.ToString(null,CultureInfo.InvariantCulture),
-            x=>T.Parse(x,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture));
+        internal static readonly CatalogKeyCodec Codec = new Typed<T>(GetId(), 1,
+            x => x.ToString(null, CultureInfo.InvariantCulture), Decode);
+
+        internal static T Decode(string input)
+        {
+            // Parse は末尾の NUL も許す。標準の整数キーは符号込みで最大 20 文字。
+            Span<char> canonical = stackalloc char[20];
+            if (input.Length > canonical.Length) throw new FormatException("Integer key is too long.");
+            var value = T.Parse(input, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            if (!value.TryFormat(canonical, out int length, default, CultureInfo.InvariantCulture) ||
+                !input.AsSpan().SequenceEqual(canonical[..length]))
+                throw new FormatException("Noncanonical integer key.");
+            return value;
+        }
     }
 
     internal sealed class Typed<T>:CatalogKeyCodec where T:notnull
@@ -89,13 +92,13 @@ internal abstract class CatalogKeyCodec
             Id=id;Version=version;this.encode=encode;this.decode=decode;
         }
 
-        internal override CatalogKeyToken Encode(object key)
+        internal override StructureSelectionKey Encode(object key)
         {
             if(key is not T value)throw new ArgumentException("Wrong key type.");
             return new(Id,Version,encode(value)??throw new InvalidOperationException("Null key payload."));
         }
 
-        internal override object Decode(CatalogKeyToken token)
+        internal override object Decode(StructureSelectionKey token)
         {
             Validate(token);
             var key=decode(token.Payload);

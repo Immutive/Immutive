@@ -4,22 +4,30 @@ using OrderExample;
 using Immutive.StructuralView;
 
 CheckOrders();
+UseCase.Verified(8);
 CheckSchemaAttributes();
 CheckSavedFields();
+UseCase.Verified(23);
 CheckRuleMigration();
 CheckRequestedRows();
+UseCase.Verified(17);
 CheckSelectionFeedback();
 SelectionScreen.CheckSavedRows();
 SelectionScreen.CheckOrigins();
 StoredColumns.Check();
+SelectionParts.Check();
 MovingField.Check();
+StableIds.Check();
 CheckScopes();
 CheckPredicate();
 CheckPredicateOwner();
 CheckStates();
+UseCase.Verified(20);
 CheckCaching();
+UseCase.Verified(3);
 CheckPriceSharing();
 CheckLogicalTree();
+UseCase.Verified(41);
 CheckFieldLookup();
 CheckMapOrigins();
 ArrayVisits.Check();
@@ -644,6 +652,8 @@ static void CheckStates()
 
 static void CheckLogicalTree()
 {
+    Check(Enum.GetValues<StructureFieldKind>().SequenceEqual([StructureFieldKind.Scalar, StructureFieldKind.Group, StructureFieldKind.Repeated]));
+    Check(Enum.GetValues<StructureNodeKind>().ToHashSet().SetEquals([StructureNodeKind.Scalar, StructureNodeKind.Group]));
     var packing = StructureSchema.Define<Packing>("packing", b =>
         b.RepeatValues<int[], int>("Quantities", x => x.Quantities));
     var shipment = StructureSchema.Define<Shipment>("shipment", b =>

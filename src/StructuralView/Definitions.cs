@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using E = Immutive.StructuralView.Engine;
@@ -14,6 +15,19 @@ public static class StructureSchema
     [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
     [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
     public static StructureSchema<T> From<T>(string id) => StructureSchema<T>.FromReflection(id);
+
+    /// <summary>宣言型と直接のメンバーごとの規則を指定し、公開メンバーからスキーマを作成します。</summary>
+    /// <remarks>コールバックを一度呼び、確定した規則を保持します。入力の値は読みません。</remarks>
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
+    public static StructureSchema<T> From<T>(string id, Action<StructureRules> configure)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentNullException.ThrowIfNull(configure);
+        var rules = new StructureRules();
+        configure(rules);
+        return StructureSchema<T>.FromReflection(id, rules.Build());
+    }
 
     /// <summary>取得関数、グループ、繰り返しからスキーマを定義します。</summary>
     public static StructureSchema<T> Define<T>(string id, Action<StructureBuilder<T>> define)
@@ -70,17 +84,18 @@ public sealed partial class StructureSchema<T>
 
     [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
     [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
-    internal static StructureSchema<T> FromReflection(string id)
+    internal static StructureSchema<T> FromReflection(string id, E.StructureConfiguration? rules = null)
     {
-        var catalog = E.ReflectionSchema.CreateFieldCatalog<T>(new(id));
-        return new(catalog, new(new object(), reflection: true),
-            new(() => E.ReflectionSchema.CreateFieldSchema<T>()),
+        var catalog = E.ReflectionSchema.CreateFieldCatalog<T>(new(id), rules);
+        return new(catalog, new(new object(), reflection: true) { ReflectionRules = rules },
+            new(() => E.ReflectionSchema.CreateFieldSchema<T>(rules)),
             catalog.InspectStructure, catalog.CompareStructure);
     }
 
     internal static StructureSchema<T> FromSchema(string id, E.FieldSchema<T> schema, DefinitionContext context)
     {
-        var catalog = schema.CreateFieldCatalog(new(id));
+        var catalog = schema.CreateFieldCatalog(new(id), fixedIds: context.FixedFieldIds);
+        context.RequireAvailableIds(catalog);
         context.Attach(catalog);
         catalog = context.ConfigureCatalog(catalog);
         return new(catalog, context, new(() => schema), catalog.InspectStructure, catalog.CompareStructure);
@@ -144,6 +159,20 @@ public sealed partial class StructureSchema<T>
         return new(context, path);
     }
 
+    /// <summary>Reflection で定義した直接の単一値を、メンバー ID を記述せずに参照します。</summary>
+    [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
+    public StructureField<T, TValue> GetField<TValue>(Expression<Func<T, TValue>> member)
+    {
+        var selected = E.InspectionSelector.Resolve(member);
+        var id = new E.SchemaMember(selected, typeof(TValue)).Id;
+        var field = GetField<TValue>(id);
+        var definition = field.Validate(context);
+        if (definition.Member is not { } declared || declared.DeclaringType != selected.DeclaringType ||
+            declared.OriginalName != selected.Name)
+            throw new ArgumentException("The member is not declared by this reflection schema.", nameof(member));
+        return field;
+    }
+
     /// <summary>グループの型付きハンドルを取得します。</summary>
     [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
     [RequiresDynamicCode("Reflection schemas construct generic execution plans at runtime.")]
@@ -155,7 +184,9 @@ public sealed partial class StructureSchema<T>
         var declared = context.DeclaredType(path);
         if ((Nullable.GetUnderlyingType(declared) ?? declared) != typeof(TGroup))
             throw new ArgumentException($"Expected a group of declared type {typeof(TGroup)}.", nameof(memberIds));
-        return new(new(context, path, [], context.ChildSchema<TGroup>(path, () => StructureSchema.From<TGroup>(Id + ":group"))));
+        var child = context.ChildSchema(path, () =>
+            StructureSchema<TGroup>.FromReflection(Id + ":group", context.RulesForChild(path, E.FieldKind.Group)));
+        return new(new(context, path, [], child));
     }
 
     /// <summary>繰り返しの型付きハンドルを取得します。</summary>
@@ -167,15 +198,17 @@ public sealed partial class StructureSchema<T>
         var field = context.Find(path);
         if (field.Repetition?.ElementType != typeof(TElement))
             throw new ArgumentException($"Expected repeated elements of declared type {typeof(TElement)}.", nameof(memberIds));
-        return new(context, path, [], context.ChildSchema<TElement>(path, () => StructureSchema.From<TElement>(Id + ":element")));
+        var element = context.ChildSchema(path, () => StructureSchema<TElement>.FromReflection(Id + ":element",
+            context.RulesForChild(path, context.Find(path.Element()).Kind)));
+        return new(context, path, [], element);
     }
 
     /// <summary>選択した項目と要素の選択条件を、版付きの JSON に保存します。</summary>
     /// <remarks>入力値、取得関数、条件関数、表示設定は保存しません。</remarks>
     public string SaveSelection()
     {
-        var prepared = PreparedSelection ?? throw new InvalidOperationException("Select fields before saving a selection.");
-        return JsonSerializer.Serialize(new StructureSelectionDocument("StructuralView.Selection", E.FieldSelectionSnapshot.CurrentVersion, Id, prepared.Export()),
+        var snapshot = RequireSelectionForExport().Export();
+        return JsonSerializer.Serialize(new StructureSelectionDocument("StructuralView.Selection", snapshot.Version, Id, snapshot),
             StructureSelectionJsonContext.Default.StructureSelectionDocument);
     }
 
@@ -227,10 +260,13 @@ public sealed class StructureSelectionRestoreException : ArgumentException
         => Errors = Array.AsReadOnly<StructureSelectionError>([new(null, null, null, message)]);
 
     internal StructureSelectionRestoreException(E.FieldSelectionRestoreException error, string paramName)
+        : this(error.Errors.Select(e => new StructureSelectionError(
+            e.SelectionIndex, e.Reference?.CatalogId.Value, e.Reference?.FieldId.Value, e.Message)).ToArray(), paramName, error) { }
+
+    internal StructureSelectionRestoreException(StructureSelectionError[] errors, string paramName, Exception? inner = null)
         : base("The saved selection could not be restored: " +
-            string.Join("; ", error.Errors.Select(e => e.Message)), paramName, error)
-        => Errors = Array.AsReadOnly(error.Errors.Select(e => new StructureSelectionError(
-            e.SelectionIndex, e.Reference?.CatalogId.Value, e.Reference?.FieldId.Value, e.Message)).ToArray());
+            string.Join("; ", errors.Select(e => e.Message)), paramName, inner)
+        => Errors = Array.AsReadOnly(errors);
 
     /// <summary>設定全体の不備、または各指定で最初に見つかった不備を保存順に返します。</summary>
     public IReadOnlyList<StructureSelectionError> Errors { get; }
@@ -306,7 +342,7 @@ public sealed partial class StructureBuilder<T>
         StructureSchema<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null)
     {
         ArgumentNullException.ThrowIfNull(element);
-        builder.Repeat(context.NewMember(id), read, element.ReusableSchema(), label, order);
+        builder.RepeatValues(context.NewMember(id), read, element.ReusableElement(), label, order);
         context.Register(id, typeof(IReadOnlyList<TElement>), element, element.Context, repeated: true);
         return new(HandleContext, HandlePath(id), [], element);
     }

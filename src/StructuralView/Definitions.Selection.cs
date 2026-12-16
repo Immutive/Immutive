@@ -99,7 +99,7 @@ internal sealed class PlacedSelection<T, TValue>(DefinitionContext context, Defi
     {
         var field = Validate(target);
         var resolved = new E.ElementSelector[selectors.Length];
-        for (int i = 0; i < selectors.Length; i++) resolved[i] = selectors[i].Resolve(target);
+        for (int i = 0; i < selectors.Length; i++) resolved[i] = target.Rebind(context, selectors[i].Resolve(target));
         return new(typeof(TValue), field.Reference, resolved);
     }
 }
@@ -183,8 +183,8 @@ public sealed class StructureRepeat<T, TElement>
             var field = target.Owner<T>().Catalog.GetChildren(map.Reference).Single(f => f.IsMapKey);
             var outer = repeat.OuterSelectors;
             var rules = new E.ElementSelector[outer.Length + 1];
-            for (int i = 0; i < outer.Length; i++) rules[i] = outer[i].Resolve(target);
-            rules[^1] = selector;
+            for (int i = 0; i < outer.Length; i++) rules[i] = target.Rebind(repeat.Context, outer[i].Resolve(target));
+            rules[^1] = target.Rebind(repeat.Context, selector);
             return new(map.Repetition.KeyType!, field.Reference, rules);
         }
     }
@@ -305,12 +305,14 @@ public sealed class StructureGroup<T, TGroup>
 }
 
 internal sealed class Placement<T, TChild>(DefinitionContext context, DefinitionPath prefix,
-    ElementRule[] selectors, StructureSchema<TChild> definition, DeclarationPath[]? declarations = null)
+    ElementRule[] selectors, StructureSchema<TChild>? definition, DeclarationPath[]? declarations = null,
+    StructureDeclaration<TChild>? declaration = null)
 {
     internal DefinitionContext Context => context;
     internal DefinitionPath Prefix => prefix;
-    internal StructureSchema<TChild> Definition => definition;
+    internal StructureSchema<TChild> Definition => definition ?? declaration!.Schema;
     internal bool HasElementSelectors => selectors.Length != 0;
+    internal bool SelectsAll => selectors.All(selector => selector.SelectsAll);
     internal DeclarationPath[] Declarations { get; } = declarations ?? [new(context, prefix, DefinitionPath.Members([]))];
 
     internal void Validate(DefinitionContext target)
@@ -322,7 +324,7 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
     internal StructureSelection<T> Get<TValue>(StructureField<TChild, TValue> field)
     {
         ArgumentNullException.ThrowIfNull(field);
-        field.Context.RequireFamily(definition.Context);
+        field.Context.RequireFamily(Definition.Context);
         return new PlacedSelection<T, TValue>(context, prefix.Concat(field.Path), selectors,
             [.. Declarations, new(field.Context, field.Path, prefix)]);
     }
@@ -336,7 +338,7 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
     internal StructureGroup<T, TNext> Group<TNext>(StructureGroup<TChild, TNext> group)
     {
         ArgumentNullException.ThrowIfNull(group);
-        group.Placement.Context.RequireFamily(definition.Context);
+        group.Placement.Context.RequireFamily(Definition.Context);
         if (group.Placement.HasElementSelectors)
             throw new ArgumentException("Bind nested groups from the enclosing element.", nameof(group));
         return new(new(context, prefix.Concat(group.Placement.Prefix), selectors, group.Definition,
@@ -346,7 +348,7 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
     internal StructureRepeat<T, TNext> Repeat<TNext>(StructureRepeat<TChild, TNext> repeat)
     {
         ArgumentNullException.ThrowIfNull(repeat);
-        repeat.Context.RequireFamily(definition.Context);
+        repeat.Context.RequireFamily(Definition.Context);
         if (repeat.OuterSelectors.Length != 0)
             throw new ArgumentException("Bind nested repeats from the enclosing element.", nameof(repeat));
         return new(context, prefix.Concat(repeat.Path), selectors, repeat.Element,
@@ -439,6 +441,10 @@ internal sealed partial class DefinitionContext
         if (child is not null) ImportRules(id, child, repeated);
     }
 
+    // 相互参照の宣言から構築途中の子の規則を読み取らない。
+    internal void RegisterReference<T>(string id, Type type, StructureDeclaration<T> declaration, bool repeated = false)
+        => members.Add(id, new(type, declaration, declaration.Context, repeated));
+
     internal void RegisterSelf(string id, Type type) => members.Add(id, new(type, null, this, true, true));
     internal void AttachOwner(object owner) => ownerSchema ??= owner;
     internal StructureSchema<T> Owner<T>() => ownerSchema as StructureSchema<T>
@@ -477,7 +483,11 @@ internal sealed partial class DefinitionContext
         if (registered?.Self == true)
             return current.ownerSchema as StructureSchema<TChild> ?? throw new ArgumentException("The recursive child type does not match.");
         if (registered?.StructureSchema is StructureSchema<TChild> schema) return schema;
+        if (registered?.StructureSchema is StructureDeclaration<TChild> declaration) return declaration.Schema;
         var reference = Find(path).Reference;
+        // Reflection caches a child by placement. Pinning its public ID must keep
+        // the same element definition and therefore the same family of handles.
+        if (HasFixedFieldIds) reference = new(reference.CatalogId, new(AutomaticId(path)));
         lock (childSchemas)
         {
             if (childSchemas.TryGetValue(reference, out var cached))

@@ -38,6 +38,7 @@ internal static class CollectionDisplay
         Check(values.Count == 2 && values[0].Text == "A" && values[1].Text == "3");
         Check(original.ForDisplay(plain.WithType<decimal>(new() { Hidden = true })).Values.All(v => v.Name != "金額"));
         Check(original.RenderHtml(customer).Contains("A", StringComparison.Ordinal));
+        UseCase.Verified(11);
     }
 
     private static void Check(bool valid, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)

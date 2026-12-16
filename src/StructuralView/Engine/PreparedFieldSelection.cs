@@ -40,17 +40,20 @@ internal sealed class PreparedFieldSelection<TSource>
             throw new FieldSelectionRestoreException([new(null, null, "No selected fields.")]);
 
         var errors = new List<FieldSelectionError>();
-        var bound = new List<CatalogPlan<TSource>.PreparedSelection>();
-        var indices = new List<int>();
-        foreach (var (index, saved) in snapshot.Selections.Index())
+        var bound = new List<CatalogPlan<TSource>.PreparedSelection>(snapshot.Selections.Count);
+        var indices = new int[snapshot.Selections.Count];
+        for (int index = 0; index < snapshot.Selections.Count; index++)
         {
+            var saved = snapshot.Selections[index];
             try
             {
                 if (saved is null || !catalog.TryGetField(saved.Reference, out var field) || field.Kind != FieldKind.Scalar)
                     throw new ArgumentException("Expected a known scalar field.");
-                bound.Add(catalog.Plan.PrepareTokens(catalog.Resolve(FieldSelectionSnapshot.RequireReference(saved.Reference)),
-                    saved.ElementSelectors.Select(Resolve).ToArray()));
-                indices.Add(index);
+                var fieldId = catalog.Resolve(FieldSelectionSnapshot.RequireReference(saved.Reference));
+                var tokens = new CatalogPlan<TSource>.PersistedBinding[saved.ElementSelectors.Count];
+                for (int j = 0; j < tokens.Length; j++) tokens[j] = Resolve(saved.ElementSelectors[j]);
+                indices[bound.Count] = index;
+                bound.Add(catalog.Plan.PrepareTokens(fieldId, tokens));
             }
             catch (Exception error) when (error is ArgumentException or NotSupportedException or FormatException or OverflowException)
             {
@@ -70,8 +73,10 @@ internal sealed class PreparedFieldSelection<TSource>
         {
             var saved = snapshot.Selections[i];
             var bindings = bound[i].CreateCursor(catalog.Plan).Bindings;
-            selections[i] = new(saved.Reference, saved.ElementSelectors.Select((b, j) =>
-                ElementSelector.FromBinding<TSource>(b.Scope, bindings[j])).ToArray());
+            var selectors = new ElementSelector[bindings.Length];
+            for (int j = 0; j < selectors.Length; j++)
+                selectors[j] = ElementSelector.FromBinding<TSource>(saved.ElementSelectors[j].Scope, bindings[j]);
+            selections[i] = new(saved.Reference, selectors);
         }
         return new(catalog.Plan, selections, batch);
 
@@ -84,7 +89,7 @@ internal sealed class PreparedFieldSelection<TSource>
             {
                 // v1 did not record how All was aligned or which rule produced a key.
                 // ByIndex is the only unambiguous repeat selector in that version.
-                if (binding.Match is not null || binding.Kind != SavedRepeatKind.ByIndex)
+                if (binding.Match is not null || binding.Kind != StructureSelectionKind.ByIndex)
                     throw new ArgumentException($"Selection version 1 cannot verify matching rules for '{scope}'. Select the field again.");
             }
             else if (binding.Match is not { } match || match.Kind != field.Repetition.Kind ||
@@ -92,10 +97,10 @@ internal sealed class PreparedFieldSelection<TSource>
                 throw new ArgumentException($"The matching rule for '{scope}' differs or is missing. Select the field again.");
             return binding switch
             {
-                { Kind: SavedRepeatKind.All, Index: null, Key: null } => new CatalogPlan<TSource>.PersistedBinding.All(scope),
-                { Kind: SavedRepeatKind.ByIndex, Index: int index, Key: null } =>
+                { Kind: StructureSelectionKind.All, Index: null, Key: null } => new CatalogPlan<TSource>.PersistedBinding.All(scope),
+                { Kind: StructureSelectionKind.ByIndex, Index: int index, Key: null } =>
                     new CatalogPlan<TSource>.PersistedBinding.ByIndex(scope, index),
-                { Kind: SavedRepeatKind.ByKey, Index: null, Key: { } token } =>
+                { Kind: StructureSelectionKind.ByKey, Index: null, Key: { } token } =>
                     new CatalogPlan<TSource>.PersistedBinding.ByToken(scope, token),
                 _ => throw new ArgumentException("Invalid saved repeat binding.")
             };
@@ -105,18 +110,23 @@ internal sealed class PreparedFieldSelection<TSource>
     /// <summary>現在の選択を入力値や実行時の関数を含まない保存用データに変換します。</summary>
     /// <exception cref="NotSupportedException">条件関数、null キー、標準方式のないキー、または不正な UTF-16 を含む識別子や文字列キーがあります。</exception>
     public FieldSelectionSnapshot Export()
+        => new(FieldSelectionSnapshot.CurrentVersion, Export<SavedFieldSelection, SavedElementSelector>(
+            static (reference, elements) => new(reference, elements), static element => element.ToSaved()));
+
+    internal TField[] Export<TField, TElement>(Func<FieldReference, TElement[], TField> field,
+        Func<EncodedElement, TElement> element)
     {
-        var saved = new SavedFieldSelection[selections.Length];
+        var saved = new TField[selections.Length];
         for (int i = 0; i < selections.Length; i++)
         {
             var selection = selections[i];
             var reference = FieldSelectionSnapshot.RequireReference(selection.Reference);
-            var selectors = new SavedElementSelector[selection.ElementSelectors.Count];
+            var selectors = new TElement[selection.ElementSelectors.Count];
             for (int j = 0; j < selectors.Length; j++)
-                selectors[j] = batch.ExportSelector(i, j, selection.ElementSelectors[j]);
-            saved[i] = new(reference, selectors);
+                selectors[j] = element(batch.ExportSelector(i, j, selection.ElementSelectors[j]));
+            saved[i] = field(reference, selectors);
         }
-        return new(FieldSelectionSnapshot.CurrentVersion, saved);
+        return saved;
     }
 
     /// <summary>選択順に値を遅延取得します。同じ戻り値を再列挙すると入力の評価を共有します。</summary>

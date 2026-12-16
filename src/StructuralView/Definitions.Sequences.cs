@@ -11,7 +11,7 @@ public sealed partial class StructureBuilder<T>
         StructureSchema<TElement> element, Func<CultureInfo, string?>? label = null, int? order = null)
     {
         ArgumentNullException.ThrowIfNull(element);
-        builder.RepeatValues(context.NewMember(id), read, element.ReusableSchema().Definition, label, order);
+        builder.RepeatValues(context.NewMember(id), read, element.ReusableElement(), label, order);
         return RegisterRepeat<IReadOnlyCollection<TElement>, TElement>(id, element);
     }
 
@@ -86,7 +86,7 @@ public sealed partial class StructureBuilder<T>
         where TCollection : IReadOnlyDictionary<TKey, TValue>? where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(element);
-        builder.Map<TCollection, TKey, TValue>(context.NewMember(id), read, element.ReusableSchema().Definition,
+        builder.Map<TCollection, TKey, TValue>(context.NewMember(id), read, element.ReusableElement(),
             label, order, keyLabel);
         return RegisterRepeat<TCollection, TValue>(id, element);
     }

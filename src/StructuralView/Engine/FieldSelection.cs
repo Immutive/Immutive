@@ -76,18 +76,22 @@ internal sealed class ElementSelector
         return new(scope, condition: new(field, null, text => predicate((string)text!), context, presentation));
     }
 
-    internal SavedElementSelector Export(CatalogKeyCodec? codec, FieldRepetition repetition)
+    internal ElementSelector Rebind(FieldReference scope, FieldReference? field)
+        => scope == Scope && field == ConditionField ? this :
+            new(scope, index, keyType, key, condition is null ? null : condition with { Field = field! })
+                { IsCoordinate = IsCoordinate };
+
+    internal EncodedElement Export(CatalogKeyCodec? codec, FieldRepetition repetition)
     {
         if (condition is not null)
             throw new NotSupportedException("Predicate selectors cannot be saved.");
         FieldSelectionSnapshot.RequireReference(Scope);
         if (repetition.KeyPolicyId is { } policyId) FieldSelectionSnapshot.RequireText(policyId);
-        var match = new SavedElementMatch(repetition.Kind, repetition.KeyPolicyId);
-        if (index is int position) return new(Scope, SavedRepeatKind.ByIndex, match, Index: position);
-        if (keyType is null) return new(Scope, SavedRepeatKind.All, match);
+        if (index is int position) return new(Scope, StructureSelectionKind.ByIndex, repetition, Index: position);
+        if (keyType is null) return new(Scope, StructureSelectionKind.All, repetition);
         if (key is null || codec is null)
             throw new NotSupportedException("No standard codec for this key.");
-        return new(Scope, SavedRepeatKind.ByKey, match, Key: codec.Encode(key));
+        return new(Scope, StructureSelectionKind.ByKey, repetition, Key: codec.Encode(key));
     }
 
     internal static ElementSelector FromBinding<T>(FieldReference scope, CatalogPlan<T>.Binding binding)

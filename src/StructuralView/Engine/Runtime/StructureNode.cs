@@ -46,6 +46,7 @@ internal abstract record PathSegment
         internal Func<CultureInfo, string?>? Label { get; }
         // Immutable declaration metadata; deliberately excluded from identity.
         internal ProjectionOverride? ProjectionDefaults { get; }
+        internal DisplayDefaults? DisplayDefaults { get; init; }
 
         internal Member(string id, string? originalName = null, Type? declaringType = null,
             Func<CultureInfo, string?>? label = null, ProjectionOverride? projectionDefaults = null,

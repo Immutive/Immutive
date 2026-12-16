@@ -14,8 +14,10 @@ public sealed partial record StructureStyle
     public CultureInfo Culture { get; init => field = CultureInfo.ReadOnly(value); } = CultureInfo.ReadOnly(CultureInfo.CurrentCulture);
     /// <summary>項目名と見出しの表示言語です。</summary>
     public CultureInfo UICulture { get; init => field = CultureInfo.ReadOnly(value); } = CultureInfo.ReadOnly(CultureInfo.CurrentUICulture);
-    /// <summary>定義や属性で指定した項目名、書式、表示順を使います。</summary>
+    /// <summary>定義や属性で指定した項目名、書式、配置を使います。</summary>
     public bool UseDefaults { get; init; } = true;
+    /// <summary>UseDefaults が有効な場合に、既定の表示順、非表示、階層、繰り返しの配置を適用します。</summary>
+    public bool UseDefaultPlacement { get; init; } = true;
     /// <summary>数値、数値を含む帳票値、数値キーの表示書式です。項目固有の書式を優先し、nullでは元の定義を使います。</summary>
     public string? NumberFormat { get; init; }
     /// <summary>表示の配置です。省略時は単一のツリーを階層表示し、比較は表示パスと値を表にします。</summary>
@@ -45,7 +47,8 @@ public sealed partial record StructureStyle
 
     internal E.ProjectionConfiguration? Projection()
     {
-        if (UseDefaults && ProjectionRules.Types.IsEmpty && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty && HiddenPaths.Count == 0)
+        bool usePlacement = UseDefaults && UseDefaultPlacement;
+        if (usePlacement && ProjectionRules.Types.IsEmpty && ProjectionRules.Members.IsEmpty && ProjectionRules.Paths.IsEmpty && HiddenPaths.Count == 0)
             return null;
         var paths = ProjectionRules.Paths;
         foreach (var path in HiddenPaths)
@@ -54,7 +57,7 @@ public sealed partial record StructureStyle
             var local = paths.GetValueOrDefault(path.Inner) ?? new E.ProjectionOverride();
             paths = paths.SetItem(path.Inner, local with { Ignore = true });
         }
-        return new(ProjectionRules with { Paths = paths, UseDefaults = UseDefaults, UseMemberIds = true });
+        return new(ProjectionRules with { Paths = paths, UseDefaults = usePlacement, UseMemberIds = true });
     }
 
     internal E.RenderConfiguration Configuration(E.PresentationConfiguration? defaults = null, bool comparison = false,

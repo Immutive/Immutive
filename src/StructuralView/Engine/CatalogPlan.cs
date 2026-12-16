@@ -7,7 +7,8 @@ namespace Immutive.StructuralView.Engine;
 internal enum CatalogKind { Unsupported, Omitted, Scalar, Object, Sequence, KeyedSequence, Map, Set }
 internal sealed record CatalogMember(PathSegment.Member Identity, Func<CatalogShape> Shape, string? FieldId = null);
 internal sealed record CatalogShape(Type Type, CatalogKind Kind,
-    IReadOnlyList<CatalogMember>? Members = null, Type? KeyType = null, Func<CatalogShape>? Element = null, string? KeyPolicyId = null);
+    IReadOnlyList<CatalogMember>? Members = null, Type? KeyType = null, Func<CatalogShape>? Element = null,
+    string? KeyPolicyId = null, CatalogVariantDescriptor? Variant = null);
 
 // A numeric category is not a promise that a particular rounding or
 // formatting operation is supported (for example, Complex and BigInteger).
@@ -67,12 +68,13 @@ internal sealed class CatalogPlan<TSource>
     private readonly Definition[] policyFields = [];
     // Complete declarations always use the same graph, regardless of size or
     // recursion. A flat plan is compiled only for a finite set of selected paths.
-    internal CatalogPlan(CatalogShape root, Func<TSource, StructureNode> inspect, CatalogMetadata metadata)
+    internal CatalogPlan(CatalogShape root, Func<TSource, StructureNode> inspect, CatalogMetadata metadata,
+        IReadOnlyDictionary<string, string>? fixedIds = null)
     {
         this.inspect = inspect;
         fields = new(StringComparer.Ordinal);
         groups = new(StringComparer.Ordinal);
-        metadata.Graph = new(metadata.Id, root);
+        metadata.Graph = new(metadata.Id, root, fixedIds);
     }
 
     internal static CatalogPlan<TSource> Compile(CatalogShape selected,
@@ -598,7 +600,7 @@ internal sealed class CatalogPlan<TSource>
             return true;
         }
 
-        internal SavedElementSelector ExportSelector(int selection, int index, ElementSelector selector)
+        internal EncodedElement ExportSelector(int selection, int index, ElementSelector selector)
         {
             var binding = cursors[selection].Bindings[index];
             var codec = binding is Binding.ByKey key ? owner.StandardCodec(key.Scope, key.KeyType) : null;
@@ -1096,7 +1098,7 @@ internal sealed class CatalogPlan<TSource>
         }
         if (shape.Kind == CatalogKind.Scalar)
         {
-            var variant = CatalogVariantDescriptor.Standard(shape.Type);
+            var variant = shape.Variant ?? CatalogVariantDescriptor.Standard(shape.Type);
             Add(id, shape.Type, steps, variant);
             metadata.Add(id, parent, FieldKind.Scalar, shape.Type, origin?.Identity, variant: variant);
             return;
@@ -1150,15 +1152,14 @@ internal sealed class CatalogPlan<TSource>
     {
         internal sealed record All(string Scope):PersistedBinding(Scope);
         internal sealed record ByIndex(string Scope,int Index):PersistedBinding(Scope);
-        internal sealed record ByToken(string Scope,CatalogKeyToken Token):PersistedBinding(Scope);
+        internal sealed record ByToken(string Scope,StructureSelectionKey Token):PersistedBinding(Scope);
     }
     internal PreparedSelection PrepareTokens(string field,IReadOnlyList<PersistedBinding> bindings,
         IReadOnlyDictionary<string,CatalogKeyCodec>? codecs=null)
     {
         ArgumentNullException.ThrowIfNull(bindings);
         if(!fields.TryGetValue(field,out var definition))throw new ArgumentException("Unknown field: "+field);
-        var scopes=definition.Steps.Where(s=>s.Scope is not null).ToArray();
-        if(scopes.Length!=bindings.Count)throw new ArgumentException("Incorrect binding count.");
+        var scopes = RepeatSteps(definition, bindings.Count);
         var resolved=new Binding[scopes.Length];
         // Validate every scope and token contract before calling any decoder.
         var decoders=new CatalogKeyCodec?[scopes.Length];
@@ -1192,14 +1193,32 @@ internal sealed class CatalogPlan<TSource>
                 var token=(PersistedBinding.ByToken)bindings[i];
                 resolved[i]=new Binding.ByKey(token.Scope,codec.KeyType,codec.Decode(token.Token));
             }
-        return Prepare(field,resolved);
+        return Prepare(definition, scopes, resolved);
     }
 
     internal PreparedSelection Prepare(string field, params Binding[] bindings)
     {
         if (!fields.TryGetValue(field, out var definition)) throw new ArgumentException("Unknown field: " + field);
-        var scopes = definition.Steps.Where(s => s.Scope is not null).ToArray();
-        if (scopes.Length != bindings.Length) throw new ArgumentException("Incorrect binding count.");
+        return Prepare(definition, RepeatSteps(definition, bindings.Length), bindings);
+    }
+
+    // 復元時のキー検査と選択の準備で、同じ階層の配列を一回だけ作る。
+    private static Step[] RepeatSteps(Definition definition, int count)
+    {
+        var scopes = new Step[count];
+        int i = 0;
+        foreach (var step in definition.Steps)
+        {
+            if (step.Scope is null) continue;
+            if (i == count) throw new ArgumentException("Incorrect binding count.");
+            scopes[i++] = step;
+        }
+        if (i != count) throw new ArgumentException("Incorrect binding count.");
+        return scopes;
+    }
+
+    private PreparedSelection Prepare(Definition definition, Step[] scopes, Binding[] bindings)
+    {
         for (int i = 0; i < scopes.Length; i++)
         {
             var step = scopes[i];

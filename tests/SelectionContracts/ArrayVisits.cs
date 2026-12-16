@@ -128,6 +128,8 @@ internal static class ArrayVisits
             if (before.Lines is not [{ Reads: 2 }, { Reads: 0 }] || after.Lines is not [{ Reads: 2 }, { Reads: 0 }])
                 throw new InvalidOperationException("差分の停止後に明細を読みました。");
         }
+        UseCase.Verified(4);
+        UseCase.Verified(38);
     }
 
     private sealed record Delivery(Package[] Packages);
