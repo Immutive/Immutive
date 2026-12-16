@@ -2,7 +2,7 @@
 
 値の等価性を持ち、用途に応じて内部表現を選べる.NETのイミュータブルコレクションです。
 
-[English](README.md) · [API契約](docs/ja/api.md) · [計算量とメモリ](docs/ja/complexity.md) · [開発](docs/ja/development.md)
+[English](README.md) · [API契約](docs/ja/api.md) · [計算量とメモリ](docs/ja/complexity.md) · [ベンチマーク・競合比較](docs/ja/benchmarks.md) · [開発](docs/ja/development.md)
 
 ## クイックスタート
 
