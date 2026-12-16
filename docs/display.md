@@ -116,7 +116,7 @@ var byText = lines.WhereDisplayValue(lines.UnitPrice, display, text => text == "
 var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 ```
 
-`byText` は画面に表示する共通書式で金額が「100.00」になる行を選びます。`byValue` は元の数値を使います。比較では片側だけが一致する場合も両方の行を調べるので、明細 7 の単価が 100 から 50 に変わったことを確認できます。
+`byText` は画面に表示する共通書式で金額が「100.00」になる明細を選びます。`byValue` は元の数値を使います。比較では片側だけが一致する場合も変更前後の明細を調べるので、明細 7 の単価が 100 から 50 に変わったことを確認できます。
 
 ## 選んだ項目を次回も使う
 

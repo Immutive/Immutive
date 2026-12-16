@@ -76,8 +76,8 @@ public sealed partial class StructureSchema<T>
         ArgumentException.ThrowIfNullOrWhiteSpace(additionId);
         ArgumentNullException.ThrowIfNull(define);
         group.Placement.Validate(context);
-        if (group.Placement.HasRowSelectors || group.Placement.Prefix.Steps.Contains(null))
-            throw new ArgumentException("Use a repeated element schema to extend groups inside rows.", nameof(group));
+        if (group.Placement.HasElementSelectors || group.Placement.Prefix.Steps.Contains(null))
+            throw new ArgumentException("Extend the group on the schema of the repeated element.", nameof(group));
         var parent = context.Find(group.Placement.Prefix);
         var next = new DefinitionContext(context.Family, source: context);
         var extraContext = new DefinitionContext(context.Family);

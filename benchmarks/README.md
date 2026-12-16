@@ -1,6 +1,6 @@
 # 注文の比較と表示の性能測定
 
-512 行の注文で、変更を一度だけ数える費用、変更を見つけて止まる費用、詳細を保持して繰り返し使う費用を測ります。入力の作成と正しさの検査は計時から外します。表示では同じ比較結果を使い、言語や数値書式を切り替えます。
+明細 512 件の注文で、変更を一度だけ数える費用、変更を見つけて止まる費用、詳細を保持して繰り返し使う費用を測ります。入力の作成と正しさの検査は計時から外します。表示では同じ比較結果を使い、言語や数値書式を切り替えます。
 
 ## 再現手順
 
@@ -14,9 +14,9 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build 
 
 標準出力を保存すると、`#` で始まる環境や判定の行を除いて TSV として読めます。実行時間を追うときは、同じランナーでほかの負荷を避けて複数回実行し、SDK、ランタイム、CPU、GC 設定も記録してください。
 
-## 1 万行の配列を走査する費用
+## 明細 1 万件の配列を走査する費用
 
-[明細を位置で照合する例](StructuralView.Benchmarks/ArrayVisitors.cs) では、同じ配列に手書きの定義（`defined`）と生成した定義（`generated`）を適用します。行番号を 0 から始まる i とし、各明細は ID が i、単価が i + 0.5、重量が 2 × i です。変更時は単価だけを 1 増やします。比較用の明細と配列は同値の場合も左右で別々に作ります。
+[明細を位置で照合する例](StructuralView.Benchmarks/ArrayVisitors.cs) では、同じ配列に手書きの定義（`defined`）と生成した定義（`generated`）を適用します。インデックスを 0 から始まる i とし、各明細は ID が i、単価が i + 0.5、重量が 2 × i です。変更時は単価だけを 1 増やします。比較用の明細と配列は同値の場合も左右で別々に作ります。
 
 ```sh
 dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
@@ -29,8 +29,8 @@ dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.B
 |---|---|
 | `array/values` | 30,000 値の合計 199,985,000 |
 | `array/values-first` | 先頭の ID 0 を受け取って停止 |
-| `array/changes` | 行番号が 10 の倍数の 1,000 件が変更、差の合計 1,000 |
-| `array/equal` | 同値の全行を調べて差分 0 件 |
+| `array/changes` | インデックスが 10 の倍数の 1,000 件が変更、差の合計 1,000 |
+| `array/equal` | 同値の全要素を調べて差分 0 件 |
 | `array/changes-first` | `array/changes` の最初の変更で停止、差は 1 |
 | `array/changes-last` | 末尾だけを変更し、最初の変更で停止、差は 1 |
 
@@ -67,22 +67,22 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --displa
 
 ## 入力と事前検査
 
-[入力](StructuralView.Benchmarks/Orders.cs) の行番号を 0 から数えます。ID は行番号 + 7、単価は 1,200 + 行番号、数量は 1 です。左右に別の配列と行を作り、変更行の単価だけを 0.50 増やします。順序とキー集合は同一です。
+[入力](StructuralView.Benchmarks/Orders.cs) のインデックスを 0 から数えます。ID はインデックス + 7、単価は 1,200 + インデックス、数量は 1 です。左右に別の配列と明細を作り、変更対象の明細の単価だけを 0.50 増やします。順序とキー集合は同一です。
 
-- `index` は位置、`key` は ID で照合します。`full` は全行の単価と数量を比較し、`price` は全行の単価だけを選びます。ID の取得回数は値の取得と分けて数えます。
-- `None` は変更なし、`First` と `Last` は先頭または末尾の 1 件、`Sparse` は行番号 31 から 64 行ごと（512 行では 8 件）、`All` は全行を変更します。
-- 小規模な入力と 64・256 行の境界を含む 0、1、2、63、64、65、255、256、257、512 行の計 200 条件で、変更の種類、経路、変更前後の値、順序、停止位置、評価回数を検査します。計時するのは 512 行です。
+- `index` は位置、`key` は ID で照合します。`full` は全明細の単価と数量を比較し、`price` は全明細の単価だけを選びます。ID の取得回数は値の取得と分けて数えます。
+- `None` は変更なし、`First` と `Last` は先頭または末尾の 1 件、`Sparse` はインデックス 31 から 64 件ごと（512 件では 8 件）、`All` は全明細を変更します。
+- 小規模な入力と 64・256 件の境界を含む 0、1、2、63、64、65、255、256、257、512 件の計 200 条件で、変更の種類、経路、変更前後の値、順序、停止位置、評価回数を検査します。計時するのは 512 件です。
 - `Sparse` の表示言語と数値書式は `ja-JP/ja-JP`、`en-US/en-US`、`ja-JP/de-DE` の 3 通りです。単価の訳と変更前後の書式を確認し、文字列と `StringWriter` の出力を改行 LF で全文照合します。
 
 ## 基準と測定範囲
 
-[実行処理](StructuralView.Benchmarks/Scenario.cs) は、各組で同じ入力から同じ結果を返すことを確認します。`time_ratio` と `alloc_ratio` は同じ行条件での対象の中央値を基準の中央値で割った値です。
+[実行処理](StructuralView.Benchmarks/Scenario.cs) は、各組で同じ入力から同じ結果を返すことを確認します。`time_ratio` と `alloc_ratio` は同じ入力条件での対象の中央値を基準の中央値で割った値です。
 
 | 基準 | 対象 | 1 操作で得る結果 | 時間比の上限 |
 |---|---|---|---:|
 | count | visit | `Compare(before, after).Changes.Count()` と `VisitChanges` による変更件数 | 1.5 |
 | has | stop | `HasChanges` と最初の変更で停止する `VisitChanges` による変更の有無 | 2 |
-| details | reuse | 新規比較または列挙済みの比較から、全変更の行・単価の前後値を読み取った集計値 | 0.5 |
+| details | reuse | 新規比較または列挙済みの比較から、変更した明細の位置と単価の前後値を読み取った集計値 | 0.5 |
 | markdown | writer | 差分を列挙済みの同じ比較から `RenderMarkdown` または `WriteMarkdown` で作る文字列 | 2 |
 | warm/Reflection | warm/生成 | 作成済みの各定義を使い、新規比較で数える変更件数 | 2.5 |
 
@@ -95,7 +95,7 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --displa
 - `keys`、`prices`、`quantities` は左右を合わせたキー・単価・数量の取得回数、`equals` は値の等価比較回数です。キーのハッシュ計算は含みません。表示と再列挙ではすべて 0 回を要求します。生成と Reflection の比較には計数用の関数を挟まず、該当欄に `-` を出力します。
 - 正しさの検査に失敗すると常に異常終了します。`--verify` では割当量と生成ソース量にも上限を設けます。時間比が 7 組中 5 組以上で上限を超える場合、反復数を 4 倍にして開始順を逆にし、再び 5 組以上で超えた場合に異常終了します。初回起動の時間と保持量は判定から外します。同じ実装に由来する両経路の一様な遅れは、この時間比だけでは検出できません。
 
-割当量の上限は 512 行での実測値に余裕を加えた値です。変更数を C とし、B 単位で判定します。
+割当量の上限は 明細 512 件での実測値に余裕を加えた値です。変更数を C とし、B 単位で判定します。
 
 | 対象 | 上限 |
 |---|---:|
@@ -111,7 +111,7 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --displa
 
 2026-12-14 に StructuralView 0.1.0 のソースで測定しました。Debian 13 x64、Intel Xeon Platinum 8573C、`DOTNET_PROCESSOR_COUNT=2`、ワークステーション GC、SDK 11.0.101、ランタイム 10.0.16、生成器のビルド依存は Microsoft.CodeAnalysis.CSharp 4.14.0 です。
 
-キー付きの 512 行から単価を選んだ `key/price/Sparse` の例です。表示は日本語、数値書式はドイツ語です。比は上表の各組の基準に対する値です。
+キー付きの明細 512 件から単価を選んだ `key/price/Sparse` の例です。表示は日本語、数値書式はドイツ語です。比は上表の各組の基準に対する値です。
 
 | 処理 | 中央値 µs | 最小～最大 µs | 時間比 | 割当 B | 割当比 | 保持 B | キー取得 | 単価取得 | 値比較 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

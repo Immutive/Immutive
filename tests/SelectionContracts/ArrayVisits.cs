@@ -64,13 +64,18 @@ internal static class ArrayVisits
         Compare(schema, before, new([new(7, 101, 2)]), price, "Removed $.Lines[1]");
         Compare(schema, new([new(7, 100, 2)]), after, price, "Added $.Lines[1]");
         Compare(schema, new([null!, new(8, 200, 1)]), after, "Modified $.Lines[0]", quantity);
+        Compare(schema, new([before.Lines[0], null!, before.Lines[1]]),
+            new([after.Lines[0], after.Lines[0], after.Lines[1]]),
+            price, "Modified $.Lines[1]", "$.Lines[2].Quantity Double 1→3");
+        var extra = schema.Extend(lines.Source, "subtotal", b => b.Scalar("Total", x => x.Price * x.Quantity));
+        Compare(extra, before, after, price, "$.Lines[0].catalog:subtotal.Total Double 200→202", quantity, "$.Lines[1].catalog:subtotal.Total Double 200→600");
         var selected = schema.Select(lines.ByIndex(1).Quantity);
         Values(selected, before, "+Object $", "+Sequence $.Lines", "+Object $.Lines[1]",
             "$.Lines[1].Quantity Double 1", "-Object $.Lines[1]", "-Sequence $.Lines", "-Object $");
         Compare(selected, before, after, quantity);
-        Compare(schema.Transform(lines, row => row.Without(lines.Price)), before, after, quantity);
+        Compare(schema.Transform(lines, element => element.Without(lines.Price)), before, after, quantity);
         var byTens = EqualityComparer<double>.Create((x, y) => Math.Floor(x / 10) == Math.Floor(y / 10));
-        Compare(schema.Transform(lines, row => row.WithComparer(lines.Price, byTens)), before, after, quantity);
+        Compare(schema.Transform(lines, element => element.WithComparer(lines.Price, byTens)), before, after, quantity);
         Compare(schema.WithKey(lines.Source, lines.Id), before, new([before.Lines[1], before.Lines[0]]), "Reordered $.Lines");
 
         // 最初の単価で停止または例外。数量も次の明細も取得しない。

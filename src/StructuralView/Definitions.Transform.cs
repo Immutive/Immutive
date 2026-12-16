@@ -8,7 +8,7 @@ public sealed partial class StructureSchema<T>
     /// <summary>直下の単一値を定義から除外した新しいスキーマを返します。</summary>
     /// <remarks>
     /// 除外した ID は同じ階層で再登録できません。キーを兼ねる項目を値から除外しても、
-    /// そのキーは照合と行の識別に使われます。選択より前に変換してください。
+    /// そのキーは要素の識別と照合に使われます。選択より前に変換してください。
     /// </remarks>
     public StructureSchema<T> Without<TValue>(StructureField<T, TValue> field)
     {
@@ -32,13 +32,13 @@ public sealed partial class StructureSchema<T>
         var original = TransformableSchema();
         group.Placement.Validate(context);
         var path = group.Placement.Prefix;
-        if (path.Steps.Length != 1 || group.Placement.HasRowSelectors)
+        if (path.Steps.Length != 1 || group.Placement.HasElementSelectors)
             throw new ArgumentException("Use a group directly on this schema.", nameof(group));
         return TransformChild(original, context.Find(path), path, group.Definition, transform);
     }
 
     /// <summary>直下の繰り返しの照合規則を維持し、この配置の要素定義だけを変換します。</summary>
-    /// <remarks>対象はオブジェクトの列と、値がオブジェクトの辞書です。渡されたスキーマから派生させ、Select は後で行います。</remarks>
+    /// <remarks>対象はオブジェクトの配列やリストと、値がオブジェクトの辞書です。渡されたスキーマから派生させ、Select は後で行います。</remarks>
     public StructureSchema<T> Transform<TElement>(StructureRepeat<T, TElement> repeat,
         Func<StructureSchema<TElement>, StructureSchema<TElement>> transform)
     {

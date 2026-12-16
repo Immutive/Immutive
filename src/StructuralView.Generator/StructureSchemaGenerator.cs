@@ -87,7 +87,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
             b.Append("    private static readonly global::System.Lazy<Node").Append(node.Index)
                 .Append("> node").Append(node.Index).Append(" = new(() => new Node").Append(node.Index).AppendLine("());");
         // Reuse the exact getter delegate for a declared key and its scalar
-        // field. The shared typed rows can then reuse validated key values.
+        // field. This lets the element reuse its validated key value.
         foreach (var node in nodes.Where(n => n.Key is not null))
             b.Append("    private static readonly global::System.Func<").Append(TypeName(node.Type)).Append(", ")
                 .Append(TypeName(MemberType(node.Key!))).Append("> key").Append(node.Index)

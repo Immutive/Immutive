@@ -18,6 +18,7 @@ CheckPredicateOwner();
 CheckStates();
 CheckCaching();
 CheckPriceSharing();
+CheckLogicalTree();
 ArrayVisits.Check();
 Console.WriteLine("項目の選択・取得・比較を確認しました。");
 
@@ -637,6 +638,54 @@ static void CheckStates()
     }
 }
 
+static void CheckLogicalTree()
+{
+    var packing = StructureSchema.Define<Packing>("packing", b =>
+        b.RepeatValues<int[], int>("Quantities", x => x.Quantities));
+    var shipment = StructureSchema.Define<Shipment>("shipment", b =>
+    {
+        b.Scalar("Id", x => x.Id);
+        b.Group("Packing", x => x.Packing, packing);
+    });
+    var defined = StructureSchema.Define<Dispatch>("dispatch", b =>
+        b.Repeat("Shipments", x => x.Shipments, x => x.Id, shipment));
+    var generated = Dispatch.StructureSchema;
+    var quantity = Dispatch.StructureFields.Shipments.ByKey(7).Packing.Quantities.ByIndex(1);
+    var saved = generated.Select(quantity).SaveSelection();
+    foreach (var schema in new[] { generated, defined, StructureSchema.From<Dispatch>("dispatch") })
+    {
+        // 入力なしで、各繰り返しの直下に要素の定義が一つだけある。
+        var shipments = schema.GetFields().Single();
+        var element = schema.GetFields(shipments).Single();
+        var group = schema.GetFields(element).Single(f => f.MemberId == "Packing");
+        var quantities = schema.GetFields(group).Single();
+        var value = schema.GetFields(quantities).Single();
+        Check(shipments is { Kind: StructureFieldKind.Repeated, Repetition: StructureRepeatKind.KeyedSequence });
+        Check(element.Kind == StructureFieldKind.Group && group.Kind == StructureFieldKind.Group);
+        Check(quantities is { Kind: StructureFieldKind.Repeated, Repetition: StructureRepeatKind.Sequence });
+        Check(value.Kind == StructureFieldKind.Scalar && value.ValueType == typeof(int));
+        Check(!schema.GetFields(value).Any() && schema.GetParent(value)!.Id == quantities.Id);
+
+        var selected = schema.RestoreSelection(saved);
+        Check(selected.SaveSelection() == saved);
+        Dispatch before = new([new(7, new([1, 2])), new(8, new([]))]);
+        Dispatch after = new([new(8, new([3])), new(7, new([4, 5]))]);
+        var comparison = selected.Compare(before, after);
+        var change = comparison.Changes.Single();
+        Check(change is { Kind: StructureChangeKind.Modified, Before.Value: 2, After.Value: 5,
+            Path: [{ MemberId: "Shipments" }, { Key: 7 }, { MemberId: "Packing" },
+                { MemberId: "Quantities" }, { Index: 1 }] });
+        foreach (var shape in new[] { StructureTableShape.Long, StructureTableShape.Wide })
+        {
+            var style = new StructureStyle { Layout = new StructureLayout.Flat(shape) };
+            Check(comparison.ForDisplay(style).After.Values.Single().GetSourcePath().Equals(change.Path));
+            Check(comparison.RenderMarkdown(style).Length > 0);
+        }
+        Check(comparison.After.Values.Single().Path.Equals(change.Path));
+        Check(comparison.Changes.Single().Path.Equals(change.Path));
+    }
+}
+
 static void Check(bool ok, [CallerArgumentExpression(nameof(ok))] string? expression = null)
 {
     if (!ok) throw new InvalidOperationException($"期待値と一致しません。{expression}");
@@ -646,3 +695,8 @@ internal sealed record Notes(IReadOnlyList<NoteLine>? Lines);
 internal sealed record RenamedLine(int Count, decimal Total);
 internal sealed record NoteLine(int Id, string? Note);
 internal sealed class ProbeException : Exception;
+
+[GenerateStructureSchema("dispatch")]
+internal sealed record Dispatch(Shipment[] Shipments);
+internal sealed record Shipment([property: StructureSchemaKey] int Id, Packing Packing);
+internal sealed record Packing(int[] Quantities);

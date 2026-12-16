@@ -7,9 +7,9 @@ public enum StructureGroupKind
 {
     /// <summary>名前付きメンバー。</summary>
     Object,
-    /// <summary>位置で照合する列。</summary>
+    /// <summary>要素を位置で照合する繰り返し。</summary>
     Sequence,
-    /// <summary>キーと残存キーの相対順で照合する列。</summary>
+    /// <summary>要素をキーで照合し、残存キーの相対順も比較する繰り返し。</summary>
     KeyedSequence,
     /// <summary>キーで照合する辞書。</summary>
     Map,

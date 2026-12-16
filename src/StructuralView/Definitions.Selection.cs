@@ -5,7 +5,7 @@ using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
-/// <summary>スキーマ内の単一値と、そこへ到達する行条件の指定です。</summary>
+/// <summary>スキーマ内の単一値と、経路上の繰り返しで要素を選ぶ条件です。</summary>
 public abstract class StructureSelection<T>
 {
     internal StructureSelection() { }
@@ -226,7 +226,7 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
     internal DefinitionContext Context => context;
     internal DefinitionPath Prefix => prefix;
     internal StructureSchema<TChild> Definition => definition;
-    internal bool HasRowSelectors => selectors.Length != 0;
+    internal bool HasElementSelectors => selectors.Length != 0;
     internal DeclarationPath[] Declarations { get; } = declarations ?? [new(context, prefix, DefinitionPath.Members([]))];
 
     internal void Validate(DefinitionContext target)
@@ -247,8 +247,8 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
     {
         ArgumentNullException.ThrowIfNull(group);
         group.Placement.Context.RequireFamily(definition.Context);
-        if (group.Placement.HasRowSelectors)
-            throw new ArgumentException("Bind nested groups from the outer row.", nameof(group));
+        if (group.Placement.HasElementSelectors)
+            throw new ArgumentException("Bind nested groups from the enclosing element.", nameof(group));
         return new(new(context, prefix.Concat(group.Placement.Prefix), selectors, group.Definition,
             [.. Declarations, .. group.Placement.Declarations.Select(item => item.Rebase(prefix))]));
     }
@@ -258,7 +258,7 @@ internal sealed class Placement<T, TChild>(DefinitionContext context, Definition
         ArgumentNullException.ThrowIfNull(repeat);
         repeat.Context.RequireFamily(definition.Context);
         if (repeat.OuterSelectors.Length != 0)
-            throw new ArgumentException("Bind nested repeats from the outer row.", nameof(repeat));
+            throw new ArgumentException("Bind nested repeats from the enclosing element.", nameof(repeat));
         return new(context, prefix.Concat(repeat.Path), selectors, repeat.Element,
             [.. Declarations, .. repeat.Declarations.Select(item => item.Rebase(prefix))]);
     }
@@ -372,7 +372,7 @@ internal sealed partial class DefinitionContext
             }
             if (i + 1 < path.Steps.Length)
             {
-                // The null step enters a row. Follow the current placement so a
+                // A null step enters the element definition. Follow the current placement so a
                 // handle created before Transform cannot restore a removed ID.
                 if (registered.Repeated && path.Steps[i + 1] is null) i++;
                 if (registered.Context is null)
@@ -405,7 +405,7 @@ internal sealed partial class DefinitionContext
         for (int i = 0; i < path.Steps.Length; i++)
         {
             var step = path.Steps[i];
-            if (step is null) throw new ArgumentException("Use the row handle to traverse repeated elements.");
+            if (step is null) throw new ArgumentException("Select an element before traversing its members.");
             if (placedMembers.TryGetValue(PathKey(new(path.Steps[..(i + 1)])), out var member) ||
                 current?.members.TryGetValue(step, out member) == true)
             {

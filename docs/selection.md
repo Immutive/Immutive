@@ -58,7 +58,7 @@ StructureTree tree = selected.Read(after);
 
 ## 単価の再取得を避ける
 
-変更前後の注文がそろっていれば、最初に `var comparison = selected.Compare(before, after);` として、その結果を画面で共有します。[取得回数を確認する例](../tests/ChangeReuse/TreeReuse.cs) では、1 行の注文を次の順に開きます。条件を付けずに明細を比較したときの累計です。
+変更前後の注文がそろっていれば、最初に `var comparison = selected.Compare(before, after);` として、その結果を画面で共有します。[取得回数を確認する例](../tests/ChangeReuse/TreeReuse.cs) では、明細が 1 件の注文を次の順に開きます。条件を付けずに明細を比較したときの累計です。
 
 | 画面で開くもの | 変更前の単価の取得回数 | 変更後の単価の取得回数 |
 |---|---:|---:|
@@ -105,4 +105,4 @@ internal struct ChangeCounter : IStructureChangeVisitor
 
 `Modified` は値の変更、`Structural` は追加・削除や並べ替えなどを受け取ります。続けるときは true、途中で止めるときは false を返します。この例では `counter.Count` は 2 です。
 
-[注文例の全コード](../examples/OrderReview/Program.cs)　｜　[512 行で件数の取得と詳細の再利用を比較](../benchmarks/README.md)
+[注文例の全コード](../examples/OrderReview/Program.cs)　｜　[明細 512 件で件数の取得と詳細の再利用を比較](../benchmarks/README.md)

@@ -116,7 +116,7 @@ public sealed partial class StructureSchema<T>
         return FromSchema(Id, extended, extendedContext);
     }
 
-    /// <summary>項目と行条件を検証し、選択した範囲を読むスキーマを返します。</summary>
+    /// <summary>項目と要素の選択条件を検証し、選択した範囲を読むスキーマを返します。</summary>
     public StructureSchema<T> Select(params StructureSelection<T>[] selections)
     {
         RequireComplete();
@@ -169,7 +169,7 @@ public sealed partial class StructureSchema<T>
         return new(context, path, [], context.ChildSchema<TElement>(path, () => StructureSchema.From<TElement>(Id + ":element")));
     }
 
-    /// <summary>選択した項目と行条件を、版付きの JSON に保存します。</summary>
+    /// <summary>選択した項目と要素の選択条件を、版付きの JSON に保存します。</summary>
     /// <remarks>入力値、取得関数、条件関数、表示設定は保存しません。</remarks>
     public string SaveSelection()
     {

@@ -19,7 +19,7 @@ public enum StructureValueStatus
 {
     /// <summary>項目に到達しました。値自体がnullの場合を含みます。</summary>
     Present,
-    /// <summary>指定された行がありません。</summary>
+    /// <summary>指定された要素がありません。</summary>
     Missing,
     /// <summary>途中の親オブジェクトまたは繰り返しがnullです。</summary>
     NullAncestor
@@ -104,7 +104,7 @@ public sealed class StructureValue
     public StructureValueStatus Status { get; }
     /// <summary>この値に対応する指定の 0 始まりの位置です。選択せずに全体を取得した場合は null です。</summary>
     public int? SelectionIndex => selectionIndex < 0 ? null : selectionIndex;
-    /// <summary>到達した位置です。行が欠損した場合は親までの位置です。</summary>
+    /// <summary>到達した位置です。指定された要素がない場合は、親の繰り返しまでの位置です。</summary>
     public StructurePath Path => LazyInitializer.EnsureInitialized(ref path, () => new(location));
     /// <summary>取得成功時のノードです。</summary>
     public StructureNode? Node => scalar is null ? null : LazyInitializer.EnsureInitialized(ref node, () => new(scalar, location));
@@ -140,7 +140,7 @@ public sealed partial class StructureTree
     /// <summary>取得したツリーのルートです。</summary>
     public StructureNode Root => Volatile.Read(ref publicRoot)
         ?? LazyInitializer.EnsureInitialized(ref publicRoot, CreateRoot);
-    /// <summary>選択順の値と到達状態です。比較の片側では左右のどちらかで条件を満たした行を対象にします。全体取得ではツリー内の単一値を列挙します。</summary>
+    /// <summary>選択順の値と到達状態です。比較の片側では左右のどちらかで条件を満たした要素を対象にします。全体取得ではツリー内の単一値を列挙します。</summary>
     public IEnumerable<StructureValue> Values => selectedValues ?? E.StructureNodeExtensions.EnumerateScalars(root.Value)
         .Select(entry => new StructureValue(StructureValueStatus.Present, entry.Path, entry.Scalar));
     /// <summary>取得済みの値を Markdown として返します。改行は LF です。</summary>
@@ -185,9 +185,9 @@ public sealed partial class StructureTree
 /// <summary>構造上の変更の種類です。</summary>
 public enum StructureChangeKind
 {
-    /// <summary>項目または行の追加。</summary>
+    /// <summary>項目または要素の追加。</summary>
     Added,
-    /// <summary>項目または行の削除。</summary>
+    /// <summary>項目または要素の削除。</summary>
     Removed,
     /// <summary>対応する値、構造境界または比較規則の変更。</summary>
     Modified,
@@ -406,7 +406,7 @@ public sealed partial class StructureSchema<T>
         return new(evaluation.Root, evaluation.Values, presentation);
     }
     /// <summary>同じ定義と選択で二つの入力を比較します。</summary>
-    /// <remarks>条件で選択した行は、左右の一方でも条件に一致すれば両側を比較します。</remarks>
+    /// <remarks>要素の選択条件に左右の一方でも一致すれば、両側を比較します。</remarks>
     public StructureComparison Compare(T before, T after)
     {
         if (PreparedSelection is not { } selected) return new(CompareCore(before, after), Presentation);

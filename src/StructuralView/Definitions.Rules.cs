@@ -3,7 +3,7 @@ using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
 
-// A rule names a logical definition path, never a concrete row key or input.
+// A rule names a logical definition path, never a concrete element key or input.
 // Typed binders only configure the existing catalog and presentation engine.
 internal abstract record DefinitionFieldRule
 {

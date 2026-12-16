@@ -17,9 +17,9 @@ public enum StructureFieldKind
 /// <summary>繰り返しの要素を照合する方法です。</summary>
 public enum StructureRepeatKind
 {
-    /// <summary>元の位置で照合する列。</summary>
+    /// <summary>要素を元の位置で照合する繰り返し。</summary>
     Sequence,
-    /// <summary>キーで照合し、順序も比較する列。</summary>
+    /// <summary>要素をキーで照合し、順序も比較する繰り返し。</summary>
     KeyedSequence,
     /// <summary>辞書。</summary>
     Map,
@@ -86,7 +86,7 @@ public sealed class StructureFieldInfo
     public bool IsNumeric => Inner.IsNumeric;
     /// <summary>繰り返しの要素の宣言型です。</summary>
     public Type? ElementType => Inner.Repetition?.ElementType;
-    /// <summary>繰り返しのキーの宣言型です。位置で照合する列はnullです。</summary>
+    /// <summary>繰り返しのキーの宣言型です。位置で照合する場合は null です。</summary>
     public Type? KeyType => Inner.Repetition?.KeyType;
     /// <summary>繰り返しの照合方法です。繰り返し以外はnullです。</summary>
     public StructureRepeatKind? Repetition => Inner.Repetition?.Kind switch
@@ -189,7 +189,7 @@ public sealed partial class StructureSchema<T>
         return false;
     }
 
-    /// <summary>特定の項目の値比較だけを変更します。行のキーの照合方法は変更しません。</summary>
+    /// <summary>特定の項目の値比較だけを変更します。要素のキーの照合方法は変更しません。</summary>
     /// <remarks>comparisonIdを省略した場合、この項目の比較規則の監査用IDは未宣言になります。</remarks>
     public StructureSchema<T> WithComparer<TValue>(StructureField<T, TValue> field,
         IEqualityComparer<TValue> comparer, string? comparisonId = null)

@@ -7,6 +7,27 @@
 
 ![注文の定義から明細7の単価を選び、変更後の注文なら50、変更前後を比べると100から50への変更を得る](order-view.svg)
 
+## 繰り返しの中をたどる
+
+スキーマは、**単一値**（`Scalar`）、**グループ**（`Group`）、**繰り返し**（`Repeated`）で表す論理ツリーです。グループには名前付きの子があり、繰り返しには要素の定義が一つあります。要素の中にさらにグループや繰り返しを置けます。
+
+たとえば[出荷ごとの梱包数量を比べる例](../tests/SelectionContracts/Program.cs) では、次の定義を使います。
+
+```text
+出荷指示
+└─ Shipments   繰り返し（出荷 ID で照合）
+   └─ 要素      グループ
+      ├─ Id       単一値
+      └─ Packing  グループ
+         └─ Quantities  繰り返し（位置で照合）
+            └─ 要素      単一値
+```
+
+1. 入力が届く前に、`GetFields()` と `GetFields(parent)` で定義をたどれます。出荷が 0 件でも 100 件でも、数量の定義は同じです。
+2. `Dispatch.StructureFields.Shipments.ByKey(7).Packing.Quantities.ByIndex(1)` で出荷 7 の 2 番目の数量を選びます。`Read` はその出荷指示の値のツリーを返します。
+3. `Compare` は出荷の並びが入れ替わっても同じ出荷の数量を照合します。例では 2 から 5 への変更が 1 件です。
+4. `ForDisplay` では表示用のツリーから `GetSourcePath()` で元の位置に戻れます。行と列は[表を出力するとき](display.md)に決めます。縦持ちと横持ちを切り替えても、比較結果と論理パスは共通です。
+
 ## なぜ注文型に二つのプロパティがあるのか
 
 [注文の型](../tests/OrderExample/Order.cs) に `[GenerateStructureSchema("orders")]` を付けると、C# 14 の静的拡張プロパティが二つできます。使い分けの基準は「何をするか」と「どこを対象にするか」です。
@@ -17,6 +38,8 @@
 | `Order.StructureFields` | 生成時に分かる項目を、型と名前で指定する | `Order.StructureFields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定 |
 
 同じ注文型から、送料だけのスキーマや、税額を追加したスキーマも作れます。どれも型は `StructureSchema<Order>` です。`Order.StructureFields` で指定できるのは、このうち生成時に決まった項目です。
+
+> **開発版への更新**　生成される補助型を明記している場合は、`RowsN` を `RepeatN`、`MapRowsN<TKey>` を `MapN<TKey>`、`RowN` を `ElementN` に変更して再ビルドします。N は生成器が付ける番号です。辞書用の拡張メソッドを静的に呼び出し、第 1 引数の名前を指定している場合は `Get(row: …)` を `Get(element: …)` に変更してください。`var` を使った次の選択式や、保存した選択の JSON はそのまま使えます。
 
 明細 7 の単価だけを比較してみます。
 
@@ -195,7 +218,7 @@ var quantity = prices.GetField<int>("Quantity");
 単価 100、金額 200、税額 20.00、価格表の参照 1 回
 ```
 
-別の `Read` では改めて単価を取得します。[一覧を比較する例](../tests/SelectionContracts/Program.cs) では、親の `Repeat` で明細を `PricedLine` に変換し、子の定義に `amounts` を使います。`ByKey(7)` で明細 7 を選ぶと、価格表を引くのは比較前後の明細 7 で各 1 回です。この例では全行分の `PricedLine` を作るので、行数が多い場合はその費用も考慮してください。
+別の `Read` では改めて単価を取得します。[一覧を比較する例](../tests/SelectionContracts/Program.cs) では、親の `Repeat` で明細を `PricedLine` に変換し、子の定義に `amounts` を使います。`ByKey(7)` で明細 7 を選ぶと、価格表を引くのは比較前後の明細 7 で各 1 回です。この例では全明細の `PricedLine` を作るので、件数が多い場合はその費用も考慮してください。
 
 計算方法や丸め規則はアプリで決めます。規則の変更を検出したい場合は `calculationId` に版を含め、変更時に更新して、保存した定義と現在の定義を比較します。`RestoreSelection` はアプリが用意したスキーマ上で選択を復元します。計算処理そのものは保存されません。
 
