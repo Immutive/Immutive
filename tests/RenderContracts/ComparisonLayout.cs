@@ -28,6 +28,7 @@ internal static class ComparisonLayout
         var reordered = quote.Compare(before, after);
         CheckOrderAndValues(reordered);
         CheckLabels(reordered);
+        CheckDisplayOutput(quote, before, after);
 
         var added = new Quote([.. before.Lines, new(9, 1010, new(9090))]);
         CheckDepth(quote.Compare(before, added), StructureChangeKind.Added);
@@ -44,6 +45,61 @@ internal static class ComparisonLayout
             yield return new StructureLayout.Flat(shape);
             yield return new StructureLayout.Grouped(shape);
         }
+    }
+
+    private static void CheckDisplayOutput(StructureSchema<Quote> schema, Quote before, Quote after)
+    {
+        var tree = schema.Read(before);
+        var diff = schema.Compare(before, after);
+        var shown = tree.ForDisplay(English);
+        var paired = diff.ForDisplay(English);
+        foreach (var layout in Layouts())
+        {
+            var style = English with { Layout = layout };
+            Require(shown.RenderMarkdown(layout) == tree.RenderMarkdown(style));
+            Require(shown.RenderHtml(layout) == tree.RenderHtml(style));
+            Require(paired.RenderMarkdown(layout) == diff.RenderMarkdown(style));
+            Require(paired.RenderHtml(layout) == diff.RenderHtml(style));
+        }
+        bool ready = true;
+        string Resolve(string text) => ready ? text : throw new Exception("表示済みの文言を再取得しました。");
+        StructureStyle Format(string side) => (English with
+        {
+            Labels = new() { ResourceResolver = (key, _) => key == "RenderLabels.Item" ? Resolve(side) : null },
+            PathSeparator = side + "/",
+            SegmentPrefix = "[",
+            SegmentSuffix = "]"
+        }).WithMember<Line>("Amount", new() { Hidden = true })
+          .WithMember<Line>("Quantity", new StructureItemStyle { Label = _ => Resolve("Qty") }
+              .WithFormat<int>((v, _) => Resolve(side + "<" + v + ">")));
+        var left = Format("old");
+        var right = Format("new");
+        var one = tree.ForDisplay(left);
+        var two = diff.ForDisplay(left, right);
+        var flat = new StructureLayout.Flat();
+        var expected = tree.RenderMarkdown(left with { Layout = flat });
+        ready = false;
+        var html = two.RenderHtml();
+        Require(html.Contains("old&lt;1001&gt;") && html.Contains("new&lt;1003&gt;"));
+        Require(!html.Contains("9001") && !html.Contains("9002"));
+        Require(html.Contains("old/[Qty]") && html.Contains("new/[Qty]"));
+        Require(two.RenderMarkdown().Contains("| new |"));
+        Require(two.RenderMarkdown(flat with { ComparisonOrder = StructureComparisonOrder.Before }).Contains("| old |"));
+        Parallel.For(0, 12, _ =>
+        {
+            Require(one.RenderMarkdown(flat) == expected);
+            Require(two.RenderHtml() == html);
+            using var writer = new StringWriter { NewLine = "\r\n" };
+            two.WriteHtml(writer);
+            writer.Write("end");
+            Require(writer.ToString() == html.Replace("\n", "\r\n") + "end");
+        });
+        var hidden = English with { HiddenPaths = [StructurePath.Root] };
+        Require(tree.ForDisplay(hidden).RenderHtml() == tree.RenderHtml(hidden));
+        Require(diff.ForDisplay(hidden).RenderMarkdown() == diff.RenderMarkdown(hidden));
+        Require(default(StructureDisplayTree).RenderMarkdown() == "");
+        Throws<ArgumentNullException>(() => one.WriteMarkdown(null!));
+        Throws<ArgumentNullException>(() => two.WriteHtml(null!));
     }
 
     private static void CheckOrderAndValues(StructureComparison comparison)

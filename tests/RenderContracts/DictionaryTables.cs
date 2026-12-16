@@ -32,7 +32,10 @@ internal static class DictionaryTables
             Require(comparison.RenderMarkdown(wide).Contains("| 0 | Tea → Tea | 100 → 120 (Modified) |"));
             Require(comparison.Before.RenderMarkdown(wide).Contains("| 0 | Tea | 100 |"));
             Require(comparison.After.RenderHtml(wide).Contains("<th scope=\"row\">0</th><td>Tea</td><td>120</td>"));
+            Require(comparison.ForDisplay(wide).RenderMarkdown() == comparison.RenderMarkdown(wide));
+            Require(comparison.ForDisplay(wide).After.RenderHtml() == comparison.After.RenderHtml(wide));
             var keyOnly = keys.RenderMarkdown(wide);
+            Require(keys.ForDisplay(wide).RenderMarkdown() == keyOnly);
             Require(keyOnly.Contains("| 0 | Tea |") && !keyOnly.Contains("120"));
 
             // キーと値の見出しが同じでも、元の位置と表示上の役割を使って列を分ける。
@@ -49,6 +52,21 @@ internal static class DictionaryTables
         var rows = comparison.RenderMarkdown(vertical);
         Require(rows.Contains("| 0 | Key | Tea | Tea |  |") && rows.Contains("| 0 | Value | 100 | 120 | Modified |"));
         Require(!rows.Contains("Group"));
+        // 辞書を片側だけ展開しても、合成したキーと元の値は同じ要素の見出しを持つ。
+        foreach (var (paired, name) in new[]
+        {
+            (comparison.ForDisplay(style, English), "0 → Tea"),
+            (comparison.ForDisplay(English, style), "Tea → 0")
+        })
+        foreach (var order in Enum.GetValues<StructureComparisonOrder>())
+        foreach (var shape in new[] { StructureTableShape.Long, StructureTableShape.Wide })
+        {
+            var layout = new StructureLayout.Flat(shape) { ComparisonOrder = order };
+            var report = paired.RenderMarkdown(layout);
+            Require(report.Split("| " + name + " |").Length == (shape == StructureTableShape.Long ? 3 : 2));
+            Require(report.Contains("100") && report.Contains("120") && !report.Contains("Value → Tea"));
+            Require(paired.RenderHtml(layout).Contains(name));
+        }
         CheckObjectValues();
     }
 

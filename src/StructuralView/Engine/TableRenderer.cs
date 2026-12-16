@@ -3,16 +3,18 @@ namespace Immutive.StructuralView.Engine;
 internal static partial class TableRenderer
 {
     internal static void Write(ProjectedNode? root, ReportWriter writer, PresentationContext context,
-        RenderConfiguration? configuration)
+        RenderConfiguration? configuration, RenderedSide? rendered = null)
     {
-        var output = new Output(writer, context, configuration, comparison: false);
+        var output = new Output(writer, context, configuration, comparison: false, rendered);
         if (root is null)
         {
             writer.Note(output.Labels.NoVisibleRows);
             return;
         }
         var presentation = configuration?.Presentation;
-        var paths = new RenderPaths(context, presentation, output.Labels, output.PathFormat);
+        var paths = new RenderPaths(context, presentation, output.Labels, output.PathFormat, rendered);
+        RenderCell Cell(ProjectedNode node) => rendered is null
+            ? RenderCell.From(node, node.Origin.Node, context, presentation) : rendered.Lookup(node).Cell;
         var cursor = new RenderPathIndex.Cursor();
         var table = output.Layout.TableShape != StructureTableShape.Path
             ? new ItemTable(output, writer, configuration?.ColumnRules) : null;
@@ -23,11 +25,11 @@ internal static partial class TableRenderer
             if (table is not null)
             {
                 if (ItemTable.HasCell(node, null))
-                    table.Add(paths, entry, new(null, output.Cell(RenderCell.From(node, node.Origin.Node, context, presentation)), null));
+                    table.Add(paths, entry, new(null, output.Cell(Cell(node)), null));
                 continue;
             }
             string name = output.Name(paths, entry);
-            string value = output.Cell(RenderCell.From(node, node.Origin.Node, context, presentation));
+            string value = output.Cell(Cell(node));
             if (output.Layout is StructureLayout.Tree)
                 writer.ListItem(Math.Max(0, depth - 1), name, value);
             else
@@ -38,10 +40,12 @@ internal static partial class TableRenderer
     }
 
     internal static void Write(ProjectedComparison comparison, ReportWriter writer,
-        PresentationContext context, RenderConfiguration? configuration)
+        PresentationContext context, RenderConfiguration? configuration,
+        RenderedSide? previous = null, RenderedSide? current = null)
     {
         ArgumentNullException.ThrowIfNull(comparison);
-        var output = new Output(writer, context, configuration, comparison: true);
+        var preferred = configuration?.Layout?.ComparisonOrder == StructureComparisonOrder.Before ? previous : current;
+        var output = new Output(writer, context, configuration, comparison: true, preferred);
         var labels = output.Labels;
         var table = output.Layout.TableShape != StructureTableShape.Path
             ? new ItemTable(output, writer, configuration?.ColumnRules) : null;
@@ -58,8 +62,8 @@ internal static partial class TableRenderer
             ? new RenderPathIndex.Cursor() : new RenderPathIndex.Cursor(comparison.Before, rows, before: true);
         var rightIndex = complete && order == ComparisonRowOrder.After
             ? new RenderPathIndex.Cursor() : new RenderPathIndex.Cursor(comparison.After, rows, before: false);
-        var left = new RenderPaths(context, before, labels, output.PathFormat);
-        var right = new RenderPaths(context, after, labels, output.PathFormat);
+        var left = new RenderPaths(context, before, labels, output.PathFormat, previous);
+        var right = new RenderPaths(context, after, labels, output.PathFormat, current);
         var omitted = selection.OmittedEvents.ToHashSet(ReferenceEqualityComparer.Instance);
         // Skipped group roots have no direct event and cannot affect the summary.
         var summary = RenderEventSummary.Create(comparison, rows);
@@ -72,6 +76,11 @@ internal static partial class TableRenderer
                 row.Before?.DirectChange is null && row.After?.DirectChange is null &&
                 row.Before?.Origin.Node is not StructureNode.Scalar && row.After?.Origin.Node is not StructureNode.Scalar)
                 continue;
+            if (table is not null)
+            {
+                if (a is null && b?.Row.Role == ProjectionRole.MapEntry) table.MatchEntry(b.Row, previous, before: true);
+                if (b is null && a?.Row.Role == ProjectionRole.MapEntry) table.MatchEntry(a.Row, current, before: false);
+            }
             string? pathOverride = null;
             if (table is not null && b is not null && a is not null)
             {
@@ -100,10 +109,10 @@ internal static partial class TableRenderer
             if (table is not null && !ItemTable.HasCell(entry.Row, direct)) continue;
             rendered = true;
             string name = table is null ? output.Name(paths, entry, pathOverride) : "";
-            var pair = RenderCellPair.From(row, context, before, after);
+            var pair = RenderCellPair.From(row, context, before, after, left: previous, right: current);
             string status = labels.Status(row, pair, direct is not null && omitted.Remove(direct));
-            string oldValue = output.Cell(pair.Before);
-            string newValue = output.Cell(pair.After);
+            string oldValue = output.Cell(pair.Before, previous?.Labels);
+            string newValue = output.Cell(pair.After, current?.Labels);
             if (table is not null)
             {
                 table.Add(paths, entry, new(oldValue, newValue, writer.Escape(status), direct is not null),
@@ -143,14 +152,16 @@ internal static partial class TableRenderer
         private string? groupState;
         internal RenderLabelSet Labels { get; }
 
-        internal Output(ReportWriter writer, PresentationContext context, RenderConfiguration? configuration, bool comparison)
+        internal Output(ReportWriter writer, PresentationContext context, RenderConfiguration? configuration, bool comparison,
+            RenderedSide? rendered)
         {
             ArgumentNullException.ThrowIfNull(context);
             this.writer = writer;
             this.comparison = comparison;
             Layout = configuration?.Layout ?? (comparison ? DefaultComparison : DefaultTree);
             Inline = comparison && Layout.InlineValues;
-            (Labels, PathFormat) = RenderConfiguration.Resolve(configuration, context);
+            (Labels, PathFormat) = rendered is null ? RenderConfiguration.Resolve(configuration, context)
+                : (rendered.Labels, rendered.Format);
         }
 
         internal string Name(RenderPaths paths, RenderPathIndex.Entry entry, string? pathOverride = null)
@@ -188,15 +199,15 @@ internal static partial class TableRenderer
             started = true;
         }
 
-        internal string Cell(RenderCell cell)
+        internal string Cell(RenderCell cell, RenderLabelSet? side = null)
         {
             // Group state is literal per writer and label set. Scalar text
             // and presentation callbacks still belong to the individual row.
-            if (cell.Kind == RenderCellKind.Group && cell.Text is null)
+            if (cell.Kind == RenderCellKind.Group && cell.Text is null && side is null)
                 return groupState ??= writer.State(Labels.Group);
             string text = writer.Escape(cell.Text ?? "");
             if (cell.Kind == RenderCellKind.Value) return text;
-            var label = Labels.StateLabel(cell.Kind);
+            var label = (side ?? Labels).StateLabel(cell.Kind);
             var state = writer.State(label);
             return text.Length == 0 ? state : $"{text} ({state})";
         }

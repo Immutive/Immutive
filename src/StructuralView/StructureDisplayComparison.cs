@@ -39,7 +39,7 @@ public sealed class StructureDisplayChange
 }
 
 /// <summary>左右の表示ツリーです。件数は比較が検出した変更を単位とします。</summary>
-public sealed class StructureDisplayComparison
+public sealed partial class StructureDisplayComparison
 {
     private readonly E.ProjectedComparison comparison;
     private readonly Dictionary<E.ProjectedNode, DisplayTreeBuilder.Item> visible;

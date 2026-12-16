@@ -8,8 +8,9 @@ public sealed partial class StructureTree
     public StructureDisplayTree ForDisplay(StructureStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
-        var projected = E.ProjectionTransform.Project(root.Value, style.Projection());
-        var configuration = style.Configuration(presentation);
+        var projection = style.Projection();
+        var projected = E.ProjectionTransform.Project(root.Value, projection);
+        var configuration = style.Configuration(presentation, columnRules: projection?.Rules);
         return new DisplayTreeBuilder(style.Context(), configuration).Build(projected, configuration.Presentation);
     }
 }
@@ -33,19 +34,20 @@ public sealed partial class StructureComparison
 
         bool shared = ReferenceEquals(beforeStyle, afterStyle);
         var left = beforeStyle.Projection();
-        var projected = E.ProjectionTransform.Project(inner, left, shared ? left : afterStyle.Projection(),
-            beforeStyle.DifferencesOnly);
-        var before = new DisplayTreeBuilder(beforeStyle.Context(), beforeStyle.Configuration(presentation, comparison: true));
+        var right = shared ? left : afterStyle.Projection();
+        var projected = E.ProjectionTransform.Project(inner, left, right, beforeStyle.DifferencesOnly);
+        var before = new DisplayTreeBuilder(beforeStyle.Context(), beforeStyle.Configuration(presentation, comparison: true, columnRules: left?.Rules));
         var after = shared ? before :
-            new DisplayTreeBuilder(afterStyle.Context(), afterStyle.Configuration(presentation, comparison: true));
+            new DisplayTreeBuilder(afterStyle.Context(), afterStyle.Configuration(presentation, comparison: true, columnRules: right?.Rules));
         return new(projected, Changes, before, after);
     }
 }
 
 /// <summary>表示順と書式を適用した読み取り専用のツリーです。</summary>
-public readonly struct StructureDisplayTree
+public readonly partial struct StructureDisplayTree
 {
-    internal StructureDisplayTree(StructureDisplayNode? root) => Root = root;
+    internal DisplayOutput? Output { get; }
+    internal StructureDisplayTree(StructureDisplayNode? root, DisplayOutput output) => (Root, Output) = (root, output);
 
     /// <summary>表示上のルートです。ルート自体が非表示なら null です。</summary>
     public StructureDisplayNode? Root { get; }
@@ -72,12 +74,14 @@ public enum StructureDisplayRole
 public sealed class StructureDisplayNode
 {
     internal E.ProjectedNode Inner { get; }
+    internal E.RenderCell Cell { get; }
     private StructurePath? path;
 
     internal StructureDisplayNode(E.ProjectedNode node, string name, string path, E.RenderCell cell,
         E.RenderLabelSet labels, int depth, DisplayTreeBuilder.Item? item, List<StructureDisplayNode>? children)
     {
         Inner = node;
+        Cell = cell;
         Depth = depth;
         Name = name;
         DisplayPath = path;
@@ -193,7 +197,7 @@ internal sealed class DisplayTreeBuilder
     internal StructureDisplayTree Build(E.ProjectedNode? root, E.PresentationConfiguration? presentation,
         Dictionary<E.ProjectedNode, Item>? visible = null)
     {
-        if (root is null) return default;
+        if (root is null) return Complete(null);
         var paths = new E.RenderPaths(Context, presentation, Labels, pathFormat);
         var cursor = new E.RenderPathIndex.Cursor();
         var branch = new List<List<StructureDisplayNode>?>();
@@ -212,6 +216,9 @@ internal sealed class DisplayTreeBuilder
             if (branch.Count == depth) branch.Add(children);
             else branch[depth] = children;
         }
-        return new(result);
+        return Complete(result);
+
+        StructureDisplayTree Complete(StructureDisplayNode? node)
+            => new(node, new(node, Context, Configuration, Labels, pathFormat));
     }
 }

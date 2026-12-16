@@ -47,13 +47,24 @@ internal static partial class TableRenderer
                 if (old != current)
                     (renamedGroups ??= [])[after.Row.Source] = Pair(old, current);
             }
-            if (IsElement(after))
+            if (IsElement(before) && IsElement(after))
             {
                 var old = left.Path(before, before.Depth);
                 var current = right.Path(after, after.Depth);
                 if (old != current)
                     (renamedKeys ??= [])[after.Row.Source] = Pair(old, current);
             }
+        }
+
+        // 左右の片方だけが辞書を展開している場合、先に出力するキーも値も
+        // 同じ見出しを使う。合成された「値」の列名を要素名として使わない。
+        internal void MatchEntry(ProjectedNode entry, RenderedSide? side, bool before)
+        {
+            if (side?.CounterpartName is null || entry.ChildArray is not [_, { Role: ProjectionRole.Node } value] ||
+                side.CounterpartName(value) is not { } other) return;
+            var name = side.Lookup(entry).Name;
+            if (name == other) return;
+            (renamedKeys ??= [])[entry.Source] = before ? Pair(name, other) : Pair(other, name);
         }
 
         private string Pair(string old, string current) => $"{old} {output.Labels.InlineSeparator} {current}";
