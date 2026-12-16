@@ -43,7 +43,7 @@ internal static partial class ReflectionPresentation
         return label.GetString;
     }
 
-    internal static DisplayDefaults? Defaults(SchemaMember candidate, Dictionary<StructureResourceKey, MemberInfo>? automatic,
+    internal static DisplayDefaults? Defaults(SchemaMember candidate, bool atomic, Dictionary<StructureResourceKey, MemberInfo>? automatic,
         out Func<CultureInfo, string?>? label)
     {
         var member = candidate.Member;
@@ -51,18 +51,10 @@ internal static partial class ReflectionPresentation
         label = Label(member, required, automatic);
         var display = member.GetCustomAttribute<StructureDisplayAttribute>(false);
         var type = Nullable.GetUnderlyingType(candidate.ValueType) ?? candidate.ValueType;
-        if (display is { Flatten: true } or { CollectionDisplay: not StructureCollectionDisplay.Original })
-        {
-            var shape = ReflectionDescriptor.Get(type).Shape;
-            if (display.Flatten && shape != SchemaShape.Object ||
-                display.CollectionDisplay == StructureCollectionDisplay.Entries && shape != SchemaShape.Map ||
-                display.CollectionDisplay == StructureCollectionDisplay.List && shape != SchemaShape.Sequence)
-                throw new InvalidOperationException($"Invalid display shape for {member}.");
-        }
         // 単一値として扱う独自型に対して、表示名のためだけに構造の展開を要求しない。
         if (type.IsEnum) IncludeEnum(type);
-        else if (type.IsArray) IncludeEnum(type.GetElementType()!);
-        else if (type != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+        else if (!atomic && type.IsArray) IncludeEnum(type.GetElementType()!);
+        else if (!atomic && typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
         {
             foreach (var contract in type.GetInterfaces().Append(type))
             {

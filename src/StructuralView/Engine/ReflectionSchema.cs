@@ -120,6 +120,7 @@ internal class TraversalState
 
 internal abstract class ReflectionPlan
 {
+    internal virtual bool IsAtomic => false;
     internal virtual bool UsesNativeScalarEquality => false;
     internal virtual CatalogShape DescribeCatalog()=>new(typeof(void),CatalogKind.Unsupported);
     internal virtual ElementPlan<TSource>? CreateElementPlan<TSource>() => null;
@@ -132,6 +133,8 @@ internal abstract class ReflectionPlan
 internal sealed class DeferredReflectionPlan : ReflectionPlan
 {
     internal ReflectionPlan Target { get; set; } = null!;
+    // A not-yet-bound recursive reference always leads to a composite definition.
+    internal override bool IsAtomic => Target?.IsAtomic == true;
     internal override bool UsesNativeScalarEquality => Target.UsesNativeScalarEquality;
     internal override CatalogShape DescribeCatalog()=>Target.DescribeCatalog();
     internal override ElementPlan<TSource>? CreateElementPlan<TSource>() => Target.CreateElementPlan<TSource>();
@@ -147,6 +150,7 @@ internal sealed class ReflectionScalarPlan<T>(ScalarBinding<T> binding) : Reflec
         : this(new(equality, attributeFormatter, ReflectionPresentation.EnumFormatter(typeof(T)))) { }
 
     internal ScalarBinding<T> Scalar { get; } = binding;
+    internal override bool IsAtomic => true;
     internal override bool UsesNativeScalarEquality => Scalar.UsesNativeScalarEquality;
     internal override CatalogShape DescribeCatalog()=>new(typeof(T),CatalogKind.Scalar);
     internal override IInspectionEquality? ExplicitScalarPolicy => Scalar.ExplicitScalarPolicy;
@@ -379,10 +383,11 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
             if(inclusion is MemberInclusion.Ignore)continue;
             if(string.IsNullOrWhiteSpace(candidate.Id)||!ids.Add(candidate.Id))
                 throw new InvalidOperationException($"Invalid or duplicate member ID on {type}.");
-            var name=DescribeMember(candidate, type, automaticKeys);
+            var plan = Build(candidate.ValueType, type, candidate.Member);
+            var name = DescribeMember(candidate, type, plan.IsAtomic, automaticKeys);
             var getter=(Func<object,object?>)Create(nameof(Accessor),
                 [candidate.Member.DeclaringType!,candidate.ValueType],candidate.Member);
-            members.Add(new(name,getter,Build(candidate.ValueType,type,candidate.Member),candidate.Member));
+            members.Add(new(name, getter, plan, candidate.Member));
         }
         foreach (var rule in additions ?? [])
         {
@@ -393,10 +398,10 @@ internal sealed partial class ReflectionPlanBuilder(StructureConfiguration optio
         return new ReflectionObjectPlan(type,nullNode,members.OrderBy(x=>x.Name.Id,StringComparer.Ordinal).ToImmutableArray());
     }
 
-    private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner,
+    private static PathSegment.Member DescribeMember(SchemaMember candidate, Type owner, bool atomic,
         Dictionary<StructureResourceKey, MemberInfo>? automatic = null)
     {
-        var display=ReflectionPresentation.Defaults(candidate, automatic, out var label);
+        var display=ReflectionPresentation.Defaults(candidate, atomic, automatic, out var label);
         var order=candidate.Member.GetCustomAttribute<global::Immutive.StructuralView.StructureDisplayOrderAttribute>(false)?.Order ??
             candidate.Member.GetCustomAttribute<DisplayAttribute>()?.GetOrder();
         var projectionDefaults=DisplayDefaults.WithOrder(display, order);

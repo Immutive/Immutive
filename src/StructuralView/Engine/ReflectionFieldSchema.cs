@@ -150,7 +150,7 @@ internal sealed partial class ReflectionPlanBuilder
     private static BoundGeneratedMember<T> BindField<T, TValue>(
         SchemaMember member, DeferredReflectionPlan plan, Func<T, TValue> getter)
     {
-        var name = DescribeMember(member, typeof(T));
+        var name = DescribeMember(member, typeof(T), plan.IsAtomic);
         var scalar = (plan.Target as ReflectionScalarPlan<TValue>)?.Scalar;
         return new(name, (value, state, segment) => plan.InspectNode(getter(value), state, segment),
             () => scalar, elements => new TypedMember<T, TValue>(getter, scalar!, name, elements),

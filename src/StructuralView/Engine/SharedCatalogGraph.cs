@@ -117,7 +117,10 @@ internal sealed partial class SharedCatalogGraph
                         _ = Utf8.GetByteCount(name);
                         if (!pinned.TryAdd(name, next)) throw Duplicate(name);
                     }
-                    children.Add(new(segment, member, Resolve(member.Shape, next)));
+                    var child = Resolve(member.Shape, next);
+                    // 再帰する枝でも確定済みの形状だけを使い、子孫をたどり直さない。
+                    member.Identity.DisplayDefaults?.ValidateShape(member.Identity.Id, child.Shape);
+                    children.Add(new(segment, member, child));
                 }
             }
             else if (current.Kind is CatalogKind.Sequence or CatalogKind.KeyedSequence or CatalogKind.Map or CatalogKind.Set)

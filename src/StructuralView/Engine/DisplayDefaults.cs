@@ -32,6 +32,16 @@ internal sealed record DisplayDefaults(ProjectionOverride? Projection, Immutable
         return new(projection, resources, separator);
     }
 
+    // 型やメンバーの分解・照合規則を反映した後、実際に表示する構造を検証する。
+    internal void ValidateShape(string member, CatalogShape shape)
+    {
+        if (Projection is not { } projection) return;
+        if (projection.Flatten == true && (shape.Kind != CatalogKind.Object || shape.Type.IsArray) ||
+            projection.Shape == ProjectionShape.AsEntries && shape.Kind != CatalogKind.Map ||
+            projection.Shape == ProjectionShape.AsList && shape.Kind != CatalogKind.KeyedSequence)
+            throw new InvalidOperationException($"Invalid display shape for {member}.");
+    }
+
     internal static ProjectionOverride? WithOrder(DisplayDefaults? defaults, int? order)
         => order is null ? defaults?.Projection : (defaults?.Projection ?? new()) with { Order = order };
 }

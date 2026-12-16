@@ -53,6 +53,11 @@ internal sealed record Part(
     [property: StructureDisplayResourceKey(nameof(EstimateLabels.Freight), ResourceType = typeof(EstimateLabels))]
     ImmutableArray<Part> Parts);
 
+[GenerateStructureSchema("series")]
+internal sealed record AtomicSeries(
+    [property: StructureSchemaScalar] IEnumerable<int> Items,
+    [property: StructureSchemaScalar] ChargeKind[] Kinds);
+
 internal static class DisplayDefaults
 {
     private static readonly CultureInfo Ja = CultureInfo.GetCultureInfo("ja");
@@ -106,6 +111,7 @@ internal static class DisplayDefaults
         foreach (var schema in new[] { Offer.StructureSchema, StructureSchema.From<Offer>("offer") })
             VerifyNested(schema);
         VerifyResources();
+        VerifyEffectiveShapes();
         UseCase.Verified(28);
         UseCase.Verified(33);
     }
@@ -152,6 +158,47 @@ internal static class DisplayDefaults
         Check(tree.ForDisplay(localized).Values.Last().Name == "合計の商品代");
         Check(tree.ForDisplay(localized with { UICulture = Fr }).Values.Last().Name == "Total-Montant");
         Check(tree.ForDisplay(Japanese).Values.Last().Name == "合計商品代" && Estimate.Reads == 3);
+    }
+
+    private sealed record RecursiveGroup(int Id, [property: StructureDisplay(Flatten = true)] RecursiveGroup? Next);
+    private sealed record ComputedKeys(
+        [property: StructureDisplay(CollectionDisplay = StructureCollectionDisplay.List)] ImmutableArray<RecursiveGroup> Items);
+
+    private static void VerifyEffectiveShapes()
+    {
+        // 表示のために単一値の列挙や構造展開を要求しない。固定 ID の指定後も格納値を保つ。
+        var input = new AtomicSeries([7, 8], [ChargeKind.Special]);
+        foreach (var schema in new[] { AtomicSeries.StructureSchema, StructureSchema.From<AtomicSeries>("series") })
+        {
+            var items = schema.GetField<IEnumerable<int>>(nameof(AtomicSeries.Items));
+            var pinned = schema.WithFieldId(items, "values");
+            // 配列全体が単一値なら内部の列挙値を表示しないため、その翻訳は不要。
+            Check(schema.GetMissingTranslations(Fr).Count == 0 && pinned.GetMissingTranslations(Fr).Count == 0);
+            Check(ReferenceEquals(input.Items, pinned.Select(items).Read(input).Values.Single().Value));
+        }
+
+        // 親へ戻る宣言でも定義をたどり直さず、登録したキーで一覧表示できる。
+        var computed = StructureSchema.From<ComputedKeys>("computed", rules =>
+            rules.For<RecursiveGroup>().KeyBy(x => x.Id));
+        Check(computed.IsRecursive);
+        var node = computed.Read(new([new(7, null)])).ForDisplay(Japanese).Root!.Children.Single().Children.Single();
+        Check(node.Name == "0" && node.GetSourcePath()[1].Key is 7);
+
+        Reject(() => StructureSchema.From<ComputedKeys>("positional"));
+        Reject(() => StructureSchema.From<Offer>("scalar", rules => rules.For<Estimate>().AsScalar()));
+        Reject(() => StructureSchema.From<Offer>("list", rules =>
+            rules.For<Offer>().Member(x => x.Lines).Elements<Charge>().Positional()));
+        Reject(() => StructureSchema.From<Offer>("map", rules =>
+            rules.For<Offer>().Member(x => x.Rates).AsScalar()));
+        Reject(() => StructureSchema.Define<Charge>("manual", builder =>
+            builder.WithDisplayDefaults(new() { Flatten = true }).Scalar(nameof(Charge.Id), x => x.Id)));
+
+        static void Reject(Action define)
+        {
+            try { define(); }
+            catch (InvalidOperationException) { return; }
+            throw new InvalidOperationException("定義時に実際の構造に合わない表示指定を拒否してください。");
+        }
     }
 
     private static void VerifyResources()
