@@ -9,6 +9,7 @@ if (args is ["--competition-smoke"])
     CompetitiveSequenceSetChecks.Run();
     ArrayEqualityPathChecks.Run();
     OwnershipChecks.Run();
+    new AnalysisWorkload(128, 16).Verify();
     Console.WriteLine("Competitive workload contracts passed.");
     return 0;
 }
@@ -20,6 +21,12 @@ if (args is ["--ownership-allocation"])
 if (args.Length > 0 && args[0] == "--competition-retained")
 {
     CompetitiveRetainedMemory.Run(args);
+    return 0;
+}
+
+if (args.Length > 0 && args[0] == "--analysis-retained")
+{
+    AnalysisRetention.Run(args);
     return 0;
 }
 

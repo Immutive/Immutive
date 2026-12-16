@@ -17,6 +17,7 @@ DOTNET = os.environ.get("DOTNET_EXE", "dotnet")
 QUICK = ROOT / "benchmarks" / "Immutive.ValueCollections.Benchmarks"
 BDN = ROOT / "benchmarks" / "Immutive.ValueCollections.BenchmarkDotNet"
 PROFILES = {
+    "analysis": ["*AnalysisSnapshotBenchmarks*"],
     "core": ["*DictionaryBuilderBenchmarks*"],
     "construction": ["*ConstructionBenchmarks*"] + [
         f"*{kind}Benchmarks.{method}"
@@ -114,6 +115,9 @@ def measure(args):
 
 
 def retained(profile):
+    if profile == "analysis":
+        analysis_retained()
+        return
     if profile.startswith("competitive-"):
         competitive_retained(profile)
         return
@@ -137,6 +141,22 @@ def retained(profile):
                 result = json.loads(path.read_text(encoding="utf-8"))
                 print("Median retained bytes:", result["medianLiveManagedBytesDelta"], flush=True)
                 results.append(result)
+    (destination / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+
+
+def analysis_retained():
+    build(BDN, "analysis-retention")
+    destination = OUT / "retained" / "analysis"
+    destination.mkdir(parents=True, exist_ok=True)
+    results = []
+    for storage in ("persistent", "hash"):
+        for keep in ("latest", "all"):
+            command = [DOTNET, assembly(BDN), "--analysis-retained", storage, keep]
+            with (destination / f"{storage}-{keep}.json").open("w", encoding="utf-8") as output:
+                subprocess.run([str(x) for x in command], cwd=ROOT, text=True, stdout=output, check=True)
+            result = json.loads((destination / f"{storage}-{keep}.json").read_text(encoding="utf-8"))
+            print(f"Analysis retention {storage}/{keep}: {result['medianLiveManagedBytesDelta']}", flush=True)
+            results.append(result)
     (destination / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 

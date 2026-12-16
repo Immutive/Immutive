@@ -1,9 +1,11 @@
-"""公開済み1.0.0の実パッケージでLinux x64のtrim/AOTを試験する。"""
+"""公開版または検証済み候補の実パッケージでLinux x64のtrim/AOTを試験する。"""
 
 from pathlib import Path
+import argparse
 import hashlib
+import json
+import re
 import subprocess
-import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
@@ -19,10 +21,26 @@ def run(*args, cwd):
     subprocess.run(args, cwd=cwd, check=True)
 
 
-def verify(feed: Path):
-    archive = feed / f"{PACKAGE}.{VERSION}.nupkg"
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
-        raise ValueError("公開済みパッケージのSHA-256が一致しません。")
+def package_identity(feed: Path, report: Path | None = None, commit: str | None = None):
+    version, digest = VERSION, SHA256
+    if report is not None:
+        value = json.loads(report.read_text(encoding="utf-8"))
+        if value.get("status") != "passed" or value.get("package") != PACKAGE or commit is None or value.get("commit") != commit:
+            raise ValueError("候補パッケージの検証結果またはコミットが一致しません。")
+        version, digest = value.get("version"), value.get("package_sha256")
+        if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version):
+            raise ValueError("候補パッケージのバージョンが不正です。")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("候補パッケージのSHA-256が不正です。")
+    archive = feed / f"{PACKAGE}.{version}.nupkg"
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
+        raise ValueError("パッケージのSHA-256が一致しません。")
+    return version
+
+
+def verify(feed: Path, report: Path | None = None):
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip() if report else None
+    version = package_identity(feed, report, commit)
     for mode in ("trim", "aot"):
         with tempfile.TemporaryDirectory(prefix=f"immutive-{mode}-") as temporary:
             work = Path(temporary)
@@ -46,7 +64,7 @@ def verify(feed: Path):
                 '<TrimmerSingleWarn>false</TrimmerSingleWarn>'
                 f'<RuntimeIdentifier>{RID}</RuntimeIdentifier><SelfContained>true</SelfContained>'
                 f'{prop}</PropertyGroup><ItemGroup>'
-                f'<PackageReference Include="{PACKAGE}" Version="[{VERSION}]" />'
+                f'<PackageReference Include="{PACKAGE}" Version="[{version}]" />'
                 '</ItemGroup></Project>', encoding="utf-8")
             (work / "Program.cs").write_text(
                 (ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8")
@@ -76,8 +94,12 @@ Console.WriteLine("Specialized collection contracts passed.");
             run("dotnet", "publish", str(project), "-c", "Release", "--no-restore",
                 "-o", str(work / "published"), cwd=work)
             run(str(work / "published/Consumer"), cwd=work)
-            print(f"{mode}: {VERSION} / {RID} のpublishと実行に成功", flush=True)
+            print(f"{mode}: {version} / {RID} のpublishと実行に成功", flush=True)
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("feed", type=Path)
+    parser.add_argument("--candidate-report", type=Path)
+    args = parser.parse_args()
+    verify(args.feed.resolve(), args.candidate_report)

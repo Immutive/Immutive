@@ -37,6 +37,10 @@ jobs:
           printf '%s  %s\n' '345d801cd019ea0f0f3cfb39027eeb8f89fc8e66adac62e1281032a54bcf62e7' "$package" | sha256sum --check
           unset GH_TOKEN
           python3 eng/validate.py --baseline "$package"
+      - name: Verify the current packed candidate with trimming and Native AOT (Linux x64)
+        run: |
+          clang --version
+          python3 eng/check_aot.py artifacts --candidate-report artifacts/verification.json
       - name: Publish measured coverage and uncovered areas
         if: always()
         run: |
