@@ -185,6 +185,31 @@ public class CompetitiveDictionaryBenchmarks
         return builder.Build();
     }
 
+    // Terminal output: same edits and final snapshot as Badeend.Build.
+    [Benchmark, BenchmarkCategory("Batch16")]
+    public IValueDictionary<int, int> ValueHashMoveBatch()
+    {
+        var builder = Workload.ValueHash.ToBuilder();
+        foreach (var pair in Workload.Edits) builder[pair.Key] = pair.Value;
+        return builder.MoveToImmutable();
+    }
+
+    [Benchmark, BenchmarkCategory("Batch16")]
+    public IValueDictionary<int, int> ValuePersistentMoveBatch()
+    {
+        var builder = Workload.ValuePersistent.ToBuilder();
+        foreach (var pair in Workload.Edits) builder[pair.Key] = pair.Value;
+        return builder.MoveToImmutable();
+    }
+
+    [Benchmark, BenchmarkCategory("Batch16")]
+    public BadeendDictionary BadeendReusableBatch()
+    {
+        var builder = Workload.Badeend.ToBuilder();
+        foreach (var pair in Workload.Edits) builder[pair.Key] = pair.Value;
+        return builder.ToValueDictionary();
+    }
+
     // Build finalizes Badeend's builder. Its reusable-builder snapshot method is
     // ToValueDictionary(), which copies mutable contents and has a different cost.
     [Benchmark, BenchmarkCategory("Batch16")]
@@ -435,6 +460,12 @@ public static class CompetitiveDictionaryChecks
         CheckContents(benchmarks.FrozenDirectSnapshot(), single, "Frozen/direct");
         var batch = new Dictionary<int, int>(expected);
         foreach (var pair in w.Edits) batch[pair.Key] = pair.Value;
+        CheckContents(benchmarks.ValueHashMoveBatch(), batch, "ValueHash/terminal batch");
+        CheckContents(benchmarks.ValuePersistentMoveBatch(), batch, "ValuePersistent/terminal batch");
+        CheckContents(benchmarks.BadeendReusableBatch(), batch, "Badeend/reusable batch");
+        CheckContents(w.ValueHash, expected, "ValueHash/move source preserved");
+        CheckContents(w.ValuePersistent, expected, "ValuePersistent/move source preserved");
+        CheckContents(w.Badeend, expected, "Badeend/reusable source preserved");
         int expectedLookup = Inputs.SumLookups(expected, w.Probes);
         int expectedEnumeration = expected.Values.Aggregate(0, (sum, value) => unchecked(sum + value));
 
