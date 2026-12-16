@@ -147,6 +147,7 @@
 + public Immutive.StructuralView.StructureSelectionKind.StructureSelectionKind()
 + public Immutive.StructuralView.StructureSelectionParts Immutive.StructuralView.StructureSchema<T>.ExportSelection()
 + public Immutive.StructuralView.StructureSelectionParts.StructureSelectionParts(int version, string schemaId, System.Collections.Generic.IReadOnlyList<Immutive.StructuralView.StructureSelectionField> fields)
++ public Immutive.StructuralView.StructureStyle Immutive.StructuralView.StructureStyle.WithElement<T, TElement>(Immutive.StructuralView.StructureRepeat<T, TElement> repeat, Immutive.StructuralView.StructureItemStyle item)
 + public Immutive.StructuralView.StructureStyle Immutive.StructuralView.StructureStyle.WithMember<T, TElement>(Immutive.StructuralView.StructureRepeat<T, TElement> repeat, Immutive.StructuralView.StructureItemStyle item)
 + public Immutive.StructuralView.StructureStyle Immutive.StructuralView.StructureStyle.WithMember<T, TGroup>(Immutive.StructuralView.StructureGroup<T, TGroup> group, Immutive.StructuralView.StructureItemStyle item)
 + public Immutive.StructuralView.StructureStyle Immutive.StructuralView.StructureStyle.WithMember<T, TValue>(Immutive.StructuralView.StructureField<T, TValue> field, Immutive.StructuralView.StructureItemStyle item)
