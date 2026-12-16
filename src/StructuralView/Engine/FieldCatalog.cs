@@ -62,6 +62,7 @@ internal sealed class FieldDefinition
         this.mapKey = mapKey;
     }
 
+    internal bool IsMapKey => mapKey;
     internal string? MemberId => member?.Id;
     internal PathSegment.Member? Member => member;
 

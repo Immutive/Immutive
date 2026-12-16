@@ -38,6 +38,23 @@ var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal
 
 > 明細に `Source` や `Where` など一覧の操作と同名の項目がある場合も、範囲を指定した後なら `lines.ByKey(7).Source` のように選べます。条件に使う項目の定義は、たとえば文字列なら `lines.Source.Element.GetField<string>("Source")` で取得できます。
 
+## 項目を画面で選ぶ
+
+比較する列を利用者が決める場合は、`schema.GetFields()` と `schema.GetFields(parent)` で選択肢を表示できます。項目を保存するときは `StructureFieldInfo.SchemaId` と `Id` を組にします。後から追加した項目は注文全体とスキーマ ID が異なることがあります。`schema.TryGetField(schemaId, fieldId, out var field)` が false なら、現在の定義から選び直します。
+
+たとえば明細の定義を `lines`、単価の定義を `price` とすると、明細 7 の単価を選ぶ指定は `schema.GetSelection(price, StructureElementSelector.ByKey(lines, 7))` です。戻り値を型付きの指定と一緒に `schema.Select(...)` に渡せます。`ByKey` には `lines.KeyType` に合う値を渡します。整数のキーを文字列から自動変換する処理はありません。
+
+`schema.GetAncestors(field)` は直上の親から最上位の項目までを順に返します。繰り返しが複数あるときは、この順を逆にして `Kind` が `Repeated` の項目に一つずつ、外側から条件を指定します。繰り返しがない送料なら `schema.GetSelection(cost)` だけで選べます。
+
+| 選ぶ範囲 | `StructureElementSelector` の指定 |
+|---|---|
+| 全明細 | `All(lines)` |
+| 条件に合う明細 | `Where<decimal>(lines, price, value => value >= 100m)` または `WhereDisplayValue(lines, price, style, test)` |
+| 位置で照合する一覧の先頭 | `ByIndex(items, 0)` |
+| 多次元配列の一つの要素 | `ByCoordinate(cells, 2, 4)` |
+
+辞書のキーや配列の座標を選ぶときは、繰り返し直下の `IsMapKey` が true の定義を使います。`Select` は入力を読む前に、項目の経路、条件の順序と型を検証します。`Where` と `WhereDisplayValue` を含む指定は関数を使うため保存できません。
+
 ## 結果を取り出す
 
 一つの注文には `Read`、二つの注文には `Compare` を使います。どちらも同じ型のツリーから値を取得できます。
@@ -91,6 +108,12 @@ bool found = result.After.TryGetNode(path, out var unitPrice);
 | `result.Changes.Single().Kind` | `Modified`。明細は残っている |
 
 二つとも **同じ `prices` インスタンスの `Read`** で取得します。`Select` や `RestoreSelection` をやり直した結果や、比較結果の `Before`・`After` を渡すと `ArgumentException` になります。比較相手を変えるときも `original` を使えます。未取得の値は必要なときに読みます。結果を使い終えるまで入力を変更しないでください。
+
+## 変更や表示行から項目の定義を調べる
+
+`Select` または `RestoreSelection` で選んだ結果では、`schema.TryGetField(change, out var field)` で変更に対応する定義を取得できます。並べ替えの場合は繰り返しの定義です。`ForDisplay` の行には `schema.TryGetField(row, out var field)` を使います。[同名の列を区別する例](../tests/SelectionContracts/StoredColumns.cs) では、単価と数量が同じ表示名でも元の定義を識別できます。
+
+選択に使ったスキーマで取得してください。別に作成したスキーマの結果、項目を選択せずに比較した結果、表示用のルートや合成した見出しでは false を返します。どの明細の単価かも調べるときは、変更の `Path` や表示行の `GetSourcePath()` でキーを確認します。
 
 ## 既知の位置から値を探す
 

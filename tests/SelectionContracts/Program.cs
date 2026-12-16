@@ -19,6 +19,8 @@ CheckStates();
 CheckCaching();
 CheckPriceSharing();
 CheckLogicalTree();
+CheckFieldLookup();
+CheckMapOrigins();
 ArrayVisits.Check();
 Console.WriteLine("項目の選択・取得・比較を確認しました。");
 
@@ -666,23 +668,127 @@ static void CheckLogicalTree()
         Check(value.Kind == StructureFieldKind.Scalar && value.ValueType == typeof(int));
         Check(!schema.GetFields(value).Any() && schema.GetParent(value)!.Id == quantities.Id);
 
+        Check(!schema.GetAncestors(shipments).Any());
+        Check(schema.GetAncestors(value).Select(f => f.Id)
+            .SequenceEqual([quantities.Id, group.Id, element.Id, shipments.Id]));
+        Check(schema.TryGetField(value.SchemaId, value.Id, out var found) && found.ValueType == typeof(int));
+        object key = 7;
+        StructureElementSelector[] selectors = [
+            StructureElementSelector.ByKey(shipments, key), StructureElementSelector.ByIndex(quantities, 1)];
+        var choice = schema.GetSelection(found!, selectors);
+        selectors[1] = StructureElementSelector.All(quantities);
+        Check(schema.Select(choice).SaveSelection() == saved);
+        Throws<ArgumentException>(() => schema.Select(schema.GetSelection(value, selectors[0])));
+        Throws<ArgumentException>(() => schema.Select(schema.GetSelection(value, selectors[1], selectors[0])));
+        Throws<ArgumentException>(() => StructureElementSelector.ByKey(shipments, "7"));
+        Throws<ArgumentException>(() => StructureElementSelector.ByIndex(shipments, 0));
+        Throws<ArgumentException>(() => StructureElementSelector.ByCoordinate(quantities, 1, 2));
+
         var selected = schema.RestoreSelection(saved);
         Check(selected.SaveSelection() == saved);
         Dispatch before = new([new(7, new([1, 2])), new(8, new([]))]);
         Dispatch after = new([new(8, new([3])), new(7, new([4, 5]))]);
         var comparison = selected.Compare(before, after);
         var change = comparison.Changes.Single();
+        Check(schema.TryGetField(change, out var origin) && origin.Id == value.Id);
         Check(change is { Kind: StructureChangeKind.Modified, Before.Value: 2, After.Value: 5,
             Path: [{ MemberId: "Shipments" }, { Key: 7 }, { MemberId: "Packing" },
                 { MemberId: "Quantities" }, { Index: 1 }] });
         foreach (var shape in new[] { StructureTableShape.Long, StructureTableShape.Wide })
         {
             var style = new StructureStyle { Layout = new StructureLayout.Flat(shape) };
-            Check(comparison.ForDisplay(style).After.Values.Single().GetSourcePath().Equals(change.Path));
+            var row = comparison.ForDisplay(style).After.Values.Single();
+            Check(row.GetSourcePath().Equals(change.Path));
+            Check(selected.TryGetField(row, out var source) && source.Id == value.Id);
             Check(comparison.RenderMarkdown(style).Length > 0);
         }
         Check(comparison.After.Values.Single().Path.Equals(change.Path));
         Check(comparison.Changes.Single().Path.Equals(change.Path));
+    }
+}
+
+static void CheckFieldLookup()
+{
+    var schema = ObservedOrder.Define();
+    var foreign = ObservedOrder.Define();
+    var fields = schema.GetDescendants().Where(f => f.MemberId != null).ToDictionary(f => f.MemberId!);
+    var lines = fields["Lines"];
+    var price = fields["UnitPrice"];
+    var subtotal = fields["Subtotal"];
+    var cost = fields["Cost"];
+    var otherLines = foreign.GetFields().Single(f => f.MemberId == "Lines");
+    var all = StructureElementSelector.All(lines);
+    var choice = schema.GetSelection(price, all);
+    Check(!schema.TryGetField("other", price.Id, out var unknown) && unknown == null);
+    Check(!schema.TryGetField(price.SchemaId, "removed", out _));
+    Throws<ArgumentException>(() => schema.GetAncestors(otherLines));
+    Throws<ArgumentException>(() => schema.GetSelection(lines));
+    Throws<ArgumentException>(() => schema.GetSelection(price, StructureElementSelector.All(otherLines)));
+    Throws<ArgumentException>(() => foreign.Select(choice));
+    Throws<ArgumentException>(() => schema.Select(schema.GetSelection(price,
+        StructureElementSelector.Where<decimal>(lines, cost, _ => true))));
+    Throws<ArgumentException>(() => StructureElementSelector.Where<int>(lines, price, _ => true));
+
+    var before = new ObservedOrder(OrderCase.Before());
+    var after = new ObservedOrder(Reordered());
+    var selected = schema.Select(choice, schema.GetSelection(cost));
+    var comparison = selected.Compare(before, after);
+    var changes = comparison.Changes.ToArray();
+    var order = changes.Single(c => c.Kind == StructureChangeKind.Reordered);
+    Check(schema.TryGetField(order, out var reordered) && reordered.Id == lines.Id);
+    Check(!foreign.TryGetField(order, out _));
+    var display = comparison.ForDisplay(new()).After;
+    Check(!schema.TryGetField(display.Root!, out _));
+    foreach (var row in display.Values)
+    {
+        var change = changes.Single(c => c.Path.Equals(row.GetSourcePath()));
+        var expected = change.Path.Count == 2 ? cost : price;
+        Check(schema.TryGetField(row, out var field) && field.Id == expected.Id);
+        Check(selected.TryGetField(change, out var source) && source.Id == expected.Id);
+        Check(!foreign.TryGetField(row, out _));
+    }
+    Check(after.Lines.All(x => x is { PriceReads: 1, SubtotalReads: 0, KeyReads: 1 }));
+    Check(after.Shipping.CostReads == 1);
+
+    // 同じ ID と位置があっても、選択した範囲に由来しない結果を対応付けない。
+    var complete = schema.Compare(before, after);
+    Check(!schema.TryGetField(complete.Changes.First(), out _));
+    Check(!schema.TryGetField(complete.ForDisplay(new()).After.Values.First(), out _));
+
+    int tests = 0;
+    var numeric = StructureElementSelector.Where<decimal>(lines, price, n => n > 90);
+    var text = StructureElementSelector.WhereDisplayValue(lines, price, new() { NumberFormat = "0" },
+        value => { tests++; return value == "100"; });
+    foreach (var condition in new[] { numeric, text })
+    {
+        var filtered = schema.Select(schema.GetSelection(price, condition), schema.GetSelection(subtotal, condition));
+        Throws<NotSupportedException>(() => filtered.SaveSelection());
+        var result = filtered.Compare(before, after);
+        Check(result.Before.Values.Select(v => v.Value).SequenceEqual([100m, 100m]));
+        Check(result.After.Values.Select(v => v.Value).SequenceEqual([50m, 100m]));
+    }
+    Check(tests == 4);
+}
+
+static void CheckMapOrigins()
+{
+    var schema = StructureSchema.From<Names>("names");
+    var map = schema.GetFields().Single();
+    var key = schema.GetFields(map).Single(f => f.IsMapKey);
+    var value = schema.GetFields(map).Single(f => !f.IsMapKey);
+    var all = StructureElementSelector.All(map);
+    Names before = new(new() { ["A"] = "A" });
+    Names after = new(new() { ["B"] = "B" });
+    foreach (var field in new[] { key, value })
+    {
+        var selected = schema.Select(schema.GetSelection(field, all));
+        var comparison = selected.Compare(before, after);
+        var changes = comparison.Changes.ToArray();
+        Check(changes.Length == 2);
+        foreach (var change in changes)
+            Check(schema.TryGetField(change, out var origin) && origin.Id == field.Id);
+        var row = comparison.ForDisplay(new()).After.Values.Single();
+        Check(schema.TryGetField(row, out var fromRow) && fromRow.Id == field.Id);
     }
 }
 
@@ -700,3 +806,5 @@ internal sealed class ProbeException : Exception;
 internal sealed record Dispatch(Shipment[] Shipments);
 internal sealed record Shipment([property: StructureSchemaKey] int Id, Packing Packing);
 internal sealed record Packing(int[] Quantities);
+
+internal sealed record Names(Dictionary<string, string> Values);

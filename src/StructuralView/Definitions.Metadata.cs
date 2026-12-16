@@ -84,6 +84,8 @@ public sealed class StructureFieldInfo
     public Type? BasicType => Inner.BasicType;
     /// <summary>基本型が対応する数値型またはそのnull許容型かどうかを返します。</summary>
     public bool IsNumeric => Inner.IsNumeric;
+    /// <summary>辞書のキーや多次元配列の座標を表す項目かどうかを返します。</summary>
+    public bool IsMapKey => Inner.IsMapKey;
     /// <summary>繰り返しの要素の宣言型です。</summary>
     public Type? ElementType => Inner.Repetition?.ElementType;
     /// <summary>繰り返しのキーの宣言型です。位置で照合する場合は null です。</summary>

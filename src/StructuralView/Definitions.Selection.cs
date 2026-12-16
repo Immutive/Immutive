@@ -121,6 +121,53 @@ public sealed class StructureRepeat<T, TElement>
         return Bind(E.ElementSelector.ByKey(Scope(), key));
     }
 
+    /// <summary>矩形配列の Cells から、各次元の実際の添字で要素を選びます。</summary>
+    /// <remarks>下限が 0 以外の配列にも対応します。次元数が合わない指定は Select までに拒否します。</remarks>
+    public StructureElementSelection<T, TElement> ByCoordinate(params int[] indices)
+    {
+        var definition = Validate(Context);
+        if (definition.Repetition?.KeyType != typeof(E.ResultArray<int>))
+            throw new ArgumentException("Coordinates require a multidimensional array's Cells field.", nameof(indices));
+        return Bind(E.ElementSelector.ByCoordinate(definition.Reference, indices));
+    }
+
+    /// <summary>辞書のキーをすべて選びます。単一値の集合では要素自体を選びます。</summary>
+    public StructureSelection<T> AllKeys() => SelectKeys(E.ElementSelector.All(Scope()));
+
+    /// <summary>辞書の照合規則でキーを検索し、入力にある実際のキーを取得します。単一値の集合では要素自体を選びます。</summary>
+    public StructureSelection<T> Key<TKey>(TKey key)
+    {
+        var definition = Validate(Context);
+        if (definition.Repetition?.KeyType != typeof(TKey))
+            throw new ArgumentException("The key type does not match this repeated field.", nameof(key));
+        return SelectKeys(E.ElementSelector.ByKey(definition.Reference, key));
+    }
+
+    private StructureSelection<T> SelectKeys(E.ElementSelector selector)
+        => Context.Find(Path).Repetition!.Kind switch
+        {
+            E.GroupKind.Map => new MapKeySelection(this, selector),
+            E.GroupKind.Set => Bind(selector).Get(Element.GetField<TElement>()),
+            _ => throw new InvalidOperationException("Only dictionaries and scalar sets expose their keys as values.")
+        };
+
+    private sealed class MapKeySelection(StructureRepeat<T, TElement> repeat, E.ElementSelector selector)
+        : StructureSelection<T>
+    {
+        internal override E.FieldSelection Bind(DefinitionContext target)
+        {
+            var map = repeat.Validate(target);
+            if (map.Repetition?.Kind != E.GroupKind.Map)
+                throw new ArgumentException("Expected a dictionary.");
+            var field = target.Owner<T>().Catalog.GetChildren(map.Reference).Single(f => f.IsMapKey);
+            var outer = repeat.OuterSelectors;
+            var rules = new E.ElementSelector[outer.Length + 1];
+            for (int i = 0; i < outer.Length; i++) rules[i] = outer[i].Resolve(target);
+            rules[^1] = selector;
+            return new(map.Repetition.KeyType!, field.Reference, rules);
+        }
+    }
+
     /// <summary>位置で照合する列から、元の 0 始まりの位置を選びます。</summary>
     public StructureElementSelection<T, TElement> ByIndex(int index)
     {

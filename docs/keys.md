@@ -182,3 +182,55 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
 [列設定の例](../tests/SelectionContracts/StoredColumns.cs) では、アプリが明細型、整数のキー、数量と単価の型を把握し、画面で指定された項目を実行時に結び付けます。保存した定義と現在の定義を比較し、変更があれば利用者に確認します。項目と親の ID を照合してから `ByKey` と `Get` で選択を作るため、選択の JSON を分解する必要はありません。
 
 この例では、同じ比較内で取得できた単一値だけを `Path` で引けるようにします。表示行の `GetSourcePath()` や値の変更の `Path` から元の値を探し、`SelectionIndex` で列設定に戻ります。欠損、親の変更、別の比較への対応付けにはこの索引を使えません。
+
+## 辞書のキーを選んで商品の増減を調べる
+
+商品コードだけを比較するときは `AllKeys()` を使います。個々のコードの有無を調べるときは `Key("A")` です。どちらも商品側のプロパティを読みません。`ByKey("A").Price` で選ぶのはその商品の価格です。
+
+```csharp
+using Immutive.StructuralView;
+
+var schema = Inventory.StructureSchema;
+var items = Inventory.StructureFields.Items;
+var codes = schema.Select(items.AllKeys());
+var price = schema.Select(items.Key("A"), items.ByKey("A").Price);
+var before = new Inventory(new(StringComparer.OrdinalIgnoreCase)
+    { ["A"] = new(10m), ["B"] = new(20m) });
+var after = new Inventory(new(StringComparer.OrdinalIgnoreCase)
+    { ["a"] = new(15m), ["C"] = new(30m) });
+
+foreach (var change in codes.Compare(before, after).Changes)
+    Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加
+
+var saved = price.SaveSelection();
+foreach (var value in schema.RestoreSelection(saved).Read(after).Values)
+    Console.WriteLine(value.Value); // a と 15
+
+[GenerateStructureSchema("inventory")]
+public sealed record Inventory(Dictionary<string, Product> Items);
+public sealed record Product(decimal Price);
+```
+
+辞書の比較器が `A` と `a` を同じキーとして扱うため、コード一覧にはこの表記差の変更は出ません。`Key("A")` で取得する値は入力側の表記 `a` です。存在しないキーは `Missing` になります。単一値の集合では `AllKeys()` と `Key(...)` はそれぞれ `All()` と `ByKey(...)` と同じです。
+
+辞書のキーとその値は同じ論理位置です。キーと値を両方選ぶと、ツリーのその位置には値があり、`Values` ではキーと値を選択順に取得できます。`StructureValue.IsMapKey` が true の場合は取得したキーです。画面で項目を選ぶ場合は、辞書の定義の直下から `StructureFieldInfo.IsMapKey` でキー項目を探せます。
+
+## 矩形配列のセルを座標で選ぶ
+
+Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。
+
+```csharp
+using Immutive.StructuralView;
+
+var schema = StructureSchema.From<int[,]>("locations");
+var cells = schema.GetRepeat<int>("Cells");
+var quantity = cells.Element.GetField<int>();
+var saved = schema.Select(cells.ByCoordinate(-2, 5).Get(quantity)).SaveSelection();
+
+var input = (int[,])Array.CreateInstance(typeof(int), [2, 3], [-2, 4]);
+input[-2, 5] = 17;
+var value = schema.RestoreSelection(saved).Read(input).Values.Single();
+Console.WriteLine(value.Value); // 17
+```
+
+配列の次元数と添字の個数が異なる指定は選択時に拒否されます。座標が入力の範囲外なら `Missing` です。取得したセルの `Path[^1].Key` は `IReadOnlyList<int>` として参照できます。[キーと座標のテスト](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) では、定義から実行時に作った選択も同じ形式で保存できることを確認しています。

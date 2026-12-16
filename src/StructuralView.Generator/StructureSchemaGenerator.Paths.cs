@@ -78,7 +78,12 @@ public sealed partial class StructureSchemaGenerator
             AppendSource(b, root, name, raw, "Source");
             b.AppendLine($"        private {Api}StructureField<TValue, TValue> Item => Source.Element.GetField<TValue>();");
             Method($"{selection} All() => Source.All().Get(Item)");
-            if (keyed) Method($"{selection} ByKey(TKey key) => Source.ByKey(key).Get(Item)");
+            if (keyed)
+            {
+                Method($"{selection} ByKey(TKey key) => Source.ByKey(key).Get(Item)");
+                Method($"{selection} AllKeys() => Source.AllKeys()");
+                Method($"{selection} Key(TKey key) => Source.Key(key)");
+            }
             else Method($"{selection} ByIndex(int index) => Source.ByIndex(index).Get(Item)");
             Method($"{selection} Where(global::System.Func<TValue, bool> test)",
                 "var item = Item; return Source.Where(item, test).Get(item);");
@@ -102,6 +107,12 @@ public sealed partial class StructureSchemaGenerator
             if (maps.Contains(node))
             {
                 Repeat(node, value, PathRole.Dictionary);
+                // 値の型に Key や AllKeys があっても、辞書のキーを指定できるようにする。
+                var map = PathName(node, PathRole.Dictionary);
+                b.AppendLine("    /// <summary>辞書のキーだけをすべて選びます。</summary>")
+                    .AppendLine($"    public static {Api}StructureSelection<{model}> AllKeys<TKey>(this {map}<TKey> map) => map.Source.AllKeys();")
+                    .AppendLine("    /// <summary>指定したキーに対応する辞書のキーを選びます。</summary>")
+                    .AppendLine($"    public static {Api}StructureSelection<{model}> Key<TKey>(this {map}<TKey> map, TKey key) => map.Source.Key(key);");
                 // 値に Get プロパティがあっても、項目選択と Get(field) の両方を使えるようにする。
                 b.AppendLine("    /// <summary>選択した要素から指定の値を取得します。</summary>")
                     .AppendLine($"    public static {Api}StructureSelection<{model}> Get<TValue>(this {PathName(node, PathRole.Element)} element,")

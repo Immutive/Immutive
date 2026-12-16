@@ -54,6 +54,7 @@ CheckNestedAndUnrelated();
 CheckLegacy(generated, byId, after);
 CheckConcreteCollection();
 CollectionKeys.Run();
+MapAndCoordinate.Run();
 CheckOrigins();
 var orderSelection = OrderExample.Run(Cart.StructureSchema, Cart.StructureFields.Lines.Source);
 var cart = StructureSchema.From<Cart>("cart");

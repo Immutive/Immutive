@@ -39,7 +39,10 @@ internal sealed class ElementSelector
     /// <summary>キー付きの繰り返し、辞書、集合の実効キー比較規則で要素を選びます。</summary>
     /// <typeparam name="TKey">対象の繰り返しに宣言されたキー型。</typeparam>
     public static ElementSelector ByKey<TKey>(FieldReference scope, TKey key)
-        => new(scope, keyType: typeof(TKey), key: key);
+        => ByKey(scope, typeof(TKey), key);
+
+    internal static ElementSelector ByKey(FieldReference scope, Type keyType, object? key)
+        => new(scope, keyType: keyType, key: key);
 
     /// <summary>多次元配列の Cells から各次元の添字で 1 要素を選びます。</summary>
     /// <param name="scope">対象の配列の Cells 定義。</param>

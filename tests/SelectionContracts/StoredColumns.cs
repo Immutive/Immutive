@@ -58,6 +58,12 @@ internal static class StoredColumns
         var saved = Definition("line/v1");
         var price = Choose(menu["Price"], 7);
         var quantity = Choose(menu["Quantity"], 7);
+        if (!current.TryGetField(price.FieldSchemaId, price.FieldId, out var resolved) ||
+            resolved.Contract?.UnitId != "JPY" || current.TryGetField(scope.SchemaId, price.FieldId, out _))
+            throw new InvalidOperationException("追加した項目のスキーマ ID を区別できません。");
+        var dynamicPrice = current.GetSelection(resolved, StructureElementSelector.ByKey(scope, price.LineId));
+        if (current.Select(dynamicPrice).SaveSelection() != current.Select(Bind(price)).SaveSelection())
+            throw new InvalidOperationException("追加した項目の選択が一致しません。");
         var retired = price with { FieldId = "retired", LineId = 9 };
         Reject(() => Open(saved, retired, quantity));
         Reject(() => Open(saved, price with { RepeatId = "old-lines" }));
@@ -85,6 +91,15 @@ internal static class StoredColumns
         var changes = comparison.Changes.ToDictionary(c => origins[c.Path]);
         var unitPrice = (menu["Price"], 7);
         var count = (menu["Quantity"], 7);
+        foreach (var row in rows)
+        {
+            var origin = origins[row.GetSourcePath()];
+            if (!current.TryGetField(row, out var fromRow) ||
+                !current.TryGetField(changes[origin], out var fromChange) ||
+                (fromRow.SchemaId, fromRow.Id) != (origin.Item1.SchemaId, origin.Item1.Id) ||
+                (fromChange.SchemaId, fromChange.Id) != (origin.Item1.SchemaId, origin.Item1.Id))
+                throw new InvalidOperationException("同名の行を元の項目に対応付けられません。");
+        }
         if (rows.Length != 2 || rows[0].Name != rows[1].Name ||
             !rows.Select(r => origins[r.GetSourcePath()]).ToHashSet().SetEquals([unitPrice, count]) ||
             changes[unitPrice] is not { Before.Value: 100m, After.Value: 50m } ||
