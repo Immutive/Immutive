@@ -300,12 +300,17 @@ public class CompetitiveDictionaryBenchmarks
 public class CompetitiveDictionaryEqualityBenchmarks
 {
     private CompetitiveDictionaryWorkload left = null!, right = null!;
+    private ValueFrozenDictionary<int, int> frozenLeft = null!, frozenRight = null!;
 
     [GlobalSetup]
     public void Setup()
     {
         left = new();
         right = new();
+        frozenLeft = new(left.Input);
+        frozenRight = new(right.Input);
+        if (!FrozenNativeEquals() || !FrozenSharedEquals())
+            throw new InvalidOperationException("Frozen equality inputs differ.");
         // Independent construction excludes the reference-equality fast path.
         // Warm every comparison so all cases measure repeated equality.
         if (!BclImmutableContentEquals() || !BclGenericEquals() || !BclFrozenContentEquals() ||
@@ -316,6 +321,12 @@ public class CompetitiveDictionaryEqualityBenchmarks
 
     [Benchmark(Baseline = true)]
     public bool BclImmutableContentEquals() => CompetitiveDictionaryOperations.ContentEquals(left.BclImmutable, right.BclImmutable);
+
+    [Benchmark]
+    public bool FrozenNativeEquals() => frozenLeft.Equals(frozenRight);
+
+    [Benchmark]
+    public bool FrozenSharedEquals() => ValueEquality.DictionaryEquals(frozenLeft, frozenRight);
 
     [Benchmark]
     public bool BclGenericEquals() => GenericEquals(left.BclImmutable, right.BclImmutable);

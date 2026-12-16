@@ -116,7 +116,18 @@ public sealed class ValueFrozenDictionary<TKey, TValue> : IValueDictionary<TKey,
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public bool Equals(ValueFrozenDictionary<TKey, TValue>? other) => Equals((IValueDictionary<TKey, TValue>?)other);
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
-    public bool Equals(IValueDictionary<TKey, TValue>? other) => ValueEquality.DictionaryEquals(this, other);
+    public bool Equals(IValueDictionary<TKey, TValue>? other)
+    {
+        if (other is not ValueFrozenDictionary<TKey, TValue> map) return ValueEquality.DictionaryEquals(this, other);
+        if (Count != map.Count || !ReferenceEquals(KeyComparer, map.KeyComparer) ||
+            !ReferenceEquals(ValueComparer, map.ValueComparer)) return false;
+        if (ReferenceEquals(items, map.items)) return true;
+        var comparer = ValueComparer;
+        foreach (var pair in items)
+            if (!map.items.TryGetValue(pair.Key, out var value) || !comparer.Equals(pair.Value, value))
+                return false;
+        return true;
+    }
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueDictionary<TKey, TValue> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
