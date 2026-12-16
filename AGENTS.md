@@ -1,44 +1,50 @@
-# Development guide
+# 開発規約
 
-## Product contract
+## 言語方針
 
-- Root namespace and runtime package: `Immutive.ValueCollections`.
-- Value collection interfaces extend the matching .NET immutable interfaces where applicable, and add explicit value equality. Preserve the standard operation contracts.
-- Equality, comparer identity, ordering, nullability, exceptions, snapshot persistence, and public diagnostics are public API. Do not infer comparer equivalence from sampled behavior.
-- Collection structures are immutable; element objects are not deep-cloned. Builders must never change previously built snapshots.
-- Prefer types, nullable annotations, and standard compiler checks. Add an analyzer only for a specific misuse that standard checks cannot detect, with positive and negative tests.
+- Issue、PR、レビュー、作業報告、コミットメッセージ、開発規約・内部設計記録は日本語で記載する。
+- 利用者向け文書は日英を維持する。公開APIの英語XMLコメント、同梱スキル、API名・コード・外部ツールの原文はこの方針の例外とする。
+- 過去のGit履歴は書き換えない。過去の記録を整理する場合も、検証結果・根拠リンク・技術的な意味を保持する。
 
-## Work and verification
+## 製品契約
 
-- Keep changes focused and use the current README and linked specifications as the source of product behavior.
-- Run the repository validation entry point before proposing changes. Use focused tests during development and the full required checks before completion.
-- Reuse contract tests, fixed-seed reference models, and small exhaustive cases. Record seeds and minimized failures. Do not use wall-clock assertions for correctness.
-- Measure line and branch coverage of handwritten product code separately. Aim for 100%; report exclusions and untested behavior honestly.
-- Use focused property and mutation tests when they improve defect detection. Evaluate formal verification for complex custom algorithms.
-- Test the actual packed NuGet package, executable examples, and analyzer diagnostics. Compilation alone does not prove source-overload or behavioral compatibility.
-- Compare construction, lookup, updates, equality, hashing, builders, allocations, and retained snapshots when changing storage. State complexity assumptions.
-- Improve the harness when a real failure, missed defect, confusing step, or unnecessary cost reveals an opportunity. Keep commands reproducible and failures actionable.
+- ルート名前空間とランタイムパッケージは `Immutive.ValueCollections` とする。
+- 値コレクションのインターフェースは該当する.NET標準イミュータブルインターフェースを継承し、値等価性を追加する。標準の操作契約を維持する。
+- 等価性、Comparerの参照同一性、順序、nullable、例外、スナップショットの永続性、公開診断は公開契約とする。サンプルの挙動からComparerの同等性を推定しない。
+- コレクションの構造は不変だが、要素オブジェクトは深く複製しない。Builderは構築済みのスナップショットを変更してはならない。
+- 型、nullable注釈、標準コンパイラー検査を優先する。標準検査で検出できない具体的な誤用に限り、正常例・異常例のテストを伴うAnalyzerを追加する。
 
-## Completion gates
+## 作業と検証
 
-- Before declaring a milestone complete, reconcile the acceptance criteria in its issue against the actual merged tree and evidence. Distinguish implemented, tested, documented, merged, and published; a successful workflow alone does not complete the milestone.
-- For release readiness, review open issues/PRs, current API and complexity specifications, both language documents, XML and packaged skill, executable consumers, compatibility baseline, and publication benchmark evidence. Record explicit exceptions and unverified scope in the milestone issue.
-- Publication benchmark tables and CSV must identify the measured product tree and run. Recompute ratios from shared data, verify both languages, and refresh after performance-relevant changes. Historical measurements must be labeled as such.
-- When a user identifies a missed acceptance criterion, record the cause and add a proportionate automated guard where feasible; otherwise add a concrete review gate. Update issue #7's current-state section before reporting completion.
+- 変更を必要な範囲に絞り、現行READMEと関連仕様を製品挙動の根拠とする。
+- 変更提案前にリポジトリの検証入口を実行する。開発中は対象を限定したテスト、完了前は必要な全検証を実行する。
+- 契約テスト、固定seedの参照モデル、小規模な全列挙を活用する。seedと縮小した反例を記録する。正しさを実時間の閾値で判定しない。
+- 手書き製品コードの行・分岐カバレッジを別々に計測し、100%を目標とする。除外と未検証挙動を明示する。
+- 欠陥検出に有効な場合は限定的なプロパティテストとミューテーションテストを採用する。複雑な独自アルゴリズムでは形式検証も検討する。
+- 実際のNuGetパッケージ、実行可能なサンプル、Analyzer診断を検証する。コンパイルだけでソース互換性や挙動の互換性を証明したことにしない。
+- ストレージを変更するときは構築、検索、更新、等価比較、ハッシュ、Builder、割当、保持スナップショットを比較し、計算量の前提を記載する。
+- 実際の失敗、見逃し、分かりにくい手順、不要なコストに基づいて検証基盤を改善する。再現可能なコマンドと対処可能なエラーを維持する。
 
-## Documentation
+## 完了条件
 
-- Committed documentation describes the current implementation at that commit. Update the affected English/Japanese documentation, English XML comments, and executable examples in the same PR as the code.
-- Replace outdated explanations; do not append dated corrections or alternative historical specifications.
-- Keep design history, rejected alternatives, decision rationale, and work logs in GitHub issues and PRs. Use short links or notes when needed for understanding.
-- Put necessary current constraints in concise dedicated sections. Do not mix long historical explanations or general disclaimers into usage instructions.
-- Keep `AGENTS.md` a short entry point. Do not duplicate complete specifications or introduce an AI-SDLC tracking framework.
+- マイルストーン完了を報告する前に、Issueの受入条件と実際に統合されたtree・検証証拠を照合する。実装、検証、文書化、統合、公開を区別し、CIの成功だけで完了としない。
+- 公開準備では未完了Issue/PR、現行API・計算量仕様、日英文書、XML・同梱スキル、実行可能なconsumer、互換性基準、公開用性能測定を確認し、例外・未検証範囲をマイルストーンIssueへ記録する。
+- 公開用性能比較表とCSVは測定対象の製品tree・runを明示する。共通データから比率を再計算し、日英を確認する。性能関連変更後は再測定し、過去の測定はその旨を明記する。
+- ユーザーの指摘で受入条件の漏れが判明した場合、原因を記録し、可能な範囲で自動検査を追加する。それ以外は具体的なレビュー条件にする。完了報告前にIssue #7の現在地を更新する。
 
-## Repository and publication
+## 文書
 
-- Do not import prior Git history, repository-specific URLs, private feeds, release records, or old build outputs. Use clean builds and inspect package metadata and Source Link.
-- Work commits use `P-tan` and the GitHub-provided noreply address for author and committer; inspect both before pushing.
-- Use Apache-2.0 and retain required copyright and third-party license notices in source and packages.
-- Version tags or reviewed main release requests publish validated packages as GitHub Release assets. Development packages and release dry-runs are CI artifacts. Follow the [release procedure](docs/en/releasing.md); do not create a release or rewrite repository history as an incidental verification step.
-- Keep the netstandard2.0 and net10.0 contracts consistent. Preserve nullable analysis and validate real Framework execution separately from compiling against older reference assemblies. See [supported environments](docs/en/compatibility.md).
-- Record current progress and unresolved work in [the migration issue](https://github.com/Immutive/ValueCollections/issues/7). Never report unexecuted checks as passed.
+- コミット済み文書はそのコミットの実装を説明する。影響する日英文書、英語XMLコメント、実行可能なサンプルは同じPRで更新する。
+- 古い説明は差し替え、日付付き訂正や過去の仕様を追記しない。
+- 設計経緯、見送った案、判断根拠、作業記録はIssue・PRに残し、必要に応じて短い参照を設ける。
+- 現在の制約は簡潔な専用項目へ記載し、利用方法に長い経緯や一般免責を混在させない。
+- AGENTS.mdは短い入口とし、仕様の重複やAI-SDLCの管理基盤を導入しない。
+
+## リポジトリと公開
+
+- 旧Git履歴、旧リポジトリ固有URL、非公開フィード、リリース履歴、旧ビルド成果物を持ち込まない。クリーンビルドでパッケージメタデータ・Source Linkを確認する。
+- 作業コミットのAuthor・CommitterはP-tanとGitHub提供のnoreplyアドレスとし、push前に確認する。
+- Apache-2.0を使用し、必要な著作権表示と第三者ライセンス表示をソース・パッケージに保持する。
+- バージョンタグまたはレビュー済みmainのリリース要求から検証済みパッケージをGitHub Release assetsとして公開する。開発パッケージ・dry-runはCI成果物とする。[リリース手順](docs/ja/releasing.md)に従い、検証の副作用としてリリース作成や履歴書き換えを行わない。
+- netstandard2.0とnet10.0の契約を維持し、nullable解析を保持する。旧Framework実行と旧参照アセンブリ向けコンパイルを区別する。[対応環境](docs/ja/compatibility.md)を参照する。
+- 現在地と残課題を[全体進捗Issue #7](https://github.com/Immutive/ValueCollections/issues/7)に記録する。未実行検証を成功と報告しない。

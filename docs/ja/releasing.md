@@ -1,6 +1,6 @@
 # パッケージのリリース
 
-[English](../en/releasing.md) · [開発](development.md) · [パッケージの導入](package.md)
+[開発](development.md) · [パッケージの導入](package.md)
 
 ## リリースに使う情報
 
