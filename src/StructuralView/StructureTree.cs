@@ -127,7 +127,9 @@ public sealed class StructureNode
 
     private sealed class ChildList(E.StructureNode.Group group, Func<E.StructurePath> path) : IReadOnlyList<StructureNode>
     {
-        private readonly ConcurrentDictionary<int, Lazy<StructureNode>> cache = new();
+        // 値と失敗の共有は内部の子ノードが担う。ここでも Lazy で包むと、取得関数が
+        // 再入を検知して処理を続けたときに、一時的な再入例外が他のスレッドに伝わる。
+        private readonly ConcurrentDictionary<int, StructureNode> cache = new();
         public int Count => group.Children.Count;
         public StructureNode this[int index]
         {
@@ -135,14 +137,14 @@ public sealed class StructureNode
             {
                 ArgumentOutOfRangeException.ThrowIfNegative(index);
                 ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
-                return cache.GetOrAdd(index, static (i, owner) => owner.Defer(i), this).Value;
+                return cache.GetOrAdd(index, static (i, owner) => owner.Wrap(i), this);
             }
         }
-        private Lazy<StructureNode> Defer(int index) => new(() =>
+        private StructureNode Wrap(int index)
         {
             var child = group.Children[index];
             return new(child, () => path().Append(child.Segment));
-        });
+        }
         public IEnumerator<StructureNode> GetEnumerator()
         {
             for (var i = 0; i < Count; i++) yield return this[i];

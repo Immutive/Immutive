@@ -37,7 +37,10 @@ internal static class ScopeRegressions
         Parallel.For(0, 16, _ =>
         {
             if (fail)
-                Require(ReferenceEquals(failure, Throws<InvalidOperationException>(() => tree.Root.Children.Single())));
+            {
+                var error = Throws<InvalidOperationException>(() => tree.Root.Children.Single());
+                if (!ReferenceEquals(error, failure)) throw new Exception("再入の失敗を外側の取得と混同しました。", error);
+            }
             else
                 Require(tree.Root.Children.Single().Value is 3);
         });
