@@ -12,7 +12,7 @@ public class OrderedEqualityFastPathTests
         var left = new ValueOrderedDictionary<string, string>(input, comparer, comparer);
         var equal = new ValueOrderedDictionary<string, string>(
             new[] { new KeyValuePair<string, string>("a", "x"), new KeyValuePair<string, string>("b", "y") }, comparer, comparer);
-        var reversed = new ValueOrderedDictionary<string, string>(input.Reverse(), comparer, comparer);
+        var reversed = new ValueOrderedDictionary<string, string>(System.Linq.Enumerable.Reverse(input), comparer, comparer);
         var different = new ValueOrderedDictionary<string, string>(
             new[] { new KeyValuePair<string, string>("A", "Z"), input[1] }, comparer, comparer);
         var policy = new ValueOrderedDictionary<string, string>(input, comparer, StringComparer.Ordinal);
