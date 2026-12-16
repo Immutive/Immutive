@@ -18,14 +18,19 @@ if (args is ["--startup", "generated" or "reflection"])
     Startup.Child(args[1] == "generated", standard);
     return 0;
 }
-if (args is not ([] or ["--verify"] or ["--display"] or ["--restore"] or ["--array"]))
-    throw new ArgumentException("引数は --verify、--display、--restore または --array を指定できます。");
+if (args is not ([] or ["--verify"] or ["--display"] or ["--restore"] or ["--array"] or ["--pricing"]))
+    throw new ArgumentException("引数は --verify、--display、--restore、--array または --pricing を指定できます。");
 
 var run = new Measurements(args is ["--verify"]);
 var sdk = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "SDK");
 var version = typeof(StructureSchema).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
 Console.WriteLine($"# {RuntimeInformation.OSDescription} {RuntimeInformation.ProcessArchitecture}, CPU={Environment.ProcessorCount}, " +
     $"ServerGC={GCSettings.IsServerGC}, SDK={sdk.Value}, Runtime={Environment.Version}, StructuralView={version.InformationalVersion}");
+if (args is ["--pricing"])
+{
+    PriceSharing.Measure();
+    return 0;
+}
 if (args is ["--restore"])
 {
     Restore.Measure();

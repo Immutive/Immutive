@@ -14,6 +14,10 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build 
 
 標準出力を保存すると、`#` で始まる環境や判定の行を除いて TSV として読めます。実行時間を追うときは、同じランナーでほかの負荷を避けて複数回実行し、SDK、ランタイム、CPU、GC 設定も記録してください。
 
+## 単価を金額と税額で共有する費用
+
+[計算方法ごとの測定手順](price-sharing.md) では、項目ごとの単価取得、全件を変換するアプリの `Lazy`、選択した明細を変換する型付き `Extend` を比較します。
+
 ## 明細 1 万件の配列を走査する費用
 
 [明細を位置で照合する例](StructuralView.Benchmarks/ArrayVisitors.cs) では、同じ配列に手書きの定義（`defined`）と生成した定義（`generated`）を適用します。インデックスを 0 から始まる i とし、各明細は ID が i、単価が i + 0.5、重量が 2 × i です。変更時は単価だけを 1 増やします。比較用の明細と配列は同値の場合も左右で別々に作ります。
