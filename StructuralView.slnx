@@ -3,6 +3,7 @@
   <Project Path="examples/OrderReview/OrderReview.csproj" />
   <Project Path="examples/OrderTree/OrderTree.csproj" />
   <Project Path="examples/ViewComposition/ViewComposition.csproj" />
+  <Project Path="examples/Workflows/Workflows.csproj" />
   <Project Path="src/StructuralView/StructuralView.csproj" />
   <Project Path="src/StructuralView.Generator/StructuralView.Generator.csproj" />
   <Project Path="tests/ChangeReuse/ChangeReuse.csproj" />
