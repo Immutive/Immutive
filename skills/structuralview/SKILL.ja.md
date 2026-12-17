@@ -11,13 +11,15 @@ description: Immutive.StructuralView を使う .NET アプリで、モデルと�
 
 ## 新しいプロジェクトで確認する
 
-.NET SDK 10 または 11 を使用する。[v0.3.0 の配布ページ](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0)から `Immutive.StructuralView.0.3.0.nupkg` を取得する。空の作業ディレクトリの `packages` に展開せずに置き、作業ディレクトリから次を実行する。
+**公開版 v0.3.0** では、[配布ページ](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0)からパッケージを取得し、[v0.3.0 の手順](https://github.com/Immutive/StructuralView/blob/v0.3.0/skills/structuralview/SKILL.ja.md)を使う。
+
+以下は **開発版 `0.4.0-alpha.1`** 用の手順。[ソースから作成した](../../README.ja.md#ソースからパッケージを作る) `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を、空の作業ディレクトリの `packages` に展開せずに置く。.NET 10 または 11 の SDK を使い、作業ディレクトリから次を実行する。
 
 ```sh
 dotnet new classlib --name Models --no-restore
 dotnet new console --name Review --no-restore
-dotnet package add Immutive.StructuralView --project Models --version 0.3.0 --no-restore
-dotnet package add Immutive.StructuralView --project Review --version 0.3.0 --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 0.4.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 0.4.0-alpha.1 --no-restore
 dotnet reference add Models --project Review
 dotnet restore Review --source ./packages --no-http-cache
 ```

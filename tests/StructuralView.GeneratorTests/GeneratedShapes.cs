@@ -247,7 +247,8 @@ public static class Probe
         Check(schema.Select(fields.Totals.ByKey(options)).Read(before).Values.Single().Value is 1);
         var text = schema.Read(before).RenderMarkdown();
         Check(text.Contains("冷凍", StringComparison.Ordinal) && text == reflection.Read(before).RenderMarkdown());
-        Reject<NotSupportedException>(() => schema.Select(fields.Options.ByKey(Delivery.Frozen)).SaveSelection());
+        var frozen = schema.Select(fields.Options.ByKey(Delivery.Frozen)).SaveSelection();
+        Check(reflection.RestoreSelection(frozen).Read(before).Values.Single().Value is Delivery.Frozen);
     }
 
     private static void CheckCollections()

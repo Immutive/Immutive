@@ -52,7 +52,7 @@ internal sealed class FieldDefinition
 
     internal FieldDefinition(FieldReference reference, FieldReference? parent, FieldKind kind,
         Type? valueType, PathSegment.Member? member, bool mapKey, FieldRepetition? repetition,
-        CatalogVariantDescriptor? variant = null)
+        CatalogVariantDescriptor? variant = null, StructureFieldContract? declaredContract = null)
     {
         Reference = reference;
         Parent = parent;
@@ -62,11 +62,13 @@ internal sealed class FieldDefinition
         Repetition = repetition;
         this.member = member;
         this.mapKey = mapKey;
+        DeclaredContract = member?.DeclaredContract ?? declaredContract;
     }
 
     internal bool IsMapKey => mapKey;
     internal string? MemberId => member?.Id;
     internal PathSegment.Member? Member => member;
+    internal StructureFieldContract? DeclaredContract { get; }
 
     internal bool SameDeclaration(FieldDefinition other)
     {
@@ -85,16 +87,16 @@ internal sealed class FieldDefinition
 
     internal FieldDefinition QualifyAddition(CatalogAddition placement)
         => ReferenceEquals(member, placement.Member)
-            ? new(placement.Reference(Reference), Parent, Kind, ValueType, member, mapKey, Repetition, Variant)
+            ? new(placement.Reference(Reference), Parent, Kind, ValueType, member, mapKey, Repetition, Variant, DeclaredContract)
             : this;
 
     internal FieldDefinition Under(FieldReference parent)
-        => Parent is null ? new(Reference, parent, Kind, ValueType, member, mapKey, Repetition, Variant) : this;
+        => Parent is null ? new(Reference, parent, Kind, ValueType, member, mapKey, Repetition, Variant, DeclaredContract) : this;
 
     internal CatalogVariantDescriptor? Variant { get; }
 
     internal FieldDefinition WithVariant(CatalogVariantDescriptor variant)
-        => new(Reference, Parent, Kind, ValueType, member, mapKey, Repetition, variant);
+        => new(Reference, Parent, Kind, ValueType, member, mapKey, Repetition, variant, DeclaredContract);
 
     /// <summary>この定義の完全修飾参照です。</summary>
     public FieldReference Reference { get; }
@@ -468,10 +470,10 @@ internal sealed class CatalogMetadata(CatalogId id)
 
     internal FieldReference Add(string localId, FieldReference? parent, FieldKind kind,
         Type? valueType, PathSegment.Member? member, bool mapKey = false, FieldRepetition? repetition = null,
-        CatalogVariantDescriptor? variant = null)
+        CatalogVariantDescriptor? variant = null, StructureFieldContract? declaredContract = null)
     {
         var reference = new FieldReference(id, new FieldId(localId));
-        Fields.Add(new(reference, parent, kind, valueType, member, mapKey, repetition, variant));
+        Fields.Add(new(reference, parent, kind, valueType, member, mapKey, repetition, variant, declaredContract));
         return reference;
     }
 }

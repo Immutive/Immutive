@@ -2,7 +2,7 @@
 
 [日本語](compatibility.ja.md) · [All guides](README.md)
 
-For an existing app, start with [upgrading from v0.2.0](#upgrade-from-v020) and [using saved selections with an older version](#use-a-saved-selection-with-an-older-version).
+For an existing app, start with [upgrading from v0.3.0](#upgrade-from-v030), [upgrading from v0.2.0](#upgrade-from-v020) and [using saved selections with an older version](#use-a-saved-selection-with-an-older-version).
 
 ## Compatibility from v1.0 onward
 
@@ -18,6 +18,13 @@ The first stable v1.0 release will adopt [Semantic Versioning](https://semver.or
 A backward-compatible feature, such as a selection method that leaves existing calls intact, increments the minor version. A fix that restores documented behavior, or an allocation improvement that preserves results, increments the patch version. If a fix breaks a valid existing use case, its intent alone does not qualify it for a patch release.
 
 The guarantee excludes generated helper names and numbering, generated implementation details, diagnostic and exception wording, unspecified iteration order, whitespace and property order in JSON, and specific execution times. Rebuild models and their consumers together. Saved-format compatibility covers reading older formats. Downgrading a selection that uses new features and automatically migrating changes to application getters or matching rules are outside that guarantee.
+
+## Upgrade from v0.3.0
+
+These changes apply to development builds after v0.3.0. The [published package](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) still has the previous behavior.
+
+- **Saved enum keys.** Both formats (JSON and [separate columns](selection-parts.md)) can store individual enum keys in format 2. Older selections remain readable. v0.3.0 cannot read the new keys. If you share settings with that version, save `All()` and check the bit in the app. Keep the old settings until every reader has been updated. Review the selection if the assembly name, type name, underlying integer type or meaning of a numeric value changes. [Delivery example](../tests/StructuralView.ViewKeys/FlagSelections.cs)
+- **breaking-change — comparison IDs.** An explicit `Equality` policy ID now appears in the effective scalar contract. `WithContract` preserves a comparison ID when you omit it. Comparing against an older definition can therefore show a new difference even when the result is unchanged. Inspect the ID and verify a known pair such as `A` and `a` before replacing the baseline. To remove a comparison ID, register the comparer again without an ID. [Upgrade checks](../tests/SelectionContracts/UpdateAudit.cs)
 
 ## Upgrade from v0.2.0
 
@@ -97,14 +104,17 @@ dotnet pack src/StructuralView -c Release -o artifacts/compat
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
 ```
 
-Keep just one candidate in the output directory. For additional checks, put the package from the [v0.2.0 release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) in `artifacts/baseline`. Use trusted inputs because these tests execute the generators and client code. Check the [v0.2.0 SHA-256](distribution.md#check-a-downloaded-file) before running the command.
+Keep just one candidate in the output directory. To repeat the [Linux CI checks](../.github/workflows/verify.yml), place the [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) and [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) release packages in `artifacts/baseline`. [Check both SHA-256 digests](distribution.md#check-a-downloaded-file) before running the generators and client code. You can use either option separately.
 
 ```sh
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \
-  --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg
+  --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg \
+  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg
 ```
 
-`--baseline` checks the recorded baseline against the actual old package, verifies restore in both directions and checks rejection and reselection when downgrading a new field. The v0.2.0 client binary cannot resolve its previous assembly reference with only the new DLL available. Rebuilding the same client source against the candidate restores the price of line 7 from the saved selection. This test covers that client and model combination. Other combinations of a regenerated model DLL and an old client require separate checks.
+`--baseline` checks the recorded baseline against the actual old package, verifies restore in both directions and checks rejection and reselection when downgrading a new field. The v0.2.0 client binary cannot resolve its previous assembly reference with only the new DLL available. Rebuilding the same client source against the candidate restores the price of line 7 from the saved selection.
+
+`--binary-baseline` builds the [order client](../eng/compat/Program.cs) once per target (.NET 10 and .NET 11) against v0.3.0. It keeps the client and generated model unchanged and replaces only `Immutive.StructuralView.dll`. Each process checks the loaded DLL against the SHA-256 digest of the DLL in the corresponding package. Each version restores the typed selection `lines.ByKey(7).Price` saved by the other. The check verifies key 7 and the price change from 100 to 50 after reordering. Both versions can restore a selection of all flags from v0.3.0. The candidate can restore a single bit it saved and v0.3.0 rejects that selection at index 0. Other combinations of a regenerated model DLL and an old client require separate checks.
 
 ### Read the differences
 

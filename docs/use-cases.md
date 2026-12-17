@@ -2,7 +2,7 @@
 
 [日本語](use-cases.ja.md) · [All guides](README.md)
 
-Cases 01–39 use the same numbers as the [original inventory](https://github.com/Immutive/StructuralView/issues/87). Cases 40 and 41 exercise [design assumptions](design.md) shared by multiple use cases. Cases 42–45 cover interactions between comparison, display and output. You can also look up a case by [public type](public-types.md).
+Cases 01–39 use the same numbers as the [original inventory](https://github.com/Immutive/StructuralView/issues/87). Cases 40 and 41 exercise [design assumptions](design.md) shared by multiple use cases. Cases 42–45 cover interactions between comparison, display and output. Cases 46 and 47 cover enum selections and settings migration. You can also look up a case by [public type](public-types.md).
 
 ## Run an example
 
@@ -70,6 +70,8 @@ For .NET 11, specify `-f net11.0`. For the other C# examples, substitute the pro
 | 43 | Display reordered lines | Determine priority order and visibility from the lines visible on each side. | [DisplayOrder](../tests/DisplayContracts/DisplayOrder.cs) |
 | 44 | Inspect HTML structure | Check headings, cells and changed rows for different dictionary displays and table layouts. | [TableContent](../tests/RenderContracts/TableContent.cs) |
 | 45 | Interpret empty cells in wide tables | Distinguish an omitted projection, a hidden field, a missing value, null and an empty string. | [TableContent](../tests/RenderContracts/TableContent.cs) |
+| 46 | Select shipping options | Distinguish ordinary enums from sets of flags. Check sign bits, combinations, aliases, unnamed values and persistence. | [FlagSelections](../tests/StructuralView.ViewKeys/FlagSelections.cs) |
+| 47 | Migrate a weighing screen | Switch from product IDs to line IDs. Track state changes with identical labels and follow the next weighing. | [OrderWeights](../tests/SelectionContracts/OrderWeights.cs) |
 
 ## Scope
 

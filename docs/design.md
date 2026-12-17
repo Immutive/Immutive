@@ -156,6 +156,8 @@ Define calculated results as `Scalar` fields. The application owns calculations 
 
 A selection can still resolve after a type or calculation has changed meaning. Rebuild the executable definition in the application, check the compatibility you need, then restore the selection. Update the policy ID when you change what a function does. A tax rate change under the same ID is invisible to a definition comparison. See [restart and migration](restart.md) and [registering calculations again for recursive parts](../tests/ExtensionScopes/Reopen.cs).
 
+Keep the rule that matches elements by key separate from the rule that compares their values. A scalar's effective `Equality` policy ID follows its comparer through type, member and element declarations. Adding meaning or units with `WithContract` preserves this ID unless explicitly replaced. Registering a comparer without an ID removes the previous ID to avoid attributing new behavior to an old rule. [Comparison checks](../tests/SelectionContracts/UpdateAudit.cs)
+
 A [scalar declaration used recursively](../tests/ExtensionScopes/RecursiveContracts.cs) carries its contract alongside its getter and comparer. Overriding just the parent's `Name` with `WithComparer` leaves children and grandchildren with the originally declared comparer and comparison ID.
 
 When saving a definition, the library records distinct nodes along the paths to overridden placements. Other paths share the declaration. Two paths with the same sequence of IDs can still return to different rules at the next recursion. A definition comparison follows matching paths through both versions and compares the effective contracts for each pair of nodes reached. Descendants of the same pair only need to be checked once, so no recursion depth limit is needed here. See [checking rules in recursive definitions](restart.md#check-comparison-rules-in-recursive-definitions).
@@ -163,6 +165,8 @@ When saving a definition, the library records distinct nodes along the paths to 
 Use [stable IDs](stable-ids.md) to track a field across a change of parent. Automatic IDs depend on placement. Even with stable IDs, restoration checks the surrounding repeated fields and their matching rules. An ID alone cannot determine which element a field moved to.
 
 [Storing selections in separate columns](selection-parts.md) uses the same format 2 information as JSON. Preserve selection order, the order of repeated levels, matching rules, key encoding and its version. The application owns the database schema and registration of functions at startup. See the [compatibility policy](compatibility.md).
+
+[Enum keys](../tests/StructuralView.ViewKeys/FlagSelections.cs) use the declared key type and its underlying integer. The codec ID includes signedness, width and a SHA-256 digest of the assembly name and qualified type name, including generic arguments and excluding assembly versions. The schema supplies the type. Restoration never loads a type named in the input. The numeric payload keeps aliases equivalent and preserves unnamed bits independently of display labels and culture. Reassigning a number to a new meaning requires an application migration.
 
 ## Verify the design
 

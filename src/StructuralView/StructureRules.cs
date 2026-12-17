@@ -53,7 +53,7 @@ public sealed class StructureTypeRules<T>
 
     /// <summary>単一値を比較する規則を指定します。</summary>
     /// <param name="comparer">安定した等価性・ハッシュの比較器。</param>
-    /// <param name="policyId">比較ポリシーを識別する任意の非空ID。</param>
+    /// <param name="policyId">定義にも比較 ID として記録する、比較規則の任意の非空 ID。</param>
     public StructureTypeRules<T> Equality(IEqualityComparer<T> comparer, string? policyId = null)
     {
         ArgumentNullException.ThrowIfNull(comparer);
@@ -118,7 +118,7 @@ public sealed class StructureMemberRules<T, TValue>
 
     /// <summary>単一値を比較する規則を指定します。</summary>
     /// <param name="comparer">安定した等価性・ハッシュの比較器。</param>
-    /// <param name="policyId">比較ポリシーを識別する任意の非空ID。</param>
+    /// <param name="policyId">定義にも比較 ID として記録する、比較規則の任意の非空 ID。</param>
     public StructureMemberRules<T, TValue> Equality(IEqualityComparer<TValue> comparer, string? policyId = null)
     {
         ArgumentNullException.ThrowIfNull(comparer);
@@ -164,6 +164,8 @@ public sealed class StructureElementRules<T, TElement>
         => Set(OptionAxis.ElementDecomposition, Decomposition.Structural);
 
     /// <summary>各要素を単一値として比較する規則を指定します。キーの照合には使いません。</summary>
+    /// <param name="comparer">安定した等価性・ハッシュの比較器。</param>
+    /// <param name="policyId">定義にも比較 ID として記録する、比較規則の任意の非空 ID。</param>
     public StructureElementRules<T, TElement> Equality(IEqualityComparer<TElement> comparer, string? policyId = null)
     {
         ArgumentNullException.ThrowIfNull(comparer);

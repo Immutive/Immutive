@@ -2,9 +2,9 @@
 
 [English](README.md) ・ [リポジトリの入口](../README.ja.md)
 
-初めて使うなら、[一つのファイルで注文を比較する例](package-usage.ja.md)から始めてください。明細を並べ替えた後も ID 7 の単価を追跡し、100 から 50 への変更を検出します。パッケージには本体と C# 14 用のソース生成器が入っています。
+**公開版 v0.3.0**　[インストール](../README.ja.md#公開版を追加する) ・ [v0.3.0 のガイド一覧](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md) ・ [v0.2.0 から更新する](compatibility.ja.md) ・ [v0.1.0 から更新する](upgrade-0.2.ja.md)
 
-**対象は v0.3.0 です。** [v0.3.0 をインストールする](../README.ja.md#公開版を追加する) ・ [v0.2.0 から更新する](compatibility.ja.md) ・ [v0.1.0 から更新する](upgrade-0.2.ja.md)
+以下は **開発版 `0.4.0-alpha.1`** のガイドです。[一つのファイルで注文を比較する例](package-usage.ja.md)では、明細を並べ替えた後も ID 7 の単価を追跡し、100 から 50 への変更を検出します。パッケージには本体と C# 14 用のソース生成器が入っています。
 
 ## 最初に決めること
 

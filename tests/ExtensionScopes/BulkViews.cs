@@ -50,6 +50,14 @@ internal static class BulkViews
             Interlocked.Increment(ref calls);
             return new(a.Zone == 1 ? "Kyoto" : "KYOTO", a.Zone * 100);
         }
+        var labels = StructureSchema.From<Label>("labels",
+            r => r.For<string>().Equality(StringComparer.OrdinalIgnoreCase, "fold"));
+        var locations = orders.ExtendShared(shared, labels, Map, out _);
+        var unlabelled = labels.WithComparer(labels.GetField(x => x.Region), StringComparer.Ordinal);
+        var anonymous = orders.ExtendShared(shared, unlabelled, Map, out _);
+        Require(locations.GetDescendants().Count(f => f.Contract?.ComparisonId == "fold") == 2);
+        Require(locations.ExportStructure(t => t.Name).Compare(anonymous.ExportStructure(t => t.Name)) is
+            [{ SchemaId: "labels", FieldId: "Region", Before.ComparisonId: "fold", After.ComparisonId: null }]);
         var quote = orders.ExtendShared(shared, view, Map, out var fees);
         var all = orders.ExtendAll(view, (Address a) => Map(a), out _);
         var amount = fees.Get(fee);

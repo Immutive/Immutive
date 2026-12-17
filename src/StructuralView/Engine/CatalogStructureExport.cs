@@ -170,6 +170,8 @@ internal sealed partial class SharedCatalogGraph
     internal CatalogStructure.Source Export(FieldReference? parent, Func<Type, string> typeId,
         Func<int, PathSegment.Member, bool>? extract = null, CatalogDeclarationContracts? declarations = null)
     {
+        if (declarations is not null && root.Shape.ScalarContract is { } rootContract)
+            declarations.Fields.TryAdd(new(id, new("auto:")), rootContract);
         var prefixes = OverridePrefixes(declarations);
         var trackPaths = declarations is not null && (HasDeclaredContracts || prefixes is not null);
         var queue = new List<(Node Node, string? Path)> { (root, trackPaths ? "auto:" : null) };
@@ -183,8 +185,8 @@ internal sealed partial class SharedCatalogGraph
             {
                 if (edge.Member is { } field && extract?.Invoke(i, field.Identity) == true) continue;
                 var next = path is null ? null : Append(path, edge.Segment);
-                if (declarations is not null && edge.Member?.Identity.DeclaredContract is { } declared)
-                    declarations.Fields.TryAdd(new(id, new(edge.Member.FieldId ?? next!)), declared);
+                if (declarations is not null && edge.DeclaredContract is { } declared)
+                    declarations.Fields.TryAdd(new(id, new(edge.Member?.FieldId ?? next!)), declared);
 
                 // Only the finite paths to overrides are unique. A recursive
                 // edge below the override returns to the shared declaration.

@@ -122,8 +122,8 @@ sealed record Quote(Rate Price);
 
 - `WithVariant` だけでは等価性も書式も変わりません。`Read`、選択、比較の値は元の `Rate` です。格納値が null のときは抽出関数を呼びません。基本型が null を許す場合は `(true, null)` で通常値の null を区別できます。
 - `WithVariantComparer` は通常値どうしに基本型の比較器、それ以外の状態どうしに元の型の比較器を使います。通常値と他の状態は必ず区別します。`WithVariantFormat` は同じ区分に従って書式を使い分けます。標準の [StructureReportValue](price-recovery.ja.md) には抽出規則があるため `WithVariant` を省略します。
-- 選択の保存形式には関数を含めません。再開時は同じ規則を組み立ててから選択を復元します。`Equality` の `policyId` は比較器を識別します。[定義の変更を監査](restart.ja.md)する場合は、対象項目の `WithContract` または `WithComparer`、`WithVariantComparer` に比較 ID を指定します。
-- `WithContract` はその項目の契約全体を置き換えます。先に `WithComparer` で指定した比較 ID を残したい場合は、新しい契約にも同じ ID を含めます。[更新時の検査](restart.ja.md#更新時に規則と項目-id-を点検する)では、ID と実際の比較結果を両方確かめます。
+- 選択の保存形式には関数を含めません。再開時は同じ規則を組み立ててから選択を復元します。`Equality` に `policyId` を指定すると、有効な単一値の比較 ID が[定義](restart.ja.md)に残ります。要素をキーで照合する規則の ID は別に扱います。
+- `WithContract` で比較 ID を省略すると、現在の比較 ID を保持します。ほかの ID は新しい契約で置き換えます。比較器を変更する場合は `WithComparer` または `WithVariantComparer` に ID も指定してください。この 2 つのメソッドで ID を省略すると、比較 ID は消えます。[更新時の検査](restart.ja.md#更新時に規則と項目-id-を点検する)では、ID と実際の比較結果を両方確かめます。
 
 ## 実行して確認する
 

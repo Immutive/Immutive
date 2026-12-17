@@ -12,7 +12,7 @@ To add a use case, append the next number. Call `UseCase.Verified(number)` at th
 
 ## Environments and test counts
 
-The log reports counts and targets after execution. Standard checks run on Windows and Linux.
+The log reports counts and targets after execution. Standard checks run on Windows and Linux with stable .NET 10 and 11 SDKs. The package targets `net10.0`. The examples use C# 14. Native AOT checks cover generated and handwritten definitions on Linux x64. They do not cover reflection or establish support for other operating systems or architectures.
 
 | Check | .NET 10 | .NET 11 |
 |---|---|---|

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Immutive.StructuralView;
 using OrderFlow;
 
+Dispatch.FlagSelections.Check();
 SelectKeys();
 NamedPrices.Check();
 static void SelectKeys()

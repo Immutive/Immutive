@@ -84,6 +84,7 @@ internal static class RecursiveContracts
                 throw new InvalidOperationException("選択を復元した親子に別の比較規則を適用しました。");
         }
         CheckSharedBranches(shared);
+        CheckReflected();
         CheckReference();
         CheckTwoBackEdges();
     }
@@ -159,6 +160,36 @@ internal static class RecursiveContracts
     }
 
     private sealed record SharedLinks(Link Left, Link Right);
+
+    private static void CheckReflected()
+    {
+        var link = StructureSchema.From<Link>("link",
+            r => r.For<Link>().Member(x => x.Name).Equality(StringComparer.OrdinalIgnoreCase, "fold"));
+        var shared = StructureSchema.Define<SharedLinks>("links", b =>
+        {
+            b.Group(nameof(SharedLinks.Left), x => x.Left, link);
+            b.Group(nameof(SharedLinks.Right), x => x.Right, link);
+        });
+        var name = shared.GetField<string>("Left", "Next", "Name");
+        var revised = shared.WithComparer(name, StringComparer.Ordinal, "exact")
+            .WithContract(name, new(meaningId: "part"));
+        var unnamed = shared.WithComparer(name, StringComparer.Ordinal);
+        var fold = new StructureFieldContract(comparisonId: "fold");
+        var exact = new StructureFieldContract(comparisonId: "exact", meaningId: "part");
+        CheckDifference(Save(shared), Save(revised), name.Id, fold, exact);
+        CheckDifference(Save(shared), Save(unnamed), name.Id, fold, null);
+
+        static SharedLinks Input(string text)
+        {
+            var item = new Link(text, new(text, new(text, null)));
+            return new(item, item);
+        }
+        var fields = revised.GetDescendants(maxDepth: 4).Where(f => f.MemberId == "Name").ToArray();
+        if (fields.Length != 6 || fields.Any(f => f.Contract != (f.Id == name.Id ? exact : fold)) ||
+            revised.Compare(Input("a"), Input("A")).Changes.Single().Path is not
+                [{ MemberId: "Left" }, { MemberId: "Next" }, { MemberId: "Name" }])
+            throw new InvalidOperationException("比較 ID の上書きが別の配置または再帰先に波及しました。");
+    }
 
     private static StructureDeclaration<Link> Links(StructureFieldContract? contract)
     {
@@ -252,8 +283,11 @@ internal static class RecursiveContracts
             var given = Links(declared).Schema;
             var first = given.GetField<string>("Next", "Name");
             var second = given.GetField<string>("Next", "Next", "Name");
-            var cleared = given.WithContract(first, new());
-            var clearedAgain = cleared.WithContract(second, new());
+            var annotated = given.WithContract(first, new());
+            if (annotated.GetField<string>("Next", "Name").Info.Contract != new StructureFieldContract(comparisonId: declared.ComparisonId))
+                throw new InvalidOperationException("空の契約を指定しても比較 ID だけは維持します。");
+            var cleared = annotated.WithComparer(first, StringComparer.OrdinalIgnoreCase);
+            var clearedAgain = cleared.WithComparer(second, StringComparer.OrdinalIgnoreCase).WithContract(second, new());
             CheckDifference(Save(given), Save(cleared), first.Info.Id, declared, null);
             CheckDifference(Save(cleared), Save(given), first.Info.Id, null, declared);
             CheckDifference(Save(cleared), Save(clearedAgain), second.Info.Id, declared, null);

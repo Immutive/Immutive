@@ -31,6 +31,9 @@ internal static class TypeRules
         var auditChange = audit.Compare(before, after).Changes.Single();
         if (auditChange.Path[0].MemberId != "purchase" || auditChange.After?.Value is not Money { Amount: 100.002m })
             throw new InvalidOperationException("仕入価格に限って端数まで比較します。");
+        if (purchase.Info.Contract?.ComparisonId != "exact/v1" || sale.Info.Contract?.ComparisonId != "cent/v1" ||
+            reference.Info.Contract is not null)
+            throw new InvalidOperationException("型とメンバーの比較 ID を区別できません。");
         var selected = audit.Select(purchase, sale, reference);
         if (audit.RestoreSelection(selected.SaveSelection()).Read(before).Values.Last().Value is not "Q7" ||
             selected.Compare(before, after).Changes.Count() != 1)
@@ -41,7 +44,9 @@ internal static class TypeRules
             details.GetFields().Any(x => x.MemberId == nameof(Quote.Reference)))
             throw new InvalidOperationException("別の定義に規則が漏れました。");
         var extended = audit.Extend(b => b.Scalar("Tax", x => x.Sale.Amount * 0.1m));
-        if (extended.Select(purchase, sale, reference).Compare(before, after).Changes.Count() != 1)
+        if (extended.Select(purchase, sale, reference).Compare(before, after).Changes.Count() != 1 ||
+            extended.GetField(x => x.Purchase).Info.Contract != purchase.Info.Contract ||
+            extended.GetField(x => x.Sale).Info.Contract != sale.Info.Contract)
             throw new InvalidOperationException("拡張時に比較規則が失われました。");
         var strict = audit.WithComparer(sale, EqualityComparer<Money>.Default, "exact/v1");
         if (strict.Compare(before, after).Changes.Count() != 2 || audit.Compare(before, after).Changes.Count() != 1)
@@ -106,18 +111,21 @@ internal static class TypeRules
     {
         var book = StructureSchema.From<Book>("book", rules =>
         {
-            rules.For<Rate>().AsScalar().Equality(EqualityComparer<Rate>.Default).KeyMember(x => x.Code);
+            rules.For<Rate>().AsScalar().Equality(EqualityComparer<Rate>.Default, "rate/v1").KeyMember(x => x.Code);
             var lists = rules.For<Book>();
             lists.Member(x => x.Current).Elements<Rate>().AsStructure().KeyBy(x => x.Code + 100);
             lists.Member(x => x.Previous).Elements<Rate>().AsScalar().Positional()
-                .Equality(EqualityComparer<Rate>.Create((a, b) => a?.Code == b?.Code, x => x.Code));
+                .Equality(EqualityComparer<Rate>.Create((a, b) => a?.Code == b?.Code, x => x.Code), "code/v1");
         });
         var before = new Book([new(7, 100m), new(8, 120m)], [new(7, 100m)]);
         var after = new Book([new(8, 120m), new(7, 105m)], [new(7, 200m)]);
         var current = book.GetRepeat<Rate>(nameof(Book.Current));
         var value = current.Element.GetField(x => x.Amount);
         var previous = book.GetRepeat<Rate>(nameof(Book.Previous));
-        if (previous.Element.Compare(before.Previous[0], after.Previous[0]).HasChanges)
+        if (book.GetDescendants().Where(f => f.Contract is not null).Single() is not
+                { Id: "auto:m:Previous/e", Contract.ComparisonId: "code/v1" } ||
+            previous.Element.GetField<Rate>().Info.Contract?.ComparisonId != "code/v1" ||
+            previous.Element.Compare(before.Previous[0], after.Previous[0]).HasChanges)
             throw new InvalidOperationException("要素定義を単独で使っても比較規則を保持します。");
         var selected = book.Select(current.ByKey(107).Get(value));
         var changes = book.Compare(before, after).Changes.ToArray();

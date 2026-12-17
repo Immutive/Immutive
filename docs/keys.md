@@ -82,7 +82,7 @@ For dictionaries, StructuralView matches products by key and then compares the s
 - The generator supports `IReadOnlyDictionary<TKey, TValue>` and `IReadOnlySet<T>`, including implementations such as `Dictionary<TKey, TValue>` and `HashSet<T>`. Dictionary keys must be non-nullable scalars. Values can be scalars or non-nullable objects. Set elements must be scalars. Diagnostic `SVGEN002` covers unsupported shapes including sets of objects, dictionaries with list or tuple values, and recursive dictionaries.
 - At runtime the input supplies the key comparer. A custom implementation whose comparer cannot be determined, or an unsupported sort order, causes `NotSupportedException`. For example, use `StringComparer.Ordinal` or `StringComparer.OrdinalIgnoreCase` with `SortedDictionary<string, decimal>`.
 - In a handwritten schema, use `DictionaryValues` for list prices, `Dictionary` with a product schema for the catalog and `SetValues` for the eligible codes. With reflection, start from `StructureSchema.From<Stock>("stock")` and use handles such as `GetRepeat<Product>("Products")`.
-- You can save and restore `All()` and `ByKey` with string, `Guid` or signed or unsigned 8-, 16-, 32- or 64-bit integer keys. Saving an enum key, a null key or a selection containing a predicate throws `NotSupportedException`. The input supplies dictionary and set comparers, so the selection JSON omits them.
+- You can save and restore `All()` and `ByKey` with string, `Guid`, enum or signed or unsigned 8-, 16-, 32- or 64-bit integer keys. Saving a null key or a selection containing a predicate throws `NotSupportedException`. The input supplies dictionary and set comparers, so the selection JSON omits them.
 
 ### Check key presence and matching rules
 
@@ -261,6 +261,6 @@ For a product ID mapped to `(string Name, decimal Price)`, give the price an exp
 
 ## Compare individual flags or the entire set
 
-The [shipping options example](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) uses a signed `[Flags]` enum. [Generated code](generated-shapes.md) and reflection treat each set bit as an element, including unnamed bits. Keep tracking and frozen delivery enabled, and clear just the bit worth 4. The comparison reports one removal for 4. An empty set has no elements. You can save an all-elements selection. Selecting an individual enum value works at runtime, but saving that key is unsupported.
+The [shipping options example](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) uses a signed `[Flags]` enum. [Generated code](generated-shapes.md) and reflection treat each set bit as an element, including unnamed bits. Keep tracking and frozen delivery enabled, and clear just the bit worth 4. The comparison reports one removal for 4. An empty set has no elements. Save `All()` for every bit or `ByKey(Delivery.Frozen)` for one. The [round-trip tests](../tests/StructuralView.ViewKeys/FlagSelections.cs) also save a composite dictionary key and a key of an ordinary enum. For settings shared with v0.3.0, see [compatibility](compatibility.md#upgrade-from-v030).
 
 To count a change to the options as a single change, read the enum with a handwritten `Scalar`. Use the set representation for a screen that needs a list of individual bits added or removed.

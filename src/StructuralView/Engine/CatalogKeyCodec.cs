@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Immutive.StructuralView.Engine;
 
@@ -30,7 +33,66 @@ internal abstract class CatalogKeyCodec
            type==typeof(int)?Integer<int>.Codec:
            type==typeof(uint)?Integer<uint>.Codec:
            type==typeof(long)?Integer<long>.Codec:
-           type==typeof(ulong)?Integer<ulong>.Codec:null;
+           type==typeof(ulong)?Integer<ulong>.Codec:
+           (type.IsEnum || Nullable.GetUnderlyingType(type)?.IsEnum == true)
+               ? EnumKeys.GetValue(type, static key => new EnumCodec(key)) : null;
+
+    private static readonly ConditionalWeakTable<Type, EnumCodec> EnumKeys = new();
+
+    // Derive the identity from the declared key type. Never resolve a type from stored data.
+    // 宣言されたキー型から識別子を作る。保存データから型をロードしない。
+    private sealed class EnumCodec : CatalogKeyCodec
+    {
+        private readonly Type enumType;
+        private readonly CatalogKeyCodec integer;
+        internal override Type KeyType { get; }
+        internal override string Id { get; }
+        internal override int Version => 1;
+
+        internal EnumCodec(Type type)
+        {
+            KeyType = type;
+            enumType = Nullable.GetUnderlyingType(type) ?? type;
+            integer = Standard(Enum.GetUnderlyingType(enumType))
+                ?? throw new NotSupportedException("Unsupported enum storage type.");
+            var identity = new StringBuilder();
+            AppendType(identity, type);
+            var digest = SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToString()));
+            Id = $"enum-{integer.Id}-{Convert.ToHexStringLower(digest)}";
+        }
+
+        // FullName on a closed generic embeds assembly versions, including those of its arguments.
+        // 閉じたジェネリック型の FullName には型引数のアセンブリの版も含まれる。
+        private static void AppendType(StringBuilder id, Type type)
+        {
+            if (type.IsArray)
+            {
+                id.Append(type.IsSZArray ? "[]" : $"[{type.GetArrayRank().ToString(CultureInfo.InvariantCulture)}]");
+                AppendType(id, type.GetElementType()!);
+                return;
+            }
+            var definition = type.IsConstructedGenericType ? type.GetGenericTypeDefinition() : type;
+            AppendName(definition.Assembly.GetName().Name!);
+            AppendName(definition.FullName!);
+            foreach (var argument in type.GenericTypeArguments) AppendType(id, argument);
+
+            void AppendName(string name) => id.Append(name.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(name);
+        }
+
+        internal override StructureSelectionKey Encode(object key)
+        {
+            if (key.GetType() != enumType) throw new ArgumentException("Wrong enum key type.");
+            var number = (IFormattable)Convert.ChangeType(key, integer.KeyType, CultureInfo.InvariantCulture);
+            return new(Id, Version, number.ToString(null, CultureInfo.InvariantCulture));
+        }
+
+        internal override object Decode(StructureSelectionKey token)
+        {
+            Validate(token);
+            var number = integer.Decode(new(integer.Id, integer.Version, token.Payload));
+            return Enum.ToObject(enumType, number);
+        }
+    }
 
     internal static readonly CatalogKeyCodec Coordinate = new Typed<ResultArray<int>>(
         "array-coordinate", 1, EncodeCoordinate, DecodeCoordinate);

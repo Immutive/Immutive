@@ -199,14 +199,14 @@ internal sealed partial class DefinitionContext
 
     internal StructureFieldContract? ContractAt(DefinitionPath path, E.FieldDefinition field)
         => Addition(field)?.Contract ?? fieldRules.GetValueOrDefault(RuleKey(path))?.Contract
-            ?? field.Member?.DeclaredContract;
+            ?? field.DeclaredContract;
 
     internal StructureFieldContract? ContractFor(E.FieldDefinition field)
     {
         if (Addition(field) is { } addition) return addition.Contract;
         foreach (var rule in fieldRules.Values)
             if (rule.Contract is not null && Find(rule.Path).Reference == field.Reference) return rule.Contract;
-        return field.Member?.DeclaredContract;
+        return field.DeclaredContract;
     }
 
     internal IEnumerable<(E.FieldReference Reference, StructureFieldContract Contract)> Contracts()
@@ -217,7 +217,7 @@ internal sealed partial class DefinitionContext
             var field = Find(rule.Path);
             // An override identical to an inherited contract should not create
             // a new occurrence in the snapshot just because a deep path was used.
-            if (!rule.FromBuilder && contract == field.Member?.DeclaredContract) continue;
+            if (!rule.FromBuilder && contract == field.DeclaredContract) continue;
             yield return (field.Reference, contract);
         }
         if (additions is not null)

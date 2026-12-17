@@ -2,7 +2,7 @@
 
 [English](use-cases.md) ・ [ガイド一覧](README.ja.md)
 
-番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.ja.md)です。42〜45 は、比較・表示・出力の組み合わせを調べます。[公開型と利用場面](public-types.ja.md)からも番号を探せます。
+番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.ja.md)です。42〜45 は、比較・表示・出力の組み合わせを調べます。46 と 47 は、列挙値の選択と設定の移行を扱います。[公開型と利用場面](public-types.ja.md)からも番号を探せます。
 
 ## 例を実行する
 
@@ -70,6 +70,8 @@ dotnet run --project tests/SelectionContracts -c Release -f net10.0
 | 43 | 並べ替えの見え方 | 左右に見える明細から優先順と可視性を判定する | [DisplayOrder](../tests/DisplayContracts/DisplayOrder.cs) |
 | 44 | HTML の構造 | 辞書の表示方法と表の配置ごとに見出し、セル、変更行を照合する | [TableContent](../tests/RenderContracts/TableContent.cs) |
 | 45 | 横持ちの空欄 | 未投影、非表示、欠損、null、空文字列を区別する | [TableContent](../tests/RenderContracts/TableContent.cs) |
+| 46 | 配送のオプションを選ぶ | 通常の列挙値とビット集合を分け、符号ビット、複合値、別名、未定義値と保存の範囲を確認する | [FlagSelections](../tests/StructuralView.ViewKeys/FlagSelections.cs) |
+| 47 | 計量画面の設定を移行 | 商品番号から明細番号へ選び直し、同じ表示の状態変化と再計量を追う | [OrderWeights](../tests/SelectionContracts/OrderWeights.cs) |
 
 ## 適用範囲
 

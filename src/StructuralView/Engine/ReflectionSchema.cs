@@ -158,7 +158,9 @@ internal sealed class ReflectionScalarPlan<T>(ScalarBinding<T> binding) : Reflec
 
     internal ScalarBinding<T> Scalar { get; } = binding;
     internal override bool UsesNativeScalarEquality => Scalar.UsesNativeScalarEquality;
-    internal override CatalogShape DescribeCatalog()=>new(typeof(T),CatalogKind.Scalar);
+    // Keep the resolved value rule on the scalar, including unnamed elements and scalar roots.
+    internal override CatalogShape DescribeCatalog() => new(typeof(T), CatalogKind.Scalar,
+        ScalarContract: Scalar.Policy.ExplicitId is { } id ? new(comparisonId: id) : null);
     internal override IInspectionEquality? ExplicitScalarPolicy => Scalar.ExplicitScalarPolicy;
     internal override StructureNode InspectNode(object? value, TraversalState state, PathSegment segment)
         => Scalar.CreateNode(value,segment);

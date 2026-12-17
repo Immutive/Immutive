@@ -2,9 +2,9 @@
 
 [日本語](README.ja.md) · [Project home](../README.md)
 
-Start with [one complete console program](package-usage.md). Track line 7 after a reorder and detect its price change from 100 to 50. The package includes the library and the C# 14 source generator.
+**Published release v0.3.0** · [Install](../README.md#install-the-published-version) · [v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md) · [Upgrade from v0.2.0](compatibility.md) · [Upgrade from v0.1.0](upgrade-0.2.md)
 
-**These guides cover v0.3.0.** [Install v0.3.0](../README.md#install-the-published-version) · [Upgrade from v0.2.0](compatibility.md) · [Upgrade from v0.1.0](upgrade-0.2.md)
+The guides below cover **development version `0.4.0-alpha.1`**. Start with [one complete console program](package-usage.md). Track line 7 after a reorder and detect its price change from 100 to 50. The package includes the library and the C# 14 source generator.
 
 ## Four choices to make first
 

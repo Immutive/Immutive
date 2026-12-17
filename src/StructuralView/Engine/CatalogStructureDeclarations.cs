@@ -29,8 +29,7 @@ internal sealed partial class SharedCatalogGraph
         HashSet<string>? prefixes = null;
         foreach (var (reference, contract) in contracts.Configured[id])
         {
-            if (ResolveField(reference, out var path)?.Member is not { } member ||
-                member.Identity.DeclaredContract == contract) continue;
+            if (ResolveField(reference, out var path) is not { } edge || edge.DeclaredContract == contract) continue;
             while (path.LastIndexOf('/') is >= 0 and var slash)
             {
                 path = path[..slash];

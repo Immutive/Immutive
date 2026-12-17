@@ -82,7 +82,7 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 - 生成器は `IReadOnlyDictionary<TKey, TValue>`、`IReadOnlySet<T>` と、それらを実装する `Dictionary<TKey, TValue>` や `HashSet<T>` などに対応します。辞書のキーは null 非許容の単一値、値は単一値または null 非許容のオブジェクトです。集合の要素には単一値を使います。オブジェクトの集合、リストやタプルを直接値に持つ辞書、再帰する辞書などは `SVGEN002` で知らせます。
 - 実行時には入力からキーの比較器を取得します。比較器を特定できない独自実装や、対応しない並べ替え規則を使うと `NotSupportedException` になります。たとえば `SortedDictionary<string, decimal>` では `StringComparer.Ordinal` または `StringComparer.OrdinalIgnoreCase` を指定します。
 - 手書きでは、定価表に `DictionaryValues`、商品の定義を渡す台帳に `Dictionary`、出荷対象に `SetValues` を使います。Reflection を使う場合は `StructureSchema.From<Stock>("stock")` から `GetRepeat<Product>("Products")` などで取得できます。
-- `All()` と、文字列・`Guid`・8〜64 ビットの整数のキーを指定した `ByKey` は保存・復元できます。列挙型や null のキー、条件関数を含む選択の保存は `NotSupportedException` になります。辞書や集合の比較器は入力から取得するので、選択の JSON には含まれません。
+- `All()` と、文字列・`Guid`・列挙型・8〜64 ビットの整数のキーを指定した `ByKey` は保存・復元できます。null のキーや条件関数を含む選択の保存は `NotSupportedException` になります。辞書や集合の比較器は入力から取得するので、選択の JSON には含まれません。
 
 ### キーの有無と照合規則
 
@@ -261,6 +261,6 @@ public sealed record StockProduct(decimal Price);
 
 ## フラグを個別に比較するか、まとめて比較するか
 
-[配送オプションの例](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) は、符号付きの `[Flags]` 列挙型を扱います。[生成コード](generated-shapes.ja.md) と Reflection は有効な各ビットを集合の要素として扱い、名前のないビットも検出します。例えば追跡と冷凍を残し、値 4 のビットだけを外すと、4 の削除が 1 件になります。空集合は 0 件です。全要素の指定を保存できます。列挙値での個別指定は実行中に使えますが、そのまま保存できません。
+[配送オプションの例](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) は、符号付きの `[Flags]` 列挙型を扱います。[生成コード](generated-shapes.ja.md) と Reflection は有効な各ビットを集合の要素として扱い、名前のないビットも検出します。例えば追跡と冷凍を残し、値 4 のビットだけを外すと、4 の削除が 1 件になります。空集合は 0 件です。全ビットの `All()` も特定のビットの `ByKey(Delivery.Frozen)` も保存できます。[保存と復元の例](../tests/StructuralView.ViewKeys/FlagSelections.cs)では、辞書の複合値のキーや通常の列挙型のキーも扱います。v0.3.0 と設定を共用するときは[互換性の注意点](compatibility.ja.md#v030-から更新する)を確認してください。
 
 オプションをまとめて 1 件の変更として扱う場合は、手書きの `Scalar` で列挙値を取得します。ビットの追加・削除の一覧が必要な画面とは、比較する単位が変わります。

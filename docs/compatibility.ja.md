@@ -2,7 +2,7 @@
 
 [English](compatibility.md) ・ [ガイド一覧](README.ja.md)
 
-現在のアプリを移行する場合は、[v0.2.0 からの更新](#v020-から更新する)と[旧版でも選択を使う場合](#保存した選択を旧版でも使う場合)を先に確認してください。
+現在のアプリを移行する場合は、[v0.3.0 からの更新](#v030-から更新する)、[v0.2.0 からの更新](#v020-から更新する)と[旧版でも選択を使う場合](#保存した選択を旧版でも使う場合)を先に確認してください。
 
 ## v1.0 以降の互換性
 
@@ -18,6 +18,13 @@ v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に�
 互換性を保つ新機能はマイナー版を上げます。例えば、従来の呼び出しに干渉しない選択方法の追加が該当します。公開仕様に沿った不具合修正や、結果を変えずに割り当てを減らす変更はパッチ版を上げます。既存の有効な利用例を壊す修正は、修正の目的だけでパッチと判断しません。
 
 生成補助型の名前や番号、生成ソースの実装、診断・例外の文面、未規定の列挙順、JSON の空白やプロパティ順、特定の処理時間は保証の対象外です。モデルとその利用側はそろえて再ビルドします。保存形式の保証は過去の版からの読み込みが対象です。新機能を使った選択を以前の版に戻すことや、アプリで取得関数や照合規則を変えた場合の自動移行は保証しません。
+
+## v0.3.0 から更新する
+
+以下は v0.3.0 の後の開発版に対する変更です。[配布版 v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) は従来の動作です。
+
+- **列挙キーの保存**　形式 2 の JSON と[分割した列](selection-parts.ja.md)に個別の列挙キーを保存できます。従来の選択は引き続き読めます。v0.3.0 は新しい列挙キーを読めません。設定を共用する間は `All()` を保存し、アプリ側で該当するビットを確認してください。読み込む側をすべて更新するまで旧設定を残します。アセンブリ名、型名、基になる整数型、数値の意味を変更した場合は選択を見直してください。[配送の例](../tests/StructuralView.ViewKeys/FlagSelections.cs)
+- **breaking-change — 比較 ID**　`Equality` に明示した規則 ID が有効な単一値の契約に残ります。`WithContract` で比較 ID を省略すると、その ID を保持します。従来の定義と初めて照合すると、比較結果が同じでも新たに差分が出ることがあります。基準の定義を更新する前に、ID と、`A` と `a` など既知の入力の比較結果を確認します。比較 ID を消す場合は比較器を ID なしで再登録します。[更新時の検査](../tests/SelectionContracts/UpdateAudit.cs)
 
 ## v0.2.0 から更新する
 
@@ -107,14 +114,17 @@ dotnet pack src/StructuralView -c Release -o artifacts/compat
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
 ```
 
-出力先には候補版を一つだけ置きます。さらに [v0.2.0 の Release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) に添付されたパッケージを `artifacts/baseline` に置き、次を実行できます。各パッケージの生成器と利用側のコードを実行するため、出所を確認したファイルを使ってください。v0.2.0 の SHA-256 は[配布物の確認手順](distribution.ja.md)で確認できます。
+出力先には候補版を一つだけ置きます。[Linux の CI](../.github/workflows/verify.yml) と同じ検査をするには、[v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) と [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) の配布パッケージを `artifacts/baseline` に置きます。生成器と利用側のコードを実行する前に、[両方の SHA-256 を照合](distribution.ja.md#入手したファイルを確かめる)してください。オプションは片方だけでも使えます。
 
 ```sh
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \
-  --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg
+  --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg \
+  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg
 ```
 
-`--baseline` は旧版の実物から基準を再確認し、両版での選択の相互復元と、追加項目を旧版に戻したときの拒否・再選択を検査します。さらに、v0.2.0 でコンパイルした利用側が候補版の DLL だけでは旧名の参照を解決できないことと、同じ利用側のソースを候補版で再ビルドすると元の選択から明細 7 の価格を取得できることを確認します。生成し直したモデル DLL と古い利用側の全組み合わせを保証する検査ではありません。
+`--baseline` は旧版の実物から基準を再確認し、両版での選択の相互復元と、追加項目を旧版に戻したときの拒否・再選択を検査します。さらに、v0.2.0 でコンパイルした利用側が候補版の DLL だけでは旧名の参照を解決できないことと、同じ利用側のソースを候補版で再ビルドすると元の選択から明細 7 の価格を取得できることを確認します。
+
+`--binary-baseline` は v0.3.0 を参照する[注文の利用例](../eng/compat/Program.cs)を .NET 10 と .NET 11 でそれぞれ一度だけビルドします。利用側と生成したモデルをそのままにして、`Immutive.StructuralView.dll` だけを差し替えます。実行のたびに、読み込んだ DLL の SHA-256 を対象パッケージ内の DLL と照合します。型付きの指定 `lines.ByKey(7).Price` を両版で保存し、互いに復元します。明細を並べ替えてもキーが 7 で、価格が 100 から 50 に変わることを確認します。両版で v0.3.0 の全ビットの選択を復元します。候補版が保存した個別のビットの指定は候補版で復元でき、v0.3.0 では選択番号 0 で拒否されることを確かめます。モデル DLL だけを生成し直して古い利用側と組み合わせる場合は別途検査が必要です。
 
 ### 差分の読み方
 

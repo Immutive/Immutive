@@ -9,6 +9,7 @@ CheckSchemaAttributes();
 CheckSavedFields();
 CheckDocuments();
 SavedKeys.UnicodeKeys.Check();
+PackingDesk.OrderWeights.Check();
 UseCase.Verified(23);
 CheckRuleMigration();
 UpdateAudit.Check();

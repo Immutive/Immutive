@@ -46,9 +46,7 @@ internal static class ShapeContracts
         Check(schema.Read(input).RenderMarkdown().Contains("冷凍", StringComparison.Ordinal));
         var frozen = schema.Select(schema.GetSelection(bit, StructureElementSelector.ByKey(flags, Delivery.Frozen)));
         Check(frozen.Read(input).Values.Single().Value is Delivery.Frozen);
-        try { frozen.SaveSelection(); }
-        catch (NotSupportedException) { return; }
-        throw new InvalidOperationException("列挙値による指定は保存できません。");
+        Check(schema.RestoreSelection(frozen.SaveSelection()).Read(input).Values.Single().Value is Delivery.Frozen);
     }
 
     internal static void CheckParts()

@@ -85,9 +85,11 @@ public sealed record AssemblyPlan(Part Component);
 
 `[Flags]` は有効なビットを要素とする集合です。低いビットから順に、名前のないビットや宣言幅の符号ビットも一つずつ取得します。0 は空集合です。配送経路ごとにオプションがあれば `Routes.StructureFields.Stops.ByIndex(0).All()` で先頭の経路のビットを選びます。
 
-`fields.Options.ByKey(Delivery.Frozen)` は特定のビットをその場で確認する指定です。列挙値のキーを含む指定の保存には対応していません。全ビットを対象にする `All()` は保存できます。
+`fields.Options.ByKey(Delivery.Frozen)` で一つのビットを指定して保存できます。有効な全ビットを追跡する場合や、[v0.3.0 と設定を共用する場合](compatibility.ja.md#v030-から更新する)は `All()` を保存します。
 
 オプション全体を一つの変更として比較したい場合は、宣言を `[property: StructureSchemaScalar] Delivery Options` とし、`fields.Options` を選びます。単一値と集合では項目の種類が変わるので、保存した指定も選び直します。
+
+[配送の実行例](../tests/StructuralView.ViewKeys/FlagSelections.cs)では、`Options.Both` は追跡と冷蔵の 2 ビットです。ビット集合で `Both` を一つのキーとして探すと `Missing` です。追跡に別名を付けても要素は重複しません。辞書では `Both` 自体が一つのキーです。通常の列挙型 `Zone` は名前のない値 3 も一つの値として保持します。null 許容のビット集合で `All()` を指定すると、null の場合は `NullAncestor`、0 の場合は空集合になります。
 
 ## 一覧の照合キーと要素の比較
 

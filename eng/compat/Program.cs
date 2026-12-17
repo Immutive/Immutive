@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Immutive.StructuralView;
 using Shop;
 
@@ -77,8 +78,52 @@ static async Task Run(string[] args)
                 throw new InvalidOperationException("旧定義で価格を選び直せません。");
         }
     }
-    else if (schema.RestoreSelection(File.ReadAllText(args[0])).Read(after).Values.Single().Value is not 50m)
-        throw new InvalidOperationException("保存した明細 7 の価格を復元できません。");
+    else if (args[0] == "binary")
+    {
+        // Two packages can share a version. Check the DLL loaded by this process.
+        // 同じ版のパッケージも区別できるように、実際に読み込んだ DLL を照合する。
+        var location = typeof(StructureSchema).Assembly.Location;
+        var digest = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(location)));
+        if (location != Path.Combine(AppContext.BaseDirectory, "Immutive.StructuralView.dll") || digest != args[1])
+            throw new InvalidOperationException($"使用した DLL が異なります。{location} SHA-256 {digest}、期待値 {args[1]}");
+        File.WriteAllText(args[2], selection.SaveSelection());
+        CheckRestored(args[3]);
+#if BINARY_CLIENT
+        // Keep the original client and model. Only the candidate can save an enum key.
+        // アプリとモデルは固定し、列挙キーの個別指定は候補版だけで保存する。
+        var flags = StructureFlags.Set<FileAccess>("access", out var bits);
+        if (args[4] == "save-all")
+            File.WriteAllText("all.json", flags.Select(bits.AllKeys()).SaveSelection());
+        if (flags.RestoreSelection(File.ReadAllText("all.json")).Read(FileAccess.ReadWrite).Values
+                .Select(v => v.Value).ToArray() is not [FileAccess.Read, FileAccess.Write])
+            throw new InvalidOperationException("全ビットの選択を復元できません。");
+        if (args[4] == "save-bit")
+        {
+            var bit = flags.Select(bits.Key(FileAccess.Write)).SaveSelection();
+            File.WriteAllText("bit.json", bit);
+            if (flags.RestoreSelection(bit).Read(FileAccess.ReadWrite).Values.Single().Value is not FileAccess.Write)
+                throw new InvalidOperationException("個別ビットの選択を復元できません。");
+        }
+        if (args[4] == "reject-bit")
+        {
+            try { flags.RestoreSelection(File.ReadAllText("bit.json")); }
+            catch (StructureSelectionRestoreException error) when (error.Errors.Single().SelectionIndex == 0) { return; }
+            throw new InvalidOperationException("旧版が未対応の列挙キーを受理しました。");
+        }
+#endif
+    }
+    else
+        CheckRestored(args[0]);
+
+    void CheckRestored(string file)
+    {
+        var restored = schema.RestoreSelection(File.ReadAllText(file));
+        var left = restored.Read(before).Values.Single();
+        var right = restored.Read(after).Values.Single();
+        if (left is not { Status: StructureValueStatus.Present, Value: 100m } || left.Path[1].Key is not 7 ||
+            right is not { Status: StructureValueStatus.Present, Value: 50m } || right.Path[1].Key is not 7)
+            throw new InvalidOperationException($"保存した明細 7 の価格を復元できません。{file}");
+    }
 }
 
 namespace Shop

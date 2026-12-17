@@ -203,7 +203,7 @@ public sealed partial class StructureSchema<T>
         var declaration = field.Validate(context);
         context.RequireLocalContract(declaration, anonymousComparer: comparisonId is null);
         var changed = new DefinitionContext(context.Family, source: context);
-        changed.SetComparer(field.Path, comparer, comparisonId, declaration.Member?.DeclaredContract);
+        changed.SetComparer(field.Path, comparer, comparisonId, declaration.DeclaredContract);
         return WithCatalog(Catalog, changed);
     }
 
@@ -221,13 +221,17 @@ public sealed partial class StructureSchema<T>
     }
 
     /// <summary>項目の単位、計算規則などの監査用識別子を変更します。入力値と比較方法は変更しません。</summary>
-    /// <remarks>一括追加した項目は、追加時の Scalar で全配置に共通の契約を指定してください。</remarks>
+    /// <remarks>比較 ID を省略すると、その配置で有効な比較 ID を保持します。ほかの ID は指定した契約で置き換えます。
+    /// 一括追加した項目は、追加時の Scalar で全配置に共通の契約を指定してください。</remarks>
     public StructureSchema<T> WithContract<TValue>(StructureField<T, TValue> field, StructureFieldContract contract)
     {
         RequireComplete();
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(contract);
-        context.RequireLocalContract(field.Validate(context));
+        var declaration = field.Validate(context);
+        context.RequireLocalContract(declaration);
+        if (contract.ComparisonId is null && context.ContractAt(field.Path, declaration)?.ComparisonId is { } id)
+            contract = contract.WithComparison(id);
         var changed = new DefinitionContext(context.Family, source: context);
         changed.SetContract<TValue>(field.Path, contract);
         return WithCatalog(Catalog, changed);

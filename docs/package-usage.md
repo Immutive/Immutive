@@ -2,9 +2,9 @@
 
 [日本語](package-usage.ja.md) · [All guides](README.md)
 
-Use the .NET 10 or 11 SDK and download `Immutive.StructuralView.0.3.0.nupkg` from [GitHub Releases for v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0). The package includes the library and the C# 14 source generator. You can follow this guide without checking out the repository.
+For the **v0.3.0 release**, download the package from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) and follow the [v0.3.0 instructions](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.md).
 
-If you [build the package from source](../README.md#build-the-package-from-source), use the v0.3.0 tag. For v0.2.0, see the [original installation guide in Japanese](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md).
+The steps below use **development version `0.4.0-alpha.1`**. Use the .NET 10 or 11 SDK and `Immutive.StructuralView.0.4.0-alpha.1.nupkg`. The package includes the library and the C# 14 source generator. If you need a copy, [build it from this checkout](../README.md#build-the-package-from-source).
 
 ## Create a console app
 
@@ -12,7 +12,7 @@ Create an empty working directory with a `packages` folder inside it. Put the un
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 0.3.0 --no-restore
+dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0-alpha.1 --no-restore
 dotnet restore OrderGuide --source ./packages --no-http-cache
 ```
 
@@ -120,9 +120,9 @@ The [two-project guide](../skills/structuralview/SKILL.md) puts the model and th
 
 | Package | SDK | This example | Two projects |
 |---|---|---|---|
-| 0.3.0 | 10.0.405 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
-| 0.3.0 | 11.0.101 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
+| 0.4.0-alpha.1 | 10.0.405 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
+| 0.4.0-alpha.1 | 11.0.101 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
 
 Each example includes its model definitions, namespace imports and generated property access. The verification script restores from a local folder. It checks that the package README links to documents in the source at the package commit without requiring a network connection to GitHub.
 
-To reproduce the checks from a checkout, run `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.3.0.nupkg` at the repository root. The [script](../eng/verify_usage.py) isolates the working directory and package cache for each SDK and guide.
+To reproduce the checks from a checkout, run `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.4.0-alpha.1.nupkg` at the repository root. The [script](../eng/verify_usage.py) isolates the working directory and package cache for each SDK and guide.

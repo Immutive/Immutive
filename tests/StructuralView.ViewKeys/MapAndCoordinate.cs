@@ -8,6 +8,9 @@ internal sealed record Warehouses(Warehouse[] Sites);
 internal sealed record Warehouse(Dictionary<string, Package> Packages);
 internal sealed record Package(int Key, int AllKeys);
 
+[GenerateStructureSchema("inventory-grid")]
+internal sealed record InventoryGrid(int[,] Units);
+
 internal static class MapAndCoordinate
 {
     internal static void Run()
@@ -68,6 +71,13 @@ internal static class MapAndCoordinate
             { IsMapKey: false, SelectionIndex: 1, Value: 15m }]);
         Check(values[0].Path.Equals(values[1].Path));
         Check(tree.TryGetNode(values[0].Path, out var node) && node.Value is 15m);
+
+        // When the entry is missing, match both results to the original requests by index.
+        // 項目が見つからないときは、選択番号でキーと値の指定を区別する。
+        var missing = stock.RestoreSelectionParts(both.ExportSelection()).Read(new(new(), [])).Values.ToArray();
+        Check(missing is [{ Status: StructureValueStatus.Missing, SelectionIndex: 0 },
+            { Status: StructureValueStatus.Missing, SelectionIndex: 1 }]);
+        Check(missing[0].Path.Equals(missing[1].Path) && missing[0].Path.Equals(values[0].Path.Parent));
         Check(stock.Select(Stock.StructureFields.Codes.AllKeys()).Read(input).Values.Single()
             is { IsMapKey: false, Value: "A" });
 
@@ -82,6 +92,7 @@ internal static class MapAndCoordinate
         Check(warehouses.Select(packages.AllKeys()).Read(nested).Values.Single().Value is "B");
         Reject(() => StructureSchema.From<Stock>("stock").Select(prices.AllKeys()));
         CheckCoordinates();
+        CheckGridTypeIds();
         UseCase.Verified(19);
     }
 
@@ -112,6 +123,36 @@ internal static class MapAndCoordinate
         Reject(() => cells.ByCoordinate(0));
         Reject(() => schema.Select(cells.ByCoordinate(0, 1, 2).Get(item)));
         Reject(() => StructureSchema.From<int[,,]>("locations").RestoreSelection(saved));
+    }
+
+    private static void CheckGridTypeIds()
+    {
+        // This model has just three types to identify. Keep their IDs stable across upgrades.
+        // このモデルで識別する型は三つだけ。更新後もそれぞれ同じ ID を使う。
+        static string TypeId(Type type) =>
+            type == typeof(int) ? "quantity" :
+            typeof(IReadOnlyList<int>).IsAssignableFrom(type) ? "coordinate" :
+            typeof(IReadOnlyList<(int LowerBound, int Length)>).IsAssignableFrom(type) ? "shape" :
+            throw new NotSupportedException($"Unknown inventory type {type}.");
+
+        var generated = InventoryGrid.StructureSchema;
+        var grid = InventoryGrid.StructureFields.Units;
+        var saved = generated.Select(grid.Shape, grid.Cells.ByCoordinate(0, 1)).SaveSelection();
+        var snapshot = StructureDefinitionSnapshot.FromJson(generated.ExportStructure(TypeId).ToJson());
+        // A shared ID for shape and coordinate would make the saved types ambiguous.
+        // 形状と座標に同じ ID を付けると、保存する型を区別できない。
+        Reject(() => generated.ExportStructure(t => t == typeof(int) ? "quantity" : "array"));
+
+        var manual = StructureSchema.Define<InventoryGrid>("inventory-grid",
+            b => b.GridValues<int[,], int>("Units", x => x.Units));
+        var input = new InventoryGrid(new int[,] { { 4, 6 } });
+        foreach (var schema in new[] { generated, manual, StructureSchema.From<InventoryGrid>("inventory-grid") })
+        {
+            Check(snapshot.Compare(schema.ExportStructure(TypeId)).Count == 0);
+            var results = schema.RestoreSelection(saved).Read(input).Values.ToArray();
+            Check(results[0].Value is IReadOnlyList<(int, int)> and [(0, 1), (0, 2)]);
+            Check(results[1].Value is 6 && results[1].Path[^1].Key is IReadOnlyList<int> and [0, 1]);
+        }
     }
 
     private static void Reject(Action action)

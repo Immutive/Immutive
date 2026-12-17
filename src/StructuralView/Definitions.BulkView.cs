@@ -42,7 +42,7 @@ public sealed partial class StructureSchema<T>
                     throw new ArgumentException("A bulk view must contain only direct scalar members. Use Extend for a nested model.", nameof(view));
                 var rule = view.Context.DirectRule(member.Id);
                 var added = scalar.AddTo(batch, projection, field, bound.Getter!, rule);
-                next.RegisterAddition(batch.Owner, added, rule?.Contract);
+                next.RegisterAddition(batch.Owner, added, rule?.Contract ?? field.DeclaredContract);
                 members.Add(added);
             }
         });

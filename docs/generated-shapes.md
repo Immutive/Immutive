@@ -76,9 +76,11 @@ Pass the actual indices to `ByCoordinate` in dimension order. A negative lower b
 
 A `[Flags]` enum represents a set of active bits. Reading visits each set bit from low to high, including unnamed bits and the sign bit of the declared underlying type. Zero represents an empty set. For options grouped by route, `Routes.StructureFields.Stops.ByIndex(0).All()` selects the bits on the first route.
 
-Use `fields.Options.ByKey(Delivery.Frozen)` for a runtime check of one bit. Selections containing enum keys cannot be saved. Select `All()` to save a selection covering all bits.
+Use `fields.Options.ByKey(Delivery.Frozen)` to check one bit. You can save that selection or use `All()` to track every active bit. If v0.3.0 also needs to read the settings, [save all bits](compatibility.md#upgrade-from-v030).
 
 To compare the options as a single value, declare `[property: StructureSchemaScalar] Delivery Options` and select `fields.Options`. Recreate saved selections when switching between a scalar and a set because the field kind changes.
+
+In the [shipping example](../tests/StructuralView.ViewKeys/FlagSelections.cs), `Options.Both` combines tracking and cooling. Looking up `Both` as one bit returns `Missing`. An alias for tracking adds no duplicate element. As a dictionary key, `Both` identifies one entry. An ordinary enum such as `Zone` keeps the unnamed value 3 as a single value. Selecting `All()` on nullable flags yields `NullAncestor` for null and an empty set for zero.
 
 ## Match list elements by key and compare their values
 

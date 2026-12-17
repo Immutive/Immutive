@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-MIN_CASES = 45
+MIN_CASES = 47
 PACKAGE_CASE = 39
 
 

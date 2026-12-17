@@ -8,7 +8,9 @@ StructuralView lets you select, read and compare fields in .NET objects. Track a
 
 ## Add StructuralView to a project
 
-Use the .NET 10 or 11 SDK. To start from an empty directory, follow the [complete console example](docs/package-usage.md) from model to output.
+Use the .NET 10 or 11 SDK for the **v0.3.0 release**. To start from an empty directory, follow the [v0.3.0 console example](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.md) from model to output.
+
+This branch targets **`0.4.0-alpha.1`**. To try the development version, [build the package from source](#build-the-package-from-source) and follow the [development example](docs/package-usage.md).
 
 ### Install the published version
 
@@ -129,7 +131,7 @@ If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/St
 
 ## Build the package from source
 
-From the repository root, use the SDK specified by [global.json](global.json). The following command writes the nupkg to `artifacts/packages`.
+From the repository root, use the SDK specified by [global.json](global.json). On this branch the following command writes `Immutive.StructuralView.0.4.0-alpha.1.nupkg` to `artifacts/packages`.
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages

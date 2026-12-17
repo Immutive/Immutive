@@ -8,7 +8,7 @@ internal enum CatalogKind { Unsupported, Omitted, Scalar, Object, Sequence, Keye
 internal sealed record CatalogMember(PathSegment.Member Identity, Func<CatalogShape> Shape, string? FieldId = null);
 internal sealed record CatalogShape(Type Type, CatalogKind Kind,
     IReadOnlyList<CatalogMember>? Members = null, Type? KeyType = null, Func<CatalogShape>? Element = null,
-    string? KeyPolicyId = null, CatalogVariantDescriptor? Variant = null);
+    string? KeyPolicyId = null, CatalogVariantDescriptor? Variant = null, StructureFieldContract? ScalarContract = null);
 
 // A numeric category is not a promise that a particular rounding or
 // formatting operation is supported (for example, Complex and BigInteger).
@@ -1105,7 +1105,8 @@ internal sealed class CatalogPlan<TSource>
         {
             var variant = shape.Variant ?? CatalogVariantDescriptor.Standard(shape.Type);
             Add(id, shape.Type, steps, variant);
-            metadata.Add(id, parent, FieldKind.Scalar, shape.Type, origin?.Identity, variant: variant);
+            metadata.Add(id, parent, FieldKind.Scalar, shape.Type, origin?.Identity, variant: variant,
+                declaredContract: shape.ScalarContract);
             return;
         }
         if (fields.ContainsKey(id)) throw new ArgumentException("Duplicate field or group identity: " + id);

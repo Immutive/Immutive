@@ -6,7 +6,10 @@ namespace Immutive.StructuralView.Engine;
 // edges carry member identity; each occurrence gets its own path and parent.
 internal sealed partial class SharedCatalogGraph
 {
-    private sealed record Edge(string Segment, CatalogMember? Member, Node Child);
+    private sealed record Edge(string Segment, CatalogMember? Member, Node Child)
+    {
+        internal StructureFieldContract? DeclaredContract => Member?.Identity.DeclaredContract ?? Child.Shape.ScalarContract;
+    }
     private sealed class Node(CatalogShape shape)
     {
         internal CatalogShape Shape => shape;
@@ -98,6 +101,7 @@ internal sealed partial class SharedCatalogGraph
             var current = node.Shape;
             if (current.Kind == CatalogKind.Scalar)
             {
+                if (current.ScalarContract is not null) HasDeclaredContracts = true;
                 node.Link([]);
                 return;
             }
@@ -210,7 +214,7 @@ internal sealed partial class SharedCatalogGraph
         return shape.Kind switch
         {
             CatalogKind.Scalar => new(reference, parent, FieldKind.Scalar, shape.Type, member, key, null,
-                key ? null : shape.Variant ?? CatalogVariantDescriptor.Standard(shape.Type)),
+                key ? null : shape.Variant ?? CatalogVariantDescriptor.Standard(shape.Type), shape.ScalarContract),
             CatalogKind.Object => new(reference, parent, FieldKind.Group, null, member, false, null),
             _ => new(reference, parent, FieldKind.Repeated, null, member, false,
                 new(shape.Kind, node.Children[^1].Child.Shape.Type, shape.KeyType, shape.KeyPolicyId))

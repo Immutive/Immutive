@@ -122,8 +122,8 @@ The amount 100 and substitute text "100.00" both display as `100.00`. The change
 
 - `WithVariant` alone leaves equality and formatting unchanged. `Read`, selection and comparison retain the original `Rate`. A null stored value skips extraction. If the basic type permits nulls, return `(true, null)` to represent an ordinary null value.
 - `WithVariantComparer` uses the basic type's comparer for two ordinary values and the original type's comparer for two other states. An ordinary value always differs from any other state. `WithVariantFormat` picks the appropriate formatter using the same distinction. The built-in [StructureReportValue](price-recovery.md) already has an extraction rule, so omit `WithVariant` for it.
-- Saved selections omit functions. Rebuild the same rules before restoring a selection. The `policyId` argument to `Equality` identifies the comparer. To [audit changes to a definition](restart.md), supply a comparison ID on the field through `WithContract`, `WithComparer` or `WithVariantComparer`.
-- `WithContract` replaces the entire contract for that field. To retain a comparison ID previously set by `WithComparer`, include it in the new contract. The [upgrade checks](restart.md#audit-rules-and-field-ids-during-upgrades) cover the IDs and the actual comparison results.
+- Rebuild the rules before restoring a selection. The saved selection omits functions. An explicit `policyId` on `Equality` records the active scalar comparison ID in the [definition](restart.md). Matching elements by key has a separate policy ID.
+- `WithContract` preserves the current comparison ID if omitted and replaces the other IDs. To replace a comparer, pass its ID to `WithComparer` or `WithVariantComparer`. Omitting the ID on those two methods clears it. [Check both the ID and the results](restart.md#audit-rules-and-field-ids-during-upgrades).
 
 ## Run the checks
 

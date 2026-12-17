@@ -8,7 +8,9 @@ StructuralView は .NET のオブジェクトから必要な項目を選び、�
 
 ## プロジェクトに追加する
 
-.NET 10 または 11 の SDK を使います。初めて試す場合は、[新しいアプリで注文を比較する手順](docs/package-usage.ja.md)に沿ってモデルから実行結果まで確認できます。
+公開版 **v0.3.0** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[v0.3.0 の実行例](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.ja.md)に沿ってモデルから実行結果まで確認できます。
+
+このブランチでは **`0.4.0-alpha.1`** を開発しています。[ソースからパッケージを作る手順](#ソースからパッケージを作る)と[開発版の導入例](docs/package-usage.ja.md)を参照してください。
 
 ### 公開版を追加する
 
@@ -125,7 +127,7 @@ v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/
 
 ## ソースからパッケージを作る
 
-[global.json](global.json) に合う SDK を使い、リポジトリのルートで次を実行します。作成された nupkg は `artifacts/packages` にあります。
+[global.json](global.json) に合う SDK を使い、リポジトリのルートで次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を出力します。
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages

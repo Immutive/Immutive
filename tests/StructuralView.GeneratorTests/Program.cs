@@ -857,12 +857,17 @@ public static class Probe
             throw new Exception("key or label");
         if (schema.Select(fields.Prices.ByKey(Region.East)).Read(input with { Prices = null })
             .Values.Single().Status != StructureValueStatus.NullAncestor) throw new Exception("null dictionary");
-        foreach (var key in new[] { fields.Prices.ByKey(Region.East), fields.Codes.ByKey(null) })
+        foreach (var key in new[] { fields.Regions.ByKey(null), fields.Codes.ByKey(null) })
         {
             try { schema.Select(key).SaveSelection(); throw new Exception("unsupported saved key"); }
             catch (NotSupportedException) { }
         }
         var reflected = StructureSchema.From<Stock>("stock");
+        var saved = schema.Select(fields.Prices.ByKey(Region.East), fields.Prices.ByKey(Region.West),
+            fields.Regions.ByKey(Region.East)).SaveSelection();
+        if (reflected.RestoreSelection(saved).Read(input).Values.ToArray() is not [
+                { Status: StructureValueStatus.Present, Value: null }, { Status: StructureValueStatus.Missing },
+                { Value: Region.East }]) throw new Exception("saved enum keys");
         var markdown = schema.Read(input).RenderMarkdown(style);
         if (!markdown.Contains("東部") || markdown != reflected.Read(input).RenderMarkdown(style))
             throw new Exception("enum labels: " + markdown + " vs " + reflected.Read(input).RenderMarkdown(style));
