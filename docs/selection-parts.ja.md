@@ -4,6 +4,8 @@
 
 [出荷 7 で試す](https://immutive.github.io/StructuralView/ja/playground/?case=24)。出荷の順番が変わっても、キーで同じ出荷をたどれます。箱の順番が変わると、その時点の 2 箱目を読みます。
 
+## 2 件の指定を 4 件の要素指定に分ける
+
 | `SelectionIndex` | 深さ 0・出荷 | 深さ 1・梱包数量 | 結果 |
 |---|---|---|---|
 | 0 | `ByKey(7)` | `ByIndex(1)` | 14 |

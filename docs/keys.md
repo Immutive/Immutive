@@ -213,7 +213,7 @@ Rebuild predicates in the app. When comparing, you may need values from both sid
 
 In the [column settings example](../tests/SelectionContracts/StoredColumns.cs), the app knows the line type, the integer key and the types of quantity and price. At runtime it binds fields chosen in the UI. It compares the saved and current definitions and asks users to review changes. After checking field and parent IDs, it constructs selections with `ByKey` and `Get`. This avoids manually parsing selection JSON.
 
-The example indexes the scalar values reached within one comparison by `Path`. Use a display row's `GetSourcePath()` or a value change's `Path` to find the original value, then `SelectionIndex` to find the column setting. The index cannot handle missing values, changes to parent nodes or links across comparisons. To persist nested selectors, see [storing selections in database columns](selection-parts.md).
+The example indexes the scalar values reached within one comparison by `Path`. Use a display row's `GetSourcePath()` or a value change's `Path` to find the original value, then `SelectionIndex` to find the column setting. The index cannot handle missing values, changes to parent nodes or links across comparisons. To persist nested selectors, see [storing selections in database columns](selection-parts.md#break-two-requests-into-four-element-selectors).
 
 ## Select dictionary keys to detect added and removed products
 
