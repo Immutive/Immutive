@@ -108,6 +108,32 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restor
 
 `export-parts` と `restore-parts` は[選択を列に分けた指定](../docs/selection-parts.ja.md)の出力と復元を測ります。実際の DB への入出力は含みません。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。`read` は復元済みの選択で注文を読み、単価を取得できた件数を数えます。ファイルへの読み書き、注文データの作成、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
 
+### 同じ選択の保存を二つの版で比較する
+
+[配布版 v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) のパッケージを `artifacts/baseline` に置きます。[比較用プログラム](StructuralView.Benchmarks/Restore.cs)はパッケージの SHA-256 を照合し、同じ生成コードで両方の DLL を使います。JSON の一致と復元した単価の値・順番を確認し、`SaveSelection` を計測します。別プロセスでの短い計測では時間が大きくぶれたため、一つのプロセス内で両版を交互に動かします。必要なときだけ手動で実行します。
+
+```sh
+package=artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg
+project=benchmarks/StructuralView.Benchmarks
+for target in net10.0 net11.0; do
+  dotnet build "$project" -c Release -p:BenchmarkFramework="$target" -warnaserror
+  for trial in 1 2 3; do
+    dotnet "$project/bin/Release/$target/StructuralView.Benchmarks.dll" --save-pair "$package"
+  done
+done
+```
+
+2026-12-17 に v0.3.0（`fef8644`）と `ab04ed7` を、`af0cfe2` の計測コードで比較しました。Debian 13 x64、SDK 11.0.101、ワークステーション GC で、一つの論理 CPU に固定しました。各プロセスで予熱後の 7 標本の中央値を取り、3 プロセスの中央値を示します。共有環境でのばらつきは[各回の結果](results/2026-12-17-save-ab04ed7217b5.tsv)から確認できます。セットアップ、事前照合、ファイルの読み書きの時間を除きます。単価 128 件では両ランタイムとも割り当てが 18.5% 減りました。.NET 10 で単価 1 件の所要時間の中央値は 0.180 µs 増えました。
+
+| ランタイム | 単価の件数 | v0.3.0 µs | ab04ed7 µs | v0.3.0 B | ab04ed7 B |
+|---|---:|---:|---:|---:|---:|
+| 10.0.16 | 1 | 3.753 | 3.933 | 1,328 | 1,056 |
+| 10.0.16 | 16 | 38.841 | 25.958 | 14,944 | 12,152 |
+| 10.0.16 | 128 | 299.964 | 192.474 | 116,808 | 95,200 |
+| 11.0.1 | 1 | 2.780 | 2.044 | 1,328 | 1,056 |
+| 11.0.1 | 16 | 28.248 | 20.627 | 14,944 | 12,152 |
+| 11.0.1 | 128 | 220.078 | 155.595 | 116,808 | 95,200 |
+
 ## 表示用ツリーを使い回す費用
 
 自作画面で左右の単価の表示文字列を走査する場合を [別に計測できます](StructuralView.Benchmarks/Display.cs)。

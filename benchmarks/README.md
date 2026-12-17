@@ -108,6 +108,32 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restor
 
 `export-parts` and `restore-parts` measure exporting and restoring [a selection split into columns](../docs/selection-parts.md). Database I/O is excluded. `verify+restore` also loads the saved definition and compares it with the current schema. `read` reads the order with a restored selection and counts the unit prices retrieved. File I/O, order creation and startup are excluded. The results report the median time and allocated bytes per operation over seven samples.
 
+### Save the same selection with two versions
+
+Download the [v0.3.0 package](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) to `artifacts/baseline`. The [manual comparison](StructuralView.Benchmarks/Restore.cs) checks the package SHA-256 and loads the same generated client with each DLL. It checks for identical JSON and the expected prices in order before timing `SaveSelection`. A short run in separate processes showed large timing variations, so the paired run alternates versions in one process. This measurement runs on demand.
+
+```sh
+package=artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg
+project=benchmarks/StructuralView.Benchmarks
+for target in net10.0 net11.0; do
+  dotnet build "$project" -c Release -p:BenchmarkFramework="$target" -warnaserror
+  for trial in 1 2 3; do
+    dotnet "$project/bin/Release/$target/StructuralView.Benchmarks.dll" --save-pair "$package"
+  done
+done
+```
+
+On 2026-12-17 we compared v0.3.0 (`fef8644`) with `ab04ed7` using the benchmark from `af0cfe2` on Debian 13 x64, SDK 11.0.101, workstation GC, pinned to one logical CPU. Each entry is the median of three process medians, each based on seven samples after warmup. [Individual results](results/2026-12-17-save-ab04ed7217b5.tsv) show the variation on this shared machine. Timing excludes setup, validation and disk I/O. For 128 prices, allocations fell by 18.5% on both runtimes. The one-price median on .NET 10 increased by 0.180 µs.
+
+| Runtime | Prices | v0.3.0 µs | ab04ed7 µs | v0.3.0 B | ab04ed7 B |
+|---|---:|---:|---:|---:|---:|
+| 10.0.16 | 1 | 3.753 | 3.933 | 1,328 | 1,056 |
+| 10.0.16 | 16 | 38.841 | 25.958 | 14,944 | 12,152 |
+| 10.0.16 | 128 | 299.964 | 192.474 | 116,808 | 95,200 |
+| 11.0.1 | 1 | 2.780 | 2.044 | 1,328 | 1,056 |
+| 11.0.1 | 16 | 28.248 | 20.627 | 14,944 | 12,152 |
+| 11.0.1 | 128 | 220.078 | 155.595 | 116,808 | 95,200 |
+
 ## Reusing a display tree
 
 The [display benchmark](StructuralView.Benchmarks/Display.cs) measures scanning the unit price strings on both sides in a custom UI.
