@@ -21,6 +21,7 @@ from coverage_summary import compare_baseline, configuration as coverage_configu
 from analyzer_consumer import verify_rejected_misuses, write_misuses, write_valid_cases
 from ownership_consumer import write_ownership_cases
 from floating_point_consumer import write_floating_point_cases
+from package_readme import verify_readmes
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -170,8 +171,7 @@ def inspect_package(path: Path, version: str) -> str | None:
                     relative = file.relative_to(ROOT).as_posix()
                     require(relative in names, f"Documentation/skill asset missing from package: {relative}.")
                     require(archive.read(relative) == file.read_bytes(), f"Packed documentation/skill differs from source: {relative}.")
-        for name in ("README.md", "README.ja.md"):
-            require(archive.read(name) == (ROOT / name).read_bytes(), f"Packed readme differs from source: {name}.")
+        verify_readmes(archive, spec.findtext("./metadata/readme"), commit)
     print("Packed assets and repository metadata passed.", flush=True)
     return commit
 
@@ -429,7 +429,7 @@ def main() -> int:
                 report["steps"].append(phase)
                 phase = "pack"
                 run("dotnet", "pack", str(RUNTIME_PROJECT), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",
-                    "-o", str(ARTIFACTS), "-warnaserror")
+                    "-o", str(ARTIFACTS), "-warnaserror", f"-p:PackageReadmePython={sys.executable}")
                 report["steps"].append(phase)
             phase = "package assets"
             package = ARTIFACTS / f"{PACKAGE_ID}.{current}.nupkg"
