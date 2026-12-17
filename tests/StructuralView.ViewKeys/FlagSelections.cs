@@ -85,6 +85,12 @@ internal static class FlagSelections
         }
         Require(source.Select(fields.Services.ByKey(Options.Alias)).SaveSelection() ==
             source.Select(fields.Services.ByKey(Options.Track)).SaveSelection());
+        try
+        {
+            source.Select(fields.Services.ByKey(Options.Track), fields.Services.ByKey(Options.Alias));
+            throw new InvalidOperationException("Duplicate bit selection was accepted.");
+        }
+        catch (ArgumentException error) when (error.ParamName == "selections") { }
         CheckKeys(cooling.ExportSelection());
         CheckLabels();
         CheckWidths();
@@ -110,6 +116,9 @@ internal static class FlagSelections
         RejectKey(token with { CodecId = "uint8" });
         RejectKey(token with { Version = 2 });
         Require(token.CodecId.StartsWith("enum-uint8-", StringComparison.Ordinal));
+        var first = GenericToken<Nested<int[]>.Code>();
+        var second = GenericToken<Nested<long[]>.Code>();
+        Require(first.Payload == second.Payload && first.CodecId != second.CodecId);
         RejectKey(token with { CodecId = token.CodecId.Replace("uint8", "uint16", StringComparison.Ordinal) });
         RejectKey(token with { CodecId = token.CodecId.Replace("uint8", "int8", StringComparison.Ordinal) });
         foreach (string bad in new[] { "02", "-1", "+2", "256", "Cool", "2\0", " 2", "" })
@@ -118,10 +127,39 @@ internal static class FlagSelections
         void RejectKey(StructureSelectionKey invalid)
         {
             var wrong = new StructureSelectionField(field.SchemaId, field.FieldId, [element with { Key = invalid }]);
-            try { Delivery.StructureSchema.RestoreSelectionParts(new(saved.Version, saved.SchemaId, [field, wrong])); }
-            catch (StructureSelectionRestoreException error) when (error.Errors.Single().SelectionIndex == 1) { return; }
+            // Check just one field so that a duplicate key cannot hide an accepted token.
+            // 重複エラーで誤受理を見逃さないように、一件だけ復元する。
+            var schema = Delivery.StructureSchema;
+            var json = System.Text.Json.Nodes.JsonNode.Parse(schema.RestoreSelectionParts(saved).SaveSelection())!;
+            var key = json["selection"]!["selections"]![0]!["elementSelectors"]![0]!["key"]!;
+            key["codecId"] = invalid.CodecId;
+            key["version"] = invalid.Version;
+            key["payload"] = invalid.Payload;
+            ExpectError(() => schema.RestoreSelection(json.ToJsonString()));
+            ExpectError(() => schema.RestoreSelectionParts(new(saved.Version, saved.SchemaId, [wrong])));
+        }
+
+        static void ExpectError(Action restore)
+        {
+            try { restore(); }
+            catch (StructureSelectionRestoreException error) when (error.Errors.Single().SelectionIndex == 0) { return; }
             throw new InvalidOperationException("An incompatible enum key was accepted.");
         }
+    }
+
+    private static class Nested<T>
+    {
+        internal enum Code : byte { First = 0 }
+    }
+
+    private static StructureSelectionKey GenericToken<TKey>() where TKey : struct, Enum
+    {
+        var schema = StructureSchema.Define<Dictionary<TKey, int>>("rates", b =>
+            b.DictionaryValues<Dictionary<TKey, int>, TKey, int>("Items", d => d));
+        var selected = schema.Select(schema.GetRepeat<int>("Items").Key(default(TKey)));
+        var parts = selected.ExportSelection();
+        Require(schema.RestoreSelectionParts(parts).SaveSelection() == selected.SaveSelection());
+        return parts.Fields.Single().Elements.Single().Key!;
     }
 
     private static void CheckLabels()

@@ -18,8 +18,8 @@ if (args is ["--startup", "generated" or "reflection"])
     Startup.Child(args[1] == "generated", standard);
     return 0;
 }
-if (args is not ([] or ["--verify"] or ["--display"] or ["--restore"] or ["--array"] or ["--pricing"] or ["--definitions"] or ["--identity"] or ["--keys"]))
-    throw new ArgumentException("引数は --verify、--display、--restore、--array、--definitions、--identity、--keys または --pricing を指定できます。");
+if (args is not ([] or ["--verify"] or ["--display"] or ["--restore"] or ["--save-pair", _] or ["--array"] or ["--pricing"] or ["--definitions"] or ["--identity"] or ["--keys"]))
+    throw new ArgumentException("引数は --verify、--display、--restore、--save-pair <nupkg>、--array、--definitions、--identity、--keys または --pricing を指定できます。");
 
 var run = new Measurements(args is ["--verify"]);
 var sdk = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "SDK");
@@ -44,6 +44,11 @@ if (args is ["--definitions"])
 if (args is ["--pricing"])
 {
     PriceSharing.Measure();
+    return 0;
+}
+if (args is ["--save-pair", var package])
+{
+    Restore.CompareSaving(package);
     return 0;
 }
 if (args is ["--restore"])
