@@ -6,7 +6,9 @@
 
 ## クイックスタート
 
-ルート名前空間は `Immutive.ValueCollections` です。パッケージには `netstandard2.0` と `net10.0` のアセットを含めます。CIでは.NET 10とnet48向けの利用コードを実行し、.NET Framework 4.7.2向けにもコンパイルします。net48の実行にはWindowsランナーにインストールされているFrameworkを使います。実行環境・コンパイラー・Analyzerの要件は[対応環境](docs/ja/compatibility.md)を参照してください。以下はC#のコレクション式を使う例です。古いコンパイラーではコンストラクターと配列を使います。
+[NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections)から導入：`dotnet add package Immutive.ValueCollections`。
+
+名前空間は `Immutive.ValueCollections`、対応ターゲットは `netstandard2.0` と `net10.0` です。実行環境・コンパイラー・Analyzerの要件は[対応環境](docs/ja/compatibility.md)を参照してください。以下はC#のコレクション式を使う例です。古いコンパイラーではコンストラクターと配列を使います。
 
 ```csharp
 using Immutive.ValueCollections;
@@ -88,4 +90,4 @@ NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資
 
 ## ライセンスと配布
 
-[Apache-2.0](LICENSE)で提供し、著作権表示は[NOTICE](NOTICE)に記載しています。正式版は[NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections)から導入できます（`dotnet add package Immutive.ValueCollections`）。検証済みのバージョン付きアーカイブは[GitHub Releases](https://github.com/Immutive/ValueCollections/releases)でも配布します。両方式の[導入手順](docs/ja/package.md)を参照してください。開発用パッケージはCIのartifactから取得できます。
+[Apache-2.0](LICENSE)で提供し、著作権表示は[NOTICE](NOTICE)に記載しています。[パッケージと導入の詳細](docs/ja/package.md)を参照してください。

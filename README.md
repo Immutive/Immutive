@@ -6,7 +6,9 @@ Immutable .NET collections with explicit value equality and selectable storage.
 
 ## Quick start
 
-Use the `Immutive.ValueCollections` namespace. The package contains `netstandard2.0` and `net10.0` assets. CI runs .NET 10 and net48 consumers (the latter on the Windows runner's installed Framework), and compiles a .NET Framework 4.7.2 consumer. See [supported environments](docs/en/compatibility.md) for runtime, compiler, and analyzer requirements. This example uses C# collection expressions; older compilers can use constructors and arrays.
+Install from [NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections): `dotnet add package Immutive.ValueCollections`.
+
+Use the `Immutive.ValueCollections` namespace. Targets: `netstandard2.0` and `net10.0`. See [supported environments](docs/en/compatibility.md) for runtime, compiler and analyzer requirements. This example uses C# collection expressions; older compilers can use constructors and arrays.
 
 ```csharp
 using Immutive.ValueCollections;
@@ -88,4 +90,4 @@ Run `python3 eng/validate.py`. See [development commands](docs/en/development.md
 
 ## License and distribution
 
-Licensed under [Apache-2.0](LICENSE); attribution is in [NOTICE](NOTICE). Install the stable package from [NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections) (`dotnet add package Immutive.ValueCollections`). Verified versioned archives are also available as [GitHub Release assets](https://github.com/Immutive/ValueCollections/releases). See [installation instructions](docs/en/package.md) for both distribution methods. Development packages remain available in CI artifacts.
+Licensed under [Apache-2.0](LICENSE); attribution is in [NOTICE](NOTICE). See [package and installation details](docs/en/package.md).

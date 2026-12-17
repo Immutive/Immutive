@@ -1,0 +1,954 @@
+{
+  "dict": [
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "BclImmutable",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 229448,
+      "minLiveManagedBytesDelta": 229448,
+      "maxLiveManagedBytesDelta": 229448,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 229448,
+          "allocatedBytes": 258024
+        },
+        {
+          "liveManagedBytesDelta": 229448,
+          "allocatedBytes": 258024
+        },
+        {
+          "liveManagedBytesDelta": 229448,
+          "allocatedBytes": 258024
+        },
+        {
+          "liveManagedBytesDelta": 229448,
+          "allocatedBytes": 258024
+        },
+        {
+          "liveManagedBytesDelta": 229448,
+          "allocatedBytes": 258024
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "BclImmutable",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 257736,
+      "minLiveManagedBytesDelta": 257712,
+      "maxLiveManagedBytesDelta": 257736,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 257712,
+          "allocatedBytes": 258536
+        },
+        {
+          "liveManagedBytesDelta": 257736,
+          "allocatedBytes": 258536
+        },
+        {
+          "liveManagedBytesDelta": 257736,
+          "allocatedBytes": 258536
+        },
+        {
+          "liveManagedBytesDelta": 257736,
+          "allocatedBytes": 258536
+        },
+        {
+          "liveManagedBytesDelta": 257736,
+          "allocatedBytes": 258536
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "BclFrozen",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 113752,
+      "minLiveManagedBytesDelta": 113752,
+      "maxLiveManagedBytesDelta": 113752,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 113752,
+          "allocatedBytes": 16079064
+        },
+        {
+          "liveManagedBytesDelta": 113752,
+          "allocatedBytes": 16079064
+        },
+        {
+          "liveManagedBytesDelta": 113752,
+          "allocatedBytes": 16079064
+        },
+        {
+          "liveManagedBytesDelta": 113752,
+          "allocatedBytes": 16079064
+        },
+        {
+          "liveManagedBytesDelta": 113752,
+          "allocatedBytes": 16079064
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "BclFrozen",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 7392344,
+      "minLiveManagedBytesDelta": 7392344,
+      "maxLiveManagedBytesDelta": 7392344,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 7392344,
+          "allocatedBytes": 16079576
+        },
+        {
+          "liveManagedBytesDelta": 7392344,
+          "allocatedBytes": 16079576
+        },
+        {
+          "liveManagedBytesDelta": 7392344,
+          "allocatedBytes": 16079576
+        },
+        {
+          "liveManagedBytesDelta": 7392344,
+          "allocatedBytes": 16079576
+        },
+        {
+          "liveManagedBytesDelta": 7392344,
+          "allocatedBytes": 16079576
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "ValuePersistent",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 229480,
+      "minLiveManagedBytesDelta": 229480,
+      "maxLiveManagedBytesDelta": 229480,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 229480,
+          "allocatedBytes": 260104
+        },
+        {
+          "liveManagedBytesDelta": 229480,
+          "allocatedBytes": 260104
+        },
+        {
+          "liveManagedBytesDelta": 229480,
+          "allocatedBytes": 260104
+        },
+        {
+          "liveManagedBytesDelta": 229480,
+          "allocatedBytes": 260104
+        },
+        {
+          "liveManagedBytesDelta": 229480,
+          "allocatedBytes": 260104
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "ValuePersistent",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 259792,
+      "minLiveManagedBytesDelta": 259768,
+      "maxLiveManagedBytesDelta": 259792,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 259768,
+          "allocatedBytes": 260616
+        },
+        {
+          "liveManagedBytesDelta": 259792,
+          "allocatedBytes": 260616
+        },
+        {
+          "liveManagedBytesDelta": 259792,
+          "allocatedBytes": 260616
+        },
+        {
+          "liveManagedBytesDelta": 259792,
+          "allocatedBytes": 260616
+        },
+        {
+          "liveManagedBytesDelta": 259792,
+          "allocatedBytes": 260616
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "ValueHash",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 97432,
+      "minLiveManagedBytesDelta": 97432,
+      "maxLiveManagedBytesDelta": 97432,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 97432,
+          "allocatedBytes": 6331064
+        },
+        {
+          "liveManagedBytesDelta": 97432,
+          "allocatedBytes": 6331064
+        },
+        {
+          "liveManagedBytesDelta": 97432,
+          "allocatedBytes": 6331064
+        },
+        {
+          "liveManagedBytesDelta": 97432,
+          "allocatedBytes": 6331064
+        },
+        {
+          "liveManagedBytesDelta": 97432,
+          "allocatedBytes": 6331064
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "ValueHash",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 6328376,
+      "minLiveManagedBytesDelta": 6328376,
+      "maxLiveManagedBytesDelta": 6328376,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 6328376,
+          "allocatedBytes": 6331576
+        },
+        {
+          "liveManagedBytesDelta": 6328376,
+          "allocatedBytes": 6331576
+        },
+        {
+          "liveManagedBytesDelta": 6328376,
+          "allocatedBytes": 6331576
+        },
+        {
+          "liveManagedBytesDelta": 6328376,
+          "allocatedBytes": 6331576
+        },
+        {
+          "liveManagedBytesDelta": 6328376,
+          "allocatedBytes": 6331576
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "Badeend",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 97368,
+      "minLiveManagedBytesDelta": 97368,
+      "maxLiveManagedBytesDelta": 97368,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 97368,
+          "allocatedBytes": 6326872
+        },
+        {
+          "liveManagedBytesDelta": 97368,
+          "allocatedBytes": 6326872
+        },
+        {
+          "liveManagedBytesDelta": 97368,
+          "allocatedBytes": 6326872
+        },
+        {
+          "liveManagedBytesDelta": 97368,
+          "allocatedBytes": 6326872
+        },
+        {
+          "liveManagedBytesDelta": 97368,
+          "allocatedBytes": 6326872
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "Badeend",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 6324240,
+      "minLiveManagedBytesDelta": 6324240,
+      "maxLiveManagedBytesDelta": 6324240,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 6324240,
+          "allocatedBytes": 6327384
+        },
+        {
+          "liveManagedBytesDelta": 6324240,
+          "allocatedBytes": 6327384
+        },
+        {
+          "liveManagedBytesDelta": 6324240,
+          "allocatedBytes": 6327384
+        },
+        {
+          "liveManagedBytesDelta": 6324240,
+          "allocatedBytes": 6327384
+        },
+        {
+          "liveManagedBytesDelta": 6324240,
+          "allocatedBytes": 6327384
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "ImTools",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 197680,
+      "minLiveManagedBytesDelta": 197680,
+      "maxLiveManagedBytesDelta": 197680,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 197680,
+          "allocatedBytes": 1380912
+        },
+        {
+          "liveManagedBytesDelta": 197680,
+          "allocatedBytes": 1380912
+        },
+        {
+          "liveManagedBytesDelta": 197680,
+          "allocatedBytes": 1380912
+        },
+        {
+          "liveManagedBytesDelta": 197680,
+          "allocatedBytes": 1380912
+        },
+        {
+          "liveManagedBytesDelta": 197680,
+          "allocatedBytes": 1380912
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "ImTools",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 233952,
+      "minLiveManagedBytesDelta": 233952,
+      "maxLiveManagedBytesDelta": 233952,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 233952,
+          "allocatedBytes": 1381424
+        },
+        {
+          "liveManagedBytesDelta": 233952,
+          "allocatedBytes": 1381424
+        },
+        {
+          "liveManagedBytesDelta": 233952,
+          "allocatedBytes": 1381424
+        },
+        {
+          "liveManagedBytesDelta": 233952,
+          "allocatedBytes": 1381424
+        },
+        {
+          "liveManagedBytesDelta": 233952,
+          "allocatedBytes": 1381424
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "Trees",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 128568,
+      "minLiveManagedBytesDelta": 128568,
+      "maxLiveManagedBytesDelta": 128568,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 128568,
+          "allocatedBytes": 514384
+        },
+        {
+          "liveManagedBytesDelta": 128568,
+          "allocatedBytes": 514384
+        },
+        {
+          "liveManagedBytesDelta": 128568,
+          "allocatedBytes": 514384
+        },
+        {
+          "liveManagedBytesDelta": 128568,
+          "allocatedBytes": 514384
+        },
+        {
+          "liveManagedBytesDelta": 128568,
+          "allocatedBytes": 514384
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "competitive dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "implementation": "Trees",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 190608,
+      "minLiveManagedBytesDelta": 190608,
+      "maxLiveManagedBytesDelta": 190608,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 190608,
+          "allocatedBytes": 514896
+        },
+        {
+          "liveManagedBytesDelta": 190608,
+          "allocatedBytes": 514896
+        },
+        {
+          "liveManagedBytesDelta": 190608,
+          "allocatedBytes": 514896
+        },
+        {
+          "liveManagedBytesDelta": 190608,
+          "allocatedBytes": 514896
+        },
+        {
+          "liveManagedBytesDelta": 190608,
+          "allocatedBytes": 514896
+        }
+      ],
+      "limits": "Includes collection storage and root arrays, excludes prebuilt input, native/JIT memory and fragmentation. Not peak memory. Keep raw noisy or negative deltas. Allocations include discarded intermediate snapshots."
+    }
+  ],
+  "ordered": [
+    {
+      "schemaVersion": 1,
+      "experiment": "retained dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "storage": "Ordered",
+      "implementation": "Standard",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 97376,
+      "minLiveManagedBytesDelta": 97376,
+      "maxLiveManagedBytesDelta": 97376,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 97376,
+          "allocatedBytes": 6330464
+        },
+        {
+          "liveManagedBytesDelta": 97376,
+          "allocatedBytes": 6330464
+        },
+        {
+          "liveManagedBytesDelta": 97376,
+          "allocatedBytes": 6330464
+        },
+        {
+          "liveManagedBytesDelta": 97376,
+          "allocatedBytes": 6330464
+        },
+        {
+          "liveManagedBytesDelta": 97376,
+          "allocatedBytes": 6330464
+        }
+      ],
+      "limits": "Estimates include collection storage and root arrays. They exclude prebuilt int input, native/JIT memory and fragmentation; are not peak memory; and can be noisy or negative. Allocation counts include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "retained dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "storage": "Ordered",
+      "implementation": "Standard",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 6324760,
+      "minLiveManagedBytesDelta": 6324760,
+      "maxLiveManagedBytesDelta": 6324760,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 6324760,
+          "allocatedBytes": 6330976
+        },
+        {
+          "liveManagedBytesDelta": 6324760,
+          "allocatedBytes": 6330976
+        },
+        {
+          "liveManagedBytesDelta": 6324760,
+          "allocatedBytes": 6330976
+        },
+        {
+          "liveManagedBytesDelta": 6324760,
+          "allocatedBytes": 6330976
+        },
+        {
+          "liveManagedBytesDelta": 6324760,
+          "allocatedBytes": 6330976
+        }
+      ],
+      "limits": "Estimates include collection storage and root arrays. They exclude prebuilt int input, native/JIT memory and fragmentation; are not peak memory; and can be noisy or negative. Allocation counts include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "retained dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "storage": "Ordered",
+      "implementation": "Value",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 130296,
+      "minLiveManagedBytesDelta": 130296,
+      "maxLiveManagedBytesDelta": 130296,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 130296,
+          "allocatedBytes": 8467224
+        },
+        {
+          "liveManagedBytesDelta": 130296,
+          "allocatedBytes": 8467224
+        },
+        {
+          "liveManagedBytesDelta": 130296,
+          "allocatedBytes": 8467224
+        },
+        {
+          "liveManagedBytesDelta": 130296,
+          "allocatedBytes": 8467224
+        },
+        {
+          "liveManagedBytesDelta": 130296,
+          "allocatedBytes": 8467224
+        }
+      ],
+      "limits": "Estimates include collection storage and root arrays. They exclude prebuilt int input, native/JIT memory and fragmentation; are not peak memory; and can be noisy or negative. Allocation counts include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "retained dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "storage": "Ordered",
+      "implementation": "Value",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 8463024,
+      "minLiveManagedBytesDelta": 8463024,
+      "maxLiveManagedBytesDelta": 8463024,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 8463024,
+          "allocatedBytes": 8467736
+        },
+        {
+          "liveManagedBytesDelta": 8463024,
+          "allocatedBytes": 8467736
+        },
+        {
+          "liveManagedBytesDelta": 8463024,
+          "allocatedBytes": 8467736
+        },
+        {
+          "liveManagedBytesDelta": 8463024,
+          "allocatedBytes": 8467736
+        },
+        {
+          "liveManagedBytesDelta": 8463024,
+          "allocatedBytes": 8467736
+        }
+      ],
+      "limits": "Estimates include collection storage and root arrays. They exclude prebuilt int input, native/JIT memory and fragmentation; are not peak memory; and can be noisy or negative. Allocation counts include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "retained dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "storage": "SortedArray",
+      "implementation": "Value",
+      "keep": "latest",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 32960,
+      "minLiveManagedBytesDelta": 32960,
+      "maxLiveManagedBytesDelta": 32960,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 32960,
+          "allocatedBytes": 7436184
+        },
+        {
+          "liveManagedBytesDelta": 32960,
+          "allocatedBytes": 7436184
+        },
+        {
+          "liveManagedBytesDelta": 32960,
+          "allocatedBytes": 7436184
+        },
+        {
+          "liveManagedBytesDelta": 32960,
+          "allocatedBytes": 7436184
+        },
+        {
+          "liveManagedBytesDelta": 32960,
+          "allocatedBytes": 7436184
+        }
+      ],
+      "limits": "Estimates include collection storage and root arrays. They exclude prebuilt int input, native/JIT memory and fragmentation; are not peak memory; and can be noisy or negative. Allocation counts include discarded intermediate snapshots."
+    },
+    {
+      "schemaVersion": 1,
+      "experiment": "retained dictionary snapshots; managed heap estimate after forced GC",
+      "runtime": ".NET 10.0.16",
+      "architecture": "X64",
+      "os": "Ubuntu 26.04.1 LTS",
+      "processorCount": 4,
+      "serverGC": false,
+      "seed": 42,
+      "storage": "SortedArray",
+      "implementation": "Value",
+      "keep": "all",
+      "n": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 2140864,
+      "minLiveManagedBytesDelta": 2140864,
+      "maxLiveManagedBytesDelta": 2140864,
+      "samples": [
+        {
+          "liveManagedBytesDelta": 2140864,
+          "allocatedBytes": 7436696
+        },
+        {
+          "liveManagedBytesDelta": 2140864,
+          "allocatedBytes": 7436696
+        },
+        {
+          "liveManagedBytesDelta": 2140864,
+          "allocatedBytes": 7436696
+        },
+        {
+          "liveManagedBytesDelta": 2140864,
+          "allocatedBytes": 7436696
+        },
+        {
+          "liveManagedBytesDelta": 2140864,
+          "allocatedBytes": 7436696
+        }
+      ],
+      "limits": "Estimates include collection storage and root arrays. They exclude prebuilt int input, native/JIT memory and fragmentation; are not peak memory; and can be noisy or negative. Allocation counts include discarded intermediate snapshots."
+    }
+  ],
+  "analysis": [
+    {
+      "runtime": ".NET 10.0.16",
+      "storage": "persistent",
+      "keep": "latest",
+      "size": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 262280,
+      "samples": [
+        260456,
+        262280,
+        262280,
+        262280,
+        262280
+      ],
+      "allocated": [
+        297680,
+        297680,
+        297680,
+        297680,
+        297680
+      ],
+      "limits": "Prebuilt keys and peak records excluded. Live managed heap delta after forced GC is not peak memory."
+    },
+    {
+      "runtime": ".NET 10.0.16",
+      "storage": "persistent",
+      "keep": "all",
+      "size": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 295760,
+      "samples": [
+        295760,
+        295760,
+        295760,
+        295760,
+        295760
+      ],
+      "allocated": [
+        296720,
+        296720,
+        296720,
+        296720,
+        296720
+      ],
+      "limits": "Prebuilt keys and peak records excluded. Live managed heap delta after forced GC is not peak memory."
+    },
+    {
+      "runtime": ".NET 10.0.16",
+      "storage": "hash",
+      "keep": "latest",
+      "size": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 1,
+      "medianLiveManagedBytesDelta": 136320,
+      "samples": [
+        136320,
+        136320,
+        136320,
+        136320,
+        136320
+      ],
+      "allocated": [
+        8858784,
+        8858784,
+        8858784,
+        8858784,
+        8858784
+      ],
+      "limits": "Prebuilt keys and peak records excluded. Live managed heap delta after forced GC is not peak memory."
+    },
+    {
+      "runtime": ".NET 10.0.16",
+      "storage": "hash",
+      "keep": "all",
+      "size": 4096,
+      "updates": 64,
+      "rounds": 5,
+      "snapshotsRetained": 65,
+      "medianLiveManagedBytesDelta": 8858352,
+      "samples": [
+        8858376,
+        8858352,
+        8858352,
+        8858352,
+        8858352
+      ],
+      "allocated": [
+        8859296,
+        8859296,
+        8859296,
+        8859296,
+        8859296
+      ],
+      "limits": "Prebuilt keys and peak records excluded. Live managed heap delta after forced GC is not peak memory."
+    }
+  ]
+}
