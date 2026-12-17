@@ -14,6 +14,7 @@ These guides cover `0.4.0-alpha.1`. For the published package, use the [v0.3.0 g
 
 | I want to… | Start here |
 |---|---|
+| Evaluate StructuralView | [Explore a schema](concepts.md) · [Fit, costs and rollout](adoption.md) |
 | Compare two orders | [First comparison](package-usage.md) · [Code and results](overview.md) |
 | Follow a line that moves | [Key or position?](keys.md) · [Arrays](sequences.md) |
 | Choose which changes to show | [Select fields](selection.md) · [Filter a list](filters.md) · [Hide a field](display.md) |

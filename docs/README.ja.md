@@ -14,6 +14,7 @@
 
 | 目的 | 最初に読むページ |
 |---|---|
+| 採用を検討する | [スキーマを図で試す](concepts.ja.md) ・ [適用条件・負荷・導入手順](adoption.ja.md) |
 | 注文を比較する | [最初の比較](package-usage.ja.md) ・ [コードと結果](overview.ja.md) |
 | 移動した明細を追う | [キーと位置の違い](keys.ja.md) ・ [配列](sequences.ja.md) |
 | 変更を絞り込む | [項目の選択](selection.ja.md) ・ [一覧の条件](filters.ja.md) ・ [表示だけ隠す](display.ja.md) |

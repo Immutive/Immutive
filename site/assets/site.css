@@ -57,6 +57,15 @@ img { display: block; max-width: 100%; height: auto }
 .bar .brand { color: var(--ink); font-size: 21px; letter-spacing: -.045em; font-weight: 735; gap: 10px }
 .bar nav { gap: 30px; margin-left: 24px; height: 100% }
 .bar nav a { position: relative; height: 100% }
+.learn { position: relative; margin-top: 0 }
+.learn summary { display: flex; align-items: center; gap: 10px; min-height: 44px; list-style: none; font: inherit; color: inherit }
+.learn summary::-webkit-details-marker { display: none }
+.learn summary::after { content: ""; height: 6px; width: 6px; border: solid; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg) }
+.learn[open] summary::after { transform: translateY(2px) rotate(225deg) }
+.learn summary:hover, .learn[open] summary { color: var(--link) }
+.learn > div { position: absolute; top: 100%; right: -12px; min-width: 196px; background: white; padding: 6px; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 30px #1229441a }
+.learn a { padding: 0 14px; border-radius: 6px }
+.learn a:hover { background: var(--pale) }
 .bar nav [aria-current], .bar a:hover { color: var(--link) }
 .bar nav [aria-current]::after { content: ""; position: absolute; height: 3px; border-radius: 2px; background: var(--accent); inset: auto 0 -1px }
 .search { gap: 9px; margin-left: auto; height: 38px; padding: 0 9px 0 12px; width: min(215px, 17vw); border: 1px solid var(--line); border-radius: 9px; font-size: 13px; color: var(--muted); background: var(--pale); font-weight: 440 }
@@ -89,10 +98,7 @@ dialog input:focus-visible { outline-offset: 0; border-radius: 6px }
   mask-image: radial-gradient(ellipse 48% 84% at 78% 48%,#0008, transparent);
 }
 .hero .wrap { position: relative; display: grid; grid-template-columns: 1.08fr 1fr; align-items: center; gap: 12px; padding-block: clamp(42px, 4.45vw, 68px) }
-.release { display: inline-flex; align-items: center; gap: 9px; padding: 5px 10px; line-height: 1.45; font-weight: 570; color: #064fbf; background: #f0f6ff; border: 1px solid #cfdef9; border-radius: 24px; font-size: 12.5px }
-.release i { width: 7px; height: 7px; border-radius: 100%; background: #0062fd }
-.release span { height: 13px; width: 1px; background: #b6cdf3 }
-.release .icon { width: 15px; height: 15px; margin-left: -3px }
+.pitch small { display: block; margin-top: 10px; font-size: 13px; color: var(--muted) }
 .pitch h1 { margin: 22px 0 21px; font-size: clamp(43px, 5.48vw, 76px); line-height: 1.065; letter-spacing: -.057em; font-weight: 720 }
 .pitch p { font-size: clamp(17px, 1.45vw, 20px); line-height: 1.6; color: #455970; max-width: 522px; text-wrap: balance; letter-spacing: -.012em }
 :lang(ja) .pitch p { line-height: 1.8; font-size: clamp(16px, 1.35vw, 18px); line-break: strict }
@@ -101,7 +107,11 @@ dialog input:focus-visible { outline-offset: 0; border-radius: 6px }
 .btn:hover { box-shadow: 0 3px 12px #151a2516; border-color: #86a9ee }
 .btn.primary { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 3px 6px #004ecd20 }
 .btn.primary:hover { background: #004ecb }
-.hero-art { width: 100%; height: auto }
+.pitch:lang(ja) h1 { font-size: clamp(36px,4.15vw,58px); line-height: 1.32; letter-spacing: -.045em }
+.showcase h2 span { color: var(--link) }
+.reason { max-width: 860px; margin-block: 14px; text-wrap: pretty }
+.reason a { display: inline-flex; align-items: center; gap: 5px; font-weight: 570 }
+.showcase .section-title { margin: 32px 0 15px }
 .showcase { padding-top: 50px }
 .section-title { justify-content: space-between; gap: 12px; margin-bottom: 24px }
 .section-title a, .caption a, .source { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 580 }
@@ -126,13 +136,17 @@ dialog input:focus-visible { outline-offset: 0; border-radius: 6px }
 .caption { color: var(--muted); margin-top: 19px; font-size: 13.5px }
 .caption a { margin-left: 6px; font-size: inherit }
 .further { padding-block: 65px 82px }
-.further > div { margin-top: 25px; display: grid; grid-template-columns: repeat(3,1fr); gap: 42px }
-.further a { border-top: 1px solid var(--line); padding: 25px 0 0 }
-.further a > .icon { width: 26px; height: 26px }
-.further h3 { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 19px }
-.further h3 .icon { color: var(--link) }
-.further a:hover h3 { color: var(--accent) }
-.further p { font-size: 15px; color: var(--muted) }
+.paths { display: grid; grid-template-columns: repeat(3,1fr); gap: 36px }
+.paths > div { border-top: 1px solid var(--line); padding-top: 22px }
+.paths > div > .icon { width: 26px; height: 26px; color: var(--link) }
+.paths h3 { margin: 12px 0; font-size: 19px }
+.paths p { font-size: 15px; color: var(--muted); margin-bottom: 12px }
+.paths a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 580; margin-right: 18px; font-size: 14px }
+.paths a:last-child { text-decoration: underline; text-underline-offset: 4px }
+.start { padding-block: 44px; background: var(--pale); border-top: 1px solid var(--line) }
+.start .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center }
+.start p { margin-top: 12px; max-width: 600px }
+.start .actions { margin: 0 }
 
 /* Typography and code */
 table { border-collapse: collapse; width: 100%; text-align: left }
@@ -272,7 +286,7 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
 
 @media (max-width: 1160px) {
   .bar, .bar nav { gap: 19px }
-  .bar nav { margin-left: 14px }
+  .bar nav { margin-left: 0 }
   .guide { grid-template-columns: 205px minmax(0,1fr) }
   .toc { display: none }
   .editor pre { padding-inline: 18px; font-size: 13px }
@@ -287,11 +301,11 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .search span { display: none }
   .search { padding: 8px; background: none; border: 0 }
   .bar { gap: 12px }
-  .bar nav { margin-left: 5px; font-size: 13px }
+  .bar nav { gap: 13px; font-size: 13px }
   .github { padding-left: 12px }
   .demo { grid-template-columns: minmax(0,1fr) }
   .preview { min-height: 275px }
-  .hero .wrap { grid-template-columns: 1.18fr 1fr }
+  .hero .wrap { grid-template-columns: 1fr 1fr }
   .actions { gap: 9px }
   .actions .btn { font-size: 14px; padding-inline: 14px }
   .studio { grid-template-columns: repeat(2, minmax(0,1fr)) }
@@ -304,10 +318,13 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
 @media (max-width: 820px) {
   :root { --pad: 21px }
   .bar .menu,.guide-toggle { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px }
-  .bar .menu { width: 32px }
+  .bar .menu { width: 32px; flex-shrink: 0 }
   .bar .menu .icon { width: 24px; height: 24px }
   .bar nav { display: none; position: absolute; top: 100%; right: 0; left: 0; height: auto; background: white; margin: 0; padding: 8px var(--pad) 16px; box-shadow: 0 12px 18px #151a2512 }
   .bar nav.open, .side.open { display: block }
+  .bar nav.open { max-height: calc(100dvh - var(--bar)); overflow: auto }
+  .learn > div { position: static; box-shadow: none; border: 0; padding: 0 }
+  .learn summary { font-size: 16px }
   .bar nav a { height: 48px; font-size: 16px }
   .bar nav [aria-current]::after { height: 1px }
   .guide, .studio { display: block }
@@ -318,12 +335,11 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .outputs { margin-top: 20px }
   .hero .wrap { grid-template-columns: 1fr; gap: 30px; padding-block: 48px 16px }
   .hero::before { mask-image: radial-gradient(ellipse 65% 46% at 53% 78%,#0008,transparent) }
-  .hero-art { max-width: 470px; margin: 0 auto }
   .pitch { max-width: 550px; margin: auto; text-align: center }
   .pitch h1 { font-size: clamp(38px, 10vw, 62px); margin-block: 18px }
   .pitch p { font-size: 17px; margin: auto }
   .actions { justify-content: center; margin-top: 23px }
-  .further > div { grid-template-columns: 1fr; gap: 24px }
+  .paths { grid-template-columns: 1fr; gap: 24px }
   .intro { flex-wrap: wrap }
   .section-title { align-items: start; flex-direction: column }
   .options > label { flex: initial }
@@ -337,8 +353,8 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .brand img { width: 27px; height: 27px }
   .bar .lang { font-size: 13px }
   .bar .lang .icon,.bar .github { display: none }
-  .bar .menu { margin-right: -5px }
-  .hero .wrap { padding-block: 35px 10px }
+  .hero .wrap { padding-block: 22px 26px; gap: 22px }
+  .pitch:lang(ja) h1 { font-size: 9vw; margin-block: 10px }
   .pitch h1 { font-size: 11.1vw }
   .pitch p, :lang(ja) .pitch p { font-size: 15px }
   .actions .btn { padding-inline: 11px; height: 44px; font-size: 13px; gap: 7px }
@@ -359,8 +375,7 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .preview :is(th,td), .result :is(th,td) { padding: 10px 4px }
   .chip { padding: 2px 5px; font-size: 11px; white-space: nowrap }
   .further { padding-block: 38px }
-  .further > div { gap: 18px }
-  .further a { padding-top: 18px }
+  .paths { gap: 18px }
   article { font-size: 15.5px }
   article h2 { font-size: 23px }
   article h3 { font-size: 19px }

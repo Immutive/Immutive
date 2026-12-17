@@ -3,9 +3,11 @@
 SECTIONS = [
     ("Start here", "はじめに", [
         ("", "Guide index", "ガイド一覧"),
+        ("concepts", "Visual guide to schemas", "スキーマを図で試す"),
+        ("adoption", "Is it a fit?", "導入を検討する"),
         ("overview", "Overview & installation", "概要とインストール"),
         ("package-usage", "Your first comparison", "最初の比較"),
-        ("design", "Concepts", "設計の考え方"),
+        ("design", "Design principles", "設計の考え方"),
         ("separate-projects", "Separate projects", "モデルとアプリを分ける"),
     ]),
     ("Define a schema", "スキーマを定義する", [

@@ -4,7 +4,9 @@
 
 [日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Guides](https://immutive.github.io/StructuralView/docs/) · [Playground](https://immutive.github.io/StructuralView/playground/)
 
-StructuralView lets you select, read and compare fields in immutable, acyclic .NET objects. Track order lines by ID and use the same comparison for trees, tables and reports.
+After a reorder, the screen shows one price and the report shows another. [Which line did they follow?](https://immutive.github.io/StructuralView/playground/?case=48&value=50)
+
+StructuralView lets you define matching rules once in C#. Compare fields in immutable, acyclic .NET objects and reuse the result across views. [Explore the schema](https://immutive.github.io/StructuralView/docs/concepts/) · [Is it a fit?](https://immutive.github.io/StructuralView/docs/adoption/)
 
 <details>
 <summary>Watch the 12-second demo</summary>

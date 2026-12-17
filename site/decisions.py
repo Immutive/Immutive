@@ -24,6 +24,34 @@ def _lines(second, t):
 <div>{line(8, 20, second)}{line(7, 50, not second)}</div></div>"""
 
 
+def first_look(outputs, t):
+    """Show the mismatch first, using the same input, tracks and numbers as the keys guide."""
+    if outputs["48"][49] != "ByKey(7) · ID 7 → 7 · 100 → 50\nByIndex(0) · ID 7 → 8 · 100 → 20":
+        raise ValueError("The opening order must match Case48(50).")
+    labels, panels = [], []
+    for position, label, target, amount, result in (
+        (True, t("Compare first lines", "先頭どうしを比べる"), 8, 20, t("Different lines", "別の明細")),
+        (False, t("Follow line 7", "明細 7 を追う"), 7, 50, t("Same line", "同じ明細")),
+    ):
+        control = f"follow-{target}"
+        labels.append(f'<input type="radio" name="follow" id="{control}" aria-describedby="{control}-result"'
+                      f'{" checked" if position else ""}><label for="{control}">{label}</label>')
+        panels.append(f"""<div class="decision-result">{_lines(position, t)}
+<div id="{control}-result"><span>{result} · ID 7 → {target}</span>
+<strong><span class="sr-only">{t("Unit price", "単価")} </span>100 → {amount}</strong></div></div>""")
+    return f"""<fieldset class="decision first-look">
+<legend class="sr-only">{t("Which line should the report follow?", "帳票でどの明細を追いますか")}</legend>
+{"".join(labels)}<div class="alternatives" aria-live="polite">{"".join(panels)}</div>
+<details class="how"><summary>{t("What decides which line I get?", "どの明細を読むか、何で決まる？")}</summary>
+<div><div><b>{t("Schema", "スキーマ")}</b>
+<div class="mini-tree">{t("Order", "注文")}<div>{t("Lines · 0 or more", "明細 · 0 件以上")}
+<div>ID <em class="by-id">{t("key", "キー")}</em></div><div>{t("Unit price", "単価")}</div></div></div></div>
+<div><b>{t("Selection", "今回の選択")}</b>
+<p class="by-position">{t("Match by position. Read the first line.", "位置で照合し、先頭を読みます。")}<code>ByIndex(0)</code></p>
+<p class="by-id">{t("Match by ID. Read line 7.", "ID で照合し、明細 7 を読みます。")}<code>ByKey(7)</code></p></div></div>
+</details></fieldset>"""
+
+
 def _shipping(hide, t):
     included = t("Counted", "数える")
     status = included if hide else t("Excluded", "対象外")

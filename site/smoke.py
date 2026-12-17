@@ -59,7 +59,8 @@ def fits(page):
 def check_guides(page, base):
     page.goto(base)
     fits(page)
-    expect(page.locator("h1")).to_have_text("Define once.View anywhere.")
+    expect(page.locator("h1")).to_have_text("One order.Two prices?")
+    expect(page.locator("#example h2")).to_have_text("Define once. View anywhere.")
     expect(page.locator("#table [data-kind=Modified]")).to_have_count(2)
     expect(page.locator("#typed")).to_contain_text("ByKey(7)")
     page.locator('[aria-controls="plain"]').click()
@@ -98,6 +99,102 @@ def check_guides(page, base):
     page.wait_for_url(base + "ja/")
     fits(page)
     expect(page.locator("#table")).to_contain_text("送料")
+
+
+def check_first_visit(page, base):
+    at = page.locator
+    for prefix in ("", "ja/"):
+        home = base + prefix
+        page.goto(home)
+        for width in (1280, 821, 320):
+            page.set_viewport_size({"width": width, "height": 860})
+            fits(page)
+            expect(at(".first-look")).to_be_visible()
+            assert at(".bar,.first-look,.tracking").evaluate_all(
+                "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
+        result = at(".first-look .decision-result:visible")
+        expect(result).to_contain_text("ID 7 → 8")
+        expect(result).to_contain_text("100 → 20")
+        at(".how summary").press("Enter")
+        expect(at(".how code:visible")).to_have_text("ByIndex(0)")
+        expect(at(".mini-tree em")).to_be_hidden()
+        at("#follow-8").press("ArrowRight")
+        expect(at("#follow-7")).to_be_checked()
+        expect(at(".how code:visible")).to_have_text("ByKey(7)")
+        expect(at(".mini-tree em")).to_be_visible()
+        expect(result).to_contain_text("ID 7 → 7")
+        expect(result).to_contain_text("100 → 50")
+        expect(result.locator(".tracking .tracked")).to_have_count(2)
+        assert at(".pitch .primary").evaluate("a => a.href") == home + "playground/?case=48&value=50"
+        at(".pitch a[href='#uses']").click()
+        expect(at("#uses h2")).to_be_in_viewport()
+        assert at(".paths a[href*='?case=']").evaluate_all("els => els.map(e => e.search)") == [
+            "?case=49&value=50", "?case=15&value=2", "?case=24&value=7"]
+        at(".menu").click()
+        at(".learn summary").press("Enter")
+        page.keyboard.press("Escape")
+        expect(at(".learn summary")).to_be_focused()
+        at(".learn summary").press("Space")
+        at(".learn a[href$='/concepts/']").click()
+        page.wait_for_url(home + "docs/concepts/")
+        expect(at("#tour")).to_be_visible()
+        expect(at("#tour + .table-scroll")).to_be_hidden()
+        expect(at("#extra-line")).to_be_hidden()
+        price = "単価" if prefix else "Unit price"
+        subtotal = "小計" if prefix else "Subtotal"
+        shipping = "送料" if prefix else "Shipping"
+        output = at("#tour-report")
+        expect(output).to_contain_text(price)
+        expect(output).not_to_contain_text(shipping)
+        initial = output.inner_html()
+        definition = at(".definition").inner_text()
+        at("#add-line").press("Space")
+        expect(at("#extra-line")).to_be_visible()
+        assert at(".definition").inner_text() == definition and output.inner_html() == initial
+        for extended in (False, True):
+            if extended:
+                at("#extend").press("Space")
+                expect(at(".definition")).to_contain_text(subtotal)
+                expect(at(".inputs-view")).not_to_contain_text(subtotal)
+            for index, count, hidden in ((0, 1, 0), (1, 2, 0), (2, 2, 1)):
+                at("#fee-policy").select_option(str(index))
+                expected = (f"変更 {count} 件 · 非表示 {hidden} 件" if prefix else
+                            f"{count} change{'s' if count == 2 else ''} · {hidden} hidden")
+                expect(at("#tour-count")).to_have_text(expected)
+                for kind in ("flat", "tree", "markdown", "html", "json", "xml"):
+                    at("#tour-format").select_option(kind)
+                    text = output.inner_text()
+                    assert price in text and "100" in text and "50" in text, kind
+                    assert (shipping in text) == (index == 1), kind
+                    assert (subtotal in text) == extended, kind
+                    assert (("計算" if prefix else "Pricing") in text) == extended, kind
+                    if kind in ("flat", "tree"):
+                        # Numeric amounts and status labels must stay on one line at phone width.
+                        # 狭い画面で金額や状態の途中に改行が入らないことを確認する。
+                        assert output.locator("td:visible").evaluate_all("""cells => cells.every(cell => {
+                            const range = document.createRange();
+                            range.selectNodeContents(cell);
+                            return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size <= 1;
+                        })"""), (prefix, kind, index)
+                        fits(page)
+                    elif kind == "json":
+                        json.loads(output.locator("code").text_content())
+                    elif kind == "xml":
+                        ElementTree.fromstring(output.locator("code").text_content())
+        at("#tour-format").select_option("flat")
+        at("#extend").uncheck()
+        at("#fee-policy").select_option("0")
+        at("#add-line").uncheck()
+        assert output.inner_html() == initial
+        assert not page.evaluate("performance.getEntriesByType('resource').some(e => e.name.includes('/_framework/'))")
+        page.set_viewport_size({"width": 1280, "height": 860})
+        at(".learn summary").click()
+        at(".learn a[href$='/adoption/']").click()
+        page.wait_for_url(home + "docs/adoption/")
+        fits(page)
+        at("article a[href$='/package-usage/']").first.click()
+        expect(at("article a[href*='?case=48']")).to_have_count(1)
+    print("Checked the first visit, both matching rules and all six outputs in both languages.", flush=True)
 
 
 def check_search(page, base):
@@ -569,6 +666,7 @@ def verify(base, *, full=False):
         queries = check_examples(page, base, revision, full)
         check_search(page, base)
         check_decisions(page, base)
+        check_first_visit(page, base)
         if full:
             for home, examples in queries.items():
                 check_search_targets(page, home, examples, fits)

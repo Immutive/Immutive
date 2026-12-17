@@ -28,7 +28,8 @@ var sample = new
     typed = Snippet("typed"),
     plain = Snippet("plain"),
     en = Render(result, "en-US", " / "),
-    ja = Render(result, "ja-JP", "・")
+    ja = Render(result, "ja-JP", "・"),
+    tour = new { en = Concepts.Tour.Build("en-US"), ja = Concepts.Tour.Build("ja-JP") }
 };
 File.WriteAllBytes(output, JsonSerializer.SerializeToUtf8Bytes(sample));
 

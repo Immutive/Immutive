@@ -15,6 +15,7 @@ from decisions import illustrate
 from layout import Page
 from navigation import guides
 from search import search_index
+from tour import illustrate_concepts
 
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
@@ -73,11 +74,11 @@ def generate():
     for ja in (False, True):
         home = Page(ja, "", revision, version)
         playground = Page(ja, "playground/", revision, version)
-        write(PUBLIC / home.path / "index.html", home.home(sample))
+        outputs = matrix["ja-JP" if ja else "en-US"]
+        write(PUBLIC / home.path / "index.html", home.home(sample, outputs))
         write(PUBLIC / playground.path / "index.html", playground.app(shell))
         examples = entries(ROOT, revision, ja)
         write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))
-        outputs = matrix["ja-JP" if ja else "en-US"]
         tasks = workflows(ROOT, revision, ja, {k: v for k, v in outputs.items() if not k.isdigit()})
         pages = verify.published(examples, tasks, revision, outputs)
         signatures = verify.verify_api(members, hits, pages)
@@ -89,6 +90,8 @@ def generate():
             source = source_of[page.path]
             article = render(ROOT, source, routes, revision)
             illustrate(route, article, outputs, ja)
+            if route == "docs/concepts/":
+                illustrate_concepts(article, sample["tour"][page.lang], page.t)
             link_examples(article, route, page.local, ja, len(examples))
             if route == "docs/workflows/":
                 link_workflows(article, page.local, ja, tasks)

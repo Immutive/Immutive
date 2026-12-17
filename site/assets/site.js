@@ -3,6 +3,20 @@ const one = (selector, root = document) => root.querySelector(selector);
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 const t = (english, japanese) => document.documentElement.lang === "ja" ? japanese : english;
 
+const learn = one(".learn");
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && learn?.open) {
+        learn.open = false;
+        one("summary", learn).focus();
+        event.stopImmediatePropagation();
+    }
+});
+for (const name of ["click", "focusin"]) {
+    document.addEventListener(name, event => {
+        if (learn?.open && !learn.contains(event.target)) learn.open = false;
+    });
+}
+
 for (const trigger of all(".menu,.guide-toggle")) {
     const panel = document.getElementById(trigger.getAttribute("aria-controls"));
     const expand = open => {
@@ -21,9 +35,14 @@ for (const trigger of all(".menu,.guide-toggle")) {
         }
     });
     document.addEventListener("click", event => {
-        if (!trigger.contains(event.target) && !panel.contains(event.target)) expand(false);
+        if (!trigger.contains(event.target) && (!panel.contains(event.target) || event.target.closest("a"))) {
+            expand(false);
+        }
     });
 }
+learn?.addEventListener("click", event => {
+    if (event.target.closest("a")) learn.open = false;
+});
 
 for (const bar of all("[data-tabs]")) {
     const buttons = all("button", bar);
@@ -37,8 +56,8 @@ for (const bar of all("[data-tabs]")) {
     }
 }
 
-for (const block of all("article pre,.editor,.preview")) {
-    if (!one("code", block)) continue;
+function addCopyButton(block) {
+    if (!one("code", block)) return;
     const button = document.createElement("button");
     button.className = "copy";
     button.title = t("Copy code", "コードをコピー");
@@ -46,6 +65,7 @@ for (const block of all("article pre,.editor,.preview")) {
     button.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>';
     block.append(button);
 }
+for (const block of all("article pre,.editor,.preview")) addCopyButton(block);
 
 document.addEventListener("click", async event => {
     const button = event.target.closest(".copy");

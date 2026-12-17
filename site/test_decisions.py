@@ -2,7 +2,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from content import render, sources
-from decisions import illustrate, start_links
+from decisions import first_look, illustrate, start_links
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = {
@@ -17,6 +17,16 @@ def article(guide, ja=False):
 
 
 class DecisionTests(TestCase):
+    def test_first_visit_follows_the_actual_price_and_id_at_50(self):
+        for index in (0, 1):
+            figure = first_look(OUTPUTS, lambda *labels: labels[index])
+            self.assertEqual(figure.count('type="radio"'), 2)
+            self.assertIn('id="follow-8" aria-describedby="follow-8-result" checked', figure)
+            self.assertIn("ID 7 → 8", figure)
+            self.assertIn("ID 7 → 7", figure)
+        with self.assertRaisesRegex(ValueError, "Case48"):
+            first_look({"48": ["wrong"] * 50}, lambda en, ja: en)
+
     def test_both_markdown_tables_drive_the_same_examples_in_each_language(self):
         for ja in (False, True):
             for guide, case in (("keys", "48"), ("display", "49")):

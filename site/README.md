@@ -2,6 +2,12 @@
 
 [日本語](README.ja.md) · [Guides](../docs/README.md) · [Open Playground](https://immutive.github.io/StructuralView/playground/)
 
+## Help a new reader decide
+
+Open with a concrete discrepancy the reader can reproduce. Follow it with a shared rule, a working example, the costs and limits, a first comparison and a reversible trial. Keep search and API links available throughout. The home page uses [example 48](Scenarios/Case48.cs) at 50.
+
+The [schema diagram](../docs/concepts.md) switches between outputs produced by [the compiled example](OrderSample/Tour.cs). Add line 8, add a subtotal and try all three shipping choices. Changing the input size must leave the selected line and its report unchanged. Check the tree, table and four source formats in both languages. [The fit guide](../docs/adoption.md) links to evidence for a team review.
+
 ## Try an order
 
 Use the [OrderReview model](../tests/OrderExample/Order.cs) to compare two immutable orders. The editor replaces the selected snapshot when you leave a number field. All inputs stay in the browser.

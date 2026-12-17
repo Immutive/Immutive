@@ -3,7 +3,7 @@ from html import escape
 from itertools import groupby
 
 from content import PAGES, REPOSITORY, _highlight
-from decisions import start_links
+from decisions import first_look, start_links
 from icons import icon
 from navigation import guides
 
@@ -27,7 +27,11 @@ class Page:
 
     def head(self, title, description):
         guide = (f'<link rel="stylesheet" href="{self.root}assets/guide.css?v={self.revision}">'
-                 if self.route.startswith("docs/") else "")
+                 if not self.route or self.route.startswith("docs/") else "")
+        tour = ""
+        if self.route == "docs/concepts/":
+            tour = (f'<link rel="stylesheet" href="{self.root}assets/tour.css?v={self.revision}">'
+                    f'<script src="{self.root}assets/tour.js?v={self.revision}" defer></script>')
         return f"""<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} · StructuralView</title>
 <meta name="description" content="{escape(description)}">
@@ -39,18 +43,26 @@ class Page:
 <link rel="preload" href="{self.root}assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{self.root}assets/site.css?v={self.revision}">
 {guide}
-<script src="{self.root}assets/site.js?v={self.revision}" defer></script>"""
+<script src="{self.root}assets/site.js?v={self.revision}" defer></script>{tour}"""
 
     def nav(self):
         tr = self.t
         other = self.root + ("" if self.ja else "ja/") + self.route
-        items = [("", tr("Overview", "概要")), ("docs/", tr("Documentation", "ドキュメント")),
-                 ("playground/", "Playground")]
+        items = [("", tr("Home", "ホーム")), ("docs/", tr("Guides", "ガイド")),
+                 ("playground/", "Playground"), ("docs/public-types/", "API")]
+        learn = [("#uses", tr("Use cases", "用途から探す")),
+                 ("docs/concepts/", tr("Concepts", "スキーマを図で試す")),
+                 ("docs/package-usage/", tr("Getting started", "最初の比較")),
+                 ("docs/adoption/", tr("Adoption", "導入を検討する"))]
         links = ""
         for route, label in items:
             active = ' aria-current="page"' if route == self.route else (
-                ' aria-current="location"' if route and self.route.startswith(route) else "")
+                ' aria-current="location"' if route == "docs/" and self.route.startswith(route)
+                and self.route != "docs/public-types/" else "")
             links += f'<a href="{self.local}{route}"{active}>{label}</a>'
+        links += f'<details class="learn"><summary>{tr("Explore", "初めての方へ")}</summary><div>'
+        links += "".join(f'<a href="{self.local}{route}">{label}</a>' for route, label in learn)
+        links += "</div></details>"
         search = tr("Search docs", "ガイドを検索")
         return f"""<a class="skip" href="{self.local}{self.route}#main">{tr("Skip to content", "本文へ移動")}</a>
 <header class="top"><div class="wrap bar">
@@ -100,10 +112,10 @@ class Page:
             shell = shell.replace(marker, value)
         return shell
 
-    def home(self, sample):
+    def home(self, sample, outputs):
         tr = self.t
-        intro = tr("Select and compare fields in immutable .NET objects. Reuse the same C# schema for trees, tables and reports.",
-                   "不変な .NET オブジェクトから項目を選び、変更を比較。ひとつの C# スキーマで、ツリーも表もレポートも作れます。")
+        intro = tr("Track the same order line across edits. Reuse one comparison in your .NET screens and reports.",
+                   "並べ替えた明細を ID で追い、同じ比較結果を .NET アプリの画面と帳票で使う方法を試せます。")
         example = sample[self.lang]
         code = "".join(
             f'<pre id="{kind}"{hidden}><code>{_highlight(sample[kind], "csharp", "")}</code></pre>'
@@ -114,32 +126,43 @@ class Page:
         table = example["table"]
         for label, kind in ((tr("Modified", "変更"), "Modified"), (tr("Unchanged", "変更なし"), "Unchanged")):
             table = table.replace(f"<td>{label}</td>", f'<td data-kind="{kind}"><span class="chip">{label}</span></td>')
-        more = [
-            ("branch", "design", tr("Understand schemas", "スキーマの考え方"),
-             tr("Follow an order from an immutable snapshot to its display tree.", "注文の不変なスナップショットから表示ツリーまでをたどります。")),
-            ("play", "use-cases", tr("Run the examples", "利用例を試す"),
-             tr("Pick a task, change the input and see the C# behind the result.", "目的に合う例を選び、入力を変えながら結果と C# を確認できます。")),
-            ("layers", "rendering", tr("Render a report", "レポートを作成"),
-             tr("Use different layouts, languages and number formats.", "レイアウト、表示言語、数値の書式を個別に指定します。")),
+        uses = [
+            ("49", 50, "display", "layers", tr("Audit a hidden fee", "画面で隠した送料も記録する"),
+             tr("Show only the price. Check whether shipping still counts as a change.",
+                "画面に単価だけを表示して、送料の変更を数えるかどうかを選びます。")),
+            ("15", 2, "extensions", "branch", tr("Add a calculation", "明細に計算を追加する"),
+             tr("Calculate an amount for just one line without changing the stored model.",
+                "保存する型はそのままで、選んだ明細の金額だけを計算します。")),
+            ("24", 7, "selection-parts", "book", tr("Reopen a saved report", "前回選んだ項目を復元する"),
+             tr("Restore a choice of fields and identify which settings need attention after an upgrade.",
+                "保存した指定を復元し、更新後に見直す必要がある項目を特定します。")),
         ]
-        cards = "".join(f'<a href="{self.local}docs/{route}/">{icon(symbol)}<h3>{title} {icon("arrow")}</h3>'
-                        f'<p>{text}</p></a>' for symbol, route, title, text in more)
+        cards = "".join(f"""<div>{icon(symbol)}<h3>{title}</h3><p>{text}</p>
+<a href="{self.local}playground/?case={case}&amp;value={value}">{tr("Try it", "試す")} <span class="sr-only">{title}</span>{icon("arrow")}</a>
+<a href="{self.local}docs/{route}/">{tr("Guide", "解説")}<span class="sr-only"> {title}</span></a></div>"""
+                        for case, value, route, symbol, title, text in uses)
         body = f"""<main id="main">
 <section class="hero"><div class="wrap">
 <div class="pitch">
-<a class="release" href="{REPOSITORY}/releases/tag/v0.3.0"><i></i>v0.3.0<span></span>{tr("Latest release", "最新の配布版")} {icon("out")}</a>
-<h1>Define once.<br><span>View anywhere.</span></h1>
-<p>{intro}</p>
+<div class="eyebrow">StructuralView for .NET</div>
+<h1>{tr("One order.", "同じ明細なのに、")}<br><span>{tr("Two prices?", "単価が違う？")}</span></h1>
+<p>{tr("After you reorder the lines, the screen shows a unit price of 50 for line 7. The report says 20. Which line is it reading?",
+       "並べ替えたあと、明細 7 の単価は画面で 50 円、帳票で 20 円。どこで食い違ったのでしょうか。")}</p>
 <div class="actions">
-<a class="btn primary" href="{self.local}playground/">{icon("play")}{tr("Open Playground", "Playground を開く")}</a>
-<a class="btn" href="{self.local}docs/">{icon("book")}{tr("Read the docs", "ガイドを読む")}</a>
-</div></div>
-<img class="hero-art" src="{self.root}assets/layers.svg" width="580" height="448"
- alt="{tr('Select fields from a schema tree to create a table view.', 'ツリー構造のスキーマから項目を選び、表に表示する流れ')}">
+<a class="btn primary" href="{self.local}playground/?case=48&amp;value=50">{icon("play")}{tr("Try it in C#", "C# で試す")}</a>
+<a class="btn" href="#uses">{tr("Find my use case", "用途から探す")}{icon("arrow")}</a>
+</div><small>{tr("Runs in your browser. No SDK needed.", "ブラウザーで実行できます。SDK は不要です。")}</small></div>
+{first_look(outputs, tr)}
 </div></section>
 <section class="wrap showcase" id="example">
-<div class="section-title"><h2>{tr("One comparison, multiple views", "同じ比較結果を、さまざまな形式で")}</h2>
-<a href="{self.local}playground/">{tr("Edit in Playground", "Playground で編集")} {icon('arrow')}</a></div>
+<h2 lang="en">Define once. <span>View anywhere.</span></h2>
+<p class="reason">{tr("One lookup takes a line of C#. What happens when a screen, a report and an audit log each implement their own matching rules?",
+                      "一度だけ ID で探すなら C# の 1 行で済みます。画面、帳票、監査ログで別々に照合規則を書いたら、どこまで同じ意味を保てるでしょうか。")}</p>
+<p class="reason">{tr("StructuralView lets you define a tree of fields and matching rules in C#. Compare two immutable snapshots once, then switch views without changing which line you follow.",
+                      "StructuralView では項目のツリーと照合規則を C# で定義し、不変のスナップショットを二つ比較します。表示を変えても、同じ明細を追えます。")}
+<a href="{self.local}docs/concepts/">{tr("Explore the schema", "スキーマを図で試す")} {icon("arrow")}</a></p>
+<div class="section-title"><h3>{tr("Add shipping and subtotal", "送料と小計も比べてみる")}</h3>
+<a href="{self.local}playground/">{tr("Edit this order", "この注文を編集する")} {icon('arrow')}</a></div>
 <div class="demo">
 <div class="editor">
 <div class="tabbar" data-tabs>{button("typed","StructuralView",active=True)}{button("plain",tr("Standard C#", "標準 C#"))}</div>
@@ -156,9 +179,20 @@ class Page:
                       "どちらの例も同じ 3 項目を比較します。変更前後に明細 ID 7 が 1 件ずつある例です。")}
 <a href="{self.source}site/OrderSample/Program.cs">{tr("Full example", "実行例の全体")} {icon('out')}</a></p>
 </section>
-<section class="wrap further"><h2>{tr("Explore the guides", "ガイドを読む")}</h2><div>{cards}</div></section>
+<section class="wrap further" id="uses"><div class="section-title">
+<h2>{tr("What are you building?", "どんな場面で使いたいですか？")}</h2>
+<a href="{self.local}docs/use-cases/">{tr("Browse all examples", "すべての利用例")} {icon('arrow')}</a></div>
+<div class="paths">{cards}</div></section>
+<section class="start"><div class="wrap"><div>
+<h2>{tr("Try one report first", "まずは帳票を一つだけ")}</h2>
+<p>{tr("Start with two immutable, acyclic snapshots. Compare the result with your current report before switching.",
+       "不変かつ非循環のデータを変更前後で用意し、今の帳票と見比べてから切り替えられます。")}</p></div>
+<div class="actions">
+<a class="btn" href="{self.local}docs/adoption/">{tr("Is it a fit?", "導入を検討する")}</a>
+<a class="btn primary" href="{self.local}docs/package-usage/">{tr("Get started", "最初の比較へ")}{icon("arrow")}</a>
+</div></div></section>
 </main>"""
-        return self.shell("Define once. View anywhere.", intro, body)
+        return self.shell(tr("Compare .NET objects by key", "ID で追う .NET オブジェクトの比較"), intro, body)
 
     def guide(self, source, data):
         tr = self.t
