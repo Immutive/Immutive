@@ -54,6 +54,7 @@ internal static class TypeRules
 
         CheckAttributes();
         CheckElements();
+        CheckPlacedRules();
         Throws<ArgumentException>(() => StructureSchema.From<Quote>("path", r =>
             r.For<Quote>().Member(x => x.Purchase.Amount).Ignore()));
         Throws<InvalidOperationException>(() => StructureSchema.From<Quote>("conflict", r =>
@@ -145,6 +146,65 @@ internal static class TypeRules
             r.For<Book>().Member(x => x.Current).AsScalar().Elements<Rate>().Positional()));
         Throws<InvalidOperationException>(() => StructureSchema.From<Book>("mismatch", r =>
             r.For<Book>().Member(x => x.Current).Elements<object>().Positional()));
+    }
+
+    private sealed record Box(string[] Labels);
+    private sealed record Host(Box Box);
+    private sealed record Source(int Value);
+
+    private static void CheckPlacedRules()
+    {
+        static void Configure(StructureRules rules) =>
+            rules.For<Box>().Member(x => x.Labels).Elements<string>().Equality(StringComparer.OrdinalIgnoreCase, "fold");
+        var box = StructureSchema.From<Box>("box", Configure);
+        var strict = StructureSchema.From<Box>("strict", rules =>
+            rules.For<Box>().Member(x => x.Labels).Elements<string>().Equality(StringComparer.Ordinal, "exact"));
+        var wrapped = StructureSchema.Define<Host>("wrapped", b => b.Group("Box", x => x.Box, box));
+        var host = StructureSchema.Define<Host>("host", b =>
+        {
+            b.Group("Box", x => x.Box, box);
+            b.Group("Other", x => x.Box, strict);
+            b.Group("Nested", x => new Host(x.Box), wrapped);
+        });
+        var source = StructureSchema.Define<Source>("source", b => b.Scalar("Value", x => x.Value));
+        var extended = source.Extend(box, _ => new Box(["a"]), out _);
+        var nested = source.Extend(StructureSchema.From<Host>("nested", Configure), _ => new Host(new(["a"])), out _)
+            .MapSource<Source>(x => x);
+        var scopes = StructureSchema.Define<Source>("scopes", b =>
+        {
+            b.Group("Current", x => new Source(x.Value), source);
+            b.Repeat("Entries", x => new[] { new Source(x.Value) }, source);
+        });
+        var group = scopes.Extend(scopes.GetGroup<Source>("Current"), box, _ => new Box(["a"]), out _);
+        var entries = scopes.Extend(scopes.GetRepeat<Source>("Entries"), box, _ => new Box(["a"]), out _);
+        // Reuse a group at several depths. A mounted view must keep its own unique catalog ID.
+        // グループは深さの違う場所にも配置でき、追加した計算モデルの ID は定義内で一意です。
+        Throws<ArgumentException>(() => group.Extend(box, _ => new Box(["a"]), out _));
+        Throws<NotSupportedException>(() => scopes.Extend(extended, x => x, out _));
+        var placed = host.GetDescendants().Single(f => f.Id == "auto:m:Box/m:Labels/e");
+        var exact = host.GetRepeat<string>("Other", "Labels").Element;
+        if (placed.Contract?.ComparisonId != "fold" || exact.GetField<string>().Info.Contract?.ComparisonId != "exact" ||
+            !exact.Compare("a", "A").HasChanges ||
+            host.Compare(new(new(["a"])), new(new(["A"]))).Changes.Single().Path[0].MemberId != "Other")
+            throw new InvalidOperationException("同じ型を配置した別のグループに比較規則が波及しました。");
+
+        foreach (var element in new[]
+        {
+            box.GetRepeat<string>("Labels").Element,
+            host.GetRepeat<string>("Box", "Labels").Element,
+            host.GetRepeat<string>("Nested", "Box", "Labels").Element,
+            extended.GetRepeat<string>("Labels").Element,
+            nested.GetGroup<Box>("Box").Definition.GetRepeat<string>("Labels").Element,
+            nested.GetRepeat<string>("Box", "Labels").Element,
+            group.GetRepeat<string>("Current", "Labels").Element,
+            entries.GetRepeat<Source>("Entries").Element.GetRepeat<string>("Labels").Element
+        })
+        {
+            var field = element.GetField<string>();
+            if (field.Info.Contract != placed.Contract || element.Compare("a", "A").HasChanges ||
+                !element.Compare("a", "b").HasChanges)
+                throw new InvalidOperationException($"{element.Id} の要素で比較規則が変わりました。");
+        }
     }
 
     private static void Throws<TException>(Action action) where TException : Exception

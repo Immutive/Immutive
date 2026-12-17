@@ -90,7 +90,7 @@ public sealed partial class StructureSchema<T>
     {
         extra.RequireDistinctMembers(Catalog.GetChildren());
         next.IncludeMembers(extra.Context);
-        next.ImportRules(DefinitionPath.Members([]), extra.Context);
+        next.ImportView(DefinitionPath.Members([]), extra);
         return FromCatalog(Catalog.AttachObject(null, extra.Catalog), next);
     }
 
@@ -112,11 +112,11 @@ public sealed partial class StructureSchema<T>
     {
         extra.RequireDistinctMembers(Catalog.GetChildren(scope.Element.Reference));
         var next = new DefinitionContext(context.Family, source: context);
-        next.ImportRules(repeat.Path.Element(), extra.Context);
+        next.ImportView(repeat.Path.Element(), extra);
         var existing = scope.Existing;
         var childContext = new DefinitionContext(existing.Context.Family, source: existing.Context);
         childContext.IncludeMembers(extra.Context);
-        childContext.ImportRules(DefinitionPath.Members([]), extra.Context);
+        childContext.ImportView(DefinitionPath.Members([]), extra);
         var child = StructureSchema<TElement>.FromCatalog(existing.Catalog.AttachObject(null, extra.Catalog), childContext);
         next.SetChildSchema(repeat.Path, child);
         return FromCatalog(Catalog.AttachElements(scope.Repeat, scope.Element, extra.Catalog), next);

@@ -98,11 +98,27 @@ internal sealed partial class DefinitionContext
     {
         if (source is null) return;
         ReflectionRules = source.ReflectionRules;
+        if (source.reflectedViews is not null) reflectedViews = new(source.reflectedViews);
         fixedIds = source.fixedIds;
         removedFieldIds = source.removedFieldIds;
         foreach (var pair in source.fieldRules) fieldRules.Add(pair.Key, pair.Value);
         if (source.additions is { } rules) additions = new(rules, ReferenceEqualityComparer.Instance);
     }
+
+    // Each mounted view has a unique catalog ID. Keep its reflected properties scoped to
+    // the view's declared type even when its mapper uses a different input type.
+    private Dictionary<E.CatalogId, (DefinitionContext Source, int Start)>? reflectedViews;
+
+    internal void ImportView<T>(DefinitionPath prefix, StructureSchema<T> view)
+    {
+        if (view.Context.IsReflected)
+            (reflectedViews ??= []).Add(view.Catalog.Id, (view.Context, prefix.Steps.Length));
+        ImportRules(prefix, view.Context);
+    }
+
+    private (DefinitionContext Source, int Start) DeclarationOwner(DefinitionPath path)
+        => reflectedViews is not null && path.Steps.Length != 0 &&
+            reflectedViews.TryGetValue(Find(path).Reference.CatalogId, out var placement) ? placement : (this, 0);
 
     internal void ImportRules(string id, DefinitionContext child, bool repeated)
     {

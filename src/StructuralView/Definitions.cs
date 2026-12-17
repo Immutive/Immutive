@@ -184,8 +184,8 @@ public sealed partial class StructureSchema<T>
         var declared = context.DeclaredType(path);
         if ((Nullable.GetUnderlyingType(declared) ?? declared) != typeof(TGroup))
             throw new ArgumentException($"Expected a group of declared type {typeof(TGroup)}.", nameof(memberIds));
-        var child = context.ChildSchema(path, () =>
-            StructureSchema<TGroup>.FromReflection(Id + ":group", context.RulesForChild(path, E.FieldKind.Group)));
+        var child = context.ChildSchema(path, (source, local) =>
+            StructureSchema<TGroup>.FromReflection(Id + ":group", source.RulesForChild(local, E.FieldKind.Group)));
         return new(new(context, path, [], child));
     }
 
@@ -198,8 +198,8 @@ public sealed partial class StructureSchema<T>
         var field = context.Find(path);
         if (field.Repetition?.ElementType != typeof(TElement))
             throw new ArgumentException($"Expected repeated elements of declared type {typeof(TElement)}.", nameof(memberIds));
-        var element = context.ChildSchema(path, () => StructureSchema<TElement>.FromReflection(Id + ":element",
-            context.RulesForChild(path, context.Find(path.Element()).Kind)));
+        var element = context.ChildSchema(path, (source, local) => StructureSchema<TElement>.FromReflection(Id + ":element",
+            source.RulesForChild(local, context.Find(path.Element()).Kind)));
         return new(context, path, [], element);
     }
 

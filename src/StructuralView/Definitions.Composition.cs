@@ -82,7 +82,7 @@ public sealed partial class StructureSchema<T>
         var existing = context.ChildSchema(group.Placement.Prefix, () => group.Definition);
         existing.Context.RequireAvailable(extraContext);
         next.ImportPlacementMembers(group.Placement.Prefix, extraContext);
-        next.ImportRules(group.Placement.Prefix, extraContext);
+        next.ImportView(group.Placement.Prefix, extra);
         return FromCatalog(Catalog.AttachObject(parent, extra.Catalog), next);
     }
 

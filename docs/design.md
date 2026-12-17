@@ -158,6 +158,8 @@ A selection can still resolve after a type or calculation has changed meaning. R
 
 Keep the rule that matches elements by key separate from the rule that compares their values. A scalar's effective `Equality` policy ID follows its comparer through type, member and element declarations. Adding meaning or units with `WithContract` preserves this ID unless explicitly replaced. Registering a comparer without an ID removes the previous ID to avoid attributing new behavior to an old rule. [Comparison checks](../tests/SelectionContracts/UpdateAudit.cs)
 
+When opening a [reflected child definition](../tests/TypedPricing/TypeRules.cs), resolve the rules relative to the declaring type. A containing group or a view may have a different input type. Reusing the host's rules could change the comparison when the app reads the same element separately.
+
 A [scalar declaration used recursively](../tests/ExtensionScopes/RecursiveContracts.cs) carries its contract alongside its getter and comparer. Overriding just the parent's `Name` with `WithComparer` leaves children and grandchildren with the originally declared comparer and comparison ID.
 
 When saving a definition, the library records distinct nodes along the paths to overridden placements. Other paths share the declaration. Two paths with the same sequence of IDs can still return to different rules at the next recursion. A definition comparison follows matching paths through both versions and compares the effective contracts for each pair of nodes reached. Descendants of the same pair only need to be checked once, so no recursion depth limit is needed here. See [checking rules in recursive definitions](restart.md#check-comparison-rules-in-recursive-definitions).

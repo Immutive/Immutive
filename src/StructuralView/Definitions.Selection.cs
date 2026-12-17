@@ -461,12 +461,16 @@ internal sealed partial class DefinitionContext
     private sealed record DefinitionMember(Type Type, object? StructureSchema, DefinitionContext? Context, bool Repeated, bool Self = false);
 
     internal StructureSchema<TChild> ChildSchema<TChild>(DefinitionPath path, Func<StructureSchema<TChild>> create)
+        => ChildSchema(path, (_, _) => create());
+
+    internal StructureSchema<TChild> ChildSchema<TChild>(DefinitionPath path,
+        Func<DefinitionContext, DefinitionPath, StructureSchema<TChild>> create)
     {
         if (placedChildren.TryGetValue(PathKey(path), out var placed))
             return placed as StructureSchema<TChild> ?? throw new ArgumentException("The declared child type does not match.");
-        var current = this;
+        var (current, start) = DeclarationOwner(path);
         DefinitionMember? registered = null;
-        for (int i = 0; i < path.Steps.Length; i++)
+        for (int i = start; i < path.Steps.Length; i++)
         {
             if (path.Steps[i] is not { } name ||
                 !(placedMembers.TryGetValue(PathKey(new(path.Steps[..(i + 1)])), out registered) ||
@@ -486,6 +490,7 @@ internal sealed partial class DefinitionContext
                     break;
                 }
                 if (!registered.Self) current = registered.Context;
+                start = i + 1;
             }
         }
         if (registered?.Self == true)
@@ -500,7 +505,8 @@ internal sealed partial class DefinitionContext
         {
             if (childSchemas.TryGetValue(reference, out var cached))
                 return cached as StructureSchema<TChild> ?? throw new ArgumentException("The declared child type does not match.");
-            var created = create();
+            // Cache the child by placement and resolve its rules relative to the declaring schema.
+            var created = create(current, start == 0 ? path : new(path.Steps[start..]));
             childSchemas.Add(reference, created);
             return created;
         }
@@ -509,9 +515,10 @@ internal sealed partial class DefinitionContext
     [RequiresUnreferencedCode("Reflection schemas require public member and attribute metadata.")]
     internal Type DeclaredType(DefinitionPath path)
     {
-        var type = sourceType ?? throw new InvalidOperationException("The definition is not complete.");
-        DefinitionContext? current = this;
-        for (int i = 0; i < path.Steps.Length; i++)
+        var (source, start) = DeclarationOwner(path);
+        var type = source.sourceType ?? throw new InvalidOperationException("The definition is not complete.");
+        DefinitionContext? current = source;
+        for (int i = start; i < path.Steps.Length; i++)
         {
             var step = path.Steps[i];
             if (step is null) throw new ArgumentException("Select an element before traversing its members.");

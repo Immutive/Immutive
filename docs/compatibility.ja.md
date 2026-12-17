@@ -26,6 +26,7 @@ v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に�
 - **列挙キーの保存**　形式 2 の JSON と[分割した列](selection-parts.ja.md)に個別の列挙キーを保存できます。従来の選択は引き続き読めます。v0.3.0 は新しい列挙キーを読めません。設定を共用する間は `All()` を保存し、アプリ側で該当するビットを確認してください。読み込む側をすべて更新するまで旧設定を残します。アセンブリ名、型名、基になる整数型、数値の意味を変更した場合は選択を見直してください。[配送の例](../tests/StructuralView.ViewKeys/FlagSelections.cs)
 - **breaking-change — キーの重複**　同じ項目と列挙キーの組を二重に指定すると、キーが欠けている場合も `Select` で拒否します。同じ値の別名も一つの指定にまとめてください。
 - **breaking-change — 比較 ID**　`Equality` に明示した規則 ID が有効な単一値の契約に残ります。`WithContract` で比較 ID を省略すると、その ID を保持します。従来の定義と初めて照合すると、比較結果が同じでも新たに差分が出ることがあります。基準の定義を更新する前に、ID と、`A` と `a` など既知の入力の比較結果を確認します。比較 ID を消す場合は比較器を ID なしで再登録します。[一括追加](../tests/ExtensionScopes/BulkViews.cs)では契約を全配置で共有するため、`ExtendShared` や `ExtendAll` の前に追加するスキーマで登録します。[更新時の検査](../tests/SelectionContracts/UpdateAudit.cs)
+- **子の定義を取り出す場合**　`Group` や `Extend` で配置した Reflection の一覧から要素定義を取り出しても、宣言元の比較規則が有効になります。従来の既定比較に依存していた場合は[要素の例](../tests/TypedPricing/TypeRules.cs)を確認し、意図した規則を指定してください。
 
 ## v0.2.0 から更新する
 
