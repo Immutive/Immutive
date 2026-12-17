@@ -1,6 +1,10 @@
 # パッケージだけで明細 7 の単価を比較する
 
+[English](package-usage.en.md) ・ [ガイド一覧](README.md)
+
 .NET SDK 10 または 11 と `Immutive.StructuralView.0.3.0-alpha.1.nupkg` を使います。パッケージにはライブラリと C# 14 用のソース生成器が入っています。リポジトリの取得は不要です。公開済みの版を使う場合は、[Releases](https://github.com/Immutive/StructuralView/releases) から取得した nupkg の README にある同じ版の手順を参照してください。
+
+パッケージが手元にない場合は、[リポジトリから開発版を作る](../README.md#プロジェクトに追加する)か、[公開版 v0.2.0 の手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を使います。以下は開発版を既に持っている場合の手順です。
 
 ## 新しいアプリに追加する
 
@@ -22,9 +26,13 @@ using Immutive.StructuralView;
 
 Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 var schema = Order.StructureSchema;
+// 明細の位置が変わるので、一意な ID で追跡する。
+// Follow a unique ID because the line can move.
 var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
 if (args.Length == 2)
 {
+    // 保存時の定義と照合してから、現在のスキーマで選択を復元する。
+    // Check the saved definition before restoring a selection on the current schema.
     var previous = StructureDefinitionSnapshot.FromJson(File.ReadAllText(args[0]));
     if (previous.Compare(schema.ExportStructure(type => type.Name)).Count != 0)
         throw new InvalidDataException("定義が変わりました。選択内容を確認してください。");
@@ -95,6 +103,16 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 ```
 
 この例では C# の名前が `UnitPrice` で、保存に使う項目 ID は `price` です。定義に差がないことを確認してから選択を復元すると、同じ Markdown と HTML が出ます。実際のアプリでは型に安定した識別子を使い、規則の変更も確認してください。[定義や計算式が変わった場合](restart.md) ・ [保存形式ごとの復元条件](upgrade-0.2.md)
+
+## 実行できないとき
+
+| 症状 | 確認すること |
+|---|---|
+| 復元時にパッケージが見つからない | `packages` の位置、nupkg の版、実行ディレクトリを確認します。`--source` はこの復元で使うパッケージの取得元を限定します。 |
+| `Order.StructureSchema` を参照できない | `dotnet --version` で SDK を確認し、モデル側のパッケージ参照と `[GenerateStructureSchema]` を確認します。モデルが別の名前空間にある場合は、その名前空間も読み込みます。[診断の対処](../src/StructuralView.Generator/README.md) |
+| 定義の変更または復元エラー | 元の JSON を残し、保存した ID や照合規則と現在の定義を比べます。[復元できない項目の特定](keys.md) |
+
+この例は日本語で出力します。英語の項目名と日本語の項目名を切り替える場合は、固定の `StructureDisplayName` を翻訳可能な定義に変えます。[言語ごとの表示名](display-defaults.md) ・ [英語の出力を試す](../skills/structuralview/SKILL.md)
 
 ## 検証記録
 

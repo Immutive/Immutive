@@ -6,6 +6,7 @@ namespace StockTree;
 internal sealed record Branch(Dictionary<string, Branch> Children, int Stock);
 
 // 期待する論理位置を、検証対象の探索 API を使わずに組み立てる。
+// Build the expected paths independently of the navigation API under test.
 internal static class RecursiveMap
 {
     private const int Limit = 10;

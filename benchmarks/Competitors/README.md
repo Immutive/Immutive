@@ -1,12 +1,14 @@
 # 注文の差分と計算項目を他の実装と比較する
 
+[English](README.en.md) ・ [性能測定](../README.md) ・ [ガイド一覧](../../docs/README.md)
+
 注文の更新を知らせるには、変更が一つでもあると分かれば足ります。監査では、どの明細のどの値が変わったかが必要です。ここでは、**同じ入力から同じ答えを得る操作**ごとに、時間と割り当て量を比べます。
 
 [測定結果の一覧](../README.md#他の実装との比較) ／ [日時別の記録](results/) ／ [競合比較の実行履歴](https://github.com/Immutive/StructuralView/actions/workflows/competitors.yml)
 
 ## 測定するタイミング
 
-- リリース候補が固まったときに、配布を検討しているコミットで測定します。
+- リリース候補が固まったら、[前回の記録](../README.md#他の実装との比較)と候補を照合します。測定対象や条件が変わった場合は、配布を検討しているコミットで測定します。
 - キー照合、遅延評価、変更の列挙、計算項目などを大きく変えた場合は、統合後の代表的なコミットで測定します。改善幅を確認する場合は、変更前後で測定コードと環境をそろえます。
 - 比較対象の版、.NET、入力や判定方法を変えたときは、結果の意味や除外条件も再確認します。同じコミットと条件の記録があれば、その記録を使えます。
 
@@ -22,18 +24,23 @@ Linux x64、[指定の SDK](../../global.json)、.NET 10 と 11 のランタイ�
 | 実装中に答えと検査対象を確認 | `python3 benchmarks/Competitors/run.py --check` | 端末。計時なし |
 | 測定結果を手元で確認 | `python3 benchmarks/Competitors/run.py` | `artifacts/competitors/` |
 | 測定結果を Git に残す | `python3 benchmarks/Competitors/run.py --record` | `benchmarks/Competitors/results/` |
-| 保存した記録を再検査 | `python3 benchmarks/Competitors/run.py --verify <結果ディレクトリ>` | 端末。再計測なし |
+| 保存した記録を再検査 | `python3 benchmarks/Competitors/run.py --verify "$REPORT_DIR"` | 端末。再計測なし |
+
+`REPORT_DIR` には一回の記録を収めたディレクトリを指定します。たとえば `REPORT_DIR=benchmarks/Competitors/results/2026-12-16T233718Z-5d423145fb45` です。
 
 測定時は変更のない作業ツリーを使い、ほかの負荷を避けます。各回に UTC の日時とコミット ID を付け、すべての検査が通った段階で新しいディレクトリを作ります。以前の記録は上書きしません。
 
 GitHub では [Actions の Competitors](https://github.com/Immutive/StructuralView/actions/workflows/competitors.yml) で対象のブランチまたはタグを選び、Run workflow を実行します。完了後に概要と成果物を確認します。ローカルと GitHub のどちらか一方で測れば足ります。
 
+GitHub で測定した場合は、GitHub CLI にログインした上で、実行 URL の `/runs/` に続く番号をシェル変数 `RUN_ID` に設定します。測定したコミットで以下を実行すると、空の一時ディレクトリにダウンロードして照合できます。
+
 ```sh
-gh run download <実行ID> --name competitor-report --dir benchmarks/Competitors/results
-python3 benchmarks/Competitors/run.py --verify benchmarks/Competitors/results/<日時とコミットID>
+download="$(mktemp -d)" &&
+gh run download "${RUN_ID:?}" --name competitor-report --dir "$download" &&
+python3 benchmarks/Competitors/run.py --verify "$download"/*
 ```
 
-手元で測定した場合も、GitHub から取得した場合も、結果ディレクトリ全体を Git に追加し、[測定結果の一覧](../README.md)から新しい記録へのリンクを同じ PR に含めます。記録を再検査するときは、測定したコミットの集計コードを使います。測定表だけを手で修正せず、検査条件を変更したら再測定します。
+GitHub から取得した場合は `$download` 内の日時付きディレクトリを、同名の記録がないことを確かめて `benchmarks/Competitors/results/` にコピーします。手元で `--record` を使った場合は、そこに記録が作られます。どちらの場合も結果ディレクトリ全体を Git に追加し、[日本語](../README.md)と[英語](../README.en.md)の一覧から新しい記録へのリンクを同じ PR に含めます。記録を再検査するときは、測定したコミットの集計コードを使います。測定表だけを手で修正せず、検査条件を変更したら再測定します。
 
 ## 比較の範囲
 
@@ -66,7 +73,7 @@ python3 benchmarks/Competitors/run.py --verify benchmarks/Competitors/results/<�
 
 StructuralView は生成した定義を基準に、Reflection の定義も測ります。CompareNETObjects は順序を無視して `CollectionMatchingSpec` に ID を指定し、SmartObjectDiffKit は `DiffKey`、ObjectDiff.Net は `MatchCollectionElementsByKey`、aqua-graphcompare は `ObjectKey` を使います。
 
-計時前に種類、明細 ID、項目、旧値と新値、件数、有無を確認します。結果が異なる外部実装は同じ条件の 3 操作を `incompatible` として外します。aqua-graphcompare は大きい入力での割り当てを抑えるため 128 件までです。予期しない例外や基準の不一致があると測定は失敗します。
+計時前に種類、明細 ID、項目、旧値と新値、件数、有無を確認します。結果が異なる外部実装は同じ条件の 3 操作を `incompatible` として外します。aqua-graphcompare は割り当てを抑えるため、128 件を超える入力を `budget` として除外します。予期しない例外や基準の不一致があると測定は失敗します。
 
 [順序や欠損の検査](Diff/Features.cs)では、ID 73 の重複、3 件の並べ替え、追加・削除・単価変更・残存キーの順序変更が同時に起きる入力、空からの追加、子の追加・変更、辞書の欠損と null、矩形配列の値と形状を調べます。通知の意味と粒度が異なるので、各製品が返した件数や例外名を記録します。
 
@@ -76,7 +83,7 @@ StructuralView は生成した定義を基準に、Reflection の定義も測り
 
 - [単品](Views/SingleLine.cs) の `read` は 2 × 20 の取得、`pair` は 4 × 10 に変えても同額の場合と 2 × 21 に変えて 40 → 42 になる場合です。Mapster と [Mapperly](Views/LineMapper.cs) は投影した整数をアプリが比較します。DeltaMapper は更新先の作成と Patch、Mapsicle.Audit は変換と変更検出、JetMapper は入力ごとの Builder と差分取得を含みます。
 - [一覧](Views/KeyedAmounts.cs) の `keyed` は 128・1,024 件の変更なし、末尾 1 件、全件の 3 通りです。変換や文書作成から、変更した ID・旧金額・新金額のリストができるまでを測ります。辞書は左右で ID が一意かつ同じ集合という前提を利用します。Mapster と CompareNETObjects の組み合わせはパスから ID を取り出す処理も含みます。JSON は ID をキーとするオブジェクトを直接作り、XML は直列化して XMLUnit で ID を照合します。右側を逆順にした入力でも照合結果を検査し、計時時は同順にします。
-- [4 項目](Views/FourAmounts.cs) は箱数、100 を超える金額、単価帯、金額の順です。入力は変わっても計算結果は同じ場合、最初だけ、最後だけ、すべて変わる場合を調べます。`four-any` は有無、`four-full` は比較して全変更を集計、`four-reuse` は取得済みの結果だけを再集計します。Mapster と Mapperly の比較と一覧化には専用のアプリコードを使います。
+- [4 項目](Views/FourAmounts.cs) は12 個単位の箱数、金額のうち 100 を超えた分、単価を 10 で整数除算した価格帯、金額の順です。入力は変わっても計算結果は同じ場合、最初だけ、最後だけ、すべて変わる場合を調べます。`four-any` は有無、`four-full` は比較して全変更を集計、`four-reuse` は取得済みの結果だけを再集計します。Mapster と Mapperly の比較と一覧化には専用のアプリコードを使います。
 - [機能の確認](Views/ViewChecks.cs)では、StructuralView の選択の保存と復元、GraphQL.NET の問い合わせ、件数の増減と順序変更、JSON パッチの適用を検査します。通信やファイル出力は測定しません。
 
 ## 数値の読み方

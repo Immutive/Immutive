@@ -1,6 +1,7 @@
 using Immutive.StructuralView;
 
 // アプリのリリース順に、保存した定義に加えて実際の規則と廃止済みの項目も確認する。
+// Check saved definitions, actual rules and retired fields in release order.
 internal static class UpdateAudit
 {
     private sealed record Order(string Code, decimal Price, int Number, int Quantity);
@@ -69,6 +70,7 @@ internal static class UpdateAudit
         var numeric = original.WithVariant<string, int>(code, value => (int.TryParse(value, out int n), n));
         var text = original.WithVariant<string, string>(code, value => (true, value));
         // 格納型を変えずに基本型を変えると、型 ID は変わらない。
+        // Changing the basic type while keeping the stored type preserves the type ID.
         if (Save(numeric).Compare(Save(text)).Count != 0 ||
             numeric.GetField(x => x.Code).Info is not { ValueType: var stored, BasicType: var basic } ||
             stored != typeof(string) || basic != typeof(int) || text.GetField(x => x.Code).Info.BasicType != typeof(string))
@@ -110,6 +112,7 @@ internal static class UpdateAudit
         var retired = new HashSet<ItemId>();
         var key = new ItemId("orders", "N");
         // 実際のアプリは採用済みの各版の廃止記録を保管し、移行の許可は更新ごとに指定する。
+        // Keep retirement records for each adopted release and approve migrations one upgrade at a time.
         foreach (var removed in Save(first).Compare(Save(middle)).Where(d => d.Kind == StructureDefinitionChangeKind.Removed))
             retired.Add(new(removed.SchemaId, removed.FieldId));
         var updates = Save(middle).Compare(Save(last));

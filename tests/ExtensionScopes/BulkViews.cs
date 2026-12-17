@@ -62,6 +62,7 @@ internal static class BulkViews
             f.GetDisplayName(CultureInfo.InvariantCulture) == "送料"));
         Require(all.GetDescendants().Count(f => f.Contract == contract) == 3);
         // 追加した全配置で翻訳を検査し、同じ不足は 1 件だけ返す。計算は実行しない。
+        // Check translations at every placement. Report each missing translation once without running calculations.
         var language = CultureInfo.InvariantCulture;
         Require(orders.GetMissingTranslations(language).Count == 0);
         Require(view.GetMissingTranslations(language).SequenceEqual([missing]));
@@ -87,6 +88,7 @@ internal static class BulkViews
         Require(calls == 0);
 
         // 入力の参照が同じでも、配送先と請求先がそれぞれの結果を持つ。
+        // Shipping and billing get separate results even when they share an input instance.
         var before = selected.Read(input);
         var after = selected.Read(input with { Shipping = new(2) });
         var comparison = selected.CompareTrees(before, after);
@@ -102,6 +104,7 @@ internal static class BulkViews
         Require(all.Read(input).Values.Count(v => v.Value is 100) == 3 && calls == 9);
 
         // 二つ目の計算モデルを加えても、別のモデルの変換は不要な限り実行しない。
+        // Adding a second pricing model keeps each conversion lazy.
         var both = quote.ExtendShared(shared, Prices.StructureSchema,
             a => new Prices(a.Zone, a.Zone), out var prices);
         var total = prices.Get(Prices.StructureFields.Total);

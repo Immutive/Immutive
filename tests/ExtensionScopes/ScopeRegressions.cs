@@ -61,6 +61,7 @@ internal static class ScopeRegressions
         {
             Require(Interlocked.Increment(ref costs) == 1);
             // 金額の評価中に同じツリーの数量を取得できる。金額自身の再評価は拒否する。
+            // Computing the amount may read the quantity from this tree. Re-entering the amount getter must fail.
             Require(tree.TryGetNode(quantityPath, out var node) && node.Value is 3);
             Throws<InvalidOperationException>(() => tree.Values.First());
             if (fail) throw failure;
@@ -105,6 +106,7 @@ internal static class ScopeRegressions
             [new(2, 1, []), new(2, 2, []), new(laterFailure ? -1 : 4, 3, [])]));
         Require(keys == 0 && costs == 0);
         // 先頭の重複を報告する前に全要素のキーを取得する。後続の取得失敗が優先する。
+        // Read all keys before reporting the first duplicate. A later getter failure takes precedence.
         var error = Throws<Exception>(() => tree.Values.Single());
         Require(laterFailure ? ReferenceEquals(failure, error) : error is ArgumentException);
         Require(ReferenceEquals(error, Throws<Exception>(() => tree.Values.Single())));

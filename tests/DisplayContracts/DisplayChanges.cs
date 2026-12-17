@@ -24,6 +24,7 @@ internal static partial class DisplayTree
         Check(screen.GetSourceNode(source.ForDisplay(Style).Before.Root!, StructureSide.Before) is null);
 
         // 平坦化で繰り上がった送料は左の親の直後で対応する。
+        // The fee promoted by flattening still pairs immediately after the original parent on the left.
         var pairs = screen.EnumeratePairs().ToArray();
         int index = Array.FindIndex(pairs, p => p.After == fee.After);
         Check(index > 0 && pairs[index - 1] is ({ Name: "配送" }, null) && pairs[index].Before == fee.Before);
@@ -59,6 +60,7 @@ internal static partial class DisplayTree
         Check(removed.After is null && removed.Before!.Children.All(n => n.RelatedChange == removed));
 
         // 優先順が変わっても、非優先側だけの明細 9 はその側で次に並ぶ明細 7 の直前に置く。
+        // Line 9 exists only on the secondary side. Put it before the next common line there, line 7.
         static int[] Keys(StructureDisplayComparison view, StructureComparisonOrder order) => view.EnumeratePairs(order)
             .Select(p => p.Before ?? p.After!).Where(n => n.Depth == 2 && n.SourceIndex.HasValue)
             .Select(n => (int)n.GetSourcePath()[1].Key!).ToArray();

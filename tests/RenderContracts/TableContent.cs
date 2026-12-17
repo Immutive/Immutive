@@ -78,6 +78,7 @@ internal static class TableContent
         Require(writer.ToString() == html);
 
         // 出力断片を一つの要素に包み、見出しとセルを実際の階層で調べる。
+        // Wrap the fragment in one element to check the actual nesting of headings and cells.
         var root = XElement.Parse("<section>" + html + "</section>");
         var tables = root.Elements("table").ToArray();
         Require(tables.Length > 0);

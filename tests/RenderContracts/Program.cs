@@ -52,6 +52,7 @@ void CheckOrder(StructureSchema<Order> selected)
     var changes = comparison.Changes.ToArray();
     var paths = changes.Select(change => change.Path).ToArray();
     // 変更は元のメンバー ID 順で、選択順や翻訳した文字列の順には依存しない。
+    // The original member IDs determine change order, independently of selection order and translated labels.
     Check(paths.Select(p => p.ToString()).SequenceEqual(["$.Lines[7].UnitPrice", "$.Shipping.Cost"]));
     Check(changes.All(c => c.Kind == StructureChangeKind.Modified));
     Check(changes[0] is { Before.Value: 100m, After.Value: 50m });
@@ -73,6 +74,7 @@ void CheckOrder(StructureSchema<Order> selected)
         Check(Precedes(comparison.RenderHtml(costFirst), row.Path, price));
         Check(Precedes(comparison.RenderHtml(linesFirst), price, row.Path));
         // 3 通りの定義と 2 通りの選択から同じ表が得られる。
+        // All three schema definitions and both selection methods must produce the same table.
         var key = (row.Path, row.Format);
         if (!reference.TryAdd(key, first)) Check(reference[key] == first);
     }
@@ -141,6 +143,7 @@ void CheckSelectionAndVisibility()
         Check(text.Contains("非表示の差分は1件です。") && !text.Contains("1200") && !text.Contains("1500.5"));
 
         // 同じ経路への後の設定が Hidden を置き換える。非表示を保つ二つの指定方法も確認する。
+        // A later rule for the same path replaces Hidden. Check both ways of keeping the item hidden.
         var label = new StructureItemStyle { Label = ui => ui.TwoLetterISOLanguageName == "ja" ? "送料" : "Shipping fee" };
         var renamed = hidden.WithPath(cost, label);
         Check(Precedes(full.RenderMarkdown(renamed), "| 送料 | 1200 |", "| Lines |"));
@@ -238,6 +241,7 @@ void CheckFlatten()
         .WithPath(nested, new() { Flatten = true });
     Check(pair.RenderMarkdown(flat).Contains("| 金額 | 10 | 20 | 変更 |\n| 金額 | 30 | 40 | 変更 |"));
     // 同名になった 2 件の片方だけに付けた表示規則は、平坦化しても混ざらない。
+    // Flattening must keep a rule for one of two identically named items from affecting the other.
     var renamed = flat.WithPath(original[1], new() { Label = _ => "単価" });
     Check(pair.RenderMarkdown(renamed).Contains("| 金額 | 10 | 20 | 変更 |\n| 単価 | 30 | 40 | 変更 |"));
     var hidden = flat.WithPath(original[1], new() { Hidden = true });

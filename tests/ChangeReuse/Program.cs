@@ -42,6 +42,7 @@ static void CheckPartialEnumeration()
     Check(comparison.HasChanges && ReferenceEquals(cursor.Current, changes.First()) && reads == 2);
 
     // 最初の列挙を途中で止めたまま、他の読み手が最後まで進む。
+    // Leave the first reader partway through the sequence while other readers finish.
     var snapshots = new StructureChange[8][];
     Parallel.For(0, snapshots.Length, i =>
     {
@@ -155,6 +156,7 @@ static void CheckLifetime()
 }
 
 // キーを別の位置に連結しても、照合規則だけを残し、表示名の関数は保持しない。
+// Appending a key elsewhere must retain only its matching rule and release the label callback.
 [MethodImpl(MethodImplOptions.NoInlining)]
 static (StructurePath, WeakReference) DetachedKeyPath()
 {
@@ -167,6 +169,7 @@ static (StructurePath, WeakReference) DetachedKeyPath()
 }
 
 // 経路の要素だけを保存したとき、表示名の関数が参照したデータを保持しない。
+// Keeping a path segment must allow collection of data captured by the label callback.
 [MethodImpl(MethodImplOptions.NoInlining)]
 static (StructurePathSegment, WeakReference) DetachedSegment()
 {
@@ -234,12 +237,14 @@ static void CheckNestedKeys()
     }
 
     // 項目名と型が同じでも、別の取得関数の結果を行キーで置き換えない。
+    // A matching name and type cannot justify substituting a line key for another getter's result.
     var distinct = Define(x => x.Detail.Amount);
     var scalar = distinct.Read(new([new(7, new(100))])).Values.First();
     Check(scalar.Value is 100 && scalar.Path[1].Key is 7);
 }
 
 // 比較結果を手放し、差分の列挙だけを保持する。キーの復元後に元の明細一覧は不要。
+// Keep only the changes. Once the keys are available, the original line lists can be collected.
 [MethodImpl(MethodImplOptions.NoInlining)]
 static (IEnumerable<StructureChange>, WeakReference, WeakReference) Detached()
 {

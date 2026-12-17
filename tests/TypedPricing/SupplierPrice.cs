@@ -29,6 +29,7 @@ internal static class SupplierPrice
         static decimal Cent(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
         // 両価格とも通常はセント単位。仕入価格を監査する定義のみ完全一致に変更する。
+        // Both prices normally compare to the cent. The audit compares the purchase price at full precision.
         StructureField<Quote, Price> purchase = null!;
         var summary = StructureSchema.Define<Quote>("quote", b =>
         {

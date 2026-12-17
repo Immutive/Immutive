@@ -31,6 +31,7 @@ internal static class CombinationLifetime
         Require(attempts == 0);
 
         // 変換時に毎回異なる例外を作る。同じ評価に対してはどの入口からも同じ例外が届く。
+        // Each conversion throws a fresh exception. All access paths in one evaluation see the same instance.
         var errors = new Exception[24];
         Parallel.For(0, errors.Length, i =>
         {
@@ -50,6 +51,7 @@ internal static class CombinationLifetime
         Require(attempts == 2);
 
         // 同じ入力でも Read を呼び直すと独立した評価になる。以前の成功した評価は再比較に使える。
+        // A new Read starts an independent evaluation. A previous success can still be used in a comparison.
         var retry = Failure(() => report.Read(missing).Values.First());
         Require(!ReferenceEquals(retry, errors[0]) && attempts == 3);
         var next = report.Read(new([new(1, 3)]));

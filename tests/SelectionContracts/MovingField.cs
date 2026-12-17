@@ -1,6 +1,7 @@
 using Immutive.StructuralView;
 
 // 「送料」を別のグループに移したとき、照合できる候補だけを管理画面に提示する。
+// When the shipping fee moves to another group, show only compatible candidates for review.
 internal static class MovingField
 {
     private sealed record Charges(decimal Fee);
@@ -39,6 +40,7 @@ internal static class MovingField
         catch (StructureSelectionRestoreException failure) when (failure.Errors.Single().FieldId == field.Id) { }
 
         // この注文は非再帰で、対象の単一値は繰り返しの外にある。
+        // This order is nonrecursive and the target scalar lies outside any repeated field.
         static StructureFieldInfo? Candidate(StructureSchema<Order> orders, StructureFieldContract expected)
         {
             var matches = orders.GetDescendants().Where(f => f.ValueType == typeof(decimal)
@@ -51,6 +53,7 @@ internal static class MovingField
             throw new InvalidOperationException("候補が重複する場合や単位が変わった場合は選び直します。");
 
         // この移動を確認した後にだけ、別の設定として保存する。
+        // Save a separate configuration only after confirming the move.
         var updated = second.Select(second.GetSelection(target)).SaveSelection();
         var order = new Order(new(100m), new(150m));
         if (first.RestoreSelection(saved).Read(order).Values.Single().Value is not 100m ||

@@ -1,5 +1,7 @@
 # 部品と作業の両方に小計と税込額を追加する
 
+[English](bulk-pricing.en.md) ・ [ガイド一覧](README.md)
+
 見積書の部品と作業には、同じ型 `Charge` を使います。両方に ID 7 があり、部品だけが並べ替わります。部品 7 の小計と税込額、作業 7 の税込額を選んで、見積書の改訂前後を比較します。
 
 | 選んだ項目 | 改訂前 | 改訂後 |
@@ -10,7 +12,7 @@
 
 ## 実行する
 
-この版のライブラリと生成器を参照するコンソールアプリの `Program.cs` 全体です。リポジトリ内の[同じ例](../tests/ExtensionScopes/BulkPricing.cs)は次のコマンドで実行できます。
+次の C# コードは[この版のパッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。リポジトリ内の[同じ例](../tests/ExtensionScopes/BulkPricing.cs)は次のコマンドで実行できます。
 
 ```sh
 dotnet run --project tests/ExtensionScopes -c Release -f net10.0
@@ -45,6 +47,8 @@ internal static class BulkPricing
             Prices.StructureSchema, (Charge c) => Calculate(c), out var prices);
         var subtotal = prices.Get(Prices.StructureFields.Subtotal);
         var total = prices.Get(Prices.StructureFields.Total);
+        // 同じキーでも、部品と作業は別々に選びます。
+        // The key is local to each list. Select parts and labor separately.
         var part = Estimate.StructureFields.Parts.ByKey(7);
         var labor = Estimate.StructureFields.Labor.ByKey(7);
         var selected = estimate.Select(part.Get(subtotal), part.Get(total), labor.Get(total));
@@ -53,6 +57,8 @@ internal static class BulkPricing
         var after = new Estimate([new(8, 1, 80m), new(7, 3, 100m)], [new(7, 2, 500m)]);
         var comparison = estimate.RestoreSelection(selected.SaveSelection()).Compare(before, after);
         if (calls != 0) throw new Exception("選択時に計算しました。");
+        // 変更を列挙したときに、各一覧の ID 7 を改訂前後で 1 回ずつ変換します。
+        // Enumerating changes converts ID 7 once per list on each side.
         var changes = comparison.Changes.ToArray();
         if (calls != 4 || changes.Length != 3
             || !changes.Any(c => c is { Before.Value: 200m, After.Value: 300m })
@@ -78,13 +84,13 @@ internal static class BulkPricing
 - `ExtendShared` は渡した定義を使う配置だけを対象にします。この例では生成器が部品と作業で同じ定義を使います。[配送先と請求先だけが住所の定義を共有する例](../tests/ExtensionScopes/BulkViews.cs)では、同じ型で別に定義した登録住所は対象外です。
 - どちらも自己参照先を含めて追加します。計算モデルの直下には一つ以上の単一値を定義します。子グループや繰り返しを含めたい場合は、[追加先を指定する `Extend`](extensions.md) を使います。
 
-計算モデルのスキーマ ID は追加の ID です。計算モデルの項目に[固定 ID](stable-ids.md)がある場合、複数の配置に同じ ID を割り当てられないため一括追加を拒否します。追加先に同名の項目がある場合や、同じ ID の追加が既にある場合は定義時に拒否します。計算モデルで宣言した表示名、書式、比較規則、単位や計算規則の ID は追加先で共通です。選択では `prices.Get` で計算モデルの項目を指定し、`part.Get` や `labor.Get` で対象を決めます。保存後にアプリを再起動したら、同じ定義と入力変換を登録してから選択を復元します。
+計算モデルのスキーマ ID は追加の ID です。計算モデルの項目に[固定 ID](stable-ids.md)がある場合、複数の配置に同じ ID を割り当てられないため一括追加を拒否します。追加先に同名の項目がある場合や、同じ ID の追加が既にある場合は定義時に拒否します。計算モデルで宣言した表示名、書式、比較規則、単位や計算規則の ID は追加先で共通です。選択では `prices.Get` で計算モデルの項目を指定し、`part.Get` や `labor.Get` で対象を決めます。保存後にアプリを再起動したら、[同じ定義と入力変換を登録してから選択を復元します](restart.md)。
 
 ## いつ計算するか
 
 最初の比較では、改訂前と改訂後でそれぞれ部品 7 と作業 7 を変換するため、変換は合計 4 回です。同じ部品の小計と税込額は変換結果を共有します。部品 8 は変換しません。キーの照合は選択していない部品にも必要です。後半の `Read` は別の評価です。
 
-同じ入力インスタンスを複数の位置に置いた場合も変換は位置ごとです。変換が例外を投げた場合は、その位置のほかの項目も同じ失敗を返します。親が null なら変換を呼びません。変換が null を返すと `InvalidOperationException` になります。入力、キー、計算モデルの値は結果を使い終えるまで不変にしてください。例の `calls` は回数の確認用で、計算値には使いません。
+[同じ入力の共有と変換失敗の検査](../tests/ExtensionScopes/BulkViews.cs)のように、同じ入力インスタンスを複数の位置に置いた場合も変換は位置ごとです。変換が例外を投げた場合は、その位置のほかの項目も同じ失敗を返します。親が null なら変換を呼びません。変換が null を返すと `InvalidOperationException` になります。入力、キー、計算モデルの値は結果を使い終えるまで不変にしてください。例の `calls` は回数の確認用で、計算値には使いません。
 
 ## 個別の追加と比較する
 

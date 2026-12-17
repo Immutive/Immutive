@@ -1,5 +1,9 @@
 # パッケージを更新するときの確認
 
+[English](compatibility.en.md) ・ [ガイド一覧](README.md)
+
+現在のアプリを移行する場合は、[v0.2.0 からの更新](#v020-から更新する)と[旧版でも選択を使う場合](#保存した選択を旧版でも使う場合)を先に確認してください。
+
 ## v1.0 以降の互換性
 
 v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に従います。以下はそのときの更新判断です。現在の開発版は v0 系です。v0 系では非互換変更に `breaking-change` と移行例を付けます。
@@ -17,7 +21,7 @@ v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に�
 
 ## v0.2.0 から更新する
 
-モデルを定義したプロジェクトと、それを参照するプロジェクトのパッケージをそろえて再ビルドします。以前の定義と選択は、移行後の結果を確認するまで残しておきます。v0.1.0 を使っている場合は [v0.2.0 への移行手順](upgrade-0.2.md) も確認してください。
+モデルを定義したプロジェクトと、それを参照するプロジェクトのパッケージをそろえて再ビルドします。以前の定義と選択は、移行後の結果を確認するまで残しておきます。復元に成功しても、単価の単位や計算規則の変更を見落とすことがあります。[注文の更新例](../tests/SelectionContracts/UpdateAudit.cs)のように、定義の差分と、既知の入力に対する値の両方を確認してください。v0.1.0 を使っている場合は [v0.2.0 への移行手順](upgrade-0.2.md) も確認してください。
 
 ### breaking-change — アセンブリ名の変更
 
@@ -63,13 +67,15 @@ Reflection で明示的に読み取ります。公開項目を読み取れない
 同名の非公開メンバーがある場合でも基底の公開宣言から値や照合キーを取得します。
 以前の生成コードが別のキーを読んでいた場合、保存した指定が引き続き目的の要素を指すか確認します。
 
-名前付きタプル `(int A, int B) Pair` の `Pair.B` は `Pair.Item2` に書き換えます。
+名前付きタプル `(int A, int B) Pair` を選択するとき、生成された項目の `Pair.B` は `Pair.Item2` に書き換えます。モデルのタプル自体には引き続き `B` という名前でアクセスできます。
 自動 ID で別名の方を保存していた場合は、元の選択を残したまま実フィールドで選び直して保存します。
 同じ項目を二度数えていた比較結果や集計も確認してください。[対応するタプルの範囲](generated-shapes.md#継承した項目とタプル)
 
 ### breaking-change — 繰り返しに対する条件を型で区別する
 
 [明細を商品コードで絞る例](selection.md#明細の商品のコードで絞る)のように、生成した一覧の `Where` と `WhereDisplayValue` には同じ一覧で選んだ項目を渡してください。`lines.Where(lines.Price, value => value > 10).Price` はそのまま使えます。条件の項目を `StructureField<Line, int> price` と明記して共有していた場合は、`lines.Source.Where(price, value => value > 10).Get(price)` と書き換えます。条件の付かない選択の保存形式は変わりません。
+
+[条件を使う実行例とコンパイルエラーの例](../tests/StructuralView.GeneratorTests/ConditionContracts.cs)では、別の一覧の項目を誤って渡した場合と、共通の項目を明示的に使った場合を確認できます。`Where` などの条件関数を含む選択を `SaveSelection` に渡すと `NotSupportedException` が発生します。条件の種類と引数はアプリで保存し、再起動時に選択を組み直します。
 
 ### 保存した設定と比較の確認
 
@@ -84,7 +90,7 @@ Reflection で明示的に読み取ります。公開項目を読み取れない
 - [固定 ID](stable-ids.md) の指定は任意です。既存の自動 ID と違う ID を付ける場合は、選択の移行を確認してください。[DB に保存する選択](selection-parts.md)と JSON は同じ照合規則を使います。
 - `RepeatValues<TCollection, TElement>` が受け取る型の制約を `IReadOnlyList<TElement>?` から `IReadOnlyCollection<TElement>?` に広げました。既存のリストや配列はそのまま使えます。
 - レコードの公開プロパティに指定する属性を `[field: StructureSchemaKey]` と書くと、非公開の格納先に付きます。生成時の診断 `SVGEN004` はこの指定を情報として通知します。公開プロパティをキーにしたい場合は `[property: StructureSchemaKey]` に変更し、照合規則と保存済みの選択を確認してください。
-- 選択を復元できないときは `ArgumentException` を継承した `StructureSelectionRestoreException` が発生します。従来の `catch (ArgumentException)` は引き続き使えます。例外の型を完全一致で検査している場合は条件を見直します。新しい例外の `Errors` から選び直す項目を特定できます。
+- 選択を復元できないときは `ArgumentException` を継承した `StructureSelectionRestoreException` が発生します。従来の `catch (ArgumentException)` は引き続き使えます。例外の型を完全一致で検査している場合は条件を見直します。[設定画面の例](../tests/SelectionContracts/SelectionScreen.cs)のように、例外の `Errors` をまとめて処理します。`SelectionIndex` は保存した指定の 0 始まりの番号で、設定全体の不備なら null です。正しい指定だけが部分的に復元されることはありません。
 
 ## 保存した選択を旧版でも使う場合
 
@@ -101,7 +107,7 @@ dotnet pack src/StructuralView -c Release -o artifacts/compat
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
 ```
 
-出力先には候補版を一つだけ置きます。さらに [v0.2.0 の Release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) に添付されたパッケージを `artifacts/baseline` に置き、次を実行できます。各パッケージの生成器と利用側のコードを実行するため、出所を確認したファイルを使ってください。
+出力先には候補版を一つだけ置きます。さらに [v0.2.0 の Release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) に添付されたパッケージを `artifacts/baseline` に置き、次を実行できます。各パッケージの生成器と利用側のコードを実行するため、出所を確認したファイルを使ってください。v0.2.0 の SHA-256 は[配布物の確認手順](distribution.md)で確認できます。
 
 ```sh
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \

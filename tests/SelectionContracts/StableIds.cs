@@ -55,6 +55,7 @@ internal static class StableIds
         }
 
         // 過去の自動 ID そのものを指定して、発行済みの選択も移行できる。
+        // Use the previous automatic ID as the stable ID to migrate existing selections.
         var automatic = ShippingEstimate.StructureSchema.Select(ShippingEstimate.StructureFields.Delivery.Fee).SaveSelection();
         var migrated = ShippingInvoice.StructureSchema.WithFieldId(ShippingInvoice.StructureFields.Charges.ShippingFee,
             "auto:m:Delivery/m:Fee");
@@ -66,6 +67,7 @@ internal static class StableIds
     private static void CheckNamespaces()
     {
         // 両方の親と別のスキーマの同名 ID を残したまま、一つの項目だけを移動する。
+        // Move one field while retaining both parents and the same ID in a separate schema.
         static StructureSchema<Pair> Make(bool left)
         {
             static StructureSchema<Label> Side(bool include)
@@ -228,6 +230,7 @@ internal static class StableIds
         Reject<ArgumentException>(() => products.WithFieldId(items.All().Get(code), "auto:e/m:Id"));
 
         // 配置する段で初めて兄弟の自動 ID と衝突する。
+        // The collision with a sibling's automatic ID appears only after placement.
         Reject<ArgumentException>(() => StructureSchema.Sequence<Product[], Product>("products",
             declaration.WithFieldId(code, "auto:e/m:Id"), out _));
         var inner = StructureSchema.Sequence<Product[], Product, int>("products", x => x.Id,

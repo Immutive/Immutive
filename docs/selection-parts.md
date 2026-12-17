@@ -1,5 +1,7 @@
 # 選択の指定をデータベースの列に分けて保存する
 
+[English](selection-parts.en.md) ・ [ガイド一覧](README.md)
+
 出荷 7 では 2 番目の梱包数量だけを、出荷 8 ではすべての梱包数量を画面に出します。次に画面を開いたとき、出荷の並びが変わっていても同じ指定で読みたいとします。
 
 `Select` で指定した項目と要素は、`ExportSelection()` で `StructureSelectionParts` として取り出せます。選択を一つの JSON として保存する場合は、引き続き [`SaveSelection()` と `RestoreSelection(json)`](keys.md#保存した選択を復元する) を使えます。
@@ -26,6 +28,19 @@
 
 キーは元の型が整数でも `Payload` を文字列のまま保存します。例えば整数の 7 と文字列の「7」は `CodecId` が異なります。文字列の空白や大文字・小文字を変換せず、空文字と null を区別してください。整数と座標では、末尾の NUL、余分な先頭の 0、正の符号などが加わった場合に復元を拒否します。文字列キーでは NUL も値の一部です。キー規則 ID は未指定なら null です。両方で未指定の場合、復元時に関数の意味は検査できません。
 
+### 2 件の指定を 4 件の要素指定に分ける
+
+次の実行例では 2 件とも同じ数量の項目を選びます。選択番号と深さで要素指定を区別します。表では項目 ID など共通の列を省略しています。
+
+| 選択番号 | 深さ | 繰り返し | `Kind` | `Repetition` | `Index` | キー（方式、版、値） |
+|---|---|---|---|---|---|---|
+| 0 | 0 | 出荷 | `ByKey` | `KeyedSequence` | null | `int32`、1、`"7"` |
+| 0 | 1 | 梱包数量 | `ByIndex` | `Sequence` | 1 | null |
+| 1 | 0 | 出荷 | `ByKey` | `KeyedSequence` | null | `int32`、1、`"8"` |
+| 1 | 1 | 梱包数量 | `All` | `Sequence` | null | null |
+
+出荷の順序が変わってもキーで同じ出荷をたどれます。出荷 7 の中で梱包を並べ替えた場合は、並べ替え後の 2 番目を取得します。
+
 ## 一件の設定を保存し、読み直す
 
 [新規アプリ](package-usage.md) の `Program.cs` に入れて実行できます。ここでは DB の項目と繰り返しの指定を二つの配列に分けます。実際の DB では、設定の版とルート ID も一緒に保存してください。選択番号と深さの重複や欠番、項目に対応しない指定は、アプリが読み込み時に確認します。キーの三列は、すべて値があるか、すべて null であることを DB の制約で確認できます。
@@ -49,6 +64,7 @@ var elements = saved.Fields.SelectMany((f, number) =>
         e.Key?.CodecId, e.Key?.Version, e.Key?.Payload))).ToArray();
 
 // 設定一件分のデータを読み戻し、選択番号と深さの順で組み立てる。
+// Rebuild one setting in selection order, from the outermost repeat inward.
 var fields = items.OrderBy(i => i.Number).Select(i =>
     new StructureSelectionField(i.SchemaId, i.FieldId,
         elements.Where(e => e.Number == i.Number)
@@ -57,6 +73,7 @@ var loaded = new StructureSelectionParts(saved.Version, saved.SchemaId, fields.T
 var restored = schema.RestoreSelectionParts(loaded);
 
 // 出荷の並びが変わっても、選択順に 4、10、20 を取得する。
+// Even after shipments move, the requests still yield 4, 10 and 20 in that order.
 var input = new Dispatch([new(8, [10, 20]), new(7, [3, 4])]);
 foreach (var value in restored.Read(input).Values)
     Console.WriteLine($"指定 {value.SelectionIndex} の数量は {value.Value}");
@@ -86,11 +103,13 @@ internal sealed record Element(int Number, int Depth, string SchemaId,
 指定 1 の数量は 20
 ```
 
+`SelectionIndex` が 1 の数量は 2 件あります。指定ごとにまとめるには[選択番号で結果を分ける例](keys.md#取得件数が変わる指定を画面の行に戻す)を参照してください。
+
 `StructureSelectionParts` と `StructureSelectionField` は受け取った一覧をコピーします。アプリが読み込み用の配列を使い回しても、組み立てた設定は変わりません。入力の出荷と梱包数量も不変に保ち、改訂時には新しい入力を渡します。
 
 ## 設定に不備があったら
 
-`RestoreSelectionParts` は選択前のスキーマに対して呼びます。現在の形式は 2 です。入力を読む前に形式の版、ルート ID、項目、繰り返しの順序、指定方法、照合規則、キーの型や版を検査します。条件関数を含む `Where` や `WhereDisplayValue`、標準の符号化方式がないキー、null キーは保存時に `NotSupportedException` になります。
+`ExportSelection()` は `Select` の戻り値に対して、`RestoreSelectionParts` は選択前のスキーマに対して呼びます。逆にすると `InvalidOperationException` が発生します。`RestoreSelectionParts` は形式 2 を受け付けます。入力を読む前に形式の版、ルート ID、項目、繰り返しの順序、指定方法、照合規則、キーの型や版を検査します。条件関数を含む `Where` や `WhereDisplayValue`、標準の符号化方式がないキー、null キーは保存時に `NotSupportedException` になります。
 
 一つでも復元できない指定があると、`StructureSelectionRestoreException.Errors` に各指定の最初の不備を保存順で返します。`SelectionIndex` は保存時の選択番号です。設定全体の不備では null になります。元の設定を保持し、該当する指定を直してから全体を復元してください。入力の辞書の比較器によって初めて一致するキーの重複は、実際に入力を読むときに検出します。
 

@@ -158,6 +158,8 @@ def main():
     run(sys.executable, "-m", "unittest", "discover", "-s", "eng")
     verify_docs(ROOT)
     cases = index(ROOT)
+    if cases != index(ROOT, "docs/use-cases.en.md"):
+        raise RuntimeError("日英の利用場面の番号と実行例が一致しません。")
     guides = {
         "README.md": EXAMPLE,
         "docs/display.md": EXAMPLE,
@@ -175,8 +177,9 @@ def main():
         for code in re.findall(r"```csharp\n(.*?)```", text, re.S):
             if code.strip() not in example:
                 raise RuntimeError(f"{document} のコードと注文例が一致しません。")
-    if (ROOT / EXAMPLE / "order.md").read_text(encoding="utf-8") not in (ROOT / "README.md").read_text(encoding="utf-8"):
-        raise RuntimeError("README の変更表が注文例と一致しません。")
+    for name in ("README.md", "README.en.md"):
+        if (ROOT / EXAMPLE / "order.md").read_text(encoding="utf-8") not in (ROOT / name).read_text(encoding="utf-8"):
+            raise RuntimeError(f"{name} の変更表が注文例と一致しません。")
     check_project_list(ROOT, PROJECTS)
     run("dotnet", "build", "src/StructuralView" if args.aot else SOLUTION,
         "-c", "Release", "-warnaserror", "-m:2")

@@ -1,10 +1,12 @@
 # 比較表で変更前後の値と追加した明細を表示する
 
+[English](rendering.en.md) ・ [ガイド一覧](README.md)
+
 注文を改訂したとき、確認用の一覧では新旧の数量を一つの欄に並べ、印刷用の表では左右の列に分けられます。追加した明細を開く深さと、明細の並び順も指定できます。
 
 ## 一つの比較から Markdown と HTML を作る
 
-ライブラリとソース生成器を参照するコンソールアプリで、次のコードを `Program.cs` に保存して実行します。
+[パッケージを追加](package-usage.md)したコンソールアプリで、次のコードを `Program.cs` に保存して実行します。
 
 ```csharp
 using System;
@@ -24,12 +26,15 @@ var review = new StructureLayout.Flat(StructureTableShape.Long)
 var style = new StructureStyle
 {
     UICulture = CultureInfo.GetCultureInfo("ja-JP"),
+    Culture = CultureInfo.InvariantCulture,
     Layout = review,
     Labels = new StructureLabels { InlineSeparator = "⇒", Change = "判定" }
 };
 var display = comparison.ForDisplay(style);
 Console.WriteLine(display.RenderMarkdown());
 
+// 表示済みの値を再利用し、印刷時だけ列と順序、展開する深さを変える。
+// Reuse the formatted values and change the columns, order and depth for print.
 var print = review with
 {
     ComparisonOrder = StructureComparisonOrder.After,
@@ -43,11 +48,42 @@ public sealed record Order(Line[] Lines);
 public sealed record Line([property: StructureSchemaKey] int Id, int Quantity);
 ```
 
-Markdown では明細 7、8 の順に数量の変更が「1 ⇒ 2」「3 ⇒ 5」と表示されます。明細 9 の数量も確認できます。HTML では変更後の 8、7 の順に数量を別々の列で表示し、明細 9 は追加された位置だけを表示します。どちらも明細 9 の追加は `comparison.Changes` の 1 件です。
+<details>
+<summary>実行結果の Markdown と HTML を開く</summary>
+
+```text
+| ルート | 項目 | 値 | 判定 |
+| --- | --- | --- | --- |
+| ルート | Lines | *グループ* ⇒ *グループ* | 順序変更 |
+
+### Lines
+
+| キー | 項目 | 値 | 判定 |
+| --- | --- | --- | --- |
+| 7 | Quantity | 1 ⇒ 2 | 変更 |
+| 8 | Quantity | 3 ⇒ 5 | 変更 |
+| 9 | 値 | *欠損* ⇒ *グループ* | 追加 |
+| 9 | Id | *欠損* ⇒ 9 |  |
+| 9 | Quantity | *欠損* ⇒ 4 |  |
+
+<table><thead><tr><th scope="col">ルート</th><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">判定</th></tr></thead><tbody>
+<tr><th scope="row">ルート</th><td>Lines</td><td><em>グループ</em></td><td><em>グループ</em></td><td>順序変更</td></tr>
+</tbody></table>
+<h3>Lines</h3>
+<table><thead><tr><th scope="col">キー</th><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">判定</th></tr></thead><tbody>
+<tr><th scope="row">8</th><td>Quantity</td><td>3</td><td>5</td><td>変更</td></tr>
+<tr><th scope="row">7</th><td>Quantity</td><td>1</td><td>2</td><td>変更</td></tr>
+<tr><th scope="row">9</th><td>値</td><td><em>欠損</em></td><td><em>グループ</em></td><td>追加 (省略)</td></tr>
+</tbody></table>
+```
+
+</details>
+
+Markdown では明細 7、8 の順に数量の変更が「1 ⇒ 2」「3 ⇒ 5」と表示されます。明細 9 の数量も確認できます。HTML では変更後の 8、7 の順に数量を別々の列で表示し、明細 9 は追加された位置だけを表示します。どちらも明細 9 の追加は `comparison.Changes` の 1 件です。残る 3 件は、数量の変更 2 件と、明細 7 と 8 の順序変更 1 件です。
 
 ## 画面に表示した内容を再利用する
 
-上の例では、`ForDisplay` が表示対象を選び、項目名・表示キー・値・翻訳を確定します。同じ結果から `RenderMarkdown`、`RenderHtml`、`WriteMarkdown`、`WriteHtml` を呼び出せます。入力の取得、値の書式化、リソースの解決をやり直しません。単一のツリーや、比較の `display.Before` と `display.After` も出力できます。比較の片側だけを出力する場合、比較表示に含まれている範囲が対象です。
+上の例では、`ForDisplay` が表示対象を選び、項目名・表示キー・値・翻訳を確定します。同じ結果から `RenderMarkdown`、`RenderHtml`、`WriteMarkdown`、`WriteHtml` を呼び出せます。`Render` で始まるメソッドは文字列を返します。`Write` で始まるメソッドには `TextWriter` を渡し、呼び出し元で閉じます。入力の取得、値の書式化、リソースの解決をやり直しません。単一のツリーや、比較の `display.Before` と `display.After` も出力できます。比較の片側だけを出力する場合、比較表示に含まれている範囲が対象です。
 
 再出力では `StructureLayout` を指定して、表の形や追加した枝の展開範囲を変えられます。指定しなければ表示時の配置を使います。左右に異なるスタイルを指定した比較では、配置の既定値は変更後の設定です。表全体の見出しと注記には `ComparisonOrder` で優先する側の文言を使います。左右の項目名、値、パスの区切りはそれぞれの表示を保ちます。
 
@@ -67,7 +103,7 @@ Markdown では明細 7、8 の順に数量の変更が「1 ⇒ 2」「3 ⇒ 5�
 
 ## 表の文言を翻訳する
 
-`StructureLabels` に直接指定した文言が最優先です。未指定の文言には `ResourceResolver` を使えます。たとえばアプリの `ResourceManager` が `resources` なら、`new StructureLabels { ResourceResolver = resources.GetString }` と指定します。キーは `RenderLabels.Item` や `RenderLabels.Added` のように「RenderLabels.」にプロパティ名を続けた文字列で、言語は `UICulture` です。戻り値が null の場合は日本語または英語の既定値を使います。
+`StructureLabels` に直接指定した文言が最優先です。未指定の文言には `ResourceResolver` を使えます。たとえばアプリの `ResourceManager` が `resources` なら、`new StructureLabels { ResourceResolver = resources.GetString }` と指定します。キーは `RenderLabels.Item` や `RenderLabels.Added` のように「RenderLabels.」にプロパティ名を続けた文字列で、言語は `UICulture` です。戻り値が null の場合は、`ja` とその地域別の言語では日本語、それ以外では英語の既定値を使います。
 
 件数の書式には `{0}` を含めます。`CollapsedEventsFormat` は折りたたみによる省略、`HiddenChangesFormat` は非表示、`PartiallyVisibleChangesFormat` は一部だけ表示、`UnrepresentedChangesFormat` は対応する表示位置がない変更に使います。
 

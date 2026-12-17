@@ -38,6 +38,7 @@ internal static class ImmutableInputs
             var before = schema.Read(original);
             var after = schema.Read(updated);
             // 同じ住所を二か所に置いても循環ではない。改訂後も請求先と明細 8 は共有する。
+            // Sharing an address creates no cycle. The revision still shares the billing address and line 8.
             if (!ReferenceEquals(original.Billing, updated.Billing)
                 || !ReferenceEquals(original.Lines[1], updated.Lines[1])
                 || schema.Compare(original, original).HasChanges || schema.CompareTrees(before, before).HasChanges)

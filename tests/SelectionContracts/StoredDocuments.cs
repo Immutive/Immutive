@@ -1,6 +1,7 @@
 using Immutive.StructuralView;
 
 // 生成・手書き・Reflection と Native AOT で、入力を読む前に同じ文書を検査する。
+// Validate the same documents before reading data across generation, manual schemas, reflection and Native AOT.
 internal static class StoredDocuments
 {
     internal static void Check<T>(StructureSchema<T> schema, StructureSchema<T> selected)
@@ -9,6 +10,7 @@ internal static class StoredDocuments
         var definition = schema.ExportStructure(t => t.Name);
         var json = definition.ToJson();
         // 別のオブジェクトに version、value などが繰り返し現れるのは正常。
+        // Separate objects can each have a property called version or value.
         if (schema.RestoreSelection(selection).SaveSelection() != selection ||
             schema.RestoreSelectionParts(selected.ExportSelection()).SaveSelection() != selection ||
             definition.Compare(StructureDefinitionSnapshot.FromJson(json)).Count != 0)

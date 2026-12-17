@@ -14,6 +14,7 @@ internal static class UnicodeKeys
             var prices = schema.GetRepeat<int>(nameof(Stock.Prices));
             var amount = prices.Element.GetField<int>();
             // 見た目の同じ文字列でも、辞書が区別するキーを正規化しない。
+            // Preserve visually identical strings when the dictionary treats them as distinct keys.
             var stock = new Stock(new(StringComparer.Ordinal)
             {
                 ["e\u0301\U0001F642\uFFFD\0"] = 7,
@@ -30,6 +31,7 @@ internal static class UnicodeKeys
             }
 
             // 孤立サロゲートを U+FFFD に置換して別の価格を選ばない。
+            // Replacing an unpaired surrogate with U+FFFD could select a different price.
             foreach (var key in new[] { "\uD800", "\uDC00", "a\uD800b", "\uDC00\uD800" })
             {
                 var special = new Stock(new(StringComparer.Ordinal) { [key] = 7, ["\uFFFD"] = 8 });

@@ -1,6 +1,7 @@
 using Immutive.StructuralView;
 
 // 保存するのは定義の情報と選択。単価と取得処理はアプリで組み立て直す。
+// Save the definition metadata and selection. The app restores the price and its lookup logic.
 internal static class Reopen
 {
     internal static void Check()
@@ -45,6 +46,7 @@ internal static class Reopen
             throw new InvalidOperationException("再帰する計算規則の変更を一度だけ検出できません。");
 
         // 互換性を判断した後、選択を引き継ぐ場合は新しい規則が適用される。
+        // Once compatibility is established, the restored selection uses the new rules.
         if (changed.RestoreSelection(selection).Read(input).Values.Single().Value is not 360 || reads != 2)
             throw new InvalidOperationException("再登録した金額の規則が適用されません。");
         UseCase.Verified(27);

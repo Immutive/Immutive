@@ -38,12 +38,14 @@ var english = RenderTree(tree.Root, en, en);
 Console.Write(japanese);
 
 // 同じ取得結果を、選択順の値とツリーの両方で確認する。
+// Check both selection order and tree traversal against the same read.
 var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "order.txt"));
 if (!tree.Values.Select(v => v.Value).SequenceEqual([1500.5m, 50m, 100m]) ||
     japanese != expected.ReplaceLineEndings("\n") || !english.Contains("Shipping fee = 1,500.50"))
     throw new InvalidOperationException("注文の値または表示が期待と異なります。");
 
 // 生成した定義でも同じ選択を復元して照合する。
+// Restore the same selection on the generated schema to compare both results.
 var generated = Order.StructureSchema.RestoreSelection(selected.SaveSelection()).Read(after);
 if (japanese != RenderTree(generated.Root, ja, ja) || english != RenderTree(generated.Root, en, en))
     throw new InvalidOperationException("生成した定義と Reflection で表示が異なります。");
@@ -73,6 +75,7 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
             }
 
             // 単一値だけを読み、金額はすべて小数点以下 2 桁でそろえる。
+            // Read only scalar values and format every amount with two decimal places.
             var text = node.Value switch
             {
                 null => "(null)",

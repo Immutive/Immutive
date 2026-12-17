@@ -5,6 +5,7 @@ using OrderExample;
 using Immutive.StructuralView;
 
 // 注文例の定義と期待値を直接利用する。数値書式だけを切り替える場合も比較は一度でよい。
+// Reuse the order example and its expected values. Switching number formats requires only one comparison.
 foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order>("orders") })
 {
     var cost = schema.GetField<decimal>("Shipping", "Cost");
@@ -33,6 +34,7 @@ ElementStyles.Verify();
 DisplayDefaults.Verify();
 
 // 名前と順序は別々に上書きできる。表示順を変えても比較順は変わらない。
+// Override names and ordering independently. Display order must leave comparison order intact.
 foreach (var notice in new[] { ShippingNotice.StructureSchema, StructureSchema.From<ShippingNotice>("shipping-notice") })
 {
     var fee = notice.GetField<decimal>("Cost");
@@ -123,6 +125,7 @@ foreach (var source in sources)
 }
 
 // 列挙値と、同じ取得関数を使うキーの翻訳には書式カルチャを使わない。
+// Enum values and keys from the same getter use the UI language for translation, regardless of number format.
 Func<Charge, ChargeKind> keyOf = x => x.Kind;
 var charges = StructureSchema.Define<Charge>("charges", builder =>
 {
@@ -157,6 +160,7 @@ foreach (var schema in new[] { Bill.StructureSchema, StructureSchema.From<Bill>(
         Compare("enum." + example.Language + example.Format, full);
 
         // 翻訳済みの値で検索し、変更後に条件から外れても同じキーの変更を追う。
+        // Match the translated text and follow the same key even after its new value falls outside the filter.
         var filter = chargesField.WhereDisplayValue(other, style, label => label == resources.GetString("Fee", ui));
         var matches = schema.Select(filter.Get(other));
         var updated = new Bill([new(ChargeKind.Service, ChargeKind.Service), new(ChargeKind.Shipping, ChargeKind.Service)]);
@@ -168,6 +172,7 @@ foreach (var schema in new[] { Bill.StructureSchema, StructureSchema.From<Bill>(
 }
 
 // リソースが例外を送出しても呼び出し元の言語を維持する。
+// Preserve the caller's UI culture even if a resource lookup throws.
 foreach (var schema in new[] { ErrorCase.StructureSchema, StructureSchema.From<ErrorCase>("error") })
 {
     try

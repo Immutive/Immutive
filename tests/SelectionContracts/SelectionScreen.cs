@@ -2,6 +2,7 @@ using Immutive.StructuralView;
 using OrderExample;
 
 // 設定画面の選択をまとめて保存し、注文を取得する前に点検する例。
+// Save the selections together and validate them before reading the order.
 internal static class SelectionScreen
 {
     private sealed record Setting(string Name, string SchemaId, string FieldId);
@@ -21,6 +22,7 @@ internal static class SelectionScreen
                     return [(0, "設定全体", "保存した設定を確認")];
                 var setting = settings[index];
                 // 例外の文面は解析しない。定義の変更から確認できた事実だけを表示する。
+                // Report only facts established by the definition diff. Avoid parsing exception messages.
                 var related = changes[(setting.SchemaId, setting.FieldId)];
                 var removed = related.FirstOrDefault(d => d.Kind == StructureDefinitionChangeKind.Removed);
                 var reason = removed switch
@@ -57,6 +59,7 @@ internal static class SelectionScreen
         var original = Define(false);
         var snapshot = StructureDefinitionSnapshot.FromJson(original.ExportStructure(t => t.Name).ToJson());
         // 画面には各指定の名前と、定義の差分を調べる対象の ID を残す。
+        // Keep a label and the IDs to check in the definition diff for each request.
         static Setting Save(string name, StructureFieldInfo field) => new(name, field.SchemaId, field.Id);
         var lines = original.GetRepeat<Line>("Lines");
         var price = lines.ByKey(7).Get(line.GetField<decimal>("Price"));
@@ -104,6 +107,7 @@ internal static class SelectionScreen
             var json = original.Select(original.GetField<decimal>("Cost"), count,
                 original.GetField<decimal>("Tax")).SaveSelection();
             // 一括追加で選ぶのは配置、違いを確かめたいのは登録時の宣言。
+            // For bulk additions, select the placement and check the original declaration for changes.
             Setting[] settings = [new("送料", "quote", "Cost"), new("明細数", count.Info.SchemaId, count.Info.Id),
                 new("税額", "extra", "Tax")];
             var saved = original.ExportStructure(t => t.Name);
@@ -162,6 +166,7 @@ internal static class SelectionScreen
         Shipment[] after = [new(2, []), new(1, [new(8, 150m, 3), new(7, 50m, 2)])];
 
         // 4 指定の結果は 6 件。2 件の欠損が示す位置は同じ明細一覧まで。
+        // Four requests yield six results. Both missing paths end at the same list of lines.
         var selected = schema.Select(requests);
         var values = selected.Read(before).Values.ToArray();
         if (reads != 1 || values is not [
@@ -172,6 +177,7 @@ internal static class SelectionScreen
             throw new InvalidOperationException("指定順の取得結果または欠損の位置が異なります。");
 
         // 全件・条件指定が空でも、指定の位置を空欄として残す。一覧を読むのは入力ごとに 1 回。
+        // Keep empty results in their original slots. Read the list just once per input.
         StructureValue[][] ReadColumns(Shipment[] input)
         {
             var results = selected.Read(input).Values.ToLookup(v => v.SelectionIndex!.Value);
@@ -189,6 +195,7 @@ internal static class SelectionScreen
             throw new InvalidOperationException("可変件数の結果を指定ごとに区別できません。");
 
         // 比較では片側で条件に合致すれば両側の元値を比較する。
+        // If either side qualifies, compare the original values on both sides.
         var comparison = selected.Compare(before, after);
         var change = comparison.Changes.Single(x => x.Kind == StructureChangeKind.Modified);
         if (change is not { Path: [_, { Key: 1 }, _, { Key: 7 }, { MemberId: "Subtotal" }],
@@ -197,6 +204,7 @@ internal static class SelectionScreen
             throw new InvalidOperationException("並べ替え後の明細 7 の小計を追跡できません。");
 
         // 同じ値を指す指定は、個別に復元できても一括の選択では重複する。
+        // Two requests can restore individually yet select the same value when combined.
         var onePrice = shipment1.ByKey(7).Get(price);
         var allPrices = all.All().Get(price);
         foreach (var request in new[] { onePrice, allPrices })

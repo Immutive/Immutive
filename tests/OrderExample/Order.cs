@@ -3,6 +3,8 @@ using System.Resources;
 
 namespace OrderExample;
 
+// この例は属性を付けた場合と付けない場合でモデルを共有する。通常のアプリでは条件分岐は不要。
+// The example builds the model with and without these attributes. Applications can omit the conditional directives.
 #if STRUCTURAL_VIEW
 [Immutive.StructuralView.GenerateStructureSchema("orders")]
 #endif

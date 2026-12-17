@@ -32,6 +32,7 @@ internal static partial class ReuseBoundaries
     private enum Enumeration { None, Partial, Complete }
 
     // 比較の作業領域やローカル変数を GC の対象外に残さず、片側の結果だけを持ち帰る。
+    // Return only one side so the test's locals and temporary comparison state can be collected.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (StructureTree, WeakReference, decimal) KeepSide(StructureSchema<Order> schema,
         bool fromTrees, bool keepBefore, Enumeration mode)
@@ -65,6 +66,7 @@ internal static partial class ReuseBoundaries
         foreach (var result in new[] { schema.Compare(left, right), schema.CompareTrees(schema.Read(left), schema.Read(right)) })
         {
             // 条件から外れる側も、相手の判定が必要。値一覧を先に開いた場合にも変更を保つ。
+            // The side that fails the filter still needs the other side's match, even when values are read first.
             var low = left == after ? result.Before : result.After;
             var value = low.Values.Single();
             Assert(value.Value is 50m && low.TryGetNode(value.Path, out var node) && node.Value is 50m);
@@ -105,6 +107,7 @@ internal static partial class ReuseBoundaries
         }
 
         // 同値でもルート参照が異なる注文は、通常どおり二つの入力として扱う。
+        // Equal orders with distinct root references still require two independent inputs.
         reads = 0;
         var copy = order with { };
         Assert(order == copy && !ReferenceEquals(order, copy));

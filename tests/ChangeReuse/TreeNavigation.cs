@@ -57,6 +57,7 @@ internal static class TreeNavigation
         Assert(!found!.TryGetNode(relative, out _));
 
         // キーの表記が異なっても、同じ規則で作った位置を辞書キーとして使える。
+        // Paths built with the same matching rule support dictionary lookup even if key spellings differ.
         var rebuilt = StructurePath.Create(found.Path.LeafFirst().Reverse());
         Assert(rebuilt.Equals(path) && rebuilt.GetHashCode() == path.GetHashCode());
         Assert(rebuilt[1].Key is "b" && rebuilt[1].KeyType == typeof(string));

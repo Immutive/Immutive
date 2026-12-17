@@ -33,6 +33,7 @@ internal static class MapAndCoordinate
             Reject(() => map.ByCoordinate(1, 2));
 
             // 比較器が同一と判定するキーは対応付ける。表記は左右で保持する。
+            // Match equivalent keys, preserving the spelling on each side.
             var before = new Products(new(StringComparer.OrdinalIgnoreCase)
                 { ["A"] = new(1, 10m), ["B"] = new(2, 20m) }, []);
             var after = new Products(new(StringComparer.OrdinalIgnoreCase)
@@ -59,6 +60,7 @@ internal static class MapAndCoordinate
         var input = new Stock(new() { ["A"] = 15m }, ["A"]);
         Check(stockKeys.Read(input).Values.Single() is { IsMapKey: true, Value: "A" });
         // キーと値を同時に選んでもツリー上の位置は一つ。Values では両方を選択順に区別する。
+        // The key and value share one tree location. Values distinguishes them in selection order.
         var both = stock.Select(prices.Key("A"), prices.ByKey("A"));
         var tree = stock.RestoreSelection(both.SaveSelection()).Read(input);
         var values = tree.Values.ToArray();
@@ -70,6 +72,7 @@ internal static class MapAndCoordinate
             is { IsMapKey: false, Value: "A" });
 
         // 入れ子と同名のメンバーがあっても、辞書のキーと値側の項目を選び分ける。
+        // Select the dictionary key separately from members named Key and AllKeys on the nested value.
         var warehouses = Warehouses.StructureSchema;
         var packages = Warehouses.StructureFields.Sites.ByIndex(1).Packages;
         var selection = warehouses.Select(packages.Key("B"), packages.ByKey("B").Key, packages.ByKey("B").AllKeys);

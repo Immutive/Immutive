@@ -40,6 +40,7 @@ internal static class PriceRecovery
             });
 
         // 検索は左右のどちらかが条件を満たせば一致する。
+        // A match on either side includes the product in the comparison.
         var matches = items.WhereDisplayValue(items.Price, style, text => text == "取込失敗");
         var search = schema.Select(matches.Price).Compare(before, after);
         var candidates = search.Changes.Where(c => c.Kind == StructureChangeKind.Modified).ToArray();
@@ -47,11 +48,13 @@ internal static class PriceRecovery
             throw new InvalidOperationException("表示文字の検索");
 
         // 回復は明示されたエラーから数値への変更に限定する。
+        // Count a recovery only when an explicit error becomes a numeric price.
         var recovered = candidates.Single(c => c.Before?.Value is Price.Error && c.After?.Value is Price.Value);
         var id = (int)recovered.Path[^2].Key!;
         if (id != 7) throw new InvalidOperationException("価格が回復した商品");
 
         // 表示言語に依存せず「価格未着」から入荷価格が判明した商品を抽出する。
+        // Use the status code to find newly available prices in any UI language.
         var pending = items.Where(items.Price, price => price is Price.Unavailable { Code: "PENDING" });
         var arrived = schema.Select(pending.Price).Compare(before, after);
         var update = arrived.Changes.Single(c => c.Kind == StructureChangeKind.Modified);
@@ -60,6 +63,7 @@ internal static class PriceRecovery
             throw new InvalidOperationException("価格未着から数値への変更");
 
         // 商品 8 は画面ではどちらも 120.00 だが、元の値の種類が変わっている。
+        // Both prices for product 8 display as 120.00. The value changed from a number to text.
         var all = schema.Select(items.All().Price);
         var changes = schema.RestoreSelection(all.SaveSelection()).Compare(before, after);
         var display = changes.ForDisplay(style);

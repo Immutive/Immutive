@@ -64,6 +64,7 @@ internal static partial class DisplayTree
         Check(screen.GetCounterpart(order.ForDisplay(customer).Values.First()) is null);
 
         // 表示用の丸めや翻訳にかかわらず、別システムに渡す金額は元の decimal。
+        // Send the original decimal amount to other systems regardless of display rounding or language.
         var exported = comparison.After.Values
             .Where(v => v.Path is [{ MemberId: "Lines" }, { Key: int }, { MemberId: "UnitPrice" }])
             .Select(v => new Price((int)v.Path[1].Key!, (decimal)v.Value!)).ToArray();
@@ -79,6 +80,7 @@ internal static partial class DisplayTree
         Check(invisible is { Before.Root: null, After.Root: null } && invisible.HiddenChangeCount == screen.ChangeCount);
 
         // 明細 8 を隠すと、残る明細 7 だけからは並べ替えを確認できない。
+        // After hiding line 8, line 7 alone cannot reveal the reorder.
         var reversed = before with { Lines = before.Lines.Reverse().ToArray() };
         var reordered = schema.Compare(before, reversed);
         var line8 = reordered.Before.Root.Children.Single(n => n.Path is [{ MemberId: "Lines" }])
@@ -92,6 +94,7 @@ internal static partial class DisplayTree
         Check(visibleLines.Children.Single().GetSourcePath() is [_, { Key: 7 }]);
 
         // 変更を一部だけ表示しても追加と削除は元の明細単位で数える。
+        // A partially visible addition or removal still counts once per original line.
         var hidePrice = Style.WithMember<Line>("UnitPrice", new() { Hidden = true });
         var reduced = after with { Lines = [after.Lines[1]] };
         foreach (var result in new[] { schema.Compare(after, reduced), schema.Compare(reduced, after) })
@@ -105,6 +108,8 @@ internal static partial class DisplayTree
 
     // キー 1, 2, 3 の重複のない全ての部分順列を左右で組み合わせる。
     // 全行同じ表示名を付け、並びや表示名に依存する誤った照合を検出する。
+    // Pair every ordered subset of keys 1, 2 and 3 with every other subset, including itself.
+    // Give all lines the same label to expose matching by name or position.
     private static void CheckMatching(StructureSchema<Order> schema)
     {
         var style = (Style with { DifferencesOnly = false })

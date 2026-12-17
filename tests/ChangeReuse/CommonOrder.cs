@@ -10,6 +10,7 @@ internal static class CommonOrder
     internal static void Check()
     {
         // 取り込みデータの整数はセント。見積りは同じ通貨の小数表記。
+        // The import uses whole cents. The quote expresses the same currency in decimal units.
         ImportedLine[] imported = [new("A", 1250), new("B", 400), new("C", 600)];
         QuoteLine[] quoted = [new("a", 12.50m), new("b", 4.75m), new("d", 6m)];
 

@@ -300,6 +300,7 @@ public static class Probe
         Check(schema.Read(before).RenderMarkdown() == reflection.Read(before).RenderMarkdown());
 
         // 入力の循環だけは契約違反。経路をたどった時点で拒否する。
+        // A recursive definition is valid. Traversing a cycle in the input must fail.
         var loop = new Part[1];
         var cyclic = new Part(1, 2, new(leaf, loop, new()));
         loop[0] = cyclic;

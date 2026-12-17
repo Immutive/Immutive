@@ -1,6 +1,8 @@
 # v0.1.0 から v0.2.0 へ更新する
 
-モデルを定義したプロジェクトと利用側の両方で [パッケージを更新](../README.md#プロジェクトに追加する)します。スキーマはデータの読み方を定め、ツリーは一つの入力から得た結果を表します。
+[English](upgrade-0.2.en.md) ・ [ガイド一覧](README.md)
+
+[v0.2.0 の配布ページ](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0)から `Immutive.StructuralView.0.2.0.nupkg` を取得し、展開せずにローカルの NuGet ソースに置きます。モデルを定義したプロジェクトと利用側の両方で、パッケージの版を `0.2.0` にそろえます。スキーマはデータの読み方を定め、ツリーは一つの入力から得た結果を表します。
 
 ## モデルと呼び出し側を更新する
 
@@ -16,7 +18,7 @@
 | `StructureKey`、`StructureId`、`StructureIgnore` | `StructureSchemaKey`、`StructureSchemaMemberId`、`StructureSchemaIgnore` |
 | `StructureLabel`、`StructureOrder` | `StructureDisplayName`、`StructureDisplayOrder` |
 
-名前空間は `Immutive.StructuralView` のままです。`Order.StructureFields`、`Read`、`Compare`、標準の `Display` と `DisplayFormat` は引き続き使えます。[注文モデル](../tests/OrderExample/Order.cs)と[比較するコード](../examples/OrderReview/Program.cs)を参考に、モデルを含めて再ビルドしてください。
+名前空間は `Immutive.StructuralView` のままです。`Order.StructureFields`、`Read`、`Compare`、標準の `Display` と `DisplayFormat` は引き続き使えます。[注文モデル](https://github.com/Immutive/StructuralView/blob/v0.2.0/tests/OrderExample/Order.cs)と[比較するコード](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/Program.cs)を参考に、モデルを含めて再ビルドしてください。
 
 ## 表示設定を更新する
 
@@ -28,7 +30,7 @@
 | `Layout = StructureLayout.Grouped` | `Layout = new StructureLayout.Grouped()` |
 | `UseFullPath = false` をスタイルに指定 | 表の設定で指定。平たい表なら `Layout = new StructureLayout.Flat { UseFullPath = false }` |
 
-同じ比較結果を[複数の配置で出力](../examples/OrderReview/tables.md)できます。独自の画面には `ForDisplay(style)` を使えます。
+同じ比較結果を[複数の配置で出力](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/tables.md)できます。独自の画面には `ForDisplay(style)` を使えます。
 
 ## 保存済みの設定を読み直す
 
@@ -37,4 +39,6 @@
 3. `RestoreSelection` で選択を復元します。形式 1 の単一値と `ByIndex` は現在の定義と照合できます。**形式 1 に `ByKey` または `All` が含まれると、選択全体が拒否されます。** 以前の照合規則を確認できないためです。`ArgumentException` を処理し、現在のスキーマで項目を選び直します。
 4. 選択内容を確認した後、`SaveSelection` で形式 2 の設定を保存します。キーの照合方法を変更するときはアプリ側で `policyId` も更新します。
 
-[同じ明細を照合する例と復元条件](keys.md#保存した選択を復元する)
+v0.1.0 は形式 2 の定義と選択を読み込めません。旧版でも開く場合は、以前の設定を上書きせず、新しい設定を別に保存してください。
+
+[同じ明細を照合する例と復元条件](keys.md#保存した選択を復元する) ／ [v0.2.0 からさらに更新する](compatibility.md#v020-から更新する)

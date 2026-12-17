@@ -1,23 +1,49 @@
 # 配列の 2 番目の金額だけを比較する
 
+[English](sequences.en.md) ・ [ガイド一覧](README.md)
+
 買い物かごには割引額の配列と、商品ごとの明細があります。明細は並び替わるので ID で追い、割引額と手数料は位置ごとに意味が決まっているので添字で選びます。
 
+値のツリーで `Discounts` の直下にあるのは一つずつの金額です。`Lines` の下には明細があり、それぞれの `Fees` の下に手数料があります。`ByIndex(1)` は元の配列の 2 番目を指します。
+
+[パッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。配列は結果を使い終わるまで変更しません。
+
 ```csharp
+using System;
+using System.Linq;
+using Immutive.StructuralView;
+
+var before = new Cart([10, 20], [new(7, [2, 3]), new(8, [5, 6])]);
+var after = new Cart([11, 15, 5], [new(8, [9, 7]), new(7, [1, 4])]);
+var fields = Cart.StructureFields;
+// 明細は移動しても ID で追い、その明細内の手数料は位置で選びます。
+// Follow the line by ID across reordering, then select its fee by position.
+var selected = Cart.StructureSchema.Select(
+    fields.Discounts.ByIndex(1),
+    fields.Lines.ByKey(7).Fees.ByIndex(1));
+var comparison = selected.Compare(before, after);
+Console.WriteLine(string.Join(", ", comparison.Before.Values.Select(v => v.Value)));
+Console.WriteLine(string.Join(", ", comparison.After.Values.Select(v => v.Value)));
+Console.WriteLine(comparison.Changes.Count());
+
+// 手書きの定義では、割引額だけをすべて読みます。
+// Read all discounts with a separate, handwritten schema.
+var discounts = StructureSchema.Define<Cart>("discounts",
+    b => b.RepeatValues<int[], int>("Discounts", cart => cart.Discounts));
+Console.WriteLine(discounts.Read(after).Values.Count());
+
 [GenerateStructureSchema("cart")]
 internal sealed record Cart(int[] Discounts, CartLine[] Lines);
 internal sealed record CartLine([property: StructureSchemaKey] int Id, int[] Fees);
 ```
 
-値のツリーで `Discounts` の直下にあるのは一つずつの金額です。`Lines` の下には明細があり、それぞれの `Fees` の下に手数料があります。`ByIndex(1)` は元の配列の 2 番目を指します。
+最初の 2 行は選んだ金額、続く 2 行は変更件数と改訂後の割引額の総件数です。
 
-```csharp
-var before = new Cart([10, 20], [new(7, [2, 3]), new(8, [5, 6])]);
-var after = new Cart([11, 15, 5], [new(8, [9, 7]), new(7, [1, 4])]);
-var fields = Cart.StructureFields;
-var selected = Cart.StructureSchema.Select(
-    fields.Discounts.ByIndex(1),
-    fields.Lines.ByKey(7).Fees.ByIndex(1));
-var comparison = selected.Compare(before, after);
+```text
+20, 3
+15, 4
+2
+3
 ```
 
 | 選んだ値 | 変更前 | 変更後 |
@@ -31,16 +57,13 @@ var comparison = selected.Compare(before, after);
 
 - `fields.Discounts.Where(amount => amount > 17)` は、変更前後のどちらかで条件を満たす位置を選びます。この例では 20 と 15 を比較します。[翻訳や書式を反映した検索](display.md#表示文字列で明細を探す)には `WhereDisplayValue(style, test)` を使います。
 - `Read` で指定した位置に要素がなければ `Missing`、途中の配列自体が null なら `NullAncestor` です。`int?[]` で要素の値が null の場合は `Present` です。
-- `All()` と `ByIndex` の選択は保存・復元できます。条件関数を含む選択は実行時に作ります。
+- `All()` と `ByIndex` の選択は保存・復元できます。条件関数を含む選択は[実行時に作ります](filters.md)。
 
 ## 実行時に割引額だけを定義する
 
 `RepeatValues` にはコレクションと要素の宣言型を順に指定します。1 次元配列や、`IReadOnlyCollection<T>` を実装する一覧に使えます。
 
-```csharp
-var discounts = StructureSchema.Define<Cart>("discounts",
-    b => b.RepeatValues<int[], int>("Discounts", cart => cart.Discounts));
-```
+上の `discounts` は `cart` とは別のスキーマ ID を持つため、`cart` で保存した選択をそのまま復元できません。選択を引き継ぐ場合は、次の例のようにスキーマ ID、項目 ID、照合規則をそろえます。
 
 ### 配列と読み取り専用リストを同じ設定で読む
 

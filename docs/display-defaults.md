@@ -1,5 +1,7 @@
 # 見積書の表示を切り替え、翻訳の不足を調べる
 
+[English](display-defaults.en.md) ・ [ガイド一覧](README.md)
+
 見積書の送料を購入者の画面では隠し、社内の確認画面では表示します。どちらの画面も同じ比較結果を使います。フランス語の訳が不足していれば、見積書を受け取る前に不足の一覧を作れます。
 
 [生成・Reflection・手書きの定義を照合する実行例](../tests/DisplayContracts/DisplayDefaults.cs) では、入れ子の明細、辞書のキー、再帰する部品も検証します。リポジトリのルートから実行できます。
@@ -11,7 +13,7 @@ dotnet run --project tests/DisplayContracts -c Release -f net11.0
 
 ## 見積書を二つの画面に表示する
 
-[利用の準備](package-usage.md) を済ませたコンソールプロジェクトで、ルート名前空間を `OrderExample` にします。プロジェクト直下に [既定の英語](../tests/DisplayContracts/EstimateLabels.resx)、[日本語](../tests/DisplayContracts/EstimateLabels.ja.resx)、[フランス語](../tests/DisplayContracts/EstimateLabels.fr.resx) の 3 ファイルを置きます。次が `Program.cs` 全体です。
+[利用の準備](package-usage.md) を済ませたコンソールプロジェクトで、プロジェクトファイルの `<PropertyGroup>` に `<RootNamespace>OrderExample</RootNamespace>` を追加します。プロジェクト直下に [既定の英語](../tests/DisplayContracts/EstimateLabels.resx)、[日本語](../tests/DisplayContracts/EstimateLabels.ja.resx)、[フランス語](../tests/DisplayContracts/EstimateLabels.fr.resx) の 3 ファイルを置きます。次が `Program.cs` 全体です。
 
 ```csharp
 using System;
@@ -43,6 +45,8 @@ internal static class Program
     {
         var schema = Estimate.StructureSchema;
         var fr = CultureInfo.GetCultureInfo("fr");
+        // 入力がなくても、言語別ファイルにない翻訳を調べられる。
+        // Check the exact language file before any estimates arrive.
         var missing = schema.GetMissingTranslations(fr);
         Console.WriteLine("フランス語の不足　" + string.Join("、", missing.Select(x => x.Key)));
 
@@ -55,6 +59,8 @@ internal static class Program
             UICulture = CultureInfo.GetCultureInfo("ja-JP"),
             Culture = CultureInfo.InvariantCulture
         };
+        // 購入者用の設定はそのまま使い、社内画面でだけ送料を表示する。
+        // Keep the customer style and show shipping only in the staff view.
         var staff = customer.WithMember(Estimate.StructureFields.Shipping, new() { Hidden = false });
         foreach (var style in new[] { customer, staff })
         {
@@ -73,7 +79,7 @@ internal static class Program
 変更は 3 件
 ```
 
-送料の変更は `$.Shipping` に残ります。表示を切り替えても、論理ツリーの形、比較、保存済みの選択は変わりません。入力は結果を使い終わるまで不変に保ちます。非表示にした値も元の結果から読めるため、アクセス制御はアプリが行います。
+購入者の画面には税額と商品代、社内の画面にはさらに送料が表示されます。どちらも送料の変更は `$.Shipping` に残ります。表示を切り替えても、論理ツリーの形、比較、保存済みの選択は変わりません。入力は結果を使い終わるまで不変に保ちます。非表示にした値も元の結果から読めるため、アクセス制御はアプリが行います。
 
 ## 名前と翻訳キーを宣言する
 

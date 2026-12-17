@@ -81,6 +81,7 @@ internal static class Boundaries
         Reject<ArgumentException>(() => removed.ExtendAll<Address>("quote", b => b.Scalar("Zone", x => 0)));
 
         // 同じ型でも別定義にある空き ID は使える。全配置への一括追加では一か所でも予約済みなら拒否する。
+        // A separate definition of the same type can reuse a free ID. One reservation blocks a bulk addition.
         var other = StructureSchema.Define<Address>("other", b => b.Scalar("Area", x => x.Zone));
         var orders = StructureSchema.Define<Order>("orders", b =>
         {

@@ -67,6 +67,7 @@ internal static class ComparisonOrder
                         }
 
                         // 途中で停止する全位置と、停止せず完了する場合を照合する。
+                        // Check every possible stopping point and a traversal that runs to completion.
                         for (int stop = 1; stop <= expected.Length + 1; stop++)
                         {
                             var visitor = new Visitor(expected, stop);
@@ -125,6 +126,7 @@ internal static class ComparisonOrder
                 continue;
             }
             // 照合では同じキーでも、項目として読む Code の大文字・小文字は区別する。
+            // Keys match without regard to case, but Code as a field remains case-sensitive.
             if (choice == Choice.Full && old.Code != line.Code)
                 yield return new(StructureChangeKind.Modified, path.AppendMember(nameof(PriceLine.Code)),
                     old.Code, line.Code);
@@ -164,6 +166,7 @@ internal static class ComparisonOrder
         internal void Check(Edit actual)
         {
             // Equals は同値キーを同じ位置として扱う。返されたキーの表記も別に検査する。
+            // Equals treats equivalent keys as one position. Also check the spelling returned for each key.
             if (this != actual || (Path.Count > 1 && !Equals(Path[1].Key, actual.Path[1].Key)))
                 throw new InvalidOperationException($"期待 {this}、実際 {actual}");
         }

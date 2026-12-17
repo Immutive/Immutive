@@ -1,10 +1,12 @@
 # StructuralView の概念設計
 
+[English](design.en.md) ・ [ガイド一覧](README.md)
+
 **論理スキーマはツリーです。行・列・テーブルは表を出力するときに決めます。** 同じ注文から階層表示と明細表を作っても、明細の識別方法や、どの値が変わったかは共通です。
 
 **入力は、不変かつ非循環のスナップショットです。** 訂正するときは新しい値を作ります。変更のない枝を共有できます。
 
-この文書には、この版で採用している設計とその理由を記します。使い方は[注文の実行例](../examples/OrderReview/Program.cs)、変更時の確認方法は[検証手順](verification.md)からたどれます。
+この文書には、この版で採用している設計とその理由を記します。[注文の実行例](../examples/OrderReview/Program.cs)は、[注文モデルと変更前後のデータ](../tests/OrderExample/Order.cs)を使います。変更時の確認方法は[検証手順](verification.md)からたどれます。
 
 ## 入力の不変性
 
@@ -38,7 +40,9 @@ StructureSchema<T>                         入力から独立した定義
 | `Group` グループ | 名前の付いた子を持つ | 配送設定の中に送料がある |
 | `Repeated` 繰り返し | 要素の定義を一つ持つ | 明細ごとに同じ定義を使う |
 
-要素自体が単一値の場合も、グループや繰り返しを含む部分ツリーの場合もあります。たとえば[出荷ごとの梱包数量](views.md#繰り返しの中をたどる)では、外側の繰り返しは出荷 ID、内側の数量は位置で照合します。出荷が 0 件でも、`GetFields(parent)` で要素の定義をたどれます。再帰する枝の子孫を一括で取得するときは `GetDescendants` に深さの上限を指定します。
+要素自体が単一値の場合も、グループや繰り返しを含む部分ツリーの場合もあります。辞書では、`GetFields(parent)` で値の定義に加えて[キーの定義](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)も取得できます。キーの定義は `IsMapKey` が `true` です。
+
+たとえば[出荷ごとの梱包数量](views.md#繰り返しの中をたどる)では、外側の繰り返しは出荷 ID、内側の数量は位置で照合します。出荷が 0 件でも、`GetFields(parent)` で要素の定義をたどれます。再帰する枝の子孫を一括で取得するときは `schema.GetDescendants(parent, maxDepth: 2)` のように深さの上限を指定します。深さ 1 は直下の子、2 は孫までです。上限なしで再帰する枝をたどろうとすると `InvalidOperationException` になります。
 
 [注文の例](selection.md#注文のツリーから選ぶ)では、`Order.StructureFields.Lines.UnitPrice` は明細に共通の単価の定義を指します。`Order.StructureFields.Lines.ByKey(7).UnitPrice` は明細 7 の単価を選ぶ指定です。どちらもこの時点では金額を取得しません。
 
@@ -181,7 +185,7 @@ dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net10.0
 ```
 
-[小さな入力を全列挙する検査](combination-tests.md)も実行します。それぞれのテストの最後に、成功時は次のメッセージが表示されます。
+上の二つのテストでは、[小さな入力を全列挙する検査](combination-tests.md)も実行します。成功すると、最後にそれぞれ次のメッセージが表示されます。
 
 ```text
 項目の選択・取得・比較を確認しました。

@@ -8,6 +8,7 @@ internal readonly record struct Pair<T>(T Required, T? Optional) where T : struc
 internal enum State : byte { Open = 1 }
 
 // 各値型で下限から上限への変更と、null から上限への変更を同時に検査する。
+// Check each value type from minimum to maximum and from null to maximum in the same comparison.
 [GenerateStructureSchema("limits")]
 internal sealed class Limits(bool upper)
 {
@@ -119,6 +120,7 @@ internal static class ScalarLimits
     private sealed record Change(Type Type, object? Low, object? High);
 
     // 元のモデルから期待する位置・型・値を得る。生成した定義を期待値には使わない。
+    // Derive expected paths, types and values directly from the model to check the generated schema independently.
     private static Dictionary<StructurePath, Change> Expected(Limits low, Limits high)
     {
         var result = new Dictionary<StructurePath, Change>();

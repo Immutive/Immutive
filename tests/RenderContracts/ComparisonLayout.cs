@@ -131,6 +131,7 @@ internal static class ComparisonLayout
             Require(comparison.Before.RenderMarkdown(inline) == comparison.Before.RenderMarkdown(split));
         }
         // 横持ちの空いた欄に直前の明細の値や判定を残さない。
+        // An empty cell in a wide table must never carry over the preceding line's value or status.
         var splitWide = English with
         {
             Layout = new StructureLayout.Flat(StructureTableShape.Wide) { InlineValues = false },

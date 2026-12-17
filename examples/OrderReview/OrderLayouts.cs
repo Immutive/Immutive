@@ -26,6 +26,7 @@ internal static class OrderLayouts
         var changes = vertical with { DifferencesOnly = true };
 
         // 比較結果の左右はどちらも StructureTree。同じ結果に設定だけを替えて渡します。
+        // Reuse the trees on both sides of the comparison and vary only the layout.
         var items = new (string Title, string Call, string Markdown, string Html)[]
         {
             ("親子関係をたどる", "result.After.RenderHtml(tree)",
@@ -52,6 +53,7 @@ internal static class OrderLayouts
             string.Join("\n", items.Select(x => $"## {x.Title}\n\n`{x.Call.Replace("Html", "Markdown")}`\n\n{x.Markdown}")));
 
         // ページの装飾はアプリ側で行います。表とリストはライブラリが出力した HTML です。
+        // The application styles the page. The library renders the tables and lists.
         File.WriteAllText(Path.Combine(folder, "tables.html"), $$"""
             <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <title>{{title}}</title>

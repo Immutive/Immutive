@@ -2,6 +2,7 @@ using Immutive.StructuralView;
 using OrderExample;
 
 // 注文画面の DB では、明細の指定を 1 行ずつ保存する。明細キーの列は整数。
+// Store one line request per database row, with an integer column for the line key.
 internal static class StoredColumns
 {
     private sealed record Setting(string SchemaId, string RepeatId, string FieldSchemaId, string FieldId, int LineId);
@@ -36,6 +37,7 @@ internal static class StoredColumns
         }
 
         // この画面で扱える型と階層は既知。どの明細のどの項目を読むかは実行時に決まる。
+        // The types and nesting are known. The user chooses the line and field at runtime.
         StructureSelection<Order> Bind(Setting saved)
         {
             var field = Resolve(saved);
@@ -48,6 +50,7 @@ internal static class StoredColumns
         StructureSchema<Order> Open(string definition, params Setting[] settings)
         {
             // この画面は定義に変更があれば再確認する。保存した選択の JSON は必要ない。
+            // Prompt for review on any definition change. This screen needs no saved selection JSON.
             var previous = StructureDefinitionSnapshot.FromJson(definition);
             if (previous.Compare(current.ExportStructure(t => t.Name)).Count != 0)
                 throw new InvalidDataException("保存した定義と現在の定義が異なります。");
@@ -72,12 +75,14 @@ internal static class StoredColumns
         Reject(() => Open(Definition("line/v2"), price));
 
         // 利用者が項目とキーを訂正。元の列名や表示名から移動先を推定しない。
+        // The user corrects the field and key. Old column names and labels cannot determine the destination.
         var corrected = retired with { FieldId = menu["Price"].Id, LineId = 7 };
         Setting[] requests = [corrected, price with { LineId = 9 }, quantity, quantity with { LineId = 9 }];
         var selected = Open(saved, requests);
         if (reads != 0) throw new InvalidOperationException("設定の点検中に注文を読みました。");
 
         // 元の設定は指定の位置で特定する。欠損のパスは複数の指定で重なるので索引から除く。
+        // Use the selection index to identify the setting. Several missing requests can share one path.
         var comparison = selected.Compare(OrderCase.Before(), OrderCase.After());
         var values = comparison.After.Values.ToArray();
         if (!values.Select(v => v.SelectionIndex).SequenceEqual([0, 1, 2, 3]))

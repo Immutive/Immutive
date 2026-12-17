@@ -1,5 +1,7 @@
 # 配布前に行う追加の検査
 
+[English](assurance.en.md) ・ [ガイド一覧](README.md)
+
 [通常の検証](verification.md)と[比較規則の検査](quality.md)に加え、ビルド環境や使い方が変わっても結果を再現できるかを調べます。
 
 ## 普段の変更で確認する範囲
@@ -34,7 +36,7 @@ dotnet pack src/StructuralView -c Release -warnaserror -o artifacts/candidate
 python3 eng/check_rebuild.py artifacts/candidate/*.nupkg
 ```
 
-二つの作業ツリーで、本体と生成器の DLL、XML ドキュメント、パッケージ情報、同梱 README の SHA-256 が一致するかを調べます。生成物の欠損や実行漏れを検出する仕組み自体は `python3 -m unittest discover -s eng` と `python3 -m unittest discover -s eng/qa` で検査します。
+二つの作業ツリーで、本体と生成器の DLL、XML ドキュメント、パッケージ情報、同梱の README と LICENSE の SHA-256 が一致するかを調べます。生成物の欠損や実行漏れを検出する仕組み自体は `python3 -m unittest discover -s eng` と `python3 -m unittest discover -s eng/qa` で検査します。
 
 ### 初見の人が同じ選択を復元できるか
 
@@ -51,7 +53,7 @@ python3 eng/first-use/score.py artifacts/candidate/*.nupkg --answer Answer.cs
 
 ### 新旧のパッケージを同じ入力で測る
 
-公開済みの [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) を `artifacts/baseline` に置き、前述の候補版と比較します。
+公開済みの [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) の nupkg を `artifacts/baseline` に置き、[SHA-256 を確認](distribution.md#入手したファイルを確かめる)した上で、前述の候補版と比較します。各フォルダーの nupkg は 1 個にします。
 
 ```sh
 python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg --quick
@@ -60,7 +62,7 @@ python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg
 
 [計測用の注文](../eng/paired/Program.cs)は変更なし、先頭だけ、末尾だけ、間隔を空けた変更、全件変更です。値、キー、項目、件数、変更の有無を事前に確認します。生成と Reflection、単価だけを選んだ場合の件数と最初の変更の有無を測ります。各プロセス内で予備実行後に 5 標本の中央値を求めます。実行順を組ごとに逆にし、同じ条件の結果と時間比、割り当てを `artifacts/paired` に記録します。短縮版は 32 件で 2 組、通常版は 128・1,024・4,096 件で 6 組です。版間の比率は調査用です。通常の性能ゲートとは区別します。
 
-通常の PR は短縮版、手動での Verify は通常版を実行します。どちらも外部の比較用パッケージを復元しません。
+PR と `main` への push は短縮版、手動での Verify は通常版を実行します。どちらも外部の比較用パッケージを復元しません。
 
 ### 他の実装との比較
 

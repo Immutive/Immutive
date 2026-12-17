@@ -1,6 +1,10 @@
 # 公開型と利用場面
 
-型を調べたいときは表の番号から[利用場面と実行例](use-cases.md)を参照してください。例として、変更に対応する画面上の位置を調べるには 30、並べ替えが一部しか見えない場合は 43 を確認します。
+[English](public-types.en.md) ・ [ガイド一覧](README.md)
+
+型名でこのページを検索し、表の番号から[利用場面と実行例](use-cases.md)を参照してください。例えば、`StructureDisplayComparison` を使っている場合、表示位置から変更を調べるには [30 の表示ツリー](../tests/DisplayContracts/DisplayTree.cs)、並べ替えた明細の一部だけが見えるときは [43 の表示順](../tests/DisplayContracts/DisplayOrder.cs) を確認します。
+
+目的から探す場合は、[項目の選択](selection.md)、[選択の保存と復元](restart.md)、[表示と検索](display.md)、[表の出力](rendering.md) も参照してください。
 
 表は `Immutive.StructuralView` の公開型を主な操作ごとに一度ずつ掲載します。`<>` と `<,>` は型引数が一つと二つの型を区別します。生成器がモデル側に追加する型・診断は[別アセンブリの利用と互換性の検査](compatibility.md)で扱います。
 

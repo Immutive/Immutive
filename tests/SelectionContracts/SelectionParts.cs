@@ -4,6 +4,7 @@ using Immutive.StructuralView;
 internal static class SelectionParts
 {
     // 設定一件分の列。保存順と階層の深さはどちらも 0 始まり。
+    // Columns for a single setting. Both the saved order and nesting depth are zero-based.
     private sealed record Item(int Number, string SchemaId, string FieldId);
     private sealed record Element(int Number, int Depth, string SchemaId, string FieldId,
         StructureSelectionKind Kind, StructureRepeatKind Repetition, string? KeyPolicyId,
@@ -26,6 +27,7 @@ internal static class SelectionParts
         Verify(parts.Fields[1].Elements[1] is { Kind: StructureSelectionKind.All, Key: null, Index: null });
 
         // 分割して別々に保存し、物理的な格納順に依存せずに読み直す。
+        // Store the parts separately and restore them independently of physical storage order.
         var items = parts.Fields.Select((f, number) => new Item(number, f.SchemaId, f.FieldId)).Reverse().ToArray();
         var elements = parts.Fields.SelectMany((f, number) => f.Elements.Select((e, depth) =>
             new Element(number, depth, e.SchemaId, e.FieldId, e.Kind, e.Repetition, e.KeyPolicyId, e.Index,
@@ -48,6 +50,7 @@ internal static class SelectionParts
         Verify(restored.SaveSelection() == chosen.SaveSelection());
 
         // コンストラクターに渡した配列を後で書き換えても設定は変わらない。
+        // Changing the array after construction must leave the settings intact.
         var first = parts.Fields[0];
         var copy = first.Elements.ToArray();
         StructureSelectionField[] fields = [new(first.SchemaId, first.FieldId, copy), parts.Fields[1]];
@@ -164,6 +167,7 @@ internal static class SelectionParts
     }
 
     // 保存データの破損を再現する。JSON と各列のどちらも、別の指定に黙って変換しない。
+    // Corrupt the stored data. Both JSON and separate columns must reject a silent change of selection.
     private static void RejectPayloads<T>(StructureSchema<T> schema, StructureSchema<T> selected, params string[] payloads)
     {
         var saved = selected.ExportSelection();

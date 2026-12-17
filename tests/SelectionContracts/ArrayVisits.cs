@@ -104,6 +104,7 @@ internal static class ArrayVisits
         if (unopened.Reads != 1) throw new InvalidOperationException("取得時の例外の後も評価が続きました。");
 
         // 最初の単価で停止または例外。数量も次の明細も取得しない。
+        // Stopping or throwing at the first price must skip the quantity and the next line.
         foreach (var error in new Exception?[] { null, new ArithmeticException() })
         {
             foreach (var line in before.Lines.Concat(after.Lines)) line.Reads = 0;
@@ -149,6 +150,7 @@ internal static class ArrayVisits
     }
 
     // 同じ要素型でも定義ごとに項目数が異なる。単一値の型と null の位置も変えて検査する。
+    // Vary field counts for the same element type, scalar types and the positions of nulls.
     private static void CheckMemberCounts()
     {
         string[] ids = ["Code", "Fee", "Id", "Quantity", "Tracked"];

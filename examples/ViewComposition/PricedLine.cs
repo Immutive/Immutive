@@ -3,6 +3,7 @@ using Immutive.StructuralView;
 namespace OrderExample;
 
 // アプリ側で明細ごとに単価を共有する。別の読み取りに前の価格を持ち越さない。
+// Share each lookup within a single read. A later read may see new prices.
 internal sealed class PricedLine(Line line, Func<Line, decimal> lookup)
 {
     private readonly Lazy<decimal> price = new(() => lookup(line));

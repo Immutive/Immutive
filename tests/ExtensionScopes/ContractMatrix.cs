@@ -1,6 +1,7 @@
 using Immutive.StructuralView;
 
 // A と B の双方から同じ宣言に戻る。上書きのない孫の先でも宣言の違いが残る。
+// A and B return to the same declaration. Its differences remain visible beyond unmodified grandchildren.
 internal static class ContractMatrix
 {
     private sealed record Item(string Code, Item? A, Item? B);
@@ -17,6 +18,8 @@ internal static class ContractMatrix
             int expected = before ^ after;
             // 宣言の組が同じ経路は最初の一つで代表される。
             // 少なくとも一方で上書きした配置と、共有する宣言の違いを別々に数える。
+            // Use the first path for each pair of declarations.
+            // Count local overrides on either side separately from changes in the shared declaration.
             int local = Overrides(before) | Overrides(after);
             int found = 0;
             var changes = snapshots[before].Compare(snapshots[after]);
@@ -52,6 +55,7 @@ internal static class ContractMatrix
                 {
                     fields.Add(field.Info.Id, bit);
                     // 上書きは孫まで。ひ孫では必ず共有する宣言に戻る。
+                    // Overrides stop at grandchildren. Great-grandchildren use the shared declaration again.
                     if (Paths[i].Length == 2)
                         foreach (string child in new[] { "A", "B" })
                             fields.Add(schema.GetField<string>(Paths[i][0].ToString(), Paths[i][1].ToString(),

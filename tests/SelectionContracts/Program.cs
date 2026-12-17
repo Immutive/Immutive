@@ -52,6 +52,7 @@ static void CheckOrders()
         Check(before.Lines.Concat(after.Lines).All(x => x is { KeyReads: 0, PriceReads: 0, SubtotalReads: 0 }));
 
         // ツリー、値一覧、差分のいずれが先に読まれても、同じ値を返す。
+        // The tree, value list and changes must agree regardless of which is read first.
         Concurrent(i =>
         {
             if (i % 3 == 0) _ = comparison.Before.Root.Children.SelectMany(x => x.Children).ToArray();
@@ -96,6 +97,7 @@ static string Fixture(string name) =>
 static void CheckSchemaAttributes()
 {
     // 4a9288b で作った定義と選択。テスト対象のコードで期待値を再生成しない。
+    // Keep the definition and selection from 4a9288b independent of the implementation under test.
     var expected = Fixture("order-selection");
     var definition = StructureDefinitionSnapshot.FromJson(Fixture("order-definition"));
     var before = new StoredOrder([new(7, 100m, 60m), new(8, 200m, 140m)]);
@@ -142,6 +144,7 @@ static void CheckDocuments()
 static void CheckSavedFields()
 {
     // 保存済み選択の解決と、型を含めた定義の検査を分ける。
+    // Check selection resolution separately from the definition and its field types.
     int reads = 0;
     var original = StructureSchema.Define<Line>("line", b =>
     {
@@ -185,6 +188,7 @@ static void CheckSavedFields()
 static void CheckRuleMigration()
 {
     // v0.2.0 で明細 7 の「税額」を保存した。アプリは定義に差があれば自動復元を止める。
+    // Line 7 tax was saved in v0.2.0. The app pauses automatic restoration if the definition changed.
     var previous = StructureDefinitionSnapshot.FromJson(Fixture("tax-definition"));
     var saved = Fixture("tax-selection");
     int reads = 0;
@@ -213,6 +217,7 @@ static void CheckRuleMigration()
     foreach (var changed in new[] { revised, integer })
     {
         // 経路は同じなので選択だけは復元できる。読み取り前に定義を検査する。
+        // The unchanged path still resolves. Check the definition before reading any values.
         _ = changed.RestoreSelection(saved);
         Throws<InvalidDataException>(() => Reopen(changed, previous, saved));
     }
@@ -232,11 +237,13 @@ static void CheckRuleMigration()
     }
 
     // 親が変わった場合は、同名の項目へ自動で移さず、新しい定義で明細を選び直す。
+    // If the parent changed, select the line again. A matching name alone cannot identify the destination.
     var row = moved.GetRepeat<Line>("Lines").ByKey(7);
     var replacement = moved.Select(row.Get(grouped.GetField<decimal>("charges", "tax"))).SaveSelection();
     var updated = StructureDefinitionSnapshot.FromJson(Snapshot(moved).ToJson());
     var reselected = Reopen(moved, updated, replacement);
     // 計算規則 ID を変え忘れると、定義と選択は一致しても値が変わる。
+    // An outdated calculation ID can hide a value change even when the definition and selection match.
     var undeclared = Reopen(Orders(Tax(0.08m, "tax/v1")), previous, saved);
     Check(reads == 0);
     var input = OrderCase.Before();
@@ -248,6 +255,7 @@ static void CheckRuleMigration()
 static void CheckRequestedRows()
 {
     // この画面では明細と単価の型が既知。表示名に依存せず、選んだ項目とキーを保持する。
+    // The types are known here. Keep the selected field and key independent of the label.
     foreach (var schema in new[] { ObservedOrder.StructureSchema, StructureSchema.From<ObservedOrder>("order"), ObservedOrder.Define() })
     {
         var lines = schema.GetFields().Single(f => f.MemberId == "Lines");
@@ -292,6 +300,7 @@ static void CheckSelectionFeedback()
         b.Repeat("Lines", x => { reads++; return x.Lines; }, x => x.Id, line, policyId: "line/v1"));
 
     // 単価の廃止 ID、正常、同じ明細の重複、数量の旧親 ID、整数の範囲外のキー。
+    // Retired price ID, valid request, duplicate line, old quantity parent ID and out-of-range key.
     var saved = Fixture("invalid-selection");
     var errors = Throws<StructureSelectionRestoreException>(() => orders.RestoreSelection(saved)).Errors;
     Check(errors.Select(e => e.SelectionIndex + 1).SequenceEqual([1, 3, 4, 5]));
@@ -314,6 +323,7 @@ static void CheckSelectionFeedback()
     }
 
     // 利用者の訂正を一括で保存し、次回の読み取りに使う。
+    // Save the corrections together for the next read.
     var lines = orders.GetRepeat<Line>("Lines");
     var price = line.GetField<decimal>("Price");
     StructureSelection<Order> Price(int id) => lines.ByKey(id).Get(price);
@@ -332,6 +342,7 @@ static void CheckSelectionFeedback()
     Check(values[0].Path.Equals(values[2].Path));
 
     // 全件指定が 0 件でも、後ろの単価は同じ指定位置に対応する。
+    // Even if All() yields no values, the following price retains its selection index.
     Check(selected.Read(empty).Values.Select(v => v.SelectionIndex).SequenceEqual([0, 1, 2, 4]));
     reads = 0;
     var comparison = selected.Compare(order, empty);
@@ -375,6 +386,7 @@ static void CheckScopes()
     Throws<ArgumentException>(() => lines.ByKey(7).Get(rows.Element.GetField<decimal>("UnitPrice")));
 
     // 保存データから明細の選択範囲だけを取り除いても、全件には広げない。
+    // A missing line selector in stored data must never widen the selection to all lines.
     var single = schema.Select(byKey);
     var document = JsonNode.Parse(single.SaveSelection())!;
     document["selection"]!["selections"]![0]!["elementSelectors"] = new JsonArray();
@@ -438,6 +450,7 @@ static void CheckPredicateOwner()
     }, text => text == "50,00");
 
     // 条件にしか使わない項目でも、別の宣言に差し替えてはならない。
+    // Even a field used only in a predicate must come from the correct declaration.
     foreach (var filter in new[] { raw, display })
     {
         Throws<ArgumentException>(() => second.Select(filter.Get(price)));
@@ -533,6 +546,7 @@ static void CheckPriceSharing()
 
     var input = new Line(7, 100m, 2);
     // 別の取得関数の中で同じ処理を呼んでも、自動的には共有されない。
+    // Separate getters perform their own lookups unless the application explicitly shares the result.
     var direct = StructureSchema.Define<Line>("direct", b =>
     {
         b.Scalar("UnitPrice", Lookup);
@@ -565,6 +579,7 @@ static void CheckPriceSharing()
     Check(prices.Select(total).Read(input).Values.Single().Value is 200m && lookups == 2);
 
     // 左右で ID が同じ明細だけを追う。行を準備しても選択外の単価は取得しない。
+    // Follow the same line ID on both sides. Preparing the lines must skip unselected prices.
     var orders = StructureSchema.Define<Order>("orders", b => b.Repeat("Lines",
         order => order.Lines.Select(line => new PricedLine(line, Lookup)).ToArray(),
         item => item.Id, amounts));
@@ -591,6 +606,7 @@ static void CheckPriceSharing()
     }
 
     // 一度失敗した参照もその読み取りの中だけで共有する。
+    // A failed lookup is shared only within the same read.
     int attempts = 0;
     var failing = amounts.MapSource<Line>(line => new PricedLine(line, _ =>
     {
@@ -693,6 +709,7 @@ static void CheckLogicalTree()
     foreach (var schema in new[] { generated, defined, StructureSchema.From<Dispatch>("dispatch") })
     {
         // 入力なしで、各繰り返しの直下に要素の定義が一つだけある。
+        // Each repeated field here has one element definition, visible before reading any input.
         var shipments = schema.GetFields().Single();
         var element = schema.GetFields(shipments).Single();
         var group = schema.GetFields(element).Single(f => f.MemberId == "Packing");
@@ -787,6 +804,7 @@ static void CheckFieldLookup()
     Check(after.Shipping.CostReads == 1);
 
     // 同じ ID と位置があっても、選択した範囲に由来しない結果を対応付けない。
+    // Matching IDs and paths alone cannot establish that a result came from the selection.
     var complete = schema.Compare(before, after);
     Check(!schema.TryGetField(complete.Changes.First(), out _));
     Check(!schema.TryGetField(complete.ForDisplay(new()).After.Values.First(), out _));

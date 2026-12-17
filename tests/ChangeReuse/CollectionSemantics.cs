@@ -32,6 +32,7 @@ internal static class CollectionSemantics
             }
 
             // 対象が一つなら、その前後の要素が動いても並べ替えは生じない。
+            // Only one item survives selection, so its relative order cannot change.
             foreach (var single in new[] { full.Select(labels.Key("a")), full.Select(labels.ByKey("a").Get(label)) })
             foreach (var result in Compare(single, Ordered("ab"), Ordered("ba")))
                 Assert(!result.HasChanges);
@@ -66,6 +67,7 @@ internal static class CollectionSemantics
                 BeforeOrder: ["a", "b"], AfterOrder: ["b", "a"] });
 
         // x の削除と y の追加は、残った a と b の相対順とは独立。
+        // Removing x and adding y are independent of the relative order of a and b.
         foreach (bool reverse in new[] { false, true })
         foreach (var result in Compare(schema, Ordered("xab"), Ordered(reverse ? "bya" : "ayb")))
         {
@@ -91,6 +93,7 @@ internal static class CollectionSemantics
 
         var first = Build(Policy.None, "Alpha");
         // キーだけを選んだときは、値の比較規則の違いも値そのものの違いも対象外。
+        // A key-only selection ignores both value changes and differences in value comparers.
         foreach (var policy in new[] { Policy.KeyEquality, Policy.ValueEquality, Policy.KeyEquality | Policy.ValueEquality })
         foreach (var result in Compare(schema, first, Build(policy, "Alpha")))
         {
@@ -153,6 +156,7 @@ internal static class CollectionSemantics
     {
         var valid = new Stock(new Dictionary<string, string> { ["a"] = "A" }, new HashSet<string> { "a" });
         // 文字列を文化圏の規則で並べる場合、キー照合に必要なハッシュ規則を決められない。
+        // The library cannot infer a compatible hash rule from a culture-specific sort order.
         var byName = StringComparer.InvariantCulture;
         var map = valid with { Labels = new SortedDictionary<string, string>(byName) { ["a"] = "A" } };
         var set = valid with { Codes = new SortedSet<string>(byName) { "a" } };

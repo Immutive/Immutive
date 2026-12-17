@@ -20,6 +20,7 @@ if (!changes.Any(c => Equals(c.Before!.Value, 220m) && Equals(c.After!.Value, 33
     throw new Exception("Wrong total");
 
 // 同じ計算モデルを単独の明細にも適用する。
+// Reuse the calculation for a single line outside the order.
 var single = lines.Source.Element.Extend(Pricing.StructureSchema,
     line => new Pricing(line), out var standalone);
 var amount = single.Select(standalone.Get(Pricing.StructureFields.Total));

@@ -60,6 +60,7 @@ internal static class EvaluationLifetime
             foreach (var schema in new[] { full, all, one })
             {
                 // 条件を特定していても、入力の要素を確定する列挙が途中で失敗し得る。
+                // Even a targeted selection can fail partway through enumerating the input.
                 foreach (bool failLeft in new[] { false, true })
                 {
                     var left = new Quantities(0, failLeft);
@@ -184,6 +185,7 @@ internal static class EvaluationLifetime
     }
 
     // 呼び出し元のローカル変数で型を保持しないよう、組み込み時の処理をメソッドに分ける。
+    // Keep setup in a separate method so the caller's locals cannot keep the type alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference, WeakReference, Type?) RunInIsolatedContext(Mode mode)
     {
@@ -197,6 +199,7 @@ internal static class EvaluationLifetime
                 var entry = app.GetType(typeof(EvaluationLifetime).FullName!, throwOnError: true)!
                     .GetMethod(nameof(Inspect), BindingFlags.NonPublic | BindingFlags.Static)!;
                 // 読み込み先では同名の Mode が別の型になるため、int で渡す。
+                // Pass an int because the other load context has its own Mode type.
                 Require(entry.Invoke(null, [(int)mode]) is 1);
             }
             return (new(context), new(model), mode == Mode.Retained ? model : null);

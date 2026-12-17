@@ -1,8 +1,10 @@
 # 在庫の座標、配送のビット、部品の内訳を型付きで選ぶ
 
+[English](generated-shapes.en.md) ・ [ガイド一覧](README.md)
+
 倉庫の在庫表から一か所の数量を選び、配送オプションの変更と一緒に確認します。部品は組立先を経由して再び部品に戻る型です。入力には末端のある不変のデータを渡します。配列や辞書は評価結果を使い終えるまで、要素も含めて変更しません。
 
-次のプログラムは C# 14 で `StructuralView` を参照して実行できます。[実行できる検証コード](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)では、同じ選択を生成した定義と Reflection の定義の間で復元します。
+次のコードは、C# 14 で [`Immutive.StructuralView` パッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。[実行できる検証コード](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)では、同じ選択を生成した定義と Reflection の定義の間で復元します。
 
 ```csharp
 using System;
@@ -20,6 +22,8 @@ var after = new Inventory(
 
 var fields = Inventory.StructureFields;
 var schema = Inventory.StructureSchema;
+// 一つの座標、すべての有効なビット、子部品の数量だけを比較します。
+// Compare one cell, every set bit and just the component's quantity.
 var selected = schema.Select(
     fields.Stock.Cells.ByCoordinate(0, 1),
     fields.Options.All(),
@@ -46,16 +50,18 @@ public sealed record AssemblyPlan(Part Component);
 
 選んだ在庫は 17 から 18、子部品の数量は 5 から 3 に変わり、冷凍の指定が一つ外れます。座標 `(0, 0)` の在庫は選んでいないので変更に含まれません。
 
+以降の `Stock`、`Warehouse`、`Routes` などは[検証コードのモデル](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)です。別の型での選択例を試すときは、ファイル内の同名の型宣言と組み合わせてください。
+
 ## 配列の範囲と要素
 
 ### 一覧の要素がさらに一覧の場合
 
 `ImmutableArray<ImmutableArray<int>>`、`List<List<int>>`、`IReadOnlyList<IReadOnlyList<int>>`、
 `int[][]` では内側も繰り返しです。[在庫を比較する実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の
-`CheckNestedSequences` では `Stock.StructureFields.Batches.ByIndex(0).ByIndex(0)` で最初のまとまりの先頭を選びます。
+`CheckNestedSequences` では `Stock.StructureFields.Batches.ByIndex(0).All()` で最初のまとまりの数量をすべて選びます。先頭の数量だけを選ぶには `Stock.StructureFields.Batches.ByIndex(0).ByIndex(0)` を使います。
 同じ長さで数量が変われば `$.Batches[0][0]` で変更を検出します。要素の内容と順序が同じで容量だけが違えば変更は 0 件です。
 
-各段で `All()` または `ByIndex(index)` を指定します。一番内側の要素がキー付きの明細なら
+位置で照合する各段では `All()` または `ByIndex(index)` を指定します。一番内側の要素がキー付きの明細なら
 `Stock.StructureFields.Lines.ByIndex(0).ByKey(1).Price` で単価を選べます。明細のキーはその一覧の中で一意にします。
 手書きの場合は `StructureSchema.SequenceValues<List<int>, int>("batch", out var quantities)` で内側を定義し、
 外側の `Repeat` に渡します。さらにもう一段追加するときやオブジェクトを要素にするときは `StructureSchema.Sequence` を使います。
@@ -65,7 +71,7 @@ public sealed record AssemblyPlan(Part Component);
 一覧の内側で商品をキーで選んでも、保存した選択を復元しても、`a` と `A` の変更は 0 件で、表示はどちらも `A` です。
 配置先で項目 ID を付け直すには、`WithFieldId` で一覧の各段に `All()` を指定します。
 
-生成対象は位置で照合する一覧が直接 2〜32 段続き、内側の要素が単一値か null 非許容のオブジェクトの場合です。
+一覧を直接 2〜32 段入れ子にする場合、内側の一覧までは位置で照合します。末端の要素には単一値か null 非許容のオブジェクトを使えます。オブジェクトには照合キーを指定できます。
 途中に辞書や集合を挟む場合、末端がビット集合やキー付きの単一値の場合、直接入れ子の一覧を経由して再帰する場合は、
 一段を名前付きのレコードに分けます。未対応の形状には `SVGEN002` が出ます。
 
@@ -73,11 +79,11 @@ public sealed record AssemblyPlan(Part Component);
 
 矩形配列は `Shape` と `Cells` を持つグループです。`fields.Stock.Shape` で次元ごとの下限と長さを取得できます。ある次元の長さが 0 の配列でも範囲は残り、`fields.Stock.Cells.All()` で得る要素は 0 件です。
 
-`ByCoordinate` には実際の添字を次元順に渡します。下限が負なら `ByCoordinate(-2, 5)` のように指定できます。次元数の不一致は選択時に拒否します。座標が配列の範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。セルがオブジェクトなら `fields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のようにさらに項目を選べます。
+`ByCoordinate` には実際の添字を次元順に渡します。下限が負なら `ByCoordinate(-2, 5)` のように指定できます。次元数の不一致は選択時に拒否します。座標が配列の範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。セルがオブジェクトなら `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のようにさらに項目を選べます。
 
 ## 配送オプションの変更
 
-`[Flags]` は有効なビットを要素とする集合です。低いビットから順に、名前のないビットや宣言幅の符号ビットも一つずつ取得します。0 は空集合です。配送経路ごとにオプションがあれば `fields.Stops.ByIndex(0).All()` で先頭の経路のビットを選びます。
+`[Flags]` は有効なビットを要素とする集合です。低いビットから順に、名前のないビットや宣言幅の符号ビットも一つずつ取得します。0 は空集合です。配送経路ごとにオプションがあれば `Routes.StructureFields.Stops.ByIndex(0).All()` で先頭の経路のビットを選びます。
 
 `fields.Options.ByKey(Delivery.Frozen)` は特定のビットをその場で確認する指定です。列挙値のキーを含む指定の保存には対応していません。全ビットを対象にする `All()` は保存できます。
 
@@ -94,7 +100,7 @@ public sealed record AssemblyPlan(Part Component);
 派生型に同名の公開項目がある場合や、公開プロパティをオーバーライドした場合は派生型の宣言を使います。
 
 モデルの項目と通常の一覧の要素にある 2〜7 個の要素の値タプルは、生成と Reflection のどちらでも `Item1`、`Item2` のような実フィールドで選びます。
-例えば `(int A, int B) Pair` の 2 番目は `Entries.StructureFields.Pair.Item2` です。辞書の値、矩形配列の要素、8 個以上の要素を持つタプルでは、名前を付けたレコードで表現してください。
+例えば `(int A, int B) Pair` の 2 番目は `Entries.StructureFields.Pair.Item2` です。生成する場合、辞書の値、矩形配列の要素、8 個以上の要素を持つタプルには、名前を付けたレコードを使います。既存の辞書がタプルの値を持つ場合は、[手書きで項目名と取得方法を指定](../tests/StructuralView.ViewKeys/NamedPrices.cs)できます。
 
 `Span<T>` など保持できない型を取得対象や照合キーに指定した場合は、`StructureSchemaScalar` を付けても `SVGEN002` が出ます。
 読み取る必要がなければ `StructureSchemaIgnore` を指定して照合キーからも外します。[診断と別アセンブリでの検査](../tests/StructuralView.GeneratorTests/Program.cs)
@@ -103,7 +109,9 @@ public sealed record AssemblyPlan(Part Component);
 
 生成した定義は型を繰り返し参照できます。型の定義を一度だけ組み立て、利用時に必要な深さを選びます。グループに加え、キー付きの一覧、辞書の値、矩形配列の要素を経由して同じ型へ戻ることもできます。`GetDescendants(maxDepth: 3)` のように、項目を列挙する深さは明示します。
 
-実際の入力の枝が祖先のオブジェクトに戻ると、その枝を評価した時点で例外になります。別々の枝から同じ末端の部品を参照することはできます。
+実際の入力は[全体が非循環であること](design.md#入力の不変性)が前提です。枝が祖先のオブジェクトに戻ると、その枝を評価した時点で `InvalidOperationException` が発生します。選択で通らない枝の循環を検出するために `Read` は使えません。別々の枝から同じ末端の部品を参照することはできます。
+
+[生成器の診断と対処方法](../src/StructuralView.Generator/README.md) · [v0.2.0 からの移行](compatibility.md)
 
 ## 検証する
 

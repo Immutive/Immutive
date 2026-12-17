@@ -15,6 +15,8 @@ internal static class ScreenExample
                 File.WriteAllText(args[1], SavedScreens.Save(new("area-weight", 1, 300, 550, 50)).ToJson());
             else
             {
+                // 料金表と定義を確認してから、新しい入力に保存済みの選択を適用する。
+                // Validate the tariff and schema before applying the saved selection to new inputs.
                 var screens = SavedScreens.FromJson(File.ReadAllText(args[1])).Restore();
                 var orders = screens.Orders.Compare(new(500, 100, 8), new(500, 100, 10));
                 var parcels = screens.Parcels.Compare(new(false, 2), new(true, 3));

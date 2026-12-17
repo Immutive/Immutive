@@ -39,6 +39,7 @@ internal static class DictionaryTables
             Require(keyOnly.Contains("| 0 | Tea |") && !keyOnly.Contains("120"));
 
             // キーと値の見出しが同じでも、元の位置と表示上の役割を使って列を分ける。
+            // Use source location and display role to separate key and value columns with identical headings.
             var split = wide with
             {
                 Layout = layout with { InlineValues = false, ComparisonOrder = StructureComparisonOrder.Before },
@@ -53,6 +54,7 @@ internal static class DictionaryTables
         Require(rows.Contains("| 0 | Key | Tea | Tea |  |") && rows.Contains("| 0 | Value | 100 | 120 | Modified |"));
         Require(!rows.Contains("Group"));
         // 辞書を片側だけ展開しても、合成したキーと元の値は同じ要素の見出しを持つ。
+        // Even when only one side expands the dictionary, the synthetic key and original value share an entry heading.
         foreach (var (paired, name) in new[]
         {
             (comparison.ForDisplay(style, English), "0 → Tea"),

@@ -1,10 +1,12 @@
 # 既存の型に合わせて読み方と比較方法を決める
 
+[English](type-rules.en.md) ・ [ガイド一覧](README.md)
+
 仕入額は端数まで監査し、販売額はセント単位で比較する例です。どちらも `Money` 型のまま取得します。外部のモデルに手を入れずに規則を指定するときは、Reflection を使う `StructureSchema.From<T>(id, configure)` を選べます。
 
 ## 宣言型の既定とメンバーごとの例外
 
-次はコンソールアプリの `Program.cs` 全体です。取得する項目も C# のメンバーで指定します。
+[パッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。取得する項目も C# のメンバーで指定します。下の「独自の状態型」のコードは別のプログラムです。
 
 ```csharp
 using System;
@@ -15,6 +17,8 @@ using Immutive.StructuralView;
 static decimal Cent(Money price) =>
     Math.Round(price.Amount, 2, MidpointRounding.AwayFromZero);
 
+// 等価な価格が同じハッシュ値になるよう、両方でセント単位に丸めます。
+// Round for both equality and hashing so equal prices have equal hashes.
 var cents = EqualityComparer<Money>.Create(
     (a, b) => Cent(a) == Cent(b), price => Cent(price).GetHashCode());
 
@@ -46,6 +50,8 @@ sealed record Quote(
     string Comment);
 ```
 
+出力は `purchase`、`2`、`1` の順です。100.001 と 100.002 はセント単位ではどちらも 100.00 です。仕入額だけは丸めずに比較します。販売額も丸めずに比較する `strict` では 2 件、元の `audit` では 1 件の変更になります。丸め方はアプリが `Cent` で指定しています。
+
 `For<Money>()` は宣言型が一致する位置に適用されます。`Member(x => x.Purchase)` は直接のプロパティまたはフィールドを選びます。`GetField(x => x.Purchase)` はモデルに宣言した ID を使うため、表示名や C# の名前を保存済みの ID と取り違えません。途中に別のメンバーや型変換を含む式は拒否します。
 
 構造を展開するかどうかは、次の順に最初に見つかった指定で決まります。
@@ -75,7 +81,7 @@ sealed record Quote(
 
 ## 独自の状態型のまま比較・表示する
 
-独自の価格型に数値、代替文字、未着、エラーがある場合の例です。`WithVariant` で、どの場合に通常の値が得られるかを指定します。比較器と表示書式はそれぞれ別の操作で設定します。
+別の `Program.cs` で、独自の価格型に数値、代替文字、未着、エラーがある場合を扱います。`WithVariant` で、どの場合に通常の値が得られるかを指定します。比較器と表示書式はそれぞれ別の操作で設定します。
 
 ```csharp
 using System;
@@ -112,10 +118,14 @@ sealed record Rate(Status Status, decimal Amount = 0m, string? Code = null);
 sealed record Quote(Rate Price);
 ```
 
+数値の 100 と代替文字の「100.00」は、表示すると同じ `100.00` です。通常値から代替文字に変わったので、比較結果は `Modified` になります。
+
 - `WithVariant` だけでは等価性も書式も変わりません。`Read`、選択、比較の値は元の `Rate` です。格納値が null のときは抽出関数を呼びません。基本型が null を許す場合は `(true, null)` で通常値の null を区別できます。
 - `WithVariantComparer` は通常値どうしに基本型の比較器、それ以外の状態どうしに元の型の比較器を使います。通常値と他の状態は必ず区別します。`WithVariantFormat` は同じ区分に従って書式を使い分けます。標準の [StructureReportValue](price-recovery.md) には抽出規則があるため `WithVariant` を省略します。
 - 選択の保存形式には関数を含めません。再開時は同じ規則を組み立ててから選択を復元します。`Equality` の `policyId` は比較器を識別します。[定義の変更を監査](restart.md)する場合は、対象項目の `WithContract` または `WithComparer`、`WithVariantComparer` に比較 ID を指定します。
 - `WithContract` はその項目の契約全体を置き換えます。先に `WithComparer` で指定した比較 ID を残したい場合は、新しい契約にも同じ ID を含めます。[更新時の検査](restart.md#更新時に規則と項目-id-を点検する)では、ID と実際の比較結果を両方確かめます。
+
+## 実行して確認する
 
 [型とメンバーの規則](../tests/TypedPricing/TypeRules.cs)と[独自の状態型](../tests/TypedPricing/StatefulPrices.cs)をまとめて検証できます。
 

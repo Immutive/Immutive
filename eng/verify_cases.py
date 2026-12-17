@@ -6,8 +6,8 @@ MIN_CASES = 45
 PACKAGE_CASE = 39
 
 
-def index(root):
-    text = (root / "docs/use-cases.md").read_text(encoding="utf-8")
+def index(root, document="docs/use-cases.md"):
+    text = (root / document).read_text(encoding="utf-8")
     cases = {}
     for line in text.splitlines():
         if not re.match(r"\|\s*\d", line):

@@ -1,10 +1,12 @@
 # 親を移した送料を保存済みの選択から開く
 
+[English](stable-ids.en.md) ・ [ガイド一覧](README.md)
+
 見積もりでは「配送の送料」、請求書では「費用の配送料」を使います。同じスキーマ ID のもとで、両方の項目に同じ固定 ID を付けると、利用者が見積もりで選んだ送料を請求書でも開けます。金額と入力上の位置は現在の定義から読みます。
 
 ## 保存から復元まで
 
-StructuralView とソースジェネレーターを参照するコンソールアプリの例です。変更前と変更後で別々の型を使い、同じアプリ内で再起動前後の定義を作ります。
+[パッケージを追加したコンソールアプリ](package-usage.md) の `Program.cs` を以下で置き換えます。変更前と変更後で別々の型を使い、同じアプリ内で再起動前後の定義を作ります。
 
 ```csharp
 using System;
@@ -18,6 +20,8 @@ var definition = before.ExportStructure(type => type.Name).ToJson();
 
 var after = ShippingInvoice.StructureSchema
     .WithFieldId(ShippingInvoice.StructureFields.Charges.ShippingFee, "delivery-fee");
+// 同じ ID でも別の項目に変わり得るため、復元前に移動先を確かめる。
+// Check the new parent before restoring. An ID alone cannot establish meaning.
 var previous = StructureDefinitionSnapshot.FromJson(definition);
 var changes = previous.Compare(after.ExportStructure(type => type.Name));
 var fee = changes.Single(change => change.FieldId == "delivery-fee");
@@ -40,7 +44,7 @@ internal sealed record Delivery(decimal Fee);
 internal sealed record Charges(decimal ShippingFee);
 ```
 
-送料の変更は 1 件です。親グループの削除と追加は別に報告されます。復元した送料の位置には `Charges` と `ShippingFee` が残ります。型、単位、計算規則などの変更を許容できるかは、アプリ側で[定義の差分を確認](restart.md)してください。例では使う型が少ないため `type.Name` を使いました。実際には異なる型に同じ ID を付けないようにしてください。
+実行すると `900` と表示されます。送料の変更は 1 件です。親グループの削除と追加は別に報告されます。復元した送料の位置には `Charges` と `ShippingFee` が残ります。型、単位、計算規則などの変更を許容できるかは、アプリ側で[定義の差分を確認](restart.md)してください。例では使う型が少ないため `type.Name` を使いました。実際には異なる型に同じ ID を付けないようにしてください。
 
 ## どの識別子を決めるか
 
@@ -52,10 +56,12 @@ internal sealed record Charges(decimal ShippingFee);
 
 `WithFieldId` は新しい定義を返します。元のハンドルも引き続き選択に使えます。新しい ID は派生先の `TryGetField("shipping", "delivery-fee", out var field)` などで確認できます。以前の自動 ID の別名は残りません。既に選択を保存した利用者がいる場合は、以前の `StructureFieldInfo.Id` を移動先の固定 ID に指定する方法もあります。
 
+例えば旧版で固定 ID を付けずに `Delivery.Fee` を保存した場合、新しい固定 ID `delivery-fee` だけでは復元できません。[`MoveFee` の移行例](../tests/SelectionContracts/StableIds.cs)では、保存時の ID `auto:m:Delivery/m:Fee` を移動先でそのまま指定しています。廃止した ID を別の用途に割り当てると、旧設定が別の項目を選んでしまうので、[更新時に ID の再利用を確認](restart.md#更新時に規則と項目-id-を点検する)してください。
+
 ## 繰り返しと合成での注意
 
 - 単一値のほか、グループと繰り返しにもそれぞれ固定 ID を付けられます。生成されたグループや繰り返しは `Source` から型付きハンドルを取得します。親の ID を固定しても、子の自動 ID は従来どおり経路で決まります。
-- 繰り返しの中にある項目に ID を付けるときは、外側から順に `All()` を使います。保存時には `ByKey(7)` などで個別の要素を選べます。繰り返し自体の経路も変わる場合は、その繰り返しの ID も維持します。[要素の照合規則](keys.md)の変更や別の繰り返しへの移動、保存したキーの型の変更は復元時に拒否されます。
+- 繰り返しの中にある項目に ID を付けるときは、外側から順に `All()` を使います。[`CheckGeneratedRepeat`](../tests/SelectionContracts/StableIds.cs) では、`WithFieldId(lines.All().UnitPrice, "net-price")` で全明細に共通する単価の定義を指定しています。保存時には `ByKey(7)` などで個別の要素を選べます。繰り返し自体の経路も変わる場合は、その繰り返しの ID も維持します。[要素の照合規則](keys.md)の変更や別の繰り返しへの移動、保存したキーの型の変更は復元時に拒否されます。
 - 同じスキーマの全配置で一意の ID を指定します。共有・再帰により一つの宣言が複数の位置に現れる場合には固定できません。明細が何件あっても、明細の定義が一つならその中の送料を固定できます。
 - `MapSource` や独立した ID での合成、`Select` より先に、各モデルの定義で ID を指定します。別のスキーマ ID を持つ計算モデルには同じ項目 ID を付けられます。辞書のキーや要素そのものには名前付きメンバーがないため、直接の固定はできません。
 

@@ -62,6 +62,7 @@ internal static class CollectionKeys
         var changes = schema.Compare(before, after).Changes.ToArray();
         Check(changes.Length == 5);
         // 同じ入力に対する差分の順序も三つの定義で一致する。
+        // Check that all three schemas report changes in the same order for identical inputs.
         var generated = Stock.StructureSchema.Compare(before, after).Changes;
         Check(changes.Select(c => (c.Kind, c.Path)).SequenceEqual(generated.Select(c => (c.Kind, c.Path))));
         var price = changes.Single(c => c.Kind == StructureChangeKind.Modified);
@@ -95,11 +96,13 @@ internal static class CollectionKeys
         Check(filtered.Read(after).Values.ToArray() is [{ Value: 25m }, { Value: "C" }]);
 
         // 照合には各コレクションの比較器を使い、実際のキーは左右の経路に残す。
+        // Match with each collection's comparer. Keep each key's original spelling in its path.
         var ignoreCase = StringComparer.OrdinalIgnoreCase;
         var upper = new Stock(new(ignoreCase) { ["A"] = 10m }, new(ignoreCase) { "A", "a" });
         var lower = new Stock(new(ignoreCase) { ["a"] = 10m }, new(ignoreCase) { "A" });
         Check(!schema.Compare(upper, lower).Changes.Any());
         // 集合ではキー自身も値。対応する要素の表記差を変更 1 件として残す。
+        // Set elements are also values. Report a spelling change once for the matched pair.
         var renamedCode = lower with { Codes = new(ignoreCase) { "a" } };
         var spelling = schema.Compare(upper, renamedCode).Changes.Single();
         Check(spelling.Kind == StructureChangeKind.Modified);
@@ -122,6 +125,7 @@ internal static class CollectionKeys
         Check(!lookup.Compare(padded, Copy(trim)).Changes.Any());
 
         // 大文字と小文字を区別する場合、コードの変更は削除と追加になる。
+        // With case-sensitive matching, a change of case removes one code and adds another.
         var exact = new Stock(new(StringComparer.Ordinal) { ["A"] = 10m }, new(StringComparer.Ordinal) { "A" });
         var other = new Stock(new(StringComparer.Ordinal) { ["a"] = 10m }, new(StringComparer.Ordinal) { "a" });
         var renamed = schema.Compare(exact, other).Changes.ToArray();
@@ -129,6 +133,7 @@ internal static class CollectionKeys
         Check(renamed.Count(c => c.Kind == StructureChangeKind.Added) == 2);
 
         // 同じ内容でも照合規則が変われば、コレクション自体に変更がある。
+        // Changing the matching rule changes the collection even when its contents stay the same.
         foreach (var comparisonWithNewPolicy in new[] { lookup.Compare(exact, upper), lookup.Compare(padded, Copy(new TrimComparer())) })
         {
             var policies = comparisonWithNewPolicy.Changes.ToArray();
@@ -146,6 +151,7 @@ internal static class CollectionKeys
         Reject(() => rows.ByKey(1));
         Reject(() => schema.WithKey(rows, p => p.Number));
         // 同じ商品型を両方に置く。辞書のキーは文字列で、一覧にだけ商品番号のキーを使う。
+        // Only the list uses product IDs. The dictionary matches the same product type by string key.
         var before = new Products(new(StringComparer.OrdinalIgnoreCase)
             { ["A"] = new(1, 10m), ["B"] = new(1, 20m) }, [new(7, 30m)]);
         var after = new Products(new(StringComparer.OrdinalIgnoreCase)
@@ -170,6 +176,7 @@ internal static class CollectionKeys
         Check(extended.RestoreSelection(savedTax).Read(after).Values.Single().Value is 1.5m);
 
         // 辞書側の単価だけを外しても、同じ型の一覧と元定義には単価が残る。
+        // Removing the dictionary price leaves the list price and the original schema intact.
         var revised = schema.Transform(rows, item => item.Without(price));
         Reject(() => revised.RestoreSelection(saved));
         var offers = Products.StructureFields.Offers;
@@ -188,6 +195,7 @@ internal static class CollectionKeys
     }
 
     // バッファの事前確保のために派生型の Count を実行しない。
+    // Preallocating a buffer must not call Count on the derived type.
     private sealed class Prices : Dictionary<string, decimal?>, ICollection<KeyValuePair<string, decimal?>>
     {
         int ICollection<KeyValuePair<string, decimal?>>.Count => throw new InvalidOperationException("Prices.Count");

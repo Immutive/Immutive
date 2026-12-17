@@ -42,6 +42,7 @@ internal static class TreeReuse
             ReferenceEquals(parent, requested.Root.Children[0]) && parent.Kind == StructureNodeKind.Group);
 
         // 既知のパスを別の選択で探す。対象に達するまでに先頭の単価も読む。
+        // Look up a known path in a different selection. Reaching it also reads the first price.
         var path = values[0].Path;
         var all = schema.Select(lines.All().Get(price)).Read(order);
         Assert(reads == 1);
@@ -50,11 +51,13 @@ internal static class TreeReuse
         Assert(index[path].Value is 200m && all.Root.Children[0].Children[1].Children[0].Value is 200m && reads == 3);
 
         // 同じキーの表記でも、照合規則の異なる注文の位置は索引に混ぜない。
+        // The same key spelling cannot identify a path across different matching rules.
         var exact = Define(Read, exact: true);
         var other = exact.Read(order).Values.Last();
         Assert(schema.Id == exact.Id && other.Path[1].Key is "b" && !index.ContainsKey(other.Path) && reads == 5);
 
         // 同じ規則、同じ項目 ID でも、取得関数の意味までパスでは検証できない。
+        // Even with matching rules and field IDs, a path alone cannot establish what a getter computes.
         var discounted = Define(line => line.UnitPrice / 2);
         var discount = discounted.Read(order).Values.Last();
         Assert(schema.Id == discounted.Id && discount.Path.Equals(path));
@@ -76,6 +79,7 @@ internal static class TreeReuse
         Assert(prior.Values.Single().Value is 100m && reads == (1, 0));
 
         // 先に Read した単価は別の評価。両入力があれば Compare から片側だけを先に表示できる。
+        // The earlier Read is independent. When both inputs are available, show one side of Compare first.
         var comparison = schema.Compare(before, after);
         Assert(reads == (1, 0));
         Assert(comparison.Before.Values.Single().Value is 100m && reads == (2, 0));
@@ -94,10 +98,12 @@ internal static class TreeReuse
         var after = new Order("order", [new("A", 50)]);
 
         // 各入力だけで絞り込むと、値下げした明細は変更後の結果から消える。
+        // Filtering the inputs independently drops the discounted line from the revised result.
         Assert(selected.Read(before).Values.Single().Value is 100m);
         Assert(!selected.Read(after).Values.Any() && reads == 2);
 
         // 比較では変更前が条件を満たすので、変更後の単価にも到達できる。
+        // A match before the price drop keeps the new price accessible in the comparison.
         var comparison = selected.Compare(before, after);
         Assert(comparison.After.Values.Single().Value is 50m && reads == 4);
         Assert(comparison.Changes.Single() is { Kind: StructureChangeKind.Modified, Before.Value: 100m, After.Value: 50m });
@@ -174,6 +180,7 @@ internal static class TreeReuse
         Assert(!b.TryGetNode(target, out _));
 
         // 不一致は入力を読む前に拒否する。比較の片側は既に相手の絞り込みに依存している。
+        // Reject mismatches before reading. A comparison side already depends on the other input's filter result.
         reads = 0;
         Reject(() => schema.CompareTrees(left, Define(l => l.UnitPrice / 2).Read(after)));
         Reject(() => schema.CompareTrees(left, selected.Read(after)));

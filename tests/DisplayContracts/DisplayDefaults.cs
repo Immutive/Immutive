@@ -88,6 +88,7 @@ internal static class DisplayDefaults
         {
             Estimate.Reads = 0;
             // 表示では親言語や既定言語を使う。検査ではそのファイルにある翻訳だけを数える。
+            // Display can fall back to parent or default resources. The check counts only translations in the requested file.
             Check(schema.GetFields().Select(f => f.GetDisplayName(Fr)).SequenceEqual(["Montant", "Shipping", "Tax"]));
             Check(schema.GetFields().Select(f => f.GetDisplayName(Japanese.UICulture)).SequenceEqual(["商品代", "送料", "税額"]));
             Check(schema.GetMissingTranslations(CultureInfo.InvariantCulture).Count == 0);
@@ -230,17 +231,20 @@ internal static class DisplayDefaults
     private static void VerifyEffectiveShapes()
     {
         // 表示のために単一値の列挙や構造展開を要求しない。固定 ID の指定後も格納値を保つ。
+        // Displaying a scalar must preserve its stored value without expanding or enumerating it, even with a fixed ID.
         var input = new AtomicSeries([7, 8], [ChargeKind.Special]);
         foreach (var schema in new[] { AtomicSeries.StructureSchema, StructureSchema.From<AtomicSeries>("series") })
         {
             var items = schema.GetField<IEnumerable<int>>(nameof(AtomicSeries.Items));
             var pinned = schema.WithFieldId(items, "values");
             // 配列全体が単一値なら内部の列挙値を表示しないため、その翻訳は不要。
+            // An array treated as one scalar needs no translations for the individual enum values inside.
             Check(schema.GetMissingTranslations(Fr).Count == 0 && pinned.GetMissingTranslations(Fr).Count == 0);
             Check(ReferenceEquals(input.Items, pinned.Select(items).Read(input).Values.Single().Value));
         }
 
         // 親へ戻る宣言でも定義をたどり直さず、登録したキーで一覧表示できる。
+        // The registered key lets a recursive list display its elements without revisiting the declaration.
         var computed = StructureSchema.From<ComputedKeys>("computed", rules =>
             rules.For<RecursiveGroup>().KeyBy(x => x.Id));
         Check(computed.IsRecursive);

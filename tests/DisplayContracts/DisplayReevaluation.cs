@@ -63,6 +63,7 @@ internal static partial class DisplayTree
                 string[] missing = japanese ? ["Parcel_Total"] : [];
                 Check(schema.GetMissingTranslations(ui).Select(key => key.Key).SequenceEqual(missing));
                 // 二つの型引数で使うジェネリック型と基底型の固定 ID、フィールド、Flags の翻訳を同時に確認する。
+                // Exercise two generic instantiations, fixed IDs on base types, fields and translated flags together.
                 string[] expected = japanese
                     ? ["番号", "数量", "商品", "内容", "内容", "送料", "Total", "配送方法", "速達", "保険"]
                     : ["Number", "Quantity", "Product", "Item", "Item", "Charge", "Total", "Delivery", "Express", "Insured"];

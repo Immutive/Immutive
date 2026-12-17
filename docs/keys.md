@@ -1,6 +1,16 @@
 # 並べ替えても同じ明細を追う
 
-注文の明細が 7、8 の順から 8、7 の順に変わりました。先頭の明細を調べるなら `ByIndex(0)`、移動した明細 7 の単価を調べるなら `ByKey(7)` を使います。
+[English](keys.en.md) ・ [ガイド一覧](README.md)
+
+注文の明細が 7、8 の順から 8、7 の順に変わりました。位置で照合する一覧では `ByIndex(0)` で先頭の明細を、キーで照合する一覧では `ByKey(7)` で移動した明細 7 を選べます。キー付きの一覧に `ByIndex(0)` は指定できません。
+
+[注文、辞書、矩形配列の実行例](../tests/StructuralView.ViewKeys/Program.cs)には、モデルと入力、選択、保存、復元、結果の検査をまとめています。リポジトリのルートで次を実行してください。
+
+```sh
+dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
+```
+
+[商品コードで辞書と集合を照合する](#商品コードで価格表と出荷対象を調べる)　｜　[保存した選択を復元する](#保存した選択を復元する)　｜　[復元エラーをまとめる](#設定画面で無効な指定をまとめて知らせる)　｜　[結果と元の指定を対応付ける](#取得件数が変わる指定を画面の行に戻す)　｜　[配列の座標で選ぶ](#矩形配列のセルを座標で選ぶ)
 
 ## 一覧の照合方法を決める
 
@@ -18,9 +28,13 @@ var generated = Order.StructureSchema;
 var byId = generated.WithKey(fields.Lines.Source, fields.Lines.Id, policyId: "line-id");
 var lines = byId.GetRepeat(fields.Lines.Source);
 var chosen = byId.Select(fields.Shipping, lines.ByKey(7).Get(fields.Lines.Price));
+var before = new Order([new(7, 100), new(8, 20)], 500);
+var after = new Order([new(8, 20), new(7, 50)], 500);
+Assert(chosen.Compare(before, after).Changes.Single().After!.Value is 50, "price by ID");
+var saved = chosen.SaveSelection();
 ```
 
-`fields.Lines.Source` は元の定義で明細一覧を指します。`byId.GetRepeat(...)` からは新しい照合方法で同じ一覧を指定できます。送料もそのまま選べます。
+`fields.Lines.Source` は元の定義で明細一覧を指します。`byId.GetRepeat(...)` からは新しい照合方法で同じ一覧を指定できます。送料もそのまま選べます。ここで使う `Assert` は[実行例](../tests/StructuralView.ViewKeys/Program.cs)の検査用関数です。
 
 | 操作 | 結果 |
 |---|---|
@@ -30,13 +44,13 @@ var chosen = byId.Select(fields.Shipping, lines.ByKey(7).Get(fields.Lines.Price)
 
 `WithKey` は、最上位で位置照合を使うオブジェクトの一覧に適用します。キーを指定してから、別のスキーマを組み合わせる `Extend` や `MapSource`、項目を絞る `Select` を使ってください。すでにキーがある一覧や入れ子の一覧を直接指定すると例外になります。自己参照の一覧は、定義時にキーを指定してください。自己参照に対する `WithKey` はサポートしていません。
 
-要素の直下の項目をキーにすると、照合に使った値をその項目の取得にも使えます。計算したキーには、項目の代わりに `line => ...` のような関数を渡します。関数の中で参照した値は、個々の項目の読み取りと独立に取得されます。キーには同じ一覧内で重複しない、null 以外の値を使います。
+要素の直下の項目をキーにすると、照合に使った値をその項目の取得にも使えます。計算したキーには、項目の代わりに `line => ...` のような関数を渡します。関数の中で参照した値は、個々の項目の読み取りと独立に取得されます。キーには同じ一覧内で重複しない、null 以外の値を使います。例えば大文字小文字を区別しない比較器では、同じ一覧に `A` と `a` があれば重複です。
 
 [割引と手数料のある注文の例](../tests/StructuralView.ViewKeys/OrderFlow.cs) では、明細 7 を ID で追い、その中の手数料を位置で選びます。計算した税額も含めて選択を保存し、生成と Reflection で同じ設定を使えます。
 
 ## 表記の違うコードを照合する
 
-[属性のない型](views.md#属性が一つもないモデルを使う)でも同じ方法を使えます。次の例の `Invoice` には明細一覧 `Lines` があり、`CodeLine` のコード `Code` が照合キーです。
+[属性のない型](views.md#属性が一つもないモデルを使う)でも同じ方法を使えます。[`CheckPolicyChange` を含む例](../tests/StructuralView.ViewKeys/Program.cs) の `Invoice` には明細一覧 `Lines` があり、`CodeLine` のコード `Code` が照合キーです。
 
 ```csharp
 var source = StructureSchema.From<Invoice>("invoice");
@@ -91,7 +105,7 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 計算項目を含む場合は、[再起動後に画面を開く手順と移行時の確認事項](restart.md)も参照してください。項目の選択を復元できても、値の型や計算規則が変わっていることがあります。
 
-`SaveSelection()` で取得した JSON を保存し、選択前のスキーマの `RestoreSelection(json)` に渡します。スキーマ ID と項目の対応に加え、次の確認も入力を読む前に行われます。
+`SaveSelection()` で取得した JSON を保存し、選択前のスキーマの `RestoreSelection(json)` に渡します。注文の例では `byId.RestoreSelection(saved)` で復元します。位置照合の `generated` では 2 番目の指定を復元できません。スキーマ ID と項目の対応に加え、次の確認も入力を読む前に行われます。
 
 | 設定 | 復元時の扱い |
 |---|---|
@@ -103,7 +117,7 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 `All()` は実行時には「今のスキーマの全要素」を指します。保存した場合は、前回と同じ規則で照合できるように、形式 2 で入れ子の各一覧の照合方法と規則 ID を記録します。`All()` 自体にはキーの値も型も含まれません。キーの型の変更は定義全体の比較で検出してください。
 
-形式 1 の選択は単一値と `ByIndex` を現在の定義と照合して復元できます。`ByKey` は元の規則 ID を、`All` は位置かキーかを確認できないため、これらを含む選択は全体を拒否します。アプリで `ArgumentException` を受け取り、現在の定義での再選択を案内してください。
+形式 1 の選択は単一値と `ByIndex` を現在の定義と照合して復元できます。`ByKey` は元の規則 ID を、`All` は位置かキーかを確認できないため、これらを含む選択は全体を拒否します。アプリで [`StructureSelectionRestoreException`](#設定画面で無効な指定をまとめて知らせる) を受け取り、現在の定義での再選択を案内してください。
 
 定義全体を検査する場合は、`ExportStructure(typeId)` で保存した定義同士を `Compare` し、違いの `Before.KeyPolicyId` と `After.KeyPolicyId` を確認します。各変更は `SchemaId` と `FieldId` で項目を識別します。親項目は `ParentSchemaId` と `ParentId` でたどれます。型を識別する `typeId` には版をまたいで同じ型に同じ名前を返す関数を使います。形式 1 の定義は読み込めますが、規則 ID は未指定として扱われます。
 
@@ -118,13 +132,13 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 | プロパティを改名し、項目 ID、親、型を維持した | 定義の差分はなく、選択を復元できる |
 | 数量を `int` から `decimal` に変えた | 数量の選択を復元できても、定義の比較で型の変更が分かる |
 | 数量の型を変え、金額を削除した | 定義の比較で変更と削除の両方が分かる。金額を含む選択の復元は失敗する |
-| 送料を配送グループから注文の直下へ移した | `fee` という ID が同じでも、以前の経路で保存した選択は復元できない |
+| 送料を配送グループから注文の直下へ移した | `MemberId` が `fee` のままでも、自動 ID が変わって復元できない。[固定 ID で移動する方法](stable-ids.md)もある |
 
-注文に明細があるかは入力を読んでから分かります。明細 10、7、9 の順に `ByKey` で単価を一つずつ選び、明細 7 だけが見つかると、`Values` は順に `Missing`、単価、`Missing` を返します。欠けた 2 件の `Path` はどちらも明細一覧までです。画面に「明細 10 がありません」と出すには、要求したキーを選択順で保持し、各結果に対応付けます。この方法は、1 回の指定で複数件を返す `All()` や条件による絞り込みには使えません。
+注文に明細があるかは入力を読んでから分かります。明細 10、7、9 の順に `ByKey` で単価を一つずつ選び、明細 7 だけが見つかると、`Values` は順に `Missing`、単価、`Missing` を返します。欠けた 2 件の `Path` はどちらも明細一覧までです。画面に「明細 10 がありません」と出すには、要求したキーを選択順で保持し、各結果の `SelectionIndex` で元の指定を引きます。[`All()` や条件による絞り込み](#取得件数が変わる指定を画面の行に戻す)は 1 回の指定から複数件を返すことがあるため、値の通し番号では元の指定を特定できません。
 
 ## 設定画面で無効な指定をまとめて知らせる
 
-画面の順でまとめて `Select` に渡し、`SaveSelection()` の結果を一つ保存します。定義全体は `ExportStructure` で保存します。次に開くときは、定義の変更を点検し、選択前のスキーマで `RestoreSelection` を呼びます。
+画面の順でまとめて `Select` に渡し、`SaveSelection()` の結果を一つ保存します。定義全体は `ExportStructure(typeId).ToJson()` で保存します。次に開くときは、定義の変更を点検し、選択前のスキーマで `RestoreSelection` を呼びます。[注文の例](../tests/StructuralView.ViewKeys/Program.cs)では `current` に位置照合の `generated`、`json` にキー照合で保存した `saved` を渡すと、2 番目の指定だけが不正になります。
 
 ```csharp
 var problems = new List<string>();
@@ -142,7 +156,7 @@ catch (StructureSelectionRestoreException error)
 }
 ```
 
-`StructureSelectionRestoreException` は `ArgumentException` を継承します。一つでも不備があると復元全体が失敗します。読み込めた各指定について、最初の不備を保存順に `Errors` で受け取れます。`SelectionIndex` は 0 始まりです。JSON として読み込めない場合や設定全体の形式・版・スキーマが合わない場合は `null` です。`SchemaId` と `FieldId` は保存時の対象項目を特定できた場合に入ります。`Message` は説明用です。
+`StructureSelectionRestoreException` は `ArgumentException` を継承します。一つでも不備があると復元全体が失敗します。読み込めた各指定について、最初の不備を保存順に `Errors` で受け取れます。`SelectionIndex` は 0 始まりです。JSON として読み込めない場合や設定全体の形式・版・スキーマが合わない場合は `null` です。`SchemaId` と `FieldId` は保存時の対象項目を特定できた場合に入ります。`Message` は説明用です。アプリで分岐するときは、番号や ID、定義の差分を使ってください。
 
 [5 件の指定を点検するテスト](../tests/SelectionContracts/Program.cs) の `CheckSelectionFeedback` では、廃止した単価の ID、正しい単価、同じ指定の重複、数量の古い親 ID、整数の範囲外のキーを一括で復元します。1・3・4・5 番目が不備として返ります。入力の辞書が持つ比較器など、実際に読み取って初めて分かる重複は復元時には検出できません。
 
@@ -173,7 +187,7 @@ catch (StructureSelectionRestoreException error)
 
 一括の `Read` では出荷一覧の取得は 1 回です。値の `Path` から出荷や明細のキーをたどれますが、二つの欠損の `Path` はどちらも出荷 1 の明細一覧までです。`All()` や `Where` は 0 件のこともあるため、指定と値を先頭から一つずつ対応付けると行がずれます。
 
-`StructureValue.SelectionIndex` はこの例では `0, 1, 1, 2, 3, 3` です。選択せずに全体を読んだ場合だけ `null` になります。指定ごとに空の結果も保持するには、一括で読み取った値を次のようにまとめます。
+`StructureValue.SelectionIndex` はこの例では `0, 1, 1, 2, 3, 3` です。選択せずに全体を読んだ場合だけ `null` になります。指定ごとに空の結果も保持するには、[注文の例](../tests/StructuralView.ViewKeys/Program.cs)のように一括で読み取った値をまとめます。
 
 ```csharp
 var selected = schema.Select(requests);
@@ -187,11 +201,11 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
 
 [列設定の例](../tests/SelectionContracts/StoredColumns.cs) では、アプリが明細型、整数のキー、数量と単価の型を把握し、画面で指定された項目を実行時に結び付けます。保存した定義と現在の定義を比較し、変更があれば利用者に確認します。項目と親の ID を照合してから `ByKey` と `Get` で選択を作るため、選択の JSON を分解する必要はありません。
 
-この例では、同じ比較内で取得できた単一値だけを `Path` で引けるようにします。表示行の `GetSourcePath()` や値の変更の `Path` から元の値を探し、`SelectionIndex` で列設定に戻ります。欠損、親の変更、別の比較への対応付けにはこの索引を使えません。
+この例では、同じ比較内で取得できた単一値だけを `Path` で引けるようにします。表示行の `GetSourcePath()` や値の変更の `Path` から元の値を探し、`SelectionIndex` で列設定に戻ります。欠損、親の変更、別の比較への対応付けにはこの索引を使えません。入れ子の指定も含めて保存するには[選択を DB の列に分ける方法](selection-parts.md)を参照してください。
 
 ## 辞書のキーを選んで商品の増減を調べる
 
-商品コードだけを比較するときは `AllKeys()` を使います。個々のコードの有無を調べるときは `Key("A")` です。どちらも商品側のプロパティを読みません。`ByKey("A").Price` で選ぶのはその商品の価格です。
+[`SelectKeys` の実行例](../tests/StructuralView.ViewKeys/Program.cs)のように、商品コードだけを比較するときは `AllKeys()` を使います。個々のコードの有無を調べるときは `Key("A")` です。どちらも商品側のプロパティを読みません。`ByKey("A").Price` で選ぶのはその商品の価格です。
 
 ```csharp
     var schema = Inventory.StructureSchema;
@@ -204,11 +218,11 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
         { ["a"] = new(15m), ["C"] = new(30m) });
 
     foreach (var change in codes.Compare(before, after).Changes)
-        Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加
+        Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加 / Remove B, add C
 
     var saved = price.SaveSelection();
     foreach (var value in schema.RestoreSelection(saved).Read(after).Values)
-        Console.WriteLine(value.Value); // a と 15
+        Console.WriteLine(value.Value); // a と 15 / a and 15
 ```
 
 モデルの定義です。
@@ -219,13 +233,13 @@ public sealed record Inventory(Dictionary<string, StockProduct> Items);
 public sealed record StockProduct(decimal Price);
 ```
 
-辞書の比較器が `A` と `a` を同じキーとして扱うため、コード一覧にはこの表記差の変更は出ません。`Key("A")` で取得する値は入力側の表記 `a` です。存在しないキーは `Missing` になります。単一値の集合では `AllKeys()` と `Key(...)` はそれぞれ `All()` と `ByKey(...)` と同じです。
+辞書の比較器が `A` と `a` を同じキーとして扱うため、コード一覧の変更は B の削除と C の追加です。選択を復元して読むと、`Key("A")` では入力側の表記 `a`、`ByKey("A").Price` では `15` を取得します。存在しないキーは `Missing` になります。単一値の集合では `AllKeys()` と `Key(...)` はそれぞれ `All()` と `ByKey(...)` と同じです。
 
 辞書のキーとその値は同じ論理位置です。キーと値を両方選ぶと、ツリーのその位置には値があり、`Values` ではキーと値を選択順に取得できます。`StructureValue.IsMapKey` が true の場合は取得したキーです。画面で項目を選ぶ場合は、辞書の定義の直下から `StructureFieldInfo.IsMapKey` でキー項目を探せます。
 
 ## 矩形配列のセルを座標で選ぶ
 
-[生成コード](generated-shapes.md) または Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。
+[生成コード](generated-shapes.md) または Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。[`ReadCell` の実行例](../tests/StructuralView.ViewKeys/Program.cs)では、下限がそれぞれ -2 と 4 なので、`(-2, 5)` は第 1 次元の先頭、第 2 次元の 2 番目を指します。
 
 ```csharp
     var schema = StructureSchema.From<int[,]>("locations");

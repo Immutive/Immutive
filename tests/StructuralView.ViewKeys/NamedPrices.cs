@@ -13,6 +13,7 @@ internal static class NamedPrices
     internal static void Check()
     {
         // CLR の Item1 / Item2 とソース上の名前を別々の項目として公開しない。
+        // Expose each tuple field once, even though Item1 and Item2 also have source-level names.
         var product = StructureSchema.Define<(string Name, decimal Price)>("product", b =>
         {
             b.Scalar("Name", x => x.Name);

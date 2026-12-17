@@ -54,6 +54,7 @@ internal static class SparseKeys
     private static void Verify(StructureSchema<Prices> schema, int[] before, int[] after)
     {
         // 位置順で削除と追加を数える。残存キーの相対順は入力の部分列から直接求める。
+        // Count additions and removals by position. Derive the relative order of surviving keys from the input subsequences.
         var expected = before.Except(after).Select(k => (Kind.Removed, k, Array.IndexOf(before, k)))
             .Concat(after.Except(before).Select(k => (Kind.Added, k, Array.IndexOf(after, k)))).ToList();
         var oldOrder = before.Intersect(after).ToArray();

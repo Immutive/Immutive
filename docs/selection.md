@@ -1,6 +1,14 @@
 # どの項目を比較するか
 
+[English](selection.en.md) ・ [ガイド一覧](README.md)
+
 注文の変更を確認するときは、まず比較に含める項目を決めます。送料と明細 7 の単価・小計だけを確認する例で、定義から実際の値までをたどります。
+
+以下は[注文の実行例](../examples/OrderReview/Program.cs)からの抜粋です。`before` と `after` は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)の `OrderCase.Before()` と `OrderCase.After()` で作ります。[必要な SDK とランタイム](verification.md#通常の検証)を用意し、リポジトリのルートから実行すると、変更した単価と送料が表示されます。
+
+```sh
+dotnet run --project examples/OrderReview -c Release -f net10.0
+```
 
 ## 注文のツリーから選ぶ
 
@@ -23,6 +31,8 @@
 ```csharp
 var schema = Order.StructureSchema;
 var fields = Order.StructureFields;
+// 明細が移動しても ID 7 の単価と小計を追跡する。
+// Follow line 7 by ID even if it moves to a different position.
 var line = fields.Lines.ByKey(7);
 var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 ```
@@ -46,9 +56,11 @@ var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal
 
 比較する列を利用者が決める場合は、`schema.GetFields()` と `schema.GetFields(parent)` で選択肢を表示できます。項目を保存するときは `StructureFieldInfo.SchemaId` と `Id` を組にします。後から追加した項目は注文全体とスキーマ ID が異なることがあります。`schema.TryGetField(schemaId, fieldId, out var field)` が false なら、現在の定義から選び直します。
 
-たとえば明細の定義を `lines`、単価の定義を `price` とすると、明細 7 の単価を選ぶ指定は `schema.GetSelection(price, StructureElementSelector.ByKey(lines, 7))` です。戻り値を型付きの指定と一緒に `schema.Select(...)` に渡せます。`ByKey` には `lines.KeyType` に合う値を渡します。整数のキーを文字列から自動変換する処理はありません。
+利用者が選び直せるように、`Select` を呼ぶ前の完全なスキーマを保持します。`IsSelected` が `true` のスキーマで `GetSelection` を呼ぶと `InvalidOperationException` になります。
 
-`schema.GetAncestors(field)` は直上の親から最上位の項目までを順に返します。繰り返しが複数あるときは、この順を逆にして `Kind` が `Repeated` の項目に一つずつ、外側から条件を指定します。繰り返しがない送料なら `schema.GetSelection(cost)` だけで選べます。
+`GetSelection` の対象は `Kind` が `Scalar` の項目です。[保存した ID で単価を探す実行例](../tests/SelectionContracts/StoredColumns.cs)のように、明細の繰り返しの定義を `lines`、その中の単価の定義を `price` とすると、明細 7 の単価を選ぶ指定は `schema.GetSelection(price, StructureElementSelector.ByKey(lines, 7))` です。戻り値を型付きの指定と一緒に `schema.Select(...)` に渡せます。`ByKey` には `lines.KeyType` に合う値を渡します。整数のキーを文字列から自動変換する処理はありません。
+
+`schema.GetAncestors(field)` は直上の親から最上位の項目までを順に返します。繰り返しが複数あるときは、この順を逆にして `Kind` が `Repeated` の項目に一つずつ、外側から条件を指定します。[出荷と梱包数量の例](../tests/SelectionContracts/Program.cs)の `CheckLogicalTree` では、出荷 ID 7 と数量の添字 1 をこの順で指定します。繰り返しがない送料なら `schema.GetSelection(cost)` だけで選べます。
 
 | 選ぶ範囲 | `StructureElementSelector` の指定 |
 |---|---|
@@ -59,7 +71,7 @@ var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal
 
 辞書のキーや配列の座標そのものを取得するときは、繰り返し直下の `IsMapKey` が true の定義を使います。指定した座標のセルの値を取得するときは、値の定義を選び、`ByCoordinate` で位置を絞ります。[セルを選択するテスト](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
 
-`Select` は入力を読む前に、項目の経路、条件の順序と型を検証します。`Where` と `WhereDisplayValue` を含む指定は関数を使うため保存できません。
+`GetSelection` で組み立てた指定について、`Select` は入力を読む前に項目の経路と条件の順序を検証します。キーや条件の型が違うと、指定を作る時点で `ArgumentException` になることもあります。`Where` と `WhereDisplayValue` を含む指定は関数を使うため保存できません。
 
 ## 結果を取り出す
 
@@ -129,7 +141,7 @@ bool found = result.After.TryGetNode(path, out var unitPrice);
 
 ## 変更や表示行から項目の定義を調べる
 
-`Select` または `RestoreSelection` で選んだ結果では、`schema.TryGetField(change, out var field)` で変更に対応する定義を取得できます。並べ替えの場合は繰り返しの定義です。`ForDisplay` の行には `schema.TryGetField(row, out var field)` を使います。[同名の列を区別する例](../tests/SelectionContracts/StoredColumns.cs) では、単価と数量が同じ表示名でも元の定義を識別できます。
+`Select` または `RestoreSelection` で選んだ結果では、`schema.TryGetField(change, out var field)` で変更に対応する定義を取得できます。並べ替えの場合は繰り返しの定義です。`ForDisplay` の表示ノード（`StructureDisplayNode`）には `schema.TryGetField(row, out var field)` を使います。[同名の列を区別する例](../tests/SelectionContracts/StoredColumns.cs) では、単価と数量が同じ表示名でも元の定義を識別できます。
 
 選択に使ったスキーマで取得してください。別に作成したスキーマの結果、項目を選択せずに比較した結果、表示用のルートや合成した見出しでは false を返します。どの明細の単価かも調べるときは、変更の `Path` や表示行の `GetSourcePath()` でキーを確認します。
 

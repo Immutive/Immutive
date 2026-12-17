@@ -5,6 +5,8 @@ description: Immutive.StructuralView を使う .NET アプリで、モデルと�
 
 # 別のアセンブリで生成した定義から明細を比較する
 
+[English](SKILL.en.md) ・ [ガイド一覧](../../docs/README.md)
+
 既存アプリでは対象プロジェクトの .NET、C#、パッケージの版を確認する。モデルのプロジェクトで生成された定義を利用側で参照し、モデルの名前空間と `Immutive.StructuralView` を読み込む。Native AOT では生成または手書きの定義を使う。
 
 ## 新しいプロジェクトで確認する
@@ -62,6 +64,8 @@ if (previous?.Text != "100" || price.Text != "50" ||
     screen.RenderHtml() != comparison.RenderHtml(style))
     throw new InvalidOperationException("変更前後の表示を確認してください。");
 
+// 明細の欠損と、明細はあっても単価が未入力の場合を区別する。
+// A missing line and a line with a null price have different statuses.
 var missing = selected.Read(new Order([])).Values.Single();
 var empty = selected.Read(new Order([new(7, null)])).Values.Single();
 if (missing.Status != StructureValueStatus.Missing ||

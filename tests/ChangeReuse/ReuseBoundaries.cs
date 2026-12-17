@@ -30,6 +30,8 @@ internal static partial class ReuseBoundaries
 
     // 片方が条件を満たせば、もう一方の判定は未評価のまま残る。
     // その判定が、比較を終えた相手のキーを参照し続けないこと。
+    // A match on one side can leave the other predicate unevaluated.
+    // The pending predicate must release the key from its previous comparison partner.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (StructureTree, WeakReference) ReadOneSide(bool display)
     {
@@ -72,6 +74,7 @@ internal static partial class ReuseBoundaries
         }).Get(price));
 
         // 単独では c だけ。相手により a または b も比較に含まれる。
+        // Only c matches on its own. Depending on the other input, the comparison also includes a or b.
         var original = new Order("base", [new("a", 50), new("b", 20), new("c", 120)]);
         var first = new Order("first", [new("C", 120), new("A", 100), new("B", 20)]);
         var second = new Order("second", [new("B", 110), new("D", 150)]);
@@ -148,6 +151,7 @@ internal static partial class ReuseBoundaries
         var after = new Order("after", [new("B", 100)]);
         var left = selected.Read(before);
         // 同じスキーマから同じ指定で作った選択も、それぞれ独立した取得元になる。
+        // Selecting the same fields twice from one schema creates two independent sources for reads.
         var other = schema.Select(a, b);
         try
         {

@@ -1,8 +1,14 @@
 # 注文の表示と検索
 
+[English](display.en.md) ・ [ガイド一覧](README.md)
+
 モデル属性の表示順や書式を画面ごとに変える場合は、[見積書の表示と翻訳の事前検査](display-defaults.md) を参照してください。
 
-[実行例](../examples/OrderReview/Program.cs) では、変更前に単価 100 の明細が、変更後に 50 になりました。どの値を比較するかは選択で決めます。どの順序で読者に見せるかは出力時に指定します。
+[注文の実行例](../examples/OrderReview/Program.cs) では、明細 7 の単価が 100 から 50 に下がります。`Select` で比較する値を選び、`ForDisplay` で画面の表示項目と書式を決め、[出力時に配置を指定](rendering.md)します。以下のコードはこの実行例からの抜粋です。リポジトリのルートで次のコマンドを実行すると、表示と変更の対応を確認し、指定したフォルダーに Markdown と HTML を書き出します。
+
+```sh
+dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
+```
 
 ## 送料を比較から外すか、表示だけで隠すか
 
@@ -11,7 +17,7 @@
 | 目的 | 操作 | `Changes` に残る変更 | 送料の取得 |
 |---|---|---|---|
 | 明細 7 の単価だけを調べる | `schema.Select(line.UnitPrice)` で絞ってから比較 | 単価の 1 件 | なし |
-| 送料を含めて比較し、単価だけを見せる | 比較後に送料の経路を `HiddenPaths` に指定 | 単価と送料の 2 件 | 左右で各 1 回 |
+| 送料を含めて比較し、単価だけを見せる | 比較後に配送設定を `WithMember` で隠す。送料だけを隠すにはその経路を `HiddenPaths` に指定 | 単価と送料の 2 件 | 左右で各 1 回 |
 
 送料を隠した表には「非表示の差分は1件です。」と表示されます。表示言語や項目の順序を変えても、送料の変更は `Changes` に残り、元のツリーから金額を参照できます。取得を避けたい項目は、最初に選択から外してください。
 
@@ -72,7 +78,7 @@ foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonO
 
 - `EnumeratePairs()` は変更後の表示順を保ちます。上の例は変更前を優先します。反対側だけにある項目は、その側で次に対応が取れる項目の直前に置きます。続く対応がなければ末尾に置きます。左右に同じ送料があっても、変更前の深さは 2、変更後は 1 です。
 - 一つの表示ツリーや任意の表示項目から `EnumerateNodes()` を呼ぶと、起点を含めて親から子の順にたどれます。`Depth` は表示ツリーのルートを 0 とする深さです。`SourceIndex` は元の一覧での位置、`DisplayIndex` は表示上の親の中での位置です。どちらも 0 始まりです。先頭を隠すと、元の位置が 1 の明細が表示上は 0 になります。
-- `node.GetSourceNode()` は表示前の項目を返します。`review.GetSourceNode(node, StructureSide.Before)` を使えば、変更後に見えている項目から、対応する変更前の項目が非表示でも元の値を取得できます。追加した項目の変更前など、元から存在しない側は null です。元の一覧での位置は同じ引数で `review.GetSourceIndex(node, StructureSide.Before)` を呼びます。
+- `node.GetSourceNode()` は表示前の項目を返します。`review.GetSourceNode(node, StructureSide.Before)` を使えば、変更後に見えている項目から、対応する変更前の項目が非表示でも元の値を取得できます。別の `ForDisplay` で得た項目はこの画面に属さないため、`GetCounterpart` と `GetSourceNode` は null を返します。追加した項目の変更前など、元から存在しない側は null です。元の一覧での位置は同じ引数で `review.GetSourceIndex(node, StructureSide.Before)` を呼びます。
 
 [表示状態と左右の対応のテスト](../tests/DisplayContracts/DisplayChanges.cs) では、片側の非表示、平坦化、追加・削除と並べ替えの組み合わせを検証します。
 
@@ -82,7 +88,7 @@ foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonO
 
 項目名には .NET の `Display`、送料の金額には `DisplayFormat` を付けます。[モデル](../tests/OrderExample/Order.cs) と [日本語](../tests/OrderExample/Labels.ja.resx)・[既定言語](../tests/OrderExample/Labels.resx) のリソースを参照してください。
 
-- `UICulture` は見出し、項目名、列挙値の翻訳に使います。`Culture` は数値や日付の書式に使います。
+- `UICulture` は見出し、項目名、列挙値の翻訳に使います。`Culture` は数値や日付の書式に使います。指定を省くと、それぞれスタイル作成時の `CurrentUICulture` と `CurrentCulture` を使います。
 - `GetFields()` で最上位、`GetFields(parent)` で直下を取得できます。項目の `GetDisplayName(ja)` は注文がまだなくても呼び出せます。
 - `DisplayFormat` の `DataFormatString` は値があるとき、`NullDisplayText` は値が null のときに使います。明細が存在しない場合は別の状態です。グループ全体に単一値用の表示書式は指定できません。
 
@@ -110,7 +116,7 @@ foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonO
 | 明細の単価・数量・小計 | `Flat(StructureTableShape.Wide)` | 明細ごとに 1 行、項目ごとに 1 列 |
 | 変更のあった項目だけ | `Flat(StructureTableShape.Long)` | 明細と項目の組ごとに 1 行 |
 
-`japanese` は [README の表示設定](../README.md#同じ変更を日本語と英語で表示する) です。表の形は `Flat` と `Grouped` の両方で指定できます。グループ表の `Depth` はルートを 0 として数えます。明細の一覧が 1、その下の明細 7 が 2 です。
+`japanese` は [README の表示設定](../README.md#同じ変更を日本語と英語で表示する) です。配置を省くと、単一入力は階層表示、比較は表示パスと値の表になります。表の形は `Flat` と `Grouped` の両方で指定できます。グループ表の `Depth` はルートを 0 として数えます。明細の一覧が 1、その下の明細 7 が 2 です。`Depth` の既定値は 1 で、1 以上を指定します。
 
 ```csharp
 var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
@@ -129,7 +135,7 @@ var byLine = japanese with { Layout = new StructureLayout.Grouped(StructureTable
 
 ### 横持ちの欄が空くとき
 
-[明細ごとの金額と注記の例](../tests/RenderContracts/TableContent.cs)では、金額が 15 から 20 に変わります。別の明細にも金額があり、両側で金額の列が残ります。左右の欄を分けるため `InlineValues = false` にしています。
+[明細ごとの金額と注記の例](../tests/RenderContracts/TableContent.cs)では、金額が 15 から 20 に変わります。別の明細にも金額があり、両側で金額の列が残ります。`DifferencesOnly = false` で変更のない金額も表示し、`InlineValues = false` で左右の欄を分けています。明細 1 の金額を隠すときは、金額の経路を `HiddenPaths` に指定します。
 
 | 画面の設定と入力 | 変更前 | 変更後 |
 |---|---|---|
@@ -140,7 +146,7 @@ var byLine = japanese with { Layout = new StructureLayout.Grouped(StructureTable
 | 金額 72 の明細を追加する | 欠損 | 72 |
 | 注記を null から空文字列に変える | (null) (null) | 空文字列 |
 
-片側にだけ表示項目があるときは、対応する値が元のツリーにあっても、画面に出ていない側を「未投影」と表示します。両側とも同じ経路を非表示にすると、その明細で空いた欄は「非表示」になります。元から明細がない場合は「欠損」です。null の表示は値の書式と状態の注記を含みます。
+片側だけを隠し、対応する値が元のツリーに残っているときは、画面に出ていない側を「未投影」と表示します。両側とも同じ経路を非表示にすると、その明細で空いた欄は「非表示」になります。元から明細がない場合は「欠損」です。null の表示は値の書式と状態の注記を含みます。
 
 ## 項目の表示を調整する
 
@@ -151,7 +157,7 @@ var table = comparison.RenderMarkdown(byShipping);
 
 - `WithMember` は宣言した型とメンバー ID に合う全箇所、`WithPath` は元の経路の 1 箇所に適用します。翻訳された名前は ID に使いません。
 - `new StructureLayout.Flat { UseFullPath = false }` で項目名だけを表示します。親を含める場合の区切りは `StructureStyle.PathSeparator` で指定します。`Flatten` は表示上の親を一段省き、`FlattenSeparator` で親と子の表示名をつなげます。
-- 元の経路、メンバー、型の順で書式を探します。同じ範囲では `StructureSide.Before` や `After` に指定した書式が共通の書式に優先します。
+- 元の経路、[繰り返しの要素](collection-display.md#辞書の値や配列の要素をまとめて表示する)またはメンバー、宣言型、項目の既定書式、共通数値書式の順で書式を探します。同じ範囲では `StructureSide.Before` や `After` に指定した書式が共通の書式に優先します。
 - `StructureStyle.Labels` で、表のキー列の見出し（`Key`）、最上位の名前（`Root`）、左右の区切り（`InlineSeparator`）、状態の文言（`Hidden`、`NotProjected`、`Collapsed` など）もアプリの言語に合わせられます。
 - 出力先を指定するときは `comparison.WriteMarkdown(writer, japanese)` または `WriteHtml` を使います。呼び出し元がライターを閉じます。
 
@@ -172,7 +178,7 @@ var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 
 ## 選んだ項目を次回も使う
 
-キーや位置で指定した項目は、次のように保存して別の言語で表示できます。任意の関数を含む選択は保存できません。
+ここで保存する `selected` は[注文の例](../README.md#比較する項目を決める)で指定した送料、明細 7 の単価と小計です。キーや位置を使った選択を復元し、別の言語で表示できます。直前の `byText` と `byValue` のように関数を含む条件は保存できないので、[アプリの再起動時に組み立て直します](restart.md)。
 
 ```csharp
 var saved = selected.SaveSelection();

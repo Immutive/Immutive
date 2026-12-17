@@ -17,11 +17,11 @@ static void SelectKeys()
         { ["a"] = new(15m), ["C"] = new(30m) });
 
     foreach (var change in codes.Compare(before, after).Changes)
-        Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加
+        Console.WriteLine($"{change.Kind} {change.Path[^1].Key}"); // B を削除、C を追加 / Remove B, add C
 
     var saved = price.SaveSelection();
     foreach (var value in schema.RestoreSelection(saved).Read(after).Values)
-        Console.WriteLine(value.Value); // a と 15
+        Console.WriteLine(value.Value); // a と 15 / a and 15
 }
 
 ReadCell();
@@ -49,6 +49,7 @@ Assert(chosen.Compare(before, after).Changes.Single().After!.Value is 50, "price
 var saved = chosen.SaveSelection();
 
 // 照合方法が異なるスキーマで開いた場合、送料に続く 2 番目の指定が不正になる。
+// With a different matching policy the second selection fails. The shipping fee remains valid.
 var current = generated;
 var json = saved;
 var problems = new List<string>();

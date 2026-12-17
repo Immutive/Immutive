@@ -1,9 +1,13 @@
 # 注文のスキーマから値のツリーを作る
 
+[English](views.en.md) ・ [ガイド一覧](README.md)
+
 同じ注文でも、配送担当者は送料を、経理担当者は明細ごとの金額を見ます。用途ごとに必要な項目を決めておけば、どの注文にも同じ読み方を使えます。
 
 - **スキーマ** `StructureSchema<Order>` は、注文からどの項目をどう読み、どの値を同じとみなすかを決めた定義です。
 - **値のツリー** `StructureTree` は、スキーマに一つの注文を渡して得る結果です。明細 7 の単価なら、この注文の 50 という値を必要になったときに読み取ります。
+
+以下は[スキーマを組み合わせる実行例](../examples/ViewComposition/Program.cs)からの抜粋です。`before` と `after` は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)の `OrderCase.Before()` と `OrderCase.After()` で作ります。[リポジトリから実行する手順](#手元で動かす)と[パッケージだけで始める手順](package-usage.md)があります。
 
 ![注文の定義から明細7の単価を選び、変更後の注文なら50、変更前後を比べると100から50への変更を得る](order-view.svg)
 
@@ -39,7 +43,7 @@
 
 同じ注文型から、送料だけのスキーマや、税額を追加したスキーマも作れます。どれも型は `StructureSchema<Order>` です。`Order.StructureFields` で指定できるのは、このうち生成時に決まった項目です。
 
-> **開発版への更新**　生成される補助型を明記している場合は、`RowsN` を `RepeatN`、`MapRowsN<TKey>` を `MapN<TKey>`、`RowN` を `ElementN` に変更して再ビルドします。N は生成器が付ける番号です。モデルの項目名と重なる場合は型名の末尾に `_` が付きます。生成された型名を確認するか、`var` で型を推論させてください。辞書用の拡張メソッドを静的に呼び出し、第 1 引数の名前を指定している場合は `Get(row: …)` を `Get(element: …)` に変更してください。`var` を使った次の選択式や、保存した選択の JSON はそのまま使えます。
+> **開発版への更新**　モデルと利用側をそろえて再ビルドします。`RowsN`、`MapRowsN<TKey>`、`RowN` に対応する新しい補助型は `RepeatN<TScope>`、`MapN<TKey, TScope>`、`ElementN<TScope>` です。`TScope` は一覧の配置を区別するための型です。番号 N はモデルに応じて変わり、メンバー名との衝突を避けるために `_` が付くこともあります。型を明記していた場合は、次の例のように `var` で推論させると変更に強くなります。辞書用の拡張メソッドを静的に呼び出し、第 1 引数の名前を指定している場合は `Get(row: …)` を `Get(element: …)` に変更してください。この注文の単価の選択は、同じ定義と照合規則で復元できます。入れ子の一覧で以前の `Count` を選んだ場合やタプルの別名を保存した場合は、[移行手順](compatibility.md)を確認してください。
 
 明細 7 の単価だけを比較してみます。
 
@@ -144,7 +148,7 @@ sealed record PlainOrder(IReadOnlyList<PlainLine> Lines);
 sealed record PlainLine(int Id, decimal UnitPrice, int Quantity);
 ```
 
-`StructureSchema.From<PlainOrder>("orders")` は公開メンバーを読み取ります。この例では `Id` という名前だけからキーを推測しないので、並べ替えると `ByIndex(0)` が指す明細は 7 から 8 に変わります。
+`StructureSchema.From<PlainOrder>("positional-orders")` は公開メンバーを読み取ります。この例では `Id` という名前だけからキーを推測しないので、並べ替えると `ByIndex(0)` が指す明細は 7 から 8 に変わります。
 
 並べ替えの前後で同じ明細 7 の単価を調べるには、`WithKey` で明細の照合方法だけを変えます。元のスキーマでは引き続き位置で指定できます。
 
@@ -223,6 +227,8 @@ var quantity = prices.GetField<int>("Quantity");
 計算方法や丸め規則はアプリで決めます。規則の変更を検出したい場合は `calculationId` に版を含め、変更時に更新して、保存した定義と現在の定義を比較します。`RestoreSelection` はアプリが用意したスキーマ上で選択を復元します。計算処理そのものは保存されません。
 
 ## 手元で動かす
+
+[必要な SDK とランタイム](verification.md#通常の検証)を用意し、リポジトリのルートから実行します。明細 7 では単価が 100 から 50 に変わり、税額は 10 のままです。
 
 ```sh
 dotnet run --project examples/ViewComposition -c Release -f net10.0

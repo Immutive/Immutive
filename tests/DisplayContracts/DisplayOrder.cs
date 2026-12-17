@@ -23,6 +23,7 @@ internal static partial class DisplayTree
             var primary = priority == StructureComparisonOrder.Before ? before : after;
             var secondary = priority == StructureComparisonOrder.Before ? after : before;
             // 非優先側だけの明細を、同じ側の次の共通キーの直前に置く。なければ末尾に置く。
+            // Place each unmatched line before the next common key on its side, or at the end if none follows.
             var extras = secondary.Except(primary).ToLookup(id =>
                 secondary.SkipWhile(key => key != id).FirstOrDefault(primary.Contains));
             var expected = primary.SelectMany(key => extras[key].Append(key)).Concat(extras[0]);

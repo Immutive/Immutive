@@ -31,6 +31,7 @@ internal static class RecursiveContracts
         var current = Save(all);
         const string childName = "auto:m:Children/e/m:Name";
         // v0.2.0 で保存した定義には、子で有効な比較 ID が含まれない。
+        // Snapshots from v0.2.0 omit the effective comparison ID for children.
         static string Fixture(string name) =>
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"item-{name}.json")).TrimEnd();
         var legacy = StructureDefinitionSnapshot.FromJson(Fixture("definition"));
@@ -132,6 +133,7 @@ internal static class RecursiveContracts
             .WithComparer(exact.GetField<string>("A", "A", "Code"), StringComparer.OrdinalIgnoreCase, "fold")
             .WithComparer(exact.GetField<string>("A", "B", "Code"), StringComparer.OrdinalIgnoreCase, "fold");
         // 片側ずつ見た代表経路が一致しても、左右で同じ宣言に戻る位置は異なる。
+        // Matching representative paths can still return to the shared declaration at different points.
         static Fork Input(string value) => new("", null, new("", null, new(value, null, null)));
         if (first.Compare(Input("a"), Input("A")).HasChanges ||
             second.Compare(Input("a"), Input("A")).Changes.Single().Path is not
@@ -185,6 +187,7 @@ internal static class RecursiveContracts
             throw new InvalidOperationException("グループの再帰先で宣言の契約が失われました。");
 
         // 親と孫の規則は両側とも fold。子の上書きで孫が別の変更にならないこと。
+        // Both sides use fold at the root and grandchild. The child's override should produce only one change.
         CheckDifference(Save(original), Save(revised), child.Info.Id, Fold, Exact);
         CheckDifference(Save(revised), Save(original), child.Info.Id, Exact, Fold);
         CheckPlacements(original, [["Next", "Name"], ["Next", "Next", "Name"],
@@ -219,6 +222,7 @@ internal static class RecursiveContracts
     private static void CheckPlacements<T>(StructureSchema<T> schema, string[][] paths)
     {
         // 毎回一か所だけ比較器を変え、ほかの上書きの有無にかかわらず両方向の変更を照合。
+        // Vary one comparer at a time and check both directions under every combination of other overrides.
         var fields = paths.Select(p => schema.GetField<string>(p)).ToArray();
         var snapshots = new StructureDefinitionSnapshot[1 << fields.Length];
         for (int mask = 0; mask < snapshots.Length; mask++)

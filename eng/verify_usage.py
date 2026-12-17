@@ -11,6 +11,7 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from verify_docs import check_pair
 from verify_matrix import TARGETS, check_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,14 @@ def check_links(package, source):
     if (source / "src/StructuralView/StructuralView.csproj").is_file() and ET.parse(
             source / "src/StructuralView/StructuralView.csproj").findtext(".//AssemblyName") == PACKAGE:
         expected.add("docs/compatibility.md")
+    # 過去のタグの再検査では、その版の配布物にあった資料だけを必須とする。
+    bilingual = source == ROOT or (source / "docs/package-usage.en.md").exists()
+    if bilingual:
+        for path in (GUIDE, SKILL):
+            check_pair(source / path)
+        expected.update({"LICENSE", "docs/README.md", "examples/OrderReview/Program.cs"})
+        expected.update(path.replace(".md", ".en.md").replace(".svg", ".en.svg")
+                        for path in tuple(expected) if path.startswith(("docs/", "skills/")))
     for url in re.findall(r"\]\(([^)]+)\)", readme):
         path = url.removeprefix(prefix).split("#")[0]
         if not url.startswith(prefix) or not (source / path).is_file():
@@ -46,10 +55,11 @@ def check_links(package, source):
         raise RuntimeError(f"パッケージからたどれない資料があります。{sorted(expected)}")
 
     # 図で使う選択と値が導入例に対応することを確認する。
-    drawing = ET.parse(source / "docs/order-view.svg")
-    labels = {text.text for text in drawing.findall(".//{*}text")}
-    if not {"Order.StructureSchema", ".Lines.ByKey(7)", ".UnitPrice", "50", "100 → 50"} <= labels:
-        raise RuntimeError("注文の図と明細 7 の比較例が一致しません。")
+    for suffix in ("", ".en") if bilingual else ("",):
+        drawing = ET.parse(source / f"docs/order-view{suffix}.svg")
+        labels = {text.text for text in drawing.findall(".//{*}text")}
+        if not {"Order.StructureSchema", ".Lines.ByKey(7)", ".UnitPrice", "50", "100 → 50"} <= labels:
+            raise RuntimeError(f"注文の図と明細 7 の比較例が一致しません。order-view{suffix}.svg")
     return version
 
 

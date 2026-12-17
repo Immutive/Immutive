@@ -9,6 +9,7 @@ internal sealed record Catalog(Item[]? Items);
 internal sealed record Item([property: StructureSchemaKey] int Id, int? Amount);
 
 // 参照結果は入力の配列とキーだけで組み立てる。定義の作り方によらず同じ検査を行う。
+// Derive expected results from arrays and keys alone for every way of building the schema.
 internal static class CombinationCases
 {
     private enum Choice { All, One, TwoThenOne, Numeric, Formatted }
@@ -161,6 +162,7 @@ internal static class CombinationCases
         }
 
         // 削除は元の順、追加・値の変更は新しい順。共通の商品の相対順だけを最後に比較する。
+        // Remove in original order, add and update in revised order, then compare the order of shared keys.
         foreach (var old in left.Rows)
             if (right.Find(old.Id) is null)
                 yield return new(StructureChangeKind.Removed, Items.AppendKey(old.Id), Before: left.Position(old));
@@ -222,6 +224,7 @@ internal static class CombinationCases
         }
 
         // Values は要求順、ツリーと画面は元の入力順。欠けたキーは Values だけに残る。
+        // Values follows request order and includes missing keys. The tree and display follow input order.
         Require(values.Length == (keys?.Length ?? side.Rows.Length));
         foreach (var (index, value) in values.Index())
         {

@@ -14,9 +14,13 @@ var after = OrderCase.After();
 
 var schema = Order.StructureSchema;
 var fields = Order.StructureFields;
+// 明細が移動しても ID 7 の単価と小計を追跡する。
+// Follow line 7 by ID even if it moves to a different position.
 var line = fields.Lines.ByKey(7);
 var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 
+// 単独の読み取りと比較を両方試す。比較済みなら comparison.After から同じ値を読める。
+// These are two independent examples. After a comparison, use comparison.After to read the new values.
 StructureTree tree = selected.Read(after);
 var comparison = selected.Compare(before, after);
 
@@ -81,12 +85,14 @@ Require(markdown.Contains("配送・送料") && markdown.Contains("明細・7・
 Require(WebUtility.HtmlDecode(html).Contains("Delivery / Shipping fee"), "英語の経路");
 
 // 仕入れ原価を除外し、単価はプロパティ名と独立した ID で参照する。
+// Exclude the internal cost and give the unit price an ID that survives a property rename.
 var stored = new StoredOrder([new(7, 100m, 60m)]);
 var storedValues = StoredOrder.StructureSchema.Read(stored).Values.ToArray();
 Require(storedValues.Length == 2 && storedValues.Any(v => v is
     { Path: [{ MemberId: "Lines" }, { Key: 7 }, { MemberId: "price" }], Value: 100m }), "明細のキーと単価の ID");
 
 // 伝票番号を先に表示し、送料には言語に応じた名前と共通の数値書式を使う。
+// Show the tracking number first. Localize the fee label and keep the same number format.
 var notice = ShippingNotice.StructureSchema.Read(new ShippingNotice(1200m, "X7"));
 var slip = notice.RenderMarkdown(japanese);
 Require(slip.Contains("No.") && slip.Contains("送料") && slip.Contains("1,200.00") &&
@@ -94,6 +100,7 @@ Require(slip.Contains("No.") && slip.Contains("送料") && slip.Contains("1,200.
     notice.RenderHtml(english).Contains("Shipping fee"), "配送伝票の表示名と順序");
 
 // 入力を渡さずに選択画面の表示言語を切り替える。
+// Switch languages in the field picker before loading an order.
 var cost = schema.GetField<decimal>(nameof(Order.Shipping), nameof(ShippingOptions.Cost));
 var group = schema.GetParent(cost.Info)!;
 Require(group.GetDisplayName(ja) == "配送" && group.GetDisplayName(en) == "Delivery", "親の翻訳");
@@ -103,6 +110,7 @@ var replay = restored.Compare(before, after);
 Require(replay.RenderHtml(english) == html && replay.RenderMarkdown(japanese) == markdown, "別言語での復元");
 
 // 表示文字列に対する条件と、値そのものに対する条件を使い分ける。
+// A text filter sees the formatted price. A value filter sees the original decimal.
 var lines = fields.Lines;
 var display = japanese with { NumberFormat = "N2" };
 var byText = lines.WhereDisplayValue(lines.UnitPrice, display, text => text == "100.00");
@@ -123,11 +131,13 @@ var byTextChange = schema.Select(byText.UnitPrice).Compare(before, after).Change
 Require(byTextChange is { Before.Value: 100m, After.Value: 50m }, "表示文字列が片側で一致した明細");
 
 // 変更の件数だけが必要な場合は、その場で数える。
+// Count changes as they arrive to avoid building a list.
 var counter = new ChangeCounter();
 selected.VisitChanges(before, after, ref counter);
 Require(counter.Count == 2, "一度の走査で変更を数える");
 
 // 配列と読み取り専用リストの選択を、生成した定義と手書きの定義で共有する。
+// Share one selection across generated and manual definitions for arrays and read-only lists.
 AdjustmentExample.Check(Adjustments.StructureSchema);
 AdjustmentExample.Check(AdjustmentExample.Define());
 

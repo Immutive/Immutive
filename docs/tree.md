@@ -1,6 +1,10 @@
 # 注文を Reflection で読み、自分でツリーを表示する
 
+[English](tree.en.md) ・ [ガイド一覧](README.md)
+
 明細 7 の小計・単価と送料をインデントで表示します。比較で変わった項目だけを見たいときは [差分の表](../examples/OrderReview/order.md) が便利です。ここでは **変更後のツリー** を読み、変わらなかった小計も載せます。
+
+[実行例の全コード](../examples/OrderTree/Program.cs)は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)を使います。
 
 ```text
 明細
@@ -53,7 +57,7 @@ StructureTree tree = comparison.After;
 
 位置引数からプロパティを生成するレコードでは、[明細の例](../examples/OrderReview/StoredOrder.cs)のように `[property: StructureSchemaIgnore] decimal InternalCost` と書きます。生成したスキーマでも Reflection でも、原価は読み取りや比較の対象から外れます。
 
-`[field: StructureSchemaIgnore]` は値を格納する非公開フィールドに付きます。コンパイルは警告なしで通りますが、公開プロパティ `InternalCost` はどちらのスキーマにも残り、原価を読み取れます。自分で宣言した公開フィールドを除外する場合は、そのフィールドに直接 `[StructureSchemaIgnore]` を付けます。
+`[field: StructureSchemaIgnore]` は値を格納する非公開フィールドに付きます。パッケージの[アナライザー](../src/StructuralView.Generator/StructureAttributeTargetAnalyzer.cs)は既定で情報診断 `SVGEN004` を出します。ビルドが成功しても、公開プロパティ `InternalCost` はどちらのスキーマにも残り、原価を読み取れます。自分で宣言した公開フィールドを除外する場合は、そのフィールドに直接 `[StructureSchemaIgnore]` を付けます。
 
 ## 各ノードを出力する
 
@@ -82,6 +86,7 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
             }
 
             // 単一値だけを読み、金額はすべて小数点以下 2 桁でそろえる。
+            // Read only scalar values and format every amount with two decimal places.
             var text = node.Value switch
             {
                 null => "(null)",
@@ -96,7 +101,7 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
 
 この例は単価や小計も含めて、金額をすべて小数点以下 2 桁にそろえます。`GetDisplayName` は項目名を翻訳します。値の書式、改行、インデントはこの関数が決めます。ライブラリの表示設定をまとめて適用する [Markdown・HTML 出力](display.md) とは独立しています。
 
-[実行例の全コード](../examples/OrderTree/Program.cs) は同じ選択を生成版でも復元し、両方のツリーを日本語と英語で照合します。
+[実行例](../examples/OrderTree/Program.cs)は同じ選択を生成版でも復元し、両方のツリーを日本語と英語で照合します。[必要な SDK とランタイム](verification.md#通常の検証)を用意し、リポジトリのルートから実行します。
 
 ```sh
 dotnet run -c Release --project examples/OrderTree -f net10.0
