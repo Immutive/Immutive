@@ -17,6 +17,7 @@ from verify_matrix import TARGETS, check_runtime
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Immutive.StructuralView"
 GUIDE = "docs/package-usage.md"
+QUICK = "docs/quick-start.md"
 SKILL = "skills/structuralview/SKILL.md"
 ONLINE_GUIDES = {"": "https://immutive.github.io/StructuralView/docs/",
                  ".ja": "https://immutive.github.io/StructuralView/ja/docs/"}
@@ -129,7 +130,8 @@ def check_restore(root, project, version, package):
 def try_guide(package, source, version, sdk, document):
     guide = (source / document).read_text(encoding="utf-8")
     examples = blocks(guide, "csharp")
-    paths = ["OrderGuide/Program.cs"] if document == GUIDE else ["Models/Class1.cs", "Review/Program.cs"]
+    paths = {GUIDE: ["OrderGuide/Program.cs"], QUICK: ["FirstView/Program.cs"],
+             SKILL: ["Models/Class1.cs", "Review/Program.cs"]}[document]
     commands = blocks(guide, "sh")
     if len(examples) != len(paths) or len(commands) != (3 if document == GUIDE else 2):
         raise RuntimeError(f"{document} の手順またはサンプル数を確認してください。")
@@ -198,7 +200,20 @@ def try_guide(package, source, version, sdk, document):
         app = Path(paths[-1]).parent
         target = "net" + sdk.rsplit(".", 1)[0]
         check_runtime(root / app / "bin/Release" / target / f"{app.name}.dll", target)
-        print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  明細 7 の単価 100 → 50 を確認しました。", flush=True)
+        print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  単価 100 → 50 を確認しました。", flush=True)
+
+
+def verify_quick_start(package, version):
+    # Test the published instructions against the same release that CI verified by digest.
+    # CI がハッシュを確認した配布版で、掲載した手順をそのまま試す。
+    check_pair(ROOT / QUICK)
+    filename = f"{PACKAGE}.{version}.nupkg"
+    url = f"https://github.com/Immutive/StructuralView/releases/download/v{version}/{filename}"
+    for file in (ROOT / QUICK, (ROOT / QUICK).with_suffix(".ja.md")):
+        if f"]({url})" not in file.read_text(encoding="utf-8"):
+            raise RuntimeError(f"{file} の配布版へのリンクを確認してください。")
+    for sdk in sdks():
+        try_guide(package, ROOT, version, sdk, QUICK)
 
 
 def verify_usage(package, source=ROOT):

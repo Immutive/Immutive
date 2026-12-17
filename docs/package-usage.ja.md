@@ -2,9 +2,9 @@
 
 [English](package-usage.md) ・ [ガイド一覧](README.ja.md)
 
-まずは[インストールせずに試せます](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)。変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
+**開発版の演習です。** 初めての方は、[配布版 v0.3.0 で最初の比較](quick-start.ja.md)を試せます。ここでは ID で明細を選び、設定の復元と帳票の出力まで行います。
 
-**公開版 v0.3.0** を使う場合は、[GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) からパッケージを取得し、[v0.3.0 の手順](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.ja.md)を参照してください。
+[開発版をブラウザーで試せます](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)。変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
 
 以下は **開発版 `0.4.0-alpha.1`** の手順です。.NET 10 または 11 の SDK と `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を用意します。パッケージには本体と C# 14 用のソース生成器が入っています。まだ手元にない場合は、[このリポジトリのソースから作成](overview.ja.md#ソースからパッケージを作る)してください。
 

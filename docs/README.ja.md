@@ -4,18 +4,26 @@
 
 [English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)
 
+- [最初の比較 · v0.3.0](quick-start.ja.md)
 - [注文を編集して試す](https://immutive.github.io/StructuralView/ja/playground/)
-- [v0.3.0 を導入する](overview.ja.md#公開版を追加する)
 - [API 名で探す](public-types.ja.md)
 
-このガイドは開発版 `0.4.0-alpha.1` に対応しています。配布版には [v0.3.0 のガイド](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md)があります。
+初めての方は配布版からお試しください。[v0.3.0 の導入](overview.ja.md#公開版を追加する) ・ [配布版の全ガイド](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md)。Playground と開発版のガイドは `0.4.0-alpha.1` に対応しています。
+
+## どこまで読めばいい？
+
+1. **最初の比較**　[単価の変化を取り出す](quick-start.ja.md)。差分の取得はここまでです。
+2. **基本操作**　[ツリーから項目を選び](concepts.ja.md)、[移動した明細を ID で追います](keys.ja.md)。
+3. **実務例**　[帳票の確認](display.ja.md) ・ [金額の計算](bulk-pricing.ja.md) ・ [変更の追跡](workflows.ja.md)
+4. **応用**　[設定の保存](restart.ja.md) ・ [スキーマの拡張](extensions.ja.md) ・ [更新時の互換性](compatibility.ja.md)
+5. **リファレンス**　[API](public-types.ja.md) ・ [性能測定](../benchmarks/README.ja.md) ・ [検証範囲](verification.ja.md)
 
 ## やりたいことから探す
 
 | 目的 | 最初に読むページ |
 |---|---|
 | 採用を検討する | [スキーマを図で試す](concepts.ja.md) ・ [適用条件・負荷・導入手順](adoption.ja.md) |
-| 注文を比較する | [最初の比較](package-usage.ja.md) ・ [コードと結果](overview.ja.md) |
+| 注文を比較する | [注文の演習・開発版](package-usage.ja.md) ・ [コードと結果](overview.ja.md) |
 | 移動した明細を追う | [キーと位置の違い](keys.ja.md) ・ [配列](sequences.ja.md) |
 | 変更を絞り込む | [項目の選択](selection.ja.md) ・ [一覧の条件](filters.ja.md) ・ [表示だけ隠す](display.ja.md) |
 | モデルを定義する | [定義方法の選び方](views.ja.md) ・ [入れ子](generated-shapes.ja.md) ・ [型の規則](type-rules.ja.md) |

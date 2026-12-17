@@ -134,6 +134,8 @@ def main():
         version = inspect(current, args.package)
         if args.binary_baseline:
             check_binary(Path(folder), args.binary_baseline, args.package)
+            from verify_usage import verify_quick_start
+            verify_quick_start(args.binary_baseline, BINARY_BASE)
         if previous:
             inspect(previous, args.baseline, baseline=BASE)
             for source, destination in ((previous, current), (current, previous)):

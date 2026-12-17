@@ -10,10 +10,17 @@
 <body class="workbench">
 <!-- site-nav -->
 <main id="main" class="wrap">
-<div id="app"><div class="loading" role="status"><span></span><!-- loading --></div></div>
-<div id="blazor-error-ui" role="alert"><!-- error --></div>
+<!-- edition -->
+<div id="blazor-error-ui" role="alert"><!-- recovery --></div>
+<section id="static-example">
+<h1>Playground</h1>
+<div class="loading" role="status" hidden><span></span><!-- loading --></div>
+<!-- static-example -->
+</section>
+<div id="app"></div>
 </main>
 <!-- site-footer -->
+<script>document.querySelector(".loading").hidden = false;</script>
 <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
 <script>
 // Keep the example catalog in sync with the running application across deployments.
@@ -54,11 +61,19 @@ window.showActiveExample = () => {
 // Load the satellite assembly on English browsers too. Output cultures are chosen inside the app.
 // 英語のブラウザーにも日本語のリソースを読み込み、出力ごとにカルチャを選ぶ。
 (async () => {
+    const error = document.getElementById("blazor-error-ui");
+    const reason = error.querySelector("span");
+    error.querySelector("button").addEventListener("click", () => location.reload());
+    reason.textContent = reason.dataset.runtime;
     try {
-        await Blazor.start({applicationCulture:"ja-JP"});
+        if (!window.WebAssembly || !window.Blazor) throw new Error("Missing Playground runtime");
+        await window.Blazor.start({applicationCulture:"ja-JP"});
+        document.getElementById("static-example").remove();
     } catch {
         document.querySelector(".loading")?.remove();
-        document.getElementById("blazor-error-ui").style.display = "block";
+        reason.textContent = !window.WebAssembly ? reason.dataset.wasm
+            : !window.Blazor ? reason.dataset.script : reason.dataset.startup;
+        error.style.display = "block";
     }
 })();
 </script>

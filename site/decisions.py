@@ -1,8 +1,49 @@
-"""Turn two small Markdown tables into keyboard-operable, verified comparisons on Pages."""
+"""Keyboard-operable figures backed by the compiled examples and the Markdown guides."""
 from html import escape
+import json
 import re
 
 from icons import icon
+
+
+def shared_view(tour, t):
+    """Show how one selection feeds three consumers. Use the same data as the schema tour."""
+    before, = tour["before"]["Lines"]
+    after, = tour["after"]["Lines"]
+    report, = (r for r in tour["reports"] if r["extended"] and not r["shipping"] and not r["hide"])
+    rows = json.loads(report["json"])["blocks"][0]["rows"]
+    price, subtotal = t("Unit price", "単価"), t("Subtotal", "小計")
+    if before["Id"] != 7 or after["Id"] != 7:
+        raise ValueError("The overview and the order example must follow the same line.")
+
+    def views(field, calculated):
+        # Check the two report values against the model before reusing them in the diagram.
+        # 帳票で使った値を注文と照合してから、画面と監査ログの例にも使う。
+        row, = (r for r in rows if r[0].endswith(field))
+        values = [str(line["UnitPrice"] * (line["Quantity"] if calculated else 1)) for line in (before, after)]
+        if row[1:3] != values:
+            raise ValueError(f"Check the overview against the compiled {field} report.")
+        old, new = values
+        event = f"{old} → {new}" if old != new else t("No change", "変更なし")
+        return f"""<div class="consumers">
+<div>{icon("screen")}{t("Screen", "画面")}<strong>{new}</strong></div>
+<div>{icon("report")}{t("Report", "帳票")}<strong>{field} · {new}</strong></div>
+<div>{icon("history")}{t("Audit log", "監査ログ")}<strong>{event}</strong></div>
+</div>"""
+
+    return f"""<fieldset class="shared-view">
+<legend class="sr-only">{t("Choose one field for all three views", "三つの表示先で共有する項目を選択")}</legend>
+<div class="order-model">{icon('code')} <b>{t("Order", "注文")} · ID 7</b>
+<span>{price} × {t("quantity", "数量")}</span>
+<strong>{before['UnitPrice']} × {before['Quantity']} → {after['UnitPrice']} × {after['Quantity']}</strong></div>
+<div class="field-choice">
+<div>{icon("tree")}StructuralView</div>
+<input class="sr-only" type="radio" name="field" id="choose-price" checked><label for="choose-price">{price}</label>
+<input class="sr-only" type="radio" name="field" id="choose-subtotal"><label for="choose-subtotal">{subtotal}</label>
+</div>
+<div class="destinations" aria-live="polite" aria-atomic="true">
+{views(price, False)}{views(subtotal, True)}
+</div></fieldset>"""
 
 
 def _lines(second, t):
@@ -120,7 +161,7 @@ def start_links(html):
     # The Pages landing page already displays the tagline.
     html = html.removeprefix("<p><strong>Define once. View anywhere.</strong></p>\n")
     first, end, tail = html.partition("</ul>")
-    icons = ("play", "code", "search")
+    icons = ("code", "play", "search")
     if not end or not first.startswith("<ul>") or first.count("<a ") != len(icons):
         raise ValueError("Expected three entry points at the top of the guide index.")
     symbols = iter(icons)

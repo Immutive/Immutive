@@ -106,8 +106,13 @@ def check_first_visit(page, base):
         page.goto(home)
         expect(at("h1")).to_have_text("Define once. View anywhere.")
         expect(at("h1")).to_have_attribute("lang", "en")
-        for concept in (("C#", "比較", "画面", "帳票") if prefix else ("C#", "comparison", "screens", "reports")):
-            expect(at(".hero > p")).to_contain_text(concept)
+        concepts = (("抽出", "比較", "表示", "画面", "帳票", "監査ログ") if prefix
+                    else ("select", "compare", "display", "screens", "reports", "audit logs"))
+        for concept in (".NET", "C#", *concepts):
+            expect(at(".promise p")).to_contain_text(concept)
+        assert at(".hero .primary").evaluate("a => a.href") == home + "playground/"
+        quick = home + "docs/quick-start/"
+        assert at(".hero .btn:not(.primary)").evaluate("a => a.href") == quick
         question = "同じ明細なのに、単価が違う？" if prefix else "One order. Two prices?"
         expect(at(".hero + .problem h2")).to_have_text(question)
         for width in (1280, 821, 375, 320):
@@ -116,14 +121,22 @@ def check_first_visit(page, base):
             # The promise should precede the question and diagram even when the grid stacks.
             # 縦並びでも製品の価値を示してから、問いと図に進む。
             title, value, problem, diagram = [
-                at(selector).bounding_box() for selector in ("h1", ".hero > p", ".problem h2", ".first-look")
+                at(selector).bounding_box() for selector in ("h1", ".promise p", ".problem h2", ".first-look")
             ]
             assert title["y"] + title["height"] <= value["y"], (prefix, width)
             assert value["y"] + value["height"] <= min(problem["y"], diagram["y"]), (prefix, width)
             expect(at(".problem h2")).to_be_in_viewport(ratio=1)
             expect(at(".first-look")).to_be_visible()
-            assert at(".bar,.first-look,.tracking").evaluate_all(
+            assert at(".bar,.first-look,.tracking,.consumers,.field-choice,.shared-view").evaluate_all(
                 "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
+        views = at(".consumers:visible strong")
+        prices = ["50", "単価 · 50" if prefix else "Unit price · 50", "100 → 50"]
+        expect(views).to_have_text(prices)
+        at("#choose-price").press("ArrowRight")
+        expect(views).to_have_text(["100", "小計 · 100" if prefix else "Subtotal · 100",
+                                    "変更なし" if prefix else "No change"])
+        at("#choose-subtotal").press("ArrowLeft")
+        expect(views).to_have_text(prices)
         result = at(".first-look .decision-result:visible")
         expect(result).to_contain_text("ID 7 → 8")
         expect(result).to_contain_text("100 → 20")
@@ -204,8 +217,24 @@ def check_first_visit(page, base):
         at(".learn a[href$='/adoption/']").click()
         page.wait_for_url(home + "docs/adoption/")
         fits(page)
-        at("article a[href$='/package-usage/']").first.click()
+        at("article a[href$='/quick-start/']").first.click()
+        page.wait_for_url(quick)
+        expect(at(".edition b")).to_contain_text("v0.3.0")
+        expect(at("article pre code")).to_have_count(4)
+        expect(at("article pre code").last).to_have_text("100 → 50")
+        expect(at("article a[href$='Immutive.StructuralView.0.3.0.nupkg']")).to_have_count(1)
+        for width in (1280, 320):
+            page.set_viewport_size({"width": width, "height": 860})
+            fits(page)
+            assert at("article pre").evaluate_all("els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
+        at(".edition a").click()
+        page.wait_for_url(home + "docs/package-usage/")
+        expect(at(".edition b")).to_contain_text("開発版" if prefix else "Development")
+        assert at(".edition a").evaluate("a => a.href") == quick
         expect(at("article a[href*='?case=48']")).to_have_count(1)
+        page.goto(home + "docs/")
+        assert at(".shortcuts a").first.evaluate("a => a.href") == quick
+        expect(at(".guide-home ol").first.locator("li")).to_have_count(5)
     print("Checked the first visit, both matching rules and all six outputs in both languages.", flush=True)
 
 
@@ -319,6 +348,62 @@ def load_app(page, path):
     expect(page.locator("#result [data-kind=Modified]")).to_have_count(2)
     expect(page.locator("#result [data-kind=Unchanged] td").first).to_have_text("100")
     expect(page.locator("#result [data-kind=Unchanged] td").nth(1)).to_have_text("100")
+
+
+def check_startup(browser, base):
+    # The recorded result is available before startup, without JavaScript and after failure.
+    # 起動前、JavaScript 無効時、読み込み失敗時にも、同じ実行記録とソースを読める。
+    for prefix in ("", "ja/"):
+        home = base + prefix
+        url = home + "playground/?case=48&value=50"
+        viewport = {"width": 320, "height": 810}
+
+        def recorded(page):
+            example = page.locator("#static-example")
+            expect(example.locator("h2")).to_contain_text("実行記録" if prefix else "Recorded")
+            expect(example.locator("code")).to_have_text("ByKey(7) · ID 7 → 7 · 100 → 50\nByIndex(0) · ID 7 → 8 · 100 → 20")
+            expect(example.locator("a[href$='/site/Scenarios/Case48.cs']")).to_have_count(1)
+            assert example.locator(".primary").evaluate("a => a.href") == home + "docs/keys/"
+            assert page.locator(".edition a").evaluate("a => a.href") == home + "docs/quick-start/"
+            fits(page)
+
+        static = browser.new_page(java_script_enabled=False, viewport=viewport)
+        static.goto(url)
+        expect(static.locator(".loading")).to_be_hidden()
+        expect(static.locator("#blazor-error-ui")).to_be_hidden()
+        expect(static.locator("noscript p")).to_contain_text("JavaScript")
+        recorded(static)
+        static.close()
+
+        broken = browser.new_page(viewport=viewport)
+        delayed = []
+        script = "**/_framework/blazor.webassembly.*.js"
+        broken.route(script, lambda route: delayed.append(route), times=1)
+        with broken.expect_request(script):
+            broken.goto(url, wait_until="commit")
+        expect(broken.locator(".loading")).to_be_visible()
+        recorded(broken)
+        request, = delayed
+        request.abort()
+        expect(broken.locator("#blazor-error-ui")).to_be_visible()
+        expect(broken.locator("#blazor-error-ui")).to_contain_text("スクリプト" if prefix else "script")
+        expect(broken.locator(".loading")).to_have_count(0)
+        recorded(broken)
+        broken.locator("#blazor-error-ui button").click()
+        expect(broken.locator("#case-result")).to_contain_text("100 → 50", timeout=60000)
+        expect(broken).to_have_url(url)
+        expect(broken.locator("#static-example")).to_have_count(0)
+        expect(broken.locator("#blazor-error-ui")).to_be_hidden()
+        broken.close()
+
+        unsupported = browser.new_page(viewport=viewport)
+        unsupported.add_init_script("window.WebAssembly = undefined")
+        unsupported.goto(url)
+        expect(unsupported.locator("#blazor-error-ui")).to_be_visible()
+        expect(unsupported.locator("#blazor-error-ui")).to_contain_text("WebAssembly")
+        recorded(unsupported)
+        unsupported.close()
+    print("Verified recorded results, disabled scripts, missing WebAssembly and startup recovery.", flush=True)
 
 
 def check_app(page, base):
@@ -710,12 +795,7 @@ def verify(base, *, full=False):
         expect(offline.locator(".case-list button").first).to_have_attribute("aria-current", "true")
         offline.close()
 
-        # A failed bootstrap script must not leave the localized loading screen up forever.
-        broken = browser.new_page()
-        broken.route("**/_framework/blazor.webassembly.*.js", lambda route: route.abort())
-        broken.goto(base + "ja/playground/")
-        expect(broken.locator("#blazor-error-ui")).to_be_visible()
-        expect(broken.locator(".loading")).to_have_count(0)
+        check_startup(browser, base)
         browser.close()
     if failures:
         raise RuntimeError("\n".join(failures))

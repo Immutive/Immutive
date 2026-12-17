@@ -4,9 +4,9 @@
 
 [English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [利用ガイド](https://immutive.github.io/StructuralView/ja/docs/) ・ [Playground](https://immutive.github.io/StructuralView/ja/playground/)
 
-並べ替えたら、画面と帳票で単価が違う。[それぞれ、どの明細を追っているでしょうか。](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)
+StructuralView は、データの抽出・比較・表示に同じ定義を使える .NET ライブラリです。C# で型安全に項目を選び、画面・帳票・監査ログで照合ルールを共有できます。入力は不変かつ非循環のオブジェクトです。
 
-StructuralView では、照合規則を C# で一度だけ定義します。不変かつ非循環の .NET オブジェクトから項目を選んで比較し、同じ結果を画面や帳票に使えます。[スキーマを図で試す](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
+[配布版で最初の比較](https://immutive.github.io/StructuralView/ja/docs/quick-start/) ・ [移動した明細を追う](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [スキーマを図で試す](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
 
 <details>
 <summary>12 秒の操作例を見る</summary>

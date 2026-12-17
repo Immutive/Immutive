@@ -2,9 +2,9 @@
 
 [日本語](package-usage.ja.md) · [All guides](README.md)
 
-[Try it without installing anything](https://immutive.github.io/StructuralView/playground/?case=48&value=50). Set the new price to 75. The ID lookup follows line 7 to its new position and returns 75. The first position now holds line 8 at 20.
+**Development tutorial.** Start with the [v0.3.0 quick start](quick-start.md) for a single comparison. Here you will follow a line by ID, restore a selection and export a report.
 
-For the **v0.3.0 release**, download the package from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) and follow the [v0.3.0 instructions](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.md).
+[Try the development version in your browser](https://immutive.github.io/StructuralView/playground/?case=48&value=50). Set the new price to 75. The ID lookup follows line 7 to its new position and returns 75. The first position now holds line 8 at 20.
 
 The steps below use **development version `0.4.0-alpha.1`**. Use the .NET 10 or 11 SDK and `Immutive.StructuralView.0.4.0-alpha.1.nupkg`. The package includes the library and the C# 14 source generator. If you need a copy, [build it from this checkout](overview.md#build-the-package-from-source).
 

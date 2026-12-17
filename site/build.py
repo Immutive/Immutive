@@ -76,7 +76,7 @@ def generate():
         playground = Page(ja, "playground/", revision, version)
         outputs = matrix["ja-JP" if ja else "en-US"]
         write(PUBLIC / home.path / "index.html", home.home(sample, outputs))
-        write(PUBLIC / playground.path / "index.html", playground.app(shell))
+        write(PUBLIC / playground.path / "index.html", playground.app(shell, outputs))
         examples = entries(ROOT, revision, ja)
         write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))
         tasks = workflows(ROOT, revision, ja, {k: v for k, v in outputs.items() if not k.isdigit()})

@@ -4,18 +4,26 @@
 
 [日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
 
+- [Quick start · v0.3.0](quick-start.md)
 - [Try an order](https://immutive.github.io/StructuralView/playground/)
-- [Install v0.3.0](overview.md#install-the-published-version)
 - [Look up an API](public-types.md)
 
-These guides cover `0.4.0-alpha.1`. For the published package, use the [v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md).
+Start with the released package. [Install v0.3.0](overview.md#install-the-published-version) · [All v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md). The Playground and development guides use `0.4.0-alpha.1`.
+
+## How far do I need to go?
+
+1. **First result.** [Compare a price](quick-start.md). You can stop here if you only need a change.
+2. **Tutorial.** [Pick fields in a tree](concepts.md) and [follow an ID](keys.md).
+3. **In practice.** [Review a report](display.md), [calculate prices](bulk-pricing.md) or [trace a change](workflows.md).
+4. **Advanced.** [Save a selection](restart.md), [extend a schema](extensions.md) or [upgrade](compatibility.md).
+5. **Reference.** [API](public-types.md) · [Performance](../benchmarks/README.md) · [Verification](verification.md)
 
 ## Find a task
 
 | I want to… | Start here |
 |---|---|
 | Evaluate StructuralView | [Explore a schema](concepts.md) · [Fit, costs and rollout](adoption.md) |
-| Compare two orders | [First comparison](package-usage.md) · [Code and results](overview.md) |
+| Compare two orders | [Order tutorial · development](package-usage.md) · [Code and results](overview.md) |
 | Follow a line that moves | [Key or position?](keys.md) · [Arrays](sequences.md) |
 | Choose which changes to show | [Select fields](selection.md) · [Filter a list](filters.md) · [Hide a field](display.md) |
 | Define a model | [Choose a schema](views.md) · [Nested data](generated-shapes.md) · [Type rules](type-rules.md) |

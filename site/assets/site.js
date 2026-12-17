@@ -115,7 +115,7 @@ const input = one("input", dialog);
 const results = one(".matches", dialog);
 const base = dialog.dataset.base;
 const normalize = value => value.normalize("NFKC").toLowerCase();
-const shortcuts = ["docs/", "docs/package-usage/", "docs/public-types/", "docs/use-cases/"];
+const shortcuts = ["docs/", "docs/quick-start/", "docs/public-types/", "docs/use-cases/"];
 let index;
 
 function prepareSearch({guides, examples, api}) {

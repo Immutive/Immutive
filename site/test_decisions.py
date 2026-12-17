@@ -1,8 +1,9 @@
+import json
 from pathlib import Path
 from unittest import TestCase
 
 from content import render, sources
-from decisions import first_look, illustrate, start_links
+from decisions import first_look, illustrate, shared_view, start_links
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = {
@@ -17,6 +18,22 @@ def article(guide, ja=False):
 
 
 class DecisionTests(TestCase):
+    def test_the_overview_uses_the_prices_and_quantities_of_the_same_line(self):
+        def english(en, ja):
+            return en
+
+        rows = [["Lines / 7 / Unit price", "100", "50"], ["Lines / 7 / Pricing / Subtotal", "100", "100"]]
+        tour = {"before": {"Lines": [{"Id": 7, "UnitPrice": 100, "Quantity": 1}]},
+                "after": {"Lines": [{"Id": 7, "UnitPrice": 50, "Quantity": 2}]},
+                "reports": [dict(extended=True, shipping=False, hide=False,
+                                 json=json.dumps({"blocks": [{"rows": rows}]}))]}
+        html = shared_view(tour, english)
+        self.assertIn("100 → 50", html)
+        self.assertIn("No change", html)
+        for change in ({"Id": 8}, {"UnitPrice": 20}, {"Quantity": 1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                shared_view({**tour, "after": {"Lines": [{**tour["after"]["Lines"][0], **change}]}}, english)
+
     def test_first_visit_follows_the_actual_price_and_id_at_50(self):
         for index in (0, 1):
             figure = first_look(OUTPUTS, lambda *labels: labels[index])

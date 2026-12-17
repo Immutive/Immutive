@@ -1,6 +1,9 @@
 """Shared vector symbols for the static pages."""
 
 SHAPES = {
+    "screen": "M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 17v4m-5 0h10",
+    "report": "M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6m-6 4h6",
+    "history": "M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2",
     "arrow": "M4 12h16m-6-6 6 6-6 6",
     "back": "M20 12H4m6-6-6 6 6 6",
     "out": "M6 18 18 6M7 6h11v11",

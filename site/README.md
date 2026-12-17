@@ -4,7 +4,11 @@
 
 ## Help a new reader decide
 
-Open with **Define once. View anywhere.** and one sentence about the value of sharing comparison rules. Immediately below, let readers reproduce a discrepancy between a screen and a report with [example 48](Scenarios/Case48.cs) at 50. Follow it with a shared rule, a working example, the costs and limits, a first comparison and a reversible trial. Keep search and API links available throughout.
+Open with **Define once. View anywhere.** and explain which .NET data operations share a definition. The first diagram uses the model and JSON report from the schema guide. Switch from unit price to subtotal to see the screen, report and audit log change together. Next, reproduce the mismatch between the screen and report with [example 48](Scenarios/Case48.cs) at 50. Keep the C# comparison, alternatives and adoption criteria close to that example.
+
+Send new readers to the [released quick start](../docs/quick-start.md). Keep the [development tutorial](../docs/package-usage.md) separate. The Linux contracts job runs [the instructions](../eng/verify_usage.py) with both SDKs using the v0.3.0 package already checked by SHA-256 for [binary compatibility](../eng/compat.py).
+
+The Playground shows a labeled recording of example 48 while loading and when scripts are unavailable. The browser checks cover startup delays, a failed script request, missing WebAssembly and retrying the same link. They also check both languages with JavaScript disabled. An actual startup error must only appear after the failure.
 
 The [schema diagram](../docs/concepts.md) switches between outputs produced by [the compiled example](OrderSample/Tour.cs). Add line 8, add a subtotal and try all three shipping choices. Changing the input size must leave the selected line and its report unchanged. Check the tree, table and four source formats in both languages. [The fit guide](../docs/adoption.md) links to evidence for a team review.
 
