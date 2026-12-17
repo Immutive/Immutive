@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # PR base and the previous main may be several commits behind.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -33,10 +34,10 @@ jobs:
           python -m pip install -r site/requirements.txt
           python -m pip install -r site/browser-requirements.txt
           python -m playwright install --with-deps chromium
-      - name: Check public API examples and bilingual results, then build the site
-        run: python site/build.py
-      - name: Exercise every Playground example and the order editor in Chromium
-        run: python site/smoke.py
+      - name: Check old guide URLs, public API examples, the site and the Playground in Chromium
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^1' }}
+        run: python eng/dev.py check site --base "$BASE"
       - name: Keep the tested site for GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Immutive/StructuralView'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -68,7 +69,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Check examples, contracts and package
         if: matrix.suite == 'contracts'
-        run: python eng/verify.py
+        run: python eng/dev.py check contracts
       - name: Rebuild the v0.2.0 consumer and run the v0.3.0 binary with the candidate DLL
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
         env:
@@ -109,7 +110,7 @@ jobs:
           if-no-files-found: error
       - name: Run Native AOT with project and package references
         if: matrix.suite == 'native-aot'
-        run: python eng/verify.py --aot
+        run: python eng/dev.py check contracts --aot
       - name: Verify results, allocations and relative timings
         if: matrix.suite == 'performance'
         shell: bash

@@ -123,7 +123,7 @@ def check_pair(page, suffix=".ja"):
 
 def check_translations(root, documents):
     guides = {root / path for path in ("README.md", "src/StructuralView.Generator/README.md",
-              "site/README.md", "eng/first-use/task.md", "skills/structuralview/SKILL.md", "benchmarks/README.md",
+              "site/README.md", "eng/README.md", "eng/first-use/task.md", "skills/structuralview/SKILL.md", "benchmarks/README.md",
               "benchmarks/price-sharing.md", "benchmarks/Competitors/README.md")}
     for page in documents:
         if page.relative_to(root).as_posix() in BOOKMARKS:

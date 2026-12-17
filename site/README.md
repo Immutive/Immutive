@@ -31,8 +31,7 @@ From the repository root, use the SDK in [global.json](../global.json), the .NET
 python -m pip install -r site/requirements.txt
 python -m pip install -r site/browser-requirements.txt
 python -m playwright install --with-deps chromium
-python site/build.py
-python site/smoke.py
+python eng/dev.py check site --base origin/main
 python -m http.server 8000 --bind 127.0.0.1 --directory artifacts/pages
 ```
 
@@ -57,7 +56,7 @@ git diff --no-index site/expected.json artifacts/playground-api/expected.json
 ```
 
 3. For each intentional difference, check the output against the example's purpose. [expected.json](expected.json) keeps the full text for 7 and 33 and a SHA-256 digest of the ordered UTF-8 JSON array of all 99 results per culture and example. A digest change alone also needs review. Inspect the raw arrays under `artifacts/playground-api/`, rerun the example with the affected inputs and compare with the base revision. Update the approved file only after review. CI never rewrites it.
-4. Run `python site/build.py` and `python site/smoke.py`. Check the [public API index](../docs/public-types.md) for the source line and Playground link. When the generator adds a selection form, exercise it on a real model too.
+4. Run [`python eng/dev.py check site`](../eng/README.md). Check the [public API index](../docs/public-types.md) for the source line and Playground link. When the generator adds a selection form, exercise it on a real model too.
 
 ### What the checks establish
 

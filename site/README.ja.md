@@ -31,8 +31,7 @@
 python -m pip install -r site/requirements.txt
 python -m pip install -r site/browser-requirements.txt
 python -m playwright install --with-deps chromium
-python site/build.py
-python site/smoke.py
+python eng/dev.py check site --base origin/main
 python -m http.server 8000 --bind 127.0.0.1 --directory artifacts/pages
 ```
 
@@ -57,7 +56,7 @@ git diff --no-index site/expected.json artifacts/playground-api/expected.json
 ```
 
 3. 差分を例の目的と照合します。[expected.json](expected.json) には、言語・例ごとに入力 7 と 33 の結果全文と、入力順に並べた全 99 件の結果の UTF-8 JSON 配列から計算した SHA-256 を保存します。ハッシュだけが変わったときも `artifacts/playground-api/` の出力配列を調べ、変更前の版と該当する入力での実行結果を比べます。確認した差分だけを反映してください。CI は期待結果を書き換えません。
-4. `python site/build.py` と `python site/smoke.py` を実行します。[公開 API 索引](../docs/public-types.ja.md)からソース行と Playground の例を確認します。生成する選択式を増やしたときも、実際のモデルで使う例を用意します。
+4. [`python eng/dev.py check site`](../eng/README.ja.md) を実行します。[公開 API 索引](../docs/public-types.ja.md)からソース行と Playground の例を確認します。生成する選択式を増やしたときも、実際のモデルで使う例を用意します。
 
 ### 検査で分かること
 

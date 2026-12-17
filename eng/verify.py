@@ -150,11 +150,8 @@ def consume(native, *, package=None, source=ROOT):
                 print(f"{target} パッケージ利用例 3 本を確認しました。", flush=True)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
-    args = parser.parse_args()
-    os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
+def preflight():
+    """Run the same fast checks locally and before every contract build."""
     check_repository()
     run(sys.executable, "-m", "unittest", "discover", "-s", "eng")
     verify_docs(ROOT)
@@ -184,6 +181,15 @@ def main():
             if (ROOT / EXAMPLE / output).read_text(encoding="utf-8") not in overview:
                 raise RuntimeError(f"{name} の変更表が注文例 {output} と一致しません。")
     check_project_list(ROOT, PROJECTS)
+    return cases
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--aot", action="store_true", help="Linux x64 の Native AOT で生成と手動定義を検証")
+    args = parser.parse_args()
+    os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
+    cases = preflight()
     run("dotnet", "build", "src/StructuralView" if args.aot else SOLUTION,
         "-c", "Release", "-warnaserror", "-m:2")
     if args.aot:
