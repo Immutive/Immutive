@@ -962,7 +962,7 @@ public static class Probe
 }
 """, checkAllWarnings: true));
 
-Run("辞書の値が Get や生成コードの型引数と同名の項目を持つ場合も選べる", () => Execute("""
+Run("生成パスは繰り返し・辞書・要素を区別し、同名のメンバーも選べる", () => Execute("""
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -978,6 +978,18 @@ public static class Probe
         var products = Stock.StructureFields.Products;
         var product = products.ByKey(7);
         var featured = Stock.StructureFields.Featured.ByIndex(0);
+
+        // 表示の行に依存しない。型引数の数、ノード番号、名前衝突時の末尾の _ は固定しない。
+        static void CheckRole(object path, string role)
+        {
+            var name = path.GetType().Name.Split('`')[0].TrimEnd('_');
+            if (!name.StartsWith(role, StringComparison.Ordinal) || !int.TryParse(name.AsSpan(role.Length), out _))
+                throw new Exception($"Expected a {role} path, got {name}.");
+        }
+        CheckRole(products, "Map");
+        CheckRole(Stock.StructureFields.Featured, "Repeat");
+        CheckRole(product, "Element");
+        CheckRole(featured, "Element");
         var selected = Stock.StructureSchema.Select(product.Get, product.Source, product.Get(products.TKey),
             product.TKey_, product.MapRows1, featured.Element1, featured.Repeat1, product.Map1, product.Row);
         var item = new Product(1, 2, 3, 4, 5, 6, 7, 8, 9);
