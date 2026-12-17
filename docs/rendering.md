@@ -91,6 +91,39 @@ When rendering again, pass a `StructureLayout` to change the table shape or how 
 
 To change the language or which items are visible, apply another style to the original tree or comparison. For a single report, you can call `RenderMarkdown(style)` or its equivalent directly on that tree or comparison.
 
+## Export the displayed report as JSON or XML
+
+In the development version after v0.3.0, call `RenderJson` or `RenderXml` to get a string. `WriteJson` and `WriteXml` write to a `TextWriter` that you own. Pass a `StructureStyle` when starting with a tree or comparison, or a `StructureLayout` to reuse an existing display. The two outputs below share one display.
+
+```csharp
+using System.Globalization;
+using Immutive.StructuralView;
+
+var quotes = StructureSchema.Define<Quote>("quotes", b =>
+    b.Scalar("Price", q => q.Price));
+var style = new StructureStyle { Culture = CultureInfo.InvariantCulture, UICulture = CultureInfo.GetCultureInfo("en") };
+var display = quotes.Read(new Quote(125)).ForDisplay(style);
+var layout = new StructureLayout.Flat();
+
+Console.WriteLine(display.RenderJson(layout));
+using var writer = new StringWriter();
+display.WriteXml(writer, layout);
+Console.WriteLine(writer.ToString());
+
+record Quote(decimal Price);
+```
+
+```text
+{"blocks":[{"type":"table","columns":["Item","Value"],"rows":[["Price","125"]]}]}
+<report><table><columns><column>Item</column><column>Value</column></columns><row><cell>Price</cell><cell>125</cell></row></table></report>
+```
+
+JSON uses a `blocks` array. The XML document has a `report` root. Each block is an item (name, value and depth), a heading, a note or a table. Column titles and cells retain their order, even if titles repeat. Values such as `"125"` are formatted text. XML 1.0 cannot represent some control characters, so the XML writer replaces them with U+FFFD.
+
+Hiding a field removes its own entry. Its value can still appear in a display key, a calculation or another label, and a note can count hidden changes. Check permissions before building the report. If writing fails, discard the partial output. Use [SaveSelection](restart.md) to store a choice of fields. The report cannot reconstruct a selection or the original typed values.
+
+[Try all four formats](https://immutive.github.io/StructuralView/playground/?case=35) · [C# example](../site/Scenarios/Case35.cs) · [Check escaping, layouts and hidden fields](../tests/RenderContracts/StructuredReports.cs)
+
 ## Choose the layout and expansion depth
 
 These settings apply to comparison tables in `StructureLayout.Tree`, `Flat` and `Grouped`. They leave single-input output and the display trees returned by `ForDisplay` unchanged.

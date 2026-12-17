@@ -69,6 +69,37 @@ public readonly partial struct StructureDisplayTree
         Write(new E.HtmlReportWriter(writer), layout);
     }
 
+    /// <summary>表示した名前と値を使って JSON の表示レポートとして返します。</summary>
+    public string RenderJson(StructureLayout? layout = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteJson(writer, layout);
+        return writer.ToString();
+    }
+
+    /// <summary>表示した名前と値を使って JSON の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteJson(TextWriter writer, StructureLayout? layout = null)
+    {
+        var report = new E.JsonReportWriter(writer);
+        Write(report, layout);
+        report.Complete();
+    }
+
+    /// <summary>表示した名前と値を使って XML の表示レポートとして返します。</summary>
+    public string RenderXml(StructureLayout? layout = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteXml(writer, layout);
+        return writer.ToString();
+    }
+
+    /// <summary>表示した名前と値を使って XML の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteXml(TextWriter writer, StructureLayout? layout = null)
+    {
+        using var report = new E.XmlReportWriter(writer);
+        Write(report, layout);
+    }
+
     private void Write(E.ReportWriter writer, StructureLayout? layout)
     {
         if (Root is null) return;
@@ -107,6 +138,37 @@ public sealed partial class StructureDisplayComparison
     {
         ArgumentNullException.ThrowIfNull(writer);
         Write(new E.HtmlReportWriter(writer), layout);
+    }
+
+    /// <summary>表示した名前と値を使って JSON の表示レポートとして返します。</summary>
+    public string RenderJson(StructureLayout? layout = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteJson(writer, layout);
+        return writer.ToString();
+    }
+
+    /// <summary>表示した名前と値を使って JSON の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteJson(TextWriter writer, StructureLayout? layout = null)
+    {
+        var report = new E.JsonReportWriter(writer);
+        Write(report, layout);
+        report.Complete();
+    }
+
+    /// <summary>表示した名前と値を使って XML の表示レポートとして返します。</summary>
+    public string RenderXml(StructureLayout? layout = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteXml(writer, layout);
+        return writer.ToString();
+    }
+
+    /// <summary>表示した名前と値を使って XML の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteXml(TextWriter writer, StructureLayout? layout = null)
+    {
+        using var report = new E.XmlReportWriter(writer);
+        Write(report, layout);
     }
 
     private void Write(E.ReportWriter writer, StructureLayout? layout)

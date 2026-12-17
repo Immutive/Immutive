@@ -6,6 +6,7 @@ using Immutive.StructuralView;
 
 TreeTables.Check();
 ComparisonLayout.Check();
+StructuredReports.Check();
 DictionaryTables.Check();
 TableTests.TableContent.Check();
 var examples = OrderCase.ShippingExamples;
@@ -33,7 +34,7 @@ CheckMemberIdentity();
 CheckFlatten();
 CheckStates();
 CheckEscaping();
-Console.WriteLine("注文の表示順、翻訳と書式の優先順位、並行出力、Markdown と HTML のエスケープを確認しました。");
+Console.WriteLine("注文の表示順、翻訳と書式の優先順位、並行出力、Markdown・HTML・JSON・XML のエスケープを確認しました。");
 UseCase.Verified(35);
 
 static StructureSchema<Order> Select(StructureSchema<Order> schema, bool shippingFirst)

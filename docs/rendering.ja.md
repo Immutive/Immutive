@@ -89,6 +89,39 @@ Markdown では明細 7、8 の順に数量の変更が「1 ⇒ 2」「3 ⇒ 5�
 
 言語や表示対象を変えるときは元のツリーや比較に別のスタイルを適用します。画面を作らず一度だけ出力する場合は、元のツリーや比較で `RenderMarkdown(style)` などを直接呼び出せます。
 
+## 表示したレポートを JSON・XML に出力する
+
+v0.3.0 より後の開発版では、`RenderJson` と `RenderXml` が文字列を返します。`WriteJson` と `WriteXml` は呼び出し元が管理する `TextWriter` に書き込みます。ツリーや比較から直接出力するときは `StructureStyle`、すでに表示している内容を使うときは `StructureLayout` を指定できます。次の例では同じ表示内容を 2 つの形式で出力します。
+
+```csharp
+using System.Globalization;
+using Immutive.StructuralView;
+
+var quotes = StructureSchema.Define<Quote>("quotes", b =>
+    b.Scalar("Price", q => q.Price));
+var style = new StructureStyle { Culture = CultureInfo.InvariantCulture, UICulture = CultureInfo.GetCultureInfo("en") };
+var display = quotes.Read(new Quote(125)).ForDisplay(style);
+var layout = new StructureLayout.Flat();
+
+Console.WriteLine(display.RenderJson(layout));
+using var writer = new StringWriter();
+display.WriteXml(writer, layout);
+Console.WriteLine(writer.ToString());
+
+record Quote(decimal Price);
+```
+
+```text
+{"blocks":[{"type":"table","columns":["Item","Value"],"rows":[["Price","125"]]}]}
+<report><table><columns><column>Item</column><column>Value</column></columns><row><cell>Price</cell><cell>125</cell></row></table></report>
+```
+
+JSON は `blocks` 配列、XML はルート要素 `report` の中に、項目（名前・値・深さ）、見出し、注記、表を順番に並べます。列名が重複しても列とセルの順序を保ちます。`"125"` は書式を適用した後の文字列です。XML 1.0 で表現できない制御文字などは U+FFFD に置き換えます。
+
+非表示にすると、その項目自体は出力されません。値を表示キーや計算、別のラベルにも使っていれば、そこには現れます。注記には非表示の変更件数が出る場合もあります。出力前にアプリでアクセス権を確認し、書き込みが失敗した場合は途中の出力を破棄してください。選択した項目を保存するには [SaveSelection](restart.ja.md) を使います。レポートから選択や元の型付きの値を復元することはできません。
+
+[4 形式を試す](https://immutive.github.io/StructuralView/ja/playground/?case=35) ・ [C# の実行例](../site/Scenarios/Case35.cs) ・ [エスケープ・配置・非表示の検証](../tests/RenderContracts/StructuredReports.cs)
+
 ## 配置と展開範囲
 
 `StructureLayout.Tree`、`Flat`、`Grouped` に共通の比較表の設定です。単一入力の出力と、`ForDisplay` で取得する表示ツリーの内容は変わりません。

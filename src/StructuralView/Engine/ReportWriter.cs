@@ -2,12 +2,14 @@ using System.Net;
 
 namespace Immutive.StructuralView.Engine;
 
-// Headers, state labels, headings and notes are raw text. Row and list cells
-// contain only escaped data and markup introduced by this writer.
+// Only markup writers escape cell fragments and decorate state labels.
+// Structured reports encode the complete cell once when writing it.
 internal abstract class ReportWriter
 {
     internal abstract string Escape(string text);
     internal abstract string State(string label);
+    internal virtual string Indent(string name, int levels) =>
+        string.Concat(Enumerable.Repeat("&#160;&#160;", levels)) + name;
     internal abstract void Header(params string[] labels);
     internal abstract void Row(string name, params ReadOnlySpan<string> values);
     internal abstract void ListItem(int depth, string name, string value);

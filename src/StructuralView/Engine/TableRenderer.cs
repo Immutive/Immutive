@@ -183,7 +183,7 @@ internal static partial class TableRenderer
             if (Layout is StructureLayout.Tree or StructureLayout.Flat { UseFullPath: false }) skip = entry.Depth;
             string name = writer.Escape(pathOverride ?? paths.Path(entry, skip));
             if (Layout is StructureLayout.Tree && comparison && entry.Depth > 1 && pathOverride is null)
-                return string.Concat(Enumerable.Repeat("&#160;&#160;", entry.Depth - 1)) + name;
+                return writer.Indent(name, entry.Depth - 1);
             return name;
         }
 

@@ -278,12 +278,18 @@
 + public static class Immutive.StructuralView.StructureFlags
 + public static string Immutive.StructuralView.StructureFlags.Format<TEnum>(TEnum value, System.Globalization.CultureInfo culture, [System.Func<TEnum, System.Globalization.CultureInfo, string?>? valueLabel = null]) where TEnum : struct, System.Enum
 + public static string? Immutive.StructuralView.StructureResourceKey.GetString(System.Type resourceType, string key, System.Globalization.CultureInfo uiCulture)
++ public string Immutive.StructuralView.StructureComparison.RenderJson([Immutive.StructuralView.StructureStyle? style = null])
++ public string Immutive.StructuralView.StructureComparison.RenderXml([Immutive.StructuralView.StructureStyle? style = null])
 + public string Immutive.StructuralView.StructureDisplayComparison.RenderHtml([Immutive.StructuralView.StructureLayout? layout = null])
++ public string Immutive.StructuralView.StructureDisplayComparison.RenderJson([Immutive.StructuralView.StructureLayout? layout = null])
 + public string Immutive.StructuralView.StructureDisplayComparison.RenderMarkdown([Immutive.StructuralView.StructureLayout? layout = null])
++ public string Immutive.StructuralView.StructureDisplayComparison.RenderXml([Immutive.StructuralView.StructureLayout? layout = null])
 + public string Immutive.StructuralView.StructureDisplayResourceAttribute.KeyPattern { get; init; }
 + public string Immutive.StructuralView.StructureDisplayResourceKeyAttribute.Key { get; }
 + public string Immutive.StructuralView.StructureDisplayTree.RenderHtml([Immutive.StructuralView.StructureLayout? layout = null])
++ public string Immutive.StructuralView.StructureDisplayTree.RenderJson([Immutive.StructuralView.StructureLayout? layout = null])
 + public string Immutive.StructuralView.StructureDisplayTree.RenderMarkdown([Immutive.StructuralView.StructureLayout? layout = null])
++ public string Immutive.StructuralView.StructureDisplayTree.RenderXml([Immutive.StructuralView.StructureLayout? layout = null])
 + public string Immutive.StructuralView.StructureResourceKey.Key { get; }
 + public string Immutive.StructuralView.StructureSelectionElement.FieldId { get; init; }
 + public string Immutive.StructuralView.StructureSelectionElement.SchemaId { get; init; }
@@ -293,6 +299,8 @@
 + public string Immutive.StructuralView.StructureSelectionKey.CodecId { get; init; }
 + public string Immutive.StructuralView.StructureSelectionKey.Payload { get; init; }
 + public string Immutive.StructuralView.StructureSelectionParts.SchemaId { get; }
++ public string Immutive.StructuralView.StructureTree.RenderJson([Immutive.StructuralView.StructureStyle? style = null])
++ public string Immutive.StructuralView.StructureTree.RenderXml([Immutive.StructuralView.StructureStyle? style = null])
 + public string? Immutive.StructuralView.StructureDisplayAttribute.FlattenSeparator { get; init; }
 + public string? Immutive.StructuralView.StructureDisplayAttribute.FlattenSeparatorKey { get; init; }
 + public string? Immutive.StructuralView.StructureLabels.CollapsedEventsFormat { get; init; }
@@ -304,10 +312,18 @@
 + public string? Immutive.StructuralView.StructureSelectionElement.KeyPolicyId { get; init; }
 + public string? Immutive.StructuralView.StructureSelectionError.FieldId { get; init; }
 + public string? Immutive.StructuralView.StructureSelectionError.SchemaId { get; init; }
++ public void Immutive.StructuralView.StructureComparison.WriteJson(System.IO.TextWriter writer, [Immutive.StructuralView.StructureStyle? style = null])
++ public void Immutive.StructuralView.StructureComparison.WriteXml(System.IO.TextWriter writer, [Immutive.StructuralView.StructureStyle? style = null])
 + public void Immutive.StructuralView.StructureDisplayComparison.WriteHtml(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
++ public void Immutive.StructuralView.StructureDisplayComparison.WriteJson(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
 + public void Immutive.StructuralView.StructureDisplayComparison.WriteMarkdown(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
++ public void Immutive.StructuralView.StructureDisplayComparison.WriteXml(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
 + public void Immutive.StructuralView.StructureDisplayTree.WriteHtml(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
++ public void Immutive.StructuralView.StructureDisplayTree.WriteJson(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
 + public void Immutive.StructuralView.StructureDisplayTree.WriteMarkdown(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
++ public void Immutive.StructuralView.StructureDisplayTree.WriteXml(System.IO.TextWriter writer, [Immutive.StructuralView.StructureLayout? layout = null])
 + public void Immutive.StructuralView.StructureSelectionElement.Deconstruct(out string SchemaId, out string FieldId, out Immutive.StructuralView.StructureSelectionKind Kind, out Immutive.StructuralView.StructureRepeatKind Repetition, out string? KeyPolicyId, out int? Index, out Immutive.StructuralView.StructureSelectionKey? Key)
 + public void Immutive.StructuralView.StructureSelectionError.Deconstruct(out int? SelectionIndex, out string? SchemaId, out string? FieldId, out string Message)
 + public void Immutive.StructuralView.StructureSelectionKey.Deconstruct(out string CodecId, out int Version, out string Payload)
++ public void Immutive.StructuralView.StructureTree.WriteJson(System.IO.TextWriter writer, [Immutive.StructuralView.StructureStyle? style = null])
++ public void Immutive.StructuralView.StructureTree.WriteXml(System.IO.TextWriter writer, [Immutive.StructuralView.StructureStyle? style = null])

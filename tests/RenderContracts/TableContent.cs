@@ -56,6 +56,7 @@ internal static class TableContent
                     try
                     {
                         CheckHtml(screen, settings);
+                        StructuredReports.CheckTables(screen, settings);
                         count++;
                     }
                     catch (Exception error)
@@ -67,7 +68,7 @@ internal static class TableContent
             }
         }
         Require(count == 224);
-        Console.WriteLine($"辞書の HTML 構造と値を {count} 組で確認しました。");
+        Console.WriteLine($"辞書の HTML・JSON・XML の構造と値を {count} 組で確認しました。");
     }
 
     private static void CheckHtml(StructureDisplayComparison screen, StructureLayout settings)
@@ -125,6 +126,7 @@ internal static class TableContent
 
     private static void CheckCells(StructureDisplayComparison screen, string before, string after)
     {
+        StructuredReports.CheckTables(screen);
         string[] lines = screen.RenderMarkdown().Split('\n');
         var table = XElement.Parse("<section>" + screen.RenderHtml() + "</section>").Elements("table").Single();
         var headers = table.Element("thead")!.Element("tr")!.Elements("th").Select(h => h.Value).ToList();

@@ -254,6 +254,37 @@ public sealed partial class StructureTree
         Write(new E.HtmlReportWriter(writer), style);
     }
 
+    /// <summary>取得済みの値を JSON の表示レポートとして返します。</summary>
+    public string RenderJson(StructureStyle? style = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteJson(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの値を JSON の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteJson(TextWriter writer, StructureStyle? style = null)
+    {
+        var report = new E.JsonReportWriter(writer);
+        Write(report, style);
+        report.Complete();
+    }
+
+    /// <summary>取得済みの値を XML の表示レポートとして返します。</summary>
+    public string RenderXml(StructureStyle? style = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteXml(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの値を XML の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteXml(TextWriter writer, StructureStyle? style = null)
+    {
+        using var report = new E.XmlReportWriter(writer);
+        Write(report, style);
+    }
+
     private void Write(E.ReportWriter writer, StructureStyle? style)
     {
         style ??= new();
@@ -490,6 +521,37 @@ public sealed partial class StructureComparison
     {
         ArgumentNullException.ThrowIfNull(writer);
         Write(new E.HtmlReportWriter(writer), style);
+    }
+
+    /// <summary>取得済みの比較結果を JSON の表示レポートとして返します。</summary>
+    public string RenderJson(StructureStyle? style = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteJson(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの比較結果を JSON の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteJson(TextWriter writer, StructureStyle? style = null)
+    {
+        var report = new E.JsonReportWriter(writer);
+        Write(report, style);
+        report.Complete();
+    }
+
+    /// <summary>取得済みの比較結果を XML の表示レポートとして返します。</summary>
+    public string RenderXml(StructureStyle? style = null)
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        WriteXml(writer, style);
+        return writer.ToString();
+    }
+
+    /// <summary>取得済みの比較結果を XML の表示レポートとして書き込みます。出力先は閉じません。</summary>
+    public void WriteXml(TextWriter writer, StructureStyle? style = null)
+    {
+        using var report = new E.XmlReportWriter(writer);
+        Write(report, style);
     }
 
     private void Write(E.ReportWriter writer, StructureStyle? style)

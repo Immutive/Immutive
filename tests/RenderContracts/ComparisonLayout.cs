@@ -60,8 +60,12 @@ internal static class ComparisonLayout
             var style = English with { Layout = layout };
             Require(shown.RenderMarkdown(layout) == tree.RenderMarkdown(style));
             Require(shown.RenderHtml(layout) == tree.RenderHtml(style));
+            Require(shown.RenderJson(layout) == tree.RenderJson(style));
+            Require(shown.RenderXml(layout) == tree.RenderXml(style));
             Require(paired.RenderMarkdown(layout) == diff.RenderMarkdown(style));
             Require(paired.RenderHtml(layout) == diff.RenderHtml(style));
+            Require(paired.RenderJson(layout) == diff.RenderJson(style));
+            Require(paired.RenderXml(layout) == diff.RenderXml(style));
         }
         bool ready = true;
         string Resolve(string text) => ready ? text : throw new Exception("表示済みの文言を再取得しました。");
@@ -80,7 +84,11 @@ internal static class ComparisonLayout
         var two = diff.ForDisplay(left, right);
         var flat = new StructureLayout.Flat();
         var expected = tree.RenderMarkdown(left with { Layout = flat });
+        var expectedJson = tree.RenderJson(left with { Layout = flat });
+        var expectedXml = tree.RenderXml(left with { Layout = flat });
         ready = false;
+        StructuredReports.CheckTables(two, flat);
+        StructuredReports.CheckTables(two, flat with { ComparisonOrder = StructureComparisonOrder.Before });
         var html = two.RenderHtml();
         Require(html.Contains("old&lt;1001&gt;") && html.Contains("new&lt;1003&gt;"));
         Require(!html.Contains("9001") && !html.Contains("9002"));
@@ -90,6 +98,7 @@ internal static class ComparisonLayout
         Parallel.For(0, 12, _ =>
         {
             Require(one.RenderMarkdown(flat) == expected);
+            Require(one.RenderJson(flat) == expectedJson && one.RenderXml(flat) == expectedXml);
             Require(two.RenderHtml() == html);
             using var writer = new StringWriter { NewLine = "\r\n" };
             two.WriteHtml(writer);

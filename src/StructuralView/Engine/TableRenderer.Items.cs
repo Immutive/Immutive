@@ -4,7 +4,7 @@ namespace Immutive.StructuralView.Engine;
 
 internal static partial class TableRenderer
 {
-    // Values and status are already escaped by the writer. Names remain raw until output.
+    // Values and status are prepared by the writer. Names remain raw until output.
     private readonly record struct ValuePair(string? Before, string Value, string? Status, bool Changed = false);
 
     private sealed class ItemTable(Output output, ReportWriter writer, ProjectionRules? rules)

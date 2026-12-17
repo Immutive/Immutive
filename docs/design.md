@@ -145,6 +145,8 @@ Each side can have its own display rules. Each change has a single visibility cl
 
 When [rendering an existing display](rendering.md#reuse-a-display), you keep the labels, display keys, formatted values and translations determined by `ForDisplay`. You can change the layout. Rendering the same display to multiple media does not call the translation or formatting functions again. Apply another style to the original tree or comparison to choose different fields or formatting. See [rendering again and concurrent use](../tests/RenderContracts/ComparisonLayout.cs) and [expanding a dictionary on one side only](../tests/RenderContracts/DictionaryTables.cs).
 
+[JSON and XML reports](rendering.md#export-the-displayed-report-as-json-or-xml) use the same display and layout as Markdown and HTML. Table cells are strings and their positions carry meaning. This preserves localized formatting and duplicate headings. Only the layout introduces rows and columns. For persistence use the selection and definition APIs. [Output checks](../tests/RenderContracts/StructuredReports.cs)
+
 ## Application responsibilities for calculations and persistence
 
 Define calculated results as `Scalar` fields. The application owns calculations and rounding rules, including interpreting, storing and executing user formulas or scripts. If several calculations use the same price list, make the shared lookup explicit as in the [input conversion and lazy evaluation example](views.md#share-a-price-lookup). The library cannot infer shared work inside independent getters.
