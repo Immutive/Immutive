@@ -1,6 +1,6 @@
 {
   "schema": 1,
   "tag": "v1.0.2",
-  "dry_run": true,
-  "nuget_user": ""
+  "dry_run": false,
+  "nuget_user": "P-tan"
 }
