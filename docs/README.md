@@ -2,15 +2,16 @@
 
 **Define once. View anywhere.**
 
-[日本語](README.ja.md) · [Project home](../README.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
+[日本語](README.ja.md) · [Overview and installation](overview.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
 
 Define the structure of an order as a tree. Decide how to match its lines once, then reuse that rule whether you show the changes in a tree, a table or a report. Choose rows and columns when you render a table. [Design and rationale](design.md)
 
-**Published release v0.3.0** · [Install](../README.md#install-the-published-version) · [v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md) · [Upgrade from v0.2.0](compatibility.md) · [Upgrade from v0.1.0](upgrade-0.2.md)
+**Published release v0.3.0** · [Install](overview.md#install-the-published-version) · [v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md) · [Upgrade from v0.2.0](compatibility.md) · [Upgrade from v0.1.0](upgrade-0.2.md)
 
 The guides below cover **development version `0.4.0-alpha.1`**. The package includes the library and the C# 14 source generator.
 
 - **New to StructuralView?** [Try the Playground](https://immutive.github.io/StructuralView/playground/) to see line 7's price drop from 100 to 50. [Run the console example](package-usage.md) to see how to track that line by ID after a reorder.
+- **Want to experiment?** [Run an interactive example](use-cases.md) or [try a complete workflow](workflows.md) such as migrating saved settings or preparing a shipment.
 - **Adding it to an application?** [Choose a task](#find-a-task) or [look up a public type](public-types.md).
 - **Checking a behavior or a performance claim?** [Find the test for your use case](use-cases.md) or [review the verification steps, benchmarks and limitations](#evidence-and-limitations).
 

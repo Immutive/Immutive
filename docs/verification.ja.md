@@ -10,6 +10,8 @@
 
 新しい利用場面は末尾に番号を追加し、入力・操作・期待値を検証した場所で `UseCase.Verified(番号)` を呼びます。対応表のリンクはそのファイルに向けます。[verify_cases.py](../eng/verify_cases.py) の `MIN_CASES` を新しい件数まで引き上げます。[公開型と利用場面](public-types.ja.md)にも番号を追加します。今回のパッケージから取得したすべての公開型について、型の登録が一度ずつあり、各番号に実行例があることを確認します。分岐の網羅性や期待値の妥当性、新たな要望の未登録は自動で判定できないため、[変更時の確認事項](../AGENTS.md)に沿ってレビューします。
 
+利用場面の表と [Playground の登録](../site/Scenarios/Samples.cs)をそろえ、各例の入力名と操作を日英で書きます。[サイトのビルド](../site/README.ja.md)では両ランタイムで入力 1〜99 を試し、[実務に沿った例](workflows.ja.md)と[メンバーごとの参照元](../eng/ApiUsage/README.ja.md)を検査します。トリミングしたアプリは Chromium で動かします。[公開 API ガイド](public-types.ja.md)から、個々のシグネチャに対応した実行例や呼び出し行を開けます。特にコールバックや属性については実際の動作も照合してください。
+
 ## 実行する環境と件数
 
 検証ログには実行後に件数と対象を出します。通常の検証は Windows と Linux で .NET 10・11 の安定版 SDK を使って実行します。パッケージの対象は `net10.0`、例は C# 14 です。Native AOT では Linux x64 で生成と手書き定義を検査します。Reflection、ほかの OS や CPU に対する Native AOT の動作はこの検証の対象外です。
@@ -28,6 +30,8 @@
 ガイドは英語版（`.md`）を標準とし、日本語版（`.ja.md`）を同じ場所に置きます。冒頭に言語を切り替えるリンクを付けます。リポジトリの中では読んでいるブランチやタグから離れずに済むように、相対リンクを使います。図も同様に `.svg` と `.ja.svg` に分けます。[パッケージの README](distribution.ja.md#パッケージからガイドを開く) には絶対 URL を使います。
 
 [文書の検査](../eng/verify_docs.py)では、Markdown の相対リンクと見出しへのリンクを確認し、日本語版と英語版の README から、言語を切り替えずに `docs` の各ページにたどり着けるか調べます。リンクの検査は外部 URL とコードブロック内の記述を除きます。対訳の有無、相互リンク、参照するガイドとサンプル、実行するコマンドとコードの一致も確認します。訳文が同じ意味を伝えているかは別途レビューしてください。
+
+GitHub Pages とオフラインの両方で、[概要とインストール](overview.ja.md)を注文例の原稿として使います。インストールコマンドはリポジトリの README、コードと出力は [OrderReview](../examples/OrderReview/Program.cs)、数値書式は [OrderExample](../tests/OrderExample/Program.cs) と照合します。
 
 さらに、[型別の規則と独自状態](type-rules.ja.md)、[一括計算](bulk-pricing.ja.md)、[固定 ID](stable-ids.ja.md)、[選択の保存部品](selection-parts.ja.md)、[生成コード](generated-shapes.ja.md)、[商品コードの条件](filters.ja.md)、[表示と翻訳](display-defaults.ja.md)、[表の出力](rendering.ja.md)、[配列から金額を選ぶ例](sequences.ja.md) の `Program.cs` をガイドから取り出し、作成したパッケージだけを参照する別々のプロジェクトで実行して出力を照合します。日本語版と英語版のコードと期待する出力の一致を確認し、共通のプログラムを各ランタイムで 1 回ずつ検証します。
 

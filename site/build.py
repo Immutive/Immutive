@@ -6,6 +6,8 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
+from api_index import member_index
+from catalog import entries, link_examples
 from check_links import check
 from content import render, sources
 from layout import Page
@@ -31,7 +33,11 @@ def clean(path):
 def compile_examples():
     for framework in ("net10.0", "net11.0"):
         run("dotnet", "run", "--project", "site/Playground.Tests", "-c", "Release", "-f", framework)
+        run("dotnet", "run", "--project", "site/RunExamples", "-c", "Release", "-f", framework, "--", "--check")
+        run("dotnet", "run", "--project", "examples/Workflows", "-c", "Release", "-f", framework, "--", "--check")
     run("dotnet", "run", "--project", "site/OrderSample", "-c", "Release", "--", str(SAMPLE))
+    run(sys.executable, "eng/ApiUsage/check.py")
+    run("dotnet", "run", "--project", "eng/ApiUsage", "-c", "Release")
     clean(PUBLISH)
     run("dotnet", "publish", "site/Playground", "-c", "Release", "--output", str(PUBLISH), "-warnaserror")
 
@@ -64,11 +70,16 @@ def generate():
         playground = Page(ja, "playground/", revision, version)
         write(PUBLIC / home.path / "index.html", home.home(sample))
         write(PUBLIC / playground.path / "index.html", playground.app(shell))
+        examples = entries(ROOT, revision, ja)
+        write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))
         index = []
         for route, label, category in guides(ja):
             page = Page(ja, route, revision, version)
             source = source_of[page.path]
             article = render(ROOT, source, routes, revision)
+            link_examples(article, route, page.local, ja, len(examples))
+            if route == "docs/public-types/":
+                article["html"] = member_index(ROOT, revision, page.local, ja, len(examples)) + article["html"]
             write(PUBLIC / page.path / "index.html", page.guide(source, article))
             index.append([route, label, category, article["title"], article["text"]])
             built.add(page.path)

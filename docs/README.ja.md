@@ -2,15 +2,16 @@
 
 **Define once. View anywhere.**
 
-[English](README.md) ・ [リポジトリの入口](../README.ja.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)
+[English](README.md) ・ [概要とインストール](overview.ja.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)
 
 注文の構造をツリーとして定義します。どの明細を同じものとみなすかを一度決めれば、変更点をツリー、表、レポートのどれで見せるときにも同じ規則を使えます。行と列は表を出力するときに決めます。[設計と理由](design.ja.md)
 
-**公開版 v0.3.0**　[インストール](../README.ja.md#公開版を追加する) ・ [v0.3.0 のガイド一覧](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md) ・ [v0.2.0 から更新する](compatibility.ja.md) ・ [v0.1.0 から更新する](upgrade-0.2.ja.md)
+**公開版 v0.3.0**　[インストール](overview.ja.md#公開版を追加する) ・ [v0.3.0 のガイド一覧](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md) ・ [v0.2.0 から更新する](compatibility.ja.md) ・ [v0.1.0 から更新する](upgrade-0.2.ja.md)
 
 以下は **開発版 `0.4.0-alpha.1`** のガイドです。パッケージには本体と C# 14 用のソース生成器が入っています。
 
 - **初めて試す方へ**　[Playground](https://immutive.github.io/StructuralView/ja/playground/) で明細 7 の単価が 100 から 50 に変わる様子を確認できます。[コンソールアプリの例](package-usage.ja.md)では、明細を並べ替えた後も ID で追跡する方法を試せます。
+- **動かしながら試す方へ**　[利用場面別の実行例](use-cases.ja.md)で入力を変えたり、設定の移行や出荷準備などの[実務に沿った例](workflows.ja.md)を実行したりできます。
 - **アプリに導入する方へ**　[目的別のガイド](#やりたいことから探す)や[公開型の一覧](public-types.ja.md)から使いたい API を探せます。
 - **動作や性能の根拠を知りたい方へ**　[利用場面ごとのテスト](use-cases.ja.md)と[検証手順や計測結果、検証の範囲](#動作の根拠を調べる)を確認できます。
 

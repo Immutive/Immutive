@@ -112,8 +112,8 @@ class Page:
         more = [
             ("branch", "design", tr("Understand schemas", "スキーマの考え方"),
              tr("Follow an order from an immutable snapshot to its display tree.", "注文の不変なスナップショットから表示ツリーまでをたどります。")),
-            ("check", "selection", tr("Select by key", "キーで項目を選択"),
-             tr("Track the same line when its position in the order changes.", "順序が変わっても明細 ID で同じ項目を追跡します。")),
+            ("play", "use-cases", tr("Run the examples", "利用例を試す"),
+             tr("Pick a task, change the input and see the C# behind the result.", "目的に合う例を選び、入力を変えながら結果と C# を確認できます。")),
             ("layers", "rendering", tr("Render a report", "レポートを作成"),
              tr("Use different layouts, languages and number formats.", "レイアウト、表示言語、数値の書式を個別に指定します。")),
         ]

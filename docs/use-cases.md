@@ -6,6 +6,14 @@ Cases 01–39 use the same numbers as the [original inventory](https://github.co
 
 ## Run an example
 
+On the site, click any number in the table to run its C# in the Playground. In [example 17](https://immutive.github.io/StructuralView/playground/?case=17), set the price to 25. Line 7 changes to 25 and the two missing lines stay missing. Read the [source](../site/Scenarios/Case17.cs) or run the same code at the repository root.
+
+```sh
+dotnet run --project site/RunExamples -c Release -f net10.0 -- 17 25
+```
+
+The first argument selects an example. The second sets the input between 1 and 99. Each example isolates one decision. The last column links to the broader regression checks, including reflection, diagnostics and package installation where applicable. [Try several operations together](workflows.md)
+
 If you are new to StructuralView, start with the [package-only order example](package-usage.md). Use the table below to find models and executable checks for a specific behavior.
 
 For example, [`CheckRequestedRows`](../tests/SelectionContracts/Program.cs) in case 17 requests unit prices for line IDs 10, 7 and 9 in that order. Of these three lines, the original order contains only line 7, so the results are missing, 100 and missing. Run this command from the repository root to execute the entire project, including case 17.
@@ -59,7 +67,7 @@ For .NET 11, specify `-f net11.0`. For the other C# examples, substitute the pro
 | 32 | Translate and format numbers | Present previously compared values in multiple languages and number formats. | [Program](../tests/DisplayContracts/Program.cs) |
 | 33 | Inspect display rules and resources | Detect missing translations before reading the input. | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
 | 34 | Reuse results across screens | Display the same result again without reading values a second time. | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
-| 35 | Return strings or write to a writer | Compare Markdown and HTML strings with output written through a writer. | [Program](../tests/RenderContracts/Program.cs) |
+| 35 | Return strings or write to a writer | Compare Markdown, HTML, JSON and XML strings with the corresponding writer output. | [Program](../tests/RenderContracts/Program.cs) |
 | 36 | Choose layouts by output medium | Reuse the displayed content while changing order or expansion depth. | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
 | 37 | Customize headings, notes and paths | Check headings and notes against the display language and changes. | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
 | 38 | Process arrays sequentially | Preserve the order of values and changes in a full traversal and when stopping early. | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |

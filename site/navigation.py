@@ -28,7 +28,7 @@ SECTIONS = [
         ("display", "Display a comparison", "比較結果を表示する"),
         ("display-defaults", "Defaults & translations", "既定値と翻訳"),
         ("collection-display", "Collection labels", "コレクションの表示名"),
-        ("rendering", "Markdown & HTML", "Markdown と HTML"),
+        ("rendering", "Report formats", "レポートの出力形式"),
     ]),
     ("Save & upgrade", "保存と移行", [
         ("restart", "Save and restore", "保存と復元"),
@@ -39,7 +39,8 @@ SECTIONS = [
     ]),
     ("Reference", "リファレンス", [
         ("public-types", "Public API", "公開 API"),
-        ("use-cases", "Use cases", "利用場面"),
+        ("use-cases", "Interactive examples", "利用場面と実行例"),
+        ("workflows", "End-to-end examples", "実務に沿った例"),
         ("verification", "Run the checks", "検証手順"),
         ("distribution", "Verify a package", "配布ファイルの検証"),
         ("combination-tests", "Combination tests", "組み合わせ検査"),

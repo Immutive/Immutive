@@ -6,6 +6,14 @@
 
 ## 例を実行する
 
+サイトでは表の番号を押すと Playground で C# を実行できます。[例 17](https://immutive.github.io/StructuralView/ja/playground/?case=17) で単価を 25 に変えると、明細 7 だけが 25 になり、前後の 2 件は欠損のままです。[ソースコード](../site/Scenarios/Case17.cs)と同じ処理をリポジトリのルートから実行できます。
+
+```sh
+dotnet run --project site/RunExamples -c Release -f net10.0 -- 17 25
+```
+
+最初の引数は例の番号、次の引数は 1〜99 の入力値です。各例では一つの判断に絞っています。右端のリンクから、Reflection、診断、パッケージの導入などを含めて詳しく検査するコードに移れます。[複数の操作を組み合わせて試す](workflows.ja.md)
+
 初めて使う場合は[パッケージだけで明細を比較する例](package-usage.ja.md)から始めてください。以下の表は、特定の動作を確かめたいときに、モデルと検査を含むコードを探すための索引です。
 
 たとえば 17 の [`CheckRequestedRows`](../tests/SelectionContracts/Program.cs) は、単価を明細 ID 10、7、9 の順に要求します。変更前の注文にあるのはこのうち ID 7 だけで、結果は順に欠損、100、欠損です。リポジトリのルートから次のコマンドを実行すると、17 を含むプロジェクト全体を検査します。
@@ -59,7 +67,7 @@ dotnet run --project tests/SelectionContracts -c Release -f net10.0
 | 32 | 翻訳・数値書式と比較 | 比較済みの値を複数の言語や数値書式で表示する | [Program](../tests/DisplayContracts/Program.cs) |
 | 33 | 表示規則とリソース | 入力を取得する前に不足している翻訳を見つける | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
 | 34 | 複数の画面で再利用 | 同じ入力の再表示で値を取り直さない | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
-| 35 | 文字列と出力先 | Markdown・HTML の文字列と書き込み結果を照合する | [Program](../tests/RenderContracts/Program.cs) |
+| 35 | 文字列と出力先 | Markdown・HTML・JSON・XML の文字列と書き込み結果を照合する | [Program](../tests/RenderContracts/Program.cs) |
 | 36 | 媒体別の配置 | 出力順や展開の深さを変え、表示済みの内容を再利用する | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
 | 37 | 列名・注記・パス | 表示言語や差分に合わせて見出しと注記を確認する | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
 | 38 | 配列を順次処理 | 全件の走査と途中終了で値や変更の順序を保つ | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |

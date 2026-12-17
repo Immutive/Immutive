@@ -1,7 +1,9 @@
 """Exercise the published files under the same subpath used by GitHub Pages."""
 from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
+from xml.etree import ElementTree
 from pathlib import Path
 from threading import Thread
 
@@ -135,6 +137,17 @@ def check_app(page, base):
     at("#layout").select_option("Grouped")
     at("#view-HTML").click()
     expect(at("#result pre")).to_contain_text("<h3>明細</h3>")
+    at("#view-JSON").click()
+    blocks = json.loads(at("#result code").text_content())["blocks"]
+    assert any(block.get("text") == "明細" for block in blocks)
+    assert "1.500,50" in str(blocks)
+    at("#view-XML").click()
+    xml = ElementTree.fromstring(at("#result code").text_content())
+    assert xml.tag == "report" and "明細" in [h.text for h in xml.findall("heading")]
+    assert "1.500,50" in list(xml.itertext())
+    at("#hide").check()
+    assert "1.500,50" not in at("#result code").text_content()
+    at("#hide").uncheck()
     at("#view-Render").click()
     expect(at("#result h3").first).to_be_visible()
     at("#view-Compare").click()
@@ -143,11 +156,22 @@ def check_app(page, base):
     at("#amounts").check()
     expect(at("#lookups")).to_have_text("1 lookup")
     at("#reset").click()
+    at("#save-name").fill("Original")
     at("#save").click()
     at("#scope").select_option("All")
     at("#select-qty").check()
     expect(at("#selection-code")).to_contain_text("lines.All()")
     expect(at("#result")).to_contain_text("Quantity")
+    at("#save-name").fill("With quantity")
+    at("#save").click()
+    expect(at("#saved-list option")).to_have_count(2)
+    at("#reset").click()
+    page.reload()
+    expect(at("#saved-list option")).to_have_count(2, timeout=60000)
+    at("#restore").click()
+    expect(at("#scope")).to_have_value("All")
+    expect(at("#select-qty")).to_be_checked()
+    at("#saved-list").select_option("1")
     at("#restore").click()
     expect(at("#select-qty")).not_to_be_checked()
     expect(at("#scope")).to_have_value("ByKey")
@@ -155,9 +179,18 @@ def check_app(page, base):
     expect(at("[data-kind=Missing]")).to_contain_text("99")
     at("#scope").select_option("Filtered")
     expect(at("#result")).to_contain_text("Lines / 7 / Unit price")
-    expect(at("#save")).to_be_disabled()
+    expect(at("#save")).to_be_enabled()
     edit("#minimum", "101")
     expect(at("#result")).not_to_contain_text("Unit price")
+    at("#save").click()
+    expect(at("#saved-list option")).to_have_count(3)
+    expect(at(".inputs details")).to_have_count(0)
+    at("#scope").select_option("All")
+    at("#restore").click()
+    expect(at("#minimum")).to_have_value("101")
+    at("#delete").click()
+    expect(at("#saved-list option")).to_have_count(2)
+    at("#saved-list").select_option("1")
     at("#restore").click()
     edit("#price-7", "75")
     expect(at("#count")).to_have_text("3 changes")
@@ -171,6 +204,21 @@ def check_app(page, base):
     edit("#qty-7", "-1")
     expect(at(".inputs [role=alert]")).to_be_visible()
     expect(at("#qty-7")).to_have_value("2")
+    at("#reset").click()
+    at("#add").click()
+    expect(at("#price-9")).to_be_visible()
+    at("#save").click()
+    expect(at("#saved-list option")).to_have_count(3)
+    at("#before").click()
+    at("#add").click()
+    expect(at("#price-9")).to_be_visible()
+    expect(at("[data-kind=Added], [data-kind=Removed]")).to_have_count(0)
+    at("#remove-9").click()
+    at("#add").click()
+    expect(at("#price-10")).to_be_visible()
+    at("#after").click()
+    at("#add").click()
+    expect(at("#price-10")).to_be_visible()
     at("#reset").click()
     at("#reverse").click()
     expect(at("#scope")).to_have_value("EntireOrder")
@@ -208,6 +256,78 @@ def check_app(page, base):
     expect(at("article")).to_be_visible()
 
 
+def check_members(page, base):
+    for prefix, width in (("", 1366), ("ja/", 375)):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(base + prefix + "docs/public-types/")
+        at = page.locator
+        at("#members summary").click()
+        at("#member-name").fill("RenderJson")
+        expect(at("#members li:visible")).to_have_count(4)
+        assert at("#members li:visible .try-it").first.evaluate("link => link.href") == (
+            base + prefix + "playground/?case=35")
+        at("#member-kind").select_option("none")
+        expect(at("#members li:visible")).to_have_count(0)
+        at("#member-kind").select_option("sample")
+        at("#member-name").fill("StructureTree RenderJson")
+        expect(at("#members li:visible")).to_have_count(1)
+        fits(page)
+
+
+def check_examples(page, base):
+    at = page.locator
+    page.set_viewport_size({"width": 1366, "height": 900})
+    page.goto(base + "docs/use-cases/")
+    total = at("article .try-it").count()
+    assert total >= 47
+    at("article .try-it").first.click()
+    expect(at("#example-title")).to_be_visible(timeout=60000)
+    expect(at(".case-list button")).to_have_count(total)
+    for number in range(1, total + 1):
+        at(f"#case-{number}").click()
+        expect(at("#case-code")).to_contain_text(f"namespace Scenarios.Case{number:02}")
+        expect(at("#case-value")).to_have_value("7")
+        first = at("#case-result").text_content()
+        assert first.strip() and page.url.endswith(f"?case={number:02}"), number
+        at("#case-value").fill("33")
+        at("#case-value").press("Tab")
+        expect(at("#case-result")).not_to_have_text(first)
+        if number == 35:
+            expect(at("#case-result")).to_contain_text("<column>Item</column>")
+            expect(at("#case-result")).to_contain_text("<report>")
+            expect(at("#case-result")).to_contain_text('"blocks"')
+    at("#case-filter").fill("RenderJson")
+    expect(at("#case-35")).to_be_visible()
+    at("#case-35").click()
+    at(".lang").click()
+    page.wait_for_url(base + "ja/playground/?case=35")
+    page.set_viewport_size({"width": 375, "height": 812})
+    expect(at("#example-title")).to_have_text("文字列と出力先", timeout=60000)
+    expect(at("#case-result")).to_contain_text("<column>項目</column>")
+    fits(page)
+    page.wait_for_function("""() => {
+        const active = document.querySelector('.case-list [aria-current="true"]');
+        const item = active.getBoundingClientRect(), list = active.parentElement.getBoundingClientRect();
+        return item.top >= list.top - 1 && item.bottom <= list.bottom + 1;
+    }""")
+    at("#case-filter").fill("RenderJson")
+    at("#next-case").click()
+    expect(at("#case-filter")).to_have_value("")
+    expect(at("#case-code")).to_contain_text("namespace Scenarios.Case36")
+    at("#order-mode").click()
+    expect(at("#count")).to_have_text("2 件の変更")
+    at("#price-7").fill("73")
+    at("#price-7").press("Tab")
+    at("#examples-mode").click()
+    expect(at("#case-code")).to_contain_text("namespace Scenarios.Case36")
+    at(".skip").focus()
+    at(".skip").press("Enter")
+    page.wait_for_url(base + "ja/playground/?case=36#main")
+    at("#order-mode").click()
+    expect(at("#price-7")).to_have_value("73")
+    print(f"Checked {total} interactive C# examples and the language switch.")
+
+
 def verify(base):
     failures = []
     with sync_playwright() as pw:
@@ -218,6 +338,26 @@ def verify(base):
         page.on("console", lambda msg: failures.append(msg.text) if msg.type == "error" else None)
         check_guides(page, base)
         check_app(page, base)
+        check_members(page, base)
+        check_examples(page, base)
+
+        # A late or missing navigation script must never make the next save overwrite earlier entries.
+        # ナビゲーションの読み込みが遅れても、利用例から注文に戻った後の保存で前の設定を失わない。
+        offline = browser.new_page()
+        offline.on("pageerror", lambda error: failures.append(str(error)))
+        offline.route("**/assets/site.js", lambda route: route.abort())
+        offline.goto(base + "playground/")
+        expect(offline.locator("#save")).to_be_enabled(timeout=60000)
+        offline.locator("#save-name").fill("Keep")
+        offline.locator("#save").click()
+        expect(offline.locator("#saved-list option")).to_have_count(1)
+        offline.goto(base + "playground/?case=35")
+        expect(offline.locator("#example-title")).to_be_visible(timeout=60000)
+        offline.locator("#order-mode").click()
+        offline.locator("#save").click()
+        expect(offline.locator("#saved-list option")).to_have_count(2)
+        expect(offline.locator("#saved-list option").first).to_contain_text("Keep")
+        offline.close()
 
         # A failed bootstrap script must not leave the localized loading screen up forever.
         broken = browser.new_page()

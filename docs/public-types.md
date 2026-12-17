@@ -2,6 +2,8 @@
 
 [日本語](public-types.ja.md) · [All guides](README.md)
 
+Choose a case number in the table on the site to run the code. For individual overloads, [inspect calls from samples and tests](../eng/ApiUsage/README.md) and [run the workflows](workflows.md).
+
 Search for a type name on this page and look up its numbers in the [use case index](use-cases.md). For example, if you are using `StructureDisplayComparison`, see [case 30](../tests/DisplayContracts/DisplayTree.cs) to find the change behind a display location, or [case 43](../tests/DisplayContracts/DisplayOrder.cs) when only some of the reordered lines are visible.
 
 For task-based instructions, see [selecting fields](selection.md), [saving and restoring selections](restart.md), [display and lookup](display.md) and [rendering tables](rendering.md).

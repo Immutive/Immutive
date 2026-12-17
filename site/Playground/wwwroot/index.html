@@ -16,6 +16,33 @@
 <!-- site-footer -->
 <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
 <script>
+// Use shareable URLs without resetting the edited orders when entering or leaving a sample.
+// 注文の編集中に例を切り替えても、注文を失わずに URL を共有できるようにする。
+window.structuralViewExample = number => {
+    const current = new URL(location.href);
+    const other = new URL(document.querySelector(".lang").href);
+    for (const link of [current, other]) {
+        link.hash = "";
+        if (number) link.searchParams.set("case", String(number).padStart(2, "0"));
+        else link.searchParams.delete("case");
+    }
+    history.replaceState(history.state, "", current);
+    document.querySelector(".lang").href = other;
+    current.hash = "main";
+    document.querySelector(".skip").href = current;
+};
+
+// Scroll just the picker when opening a shared link or stepping between examples.
+// 共有リンクや前後のボタンで開いた例が見えるよう、一覧の中だけをスクロールする。
+window.showActiveExample = () => {
+    const selected = document.querySelector('.case-list [aria-current="true"]');
+    if (!selected) return;
+    const list = selected.parentElement;
+    const item = selected.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (item.top < box.top || item.bottom > box.bottom)
+        list.scrollTop += (item.top + item.bottom - box.top - box.bottom) / 2;
+};
+
 // Load the satellite assembly on English browsers too. Output cultures are chosen inside the app.
 // 英語のブラウザーにも日本語のリソースを読み込み、出力ごとにカルチャを選ぶ。
 (async () => {

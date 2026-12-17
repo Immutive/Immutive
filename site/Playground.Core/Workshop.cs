@@ -12,7 +12,15 @@ public sealed record ResultRow(string Path, string Name, int? LineId, string? Be
     string Kind, string Status);
 
 public sealed record Report(int ChangeCount, int HiddenChangeCount, int EvaluationCount,
-    IReadOnlyList<ResultRow> Rows, string Html, string Markdown, string Code);
+    IReadOnlyList<ResultRow> Rows, StructureDisplayComparison Screen, StructureLayout Output, string Code)
+{
+    // Render only the requested format, reusing names and values already resolved for display.
+    // 表示時に解決した名前と値を使い、要求された形式だけを出力する。
+    public string Html => Screen.RenderHtml(Output);
+    public string Markdown => Screen.RenderMarkdown(Output);
+    public string Json => Screen.RenderJson(Output);
+    public string Xml => Screen.RenderXml(Output);
+}
 
 public sealed class Workshop
 {
@@ -87,7 +95,7 @@ public sealed class Workshop
             .WithMember<Line>(nameof(Line.Subtotal), new() { Order = 4 });
         var screen = evaluated.Comparison.ForDisplay(style);
         return new(screen.ChangeCount, screen.HiddenChangeCount, EvaluationCount, Rows(screen, evaluated, style).ToArray(),
-            screen.RenderHtml(output), screen.RenderMarkdown(output), evaluated.Code);
+            screen, output, evaluated.Code);
     }
 
     private static IEnumerable<ResultRow> Rows(StructureDisplayComparison screen, Evaluation result,

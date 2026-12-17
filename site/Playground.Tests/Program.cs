@@ -8,6 +8,7 @@ CheckStructure();
 CheckSelection();
 CheckFilter();
 CheckEvaluation();
+CheckEditor();
 Console.WriteLine("Playground order checks passed. / 注文の選択・比較・再表示を確認しました。");
 
 static void CheckReview()
@@ -159,4 +160,34 @@ static void Reject<T>(Action action) where T : Exception
     try { action(); }
     catch (T) { return; }
     throw new InvalidOperationException($"Expected {typeof(T).Name}.");
+}
+
+static void CheckEditor()
+{
+    var editor = new Workshop();
+    var ids = new LineIds(editor);
+    Require(ids.Take(false) == 9 && ids.Take(false) == 10 && ids.Take(true) == 9 &&
+        ids.Take(true) == 10 && ids.Take(false) == 11, "Use separate IDs for the two orders.");
+    var presets = new Presets();
+    var first = presets.Add("  #7  ", editor.Picker);
+    var second = presets.Add("All", new Picker(Scope.All, Quantity: true));
+    var third = presets.Add("Price", new Picker(Scope.Filtered, Minimum: 10.5m));
+    var full = presets.Add("Full order", new Picker(Scope.EntireOrder));
+    Require(first.Selection == editor.Save() && second.Selection != first.Selection &&
+        third.Selection is null && full.Selection is null, "Distinguish the selection payload and local controls.");
+    var roundTrip = Presets.Decode(presets.Encode());
+    Require(roundTrip.Items.SequenceEqual(presets.Items) && first.Name == "#7", "Remember every tab preset.");
+    var order = editor.After;
+    foreach (var p in roundTrip.Items.Reverse())
+    {
+        p.Apply(editor);
+        Require(editor.Picker == p.Settings && ReferenceEquals(editor.After, order), "Restore only this selection.");
+    }
+    roundTrip.Remove(roundTrip.Items[1]);
+    Require(roundTrip.Items.Count == 3 && roundTrip.Items[1] == third, "Only remove the selected entry.");
+    var reload = Presets.Decode(roundTrip.Encode());
+    Require(reload.Items.SequenceEqual(roundTrip.Items) && reload.Add("", editor.Picker).Id == 5,
+        "Reloading must not renumber the remaining presets.");
+    Require(Presets.Decode("invalid").Items.Count == 0 && Presets.Decode("[null]").Items.Count == 0,
+        "Damaged tab storage must not prevent startup.");
 }

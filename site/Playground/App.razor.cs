@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using OrderExample;
 using Playground.Core;
 
@@ -8,6 +9,7 @@ namespace DemoSite;
 public partial class App
 {
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
     private bool Japanese => new Uri(Navigation.Uri).AbsolutePath.Contains("/ja/", StringComparison.Ordinal);
     private string T(string en, string ja) => Japanese ? ja : en;
     private readonly Workshop model = new();
@@ -18,17 +20,48 @@ public partial class App
         set { if (before) model.Before = value; else model.After = value; }
     }
 
-    private enum View { Compare, Render, Markdown, HTML }
+    private enum View { Compare, Render, Markdown, HTML, JSON, XML }
+
+    private int example;
+    private int lastExample = 1;
+
+    private async Task SelectExample(int number)
+    {
+        example = number;
+        if (number > 0) lastExample = number;
+        await Js.InvokeVoidAsync("structuralViewExample", number);
+    }
+
     private View view;
     private Layout layout = Layout.Flat;
     private bool before, hideShipping, changesOnly, withAmounts;
-    private string language = "", numbers = "en-US", notice = "", validation = "", saved = "";
-    private int nextId = 9;
+    private string language = "", numbers = "en-US", notice = "", validation = "", presetName = "";
+    private LineIds ids = default!;
+    private const string TabKey = "Immutive.StructuralView.Playground.v1";
+    private Presets presets = new();
+    private int selectedId;
+    private Preset? Selected => presets.Items.FirstOrDefault(p => p.Id == selectedId);
+    private bool storageAvailable = true;
     private int editRevision;
     private FieldLabels Labels => Workshop.FieldNames(language);
     private const int Limit = 999999;
 
-    protected override void OnInitialized() => Reset();
+    protected override async Task OnInitializedAsync()
+    {
+        Reset();
+        var requested = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)["case"];
+        if (int.TryParse(requested, out int number) && number > 0 && number <= Scenarios.Samples.Count)
+        {
+            example = lastExample = number;
+            await Js.InvokeVoidAsync("structuralViewExample", number);
+        }
+        try
+        {
+            presets = Presets.Decode(await Js.InvokeAsync<string?>("sessionStorage.getItem", TabKey));
+            selectedId = presets.Items.LastOrDefault()?.Id ?? 0;
+        }
+        catch (JSException) { storageAvailable = false; }
+    }
 
     private void Reset()
     {
@@ -38,8 +71,8 @@ public partial class App
         before = hideShipping = changesOnly = withAmounts = false;
         layout = Layout.Flat;
         view = View.Compare;
-        nextId = 9;
-        validation = notice = saved = "";
+        ids = new LineIds(model);
+        validation = notice = presetName = "";
         editRevision++;
     }
 
@@ -72,7 +105,7 @@ public partial class App
         validation = "";
     }
 
-    private void Add() => Reshape(Current.Lines.Append(new Line(nextId++, 10m, 1)));
+    private void Add() => Reshape(Current.Lines.Append(new Line(ids.Take(before), 10m, 1)));
 
     private (Line? Input, bool WithAmounts, LookupExample? Value) lookup;
 
@@ -83,17 +116,56 @@ public partial class App
         return lookup.Value!;
     }
 
-    private void Save()
+    private async Task Store()
     {
-        saved = model.Save();
-        notice = T("Selection saved for this session.", "この画面に選択を保存しました。");
+        if (!storageAvailable) return;
+        try
+        {
+            if (presets.Items.Count == 0)
+                await Js.InvokeVoidAsync("sessionStorage.removeItem", TabKey);
+            else
+                await Js.InvokeVoidAsync("sessionStorage.setItem", TabKey, presets.Encode());
+        }
+        catch (JSException) { storageAvailable = false; }
+    }
+
+    private string PresetName(Preset item)
+    {
+        var scope = item.Settings.Scope switch
+        {
+            Scope.ByKey => T("Line", "明細") + $" #{item.Settings.Key}",
+            Scope.All => T("All lines", "全明細"),
+            Scope.Filtered => $"≥ {Number(item.Settings.Minimum)}",
+            _ => T("Full order", "注文全体")
+        };
+        return $"{item.Id} · " + (item.Name.Length == 0 ? scope : item.Name);
+    }
+
+    private async Task Save()
+    {
+        var entry = presets.Add(presetName, Pick);
+        selectedId = entry.Id;
+        presetName = "";
+        notice = T($"Saved #{entry.Id}.", $"設定 {entry.Id} を保存しました。");
+        await Store();
     }
 
     private void Restore()
     {
-        model.Restore(saved);
-        notice = T("Selection restored. Orders are unchanged.", "選択を復元しました。注文はそのままです。");
+        if (Selected is not { } entry) return;
+        entry.Apply(model);
+        notice = T($"Restored #{entry.Id}. Orders are unchanged.", $"設定 {entry.Id} を復元しました。注文はそのままです。");
         validation = "";
+        editRevision++;
+    }
+
+    private async Task Delete()
+    {
+        if (Selected is not { } entry) return;
+        presets.Remove(entry);
+        selectedId = presets.Items.LastOrDefault()?.Id ?? 0;
+        notice = T($"Deleted #{entry.Id}.", $"設定 {entry.Id} を削除しました。");
+        await Store();
     }
 
     private string Label(string en, string ja) => language == "ja-JP" ? ja : en;
