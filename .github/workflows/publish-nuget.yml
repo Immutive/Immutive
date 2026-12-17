@@ -1,0 +1,78 @@
+name: Publish stable package to NuGet.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '公開済みの正式版タグ（例 v1.0.0）'
+        required: true
+        type: string
+      dry_run:
+        description: '検証のみ（NuGet.orgへ公開しない）'
+        required: true
+        type: boolean
+        default: true
+      nuget_user:
+        description: 'NuGet.orgの個人ユーザー名（公開時のみ必須、メールアドレスではない）'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nuget-org-publish
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'Immutive/ValueCollections' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify existing stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+
+  publish:
+    needs: verify
+    if: github.repository == 'Immutive/ValueCollections' && github.ref == 'refs/heads/main' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget-org
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Reverify stable release before credential issuance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          NUGET_USER: ${{ inputs.nuget_user }}
+        run: |
+          set -euo pipefail
+          test -n "$NUGET_USER"
+          python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+      - name: Sign in to NuGet.org using OIDC
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ inputs.nuget_user }}
+      - name: Publish exactly the verified package
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          dotnet nuget push "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

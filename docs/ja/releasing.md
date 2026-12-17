@@ -55,3 +55,13 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 利用者は`SHA256SUMS`でダウンロードしたassetの内容を照合できます。manifestには識別情報と生成元を記録します。チェックサムは発行者の電子署名ではありません。
 
 1.0.0のCIでは実パッケージをチェックサム照合済みの公開RC.1と比較する。安定版preflightでは性能関連入力の不一致や公開用測定データの不整合を拒否する。
+
+
+## NuGet.orgへの正式配布
+
+[Trusted Publishing](https://learn.microsoft.com/ja-jp/nuget/nuget-org/trusted-publishing)を利用する。NuGet.orgの個人アカウントから所有者 `Immutive` のポリシーを作成し、Repository Owner=`Immutive`、Repository=`ValueCollections`、Workflow File=`publish-nuget.yml`、Environment=`nuget-org`、対象パッケージ=`Immutive.ValueCollections`、新規パッケージおよび新バージョンの公開に必要な権限のみを設定する。GitHub側の環境はmainからの公開に限定する。長期APIキーは登録しない。
+
+1. GitHub Releasesの正式版が公開済みであることを確認する。開発版・プレリリースは対象外。
+2. ActionsのPublish stable package to NuGet.orgをmainから手動実行し、`tag`に正式版タグを指定する。既定の`dry_run=true`では認証・公開せず、タグ・成果物3点・チェックサム・パッケージメタデータを照合する。
+3. 検証成功後、同じタグで`dry_run=false`、`nuget_user`にポリシーを作成した個人のNuGet.orgユーザー名（メールアドレスではない）を指定して実行する。OIDC認証の直前に再取得・再照合し、検証済みパッケージだけを送信する。重複は失敗として扱う。公開失敗時はNuGet.orgの実状態を確認してから再実行する。
+4. 公開ページで所有者・バージョンを確認し、公開フィードからの導入・実consumer検証を行い、Issue #70と#7を更新する。公開登録後のNuGet.org署名等によってアーカイブ全体のハッシュが変わり得るため、署名を除くパッケージ内容も照合する。
