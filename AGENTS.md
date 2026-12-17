@@ -48,6 +48,6 @@
 - 作業コミットのAuthor・CommitterはP-tanとGitHub提供のnoreplyアドレスとし、push前に確認する。
 - Apache-2.0を使用し、必要な著作権表示と第三者ライセンス表示をソース・パッケージに保持する。
 - バージョンタグまたはレビュー済みmainのリリース要求から検証済みパッケージをGitHub Release assetsとして公開する。開発パッケージ・dry-runはCI成果物とする。[リリース手順](docs/ja/releasing.md)に従い、検証の副作用としてリリース作成や履歴書き換えを行わない。
-- NuGet.orgへの配布は既に公開済みの検証済み正式版に限り、手動のTrusted Publishingを使う。タグ・manifest・チェックサム・パッケージ識別を照合し、再ビルド・長期APIキー・重複の成功扱いを禁止する。公開後に所有者と公開フィードでの実consumerを確認する。
+- NuGet.orgへの配布は既に公開済みの検証済み正式版に限り、手動実行またはレビュー済みmain要求のTrusted Publishingを使う。タグ・manifest・チェックサム・パッケージ識別を照合し、再ビルド・長期APIキー・重複の成功扱いを禁止する。公開後に所有者と公開フィードでの実consumerを確認する。
 - netstandard2.0とnet10.0の契約を維持し、nullable解析を保持する。旧Framework実行と旧参照アセンブリ向けコンパイルを区別する。[対応環境](docs/ja/compatibility.md)を参照する。
 - 現在地と残課題を[全体進捗Issue #7](https://github.com/Immutive/ValueCollections/issues/7)に記録する。未実行検証を成功と報告しない。
