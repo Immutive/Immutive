@@ -42,6 +42,28 @@ To refresh both README animations after building, install FFmpeg and run the opt
 python site/record.py
 ```
 
+## Keep every public API usable in the Playground
+
+When you add or change an API, include its intended use in the same PR. Start with a user decision, give the model and input, call the exact overload and show an outcome you can check. Review the code as a caller. Could you select the wrong field, lose an error or need a string where a typed selector would work?
+
+1. Prefer a [numbered example](Scenarios/Case22.cs). Register it in [Samples.cs](Scenarios/Samples.cs) and both [use case tables](../docs/use-cases.md). These examples run in WebAssembly. For tasks involving reflection, resources or file formats, you can also register a [workflow](../examples/Workflows/Program.cs), add both [guide rows](../docs/workflows.md) and provide both labels in [catalog.py](catalog.py). Use the same key in the guide and the registration. Link the guide row to the implementing C# file. The browser shows results recorded at build time for these tasks.
+2. Add an independent check for what matters to the user. Prepare a candidate with the following commands. Compare the two files before copying anything.
+
+```sh
+python site/verify_examples.py --record
+git diff --no-index site/expected.json artifacts/playground-api/expected.json
+```
+
+3. For each intentional difference, check the output against the example's purpose. [expected.json](expected.json) keeps the full text for 7 and 33 and a SHA-256 digest of the ordered UTF-8 JSON array of all 99 results per culture and example. A digest change alone also needs review. Inspect the raw arrays under `artifacts/playground-api/`, rerun the example with the affected inputs and compare with the base revision. Update the approved file only after review. CI never rewrites it.
+4. Run `python site/build.py` and `python site/smoke.py`. Check the [public API index](../docs/public-types.md) for the source line and Playground link. When the generator adds a selection form, exercise it on a real model too.
+
+### What the checks establish
+
+- [The build](verify_examples.py) executes inputs 1–99 under `en-US` and `ja-JP` on .NET 10 and 11, checks repeatability, compares the runtimes and verifies the approved results. [Chromium](smoke.py) opens each example in both languages under the Pages subpath. It compares the input, output, source, command and URL at 7 and 33 and checks the order editor, saved settings and recovery from load errors.
+- [Roslyn](../eng/PlaygroundApi/Inventory.cs) reads the public declarations of `Immutive.StructuralView.dll` and binds the published C# with the project's references and generator. The check distinguishes overloads, property reads and initialization, attributes, callbacks and individual enum values. Only sources registered in the Playground count. A test or an example mentioned solely in a guide cannot satisfy it.
+- Coverlet checks .NET 10 execution at the call, constant or callback. It uses the enclosing expression or statement when there is no sequence point on that line. Type and attribute use is checked by the compiler. A line hit alone cannot distinguish two calls on the same line or establish the meaning of a result. Review the scenario and keep focused regression tests.
+- The inventory counts authored APIs. Compiler-generated record helpers and members generated into each application model have separate [compatibility checks](../docs/compatibility.md). The [IL reference report](../eng/ApiUsage/README.md) also includes tests and generated code. Its totals use different rules.
+
 ## Update and publish
 
 - Edit the [English guides](../docs/README.md) and their Japanese counterparts. Add both labels in [navigation.py](navigation.py). The site renders the checked-in Markdown, resolves local links and generates a separate search index per language. Ctrl/Cmd+K opens search. Only the Playground loads WebAssembly. The [public member index](../eng/ApiUsage/README.md) uses static references from the same build. When adding a use case, update both tables, [Samples.cs](Scenarios/Samples.cs) and the corresponding C# file. Include both languages in the first two comment lines.

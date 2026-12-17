@@ -2,7 +2,7 @@
 
 [日本語](public-types.ja.md) · [All guides](README.md)
 
-Choose a case number in the table on the site to run the code. For individual overloads, [inspect calls from samples and tests](../eng/ApiUsage/README.md) and [run the workflows](workflows.md).
+Use the [Playground API index](https://immutive.github.io/StructuralView/docs/public-types/) to find a specific overload, property, attribute or enum value. Try `StructureChangeKind.Reordered` and open `changes`. The driver sees a table while the office checks the hidden notes. A number runs C# in the browser. A name opens a [recorded .NET workflow](workflows.md) with its source and command. You can also [inspect calls from samples and tests](../eng/ApiUsage/README.md).
 
 Search for a type name on this page and look up its numbers in the [use case index](use-cases.md). For example, if you are using `StructureDisplayComparison`, see [case 30](../tests/DisplayContracts/DisplayTree.cs) to find the change behind a display location, or [case 43](../tests/DisplayContracts/DisplayOrder.cs) when only some of the reordered lines are visible.
 

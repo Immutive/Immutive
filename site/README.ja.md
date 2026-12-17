@@ -42,6 +42,28 @@ README の操作例を更新する場合のみ、ビルド後に FFmpeg を用�
 python site/record.py
 ```
 
+## すべての公開 API を Playground で使う
+
+API の追加や変更と同じ PR で、想定する利用場面を掲載します。利用者の判断を起点に、モデルと入力を示し、対象のオーバーロードを呼び、結果を確認できるようにします。レビューでは、項目を取り違えやすくないか、エラーを見落とさないか、型付きで選べる項目を文字列で指定していないかも確認してください。
+
+1. 基本はブラウザーで WebAssembly が動く[番号付きの例](Scenarios/Case22.cs)です。[Samples.cs](Scenarios/Samples.cs) と日英の[利用場面の表](../docs/use-cases.ja.md)に登録します。Reflection、リソース、ファイル形式などが関係するときは、[実務例](../examples/Workflows/Program.cs)にも登録できます。日英の[ガイドの表](../docs/workflows.ja.md)と [catalog.py](catalog.py) の両言語のラベルを追加します。ガイドに登録と同じキーを書き、実装した C# ファイルにリンクします。実務例はビルド時に記録した結果をブラウザーに表示します。
+2. 利用者にとって大切な結果を独立に確かめる検査を足します。次のコマンドで期待結果の候補を作り、コピーする前に差分を確認します。
+
+```sh
+python site/verify_examples.py --record
+git diff --no-index site/expected.json artifacts/playground-api/expected.json
+```
+
+3. 差分を例の目的と照合します。[expected.json](expected.json) には、言語・例ごとに入力 7 と 33 の結果全文と、入力順に並べた全 99 件の結果の UTF-8 JSON 配列から計算した SHA-256 を保存します。ハッシュだけが変わったときも `artifacts/playground-api/` の出力配列を調べ、変更前の版と該当する入力での実行結果を比べます。確認した差分だけを反映してください。CI は期待結果を書き換えません。
+4. `python site/build.py` と `python site/smoke.py` を実行します。[公開 API 索引](../docs/public-types.ja.md)からソース行と Playground の例を確認します。生成する選択式を増やしたときも、実際のモデルで使う例を用意します。
+
+### 検査で分かること
+
+- [ビルド](verify_examples.py)では .NET 10 と 11 の `en-US` と `ja-JP` で入力 1〜99 を実行し、再現性、ランタイム間の一致、承認済みの期待結果を調べます。[Chromium](smoke.py) では Pages と同じサブパスで日英の全例を開きます。入力 7 と 33 で操作、出力、ソース、コマンド、URL を照合し、注文編集、保存設定、読込失敗からの復帰も確認します。
+- [Roslyn](../eng/PlaygroundApi/Inventory.cs) で `Immutive.StructuralView.dll` の公開宣言を調べ、掲載する C# を実際の参照と生成器で解析します。オーバーロード、プロパティの読み取りと初期化、属性、コールバック、列挙値を区別します。対象は Playground に登録したソースに限ります。テストやガイドに書いただけでは通りません。
+- 呼び出し、定数、コールバックは Coverlet で .NET 10 での実行を調べます。その行に計測点がない場合は対応する式や文の範囲を確認します。型と属性はコンパイラーで利用を確認します。行の実行記録だけでは同じ行の二つの呼び出しを区別できず、結果が妥当かも判断できません。利用例のレビューと個別の回帰テストを続けます。
+- 集計対象は開発者が定義した API です。C# がレコードに合成する補助メソッドや各アプリのモデルに生成するメンバーには、別途[互換性の検査](../docs/compatibility.ja.md)があります。[IL の参照調査](../eng/ApiUsage/README.ja.md)はテストや生成コードも含めるため、集計方法が異なります。
+
 ## 更新と公開
 
 - [ガイド](../docs/README.ja.md)は英語・日本語の両方を編集し、[navigation.py](navigation.py) に両言語の項目名を加えます。リポジトリの Markdown を変換して内部リンクを解決し、言語別の検索データを作ります。Ctrl/Cmd+K で検索を開けます。WebAssembly を読み込むのは Playground だけです。[公開メンバーの索引](../eng/ApiUsage/README.ja.md)は同じビルドの静的な参照から作ります。利用場面を追加する場合は、両言語の表、[Samples.cs](Scenarios/Samples.cs)、対応する C# ファイルを更新します。先頭のコメント 2 行には日英を併記します。

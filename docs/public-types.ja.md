@@ -2,7 +2,7 @@
 
 [English](public-types.md) ・ [ガイド一覧](README.ja.md)
 
-サイトの表で番号を押すと、コードを実行できます。オーバーロードごとに[実行例やテストからの呼び出し](../eng/ApiUsage/README.ja.md)を調べ、[実務に沿った例](workflows.ja.md)も試せます。
+[Playground の API 索引](https://immutive.github.io/StructuralView/ja/docs/public-types/)でオーバーロード、プロパティ、属性、列挙値を探せます。例えば `StructureChangeKind.Reordered` で検索して `changes` を開き、運転手向けの表と事務所だけが確認するメモを見比べてください。番号を選ぶとブラウザーで C# が動きます。名前を選ぶと [.NET で結果を記録した実務例](workflows.ja.md)のソースと実行コマンドを確認できます。[実行例やテストからの呼び出し](../eng/ApiUsage/README.ja.md)も調べられます。
 
 型名でこのページを検索し、表の番号から[利用場面と実行例](use-cases.ja.md)を参照してください。例えば、`StructureDisplayComparison` を使っている場合、表示位置から変更を調べるには [30 の表示ツリー](../tests/DisplayContracts/DisplayTree.cs)、並べ替えた明細の一部だけが見えるときは [43 の表示順](../tests/DisplayContracts/DisplayOrder.cs) を確認します。
 

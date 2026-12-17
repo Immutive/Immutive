@@ -8,6 +8,12 @@
 
 This guide explains the design and the reasons for it. The [order example](../examples/OrderReview/Program.cs) uses the [order model and its two revisions](../tests/OrderExample/Order.cs). See the [verification guide](verification.md) for the checks to run after making changes.
 
+## Design public APIs through examples
+
+Every public API needs a task you can try in the Playground. Include the example, both language guides and observable results in the same change. Start with a decision the user needs to make. For instance, [case 22](../site/Scenarios/Case22.cs) distinguishes a recovered error from matching text and an unavailable price. The [bin migration](../examples/Workflows/Audit.cs) checks whether two paths can identify the same shelf after a change in representation.
+
+Use the real model and generator when changing generated selections. Check overloads and error cases individually. [CI connects public declarations to published examples](../site/README.md). Review the flow from input to result as a user would. If the task requires an awkward conversion or an unsafe string, record that finding and reconsider the API.
+
 ## Immutable inputs
 
 The [example that changes a shipping address and the price on line 7](../tests/ChangeReuse/ImmutableInputs.cs) uses a `record` for the order and an `ImmutableArray<Line>` for its lines. It creates a revision with `with` and `SetItem`, sharing the billing address and line 8 with the original. Initially the shipping and billing addresses refer to the same object. They have distinct logical positions. The comparison reports two changes, to the shipping address and the unit price.
