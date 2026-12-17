@@ -17,6 +17,18 @@ internal static class SelectionParts
         var chosen = schema.Select(
             shipments.ByKey(7).Packing.Quantities.ByIndex(1),
             shipments.ByKey(8).Packing.Quantities.All());
+
+        // Compare the nested selectors with the JSON from v0.3.0, including explicit nulls.
+        // v0.3.0 の入れ子の要素指定と、明示された null も含めて照合する。
+        using var document = System.Text.Json.JsonDocument.Parse(chosen.SaveSelection());
+        var selections = document.RootElement.GetProperty("selection").GetProperty("selections");
+        const string scope =
+            """{"scope":{"catalogId":{"value":"dispatch"},"fieldId":{"value":"auto:m:Shipments/e/m:Packing/m:Quantities"}}""";
+        Verify(selections[0].GetProperty("elementSelectors")[1].GetRawText() == scope +
+            ""","kind":2,"match":{"kind":1,"keyPolicyId":null},"index":1,"key":null}""");
+        Verify(selections[1].GetProperty("elementSelectors")[1].GetRawText() == scope +
+            ""","kind":1,"match":{"kind":1,"keyPolicyId":null},"index":null,"key":null}""");
+
         var parts = chosen.ExportSelection();
         Verify(parts is { Version: 2, SchemaId: "dispatch" });
         Verify(parts.Fields[0].Elements is [

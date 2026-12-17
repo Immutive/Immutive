@@ -207,9 +207,12 @@ public sealed partial class StructureSchema<T>
     /// <remarks>入力値、取得関数、条件関数、表示設定は保存しません。</remarks>
     public string SaveSelection()
     {
-        var snapshot = RequireSelectionForExport().Export();
-        return JsonSerializer.Serialize(new StructureSelectionDocument("StructuralView.Selection", snapshot.Version, Id, snapshot),
-            StructureSelectionJsonContext.Default.StructureSelectionDocument);
+        var fields = RequireSelectionForExport().Export<SelectionOutput.Field, SelectionOutput.Element>(
+            static (reference, selectors) => new(reference, selectors), SelectionOutput.Encode);
+        const int version = E.FieldSelectionSnapshot.CurrentVersion;
+        return JsonSerializer.Serialize(new StructureSelectionDocument<SelectionOutput>(
+            "StructuralView.Selection", version, Id, new(version, fields)),
+            StructureSelectionJsonContext.Default.SelectionOutputDocument);
     }
 
     /// <summary>保存した選択を現在の定義と照合し、すべて有効な場合だけスキーマを返します。</summary>
@@ -223,7 +226,7 @@ public sealed partial class StructureSchema<T>
     {
         RequireComplete();
         ArgumentNullException.ThrowIfNull(json);
-        StructureSelectionDocument? document;
+        StructureSelectionDocument<E.FieldSelectionSnapshot>? document;
         try
         {
             document = JsonSerializer.Deserialize(json, StructureSelectionJsonContext.Default.StructureSelectionDocument);
@@ -273,12 +276,29 @@ public sealed class StructureSelectionRestoreException : ArgumentException
 }
 
 // 保存形式ではスキーマ ID を viewId として読み書きする。
-internal sealed record StructureSelectionDocument(string Format, int Version, string ViewId,
-    E.FieldSelectionSnapshot Selection);
+internal sealed record StructureSelectionDocument<TSelection>(string Format, int Version, string ViewId,
+    TSelection Selection);
+
+// 書き出し時は検査済みの指定を値型の配列に直接格納する。読み込み時は欠落や null も検査する。
+// 形式 2 の種別を整数で渡すと、生成した書き込み処理が要素ごとに列挙型の変換器を呼ばずに済む。
+internal readonly record struct SelectionOutput(int Version, SelectionOutput.Field[] Selections)
+{
+    internal readonly record struct Field(E.FieldReference Reference, Element[] ElementSelectors);
+    internal readonly record struct Element(E.FieldReference Scope, int Kind, Match Match,
+        int? Index, StructureSelectionKey? Key);
+    internal readonly record struct Match(int Kind, string? KeyPolicyId);
+
+    internal static Element Encode(E.EncodedElement element)
+        => new(element.Scope, (int)element.Kind, new((int)element.Repetition.Kind, element.Repetition.KeyPolicyId),
+            element.Index, element.Key);
+}
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false)]
-[JsonSerializable(typeof(StructureSelectionDocument))]
+[JsonSerializable(typeof(StructureSelectionDocument<E.FieldSelectionSnapshot>),
+    TypeInfoPropertyName = "StructureSelectionDocument")]
+[JsonSerializable(typeof(StructureSelectionDocument<SelectionOutput>), TypeInfoPropertyName = "SelectionOutputDocument",
+    GenerationMode = JsonSourceGenerationMode.Serialization)]
 internal partial class StructureSelectionJsonContext : JsonSerializerContext;
 
 /// <summary>スキーマの一階層へ、型付きの項目を登録します。</summary>
