@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="./">
+<!-- site-head -->
+<link rel="preload" id="webassembly">
+<script type="importmap"></script>
+</head>
+<body class="workbench">
+<!-- site-nav -->
+<main id="main" class="wrap">
+<div id="app"><div class="loading" role="status"><span></span><!-- loading --></div></div>
+<div id="blazor-error-ui" role="alert"><!-- error --></div>
+</main>
+<!-- site-footer -->
+<script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
+<script>
+// Load the satellite assembly on English browsers too. Output cultures are chosen inside the app.
+// 英語のブラウザーにも日本語のリソースを読み込み、出力ごとにカルチャを選ぶ。
+(async () => {
+    try {
+        await Blazor.start({applicationCulture:"ja-JP"});
+    } catch {
+        document.querySelector(".loading")?.remove();
+        document.getElementById("blazor-error-ui").style.display = "block";
+    }
+})();
+</script>
+</body>
+</html>

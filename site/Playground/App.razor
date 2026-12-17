@@ -1,0 +1,245 @@
+@using Microsoft.AspNetCore.Components.Web
+@using Playground.Core
+@using OrderExample
+@{
+    var labels = Labels;
+    Report? report = Pick.IsValid ? model.Render(language, numbers, layout, hideShipping) : null;
+}
+<header class="intro">
+    <div>
+        <div class="eyebrow">Order Playground</div>
+        <h1>Define once. <span>View anywhere.</span></h1>
+        <p>@T("Edit an order, then change the view. C# runs entirely in your browser.", "注文を編集し、表示を切り替えてみましょう。C# の実行はブラウザー内で完結します。")</p>
+    </div>
+    <button class="btn small" id="reset" @onclick="Reset"><span aria-hidden="true">↺</span> @T("Reset example", "初期値に戻す")</button>
+</header>
+<a class="jump" href="@T("playground/#output", "ja/playground/#output")">@T("Jump to result", "比較結果に移動") ↓</a>
+<div class="studio">
+    <div class="inputs" @key="editRevision">
+        <section class="panel">
+            <div class="panel-title">
+                <h2>@T("Order", "注文")</h2>
+                <div class="switch">
+                    <button id="before" aria-pressed="@Pressed(before)" @onclick="() => before = true">@T("Before", "変更前")</button>
+                    <button id="after" aria-pressed="@Pressed(!before)" @onclick="() => before = false">@T("After", "変更後")</button>
+                </div>
+            </div>
+            <label class="across">@labels.Shipping
+                <input id="shipping" type="number" min="0" max="@Limit" step="0.01" value="@Number(Current.Shipping.Cost)"
+                    @onchange="e => Input(e, n => Current = Current with { Shipping = new(n) })">
+            </label>
+            <div class="edit-lines">
+                <div>ID</div><div>@labels.UnitPrice</div><div>@labels.Quantity</div><div>@labels.Subtotal</div><div></div>
+                @foreach (var line in Current.Lines)
+                {
+                    <strong>#@line.Id</strong>
+                    <input @key="(before, line.Id, 1)" id="price-@line.Id" aria-label="@labels.UnitPrice #@line.Id"
+                        type="number" min="0" max="@Limit" step="0.01" value="@Number(line.UnitPrice)"
+                        @onchange="e => Input(e, n => Replace(line with { UnitPrice = n }))">
+                    <input @key="(before, line.Id, 2)" id="qty-@line.Id" aria-label="@labels.Quantity #@line.Id"
+                        type="number" min="0" max="@Limit" step="1" value="@line.Quantity"
+                        @onchange="e => Input(e, n => Replace(line with { Quantity = (int)n }), true)">
+                    <output>@Format(line.Subtotal)</output>
+                    <button id="remove-@line.Id" aria-label="@T("Remove line", "削除する明細") #@line.Id"
+                        @onclick="() => Reshape(Current.Lines.Where(item => item.Id != line.Id))">×</button>
+                }
+            </div>
+            <div class="controls">
+                <button id="add" @onclick="Add" disabled="@(Current.Lines.Count >= 20)">＋ @T("Add line", "明細を追加")</button>
+                <button id="reverse" @onclick="() => Reshape(Current.Lines.Reverse())" disabled="@(Current.Lines.Count < 2)">⇅ @T("Reverse order", "順序を反転")</button>
+            </div>
+            <p class="hint">@T("Adding, removing or moving lines switches to the full order to show structural changes.", "明細を追加・削除・並べ替えすると、構造の変化もわかるように注文全体の比較に切り替わります。")</p>
+        </section>
+        @if (validation != "") { <p role="alert">@validation</p> }
+        <section class="panel">
+            <div class="panel-title"><h2>@T("Field selection", "項目の選択")</h2></div>
+            <div class="controls pick">
+                <label>@T("Scope", "比較対象")
+                    <select id="scope" @bind:get="Pick.Scope" @bind:set="(Scope value) => Pick = Pick with { Scope = value }">
+                        <option value="ByKey">@T("By key", "キーで選択")</option>
+                        <option value="All">@T("All lines", "全明細")</option>
+                        <option value="Filtered">@T("Price filter", "単価で絞り込み")</option>
+                        <option value="EntireOrder">@T("Full order", "注文全体")</option>
+                    </select>
+                </label>
+                @if (Pick.Scope == Scope.ByKey)
+                {
+                    <label>@T("Line ID", "明細 ID")
+                        <input id="key" type="number" value="@Pick.Key" step="1" min="0" max="@Limit"
+                            @onchange="e => Input(e, n => Pick = Pick with { Key = (int)n }, true)">
+                    </label>
+                }
+                else if (Pick.Scope == Scope.Filtered)
+                {
+                    <label>@labels.UnitPrice ≥
+                        <input id="minimum" type="number" value="@Number(Pick.Minimum)" step="0.01" min="0" max="@Limit"
+                            @onchange="e => Input(e, n => Pick = Pick with { Minimum = n })">
+                    </label>
+                }
+            </div>
+            @if (Pick.Scope == Scope.EntireOrder)
+            {
+                <p class="hint">@T("Includes IDs, all fields and line order. A line can contain several values but count as one addition or removal.", "明細 ID、全項目、並び順を比較します。明細の追加・削除は値が複数あっても 1 件です。")</p>
+            }
+            else
+            {
+                <div class="checks">
+                    <label><input id="select-fee" type="checkbox" @bind:get="Pick.Shipping" @bind:set="(bool v) => Pick = Pick with { Shipping = v }">@labels.Shipping</label>
+                    <label><input id="select-price" type="checkbox" @bind:get="Pick.UnitPrice" @bind:set="(bool v) => Pick = Pick with { UnitPrice = v }">@labels.UnitPrice</label>
+                    <label><input id="select-qty" type="checkbox" @bind:get="Pick.Quantity" @bind:set="(bool v) => Pick = Pick with { Quantity = v }">@labels.Quantity</label>
+                    <label><input id="select-subtotal" type="checkbox" @bind:get="Pick.Subtotal" @bind:set="(bool v) => Pick = Pick with { Subtotal = v }">@labels.Subtotal</label>
+                </div>
+            }
+            @if (Pick.Scope == Scope.Filtered)
+            {
+                <p class="hint">@T("A match on either side keeps both values. Try 100 for line 7.", "変更前後の片方が条件を満たせば、両方の値が残ります。単価 100 で明細 7 を確認できます。")</p>
+            }
+            <div class="controls">
+                <button id="save" disabled="@(!Pick.CanSave)" @onclick="Save">@T("Save selection", "選択を保存")</button>
+                <button id="restore" disabled="@(saved == "")" @onclick="Restore">@T("Restore", "復元")</button>
+            </div>
+            <p class="hint" role="status">@notice @T("Save by key or all lines. Reset or reload clears the saved selection.", "キー指定と全明細を保存できます。初期化・再読み込みで保存内容は消えます。")</p>
+            @if (saved != "")
+            {
+                <details><summary>@T("Saved JSON", "保存した JSON")</summary><pre><code>@saved</code></pre></details>
+            }
+        </section>
+    </div>
+    <div class="outputs" id="output" tabindex="-1">
+        <section class="panel">
+            <div class="panel-title">
+                <h2>@T("Result", "比較結果")</h2>
+                @if (report is not null)
+                {
+                    <span class="total" role="status" id="count">@report.ChangeCount @T(report.ChangeCount == 1 ? "change" : "changes", "件の変更")</span>
+                }
+            </div>
+            <div class="tabbar">
+                @foreach (var tab in Enum.GetValues<View>())
+                {
+                    <button id="view-@tab" aria-pressed="@Pressed(view == tab)" @onclick="() => view = tab">@(tab switch {
+                        View.Compare => T("Compare", "差分"), View.Render => T("Preview", "表示"),
+                        _ => tab.ToString()
+                    })</button>
+                }
+            </div>
+            @if (report is null)
+            {
+                <p role="status">@T("Select at least one field.", "項目を 1 つ以上選択してください。")</p>
+            }
+            else
+            {
+                <div class="options">
+                    @if (view != View.Compare)
+                    {
+                        <label>@T("Layout", "レイアウト")
+                            <select id="layout" @bind="layout">
+                                <option value="Flat">@T("Flat", "一覧")</option>
+                                <option value="Tree">@T("Tree", "ツリー")</option>
+                                <option value="Grouped">@T("Grouped", "グループ別")</option>
+                            </select>
+                        </label>
+                    }
+                    <label>@T("Labels", "表示言語")
+                        <select id="labels" @bind="language">
+                            <option value="en-US">English</option><option value="ja-JP">日本語</option>
+                        </select>
+                    </label>
+                    <label>@T("Numbers", "数値書式")
+                        <select id="numbers" @bind="numbers">
+                            <option value="en-US">1,234.56</option><option value="de-DE">1.234,56</option>
+                            <option value="fr-FR">1 234,56</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="result" id="result">
+                    @if (view == View.Compare)
+                    {
+                        var rows = report.Rows.Where(r => !changesOnly || r.Kind is not ("Unchanged" or "Missing")).ToArray();
+                        @if (rows.Length == 0)
+                        {
+                            <p role="status">@T("No visible items match.", "表示対象がありません。")</p>
+                        }
+                        else
+                        {
+                            <table><thead><tr><th>@Label("Field", "項目")</th><th>@Label("Before", "変更前")</th><th>@Label("After", "変更後")</th><th>@Label("Change", "差分")</th></tr></thead>
+                                <tbody>
+                                @foreach (var row in rows)
+                                {
+                                    <tr data-kind="@row.Kind"><th scope="row">@row.Path</th><td>@(row.Before ?? "—")</td>
+                                        <td>@(row.After ?? "—")</td><td><span class="chip">@Status(row)</span></td></tr>
+                                }
+                                </tbody>
+                            </table>
+                        }
+                    }
+                    else if (view == View.Render)
+                    {
+                        @((MarkupString)report.Html)
+                    }
+                    else
+                    {
+                        <div class="copy-box">
+                            <pre><code>@(view == View.Markdown ? report.Markdown : report.Html)</code></pre>
+                            <button class="copy">@T("Copy", "コピー")</button>
+                        </div>
+                    }
+                </div>
+                <div class="controls">
+                    @if (view == View.Compare)
+                    {
+                        <label><input type="checkbox" id="changes" @bind="changesOnly">@T("Changes only", "差分のみ")</label>
+                    }
+                    <label><input type="checkbox" id="hide" @bind="hideShipping">@T("Hide shipping", "送料を隠す")</label>
+                    @if (report.HiddenChangeCount > 0)
+                    {
+                        <span class="hint" id="hidden">@report.HiddenChangeCount @T("hidden", "件が非表示")</span>
+                    }
+                </div>
+                <p class="hint reuse">@T("Comparisons run", "比較の実行回数") <strong id="runs">@report.EvaluationCount</strong> · @T("Switch views or formats to reuse the result.", "表示や書式を変えても結果を再利用します。")</p>
+            }
+        </section>
+        @if (report is not null)
+        {
+            <section class="panel code-sample">
+                <div class="panel-title">
+                    <h2>@T("Your selection in C#", "選択に対応する C#")</h2>
+                    <a href="@T("./#example", "ja/#example")">@T("Standard C# example", "標準 C# と比較") ↗</a>
+                </div>
+                <div class="copy-box">
+                    <pre><code id="selection-code">@report.Code</code></pre>
+                    <button class="copy">@T("Copy", "コピー")</button>
+                </div>
+            </section>
+        }
+        <section class="panel lazy">
+            <div class="panel-title">
+                <h2>@T("Lazy price lookup", "単価の遅延評価")</h2>
+                <a href="@T("docs/views/", "ja/docs/views/")">@T("How it works", "仕組みを見る") ↗</a>
+            </div>
+            @if (Current.Lines.FirstOrDefault() is { } first)
+            {
+                var read = ReadPrice(first);
+                <p>@T("A separate read of the first line in the editor", "編集中の注文の先頭明細だけを別に読み取ります") · #@first.Id</p>
+                <div class="controls">
+                    <label><input type="checkbox" id="amounts" @bind="withAmounts">@T("Include unit price, total and tax", "単価・小計・税額も取得する")</label>
+                </div>
+                <div class="controls">
+                    <span>@labels.Quantity @read.Quantity</span>
+                    @if (withAmounts)
+                    {
+                        <span>@labels.UnitPrice @Format(read.UnitPrice!.Value)</span>
+                        <span>@labels.Subtotal @Format(read.Total!.Value)</span>
+                        <span>@T("Tax", "税額") (10%) @Format(read.Tax!.Value)</span>
+                    }
+                    <strong class="total" role="status" id="lookups">@read.Lookups @T(read.Lookups == 1 ? "lookup" : "lookups", "回の単価取得")</strong>
+                </div>
+                <p class="hint">@T("Quantity needs no price. The example shares one Lazy<decimal> across the other three fields per read.", "数量だけなら単価は不要です。この例では、読み取りごとに Lazy<decimal> を作り、残りの 3 項目で共有します。")</p>
+            }
+            else
+            {
+                <p>@T("Add a line to try this example.", "明細を追加すると試せます。")</p>
+            }
+        </section>
+    </div>
+</div>
