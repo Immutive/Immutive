@@ -64,13 +64,24 @@ window.showActiveExample = () => {
     const error = document.getElementById("blazor-error-ui");
     const reason = error.querySelector("span");
     error.querySelector("button").addEventListener("click", () => location.reload());
-    reason.textContent = reason.dataset.runtime;
+    reason.textContent = reason.dataset.startup;
+    // A failed runtime download can show the error panel while Blazor.start() stays pending.
+    // 実行ファイルを取得できないと、起動処理が終わる前にエラーだけが表示されることがある。
+    const startup = new MutationObserver(() => {
+        if (error.style.display === "block") {
+            document.querySelector(".loading")?.remove();
+            startup.disconnect();
+        }
+    });
+    startup.observe(error, {attributes: true, attributeFilter: ["style"]});
     try {
         if (!window.WebAssembly || !window.Blazor) throw new Error("Missing Playground runtime");
         await window.Blazor.start({applicationCulture:"ja-JP"});
+        startup.disconnect();
+        if (error.style.display === "block") return;
+        reason.textContent = reason.dataset.runtime;
         document.getElementById("static-example").remove();
     } catch {
-        document.querySelector(".loading")?.remove();
         reason.textContent = !window.WebAssembly ? reason.dataset.wasm
             : !window.Blazor ? reason.dataset.script : reason.dataset.startup;
         error.style.display = "block";

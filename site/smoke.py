@@ -403,6 +403,20 @@ def check_startup(browser, base):
         expect(unsupported.locator("#blazor-error-ui")).to_contain_text("WebAssembly")
         recorded(unsupported)
         unsupported.close()
+
+        # A blocked runtime download can show Blazor's error UI without rejecting start().
+        # 実行ファイルを取得できないと、start() が完了しないままエラーが表示されることがある。
+        blocked = browser.new_page(viewport=viewport)
+        native = "**/_framework/dotnet.native.*.wasm*"
+        blocked.route(native, lambda route: route.abort())
+        with blocked.expect_request(native):
+            blocked.goto(url)
+        alert = blocked.locator("#blazor-error-ui")
+        expect(alert).to_be_visible(timeout=30000)
+        expect(alert).to_contain_text("WebAssembly")
+        expect(blocked.locator(".loading")).to_have_count(0)
+        recorded(blocked)
+        blocked.close()
     print("Verified recorded results, disabled scripts, missing WebAssembly and startup recovery.", flush=True)
 
 
