@@ -1,6 +1,6 @@
 # 配布物とソースを照合する
 
-パッケージには .NET 10 用の本体 DLL と XML、ソース生成器の DLL、README、NuGet の登録情報を収録します。生成器のビルド時に使う Microsoft.CodeAnalysis.CSharp 4.14.0 は `PrivateAssets="all"` です。Roslyn の DLL やソースは同梱せず、利用側に追加の実行時パッケージを要求しません。ビルド依存や同梱物を変えるときは再配布の条件と必要な表示を再確認します。
+パッケージには .NET 10 用の本体 DLL と XML、ソース生成器の DLL、README、LICENSE、NuGet の登録情報を収録します。生成器のビルド時に使う Microsoft.CodeAnalysis.CSharp 4.14.0 は `PrivateAssets="all"` です。Roslyn の DLL やソースは同梱せず、利用側に追加の実行時パッケージを要求しません。ビルド依存や同梱物を変えるときは再配布の条件と必要な表示を再確認します。
 
 Git で取得したソースから [検証手順](verification.md) を実行すると、[配布物の検査](../eng/verify_distribution.py) が実際の nupkg を開きます。
 
@@ -10,9 +10,13 @@ Git で取得したソースから [検証手順](verification.md) を実行す�
 
 ## 利用条件を確認する
 
-[利用条件の選定](https://github.com/Immutive/StructuralView/issues/70)は保留中です。公開済みの v0.2.0 と現在の開発版では、パッケージの登録情報にライセンスを指定していません。検査では、意図しないライセンス式、ファイル指定、ライセンス URL、著作権表示、同意要求が配布物に入ると報告します。この検査だけでは、利用や再配布の許諾を確認できません。
+この版の本体とソース生成器には [MIT License](../LICENSE) を適用します。著作権表示は `Copyright (c) 2026 Immutive` です。ソフトウェアの複製物または重要な部分を配布するときは、著作権表示と許諾文を含めてください。パッケージのルートに全文を収録しています。
 
-権利者が利用条件を決めたら、リポジトリのライセンス本文、[パッケージの設定](../src/StructuralView/StructuralView.csproj)、同梱する表示と[検査の期待値](../eng/verify_distribution.py)を一緒に更新します。作成したパッケージを展開し、登録情報と同梱ファイルを合意した条件と照合します。配布前のレビューでは、README と XML、サンプルの識別子に個人情報が含まれていないことも確認します。
+[パッケージの設定](../src/StructuralView/StructuralView.csproj)でライセンス式に `MIT` を指定し、[共通のビルド設定](../Directory.Build.props)で著作権表示を指定します。検査では配布物の登録情報と両者を照合し、同梱した `LICENSE` がリポジトリの原文とバイト単位で一致することを確認します。公開済みの v0.2.0 のパッケージにはライセンス指定がありません。[採用の記録](https://github.com/Immutive/StructuralView/issues/70)
+
+## 配布前の確認
+
+README と XML、サンプルの識別子に個人情報が含まれていないことを確認します。
 
 配布候補が固まったら、[競合比較の記録](../benchmarks/README.md#他の実装との比較)と候補の間に測定対象の変更があるか確認します。新しい測定が必要なときは[手動の実行手順](../benchmarks/Competitors/README.md)に従い、リリースの作業記録から結果をたどれるようにします。配布用ワークフローは競合比較を実行しません。
 

@@ -7,15 +7,22 @@ from zipfile import ZipFile
 
 REPOSITORY = "https://github.com/Immutive/StructuralView"
 NAME = "Immutive.StructuralView"
+COPYRIGHT = "Copyright (c) 2026 Immutive"
 
 
 def verify_terms(metadata):
-    # 現在の配布設定に利用条件の指定はない。採用時に同梱物と期待する登録情報を一緒に更新する。
-    for name in ("license", "licenseUrl", "copyright"):
-        if metadata.find(".//{*}" + name) is not None:
-            raise RuntimeError("パッケージに想定外の利用条件があります。 " + name)
-    acceptance = metadata.findall(".//{*}requireLicenseAcceptance")
-    if len(acceptance) > 1 or (acceptance and (acceptance[0].text or "").strip().lower() != "false"):
+    def values(name):
+        return [field.text for field in metadata.findall("./{*}metadata/{*}" + name)]
+
+    licenses = metadata.findall("./{*}metadata/{*}license")
+    if (len(licenses) != 1 or licenses[0].get("type") != "expression" or licenses[0].text != "MIT"
+            or values("copyright") != [COPYRIGHT]):
+        raise RuntimeError("パッケージの利用条件または著作権表示が一致しません。")
+    # NuGet が旧クライアント向けにライセンス式から補う URL も照合する。
+    if values("licenseUrl") not in ([], ["https://licenses.nuget.org/MIT"]):
+        raise RuntimeError("パッケージの利用条件の URL が一致しません。")
+    acceptance = values("requireLicenseAcceptance")
+    if len(acceptance) > 1 or (acceptance and (acceptance[0] or "").strip().lower() != "false"):
         raise RuntimeError("パッケージの利用条件への同意設定を確認してください。")
 
 
@@ -24,7 +31,8 @@ def verify_distribution(package: Path, source: Path):
     version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
     runtime = source / "src/StructuralView/bin/Release/net10.0"
     generator = source / "src/StructuralView.Generator/bin/Release/netstandard2.0"
-    payload = {"lib/net10.0/Immutive.StructuralView.dll": runtime / "Immutive.StructuralView.dll",
+    payload = {"LICENSE": source / "LICENSE",
+               "lib/net10.0/Immutive.StructuralView.dll": runtime / "Immutive.StructuralView.dll",
                "lib/net10.0/Immutive.StructuralView.xml": runtime / "Immutive.StructuralView.xml",
                "analyzers/dotnet/cs/Immutive.StructuralView.Generator.dll": generator / "Immutive.StructuralView.Generator.dll"}
     expected = set(payload) | {NAME + ".nuspec", "README.md",

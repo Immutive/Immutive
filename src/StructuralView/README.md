@@ -9,3 +9,9 @@
 - [図で見る注文の比較](https://github.com/Immutive/StructuralView/blob/main/docs/order-view.svg) ・ [スキーマとツリーの使い分け](https://github.com/Immutive/StructuralView/blob/main/docs/views.md)
 - [送料も含めた Markdown](https://github.com/Immutive/StructuralView/blob/main/examples/OrderReview/order.md) ・ [英語の HTML](https://github.com/Immutive/StructuralView/blob/main/examples/OrderReview/order.html)
 - [v0.2.0 からの再ビルドと変更点](https://github.com/Immutive/StructuralView/blob/main/docs/compatibility.md) ・ [v0.1.0 からの移行](https://github.com/Immutive/StructuralView/blob/main/docs/upgrade-0.2.md) ・ [保存した定義と選択の移行](https://github.com/Immutive/StructuralView/blob/main/docs/restart.md)
+
+## ライセンス
+
+[MIT License](https://github.com/Immutive/StructuralView/blob/main/LICENSE)　Copyright (c) 2026 Immutive
+
+パッケージのルートに `LICENSE` を同梱しています。

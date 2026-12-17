@@ -7,6 +7,7 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' or ('$(Configuration)' == 'Release' and Exists('$(MSBuildThisFileDirectory).git'))">true</ContinuousIntegrationBuild>
     <Authors>P-tan</Authors>
+    <Copyright>Copyright (c) 2026 Immutive</Copyright>
     <RepositoryUrl>https://github.com/Immutive/StructuralView</RepositoryUrl>
     <Version>0.3.0-alpha.1</Version>
     <FileVersion>$(Version.Split('-')[0]).0</FileVersion>

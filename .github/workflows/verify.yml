@@ -49,7 +49,7 @@ jobs:
           echo "96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae  $RUNNER_TEMP/$file" | sha256sum --check
           dotnet pack src/StructuralView -c Release --no-build -warnaserror -o "$RUNNER_TEMP/feed"
           python eng/compat.py "$RUNNER_TEMP"/feed/*.nupkg --baseline "$RUNNER_TEMP/$file"
-      - name: Compare the packaged binaries, XML documentation, manifest and README across two worktrees
+      - name: Compare the packaged binaries, XML documentation, manifest, README and license across two worktrees
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
         shell: bash
         run: python eng/check_rebuild.py "$RUNNER_TEMP"/feed/*.nupkg

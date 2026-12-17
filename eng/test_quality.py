@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,16 +11,31 @@ from verify_distribution import verify_terms
 
 
 class QualityGuardTests(unittest.TestCase):
+    def test_mit_text(self):
+        # https://api.github.com/licenses/mit の本文で年と名義を 2026 Immutive に置換したもの。
+        path = Path(__file__).resolve().parents[1] / "LICENSE"
+        self.assertEqual(sha256(path.read_bytes()).hexdigest(),
+                         "fa041e6b41a389f2f8ea1c51031a75259b35a6deff8cc6a877fb92fe532cc5c2")
+
     def test_package_terms(self):
         def inspect(fields):
             verify_terms(ET.fromstring(f'<package xmlns="urn:nuspec"><metadata>{fields}</metadata></package>'))
 
-        inspect("")
+        license_tag = '<license type="expression">MIT</license>'
+        url = "<licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>"
+        holder = "<copyright>Copyright (c) 2026 Immutive</copyright>"
+        approved = license_tag + url + holder
         optional = "<requireLicenseAcceptance>false</requireLicenseAcceptance>"
-        inspect(optional)
-        for fields in ('<license type="expression">MIT</license>', '<license type="file">README.md</license>',
-                       "<licenseUrl>https://example.org/test</licenseUrl>", "<copyright>Test</copyright>",
-                       "<requireLicenseAcceptance>true</requireLicenseAcceptance>", optional * 2):
+        inspect(approved)
+        inspect(license_tag + holder)
+        inspect(approved + optional)
+        for fields in ("", url + holder, license_tag + url,
+                       approved.replace(">MIT<", ">Apache-2.0<"),
+                       approved.replace("expression", "file"), approved.replace("Immutive", "Other"),
+                       approved.replace("licenses.nuget.org", "example.org"),
+                       approved + license_tag, approved + holder, approved + url,
+                       approved + "<requireLicenseAcceptance>true</requireLicenseAcceptance>",
+                       approved + optional * 2):
             with self.subTest(fields=fields), self.assertRaisesRegex(RuntimeError, "利用条件"):
                 inspect(fields)
 
@@ -60,13 +76,17 @@ class QualityGuardTests(unittest.TestCase):
     def test_rebuild_compares_payload_without_zip_metadata(self):
         with tempfile.TemporaryDirectory() as folder:
             a, b = [Path(folder) / name for name in ("a.zip", "b.zip")]
-            def write(path, code):
+            def write(path, code, license_text=b"MIT"):
                 with ZipFile(path, "w") as archive:
                     archive.writestr("lib/net10.0/Library.dll", code)
+                    archive.writestr("LICENSE", license_text)
                     archive.writestr("_rels/.rels", path.name)
             write(a, b"code")
             write(b, b"code")
             compare(a, b)
             write(b, b"other")
             with self.assertRaisesRegex(ValueError, "Library.dll"):
+                compare(a, b)
+            write(b, b"code", b"other")
+            with self.assertRaisesRegex(ValueError, "LICENSE"):
                 compare(a, b)

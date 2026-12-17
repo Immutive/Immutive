@@ -5,6 +5,7 @@
     <AssemblyName>Immutive.StructuralView</AssemblyName>
     <Description>型付きのスキーマを定義し、項目を選択して取得・比較・表示するライブラリ。</Description>
     <PackageId>Immutive.StructuralView</PackageId>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -12,6 +13,7 @@
     <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <ProjectReference Include="../StructuralView.Generator/StructuralView.Generator.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>

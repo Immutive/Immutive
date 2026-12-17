@@ -13,7 +13,7 @@ def contents(package):
     # NuGet が生成する ZIP 時刻・リレーションの識別子は再現性の対象外。
     with ZipFile(package) as archive:
         paths = [name for name in archive.namelist() if name.startswith(("lib/", "analyzers/"))
-                 or name.endswith(".nuspec") or name == "README.md"]
+                 or name.endswith(".nuspec") or name in ("README.md", "LICENSE")]
         if len(set(paths)) != len(paths) or not paths:
             raise ValueError("配布物の欠損または重複があります。")
         return {name: sha256(archive.read(name)).hexdigest() for name in sorted(paths)}
