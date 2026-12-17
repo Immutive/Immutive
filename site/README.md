@@ -4,7 +4,7 @@
 
 ## Help a new reader decide
 
-Open with a concrete discrepancy the reader can reproduce. Follow it with a shared rule, a working example, the costs and limits, a first comparison and a reversible trial. Keep search and API links available throughout. The home page uses [example 48](Scenarios/Case48.cs) at 50.
+Open with **Define once. View anywhere.** and one sentence about the value of sharing comparison rules. Immediately below, let readers reproduce a discrepancy between a screen and a report with [example 48](Scenarios/Case48.cs) at 50. Follow it with a shared rule, a working example, the costs and limits, a first comparison and a reversible trial. Keep search and API links available throughout.
 
 The [schema diagram](../docs/concepts.md) switches between outputs produced by [the compiled example](OrderSample/Tour.cs). Add line 8, add a subtotal and try all three shipping choices. Changing the input size must leave the selected line and its report unchanged. Check the tree, table and four source formats in both languages. [The fit guide](../docs/adoption.md) links to evidence for a team review.
 

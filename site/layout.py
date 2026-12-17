@@ -114,8 +114,8 @@ class Page:
 
     def home(self, sample, outputs):
         tr = self.t
-        intro = tr("Track the same order line across edits. Reuse one comparison in your .NET screens and reports.",
-                   "並べ替えた明細を ID で追い、同じ比較結果を .NET アプリの画面と帳票で使う方法を試せます。")
+        intro = tr("Use the same C# comparison rules across screens and reports.",
+                   "C# で一度定義した比較ルールを、画面でも帳票でもそのまま使えます。")
         example = sample[self.lang]
         code = "".join(
             f'<pre id="{kind}"{hidden}><code>{_highlight(sample[kind], "csharp", "")}</code></pre>'
@@ -142,10 +142,13 @@ class Page:
 <a href="{self.local}docs/{route}/">{tr("Guide", "解説")}<span class="sr-only"> {title}</span></a></div>"""
                         for case, value, route, symbol, title, text in uses)
         body = f"""<main id="main">
-<section class="hero"><div class="wrap">
+<section class="wrap hero">
+<h1 lang="en">Define once. <span>View anywhere.</span></h1>
+<p>{intro}</p>
+</section>
+<section class="problem"><div class="wrap">
 <div class="pitch">
-<div class="eyebrow">StructuralView for .NET</div>
-<h1>{tr("One order.", "同じ明細なのに、")}<br><span>{tr("Two prices?", "単価が違う？")}</span></h1>
+<h2>{tr("One order. Two prices?", "同じ明細なのに、単価が違う？")}</h2>
 <p>{tr("After you reorder the lines, the screen shows a unit price of 50 for line 7. The report says 20. Which line is it reading?",
        "並べ替えたあと、明細 7 の単価は画面で 50 円、帳票で 20 円。どこで食い違ったのでしょうか。")}</p>
 <div class="actions">
@@ -155,9 +158,9 @@ class Page:
 {first_look(outputs, tr)}
 </div></section>
 <section class="wrap showcase" id="example">
-<h2 lang="en">Define once. <span>View anywhere.</span></h2>
-<p class="reason">{tr("One lookup takes a line of C#. What happens when a screen, a report and an audit log each implement their own matching rules?",
-                      "一度だけ ID で探すなら C# の 1 行で済みます。画面、帳票、監査ログで別々に照合規則を書いたら、どこまで同じ意味を保てるでしょうか。")}</p>
+<h2>{tr("Match the same line across views", "同じ明細を見分ける基準をそろえる")}</h2>
+<p class="reason">{tr("The screen followed ID 7. The report read the first line, now ID 8. Looking up an ID takes one line of C#. Keeping that rule consistent across screens, reports and audit logs takes more work.",
+                      "画面は ID 7 を追い、帳票は先頭に移った明細 8 を読んでいました。ID で探すだけなら C# の 1 行で済みます。手間がかかるのは、画面や帳票、監査ログのすべてで同じルールを保つことです。")}</p>
 <p class="reason">{tr("StructuralView lets you define a tree of fields and matching rules in C#. Compare two immutable snapshots once, then switch views without changing which line you follow.",
                       "StructuralView では項目のツリーと照合規則を C# で定義し、不変のスナップショットを二つ比較します。表示を変えても、同じ明細を追えます。")}
 <a href="{self.local}docs/concepts/">{tr("Explore the schema", "スキーマを図で試す")} {icon("arrow")}</a></p>

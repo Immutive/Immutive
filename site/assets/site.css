@@ -91,24 +91,28 @@ dialog input:focus-visible { outline-offset: 0; border-radius: 6px }
 .matches span { display: block; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 
 /* Overview */
-.hero { position: relative; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse at 76% 42%, #eef5ff, transparent 58%), linear-gradient(112deg,#fff 28%,#f9fbff) }
-.hero::before {
+.hero { text-align: center; padding-block: clamp(40px, 4.3vw, 64px) }
+.hero h1 { font-size: clamp(40px, 5.65vw, 76px); line-height: 1.1; letter-spacing: -.055em; font-weight: 720 }
+.hero h1 span { display: inline-block }
+.hero p { margin-top: 18px; font-size: clamp(17px, 1.5vw, 20px); text-wrap: balance; line-break: strict }
+.problem { position: relative; border-block: 1px solid var(--line); background: radial-gradient(ellipse at 76% 42%, #eef5ff, transparent 58%), linear-gradient(112deg,#fff 28%,#f9fbff) }
+.problem::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(#9fbcec 1px, transparent 1.2px) 0 0/21px 21px;
   mask-image: radial-gradient(ellipse 48% 84% at 78% 48%,#0008, transparent);
 }
-.hero .wrap { position: relative; display: grid; grid-template-columns: 1.08fr 1fr; align-items: center; gap: 12px; padding-block: clamp(42px, 4.45vw, 68px) }
+.problem .wrap { position: relative; display: grid; grid-template-columns: 1.08fr 1fr; align-items: center; gap: 28px; padding-block: clamp(28px, 3vw, 46px) }
 .pitch small { display: block; margin-top: 10px; font-size: 13px; color: var(--muted) }
-.pitch h1 { margin: 22px 0 21px; font-size: clamp(43px, 5.48vw, 76px); line-height: 1.065; letter-spacing: -.057em; font-weight: 720 }
+.pitch h2 { font-size: clamp(31px, 3.4vw, 48px); margin-bottom: 16px }
 .pitch p { font-size: clamp(17px, 1.45vw, 20px); line-height: 1.6; color: #455970; max-width: 522px; text-wrap: balance; letter-spacing: -.012em }
-:lang(ja) .pitch p { line-height: 1.8; font-size: clamp(16px, 1.35vw, 18px); line-break: strict }
+:lang(ja) .pitch p { line-height: 1.8; font-size: clamp(16px, 1.35vw, 18px); line-break: strict; word-break: auto-phrase }
 .actions { gap: 14px; flex-wrap: wrap; margin-top: 30px }
 .btn { background: white; justify-content: center; width: fit-content; border-radius: 9px; font-size: 15px; font-weight: 595; gap: 10px; height: 50px; padding-inline: 21px; border: 1px solid #cbd6df; color: var(--ink); box-shadow: 0 2px 3px #102e4807; transition: box-shadow .15s }
 .btn:hover { box-shadow: 0 3px 12px #151a2516; border-color: #86a9ee }
 .btn.primary { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 3px 6px #004ecd20 }
 .btn.primary:hover { background: #004ecb }
-.pitch:lang(ja) h1 { font-size: clamp(36px,4.15vw,58px); line-height: 1.32; letter-spacing: -.045em }
-.showcase h2 span { color: var(--link) }
+.pitch:lang(ja) h2 { font-size: clamp(28px, 2.9vw, 40px); line-break: strict }
+.hero:lang(ja) p, .pitch:lang(ja) h2 { word-break: keep-all; overflow-wrap: anywhere }
 .reason { max-width: 860px; margin-block: 14px; text-wrap: pretty }
 .reason a { display: inline-flex; align-items: center; gap: 5px; font-weight: 570 }
 .showcase .section-title { margin: 32px 0 15px }
@@ -305,7 +309,7 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .github { padding-left: 12px }
   .demo { grid-template-columns: minmax(0,1fr) }
   .preview { min-height: 275px }
-  .hero .wrap { grid-template-columns: 1fr 1fr }
+  .problem .wrap { grid-template-columns: 1fr 1fr }
   .actions { gap: 9px }
   .actions .btn { font-size: 14px; padding-inline: 14px }
   .studio { grid-template-columns: repeat(2, minmax(0,1fr)) }
@@ -333,10 +337,10 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .side { display: none; position: relative; top: auto; border: 0; border-bottom: 1px solid var(--line); padding-top: 12px; max-height: 58vh; height: auto }
   article { padding-top: 19px }
   .outputs { margin-top: 20px }
-  .hero .wrap { grid-template-columns: 1fr; gap: 30px; padding-block: 48px 16px }
-  .hero::before { mask-image: radial-gradient(ellipse 65% 46% at 53% 78%,#0008,transparent) }
+  .problem .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px }
+  .problem::before { mask-image: radial-gradient(ellipse 65% 46% at 53% 78%,#0008,transparent) }
   .pitch { max-width: 550px; margin: auto; text-align: center }
-  .pitch h1 { font-size: clamp(38px, 10vw, 62px); margin-block: 18px }
+  .hero h1 { font-size: clamp(40px, 6.5vw, 52px) }
   .pitch p { font-size: 17px; margin: auto }
   .actions { justify-content: center; margin-top: 23px }
   .paths { grid-template-columns: 1fr; gap: 24px }
@@ -353,9 +357,11 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
   .brand img { width: 27px; height: 27px }
   .bar .lang { font-size: 13px }
   .bar .lang .icon,.bar .github { display: none }
-  .hero .wrap { padding-block: 22px 26px; gap: 22px }
-  .pitch:lang(ja) h1 { font-size: 9vw; margin-block: 10px }
-  .pitch h1 { font-size: 11.1vw }
+  .hero { padding-block: 30px }
+  .hero h1 { font-size: min(11.5vw, 48px) }
+  .hero p { font-size: 16px; margin-top: 14px }
+  .problem .wrap { padding-block: 24px; gap: 18px }
+  .pitch h2, .pitch:lang(ja) h2 { font-size: clamp(22px, 6.5vw, 29px); margin-bottom: 10px }
   .pitch p, :lang(ja) .pitch p { font-size: 15px }
   .actions .btn { padding-inline: 11px; height: 44px; font-size: 13px; gap: 7px }
   .actions .icon { width: 17px }

@@ -59,8 +59,6 @@ def fits(page):
 def check_guides(page, base):
     page.goto(base)
     fits(page)
-    expect(page.locator("h1")).to_have_text("One order.Two prices?")
-    expect(page.locator("#example h2")).to_have_text("Define once. View anywhere.")
     expect(page.locator("#table [data-kind=Modified]")).to_have_count(2)
     expect(page.locator("#typed")).to_contain_text("ByKey(7)")
     page.locator('[aria-controls="plain"]').click()
@@ -106,9 +104,23 @@ def check_first_visit(page, base):
     for prefix in ("", "ja/"):
         home = base + prefix
         page.goto(home)
-        for width in (1280, 821, 320):
+        expect(at("h1")).to_have_text("Define once. View anywhere.")
+        expect(at("h1")).to_have_attribute("lang", "en")
+        for concept in (("C#", "比較", "画面", "帳票") if prefix else ("C#", "comparison", "screens", "reports")):
+            expect(at(".hero > p")).to_contain_text(concept)
+        question = "同じ明細なのに、単価が違う？" if prefix else "One order. Two prices?"
+        expect(at(".hero + .problem h2")).to_have_text(question)
+        for width in (1280, 821, 375, 320):
             page.set_viewport_size({"width": width, "height": 860})
             fits(page)
+            # The promise should precede the question and diagram even when the grid stacks.
+            # 縦並びでも製品の価値を示してから、問いと図に進む。
+            title, value, problem, diagram = [
+                at(selector).bounding_box() for selector in ("h1", ".hero > p", ".problem h2", ".first-look")
+            ]
+            assert title["y"] + title["height"] <= value["y"], (prefix, width)
+            assert value["y"] + value["height"] <= min(problem["y"], diagram["y"]), (prefix, width)
+            expect(at(".problem h2")).to_be_in_viewport(ratio=1)
             expect(at(".first-look")).to_be_visible()
             assert at(".bar,.first-look,.tracking").evaluate_all(
                 "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
