@@ -1,26 +1,26 @@
-# 並べ替えても同じ明細を追う
+# Follow the same order line after reordering
 
-[English](keys.en.md) ・ [ガイド一覧](README.md)
+[日本語](keys.ja.md) · [All guides](README.md)
 
-注文の明細が 7、8 の順から 8、7 の順に変わりました。位置で照合する一覧では `ByIndex(0)` で先頭の明細を、キーで照合する一覧では `ByKey(7)` で移動した明細 7 を選べます。キー付きの一覧に `ByIndex(0)` は指定できません。
+An order's lines change from 7, 8 to 8, 7. For a positional list, use `ByIndex(0)` to inspect the first line. For a keyed list, use `ByKey(7)` to follow line 7 wherever it moves. A keyed list rejects `ByIndex(0)`.
 
-[注文、辞書、矩形配列の実行例](../tests/StructuralView.ViewKeys/Program.cs)には、モデルと入力、選択、保存、復元、結果の検査をまとめています。リポジトリのルートで次を実行してください。
+The [order, dictionary and rectangular array examples](../tests/StructuralView.ViewKeys/Program.cs) include the models, inputs, selections, save and restore operations, and assertions. Run them from the repository root.
 
 ```sh
 dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
 ```
 
-[商品コードで辞書と集合を照合する](#商品コードで価格表と出荷対象を調べる)　｜　[保存した選択を復元する](#保存した選択を復元する)　｜　[復元エラーをまとめる](#設定画面で無効な指定をまとめて知らせる)　｜　[結果と元の指定を対応付ける](#取得件数が変わる指定を画面の行に戻す)　｜　[配列の座標で選ぶ](#矩形配列のセルを座標で選ぶ)
+[Dictionaries and sets](#look-up-prices-and-shipping-eligibility-by-product-code) · [Restore selections](#restore-a-saved-selection) · [Report errors](#report-invalid-requests-together) · [Trace results to requests](#map-results-back-to-screen-rows) · [Array coordinates](#select-a-rectangular-array-cell-by-coordinate)
 
-## 一覧の照合方法を決める
+## Choose how to match elements
 
-- モデルを編集でき、いつも ID を使うなら、明細の ID に [`StructureSchemaKey` 属性](../tests/OrderExample/Order.cs) を付けます。
-- すでに位置で照合するスキーマがあり、一部の用途で ID を使いたいなら、`WithKey` で新しいスキーマを作ります。
-- 一覧自体を新しく定義するときは [`Repeat` にキー取得関数を渡します](views.md#属性が一つもないモデルを使う)。
+- If you control the model and always use the ID, put the [`StructureSchemaKey` attribute](../tests/OrderExample/Order.cs) on the line ID.
+- If an existing schema matches by position and only some views need the ID, derive a new schema with `WithKey`.
+- If you are defining the list yourself, [pass a key selector to `Repeat`](views.md#use-a-model-without-attributes).
 
-## 生成した注文スキーマで ID を指定する
+## Set a key on a generated order schema
 
-[この例の注文](../tests/StructuralView.ViewKeys/Program.cs) は、最上位に送料と明細一覧があり、各明細に ID と単価があります。生成時にはキーを指定していません。
+The [sample order](../tests/StructuralView.ViewKeys/Program.cs) has shipping and a list of lines at the root. Each line has an ID and a price. The generated schema starts without a key.
 
 ```csharp
 var fields = Order.StructureFields;
@@ -34,23 +34,23 @@ Assert(chosen.Compare(before, after).Changes.Single().After!.Value is 50, "price
 var saved = chosen.SaveSelection();
 ```
 
-`fields.Lines.Source` は元の定義で明細一覧を指します。`byId.GetRepeat(...)` からは新しい照合方法で同じ一覧を指定できます。送料もそのまま選べます。ここで使う `Assert` は[実行例](../tests/StructuralView.ViewKeys/Program.cs)の検査用関数です。
+`fields.Lines.Source` identifies the list in the original definition. `byId.GetRepeat(...)` provides a handle for the same list with the new matching rule. You can still select shipping with its original handle. The [example program](../tests/StructuralView.ViewKeys/Program.cs) defines the `Assert` helper.
 
-| 操作 | 結果 |
+| Operation | Result |
 |---|---|
-| 元のスキーマで先頭の明細を取得 | 並べ替え後は明細 8 |
-| `byId.Compare(before, after)` | 明細の並べ替えと明細 7 の単価変更 |
-| `chosen.Compare(before, after)` | 単価 100 から 50 への変更 1 件。送料は同額 |
+| Read the first line with the original schema | Line 8 after reordering |
+| `byId.Compare(before, after)` | A reorder and a price change on line 7 |
+| `chosen.Compare(before, after)` | One price change from 100 to 50. Shipping stays the same. |
 
-`WithKey` は、最上位で位置照合を使うオブジェクトの一覧に適用します。キーを指定してから、別のスキーマを組み合わせる `Extend` や `MapSource`、項目を絞る `Select` を使ってください。すでにキーがある一覧や入れ子の一覧を直接指定すると例外になります。自己参照の一覧は、定義時にキーを指定してください。自己参照に対する `WithKey` はサポートしていません。
+Use `WithKey` on a positional list of objects directly under the root. Set the key before composing schemas with `Extend` or `MapSource` and before calling `Select`. Passing an already keyed list or a nested list directly throws an exception. For self-referential lists, declare the key when defining the list. `WithKey` does not support self-references.
 
-要素の直下の項目をキーにすると、照合に使った値をその項目の取得にも使えます。計算したキーには、項目の代わりに `line => ...` のような関数を渡します。関数の中で参照した値は、個々の項目の読み取りと独立に取得されます。キーには同じ一覧内で重複しない、null 以外の値を使います。例えば大文字小文字を区別しない比較器では、同じ一覧に `A` と `a` があれば重複です。
+If a scalar field directly on the element supplies the key, the library can reuse the value it read for matching when you request that field. For a computed key, pass a function such as `line => ...` in place of the field. Reads inside that function are independent of reads for individual fields. Use non-null keys that are unique within the list under the chosen comparer. For example, `A` and `a` in the same list would be duplicates under a case-insensitive comparer.
 
-[割引と手数料のある注文の例](../tests/StructuralView.ViewKeys/OrderFlow.cs) では、明細 7 を ID で追い、その中の手数料を位置で選びます。計算した税額も含めて選択を保存し、生成と Reflection で同じ設定を使えます。
+The [order with discounts and fees](../tests/StructuralView.ViewKeys/OrderFlow.cs) follows line 7 by ID and selects a fee inside that line by position. Save the selection including calculated tax and reuse it across generated and reflection-based schemas.
 
-## 表記の違うコードを照合する
+## Match codes with different spellings
 
-[属性のない型](views.md#属性が一つもないモデルを使う)でも同じ方法を使えます。[`CheckPolicyChange` を含む例](../tests/StructuralView.ViewKeys/Program.cs) の `Invoice` には明細一覧 `Lines` があり、`CodeLine` のコード `Code` が照合キーです。
+The same technique works for [models without attributes](views.md#use-a-model-without-attributes). In the [example with `CheckPolicyChange`](../tests/StructuralView.ViewKeys/Program.cs), `Invoice` contains a list called `Lines`. The `Code` field of each `CodeLine` supplies the key.
 
 ```csharp
 var source = StructureSchema.From<Invoice>("invoice");
@@ -60,85 +60,85 @@ var exact = source.WithKey(originalRows, code, StringComparer.Ordinal, "exact");
 var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase, "ignore-case");
 ```
 
-コード `a` の明細だけがあるとき、`ByKey("A")` で探すと `exact` は欠損、`ignore` は取得成功になります。照合規則を表す `policyId` を変えることで、その違いを保存した設定から検出できます。単価などの値の比較規則と、表示言語や書式はそれぞれ別に指定できます。
+Suppose the only line has code `a`. With `ByKey("A")`, `exact` returns `Missing` and `ignore` finds the line. Giving the two matching rules distinct `policyId` values makes the difference detectable on restore. Configure equality for values such as prices, display language and formats separately.
 
-## 商品コードで価格表と出荷対象を調べる
+## Look up prices and shipping eligibility by product code
 
-[在庫の実行例](../examples/OrderReview/Stock.cs)では、商品 A の定価と販売価格、出荷対象の商品コードを選びます。商品コードが `A` から `a` に変わりました。辞書も集合も `StringComparer.OrdinalIgnoreCase` を使い、同じ商品として照合します。
+The [stock example](../examples/OrderReview/Stock.cs) selects product A's list price and sale price, plus the set of product codes eligible for shipping. The code changed from `A` to `a`. Both dictionaries and the set use `StringComparer.OrdinalIgnoreCase`, so the two codes match the same product.
 
-`var fields = Stock.StructureFields;` として、次の 3 項目を `Stock.StructureSchema.Select(...)` に渡します。
+Set `var fields = Stock.StructureFields;` and pass the three selections below to `Stock.StructureSchema.Select(...)`.
 
-| 調べる項目 | 生成された項目からの選択 | 変更前 | 変更後 | 結果 |
+| Field | Generated selection | Before | After | Result |
 |---|---|---|---|---|
-| 定価表 `Dictionary<string, decimal>` | `fields.Prices.ByKey("A")` | 100 | 100 | 変更なし |
-| 商品台帳 `Dictionary<string, Product>` の販売価格 | `fields.Products.ByKey("A").Price` | 90 | 80 | 変更 1 件 |
-| 出荷対象 `HashSet<string>` | `fields.Codes.All()` | A | a | 表記の変更 1 件 |
+| List prices, `Dictionary<string, decimal>` | `fields.Prices.ByKey("A")` | 100 | 100 | Unchanged |
+| Sale price in the `Dictionary<string, Product>` catalog | `fields.Products.ByKey("A").Price` | 90 | 80 | One change |
+| Eligible codes, `HashSet<string>` | `fields.Codes.All()` | A | a | One spelling change |
 
-辞書ではキーで商品を対応付けてから、選んだ値を比較します。在庫数も 10 から 9 に変わりましたが、選んでいないので取得しません。集合では商品コード自身が値なので、照合後に表記の違いも検出します。変更前の経路には `A`、変更後には `a` が残ります。
+For dictionaries, StructuralView matches products by key and then compares the selected values. The stock count also changed from 10 to 9. Its getter is skipped because the selection omits it. In the set, the code itself is the value. After matching the elements, the comparison detects the spelling change. The paths preserve `A` before and `a` after.
 
-### 選択方法と対応範囲
+### Select elements and check supported types
 
-- 商品の販売価格をすべて選ぶには `fields.Products.All().Price`、出荷対象のうち商品 A だけを選ぶには `fields.Codes.ByKey("A")` を使います。値や表示文字列で絞るには `Where` や `WhereDisplayValue` を使います。辞書と集合には位置で指定する `ByIndex` はありません。
-- 生成器は `IReadOnlyDictionary<TKey, TValue>`、`IReadOnlySet<T>` と、それらを実装する `Dictionary<TKey, TValue>` や `HashSet<T>` などに対応します。辞書のキーは null 非許容の単一値、値は単一値または null 非許容のオブジェクトです。集合の要素には単一値を使います。オブジェクトの集合、リストやタプルを直接値に持つ辞書、再帰する辞書などは `SVGEN002` で知らせます。
-- 実行時には入力からキーの比較器を取得します。比較器を特定できない独自実装や、対応しない並べ替え規則を使うと `NotSupportedException` になります。たとえば `SortedDictionary<string, decimal>` では `StringComparer.Ordinal` または `StringComparer.OrdinalIgnoreCase` を指定します。
-- 手書きでは、定価表に `DictionaryValues`、商品の定義を渡す台帳に `Dictionary`、出荷対象に `SetValues` を使います。Reflection を使う場合は `StructureSchema.From<Stock>("stock")` から `GetRepeat<Product>("Products")` などで取得できます。
-- `All()` と、文字列・`Guid`・8〜64 ビットの整数のキーを指定した `ByKey` は保存・復元できます。列挙型や null のキー、条件関数を含む選択の保存は `NotSupportedException` になります。辞書や集合の比較器は入力から取得するので、選択の JSON には含まれません。
+- Use `fields.Products.All().Price` for all sale prices and `fields.Codes.ByKey("A")` for product A alone in the eligible set. Filter values or formatted text with `Where` or `WhereDisplayValue`. Dictionaries and sets have no positional `ByIndex` selector.
+- The generator supports `IReadOnlyDictionary<TKey, TValue>` and `IReadOnlySet<T>`, including implementations such as `Dictionary<TKey, TValue>` and `HashSet<T>`. Dictionary keys must be non-nullable scalars. Values can be scalars or non-nullable objects. Set elements must be scalars. Diagnostic `SVGEN002` covers unsupported shapes including sets of objects, dictionaries with list or tuple values, and recursive dictionaries.
+- At runtime the input supplies the key comparer. A custom implementation whose comparer cannot be determined, or an unsupported sort order, causes `NotSupportedException`. For example, use `StringComparer.Ordinal` or `StringComparer.OrdinalIgnoreCase` with `SortedDictionary<string, decimal>`.
+- In a handwritten schema, use `DictionaryValues` for list prices, `Dictionary` with a product schema for the catalog and `SetValues` for the eligible codes. With reflection, start from `StructureSchema.From<Stock>("stock")` and use handles such as `GetRepeat<Product>("Products")`.
+- You can save and restore `All()` and `ByKey` with string, `Guid` or signed or unsigned 8-, 16-, 32- or 64-bit integer keys. Saving an enum key, a null key or a selection containing a predicate throws `NotSupportedException`. The input supplies dictionary and set comparers, so the selection JSON omits them.
 
-### キーの有無と照合規則
+### Check key presence and matching rules
 
-[比較テスト](../tests/StructuralView.ViewKeys/CollectionKeys.cs)では、値に null を許す価格表も使い、生成・手書き・Reflection の結果を照合しています。
+The [collection tests](../tests/StructuralView.ViewKeys/CollectionKeys.cs) include a price list that permits null prices. They check that generated, handwritten and reflection-based definitions give the same results.
 
-| 操作 | 取得・比較の結果 |
+| Operation | Read or comparison result |
 |---|---|
-| `Dictionary` の商品の追加順だけを逆にする | 変更なし |
-| `OrderedDictionary` の商品 a、b を b、a に並べ替える | 全体、キーだけ、値だけのいずれも `Reordered` 1 件。商品 a だけを選ぶと変更なし |
-| 価格表にコードがあり、単価が未確定 | `Present` で値は `null` |
-| 価格表に指定したコードがない | `Missing` |
-| 大文字小文字を区別する `Ordinal` で `A` から `a` に変わる | 辞書でも集合でも、全体を比較すると削除 1 件と追加 1 件 |
-| 同じ内容で、左右の照合規則を `Ordinal` と `OrdinalIgnoreCase` にする | それぞれのコレクション全体が変更扱い |
+| Reverse insertion order in a `Dictionary` | Unchanged |
+| Reorder a, b to b, a in an `OrderedDictionary` | One `Reordered` change for the whole dictionary, keys alone or values alone. No change if only a is selected. |
+| A product code exists but the price is undecided | `Present` with value `null` |
+| The price list lacks the requested code | `Missing` |
+| Change `A` to `a` under case-sensitive `Ordinal` matching | One removal and one addition when comparing the whole dictionary or set |
+| Keep the contents but use `Ordinal` on one side and `OrdinalIgnoreCase` on the other | Each affected collection changes as a whole |
 
-独自の比較器で同じ照合規則を使う場合は、左右で同じインスタンスを共有してください。キーの照合には辞書の全項目を列挙しますが、商品 A の販売価格だけを選ぶと、ほかの商品の販売価格は取得しません。通常の辞書と集合の列挙順は、表示順の指定には使えません。表示順が必要なときはアプリ側で指定してください。
+To use the same custom comparer on both sides, share one instance. Key matching enumerates all dictionary entries. Selecting only product A's sale price skips the sale price getters of other products. For ordinary dictionaries and sets, specify the display order in your application if it matters. Enumeration order does not guarantee display order.
 
-[順序付き辞書の例](../tests/ChangeReuse/CollectionSemantics.cs)では、宣言型が `IReadOnlyDictionary<TKey, TValue>` でも、実際の入力が `OrderedDictionary<TKey, TValue>` なら、両側の比較対象に残ったキーの相対順を調べます。x、a、b から a、y、b に変わった場合は x の削除と y の追加だけです。b、y、a に変わった場合は、a と b の並べ替えも検出します。通常の辞書から順序付き辞書への切り替えは、[グループの種類の変更](../tests/ChangeReuse/TreeNavigation.cs)として報告します。
+The [ordered dictionary example](../tests/ChangeReuse/CollectionSemantics.cs) uses `IReadOnlyDictionary<TKey, TValue>` as the declared type. When the actual input is an `OrderedDictionary<TKey, TValue>`, the comparison checks the relative order of keys retained on both sides. Changing x, a, b to a, y, b removes x and adds y. Changing to b, y, a also reorders a and b. Switching between ordinary and ordered dictionaries changes the [kind of group](../tests/ChangeReuse/TreeNavigation.cs).
 
-## 保存した選択を復元する
+## Restore a saved selection
 
-計算項目を含む場合は、[再起動後に画面を開く手順と移行時の確認事項](restart.md)も参照してください。項目の選択を復元できても、値の型や計算規則が変わっていることがあります。
+If the selection includes calculated fields, read the [restart and migration guide](restart.md). A selection can still resolve after the value type or calculation has changed.
 
-`SaveSelection()` で取得した JSON を保存し、選択前のスキーマの `RestoreSelection(json)` に渡します。注文の例では `byId.RestoreSelection(saved)` で復元します。位置照合の `generated` では 2 番目の指定を復元できません。スキーマ ID と項目の対応に加え、次の確認も入力を読む前に行われます。
+Save the JSON returned by `SaveSelection()`. Pass it to `RestoreSelection(json)` on the schema before selection. In the order example, call `byId.RestoreSelection(saved)`. The positional schema `generated` cannot restore the second request. Before reading any input, the library checks the schema ID, fields and following conditions.
 
-| 設定 | 復元時の扱い |
+| Saved and current settings | Outcome |
 |---|---|
-| 同じ照合方法で、規則 ID も同じ | 項目があれば復元可能。`ByKey` では保存したキーを使えるかも検査 |
-| 位置照合からキー照合へ変更、またはその逆 | `All()` を含めて拒否 |
-| 規則 ID を追加、削除、変更 | 拒否。新しい規則で項目を選び直す |
-| 保存時と復元時の両方で規則 ID が未指定 | 同じ照合方法なら復元可能。関数の意味は未確認 |
-| 選んだ項目に至る経路以外の規則だけを変更 | 復元可能 |
+| Same matching method and policy ID | Restores if the field exists. `ByKey` also checks that the saved key is usable. |
+| Switch between positional and keyed matching | Rejected, even for `All()` |
+| Add, remove or change a policy ID | Rejected. Select the field again under the new rule. |
+| Both policy IDs unspecified | Restores if the matching method agrees. Function semantics remain unverified. |
+| Only rules outside the selected path change | Restores |
 
-`All()` は実行時には「今のスキーマの全要素」を指します。保存した場合は、前回と同じ規則で照合できるように、形式 2 で入れ子の各一覧の照合方法と規則 ID を記録します。`All()` 自体にはキーの値も型も含まれません。キーの型の変更は定義全体の比較で検出してください。
+At runtime `All()` selects all elements in the current repeat. Format 2 stores the matching method and policy ID of each repeat along the path. `All()` itself carries neither a key value nor a key type. Compare the complete definitions to detect a change of key type.
 
-形式 1 の選択は単一値と `ByIndex` を現在の定義と照合して復元できます。`ByKey` は元の規則 ID を、`All` は位置かキーかを確認できないため、これらを含む選択は全体を拒否します。アプリで [`StructureSelectionRestoreException`](#設定画面で無効な指定をまとめて知らせる) を受け取り、現在の定義での再選択を案内してください。
+For format 1, scalar and `ByIndex` selections can be restored if they match the current definition. `ByKey` lacks the original policy ID and `All` lacks the original matching method. A saved selection containing either fails as a whole. Catch [`StructureSelectionRestoreException`](#report-invalid-requests-together) and let the user choose again against the current definition.
 
-定義全体を検査する場合は、`ExportStructure(typeId)` で保存した定義同士を `Compare` し、違いの `Before.KeyPolicyId` と `After.KeyPolicyId` を確認します。各変更は `SchemaId` と `FieldId` で項目を識別します。親項目は `ParentSchemaId` と `ParentId` でたどれます。型を識別する `typeId` には版をまたいで同じ型に同じ名前を返す関数を使います。形式 1 の定義は読み込めますが、規則 ID は未指定として扱われます。
+To check the complete schema, call `Compare` on definition snapshots exported with `ExportStructure(typeId)`. Inspect `Before.KeyPolicyId` and `After.KeyPolicyId`. Each change identifies a field with `SchemaId` and `FieldId`. Use `ParentSchemaId` and `ParentId` to trace its parent. Supply a `typeId` function that assigns the same type the same name across versions. Format 1 definitions are readable. Their policy IDs count as unspecified.
 
-> キーの作り方や等価性の意味が変わったら、アプリ側で `policyId` も更新します。ライブラリは関数同士の等価性を判定しません。`StructureSchemaKey` 属性だけを使う場合、規則 ID は未指定です。
+> Update `policyId` whenever you change how the key is computed or which keys are equal. The library cannot tell whether two functions are equivalent. Using only the `StructureSchemaKey` attribute leaves the policy ID unspecified.
 
-## 数量の型が変わった場合と、明細が見つからない場合
+## Distinguish a changed type from a missing order line
 
-注文画面の設定を読み直すときは、保存した定義、選択、今回の注文を順に確認します。[実行例](../tests/SelectionContracts/Program.cs) の `CheckSavedFields` と `CheckRequestedRows` で次の違いを確認できます。
+When reopening an order screen, check the saved definition first, then the selection, then the current order. See `CheckSavedFields` and `CheckRequestedRows` in the [executable examples](../tests/SelectionContracts/Program.cs).
 
-| 変更 | 入力を読む前に分かること |
+| Change | What you can determine before reading input |
 |---|---|
-| プロパティを改名し、項目 ID、親、型を維持した | 定義の差分はなく、選択を復元できる |
-| 数量を `int` から `decimal` に変えた | 数量の選択を復元できても、定義の比較で型の変更が分かる |
-| 数量の型を変え、金額を削除した | 定義の比較で変更と削除の両方が分かる。金額を含む選択の復元は失敗する |
-| 送料を配送グループから注文の直下へ移した | `MemberId` が `fee` のままでも、自動 ID が変わって復元できない。[固定 ID で移動する方法](stable-ids.md)もある |
+| Rename a property and retain the field ID, parent and type | The definitions agree and the selection restores. |
+| Change quantity from `int` to `decimal` | Comparing definitions reveals the type change even if the quantity selection restores. |
+| Change the quantity type and remove the amount | Comparing definitions shows both a modification and a removal. A selection including the amount fails to restore. |
+| Move the shipping fee out of the delivery group to the order root | Even with `MemberId` still set to `fee`, the automatic ID changes and the old selection fails. See [moving a field with a stable ID](stable-ids.md). |
 
-注文に明細があるかは入力を読んでから分かります。明細 10、7、9 の順に `ByKey` で単価を一つずつ選び、明細 7 だけが見つかると、`Values` は順に `Missing`、単価、`Missing` を返します。欠けた 2 件の `Path` はどちらも明細一覧までです。画面に「明細 10 がありません」と出すには、要求したキーを選択順で保持し、各結果の `SelectionIndex` で元の指定を引きます。[`All()` や条件による絞り込み](#取得件数が変わる指定を画面の行に戻す)は 1 回の指定から複数件を返すことがあるため、値の通し番号では元の指定を特定できません。
+Only the input tells you which lines exist. Select prices for lines 10, 7 and 9 with three `ByKey` requests. If only line 7 exists, `Values` returns `Missing`, the price and `Missing` in that order. Both missing paths stop at the list of lines. To report “Line 10 is missing”, retain the requested keys in selection order and look up the original request by each result's `SelectionIndex`. [`All()` and filters](#map-results-back-to-screen-rows) can return several values per request, so a value's position in the result sequence is insufficient.
 
-## 設定画面で無効な指定をまとめて知らせる
+## Report invalid requests together
 
-画面の順でまとめて `Select` に渡し、`SaveSelection()` の結果を一つ保存します。定義全体は `ExportStructure(typeId).ToJson()` で保存します。次に開くときは、定義の変更を点検し、選択前のスキーマで `RestoreSelection` を呼びます。[注文の例](../tests/StructuralView.ViewKeys/Program.cs)では `current` に位置照合の `generated`、`json` にキー照合で保存した `saved` を渡すと、2 番目の指定だけが不正になります。
+Pass requests to one `Select` call in screen order and save a single `SaveSelection()` result. Save the whole definition with `ExportStructure(typeId).ToJson()`. When reopening, inspect the definition changes and call `RestoreSelection` on the schema before selection. In the [order example](../tests/StructuralView.ViewKeys/Program.cs), set `current` to the positional schema `generated` and `json` to the keyed selection `saved`. Only the second request fails.
 
 ```csharp
 var problems = new List<string>();
@@ -156,38 +156,38 @@ catch (StructureSelectionRestoreException error)
 }
 ```
 
-`StructureSelectionRestoreException` は `ArgumentException` を継承します。一つでも不備があると復元全体が失敗します。読み込めた各指定について、最初の不備を保存順に `Errors` で受け取れます。`SelectionIndex` は 0 始まりです。JSON として読み込めない場合や設定全体の形式・版・スキーマが合わない場合は `null` です。`SchemaId` と `FieldId` は保存時の対象項目を特定できた場合に入ります。`Message` は説明用です。アプリで分岐するときは、番号や ID、定義の差分を使ってください。
+`StructureSelectionRestoreException` derives from `ArgumentException`. Any error prevents the entire selection from being restored. For each invalid request it could read, `Errors` lists the first error in saved order. `SelectionIndex` is zero-based. The code adds one for a user-facing position. The index is null for invalid JSON or a mismatch in the document's format, version or schema. `設定全体` denotes the entire setting. When available, `SchemaId` and `FieldId` identify the saved field. Use the index, IDs and definition changes to decide what to do. The text of `Message` is for explanation only.
 
-[5 件の指定を点検するテスト](../tests/SelectionContracts/Program.cs) の `CheckSelectionFeedback` では、廃止した単価の ID、正しい単価、同じ指定の重複、数量の古い親 ID、整数の範囲外のキーを一括で復元します。1・3・4・5 番目が不備として返ります。入力の辞書が持つ比較器など、実際に読み取って初めて分かる重複は復元時には検出できません。
+In the [five-request test](../tests/SelectionContracts/Program.cs), `CheckSelectionFeedback` attempts to restore a retired price ID, a valid price, a duplicate of that request, a quantity with an obsolete parent ID and an out-of-range integer key. The reported positions are 1, 3, 4 and 5. Duplicates that depend on an input dictionary's comparer can only be detected when reading the input.
 
-[注文画面の例](../tests/SelectionContracts/SelectionScreen.cs) では、画面の各指定に、点検したい項目の `SchemaId` と `Id` も残しています。明細の照合方法を点検するときは親の一覧の ID を使います。復元できなかった指定と定義の差分を照合すると、注文を読み取らずに次の 3 件を案内できます。
+The [order screen example](../tests/SelectionContracts/SelectionScreen.cs) also retains each field's `SchemaId` and `Id` for auditing. To check line matching, it records the parent list's ID. Joining the failed requests with the definition changes lets the app report three issues before reading the order.
 
-| 画面上の位置 | 指定 | 確認できた変更 |
+| Screen position | Request | Confirmed change |
 |---|---|---|
-| 1 | 明細 7 の単価 | 明細の照合規則 ID が変わった |
-| 3 | 送料 | 以前の親の下に送料がない |
-| 4 | 金額 | 以前の項目 ID がない |
+| 1 | Unit price of line 7 | The matching policy ID for lines changed. |
+| 3 | Shipping fee | The fee is absent from the previous parent. |
+| 4 | Amount | The previous field ID is missing. |
 
-2 番目の明細数には不備がありません。定義の差分だけでは、同じ意味の項目が別の場所に移ったのか、削除されたのかを区別できません。差分から原因が分からない場合は、保存した指定の確認を促します。
+The second request, line count, is valid. A definition diff alone may leave it unclear whether a field moved or disappeared. If the cause is uncertain, ask the user to review the saved request.
 
-[同じ ID の役割が変わる例](../tests/SelectionContracts/SelectionScreen.cs)では、送料を注文に 1 回だけ追加する方法と、すべての注文に一括追加する方法を入れ替えます。宣言の ID `quote/Cost` が同じでも、定義の比較では同じ組に対して削除と追加が各 1 件あります。画面では `ToLookup(d => (d.SchemaId, d.FieldId))` で両方を残し、送料には「同じ ID の項目の役割が変わった」、廃止した税額には「以前の項目 ID がない」と案内します。選択の復元には保存した配置の ID を使い、規則の点検用には一括追加時の宣言の ID を記録します。
+The [example of a field ID changing roles](../tests/SelectionContracts/SelectionScreen.cs) switches between adding a shipping fee once to one order definition and adding it to all orders. Even with the same declaration ID `quote/Cost`, the diff has both a removal and an addition for the same pair. The screen keeps both with `ToLookup(d => (d.SchemaId, d.FieldId))`. It reports a change of role for the fee and a missing field ID for the retired tax. To restore the selection, use the ID of the saved placement. To audit rules, record the declaration ID from the bulk addition.
 
-明細 7 の単価と全明細の単価はそれぞれ復元できても、両方を同じ `Select` に渡すと重複があるため拒否されます。
+You can restore the price of line 7 and the prices of all lines separately. Passing both to a single `Select` fails because they overlap.
 
-## 取得件数が変わる指定を画面の行に戻す
+## Map results back to screen rows
 
-出荷 1 に明細 7 と 8 があるとき、[入れ子の一覧の例](../tests/SelectionContracts/SelectionScreen.cs) の `CheckOrigins` では次の 4 指定から 6 件を得ます。
+Shipment 1 has lines 7 and 8. In the [nested list example](../tests/SelectionContracts/SelectionScreen.cs), `CheckOrigins` gets six results from four requests.
 
-| 指定 | 結果 |
+| Request | Results |
 |---|---|
-| 出荷 1 の明細 10 の単価 | 欠損 |
-| 出荷 1 の全明細の数量 | 2、3 |
-| 出荷 1 の明細 9 の単価 | 欠損 |
-| 全出荷のうち単価が 100 以上の明細の小計 | 200、450 |
+| Price of line 10 in shipment 1 | Missing |
+| Quantities of all lines in shipment 1 | 2, 3 |
+| Price of line 9 in shipment 1 | Missing |
+| Subtotals of all lines priced at 100 or more across shipments | 200, 450 |
 
-一括の `Read` では出荷一覧の取得は 1 回です。値の `Path` から出荷や明細のキーをたどれますが、二つの欠損の `Path` はどちらも出荷 1 の明細一覧までです。`All()` や `Where` は 0 件のこともあるため、指定と値を先頭から一つずつ対応付けると行がずれます。
+One `Read` fetches the shipment list once. Use `Path` to trace shipment and line keys when present. Both missing paths stop at the lines of shipment 1. `All()` or `Where` can also yield zero values. Pairing each successive value with one request would misalign the screen.
 
-`StructureValue.SelectionIndex` はこの例では `0, 1, 1, 2, 3, 3` です。選択せずに全体を読んだ場合だけ `null` になります。指定ごとに空の結果も保持するには、[注文の例](../tests/StructuralView.ViewKeys/Program.cs)のように一括で読み取った値をまとめます。
+Here `StructureValue.SelectionIndex` yields `0, 1, 1, 2, 3, 3`. Only a full read without a selection returns a null index. To retain empty result groups too, group a single read by request as in the [order example](../tests/StructuralView.ViewKeys/Program.cs).
 
 ```csharp
 var selected = schema.Select(requests);
@@ -195,17 +195,17 @@ var results = selected.Read(input).Values.ToLookup(v => v.SelectionIndex!.Value)
 var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
 ```
 
-条件関数はアプリで再構築します。比較では片側だけが条件を満たしても両側の値が必要になります。同じ `Compare` の `Before.Values` と `After.Values` で指定の位置を参照できます。
+Rebuild predicates in the app. When comparing, you may need values from both sides even when only one side matches the predicate. Both `Before.Values` and `After.Values` from the same `Compare` expose the request indices.
 
-## DB で明細キーと項目 ID を別々に管理する
+## Store line keys and field IDs separately
 
-[列設定の例](../tests/SelectionContracts/StoredColumns.cs) では、アプリが明細型、整数のキー、数量と単価の型を把握し、画面で指定された項目を実行時に結び付けます。保存した定義と現在の定義を比較し、変更があれば利用者に確認します。項目と親の ID を照合してから `ByKey` と `Get` で選択を作るため、選択の JSON を分解する必要はありません。
+In the [column settings example](../tests/SelectionContracts/StoredColumns.cs), the app knows the line type, the integer key and the types of quantity and price. At runtime it binds fields chosen in the UI. It compares the saved and current definitions and asks users to review changes. After checking field and parent IDs, it constructs selections with `ByKey` and `Get`. This avoids manually parsing selection JSON.
 
-この例では、同じ比較内で取得できた単一値だけを `Path` で引けるようにします。表示行の `GetSourcePath()` や値の変更の `Path` から元の値を探し、`SelectionIndex` で列設定に戻ります。欠損、親の変更、別の比較への対応付けにはこの索引を使えません。入れ子の指定も含めて保存するには[選択を DB の列に分ける方法](selection-parts.md)を参照してください。
+The example indexes the scalar values reached within one comparison by `Path`. Use a display row's `GetSourcePath()` or a value change's `Path` to find the original value, then `SelectionIndex` to find the column setting. The index cannot handle missing values, changes to parent nodes or links across comparisons. To persist nested selectors, see [storing selections in database columns](selection-parts.md).
 
-## 辞書のキーを選んで商品の増減を調べる
+## Select dictionary keys to detect added and removed products
 
-[`SelectKeys` の実行例](../tests/StructuralView.ViewKeys/Program.cs)のように、商品コードだけを比較するときは `AllKeys()` を使います。個々のコードの有無を調べるときは `Key("A")` です。どちらも商品側のプロパティを読みません。`ByKey("A").Price` で選ぶのはその商品の価格です。
+Use `AllKeys()` to compare product codes alone and `Key("A")` to check a particular code, as in [`SelectKeys`](../tests/StructuralView.ViewKeys/Program.cs). Neither operation reads product properties. `ByKey("A").Price` selects the product's price.
 
 ```csharp
     var schema = Inventory.StructureSchema;
@@ -225,7 +225,7 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
         Console.WriteLine(value.Value); // a と 15 / a and 15
 ```
 
-モデルの定義です。
+The example uses the following model.
 
 ```csharp
 [GenerateStructureSchema("inventory")]
@@ -233,13 +233,13 @@ public sealed record Inventory(Dictionary<string, StockProduct> Items);
 public sealed record StockProduct(decimal Price);
 ```
 
-辞書の比較器が `A` と `a` を同じキーとして扱うため、コード一覧の変更は B の削除と C の追加です。選択を復元して読むと、`Key("A")` では入力側の表記 `a`、`ByKey("A").Price` では `15` を取得します。存在しないキーは `Missing` になります。単一値の集合では `AllKeys()` と `Key(...)` はそれぞれ `All()` と `ByKey(...)` と同じです。
+The dictionary's comparer treats `A` and `a` as the same key. Comparing the codes reports removal of B and addition of C. After restoration, `Key("A")` returns `a`, the spelling in the input, and `ByKey("A").Price` returns `15`. A nonexistent key returns `Missing`. For sets of scalars, `AllKeys()` and `Key(...)` have the same effect as `All()` and `ByKey(...)` respectively.
 
-辞書のキーとその値は同じ論理位置です。キーと値を両方選ぶと、ツリーのその位置には値があり、`Values` ではキーと値を選択順に取得できます。`StructureValue.IsMapKey` が true の場合は取得したキーです。画面で項目を選ぶ場合は、辞書の定義の直下から `StructureFieldInfo.IsMapKey` でキー項目を探せます。
+A dictionary key and its value share a logical position. If you select both, the tree holds the value there and `Values` returns both results in selection order. A true `StructureValue.IsMapKey` identifies a key result. In a field picker, look for `StructureFieldInfo.IsMapKey` directly under the dictionary definition.
 
-## 矩形配列のセルを座標で選ぶ
+## Select a rectangular array cell by coordinate
 
-[生成コード](generated-shapes.md) または Reflection で矩形配列の定義を作ると、配列の形状 `Shape` とセルの繰り返し `Cells` が得られます。`ByCoordinate` に各次元の実際の添字を順に渡します。下限が 0 以外でも同じです。[`ReadCell` の実行例](../tests/StructuralView.ViewKeys/Program.cs)では、下限がそれぞれ -2 と 4 なので、`(-2, 5)` は第 1 次元の先頭、第 2 次元の 2 番目を指します。
+[Generated code](generated-shapes.md) and reflection expose a rectangular array's `Shape` and a repeat called `Cells`. Pass the actual subscript for each dimension to `ByCoordinate` in order. This also works with nonzero lower bounds. In [`ReadCell`](../tests/StructuralView.ViewKeys/Program.cs), the lower bounds are -2 and 4. Coordinate `(-2, 5)` selects the first position on the first axis and the second on the second axis.
 
 ```csharp
     var schema = StructureSchema.From<int[,]>("locations");
@@ -253,14 +253,14 @@ public sealed record StockProduct(decimal Price);
     Console.WriteLine(value.Value); // 17
 ```
 
-配列の次元数と添字の個数が異なる指定は選択時に拒否されます。座標が入力の範囲外なら `Missing` です。取得したセルの `Path[^1].Key` は `IReadOnlyList<int>` として参照できます。[キーと座標のテスト](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) では、定義から実行時に作った選択も同じ形式で保存できることを確認しています。
+The library rejects a selector with the wrong number of subscripts at selection time. A coordinate outside the input's bounds yields `Missing`. You can read the cell's `Path[^1].Key` as an `IReadOnlyList<int>`. The [key and coordinate tests](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) also save selections constructed at runtime from the definition in the same format.
 
-## 辞書の値が名前付きタプルの場合
+## Use named tuples as dictionary values
 
-商品 ID から `(string Name, decimal Price)` を引く場合は、[手書き定義の例](../tests/StructuralView.ViewKeys/NamedPrices.cs) のように `b.Scalar("Price", x => x.Price)` で価格の名前と取得方法を指定します。ソース上の名前と実際のフィールド名 `Item2` の二重登録を避けるため、生成器で辞書の値を宣言するときは名前のあるレコード型を使います。例では両方で商品 7 の価格を指定し、同じ選択を保存・復元できます。キーは整数です。タプルをキーとして保存する扱いとは別です。
+For a product ID mapped to `(string Name, decimal Price)`, give the price an explicit name and getter with `b.Scalar("Price", x => x.Price)` as in the [handwritten example](../tests/StructuralView.ViewKeys/NamedPrices.cs). For generation, use a named record type for dictionary values to avoid registering both the source name and the underlying field `Item2`. The example selects the price of product 7 both ways and saves and restores the same selection. The key is an integer. Saving a tuple as a key is a separate concern.
 
-## フラグを個別に比較するか、まとめて比較するか
+## Compare individual flags or the entire set
 
-[配送オプションの例](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) は、符号付きの `[Flags]` 列挙型を扱います。[生成コード](generated-shapes.md) と Reflection は有効な各ビットを集合の要素として扱い、名前のないビットも検出します。例えば追跡と冷凍を残し、値 4 のビットだけを外すと、4 の削除が 1 件になります。空集合は 0 件です。全要素の指定を保存できます。列挙値での個別指定は実行中に使えますが、そのまま保存できません。
+The [shipping options example](../tests/StructuralView.GeneratorTests/ShapeContracts.cs) uses a signed `[Flags]` enum. [Generated code](generated-shapes.md) and reflection treat each set bit as an element, including unnamed bits. Keep tracking and frozen delivery enabled, and clear just the bit worth 4. The comparison reports one removal for 4. An empty set has no elements. You can save an all-elements selection. Selecting an individual enum value works at runtime, but saving that key is unsupported.
 
-オプションをまとめて 1 件の変更として扱う場合は、手書きの `Scalar` で列挙値を取得します。ビットの追加・削除の一覧が必要な画面とは、比較する単位が変わります。
+To count a change to the options as a single change, read the enum with a handwritten `Scalar`. Use the set representation for a screen that needs a list of individual bits added or removed.

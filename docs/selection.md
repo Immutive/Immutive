@@ -1,111 +1,111 @@
-# どの項目を比較するか
+# Choose which fields to compare
 
-[English](selection.en.md) ・ [ガイド一覧](README.md)
+[日本語](selection.ja.md) · [All guides](README.md)
 
-注文の変更を確認するときは、まず比較に含める項目を決めます。送料と明細 7 の単価・小計だけを確認する例で、定義から実際の値までをたどります。
+Suppose you need to check the shipping fee and just two values on line 7, its unit price and subtotal. Start with the field definitions and follow the selection through to the values in an order.
 
-以下は[注文の実行例](../examples/OrderReview/Program.cs)からの抜粋です。`before` と `after` は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)の `OrderCase.Before()` と `OrderCase.After()` で作ります。[必要な SDK とランタイム](verification.md#通常の検証)を用意し、リポジトリのルートから実行すると、変更した単価と送料が表示されます。
+The snippets come from the [complete order review example](../examples/OrderReview/Program.cs). The [model and sample data](../tests/OrderExample/Order.cs) provide `OrderCase.Before()` and `OrderCase.After()` for `before` and `after`. With the [required SDK and runtimes](verification.md#standard-verification) installed, run this command from the repository root to see the changes to the unit price and shipping fee.
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0
 ```
 
-## 注文のツリーから選ぶ
+## Select fields from the order tree
 
-[注文の型](../tests/OrderExample/Order.cs) にあるのは、配送の設定と明細の一覧です。次の図は注文を一つも読み取らずに分かる構造です。
+The [order model](../tests/OrderExample/Order.cs) contains shipping options and a list of lines. You can inspect the entire structure before reading any orders.
 
 ```text
-注文 Order
-├─ 配送 Shipping
-│  └─ 送料 Cost
-└─ 明細 Lines  （Id で照合する繰り返し）
-   └─ 要素 Line  （グループ）
+Order
+├─ Shipping
+│  └─ Cost
+└─ Lines  (repeated, matched by Id)
+   └─ Line  (group)
       ├─ Id
-      ├─ 単価 UnitPrice
-      ├─ 数量 Quantity
-      └─ 小計 Subtotal  （単価 × 数量）
+      ├─ UnitPrice
+      ├─ Quantity
+      └─ Subtotal  (UnitPrice × Quantity)
 ```
 
-`Order.StructureSchema` には、このツリーの読み方と比較方法が定義されています。`Order.StructureFields` はツリーの項目を名前で指定するための入口です。たとえば `Order.StructureFields.Lines.UnitPrice` は、[条件を指定する](display.md#表示文字列で明細を探す)ときに使う明細共通の単価です。読み取るときは `Order.StructureFields.Lines.ByKey(7).UnitPrice` のように、対象の明細も指定します。
+`Order.StructureSchema` defines how to read and compare this tree. `Order.StructureFields` gives you typed access to fields by name. For example, `Order.StructureFields.Lines.UnitPrice` describes the unit price common to all lines. Use this definition in a [condition](display.md#filter-lines-by-display-text). To read a specific price, supply the line as well, as in `Order.StructureFields.Lines.ByKey(7).UnitPrice`.
 
 ```csharp
 var schema = Order.StructureSchema;
 var fields = Order.StructureFields;
-// 明細が移動しても ID 7 の単価と小計を追跡する。
 // Follow line 7 by ID even if it moves to a different position.
+// 明細が移動しても ID 7 の単価と小計を追跡する。
 var line = fields.Lines.ByKey(7);
 var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal);
 ```
 
-`Select` は項目と範囲の組み合わせを検査し、選んだ範囲を読む `StructureSchema<Order>` を返します。ここまで注文の値は読みません。注文を渡すと、明細の照合に必要な各明細のキーを調べます。明細 8 の単価は読みません。
+`Select` checks that each field and its element selectors fit together and returns a `StructureSchema<Order>` for that selection. It reads no order data at this point. When evaluating an order, the schema checks the keys it needs to match the lines. It leaves the unit price of line 8 untouched.
 
-| 調べる範囲 | 明細の指定 | 明細の順番が変わったとき |
+| Scope | Selector | What happens when lines move |
 |---|---|---|
-| 明細 7 | `ByKey(7)` | 同じキーの明細を追う |
-| 全明細 | `All()` | 一覧の照合規則に従う |
-| 先頭の要素 | `ByIndex(0)` | 位置で照合する一覧の先頭を読む。キー付きの注文例では使えない |
-| 条件に合う明細 | [元の値や表示文字列で絞り込む](display.md#表示文字列で明細を探す) | 比較では片側でも合えば両側を調べる |
+| Line 7 | `ByKey(7)` | Follows the line with the same key. |
+| Every line | `All()` | Uses the list's matching rules. |
+| First element | `ByIndex(0)` | Takes the first element of a positional list. The keyed list in this example does not support this selector. |
+| Matching lines | [Filter on raw values or formatted text](display.md#filter-lines-by-display-text) | A comparison includes both sides when either side matches. |
 
-> 明細に `Source` や `Where` など一覧の操作と同名の項目がある場合も、範囲を指定した後なら `lines.ByKey(7).Source` のように選べます。条件に使う項目の定義は、たとえば文字列なら `lines.Source.Element.GetField<string>("Source")` で取得できます。
+> If a line has a field with the same name as a list operation, such as `Source` or `Where`, select the element first, as in `lines.ByKey(7).Source`. To get the definition of a string field called `Source` for a predicate, use `lines.Source.Element.GetField<string>("Source")`.
 
-## 明細の商品のコードで絞る
+## Filter by product code
 
-[同じ型の一覧を二つ持つ注文の実行例](filters.md)では、`lines.Where(lines.Product.Code, code => code == "A").Price` で今回の商品 A の単価を選びます。誤って前回の一覧の項目を条件にするとコンパイルできません。共通の項目定義を別の一覧にも使う場合は、その一覧の `Source` を明示します。
+In the [example with two lists of the same type](filters.md), `lines.Where(lines.Product.Code, code => code == "A").Price` selects prices for product A on the current list. Passing a field from the previous list by mistake causes a compile error. To reuse a shared field definition intentionally, access the target list's `Source`.
 
-## 項目を画面で選ぶ
+## Let users choose fields at runtime
 
-比較する列を利用者が決める場合は、`schema.GetFields()` と `schema.GetFields(parent)` で選択肢を表示できます。項目を保存するときは `StructureFieldInfo.SchemaId` と `Id` を組にします。後から追加した項目は注文全体とスキーマ ID が異なることがあります。`schema.TryGetField(schemaId, fieldId, out var field)` が false なら、現在の定義から選び直します。
+Populate the picker with `schema.GetFields()` and `schema.GetFields(parent)`. Save `StructureFieldInfo.SchemaId` and `Id` together. A field added later can have its own schema ID. If `schema.TryGetField(schemaId, fieldId, out var field)` returns `false`, ask the user to choose again from the current definition.
 
-利用者が選び直せるように、`Select` を呼ぶ前の完全なスキーマを保持します。`IsSelected` が `true` のスキーマで `GetSelection` を呼ぶと `InvalidOperationException` になります。
+Keep the complete schema you had before calling `Select` so that the user can change the selection later. Calling `GetSelection` on a schema whose `IsSelected` is `true` throws `InvalidOperationException`.
 
-`GetSelection` の対象は `Kind` が `Scalar` の項目です。[保存した ID で単価を探す実行例](../tests/SelectionContracts/StoredColumns.cs)のように、明細の繰り返しの定義を `lines`、その中の単価の定義を `price` とすると、明細 7 の単価を選ぶ指定は `schema.GetSelection(price, StructureElementSelector.ByKey(lines, 7))` です。戻り値を型付きの指定と一緒に `schema.Select(...)` に渡せます。`ByKey` には `lines.KeyType` に合う値を渡します。整数のキーを文字列から自動変換する処理はありません。
+`GetSelection` takes a field whose `Kind` is `Scalar`. In the [example that retrieves a price by its saved IDs](../tests/SelectionContracts/StoredColumns.cs), consider the repeated field `lines` and its price field `price`. To select the unit price of line 7, use `schema.GetSelection(price, StructureElementSelector.ByKey(lines, 7))`. Pass the result to `schema.Select(...)` alongside typed selections. Supply a key of type `lines.KeyType`. For integer keys, the application must parse any string input.
 
-`schema.GetAncestors(field)` は直上の親から最上位の項目までを順に返します。繰り返しが複数あるときは、この順を逆にして `Kind` が `Repeated` の項目に一つずつ、外側から条件を指定します。[出荷と梱包数量の例](../tests/SelectionContracts/Program.cs)の `CheckLogicalTree` では、出荷 ID 7 と数量の添字 1 をこの順で指定します。繰り返しがない送料なら `schema.GetSelection(cost)` だけで選べます。
+`schema.GetAncestors(field)` enumerates ancestors from the immediate parent up to the top-level field. Reverse that order and supply one selector for each ancestor of kind `Repeated`, from outermost to innermost. In `CheckLogicalTree` in the [shipment example](../tests/SelectionContracts/Program.cs), specify shipment ID 7 first, then quantity index 1. The shipping fee has no repeated ancestors, so `schema.GetSelection(cost)` is sufficient.
 
-| 選ぶ範囲 | `StructureElementSelector` の指定 |
+| Scope | `StructureElementSelector` method |
 |---|---|
-| 全明細 | `All(lines)` |
-| 条件に合う明細 | `Where<decimal>(lines, price, value => value >= 100m)` または `WhereDisplayValue(lines, price, style, test)` |
-| 位置で照合する一覧の先頭 | `ByIndex(items, 0)` |
-| 多次元配列の一つの要素 | `ByCoordinate(cells, 2, 4)` |
+| Every line | `All(lines)` |
+| Matching lines | `Where<decimal>(lines, price, value => value >= 100m)` or `WhereDisplayValue(lines, price, style, test)` |
+| First element of a positional list | `ByIndex(items, 0)` |
+| One element of a multidimensional array | `ByCoordinate(cells, 2, 4)` |
 
-辞書のキーや配列の座標そのものを取得するときは、繰り返し直下の `IsMapKey` が true の定義を使います。指定した座標のセルの値を取得するときは、値の定義を選び、`ByCoordinate` で位置を絞ります。[セルを選択するテスト](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
+To retrieve the dictionary key or array coordinate itself, use the immediate child of the repeated field with `IsMapKey` set to `true`. To retrieve the value of a specific cell, choose the value field and use `ByCoordinate` to identify its position. See the [cell selection tests](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs).
 
-`GetSelection` で組み立てた指定について、`Select` は入力を読む前に項目の経路と条件の順序を検証します。キーや条件の型が違うと、指定を作る時点で `ArgumentException` になることもあります。`Where` と `WhereDisplayValue` を含む指定は関数を使うため保存できません。
+For selections built with `GetSelection`, `Select` validates the path and selector order before reading any input. A key or predicate type mismatch can raise `ArgumentException` while you construct the selector. Selections that include `Where` or `WhereDisplayValue` contain functions and cannot be saved.
 
-## 結果を取り出す
+## Read the results
 
-一つの注文には `Read`、二つの注文には `Compare` を使います。どちらも同じ型のツリーから値を取得できます。
+Use `Read` for one order and `Compare` for two. Both provide access to values through the same type of tree.
 
 ```csharp
 StructureTree tree = selected.Read(after);
 ```
 
-| 目的 | 呼び出し | この例の結果 |
+| Goal | Call | Result in this example |
 |---|---|---|
-| 注文を一つだけ読む | `tree.Values` | 選択順に 1500.5、50、100 |
-| 選んだ項目のツリーを開く | `tree.Root` | 配送と明細の下に選択した値 |
-| 変更を確認する | `var comparison = selected.Compare(before, after);` | `comparison.Changes` に単価と送料の 2 件 |
-| 比較に使った変更後の注文を表示する | `comparison.After.Values` | 変更後の値を取得し直さずに使える |
+| Read one order | `tree.Values` | 1500.5, 50 and 100 in selection order |
+| Explore the selected tree | `tree.Root` | Selected values under shipping and lines |
+| Review changes | `var comparison = selected.Compare(before, after);` | Two changes in `comparison.Changes`, to the unit price and shipping fee |
+| Show the revised order from a comparison | `comparison.After.Values` | Reuses values the comparison has read |
 
-`Read` と `Compare` は呼ぶたびに新しい評価を始めます。一つの結果からは、値の一覧、ツリー、[複数の言語での表示](display.md) を繰り返し使えます。
+Each call to `Read` or `Compare` starts a new evaluation. From one result, you can repeatedly access the list of values, explore the tree and [display it in multiple languages](display.md).
 
-指定したキーの明細がなければ `Missing`、途中の親が null なら `NullAncestor` です。項目そのものが null の場合は `Present` で、値が null です。空の一覧を `All()` で読むと値は 0 件です。
+A missing line key yields `Missing`. A null parent on the path yields `NullAncestor`. Reaching a field whose value is null yields `Present` with a null value. `All()` on an empty list yields zero values.
 
-## 単価の再取得を避ける
+## Avoid reading the same price twice
 
-変更前後の注文がそろっていれば、最初に `var comparison = selected.Compare(before, after);` として、その結果を画面で共有します。[取得回数を確認する例](../tests/ChangeReuse/TreeReuse.cs) では、明細が 1 件の注文を次の順に開きます。条件を付けずに明細を比較したときの累計です。
+Once you have both orders, create `var comparison = selected.Compare(before, after);` and share that result across views. The [getter count example](../tests/ChangeReuse/TreeReuse.cs) opens an order with a single line. The following counts are cumulative for a comparison without a predicate.
 
-| 画面で開くもの | 変更前の単価の取得回数 | 変更後の単価の取得回数 |
+| Action | Reads of the old price | Reads of the new price |
 |---|---:|---:|
-| 比較を準備 | 0 | 0 |
-| `comparison.Before.Values` を列挙 | 1 | 0 |
-| `comparison.Changes` を列挙 | 1 | 1 |
-| `comparison.After.Values` を列挙 | 1 | 1 |
+| Set up the comparison | 0 | 0 |
+| Enumerate `comparison.Before.Values` | 1 | 0 |
+| Enumerate `comparison.Changes` | 1 | 1 |
+| Enumerate `comparison.After.Values` | 1 | 1 |
 
-## 先に読んだ注文と比較する
+## Compare an order you already read
 
-最初の注文を画面に出した後で改訂版が届く場合は、最初の `Read` の結果を取っておきます。[注文の実行例](../examples/OrderReview/Program.cs) では、単価が 100 以上の明細を調べます。明細 7 の単価は 100 から 50 に下がります。`lines` は `fields.Lines` です。
+If a revision arrives after you display the original order, keep the first `Read` result. The [order example](../examples/OrderReview/Program.cs) selects lines priced at 100 or more. The unit price on line 7 drops from 100 to 50. Here `lines` is `fields.Lines`.
 
 ```csharp
 var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
@@ -118,44 +118,44 @@ var result = prices.CompareTrees(original, revised);
 bool found = result.After.TryGetNode(path, out var unitPrice);
 ```
 
-| 同じ位置を調べる操作 | 結果 |
+| Operation at the same path | Result |
 |---|---|
-| `original.TryGetNode(path, out var oldPrice)` | `true`。単価 100 |
-| `revised.TryGetNode(path, out _)` | `false`。変更後だけでは条件外 |
-| `result.After.TryGetNode(path, out var unitPrice)` | `true`。変更前が条件に合うので、変更後の単価 50 も比較対象 |
-| `result.Changes.Single().Kind` | `Modified`。明細は残っている |
+| `original.TryGetNode(path, out var oldPrice)` | `true`. The original price is 100. |
+| `revised.TryGetNode(path, out _)` | `false`. The revised line alone fails the predicate. |
+| `result.After.TryGetNode(path, out var unitPrice)` | `true`. The old price qualifies, so the comparison includes the new price of 50. |
+| `result.Changes.Single().Kind` | `Modified`. The line still exists. |
 
-二つとも **同じ `prices` インスタンスの `Read`** で取得します。`Select` や `RestoreSelection` をやり直した結果や、比較結果の `Before`・`After` を渡すと `ArgumentException` になります。比較相手を変えるときも `original` を使えます。未取得の値は必要なときに読みます。結果を使い終えるまで入力を変更しないでください。
+Both trees must come from **`Read` on the same instance of `prices`**. Passing results from a new `Select` or `RestoreSelection`, or the `Before` or `After` side of a comparison, raises `ArgumentException`. You can reuse `original` with another revision. The schema reads remaining values on demand. Keep the input immutable for as long as you use the results.
 
-[同じ不変の入力を比較する例](../tests/ChangeReuse/SnapshotSharing.cs)では、`prices.Compare(before, before)` と `prices.CompareTrees(original, original)` のどちらも、差分を調べるだけなら値の取得と条件判定を省きます。取得エラーも確認したいときは `Values` を列挙して対象の値を読みます。同じ `before` から二つの `Read` を作った場合は、それぞれの評価を使います。
+When [comparing an immutable input with itself](../tests/ChangeReuse/SnapshotSharing.cs), both `prices.Compare(before, before)` and `prices.CompareTrees(original, original)` can skip getters and predicates when you only ask for changes. To check for getter errors too, enumerate `Values` and read the target values. Two separate `Read` calls on the same `before` retain their own evaluations.
 
-### 入力の型や単位が異なるとき
+### When input types or units differ
 
-[取り込みデータと見積りの比較例](../tests/ChangeReuse/CommonOrder.cs) では、整数の 1250 セントを同じ通貨の 12.50 に換算し、商品コードを大文字・小文字の区別なく照合します。両方を共通の明細型に変換し、同じ定義の `Read` に渡します。換算と照合規則はアプリが選びます。
+In the [example comparing imported data to a quote](../tests/ChangeReuse/CommonOrder.cs), the application converts 1,250 cents to 12.50 in the same currency and matches product codes without regard to case. Convert both inputs to a common line type, then call `Read` on the same schema. The application chooses the conversion and matching rules.
 
-| 取り込みデータ | 見積り | 結果 |
+| Import | Quote | Result |
 |---|---|---|
-| A、1250 セント | a、12.50 | 一致 |
-| B、400 セント | b、4.75 | 単価が 4.00 から 4.75 に変更 |
-| C、600 セント | d、6.00 | C を削除し d を追加。元の添字は両方とも 2 |
+| A, 1,250 cents | a, 12.50 | Match |
+| B, 400 cents | b, 4.75 | Unit price changed from 4.00 to 4.75 |
+| C, 600 cents | d, 6.00 | C removed and d added, each at original index 2 |
 
-## 変更や表示行から項目の定義を調べる
+## Trace a change or display node back to a field
 
-`Select` または `RestoreSelection` で選んだ結果では、`schema.TryGetField(change, out var field)` で変更に対応する定義を取得できます。並べ替えの場合は繰り返しの定義です。`ForDisplay` の表示ノード（`StructureDisplayNode`）には `schema.TryGetField(row, out var field)` を使います。[同名の列を区別する例](../tests/SelectionContracts/StoredColumns.cs) では、単価と数量が同じ表示名でも元の定義を識別できます。
+For results from `Select` or `RestoreSelection`, call `schema.TryGetField(change, out var field)` to retrieve the field definition for a change. A reorder points to the repeated field. For a `StructureDisplayNode` from `ForDisplay`, use `schema.TryGetField(row, out var field)`. In the [example with identical column labels](../tests/SelectionContracts/StoredColumns.cs), unit price and quantity remain distinguishable by their definitions.
 
-選択に使ったスキーマで取得してください。別に作成したスキーマの結果、項目を選択せずに比較した結果、表示用のルートや合成した見出しでは false を返します。どの明細の単価かも調べるときは、変更の `Path` や表示行の `GetSourcePath()` でキーを確認します。
+Use the schema that supplied the selection. Lookup returns `false` for a result from a different definition, a comparison without a selection, the display root or a synthetic heading. To find the line as well, inspect the key in the change's `Path` or the display node's `GetSourcePath()`.
 
-## 既知の位置から値を探す
+## Look up a value by path
 
-明細番号が最初から分かる場合は `ByKey` で選びます。表示中の項目から元の値に戻るときは `GetSourcePath()` で論理位置を得て、`TryGetNode` に渡せます。`StructurePath.Root` はルートを指します。位置を探す途中で必要なキーや選択条件は評価されます。
+If you already know the line ID, use `ByKey` to select it. From a displayed item, pass the logical path returned by `GetSourcePath()` to `TryGetNode`. `StructurePath.Root` points to the root. Lookup evaluates any keys or predicates it needs along the way.
 
-値が null でもノードが存在すれば `true`、その位置が選択外か存在しなければ `false` です。`Missing` の `Path` は最後に到達した親を指すことがあります。指定した値を取得できたかは `Status` で確認し、同じ位置の欠損は [元の指定の番号](keys.md#取得件数が変わる指定を画面の行に戻す) で区別します。別の定義とパスが一致しても、取得関数が同じ意味を持つとは限りません。
+An existing node returns `true` even if its value is null. A position outside the selection or absent from the tree returns `false`. The `Path` of a `Missing` value can point to the last parent reached. Check `Status` to see whether the requested value was found, and use the [original selection index](keys.md#map-results-back-to-screen-rows) to distinguish missing results that share a path. Matching paths across definitions do not guarantee that the getters have the same meaning.
 
-取得関数が例外を送出した場合も、同じ結果でその項目をたどると失敗が再現します。入力を修正して再試行するときは、新しい評価を始めます。
+If a getter throws, accessing that field again on the same result reproduces the failure. After correcting the input, start a new evaluation.
 
-## 変更を一度だけ処理する
+## Process changes in a single pass
 
-変更の有無を知るだけなら `comparison.HasChanges` で最初の変更まで調べます。多数の変更を集計する場合は、個々の変更を受け取り、その場で数えることもできます。
+If you only need to know whether anything changed, `comparison.HasChanges` stops at the first change. To count many changes, handle them as they arrive.
 
 ```csharp
 var counter = new ChangeCounter();
@@ -181,6 +181,6 @@ internal struct ChangeCounter : IStructureChangeVisitor
 }
 ```
 
-`Modified` は値の変更、`Structural` は追加・削除や並べ替えなどを受け取ります。続けるときは true、途中で止めるときは false を返します。この例では `counter.Count` は 2 です。
+`Modified` receives value changes. `Structural` receives changes such as additions, removals and reorders. Return `true` to continue or `false` to stop. Here `counter.Count` is 2.
 
-[注文例の全コード](../examples/OrderReview/Program.cs)　｜　[明細 512 件で件数の取得と詳細の再利用を比較](../benchmarks/README.md)
+[Complete order example](../examples/OrderReview/Program.cs) · [Counting changes and reusing details with 512 lines](../benchmarks/README.md)

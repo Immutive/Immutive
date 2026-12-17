@@ -3,9 +3,6 @@ using System.Globalization;
 using System.Reflection;
 using OrderExample;
 
-if (args.Length > 1)
-    throw new ArgumentException("照合する README のパスを 1 つだけ指定してください。");
-
 var before = OrderCase.Before();
 var after = OrderCase.After();
 
@@ -23,11 +20,9 @@ var cost = typeof(ShippingOptions).GetProperty(nameof(ShippingOptions.Cost))!;
 var parent = shipping.GetCustomAttribute<DisplayAttribute>()!;
 var child = cost.GetCustomAttribute<DisplayAttribute>()!;
 var format = cost.GetCustomAttribute<DisplayFormatAttribute>()!.DataFormatString!;
-var rows = new List<string>
-{
-    "| 表示言語 | 数値書式 | 項目 | 変更前 | 変更後 |",
-    "|---|---|---|---:|---:|"
-};
+const string english = "| UI language | Number format | Field | Before | After |";
+const string japanese = "| 表示言語 | 数値書式 | 項目 | 変更前 | 変更後 |";
+var rows = new List<string> { "|---|---|---|---:|---:|" };
 
 var originalLanguage = CultureInfo.CurrentUICulture;
 try
@@ -49,14 +44,15 @@ finally
     CultureInfo.CurrentUICulture = originalLanguage;
 }
 
-var table = string.Join('\n', rows);
-Console.WriteLine(table);
-if (args.Length == 1)
+var body = string.Join('\n', rows);
+Console.WriteLine($"{english}\n{body}");
+foreach (var path in args)
 {
-    var readme = File.ReadAllText(args[0]).ReplaceLineEndings("\n");
+    var header = path.EndsWith(".ja.md", StringComparison.Ordinal) ? japanese : english;
+    var readme = File.ReadAllText(path).ReplaceLineEndings("\n");
     var tables = readme.Split("\n\n", StringSplitOptions.TrimEntries)
-        .Where(block => block.StartsWith(rows[0] + "\n", StringComparison.Ordinal));
-    Require(tables.SequenceEqual([table]), "README の送料表示");
+        .Where(block => block.StartsWith(header + "\n", StringComparison.Ordinal));
+    Require(tables.SequenceEqual([$"{header}\n{body}"]), $"{path} の送料表示");
 }
 
 static void Require(bool success, string description)

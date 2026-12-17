@@ -44,7 +44,7 @@ def measure(tool, output, target, cases):
         report = directory / (project.stem + ".tsv")
         args = f'--roll-forward LatestPatch "{binary}"'
         if project.stem == "OrderExample":
-            args += " README.md"
+            args += " README.md README.ja.md"
         merge = ["--merge-with", aggregate] if i else []
         print(f"{target} {project.stem}", flush=True)
         # PDB のパスはビルド時に /_/ に正規化される。ローカルの同名ファイルを必須にしない。

@@ -25,8 +25,8 @@ internal static class OrderLayouts
         var vertical = style with { Layout = new StructureLayout.Flat(StructureTableShape.Long) };
         var changes = vertical with { DifferencesOnly = true };
 
-        // 比較結果の左右はどちらも StructureTree。同じ結果に設定だけを替えて渡します。
         // Reuse the trees on both sides of the comparison and vary only the layout.
+        // 比較結果の左右はどちらも StructureTree。同じ結果に設定だけを替えて渡します。
         var items = new (string Title, string Call, string Markdown, string Html)[]
         {
             ("親子関係をたどる", "result.After.RenderHtml(tree)",
@@ -49,11 +49,11 @@ internal static class OrderLayouts
         const string title = "同じ注文をツリーと表で見る";
         const string summary = "明細 7 は単価が半分に、数量が倍になり、小計は 100 のままです。明細 8 は単価と小計が変わりました。";
         File.WriteAllText(Path.Combine(folder, "tables.md"),
-            $"# {title}\n\n{summary}\n\n[表示設定と実行例](OrderLayouts.cs)　｜　[用途から選ぶ](../../docs/display.md#見せ方を切り替える)\n\n" +
+            $"# {title}\n\n{summary}\n\n[表示設定と実行例](OrderLayouts.cs)　｜　[用途から選ぶ](../../docs/display.ja.md#見せ方を切り替える)\n\n" +
             string.Join("\n", items.Select(x => $"## {x.Title}\n\n`{x.Call.Replace("Html", "Markdown")}`\n\n{x.Markdown}")));
 
-        // ページの装飾はアプリ側で行います。表とリストはライブラリが出力した HTML です。
         // The application styles the page. The library renders the tables and lists.
+        // ページの装飾はアプリ側で行います。表とリストはライブラリが出力した HTML です。
         File.WriteAllText(Path.Combine(folder, "tables.html"), $$"""
             <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <title>{{title}}</title>

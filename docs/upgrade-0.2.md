@@ -1,44 +1,44 @@
-# v0.1.0 から v0.2.0 へ更新する
+# Upgrade from v0.1.0 to v0.2.0
 
-[English](upgrade-0.2.en.md) ・ [ガイド一覧](README.md)
+[日本語](upgrade-0.2.ja.md) · [All guides](README.md)
 
-[v0.2.0 の配布ページ](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0)から `Immutive.StructuralView.0.2.0.nupkg` を取得し、展開せずにローカルの NuGet ソースに置きます。モデルを定義したプロジェクトと利用側の両方で、パッケージの版を `0.2.0` にそろえます。スキーマはデータの読み方を定め、ツリーは一つの入力から得た結果を表します。
+Download `Immutive.StructuralView.0.2.0.nupkg` from the [v0.2.0 release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0). Place the unopened package in a local NuGet source. Use version `0.2.0` for the model project and its consumers. The schema specifies how to read data. A tree contains the results of reading one input.
 
-## モデルと呼び出し側を更新する
+## Update the model and callers
 
 | v0.1.0 | v0.2.0 |
 |---|---|
 | `[GenerateStructureView("orders")]` | `[GenerateStructureSchema("orders")]` |
-| `Order.StructureView`、名前の衝突時の `OrderStructure.View` | `Order.StructureSchema`、`OrderStructure.Schema` |
-| `StructureView<T>`、`StructureView.From<T>`、`StructureView.Define<T>` | `StructureSchema<T>`、`StructureSchema.From<T>`、`StructureSchema.Define<T>` |
+| `Order.StructureView`, or `OrderStructure.View` on a name conflict | `Order.StructureSchema`, or `OrderStructure.Schema` on a name conflict |
+| `StructureView<T>`, `StructureView.From<T>`, `StructureView.Define<T>` | `StructureSchema<T>`, `StructureSchema.From<T>`, `StructureSchema.Define<T>` |
 | `StructureResult` | `StructureTree` |
-| `ViewId`、`ParentViewId` | `SchemaId`、`ParentSchemaId` |
-| スキーマ上で項目 ID を指定する `Field`、`Group`、`Repeat` | `GetField`、`GetGroup`、`GetRepeat`。ビルダーで項目を登録する `Group`、`Repeat` はそのまま |
+| `ViewId`, `ParentViewId` | `SchemaId`, `ParentSchemaId` |
+| `Field`, `Group`, `Repeat` to look up fields by member IDs on a schema | `GetField`, `GetGroup`, `GetRepeat`. The builder still registers fields with `Group` and `Repeat` |
 | `Group(..., view: child)` | `Group(..., schema: child)` |
-| `StructureKey`、`StructureId`、`StructureIgnore` | `StructureSchemaKey`、`StructureSchemaMemberId`、`StructureSchemaIgnore` |
-| `StructureLabel`、`StructureOrder` | `StructureDisplayName`、`StructureDisplayOrder` |
+| `StructureKey`, `StructureId`, `StructureIgnore` | `StructureSchemaKey`, `StructureSchemaMemberId`, `StructureSchemaIgnore` |
+| `StructureLabel`, `StructureOrder` | `StructureDisplayName`, `StructureDisplayOrder` |
 
-名前空間は `Immutive.StructuralView` のままです。`Order.StructureFields`、`Read`、`Compare`、標準の `Display` と `DisplayFormat` は引き続き使えます。[注文モデル](https://github.com/Immutive/StructuralView/blob/v0.2.0/tests/OrderExample/Order.cs)と[比較するコード](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/Program.cs)を参考に、モデルを含めて再ビルドしてください。
+The namespace remains `Immutive.StructuralView`. Keep using `Order.StructureFields`, `Read`, `Compare` and the standard `Display` and `DisplayFormat` attributes. Rebuild the model and all callers together. See the [order model](https://github.com/Immutive/StructuralView/blob/v0.2.0/tests/OrderExample/Order.cs) and [comparison code](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/Program.cs) for this release.
 
-## 表示設定を更新する
+## Update display settings
 
 | v0.1.0 | v0.2.0 |
 |---|---|
-| `Layout = StructureLayout.Auto` | `Layout` を省略するか `Layout = null` |
+| `Layout = StructureLayout.Auto` | Omit `Layout` or set `Layout = null` |
 | `Layout = StructureLayout.Tree` | `Layout = new StructureLayout.Tree()` |
 | `Layout = StructureLayout.Flat` | `Layout = new StructureLayout.Flat()` |
 | `Layout = StructureLayout.Grouped` | `Layout = new StructureLayout.Grouped()` |
-| `UseFullPath = false` をスタイルに指定 | 表の設定で指定。平たい表なら `Layout = new StructureLayout.Flat { UseFullPath = false }` |
+| `UseFullPath = false` on the style | Set it on the table layout. For example, use `Layout = new StructureLayout.Flat { UseFullPath = false }` for a flat table |
 
-同じ比較結果を[複数の配置で出力](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/tables.md)できます。独自の画面には `ForDisplay(style)` を使えます。
+Render the same comparison in [several layouts](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/tables.md). For a custom UI, use `ForDisplay(style)`.
 
-## 保存済みの設定を読み直す
+## Restore saved settings
 
-1. 以前の定義と選択を残しておきます。JSON 内の `viewId` などの名前はそのままです。C# の改名に合わせて置換する必要はありません。
-2. 型の変更や項目の削除を確認するには、保存した定義と現在の `ExportStructure` の結果を比較します。形式 1 の定義では照合規則 ID は未指定です。
-3. `RestoreSelection` で選択を復元します。形式 1 の単一値と `ByIndex` は現在の定義と照合できます。**形式 1 に `ByKey` または `All` が含まれると、選択全体が拒否されます。** 以前の照合規則を確認できないためです。`ArgumentException` を処理し、現在のスキーマで項目を選び直します。
-4. 選択内容を確認した後、`SaveSelection` で形式 2 の設定を保存します。キーの照合方法を変更するときはアプリ側で `policyId` も更新します。
+1. Keep the previous definition and selection. The JSON still uses names such as `viewId`. Leave them untouched when you rename the C# members.
+2. Compare the saved definition with the current `ExportStructure` result to find type changes and removed fields. Format 1 definitions lack matching rule IDs.
+3. Call `RestoreSelection`. Format 1 scalar selections and `ByIndex` can be checked against the current definition. **If a format 1 selection contains `ByKey` or `All`, restore rejects the entire selection** because it cannot verify the previous matching rules. Handle `ArgumentException` and select the fields again using the current schema.
+4. Check the result, then use `SaveSelection` to write format 2 settings. Update `policyId` in the app whenever key matching changes.
 
-v0.1.0 は形式 2 の定義と選択を読み込めません。旧版でも開く場合は、以前の設定を上書きせず、新しい設定を別に保存してください。
+v0.1.0 cannot read format 2 definitions or selections. If you still need to open the settings in v0.1.0, keep the originals and save the new settings separately.
 
-[同じ明細を照合する例と復元条件](keys.md#保存した選択を復元する) ／ [v0.2.0 からさらに更新する](compatibility.md#v020-から更新する)
+[Line matching and restore requirements](keys.md#restore-a-saved-selection) · [Upgrade beyond v0.2.0](compatibility.md#upgrade-from-v020)

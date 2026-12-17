@@ -1,29 +1,29 @@
-# 注文の表示と検索
+# Display and search orders
 
-[English](display.en.md) ・ [ガイド一覧](README.md)
+[日本語](display.ja.md) · [All guides](README.md)
 
-モデル属性の表示順や書式を画面ごとに変える場合は、[見積書の表示と翻訳の事前検査](display-defaults.md) を参照してください。
+For screen-specific overrides of the model's sort order and formats, see [estimate views and translation checks](display-defaults.md).
 
-[注文の実行例](../examples/OrderReview/Program.cs) では、明細 7 の単価が 100 から 50 に下がります。`Select` で比較する値を選び、`ForDisplay` で画面の表示項目と書式を決め、[出力時に配置を指定](rendering.md)します。以下のコードはこの実行例からの抜粋です。リポジトリのルートで次のコマンドを実行すると、表示と変更の対応を確認し、指定したフォルダーに Markdown と HTML を書き出します。
+In the [order example](../examples/OrderReview/Program.cs), the unit price on line 7 falls from 100 to 50. Use `Select` to choose the values to compare, `ForDisplay` to choose the visible items and their formatting, and a [layout](rendering.md) to arrange the output. The snippets below come from that program. From the repository root, run this command to check that the display corresponds to the changes and write Markdown and HTML to the specified folder.
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
 ```
 
-## 送料を比較から外すか、表示だけで隠すか
+## Exclude shipping from the comparison or hide it in the display
 
-[注文の例](../README.md#比較する項目を決める) では、明細 7 の単価と送料が変わりました。小計は同じです。
+In the [order walkthrough](../README.md#choose-the-fields-to-compare), the unit price on line 7 and the shipping fee change. The subtotal stays the same.
 
-| 目的 | 操作 | `Changes` に残る変更 | 送料の取得 |
+| Goal | Action | What remains in `Changes` | Shipping fee reads |
 |---|---|---|---|
-| 明細 7 の単価だけを調べる | `schema.Select(line.UnitPrice)` で絞ってから比較 | 単価の 1 件 | なし |
-| 送料を含めて比較し、単価だけを見せる | 比較後に配送設定を `WithMember` で隠す。送料だけを隠すにはその経路を `HiddenPaths` に指定 | 単価と送料の 2 件 | 左右で各 1 回 |
+| Check only the unit price on line 7 | Call `schema.Select(line.UnitPrice)` before comparing. | One change to the unit price | None |
+| Compare shipping too, but show only the unit price change | After comparing, hide the shipping group with `WithMember`. To hide just the fee, put its path in `HiddenPaths`. | Two changes, the unit price and shipping fee | Once on each side |
 
-送料を隠した表には「非表示の差分は1件です。」と表示されます。表示言語や項目の順序を変えても、送料の変更は `Changes` に残り、元のツリーから金額を参照できます。取得を避けたい項目は、最初に選択から外してください。
+The Japanese report includes `非表示の差分は1件です。`, meaning that one change is hidden. Changing the language or display order leaves the shipping change in `Changes` and the amount accessible in the source tree. To avoid reading the fee, leave it out of the initial selection.
 
-## 自作の画面に表示する
+## Build a custom view
 
-[注文の実行例](../examples/OrderReview/Program.cs) の `tree` は変更後の入力を読んだ結果、`comparison` は二つの注文の比較結果です。購入者向けの画面では送料を隠し、変更のあった単価を表示します。
+In the [complete program](../examples/OrderReview/Program.cs), `tree` is the result of reading the revised order and `comparison` is the result of comparing the two orders. The customer sees the unit price change with shipping hidden.
 
 ```csharp
 StructureDisplayTree current = tree.ForDisplay(japanese);
@@ -38,18 +38,20 @@ Console.WriteLine($"{price.DisplayPath}  {previous?.Text} → {price.Text}  {pri
 明細・7・単価  100 → 50  変更
 ```
 
-- **親子をたどる**　`current.Root` から `Children` をたどり、`Name` と `Text` を使います。ルートを隠すと `Root` は null です。子だけをすべて隠したときはルートが残ります。表示用の文字列はプレーンテキストです。HTML に埋め込む際はエスケープしてください。
-- **値を並べる**　`current.Values` は表示順に単一値のノードを返します。空文字と null は `IsEmptyString` と `IsNull` で区別できます。小数の単価を別システムに渡す場合は、丸める前の値を `tree.Values` から取得します。
-- **左右を対応付ける**　`screen.Before` と `screen.After` はそれぞれ `StructureDisplayTree` です。明細を並べ替えても、`GetCounterpart` は比較時の対応に従います。相手が表示されていないときは null を返します。追加と削除は該当する側で子までたどれます。
-- **変更を数える**　この例の `ChangeCount` は 2、`HiddenChangeCount` は 1 です。追加した明細の一部を隠すと、明細の追加 1 件を `PartiallyVisibleChangeCount` に数えます。平坦化で変更箇所のノードがなくなり、変更全体が表示されている場合は `UnrepresentedChangeCount` に数えます。
+This reads “Lines · 7 · Unit price, 100 → 50, Modified.”
 
-たとえば明細 7 と 8 の順序を入れ替えてから明細 8 を隠すと、左右とも明細 7 だけが見えます。この場合、並べ替えは `HiddenChangeCount` に 1 件として含まれます。明細一覧のノードには元の比較結果を示す `StructureChangeKind.Reordered` が残ります。
+- **Navigate the hierarchy.** Start with `current.Root`, follow `Children` and display `Name` and `Text`. Hiding the root makes `Root` null. Hiding all its children leaves the root in place. Display strings are plain text. Escape them if you insert them into HTML yourself.
+- **List the values.** `current.Values` yields scalar nodes in display order. Use `IsEmptyString` and `IsNull` to distinguish empty strings from nulls. To send an unrounded decimal price to another system, take the original value from `tree.Values`.
+- **Match the two sides.** Both `screen.Before` and `screen.After` are `StructureDisplayTree` values. `GetCounterpart` follows the comparison's matches even after reordering. It returns `null` if the other side has no visible match. For additions and removals, you can walk the children on the side where the item exists.
+- **Count changes.** Here `ChangeCount` is 2 and `HiddenChangeCount` is 1. Hiding part of a new line counts the addition once in `PartiallyVisibleChangeCount`. If flattening removes the node for a change but the entire change is still visible, `UnrepresentedChangeCount` includes it.
 
-`ForDisplay` は表示対象をまとめて書式化します。同じ画面を描き直すときは結果を使い回せます。比較では既定で差分に関連する項目に絞ります。全項目を表示する場合は `DifferencesOnly = false` にします。表の配置を指定する `Layout` はツリーの形に影響しません。
+For example, swap lines 7 and 8 and hide line 8. Only line 7 is visible on each side. The reorder contributes one to `HiddenChangeCount`, even though the list node still reports the original `StructureChangeKind.Reordered` change.
 
-### 変更を一件ずつ調べる
+`ForDisplay` formats the visible items together. Reuse the result when redrawing the same view. A comparison shows items related to changes by default. Set `DifferencesOnly = false` to include unchanged items too. `Layout` affects the output table and leaves the tree structure intact.
 
-`screen.Changes` には、非表示の変更も含めて、比較した順に変更が入ります。`Change` は元の `comparison.Changes` にある変更そのものです。`Before` と `After` から、その変更箇所を直接表す表示項目に移れます。追加、削除、非表示、平坦化などで対応する表示項目がない側は null です。
+### Inspect individual changes
+
+`screen.Changes` includes hidden changes in the order of the original comparison. Each entry's `Change` is the corresponding change from `comparison.Changes`. `Before` and `After` give the display nodes representing the change directly. For additions, `Before` is null. For removals, `After` is null. Hiding or flattening a node can also leave either reference null.
 
 ```csharp
 foreach (var item in screen.Changes)
@@ -60,13 +62,13 @@ foreach (var item in screen.Changes)
 }
 ```
 
-- `Visibility` は変更の全体を確認できれば `Visible`、一部なら `PartiallyVisible`、確認できなければ `Hidden` です。並べ替えが見えなくても一覧の項目は残るため、項目の有無とは別に確認します。
-- 表示項目から変更へ戻るには `DirectChange` を使います。追加した明細の単価は、明細の追加に含まれます。単価の `DirectChange` は null で、`RelatedChange` は明細の追加を指します。null だった配送設定に値が入った場合、`IsBoundary` が true の配送設定で一件の変更となり、子の送料もその変更に含まれます。
-- 数値の丸めなどで、値が異なるのに書式適用後の文字列が同じになった場合は `HasDisplayCollision` が true です。翻訳した注記を解析せずに判定できます。
+- `Visibility` is `Visible` if the entire change can be seen, `PartiallyVisible` if only part is visible and `Hidden` otherwise. Check this separately from whether the node exists. A list can remain visible when its reorder is hidden.
+- From a display node, follow `DirectChange` back to the change at that location. The unit price on a newly added line is part of the addition. Its `DirectChange` is null and its `RelatedChange` points to that addition. When a null shipping group receives a value, the group has `IsBoundary` set to `true`. The single change at that boundary includes its child fee.
+- For a modified scalar whose old and new values format to the same text, `HasDisplayCollision` is `true`. Use this flag to detect rounding collisions without parsing translated status messages.
 
-### 左右で順序や階層を変える
+### Change the order or hierarchy on one side
 
-たとえば変更後の送料だけを一段上に出す場合は、変更前と変更後の順に二つのスタイルを渡します。表示名、言語、書式、非表示の項目を左右それぞれで決められます。差分に絞るかどうかは比較全体で決まるため、`DifferencesOnly` は両側で揃えます。
+To move only the revised shipping fee up one level, pass the original style first and the revised style second. Each side can have its own labels, language, formats and hidden items. Both styles must agree on `DifferencesOnly` because the comparison uses a single setting for that filter.
 
 ```csharp
 var compact = japanese.WithMember<Order>(nameof(Order.Shipping),
@@ -76,47 +78,47 @@ foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonO
     Console.WriteLine($"{leftNode?.Depth} {leftNode?.Name} → {rightNode?.Depth} {rightNode?.Name}");
 ```
 
-- `EnumeratePairs()` は変更後の表示順を保ちます。上の例は変更前を優先します。反対側だけにある項目は、その側で次に対応が取れる項目の直前に置きます。続く対応がなければ末尾に置きます。左右に同じ送料があっても、変更前の深さは 2、変更後は 1 です。
-- 一つの表示ツリーや任意の表示項目から `EnumerateNodes()` を呼ぶと、起点を含めて親から子の順にたどれます。`Depth` は表示ツリーのルートを 0 とする深さです。`SourceIndex` は元の一覧での位置、`DisplayIndex` は表示上の親の中での位置です。どちらも 0 始まりです。先頭を隠すと、元の位置が 1 の明細が表示上は 0 になります。
-- `node.GetSourceNode()` は表示前の項目を返します。`review.GetSourceNode(node, StructureSide.Before)` を使えば、変更後に見えている項目から、対応する変更前の項目が非表示でも元の値を取得できます。別の `ForDisplay` で得た項目はこの画面に属さないため、`GetCounterpart` と `GetSourceNode` は null を返します。追加した項目の変更前など、元から存在しない側は null です。元の一覧での位置は同じ引数で `review.GetSourceIndex(node, StructureSide.Before)` を呼びます。
+- `EnumeratePairs()` preserves the after side's display order by default. The example prefers the before side. An item unique to the other side goes immediately before the next match on that side or at the end if no match follows. The same fee is at depth 2 before and depth 1 after.
+- Call `EnumerateNodes()` on a display tree or any display node to walk it in depth-first order, starting with the node itself. `Depth` starts at 0 for the display root. `SourceIndex` gives the original list position, and `DisplayIndex` gives the position within the displayed parent. Both are zero-based. If you hide the first line, the line at original index 1 moves to display index 0.
+- `node.GetSourceNode()` returns the underlying node. Given a visible node on the after side, `review.GetSourceNode(node, StructureSide.Before)` retrieves the corresponding original value even when that item is hidden on the before side. A side that never had a value, such as the before side of an addition, returns `null`. Use `review.GetSourceIndex(node, StructureSide.Before)` for its original list index. `GetCounterpart` and `GetSourceNode` on a display comparison also return `null` when passed a node from a separate call to `ForDisplay`.
 
-[表示状態と左右の対応のテスト](../tests/DisplayContracts/DisplayChanges.cs) では、片側の非表示、平坦化、追加・削除と並べ替えの組み合わせを検証します。
+The [display and matching tests](../tests/DisplayContracts/DisplayChanges.cs) cover hiding on one side, flattening and combinations of additions, removals and reordering.
 
-> 表示ツリーは元の値や変更への参照を保持します。`GetSourcePath()` には実際のキーも含まれます。非表示にしてもアクセス制御はできません。画面を共有する前に渡すデータとキーを確認してください。
+> Display trees keep references to the original values and changes. `GetSourcePath()` includes actual keys. Hiding items cannot enforce access control. Check which data and keys you share before passing the view to someone else.
 
-## 表示言語と数値書式
+## Language and number formats
 
-項目名には .NET の `Display`、送料の金額には `DisplayFormat` を付けます。[モデル](../tests/OrderExample/Order.cs) と [日本語](../tests/OrderExample/Labels.ja.resx)・[既定言語](../tests/OrderExample/Labels.resx) のリソースを参照してください。
+Use .NET's `Display` attribute for names and `DisplayFormat` for the shipping amount. See the [model](../tests/OrderExample/Order.cs) and the [Japanese](../tests/OrderExample/Labels.ja.resx) and [default](../tests/OrderExample/Labels.resx) resources.
 
-- `UICulture` は見出し、項目名、列挙値の翻訳に使います。`Culture` は数値や日付の書式に使います。指定を省くと、それぞれスタイル作成時の `CurrentUICulture` と `CurrentCulture` を使います。
-- `GetFields()` で最上位、`GetFields(parent)` で直下を取得できます。項目の `GetDisplayName(ja)` は注文がまだなくても呼び出せます。
-- `DisplayFormat` の `DataFormatString` は値があるとき、`NullDisplayText` は値が null のときに使います。明細が存在しない場合は別の状態です。グループ全体に単一値用の表示書式は指定できません。
+- `UICulture` selects the language for headings, field names and enum values. `Culture` formats dates and numbers. They default to `CurrentUICulture` and `CurrentCulture` when the style is created.
+- `GetFields()` returns the top-level fields. `GetFields(parent)` returns the direct children. You can call a field's `GetDisplayName(ja)` before any order is available.
+- `DisplayFormat.DataFormatString` formats a value and `NullDisplayText` supplies text for null. A missing line has a separate state. Scalar formats cannot be applied to a whole group.
 
-### 配送伝票だけで項目名と順序を変える
+### Customize the names and order on a shipping slip
 
-[配送伝票の定義](../examples/OrderReview/ShippingNotice.cs) では、伝票番号を先に、送料を後に表示します。生成と Reflection で同じ属性を使えます。
+In the [shipping slip model](../examples/OrderReview/ShippingNotice.cs), the slip number appears first and the fee follows. Generated and reflection-based schemas use the same attributes.
 
-| 変えたいもの | 指定例 | そのまま使える .NET の設定 |
+| Setting | Example | .NET attributes you can keep |
 |---|---|---|
-| 固定の表示名 | `[StructureDisplayName("送料")]` | `Display.Order` と `DisplayFormat` |
-| 言語ごとの表示名 | `[StructureDisplayName(typeof(ShippingNotice), nameof(ShippingNotice.FeeName))]` | `Display.Order` と `DisplayFormat` |
-| 表示の順序 | `[StructureDisplayOrder(1)]` | `Display.Name` と `DisplayFormat` |
+| Fixed name | `[StructureDisplayName("送料")]` | `Display.Order` and `DisplayFormat` |
+| Name by language | `[StructureDisplayName(typeof(ShippingNotice), nameof(ShippingNotice.FeeName))]` | `Display.Order` and `DisplayFormat` |
+| Display order | `[StructureDisplayOrder(1)]` | `Display.Name` and `DisplayFormat` |
 
-`FeeName` は `UICulture` を受け取る `public static string FeeName(CultureInfo ui)` です。伝票番号は `Display` の「No.」を使い、送料は日本語で「送料」、英語で「Shipping fee」と表示します。表示順は小さい値が先です。比較順や保存する項目 ID は変わりません。
+`public static string FeeName(CultureInfo ui)` receives the `UICulture`. The slip number keeps the label “No.” from `Display`. The fee displays as “送料” in Japanese and “Shipping fee” in English. Lower order numbers come first. This preserves the comparison order and persisted field IDs.
 
-## 見せ方を切り替える
+## Choose a layout
 
-[同じ注文を 8 通りに表示した例](../examples/OrderReview/tables.md) では、明細 7 の単価は半分、数量は 2 倍になりました。横持ちでは小計が同じだと分かり、縦持ちでは変わった項目だけを追えます。[表示例のコード](../examples/OrderReview/OrderLayouts.cs) で比較するのは最初の 1 回です。
+In [eight views of one order](../examples/OrderReview/tables.md), the unit price on line 7 halves and the quantity doubles. The wide table makes the unchanged subtotal easy to see. The long table can show only the changed fields. The [layout example](../examples/OrderReview/OrderLayouts.cs) compares the orders once at the start.
 
-| 読みたい内容 | レイアウト | 出力 |
+| What you want to see | Layout | Output |
 |---|---|---|
-| 注文の親子関係 | `Tree` | 単一入力は入れ子のリスト、比較は階層付きの表 |
-| 項目の場所と値 | `Flat()` | 1 項目ずつ、親を含む名前と値を並べた表 |
-| 配送と明細を別々に確認 | `Grouped()` | グループを見出しにした表 |
-| 明細の単価・数量・小計 | `Flat(StructureTableShape.Wide)` | 明細ごとに 1 行、項目ごとに 1 列 |
-| 変更のあった項目だけ | `Flat(StructureTableShape.Long)` | 明細と項目の組ごとに 1 行 |
+| Hierarchy of the order | `Tree` | Nested list for a single input, hierarchical table for a comparison |
+| Field locations and values | `Flat()` | One row per item with its full display path and value |
+| Shipping and lines separately | `Grouped()` | Tables with group headings |
+| Unit price, quantity and subtotal | `Flat(StructureTableShape.Wide)` | One row per line and one column per field |
+| Only the fields that changed | `Flat(StructureTableShape.Long)` | One row per line and field combination |
 
-`japanese` は [README の表示設定](../README.md#同じ変更を日本語と英語で表示する) です。配置を省くと、単一入力は階層表示、比較は表示パスと値の表になります。表の形は `Flat` と `Grouped` の両方で指定できます。グループ表の `Depth` はルートを 0 として数えます。明細の一覧が 1、その下の明細 7 が 2 です。`Depth` の既定値は 1 で、1 以上を指定します。
+`japanese` is the [style in the README](../README.md#display-one-comparison-in-two-languages). With no layout specified, a single input uses a hierarchical display and a comparison uses a table of paths and values. Both `Flat` and `Grouped` accept a table shape. For grouped tables, count `Depth` from 0 at the root. The list of lines is at depth 1 and line 7 is at depth 2. The minimum and default `Depth` are both 1.
 
 ```csharp
 var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
@@ -126,46 +128,46 @@ var vertical = japanese with { Layout = new StructureLayout.Flat(StructureTableS
 var byLine = japanese with { Layout = new StructureLayout.Grouped(StructureTableShape.Wide) { Depth = 2 } };
 ```
 
-`comparison.After.RenderHtml(wide)` は変更後の値を並べます。`comparison.RenderMarkdown(vertical)` は変更した項目を縦に並べます。比較で変更のない値も見たいときは `DifferencesOnly = false` を指定します。
+`comparison.After.RenderHtml(wide)` lists the revised values. `comparison.RenderMarkdown(vertical)` lists changes in long format. Set `DifferencesOnly = false` to see unchanged values in a comparison.
 
-- 入れ子や別々の一覧は表を分け、要素同士を掛け合わせません。縦持ちでは出現順に書き出すため、子の一覧を挟むと親の続きは別表になります。
-- 横持ちでは、同じ翻訳名でも元の項目が違えば別の列です。一つの明細だけに違う表示名を付けた場合も、その名前の列を分けます。同じ名前の列を読み分けるには `WithMember` で表示名を変えます。
-- 横持ちで表示する値がない欄は、[左右の対応に応じて区別します](#横持ちの欄が空くとき)。空いた欄を埋めるために元の注文を読み直すことはありません。
-- 横持ちは見出しを決めるために表示する値を保持し、空いた欄も出力します。変更がまばらなときや明細ごとに異なる表示名が多いときは縦持ちが適しています。
+- Nested and separate collections get separate tables, avoiding a Cartesian product. Long tables follow encounter order. When a nested collection intervenes, the remaining fields of the parent continue in another table.
+- Wide tables use separate columns for different source fields even if their translations match. Giving a single line a different name for a field also creates a separate column for that label. To distinguish identically named columns, change their display names with `WithMember`.
+- A wide table [distinguishes several kinds of empty cells](#when-a-wide-table-has-empty-cells). The renderer never rereads the original order to fill gaps.
+- A wide table retains visible values to determine column headings and emits cells for gaps. Prefer long tables for sparse changes or when field labels often vary by line.
 
-### 横持ちの欄が空くとき
+### When a wide table has empty cells
 
-[明細ごとの金額と注記の例](../tests/RenderContracts/TableContent.cs)では、金額が 15 から 20 に変わります。別の明細にも金額があり、両側で金額の列が残ります。`DifferencesOnly = false` で変更のない金額も表示し、`InlineValues = false` で左右の欄を分けています。明細 1 の金額を隠すときは、金額の経路を `HiddenPaths` に指定します。
+In the [amount and note example](../tests/RenderContracts/TableContent.cs), one amount changes from 15 to 20. Another line has an amount too, so the column remains on both sides. `DifferencesOnly = false` includes unchanged amounts and `InlineValues = false` keeps the before and after cells separate. To hide the amount on line 1, the test puts its path in `HiddenPaths`.
 
-| 画面の設定と入力 | 変更前 | 変更後 |
+| Input and display settings | Before | After |
 |---|---|---|
-| 金額を両側に表示 | 15 | 20 |
-| 変更前だけ金額を隠す | 未投影 | 20 |
-| 変更後だけ金額を隠す | 15 | 未投影 |
-| 同じ明細の金額を両側で隠す | 非表示 | 非表示 |
-| 金額 72 の明細を追加する | 欠損 | 72 |
-| 注記を null から空文字列に変える | (null) (null) | 空文字列 |
+| Show the amount on both sides | 15 | 20 |
+| Hide only the original amount | Not projected | 20 |
+| Hide only the revised amount | 15 | Not projected |
+| Hide the amount on that line on both sides | Hidden | Hidden |
+| Add a line with amount 72 | Missing | 72 |
+| Replace a null note with an empty string | (null) (null) | Empty string |
 
-片側だけを隠し、対応する値が元のツリーに残っているときは、画面に出ていない側を「未投影」と表示します。両側とも同じ経路を非表示にすると、その明細で空いた欄は「非表示」になります。元から明細がない場合は「欠損」です。null の表示は値の書式と状態の注記を含みます。
+The Japanese output uses `未投影` (Not projected) for a cell whose source value exists but is visible only on the other side. Hiding the same path on both sides produces `非表示` (Hidden) for both cells. A line absent from the input produces `欠損` (Missing). The null cell includes both the formatted value and a status note. `空文字列` marks an empty string.
 
-## 項目の表示を調整する
+## Adjust a field's appearance
 
 ```csharp
 var byShipping = japanese.WithMember<Order>(nameof(Order.Shipping), new() { Order = 1 });
 var table = comparison.RenderMarkdown(byShipping);
 ```
 
-- `WithMember` は宣言した型とメンバー ID に合う全箇所、`WithPath` は元の経路の 1 箇所に適用します。翻訳された名前は ID に使いません。
-- `new StructureLayout.Flat { UseFullPath = false }` で項目名だけを表示します。親を含める場合の区切りは `StructureStyle.PathSeparator` で指定します。`Flatten` は表示上の親を一段省き、`FlattenSeparator` で親と子の表示名をつなげます。
-- 元の経路、[繰り返しの要素](collection-display.md#辞書の値や配列の要素をまとめて表示する)またはメンバー、宣言型、項目の既定書式、共通数値書式の順で書式を探します。同じ範囲では `StructureSide.Before` や `After` に指定した書式が共通の書式に優先します。
-- `StructureStyle.Labels` で、表のキー列の見出し（`Key`）、最上位の名前（`Root`）、左右の区切り（`InlineSeparator`）、状態の文言（`Hidden`、`NotProjected`、`Collapsed` など）もアプリの言語に合わせられます。
-- 出力先を指定するときは `comparison.WriteMarkdown(writer, japanese)` または `WriteHtml` を使います。呼び出し元がライターを閉じます。
+- `WithMember` applies to every occurrence matching the declaring type and member ID. `WithPath` targets one original path. Translated names cannot serve as IDs.
+- `new StructureLayout.Flat { UseFullPath = false }` displays just the field name. When showing parent names, set the separator with `StructureStyle.PathSeparator`. `Flatten` removes one displayed parent level and `FlattenSeparator` joins the parent and child names.
+- Format lookup starts with the original path, then the [collection element](collection-display.md#format-dictionary-values-and-array-elements) or member, declared type, field default and common number format. Within a scope, a format for `StructureSide.Before` or `After` overrides the shared format.
+- Use `StructureStyle.Labels` to localize the key heading (`Key`), root name (`Root`), separator between values (`InlineSeparator`) and status text such as `Hidden`, `NotProjected` and `Collapsed`.
+- To write to a destination, use `comparison.WriteMarkdown(writer, japanese)` or `WriteHtml`. The caller closes the writer.
 
-> `WithPath` や `WithMember` で同じ対象を再指定すると、その対象の設定全体を置き換えます。たとえば `Hidden = true` の後に `Label` だけを指定すると、項目が再び表示されます。両方を一つの `StructureItemStyle` にまとめるか、非表示にする経路を `HiddenPaths` に指定してください。
+> A second `WithPath` or `WithMember` for the same target replaces all of its settings. For example, setting just `Label` after setting `Hidden = true` makes the item visible again. Put both settings in one `StructureItemStyle` or list the hidden path in `HiddenPaths`.
 
-## 表示文字列で明細を探す
+## Filter lines by display text
 
-[項目選択の例](selection.md) で取得した `fields` は `Order.StructureFields` です。
+Here `fields` is `Order.StructureFields` from the [selection example](selection.md).
 
 ```csharp
 var lines = fields.Lines;
@@ -174,11 +176,11 @@ var byText = lines.WhereDisplayValue(lines.UnitPrice, display, text => text == "
 var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 ```
 
-`byText` は画面に表示する共通書式で金額が「100.00」になる明細を選びます。`byValue` は元の数値を使います。比較では片側だけが一致する場合も変更前後の明細を調べるので、明細 7 の単価が 100 から 50 に変わったことを確認できます。
+`byText` uses the shared display format to match amounts that read “100.00”. `byValue` tests the original number. When comparing, a match on either side brings both versions into the comparison. You can see the price on line 7 drop from 100 to 50 even though 50 no longer matches.
 
-## 選んだ項目を次回も使う
+## Reuse a selection later
 
-ここで保存する `selected` は[注文の例](../README.md#比較する項目を決める)で指定した送料、明細 7 の単価と小計です。キーや位置を使った選択を復元し、別の言語で表示できます。直前の `byText` と `byValue` のように関数を含む条件は保存できないので、[アプリの再起動時に組み立て直します](restart.md)。
+Here `selected` is the selection of shipping, unit price and subtotal from the [order walkthrough](../README.md#choose-the-fields-to-compare). The price and subtotal both belong to line 7. You can restore a selection by key or position and display the results in another language. Filters that contain functions, such as `byText` and `byValue` above, cannot be saved. [Rebuild them when your application restarts](restart.md).
 
 ```csharp
 var saved = selected.SaveSelection();
@@ -186,4 +188,4 @@ var restored = schema.RestoreSelection(saved);
 var replay = restored.Compare(before, after);
 ```
 
-> レコードの位置パラメーターでは `[property: StructureSchemaIgnore]` のように公開プロパティを対象にします。`field:` は非公開の格納先に付くため、公開プロパティの値は除外されません。`[StructureSchemaIgnore]` で単独の項目を除外しても、`[StructureSchemaKey]` を兼ねる値は行の見出しや経路に現れます。`ByKey` で選ぶと保存した JSON にもキーが含まれます。照合には共有してよい識別子を使ってください。
+> On positional record parameters, target the public property with `[property: StructureSchemaIgnore]`. Using `field:` targets the private backing field and leaves the public property in the schema. Even if `[StructureSchemaIgnore]` removes a value as a separate field, a value that also serves as `[StructureSchemaKey]` can appear in row headings and paths. Selecting it with `ByKey` includes the key in saved JSON. Choose identifiers that are safe to share.

@@ -1,8 +1,8 @@
-# 注文の明細に計算用の型を組み合わせる
+# Add a pricing model to order lines
 
-[English](extensions.en.md) ・ [ガイド一覧](README.md)
+[日本語](extensions.ja.md) · [All guides](README.md)
 
-注文と明細のモデルを変えずに、小計と税込額を見積書に追加します。[実行プロジェクト](../tests/TypedPricing/Program.cs) と同じ定義です。[パッケージを追加したコンソールアプリ](package-usage.md)の `Program.cs` に、次の二つのコードを上から順に貼り付けてください。別のグループの中の値を選ぶ場合は [TypedViews.cs](../tests/TypedPricing/TypedViews.cs) も参照してください。
+Add a subtotal and a tax-inclusive total to a quote while keeping the original order and line models. These are the definitions from the [runnable project](../tests/TypedPricing/Program.cs). Paste the two code blocks in order into `Program.cs` in [a console app with the package installed](package-usage.md). See [TypedViews.cs](../tests/TypedPricing/TypedViews.cs) for selecting a value inside another group.
 
 ```csharp
 using Immutive.StructuralView;
@@ -24,7 +24,7 @@ foreach (var change in changes) Console.WriteLine($"{change.Before!.Value} → {
 if (changes.Length != 3 || calls != 2) throw new Exception($"Count {changes.Length}, calls {calls}");
 ```
 
-同じファイルの末尾にモデルを宣言します。
+Add the model declarations at the end of the same file.
 
 ```csharp
 [GenerateStructureSchema("orders")]
@@ -38,35 +38,39 @@ public sealed class Pricing(Line line)
 }
 ```
 
-数量が 2 から 3、小計が 200 から 300、税込額が 220 から 330 に変わります。配列の順序が変わってもキー 7 を追跡します。数量だけを取得するときには変換を実行しません。小計と税込額を比較するときは同じ側の同じ要素で一つの計算モデルを共有します。`calls` は変換回数を確かめるための変数です。比較では変更前と変更後に 1 回ずつ、合計 2 回変換します。`Total` から再び `Subtotal` を呼ぶと、掛け算はもう一度行います。高価な処理の結果を再利用するには、[単価を一度だけ取得する例](views.md#単価を一度だけ取得して金額と税額に使う)のように計算モデル側で共有してください。
+The quantity changes from 2 to 3, the subtotal from 200 to 300, and the total from 220 to 330. The selection follows line 7 by key when the array is reordered. Reading only the quantity skips the conversion. When you compare the subtotal and total, both fields share one pricing object per element on each side.
 
-## 二つの Get が決めること
+`calls` measures the number of conversions. The comparison converts the line once before and once after the revision, for a total of two calls. Accessing `Subtotal` again inside `Total` still performs the multiplication again. To reuse expensive work, share the result within the pricing model, as in [the example with a single price lookup](views.md#share-a-price-lookup).
 
-- `pricing.Get(Pricing.StructureFields.Total)` は、今回追加した計算モデルの税込額を指定します。
-- `line7.Get(total)` は、その税込額を読み取る明細を ID 7 に絞ります。
+## What each Get selects
 
-保存した選択には変換関数が入りません。再起動後は注文に同じ計算モデルと変換を追加し、`quote.RestoreSelection` で復元します。[再起動と移行](restart.md)
+- `pricing.Get(Pricing.StructureFields.Total)` identifies the tax-inclusive total in this particular extension.
+- `line7.Get(total)` selects the line whose total you want to read, here the line with ID 7.
 
-## 追加先と入力の選び方
+The saved selection omits the conversion function. After restarting the app, extend the order with the same pricing model and conversion, then call `quote.RestoreSelection`. See [restarting and migrating](restart.md).
 
-| 目的 | 操作 | 計算への入力 |
+## Choose where to add fields and which input to use
+
+| Goal | Operation | Input to the calculation |
 |---|---|---|
-| 単独の明細に料金を追加 | `Extend(view, map, out var fields)` | ルート |
-| 繰り返しの外にある注文の配送設定だけに追加 | `Extend(group, view, map, out var fields)` | 注文。配送設定が null なら実行しない |
-| 全明細に小計と税込額を追加 | `Extend(repeat, view, map, out var fields)` | 個々の明細 |
-| すべての住所に送料を追加 | `ExtendAll<Address>("shipping", b => …)` | 各住所 |
-| 同じ住所定義を共有する配送先と請求先だけに追加 | `ExtendShared(address, "shipping", b => …)` | 対象の住所 |
-| 部品と作業の両方に小計と税込額を追加 | `ExtendAll(view, (Charge c) => Calculate(c), out var fields)` | 個々の部品や作業 |
-| 同じ定義の部品と作業だけに小計と税込額を追加 | `ExtendShared(shared, view, Calculate, out var fields)` | その定義を使う部品や作業 |
-| 自己参照する部品の親だけに追加し、定義も再利用 | `ExtendRoot(b => …)` | 親部品 |
+| Add charges to a standalone line | `Extend(view, map, out var fields)` | The root |
+| Extend only the order's shipping group outside a repeat | `Extend(group, view, map, out var fields)` | The order. A null shipping group skips the conversion. |
+| Add a subtotal and total to each line | `Extend(repeat, view, map, out var fields)` | Each line |
+| Add a shipping fee to every address | `ExtendAll<Address>("shipping", b => …)` | Each address |
+| Extend only the shipping and billing addresses that share one definition | `ExtendShared(address, "shipping", b => …)` | Each matching address |
+| Add a subtotal and total to both parts and labor | `ExtendAll(view, (Charge c) => Calculate(c), out var fields)` | Each part or labor entry |
+| Add both amounts only where parts and labor share a definition | `ExtendShared(shared, view, Calculate, out var fields)` | Parts and labor entries using that definition |
+| Extend only the parent of a recursive part and keep the definition reusable | `ExtendRoot(b => …)` | The parent part |
 
-計算モデルには生成・手書き・Reflection の再利用可能なオブジェクト定義を指定します。選択済みの定義は渡せません。追加先で項目 ID や追加の ID が重複すると拒否されます。`Without` で除いた項目の ID も[一括追加では再利用できません](../tests/ExtensionScopes/Boundaries.cs)。型付き項目は同じモデルでも別の変換で追加した項目と混在できません。`fields.Get` で計算モデルの直下や子グループ内の単一値を選べます。計算モデル内の繰り返しを経由する指定は、`All()` で全件を選ぶ場合も対象外です。
+Use a reusable object schema for the pricing model. You can generate it, build it by hand or use reflection. Complete the extension before calling `Select`. Duplicate member or extension IDs at the destination are rejected. In a bulk extension, [IDs removed by `Without` remain reserved](../tests/ExtensionScopes/Boundaries.cs). Keep typed fields tied to their own conversion, even if another conversion uses the same pricing model.
 
-[孫部品にだけ計算を加える例](../tests/ExtensionScopes/Program.cs)では、追加先を `children.All().Repeat(nested)` とし、すべての親を対象にします。`Extend` の段階で外側の一覧を特定のキーや位置に絞ると拒否されます。明細 7 のように個別の要素を選ぶのは、定義を完成させてからです。
+`fields.Get` accepts scalar fields directly on the pricing model or inside a child group. Paths through a repeat in the pricing model are unsupported, including those using `All()`.
 
-`ExtendAll` と `ExtendShared` には、単一値を一つずつ登録する方法と、[単一値をまとめた計算モデルを指定する方法](bulk-pricing.md)があります。計算モデルにグループや繰り返しを含む場合は、追加先ごとに `Extend` を使います。型指定では元の宣言型を使い、共有指定では配置した定義の実体を使います。同じ ID・内容でも別々に作った定義は区別します。自己参照は対象に含み、別の ID で合成した追加先には広げません。識別子は追加の宣言ごとに決め、同じ宣言の単位や比較規則は全配置で共有します。
+The [example extending only grandchild parts](../tests/ExtensionScopes/Program.cs) uses `children.All().Repeat(nested)` to include all parents. `Extend` rejects a nested destination if you narrow an outer list by key or index. Choose specific elements, such as line 7, after completing the schema.
 
-[住所と部品の例](../tests/ExtensionScopes/Program.cs)では、同じ型を使う 3 か所、同じ定義を共有する 2 か所、個別指定した 1 か所の違いを確認できます。一括追加の戻り値を使って要素を選ぶ例も含みます。追加の定義は入力を読む前に完成させ、最後に `Select` で位置を選びます。
+`ExtendAll` and `ExtendShared` accept individual scalars or [a pricing model made up of scalars](bulk-pricing.md). If the pricing model contains groups or repeats, use `Extend` at each destination. `ExtendAll` uses the original declared type. `ExtendShared` uses the actual definition instance. Separately built definitions remain distinct even when their IDs and contents match. These operations cover recursive references, but do not spread to other definitions composed under independent IDs. Give each extension its own ID. The units and comparison rules for a declaration apply to every placement.
+
+The [addresses and parts example](../tests/ExtensionScopes/Program.cs) contrasts three placements of the same type, two sharing a definition and one chosen individually. It also selects elements using fields returned by a bulk extension. Finish constructing the schema before reading input. Use `Select` as the final step to choose locations.
 
 ```sh
 dotnet run --project tests/TypedPricing -c Release -f net10.0

@@ -52,16 +52,16 @@ def check_types(root, cases, exported):
         raise ValueError(f"公開型の一覧が空または重複しています。{names}")
     mapped = set()
     covered = set()
-    phases = {"定義", "選択", "評価", "比較", "表示", "出力"}
+    phases = {"Definition", "Selection", "Evaluation", "Comparison", "Display", "Output"}
     text = (root / "docs/public-types.md").read_text(encoding="utf-8")
     for line in text.splitlines():
-        if not line.startswith("| ") or line.startswith("| 操作 "):
+        if not line.startswith("| ") or line.startswith("| Operation "):
             continue
         phase, ids, listed = map(str.strip, line.strip("|").split("|"))
-        references = {int(i) for i in ids.split("・")}
+        references = {int(i) for i in ids.split(", ")}
         if phase not in phases or not references <= set(cases):
             raise ValueError(f"操作または利用場面を確認してください。{line}")
-        for cell in listed.split("、"):
+        for cell in listed.split(", "):
             name = cell.strip("`")
             if cell != f"`{name}`" or not name or name in mapped:
                 raise ValueError(f"公開型の表記または重複を確認してください。{cell}")

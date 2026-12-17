@@ -39,7 +39,7 @@ def contracts(cases):
     for target in TARGETS:
         executed = set()
         for project in projects:
-            args = ["README.md"] if project.stem == "OrderExample" else []
+            args = ["README.md", "README.ja.md"] if project.stem == "OrderExample" else []
             with tempfile.TemporaryDirectory() as folder:
                 report = Path(folder) / "cases.tsv"
                 dll = project.parent / "bin/Release" / target / (project.stem + ".dll")
@@ -158,7 +158,7 @@ def main():
     run(sys.executable, "-m", "unittest", "discover", "-s", "eng")
     verify_docs(ROOT)
     cases = index(ROOT)
-    if cases != index(ROOT, "docs/use-cases.en.md"):
+    if cases != index(ROOT, "docs/use-cases.ja.md"):
         raise RuntimeError("日英の利用場面の番号と実行例が一致しません。")
     guides = {
         "README.md": EXAMPLE,
@@ -177,9 +177,11 @@ def main():
         for code in re.findall(r"```csharp\n(.*?)```", text, re.S):
             if code.strip() not in example:
                 raise RuntimeError(f"{document} のコードと注文例が一致しません。")
-    for name in ("README.md", "README.en.md"):
-        if (ROOT / EXAMPLE / "order.md").read_text(encoding="utf-8") not in (ROOT / name).read_text(encoding="utf-8"):
-            raise RuntimeError(f"{name} の変更表が注文例と一致しません。")
+    for name in ("README.md", "README.ja.md"):
+        readme = (ROOT / name).read_text(encoding="utf-8")
+        for output in ("order.html", "order.md"):
+            if (ROOT / EXAMPLE / output).read_text(encoding="utf-8") not in readme:
+                raise RuntimeError(f"{name} の変更表が注文例 {output} と一致しません。")
     check_project_list(ROOT, PROJECTS)
     run("dotnet", "build", "src/StructuralView" if args.aot else SOLUTION,
         "-c", "Release", "-warnaserror", "-m:2")

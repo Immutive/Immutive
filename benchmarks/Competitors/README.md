@@ -1,38 +1,38 @@
-# 注文の差分と計算項目を他の実装と比較する
+# Compare order changes and calculated fields across libraries
 
-[English](README.en.md) ・ [性能測定](../README.md) ・ [ガイド一覧](../../docs/README.md)
+[日本語](README.ja.md) · [Benchmarks](../README.md) · [All guides](../../docs/README.md)
 
-注文の更新を知らせるには、変更が一つでもあると分かれば足ります。監査では、どの明細のどの値が変わったかが必要です。ここでは、**同じ入力から同じ答えを得る操作**ごとに、時間と割り当て量を比べます。
+To notify a customer about an order update, you may only need to know whether anything changed. An audit needs the affected lines and their old and new values. We compare time and allocations for **operations that answer the same question with the same input**.
 
-[測定結果の一覧](../README.md#他の実装との比較) ／ [日時別の記録](results/) ／ [競合比較の実行履歴](https://github.com/Immutive/StructuralView/actions/workflows/competitors.yml)
+[Results index](../README.md#comparisons-with-other-implementations) · [Reports by date](results/) · [Workflow history](https://github.com/Immutive/StructuralView/actions/workflows/competitors.yml)
 
-## 測定するタイミング
+## When to measure
 
-- リリース候補が固まったら、[前回の記録](../README.md#他の実装との比較)と候補を照合します。測定対象や条件が変わった場合は、配布を検討しているコミットで測定します。
-- キー照合、遅延評価、変更の列挙、計算項目などを大きく変えた場合は、統合後の代表的なコミットで測定します。改善幅を確認する場合は、変更前後で測定コードと環境をそろえます。
-- 比較対象の版、.NET、入力や判定方法を変えたときは、結果の意味や除外条件も再確認します。同じコミットと条件の記録があれば、その記録を使えます。
+- When you have a release candidate, check [the latest report](../README.md#comparisons-with-other-implementations) against it. If the code being measured or the conditions have changed, measure the proposed release commit.
+- After substantial changes to key matching, lazy evaluation, change enumeration or computed fields, measure a representative commit after integration. Use the same benchmark code and environment to compare versions.
+- When a product version, .NET version, input or validation rule changes, review the meaning of the results and any exclusions. Reuse an existing report for the same commit and conditions.
 
-[専用ワークフロー](../../.github/workflows/competitors.yml)を手動で起動します。通常の PR や push、定期実行、配布処理では動きません。通常 CI の[性能回帰検査](../README.md)と[公開版との対測定](../../docs/assurance.md#新旧のパッケージを同じ入力で測る)は継続します。競合製品との倍率はリリースの合否に使いません。
+Run the [dedicated workflow](../../.github/workflows/competitors.yml) manually. Pull requests, pushes, schedules and releases do not start it automatically. Standard CI still runs [performance regression checks](../README.md) and [paired measurements against the published package](../../docs/assurance.md). Ratios against third-party libraries have no bearing on whether a release passes.
 
-## 測定と記録
+## Run and record the benchmarks
 
-Linux x64、[指定の SDK](../../global.json)、.NET 10 と 11 のランタイム、Python 3.10 以上を使用します。リポジトリのルートから実行します。比較専用の[プロジェクト](Competitors.csproj)は同じコミットの本体と生成器を参照し、[外部パッケージ](packages.lock.json)をロックした版で復元します。通常のソリューションと配布物にこれらの依存は加わりません。
+Use Linux x64, the [pinned SDK](../../global.json), both the .NET 10 and 11 runtimes and Python 3.10 or later. Run commands from the repository root. The [benchmark project](Competitors.csproj) references the library and generator from the same commit and restores the [locked versions of external packages](packages.lock.json). Those dependencies stay outside the regular solution and the distributed package.
 
-| 目的 | コマンド | 出力先 |
+| Goal | Command | Destination |
 |---|---|---|
-| 集計の異常系を検査 | `python3 -m unittest discover -s benchmarks/Competitors` | 端末。外部パッケージの復元なし |
-| 実装中に答えと検査対象を確認 | `python3 benchmarks/Competitors/run.py --check` | 端末。計時なし |
-| 測定結果を手元で確認 | `python3 benchmarks/Competitors/run.py` | `artifacts/competitors/` |
-| 測定結果を Git に残す | `python3 benchmarks/Competitors/run.py --record` | `benchmarks/Competitors/results/` |
-| 保存した記録を再検査 | `python3 benchmarks/Competitors/run.py --verify "$REPORT_DIR"` | 端末。再計測なし |
+| Check how aggregation handles invalid data | `python3 -m unittest discover -s benchmarks/Competitors` | Terminal, no external package restore |
+| Check results and coverage during development | `python3 benchmarks/Competitors/run.py --check` | Terminal, no timing |
+| Review measurements locally | `python3 benchmarks/Competitors/run.py` | `artifacts/competitors/` |
+| Keep a report in Git | `python3 benchmarks/Competitors/run.py --record` | `benchmarks/Competitors/results/` |
+| Validate a saved report | `python3 benchmarks/Competitors/run.py --verify "$REPORT_DIR"` | Terminal, no new measurements |
 
-`REPORT_DIR` には一回の記録を収めたディレクトリを指定します。たとえば `REPORT_DIR=benchmarks/Competitors/results/2026-12-16T233718Z-5d423145fb45` です。
+Set `REPORT_DIR` to the directory for one run, for example `REPORT_DIR=benchmarks/Competitors/results/2026-12-16T233718Z-5d423145fb45`.
 
-測定時は変更のない作業ツリーを使い、ほかの負荷を避けます。各回に UTC の日時とコミット ID を付け、すべての検査が通った段階で新しいディレクトリを作ります。以前の記録は上書きしません。
+For timing, start with a clean working tree and avoid other loads. Each run records the UTC timestamp and commit ID. Once all checks succeed, the script creates a new directory and leaves earlier reports intact.
 
-GitHub では [Actions の Competitors](https://github.com/Immutive/StructuralView/actions/workflows/competitors.yml) で対象のブランチまたはタグを選び、Run workflow を実行します。完了後に概要と成果物を確認します。ローカルと GitHub のどちらか一方で測れば足ります。
+On GitHub, select the branch or tag in [Actions → Competitors](https://github.com/Immutive/StructuralView/actions/workflows/competitors.yml) and choose **Run workflow**. Review the summary and artifact when the run finishes. One measurement, either local or on GitHub, is sufficient.
 
-GitHub で測定した場合は、GitHub CLI にログインした上で、実行 URL の `/runs/` に続く番号をシェル変数 `RUN_ID` に設定します。測定したコミットで以下を実行すると、空の一時ディレクトリにダウンロードして照合できます。
+For a GitHub run, authenticate the GitHub CLI and set the shell variable `RUN_ID` to the number following `/runs/` in the workflow run URL. Run these commands at the measured commit to download the report into an empty temporary directory and check it.
 
 ```sh
 download="$(mktemp -d)" &&
@@ -40,56 +40,56 @@ gh run download "${RUN_ID:?}" --name competitor-report --dir "$download" &&
 python3 benchmarks/Competitors/run.py --verify "$download"/*
 ```
 
-GitHub から取得した場合は `$download` 内の日時付きディレクトリを、同名の記録がないことを確かめて `benchmarks/Competitors/results/` にコピーします。手元で `--record` を使った場合は、そこに記録が作られます。どちらの場合も結果ディレクトリ全体を Git に追加し、[日本語](../README.md)と[英語](../README.en.md)の一覧から新しい記録へのリンクを同じ PR に含めます。記録を再検査するときは、測定したコミットの集計コードを使います。測定表だけを手で修正せず、検査条件を変更したら再測定します。
+For downloaded results, check for a name collision and copy the timestamped directory under `$download` into `benchmarks/Competitors/results/`. A local run with `--record` writes directly there. In both cases add the entire result directory to Git and link it from the [English](../README.md) and [Japanese](../README.ja.md) indexes in the same PR. Recheck saved reports using the aggregation code from the measured commit. If validation rules change, measure again and keep the original tables intact.
 
-## 比較の範囲
+## What the comparison covers
 
-★ は各製品の機能を使って確認、○ はアプリ側の処理を組み合わせて確認、空欄に相当する「—」は今回の対象外です。未検証の機能の有無は判断できません。
+★ means the library performed the operation. ○ includes application code. A dash (—) marks work outside the scope of these tests. The table makes no claims about untested capabilities.
 
-| 実装 | 単価の差分 | 金額の取得 | 金額を ID で照合 | 4 項目の比較と再利用 | ID と計算項目を選択 |
+| Implementation | Unit price changes | Read amount | Match amounts by ID | Compare four fields and reuse results | Select IDs and computed fields |
 |---|---|---|---|---|---|
 | StructuralView | ★ | ★ | ★ | ★ | ★ |
 | CompareNETObjects | ★ | — | — | — | — |
 | SmartObjectDiffKit | ★ | — | — | — | — |
 | ObjectDiff.Net | ★ | — | — | — | — |
 | aqua-graphcompare | ★ | — | — | — | — |
-| Mapster、Mapperly | — | ★ | ○ 辞書 | ○ | — |
+| Mapster, Mapperly | — | ★ | ○ Dictionary | ○ | — |
 | Mapster + CompareNETObjects | — | — | ★ | — | — |
-| DeltaMapper、JetMapper | — | ★ | — | — | — |
+| DeltaMapper, JetMapper | — | ★ | — | — | — |
 | Mapsicle.Audit | — | ★ | — | ★ | — |
 | Dictionary | — | — | ○ | — | — |
-| JSON の 2 構成、XML | — | — | ○ | — | — |
+| Two JSON configurations, XML | — | — | ○ | — | — |
 | GraphQL.NET | — | — | — | — | ★ |
 
-### 明細の単価が変わったか
+### Did a line's unit price change?
 
-[差分比較](Diff/DiffCases.cs)では 128・1,024・4,096 件の明細を使います。添字 `i` に対して ID は `50000 + i`、単価は `i + 1`、変更後は符号を反転します。変更なし、先頭だけ、末尾だけ、0 番から 10 件ごと、全件の 5 通りです。左右は別の不変入力でキーは一意、集合と順序は同じです。
+The [difference benchmarks](Diff/DiffCases.cs) use 128, 1,024 and 4,096 lines. At index `i`, the ID is `50000 + i` and the unit price is `i + 1`. A changed price flips sign. The five patterns are no changes, first line only, last line only, every tenth line starting at zero, and all lines. The two immutable inputs are distinct instances with the same unique keys in the same order.
 
-| 操作 | 取得するもの | 計測に含める範囲 |
+| Operation | Requested result | Timed work |
 |---|---|---|
-| `full` | 全変更 | StructuralView は `Changes.ToArray()`、他製品は全件の比較結果を返すまで。各製品の持つ付加情報は異なります |
-| `count` | 件数 | 各実装の結果から件数を取得。StructuralView は列挙と `VisitChanges` の両方を測定 |
-| `any` | 変更の有無 | StructuralView は `HasChanges` と最初の通知で止める `VisitChanges`、CompareNETObjects は差分の上限 1、他製品は比較結果の判定 |
+| `full` | All changes | StructuralView calls `Changes.ToArray()`. Each other implementation returns its full comparison result. Extra details vary by library. |
+| `count` | Number of changes | Get the count from each implementation. Measure both enumeration and `VisitChanges` for StructuralView. |
+| `any` | Whether anything changed | StructuralView uses `HasChanges` or stops `VisitChanges` at the first notification. CompareNETObjects caps differences at one. The other implementations inspect the comparison result. |
 
-StructuralView は生成した定義を基準に、Reflection の定義も測ります。CompareNETObjects は順序を無視して `CollectionMatchingSpec` に ID を指定し、SmartObjectDiffKit は `DiffKey`、ObjectDiff.Net は `MatchCollectionElementsByKey`、aqua-graphcompare は `ObjectKey` を使います。
+The baseline uses a generated StructuralView schema. The benchmark also measures a schema built with reflection. CompareNETObjects ignores collection order and specifies the ID in `CollectionMatchingSpec`. SmartObjectDiffKit uses `DiffKey`, ObjectDiff.Net uses `MatchCollectionElementsByKey`, and aqua-graphcompare uses `ObjectKey`.
 
-計時前に種類、明細 ID、項目、旧値と新値、件数、有無を確認します。結果が異なる外部実装は同じ条件の 3 操作を `incompatible` として外します。aqua-graphcompare は割り当てを抑えるため、128 件を超える入力を `budget` として除外します。予期しない例外や基準の不一致があると測定は失敗します。
+Before timing, the benchmark checks the change kind, line ID, field, old and new values, count and existence of changes. If an external implementation disagrees, all three operations for that condition are excluded as `incompatible`. To limit memory use, the benchmark skips aqua-graphcompare for inputs over 128 lines and records `budget`. An unexpected exception or a mismatch in the baseline fails the run.
 
-[順序や欠損の検査](Diff/Features.cs)では、ID 73 の重複、3 件の並べ替え、追加・削除・単価変更・残存キーの順序変更が同時に起きる入力、空からの追加、子の追加・変更、辞書の欠損と null、矩形配列の値と形状を調べます。通知の意味と粒度が異なるので、各製品が返した件数や例外名を記録します。
+The [behavior checks](Diff/Features.cs) cover duplicate ID 73, a three-line reorder, simultaneous additions, removals, price changes and reordered surviving keys, adding to an empty collection, adding or changing a child, missing and null dictionary values, and the values and shape of a rectangular array. Notification meaning and granularity vary, so the checks record the counts or exception names returned by each implementation.
 
-### 計算した金額を取得して比較する
+### Read and compare calculated amounts
 
-[入力と期待値](Views/ViewCases.cs)を作り、計算式は数量 × 単価に統一します。StructuralView の基準は計算項目を宣言した手書きの定義です。
+The benchmark builds the [inputs and expected results](Views/ViewCases.cs) using quantity × unit price throughout. The StructuralView baseline uses a hand-written schema with a calculated field.
 
-- [単品](Views/SingleLine.cs) の `read` は 2 × 20 の取得、`pair` は 4 × 10 に変えても同額の場合と 2 × 21 に変えて 40 → 42 になる場合です。Mapster と [Mapperly](Views/LineMapper.cs) は投影した整数をアプリが比較します。DeltaMapper は更新先の作成と Patch、Mapsicle.Audit は変換と変更検出、JetMapper は入力ごとの Builder と差分取得を含みます。
-- [一覧](Views/KeyedAmounts.cs) の `keyed` は 128・1,024 件の変更なし、末尾 1 件、全件の 3 通りです。変換や文書作成から、変更した ID・旧金額・新金額のリストができるまでを測ります。辞書は左右で ID が一意かつ同じ集合という前提を利用します。Mapster と CompareNETObjects の組み合わせはパスから ID を取り出す処理も含みます。JSON は ID をキーとするオブジェクトを直接作り、XML は直列化して XMLUnit で ID を照合します。右側を逆順にした入力でも照合結果を検査し、計時時は同順にします。
-- [4 項目](Views/FourAmounts.cs) は12 個単位の箱数、金額のうち 100 を超えた分、単価を 10 で整数除算した価格帯、金額の順です。入力は変わっても計算結果は同じ場合、最初だけ、最後だけ、すべて変わる場合を調べます。`four-any` は有無、`four-full` は比較して全変更を集計、`four-reuse` は取得済みの結果だけを再集計します。Mapster と Mapperly の比較と一覧化には専用のアプリコードを使います。
-- [機能の確認](Views/ViewChecks.cs)では、StructuralView の選択の保存と復元、GraphQL.NET の問い合わせ、件数の増減と順序変更、JSON パッチの適用を検査します。通信やファイル出力は測定しません。
+- [Single line](Views/SingleLine.cs). `read` gets the result of 2 × 20. `pair` compares it with 4 × 10 (unchanged) or 2 × 21 (40 → 42). For Mapster and [Mapperly](Views/LineMapper.cs), application code compares the projected integers. DeltaMapper includes creating the destination and applying the patch, Mapsicle.Audit includes conversion and change detection, and JetMapper includes creating a `Builder` for each input and reading the differences.
+- [Collection](Views/KeyedAmounts.cs). `keyed` tests 128 and 1,024 lines with no changes, a change to the last line or changes to every line. Timing starts with conversion or document construction and ends with a list of changed IDs and their old and new amounts. The dictionary approach assumes unique, identical sets of IDs. Mapster with CompareNETObjects includes extracting IDs from paths. The JSON implementations construct objects keyed by ID directly. The XML implementation serializes the data and matches IDs with XMLUnit. Correctness checks also reverse the right side. Timed runs use the same order on both sides.
+- [Four fields](Views/FourAmounts.cs). The fields in order are whole cases of 12, the excess amount above 100, the price band (unit price divided by 10 using integer division) and the amount. A changed input can leave all computed values unchanged or change only the first, only the last or all four. `four-any` tests for any change, `four-full` compares and aggregates all changes, and `four-reuse` aggregates a previously obtained result again. Application code compares and lists the results of Mapster and Mapperly.
+- [Behavior checks](Views/ViewChecks.cs). These cover saving and restoring selections in StructuralView, GraphQL.NET queries, membership and order changes and applying JSON patches. Timings exclude network and file output.
 
-## 数値の読み方
+## Reading the numbers
 
-[計測処理](Program.cs)では入力作成や事前の照合を除き、比較のたびに新しい結果を得ます。再利用は別の操作として測定します。定義や設定、変換関数は再利用できる場合に事前に準備します。初回起動や JIT の時間は対象外です。
+The [measurement code](Program.cs) excludes input construction and preliminary checks. Each comparison obtains a fresh result. Reuse is a separate operation. Reusable definitions, configuration and conversion functions are prepared in advance. Startup and JIT time are excluded.
 
-.NET 10 と 11 でそれぞれ実装の実行順を正順、逆順、正順、逆順とする 4 プロセスを使います。各条件で 1 バッチが約 2 ms 以上になるまで反復数を倍増します（最大 524,288 回）。さらに 2 バッチで準備し、7 バッチの 1 操作あたりの時間と割り当て量の中央値を記録します。時間は経過時間、割り当て量は現在のスレッドのマネージド割り当てで、GC 後の保持量は含みません。
+For each of .NET 10 and 11 the runner starts four processes, alternating forward and reverse implementation order. It doubles the iterations for each condition until a batch takes about 2 ms or more, with a limit of 524,288 iterations. After two more warm-up batches, it records the median elapsed time and the median allocated bytes per operation over seven batches. Allocations cover managed memory on the current thread and exclude retained heap size after garbage collection.
 
-[全条件と機能検査](matrix.py)の重複や欠落、対象ランタイム、計測順、検査結果、計測値の範囲を確認してから[集計](report.py)します。`measurements.tsv` に 4 回の中央値、時間の最小・最大値、同じ入力・操作の StructuralView に対する時間比と割り当て比を出します。基準が 0 の比や測定対象外は `NA` です。異なる環境の数値や、返す情報量の違う操作から一律の速さは判断できません。
+The [set of conditions and behavior checks](matrix.py) defines the expected entries. The [report generator](report.py) checks for missing and duplicate entries, verifies the target runtimes and execution order, checks outcomes and validates measurement ranges. `measurements.tsv` reports medians across the four processes, minimum and maximum time, and the ratios of time and allocations to StructuralView for the same input and operation. `NA` marks a zero baseline or an excluded measurement. Compare measurements from the same environment and account for the information each operation returns.

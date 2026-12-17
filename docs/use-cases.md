@@ -1,79 +1,79 @@
-# 利用場面と回帰テスト
+# Use cases and regression tests
 
-[English](use-cases.en.md) ・ [ガイド一覧](README.md)
+[日本語](use-cases.ja.md) · [All guides](README.md)
 
-番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.md)です。42〜45 は、比較・表示・出力の組み合わせを調べます。[公開型と利用場面](public-types.md)からも番号を探せます。
+Cases 01–39 use the same numbers as the [original inventory](https://github.com/Immutive/StructuralView/issues/87). Cases 40 and 41 exercise [design assumptions](design.md) shared by multiple use cases. Cases 42–45 cover interactions between comparison, display and output. You can also look up a case by [public type](public-types.md).
 
-## 例を実行する
+## Run an example
 
-初めて使う場合は[パッケージだけで明細を比較する例](package-usage.md)から始めてください。以下の表は、特定の動作を確かめたいときに、モデルと検査を含むコードを探すための索引です。
+If you are new to StructuralView, start with the [package-only order example](package-usage.md). Use the table below to find models and executable checks for a specific behavior.
 
-たとえば 17 の [`CheckRequestedRows`](../tests/SelectionContracts/Program.cs) は、単価を明細 ID 10、7、9 の順に要求します。変更前の注文にあるのはこのうち ID 7 だけで、結果は順に欠損、100、欠損です。リポジトリのルートから次のコマンドを実行すると、17 を含むプロジェクト全体を検査します。
+For example, [`CheckRequestedRows`](../tests/SelectionContracts/Program.cs) in case 17 requests unit prices for line IDs 10, 7 and 9 in that order. Of these three lines, the original order contains only line 7, so the results are missing, 100 and missing. Run this command from the repository root to execute the entire project, including case 17.
 
 ```sh
 dotnet run --project tests/SelectionContracts -c Release -f net10.0
 ```
 
-.NET 11 では `-f net11.0` を指定します。ほかの C# 例も、リンク先のファイルを含むプロジェクトを指定してください。39 の Python スクリプトはパッケージを使い、[モデルとアプリを別プロジェクトにする手順](../skills/structuralview/SKILL.md)を検査します。[全体の検証手順](verification.md)
+For .NET 11, specify `-f net11.0`. For the other C# examples, substitute the project containing the linked file. The Python script in case 39 follows the [separate model and application project instructions](../skills/structuralview/SKILL.md) using the package. See the [full verification steps](verification.md).
 
-## 実装中に困ったら
+## Troubleshooting
 
-- **同じ位置で複数の単価が欠損する**　17 の例で明細 10 と 9 はどちらも `Lines` までしかたどれません。どの指定から来た値かを区別するには [`CheckOrigins`](../tests/SelectionContracts/SelectionScreen.cs) で `SelectionIndex` を確認してください。`All()` のように一つの指定から複数の値が得られる場合にも使えます。
-- **保存した選択を復元できない**　25 の [`FindProblems`](../tests/SelectionContracts/SelectionScreen.cs) は入力を読まずに、復元時のエラーと[定義の変更](restart.md)を照合します。4 件の設定のうち 1、3、4 番目の不備を設定順に返します。
+- **Several missing prices have the same path.** In case 17, the paths for lines 10 and 9 both end at `Lines`. See how [`CheckOrigins`](../tests/SelectionContracts/SelectionScreen.cs) uses `SelectionIndex` to identify the request behind a result. It also works when one request such as `All()` yields multiple values.
+- **A saved selection fails to load.** In case 25, [`FindProblems`](../tests/SelectionContracts/SelectionScreen.cs) cross-references restoration errors with [changes in the definition](restart.md) before reading any input. It reports problems with the first, third and fourth settings out of four, in the original order.
 
-## 利用場面の一覧
+## Use cases
 
-| 番号 | 利用場面 | 確かめること | 実行例 |
+| No. | Task | What the example checks | Source |
 |---|---|---|---|
-| 01 | モデルから生成 | 矩形配列、Flags、相互再帰を生成と Reflection で確認する | [Program](../tests/StructuralView.GeneratorTests/Program.cs) |
-| 02 | 既存モデルの取り込み | 型を変更せずに対象メンバーや要素の扱いを宣言する | [TypeRules](../tests/TypedPricing/TypeRules.cs) |
-| 03 | 変更があれば保存 | `HasChanges` は差分の有無と一致する | [CheckCaching](../tests/SelectionContracts/Program.cs) |
-| 04 | 値と変更を集計 | `VisitValues` と `VisitChanges` は途中で停止できる | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |
-| 05 | 差分を監査 | 同じ定義の `Read` 同士で値と失敗を再利用し、別の定義で読んだツリーや比較結果の片側を拒否する | [TreeReuse](../tests/ChangeReuse/TreeReuse.cs) |
-| 06 | 比較範囲をモデルで指定 | 属性で単一値と構造の扱いを選ぶ | [Program](../tests/StructuralView.GeneratorTests/Program.cs) |
-| 07 | 用途別の比較 | 型の既定を項目ごとに上書きしても他の項目に波及しない | [TypeRules](../tests/TypedPricing/TypeRules.cs) |
-| 08 | 単一の入力を一覧にする | `Read` の `Values` から指定した値を得る | [CheckOrders](../tests/SelectionContracts/Program.cs) |
-| 09 | 子と順序を調べる | 元の位置と並べ替え前後の順序を区別する | [TreeNavigation](../tests/ChangeReuse/TreeNavigation.cs) |
-| 10 | 位置から再検索 | 相対パスを組み立てて部分ツリーを探す | [TreeNavigation](../tests/ChangeReuse/TreeNavigation.cs) |
-| 11 | 翻訳後の位置追跡 | 表示用の識別子を変えても比較キーと元の位置をたどれる | [CollectionDisplay](../tests/DisplayContracts/CollectionDisplay.cs) |
-| 12 | 親をまたいで項目を移す | 固定 ID の項目を再取得し、重複は拒否する | [StableIds](../tests/SelectionContracts/StableIds.cs) |
-| 13 | 定義の共有と派生 | 宣言型、共有した定義、特定の配置を区別する | [Program](../tests/ExtensionScopes/Program.cs) |
-| 14 | 計算モデルの一括追加 | 同じキーでも配置別に変換し、同じ配置の計算項目で変換を共有する | [BulkPricing](../tests/ExtensionScopes/BulkPricing.cs) |
-| 15 | 計算を組み込む | ルートと明細に計算を追加し、対象外の計算は実行しない | [Program](../tests/TypedPricing/Program.cs) |
-| 16 | 定義から項目を選ぶ | 合成後の項目を探索して選び、型付きの指定と結果を照合する | [TypedViews](../tests/TypedPricing/TypedViews.cs) |
-| 17 | 単一値を選ぶ | `Select` で選んだ単価をキーで特定し、欠損を含めて指定順に取得する | [CheckRequestedRows](../tests/SelectionContracts/Program.cs) |
-| 18 | 要素を条件と書式で絞る | 値による絞り込みと表示後の文字列による絞り込みを使い分ける | [PriceRecovery](../tests/TypedPricing/PriceRecovery.cs) |
-| 19 | 経路上の要素を選ぶ | 辞書のキーと値、矩形配列の座標を区別して復元する | [MapAndCoordinate](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) |
-| 20 | 欠損と null | 取得した null、親が null、要素なしを分ける | [CheckStates](../tests/SelectionContracts/Program.cs) |
-| 21 | 独自の状態値 | 元の値を保ち、数値と代替文字、取得不能、エラーを扱う | [StatefulPrices](../tests/TypedPricing/StatefulPrices.cs) |
-| 22 | 回復した価格を探す | 同じ表示でも取込エラーから通常値に戻った商品だけを選ぶ | [PriceRecovery](../tests/TypedPricing/PriceRecovery.cs) |
-| 23 | 選択の保存と復元 | 設定の順序とキーを保ち、不一致を検出する | [Program](../tests/SelectionContracts/Program.cs) |
-| 24 | DB の列に保存 | 入れ子の要素指定を分解し、順序、照合規則、キーを照合して再構成する | [SelectionParts](../tests/SelectionContracts/SelectionParts.cs) |
-| 25 | 復元エラーの一括表示 | 不備を元の設定の番号に対応付ける | [SelectionScreen](../tests/SelectionContracts/SelectionScreen.cs) |
-| 26 | 保存した定義と照合 | 移動した項目を削除と追加に分けず、同じ ID の変更として検出する | [StableIds](../tests/SelectionContracts/StableIds.cs) |
-| 27 | 再帰する定義を再構成 | 規則を再登録し、改訂を検出して選択を引き継ぐ | [Reopen](../tests/ExtensionScopes/Reopen.cs) |
-| 28 | 表示構造の既定値 | モデルで宣言した既定値と画面固有の設定を照合する | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
-| 29 | 左右別の表示 | 左右に異なるスタイルを適用しても比較結果を保つ | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
-| 30 | 表示から逆引き | 表示位置から元の値、直接の変更と関連する変更をたどる | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
-| 31 | 左右の対応と非表示の集計 | 片側が隠れた場合を含めて左右の表示を照合する | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
-| 32 | 翻訳・数値書式と比較 | 比較済みの値を複数の言語や数値書式で表示する | [Program](../tests/DisplayContracts/Program.cs) |
-| 33 | 表示規則とリソース | 入力を取得する前に不足している翻訳を見つける | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
-| 34 | 複数の画面で再利用 | 同じ入力の再表示で値を取り直さない | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
-| 35 | 文字列と出力先 | Markdown・HTML の文字列と書き込み結果を照合する | [Program](../tests/RenderContracts/Program.cs) |
-| 36 | 媒体別の配置 | 出力順や展開の深さを変え、表示済みの内容を再利用する | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
-| 37 | 列名・注記・パス | 表示言語や差分に合わせて見出しと注記を確認する | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
-| 38 | 配列を順次処理 | 全件の走査と途中終了で値や変更の順序を保つ | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |
-| 39 | 別アセンブリから利用 | 実パッケージを使ってモデルと利用側を別々に構築して実行する | [verify_usage](../eng/verify_usage.py) |
-| 40 | 不変の入力 | 同じ住所を二か所に置き、一部を共有した改訂後も元の値を読める | [ImmutableInputs](../tests/ChangeReuse/ImmutableInputs.cs) |
-| 41 | 論理ツリー | 二重の繰り返しで定義と実要素を分け、入力なしで項目と祖先をたどれる | [CheckLogicalTree](../tests/SelectionContracts/Program.cs) |
-| 42 | 別表記のキーで比較 | 直接比較、再比較、左右の反転と全停止位置での通知を検査する | [ComparisonOrder](../tests/SelectionContracts/ComparisonOrder.cs) |
-| 43 | 並べ替えの見え方 | 左右に見える明細から優先順と可視性を判定する | [DisplayOrder](../tests/DisplayContracts/DisplayOrder.cs) |
-| 44 | HTML の構造 | 辞書の表示方法と表の配置ごとに見出し、セル、変更行を照合する | [TableContent](../tests/RenderContracts/TableContent.cs) |
-| 45 | 横持ちの空欄 | 未投影、非表示、欠損、null、空文字列を区別する | [TableContent](../tests/RenderContracts/TableContent.cs) |
+| 01 | Generate a schema from a model | Compare generated and reflection-based schemas for rectangular arrays, flags and mutually recursive types. | [Program](../tests/StructuralView.GeneratorTests/Program.cs) |
+| 02 | Use an existing model | Declare which members to include and how to treat elements without changing the model type. | [TypeRules](../tests/TypedPricing/TypeRules.cs) |
+| 03 | Save only when something changed | `HasChanges` agrees with the presence of changes. | [CheckCaching](../tests/SelectionContracts/Program.cs) |
+| 04 | Aggregate values and changes | Both `VisitValues` and `VisitChanges` support early termination. | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |
+| 05 | Audit differences | Compare two trees from `Read` on the same schema, reusing values and failures. Reject trees read with a different schema and trees taken from either side of a comparison. | [TreeReuse](../tests/ChangeReuse/TreeReuse.cs) |
+| 06 | Choose the scope of comparison on the model | Use attributes to treat a member as a scalar or explore its structure. | [Program](../tests/StructuralView.GeneratorTests/Program.cs) |
+| 07 | Tailor a comparison | Overriding a type default for one field leaves other fields unaffected. | [TypeRules](../tests/TypedPricing/TypeRules.cs) |
+| 08 | List values from one input | Use `Values` on the result of `Read` to retrieve the selected values. | [CheckOrders](../tests/SelectionContracts/Program.cs) |
+| 09 | Inspect children and order | Distinguish original positions from the order before and after sorting. | [TreeNavigation](../tests/ChangeReuse/TreeNavigation.cs) |
+| 10 | Find a subtree by its location | Construct a relative path and use it to look up a subtree. | [TreeNavigation](../tests/ChangeReuse/TreeNavigation.cs) |
+| 11 | Trace a translated label | Recover the comparison key and original location after changing the displayed identifier. | [CollectionDisplay](../tests/DisplayContracts/CollectionDisplay.cs) |
+| 12 | Move a field to a different parent | Retrieve a field by its stable ID and reject duplicates. | [StableIds](../tests/SelectionContracts/StableIds.cs) |
+| 13 | Share and specialize a schema | Distinguish the declared type, a shared schema and one particular placement of that schema. | [Program](../tests/ExtensionScopes/Program.cs) |
+| 14 | Add a calculation model | Convert separately at different placements even for the same key. Computed fields at the same placement share a conversion. | [BulkPricing](../tests/ExtensionScopes/BulkPricing.cs) |
+| 15 | Add calculations | Attach calculations to the root and to lines, skipping those outside the selection. | [Program](../tests/TypedPricing/Program.cs) |
+| 16 | Select fields by inspecting a schema | Find and select fields after composing schemas, then compare the results with a typed selection. | [TypedViews](../tests/TypedPricing/TypedViews.cs) |
+| 17 | Select a scalar | Use `Select` to request unit prices by key. Return values in request order, including missing entries. | [CheckRequestedRows](../tests/SelectionContracts/Program.cs) |
+| 18 | Filter by value or format | Distinguish a filter on raw values from one on formatted strings. | [PriceRecovery](../tests/TypedPricing/PriceRecovery.cs) |
+| 19 | Select elements along a path | Restore dictionary keys, dictionary values and rectangular array coordinates distinctly. | [MapAndCoordinate](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) |
+| 20 | Distinguish missing values from null | Distinguish a null value, a null ancestor and a missing element. | [CheckStates](../tests/SelectionContracts/Program.cs) |
+| 21 | Represent application-specific states | Preserve the original value while handling numbers, substitute text, unavailable data and errors. | [StatefulPrices](../tests/TypedPricing/StatefulPrices.cs) |
+| 22 | Find recovered prices | Even when two labels look identical, select only products that went from an import error to a regular value. | [PriceRecovery](../tests/TypedPricing/PriceRecovery.cs) |
+| 23 | Save and restore a selection | Preserve order and keys and detect mismatches. | [Program](../tests/SelectionContracts/Program.cs) |
+| 24 | Store selections in database columns | Decompose nested element selectors and reconstruct them after checking order, matching rules and keys. | [SelectionParts](../tests/SelectionContracts/SelectionParts.cs) |
+| 25 | Report restoration problems together | Associate problems with the original positions in the saved settings. | [SelectionScreen](../tests/SelectionContracts/SelectionScreen.cs) |
+| 26 | Compare with a saved definition | Recognize a moved field as a change to the same ID instead of separate removal and addition events. | [StableIds](../tests/SelectionContracts/StableIds.cs) |
+| 27 | Rebuild recursive schemas | Register the rules again, detect revisions and carry selections forward. | [Reopen](../tests/ExtensionScopes/Reopen.cs) |
+| 28 | Set display defaults | Check model defaults against screen-specific settings. | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
+| 29 | Style each side independently | Preserve the comparison when using different styles on each side. | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 30 | Look up a displayed item | Trace its display location to the original value, direct change and related changes. | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 31 | Pair displayed nodes and count hidden changes | Match the two sides even when one is hidden. | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 32 | Translate and format numbers | Present previously compared values in multiple languages and number formats. | [Program](../tests/DisplayContracts/Program.cs) |
+| 33 | Inspect display rules and resources | Detect missing translations before reading the input. | [DisplayDefaults](../tests/DisplayContracts/DisplayDefaults.cs) |
+| 34 | Reuse results across screens | Display the same result again without reading values a second time. | [DisplayTree](../tests/DisplayContracts/DisplayTree.cs) |
+| 35 | Return strings or write to a writer | Compare Markdown and HTML strings with output written through a writer. | [Program](../tests/RenderContracts/Program.cs) |
+| 36 | Choose layouts by output medium | Reuse the displayed content while changing order or expansion depth. | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
+| 37 | Customize headings, notes and paths | Check headings and notes against the display language and changes. | [ComparisonLayout](../tests/RenderContracts/ComparisonLayout.cs) |
+| 38 | Process arrays sequentially | Preserve the order of values and changes in a full traversal and when stopping early. | [ArrayVisits](../tests/SelectionContracts/ArrayVisits.cs) |
+| 39 | Use a separate assembly | Build the model and consumer separately from the actual package, then run the application. | [verify_usage](../eng/verify_usage.py) |
+| 40 | Share immutable inputs | Share one address between two locations and read the original values after a revision that reuses part of the data. | [ImmutableInputs](../tests/ChangeReuse/ImmutableInputs.cs) |
+| 41 | Explore the logical tree | Distinguish definitions from actual elements in nested collections. Follow fields and ancestors before supplying input. | [CheckLogicalTree](../tests/SelectionContracts/Program.cs) |
+| 42 | Match equivalent keys with different spellings | Verify direct comparison, comparison of existing trees, reversed sides and notifications at every stopping point. | [ComparisonOrder](../tests/SelectionContracts/ComparisonOrder.cs) |
+| 43 | Display reordered lines | Determine priority order and visibility from the lines visible on each side. | [DisplayOrder](../tests/DisplayContracts/DisplayOrder.cs) |
+| 44 | Inspect HTML structure | Check headings, cells and changed rows for different dictionary displays and table layouts. | [TableContent](../tests/RenderContracts/TableContent.cs) |
+| 45 | Interpret empty cells in wide tables | Distinguish an omitted projection, a hidden field, a missing value, null and an empty string. | [TableContent](../tests/RenderContracts/TableContent.cs) |
 
-## 適用範囲
+## Scope
 
-- 矩形配列、Flags、相互再帰は[生成してコンパイルするモデルと選択式](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)も参照してください。
-- 異なる型や単位は、[共通の定義に変換する例](../tests/ChangeReuse/CommonOrder.cs)のようにアプリで合わせます。比較時に名前から変換方法を決めることはできません。
-- 計算や絞り込みの関数はアプリで登録します。保存対象は定義の照合に必要な情報と選択です。[再起動時の扱い](restart.md)
-- 生成、手書き、Reflection で同じ操作ができる範囲では、同一入力で値、差分、保存と復元の結果を照合します。利用場面の実行だけで、すべての入力や性能を保証することはできません。[組合せテスト](combination-tests.md)・[性能の測定](../benchmarks/README.md)
+- For rectangular arrays, flags and mutually recursive types, see the [models and selections compiled by the generator tests](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs).
+- When the types or units differ, the application supplies the conversion, as shown in the [common order schema](../tests/ChangeReuse/CommonOrder.cs). A field name alone cannot determine how to convert a value.
+- The application registers calculations and predicates. Saved data includes selections and the information needed to check the definition. See [reopening a saved view](restart.md).
+- Where generated, handwritten and reflection-based schemas support the same operation, the tests compare values, differences, saved data and restoration on the same inputs. The cases cover specific inputs and make no general performance guarantees. See [combination tests](combination-tests.md) and [benchmarks](../benchmarks/README.md).

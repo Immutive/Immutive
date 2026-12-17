@@ -1,18 +1,18 @@
-# 部品と作業の両方に小計と税込額を追加する
+# Add subtotals and totals to both parts and labor
 
-[English](bulk-pricing.en.md) ・ [ガイド一覧](README.md)
+[日本語](bulk-pricing.ja.md) · [All guides](README.md)
 
-見積書の部品と作業には、同じ型 `Charge` を使います。両方に ID 7 があり、部品だけが並べ替わります。部品 7 の小計と税込額、作業 7 の税込額を選んで、見積書の改訂前後を比較します。
+An estimate uses the same `Charge` type for parts and labor. Both lists contain ID 7. Only the parts change order. Compare two revisions by selecting the subtotal and tax-inclusive total for part 7 and the tax-inclusive total for labor entry 7.
 
-| 選んだ項目 | 改訂前 | 改訂後 |
+| Selected field | Before | After |
 |---|---:|---:|
-| 部品 7 の小計 | 200 | 300 |
-| 部品 7 の税込額 | 220 | 330 |
-| 作業 7 の税込額 | 550 | 1,100 |
+| Subtotal for part 7 | 200 | 300 |
+| Total for part 7 | 220 | 330 |
+| Total for labor entry 7 | 550 | 1,100 |
 
-## 実行する
+## Run the example
 
-次の C# コードは[この版のパッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。リポジトリ内の[同じ例](../tests/ExtensionScopes/BulkPricing.cs)は次のコマンドで実行できます。
+The C# block below is a complete `Program.cs` for [a console app using this version of the package](package-usage.md). To run [the same example in the repository](../tests/ExtensionScopes/BulkPricing.cs), use the following command.
 
 ```sh
 dotnet run --project tests/ExtensionScopes -c Release -f net10.0
@@ -47,8 +47,8 @@ internal static class BulkPricing
             Prices.StructureSchema, (Charge c) => Calculate(c), out var prices);
         var subtotal = prices.Get(Prices.StructureFields.Subtotal);
         var total = prices.Get(Prices.StructureFields.Total);
-        // 同じキーでも、部品と作業は別々に選びます。
         // The key is local to each list. Select parts and labor separately.
+        // 同じキーでも、部品と作業は別々に選びます。
         var part = Estimate.StructureFields.Parts.ByKey(7);
         var labor = Estimate.StructureFields.Labor.ByKey(7);
         var selected = estimate.Select(part.Get(subtotal), part.Get(total), labor.Get(total));
@@ -57,8 +57,8 @@ internal static class BulkPricing
         var after = new Estimate([new(8, 1, 80m), new(7, 3, 100m)], [new(7, 2, 500m)]);
         var comparison = estimate.RestoreSelection(selected.SaveSelection()).Compare(before, after);
         if (calls != 0) throw new Exception("選択時に計算しました。");
-        // 変更を列挙したときに、各一覧の ID 7 を改訂前後で 1 回ずつ変換します。
         // Enumerating changes converts ID 7 once per list on each side.
+        // 変更を列挙したときに、各一覧の ID 7 を改訂前後で 1 回ずつ変換します。
         var changes = comparison.Changes.ToArray();
         if (calls != 4 || changes.Length != 3
             || !changes.Any(c => c is { Before.Value: 200m, After.Value: 300m })
@@ -78,27 +78,29 @@ internal static class BulkPricing
 }
 ```
 
-## どこに計算を追加するか
+## Choose where to add calculations
 
-- `ExtendAll` は元の宣言型が `Charge` のすべての配置を対象にします。入力変換の引数に `Charge` を明記すると対象の型が決まります。
-- `ExtendShared` は渡した定義を使う配置だけを対象にします。この例では生成器が部品と作業で同じ定義を使います。[配送先と請求先だけが住所の定義を共有する例](../tests/ExtensionScopes/BulkViews.cs)では、同じ型で別に定義した登録住所は対象外です。
-- どちらも自己参照先を含めて追加します。計算モデルの直下には一つ以上の単一値を定義します。子グループや繰り返しを含めたい場合は、[追加先を指定する `Extend`](extensions.md) を使います。
+- `ExtendAll` targets every placement whose original declared type is `Charge`. Specify `Charge` on the input parameter of the conversion function to select that type.
+- `ExtendShared` targets only placements that use the definition you pass. Here the generator uses the same definition for parts and labor. In the [address example](../tests/ExtensionScopes/BulkViews.cs), shipping and billing share a definition. The registered address has a separate definition for the same type and remains unchanged.
+- Both operations include recursive references. A bulk extension requires one or more scalar fields directly under the root. For a model containing child groups or repeats, [choose each destination with `Extend`](extensions.md).
 
-計算モデルのスキーマ ID は追加の ID です。計算モデルの項目に[固定 ID](stable-ids.md)がある場合、複数の配置に同じ ID を割り当てられないため一括追加を拒否します。追加先に同名の項目がある場合や、同じ ID の追加が既にある場合は定義時に拒否します。計算モデルで宣言した表示名、書式、比較規則、単位や計算規則の ID は追加先で共通です。選択では `prices.Get` で計算モデルの項目を指定し、`part.Get` や `labor.Get` で対象を決めます。保存後にアプリを再起動したら、[同じ定義と入力変換を登録してから選択を復元します](restart.md)。
+The pricing schema ID identifies the extension. A field with a [stable ID](stable-ids.md) in the pricing model would assign that ID to multiple placements, so bulk extension rejects it. A conflicting member or duplicate extension ID at the destination also causes an error during schema construction.
 
-## いつ計算するか
+The pricing model's labels, formats, comparers, units and calculation rule IDs apply to all destinations. Use `prices.Get` to choose a pricing field, then `part.Get` or `labor.Get` to specify the target. After an app restart, [register the same definitions and conversion before restoring the selection](restart.md).
 
-最初の比較では、改訂前と改訂後でそれぞれ部品 7 と作業 7 を変換するため、変換は合計 4 回です。同じ部品の小計と税込額は変換結果を共有します。部品 8 は変換しません。キーの照合は選択していない部品にも必要です。後半の `Read` は別の評価です。
+## When calculations run
 
-[同じ入力の共有と変換失敗の検査](../tests/ExtensionScopes/BulkViews.cs)のように、同じ入力インスタンスを複数の位置に置いた場合も変換は位置ごとです。変換が例外を投げた場合は、その位置のほかの項目も同じ失敗を返します。親が null なら変換を呼びません。変換が null を返すと `InvalidOperationException` になります。入力、キー、計算モデルの値は結果を使い終えるまで不変にしてください。例の `calls` は回数の確認用で、計算値には使いません。
+In the first comparison, both part 7 and labor entry 7 need conversion on each side, for a total of four calls and three changes. The Japanese console message confirms these counts. The subtotal and total of the same part share one conversion. Part 8 skips the conversion, although matching may require reading keys from unselected parts. The later `Read` starts a separate evaluation.
 
-## 個別の追加と比較する
+The [input sharing and failure tests](../tests/ExtensionScopes/BulkViews.cs) show that each location gets its own conversion even when multiple locations share an input instance. If a conversion throws, the other fields at that location report the same failure. A null parent skips the conversion. A null conversion result causes `InvalidOperationException`. Keep inputs, keys and pricing values immutable while using the results. The example uses `calls` for verification only. The counter has no effect on the amounts.
 
-[計測例](../tests/ExtensionScopes/Measurements.cs)は、部品 256 件のうち 16 件の数量を変更し、小計と税込額の差を合計します。個別の `Extend`、宣言型の `ExtendAll`、共有定義の `ExtendShared` に同じ計算モデルとデータを渡します。
+## Compare with individual extensions
+
+The [measurement example](../tests/ExtensionScopes/Measurements.cs) changes quantities on 16 of 256 parts and sums the differences in subtotals and totals. It uses the same pricing model and data for an individual `Extend`, type-based `ExtendAll` and definition-based `ExtendShared`.
 
 ```sh
 dotnet run --project tests/ExtensionScopes -c Release -f net10.0 -- --measure-bulk
 dotnet run --project tests/ExtensionScopes -c Release -f net11.0 -- --measure-bulk
 ```
 
-`one256` は ID 1 だけ、`all256` は全件を選びます。合計の差は 210 と 3,360 です。変更前後でキー取得はどちらも 512 回、変換はそれぞれ 2 回と 512 回です。合計と呼び出し回数を検査してから、ウォームアップ後の 13 標本の中央値を出力します。時間と割り当て量は同じ実行環境で比較してください。
+`one256` selects only ID 1. `all256` selects all parts. The summed differences are 210 and 3,360 respectively. Both cases read 512 keys across the two revisions. The conversion counts are 2 and 512. The benchmark checks totals and call counts before reporting the median of 13 samples after warmup. Compare execution times and allocations in the same environment.

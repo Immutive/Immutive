@@ -1,51 +1,51 @@
-# 注文のスキーマから値のツリーを作る
+# Read an order into a tree of values
 
-[English](views.en.md) ・ [ガイド一覧](README.md)
+[日本語](views.ja.md) · [All guides](README.md)
 
-同じ注文でも、配送担当者は送料を、経理担当者は明細ごとの金額を見ます。用途ごとに必要な項目を決めておけば、どの注文にも同じ読み方を使えます。
+Shipping staff need the shipping fee. Accounting needs the amount on each order line. Define the fields for each task once and use the same definition for every order.
 
-- **スキーマ** `StructureSchema<Order>` は、注文からどの項目をどう読み、どの値を同じとみなすかを決めた定義です。
-- **値のツリー** `StructureTree` は、スキーマに一つの注文を渡して得る結果です。明細 7 の単価なら、この注文の 50 という値を必要になったときに読み取ります。
+- A **schema**, `StructureSchema<Order>`, defines which fields to read, how to read them and which values count as equal.
+- A **value tree**, `StructureTree`, is the result of applying the schema to one order. When you ask for the unit price of line 7 in the revised order, the tree reads the value 50.
 
-以下は[スキーマを組み合わせる実行例](../examples/ViewComposition/Program.cs)からの抜粋です。`before` と `after` は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)の `OrderCase.Before()` と `OrderCase.After()` で作ります。[リポジトリから実行する手順](#手元で動かす)と[パッケージだけで始める手順](package-usage.md)があります。
+The snippets come from the [complete schema composition example](../examples/ViewComposition/Program.cs). The [order model and sample data](../tests/OrderExample/Order.cs) supply `OrderCase.Before()` and `OrderCase.After()` for `before` and `after`. You can [run the example from the repository](#run-the-example) or [start with the package alone](package-usage.md).
 
-![注文の定義から明細7の単価を選び、変更後の注文なら50、変更前後を比べると100から50への変更を得る](order-view.svg)
+![Select the unit price of line 7. Reading the revised order gives 50. Comparing both orders shows the price change from 100 to 50.](order-view.svg)
 
-## 繰り返しの中をたどる
+## Navigate nested collections
 
-スキーマは、**単一値**（`Scalar`）、**グループ**（`Group`）、**繰り返し**（`Repeated`）で表す論理ツリーです。グループには名前付きの子があり、繰り返しには要素の定義が一つあります。要素の中にさらにグループや繰り返しを置けます。
+A schema is a logical tree with three kinds of field. A **scalar** (`Scalar`) holds one value. A **group** (`Group`) has named children. A **repeated field** (`Repeated`) has one element definition, which can contain further groups and repeated fields.
 
-たとえば[出荷ごとの梱包数量を比べる例](../tests/SelectionContracts/Program.cs) では、次の定義を使います。
+Consider the [example comparing packing quantities by shipment](../tests/SelectionContracts/Program.cs).
 
 ```text
-出荷指示
-└─ Shipments   繰り返し（出荷 ID で照合）
-   └─ 要素      グループ
-      ├─ Id       単一値
-      └─ Packing  グループ
-         └─ Quantities  繰り返し（位置で照合）
-            └─ 要素      単一値
+Dispatch
+└─ Shipments            Repeated (match by shipment ID)
+   └─ Element           Group
+      ├─ Id             Scalar
+      └─ Packing        Group
+         └─ Quantities  Repeated (match by position)
+            └─ Element  Scalar
 ```
 
-1. 入力が届く前に、`GetFields()` と `GetFields(parent)` で定義をたどれます。出荷が 0 件でも 100 件でも、数量の定義は同じです。
-2. `Dispatch.StructureFields.Shipments.ByKey(7).Packing.Quantities.ByIndex(1)` で出荷 7 の 2 番目の数量を選びます。`Read` はその出荷指示の値のツリーを返します。
-3. `Compare` は出荷の並びが入れ替わっても同じ出荷の数量を照合します。例では 2 から 5 への変更が 1 件です。
-4. `ForDisplay` では表示用のツリーから `GetSourcePath()` で元の位置に戻れます。行と列は[表を出力するとき](display.md)に決めます。縦持ちと横持ちを切り替えても、比較結果と論理パスは共通です。
+1. Inspect the definition before any data arrives with `GetFields()` and `GetFields(parent)`. The quantity definition stays the same whether there are zero shipments or a hundred.
+2. Select the second quantity in shipment 7 with `Dispatch.StructureFields.Shipments.ByKey(7).Packing.Quantities.ByIndex(1)`. `Read` returns a tree of values for that dispatch.
+3. `Compare` matches quantities within the same shipment even if the shipments change order. Here it reports one change from 2 to 5.
+4. After `ForDisplay`, use `GetSourcePath()` on a display node to recover the original position. You choose rows and columns when you [render a table](display.md). Switching between long and wide layouts preserves the comparison and logical paths.
 
-## なぜ注文型に二つのプロパティがあるのか
+## Why the order type has two properties
 
-[注文の型](../tests/OrderExample/Order.cs) に `[GenerateStructureSchema("orders")]` を付けると、C# 14 の静的拡張プロパティが二つできます。使い分けの基準は「何をするか」と「どこを対象にするか」です。
+Adding `[GenerateStructureSchema("orders")]` to the [order type](../tests/OrderExample/Order.cs) generates two C# 14 static extension properties. Choose one according to whether you need an operation or a field.
 
-| 書き方 | 役割 | 例 |
+| Property | Purpose | Example |
 |---|---|---|
-| `Order.StructureSchema` | 注文を読む、比較する、対象を絞る | `Order.StructureSchema.Compare(before, after)` で全体を比較 |
-| `Order.StructureFields` | 生成時に分かる項目を、型と名前で指定する | `Order.StructureFields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定 |
+| `Order.StructureSchema` | Read, compare or select part of an order | `Order.StructureSchema.Compare(before, after)` compares the entire order |
+| `Order.StructureFields` | Refer to fields known at generation time by type and name | `Order.StructureFields.Lines.ByKey(7).UnitPrice` selects the unit price of line 7 |
 
-同じ注文型から、送料だけのスキーマや、税額を追加したスキーマも作れます。どれも型は `StructureSchema<Order>` です。`Order.StructureFields` で指定できるのは、このうち生成時に決まった項目です。
+From the same order type you can derive a schema for the shipping fee alone or one that adds a tax field. Each has type `StructureSchema<Order>`. `Order.StructureFields` exposes the fields known at generation time.
 
-> **開発版への更新**　モデルと利用側をそろえて再ビルドします。`RowsN`、`MapRowsN<TKey>`、`RowN` に対応する新しい補助型は `RepeatN<TScope>`、`MapN<TKey, TScope>`、`ElementN<TScope>` です。`TScope` は一覧の配置を区別するための型です。番号 N はモデルに応じて変わり、メンバー名との衝突を避けるために `_` が付くこともあります。型を明記していた場合は、次の例のように `var` で推論させると変更に強くなります。辞書用の拡張メソッドを静的に呼び出し、第 1 引数の名前を指定している場合は `Get(row: …)` を `Get(element: …)` に変更してください。この注文の単価の選択は、同じ定義と照合規則で復元できます。入れ子の一覧で以前の `Count` を選んだ場合やタプルの別名を保存した場合は、[移行手順](compatibility.md)を確認してください。
+> **Upgrading to the development version.** Rebuild the model and its consumers together. The generated helpers `RowsN`, `MapRowsN<TKey>` and `RowN` become `RepeatN<TScope>`, `MapN<TKey, TScope>` and `ElementN<TScope>`. `TScope` identifies where the list appears. The number N depends on the model, and a name can gain a trailing `_` to avoid a conflict. Prefer `var` as shown below. For static calls to the dictionary extension method with a named first argument, change `Get(row: …)` to `Get(element: …)`. With the same definition and matching rules, you can restore this order's unit price selection. For a saved `Count` on a nested list or a saved tuple alias, see the [migration guide](compatibility.md).
 
-明細 7 の単価だけを比較してみます。
+To compare just the unit price of line 7, start with the field.
 
 ```csharp
 var unitPrice = Order.StructureFields.Lines.ByKey(7).UnitPrice;
@@ -53,30 +53,30 @@ var schema = Order.StructureSchema.Select(unitPrice);
 var comparison = schema.Compare(before, after);
 ```
 
-1. `unitPrice` は明細 7 の単価を指します。まだ金額はありません。
-2. `schema` は単価に絞った `StructureSchema<Order>` です。元のスキーマもそのまま使えます。項目の追加や規則の設定は `Select` の前に行います。
-3. `comparison` では、`Before` と `After` から左右の値のツリーを、`Changes` から単価の変更を取得できます。片側の注文だけを読むなら `schema.Read(after)` を使います。
+1. `unitPrice` identifies the price on line 7. No amount has been read yet.
+2. `schema` is a `StructureSchema<Order>` restricted to that unit price. You can still use the original schema. Add fields and configure rules before calling `Select`.
+3. `comparison.Before` and `comparison.After` give you the value trees on either side. `comparison.Changes` reports the price change. To read only the revised order, use `schema.Read(after)`.
 
-比較後に表示言語を変える場合は、同じ `comparison` に別の `StructureStyle` を渡します。左右の値を表示するために、再度 `Read` を呼ぶ必要はありません。
+To switch languages, pass a different `StructureStyle` to the same `comparison`. Both sides are available without another call to `Read`.
 
-### 項目の一覧と、値の一覧
+### Field definitions and actual values
 
-- 項目を選ぶ画面では、`schema.GetFields()` で最上位の定義、`schema.GetFields(parent)` でその直下の定義を取得します。実行時に追加した項目も、そのスキーマからたどれます。
-- 特定の注文の内容を表示する画面では、`StructureTree tree = schema.Read(order);` として、`tree.Root.Children` から[値のツリー](tree.md)をたどります。`tree.Values` なら値を順に処理できます。
+- For a field picker, use `schema.GetFields()` for top-level definitions and `schema.GetFields(parent)` for immediate children. This also finds fields you added to the schema at runtime.
+- To display a specific order, call `StructureTree tree = schema.Read(order);` and navigate the [value tree](tree.md) through `tree.Root.Children`. Use `tree.Values` to process the values in sequence.
 
-`Order.StructureFields` は生成した定義を参照するためのショートカットです。このプロパティ自体は項目も値も保持しません。実行時に追加した項目は、そのとき受け取った項目や、拡張後のスキーマから指定します。
+`Order.StructureFields` provides shortcuts to the generated definitions. The property itself stores no fields or values. Refer to a runtime addition using the field returned when you added it or look it up on the extended schema.
 
-## 明細に税額を追加する
+## Add tax to a line
 
-[実行例](../examples/ViewComposition/Program.cs) では、明細の小計の 10% を税額とします。明細 7 を位置で追うと、並べ替えの後に別の明細を読む可能性があります。ここでは `Line.Id` で照合します。
+The [example](../examples/ViewComposition/Program.cs) calculates tax as 10% of the line subtotal. Tracking line 7 by position could pick up another line after a reorder. Here the matching key is `Line.Id`.
 
-| 明細 7 | 変更前 | 変更後 | 差分 |
+| Line 7 | Before | After | Result |
 |---|---:|---:|---|
-| 単価 | 100 | 50 | 変更 |
-| 数量 | 1 | 2 | 今回は選択外 |
-| 税額 | 10 | 10 | 変更なし |
+| Unit price | 100 | 50 | Changed |
+| Quantity | 1 | 2 | Outside the selection |
+| Tax | 10 | 10 | Unchanged |
 
-### 生成と Reflection で同じ追加処理を使う
+### Share the same extension between source generation and reflection
 
 ```csharp
 var generated = Order.StructureSchema;
@@ -87,7 +87,7 @@ var lines = reflected.GetRepeat<Line>(nameof(Order.Lines));
 var reflectedSelection = WithTax(reflected, lines, lines.Element.GetField<decimal>(nameof(Line.UnitPrice)));
 ```
 
-両方とも `StructureSchema<Order>` です。`items.Source` は生成したプロパティから、共通の API で使える明細一覧の定義を取り出します。生成した項目は生成したスキーマに、Reflection から得た項目はそのスキーマに渡します。別々に作ったスキーマの間で選択を渡すには、同じ ID と互換性のある定義を用意し、[保存と復元](display.md#選んだ項目を次回も使う)で検証します。
+Both schemas have type `StructureSchema<Order>`. `items.Source` exposes the definition behind the generated property through the common API. Pass generated fields to the generated schema and reflected fields to the schema that produced them. To transfer a selection between independently built schemas, use matching IDs and compatible definitions, then verify the transfer by [saving and restoring the selection](display.md#reuse-a-selection-later).
 
 ```csharp
 static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRepeat<Order, Line> lines,
@@ -106,11 +106,11 @@ static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRe
 }
 ```
 
-`Extend` の定義処理はその場で実行され、税額を指す `tax` を受け取れます。計算式は必要な明細の税額を読むまで実行されません。元のスキーマでも使う単価と、追加した税額を一度に選べます。
+`Extend` runs the definition callback immediately, giving you `tax` as a handle to the new field. The calculation runs only when that line's tax is needed. The same selection can include the original unit price and the newly added tax.
 
-### 小計を除いた見積書を作る
+### Create a quote without the subtotal
 
-同じ注文を見積書にも使います。見積書では、明細に小計を載せず、単価の 10% を 1 個あたりの税額とします。上の例で定義した `items` は `Order.StructureFields.Lines` です。
+For a quote, use the same order, omit the line subtotal and calculate tax per unit as 10% of the unit price. Here `items` is `Order.StructureFields.Lines` from the preceding example.
 
 ```csharp
 var quote = Order.StructureSchema.Transform(items, line => line
@@ -124,33 +124,33 @@ var revised = quote.RestoreSelection(saved).Compare(before, after);
 var difference = revised.Changes.Single();
 ```
 
-明細 8 の単価が 25 から 40 になり、1 個あたりの税額が 2.5 から 4 に変わります。明細 7 の税額は計算しません。
+On line 8, the price rises from 25 to 40, so the tax per unit rises from 2.5 to 4. The calculation skips line 7.
 
-| 目的 | 操作 | 見積書での結果 |
+| Goal | Operation | Effect on the quote |
 |---|---|---|
-| 定義自体を変える | `Transform` で明細の定義を受け取り、`Without` と `Extend` を適用 | 元の注文には小計が残り、見積書だけに税額がある |
-| 読み取る範囲を決める | 合成が終わってから `Select` | 明細 8 の税額だけを取得・比較する。定義には他の項目も残る |
-| 表示だけを変える | [表示設定](display.md)の `Hidden` | 元の値や差分は残る。機密情報を取得対象から外すには使えない |
+| Change the definition | Use `Transform` to get the line definition and apply `Without` and `Extend` | The original order keeps the subtotal. Only the quote has the new tax field. |
+| Limit what you read | Call `Select` after composing the schema | Read and compare just the tax on line 8. The other definitions remain available. |
+| Change the display | Set `Hidden` in the [display style](display.md) | The values and changes remain accessible. Exclude sensitive values before retrieval. |
 
-`GetRepeat(items.Source)` は変換後の一覧を取得します。Reflection なら `quote.GetRepeat<Line>("Lines")` で取得できます。既存のグループを探すときは `GetGroup<TGroup>`、単一値を探すときは `GetField<TValue>` を使います。登録する側はビルダーの `Group`、`Repeat`、`Scalar` です。
+`GetRepeat(items.Source)` retrieves the transformed list. With reflection, use `quote.GetRepeat<Line>("Lines")`. Look up an existing group with `GetGroup<TGroup>` or a scalar with `GetField<TValue>`. The corresponding builder methods are `Group`, `Repeat` and `Scalar`.
 
-`Transform` は直下のグループ、オブジェクトの一覧、値がオブジェクトの辞書を対象に、指定した配置の定義だけを変えます。渡された定義から新しい定義を作って返します。変換関数は定義を作るときに一度だけ実行されます。
+`Transform` works on an immediate child that is a group, a list of objects or a dictionary with object values. It changes just that occurrence. The callback takes the existing definition and returns a derived one. It runs once while the schema is built.
 
-例えば、[同じ商品型を一覧と辞書で使う場合](../tests/StructuralView.ViewKeys/CollectionKeys.cs)、辞書の値から単価を外しても一覧には単価が残ります。商品番号に `StructureSchemaKey` 属性があっても、辞書は引き続き辞書自身のキーで照合します。
+For example, when the [same product type occurs in a list and a dictionary](../tests/StructuralView.ViewKeys/CollectionKeys.cs), removing the price from the dictionary value leaves the list's price intact. Even if the product number carries `StructureSchemaKey`, the dictionary still uses its own keys.
 
-- `Without` で除外できるのは直下の単一値です。キーを値の一覧から除外しても、照合や経路で引き続きキーを使います。除外した ID は派生先の同じ階層には再登録できません。小計を選んで保存した設定は、見積書への復元時に拒否されます。
-- `Without` と `Transform` は、独立した追加 ID を渡す `Extend` や `MapSource` より先に使います。例のように追加 ID を渡さない `Extend` なら、追加後も変換できます。再帰する Reflection 定義の変換や、自己参照の枝自体の置き換えには対応していません。
+- `Without` removes an immediate scalar child. A key omitted from the values still participates in matching and paths. You cannot register the removed ID again at the same level of the derived definition. Restoring a selection that includes the subtotal fails on the quote.
+- Apply `Without` and `Transform` before calling `Extend` with a separate extension ID or using `MapSource`. An `Extend` call without an ID, as above, still allows subsequent transforms. The library does not support transforming a recursive definition built by reflection or replacing the self-referencing branch itself.
 
-### 属性が一つもないモデルを使う
+### Use a model without attributes
 
 ```csharp
 sealed record PlainOrder(IReadOnlyList<PlainLine> Lines);
 sealed record PlainLine(int Id, decimal UnitPrice, int Quantity);
 ```
 
-`StructureSchema.From<PlainOrder>("positional-orders")` は公開メンバーを読み取ります。この例では `Id` という名前だけからキーを推測しないので、並べ替えると `ByIndex(0)` が指す明細は 7 から 8 に変わります。
+`StructureSchema.From<PlainOrder>("positional-orders")` reads public members. An `Id` property alone does not imply a key. After a reorder, `ByIndex(0)` points to line 8 where it previously pointed to line 7.
 
-並べ替えの前後で同じ明細 7 の単価を調べるには、`WithKey` で明細の照合方法だけを変えます。元のスキーマでは引き続き位置で指定できます。
+To follow line 7 across the reorder, use `WithKey` to change the list's matching rule. You can still select by position on the original schema.
 
 ```csharp
 var positional = StructureSchema.From<PlainOrder>("positional-orders");
@@ -161,9 +161,9 @@ var line7 = keyed.GetRepeat(rows).ByKey(7);
 var unit = keyed.Select(line7.Get(rows.Element.GetField<decimal>(nameof(PlainLine.UnitPrice))));
 ```
 
-`unit.Compare(plainBefore, plainAfter)` は単価 100 から 50 への変更を返します。[照合キーと設定の保存](keys.md)では、生成したスキーマでの指定と、規則を変更したときの扱いを説明します。
+`unit.Compare(plainBefore, plainAfter)` returns the price change from 100 to 50. See [matching keys and saved settings](keys.md) for generated schemas and changes to matching rules.
 
-注文に含める項目を自分で定義するなら、`Define` と `Repeat` を使えます。次の例では、税額を追加した別のスキーマで明細を読みます。
+To choose the fields in the order yourself, use `Define` and `Repeat`. Here the parent reads each line using a separate schema that adds tax.
 
 ```csharp
 var reflectedLine = StructureSchema.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
@@ -183,13 +183,13 @@ static StructureSchema<PlainOrder> SelectById(StructureSchema<PlainLine> item)
 }
 ```
 
-`Define` で作った親に含まれるのは登録した項目です。親に送料も必要なら、その項目も登録します。既存の親にある送料をそのまま残したいときは、`WithKey` で一覧だけを指定します。`WithComparer` は単一値の等価性を設定します。
+A parent built with `Define` includes the fields you register. If you also need shipping, register it too. To keep shipping on an existing parent, use `WithKey` to target just the list. Use `WithComparer` to define equality for a scalar.
 
-### 設定を保存して別のバージョンで使う
+### Reuse a selection across versions
 
-`SaveSelection` は選んだ項目と、その項目へたどる途中の各一覧の照合方法を保存します。明細の選択を復元するときは、`RestoreSelection` が現在の定義と照合します。定義全体の違いは `ExportStructure` の結果を比較して確認できます。どちらもアプリが指定した `policyId` を使います。[未指定の場合や古い設定の扱い](keys.md#保存した選択を復元する)も確認してください。
+`SaveSelection` records the selected fields and how each list on the way to those fields matches its elements. `RestoreSelection` checks the saved selection against the current definition. To review changes to the whole definition, compare the results of `ExportStructure`. Both mechanisms use the application's `policyId`. See [restoring older settings and handling an omitted ID](keys.md#restore-a-saved-selection).
 
-### 表示名と書式も実行時に決める
+### Choose labels and formatting at runtime
 
 ```csharp
 var price = new StructureItemStyle
@@ -202,13 +202,13 @@ var japanese = plainComparison.RenderMarkdown(style with { UICulture = CultureIn
 var english = plainComparison.RenderMarkdown(style with { UICulture = CultureInfo.GetCultureInfo("en-US") });
 ```
 
-この指定は表示にだけ使います。キーも比較結果も同じです。モデルを編集できる場合は、[標準の Display と DisplayFormat 属性](display.md) で既定の表示を指定できます。
+The settings affect presentation only. Keys and comparison results remain the same. If you can edit the model, use the standard [Display and DisplayFormat attributes](display.md) for defaults.
 
-## 単価を一度だけ取得して金額と税額に使う
+## Share a price lookup
 
-単価を価格表から取得するとします。単価、金額、税額の三つの `Scalar` がそれぞれ価格表を引くと、全項目を読むときに同じ単価を 3 回取得します。
+Suppose a price comes from a price list. If each of three `Scalar` fields looks it up independently, reading the unit price, total and tax takes three lookups for the same price.
 
-[アプリ側の明細型 `PricedLine`](../examples/ViewComposition/PricedLine.cs) は、単価を `Lazy<decimal>` に保持します。`Scalar` で定義した金額と、`Extend` で追加した税額が同じ単価を使います。`MapSource` で、元の明細を読むたびに新しい `PricedLine` を作ります。
+The application defines [`PricedLine`](../examples/ViewComposition/PricedLine.cs) with a `Lazy<decimal>` unit price. The total defined by `Scalar` and the tax added by `Extend` share that price. `MapSource` creates a fresh `PricedLine` when evaluating an original line.
 
 ```csharp
 var amounts = PricedLine.Define();
@@ -216,22 +216,22 @@ var prices = amounts.MapSource<Line>(line => new PricedLine(line, Lookup));
 var quantity = prices.GetField<int>("Quantity");
 ```
 
-[実行例](../examples/ViewComposition/Program.cs) の `Lookup` は価格表を引く代わりに、呼び出し回数を数えて明細の単価を返します。`prices.Select(quantity)` で数量だけを読むと、呼び出しは 0 回です。数量 2 の明細を `prices.Read(input)` で読み、同じ結果を表示したときの出力です。
+In the [example](../examples/ViewComposition/Program.cs), `Lookup` counts calls and returns the line's unit price in place of a price list lookup. Reading just the quantity with `prices.Select(quantity)` makes zero calls. For a quantity of 2, `prices.Read(input)` and the subsequent display of the same result produce the following output. The unit price is 100, the total is 200, the tax is 20.00 and there was just one lookup.
 
 ```text
 単価 100、金額 200、税額 20.00、価格表の参照 1 回
 ```
 
-別の `Read` では改めて単価を取得します。[一覧を比較する例](../tests/SelectionContracts/Program.cs) では、親の `Repeat` で明細を `PricedLine` に変換し、子の定義に `amounts` を使います。`ByKey(7)` で明細 7 を選ぶと、価格表を引くのは比較前後の明細 7 で各 1 回です。この例では全明細の `PricedLine` を作るので、件数が多い場合はその費用も考慮してください。
+A separate `Read` looks up the price again. In the [list comparison example](../tests/SelectionContracts/Program.cs), the parent's `Repeat` converts lines to `PricedLine` and uses `amounts` as its child definition. Selecting line 7 with `ByKey(7)` does one price lookup for that line on each side. This particular example creates a `PricedLine` for every line. Account for that cost on large orders.
 
-計算方法や丸め規則はアプリで決めます。規則の変更を検出したい場合は `calculationId` に版を含め、変更時に更新して、保存した定義と現在の定義を比較します。`RestoreSelection` はアプリが用意したスキーマ上で選択を復元します。計算処理そのものは保存されません。
+The application owns the calculation and rounding rules. To detect a rule change, include a version in `calculationId`, update it whenever the rule changes and compare the old and new definitions. `RestoreSelection` restores a selection on a schema provided by the application. It does not store the calculation itself.
 
-## 手元で動かす
+## Run the example
 
-[必要な SDK とランタイム](verification.md#通常の検証)を用意し、リポジトリのルートから実行します。明細 7 では単価が 100 から 50 に変わり、税額は 10 のままです。
+Install the [required SDK and runtimes](verification.md#standard-verification) and run the command from the repository root. On line 7 the price falls from 100 to 50 while the tax stays at 10.
 
 ```sh
 dotnet run --project examples/ViewComposition -c Release -f net10.0
 ```
 
-> 生成したプロパティを別の名前空間から呼ぶときは、モデルの名前空間を `using` で読み込みます。型名や既存のメンバー名が `StructureFields` または `StructureSchema` と重なると、二つの入口が生成クラスに移ります。例えば `Order` に同名のメンバーがある場合は `OrderStructure.Schema` と `OrderStructure.StructureFields` を使います。Reflection を使う例には、実行時の型情報と動的コード生成が必要です。
+> When calling generated properties from another namespace, import the model's namespace with `using`. If a type or existing member name conflicts with `StructureFields` or `StructureSchema`, both entry points move to the generated class. For a conflict on `Order`, use `OrderStructure.Schema` and `OrderStructure.StructureFields`. Reflection examples require runtime type metadata and dynamic code generation.

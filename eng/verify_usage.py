@@ -20,6 +20,32 @@ GUIDE = "docs/package-usage.md"
 SKILL = "skills/structuralview/SKILL.md"
 
 
+def readme_paths(readme, prefix, source):
+    # パッケージでは [説明](絶対 URL) のみを使う。参照形式や HTML が検査をすり抜けないようにする。
+    inline = re.compile(r"\]\(([^)\r\n]*)\)")
+    if re.search(r"\][(:]|\b(?:href|src)\s*=|://", inline.sub("", readme), re.I):
+        raise RuntimeError("パッケージの README ではインライン形式のリンクを使ってください。")
+    for url in inline.findall(readme):
+        path = url.removeprefix(prefix)
+        if (not url.startswith(prefix) or not re.fullmatch(r"[\w-]+(?:[./][\w-]+)*", path)
+                or not (source / path).is_file() or not (source / path).resolve().is_relative_to(source.resolve())):
+            raise RuntimeError(f"README のリンクが同じ版の資料を指していません。{url}")
+        yield path
+
+
+def check_languages(readme, prefix, suffix, guides):
+    sections = re.split(r"^## ", readme, flags=re.M)
+    if [part.partition("\n")[0].strip() for part in sections[1:3]] != ["English", "日本語"]:
+        raise RuntimeError("README の言語別の見出しを確認してください。")
+    en, ja = ("", ".ja") if suffix == ".ja" else (".en", "")
+    for label, section, locale in (("English guides", sections[1], en), ("日本語ガイド", sections[2], ja)):
+        index = f"[{label}]({prefix}docs/README{locale}.md)"
+        paths = set(re.findall(re.escape(prefix) + r"((?:docs|skills)/[^)]+)\)", section))
+        expected = {path.replace(".md", locale + ".md").replace(".svg", locale + ".svg") for path in guides}
+        if index not in sections[0] or paths != expected:
+            raise RuntimeError(f"README のリンクの言語が一致しません。{label}")
+
+
 def check_links(package, source):
     with ZipFile(package) as archive:
         metadata = ET.fromstring(archive.read(PACKAGE + ".nuspec"))
@@ -39,27 +65,27 @@ def check_links(package, source):
             source / "src/StructuralView/StructuralView.csproj").findtext(".//AssemblyName") == PACKAGE:
         expected.add("docs/compatibility.md")
     # 過去のタグの再検査では、その版の配布物にあった資料だけを必須とする。
-    bilingual = source == ROOT or (source / "docs/package-usage.en.md").exists()
-    if bilingual:
+    suffix = ".ja" if source == ROOT or (source / "docs/package-usage.ja.md").exists() else ""
+    if not suffix and (source / "docs/package-usage.en.md").exists():
+        suffix = ".en"
+    if suffix:
         for path in (GUIDE, SKILL):
-            check_pair(source / path)
-        expected.update({"LICENSE", "docs/README.md", "examples/OrderReview/Program.cs"})
-        expected.update(path.replace(".md", ".en.md").replace(".svg", ".en.svg")
-                        for path in tuple(expected) if path.startswith(("docs/", "skills/")))
-    for url in re.findall(r"\]\(([^)]+)\)", readme):
-        path = url.removeprefix(prefix).split("#")[0]
-        if not url.startswith(prefix) or not (source / path).is_file():
-            raise RuntimeError(f"README のリンクが同じ版の資料を指していません。{url}")
-        expected.discard(path)
+            check_pair(source / path, suffix)
+        expected.update({"LICENSE", "examples/OrderReview/Program.cs"})
+    paths = set(readme_paths(readme, prefix, source))
+    if suffix:
+        guides = {path for path in expected if path.startswith(("docs/", "skills/"))}
+        check_languages(readme, prefix, suffix, guides)
+    expected -= paths
     if expected:
         raise RuntimeError(f"パッケージからたどれない資料があります。{sorted(expected)}")
 
     # 図で使う選択と値が導入例に対応することを確認する。
-    for suffix in ("", ".en") if bilingual else ("",):
-        drawing = ET.parse(source / f"docs/order-view{suffix}.svg")
+    for locale in ("", suffix) if suffix else ("",):
+        drawing = ET.parse(source / f"docs/order-view{locale}.svg")
         labels = {text.text for text in drawing.findall(".//{*}text")}
         if not {"Order.StructureSchema", ".Lines.ByKey(7)", ".UnitPrice", "50", "100 → 50"} <= labels:
-            raise RuntimeError(f"注文の図と明細 7 の比較例が一致しません。order-view{suffix}.svg")
+            raise RuntimeError(f"注文の図と明細 7 の比較例が一致しません。order-view{locale}.svg")
     return version
 
 

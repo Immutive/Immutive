@@ -1,134 +1,124 @@
-# パッケージを更新するときの確認
+# Package upgrades and compatibility
 
-[English](compatibility.en.md) ・ [ガイド一覧](README.md)
+[日本語](compatibility.ja.md) · [All guides](README.md)
 
-現在のアプリを移行する場合は、[v0.2.0 からの更新](#v020-から更新する)と[旧版でも選択を使う場合](#保存した選択を旧版でも使う場合)を先に確認してください。
+For an existing app, start with [upgrading from v0.2.0](#upgrade-from-v020) and [using saved selections with an older version](#use-a-saved-selection-with-an-older-version).
 
-## v1.0 以降の互換性
+## Compatibility from v1.0 onward
 
-v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に従います。以下はそのときの更新判断です。現在の開発版は v0 系です。v0 系では非互換変更に `breaking-change` と移行例を付けます。
+The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. The current development version is still in the v0 series. For v0, we mark incompatible changes with `breaking-change` and provide migration examples.
 
-| 保証するもの | メジャー版を上げる例 |
+| What the guarantee covers | Examples requiring a new major version |
 |---|---|
-| サポートする環境での公開 API のソース・バイナリ互換性 | 公開メンバーを廃止する、既存の名前付き引数を変える、オーバーロードの追加で有効な呼び出しを曖昧にする |
-| モデルを再ビルドして利用する生成コードの入口と型付きの選択式、診断 ID と既定の重大度 | 有効だった `Order.StructureFields.Lines.ByKey(7).Price` が使えなくなる、既存の診断をエラーに変える |
-| 同じ定義・規則と妥当な入力に対する比較と取得の意味 | キーの対応、等価性、欠損と null の区別、並べ替えの判定、公開仕様で定めた順序を変える |
-| サポート対象の保存済み定義・選択を、同じ契約のもとで新しい版が読めること | 既存の選択を移行なしで読めなくする、保存したキーや項目 ID を別の意味に解釈する |
+| Source and binary compatibility of public APIs in supported environments | Removing a public member, renaming a parameter used by named arguments, adding an overload that makes a valid call ambiguous |
+| Generated entry points and typed selection expressions after rebuilding the model, diagnostic IDs and default severities | Breaking a valid `Order.StructureFields.Lines.ByKey(7).Price` expression, raising the severity of an existing diagnostic to an error |
+| The meaning of reads and comparisons for the same definitions, rules and valid inputs | Changing key matching, equality, missing versus null, reorder detection or a documented ordering guarantee |
+| Reading supported saved definitions and selections with the same contracts in a newer version | Requiring migration to read an existing selection, reinterpreting a saved key or field ID |
 
-互換性を保つ新機能はマイナー版を上げます。例えば、従来の呼び出しに干渉しない選択方法の追加が該当します。公開仕様に沿った不具合修正や、結果を変えずに割り当てを減らす変更はパッチ版を上げます。既存の有効な利用例を壊す修正は、修正の目的だけでパッチと判断しません。
+A backward-compatible feature, such as a selection method that leaves existing calls intact, increments the minor version. A fix that restores documented behavior, or an allocation improvement that preserves results, increments the patch version. If a fix breaks a valid existing use case, its intent alone does not qualify it for a patch release.
 
-生成補助型の名前や番号、生成ソースの実装、診断・例外の文面、未規定の列挙順、JSON の空白やプロパティ順、特定の処理時間は保証の対象外です。モデルとその利用側はそろえて再ビルドします。保存形式の保証は過去の版からの読み込みが対象です。新機能を使った選択を以前の版に戻すことや、アプリで取得関数や照合規則を変えた場合の自動移行は保証しません。
+The guarantee excludes generated helper names and numbering, generated implementation details, diagnostic and exception wording, unspecified iteration order, whitespace and property order in JSON, and specific execution times. Rebuild models and their consumers together. Saved-format compatibility covers reading older formats. Downgrading a selection that uses new features and automatically migrating changes to application getters or matching rules are outside that guarantee.
 
-## v0.2.0 から更新する
+## Upgrade from v0.2.0
 
-モデルを定義したプロジェクトと、それを参照するプロジェクトのパッケージをそろえて再ビルドします。以前の定義と選択は、移行後の結果を確認するまで残しておきます。復元に成功しても、単価の単位や計算規則の変更を見落とすことがあります。[注文の更新例](../tests/SelectionContracts/UpdateAudit.cs)のように、定義の差分と、既知の入力に対する値の両方を確認してください。v0.1.0 を使っている場合は [v0.2.0 への移行手順](upgrade-0.2.md) も確認してください。
+Update the model project and every project that references it to the same package version, then rebuild them together. Keep the old definition and selection until you have checked the migrated result. A successful restore can miss a change in units or a different pricing formula. Follow the [order upgrade example](../tests/SelectionContracts/UpdateAudit.cs) to check both the definition differences and actual values for known inputs. If you use v0.1.0, also read the [migration guide for v0.2.0](upgrade-0.2.md).
 
-### breaking-change — アセンブリ名の変更
+### breaking-change — Assembly names
 
-NuGet パッケージ ID と公開 API の名前空間は引き続き `Immutive.StructuralView` です。モデルに生成される補助型はそのモデルの名前空間に入ります。アセンブリ名をそれぞれのルート名前空間に合わせました。
+The NuGet package ID and public API namespace remain `Immutive.StructuralView`. Generated helpers live in the model's namespace. The assembly names now match their respective root namespaces.
 
-| 用途 | v0.2.0 | 開発版 |
+| Role | v0.2.0 | Development version |
 |---|---|---|
-| 実行時ライブラリ | `StructuralView.dll` | `Immutive.StructuralView.dll` |
-| ソース生成器と診断 | `StructuralView.Generator.dll` | `Immutive.StructuralView.Generator.dll` |
+| Runtime library | `StructuralView.dll` | `Immutive.StructuralView.dll` |
+| Source generator and diagnostics | `StructuralView.Generator.dll` | `Immutive.StructuralView.Generator.dll` |
 
-コンパイル済みのアプリは旧名を参照します。DLL の差し替えだけでは移行できません。
+Compiled applications reference the old name. Swapping DLLs alone will leave that reference unresolved.
 
-1. モデル、プラグイン、アプリのパッケージ参照を同じ版に更新します。DLL を直接参照する設定や `Assembly.Load("StructuralView")` などで名前を指定している箇所も変更します。
-2. ソリューションのルートで `dotnet build -c Release -t:Rebuild` を実行し、生成コードとそれを参照する側をすべて更新します。旧 DLL の残らないディレクトリに出力してください。
-3. [注文の利用例](../eng/compat/Program.cs)のように、保存済みの選択を復元し、読み取った値を確認します。標準の選択のためにアセンブリ名を書き換える必要はありません。アプリが独自にアセンブリ修飾型名を保存している場合はその情報も更新します。
+1. Update the model, plug-ins and app to the same package version. Update direct DLL references and any explicit loads such as `Assembly.Load("StructuralView")`.
+2. Run `dotnet build -c Release -t:Rebuild` from your solution root to regenerate the code and rebuild all callers. Use an output directory free of stale DLLs.
+3. Restore a saved selection and check the values, as in the [order client](../eng/compat/Program.cs). Standard saved selections require no assembly name edits. Update any assembly-qualified type names your app stores separately.
 
-### breaking-change — 生成される補助型の改名
+### breaking-change — Generated helper names
 
-一覧を扱う補助型の名前が `Rows1` から `Repeat1<TScope>`、要素を選んだ後の補助型が `Row1` から `Element1<TScope>` に変わりました。グループや辞書にも配置を区別する型引数が加わります。末尾の番号はモデルの構成で変わります。以前の型名をコードに書いている場合は、[注文の例](../eng/compat/Program.cs) のように型推論を使えます。
+The list helper changed from `Rows1` to `Repeat1<TScope>` and the helper for a selected element changed from `Row1` to `Element1<TScope>`. Groups and dictionaries also gain a type parameter to distinguish where they occur in the schema. Numbers depend on the shape of the model. If your code names these types explicitly, use type inference as in the [order client](../eng/compat/Program.cs).
 
-| 更新前 | 更新後 |
+| Before | After |
 |---|---|
 | `OrderStructure.Rows1 lines = Order.StructureFields.Lines;` | `var lines = Order.StructureFields.Lines;` |
 | `OrderStructure.Row1 line = lines.ByKey(7);` | `var line = lines.ByKey(7);` |
 
-別のライブラリに項目を渡す場合は、例えば `StructureSelection<Order> price = lines.ByKey(7).Price;` と書けます。生成型を公開するモデル DLL だけを差し替えると、以前の戻り値の型を参照するコードが動かなくなる場合があります。呼び出し側も一緒に再ビルドします。
+To pass a selection to another library, you can declare `StructureSelection<Order> price = lines.ByKey(7).Price;`. If a model DLL exposes generated types, replacing it alone can break code compiled against the previous return types. Rebuild callers too.
 
-### breaking-change — 入れ子の一覧と読み取れる項目のない型
+### breaking-change — Nested lists and types with no readable members
 
-生成した定義で `List<List<int>> Batches` の内側の `Count` や `Capacity` を保存していた場合、
-移行後の定義ではその経路を復元できません。数量を選ぶ場合は `Batches.All().All()` のように
-[各段の範囲を指定](generated-shapes.md#一覧の要素がさらに一覧の場合)して保存し直します。
-件数が必要な場合は、アプリで件数を単一値として明示します。
+If you saved an inner `Count` or `Capacity` from a generated `List<List<int>> Batches` definition, that path can no longer be restored. To select quantities, [specify the elements at each level](generated-shapes.md#nested-lists) with `Batches.All().All()` and save the selection again. If you need a count, expose it as a scalar in your app.
 
-コレクション自体を継承する生成ルートは `SVGEN002` になります。一覧をレコードの項目にするか、
-Reflection で明示的に読み取ります。公開項目を読み取れない `object` なども同じ診断になります。
-具体的な宣言型にするか、値そのものを比較する場合は `StructureSchemaScalar` を指定します。
-これらの移行例は[在庫と価格表の検査](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)で確認できます。
+A generated root type that derives from a collection now triggers `SVGEN002`. Put the collection in a record member or explicitly use reflection. Declared types with no readable public members, such as `object`, can trigger the same diagnostic. Specify a concrete type, or use `StructureSchemaScalar` to compare the value as a whole. See the [inventory and price list tests](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs).
 
-### breaking-change — 継承とタプルの生成結果
+### breaking-change — Inherited members and tuples
 
-[継承とタプルの検査](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の `CheckEffectiveMembers` では、
-同名の非公開メンバーがある場合でも基底の公開宣言から値や照合キーを取得します。
-以前の生成コードが別のキーを読んでいた場合、保存した指定が引き続き目的の要素を指すか確認します。
+In the [inheritance and tuple tests](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs), `CheckEffectiveMembers` reads values and matching keys from a public base declaration even when a nonpublic member hides it. If the old generated code read a different key, check that each saved selection still identifies the intended element.
 
-名前付きタプル `(int A, int B) Pair` を選択するとき、生成された項目の `Pair.B` は `Pair.Item2` に書き換えます。モデルのタプル自体には引き続き `B` という名前でアクセスできます。
-自動 ID で別名の方を保存していた場合は、元の選択を残したまま実フィールドで選び直して保存します。
-同じ項目を二度数えていた比較結果や集計も確認してください。[対応するタプルの範囲](generated-shapes.md#継承した項目とタプル)
+For a named tuple `(int A, int B) Pair`, change `Pair.B` to `Pair.Item2` in generated field expressions. The model's tuple still exposes `B` in C#. If a saved automatic ID used the alias, keep the original selection and save a new one using the underlying field. Review comparisons and aggregates that used to count one field twice. See [supported tuple shapes](generated-shapes.md#inherited-members-and-tuples).
 
-### breaking-change — 繰り返しに対する条件を型で区別する
+### breaking-change — Predicates are scoped to their list
 
-[明細を商品コードで絞る例](selection.md#明細の商品のコードで絞る)のように、生成した一覧の `Where` と `WhereDisplayValue` には同じ一覧で選んだ項目を渡してください。`lines.Where(lines.Price, value => value > 10).Price` はそのまま使えます。条件の項目を `StructureField<Line, int> price` と明記して共有していた場合は、`lines.Source.Where(price, value => value > 10).Get(price)` と書き換えます。条件の付かない選択の保存形式は変わりません。
+Pass a field from the same generated list to `Where` and `WhereDisplayValue`, as in the [product code filter](selection.md#filter-by-product-code). You can keep `lines.Where(lines.Price, value => value > 10).Price`. If you deliberately shared a field declared as `StructureField<Line, int> price`, use `lines.Source.Where(price, value => value > 10).Get(price)`. The saved format for selections without predicates is unchanged.
 
-[条件を使う実行例とコンパイルエラーの例](../tests/StructuralView.GeneratorTests/ConditionContracts.cs)では、別の一覧の項目を誤って渡した場合と、共通の項目を明示的に使った場合を確認できます。`Where` などの条件関数を含む選択を `SaveSelection` に渡すと `NotSupportedException` が発生します。条件の種類と引数はアプリで保存し、再起動時に選択を組み直します。
+The [valid and invalid predicate examples](../tests/StructuralView.GeneratorTests/ConditionContracts.cs) show an accidental reference to another list and an explicitly shared field. Calling `SaveSelection` on a selection that contains a predicate such as `Where` throws `NotSupportedException`. Store the kind of filter and its parameters in your app, then reconstruct the selection at startup.
 
-### 保存した設定と比較の確認
+### Check saved settings and comparisons
 
-- [同じオブジェクト内に重複したプロパティのある JSON](restart.md#保存データに同じ名前が二度書かれていたら)は読み込みを拒否します。以前にその設定を読み込めた場合も、採用すべき値を確認して一つにします。
-- [再帰先の比較規則](restart.md#再帰先の比較規則を確かめる)も定義の照合に含めます。以前の定義に記録がない場合は規則の差として表示されることがあります。実際の以前の比較規則と照合してください。
-- 同じ不変の入力を左右に渡すと、選択後も差分の取得だけでは項目を読みません。取得に失敗する場合は [詳細を読むとき](design.md#評価と再利用) に例外を観測します。
+- The reader rejects [duplicate property names within one JSON object](restart.md#reject-duplicate-json-properties). Even if the old version accepted the document, decide which value to keep and remove the duplicate.
+- Definition comparison now includes [comparison rules in recursive definitions](restart.md#check-comparison-rules-in-recursive-definitions). Where the old definition lacked that information, a rule difference can appear. Check the actual previous rules.
+- When both sides reference the same immutable input, asking only for changes skips reading fields even after selection. A getter failure can surface later when you [read the details](design.md#evaluation-and-reuse).
 
-### そのほかの確認点
+### Other checks
 
-- 矩形配列に対する `SVGEN002` は、[生成に対応したモデル](generated-shapes.md)では出なくなります。以前から有効なモデルへの診断や、対応していない型の診断は引き続き検査します。
-- キー付きの `Repeat`、`RepeatSelf`、`RepeatReference` は末尾に任意の表示名の関数 `keyLabel` が加わりました。[表示と翻訳の例](display-defaults.md#不足の検査と表示時の補完)のように項目から除いたキーの見出しを設定できます。既存の直接の呼び出しはそのまま再ビルドできます。メソッドをデリゲートに変換していた場合はラムダ式から呼び出してください。
-- [固定 ID](stable-ids.md) の指定は任意です。既存の自動 ID と違う ID を付ける場合は、選択の移行を確認してください。[DB に保存する選択](selection-parts.md)と JSON は同じ照合規則を使います。
-- `RepeatValues<TCollection, TElement>` が受け取る型の制約を `IReadOnlyList<TElement>?` から `IReadOnlyCollection<TElement>?` に広げました。既存のリストや配列はそのまま使えます。
-- レコードの公開プロパティに指定する属性を `[field: StructureSchemaKey]` と書くと、非公開の格納先に付きます。生成時の診断 `SVGEN004` はこの指定を情報として通知します。公開プロパティをキーにしたい場合は `[property: StructureSchemaKey]` に変更し、照合規則と保存済みの選択を確認してください。
-- 選択を復元できないときは `ArgumentException` を継承した `StructureSelectionRestoreException` が発生します。従来の `catch (ArgumentException)` は引き続き使えます。例外の型を完全一致で検査している場合は条件を見直します。[設定画面の例](../tests/SelectionContracts/SelectionScreen.cs)のように、例外の `Errors` をまとめて処理します。`SelectionIndex` は保存した指定の 0 始まりの番号で、設定全体の不備なら null です。正しい指定だけが部分的に復元されることはありません。
+- Supported [rectangular arrays](generated-shapes.md) no longer trigger `SVGEN002`. Diagnostic checks still cover existing valid models and unsupported types.
+- Keyed `Repeat`, `RepeatSelf` and `RepeatReference` now accept an optional final `keyLabel` callback. Use it to give a key a heading even when the key is excluded as a field, as in the [display and translation example](display-defaults.md#check-for-missing-translations-and-handle-fallback). Rebuild direct calls as written. For code that converted a method group to a delegate, call the method from a lambda.
+- [Stable IDs](stable-ids.md) are optional. When replacing an automatic ID with a different one, check how to migrate the selection. [Selections in database columns](selection-parts.md) and JSON use the same matching rules.
+- The constraint on `RepeatValues<TCollection, TElement>` has widened from `IReadOnlyList<TElement>?` to `IReadOnlyCollection<TElement>?`. Existing lists and arrays still work.
+- On a positional record, `[field: StructureSchemaKey]` applies to the private backing field. The generator reports the informational diagnostic `SVGEN004`. To use the public property as a key, change the target to `[property: StructureSchemaKey]` and check matching rules and saved selections.
+- A failed restore raises `StructureSelectionRestoreException`, a subclass of `ArgumentException`. Existing `catch (ArgumentException)` handlers still work. Revisit tests that require an exact exception type. Handle all entries in `Errors` together as in the [settings screen example](../tests/SelectionContracts/SelectionScreen.cs). `SelectionIndex` is the zero-based position of a saved request. It is null for a document-wide error. Restore never returns a partial selection.
 
-## 保存した選択を旧版でも使う場合
+## Use a saved selection with an older version
 
-形式 2 でも、復元先に同じ定義と照合規則が必要です。[利用側の検査](../eng/compat/Program.cs) では明細 7 の価格を選び、v0.2.0 と候補版で互いに復元します。明細の順番が変わってもキーで同じ価格を取得します。
+Even format 2 requires matching definitions and rules at the destination. The [consumer test](../eng/compat/Program.cs) selects the price of line 7 and restores the result in both directions between v0.2.0 and the candidate. The key still identifies that price after the lines change order.
 
-候補版で価格と追加項目 `DoublePrice` を一緒に保存すると、その項目がない旧定義では注文のスキーマ ID が同じでも選択全体が拒否されます。元の設定を保持したまま、旧版で必要な項目を確認し、例えば `schema.Select(lines.ByKey(7).Price).SaveSelection()` で別の設定として保存します。照合規則を変更する場合は [復元の条件](keys.md#保存した選択を復元する) も確認してください。
+If the candidate saves the price and a new `DoublePrice` field together, the older definition rejects the entire selection because it lacks the new field, even with the same order schema ID. Keep the original settings. Save a separate selection of fields supported by the older version, for example `schema.Select(lines.ByKey(7).Price).SaveSelection()`. When changing matching rules, also check the [restore requirements](keys.md#restore-a-saved-selection).
 
-## 配布ファイルで互換性を検査する
+## Test compatibility using the package
 
-[通常の検証](verification.md) は、今回作成したパッケージを参照して利用側をビルドし、[v0.2.0 の基準](../eng/compat/0.2.0) からの差分を照合します。候補版だけを検査する場合は、リポジトリのルートで次を実行します。
+[Standard verification](verification.md) builds a consumer against the current package and checks differences from the [v0.2.0 baseline](../eng/compat/0.2.0). To check only a candidate, run these commands from the repository root.
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/compat
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
 ```
 
-出力先には候補版を一つだけ置きます。さらに [v0.2.0 の Release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) に添付されたパッケージを `artifacts/baseline` に置き、次を実行できます。各パッケージの生成器と利用側のコードを実行するため、出所を確認したファイルを使ってください。v0.2.0 の SHA-256 は[配布物の確認手順](distribution.md)で確認できます。
+Keep just one candidate in the output directory. For additional checks, put the package from the [v0.2.0 release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) in `artifacts/baseline`. Use trusted inputs because these tests execute the generators and client code. Check the [v0.2.0 SHA-256](distribution.md#check-a-downloaded-file) before running the command.
 
 ```sh
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \
   --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg
 ```
 
-`--baseline` は旧版の実物から基準を再確認し、両版での選択の相互復元と、追加項目を旧版に戻したときの拒否・再選択を検査します。さらに、v0.2.0 でコンパイルした利用側が候補版の DLL だけでは旧名の参照を解決できないことと、同じ利用側のソースを候補版で再ビルドすると元の選択から明細 7 の価格を取得できることを確認します。生成し直したモデル DLL と古い利用側の全組み合わせを保証する検査ではありません。
+`--baseline` checks the recorded baseline against the actual old package, verifies restore in both directions and checks rejection and reselection when downgrading a new field. The v0.2.0 client binary cannot resolve its previous assembly reference with only the new DLL available. Rebuilding the same client source against the candidate restores the price of line 7 from the saved selection. This test covers that client and model combination. Other combinations of a regenerated model DLL and an old client require separate checks.
 
-### 差分の読み方
+### Read the differences
 
-[検査プログラム](../eng/compat.py) はパッケージごとに一時フォルダーを使い、単独のローカルフィードから指定した版を復元します。安定版の .NET 10 SDK に含まれる Roslyn で [DLL の宣言と診断](../eng/compat/Contracts.cs) を読みます。公開宣言と生成結果は順序をそろえ、基準から消えた行を `-`、増えた行を `+` で記録します。
+The [compatibility script](../eng/compat.py) uses a separate temporary directory for each package and restores the specified version from a single local feed. Roslyn from a stable .NET 10 SDK reads [DLL declarations and diagnostics](../eng/compat/Contracts.cs). Public declarations and generated results use a consistent order. A minus sign marks a removed baseline line and a plus sign marks an addition.
 
-| 検査 | 読み取れる変更 |
+| Check | What it covers |
 |---|---|
-| [公開 API](../eng/compat/api.diff) | 公開型と入れ子の型、公開・継承先向けのメンバー、基底型、インターフェイス、引数名・型・既定値、戻り値、null 許容、ジェネリック制約、プロパティの取得・設定方法、列挙値、一部の属性 |
-| [生成結果](../eng/compat/generated.diff) | 注文の入口、位置・キーでの選択、生成された補助型。候補版のみで検査する入れ子の在庫モデルには、辞書の `Key` と同名の項目や集合を含む |
-| [診断](../eng/compat/diagnostics.diff) | ジェネリックなルート、矩形配列、重複キー、非公開フィールドへの属性に対する診断 ID と重大度 |
-| [利用側の実行](../eng/compat/Program.cs) | 順序を変えた明細の価格差、欠損と null、表示の既定値、生成と実行時の項目選択、型全体と共有定義への追加で同じ配置を選んだ場合の保存・復元 |
+| [Public API](../eng/compat/api.diff) | Public and nested types, public and protected members, base types, interfaces, parameter names, types and defaults, return types, nullability, generic constraints, property accessors, enum values and selected attributes |
+| [Generated results](../eng/compat/generated.diff) | Order entry points, index and key selection, generated helpers. A candidate-only nested inventory model includes a dictionary value with its own `Key` field and a set |
+| [Diagnostics](../eng/compat/diagnostics.diff) | Diagnostic IDs and severities for a generic root, rectangular arrays, duplicate keys and attributes on private fields |
+| [Consumer execution](../eng/compat/Program.cs) | Prices after reordering, missing versus null, display defaults, generated and runtime selections, saving and restoring the same field placement after extending a type or a shared definition |
 
-登録済みの差分と違えば、追加だけでも検査が止まります。署名変更は古い行の削除と新しい行の追加として現れます。制約の緩和など既存の呼び出しを維持できる場合も、追加したオーバーロードによって呼び出しが曖昧になる場合もあります。変更の影響は該当する利用例で確認します。
+Even additions fail the check if they differ from the recorded changes. A signature change appears as a removal and an addition. A relaxed constraint may preserve all existing calls, while an extra overload can make a call ambiguous. Verify the impact in the relevant usage examples.
 
-意図した変更は、移行例と必要なテストを用意した上で、上のコマンドに `--update` を付けて差分だけを更新します。基準のファイルは維持します。`git diff -- eng/compat` で各変更を確認し、`--update` を外してもう一度検査してください。
+For an intentional change, prepare a migration example and the corresponding tests. Run the command above with `--update` to refresh the differences while preserving the baseline files. Review each change with `git diff -- eng/compat` and repeat the check without `--update`.
 
-診断文の文言、生成ソースの空白や内部実装、すべての属性、任意のモデルや比較関数の意味まで機械的には判定できません。値・順序・表示や保存形式の振る舞いは [検証手順](verification.md) の実行テストも合わせて確認します。
+The script cannot assess diagnostic wording, generated source whitespace or internals, every attribute, or the meaning of arbitrary models and comparers. Use the [runtime checks](verification.md) for value, order, display and persistence behavior.

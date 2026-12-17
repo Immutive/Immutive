@@ -1,29 +1,29 @@
-# 比較と表示の規則を検証する
+# Test comparison order and display rules
 
-[English](quality.en.md) ・ [ガイド一覧](README.md)
+[日本語](quality.ja.md) · [All guides](README.md)
 
-[利用場面ごとの検査](use-cases.md)に加え、実装と別に計算した答えとの照合や、誤りを入れたときにテストが失敗するかの確認を行います。対象は[概念設計](design.md)で定めた不変の入力です。
+Alongside the [use case tests](use-cases.md), check results against independently computed expectations and confirm that the tests detect deliberately introduced mistakes. These checks assume [immutable inputs](design.md).
 
-例えば、変更前に明細が A、B、C、変更後に A、C、B の順で並んでいるとします。比較結果は並べ替え 1 件です。
+For example, suppose the lines in an order change from A, B, C to A, C, B. The comparison reports one reorder.
 
-| 画面で隠す明細 | 両側で見える明細の順序 | 判定 |
+| Lines hidden on screen | Order of lines visible on both sides | Reorder visibility |
 |---|---|---|
-| なし | A、B、C → A、C、B | 全体が見える |
-| 変更前の A だけ | B、C → C、B | 一部が見える |
-| 両側の A | B、C → C、B | 一部が見える |
-| 変更前の B だけ | A、C → A、C | 見えない |
+| None | A, B, C → A, C, B | Visible |
+| A before the change | B, C → C, B | Partially visible |
+| A on both sides | B, C → C, B | Partially visible |
+| B before the change | A, C → A, C | Hidden |
 
-[実行できる入力](../eng/qa/Orders.cs)と[期待する判定](../eng/qa/MutationChecks.cs)では、A、B、C にそれぞれキー 0、1、2 を割り当てています。一方だけでも A が隠れると、比較に残った 3 件のうち両側に表示されるものは 2 件です。画面に出た明細だけを分母にすると判定を誤ります。最後の例では、両側で見える A と C の順番に変化がないため、元の並べ替えは画面に現れません。[左右の表示を調べる手順](display.md)も参照してください。
+The [test inputs](../eng/qa/Orders.cs) and [expected results](../eng/qa/MutationChecks.cs) use keys 0, 1 and 2 for A, B and C. If A is hidden on either side, two of the three matched lines are visible on both sides. Using only the lines shown on screen as the denominator gives the wrong classification. In the last example A and C remain in the same order, so the display conceals the reorder. See [how to inspect both sides of the display](display.md).
 
-## 実行手順
+## Run the checks
 
-リポジトリのルートで[通常の検証](verification.md)と同じ SDK を使います。テスト専用のパッケージは [Checks.csproj](../eng/qa/Checks.csproj) で参照します。製品パッケージに実行時の依存は増えません。
+Start at the repository root with the same SDKs as [standard verification](verification.md). [Checks.csproj](../eng/qa/Checks.csproj) references the test packages. They add no runtime dependencies to the distributed library.
 
 ```sh
 dotnet test eng/qa/Checks.csproj -c Release -warnaserror
 ```
 
-次の 3 本は Linux x64 上で個別に実行できます。検査用ツールは一時ディレクトリに取得します。形式検証には curl と .NET 8 向けの参照アセンブリも使います。[CI](../.github/workflows/verify.yml) と同じ環境で試す場合は、.NET 8 SDK も用意します。同じ作業ディレクトリの DLL を計測するため、同時に実行する場合は別々にチェックアウトします。
+On Linux x64, you can run the following checks separately. Tools are downloaded into temporary directories. Formal verification also uses curl and .NET 8 reference assemblies. To match [CI](../.github/workflows/verify.yml), install the .NET 8 SDK too. Use separate checkouts for concurrent runs because these checks work on DLLs in the same build directories.
 
 ```sh
 python3 eng/qa/check.py coverage
@@ -31,36 +31,36 @@ python3 eng/qa/check.py formal
 python3 eng/qa/check.py mutation
 ```
 
-[実行スクリプト](../eng/qa/check.py)は毎回 `artifacts/qa/検査名/` に新しいフォルダーを作り、結果の保存先を出力します。
+The [runner](../eng/qa/check.py) creates a fresh directory under `artifacts/qa/<check>/` for every run and prints its location.
 
-## 入力を生成して確かめる性質
+## Properties checked with generated inputs
 
-[FsCheck の検査](../eng/qa/QualityProperties.cs)は .NET 10 と .NET 11 で同じシード `123,457` を使い、各 144 組を生成します。失敗すると、入力の配列を縮めて再現できる例を探します。価格表、順序を持つ明細、null になり得る子、浮動小数点の特殊値を組み合わせます。
+The [FsCheck tests](../eng/qa/QualityProperties.cs) use the same replay seed `123,457` on .NET 10 and 11 to generate 144 cases per runtime. When a property fails, the test shrinks the input array to find a smaller reproduction. Cases combine price lists, ordered lines, nullable children and special floating-point values.
 
-- 生成した定義と Reflection で、値、論理位置、変更の種類を照合します。キーの複合条件、位置での対応、グループを単一値とする定義でも、前後を逆にしたときの差分と取得済みツリーを使う場合の差分を調べます。
-- 数値の表示カルチャや隠す側を変えて、変更とその論理位置が変わらないことを確かめます。表示から元の経路を取り出し、祖先と相対位置に分けてから再構成します。
-- [生成器の検査](../eng/qa/GeneratorChecks.cs)では同じ Roslyn ドライバーを使ってキーの指定を編集し、誤った指定での診断と修正後の再生成を確認します。
+- Compare values, logical paths and change kinds from generated and reflection-based schemas. Check both directions of comparison and reuse of previously read trees. Variants cover composite keys, positional matching and treating a group as a scalar.
+- Change the number formatting culture or hide items on one side. Confirm that changes and their logical positions remain intact. Recover the source path from the display and reconstruct it from an ancestor path and a relative path.
+- In the [generator checks](../eng/qa/GeneratorChecks.cs), edit a key declaration using the same Roslyn driver. Check the diagnostic for an invalid declaration and verify that generation succeeds after the correction.
 
-`coverage` はこのプロジェクトの全テストを実行します。TRX に検査の実行記録があり、XPlat の Cobertura レポートに製品と生成器の実行行と分岐があることを両ランタイムで検査します。[集計](../eng/qa/coverage_summary.py)は未実行の分岐が多いファイルを `summary.md` に示します。この数値の対象はこのテストプロジェクトです。他の実行例は別に確認します。
+`coverage` runs all tests in this project. On both runtimes, the TRX must contain the expected test records. The XPlat Cobertura report must show executed lines and branches in the runtime library and the generator. The [summary script](../eng/qa/coverage_summary.py) lists files with many uncovered branches in `summary.md`. These numbers apply to this test project. The other examples have separate checks.
 
-加えて、[検証手順自体の検査](../eng/qa/test_quality.py)で対象や実行記録が欠けた場合に検出できることを確認します。[表示判定の感度検査](../eng/qa/sensitivity.py)では一時フォルダーにソースをコピーして、冒頭の判定で明細数の分母を誤って変更前の画面から求めるようにします。変更前の A を隠した 2 条件だけで判定を誤り、残り 4 条件は成功することを .NET 10 と .NET 11 のそれぞれで確認します。ビルドエラーや無関係の条件での失敗は検出成功に含めません。検査用コピーの結果は `sensitivity` フォルダーに分けて記録します。
+The [tests of the verification tools](../eng/qa/test_quality.py) check that missing targets or execution records cause failures. The [visibility sensitivity check](../eng/qa/sensitivity.py) copies the source into a temporary directory. It deliberately uses the visible line count on the before screen as the denominator. Only the two cases that hide A on the before screen should fail. The other four must pass, on both .NET 10 and 11. Build errors and unrelated failures do not count as detection. The `sensitivity` directory holds the results from the modified copy.
 
-## 数学モデルと C# の照合
+## Compare a mathematical model with C#
 
-`formal` では Dafny 4.11.0 と Z3 4.12.1 を使います。ソルバーは取得したファイルの SHA-256 を確認します。明示的な証明の省略を検査し、Dafny の検証・監査を行ってからモデルをコンパイルし、次の期待値を作ります。
+`formal` uses Dafny 4.11.0 and Z3 4.12.1. The runner checks the SHA-256 of the solver download, looks for explicit proof bypasses, runs Dafny verification and audit, then compiles the models to generate the expected results.
 
-| 規則 | 証明の対象 | C# に渡す期待値 |
+| Rule | What the proof covers | Expected cases passed to C# |
 |---|---|---|
-| [並べ替え](../eng/qa/formal/Reordered.dfy) | 両側に残ったキーの元の位置が狭義の昇順かどうか | 4 個の位置から重複なしに選ぶ順列 65 件 |
-| [照合](../eng/qa/formal/KeyedProjection.dfy) | 削除、対応、追加の集合が互いに交わらず、元の集合を再構成すること | 3 個のキーから作る順列を左右 16 通りずつ、計 256 件 |
-| [可視性](../eng/qa/formal/KeyedProjection.dfy) | 両側で見える対応に順序の逆転があるか、対応がすべて見えるか | 3 個と 4 個の位置から作る順列 81 件 |
+| [Reordering](../eng/qa/formal/Reordered.dfy) | Whether the original positions of keys present on both sides are strictly increasing | 65 permutations of subsets of four positions without repetition |
+| [Matching](../eng/qa/formal/KeyedProjection.dfy) | Removed, matched and added sets are disjoint and reconstruct the original sets | 16 permutations of subsets of three keys on each side, giving 256 combinations |
+| [Visibility](../eng/qa/formal/KeyedProjection.dfy) | Whether the matches visible on both sides contain an inversion and whether all matches are visible | 81 permutations of subsets of three or four positions |
 
-[照合テスト](../eng/qa/OracleChecks.cs)は期待値の件数と内容を独立に確認し、公開 API の結果と比べます。[疎な位置の比較](../tests/StructuralView.EngineRegression/SparsePositions.cs)は左右で別々に位置を省いた 256 組について、元の位置、値、差分の種類を検査します。通常の `dotnet test` では有限の期待値を C# で計算し、`formal` では今回生成したファイルも必要です。
+The [comparison tests](../eng/qa/OracleChecks.cs) independently check the count and content of expected cases and compare them with the public API. The [sparse position tests](../tests/StructuralView.EngineRegression/SparsePositions.cs) check original positions, values and change kinds for 256 pairs with positions omitted independently on each side. A standard `dotnet test` computes a finite set of expectations in C#. The `formal` check also requires files generated in that run.
 
-整数キーはアプリの等価規則で同じと判定したキーを 1 個にまとめたものです。証明の範囲は数学モデルです。C# の実装とモデルの一致を確かめるのは上記の有限の入力に限られます。比較器の正しさや表示用の変換は別途検査します。
+Each integer key stands for keys treated as equal by the application. The proofs cover the mathematical models. The tests check agreement between C# and those models only for the finite inputs above. Comparer correctness and display transformations need separate tests.
 
-## 検査が見逃す変異を探す
+## Find mutations that escape detection
 
-`mutation` は [Stryker.NET 5.2.0 の対象範囲](../eng/qa/mutation.py)で、比較の引数検査、キー照合、並べ替え、差分列挙、表示判定の一部を変異させます。.NET 10 で各変異に同じ短いテスト群を使い、カバレッジによるテスト選別は行いません。各対象に実行された変異があること、左右それぞれの null 検査を取り除いたときに失敗すること、追加と削除をグループの置換と誤認したときにも失敗することを確認します。さらに A、B、C を C、B、A に並べ替えます。逆転を 2 回検出したときに、互いを打ち消してしまう変異を検出できなければ検査に失敗します。
+`mutation` uses [Stryker.NET 5.2.0](../eng/qa/mutation.py) to modify parts of argument validation, key matching, reorder detection, change enumeration and display visibility. Each mutant runs the same small suite on .NET 10, with coverage-based test selection disabled. The checks require at least one executed mutant per target. The tests must detect removal of either null check and catch additions or removals misclassified as a group replacement. In the sequence A, B, C → C, B, A, detecting a second inversion must preserve the first one. The check fails if a mutation that cancels them out survives.
 
-`summary.md` と JSON・HTML レポートで、変異を検出できなかったものと、コンパイル不能・時間切れを区別します。判定を変えない変異が残る場合があります。例えば、一意のキーで対応する要素に同じ位置は 2 度現れません。以前の最大位置と次の位置を比べる `<` を `<=` に変えても逆転の判定は同じです。入力から振る舞いの違いを説明できる場合は、その再現例を通常の回帰検査にも追加します。
+Consult `summary.md` and the JSON and HTML reports to distinguish surviving mutants from compile failures and timeouts. A mutant may preserve behavior. For example, elements matched by unique keys cannot share an original position. Replacing `<` with `<=` when comparing the next position with the previous maximum leaves the inversion decision unchanged. When an input demonstrates a behavioral difference, add it to the regular regression tests too.

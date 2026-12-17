@@ -1,8 +1,8 @@
-# 明細の照合には ID、表示には商品名を使う
+# Match order lines by ID and display product names
 
-[English](collection-display.en.md) ・ [ガイド一覧](README.md)
+[日本語](collection-display.ja.md) · [All guides](README.md)
 
-[実行例の Cart と CartItem](../tests/DisplayContracts/CollectionDisplay.cs) を使い、商品 ID 11 の明細を商品名 A で表示します。表示名の変更や並べ替えがあっても、元の ID は `GetSourcePath()` で取得できます。
+This snippet uses [the Cart and CartItem models from the runnable example](../tests/DisplayContracts/CollectionDisplay.cs). The line for product ID 11 has the display name A. Even when the name or order changes, `GetSourcePath()` gives you the original ID.
 
 ```csharp
 var model = new Cart([new(11, "A", 10m), new(22, "B", 20m)], new() { ["A"] = 3 });
@@ -12,37 +12,37 @@ var style = new StructureStyle()
     {
         DisplayKey = StructureDisplayKey.FromMember(lines.Source, lines.Product)
     })
-    // 商品名は明細の見出しに残るため、独立した項目は隠す。
     // The product name stays in the line heading, so hide its separate field.
+    // 商品名は明細の見出しに残るため、独立した項目は隠す。
     .WithMember(lines.Product, new() { Hidden = true })
     .WithMember(lines.Amount, new() { UseDefaultFormat = false });
 
 var screen = Cart.StructureSchema.Read(model).ForDisplay(style);
 ```
 
-`FromMember` は要素の直下にある項目を参照します。この例では、`Product` を独立した項目として表示する代わりに、明細の見出しに使います。項目を非表示にしても、表示キーにはその値が現れます。選択に含まれず参照先がないときは元の要素名に戻ります。非表示を権限制御には使えません。
+`FromMember` reads a direct child of the element. Here `Product` supplies the line heading, so we can hide the separate product field. Hiding the field still leaves its value visible in the display key. If selection omitted the source field, the element keeps its original name. The application must enforce access control before showing the data.
 
-| 目的 | StructureItemStyle の指定 |
+| Goal | Setting on `StructureItemStyle` |
 |---|---|
-| 照合に使った ID を表示する | `DisplayKey = StructureDisplayKey.Identity` |
-| 非表示や表示順の変更前の位置を表示する | `DisplayKey = StructureDisplayKey.SourceIndex` |
-| 画面上の位置を 0 から付け直す | `DisplayKey = StructureDisplayKey.DisplayIndex` |
-| キー付き一覧を表示位置で番号付けする | `CollectionDisplay = StructureCollectionDisplay.List` |
-| 辞書の一つの要素をキーと値に分ける | `CollectionDisplay = StructureCollectionDisplay.Entries` |
+| Show the ID used for matching | `DisplayKey = StructureDisplayKey.Identity` |
+| Show the original position before hiding or sorting items | `DisplayKey = StructureDisplayKey.SourceIndex` |
+| Renumber visible elements from zero | `DisplayKey = StructureDisplayKey.DisplayIndex` |
+| Number a keyed list by display position | `CollectionDisplay = StructureCollectionDisplay.List` |
+| Show each dictionary entry as a key and a value | `CollectionDisplay = StructureCollectionDisplay.Entries` |
 
-例えば ID 11 と 22 の順に並ぶ明細で、先頭を隠すと、残る明細の `Identity` は `22`、`SourceIndex` は `1`、`DisplayIndex` は `0` です。
+For example, start with IDs 11 and 22 in that order and hide the first line. The remaining line has `Identity` 22, `SourceIndex` 1 and `DisplayIndex` 0.
 
-辞書を表示時に展開すると、取得した値も画面に表示されます。キーだけを調べたいときは[選択時に `AllKeys()` を指定](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)します。
+Expanding a dictionary in the display also shows the values you read. To work with keys alone, [select `AllKeys()` before reading or comparing](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs).
 
-[辞書を展開した表](../tests/RenderContracts/DictionaryTables.cs)では、表示順を表す 0 始まりの番号でキーと値をまとめます。横持ちならキーと値を別の列に、縦持ちなら別の行に出力します。たとえば商品コード Tea の価格が 100 から 120 に変わると、横持ちの比較表では同じ行に「Tea → Tea」と「100 → 120」が並びます。
+In the [dictionary table example](../tests/RenderContracts/DictionaryTables.cs), each key and its value share a zero-based display index. A wide table shows them in separate columns. A long table shows them on separate rows. When the price of Tea changes from 100 to 120, the wide comparison shows `Tea → Tea` and `100 → 120` on the same row.
 
-自作の画面で辞書の項目をたどる場合は、`StructureDisplayNode.Role` を調べます。展開した項目の親は `MapEntry`、キーは `MapKey`、値は `Node` です。表示位置や翻訳した名前に頼らずにキーと値を区別できます。
+When building a custom UI, inspect `StructureDisplayNode.Role`. For an expanded entry, the parent has role `MapEntry`, the key has role `MapKey` and the value has role `Node`. This identifies keys and values even if you change their positions or translate their names.
 
-`WithType<T>` で型全体、`WithMember` でその型のメンバー、`WithPath` で一か所を指定できます。後者ほど優先します。同じ指定先への設定は置き換えです。`UseDefaultLabel`、`UseDefaultFormat`、`UseDefaultKeyFormat` を個別に false にすると、その項目の既定値だけを使わずに済みます。`ClearOrder = true` は指定された順序を解除します。
+Use `WithType<T>` for an entire type, `WithMember` for a member of that type and `WithPath` for one location. A more specific rule takes precedence. Setting the same target again replaces its settings. Set `UseDefaultLabel`, `UseDefaultFormat` or `UseDefaultKeyFormat` to `false` to turn off that particular default. `ClearOrder = true` removes an explicit sort order.
 
-## 辞書の値や配列の要素をまとめて表示する
+## Format dictionary values and array elements
 
-[料金の一覧の実行例](../tests/DisplayContracts/ElementStyles.cs) にある `Fees` を使い、既読のツリーに二つの画面用の設定を適用します。新しい商品が追加されてもキーごとに書式を登録する必要はありません。
+The next snippet uses the `Fees` model from the [runnable example](../tests/DisplayContracts/ElementStyles.cs) to create two displays from the same tree. A rule for all elements also applies to new products, so there is no need to register a format for each key.
 
 ```csharp
 var fields = Fees.StructureFields;
@@ -52,8 +52,8 @@ var style = plain
     {
         CollectionDisplay = StructureCollectionDisplay.Entries
     }.WithKeyFormat<string>((key, _) => "商品" + key))
-    // キーの「商品A」と値の「0007」を別々に書式化する。
     // Format the value 0007 independently of the key 商品A.
+    // キーの「商品A」と値の「0007」を別々に書式化する。
     .WithElement(fields.Prices.Source, new StructureItemStyle()
         .WithFormat<int>((n, c) => n.ToString("D4", c)))
     .WithElement(fields.Amounts.Source, new StructureItemStyle()
@@ -65,6 +65,6 @@ var summary = tree.ForDisplay(plain);
 var details = tree.ForDisplay(style);
 ```
 
-`summary` では商品 A の値は `07`、料金は `08`、合計は `09` です。`details` ではキーが「商品A」、値が `0007`、料金が `008` に変わり、合計は `09` のままです。値の書式は個々の `WithPath`、`WithElement`、型の設定の順で優先します。キーの書式を `WithElement` にも指定した場合は、繰り返しの `WithMember` より優先します。左右の書式は `StructureSide.Before` と `StructureSide.After` で変えられます。
+In `summary`, product A has value `07`, the fee is `08` and the total is `09`. In `details`, the key reads `商品A` (Product A), the value reads `0007`, the fee reads `008` and the total stays `09`. An individual `WithPath` rule for a value takes precedence over `WithElement`, followed by the type format. A key format on `WithElement` takes precedence over the key format on the collection's `WithMember` rule. Use `StructureSide.Before` and `StructureSide.After` to format each side separately.
 
-`WithElement` はルートの型と、そこから繰り返しに至るメンバー ID の並びで対象を決めます。`fields.Current.Amounts.Source` の設定は同じ型の `fields.Previous.Amounts.Source` に及びません。要素がグループの場合、その中の各値に同じ書式が伝わることもありません。別の繰り返しの内側を指定すると例外になります。特定の明細の一部分だけを変える場合は、実際の要素の位置で `WithPath` を指定してください。
+`WithElement` identifies the collection by its root type and the sequence of member IDs leading to it. A rule for `fields.Current.Amounts.Source` leaves `fields.Previous.Amounts.Source` unchanged even though they have the same type. If an element is a group, its children do not inherit the element format. Targeting a collection inside another repetition throws an exception. Use `WithPath` with the actual element location to change just part of one line.

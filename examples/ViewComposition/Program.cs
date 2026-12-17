@@ -11,8 +11,8 @@ if (comparison.Before.Values.Single().Value is not 100m || comparison.After.Valu
     comparison.Changes.Single().Path[^2].Key is not 7 || schema.Read(after).Values.Single().Value is not 50m)
     throw new InvalidOperationException("明細 7 の単価を確認できません。");
 
-// どちらのスキーマも Line.Id の [StructureSchemaKey] を使う。税額は実行時に追加する。
 // Both schemas use the key declared on Line.Id and add tax at run time.
+// どちらのスキーマも Line.Id の [StructureSchemaKey] を使う。税額は実行時に追加する。
 var generated = Order.StructureSchema;
 var items = Order.StructureFields.Lines;
 var generatedSelection = WithTax(generated, items.Source, items.UnitPrice);
@@ -23,8 +23,8 @@ var reflectedSelection = WithTax(reflected, lines, lines.Element.GetField<decima
 Check("生成 + Extend", generatedSelection.Compare(before, after));
 Check("Reflection + Extend", reflectedSelection.Compare(before, after));
 
-// 見積書では明細の小計を使わず、1 個あたりの税額を表示する。
 // The quote shows tax per unit and omits the line subtotal.
+// 見積書では明細の小計を使わず、1 個あたりの税額を表示する。
 var quote = Order.StructureSchema.Transform(items, line => line
     .Without(items.Subtotal)
     .Extend(b => b.Scalar("Tax", x => x.UnitPrice / 10)));
@@ -38,8 +38,8 @@ if (difference is not { Before.Value: 2.5m, After.Value: 4m })
     throw new InvalidOperationException("明細 8 の税額を確認できません。");
 Console.WriteLine($"見積書  明細 8 の 1 個あたりの税額 {difference.Before.Value} → {difference.After.Value}");
 
-// 属性のない型を Reflection で読むと、Id という項目があっても位置で照合する。
 // Reflection matches these unannotated elements by position even though they have an Id.
+// 属性のない型を Reflection で読むと、Id という項目があっても位置で照合する。
 var plainBefore = new PlainOrder([new(7, 100m, 1), new(8, 25m, 1)]);
 var plainAfter = new PlainOrder([new(8, 40m, 1), new(7, 50m, 2)]);
 var positional = StructureSchema.From<PlainOrder>("positional-orders");
@@ -57,14 +57,14 @@ if (change.Before?.Value is not 7 || change.After?.Value is not 8)
     throw new InvalidOperationException("先頭の明細は 7 から 8 に変わります。");
 Console.WriteLine($"属性なし + Reflection  先頭の明細 {change.Before.Value} → {change.After.Value}");
 
-// 明細の公開項目をそのまま使い、税額の計算と、親で使うキーだけを指定する。
 // Use the public line members as they are. Supply the tax calculation and a key for the parent.
+// 明細の公開項目をそのまま使い、税額の計算と、親で使うキーだけを指定する。
 var reflectedLine = StructureSchema.From<PlainLine>("line").Extend(b => b.Scalar("Tax", Tax));
 var plainComparison = SelectById(reflectedLine).Compare(plainBefore, plainAfter);
 Check("属性なし + Reflection + Define", plainComparison);
 
-// 注文の型や照合規則に触れず、同じ比較を二つの言語で表示する。
 // Render one comparison in two languages using the same order type and matching rules.
+// 注文の型や照合規則に触れず、同じ比較を二つの言語で表示する。
 var price = new StructureItemStyle
 {
     Label = culture => culture.TwoLetterISOLanguageName == "ja" ? "単価" : "Unit price"
@@ -77,8 +77,8 @@ if (!japanese.Contains("単価") || !english.Contains("Unit price") ||
     !japanese.Contains("50.00") || !english.Contains("50.00") || plainComparison.Changes.Count() != 1)
     throw new InvalidOperationException("単価の表示と差分件数が一致しません。");
 
-// 明細の項目も自分で定義する場合は、必要な単価と税額だけを登録できる。
 // A manual definition can expose just the unit price and tax.
+// 明細の項目も自分で定義する場合は、必要な単価と税額だけを登録できる。
 var manualLine = StructureSchema.Define<PlainLine>("line", b =>
 {
     b.Scalar(nameof(PlainLine.UnitPrice), line => line.UnitPrice);
@@ -86,8 +86,8 @@ var manualLine = StructureSchema.Define<PlainLine>("line", b =>
 });
 Check("属性なし + Define", SelectById(manualLine).Compare(plainBefore, plainAfter));
 
-// 価格表の参照をカウンターで再現する。数量だけを読むときは単価が要らない。
 // Count price lookups. Reading only the quantity should leave the count at zero.
+// 価格表の参照をカウンターで再現する。数量だけを読むときは単価が要らない。
 int lookups = 0;
 decimal Lookup(Line line)
 {

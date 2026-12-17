@@ -1,10 +1,10 @@
-# 注文を Reflection で読み、自分でツリーを表示する
+# Read an order with reflection and print a custom tree
 
-[English](tree.en.md) ・ [ガイド一覧](README.md)
+[日本語](tree.ja.md) · [All guides](README.md)
 
-明細 7 の小計・単価と送料をインデントで表示します。比較で変わった項目だけを見たいときは [差分の表](../examples/OrderReview/order.md) が便利です。ここでは **変更後のツリー** を読み、変わらなかった小計も載せます。
+Show the subtotal and unit price of line 7 along with the shipping fee, using indentation to represent the hierarchy. For changes alone, see the [comparison table](../examples/OrderReview/order.md). Here you read the **tree after the change**, which includes the unchanged subtotal.
 
-[実行例の全コード](../examples/OrderTree/Program.cs)は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)を使います。
+The [complete example](../examples/OrderTree/Program.cs) uses the [order model and sample data](../tests/OrderExample/Order.cs). It prints the Japanese tree below. Under `明細` (lines), the subtotal is 100.00 and the unit price is 50.00. Under `配送` (delivery), the shipping fee is 1,500.50.
 
 ```text
 明細
@@ -15,9 +15,9 @@
   送料 = 1,500.50
 ```
 
-## 型とメンバー名で選ぶ
+## Select by type and member name
 
-モデルを直接編集できないときは、`StructureSchema.From<T>` で公開メンバーと属性を読みます。[注文モデル](../tests/OrderExample/Order.cs) の明細は `[StructureSchemaKey]` が付いた `Id` で照合します。Reflection で読むために `[GenerateStructureSchema]` や `partial` を付ける必要はありません。[属性が一つもない場合のキーの指定](views.md#属性が一つもないモデルを使う)もできます。
+When you cannot edit the model, use `StructureSchema.From<T>` to inspect public members and attributes. In the [order model](../tests/OrderExample/Order.cs), `[StructureSchemaKey]` on `Id` identifies each line. Reflection works without `[GenerateStructureSchema]` or `partial`. You can also [assign a key to a model without attributes](views.md#use-a-model-without-attributes).
 
 ```csharp
 var schema = StructureSchema.From<Order>("orders");
@@ -35,33 +35,33 @@ var comparison = selected.Compare(before, after);
 StructureTree tree = comparison.After;
 ```
 
-`GetField<decimal>` はメンバー ID を親から順にたどり、値の型を注文を読む前に検査します。ここではメンバー ID がプロパティ名と同じなので `nameof` を使えます。
+`GetField<decimal>` follows member IDs from parent to child and checks the value type before reading an order. Here the member IDs match the property names, so `nameof` works.
 
-変更後の値のツリー `StructureTree` は `comparison.After` から再利用できます。一つの注文だけを表示するなら `selected.Read(after)` でも同じ型のツリーが得られます。
+Reuse `comparison.After` for the revised order's `StructureTree`. If you only want to display one order, `selected.Read(after)` yields the same type of tree.
 
-## 明細の識別と項目名を分ける
+## Distinguish a line key from a field ID and a label
 
-[別の注文モデル](../examples/OrderReview/StoredOrder.cs) では、単価のプロパティ名に依存せず、同じ項目を再び選べるようにしています。ここでは `var storedLines = StructureSchema.From<StoredOrder>("orders").GetRepeat<StoredLine>("Lines");` で明細の定義を取得します。
+The [stored order model](../examples/OrderReview/StoredOrder.cs) lets you select a unit price again even if the C# property name changes. In this example, retrieve the list definition with `var storedLines = StructureSchema.From<StoredOrder>("orders").GetRepeat<StoredLine>("Lines");`.
 
-| 目的 | モデルに付ける属性 | この例での使い方 |
+| Goal | Attribute on the model | Usage |
 |---|---|---|
-| 注文の定義を識別する | `[GenerateStructureSchema("orders")]` | Reflection の場合も `StructureSchema.From<StoredOrder>("orders")` で同じ ID を指定 |
-| 並べ替え後も同じ明細を追う | `Id` に `[StructureSchemaKey]` | `ByKey(7)` で明細 7 を指定 |
-| 同じ親の下で単価を識別する | `UnitPrice` に `[StructureSchemaMemberId("price")]` | `storedLines.Element.GetField<decimal>("price")` で参照 |
-| 比較や取得の対象から原価を外す | `InternalCost` に `[StructureSchemaIgnore]` | スキーマから除外され、取得時に原価を計算しない |
-| 画面の項目名を指定する | `UnitPrice` に `[StructureDisplayName("単価")]` | 表示名を変えても同じ選択を復元できる |
+| Identify the order schema | `[GenerateStructureSchema("orders")]` | Supply the same ID to `StructureSchema.From<StoredOrder>("orders")` for reflection. |
+| Track the same line after a reorder | `[StructureSchemaKey]` on `Id` | Select line 7 with `ByKey(7)`. |
+| Identify the unit price within its parent | `[StructureSchemaMemberId("price")]` on `UnitPrice` | Use `storedLines.Element.GetField<decimal>("price")`. |
+| Exclude internal cost from reads and comparisons | `[StructureSchemaIgnore]` on `InternalCost` | The schema excludes the field and skips its getter. |
+| Choose a label for the screen | `[StructureDisplayName("単価")]` on `UnitPrice` | The same selection can be restored after the label changes. |
 
-この単価の `MemberId` は `price` です。項目の `Id` は親の経路を含む `auto:m:Lines/e/m:price` になります。どの明細を読むかは選択時に指定します。
+This unit price has `MemberId` equal to `price`. The field's `Id`, `auto:m:Lines/e/m:price`, includes the path to its parent. You specify the particular line when you select the field.
 
-### レコードの原価を除外する
+### Exclude a record's internal cost
 
-位置引数からプロパティを生成するレコードでは、[明細の例](../examples/OrderReview/StoredOrder.cs)のように `[property: StructureSchemaIgnore] decimal InternalCost` と書きます。生成したスキーマでも Reflection でも、原価は読み取りや比較の対象から外れます。
+When a positional record parameter generates a property, write `[property: StructureSchemaIgnore] decimal InternalCost` as in the [line model](../examples/OrderReview/StoredOrder.cs). Both source generation and reflection exclude the cost from reads and comparisons.
 
-`[field: StructureSchemaIgnore]` は値を格納する非公開フィールドに付きます。パッケージの[アナライザー](../src/StructuralView.Generator/StructureAttributeTargetAnalyzer.cs)は既定で情報診断 `SVGEN004` を出します。ビルドが成功しても、公開プロパティ `InternalCost` はどちらのスキーマにも残り、原価を読み取れます。自分で宣言した公開フィールドを除外する場合は、そのフィールドに直接 `[StructureSchemaIgnore]` を付けます。
+`[field: StructureSchemaIgnore]` targets the private backing field. The [analyzer in the package](../src/StructuralView.Generator/StructureAttributeTargetAnalyzer.cs) reports informational diagnostic `SVGEN004` by default. Even if the build succeeds, the public `InternalCost` property remains in both schemas and its value can still be read. For a public field you declared yourself, apply `[StructureSchemaIgnore]` directly to the field.
 
-## 各ノードを出力する
+## Print each node
 
-`RenderTree(tree.Root, ja, ja)` のように、ツリーと項目名の言語、値の書式に使うカルチャを渡します。グループなら子に進み、単一値ならその場で表示します。明細の ID は位置情報から取得します。
+Call `RenderTree(tree.Root, ja, ja)` with the root, the culture for labels and the culture for formatting values. Descend into each group and print each scalar in place. The path supplies the line ID.
 
 ```csharp
 static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo culture)
@@ -85,8 +85,8 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
                 continue;
             }
 
-            // 単一値だけを読み、金額はすべて小数点以下 2 桁でそろえる。
             // Read only scalar values and format every amount with two decimal places.
+            // 単一値だけを読み、金額はすべて小数点以下 2 桁でそろえる。
             var text = node.Value switch
             {
                 null => "(null)",
@@ -99,19 +99,19 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
 }
 ```
 
-この例は単価や小計も含めて、金額をすべて小数点以下 2 桁にそろえます。`GetDisplayName` は項目名を翻訳します。値の書式、改行、インデントはこの関数が決めます。ライブラリの表示設定をまとめて適用する [Markdown・HTML 出力](display.md) とは独立しています。
+The function prints all amounts with two decimal places, including unit prices and subtotals. `GetDisplayName` translates the labels. The function controls value formatting, line breaks and indentation independently of the library's [Markdown and HTML renderers](display.md).
 
-[実行例](../examples/OrderTree/Program.cs)は同じ選択を生成版でも復元し、両方のツリーを日本語と英語で照合します。[必要な SDK とランタイム](verification.md#通常の検証)を用意し、リポジトリのルートから実行します。
+The [complete example](../examples/OrderTree/Program.cs) restores the same selection on a generated schema and checks that both trees render identically in Japanese and English. Install the [required SDK and runtimes](verification.md#standard-verification) and run the following command from the repository root.
 
 ```sh
 dotnet run -c Release --project examples/OrderTree -f net10.0
 ```
 
-> Reflection は実行時に型情報を使います。Native AOT では [生成したスキーマ](../README.md) または取得関数を登録したスキーマを使用してください。
+> Reflection requires type information at runtime. For Native AOT, use a [generated schema](../README.md) or register the getters yourself.
 
-## 明細を起点に単価を探す
+## Find a unit price starting at a line
 
-上で取得した `tree` から明細 7 を探します。明細を開いた後は、その明細からの相対位置で項目を指定できます。
+Look up line 7 in `tree`. Once you have the line, address its fields with relative paths.
 
 ```csharp
 var linePath = StructurePath.Root.AppendMember(nameof(Order.Lines)).AppendKey(7);
@@ -129,22 +129,22 @@ if (tree.TryGetNode(linePath, out var row))
 else throw new InvalidOperationException("明細 7 がありません。");
 ```
 
-`row.EnumerateNodes()` は明細自身から始め、子を先頭から深さ優先でたどります。`EnumerateScalars()` はそのうち単一値のノードだけを返します。ここでは選択した単価と小計です。検索や列挙で得たノードの `Path` は、常に元のツリーのルートからの位置です。
+`row.EnumerateNodes()` starts with the line itself and walks its children depth first in order. `EnumerateScalars()` returns only the scalar nodes, here the selected price and subtotal. The `Path` of each node you look up or enumerate is always relative to the root of the original tree.
 
-| 目的 | 操作 |
+| Goal | Operation |
 |---|---|
-| 位置で照合する一覧の 3 番目を指定する | 一覧の位置に `AppendIndex(2)`。選択前の添字を使う |
-| 明細から単価への相対位置を注文からの位置に戻す | `linePath.Concat(relative)` |
-| 手元の経路要素を再利用する | `StructurePath.Create(segments)` でルート側から組み立てる。1 要素の追加は `Append(segment)` |
-| 末尾の項目から順に上へたどる | `pricePath.LeafFirst()` |
+| Address the third element of a positional list | Call `AppendIndex(2)` on the list path. Use the original index before selection. |
+| Convert a price path relative to a line into an order path | `linePath.Concat(relative)` |
+| Reuse path segments | Build from the root with `StructurePath.Create(segments)`. Add one segment with `Append(segment)`. |
+| Walk up the path starting at the leaf | `pricePath.LeafFirst()` |
 
-`AppendKey` ではキーの宣言型、比較器、規則 ID を対象の一覧に合わせます。たとえば `AppendKey("A", StringComparer.OrdinalIgnoreCase, "code")` で、同じ規則を使う一覧の「a」を探せます。すでに取得したパスを使うと、照合規則も引き継げます。位置が同じかどうかは `Equals` で調べます。指定した祖先の配下にない位置を `RelativeTo` に渡すと `ArgumentException` になります。
+With `AppendKey`, match the list's declared key type, comparer and policy ID. For example, `AppendKey("A", StringComparer.OrdinalIgnoreCase, "code")` can find `"a"` in a list with the same rules. Reusing an existing path preserves its matching rules. Use `Equals` to check whether two positions are the same. `RelativeTo` throws `ArgumentException` if the specified base is outside the path's ancestry.
 
-## 空の一覧や変更の理由を調べる
+## Inspect empty lists and reasons for changes
 
-明細一覧のノードなら、明細が 0 件でも `GroupKind` は `KeyedSequence`、`KeyType` は `typeof(int)` です。一覧自体が null のときは単一値のノードになり、どちらも null です。
+Even if the line list contains no elements, its node has `GroupKind` equal to `KeyedSequence` and `KeyType` equal to `typeof(int)`. If the list itself is null, the node is a scalar and both properties are null.
 
-- 順序がある一覧の削除では `change.BeforeIndex`、追加では `change.AfterIndex` から、各入力での 0 始まりの位置が分かります。キーで絞り込んだ場合も選択前の位置です。順序を比較しない辞書や集合ではどちらも null です。
-- 辞書のキーの照合規則が変わると、辞書全体が `Modified` になり、`change.PolicyChanges` に `StructureCollectionPolicyChange.KeyEquality` が含まれます。グループの種類、値の比較規則、順序の規則の変更もフラグで区別できます。金額だけが変わったときや、同じ規則で明細を並べ替えたときは `None` です。
+- For an ordered list, `change.BeforeIndex` on removal and `change.AfterIndex` on addition give zero-based positions in their respective inputs. Filtering by key preserves the original indices. Both indices are null for unordered dictionaries and sets.
+- When dictionary key equality changes, the entire dictionary is `Modified`. Its `change.PolicyChanges` includes `StructureCollectionPolicyChange.KeyEquality`. Other flags distinguish changes in group kind, value comparison and ordering rules. A simple price change or a reorder under unchanged rules yields `None`.
 
-[検索と比較のテスト](../tests/ChangeReuse/TreeNavigation.cs)では、異なるキー表記の照合、選択後の元位置、複数の比較規則が同時に変わる場合を確認しています。
+The [navigation and comparison tests](../tests/ChangeReuse/TreeNavigation.cs) cover matching differently spelled keys, preserving original positions after selection and changing multiple policies together.

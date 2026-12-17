@@ -4,8 +4,8 @@ using Immutive.StructuralView;
 
 namespace OrderExample;
 
-// 送料の見出しは表示言語、金額の区切り文字は数値書式のカルチャで決まる。
 // The UI culture selects the label. The formatting culture sets the number separators.
+// 送料の見出しは表示言語、金額の区切り文字は数値書式のカルチャで決まる。
 [GenerateStructureSchema("shipping-notice")]
 public sealed record ShippingNotice(
     [property: Display(Name = "Cost", Order = 2)]

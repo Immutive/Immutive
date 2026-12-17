@@ -1,49 +1,49 @@
-# 選択の指定をデータベースの列に分けて保存する
+# Store a selection in database columns
 
-[English](selection-parts.en.md) ・ [ガイド一覧](README.md)
+[日本語](selection-parts.ja.md) · [All guides](README.md)
 
-出荷 7 では 2 番目の梱包数量だけを、出荷 8 ではすべての梱包数量を画面に出します。次に画面を開いたとき、出荷の並びが変わっていても同じ指定で読みたいとします。
+Show the second package quantity from shipment 7 and every package quantity from shipment 8. When the user reopens the screen, the same requests should work even if the shipments have changed order.
 
-`Select` で指定した項目と要素は、`ExportSelection()` で `StructureSelectionParts` として取り出せます。選択を一つの JSON として保存する場合は、引き続き [`SaveSelection()` と `RestoreSelection(json)`](keys.md#保存した選択を復元する) を使えます。
+After `Select`, call `ExportSelection()` to get the selected fields and element selectors as `StructureSelectionParts`. If you prefer a single JSON document, use [`SaveSelection()` and `RestoreSelection(json)`](keys.md#restore-a-saved-selection).
 
-## 保存する列
+## Choose the columns to store
 
-保存先やテーブル名はアプリで決めます。設定一件を三つに分ける場合は、各テーブルに同じ設定 ID を持たせます。
+Your application chooses the storage system and table names. If you split a setting across three tables, use the same setting ID in all three.
 
-| 単位 | 保存する列 | 順序 |
+| Record | Columns | Order |
 |---|---|---|
-| 設定 | `Version`、ルートの `SchemaId` | 一件 |
-| 選択した項目 | 選択番号、項目の `SchemaId` と `FieldId` | `Fields` の順。0 始まり |
-| 繰り返しごとの指定 | 選択番号、深さ、繰り返しの `SchemaId` と `FieldId`、`Kind`、`Repetition`、`KeyPolicyId`、`Index`、キーの `CodecId`・`Version`・`Payload` | 各項目の `Elements` の順。最も外側の繰り返しが深さ 0 |
+| Setting | `Version`, root `SchemaId` | One record |
+| Selected field | Selection index, field `SchemaId` and `FieldId` | Position in `Fields`, starting at zero |
+| Selector for one repeat | Selection index, depth, repeat `SchemaId` and `FieldId`, `Kind`, `Repetition`, `KeyPolicyId`, `Index`, key `CodecId`, `Version` and `Payload` | Position in the field's `Elements`, starting at depth zero for the outermost repeat |
 
-同じ項目を別々の要素で選べるので、項目 ID だけでは選択を区別できません。追加した項目の所属スキーマ ID はルートや繰り返しの所属スキーマ ID と異なることがあります。繰り返しを通らない項目の `Elements` は空です。
+Two requests can select the same field on different elements. A field ID alone cannot identify a request. An extension can add a field whose schema ID differs from that of the root or the repeat. For a field outside all repeats, `Elements` is empty.
 
-`Kind` はどの要素を選ぶか、`Repetition` と `KeyPolicyId` はどの規則で要素を照合するかを表します。全要素を選ぶときも照合規則を保存します。
+`Kind` specifies which elements to select. `Repetition` and `KeyPolicyId` describe how to match elements. Store the matching rule even when selecting all elements.
 
 | `StructureSelectionKind` | `Index` | `Key` |
 |---|---|---|
 | `All` | null | null |
-| `ByIndex` | 選択前の 0 始まりの位置 | null |
-| `ByKey` | null | キーの符号化方式、版、値の組。矩形配列の座標もこの形式 |
+| `ByIndex` | Original zero-based position before selection | null |
+| `ByKey` | null | Key codec ID, version and payload. Rectangular array coordinates also use this form. |
 
-キーは元の型が整数でも `Payload` を文字列のまま保存します。例えば整数の 7 と文字列の「7」は `CodecId` が異なります。文字列の空白や大文字・小文字を変換せず、空文字と null を区別してください。整数と座標では、末尾の NUL、余分な先頭の 0、正の符号などが加わった場合に復元を拒否します。文字列キーでは NUL も値の一部です。キー規則 ID は未指定なら null です。両方で未指定の場合、復元時に関数の意味は検査できません。
+Keep `Payload` as a string even for integer keys. Integer `7` and string `"7"` have different `CodecId` values. Preserve whitespace and case. Keep an empty string distinct from null. Restoration rejects integer and coordinate payloads with a trailing NUL, extra leading zeros or a plus sign. In a string key, a NUL is part of the value. An unspecified key policy ID is null. When both IDs are unspecified, the library cannot verify the semantics of the functions on restore.
 
-### 2 件の指定を 4 件の要素指定に分ける
+### Break two requests into four element selectors
 
-次の実行例では 2 件とも同じ数量の項目を選びます。選択番号と深さで要素指定を区別します。表では項目 ID など共通の列を省略しています。
+Both requests in the following program select the same quantity field. The selection index and depth distinguish the selectors. The table omits shared columns such as field IDs.
 
-| 選択番号 | 深さ | 繰り返し | `Kind` | `Repetition` | `Index` | キー（方式、版、値） |
+| Selection index | Depth | Repeat | `Kind` | `Repetition` | `Index` | Key (codec ID, version, payload) |
 |---|---|---|---|---|---|---|
-| 0 | 0 | 出荷 | `ByKey` | `KeyedSequence` | null | `int32`、1、`"7"` |
-| 0 | 1 | 梱包数量 | `ByIndex` | `Sequence` | 1 | null |
-| 1 | 0 | 出荷 | `ByKey` | `KeyedSequence` | null | `int32`、1、`"8"` |
-| 1 | 1 | 梱包数量 | `All` | `Sequence` | null | null |
+| 0 | 0 | Shipments | `ByKey` | `KeyedSequence` | null | `int32`, 1, `"7"` |
+| 0 | 1 | Quantities | `ByIndex` | `Sequence` | 1 | null |
+| 1 | 0 | Shipments | `ByKey` | `KeyedSequence` | null | `int32`, 1, `"8"` |
+| 1 | 1 | Quantities | `All` | `Sequence` | null | null |
 
-出荷の順序が変わってもキーで同じ出荷をたどれます。出荷 7 の中で梱包を並べ替えた場合は、並べ替え後の 2 番目を取得します。
+The key follows the shipment when shipments change order. If the packages *within* shipment 7 move, the selection reads the second package in the new order.
 
-## 一件の設定を保存し、読み直す
+## Save and reopen a setting
 
-[新規アプリ](package-usage.md) の `Program.cs` に入れて実行できます。ここでは DB の項目と繰り返しの指定を二つの配列に分けます。実際の DB では、設定の版とルート ID も一緒に保存してください。選択番号と深さの重複や欠番、項目に対応しない指定は、アプリが読み込み時に確認します。キーの三列は、すべて値があるか、すべて null であることを DB の制約で確認できます。
+Replace `Program.cs` in a [new app](package-usage.md) with the following code. Two arrays stand in for the field and selector tables. Store the format version and root ID alongside them in a real database. When reading, check for gaps and duplicates in selection indices and depths, and reject selectors with no corresponding field. A database constraint can require all three key columns to have values or all three to be null.
 
 ```csharp
 using System.Collections.Immutable;
@@ -63,8 +63,8 @@ var elements = saved.Fields.SelectMany((f, number) =>
         e.FieldId, e.Kind, e.Repetition, e.KeyPolicyId, e.Index,
         e.Key?.CodecId, e.Key?.Version, e.Key?.Payload))).ToArray();
 
-// 設定一件分のデータを読み戻し、選択番号と深さの順で組み立てる。
 // Rebuild one setting in selection order, from the outermost repeat inward.
+// 設定一件分のデータを読み戻し、選択番号と深さの順で組み立てる。
 var fields = items.OrderBy(i => i.Number).Select(i =>
     new StructureSelectionField(i.SchemaId, i.FieldId,
         elements.Where(e => e.Number == i.Number)
@@ -72,8 +72,8 @@ var fields = items.OrderBy(i => i.Number).Select(i =>
 var loaded = new StructureSelectionParts(saved.Version, saved.SchemaId, fields.ToArray());
 var restored = schema.RestoreSelectionParts(loaded);
 
-// 出荷の並びが変わっても、選択順に 4、10、20 を取得する。
 // Even after shipments move, the requests still yield 4, 10 and 20 in that order.
+// 出荷の並びが変わっても、選択順に 4、10、20 を取得する。
 var input = new Dispatch([new(8, [10, 20]), new(7, [3, 4])]);
 foreach (var value in restored.Read(input).Values)
     Console.WriteLine($"指定 {value.SelectionIndex} の数量は {value.Value}");
@@ -97,27 +97,29 @@ internal sealed record Element(int Number, int Depth, string SchemaId,
 }
 ```
 
+The program prints each request's index and quantity. Request 0 returns 4. Request 1 returns both 10 and 20.
+
 ```text
 指定 0 の数量は 4
 指定 1 の数量は 10
 指定 1 の数量は 20
 ```
 
-`SelectionIndex` が 1 の数量は 2 件あります。指定ごとにまとめるには[選択番号で結果を分ける例](keys.md#取得件数が変わる指定を画面の行に戻す)を参照してください。
+For handling several values with the same `SelectionIndex`, see [grouping results by request](keys.md#map-results-back-to-screen-rows).
 
-`StructureSelectionParts` と `StructureSelectionField` は受け取った一覧をコピーします。アプリが読み込み用の配列を使い回しても、組み立てた設定は変わりません。入力の出荷と梱包数量も不変に保ち、改訂時には新しい入力を渡します。
+`StructureSelectionParts` and `StructureSelectionField` copy the lists passed to them. Reusing your database reader's arrays leaves the constructed setting intact. Keep the shipments and package quantities immutable too. Pass a new input when they change.
 
-## 設定に不備があったら
+## Handle invalid settings
 
-`ExportSelection()` は `Select` の戻り値に対して、`RestoreSelectionParts` は選択前のスキーマに対して呼びます。逆にすると `InvalidOperationException` が発生します。`RestoreSelectionParts` は形式 2 を受け付けます。入力を読む前に形式の版、ルート ID、項目、繰り返しの順序、指定方法、照合規則、キーの型や版を検査します。条件関数を含む `Where` や `WhereDisplayValue`、標準の符号化方式がないキー、null キーは保存時に `NotSupportedException` になります。
+Call `ExportSelection()` on the result of `Select` and `RestoreSelectionParts` on the schema before selection. Reversing the roles raises `InvalidOperationException`. `RestoreSelectionParts` accepts format 2. Before reading input, it verifies the format version, root ID, fields, order of repeats, selectors, matching rules, key types and codec versions. Saving a predicate such as `Where` or `WhereDisplayValue`, a key without a standard codec or a null key throws `NotSupportedException`.
 
-一つでも復元できない指定があると、`StructureSelectionRestoreException.Errors` に各指定の最初の不備を保存順で返します。`SelectionIndex` は保存時の選択番号です。設定全体の不備では null になります。元の設定を保持し、該当する指定を直してから全体を復元してください。入力の辞書の比較器によって初めて一致するキーの重複は、実際に入力を読むときに検出します。
+If any request fails to restore, `StructureSelectionRestoreException.Errors` reports the first error for each invalid request in saved order. `SelectionIndex` identifies the original request. It is null for errors affecting the entire setting. Preserve the original, correct the affected requests and restore the whole selection again. If two keys only turn out to be equal under the input dictionary's comparer, the library detects the duplicate when reading the input.
 
-保存した JSON から移行するときは、現在の定義で `schema.RestoreSelection(json).ExportSelection()` を実行します。形式 1 の `ByKey` と `All` は照合規則を確認できないため、再選択が必要です。単価の単位や計算方法が変わり得る場合は [定義の比較](restart.md) も行います。
+To migrate saved JSON, call `schema.RestoreSelection(json).ExportSelection()` on the current definition. Format 1 selections containing `ByKey` or `All` require reselection because the original matching rules cannot be verified. If units or price calculations might have changed, [compare the definitions](restart.md) too.
 
-## 検証する
+## Verify the round trip
 
-[保存と復元のテスト](../tests/SelectionContracts/SelectionParts.cs) は格納順を逆にした場合、同じ項目の選択、辞書のキー、矩形配列の座標、照合規則の変更、不備の一括通知を調べます。[計測例](../benchmarks/StructuralView.Benchmarks/Restore.cs) の `export-parts` と `restore-parts` は、1、16、128 件の指定を部品に取り出す時間と復元する時間、割り当て量を測ります。DB との入出力は含みません。
+The [persistence tests](../tests/SelectionContracts/SelectionParts.cs) cover reversed storage order, repeated requests for the same field, dictionary keys, rectangular array coordinates, changes to matching rules and reporting errors together. The [benchmarks](../benchmarks/StructuralView.Benchmarks/Restore.cs) measure elapsed time and allocations for `export-parts` and `restore-parts` with 1, 16 and 128 requests. They exclude database I/O.
 
 ```sh
 dotnet run --project tests/SelectionContracts -c Release -f net10.0

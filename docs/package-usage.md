@@ -1,14 +1,14 @@
-# パッケージだけで明細 7 の単価を比較する
+# Compare the price of line 7 with just the package
 
-[English](package-usage.en.md) ・ [ガイド一覧](README.md)
+[日本語](package-usage.ja.md) · [All guides](README.md)
 
-.NET SDK 10 または 11 と `Immutive.StructuralView.0.3.0-alpha.1.nupkg` を使います。パッケージにはライブラリと C# 14 用のソース生成器が入っています。リポジトリの取得は不要です。公開済みの版を使う場合は、[Releases](https://github.com/Immutive/StructuralView/releases) から取得した nupkg の README にある同じ版の手順を参照してください。
+Use the .NET 10 or 11 SDK and `Immutive.StructuralView.0.3.0-alpha.1.nupkg`. The package contains the library and the C# 14 source generator. Once you have it, you can follow this guide without checking out the repository.
 
-パッケージが手元にない場合は、[リポジトリから開発版を作る](../README.md#プロジェクトに追加する)か、[公開版 v0.2.0 の手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を使います。以下は開発版を既に持っている場合の手順です。
+If you need a package, [build this development version](../README.md#add-structuralview-to-a-project) or [install the published v0.2.0 package](../README.md#install-the-published-version). The following steps assume you already have the development package.
 
-## 新しいアプリに追加する
+## Create a console app
 
-空の作業ディレクトリに `packages` フォルダーを作り、nupkg を展開せずに置きます。以下はすべて作業ディレクトリで実行してください。`--source` でこのフォルダーだけを指定します。
+Create an empty working directory with a `packages` folder inside it. Put the unopened nupkg in that folder. Run every command from the working directory. The `--source` option restricts this restore to your local folder.
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
@@ -16,9 +16,9 @@ dotnet package add Immutive.StructuralView --project OrderGuide --version 0.3.0-
 dotnet restore OrderGuide --source ./packages --no-http-cache
 ```
 
-## 明細を ID で選ぶ
+## Select a line by ID
 
-`OrderGuide/Program.cs` の内容を次のコードで置き換えます。変更後の注文では明細 7 が 2 番目に移り、明細 8 の金額も変わります。明細 7 だけを選ぶので、変更は 1 件です。
+Replace `OrderGuide/Program.cs` with the complete program below. In the revised order, line 7 moves to second place. Line 8 also changes price. Only line 7 is selected, so you should see one price change.
 
 ```csharp
 using System.Globalization;
@@ -26,13 +26,13 @@ using Immutive.StructuralView;
 
 Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 var schema = Order.StructureSchema;
-// 明細の位置が変わるので、一意な ID で追跡する。
 // Follow a unique ID because the line can move.
+// 明細の位置が変わるので、一意な ID で追跡する。
 var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
 if (args.Length == 2)
 {
-    // 保存時の定義と照合してから、現在のスキーマで選択を復元する。
     // Check the saved definition before restoring a selection on the current schema.
+    // 保存時の定義と照合してから、現在のスキーマで選択を復元する。
     var previous = StructureDefinitionSnapshot.FromJson(File.ReadAllText(args[0]));
     if (previous.Compare(schema.ExportStructure(type => type.Name)).Count != 0)
         throw new InvalidDataException("定義が変わりました。選択内容を確認してください。");
@@ -68,13 +68,13 @@ public sealed record Line(
 dotnet run --project OrderGuide -c Release --no-restore
 ```
 
-[図の左側](order-view.svg)の `Select` までは注文データを使いません。右側の `Compare` で得た一つの比較結果を `ForDisplay` で書式化します。`RenderMarkdown` と `RenderHtml` は画面に表示した名前と金額を再利用します。入力は結果を使い終えるまで変更しないでください。
+In the [diagram](order-view.svg), you can finish `Select` before you have either order. Call `Compare` once and pass its result to `ForDisplay`. Both `RenderMarkdown` and `RenderHtml` reuse the formatted labels and amounts. Keep the entire input unchanged for as long as you use the result.
 
-`selected.SaveSelection()` が返す文字列を保管し、同じ定義に `schema.RestoreSelection(saved)` で復元します。変更がないときも、結果の `After.Values` から単価を読めます。明細自体が見つからない場合は `StructureValueStatus.Missing`、型を `decimal?` にして単価が未入力の場合は `Present` で値が null になります。[変更のない注文や欠損を含む実行例](../eng/first-use/Reference.cs)
+Keep the string returned by `selected.SaveSelection()`. Call `schema.RestoreSelection(saved)` on a compatible definition. You can still read the price from `After.Values` if nothing changed. An absent line has status `Missing`. If you declare a nullable price with `decimal?`, a line with an unset price has status `Present` and a null value. [Complete example with missing and unchanged lines](../eng/first-use/Reference.cs)
 
-## 出力を確認する
+## Check the output
 
-標準出力に次の Markdown が出ます。明細の一覧自体と明細 7 自体には追加や削除がなく、その子の単価が変わっています。
+The program requests Japanese labels. The last column shows 変更なし (unchanged) for the collection and line groups because neither was added or removed. The child field 明細・7・単価 (Lines / 7 / Unit price) shows the only change, from 100 to 50.
 
 ```markdown
 | 項目 | 変更前 | 変更後 | 差分 |
@@ -84,7 +84,7 @@ dotnet run --project OrderGuide -c Release --no-restore
 | 明細・7・単価 | 100 | 50 | 変更 |
 ```
 
-作業ディレクトリの `order.html` には次の HTML 断片が入ります。再実行すると同じファイルを上書きします。
+Each run overwrites `order.html` in the working directory with this HTML fragment.
 
 ```html
 <table><thead><tr><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">差分</th></tr></thead><tbody>
@@ -94,35 +94,35 @@ dotnet run --project OrderGuide -c Release --no-restore
 </tbody></table>
 ```
 
-## 保存した選択から同じ明細を開く
+## Restore the selection after a restart
 
-移行例を試す場合だけ、[定義](../tests/SelectionContracts/Fixtures/order-definition.json)と[選択](../tests/SelectionContracts/Fixtures/order-selection.json)の JSON を作業ディレクトリに保存します。GitHub で開いた場合はファイルの内容をそのままダウンロードしてください。
+For this optional step, download the raw JSON for the [definition](../tests/SelectionContracts/Fixtures/order-definition.json) and [selection](../tests/SelectionContracts/Fixtures/order-selection.json) into your working directory. Keep both filenames.
 
 ```sh
 dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json order-selection.json
 ```
 
-この例では C# の名前が `UnitPrice` で、保存に使う項目 ID は `price` です。定義に差がないことを確認してから選択を復元すると、同じ Markdown と HTML が出ます。実際のアプリでは型に安定した識別子を使い、規則の変更も確認してください。[定義や計算式が変わった場合](restart.md) ・ [保存形式ごとの復元条件](upgrade-0.2.md)
+The property is called `UnitPrice` in C# and uses `price` as its persistent ID. After checking the saved definition, the program restores the selection and writes the same Markdown and HTML. In a real application, use stable type identifiers and review changes to matching and calculation rules. [When a definition changes](restart.md) · [Which saved selections can be restored?](upgrade-0.2.md)
 
-## 実行できないとき
+## Troubleshoot the example
 
-| 症状 | 確認すること |
+| Symptom | What to check |
 |---|---|
-| 復元時にパッケージが見つからない | `packages` の位置、nupkg の版、実行ディレクトリを確認します。`--source` はこの復元で使うパッケージの取得元を限定します。 |
-| `Order.StructureSchema` を参照できない | `dotnet --version` で SDK を確認し、モデル側のパッケージ参照と `[GenerateStructureSchema]` を確認します。モデルが別の名前空間にある場合は、その名前空間も読み込みます。[診断の対処](../src/StructuralView.Generator/README.md) |
-| 定義の変更または復元エラー | 元の JSON を残し、保存した ID や照合規則と現在の定義を比べます。[復元できない項目の特定](keys.md) |
+| Restore cannot find the package | Check the working directory, the `packages` folder and the exact nupkg version. This command searches only the specified source. |
+| `Order.StructureSchema` is unavailable | Check `dotnet --version`, the package reference on the model project and `[GenerateStructureSchema]`. Import the model namespace if it differs from the caller's. [Generator diagnostics](../src/StructuralView.Generator/README.md) |
+| The definition changed or restoration failed | Keep the original JSON. Compare saved IDs and policies with the current definition. [Identify the selections that failed](keys.md) |
 
-この例は日本語で出力します。英語の項目名と日本語の項目名を切り替える場合は、固定の `StructureDisplayName` を翻訳可能な定義に変えます。[言語ごとの表示名](display-defaults.md) ・ [英語の出力を試す](../skills/structuralview/SKILL.md)
+To switch the field names between English and Japanese, replace static `StructureDisplayName` labels with [localized labels](display-defaults.md). For a working example that prints English output, see [the two-project guide](../skills/structuralview/SKILL.md).
 
-## 検証記録
+## Verification
 
-[エージェント向け手順](../skills/structuralview/SKILL.md)は、モデルと利用側を別のプロジェクトにして同じ明細を比較します。そちらのコードはこのページのコードと独立して実行できます。
+The [two-project guide](../skills/structuralview/SKILL.md) puts the model and the caller in separate assemblies. It runs independently of the program above.
 
-| パッケージ | SDK | このページの手順 | エージェント向けの手順 |
+| Package | SDK | This example | Two projects |
 |---|---|---|---|
-| 0.3.0-alpha.1 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
-| 0.3.0-alpha.1 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+| 0.3.0-alpha.1 | 10.0.405 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
+| 0.3.0-alpha.1 | 11.0.101 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
 
-パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では各リンクのコミット ID とパッケージの記録が一致し、該当する資料がソースにあることを確認します。公開前でも実行できるように、GitHub への接続は行いません。
+Each example includes its model definitions, namespace imports and generated property access. The verification script restores from a local folder. It checks that the package README links to documents in the source at the package commit without requiring a network connection to GitHub.
 
-開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.3.0-alpha.1.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
+To reproduce the checks from a checkout, run `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.3.0-alpha.1.nupkg` at the repository root. The [script](../eng/verify_usage.py) isolates the working directory and package cache for each SDK and guide.

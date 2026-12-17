@@ -1,72 +1,72 @@
-# 選択・比較・表示を組み合わせて検証する
+# Test selection, comparison and display together
 
-[English](combination-tests.en.md) ・ [ガイド一覧](README.md)
+[日本語](combination-tests.ja.md) · [All guides](README.md)
 
-[小規模な入力の全列挙](../tests/SelectionContracts/CombinationCases.cs)では、同じ入力から期待値を直接計算し、生成・手書き・Reflection の結果をそれぞれ照合します。たとえば金額が 1 から 0 に変わった商品を「金額が 1」で検索すると、変更後だけを読むときは対象外です。比較では変更前が一致するため、同じ商品の金額の変更として残ります。
+The [exhaustive test for small inputs](../tests/SelectionContracts/CombinationCases.cs) computes expected results directly from the input and checks generated, handwritten and reflection-based schemas separately. For example, when a product's amount drops from 1 to 0, a search for amount 1 excludes the product if you read the revised list alone. The comparison still reports a change to that product's amount because the original value matched.
 
-## どこまで全列挙するか
+## Scope of the exhaustive test
 
-商品 ID は 1 と 2 で重複はありません。各商品の金額は null、0、1 のいずれかです。一覧自体が null の場合と空の場合が各 1 通り、商品が一つなら 6 通り、二つなら並び順を含めて 18 通りあります。合計 26 通りを変更前と変更後の両方に使い、同じ入力同士も含めて 676 組を作ります。
+Product IDs are 1 and 2, with no duplicates. Each amount is null, 0 or 1. There is one null list, one empty list, six single-product lists and 18 two-product lists including both possible orders. Using each of these 26 inputs on both sides gives 676 pairs, including identical inputs.
 
-| 選択 | 参照結果の求め方 |
+| Selection | How the test computes the expected result |
 |---|---|
-| 全商品 | 入力順に全件を残す |
-| ID が 1 | 見つからなければ欠損として 1 件返す |
-| ID が 2、次に 1 | 要求順に値を返し、ツリーと画面では入力順に並べる |
-| 金額が 1 | 左右どちらかの金額が 1 の商品を残す |
-| 表示が「00」 | 2 桁の整数書式で「00」になる金額 0 の商品を、左右のどちらかで一致すれば残す |
+| All products | Keep every product in input order. |
+| ID 1 | If missing, return one result with status `Missing`. |
+| ID 2, then 1 | Return values in request order. Keep input order in the tree and display. |
+| Amount 1 | Keep products whose amount is 1 on either side. |
+| Display text “00” | With a two-digit integer format, keep products whose amount is 0 on either side. |
 
-一覧自体が null の場合はどの指定でも親に到達した時点で `NullAncestor` になります。存在しない ID は `Missing`、存在する商品の金額が null なら `Present` です。欠損が同じ親の位置を指す場合も `SelectionIndex` で要求を区別します。
+A null list produces `NullAncestor` at the parent for every selection. An absent ID gives `Missing`. If the product exists and its amount is null, the result is `Present`. `SelectionIndex` distinguishes requests even when several missing values share the same parent path.
 
-取得した値の状態と変更の件数は別に確認します。例えば、一覧が null から空に変わると、商品の追加は 0 件ですが、一覧の位置で `Modified` が 1 件になります。両側の一覧が空なら変更は 0 件です。
+Check value status and change count independently. When a null list becomes an empty list, there are no product additions but one `Modified` change at the list itself. Two empty lists produce no changes.
 
-一つの定義方法につき 676 組 × 5 種類で **3,380 組** です。各組で `Compare` と `CompareTrees` を調べます。期待する追加・削除・金額の変更は入力から ID で引き当て、並べ替えは左右に残った商品の相対順で判定します。追加・削除の添字は抽出前の位置です。比較相手を変えながら同じツリーを使い、単独で読んだ結果が比較の前後で変わらないことも確認します。
+The 676 pairs and five selections give **3,380 cases** per way of defining a schema. Each case checks `Compare` and `CompareTrees`. The test matches IDs in the input to predict additions, removals and amount changes. It compares the relative order of surviving products to predict reorders. Addition and removal indices refer to positions before filtering. The same tree participates in comparisons with different inputs. Its standalone results must remain unchanged throughout.
 
-- 保存可能な指定では、生成した型付き指定と定義から作った動的指定の保存内容を照合し、各定義で復元します。関数による二つの条件は保存せず組み立てます。
-- 比較結果の画面は左を 2 桁、右を 3 桁で表示します。元の値・位置、左右の対応、表示順、変更と表示行からの定義の逆引きを調べます。
-- [計算モデルの共有](../tests/SelectionContracts/CombinationLifetime.cs)では、変換に失敗する入力を 24 回の並行処理で読み、値の取得・表示・比較を通じて同じ例外を受け取ることを確認します。同じ入力をもう一度 `Read` すると変換をやり直します。正常な別入力の結果を使った再比較では、一つの入力に対する変換を二つの項目で共有します。
+- For selections that can be saved, the test compares the saved form of a generated typed selection with that of a dynamic selection built from the schema. It restores the selection with each schema. The two function-based filters are rebuilt each time.
+- The comparison display uses two digits on the left and three on the right. The test checks original values and positions, matches across sides, display order and lookups of field definitions from changes and displayed items.
+- The [shared calculation test](../tests/SelectionContracts/CombinationLifetime.cs) makes 24 concurrent requests against an input whose conversion fails. Reading values, displaying the tree and comparing it must all yield the same exception instance. Calling `Read` again on that input retries the conversion. During a new comparison with valid inputs, two fields share the conversion result for each input.
 
-## 同値のキー、逆方向と途中終了
+## Equivalent keys, reverse comparisons and early termination
 
-[単価と商品コード](../tests/SelectionContracts/ComparisonOrder.cs)では、a・b・c から重複なく選んだ順列 16 通りと、A・B・C の 16 通りを比較します。明細のキーでは大文字と小文字を同じとみなし、値としてのコードには表記の違いを残します。変更前の単価は先頭から 0、1、null、変更後は 1、2、null です。
+The [price and product code test](../tests/SelectionContracts/ComparisonOrder.cs) compares all 16 ordered subsets of a, b and c with all 16 ordered subsets of A, B and C. Keys match without regard to case, while codes compared as values retain their spelling. Prices by position are 0, 1 and null before the change and 1, 2 and null after it.
 
-全体、全単価、キー A の単価、単価 1 の条件で絞った単価の 4 通りを、生成・手書き・Reflection で確認します。各ランタイムで 3,072 組です。期待する変更の順序、値、位置、残ったキーの相対順を入力から計算し、直接の比較、取得済みのツリーの比較と逆方向の比較に対応させます。`StructurePath` と、実際に使われたキーの表記をそれぞれ確認します。`VisitChanges` は各停止位置と、停止せずに完了する場合を合わせて 9,930 回実行します。
+The test covers the whole input, all prices, the price for key A and prices filtered to 1. Running each selection against generated, handwritten and reflection-based schemas gives 3,072 cases per runtime. Expected change order, values, paths and relative order of surviving keys come from the input. The test checks direct comparisons, comparisons of previously read trees and comparisons in reverse. It verifies both `StructurePath` and the actual spelling of the key on each side. It calls `VisitChanges` 9,930 times, covering every possible stopping point as well as uninterrupted completion.
 
-## 並べ替えの可視性と表の内容
+## Reorder visibility and rendered tables
 
-[表示順の検査](../tests/DisplayContracts/DisplayTree.cs)と[左右に見える明細からの判定](../tests/DisplayContracts/DisplayOrder.cs)では、三つの明細の部分順列を左右で組み合わせ、どちらを優先しても片側にしかない明細が正しい位置に入ることを確認します。並べ替えの 5 通りには、左右で表示する明細をそれぞれ 8 通りずつ指定し、全体表示と差分だけの表示を試します。定義方法ごとに表示順 512 組、可視性 640 組です。
+The [display order tests](../tests/DisplayContracts/DisplayTree.cs) and [visibility checks](../tests/DisplayContracts/DisplayOrder.cs) combine ordered subsets of three lines on both sides. Whichever side has priority, lines unique to the other side must appear in the expected position. For each of the five ways to reorder all three lines, each side has eight subsets of visible lines. The test checks both the full display and the changes-only display. Each schema construction method covers 512 order cases and 640 visibility cases.
 
-例えば 1・2・3 から 1・3・2 への並べ替えで、左側だけで 1 を隠すと、2 と 3 の逆転は見えますがすべての明細は見えません。変更は `PartiallyVisible` になります。両側で 2 を隠すと、1 と 3 の相対順は変わらないので `Hidden` です。いずれも元の並べ替えは 1 件です。
+For example, reorder 1, 2, 3 to 1, 3, 2. Hiding 1 on the left still reveals that 2 and 3 switched places, but only part of the list is visible on both sides. The change is `PartiallyVisible`. Hiding 2 on both sides preserves the visible order of 1 and 3, so the reorder is `Hidden`. In either case the original comparison contains one reorder.
 
-- [表示と再出力](../tests/DisplayContracts/DisplayReevaluation.cs)では、キーや値で選択しても再表示や出力で一覧を読み直さないこと、継承やジェネリック型を使った項目で表示言語を戻せることを調べます。
-- [HTML の検査](../tests/RenderContracts/TableContent.cs)では、生成と Reflection、左右の辞書の表示、7 種類の配置、値を一つの欄にまとめるかどうか、優先する側の計 224 組を調べます。断片を XML として解析し、列数、見出しの `scope`、改行、特殊文字、変更した行と左右の値を照合します。[片側または両側の金額を隠した表](display.md#横持ちの欄が空くとき)では Markdown と HTML の欄を照合します。
+- [Repeated display and output](../tests/DisplayContracts/DisplayReevaluation.cs) checks that selecting by key or value avoids rereading the list when redisplaying or exporting. It also checks that the display language can be switched back for fields on inherited and generic types.
+- [HTML checks](../tests/RenderContracts/TableContent.cs) cover 224 combinations of generated and reflection-based schemas, dictionary displays on each side, seven layouts, inline or separate values and the preferred side. The test parses the fragments as XML and checks column counts, header `scope`, line breaks, special characters, changed rows and the values on both sides. It also checks Markdown and HTML cells when [an amount is hidden on one or both sides](display.md#when-a-wide-table-has-empty-cells).
 
-## 二つの枝から同じ宣言に戻る場合
+## Two branches returning to a shared declaration
 
-[再帰する比較規則の検査](../tests/ExtensionScopes/ContractMatrix.cs)では、部品の `Code` を大文字・小文字の区別あり、なしの 2 通りで比較します。親、子 2 か所、孫 4 か所、さらにその先で使う宣言の計 8 か所に有効な規則を独立に決め、宣言と異なる箇所だけ上書きします。
+The [recursive comparison test](../tests/ExtensionScopes/ContractMatrix.cs) compares a part's `Code` with or without case sensitivity. It independently selects the effective rule for eight locations, comprising the parent, two children, four grandchildren and the declaration used farther down. Only locations that differ from the declaration need overrides.
 
-256 通りの定義を一度 JSON に保存し、復元後に変更前後 **65,536 組** を照合します。期待する変更は、両者の 8 か所の規則から直接求めます。変更のない配置が報告されないこと、上書きした配置と共有する宣言に漏れがないこと、変更前後の比較 ID が正しいことを検査します。同じ宣言の組を経由する変更は最初の経路で代表されます。[再帰先の比較規則を確かめる](restart.md#再帰先の比較規則を確かめる)
+The test saves all 256 definitions as JSON, restores them and checks **65,536 pairs** of old and new definitions. It derives the expected changes directly from the eight rules in each definition. It checks that unchanged locations stay out of the result, that all changes to overrides and shared declarations are present and that each comparison ID is correct on both sides. When several paths reach the same pair of declarations, the first path represents them. See [how to compare rules in recursive schemas](restart.md#check-comparison-rules-in-recursive-definitions).
 
-## 関連する検査
+## Related checks
 
-| 対象 | 実行する検査 |
+| Area | Executable checks |
 |---|---|
-| 共有する定義、再帰、計算項目、再入、キーの重複と例外 | [追加先](../tests/ExtensionScopes/Program.cs)、[並行取得](../tests/ExtensionScopes/ScopeRegressions.cs)、[入力変換の区別](../tests/TypedPricing/TypedViews.cs) |
-| 通常の辞書と順序付き辞書、集合、値の比較規則 | [残存キーの相対順、実装の差し替え、キーだけの選択](../tests/ChangeReuse/CollectionSemantics.cs) |
-| 型の境界値、null、空文字列、無限大、未定義の列挙値 | [モデルから求めた 55 項目の位置・宣言型・値を、選択の復元後や訪問時にも照合](../tests/ChangeReuse/ScalarLimits.cs) |
-| 32 ビット整数の最小値と最大値、連続するキーと離れたキー | [追加・削除の位置、並べ替え、保存したキーの検索](../tests/ChangeReuse/SparseKeys.cs)、[欠番と重複、独自の照合規則、初回の並行検索](../tests/StructuralView.EngineRegression/IntegerKeys.cs) |
-| 同一参照の比較と片側だけを残したときの入力の寿命 | [条件の有無、差分の列挙前・途中・完了後、値と例外の共有](../tests/ChangeReuse/SnapshotSharing.cs) |
-| 入力の列挙子、離れた要素の並行取得、読み込みを解除できる型 | [例外時の解放、未指定の値を取得しないこと、比較と描画の後の型の回収](../tests/ChangeReuse/EvaluationLifetime.cs) |
-| 遅延評価に使う内部リスト | [論理長が `int.MaxValue` の場合の位置、再入、値と例外の共有、全要素の評価後に取得関数を解放すること](../tests/StructuralView.EngineRegression/DeferredStorage.cs) |
-| 辞書・集合の照合規則、辞書キーの単独選択、多次元配列、位置照合 | [実際のキーと比較器](../tests/StructuralView.ViewKeys/CollectionKeys.cs)、[キーと座標](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)、[位置からの再検索](../tests/ChangeReuse/TreeNavigation.cs) |
-| 複数の欠損、定義が変わった後の復元、表示名が同じ項目の逆引き | [選び直す項目の特定](../tests/SelectionContracts/SelectionScreen.cs)、[追加した列の識別](../tests/SelectionContracts/StoredColumns.cs) |
-| 同じ表示になる異なる値、左右別の投影、非表示、出力の再利用 | [価格の状態](../tests/TypedPricing/PriceRecovery.cs)、[変更と表示の対応](../tests/DisplayContracts/DisplayChanges.cs)、[比較表の出力](../tests/RenderContracts/ComparisonLayout.cs) |
-| 条件判定の失敗、異なる相手との再比較、比較関数の失敗 | [ツリーの再利用](../tests/ChangeReuse/ReuseBoundaries.cs)、[エンジンの回帰検査](../tests/StructuralView.EngineRegression/Program.cs) |
-| デバッガ用のプレビュー | [表示属性の検査](../tests/StructuralView.EngineRegression/DebuggerPreview.cs)では内部型の表示属性が参照するプロパティを読み、遅延評価、利用者の書式・翻訳・文字列化・比較を実行せず、長い文字列や経路を短縮することを確認します。IDE の操作は含みません。 |
+| Shared definitions, recursion, calculated fields, reentrancy, duplicate keys and exceptions | [Where extensions apply](../tests/ExtensionScopes/Program.cs), [concurrent reads](../tests/ExtensionScopes/ScopeRegressions.cs), [distinct input conversions](../tests/TypedPricing/TypedViews.cs) |
+| Regular and ordered dictionaries, sets and value comparison rules | [Order of surviving keys, alternative implementations and key-only selection](../tests/ChangeReuse/CollectionSemantics.cs) |
+| Type limits, nulls, empty strings, infinities and undefined enum values | [Paths, declared types and values for 55 fields checked against the model after restoring selections and during visits](../tests/ChangeReuse/ScalarLimits.cs) |
+| Minimum and maximum 32-bit integers, adjacent and widely spaced keys | [Addition and removal positions, reordering and saved-key lookups](../tests/ChangeReuse/SparseKeys.cs), [gaps, duplicates, custom matching and concurrent first lookup](../tests/StructuralView.EngineRegression/IntegerKeys.cs) |
+| Identical references and input lifetime when only one side is retained | [With and without filters, before, during and after change enumeration, including shared values and exceptions](../tests/ChangeReuse/SnapshotSharing.cs) |
+| Input enumerators, concurrent access to distant elements and unloadable types | [Disposal on failure, avoiding reads of unselected values and collection of types after comparison and rendering](../tests/ChangeReuse/EvaluationLifetime.cs) |
+| Internal lists used for lazy evaluation | [Positions at a logical length of `int.MaxValue`, reentrancy, shared values and exceptions, and release of the getter after all elements have been evaluated](../tests/StructuralView.EngineRegression/DeferredStorage.cs) |
+| Dictionary and set matching, selecting keys alone, multidimensional arrays and positional matching | [Actual keys and comparers](../tests/StructuralView.ViewKeys/CollectionKeys.cs), [keys and coordinates](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs), [lookup by position](../tests/ChangeReuse/TreeNavigation.cs) |
+| Several missing values, restoring after a schema change and looking up fields with identical labels | [Identifying items to select again](../tests/SelectionContracts/SelectionScreen.cs), [distinguishing added fields](../tests/SelectionContracts/StoredColumns.cs) |
+| Distinct values with identical display text, separate views on each side, hidden fields and reuse of formatted output | [Price status](../tests/TypedPricing/PriceRecovery.cs), [changes and display nodes](../tests/DisplayContracts/DisplayChanges.cs), [comparison tables](../tests/RenderContracts/ComparisonLayout.cs) |
+| Failing predicates, comparing against other inputs and failing comparers | [Tree reuse](../tests/ChangeReuse/ReuseBoundaries.cs), [engine regressions](../tests/StructuralView.EngineRegression/Program.cs) |
+| Debugger previews | The [debugger attribute test](../tests/StructuralView.EngineRegression/DebuggerPreview.cs) reads properties referenced by attributes on internal types. It checks truncation of long strings and paths without triggering lazy evaluation or user-supplied formatting, translation, string conversion or comparison. It does not operate an IDE. |
 
-## 再現手順
+## Reproduce the checks
 
-[検証環境](verification.md)を用意し、リポジトリのルートで実行します。選択の組み合わせは `SelectionContracts`、表示順と可視性は `DisplayContracts`、出力した表の内容は `RenderContracts` で個別に再現できます。Windows と Linux の通常の .NET では、各バージョンで商品 ID が 1 と 2 の検査を 3 経路で計 **10,140 組** 確認し、同値のキーと表示・出力の検査も実行します。デバッガ用の検査も両方で実行します。
+[Set up the verification environment](verification.md) and run the following commands at the repository root. Run `SelectionContracts` for combinations of selections, `DisplayContracts` for order and visibility, or `RenderContracts` for table content. On Windows and Linux, regular .NET runs all three schema construction methods, covering **10,140 cases** for product IDs 1 and 2 per runtime. It also runs the equivalent-key, display, output and debugger checks on both platforms.
 
 ```sh
 dotnet run --project tests/ChangeReuse -c Release -f net10.0
@@ -83,12 +83,12 @@ dotnet run --project tests/StructuralView.EngineRegression -c Release -f net10.0
 dotnet run --project tests/StructuralView.EngineRegression -c Release -f net11.0
 ```
 
-全列挙の比較で失敗すると、定義方法、選択の種類、変更前と変更後の入力番号を表示します。番号は `CombinationCases.Inputs()` の 0 始まりの列挙順です。乱数は使いません。
+When a case in the exhaustive comparison fails, the error gives the schema construction method, selection and before and after input numbers. The numbers follow the zero-based order of `CombinationCases.Inputs()`. The tests use no random input.
 
-Linux x64 の Native AOT では [AotSmoke](../tests/StructuralView.AotSmoke/Program.cs) から商品 ID が 1 と 2 の検査を実行します。生成と手書きで計 **6,760 組** を調べます。Reflection で定義を作る処理と、デバッガの表示属性を取得する処理は通常の .NET で確認します。
+On Linux x64, [AotSmoke](../tests/StructuralView.AotSmoke/Program.cs) runs **6,760 cases** for product IDs 1 and 2 under Native AOT using generated and handwritten definitions. The tests for reflection-based schema creation and debugger attributes run on regular .NET.
 
 ```sh
 python3 eng/verify.py --aot
 ```
 
-[CI の実行環境](../.github/workflows/verify.yml)では Windows・Linux の通常検査に `python eng/verify.py` を使います。関連するプロジェクトは実行形式なので、`dotnet test` だけでは起動しません。
+The [CI workflow](../.github/workflows/verify.yml) uses `python eng/verify.py` for the regular Windows and Linux checks. The projects above are executable programs, so `dotnet test` alone does not launch them.

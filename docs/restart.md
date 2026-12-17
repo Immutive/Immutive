@@ -1,43 +1,43 @@
-# 再起動後に注文と配送の画面を開く
+# Reopen order and shipping screens after a restart
 
-[English](restart.en.md) ・ [ガイド一覧](README.md)
+[日本語](restart.ja.md) · [All guides](README.md)
 
-注文画面では、利用者が送料と税額を選びます。配送画面では、利用者が地域別の基本料金と重量単価も設定します。再起動後に同じ項目を表示するために、何を保存すればよいでしょうか。
+On the order screen, the user selects shipping and tax. On the shipping screen, they also configure a base fee by area and a rate per kilogram. What should the app save so it can reopen each screen?
 
-| 画面 | アプリで用意しておくもの | 保存するもの | 再起動後の入力 |
+| Screen | What the app supplies | What to save | Input after restart |
 |---|---|---|---|
-| 注文 | 送料と税額を定義した固定のスキーマ `totals-v1` | 項目の選択 | 送料、金額、税率 |
-| 配送 | スキーマ `parcels` と送料の計算処理 | 料金規則の ID と版、基本料金、重量単価、拡張後の定義、項目の選択 | 地域、重量 |
+| Order | A fixed `totals-v1` schema defining shipping and tax | Field selection | Shipping, amount and tax rate |
+| Shipping | The `parcels` schema and shipping calculation | Rule ID and version, base fees, rate per kilogram, extended definition and field selection | Area and weight |
 
-**保存する定義は、再構築したスキーマを照合するための記録です。** 取得関数、比較器、条件関数などの実行コードはアプリが用意します。例えば `Where` を使う画面では、条件の入力値をアプリ側で保存し、再開時に条件を組み立てます。条件関数を含む選択で `SaveSelection()` を呼ぶと `NotSupportedException` が発生します。選択を JSON として保存するほか、[DB の列に分ける](selection-parts.md)方法もあります。
+**A saved definition lets you check the schema the application rebuilds.** The app supplies executable code such as getters, comparers and predicates. For a `Where` filter, save the user's filter inputs separately and rebuild the predicate when reopening. Calling `SaveSelection()` on a selection containing a predicate throws `NotSupportedException`. You can store selections as JSON or [split them into database columns](selection-parts.md).
 
-## 別のプロセスで読み直す
+## Read the settings in another process
 
-.NET 10 と 11 の SDK を用意し、リポジトリのルートで実行します。最初のコマンドはファイルを上書きするので、未使用のファイル名を指定してください。
+Install the .NET 10 and 11 SDKs and run these commands from the repository root. Use an unused file name. The first command overwrites its destination.
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- --save-screens screens.json
 dotnet run --project examples/OrderReview -c Release -f net11.0 -- --restore-screens screens.json
 ```
 
-復元した画面で 2 組の入力を比較すると、変わった項目が表示されます。
+The restored screens compare two sets of inputs and show the fields that changed.
 
 ```text
 $.Tax  8 → 10
 $.Fee  400 → 700
 ```
 
-- 注文では金額 100 に対する税率を 8% から 10% に変えました。送料は 500 のままです。税率は注文ごとに渡すので、スキーマをそのまま使えます。
-- 配送では 1 kg あたり 50 円の料金表を使います。近隣への 2 kg は 300 + 50 × 2 で 400 円、遠方への 3 kg は 550 + 50 × 3 で 700 円です。料金表をスキーマに固定するため、保存した料金表で送料の項目を作り直します。
+- The order amount is 100. The tax rate rises from 8% to 10% and shipping stays at 500. The rate comes from each order, so the app can reuse the schema.
+- The shipping tariff charges ¥50 per kilogram. A local parcel weighing 2 kg costs ¥300 + ¥50 × 2 = ¥400. A remote parcel weighing 3 kg costs ¥550 + ¥50 × 3 = ¥700. This schema fixes the tariff when it defines the fee field, so the app must recreate the field with the saved tariff.
 
-## 料金表を確認してから選択を戻す
+## Verify the tariff before restoring selections
 
-[SavedScreens.cs](../examples/OrderReview/SavedScreens.cs) の `Save` は、配送の選択前の定義を `ExportStructure(TypeId).ToJson()` で、両画面の選択を `SaveSelection()` でアプリの設定ファイルに記録します。ファイル全体の `version` はこのアプリが付けた版です。中にある `StructuralView.Definition` と `StructuralView.Selection` はそれぞれ形式 2 です。
+In [SavedScreens.cs](../examples/OrderReview/SavedScreens.cs), `Save` writes the shipping definition before selection with `ExportStructure(TypeId).ToJson()` and both screens' selections with `SaveSelection()`. The outer file's `version` belongs to the app. The nested `StructuralView.Definition` and `StructuralView.Selection` documents each use format 2.
 
-1. アプリが設定の版を確認します。`BuildParcel` は登録済みの `area-weight` の版 1 と、0 以上の料金だけを受け付けます。計算にはアプリに組み込んだ処理を使います。
-2. `Parcel.StructureSchema.Extend` で送料を追加します。規則と引数を `calculationId` に含めます。この例では `area-weight/1/300/550/50` です。型にも `int64` など、版をまたいで同じ意味を持つ ID を使います。
-3. 保存時と現在の定義を比較します。この例では配送の定義の差分が一つでもあれば自動復元を止めます。一致したら、両方の画面の選択を復元します。
-4. ここで初めて、[画面の処理](../examples/OrderReview/ScreenExample.cs)が注文や配送のデータを渡して比較します。
+1. The app checks its settings version. `BuildParcel` accepts only version 1 of the registered `area-weight` rule and nonnegative charges. The app supplies the calculation.
+2. Add the fee with `Parcel.StructureSchema.Extend`. Include the rule and its arguments in `calculationId`, here `area-weight/1/300/550/50`. Use type IDs such as `int64` that retain their meaning across releases.
+3. Compare the saved and current shipping definitions. This app stops automatic restoration on any difference. If they match, restore both screens' selections.
+4. Only now does the [screen code](../examples/OrderReview/ScreenExample.cs) pass in order and parcel data for comparison.
 
 ```csharp
 var parcel = BuildParcel(Tariff);
@@ -49,104 +49,104 @@ return (Orders.RestoreSelection(OrderSelection.GetRawText()),
     parcel.RestoreSelection(ParcelSelection.GetRawText()));
 ```
 
-試しに `screens.json` のコピーを作り、コピーの `tariff` にある `perKilogram` だけを 50 から 60 に変更し、復元コマンドにコピー先を指定してください。保存した定義と合わないため、計算結果を表示せずに終了します。定義の比較では、料金表と定義の両方を書き換えたことは検知できません。設定の変更権限や保存先の保護はアプリで管理してください。
+To test a mismatch, copy `screens.json`. In the copy, change only `perKilogram` under `tariff` from 50 to 60. Repeat the restore command with the copy's file name. The program detects that the tariff conflicts with the saved definition and exits before displaying a calculation. Comparing definitions cannot detect a coordinated change to both the tariff and the definition. The app controls who can change settings and protects their storage.
 
-復元に失敗したら、元のファイルを残し、どこで失敗したかを確認します。
+Keep the old file and identify the step that failed.
 
-- 料金規則や定義の確認で止まったら、保存時の版と現在の規則を照合します。
-- 選択を復元できない場合は、[設定画面で選び直す項目をまとめて知らせる方法](keys.md#設定画面で無効な指定をまとめて知らせる)を使えます。
-- 復元後に `Missing` が返ったら、[指定した明細が今回の入力にあるか](keys.md#数量の型が変わった場合と明細が見つからない場合)を確認します。
+- If a rule or definition check stops the process, compare the original version with the rules in use today.
+- If selection restoration fails, [report the fields to reselect together](keys.md#report-invalid-requests-together).
+- If a read returns `Missing` after successful restoration, [check whether the current input contains the requested line](keys.md#distinguish-a-changed-type-from-a-missing-order-line).
 
-## アプリの更新で定義が変わったら
+## Respond to schema changes in an app update
 
-注文の例で選択だけを保存できるのは、アプリが `totals-v1` の意味を維持するためです。変更する可能性があれば、注文画面でも定義を保存して照合するか、スキーマ ID を更新して旧設定を区別します。
+The order example can save just the selection because the app preserves the meaning of `totals-v1`. If that meaning may change, save and compare the order definition too, or update the schema ID to distinguish old settings.
 
-| 変更 | 保存した選択をそのまま復元できるか | アプリでの対応例 |
+| Change | Can the saved selection be restored as is? | How the app can respond |
 |---|---|---|
-| 表示名や C# のプロパティ名だけ変更し、項目 ID、経路、型、規則を維持 | できる | 定義が一致すれば続行 |
-| 親を移動し、[固定 ID](stable-ids.md) と繰り返しの指定、照合規則を維持した | できる | 定義の変更で新しい親と項目の意味を確認する |
-| 項目の削除、ID の変更、親の移動で自動 ID が変わった | できない | 対応先を確認し、現在の定義で選び直す |
-| 同じ項目の値の型を `decimal` から `int` に変更 | できる場合がある | 定義の型 ID を確認し、精度や表示方法を見直す |
-| 計算規則の `calculationId` を変更 | できる場合がある | 自動復元を止め、計算の意味を確認して移行する |
-| 位置照合とキー照合を切り替えた、または対象の一覧の `policyId` を変更 | 以前の規則に依存する指定は復元できない | 対象の明細や照合方法を確認し、選び直す |
-| 規則 ID を維持したまま計算処理だけ変更 | 定義比較でも検出できず、復元できる | 規則の意味を変えるときは ID も更新し、既知の入力と期待値で検査する |
+| Only a display name or C# property name changes. The field ID, path, type and rules stay the same. | Yes | Continue if the definitions agree. |
+| The parent changes, with a [stable field ID](stable-ids.md), unchanged repeat selectors and unchanged matching rules. | Yes | Check the new parent and the meaning of the field in the definition diff. |
+| A field was removed, its ID changed, or a move changed its automatic ID. | No | Confirm the intended destination and select it in the current definition. |
+| The same field changes type from `decimal` to `int`. | Possibly | Check the type ID, precision and display settings. |
+| A calculation's `calculationId` changes. | Possibly | Pause automatic restoration. Review the calculation before migrating. |
+| A list switches between positional and keyed matching or changes its `policyId`. | Requests depending on the old rule fail. | Check which lines to match and how, then select again. |
+| A calculation changes but keeps the same rule ID. | Yes. Even a definition comparison misses this change. | Update the ID when semantics change. Test known inputs against expected results. |
 
-[移行テスト](../tests/SelectionContracts/Program.cs) の `CheckRuleMigration` では、v0.2.0 で保存した明細 7 の税額を使います。税額を `charges` の下へ移した場合は、新しい親の下で税額を選び直し、新しい定義と選択を一緒に保存します。税率を固定した計算で、ID を据え置いたまま 10% から 8% に変えると、同じ入力で 10 が 8 になっても定義の差分は 0 件です。
+The [migration test](../tests/SelectionContracts/Program.cs) `CheckRuleMigration` uses the saved tax field for line 7 from v0.2.0. If tax moves under `charges`, select it under the new parent and save the updated definition and selection together. If the rate fixed in the calculation drops from 10% to 8% without an ID change, the same input gives 8 instead of 10, yet the definition comparison reports zero differences.
 
-## 更新時に規則と項目 ID を点検する
+## Audit rules and field IDs during upgrades
 
-[注文の更新例](../tests/SelectionContracts/UpdateAudit.cs)では、保存した定義の照合に加えて、アプリ側で三つの検査を行います。リポジトリのルートで `dotnet run --project tests/SelectionContracts -c Release -f net10.0` を実行できます。
+The [order upgrade example](../tests/SelectionContracts/UpdateAudit.cs) adds three application checks to the definition diff. Run `dotnet run --project tests/SelectionContracts -c Release -f net10.0` from the repository root.
 
-1. **商品コードの比較規則**を登録するときに、比較器・比較 ID・大文字と小文字を区別するかをまとめます。`Equality` の `policyId` は比較器の指定に使い、それだけでは定義の比較 ID に残りません。保存する項目には先に `WithContract` で意味を宣言し、続けて `WithComparer` で比較器と比較 ID を指定します。後から `WithContract` を呼ぶと契約全体を置き換えるので、比較 ID を省略すると消えます。ID の一致に加え、`A` と `a` に期待した差が出るかも確かめます。単価の比較では正負それぞれで小数第 3 位の 4 と 5 を試し、四捨五入の境界を確認します。
-2. **状態値の基本型**を確認します。商品コードを文字列で格納する場合でも、`WithVariant` で通常値を整数として取り出すと、`ValueType` は `string`、`BasicType` は `int` になります。定義に保存する型 ID は格納型のものです。基本型を変更するときは、意味 ID も `code/numeric` から `code/text` のように更新します。
-3. **廃止した項目の一覧**をリリースごとに残します。最初の版で注文番号 7 を選んで保存し、次の版で廃止し、さらに次の版で数量 0 に同じ固定 ID `N` を使うと、意味 ID がない場合は最初と最後の定義が一致します。そのまま復元すると 0 が返ります。そこで順番に前の版と比較し、削除した `(SchemaId, FieldId)` を記録します。追加時には廃止済みの組の再登場を検出し、その更新で明示的に移行を認めた項目だけを除外します。別スキーマの同じ ID や、同じ固定 ID の親だけを移動した場合を区別できます。
+1. **Product code comparison.** Register the comparer, comparison ID and expected case sensitivity together. The `policyId` passed to `Equality` configures the comparer. It does not by itself record a comparison ID in the saved contract. First declare the field's meaning with `WithContract`, then supply the comparer and comparison ID with `WithComparer`. A later `WithContract` replaces the whole contract and drops the comparison ID if you omit it. Check the ID and verify how the app treats `A` and `a`. For prices, test positive and negative values on both sides of the rounding boundary, including `1.004` and `1.005` and their negatives.
+2. **Underlying type of a value with multiple states.** Suppose a product code is stored as a string and `WithVariant` extracts its regular value as an integer. `ValueType` is `string` and `BasicType` is `int`. The snapshot records the storage type's ID. When the basic type changes, update the meaning ID as well, for instance from `code/numeric` to `code/text`.
+3. **Retired fields.** Keep a list for each release. A user saves order number 7 in one release. The next removes that field. A later release reuses its stable ID `N` for a quantity of 0. Without a meaning ID, the first and last definitions can appear identical, yet reopening the selection returns 0. Compare each release with its predecessor and record removed `(SchemaId, FieldId)` pairs. Flag reappearances among additions, except for migrations explicitly approved for that update. This distinguishes ID reuse from the same ID in a different schema or a stable field moving to another parent.
 
-アプリが保存済みの設定から一部の版を飛ばして更新する場合も、開発時には中間の版を含めて確認します。ID を別用途に転用する場合は、古い選択を自動で引き継がず、必要な項目を選び直して保存してください。
+Test the intermediate versions during development even if a user's settings skip them. If you repurpose an ID, ask users to select the intended fields again and save a separate selection.
 
-## 保存データに同じ名前が二度書かれていたら
+## Reject duplicate JSON properties
 
-[定義と選択を読み取る検査](../tests/SelectionContracts/StoredDocuments.cs)では、同じ JSON オブジェクトに同名のプロパティが複数あれば、値や記載順にかかわらず文書全体を拒否します。たとえば、明細キーに `"payload":"7"` と `"payload":"8"` があれば、どちらの明細を意図したのか判断できません。別々の明細にそれぞれ一つずつ `payload` がある場合は読み込めます。
+The [saved document tests](../tests/SelectionContracts/StoredDocuments.cs) reject an entire definition or selection if any single JSON object repeats a property name, regardless of values or order. For example, `"payload":"7"` and `"payload":"8"` in the same line key would leave the intended line ambiguous. Separate line keys may each have their own `payload`.
 
-`RestoreSelection` は `StructureSelectionRestoreException` を投げます。`Errors` には [設定全体の不備](keys.md#設定画面で無効な指定をまとめて知らせる) として `SelectionIndex` が null のエラーが 1 件入ります。定義の `FromJson` は `ArgumentException` を投げます。以前の版で読み込めたデータでも重複があれば、元の設定を残して、保存元で項目と値を確認してから再保存してください。アプリが外側の JSON を先に読み込む場合も、重複した値の一方を捨てないようにします。
+`RestoreSelection` throws `StructureSelectionRestoreException`. Its `Errors` collection contains one [document-wide error](keys.md#report-invalid-requests-together) with a null `SelectionIndex`. `StructureDefinitionSnapshot.FromJson` throws `ArgumentException`. If an earlier release read a file containing duplicates, keep the original, confirm the intended fields and values at the source and save again. If your app parses the outer JSON first, ensure its parser does not silently discard a duplicate.
 
-[文字列キーの保存検査](../tests/SelectionContracts/UnicodeKeys.cs) では、合成済みの文字と結合文字を含む異なるキーをそれぞれ保ちます。孤立サロゲートを含むキーを JSON や保存部品に出力しようとすると `NotSupportedException` が発生します。置換文字を使って別のキーに変えてしまうのを防ぐためです。
+The [string key tests](../tests/SelectionContracts/UnicodeKeys.cs) preserve distinct keys containing precomposed characters and combining sequences. Exporting a key with an unpaired surrogate to JSON or selection parts throws `NotSupportedException`. This prevents replacement characters from changing the key.
 
-## 古い保存形式を読み込むとき
+## Read older formats
 
-形式 1 の定義には一覧の規則 ID がありません。現在の定義で ID を付けた場合は、その差分を確認します。定義の照合と選択の復元にはそれぞれ別の確認が必要です。
+Format 1 definitions lack list policy IDs. If the current definition sets an ID, review the difference. Checking a definition and restoring a selection answer separate questions.
 
-| 保存した選択 | 形式 2 に対応した現行の読み込み処理 |
+| Saved selection | Behavior of the current reader, which supports format 2 |
 |---|---|
-| 形式 1 の単一値、位置照合の `ByIndex` | 現在の定義と対応すれば復元可能 |
-| 形式 1 の `ByKey` または `All` を含む選択 | 元の照合規則を確認できないため、一括保存した選択全体を拒否。対象を確認して選び直す |
-| 形式 2 の選択 | [一覧の照合方法と規則 ID](keys.md#保存した選択を復元する)を含めて現在の定義と照合 |
+| Format 1 scalar or positional `ByIndex` | Can be restored when it matches the current definition. |
+| Format 1 containing `ByKey` or `All` | Rejects the entire saved selection because the original matching rules cannot be verified. Review the targets and select again. |
+| Format 2 | Checks the current definition, including [matching methods and policy IDs](keys.md#restore-a-saved-selection). |
 
-形式 1 だけに対応した v0.1.0 では、形式 2 の定義と選択は読み込めません。旧版でも開く必要がある場合は、移行前の設定を残し、更新後の設定は別に保存してください。パッケージも更新する場合は、[v0.2.0 からの再ビルドと選択の確認](compatibility.md#v020-から更新する)を参照してください。
+Version 0.1.0 supports only format 1 and cannot read format 2 definitions or selections. If older installations must still open the settings, preserve the originals and store migrated settings separately. When updating the package, see the [v0.2.0 upgrade and rebuild steps](compatibility.md#upgrade-from-v020).
 
-## 再帰する部品の計算を再登録する
+## Register calculations again for recursive parts
 
-[部品の再構築例](../tests/ExtensionScopes/Reopen.cs) では、子部品を `RepeatSelf` で定義し、`ExtendAll` で各部品に金額を追加します。親 1 の子 2、その子 3 の金額だけを選び、定義情報と選択を別々に保存します。再開時の単価と取得関数はアプリが用意します。
+The [parts example](../tests/ExtensionScopes/Reopen.cs) uses `RepeatSelf` to define child parts and `ExtendAll` to add a cost to every part. It selects only the cost of part 3, under part 2, under root part 1. It saves the definition and selection separately. The application supplies the unit price and getter when it reopens the selection.
 
-| 再構築した定義 | 定義の比較 | 選択を復元して数量 3 の孫部品を読み取った結果 |
+| Rebuilt definition | Definition comparison | Cost of the grandchild with quantity 3 after restore |
 |---|---|---|
-| `price/v1`、単価 100 円 | 一致 | 300 円 |
-| `price/v2`、単価 120 円 | `pricing` の `Cost` の計算規則が 1 件変更 | 新しい規則を受け入れた場合は 360 円 |
+| `price/v1` at ¥100 each | Matches | ¥300 |
+| `price/v2` at ¥120 each | One change to the calculation rule of `Cost` in `pricing` | ¥360 if the app accepts the new rule |
 
-再帰の深さにかかわらず、同じ計算規則の変更は一度だけ記録されます。再構築、定義比較、選択の復元では金額を計算しません。選択だけでは単価の違いが分からないため、定義比較を先に行い、価格表や計算方法の版はアプリが管理します。
+A change to the same calculation rule appears once regardless of recursion depth. Rebuilding, comparing definitions and restoring selections never compute the cost. A selection alone cannot reveal a changed unit price. Compare definitions first and manage price list and calculation versions in the app.
 
-## 再帰先の比較規則を確かめる
+## Check comparison rules in recursive definitions
 
-[部品名の検査](../tests/ExtensionScopes/RecursiveContracts.cs)では、親・子・孫の名前がそれぞれ `a` から `A` に変わります。大文字と小文字を区別する規則の ID は `exact`、区別しない規則は `fold` です。
+In the [part name tests](../tests/ExtensionScopes/RecursiveContracts.cs), the parent, child and grandchild each change their name from `a` to `A`. The case-sensitive comparison ID is `exact` and the case-insensitive one is `fold`.
 
-| 登録した規則 | 全体の変更 | 子と孫の名前を選択し、復元した後の変更 |
+| Registered rule | Changes across all names | Changes after selecting and restoring only child and grandchild names |
 |---|---|---|
-| `Scalar` の宣言が `fold` | 0 件 | 0 件 |
-| 宣言が `fold`、親だけ `WithComparer` で `exact` | 1 件 | 0 件 |
-| 宣言が `exact` | 3 件 | 2 件 |
+| `Scalar` declares `fold` | 0 | 0 |
+| Declaration uses `fold`, with a `WithComparer` override of `exact` on the parent only | 1 | 0 |
+| Declaration uses `exact` | 3 | 2 |
 
-最後の 2 通りでは親の規則が一致しても、定義を比較すると、子の `Name` の比較 ID が `fold` から `exact` に変わったと分かります。同じ宣言の組に何度も到達する場合は、最初の経路で違いを報告します。どちらの定義でも選択は復元できます。実際に有効な契約は `GetDescendants(maxDepth: 5)` などで、対象の配置の `StructureFieldInfo.Contract` を確認します。[辞書のキーと要素、追加位置の探索](../tests/ExtensionScopes/RecursiveMap.cs)でも、指定した深さまで論理位置をたどれます。
+The last two definitions use the same rule at the parent. Comparing them reveals that the child's `Name` comparison ID changes from `fold` to `exact`. When the same pair of declarations occurs repeatedly, the first path reports the difference. Both definitions can restore the selection. To inspect the effective contract at a given placement, use `GetDescendants(maxDepth: 5)` and check `StructureFieldInfo.Contract`. The [dictionary key, element and extension example](../tests/ExtensionScopes/RecursiveMap.cs) also follows logical positions down to a specified depth.
 
-保存形式は 2 のままです。以前に保存した定義に再帰先の契約が記録されていなければ、新しい定義との照合ではその ID が未指定から指定ありに変わります。以前の比較器は保存データだけでは特定できません。保存時のアプリの宣言と、同じ入力に対する比較結果を確かめてから定義を更新してください。
+The saved format remains 2. If an earlier snapshot omitted the contract at a recursive target, the ID appears to change from unspecified to specified when compared to the new definition. The saved data alone cannot identify the previous comparer. Check the declaration in the app that wrote the snapshot and compare the same inputs before updating the definition.
 
-### 特定の配置だけを上書きした場合
+### Override one placement
 
-親、子、孫の `Name` の宣言がすべて `fold` で、子の `Next.Name` だけを `exact` に変えると、定義の変更は子の 1 件です。孫の `Next.Next.Name` には引き続き `fold` が適用されます。
+Suppose the declaration uses `fold` for the parent, child and grandchild. Changing only the child's `Next.Name` to `exact` produces one definition change at that child. The grandchild's `Next.Next.Name` continues to use `fold`.
 
-[二つの枝が同じ宣言を参照する例](../tests/ExtensionScopes/RecursiveContracts.cs)では、`A` と `B` のどちらをたどっても `Code` を持つ同じ型の子が現れます。次の二つの定義を比較します。
+In the [two branches sharing one declaration](../tests/ExtensionScopes/RecursiveContracts.cs), both `A` and `B` lead to children of the same type with a `Code` field. Compare these two definitions.
 
-| 定義 | `Code` の宣言 | 上書きする配置と比較 ID |
+| Definition | `Code` declaration | Placements and overrides |
 |---|---|---|
-| 変更前 | `fold` | 親、`A`、`B`、`B.A` は `exact` |
-| 変更後 | `exact` | `A.A`、`A.B` は `fold` |
+| Before | `fold` | Parent, `A`, `B` and `B.A` use `exact` |
+| After | `exact` | `A.A` and `A.B` use `fold` |
 
-表に挙げた 6 か所では新旧とも有効な規則が一致します。それでも、上書きの先で戻る宣言が異なるため、定義の照合では `B.B.Code` と `A.A.A.Code` の 2 か所で `fold` から `exact` への変更が分かります。入力の比較では、たとえば `B.B.Code` だけが `a` から `A` に変わった場合、変更前の定義では 0 件、変更後の定義では 1 件です。
+The effective rules agree at all six placements listed above. Deeper paths return to different declarations after passing those overrides. The definition diff reports two changes from `fold` to `exact`, at `B.B.Code` and `A.A.A.Code`. If only `B.B.Code` changes from `a` to `A` in the input, the earlier definition reports zero changes and the later one reports one.
 
-## 送料の親グループが変わったら
+## When a shipping fee moves to a new parent
 
-移動しても同じ送料を指すことが分かっている場合は、[固定 ID で選択を引き継ぐ](stable-ids.md)ことができます。以下は自動 ID のまま親を変更した場合です。
+If you know the moved fee retains its meaning, [preserve the selection with a stable ID](stable-ids.md). The following example keeps automatic IDs instead.
 
-[送料を移行する例](../tests/SelectionContracts/MovingField.cs) では、注文の `Delivery.Fee` を見積りの `Estimate.Fee` に移します。位置から得た項目 ID が変わるため、旧定義と新定義の比較では削除と追加になります。以前の選択をそのまま復元すると、解決できなかった項目の ID が `Errors` に入ります。
+The [fee migration example](../tests/SelectionContracts/MovingField.cs) moves `Delivery.Fee` on an order to `Estimate.Fee` on a quote. The path-derived ID changes, so the definition diff reports one removal and one addition. Attempting to restore the old selection puts the unresolved field ID in `Errors`.
 
-この例ではアプリが送料に `meaningId: "delivery-fee"` と単位 JPY を宣言しています。移行画面は新定義のうち、格納型と契約が一致する候補を探します。円からドルに変わった場合や、二つのグループに同じ契約がある場合は候補を自動で決めません。候補が一つでも、移動を確認してから `GetSelection` で新しい設定を別途保存します。以前の設定は以前の定義で引き続き使えます。
+The app declares `meaningId: "delivery-fee"` and unit JPY. The migration screen looks for candidates in the new definition with the same storage type and contract. A currency change from yen to dollars or matching contracts in two groups prevents automatic selection. Even with a single candidate, confirm the move before using `GetSelection` to save a separate setting. The original setting remains usable with the original definition.
 
-この探索は繰り返しを含まない見積書の例です。繰り返しを移すときは、対象の要素と照合規則も確認してください。意味の ID に一意性の保証はありません。
+This search assumes a quote without repeated fields. If you move a repeat, check the selected elements and their matching rules as well. Meaning IDs need not be unique.

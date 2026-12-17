@@ -1,6 +1,6 @@
 ## 変更する利用場面
 
-関連する Issue、[利用場面](https://github.com/Immutive/StructuralView/blob/main/docs/use-cases.md)の番号と、利用者の操作で何が変わるかを記載してください。
+関連する Issue、[利用場面](https://github.com/Immutive/StructuralView/blob/main/docs/use-cases.ja.md)の番号と、利用者の操作で何が変わるかを記載してください。
 
 ## 確認結果
 

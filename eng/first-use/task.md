@@ -1,13 +1,12 @@
-# 初めての注文アプリ
+# Your first order app
 
-[English](task.en.md)
+[日本語](task.ja.md)
 
-.NET 10 以上の空のコンソールアプリで、`Immutive.StructuralView` の生成機能を使います。
-入力を変更せず、型付きの選択を保存し、もう一度復元して使える例を書いてください。保存した文字列はライブラリの標準の復元機能で読めること、標準の保存機能で書いた文字列も読み取れることが条件です。
+Start with an empty console app targeting .NET 10 or later and use the source generator in `Immutive.StructuralView`. Write an example that saves a typed selection, restores it and uses it without modifying the inputs. The library's standard restore operation must accept your saved string. Your code must also accept the string produced by the library's standard save operation.
 
-- `[GenerateStructureSchema("trial")]` を付けた公開レコード `Order(Line[] Lines)` と公開レコード `Line(int Id, decimal? UnitPrice)` を宣言します。`Id` が明細の照合キーです。
-- 名前空間は付けずに `public static class Review` と、次の二つの公開静的メソッドを実装します。
-- `string Save(int id)` は明細 ID で単価だけを選んだ設定を返します。
-- `(int Count, decimal? Price, StructureValueStatus Status) Read(string saved, Order before, Order after)` は設定を復元し、比較の変更件数、変更後の単価、取得状態を返します。単価未入力と明細の欠損を区別します。
+- Declare public records `Order(Line[] Lines)` and `Line(int Id, decimal? UnitPrice)`. Apply `[GenerateStructureSchema("trial")]` to `Order`. Use `Id` to match order lines.
+- Define `public static class Review` in the global namespace and implement the following two public static methods.
+- `string Save(int id)` returns the saved settings for selecting only the unit price of the line with that ID.
+- `(int Count, decimal? Price, StructureValueStatus Status) Read(string saved, Order before, Order after)` restores the settings and compares the orders. Return the number of changes, the unit price after the change and its read status. Distinguish a line with a null unit price from a missing line.
 
-プログラムの起動処理とテストは別に用意します。提出するのは上記の宣言と必要な using を含む `Answer.cs` のみです。手元でコンパイルする前の初稿を残してください。参照した資料と、迷った点も記録してください。
+The entry point and tests are provided separately. Submit just `Answer.cs` with the declarations above and any required using directives. Keep a copy of your first draft before compiling it. Record which documentation you used and anything that was unclear.

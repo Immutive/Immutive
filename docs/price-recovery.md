@@ -1,51 +1,51 @@
-# 取込エラーから価格が回復した商品を探す
+# Find prices that recovered from an import error
 
-[English](price-recovery.en.md) ・ [ガイド一覧](README.md)
+[日本語](price-recovery.ja.md) · [All guides](README.md)
 
-新旧の価格表を商品 ID で照合します。「取込失敗」を検索すると 3 商品が見つかります。そのうち、実際にエラーから通常の価格に戻ったのは商品 7 です。
+Match two price lists by product ID. A search for `取込失敗` (“Import failed”) finds three products. Only product 7 went from an error to a usable price.
 
-| 商品 ID | 変更前 | 変更後 | 判定 |
+| Product ID | Before | After | Interpretation |
 |---|---|---|---|
-| 7 | エラー「取込失敗」 | 300.00 | エラーから回復 |
-| 8 | 数値 120.00 | 文字列「120.00」 | 表示は同じでも値の種類が変化 |
-| 9 | 文字列「取込失敗」 | 200.00 | 代替文字から数値に変化 |
-| 10 | 150.00 | エラー「取込失敗」 | 新たなエラー |
-| 11 | 価格未着 | 180.00 | 取得できなかった価格が判明 |
+| 7 | Error displayed as `取込失敗` | 300.00 | Recovered from an error |
+| 8 | Number 120.00 | Text `"120.00"` | The kind of value changed despite identical display text |
+| 9 | Text `"取込失敗"` | 200.00 | Placeholder text became a number |
+| 10 | 150.00 | Error displayed as `取込失敗` | New error |
+| 11 | Price pending | 180.00 | A previously unavailable price arrived |
 
-各商品の価格は `StructureReportValue<decimal>` 型の単一値です。価格の項目に到達できれば、取込エラーも価格未着も `StructureValueStatus.Present` です。商品が見つからない `Missing`、途中の親が null の `NullAncestor`、取得関数が投げた例外とは区別します。[値の状態と取得の成否](design.md#値の状態と取得の成否)
+Each price is a scalar of type `StructureReportValue<decimal>`. When a read reaches that field, both an import error and a pending price have `StructureValueStatus.Present`. Distinguish these from a missing product (`Missing`), a null parent (`NullAncestor`) and an exception thrown by a getter. See [value states and reads](design.md#value-state-and-lookup-status).
 
-## 実行する
+## Run the example
 
-[PriceRecovery.cs](../tests/TypedPricing/PriceRecovery.cs) には、モデル、価格表の入力、書式、検索、回復の判定、表示、検証をまとめています。リポジトリのルートで次を実行します。
+[PriceRecovery.cs](../tests/TypedPricing/PriceRecovery.cs) includes the model, input price lists, formatting, search, recovery check, display and assertions. Run this command from the repository root.
 
 ```sh
 dotnet run --project tests/TypedPricing -c Release -f net10.0
 ```
 
-見積書の例に続いて「価格が回復した商品 7」と、価格未着だった商品の比較表、全商品の比較表を出力します。価格未着の表には商品 11 だけが載ります。全商品の表には並べ替えによる順序変更も表示されます。
+After the quote example, the program prints `価格が回復した商品 7` (“Price recovered for product 7”), a comparison table for previously pending prices, and a table for all products. The first table contains only product 11. The second also reports a change in product order.
 
-## 検索と回復の判定を分ける
+## Search by text and check the direction of a change
 
-- 画面の文言で検索する場合は `WhereDisplayValue` を使います。比較の左右のどちらかで一致すれば対象になるため、商品 7、9、10 が残ります。
-- [`PriceRecovery.Check`](../tests/TypedPricing/PriceRecovery.cs) では、並べ替えも同時に起きるため、`Changes` のうち `Modified` を先に抽出します。エラーからの回復は、変更前が `StructureReportValue<decimal>.Error` で変更後が `Value` の場合に限ります。文言の一致だけで判定すると、代替文字や新たなエラーも混ざります。
-- 価格未着の商品は `Where` で `Unavailable` の理由コードを選べます。この検索は表示言語を変えても同じ対象を返します。変更の向きは `Before` と `After` で確認します。
-- 商品 8 のように変更前後の表示が同じ場合、画面の `HasDisplayCollision` が true になります。比較には書式化する前の値を使います。
+- Use `WhereDisplayValue` to search the text shown on screen. A match on either side of the comparison includes the product. Products 7, 9 and 10 qualify here.
+- [`PriceRecovery.Check`](../tests/TypedPricing/PriceRecovery.cs) first filters `Changes` to `Modified` entries because the products also changed order. Count a recovery only when `Before` holds a `StructureReportValue<decimal>.Error` and `After` holds a `Value`. Matching just the text would include placeholders and new errors.
+- For pending prices, use `Where` with the `Unavailable` reason code. The same products match in any display language. Inspect `Before` and `After` to determine the direction of the change.
+- For product 8, the display reports `HasDisplayCollision` because the two values look identical. The comparison uses the underlying values before formatting.
 
-検索文字列を使わずに、すべての取込エラーからの回復を調べるなら、全商品の価格を比較し、`Modified` の変更前が `Error { Code: "IMPORT" }` で変更後が `Value` であることを確かめます。この方法なら画面の言語が変わっても結果は同じです。
+To find all recoveries from an import error without searching display text, compare prices for all products. For each `Modified` change, check for `Error { Code: "IMPORT" }` before and `Value` after. Switching the UI language will leave the result unchanged.
 
-検索条件の関数は保存できません。例では全商品の価格を選ぶ指定を保存・復元します。検索文言や状態コードを保存する場合はアプリで管理し、再起動時にその条件を組み立てます。
+The library cannot save predicate functions. The example saves and restores the selection of all prices. If users need to keep their search terms or status codes, store those in the application and reconstruct the predicates on restart.
 
-## 仕入先から独自の価格型を受け取る場合
+## Accept a supplier's custom price type
 
-[型と比較規則を含む実行例](../tests/TypedPricing/SupplierPrice.cs) は、アプリが受け取った `Rate` を単一値の取得時に `StructureReportValue<decimal>` に変換します。モデルを変更せず、通常値、代替文字、未着、エラーを区別します。選択後に読み出す値の型は変換後の型です。
+The [supplier example](../tests/TypedPricing/SupplierPrice.cs) converts a `Rate` to `StructureReportValue<decimal>` when reading the scalar. This preserves the original model while distinguishing a regular price, placeholder text, a pending price and an error. The selected values have the converted type.
 
-この見積書の通常画面では仕入価格と販売価格に同じ比較規則を登録し、小数第 2 位までの金額を比較します。端数がちょうど半分ならゼロから遠い側に丸めます。監査画面の定義は、宣言時に受け取った仕入価格の項目を `WithComparer` に渡して完全一致に変更します。他の項目と元の画面の規則は変わりません。
+In the regular quote view, one rule compares both purchase and sale prices to two decimal places, rounding midpoints away from zero. The audit schema passes the purchase price field obtained at declaration to `WithComparer` for exact comparison. Other fields and the original view retain their rules.
 
-| 変更 | 通常画面 | 監査画面 |
+| Change | Regular view | Audit view |
 |---|---|---|
-| 仕入価格と販売価格がともに 100.001 から 100.002 | 変更なし | 仕入価格だけが変更 |
-| 仕入価格が数値 100.001 から代替文字「100.00」 | 状態の変更 | 状態の変更。左右とも「100.00」と表示 |
+| Both purchase and sale prices go from 100.001 to 100.002 | No changes | Only the purchase price changes |
+| Purchase price goes from the number 100.001 to the text `"100.00"` | State change | State change, with `100.00` on both sides |
 
-元の価格型を読み取った後も維持したい場合は、[`WithVariant` を使う例](type-rules.md#独自の状態型のまま比較表示する)を参照してください。
+To keep the supplier's own type in the values you read, see the [`WithVariant` example](type-rules.md#preserve-a-custom-price-state-through-comparison-and-display).
 
-価格の変換方法と端数処理はこのアプリで定義します。比較規則の ID はセント単位が `cent/v1`、完全一致が `exact/v1` です。
+The app defines price conversion and rounding. Its comparison rule IDs are `cent/v1` for amounts rounded to cents and `exact/v1` for exact comparison.

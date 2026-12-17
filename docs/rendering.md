@@ -1,12 +1,12 @@
-# 比較表で変更前後の値と追加した明細を表示する
+# Show old and new values and expand added order lines
 
-[English](rendering.en.md) ・ [ガイド一覧](README.md)
+[日本語](rendering.ja.md) · [All guides](README.md)
 
-注文を改訂したとき、確認用の一覧では新旧の数量を一つの欄に並べ、印刷用の表では左右の列に分けられます。追加した明細を開く深さと、明細の並び順も指定できます。
+A reviewer can read both quantities in a single cell. A printed report can put the quantities in separate columns. You can also choose how far to expand each new order line and which side determines the order of the lines.
 
-## 一つの比較から Markdown と HTML を作る
+## Render Markdown and HTML from one comparison
 
-[パッケージを追加](package-usage.md)したコンソールアプリで、次のコードを `Program.cs` に保存して実行します。
+[Add the package](package-usage.md) to a console application. Replace `Program.cs` with this example and run it.
 
 ```csharp
 using System;
@@ -33,8 +33,8 @@ var style = new StructureStyle
 var display = comparison.ForDisplay(style);
 Console.WriteLine(display.RenderMarkdown());
 
-// 表示済みの値を再利用し、印刷時だけ列と順序、展開する深さを変える。
 // Reuse the formatted values and change the columns, order and depth for print.
+// 表示済みの値を再利用し、印刷時だけ列と順序、展開する深さを変える。
 var print = review with
 {
     ComparisonOrder = StructureComparisonOrder.After,
@@ -49,7 +49,7 @@ public sealed record Line([property: StructureSchemaKey] int Id, int Quantity);
 ```
 
 <details>
-<summary>実行結果の Markdown と HTML を開く</summary>
+<summary>Show the Markdown and HTML output</summary>
 
 ```text
 | ルート | 項目 | 値 | 判定 |
@@ -77,36 +77,38 @@ public sealed record Line([property: StructureSchemaKey] int Id, int Quantity);
 </tbody></table>
 ```
 
+The example uses Japanese headings. `判定` means the change status, `順序変更` means reordered, and `追加 (省略)` indicates an addition with its children collapsed.
+
 </details>
 
-Markdown では明細 7、8 の順に数量の変更が「1 ⇒ 2」「3 ⇒ 5」と表示されます。明細 9 の数量も確認できます。HTML では変更後の 8、7 の順に数量を別々の列で表示し、明細 9 は追加された位置だけを表示します。どちらも明細 9 の追加は `comparison.Changes` の 1 件です。残る 3 件は、数量の変更 2 件と、明細 7 と 8 の順序変更 1 件です。
+The Markdown shows lines 7 and 8 in their original order, with quantity changes `1 ⇒ 2` and `3 ⇒ 5`. You can also see the quantity on line 9. The HTML shows lines 8 and 7 in their revised order with separate quantity columns. It stops at the point where line 9 was added. Both reports describe the same four entries in `comparison.Changes`. Adding line 9 counts once, changing two quantities accounts for two more changes, and swapping lines 7 and 8 accounts for one reorder.
 
-## 画面に表示した内容を再利用する
+## Reuse a display
 
-上の例では、`ForDisplay` が表示対象を選び、項目名・表示キー・値・翻訳を確定します。同じ結果から `RenderMarkdown`、`RenderHtml`、`WriteMarkdown`、`WriteHtml` を呼び出せます。`Render` で始まるメソッドは文字列を返します。`Write` で始まるメソッドには `TextWriter` を渡し、呼び出し元で閉じます。入力の取得、値の書式化、リソースの解決をやり直しません。単一のツリーや、比較の `display.Before` と `display.After` も出力できます。比較の片側だけを出力する場合、比較表示に含まれている範囲が対象です。
+`ForDisplay` determines which items to show and resolves names, display keys, formatted values and translations. Call `RenderMarkdown` or `RenderHtml` on the result for a string. To write to a `TextWriter`, use `WriteMarkdown` or `WriteHtml` and close the writer yourself. None of these calls reads the input, formats values or looks up translations again. You can render a single tree, `display.Before` or `display.After` the same way. Rendering one side of a comparison includes only the items in that side of the display.
 
-再出力では `StructureLayout` を指定して、表の形や追加した枝の展開範囲を変えられます。指定しなければ表示時の配置を使います。左右に異なるスタイルを指定した比較では、配置の既定値は変更後の設定です。表全体の見出しと注記には `ComparisonOrder` で優先する側の文言を使います。左右の項目名、値、パスの区切りはそれぞれの表示を保ちます。
+When rendering again, pass a `StructureLayout` to change the table shape or how much of an added branch to show. Omitting the layout reuses the original one. If the two sides have different styles, the after side supplies the default layout. The side preferred by `ComparisonOrder` supplies table headings and notes. Each side retains its own field names, values and path separators.
 
-言語や表示対象を変えるときは元のツリーや比較に別のスタイルを適用します。画面を作らず一度だけ出力する場合は、元のツリーや比較で `RenderMarkdown(style)` などを直接呼び出せます。
+To change the language or which items are visible, apply another style to the original tree or comparison. For a single report, you can call `RenderMarkdown(style)` or its equivalent directly on that tree or comparison.
 
-## 配置と展開範囲
+## Choose the layout and expansion depth
 
-`StructureLayout.Tree`、`Flat`、`Grouped` に共通の比較表の設定です。単一入力の出力と、`ForDisplay` で取得する表示ツリーの内容は変わりません。
+These settings apply to comparison tables in `StructureLayout.Tree`, `Flat` and `Grouped`. They leave single-input output and the display trees returned by `ForDisplay` unchanged.
 
-| 設定 | 指定できる値と既定の動作 |
+| Setting | Behavior and defaults |
 |---|---|
-| `ComparisonOrder` | `After` が既定です。`Before` なら変更前の表示順を優先します。反対側だけの項目は次に対応する項目の直前に置き、対応する項目が続かなければ末尾に置きます。値の表記は常に変更前から変更後の順です。 |
-| `InlineValues` | `true` なら `InlineSeparator` を使って同じ欄に表示します。横持ちの `Wide` のみ既定で `true` です。`Wide` で `false` を指定すると各項目を変更前・変更後・判定の 3 列に分けます。 |
-| `ChangedSubtreeDepth` | 追加、削除、構造が変わった位置を深さ 0 とします。既定の `0` で折りたたみ、`1` で直下まで、`null` で全体を展開します。負数は指定できません。 |
+| `ComparisonOrder` | Defaults to `After`. Choose `Before` to preserve the original display order. An item unique to the other side goes just before the next matched item on that side or at the end if no match follows. Values always read from before to after. |
+| `InlineValues` | When `true`, places both values in the same cell with `InlineSeparator` between them. Defaults to `true` for `Wide` tables and `false` otherwise. In `Wide`, setting it to `false` creates three columns per field for the old value, new value and change status. |
+| `ChangedSubtreeDepth` | Depth 0 is the location of the addition, removal or structural change. The default `0` collapses its children. Use `1` to include direct children or `null` to expand the whole branch. Negative values are invalid. |
 
-深さは元の論理ツリーで数えます。たとえば追加した明細の中に配送設定があり、その中に送料があるとき、送料まで表示するには深さ 2 以上が必要です。元の比較から直接出力すると、省略した項目の書式処理は行いません。表示済みの結果から出力する場合は、すでに画面用に書式化した項目のうち出力する範囲を絞ります。
+Count levels in the original logical tree. If a new line contains a shipping group that contains a fee, use a depth of at least 2 to show the fee. When you render the original comparison directly, the renderer skips formatting omitted descendants. When you render an existing display, the renderer chooses a subset of the items already formatted for the screen.
 
-## 表の文言を翻訳する
+## Translate table headings and notes
 
-`StructureLabels` に直接指定した文言が最優先です。未指定の文言には `ResourceResolver` を使えます。たとえばアプリの `ResourceManager` が `resources` なら、`new StructureLabels { ResourceResolver = resources.GetString }` と指定します。キーは `RenderLabels.Item` や `RenderLabels.Added` のように「RenderLabels.」にプロパティ名を続けた文字列で、言語は `UICulture` です。戻り値が null の場合は、`ja` とその地域別の言語では日本語、それ以外では英語の既定値を使います。
+Text set directly in `StructureLabels` takes priority. Use `ResourceResolver` for the remaining labels. If `resources` is your application's `ResourceManager`, use `new StructureLabels { ResourceResolver = resources.GetString }`. Keys consist of `RenderLabels.` followed by the property name, as in `RenderLabels.Item` or `RenderLabels.Added`. The resolver receives `UICulture`. If it returns `null`, the built-in labels are Japanese for `ja` and its regional variants and English for all other languages.
 
-件数の書式には `{0}` を含めます。`CollapsedEventsFormat` は折りたたみによる省略、`HiddenChangesFormat` は非表示、`PartiallyVisibleChangesFormat` は一部だけ表示、`UnrepresentedChangesFormat` は対応する表示位置がない変更に使います。
+Count formats must include `{0}`. Use `CollapsedEventsFormat` for changes omitted by collapsing a branch, `HiddenChangesFormat` for hidden changes, `PartiallyVisibleChangesFormat` for partially visible changes and `UnrepresentedChangesFormat` for visible changes without a corresponding display node.
 
-左右のパスが異なるとき、`PathTransitionFormat` の `{0}` と `{1}` は変更前の見出しとパス、`{2}` と `{3}` は変更後の見出しとパスです。階層表示やグループ別のパス表で、優先する側に項目がない場合は `OtherPathFormat` の `{0}` に反対側の見出し、`{1}` にパスが入ります。必須の引数を省いた書式は `FormatException` になります。
+When the paths differ, `PathTransitionFormat` takes the before heading and path in `{0}` and `{1}` and the after heading and path in `{2}` and `{3}`. In a tree or grouped path table, if the preferred side has no item, `OtherPathFormat` uses `{0}` for the opposite heading and `{1}` for its path. Omitting a required placeholder raises `FormatException`.
 
-[表示設定の基本](display.md) ／ [配置・深さ・書式のテスト](../tests/RenderContracts/ComparisonLayout.cs)
+[Display options](display.md) · [Tests for layout, depth and formatting](../tests/RenderContracts/ComparisonLayout.cs)

@@ -106,16 +106,17 @@ def write_examples(source, version, runtime, cards):
     directory = source / "artifacts/guides"
     directory.mkdir(exist_ok=True, parents=True)
     page = f"""<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>検証済みの実行例</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>StructuralView examples · 検証済みの実行例</title>
 <style>
 body{{font:16px/1.65 system-ui,sans-serif;color:#132e38;max-width:96rem;margin:3vw auto;padding:0 3vw}}
 h1,h2{{line-height:1.25}}h2{{border-top:1px solid #96adb5;padding-top:1em}}
 div{{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem}}
 pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f4f7;padding:1rem;margin:0}}
 pre+pre{{background:#e6f6ec}}@media(max-width:55rem){{div{{grid-template-columns:1fr}}}}
-</style></head><body><main><h1>検証済みの実行例</h1>
-<p>Immutive.StructuralView {escape(version)} ／ .NET {escape(runtime)} ／ {len(cards)} 本</p>
-<p>各例の Program.cs と実行結果を順に示します。緑の背景は標準出力です。</p>
+</style></head><body><main><h1>Verified examples · <span lang="ja">検証済みの実行例</span></h1>
+<p>Immutive.StructuralView {escape(version)} · .NET {escape(runtime)} · {len(cards)} examples</p>
+<p>Each section shows Program.cs followed by its output in green.</p>
+<p lang="ja">各例の Program.cs と実行結果を順に示します。緑の背景は標準出力です。</p>
 {''.join(cards)}</main></body></html>"""
     (directory / f"{runtime}.html").write_text(page, encoding="utf-8")

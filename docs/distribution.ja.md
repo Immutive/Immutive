@@ -1,0 +1,48 @@
+# 配布物とソースを照合する
+
+[English](distribution.md) ・ [ガイド一覧](README.ja.md)
+
+パッケージには .NET 10 用の本体 DLL と XML、ソース生成器の DLL、README、LICENSE、NuGet の登録情報を収録します。生成器のビルド時に使う Microsoft.CodeAnalysis.CSharp 4.14.0 は `PrivateAssets="all"` です。Roslyn の DLL やソースは同梱せず、利用側に追加の実行時パッケージを要求しません。ビルド依存や同梱物を変えるときは再配布の条件と必要な表示を再確認します。
+
+Git で取得したソースから [検証手順](verification.ja.md) を実行すると、[配布物の検査](../eng/verify_distribution.py) が実際の nupkg を開きます。
+
+- ファイル一覧と重複、パッケージ名、版、作成者、リポジトリとコミット、依存関係を確認します。両 DLL と XML のバイト列をビルド結果と照合します。
+- Release ビルドではデバッグ情報の作業パスを正規化します。両 DLL の CodeView が指す PDB のパスは `/_/src/` から始まり、PDB 本体は配布しません。
+- 同梱する README を[元のファイル](../src/StructuralView/README.md)と照合します。
+
+## パッケージからガイドを開く
+
+NuGet のクライアントでは、手元にリポジトリがなくても README を読めます。そこで、英語版と日本語版のどちらにも HTTPS の絶対 URL を使います。[パッケージの作成時](../src/StructuralView/StructuralView.csproj)に、元のファイルにある `/blob/main/` の `main` をパッケージに記録するコミットに置き換えます。英語の一覧は `docs/README.md`、日本語の一覧は `docs/README.ja.md` です。開発が進んでも、そのパッケージを作った時点のガイドが開きます。
+
+[導入手順の検査](../eng/verify_usage.py)では、パッケージ内の README を開き、ガイドの言語と、同じコミットの手元のファイルを照合します。相対リンク、`main` へのリンク、存在しないファイルへのリンクは検査でエラーになります。この照合で GitHub への接続は不要です。
+
+## 入手したファイルを確かめる
+
+[GitHub Releases](https://github.com/Immutive/StructuralView/releases) の対象の版から nupkg を取得します。v0.2.0 の例では、ダウンロード先で次のコマンドを実行します。
+
+```sh
+sha256sum Immutive.StructuralView.0.2.0.nupkg
+```
+
+PowerShell では `Get-FileHash Immutive.StructuralView.0.2.0.nupkg -Algorithm SHA256` を使えます。v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。[CI で使う値](../.github/workflows/verify.yml)と一致することを確認します。別の版では、その版のリリースノートに記載された値を使ってください。
+
+## 利用条件を確認する
+
+この版の本体とソース生成器には [MIT License](../LICENSE) を適用します。著作権表示は `Copyright (c) 2026 Immutive` です。ソフトウェアの複製物または重要な部分を配布するときは、著作権表示と許諾文を含めてください。パッケージのルートに全文を収録しています。
+
+[パッケージの設定](../src/StructuralView/StructuralView.csproj)でライセンス式に `MIT` を指定し、[共通のビルド設定](../Directory.Build.props)で著作権表示を指定します。検査では配布物の登録情報と両者を照合し、同梱した `LICENSE` がリポジトリの原文とバイト単位で一致することを確認します。公開済みの v0.2.0 のパッケージにはライセンス指定がありません。[採用の記録](https://github.com/Immutive/StructuralView/issues/70)
+
+## 配布前の確認
+
+README と XML、サンプルの識別子に個人情報が含まれていないことを確認します。
+
+配布候補が固まったら、[競合比較の記録](../benchmarks/README.ja.md#他の実装との比較)と候補の間に測定対象の変更があるか確認します。新しい測定が必要なときは[手動の実行手順](../benchmarks/Competitors/README.ja.md)に従い、リリースの作業記録から結果をたどれるようにします。配布用ワークフローは競合比較を実行しません。
+
+## タグから配布候補を作る
+
+[配布用ワークフロー](../.github/workflows/release-package.yml) は、検証済みのコミットを指す既存のタグと、同じタグの添付物がない下書きを対象にします。実行には配布に関する判断が必要です。タグ名は `v0.2.0` のように `v` と ドットで区切った 3 個の整数を使います。開発版の `-alpha.1` などの接尾辞は受け付けません。
+
+1. [作成スクリプト](../eng/pack.py) が変更のない作業ツリー、タグのコミット、パッケージの版と登録情報を照合し、ファイルを一度だけ作ります。
+2. 同じファイルを別のアプリから .NET 10、.NET 11、Linux x64 Native AOT で使い、実行結果を比較します。検証前後の SHA-256 が一致することを確かめます。
+3. リモートのタグと下書きを再確認し、そのファイルを下書きに添付します。既存の添付物を上書きしません。SHA-256 は実行結果の概要で参照できます。
+4. 公開の判断は別に行います。公開後はダウンロードしたファイルの SHA-256 と記録を照合します。

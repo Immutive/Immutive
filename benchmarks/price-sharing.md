@@ -1,39 +1,39 @@
-# 単価を複数の計算で使う費用
+# Sharing a unit price across calculations
 
-[English](price-sharing.en.md) ・ [性能測定](README.md) ・ [ガイド一覧](../docs/README.md)
+[日本語](price-sharing.ja.md) · [Benchmarks](README.md) · [All guides](../docs/README.md)
 
-単価、金額、税額を同時に求めるとき、価格表を引く回数と、その結果を共有するために必要な処理を分けて測ります。たとえば 512 件から明細 1 件だけを選ぶと、単価の取得は左右で 2 回に抑えても、計算の準備を何件分行うかで費用が変わります。
+How often do you look up a price, and how much work do you do to share it? When you select one line from 512 to get its unit price, amount and tax, two lookups can suffice across the two orders. The cost still depends on how many lines you prepare for calculation.
 
-## 測定する三つの方式
+## Three approaches
 
-[計測コード](StructuralView.Benchmarks/PriceSharing.cs)では、同じ入力型に手書きの定義を適用します。金額は単価 × 数量、税額は金額 × 0.1 です。すべて `decimal` で計算し、丸めません。
+The [benchmark](StructuralView.Benchmarks/PriceSharing.cs) applies hand-written schemas to the same input type. The amount is unit price × quantity. Tax is amount × 0.1. All calculations use `decimal` without rounding.
 
-| 出力名 | 単価を取得する場所 | 共有のためにアプリが行う処理 |
+| Method | Where the lookup happens | How the application handles sharing |
 |---|---|---|
-| `scalar` | 三つの `Scalar` の取得関数 | 各関数で単価を取得する |
-| `lazy` | アプリが用意した `Lazy<decimal>` の初回参照 | 単件は `MapSource`、一覧は `Repeat` の取得関数で `Array.ConvertAll` を使い、全件分の明細オブジェクトと `Lazy` を作る |
-| `extend` | 型付き `Extend` に渡した入力変換 | 単件はルートに、一覧は繰り返しに計算用の定義を追加する。選択した明細の単価を変換時に取得し、計算モデルに保持する |
+| `scalar` | Inside each of three `Scalar` getters | Each getter looks up the unit price independently. |
+| `lazy` | On first access to a `Lazy<decimal>` provided by the application | Wrap a single line using `MapSource`. In a collection, the `Repeat` getter uses `Array.ConvertAll` to create a line object and a `Lazy` for every element. |
+| `extend` | In the input conversion passed to the typed `Extend` method | Add a calculation schema to the root for a single line or to the repeated field for a collection. The conversion reads the price for a selected line and stores it in the calculation model. |
 
-`lazy` の全件変換は、このアプリの実装による費用です。`Lazy` を使うすべてのアプリで同じ割り当てが発生するわけではありません。`extend` は一つの評価内で同じ明細の変換結果を共有します。価格表の参照を変換の中に一度だけ書くことで、三つの項目がその単価を使えます。[型付きの計算モデルを追加する例](../docs/extensions.md)
+Converting the entire collection is a choice in this implementation of `lazy`. Other uses of `Lazy` may allocate differently. With `extend`, fields share the result of converting a line within one evaluation. A single lookup in the conversion supplies all three fields. See the [typed calculation model](../docs/extensions.md).
 
-## 入力と検査
+## Inputs and checks
 
-単件の単価は 100、数量は 2 です。一覧は ID が 0 から 511 の 512 件で、同じ単価と数量から始めます。変更前後の明細と配列は別のインスタンスです。明細の順序と数量を保ち、対象の単価を 110 に上げます。8 件を変える場合の ID は 0、64、128、192、256、320、384、448 です。
+The single line has price 100 and quantity 2. The collection starts with 512 such lines with IDs from 0 to 511. The two orders use separate arrays and line instances. Line order and quantities remain unchanged. The new unit price on affected lines is 110. For eight changes the IDs are 0, 64, 128, 192, 256, 320, 384 and 448.
 
-| `case` | 1 操作 | `result` |
+| `case` | One operation | `result` |
 |---|---|---:|
-| `read` | 単件を `Read` し、三つの値の合計を求める | 320 |
-| `bykey` | 8 件を変更し、`ByKey(0)` で指定した明細の変更を数える | 3 |
-| `sparse` | 8 件を変更し、全明細の変更を数える | 24 |
-| `all` | 512 件を変更し、全明細の変更を数える | 1,536 |
+| `read` | Call `Read` on one line and sum the three values. | 320 |
+| `bykey` | Change eight lines. Count differences for the line selected with `ByKey(0)`. | 3 |
+| `sparse` | Change eight lines and count differences across the entire collection. | 24 |
+| `all` | Change all 512 lines and count differences across the entire collection. | 1,536 |
 
-計測前に単件の値が順に 100、200、20 であることを検査します。一覧では、対象の各 ID に対して単価 100 → 110、金額 200 → 220、税額 20 → 22 の `Modified` が各 1 件あることを、項目 ID と変更前後の値を含めて検査します。`extend` の経路には計算モデルの名前空間 `catalog:pricing` が入ります。各方式で正しい経路にあることも検査します。一覧の計測中は `Compare(...).Changes.Count()` で件数だけを数えます。
+Before timing, the benchmark checks that the single-line values are 100, 200 and 20 in order. For each affected ID in a collection, it checks the field IDs and one `Modified` event per field, including the old and new values for unit price (100 → 110), amount (200 → 220) and tax (20 → 22). Each method must give the expected paths. For `extend` these include the calculation model namespace `catalog:pricing`. The timed collection comparisons count changes using `Compare(...).Changes.Count()`.
 
-例えば `bykey` では、どの方式も左右で合計 1,024 回キーを取得します。`scalar` は単価を 6 回取得し、変換はありません。`lazy` は単価を 2 回取得して 1,024 件を変換し、`extend` は単価を 2 回取得して 2 件だけ変換します。実際に値を使う明細の数と、事前に変換した明細の数を分けて確認できます。
+For example, `bykey` reads 1,024 keys across the two orders with any of the three approaches. `scalar` looks up six prices and performs no conversions. `lazy` performs two price lookups and converts 1,024 lines. `extend` performs two price lookups and converts just two lines. These counters separate the lines you use from the lines you prepare in advance.
 
-## 再現する
+## Reproduce the comparison
 
-[指定の SDK](../global.json) と .NET 10、11 のランタイムを用意します。リポジトリのルートで以下を実行します。時間を比較するときは、ビルドやほかの計測との並行実行を避けてください。
+Install the [pinned SDK](../global.json) and the .NET 10 and 11 runtimes. Run the following from the repository root. Avoid running other builds or benchmarks at the same time.
 
 ```sh
 dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
@@ -42,21 +42,21 @@ dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net10.0/StructuralView.B
 dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.Benchmarks.dll --pricing
 ```
 
-階層コンパイルを無効にして 3 回予熱し、実行順を入れ替えながら各方式を 9 回測ります。1 標本の反復数は `read` が 1,024 回、`bykey` が 16 回、`sparse` が 3 回、`all` が 2 回です。入力配列の作成、定義の構築、項目の選択は計測前に終え、操作ごとに新しく取得または比較します。
+With tiered compilation disabled, the benchmark warms up three times and takes nine samples per method, rotating the execution order. Each sample runs 1,024 iterations for `read`, 16 for `bykey`, three for `sparse` and two for `all`. Input arrays, schemas and selections are ready before timing. Each operation performs a new read or comparison.
 
-- `median_us` と `B/op` は 1 操作あたりの時間（µs）と、同じスレッドで割り当てたバイト数の中央値です。`time_ratio` と `alloc_ratio` は、同じ操作の `scalar` の中央値を 1 とした比率です。
-- `keys`、`prices`、`conversions` は 1 操作あたりの照合キーの取得回数、単価の取得回数、計算用オブジェクトの作成回数です。一覧では左右の回数を合計します。`ByKey` で 1 件に絞っても、明細の照合には両側のキーが必要です。
-- 単価の取得には、回数を数えて入力の単価を返す関数を使います。外部の価格表に問い合わせる待ち時間は含めません。
-- 各標本で結果と取得・変換回数を検査します。この比較は [通常の CI の性能検査](README.md#測定値と回帰判定) とは別に実行し、時間や割り当て量に合否の上限を設けません。
+- `median_us` and `B/op` are the medians of elapsed microseconds and bytes allocated on the current thread per operation. `time_ratio` and `alloc_ratio` use the `scalar` median for the same operation as a baseline of 1.
+- `keys`, `prices` and `conversions` count key reads, price lookups and calculation objects created per operation. Collection counts include both sides. Even with a single `ByKey` selection, matching requires the keys on both sides.
+- The lookup increments a counter and returns the price in the input. It incurs no external price list latency.
+- Each sample checks the result and the read and conversion counts. This comparison runs separately from the [CI performance checks](README.md#measurements-and-regression-checks) and has no time or allocation thresholds.
 
-## 結果をどう使うか
+## Interpreting the results
 
-- 1 件だけ比較する場合、`ByKey` で単価と計算をその明細に限定できます。キーの照合は左右の一覧全体で行います。入力から計算用の一覧を先に作ると、選ばなかった明細の変換も発生します。
-- 全件比較の場合、`lazy` と `extend` はどちらも 1,024 回単価を取得します。`extend` は追加先と計算モデルの定義を別々に保持し、変更の経路にも追加先を含めます。全件を計算するアプリでの変換費用とは分けて検討します。
-- `scalar` は 3 項目を読むために明細ごとに 3 回単価を取得します。単純なメモリ参照と高価な価格表の検索では相対的な費用が違います。外部参照がある場合は、実際の待ち時間も含めて測ります。
+- For one line, `ByKey` limits price lookups and calculations to that line. Matching still reads keys from both collections. Building the whole calculation model up front also converts unselected lines.
+- For the entire collection, both `lazy` and `extend` perform 1,024 price lookups. `extend` keeps the host and calculation schemas separate and includes the attachment point in the change path. Consider these features when assessing the cost of converting every line.
+- `scalar` looks up each line's price three times to read the three fields. A memory access and a remote lookup can have very different costs. Include actual latency in your measurements if you use an external price list.
 
-## 全件比較で省ける処理
+## Work the full comparison can skip
 
-配列などから型付きで明細を取得でき、一つの計算モデルの直下にある単一値だけを全明細で選ぶ場合は、照合した要素の変換結果を直接比較に使います。変更がない明細でも単価は調べます。詳細なツリーの中間ノードは必要になるまで作らず、変更の列挙後に画面を開いても同じ変換結果を利用します。
+When a typed source such as an array supplies the lines and you select only direct scalar fields of a single calculation model across all lines, comparison can use each matched element's converted value directly. It still checks prices on unchanged lines. Detailed tree nodes are created on demand. If you open a screen after enumerating changes, it can use the same converted values.
 
-部分的なキー指定、複数モデルの混在、独自インデクサーを持つリストなどでは、通常のツリーを使います。追加・削除、null の入力や変換結果の扱い、最初の変更での停止、変換の失敗の再利用を [回帰テスト](../tests/TypedPricing/ViewComparisons.cs) で確認します。
+A subset of keys, a mix of models or a list with a custom indexer uses the normal tree traversal. The [regression tests](../tests/TypedPricing/ViewComparisons.cs) cover additions and removals, null inputs and conversion results, stopping after the first change and reusing conversion failures.

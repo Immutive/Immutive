@@ -2,8 +2,8 @@ using Immutive.StructuralView;
 
 namespace OrderExample;
 
-// Prices は定価表、Products は販売価格と在庫数、Codes は出荷対象の商品コード。
 // Prices holds list prices, Products holds sale prices and stock, and Codes determines eligibility for shipping.
+// Prices は定価表、Products は販売価格と在庫数、Codes は出荷対象の商品コード。
 [GenerateStructureSchema("stock")]
 internal sealed record Stock(
     Dictionary<string, decimal> Prices,
@@ -41,8 +41,8 @@ internal static class StockExample
             codes = b.SetValues<HashSet<string>, string>("Codes", x => x.Codes);
         });
 
-        // 生成した定義から手書きの定義へ、逆方向にも同じ選択を引き継げる。
         // Matching IDs and key policies let either schema restore the other’s selection.
+        // 生成した定義から手書きの定義へ、逆方向にも同じ選択を引き継げる。
         Check(manual);
         var selected = manual.Select(
             prices.ByKey("A").Get(prices.Element.GetField<decimal>()),

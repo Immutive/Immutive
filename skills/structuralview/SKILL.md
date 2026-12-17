@@ -1,17 +1,17 @@
 ---
 name: structuralview
-description: Immutive.StructuralView を使う .NET アプリで、モデルと利用側を分けて項目を選び、値の読み取り、比較、再表示、保存した選択の移行を行うときに使います。
+description: Select, read, compare and display fields in a .NET application using Immutive.StructuralView across assemblies. Restore saved selections after a model change.
 ---
 
-# 別のアセンブリで生成した定義から明細を比較する
+# Use a generated schema from another assembly
 
-[English](SKILL.en.md) ・ [ガイド一覧](../../docs/README.md)
+[日本語](SKILL.ja.md) · [All guides](../../docs/README.md)
 
-既存アプリでは対象プロジェクトの .NET、C#、パッケージの版を確認する。モデルのプロジェクトで生成された定義を利用側で参照し、モデルの名前空間と `Immutive.StructuralView` を読み込む。Native AOT では生成または手書きの定義を使う。
+For an existing app, check the .NET, C# and package versions in both projects. Generate the schema in the model project. Reference that assembly from the application, then import its model namespace and `Immutive.StructuralView`. Use generated or handwritten definitions for Native AOT.
 
-## 新しいプロジェクトで確認する
+## Start with two empty projects
 
-.NET SDK 10 または 11 を使用する。空の作業ディレクトリの `packages` に `Immutive.StructuralView.0.3.0-alpha.1.nupkg` を展開せずに置き、作業ディレクトリから次を実行する。
+Use the .NET 10 or 11 SDK. Put `Immutive.StructuralView.0.3.0-alpha.1.nupkg` in a `packages` folder under an empty working directory. Leave the package intact and run these commands from that directory.
 
 ```sh
 dotnet new classlib --name Models --no-restore
@@ -22,7 +22,7 @@ dotnet reference add Models --project Review
 dotnet restore Review --source ./packages --no-http-cache
 ```
 
-`Models/Class1.cs` を置き換える。別のプロジェクトから使う注文と明細を公開し、各注文内で一意な明細 ID を指定する。
+Replace `Models/Class1.cs`. Both records must be accessible to the caller. Each line ID is unique within its order.
 
 ```csharp
 using Immutive.StructuralView;
@@ -35,7 +35,7 @@ public sealed record Order(Line[] Lines);
 public sealed record Line([property: StructureSchemaKey] int Id, decimal? UnitPrice);
 ```
 
-`Review/Program.cs` を置き換える。定義を合成するときは、すべての項目を配置してから `Select` を呼ぶ。変更前後の値と出力には同じ比較結果を使う。入力全体は不変かつ非循環とする。変更前後で共有する部分も変更しない。取得・比較には安定し副作用のない関数と不変のキーを使う。
+Replace `Review/Program.cs`. When composing definitions, add all fields before calling `Select`. Use a single comparison for the before and after values and both output formats. The entire input must be immutable and acyclic, including shared branches. Use stable keys and deterministic, side-effect-free read and comparison functions.
 
 ```csharp
 using System.Globalization;
@@ -64,8 +64,8 @@ if (previous?.Text != "100" || price.Text != "50" ||
     screen.RenderHtml() != comparison.RenderHtml(style))
     throw new InvalidOperationException("変更前後の表示を確認してください。");
 
-// 明細の欠損と、明細はあっても単価が未入力の場合を区別する。
 // A missing line and a line with a null price have different statuses.
+// 明細の欠損と、明細はあっても単価が未入力の場合を区別する。
 var missing = selected.Read(new Order([])).Values.Single();
 var empty = selected.Read(new Order([new(7, null)])).Values.Single();
 if (missing.Status != StructureValueStatus.Missing ||
@@ -79,14 +79,14 @@ Console.WriteLine($"{price.DisplayPath}  {previous.Text} → {price.Text}  {pric
 dotnet run --project Review -c Release --no-restore
 ```
 
-期待する出力は次の 1 行。明細の順序と明細 8 の単価も変わるが、変更は選択した明細 7 の単価の 1 件となる。
+Line 8 changes price and the order of the lines changes, but the selection covers only the price of line 7. Expect one line of output.
 
 ```text
 Lines / 7 / UnitPrice  100 → 50  Modified
 ```
 
-## 保存した選択を移行する
+## Migrate a saved selection
 
-`SaveSelection()` が返す文字列をそのまま保管し、次回は実行可能な定義に `RestoreSelection(saved)` を呼ぶ。ID だけを独自にシリアライズすると、項目の配置や照合規則が欠ける。変更がないときでも、取得した値は `comparison.After.Values` から読める。
+Keep the string from `SaveSelection()` intact. On the next run call `RestoreSelection(saved)` on the executable schema. Saving just the IDs loses placement and matching rules. Read values from `comparison.After.Values` even when no change was detected.
 
-[移行の実行例](../../docs/package-usage.md#保存した選択から同じ明細を開く)で定義の比較と選択の復元を分ける。形式 1 の `ByKey` や `All` は照合規則を確認してから選び直す。[復元条件](../../docs/upgrade-0.2.md)と[変更時の確認項目](../../docs/restart.md)を参照する。
+Follow the [migration example](../../docs/package-usage.md#restore-the-selection-after-a-restart) to compare definitions separately from restoring the selection. For format 1, review matching policies and rebuild `ByKey` and `All` selections. See [restoration rules](../../docs/upgrade-0.2.md) and [what to check when a definition changes](../../docs/restart.md).

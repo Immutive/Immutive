@@ -9,8 +9,8 @@ internal sealed record OrderTotals(int Shipping, int Amount, int Percent);
 [GenerateStructureSchema("parcels")]
 internal sealed record Parcel(bool Remote, int Kilograms);
 
-// このアプリの設定。料金表の数値は画面の定義に固定し、注文の税率は入力ごとに渡す。
 // The screen fixes the tariff. Each order supplies its own tax rate.
+// このアプリの設定。料金表の数値は画面の定義に固定し、注文の税率は入力ごとに渡す。
 internal sealed record Tariff(string Rule, int Version, int Local, int Remote, int PerKilogram);
 internal sealed record SavedScreens(int Version, JsonElement OrderSelection, Tariff Tariff,
     JsonElement ParcelDefinition, JsonElement ParcelSelection)
@@ -23,8 +23,8 @@ internal sealed record SavedScreens(int Version, JsonElement OrderSelection, Tar
 
     private static StructureSchema<Parcel> BuildParcel(Tariff rate)
     {
-        // 保存した ID と版から、アプリに組み込んだ規則だけを選ぶ。
         // The stored ID and version can select only rules registered by the application.
+        // 保存した ID と版から、アプリに組み込んだ規則だけを選ぶ。
         if (rate is not { Rule: "area-weight", Version: 1 })
             throw new InvalidDataException("未登録の送料規則または版です。");
         if (rate.Local < 0 || rate.Remote < 0 || rate.PerKilogram < 0)

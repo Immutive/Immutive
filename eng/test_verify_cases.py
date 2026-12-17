@@ -46,7 +46,7 @@ class CoverageTests(unittest.TestCase):
 
     def test_types(self):
         mapping = self.root / "docs/public-types.md"
-        lines = ["| 比較 | 01 | `Item`、`Item<,>` |", "| 評価 | 02 | `Value<>.Text` |"]
+        lines = ["| Comparison | 01 | `Item`, `Item<,>` |", "| Evaluation | 02 | `Value<>.Text` |"]
         names = ["Immutive.StructuralView." + short for short in ("Item", "Item`2", "Value`1+Text")]
         cases = {1, 2}
         mapping.write_text("\n".join(lines), encoding="utf-8")

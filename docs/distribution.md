@@ -1,42 +1,48 @@
-# 配布物とソースを照合する
+# Verify a package against its source
 
-[English](distribution.en.md) ・ [ガイド一覧](README.md)
+[日本語](distribution.ja.md) · [All guides](README.md)
 
-パッケージには .NET 10 用の本体 DLL と XML、ソース生成器の DLL、README、LICENSE、NuGet の登録情報を収録します。生成器のビルド時に使う Microsoft.CodeAnalysis.CSharp 4.14.0 は `PrivateAssets="all"` です。Roslyn の DLL やソースは同梱せず、利用側に追加の実行時パッケージを要求しません。ビルド依存や同梱物を変えるときは再配布の条件と必要な表示を再確認します。
+The package includes the .NET 10 runtime DLL and XML documentation, the source generator DLL, README, LICENSE and NuGet metadata. The generator uses Microsoft.CodeAnalysis.CSharp 4.14.0 at build time with `PrivateAssets="all"`. The package omits Roslyn DLLs and sources and needs no additional runtime packages. When build dependencies or package contents change, review redistribution terms and required notices again.
 
-Git で取得したソースから [検証手順](verification.md) を実行すると、[配布物の検査](../eng/verify_distribution.py) が実際の nupkg を開きます。
+Run the [verification steps](verification.md) from a Git checkout. The [package checker](../eng/verify_distribution.py) opens the actual nupkg.
 
-- ファイル一覧と重複、パッケージ名、版、作成者、リポジトリとコミット、依存関係を確認します。両 DLL と XML のバイト列をビルド結果と照合します。
-- Release ビルドではデバッグ情報の作業パスを正規化します。両 DLL の CodeView が指す PDB のパスは `/_/src/` から始まり、PDB 本体は配布しません。
-- 同梱 README の開発版へのリンクにはビルド元のコミットを埋め込みます。本文とリンクをソースに照合します。
+- It checks the list of files, duplicate entries, package ID and version, author, repository, commit and dependencies. It compares both DLLs and the XML documentation byte for byte with the build output.
+- Release builds normalize paths in debug data. The CodeView entry in each DLL points to a PDB path starting with `/_/src/`. The package does not include the PDB itself.
+- The checker compares the packaged README with its [source template](../src/StructuralView/README.md).
 
-## 入手したファイルを確かめる
+## Follow links from the package
 
-[GitHub Releases](https://github.com/Immutive/StructuralView/releases) の対象の版から nupkg を取得します。v0.2.0 の例では、ダウンロード先で次のコマンドを実行します。
+A NuGet client can display the README without a checkout. The package therefore uses absolute HTTPS links for both languages. For example, [the build](../src/StructuralView/StructuralView.csproj) replaces `/blob/main/` in the template with the commit recorded in the package. The English guide index ends in `docs/README.md` and the Japanese index in `docs/README.ja.md`. Both open the documentation for that build, even after the default branch changes.
+
+The [installation checks](../eng/verify_usage.py) open the packaged README, check the language of each guide link and look up its destination in the matching checkout. A relative link, a link to `main` or a missing file fails verification. The check runs locally without contacting GitHub.
+
+## Check a downloaded file
+
+Download the nupkg for your version from [GitHub Releases](https://github.com/Immutive/StructuralView/releases). For v0.2.0, run this command in the download directory.
 
 ```sh
 sha256sum Immutive.StructuralView.0.2.0.nupkg
 ```
 
-PowerShell では `Get-FileHash Immutive.StructuralView.0.2.0.nupkg -Algorithm SHA256` を使えます。v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。[CI で使う値](../.github/workflows/verify.yml)と一致することを確認します。別の版では、その版のリリースノートに記載された値を使ってください。
+In PowerShell, use `Get-FileHash Immutive.StructuralView.0.2.0.nupkg -Algorithm SHA256`. The SHA-256 for v0.2.0 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml). For a different version, use the digest in its release notes.
 
-## 利用条件を確認する
+## Check the license
 
-この版の本体とソース生成器には [MIT License](../LICENSE) を適用します。著作権表示は `Copyright (c) 2026 Immutive` です。ソフトウェアの複製物または重要な部分を配布するときは、著作権表示と許諾文を含めてください。パッケージのルートに全文を収録しています。
+The runtime and generator in this version use the [MIT License](../LICENSE) with the notice `Copyright (c) 2026 Immutive`. Include the copyright and permission notices when distributing copies or substantial portions of the software. The package includes the complete text at its root.
 
-[パッケージの設定](../src/StructuralView/StructuralView.csproj)でライセンス式に `MIT` を指定し、[共通のビルド設定](../Directory.Build.props)で著作権表示を指定します。検査では配布物の登録情報と両者を照合し、同梱した `LICENSE` がリポジトリの原文とバイト単位で一致することを確認します。公開済みの v0.2.0 のパッケージにはライセンス指定がありません。[採用の記録](https://github.com/Immutive/StructuralView/issues/70)
+The [package project](../src/StructuralView/StructuralView.csproj) sets the license expression to `MIT`. The [shared build settings](../Directory.Build.props) specify the copyright notice. Verification checks both values in the package metadata and compares the bundled `LICENSE` byte for byte with the original in the repository. The published v0.2.0 package has no license declaration. See the [license decision](https://github.com/Immutive/StructuralView/issues/70).
 
-## 配布前の確認
+## Before distribution
 
-README と XML、サンプルの識別子に個人情報が含まれていないことを確認します。
+Check the README, XML and sample identifiers for personal information.
 
-配布候補が固まったら、[競合比較の記録](../benchmarks/README.md#他の実装との比較)と候補の間に測定対象の変更があるか確認します。新しい測定が必要なときは[手動の実行手順](../benchmarks/Competitors/README.md)に従い、リリースの作業記録から結果をたどれるようにします。配布用ワークフローは競合比較を実行しません。
+Once the candidate is ready, compare it with the [latest benchmark record](../benchmarks/README.md#comparisons-with-other-implementations) to see whether the measured behavior has changed. When you need new measurements, follow the [manual procedure](../benchmarks/Competitors/README.md) and link the results from the release record. The distribution workflow skips competitor benchmarks.
 
-## タグから配布候補を作る
+## Build a candidate from a tag
 
-[配布用ワークフロー](../.github/workflows/release-package.yml) は、検証済みのコミットを指す既存のタグと、同じタグの添付物がない下書きを対象にします。実行には配布に関する判断が必要です。タグ名は `v0.2.0` のように `v` と ドットで区切った 3 個の整数を使います。開発版の `-alpha.1` などの接尾辞は受け付けません。
+The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.2.0`. The workflow rejects development suffixes such as `-alpha.1`.
 
-1. [作成スクリプト](../eng/pack.py) が変更のない作業ツリー、タグのコミット、パッケージの版と登録情報を照合し、ファイルを一度だけ作ります。
-2. 同じファイルを別のアプリから .NET 10、.NET 11、Linux x64 Native AOT で使い、実行結果を比較します。検証前後の SHA-256 が一致することを確かめます。
-3. リモートのタグと下書きを再確認し、そのファイルを下書きに添付します。既存の添付物を上書きしません。SHA-256 は実行結果の概要で参照できます。
-4. 公開の判断は別に行います。公開後はダウンロードしたファイルの SHA-256 と記録を照合します。
+1. The [packaging script](../eng/pack.py) checks the clean working tree, tagged commit, package version and metadata. It builds the package once.
+2. Separate applications consume that exact file on .NET 10, .NET 11 and Linux x64 Native AOT. The script checks their results and verifies that the package SHA-256 stays the same throughout testing.
+3. The workflow rechecks the remote tag and draft, then attaches the verified file. It never overwrites an asset. Find the SHA-256 in the workflow summary.
+4. Publication is a separate decision. After publication, download the file and compare its SHA-256 with the recorded digest.

@@ -4,6 +4,10 @@ import subprocess
 from urllib.parse import unquote
 
 
+# 以前案内した英語版の入口。新しいガイド一覧には含めない。
+BOOKMARKS = {"README.en.md", "docs/README.en.md"}
+
+
 def anchors(text):
     # このリポジトリで使う ATX 見出しと重複する見出しを扱う。
     names = set()
@@ -37,11 +41,11 @@ def check_navigation(root, documents):
                     (target in sections and anchor and unquote(anchor) not in sections[target])):
                 errors.append(f"{page.relative_to(root)} → {url}")
     # 翻訳リンクを経由すれば読める、という状態も検出する。
-    for homepage in ("README.md", "README.en.md"):
-        if homepage == "README.en.md" and root / homepage not in pages:
+    for homepage in ("README.md", "README.ja.md"):
+        if homepage == "README.ja.md" and root / homepage not in pages:
             continue
         def same_language(page):
-            return page.name.endswith(".en.md") == homepage.endswith(".en.md")
+            return page.name.endswith(".ja.md") == homepage.endswith(".ja.md")
 
         pending = [root / homepage]
         seen = set()
@@ -51,28 +55,44 @@ def check_navigation(root, documents):
                 seen.add(page)
                 pending.extend(target for target in links[page] if same_language(target))
         for page in sorted(pages.keys() - seen):
+            if page.relative_to(root).as_posix() in BOOKMARKS:
+                continue
             if same_language(page) and page.is_relative_to(root / "docs"):
                 errors.append(f"{homepage} から到達できません。{page.relative_to(root)}")
     if errors:
         raise RuntimeError("\n".join(errors))
 
 
-def check_pair(page):
-    other = page.with_suffix(".en.md")
+def check_pair(page, suffix=".ja"):
+    # 過去のパッケージを検証するときは日本語が標準で英語が .en.md。
+    other = page.with_suffix(suffix + ".md")
+    japanese = other if suffix == ".ja" else page
 
     def content(source, counterpart):
         if not source.is_file():
             raise RuntimeError(f"対訳がありません。{source}")
         text = source.read_text(encoding="utf-8")
         prose = re.sub(r"^```.*?^```[ \t]*$", "", text, flags=re.M | re.S)
-        if f"]({counterpart.name})" not in prose:
-            raise RuntimeError(f"対訳へのリンクがありません。{source} → {counterpart.name}")
+        label = "English" if source == japanese else "日本語"
+        switch = f"[{label}]({counterpart.name})"
+        if switch not in prose:
+            raise RuntimeError(f"対訳へのリンクがありません。{source} → {switch}")
         # text は出力例に加え、言語別の説明図にも使う。実行検査の期待値は同一に保つ。
         output = page.name in {"sequences.md", "rendering.md", "selection-parts.md",
                                "display-defaults.md", "SKILL.md"}
-        targets = {path.replace(".en.md", ".md").replace(".en.svg", ".svg")
-                   for path in re.findall(r"\]\(([^)#\s]+)", prose)
-                   if ":" not in path and path != counterpart.name}
+        paths = {path for path in re.findall(r"\]\(([^)#\s]+)", prose)
+                 if ":" not in path and path != counterpart.name}
+        targets = set()
+        for path in paths:
+            base = path.replace(suffix + ".md", ".md").replace(suffix + ".svg", ".svg")
+            targets.add(base)
+            if base.endswith((".md", ".svg")):
+                name, ext = base.rsplit(".", 1)
+                alternate = f"{name}{suffix}.{ext}"
+                # 両言語の一覧を案内する場合も、読んでいる言語のリンクを必須にする。
+                expected = base if source == page else alternate
+                if expected not in paths and (source.parent / expected).is_file():
+                    raise RuntimeError(f"同じ言語へのリンクがありません。{source} → {expected}")
         blocks = [(language, code) for language, code in
                   re.findall(r"^```([^\n]*)\n(.*?)^```[ \t]*$", text, re.M | re.S)
                   if language != "text" or output]
@@ -93,8 +113,8 @@ def check_pair(page):
             for line in source.read_text(encoding="utf-8").splitlines():
                 if line.startswith("| ") and "`" in line:
                     phase, ids, names = map(str.strip, line.strip("|").split("|"))
-                    if source == page:
-                        phase = phases[phase]
+                    if source == japanese:
+                        phase = phases.get(phase, "")
                     yield phase, ids.replace("・", ", "), names.replace("、", ", ")
 
         if list(rows(page)) != list(rows(other)):
@@ -106,9 +126,12 @@ def check_translations(root, documents):
               "eng/first-use/task.md", "skills/structuralview/SKILL.md", "benchmarks/README.md",
               "benchmarks/price-sharing.md", "benchmarks/Competitors/README.md")}
     for page in documents:
-        if page.is_relative_to(root / "docs"):
-            guides.add(page.with_name(page.name.removesuffix(".en.md") + ".md")
-                       if page.name.endswith(".en.md") else page)
+        if page.relative_to(root).as_posix() in BOOKMARKS:
+            text = page.read_text(encoding="utf-8")
+            if "[English](README.md)" not in text or "[日本語](README.ja.md)" not in text:
+                raise RuntimeError(f"移動先の案内がありません。{page}")
+        elif page.is_relative_to(root / "docs"):
+            guides.add(page.with_name(page.name.replace(".ja.md", ".md")))
     for page in sorted(guides):
         check_pair(page)
     print(f"日英 {len(guides)} 組の対訳リンクと実行例を確認しました。", flush=True)

@@ -1,8 +1,8 @@
-# 明細の商品のコードで絞る
+# Filter order lines by product code
 
-[English](filters.en.md) ・ [ガイド一覧](README.md)
+[日本語](filters.ja.md) · [All guides](README.md)
 
-今回の明細と前回の明細が同じ型でも、どちらの明細に対する条件かを生成した型で区別できます。[パッケージを追加したコンソールアプリ](package-usage.md)の `Program.cs` を次のコードで置き換えると、今回の商品 A の単価 5 と、前回のうち単価が 10 を超える明細の単価 50 を順に出力します。
+The current and previous lines have the same element type. The generated API keeps track of the list each condition belongs to. Replace `Program.cs` in [a console app that references the package](package-usage.md) with this example. It prints `5` for product A in the current lines, then `50` for the previous line with a price above 10.
 
 ```csharp
 using Immutive.StructuralView;
@@ -12,8 +12,8 @@ var fields = Order.StructureFields;
 var lines = fields.Lines;
 var item = lines.Where(lines.Product.Code, code => code == "A").Price;
 
-// ここだけ共通の定義を使い、値は Previous から読みます。
 // Share the field definition here. Read the values from Previous.
+// ここだけ共通の定義を使い、値は Previous から読みます。
 StructureField<Line, int> price = lines.Price;
 var previous = fields.Previous.Source.Where(price, value => value > 10).Get(price);
 var selected = Order.StructureSchema.Select(item, previous);
@@ -26,15 +26,15 @@ public sealed record Line(int Price, Product Product);
 public sealed record Product([property: StructureSchemaMemberId("sku")] string Code);
 ```
 
-- `lines.Product.Code` でグループ内の項目まで指定できます。メンバー ID が `sku` でも C# のプロパティ名を使います。`WhereDisplayValue` にも同じ指定を渡せます。
-- `lines.Where(fields.Previous.Price, value => value < 6)` はコンパイルできません。同じ条件で二つの一覧を絞るときも、原則としてそれぞれの一覧の項目を渡します。
-- 上の変数 `price` のように、あえて共通の項目定義として扱う場合は、`Source` で `StructureRepeat<Order, Line>` を取り出します。取得する値は `Source` を指定した一覧の値です。別の定義から来た項目は実行時に拒否します。
-- さらに一覧の内側を調べるときは、外側の要素の範囲を先に指定して、内側の一覧にその一覧の条件を適用します。条件の型が区別するのは一覧までの定義上の経路です。実際に選んだキーや添字は含みません。
+- Use `lines.Product.Code` to reach a field inside a group. The C# property keeps its name even when the member ID is `sku`. You can pass the same field to `WhereDisplayValue`.
+- `lines.Where(fields.Previous.Price, value => value < 6)` fails to compile. When you apply the same condition to two lists, use each list's own field.
+- To share a field definition intentionally, as with `price` above, access the `StructureRepeat<Order, Line>` through `Source`. The list whose `Source` you use supplies the values. A field from an incompatible definition is rejected at runtime.
+- For a nested list, select the outer elements first. Then use the inner list's own fields to filter it. The condition type identifies the path to the list in the schema. It does not include the actual key or index you selected.
 
-## 読み取りと比較の違い
+## Reading and comparing filtered values
 
-`Read` はその入力で条件を満たす明細を返します。`Compare` は、対応する明細が片側だけで条件を満たす場合も、両側を比較します。単価が 50 から 5 に下がると、`value > 10` から外れても変更を追えます。今回と前回の一覧を一つの注文に収めたこの例では、`Read` で各一覧を別々に絞っています。[二つの注文を比較する例](selection.md#先に読んだ注文と比較する)
+`Read` returns the lines that match in one input. `Compare` compares matched lines when either side satisfies the condition. If a price falls from 50 to 5, you can still track that change with `value > 10`. The program above uses `Read` to filter two lists in a single order independently. See [how to compare two orders](selection.md#compare-an-order-you-already-read).
 
-`Where` と `WhereDisplayValue` の条件には関数を使うため、`selected.SaveSelection()` は `NotSupportedException` を投げます。再起動後にも同じ条件を使う場合は、しきい値などをアプリ側で保存し、条件を組み立て直します。[選択の再構築](restart.md)
+Both `Where` and `WhereDisplayValue` depend on functions. Calling `selected.SaveSelection()` throws `NotSupportedException`. To reuse a condition after a restart, save its parameters, such as the threshold, in your app and rebuild the condition. See [rebuilding a selection](restart.md).
 
-[別アセンブリからの正しい使い方と誤用を両方検査する例](../tests/StructuralView.GeneratorTests/ConditionContracts.cs)では、再帰する明細の子や別のグループにある一覧の指定も確認しています。
+The [cross-assembly compilation tests](../tests/StructuralView.GeneratorTests/ConditionContracts.cs) include valid and invalid conditions, recursive child lines and lists under different groups.

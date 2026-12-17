@@ -1,100 +1,104 @@
-# 検証手順
+# Verify StructuralView
 
-[English](verification.en.md) ・ [ガイド一覧](README.md)
+[日本語](verification.ja.md) · [All guides](README.md)
 
-パッケージを使って動作を試すだけなら、[新しいアプリを作る手順](package-usage.md)から始められます。以下はソースから検証する場合の手順です。リポジトリを Git で取得し、[通常の検証](#通常の検証)を実行してください。
+To try the package in an app, start with the [new app guide](package-usage.md). The steps here cover verification from source. Check out the repository with Git and run [standard verification](#standard-verification).
 
-## 利用場面の照合
+## Match tests to use cases
 
-`python3 eng/verify.py` は[利用場面](use-cases.md)と、テストで実際に通過した番号・ソースファイルをプロジェクトと対象フレームワークごとに照合します。番号の抜け・重複、存在しない例、テストの呼び出し忘れがあると失敗します。別アセンブリの例はパッケージの作成後に検査します。
+For each project and target framework, `python3 eng/verify.py` compares the [use case list](use-cases.md) with the numbers and source files reported by the tests. A gap or duplicate in the list, missing example or skipped use case fails the check. The cross-assembly example runs after packaging.
 
-新しい利用場面は末尾に番号を追加し、入力・操作・期待値を検証した場所で `UseCase.Verified(番号)` を呼びます。対応表のリンクはそのファイルに向けます。[verify_cases.py](../eng/verify_cases.py) の `MIN_CASES` を新しい件数まで引き上げます。[公開型と利用場面](public-types.md)にも番号を追加します。今回のパッケージから取得したすべての公開型について、型の登録が一度ずつあり、各番号に実行例があることを確認します。分岐の網羅性や期待値の妥当性、新たな要望の未登録は自動で判定できないため、[変更時の確認事項](../AGENTS.md)に沿ってレビューします。
+To add a use case, append the next number. Call `UseCase.Verified(number)` at the point where the test has checked the input, operation and expected result. Link to that file from the list. Raise `MIN_CASES` in [verify_cases.py](../eng/verify_cases.py) to the new count and add the number to [public types and use cases](public-types.md). The checker verifies that every public type from the current package appears exactly once in the mapping and each number has a runnable example. Use the [review checklist](../AGENTS.md) to assess branch coverage, the validity of expectations and any requirements missing from the list.
 
-## 実行する環境と件数
+## Environments and test counts
 
-検証ログには実行後に件数と対象を出します。通常の検証は Windows と Linux で実行します。
+The log reports counts and targets after execution. Standard checks run on Windows and Linux.
 
-| 検査 | .NET 10 | .NET 11 |
+| Check | .NET 10 | .NET 11 |
 |---|---|---|
-| 通常のテスト用コンソール | 14 本 | 14 本 |
-| ガイドのプログラム全文を別アプリで検査 | 10 本 | 10 本 |
-| パッケージの公開型を照合するアプリ | 1 本 | 1 本 |
-| 別アセンブリの翻訳を使うアプリ | 1 本 | 1 本 |
-| パッケージを使う注文・ツリー・合成例 | 3 本 | 3 本 |
-| 空の作業場所への導入 | SDK 10 で 2 手順 | SDK 11 で 2 手順 |
+| Console test projects | 14 | 14 |
+| Complete guide programs in separate apps | 10 | 10 |
+| Public type inventory from the package | 1 app | 1 app |
+| Translations in a separate assembly | 1 app | 1 app |
+| Order, tree and composition examples using the package | 3 | 3 |
+| First use in an empty directory | 2 procedures with SDK 10 | 2 procedures with SDK 11 |
 
-通常のビルドには SDK 11 を使います。同じ `net10.0` のライブラリを二つのランタイムから使えることを検証します。[対象一覧](../eng/verify_matrix.py)をテストのプロジェクト宣言と照合し、実行する DLL の `runtimeconfig.json` も検査します。指定した版のパッチ更新だけを許可し、別のメジャー版への切り替えを防ぎます。パッケージ利用側の追加検査では SDK 10 で生成器を実行できることを調べます。
+The standard build uses SDK 11. Both runtimes consume the same `net10.0` library. The [target matrix](../eng/verify_matrix.py) is checked against the test project declarations and the `runtimeconfig.json` for each DLL. Only patch roll-forward is allowed to keep the test on the requested runtime version. A separate package consumer check runs the generator with SDK 10.
 
-[文書の検査](../eng/verify_docs.py)では、Markdown の相対リンクと見出しへのリンクを確認し、日本語版と英語版の README から、言語を切り替えずに `docs` の各ページにたどり着けるか調べます。リンクの検査は外部 URL とコードブロック内の記述を除きます。対訳の有無、相互リンク、参照するガイドとサンプル、実行するコマンドとコードの一致も確認します。訳文が同じ意味を伝えているかは別途レビューしてください。
+English guides use `.md` and Japanese guides use `.ja.md`. Keep each pair side by side and link the two versions at the top. Use relative links within the repository so readers stay on the same branch or tag. Apply the same convention to figures (`.svg` and `.ja.svg`). The [packaged README](distribution.md#follow-links-from-the-package) uses absolute URLs.
 
-さらに、[型別の規則と独自状態](type-rules.md)、[一括計算](bulk-pricing.md)、[固定 ID](stable-ids.md)、[選択の保存部品](selection-parts.md)、[生成コード](generated-shapes.md)、[商品コードの条件](filters.md)、[表示と翻訳](display-defaults.md)、[表の出力](rendering.md)、[配列から金額を選ぶ例](sequences.md) の `Program.cs` をガイドから取り出し、作成したパッケージだけを参照する別々のプロジェクトで実行して出力を照合します。日本語版と英語版のコードと期待する出力の一致を確認し、共通のプログラムを各ランタイムで 1 回ずつ検証します。
+The [documentation checks](../eng/verify_docs.py) validate Markdown relative links and heading fragments. Each language's README must lead to every page under `docs` in that language without using a language switch. Link checks skip external URLs and code fences. The checks also verify that translations exist, link to each other, refer to the same guides and samples, and contain matching commands and examples. Reviewers still need to check that both languages convey the same meaning.
 
-[配送モデル](../eng/package-resources/ShippingModels/Shipping.cs)と翻訳を含む DLL を、[注文アプリ](../eng/package-resources/ResourceClient/Program.cs)から参照します。モデル側のアセンブリにだけ翻訳の既定値があります。日本語ファイルには個口数と通常配送の訳があります。配送方法の見出しと速達の訳は不足として検出し、表示するときは既定言語を使います。生成と Reflection の両方で、日本語から英語に切り替え、日本語に戻した結果を調べます。
+The verifier extracts each `Program.cs` from the guides to [type rules and custom states](type-rules.md), [bulk calculations](bulk-pricing.md), [stable IDs](stable-ids.md), [selection components](selection-parts.md), [generated code](generated-shapes.md), [product code filters](filters.md), [display and translation](display-defaults.md), [tables](rendering.md) and [selecting amounts from arrays](sequences.md). It compares the code and expected output in Japanese and English, then runs each shared program once per runtime in its own project referencing only the newly built package. It checks the output against the expected result.
 
-[順序と表示の形式検証、カバレッジ、変異テスト](quality.md)と[追加の品質検査](assurance.md)はそれぞれ検査する範囲と手順を記載しています。
+The [order client](../eng/package-resources/ResourceClient/Program.cs) references a DLL containing the [shipping model](../eng/package-resources/ShippingModels/Shipping.cs) and translations. Only the model assembly has default translations. The Japanese file supplies the parcel count and standard shipping labels. The check detects missing translations for the shipping method heading and express delivery, then verifies fallback to the default language. Both generated and reflection-based schemas switch from Japanese to English and back.
 
-## 通常の検証
+See [formal analysis, coverage and mutation testing for order and display](quality.md) and [additional quality checks](assurance.md) for their scope and procedures.
 
-設計を変更するときは、[概念設計](design.md) から対応する例とテストをたどります。採用した設計と理由を実装・テストと同じ PR で更新し、リンク先の例が説明どおりに動くことを確認してください。
+## Standard verification
 
-[global.json](../global.json) で指定した .NET 11 SDK と安定版の .NET 10 SDK、Python 3.9 以降を使います。リポジトリのルートで実行します。Windows で Python のコマンドが `python` の場合は、以下の `python3` を `python` に置き換えます。
+When changing a design decision, follow the examples and tests linked from the [design guide](design.md). Update the design and rationale in the same PR as the implementation and tests. Check that linked examples behave as described.
+
+Use the .NET 11 SDK specified in [global.json](../global.json), a stable .NET 10 SDK and Python 3.9 or later. Run the commands from the repository root. On Windows, substitute `python` for `python3` if that is how you invoke Python.
 
 ```sh
 python3 eng/verify.py
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 ```
 
-最初のコマンドは警告をエラーとしてビルドし、各テスト用コンソールを起動します。生成コード、Reflection、実行時定義の値・経路・比較・書式を照合します。パッケージを一時ディレクトリで作り、ソースを参照できない利用側から [注文の例](../examples/OrderReview/Program.cs) を実行します。Markdown と HTML の出力をファイル単位で照合します。[Reflection の例](tree.md) もパッケージから実行し、自作のツリー表示を生成版と照合します。
+The first command builds with warnings as errors and runs the console tests. It checks values, paths, comparisons and formatting across generated, reflection-based and handwritten schemas. It creates a package in a temporary directory, then runs the [order example](../examples/OrderReview/Program.cs) from a consumer with no reference to the source project. It compares the Markdown and HTML output file by file. It also runs the [reflection example](tree.md) from the package and checks the custom tree display against the generated version.
 
-[選択・比較・表示の組み合わせ](combination-tests.md) では、小さな注文を全列挙し、独立して計算した期待値を実際の結果と照合します。
+Open the HTML files in `artifacts/guides/` to see each verified program alongside its output. There is one file per runtime. On GitHub Actions, download the `usage` artifact from a successful [Verify run](https://github.com/Immutive/StructuralView/actions/workflows/verify.yml).
 
-[取得済みのツリーのテスト](../tests/ChangeReuse/ReuseBoundaries.cs) では一つの注文を別の二つの注文と並行して比較します。取得済みの値と条件判定の失敗を共有し、比較を終えた相手のキーを保持しないことを確認します。[注文の例](../examples/OrderReview/Program.cs) では単価が 100 から 50 に下がる明細を、[在庫の例](../examples/OrderReview/Stock.cs) では辞書と集合のキーの大文字と小文字を変え、再比較と検索の結果を検査します。
+[Selection, comparison and display tests](combination-tests.md) enumerate small orders and check results against independently computed expectations.
 
-[パッケージ更新時の確認](compatibility.md) では v0.2.0 の公開宣言、生成結果と診断に対する差分を検査します。基準版の nupkg も指定すると、実ファイルを使って保存した選択の相互復元と DLL 差し替えを検査できます。
+The [tree reuse tests](../tests/ChangeReuse/ReuseBoundaries.cs) compare one order with two others concurrently. They check that reads and predicate failures are shared and that keys from a finished comparison can be released. The [order example](../examples/OrderReview/Program.cs) checks a price drop from 100 to 50. The [inventory example](../examples/OrderReview/Stock.cs) changes key casing in dictionaries and sets. The examples check lookups and subsequent comparisons.
 
-[新規アプリの手順](package-usage.md) と [モデルとアプリを分ける手順](../skills/structuralview/SKILL.md) は、SDK 10 と 11 でそれぞれ新しいディレクトリと空のキャッシュから実行します。復元したファイル、表示例、同梱 README の参照先は [導入の検査](../eng/verify_usage.py) で照合します。
+The [package upgrade checks](compatibility.md) compare public declarations, generated results and diagnostics with the v0.2.0 baseline. Supplying the baseline nupkg also tests restore in both directions and the impact of replacing DLLs.
 
-さらに、インストール済みの安定版 .NET 10 SDK のうち最も新しいものを選び、言語バージョンを指定せずにモデルと利用側を別のアセンブリでビルドします。利用側で `Order.StructureSchema` と `Order.StructureFields` を使って明細 7 の単価を確認します。DLL のファイルバージョンはパッケージの数値部分に、アセンブリのバージョンはメジャー番号に連動することも検査します。[動的な項目の追加と属性なしの例](views.md) は .NET 10 と 11 の両方で検証します。
+Both [the new app guide](package-usage.md) and [the separate model and app guide](../skills/structuralview/SKILL.md) run with SDKs 10 and 11, each time in a new directory with an empty cache. The [installation checks](../eng/verify_usage.py) inspect restored files, displayed results and the targets of the packaged README links.
 
-二つ目のコマンドでは [性能とメモリ](../benchmarks/README.md) を調べます。時間計測は並行ビルドが終わってから実行してください。
+A separate check uses the newest installed stable .NET 10 SDK to build the model and client as separate assemblies with the default language version. The client uses `Order.StructureSchema` and `Order.StructureFields` to retrieve the unit price of line 7. The check also verifies that the DLL file version follows the numeric package version and the assembly version follows its major version. The [dynamic fields and attribute-free examples](views.md) run on both .NET 10 and 11.
 
-## 項目の追加と評価を計測する
+The second command checks [performance and memory](../benchmarks/README.md). Let concurrent builds finish before running timing measurements.
 
-[追加先ごとの計測](../tests/ExtensionScopes/Measurements.cs) を個別に実行できます。生成した型と手書き定義を使う通常のテストは、引数を付けずに実行します。
+## Measure field extensions and evaluation
+
+Run [measurements by extension scope](../tests/ExtensionScopes/Measurements.cs) separately. Omit `--measure` to run the standard tests for generated types and handwritten definitions.
 
 ```sh
 dotnet run --project tests/ExtensionScopes -c Release -f net10.0 -- --measure
 dotnet run --project tests/ExtensionScopes -c Release -f net11.0 -- --measure
 ```
 
-住所の全配置、共有した定義、配送先だけへの追加と、部品ツリーの孫 256 件のうち 1 件または全件を読む場合を区別します。`extend` は定義の追加、`cold` は追加から選択・初回取得まで、`read` は選択済みの定義の再利用、`changes` は変更の件数、`delta` は変更前後の金額の差の合計です。各操作について先に計算結果、値とキーの取得回数を検査し、ウォームアップ後 13 回の中央値を表示します。時間と割り当て量は同じ実行環境で比較してください。
+The measurements distinguish extending every occurrence of an address, a shared definition and only the shipping address. They also compare reading one or all 256 grandchildren in a parts tree. `extend` measures adding a definition, `cold` includes selection and the first read, `read` reuses a schema with a selection, `changes` counts changes and `delta` sums the amount differences. Each operation checks the result and the number of value and key reads before warm-up, then reports the median of 13 samples. Compare time and allocations in the same environment.
 
-## 他のライブラリとの比較
+## Compare other libraries
 
-明細 ID による照合と計算結果の比較は、[専用の手動測定](../benchmarks/Competitors/README.md)で確認します。通常 CI とは独立しています。[測定記録](../benchmarks/README.md#他の実装との比較)から測定したソースと結果の両方を確認できます。
+Use the [manual benchmarks](../benchmarks/Competitors/README.md) for matching by line ID and comparing calculated results. They run separately from standard CI. The [measurement records](../benchmarks/README.md#comparisons-with-other-implementations) link to both the measured code and results.
 
 ## Native AOT
 
-Linux x64 では C/C++ リンカーと zlib 開発用パッケージを用意し、次を実行します。
+On Linux x64, install a C/C++ linker and the zlib development package, then run the following command.
 
 ```sh
 python3 eng/verify.py --aot
 ```
 
-生成コードと実行時に明示した定義を使うアプリ、ローカルパッケージだけを参照する注文例と別の DLL の翻訳を使うアプリを .NET 10 と 11 の両方でそれぞれネイティブ実行します。[在庫の例](../examples/OrderReview/Stock.cs)では、生成と手書きの間で選択を保存・復元し、販売価格と出荷対象の表記の 2 件だけが変更になることを検証します。Reflection を利用する経路は動的コード生成とメンバー情報を必要とするため、通常の .NET の [OrderTree](../examples/OrderTree/Program.cs) で同じ結果を確認します。
+The checks compile and run native apps for .NET 10 and 11. They include an app with generated and explicitly defined schemas, an order example consuming the local package and a client with translations in a different DLL. The [inventory example](../examples/OrderReview/Stock.cs) saves and restores selections across generated and handwritten definitions and expects just two changes, in the selling price and the shipping code's spelling. Reflection-based paths require dynamic code generation and member metadata. The [OrderTree example](../examples/OrderTree/Program.cs) checks equivalent results under the regular .NET runtime.
 
-### 別のプロジェクトが持つ翻訳を組み込む
+### Include translations from another project
 
-.NET SDK 11.0.101 で `ProjectReference` の参照先に翻訳を置いたところ、公開先に `ja/ShippingModels.resources.dll` があっても Native AOT のアプリでは既定言語で表示されました。ネイティブコンパイラの入力に日本語のリソースが含まれていませんでした。
+With .NET SDK 11.0.101, a Native AOT app fell back to the default language despite `ja/ShippingModels.resources.dll` being present in the published output. The Japanese resources in a `ProjectReference` dependency were missing from the native compiler's inputs.
 
-[利用側のプロジェクト](../eng/package-resources/ResourceClient/ResourceClient.csproj)の `IncludeShippingTranslations` は、.NET 11 の Native AOT 発行時だけ、その DLL の `AssetType` を `resources` に指定します。別のアプリで同じ現象が起きたときは、参照先のアセンブリ名に合わせてください。ライブラリからアプリのビルド設定を変更することはありません。[実行検査](../eng/package-resources/ResourceClient/Program.cs)では、日本語で不足するキー、親言語の利用、既定言語での補完、英語との切り替えを確認します。
+The [consumer project](../eng/package-resources/ResourceClient/ResourceClient.csproj) uses the `IncludeShippingTranslations` target to set `AssetType` to `resources` for that DLL only when publishing .NET 11 Native AOT. If you encounter this symptom, adapt the target to the referenced assembly's name. The library leaves application build settings unchanged. The [client checks](../eng/package-resources/ResourceClient/Program.cs) cover missing Japanese keys, parent cultures, fallback to the default language and switching to and from English.
 
-## GitHub Release に添付するパッケージ
+## Attach a package to a GitHub release
 
-[配布物とソースの照合](distribution.md) で同梱ファイルとデバッグ情報を確認します。配布が承認されたら、対象コミットの `main` への push で検証が成功したことを確認し、そのコミットのタグと空の Release 下書きを準備します。
+Follow the [package inspection procedure](distribution.md) for bundled files and debug data. Once distribution is approved, confirm that the push of the target commit to `main` passed verification. Prepare a tag for that commit and an empty draft release.
 
-1. [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) を main から手動実行します。タグ名は `v0.1.0` の形式で入力します。
-2. ワークフローはタグのソースから一度だけパッケージを作ります。そのファイルで .NET 10 と 11 の利用例と Linux x64 の Native AOT を検証します。下書きに添付後、再取得した内容が元のファイルと同一か確認します。
-3. 成功した実行の概要にある SHA-256 を Release ノートに記載し、タグ・対象コミット・添付内容を確認してから、承認済みの版を公開します。
+1. Manually run [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) from `main`. Enter the tag in the form `v0.1.0`.
+2. The workflow builds the package once from the tagged source. It tests that file with the .NET 10 and 11 examples and Linux x64 Native AOT. After attaching it to the draft, the workflow downloads it again and compares the bytes with the original.
+3. Copy the SHA-256 from the successful workflow summary into the release notes. Confirm the tag, target commit and attachment before publishing the approved version.
 
-> ワークフローはタグ作成、添付ファイルの置換、Release の公開を行いません。添付後の照合で失敗した場合は下書きを維持して原因を調べてください。
+> The workflow leaves tag creation, asset replacement and release publication to the maintainer. If verification after upload fails, keep the release in draft and investigate the discrepancy.

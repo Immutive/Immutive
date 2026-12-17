@@ -1,12 +1,12 @@
-# 既存の型に合わせて読み方と比較方法を決める
+# Choose how to read and compare existing types
 
-[English](type-rules.en.md) ・ [ガイド一覧](README.md)
+[日本語](type-rules.ja.md) · [All guides](README.md)
 
-仕入額は端数まで監査し、販売額はセント単位で比較する例です。どちらも `Money` 型のまま取得します。外部のモデルに手を入れずに規則を指定するときは、Reflection を使う `StructureSchema.From<T>(id, configure)` を選べます。
+An audit checks purchase prices at full precision and compares sales prices to the nearest cent. Both prices remain `Money` values. Use the reflection-based `StructureSchema.From<T>(id, configure)` to supply rules without editing an external model.
 
-## 宣言型の既定とメンバーごとの例外
+## Defaults by declared type and overrides by member
 
-[パッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。取得する項目も C# のメンバーで指定します。下の「独自の状態型」のコードは別のプログラムです。
+This is a complete `Program.cs` for [a console app that references the package](package-usage.md). Select fields through C# members. The example for custom price states below is a separate program.
 
 ```csharp
 using System;
@@ -17,8 +17,8 @@ using Immutive.StructuralView;
 static decimal Cent(Money price) =>
     Math.Round(price.Amount, 2, MidpointRounding.AwayFromZero);
 
-// 等価な価格が同じハッシュ値になるよう、両方でセント単位に丸めます。
 // Round for both equality and hashing so equal prices have equal hashes.
+// 等価な価格が同じハッシュ値になるよう、両方でセント単位に丸めます。
 var cents = EqualityComparer<Money>.Create(
     (a, b) => Cent(a) == Cent(b), price => Cent(price).GetHashCode());
 
@@ -50,38 +50,38 @@ sealed record Quote(
     string Comment);
 ```
 
-出力は `purchase`、`2`、`1` の順です。100.001 と 100.002 はセント単位ではどちらも 100.00 です。仕入額だけは丸めずに比較します。販売額も丸めずに比較する `strict` では 2 件、元の `audit` では 1 件の変更になります。丸め方はアプリが `Cent` で指定しています。
+The program prints `purchase`, `2` and `1` on successive lines. Both 100.001 and 100.002 round to 100.00. Only the purchase price is compared at full precision. The derived schema `strict` also compares the sale price at full precision and reports two changes. The original `audit` still reports one. The app sets the rounding rule in `Cent`.
 
-`For<Money>()` は宣言型が一致する位置に適用されます。`Member(x => x.Purchase)` は直接のプロパティまたはフィールドを選びます。`GetField(x => x.Purchase)` はモデルに宣言した ID を使うため、表示名や C# の名前を保存済みの ID と取り違えません。途中に別のメンバーや型変換を含む式は拒否します。
+`For<Money>()` applies wherever the declared type matches. `Member(x => x.Purchase)` selects a direct property or field. `GetField(x => x.Purchase)` uses the ID declared on the model, so the saved ID can differ from both the C# name and the display label. Expressions with intermediate members or conversions are rejected.
 
-構造を展開するかどうかは、次の順に最初に見つかった指定で決まります。
+To decide whether to expand a value, the first applicable rule wins in this order.
 
-1. `Member` またはその `Elements` の `AsScalar()`・`AsStructure()`
-2. メンバーの `[StructureSchemaScalar]`・`[StructureSchemaStructure]`
-3. `For<T>()` の `AsScalar()`・`AsStructure()`
-4. 型の `[StructureSchemaScalar]`・`[StructureSchemaStructure]`
-5. 型から決まる既定の構造
+1. `AsScalar()` or `AsStructure()` on `Member` or its `Elements`
+2. `[StructureSchemaScalar]` or `[StructureSchemaStructure]` on the member
+3. `AsScalar()` or `AsStructure()` on `For<T>()`
+4. `[StructureSchemaScalar]` or `[StructureSchemaStructure]` on the type
+5. The default shape for that type
 
-一覧自身への指定と、各要素への指定は別々です。型の属性は要素型にも適用されます。単一値は子を持ちません。構造を展開した位置には、型の単一値用比較器は適用されません。同じ位置に矛盾する指定をした場合や、`int` などの単一値を展開する指定は、入力を読む前に拒否します。
+Configure the list itself and its elements separately. Type attributes also apply to element types. A scalar has no children. When a value expands into a structure, the type's scalar comparer does not apply at that location. Conflicting settings at the same location and attempts to expand a built-in scalar such as `int` are rejected before the input is read.
 
-- `Include()` で `[StructureSchemaIgnore]` を解除できます。`Ignore()` で除いた値は選択できません。照合キーに指定したメンバーなら、値から除いても照合には使います。
-- ソース生成では属性で構造を指定します。生成するルートにはオブジェクトを使います。手書きの定義では `Scalar`、`Group`、`Repeat` で構造を指定します。
-- 生成・手書き・Reflection のどの定義でも、個々の型付き項目に `WithComparer` と `WithFormat` を適用できます。定義を派生させた後で `Select` します。元の定義と、その定義から取ったハンドルの `Info` は変わりません。
+- `Include()` overrides `[StructureSchemaIgnore]`. A field excluded by `Ignore()` cannot be selected. An excluded key still participates in matching.
+- For source generation, specify shapes through attributes and use an object as the root. In handwritten schemas, choose `Scalar`, `Group` or `Repeat`.
+- For generated, handwritten and reflection-based schemas, apply `WithComparer` and `WithFormat` to individual typed fields. Derive the schema before calling `Select`. The original schema and the `Info` exposed by its field handles remain unchanged.
 
-## 一覧によって照合や要素の読み方を変える
+## Match and read elements differently in two lists
 
-[一覧の実行例](../tests/TypedPricing/TypeRules.cs)では、同じ `Rate` 型の二つの一覧を一つの定義で扱います。`For<Rate>().KeyMember(x => x.Code)` が型の既定です。
+The [runnable example](../tests/TypedPricing/TypeRules.cs) uses a single schema with two lists of `Rate`. The default for this type is `For<Rate>().KeyMember(x => x.Code)`.
 
-| 一覧 | メンバー側の規則 | 比較結果 |
+| List | Member rule | Result |
 |---|---|---|
-| 現在の価格 | `Member(x => x.Current).Elements<Rate>().AsStructure().KeyBy(x => x.Code + 100)` | 商品 7 をキー 107 で選択。並べ替えと金額の変更を別々に検出 |
-| 過去の価格 | `Member(x => x.Previous).Elements<Rate>().AsScalar().Positional().Equality(...)` | 位置を合わせ、商品コードだけで値を比較。金額の違いは対象外 |
+| Current prices | `Member(x => x.Current).Elements<Rate>().AsStructure().KeyBy(x => x.Code + 100)` | Select product 7 by key 107. Detect reordering and the change in amount separately. |
+| Previous prices | `Member(x => x.Previous).Elements<Rate>().AsScalar().Positional().Equality(...)` | Match by position, then compare only the product codes. Changes to the amount are ignored. |
 
-`Elements<TElement>()` は要素型が一致する一覧に使います。辞書や集合は固有の照合方法を持つため指定できません。`KeyMember` は直接のメンバー、`KeyBy` は計算した値を使います。[キーは一意で安定した非 null の値](keys.md)にしてください。入力、要素、比較器、取得関数の結果は評価中もその後も不変とし、改訂時は新しい入力を渡します。
+Use `Elements<TElement>()` on a list with the matching element type. Dictionaries and sets have their own matching rules and do not accept this setting. `KeyMember` selects a direct member. `KeyBy` computes a key. Choose [unique, stable, non-null keys](keys.md). Keep the input, its elements, comparers and getter results immutable throughout evaluation and while using the results. Pass a new input for each revision.
 
-## 独自の状態型のまま比較・表示する
+## Preserve a custom price state through comparison and display
 
-別の `Program.cs` で、独自の価格型に数値、代替文字、未着、エラーがある場合を扱います。`WithVariant` で、どの場合に通常の値が得られるかを指定します。比較器と表示書式はそれぞれ別の操作で設定します。
+This second `Program.cs` uses a price that holds an amount, substitute text, a pending status or an error. `WithVariant` defines when the price has an ordinary value. Set comparison and display formatting separately.
 
 ```csharp
 using System;
@@ -118,16 +118,16 @@ sealed record Rate(Status Status, decimal Amount = 0m, string? Code = null);
 sealed record Quote(Rate Price);
 ```
 
-数値の 100 と代替文字の「100.00」は、表示すると同じ `100.00` です。通常値から代替文字に変わったので、比較結果は `Modified` になります。
+The amount 100 and substitute text "100.00" both display as `100.00`. The change from an amount to text is still `Modified`.
 
-- `WithVariant` だけでは等価性も書式も変わりません。`Read`、選択、比較の値は元の `Rate` です。格納値が null のときは抽出関数を呼びません。基本型が null を許す場合は `(true, null)` で通常値の null を区別できます。
-- `WithVariantComparer` は通常値どうしに基本型の比較器、それ以外の状態どうしに元の型の比較器を使います。通常値と他の状態は必ず区別します。`WithVariantFormat` は同じ区分に従って書式を使い分けます。標準の [StructureReportValue](price-recovery.md) には抽出規則があるため `WithVariant` を省略します。
-- 選択の保存形式には関数を含めません。再開時は同じ規則を組み立ててから選択を復元します。`Equality` の `policyId` は比較器を識別します。[定義の変更を監査](restart.md)する場合は、対象項目の `WithContract` または `WithComparer`、`WithVariantComparer` に比較 ID を指定します。
-- `WithContract` はその項目の契約全体を置き換えます。先に `WithComparer` で指定した比較 ID を残したい場合は、新しい契約にも同じ ID を含めます。[更新時の検査](restart.md#更新時に規則と項目-id-を点検する)では、ID と実際の比較結果を両方確かめます。
+- `WithVariant` alone leaves equality and formatting unchanged. `Read`, selection and comparison retain the original `Rate`. A null stored value skips extraction. If the basic type permits nulls, return `(true, null)` to represent an ordinary null value.
+- `WithVariantComparer` uses the basic type's comparer for two ordinary values and the original type's comparer for two other states. An ordinary value always differs from any other state. `WithVariantFormat` picks the appropriate formatter using the same distinction. The built-in [StructureReportValue](price-recovery.md) already has an extraction rule, so omit `WithVariant` for it.
+- Saved selections omit functions. Rebuild the same rules before restoring a selection. The `policyId` argument to `Equality` identifies the comparer. To [audit changes to a definition](restart.md), supply a comparison ID on the field through `WithContract`, `WithComparer` or `WithVariantComparer`.
+- `WithContract` replaces the entire contract for that field. To retain a comparison ID previously set by `WithComparer`, include it in the new contract. The [upgrade checks](restart.md#audit-rules-and-field-ids-during-upgrades) cover the IDs and the actual comparison results.
 
-## 実行して確認する
+## Run the checks
 
-[型とメンバーの規則](../tests/TypedPricing/TypeRules.cs)と[独自の状態型](../tests/TypedPricing/StatefulPrices.cs)をまとめて検証できます。
+Run the [type and member rule tests](../tests/TypedPricing/TypeRules.cs) and [custom state tests](../tests/TypedPricing/StatefulPrices.cs) together.
 
 ```sh
 dotnet run --project tests/TypedPricing -c Release -f net10.0

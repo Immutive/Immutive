@@ -1,191 +1,189 @@
-# StructuralView の概念設計
+# How StructuralView models and compares data
 
-[English](design.en.md) ・ [ガイド一覧](README.md)
+[日本語](design.ja.md) · [All guides](README.md)
 
-**論理スキーマはツリーです。行・列・テーブルは表を出力するときに決めます。** 同じ注文から階層表示と明細表を作っても、明細の識別方法や、どの値が変わったかは共通です。
+**The logical schema is a tree.** You choose rows, columns and tables when rendering tabular output. A hierarchical display and a line-item table for the same order use the same identities for the lines and report the same underlying changes.
 
-**入力は、不変かつ非循環のスナップショットです。** 訂正するときは新しい値を作ります。変更のない枝を共有できます。
+**Each input is an immutable, acyclic snapshot.** To make a correction, create a new snapshot. You can share unchanged branches between snapshots.
 
-この文書には、この版で採用している設計とその理由を記します。[注文の実行例](../examples/OrderReview/Program.cs)は、[注文モデルと変更前後のデータ](../tests/OrderExample/Order.cs)を使います。変更時の確認方法は[検証手順](verification.md)からたどれます。
+This guide explains the design and the reasons for it. The [order example](../examples/OrderReview/Program.cs) uses the [order model and its two revisions](../tests/OrderExample/Order.cs). See the [verification guide](verification.md) for the checks to run after making changes.
 
-## 入力の不変性
+## Immutable inputs
 
-[配送先と明細 7 の単価を変更する実行例](../tests/ChangeReuse/ImmutableInputs.cs) では、注文を `record`、明細を `ImmutableArray<Line>` にしています。`with` と `SetItem` で改訂版を作り、請求先と明細 8 は元の注文と共有します。最初は配送先と請求先が同じ住所を参照しています。それぞれに別の論理位置があり、変更は配送先と単価の 2 件です。
+The [example that changes a shipping address and the price on line 7](../tests/ChangeReuse/ImmutableInputs.cs) uses a `record` for the order and an `ImmutableArray<Line>` for its lines. It creates a revision with `with` and `SetItem`, sharing the billing address and line 8 with the original. Initially the shipping and billing addresses refer to the same object. They have distinct logical positions. The comparison reports two changes, to the shipping address and the unit price.
 
-- ルートから到達する子、コレクションの内容と順序、キー、単一値として保持するオブジェクトも不変とします。読み取った生の値から入力を書き換えないでください。配列やリストも使えますが、参照を共有する側も含めて変更しないでください。`record` のコピーや読み取り専用のインターフェイスだけでは子まで不変になりません。
-- 取得、変換、条件判定、比較は、同じ入力と規則から安定した結果を返し、副作用を持たないようにします。規則が参照する外部の値も固定します。キーの等価性とハッシュ値は整合させます。並行して使う場合はこれらの処理も並行実行できるようにします。
-- ライブラリは入力を丸ごと複製したり変更を監視したりしません。未取得の値は必要なときに読み、同一参照の比較を省略できるためです。編集画面のモデルが可変なら、アプリが各時点の値を確定してから渡します。編集した同じインスタンスを二度渡しても履歴を復元できません。
-- 定義は自己参照・相互再帰できます。入力で先祖に戻る循環は扱いません。同じ部分を別の枝から共有することはできます。選択や途中終了で到達しない部分を含め、入力全体の妥当性を検査する操作ではありません。
+- Keep everything reachable from the root immutable, including child objects, collection contents and order, keys and objects used as scalar values. Do not mutate the input through a raw value you read. Arrays and lists are fine if everyone who holds a reference leaves them unchanged. Copying a `record` or exposing a read-only interface gives no guarantee about nested objects.
+- Getters, conversions, predicates and comparisons must be free of side effects and produce stable results for the same inputs and rules. Keep external values used by those rules fixed too. Equal keys must have equal hash codes. If you use the schema concurrently, make those operations safe to call concurrently.
+- The library reads values on demand and can skip comparing identical references. It neither copies the entire input nor watches for changes. If an editor uses a mutable model, capture a separate snapshot at each point in time. Supplying the same edited instance twice cannot recover its previous state.
+- Definitions may be self-referential or mutually recursive. In the input, separate branches may share a subtree, but a path must never return to an ancestor. Reading and comparing only visit what they need. A selection or an early stop can leave parts of the input unchecked.
 
-## 定義と結果の関係
+## From a definition to a result
 
 ```text
-StructureSchema<T>                         入力から独立した定義
-├─ Read(input) → StructureTree             一つの入力の値
+StructureSchema<T>                         Definition independent of the input
+├─ Read(input) → StructureTree             Values from one input
 │  └─ ForDisplay(style) → StructureDisplayTree
-├─ Compare(before, after) ───────────────┐ 入力を二つ渡す
+├─ Compare(before, after) ───────────────┐ Two inputs
 └─ CompareTrees(left, right) ───────────┴→ StructureComparison
-   ├─ Before / After → StructureTree       比較に使った左右の値
-   ├─ Changes → StructureChange の列挙     論理位置ごとの変更
+   ├─ Before / After → StructureTree       Values on each side
+   ├─ Changes → IEnumerable<StructureChange>  Changes by logical position
    └─ ForDisplay(style) → StructureDisplayComparison
 ```
 
-### 入力を読む前に決まること
+### What you know before reading an input
 
-`StructureSchema<T>` は項目の構造、値の取得方法、要素の照合方法、値の等価性を定める不変の定義です。モデルからのソース生成、手書きの `StructureSchema.Define<T>`、Reflection を明示的に使う `StructureSchema.From<T>` のいずれでも、同じ定義と入力から同じ結果を得られるようにします。
+`StructureSchema<T>` is an immutable definition of the field structure, how to read values, how to match elements and how to compare values for equality. Source generation from a model, manual definitions with `StructureSchema.Define<T>` and explicit reflection with `StructureSchema.From<T>` should produce the same results for equivalent definitions and the same inputs.
 
-| 定義の種類（`StructureFieldKind`） | 子の持ち方 | 注文の例 |
+| Field kind (`StructureFieldKind`) | Children | Order example |
 |---|---|---|
-| `Scalar` 単一値 | 子を持たず、一つの値を返す | 単価、計算した小計 |
-| `Group` グループ | 名前の付いた子を持つ | 配送設定の中に送料がある |
-| `Repeated` 繰り返し | 要素の定義を一つ持つ | 明細ごとに同じ定義を使う |
+| `Scalar` | A single value with no children | Unit price or calculated subtotal |
+| `Group` | Named children | Shipping options contain a shipping fee |
+| `Repeated` | One element definition | Every order line uses the same definition |
 
-要素自体が単一値の場合も、グループや繰り返しを含む部分ツリーの場合もあります。辞書では、`GetFields(parent)` で値の定義に加えて[キーの定義](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)も取得できます。キーの定義は `IsMapKey` が `true` です。
+An element can be a scalar or a subtree with groups and further repeated fields. For a dictionary, `GetFields(parent)` returns a [key definition](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs) with `IsMapKey` set to `true` alongside the value definition.
 
-たとえば[出荷ごとの梱包数量](views.md#繰り返しの中をたどる)では、外側の繰り返しは出荷 ID、内側の数量は位置で照合します。出荷が 0 件でも、`GetFields(parent)` で要素の定義をたどれます。再帰する枝の子孫を一括で取得するときは `schema.GetDescendants(parent, maxDepth: 2)` のように深さの上限を指定します。深さ 1 は直下の子、2 は孫までです。上限なしで再帰する枝をたどろうとすると `InvalidOperationException` になります。
+In the [shipment example](views.md#navigate-nested-collections), the outer collection matches shipments by ID and the inner collection matches quantities by position. Even with no shipments, `GetFields(parent)` lets you explore the element definition. For a recursive branch, supply a depth limit such as `schema.GetDescendants(parent, maxDepth: 2)`. Depth 1 includes immediate children, depth 2 also includes grandchildren. An unbounded traversal of a recursive branch throws `InvalidOperationException`.
 
-[注文の例](selection.md#注文のツリーから選ぶ)では、`Order.StructureFields.Lines.UnitPrice` は明細に共通の単価の定義を指します。`Order.StructureFields.Lines.ByKey(7).UnitPrice` は明細 7 の単価を選ぶ指定です。どちらもこの時点では金額を取得しません。
+In the [order example](selection.md#select-fields-from-the-order-tree), `Order.StructureFields.Lines.UnitPrice` refers to the unit price definition shared by all lines. `Order.StructureFields.Lines.ByKey(7).UnitPrice` selects the unit price of line 7. Neither expression reads an amount yet.
 
-[一覧の要素がさらに一覧のとき](generated-shapes.md#一覧の要素がさらに一覧の場合)も同じ原則を適用します。
-在庫数の `[[1]]` と `[[2]]` は、外側と内側でそれぞれ位置を照合してから数量を比較します。
-各段の長さが同じでも差は 1 件です。生成できない形状や、読み取れる公開項目がない宣言型は、元の宣言で診断します。
-手書きの `Sequence` も各段に要素の定義を一つ持ちます。要素に設定した項目の比較・表示規則、契約、固定 ID は、
-[一覧に配置した後](../tests/SelectionContracts/StableIds.cs)も引き継ぎます。配置先で項目 ID が重複するときは定義時に拒否します。
+The same principle applies to [nested lists](generated-shapes.md#nested-lists). For quantities `[[1]]` and `[[2]]`, the comparison matches the outer and inner positions and then compares the quantities. It finds one change even though the lengths match at each level. The generator reports unsupported shapes and declared types with no readable public fields or properties at the original declaration.
 
-### 型の扱いを決める
+A manually defined `Sequence` also has one element definition at each level. A field's comparison and display rules, contract and stable ID survive [placement in a list](../tests/SelectionContracts/StableIds.cs). A duplicate field ID at the destination is rejected when building the definition.
 
-単一値として比較するか、さらに展開するかを決めるのは宣言側です。[生成と Reflection](generated-shapes.md) はモデルに指定した属性を読みます。既存モデルでは [型付きの規則](type-rules.md) も指定できます。メンバーや要素に対する指定を型の既定よりも優先し、設定していない項目には既定を残します。生成できない型を自動で Reflection に切り替えることはありません。
+### Decide how to handle a type
 
-### 入力を読むと決まること
+The declaration determines whether to compare a value as a scalar or explore its structure. [Source generation and reflection](generated-shapes.md) read the model's attributes. You can also supply [typed rules](type-rules.md) for existing models. Member and element settings take precedence over type defaults, leaving defaults in effect elsewhere. A type that the generator cannot handle never switches to reflection automatically.
 
-`StructureTree` のルートから `StructureNode.Children` をたどると、実際の要素に到達します。結果の種類（`StructureNodeKind`）は `Group` と `Scalar` の二つです。
+### What you learn when reading an input
 
-たとえば明細一覧があれば、一覧は各要素を子に持つ `Group` になります。空の一覧は子が 0 件の `Group`、一覧自体が null ならその位置は値が null の `Scalar` です。要素が単一値なら、その位置で直接値を比較します。グループなら、さらに子をたどります。
+Follow `StructureNode.Children` from the root of a `StructureTree` to reach actual elements. The resulting nodes have one of two kinds (`StructureNodeKind`), `Group` or `Scalar`.
 
-| 何を指すか | 使うもの | 例 |
+An order's list of lines becomes a `Group` with one child per line. An empty list is a `Group` with zero children. A null list becomes a `Scalar` with a null value at that position. Compare a scalar element directly or descend into the children of a group.
+
+| What you want to identify | What to use | Example |
 |---|---|---|
-| 定義上の項目 | 親の中での `MemberId`、定義上の配置を識別する `SchemaId` と `Id` の組 | すべての明細に共通の単価の定義 |
-| 入力の中の位置 | `StructurePath` のメンバー ID、キー、インデックス | 明細 7 の単価 |
-| 値を要求した指定 | `StructureValue.SelectionIndex` | `Select` に渡した何番目の指定か。0 始まりで、全体取得では null |
-| 画面上の表記 | `StructureDisplayNode.DisplayPath` | 日本語で「明細・7・単価」。元の位置は `GetSourcePath()` で取得 |
+| A field in the definition | `MemberId` within its parent, or the pair `SchemaId` and `Id` to identify its place in the schema | The unit price definition for every line |
+| A position in the input | Member IDs, keys and indices in a `StructurePath` | The price of line 7 |
+| The selection that requested a value | `StructureValue.SelectionIndex` | Zero-based position of the argument to `Select`. Null when reading the full schema. |
+| A label on screen | `StructureDisplayNode.DisplayPath` | `明細・7・単価` in Japanese. Use `GetSourcePath()` for the original position. |
 
-一つの指定から複数の値が返る場合も、値が一つも返らない場合もあります。明細 7 と 8 を個別に指定して両方が欠けると、二つの結果の位置はどちらも親の明細一覧までになります。元の指定は `SelectionIndex` で識別します。表示名やパスの文字列表現は、保存する項目の識別子には使いません。
+One selection can return many values or none. If you request lines 7 and 8 separately and both are missing, the paths of the two results stop at the same parent list. `SelectionIndex` tells you which request each result belongs to. Avoid using display labels or path strings as persistent field identifiers.
 
-`tree.TryGetNode(path, out node)` は、このツリーにあるノードをルートから探します。位置照合では選択前のインデックス、キー照合では比較と同じ規則を使います。たとえば大文字と小文字を区別しない場合、変更前のキー「a」で変更後の「A」に到達でき、見つかったノードの位置には実際の表記「A」が残ります。欠損した値のパスを検索すると、到達できた親が見つかる場合があります。[位置とキーのテスト](../tests/ChangeReuse/Program.cs)
+`tree.TryGetNode(path, out node)` searches this tree from the root. Positional lookup uses indices from before selection. Keyed lookup uses the same matching rules as comparison. With case-insensitive keys, the original key `"a"` can find `"A"` in the revised tree. The node's path retains the actual spelling `"A"`. Looking up the path of a missing value can return the last parent reached. See the [path and key tests](../tests/ChangeReuse/Program.cs).
 
-## 定義を作り、対象を選び、表示を決める
+## Define fields, select a scope and choose a display
 
-| 目的 | 操作 | 変わる範囲 |
+| Goal | Operation | What changes |
 |---|---|---|
-| 見積書向けに小計を除き、税額を加える | `Without`、`Extend`、`Transform` | 派生したスキーマの定義。元のスキーマはそのまま使える |
-| 最上位の明細一覧を位置による照合から ID による照合に変える | `WithKey` | 繰り返しの照合規則。個別の値の等価性は `WithComparer` で指定する |
-| 明細 7 の単価だけを比較する | `Select` | 取得・比較の対象。元の定義は引き続き探索できる |
-| 購入者の画面で送料を隠す | `StructureItemStyle.Hidden` または `StructureStyle.HiddenPaths` | 表示する範囲。元の値と変更は残る |
+| Omit the subtotal and add tax in a quote | `Without`, `Extend`, `Transform` | The derived definition changes. The original schema stays available. |
+| Match a top-level list by ID instead of position | `WithKey` | Matching for this repeated field. Use `WithComparer` for equality of individual values. |
+| Compare just the unit price of line 7 | `Select` | Limits reading and comparison. The original definitions remain available for inspection. |
+| Hide shipping on the customer's screen | `StructureItemStyle.Hidden` or `StructureStyle.HiddenPaths` | Limits the display. The underlying values and changes remain available. |
 
-**定義の合成を済ませてから、最後に `Select` します。** 明細 7 の単価と明細 8 の小計を選んだ後で税額を足すと、どの明細の税額を読むかが決まりません。先に税額を定義すれば、他の項目と同じ方法で対象を明示できます。[見積書のテスト](../tests/DisplayContracts/Quote.cs)では三つの定義方法で、同じ選択を復元し、同じ差分を確認します。
+**Finish composing the definition before calling `Select`.** If you select the price of line 7 and the subtotal of line 8 and then add tax, it is unclear which lines should supply tax. Defining tax first lets you choose its scope like any other field. The [quote test](../tests/DisplayContracts/Quote.cs) restores the same selection and checks the same changes for three ways of defining a schema.
 
-### 追加の宣言と配置
+### Additions and their scope
 
-計算モデルを合成する場合も、論理ツリーに単一値やグループが加わります。ルートや繰り返しに `Extend` するときは追加する定義と入力変換を一緒に指定できます。同じ計算モデルでも入力変換が違えば別の追加です。変換は選択した項目が必要になったときに実行し、一つの評価内で同じ対象の項目が共有します。[明細への合成と保存復元](extensions.md)
+Adding a calculation model introduces scalars or groups in the logical tree. When you call `Extend` on the root or a repeated field, you can supply the extra definition together with an input conversion. Two different conversions of the same model count as separate additions. The conversion runs on demand when a selected field needs it. Within one evaluation, fields on the same target share the conversion. See [adding calculations to lines and restoring a selection](extensions.md).
 
-[計算モデルを一括で追加](bulk-pricing.md)するときは、各配置の直下に単一値が並びます。キーや入力が同じでも、別の配置の変換結果を流用しません。計算モデル自体に固定 ID があると複数の配置を区別できないため、一括登録を拒否します。計算モデルにグループや繰り返しがある場合は、追加先を個別に指定して `Extend` します。
+When you [add calculation fields in bulk](bulk-pricing.md), each destination gets the scalars as immediate children. A conversion result is specific to its destination, even if two destinations have identical keys or inputs. A stable ID on the calculation model would fail to distinguish multiple placements, so bulk registration rejects it. If the model contains groups or repeated fields, apply `Extend` at each destination individually.
 
-一括で単一値を追加するときは `ExtendAll` が元の宣言型、`ExtendShared` が共有する定義の実体を使います。一つの追加の契約と、選択で指定する個々の配置を区別します。自己参照先に伝えず親だけを派生させる場合は `ExtendRoot` を使います。除外した ID は同じ宣言で再利用できません。[定義の共有と再帰](../tests/ExtensionScopes/Program.cs)・[配置の契約](../tests/ExtensionScopes/Metadata.cs)
+For bulk additions of scalars, `ExtendAll` targets the original declared type. `ExtendShared` targets the specific shared definition instance. One contract for an addition can apply to multiple placements that you select separately. To derive just the parent without propagating the change to a self-reference, use `ExtendRoot`. You cannot reuse an excluded ID in the same declaration. See [sharing and recursion](../tests/ExtensionScopes/Program.cs) and [contracts at each placement](../tests/ExtensionScopes/Metadata.cs).
 
-### 選択と逆引き
+### Selection and reverse lookup
 
-[生成した繰り返しの条件](selection.md#明細の商品のコードで絞る)は、宣言型に加えて繰り返しまでの定義上の経路も型で区別します。同じ明細型の一覧が複数あっても、一つの一覧の条件を別の一覧に指定するとコンパイルエラーになります。共通の項目定義と、その項目を使う条件の指定を区別するためです。生成する型の数は再帰の深さに依存しません。
+[Generated predicates for a list](selection.md#filter-by-product-code) encode both the declared type and the path to that list in the type system. Even when two lists use the same line type, a predicate field from one list causes a compile error on the other. This distinguishes a shared field definition from a predicate tied to a specific list. The number of generated types is independent of recursion depth.
 
-静的な選択式と、画面で選ぶ `GetSelection` は同じ `Select` に渡せます。画面上の名前には翻訳や重複があるため、選択に由来する変更や表示項目を `TryGetField` で定義に戻すときは選択元を検査します。別の定義に同じ経路があっても代用しません。[変更と表示からの逆引き](selection.md#変更や表示行から項目の定義を調べる)
+You can mix static selection expressions and choices built with `GetSelection` in one `Select` call. Labels can be translated or duplicated, so `TryGetField` checks the origin of a selected change or display node before resolving it to a definition. An identical path in another definition is insufficient. See [reverse lookup from a change or display node](selection.md#trace-a-change-or-display-node-back-to-a-field).
 
-辞書のキーと値には同じ論理位置があります。`AllKeys()` でキーだけを選べば商品の値を読む必要はありません。両方の指定を含む結果は `Values` の `IsMapKey` と `SelectionIndex` で区別します。矩形配列の座標は各次元の実際の添字で指定します。[辞書と配列の検証](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
+A dictionary key and its value share a logical position. Select only keys with `AllKeys()` to avoid reading the product values. When requesting both, use `IsMapKey` and `SelectionIndex` on items in `Values` to tell them apart. For rectangular arrays use the actual index in each dimension. See the [dictionary and array tests](../tests/StructuralView.ViewKeys/MapAndCoordinate.cs).
 
-## 要素の照合と値の比較
+## Match elements and compare values
 
-先に要素の対応を決め、対応する位置で値を比べます。片側にしかない要素は `Added` または `Removed`、対応する値が異なる場合は `Modified` として報告します。単価の等価性を変えても、同じ明細を追うためのキーの照合規則は変わりません。
+Match corresponding elements first, then compare values at matching positions. An element present on one side only yields `Added` or `Removed`. Different values at corresponding positions yield `Modified`. Changing the equality rule for unit prices leaves line matching by key unchanged.
 
-- 位置で照合する一覧では `ByIndex(0)` が元の先頭を指します。キー付きの一覧では `ByKey(7)` が並べ替え後も同じ明細を指します。比較対象のうち、両側に残ったキーの相対順が変わると、一覧に `Reordered` が生じます。
-- 辞書はキー、集合は要素の等価性で対応を決めます。通常の辞書や集合では列挙順だけの変更に差分は生じません。実際の入力が `OrderedDictionary<TKey, TValue>` の場合は、キー付きの一覧と同様に残存キーの相対順も比較します。[照合規則と対応範囲](keys.md#キーの有無と照合規則)・[辞書と集合の検証](../tests/ChangeReuse/CollectionSemantics.cs)
-- `Where` で単価 100 以上を選び、単価が 100 から 50 に変わった場合、変更後だけを読むと対象外です。比較では片側が条件を満たすため、両側を対応付けて `Modified` を返します。値下げで条件から外れたことと、明細自体の削除を区別できます。
-- 指定した要素が存在しなければ `Missing`、途中の親が null なら `NullAncestor`、項目に到達して値が null なら `Present` です。空の繰り返しに対する `All()` は 0 件です。
+- In a positional list, `ByIndex(0)` refers to the original first element. In a keyed list, `ByKey(7)` follows the same line through a reorder. A change in relative order among the keys included in the comparison and present on both sides yields `Reordered` on the list.
+- Dictionaries match by key and sets by element equality. A change in enumeration order alone produces no difference for ordinary dictionaries and sets. When the actual input is an `OrderedDictionary<TKey, TValue>`, the comparison also checks the relative order of surviving keys, as for a keyed list. See [matching rules and scope](keys.md#check-key-presence-and-matching-rules) and the [dictionary and set tests](../tests/ChangeReuse/CollectionSemantics.cs).
+- Suppose `Where` selects prices of at least 100 and a price drops from 100 to 50. Reading the revised order alone excludes the line. During comparison, one side qualifies, so both sides participate and the result is `Modified`. You can tell a price falling below the threshold from an actual deletion.
+- An absent element yields `Missing`, a null intermediate parent yields `NullAncestor` and a field reached with a null value yields `Present`. `All()` on an empty collection returns zero results.
 
-### 値の状態と取得の成否
+### Value state and lookup status
 
-[価格が回復した商品を探す例](price-recovery.md)では、取得した一つの単一値に `StructureReportValue<T>` を使います。通常値、代替文字、取得不可、入力で通知されたエラーは、それぞれ別の値です。いずれも項目まで到達していれば `StructureValueStatus.Present` です。取得関数が投げた例外をこのエラー値に変換することはありません。[状態の比較と表示](../tests/StructuralView.MetadataAcceptance/Program.cs)・[価格の検索と回復の判定](../tests/TypedPricing/PriceRecovery.cs)
+The [price recovery example](price-recovery.md) uses `StructureReportValue<T>` for one scalar. An ordinary value, a placeholder, an unavailable value and an error reported by the input are distinct values. Each has `StructureValueStatus.Present` if the field was reached. A getter exception propagates as an exception. See [comparing and displaying states](../tests/StructuralView.MetadataAcceptance/Program.cs) and [detecting price recovery](../tests/TypedPricing/PriceRecovery.cs).
 
-[独自の状態型](type-rules.md#独自の状態型のまま比較表示する)も、取得時には元の型を保ちます。`WithVariant` は通常値の抽出と基本型を宣言します。比較・書式を変える場合だけ、それぞれ別の規則を指定します。
+A [custom state type](type-rules.md#preserve-a-custom-price-state-through-comparison-and-display) retains its original type when read. `WithVariant` declares the underlying type and how to extract an ordinary value. Specify comparison and formatting rules separately when you need to override them.
 
-## 評価と再利用
+## Evaluation and reuse
 
-定義の構築や探索では入力を読みません。評価では、選択した値に加えて、照合に必要なキーや条件判定に使う値も読みます。[入力の不変性](#入力の不変性) は評価後に結果を再利用する間も必要です。
+Building and exploring a schema reads no input data. Evaluation reads the selected values as well as keys for matching and values needed for predicates. Keep [inputs immutable](#immutable-inputs) while reusing any result.
 
-一回の `Read` または `Compare` の結果の中で、取得済みの値や失敗を共有します。差分と左右の詳細を表示するなら、同じ比較の `Changes`、`Before`、`After` を使います。別に `Read` を呼ぶと新しい評価が始まります。[取得回数と失敗の再利用](../tests/ChangeReuse/TreeReuse.cs)
+One `Read` or `Compare` result shares values and failures already encountered. For changes and details on both sides, use `Changes`, `Before` and `After` from the same comparison. Calling `Read` again starts a new evaluation. See [getter counts and failure reuse](../tests/ChangeReuse/TreeReuse.cs).
 
-[同一の注文を左右に渡すとき](../tests/ChangeReuse/SnapshotSharing.cs)は、選択後も `Compare(order, order)` の `HasChanges` と `Changes`、`VisitChanges` が入力を読まずに変更なしと判断できます。ルートの参照が同じで、入力は不変だからです。取得関数が投げる例外も、左右の詳細で実際にその値が必要になるまで発生しません。詳細の評価は左右で共有します。同値でも別のインスタンスなら、通常どおり比較します。
+When you [pass the same order instance twice](../tests/ChangeReuse/SnapshotSharing.cs), `HasChanges` and `Changes` on `Compare(order, order)` and a call to `VisitChanges` can detect that nothing changed without reading the input, even after a selection. The root reference is identical and the input is immutable. Getter exceptions are deferred until you request details that require the value. The two sides share that evaluation. Distinct instances are compared normally even when equal.
 
-先に読んだ注文を後から改訂版と比べるときは、[同じスキーマインスタンスで読んだ二つのツリーを `CompareTrees` に渡します](selection.md#先に読んだ注文と比較する)。スキーマ ID や位置が等しくても、取得関数や照合規則が等しいとは限りません。同じ項目を改めて選んだスキーマも、別の取得元として扱います。
+To compare a previously read order with a later revision, [pass two trees read by the same schema instance to `CompareTrees`](selection.md#compare-an-order-you-already-read). Identical schema IDs and paths cannot establish that getters and matchers are equivalent. Selecting the same fields again creates a separate source of results.
 
-[外部の注文と社内の見積もりの比較](../tests/ChangeReuse/CommonOrder.cs) では、アプリが通貨単位と明細キーを共通モデルにそろえてから、一つの定義で両方を読みます。異なる定義の間で項目名や ID から意味の一致を推測しません。
+In the [external order and internal quote example](../tests/ChangeReuse/CommonOrder.cs), the application first converts currency units and line keys to a common model. It reads both sides through one definition. The library cannot infer equivalent meanings from names or IDs across definitions.
 
-比較で共有するのは各入力の値や条件判定です。どの要素を比較に含めるかは、相手に応じて決めます。単独で読んだツリーの内容は変わりません。比較結果の `Before` と `After` はすでに相手の条件判定を反映しているため、次の比較には元の `Read` の結果を使います。[異なる相手との並行比較](../tests/ChangeReuse/ReuseBoundaries.cs)
+A comparison reuses values and predicate results for each input. Which elements qualify depends on the opposite input. A tree read independently remains unchanged. A comparison's `Before` and `After` already account for predicates on the other side, so keep the original `Read` results for later comparisons. See [concurrent comparisons against different revisions](../tests/ChangeReuse/ReuseBoundaries.cs).
 
-条件のない選択では、片側のツリーとその `Values` を相手の入力から独立して使えます。`Where` や `WhereDisplayValue` では、片側を読み進めるために相手の判定が必要になるので、両側の入力が残ることがあります。[片側だけを残す検証](../tests/ChangeReuse/SnapshotSharing.cs)
+For selections without predicates, you can use one side's tree and its `Values` independently of the opposite input. With `Where` or `WhereDisplayValue`, advancing one side can require the other side's predicate result. Both inputs may remain in memory. See [retaining a single side](../tests/ChangeReuse/SnapshotSharing.cs).
 
-繰り返しに追加した計算モデルの直下の単一値だけを全要素で比較する場合、計算結果を要素ごとに共有できます。毎回すべての中間ノードを作る費用を抑え、詳細を開いたときは同じ計算結果から元の論理位置をたどります。左右でキーの表記や要素の順序が違っても、変更前後の実際の位置を保持します。[追加した計算の比較と再利用](../tests/TypedPricing/ViewComparisons.cs)・[単価を共有する費用](../benchmarks/price-sharing.md)
+When you compare only the immediate scalars of a calculation model added to every element of a repeated field, the results can be shared per element. This avoids building every intermediate node up front. Opening details reuses those calculations to trace the original logical positions. The actual positions on both sides survive different key spellings and element orders. See [comparing and reusing added calculations](../tests/TypedPricing/ViewComparisons.cs) and the [cost of sharing unit prices](../benchmarks/price-sharing.md).
 
-一回だけ集計する場合は `VisitValues` と `VisitChanges` を使えます。受け手が `false` を返すと、そこで通知と走査を止めます。照合に使うキーや条件判定に必要な値は、その時点ですでに取得している場合があります。配列の走査を高速化するときも、要素の定義、論理位置、通知順と停止の扱いを保ちます。[走査のテスト](../tests/SelectionContracts/ArrayVisits.cs)
+For a one-time aggregation, use `VisitValues` and `VisitChanges`. Returning `false` from a visitor stops notifications and traversal at that point. Matching keys and predicate inputs may have been read already. Optimized array traversal preserves element definitions, logical positions, notification order and early stopping. See the [traversal tests](../tests/SelectionContracts/ArrayVisits.cs).
 
-## 表示と出力
+## Display and output
 
-モデルに指定した[表示の既定値と翻訳キー](display-defaults.md)は、入力を取得する前に検査できます。画面ごとに上書きしても、定義の親や比較用のキーは変わりません。
+You can validate the model's [display defaults and translation keys](display-defaults.md) before reading any input. Per-screen overrides leave the parent definitions and matching keys unchanged.
 
-`ForDisplay(style)` は `StructureStyle` で指定した表示名、書式、表示順、非表示の設定を適用します。繰り返しの直下の各要素には [`WithElement`](collection-display.md#辞書の値や配列の要素をまとめて表示する) で表示規則を指定できます。同じ型でも別の配置や要素の子孫には伝わりません。比較の左右は `GetCounterpart` で対応をたどれます。[表示言語や数値書式](display.md#表示言語と数値書式)を切り替えても、元の `Changes` は変わりません。[見積書の例](display-defaults.md)では翻訳の不足を入力データを読む前に確認できます。表示文字列を明示的に選択条件に使う `WhereDisplayValue` は、取得・比較の対象を決める操作です。
+`ForDisplay(style)` applies labels, formats, display order and visibility from `StructureStyle`. Use [`WithElement`](collection-display.md#format-dictionary-values-and-array-elements) for the immediate elements of a repeated field. It leaves descendants and other occurrences of the same type alone. Use `GetCounterpart` to follow a match across sides. Changing the [language or number format](display.md#language-and-number-formats) leaves the original `Changes` intact. The [quote example](display-defaults.md) checks for missing translations before reading data. An explicit `WhereDisplayValue` predicate, however, uses formatted text to decide what to read and compare.
 
-一つの比較から[階層表示や縦持ち・横持ちの表](../examples/OrderReview/tables.md)を出せます。`StructureLayout` は出力時の配置を指定します。非表示にした値や識別キーは元の結果に残り得るため、アクセス制御はアプリが行います。
+One comparison supports [hierarchical displays and long or wide tables](../examples/OrderReview/tables.md). `StructureLayout` controls the output layout. Hidden values and identifying keys can remain in the underlying results. The application must enforce access control.
 
-左右の表示規則は別々に指定できます。変更の可視性は一つの変更につき一つです。枝の追加が複数の子として表示されても、元の変更は一件です。[変更の追跡](display.md#変更を一件ずつ調べる)では左右の対応と非表示の範囲を、[比較表の配置と展開](rendering.md)では出力する深さを扱います。[表示キー](collection-display.md)や表示上の深さで比較位置を決め直すことはありません。
+Each side can have its own display rules. Each change has a single visibility classification. Adding a branch still counts as one change when the display expands it into multiple children. See [tracing changes](display.md#inspect-individual-changes) for matching nodes across sides and accounting for hidden items, and [comparison table layout](rendering.md) for expansion depth. [Display keys](collection-display.md) and the visible depth never change the logical position used in a comparison.
 
-[画面の内容を再利用して出力](rendering.md#画面に表示した内容を再利用する)するときは、`ForDisplay` で確定した項目名、表示キー、値の表記、翻訳をそのまま使います。出力時に変更できるのは配置です。同じ画面を複数の媒体に出しても翻訳や書式の関数を呼び直しません。元のツリーや比較に別のスタイルを適用すれば、表示対象と書式を改めて選べます。[再出力と並行実行の検証](../tests/RenderContracts/ComparisonLayout.cs)・[辞書を片側だけ展開する検証](../tests/RenderContracts/DictionaryTables.cs)
+When [rendering an existing display](rendering.md#reuse-a-display), you keep the labels, display keys, formatted values and translations determined by `ForDisplay`. You can change the layout. Rendering the same display to multiple media does not call the translation or formatting functions again. Apply another style to the original tree or comparison to choose different fields or formatting. See [rendering again and concurrent use](../tests/RenderContracts/ComparisonLayout.cs) and [expanding a dictionary on one side only](../tests/RenderContracts/DictionaryTables.cs).
 
-## 計算と保存をアプリとどう分担するか
+## Application responsibilities for calculations and persistence
 
-計算結果も `Scalar` で定義します。計算方法、丸め、利用者が入力した数式やスクリプトの解釈・保存・実行はアプリが担当します。複数の計算で同じ価格表を引く場合は、[入力の変換と遅延評価の例](views.md#単価を一度だけ取得して金額と税額に使う)のように共有する値を明示します。別々の取得関数の内部にある共通処理は自動で推定しません。
+Define calculated results as `Scalar` fields. The application owns calculations and rounding rules, including interpreting, storing and executing user formulas or scripts. If several calculations use the same price list, make the shared lookup explicit as in the [input conversion and lazy evaluation example](views.md#share-a-price-lookup). The library cannot infer shared work inside independent getters.
 
-| 保存したいこと | 操作 | 確認できること |
+| Question | Operation | What it checks |
 |---|---|---|
-| 前回の定義と何が変わったか | `ExportStructure` と `StructureDefinitionSnapshot.Compare` | 項目の配置、宣言した型や規則の ID の違い |
-| 前回と同じ項目を選べるか | `SaveSelection` と `RestoreSelection` | 保存した指定を現在の定義と照合規則で解決できるか |
+| What changed since the previous definition? | `ExportStructure` and `StructureDefinitionSnapshot.Compare` | Differences in field placement, declared types and policy IDs |
+| Can the user select the same fields again? | `SaveSelection` and `RestoreSelection` | Whether saved selections resolve under the current definition and matching rules |
 
-選択を復元できても、型や計算の意味が変わっていることがあります。アプリが実行可能な定義を組み立て、必要な互換性を確認してから選択を復元します。関数の意味を変えたら規則 ID も更新します。同じ ID のまま税率だけを変えると、定義比較では検出できません。[再起動と移行の例](restart.md)・[再帰する部品の計算を再登録する例](../tests/ExtensionScopes/Reopen.cs)
+A selection can still resolve after a type or calculation has changed meaning. Rebuild the executable definition in the application, check the compatibility you need, then restore the selection. Update the policy ID when you change what a function does. A tax rate change under the same ID is invisible to a definition comparison. See [restart and migration](restart.md) and [registering calculations again for recursive parts](../tests/ExtensionScopes/Reopen.cs).
 
-[再帰先でも有効な単一値の宣言](../tests/ExtensionScopes/RecursiveContracts.cs)には、取得方法や比較器と一緒に契約を持たせます。親の `Name` だけを `WithComparer` で上書きしても、子と孫には宣言した比較器と比較 ID が残ります。
+A [scalar declaration used recursively](../tests/ExtensionScopes/RecursiveContracts.cs) carries its contract alongside its getter and comparer. Overriding just the parent's `Name` with `WithComparer` leaves children and grandchildren with the originally declared comparer and comparison ID.
 
-定義を保存するときは、上書きがある配置までの経路だけを個別のノードで表し、ほかの経路からは宣言を共有します。同じ経路に同じ ID が並んでいても、再帰先でどの規則に戻るかが違う場合があるためです。照合では新旧の定義を同じ経路に沿ってたどり、到達したノードの組ごとに、その位置で有効な契約を比較します。同じ組の配下を調べるのは一度だけなので、再帰の深さを決める必要はありません。[定義の照合と移行](restart.md#再帰先の比較規則を確かめる)
+When saving a definition, the library records distinct nodes along the paths to overridden placements. Other paths share the declaration. Two paths with the same sequence of IDs can still return to different rules at the next recursion. A definition comparison follows matching paths through both versions and compares the effective contracts for each pair of nodes reached. Descendants of the same pair only need to be checked once, so no recursion depth limit is needed here. See [checking rules in recursive definitions](restart.md#check-comparison-rules-in-recursive-definitions).
 
-[固定 ID](stable-ids.md) は親が変わっても同じ項目として追跡するために使います。自動 ID は配置で決まります。固定 ID を使っても、所属する繰り返しとその照合規則は復元時に検査します。ID だけから別の要素への移動は判断できません。
+Use [stable IDs](stable-ids.md) to track a field across a change of parent. Automatic IDs depend on placement. Even with stable IDs, restoration checks the surrounding repeated fields and their matching rules. An ID alone cannot determine which element a field moved to.
 
-[選択を列に分けて保存する方法](selection-parts.md)でも、JSON と同じ形式 2 の情報を使います。選択順、繰り返しの順序、照合規則、キーの符号化方式と版を保ちます。データベースの構成や関数の再登録はアプリが担当します。[互換性の方針](compatibility.md)
+[Storing selections in separate columns](selection-parts.md) uses the same format 2 information as JSON. Preserve selection order, the order of repeated levels, matching rules, key encoding and its version. The application owns the database schema and registration of functions at startup. See the [compatibility policy](compatibility.md).
 
-## 設計を確かめる
+## Verify the design
 
-[利用場面と回帰テストの一覧](use-cases.md)から、ここで扱う原則と機能を確認できます。
+The [use cases and regression tests](use-cases.md) connect each principle to executable code.
 
-| 確かめたいこと | 実行できる例とテスト |
+| Behavior to check | Runnable example or test |
 |---|---|
-| 出荷をキーで選び、梱包数量を位置で選ぶ。並べ替えや表の配置で変更箇所がずれない | [CheckLogicalTree](../tests/SelectionContracts/Program.cs) |
-| 指定した要素の欠損、条件から外れた値、規則変更を区別する | [CheckStates、CheckPredicate、CheckRuleMigration](../tests/SelectionContracts/Program.cs) |
-| 同じ親までしかたどれない複数の欠損を元の指定に対応付ける | [CheckOrigins](../tests/SelectionContracts/SelectionScreen.cs) |
-| 送料を隠しても、変更は単価と送料の 2 件のまま | [注文の表示例](../examples/OrderReview/Program.cs) |
-| 並べ替えや非表示の後でも、比較で決まった左右の対応をたどれる | [表示のテスト](../tests/DisplayContracts/DisplayTree.cs) |
+| Match a shipment by key and a quantity by position. Reordering and table layout preserve the changed location. | [CheckLogicalTree](../tests/SelectionContracts/Program.cs) |
+| Distinguish a missing element, a value outside the predicate and a changed rule. | [CheckStates, CheckPredicate, CheckRuleMigration](../tests/SelectionContracts/Program.cs) |
+| Associate multiple missing values that stop at the same parent with their requests. | [CheckOrigins](../tests/SelectionContracts/SelectionScreen.cs) |
+| Hiding shipping still leaves two underlying changes, unit price and shipping. | [Order display example](../examples/OrderReview/Program.cs) |
+| Trace corresponding nodes on both sides after sorting or hiding items. | [Display tests](../tests/DisplayContracts/DisplayTree.cs) |
 
-リポジトリのルートから、入れ子の選択と見積書の比較を実行できます。
+Run the nested selection and quote comparisons from the repository root.
 
 ```sh
 dotnet run --project tests/SelectionContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net10.0
 ```
 
-上の二つのテストでは、[小さな入力を全列挙する検査](combination-tests.md)も実行します。成功すると、最後にそれぞれ次のメッセージが表示されます。
+Both programs also run [exhaustive checks on small inputs](combination-tests.md). The two commands above end with these messages when the selection and display checks succeed, respectively.
 
 ```text
 項目の選択・取得・比較を確認しました。

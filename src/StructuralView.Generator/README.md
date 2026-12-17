@@ -1,44 +1,44 @@
 # Immutive.StructuralView.Generator
 
-[English](README.en.md) · [ガイド一覧](../../docs/README.md)
+[日本語](README.ja.md) · [All guides](../../docs/README.md)
 
-`Immutive.StructuralView` パッケージに同梱するソース生成器です。[注文の実行例](../../docs/package-usage.md)では、モデルの宣言から、並べ替え後の明細を比較するところまで試せます。
+The `Immutive.StructuralView` package includes this C# source generator. Follow the [runnable order example](../../docs/package-usage.md) from declaring a model to comparing lines after reordering.
 
-## 注文から単価を選ぶ
+## Select a unit price from an order
 
-1. .NET 10 以降で C# 14 を使い、モデルを宣言するプロジェクトにパッケージを追加します。モデルと利用側が別のプロジェクトなら、[両方に同じ版を追加](../../skills/structuralview/SKILL.md)します。
-2. `using Immutive.StructuralView;` を指定し、[注文モデル](../../tests/OrderExample/Order.cs)のように `Order` に `[GenerateStructureSchema("orders")]` を付けます。保存した選択の復元に使うため、スキーマ ID は安定した名前にします。レコードの明細 ID には `[property: StructureSchemaKey]` を付けます。
-3. ビルドすると C# 14 の静的拡張プロパティが生成されます。利用側ではモデルの名前空間を `using` で読み込みます。モデルに `partial` は不要です。
+1. Use C# 14 with .NET 10 or later. Add the package to the project declaring the model. If the model and consuming app are separate projects, [install the same version in both](../../skills/structuralview/SKILL.md).
+2. Add `using Immutive.StructuralView;` and annotate `Order` with `[GenerateStructureSchema("orders")]`, as in the [order model](../../tests/OrderExample/Order.cs). Choose a stable schema ID so saved selections can be restored. Apply `[property: StructureSchemaKey]` to the line ID in the record.
+3. Build the project to generate C# 14 static extension properties. Import the model's namespace with a `using` directive in the consuming code. The model does not need a `partial` declaration.
 
-[注文を比較するコード](../../examples/OrderReview/Program.cs)で次の指定を確認できます。
+See the [complete order comparison](../../examples/OrderReview/Program.cs) for how these properties work together.
 
-- `Order.StructureSchema` は、注文を読み、比較するための `StructureSchema<Order>` です。`Order.StructureSchema.Read(order)` で一つの注文を `StructureTree` として読み取れます。
-- `Order.StructureFields.Lines.ByKey(7).UnitPrice` で明細 7 の単価を指定します。明細が移動しても同じ ID を追跡します。条件で選ぶ場合は[同じ一覧の項目で絞り込みます](../../docs/filters.md)。
+- `Order.StructureSchema` is the `StructureSchema<Order>` for reading and comparing orders. Call `Order.StructureSchema.Read(order)` to read one order as a `StructureTree`.
+- `Order.StructureFields.Lines.ByKey(7).UnitPrice` selects the unit price of line 7, even when the line moves. For conditions, [filter using fields from the same list](../../docs/filters.md).
 
-## 一覧、辞書、集合
+## Lists, dictionaries and sets
 
-[在庫の実行例](../../examples/OrderReview/Stock.cs)は価格表、商品、出荷対象を一緒に比較します。
+The [stock example](../../examples/OrderReview/Stock.cs) compares a price list, products and shipping eligibility.
 
-- `Dictionary<string, decimal>` の価格表では `Stock.StructureFields.Prices.ByKey("A")` で商品 A の価格を選べます。`HashSet<string>` の出荷対象には `Stock.StructureFields.Codes.All()` を使えます。
-- `Dictionary<string, Product>` なら `var products = Stock.StructureFields.Products;` として、`products.ByKey("A").Price` と `products.ByKey("A").Get(products.Price)` は同じ選択です。照合には辞書のキーを使います。`Product` に一覧用の `[StructureSchemaKey]` があっても変わりません。
+- For a `Dictionary<string, decimal>` price list, select the price of product A with `Stock.StructureFields.Prices.ByKey("A")`. Select all codes in a `HashSet<string>` of eligible products with `Stock.StructureFields.Codes.All()`.
+- For `Dictionary<string, Product>`, start with `var products = Stock.StructureFields.Products;`. Then `products.ByKey("A").Price` and `products.ByKey("A").Get(products.Price)` are equivalent. Dictionary matching uses the dictionary key even if `Product` has a `[StructureSchemaKey]` for use in lists.
 
-一覧は `IReadOnlyCollection<T>`、辞書は `IReadOnlyDictionary<TKey, TValue>`、集合は `IReadOnlySet<T>` でも宣言できます。辞書のキーには null 非許容の単一値、値には単一値または null 非許容のオブジェクト、集合の要素には単一値を指定します。辞書や集合を位置で選ぶ `ByIndex` は生成しません。[キーの照合規則を取得できる実装](../../docs/keys.md#キーの有無と照合規則)を使ってください。
+You can also declare lists as `IReadOnlyCollection<T>`, dictionaries as `IReadOnlyDictionary<TKey, TValue>` and sets as `IReadOnlySet<T>`. Dictionary keys must be non-nullable scalars. Values may be scalars or non-nullable objects. Set elements must be scalars. Dictionaries and sets have no generated `ByIndex`. Choose an implementation that [exposes its key matching rules](../../docs/keys.md#check-key-presence-and-matching-rules).
 
-## 目的の項目が見つからないとき
+## If a field is missing
 
-公開インスタンスフィールドと、公開の getter があるインスタンスプロパティを確認してください。インデクサー、静的メンバー、`[StructureSchemaIgnore]` を付けた項目は展開しません。照合キーを兼ねる項目を除いても、キーは照合に使われます。
+Check for a public instance field or an instance property with a public getter. The generator skips indexers, static members and members marked `[StructureSchemaIgnore]`. A member excluded from the field list can still serve as the matching key.
 
-- `Order` や基底型に `StructureFields` または `StructureSchema` というメンバーがある場合、生成クラスの `OrderStructure.Schema` と `OrderStructure.StructureFields` を使います。型名自体が `StructureFields` なら `StructureFieldsStructure.Schema` と `StructureFieldsStructure.StructureFields` です。
-- `Sales` 型の中の `Order` 型でも `Sales.Order.StructureSchema` が使えます。上の名前の衝突があれば `Sales_OrderStructure.Schema` を使います。
-- 同じ型が `Count` と `get_Count` という二つの公開フィールドを持つ場合、生成するプロパティのアクセサー名と重なるため、後者を `_get_Count` として公開します。項目 ID は元のままです。
+- If `Order` or a base type has a member named `StructureFields` or `StructureSchema`, use `OrderStructure.Schema` and `OrderStructure.StructureFields` on the generated class. For a model itself named `StructureFields`, use `StructureFieldsStructure.Schema` and `StructureFieldsStructure.StructureFields`.
+- For an `Order` nested in the type `Sales`, use `Sales.Order.StructureSchema`. If the same naming conflict occurs, use `Sales_OrderStructure.Schema`.
+- If a type contains public fields `Count` and `get_Count`, the latter collides with the generated property's getter. It appears as `_get_Count` and retains its original member ID.
 
-## 診断への対処
+## Resolve diagnostics
 
-| ID | 既定の重大度 | 確認すること |
+| ID | Default severity | What to check |
 |---|---|---|
-| `SVGEN001` | エラー | 空白だけでないスキーマ ID と、インスタンスを持てるルートを指定します。宣言は外側の型も含めて `public` または `internal` の非ジェネリック型にし、生成クラスと同名の型がないか確認します。 |
-| `SVGEN002` | エラー | [生成可能な構造](../../docs/generated-shapes.md)を確認します。一覧をルートにしたいならレコードのメンバーにします。`object` は具体的な宣言型にするか、値全体を比較するメンバーに `[StructureSchemaScalar]` を付けます。 |
-| `SVGEN003` | エラー | 同じ親の中の項目 ID を一意にします。照合キーの重複指定や null 許容型、矛盾する属性、[書式やリソースの設定](../../docs/display-defaults.md)を点検します。 |
-| `SVGEN004` | 情報 | レコードで `[field: StructureSchemaKey]` と書くと、属性が非公開の格納先に付きます。公開プロパティに適用する場合は `[property: StructureSchemaKey]` に直します。 |
+| `SVGEN001` | Error | Choose a nonblank schema ID and an instance model as the root. Declare the model and its containing types as non-generic, `public` or `internal` types. Check for an existing type with the generated class name. |
+| `SVGEN002` | Error | Check the [supported shapes](../../docs/generated-shapes.md). Place a list inside a root record. For an `object` member, declare a concrete type or apply `[StructureSchemaScalar]` to compare the whole value. |
+| `SVGEN003` | Error | Make member IDs unique within each parent. Look for multiple keys, nullable key types, conflicting attributes or invalid [format and resource settings](../../docs/display-defaults.md). |
+| `SVGEN004` | Information | On a record, `[field: StructureSchemaKey]` targets the private backing field. Use `[property: StructureSchemaKey]` to target the public property. |
 
-生成に失敗しても Reflection には自動で切り替わりません。[外部モデルに規則を指定する方法](../../docs/type-rules.md)や[手書き定義](../../docs/views.md)も選べます。対応する正常例と誤用例は[生成器のテスト](../../tests/StructuralView.GeneratorTests/Program.cs)で確認できます。
+The generator never falls back to reflection automatically. You can explicitly [configure rules for an external model](../../docs/type-rules.md) or [build a schema by hand](../../docs/views.md). The [generator tests](../../tests/StructuralView.GeneratorTests/Program.cs) demonstrate supported declarations and common mistakes.

@@ -1,35 +1,35 @@
-# 注文の比較と表示の性能測定
+# Measuring order comparison and display performance
 
-[English](README.en.md) ・ [ガイド一覧](../docs/README.md) ・ [プロジェクトの概要](../README.md)
+[日本語](README.ja.md) · [All guides](../docs/README.md) · [Project overview](../README.md)
 
-標準の検査では明細 512 件の注文を使い、変更を一度だけ数える費用、変更を見つけて止まる費用、詳細を保持して繰り返し使う費用を測ります。入力の作成と正しさの検査は計時から外します。表示では同じ比較結果を使い、言語や数値書式を切り替えます。
+The standard checks use an order with 512 lines. They measure how much it costs to count changes once, stop at the first change or keep details for reuse. Timing excludes input construction and correctness checks. Display tests change the language and number format while reusing the same comparison.
 
-初めて測るときは[再現手順](#再現手順)から始めてください。1 回の走査で集計するなら [`VisitChanges` と `Changes.Count()`](#基準と測定範囲)、同じ結果を複数画面で使うなら[表示用ツリーの再利用](#表示用ツリーを使い回す費用)が目安になります。[実行オプションの一覧](StructuralView.Benchmarks/Program.cs)も参照できます。
+Start with the [reproduction steps](#reproduce-the-standard-checks). For a single pass, compare [`VisitChanges` and `Changes.Count()`](#baselines-and-scope). For multiple screens using the same result, see [display tree reuse](#reusing-a-display-tree). The [entry point](StructuralView.Benchmarks/Program.cs) lists the command-line options.
 
-## 他の実装との比較
+## Comparisons with other implementations
 
-[競合比較の手順と機能表](Competitors/README.md)に、差分ライブラリで単価を比べる例と、マッピング・辞書・JSON・XML で計算した金額を比べる例があります。リリース候補の確認時や大きな変更の後に手動で測定し、結果をこの節からたどれるようにします。
+The [comparison procedures and feature matrix](Competitors/README.md) cover unit price differences with diff libraries and calculated amounts with mappers, dictionaries, JSON and XML. Run these benchmarks manually when assessing release candidates or after substantial changes. Keep links to the results here.
 
-| 測定開始（UTC） | 対象 | 比較表 | データ |
+| Start (UTC) | Version and commit | Report (Japanese) | Data |
 |---|---|---|---|
-| 2026-12-16 23:37 | 0.3.0-alpha.1（5d423145fb45） | [欠番のある明細の照合を変更した後](Competitors/results/2026-12-16T233718Z-5d423145fb45/README.md) | [全条件の数値](Competitors/results/2026-12-16T233718Z-5d423145fb45/measurements.tsv) |
-| 2026-12-16 22:51 | 0.3.0-alpha.1（bb22518c0c76） | [差分・計算項目・通知の違い](Competitors/results/2026-12-16T225112Z-bb22518c0c76/README.md) | [全条件の数値](Competitors/results/2026-12-16T225112Z-bb22518c0c76/measurements.tsv) |
+| 2026-12-16 23:37 | 0.3.0-alpha.1 (5d423145fb45) | [After changing how lines with gaps in their IDs are matched](Competitors/results/2026-12-16T233718Z-5d423145fb45/README.md) | [All measurements](Competitors/results/2026-12-16T233718Z-5d423145fb45/measurements.tsv) |
+| 2026-12-16 22:51 | 0.3.0-alpha.1 (bb22518c0c76) | [Changes, computed fields and notifications](Competitors/results/2026-12-16T225112Z-bb22518c0c76/README.md) | [All measurements](Competitors/results/2026-12-16T225112Z-bb22518c0c76/measurements.tsv) |
 
-5d423145fb45 では、1,024 明細のうち 103 件の単価変更をすべて取得する操作で、生成した StructuralView の時間が .NET 10 で 200 µs、.NET 11 で 246 µs でした。同じ入力で測定した外部 3 製品はそれぞれ 516〜4,394 µs、513〜4,606 µs です。各製品が保持する付加情報は異なります。件数だけが必要なら、`VisitChanges` で 73〜74 µs でした。
+At commit `5d423145fb45`, obtaining all 103 unit price changes among 1,024 lines took 200 µs on .NET 10 and 246 µs on .NET 11 with a generated StructuralView schema. Three external libraries measured on the same input took 516–4,394 µs and 513–4,606 µs respectively. The additional information returned varies by library. When only the count was needed, `VisitChanges` took 73–74 µs.
 
-1,024 件の金額を計算して末尾だけの変更を取り出す場合は、左右で ID の集合が同じと仮定する専用の辞書処理が約 12 µs、StructuralView が 128〜159 µs でした。StructuralView では変更が 0 件、末尾だけ、全件のいずれでも前回から 44,384 B ずつ割り当てが減りました。
+For 1,024 calculated amounts with only the last amount changed, a specialized dictionary implementation assuming identical sets of IDs took about 12 µs. StructuralView took 128–159 µs. Compared with the previous run, StructuralView allocated 44,384 fewer bytes per operation in each of three scenarios (no changes, last only and all lines changed).
 
-## ID に欠番がある明細を照合する
+## Matching lines with gaps in their IDs
 
-[変更前後の計測結果と再現手順](results/2026-12-16-keys-5d423145fb45/README.md)では、連番、規則的な欠番、不規則な欠番、昇順以外、逆順の 5 通りを測定しました。[この測定](StructuralView.Benchmarks/KeyedAmounts.cs)では、欠番を含む整数 ID が左右で同じ昇順に並ぶとき、1,024 明細の金額を比較する際の割り当て量が約 60% 減りました。通常の性能検査とは別に、リポジトリのルートから次のコマンドで実行できます。
+The [before and after measurements and reproduction steps](results/2026-12-16-keys-5d423145fb45/README.md) cover consecutive IDs, regular gaps, irregular gaps, unsorted IDs and reversed order. In [this benchmark](StructuralView.Benchmarks/KeyedAmounts.cs), comparing 1,024 line amounts allocated about 60% less memory when both inputs had the same ascending sequence of integer IDs with gaps. Run it separately from the standard checks at the repository root.
 
 ```sh
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --keys
 ```
 
-## 再現手順
+## Reproduce the standard checks
 
-[global.json](../global.json) が指定する SDK と .NET 10 ランタイムを用意し、リポジトリのルートで実行します。本体と生成器は同じソースツリーからビルドします。性能測定専用のパッケージは不要です。
+Install the SDK specified by [global.json](../global.json) and the .NET 10 runtime. Run these commands at the repository root. The library and generator build from the same source tree. No dedicated benchmarking package is required.
 
 ```sh
 dotnet --info
@@ -37,19 +37,19 @@ dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build -- --verify
 ```
 
-既定では .NET 10 が対象です。以下の `net11.0` のコマンドも試す場合は .NET 11 ランタイムも用意します。標準出力を保存すると、`#` で始まる環境や判定の行を除いて TSV として読めます。実行時間を追うときは、同じランナーでほかの負荷を避けて複数回実行し、SDK、ランタイム、CPU、GC 設定も記録してください。
+The default target is .NET 10. Install the .NET 11 runtime as well to run the `net11.0` commands below. To read the saved output as TSV, skip lines starting with `#`, which report the environment and check results. For timing comparisons, repeat runs on the same machine with other workloads paused. Record the SDK, runtime, CPU and GC settings.
 
-## 単価を金額と税額で共有する費用
+## Sharing a price between amount and tax
 
-[計算方法ごとの測定手順](price-sharing.md) では、項目ごとの単価取得、全件を変換するアプリの `Lazy`、選択した明細を変換する型付き `Extend` を比較します。
+The [price sharing benchmark](price-sharing.md) compares separate lookups for each field, an application that prepares a `Lazy` for every line and a typed `Extend` that converts selected lines.
 
-## 明細 1 万件の配列を走査する費用
+## Visiting an array of 10,000 lines
 
-[明細を位置で照合する例](StructuralView.Benchmarks/ArrayVisitors.cs) では、同じ配列に手書きの定義（`defined`）と生成した定義（`generated`）を適用します。インデックスを 0 から始まる i とし、各明細は ID が i、単価が i + 0.5、重量が 2 × i です。変更時は単価だけを 1 増やします。比較用の明細と配列は同値の場合も左右で別々に作ります。
+The [positional matching example](StructuralView.Benchmarks/ArrayVisitors.cs) applies a hand-written schema (`defined`) and a generated schema (`generated`) to the same array. For a zero-based index `i`, the ID is `i`, price is `i + 0.5` and weight is `2 × i`. Only the price changes, increasing by 1. The two sides use separate arrays and line instances even when their values are equal.
 
-この例では `VisitValues` と `VisitChanges` が、配列をたどる前に各項目の型と取得関数を一度だけ確定します。対象は、位置で照合し、要素の直下に単一値が 1～4 個だけあり、既定の比較を使い、取得順と比較順が同じ場合です。4 個は JIT が生成する処理の大きさを抑えるための内部上限です。スキーマには何個でも項目を置けます。
+In this example, `VisitValues` and `VisitChanges` resolve each field's type and getter once before traversing the array. This path applies to elements matched by position with one to four direct scalar fields, default comparison and the same read and comparison order. Four is an internal limit on the size of the code the JIT generates. Schemas can contain any number of fields.
 
-途中の要素が null なら、その位置から通常のツリー走査を続けます。キー照合、項目の一部だけを選んだ比較、循環の検査が必要な場合や Native AOT でも通常の走査を使います。[停止・例外・通知順の検査](../tests/SelectionContracts/ArrayVisits.cs) は一回の走査を対象にしています。取得結果を再利用する `Read` と `Compare` は従来どおりツリーで値や差分を共有します。
+If the visitor encounters a null element, ordinary tree traversal continues from that position. Key matching, comparisons of selected fields, cases requiring cycle detection and Native AOT also use ordinary traversal. The [tests for early termination, exceptions and event order](../tests/SelectionContracts/ArrayVisits.cs) cover a single pass. `Read` and `Compare` share values and changes through the tree for reuse.
 
 ```sh
 dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
@@ -58,22 +58,22 @@ dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror -p:Ben
 dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.Benchmarks.dll --array
 ```
 
-| 操作 | 検査する結果 |
+| Operation | Expected result |
 |---|---|
-| `array/values` | 30,000 値の合計 199,985,000 |
-| `array/values-first` | 先頭の ID 0 を受け取って停止 |
-| `array/changes` | インデックスが 10 の倍数の 1,000 件が変更、差の合計 1,000 |
-| `array/equal` | 同値の全要素を調べて差分 0 件 |
-| `array/changes-first` | `array/changes` の最初の変更で停止、差は 1 |
-| `array/changes-last` | 末尾だけを変更し、最初の変更で停止、差は 1 |
+| `array/values` | The 30,000 values sum to 199,985,000. |
+| `array/values-first` | Stop after receiving the first ID, 0. |
+| `array/changes` | The 1,000 lines at indices divisible by 10 change. The sum of the differences is 1,000. |
+| `array/equal` | Check all equal elements and report zero changes. |
+| `array/changes-first` | Stop at the first change in `array/changes`. The difference is 1. |
+| `array/changes-last` | Change only the last line and stop at the first change. The difference is 1. |
 
-構造体の Visitor を `ref` で渡し、件数、合計、完了と停止を検査します。`array/startup` は別プロセスで定義の初回取得から `array/changes` の完了までを 3 回測ります。入力の作成は計測外です。ほかの行は定義を再利用し、予熱後に順番を入れ替えて 7 組測ります。配列の走査では 1 標本が約 20 ms 以上になるまで反復数を増やします（最大 16,384 回）。
+A visitor struct passed by `ref` checks counts, sums and whether the traversal completed or stopped. `array/startup` measures three separate process runs from the first schema access through the end of `array/changes`. Input construction is outside the timed region. Other rows reuse the schema, warm up and measure seven pairs with alternating order. For array traversal, the iteration count increases until a sample takes about 20 ms or more, up to 16,384 iterations.
 
-`time_ratio` と `alloc_ratio` の基準はその回の `defined` です。別コミットと比べるときは同じ環境で `generated` の中央値（µs）、割り当て量（B/回）、`OrderBatch` の生成ソース量を比較してください。この計測は `--verify` の対象外です。
+`time_ratio` and `alloc_ratio` use `defined` from the same run as the baseline. To compare commits, use the same environment and compare median time (µs) and allocation (bytes per operation) for `generated`, along with the size of the generated `OrderBatch` source. The `--verify` checks exclude this benchmark.
 
-## 不変の注文をそのまま比較する費用
+## Comparing the same immutable order
 
-[同一参照の測定](StructuralView.Benchmarks/SnapshotComparison.cs)では 4,096 件の明細を持つ同じ注文を左右に渡す場合（`same`）と、別々に作った注文の先頭（`first`）または末尾（`last`）の単価だけが変わる場合を比べます。
+The [identity benchmark](StructuralView.Benchmarks/SnapshotComparison.cs) uses orders of 4,096 lines. It compares one order with itself (`same`), then compares independently constructed orders with a unit price change only on the first (`first`) or last (`last`) line.
 
 ```sh
 dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror
@@ -82,120 +82,120 @@ dotnet build benchmarks/StructuralView.Benchmarks -c Release -warnaserror -p:Ben
 dotnet benchmarks/StructuralView.Benchmarks/bin/Release/net11.0/StructuralView.Benchmarks.dll --identity
 ```
 
-全体（`full`）、全明細の単価（`all`）、先頭のキー 7 の単価（`one`）、単価が 1200.5 以上の明細（`where`）で毎回 `Compare` を作り、変更件数を数えます。条件付きの先頭は変更後だけが条件を満たします。キー 7 だけの選択では末尾の変更を含みません。
+Each iteration calls `Compare` and counts changes. The four scopes are the entire order (`full`), all unit prices (`all`), the first unit price at key 7 (`one`) and lines priced at least 1200.5 (`where`). When the first price goes from 1,200 to 1,200.5, that line matches the filter only after the change. Selecting just key 7 excludes the change to the last line.
 
-`all/reuse` は取得済みの同一ツリーを毎回 `CompareTrees` の両側に渡します。`all/read-once` は毎回一度だけ `Read` し、その結果を両側に渡します。計時に定義の構築、左右の詳細の表示、入力の保持期間の検査は含めません。片側だけを残したときの入力の寿命は[弱参照を使って別に検査します](../tests/ChangeReuse/SnapshotSharing.cs)。
+`all/reuse` passes the same previously read tree as both arguments to `CompareTrees` on each iteration. `all/read-once` calls `Read` once per iteration and passes its result on both sides. Timing excludes schema construction, displaying details and input lifetime checks. A [separate weak reference test](../tests/ChangeReuse/SnapshotSharing.cs) checks lifetime when only one side is retained.
 
-## 生成・固定 ID・状態型を使う場合の費用
+## Generated schemas, stable IDs and stateful prices
 
 ```sh
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --definitions
 ```
 
-[在庫の測定](StructuralView.Benchmarks/Definitions.cs)では同じ座標、配送オプション、部品を選び、生成・Reflection・固定 ID を付けた生成定義で変更 3 件を確かめます。`compare` は入力から比較し、`compare-trees` は取得済みの二つのツリーから毎回新しく比較します。初回の定義構築と選択の費用は含みません。
+The [inventory benchmark](StructuralView.Benchmarks/Definitions.cs) selects the same coordinate, delivery options and component. It expects three changes using a generated schema, reflection and a generated schema with a stable ID. `compare` starts with the inputs. `compare-trees` makes a fresh comparison from two previously read trees each time. The initial cost of building the schema and selecting fields is excluded.
 
-`check-translations` は入力を読まずに翻訳の不足を検査します。この例では明示的な翻訳キーがなく、定義をたどる分を測ります。価格の `scalar` と `variant` は同じ独自型を使い、通常値の取り出し方だけを後者に登録します。各時間は 7 標本の中央値です。一括計算と単独の追加は[別の測定](../docs/bulk-pricing.md)で比較できます。
+`check-translations` checks for missing translations without reading input data. With no explicit translation keys in this example, it measures the cost of walking the schema. `scalar` and `variant` use the same custom price type. Only `variant` registers how to extract a normal value. Each time is the median of seven samples. For adding calculations in bulk or individually, see [the separate comparison](../docs/bulk-pricing.md).
 
-## 保存した画面を開く費用
+## Reopening a saved screen
 
-300 件の注文明細から 1・16・128 件の単価をキーで選びます。保存した順に単価を読み直せることを確認してから、[各操作を計測します](StructuralView.Benchmarks/Restore.cs)。
+The [restore benchmark](StructuralView.Benchmarks/Restore.cs) selects 1, 16 or 128 unit prices by key from an order of 300 lines. Before timing, it checks that it can read the prices in the order in which they were saved.
 
 ```sh
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restore
 ```
 
-`select` は準備済みの項目指定から選択を作り、`save` は選択を JSON に変換します。`restore` は選択の JSON を読み、重複やキー、照合規則を検査して選択を復元します。
+`select` builds a selection from prepared field requests. `save` converts the selection to JSON. `restore` reads that JSON, checks for duplicates, validates keys and matching rules, and restores the selection.
 
-`export-parts` と `restore-parts` は[選択を列に分けた指定](../docs/selection-parts.md)の出力と復元を測ります。実際の DB への入出力は含みません。`verify+restore` には保存した定義の読み込みと現在の定義との比較も含めます。`read` は復元済みの選択で注文を読み、単価を取得できた件数を数えます。ファイルへの読み書き、注文データの作成、起動時間は含みません。7 標本の中央値で時間と 1 操作あたりの割り当て量を表示します。
+`export-parts` and `restore-parts` measure exporting and restoring [a selection split into columns](../docs/selection-parts.md). Database I/O is excluded. `verify+restore` also loads the saved definition and compares it with the current schema. `read` reads the order with a restored selection and counts the unit prices retrieved. File I/O, order creation and startup are excluded. The results report the median time and allocated bytes per operation over seven samples.
 
-## 表示用ツリーを使い回す費用
+## Reusing a display tree
 
-自作画面で左右の単価の表示文字列を走査する場合を [別に計測できます](StructuralView.Benchmarks/Display.cs)。
+The [display benchmark](StructuralView.Benchmarks/Display.cs) measures scanning the unit price strings on both sides in a custom UI.
 
 ```sh
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --display
 ```
 
-512 明細から単価を選び、8 件の変更、全件の変更、全件の追加、全件の削除を比べます。表示言語は日本語、数値書式はドイツ語です。追加・削除に伴う子項目の読み取りを含め、初回の表示を済ませてから測ります。
+The selection covers unit prices for 512 lines. Scenarios change eight lines, change all lines, add all lines or remove all lines. The UI language is Japanese and number formatting is German. Timing starts after the first display, including reading children of added and removed lines.
 
-| 操作 | 計測に含む処理 |
+| Operation | Timed work |
 |---|---|
-| `display` | 比較結果から `ForDisplay` で表示ツリーを作り、両側の `Values` で `Text` の長さを合計 |
-| `display-reuse` | 表示ツリーを保持し、同じ合計値を再計算 |
+| `display` | Create a display tree from the comparison using `ForDisplay` and sum the lengths of `Text` across `Values` on both sides. |
+| `display-reuse` | Keep the display tree and calculate the same sum again. |
 
-両行の `live_B` は比較結果を保持したまま表示用の比較結果を追加した場合の推定保持量です。入力値の再取得や再比較は 0 回です。これは画面の描画処理を含まない参考計測です。`--verify` の対象は次の節以降の条件です。
+For both rows, `live_B` estimates the additional memory retained by the display comparison when the original comparison is already retained. There are zero new input reads or comparisons. This measurement excludes UI drawing. The following sections describe the conditions for `--verify`.
 
-## 入力と事前検査
+## Inputs and preliminary checks
 
-[入力](StructuralView.Benchmarks/Orders.cs) のインデックスを 0 から数えます。ID はインデックス + 7、単価は 1,200 + インデックス、数量は 1 です。左右に別の配列と明細を作り、変更対象の明細の単価だけを 0.50 増やします。順序とキー集合は同一です。
+For each zero-based index in the [input](StructuralView.Benchmarks/Orders.cs), the ID equals the index plus 7, the unit price is 1,200 plus the index and quantity is 1. Create separate arrays and lines for each side. On affected lines increase only the unit price by 0.50. The order and key sets are identical.
 
-- `index` は位置、`key` は ID で照合します。`full` は全明細の単価と数量を比較し、`price` は全明細の単価だけを選びます。ID の取得回数は値の取得と分けて数えます。
-- `None` は変更なし、`First` と `Last` は先頭または末尾の 1 件、`Sparse` はインデックス 31 から 64 件ごと（512 件では 8 件）、`All` は全明細を変更します。
-- 小規模な入力と 64・256 件の境界を含む 0、1、2、63、64、65、255、256、257、512 件の計 200 条件で、変更の種類、経路、変更前後の値、順序、停止位置、評価回数を検査します。計時するのは 512 件です。
-- `Sparse` の表示言語と数値書式は `ja-JP/ja-JP`、`en-US/en-US`、`ja-JP/de-DE` の 3 通りです。単価の訳と変更前後の書式を確認し、文字列と `StringWriter` の出力を改行 LF で全文照合します。
+- `index` matches by position and `key` matches by ID. `full` compares unit price and quantity for every line. `price` selects only unit prices across all lines. The counters distinguish reading the ID from reading values.
+- `None` leaves all lines unchanged. `First` and `Last` change only the first or last line. `Sparse` changes every 64th line starting at index 31 (eight of 512). `All` changes every line.
+- Checks cover 200 conditions with input sizes 0, 1, 2, 63, 64, 65, 255, 256, 257 and 512, including small inputs and the boundaries at 64 and 256. They check each change's kind, path, old and new values, order, stopping position and evaluation counts. Timed runs use 512 lines.
+- `Sparse` uses three UI language and number format pairs, `ja-JP/ja-JP`, `en-US/en-US` and `ja-JP/de-DE`. Checks cover the translated unit price label and old and new number formatting. The returned string and `StringWriter` output must match in full with LF line endings.
 
-## 基準と測定範囲
+## Baselines and scope
 
-[実行処理](StructuralView.Benchmarks/Scenario.cs) は、各組で同じ入力から同じ結果を返すことを確認します。`time_ratio` と `alloc_ratio` は同じ入力条件での対象の中央値を基準の中央値で割った値です。
+The [benchmark driver](StructuralView.Benchmarks/Scenario.cs) checks that the two methods in each pair produce the same result on the same input. `time_ratio` and `alloc_ratio` divide the candidate median by the baseline median under the same conditions.
 
-| 基準 | 対象 | 1 操作で得る結果 | 時間比の上限 |
+| Baseline | Candidate | Result per operation | Time ratio limit |
 |---|---|---|---:|
-| count | visit | `Compare(before, after).Changes.Count()` と `VisitChanges` による変更件数 | 1.5 |
-| has | stop | `HasChanges` と最初の変更で停止する `VisitChanges` による変更の有無 | 2 |
-| details | reuse | 新規比較または列挙済みの比較から、変更した明細の位置と単価の前後値を読み取った集計値 | 0.5 |
-| markdown | writer | 差分を列挙済みの同じ比較から `RenderMarkdown` または `WriteMarkdown` で作る文字列 | 2 |
-| warm/Reflection | warm/生成 | 作成済みの各定義を使い、新規比較で数える変更件数 | 2.5 |
+| count | visit | Count changes via `Compare(before, after).Changes.Count()` or `VisitChanges`. | 1.5 |
+| has | stop | Detect any changes via `HasChanges` or `VisitChanges` stopping at the first change. | 2 |
+| details | reuse | Aggregate line positions and old and new unit prices using a new comparison or one already enumerated. | 0.5 |
+| markdown | writer | Produce a string with `RenderMarkdown` or `WriteMarkdown` from the same previously enumerated comparison. | 2 |
+| warm/Reflection | warm/generated | Count changes in a new comparison using previously built schemas. | 2.5 |
 
-[生成と Reflection](StructuralView.Benchmarks/Startup.cs) は同じ属性付き注文の全項目を対象に、キー照合と `Sparse` の差分列挙まで行います。`startup` は各手法を別プロセスで 3 回ずつ起動し、入力作成後の定義の初回取得から列挙完了までを測ります。プロセス自体の起動時間とビルド時間は含みません。生成ソースのバイト数と行数は実際のコンパイラー出力から取得します。
+The [generation and reflection benchmark](StructuralView.Benchmarks/Startup.cs) covers all fields of the same annotated order, matching by key and enumerating `Sparse` changes. For `startup` each method runs three times in separate processes. Timing begins with the first schema access after input construction and ends after enumeration. Build time and process launch are excluded. Generated bytes and line counts come from the actual compiler output.
 
-## 測定値と回帰判定
+## Measurements and regression checks
 
-- [計測器](StructuralView.Benchmarks/Measurements.cs) は段階的コンパイルを無効にした単一スレッドで動作します。通常は各処理を 3 回実行してから、1 標本が約 2 ms 以上になるまで反復数 `iterations` を倍増し、最大 16,384 回にします。実行順を入れ替えながら 7 組を測り、1 操作あたりの時間の中央値・最小値・最大値を µs で出力します。
-- `B/op` は `GC.GetAllocatedBytesForCurrentThread()` の差を反復数で割った値の中央値です。`live_B` は、入力と定義を保持したまま独立した結果 8 件を追加した前後で、完全 GC 後のヒープ使用量から断片化分を除いて求めた 1 件分の増加量です。3 回の中央値を使い、負の推定値は 0 にします。詳細では比較 1 件の保持量を両行に示し、表示では出力文字列だけを保持します。件数や真偽値だけを返し、結果の保持量を計測しない行は `-` で示します。保持量は GC の影響を受ける参考値です。
-- `keys`、`prices`、`quantities` は左右を合わせたキー・単価・数量の取得回数、`equals` は値の等価比較回数です。キーのハッシュ計算は含みません。表示と再列挙ではすべて 0 回を要求します。生成と Reflection の比較には計数用の関数を挟まず、該当欄に `-` を出力します。
-- 正しさの検査に失敗すると常に異常終了します。`--verify` では割当量と生成ソース量にも上限を設けます。時間比が 7 組中 5 組以上で上限を超える場合、反復数を 4 倍にして開始順を逆にし、再び 5 組以上で超えた場合に異常終了します。初回起動の時間と保持量は判定から外します。同じ実装に由来する両経路の一様な遅れは、この時間比だけでは検出できません。
+- The [measurement code](StructuralView.Benchmarks/Measurements.cs) runs on one thread with tiered compilation disabled. Normally it performs three warm-ups, then doubles `iterations` until a sample takes about 2 ms or more, up to 16,384 iterations. Seven pairs run in alternating order. Median, minimum and maximum times are in microseconds per operation.
+- `B/op` is the median increase in `GC.GetAllocatedBytesForCurrentThread()` divided by the number of iterations. To estimate `live_B`, keep the input and schema alive and add eight independent results. Measure the change in heap usage after full garbage collection, excluding fragmentation, and divide by eight. Use the median of three runs and clamp negative estimates to zero. Both detail rows report the retained size of a single comparison. Output measurements retain just the rendered string. A dash marks operations such as a count or Boolean result whose retained size was not measured. Garbage collection can affect these estimates.
+- `keys`, `prices` and `quantities` count reads of keys, unit prices and quantities across both sides. `equals` counts value comparisons and excludes key hash calculations. Display and repeated enumeration must leave all counters at zero. Generated and reflection comparisons run without counter wrappers and show a dash in those columns.
+- A correctness failure always stops the run. `--verify` also limits allocations and generated source size. If at least five of seven pairs exceed the time ratio limit, the benchmark quadruples the iterations and reverses the starting order. At least five violations on the second pass fail the check. Startup time and retained memory fall outside these checks. A slowdown common to both paths can go undetected by the ratio alone.
 
-割当量の上限は明細 512 件での実測値に余裕を加えた値です。変更数を C とし、B 単位で判定します。
+Allocation limits include headroom above the measured values for 512 lines. C is the number of changes. All limits below are in bytes.
 
-| 対象 | 上限 |
+| Operation | Limit |
 |---|---:|
-| visit、stop | 6,500 ＋ キー付きなら 7,000 ＋ 単価選択なら 4,500 |
-| count | 50,000 ＋ min(20,000, 2,000 × C) ＋ 1,600 × C |
-| details | count の上限 ＋ 400 × C |
+| visit, stop | 6,500 + 7,000 for keyed matching + 4,500 for price selection |
+| count | 50,000 + min(20,000, 2,000 × C) + 1,600 × C |
+| details | count limit + 400 × C |
 | has / reuse | 50,000 / 512 |
-| markdown、writer | 65,000 |
+| markdown, writer | 65,000 |
 | startup / warm | 1,000,000 / 100,000 |
-| 注文の生成ソース | 8,192 |
+| Generated order source | 8,192 |
 
-## 測定例
+## Example results
 
-2026-12-14 に StructuralView 0.1.0 のソースで測定しました。Debian 13 x64、Intel Xeon Platinum 8573C、`DOTNET_PROCESSOR_COUNT=2`、ワークステーション GC、SDK 11.0.101、ランタイム 10.0.16、生成器のビルド依存は Microsoft.CodeAnalysis.CSharp 4.14.0 です。
+These measurements used the StructuralView 0.1.0 sources on 2026-12-14. The environment was Debian 13 x64, Intel Xeon Platinum 8573C, `DOTNET_PROCESSOR_COUNT=2`, workstation GC, SDK 11.0.101, runtime 10.0.16 and Microsoft.CodeAnalysis.CSharp 4.14.0 as a generator build dependency.
 
-キー付きの明細 512 件から単価を選んだ `key/price/Sparse` の例です。表示は日本語、数値書式はドイツ語です。比は上表の各組の基準に対する値です。
+The `key/price/Sparse` case selects unit prices from 512 keyed lines. It uses Japanese labels and German number formatting. Ratios use the corresponding baselines above.
 
-| 処理 | 中央値 µs | 最小～最大 µs | 時間比 | 割当 B | 割当比 | 保持 B | キー取得 | 単価取得 | 値比較 |
+| Operation | Median µs | Range µs | Time ratio | Allocated B | Allocation ratio | Retained B | Key reads | Price reads | Value comparisons |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| count | 91.787 | 83.360～110.344 | 1 | 54,232 | 1 | — | 1,024 | 1,024 | 512 |
-| visit | 39.303 | 37.049～47.062 | 0.428 | 12,760 | 0.235 | — | 1,024 | 1,024 | 512 |
-| has | 28.289 | 23.671～51.852 | 1 | 18,936 | 1 | — | 1,024 | 64 | 32 |
-| stop | 20.969 | 17.788～24.858 | 0.741 | 12,760 | 0.674 | — | 1,024 | 64 | 32 |
-| details | 90.430 | 86.695～129.375 | 1 | 60,632 | 1 | 55,248 | 1,024 | 1,024 | 512 |
-| reuse | 0.410 | 0.400～0.555 | 0.00454 | 40 | 0.00066 | 55,248 | 0 | 0 | 0 |
-| markdown | 54.102 | 50.175～57.788 | 1 | 35,696 | 1 | 1,616 | 0 | 0 | 0 |
-| writer | 55.439 | 50.785～74.976 | 1.02 | 35,696 | 1 | 1,616 | 0 | 0 | 0 |
+| count | 91.787 | 83.360–110.344 | 1 | 54,232 | 1 | — | 1,024 | 1,024 | 512 |
+| visit | 39.303 | 37.049–47.062 | 0.428 | 12,760 | 0.235 | — | 1,024 | 1,024 | 512 |
+| has | 28.289 | 23.671–51.852 | 1 | 18,936 | 1 | — | 1,024 | 64 | 32 |
+| stop | 20.969 | 17.788–24.858 | 0.741 | 12,760 | 0.674 | — | 1,024 | 64 | 32 |
+| details | 90.430 | 86.695–129.375 | 1 | 60,632 | 1 | 55,248 | 1,024 | 1,024 | 512 |
+| reuse | 0.410 | 0.400–0.555 | 0.00454 | 40 | 0.00066 | 55,248 | 0 | 0 | 0 |
+| markdown | 54.102 | 50.175–57.788 | 1 | 35,696 | 1 | 1,616 | 0 | 0 | 0 |
+| writer | 55.439 | 50.785–74.976 | 1.02 | 35,696 | 1 | 1,616 | 0 | 0 | 0 |
 
-この入力では、変更を数えるだけなら `visit` の割当量は `count` の約 24% でした。詳細を再利用すると、比較 1 件の保持に約 55 KB を使い、再列挙ごとの割当量は 40 B でした。単価だけを選んだため、数量の取得は全行程で 0 回でした。
+For this input, counting changes with `visit` allocated about 24% as much as `count`. Reusing details retained approximately 55 KB per comparison and allocated 40 B for each repeated enumeration. Selecting prices alone meant that quantity reads stayed at zero throughout.
 
-先頭だけを変更した `key/full/First` の `stop` では単価を左右 1 回ずつ取得し、末尾だけを変更した場合は計 1,024 回取得しました。照合用のキーは両方とも計 1,024 回取得しました。位置で照合する `index` ではキーの取得がありません。
+With only the first line changed (`key/full/First`), `stop` read the unit price once on each side. With only the last line changed, it read 1,024 unit prices in total. Matching read 1,024 keys in both cases. Positional matching (`index`) needed no key reads.
 
-この注文モデルで生成される C# コードは 76 行、5,725 B です。Reflection の追加生成量は 0 B です。初回は別プロセス 3 回の中央値で、Reflection が 218.9 ms、生成が 213.8 ms（0.977 倍）でした。定義を再利用した場合の中央値は順に 523.9 µs と 501.3 µs（0.957 倍）で、割当量はどちらも 57,992 B です。初回の計測値には JIT の時間も含まれます。再利用時の計測範囲はそれぞれ 406～2,755 µs と 409～1,317 µs で重なるため、この結果だけでは速度の優劣を判断できません。
+For this order model the generator produced 76 lines of C# (5,725 B). Reflection produced no additional source. Initial access, including JIT time, had a median over three separate processes of 218.9 ms with reflection and 213.8 ms with generation (0.977×). Reusing schemas took 523.9 µs and 501.3 µs respectively (0.957×), both allocating 57,992 B. The observed ranges for reuse overlap (406–2,755 µs and 409–1,317 µs), so these results cannot establish which method is faster.
 
-## コミット間で性能を比較する
+## Comparing commits
 
-[比較記録と実測結果](https://github.com/Immutive/StructuralView/issues/68) では、同じランタイムと CPU を使い、2 版の測定順を交互に変えています。
+The [measurements and comparison log](https://github.com/Immutive/StructuralView/issues/68) use the same runtime and CPU, alternating which version runs first.
 
-1. 基準版と候補版を別のディレクトリで Release ビルドします。ビルド後に各ディレクトリで `--verify`、`--array`、`--display` をそれぞれ実行し、標準出力を別々のファイルに保存します。計算の追加を調べるときは [単価の共有](price-sharing.md) の `--pricing` も使います。
-2. 操作名と計測方法、件数、結果、該当する取得回数が同じことを確認します。各回で 2 版を順に実行し、3 回ずつの `median_us` の中央値と `B/op` を比べます。版の間の時間比は同じ操作の候補版の時間を基準版の時間で割ります。TSV の `time_ratio` は各実行内の別方式との比率です。
-3. 変更を数える場合と、詳細を保持して再利用する場合を分けます。変更していない経路にも一様な遅れが見られる場合は、並行負荷、ランタイム、GC 設定をそろえて再確認します。単発の比率から上限を変更しません。
+1. Build the baseline and candidate in separate directories in Release mode. In each, run `--verify`, `--array` and `--display` separately and save their standard output to different files. For changes involving calculations, also run [the price sharing benchmark](price-sharing.md) with `--pricing`.
+2. Check that operation names, measurement procedures, counts, results and applicable read counts match. Run both versions in sequence for each pair. Compare the median of `median_us` and `B/op` over three runs per version. For a cross-version time ratio, divide candidate time by baseline time for the same operation. The TSV column `time_ratio` compares two methods within a single run.
+3. Separate counting changes from retaining and reusing details. If unchanged paths also slow down, repeat with matched load, runtime and GC settings. Keep the limits unchanged until repeated measurements support a revision.
 
-CI の判定は上記の `--verify` の範囲です。`--array`、`--display`、`--pricing` は個別の調査用です。実行環境や結果の保持範囲によって変動するため、初回起動や保持量も含め、これらの手動測定値をそのまま CI の合否には使いません。
+CI uses the `--verify` conditions above. `--array`, `--display` and `--pricing` are for targeted investigations. The environment and which results stay alive affect the readings. These manual measurements, startup time and retained memory do not determine CI pass or failure.

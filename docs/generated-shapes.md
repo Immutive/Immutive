@@ -1,10 +1,10 @@
-# 在庫の座標、配送のビット、部品の内訳を型付きで選ぶ
+# Select inventory cells, delivery flags and component quantities
 
-[English](generated-shapes.en.md) ・ [ガイド一覧](README.md)
+[日本語](generated-shapes.ja.md) · [All guides](README.md)
 
-倉庫の在庫表から一か所の数量を選び、配送オプションの変更と一緒に確認します。部品は組立先を経由して再び部品に戻る型です。入力には末端のある不変のデータを渡します。配列や辞書は評価結果を使い終えるまで、要素も含めて変更しません。
+Pick one quantity from a warehouse grid and check it together with changes to delivery options and a component. A `Part` can refer to another `Part` through an `AssemblyPlan`. Supply immutable input with finite branches. Keep arrays, dictionaries and their contents unchanged while using the results.
 
-次のコードは、C# 14 で [`Immutive.StructuralView` パッケージを参照するコンソールアプリ](package-usage.md)の `Program.cs` 全体です。[実行できる検証コード](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)では、同じ選択を生成した定義と Reflection の定義の間で復元します。
+Use this complete `Program.cs` in [a C# 14 console app that references `Immutive.StructuralView`](package-usage.md). The [runnable checks](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) also restore selections across generated and reflection-based definitions.
 
 ```csharp
 using System;
@@ -22,8 +22,8 @@ var after = new Inventory(
 
 var fields = Inventory.StructureFields;
 var schema = Inventory.StructureSchema;
-// 一つの座標、すべての有効なビット、子部品の数量だけを比較します。
 // Compare one cell, every set bit and just the component's quantity.
+// 一つの座標、すべての有効なビット、子部品の数量だけを比較します。
 var selected = schema.Select(
     fields.Stock.Cells.ByCoordinate(0, 1),
     fields.Options.All(),
@@ -48,74 +48,61 @@ public sealed record Part(int Quantity, AssemblyPlan? Assembly);
 public sealed record AssemblyPlan(Part Component);
 ```
 
-選んだ在庫は 17 から 18、子部品の数量は 5 から 3 に変わり、冷凍の指定が一つ外れます。座標 `(0, 0)` の在庫は選んでいないので変更に含まれません。
+The stock at the selected coordinate changes from 17 to 18. The component quantity drops from 5 to 3. The shipment loses the `Frozen` flag. Those are the three changes. Coordinate `(0, 0)` falls outside the selection.
 
-以降の `Stock`、`Warehouse`、`Routes` などは[検証コードのモデル](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)です。別の型での選択例を試すときは、ファイル内の同名の型宣言と組み合わせてください。
+The `Stock`, `Warehouse` and `Routes` types below are separate [models in the test program](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs). Use the corresponding declarations in that file when trying the other selections.
 
-## 配列の範囲と要素
+## Array bounds and elements
 
-### 一覧の要素がさらに一覧の場合
+### Nested lists
 
-`ImmutableArray<ImmutableArray<int>>`、`List<List<int>>`、`IReadOnlyList<IReadOnlyList<int>>`、
-`int[][]` では内側も繰り返しです。[在庫を比較する実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の
-`CheckNestedSequences` では `Stock.StructureFields.Batches.ByIndex(0).All()` で最初のまとまりの数量をすべて選びます。先頭の数量だけを選ぶには `Stock.StructureFields.Batches.ByIndex(0).ByIndex(0)` を使います。
-同じ長さで数量が変われば `$.Batches[0][0]` で変更を検出します。要素の内容と順序が同じで容量だけが違えば変更は 0 件です。
+For `ImmutableArray<ImmutableArray<int>>`, `List<List<int>>`, `IReadOnlyList<IReadOnlyList<int>>` and `int[][]`, each inner list is itself a repeated field. In the [inventory example](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs), `CheckNestedSequences` uses `Stock.StructureFields.Batches.ByIndex(0).All()` to select all quantities in the first batch. Use `Stock.StructureFields.Batches.ByIndex(0).ByIndex(0)` for the first quantity alone. The comparison detects a changed quantity at `$.Batches[0][0]` even if the length stays constant. A change to list capacity alone produces no differences when the contents and order stay the same.
 
-位置で照合する各段では `All()` または `ByIndex(index)` を指定します。一番内側の要素がキー付きの明細なら
-`Stock.StructureFields.Lines.ByIndex(0).ByKey(1).Price` で単価を選べます。明細のキーはその一覧の中で一意にします。
-手書きの場合は `StructureSchema.SequenceValues<List<int>, int>("batch", out var quantities)` で内側を定義し、
-外側の `Repeat` に渡します。さらにもう一段追加するときやオブジェクトを要素にするときは `StructureSchema.Sequence` を使います。
+At each positional level, use `All()` or `ByIndex(index)`. If the innermost list contains keyed lines, `Stock.StructureFields.Lines.ByIndex(0).ByKey(1).Price` selects the unit price of line 1 in the first list. Each key must be unique within its own list.
 
-[商品コードを比較する例](../tests/SelectionContracts/StableIds.cs) の `CheckSequenceRules` では、
-商品コードに固定 ID `sku` を付け、大文字と小文字を区別せずに比較し、大文字で表示します。
-一覧の内側で商品をキーで選んでも、保存した選択を復元しても、`a` と `A` の変更は 0 件で、表示はどちらも `A` です。
-配置先で項目 ID を付け直すには、`WithFieldId` で一覧の各段に `All()` を指定します。
+For a handwritten schema, define the inner sequence with `StructureSchema.SequenceValues<List<int>, int>("batch", out var quantities)`. Pass it to the outer `Repeat`. Use `StructureSchema.Sequence` to add another level or to define object elements.
 
-一覧を直接 2〜32 段入れ子にする場合、内側の一覧までは位置で照合します。末端の要素には単一値か null 非許容のオブジェクトを使えます。オブジェクトには照合キーを指定できます。
-途中に辞書や集合を挟む場合、末端がビット集合やキー付きの単一値の場合、直接入れ子の一覧を経由して再帰する場合は、
-一段を名前付きのレコードに分けます。未対応の形状には `SVGEN002` が出ます。
+In the [product code example](../tests/SelectionContracts/StableIds.cs), `CheckSequenceRules` assigns the stable ID `sku` to a product code, compares codes case-insensitively and displays uppercase text. Even after selecting a product by key in a nested list or restoring a saved selection, `a` and `A` compare equal and both display as `A`. To assign a field ID at a particular placement, use `WithFieldId` with `All()` at each level.
 
-### 矩形配列の場合
+The generator supports 2 to 32 directly nested sequence levels. It matches the containing lists by position. The final elements can be scalars or non-nullable objects. Objects may carry matching keys. Use a named record at an intermediate level if the chain includes a dictionary or set, ends in a set of flags or a keyed scalar, or recurses through directly nested lists. Unsupported shapes produce `SVGEN002`.
 
-矩形配列は `Shape` と `Cells` を持つグループです。`fields.Stock.Shape` で次元ごとの下限と長さを取得できます。ある次元の長さが 0 の配列でも範囲は残り、`fields.Stock.Cells.All()` で得る要素は 0 件です。
+### Rectangular arrays
 
-`ByCoordinate` には実際の添字を次元順に渡します。下限が負なら `ByCoordinate(-2, 5)` のように指定できます。次元数の不一致は選択時に拒否します。座標が配列の範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。セルがオブジェクトなら `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のようにさらに項目を選べます。
+A rectangular array is a group with `Shape` and `Cells`. Select `fields.Stock.Shape` for each dimension's lower bound and length. Even when one dimension has length zero, the bounds remain available and `fields.Stock.Cells.All()` returns zero elements.
 
-## 配送オプションの変更
+Pass the actual indices to `ByCoordinate` in dimension order. A negative lower bound can make `ByCoordinate(-2, 5)` a valid selection. The schema rejects an incorrect number of indices when you select the field. A coordinate outside the array produces `Missing`. A null array produces `NullAncestor`. For object cells, continue down the path, as in `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count`.
 
-`[Flags]` は有効なビットを要素とする集合です。低いビットから順に、名前のないビットや宣言幅の符号ビットも一つずつ取得します。0 は空集合です。配送経路ごとにオプションがあれば `Routes.StructureFields.Stops.ByIndex(0).All()` で先頭の経路のビットを選びます。
+## Delivery options
 
-`fields.Options.ByKey(Delivery.Frozen)` は特定のビットをその場で確認する指定です。列挙値のキーを含む指定の保存には対応していません。全ビットを対象にする `All()` は保存できます。
+A `[Flags]` enum represents a set of active bits. Reading visits each set bit from low to high, including unnamed bits and the sign bit of the declared underlying type. Zero represents an empty set. For options grouped by route, `Routes.StructureFields.Stops.ByIndex(0).All()` selects the bits on the first route.
 
-オプション全体を一つの変更として比較したい場合は、宣言を `[property: StructureSchemaScalar] Delivery Options` とし、`fields.Options` を選びます。単一値と集合では項目の種類が変わるので、保存した指定も選び直します。
+Use `fields.Options.ByKey(Delivery.Frozen)` for a runtime check of one bit. Selections containing enum keys cannot be saved. Select `All()` to save a selection covering all bits.
 
-## 一覧の照合キーと要素の比較
+To compare the options as a single value, declare `[property: StructureSchemaScalar] Delivery Options` and select `fields.Options`. Recreate saved selections when switching between a scalar and a set because the field kind changes.
 
-`[StructureSchemaScalar]` で一つの値として扱う料金にも、`[StructureSchemaKey]` で照合用のコードを指定できます。[料金の実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)の `CheckScalarKeys` では、`Basket.StructureFields.Items.ByKey(7)` で料金コード 7 の値全体を選びます。同じ 2 件を入れ替えると、一覧全体では並べ替えが 1 件、コード 7 だけの比較では変更が 0 件です。料金額を変えると、コード 7 の値全体に変更が 1 件生じます。辞書の値や矩形配列の要素として同じ料金を使う場合は、辞書のキーや配列の座標で照合します。
+## Match list elements by key and compare their values
 
-## 継承した項目とタプル
+A rate declared as a single value with `[StructureSchemaScalar]` can still have a matching code marked with `[StructureSchemaKey]`. In `CheckScalarKeys` in the [rates example](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs), `Basket.StructureFields.Items.ByKey(7)` selects the whole rate for code 7. Swapping the two rates produces one reorder in the full list and no changes for code 7 alone. Revising the amount produces one change to the whole rate for code 7. A dictionary containing these rates uses its own keys, and a rectangular array uses its coordinates.
 
-[継承とタプルの実行例](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs) の `CheckEffectiveMembers` では、
-基底の公開 `Id` を派生型の `internal new Id` が隠しています。キーの取得と値の取得は両方とも基底の公開宣言を使います。
-派生型に同名の公開項目がある場合や、公開プロパティをオーバーライドした場合は派生型の宣言を使います。
+## Inherited members and tuples
 
-モデルの項目と通常の一覧の要素にある 2〜7 個の要素の値タプルは、生成と Reflection のどちらでも `Item1`、`Item2` のような実フィールドで選びます。
-例えば `(int A, int B) Pair` の 2 番目は `Entries.StructureFields.Pair.Item2` です。生成する場合、辞書の値、矩形配列の要素、8 個以上の要素を持つタプルには、名前を付けたレコードを使います。既存の辞書がタプルの値を持つ場合は、[手書きで項目名と取得方法を指定](../tests/StructuralView.ViewKeys/NamedPrices.cs)できます。
+In [`CheckEffectiveMembers`](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs), a derived type hides the public base `Id` with `internal new Id`. Both the key getter and the value getter use the public base declaration. If the derived type has a public member with the same name or overrides a public property, the derived declaration takes precedence.
 
-`Span<T>` など保持できない型を取得対象や照合キーに指定した場合は、`StructureSchemaScalar` を付けても `SVGEN002` が出ます。
-読み取る必要がなければ `StructureSchemaIgnore` を指定して照合キーからも外します。[診断と別アセンブリでの検査](../tests/StructuralView.GeneratorTests/Program.cs)
+For value tuples of two to seven elements used as model members or ordinary list elements, both source generation and reflection select the actual fields `Item1`, `Item2` and so on. Select the second element of `(int A, int B) Pair` through `Entries.StructureFields.Pair.Item2`. For source generation, use a named record for dictionary values, rectangular array elements and tuples with eight or more elements. For an existing dictionary with tuple values, [specify member names and getters by hand](../tests/StructuralView.ViewKeys/NamedPrices.cs).
 
-## 再帰する枝の扱い
+A type that cannot be retained, such as `Span<T>`, produces `SVGEN002` when read as a value or used as a key, even with `StructureSchemaScalar`. If you do not need that member, apply `StructureSchemaIgnore` and remove it from the matching key. See the [diagnostic and cross-assembly tests](../tests/StructuralView.GeneratorTests/Program.cs).
 
-生成した定義は型を繰り返し参照できます。型の定義を一度だけ組み立て、利用時に必要な深さを選びます。グループに加え、キー付きの一覧、辞書の値、矩形配列の要素を経由して同じ型へ戻ることもできます。`GetDescendants(maxDepth: 3)` のように、項目を列挙する深さは明示します。
+## Recursive branches
 
-実際の入力は[全体が非循環であること](design.md#入力の不変性)が前提です。枝が祖先のオブジェクトに戻ると、その枝を評価した時点で `InvalidOperationException` が発生します。選択で通らない枝の循環を検出するために `Read` は使えません。別々の枝から同じ末端の部品を参照することはできます。
+A generated schema can refer to a type recursively. Each type's definition is built once. Choose how far to follow it when using the schema. A path can return to the same type through a group, a keyed sequence, dictionary values or rectangular array cells. Set an explicit depth for field enumeration, for example `GetDescendants(maxDepth: 3)`.
 
-[生成器の診断と対処方法](../src/StructuralView.Generator/README.md) · [v0.2.0 からの移行](compatibility.md)
+The [entire input must be acyclic](design.md#immutable-inputs). If a branch points back to an ancestor object, evaluating that branch throws `InvalidOperationException`. `Read` cannot check a branch your selection skips. Separate branches can share the same leaf part.
 
-## 検証する
+[Generator diagnostics and remedies](../src/StructuralView.Generator/README.md) · [Upgrade from v0.2.0](compatibility.md#upgrade-from-v020)
 
-リポジトリのルートで次のコマンドを実行します。[テストの起動元](../tests/StructuralView.GeneratorTests/Program.cs)が上記の検証コードを独立した C# プログラムとしてコンパイルし、警告、誤ったキー型、非ゼロ下限、null、保存と復元、比較結果と表示を検査します。
+## Run the checks
+
+Run these commands from the repository root. The [test harness](../tests/StructuralView.GeneratorTests/Program.cs) compiles the examples as independent C# programs. It checks warnings, incorrect key types, nonzero lower bounds, nulls, saving and restoring, comparison results and display.
 
 ```sh
 dotnet run --project tests/StructuralView.GeneratorTests -c Release -f net10.0

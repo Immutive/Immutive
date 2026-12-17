@@ -2,8 +2,8 @@ using Immutive.StructuralView;
 
 namespace OrderExample;
 
-// 割引額と手数料は並び順で意味が決まる。手数料が未確定なら null を入力する。
 // Discounts and fees match by position. A null fee means the amount is still unknown.
+// 割引額と手数料は並び順で意味が決まる。手数料が未確定なら null を入力する。
 [GenerateStructureSchema("adjustments")]
 internal sealed record Adjustments(decimal[] Discounts, IReadOnlyList<decimal?> Fees);
 
