@@ -1,0 +1,86 @@
+"""Build artifacts/pages from checked-in guides and compiled C# examples."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from xml.etree import ElementTree
+
+from check_links import check
+from content import render, sources
+from layout import Page
+from navigation import guides
+
+SITE = Path(__file__).resolve().parent
+ROOT = SITE.parent
+OUTPUT = ROOT / "artifacts"
+PUBLIC = OUTPUT / "pages"
+PUBLISH = OUTPUT / "playground"
+SAMPLE = OUTPUT / "sample.json"
+
+
+def run(*args):
+    subprocess.run(args, check=True, cwd=ROOT)
+
+
+def clean(path):
+    if path.exists():
+        shutil.rmtree(path)
+
+
+def compile_examples():
+    for framework in ("net10.0", "net11.0"):
+        run("dotnet", "run", "--project", "site/Playground.Tests", "-c", "Release", "-f", framework)
+    run("dotnet", "run", "--project", "site/OrderSample", "-c", "Release", "--", str(SAMPLE))
+    clean(PUBLISH)
+    run("dotnet", "publish", "site/Playground", "-c", "Release", "--output", str(PUBLISH), "-warnaserror")
+
+
+def write(path, html):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(html, encoding="utf-8")
+
+
+def generate():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    version = ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
+    sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
+    app = PUBLISH / "wwwroot"
+    shell = (app / "index.html").read_text(encoding="utf-8")
+    clean(PUBLIC)
+    shutil.copytree(app / "_framework", PUBLIC / "_framework")
+    shutil.copytree(SITE / "assets", PUBLIC / "assets")
+    media = PUBLIC / "assets/media"
+    media.mkdir(exist_ok=True)
+    for image in (ROOT / "docs").glob("*.svg"):
+        shutil.copy2(image, media)
+    (PUBLIC / ".nojekyll").touch()
+
+    routes = sources(ROOT)
+    source_of = {route: source for source, route in routes.items()}
+    built = set()
+    for ja in (False, True):
+        home = Page(ja, "", revision, version)
+        playground = Page(ja, "playground/", revision, version)
+        write(PUBLIC / home.path / "index.html", home.home(sample))
+        write(PUBLIC / playground.path / "index.html", playground.app(shell))
+        index = []
+        for route, label, category in guides(ja):
+            page = Page(ja, route, revision, version)
+            source = source_of[page.path]
+            article = render(ROOT, source, routes, revision)
+            write(PUBLIC / page.path / "index.html", page.guide(source, article))
+            index.append([route, label, category, article["title"], article["text"]])
+            built.add(page.path)
+        write(PUBLIC / home.path / "search.json", json.dumps(index, ensure_ascii=False))
+    if built != set(source_of):
+        raise ValueError(f"Guide navigation mismatch: {built ^ set(source_of)}")
+    check(PUBLIC)
+    print(f"Verified {len(built)} guides, two home pages and two Playgrounds at {revision[:8]}.")
+
+
+if __name__ == "__main__":
+    OUTPUT.mkdir(exist_ok=True)
+    run(sys.executable, "-m", "unittest", "discover", "-s", "site")
+    compile_examples()
+    generate()

@@ -1,8 +1,21 @@
 # StructuralView
 
-[English](README.md) ・ [利用ガイド](docs/README.ja.md) ・ [実行例](examples/OrderReview/Program.cs) ・ [開発状況](https://github.com/Immutive/StructuralView/issues/16)
+**Define once. View anywhere.**
 
-StructuralView は .NET のオブジェクトから必要な項目を選び、値を読み取って比較するライブラリです。たとえば、明細の順番が変わっても ID で商品を追い、単価の変更を検出できます。一度の比較から、日本語の Markdown と英語の HTML を作れます。
+[English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/) ・ [開発状況](https://github.com/Immutive/StructuralView/issues/16)
+
+StructuralView は .NET のオブジェクトから必要な項目を選び、値を読み取って比較するライブラリです。注文の構造を一度定義すれば、明細の順番が変わっても ID で追跡できます。同じ比較結果から、日本語の Markdown と英語の HTML を作れます。
+
+[Playground](https://immutive.github.io/StructuralView/ja/playground/) でツリーと表を切り替えてみてください。明細 7 は単価が 100 から 50 に下がり、数量が 2 倍になるので、小計は 100 のままです。
+
+<details>
+<summary>12 秒の操作例を見る</summary>
+
+![単価を編集し、数量を選択。英語のツリーと Markdown に切り替える操作例](site/assets/media/playground.ja.gif)
+
+</details>
+
+[サイトを手元で動かす](site/README.ja.md) ・ [実行例](examples/OrderReview/Program.cs) ・ [リポジトリ内の利用ガイド](docs/README.ja.md)
 
 **入力は不変かつ非循環とします。** 訂正するときは新しい注文を作ります。子やコレクションも含め、変更のない部分はそのまま共有できます。値の取得や比較には、同じ入力で結果が変わらず、副作用のない関数を使います。[設計の理由](docs/design.ja.md) ・ [注文を改訂する例](tests/ChangeReuse/ImmutableInputs.cs)
 

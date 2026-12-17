@@ -1,8 +1,21 @@
 # StructuralView
 
-[日本語](README.ja.md) · [All guides](docs/README.md) · [Runnable example](examples/OrderReview/Program.cs) · [Project status](https://github.com/Immutive/StructuralView/issues/16)
+**Define once. View anywhere.**
 
-StructuralView lets you select, read and compare fields in .NET objects. Track an order line by ID as it moves, detect a price change, then render the same comparison as Japanese Markdown and English HTML.
+[日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/) · [Project status](https://github.com/Immutive/StructuralView/issues/16)
+
+StructuralView lets you select, read and compare fields in .NET objects. Define an order's structure once, track each line by ID as it moves and render the same comparison as Japanese Markdown and English HTML.
+
+Switch between the tree and the table in the [Playground](https://immutive.github.io/StructuralView/playground/). On line 7, the unit price falls from 100 to 50 and the quantity doubles, so the subtotal stays at 100.
+
+<details>
+<summary>Watch the 12-second demo</summary>
+
+![Edit the price, select quantity, view the tree in Japanese and switch to Markdown.](site/assets/media/playground.gif)
+
+</details>
+
+[Run the site locally](site/README.md) · [Run the example](examples/OrderReview/Program.cs) · [Browse the guides in this repository](docs/README.md)
 
 **Use immutable, acyclic snapshots.** Create a new order for a revision. It can share unchanged objects and collections with the previous order. Keep keys stable and use deterministic, side-effect-free accessors and comparisons. [Why this matters](docs/design.md) · [An immutable update](tests/ChangeReuse/ImmutableInputs.cs)
 

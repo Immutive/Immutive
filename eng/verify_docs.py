@@ -84,9 +84,9 @@ def check_pair(page, suffix=".ja"):
                  if ":" not in path and path != counterpart.name}
         targets = set()
         for path in paths:
-            base = path.replace(suffix + ".md", ".md").replace(suffix + ".svg", ".svg")
+            base = path.replace(suffix + ".md", ".md").replace(suffix + ".svg", ".svg").replace(suffix + ".gif", ".gif")
             targets.add(base)
-            if base.endswith((".md", ".svg")):
+            if base.endswith((".md", ".svg", ".gif")):
                 name, ext = base.rsplit(".", 1)
                 alternate = f"{name}{suffix}.{ext}"
                 # 両言語の一覧を案内する場合も、読んでいる言語のリンクを必須にする。
@@ -123,7 +123,7 @@ def check_pair(page, suffix=".ja"):
 
 def check_translations(root, documents):
     guides = {root / path for path in ("README.md", "src/StructuralView.Generator/README.md",
-              "eng/first-use/task.md", "skills/structuralview/SKILL.md", "benchmarks/README.md",
+              "site/README.md", "eng/first-use/task.md", "skills/structuralview/SKILL.md", "benchmarks/README.md",
               "benchmarks/price-sharing.md", "benchmarks/Competitors/README.md")}
     for page in documents:
         if page.relative_to(root).as_posix() in BOOKMARKS:

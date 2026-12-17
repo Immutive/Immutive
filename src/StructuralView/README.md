@@ -1,5 +1,7 @@
 # Immutive.StructuralView 0.4.0-alpha.1
 
+**Define once. View anywhere.**
+
 [English guides](https://github.com/Immutive/StructuralView/blob/main/docs/README.md) · [日本語ガイド](https://github.com/Immutive/StructuralView/blob/main/docs/README.ja.md)
 
 ## English

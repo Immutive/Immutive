@@ -1,7 +1,9 @@
 """英語を標準にし、片方だけが変わった場合に検出する。"""
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
+from xml.etree import ElementTree as ET
 
 from verify_docs import check_pair, check_navigation
 
@@ -61,7 +63,7 @@ class BilingualTests(unittest.TestCase):
         check_navigation(self.root, pages)
 
     def test_guide_and_figure_stay_in_the_same_language(self):
-        for ext in ("md", "svg"):
+        for ext in ("md", "svg", "gif"):
             self.page.with_name(f"order.{ext}").touch()
             self.page.with_name(f"order.ja.{ext}").touch()
             english = self.original + f"[Order](order.{ext})"
@@ -88,3 +90,30 @@ class BilingualTests(unittest.TestCase):
             other.write_text(table.replace(before, after), encoding="utf-8")
             with self.subTest(before=before), self.assertRaises(RuntimeError):
                 check_pair(page)
+
+
+class GuideEntryTests(unittest.TestCase):
+    root = Path(__file__).resolve().parents[1]
+    tagline = "Define once. View anywhere."
+
+    def test_tagline(self):
+        project = self.root / "src/StructuralView"
+        description = ET.parse(project / "StructuralView.csproj").findtext(".//Description", "")
+        with self.subTest(field="Description"):
+            self.assertTrue(description.startswith(self.tagline + " "))
+        pages = [folder / name for folder in (self.root, self.root / "docs")
+                 for name in ("README.md", "README.ja.md")]
+        for page in [*pages, project / "README.md"]:
+            with self.subTest(page=page):
+                title, lead, *_ = page.read_text(encoding="utf-8").split("\n\n")
+                self.assertTrue(title.startswith("# "))
+                self.assertEqual(lead, f"**{self.tagline}**")
+
+    def test_site_links(self):
+        for name, locale in (("README.md", ""), ("README.ja.md", "ja/")):
+            site = f"https://immutive.github.io/StructuralView/{locale}"
+            for page in (self.root / name, self.root / "docs" / name):
+                links = re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8"))
+                for path in ("", "playground/", "docs/"):
+                    with self.subTest(page=page, path=path):
+                        self.assertIn(site + path, links)

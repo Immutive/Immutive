@@ -1,0 +1,58 @@
+"""One navigation tree for both languages. IDs match the names of the source guides."""
+
+SECTIONS = [
+    ("Start here", "はじめに", [
+        ("", "Guide index", "ガイド一覧"),
+        ("overview", "Overview & installation", "概要とインストール"),
+        ("package-usage", "Your first comparison", "最初の比較"),
+        ("design", "Concepts", "設計の考え方"),
+        ("separate-projects", "Separate projects", "モデルとアプリを分ける"),
+    ]),
+    ("Define a schema", "スキーマを定義する", [
+        ("views", "Schema definitions", "スキーマの定義"),
+        ("generator", "Source generator", "ソース生成器"),
+        ("generated-shapes", "Nested types & flags", "入れ子の型とフラグ"),
+        ("type-rules", "Type & field rules", "型と項目の規則"),
+        ("extensions", "Extend a schema", "スキーマの拡張"),
+        ("bulk-pricing", "Shared extensions", "共通の拡張"),
+    ]),
+    ("Select & compare", "選択と比較", [
+        ("selection", "Select fields", "項目を選ぶ"),
+        ("keys", "Match by key", "キーで照合する"),
+        ("sequences", "Match by position", "位置で照合する"),
+        ("filters", "Filter elements", "要素を絞り込む"),
+        ("tree", "Explore the tree", "ツリーをたどる"),
+        ("price-recovery", "Values & errors", "値とエラー"),
+    ]),
+    ("Display & export", "表示と出力", [
+        ("display", "Display a comparison", "比較結果を表示する"),
+        ("display-defaults", "Defaults & translations", "既定値と翻訳"),
+        ("collection-display", "Collection labels", "コレクションの表示名"),
+        ("rendering", "Markdown & HTML", "Markdown と HTML"),
+    ]),
+    ("Save & upgrade", "保存と移行", [
+        ("restart", "Save and restore", "保存と復元"),
+        ("selection-parts", "Store selections in parts", "選択の分割保存"),
+        ("stable-ids", "Stable IDs", "固定 ID"),
+        ("compatibility", "Compatibility", "互換性"),
+        ("upgrade-0.2", "Upgrade from v0.1", "v0.1 からの移行"),
+    ]),
+    ("Reference", "リファレンス", [
+        ("public-types", "Public API", "公開 API"),
+        ("use-cases", "Use cases", "利用場面"),
+        ("verification", "Run the checks", "検証手順"),
+        ("distribution", "Verify a package", "配布ファイルの検証"),
+        ("combination-tests", "Combination tests", "組み合わせ検査"),
+        ("quality", "Order & display checks", "順序と表示の検査"),
+        ("assurance", "Quality assurance", "品質保証"),
+        ("benchmarks", "Benchmarks", "ベンチマーク"),
+        ("price-sharing", "Reuse measurements", "再利用の計測"),
+        ("competitors", "Library comparisons", "ライブラリの比較"),
+    ])
+]
+
+
+def guides(ja):
+    for en, jp, pages in SECTIONS:
+        for key, english, japanese in pages:
+            yield "docs/" + (key + "/" if key else ""), japanese if ja else english, jp if ja else en

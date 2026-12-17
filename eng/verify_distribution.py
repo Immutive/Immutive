@@ -31,6 +31,7 @@ def verify_terms(metadata):
 def verify_distribution(package: Path, source: Path, *, online=False):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
     version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
+    description = ET.parse(source / "src/StructuralView/StructuralView.csproj").findtext(".//Description")
     # プレリリース版を別の作業ツリーで再検査するときだけ従来の外部 PDB を許す。
     legacy = source != Path(__file__).resolve().parents[1] and version == "0.3.0-alpha.1"
     runtime = source / "src/StructuralView/bin/Release/net10.0"
@@ -51,7 +52,7 @@ def verify_distribution(package: Path, source: Path, *, online=False):
         verify_terms(metadata)
         repo = metadata.find(".//{*}repository")
         for name, value in [("id", NAME), ("authors", "P-tan"), ("version", version),
-                            ("readme", "README.md")]:
+                            ("description", description), ("readme", "README.md")]:
             if metadata.findtext(".//{*}" + name) != value:
                 raise RuntimeError("パッケージの登録情報が一致しません。 " + name)
         if (repo is None or repo.get("url") != REPOSITORY or repo.get("type") != "git"

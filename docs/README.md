@@ -1,10 +1,18 @@
 # StructuralView guides
 
-[日本語](README.ja.md) · [Project home](../README.md)
+**Define once. View anywhere.**
+
+[日本語](README.ja.md) · [Project home](../README.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
+
+Define the structure of an order as a tree. Decide how to match its lines once, then reuse that rule whether you show the changes in a tree, a table or a report. Choose rows and columns when you render a table. [Design and rationale](design.md)
 
 **Published release v0.3.0** · [Install](../README.md#install-the-published-version) · [v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md) · [Upgrade from v0.2.0](compatibility.md) · [Upgrade from v0.1.0](upgrade-0.2.md)
 
-The guides below cover **development version `0.4.0-alpha.1`**. Start with [one complete console program](package-usage.md). Track line 7 after a reorder and detect its price change from 100 to 50. The package includes the library and the C# 14 source generator.
+The guides below cover **development version `0.4.0-alpha.1`**. The package includes the library and the C# 14 source generator.
+
+- **New to StructuralView?** [Try the Playground](https://immutive.github.io/StructuralView/playground/) to see line 7's price drop from 100 to 50. [Run the console example](package-usage.md) to see how to track that line by ID after a reorder.
+- **Adding it to an application?** [Choose a task](#find-a-task) or [look up a public type](public-types.md).
+- **Checking a behavior or a performance claim?** [Find the test for your use case](use-cases.md) or [review the verification steps, benchmarks and limitations](#evidence-and-limitations).
 
 ## Four choices to make first
 
