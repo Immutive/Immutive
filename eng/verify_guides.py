@@ -47,7 +47,8 @@ def verify_guides(root, source, run, args, version):
         examples = blocks(guide, "csharp")
         if expected is None:
             expected = blocks(guide, "text")
-        if not examples or len(examples) != len(expected):
+        count = 2 if name in ("type-rules", "rendering") else 1
+        if len(examples) != count or len(expected) != count:
             raise RuntimeError(f"{name} の実行例または期待値が不足しています。")
         for i, (code, output) in enumerate(zip(examples, expected), 1):
             folder = Path("guides") / f"{name}-{i}"
@@ -61,8 +62,13 @@ def verify_guides(root, source, run, args, version):
                 extra = '<AdditionalFiles Include="EstimateLabels.resx" />'
             write_project(folder, extra)
             projects.append((folder, output))
-    if len(projects) != 10:
-        raise RuntimeError(f"ガイドの実行例は 10 本です。検出数 {len(projects)}")
+    # The two guides must report the number of complete programs that we actually run.
+    # 両言語の検証表に記す件数と、実際に実行するプログラムの件数を一致させる。
+    for file, label, unit in [("verification.md", "Complete guide programs in separate apps", ""),
+                              ("verification.ja.md", "ガイドのプログラム全文を別アプリで検査", " 本")]:
+        total = f"{len(projects)}{unit}"
+        if f"| {label} | {total} | {total} |" not in (source / "docs" / file).read_text(encoding="utf-8"):
+            raise RuntimeError(f"{file} の実行例数を確認してください。検出数 {len(projects)}")
     inventory = Path("guides/public-types")
     (root / inventory).mkdir()
     (root / inventory / "Program.cs").write_text("""

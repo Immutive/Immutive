@@ -19,7 +19,7 @@ The log reports counts and targets after execution. Standard checks run on Windo
 | Check | .NET 10 | .NET 11 |
 |---|---|---|
 | Console test projects | 14 | 14 |
-| Complete guide programs in separate apps | 10 | 10 |
+| Complete guide programs in separate apps | 11 | 11 |
 | Public type inventory from the package | 1 app | 1 app |
 | Translations in a separate assembly | 1 app | 1 app |
 | Order, tree and composition examples using the package | 3 | 3 |
