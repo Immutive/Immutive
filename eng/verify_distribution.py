@@ -5,6 +5,8 @@ import subprocess
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from verify_source_link import verify_source_link
+
 REPOSITORY = "https://github.com/Immutive/StructuralView"
 NAME = "Immutive.StructuralView"
 COPYRIGHT = "Copyright (c) 2026 Immutive"
@@ -26,9 +28,11 @@ def verify_terms(metadata):
         raise RuntimeError("パッケージの利用条件への同意設定を確認してください。")
 
 
-def verify_distribution(package: Path, source: Path):
+def verify_distribution(package: Path, source: Path, *, online=False):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
     version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
+    # プレリリース版を別の作業ツリーで再検査するときだけ従来の外部 PDB を許す。
+    legacy = source != Path(__file__).resolve().parents[1] and version == "0.3.0-alpha.1"
     runtime = source / "src/StructuralView/bin/Release/net10.0"
     generator = source / "src/StructuralView.Generator/bin/Release/netstandard2.0"
     payload = {"LICENSE": source / "LICENSE",
@@ -64,7 +68,7 @@ def verify_distribution(package: Path, source: Path):
                         or not {"T:" + NAME + "." + item for item in
                                 ("StructureSchema`1", "StructureTree", "StructureComparison", "StructureStyle")} <= set(members)):
                     raise RuntimeError("XML ドキュメントのアセンブリ名と公開メンバーを確認してください。")
-            if not name.endswith(".dll"):
+            if not legacy or not name.endswith(".dll"):
                 continue
             # CodeView の RSDS、GUID (16)、age (4) に続く UTF-8 の PDB 名を調べる。
             paths = re.findall(rb"RSDS.{20}([^\0]+\.pdb)\0", data, re.S)
@@ -74,3 +78,5 @@ def verify_distribution(package: Path, source: Path):
         template = (source / "src/StructuralView/README.md").read_text(encoding="utf-8-sig")
         if text.strip() != template.replace("/main/", "/" + commit + "/").strip():
             raise RuntimeError("同梱 README とソースまたは参照先のコミットが一致しません。")
+    if not legacy:
+        verify_source_link(package, source, commit, online=online)

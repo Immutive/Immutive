@@ -52,11 +52,11 @@ def contracts(cases):
         print(f"{target} コンソール {len(projects)} 本、利用場面 {len(executed)} 件を確認しました。", flush=True)
 
 
-def verify_package(feed, source=ROOT):
+def verify_package(feed, source=ROOT, *, online=False):
     run("dotnet", "pack", "src/StructuralView", "-c", "Release", "--no-build",
         "-warnaserror", "-o", feed, cwd=source)
     if (source / "eng/verify_distribution.py").is_file():
-        verify_distribution(next(feed.glob("*.nupkg")), source)
+        verify_distribution(next(feed.glob("*.nupkg")), source, online=online)
     return check_package(feed, source)
 
 

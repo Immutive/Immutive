@@ -8,21 +8,21 @@ StructuralView は .NET のオブジェクトから必要な項目を選び、�
 
 ## プロジェクトに追加する
 
-このページは **v0.3 開発版** 向けです。使用する版に合わせて手順を選んでください。
+.NET 10 または 11 の SDK を使います。初めて試す場合は、[新しいアプリで注文を比較する手順](docs/package-usage.ja.md)に沿ってモデルから実行結果まで確認できます。
 
-| 手元にあるもの | 最初に行うこと |
-|---|---|
-| 公開版 v0.2.0 | [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) から nupkg を取得し、[v0.2.0 の導入手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を使います。 |
-| 開発版の nupkg | [.NET 10・11 のコンソールアプリで明細を比較する](docs/package-usage.ja.md)手順で、モデルから実行結果まで確認できます。 |
-| このリポジトリ | [実行例を直接起動](#手元で動かす)できます。新しいアプリで試す場合は、下のコマンドでパッケージを作成します。 |
+### 公開版を追加する
 
-リポジトリのルートで [global.json](global.json) に合う SDK を使い、`artifacts/packages` に出力します。アプリ側のパッケージには本体と C# 14 用の生成器が含まれます。
+[GitHub Releases の v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) から `Immutive.StructuralView.0.3.0.nupkg` をダウンロードします。プロジェクト直下の `packages` フォルダーに展開せずに置き、プロジェクトのディレクトリで次を実行します。
 
 ```sh
-dotnet pack src/StructuralView -c Release -o artifacts/packages
+dotnet package add Immutive.StructuralView --version 0.3.0 --source ./packages
 ```
 
-**v0.2.0 からの更新にはモデルと利用側の再ビルドが必要です。** 本体と生成器のアセンブリ名が変わります。[変更点と移行手順](docs/compatibility.ja.md) ・ [v0.1.0 から更新する場合](docs/upgrade-0.2.ja.md)
+このコマンドではローカルフォルダーだけからパッケージを復元します。他の配布元も必要な場合は、`NuGet.Config` の既存のソースにこのフォルダーを追加し、`--source ./packages` を省いてください。
+
+**v0.2.0 から更新するときは、モデルと利用側の両方を再ビルドしてください。** 本体と生成器のアセンブリ名が変わりました。[変更点と移行手順](docs/compatibility.ja.md) ・ [v0.1.0 からの更新](docs/upgrade-0.2.ja.md)
+
+本体と C# 14 用のソース生成器は、それぞれの DLL にデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にすると、ビルド元のコミットにあるソースを参照できます。[配布物の確認](docs/distribution.ja.md)
 
 ## 注文のどこが変わったか
 
@@ -121,12 +121,14 @@ var html = comparison.RenderHtml(english);
 
 v0 系では公開 API や動作を変更することがあります。版を固定し、[更新時の確認事項](docs/compatibility.ja.md)を参照してください。保存した選択を復元する前にキーや照合規則の意味が同じか確認します。形式 1 の `ByKey` と `All` は選び直す必要があります。[復元の条件](docs/keys.ja.md#保存した選択を復元する)
 
-### 公開版を追加する
+v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0)と[当時の導入手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。
 
-v0.2.0 を使う場合は、.NET 10 プロジェクト直下の `packages` に `Immutive.StructuralView.0.2.0.nupkg` を置きます。プロジェクトのディレクトリで実行してください。
+## ソースからパッケージを作る
+
+[global.json](global.json) に合う SDK を使い、リポジトリのルートで次を実行します。作成された nupkg は `artifacts/packages` にあります。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.2.0 --source ./packages
+dotnet pack src/StructuralView -c Release -o artifacts/packages
 ```
 
 ## 手元で動かす

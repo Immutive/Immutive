@@ -7,8 +7,20 @@
 Git で取得したソースから [検証手順](verification.ja.md) を実行すると、[配布物の検査](../eng/verify_distribution.py) が実際の nupkg を開きます。
 
 - ファイル一覧と重複、パッケージ名、版、作成者、リポジトリとコミット、依存関係を確認します。両 DLL と XML のバイト列をビルド結果と照合します。
-- Release ビルドではデバッグ情報の作業パスを正規化します。両 DLL の CodeView が指す PDB のパスは `/_/src/` から始まり、PDB 本体は配布しません。
+- 両方の DLL に Portable PDB を埋め込みます。[デバッグ情報の検査](../eng/SourceLink/Program.cs)で PDB の識別子を CodeView と照合し、埋め込んだ生成ファイルのチェックサムを確認します。
 - 同梱する README を[元のファイル](../src/StructuralView/README.md)と照合します。
+
+## インストールした版をデバッグする
+
+v0.3.0 では本体とソース生成器のそれぞれにデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にしてください。IDE が外部コードをスキップする場合は、ライブラリ内にステップインできるように設定します。デバッガーはビルド時のコミットを指定して GitHub からソースを取得できます。生成ファイルは埋め込んだ PDB に含まれます。別途シンボルパッケージを用意する必要はありません。ソースのパスは `/_/src/` で始まるように正規化し、CodeView には PDB のファイル名だけを記録します。
+
+ダウンロードしたパッケージを調べる場合は、同じ版のタグをチェックアウトし、ファイルを `packages` に置いてリポジトリのルートで次のコマンドを実行します。
+
+```sh
+python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.3.0.nupkg --online
+```
+
+[Source Link の検査](../eng/verify_source_link.py)では、各 PDB にあるソースのパスと SHA-256 を、同じコミットの Git の内容と照合します。`--online` を付けると、GitHub から対象ファイルを取得し、内容も照合します。通常の CI では手元の照合を行い、配布ワークフローではアップロード前に両方を検査します。
 
 ## パッケージからガイドを開く
 
@@ -18,13 +30,13 @@ NuGet のクライアントでは、手元にリポジトリがなくても READ
 
 ## 入手したファイルを確かめる
 
-[GitHub Releases](https://github.com/Immutive/StructuralView/releases) の対象の版から nupkg を取得します。v0.2.0 の例では、ダウンロード先で次のコマンドを実行します。
+[GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) から nupkg を取得します。ダウンロード先で次のコマンドを実行し、リリースノートに記載された SHA-256 と照合します。
 
 ```sh
-sha256sum Immutive.StructuralView.0.2.0.nupkg
+sha256sum Immutive.StructuralView.0.3.0.nupkg
 ```
 
-PowerShell では `Get-FileHash Immutive.StructuralView.0.2.0.nupkg -Algorithm SHA256` を使えます。v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。[CI で使う値](../.github/workflows/verify.yml)と一致することを確認します。別の版では、その版のリリースノートに記載された値を使ってください。
+PowerShell では `Get-FileHash Immutive.StructuralView.0.3.0.nupkg -Algorithm SHA256` を使えます。旧版 v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。[CI で使う値](../.github/workflows/verify.yml)と一致することを確認します。別の版では、その版のリリースノートに記載された値を使ってください。
 
 ## 利用条件を確認する
 
@@ -40,7 +52,7 @@ README と XML、サンプルの識別子に個人情報が含まれていない
 
 ## タグから配布候補を作る
 
-[配布用ワークフロー](../.github/workflows/release-package.yml) は、検証済みのコミットを指す既存のタグと、同じタグの添付物がない下書きを対象にします。実行には配布に関する判断が必要です。タグ名は `v0.2.0` のように `v` と ドットで区切った 3 個の整数を使います。開発版の `-alpha.1` などの接尾辞は受け付けません。
+[配布用ワークフロー](../.github/workflows/release-package.yml) は、検証済みのコミットを指す既存のタグと、同じタグの添付物がない下書きを対象にします。実行には配布に関する判断が必要です。タグ名は `v0.3.0` のように `v` と ドットで区切った 3 個の整数を使います。開発版の `-alpha.1` などの接尾辞は受け付けません。
 
 1. [作成スクリプト](../eng/pack.py) が変更のない作業ツリー、タグのコミット、パッケージの版と登録情報を照合し、ファイルを一度だけ作ります。
 2. 同じファイルを別のアプリから .NET 10、.NET 11、Linux x64 Native AOT で使い、実行結果を比較します。検証前後の SHA-256 が一致することを確かめます。

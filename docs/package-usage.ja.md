@@ -2,9 +2,9 @@
 
 [English](package-usage.md) ・ [ガイド一覧](README.ja.md)
 
-.NET SDK 10 または 11 と `Immutive.StructuralView.0.3.0-alpha.1.nupkg` を使います。パッケージにはライブラリと C# 14 用のソース生成器が入っています。リポジトリの取得は不要です。公開済みの版を使う場合は、[Releases](https://github.com/Immutive/StructuralView/releases) から取得した nupkg の README にある同じ版の手順を参照してください。
+.NET 10 または 11 の SDK を用意し、[GitHub Releases の v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) から `Immutive.StructuralView.0.3.0.nupkg` をダウンロードします。パッケージには本体と C# 14 用のソース生成器が入っています。リポジトリの取得は不要です。
 
-パッケージが手元にない場合は、[リポジトリから開発版を作る](../README.ja.md#プロジェクトに追加する)か、[公開版 v0.2.0 の手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を使います。以下は開発版を既に持っている場合の手順です。
+[リポジトリからパッケージを作る](../README.ja.md#ソースからパッケージを作る)場合は v0.3.0 のタグを使います。v0.2.0 を使う場合は [v0.2.0 の導入手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。
 
 ## 新しいアプリに追加する
 
@@ -12,7 +12,7 @@
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 0.3.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project OrderGuide --version 0.3.0 --no-restore
 dotnet restore OrderGuide --source ./packages --no-http-cache
 ```
 
@@ -120,9 +120,9 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 
 | パッケージ | SDK | このページの手順 | エージェント向けの手順 |
 |---|---|---|---|
-| 0.3.0-alpha.1 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
-| 0.3.0-alpha.1 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+| 0.3.0 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+| 0.3.0 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
 
 パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では各リンクのコミット ID とパッケージの記録が一致し、該当する資料がソースにあることを確認します。公開前でも実行できるように、GitHub への接続は行いません。
 
-開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.3.0-alpha.1.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
+開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.3.0.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。

@@ -19,7 +19,7 @@ def pack(source, tag, output):
         raise RuntimeError("作業ツリーに未コミットの変更があります。")
     output.mkdir(parents=True, exist_ok=False)
     run("dotnet", "build", "src/StructuralView", "-c", "Release", "-warnaserror", cwd=source)
-    version = verify_package(output, source)
+    version = verify_package(output, source, online=True)
     package = output / f"{PACKAGE_ID}.{version}.nupkg"
     if tag != f"v{version}":
         raise RuntimeError("タグとパッケージの版が一致しません。")

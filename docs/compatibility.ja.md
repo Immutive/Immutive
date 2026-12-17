@@ -6,7 +6,7 @@
 
 ## v1.0 以降の互換性
 
-v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に従います。以下はそのときの更新判断です。現在の開発版は v0 系です。v0 系では非互換変更に `breaking-change` と移行例を付けます。
+v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に従います。以下はそのときの更新判断です。v0 系では非互換変更に `breaking-change` と移行例を付けます。
 
 | 保証するもの | メジャー版を上げる例 |
 |---|---|
@@ -27,7 +27,7 @@ v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に�
 
 NuGet パッケージ ID と公開 API の名前空間は引き続き `Immutive.StructuralView` です。モデルに生成される補助型はそのモデルの名前空間に入ります。アセンブリ名をそれぞれのルート名前空間に合わせました。
 
-| 用途 | v0.2.0 | 開発版 |
+| 用途 | v0.2.0 | v0.3.0 |
 |---|---|---|
 | 実行時ライブラリ | `StructuralView.dll` | `Immutive.StructuralView.dll` |
 | ソース生成器と診断 | `StructuralView.Generator.dll` | `Immutive.StructuralView.Generator.dll` |

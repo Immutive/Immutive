@@ -8,21 +8,21 @@ StructuralView lets you select, read and compare fields in .NET objects. Track a
 
 ## Add StructuralView to a project
 
-This page follows **v0.3 development**. Choose the instructions for your version.
+Use the .NET 10 or 11 SDK. To start from an empty directory, follow the [complete console example](docs/package-usage.md) from model to output.
 
-| What you have | Where to start |
-|---|---|
-| Published release v0.2.0 | Download the nupkg from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0). Use the [v0.2.0 installation steps below](#install-the-published-version). |
-| A development nupkg | [Build a console app on .NET 10 or 11](docs/package-usage.md). Includes the model, the full program and its output. |
-| This checkout | [Run the repository example](#run-the-example) or build your own local package with the following command. |
+### Install the published version
 
-From the repository root, use the SDK specified by [global.json](global.json). The package includes the runtime and the C# 14 source generator.
+Download `Immutive.StructuralView.0.3.0.nupkg` from [GitHub Releases for v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0). Place the unopened file in a `packages` folder in your project directory. Run this command from the project directory.
 
 ```sh
-dotnet pack src/StructuralView -c Release -o artifacts/packages
+dotnet package add Immutive.StructuralView --version 0.3.0 --source ./packages
 ```
 
+The command uses only the local folder for this restore. If the project needs other feeds, add the folder alongside them in your `NuGet.Config` and omit `--source ./packages`.
+
 **Rebuild the model and its consumers together when upgrading from v0.2.0.** Both assembly names changed. [Migration checklist](docs/compatibility.md) · [Upgrading from v0.1.0](docs/upgrade-0.2.md)
+
+The library and the C# 14 source generator each embed debug symbols in their DLL. Enable Source Link in your debugger to view the source at the commit used for the build. [Verify the package](docs/distribution.md)
 
 ## What changed in the order?
 
@@ -125,12 +125,14 @@ Browse [all guides](docs/README.md), including [dictionaries and sets](docs/keys
 
 Public APIs and behavior may change during v0. Pin your version and review the [upgrade notes](docs/compatibility.md). Confirm that keys and matching policies still mean the same thing before restoring a saved selection. Recreate `ByKey` and `All` selections saved in format 1. [Restoration rules](docs/keys.md)
 
-### Install the published version
+If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) and its [original installation guide in Japanese](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md).
 
-For v0.2.0, put `Immutive.StructuralView.0.2.0.nupkg` in a local `packages` folder. In your .NET 10 project, run the following command. The [original release guide](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md) is in Japanese.
+## Build the package from source
+
+From the repository root, use the SDK specified by [global.json](global.json). The following command writes the nupkg to `artifacts/packages`.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.2.0 --source ./packages
+dotnet pack src/StructuralView -c Release -o artifacts/packages
 ```
 
 ## Run the example

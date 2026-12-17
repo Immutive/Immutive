@@ -7,8 +7,20 @@ The package includes the .NET 10 runtime DLL and XML documentation, the source g
 Run the [verification steps](verification.md) from a Git checkout. The [package checker](../eng/verify_distribution.py) opens the actual nupkg.
 
 - It checks the list of files, duplicate entries, package ID and version, author, repository, commit and dependencies. It compares both DLLs and the XML documentation byte for byte with the build output.
-- Release builds normalize paths in debug data. The CodeView entry in each DLL points to a PDB path starting with `/_/src/`. The package does not include the PDB itself.
+- Both DLLs contain a portable PDB. The [symbol reader](../eng/SourceLink/Program.cs) checks its identifier against CodeView and verifies the checksums of the embedded generated sources.
 - The checker compares the packaged README with its [source template](../src/StructuralView/README.md).
+
+## Debug the version you installed
+
+Version 0.3.0 embeds the debug symbols for both the library and the source generator. Enable Source Link in your debugger. If your IDE skips external code, allow stepping into library code. The debugger can fetch the source from GitHub at the recorded commit. Generated files are in the embedded PDB. You do not need a separate symbol package. Local paths are normalized to `/_/src/`, and the CodeView entry contains only the PDB file name.
+
+To inspect a downloaded package, check out its tag and run the following command from the repository root. Place the file in `packages` first.
+
+```sh
+python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.3.0.nupkg --online
+```
+
+The [Source Link check](../eng/verify_source_link.py) compares the document paths and SHA-256 checksums in each PDB with that commit in Git. The `--online` option also retrieves each referenced source from GitHub and checks its bytes. Standard CI runs the local comparison. The release workflow runs both checks before uploading the package.
 
 ## Follow links from the package
 
@@ -18,13 +30,13 @@ The [installation checks](../eng/verify_usage.py) open the packaged README, chec
 
 ## Check a downloaded file
 
-Download the nupkg for your version from [GitHub Releases](https://github.com/Immutive/StructuralView/releases). For v0.2.0, run this command in the download directory.
+Download the nupkg from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0). Run this command in the download directory, then compare the digest with the SHA-256 in the release notes.
 
 ```sh
-sha256sum Immutive.StructuralView.0.2.0.nupkg
+sha256sum Immutive.StructuralView.0.3.0.nupkg
 ```
 
-In PowerShell, use `Get-FileHash Immutive.StructuralView.0.2.0.nupkg -Algorithm SHA256`. The SHA-256 for v0.2.0 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml). For a different version, use the digest in its release notes.
+In PowerShell, use `Get-FileHash Immutive.StructuralView.0.3.0.nupkg -Algorithm SHA256`. For the older v0.2.0 package, the SHA-256 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml).
 
 ## Check the license
 
@@ -40,7 +52,7 @@ Once the candidate is ready, compare it with the [latest benchmark record](../be
 
 ## Build a candidate from a tag
 
-The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.2.0`. The workflow rejects development suffixes such as `-alpha.1`.
+The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.3.0`. The workflow rejects development suffixes such as `-alpha.1`.
 
 1. The [packaging script](../eng/pack.py) checks the clean working tree, tagged commit, package version and metadata. It builds the package once.
 2. Separate applications consume that exact file on .NET 10, .NET 11 and Linux x64 Native AOT. The script checks their results and verifies that the package SHA-256 stays the same throughout testing.

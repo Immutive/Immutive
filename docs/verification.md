@@ -97,8 +97,8 @@ The [consumer project](../eng/package-resources/ResourceClient/ResourceClient.cs
 
 Follow the [package inspection procedure](distribution.md) for bundled files and debug data. Once distribution is approved, confirm that the push of the target commit to `main` passed verification. Prepare a tag for that commit and an empty draft release.
 
-1. Manually run [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) from `main`. Enter the tag in the form `v0.1.0`.
-2. The workflow builds the package once from the tagged source. It tests that file with the .NET 10 and 11 examples and Linux x64 Native AOT. After attaching it to the draft, the workflow downloads it again and compares the bytes with the original.
+1. Manually run [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) from `main`. Enter the tag in the form `v0.3.0`.
+2. The workflow builds the package once from the tagged source. It verifies [Source Link](distribution.md#debug-the-version-you-installed) against GitHub and tests that file with the .NET 10 and 11 examples and Linux x64 Native AOT. After attaching it to the draft, the workflow downloads it again and compares the bytes with the original.
 3. Copy the SHA-256 from the successful workflow summary into the release notes. Confirm the tag, target commit and attachment before publishing the approved version.
 
 > The workflow leaves tag creation, asset replacement and release publication to the maintainer. If verification after upload fails, keep the release in draft and investigate the discrepancy.

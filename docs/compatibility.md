@@ -6,7 +6,7 @@ For an existing app, start with [upgrading from v0.2.0](#upgrade-from-v020) and 
 
 ## Compatibility from v1.0 onward
 
-The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. The current development version is still in the v0 series. For v0, we mark incompatible changes with `breaking-change` and provide migration examples.
+The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. For v0, we mark incompatible changes with `breaking-change` and provide migration examples.
 
 | What the guarantee covers | Examples requiring a new major version |
 |---|---|
@@ -27,7 +27,7 @@ Update the model project and every project that references it to the same packag
 
 The NuGet package ID and public API namespace remain `Immutive.StructuralView`. Generated helpers live in the model's namespace. The assembly names now match their respective root namespaces.
 
-| Role | v0.2.0 | Development version |
+| Role | v0.2.0 | v0.3.0 |
 |---|---|---|
 | Runtime library | `StructuralView.dll` | `Immutive.StructuralView.dll` |
 | Source generator and diagnostics | `StructuralView.Generator.dll` | `Immutive.StructuralView.Generator.dll` |

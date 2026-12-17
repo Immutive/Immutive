@@ -43,7 +43,7 @@ Adding `[GenerateStructureSchema("orders")]` to the [order type](../tests/OrderE
 
 From the same order type you can derive a schema for the shipping fee alone or one that adds a tax field. Each has type `StructureSchema<Order>`. `Order.StructureFields` exposes the fields known at generation time.
 
-> **Upgrading to the development version.** Rebuild the model and its consumers together. The generated helpers `RowsN`, `MapRowsN<TKey>` and `RowN` become `RepeatN<TScope>`, `MapN<TKey, TScope>` and `ElementN<TScope>`. `TScope` identifies where the list appears. The number N depends on the model, and a name can gain a trailing `_` to avoid a conflict. Prefer `var` as shown below. For static calls to the dictionary extension method with a named first argument, change `Get(row: …)` to `Get(element: …)`. With the same definition and matching rules, you can restore this order's unit price selection. For a saved `Count` on a nested list or a saved tuple alias, see the [migration guide](compatibility.md).
+> **Upgrading to v0.3.0.** Rebuild the model and its consumers together. The generated helpers `RowsN`, `MapRowsN<TKey>` and `RowN` become `RepeatN<TScope>`, `MapN<TKey, TScope>` and `ElementN<TScope>`. `TScope` identifies where the list appears. The number N depends on the model, and a name can gain a trailing `_` to avoid a conflict. Prefer `var` as shown below. For static calls to the dictionary extension method with a named first argument, change `Get(row: …)` to `Get(element: …)`. With the same definition and matching rules, you can restore this order's unit price selection. For a saved `Count` on a nested list or a saved tuple alias, see the [migration guide](compatibility.md).
 
 To compare just the unit price of line 7, start with the field.
 
