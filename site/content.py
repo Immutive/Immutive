@@ -26,8 +26,13 @@ EXTRA_GUIDES = {
 
 def sources(root: Path) -> dict[str, str]:
     """Map each English and Japanese source to a site directory, excluding old bookmarks."""
+    return guide_routes((root / "docs").glob("*.md"), lambda name: (root / name).is_file())
+
+
+def guide_routes(documents, exists):
+    """Resolve the same pages from a working tree or a Git file listing."""
     guides = dict(EXTRA_GUIDES)
-    for file in sorted((root / "docs").glob("*.md")):
+    for file in sorted(documents):
         if file.name.endswith(".en.md"):
             continue
         stem = file.stem.removesuffix(".ja")
@@ -36,11 +41,12 @@ def sources(root: Path) -> dict[str, str]:
     routes = {}
     for source, route in guides.items():
         japanese = source.removesuffix(".md") + ".ja.md"
-        exists = (root / source).is_file(), (root / japanese).is_file()
-        if not any(exists):
+        present = exists(source), exists(japanese)
+        if not any(present):
             continue
-        if not all(exists):
-            raise ValueError(f"Missing translation for {source}")
+        if not all(present):
+            missing, target = (japanese, "ja/" + route) if present[0] else (source, route)
+            raise ValueError(f"Missing translation for {target}. Restore {missing}.")
         if route in routes.values():
             raise ValueError(f"Duplicate site directory {route}")
         routes[source] = route
@@ -131,9 +137,10 @@ def _plain(inline):
                    for child in inline.children if child.type != "html_inline")
 
 
-def render(root: Path, source: str, routes: dict[str, str], revision: str) -> dict:
+def render(root: Path, source: str, routes: dict[str, str], revision: str, *, markdown=None) -> dict:
     """Return the plain H1, article HTML, H2/H3 navigation and text grouped by heading."""
-    markdown = (root / source).read_text(encoding="utf-8")
+    if markdown is None:
+        markdown = (root / source).read_text(encoding="utf-8")
     # SKILL.md starts with YAML metadata for the agent.
     markdown = re.sub(r"\A---\n.*?\n---\n", "", markdown, count=1, flags=re.S)
     md = MarkdownIt("commonmark", {"highlight": _highlight}).enable(["table", "strikethrough"])

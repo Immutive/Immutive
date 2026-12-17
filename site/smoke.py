@@ -1,4 +1,5 @@
 """Exercise the published files under the same subpath used by GitHub Pages."""
+import argparse
 from collections import Counter
 from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -12,7 +13,10 @@ from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
-from catalog import workflow_registry
+from browser_checks import check_published, check_search_targets, check_slider
+from catalog import entries, workflow_registry, workflows as workflow_entries
+from content import PAGES, REPOSITORY
+from verify_examples import checkpoints, results, verify_results
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "artifacts/pages"
@@ -399,24 +403,37 @@ def exact_text(locator, expected, context):
             raise AssertionError(f"{context} line {line}\nExpected {want!r}\nReceived {got!r}")
 
 
-def check_picker(page, home, culture, expected, files, source_base, *, workflow=False):
+def check_picker(page, home, culture, expected, files, revision, all_inputs, *, workflow=False):
     route, query, project = (("workflows", "workflow", "examples/Workflows") if workflow else
                              ("use-cases", "case", "site/RunExamples"))
     at = page.locator
     page.goto(f"{home}docs/{route}/")
     ja = culture == "ja-JP"
-    published = PUBLIC / ("ja" if ja else "") / ("workflows.json" if workflow else "examples.json")
-    items = {item.get("Key", f"{n:02}"): item
-             for n, item in enumerate(json.loads(published.read_text(encoding="utf-8")), 1)}
+    source_base = f"{REPOSITORY}/blob/{revision}/"
     urls = {key: f"{home}playground/?{query}={key}" for key in files}
     links = at("article .try-it")
     targets = links.evaluate_all("links => links.map(link => link.href)")
     wanted, found = Counter(urls.values()), Counter(targets)
     if wanted != found:
         raise AssertionError(f"{page.url} missing links {wanted - found}, unexpected links {found - wanted}")
-    catalog_url = home + published.name + "?v=" + at("#search").get_attribute("data-revision")
-    with page.expect_response(catalog_url, timeout=60000):
+    expect(at("#search")).to_have_attribute("data-revision", revision)
+    catalog_url = home + ("workflows.json" if workflow else "examples.json") + "?v=" + revision
+    with page.expect_response(catalog_url, timeout=60000) as received:
         links.first.click()
+
+    # Rebuild the labels from source, even when checking Pages from a clean checkout.
+    # 公開版を検査するときも、手元のビルド済みファイルには依存せず原稿と照合する。
+    catalog = received.value.json()
+    if workflow:
+        recorded = {item["Key"]: item["Results"] for item in catalog}
+        items = workflow_entries(ROOT, revision, ja, recorded)
+        if checkpoints({culture: recorded})[culture] != {key: expected[key] for key in files}:
+            raise ValueError(f"Unexpected recorded workflow results at {catalog_url}")
+    else:
+        items = entries(ROOT, revision, ja)
+    if catalog != items:
+        raise ValueError(f"Catalog at {catalog_url} differs from the source at {revision}")
+    items = {item.get("Key", f"{n:02}"): item for n, item in enumerate(items, 1)}
     expect(at("#example-title")).to_be_visible(timeout=60000)
     expect(page).to_have_url(targets[0])
     expect(at(".case-list button")).to_have_count(len(files))
@@ -460,14 +477,20 @@ def check_picker(page, home, culture, expected, files, source_base, *, workflow=
             expect(at("#case-result")).to_contain_text("<column>Item</column>")
             expect(at("#case-result")).to_contain_text("<report>")
             expect(at("#case-result")).to_contain_text('"blocks"')
-    print(f"{culture} · checked {len(files)} {route} at 7 and 33.", flush=True)
+        if all_inputs is not None:
+            check_slider(page, context, all_inputs[key])
+    inputs = "inputs 1–99" if all_inputs is not None else "7 and 33"
+    print(f"{culture} · checked {len(files)} {route} at {inputs}.", flush=True)
+    return [[key, url, items[key]["Title"]] for key, url in urls.items()]
 
 
-def check_examples(page, base):
+def check_examples(page, base, revision, full):
     at = page.locator
     expected = json.loads((ROOT / "site/expected.json").read_text(encoding="utf-8"))
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    source_base = f"https://github.com/Immutive/StructuralView/blob/{revision}/"
+    queries = {}
+    matrix = results() if full else {}
+    if full:
+        verify_results(matrix, expected)
     cases = {p.stem[4:]: p.relative_to(ROOT) for p in sorted((ROOT / "site/Scenarios").glob("Case*.cs"))}
     folder = Path("examples/Workflows")
     workflows = {key: folder / f"{name}.cs" for key, name in workflow_registry(ROOT / folder).items()}
@@ -476,8 +499,10 @@ def check_examples(page, base):
         mismatch = expected[culture].keys() ^ (cases.keys() | workflows.keys())
         if mismatch:
             raise AssertionError(f"{culture} examples differ from site/expected.json: {sorted(mismatch)}")
-        check_picker(page, base + prefix, culture, expected[culture], cases, source_base)
-        check_picker(page, base + prefix, culture, expected[culture], workflows, source_base, workflow=True)
+        home = base + prefix
+        inputs = matrix.get(culture)
+        queries[home] = check_picker(page, home, culture, expected[culture], cases, revision, inputs)
+        queries[home] += check_picker(page, home, culture, expected[culture], workflows, revision, inputs, workflow=True)
 
     # A shared workflow URL must open the same example in the other language.
     # 言語を変えても、共有した URL と同じ実務例を初期値で開く。
@@ -524,9 +549,13 @@ def check_examples(page, base):
     at("#order-mode").click()
     expect(at("#price-7")).to_have_value("73")
     print("Checked example, workflow, order and language switches.")
+    return queries
 
 
-def verify(base):
+def verify(base, *, full=False):
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    if base == PAGES:
+        check_published(revision)
     failures = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
@@ -537,9 +566,12 @@ def verify(base):
         check_guides(page, base)
         check_app(page, base)
         check_members(page, base)
-        check_examples(page, base)
+        queries = check_examples(page, base, revision, full)
         check_search(page, base)
         check_decisions(page, base)
+        if full:
+            for home, examples in queries.items():
+                check_search_targets(page, home, examples, fits)
 
         # A late or missing navigation script must never make the next save overwrite earlier entries.
         # ナビゲーションの読み込みが遅れても、利用例から注文に戻った後の保存で前の設定を失わない。
@@ -581,5 +613,13 @@ def verify(base):
 
 
 if __name__ == "__main__":
-    with serve() as base:
-        verify(base)
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--full", action="store_true", help="Also check all inputs, search destinations and guide widths.")
+    modes.add_argument("--published", action="store_true", help="Run standard checks on GitHub Pages at the current HEAD.")
+    args = parser.parse_args()
+    if args.published:
+        verify(PAGES)
+    else:
+        with serve() as base:
+            verify(base, full=args.full)
