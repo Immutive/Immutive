@@ -16,21 +16,29 @@ public sealed class StructureGrid<T, TCell>
     public StructureRepeat<T, TCell> Cells { get; }
 
     /// <summary>グループ内でこの配列を選びます。</summary>
+    /// <remarks>グループが二段なら <c>grid.In(outer.GroupOf(inner))</c> のように、元の配列の宣言に対して一度だけ In を呼びます。</remarks>
     public StructureGrid<TParent, TCell> In<TParent>(StructureGroup<TParent, T> group)
     {
         ArgumentNullException.ThrowIfNull(group);
-        return new(group.Get(Field), group.Repeat(Cells));
+        return new(group.Get(DeclaredShape(throughElement: false)), group.Repeat(Cells));
     }
 
     /// <summary>指定した繰り返し要素の内側でこの配列を選びます。</summary>
+    /// <remarks>要素内のグループを経由する場合は <c>grid.In(element.Group(inner))</c> のように経路を先に組み立てます。</remarks>
     public StructureGrid<TParent, TCell> In<TParent>(StructureElementSelection<TParent, T> element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return new(element.Get(Field), element.Repeat(Cells));
+        return new(element.Get(DeclaredShape(throughElement: true)), element.Repeat(Cells));
     }
 
-    private StructureField<T, ArrayShape> Field => Shape as StructureField<T, ArrayShape>
-        ?? throw new ArgumentException("Use the grid declared directly on the child definition.");
+    private StructureField<T, ArrayShape> DeclaredShape(bool throughElement)
+    {
+        if (Shape is StructureField<T, ArrayShape> field) return field;
+        string route = Cells.OuterSelectors.Length > 0
+            ? "parent.Repeat(items) followed by the element selector"
+            : throughElement ? "element.Group(inner)" : "outer.GroupOf(inner)";
+        throw new ArgumentException($"This grid is already placed. Build the path with {route}, then call In once on the original grid.");
+    }
 }
 
 public sealed partial class StructureBuilder<T>

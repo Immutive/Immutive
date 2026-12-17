@@ -47,10 +47,11 @@ internal static class Pricing
             sum.Amount != 40 + 5 * input)
             throw new InvalidOperationException("The net total should include the base service and option 2.");
 
-        // Nested quotes can be attached to just one branch. The tax on the other branch stays separate.
-        // 入れ子の見積もりは一方の枝だけに追加できる。もう一方の税額と混同しない。
-        var single = plans.Extend(core, Quote.StructureSchema, plan => new Quote(Calculate(plan.Base)), out var fixedPrice);
-        var options = plans.Extend(extras, Quote.StructureSchema, s => new Quote(Calculate(s)), out var extraPrice);
+        // Use the quote ID once per schema. Groups receive the plan. Repeats receive individual services.
+        // 見積もりの ID は一つの定義に一度だけ追加できる。グループでは契約、繰り返しでは各サービスを受け取る。
+        static Quote QuoteFor(Service service) => new(Calculate(service));
+        var single = plans.Extend(core, Quote.StructureSchema, plan => QuoteFor(plan.Base), out var fixedPrice);
+        var options = plans.Extend(extras, Quote.StructureSchema, QuoteFor, out var extraPrice);
         StructureSelection<Quote> tax = Quote.StructureFields.Charges.Tax;
         var fixedTax = single.Select(core.Get(fixedPrice.Get(tax))).Read(data).Values.Single().Value;
         var extraTax = options.Select(extras.ByKey(2).Get(extraPrice.Get(tax))).Read(data).Values.Single().Value;

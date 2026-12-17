@@ -2,7 +2,7 @@
 
 [日本語](extensions.ja.md) · [All guides](README.md)
 
-Add a subtotal and a tax-inclusive total to a quote while keeping the original order and line models. These are the definitions from the [runnable project](../tests/TypedPricing/Program.cs). Paste the two code blocks in order into `Program.cs` in [a console app with the package installed](package-usage.md). See [TypedViews.cs](../tests/TypedPricing/TypedViews.cs) for selecting a value inside another group.
+Add subtotals and totals to a quote. Paste both blocks into `Program.cs` in [a console app with the package](package-usage.md). [Run the project](../tests/TypedPricing/Program.cs) · [Select a nested value](../tests/TypedPricing/TypedViews.cs)
 
 ```csharp
 using Immutive.StructuralView;
@@ -38,39 +38,51 @@ public sealed class Pricing(Line line)
 }
 ```
 
-The quantity changes from 2 to 3, the subtotal from 200 to 300, and the total from 220 to 330. The selection follows line 7 by key when the array is reordered. Reading only the quantity skips the conversion. When you compare the subtotal and total, both fields share one pricing object per element on each side.
+The comparison follows line 7 after reordering. Quantity goes from 2 to 3, subtotal from 200 to 300 and total from 220 to 330.
 
-`calls` measures the number of conversions. The comparison converts the line once before and once after the revision, for a total of two calls. Accessing `Subtotal` again inside `Total` still performs the multiplication again. To reuse expensive work, share the result within the pricing model, as in [the example with a single price lookup](views.md#share-a-price-lookup).
+| Selection | Conversions |
+|---|---|
+| Quantity only | 0 |
+| Subtotal and total | 2, one pricing object per revision |
+
+`calls` counts conversions. Reading `Total` still multiplies again inside `Subtotal`. [Share expensive work in the pricing object](views.md#share-a-price-lookup).
 
 ## What each Get selects
 
-- `pricing.Get(Pricing.StructureFields.Total)` identifies the tax-inclusive total in this particular extension.
-- `line7.Get(total)` selects the line whose total you want to read, here the line with ID 7.
+- `pricing.Get(Pricing.StructureFields.Total)` picks the total in this extension.
+- `line7.Get(total)` picks the line with ID 7.
 
-The saved selection omits the conversion function. After restarting the app, extend the order with the same pricing model and conversion, then call `quote.RestoreSelection`. See [restarting and migrating](restart.md).
+[After a restart](restart.md), add the same pricing model and conversion before calling `quote.RestoreSelection`. The saved selection omits the function.
 
 ## Choose where to add fields and which input to use
 
-| Goal | Operation | Input to the calculation |
+[Change the extra units](https://immutive.github.io/StructuralView/playground/?workflow=pricing) from 7 to 8. Tax stays at €8 on the base service and goes from €7 to €8 on the extras. Both branches use [the same `QuoteFor(Service)` function](../examples/Workflows/Pricing.cs).
+
+| Destination | Input | Conversion passed to `Extend` |
 |---|---|---|
-| Add charges to a standalone line | `Extend(view, map, out var fields)` | The root |
-| Extend only the order's shipping group outside a repeat | `Extend(group, view, map, out var fields)` | The order. A null shipping group skips the conversion. |
-| Add a subtotal and total to each line | `Extend(repeat, view, map, out var fields)` | Each line |
-| Add a shipping fee to every address | `ExtendAll<Address>("shipping", b => …)` | Each address |
-| Extend only the shipping and billing addresses that share one definition | `ExtendShared(address, "shipping", b => …)` | Each matching address |
-| Add a subtotal and total to both parts and labor | `ExtendAll(view, (Charge c) => Calculate(c), out var fields)` | Each part or labor entry |
-| Add both amounts only where parts and labor share a definition | `ExtendShared(shared, view, Calculate, out var fields)` | Parts and labor entries using that definition |
-| Extend only the parent of a recursive part and keep the definition reusable | `ExtendRoot(b => …)` | The parent part |
+| Standalone service | Root service | `QuoteFor` |
+| Base service group outside a repeat | Root plan | `plan => QuoteFor(plan.Base)`. A null group skips the call. |
+| Extras | One service at a time | `QuoteFor` |
 
-Use a reusable object schema for the pricing model. You can generate it, build it by hand or use reflection. Complete the extension before calling `Select`. Duplicate member or extension IDs at the destination are rejected. In a bulk extension, [IDs removed by `Without` remain reserved](../tests/ExtensionScopes/Boundaries.cs). Keep typed fields tied to their own conversion, even if another conversion uses the same pricing model.
+Passing `QuoteFor` directly to the group gives CS1503. To combine both extensions in one schema, give each a distinct ID. [Check the valid and rejected calls](../tests/StructuralView.GeneratorTests/PricingContracts.cs).
 
-`fields.Get` accepts scalar fields directly on the pricing model or inside a child group. Paths through a repeat in the pricing model are unsupported, including those using `All()`.
+### Add scalars in bulk
 
-The [example extending only grandchild parts](../tests/ExtensionScopes/Program.cs) uses `children.All().Repeat(nested)` to include all parents. `Extend` rejects a nested destination if you narrow an outer list by key or index. Choose specific elements, such as line 7, after completing the schema.
+| Scope | One field | [Pricing model](bulk-pricing.md) |
+|---|---|---|
+| Every placement of a declared type | `ExtendAll<Charge>("fees", b => …)` | `ExtendAll<Charge, Prices>(view, Calculate, out var fields)` |
+| Only placements sharing a definition | `ExtendShared(shared, "fees", b => …)` | `ExtendShared(shared, view, Calculate, out var fields)` |
 
-`ExtendAll` and `ExtendShared` accept individual scalars or [a pricing model made up of scalars](bulk-pricing.md). If the pricing model contains groups or repeats, use `Extend` at each destination. `ExtendAll` uses the original declared type. `ExtendShared` uses the actual definition instance. Separately built definitions remain distinct even when their IDs and contents match. These operations cover recursive references, but do not spread to other definitions composed under independent IDs. Give each extension its own ID. The units and comparison rules for a declaration apply to every placement.
+`ExtendAll(view, Calculate, out var fields)` cannot infer the input type from the method name alone (CS0411). Either specify both types as in [case 14](https://immutive.github.io/StructuralView/playground/?case=14) or use `(Charge c) => Calculate(c)`.
 
-The [addresses and parts example](../tests/ExtensionScopes/Program.cs) contrasts three placements of the same type, two sharing a definition and one chosen individually. It also selects elements using fields returned by a bulk extension. Finish constructing the schema before reading input. Use `Select` as the final step to choose locations.
+- A shared definition must be the same instance. Equal IDs and contents are insufficient. Both operations include recursive references and stop at separately composed definitions. Units and comparison rules apply across placements.
+- For the parent alone, use `ExtendRoot(b => …)`. [Compare three scopes](../tests/ExtensionScopes/Program.cs).
+
+### Before selecting fields
+
+- Use a reusable, unselected object schema (generated, manual or reflection). Avoid duplicate member and extension IDs. [Bulk additions reserve IDs removed by `Without`](../tests/ExtensionScopes/Boundaries.cs).
+- Use `Extend` per destination for a nested pricing model. `fields.Get` accepts direct scalars and scalars inside child groups. It cannot cross a repeat in the model, even with `All()`. Keep each field with the conversion that added it.
+- [Extend grandchildren](../tests/ExtensionScopes/Program.cs) with `children.All().Repeat(nested)`. An outer key or index is rejected here. Finish the schema, then call `Select` to choose an element.
 
 ```sh
 dotnet run --project tests/TypedPricing -c Release -f net10.0

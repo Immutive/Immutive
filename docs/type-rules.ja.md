@@ -2,11 +2,11 @@
 
 [English](type-rules.md) ・ [ガイド一覧](README.ja.md)
 
-仕入額は端数まで監査し、販売額はセント単位で比較する例です。どちらも `Money` 型のまま取得します。外部のモデルに手を入れずに規則を指定するときは、Reflection を使う `StructureSchema.From<T>(id, configure)` を選べます。
+Reflection の `StructureSchema.From<T>(id, configure)` で既存のモデルに規則を指定できます。[仕入価格の更新を試す](https://immutive.github.io/StructuralView/ja/playground/?workflow=import)
 
 ## 宣言型の既定とメンバーごとの例外
 
-[パッケージを参照するコンソールアプリ](package-usage.ja.md)の `Program.cs` 全体です。取得する項目も C# のメンバーで指定します。下の「独自の状態型」のコードは別のプログラムです。
+仕入額は端数まで監査し、販売額はセント単位で比べます。どちらも `Money` 型のまま取得します。[コンソールアプリ](package-usage.ja.md)の `Program.cs` に貼り付けてください。
 
 ```csharp
 using System;
@@ -50,38 +50,54 @@ sealed record Quote(
     string Comment);
 ```
 
-出力は `purchase`、`2`、`1` の順です。100.001 と 100.002 はセント単位ではどちらも 100.00 です。仕入額だけは丸めずに比較します。販売額も丸めずに比較する `strict` では 2 件、元の `audit` では 1 件の変更になります。丸め方はアプリが `Cent` で指定しています。
+`Cent` で丸めると 100.001 も 100.002 も 100.00 なので、変更は `purchase` だけです。販売額の端数も比べる `strict` では 2 件、元の `audit` では 1 件です。
 
-`For<Money>()` は宣言型が一致する位置に適用されます。`Member(x => x.Purchase)` は直接のプロパティまたはフィールドを選びます。`GetField(x => x.Purchase)` はモデルに宣言した ID を使うため、表示名や C# の名前を保存済みの ID と取り違えません。途中に別のメンバーや型変換を含む式は拒否します。
+`For<Money>()` は宣言型が `Money` の全項目に適用します。`Member` と `GetField` は型変換を挟まずに直接のメンバーを選びます。`GetField` はモデルに宣言した ID を使います。
 
-構造を展開するかどうかは、次の順に最初に見つかった指定で決まります。
+### どの規則を優先するか
 
-1. `Member` またはその `Elements` の `AsScalar()`・`AsStructure()`
+`AsScalar()` と `AsStructure()` のどちらを使うかは、次の順に最初に見つかった指定で決まります。
+
+1. `Member` またはその `Elements`
 2. メンバーの `[StructureSchemaScalar]`・`[StructureSchemaStructure]`
-3. `For<T>()` の `AsScalar()`・`AsStructure()`
-4. 型の `[StructureSchemaScalar]`・`[StructureSchemaStructure]`
-5. 型から決まる既定の構造
+3. `For<T>()`
+4. 型に付けた同じ属性
+5. 型の既定の構造
 
-一覧自身への指定と、各要素への指定は別々です。型の属性は要素型にも適用されます。単一値は子を持ちません。構造を展開した位置には、型の単一値用比較器は適用されません。同じ位置に矛盾する指定をした場合や、`int` などの単一値を展開する指定は、入力を読む前に拒否します。
+一覧と各要素は別々に設定します。型の属性は要素にも適用します。単一値は子を持ちません。展開した位置では型の単一値用比較器を使いません。同じ位置の規則が矛盾する場合や `int` を展開する指定は、入力を読む前に拒否します。
 
-- `Include()` で `[StructureSchemaIgnore]` を解除できます。`Ignore()` で除いた値は選択できません。照合キーに指定したメンバーなら、値から除いても照合には使います。
-- ソース生成では属性で構造を指定します。生成するルートにはオブジェクトを使います。手書きの定義では `Scalar`、`Group`、`Repeat` で構造を指定します。
-- 生成・手書き・Reflection のどの定義でも、個々の型付き項目に `WithComparer` と `WithFormat` を適用できます。定義を派生させた後で `Select` します。元の定義と、その定義から取ったハンドルの `Info` は変わりません。
+- `Include()` で `[StructureSchemaIgnore]` を解除します。`Ignore()` で除いた項目は選択できません。照合キーなら照合には使います。
+- 生成ではルートにオブジェクトを使い、属性で構造を指定します。手書きでは `Scalar`、`Group`、`Repeat` で指定します。
+- どの定義でも `WithComparer` と `WithFormat` は `Select` の前に適用します。元の定義と項目の `Info` は変わりません。
 
 ## 一覧によって照合や要素の読み方を変える
 
-[一覧の実行例](../tests/TypedPricing/TypeRules.cs)では、同じ `Rate` 型の二つの一覧を一つの定義で扱います。`For<Rate>().KeyMember(x => x.Code)` が型の既定です。
+**同じ商品か。** [仕入先の一覧を取り込む例](../examples/Workflows/Import.cs)では、商品一覧を `KeyMember` で商品コードごとに、地域別の一覧を `KeyBy` で商品コードと地域の組ごとに照合します。[キーは一意で安定した非 null の値](keys.ja.md)にします。
 
-| 一覧 | メンバー側の規則 | 比較結果 |
+**表記は変わったか。** 対応が取れた商品のコードを `Equality` で比べます。[`tea` から `TEA` に変える検査](../tests/TypedPricing/MatchingRules.cs)で違いを確認できます。
+
+| キーでの大文字・小文字 | 値での大文字・小文字 | 結果 |
 |---|---|---|
-| 現在の価格 | `Member(x => x.Current).Elements<Rate>().AsStructure().KeyBy(x => x.Code + 100)` | 商品 7 をキー 107 で選択。並べ替えと金額の変更を別々に検出 |
-| 過去の価格 | `Member(x => x.Previous).Elements<Rate>().AsScalar().Positional().Equality(...)` | 位置を合わせ、商品コードだけで値を比較。金額の違いは対象外 |
+| 区別する | 区別しない | 商品を 1 件削除し、別の商品を 1 件追加 |
+| 区別しない | 区別する | 同じ商品のコードが変更 |
+| 区別しない | 区別しない | 変更なし |
 
-`Elements<TElement>()` は要素型が一致する一覧に使います。辞書や集合は固有の照合方法を持つため指定できません。`KeyMember` は直接のメンバー、`KeyBy` は計算した値を使います。[キーは一意で安定した非 null の値](keys.ja.md)にしてください。入力、要素、比較器、取得関数の結果は評価中もその後も不変とし、改訂時は新しい入力を渡します。
+例の `Details<T>` は `ImmutableArray<T>` から要素型を推論します。`Elements<T>()` で要素型を間違えると、定義時にエラーになります。辞書と集合は固有の照合規則を使います。入力と規則は不変に保ちます。
+
+### 1 セットか、2 サービスか
+
+配送会社が「追跡＋冷蔵」をセットで販売するとき、確認する対象に応じてキーを選びます。
+
+| 確認したいこと | 選ぶキー | もう一方のキーを選ぶと |
+|---|---|---|
+| 商品の集合 `Set` にセットがあるか | `Both` | セットだけを販売する場合は `Track` が欠損 |
+| 配送指定 `Flags` に追跡が含まれるか | `Track` | 各ビットが個別のキーなので `Both` が欠損 |
+
+[表の欠損を確かめるコード](../tests/TypedPricing/MatchingRules.cs) ・ [別の配送指定を試す](https://immutive.github.io/StructuralView/ja/playground/?workflow=inventory)
 
 ## 独自の状態型のまま比較・表示する
 
-別の `Program.cs` で、独自の価格型に数値、代替文字、未着、エラーがある場合を扱います。`WithVariant` で、どの場合に通常の値が得られるかを指定します。比較器と表示書式はそれぞれ別の操作で設定します。
+次の `Program.cs` では、見た目が同じ金額と代替文字を比べます。
 
 ```csharp
 using System;
@@ -118,12 +134,12 @@ sealed record Rate(Status Status, decimal Amount = 0m, string? Code = null);
 sealed record Quote(Rate Price);
 ```
 
-数値の 100 と代替文字の「100.00」は、表示すると同じ `100.00` です。通常値から代替文字に変わったので、比較結果は `Modified` になります。
+どちらも表示は `100.00` です。金額から代替文字に状態が変わったので `Modified` になります。
 
-- `WithVariant` だけでは等価性も書式も変わりません。`Read`、選択、比較の値は元の `Rate` です。格納値が null のときは抽出関数を呼びません。基本型が null を許す場合は `(true, null)` で通常値の null を区別できます。
-- `WithVariantComparer` は通常値どうしに基本型の比較器、それ以外の状態どうしに元の型の比較器を使います。通常値と他の状態は必ず区別します。`WithVariantFormat` は同じ区分に従って書式を使い分けます。標準の [StructureReportValue](price-recovery.ja.md) には抽出規則があるため `WithVariant` を省略します。
-- 選択の保存形式には関数を含めません。再開時は同じ規則を組み立ててから選択を復元します。`Equality` に `policyId` を指定すると、有効な単一値の比較 ID が[定義](restart.ja.md)に残ります。要素をキーで照合する規則の ID は別に扱います。
-- `WithContract` で比較 ID を省略すると、現在の比較 ID を保持します。ほかの ID は新しい契約で置き換えます。比較器を変更する場合は `WithComparer` または `WithVariantComparer` に ID も指定してください。この 2 つのメソッドで ID を省略すると、比較 ID は消えます。[更新時の検査](restart.ja.md#更新時に規則と項目-id-を点検する)では、ID と実際の比較結果を両方確かめます。
+- `WithVariant` は通常値を抽出します。`Read`、選択、比較では元の `Rate` を保持します。格納値が null なら抽出を省きます。基本型が null を許す場合は `(true, null)` で通常値の null を表します。[StructureReportValue](price-recovery.ja.md) には抽出規則があります。
+- `WithVariantComparer` は通常値どうしなら基本型、その他の状態どうしなら元の型で比べます。通常値と別の状態は必ず区別します。書式は `WithVariantFormat` で個別に設定します。
+- 保存した選択に関数は含まれません。復元前に規則を組み立てます。[定義](restart.ja.md)は `Equality` で明示した比較 ID とキーの照合 ID を分けて記録します。
+- `WithContract` は省略した比較 ID を保持し、ほかの ID を置き換えます。`WithComparer` と `WithVariantComparer` では省略した ID が消えます。[ID と比較結果の検査](restart.ja.md#更新時に規則と項目-id-を点検する)
 
 ## 実行して確認する
 

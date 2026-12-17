@@ -132,8 +132,13 @@ public sealed class StructureMemberRules<T, TValue>
     public StructureElementRules<T, TElement> Elements<TElement>()
     {
         var descriptor = ReflectionDescriptor.Get(typeof(TValue));
-        if (descriptor.Shape != SchemaShape.Sequence || descriptor.Arguments[0] != typeof(TElement))
-            throw new InvalidOperationException("Explicit element keys require a compatible declared sequence.");
+        if (descriptor.Shape != SchemaShape.Sequence)
+            throw new InvalidOperationException(
+                $"{typeof(T).Name}.{member.Name} has shape {descriptor.Shape}. Elements<TElement>() requires a sequence.");
+        if (descriptor.Arguments[0] != typeof(TElement))
+            throw new InvalidOperationException(
+                $"{typeof(T).Name}.{member.Name} declares elements of type {descriptor.Arguments[0]}. " +
+                $"Elements<TElement>() requires that exact type, but received {typeof(TElement)}.");
         return new(builder, member);
     }
 

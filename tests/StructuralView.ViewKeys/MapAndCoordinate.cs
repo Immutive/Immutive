@@ -92,6 +92,7 @@ internal static class MapAndCoordinate
         Check(warehouses.Select(packages.AllKeys()).Read(nested).Values.Single().Value is "B");
         Reject(() => StructureSchema.From<Stock>("stock").Select(prices.AllKeys()));
         CheckCoordinates();
+        GridPlacement.Run();
         CheckGridTypeIds();
         UseCase.Verified(19);
     }

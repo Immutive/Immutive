@@ -37,16 +37,20 @@ internal static class Import
         var offer = rules.For<Offer>();
         offer.Positional().Equality(EqualityComparer<Offer>.Create(
             (a, b) => sku.Equals(a?.Sku, b?.Sku), item => sku.GetHashCode(item.Sku)), "slot-sku/v1");
-        offer.Member(x => x.Sku).Equality(sku, "sku/v1");
-
-        // Track the supplier revision. A regional price needs both the SKU and market to identify it.
-        // ファイル名は除外し、仕入先の版を記録する。地域別の価格は商品コードと地域の組で照合する。
         var feed = rules.For<Feed>();
         feed.Member(x => x.Revision).Include();
         feed.Member(x => x.SourceFile).Ignore();
-        feed.Member(x => x.Catalogue).Elements<Offer>().AsStructure().KeyMember(x => x.Sku, sku, "sku/v1");
-        feed.Member(x => x.Regional).Elements<Offer>().AsStructure()
-            .KeyBy(x => (x.Sku.ToUpperInvariant(), x.Market), policyId: "sku-market/v1");
+
+        // Infer the element type from each immutable array. Expand only these two lists.
+        // 配列の宣言から要素型を推論する。商品の内訳は次の二つの一覧で調べる。
+        static StructureElementRules<Feed, T> Details<T>(StructureMemberRules<Feed, ImmutableArray<T>> list) =>
+            list.Elements<T>().AsStructure();
+
+        // Match products first. Then ignore case-only edits to the SKU field on matched products.
+        // 先に商品を照合する。対応した商品では、コードの大文字・小文字だけの違いを変更に含めない。
+        Details(feed.Member(x => x.Catalogue)).KeyMember(x => x.Sku, sku, "sku/v1");
+        Details(feed.Member(x => x.Regional)).KeyBy(x => (x.Sku.ToUpperInvariant(), x.Market), policyId: "sku-market/v1");
+        offer.Member(x => x.Sku).Equality(sku, "sku/v1");
     });
 
     public static string Run(int input)

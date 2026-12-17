@@ -1,15 +1,8 @@
 using System.Runtime.CompilerServices;
 using Immutive.StructuralView;
 
-internal static class SelectionParts
+internal static partial class SelectionParts
 {
-    // 設定一件分の列。保存順と階層の深さはどちらも 0 始まり。
-    // Columns for a single setting. Both the saved order and nesting depth are zero-based.
-    private sealed record Item(int Number, string SchemaId, string FieldId);
-    private sealed record Element(int Number, int Depth, string SchemaId, string FieldId,
-        StructureSelectionKind Kind, StructureRepeatKind Repetition, string? KeyPolicyId,
-        int? Index, string? CodecId, int? KeyVersion, string? Payload);
-
     internal static void Check()
     {
         var schema = Dispatch.StructureSchema;
@@ -38,23 +31,7 @@ internal static class SelectionParts
                 Key: null, Index: 1 }]);
         Verify(parts.Fields[1].Elements[1] is { Kind: StructureSelectionKind.All, Key: null, Index: null });
 
-        // 分割して別々に保存し、物理的な格納順に依存せずに読み直す。
-        // Store the parts separately and restore them independently of physical storage order.
-        var items = parts.Fields.Select((f, number) => new Item(number, f.SchemaId, f.FieldId)).Reverse().ToArray();
-        var elements = parts.Fields.SelectMany((f, number) => f.Elements.Select((e, depth) =>
-            new Element(number, depth, e.SchemaId, e.FieldId, e.Kind, e.Repetition, e.KeyPolicyId, e.Index,
-                e.Key?.CodecId, e.Key?.Version, e.Key?.Payload))).Reverse().ToArray();
-        var loaded = new StructureSelectionParts(parts.Version, parts.SchemaId,
-            items.OrderBy(i => i.Number).Select(i => new StructureSelectionField(i.SchemaId, i.FieldId,
-                elements.Where(e => e.Number == i.Number).OrderBy(e => e.Depth).Select(e =>
-                    new StructureSelectionElement(e.SchemaId, e.FieldId, e.Kind, e.Repetition, e.KeyPolicyId,
-                        e.Index, (e.CodecId, e.KeyVersion, e.Payload) switch
-                        {
-                            (null, null, null) => null,
-                            ({ } id, int version, { } payload) => new(id, version, payload),
-                            _ => throw new InvalidDataException("キーの保存列が一部欠けています。")
-                        })).ToArray())).ToArray());
-
+        var loaded = CheckColumns(schema, parts);
         var restored = StructureSchema.From<Dispatch>("dispatch").RestoreSelectionParts(loaded);
         Dispatch input = new([new(8, new([10, 20])), new(7, new([3, 4]))]);
         Verify(restored.Read(input).Values.Select(v => (v.SelectionIndex, v.Value))

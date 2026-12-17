@@ -35,12 +35,12 @@ internal static class Inventory
         // Read the dock and rack A through the same coordinate system.
         // 入荷場と棚 A の同じ座標を調べる。
         var count = bin.GetField<int>("Units");
+        StructureSelection<T> Quantity<T>(StructureGrid<T, Bin> grid) => grid.Cells.ByCoordinate(0, 1).Get(count);
         var target = racks.ByKey("A");
         var stock = bins.In(target);
         var capacity = limits.In(target);
         var selected = depot.Select(stock.Shape, capacity.Shape,
-            bins.In(dock).Cells.ByCoordinate(0, 1).Get(count),
-            stock.Cells.ByCoordinate(0, 1).Get(count),
+            Quantity(bins.In(dock)), Quantity(stock),
             capacity.Cells.ByCoordinate(0, 1).Get(limits.Cells.Element.GetField<int>()));
         static Rack Stock(string code, int quantity) =>
             new(code, new Bin[,] { { new(0), new(quantity) } }, new int[,] { { 50, 100 } });
@@ -49,14 +49,16 @@ internal static class Inventory
         if (values is not [object shape, object bounds, int incoming, int current, int limit] ||
             !shape.Equals(bounds) || current != units || incoming != 5 || limit != 100)
             throw new InvalidOperationException("Rack and receiving records do not agree.");
-        // Combine the two groups before selecting a grid from the rack definition.
-        // 受入区画が二段下にあるときは、グループを先に結合してから配列を指定する。
+
+        // Build each route from the network down to the rack. Reuse the original grid on both routes.
+        // 拠点網から棚までの経路を先に組み立てる。どちらの経路でも元の配列の宣言を使う。
         StructureGroup<Network, Depot> local = null!;
         var network = StructureSchema.Define<Network>("network", b =>
             local = b.Group("Local", n => n.Local, depot));
-        var receiving = bins.In(local.GroupOf(dock)).Cells.ByCoordinate(0, 1).Get(count);
-        var arrival = network.Select(receiving).Read(new Network(snapshot)).Values.Single();
-        if (!Equals(arrival.Value, incoming))
+        var receiving = bins.In(local.GroupOf(dock));
+        var storage = bins.In(local.Repeat(racks).ByKey("A"));
+        var report = network.Select(Quantity(receiving), Quantity(storage)).Read(new Network(snapshot));
+        if (!report.Values.Select(v => v.Value).SequenceEqual([incoming, current]))
             throw new InvalidOperationException("The network report must agree with the local depot.");
         return $"A[0,1] {current}/{limit}, accept {Math.Min(incoming, limit - current)} of {incoming}";
     }

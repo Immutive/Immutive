@@ -54,6 +54,7 @@ internal static class TypeRules
 
         CheckAttributes();
         CheckElements();
+        MatchingRules.Check();
         CheckPlacedRules();
         Throws<ArgumentException>(() => StructureSchema.From<Quote>("path", r =>
             r.For<Quote>().Member(x => x.Purchase.Amount).Ignore()));

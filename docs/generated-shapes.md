@@ -68,9 +68,13 @@ The generator supports 2 to 32 directly nested sequence levels. It matches the c
 
 ### Rectangular arrays
 
-A rectangular array is a group with `Shape` and `Cells`. Select `fields.Stock.Shape` for each dimension's lower bound and length. Even when one dimension has length zero, the bounds remain available and `fields.Stock.Cells.All()` returns zero elements.
+A rectangular array is a group with `Shape` and `Cells`.
 
-Pass the actual indices to `ByCoordinate` in dimension order. A negative lower bound can make `ByCoordinate(-2, 5)` a valid selection. The schema rejects an incorrect number of indices when you select the field. A coordinate outside the array produces `Missing`. A null array produces `NullAncestor`. For object cells, continue down the path, as in `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count`.
+- `fields.Stock.Shape` gives each dimension's lower bound and length. An empty dimension keeps its bounds and `fields.Stock.Cells.All()` returns no cells.
+- `ByCoordinate(-2, 5)` takes actual indices in dimension order, including negative indices where valid. The schema rejects the wrong number of indices. An out-of-range coordinate gives `Missing` and a null array gives `NullAncestor`.
+- For an object cell, continue to its field, as in `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count`.
+
+**Handwritten grids.** Build the path to the rack first. In [the inventory example](../examples/Workflows/Inventory.cs), `bins.In(local.GroupOf(dock))` selects the dock. `bins.In(dock).In(local)` throws `ArgumentException` on the second `In`. [Try inventory](https://immutive.github.io/StructuralView/playground/?workflow=inventory)
 
 ## Delivery options
 

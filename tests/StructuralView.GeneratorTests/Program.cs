@@ -691,6 +691,7 @@ public static class Probe
 }
 """));
 
+Run("計算の入力型はグループならルート、繰り返しなら要素", () => PricingContracts.Verify(Generate, Execute));
 Run("別アセンブリで一覧と条件の対応、グループ、再帰、誤用を検査", () => ConditionContracts.Verify(references, options));
 
 Run("キーの型違い、照合方法の取り違え、一覧の範囲指定漏れをコンパイル時に検出", () =>

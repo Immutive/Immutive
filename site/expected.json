@@ -116,9 +116,9 @@
       "sha256": "40b1c588bce715aa5c22c26c1b9dd848997c92892406304b13f75401a1147b8d"
     },
     "24": {
-      "33": "ByKey(33) → ByIndex(1) → 66\nByKey(100) → All → 10, 20",
-      "7": "ByKey(7) → ByIndex(1) → 14\nByKey(100) → All → 10, 20",
-      "sha256": "29105b48d5e2836dd7373a8018ed35aba88e2981957ff5683627af8467074efa"
+      "33": "ByKey(33) → ByIndex(1) → 66\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "7": "ByKey(7) → ByIndex(1) → 14\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "sha256": "a8efc180736739ae28c3e7657f0cd6347639c62bb6476fc890da8c7b93e28ab2"
     },
     "25": {
       "33": "34 errors\n#1 Shipping → removed\n#2 Quantity → OK\n#3–#35 UnitPrice → removed",
@@ -423,9 +423,9 @@
       "sha256": "40b1c588bce715aa5c22c26c1b9dd848997c92892406304b13f75401a1147b8d"
     },
     "24": {
-      "33": "ByKey(33) → ByIndex(1) → 66\nByKey(100) → All → 10, 20",
-      "7": "ByKey(7) → ByIndex(1) → 14\nByKey(100) → All → 10, 20",
-      "sha256": "29105b48d5e2836dd7373a8018ed35aba88e2981957ff5683627af8467074efa"
+      "33": "ByKey(33) → ByIndex(1) → 66\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "7": "ByKey(7) → ByIndex(1) → 14\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "sha256": "a8efc180736739ae28c3e7657f0cd6347639c62bb6476fc890da8c7b93e28ab2"
     },
     "25": {
       "33": "34 errors\n#1 Shipping → removed\n#2 Quantity → OK\n#3–#35 UnitPrice → removed",

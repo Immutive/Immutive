@@ -77,9 +77,13 @@ public sealed record AssemblyPlan(Part Component);
 
 ### 矩形配列の場合
 
-矩形配列は `Shape` と `Cells` を持つグループです。`fields.Stock.Shape` で次元ごとの下限と長さを取得できます。ある次元の長さが 0 の配列でも範囲は残り、`fields.Stock.Cells.All()` で得る要素は 0 件です。
+矩形配列は `Shape` と `Cells` を持つグループです。
 
-`ByCoordinate` には実際の添字を次元順に渡します。下限が負なら `ByCoordinate(-2, 5)` のように指定できます。次元数の不一致は選択時に拒否します。座標が配列の範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。セルがオブジェクトなら `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のようにさらに項目を選べます。
+- `fields.Stock.Shape` は各次元の下限と長さです。ある次元の長さが 0 でも範囲は残り、`fields.Stock.Cells.All()` の結果は 0 件です。
+- `ByCoordinate(-2, 5)` のように実際の添字を次元順に渡します。下限が負なら負の添字も使えます。次元数が違うと選択時に失敗します。範囲外なら `Missing`、配列自体が null なら `NullAncestor` です。
+- セルがオブジェクトなら `Warehouse.StructureFields.Locations.Cells.ByCoordinate(0, 0, 1).Count` のように項目まで選べます。
+
+**手書きの定義**では、配列を選ぶ前に棚までの経路を作ります。[在庫の例](../examples/Workflows/Inventory.cs)で入荷場を選ぶ式は `bins.In(local.GroupOf(dock))` です。`bins.In(dock).In(local)` は 2 回目の `In` で `ArgumentException` になります。[在庫の例を試す](https://immutive.github.io/StructuralView/ja/playground/?workflow=inventory)
 
 ## 配送オプションの変更
 

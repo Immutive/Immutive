@@ -2,7 +2,7 @@
 
 [English](extensions.md) ・ [ガイド一覧](README.ja.md)
 
-注文と明細のモデルを変えずに、小計と税込額を見積書に追加します。[実行プロジェクト](../tests/TypedPricing/Program.cs) と同じ定義です。[パッケージを追加したコンソールアプリ](package-usage.ja.md)の `Program.cs` に、次の二つのコードを上から順に貼り付けてください。別のグループの中の値を選ぶ場合は [TypedViews.cs](../tests/TypedPricing/TypedViews.cs) も参照してください。
+見積書に小計と税込額を追加します。[パッケージを追加したアプリ](package-usage.ja.md)の `Program.cs` に次の二つのコードを順に貼り付けます。[実行例](../tests/TypedPricing/Program.cs) ・ [入れ子の値を選ぶ例](../tests/TypedPricing/TypedViews.cs)
 
 ```csharp
 using Immutive.StructuralView;
@@ -38,35 +38,51 @@ public sealed class Pricing(Line line)
 }
 ```
 
-数量が 2 から 3、小計が 200 から 300、税込額が 220 から 330 に変わります。配列の順序が変わってもキー 7 を追跡します。数量だけを取得するときには変換を実行しません。小計と税込額を比較するときは同じ側の同じ要素で一つの計算モデルを共有します。`calls` は変換回数を確かめるための変数です。比較では変更前と変更後に 1 回ずつ、合計 2 回変換します。`Total` から再び `Subtotal` を呼ぶと、掛け算はもう一度行います。高価な処理の結果を再利用するには、[単価を一度だけ取得する例](views.ja.md#単価を一度だけ取得して金額と税額に使う)のように計算モデル側で共有してください。
+並べ替え後も ID 7 を追跡します。数量は 2 → 3、小計は 200 → 300、税込額は 220 → 330 です。
+
+| 選択 | 変換回数 |
+|---|---|
+| 数量だけ | 0 回 |
+| 小計と税込額 | 変更前後に 1 回ずつ。各時点で計算モデルを共有 |
+
+`calls` は変換回数です。`Total` の中で `Subtotal` を読むと再び掛け算をします。[高価な処理は計算モデル内で共有できます](views.ja.md#単価を一度だけ取得して金額と税額に使う)。
 
 ## 二つの Get が決めること
 
-- `pricing.Get(Pricing.StructureFields.Total)` は、今回追加した計算モデルの税込額を指定します。
-- `line7.Get(total)` は、その税込額を読み取る明細を ID 7 に絞ります。
+- `pricing.Get(Pricing.StructureFields.Total)` で、今回追加した計算モデルの税込額を選びます。
+- `line7.Get(total)` で、ID 7 の明細を選びます。
 
-保存した選択には変換関数が入りません。再起動後は注文に同じ計算モデルと変換を追加し、`quote.RestoreSelection` で復元します。[再起動と移行](restart.ja.md)
+保存した選択に変換関数は入りません。[再起動後](restart.ja.md)は同じ計算モデルと変換を追加し、`quote.RestoreSelection` で復元します。
 
 ## 追加先と入力の選び方
 
-| 目的 | 操作 | 計算への入力 |
+[追加分の数量](https://immutive.github.io/StructuralView/ja/playground/?workflow=pricing)を 7 から 8 に変えてください。基本料金の税額は 8 ユーロのまま、追加分の税額は 7 から 8 ユーロに変わります。どちらにも[同じ関数 `QuoteFor(Service)`](../examples/Workflows/Pricing.cs) を使います。
+
+| 追加先 | 計算への入力 | `Extend` に渡す変換 |
 |---|---|---|
-| 単独の明細に料金を追加 | `Extend(view, map, out var fields)` | ルート |
-| 繰り返しの外にある注文の配送設定だけに追加 | `Extend(group, view, map, out var fields)` | 注文。配送設定が null なら実行しない |
-| 全明細に小計と税込額を追加 | `Extend(repeat, view, map, out var fields)` | 個々の明細 |
-| すべての住所に送料を追加 | `ExtendAll<Address>("shipping", b => …)` | 各住所 |
-| 同じ住所定義を共有する配送先と請求先だけに追加 | `ExtendShared(address, "shipping", b => …)` | 対象の住所 |
-| 部品と作業の両方に小計と税込額を追加 | `ExtendAll(view, (Charge c) => Calculate(c), out var fields)` | 個々の部品や作業 |
-| 同じ定義の部品と作業だけに小計と税込額を追加 | `ExtendShared(shared, view, Calculate, out var fields)` | その定義を使う部品や作業 |
-| 自己参照する部品の親だけに追加し、定義も再利用 | `ExtendRoot(b => …)` | 親部品 |
+| 単独のサービス | ルートのサービス | `QuoteFor` |
+| 基本サービスのグループ（繰り返しの外） | ルートの契約 | `plan => QuoteFor(plan.Base)`。グループが null なら呼び出さない |
+| 追加分の繰り返し | 個々のサービス | `QuoteFor` |
 
-計算モデルには生成・手書き・Reflection の再利用可能なオブジェクト定義を指定します。選択済みの定義は渡せません。追加先で項目 ID や追加の ID が重複すると拒否されます。`Without` で除いた項目の ID も[一括追加では再利用できません](../tests/ExtensionScopes/Boundaries.cs)。型付き項目は同じモデルでも別の変換で追加した項目と混在できません。`fields.Get` で計算モデルの直下や子グループ内の単一値を選べます。計算モデル内の繰り返しを経由する指定は、`All()` で全件を選ぶ場合も対象外です。
+グループに `QuoteFor` を直接渡すと CS1503 が出ます。一つの定義で両方の枝に追加するなら ID を分けます。[正しい指定と拒否される指定を比べる](../tests/StructuralView.GeneratorTests/PricingContracts.cs)
 
-[孫部品にだけ計算を加える例](../tests/ExtensionScopes/Program.cs)では、追加先を `children.All().Repeat(nested)` とし、すべての親を対象にします。`Extend` の段階で外側の一覧を特定のキーや位置に絞ると拒否されます。明細 7 のように個別の要素を選ぶのは、定義を完成させてからです。
+### 単一値を一括で追加する
 
-`ExtendAll` と `ExtendShared` には、単一値を一つずつ登録する方法と、[単一値をまとめた計算モデルを指定する方法](bulk-pricing.ja.md)があります。計算モデルにグループや繰り返しを含む場合は、追加先ごとに `Extend` を使います。型指定では元の宣言型を使い、共有指定では配置した定義の実体を使います。同じ ID・内容でも別々に作った定義は区別します。自己参照は対象に含み、別の ID で合成した追加先には広げません。識別子は追加の宣言ごとに決め、同じ宣言の単位や比較規則は全配置で共有します。
+| 対象 | 1 項目 | [計算モデル](bulk-pricing.ja.md) |
+|---|---|---|
+| 元の宣言型が同じすべての配置 | `ExtendAll<Charge>("fees", b => …)` | `ExtendAll<Charge, Prices>(view, Calculate, out var fields)` |
+| 同じ定義を共有する配置だけ | `ExtendShared(shared, "fees", b => …)` | `ExtendShared(shared, view, Calculate, out var fields)` |
 
-[住所と部品の例](../tests/ExtensionScopes/Program.cs)では、同じ型を使う 3 か所、同じ定義を共有する 2 か所、個別指定した 1 か所の違いを確認できます。一括追加の戻り値を使って要素を選ぶ例も含みます。追加の定義は入力を読む前に完成させ、最後に `Select` で位置を選びます。
+`ExtendAll(view, Calculate, out var fields)` は入力型を推論できません（CS0411）。[利用例 14](https://immutive.github.io/StructuralView/ja/playground/?case=14) のように型引数を二つ指定するか、`(Charge c) => Calculate(c)` と書きます。
+
+- 共有指定では、ID と内容が同じでも別々に作った定義を区別します。両操作とも自己参照を含み、別の ID で合成した定義には広げません。単位と比較規則は全配置で共有します。
+- 親だけに追加する場合は `ExtendRoot(b => …)` を使います。[適用範囲を比べる](../tests/ExtensionScopes/Program.cs)
+
+### 項目を選ぶ前に
+
+- 計算モデルには選択前の再利用可能なオブジェクト定義（生成・手書き・Reflection）を使います。項目 ID と追加の ID は重複できません。[一括追加では `Without` で除いた ID も使えません](../tests/ExtensionScopes/Boundaries.cs)。
+- 計算モデルが入れ子なら枝ごとに `Extend` を使います。`fields.Get` で選べるのは直下や子グループの単一値です。`All()` でも繰り返しは経由できません。別の変換で追加した項目とは混在できません。
+- [孫部品に追加する例](../tests/ExtensionScopes/Program.cs)では `children.All().Repeat(nested)` を使います。外側の一覧のキーや位置は、定義を完成させてから `Select` で絞ります。
 
 ```sh
 dotnet run --project tests/TypedPricing -c Release -f net10.0
