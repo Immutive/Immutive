@@ -88,4 +88,4 @@ Run `python3 eng/validate.py`. See [development commands](docs/en/development.md
 
 ## License and distribution
 
-Licensed under [Apache-2.0](LICENSE); attribution is in [NOTICE](NOTICE). Versioned NuGet packages are distributed as assets of [GitHub Releases](https://github.com/Immutive/ValueCollections/releases). See [installation instructions](docs/en/package.md) to restore a downloaded package from a local NuGet source. Development packages remain available in CI artifacts.
+Licensed under [Apache-2.0](LICENSE); attribution is in [NOTICE](NOTICE). Install the stable package from [NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections) (`dotnet add package Immutive.ValueCollections`). Verified versioned archives are also available as [GitHub Release assets](https://github.com/Immutive/ValueCollections/releases). See [installation instructions](docs/en/package.md) for both distribution methods. Development packages remain available in CI artifacts.

@@ -8,6 +8,18 @@ PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollect
 
 ## リリース版の導入
 
+### NuGet.org（推奨）
+
+[Immutive.ValueCollections](https://www.nuget.org/packages/Immutive.ValueCollections)の正式版を追加します。例えば次のように版を指定します。
+
+```bash
+dotnet add package Immutive.ValueCollections --version 1.0.1
+```
+
+通常のNuGet.orgパッケージソースを使用します。Visual StudioではNuGetパッケージマネージャーでnuget.orgを選択し、`Immutive.ValueCollections`を検索して使用する正式版を選びます。NuGet.org上のパッケージ所有者は`Immutive`です。
+
+### GitHub Releaseからの導入
+
 利用する[GitHub Release](https://github.com/Immutive/ValueCollections/releases)から`.nupkg`と`SHA256SUMS`をダウンロードします。チェックサムを確認し、パッケージをローカルのディレクトリに置きます。そのディレクトリをNuGetのパッケージソースとして登録し、取得した版を指定します。
 
 ```bash
@@ -17,7 +29,7 @@ dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
 
 ディレクトリと`RELEASE_VERSION`を実際の値に置き換えてください。依存パッケージを復元するため、nuget.orgなどのソースも有効にします。GitHub ReleaseのダウンロードURL自体はNuGetフィードではありません。Visual StudioではNuGetパッケージマネージャーの「パッケージソース」に同じローカルディレクトリを登録できます。
 
-[リリースワークフロー](releasing.md)は、現行.NETとWindowsの.NET Frameworkでパッケージを検証してから、バージョン付きのGitHub Releaseへ添付します。開発用パッケージは`python3 eng/validate.py`で生成し、CIのartifactとして保持します。
+[リリースワークフロー](releasing.md)は、現行.NETとWindowsの.NET Frameworkでパッケージを検証してから、バージョン付きのGitHub Releaseへ添付します。NuGet.orgの正式版はこのアーカイブを再ビルドせず公開し、公開フィードで所有者・署名・内容一致・Source Link・隔離consumerの実行を検証します。NuGet.orgでリポジトリ署名が付与されるため、GitHub Releaseのアーカイブのチェックサムは公開フィードの署名付きパッケージとは異なります。開発用パッケージは`python3 eng/validate.py`で生成し、CIのartifactとして保持します。
 
 ソースとパッケージにはApache-2.0を適用します。アーカイブに`LICENSE`と`NOTICE`を含め、NuGetのライセンス式は`Apache-2.0`です。
 

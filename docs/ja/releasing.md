@@ -54,7 +54,7 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 
 利用者は`SHA256SUMS`でダウンロードしたassetの内容を照合できます。manifestには識別情報と生成元を記録します。チェックサムは発行者の電子署名ではありません。
 
-1.0.0のCIでは実パッケージをチェックサム照合済みの公開RC.1と比較する。安定版preflightでは性能関連入力の不一致や公開用測定データの不整合を拒否する。
+1.xのCIでは実パッケージをチェックサム照合済みの公開1.0.0と比較する。安定版preflightでは性能関連入力の不一致や公開用測定データの不整合を拒否する。
 
 
 ## NuGet.orgへの正式配布
@@ -86,4 +86,4 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 
 検証ジョブはNuGet.org V3サービスインデックスからパッケージ配布URL・検索URLを取得し、対象版が未公開であることを確認する。既存IDの場合は検索結果の所有者がImmutiveのみでなければ失敗する（初回IDの取得保証ではない）。公式仕様は[Package Content](https://learn.microsoft.com/nuget/api/package-base-address-resource)・[Search](https://learn.microsoft.com/en-us/nuget/api/search-query-service-resource)を参照。
 
-公開成功後はOIDC権限なしの独立ジョブで最大15分程度インデックス登録を待つ。公開ページの所有者と版、GitHub Releaseとの全ZIPエントリ内容（NuGet.orgが付与する署名のみ別扱い）、NuGet署名、埋め込みPDBとSource Link、公開フィードのみから隔離復元した実consumerとAnalyzerの誤用検出を検証する。復元したnupkgのハッシュも公開フィードから取得したものと照合する。公開後検証が失敗した場合は公開を再実行せず、公開状態と失敗ジョブを調べ、検証のみ再実行する。
+公開成功後はOIDC権限なしの独立ジョブで最大15分程度インデックス登録を待つ。公開検索で所有者と版、GitHub Releaseとの全ZIPエントリ内容（NuGet.orgが付与する署名のみ別扱い）、NuGet署名、埋め込みPDBとSource Link、公開フィードのみから隔離復元した実consumerとAnalyzerの誤用検出を検証する。復元したnupkgのハッシュも公開フィードから取得したものと照合する。公開後検証が失敗した場合は公開を再実行せず、公開状態と失敗ジョブを調べ、`verify-public-feed`ジョブのみを再実行する。

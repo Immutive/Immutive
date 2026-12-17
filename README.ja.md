@@ -88,4 +88,4 @@ NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資
 
 ## ライセンスと配布
 
-[Apache-2.0](LICENSE)で提供し、著作権表示は[NOTICE](NOTICE)に記載しています。バージョン付きNuGetパッケージは[GitHub Releases](https://github.com/Immutive/ValueCollections/releases)のassetとして配布します。ダウンロードしたパッケージをローカルのNuGetソースから復元する方法は[導入手順](docs/ja/package.md)を参照してください。開発用パッケージはCIのartifactから取得できます。
+[Apache-2.0](LICENSE)で提供し、著作権表示は[NOTICE](NOTICE)に記載しています。正式版は[NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections)から導入できます（`dotnet add package Immutive.ValueCollections`）。検証済みのバージョン付きアーカイブは[GitHub Releases](https://github.com/Immutive/ValueCollections/releases)でも配布します。両方式の[導入手順](docs/ja/package.md)を参照してください。開発用パッケージはCIのartifactから取得できます。
