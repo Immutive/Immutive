@@ -1,6 +1,9 @@
 name: Publish stable package to NuGet.org
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/nuget-publication-request.json']
   workflow_dispatch:
     inputs:
       tag:
@@ -29,19 +32,35 @@ jobs:
     if: github.repository == 'Immutive/ValueCollections' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.request.outputs.tag }}
+      nuget_user: ${{ steps.request.outputs.nuget_user }}
+      dry_run: ${{ steps.request.outputs.dry_run }}
+      sha256: ${{ steps.assets.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Read explicit promotion request
+        id: request
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_NUGET_USER: ${{ inputs.nuget_user }}
+        run: python3 eng/nuget_publication_request.py
       - name: Verify existing stable GitHub Release
+        id: assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+          RELEASE_TAG: ${{ steps.request.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+          sha256sum "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" | awk '{print "sha256=" $1}' >> "$GITHUB_OUTPUT"
 
   publish:
     needs: verify
-    if: github.repository == 'Immutive/ValueCollections' && github.ref == 'refs/heads/main' && !inputs.dry_run
+    if: github.repository == 'Immutive/ValueCollections' && github.ref == 'refs/heads/main' && needs.verify.outputs.dry_run == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: nuget-org
@@ -58,21 +77,23 @@ jobs:
       - name: Reverify stable release before credential issuance
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
-          NUGET_USER: ${{ inputs.nuget_user }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          NUGET_USER: ${{ needs.verify.outputs.nuget_user }}
+          PACKAGE_SHA256: ${{ needs.verify.outputs.sha256 }}
         run: |
           set -euo pipefail
           test -n "$NUGET_USER"
           python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+          printf '%s  %s\n' "$PACKAGE_SHA256" "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" | sha256sum --check
       - name: Sign in to NuGet.org using OIDC
         id: login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
-          user: ${{ inputs.nuget_user }}
+          user: ${{ needs.verify.outputs.nuget_user }}
       - name: Publish exactly the verified package
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
         run: |
           set -euo pipefail
           dotnet nuget push "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
