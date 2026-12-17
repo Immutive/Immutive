@@ -222,7 +222,8 @@ def check_baseline(package: Path, baseline: Path | None, config: Path | None) ->
     return str(baseline)
 
 
-def check_consumer(version: str, package_source: Path = ARTIFACTS) -> None:
+def check_consumer(version: str, package_source: Path | str = ARTIFACTS, *,
+                   expected_package: Path | None = None) -> None:
     with tempfile.TemporaryDirectory(prefix="immutive-valuecollections-") as temporary:
         work = Path(temporary)
         project = work / "Consumer.csproj"
@@ -235,7 +236,7 @@ def check_consumer(version: str, package_source: Path = ARTIFACTS) -> None:
         configuration = ET.Element("configuration")
         sources = ET.SubElement(configuration, "packageSources")
         ET.SubElement(sources, "clear")
-        ET.SubElement(sources, "add", key="local", value=str(package_source))
+        ET.SubElement(sources, "add", key="package", value=str(package_source))
         ET.ElementTree(configuration).write(config, encoding="utf-8", xml_declaration=True)
         program = work / "Program.cs"
         packed_contracts = """
@@ -282,6 +283,12 @@ FloatingPointConsumer.Verify(condition =>
         write_ownership_cases(work)
         write_floating_point_cases(work)
         restore(project, config, work / "packages")
+        if expected_package is not None:
+            package_id = PACKAGE_ID.lower()
+            restored = work / "packages" / package_id / version / f"{package_id}.{version}.nupkg"
+            require(restored.is_file() and hashlib.sha256(restored.read_bytes()).digest() ==
+                    hashlib.sha256(expected_package.read_bytes()).digest(),
+                    "Restored consumer package differs from the verified public package.")
         build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false"]
         run(*build, "-warnaserror")
         run("dotnet", "run", "--project", str(project), "-c", "Release", "--no-build", "--no-restore")

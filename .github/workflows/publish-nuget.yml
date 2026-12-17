@@ -56,6 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+          python3 eng/verify_public_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --availability-only
           sha256sum "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" | awk '{print "sha256=" $1}' >> "$GITHUB_OUTPUT"
 
   publish:
@@ -97,3 +98,28 @@ jobs:
         run: |
           set -euo pipefail
           dotnet nuget push "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+
+  verify-public-feed:
+    needs: [verify, publish]
+    if: github.repository == 'Immutive/ValueCollections' && github.ref == 'refs/heads/main' && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Verify published owner, exact contents, Source Link and actual consumer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          PACKAGE_SHA256: ${{ needs.verify.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          python3 eng/publish_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release" --download
+          printf '%s  %s\n' "$PACKAGE_SHA256" "$RUNNER_TEMP/nuget-release/Immutive.ValueCollections.${RELEASE_TAG#v}.nupkg" | sha256sum --check
+          python3 eng/verify_public_nuget.py --tag "$RELEASE_TAG" --directory "$RUNNER_TEMP/nuget-release"

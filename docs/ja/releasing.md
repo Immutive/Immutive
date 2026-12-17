@@ -81,3 +81,9 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 ```
 
 正式公開する場合は、公開許可および同じタグでのdry-run成功を確認した上で `dry_run: false`、個人のNuGet.orgユーザー名を指定する。PR自体では公開しない。この4項目を厳密に検証し、mainのコミットされた要求以外を使わない。通常のソース変更で公開を起動しない。検証・公開ジョブ間でもパッケージのSHA256を照合する。
+
+### 公開フィードの検証
+
+検証ジョブはNuGet.org V3サービスインデックスからパッケージ配布URL・検索URLを取得し、対象版が未公開であることを確認する。既存IDの場合は検索結果の所有者がImmutiveのみでなければ失敗する（初回IDの取得保証ではない）。公式仕様は[Package Content](https://learn.microsoft.com/nuget/api/package-base-address-resource)・[Search](https://learn.microsoft.com/en-us/nuget/api/search-query-service-resource)を参照。
+
+公開成功後はOIDC権限なしの独立ジョブで最大15分程度インデックス登録を待つ。公開ページの所有者と版、GitHub Releaseとの全ZIPエントリ内容（NuGet.orgが付与する署名のみ別扱い）、NuGet署名、埋め込みPDBとSource Link、公開フィードのみから隔離復元した実consumerとAnalyzerの誤用検出を検証する。復元したnupkgのハッシュも公開フィードから取得したものと照合する。公開後検証が失敗した場合は公開を再実行せず、公開状態と失敗ジョブを調べ、検証のみ再実行する。
