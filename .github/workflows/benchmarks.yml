@@ -70,6 +70,9 @@ jobs:
               "benchmarks/Shared/Inputs.cs",
               "benchmarks/run.py",
               ".github/workflows/benchmarks.yml",
+              # 製品のビルド設定変更は全公開プロファイルで再評価する。
+              "src/Immutive.ValueCollections/Immutive.ValueCollections.csproj",
+              "src/Immutive.ValueCollections.Analyzers/Immutive.ValueCollections.Analyzers.csproj",
           }
           competition_changed = competitive_shared.intersection(changed) or any(
               path.startswith("benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Competitive") for path in changed)
