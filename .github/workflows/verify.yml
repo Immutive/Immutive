@@ -13,6 +13,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  site:
+    name: site (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install site and browser dependencies
+        run: |
+          python -m pip install -r site/requirements.txt
+          python -m pip install -r site/browser-requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Build and check the guides and Playground
+        run: python site/build.py
+      - name: Test the generated site in Chromium
+        run: python site/smoke.py
+      - name: Keep the tested site for GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Immutive/StructuralView'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: site-${{ github.sha }}
+          path: artifacts/pages
+          retention-days: 30
+
   verify:
     env:
       PYTHONUTF8: "1"
