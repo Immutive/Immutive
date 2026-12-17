@@ -1,15 +1,21 @@
 """Exercise the published files under the same subpath used by GitHub Pages."""
+from collections import Counter
 from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from itertools import zip_longest
 import json
 import os
+import subprocess
 from xml.etree import ElementTree
 from pathlib import Path
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
-PUBLIC = Path(__file__).resolve().parents[1] / "artifacts/pages"
+from catalog import workflow_registry
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC = ROOT / "artifacts/pages"
 PREFIX = "/StructuralView/"
 
 
@@ -235,9 +241,13 @@ def check_app(page, base):
     expect(at("#save")).to_be_disabled()
     at("#select-fee").check()
     expect(at("#count")).to_have_text("1 change")
+    for remaining in (2, 1, 0):
+        at("#delete").click()
+        expect(at("#saved-list option")).to_have_count(remaining)
 
     page.set_viewport_size({"width": 375, "height": 812})
     load_app(page, base + "ja/playground/")
+    expect(at("#saved-list")).to_have_count(0)
     expect(at("#count")).to_have_text("2 件の変更")
     expect(at("#result")).to_contain_text("配送・送料")
     at("#labels").select_option("en-US")
@@ -261,6 +271,14 @@ def check_members(page, base):
         page.set_viewport_size({"width": width, "height": 900})
         page.goto(base + prefix + "docs/public-types/")
         at = page.locator
+        at("#api-name").fill("StructurePath.GetHashCode")
+        expect(at("#playground-api li:visible")).to_have_count(1)
+        assert at("#playground-api li:visible .try-it").first.evaluate("link => link.href") == (
+            base + prefix + "playground/?workflow=audit")
+        at("#api-name").fill("StructureChangeKind.Reordered")
+        expect(at("#playground-api li:visible a[href$='?workflow=changes']")).to_have_count(1)
+        at("#api-name").fill("IStructureValueVisitor.Enter")
+        expect(at("#playground-api li:visible a[href$='?case=38']")).to_have_count(1)
         at("#members summary").click()
         at("#member-name").fill("RenderJson")
         expect(at("#members li:visible")).to_have_count(4)
@@ -274,28 +292,102 @@ def check_members(page, base):
         fits(page)
 
 
-def check_examples(page, base):
+def exact_text(locator, expected, context):
+    # Playwright's string matcher folds whitespace, including line breaks in code and reports.
+    # コードとレポートの改行や空白も含めて比較し、最初に違う行を示す。
+    actual = locator.text_content().replace("\r\n", "\n")
+    for line, (want, got) in enumerate(zip_longest(expected.split("\n"), actual.split("\n")), 1):
+        if want != got:
+            raise AssertionError(f"{context} line {line}\nExpected {want!r}\nReceived {got!r}")
+
+
+def check_picker(page, home, culture, expected, files, source_base, *, workflow=False):
+    route, query, project = (("workflows", "workflow", "examples/Workflows") if workflow else
+                             ("use-cases", "case", "site/RunExamples"))
     at = page.locator
-    page.set_viewport_size({"width": 1366, "height": 900})
-    page.goto(base + "docs/use-cases/")
-    total = at("article .try-it").count()
-    assert total >= 47
-    at("article .try-it").first.click()
+    page.goto(f"{home}docs/{route}/")
+    ja = culture == "ja-JP"
+    published = PUBLIC / ("ja" if ja else "") / ("workflows.json" if workflow else "examples.json")
+    items = {item.get("Key", f"{n:02}"): item
+             for n, item in enumerate(json.loads(published.read_text(encoding="utf-8")), 1)}
+    urls = {key: f"{home}playground/?{query}={key}" for key in files}
+    links = at("article .try-it")
+    targets = links.evaluate_all("links => links.map(link => link.href)")
+    wanted, found = Counter(urls.values()), Counter(targets)
+    if wanted != found:
+        raise AssertionError(f"{page.url} missing links {wanted - found}, unexpected links {found - wanted}")
+    links.first.click()
     expect(at("#example-title")).to_be_visible(timeout=60000)
-    expect(at(".case-list button")).to_have_count(total)
-    for number in range(1, total + 1):
-        at(f"#case-{number}").click()
-        expect(at("#case-code")).to_contain_text(f"namespace Scenarios.Case{number:02}")
-        expect(at("#case-value")).to_have_value("7")
-        first = at("#case-result").text_content()
-        assert first.strip() and page.url.endswith(f"?case={number:02}"), number
-        at("#case-value").fill("33")
-        at("#case-value").press("Tab")
-        expect(at("#case-result")).not_to_have_text(first)
-        if number == 35:
+    expect(page).to_have_url(targets[0])
+    expect(at(".case-list button")).to_have_count(len(files))
+    number, slider = at("#case-value"), at("#case-slider")
+    for key, path in files.items():
+        context = f"{culture} {query}={key}"
+        button = at(f"#workflow-{key}" if workflow else f"#case-{int(key)}")
+        button.click()
+        expect(button).to_have_attribute("aria-current", "true")
+        expect(page).to_have_url(urls[key])
+        for selector, field in (("#example-title", "Title"), ("label[for=case-value]", "Input"),
+                                (".case-detail section:first-child > p:first-of-type", "Hint")):
+            exact_text(at(selector), items[key][field], f"{context} {field}")
+        if workflow:
+            expect(at(".case-detail section:first-child h3")).to_have_text("記録した実行結果" if ja else "Recorded result")
+        expect(at("#case-source")).to_have_attribute("href", source_base + path.as_posix())
+        source = (ROOT / path).read_text(encoding="utf-8")
+        for prompt in ("// Input:", "// Try:"):
+            if source.startswith(prompt):
+                source = source.partition("\n")[2]
+        exact_text(at("#case-code"), source.lstrip(), f"{context} {path}")
+
+        # Exercise both controls and wait for the other one to reflect each edit.
+        # 数値欄とスライダーを両方操作し、もう一方にも値が反映されてから結果を読む。
+        outcomes = expected[key]
+        assert outcomes["7"].strip() and outcomes["33"].strip() and outcomes["7"] != outcomes["33"], context
+        for value in ("7", "33"):
+            if value == "33":
+                if culture == "en-US":
+                    number.fill(value)
+                    number.press("Tab")
+                else:
+                    slider.fill(value)
+            expect(number).to_have_value(value)
+            expect(slider).to_have_value(value)
+            exact_text(at("#case-result"), outcomes[value], f"{context} input={value} result")
+            command = f"dotnet run --project {project} -c Release -f net10.0 -- {key} {value} {culture}"
+            exact_text(at(".local-run code"), command, f"{context} input={value} command")
+        if key == "35" and culture == "en-US":
             expect(at("#case-result")).to_contain_text("<column>Item</column>")
             expect(at("#case-result")).to_contain_text("<report>")
             expect(at("#case-result")).to_contain_text('"blocks"')
+    print(f"{culture} · checked {len(files)} {route} at 7 and 33.", flush=True)
+
+
+def check_examples(page, base):
+    at = page.locator
+    expected = json.loads((ROOT / "site/expected.json").read_text(encoding="utf-8"))
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    source_base = f"https://github.com/Immutive/StructuralView/blob/{revision}/"
+    cases = {p.stem[4:]: p.relative_to(ROOT) for p in sorted((ROOT / "site/Scenarios").glob("Case*.cs"))}
+    folder = Path("examples/Workflows")
+    workflows = {key: folder / f"{name}.cs" for key, name in workflow_registry(ROOT / folder).items()}
+    for culture, prefix, width in (("en-US", "", 1366), ("ja-JP", "ja/", 375)):
+        page.set_viewport_size({"width": width, "height": 900})
+        mismatch = expected[culture].keys() ^ (cases.keys() | workflows.keys())
+        if mismatch:
+            raise AssertionError(f"{culture} examples differ from site/expected.json: {sorted(mismatch)}")
+        check_picker(page, base + prefix, culture, expected[culture], cases, source_base)
+        check_picker(page, base + prefix, culture, expected[culture], workflows, source_base, workflow=True)
+
+    # A shared workflow URL must open the same example in the other language.
+    # 言語を変えても、共有した URL と同じ実務例を初期値で開く。
+    at("#workflow-pricing").click()
+    at(".lang").click()
+    page.wait_for_url(base + "playground/?workflow=pricing")
+    expect(at("#workflow-pricing")).to_have_attribute("aria-current", "true", timeout=60000)
+    exact_text(at("#case-result"), expected["en-US"]["pricing"]["7"], "en-US pricing after language switch")
+    fits(page)
+    page.set_viewport_size({"width": 1366, "height": 900})
+    at("#examples-mode").click()
     at("#case-filter").fill("RenderJson")
     expect(at("#case-35")).to_be_visible()
     at("#case-35").click()
@@ -320,12 +412,17 @@ def check_examples(page, base):
     at("#price-7").press("Tab")
     at("#examples-mode").click()
     expect(at("#case-code")).to_contain_text("namespace Scenarios.Case36")
+    at("#workflows-mode").click()
+    at("#workflow-pricing").click()
+    exact_text(at("#case-result"), expected["ja-JP"]["pricing"]["7"], "ja-JP pricing after tab switch")
+    at("#examples-mode").click()
+    expect(at("#case-code")).to_contain_text("namespace Scenarios.Case36")
     at(".skip").focus()
     at(".skip").press("Enter")
     page.wait_for_url(base + "ja/playground/?case=36#main")
     at("#order-mode").click()
     expect(at("#price-7")).to_have_value("73")
-    print(f"Checked {total} interactive C# examples and the language switch.")
+    print("Checked example, workflow, order and language switches.")
 
 
 def verify(base):
@@ -357,6 +454,15 @@ def verify(base):
         offline.locator("#save").click()
         expect(offline.locator("#saved-list option")).to_have_count(2)
         expect(offline.locator("#saved-list option").first).to_contain_text("Keep")
+        # Retry the first visit even when the catalog failed before we knew its first key.
+        # 一覧の先頭キーが分かる前に通信が失敗しても、再読み込みで実務例に戻る。
+        offline.route("**/workflows.json", lambda route: route.abort(), times=1)
+        offline.locator("#workflows-mode").click()
+        expect(offline.get_by_text("Could not load the examples. Reload to retry.")).to_be_visible()
+        expect(offline).to_have_url(base + "playground/?workflow=")
+        offline.reload()
+        expect(offline.locator("#example-title")).to_be_visible(timeout=60000)
+        expect(offline.locator(".case-list button").first).to_have_attribute("aria-current", "true")
         offline.close()
 
         # A failed bootstrap script must not leave the localized loading screen up forever.

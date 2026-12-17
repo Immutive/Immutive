@@ -33,9 +33,9 @@ jobs:
           python -m pip install -r site/requirements.txt
           python -m pip install -r site/browser-requirements.txt
           python -m playwright install --with-deps chromium
-      - name: Build and check the guides and Playground
+      - name: Check public API examples and bilingual results, then build the site
         run: python site/build.py
-      - name: Test the generated site in Chromium
+      - name: Exercise every Playground example and the order editor in Chromium
         run: python site/smoke.py
       - name: Keep the tested site for GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Immutive/StructuralView'
