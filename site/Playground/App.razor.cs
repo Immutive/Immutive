@@ -25,14 +25,19 @@ public partial class App
     private enum Mode { Order, Examples, Workflows }
     private Mode mode;
     private string example = "01", workflow = "";
+    private int startValue = 7;
 
-    private async Task SelectMode(Mode next, string? key = null)
+    private async Task SelectMode(Mode next, string? key = null, int input = 7)
     {
+        // Reselecting the open example keeps its edited value and share link.
+        // 表示中の例を選び直しても、変更した入力と共有 URL を保つ。
+        if (next == mode && (key is null || key == (mode == Mode.Examples ? example : workflow))) return;
         mode = next;
+        startValue = input;
         if (mode == Mode.Examples) example = key ?? example;
         if (mode == Mode.Workflows) workflow = key ?? workflow;
         await Js.InvokeVoidAsync("structuralViewExample",
-            mode == Mode.Examples ? example : null, mode == Mode.Workflows ? workflow : null);
+            mode == Mode.Examples ? example : null, mode == Mode.Workflows ? workflow : null, startValue);
     }
 
     private View view;
@@ -53,10 +58,12 @@ public partial class App
     {
         Reset();
         var requested = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
+        var input = int.TryParse(requested["value"], NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+            && n is >= 1 and <= 99 ? n : 7;
         if (int.TryParse(requested["case"], out int number) && number > 0 && number <= Scenarios.Samples.Count)
-            await SelectMode(Mode.Examples, number.ToString("D2"));
+            await SelectMode(Mode.Examples, number.ToString("D2"), input);
         else if (requested["workflow"] is { } key)
-            await SelectMode(Mode.Workflows, key);
+            await SelectMode(Mode.Workflows, key, input);
         try
         {
             presets = Presets.Decode(await Js.InvokeAsync<string?>("sessionStorage.getItem", TabKey));

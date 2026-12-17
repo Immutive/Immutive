@@ -3,6 +3,7 @@ from html import escape
 from itertools import groupby
 
 from content import PAGES, REPOSITORY, _highlight
+from decisions import start_links
 from icons import icon
 from navigation import guides
 
@@ -18,12 +19,15 @@ class Page:
             self.root = "./"  # Blazor uses a base href pointing to the site root.
         self.local = self.root + ("ja/" if ja else "")
         self.version = escape(version)
+        self.revision = revision
         self.source = f"{REPOSITORY}/blob/{revision}/"
 
     def t(self, en, ja):
         return ja if self.ja else en
 
     def head(self, title, description):
+        guide = (f'<link rel="stylesheet" href="{self.root}assets/guide.css?v={self.revision}">'
+                 if self.route.startswith("docs/") else "")
         return f"""<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} · StructuralView</title>
 <meta name="description" content="{escape(description)}">
@@ -33,8 +37,9 @@ class Page:
 <link rel="alternate" hreflang="ja" href="{PAGES}ja/{self.route}">
 <link rel="icon" type="image/svg+xml" href="{self.root}assets/mark.svg">
 <link rel="preload" href="{self.root}assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{self.root}assets/site.css">
-<script src="{self.root}assets/site.js" defer></script>"""
+<link rel="stylesheet" href="{self.root}assets/site.css?v={self.revision}">
+{guide}
+<script src="{self.root}assets/site.js?v={self.revision}" defer></script>"""
 
     def nav(self):
         tr = self.t
@@ -56,8 +61,8 @@ class Page:
 <a class="github" href="{REPOSITORY}" aria-label="GitHub">{icon('github')}</a>
 <button class="menu" aria-label="{tr('Menu', 'メニュー')}" aria-expanded="false" aria-controls="primary">{icon('menu')}</button>
 </div></header>
-<dialog id="search" aria-label="{search}" data-base="{self.local}">
-<form method="dialog">{icon('search')}<input type="search" autofocus aria-label="{search}" placeholder="{search}">
+<dialog id="search" aria-label="{search}" data-base="{self.local}" data-revision="{self.revision}">
+<form method="dialog">{icon('search')}<input type="search" autofocus aria-label="{search}" placeholder="{tr('Search guides, APIs and examples', 'ガイド、API、利用例を検索')}">
 <button aria-label="{tr('Close', '閉じる')}">{icon('close')}</button></form>
 <div class="matches"></div><div class="sr-only" role="status"></div>
 </dialog>"""
@@ -161,27 +166,40 @@ class Page:
         index = next(i for i, item in enumerate(pages) if item[0] == self.route)
         side = ""
         for section, items in groupby(pages, key=lambda page: page[2]):
-            side += f'<h2>{escape(section)}</h2>'
+            # Keep orientation links visible wherever the reader enters the guide.
+            # 検索から途中の節に来た場合も、導入と現在の分野をすぐ開けるようにする。
+            expanded = section in (pages[0][2], pages[index][2])
+            side += f'<details{" open" if expanded else ""}><summary>{escape(section)}</summary>'
             for route, label, _ in items:
                 active = ' aria-current="page"' if route == self.route else ''
                 side += f'<a href="{self.local}{route}"{active}>{escape(label)}</a>'
+            side += "</details>"
         toc = "".join(f'<a class="level{level}" href="#{escape(slug)}">{escape(text)}</a>'
                       for level, slug, text in data["toc"])
+        mobile = ""
         if toc:
-            toc = f'<h2>{tr("On this page", "このページの内容")}</h2>' + toc
+            label = tr("On this page", "このページの目次")
+            mobile = f'<details class="local-toc"><summary>{label}</summary>{toc}</details>'
+            toc = f'<h2>{label}</h2>' + toc
         adjacent = ""
         for i, label, arrow in ((index - 1, tr("Previous", "前へ"), "back"), (index + 1, tr("Next", "次へ"), "arrow")):
             if 0 <= i < len(pages):
                 adjacent += (f'<a href="{self.local}{pages[i][0]}"><small>{icon(arrow)}{label}</small>'
                              f'{escape(pages[i][1])}</a>')
-        title = data["title"]
+        title, html = data["title"], data["html"]
+        if self.route == "docs/":
+            prompt = tr("Search for a task, API or example", "操作、API、利用例を検索")
+            search = (f'<button type="button" class="find-guide" data-open-search aria-haspopup="dialog">'
+                      f'{icon("search")} {prompt}<kbd>Ctrl K</kbd></button>')
+            html = search + start_links(html)
+            mobile = ""
         body = f"""<main id="main" class="wrap guide">
 <button class="guide-toggle" aria-expanded="false" aria-controls="guides">{icon("book")}{tr("Browse guides", "ガイドを選択")}{icon("menu")}</button>
 <nav class="side" id="guides" aria-label="{tr('Guides','ガイド')}">{side}</nav>
-<article>
+<article{(' class="guide-home"' if self.route == 'docs/' else '')}>
 <div class="crumb"><a href="{self.local}docs/">{tr("Docs","ガイド")}</a> / {escape(pages[index][2])}</div>
 <h1>{escape(title)}</h1>
-{data['html']}
+{mobile}{html}
 <a class="source" href="{self.source}{source}">{icon('github')}{tr("View source", "原文を見る")} {icon('out')}</a>
 <nav class="next" aria-label="{tr('Adjacent guides','前後のガイド')}">{adjacent}</nav>
 </article>

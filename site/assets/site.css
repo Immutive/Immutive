@@ -487,3 +487,12 @@ article .try-it:hover { background: #dceaff }
 .member-index li { margin: 0; padding: .8rem 1rem; border-bottom: 1px solid var(--line); line-height: 1.6 }
 .member-index li > code { white-space: normal; font-size: .82rem; overflow-wrap: anywhere; background: transparent; padding: 0 }
 .member-index li > div { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .9rem; font-size: .8rem; margin-top: .35rem; color: var(--muted) }
+
+/* Search by guide section, example or API signature */
+.matches { height: auto; max-height: min(62dvh, 540px); overscroll-behavior: contain }
+.matches a { overflow-wrap: anywhere; line-height: 1.45 }
+.matches small { display: block; font-size: .76rem; font-weight: 520; color: var(--muted); margin-bottom: 3px }
+.matches strong { font-weight: 640 }
+.matches .api-hit strong { font: 600 .85rem/1.45 var(--mono) }
+.matches span { margin-top: .25rem; font-size: .84rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+.matches button { width: 100%; border-radius: 6px; margin-top: .5rem; padding: .65rem; color: var(--link); background: var(--soft) }

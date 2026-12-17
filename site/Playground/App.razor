@@ -36,7 +36,7 @@
 </div>
 @if (mode != Mode.Order)
 {
-    <CaseBrowser @key="mode" Workflows="@(mode == Mode.Workflows)"
+    <CaseBrowser @key="mode" StartValue="@startValue" Workflows="@(mode == Mode.Workflows)"
         Selection="@(mode == Mode.Workflows ? workflow : example)" Changed="key => SelectMode(mode, key)" Japanese="Japanese" />
 }
 else

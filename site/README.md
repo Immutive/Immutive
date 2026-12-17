@@ -21,6 +21,8 @@ Use the [OrderReview model](../tests/OrderExample/Order.cs) to compare two immut
 
 Open a number in the [use case table](../docs/use-cases.md) or filter Examples in the Playground by number or API name. Vary the input, inspect the result and find the source and local command on the same screen. [Run a complete workflow](../docs/workflows.md) to combine operations.
 
+A link such as [line matching at 50](https://immutive.github.io/StructuralView/playground/?case=48&value=50) opens the example with that input. Share the address after editing. Links use the example key and an integer from 1 to 99. They omit the default value of 7.
+
 ## Run locally
 
 From the repository root, use the SDK in [global.json](../global.json), the .NET 10 SDK and Python 3.12 in a virtual environment. The first install and build need network access. Use Chromium with Japanese fonts to record both languages.
@@ -66,6 +68,7 @@ git diff --no-index site/expected.json artifacts/playground-api/expected.json
 
 ## Update and publish
 
+- Start a decision diagram with a comparison table that works on GitHub. The [diagram builder](decisions.py) checks both languages against C# results at input 50. [Browser checks](smoke.py) cover heading, API and example search, navigation, keyboard selection and replaying a shared result.
 - Edit the [English guides](../docs/README.md) and their Japanese counterparts. Add both labels in [navigation.py](navigation.py). The site renders the checked-in Markdown, resolves local links and generates a separate search index per language. Ctrl/Cmd+K opens search. Only the Playground loads WebAssembly. The [public member index](../eng/ApiUsage/README.md) uses static references from the same build. When adding a use case, update both tables, [Samples.cs](Scenarios/Samples.cs) and the corresponding C# file. Include both languages in the first two comment lines.
 - [Verify](../.github/workflows/verify.yml) tests the C# examples, builds a trimmed app with the real generator, checks translations and links, then drives Chromium. Pull requests have no deployment step. A push to `main` stores the tested site for 30 days.
 - Set **Settings → Pages → Source** to **GitHub Actions**. [Publish Pages](../.github/workflows/pages.yml) deploys the matching artifact after the entire latest `main` push passes. It rechecks the commit and run before deployment. To retry, run Publish Pages on `main` while the artifact is available. After expiry, a new verified push is needed. Running Verify manually does not produce a deployment artifact.

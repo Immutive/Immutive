@@ -9,6 +9,7 @@ namespace DemoSite;
 
 public partial class CaseBrowser
 {
+    [Parameter] public int StartValue { get; set; } = 7;
     [Parameter] public bool Workflows { get; set; }
     [Parameter] public string Selection { get; set; } = "";
     [Parameter] public EventCallback<string> Changed { get; set; }
@@ -18,7 +19,7 @@ public partial class CaseBrowser
     [Inject] private IJSRuntime Js { get; set; } = default!;
     private SampleInfo[]? catalog;
     private (int Number, string Filter)? visible;
-    private int number, value, revision;
+    private int number, value, revision, linkedValue;
     private bool failed, invalid;
     private string result = "", filter = "";
     private string T(string en, string ja) => Japanese ? ja : en;
@@ -29,7 +30,9 @@ public partial class CaseBrowser
         {
             using var client = new HttpClient { BaseAddress = new Uri(Navigation.BaseUri) };
             var file = Workflows ? "workflows.json" : "examples.json";
-            var data = await client.GetFromJsonAsync(T(file, "ja/" + file), SampleJson.Default.SampleInfoArray);
+            var version = await Js.InvokeAsync<string>("structuralViewRevision");
+            var url = T(file, "ja/" + file) + "?v=" + version;
+            var data = await client.GetFromJsonAsync(url, SampleJson.Default.SampleInfoArray);
             if (data is not { Length: > 0 } || (Workflows
                 ? data.Any(item => string.IsNullOrEmpty(item.Key) || item.Results?.Length != 99)
                 : data.Length != Samples.Count)) failed = true;
@@ -48,12 +51,20 @@ public partial class CaseBrowser
         if (selected == 0) selected = 1;
         if (number == selected) return;
         number = selected;
-        SetValue(7);
+        SetValue(Selection == Key(number) ? StartValue : 7);
+        linkedValue = value;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (catalog is null || visible == (number, filter)) return;
+        if (catalog is null) return;
+        if (linkedValue != value)
+        {
+            linkedValue = value;
+            await Js.InvokeVoidAsync("structuralViewExample",
+                Workflows ? null : Key(number), Workflows ? Key(number) : null, value);
+        }
+        if (visible == (number, filter)) return;
         visible = (number, filter);
         // Resolve the first workflow from the published list, even when its order changes.
         // 実務例を初めて開いたときは、公開した一覧の先頭のキーを URL に反映する。

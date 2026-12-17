@@ -37,15 +37,19 @@ SECTIONS = [
         ("compatibility", "Compatibility", "互換性"),
         ("upgrade-0.2", "Upgrade from v0.1", "v0.1 からの移行"),
     ]),
-    ("Reference", "リファレンス", [
+    ("Examples & API", "実例と API", [
         ("public-types", "Public API", "公開 API"),
         ("use-cases", "Interactive examples", "利用場面と実行例"),
         ("workflows", "End-to-end examples", "実務に沿った例"),
+    ]),
+    ("Verification", "検証と配布", [
         ("verification", "Run the checks", "検証手順"),
         ("distribution", "Verify a package", "配布ファイルの検証"),
         ("combination-tests", "Combination tests", "組み合わせ検査"),
         ("quality", "Order & display checks", "順序と表示の検査"),
         ("assurance", "Quality assurance", "品質保証"),
+    ]),
+    ("Performance", "性能", [
         ("benchmarks", "Benchmarks", "ベンチマーク"),
         ("price-sharing", "Reuse measurements", "再利用の計測"),
         ("competitors", "Library comparisons", "ライブラリの比較"),

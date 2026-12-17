@@ -11,6 +11,8 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../../examples/OrderReview/ShippingNotice.cs" Link="ShippingNotice.cs" />
     <Compile Include="../OrderExample/Order.cs" Link="Order.cs" />
+    <Compile Include="../../site/Scenarios/Case48.cs" Link="Case48.cs" />
+    <Compile Include="../../site/Scenarios/Case49.cs" Link="Case49.cs" />
     <EmbeddedResource Include="../OrderExample/Labels*.resx" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

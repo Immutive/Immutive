@@ -132,7 +132,7 @@ def _plain(inline):
 
 
 def render(root: Path, source: str, routes: dict[str, str], revision: str) -> dict:
-    """Return the plain H1, article HTML, H2/H3 navigation and searchable body text."""
+    """Return the plain H1, article HTML, H2/H3 navigation and text grouped by heading."""
     markdown = (root / source).read_text(encoding="utf-8")
     # SKILL.md starts with YAML metadata for the agent.
     markdown = re.sub(r"\A---\n.*?\n---\n", "", markdown, count=1, flags=re.S)
@@ -151,11 +151,13 @@ def render(root: Path, source: str, routes: dict[str, str], revision: str) -> di
               **routes}
     toc = []
     text = []
+    boundaries = [(0, "", "")]
     for i, token in enumerate(tokens):
         if token.type == "heading_open":
             heading = tokens[i + 1]
             slug = _heading_id(heading.content, seen)
             token.attrSet("id", slug)
+            boundaries.append((len(text), slug, _plain(heading)))
             if token.tag in ("h2", "h3"):
                 toc.append((int(token.tag[1]), slug, _plain(heading)))
         elif token.type == "inline":
@@ -177,4 +179,16 @@ def render(root: Path, source: str, routes: dict[str, str], revision: str) -> di
     # Apply the same scrolling container to Markdown and literal HTML tables.
     html = md.renderer.render(tokens, md.options, {})
     html = html.replace("<table>", '<div class="table-scroll"><table>').replace("</table>", "</table></div>")
-    return {"title": title, "html": html, "toc": toc, "text": " ".join(" ".join(text).split())}
+
+    def plain(parts):
+        return " ".join(" ".join(parts).split())
+
+    # Retain the introductory paragraph at the page URL and link the rest to the rendered heading IDs.
+    # 冒頭はページの URL へ、それ以降は実際に出力する見出しの ID へリンクする。
+    sections = []
+    for i, (start, slug, heading) in enumerate(boundaries):
+        end = boundaries[i + 1][0] if i + 1 < len(boundaries) else len(text)
+        if heading:
+            start += 1
+        sections.append([slug, heading, plain(text[start:end])])
+    return {"title": title, "html": html, "toc": toc, "text": plain(text), "sections": sections}

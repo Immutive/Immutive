@@ -11,8 +11,10 @@ from api_index import member_index, playground_index
 from catalog import entries, link_examples, link_workflows, workflows
 from check_links import check
 from content import render, sources
+from decisions import illustrate
 from layout import Page
 from navigation import guides
+from search import search_index
 
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
@@ -86,6 +88,7 @@ def generate():
             page = Page(ja, route, revision, version)
             source = source_of[page.path]
             article = render(ROOT, source, routes, revision)
+            illustrate(route, article, outputs, ja)
             link_examples(article, route, page.local, ja, len(examples))
             if route == "docs/workflows/":
                 link_workflows(article, page.local, ja, tasks)
@@ -93,9 +96,10 @@ def generate():
                 article["html"] = (playground_index(ROOT, revision, page.local, ja, signatures)
                                    + member_index(ROOT, revision, page.local, ja, len(examples)) + article["html"])
             write(PUBLIC / page.path / "index.html", page.guide(source, article))
-            index.append([route, label, category, article["title"], article["text"]])
+            index.append([route, label, category, article["title"], article["sections"]])
             built.add(page.path)
-        write(PUBLIC / home.path / "search.json", json.dumps(index, ensure_ascii=False))
+        search = search_index(index, examples, tasks, signatures)
+        write(PUBLIC / home.path / "search.json", json.dumps(search, ensure_ascii=False, separators=(",", ":")))
     if built != set(source_of):
         raise ValueError(f"Guide navigation mismatch: {built ^ set(source_of)}")
     check(PUBLIC)

@@ -16,9 +16,13 @@
 <!-- site-footer -->
 <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
 <script>
+// Keep the example catalog in sync with the running application across deployments.
+// 更新前の利用例一覧がキャッシュに残っていても、実行中のアプリと同じ版を読む。
+window.structuralViewRevision = () => document.querySelector("#search")?.dataset.revision ?? "";
+
 // Use shareable URLs without resetting the edited orders when entering or leaving a sample.
 // 注文の編集中に例を切り替えても、注文を失わずに URL を共有できるようにする。
-window.structuralViewExample = (number, workflow) => {
+window.structuralViewExample = (number, workflow, value) => {
     const current = new URL(location.href);
     const other = new URL(document.querySelector(".lang").href);
     for (const link of [current, other]) {
@@ -27,6 +31,8 @@ window.structuralViewExample = (number, workflow) => {
         else link.searchParams.delete("case");
         if (workflow != null) link.searchParams.set("workflow", workflow);
         else link.searchParams.delete("workflow");
+        if (value !== 7 && (number || workflow)) link.searchParams.set("value", value);
+        else link.searchParams.delete("value");
     }
     history.replaceState(history.state, "", current);
     document.querySelector(".lang").href = other;

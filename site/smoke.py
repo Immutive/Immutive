@@ -96,6 +96,104 @@ def check_guides(page, base):
     expect(page.locator("#table")).to_contain_text("送料")
 
 
+def check_search(page, base):
+    at = page.locator
+    dialog, query, matches = at("#search"), at("#search input"), at("#search .matches a")
+    for prefix, width, section in (("", 1280, "Filter by product code"), ("ja/", 375, "明細の商品のコードで絞る")):
+        page.set_viewport_size({"width": width, "height": 810})
+        home = base + prefix
+        page.goto(home + "docs/")
+        at("[data-open-search]").first.click()
+        expect(query).to_be_focused()
+        expect(matches).to_have_count(4)
+        query.fill(section)
+        expect(matches.first.locator("strong")).to_have_text(section)
+        target = matches.first.evaluate("a => a.href")
+        assert target.startswith(home + "docs/selection/#")
+        query.dispatch_event("keydown", {"key": "Enter", "isComposing": True})
+        expect(dialog).to_be_visible()
+        query.press("Enter")
+        page.wait_for_url(target)
+        expect(page.get_by_role("heading", name=section, exact=True)).to_be_in_viewport()
+        page.keyboard.press("Control+k")
+        query.fill("Structure")
+        more = at("#search .matches button")
+        expect(more).to_be_visible()
+        count = matches.count()
+        more.click()
+        expect(matches.nth(count)).to_be_focused()
+        for term, route in (("１７", "case=17"), ("case 7", "case=07"), ("例 9", "case=09"),
+                            ("Example 1", "case=01"), ("利用例９", "case=09"), ("pricing", "workflow=pricing"),
+                            ("StructureTree.RenderJson", "case=35"), ("StructurePath.GetHashCode", "workflow=audit")):
+            query.fill(term)
+            assert matches.first.evaluate("a => a.href") == home + "playground/?" + route, term
+        assert dialog.evaluate("node => node.scrollWidth <= node.clientWidth")
+        query.press("Enter")
+        page.wait_for_url(home + "playground/?workflow=audit")
+        expect(at("#workflow-audit")).to_have_attribute("aria-current", "true", timeout=60000)
+
+
+def check_decisions(page, base):
+    at = page.locator
+    expected = json.loads((ROOT / "site/expected.json").read_text(encoding="utf-8"))
+    for prefix, width, culture in (("", 1280, "en-US"), ("ja/", 360, "ja-JP")):
+        page.set_viewport_size({"width": width, "height": 820})
+        home = base + prefix
+        for guide, case in (("keys", "48"), ("display", "49")):
+            page.goto(home + "docs/" + guide + "/")
+            if prefix:
+                at(".guide-toggle").click()
+                expect(at(".side [aria-current]")).to_be_focused()
+                page.keyboard.press("Escape")
+                expect(at(".guide-toggle")).to_be_focused()
+                at(".local-toc summary").click()
+                link = at(".local-toc a").last
+                heading = link.evaluate("a => decodeURIComponent(a.hash)")
+                link.click()
+                expect(at(heading)).to_be_in_viewport()
+                expect(at(".local-toc a").last).not_to_be_visible()
+            first, second = at(".decision input").first, at(".decision input").last
+            result = at(".decision-result:visible")
+            expect(first).to_be_checked()
+            expect(result).to_contain_text("100 → 50")
+            if case == "49":
+                expect(result).to_contain_text("変更 1 件" if prefix else "1 change")
+            fits(page)
+            first.press("ArrowRight")
+            expect(second).to_be_checked()
+            expect(result).to_contain_text("100 → 20" if case == "48" else ("変更 2 件" if prefix else "2 changes"))
+            fits(page)
+            at(".decision label").first.click()
+            expect(first).to_be_checked()
+
+            target = f"{home}playground/?case={case}"
+            at(".decision + p a").click()
+            expect(at("#case-value")).to_have_value("50", timeout=60000)
+            expect(page).to_have_url(target + "&value=50")
+            expect(at("#case-slider")).to_have_value("50")
+            outcomes = expected[culture][case]
+            exact_text(at("#case-result"), outcomes["33"].replace("100 → 33", "100 → 50"), target)
+            at("#case-slider").fill("33")
+            expect(at("#case-value")).to_have_value("33")
+            at(f"#case-{case}").click()
+            at("#examples-mode").click()
+            expect(page).to_have_url(target + "&value=33")
+            exact_text(at("#case-result"), outcomes["33"], target)
+            other = base + ("" if prefix else "ja/") + f"playground/?case={case}&value=33"
+            at(".lang").click()
+            expect(page).to_have_url(other)
+            expect(at("#case-value")).to_have_value("33", timeout=60000)
+            translated = expected["en-US" if prefix else "ja-JP"][case]
+            exact_text(at("#case-result"), translated["33"], other)
+            at(".case-control button").click()
+            expect(page).to_have_url(other.removesuffix("&value=33"))
+            expect(at("#case-value")).to_have_value("7")
+        page.goto(target + ("&value=0" if prefix else "&value=100"))
+        expect(at("#case-value")).to_have_value("7", timeout=60000)
+        expect(page).to_have_url(target)
+    print("Checked both guide diagrams, keyboard navigation and shared example values.", flush=True)
+
+
 def load_app(page, path):
     page.goto(path)
     expect(page.locator("#count")).to_be_visible(timeout=60000)
@@ -316,7 +414,9 @@ def check_picker(page, home, culture, expected, files, source_base, *, workflow=
     wanted, found = Counter(urls.values()), Counter(targets)
     if wanted != found:
         raise AssertionError(f"{page.url} missing links {wanted - found}, unexpected links {found - wanted}")
-    links.first.click()
+    catalog_url = home + published.name + "?v=" + at("#search").get_attribute("data-revision")
+    with page.expect_response(catalog_url, timeout=60000):
+        links.first.click()
     expect(at("#example-title")).to_be_visible(timeout=60000)
     expect(page).to_have_url(targets[0])
     expect(at(".case-list button")).to_have_count(len(files))
@@ -352,6 +452,7 @@ def check_picker(page, home, culture, expected, files, source_base, *, workflow=
                     slider.fill(value)
             expect(number).to_have_value(value)
             expect(slider).to_have_value(value)
+            expect(page).to_have_url(urls[key] + ("&value=33" if value == "33" else ""))
             exact_text(at("#case-result"), outcomes[value], f"{context} input={value} result")
             command = f"dotnet run --project {project} -c Release -f net10.0 -- {key} {value} {culture}"
             exact_text(at(".local-run code"), command, f"{context} input={value} command")
@@ -437,12 +538,14 @@ def verify(base):
         check_app(page, base)
         check_members(page, base)
         check_examples(page, base)
+        check_search(page, base)
+        check_decisions(page, base)
 
         # A late or missing navigation script must never make the next save overwrite earlier entries.
         # ナビゲーションの読み込みが遅れても、利用例から注文に戻った後の保存で前の設定を失わない。
         offline = browser.new_page()
         offline.on("pageerror", lambda error: failures.append(str(error)))
-        offline.route("**/assets/site.js", lambda route: route.abort())
+        offline.route("**/assets/site.js*", lambda route: route.abort())
         offline.goto(base + "playground/")
         expect(offline.locator("#save")).to_be_enabled(timeout=60000)
         offline.locator("#save-name").fill("Keep")
@@ -456,7 +559,7 @@ def verify(base):
         expect(offline.locator("#saved-list option").first).to_contain_text("Keep")
         # Retry the first visit even when the catalog failed before we knew its first key.
         # 一覧の先頭キーが分かる前に通信が失敗しても、再読み込みで実務例に戻る。
-        offline.route("**/workflows.json", lambda route: route.abort(), times=1)
+        offline.route("**/workflows.json*", lambda route: route.abort(), times=1)
         offline.locator("#workflows-mode").click()
         expect(offline.get_by_text("Could not load the examples. Reload to retry.")).to_be_visible()
         expect(offline).to_have_url(base + "playground/?workflow=")

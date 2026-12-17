@@ -2,24 +2,31 @@
 
 [English](display.md) ・ [ガイド一覧](README.ja.md)
 
-モデル属性の表示順や書式を画面ごとに変える場合は、[見積書の表示と翻訳の事前検査](display-defaults.ja.md) を参照してください。
+[注文](overview.ja.md#比較する項目を決める)では明細 7 の単価が下がり、送料が上がりました。画面に単価だけを表示する方法は二つあります。
 
-[注文の実行例](../examples/OrderReview/Program.cs) では、明細 7 の単価が 100 から 50 に下がります。`Select` で比較する値を選び、`ForDisplay` で画面の表示項目と書式を決め、[出力時に配置を指定](rendering.ja.md)します。以下のコードはこの実行例からの抜粋です。リポジトリのルートで次のコマンドを実行すると、表示と変更の対応を確認し、指定したフォルダーに Markdown と HTML を書き出します。
+## 送料を比較から外すか、表示だけで隠すか
+
+| 目的 | 操作 | 変更件数 | 送料の取得 |
+|---|---|---|---|
+| 比較から外す | `Select` | 1 | 取得しない |
+| 表示だけ隠す | `ForDisplay` | 2 | 左右で各 1 回 |
+
+[Playground で二つの結果を比べる](https://immutive.github.io/StructuralView/ja/playground/?case=49&value=50)
+
+送料の取得を避けるには `schema.Select(line.UnitPrice)` で単価に絞ります。変更を記録したいときは両方を比較し、`WithMember` で配送グループを、または `HiddenPaths` で送料だけを隠します。隠した金額は元のツリーから参照できます。
+
+[出力時の配置](rendering.ja.md) ・ [表示順と書式の変更](display-defaults.ja.md)
+
+<details>
+<summary>実行例から Markdown と HTML を書き出す</summary>
+
+リポジトリのルートで[注文の実行例](../examples/OrderReview/Program.cs)を起動します。以下のコードも同じ入力を使います。
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
 ```
 
-## 送料を比較から外すか、表示だけで隠すか
-
-[注文の例](overview.ja.md#比較する項目を決める) では、明細 7 の単価と送料が変わりました。小計は同じです。
-
-| 目的 | 操作 | `Changes` に残る変更 | 送料の取得 |
-|---|---|---|---|
-| 明細 7 の単価だけを調べる | `schema.Select(line.UnitPrice)` で絞ってから比較 | 単価の 1 件 | なし |
-| 送料を含めて比較し、単価だけを見せる | 比較後に配送設定を `WithMember` で隠す。送料だけを隠すにはその経路を `HiddenPaths` に指定 | 単価と送料の 2 件 | 左右で各 1 回 |
-
-送料を隠した表には「非表示の差分は1件です。」と表示されます。表示言語や項目の順序を変えても、送料の変更は `Changes` に残り、元のツリーから金額を参照できます。取得を避けたい項目は、最初に選択から外してください。
+</details>
 
 ## 自作の画面に表示する
 

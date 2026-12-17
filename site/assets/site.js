@@ -12,7 +12,7 @@ for (const trigger of all(".menu,.guide-toggle")) {
     trigger.addEventListener("click", () => {
         const opening = !panel.classList.contains("open");
         expand(opening);
-        if (opening) one("[aria-current],a", panel).focus();
+        if (opening) (one("[aria-current]", panel) ?? one("a", panel)).focus();
     });
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && panel.classList.contains("open")) {
@@ -81,41 +81,115 @@ if (toc.length) {
     track();
 }
 const active = one(".side [aria-current]");
-if (active) active.parentNode.scrollTop = Math.max(0, active.offsetTop - 170);
+if (active) {
+    const side = active.closest(".side");
+    if (active.offsetTop + active.offsetHeight > side.clientHeight)
+        side.scrollTop = Math.max(0, active.offsetTop - side.clientHeight / 2);
+}
+for (const link of all(".local-toc a")) {
+    link.addEventListener("click", () => { link.closest("details").open = false; });
+}
 
 const dialog = one("#search");
 const input = one("input", dialog);
 const results = one(".matches", dialog);
 const base = dialog.dataset.base;
 const normalize = value => value.normalize("NFKC").toLowerCase();
+const shortcuts = ["docs/", "docs/package-usage/", "docs/public-types/", "docs/use-cases/"];
 let index;
+
+function prepareSearch({guides, examples, api}) {
+    const rows = [];
+    function add(route, group, heading, text, aliases = [], member = "") {
+        rows.push({route, group, heading, text, member,
+            names: [heading, ...aliases].map(normalize), content: normalize(text)});
+    }
+    for (const [route, label, category, title, sections] of guides) {
+        for (const [slug, heading, text] of sections) {
+            if (slug) add(route + "#" + slug, label, heading, text);
+            else add(route, category, label, text, [title]);
+        }
+    }
+    function example(key) {
+        const numbered = /^\d+$/.test(key);
+        const group = numbered ? t("Example", "利用例") : t("Workflow", "実務例");
+        return {route: "playground/?" + (numbered ? "case=" : "workflow=") + key, label: group + " " + key};
+    }
+    for (const [key, [title, description]] of Object.entries(examples)) {
+        const {route, label} = example(key);
+        const aliases = [key, label];
+        if (/^\d+$/.test(key)) {
+            for (const n of new Set([key, String(Number(key))])) {
+                for (const prefix of ["", "#", "case ", "example ", "例", "例 ", "利用例", "利用例 "])
+                    aliases.push(prefix + n);
+            }
+        }
+        add(route, "Playground · " + label, title, description, aliases);
+    }
+    for (const [signature, key] of api) {
+        const {route, label} = example(key);
+        const name = signature.split("(")[0].split(" {")[0].replace(/<[^>]*>/g, "");
+        const member = normalize(name.split(".").pop());
+        add(route, "API → Playground", signature, label + " · " + examples[key][0], [name], member);
+    }
+    return rows;
+}
+
 function search() {
     if (!index) return;
-    const words = normalize(input.value).split(/\s+/).filter(Boolean);
+    const query = normalize(input.value).replaceAll("immutive.structuralview.", "").trim();
+    const words = query.split(/\s+/).filter(Boolean);
     const matches = [];
-    for (const [route, label, category, title, text] of index) {
-        const heading = normalize(label + " " + title);
-        const content = normalize(text);
-        if (!words.every(word => heading.includes(word) || content.includes(word))) continue;
-        const score = words.filter(word => heading.includes(word)).length * 4
-            + Number(words.some(word => normalize(label).startsWith(word)));
-        const start = Math.max(0, content.indexOf(words[0]) - 36);
-        const snippet = words.length && score === 0 ? text.slice(start, start + 120) : title;
-        matches.push({score, route, label, category, snippet});
+    for (const row of index) {
+        const {names, member, content} = row;
+        let score;
+        if (!query) {
+            if (!shortcuts.includes(row.route)) continue;
+            score = -shortcuts.indexOf(row.route);
+        } else if (names[0] === query) score = 110;
+        else if (names.includes(query)) score = 100;
+        else if (member === query) score = row.route.includes("?case=") ? 91 : 90;
+        else if (names.some(name => name.startsWith(query))) score = 80;
+        else if (words.every(word => names.some(name => name.includes(word)))) score = member ? 50 : 70;
+        else if (!member && words.every(word => content.includes(word) || names.some(name => name.includes(word)))) {
+            score = words.some(word => names[0].includes(word)) ? 20 : 10;
+        } else continue;
+        if (query && row.route.startsWith("docs/") && !row.route.includes("#")) score++;
+        matches.push({row, score});
     }
+    matches.sort((a, b) => b.score - a.score);
     results.replaceChildren();
-    for (const match of matches.sort((a, b) => b.score - a.score)) {
-        const link = document.createElement("a");
-        link.href = base + match.route;
-        const label = document.createElement("strong");
-        label.textContent = match.category + " / " + match.label;
-        const excerpt = document.createElement("span");
-        excerpt.textContent = match.snippet;
-        link.append(label, excerpt);
-        results.append(link);
+    const status = one("[role=status]", dialog);
+    status.textContent = query ? matches.length + t(" results", " 件") : t("Quick links", "よく使うガイド");
+    if (!matches.length) results.textContent = t("No matches. Try a shorter term.", "一致する項目がありません。短い語で試してください。");
+    function show(start) {
+        const end = Math.min(start + 12, matches.length);
+        for (const {row, score} of matches.slice(start, end)) {
+            const link = document.createElement("a");
+            link.href = base + row.route;
+            const group = document.createElement("small");
+            group.textContent = row.group;
+            const label = document.createElement("strong");
+            label.textContent = row.heading;
+            link.append(group, label);
+            if (row.member) link.className = "api-hit";
+            if (row.text && query) {
+                const excerpt = document.createElement("span");
+                const position = score < 50 ? Math.max(...words.map(word => row.content.indexOf(word))) : 0;
+                const offset = Math.max(0, position - 28);
+                excerpt.textContent = (offset ? "…" : "") + row.text.slice(offset, offset + 128);
+                link.append(excerpt);
+            }
+            results.append(link);
+        }
+        if (start) results.children[start].focus();
+        if (end === matches.length) return;
+        const more = document.createElement("button");
+        more.textContent = t("Show more", "続きを表示") + " · " + end + " / " + matches.length;
+        more.onclick = () => { more.remove(); show(end); };
+        results.append(more);
     }
-    one("[role=status]", dialog).textContent = matches.length + t(" results", " 件");
-    if (!matches.length) results.textContent = t("No guides found.", "一致するガイドがありません。");
+    show(0);
     results.scrollTop = 0;
 }
 
@@ -126,9 +200,9 @@ async function openSearch() {
     if (!index) {
         results.textContent = t("Loading guides…", "ガイドを読み込んでいます…");
         try {
-            const response = await fetch(base + "search.json");
+            const response = await fetch(base + "search.json?v=" + dialog.dataset.revision);
             if (!response.ok) throw new Error(response.status);
-            index = await response.json();
+            index = prepareSearch(await response.json());
         } catch {
             results.textContent = t("Could not load the search index. Close and retry.", "検索データを読み込めません。閉じてもう一度お試しください。");
             return;
@@ -136,18 +210,19 @@ async function openSearch() {
     }
     search();
 }
-one(".search").addEventListener("click", openSearch);
+for (const trigger of all(".search,[data-open-search]")) trigger.addEventListener("click", openSearch);
 input.addEventListener("input", search);
 dialog.addEventListener("click", event => {
     if (event.target === dialog || event.target.closest("a")) dialog.close();
 });
 document.addEventListener("keydown", event => {
+    if (event.isComposing) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openSearch();
     }
     if (!dialog.open) return;
-    if (event.key === "Escape" && !event.isComposing) {
+    if (event.key === "Escape") {
         event.preventDefault();
         dialog.close();
         return;
@@ -158,7 +233,7 @@ document.addEventListener("keydown", event => {
     }
     if (["ArrowDown", "ArrowUp"].includes(event.key)) {
         event.preventDefault();
-        const list = [input, ...all("a", results)];
+        const list = [input, ...all("a,button", results)];
         const step = event.key === "ArrowDown" ? 1 : -1;
         list[(list.indexOf(event.target) + step + list.length) % list.length].focus();
     }

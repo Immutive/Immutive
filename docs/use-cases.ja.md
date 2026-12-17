@@ -2,7 +2,7 @@
 
 [English](use-cases.md) ・ [ガイド一覧](README.ja.md)
 
-番号 01〜39 は[利用場面の一覧](https://github.com/Immutive/StructuralView/issues/87)と共通です。40 と 41 は複数の場面に共通する[設計の前提](design.ja.md)です。42〜45 は、比較・表示・出力の組み合わせを調べます。46 と 47 は、列挙値の選択と設定の移行を扱います。[公開型と利用場面](public-types.ja.md)からも番号を探せます。
+[公開型](public-types.ja.md)からも探せます。図と同じ結果を確かめるには、[照合方法](keys.ja.md)の例 48 と[表示と比較](display.ja.md)の例 49 で単価を 50 にします。
 
 ## 例を実行する
 
@@ -80,8 +80,12 @@ dotnet run --project tests/SelectionContracts -c Release -f net10.0
 | 45 | 横持ちの空欄 | 未投影、非表示、欠損、null、空文字列を区別する | [TableContent](../tests/RenderContracts/TableContent.cs) |
 | 46 | 配送のオプションを選ぶ | 通常の列挙値とビット集合を分け、符号ビット、複合値、別名、未定義値と保存の範囲を確認する | [FlagSelections](../tests/StructuralView.ViewKeys/FlagSelections.cs) |
 | 47 | 計量画面の設定を移行 | 商品番号から明細番号へ選び直し、同じ表示の状態変化と再計量を追う | [OrderWeights](../tests/SelectionContracts/OrderWeights.cs) |
+| 48 | 明細を ID と位置で追う | 並べ替えた後、ID 7 は明細 7、先頭は明細 8 を指す。単価が同じ場合も ID を確認する | [GuideChoices](../tests/DisplayContracts/GuideChoices.cs) |
+| 49 | 送料を比較から外すか隠すか | 単価だけを比較すると変更は 1 件。比較後に送料を隠すと変更は 2 件で、うち 1 件が非表示 | [GuideChoices](../tests/DisplayContracts/GuideChoices.cs) |
 
 ## 適用範囲
+
+01〜39 は[最初の一覧](https://github.com/Immutive/StructuralView/issues/87)と同じ番号です。40・41 は[設計の前提](design.ja.md)、42〜45 は比較から出力までの組み合わせ、46・47 は列挙値と設定移行を扱います。48・49 はガイドの図を再現します。
 
 - 矩形配列、Flags、相互再帰は[生成してコンパイルするモデルと選択式](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs)も参照してください。
 - 異なる型や単位は、[共通の定義に変換する例](../tests/ChangeReuse/CommonOrder.cs)のようにアプリで合わせます。比較時に名前から変換方法を決めることはできません。

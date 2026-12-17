@@ -1,0 +1,194 @@
+/* Guide navigation and the table of contents for narrower screens. */
+.side details { margin: 0 0 7px }
+.side summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  padding: 10px 12px;
+  font-weight: 625;
+  line-height: 1.5;
+  border-radius: 6px;
+}
+.side summary::-webkit-details-marker { display: none }
+.side summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  margin-right: 3px;
+}
+.side details[open] summary::after { transform: rotate(45deg) translateY(-2px) }
+.side summary:hover { color: var(--link); background: var(--pale) }
+.side details[open] { padding-bottom: 8px; border-bottom: 1px solid var(--line) }
+.local-toc { display: none; font-size: 14px; margin: 0 0 24px; color: var(--link) }
+.local-toc summary { font-weight: 580; padding: .5em .9em; background: var(--pale); border-radius: 7px }
+.local-toc a { display: block; padding: .45em 1em; border-bottom: 1px solid var(--line) }
+.local-toc .level3 { padding-left: 2.5em }
+@media (max-width: 1160px) { .local-toc { display: block } }
+article details:not(.local-toc, .member-index) > summary { margin-bottom: 14px; color: var(--link); font-weight: 550 }
+article details:not(.member-index) pre { max-height: none }
+
+/* The first three links and the task table come from docs/README.md. */
+.guide-home .crumb { display: none }
+.find-guide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  background: var(--pale);
+  border: 1px solid #c6d5e5;
+  border-radius: 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.find-guide kbd { margin-left: auto; font: 12px Inter, sans-serif }
+.find-guide:hover { background: white; border-color: var(--accent) }
+.guide-home .shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  gap: 10px;
+}
+.guide-home .shortcuts li { margin: 0 }
+.guide-home .shortcuts a {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: .55em;
+  padding: 14px 8px;
+  border-radius: 9px;
+  border: 1px solid #c4d9fd;
+  text-decoration: none;
+}
+.guide-home .shortcuts li:first-child a { color: white; background: var(--link); border-color: var(--link) }
+.guide-home .shortcuts a:hover { border-color: var(--accent); background: var(--soft) }
+.guide-home .shortcuts li:first-child a:hover { background: var(--accent) }
+.shortcuts + p { color: var(--muted); font-size: 14px }
+.guide-home h2:first-of-type { padding-top: 0; border: 0; margin: 30px 0 14px }
+.guide-home td:first-child { width: 34%; color: var(--ink); font-weight: 565 }
+.guide-home .table-scroll tbody tr:hover { background: var(--pale) }
+.guide-home td a { text-decoration: none }
+.guide-home td a:hover { text-decoration: underline }
+.guide-home ol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 30px;
+  list-style: none;
+  padding: 0;
+  counter-reset: choices;
+}
+.guide-home ol li { margin: 0; padding-left: 36px; position: relative; font-size: 15px; counter-increment: choices }
+.guide-home ol li::before {
+  content: counter(choices);
+  background: var(--soft);
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 630;
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+/* Native radios keep the figures usable with the keyboard and without JavaScript. */
+.decision {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  min-inline-size: 0;
+  border-radius: 14px;
+  border: 1px solid #cad8eb;
+  background: var(--pale);
+  margin: 20px 0 12px;
+  padding: 7px;
+  font-size: 15px;
+}
+.decision input { position: absolute; opacity: 0; pointer-events: none }
+.decision label {
+  display: grid;
+  place-items: center;
+  padding: 10px 2px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 570;
+}
+.decision label code { font-weight: 450; font-size: .89em; background: none; color: inherit }
+.decision input:checked + label { color: var(--link); background: white; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.decision label:hover { background: var(--soft) }
+.decision input:focus-visible + label { outline: 3px solid var(--ink); outline-offset: 1px }
+.alternatives { grid-column: 1 / -1; background: white; border: 1px solid var(--line); border-radius: 9px }
+.decision-result { display: none }
+.decision input:first-of-type:checked ~ .alternatives .decision-result:first-child,
+.decision input:last-of-type:checked ~ .alternatives .decision-result:last-child { display: block }
+.decision-result > :last-child { text-align: center; padding: 12px 6px; border-top: 1px solid var(--line) }
+.decision-result strong { color: var(--link) }
+.tracking,.shipping-flow {
+  display: grid;
+  text-align: center;
+  align-items: center;
+  grid-template-columns: 1fr 23% 1fr;
+  padding: 16px clamp(12px,4%,35px) 20px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.tracking > :nth-child(-n+2),.shipping-flow > :nth-child(-n+3) {
+  font-size: .87em; color: var(--muted); margin-bottom: 5px; font-weight: 530
+}
+.tracking > :nth-child(2) { grid-column: 3 }
+.tracking > :nth-child(3),.tracking > :nth-child(5) { height: 114px; display: grid; align-items: center }
+.tracking > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: .3rem;
+  padding: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+}
+.tracking > div > .tracked { font-weight: 650; color: var(--link); background: var(--soft); border-color: var(--accent) }
+.tracking svg { width: 100%; height: 114px }
+.tracking path { fill: none; stroke: #bac8d8; stroke-width: 2; vector-effect: non-scaling-stroke }
+.tracking path:nth-child(2) { stroke: white; stroke-width: 8 }
+.tracking path:last-child { stroke: var(--accent); stroke-width: 3 }
+.shipping-flow { grid-template-columns: 1fr 1fr 1fr; gap: 10px 7%; padding-block: 20px }
+.shipping-flow span,.shipping-flow b { position: relative; padding: 12px 0; border-radius: 6px; font-weight: 575 }
+.shipping-flow b { color: var(--text); background: var(--pale) }
+.shipping-flow span { color: var(--link); background: var(--soft) }
+.shipping-flow .skipped { background: white; outline: 1px dashed #9eafc1; color: var(--muted); font-weight: 440 }
+.shipping-flow span::before { content: "→"; position: absolute; right: 100%; width: 24%; color: var(--muted) }
+.shipping-flow .skipped:last-child::before { content: "" }
+.decision + p a { font-size: .93em; font-weight: 575 }
+
+@media (max-width: 620px) {
+  .guide-home .shortcuts { grid-template-columns: 1fr; gap: 7px }
+  .guide-home .shortcuts a { padding: 11px 12px; justify-content: start }
+  .guide-home ol { grid-template-columns: 1fr }
+  .find-guide kbd { display: none }
+  .guide-home .table-scroll td,.guide-home .table-scroll th { padding: 9px; min-width: 0 }
+  .guide-home .table-scroll td a { display: inline-block }
+  :lang(ja) .guide-home td:first-child { width: 9.5em; text-wrap: balance }
+  .decision { padding: 4px; font-size: clamp(12px, 3.6vw, 15px) }
+  .tracking,.shipping-flow { padding-inline: 7px }
+  .shipping-flow span::before { width: 25% }
+}
+@media print {
+  .decision-result { display: block }
+  .local-toc,.find-guide { display: none }
+}

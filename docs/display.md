@@ -2,24 +2,31 @@
 
 [日本語](display.ja.md) · [All guides](README.md)
 
-For screen-specific overrides of the model's sort order and formats, see [estimate views and translation checks](display-defaults.md).
+The [order](overview.md#choose-the-fields-to-compare) has two changes. Line 7 costs less and shipping costs more. Only the price should appear on screen.
 
-In the [order example](../examples/OrderReview/Program.cs), the unit price on line 7 falls from 100 to 50. Use `Select` to choose the values to compare, `ForDisplay` to choose the visible items and their formatting, and a [layout](rendering.md) to arrange the output. The snippets below come from that program. From the repository root, run this command to check that the display corresponds to the changes and write Markdown and HTML to the specified folder.
+## Exclude shipping from the comparison or hide it in the display
+
+| Goal | Operation | Changes | Shipping fee |
+|---|---|---|---|
+| Skip shipping | `Select` | 1 | Never read |
+| Hide shipping | `ForDisplay` | 2 | Read once per side |
+
+[Compare both results in the Playground](https://immutive.github.io/StructuralView/playground/?case=49&value=50)
+
+Use `schema.Select(line.UnitPrice)` to avoid reading shipping. To keep the change, compare both fields. Then hide the shipping group with `WithMember` or the fee alone with `HiddenPaths`. Hidden amounts remain accessible in the source tree.
+
+[Layouts](rendering.md) · [Label and format overrides](display-defaults.md)
+
+<details>
+<summary>Run the full example and write Markdown and HTML</summary>
+
+Run the [order example](../examples/OrderReview/Program.cs) from the repository root. The following snippets use the same inputs.
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example
 ```
 
-## Exclude shipping from the comparison or hide it in the display
-
-In the [order walkthrough](overview.md#choose-the-fields-to-compare), the unit price on line 7 and the shipping fee change. The subtotal stays the same.
-
-| Goal | Action | What remains in `Changes` | Shipping fee reads |
-|---|---|---|---|
-| Check only the unit price on line 7 | Call `schema.Select(line.UnitPrice)` before comparing. | One change to the unit price | None |
-| Compare shipping too, but show only the unit price change | After comparing, hide the shipping group with `WithMember`. To hide just the fee, put its path in `HiddenPaths`. | Two changes, the unit price and shipping fee | Once on each side |
-
-The Japanese report includes `非表示の差分は1件です。`, meaning that one change is hidden. Changing the language or display order leaves the shipping change in `Changes` and the amount accessible in the source tree. To avoid reading the fee, leave it out of the initial selection.
+</details>
 
 ## Build a custom view
 

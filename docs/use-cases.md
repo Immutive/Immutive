@@ -2,7 +2,7 @@
 
 [日本語](use-cases.ja.md) · [All guides](README.md)
 
-Cases 01–39 use the same numbers as the [original inventory](https://github.com/Immutive/StructuralView/issues/87). Cases 40 and 41 exercise [design assumptions](design.md) shared by multiple use cases. Cases 42–45 cover interactions between comparison, display and output. Cases 46 and 47 cover enum selections and settings migration. You can also look up a case by [public type](public-types.md).
+You can also browse by [public type](public-types.md). To reproduce the diagrams, set the price to 50 in case 48 for [matching lines](keys.md) and case 49 for [hiding a change](display.md).
 
 ## Run an example
 
@@ -80,8 +80,12 @@ For .NET 11, specify `-f net11.0`. For the other C# examples, substitute the pro
 | 45 | Interpret empty cells in wide tables | Distinguish an omitted projection, a hidden field, a missing value, null and an empty string. | [TableContent](../tests/RenderContracts/TableContent.cs) |
 | 46 | Select shipping options | Distinguish ordinary enums from sets of flags. Check sign bits, combinations, aliases, unnamed values and persistence. | [FlagSelections](../tests/StructuralView.ViewKeys/FlagSelections.cs) |
 | 47 | Migrate a weighing screen | Switch from product IDs to line IDs. Track state changes with identical labels and follow the next weighing. | [OrderWeights](../tests/SelectionContracts/OrderWeights.cs) |
+| 48 | Follow a line by ID or position | After reordering, ID 7 still identifies line 7. The first line is now 8. Check the IDs even when the prices match. | [GuideChoices](../tests/DisplayContracts/GuideChoices.cs) |
+| 49 | Exclude or hide shipping | Selecting just the price gives one change. Hiding shipping after comparison leaves two changes, one hidden. | [GuideChoices](../tests/DisplayContracts/GuideChoices.cs) |
 
 ## Scope
+
+Cases 01–39 follow the [original inventory](https://github.com/Immutive/StructuralView/issues/87). Cases 40–41 cover [design assumptions](design.md), 42–45 combine comparison, display and output, and 46–47 cover enums and settings migration. Cases 48–49 reproduce the guide diagrams.
 
 - For rectangular arrays, flags and mutually recursive types, see the [models and selections compiled by the generator tests](../tests/StructuralView.GeneratorTests/GeneratedShapes.cs).
 - When the types or units differ, the application supplies the conversion, as shown in the [common order schema](../tests/ChangeReuse/CommonOrder.cs). A field name alone cannot determine how to convert a value.

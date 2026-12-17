@@ -21,6 +21,8 @@
 
 [利用場面の表](../docs/use-cases.ja.md)の番号から起動するか、Playground の「利用例」で番号・API 名を検索します。数値を変えて実行結果を確かめ、同じ画面でソースと手元での実行コマンドを確認できます。[複数の操作を組み合わせる例](../docs/workflows.ja.md)もあります。
 
+[単価 50 の明細を追う](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)のように、入力を変えた後の URL で結果を共有できます。利用例・実務例のキーと整数（1〜99）を使います。初期値の 7 は URL から省略します。
+
 ## ローカルで実行する
 
 [global.json](../global.json) が指定する SDK、.NET 10 SDK、Python 3.12 の仮想環境を用意し、リポジトリのルートで次を実行します。初回のインストールとビルドにはネットワーク接続が必要です。両言語の操作例を収録する場合は、Chromium で日本語を表示できるフォントも用意してください。
@@ -66,6 +68,7 @@ git diff --no-index site/expected.json artifacts/playground-api/expected.json
 
 ## 更新と公開
 
+- 選び方を図で示すときは、GitHub でも読める比較表を原稿にします。[図の生成](decisions.py)では日英の表と入力 50 の C# の結果を照合します。[ブラウザー検査](smoke.py)では見出し・API・利用例の検索、目次、図のキーボード操作、共有 URL からの再現を確認します。
 - [ガイド](../docs/README.ja.md)は英語・日本語の両方を編集し、[navigation.py](navigation.py) に両言語の項目名を加えます。リポジトリの Markdown を変換して内部リンクを解決し、言語別の検索データを作ります。Ctrl/Cmd+K で検索を開けます。WebAssembly を読み込むのは Playground だけです。[公開メンバーの索引](../eng/ApiUsage/README.ja.md)は同じビルドの静的な参照から作ります。利用場面を追加する場合は、両言語の表、[Samples.cs](Scenarios/Samples.cs)、対応する C# ファイルを更新します。先頭のコメント 2 行には日英を併記します。
 - [Verify](../.github/workflows/verify.yml) で C# の実行例を検査し、実際の生成器でアプリをビルドしてトリミングします。対訳とリンクの検査後、Chromium で操作を確認します。PR では公開しません。`main` への push 時に検証したサイトを 30 日間保存します。
 - **Settings → Pages → Source** を **GitHub Actions** に設定します。最新の `main` への push がすべての検証に通ると、[Publish Pages](../.github/workflows/pages.yml) がその成果物を公開します。公開直前にもコミットと検証結果を照合します。再公開する場合は保管期間内に `main` で Publish Pages を実行します。期限切れの場合は新しい push と検証が必要です。手動の Verify では公開用の成果物を作りません。

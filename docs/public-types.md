@@ -21,7 +21,7 @@ Each public type in `Immutive.StructuralView` appears once, grouped by its prima
 | Definition | 13, 14, 15 | `StructureDeclaration<>`, `StructureAddedField<>`, `StructureAddedField<,>`, `StructureScalarBuilder<>`, `StructureViewFields<,>` |
 | Definition | 12, 16, 41 | `StructureFieldInfo`, `StructureFieldKind`, `StructureRepeatKind` |
 | Definition | 12, 26, 27 | `StructureFieldContract`, `StructureDefinitionField`, `StructureDefinitionSnapshot`, `StructureDefinitionChangeKind`, `StructureDefinitionDifference` |
-| Selection | 16, 17, 18, 19 | `StructureField<,>`, `StructureGroup<,>`, `StructureRepeat<,>`, `StructureSelection<>`, `StructureElementSelection<,>`, `StructureElementSelector` |
+| Selection | 16, 17, 18, 19, 48 | `StructureField<,>`, `StructureGroup<,>`, `StructureRepeat<,>`, `StructureSelection<>`, `StructureElementSelection<,>`, `StructureElementSelector` |
 | Selection | 23, 24 | `StructureSelectionElement`, `StructureSelectionField`, `StructureSelectionKey`, `StructureSelectionKind`, `StructureSelectionParts` |
 | Selection | 25 | `StructureSelectionError`, `StructureSelectionRestoreException` |
 | Evaluation | 08, 20 | `StructureValue`, `StructureValueStatus` |
@@ -33,7 +33,7 @@ Each public type in `Immutive.StructuralView` appears once, grouped by its prima
 | Display | 11, 28 | `StructureDisplayAttribute`, `StructureDisplayNameAttribute`, `StructureDisplayOrderAttribute`, `StructureDisplayKey`, `StructureCollectionDisplay` |
 | Display | 28, 33 | `StructureDisplayResourceAttribute`, `StructureDisplayResourceKeyAttribute`, `StructureResourceKey` |
 | Display | 29, 32, 34 | `StructureStyle`, `StructureItemStyle`, `StructureSide` |
-| Display | 29, 30, 31, 43 | `StructureDisplayTree`, `StructureDisplayNode`, `StructureDisplayRole`, `StructureDisplayComparison`, `StructureDisplayChange`, `StructureChangeVisibility` |
+| Display | 29, 30, 31, 43, 49 | `StructureDisplayTree`, `StructureDisplayNode`, `StructureDisplayRole`, `StructureDisplayComparison`, `StructureDisplayChange`, `StructureChangeVisibility` |
 | Output | 35, 36, 44 | `StructureLayout`, `StructureLayout.Flat`, `StructureLayout.Grouped`, `StructureLayout.Tree`, `StructureTableShape` |
 | Output | 36, 37, 44, 45 | `StructureComparisonOrder`, `StructureLabels` |
 

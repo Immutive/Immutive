@@ -186,6 +186,7 @@ foreach (var schema in new[] { ErrorCase.StructureSchema, StructureSchema.From<E
     }
 }
 DisplayTree.Verify();
+GuideChoices.Verify();
 UseCase.Verified(32);
 Console.WriteLine("表示属性の照合に成功しました。生成・Reflection・実行時定義、3 通りの言語と書式");
 

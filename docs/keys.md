@@ -2,15 +2,27 @@
 
 [日本語](keys.ja.md) · [All guides](README.md)
 
-An order's lines change from 7, 8 to 8, 7. For a positional list, use `ByIndex(0)` to inspect the first line. For a keyed list, use `ByKey(7)` to follow line 7 wherever it moves. A keyed list rejects `ByIndex(0)`.
+The first line moves to the end. Its unit price falls from 100 to 50. Which price will you see after the move?
 
-The [order, dictionary and rectangular array examples](../tests/StructuralView.ViewKeys/Program.cs) include the models, inputs, selections, save and restore operations, and assertions. Run them from the repository root.
+| Follow | Selector | Line ID | Unit price |
+|---|---|---|---|
+| The same line | `ByKey(7)` | 7 → 7 | 100 → 50 |
+| The first position | `ByIndex(0)` | 7 → 8 | 100 → 20 |
+
+[Change the price in the Playground](https://immutive.github.io/StructuralView/playground/?case=48&value=50)
+
+Choose the matching rule when you define the list. A keyed list rejects `ByIndex(0)`.
+
+<details>
+<summary>Run the order, dictionary and array checks locally</summary>
+
+[Models, selections, saved settings and assertions](../tests/StructuralView.ViewKeys/Program.cs)
 
 ```sh
 dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
 ```
 
-[Dictionaries and sets](#look-up-prices-and-shipping-eligibility-by-product-code) · [Restore selections](#restore-a-saved-selection) · [Report errors](#report-invalid-requests-together) · [Trace results to requests](#map-results-back-to-screen-rows) · [Array coordinates](#select-a-rectangular-array-cell-by-coordinate)
+</details>
 
 ## Choose how to match elements
 

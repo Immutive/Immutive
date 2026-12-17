@@ -21,7 +21,7 @@
 | 定義 | 13・14・15 | `StructureDeclaration<>`、`StructureAddedField<>`、`StructureAddedField<,>`、`StructureScalarBuilder<>`、`StructureViewFields<,>` |
 | 定義 | 12・16・41 | `StructureFieldInfo`、`StructureFieldKind`、`StructureRepeatKind` |
 | 定義 | 12・26・27 | `StructureFieldContract`、`StructureDefinitionField`、`StructureDefinitionSnapshot`、`StructureDefinitionChangeKind`、`StructureDefinitionDifference` |
-| 選択 | 16・17・18・19 | `StructureField<,>`、`StructureGroup<,>`、`StructureRepeat<,>`、`StructureSelection<>`、`StructureElementSelection<,>`、`StructureElementSelector` |
+| 選択 | 16・17・18・19・48 | `StructureField<,>`、`StructureGroup<,>`、`StructureRepeat<,>`、`StructureSelection<>`、`StructureElementSelection<,>`、`StructureElementSelector` |
 | 選択 | 23・24 | `StructureSelectionElement`、`StructureSelectionField`、`StructureSelectionKey`、`StructureSelectionKind`、`StructureSelectionParts` |
 | 選択 | 25 | `StructureSelectionError`、`StructureSelectionRestoreException` |
 | 評価 | 08・20 | `StructureValue`、`StructureValueStatus` |
@@ -33,7 +33,7 @@
 | 表示 | 11・28 | `StructureDisplayAttribute`、`StructureDisplayNameAttribute`、`StructureDisplayOrderAttribute`、`StructureDisplayKey`、`StructureCollectionDisplay` |
 | 表示 | 28・33 | `StructureDisplayResourceAttribute`、`StructureDisplayResourceKeyAttribute`、`StructureResourceKey` |
 | 表示 | 29・32・34 | `StructureStyle`、`StructureItemStyle`、`StructureSide` |
-| 表示 | 29・30・31・43 | `StructureDisplayTree`、`StructureDisplayNode`、`StructureDisplayRole`、`StructureDisplayComparison`、`StructureDisplayChange`、`StructureChangeVisibility` |
+| 表示 | 29・30・31・43・49 | `StructureDisplayTree`、`StructureDisplayNode`、`StructureDisplayRole`、`StructureDisplayComparison`、`StructureDisplayChange`、`StructureChangeVisibility` |
 | 出力 | 35・36・44 | `StructureLayout`、`StructureLayout.Flat`、`StructureLayout.Grouped`、`StructureLayout.Tree`、`StructureTableShape` |
 | 出力 | 36・37・44・45 | `StructureComparisonOrder`、`StructureLabels` |
 
