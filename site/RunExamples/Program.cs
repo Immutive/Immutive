@@ -1,5 +1,14 @@
 using System.Globalization;
+using System.Text.Json;
 using Scenarios;
+
+// A copied Playground command reproduces the page language on any machine.
+// 端末の設定が違っても、Playground からコピーしたコマンドはページと同じ言語で動く。
+if (args is [_, _, "en-US" or "ja-JP"] && args[0] != "--check")
+{
+    CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args[2]);
+    args = args[..2];
+}
 
 if (args is [var number, var value] && int.TryParse(number, out int id) && id >= 1 && id <= Samples.Count &&
     int.TryParse(value, out int input) && input is >= 1 and <= 99)
@@ -7,17 +16,19 @@ if (args is [var number, var value] && int.TryParse(number, out int id) && id >=
     Console.WriteLine(Samples.Run(id, input));
     return 0;
 }
-if (args is not ["--check"])
+if (args is not (["--check"] or ["--check", { Length: > 0 }]))
 {
-    Console.Error.WriteLine($"Usage: RunExamples <1..{Samples.Count}> <1..99>");
+    Console.Error.WriteLine($"Usage: RunExamples <1..{Samples.Count}> <1..99> [en-US|ja-JP] | --check [output.json]");
     return 1;
 }
 
 // The same input should give the same answer after a different example or value.
 // 別の値や例を実行した後も、元の入力なら同じ答えになることを確かめる。
+var results = new Dictionary<string, Dictionary<string, string[]>>();
 foreach (string culture in new[] { "en-US", "ja-JP" })
 {
     CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+    var examples = results[culture] = new();
     for (int n = 1; n <= Samples.Count; n++)
     {
         string Run(int x)
@@ -28,18 +39,27 @@ foreach (string culture in new[] { "en-US", "ja-JP" })
 
         var first = Run(7);
         bool responds = false;
-        for (int x = 1; x <= 99; x++)
+        var values = new string[99];
+        for (int x = 1; x <= values.Length; x++)
         {
             var answer = Run(x);
             if (string.IsNullOrWhiteSpace(answer))
                 throw new InvalidOperationException($"Empty result from example {n:D2}({x}).");
             CheckResult(n, x, answer);
             responds |= first != answer;
+            values[x - 1] = answer.ReplaceLineEndings("\n");
         }
         if (!responds || first != Run(7))
             throw new InvalidOperationException($"Check input and repeatability for example {n:D2}.");
+        examples.Add(n.ToString("D2", CultureInfo.InvariantCulture), values);
     }
     Console.WriteLine($"{culture} · {Samples.Count} examples passed.");
+}
+if (args is ["--check", var path])
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+    using var output = File.Create(path);
+    JsonSerializer.Serialize(output, results);
 }
 return 0;
 
@@ -68,6 +88,9 @@ static void CheckResult(int id, int input, string result)
         43 => result == $"{input}, 100, 101 → 101, 100, {input}   Reordered (Visible)\n" +
                         $"{input}, 101 → 101, {input}   Reordered (PartiallyVisible)\n" +
                         $"{input} → {input}   Reordered (Hidden)",
+        45 when CultureInfo.CurrentUICulture.Name == "ja-JP" =>
+            result.Contains($"*未投影* → {input} (変更)") && result.Contains("*非表示*") &&
+            result.Contains("*欠損*") && result.Contains("*null*") && result.Contains("*空文字列*"),
         45 when CultureInfo.CurrentUICulture.Name == "en-US" =>
             result.Contains($"*Not projected* → {input} (Modified)") && result.Contains("*Hidden*") &&
             result.Contains("*Missing*") && result.Contains("*Null*") && result.Contains("*Empty string*"),

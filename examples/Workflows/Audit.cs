@@ -109,7 +109,8 @@ internal static class Audit
         var byCode = source with
         {
             SchemaId = bins.SchemaId, FieldId = bins.Id, Repetition = bins.Repetition!.Value,
-            KeyPolicyId = target.After.KeyPolicyId, Key = new("string", 1, code)
+            KeyPolicyId = target.After.KeyPolicyId,
+            Key = source.Key with { CodecId = "string", Version = 1, Payload = code }
         };
         return current.RestoreSelectionParts(new(saved.Version, saved.SchemaId,
             [new(field.SchemaId, field.FieldId, [byCode])]));
@@ -168,6 +169,11 @@ internal static class Audit
         var bins = inventory.Root.EnumerateNodes().First(n => n.GroupKind == StructureGroupKind.KeyedSequence);
         var key = start.Path.LeafFirst().First(s => s.Kind == StructurePathSegmentKind.Key);
         var bin = bins.Path.Append(key);
+        // An object-keyed cache must find the same bin even when the key spelling differs.
+        // 大文字・小文字が異なっても、object をキーにするキャッシュで同じ棚を見つけられることを確認する。
+        object? cached = end.Path.Parent;
+        if (!bin.Equals(cached) || bin.GetHashCode() != cached!.GetHashCode())
+            throw new InvalidOperationException("Equivalent paths must work as cache keys.");
         var changed = log.Boxes.Single(edit => edit.Path.StartsWith(bin));
         var box = StructurePath.Root.AppendMember(nameof(Bin.Boxes)).AppendIndex(changed.Path[^1].Index!.Value);
         if (bins.KeyType != key.KeyType || !bin.Equals(end.Path.Parent) || !bin.Concat(box).Equals(changed.Path) ||

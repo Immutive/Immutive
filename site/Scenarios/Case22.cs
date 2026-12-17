@@ -14,8 +14,11 @@ public static class Example
     public static string Run(int input)
     {
         const string label = "Import failed";
-        var before = new Catalog([new(7, new Price.Error("IMPORT")), new(8, new Price.Text(label))]);
-        var after = new Catalog([new(7, new Price.Value(input)), new(8, new Price.Value(100))]);
+        // A pending price uses the default text and must stay outside the import failure list.
+        // 入荷待ちの 9 番は既定の表示を使い、取込失敗の一覧に含めない。
+        var pending = new Product(9, new Price.Unavailable("PENDING"));
+        var before = new Catalog([new(7, new Price.Error("IMPORT")), new(8, new Price.Text(label)), pending]);
+        var after = new Catalog([new(7, new Price.Value(input)), new(8, new Price.Value(100)), pending]);
         var style = new StructureStyle().WithTypeFormat<Price>((value, culture) => value switch
         {
             Price.Error { Code: "IMPORT" } => label,

@@ -50,6 +50,11 @@ internal static class Catalog
             throw new InvalidOperationException("Expected the retired drill code.");
         var missing = new StructureSelectionError(column, field.SchemaId, field.FieldId,
             $"Missing code {key.Payload}");
+        // Send the supplier only the retired SKU. Keep the internal location for the settings editor.
+        // 仕入先には廃番のコードだけを伝え、設定画面用の位置と内部 ID は渡さない。
+        var notice = missing with { SelectionIndex = null, SchemaId = null, FieldId = null };
+        if (notice is not { SelectionIndex: null, SchemaId: null, FieldId: null } || missing.SelectionIndex != column)
+            throw new InvalidOperationException("Keep the two audiences separate.");
         steps[^1] = steps[^1] with { Key = key with { Payload = "DR-10" } };
 
         // Check the replacement in the revised catalog before saving the corrected setting.
@@ -65,7 +70,7 @@ internal static class Catalog
             Value: int amount }] || amount != input)
             throw new InvalidOperationException("Expected the selected price after both lists were reordered.");
 
-        return $"#{missing.SelectionIndex + 1} {problem.Message}\n{missing.Message} → DR-10\n" +
+        return $"#{missing.SelectionIndex + 1} {problem.Message}\n{notice.Message} → DR-10\n" +
             $"{restored[column].Path} = {price.Value} → {amount}";
     }
 

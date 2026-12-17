@@ -4,6 +4,8 @@
 
 まずブラウザーで[明細の選択](https://immutive.github.io/StructuralView/ja/playground/?case=17)や[レポートの出力](https://immutive.github.io/StructuralView/ja/playground/?case=35)を試せます。[利用場面別の実行例](use-cases.ja.md)では一つの判断に絞っています。複数の操作を組み合わせるときや、リソースの読み込み、Reflection による既存型の検査、ストリームへの書き出しを試すときは、以下のコンソールアプリを使ってください。
 
+[契約料金の計算](https://immutive.github.io/StructuralView/ja/playground/?workflow=pricing)を開くか、サイトの表で「試す」を選びます。Playground では C# の全文と、サイトのビルド時に入力 1〜99 で記録した結果を確認できます。SDK を入れる前に Reflection、リソース、ZIP 出力の例を試せます。自分で実行・変更する場合は次のコマンドを使います。画面からコピーすると言語指定（`en-US` または `ja-JP`）も付きます。
+
 ## 実行する
 
 [global.json](../global.json) で指定した SDK と .NET 10 を用意し、開発版のリポジトリのルートで実行します。`-f net11.0` でも試せます。チェックアウトしたソースを使うので、v0.3.0 の配布後に追加した機能も含みます。
@@ -35,6 +37,8 @@ subscriptions · 40.00 EUR + 7 × 5 EUR = 75 EUR + 8 / 7 EUR tax
 | [preview](../examples/Workflows/Preview.cs) | 空席数を 7 にする | 画面と印刷用の表で見出しや区画がどう表示されるかを調べます。 |
 | [localization](../examples/Workflows/Localization.cs) | 北の棚の在庫を数え直す | 現場用の日本語の表と監査用の英語の表を比べます。仕入単価とエラーの詳細は監査用だけに表示します。 |
 | [translation](../examples/Workflows/Translation.cs) | 送料を 7 にする | 既定の訳で補われる前に[フランス語のリソース](../tests/DisplayContracts/EstimateLabels.fr.resx)の不足を調べ、修正案をプレビューします。 |
+| [restock](../examples/Workflows/Restock.cs) | お茶の入庫数を 5 個から 6 個に変える | 1 箱分がそろって出荷できるかを判定し、コーヒー 6 個を含む当日の合計を求めます。 |
+| [changes](../examples/Workflows/Changes.cs) | 西ゲートの配送箱数を変更する | 運転手向けの変更表と事務所用のメモを見比べます。東ゲートは 4 箱で固定です。 |
 | [export](../examples/Workflows/Export.cs) | お茶を 7 個梱包する | 取り込み時の位置と梱包画面の位置を追います。メモリ上の ZIP を開き直して 4 形式の内容を確認します。 |
 
 ## 結果を左右する指定

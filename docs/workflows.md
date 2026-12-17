@@ -4,6 +4,8 @@
 
 Start in the browser with [line selection](https://immutive.github.io/StructuralView/playground/?case=17) or [report formats](https://immutive.github.io/StructuralView/playground/?case=35). The [interactive examples](use-cases.md) each isolate one decision. Use the console examples below to combine operations, load resources, inspect existing types with reflection and write to streams.
 
+Open [subscription pricing](https://immutive.github.io/StructuralView/playground/?workflow=pricing) or choose **Try** in the table on the site. The Playground shows the C# source and the result recorded for each input from 1 to 99 during the site build. This lets you explore reflection, resources and ZIP output without installing the SDK. To run or modify the program, use the command below. A copied command includes the page culture (`en-US` or `ja-JP`).
+
 ## Run the example
 
 From the repository root on the development branch, run the following command with the SDK in [global.json](../global.json) and .NET 10 installed. You can also use `-f net11.0`. The examples use the checked-out code, including features added after v0.3.0.
@@ -35,6 +37,8 @@ Replace `pricing` with a name in the table. Each [program](../examples/Workflows
 | [preview](../examples/Workflows/Preview.cs) | Set the available seats to 7. | Check which headings and sections are visible on screen and in print. |
 | [localization](../examples/Workflows/Localization.cs) | Recount stock for the north bin. | Compare the Japanese floor report and the English audit report. Only the audit shows cost and error details. |
 | [translation](../examples/Workflows/Translation.cs) | Set shipping to 7. | Check the [French resources](../tests/DisplayContracts/EstimateLabels.fr.resx) for missing labels before fallback. Preview the corrections. |
+| [restock](../examples/Workflows/Restock.cs) | Try 5 then 6 units of tea. | Check when a full case can ship and include the six coffees in the daily total. |
+| [changes](../examples/Workflows/Changes.cs) | Change the number of cases at West. | Compare the driver’s change list with the office notes. East always receives four cases. |
 | [export](../examples/Workflows/Export.cs) | Pack seven units of tea. | Follow the import position and visible packing position. Reopen an in-memory ZIP to check all four formats. |
 
 ## Decisions that affect the result

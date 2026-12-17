@@ -19,7 +19,11 @@ public static class Example
         {
             var values = new Log(limit);
             var changes = new Log(limit);
-            schema.VisitValues(after, values);
+            // A stopped walk leaves open groups. Only commit totals for a completed traversal.
+            // 途中で停止すると未完了のグループが残る。全件の処理を終えた場合だけ合計を確定する。
+            bool completed = schema.VisitValues(after, values);
+            if (values.Opened == 0 || completed != (values.Opened == values.Closed))
+                throw new InvalidOperationException("Check unfinished groups before committing totals.");
             schema.VisitChanges(before, after, changes);
             return $"Values   {string.Join(", ", values.Rows)}\nChanges  {string.Join(", ", changes.Rows)}";
         }
@@ -29,6 +33,11 @@ public static class Example
     private sealed class Log(int limit) : IStructureValueVisitor, IStructureChangeVisitor
     {
         public List<string> Rows { get; } = [];
+
+        public int Opened { get; private set; }
+        public int Closed { get; private set; }
+        public bool Enter(in StructureVisitPath path, StructureGroupKind kind) { Opened++; return true; }
+        public bool Leave(in StructureVisitPath path, StructureGroupKind kind) { Closed++; return true; }
 
         private bool Add(string row)
         {
