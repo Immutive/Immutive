@@ -95,7 +95,7 @@ jobs:
               "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipAllocationProbe.cs",
           }
           if requested == "publication":
-              profiles = [*families, "ordered", "equality-paths", "ownership"]
+              profiles = [*families, "ordered", "equality-paths", "ownership", "analysis"]
           elif requested:
               profiles = [requested]
           else:

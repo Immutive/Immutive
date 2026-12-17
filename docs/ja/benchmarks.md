@@ -314,9 +314,9 @@ ErrorはBenchmarkDotNetの報告する区間の半幅であり、標準偏差で
 
 [Set](https://github.com/Immutive/ValueCollections/actions/runs/50014248800/job/154171358204) · [Dictionary](https://github.com/Immutive/ValueCollections/actions/runs/50014248800/job/154171358228)
 
-## 分析計測のスナップショット
+## レコードのスナップショット
 
-大文字・小文字を区別しない文字列キーとピークレコードを用い、サイズと編集件数を変える。文字列ハッシュのランダム化によってプロセス間で永続ツリーの形状や割当数が変化し得る。操作ごとに最終スナップショットを構築する。同一サイズ・編集件数内で比較する。保持メモリは事前生成したキー、ピークレコードを除く。
+大文字・小文字を区別しない文字列キーとレコードを用い、サイズと編集件数を変える。文字列ハッシュのランダム化によってプロセス間で永続ツリーの形状や割当数が変化し得る。操作ごとに最終スナップショットを構築する。同一サイズ・編集件数内で比較する。保持メモリは事前生成したキー、レコードを除く。
 
 | Size | Updates | Method | Mean (µs) | Error (µs) | B/op |
 | ---: | ---: | --- | ---: | ---: | ---: |
@@ -346,7 +346,7 @@ ErrorはBenchmarkDotNetの報告する区間の半幅であり、標準偏差で
 | persistent | 262280 | 295760 |
 | hash | 136320 | 8858352 |
 
-[分析プロファイル](https://github.com/Immutive/ValueCollections/actions/runs/50014248800/job/154171358261)
+[レコード更新プロファイル](https://github.com/Immutive/ValueCollections/actions/runs/50014248800/job/154171358261)
 
 ## 再現と出典
 

@@ -24,13 +24,13 @@ if (!a.Equals(b) || a.GetHashCode() != b.GetHashCode())
 // スナップショット間でキーの比較規則を維持する。
 var builder = new ValueDictionaryBuilder<string, int>(
     keyComparer: StringComparer.OrdinalIgnoreCase);
-builder.Add("Peak", 120);
+builder.Add("Item", 120);
 // Build preserves the builder for subsequent edits.
 // Build後もBuilderを再編集できる。
 var before = builder.Build();
-builder["peak"] = 135;
+builder["item"] = 135;
 var after = builder.Build();
-if (before["peak"] != 120 || after["Peak"] != 135)
+if (before["item"] != 120 || after["Item"] != 135)
     throw new InvalidOperationException("Snapshot or comparer failed.");
 
 Console.WriteLine("Immutive.ValueCollections quick start passed.");
@@ -38,7 +38,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 
 実行できるサンプルは [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs) にあります。
 
-追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点、架空のクロマトグラフィー処理](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
+追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点、レコードのスナップショットとキャッシュ](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
 
 ## コレクションの選択
 
@@ -63,7 +63,7 @@ List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェ
 
 ### 利用パターンに応じた実装の選択
 
-- 主に参照する信号配列やピーク一覧には、インデックス参照が定数時間の `ValueArray<T>` を第一候補とします。頻繁な編集や履歴の保持で配列全体のコピーが高コストになる場合は `ValueList<T>` を選びます。
+- 主に参照する配列やリストには、インデックス参照が定数時間の `ValueArray<T>` を第一候補とします。頻繁な編集や履歴の保持で配列全体のコピーが高コストになる場合は `ValueList<T>` を選びます。
 - 履歴を保持するキー・値の編集には、変更していない木を共有する永続型 `ValueDictionary`／`ValueSet` が第一候補です。主に参照する単一のスナップショットでは、HashとFrozenも構築コストを含めて比較します。
 - ソート順での列挙が必要な場合は、頻繁な編集にはSortedの木、位置参照が中心ならSortedArrayの辞書を検討します。挿入順そのものが値の一部になる場合はOrderedDictionaryを選びます。
 - 複数の編集から1つのスナップショットを作る場合は、Builderと単一更新の繰り返しを比較します。キャッシュキーには安定した要素・Comparerの等価性が必要で、初回ハッシュは一般に全件を走査します。

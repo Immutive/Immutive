@@ -312,9 +312,9 @@ Error is BenchmarkDotNet's reported interval half-width, not standard deviation.
 
 [Set](https://github.com/Immutive/ValueCollections/actions/runs/50014248800/job/154171358204) · [Dictionary](https://github.com/Immutive/ValueCollections/actions/runs/50014248800/job/154171358228)
 
-## Analysis snapshot workload
+## Record snapshot workload
 
-Case-insensitive string keys and peak records; size and edit count are varied. String hash randomization can change persistent-tree shapes and allocation counts between processes. Each operation produces the resulting snapshot. Compare only within the same size/edit count. Retained samples exclude prebuilt keys and peak records.
+Case-insensitive string keys and records; size and edit count are varied. String hash randomization can change persistent-tree shapes and allocation counts between processes. Each operation produces the resulting snapshot. Compare only within the same size/edit count. Retained samples exclude prebuilt keys and records.
 
 | Size | Updates | Method | Mean (µs) | Error (µs) | B/op |
 | ---: | ---: | --- | ---: | ---: | ---: |

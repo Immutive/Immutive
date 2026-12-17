@@ -11,13 +11,13 @@ if (!a.Equals(b) || a.GetHashCode() != b.GetHashCode())
 // スナップショット間でキーの比較規則を維持する。
 var builder = new ValueDictionaryBuilder<string, int>(
     keyComparer: StringComparer.OrdinalIgnoreCase);
-builder.Add("Peak", 120);
+builder.Add("Item", 120);
 // Build preserves the builder for subsequent edits.
 // Build後もBuilderを再編集できる。
 var before = builder.Build();
-builder["peak"] = 135;
+builder["item"] = 135;
 var after = builder.Build();
-if (before["peak"] != 120 || after["Peak"] != 135)
+if (before["item"] != 120 || after["Item"] != 135)
     throw new InvalidOperationException("Snapshot or comparer failed.");
 
 Console.WriteLine("Immutive.ValueCollections quick start passed.");

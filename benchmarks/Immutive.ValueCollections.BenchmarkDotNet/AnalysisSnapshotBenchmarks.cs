@@ -7,40 +7,40 @@ using System.Text.Json;
 
 namespace Immutive.ValueCollections.Benchmarks;
 
-internal sealed record AnalysisPeak(decimal RetentionTime, decimal Area);
+internal sealed record SnapshotItem(decimal UnitPrice, decimal Amount);
 
 // Payloads and keys are prebuilt, so measurements primarily describe storage
-// and snapshot costs, not generation of chromatography data.
+// and snapshot costs, not payload generation.
 internal sealed class AnalysisWorkload
 {
-    private readonly KeyValuePair<string, AnalysisPeak>[] input;
-    private readonly KeyValuePair<string, AnalysisPeak>[] edits;
+    private readonly KeyValuePair<string, SnapshotItem>[] input;
+    private readonly KeyValuePair<string, SnapshotItem>[] edits;
     internal static readonly StringComparer Policy = StringComparer.OrdinalIgnoreCase;
 
     internal AnalysisWorkload(int size, int updates)
     {
         input = Enumerable.Range(0, size).Select(i =>
-            new KeyValuePair<string, AnalysisPeak>("Peak-" + i.ToString("D6", CultureInfo.InvariantCulture),
-                new AnalysisPeak(i / 100m, i + 100m))).ToArray();
+            new KeyValuePair<string, SnapshotItem>("Item-" + i.ToString("D6", CultureInfo.InvariantCulture),
+                new SnapshotItem(i / 100m, i + 100m))).ToArray();
         edits = Enumerable.Range(0, updates).Select(i =>
         {
             var pair = input[i % size];
-            return new KeyValuePair<string, AnalysisPeak>(pair.Key.ToLowerInvariant(),
-                pair.Value with { Area = -i - 1 });
+            return new KeyValuePair<string, SnapshotItem>(pair.Key.ToLowerInvariant(),
+                pair.Value with { Amount = -i - 1 });
         }).ToArray();
     }
 
-    internal IValueDictionary<string, AnalysisPeak> Start(bool persistent) => persistent
-        ? new ValueDictionary<string, AnalysisPeak>(input, Policy)
-        : new ValueHashDictionary<string, AnalysisPeak>(input, Policy);
+    internal IValueDictionary<string, SnapshotItem> Start(bool persistent) => persistent
+        ? new ValueDictionary<string, SnapshotItem>(input, Policy)
+        : new ValueHashDictionary<string, SnapshotItem>(input, Policy);
 
-    internal ImmutableDictionary<string, AnalysisPeak> StandardStart() => input.ToImmutableDictionary(Policy);
+    internal ImmutableDictionary<string, SnapshotItem> StandardStart() => input.ToImmutableDictionary(Policy);
 
-    internal IValueDictionary<string, AnalysisPeak> Update(IValueDictionary<string, AnalysisPeak> value, bool builder, bool persistent)
+    internal IValueDictionary<string, SnapshotItem> Update(IValueDictionary<string, SnapshotItem> value, bool builder, bool persistent)
     {
         if (builder)
         {
-            var edit = new ValueDictionaryBuilder<string, AnalysisPeak>(value,
+            var edit = new ValueDictionaryBuilder<string, SnapshotItem>(value,
                 persistent ? ValueDictionaryStorage.PersistentHash : ValueDictionaryStorage.Hash);
             foreach (var pair in edits) edit[pair.Key] = pair.Value;
             return edit.Build();
@@ -49,7 +49,7 @@ internal sealed class AnalysisWorkload
         return value;
     }
 
-    internal ImmutableDictionary<string, AnalysisPeak> StandardUpdate(ImmutableDictionary<string, AnalysisPeak> value)
+    internal ImmutableDictionary<string, SnapshotItem> StandardUpdate(ImmutableDictionary<string, SnapshotItem> value)
     {
         foreach (var pair in edits) value = value.SetItem(pair.Key, pair.Value);
         return value;
@@ -94,8 +94,8 @@ public class AnalysisSnapshotBenchmarks
     [Params(128, 4096)] public int Size { get; set; }
     [Params(1, 16)] public int Updates { get; set; }
     private AnalysisWorkload workload = null!;
-    private IValueDictionary<string, AnalysisPeak> persistent = null!, hash = null!;
-    private ImmutableDictionary<string, AnalysisPeak> standard = null!;
+    private IValueDictionary<string, SnapshotItem> persistent = null!, hash = null!;
+    private ImmutableDictionary<string, SnapshotItem> standard = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -148,7 +148,7 @@ internal static class AnalysisRetention
             snapshotsRetained = all ? updates + 1 : 1,
             medianLiveManagedBytesDelta = samples.Order().ElementAt(rounds / 2),
             samples, allocated,
-            limits = "Prebuilt keys and peak records excluded. Live managed heap delta after forced GC is not peak memory."
+            limits = "Prebuilt keys and records excluded. Live managed heap delta after forced GC is not peak memory."
         }));
     }
 

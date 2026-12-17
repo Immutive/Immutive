@@ -15,11 +15,11 @@ using System.Collections.Immutable;
 ```csharp
 var builder = new ValueDictionaryBuilder<string, int>(
     keyComparer: StringComparer.OrdinalIgnoreCase);
-builder.Add("Peak", 120);
+builder.Add("Item", 120);
 var before = builder.Build();
-builder["peak"] = 135;
+builder["item"] = 135;
 var after = builder.Build();
-// before["PEAK"] == 120; after["PEAK"] == 135.
+// before["ITEM"] == 120; after["ITEM"] == 135.
 IImmutableDictionary<string, int> standard = after;
 standard = standard.SetItem("next", 140);
 ```

@@ -24,13 +24,13 @@ if (!a.Equals(b) || a.GetHashCode() != b.GetHashCode())
 // スナップショット間でキーの比較規則を維持する。
 var builder = new ValueDictionaryBuilder<string, int>(
     keyComparer: StringComparer.OrdinalIgnoreCase);
-builder.Add("Peak", 120);
+builder.Add("Item", 120);
 // Build preserves the builder for subsequent edits.
 // Build後もBuilderを再編集できる。
 var before = builder.Build();
-builder["peak"] = 135;
+builder["item"] = 135;
 var after = builder.Build();
-if (before["peak"] != 120 || after["Peak"] != 135)
+if (before["item"] != 120 || after["Item"] != 135)
     throw new InvalidOperationException("Snapshot or comparer failed.");
 
 Console.WriteLine("Immutive.ValueCollections quick start passed.");
@@ -38,7 +38,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 
 The executable example is [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs).
 
-Additional executable examples: [sorted traversal, builder transfer, external ownership, floating point, and a fictional chromatography workflow](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
+Additional executable examples: [sorted traversal, builder transfer, external ownership, floating point, and record-based snapshots and caching](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
 
 ## Choose a collection
 
@@ -63,7 +63,7 @@ Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer
 
 ### Choose storage for the workload
 
-- Read-mostly signal arrays and peak lists: start with `ValueArray<T>` for indexed reads; use `ValueList<T>` when frequent edits or retained versions make whole-array copies expensive.
+- Read-mostly arrays and lists: start with `ValueArray<T>` for indexed reads; use `ValueList<T>` when frequent edits or retained versions make whole-array copies expensive.
 - Editable key/value records with history: start with persistent `ValueDictionary` or `ValueSet`. Their updates share unchanged tree storage. For a single read-mostly snapshot, compare Hash and Frozen variants, including construction cost.
 - If sorted traversal is necessary, choose the sorted tree for frequent edits or a sorted array dictionary when positional reads dominate. Use an ordered dictionary only when insertion order is part of the value.
 - For multiple edits before a snapshot, compare a builder with repeated immutable updates. A collection used as a cache key also needs stable element equality and a stable comparer; the first hash calculation generally scans its contents.

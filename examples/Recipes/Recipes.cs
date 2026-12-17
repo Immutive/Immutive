@@ -8,7 +8,7 @@ internal static class Recipes
         BuilderTransfer();
         ExternalTransfer();
         FloatingPointTransfer();
-        AnalysisWorkflow();
+        SnapshotWorkflow();
         Console.WriteLine("Immutive.ValueCollections recipes passed.");
     }
 
@@ -32,12 +32,12 @@ internal static class Recipes
         // Build後も編集できる。MoveToImmutableはBuilderを空にする。
         var builder = new ValueDictionaryBuilder<string, int>(
             ValueDictionaryStorage.Hash, StringComparer.OrdinalIgnoreCase);
-        builder.Add("Peak", 1);
+        builder.Add("Item", 1);
         var old = builder.Build();
-        builder["peak"] = 2;
+        builder["item"] = 2;
         var moved = builder.MoveToImmutable();
         builder.Add("new", 3);
-        Check(old["peak"] == 1 && moved["PEAK"] == 2 &&
+        Check(old["item"] == 1 && moved["ITEM"] == 2 &&
             moved.Count == 1 && builder.Count == 1 && !moved.ContainsKey("new"));
     }
 
@@ -67,45 +67,45 @@ internal static class Recipes
             ReferenceEquals(policy, values.ElementComparer));
     }
 
-    // Fictional chromatography data, not actual laboratory measurements.
-    // 実測値ではなく、架空のクロマトグラフィーデータを使用する。
-    private sealed record Peak(string Id, decimal RetentionTime, decimal Area);
-    private sealed record AnalysisMethod(string Name, IValueList<Peak> Peaks);
+    // Synthetic records for snapshot equality, caching and revisions.
+    // スナップショットの等価性、キャッシュ、編集履歴を確認する架空レコード。
+    private sealed record Item(string Id, decimal UnitPrice, decimal Amount);
+    private sealed record Catalog(string Name, IValueList<Item> Items);
 
-    private static void AnalysisWorkflow()
+    private static void SnapshotWorkflow()
     {
-        Peak[] initial = [new("A", 1.25m, 120m), new("B", 2.5m, 250m)];
-        var before = new AnalysisMethod("Method 1", new ValueArray<Peak>(initial));
-        var equivalent = new AnalysisMethod("Method 1", new ValueList<Peak>(initial));
-        var cache = new Dictionary<AnalysisMethod, decimal> { [before] = 370m };
+        Item[] initial = [new("A", 1.25m, 120m), new("B", 2.5m, 250m)];
+        var before = new Catalog("Catalog 1", new ValueArray<Item>(initial));
+        var equivalent = new Catalog("Catalog 1", new ValueList<Item>(initial));
+        var cache = new Dictionary<Catalog, decimal> { [before] = 370m };
         Check(before.Equals(equivalent) && before.GetHashCode() == equivalent.GetHashCode()
             && cache.TryGetValue(equivalent, out var total) && total == 370m);
 
-        var revisions = new ValueDictionaryBuilder<string, Peak>(
+        var revisions = new ValueDictionaryBuilder<string, Item>(
             ValueDictionaryStorage.Hash, StringComparer.OrdinalIgnoreCase);
-        foreach (var peak in initial)
-            revisions.Add(peak.Id, peak);
+        foreach (var item in initial)
+            revisions.Add(item.Id, item);
         var undo = revisions.Build();
-        revisions["a"] = initial[0] with { Area = 135m };
+        revisions["a"] = initial[0] with { Amount = 135m };
         var edited = revisions.Build();
-        revisions["B"] = initial[1] with { Area = 270m };
+        revisions["B"] = initial[1] with { Amount = 270m };
         var redo = revisions.MoveToImmutable();
-        Check(undo["a"].Area == 120m && undo["b"].Area == 250m
-            && edited["A"].Area == 135m && edited["B"].Area == 250m
-            && redo["a"].Area == 135m && redo["b"].Area == 270m
+        Check(undo["a"].Amount == 120m && undo["b"].Amount == 250m
+            && edited["A"].Amount == 135m && edited["B"].Amount == 250m
+            && redo["a"].Amount == 135m && redo["b"].Amount == 270m
             && revisions.Count == 0);
         Check(ReferenceEquals(undo.KeyComparer, redo.KeyComparer));
 
-        // Transfer a newly allocated signal buffer; no writable alias survives.
-        // 新規確保した信号バッファを移管し、書き込み可能な別参照を残さない。
-        var signal = new double[4096];
-        signal[0] = 1.5;
-        signal[^1] = 2.5;
-        var trace = ValueArray<double>.UnsafeMoveFrom(ref signal);
-        Check(signal.Length == 0 && trace.Count == 4096
-            && trace[0] == 1.5 && trace[4095] == 2.5);
-        signal = [9.0];
-        Check(trace[0] == 1.5 && cache[before] == 370m);
+        // Transfer a newly allocated array buffer; no writable alias survives.
+        // 新規確保した配列バッファを移管し、書き込み可能な別参照を残さない。
+        var buffer = new double[4096];
+        buffer[0] = 1.5;
+        buffer[^1] = 2.5;
+        var snapshot = ValueArray<double>.UnsafeMoveFrom(ref buffer);
+        Check(buffer.Length == 0 && snapshot.Count == 4096
+            && snapshot[0] == 1.5 && snapshot[4095] == 2.5);
+        buffer = [9.0];
+        Check(snapshot[0] == 1.5 && cache[before] == 370m);
     }
 
     private static void Check(bool condition)
