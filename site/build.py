@@ -6,8 +6,9 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
-from api_index import member_index
-from catalog import entries, link_examples
+import verify_examples as verify
+from api_index import member_index, playground_index
+from catalog import entries, link_examples, link_workflows, workflows
 from check_links import check
 from content import render, sources
 from layout import Page
@@ -33,8 +34,7 @@ def clean(path):
 def compile_examples():
     for framework in ("net10.0", "net11.0"):
         run("dotnet", "run", "--project", "site/Playground.Tests", "-c", "Release", "-f", framework)
-        run("dotnet", "run", "--project", "site/RunExamples", "-c", "Release", "-f", framework, "--", "--check")
-        run("dotnet", "run", "--project", "examples/Workflows", "-c", "Release", "-f", framework, "--", "--check")
+    verify.build()
     run("dotnet", "run", "--project", "site/OrderSample", "-c", "Release", "--", str(SAMPLE))
     run(sys.executable, "eng/ApiUsage/check.py")
     run("dotnet", "run", "--project", "eng/ApiUsage", "-c", "Release")
@@ -62,6 +62,9 @@ def generate():
         shutil.copy2(image, media)
     (PUBLIC / ".nojekyll").touch()
 
+    matrix = verify.results()
+    verify.verify_results(matrix, verify.read(SITE / "expected.json"))
+    members, hits = verify.read(verify.REPORT / "members.json"), verify.coverage()
     routes = sources(ROOT)
     source_of = {route: source for source, route in routes.items()}
     built = set()
@@ -72,14 +75,23 @@ def generate():
         write(PUBLIC / playground.path / "index.html", playground.app(shell))
         examples = entries(ROOT, revision, ja)
         write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))
+        outputs = matrix["ja-JP" if ja else "en-US"]
+        tasks = workflows(ROOT, revision, ja, {k: v for k, v in outputs.items() if not k.isdigit()})
+        pages = verify.published(examples, tasks, revision, outputs)
+        signatures = verify.verify_api(members, hits, pages)
+        print(f"Verified {home.lang}: {len(signatures)} public declarations in {len(pages)} Playground examples.")
+        write(PUBLIC / home.path / "workflows.json", json.dumps(tasks, ensure_ascii=False))
         index = []
         for route, label, category in guides(ja):
             page = Page(ja, route, revision, version)
             source = source_of[page.path]
             article = render(ROOT, source, routes, revision)
             link_examples(article, route, page.local, ja, len(examples))
+            if route == "docs/workflows/":
+                link_workflows(article, page.local, ja, tasks)
             if route == "docs/public-types/":
-                article["html"] = member_index(ROOT, revision, page.local, ja, len(examples)) + article["html"]
+                article["html"] = (playground_index(ROOT, revision, page.local, ja, signatures)
+                                   + member_index(ROOT, revision, page.local, ja, len(examples)) + article["html"])
             write(PUBLIC / page.path / "index.html", page.guide(source, article))
             index.append([route, label, category, article["title"], article["text"]])
             built.add(page.path)

@@ -9,15 +9,16 @@ namespace DemoSite;
 
 public partial class CaseBrowser
 {
-    [Parameter] public int Number { get; set; }
-    [Parameter] public EventCallback<int> Changed { get; set; }
+    [Parameter] public bool Workflows { get; set; }
+    [Parameter] public string Selection { get; set; } = "";
+    [Parameter] public EventCallback<string> Changed { get; set; }
     [Parameter] public bool Japanese { get; set; }
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     [Inject] private IJSRuntime Js { get; set; } = default!;
     private SampleInfo[]? catalog;
     private (int Number, string Filter)? visible;
-    private int active, value, revision;
+    private int number, value, revision;
     private bool failed, invalid;
     private string result = "", filter = "";
     private string T(string en, string ja) => Japanese ? ja : en;
@@ -27,9 +28,11 @@ public partial class CaseBrowser
         try
         {
             using var client = new HttpClient { BaseAddress = new Uri(Navigation.BaseUri) };
-            var data = await client.GetFromJsonAsync(T("examples.json", "ja/examples.json"),
-                SampleJson.Default.SampleInfoArray);
-            if (data?.Length != Samples.Count) failed = true;
+            var file = Workflows ? "workflows.json" : "examples.json";
+            var data = await client.GetFromJsonAsync(T(file, "ja/" + file), SampleJson.Default.SampleInfoArray);
+            if (data is not { Length: > 0 } || (Workflows
+                ? data.Any(item => string.IsNullOrEmpty(item.Key) || item.Results?.Length != 99)
+                : data.Length != Samples.Count)) failed = true;
             else catalog = data;
         }
         catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
@@ -40,22 +43,30 @@ public partial class CaseBrowser
 
     protected override void OnParametersSet()
     {
-        if (active == Number) return;
-        active = Number;
+        if (catalog is null) return;
+        int selected = Workflows ? Array.FindIndex(catalog, item => item.Key == Selection) + 1 : int.Parse(Selection);
+        if (selected == 0) selected = 1;
+        if (number == selected) return;
+        number = selected;
         SetValue(7);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (catalog is null || visible == (Number, filter)) return;
-        visible = (Number, filter);
+        if (catalog is null || visible == (number, filter)) return;
+        visible = (number, filter);
+        // Resolve the first workflow from the published list, even when its order changes.
+        // 実務例を初めて開いたときは、公開した一覧の先頭のキーを URL に反映する。
+        if (Selection != Key(number)) await Changed.InvokeAsync(Key(number));
         await Js.InvokeVoidAsync("showActiveExample");
     }
 
-    private Task Choose(int number)
+    private string Key(int id) => Workflows ? catalog![id - 1].Key! : id.ToString("D2");
+
+    private Task Choose(int id)
     {
-        if (!Matches(number)) filter = "";
-        return Changed.InvokeAsync(number);
+        if (!Matches(id)) filter = "";
+        return Changed.InvokeAsync(Key(id));
     }
 
     private bool Matches(int id)
@@ -63,6 +74,7 @@ public partial class CaseBrowser
         if (filter.Length == 0) return true;
         var item = catalog![id - 1];
         return id.ToString("D2").Contains(filter, StringComparison.Ordinal)
+            || Key(id).Contains(filter, StringComparison.OrdinalIgnoreCase)
             || item.Title.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || item.Search.Contains(filter, StringComparison.OrdinalIgnoreCase);
     }
@@ -82,17 +94,28 @@ public partial class CaseBrowser
     {
         invalid = false;
         value = input;
-        var previous = CultureInfo.CurrentUICulture;
+        if (Workflows)
+        {
+            result = catalog![number - 1].Results![input - 1];
+            return;
+        }
+        var culture = CultureInfo.CurrentCulture;
+        var ui = CultureInfo.CurrentUICulture;
         try
         {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(T("en-US", "ja-JP"));
-            result = Samples.Run(Number, input);
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(T("en-US", "ja-JP"));
+            result = Samples.Run(number, input);
         }
-        finally { CultureInfo.CurrentUICulture = previous; }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+            CultureInfo.CurrentUICulture = ui;
+        }
     }
 }
 
-internal sealed record SampleInfo(string Title, string Input, string Hint, string Code, string Search, string Source, string Test);
+internal sealed record SampleInfo(string Title, string Input, string Hint, string Code, string Search, string Source,
+    string? Test, string? Key, string[]? Results);
 
 [JsonSerializable(typeof(SampleInfo[]))]
 internal sealed partial class SampleJson : JsonSerializerContext;

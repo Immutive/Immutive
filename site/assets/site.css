@@ -422,7 +422,7 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
 .modebar .switch button { min-height: 35px; font-size: 14px; color: #465569; padding: 5px 16px }
 .modebar .switch button[aria-pressed=true] { color: var(--link) }
 .modebar .switch span { display: inline-block; padding: 0 6px; font-size: .85em; font-weight: 600; color: var(--link); background: #edf4ff; border-radius: 5px }
-.cases { display: grid; grid-template-columns: minmax(240px, .36fr) minmax(0, 1fr); align-items: start; gap: 24px; margin-bottom: 66px }
+.cases { display: grid; grid-template-columns: minmax(240px, .36fr) minmax(0, 1fr); align-items: start; gap: 24px; margin-bottom: 66px; overflow-wrap: anywhere }
 .case-index { position: sticky; top: calc(var(--bar) + 14px); padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - var(--bar) - 32px) }
 .case-index input { flex-shrink: 0; width: 100%; min-width: 0; font-size: 14px; height: 40px; padding: 0 12px; border-radius: 7px; border: 1px solid #cbd7df }
 .case-list { display: flex; flex-direction: column; overflow: auto; scrollbar-width: thin; gap: 2px; overscroll-behavior: contain }
@@ -444,9 +444,10 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
 .case-detail .controls { font-size: 14px; font-weight: 535 }
 #case-result { color: #1c355b; background: #f0f6ff; border-left: 3px solid var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 26rem; padding: 15px 18px; font-size: 14px }
 .case-detail .code-sample pre { max-height: 600px; font-size: 13.5px }
+.case-detail .code-sample .panel-title { flex-wrap: wrap }
 .case-detail .copy-box pre { padding-right: 24px }
 .case-detail .copy-box .copy { top: 5px; right: 6px; min-width: 44px }
-.local-run .copy-box pre { padding-right: 64px }
+.local-run .copy-box pre { padding-right: 64px; white-space: pre-wrap }
 article .try-it { display: inline-flex; align-items: center; justify-content: center; padding: 5px 9px; border-radius: 6px; text-decoration: none; gap: 5px; white-space: nowrap; font-weight: 570; color: var(--link); background: var(--soft) }
 article .try-it:hover { background: #dceaff }
 @media (max-width: 990px) {
@@ -464,7 +465,8 @@ article .try-it:hover { background: #dceaff }
 @media (max-width: 540px) {
   .modebar { gap: 8px; margin-bottom: 13px }
   .modebar .switch button, .modebar #reset, .modebar a { font-size: 12px; padding-inline: 7px }
-  .modebar .switch { padding: 3px }
+  .modebar .switch { padding: 3px; width: 100% }
+  .modebar .switch button { flex: auto; padding-inline: 4px }
   .case-detail .panel:not(.code-sample) { padding: 15px }
   .case-detail .code-sample pre { padding: 14px; font-size: 12px }
   .case-detail .panel-title { gap: 8px }

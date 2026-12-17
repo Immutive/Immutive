@@ -51,7 +51,7 @@ def member_index(root, revision, local, ja, total):
         raise ValueError("No public usage data. Run eng/ApiUsage to inspect the compiled clients.")
     options = "".join(f'<option value="{key}">{label}</option>' for key, label in kinds.items())
     return f"""<details id="members" class="member-index">
-<summary>{t("Find examples by method or property", "メソッド名・プロパティ名で実行例を探す")}</summary>
+<summary>{t("Inspect compiled references, including tests", "テストを含むビルド済みコードの参照を調べる")}</summary>
 <p>{t("Try ByKey or RenderJson. Open a numbered example or jump to a call in the source.",
       "ByKey や RenderJson で検索し、番号から実行例を開くか、ファイル名から呼び出し箇所を確認できます。")}</p>
 <div class="member-tools"><input type="search" id="member-name" placeholder="RenderJson"
@@ -61,4 +61,28 @@ def member_index(root, revision, local, ja, total):
 <ul tabindex="0" aria-label="{t('Public members', '公開メンバー')}">{"".join(rows)}</ul>
 <p>{t("Static references in the compiled clients. Includes separate accessors and compiler-generated record methods. A reference does not establish runtime coverage. Attributes, visitor callbacks and virtual calls may have no direct call site.",
       "ビルドした利用側コードの静的な参照です。取得と設定を別々に数え、レコードの自動生成メソッドも含めています。実行した回数や分岐は分かりません。属性、ビジターの呼び出し、仮想呼び出しなどは直接の参照が現れない場合があります。")}</p>
+</details>"""
+
+
+def playground_index(root, revision, local, ja, signatures):
+    def t(en, jp):
+        return jp if ja else en
+
+    rows = []
+    for member, (name, uses) in sorted(signatures.items(), key=lambda p: p[1][0]):
+        links = []
+        for key in sorted(uses):
+            query = "case" if key.isdigit() else "workflow"
+            links.append(f'<a class="try-it" href="{local}playground/?{query}={key}">▷ {key}</a>')
+        path, line = uses[sorted(uses)[0]]
+        links.append(_source(root, revision, f"{path}:{line}", t("Source", "ソース")))
+        rows.append(f'<li><code>{escape(name.replace("Immutive.StructuralView.", ""))}</code>'
+                    f'<div>{" ".join(links)}</div></li>')
+    return f"""<details id="playground-api" class="member-index" open>
+<summary>{t("Find a Playground example by API", "API 名から Playground の例を探す")}</summary>
+<p>{t("Search by type, method, property, attribute or enum value. Pick a number to run C# in the browser or a task name to explore results recorded with .NET.",
+      "型、メソッド、プロパティ、属性、列挙値の名前で検索できます。番号を選ぶとブラウザーで C# が動きます。実務例の名前を選ぶと .NET で記録した結果を入力ごとに確認できます。")}</p>
+<div class="member-tools"><input type="search" id="api-name" placeholder="ByKey"
+ aria-label="{t('Search APIs', 'API を検索')}"><output for="api-name">{len(rows)} / {len(rows)}</output></div>
+<ul tabindex="0" aria-label="{t('APIs and examples', 'API と実行例')}">{"".join(rows)}</ul>
 </details>"""

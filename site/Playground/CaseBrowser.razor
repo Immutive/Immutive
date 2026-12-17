@@ -1,5 +1,4 @@
 @using Microsoft.AspNetCore.Components.Web
-@using Scenarios
 
 @if (catalog is null)
 {
@@ -9,8 +8,11 @@
 }
 else
 {
-    var selected = catalog[Number - 1];
-    var label = Number.ToString("D2");
+    var selected = catalog[number - 1];
+    var label = number.ToString("D2");
+    var file = Workflows ? System.IO.Path.GetFileName(selected.Source) : $"Case{label}.cs";
+    var entry = Workflows ? System.IO.Path.GetFileNameWithoutExtension(file) : "Example";
+    var project = Workflows ? "examples/Workflows" : "site/RunExamples";
     var matches = Enumerable.Range(1, catalog.Length).Where(Matches).ToArray();
     <div class="cases">
         <nav class="case-index panel" aria-label="@T("Choose an example", "利用例を選ぶ")">
@@ -26,7 +28,7 @@ else
                 <div class="case-list">
                     @foreach (var id in matches)
                     {
-                        <button id="case-@id" aria-current="@(id == Number ? "true" : null)" @onclick="() => Choose(id)">
+                        <button id="@(Workflows ? $"workflow-{Key(id)}" : $"case-{id}")" aria-current="@(id == number ? "true" : null)" @onclick="() => Choose(id)">
                             <span>@id.ToString("D2")</span>@catalog[id - 1].Title
                         </button>
                     }
@@ -37,12 +39,12 @@ else
             <section class="panel">
                 <div class="panel-title">
                     <div>
-                        <div class="eyebrow">@T("Example", "利用例") @label / @Samples.Count</div>
+                        <div class="eyebrow">@(Workflows ? T("Workflow", "実務例") : T("Example", "利用例")) @label / @catalog.Length</div>
                         <h2 id="example-title">@selected.Title</h2>
                     </div>
                     <div class="pager">
-                        <button id="previous-case" aria-label="@T("Previous example", "前の例")" disabled="@(Number <= 1)" @onclick="() => Choose(Number - 1)">←</button>
-                        <button id="next-case" aria-label="@T("Next example", "次の例")" disabled="@(Number >= Samples.Count)" @onclick="() => Choose(Number + 1)">→</button>
+                        <button id="previous-case" aria-label="@T("Previous example", "前の例")" disabled="@(number <= 1)" @onclick="() => Choose(number - 1)">←</button>
+                        <button id="next-case" aria-label="@T("Next example", "次の例")" disabled="@(number >= catalog.Length)" @onclick="() => Choose(number + 1)">→</button>
                     </div>
                 </div>
                 <p>@selected.Hint</p>
@@ -56,16 +58,19 @@ else
                 {
                     <p role="alert">@T("Use a whole number from 1 to 99.", "1～99 の整数を入力してください。")</p>
                 }
-                <h3>@T("Result", "実行結果")</h3>
+                <h3>@(Workflows ? T("Recorded result", "記録した実行結果") : T("Result", "実行結果"))</h3>
                 <pre id="case-result" role="status">@result</pre>
                 <div class="controls">
-                    <a href="@selected.Test" id="case-test">@T("Full regression test", "詳細な検証コード") ↗</a>
+                    @if (selected.Test is not null)
+                    {
+                        <a href="@selected.Test" id="case-test">@T("Full regression test", "詳細な検証コード") ↗</a>
+                    }
                     <a href="@selected.Source" id="case-source">@T("C# source", "C# のソース") ↗</a>
                 </div>
             </section>
             <section class="code-sample panel">
                 <div class="panel-title">
-                    <h2>Case@(label).cs</h2><code>Example.Run(@value)</code>
+                    <h2>@file</h2><code>@(entry).Run(@value)</code>
                 </div>
                 <div class="copy-box">
                     <pre tabindex="0"><code id="case-code">@((MarkupString)selected.Code)</code></pre>
@@ -75,7 +80,7 @@ else
             <section class="panel local-run">
                 <h3>@T("Run from the repository root", "リポジトリのルートで実行")</h3>
                 <div class="copy-box">
-                    <pre><code>dotnet run --project site/RunExamples -f net10.0 -- @label @value</code></pre>
+                    <pre><code>dotnet run --project @project -c Release -f net10.0 -- @Key(number) @value @T("en-US", "ja-JP")</code></pre>
                     <button class="copy">@T("Copy", "コピー")</button>
                 </div>
             </section>

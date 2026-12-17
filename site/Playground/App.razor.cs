@@ -22,14 +22,17 @@ public partial class App
 
     private enum View { Compare, Render, Markdown, HTML, JSON, XML }
 
-    private int example;
-    private int lastExample = 1;
+    private enum Mode { Order, Examples, Workflows }
+    private Mode mode;
+    private string example = "01", workflow = "";
 
-    private async Task SelectExample(int number)
+    private async Task SelectMode(Mode next, string? key = null)
     {
-        example = number;
-        if (number > 0) lastExample = number;
-        await Js.InvokeVoidAsync("structuralViewExample", number);
+        mode = next;
+        if (mode == Mode.Examples) example = key ?? example;
+        if (mode == Mode.Workflows) workflow = key ?? workflow;
+        await Js.InvokeVoidAsync("structuralViewExample",
+            mode == Mode.Examples ? example : null, mode == Mode.Workflows ? workflow : null);
     }
 
     private View view;
@@ -49,12 +52,11 @@ public partial class App
     protected override async Task OnInitializedAsync()
     {
         Reset();
-        var requested = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)["case"];
-        if (int.TryParse(requested, out int number) && number > 0 && number <= Scenarios.Samples.Count)
-        {
-            example = lastExample = number;
-            await Js.InvokeVoidAsync("structuralViewExample", number);
-        }
+        var requested = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
+        if (int.TryParse(requested["case"], out int number) && number > 0 && number <= Scenarios.Samples.Count)
+            await SelectMode(Mode.Examples, number.ToString("D2"));
+        else if (requested["workflow"] is { } key)
+            await SelectMode(Mode.Workflows, key);
         try
         {
             presets = Presets.Decode(await Js.InvokeAsync<string?>("sessionStorage.getItem", TabKey));

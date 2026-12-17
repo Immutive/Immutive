@@ -164,21 +164,20 @@ document.addEventListener("keydown", event => {
     }
 });
 
-const members = one("#members");
-if (members) {
-    const query = one("#member-name"), scope = one("#member-kind");
+for (const members of all(".member-index")) {
+    const query = one("input", members), scope = one("select", members);
     const entries = all("li", members).map(item => [item, item.firstChild.textContent.toLowerCase()]);
     function updateMembers() {
         const words = query.value.trim().toLowerCase().split(/\s+/);
         let count = 0;
         for (const [row, name] of entries) {
-            row.hidden = (scope.value && row.dataset.use !== scope.value) || !words.every(word => name.includes(word));
+            row.hidden = (scope?.value && row.dataset.use !== scope.value) || !words.every(word => name.includes(word));
             if (!row.hidden) count++;
         }
         one("output", members).textContent = count + " / " + entries.length;
         one("ul", members).scrollTop = 0;
     }
     query.addEventListener("input", updateMembers);
-    scope.addEventListener("change", updateMembers);
+    scope?.addEventListener("change", updateMembers);
     updateMembers();
 }

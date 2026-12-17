@@ -6,28 +6,38 @@
     <div>
         <div class="eyebrow">StructuralView Playground</div>
         <h1>Define once. <span>View anywhere.</span></h1>
-        <p>@(example == 0
-            ? T("Edit an order, then change the view. C# runs entirely in your browser.", "注文を編集し、表示を切り替えてみましょう。C# の実行はブラウザー内で完結します。")
-            : T("Choose an example and change the input to run its C# code in your browser.", "例を選んで入力値を変えると、掲載している C# がブラウザーで動きます。"))</p>
+        <p>@(mode switch
+        {
+            Mode.Order => T("Edit an order, then change the view. C# runs entirely in your browser.", "注文を編集し、表示を切り替えてみましょう。C# の実行はブラウザー内で完結します。"),
+            Mode.Examples => T("Choose an example and change the input to run its C# code in your browser.", "例を選んで入力値を変えると、掲載している C# がブラウザーで動きます。"),
+            _ => T("These workflows include features such as reflection. The site build runs them in .NET for every input from 1 to 99, checks the results and records them for you to explore here.",
+                   "実務例には Reflection を使うものもあります。サイトのビルド時に .NET で 1～99 の全入力を実行し、検証・記録した結果を表示します。")
+        })</p>
     </div>
 </header>
 <div class="modebar">
     <div class="switch">
-        <button id="order-mode" aria-pressed="@Pressed(example == 0)" @onclick="() => SelectExample(0)">@T("Order editor", "注文を編集")</button>
-        <button id="examples-mode" aria-pressed="@Pressed(example != 0)" @onclick="() => SelectExample(lastExample)">@T("Examples", "利用例") <span>@Samples.Count</span></button>
+        <button id="order-mode" aria-pressed="@Pressed(mode == Mode.Order)" @onclick="() => SelectMode(Mode.Order)">@T("Order editor", "注文を編集")</button>
+        <button id="examples-mode" aria-pressed="@Pressed(mode == Mode.Examples)" @onclick="() => SelectMode(Mode.Examples)">@T("Examples", "利用例") <span>@Samples.Count</span></button>
+        <button id="workflows-mode" aria-pressed="@Pressed(mode == Mode.Workflows)" @onclick="() => SelectMode(Mode.Workflows)">@T("Workflows", "実務例") <span>CLI</span></button>
     </div>
-    @if (example == 0)
+    @if (mode == Mode.Order)
     {
         <button class="btn small" id="reset" @onclick="Reset"><span aria-hidden="true">↺</span> @T("Reset example", "初期値に戻す")</button>
+    }
+    else if (mode == Mode.Workflows)
+    {
+        <a href="@T("docs/workflows/", "ja/docs/workflows/")">@T("All workflows", "実務例の一覧") ↗</a>
     }
     else
     {
         <a href="@T("docs/use-cases/", "ja/docs/use-cases/")">@T("All use cases", "利用場面の一覧") ↗</a>
     }
 </div>
-@if (example > 0)
+@if (mode != Mode.Order)
 {
-    <CaseBrowser Number="example" Changed="SelectExample" Japanese="Japanese" />
+    <CaseBrowser @key="mode" Workflows="@(mode == Mode.Workflows)"
+        Selection="@(mode == Mode.Workflows ? workflow : example)" Changed="key => SelectMode(mode, key)" Japanese="Japanese" />
 }
 else
 {
