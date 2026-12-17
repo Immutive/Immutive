@@ -11,7 +11,7 @@ from coverage_summary import summarize
 from check import ARTIFACTS, ROOT
 
 sys.path.insert(0, str(ROOT / "eng"))
-from verify import AOT_PROJECT, PROJECTS, SOLUTION
+from verify import AOT_PROJECT, ORDER_GUIDES, PROJECTS, SOLUTION
 from verify_cases import PACKAGE_CASE, check_report, index
 from verify_matrix import TARGETS, check_targets, check_runtime
 
@@ -44,7 +44,7 @@ def measure(tool, output, target, cases):
         report = directory / (project.stem + ".tsv")
         args = f'--roll-forward LatestPatch "{binary}"'
         if project.stem == "OrderExample":
-            args += " README.md README.ja.md"
+            args += " " + " ".join(ORDER_GUIDES)
         merge = ["--merge-with", aggregate] if i else []
         print(f"{target} {project.stem}", flush=True)
         # PDB のパスはビルド時に /_/ に正規化される。ローカルの同名ファイルを必須にしない。

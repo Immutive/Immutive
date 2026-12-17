@@ -15,7 +15,6 @@ from pygments.util import ClassNotFound
 REPOSITORY = "https://github.com/Immutive/StructuralView"
 PAGES = "https://immutive.github.io/StructuralView/"
 EXTRA_GUIDES = {
-    "README.md": "docs/overview/",
     "skills/structuralview/SKILL.md": "docs/separate-projects/",
     "src/StructuralView.Generator/README.md": "docs/generator/",
     "benchmarks/README.md": "docs/benchmarks/",

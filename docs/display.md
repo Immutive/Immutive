@@ -12,7 +12,7 @@ dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/exa
 
 ## Exclude shipping from the comparison or hide it in the display
 
-In the [order walkthrough](../README.md#choose-the-fields-to-compare), the unit price on line 7 and the shipping fee change. The subtotal stays the same.
+In the [order walkthrough](overview.md#choose-the-fields-to-compare), the unit price on line 7 and the shipping fee change. The subtotal stays the same.
 
 | Goal | Action | What remains in `Changes` | Shipping fee reads |
 |---|---|---|---|
@@ -118,7 +118,7 @@ In [eight views of one order](../examples/OrderReview/tables.md), the unit price
 | Unit price, quantity and subtotal | `Flat(StructureTableShape.Wide)` | One row per line and one column per field |
 | Only the fields that changed | `Flat(StructureTableShape.Long)` | One row per line and field combination |
 
-`japanese` is the [style in the README](../README.md#display-one-comparison-in-two-languages). With no layout specified, a single input uses a hierarchical display and a comparison uses a table of paths and values. Both `Flat` and `Grouped` accept a table shape. For grouped tables, count `Depth` from 0 at the root. The list of lines is at depth 1 and line 7 is at depth 2. The minimum and default `Depth` are both 1.
+`japanese` is the [style in the order walkthrough](overview.md#display-one-comparison-in-two-languages). With no layout specified, a single input uses a hierarchical display and a comparison uses a table of paths and values. Both `Flat` and `Grouped` accept a table shape. For grouped tables, count `Depth` from 0 at the root. The list of lines is at depth 1 and line 7 is at depth 2. The minimum and default `Depth` are both 1.
 
 ```csharp
 var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
@@ -180,7 +180,7 @@ var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 
 ## Reuse a selection later
 
-Here `selected` is the selection of shipping, unit price and subtotal from the [order walkthrough](../README.md#choose-the-fields-to-compare). The price and subtotal both belong to line 7. You can restore a selection by key or position and display the results in another language. Filters that contain functions, such as `byText` and `byValue` above, cannot be saved. [Rebuild them when your application restarts](restart.md).
+Here `selected` is the selection of shipping, unit price and subtotal from the [order walkthrough](overview.md#choose-the-fields-to-compare). The price and subtotal both belong to line 7. You can restore a selection by key or position and display the results in another language. Filters that contain functions, such as `byText` and `byValue` above, cannot be saved. [Rebuild them when your application restarts](restart.md).
 
 ```csharp
 var saved = selected.SaveSelection();

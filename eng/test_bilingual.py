@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree as ET
 
-from verify_docs import check_pair, check_navigation
+from verify_docs import anchors, check_pair, check_navigation
 
 
 class BilingualTests(unittest.TestCase):
@@ -117,3 +117,22 @@ class GuideEntryTests(unittest.TestCase):
                 for path in ("", "playground/", "docs/"):
                     with self.subTest(page=page, path=path):
                         self.assertIn(site + path, links)
+
+    def test_overview(self):
+        for locale in ("", ".ja"):
+            with self.subTest(locale=locale):
+                name = f"README{locale}.md"
+                intro = (self.root / name).read_text(encoding="utf-8")
+                index = (self.root / "docs" / name).read_text(encoding="utf-8")
+                self.assertIn(f"](docs/{name})", intro)
+                self.assertIn(f"](overview{locale}.md)", index)
+                overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
+                locale_path = "ja/" if locale else ""
+                prefix = f"https://immutive.github.io/StructuralView/{locale_path}docs/overview/#"
+                build, = re.findall(re.escape(prefix) + r"([^)]+)\)", intro)
+                self.assertIn(build, anchors(overview))
+                self.assertNotIn("```csharp", intro)
+                self.assertIn("```csharp", overview)
+                install, = re.findall(r"^```sh\n(.*?)^```", intro, re.M | re.S)
+                self.assertIn("dotnet package add Immutive.StructuralView ", install)
+                self.assertIn(f"```sh\n{install}```", overview)

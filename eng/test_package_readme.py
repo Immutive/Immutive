@@ -48,3 +48,18 @@ class PackageReadmeTests(unittest.TestCase):
             swapped = self.readme.replace(path, "@tmp@").replace(japanese, path).replace("@tmp@", japanese)
             with self.subTest(path=path), self.assertRaisesRegex(RuntimeError, "言語"):
                 self.verify(swapped)
+
+    def test_online_guides(self):
+        site = "https://immutive.github.io/StructuralView/"
+        english, japanese = site + "docs/", site + "ja/docs/"
+        self.verify(self.readme)
+        for link in (english, japanese):
+            self.assertIn(link, self.readme)
+            for wrong in ("", link.replace("https:", "http:"), link + "other/", link + "../"):
+                with self.subTest(link=link, wrong=wrong), self.assertRaisesRegex(RuntimeError, "リンク"):
+                    self.verify(self.readme.replace(link, wrong))
+            with self.subTest(link=link), self.assertRaisesRegex(RuntimeError, "リンク"):
+                self.verify(self.readme + f"\n[Guide]({link})")
+        swapped = self.readme.replace(english, "@tmp@").replace(japanese, english).replace("@tmp@", japanese)
+        with self.assertRaisesRegex(RuntimeError, "言語"):
+            self.verify(swapped)

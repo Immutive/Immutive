@@ -4,7 +4,7 @@
 
 **公開版 v0.3.0** を使う場合は、[GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) からパッケージを取得し、[v0.3.0 の手順](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.ja.md)を参照してください。
 
-以下は **開発版 `0.4.0-alpha.1`** の手順です。.NET 10 または 11 の SDK と `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を用意します。パッケージには本体と C# 14 用のソース生成器が入っています。まだ手元にない場合は、[このリポジトリのソースから作成](../README.ja.md#ソースからパッケージを作る)してください。
+以下は **開発版 `0.4.0-alpha.1`** の手順です。.NET 10 または 11 の SDK と `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を用意します。パッケージには本体と C# 14 用のソース生成器が入っています。まだ手元にない場合は、[このリポジトリのソースから作成](overview.ja.md#ソースからパッケージを作る)してください。
 
 ## 新しいアプリに追加する
 
@@ -123,6 +123,6 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 | 0.4.0-alpha.1 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
 | 0.4.0-alpha.1 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
 
-パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では各リンクのコミット ID とパッケージの記録が一致し、該当する資料がソースにあることを確認します。公開前でも実行できるように、GitHub への接続は行いません。
+パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では日英のオンラインガイドの URL を確認し、それ以外のリンクがパッケージの作成元と同じコミットの資料を指すことを確かめます。この検査はオフラインで実行できます。
 
 開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.4.0-alpha.1.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。

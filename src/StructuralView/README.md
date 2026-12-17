@@ -6,7 +6,7 @@
 
 ## English
 
-The published version is **v0.3.0**. This development package and the guides below cover `0.4.0-alpha.1`.
+The published version is **v0.3.0**. The GitHub links below match this `0.4.0-alpha.1` build. The [online guides](https://immutive.github.io/StructuralView/docs/) follow the latest development version.
 
 Select fields on immutable, acyclic .NET objects and compare two snapshots. Follow order line 7 by ID, even after a reorder, and render the price change from 100 to 50 as Markdown and HTML. This package includes the .NET 10 library and the C# 14 source generator.
 
@@ -18,7 +18,7 @@ Both DLLs contain embedded debug symbols. Enable Source Link in your debugger to
 
 ## 日本語
 
-公開版は **v0.3.0** です。このパッケージと以下のガイドは、開発版 `0.4.0-alpha.1` 用です。
+公開版は **v0.3.0** です。以下の GitHub リンクはこのパッケージ `0.4.0-alpha.1` に対応します。[オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)では最新の開発版を解説します。
 
 不変かつ非循環のデータから項目を選び、変更前後の値を比較します。注文の明細を並べ替えても ID で明細 7 を追跡し、単価が 100 から 50 に変わったことを Markdown と HTML で表示できます。.NET 10 用の本体と C# 14 用のソース生成器を同梱しています。
 

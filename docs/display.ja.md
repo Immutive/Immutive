@@ -12,7 +12,7 @@ dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/exa
 
 ## 送料を比較から外すか、表示だけで隠すか
 
-[注文の例](../README.ja.md#比較する項目を決める) では、明細 7 の単価と送料が変わりました。小計は同じです。
+[注文の例](overview.ja.md#比較する項目を決める) では、明細 7 の単価と送料が変わりました。小計は同じです。
 
 | 目的 | 操作 | `Changes` に残る変更 | 送料の取得 |
 |---|---|---|---|
@@ -116,7 +116,7 @@ foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonO
 | 明細の単価・数量・小計 | `Flat(StructureTableShape.Wide)` | 明細ごとに 1 行、項目ごとに 1 列 |
 | 変更のあった項目だけ | `Flat(StructureTableShape.Long)` | 明細と項目の組ごとに 1 行 |
 
-`japanese` は [README の表示設定](../README.ja.md#同じ変更を日本語と英語で表示する) です。配置を省くと、単一入力は階層表示、比較は表示パスと値の表になります。表の形は `Flat` と `Grouped` の両方で指定できます。グループ表の `Depth` はルートを 0 として数えます。明細の一覧が 1、その下の明細 7 が 2 です。`Depth` の既定値は 1 で、1 以上を指定します。
+`japanese` は [注文の例の表示設定](overview.ja.md#同じ変更を日本語と英語で表示する) です。配置を省くと、単一入力は階層表示、比較は表示パスと値の表になります。表の形は `Flat` と `Grouped` の両方で指定できます。グループ表の `Depth` はルートを 0 として数えます。明細の一覧が 1、その下の明細 7 が 2 です。`Depth` の既定値は 1 で、1 以上を指定します。
 
 ```csharp
 var treeMarkdown = comparison.RenderMarkdown(japanese with { Layout = new StructureLayout.Tree() });
@@ -178,7 +178,7 @@ var byValue = lines.Where(lines.UnitPrice, amount => amount >= 100m);
 
 ## 選んだ項目を次回も使う
 
-ここで保存する `selected` は[注文の例](../README.ja.md#比較する項目を決める)で指定した送料、明細 7 の単価と小計です。キーや位置を使った選択を復元し、別の言語で表示できます。直前の `byText` と `byValue` のように関数を含む条件は保存できないので、[アプリの再起動時に組み立て直します](restart.ja.md)。
+ここで保存する `selected` は[注文の例](overview.ja.md#比較する項目を決める)で指定した送料、明細 7 の単価と小計です。キーや位置を使った選択を復元し、別の言語で表示できます。直前の `byText` と `byValue` のように関数を含む条件は保存できないので、[アプリの再起動時に組み立て直します](restart.ja.md)。
 
 ```csharp
 var saved = selected.SaveSelection();

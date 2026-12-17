@@ -1,6 +1,6 @@
 # Measuring order comparison and display performance
 
-[日本語](README.ja.md) · [All guides](../docs/README.md) · [Project overview](../README.md)
+[日本語](README.ja.md) · [All guides](../docs/README.md) · [Project overview](../docs/overview.md)
 
 The standard checks use an order with 512 lines. They measure how much it costs to count changes once, stop at the first change or keep details for reuse. Timing excludes input construction and correctness checks. Display tests change the language and number format while reusing the same comparison.
 

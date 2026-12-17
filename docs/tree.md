@@ -107,7 +107,7 @@ The [complete example](../examples/OrderTree/Program.cs) restores the same selec
 dotnet run -c Release --project examples/OrderTree -f net10.0
 ```
 
-> Reflection requires type information at runtime. For Native AOT, use a [generated schema](../README.md) or register the getters yourself.
+> Reflection requires type information at runtime. For Native AOT, use a [generated schema](overview.md#choose-the-fields-to-compare) or register the getters yourself.
 
 ## Find a unit price starting at a line
 

@@ -107,7 +107,7 @@ static string RenderTree(StructureNode root, CultureInfo uiCulture, CultureInfo 
 dotnet run -c Release --project examples/OrderTree -f net10.0
 ```
 
-> Reflection は実行時に型情報を使います。Native AOT では [生成したスキーマ](../README.ja.md) または取得関数を登録したスキーマを使用してください。
+> Reflection は実行時に型情報を使います。Native AOT では [生成したスキーマ](overview.ja.md#比較する項目を決める) または取得関数を登録したスキーマを使用してください。
 
 ## 明細を起点に単価を探す
 

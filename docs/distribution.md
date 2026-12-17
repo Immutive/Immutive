@@ -26,7 +26,9 @@ The [Source Link check](../eng/verify_source_link.py) compares the document path
 
 A NuGet client can display the README without a checkout. The package therefore uses absolute HTTPS links for both languages. For example, [the build](../src/StructuralView/StructuralView.csproj) replaces `/blob/main/` in the template with the commit recorded in the package. The English guide index ends in `docs/README.md` and the Japanese index in `docs/README.ja.md`. Both open the documentation for that build, even after the default branch changes.
 
-The [installation checks](../eng/verify_usage.py) open the packaged README, check the language of each guide link and look up its destination in the matching checkout. A relative link, a link to `main` or a missing file fails verification. The check runs locally without contacting GitHub.
+Each language section also links to the online guide index on GitHub Pages. Those two links follow development and may describe features added after the package was built.
+
+The [installation checks](../eng/verify_usage.py) verify both online index URLs and check each versioned link against the matching checkout, including its language. A relative link, a link to `main` or a missing file fails verification. The check runs locally without contacting GitHub.
 
 ## Check a downloaded file
 

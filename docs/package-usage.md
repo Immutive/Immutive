@@ -4,7 +4,7 @@
 
 For the **v0.3.0 release**, download the package from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) and follow the [v0.3.0 instructions](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.md).
 
-The steps below use **development version `0.4.0-alpha.1`**. Use the .NET 10 or 11 SDK and `Immutive.StructuralView.0.4.0-alpha.1.nupkg`. The package includes the library and the C# 14 source generator. If you need a copy, [build it from this checkout](../README.md#build-the-package-from-source).
+The steps below use **development version `0.4.0-alpha.1`**. Use the .NET 10 or 11 SDK and `Immutive.StructuralView.0.4.0-alpha.1.nupkg`. The package includes the library and the C# 14 source generator. If you need a copy, [build it from this checkout](overview.md#build-the-package-from-source).
 
 ## Create a console app
 
@@ -123,6 +123,6 @@ The [two-project guide](../skills/structuralview/SKILL.md) puts the model and th
 | 0.4.0-alpha.1 | 10.0.405 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
 | 0.4.0-alpha.1 | 11.0.101 | One change. Identical Markdown and HTML after restoring the selection. | Line 7 changed from 100 to 50. Checked display reuse and missing data. |
 
-Each example includes its model definitions, namespace imports and generated property access. The verification script restores from a local folder. It checks that the package README links to documents in the source at the package commit without requiring a network connection to GitHub.
+Each example includes its model definitions, namespace imports and generated property access. The verification script restores from a local folder. It checks the two online guide URLs in the packaged README and verifies that all other links point to files at the package commit. These checks work offline.
 
 To reproduce the checks from a checkout, run `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.4.0-alpha.1.nupkg` at the repository root. The [script](../eng/verify_usage.py) isolates the working directory and package cache for each SDK and guide.

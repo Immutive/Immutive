@@ -18,14 +18,18 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Immutive.StructuralView"
 GUIDE = "docs/package-usage.md"
 SKILL = "skills/structuralview/SKILL.md"
+ONLINE_GUIDES = {"": "https://immutive.github.io/StructuralView/docs/",
+                 ".ja": "https://immutive.github.io/StructuralView/ja/docs/"}
 
 
-def readme_paths(readme, prefix, source):
+def readme_paths(readme, prefix, source, online):
     # パッケージでは [説明](絶対 URL) のみを使う。参照形式や HTML が検査をすり抜けないようにする。
     inline = re.compile(r"\]\(([^)\r\n]*)\)")
     if re.search(r"\][(:]|\b(?:href|src)\s*=|://", inline.sub("", readme), re.I):
         raise RuntimeError("パッケージの README ではインライン形式のリンクを使ってください。")
     for url in inline.findall(readme):
+        if url in online.values():
+            continue
         path = url.removeprefix(prefix)
         if (not url.startswith(prefix) or not re.fullmatch(r"[\w-]+(?:[./][\w-]+)*", path)
                 or not (source / path).is_file() or not (source / path).resolve().is_relative_to(source.resolve())):
@@ -33,7 +37,7 @@ def readme_paths(readme, prefix, source):
         yield path
 
 
-def check_languages(readme, prefix, suffix, guides):
+def check_languages(readme, prefix, suffix, guides, online):
     sections = re.split(r"^## ", readme, flags=re.M)
     if [part.partition("\n")[0].strip() for part in sections[1:3]] != ["English", "日本語"]:
         raise RuntimeError("README の言語別の見出しを確認してください。")
@@ -42,6 +46,11 @@ def check_languages(readme, prefix, suffix, guides):
         index = f"[{label}]({prefix}docs/README{locale}.md)"
         paths = set(re.findall(re.escape(prefix) + r"((?:docs|skills)/[^)]+)\)", section))
         expected = {path.replace(".md", locale + ".md").replace(".svg", locale + ".svg") for path in guides}
+        # Pages へのリンクだけは最新の開発版。各言語の節から対応する一覧に一度だけ案内する。
+        if online:
+            link = f"]({online[locale]})"
+            if readme.count(link) != 1 or link not in section:
+                raise RuntimeError(f"オンラインガイドのリンク数または言語が一致しません。{label}")
         if index not in sections[0] or paths != expected:
             raise RuntimeError(f"README のリンクの言語が一致しません。{label}")
 
@@ -72,10 +81,12 @@ def check_links(package, source):
         for path in (GUIDE, SKILL):
             check_pair(source / path, suffix)
         expected.update({"LICENSE", "examples/OrderReview/Program.cs"})
-    paths = set(readme_paths(readme, prefix, source))
+    # Pages の概要ガイドを導入する前の版では、同じコミットのファイルへのリンクだけを許可する。
+    online = ONLINE_GUIDES if source == ROOT or (source / "docs/overview.md").is_file() else {}
+    paths = set(readme_paths(readme, prefix, source, online))
     if suffix:
         guides = {path for path in expected if path.startswith(("docs/", "skills/"))}
-        check_languages(readme, prefix, suffix, guides)
+        check_languages(readme, prefix, suffix, guides, online)
     expected -= paths
     if expected:
         raise RuntimeError(f"パッケージからたどれない資料があります。{sorted(expected)}")
