@@ -18,6 +18,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check bookmarks --base REF` | Check old guide paths, heading IDs and explicit anchors against the working tree. Uses the site packages for Markdown. |
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |
 | `check browser` | Repeat the browser checks on the local build. Rebuild with `check site` after changing its inputs. |
+| `check release PACKAGE --sha256 HASH` | Check a download against the packaging workflow digest, the local release tag and the Release build. [Steps](../docs/distribution.md#check-a-downloaded-file) |
 | `check published` | Read the live Pages site over HTTPS. Verify URLs, language and revision against HEAD before testing the published app. No deployment. |
 | `check pr NUMBER` | With authenticated GitHub CLI, check a clean checkout, a same-repository PR to main, fast-forward ancestry, merge status and the latest Verify run. Review comments and recheck the head before integrating. |
 

@@ -93,7 +93,7 @@ To change the language or which items are visible, apply another style to the or
 
 ## Export the displayed report as JSON or XML
 
-In the development version after v0.3.0, call `RenderJson` or `RenderXml` to get a string. `WriteJson` and `WriteXml` write to a `TextWriter` that you own. Pass a `StructureStyle` when starting with a tree or comparison, or a `StructureLayout` to reuse an existing display. The two outputs below share one display.
+Starting with v0.4.0, call `RenderJson` or `RenderXml` to get a string. `WriteJson` and `WriteXml` write to a `TextWriter` that you own. Pass a `StructureStyle` when starting with a tree or comparison, or a `StructureLayout` to reuse an existing display. The two outputs below share one display.
 
 ```csharp
 using System.Globalization;

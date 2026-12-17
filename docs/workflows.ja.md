@@ -8,7 +8,7 @@
 
 ## 実行する
 
-[global.json](../global.json) で指定した SDK と .NET 10 を用意し、開発版のリポジトリのルートで実行します。`-f net11.0` でも試せます。チェックアウトしたソースを使うので、v0.3.0 の配布後に追加した機能も含みます。
+[global.json](../global.json) で指定した SDK と .NET 10 を用意し、リポジトリのルートで実行します。`-f net11.0` でも試せます。配布版と同じ例を実行するには `v0.4.0` タグをチェックアウトします。
 
 ```sh
 dotnet run --project examples/Workflows -c Release -f net10.0 -- pricing 7

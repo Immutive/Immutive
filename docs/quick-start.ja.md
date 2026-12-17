@@ -2,15 +2,15 @@
 
 [English](quick-start.md) ・ [ガイド一覧](README.ja.md)
 
-単価が 100 円から 50 円に変わった見積もりを比べます。使うのは **配布版 v0.3.0** と .NET 10 または 11 の SDK です。
+単価が 100 円から 50 円に変わった見積もりを比べます。使うのは **配布版 v0.4.0** と .NET 10 または 11 の SDK です。
 
 ## パッケージを追加する
 
-空の作業フォルダーに `packages` フォルダーを作ります。[Immutive.StructuralView.0.3.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.3.0/Immutive.StructuralView.0.3.0.nupkg) をダウンロードし、展開せずに `packages` に置きます。作業フォルダーで次を実行します。
+空の作業フォルダーに `packages` フォルダーを作ります。[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) をダウンロードし、展開せずに `packages` に置きます。作業フォルダーで次を実行します。
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 0.3.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source ./packages
 ```
 
 ## 単価を選んで比べる
@@ -44,5 +44,5 @@ dotnet run --project FirstView -c Release --no-restore
 
 ## 次に試すこと
 
-- [配布版で明細を ID で追い、帳票に出す](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.ja.md) ・ [配布版の全ガイド](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md)
-- [開発版の Playground で明細を並べ替えた例を見る](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [開発版の手順](package-usage.ja.md)
+- [明細を ID で追い、帳票に出す](package-usage.ja.md) ・ [v0.3.0 からの更新](compatibility.ja.md#v030-から更新する)
+- [Playground で明細を並べ替えた例を見る](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)

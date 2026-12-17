@@ -2,15 +2,15 @@
 
 [日本語](quick-start.ja.md) · [All guides](README.md)
 
-Compare two quotes and see the unit price drop from 100 to 50. Use **release v0.3.0** and the .NET 10 or 11 SDK.
+Compare two quotes and see the unit price drop from 100 to 50. Use **release v0.4.0** and the .NET 10 or 11 SDK.
 
 ## Add the package
 
-Create a `packages` folder inside an empty working directory. Download [Immutive.StructuralView.0.3.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.3.0/Immutive.StructuralView.0.3.0.nupkg) into `packages` and leave it unopened. Run these commands from the working directory.
+Create a `packages` folder inside an empty working directory. Download [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) into `packages` and leave it unopened. Run these commands from the working directory.
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 0.3.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source ./packages
 ```
 
 ## Select and compare one price
@@ -44,5 +44,5 @@ What if the prices match? Replace the last two statements with `Console.WriteLin
 
 ## Next steps
 
-- [Follow a line by ID and print a report with the release](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/package-usage.md) · [All release guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md)
-- [Try a reordered list in the development Playground](https://immutive.github.io/StructuralView/playground/?case=48&value=50) · [Development instructions](package-usage.md)
+- [Follow a line by ID and print a report](package-usage.md) · [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030)
+- [Try a reordered list in the Playground](https://immutive.github.io/StructuralView/playground/?case=48&value=50)

@@ -12,6 +12,7 @@
 
 | 測定開始（UTC） | 対象 | 比較表 | データ |
 |---|---|---|---|
+| 2026-12-17 23:34 | 0.4.0-alpha.1（52884938f6e1） | [v0.4.0 配布前の選択・比較規則と計算項目](Competitors/results/2026-12-17T233433Z-52884938f6e1/README.md) | [全条件の数値](Competitors/results/2026-12-17T233433Z-52884938f6e1/measurements.tsv) |
 | 2026-12-16 23:37 | 0.3.0-alpha.1（5d423145fb45） | [欠番のある明細の照合を変更した後](Competitors/results/2026-12-16T233718Z-5d423145fb45/README.md) | [全条件の数値](Competitors/results/2026-12-16T233718Z-5d423145fb45/measurements.tsv) |
 | 2026-12-16 22:51 | 0.3.0-alpha.1（bb22518c0c76） | [差分・計算項目・通知の違い](Competitors/results/2026-12-16T225112Z-bb22518c0c76/README.md) | [全条件の数値](Competitors/results/2026-12-16T225112Z-bb22518c0c76/measurements.tsv) |
 

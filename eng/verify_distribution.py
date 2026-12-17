@@ -12,6 +12,27 @@ NAME = "Immutive.StructuralView"
 COPYRIGHT = "Copyright (c) 2026 Immutive"
 
 
+def verify_release(package, source, expected):
+    """配布ワークフローの照合値と、タグの作業ツリーで再ビルドした内容を使う。"""
+    from hashlib import sha256
+    from verify_usage import check_links
+
+    version = ET.parse(source / "Directory.Build.props").findtext(".//Version")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version or "") or package.name != f"{NAME}.{version}.nupkg":
+        raise ValueError("正式版のバージョンとファイル名を確認してください。")
+    digest = sha256(package.read_bytes()).hexdigest()
+    if digest != expected.lower():
+        raise ValueError("配布物の SHA-256 が一致しません。")
+    tag = f"v{version}"
+    commit, head = subprocess.check_output(
+        ["git", "rev-parse", f"refs/tags/{tag}^{{commit}}", "HEAD"], cwd=source, text=True).splitlines()
+    if commit != head:
+        raise ValueError("配布タグと HEAD が一致しません。")
+    verify_distribution(package, source)
+    check_links(package, source)
+    print(tag, commit, digest, package.name)
+
+
 def verify_terms(metadata):
     def values(name):
         return [field.text for field in metadata.findall("./{*}metadata/{*}" + name)]

@@ -40,6 +40,9 @@ def parser():
     tests.add_parser("identity", help="Git の実効名義をローカルの設定と照合")
     pr = tests.add_parser("pr", help="現在の HEAD と PR、main、最新の Verify の状態を照合")
     pr.add_argument("number", type=int)
+    release = tests.add_parser("release", help="ダウンロードした配布物の SHA-256、タグ、Release ビルドと文書を照合")
+    release.add_argument("package", type=Path, help="GitHub Releases から取得した nupkg")
+    release.add_argument("--sha256", required=True, help="配布ワークフローが記録した SHA-256")
     bookmarks = tests.add_parser("bookmarks", help="以前のガイド URL と見出しを照合")
     site = tests.add_parser("site", help="旧リンクの検査、公開用ビルド、ブラウザー検査を順に実行")
     browser = tests.add_parser("browser", help="ビルド済みのサイトを Chromium で再検査")
@@ -66,6 +69,9 @@ def execute(args):
     elif target == "pr":
         from verify_pr import check_pr
         check_pr(ROOT, args.number)
+    elif target == "release":
+        from verify_distribution import verify_release
+        verify_release(args.package.resolve(), ROOT, args.sha256)
     elif target == "quick":
         from verify import preflight
         preflight()

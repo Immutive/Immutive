@@ -21,9 +21,9 @@ v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に�
 
 ## v0.3.0 から更新する
 
-開発版ではツリー・比較とそれぞれの表示から [JSON・XML レポート](rendering.ja.md#表示したレポートを-jsonxml-に出力する)を出力できます。選択と定義の保存形式は変わりません。レポートの JSON を `RestoreSelection` に渡すことはできません。
+v0.4.0 ではツリー・比較とそれぞれの表示から [JSON・XML レポート](rendering.ja.md#表示したレポートを-jsonxml-に出力する)を出力できます。選択と定義の保存形式は変わりません。レポートの JSON を `RestoreSelection` に渡すことはできません。
 
-以下は v0.3.0 の後の開発版に対する変更です。[配布版 v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) は従来の動作です。
+[v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) から移行するときは、設定の共用や保存済みの定義の更新に先立ち、次の点を確認してください。
 
 - **列挙キーの保存**　形式 2 の JSON と[分割した列](selection-parts.ja.md)に個別の列挙キーを保存できます。従来の選択は引き続き読めます。v0.3.0 は新しい列挙キーを読めません。設定を共用する間は `All()` を保存し、アプリ側で該当するビットを確認してください。読み込む側をすべて更新するまで旧設定を残します。アセンブリ名、型名、基になる整数型、数値の意味を変更した場合は選択を見直してください。[配送の例](../tests/StructuralView.ViewKeys/FlagSelections.cs)
 - **breaking-change — キーの重複**　同じ項目と列挙キーの組を二重に指定すると、キーが欠けている場合も `Select` で拒否します。同じ値の別名も一つの指定にまとめてください。

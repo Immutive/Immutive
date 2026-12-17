@@ -8,7 +8,7 @@ Open [subscription pricing](https://immutive.github.io/StructuralView/playground
 
 ## Run the example
 
-From the repository root on the development branch, run the following command with the SDK in [global.json](../global.json) and .NET 10 installed. You can also use `-f net11.0`. The examples use the checked-out code, including features added after v0.3.0.
+Run the command from the repository root with the SDK in [global.json](../global.json) and .NET 10 installed. You can also use `-f net11.0`. Check out the `v0.4.0` tag to reproduce the examples for this release.
 
 ```sh
 dotnet run --project examples/Workflows -c Release -f net10.0 -- pricing 7

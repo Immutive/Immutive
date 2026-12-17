@@ -8,16 +8,16 @@
 
 ## プロジェクトに追加する
 
-公開版 **v0.3.0** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[最初の比較](quick-start.ja.md)に沿ってモデルから実行結果まで確認できます。
+公開版 **v0.4.0** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[最初の比較](quick-start.ja.md)に沿ってモデルから実行結果まで確認できます。
 
-このブランチでは **`0.4.0-alpha.1`** を開発しています。[ソースからパッケージを作る手順](#ソースからパッケージを作る)と[開発版の導入例](package-usage.ja.md)を参照してください。
+帳票の出力まで試したい方は[注文の演習](package-usage.ja.md)を参照してください。[ソースからパッケージを作る](#ソースからパッケージを作る)方法もあります。
 
 ### 公開版を追加する
 
-[GitHub Releases の v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) から `Immutive.StructuralView.0.3.0.nupkg` をダウンロードします。プロジェクト直下の `packages` フォルダーに展開せずに置き、プロジェクトのディレクトリで次を実行します。
+[GitHub Releases の v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) から `Immutive.StructuralView.0.4.0.nupkg` をダウンロードします。プロジェクト直下の `packages` フォルダーに展開せずに置き、プロジェクトのディレクトリで次を実行します。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.3.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 0.4.0 --source ./packages
 ```
 
 このコマンドではローカルフォルダーだけからパッケージを復元します。他の配布元も必要な場合は、`NuGet.Config` の既存のソースにこのフォルダーを追加し、`--source ./packages` を省いてください。
@@ -127,7 +127,7 @@ v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/
 
 ## ソースからパッケージを作る
 
-[global.json](../global.json) に合う SDK を使い、リポジトリのルートで次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を出力します。
+[global.json](../global.json) に合う SDK を使い、リポジトリのルートで次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.0.4.0.nupkg` を出力します。
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages

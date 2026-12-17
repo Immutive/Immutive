@@ -6,7 +6,7 @@
 
 トップは **Define once. View anywhere.** で始め、.NET のデータを抽出・比較・表示するときに同じ定義を使えることを伝えます。最初の図ではスキーマのガイドのモデルと JSON 帳票を使います。単価から小計に切り替えると、画面・帳票・監査ログが一緒に変わります。直下の[例 48](Scenarios/Case48.cs) で単価を 50 にし、画面と帳票の食い違いを再現します。続いて標準 C# の例と使い分け、導入の判断材料を示します。
 
-初めての方には[配布版での最初の比較](../docs/quick-start.ja.md)を案内し、[開発版の演習](../docs/package-usage.ja.md)と分けます。Linux の contracts ジョブでは、[バイナリ互換性の検査](../eng/compat.py)で SHA-256 を確認した v0.3.0 のパッケージを使い、[掲載手順を両 SDK で実行](../eng/verify_usage.py)します。
+[最初の比較](../docs/quick-start.ja.md)と[注文の演習](../docs/package-usage.ja.md)を分けます。パッケージの検査では、配布候補のファイルを使い、[掲載手順を両 SDK で実行](../eng/verify_usage.py)します。[バイナリ互換性の検査](../eng/compat.py)は引き続き v0.3.0 でビルドした利用側を使います。
 
 Playground の起動中やスクリプトの無効時には、例 48 の実行記録と明記して結果を表示します。起動エラーは失敗したときだけ表示します。日英のブラウザー検査では、起動の遅れ、スクリプトの読み込み失敗、WebAssembly がない場合、同じリンクでの再試行、JavaScript 無効時の表示を確認します。
 
@@ -81,4 +81,4 @@ git diff --no-index site/expected.json artifacts/playground-api/expected.json
 - [ガイド](../docs/README.ja.md)は英語・日本語の両方を編集し、[navigation.py](navigation.py) に両言語の項目名を加えます。リポジトリの Markdown を変換して内部リンクを解決し、言語別の検索データを作ります。Ctrl/Cmd+K で検索を開けます。WebAssembly を読み込むのは Playground だけです。[公開メンバーの索引](../eng/ApiUsage/README.ja.md)は同じビルドの静的な参照から作ります。利用場面を追加する場合は、両言語の表、[Samples.cs](Scenarios/Samples.cs)、対応する C# ファイルを更新します。先頭のコメント 2 行には日英を併記します。
 - [Verify](../.github/workflows/verify.yml) で C# の実行例を検査し、実際の生成器でアプリをビルドしてトリミングします。対訳とリンクの検査後、Chromium で操作を確認します。PR では公開しません。`main` への push 時に検証したサイトを 30 日間保存します。
 - **Settings → Pages → Source** を **GitHub Actions** に設定します。最新の `main` への push がすべての検証に通ると、[Publish Pages](../.github/workflows/pages.yml) がその成果物を公開します。公開直前にもコミットと検証結果を照合します。再公開する場合は保管期間内に `main` で Publish Pages を実行します。期限切れの場合は新しい push と検証が必要です。手動の Verify では公開用の成果物を作りません。
-- サイトは開発版に追随します。配布版のリンクは v0.3.0 です。サイトのビルドや公開で NuGet パッケージは発行されません。フォントの [Inter](assets/inter-LICENSE.txt) は SIL Open Font License に基づきサイト内で配信します。
+- サイトは `main` に追随します。「最初の比較」で使うパッケージが下書きの間は、公開中のサイトを維持します。GitHub Releases で配布物を公開したら、`main` で Publish Pages を実行してください。サイトのビルドや公開で NuGet パッケージは発行されません。フォントの [Inter](assets/inter-LICENSE.txt) は SIL Open Font License に基づきサイト内で配信します。

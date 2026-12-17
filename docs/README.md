@@ -4,11 +4,11 @@
 
 [日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
 
-- [Quick start · v0.3.0](quick-start.md)
+- [Quick start · v0.4.0](quick-start.md)
 - [Try an order](https://immutive.github.io/StructuralView/playground/)
 - [Look up an API](public-types.md)
 
-Start with the released package. [Install v0.3.0](overview.md#install-the-published-version) · [All v0.3.0 guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md). The Playground and development guides use `0.4.0-alpha.1`.
+These guides and the Playground cover **v0.4.0**. [Install the package](overview.md#install-the-published-version) · [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Previous guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md)
 
 ## How far do I need to go?
 
@@ -23,7 +23,7 @@ Start with the released package. [Install v0.3.0](overview.md#install-the-publis
 | I want to… | Start here |
 |---|---|
 | Evaluate StructuralView | [Explore a schema](concepts.md) · [Fit, costs and rollout](adoption.md) |
-| Compare two orders | [Order tutorial · development](package-usage.md) · [Code and results](overview.md) |
+| Compare two orders | [Order tutorial](package-usage.md) · [Code and results](overview.md) |
 | Follow a line that moves | [Key or position?](keys.md) · [Arrays](sequences.md) |
 | Choose which changes to show | [Select fields](selection.md) · [Filter a list](filters.md) · [Hide a field](display.md) |
 | Define a model | [Choose a schema](views.md) · [Nested data](generated-shapes.md) · [Type rules](type-rules.md) |

@@ -134,8 +134,11 @@ def main():
         version = inspect(current, args.package)
         if args.binary_baseline:
             check_binary(Path(folder), args.binary_baseline, args.package)
-            from verify_usage import verify_quick_start
-            verify_quick_start(args.binary_baseline, BINARY_BASE)
+            # During development the quick start still targets the last published package.
+            # 開発版の期間は最初の比較で直近の配布版を使う。正式版では配布候補自体を検査する。
+            if "-" in version:
+                from verify_usage import verify_quick_start
+                verify_quick_start(args.binary_baseline, BINARY_BASE)
         if previous:
             inspect(previous, args.baseline, baseline=BASE)
             for source, destination in ((previous, current), (current, previous)):

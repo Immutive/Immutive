@@ -1,4 +1,4 @@
-"""配布パッケージと二つの導入手順から、それぞれ空の場所に利用アプリを作る。"""
+"""配布パッケージと各導入手順から、それぞれ空の場所に利用アプリを作る。"""
 import argparse
 import json
 import os
@@ -71,6 +71,8 @@ def check_links(package, source):
     prefix = f"https://github.com/Immutive/StructuralView/blob/{commit}/"
     expected = {GUIDE, SKILL, "docs/views.md", "docs/order-view.svg", "docs/restart.md",
                 "docs/upgrade-0.2.md", "examples/OrderReview/order.md", "examples/OrderReview/order.html"}
+    if (source / QUICK).is_file():
+        expected.add(QUICK)
     if (source / "src/StructuralView/StructuralView.csproj").is_file() and ET.parse(
             source / "src/StructuralView/StructuralView.csproj").findtext(".//AssemblyName") == PACKAGE:
         expected.add("docs/compatibility.md")
@@ -203,17 +205,15 @@ def try_guide(package, source, version, sdk, document):
         print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  単価 100 → 50 を確認しました。", flush=True)
 
 
-def verify_quick_start(package, version):
-    # Test the published instructions against the same release that CI verified by digest.
-    # CI がハッシュを確認した配布版で、掲載した手順をそのまま試す。
-    check_pair(ROOT / QUICK)
+def verify_quick_start(package, version, source=ROOT):
+    check_pair(source / QUICK)
     filename = f"{PACKAGE}.{version}.nupkg"
     url = f"https://github.com/Immutive/StructuralView/releases/download/v{version}/{filename}"
-    for file in (ROOT / QUICK, (ROOT / QUICK).with_suffix(".ja.md")):
+    for file in (source / QUICK, (source / QUICK).with_suffix(".ja.md")):
         if f"]({url})" not in file.read_text(encoding="utf-8"):
             raise RuntimeError(f"{file} の配布版へのリンクを確認してください。")
     for sdk in sdks():
-        try_guide(package, ROOT, version, sdk, QUICK)
+        try_guide(package, source, version, sdk, QUICK)
 
 
 def verify_usage(package, source=ROOT):
@@ -221,6 +221,8 @@ def verify_usage(package, source=ROOT):
     versions = list(sdks())
     if tuple("net" + v.rsplit(".", 1)[0] for v in versions) != TARGETS:
         raise RuntimeError(f"導入例をビルドする SDK を確認してください。{versions}")
+    if "-" not in version and (source / QUICK).is_file():
+        verify_quick_start(package, version, source)
     for sdk in versions:
         for guide in [GUIDE, SKILL]:
             try_guide(package, source, version, sdk, guide)

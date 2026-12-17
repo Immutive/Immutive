@@ -5,7 +5,7 @@ from itertools import groupby
 from content import PAGES, REPOSITORY, _highlight
 from decisions import first_look, shared_view, start_links
 from icons import icon
-from navigation import guides
+from navigation import RELEASE, guides
 
 
 class Page:
@@ -50,10 +50,10 @@ class Page:
         other = self.root + ("" if self.ja else "ja/") + self.route
         items = [("", tr("Home", "ホーム")), ("docs/", tr("Guides", "ガイド")),
                  ("playground/", "Playground"), ("docs/public-types/", "API")]
-        learn = [("docs/quick-start/", tr("Quick start · v0.3.0", "最初の比較 · v0.3.0")),
+        learn = [("docs/quick-start/", tr("Quick start", "最初の比較") + f" · v{RELEASE}"),
                  ("#uses", tr("Use cases", "用途から探す")),
                  ("docs/concepts/", tr("Concepts", "スキーマを図で試す")),
-                 ("docs/package-usage/", tr("Order tutorial · dev", "注文の演習 · 開発版")),
+                 ("docs/package-usage/", tr("Order tutorial", "注文の演習")),
                  ("docs/adoption/", tr("Adoption", "導入を検討する"))]
         links = ""
         for route, label in items:
@@ -84,8 +84,8 @@ class Page:
         tr = self.t
         return f"""<footer><div class="wrap">
 <span>© 2026 Immutive</span><a href="{self.source}LICENSE">MIT</a>
-<a href="{self.local}docs/compatibility/">{tr("Development", "開発版")} {self.version}</a>
-<a href="{REPOSITORY}/releases/tag/v0.3.0">{tr("Release", "配布版")} v0.3.0</a>
+<a href="{self.local}docs/compatibility/">{tr("Upgrade guide", "更新ガイド")}</a>
+<a href="{REPOSITORY}/releases/tag/v{RELEASE}">{tr("Release", "配布版")} v{RELEASE}</a>
 <a href="{REPOSITORY}">GitHub {icon("out")}</a></div></footer>"""
 
     def shell(self, title, description, body):
@@ -97,15 +97,21 @@ class Page:
 {body}
 {self.footer()}</body></html>"""
 
+    def version_label(self):
+        if self.route == "docs/quick-start/" or self.version == RELEASE:
+            return f'{self.t("Release", "配布版")} v{RELEASE}'
+        return f'{self.t("Development", "開発版")} {self.version}'
+
     def edition(self):
         tr = self.t
-        release = self.route == "docs/quick-start/"
-        stable = f'{tr("Release", "配布版")} v0.3.0'
-        development = f'{tr("Development", "開発版")} {self.version}'
-        target = "docs/package-usage/" if release else "docs/quick-start/"
-        action = tr("Development tutorial", "開発版の演習") if release else tr("Release quick start", "配布版で試す")
+        if self.route == "docs/quick-start/":
+            target = "docs/package-usage/"
+            action = tr("Order tutorial", "注文の演習") if self.version == RELEASE else tr("Development tutorial", "開発版の演習")
+        else:
+            target = "docs/quick-start/"
+            action = tr("Quick start", "最初の比較") if self.version == RELEASE else tr("Release quick start", "配布版で試す")
         return f"""<div class="edition">
-<b>{stable if release else development}</b>
+<b>{self.version_label()}</b>
 <a href="{self.local}{target}">{action}{icon('arrow')}</a></div>"""
 
     def app(self, shell, outputs):
@@ -179,7 +185,7 @@ class Page:
 <p><strong>{promise}</strong>{intro}</p>
 <div class="actions">
 <a class="btn primary" href="{self.local}playground/">{icon("play")}{tr("Try in browser", "ブラウザーで試す")}</a>
-<a class="btn" href="{self.local}docs/quick-start/">{tr("Quick start", "最初の比較")} · v0.3.0 {icon("arrow")}</a>
+<a class="btn" href="{self.local}docs/quick-start/">{tr("Quick start", "最初の比較")} · v{RELEASE} {icon("arrow")}</a>
 </div>
 <small><a href="{REPOSITORY}">{icon('github')} GitHub</a> · <a href="{self.source}LICENSE">MIT</a> · .NET 10 / 11 · {tr("C# 14 generator", "C# 14 ソース生成")}</small>
 </div>
@@ -238,7 +244,7 @@ class Page:
        "不変かつ非循環のデータを変更前後で用意し、今の帳票と見比べてから切り替えられます。")}</p></div>
 <div class="actions">
 <a class="btn" href="{self.local}docs/adoption/">{tr("Is it a fit?", "導入を検討する")}</a>
-<a class="btn primary" href="{self.local}docs/quick-start/">{tr("Quick start", "最初の比較")} · v0.3.0 {icon("arrow")}</a>
+<a class="btn primary" href="{self.local}docs/quick-start/">{tr("Quick start", "最初の比較")} · v{RELEASE} {icon("arrow")}</a>
 </div></div></section>
 </main>"""
         return self.shell(tr("Select, compare and display .NET data", ".NET のデータを抽出・比較・表示する"), promise + " " + intro, body)
@@ -279,7 +285,7 @@ class Page:
         article_class = {"docs/": ' class="guide-home"', "docs/quick-start/": ' class="quick-start"'}.get(self.route, "")
         version = self.edition() if self.route in ("docs/quick-start/", "docs/package-usage/") else ""
         if not version and self.route != "docs/":
-            toc = f'<div>{tr("Development", "開発版")} {self.version}</div>' + toc
+            toc = f'<div>{self.version_label()}</div>' + toc
         body = f"""<main id="main" class="wrap guide">
 <button class="guide-toggle" aria-expanded="false" aria-controls="guides">{icon("book")}{tr("Browse guides", "ガイドを選択")}{icon("menu")}</button>
 <nav class="side" id="guides" aria-label="{tr('Guides','ガイド')}">{side}</nav>

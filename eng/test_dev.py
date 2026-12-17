@@ -1,6 +1,9 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from hashlib import sha256
+from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch, call
 
@@ -9,6 +12,27 @@ from verify_pr import REPO, verify
 
 
 class CommandTests(TestCase):
+    def test_release_requires_the_original_digest_and_matching_tag(self):
+        with TemporaryDirectory() as folder, patch("dev.ROOT", Path(folder)), \
+                patch("subprocess.check_output", return_value="abc\nabc\n") as git, \
+                patch("verify_distribution.verify_distribution") as check, \
+                patch("verify_usage.check_links") as links, redirect_stdout(StringIO()):
+            (dev.ROOT / "Directory.Build.props").write_text("<Project><Version>1.2.3</Version></Project>")
+            package = dev.ROOT / "Immutive.StructuralView.1.2.3.nupkg"
+            package.write_bytes(b"published")
+            args = ["check", "release", str(package), "--sha256", sha256(b"published").hexdigest()]
+            dev.main(args)
+            self.assertIn("refs/tags/v1.2.3^{commit}", git.call_args.args[0])
+            git.return_value = "abc\ndef\n"
+            with self.assertRaisesRegex(ValueError, "HEAD"):
+                dev.execute(dev.parser().parse_args(args))
+            git.return_value = "abc\nabc\n"
+            package.write_bytes(b"replaced")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                dev.execute(dev.parser().parse_args(args))
+            check.assert_called_once_with(package.resolve(), dev.ROOT)
+            links.assert_called_once_with(package.resolve(), dev.ROOT)
+
     def test_resume_reads_the_design_in_this_checkout(self):
         output = StringIO()
         with patch("subprocess.run") as git, redirect_stdout(output):

@@ -101,7 +101,7 @@ python3 eng/verify.py --aot
 
 [配布物とソースの照合](distribution.ja.md) で同梱ファイルとデバッグ情報を確認します。配布が承認されたら、対象コミットの `main` への push で検証が成功したことを確認し、そのコミットのタグと空の Release 下書きを準備します。
 
-1. [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) を main から手動実行します。タグ名は `v0.3.0` の形式で入力します。
+1. [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) を main から手動実行します。タグ名は `v0.4.0` の形式で入力します。
 2. ワークフローはタグのソースから一度だけパッケージを作ります。[Source Link](distribution.ja.md#インストールした版をデバッグする) の参照先を GitHub と照合し、同じファイルで .NET 10 と 11 の利用例と Linux x64 の Native AOT を検証します。下書きに添付後、再取得した内容が元のファイルと同一か確認します。
 3. 成功した実行の概要にある SHA-256 を Release ノートに記載し、タグ・対象コミット・添付内容を確認してから、承認済みの版を公開します。
 

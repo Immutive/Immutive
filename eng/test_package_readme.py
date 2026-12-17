@@ -43,7 +43,8 @@ class PackageReadmeTests(unittest.TestCase):
 
     def test_languages(self):
         # 集合としての参照先が同じでも、翻訳を取り違えたら失敗すること。
-        for path in ("docs/README.md", "docs/views.md", "docs/order-view.svg", "skills/structuralview/SKILL.md"):
+        for path in ("docs/README.md", "docs/quick-start.md", "docs/views.md", "docs/order-view.svg",
+                     "skills/structuralview/SKILL.md"):
             japanese = re.sub(r"\.(md|svg)$", r".ja.\1", path)
             swapped = self.readme.replace(path, "@tmp@").replace(japanese, path).replace("@tmp@", japanese)
             with self.subTest(path=path), self.assertRaisesRegex(RuntimeError, "言語"):

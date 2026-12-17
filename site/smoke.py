@@ -16,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 from browser_checks import check_published, check_search_targets, check_slider
 from catalog import entries, workflow_registry, workflows as workflow_entries
 from content import PAGES, REPOSITORY
+from navigation import RELEASE
 from verify_examples import checkpoints, results, verify_results
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,9 @@ def check_guides(page, base):
 
 def check_first_visit(page, base):
     at = page.locator
+    version = ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
+    if "-" not in version:
+        assert version == RELEASE, (version, RELEASE)
     for prefix in ("", "ja/"):
         home = base + prefix
         page.goto(home)
@@ -219,17 +223,21 @@ def check_first_visit(page, base):
         fits(page)
         at("article a[href$='/quick-start/']").first.click()
         page.wait_for_url(quick)
-        expect(at(".edition b")).to_contain_text("v0.3.0")
+        expect(at(".edition b")).to_contain_text("v" + RELEASE)
         expect(at("article pre code")).to_have_count(4)
         expect(at("article pre code").last).to_have_text("100 → 50")
-        expect(at("article a[href$='Immutive.StructuralView.0.3.0.nupkg']")).to_have_count(1)
+        expect(at(f"article a[href$='Immutive.StructuralView.{RELEASE}.nupkg']")).to_have_count(1)
         for width in (1280, 320):
             page.set_viewport_size({"width": width, "height": 860})
             fits(page)
             assert at("article pre").evaluate_all("els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
         at(".edition a").click()
         page.wait_for_url(home + "docs/package-usage/")
-        expect(at(".edition b")).to_contain_text("開発版" if prefix else "Development")
+        expect(at(".edition b")).to_contain_text(version)
+        if version == RELEASE:
+            expect(at(".edition b")).to_contain_text("配布版" if prefix else "Release")
+        else:
+            expect(at(".edition b")).to_contain_text("開発版" if prefix else "Development")
         assert at(".edition a").evaluate("a => a.href") == quick
         expect(at("article a[href*='?case=48']")).to_have_count(1)
         page.goto(home + "docs/")

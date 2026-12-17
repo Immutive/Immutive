@@ -2,11 +2,11 @@
 
 [English](package-usage.md) ・ [ガイド一覧](README.ja.md)
 
-**開発版の演習です。** 初めての方は、[配布版 v0.3.0 で最初の比較](quick-start.ja.md)を試せます。ここでは ID で明細を選び、設定の復元と帳票の出力まで行います。
+初めての方は、[単価を一つ比較する例](quick-start.ja.md)から始められます。ここでは ID で明細を選び、設定の復元と帳票の出力まで行います。
 
-[開発版をブラウザーで試せます](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)。変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
+[ブラウザーで試す](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)場合は、変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
 
-以下は **開発版 `0.4.0-alpha.1`** の手順です。.NET 10 または 11 の SDK と `Immutive.StructuralView.0.4.0-alpha.1.nupkg` を用意します。パッケージには本体と C# 14 用のソース生成器が入っています。まだ手元にない場合は、[このリポジトリのソースから作成](overview.ja.md#ソースからパッケージを作る)してください。
+.NET 10 または 11 の SDK と `Immutive.StructuralView.0.4.0.nupkg` を使います。パッケージは [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) から取得するか、[ソースから作成](overview.ja.md#ソースからパッケージを作る)します。本体と C# 14 用のソース生成器が入っています。
 
 ## 新しいアプリに追加する
 
@@ -14,7 +14,7 @@
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 --no-restore
 dotnet restore OrderGuide --source ./packages --no-http-cache
 ```
 
@@ -122,9 +122,9 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 
 | パッケージ | SDK | このページの手順 | エージェント向けの手順 |
 |---|---|---|---|
-| 0.4.0-alpha.1 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
-| 0.4.0-alpha.1 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+| 0.4.0 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
+| 0.4.0 | 11.0.101 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
 
 パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では日英のオンラインガイドの URL を確認し、それ以外のリンクがパッケージの作成元と同じコミットの資料を指すことを確かめます。この検査はオフラインで実行できます。
 
-開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.4.0-alpha.1.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
+開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.4.0.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。

@@ -91,7 +91,7 @@ Markdown では明細 7、8 の順に数量の変更が「1 ⇒ 2」「3 ⇒ 5�
 
 ## 表示したレポートを JSON・XML に出力する
 
-v0.3.0 より後の開発版では、`RenderJson` と `RenderXml` が文字列を返します。`WriteJson` と `WriteXml` は呼び出し元が管理する `TextWriter` に書き込みます。ツリーや比較から直接出力するときは `StructureStyle`、すでに表示している内容を使うときは `StructureLayout` を指定できます。次の例では同じ表示内容を 2 つの形式で出力します。
+v0.4.0 から、`RenderJson` と `RenderXml` が文字列を返します。`WriteJson` と `WriteXml` は呼び出し元が管理する `TextWriter` に書き込みます。ツリーや比較から直接出力するときは `StructureStyle`、すでに表示している内容を使うときは `StructureLayout` を指定できます。次の例では同じ表示内容を 2 つの形式で出力します。
 
 ```csharp
 using System.Globalization;

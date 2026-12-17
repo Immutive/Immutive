@@ -1,13 +1,24 @@
 """One navigation tree for both languages. IDs match the names of the source guides."""
 
+from pathlib import Path
+import re
+
+
+def quick_start_version():
+    guide = (Path(__file__).resolve().parents[1] / "docs/quick-start.md").read_text(encoding="utf-8")
+    version, = re.findall(r"--version (\d+\.\d+\.\d+) --source", guide)
+    return version
+
+
+RELEASE = quick_start_version()
 SECTIONS = [
     ("Start here", "はじめに", [
         ("", "Guide index", "ガイド一覧"),
-        ("quick-start", "Quick start · v0.3.0", "最初の比較 · v0.3.0"),
+        ("quick-start", f"Quick start · v{RELEASE}", f"最初の比較 · v{RELEASE}"),
         ("concepts", "Visual guide to schemas", "スキーマを図で試す"),
         ("adoption", "Is it a fit?", "導入を検討する"),
         ("overview", "Overview & installation", "概要とインストール"),
-        ("package-usage", "Order tutorial · dev", "注文の演習 · 開発版"),
+        ("package-usage", "Order tutorial", "注文の演習"),
         ("design", "Design principles", "設計の考え方"),
         ("separate-projects", "Separate projects", "モデルとアプリを分ける"),
     ]),

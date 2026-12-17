@@ -65,6 +65,18 @@ jobs:
             test "$TRIGGER_ID" = "$id"
             test "$TRIGGER_ATTEMPT" = "$attempt"
           fi
+          # A release commit passes Verify before its package can be published.
+          guide=$(gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/docs/quick-start.md?ref=$GITHUB_SHA")
+          version=$(sed -nE 's/^dotnet package add Immutive\.StructuralView .*--version ([0-9]+\.[0-9]+\.[0-9]+) --source .*/\1/p' <<< "$guide")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          package="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/Immutive.StructuralView.$version.nupkg"
+          grep -Fq "]($package)" <<< "$guide"
+          assets=$(gh api "$repo/releases?per_page=100" --paginate --jq \
+            '.[] | select(.draft == false and .prerelease == false) | .assets[] | select(.state == "uploaded") | .browser_download_url')
+          if ! grep -Fxq "$package" <<< "$assets"; then
+            echo "::notice::Run Publish Pages on main after publishing the v$version package."
+            exit 0
+          fi
           echo "run_id=$id" >> "$GITHUB_OUTPUT"
           echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
       - name: Download only the tested site from the verified run

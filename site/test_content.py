@@ -1,12 +1,15 @@
 """Check the generated articles separately from the page template."""
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from urllib.parse import unquote, urljoin, urlsplit
 
 from check_links import check
 from content import render, sources
+from layout import Page
+from navigation import RELEASE
 
 
 class Article(HTMLParser):
@@ -42,6 +45,28 @@ class Article(HTMLParser):
 
 
 class ContentTests(unittest.TestCase):
+    def test_guide_index_points_to_the_release_and_only_upgrades_from_older_versions(self):
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        for suffix in (".md", ".ja.md"):
+            index = (docs / ("README" + suffix)).read_text(encoding="utf-8")
+            def labels(guide):
+                return re.findall(r"\[([^\]]+)\]\(" + re.escape(guide + suffix) + r"(?:#[^)]*)?\)", index)
+
+            self.assertIn(f"v{RELEASE}", " ".join(labels("quick-start")))
+            upgrades = re.findall(r"v(\d+\.\d+\.\d+)", " ".join(labels("compatibility")))
+            self.assertTrue(upgrades)
+            for version in upgrades:
+                self.assertLess(tuple(map(int, version.split("."))), tuple(map(int, RELEASE.split("."))))
+
+    def test_quick_start_stays_on_the_release_as_the_tutorial_moves_on(self):
+        for ja, stable, development in [(False, "Release", "Development"), (True, "配布版", "開発版")]:
+            for version in (RELEASE, "1.0.0-preview.1"):
+                quick = Page(ja, "docs/quick-start/", "revision", version)
+                tutorial = Page(ja, "docs/package-usage/", "revision", version)
+                self.assertEqual(quick.version_label(), f"{stable} v{RELEASE}")
+                expected = quick.version_label() if version == RELEASE else f"{development} {version}"
+                self.assertEqual(tutorial.version_label(), expected)
+
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)

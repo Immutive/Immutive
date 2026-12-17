@@ -27,7 +27,7 @@ For a model you can annotate, start with the generator. A [handwritten definitio
 
 ## How can we decide as a team?
 
-1. **Try a copy.** Use the [released package](overview.md#install-the-published-version) in a separate app. For the upcoming version, use the [development tutorial](package-usage.md). The Playground follows development.
+1. **Try a copy.** Add the [released package](overview.md#install-the-published-version) to a separate app. Follow the [order tutorial](package-usage.md) to compare by ID and restore a selection.
 2. **Check one report in parallel.** Keep the current output. Feed both implementations the same two snapshots. Check the IDs, changed values and omissions for a move, a deletion and a hidden charge.
 3. **Measure the cost.** Compare elapsed time and allocations on representative data. Separate building the schema from reusing it. Check the [measurements](../benchmarks/README.md) and [comparison conditions](../benchmarks/Competitors/README.md) before extrapolating.
 4. **Keep a way back.** Switch one report at a time. Preserve the old settings and reader until the new results are accepted. If they differ, keep serving the original report and retain the failing example as a test.

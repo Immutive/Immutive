@@ -11,15 +11,15 @@ For an existing app, check the .NET, C# and package versions in both projects. G
 
 ## Start with two empty projects
 
-For the **v0.3.0 release**, download the package from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) and use the [v0.3.0 instructions](https://github.com/Immutive/StructuralView/blob/v0.3.0/skills/structuralview/SKILL.md).
+Download **v0.4.0** from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) or [build the package from source](../../docs/overview.md#build-the-package-from-source).
 
-The steps below use **development version `0.4.0-alpha.1`**. [Build the package from source](../../docs/overview.md#build-the-package-from-source) and put `Immutive.StructuralView.0.4.0-alpha.1.nupkg` in a `packages` folder under an empty working directory. Leave the file unopened and run these commands from the working directory with the .NET 10 or 11 SDK.
+Put `Immutive.StructuralView.0.4.0.nupkg` in a `packages` folder under an empty working directory. Leave the file unopened. Run the commands from the working directory.
 
 ```sh
 dotnet new classlib --name Models --no-restore
 dotnet new console --name Review --no-restore
-dotnet package add Immutive.StructuralView --project Models --version 0.4.0-alpha.1 --no-restore
-dotnet package add Immutive.StructuralView --project Review --version 0.4.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 0.4.0 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 0.4.0 --no-restore
 dotnet reference add Models --project Review
 dotnet restore Review --source ./packages --no-http-cache
 ```

@@ -12,12 +12,12 @@ Run the [verification steps](verification.md) from a Git checkout. The [package 
 
 ## Debug the version you installed
 
-Version 0.3.0 embeds the debug symbols for both the library and the source generator. Enable Source Link in your debugger. If your IDE skips external code, allow stepping into library code. The debugger can fetch the source from GitHub at the recorded commit. Generated files are in the embedded PDB. You do not need a separate symbol package. Local paths are normalized to `/_/src/`, and the CodeView entry contains only the PDB file name.
+Version 0.4.0 embeds the debug symbols for both the library and the source generator. Enable Source Link in your debugger. If your IDE skips external code, allow stepping into library code. The debugger can fetch the source from GitHub at the recorded commit. Generated files are in the embedded PDB. You do not need a separate symbol package. Local paths are normalized to `/_/src/`, and the CodeView entry contains only the PDB file name.
 
 To inspect a downloaded package, check out its tag and run the following command from the repository root. Place the file in `packages` first.
 
 ```sh
-python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.3.0.nupkg --online
+python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.4.0.nupkg --online
 ```
 
 The [Source Link check](../eng/verify_source_link.py) compares the document paths and SHA-256 checksums in each PDB with that commit in Git. The `--online` option also retrieves each referenced source from GitHub and checks its bytes. Standard CI runs the local comparison. The release workflow runs both checks before uploading the package.
@@ -32,13 +32,13 @@ The [installation checks](../eng/verify_usage.py) verify both online index URLs 
 
 ## Check a downloaded file
 
-Download the nupkg from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0). Run this command in the download directory, then compare the digest with the SHA-256 in the release notes.
+Download the nupkg from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0). Run this command in the download directory, then compare the digest with the SHA-256 in the release notes.
 
 ```sh
-sha256sum Immutive.StructuralView.0.3.0.nupkg
+sha256sum Immutive.StructuralView.0.4.0.nupkg
 ```
 
-In PowerShell, use `Get-FileHash Immutive.StructuralView.0.3.0.nupkg -Algorithm SHA256`. For the older v0.2.0 package, the SHA-256 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml).
+In PowerShell, use `Get-FileHash Immutive.StructuralView.0.4.0.nupkg -Algorithm SHA256`. For the older v0.2.0 package, the SHA-256 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml).
 
 ## Check the license
 
@@ -54,9 +54,16 @@ Once the candidate is ready, compare it with the [latest benchmark record](../be
 
 ## Build a candidate from a tag
 
-The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.3.0`. The workflow rejects development suffixes such as `-alpha.1`.
+The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.4.0`. The workflow rejects development suffixes such as `-alpha.1`.
 
 1. The [packaging script](../eng/pack.py) checks the clean working tree, tagged commit, package version and metadata. It builds the package once.
 2. Separate applications consume that exact file on .NET 10, .NET 11 and Linux x64 Native AOT. The script checks their results and verifies that the package SHA-256 stays the same throughout testing.
 3. The workflow rechecks the remote tag and draft, then attaches the verified file. It never overwrites an asset. Find the SHA-256 in the workflow summary.
 4. Publication is a separate decision. After publication, download the file and compare its SHA-256 with the recorded digest.
+
+Check out the tag with its Git history and build in Release mode. Run the second command once for the draft and again for a fresh download after publication. Set `PACKAGE` to the downloaded file path and `SHA256` to the digest from the packaging workflow. The check runs offline against the tag, build output, embedded Source Link data and README links.
+
+```sh
+dotnet build src/StructuralView -c Release
+python eng/dev.py check release "$PACKAGE" --sha256 "$SHA256"
+```

@@ -8,16 +8,16 @@ Compare three values in two versions of an order. The shipping fee and the unit 
 
 ## Add StructuralView to a project
 
-Use the .NET 10 or 11 SDK for the **v0.3.0 release**. To start from an empty directory, follow the [v0.3.0 quick start](quick-start.md) from model to output.
+Use the .NET 10 or 11 SDK for the **v0.4.0 release**. To start from an empty directory, follow the [v0.4.0 quick start](quick-start.md) from model to output.
 
-This branch targets **`0.4.0-alpha.1`**. To try the development version, [build the package from source](#build-the-package-from-source) and follow the [development example](package-usage.md).
+For a complete report, follow the [order tutorial](package-usage.md). You can also [build the package from source](#build-the-package-from-source).
 
 ### Install the published version
 
-Download `Immutive.StructuralView.0.3.0.nupkg` from [GitHub Releases for v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0). Place the unopened file in a `packages` folder in your project directory. Run this command from the project directory.
+Download `Immutive.StructuralView.0.4.0.nupkg` from [GitHub Releases for v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0). Place the unopened file in a `packages` folder in your project directory. Run this command from the project directory.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.3.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 0.4.0 --source ./packages
 ```
 
 The command uses only the local folder for this restore. If the project needs other feeds, add the folder alongside them in your `NuGet.Config` and omit `--source ./packages`.
@@ -131,7 +131,7 @@ If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/St
 
 ## Build the package from source
 
-From the repository root, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.0.4.0-alpha.1.nupkg` to `artifacts/packages`.
+From the repository root, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.0.4.0.nupkg` to `artifacts/packages`.
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages
