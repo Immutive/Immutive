@@ -428,9 +428,18 @@ def main() -> int:
             package = ARTIFACTS / f"{PACKAGE_ID}.{current}.nupkg"
             package_commit = inspect_package(package, current)
             report["steps"].append(phase)
+            if baseline:
+                print(f"Package size: {package.stat().st_size} bytes; released baseline: {baseline.stat().st_size} bytes.", flush=True)
             phase = "Source Link"
             report["source_link"] = check_source_link(package_commit)
             if not report["source_link"].startswith("not verified"):
+                # objの生成物だけでなく、配布されるDLL自身のPDB・Source Linkを確認する。
+                checker = ROOT / "eng/check_debug_symbols.cs"
+                run("dotnet", "run", "--file", str(checker), "--", str(package), report["source_link"])
+                wrong_commit = "0" * len(report["source_link"])
+                negative = run("dotnet", "run", "--file", str(checker), "--", str(package), wrong_commit, capture=True)
+                require(negative.returncode != 0 and "Source Link does not point to the verified commit" in negative.stdout,
+                        "Embedded PDB checker must reject an incorrect Source Link commit.")
                 report["steps"].append(phase)
             phase = "API baseline"
             report["api_baseline"] = check_baseline(package, baseline, config)

@@ -21,6 +21,14 @@ dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
 
 ソースとパッケージにはApache-2.0を適用します。アーカイブに`LICENSE`と`NOTICE`を含め、NuGetのライセンス式は`Apache-2.0`です。
 
+## ライブラリのソースコードをデバッグする
+
+Runtimeの両TFMとAnalyzerのDLLにはPortable PDBを埋め込み、Source Linkでビルド時のGitコミットのソースを参照します。別のシンボルパッケージは不要です。
+
+Visual Studioで利用プロジェクトをデバッグするには、[デバッグ設定](https://learn.microsoft.com/ja-jp/visualstudio/debugger/how-to-improve-diagnostics-debugging-with-sourcelink)の「ツール > オプション > デバッグ > 全般」で「マイ コードのみを有効にする」を無効にし、「Source Link サポートを有効にする」を有効にします。ライブラリの呼び出しでステップイン（F11）するか、モジュールウィンドウでシンボルの状態を確認してください。
+
+GitHub上の対応するコミットへアクセスできることが必要です。Releaseビルドでは最適化によりステップ位置やローカル変数の表示が変わる場合があります。デバッグシンボルの埋め込みは最適化を無効にしません。
+
 ## Analyzer
 
 VC001・VC002・VC003は既定でエラーです。VC001は1.0.0では警告だったため、更新時には組み込み参照比較の修正が必要になる場合があります。参照同一性の比較が意図的なら `ReferenceEquals` を使用してください。Analyzerは静的に識別できる値コレクションの組み込み参照比較を検出します。dynamicの実行時の値は解析しません。

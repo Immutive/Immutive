@@ -21,6 +21,14 @@ The [release workflow](releasing.md) validates the package on modern .NET and Wi
 
 The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTICE`, and its NuGet license expression is `Apache-2.0`.
 
+## Debug library source code
+
+The runtime assemblies for both target frameworks and the analyzer assembly contain embedded Portable PDBs, with Source Link pointing to the exact Git commit used to build them. No separate symbol package is required.
+
+In Visual Studio, open Tools > Options > Debugging > General, disable Just My Code and enable Source Link support. Step into a library call (F11), or check the Modules window for symbol status. See [Source Link debugging](https://learn.microsoft.com/en-us/visualstudio/debugger/how-to-improve-diagnostics-debugging-with-sourcelink).
+
+The corresponding GitHub commit must be accessible. Release optimizations can affect stepping and the availability of local variables. Embedding debug symbols does not disable optimization.
+
 ## Analyzer
 
 VC001, VC002 and VC003 are errors by default. VC001 was a warning in version 1.0.0; upgrading may require correcting built-in reference comparisons. Use `ReferenceEquals` for intentional identity comparisons. The analyzer detects built-in reference equality on statically identifiable value collections; it does not analyze dynamic runtime values.
