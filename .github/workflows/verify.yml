@@ -70,7 +70,7 @@ jobs:
       - name: Check examples, contracts and package
         if: matrix.suite == 'contracts'
         run: python eng/dev.py check contracts
-      - name: Rebuild the v0.2.0 consumer and run the v0.3.0 binary with the candidate DLL
+      - name: Rebuild the v0.2.0 consumer and run v0.3.0 and v0.4.0 clients with the candidate DLL
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,9 +83,13 @@ jobs:
           binary="Immutive.StructuralView.0.3.0.nupkg"
           gh release download v0.3.0 --pattern "$binary" --dir "$RUNNER_TEMP"
           echo "107698e479ab68c46fb9d5afe86185942229d48bbf5e8271ec8d4970a1b54ef5  $RUNNER_TEMP/$binary" | sha256sum --check
+          report="Immutive.StructuralView.0.4.0.nupkg"
+          gh release download v0.4.0 --pattern "$report" --dir "$RUNNER_TEMP"
+          echo "d6cb7f4b990ee6bccf09df3f6d85e8f336feaba98b1bd2853223fc84dec1a067  $RUNNER_TEMP/$report" | sha256sum --check
           dotnet pack src/StructuralView -c Release --no-build -warnaserror -o "$RUNNER_TEMP/feed"
           python eng/compat.py "$RUNNER_TEMP"/feed/*.nupkg \
-            --baseline "$RUNNER_TEMP/$file" --binary-baseline "$RUNNER_TEMP/$binary"
+            --baseline "$RUNNER_TEMP/$file" --binary-baseline "$RUNNER_TEMP/$binary" \
+            --report-baseline "$RUNNER_TEMP/$report"
       - name: Compare the packaged binaries, XML documentation, manifest, README and license across two worktrees
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
         shell: bash

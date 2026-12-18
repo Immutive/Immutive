@@ -38,6 +38,8 @@ NuGet のクライアントでは、手元にリポジトリがなくても READ
 sha256sum Immutive.StructuralView.0.4.0.nupkg
 ```
 
+リリースノートの SHA-256 は GitHub から取得したファイルの値です。NuGet.org では公開時にリポジトリ署名が加わるため、ファイル全体のハッシュ値は変わります。NuGet.org で配布された版では[署名を検証して内容を照合](../eng/README.ja.md#github-の配布物を-nugetorg-で公開する)します。`.signature.p7s` 以外の全ファイルが GitHub の配布物と一致することを確認します。
+
 PowerShell では `Get-FileHash Immutive.StructuralView.0.4.0.nupkg -Algorithm SHA256` を使えます。旧版 v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。[CI で使う値](../.github/workflows/verify.yml)と一致することを確認します。別の版では、その版のリリースノートに記載された値を使ってください。
 
 ## 利用条件を確認する

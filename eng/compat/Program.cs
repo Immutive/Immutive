@@ -89,14 +89,43 @@ static async Task Run(string[] args)
         File.WriteAllText(args[2], selection.SaveSelection());
         CheckRestored(args[3]);
 #if BINARY_CLIENT
-        // Keep the original client and model. Only the candidate can save an enum key.
-        // アプリとモデルは固定し、列挙キーの個別指定は候補版だけで保存する。
+        // Both clients restore all keys. Only the v0.4.0 client can also load a single bit.
+        // 全ビットの選択は両版で復元できる。個別ビットを読み込めるのは v0.4.0 以降。
         var flags = StructureFlags.Set<FileAccess>("access", out var bits);
         if (args[4] == "save-all")
             File.WriteAllText("all.json", flags.Select(bits.AllKeys()).SaveSelection());
         if (flags.RestoreSelection(File.ReadAllText("all.json")).Read(FileAccess.ReadWrite).Values
                 .Select(v => v.Value).ToArray() is not [FileAccess.Read, FileAccess.Write])
             throw new InvalidOperationException("全ビットの選択を復元できません。");
+#if REPORT_CLIENT
+        File.WriteAllText(args[2] + ".bit", flags.Select(bits.Key(FileAccess.Write)).SaveSelection());
+        var restored = flags.RestoreSelection(File.ReadAllText(args[3] + ".bit"));
+        if (restored.Read(FileAccess.ReadWrite).Values.Single().Value is not FileAccess.Write)
+            throw new InvalidOperationException("別の版で保存した個別ビットの選択を復元できません。");
+
+        var report = selection.Compare(before, after).ForDisplay(new StructureStyle
+        {
+            Culture = System.Globalization.CultureInfo.InvariantCulture,
+            UICulture = System.Globalization.CultureInfo.GetCultureInfo("en")
+        });
+        var layout = new StructureLayout.Flat();
+        using var json = new StringWriter();
+        using var xml = new StringWriter();
+        report.WriteJson(json, layout);
+        report.WriteXml(xml, layout);
+        if (report.RenderJson(layout) != json.ToString() || report.RenderXml(layout) != xml.ToString())
+            throw new InvalidOperationException("文字列と TextWriter の出力が異なります。");
+        using var document = System.Text.Json.JsonDocument.Parse(json.ToString());
+        // A flat report also lists the unchanged ancestors of the modified price.
+        // 平らな表には、変更した単価の上にあるグループも出力される。
+        var jsonCells = document.RootElement.GetProperty("blocks").EnumerateArray().Single()
+            .GetProperty("rows").EnumerateArray().Select(r => r.EnumerateArray().Select(c => c.GetString()).ToArray())
+            .Single(cells => cells.Last() == "Modified");
+        var xmlCells = System.Xml.Linq.XElement.Parse(xml.ToString()).Descendants("row")
+            .Select(r => r.Elements("cell").Select(c => c.Value).ToArray()).Single(cells => cells.Last() == "Modified");
+        if (jsonCells is not ["Lines / 7 / Price", "100", "50", "Modified"] || !jsonCells.SequenceEqual(xmlCells))
+            throw new InvalidOperationException($"価格 100 → 50 を確認できません。{json} / {xml}");
+#else
         if (args[4] == "save-bit")
         {
             var bit = flags.Select(bits.Key(FileAccess.Write)).SaveSelection();
@@ -110,6 +139,7 @@ static async Task Run(string[] args)
             catch (StructureSelectionRestoreException error) when (error.Errors.Single().SelectionIndex == 0) { return; }
             throw new InvalidOperationException("旧版が未対応の列挙キーを受理しました。");
         }
+#endif
 #endif
     }
     else

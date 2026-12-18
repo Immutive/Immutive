@@ -18,6 +18,7 @@ SAMPLE = Path(__file__).resolve().parent / "compat"
 PACKAGE = "Immutive.StructuralView"
 BASE = "0.2.0"
 BINARY_BASE = "0.3.0"
+REPORT_BASE = "0.4.0"
 CONTRACTS = ("api", "generated", "diagnostics")
 EXECUTABLE = Path("bin/Release/net10.0/Compatibility.dll")
 
@@ -46,7 +47,8 @@ def build_consumer(root, package, *, baseline=None, target="net10.0"):
 </configuration>""", encoding="utf-8")
     subprocess.run(["dotnet", "build", "-c", "Release", "-warnaserror", "-p:ConsumerVersion=" + version,
                     "-p:ConsumerTarget=" + target, f"-p:Candidate={str(baseline is None).lower()}",
-                    f"-p:BinaryClient={str(baseline == BINARY_BASE).lower()}",
+                    f"-p:BinaryClient={str(baseline in (BINARY_BASE, REPORT_BASE)).lower()}",
+                    f"-p:ReportClient={str(baseline == REPORT_BASE).lower()}",
                     "-p:RestorePackagesPath=" + str(root / "packages")],
                    cwd=root, check=True)
     restored = root / "packages" / PACKAGE.lower() / version / f"{PACKAGE.lower()}.{version}.nupkg"
@@ -61,7 +63,7 @@ def inspect(root, package, *, baseline=None):
     return version
 
 
-def check_binary(root, previous, candidate):
+def check_binary(root, previous, candidate, baseline):
     def runtime(package):
         with ZipFile(package) as archive:
             return archive.read(f"lib/net10.0/{PACKAGE}.dll")
@@ -69,8 +71,8 @@ def check_binary(root, previous, candidate):
     published = runtime(previous)
     replacement = runtime(candidate)
     for target in TARGETS:
-        client = root / target
-        build_consumer(client, previous, baseline=BINARY_BASE, target=target)
+        client = root / f"{baseline}-{target}"
+        build_consumer(client, previous, baseline=baseline, target=target)
         executable = client / "bin/Release" / target / EXECUTABLE.name
         compiled = executable.read_bytes()
         library = executable.with_name(PACKAGE + ".dll")
@@ -84,10 +86,10 @@ def check_binary(root, previous, candidate):
         library.write_bytes(replacement)
         run(replacement, "candidate.json", "published.json", "save-bit")
         library.write_bytes(published)
-        run(published, "published.json", "candidate.json", "reject-bit")
+        run(published, "published.json", "candidate.json", "reject-bit" if baseline == BINARY_BASE else "restore-bit")
         if executable.read_bytes() != compiled:
             raise RuntimeError(f"{target} で利用側のバイナリが変更されました。")
-        print(f"{target} v{BINARY_BASE} の利用側で候補版の DLL と選択の相互復元を確認しました。", flush=True)
+        print(f"{target} v{baseline} の利用側で候補版の DLL と選択の相互復元を確認しました。", flush=True)
 
 
 def read(path):
@@ -126,6 +128,7 @@ def main():
     parser.add_argument("package", type=Path, help="候補版の nupkg")
     parser.add_argument("--baseline", type=Path, help=f"{BASE} の nupkg もビルドと実行で照合する")
     parser.add_argument("--binary-baseline", type=Path, help=f"{BINARY_BASE} でビルドした利用側を候補版の DLL で実行する")
+    parser.add_argument("--report-baseline", type=Path, help=f"{REPORT_BASE} の利用側で列挙キーと JSON・XML 出力を確認する")
     parser.add_argument("--update", action="store_true", help="候補版との差分を更新する")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
@@ -133,12 +136,14 @@ def main():
         previous = Path(folder) / "previous" if args.baseline else None
         version = inspect(current, args.package)
         if args.binary_baseline:
-            check_binary(Path(folder), args.binary_baseline, args.package)
+            check_binary(Path(folder), args.binary_baseline, args.package, BINARY_BASE)
+        if args.report_baseline:
+            check_binary(Path(folder), args.report_baseline, args.package, REPORT_BASE)
             # During development the quick start still targets the last published package.
             # 開発版の期間は最初の比較で直近の配布版を使う。正式版では配布候補自体を検査する。
             if "-" in version:
                 from verify_usage import verify_quick_start
-                verify_quick_start(args.binary_baseline, BINARY_BASE)
+                verify_quick_start(args.report_baseline, REPORT_BASE)
         if previous:
             inspect(previous, args.baseline, baseline=BASE)
             for source, destination in ((previous, current), (current, previous)):

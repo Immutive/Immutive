@@ -108,17 +108,20 @@ dotnet pack src/StructuralView -c Release -o artifacts/compat
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
 ```
 
-Keep just one candidate in the output directory. To repeat the [Linux CI checks](../.github/workflows/verify.yml), place the [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) and [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) release packages in `artifacts/baseline`. [Check both SHA-256 digests](distribution.md#check-a-downloaded-file) before running the generators and client code. You can use either option separately.
+Keep just one candidate in the output directory. To repeat the [Linux CI checks](../.github/workflows/verify.yml), place the [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0), [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0), and [v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) release packages in `artifacts/baseline`. [Check all three SHA-256 digests](distribution.md#check-a-downloaded-file) before running the generators and client code. Each option can run independently.
 
 ```sh
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \
   --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg \
-  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg
+  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg \
+  --report-baseline artifacts/baseline/Immutive.StructuralView.0.4.0.nupkg
 ```
 
 `--baseline` checks the recorded baseline against the actual old package, verifies restore in both directions and checks rejection and reselection when downgrading a new field. The v0.2.0 client binary cannot resolve its previous assembly reference with only the new DLL available. Rebuilding the same client source against the candidate restores the price of line 7 from the saved selection.
 
 `--binary-baseline` builds the [order client](../eng/compat/Program.cs) once per target (.NET 10 and .NET 11) against v0.3.0. It keeps the client and generated model unchanged and replaces only `Immutive.StructuralView.dll`. Each process checks the loaded DLL against the SHA-256 digest of the DLL in the corresponding package. Each version restores the typed selection `lines.ByKey(7).Price` saved by the other. The check verifies key 7 and the price change from 100 to 50 after reordering. Both versions can restore a selection of all flags from v0.3.0. The candidate can restore a single bit it saved and v0.3.0 rejects that selection at index 0. Other combinations of a regenerated model DLL and an old client require separate checks.
+
+`--report-baseline` repeats the DLL swap with an application built against v0.4.0. The app saves a single flag with each DLL and restores it with the other. The JSON and XML reports must agree on the change from 100 to 50, and the string and `TextWriter` overloads must agree within each format.
 
 ### Read the differences
 

@@ -6,7 +6,7 @@
 
 Open with **Define once. View anywhere.** and explain which .NET data operations share a definition. The first diagram uses the model and JSON report from the schema guide. Switch from unit price to subtotal to see the screen, report and audit log change together. Next, reproduce the mismatch between the screen and report with [example 48](Scenarios/Case48.cs) at 50. Keep the C# comparison, alternatives and adoption criteria close to that example.
 
-Start with the [quick start](../docs/quick-start.md) before the [order tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate. The [binary compatibility check](../eng/compat.py) still starts with a v0.3.0 consumer.
+Start with the [quick start](../docs/quick-start.md) before the [order tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate. The [binary compatibility check](../eng/compat.py) runs consumers built against v0.3.0 and v0.4.0.
 
 The Playground shows a labeled recording of example 48 while loading and when scripts are unavailable. The browser checks cover startup delays, a failed script request, missing WebAssembly and retrying the same link. They also check both languages with JavaScript disabled. An actual startup error must only appear after the failure.
 

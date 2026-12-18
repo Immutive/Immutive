@@ -19,12 +19,27 @@ python eng/dev.py check bookmarks --base origin/main
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |
 | `check browser` | Repeat the browser checks on the local build. Rebuild with `check site` after changing its inputs. |
 | `check release PACKAGE --sha256 HASH` | Check a download against the packaging workflow digest, the local release tag and the Release build. [Steps](../docs/distribution.md#check-a-downloaded-file) |
+| `check nuget VERSION --sha256 HASH` | Read the public GitHub release, tag and package. Add `--published` to verify the NuGet.org copy and restore with both SDKs. [Steps](#publish-an-existing-release-to-nugetorg) |
 | `check published` | Read the live Pages site over HTTPS. Verify URLs, language and revision against HEAD before testing the published app. No deployment. |
 | `check pr NUMBER` | With authenticated GitHub CLI, check a clean checkout, a same-repository PR to main, fast-forward ancestry, merge status and the latest Verify run. Review comments and recheck the head before integrating. |
 
 `REF` defaults to local `origin/main`. No fetch is implicit. Use a known previous commit when both refs point at the same revision. CI uses the PR base or the previous main commit. Keep old anchors with `<a id="old-heading"></a>`. The check applies the current renderer to both sets of sources. If routing or slug generation changes, also compare the generated sites.
 
 Add `--full` to `check site` or `check browser` to exercise every input, search destination and four viewport widths locally. Ordinary CI tests every example at 7 and 33 in Chromium and checks all inputs in .NET. These checks do not measure usability.
+
+## Publish an existing release to NuGet.org
+
+Start with [GitHub Releases](../docs/distribution.md). Use the original package and the SHA-256 from the successful packaging run. This read-only example checks v0.4.0. Fetch the tag and its history first.
+
+```sh
+python eng/dev.py check nuget 0.4.0 --sha256 d6cb7f4b990ee6bccf09df3f6d85e8f336feaba98b1bd2853223fc84dec1a067
+```
+
+The [NuGet.org workflow](../.github/workflows/nuget.yml) runs manually on the latest verified `main`. Set `version` without the leading `v` and supply the same digest as `sha256`. Leave `nuget_user` empty for both checks.
+
+1. **check** is the default. It verifies the public release, tag, asset, digest, package ID and source commit. It cannot obtain an OIDC token.
+2. **publish** requires a release decision. First restrict the GitHub environment `nuget` to the `main` branch. On NuGet.org choose the intended owner and create a [Trusted Publishing policy](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) for repository owner `Immutive`, repository `StructuralView`, workflow file `nuget.yml` and environment `nuget`. Limit the package pattern to `Immutive.StructuralView`. Allow creation for the first upload. Use the policy creator’s NuGet.org profile name for `nuget_user`. Workflow inputs are visible. Never supply a key or an email address. Only the publish job requests a temporary key. It rechecks the file and sends it without rebuilding.
+3. **verify-published** checks the NuGet.org signature, compares every other ZIP entry and runs the quick start with both SDKs using only NuGet.org and empty caches. Run it after indexing. The local equivalent adds `--published` to the command above. If indexing is pending or the upload outcome is uncertain, check the status before retrying verification. A published ID and version cannot be replaced.
 
 ## Commit under an agreed identity
 

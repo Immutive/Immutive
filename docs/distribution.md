@@ -38,6 +38,8 @@ Download the nupkg from [GitHub Releases](https://github.com/Immutive/Structural
 sha256sum Immutive.StructuralView.0.4.0.nupkg
 ```
 
+The SHA-256 in the release notes applies to the original GitHub download. NuGet.org adds a repository signature when it publishes a package, so the complete file hash changes. For packages available on NuGet.org, [verify the signature and compare the contents](../eng/README.md#publish-an-existing-release-to-nugetorg). Every file except `.signature.p7s` must match the GitHub download.
+
 In PowerShell, use `Get-FileHash Immutive.StructuralView.0.4.0.nupkg -Algorithm SHA256`. For the older v0.2.0 package, the SHA-256 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml).
 
 ## Check the license

@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Immutive.StructuralView"
 GUIDE = "docs/package-usage.md"
 QUICK = "docs/quick-start.md"
+NUGET_ORG = "https://api.nuget.org/v3/index.json"
 SKILL = "skills/structuralview/SKILL.md"
 ONLINE_GUIDES = {"": "https://immutive.github.io/StructuralView/docs/",
                  ".ja": "https://immutive.github.io/StructuralView/ja/docs/"}
@@ -116,12 +117,15 @@ def sdks():
         yield f"{major}.0.{max(map(int, patches))}"
 
 
-def check_restore(root, project, version, package):
+def check_restore(root, project, version, package, *, online=False):
     assets = json.loads((root / project / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
-    sources = {Path(path).resolve() for path in assets["project"]["restore"]["sources"]}
+    sources = set(assets["project"]["restore"]["sources"])
+    expected = {NUGET_ORG} if online else {root / "packages"}
+    if not online:
+        sources = {Path(path).resolve() for path in sources}
     folders = {Path(path).resolve() for path in assets["packageFolders"]}
     packages = {key for key, item in assets["libraries"].items() if item["type"] == "package"}
-    if (sources != {root / "packages"} or folders != {root / "cache"} or
+    if (sources != expected or folders != {root / "cache"} or
             packages != {f"{PACKAGE}/{version}"}):
         raise RuntimeError(f"{project} で指定外のソース、キャッシュ、依存関係を検出しました。")
     restored = root / "cache" / PACKAGE.lower() / version / package.name.lower()
@@ -129,7 +133,7 @@ def check_restore(root, project, version, package):
         raise RuntimeError(f"{project} の復元結果が配布物と異なります。")
 
 
-def try_guide(package, source, version, sdk, document):
+def try_guide(package, source, version, sdk, document, *, online=False):
     guide = (source / document).read_text(encoding="utf-8")
     examples = blocks(guide, "csharp")
     paths = {GUIDE: ["OrderGuide/Program.cs"], QUICK: ["FirstView/Program.cs"],
@@ -142,8 +146,13 @@ def try_guide(package, source, version, sdk, document):
         root = Path(folder).resolve()
         home = root / "home"
         home.mkdir()
-        (root / "packages").mkdir()
-        shutil.copyfile(package, root / "packages" / package.name)
+        if online:
+            if document != QUICK or commands[0].count("--source ./packages") != 1:
+                raise RuntimeError("最初の比較のパッケージ取得元を確認してください。")
+            commands[0] = commands[0].replace("--source ./packages", "--source " + NUGET_ORG)
+        else:
+            (root / "packages").mkdir()
+            shutil.copyfile(package, root / "packages" / package.name)
         # Visual Studio などが追加したコンピューター共通のフォルダーも使用しない。
         (root / "NuGet.Config").write_text(
             "<configuration><packageSources><clear /></packageSources>"
@@ -181,7 +190,7 @@ def try_guide(package, source, version, sdk, document):
         for command in commands[0].splitlines():
             execute(command)
         for path, code in zip(paths, examples):
-            check_restore(root, Path(path).parent, version, package)
+            check_restore(root, Path(path).parent, version, package, online=online)
             (root / path).write_text(code, encoding="utf-8")
 
         expected, = blocks(guide, "markdown" if document == GUIDE else "text")

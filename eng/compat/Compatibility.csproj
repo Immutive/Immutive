@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <DefineConstants Condition="'$(Candidate)' == 'true'">$(DefineConstants);CANDIDATE</DefineConstants>
     <DefineConstants Condition="'$(BinaryClient)' == 'true'">$(DefineConstants);BINARY_CLIENT</DefineConstants>
+    <DefineConstants Condition="'$(ReportClient)' == 'true'">$(DefineConstants);REPORT_CLIENT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Immutive.StructuralView" Version="[$(ConsumerVersion)]" />

@@ -118,17 +118,20 @@ dotnet pack src/StructuralView -c Release -o artifacts/compat
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
 ```
 
-出力先には候補版を一つだけ置きます。[Linux の CI](../.github/workflows/verify.yml) と同じ検査をするには、[v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) と [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) の配布パッケージを `artifacts/baseline` に置きます。生成器と利用側のコードを実行する前に、[両方の SHA-256 を照合](distribution.ja.md#入手したファイルを確かめる)してください。オプションは片方だけでも使えます。
+出力先には候補版を一つだけ置きます。[Linux の CI](../.github/workflows/verify.yml) と同じ検査をするには、[v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0)、[v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0)、[v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) の配布パッケージを `artifacts/baseline` に置きます。生成器と利用側のコードを実行する前に、[各ファイルの SHA-256 を照合](distribution.ja.md#入手したファイルを確かめる)してください。各オプションは単独でも使えます。
 
 ```sh
 python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \
   --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg \
-  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg
+  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg \
+  --report-baseline artifacts/baseline/Immutive.StructuralView.0.4.0.nupkg
 ```
 
 `--baseline` は旧版の実物から基準を再確認し、両版での選択の相互復元と、追加項目を旧版に戻したときの拒否・再選択を検査します。さらに、v0.2.0 でコンパイルした利用側が候補版の DLL だけでは旧名の参照を解決できないことと、同じ利用側のソースを候補版で再ビルドすると元の選択から明細 7 の価格を取得できることを確認します。
 
 `--binary-baseline` は v0.3.0 を参照する[注文の利用例](../eng/compat/Program.cs)を .NET 10 と .NET 11 でそれぞれ一度だけビルドします。利用側と生成したモデルをそのままにして、`Immutive.StructuralView.dll` だけを差し替えます。実行のたびに、読み込んだ DLL の SHA-256 を対象パッケージ内の DLL と照合します。型付きの指定 `lines.ByKey(7).Price` を両版で保存し、互いに復元します。明細を並べ替えてもキーが 7 で、価格が 100 から 50 に変わることを確認します。両版で v0.3.0 の全ビットの選択を復元します。候補版が保存した個別のビットの指定は候補版で復元でき、v0.3.0 では選択番号 0 で拒否されることを確かめます。モデル DLL だけを生成し直して古い利用側と組み合わせる場合は別途検査が必要です。
+
+`--report-baseline` は v0.4.0 でビルドしたアプリで同様に DLL を差し替えます。各版で保存した個別のビットをもう一方の版で復元します。JSON と XML の帳票で単価の変化が 100 から 50 になること、形式ごとに文字列と `TextWriter` の出力が一致することも確認します。
 
 ### 差分の読み方
 

@@ -43,6 +43,10 @@ def parser():
     release = tests.add_parser("release", help="ダウンロードした配布物の SHA-256、タグ、Release ビルドと文書を照合")
     release.add_argument("package", type=Path, help="GitHub Releases から取得した nupkg")
     release.add_argument("--sha256", required=True, help="配布ワークフローが記録した SHA-256")
+    nuget = tests.add_parser("nuget", help="GitHub の公開パッケージを取得して照合。投稿は行わない")
+    nuget.add_argument("version", help="先頭の v を除いた正式版の版番号")
+    nuget.add_argument("--sha256", required=True, help="配布ワークフローが記録した SHA-256")
+    nuget.add_argument("--published", action="store_true", help="NuGet.org の署名、内容と両 SDK での導入も確認")
     bookmarks = tests.add_parser("bookmarks", help="以前のガイド URL と見出しを照合")
     site = tests.add_parser("site", help="旧リンクの検査、公開用ビルド、ブラウザー検査を順に実行")
     browser = tests.add_parser("browser", help="ビルド済みのサイトを Chromium で再検査")
@@ -72,6 +76,9 @@ def execute(args):
     elif target == "release":
         from verify_distribution import verify_release
         verify_release(args.package.resolve(), ROOT, args.sha256)
+    elif target == "nuget":
+        from verify_nuget import check_nuget
+        check_nuget(ROOT, args.version, args.sha256, args.published)
     elif target == "quick":
         from verify import preflight
         preflight()
