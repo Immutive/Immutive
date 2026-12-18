@@ -175,6 +175,9 @@ def preflight():
             from verify_usage import GUIDE, blocks
             examples.extend(blocks((ROOT / GUIDE).read_text(encoding="utf-8"), "csharp"))
         text = (ROOT / document).read_text(encoding="utf-8")
+        if document in ("docs/overview.md", "docs/selection.md"):
+            from verify_guides import standalone
+            examples.append(standalone(text))  # Compiled and run against both target frameworks.
         if folder == TREE and (ROOT / TREE / "order.txt").read_text(encoding="utf-8") not in text:
             raise RuntimeError("ツリーの出力例とテストデータが一致しません。")
         for code in re.findall(r"```csharp\n(.*?)```", text, re.S):

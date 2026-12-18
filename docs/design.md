@@ -8,6 +8,14 @@
 
 This guide explains the design and the reasons for it. The [order example](../examples/OrderReview/Program.cs) uses the [order model and its two revisions](../tests/OrderExample/Order.cs). See the [verification guide](verification.md) for the checks to run after making changes.
 
+| Lifetime | What to keep fixed | When to release it |
+|---|---|---|
+| Define → optionally select | Field IDs, rules and keys | Reuse this schema while the rules apply. |
+| Capture → read or compare | Both snapshots, including collections and any price-list version | Keep them unchanged while any result is in use. A getter may run when details open. |
+| Result → screen or report | One result for the views you want to share | Release results when the screen closes. With `Where`, keeping one side can retain both inputs. |
+
+For concurrent views, keep each caller's state independent. [Reusing a read result](#evaluation-and-reuse) can share values across comparisons. Your getters, predicates and comparers must also be safe to run concurrently. Comparing the same reference can skip reads entirely. To check editable inputs, [take independent snapshots](overview.md#take-snapshots-of-editable-data).
+
 ## Design public APIs through examples
 
 Every public API needs a task you can try in the Playground. Include the example, both language guides and observable results in the same change. Start with a decision the user needs to make. For instance, [case 22](../site/Scenarios/Case22.cs) distinguishes a recovered error from matching text and an unavailable price. The [bin migration](../examples/Workflows/Audit.cs) checks whether two paths can identify the same shelf after a change in representation.
@@ -203,3 +211,5 @@ Both programs also run [exhaustive checks on small inputs](combination-tests.md)
 項目の選択・取得・比較を確認しました。
 表示属性の照合に成功しました。生成・Reflection・実行時定義、3 通りの言語と書式
 ```
+
+Use [the adoption checklist](adoption.md) to decide whether this lifetime fits your application.
