@@ -2,6 +2,8 @@
 
 [日本語](collection-display.ja.md) · [All guides](README.md)
 
+To show a readable name while keeping a stable identifier, match elements by key and set their labels for display. [Choose a matching key](keys.md) if the collection can change order.
+
 This snippet uses [the Cart and CartItem models from the runnable example](../tests/DisplayContracts/CollectionDisplay.cs). The line for product ID 11 has the display name A. Even when the name or order changes, `GetSourcePath()` gives you the original ID.
 
 ```csharp

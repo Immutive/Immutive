@@ -74,13 +74,13 @@ for (const button of all(".copy-program")) {
     let timer;
     button.addEventListener("click", async () => {
         clearTimeout(timer);
-        const panel = button.closest(".schema-panel");
+        const panel = button.closest("[data-program]");
         try {
             await navigator.clipboard.writeText(panel.dataset.program);
             label.textContent = t("Copied", "コピーしました");
         } catch {
             // The guide shows the complete file in source order, ready to select manually.
-            label.textContent = t("Copy in guide", "全文からコピー");
+            label.textContent = panel.matches(".schema-flow") ? t("Download ZIP", "ZIP を取得") : t("Copy in guide", "全文からコピー");
             one(".full-code", panel).focus();
         }
         timer = setTimeout(() => { label.textContent = original; }, 2000);
@@ -105,6 +105,22 @@ document.addEventListener("click", async event => {
     }
     setTimeout(() => button.removeAttribute("data-state"), 1800);
 });
+
+// Follow a deep link across languages, including old anchors before a renamed heading.
+// 検索や目次から開いた節を保つ。見出しの直前に残した旧 ID からも移動できる。
+const language = one(".lang");
+if (language && one("article [data-alternate]")) {
+    const translateSection = () => {
+        let id;
+        try { id = decodeURIComponent(location.hash.slice(1)); }
+        catch { id = ""; }
+        let section = document.getElementById(id);
+        if (section?.matches("article a[id]:not([href])")) section = section.nextElementSibling;
+        language.hash = section?.dataset.alternate ?? "";
+    };
+    window.addEventListener("hashchange", translateSection);
+    translateSection();
+}
 
 const toc = all(".toc a");
 if (toc.length) {

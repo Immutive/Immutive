@@ -56,6 +56,36 @@ def labels(sources):
 <tbody>{rows}</tbody></table>"""
 
 
+def options(name, legend, choices, selected):
+    controls = "".join(f'<input type="radio" class="sr-only" id="sample-{key}" name="sample-{name}"'
+                       f'{" checked" if key == selected else ""}><label for="sample-{key}">{label}</label>'
+                       for key, label in choices)
+    return f'<fieldset><legend class="sr-only">{legend}</legend>{controls}</fieldset>'
+
+
+def report_options(page):
+    t = page.t
+    view = options("view", t("Report", "レポート"),
+                   [("changes", t("Changes", "変更点")), ("current", t("Current", "現在値"))], "changes")
+    language = options("locale", t("Report language", "レポートの言語"),
+                       [("en", "English"), ("ja", "日本語")], page.lang)
+    return f'<div class="report-options">{view}{language}</div>'
+
+
+def report_tables(output):
+    # Only render the four reports in the console transcript checked by eng/verify_usage.py.
+    # 配布版で検証した標準出力から 4 つのレポートを取り出す。
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    current_en, changes_en, current_ja, changes_ja = output.strip().split("\n\n")
+    results = ""
+    for lang, current, changes in (("en", current_en, changes_en), ("ja", current_ja, changes_ja)):
+        results += (f'<div class="report-{lang}" lang="{lang}">'
+                    f'<div class="changes">{md.render(changes)}</div>'
+                    f'<div class="current">{md.render(current)}</div></div>')
+
+    return f'<div class="reports" aria-live="polite">{results}</div>'
+
+
 def preview(sources, output, typed, page):
     t = page.t
     code = sources["Program.cs"]
@@ -70,32 +100,14 @@ def preview(sources, output, typed, page):
             or "diff.After.RenderMarkdown(style)" not in render or "diff.RenderMarkdown(style)" not in render):
         raise ValueError("Start with a generated schema, resources and two reports from one full comparison.")
 
-    def options(name, legend, choices, selected):
-        controls = "".join(f'<input type="radio" class="sr-only" id="sample-{key}" name="sample-{name}"'
-                           f'{" checked" if key == selected else ""}><label for="sample-{key}">{label}</label>'
-                           for key, label in choices)
-        return f'<fieldset><legend class="sr-only">{legend}</legend>{controls}</fieldset>'
-
     if 'new[] { "en", "ja" }' not in loop or 'GetCultureInfo(language)' not in render:
         raise ValueError("Show each language from the example's culture loop.")
     source = options("source", t("Source files", "ソース"), [
         ("cs", t("Model", "モデル")), ("fields", t("Typed fields", "型付きの項目")), ("resx", ".resx")], "cs")
-    view = options("view", t("Report", "レポート"),
-                   [("changes", t("Changes", "変更点")), ("current", t("Current", "現在値"))], "changes")
-    language = options("locale", t("Report language", "レポートの言語"),
-                       [("en", "English"), ("ja", "日本語")], page.lang)
-    # Only render the four reports in the console transcript checked by eng/verify_usage.py.
-    # 配布版で検証した標準出力から 4 つのレポートを取り出す。
-    md = MarkdownIt("commonmark", {"html": False}).enable("table")
-    current_en, changes_en, current_ja, changes_ja = output.strip().split("\n\n")
-    results = ""
     styles = ""
-    for lang, current, changes in (("en", current_en, changes_en), ("ja", current_ja, changes_ja)):
+    for lang in ("en", "ja"):
         localized = render.replace("GetCultureInfo(language)", f'GetCultureInfo("{lang}")')
         styles += f'<pre class="render report-{lang}"><code>{snippet(localized)}</code></pre>'
-        results += (f'<div class="report-{lang}" lang="{lang}">'
-                    f'<div class="changes">{md.render(changes)}</div>'
-                    f'<div class="current">{md.render(current)}</div></div>')
 
     declaration = snippet(resources + "\n" + model).replace("Resource(typeof", "Resource(<wbr>typeof")
     return f"""<section class="report-demo" aria-label="{t('One comparison, two reports', '一度の比較から二つのレポート')}">
@@ -116,6 +128,6 @@ def preview(sources, output, typed, page):
 <p>{t("Use Type_Member as the key. StructuralView supplies the column headings and change labels.",
       "キーは「型名_プロパティ名」です。表の見出しと変更の種類は StructuralView が翻訳します。")}</p></div>
 </div>
-<div class="report-options">{view}{language}</div>
-<div class="reports" aria-live="polite">{results}</div>
+{report_options(page)}
+{report_tables(output)}
 </section>"""

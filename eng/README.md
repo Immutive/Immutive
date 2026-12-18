@@ -13,7 +13,7 @@ python eng/dev.py check bookmarks --base origin/main
 | After `python eng/dev.py` | What it does |
 |---|---|
 | `resume` | Read the version, design principles, Git status, last commit and changes. Check issues and PRs separately. |
-| `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides and examples. No .NET build. |
+| `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. |
 | `check contracts` | Run quick checks, build and exercise the contracts, examples and package. Add `--aot` for the Linux x64 Native AOT path. |
 | `check bookmarks --base REF` | Check old guide paths, heading IDs and explicit anchors against the working tree. Uses the site packages for Markdown. |
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |

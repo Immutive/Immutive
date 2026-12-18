@@ -13,7 +13,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `python eng/dev.py` に続ける指定 | 確認すること |
 |---|---|
 | `resume` | 開発版、設計の原則、Git の状態、最後のコミットと差分を表示します。Issue と PR は別途照合します。 |
-| `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例を確認します。.NET のビルドは不要です。 |
+| `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 |
 | `check contracts` | 軽量検査に続いてビルドし、仕様、実行例と配布物を検査します。`--aot` を付けると Linux x64 の Native AOT を検査します。 |
 | `check bookmarks --base REF` | 旧ガイドのパス、見出し ID、明示したアンカーを作業中の原稿と照合します。サイト用の Markdown 処理パッケージを使います。 |
 | `check site --base REF` | 旧リンクの検査、サイトのビルド、Chromium での操作を順に実行します。[準備と期待結果](../site/README.ja.md) |

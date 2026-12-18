@@ -5,6 +5,7 @@ import re
 from markdown_it import MarkdownIt
 
 from content import REPOSITORY, _highlight, _plain
+from navigation import EXAMPLE_GUIDES, guides
 
 
 # Short picker titles and field labels. Instructions and observations come from the guide.
@@ -85,6 +86,7 @@ def entries(root, revision, ja):
 
     result = []
     blob = f"{REPOSITORY}/blob/{revision}/"
+    labels = {route: name for route, name, _ in guides(ja)}
     for number, title, _, source in rows:
         path = cases / f"Case{number}.cs"
         example, prompts = _example(path, f"Scenarios.Case{number}", "Example", ja, True)
@@ -95,6 +97,9 @@ def entries(root, revision, ja):
             raise ValueError(f"Missing verification source for Case{number}")
         result.append(dict(Title=title.replace("`", ""), Input=prompts["Input"], Hint=prompts["Try"],
                            **example, Source=blob + path.relative_to(root).as_posix(), Test=blob + test[1]))
+        if key := EXAMPLE_GUIDES.get(int(number)):
+            route = f"docs/{key}/"
+            result[-1].update(Guide=("ja/" if ja else "") + route, GuideTitle=labels[route])
     return result
 
 

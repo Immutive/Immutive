@@ -11,6 +11,7 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from schema_sample import blocks, compose
 from verify_docs import check_pair
 from verify_matrix import TARGETS, check_runtime
 
@@ -105,10 +106,6 @@ def check_links(package, source):
     return version
 
 
-def blocks(text, language):
-    return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
-
-
 def sdks():
     installed = subprocess.check_output(["dotnet", "--list-sdks"], text=True)
     for major in (10, 11):
@@ -158,6 +155,32 @@ def try_schemas(source, app, run):
         if index == 1 and run(*command, "--no-build", "--", "--price-only") != "UnitPrice = 50\n":
             raise RuntimeError("動的定義の --price-only で単価だけを取得できません。")
     print(f"{FIRST_SCHEMA}  スキーマの定義 3 通りと --price-only を確認しました。", flush=True)
+
+
+def try_sources(source, app, main, expected, run):
+    guide = source / "docs/schema-sources.md"
+    if not guide.exists() and source != ROOT:  # Older release tags predate the comparison guide.
+        return
+    check_pair(guide)
+    sample = compose(main, guide.read_text(encoding="utf-8"))
+    program = app / "Program.cs"
+    program.write_text(sample.program, encoding="utf-8")
+    command = ["run", "--project", app.name, "-c", "Release", "--no-restore"]
+    run("build", app.name, "-c", "Release", "--no-restore")
+    for name in sample.choices:
+        for args, result in [([], expected), (["--web"], sample.focused_output)]:
+            actual = run(*command, "--no-build", "--", name, *args)
+            if actual != result:
+                raise RuntimeError(f"{guide} の {name} {args} の出力が異なります。\n{actual}")
+
+    # Also check properties that are invisible in the two rendered snapshots.
+    shutil.copyfile(ROOT / "eng/SchemaSampleChecks.cs", app / "SchemaSampleChecks.cs")
+    verify = (sample.shortcut + "SchemaSampleChecks.Verify([" + ", ".join(sample.choices.values())
+              + "], selected, before, after);")
+    program.write_text(sample.program.replace(sample.selected, verify), encoding="utf-8")
+    if run(*command, "--", "attributes") != expected:
+        raise RuntimeError("定義と復元の検証後に出力が変わりました。")
+    print("SchemaSources  3 方式 × 全体と 1 項目、日英の表示、定義・取得・照合・相互復元を確認しました。", flush=True)
 
 
 def try_guide(package, source, version, sdk, document, *, online=False):
@@ -256,6 +279,8 @@ def try_guide(package, source, version, sdk, document, *, online=False):
                         any("web" not in text or "443" not in text or "db" in text for text in chosen[::2])):
                     raise RuntimeError("型付きの指定後は web のポートを表示し、比較結果は維持してください。")
             try_schemas(source, root / app, dotnet)
+            if choice is not None:
+                try_sources(source, root / app, examples[0], expected, dotnet)
 
 
 def verify_quick_start(package, version, source=ROOT):

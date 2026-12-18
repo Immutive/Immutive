@@ -61,6 +61,10 @@ else
                 <h3>@(Workflows ? T("Recorded result", "記録した実行結果") : T("Result", "実行結果"))</h3>
                 <pre id="case-result" role="status">@result</pre>
                 <div class="controls">
+                    @if (selected.Guide is not null)
+                    {
+                        <a href="@selected.Guide" id="case-guide">@selected.GuideTitle ↗</a>
+                    }
                     @if (selected.Test is not null)
                     {
                         <a href="@selected.Test" id="case-test">@T("Full regression test", "詳細な検証コード") ↗</a>

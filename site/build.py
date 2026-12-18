@@ -8,13 +8,14 @@ from xml.etree import ElementTree
 
 import verify_examples as verify
 import localized
+import schema_sources
 from api_index import member_index, playground_index
 from catalog import entries, link_examples, link_workflows, workflows
 from check_links import check
-from content import render, sources
+from content import pair_sections, render, sources
 from decisions import illustrate
 from layout import Page
-from navigation import guides
+from navigation import check_guides, guides
 from search import search_index
 from tour import illustrate_concepts
 
@@ -73,6 +74,14 @@ def generate():
     source_of = {route: source for source, route in routes.items()}
     starter = localized.files((ROOT / source_of["docs/quick-start/"]).read_text(encoding="utf-8"))
     localized.archive(PUBLIC / "assets/FirstView.zip", starter[0])
+    sample_guide = ROOT / source_of["docs/schema-sources/"]
+    variants = schema_sources.compose(starter[0]["Program.cs"], sample_guide.read_text(encoding="utf-8"))
+    localized.archive(PUBLIC / "assets/SchemaSources.zip", {**starter[0], "Program.cs": variants.program})
+    check_guides(ROOT)
+    articles = {route: render(ROOT, path, routes, revision) for path, route in routes.items()
+                if route.startswith(("docs/", "ja/docs/"))}
+    for route, _, _ in guides(False):
+        pair_sections(articles[route], articles["ja/" + route])
     built = set()
     for ja in (False, True):
         home = Page(ja, "", revision, version)
@@ -92,10 +101,12 @@ def generate():
         for route, label, category in guides(ja):
             page = Page(ja, route, revision, version)
             source = source_of[page.path]
-            article = render(ROOT, source, routes, revision)
+            article = articles[page.path]
             illustrate(route, article, outputs, ja)
             if route == "docs/concepts/":
                 illustrate_concepts(article, sample["tour"][page.lang], page.t)
+            if route == "docs/schema-sources/":
+                schema_sources.illustrate(article, variants, starter[1], page)
             link_examples(article, route, page.local, ja, len(examples))
             if route == "docs/workflows/":
                 link_workflows(article, page.local, ja, tasks)

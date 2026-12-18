@@ -2,11 +2,15 @@
 
 [English](selection-parts.md) ・ [ガイド一覧](README.ja.md)
 
-[出荷 7 で試す](https://immutive.github.io/StructuralView/ja/playground/?case=24)。出荷の順番が変わっても、キーで同じ出荷をたどれます。箱の順番が変わると、その時点の 2 箱目を読みます。
+保存した設定を検索したいときは、項目の指定を分けて DB の列に保存します。選択番号と階層の深さも保存しておくと、DB がどの順番で返しても、元の指定を組み立てられます。
+
+[例 24 で試す](https://immutive.github.io/StructuralView/ja/playground/?case=24)。出荷の順番が変わっても、キーで同じ出荷をたどれます。箱の順番が変わると、その時点の 2 箱目を読みます。
 
 <a id="2-件の指定を-4-件の要素指定に分ける"></a>
 
 ## 入れ子の要素を選ぶ指定を階層ごとに分ける
+
+出荷には、それぞれ箱ごとの数量があります。出荷 7 は 2 箱目だけ、出荷 100 は全箱の数量を選びます。選択番号（`SelectionIndex`）で 2 件の指定を区別します。
 
 | `SelectionIndex` | 深さ 0・出荷 | 深さ 1・梱包数量 | 結果 |
 |---|---|---|---|
@@ -37,7 +41,7 @@
 
 ## 一件の設定を保存し、読み直す
 
-[新規アプリ](package-usage.ja.md)の `Program.cs` に入れて実行できます。ここでは型付きの要素指定を使います。[保存列を組み立てるコード全文](../site/Scenarios/Case24.cs)ではキーも 3 列に分けて検査します。
+[コンソールアプリを作ってパッケージを追加](quick-start.ja.md#パッケージを追加する)します。`Program.cs` を次のコードで置き換え、プロジェクトのフォルダーで `dotnet run` を実行します。2 件の指定を復元すると、14、10、20 の 3 つの値を読み取れます。[保存列を組み立てるコード全文](../site/Scenarios/Case24.cs)ではキーも 3 列に分けて検査します。
 
 ```csharp
 using System.Collections.Immutable;

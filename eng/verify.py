@@ -155,6 +155,7 @@ def preflight():
     check_repository()
     run(sys.executable, "-m", "unittest", "discover", "-s", "eng")
     verify_docs(ROOT)
+    run(sys.executable, "site/navigation.py")
     cases = index(ROOT)
     if cases != index(ROOT, "docs/use-cases.ja.md"):
         raise RuntimeError("日英の利用場面の番号と実行例が一致しません。")

@@ -3,9 +3,9 @@ from pathlib import Path
 import re
 import unittest
 
-from content import render, sources
+from content import pair_sections, render, sources
 from layout import Page
-from navigation import RELEASE, guides
+from navigation import RELEASE, guides, outline, validate_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +18,30 @@ SAMPLE = re.compile(
 
 
 class GuideNavigation(unittest.TestCase):
+    def test_required_setup_and_optional_links_are_separate(self):
+        keys = ["quick-start", "first-schema", "selection-parts"]
+        validate_paths(keys, {"first-schema": "quick-start"})
+        for extra, prep in [(["first-schema"], {}), ([], {"first-schema": "missing"}),
+                            ([], {"first-schema": "selection-parts", "selection-parts": "first-schema"}),
+                            ([], {"quick-start": "first-schema"})]:
+            with self.assertRaises(ValueError):
+                validate_paths(keys + extra, prep)
+
+    def test_translation_targets_preserve_sections_and_code_placement(self):
+        sample = "```csharp\nRun();\n```\n"
+        start = outline("## Start\n" + sample + "## End\n")
+        self.assertEqual(start, outline("## 開始\n" + sample + "## 終了\n"))
+        for wrong in ("## 開始\n" + sample, "## 開始\n## 終了\n" + sample, "### 開始\n" + sample + "## 終了\n"):
+            self.assertNotEqual(start, outline(wrong))
+        routes = sources(ROOT)
+        for route, _, _ in guides(False):
+            en, ja = (render(ROOT, source, routes, "test") for url in (route, "ja/" + route)
+                      for source, path in routes.items() if path == url)
+            pair_sections(en, ja)
+            for article, peer in ((en, ja), (ja, en)):
+                self.assertEqual(re.findall(r'data-alternate="([^"]+)"', article["html"]),
+                                 [section[0] for section in peer["sections"][1:]])
+
     def test_known_regressions_and_nearby_technical_terms(self):
         for title in ("注文の演習", "送料を比較から外すか、表示だけで隠すか",
                       "Order tutorial", "Compare the price of line 7"):

@@ -99,6 +99,8 @@ Shipping uses the shared key `Freight`, set with `StructureDisplayResourceKey`. 
 
 ## Check for missing translations and handle fallback
 
+In the [quick start](quick-start.md#name-fields-with-resources), English is the default in `Labels.resx`. Pass `CultureInfo.InvariantCulture` to check that file and `CultureInfo.GetCultureInfo("ja")` for `Labels.ja.resx`. Checking `"en"` requests a separate English file, even when the default labels display correctly.
+
 `GetMissingTranslations(language)` scans the full schema before selection. It reports each missing `ResourceType` and `Key` pair once. It covers nested groups, repetitions, hidden fields, enum values, enum dictionary keys and label separators. Recursive declarations require no depth limit. The check needs no input and does not invoke display callbacks.
 
 A key marked `[StructureSchemaKey, StructureSchemaIgnore]` can still provide an element heading. The check includes its enum translations even though the field is excluded. In the [rate card example](../tests/DisplayContracts/DisplayDefaults.cs), `VerifyEnumLabels` checks both the key displayed as `特別` (Special) in Japanese and values in `ChargeKind[][]`. With a handwritten schema, pass the function that supplies the key heading to `keyLabel` on `Repeat` or its equivalent and register the resource keys to check through `WithDisplayDefaults`.

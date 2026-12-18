@@ -1,8 +1,10 @@
-# Three ways to define a schema in C#
+# Select fields and add calculations in C#
 
 [日本語](first-schema.ja.md) · [All guides](README.md)
 
 A quote has a unit price of 50 and a quantity of 2. Which fields should your app read? The **schema** defines the available fields and how to get their values. Each example calls `Read` on the same input.
+
+To keep the same fields and change how you build the schema, [compare attributes, reflection and code](schema-sources.md).
 
 [Create the FirstView console app and install the package](quick-start.md#add-the-package). Replace `FirstView/Program.cs` with **one** of the examples and run `dotnet run --project FirstView`. Each example is a complete file. C# puts the record declaration after the top-level statements.
 

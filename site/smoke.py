@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from itertools import zip_longest
 import json
 import os
@@ -10,6 +11,7 @@ import subprocess
 from xml.etree import ElementTree
 from pathlib import Path
 from threading import Thread
+from zipfile import ZipFile
 
 from markdown_it import MarkdownIt
 from playwright.sync_api import expect, sync_playwright
@@ -17,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 from browser_checks import check_published, check_search_targets, check_slider
 from catalog import entries, workflow_registry, workflows as workflow_entries
 from content import PAGES, REPOSITORY
-from navigation import RELEASE
+from navigation import EXAMPLE_GUIDES, RELEASE
 from verify_examples import checkpoints, results, verify_results
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,7 +85,8 @@ def check_guides(page, base):
     page.locator(".toc a").first.click()
     assert "#" in page.url
     page.locator(".lang").click()
-    page.wait_for_url(base + "ja/docs/selection/")
+    expect(page.locator("h2:target")).to_have_text("スキーマのツリーから項目を選ぶ")
+    assert page.url.startswith(base + "ja/docs/selection/#")
     page.set_viewport_size({"width": 375, "height": 812})
     fits(page)
     page.locator(".guide-toggle").click()
@@ -169,6 +172,62 @@ def verify_reports(page, japanese):
     at("label[for=sample-ja]" if japanese else "label[for=sample-en]").click()
 
 
+def check_schema_sources(page, home, japanese, *, scripts=True):
+    at = page.locator
+    at(".compare-sources").click()
+    expect(page).to_have_url(home + "docs/schema-sources/")
+    figure = at(".schema-flow")
+    assert figure.locator(".full-code").evaluate("a => a.href") == (
+        home.removesuffix("ja/") + "assets/SchemaSources.zip")
+    expect(figure.locator("#sample-ja" if japanese else "#sample-en")).to_be_checked()
+    for width in (1280, 320):
+        page.set_viewport_size({"width": width, "height": 860})
+        fits(page)
+        for scope, count in (("all", 5), ("web", 3)):
+            at(f"label[for=sample-{scope}]").click()
+            for name, expression in (("attributes", "App.StructureSchema"), ("reflection", "From<App>"),
+                                     ("code", "DefineApp()")):
+                source = at(f"#sample-{name}")
+                expect(source).to_be_checked()
+                expect(figure.locator(".flow-line:first-of-type code:visible") if False else
+                       figure.locator(".flow-line").first.locator("code:visible")).to_contain_text(expression)
+                rows = figure.locator("tbody:visible tr")
+                expect(rows).to_have_count(count)
+                expect(rows.last.locator("td").nth(1)).to_have_text("80")
+                expect(rows.last.locator("td").nth(2)).to_have_text("443")
+                assert figure.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+                source.press("ArrowRight")
+            at("#sample-changes").press("ArrowRight")
+            current = figure.locator("ul:visible").first
+            expect(current).to_contain_text("443")
+            assert ("5432" in current.inner_text()) == (scope == "all")
+            at("#sample-current").press("ArrowLeft")
+        for lang, column in (("en", "Port"), ("ja", "ポート")):
+            at(f"label[for=sample-{lang}]").click()
+            expect(figure.locator("tbody:visible tr").last).to_contain_text(column)
+    copy = figure.locator(".copy-program")
+    if scripts:
+        def download(name):
+            url = home.removesuffix("ja/") + "assets/" + name + ".zip"
+            response = page.request.get(url)
+            assert response.ok, (url, response.status)
+            return ZipFile(BytesIO(response.body()))
+
+        with download("SchemaSources") as sample, download("FirstView") as starter:
+            code = sample.read("Program.cs").decode()
+            for name in ("FirstView.csproj", "Labels.resx", "Labels.ja.resx"):
+                assert sample.read(name) == starter.read(name)
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard', {value: {
+            writeText: async text => { window.copiedProgram = text; }
+        }})""")
+        copy.click()
+        assert page.evaluate("window.copiedProgram") == code
+    else:
+        expect(copy).to_be_hidden()
+        expect(figure.locator(".full-code")).to_be_visible()
+    page.goto(home)
+
+
 def check_first_visit(page, base):
     at = page.locator
     version = ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
@@ -213,6 +272,7 @@ def check_first_visit(page, base):
             assert at(".bar,.first-look,.tracking,.consumers,.field-choice,.shared-view").evaluate_all(
                 "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
         verify_reports(page, bool(prefix))
+        check_schema_sources(page, home, bool(prefix))
         check_first_schema(page, home, bool(prefix))
         views = at(".consumers:visible strong")
         prices = ["50", "単価 · 50" if prefix else "Unit price · 50", "100 → 50"]
@@ -371,6 +431,28 @@ def check_search(page, base):
         query.press("Enter")
         page.wait_for_url(home + "playground/?workflow=audit")
         expect(at("#workflow-audit")).to_have_attribute("aria-current", "true", timeout=60000)
+        for case, en, ja in (("24", "Choose the columns to store", "保存する列"),
+                             ("49", "Inspect individual changes", "変更を一件ずつ調べる")):
+            page.goto(home + "docs/")
+            page.keyboard.press("Control+k")
+            query.fill(ja if prefix else en)
+            expect(matches.first.locator("strong")).to_have_text(ja if prefix else en)
+            query.press("Enter")
+            heading = at("article :is(h2,h3):target")
+            expect(heading).to_have_text(ja if prefix else en)
+            target = page.url
+            at(".lang").click()
+            expect(heading).to_have_text(en if prefix else ja)
+            at(".lang").click()
+            expect(page).to_have_url(target)
+            page.goto(target)
+            expect(heading).to_be_in_viewport()
+            at(f'article a[href*="?case={case}"]').last.click()
+            expect(at("#case-value")).to_have_value("7" if case == "24" else "50", timeout=60000)
+            fits(page)
+            at("#case-guide").press("Enter")
+            expect(page).to_have_url(home + "docs/" + EXAMPLE_GUIDES[int(case)] + "/")
+            fits(page)
 
 
 def check_decisions(page, base):
@@ -468,6 +550,7 @@ def check_startup(browser, base):
         static = browser.new_page(java_script_enabled=False, viewport=viewport)
         static.goto(home)
         verify_reports(static, bool(prefix))
+        check_schema_sources(static, home, bool(prefix), scripts=False)
         static.locator(".customize summary").click()
         for key in ("attribute", "runtime", "extend"):
             static.locator(f"label[for=choose-{key}]").click()
@@ -761,6 +844,11 @@ def check_picker(page, home, culture, expected, files, revision, all_inputs, *, 
         context = f"{culture} {query}={key}"
         button = at(f"#workflow-{key}" if workflow else f"#case-{int(key)}")
         button.click()
+        guide = None if workflow else EXAMPLE_GUIDES.get(int(key))
+        if guide:
+            expect(at("#case-guide")).to_have_attribute("href", ("ja/" if ja else "") + f"docs/{guide}/")
+        else:
+            expect(at("#case-guide")).to_have_count(0)
         expect(button).to_have_attribute("aria-current", "true")
         expect(page).to_have_url(urls[key])
         for selector, field in (("#example-title", "Title"), ("label[for=case-value]", "Input"),

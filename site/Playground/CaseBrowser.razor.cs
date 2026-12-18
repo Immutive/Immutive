@@ -126,7 +126,7 @@ public partial class CaseBrowser
 }
 
 internal sealed record SampleInfo(string Title, string Input, string Hint, string Code, string Search, string Source,
-    string? Test, string? Key, string[]? Results);
+    string? Test, string? Key, string[]? Results, string? Guide, string? GuideTitle);
 
 [JsonSerializable(typeof(SampleInfo[]))]
 internal sealed partial class SampleJson : JsonSerializerContext;

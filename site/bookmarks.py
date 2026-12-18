@@ -4,7 +4,8 @@ from pathlib import Path, PurePosixPath
 import subprocess
 
 from check_links import Page
-from content import PAGES, guide_routes, render, sources
+from content import PAGES, render, sources
+from navigation import guide_routes
 
 
 def git(root, *args):

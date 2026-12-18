@@ -62,6 +62,7 @@ For example, swap lines 7 and 8 and hide line 8. Only line 7 is visible on each 
 
 ### Inspect individual changes
 
+The [custom view](#build-a-custom-view) creates `screen` from `comparison` and hides shipping. Both the unit price and shipping changed, so `screen.Changes` still contains two changes. The loop below skips hidden changes and prints just the unit price change. [Check the counts in example 49](https://immutive.github.io/StructuralView/playground/?case=49&value=50)
 `screen.Changes` includes hidden changes in the order of the original comparison. Each entry's `Change` is the corresponding change from `comparison.Changes`. `Before` and `After` give the display nodes representing the change directly. For additions, `Before` is null. For removals, `After` is null. Hiding or flattening a node can also leave either reference null.
 
 ```csharp

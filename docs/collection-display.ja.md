@@ -2,6 +2,8 @@
 
 [English](collection-display.md) ・ [ガイド一覧](README.ja.md)
 
+同じ要素を追いながら、画面には分かりやすい名前を出せます。一覧の順番が変わる場合は、[照合に使うキーを決めて](keys.ja.md)から表示名を設定します。
+
 [実行例の Cart と CartItem](../tests/DisplayContracts/CollectionDisplay.cs) を使い、商品 ID 11 の明細を商品名 A で表示します。表示名の変更や並べ替えがあっても、元の ID は `GetSourcePath()` で取得できます。
 
 ```csharp

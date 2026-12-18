@@ -111,7 +111,9 @@ def illustrate(route, article, outputs, ja):
         return
     source = article["html"]
     table = re.search(r'<div class="table-scroll"><table>.*?<tbody>(.*?)</tbody>\s*</table></div>', source, re.S)
-    if not table or f'href="../../playground/?case={case}&amp;value=50"' not in source:
+    # A second link in a later section must not mask a wrong destination beside the diagram.
+    target = f'<p><a href="../../playground/?case={case}&amp;value=50"'
+    if not table or not source[table.end():].lstrip().startswith(target):
         raise ValueError(f"Check the table and Playground link for example {case}.")
     rows = [re.findall(r"<td>(.*?)</td>", row) for row in re.findall(r"<tr>(.*?)</tr>", table[1], re.S)]
     if len(rows) != 2 or any(len(row) != 4 for row in rows):

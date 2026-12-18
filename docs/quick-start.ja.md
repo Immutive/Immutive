@@ -157,6 +157,7 @@ var diff = schema.Compare(before, after);
 
 ## 次に試すこと
 
+- [同じモデルとレポートで、リフレクションと手書きの定義を試す](schema-sources.ja.md)
 - [翻訳の不足や書式を確認する](display-defaults.ja.md) ・ [HTML、JSON、XML で出力する](rendering.ja.md)
 - [図で見方を変える](concepts.ja.md) ・ [実行時の定義や計算項目を試す](first-schema.ja.md) ・ [要素を ID で追う](package-usage.ja.md)
 - [v0.3.0 からの更新](compatibility.ja.md#v030-から更新する) ・ [Playground で並べ替えを試す](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)

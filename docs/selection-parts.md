@@ -2,11 +2,15 @@
 
 [日本語](selection-parts.ja.md) · [All guides](README.md)
 
-[Try shipment 7](https://immutive.github.io/StructuralView/playground/?case=24). The shipment key follows the shipment when the list changes order. The box index always picks the second box in the current order.
+Store each part of a selection in a column when you need to query the settings. Keep the request number and the depth of each selector so you can rebuild the selection even if the database returns records in a different order.
+
+[Try example 24](https://immutive.github.io/StructuralView/playground/?case=24). The shipment key follows shipment 7 when the list changes order. The box index always picks the second box in the current order.
 
 <a id="break-two-requests-into-four-element-selectors"></a>
 
 ## Split nested element selectors by level
+
+Each shipment contains quantities for its boxes. Read the second box of shipment 7 and all boxes of shipment 100. The request number (`SelectionIndex`) distinguishes the two requests.
 
 | `SelectionIndex` | Depth 0 · Shipment | Depth 1 · Quantity | Result |
 |---|---|---|---|
@@ -37,7 +41,7 @@ Preserve `Payload` exactly. Integer `7` and string `"7"` use different codecs. E
 
 ## Save and reopen a setting
 
-Run this in `Program.cs` in a [new app](package-usage.md). The sample uses typed selectors. [The complete column adapter](../site/Scenarios/Case24.cs) also splits and checks each key.
+[Create a console app and add the package](quick-start.md#add-the-package). Replace `Program.cs` with the following file and run `dotnet run` in the project directory. It restores two requests for the same field. The first returns 14 and the second returns 10 and 20. [The complete column adapter](../site/Scenarios/Case24.cs) also splits and checks each key.
 
 ```csharp
 using System.Collections.Immutable;

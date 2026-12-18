@@ -99,6 +99,8 @@ internal static class Program
 
 ## 不足の検査と表示時の補完
 
+[入門の例](quick-start.ja.md#リソースで項目名を翻訳する)では、既定の `Labels.resx` に英語を入れています。このファイルの検査には `CultureInfo.InvariantCulture` を、日本語の `Labels.ja.resx` には `CultureInfo.GetCultureInfo("ja")` を渡します。`"en"` を指定すると英語専用のファイルを探すため、既定の英語で表示できても不足と判定します。
+
 `GetMissingTranslations(language)` は選択前の定義全体を調べ、足りない文言を `ResourceType` と `Key` の組ごとに 1 件返します。入れ子のグループ、繰り返し、非表示の項目、列挙値、辞書の列挙キー、名前の区切りも含みます。再帰する宣言は深さを指定せずに検査できます。入力や表示関数を実行しないため、明細がまだ届いていない時点でも検査できます。
 
 一覧で照合に使う列挙値を `[StructureSchemaKey, StructureSchemaIgnore]` と宣言すると、

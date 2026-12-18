@@ -20,8 +20,9 @@ SECTIONS = [
         QUICK_START,
     ]),
     ("Customize a view", "用途に合わせる", [
+        ("schema-sources", "Choose how to build a schema", "スキーマの作り方を選ぶ"),
         ("concepts", "Explore different views", "図で見方を変える"),
-        ("first-schema", "Define a schema in C#", "C# でスキーマを定義する"),
+        ("first-schema", "Select and extend fields", "項目を選んで拡張する"),
         ("package-usage", "Track elements by ID", "要素を ID で追う"),
     ]),
     ("Design & adoption", "設計と導入の判断", [
@@ -81,3 +82,106 @@ def guides(ja):
     for en, jp, pages in SECTIONS:
         for key, english, japanese in pages:
             yield "docs/" + (key + "/" if key else ""), japanese if ja else english, jp if ja else en
+
+
+EXTRA_GUIDES = {
+    "skills/structuralview/SKILL.md": "docs/separate-projects/",
+    "src/StructuralView.Generator/README.md": "docs/generator/",
+    "benchmarks/README.md": "docs/benchmarks/",
+    "benchmarks/price-sharing.md": "docs/price-sharing/",
+    "benchmarks/Competitors/README.md": "docs/competitors/",
+    "site/Playground/README.md": "playground/",
+}
+
+
+def sources(root: Path) -> dict[str, str]:
+    """Map each English and Japanese source to a site directory, excluding old bookmarks."""
+    return guide_routes((root / "docs").glob("*.md"), lambda name: (root / name).is_file())
+
+
+def guide_routes(documents, exists):
+    """Resolve the same pages from a working tree or a Git file listing."""
+    guides = dict(EXTRA_GUIDES)
+    for file in sorted(documents):
+        if file.name.endswith(".en.md"):
+            continue
+        stem = file.stem.removesuffix(".ja")
+        guides[f"docs/{stem}.md"] = "docs/" if stem == "README" else f"docs/{stem}/"
+
+    routes = {}
+    for source, route in guides.items():
+        japanese = source.removesuffix(".md") + ".ja.md"
+        present = exists(source), exists(japanese)
+        if not any(present):
+            continue
+        if not all(present):
+            missing, target = (japanese, "ja/" + route) if present[0] else (source, route)
+            raise ValueError(f"Missing translation for {target}. Restore {missing}.")
+        if route in routes.values():
+            raise ValueError(f"Duplicate site directory {route}")
+        routes[source] = route
+        routes[japanese] = "ja/" + route
+    return routes
+
+
+# Register only setup that a reader must perform elsewhere to run a snippet.
+# 自分のページ内で完結する手順や補足は、必須の準備として登録しない。
+PREPARATION = {"first-schema": "quick-start", "selection-parts": "quick-start"}
+# A case may be linked from several introductions. Give it one task guide for the return trip.
+# 一つの例を複数のページから紹介しても、戻り先は手順を扱うガイドにそろえる。
+EXAMPLE_GUIDES = {14: "extensions", 16: "first-schema", 24: "selection-parts",
+                  35: "rendering", 48: "keys", 49: "display"}
+
+
+def validate_paths(keys, preparation):
+    if len(keys) != len(set(keys)):
+        raise ValueError("Duplicate guide in navigation.")
+    if [key for key, _, _ in SECTIONS[0][2]] != ["", QUICK_START[0]] or QUICK_START[0] in preparation:
+        raise ValueError("The quick start must stand on its own.")
+    for key in preparation:
+        seen = set()
+        while key in preparation:
+            if key in seen:
+                raise ValueError(f"Circular preparation at {key}.")
+            seen.add(key)
+            key = preparation[key]
+        if not (seen | {key}).issubset(keys):
+            raise ValueError(f"Unknown guide in preparation for {seen}.")
+
+
+def outline(text):
+    # Check section boundaries as well as the code. A missing heading can shift the entire translation.
+    # 節の脱落やコードの節をまたぐ移動で、以後の対訳がずれるのを防ぐ。
+    pattern = r"^```([^\n]*)\n(.*?)^```[ \t]*$|^(#{1,6}) "
+    return [level or (lang, code) for lang, code, level in re.findall(pattern, text, re.M | re.S)
+            if level or lang != "text"]
+
+
+def check_guides(root):
+    paths = {route: source for source, route in sources(root).items() if route.startswith(("docs/", "ja/docs/"))}
+    keys = [key for _, _, group in SECTIONS for key, _, _ in group]
+    validate_paths(keys, PREPARATION)
+    expected = {prefix + route for prefix in ("", "ja/") for route, _, _ in guides(False)}
+    if paths.keys() != expected:
+        raise ValueError(f"Check guide registration: {sorted(paths.keys() ^ expected)}")
+    for number, key in EXAMPLE_GUIDES.items():
+        for prefix in ("", "ja/"):
+            guide = root / paths[f"{prefix}docs/{key}/"]
+            link = f"https://immutive.github.io/StructuralView/{prefix}playground/?case={number}"
+            if not re.search(re.escape(link) + r"[&)]", guide.read_text(encoding="utf-8")):
+                raise ValueError(f"Missing link to case {number} in {guide}.")
+    for key, (route, _, _) in zip(keys, guides(False), strict=True):
+        files = [root / paths[prefix + route] for prefix in ("", "ja/")]
+        a, b = (file.read_text(encoding="utf-8") for file in files)
+        if outline(a) != outline(b):
+            raise ValueError(f"{route}: match heading levels and keep examples under corresponding headings.")
+        if key in PREPARATION:
+            for text, suffix in ((a, ".md"), (b, ".ja.md")):
+                target = PREPARATION[key] + suffix
+                if f"]({target}#" not in text:
+                    raise ValueError(f"{route}: link to the required setup section in {target}.")
+    print(f"Checked registration, prerequisites and translated outlines for {len(keys)} guide pairs.", flush=True)
+
+
+if __name__ == "__main__":
+    check_guides(Path(__file__).resolve().parents[1])

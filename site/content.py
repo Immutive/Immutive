@@ -11,47 +11,24 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 
+from navigation import sources
+
 
 REPOSITORY = "https://github.com/Immutive/StructuralView"
 PAGES = "https://immutive.github.io/StructuralView/"
-EXTRA_GUIDES = {
-    "skills/structuralview/SKILL.md": "docs/separate-projects/",
-    "src/StructuralView.Generator/README.md": "docs/generator/",
-    "benchmarks/README.md": "docs/benchmarks/",
-    "benchmarks/price-sharing.md": "docs/price-sharing/",
-    "benchmarks/Competitors/README.md": "docs/competitors/",
-    "site/Playground/README.md": "playground/",
-}
 
 
-def sources(root: Path) -> dict[str, str]:
-    """Map each English and Japanese source to a site directory, excluding old bookmarks."""
-    return guide_routes((root / "docs").glob("*.md"), lambda name: (root / name).is_file())
+def pair_sections(english, japanese):
+    """Match the rendered heading IDs in the parallel outlines checked by navigation.py."""
+    for page, other in ((english, japanese), (japanese, english)):
+        ids = {section[0]: peer[0] for section, peer in zip(page["sections"][1:], other["sections"][1:], strict=True)}
 
+        def alternate(match):
+            return f'{match[0]} data-alternate="{ids.pop(match[1])}"'
 
-def guide_routes(documents, exists):
-    """Resolve the same pages from a working tree or a Git file listing."""
-    guides = dict(EXTRA_GUIDES)
-    for file in sorted(documents):
-        if file.name.endswith(".en.md"):
-            continue
-        stem = file.stem.removesuffix(".ja")
-        guides[f"docs/{stem}.md"] = "docs/" if stem == "README" else f"docs/{stem}/"
-
-    routes = {}
-    for source, route in guides.items():
-        japanese = source.removesuffix(".md") + ".ja.md"
-        present = exists(source), exists(japanese)
-        if not any(present):
-            continue
-        if not all(present):
-            missing, target = (japanese, "ja/" + route) if present[0] else (source, route)
-            raise ValueError(f"Missing translation for {target}. Restore {missing}.")
-        if route in routes.values():
-            raise ValueError(f"Duplicate site directory {route}")
-        routes[source] = route
-        routes[japanese] = "ja/" + route
-    return routes
+        page["html"] = re.sub(r'<h[2-6] id="([^"]+)"', alternate, page["html"])
+        if ids:
+            raise ValueError(f"Missing translated headings in {page['title']}: {sorted(ids)}")
 
 
 def _url(root, source, routes, revision, href):

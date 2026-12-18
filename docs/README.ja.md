@@ -25,7 +25,7 @@
 | 目的 | 最初に読むページ |
 |---|---|
 | 自分のアプリに合うか判断する | [適用条件と導入手順](adoption.ja.md) ・ [他の実装との比較](../benchmarks/Competitors/README.ja.md) |
-| スキーマを定義する | [C# の例](first-schema.ja.md) ・ [定義と値の違い](views.ja.md) ・ [入れ子](generated-shapes.ja.md) ・ [型の規則](type-rules.ja.md) |
+| スキーマを定義する | [属性・リフレクション・コードの使い分け](schema-sources.ja.md) ・ [項目の選択と拡張](first-schema.ja.md) ・ [定義と値の違い](views.ja.md) ・ [入れ子](generated-shapes.ja.md) ・ [型の規則](type-rules.ja.md) |
 | 計算項目を追加する | [一か所で使う](extensions.ja.md) ・ [複数の一覧で使う](bulk-pricing.ja.md) ・ [値を再利用する](../examples/ViewComposition/PricedLine.cs) |
 | 一覧の要素を追う | [要素を ID で追う](package-usage.ja.md) ・ [キーと位置の違い](keys.ja.md) ・ [配列の添字](sequences.ja.md) |
 | 比較する範囲を決める | [項目を選ぶ](selection.ja.md) ・ [要素を絞り込む](filters.ja.md) |

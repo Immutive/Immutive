@@ -54,7 +54,7 @@ class Page:
         learn = [("docs/quick-start/", tr(*QUICK_START[1:])),
                  ("docs/concepts/", tr("Explore different views", "図で見方を変える")),
                  ("docs/package-usage/", tr("Track elements by ID", "要素を ID で追う")),
-                 ("docs/first-schema/", tr("Three C# examples", "3 つの C# 例")),
+                 ("docs/schema-sources/", tr("Attributes, reflection or code", "スキーマの作り方を選ぶ")),
                  ("#uses", tr("Use cases", "用途から探す")),
                  ("docs/adoption/", tr("Adoption", "導入を検討する"))]
         links = ""
@@ -100,7 +100,7 @@ class Page:
 {self.footer()}</body></html>"""
 
     def version_label(self):
-        if self.route in ("docs/quick-start/", "docs/first-schema/") or self.version == RELEASE:
+        if self.route in ("docs/quick-start/", "docs/first-schema/", "docs/schema-sources/") or self.version == RELEASE:
             return f'{self.t("Release", "配布版")} v{RELEASE}'
         return f'{self.t("Development", "開発版")} {self.version}'
 
@@ -188,6 +188,7 @@ class Page:
 <a class="btn primary" href="{self.local}docs/quick-start/">{icon("code")}{tr("Run this example", "この例を動かす")}</a>
 <a class="btn" href="{self.local}playground/">{icon("play")}{tr("Try the Playground", "Playground で試す")}</a>
 </div>
+<a class="compare-sources" href="{self.local}docs/schema-sources/">{tr("Try the same report with attributes, reflection or code", "同じ例で属性・リフレクション・コードを比べる")} {icon('arrow')}</a>
 <small><a href="{REPOSITORY}">{icon('github')} GitHub</a> · <a href="{self.source}LICENSE">MIT</a> · .NET 10 / 11 · {tr("C# 14 generator", "C# 14 ソース生成")}</small>
 </div>
 {reports}

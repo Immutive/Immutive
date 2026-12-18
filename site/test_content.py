@@ -78,6 +78,7 @@ class ContentTests(unittest.TestCase):
                 tutorial = Page(ja, "docs/package-usage/", "revision", version)
                 self.assertEqual(quick.version_label(), f"{stable} v{RELEASE}")
                 self.assertEqual(first.version_label(), quick.version_label())
+                self.assertEqual(Page(ja, "docs/schema-sources/", "revision", version).version_label(), quick.version_label())
                 expected = quick.version_label() if version == RELEASE else f"{development} {version}"
                 self.assertEqual(tutorial.version_label(), expected)
 
@@ -189,7 +190,7 @@ class ContentTests(unittest.TestCase):
                     continue
                 url = urlsplit(urljoin(current, href))
                 target = url._replace(query="", fragment="").geturl()
-                if target.startswith(base + "assets/media/") or target == base + "assets/FirstView.zip":
+                if target.startswith(base + "assets/media/") or target in (base + "assets/FirstView.zip", base + "assets/SchemaSources.zip"):
                     continue
                 if target not in pages and target.removeprefix(base) in ("", "ja/", "playground/", "ja/playground/"):
                     continue  # Generated outside the article renderer, checked after the site build.

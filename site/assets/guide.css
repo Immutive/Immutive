@@ -421,6 +421,39 @@ article details:not(.member-index) pre { max-height: none }
 .customize { padding: 18px 0 0; margin-top: 20px; border-top: 1px solid var(--line) }
 .customize summary { color: var(--link); font-weight: 560 }
 .customize .starter { margin: 20px 0 0 }
+.compare-sources { display: inline-block; margin-top: 18px; color: var(--link); font-size: 15px; font-weight: 550 }
+.compare-sources .icon { vertical-align: -.17em }
+.schema-flow { margin: 22px auto; max-width: none; box-shadow: none; font-size: 15px }
+.schema-flow figcaption { padding: 12px 16px; font-size: 14px; color: var(--muted) }
+.flow-input { background: var(--code); color: #edf5ff; padding: 12px 18px }
+.flow-input img { float: right; margin: 12px 0 0 8px; width: 23%; height: auto; clip-path: inset(0 21% 0 0) }
+.flow-step { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; margin: 5px 0 }
+.flow-step strong { color: #b1d4ff; font-size: 14px }
+.flow-step fieldset { flex-wrap: wrap; font-size: 13px }
+.flow-step :checked + label { background: #214e90; color: white }
+.schema-flow .flow-input code {
+  margin: 0; padding: 0; font: 13px/1.6 var(--mono); background: transparent; color: inherit;
+  white-space: pre-wrap; overflow-wrap: anywhere; border: 0;
+}
+.flow-line { margin-block: 3px 12px; line-height: 1.35 }
+.flow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px;
+  padding: 6px 16px; background: var(--soft); color: var(--link) }
+.flow-actions .copy-program { display: inline-flex; gap: 6px; align-items: center; padding: 4px; font-weight: 560 }
+.flow-actions .copy-program[hidden] { display: none }
+.flow-actions .copy-program:hover { text-decoration: underline; color: var(--ink) }
+.schema-flow:not(:has(#sample-attributes:checked)) .via-attributes,
+.schema-flow:not(:has(#sample-reflection:checked)) .via-reflection,
+.schema-flow:not(:has(#sample-code:checked)) .via-code,
+.schema-flow:has(#sample-web:checked) .all-only,
+.schema-flow:has(#sample-all:checked) .focus-only { display: none }
+.schema-flow .report-options { border-bottom: 1px solid var(--line); margin-bottom: 8px }
+.schema-flow .reports table { width: 100% }
+@media (max-width: 760px) {
+  .flow-input { padding: 10px }
+  .flow-input img { display: none }
+  .flow-step { display: grid }
+  .flow-step fieldset { font-size: 12px }
+}
 @media (max-width: 520px) {
   .report-tools, .report-options { padding-inline: 8px; font-size: 12px }
   .report-demo label { padding: 6px }

@@ -48,6 +48,21 @@ In the [interactive diagram](../docs/concepts.md), vary the view while holding t
 
 Give each guide one home in the [shared navigation](navigation.py). Keep the order of the menu independent of the steps of a task. Name follow-up links in other guides for the task they help with. Use the repository and NuGet READMEs as entry points. Maintain usage instructions in the sources that produce Pages.
 
+## Give each decision one home
+
+Split the material by what the reader wants to change. Each page owns one decision. Readers should be able to tell what will change and what they can keep, even when they arrive directly.
+
+| Reader's question | Where the answer lives | How other pages use it |
+|---|---|---|
+| Can I get changes and localized reports together? | The [quick start](../docs/quick-start.md) owns the model, inputs, resources, comparison and output. | Generate the homepage example and the downloadable project from it. A reader can finish the quick start on its own. |
+| Does using an existing type require rewriting the comparison? | [Schema sources](../docs/schema-sources.md) holds inputs and labels constant and varies only construction. | Link from the homepage and quick start as an option. Let readers change construction, selection and language independently in the three-stage diagram. |
+| Do more fields require a new storage model? | [Add calculations](../docs/first-schema.md) extends an existing definition and reads it. | Treat `Extend` as a separate operation available on a schema from any source. |
+| Can a screen and a history use the same input differently? | The [views diagram](../docs/concepts.md) holds the definition constant and varies selection and display. | Link the [display guide](../docs/display.md) and the [Playground](Playground/CaseBrowser.razor) in both directions. |
+
+In a section reachable from search, explain the role of the example's types or variables in a sentence. Link to any required setup at the start, at the level of the specific section. Register cross-page setup in [PREPARATION](navigation.py). Keep those dependencies acyclic. Use ordinary task links for optional context and next steps.
+
+Keep translated sections in corresponding order and put the same code in the same section. Checks compare heading levels and example placement. Review prose-only sections for the decisions they help readers make.
+
 ## Choose a task in the contents and try an example in the body
 
 Name menus, guide listings, page titles, section headings and search results for an action, decision or concept. Someone unfamiliar with the example's industry should know why to open the link.

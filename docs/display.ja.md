@@ -60,6 +60,7 @@ Console.WriteLine($"{price.DisplayPath}  {previous?.Text} → {price.Text}  {pri
 
 ### 変更を一件ずつ調べる
 
+[自作の画面に表示する](#自作の画面に表示する)で作った `screen` は、比較結果 `comparison` から送料を隠した表示です。単価と送料が変わったので、`screen.Changes` には 2 件残っています。次のループは非表示の変更を飛ばすため、単価だけを出力します。[例 49 で件数を確認する](https://immutive.github.io/StructuralView/ja/playground/?case=49&value=50)
 `screen.Changes` には、非表示の変更も含めて、比較した順に変更が入ります。`Change` は元の `comparison.Changes` にある変更そのものです。`Before` と `After` から、その変更箇所を直接表す表示項目に移れます。追加、削除、非表示、平坦化などで対応する表示項目がない側は null です。
 
 ```csharp

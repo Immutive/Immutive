@@ -157,6 +157,7 @@ var diff = schema.Compare(before, after);
 
 ## Next steps
 
+- [Try reflection or handwritten code with the same model and reports](schema-sources.md)
 - [Check translations and formatting](display-defaults.md) · [Export HTML, JSON and XML](rendering.md)
 - [Change what you display](concepts.md) · [Choose fields at runtime or add calculations](first-schema.md) · [Track elements by ID](package-usage.md)
 - [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Try a reordered list in the Playground](https://immutive.github.io/StructuralView/playground/?case=48&value=50)

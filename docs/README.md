@@ -25,7 +25,7 @@ These guides and the Playground cover **v0.4.0**. [Install the package](overview
 | Goal | Start here |
 |---|---|
 | Assess the fit | [Constraints and rollout](adoption.md) · [Other implementations](../benchmarks/Competitors/README.md) |
-| Define a schema | [C# examples](first-schema.md) · [Fields and values](views.md) · [Nested data](generated-shapes.md) · [Type rules](type-rules.md) |
+| Define a schema | [Attributes, reflection or code](schema-sources.md) · [Choose and extend fields](first-schema.md) · [Fields and values](views.md) · [Nested data](generated-shapes.md) · [Type rules](type-rules.md) |
 | Add a calculation | [One branch](extensions.md) · [Several collections](bulk-pricing.md) · [Reuse a value](../examples/ViewComposition/PricedLine.cs) |
 | Follow an element | [Track elements by ID](package-usage.md) · [Key or position?](keys.md) · [Array indices](sequences.md) |
 | Choose what to compare | [Select fields](selection.md) · [Filter elements](filters.md) |

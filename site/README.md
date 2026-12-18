@@ -18,6 +18,14 @@ The Playground shows a labeled recording of example 48 while loading and when sc
 
 The [schema diagram](../docs/concepts.md) switches between outputs produced by [the compiled example](OrderSample/Tour.cs). Add line 8, add a subtotal and try all three shipping choices. Changing the input size must leave the selected line and its report unchanged. Check the tree, table and four source formats in both languages. [The fit guide](../docs/adoption.md) links to evidence for a team review.
 
+## Reuse the first example and check the reading path
+
+[Schema sources](../docs/schema-sources.md) adds three ways to build the schema to the [quick start](../docs/quick-start.md). [The assembler](../eng/schema_sample.py) checks the shared report loop. It supplies the same `Program.cs` to the copy button, `SchemaSources.zip` and the [.NET 10 and 11 verifier](../eng/verify_usage.py). The two ZIPs share the project, inputs and resources. [Independent checks](../eng/SchemaSampleChecks.cs) cover definitions, keys, paths, missing elements, values and transfer of selections. The diagram shows recorded results. Keep the Markdown table for readers on GitHub.
+
+Run `python eng/dev.py check quick` to catch missing translations of sections, misplaced examples, missing guide registrations and circular setup links. When a page requires another page's setup, link directly to the section and update [PREPARATION](navigation.py). Register the main guide for an example in [EXAMPLE_GUIDES](navigation.py). The browser check follows the links in both directions and compares the copied program to the downloaded one.
+
+For a first visit, give a reader one task without telling them which link or API to use. Ask them to reuse a report with an existing type, follow a reordered element or hide one change while keeping its history. Record the revision, language, starting URL, first choice, any point of confusion and their explanation of the result in [#168](https://github.com/Immutive/StructuralView/issues/168). Use a different task for each entry point. Record an unobserved task as pending.
+
 ## Try an order
 
 Use the [OrderReview model](../tests/OrderExample/Order.cs) to compare two immutable orders. The editor replaces the selected snapshot when you leave a number field. All inputs stay in the browser.
