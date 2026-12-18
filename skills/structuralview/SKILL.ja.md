@@ -11,9 +11,7 @@ description: Immutive.StructuralView を使う .NET アプリで、モデルと�
 
 ## 新しいプロジェクトで確認する
 
-[GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) で **v0.4.0** を取得するか、[ソースからパッケージを作成する](../../docs/overview.ja.md#ソースからパッケージを作る)。
-
-空の作業ディレクトリに `packages` フォルダーを作り、`Immutive.StructuralView.0.4.0.nupkg` を展開せずに置く。作業ディレクトリで次を実行する。
+空の作業ディレクトリで両方のプロジェクトに [NuGet.org の v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加する。以下のコマンドはすべて同じディレクトリで実行する。
 
 ```sh
 dotnet new classlib --name Models --no-restore
@@ -21,8 +19,10 @@ dotnet new console --name Review --no-restore
 dotnet package add Immutive.StructuralView --project Models --version 0.4.0 --no-restore
 dotnet package add Immutive.StructuralView --project Review --version 0.4.0 --no-restore
 dotnet reference add Models --project Review
-dotnet restore Review --source ./packages --no-http-cache
+dotnet restore Review --source https://api.nuget.org/v3/index.json --no-http-cache
 ```
+
+[ソースから作成したパッケージ](../../docs/overview.ja.md#ソースからパッケージを作る)や [GitHub の配布物](../../docs/overview.ja.md#公開版を追加する)を使う場合は、`Immutive.StructuralView.0.4.0.nupkg` を `./packages` に置き、`--source` の後ろの URL を `./packages` に替える。
 
 `Models/Class1.cs` を置き換える。別のプロジェクトから使う注文と明細を公開し、各注文内で一意な明細 ID を指定する。
 

@@ -38,8 +38,8 @@ python eng/dev.py check nuget 0.4.0 --sha256 d6cb7f4b990ee6bccf09df3f6d85e8f336f
 [NuGet.org ワークフロー](../.github/workflows/nuget.yml)は検証済みの最新の `main` から手動実行します。`version` には先頭の v を除いた版番号、`sha256` には上と同じハッシュ値を指定します。二つの検査では `nuget_user` を空欄にします。
 
 1. **check** は既定の検査です。公開状態、タグ、添付ファイル、ハッシュ、パッケージ ID とビルド元のコミットを照合します。OIDC トークンの発行権限はありません。
-2. **publish** は公開を決めたときだけ使います。GitHub の環境 `nuget` で許可するブランチを `main` に限定します。NuGet.org で所有者を選び、[Trusted Publishing ポリシー](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)にリポジトリ所有者 `Immutive`、リポジトリ `StructuralView`、ファイル名 `nuget.yml`、環境 `nuget` を指定します。対象は `Immutive.StructuralView` に限定し、初回は新規パッケージの作成を許可します。`nuget_user` はポリシーを作成した人の NuGet.org プロフィール名です。入力内容は公開されます。キーやメールアドレスは入力しないでください。公開ジョブだけが短期キーを取得し、再照合したファイルをそのまま送信します。
-3. **verify-published** は NuGet.org に反映された後に使います。署名と ZIP の残りの全ファイルを照合し、両 SDK で空のキャッシュから NuGet.org だけを使って最初の比較を実行します。手元では上のコマンドに `--published` を付けます。反映待ちや送信結果が不明な場合は、登録状況を調べてから検査を再実行します。一度公開した ID と版の組み合わせは差し替えられません。
+2. **publish** は公開を決めたときだけ使います。GitHub の環境 `nuget` で許可するブランチを `main` に限定します。NuGet.org のパッケージ所有者に `Immutive` を選び、[Trusted Publishing ポリシー](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)にリポジトリ所有者 `Immutive`、リポジトリ `StructuralView`、ファイル名 `nuget.yml`、環境 `nuget` を指定します。対象は `Immutive.StructuralView` に限定し、初回だけ新規パッケージの作成を許可します。`nuget_user` はポリシーを作成した人の NuGet.org プロフィール名です。入力内容は公開されます。キーやメールアドレスは入力しないでください。公開ジョブだけが短期キーを取得し、再照合したファイルをそのまま送信します。
+3. **verify-published** は NuGet.org への反映後に使います。署名、署名時の所有者 `Immutive`、ZIP の残りの全ファイルを照合します。両 SDK で空のキャッシュから NuGet.org だけを使って最初の比較を実行します。作業中の版が配布版と一致するときは注文の演習と別プロジェクトからの利用例も実行します。通常のビルドでは取得元だけをローカルに替えて検査します。手元で公開版を確認するには上のコマンドに `--published` を付けます。送信結果が不明な場合は、登録状況を調べてから検査を再実行します。一度公開した ID と版の組み合わせは差し替えられません。
 
 ## 合意した名義でコミットする
 

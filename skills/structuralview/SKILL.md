@@ -11,9 +11,7 @@ For an existing app, check the .NET, C# and package versions in both projects. G
 
 ## Start with two empty projects
 
-Download **v0.4.0** from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) or [build the package from source](../../docs/overview.md#build-the-package-from-source).
-
-Put `Immutive.StructuralView.0.4.0.nupkg` in a `packages` folder under an empty working directory. Leave the file unopened. Run the commands from the working directory.
+In an empty directory, install [v0.4.0 from NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) in both projects. Run all commands from that directory.
 
 ```sh
 dotnet new classlib --name Models --no-restore
@@ -21,8 +19,10 @@ dotnet new console --name Review --no-restore
 dotnet package add Immutive.StructuralView --project Models --version 0.4.0 --no-restore
 dotnet package add Immutive.StructuralView --project Review --version 0.4.0 --no-restore
 dotnet reference add Models --project Review
-dotnet restore Review --source ./packages --no-http-cache
+dotnet restore Review --source https://api.nuget.org/v3/index.json --no-http-cache
 ```
+
+For [a local build](../../docs/overview.md#build-the-package-from-source) or [the GitHub release](../../docs/overview.md#install-the-published-version), put `Immutive.StructuralView.0.4.0.nupkg` in `./packages` and replace the URL after `--source` with `./packages`.
 
 Replace `Models/Class1.cs`. Both records must be accessible to the caller. Each line ID is unique within its order.
 

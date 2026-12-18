@@ -6,12 +6,14 @@
 
 ## パッケージを追加する
 
-空の作業フォルダーに `packages` フォルダーを作ります。[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) をダウンロードし、展開せずに `packages` に置きます。作業フォルダーで次を実行します。
+空のフォルダーでコンソールアプリを作り、[NuGet.org から StructuralView](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加します。ソース生成器も一緒に入ります。
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source https://api.nuget.org/v3/index.json
 ```
+
+手元のファイルを使う場合は、[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) を `./packages` に保存し、`--source` の後ろの URL を `./packages` に替えてください。
 
 ## 単価を選んで比べる
 

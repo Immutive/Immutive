@@ -133,6 +133,14 @@ def check_restore(root, project, version, package, *, online=False):
         raise RuntimeError(f"{project} の復元結果が配布物と異なります。")
 
 
+def installation_commands(script, *, online):
+    # Older tags use a local folder. Always inspect the documented source before selecting the test feed.
+    sources = re.findall(r"(?<!\S)--source (\S+)", script)
+    if script.count("--source") != 1 or sources not in (["./packages"], [NUGET_ORG]):
+        raise RuntimeError("導入手順のパッケージ取得元を確認してください。")
+    return script.replace("--source " + sources[0], "--source " + (NUGET_ORG if online else "./packages"))
+
+
 def try_guide(package, source, version, sdk, document, *, online=False):
     guide = (source / document).read_text(encoding="utf-8")
     examples = blocks(guide, "csharp")
@@ -146,11 +154,8 @@ def try_guide(package, source, version, sdk, document, *, online=False):
         root = Path(folder).resolve()
         home = root / "home"
         home.mkdir()
-        if online:
-            if document != QUICK or commands[0].count("--source ./packages") != 1:
-                raise RuntimeError("最初の比較のパッケージ取得元を確認してください。")
-            commands[0] = commands[0].replace("--source ./packages", "--source " + NUGET_ORG)
-        else:
+        commands[0] = installation_commands(commands[0], online=online)
+        if not online:
             (root / "packages").mkdir()
             shutil.copyfile(package, root / "packages" / package.name)
         # Visual Studio などが追加したコンピューター共通のフォルダーも使用しない。

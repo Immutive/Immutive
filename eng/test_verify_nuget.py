@@ -4,16 +4,19 @@ from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
-from subprocess import CalledProcessError
+from shutil import which
+from subprocess import CalledProcessError, run
+import sys
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from textwrap import dedent
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 from zipfile import ZipFile
 
 import dev
 import verify_nuget as nuget
 from verify_distribution import COPYRIGHT, NAME, REPOSITORY
-from verify_usage import NUGET_ORG, check_restore
+from verify_usage import NUGET_ORG, check_restore, installation_commands
 
 
 class NuGetTests(TestCase):
@@ -86,6 +89,22 @@ class NuGetTests(TestCase):
             with self.assertRaises(ValueError):
                 nuget.check_package(data, self.version, self.commit, sha256(data).hexdigest())
 
+    def test_verified_signature_must_name_the_publisher_and_repository(self):
+        certificate = {"fingerprints": {"2.16.840.1.101.3.4.2.1": "a" * 64}}
+        policy = json.dumps({"signingCertificates": [certificate]})
+        valid = f"Signature type: Repository\nService index: {NUGET_ORG}\nOwners: Immutive\n"
+        with patch("verify_nuget.download", return_value=policy), patch("subprocess.run") as run:
+            run.return_value.stdout = valid
+            nuget.verify_signature(Path("test.nupkg"))
+            self.assertTrue(run.call_args.kwargs["check"])
+            self.assertIn("a" * 64, run.call_args.args[0])
+            for report in ("", valid.replace("Immutive", "other"), valid.replace("Immutive", "Immutive, other"),
+                           valid.replace("Repository", "Author"), valid.replace(NUGET_ORG, "https://example.org"),
+                           valid + "Owners: other\n"):
+                run.return_value.stdout = report
+                with self.subTest(report=report), self.assertRaisesRegex(ValueError, "Immutive"):
+                    nuget.verify_signature(Path("test.nupkg"))
+
     def test_only_the_repository_signature_may_change(self):
         expected = nuget.check_package(self.data, self.version, self.commit, self.digest)
         with patch("verify_nuget.download") as get, patch("verify_nuget.verify_signature") as verify, \
@@ -102,10 +121,29 @@ class NuGetTests(TestCase):
                 nuget.check_published(Path.cwd(), self.version, expected)
             guide.assert_not_called()
             verify.side_effect = None
-            nuget.check_published(Path.cwd(), self.version, expected)
-            self.assertEqual([c.args[3] for c in guide.call_args_list], ["10.0.405", "11.0.101"])
-            self.assertTrue(all(c.kwargs["online"] for c in guide.call_args_list))
+            with TemporaryDirectory() as folder:
+                root = Path(folder)
+                for version, docs in [(self.version, [nuget.QUICK, nuget.GUIDE, nuget.SKILL]),
+                                      ("1.3.0-alpha.1", [nuget.QUICK])]:
+                    (root / "Directory.Build.props").write_text(
+                        f"<Project><PropertyGroup><Version>{version}</Version></PropertyGroup></Project>")
+                    guide.reset_mock()
+                    nuget.check_published(root, self.version, expected)
+                    self.assertEqual([c.args[3:5] for c in guide.call_args_list],
+                                     [(sdk, doc) for sdk in ("10.0.405", "11.0.101") for doc in docs])
+                    self.assertTrue(all(c.kwargs["online"] for c in guide.call_args_list))
             self.assertTrue(get.call_args.args[0].endswith("/immutive.structuralview.1.2.3.nupkg"))
+
+    def test_guides_switch_only_the_expected_source_and_keep_the_old_release_working(self):
+        command = "dotnet restore Review --source {} --no-http-cache\n"
+        for source in (NUGET_ORG, "./packages"):
+            self.assertEqual(installation_commands(command.format(source), online=False), command.format("./packages"))
+            self.assertEqual(installation_commands(command.format(source), online=True), command.format(NUGET_ORG))
+        for script in ("dotnet restore", command.format("https://example.org"), command.format(" " + NUGET_ORG),
+                       command.format(NUGET_ORG + ".bak"),
+                       command.format("./packages") + command.format(NUGET_ORG)):
+            with self.subTest(script=script), self.assertRaisesRegex(RuntimeError, "取得元"):
+                installation_commands(script, online=False)
 
     def test_online_restore_rejects_local_fallback_and_a_different_package(self):
         with TemporaryDirectory() as folder:
@@ -132,3 +170,31 @@ class NuGetTests(TestCase):
             file.write_text(json.dumps(assets))
             with self.assertRaises(RuntimeError):
                 check_restore(root, "client", self.version, package, online=True)
+
+    @skipUnless(sys.platform.startswith("linux") and which("bash") and which("jq"), "Pages uses bash and jq on Linux")
+    def test_pages_waits_for_the_exact_quick_start_version(self):
+        workflow = (dev.ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+        start = workflow.index('          index="$RUNNER_TEMP/structuralview-versions.json"')
+        stop = workflow.index('          echo "run_id=$id"', start)
+        # Exercise the actual publication decision without contacting the registry or deploying anything.
+        script = """set -euo pipefail
+RUNNER_TEMP=$1
+version=$2
+status_code=$3
+payload=$4
+curl() {
+  printf '%s' "$payload" > "$index"
+  printf '%s' "$status_code"
+}
+""" + dedent(workflow[start:stop]) + "echo DEPLOY\n"
+        with TemporaryDirectory() as folder:
+            for status, payload, expected in [
+                (404, "", "skip"), (200, '{"versions":["1.2.3-rc","11.2.3"]}', "skip"),
+                (200, '{"versions":["1.2.3","1.2.4"]}', "deploy"), (503, "", "fail"),
+                (200, "{}", "fail"), (200, "invalid", "fail"),
+            ]:
+                result = run(["bash", "-c", script, "check", folder, self.version, str(status), payload],
+                             capture_output=True, text=True)
+                actual = "fail" if result.returncode else "deploy" if "DEPLOY" in result.stdout else "skip"
+                with self.subTest(status=status, payload=payload):
+                    self.assertEqual(actual, expected, result.stderr)

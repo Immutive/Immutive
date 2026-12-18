@@ -139,3 +139,17 @@ class GuideEntryTests(unittest.TestCase):
                 install, = re.findall(r"^```sh\n(.*?)^```", intro, re.M | re.S)
                 self.assertIn("dotnet package add Immutive.StructuralView ", install)
                 self.assertIn(f"```sh\n{install}```", overview)
+
+    def test_release_installation_uses_the_same_published_version_in_both_languages(self):
+        for suffix in (".md", ".ja.md"):
+            quick = (self.root / ("docs/quick-start" + suffix)).read_text(encoding="utf-8")
+            version, = re.findall(r"--version (\d+\.\d+\.\d+) --source", quick)
+            package = "Immutive.StructuralView"
+            for name in ("README", "docs/overview", "docs/quick-start"):
+                with self.subTest(page=name + suffix):
+                    page = (self.root / (name + suffix)).read_text(encoding="utf-8")
+                    self.assertIn(f"](https://www.nuget.org/packages/{package}/{version})", page)
+                    if name == "docs/quick-start":
+                        self.assertIn(f"--version {version} --source https://api.nuget.org/v3/index.json\n", page)
+                    else:
+                        self.assertIn(f"\ndotnet package add {package} --version {version}\n", page)

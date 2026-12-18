@@ -6,17 +6,18 @@
 
 [ブラウザーで試す](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)場合は、変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
 
-.NET 10 または 11 の SDK と `Immutive.StructuralView.0.4.0.nupkg` を使います。パッケージは [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) から取得するか、[ソースから作成](overview.ja.md#ソースからパッケージを作る)します。本体と C# 14 用のソース生成器が入っています。
+.NET 10 または 11 の SDK を使います。[NuGet.org の StructuralView v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) には本体と C# 14 用のソース生成器が入っています。
 
 ## 新しいアプリに追加する
 
-空の作業ディレクトリに `packages` フォルダーを作り、nupkg を展開せずに置きます。以下はすべて作業ディレクトリで実行してください。`--source` でこのフォルダーだけを指定します。
+空の作業ディレクトリを作り、以下のコマンドはすべてそこで実行します。
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 --no-restore
-dotnet restore OrderGuide --source ./packages --no-http-cache
+dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 --source https://api.nuget.org/v3/index.json
 ```
+
+[GitHub の配布物](overview.ja.md#公開版を追加する)や[ソースから作成したパッケージ](overview.ja.md#ソースからパッケージを作る)を使う場合は、`Immutive.StructuralView.0.4.0.nupkg` を `./packages` に置き、`--source` の後ろの URL を `./packages` に替えてください。
 
 ## 明細を ID で選ぶ
 

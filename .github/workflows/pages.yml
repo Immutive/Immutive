@@ -77,6 +77,19 @@ jobs:
             echo "::notice::Run Publish Pages on main after publishing the v$version package."
             exit 0
           fi
+          # The quick start installs from NuGet.org. GitHub Releases can be ahead of its index.
+          index="$RUNNER_TEMP/structuralview-versions.json"
+          status=$(curl -sS --retry 2 --max-time 30 --output "$index" --write-out '%{http_code}' \
+            https://api.nuget.org/v3-flatcontainer/immutive.structuralview/index.json)
+          case "$status" in
+            200) jq -e '.versions | type == "array"' "$index" > /dev/null ;;
+            404) ;;
+            *) echo "::error::Cannot read the NuGet.org index (HTTP $status)"; exit 1 ;;
+          esac
+          if [[ "$status" == 404 ]] || ! jq -e --arg v "$version" '.versions | index($v) != null' "$index" > /dev/null; then
+            echo "::notice::Run Publish Pages on main once NuGet.org serves v$version."
+            exit 0
+          fi
           echo "run_id=$id" >> "$GITHUB_OUTPUT"
           echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
       - name: Download only the tested site from the verified run

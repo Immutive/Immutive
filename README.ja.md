@@ -17,15 +17,13 @@ StructuralView は、データの抽出・比較・表示に同じ定義を使�
 
 ## 公開版を追加する
 
-**v0.4.0** には .NET 10 または 11 の SDK を使います。[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) を展開せず、プロジェクト直下の `packages` に置き、プロジェクトのディレクトリで実行します。
+.NET 10 または 11 の SDK を使い、プロジェクトのディレクトリで [NuGet.org の v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加します。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-このコマンドはローカルフォルダーだけを使います。他の配布元も使う場合は[既存の NuGet ソースを残す方法](https://immutive.github.io/StructuralView/ja/docs/overview/#公開版を追加する)を確認してください。
-
-[v0.4.0 の実行例](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/package-usage.ja.md) ・ [配布物とリリースノート](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
+[ローカルフォルダーから追加する](https://immutive.github.io/StructuralView/ja/docs/overview/#公開版を追加する) ・ [注文の演習](https://immutive.github.io/StructuralView/ja/docs/package-usage/) ・ [配布物とリリースノート](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
 
 [v0.3.0 からの更新](https://immutive.github.io/StructuralView/ja/docs/compatibility/#v030-から更新する) ・ [ソースからのビルド](https://immutive.github.io/StructuralView/ja/docs/overview/#ソースからパッケージを作る) ・ [オフライン用ガイド](docs/README.ja.md) ・ [サイトを手元で動かす](site/README.ja.md) ・ [進捗](https://github.com/Immutive/StructuralView/issues/16)
 

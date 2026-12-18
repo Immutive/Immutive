@@ -6,17 +6,18 @@ New to StructuralView? [Compare a single price](quick-start.md) first. Here you 
 
 [Try this order in your browser](https://immutive.github.io/StructuralView/playground/?case=48&value=50). Set the new price to 75. The ID lookup follows line 7 to its new position and returns 75. The first position now holds line 8 at 20.
 
-Use the .NET 10 or 11 SDK. Download `Immutive.StructuralView.0.4.0.nupkg` from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) or [build it from source](overview.md#build-the-package-from-source). The package includes the library and the C# 14 source generator.
+Use the .NET 10 or 11 SDK. [StructuralView v0.4.0 on NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) includes the library and the C# 14 source generator.
 
 ## Create a console app
 
-Create an empty working directory with a `packages` folder inside it. Put the unopened nupkg in that folder. Run every command from the working directory. The `--source` option restricts this restore to your local folder.
+Run every command from the same empty working directory.
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 --no-restore
-dotnet restore OrderGuide --source ./packages --no-http-cache
+dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 --source https://api.nuget.org/v3/index.json
 ```
+
+To use [the GitHub release](overview.md#install-the-published-version) or [a local build](overview.md#build-the-package-from-source), put `Immutive.StructuralView.0.4.0.nupkg` in `./packages` and replace the URL after `--source` with `./packages`.
 
 ## Select a line by ID
 

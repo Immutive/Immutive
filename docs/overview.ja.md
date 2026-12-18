@@ -14,13 +14,13 @@
 
 ### 公開版を追加する
 
-[GitHub Releases の v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) から `Immutive.StructuralView.0.4.0.nupkg` をダウンロードします。プロジェクト直下の `packages` フォルダーに展開せずに置き、プロジェクトのディレクトリで次を実行します。
+[NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) がパッケージの取得元にある場合は、プロジェクトのディレクトリで次を実行します。他の取得元もそのまま使えます。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-このコマンドではローカルフォルダーだけからパッケージを復元します。他の配布元も必要な場合は、`NuGet.Config` の既存のソースにこのフォルダーを追加し、`--source ./packages` を省いてください。
+**ローカルフォルダーから追加する場合**は、[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) を展開せずに `./packages` に置きます。このフォルダーだけを使うには、上のコマンドの末尾に `--source ./packages` を付けます。他の取得元も必要なら、`NuGet.Config` にフォルダーを追加し、上のコマンドをそのまま実行します。
 
 **v0.2.0 から更新するときは、モデルと利用側の両方を再ビルドしてください。** 本体と生成器のアセンブリ名が変わりました。[変更点と移行手順](compatibility.ja.md) ・ [v0.1.0 からの更新](upgrade-0.2.ja.md)
 

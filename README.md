@@ -17,15 +17,13 @@ StructuralView is a .NET library for selecting, comparing and displaying data fr
 
 ## Install the published version
 
-Use the .NET 10 or 11 SDK for **v0.4.0**. Download [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) into a `packages` folder in your project directory. Leave it unopened and run this command from the project directory.
+With the .NET 10 or 11 SDK, install [v0.4.0 from NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) in your project directory.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-This command uses only the local folder. [Keep other NuGet sources](https://immutive.github.io/StructuralView/docs/overview/#install-the-published-version) if your project also restores packages from elsewhere.
-
-[v0.4.0 console example](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/package-usage.md) · [Release notes and downloads](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
+[Install from a local folder](https://immutive.github.io/StructuralView/docs/overview/#install-the-published-version) · [Order tutorial](https://immutive.github.io/StructuralView/docs/package-usage/) · [Release notes and downloads](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
 
 [Upgrade from v0.3.0](https://immutive.github.io/StructuralView/docs/compatibility/#upgrade-from-v030) · [Build from source](https://immutive.github.io/StructuralView/docs/overview/#build-the-package-from-source) · [Offline guides](docs/README.md) · [Run the site locally](site/README.md) · [Project status](https://github.com/Immutive/StructuralView/issues/16)
 

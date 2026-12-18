@@ -6,12 +6,14 @@ Compare two quotes and see the unit price drop from 100 to 50. Use **release v0.
 
 ## Add the package
 
-Create a `packages` folder inside an empty working directory. Download [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) into `packages` and leave it unopened. Run these commands from the working directory.
+In an empty directory, create a console app and install [StructuralView from NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0). The package includes the source generator.
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source https://api.nuget.org/v3/index.json
 ```
+
+To use a local copy, save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` and replace the URL after `--source` with `./packages`.
 
 ## Select and compare one price
 

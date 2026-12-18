@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
 from verify_distribution import NAME, REPOSITORY, verify_terms
-from verify_usage import QUICK, sdks, try_guide
+from verify_usage import GUIDE, NUGET_ORG, QUICK, SKILL, sdks, try_guide
 
 GITHUB_API = "https://api.github.com/repos/Immutive/StructuralView"
 NUGET = "https://api.nuget.org"
@@ -71,7 +71,19 @@ def verify_signature(package):
     if not certificates or not all(re.fullmatch(r"[a-fA-F0-9]{64}", value) for value in certificates):
         raise ValueError("NuGet.org のリポジトリ署名証明書を確認できません。")
     args = [arg for value in certificates for arg in ("--certificate-fingerprint", value)]
-    subprocess.run(["dotnet", "nuget", "verify", package, "--all", *args], check=True)
+    try:
+        report = subprocess.run(["dotnet", "nuget", "verify", package, "--all", *args,
+                                 "--force-english-output", "--verbosity", "detailed"],
+                                stdout=subprocess.PIPE, text=True, check=True).stdout
+    except subprocess.CalledProcessError as error:
+        print(error.stdout or "", flush=True)
+        raise
+    # The signed owner is the publishing account. The nuspec authors field is supplied by the build.
+    fields = ("Signature type:", "Service index:", "Owners:")
+    if [line for line in report.splitlines() if line.startswith(fields)] != [
+            "Signature type: Repository", f"Service index: {NUGET_ORG}", "Owners: Immutive"]:
+        raise ValueError("NuGet.org のリポジトリ署名と所有者 Immutive を確認できません。")
+    print("NuGet.org のリポジトリ署名と公開時の所有者 Immutive を確認しました。", flush=True)
 
 
 def check_published(root, version, expected):
@@ -83,8 +95,12 @@ def check_published(root, version, expected):
         with ZipFile(package) as archive:
             if contents(archive, signed=True) != expected:
                 raise ValueError("署名以外に GitHub と NuGet.org の配布内容が異なる箇所があります。")
+        # The quick start follows the release. The longer examples can already target the next build.
+        current = ET.parse(root / "Directory.Build.props").findtext("PropertyGroup/Version")
+        guides = (QUICK, GUIDE, SKILL) if current == version else (QUICK,)
         for sdk in sdks():
-            try_guide(package, root, version, sdk, QUICK, online=True)
+            for guide in guides:
+                try_guide(package, root, version, sdk, guide, online=True)
 
 
 def check_nuget(root, version, digest, published):

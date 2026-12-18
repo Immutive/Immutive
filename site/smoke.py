@@ -225,6 +225,9 @@ def check_first_visit(page, base):
         page.wait_for_url(quick)
         expect(at(".edition b")).to_contain_text("v" + RELEASE)
         expect(at("article pre code")).to_have_count(4)
+        expect(at("article pre code").first).to_contain_text(
+            f"--version {RELEASE} --source https://api.nuget.org/v3/index.json")
+        expect(at(f"article a[href='https://www.nuget.org/packages/Immutive.StructuralView/{RELEASE}']")).to_have_count(1)
         expect(at("article pre code").last).to_have_text("100 → 50")
         expect(at(f"article a[href$='Immutive.StructuralView.{RELEASE}.nupkg']")).to_have_count(1)
         for width in (1280, 320):

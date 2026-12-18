@@ -14,13 +14,13 @@ For a complete report, follow the [order tutorial](package-usage.md). You can al
 
 ### Install the published version
 
-Download `Immutive.StructuralView.0.4.0.nupkg` from [GitHub Releases for v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0). Place the unopened file in a `packages` folder in your project directory. Run this command from the project directory.
+With [NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) enabled as a package source, run this command from your project directory. It keeps your existing package sources.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-The command uses only the local folder for this restore. If the project needs other feeds, add the folder alongside them in your `NuGet.Config` and omit `--source ./packages`.
+**Local installation.** Save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` without extracting it. Append `--source ./packages` to restore only from that folder. If you need other feeds too, add the folder to `NuGet.Config` and run the command as shown.
 
 **Rebuild the model and its consumers together when upgrading from v0.2.0.** Both assembly names changed. [Migration checklist](compatibility.md) · [Upgrading from v0.1.0](upgrade-0.2.md)
 
