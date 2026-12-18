@@ -25,19 +25,24 @@ class Deployment(HTMLParser):
             self.revision = props.get("data-revision")
 
 
+def read_site_file(url):
+    """Use the system proxy and TLS trust settings for both pages and sample archives."""
+    try:
+        with urlopen(url, timeout=30) as response:
+            if response.status != 200 or response.url != url:
+                raise ValueError(f"{url} returned {response.status} at {response.url}")
+            return response.read()
+    except OSError as error:
+        raise RuntimeError(f"Could not read {url}: {error}") from error
+
+
 def check_published(revision):
     """Check the deployed pages before driving the app. Leave TLS verification enabled."""
     count = 0
     for lang, prefix in (("en", ""), ("ja", "ja/")):
         for route in ["", "playground/", *(path for path, _, _ in guides(lang == "ja"))]:
             url = PAGES + prefix + route
-            try:
-                with urlopen(url, timeout=30) as response:
-                    if response.status != 200 or response.url != url:
-                        raise ValueError(f"{url} returned {response.status} at {response.url}")
-                    page = Deployment(response.read().decode("utf-8"))
-            except OSError as error:
-                raise RuntimeError(f"Could not read {url}: {error}") from error
+            page = Deployment(read_site_file(url).decode("utf-8"))
             if (page.language, page.canonical, page.revision) != (lang, url, revision):
                 raise ValueError(f"{url} expected {lang} at {revision}, "
                                  f"received {page.language} at {page.revision} ({page.canonical})")

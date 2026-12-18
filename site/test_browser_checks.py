@@ -2,7 +2,7 @@ from io import BytesIO
 from unittest import TestCase
 from unittest.mock import patch
 
-from browser_checks import check_published
+from browser_checks import check_published, read_site_file
 from content import PAGES
 from navigation import guides
 
@@ -19,6 +19,18 @@ def response(url, *, revision="current", language=None, canonical=None):
 
 
 class DeploymentTests(TestCase):
+    def test_archives_use_the_same_checked_transport_without_text_decoding(self):
+        url = PAGES + "assets/SchemaSources.zip"
+        content = b"PK\x03\x04\xff\x00"
+        item = BytesIO(content)
+        item.url, item.status = url, 200
+        with patch("browser_checks.urlopen", return_value=item) as fetch:
+            self.assertEqual(read_site_file(url), content)
+            fetch.assert_called_once_with(url, timeout=30)
+        with patch("browser_checks.urlopen", return_value=response(PAGES + "assets/FirstView.zip")):
+            with self.assertRaisesRegex(ValueError, "returned 200 at"):
+                read_site_file(url)
+
     def test_fetches_only_the_expected_pages_in_both_languages(self):
         with patch("browser_checks.urlopen", side_effect=lambda url, timeout: response(url)) as fetch, \
                 patch("browser_checks.print"):

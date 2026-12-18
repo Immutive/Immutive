@@ -16,7 +16,7 @@ from zipfile import ZipFile
 from markdown_it import MarkdownIt
 from playwright.sync_api import expect, sync_playwright
 
-from browser_checks import check_published, check_search_targets, check_slider
+from browser_checks import check_published, check_search_targets, check_slider, read_site_file
 from catalog import entries, workflow_registry, workflows as workflow_entries
 from content import PAGES, REPOSITORY
 from navigation import EXAMPLE_GUIDES, RELEASE
@@ -213,9 +213,7 @@ def check_schema_sources(page, home, japanese, *, scripts=True):
     if scripts:
         def download(name):
             url = home.removesuffix("ja/") + "assets/" + name + ".zip"
-            response = page.request.get(url)
-            assert response.ok, (url, response.status)
-            return ZipFile(BytesIO(response.body()))
+            return ZipFile(BytesIO(read_site_file(url)))
 
         with download("SchemaSources") as sample, download("FirstView") as starter:
             code = sample.read("Program.cs").decode()
