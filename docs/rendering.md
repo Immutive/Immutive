@@ -1,4 +1,4 @@
-# Show old and new values and expand added order lines
+# Show old and new values and expand added elements
 
 [日本語](rendering.ja.md) · [All guides](README.md)
 

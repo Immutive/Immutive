@@ -1,4 +1,4 @@
-# 明細の照合には ID、表示には商品名を使う
+# 要素の照合キーと表示名を分ける
 
 [English](collection-display.md) ・ [ガイド一覧](README.ja.md)
 

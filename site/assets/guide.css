@@ -360,3 +360,78 @@ article details:not(.member-index) pre { max-height: none }
   .decision-result { display: block }
   .local-toc,.find-guide { display: none }
 }
+
+/* The report and source switches work even when scripts are blocked. */
+.report-demo {
+  text-align: left; border: 1px solid var(--line); background: white; border-radius: 15px;
+  box-shadow: 0 14px 36px #18315518; overflow: hidden; width: 100%; max-width: 650px; margin: auto;
+}
+.report-demo fieldset { padding: 0; margin: 0; border: 0; display: flex; min-width: 0; gap: 2px }
+.report-tools, .report-options {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px;
+  font-size: 13px; font-weight: 600; padding: 8px 16px;
+}
+.report-tools { color: #b0c5de; background: #202b43 }
+.report-tools a { color: #bfd9ff; font-weight: 500 }
+.report-tools a:hover { text-decoration: underline }
+.report-demo label { padding: 5px 10px; border-radius: 6px; cursor: pointer; line-height: 1.55 }
+.report-demo label:hover { text-decoration: underline }
+.report-demo :focus-visible + label { outline: 2px solid currentColor; outline-offset: -2px }
+.report-tools :checked + label { color: white; background: #354763 }
+.report-source { display: grid; background: var(--code); color: #ecf1fa }
+.report-source > * { grid-area: 1 / 1; padding: 12px 18px; min-width: 0 }
+.report-source pre {
+  background: transparent; color: inherit; font: clamp(12px, 1vw, 14px)/1.52 var(--mono);
+  border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 0; margin: 0;
+}
+.report-source pre + pre { margin-top: 10px }
+.report-code { display: grid; align-content: center; grid-template-rows: repeat(3, auto) }
+.report-code .render { grid-area: 3 / 1 }
+.report-code pre { min-width: 0 }
+.typed-fields dl {
+  display: grid; grid-auto-flow: column; grid-template-rows: auto auto; text-align: center;
+  font: 13px var(--mono); background: #202b43; padding: 10px; border-radius: 6px; margin: 0 0 15px;
+}
+.typed-fields dd { margin: 6px 0 0; font-size: 12px; color: #88eac9 }
+.report-source :is(.resources,.typed-fields) { visibility: hidden; align-self: center }
+.report-demo:has(#sample-resx:checked) .resources, .report-demo:has(#sample-fields:checked) .typed-fields { visibility: visible }
+.report-demo:not(:has(#sample-cs:checked)) .report-code { visibility: hidden }
+.report-demo .resources :is(th, td) { color: inherit; background: none; border-color: #324159 }
+.report-demo .resources th { font: 13px var(--mono); color: #b1d4ff }
+.report-demo .report-source p { color: #c0d2e9; font-size: 13px; margin: 10px 0 0; text-align: left }
+.report-options { padding-block: 6px 5px; color: var(--muted) }
+.report-options :checked + label { color: var(--link); background: var(--soft) }
+.reports { display: grid; padding: 2px 16px 12px; font-variant-numeric: tabular-nums }
+.reports > div, .reports > div > div { grid-area: 1/1; display: grid; min-width: 0 }
+.report-demo table { font-size: 14px; margin: 0 }
+.report-demo :is(td, th) { padding: 3px 8px; overflow-wrap: anywhere }
+.reports td:last-child { color: #005bbe; font-size: 13px }
+.reports td { line-height: 1.35 }
+.reports tr:not(:has(em)) td { font-weight: 570 }
+.reports tr:has(em) td { padding-block: 2px }
+.reports td:not(:first-child) { white-space: nowrap }
+.reports ul { margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 1.35; align-self: center }
+.reports li { padding: 0; margin: 0 }
+.reports li::marker { color: var(--link) }
+.reports tr:has(em) td, .reports li em { color: var(--muted); font-size: .92em }
+.report-demo:has(#sample-en:checked) .report-ja, .report-demo:has(#sample-ja:checked) .report-en,
+.report-demo:has(#sample-current:checked) .changes, .report-demo:has(#sample-changes:checked) .current {
+  visibility: hidden;
+}
+.customize { padding: 18px 0 0; margin-top: 20px; border-top: 1px solid var(--line) }
+.customize summary { color: var(--link); font-weight: 560 }
+.customize .starter { margin: 20px 0 0 }
+@media (max-width: 520px) {
+  .report-tools, .report-options { padding-inline: 8px; font-size: 12px }
+  .report-demo label { padding: 6px }
+  .report-source > * { padding: 12px }
+  .report-source pre { font-size: 11.75px }
+  .report-source pre + pre { margin-top: 7px }
+  .reports { padding: 5px 9px 12px }
+  .report-demo table, .reports td:last-child { font-size: 12px }
+  .reports tr:has(em) td:not(:first-child) { font-size: 10.5px }
+  .report-demo :is(th, td) { padding: 5px 3px }
+  .report-demo .resources th { font-size: 11px }
+  .report-demo .resources table { table-layout: fixed }
+  .report-demo .resources tr > :first-child { width: 38% }
+}

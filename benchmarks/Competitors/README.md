@@ -1,4 +1,4 @@
-# Compare order changes and calculated fields across libraries
+# Compare change detection and calculated fields across implementations
 
 [日本語](README.ja.md) · [Benchmarks](../README.md) · [All guides](../../docs/README.md)
 
@@ -61,7 +61,9 @@ For downloaded results, check for a name collision and copy the timestamped dire
 | Two JSON configurations, XML | — | — | ○ | — | — |
 | GraphQL.NET | — | — | — | — | ★ |
 
-### Did a line's unit price change?
+<a id="did-a-lines-unit-price-change"></a>
+
+### Did a value in a specific element change?
 
 The [difference benchmarks](Diff/DiffCases.cs) use 128, 1,024 and 4,096 lines. At index `i`, the ID is `50000 + i` and the unit price is `i + 1`. A changed price flips sign. The five patterns are no changes, first line only, last line only, every tenth line starting at zero, and all lines. The two immutable inputs are distinct instances with the same unique keys in the same order.
 
@@ -77,7 +79,9 @@ Before timing, the benchmark checks the change kind, line ID, field, old and new
 
 The [behavior checks](Diff/Features.cs) cover duplicate ID 73, a three-line reorder, simultaneous additions, removals, price changes and reordered surviving keys, adding to an empty collection, adding or changing a child, missing and null dictionary values, and the values and shape of a rectangular array. Notification meaning and granularity vary, so the checks record the counts or exception names returned by each implementation.
 
-### Read and compare calculated amounts
+<a id="read-and-compare-calculated-amounts"></a>
+
+### Read and compare calculated values
 
 The benchmark builds the [inputs and expected results](Views/ViewCases.cs) using quantity × unit price throughout. The StructuralView baseline uses a hand-written schema with a calculated field.
 

@@ -1,4 +1,4 @@
-# Follow the same order line after reordering
+# Follow the same element after reordering
 
 [日本語](keys.ja.md) · [All guides](README.md)
 
@@ -30,7 +30,9 @@ dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
 - If an existing schema matches by position and only some views need the ID, derive a new schema with `WithKey`.
 - If you are defining the list yourself, [pass a key selector to `Repeat`](views.md#use-a-model-without-attributes).
 
-## Declare the line key with an attribute
+<a id="declare-the-line-key-with-an-attribute"></a>
+
+## Declare a matching key with an attribute
 
 Put `[GenerateStructureSchema]` on the order and `[property: StructureSchemaKey]` on the line's `Id`. Use a unique ID for each line in the order.
 
@@ -43,9 +45,11 @@ public sealed record Line(
     [property: StructureSchemaMemberId("price"), StructureDisplayName("単価")] decimal UnitPrice);
 ```
 
-Now `Order.StructureFields.Lines.ByKey(7).UnitPrice` selects the price of line 7. `StructureSchemaMemberId` sets the field ID and `StructureDisplayName` supplies the label. [Run the full Program.cs in the order tutorial](package-usage.md#select-a-line-by-id) to see the comparison.
+Now `Order.StructureFields.Lines.ByKey(7).UnitPrice` selects the price of line 7. `StructureSchemaMemberId` sets the field ID and `StructureDisplayName` supplies the label. [Run the full Program.cs in the matching tutorial](package-usage.md#select-a-line-by-id) to see the comparison.
 
-## Set a key on a generated order schema
+<a id="set-a-key-on-a-generated-order-schema"></a>
+
+## Set a key on a generated schema
 
 The [sample order](../tests/StructuralView.ViewKeys/Program.cs) has shipping and a list of lines at the root. Each line has an ID and a price. The generated schema starts without a key.
 
@@ -89,7 +93,9 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 Suppose the only line has code `a`. With `ByKey("A")`, `exact` returns `Missing` and `ignore` finds the line. Giving the two matching rules distinct `policyId` values makes the difference detectable on restore. Configure equality for values such as prices, display language and formats separately.
 
-## Look up prices and shipping eligibility by product code
+<a id="look-up-prices-and-shipping-eligibility-by-product-code"></a>
+
+## Look up entries in dictionaries and sets
 
 The [stock example](../examples/OrderReview/Stock.cs) selects product A's list price and sale price, plus the set of product codes eligible for shipping. The code changed from `A` to `a`. Both dictionaries and the set use `StringComparer.OrdinalIgnoreCase`, so the two codes match the same product.
 
@@ -150,7 +156,9 @@ To check the complete schema, call `Compare` on definition snapshots exported wi
 
 > Update `policyId` whenever you change how the key is computed or which keys are equal. The library cannot tell whether two functions are equivalent. Using only the `StructureSchemaKey` attribute leaves the policy ID unspecified.
 
-## Distinguish a changed type from a missing order line
+<a id="distinguish-a-changed-type-from-a-missing-order-line"></a>
+
+## Distinguish a changed type from a missing element
 
 When reopening an order screen, check the saved definition first, then the selection, then the current order. See `CheckSavedFields` and `CheckRequestedRows` in the [executable examples](../tests/SelectionContracts/Program.cs).
 
@@ -224,13 +232,17 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
 
 Rebuild predicates in the app. When comparing, you may need values from both sides even when only one side matches the predicate. Both `Before.Values` and `After.Values` from the same `Compare` expose the request indices.
 
-## Store line keys and field IDs separately
+<a id="store-line-keys-and-field-ids-separately"></a>
+
+## Store element keys and field IDs separately
 
 In the [column settings example](../tests/SelectionContracts/StoredColumns.cs), the app knows the line type, the integer key and the types of quantity and price. At runtime it binds fields chosen in the UI. It compares the saved and current definitions and asks users to review changes. After checking field and parent IDs, it constructs selections with `ByKey` and `Get`. This avoids manually parsing selection JSON.
 
 The example indexes the scalar values reached within one comparison by `Path`. Use a display row's `GetSourcePath()` or a value change's `Path` to find the original value, then `SelectionIndex` to find the column setting. The index cannot handle missing values, changes to parent nodes or links across comparisons. To persist nested selectors, see [storing selections in database columns](selection-parts.md#break-two-requests-into-four-element-selectors).
 
-## Select dictionary keys to detect added and removed products
+<a id="select-dictionary-keys-to-detect-added-and-removed-products"></a>
+
+## Detect additions and removals by dictionary key
 
 Use `AllKeys()` to compare product codes alone and `Key("A")` to check a particular code, as in [`SelectKeys`](../tests/StructuralView.ViewKeys/Program.cs). Neither operation reads product properties. `ByKey("A").Price` selects the product's price.
 

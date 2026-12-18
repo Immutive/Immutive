@@ -1,4 +1,4 @@
-# Select inventory cells, delivery flags and component quantities
+# Select fields in arrays, flags and recursive types
 
 [日本語](generated-shapes.ja.md) · [All guides](README.md)
 
@@ -76,7 +76,9 @@ A rectangular array is a group with `Shape` and `Cells`.
 
 **Handwritten grids.** Build the path to the rack first. In [the inventory example](../examples/Workflows/Inventory.cs), `bins.In(local.GroupOf(dock))` selects the dock. `bins.In(dock).In(local)` throws `ArgumentException` on the second `In`. [Try inventory](https://immutive.github.io/StructuralView/playground/?workflow=inventory)
 
-## Delivery options
+<a id="delivery-options"></a>
+
+## Detect changes to individual flags
 
 A `[Flags]` enum represents a set of active bits. Reading visits each set bit from low to high, including unnamed bits and the sign bit of the declared underlying type. Zero represents an empty set. For options grouped by route, `Routes.StructureFields.Stops.ByIndex(0).All()` selects the bits on the first route.
 

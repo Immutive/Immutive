@@ -4,7 +4,9 @@
 
 The `Immutive.StructuralView` package includes this C# source generator. Follow the [runnable order example](../../docs/package-usage.md) from declaring a model to comparing lines after reordering.
 
-## Select a unit price from an order
+<a id="select-a-unit-price-from-an-order"></a>
+
+## Select a nested field by its C# name
 
 1. Use C# 14 with .NET 10 or later. Add the package to the project declaring the model. If the model and consuming app are separate projects, [install the same version in both](../../skills/structuralview/SKILL.md).
 2. Add `using Immutive.StructuralView;` and annotate `Order` with `[GenerateStructureSchema("orders")]`, as in the [order model](../../tests/OrderExample/Order.cs). Choose a stable schema ID so saved selections can be restored. Apply `[property: StructureSchemaKey]` to the line ID in the record.

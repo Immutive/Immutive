@@ -1,4 +1,4 @@
-# Read an order into a tree of values
+# Read a tree of values with a schema
 
 [日本語](views.ja.md) · [All guides](README.md)
 
@@ -34,7 +34,9 @@ Dispatch
 3. `Compare` matches quantities within the same shipment even if the shipments change order. Here it reports one change from 2 to 5.
 4. After `ForDisplay`, use `GetSourcePath()` on a display node to recover the original position. You choose rows and columns when you [render a table](display.md). Switching between long and wide layouts preserves the comparison and logical paths.
 
-## Why the order type has two properties
+<a id="why-the-order-type-has-two-properties"></a>
+
+## When to use the schema and the generated fields
 
 Adding `[GenerateStructureSchema("orders")]` to the [order type](../tests/OrderExample/Order.cs) generates two C# 14 static extension properties. Choose one according to whether you need an operation or a field.
 
@@ -68,7 +70,9 @@ To switch languages, pass a different `StructureStyle` to the same `comparison`.
 
 `Order.StructureFields` provides shortcuts to the generated definitions. The property itself stores no fields or values. Refer to a runtime addition using the field returned when you added it or look it up on the extended schema.
 
-## Add tax to a line
+<a id="add-tax-to-a-line"></a>
+
+## Add a calculated field to each element
 
 The [example](../examples/ViewComposition/Program.cs) calculates tax as 10% of the line subtotal. Tracking line 7 by position could pick up another line after a reorder. Here the matching key is `Line.Id`.
 
@@ -110,7 +114,9 @@ static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRe
 
 `Extend` runs the definition callback immediately, giving you `tax` as a handle to the new field. The calculation runs only when that line's tax is needed. The same selection can include the original unit price and the newly added tax.
 
-### Create a quote without the subtotal
+<a id="create-a-quote-without-the-subtotal"></a>
+
+### Define a schema without a calculated field
 
 For a quote, use the same order, omit the line subtotal and calculate tax per unit as 10% of the unit price. Here `items` is `Order.StructureFields.Lines` from the preceding example.
 
@@ -206,7 +212,9 @@ var english = plainComparison.RenderMarkdown(style with { UICulture = CultureInf
 
 The settings affect presentation only. Keys and comparison results remain the same. If you can edit the model, use the standard [Display and DisplayFormat attributes](display.md) for defaults.
 
-## Share a price lookup
+<a id="share-a-price-lookup"></a>
+
+## Reuse one value across calculations
 
 Suppose a price comes from a price list. If each of three `Scalar` fields looks it up independently, reading the unit price, total and tax takes three lookups for the same price.
 

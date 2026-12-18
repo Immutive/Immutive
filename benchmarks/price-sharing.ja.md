@@ -1,4 +1,4 @@
-# 単価を複数の計算で使う費用
+# 複数の計算で値を共有した場合の性能
 
 [English](price-sharing.md) ・ [性能測定](README.ja.md) ・ [ガイド一覧](../docs/README.ja.md)
 

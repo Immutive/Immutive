@@ -7,6 +7,7 @@ import sys
 from xml.etree import ElementTree
 
 import verify_examples as verify
+import localized
 from api_index import member_index, playground_index
 from catalog import entries, link_examples, link_workflows, workflows
 from check_links import check
@@ -70,13 +71,15 @@ def generate():
     members, hits = verify.read(verify.REPORT / "members.json"), verify.coverage()
     routes = sources(ROOT)
     source_of = {route: source for source, route in routes.items()}
+    starter = localized.files((ROOT / source_of["docs/quick-start/"]).read_text(encoding="utf-8"))
+    localized.archive(PUBLIC / "assets/FirstView.zip", starter[0])
     built = set()
     for ja in (False, True):
         home = Page(ja, "", revision, version)
         playground = Page(ja, "playground/", revision, version)
         outputs = matrix["ja-JP" if ja else "en-US"]
         intro = (ROOT / source_of[home.path + "docs/first-schema/"]).read_text(encoding="utf-8")
-        write(PUBLIC / home.path / "index.html", home.home(sample, outputs, intro))
+        write(PUBLIC / home.path / "index.html", home.home(sample, outputs, intro, localized.preview(*starter, home)))
         write(PUBLIC / playground.path / "index.html", playground.app(shell, outputs))
         examples = entries(ROOT, revision, ja)
         write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))

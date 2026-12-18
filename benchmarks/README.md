@@ -1,4 +1,4 @@
-# Measuring order comparison and display performance
+# Measure comparison and display performance
 
 [日本語](README.ja.md) · [All guides](../docs/README.md) · [Project overview](../docs/overview.md)
 
@@ -20,7 +20,9 @@ At commit `5d423145fb45`, obtaining all 103 unit price changes among 1,024 lines
 
 For 1,024 calculated amounts with only the last amount changed, a specialized dictionary implementation assuming identical sets of IDs took about 12 µs. StructuralView took 128–159 µs. Compared with the previous run, StructuralView allocated 44,384 fewer bytes per operation in each of three scenarios (no changes, last only and all lines changed).
 
-## Matching lines with gaps in their IDs
+<a id="matching-lines-with-gaps-in-their-ids"></a>
+
+## Matching elements with gaps in their IDs
 
 The [before and after measurements and reproduction steps](results/2026-12-16-keys-5d423145fb45/README.md) cover consecutive IDs, regular gaps, irregular gaps, unsorted IDs and reversed order. In [this benchmark](StructuralView.Benchmarks/KeyedAmounts.cs), comparing 1,024 line amounts allocated about 60% less memory when both inputs had the same ascending sequence of integer IDs with gaps. Run it separately from the standard checks at the repository root.
 
@@ -40,11 +42,15 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release --no-build 
 
 The default target is .NET 10. Install the .NET 11 runtime as well to run the `net11.0` commands below. To read the saved output as TSV, skip lines starting with `#`, which report the environment and check results. For timing comparisons, repeat runs on the same machine with other workloads paused. Record the SDK, runtime, CPU and GC settings.
 
-## Sharing a price between amount and tax
+<a id="sharing-a-price-between-amount-and-tax"></a>
+
+## Sharing one value across calculations
 
 The [price sharing benchmark](price-sharing.md) compares separate lookups for each field, an application that prepares a `Lazy` for every line and a typed `Extend` that converts selected lines.
 
-## Visiting an array of 10,000 lines
+<a id="visiting-an-array-of-10000-lines"></a>
+
+## Visiting an array of 10,000 elements
 
 The [positional matching example](StructuralView.Benchmarks/ArrayVisitors.cs) applies a hand-written schema (`defined`) and a generated schema (`generated`) to the same array. For a zero-based index `i`, the ID is `i`, price is `i + 0.5` and weight is `2 × i`. Only the price changes, increasing by 1. The two sides use separate arrays and line instances even when their values are equal.
 
@@ -72,7 +78,9 @@ A visitor struct passed by `ref` checks counts, sums and whether the traversal c
 
 `time_ratio` and `alloc_ratio` use `defined` from the same run as the baseline. To compare commits, use the same environment and compare median time (µs) and allocation (bytes per operation) for `generated`, along with the size of the generated `OrderBatch` source. The `--verify` checks exclude this benchmark.
 
-## Comparing the same immutable order
+<a id="comparing-the-same-immutable-order"></a>
+
+## Comparing the same immutable input
 
 The [identity benchmark](StructuralView.Benchmarks/SnapshotComparison.cs) uses orders of 4,096 lines. It compares one order with itself (`same`), then compares independently constructed orders with a unit price change only on the first (`first`) or last (`last`) line.
 
@@ -87,7 +95,9 @@ Each iteration calls `Compare` and counts changes. The four scopes are the entir
 
 `all/reuse` passes the same previously read tree as both arguments to `CompareTrees` on each iteration. `all/read-once` calls `Read` once per iteration and passes its result on both sides. Timing excludes schema construction, displaying details and input lifetime checks. A [separate weak reference test](../tests/ChangeReuse/SnapshotSharing.cs) checks lifetime when only one side is retained.
 
-## Generated schemas, stable IDs and stateful prices
+<a id="generated-schemas-stable-ids-and-stateful-prices"></a>
+
+## Generated schemas, stable IDs and custom value states
 
 ```sh
 dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --definitions

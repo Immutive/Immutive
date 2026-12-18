@@ -28,7 +28,7 @@ public sealed record Quote(int UnitPrice, int Quantity);
 50
 ```
 
-The selection contains one field, so `Single()` returns the unit price entry. To track a price change, [compare two quotes](quick-start.md#select-and-compare-one-price). You can also [declare keys and labels on properties](keys.md#declare-the-line-key-with-an-attribute).
+The selection contains one field, so `Single()` returns the unit price entry. For a full report, [compare two snapshots without selecting fields](quick-start.md#declare-the-model-and-compare-two-snapshots). You can also [declare keys and labels on properties](keys.md#declare-the-line-key-with-an-attribute).
 
 ## Choose fields at runtime
 

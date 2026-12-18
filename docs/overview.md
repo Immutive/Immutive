@@ -10,7 +10,7 @@ Compare three values in two versions of an order. The shipping fee and the unit 
 
 Use the .NET 10 or 11 SDK for the **v0.4.0 release**. To start from an empty directory, follow the [v0.4.0 quick start](quick-start.md) from model to output.
 
-For a complete report, follow the [order tutorial](package-usage.md). You can also [build the package from source](#build-the-package-from-source).
+To work with nested collections and saved settings, follow the [matching tutorial](package-usage.md). You can also [build the package from source](#build-the-package-from-source).
 
 ### Install the published version
 
@@ -26,7 +26,9 @@ dotnet package add Immutive.StructuralView --version 0.4.0
 
 The library and the C# 14 source generator each embed debug symbols in their DLL. Enable Source Link in your debugger to view the source at the commit used for the build. [Verify the package](distribution.md)
 
-## What changed in the order?
+<a id="what-changed-in-the-order"></a>
+
+## Find which fields changed
 
 The [model and two orders](../tests/OrderExample/Order.cs) let us check the shipping fee, unit price and subtotal for line 7. The quantity doubles when the price halves, so the subtotal stays the same. Line 8 falls outside the selection.
 
@@ -63,11 +65,15 @@ var comparison = selected.Compare(before, after);
 
 Use `Order.StructureFields` to select fields with compile-time type checking. Replace `ByKey(7)` with `All()` for every line. In a collection matched by position, `ByIndex(0)` selects the first element. [Choosing a selection](selection.md)
 
-### Read one order
+<a id="read-one-order"></a>
+
+### Read values from one snapshot
 
 Follow the shipping and line branches from `tree.Root`. The values in `tree.Values` follow selection order, giving the shipping fee 1,500.50, unit price 50 and subtotal 100.
 
-### Compare two orders
+<a id="compare-two-orders"></a>
+
+### Compare two snapshots
 
 `comparison.Changes` contains two changes, the price and shipping fee. Use `comparison.Before` and `comparison.After` for the values on either side. For two trees already read with the same schema, call its `CompareTrees` method. [Find a price that fell below a filter threshold](selection.md)
 

@@ -1,8 +1,8 @@
-# パッケージだけで明細 7 の単価を比較する
+# 入れ子の要素を ID で追い、変更を出力する
 
 [English](package-usage.md) ・ [ガイド一覧](README.ja.md)
 
-初めての方は、[単価を一つ比較する例](quick-start.ja.md)から始められます。ここでは ID で明細を選び、設定の復元と帳票の出力まで行います。
+一覧の並びが変わっても、同じ要素を比較するには安定した ID を使います。ここでは新しいアプリを作り、注文の明細を ID で選んで変更を帳票に出します。設定の復元も試せます。[属性で比較と表示を試す](quick-start.ja.md)
 
 [ブラウザーで試す](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)場合は、変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
 
@@ -19,7 +19,9 @@ dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 
 
 [GitHub の配布物](overview.ja.md#公開版を追加する)や[ソースから作成したパッケージ](overview.ja.md#ソースからパッケージを作る)を使う場合は、`Immutive.StructuralView.0.4.0.nupkg` を `./packages` に置き、`--source` の後ろの URL を `./packages` に替えてください。
 
-## 明細を ID で選ぶ
+<a id="明細を-id-で選ぶ"></a>
+
+## 要素を ID で選ぶ
 
 `OrderGuide/Program.cs` の内容を次のコードで置き換えます。変更後の注文では明細 7 が 2 番目に移り、明細 8 の金額も変わります。明細 7 だけを選ぶので、変更は 1 件です。
 
@@ -97,7 +99,9 @@ dotnet run --project OrderGuide -c Release --no-restore
 </tbody></table>
 ```
 
-## 保存した選択から同じ明細を開く
+<a id="保存した選択から同じ明細を開く"></a>
+
+## 再起動後に選択を復元する
 
 移行例を試す場合だけ、[定義](../tests/SelectionContracts/Fixtures/order-definition.json)と[選択](../tests/SelectionContracts/Fixtures/order-selection.json)の JSON を作業ディレクトリに保存します。GitHub で開いた場合はファイルの内容をそのままダウンロードしてください。
 

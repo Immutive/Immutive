@@ -3,7 +3,7 @@ name: structuralview
 description: Immutive.StructuralView を使う .NET アプリで、モデルと利用側を分けて項目を選び、値の読み取り、比較、再表示、保存した選択の移行を行うときに使います。
 ---
 
-# 別のアセンブリで生成した定義から明細を比較する
+# 別のアセンブリで生成したスキーマを使う
 
 [English](SKILL.md) ・ [ガイド一覧](../../docs/README.ja.md)
 

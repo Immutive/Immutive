@@ -163,6 +163,10 @@ def try_schemas(source, app, run):
 def try_guide(package, source, version, sdk, document, *, online=False):
     guide = (source / document).read_text(encoding="utf-8")
     examples = blocks(guide, "csharp")
+    choice = None
+    if document == QUICK and "StructureDisplayResource(" in guide:
+        main, choice = examples
+        examples = [main]
     paths = {GUIDE: ["OrderGuide/Program.cs"], QUICK: ["FirstView/Program.cs"],
              SKILL: ["Models/Class1.cs", "Review/Program.cs"]}[document]
     commands = blocks(guide, "sh")
@@ -216,6 +220,10 @@ def try_guide(package, source, version, sdk, document, *, online=False):
         for path, code in zip(paths, examples):
             check_restore(root, Path(path).parent, version, package, online=online)
             (root / path).write_text(code, encoding="utf-8")
+        if document == QUICK and "StructureDisplayResource(" in examples[0]:
+            neutral, japanese = blocks(guide, "xml")
+            (root / "FirstView/Labels.resx").write_text(neutral, encoding="utf-8")
+            (root / "FirstView/Labels.ja.resx").write_text(japanese, encoding="utf-8")
 
         expected, = blocks(guide, "markdown" if document == GUIDE else "text")
         for step, command in enumerate(commands[1:]):
@@ -235,8 +243,18 @@ def try_guide(package, source, version, sdk, document, *, online=False):
         app = Path(paths[-1]).parent
         target = "net" + sdk.rsplit(".", 1)[0]
         check_runtime(root / app / "bin/Release" / target / f"{app.name}.dll", target)
-        print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  単価 100 → 50 を確認しました。", flush=True)
+        print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  掲載した実行結果と照合しました。", flush=True)
         if document == QUICK and (source / FIRST_SCHEMA).is_file():
+            if choice is not None:
+                original = "var diff = App.StructureSchema.Compare(before, after);\n"
+                if examples[0].count(original) != 1 or ".Select(" in examples[0]:
+                    raise RuntimeError("入門では項目を絞らずにスキーマ全体を一度だけ比較してください。")
+                (root / app / "Program.cs").write_text(examples[0].replace(original, choice), encoding="utf-8")
+                chosen = execute(commands[1].strip()).strip().split("\n\n")
+                full = expected.strip().split("\n\n")
+                if (len(chosen) != 4 or chosen[1::2] != full[1::2] or
+                        any("web" not in text or "443" not in text or "db" in text for text in chosen[::2])):
+                    raise RuntimeError("型付きの指定後は web のポートを表示し、比較結果は維持してください。")
             try_schemas(source, root / app, dotnet)
 
 

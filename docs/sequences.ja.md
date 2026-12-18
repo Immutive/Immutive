@@ -1,4 +1,4 @@
-# 配列の 2 番目の金額だけを比較する
+# 配列の位置を指定して値を比較する
 
 [English](sequences.md) ・ [ガイド一覧](README.ja.md)
 
@@ -59,7 +59,9 @@ internal sealed record CartLine([property: StructureSchemaKey] int Id, int[] Fee
 - `Read` で指定した位置に要素がなければ `Missing`、途中の配列自体が null なら `NullAncestor` です。`int?[]` で要素の値が null の場合は `Present` です。
 - `All()` と `ByIndex` の選択は保存・復元できます。条件関数を含む選択は[実行時に作ります](filters.ja.md)。
 
-## 実行時に割引額だけを定義する
+<a id="実行時に割引額だけを定義する"></a>
+
+## 実行時に配列の項目を定義する
 
 `RepeatValues` にはコレクションと要素の宣言型を順に指定します。1 次元配列や、`IReadOnlyCollection<T>` を実装する一覧に使えます。
 

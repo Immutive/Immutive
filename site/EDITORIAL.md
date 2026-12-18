@@ -1,0 +1,68 @@
+# Designing the StructuralView GitHub Pages site
+
+[日本語](EDITORIAL.ja.md) · [Site checks](README.md) · [Library design](../docs/design.md)
+
+## Help developers adopt StructuralView and keep using it
+
+We want more .NET developers to use StructuralView where it helps. Give them a way to try it in one part of their own application, see which changes get easier and decide how far to adopt it. Say when a single lookup in ordinary C# is enough.
+
+Two things support that decision.
+
+- **Teach the design.** Separating immutable data from the ways an application reads and presents it lets developers add a view without adding another storage model. Show what changes and what stays in place.
+- **Help people finish their work.** A developer landing halfway down a page from search should be able to try the next operation in their code and tell whether it worked.
+
+When proposing a page, name the task that trips people up and the decision the page will help them make. Link straight to an existing section if it already answers the question.
+
+## Lead with change detection and multilingual reports from one definition
+
+The library grew out of a practical need to share the same mechanism for detecting changes and producing reports, with translations declared in resources. Demonstrate three things in one runnable example on the homepage and in the quick start.
+
+1. **Annotate a model.** Include a single value (`Scalar`), a nested object (`Group`) and a collection (`Repeated`). Show that generation covers the whole tree and that callers can reference the generated fields with type checking.
+2. **Compare once and use the result twice.** Render the current state and the changes from the same `Compare` result. Start with the entire schema. Introduce `Select` when a task calls for a subset of fields or elements.
+3. **Switch languages with the same comparison.** Connect the resource attribute to the .resx keys and their actual labels. The app provides field names. The library supplies translations for standard headings and change descriptions.
+
+A one-field lookup is short but cannot demonstrate these benefits. Save space by moving setup and complete files into the runnable example. Keep the model, comparison, language choice and result visible on the homepage.
+
+## Show what a change costs
+
+The application keeps each input snapshot immutable and acyclic, including referenced objects. A schema is a tree of available fields and matching rules. An optional selection narrows the fields to read. Use `Read` for current values and `Compare` for changes between snapshots. Build display views from those results. Rows and columns belong to table output.
+
+| Requirement | Where to make the change | What stays in place |
+|---|---|---|
+| Follow an element through a reorder | Define a stable key in the schema and select by key | An input type that already has the ID. Check compatibility with saved selections |
+| Show a calculated value on one screen | Extend the schema and select the new field | Stored data and consumers of the original definition |
+| Hide some recorded changes on screen | Adjust the display with `ForDisplay` after comparison | The comparison and logging code. Callers can still read the value, so enforce access separately |
+
+In the [interactive diagram](../docs/concepts.md), vary the view while holding the inputs fixed. Hiding shipping leaves one visible change and two recorded changes. To avoid reading the field, leave it out of the selection before comparing. Readers should be able to explain the same choice for their own screen and change history.
+
+## Give readers a way in
+
+| Entry point | Reader's question | What to offer |
+|---|---|---|
+| Home | What is it for? | Follow **Define once. View anywhere.** with a model, a comparison and a language switch. Then investigate why a screen and a report disagree |
+| [Guide index](../docs/README.md) and introduction | How much do I need to try? | Finish with [one app](../docs/quick-start.md) that demonstrates attributes, translations and output |
+| Customization | Where do I adapt this to my requirements? | Choose a task such as [changing a view](../docs/concepts.md), [tracking elements by ID](../docs/package-usage.md) or [translating a display](../docs/display-defaults.md) |
+| [Adoption](../docs/adoption.md) and concepts | Does this suit my application? | Give input constraints, where ordinary C# fits and conditions behind measurements so the reader can choose a small trial |
+| Task guides and search | What do I change in my code? | Group work by definition, selection and comparison, display and export, persistence and upgrades. Explain essential terms locally. Link directly to any required setup |
+| [API](../docs/public-types.md), Playground and verification | How does it behave and what can I rely on? | Connect the input, action, result and runnable source of the same example. Label recordings and distinguish released and development versions |
+
+Give each guide one home in the [shared navigation](navigation.py). Keep the order of the menu independent of the steps of a task. Name follow-up links in other guides for the task they help with. Use the repository and NuGet READMEs as entry points. Maintain usage instructions in the sources that produce Pages.
+
+## Choose a task in the contents and try an example in the body
+
+Name menus, guide listings, page titles, section headings and search results for an action, decision or concept. Someone unfamiliar with the example's industry should know why to open the link.
+
+| Heading | Example immediately below |
+|---|---|
+| Follow the same element after reordering | Track line 7 by ID after it moves. A device ID plays the same role in a list of devices |
+| Exclude a field from comparison or hide it on screen? | Compare change counts when skipping shipping and when hiding it |
+
+Use concrete names and values in the body, diagrams, code, expected results and individual Playground controls. Point out what to substitute in the reader's own model. Avoid vague headings such as “Advanced” or “Usage” on their own.
+
+## Review the change
+
+1. Read only the headings. Could someone working in a different domain find the right page and section? Ask first-time readers to substitute their own input and explain which parts of their code a display change would leave alone.
+2. Follow a deep link. Check that the section gives enough context to prepare, act and verify without remembering variable names from another example. Check that both languages support the same decision.
+3. Run the [site checks](README.md) for the learning path, known example terms, bookmarks, search and executable results. Record reader observations separately from automated checks.
+
+When a PR changes the purpose or structure, update both editions of this document. Keep [writing research](https://github.com/Immutive/StructuralView/issues/167), [design history and open questions](https://github.com/Immutive/StructuralView/issues/168) in issues.

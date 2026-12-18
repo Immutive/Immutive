@@ -2,7 +2,9 @@
 
 [English](selection.md) ・ [ガイド一覧](README.ja.md)
 
-注文の変更を確認するときは、まず比較に含める項目を決めます。送料と明細 7 の単価・小計だけを確認する例で、定義から実際の値までをたどります。
+[属性から生成したスキーマ](quick-start.ja.md)は、そのままで全項目を読み取ったり比較したりできます。特定の用途で扱う項目を絞るときに `Select` を使います。
+
+注文の変更を確認します。送料と明細 7 の単価・小計だけを確認する例で、定義から実際の値までをたどります。
 
 以下は[注文の実行例](../examples/OrderReview/Program.cs)からの抜粋です。`before` と `after` は[注文モデルとサンプルデータ](../tests/OrderExample/Order.cs)の `OrderCase.Before()` と `OrderCase.After()` で作ります。[必要な SDK とランタイム](verification.ja.md#通常の検証)を用意し、リポジトリのルートから実行すると、変更した単価と送料が表示されます。
 
@@ -10,7 +12,9 @@
 dotnet run --project examples/OrderReview -c Release -f net10.0
 ```
 
-## 注文のツリーから選ぶ
+<a id="注文のツリーから選ぶ"></a>
+
+## スキーマのツリーから項目を選ぶ
 
 [注文の型](../tests/OrderExample/Order.cs) にあるのは、配送の設定と明細の一覧です。次の図は注文を一つも読み取らずに分かる構造です。
 
@@ -48,7 +52,9 @@ var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal
 
 > 明細に `Source` や `Where` など一覧の操作と同名の項目がある場合も、範囲を指定した後なら `lines.ByKey(7).Source` のように選べます。条件に使う項目の定義は、たとえば文字列なら `lines.Source.Element.GetField<string>("Source")` で取得できます。
 
-## 明細の商品のコードで絞る
+<a id="明細の商品のコードで絞る"></a>
+
+## 子の項目に条件を付ける
 
 [同じ型の一覧を二つ持つ注文の実行例](filters.ja.md)では、`lines.Where(lines.Product.Code, code => code == "A").Price` で今回の商品 A の単価を選びます。誤って前回の一覧の項目を条件にするとコンパイルできません。共通の項目定義を別の一覧にも使う場合は、その一覧の `Source` を明示します。
 
@@ -92,7 +98,9 @@ StructureTree tree = selected.Read(after);
 
 指定したキーの明細がなければ `Missing`、途中の親が null なら `NullAncestor` です。項目そのものが null の場合は `Present` で、値が null です。空の一覧を `All()` で読むと値は 0 件です。
 
-## 単価の再取得を避ける
+<a id="単価の再取得を避ける"></a>
+
+## 同じ値の再取得を避ける
 
 変更前後の注文がそろっていれば、最初に `var comparison = selected.Compare(before, after);` として、その結果を画面で共有します。[取得回数を確認する例](../tests/ChangeReuse/TreeReuse.cs) では、明細が 1 件の注文を次の順に開きます。条件を付けずに明細を比較したときの累計です。
 
@@ -103,7 +111,9 @@ StructureTree tree = selected.Read(after);
 | `comparison.Changes` を列挙 | 1 | 1 |
 | `comparison.After.Values` を列挙 | 1 | 1 |
 
-## 先に読んだ注文と比較する
+<a id="先に読んだ注文と比較する"></a>
+
+## 先に読み取った結果と比較する
 
 最初の注文を画面に出した後で改訂版が届く場合は、最初の `Read` の結果を取っておきます。[注文の実行例](../examples/OrderReview/Program.cs) では、単価が 100 以上の明細を調べます。明細 7 の単価は 100 から 50 に下がります。`lines` は `fields.Lines` です。
 

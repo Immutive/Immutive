@@ -2,13 +2,17 @@
 
 [日本語](README.ja.md) · [Guides](../docs/README.md) · [Open Playground](https://immutive.github.io/StructuralView/playground/)
 
+Read the [Pages editorial policy and site structure](EDITORIAL.md) before changing navigation or guides.
+
 ## Help a new reader decide
 
-Open with **Define once. View anywhere.** and explain which .NET data operations share a definition. Pull the code and results from the [three quote examples](../docs/first-schema.md). Show the model first and copy the original file with the record at the end. Browser checks compare the displayed and copied code with the guide. Package checks run all three programs and the `--price-only` branch.
+[Build](localized.py) the homepage code, typed fields, resource table, reports and `FirstView.zip` from the [quick start](../docs/quick-start.md). Compare the whole schema first. Keep field selection optional. Package checks compare both languages against the console transcript. Browser checks switch languages and reports with scripts enabled and disabled.
 
 Reproduce the mismatch between the screen and report with [example 48](Scenarios/Case48.cs) at 50. In the diagram, switch the shared selection from unit price to subtotal to see the screen, report and audit log change together. Keep the C# comparison, alternatives and adoption criteria close to that example.
 
-Start with the [quick start](../docs/quick-start.md) before the [order tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate. The [binary compatibility check](../eng/compat.py) runs consumers built against v0.3.0 and v0.4.0.
+For customization, use the [three quote examples](../docs/first-schema.md). Show the model first and copy each complete program with its record at the end. Verify each output and the `--price-only` branch.
+
+Start with the [multilingual quick start](../docs/quick-start.md) before the [matching tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate. The [binary compatibility check](../eng/compat.py) runs consumers built against v0.3.0 and v0.4.0.
 
 The Playground shows a labeled recording of example 48 while loading and when scripts are unavailable. The browser checks cover startup delays, a failed script request, missing WebAssembly and retrying the same link. They also check both languages with JavaScript disabled. An actual startup error must only appear after the failure.
 

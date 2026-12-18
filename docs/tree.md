@@ -1,4 +1,4 @@
-# Read an order with reflection and print a custom tree
+# Read values with reflection and display a custom tree
 
 [日本語](tree.ja.md) · [All guides](README.md)
 
@@ -39,7 +39,9 @@ StructureTree tree = comparison.After;
 
 Reuse `comparison.After` for the revised order's `StructureTree`. If you only want to display one order, `selected.Read(after)` yields the same type of tree.
 
-## Distinguish a line key from a field ID and a label
+<a id="distinguish-a-line-key-from-a-field-id-and-a-label"></a>
+
+## Distinguish element keys, field IDs and labels
 
 The [stored order model](../examples/OrderReview/StoredOrder.cs) lets you select a unit price again even if the C# property name changes. In this example, retrieve the list definition with `var storedLines = StructureSchema.From<StoredOrder>("orders").GetRepeat<StoredLine>("Lines");`.
 
@@ -109,7 +111,9 @@ dotnet run -c Release --project examples/OrderTree -f net10.0
 
 > Reflection requires type information at runtime. For Native AOT, use a [generated schema](overview.md#choose-the-fields-to-compare) or register the getters yourself.
 
-## Find a unit price starting at a line
+<a id="find-a-unit-price-starting-at-a-line"></a>
+
+## Find a value starting at one element
 
 Look up line 7 in `tree`. Once you have the line, address its fields with relative paths.
 

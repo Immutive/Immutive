@@ -91,7 +91,7 @@ dialog input:focus-visible { outline-offset: 0; border-radius: 6px }
 .matches span { display: block; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 
 /* Overview */
-.hero { display: grid; grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr); align-items: center; gap: clamp(24px, 4vw, 60px); padding-block: clamp(32px, 4vw, 56px) }
+.hero { display: grid; grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr); align-items: center; gap: clamp(24px, 4vw, 60px); padding-block: clamp(22px, 2.2vw, 34px) }
 .hero h1 { font-size: clamp(44px, 5vw, 69px); line-height: 1.04; letter-spacing: -.055em; font-weight: 720 }
 .hero h1 span { display: block }
 .hero p { margin-top: 20px; font-size: clamp(16px, 1.34vw, 18px); max-width: 34em; text-wrap: pretty; line-break: strict; word-break: auto-phrase }
@@ -226,11 +226,6 @@ article img { margin: 24px auto }
 .table-scroll td,.table-scroll th { min-width: 94px; vertical-align: top; padding: 10px 13px; overflow-wrap: break-word }
 .table-scroll tr:last-child td { border-bottom: none }
 .source { margin: 20px auto; color: var(--muted) }
-.next { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 26px; gap: 20px }
-.next a { width: 49%; font-weight: 590 }
-.next small { display: flex; align-items: center; gap: 7px; color: var(--muted); font-weight: 460 }
-.next a:nth-child(2), .next a:only-child:has(.forward) { margin-left: auto; text-align: right }
-.next a:nth-child(2) small { flex-direction: row-reverse }
 
 /* Playground */
 .workbench { background: #f6f9fb }

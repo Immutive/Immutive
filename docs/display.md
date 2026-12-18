@@ -1,10 +1,14 @@
-# Display and search orders
+# Display and search a comparison
 
 [日本語](display.ja.md) · [All guides](README.md)
 
-The [order](overview.md#choose-the-fields-to-compare) has two changes. Line 7 costs less and shipping costs more. Only the price should appear on screen.
+To keep a full history, compare the fields first and hide some changes on screen. If you can skip reading a value altogether, exclude it before comparing.
 
-## Exclude shipping from the comparison or hide it in the display
+<a id="exclude-shipping-from-the-comparison-or-hide-it-in-the-display"></a>
+
+## Exclude a field from comparison or hide it on screen?
+
+The [sample order](overview.md#choose-the-fields-to-compare) has two changes. Line 7 costs less and shipping costs more. Compare two ways to show just the price on screen.
 
 | Goal | Operation | Changes | Shipping fee |
 |---|---|---|---|
@@ -101,7 +105,9 @@ Use .NET's `Display` attribute for names and `DisplayFormat` for the shipping am
 - `GetFields()` returns the top-level fields. `GetFields(parent)` returns the direct children. You can call a field's `GetDisplayName(ja)` before any order is available.
 - `DisplayFormat.DataFormatString` formats a value and `NullDisplayText` supplies text for null. A missing line has a separate state. Scalar formats cannot be applied to a whole group.
 
-### Customize the names and order on a shipping slip
+<a id="customize-the-names-and-order-on-a-shipping-slip"></a>
+
+### Change labels and field order for one report
 
 In the [shipping slip model](../examples/OrderReview/ShippingNotice.cs), the slip number appears first and the fee follows. Generated and reflection-based schemas use the same attributes.
 
@@ -172,7 +178,9 @@ var table = comparison.RenderMarkdown(byShipping);
 
 > A second `WithPath` or `WithMember` for the same target replaces all of its settings. For example, setting just `Label` after setting `Hidden = true` makes the item visible again. Put both settings in one `StructureItemStyle` or list the hidden path in `HiddenPaths`.
 
-## Filter lines by display text
+<a id="filter-lines-by-display-text"></a>
+
+## Find elements by display text
 
 Here `fields` is `Order.StructureFields` from the [selection example](selection.md).
 

@@ -4,7 +4,9 @@
 
 `Immutive.StructuralView` パッケージに同梱するソース生成器です。[注文の実行例](../../docs/package-usage.ja.md)では、モデルの宣言から、並べ替え後の明細を比較するところまで試せます。
 
-## 注文から単価を選ぶ
+<a id="注文から単価を選ぶ"></a>
+
+## 入れ子の項目を型付きで選ぶ
 
 1. .NET 10 以降で C# 14 を使い、モデルを宣言するプロジェクトにパッケージを追加します。モデルと利用側が別のプロジェクトなら、[両方に同じ版を追加](../../skills/structuralview/SKILL.ja.md)します。
 2. `using Immutive.StructuralView;` を指定し、[注文モデル](../../tests/OrderExample/Order.cs)のように `Order` に `[GenerateStructureSchema("orders")]` を付けます。保存した選択の復元に使うため、スキーマ ID は安定した名前にします。レコードの明細 ID には `[property: StructureSchemaKey]` を付けます。

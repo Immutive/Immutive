@@ -1,4 +1,4 @@
-# Find prices that recovered from an import error
+# Find fields that recovered from an error
 
 [日本語](price-recovery.ja.md) · [All guides](README.md)
 
@@ -35,7 +35,9 @@ To find all recoveries from an import error without searching display text, comp
 
 The library cannot save predicate functions. The example saves and restores the selection of all prices. If users need to keep their search terms or status codes, store those in the application and reconstruct the predicates on restart.
 
-## Accept a supplier's custom price type
+<a id="accept-a-suppliers-custom-price-type"></a>
+
+## Handle values and states in a custom type
 
 The [supplier example](../tests/TypedPricing/SupplierPrice.cs) converts a `Rate` to `StructureReportValue<decimal>` when reading the scalar. This preserves the original model while distinguishing a regular price, placeholder text, a pending price and an error. The selected values have the converted type.
 

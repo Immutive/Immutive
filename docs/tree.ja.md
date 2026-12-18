@@ -1,4 +1,4 @@
-# 注文を Reflection で読み、自分でツリーを表示する
+# Reflection で値を読み、ツリーを表示する
 
 [English](tree.md) ・ [ガイド一覧](README.ja.md)
 
@@ -39,7 +39,9 @@ StructureTree tree = comparison.After;
 
 変更後の値のツリー `StructureTree` は `comparison.After` から再利用できます。一つの注文だけを表示するなら `selected.Read(after)` でも同じ型のツリーが得られます。
 
-## 明細の識別と項目名を分ける
+<a id="明細の識別と項目名を分ける"></a>
+
+## 要素のキー、項目 ID、表示名の違い
 
 [別の注文モデル](../examples/OrderReview/StoredOrder.cs) では、単価のプロパティ名に依存せず、同じ項目を再び選べるようにしています。ここでは `var storedLines = StructureSchema.From<StoredOrder>("orders").GetRepeat<StoredLine>("Lines");` で明細の定義を取得します。
 
@@ -109,7 +111,9 @@ dotnet run -c Release --project examples/OrderTree -f net10.0
 
 > Reflection は実行時に型情報を使います。Native AOT では [生成したスキーマ](overview.ja.md#比較する項目を決める) または取得関数を登録したスキーマを使用してください。
 
-## 明細を起点に単価を探す
+<a id="明細を起点に単価を探す"></a>
+
+## 一つの要素を起点に値を探す
 
 上で取得した `tree` から明細 7 を探します。明細を開いた後は、その明細からの相対位置で項目を指定できます。
 

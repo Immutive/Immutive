@@ -1,4 +1,4 @@
-# 在庫の座標、配送のビット、部品の内訳を型付きで選ぶ
+# 配列、フラグ、再帰する型の項目を選ぶ
 
 [English](generated-shapes.md) ・ [ガイド一覧](README.ja.md)
 
@@ -85,7 +85,9 @@ public sealed record AssemblyPlan(Part Component);
 
 **手書きの定義**では、配列を選ぶ前に棚までの経路を作ります。[在庫の例](../examples/Workflows/Inventory.cs)で入荷場を選ぶ式は `bins.In(local.GroupOf(dock))` です。`bins.In(dock).In(local)` は 2 回目の `In` で `ArgumentException` になります。[在庫の例を試す](https://immutive.github.io/StructuralView/ja/playground/?workflow=inventory)
 
-## 配送オプションの変更
+<a id="配送オプションの変更"></a>
+
+## フラグごとの変更を調べる
 
 `[Flags]` は有効なビットを要素とする集合です。低いビットから順に、名前のないビットや宣言幅の符号ビットも一つずつ取得します。0 は空集合です。配送経路ごとにオプションがあれば `Routes.StructureFields.Stops.ByIndex(0).All()` で先頭の経路のビットを選びます。
 

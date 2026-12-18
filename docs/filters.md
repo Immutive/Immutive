@@ -1,4 +1,4 @@
-# Filter order lines by product code
+# Filter collection elements by a nested value
 
 [日本語](filters.ja.md) · [All guides](README.md)
 

@@ -87,7 +87,9 @@ def check_guides(page, base):
     page.set_viewport_size({"width": 375, "height": 812})
     fits(page)
     page.locator(".guide-toggle").click()
-    page.locator('.side [href$="/docs/design/"]').click()
+    design = page.locator('.side [href$="/docs/design/"]')
+    design.locator("..").locator("summary").click()
+    design.click()
     expect(page.locator("h1")).to_contain_text("概念設計")
     page.locator(".search").click()
     page.locator("#search input").fill("キーで照合する")
@@ -102,6 +104,7 @@ def check_guides(page, base):
 
 
 def check_first_schema(page, home, japanese):
+    page.locator(".customize summary").click()
     # Compare the rendered fragments and clipboard independently against each executable file.
     # 表示した断片とコピーされた全文を、それぞれ実行検査の対象となる原稿と照合する。
     guide = ROOT / ("docs/first-schema.ja.md" if japanese else "docs/first-schema.md")
@@ -138,6 +141,32 @@ def check_first_schema(page, home, japanese):
     expect(panel.locator(".full-code")).to_be_focused()
     at("#choose-extend").press("ArrowRight")
     expect(at("#choose-attribute")).to_be_checked()
+    at(".customize summary").click()
+
+
+def verify_reports(page, japanese):
+    at = page.locator
+    expect(at("#sample-ja" if japanese else "#sample-en")).to_be_checked()
+    for lang, field, status in (("ja", "ノード / web / ポート", "変更"), ("en", "Nodes / web / Port", "Modified")):
+        at(f"label[for=sample-{lang}]").click()
+        expect(at(".report-code .render:visible")).to_contain_text(f'GetCultureInfo("{lang}")')
+        rows = at(".reports tbody:visible tr")
+        expect(rows).to_have_count(5)
+        expect(rows.last.locator("td")).to_have_text([field, "80", "443", status])
+        expect(rows.nth(1).locator("td").nth(2)).to_have_text("60")
+        at("#sample-changes").press("ArrowRight")
+        expect(at(".reports ul:visible").first).to_contain_text("prod")
+        expect(at(".reports ul:visible").first).to_contain_text("5432")
+        at("#sample-current").press("ArrowLeft")
+    at("#sample-cs").press("ArrowRight")
+    expect(at(".typed-fields")).to_be_visible()
+    expect(at(".typed-fields dd")).to_have_text(["Scalar", "Group", "Repeated"])
+    expect(at(".typed-fields code")).to_contain_text('fields.Nodes.ByKey("web").Port')
+    at("#sample-fields").press("ArrowRight")
+    expect(at(".report-demo .resources")).to_be_visible()
+    expect(at(".resources tbody tr").last.locator("th,td")).to_have_text(["Node_Port", "Port", "ポート"])
+    at("#sample-resx").press("ArrowRight")
+    at("label[for=sample-ja]" if japanese else "label[for=sample-en]").click()
 
 
 def check_first_visit(page, base):
@@ -150,14 +179,16 @@ def check_first_visit(page, base):
         page.goto(home)
         expect(at("h1")).to_have_text("Define once. View anywhere.")
         expect(at("h1")).to_have_attribute("lang", "en")
-        concepts = (("抽出", "比較", "表示", "画面", "帳票", "監査ログ") if prefix
-                    else ("select", "compare", "display", "screens", "reports", "audit logs"))
-        for concept in (".NET", "C#", *concepts):
+        concepts = (("不変", "差分検出", "レポート", "多言語", "型安全", "自動生成") if prefix
+                    else ("immutable", "diffs", "reports", "multilingual", "type-safe", "generates"))
+        for concept in (".NET", "C#", ".resx", *concepts):
             expect(at(".promise p")).to_contain_text(concept)
-        assert at(".hero .primary").evaluate("a => a.href") == home + "playground/"
         quick = home + "docs/quick-start/"
-        assert at(".hero .btn:not(.primary)").evaluate("a => a.href") == quick
-        question = "同じ明細なのに、単価が違う？" if prefix else "One order. Two prices?"
+        assert at(".hero .primary").evaluate("a => a.href") == quick
+        assert at(".hero .btn:not(.primary)").evaluate("a => a.href") == home + "playground/"
+        expect(at(".report-code .model")).to_contain_text("StructureDisplayResource(typeof(Labels))")
+        expect(at(".report-code .compare")).to_contain_text("App.StructureSchema.Compare(before, after)")
+        question = "画面と帳票で値が違う？" if prefix else "Same data, different values?"
         expect(at(".hero + .problem h2")).to_have_text(question)
         for width in (1280, 821, 375, 320):
             page.set_viewport_size({"width": width, "height": 860})
@@ -170,15 +201,18 @@ def check_first_visit(page, base):
             assert title["y"] + title["height"] <= value["y"], (prefix, width)
             assert value["y"] + value["height"] <= min(problem["y"], diagram["y"]), (prefix, width)
             # When stacked, the model and the code that uses it come before the question.
-            expect(at("#code-attribute .quote-model")).to_be_in_viewport(ratio=1)
-            expect(at("#code-attribute .quote-usage")).to_be_in_viewport(ratio=1)
-            starter = at(".starter").bounding_box()
+            expect(at(".report-code .model")).to_be_in_viewport(ratio=1)
+            expect(at(".report-code .compare")).to_be_in_viewport(ratio=1)
+            starter = at(".report-demo").bounding_box()
             assert starter["y"] + starter["height"] <= min(problem["y"], diagram["y"])
             if width > 820:
                 expect(at(".problem h2")).to_be_in_viewport(ratio=1)
             expect(at(".first-look")).to_be_visible()
+            assert at(".report-demo,.report-code pre,.report-options,.reports").evaluate_all(
+                "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)"), (width, prefix)
             assert at(".bar,.first-look,.tracking,.consumers,.field-choice,.shared-view").evaluate_all(
                 "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
+        verify_reports(page, bool(prefix))
         check_first_schema(page, home, bool(prefix))
         views = at(".consumers:visible strong")
         prices = ["50", "単価 · 50" if prefix else "Unit price · 50", "100 → 50"]
@@ -271,17 +305,19 @@ def check_first_visit(page, base):
         at("article a[href$='/quick-start/']").first.click()
         page.wait_for_url(quick)
         expect(at(".edition b")).to_contain_text("v" + RELEASE)
-        expect(at("article pre code")).to_have_count(4)
+        expect(at("article pre code")).to_have_count(7)
         expect(at("article pre code").first).to_contain_text(
             f"--version {RELEASE} --source https://api.nuget.org/v3/index.json")
         expect(at(f"article a[href='https://www.nuget.org/packages/Immutive.StructuralView/{RELEASE}']")).to_have_count(1)
-        expect(at("article pre code").last).to_have_text("100 → 50")
+        expect(at("article pre code").nth(5)).to_contain_text("| Nodes / web / Port | 80 | 443 | Modified |")
+        expect(at("article pre code").nth(5)).to_contain_text("| ノード / web / ポート | 80 | 443 | 変更 |")
         expect(at(f"article a[href$='Immutive.StructuralView.{RELEASE}.nupkg']")).to_have_count(1)
         for width in (1280, 320):
             page.set_viewport_size({"width": width, "height": 860})
             fits(page)
             assert at("article pre").evaluate_all("els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
-        at(".edition a").click()
+        assert at(".edition a").evaluate("a => a.href") == base + "assets/FirstView.zip"
+        at("article a[href$='package-usage/']").first.click()
         page.wait_for_url(home + "docs/package-usage/")
         expect(at(".edition b")).to_contain_text(version)
         if version == RELEASE:
@@ -292,14 +328,18 @@ def check_first_visit(page, base):
         expect(at("article a[href*='?case=48']")).to_have_count(1)
         page.goto(home + "docs/")
         assert at(".shortcuts a").first.evaluate("a => a.href") == quick
-        expect(at(".guide-home ol").first.locator("li")).to_have_count(5)
+        paths = at(".guide-home ol").first.locator("a").evaluate_all("links => links.map(a => a.href)")
+        assert len(set(paths)) == 3 and all(path.startswith(quick + "#") for path in paths)
+        for path in paths:
+            page.goto(path)
+            expect(at("article h2:target")).to_be_in_viewport()
     print("Checked the three C# programs, copy, both matching rules and all six outputs in both languages.", flush=True)
 
 
 def check_search(page, base):
     at = page.locator
     dialog, query, matches = at("#search"), at("#search input"), at("#search .matches a")
-    for prefix, width, section in (("", 1280, "Filter by product code"), ("ja/", 375, "明細の商品のコードで絞る")):
+    for prefix, width, section in (("", 1280, "Filter by a nested field"), ("ja/", 375, "子の項目に条件を付ける")):
         page.set_viewport_size({"width": width, "height": 810})
         home = base + prefix
         page.goto(home + "docs/")
@@ -427,6 +467,8 @@ def check_startup(browser, base):
 
         static = browser.new_page(java_script_enabled=False, viewport=viewport)
         static.goto(home)
+        verify_reports(static, bool(prefix))
+        static.locator(".customize summary").click()
         for key in ("attribute", "runtime", "extend"):
             static.locator(f"label[for=choose-{key}]").click()
             panel = static.locator("#code-" + key)

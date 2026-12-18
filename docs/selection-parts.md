@@ -4,7 +4,9 @@
 
 [Try shipment 7](https://immutive.github.io/StructuralView/playground/?case=24). The shipment key follows the shipment when the list changes order. The box index always picks the second box in the current order.
 
-## Break two requests into four element selectors
+<a id="break-two-requests-into-four-element-selectors"></a>
+
+## Split nested element selectors by level
 
 | `SelectionIndex` | Depth 0 · Shipment | Depth 1 · Quantity | Result |
 |---|---|---|---|

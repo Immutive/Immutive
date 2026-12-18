@@ -1,4 +1,4 @@
-# Switch estimate views and find missing translations
+# Switch views and find missing translations
 
 [日本語](display-defaults.ja.md) · [All guides](README.md)
 
@@ -11,7 +11,9 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net11.0
 ```
 
-## Show an estimate in two views
+<a id="show-an-estimate-in-two-views"></a>
+
+## Show the same data in two views
 
 [Set up a console project](package-usage.md) and add `<RootNamespace>OrderExample</RootNamespace>` inside the project's `<PropertyGroup>`. Put the [default English](../tests/DisplayContracts/EstimateLabels.resx), [Japanese](../tests/DisplayContracts/EstimateLabels.ja.resx) and [French](../tests/DisplayContracts/EstimateLabels.fr.resx) resource files in the project root. Replace `Program.cs` with the following code.
 

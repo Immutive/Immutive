@@ -1,8 +1,8 @@
-# Compare the price of line 7 with just the package
+# Track a nested element by ID and report changes
 
 [日本語](package-usage.ja.md) · [All guides](README.md)
 
-New to StructuralView? [Compare a single price](quick-start.md) first. Here you will follow a line by ID, restore a selection and export a report.
+Use a stable ID to compare the same element after a list changes order. Create a new app, follow an order line by ID and export a report. You can also restore a saved selection. [Try the attribute-based quick start](quick-start.md).
 
 [Try this order in your browser](https://immutive.github.io/StructuralView/playground/?case=48&value=50). Set the new price to 75. The ID lookup follows line 7 to its new position and returns 75. The first position now holds line 8 at 20.
 
@@ -19,7 +19,9 @@ dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 
 
 To use [the GitHub release](overview.md#install-the-published-version) or [a local build](overview.md#build-the-package-from-source), put `Immutive.StructuralView.0.4.0.nupkg` in `./packages` and replace the URL after `--source` with `./packages`.
 
-## Select a line by ID
+<a id="select-a-line-by-id"></a>
+
+## Select an element by ID
 
 Replace `OrderGuide/Program.cs` with the complete program below. In the revised order, line 7 moves to second place. Line 8 also changes price. Only line 7 is selected, so you should see one price change.
 

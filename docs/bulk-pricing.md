@@ -1,4 +1,4 @@
-# Add subtotals and totals to both parts and labor
+# Share calculated fields across collections
 
 [日本語](bulk-pricing.ja.md) · [All guides](README.md)
 

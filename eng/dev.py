@@ -17,6 +17,7 @@ def resume():
     for args in (("status", "-sb"), ("log", "-1", "--oneline"), ("diff", "--stat", "HEAD")):
         subprocess.run(["git", *args], cwd=ROOT, check=True)
     print("docs/design.ja.md ・ docs/use-cases.ja.md ・ docs/compatibility.ja.md")
+    print("Pages の目的・構成・目次の方針は site/EDITORIAL.ja.md")
     print("配布版・未統合の変更・保留事項は関連する Issue と PR を照合してください。")
     print("https://github.com/Immutive/StructuralView/issues/16")
 

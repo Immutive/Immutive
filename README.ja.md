@@ -4,9 +4,9 @@
 
 [English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [利用ガイド](https://immutive.github.io/StructuralView/ja/docs/) ・ [Playground](https://immutive.github.io/StructuralView/ja/playground/)
 
-StructuralView は、データの抽出・比較・表示に同じ定義を使える .NET ライブラリです。C# で型安全に項目を選び、画面・帳票・監査ログで照合ルールを共有できます。入力は不変かつ非循環のオブジェクトです。
+StructuralView は、差分検出と多言語レポートに同じ定義を使える .NET ライブラリです。不変かつ非循環の C# モデルに属性を付けると、入れ子や一覧を含む型安全なスキーマを自動生成します。一度の比較から現在値と変更点を表示でき、項目名は .resx で翻訳できます。
 
-[3 通りのスキーマ定義を C# で見る](https://immutive.github.io/StructuralView/ja/docs/first-schema/) ・ [配布版で最初の比較](https://immutive.github.io/StructuralView/ja/docs/quick-start/) ・ [移動した明細を追う](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [スキーマを図で試す](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
+[日英のレポートと差分を作る](https://immutive.github.io/StructuralView/ja/docs/quick-start/) ・ [図で見方を変える](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [C# でスキーマを定義する](https://immutive.github.io/StructuralView/ja/docs/first-schema/) ・ [キーと位置で比べる](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
 
 <details>
 <summary>12 秒の操作例を見る</summary>
@@ -23,7 +23,7 @@ StructuralView は、データの抽出・比較・表示に同じ定義を使�
 dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-[ローカルフォルダーから追加する](https://immutive.github.io/StructuralView/ja/docs/overview/#公開版を追加する) ・ [注文の演習](https://immutive.github.io/StructuralView/ja/docs/package-usage/) ・ [配布物とリリースノート](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
+[ローカルフォルダーから追加する](https://immutive.github.io/StructuralView/ja/docs/overview/#公開版を追加する) ・ [ID で照合する演習](https://immutive.github.io/StructuralView/ja/docs/package-usage/) ・ [配布物とリリースノート](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
 
 [v0.3.0 からの更新](https://immutive.github.io/StructuralView/ja/docs/compatibility/#v030-から更新する) ・ [ソースからのビルド](https://immutive.github.io/StructuralView/ja/docs/overview/#ソースからパッケージを作る) ・ [オフライン用ガイド](docs/README.ja.md) ・ [サイトを手元で動かす](site/README.ja.md) ・ [進捗](https://github.com/Immutive/StructuralView/issues/16)
 

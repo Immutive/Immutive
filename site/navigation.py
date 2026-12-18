@@ -11,25 +11,33 @@ def quick_start_version():
 
 
 RELEASE = quick_start_version()
+# The quick start stands on its own. Customization guides are optional.
+# 入門は属性とリソースの例だけで完結する。用途に合わせた指定は必要なときに読む。
+QUICK_START = ("quick-start", f"Quick start · v{RELEASE}", f"属性で試す · v{RELEASE}")
 SECTIONS = [
-    ("Start here", "はじめに", [
+    ("Start here", "初めて試す", [
         ("", "Guide index", "ガイド一覧"),
-        ("first-schema", "Define a schema in C#", "C# でスキーマを定義する"),
-        ("quick-start", f"Quick start · v{RELEASE}", f"最初の比較 · v{RELEASE}"),
-        ("concepts", "Visual guide to schemas", "スキーマを図で試す"),
-        ("adoption", "Is it a fit?", "導入を検討する"),
-        ("overview", "Overview & installation", "概要とインストール"),
-        ("package-usage", "Order tutorial", "注文の演習"),
-        ("design", "Design principles", "設計の考え方"),
-        ("separate-projects", "Separate projects", "モデルとアプリを分ける"),
+        QUICK_START,
     ]),
-    ("Define a schema", "スキーマを定義する", [
-        ("views", "Schema definitions", "スキーマの定義"),
-        ("generator", "Source generator", "ソース生成器"),
-        ("generated-shapes", "Nested types & flags", "入れ子の型とフラグ"),
-        ("type-rules", "Type & field rules", "型と項目の規則"),
-        ("extensions", "Extend a schema", "スキーマの拡張"),
-        ("bulk-pricing", "Shared extensions", "共通の拡張"),
+    ("Customize a view", "用途に合わせる", [
+        ("concepts", "Explore different views", "図で見方を変える"),
+        ("first-schema", "Define a schema in C#", "C# でスキーマを定義する"),
+        ("package-usage", "Track elements by ID", "要素を ID で追う"),
+    ]),
+    ("Design & adoption", "設計と導入の判断", [
+        ("adoption", "Is it a fit?", "導入を検討する"),
+        ("design", "Data, schemas and views", "入力と見方を分ける"),
+        ("competitors", "Compare implementations", "他の実装と比べる"),
+        ("benchmarks", "Measure performance", "性能を測る"),
+        ("price-sharing", "Measure value reuse", "値の再利用を測る"),
+    ]),
+    ("Set up & define fields", "導入とスキーマの定義", [
+        ("overview", "Install the package", "パッケージを追加する"),
+        ("views", "Fields and values", "項目の定義と値の違い"),
+        ("separate-projects", "Use a separate assembly", "モデルとアプリを分ける"),
+        ("type-rules", "Set type and field rules", "型と項目に規則を指定する"),
+        ("extensions", "Extend a schema", "スキーマを拡張する"),
+        ("bulk-pricing", "Share calculations", "計算項目を共有する"),
     ]),
     ("Select & compare", "選択と比較", [
         ("selection", "Select fields", "項目を選ぶ"),
@@ -37,38 +45,35 @@ SECTIONS = [
         ("sequences", "Match by position", "位置で照合する"),
         ("filters", "Filter elements", "要素を絞り込む"),
         ("tree", "Explore the tree", "ツリーをたどる"),
-        ("price-recovery", "Values & errors", "値とエラー"),
+        ("price-recovery", "Detect error recovery", "エラーからの回復を調べる"),
     ]),
     ("Display & export", "表示と出力", [
         ("display", "Display a comparison", "比較結果を表示する"),
-        ("display-defaults", "Defaults & translations", "既定値と翻訳"),
-        ("collection-display", "Collection labels", "コレクションの表示名"),
-        ("rendering", "Report formats", "レポートの出力形式"),
+        ("display-defaults", "Translate and format", "項目を翻訳して書式を変える"),
+        ("collection-display", "Label elements", "要素に表示名を付ける"),
+        ("rendering", "Export a report", "レポートを出力する"),
     ]),
     ("Save & upgrade", "保存と移行", [
-        ("restart", "Save and restore", "保存と復元"),
-        ("selection-parts", "Store selections in parts", "選択の分割保存"),
-        ("stable-ids", "Stable IDs", "固定 ID"),
-        ("compatibility", "Compatibility", "互換性"),
+        ("restart", "Restore a selection", "選択を復元する"),
+        ("selection-parts", "Store selections in parts", "選択を分けて保存する"),
+        ("stable-ids", "Keep IDs stable", "項目の ID を固定する"),
+        ("compatibility", "Check compatibility", "互換性を確認する"),
         ("upgrade-0.2", "Upgrade from v0.1", "v0.1 からの移行"),
     ]),
     ("Examples & API", "実例と API", [
         ("public-types", "Public API", "公開 API"),
         ("use-cases", "Interactive examples", "利用場面と実行例"),
         ("workflows", "End-to-end examples", "実務に沿った例"),
+        ("generator", "Source generator", "ソース生成器"),
+        ("generated-shapes", "Nested types & flags", "入れ子の型とフラグ"),
     ]),
     ("Verification", "検証と配布", [
         ("verification", "Run the checks", "検証手順"),
         ("distribution", "Verify a package", "配布ファイルの検証"),
         ("combination-tests", "Combination tests", "組み合わせ検査"),
-        ("quality", "Order & display checks", "順序と表示の検査"),
+        ("quality", "Ordering & display checks", "順序と表示の検査"),
         ("assurance", "Quality assurance", "品質保証"),
     ]),
-    ("Performance", "性能", [
-        ("benchmarks", "Benchmarks", "ベンチマーク"),
-        ("price-sharing", "Reuse measurements", "再利用の計測"),
-        ("competitors", "Library comparisons", "ライブラリの比較"),
-    ])
 ]
 
 

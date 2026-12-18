@@ -1,4 +1,4 @@
-# Compare only the second amount in an array
+# Compare values at a specific array index
 
 [日本語](sequences.ja.md) · [All guides](README.md)
 
@@ -59,7 +59,9 @@ There are two changes. To include the new discount of 5 at the end of the array,
 - When `Read` cannot find the element at the specified position, its status is `Missing`. A null array produces `NullAncestor`. A null element in `int?[]` has status `Present`.
 - You can save and restore selections made with `All()` and `ByIndex`. [Rebuild selections that use predicates at runtime](filters.md).
 
-## Define only the discounts at runtime
+<a id="define-only-the-discounts-at-runtime"></a>
+
+## Define an array field at runtime
 
 Pass the declared collection type and element type to `RepeatValues` in that order. It accepts one-dimensional arrays and sequences implementing `IReadOnlyCollection<T>`.
 

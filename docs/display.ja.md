@@ -1,10 +1,14 @@
-# 注文の表示と検索
+# 比較結果の表示と検索
 
 [English](display.md) ・ [ガイド一覧](README.ja.md)
 
-[注文](overview.ja.md#比較する項目を決める)では明細 7 の単価が下がり、送料が上がりました。画面に単価だけを表示する方法は二つあります。
+画面に出さない変更も履歴に残すなら、比較してから表示を絞ります。値を取得する必要もない場合は、比較の前に対象から外します。
 
-## 送料を比較から外すか、表示だけで隠すか
+<a id="送料を比較から外すか表示だけで隠すか"></a>
+
+## 比較から外すか、表示だけで隠すか
+
+[注文の例](overview.ja.md#比較する項目を決める)では、明細 7 の単価が下がり、送料が上がりました。画面に単価だけを出す二つの方法を比べます。
 
 | 目的 | 操作 | 変更件数 | 送料の取得 |
 |---|---|---|---|
@@ -99,7 +103,9 @@ foreach (var (leftNode, rightNode) in review.EnumeratePairs(StructureComparisonO
 - `GetFields()` で最上位、`GetFields(parent)` で直下を取得できます。項目の `GetDisplayName(ja)` は注文がまだなくても呼び出せます。
 - `DisplayFormat` の `DataFormatString` は値があるとき、`NullDisplayText` は値が null のときに使います。明細が存在しない場合は別の状態です。グループ全体に単一値用の表示書式は指定できません。
 
-### 配送伝票だけで項目名と順序を変える
+<a id="配送伝票だけで項目名と順序を変える"></a>
+
+### 一つの帳票だけで項目名と順序を変える
 
 [配送伝票の定義](../examples/OrderReview/ShippingNotice.cs) では、伝票番号を先に、送料を後に表示します。生成と Reflection で同じ属性を使えます。
 
@@ -170,7 +176,9 @@ var table = comparison.RenderMarkdown(byShipping);
 
 > `WithPath` や `WithMember` で同じ対象を再指定すると、その対象の設定全体を置き換えます。たとえば `Hidden = true` の後に `Label` だけを指定すると、項目が再び表示されます。両方を一つの `StructureItemStyle` にまとめるか、非表示にする経路を `HiddenPaths` に指定してください。
 
-## 表示文字列で明細を探す
+<a id="表示文字列で明細を探す"></a>
+
+## 表示文字列で要素を探す
 
 [項目選択の例](selection.ja.md) で取得した `fields` は `Order.StructureFields` です。
 

@@ -1,4 +1,4 @@
-# 見積書の表示を切り替え、翻訳の不足を調べる
+# 表示を切り替え、翻訳の不足を調べる
 
 [English](display-defaults.md) ・ [ガイド一覧](README.ja.md)
 
@@ -11,7 +11,9 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 dotnet run --project tests/DisplayContracts -c Release -f net11.0
 ```
 
-## 見積書を二つの画面に表示する
+<a id="見積書を二つの画面に表示する"></a>
+
+## 同じデータを二つの画面に表示する
 
 [利用の準備](package-usage.ja.md) を済ませたコンソールプロジェクトで、プロジェクトファイルの `<PropertyGroup>` に `<RootNamespace>OrderExample</RootNamespace>` を追加します。プロジェクト直下に [既定の英語](../tests/DisplayContracts/EstimateLabels.resx)、[日本語](../tests/DisplayContracts/EstimateLabels.ja.resx)、[フランス語](../tests/DisplayContracts/EstimateLabels.fr.resx) の 3 ファイルを置きます。次が `Program.cs` 全体です。
 

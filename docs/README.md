@@ -5,39 +5,45 @@
 [日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
 
 - [Quick start · v0.4.0](quick-start.md)
-- [Try an order](https://immutive.github.io/StructuralView/playground/)
+- [Try in your browser](https://immutive.github.io/StructuralView/playground/)
 - [Look up an API](public-types.md)
 
 These guides and the Playground cover **v0.4.0**. [Install the package](overview.md#install-the-published-version) · [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Previous guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md)
 
-## How far do I need to go?
+<a id="how-far-do-i-need-to-go"></a>
 
-1. **First result.** [Read a quote with three short C# examples](first-schema.md) or [compare two prices](quick-start.md).
-2. **Tutorial.** [Pick fields in a tree](concepts.md) and [follow an ID](keys.md).
-3. **In practice.** [Review a report](display.md), [calculate prices](bulk-pricing.md) or [trace a change](workflows.md).
-4. **Advanced.** [Save a selection](restart.md), [extend a schema](extensions.md) or [upgrade](compatibility.md).
-5. **Reference.** [API](public-types.md) · [Performance](../benchmarks/README.md) · [Verification](verification.md)
+## Produce reports in two languages from one comparison
+
+[Download the example](https://immutive.github.io/StructuralView/assets/FirstView.zip), extract it and run `dotnet run`.
+
+1. [Declare the model with attributes](quick-start.md#declare-the-model-and-compare-two-snapshots). Compare the entire schema once.
+2. [Translate field names](quick-start.md#name-fields-with-resources). Supply English and Japanese labels in .resx files.
+3. [Check the output](quick-start.md#check-the-output). Show the current settings and the changes in each language.
 
 ## Find a task
 
-| I want to… | Start here |
+| Goal | Start here |
 |---|---|
-| Evaluate StructuralView | [Explore a schema](concepts.md) · [Fit, costs and rollout](adoption.md) |
-| Compare two orders | [Order tutorial](package-usage.md) · [Code and results](overview.md) |
-| Follow a line that moves | [Key or position?](keys.md) · [Arrays](sequences.md) |
-| Choose which changes to show | [Select fields](selection.md) · [Filter a list](filters.md) · [Hide a field](display.md) |
-| Define a model | [Choose a schema](views.md) · [Nested data](generated-shapes.md) · [Type rules](type-rules.md) |
-| Add a calculation | [One branch](extensions.md) · [Shared definitions](bulk-pricing.md) · [Reuse a price](../examples/ViewComposition/PricedLine.cs) |
-| Build a report | [Layouts and formats](rendering.md) · [Translations](display-defaults.md) · [Key labels](collection-display.md) |
+| Assess the fit | [Constraints and rollout](adoption.md) · [Other implementations](../benchmarks/Competitors/README.md) |
+| Define a schema | [C# examples](first-schema.md) · [Fields and values](views.md) · [Nested data](generated-shapes.md) · [Type rules](type-rules.md) |
+| Add a calculation | [One branch](extensions.md) · [Several collections](bulk-pricing.md) · [Reuse a value](../examples/ViewComposition/PricedLine.cs) |
+| Follow an element | [Track elements by ID](package-usage.md) · [Key or position?](keys.md) · [Array indices](sequences.md) |
+| Choose what to compare | [Select fields](selection.md) · [Filter elements](filters.md) |
+| Change only the display | [Explore different views](concepts.md) · [Hide a change](display.md) · [Translations](display-defaults.md) · [Element labels](collection-display.md) |
+| Build a report | [Layouts and formats](rendering.md) · [Code and results](overview.md) |
 | Restore saved settings | [After restart](restart.md) · [Database columns](selection-parts.md) · [Stable IDs](stable-ids.md) |
 | Find working code | [Interactive examples](use-cases.md) · [Complete workflows](workflows.md) |
 
-## Four choices to make first
+<a id="four-choices-to-make-first"></a>
 
-1. [Capture an immutable, acyclic input](../tests/ChangeReuse/ImmutableInputs.cs). Share unchanged branches.
-2. [Define the tree](design.md). Choose rows and columns when rendering a table.
-3. [Select a field](order-view.svg). Use an ID to follow a line or an index to follow a position.
-4. Use `Read` for [one tree](tree.md) or `Compare` for [two snapshots](selection.md).
+## Separate the data from its views
+
+Suppose a screen should show fewer fields while the audit log keeps every change. Both can use the same stored model.
+
+1. The application supplies [immutable, acyclic snapshots](../tests/ChangeReuse/ImmutableInputs.cs) before and after a change.
+2. A [schema](design.md) defines a tree of available fields and the rules for matching elements.
+3. Call `Compare` for changes. Optionally [select fields](order-view.svg) first to narrow the comparison. Use [`Read`](tree.md) for current values.
+4. Log the comparison and [use `ForDisplay` to show selected changes](display.md) on screen. You can change the display without running the comparison again.
 
 ## Troubleshooting
 

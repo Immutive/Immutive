@@ -1,4 +1,4 @@
-# Match order lines by ID and display product names
+# Choose separate keys and labels for elements
 
 [日本語](collection-display.ja.md) · [All guides](README.md)
 

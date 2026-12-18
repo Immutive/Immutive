@@ -1,4 +1,4 @@
-# Sharing a unit price across calculations
+# Measure the cost of sharing values across calculations
 
 [日本語](price-sharing.ja.md) · [Benchmarks](README.md) · [All guides](../docs/README.md)
 

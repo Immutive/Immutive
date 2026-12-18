@@ -1,4 +1,4 @@
-# Reopen order and shipping screens after a restart
+# Restore selections for multiple screens after a restart
 
 [日本語](restart.ja.md) · [All guides](README.md)
 
@@ -105,7 +105,9 @@ Format 1 definitions lack list policy IDs. If the current definition sets an ID,
 
 Version 0.1.0 supports only format 1 and cannot read format 2 definitions or selections. If older installations must still open the settings, preserve the originals and store migrated settings separately. When updating the package, see the [v0.2.0 upgrade and rebuild steps](compatibility.md#upgrade-from-v020).
 
-## Register calculations again for recursive parts
+<a id="register-calculations-again-for-recursive-parts"></a>
+
+## Register calculations on a recursive type again
 
 The [parts example](../tests/ExtensionScopes/Reopen.cs) uses `RepeatSelf` to define child parts and `ExtendAll` to add a cost to every part. It selects only the cost of part 3, under part 2, under root part 1. It saves the definition and selection separately. The application supplies the unit price and getter when it reopens the selection.
 
@@ -143,7 +145,9 @@ In the [two branches sharing one declaration](../tests/ExtensionScopes/Recursive
 
 The effective rules agree at all six placements listed above. Deeper paths return to different declarations after passing those overrides. The definition diff reports two changes from `fold` to `exact`, at `B.B.Code` and `A.A.A.Code`. If only `B.B.Code` changes from `a` to `A` in the input, the earlier definition reports zero changes and the later one reports one.
 
-## When a shipping fee moves to a new parent
+<a id="when-a-shipping-fee-moves-to-a-new-parent"></a>
+
+## When a field moves to a different group
 
 If you know the moved fee retains its meaning, [preserve the selection with a stable ID](stable-ids.md). The following example keeps automatic IDs instead.
 

@@ -1,4 +1,4 @@
-# Add a pricing model to order lines
+# Add calculated fields without changing the model
 
 [日本語](extensions.ja.md) · [All guides](README.md)
 

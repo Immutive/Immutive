@@ -2,6 +2,8 @@
 
 [日本語](selection.ja.md) · [All guides](README.md)
 
+By default, the [generated schema](quick-start.md) reads and compares all its fields. Call `Select` when a particular task needs only a subset.
+
 Suppose you need to check the shipping fee and just two values on line 7, its unit price and subtotal. Start with the field definitions and follow the selection through to the values in an order.
 
 The snippets come from the [complete order review example](../examples/OrderReview/Program.cs). The [model and sample data](../tests/OrderExample/Order.cs) provide `OrderCase.Before()` and `OrderCase.After()` for `before` and `after`. With the [required SDK and runtimes](verification.md#standard-verification) installed, run this command from the repository root to see the changes to the unit price and shipping fee.
@@ -10,7 +12,9 @@ The snippets come from the [complete order review example](../examples/OrderRevi
 dotnet run --project examples/OrderReview -c Release -f net10.0
 ```
 
-## Select fields from the order tree
+<a id="select-fields-from-the-order-tree"></a>
+
+## Choose fields from the schema tree
 
 The [order model](../tests/OrderExample/Order.cs) contains shipping options and a list of lines. You can inspect the entire structure before reading any orders.
 
@@ -48,7 +52,9 @@ var selected = schema.Select(fields.Shipping.Cost, line.UnitPrice, line.Subtotal
 
 > If a line has a field with the same name as a list operation, such as `Source` or `Where`, select the element first, as in `lines.ByKey(7).Source`. To get the definition of a string field called `Source` for a predicate, use `lines.Source.Element.GetField<string>("Source")`.
 
-## Filter by product code
+<a id="filter-by-product-code"></a>
+
+## Filter by a nested field
 
 In the [example with two lists of the same type](filters.md), `lines.Where(lines.Product.Code, code => code == "A").Price` selects prices for product A on the current list. Passing a field from the previous list by mistake causes a compile error. To reuse a shared field definition intentionally, access the target list's `Source`.
 
@@ -92,7 +98,9 @@ Each call to `Read` or `Compare` starts a new evaluation. From one result, you c
 
 A missing line key yields `Missing`. A null parent on the path yields `NullAncestor`. Reaching a field whose value is null yields `Present` with a null value. `All()` on an empty list yields zero values.
 
-## Avoid reading the same price twice
+<a id="avoid-reading-the-same-price-twice"></a>
+
+## Avoid reading the same value twice
 
 Once you have both orders, create `var comparison = selected.Compare(before, after);` and share that result across views. The [getter count example](../tests/ChangeReuse/TreeReuse.cs) opens an order with a single line. The following counts are cumulative for a comparison without a predicate.
 
@@ -103,7 +111,9 @@ Once you have both orders, create `var comparison = selected.Compare(before, aft
 | Enumerate `comparison.Changes` | 1 | 1 |
 | Enumerate `comparison.After.Values` | 1 | 1 |
 
-## Compare an order you already read
+<a id="compare-an-order-you-already-read"></a>
+
+## Compare with a previous read
 
 If a revision arrives after you display the original order, keep the first `Read` result. The [order example](../examples/OrderReview/Program.cs) selects lines priced at 100 or more. The unit price on line 7 drops from 100 to 50. Here `lines` is `fields.Lines`.
 

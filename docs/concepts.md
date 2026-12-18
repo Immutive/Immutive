@@ -1,8 +1,10 @@
-# One order, two snapshots
+# Build multiple views of immutable data
 
 [日本語](concepts.ja.md) · [All guides](README.md) · [Online guides](https://immutive.github.io/StructuralView/docs/concepts/)
 
-Line 7 now costs 50 instead of 100. Its quantity doubled. Does the customer pay less for that line? Select the subtotal to find out.
+Suppose you need a complete change history but only want to show some changes on screen. Keep one pair of immutable snapshots. Choose what to display from the same comparison without creating a second model for the screen.
+
+Try it with an order. Line 7 now costs 50 instead of 100. Its quantity doubled. Does the customer pay less for that line? Select the subtotal to find out.
 
 | Shipping | Changes | Hidden changes | Unit price | Subtotal |
 |---|---:|---:|---|---|
@@ -12,13 +14,17 @@ Line 7 now costs 50 instead of 100. Its quantity doubled. Does the customer pay 
 
 [Edit the order](https://immutive.github.io/StructuralView/playground/) · [C# behind the diagram](../site/OrderSample/Tour.cs)
 
-## What stays the same when you add a line?
+<a id="what-stays-the-same-when-you-add-a-line"></a>
+
+## Does adding an element change the schema?
 
 The **schema** is a tree. An order has shipping and a collection of lines. Each line has an ID, a unit price and a quantity. Define that branch once, even for an empty order. The ID tells the comparison which lines match.
 
 Add line 8 ahead of line 7 in the second snapshot. Only the data grows. The **selection** follows line 7 by key, so its comparison stays the same. [Try matching by position](keys.md)
 
-## Where does the subtotal come from?
+<a id="where-does-the-subtotal-come-from"></a>
+
+## How can I show a calculation without changing the model?
 
 Add a pricing branch with a subtotal to the schema and select it. The stored line still has its original three fields. The new branch calculates 100 × 1 before and 50 × 2 after. [Extend an existing model](extensions.md)
 
@@ -28,4 +34,6 @@ Shipping rose from 1,200.00 to 1,500.50. Leave it out with `Select` to skip read
 
 Switch between a tree and a table. Rows and columns belong to the output. The same comparison also supplies the [report formats](rendering.md). Report JSON describes the display. Use [saved selections](restart.md) to reopen a choice of fields.
 
-[See the design rules](design.md) · [Decide whether it fits](adoption.md)
+For a device monitor, replace the line ID with a device ID and the price with a reading. Switching views still tracks the same device.
+
+[Track elements by ID in C#](package-usage.md) · [See the design rules](design.md) · [Decide whether it fits](adoption.md)

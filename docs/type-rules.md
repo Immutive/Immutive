@@ -95,7 +95,9 @@ For a package containing tracking and cooling, each level uses a different key.
 
 [Check both missing keys in code](../tests/TypedPricing/MatchingRules.cs) · [Try other shipping options](https://immutive.github.io/StructuralView/playground/?workflow=inventory)
 
-## Preserve a custom price state through comparison and display
+<a id="preserve-a-custom-price-state-through-comparison-and-display"></a>
+
+## Preserve a custom state type through comparison and display
 
 Run this second `Program.cs` to compare an amount with substitute text that looks the same.
 

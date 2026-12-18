@@ -1,4 +1,4 @@
-# Restore a shipping fee after moving it to another group
+# Restore a saved selection after moving a field
 
 [日本語](stable-ids.ja.md) · [All guides](README.md)
 

@@ -1,4 +1,4 @@
-# 並べ替えても同じ明細を追う
+# 並べ替えても同じ要素を追う
 
 [English](keys.md) ・ [ガイド一覧](README.ja.md)
 
@@ -30,7 +30,9 @@ dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
 - すでに位置で照合するスキーマがあり、一部の用途で ID を使いたいなら、`WithKey` で新しいスキーマを作ります。
 - 一覧自体を新しく定義するときは [`Repeat` にキー取得関数を渡します](views.ja.md#属性が一つもないモデルを使う)。
 
-## 明細の ID を属性で宣言する
+<a id="明細の-id-を属性で宣言する"></a>
+
+## 照合キーを属性で宣言する
 
 注文の型に `[GenerateStructureSchema]` を付け、明細の `Id` に `[property: StructureSchemaKey]` を付けます。ID は注文の中で重複しない値にします。
 
@@ -43,9 +45,11 @@ public sealed record Line(
     [property: StructureSchemaMemberId("price"), StructureDisplayName("単価")] decimal UnitPrice);
 ```
 
-これで `Order.StructureFields.Lines.ByKey(7).UnitPrice` が明細 7 の単価を指します。`StructureSchemaMemberId` は項目の ID、`StructureDisplayName` は表示名を指定します。[注文の演習の Program.cs 全文](package-usage.ja.md#明細を-id-で選ぶ)で比較結果を確認できます。
+これで `Order.StructureFields.Lines.ByKey(7).UnitPrice` が明細 7 の単価を指します。`StructureSchemaMemberId` は項目の ID、`StructureDisplayName` は表示名を指定します。[ID で照合する演習の Program.cs 全文](package-usage.ja.md#明細を-id-で選ぶ)で比較結果を確認できます。
 
-## 生成した注文スキーマで ID を指定する
+<a id="生成した注文スキーマで-id-を指定する"></a>
+
+## 生成したスキーマにキーを指定する
 
 [この例の注文](../tests/StructuralView.ViewKeys/Program.cs) は、最上位に送料と明細一覧があり、各明細に ID と単価があります。生成時にはキーを指定していません。
 
@@ -89,7 +93,9 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 コード `a` の明細だけがあるとき、`ByKey("A")` で探すと `exact` は欠損、`ignore` は取得成功になります。照合規則を表す `policyId` を変えることで、その違いを保存した設定から検出できます。単価などの値の比較規則と、表示言語や書式はそれぞれ別に指定できます。
 
-## 商品コードで価格表と出荷対象を調べる
+<a id="商品コードで価格表と出荷対象を調べる"></a>
+
+## 辞書と集合をキーで調べる
 
 [在庫の実行例](../examples/OrderReview/Stock.cs)では、商品 A の定価と販売価格、出荷対象の商品コードを選びます。商品コードが `A` から `a` に変わりました。辞書も集合も `StringComparer.OrdinalIgnoreCase` を使い、同じ商品として照合します。
 
@@ -150,7 +156,9 @@ var ignore = source.WithKey(originalRows, code, StringComparer.OrdinalIgnoreCase
 
 > キーの作り方や等価性の意味が変わったら、アプリ側で `policyId` も更新します。ライブラリは関数同士の等価性を判定しません。`StructureSchemaKey` 属性だけを使う場合、規則 ID は未指定です。
 
-## 数量の型が変わった場合と、明細が見つからない場合
+<a id="数量の型が変わった場合と明細が見つからない場合"></a>
+
+## 型の変更と要素の欠損を区別する
 
 注文画面の設定を読み直すときは、保存した定義、選択、今回の注文を順に確認します。[実行例](../tests/SelectionContracts/Program.cs) の `CheckSavedFields` と `CheckRequestedRows` で次の違いを確認できます。
 
@@ -224,13 +232,17 @@ var columns = requests.Select((_, index) => results[index].ToArray()).ToArray();
 
 条件関数はアプリで再構築します。比較では片側だけが条件を満たしても両側の値が必要になります。同じ `Compare` の `Before.Values` と `After.Values` で指定の位置を参照できます。
 
-## DB で明細キーと項目 ID を別々に管理する
+<a id="db-で明細キーと項目-id-を別々に管理する"></a>
+
+## 要素のキーと項目 ID を別々に保存する
 
 [列設定の例](../tests/SelectionContracts/StoredColumns.cs) では、アプリが明細型、整数のキー、数量と単価の型を把握し、画面で指定された項目を実行時に結び付けます。保存した定義と現在の定義を比較し、変更があれば利用者に確認します。項目と親の ID を照合してから `ByKey` と `Get` で選択を作るため、選択の JSON を分解する必要はありません。
 
 この例では、同じ比較内で取得できた単一値だけを `Path` で引けるようにします。表示行の `GetSourcePath()` や値の変更の `Path` から元の値を探し、`SelectionIndex` で列設定に戻ります。欠損、親の変更、別の比較への対応付けにはこの索引を使えません。入れ子の指定も含めて保存するには[選択を DB の列に分ける方法](selection-parts.ja.md#2-件の指定を-4-件の要素指定に分ける)を参照してください。
 
-## 辞書のキーを選んで商品の増減を調べる
+<a id="辞書のキーを選んで商品の増減を調べる"></a>
+
+## 辞書のキーを選んで追加と削除を調べる
 
 [`SelectKeys` の実行例](../tests/StructuralView.ViewKeys/Program.cs)のように、商品コードだけを比較するときは `AllKeys()` を使います。個々のコードの有無を調べるときは `Key("A")` です。どちらも商品側のプロパティを読みません。`ByKey("A").Price` で選ぶのはその商品の価格です。
 

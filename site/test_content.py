@@ -189,7 +189,7 @@ class ContentTests(unittest.TestCase):
                     continue
                 url = urlsplit(urljoin(current, href))
                 target = url._replace(query="", fragment="").geturl()
-                if target.startswith(base + "assets/media/"):
+                if target.startswith(base + "assets/media/") or target == base + "assets/FirstView.zip":
                     continue
                 if target not in pages and target.removeprefix(base) in ("", "ja/", "playground/", "ja/playground/"):
                     continue  # Generated outside the article renderer, checked after the site build.
