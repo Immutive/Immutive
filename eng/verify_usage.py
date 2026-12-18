@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Immutive.StructuralView"
 GUIDE = "docs/package-usage.md"
 QUICK = "docs/quick-start.md"
+FIRST_SCHEMA = "docs/first-schema.md"
 NUGET_ORG = "https://api.nuget.org/v3/index.json"
 SKILL = "skills/structuralview/SKILL.md"
 ONLINE_GUIDES = {"": "https://immutive.github.io/StructuralView/docs/",
@@ -141,6 +142,24 @@ def installation_commands(script, *, online):
     return script.replace("--source " + sources[0], "--source " + (NUGET_ORG if online else "./packages"))
 
 
+def try_schemas(source, app, run):
+    # Reuse the quick start's restored project, with a fresh Program.cs for each complete example.
+    check_pair(source / FIRST_SCHEMA)
+    guide = (source / FIRST_SCHEMA).read_text(encoding="utf-8")
+    programs, outputs = blocks(guide, "csharp"), blocks(guide, "text")
+    if len(programs) != 3 or len(outputs) != 3:
+        raise RuntimeError(f"{FIRST_SCHEMA} には宣言・動的定義・拡張の 3 組が必要です。")
+    for index, (code, expected) in enumerate(zip(programs, outputs)):
+        (app / "Program.cs").write_text(code, encoding="utf-8")
+        command = ["run", "--project", app.name, "-c", "Release", "--no-restore"]
+        actual = run(*command)
+        if actual != expected:
+            raise RuntimeError(f"{FIRST_SCHEMA} の例 {index + 1} の出力が異なります。\n{actual}")
+        if index == 1 and run(*command, "--no-build", "--", "--price-only") != "UnitPrice = 50\n":
+            raise RuntimeError("動的定義の --price-only で単価だけを取得できません。")
+    print(f"{FIRST_SCHEMA}  スキーマの定義 3 通りと --price-only を確認しました。", flush=True)
+
+
 def try_guide(package, source, version, sdk, document, *, online=False):
     guide = (source / document).read_text(encoding="utf-8")
     examples = blocks(guide, "csharp")
@@ -217,6 +236,8 @@ def try_guide(package, source, version, sdk, document, *, online=False):
         target = "net" + sdk.rsplit(".", 1)[0]
         check_runtime(root / app / "bin/Release" / target / f"{app.name}.dll", target)
         print(f"{PACKAGE} {version} / SDK {sdk} / {target} / {document}  単価 100 → 50 を確認しました。", flush=True)
+        if document == QUICK and (source / FIRST_SCHEMA).is_file():
+            try_schemas(source, root / app, dotnet)
 
 
 def verify_quick_start(package, version, source=ROOT):

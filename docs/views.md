@@ -2,6 +2,8 @@
 
 [日本語](views.ja.md) · [All guides](README.md)
 
+[Start with three short C# examples](first-schema.md) to see the attribute, runtime configuration and a calculated field on the same record.
+
 Shipping staff need the shipping fee. Accounting needs the amount on each order line. Define the fields for each task once and use the same definition for every order.
 
 - A **schema**, `StructureSchema<Order>`, defines which fields to read, how to read them and which values count as equal.

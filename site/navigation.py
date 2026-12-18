@@ -14,6 +14,7 @@ RELEASE = quick_start_version()
 SECTIONS = [
     ("Start here", "はじめに", [
         ("", "Guide index", "ガイド一覧"),
+        ("first-schema", "Define a schema in C#", "C# でスキーマを定義する"),
         ("quick-start", f"Quick start · v{RELEASE}", f"最初の比較 · v{RELEASE}"),
         ("concepts", "Visual guide to schemas", "スキーマを図で試す"),
         ("adoption", "Is it a fit?", "導入を検討する"),

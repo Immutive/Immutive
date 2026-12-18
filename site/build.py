@@ -75,7 +75,8 @@ def generate():
         home = Page(ja, "", revision, version)
         playground = Page(ja, "playground/", revision, version)
         outputs = matrix["ja-JP" if ja else "en-US"]
-        write(PUBLIC / home.path / "index.html", home.home(sample, outputs))
+        intro = (ROOT / source_of[home.path + "docs/first-schema/"]).read_text(encoding="utf-8")
+        write(PUBLIC / home.path / "index.html", home.home(sample, outputs, intro))
         write(PUBLIC / playground.path / "index.html", playground.app(shell, outputs))
         examples = entries(ROOT, revision, ja)
         write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))

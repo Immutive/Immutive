@@ -4,7 +4,9 @@
 
 ## Help a new reader decide
 
-Open with **Define once. View anywhere.** and explain which .NET data operations share a definition. The first diagram uses the model and JSON report from the schema guide. Switch from unit price to subtotal to see the screen, report and audit log change together. Next, reproduce the mismatch between the screen and report with [example 48](Scenarios/Case48.cs) at 50. Keep the C# comparison, alternatives and adoption criteria close to that example.
+Open with **Define once. View anywhere.** and explain which .NET data operations share a definition. Pull the code and results from the [three quote examples](../docs/first-schema.md). Show the model first and copy the original file with the record at the end. Browser checks compare the displayed and copied code with the guide. Package checks run all three programs and the `--price-only` branch.
+
+Reproduce the mismatch between the screen and report with [example 48](Scenarios/Case48.cs) at 50. In the diagram, switch the shared selection from unit price to subtotal to see the screen, report and audit log change together. Keep the C# comparison, alternatives and adoption criteria close to that example.
 
 Start with the [quick start](../docs/quick-start.md) before the [order tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate. The [binary compatibility check](../eng/compat.py) runs consumers built against v0.3.0 and v0.4.0.
 

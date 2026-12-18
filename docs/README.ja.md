@@ -12,7 +12,7 @@
 
 ## どこまで読めばいい？
 
-1. **最初の比較**　[単価の変化を取り出す](quick-start.ja.md)。差分の取得はここまでです。
+1. **最初の実行**　[見積もりを読む 3 つの C# 例](first-schema.ja.md) ・ [単価の変化を取り出す](quick-start.ja.md)
 2. **基本操作**　[ツリーから項目を選び](concepts.ja.md)、[移動した明細を ID で追います](keys.ja.md)。
 3. **実務例**　[帳票の確認](display.ja.md) ・ [金額の計算](bulk-pricing.ja.md) ・ [変更の追跡](workflows.ja.md)
 4. **応用**　[設定の保存](restart.ja.md) ・ [スキーマの拡張](extensions.ja.md) ・ [更新時の互換性](compatibility.ja.md)

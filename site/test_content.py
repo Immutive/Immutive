@@ -8,6 +8,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from check_links import check
 from content import render, sources
+from first_schema import examples
 from layout import Page
 from navigation import RELEASE
 
@@ -45,6 +46,17 @@ class Article(HTMLParser):
 
 
 class ContentTests(unittest.TestCase):
+    def test_first_schema_requires_each_declaration_usage_and_output(self):
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        for suffix in (".md", ".ja.md"):
+            source = (docs / ("first-schema" + suffix)).read_text(encoding="utf-8")
+            self.assertEqual([program[3] for program in examples(source)], [
+                "50", "Quantity = 2\nUnitPrice = 50", "Quantity = 2\nSubtotal = 100\nUnitPrice = 50"])
+            for missing in ('[GenerateStructureSchema("quote")]', "StructureSchema.Define", ".Extend(",
+                            "schema.Read(quote)", "new Quote(50, 2)", "```text\n50\n```"):
+                with self.subTest(missing=missing, language=suffix), self.assertRaises(ValueError):
+                    examples(source.replace(missing, ""))
+
     def test_guide_index_points_to_the_release_and_only_upgrades_from_older_versions(self):
         docs = Path(__file__).resolve().parents[1] / "docs"
         for suffix in (".md", ".ja.md"):
@@ -62,8 +74,10 @@ class ContentTests(unittest.TestCase):
         for ja, stable, development in [(False, "Release", "Development"), (True, "配布版", "開発版")]:
             for version in (RELEASE, "1.0.0-preview.1"):
                 quick = Page(ja, "docs/quick-start/", "revision", version)
+                first = Page(ja, "docs/first-schema/", "revision", version)
                 tutorial = Page(ja, "docs/package-usage/", "revision", version)
                 self.assertEqual(quick.version_label(), f"{stable} v{RELEASE}")
+                self.assertEqual(first.version_label(), quick.version_label())
                 expected = quick.version_label() if version == RELEASE else f"{development} {version}"
                 self.assertEqual(tutorial.version_label(), expected)
 

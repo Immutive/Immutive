@@ -30,6 +30,21 @@ dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
 - If an existing schema matches by position and only some views need the ID, derive a new schema with `WithKey`.
 - If you are defining the list yourself, [pass a key selector to `Repeat`](views.md#use-a-model-without-attributes).
 
+## Declare the line key with an attribute
+
+Put `[GenerateStructureSchema]` on the order and `[property: StructureSchemaKey]` on the line's `Id`. Use a unique ID for each line in the order.
+
+```csharp
+[GenerateStructureSchema("orders")]
+public sealed record Order([property: StructureDisplayName("明細")] Line[] Lines);
+
+public sealed record Line(
+    [property: StructureSchemaKey] int Id,
+    [property: StructureSchemaMemberId("price"), StructureDisplayName("単価")] decimal UnitPrice);
+```
+
+Now `Order.StructureFields.Lines.ByKey(7).UnitPrice` selects the price of line 7. `StructureSchemaMemberId` sets the field ID and `StructureDisplayName` supplies the label. [Run the full Program.cs in the order tutorial](package-usage.md#select-a-line-by-id) to see the comparison.
+
 ## Set a key on a generated order schema
 
 The [sample order](../tests/StructuralView.ViewKeys/Program.cs) has shipping and a list of lines at the root. Each line has an ID and a price. The generated schema starts without a key.

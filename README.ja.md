@@ -6,7 +6,7 @@
 
 StructuralView は、データの抽出・比較・表示に同じ定義を使える .NET ライブラリです。C# で型安全に項目を選び、画面・帳票・監査ログで照合ルールを共有できます。入力は不変かつ非循環のオブジェクトです。
 
-[配布版で最初の比較](https://immutive.github.io/StructuralView/ja/docs/quick-start/) ・ [移動した明細を追う](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [スキーマを図で試す](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
+[3 通りのスキーマ定義を C# で見る](https://immutive.github.io/StructuralView/ja/docs/first-schema/) ・ [配布版で最初の比較](https://immutive.github.io/StructuralView/ja/docs/quick-start/) ・ [移動した明細を追う](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [スキーマを図で試す](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
 
 <details>
 <summary>12 秒の操作例を見る</summary>

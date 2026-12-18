@@ -78,7 +78,7 @@ def check_pair(page, suffix=".ja"):
         if switch not in prose:
             raise RuntimeError(f"対訳へのリンクがありません。{source} → {switch}")
         # text は出力例に加え、言語別の説明図にも使う。実行検査の期待値は同一に保つ。
-        output = page.name in {"quick-start.md", "sequences.md", "rendering.md", "selection-parts.md",
+        output = page.name in {"first-schema.md", "quick-start.md", "sequences.md", "rendering.md", "selection-parts.md",
                                "display-defaults.md", "SKILL.md"}
         paths = {path for path in re.findall(r"\]\(([^)#\s]+)", prose)
                  if ":" not in path and path != counterpart.name}

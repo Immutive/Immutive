@@ -6,7 +6,7 @@
 
 StructuralView is a .NET library for selecting, comparing and displaying data from immutable, acyclic objects. Define typed fields and matching rules once in C# and reuse them across screens, reports and audit logs.
 
-[Quick start with the release](https://immutive.github.io/StructuralView/docs/quick-start/) · [Follow a reordered line](https://immutive.github.io/StructuralView/playground/?case=48&value=50) · [Explore the schema](https://immutive.github.io/StructuralView/docs/concepts/) · [Is it a fit?](https://immutive.github.io/StructuralView/docs/adoption/)
+[Three ways to define a schema in C#](https://immutive.github.io/StructuralView/docs/first-schema/) · [Quick start with the release](https://immutive.github.io/StructuralView/docs/quick-start/) · [Follow a reordered line](https://immutive.github.io/StructuralView/playground/?case=48&value=50) · [Explore the schema](https://immutive.github.io/StructuralView/docs/concepts/) · [Is it a fit?](https://immutive.github.io/StructuralView/docs/adoption/)
 
 <details>
 <summary>Watch the 12-second demo</summary>

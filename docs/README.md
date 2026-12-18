@@ -12,7 +12,7 @@ These guides and the Playground cover **v0.4.0**. [Install the package](overview
 
 ## How far do I need to go?
 
-1. **First result.** [Compare a price](quick-start.md). You can stop here if you only need a change.
+1. **First result.** [Read a quote with three short C# examples](first-schema.md) or [compare two prices](quick-start.md).
 2. **Tutorial.** [Pick fields in a tree](concepts.md) and [follow an ID](keys.md).
 3. **In practice.** [Review a report](display.md), [calculate prices](bulk-pricing.md) or [trace a change](workflows.md).
 4. **Advanced.** [Save a selection](restart.md), [extend a schema](extensions.md) or [upgrade](compatibility.md).

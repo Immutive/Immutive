@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 from pathlib import Path
 from threading import Thread
 
+from markdown_it import MarkdownIt
 from playwright.sync_api import expect, sync_playwright
 
 from browser_checks import check_published, check_search_targets, check_slider
@@ -100,6 +101,45 @@ def check_guides(page, base):
     expect(page.locator("#table")).to_contain_text("送料")
 
 
+def check_first_schema(page, home, japanese):
+    # Compare the rendered fragments and clipboard independently against each executable file.
+    # 表示した断片とコピーされた全文を、それぞれ実行検査の対象となる原稿と照合する。
+    guide = ROOT / ("docs/first-schema.ja.md" if japanese else "docs/first-schema.md")
+    tokens = MarkdownIt().parse(guide.read_text(encoding="utf-8"))
+    programs = [t.content for t in tokens if t.type == "fence" and t.info == "csharp"]
+    outputs = [t.content.strip() for t in tokens if t.type == "fence" and t.info == "text"]
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {value: {
+        writeText: async text => { window.copiedProgram = text; }
+    }})""")
+    at = page.locator
+    for index, key in enumerate(("attribute", "runtime", "extend")):
+        if index:
+            at(".schema-modes :checked").press("ArrowRight")
+        expect(at("#choose-" + key)).to_be_checked()
+        expect(at(".schema-panel:visible")).to_have_count(1)
+        panel = at("#code-" + key)
+        expect(panel).to_be_visible()
+        usage, model = programs[index].removeprefix("using Immutive.StructuralView;\n\n").rstrip().rsplit("\n\n", 1)
+        assert panel.locator(".quote-model code").text_content().rstrip() == model
+        assert panel.locator(".quote-usage code").text_content().rstrip() == usage
+        assert panel.locator("samp").text_content() == outputs[index]
+        assert panel.locator(".full-code").evaluate("a => a.href").startswith(home + "docs/first-schema/#")
+        assert panel.locator(".setup").evaluate("a => a.href") == home + "docs/first-schema/"
+        for width in (1280, 821, 375, 320):
+            page.set_viewport_size({"width": width, "height": 860})
+            fits(page)
+            assert at(".starter,.schema-modes,.schema-panel:visible pre,.schema-panel:visible .schema-links").evaluate_all(
+                "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)"), (key, width)
+        panel.locator(".copy-program").click()
+        expect(panel.locator(".copy-program")).to_have_text("コピーしました" if japanese else "Copied")
+        assert page.evaluate("window.copiedProgram") == programs[index]
+    page.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; }")
+    panel.locator(".copy-program").click()
+    expect(panel.locator(".full-code")).to_be_focused()
+    at("#choose-extend").press("ArrowRight")
+    expect(at("#choose-attribute")).to_be_checked()
+
+
 def check_first_visit(page, base):
     at = page.locator
     version = ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
@@ -129,10 +169,17 @@ def check_first_visit(page, base):
             ]
             assert title["y"] + title["height"] <= value["y"], (prefix, width)
             assert value["y"] + value["height"] <= min(problem["y"], diagram["y"]), (prefix, width)
-            expect(at(".problem h2")).to_be_in_viewport(ratio=1)
+            # When stacked, the model and the code that uses it come before the question.
+            expect(at("#code-attribute .quote-model")).to_be_in_viewport(ratio=1)
+            expect(at("#code-attribute .quote-usage")).to_be_in_viewport(ratio=1)
+            starter = at(".starter").bounding_box()
+            assert starter["y"] + starter["height"] <= min(problem["y"], diagram["y"])
+            if width > 820:
+                expect(at(".problem h2")).to_be_in_viewport(ratio=1)
             expect(at(".first-look")).to_be_visible()
             assert at(".bar,.first-look,.tracking,.consumers,.field-choice,.shared-view").evaluate_all(
                 "els => els.every(e => e.scrollWidth <= e.clientWidth + 1)")
+        check_first_schema(page, home, bool(prefix))
         views = at(".consumers:visible strong")
         prices = ["50", "単価 · 50" if prefix else "Unit price · 50", "100 → 50"]
         expect(views).to_have_text(prices)
@@ -246,7 +293,7 @@ def check_first_visit(page, base):
         page.goto(home + "docs/")
         assert at(".shortcuts a").first.evaluate("a => a.href") == quick
         expect(at(".guide-home ol").first.locator("li")).to_have_count(5)
-    print("Checked the first visit, both matching rules and all six outputs in both languages.", flush=True)
+    print("Checked the three C# programs, copy, both matching rules and all six outputs in both languages.", flush=True)
 
 
 def check_search(page, base):
@@ -379,6 +426,17 @@ def check_startup(browser, base):
             fits(page)
 
         static = browser.new_page(java_script_enabled=False, viewport=viewport)
+        static.goto(home)
+        for key in ("attribute", "runtime", "extend"):
+            static.locator(f"label[for=choose-{key}]").click()
+            panel = static.locator("#code-" + key)
+            expect(panel.locator("samp")).to_be_visible()
+            expect(panel.locator(".copy-program")).to_be_hidden()
+            expect(panel.locator(".full-code")).to_be_visible()
+            expect(panel.locator(".setup")).to_be_visible()
+        panel.locator(".full-code").click()
+        expect(static.locator("article h2:target")).to_contain_text("拡張" if prefix else "Extend")
+        fits(static)
         static.goto(url)
         expect(static.locator(".loading")).to_be_hidden()
         expect(static.locator("#blazor-error-ui")).to_be_hidden()

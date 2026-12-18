@@ -4,6 +4,7 @@ from itertools import groupby
 
 from content import PAGES, REPOSITORY, _highlight
 from decisions import first_look, shared_view, start_links
+from first_schema import first_schema
 from icons import icon
 from navigation import RELEASE, guides
 
@@ -50,7 +51,8 @@ class Page:
         other = self.root + ("" if self.ja else "ja/") + self.route
         items = [("", tr("Home", "ホーム")), ("docs/", tr("Guides", "ガイド")),
                  ("playground/", "Playground"), ("docs/public-types/", "API")]
-        learn = [("docs/quick-start/", tr("Quick start", "最初の比較") + f" · v{RELEASE}"),
+        learn = [("docs/first-schema/", tr("Three C# examples", "3 つの C# 例")),
+                 ("docs/quick-start/", tr("Quick start", "最初の比較") + f" · v{RELEASE}"),
                  ("#uses", tr("Use cases", "用途から探す")),
                  ("docs/concepts/", tr("Concepts", "スキーマを図で試す")),
                  ("docs/package-usage/", tr("Order tutorial", "注文の演習")),
@@ -98,7 +100,7 @@ class Page:
 {self.footer()}</body></html>"""
 
     def version_label(self):
-        if self.route == "docs/quick-start/" or self.version == RELEASE:
+        if self.route in ("docs/quick-start/", "docs/first-schema/") or self.version == RELEASE:
             return f'{self.t("Release", "配布版")} v{RELEASE}'
         return f'{self.t("Development", "開発版")} {self.version}'
 
@@ -148,11 +150,11 @@ class Page:
             shell = shell.replace(marker, value)
         return shell
 
-    def home(self, sample, outputs):
+    def home(self, sample, outputs, intro_guide):
         tr = self.t
         promise = tr("One definition to select, compare and display data.", "抽出・比較・表示を、ひとつの定義で。")
-        intro = tr("StructuralView is a .NET library for sharing type-safe C# fields and matching rules across screens, reports and audit logs.",
-                   "C# で項目と照合ルールを型安全に定義し、画面・帳票・監査ログで共有できる .NET ライブラリです。")
+        intro = tr("Add an attribute to a C# record. StructuralView generates type-safe fields for your .NET app to reuse across screens, reports and audit logs.",
+                   "C# のレコードに属性を付けると、型安全に選べる項目が生成されます。画面・帳票・監査ログで同じ定義を使える .NET ライブラリです。")
         example = sample[self.lang]
         code = "".join(
             f'<pre id="{kind}"{hidden}><code>{_highlight(sample[kind], "csharp", "")}</code></pre>'
@@ -189,7 +191,7 @@ class Page:
 </div>
 <small><a href="{REPOSITORY}">{icon('github')} GitHub</a> · <a href="{self.source}LICENSE">MIT</a> · .NET 10 / 11 · {tr("C# 14 generator", "C# 14 ソース生成")}</small>
 </div>
-{shared_view(sample['tour'][self.lang], tr)}
+{first_schema(intro_guide, self.local, tr)}
 </section>
 <section class="problem"><div class="wrap">
 <div class="pitch">
@@ -203,12 +205,14 @@ class Page:
 {first_look(outputs, tr)}
 </div></section>
 <section class="wrap showcase" id="example">
+<div class="reuse"><div>
 <h2>{tr("When the rule changes, what needs editing?", "照合ルールを変えたら、どこを直す？")}</h2>
 <p class="reason">{tr("The screen followed ID 7. The report picked the first line, now ID 8. If each view picks its own line, check the screen, report and audit log for the same mistake.",
                       "画面は ID 7 を追い、帳票は先頭に移った明細 8 を読んでいました。明細の選び方を個別に実装していると、画面・帳票・監査ログのそれぞれで修正箇所を探すことになります。")}</p>
 <p class="reason">{tr("One lookup is a line of C#. A shared helper can handle it too. With StructuralView, change the selection once in the field tree. The screen reads the value, the report displays it and the audit log records the change.",
                       "ID で探すだけなら C# の 1 行で済み、共通関数にもできます。StructuralView では、項目のツリーから選ぶ明細を一か所で指定します。画面は今の値を読み、帳票は比較結果を表示し、監査ログは変更を記録します。")}
-<a href="{self.local}docs/concepts/">{tr("Explore the schema", "スキーマを図で試す")} {icon("arrow")}</a></p>
+<a href="{self.local}docs/keys/#{tr('declare-the-line-key-with-an-attribute', '明細の-id-を属性で宣言する')}">{tr("Declare the key in C#", "明細の ID を属性で宣言する")} {icon("arrow")}</a></p>
+</div>{shared_view(sample['tour'][self.lang], tr)}</div>
 <div class="section-title"><h3>{tr("Add shipping and subtotal", "送料と小計も比べてみる")}</h3>
 <a href="{self.local}playground/">{tr("Edit this order", "この注文を編集する")} {icon('arrow')}</a></div>
 <div class="demo">
@@ -282,7 +286,8 @@ class Page:
                       f'{icon("search")} {prompt}<kbd>Ctrl K</kbd></button>')
             html = search + start_links(html)
             mobile = ""
-        article_class = {"docs/": ' class="guide-home"', "docs/quick-start/": ' class="quick-start"'}.get(self.route, "")
+        article_class = {"docs/": ' class="guide-home"', "docs/quick-start/": ' class="quick-start"',
+                         "docs/first-schema/": ' class="quick-start"'}.get(self.route, "")
         version = self.edition() if self.route in ("docs/quick-start/", "docs/package-usage/") else ""
         if not version and self.route != "docs/":
             toc = f'<div>{self.version_label()}</div>' + toc

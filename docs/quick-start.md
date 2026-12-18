@@ -17,19 +17,21 @@ To use a local copy, save [Immutive.StructuralView.0.4.0.nupkg](https://github.c
 
 ## Select and compare one price
 
-Replace `FirstView/Program.cs` with the following code and run it from the same working directory.
+Add `[GenerateStructureSchema("quote")]` to the record. The generator provides `Quote.StructureFields` to name a field and `Quote.StructureSchema` to read or compare quotes. Replace `FirstView/Program.cs` with this complete file.
 
 ```csharp
 using Immutive.StructuralView;
 
 var price = Quote.StructureFields.UnitPrice;
-var view = Quote.StructureSchema.Select(price);
-var result = view.Compare(new Quote(100), new Quote(50));
+var schema = Quote.StructureSchema.Select(price);
+var before = new Quote(100, 2);
+var after = before with { UnitPrice = 50 };
+var result = schema.Compare(before, after);
 var change = result.Changes.Single();
 Console.WriteLine($"{change.Before?.Value} → {change.After?.Value}");
 
 [GenerateStructureSchema("quote")]
-public sealed record Quote(int UnitPrice);
+public sealed record Quote(int UnitPrice, int Quantity);
 ```
 
 ```sh
@@ -40,7 +42,7 @@ dotnet run --project FirstView -c Release --no-restore
 100 → 50
 ```
 
-The generator uses the attribute on `Quote` to create typed fields. `Select` picks the price and `Compare` compares the two snapshots. This example has exactly one change, so `Single()` retrieves it.
+`Select` picks just the unit price. `Compare` finds one change, so `Single()` retrieves it. For a single quote, [read the price, choose fields at runtime or add a subtotal](first-schema.md).
 
 What if the prices match? Replace the last two statements with `Console.WriteLine(result.Changes.Count());` and set both prices to the same value. The count is zero.
 

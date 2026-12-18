@@ -168,12 +168,16 @@ def preflight():
         "docs/keys.md": Path("tests/StructuralView.ViewKeys"),
     }
     for document, folder in guides.items():
-        example = (ROOT / folder / "Program.cs").read_text(encoding="utf-8")
+        examples = [(ROOT / folder / "Program.cs").read_text(encoding="utf-8")]
+        if document == "docs/keys.md":
+            # The declarative model comes from the compiled order tutorial. WithKey uses ViewKeys.
+            from verify_usage import GUIDE, blocks
+            examples.extend(blocks((ROOT / GUIDE).read_text(encoding="utf-8"), "csharp"))
         text = (ROOT / document).read_text(encoding="utf-8")
         if folder == TREE and (ROOT / TREE / "order.txt").read_text(encoding="utf-8") not in text:
             raise RuntimeError("ツリーの出力例とテストデータが一致しません。")
         for code in re.findall(r"```csharp\n(.*?)```", text, re.S):
-            if code.strip() not in example:
+            if not any(code.strip() in example for example in examples):
                 raise RuntimeError(f"{document} のコードと注文例が一致しません。")
     for name in ORDER_GUIDES:
         overview = (ROOT / name).read_text(encoding="utf-8")

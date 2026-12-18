@@ -32,6 +32,17 @@ class BilingualTests(unittest.TestCase):
             with self.subTest(before=before), self.assertRaises(RuntimeError):
                 check_pair(self.page)
 
+    def test_key_attribute_is_taken_from_the_runnable_order(self):
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        for suffix in (".md", ".ja.md"):
+            def snippets(file):
+                text = (docs / (file + suffix)).read_text(encoding="utf-8")
+                return re.findall(r"^```csharp\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+            model, = [code for code in snippets("keys") if "[property: StructureSchemaKey]" in code]
+            self.assertIn('[GenerateStructureSchema("orders")]', model)
+            self.assertIn(model, snippets("package-usage")[0])
+
     def test_language_switches(self):
         self.other.write_text(self.translation, encoding="utf-8")
         self.page.write_text(self.original.replace("日本語", "English"), encoding="utf-8")

@@ -30,6 +30,21 @@ dotnet run --project tests/StructuralView.ViewKeys -c Release -f net10.0
 - すでに位置で照合するスキーマがあり、一部の用途で ID を使いたいなら、`WithKey` で新しいスキーマを作ります。
 - 一覧自体を新しく定義するときは [`Repeat` にキー取得関数を渡します](views.ja.md#属性が一つもないモデルを使う)。
 
+## 明細の ID を属性で宣言する
+
+注文の型に `[GenerateStructureSchema]` を付け、明細の `Id` に `[property: StructureSchemaKey]` を付けます。ID は注文の中で重複しない値にします。
+
+```csharp
+[GenerateStructureSchema("orders")]
+public sealed record Order([property: StructureDisplayName("明細")] Line[] Lines);
+
+public sealed record Line(
+    [property: StructureSchemaKey] int Id,
+    [property: StructureSchemaMemberId("price"), StructureDisplayName("単価")] decimal UnitPrice);
+```
+
+これで `Order.StructureFields.Lines.ByKey(7).UnitPrice` が明細 7 の単価を指します。`StructureSchemaMemberId` は項目の ID、`StructureDisplayName` は表示名を指定します。[注文の演習の Program.cs 全文](package-usage.ja.md#明細を-id-で選ぶ)で比較結果を確認できます。
+
 ## 生成した注文スキーマで ID を指定する
 
 [この例の注文](../tests/StructuralView.ViewKeys/Program.cs) は、最上位に送料と明細一覧があり、各明細に ID と単価があります。生成時にはキーを指定していません。

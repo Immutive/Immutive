@@ -67,6 +67,26 @@ function addCopyButton(block) {
 }
 for (const block of all("article pre,.editor,.preview")) addCopyButton(block);
 
+for (const button of all(".copy-program")) {
+    button.hidden = false;
+    const label = one("span", button);
+    const original = label.textContent;
+    let timer;
+    button.addEventListener("click", async () => {
+        clearTimeout(timer);
+        const panel = button.closest(".schema-panel");
+        try {
+            await navigator.clipboard.writeText(panel.dataset.program);
+            label.textContent = t("Copied", "コピーしました");
+        } catch {
+            // The guide shows the complete file in source order, ready to select manually.
+            label.textContent = t("Copy in guide", "全文からコピー");
+            one(".full-code", panel).focus();
+        }
+        timer = setTimeout(() => { label.textContent = original; }, 2000);
+    });
+}
+
 document.addEventListener("click", async event => {
     const button = event.target.closest(".copy");
     if (!button) return;
