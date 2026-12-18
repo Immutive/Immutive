@@ -81,6 +81,8 @@ For selections built with `GetSelection`, `Select` validates the path and select
 
 ## Read the results
 
+In the [field selection example](#choose-fields-from-the-schema-tree), `selected` includes the shipping fee for the order and two fields on line 7, its unit price and subtotal. `after` is the revised order. Its unit price for line 7 is 50.
+
 Use `Read` for one order and `Compare` for two. Both provide access to values through the same type of tree.
 
 ```csharp
@@ -164,6 +166,8 @@ An existing node returns `true` even if its value is null. A position outside th
 If a getter throws, accessing that field again on the same result reproduces the failure. After correcting the input, start a new evaluation.
 
 ## Process changes in a single pass
+
+Use the [selected fields and two snapshots](#choose-fields-from-the-schema-tree) from the order example. The unit price and shipping change, while the subtotal stays at 100. The visitor receives two changes.
 
 If you only need to know whether anything changed, `comparison.HasChanges` stops at the first change. To count many changes, handle them as they arrive.
 

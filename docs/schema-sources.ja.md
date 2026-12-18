@@ -64,7 +64,7 @@ static void Report(StructureSchema<App> schema, App before, App after)
 
 ## 必要なときだけ比較範囲を絞る
 
-`dotnet run -- code --web` で `web` のポートだけを比較できます。`attributes` と `reflection` にも `--web` を付けられます。実行例では `Report` の直前に次の処理を入れています。
+[実行例を展開したフォルダー](#手元の型に合う方法を選ぶ)で `dotnet run -- code --web` を実行すると、`web` のポートだけを比較できます。`attributes` と `reflection` にも `--web` を付けられます。実行例では `Report` の直前に次の処理を入れています。
 
 ```csharp
 if (args.Contains("--web"))

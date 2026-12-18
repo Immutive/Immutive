@@ -117,7 +117,7 @@ Match corresponding elements first, then compare values at matching positions. A
 
 The [price recovery example](price-recovery.md) uses `StructureReportValue<T>` for one scalar. An ordinary value, a placeholder, an unavailable value and an error reported by the input are distinct values. Each has `StructureValueStatus.Present` if the field was reached. A getter exception propagates as an exception. See [comparing and displaying states](../tests/StructuralView.MetadataAcceptance/Program.cs) and [detecting price recovery](../tests/TypedPricing/PriceRecovery.cs).
 
-A [custom state type](type-rules.md#preserve-a-custom-price-state-through-comparison-and-display) retains its original type when read. `WithVariant` declares the underlying type and how to extract an ordinary value. Specify comparison and formatting rules separately when you need to override them.
+A [custom state type](type-rules.md#preserve-a-custom-state-type-through-comparison-and-display) retains its original type when read. `WithVariant` declares the underlying type and how to extract an ordinary value. Specify comparison and formatting rules separately when you need to override them.
 
 ## Evaluation and reuse
 

@@ -75,9 +75,11 @@ Follow the shipping and line branches from `tree.Root`. The values in `tree.Valu
 
 ### Compare two snapshots
 
-`comparison.Changes` contains two changes, the price and shipping fee. Use `comparison.Before` and `comparison.After` for the values on either side. For two trees already read with the same schema, call its `CompareTrees` method. [Find a price that fell below a filter threshold](selection.md)
+`comparison.Changes` contains two changes, the price and shipping fee. Use `comparison.Before` and `comparison.After` for the values on either side. For two trees already read with the same schema, call its `CompareTrees` method. [Find a price that fell below a filter threshold](selection.md#compare-with-a-previous-read)
 
 ## Display one comparison in two languages
+
+[Compare the selected fields](#choose-the-fields-to-compare) once to get `comparison`. The unit price and shipping fee changed. The Japanese Markdown and English HTML show those same two changes. The [complete program](../examples/OrderReview/Program.cs) includes the input and formatting code.
 
 ```csharp
 var ja = CultureInfo.GetCultureInfo("ja-JP");
@@ -131,7 +133,7 @@ Browse [all guides](README.md), including [dictionaries and sets](keys.md), [typ
 
 ## Versions and compatibility
 
-Public APIs and behavior may change during v0. Pin your version and review the [upgrade notes](compatibility.md). Confirm that keys and matching policies still mean the same thing before restoring a saved selection. Recreate `ByKey` and `All` selections saved in format 1. [Restoration rules](keys.md)
+Public APIs and behavior may change during v0. Pin your version and review the [upgrade notes](compatibility.md). Confirm that keys and matching policies still mean the same thing before restoring a saved selection. Recreate `ByKey` and `All` selections saved in format 1. [Restoration rules](keys.md#restore-a-saved-selection)
 
 If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) and its [original installation guide in Japanese](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md).
 

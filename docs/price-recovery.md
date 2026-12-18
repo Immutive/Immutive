@@ -48,6 +48,6 @@ In the regular quote view, one rule compares both purchase and sale prices to tw
 | Both purchase and sale prices go from 100.001 to 100.002 | No changes | Only the purchase price changes |
 | Purchase price goes from the number 100.001 to the text `"100.00"` | State change | State change, with `100.00` on both sides |
 
-To keep the supplier's own type in the values you read, see the [`WithVariant` example](type-rules.md#preserve-a-custom-price-state-through-comparison-and-display).
+To keep the supplier's own type in the values you read, see the [`WithVariant` example](type-rules.md#preserve-a-custom-state-type-through-comparison-and-display).
 
 The app defines price conversion and rounding. Its comparison rule IDs are `cent/v1` for amounts rounded to cents and `exact/v1` for exact comparison.

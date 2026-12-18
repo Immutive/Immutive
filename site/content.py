@@ -29,6 +29,11 @@ def pair_sections(english, japanese):
         page["html"] = re.sub(r'<h[2-6] id="([^"]+)"', alternate, page["html"])
         if ids:
             raise ValueError(f"Missing translated headings in {page['title']}: {sorted(ids)}")
+        # Markdown wraps standalone legacy anchors in paragraphs. Give them the heading's target too.
+        # 旧 ID のリンクは段落に入ることがある。直後の見出しと同じ対訳先を付ける。
+        page["html"] = re.sub(
+            r'(<a id="[^"]+")(?=></a>(?:</p>)?\s*<h[2-6] id="[^"]+" data-alternate="([^"]+)")',
+            r'\1 data-alternate="\2"', page["html"])
 
 
 def _url(root, source, routes, revision, href):

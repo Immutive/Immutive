@@ -144,7 +144,7 @@ Change “Port” to “Port number” in `Labels.resx` and run the app again. T
 
 ## Optional · Narrow the report with generated fields
 
-To focus on one node, replace the line that starts with `var diff =` with this block. Your editor can complete the generated fields, and the compiler checks the key type and member names. The current report now omits `db`. The two changes stay the same.
+To focus on one node in [Program.cs](#declare-the-model-and-compare-two-snapshots), replace the line that starts with `var diff =` with this block. Your editor can complete the generated fields, and the compiler checks the key type and member names. The current report now omits `db`. The two changes stay the same.
 
 ```csharp
 var fields = App.StructureFields;

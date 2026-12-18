@@ -78,6 +78,8 @@ foreach (var item in screen.Changes)
 
 ### 左右で順序や階層を変える
 
+[注文を日本語で表示する例](overview.ja.md#同じ変更を日本語と英語で表示する)の比較結果 `comparison` と表示設定 `japanese` を使います。両方の表示設定を同じ `japanese` から作ります。
+
 たとえば変更後の送料だけを一段上に出す場合は、変更前と変更後の順に二つのスタイルを渡します。表示名、言語、書式、非表示の項目を左右それぞれで決められます。差分に絞るかどうかは比較全体で決まるため、`DifferencesOnly` は両側で揃えます。
 
 ```csharp
@@ -163,6 +165,8 @@ var byLine = japanese with { Layout = new StructureLayout.Grouped(StructureTable
 片側だけを隠し、対応する値が元のツリーに残っているときは、画面に出ていない側を「未投影」と表示します。両側とも同じ経路を非表示にすると、その明細で空いた欄は「非表示」になります。元から明細がない場合は「欠損」です。null の表示は値の書式と状態の注記を含みます。
 
 ## 項目の表示を調整する
+
+[日英の帳票の例](overview.ja.md#同じ変更を日本語と英語で表示する)では、比較結果 `comparison` に日本語の表示設定 `japanese` を適用します。一つの表で配送グループの表示順を指定しても、ほかの帳票では元の設定を使えます。
 
 ```csharp
 var byShipping = japanese.WithMember<Order>(nameof(Order.Shipping), new() { Order = 1 });

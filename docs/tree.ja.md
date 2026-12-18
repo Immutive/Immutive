@@ -115,7 +115,7 @@ dotnet run -c Release --project examples/OrderTree -f net10.0
 
 ## 一つの要素を起点に値を探す
 
-上で取得した `tree` から明細 7 を探します。明細を開いた後は、その明細からの相対位置で項目を指定できます。
+[項目を選ぶ例](#型とメンバー名で選ぶ)では、変更後のツリー `comparison.After` を `tree` に代入しています。キーで明細 7 を探し、その明細からの相対位置で単価 50 円を読み取ります。
 
 ```csharp
 var linePath = StructurePath.Root.AppendMember(nameof(Order.Lines)).AppendKey(7);

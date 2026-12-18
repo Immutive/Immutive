@@ -80,6 +80,8 @@ foreach (var item in screen.Changes)
 
 ### Change the order or hierarchy on one side
 
+Use the [comparison and Japanese style](overview.md#display-one-comparison-in-two-languages) from the order example. `comparison` contains the two snapshots, and `japanese` sets the starting appearance for both sides.
+
 To move only the revised shipping fee up one level, pass the original style first and the revised style second. Each side can have its own labels, language, formats and hidden items. Both styles must agree on `DifferencesOnly` because the comparison uses a single setting for that filter.
 
 ```csharp
@@ -165,6 +167,8 @@ In the [amount and note example](../tests/RenderContracts/TableContent.cs), one 
 The Japanese output uses `未投影` (Not projected) for a cell whose source value exists but is visible only on the other side. Hiding the same path on both sides produces `非表示` (Hidden) for both cells. A line absent from the input produces `欠損` (Missing). The null cell includes both the formatted value and a status note. `空文字列` marks an empty string.
 
 ## Adjust a field's appearance
+
+The [bilingual report](overview.md#display-one-comparison-in-two-languages) renders `comparison` with the `japanese` style. Set the display order of the shipping group for one table. Other reports can keep using the original style.
 
 ```csharp
 var byShipping = japanese.WithMember<Order>(nameof(Order.Shipping), new() { Order = 1 });

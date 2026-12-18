@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import unittest
+from urllib.parse import unquote, urljoin, urlsplit
 
 from content import pair_sections, render, sources
 from layout import Page
@@ -15,6 +16,30 @@ SAMPLE = re.compile(
     r"注文|明細|見積|送料|単価|小計|商品|税額|税込|配送|在庫|部品|仕入先|数量|金額|価格|割引額"
     r"|\b(?:shipping|subtotals?|prices?|pricing|product|inventory|estimate|delivery|supplier|"
     r"an order|the order (?:tree|type|line)|order (?:lines?|tutorial|schema)|orders|line \d+)\b", re.I)
+
+
+def guide_links(articles, path):
+    """Compare tasks, not link wording or the order of links within a section."""
+    links, translations = set(), set()
+    parts = re.split(r'<h[2-6] id="[^"]+"', articles[path]["html"])
+    for index, section in enumerate(parts):
+        for href in re.findall(r'<a href="([^"]+)"', section):
+            url = urlsplit(urljoin("/" + path, href))
+            destination = url.path.lstrip("/")
+            if url.netloc or destination not in articles:
+                continue
+            article = articles[destination]
+            headings = [s[0] for s in article["sections"]]
+            slug = unquote(url.fragment)
+            if slug not in headings:
+                aliases = re.findall(r'<a id="([^"]+)"[^>]*></a>(?:</p>)?\s*<h[2-6] id="([^"]+)"', article["html"])
+                slug = dict(aliases)[slug]
+            targets = links if destination.startswith("ja/") == path.startswith("ja/") else translations
+            targets.add((index, destination.removeprefix("ja/"), headings.index(slug)))
+    # A section may explicitly offer both languages, as in the benchmark instructions.
+    if not translations <= links:
+        raise ValueError(f"{path} only links to a different language: {translations - links}")
+    return links
 
 
 class GuideNavigation(unittest.TestCase):
@@ -34,13 +59,27 @@ class GuideNavigation(unittest.TestCase):
         for wrong in ("## 開始\n" + sample, "## 開始\n## 終了\n" + sample, "### 開始\n" + sample + "## 終了\n"):
             self.assertNotEqual(start, outline(wrong))
         routes = sources(ROOT)
+        articles = {path: render(ROOT, source, routes, "test") for source, path in routes.items()
+                    if path.startswith(("docs/", "ja/docs/"))}
         for route, _, _ in guides(False):
-            en, ja = (render(ROOT, source, routes, "test") for url in (route, "ja/" + route)
-                      for source, path in routes.items() if path == url)
+            en, ja = articles[route], articles["ja/" + route]
             pair_sections(en, ja)
             for article, peer in ((en, ja), (ja, en)):
-                self.assertEqual(re.findall(r'data-alternate="([^"]+)"', article["html"]),
+                self.assertEqual(re.findall(r'<h[2-6] id="[^"]+" data-alternate="([^"]+)"', article["html"]),
                                  [section[0] for section in peer["sections"][1:]])
+                self.assertNotRegex(article["html"], r'<a id="[^"]+"></a>')
+            self.assertSetEqual(guide_links(articles, route), guide_links(articles, "ja/" + route), route)
+
+    def test_valid_page_links_can_lose_the_target_section(self):
+        article = dict(html='<a href="#setup">Setup</a>', sections=[[""], ["setup"]])
+        peer = dict(html='<a href="./">準備</a>', sections=[[""], ["準備"]])
+        pages = {"docs/": article, "ja/docs/": peer}
+        self.assertNotEqual(guide_links(pages, "docs/"), guide_links(pages, "ja/docs/"))
+        peer["html"] = '<a href="#準備">準備</a>'
+        self.assertEqual(guide_links(pages, "docs/"), guide_links(pages, "ja/docs/"))
+        peer["html"] = '<a href="/docs/#setup">準備</a>'
+        with self.assertRaisesRegex(ValueError, "different language"):
+            guide_links(pages, "ja/docs/")
 
     def test_known_regressions_and_nearby_technical_terms(self):
         for title in ("注文の演習", "送料を比較から外すか、表示だけで隠すか",

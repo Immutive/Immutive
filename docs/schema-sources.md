@@ -64,7 +64,7 @@ static void Report(StructureSchema<App> schema, App before, App after)
 
 ## Optionally narrow the comparison
 
-Run `dotnet run -- code --web` to compare just the port on `web`. The `attributes` and `reflection` options also accept `--web`. The example uses this code just before calling `Report`.
+In the [sample project](#choose-an-approach-for-your-model), run `dotnet run -- code --web` to compare just the port on `web`. The `attributes` and `reflection` options also accept `--web`. The example uses this code just before calling `Report`.
 
 ```csharp
 if (args.Contains("--web"))

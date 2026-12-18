@@ -119,7 +119,7 @@ public sealed record AssemblyPlan(Part Component);
 
 実際の入力は[全体が非循環であること](design.ja.md#入力の不変性)が前提です。枝が祖先のオブジェクトに戻ると、その枝を評価した時点で `InvalidOperationException` が発生します。選択で通らない枝の循環を検出するために `Read` は使えません。別々の枝から同じ末端の部品を参照することはできます。
 
-[生成器の診断と対処方法](../src/StructuralView.Generator/README.ja.md) · [v0.2.0 からの移行](compatibility.ja.md)
+[生成器の診断と対処方法](../src/StructuralView.Generator/README.ja.md) · [v0.2.0 からの移行](compatibility.ja.md#v020-から更新する)
 
 ## 検証する
 

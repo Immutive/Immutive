@@ -75,9 +75,11 @@ var comparison = selected.Compare(before, after);
 
 ### 変更前後の値を比べる
 
-`comparison.Changes` は単価と送料の変更 2 件を返します。左右の値には `comparison.Before` と `comparison.After` を使います。読み取り済みのツリー同士は、同じスキーマの `CompareTrees` に渡せます。[条件から外れた単価も調べる例](selection.ja.md#先に読んだ注文と比較する)
+`comparison.Changes` は単価と送料の変更 2 件を返します。左右の値には `comparison.Before` と `comparison.After` を使います。読み取り済みのツリー同士は、同じスキーマの `CompareTrees` に渡せます。[条件から外れた単価も調べる例](selection.ja.md#先に読み取った結果と比較する)
 
 ## 同じ変更を日本語と英語で表示する
+
+[選んだ項目を一度比較](#比較する項目を決める)して得た `comparison` を使います。単価と送料の変更を、日本語の Markdown と英語の HTML で表示します。入力の準備から出力までを[実行例の全文](../examples/OrderReview/Program.cs)で確認できます。
 
 ```csharp
 var ja = CultureInfo.GetCultureInfo("ja-JP");

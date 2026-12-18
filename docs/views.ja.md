@@ -84,6 +84,8 @@ var comparison = schema.Compare(before, after);
 
 ### 生成と Reflection で同じ追加処理を使う
 
+[実行例](../examples/ViewComposition/Program.cs)では、[注文](../tests/OrderExample/Order.cs)の明細に税額を追加します。どちらの方式でも `WithTax` にスキーマ、明細の一覧、単価の項目を渡します。定義の作り方だけを変える場合は、[同じ帳票を 3 方式で作る例](schema-sources.ja.md)で試せます。
+
 ```csharp
 var generated = Order.StructureSchema;
 var items = Order.StructureFields.Lines;
@@ -118,7 +120,7 @@ static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRe
 
 ### 計算項目を除いた定義を作る
 
-同じ注文を見積書にも使います。見積書では、明細に小計を載せず、単価の 10% を 1 個あたりの税額とします。上の例で定義した `items` は `Order.StructureFields.Lines` です。
+同じ注文を見積書にも使います。見積書では、明細に小計を載せず、単価の 10% を 1 個あたりの税額とします。[実行例](../examples/ViewComposition/Program.cs)の `items` は `Order.StructureFields.Lines`、`before` と `after` は変更前と変更後の注文です。
 
 ```csharp
 var quote = Order.StructureSchema.Transform(items, line => line
@@ -150,6 +152,8 @@ var difference = revised.Changes.Single();
 - `Without` と `Transform` は、独立した追加 ID を渡す `Extend` や `MapSource` より先に使います。例のように追加 ID を渡さない `Extend` なら、追加後も変換できます。再帰する Reflection 定義の変換や、自己参照の枝自体の置き換えには対応していません。
 
 ### 属性が一つもないモデルを使う
+
+[実行例](../examples/ViewComposition/Program.cs)では、変更前の `plainBefore` に明細 7、8 の順で値が入り、変更後の `plainAfter` では明細 8 が先頭に移ります。明細 7 を ID で追うと、単価が 100 円から 50 円に下がったと分かります。
 
 ```csharp
 sealed record PlainOrder(IReadOnlyList<PlainLine> Lines);
@@ -198,6 +202,8 @@ static StructureSchema<PlainOrder> SelectById(StructureSchema<PlainLine> item)
 `SaveSelection` は選んだ項目と、その項目へたどる途中の各一覧の照合方法を保存します。明細の選択を復元するときは、`RestoreSelection` が現在の定義と照合します。定義全体の違いは `ExportStructure` の結果を比較して確認できます。どちらもアプリが指定した `policyId` を使います。[未指定の場合や古い設定の扱い](keys.ja.md#保存した選択を復元する)も確認してください。
 
 ### 表示名と書式も実行時に決める
+
+[実行例](../examples/ViewComposition/Program.cs)の `plainComparison` は、[属性のないモデル](#属性が一つもないモデルを使う)で 2 つの注文を比較した結果です。変更後の単価は日英ともに `50.00` と表示し、項目名を「単価」と「Unit price」に切り替えます。
 
 ```csharp
 var price = new StructureItemStyle

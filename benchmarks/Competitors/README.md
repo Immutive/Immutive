@@ -12,7 +12,7 @@ To notify a customer about an order update, you may only need to know whether an
 - After substantial changes to key matching, lazy evaluation, change enumeration or computed fields, measure a representative commit after integration. Use the same benchmark code and environment to compare versions.
 - When a product version, .NET version, input or validation rule changes, review the meaning of the results and any exclusions. Reuse an existing report for the same commit and conditions.
 
-Run the [dedicated workflow](../../.github/workflows/competitors.yml) manually. Pull requests, pushes, schedules and releases do not start it automatically. Standard CI still runs [performance regression checks](../README.md) and [paired measurements against the published package](../../docs/assurance.md). Ratios against third-party libraries have no bearing on whether a release passes.
+Run the [dedicated workflow](../../.github/workflows/competitors.yml) manually. Pull requests, pushes, schedules and releases do not start it automatically. Standard CI still runs [performance regression checks](../README.md) and [paired measurements against the published package](../../docs/assurance.md#measure-old-and-new-packages-with-identical-inputs). Ratios against third-party libraries have no bearing on whether a release passes.
 
 ## Run and record the benchmarks
 

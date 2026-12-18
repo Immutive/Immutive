@@ -84,6 +84,8 @@ The [example](../examples/ViewComposition/Program.cs) calculates tax as 10% of t
 
 ### Share the same extension between source generation and reflection
 
+The [complete program](../examples/ViewComposition/Program.cs) adds tax to the lines of an [order](../tests/OrderExample/Order.cs). Both versions pass the schema, the collection and the price field to `WithTax`. To try changing only how you build a schema, [use the same report with three definitions](schema-sources.md).
+
 ```csharp
 var generated = Order.StructureSchema;
 var items = Order.StructureFields.Lines;
@@ -118,7 +120,7 @@ static StructureSchema<Order> WithTax(StructureSchema<Order> source, StructureRe
 
 ### Define a schema without a calculated field
 
-For a quote, use the same order, omit the line subtotal and calculate tax per unit as 10% of the unit price. Here `items` is `Order.StructureFields.Lines` from the preceding example.
+For a quote, use the same order, omit the line subtotal and calculate tax per unit as 10% of the unit price. In the [complete program](../examples/ViewComposition/Program.cs), `items` is `Order.StructureFields.Lines` and `before` and `after` are the original and revised orders.
 
 ```csharp
 var quote = Order.StructureSchema.Transform(items, line => line
@@ -150,6 +152,8 @@ For example, when the [same product type occurs in a list and a dictionary](../t
 - Apply `Without` and `Transform` before calling `Extend` with a separate extension ID or using `MapSource`. An `Extend` call without an ID, as above, still allows subsequent transforms. The library does not support transforming a recursive definition built by reflection or replacing the self-referencing branch itself.
 
 ### Use a model without attributes
+
+In the [complete program](../examples/ViewComposition/Program.cs), `plainBefore` has lines 7 and 8, in that order. In `plainAfter`, line 8 comes first. Track line 7 by ID to see its price change from 100 to 50.
 
 ```csharp
 sealed record PlainOrder(IReadOnlyList<PlainLine> Lines);
@@ -198,6 +202,8 @@ A parent built with `Define` includes the fields you register. If you also need 
 `SaveSelection` records the selected fields and how each list on the way to those fields matches its elements. `RestoreSelection` checks the saved selection against the current definition. To review changes to the whole definition, compare the results of `ExportStructure`. Both mechanisms use the application's `policyId`. See [restoring older settings and handling an omitted ID](keys.md#restore-a-saved-selection).
 
 ### Choose labels and formatting at runtime
+
+The [program](../examples/ViewComposition/Program.cs) compares two [orders without attributes](#use-a-model-without-attributes) and stores the result in `plainComparison`. Keep the formatted price at `50.00` in both languages. Only the field label changes between `Unit price` and `単価`.
 
 ```csharp
 var price = new StructureItemStyle

@@ -114,9 +114,7 @@ if (language && one("article [data-alternate]")) {
         let id;
         try { id = decodeURIComponent(location.hash.slice(1)); }
         catch { id = ""; }
-        let section = document.getElementById(id);
-        if (section?.matches("article a[id]:not([href])")) section = section.nextElementSibling;
-        language.hash = section?.dataset.alternate ?? "";
+        language.hash = document.getElementById(id)?.dataset.alternate ?? "";
     };
     window.addEventListener("hashchange", translateSection);
     translateSection();

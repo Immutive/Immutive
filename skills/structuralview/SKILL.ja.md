@@ -91,4 +91,4 @@ Lines / 7 / UnitPrice  100 → 50  Modified
 
 `SaveSelection()` が返す文字列をそのまま保管し、次回は実行可能な定義に `RestoreSelection(saved)` を呼ぶ。ID だけを独自にシリアライズすると、項目の配置や照合規則が欠ける。変更がないときでも、取得した値は `comparison.After.Values` から読める。
 
-[移行の実行例](../../docs/package-usage.ja.md#保存した選択から同じ明細を開く)で定義の比較と選択の復元を分ける。形式 1 の `ByKey` や `All` は照合規則を確認してから選び直す。[復元条件](../../docs/upgrade-0.2.ja.md)と[変更時の確認項目](../../docs/restart.ja.md)を参照する。
+[移行の実行例](../../docs/package-usage.ja.md#再起動後に選択を復元する)で定義の比較と選択の復元を分ける。形式 1 の `ByKey` や `All` は照合規則を確認してから選び直す。[復元条件](../../docs/upgrade-0.2.ja.md)と[変更時の確認項目](../../docs/restart.ja.md)を参照する。

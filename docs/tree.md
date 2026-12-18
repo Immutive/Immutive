@@ -115,7 +115,7 @@ dotnet run -c Release --project examples/OrderTree -f net10.0
 
 ## Find a value starting at one element
 
-Look up line 7 in `tree`. Once you have the line, address its fields with relative paths.
+The [selection example](#select-by-type-and-member-name) assigns the revised snapshot, `comparison.After`, to `tree`. Look up line 7 by key and read the unit price of 50 relative to that node.
 
 ```csharp
 var linePath = StructurePath.Root.AppendMember(nameof(Order.Lines)).AppendKey(7);
