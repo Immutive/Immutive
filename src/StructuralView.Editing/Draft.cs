@@ -1,5 +1,7 @@
 namespace Immutive.StructuralView.Editing;
 
+internal sealed class StaleEditException(string message) : InvalidOperationException(message);
+
 internal interface ISequence
 {
     ISequence Copy();
@@ -38,7 +40,7 @@ internal sealed class Draft(DefinitionContext context, Action notify)
 
     internal void Check(bool write = false)
     {
-        if (Expired) throw new InvalidOperationException("The edit belongs to a previous snapshot.");
+        if (Expired) throw new StaleEditException("The edit belongs to a previous snapshot.");
         if (write && Saving) throw new InvalidOperationException("Saving is in progress.");
     }
 
@@ -52,6 +54,9 @@ internal sealed class Draft(DefinitionContext context, Action notify)
 internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = null, int index = 0, Action? check = null)
 {
     internal Draft Draft => draft;
+    // Member slots and session row IDs identify a target independently of its display position.
+    internal string Address(int slot) => parent is null ? slot.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        : parent.Address(index) + "/" + slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
     internal Cursor Member(int slot, string id, bool repeated = false)
     {
         DefinitionPath child = new([.. path.Steps, id]);
