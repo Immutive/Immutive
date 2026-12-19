@@ -1,9 +1,10 @@
-"""Build a model and a separate app from the two local packages, without repository project references."""
+"""Build a model and a separate app from the local packages, without repository project references."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
 import shutil
 import subprocess
+import sys
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -15,7 +16,7 @@ def verify():
         root = Path(tmp)
         feed = root / "feed"
         feed.mkdir()
-        for name in ("StructuralView", "StructuralView.Editing"):
+        for name in ("StructuralView", "StructuralView.Editing", "StructuralView.Blazor"):
             subprocess.run(["dotnet", "pack", ROOT / "src" / name, "-c", "Release", "-o", feed,
                             "-m:1"], cwd=ROOT, check=True)
         package, = feed.glob("Immutive.StructuralView.Editing.*.nupkg")
@@ -48,6 +49,30 @@ def verify():
         subprocess.run(["dotnet", "build", "Consumer", "--no-restore", "-c", "Release", "-m:1"],
                        cwd=root, env=env, check=True)
         subprocess.run(["dotnet", "Consumer/bin/Release/net10.0/Consumer.dll"], cwd=root, env=env, check=True)
+
+        # Razor client consumes the packed library. Keep all Immutive packages on the local feed.
+        ui = root / "Ui"
+        ui.mkdir()
+        shutil.copy(ROOT / "eng/EditingRender.cs", ui / "Program.cs")
+        shutil.copy(ROOT / "site/Playground/GeneratedEditorDemo.razor", ui)
+        (ui / "Ui.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk.Razor">
+<PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable>
+<ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+<PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /><ProjectReference Include="../Domain/Domain.csproj" />
+<PackageReference Include="Immutive.StructuralView.Blazor" Version="[{version}]" />
+</ItemGroup></Project>""", encoding="utf-8")
+        config = root / "NuGet.Config"
+        config.write_text("""<configuration>
+<packageSources><clear/><add key="local" value="feed"/><add key="public" value="https://api.nuget.org/v3/index.json"/></packageSources>
+<packageSourceMapping>
+  <packageSource key="local"><package pattern="Immutive.*"/></packageSource>
+  <packageSource key="public"><package pattern="Microsoft.*"/><package pattern="System.*"/></packageSource>
+</packageSourceMapping></configuration>""", encoding="utf-8")
+        subprocess.run(["dotnet", "restore", "Ui", "--configfile", config], cwd=root, env=env, check=True)
+        subprocess.run(["dotnet", "build", "Ui", "--no-restore", "-c", "Release", "-m:1"],
+                       cwd=root, env=env, check=True)
+        subprocess.run(["dotnet", "Ui/bin/Release/net10.0/Ui.dll", *sys.argv[1:]], cwd=root, env=env, check=True)
 
 
 if __name__ == "__main__":

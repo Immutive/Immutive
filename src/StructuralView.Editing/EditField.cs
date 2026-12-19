@@ -16,6 +16,7 @@ public sealed class EditField<T>
         comparer = cursor.Comparer<T>(id);
     }
 
+    public string Id => cursor.Describe(index, id)?.Id ?? throw new InvalidOperationException("Excluded field.");
     public T OriginalValue { get; }
     public T Value => cursor.Find()?.Values is { } map && map.TryGetValue(index, out var value)
         ? (T)value! : OriginalValue;
@@ -27,6 +28,12 @@ public sealed class EditField<T>
     public EditCell Bind(Func<EditAccess> access, Func<T, string> format,
         Func<string, (bool Success, T Value)>? parse = null) =>
         EditCell.Bind(cursor.Draft, this, access, format, parse);
+
+    public EditProblem Problem(string message, bool warning = false)
+    {
+        _ = cursor.Find(); // Reject stale row and generation before attaching a diagnostic.
+        return new(Address, message, warning);
+    }
 
     public void Set(T value)
     {
