@@ -50,6 +50,7 @@ def verify():
             shutil.copy(ROOT / file, directory)
             if project == "Domain":
                 shutil.copy(ROOT / "examples/EditingDomain/ProductEditor.cs", directory)
+                shutil.copy(ROOT / "examples/EditingDomain/CatalogEditor.cs", directory)
             else:
                 shutil.copy(ROOT / "tests/EditingContracts/DeclaredValidation.cs", directory)
             output = "Library" if project == "Domain" else "Exe"

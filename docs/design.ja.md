@@ -393,3 +393,9 @@ var layout = new EditorLayout<Deliveries> { RowViews = [view], PageSize = 50 };
 Rows は呼び出した時点の全ページの対象と順序を固定します。同順位では保存順を保ち、同じグループ名の行は最初に出現したグループの順にまとめます。項目は下書きに接続され、変換できない入力では直前の有効値を集計します。別画面はセッションの Changed で Rows を再取得し、終了時に購読を解除します。削除・保存後は以前の項目への書き込みを拒否します。
 
 フィルタは表示条件です。アクセス制御は別に設定し、アプリ側の条件・見出し・集計には表示を許可した値だけを使います。Blazor の変更確認には抽出対象外に移った変更も残ります。対象外の変更に移動すると絞り込みを一時的に解除し、保存順で表示します。表の範囲操作は表示中のページの行を対象にします。[Windows の例](../examples/DesktopPlayground/Program.cs)では CreateView に抽出条件を渡し、別の表に保存順を表示します。外部の条件を変更した場合はセッションの Refresh で再評価します。
+
+## 画面外の行を編集する
+
+[商品表](../site/Playground/VirtualCatalog.razor)は Blazor の Virtualize で表示範囲の入力欄だけを作ります。コードを改名しても選択とフォーカスは不変の ID で追跡します。削除後の再追加には別の ID を割り当てます。エラーへの移動と選択範囲のコピーでは画面外も含めます。固定高 48 px の行を使う例です。
+
+[アプリの索引](../examples/EditingDomain/CatalogEditor.cs)は、商品コードの変更時に新旧の重複集合だけを、数量変更時に合計だけを更新します。行の入れ替え、全取消、保存後には索引を作り直します。全行の項目を保持するため初期コストは行数に比例します。[契約検査](../tests/EditingContracts/Program.cs)は全件再計算と照合します。測定は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-catalog` で実行します。

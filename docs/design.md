@@ -391,3 +391,9 @@ var layout = new EditorLayout<Deliveries> { RowViews = [view], PageSize = 50 };
 Rows captures membership and order across all pages at call time. Ties preserve storage order. Groups appear in order of first occurrence. Fields stay connected to the draft and totals use the last valid value during incomplete input. Read Rows again on the session's Changed event and unsubscribe when the view closes. Removed or superseded fields reject writes after deletion or save.
 
 Filters control presentation. Set access rules separately and only use permitted data for application predicates, headings and totals. Blazor review retains edits outside the filter. Navigating to one temporarily shows all authorized rows in storage order. Range operations target the current page. The [Windows example](../examples/DesktopPlayground/Program.cs) passes the query to CreateView and shows storage order in another grid. Call Refresh on the session after changing external conditions.
+
+## Edit off-screen rows
+
+The [catalog](../site/Playground/VirtualCatalog.razor) uses Blazor Virtualize to create inputs for the viewport. Immutable IDs preserve selection and focus across SKU renames. Replacing a deleted article assigns a new ID. Error navigation and copying include off-screen rows. The sample uses fixed 48 px rows.
+
+The [application index](../examples/EditingDomain/CatalogEditor.cs) updates only the old and new duplicate sets for a rename and only the total for a quantity edit. Replacement, reset and successful save rebuild the index. Keeping field handles for all rows costs memory proportional to row count. [Contract checks](../tests/EditingContracts/Program.cs) compare with a full scan. Measure with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-catalog`.

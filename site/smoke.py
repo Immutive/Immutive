@@ -1007,6 +1007,50 @@ def check_pages(page):
     at("#auto-large summary").first.click()
 
 
+def check_virtual_catalog(page):
+    at = page.locator
+    at("#virtual-catalog summary").click()
+    at("#vc-load").click()
+    first = at("#vc-units-1")
+    expect(first).to_have_value("1", timeout=30000)
+    assert at("#vc-scroll input").count() < 300
+    expect(at("#vc-sku-1")).to_have_attribute("readonly", "")
+    at("#vc-allow").check()
+    at("#vc-sku-1").fill("p00002")
+    expect(at("#vc-sku-2")).to_have_attribute("aria-invalid", "true")
+    expect(at("#vc-save")).to_be_disabled()
+    at("#vc-sku-1").fill("Box")
+    at("#vc-pick-1").check()
+    first.fill("-")
+    scroll = at("#vc-scroll")
+    scroll.evaluate("e => e.scrollTop = e.scrollHeight")
+    expect(at("#vc-pick-10000")).to_be_visible(timeout=15000)
+    expect(first).to_have_count(0)
+    at("#vc-error").click()
+    expect(first).to_be_focused(timeout=15000)
+    expect(first).to_have_value("-")
+    expect(at("#vc-pick-1")).to_be_checked()
+    first.fill("6")
+    expect(at("#vc-total")).to_have_text("10005")
+    scroll.evaluate("e => e.scrollTop = e.scrollHeight")
+    at("#vc-pick-10000").check()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    at("#vc-copy").click()
+    expect(at("#virtual-catalog [role=status]")).to_have_text("Copied")
+    assert page.evaluate("navigator.clipboard.readText()").replace("\r", "") == "Box\t6\nP10000\t1"
+    at("#vc-pick-10000").uncheck()
+    at("#vc-return").click()
+    expect(first).to_be_focused(timeout=15000)
+    at("#vc-replace").click()
+    at("#vc-return").click()
+    expect(at("#vc-sku-10001")).to_be_focused(timeout=15000)
+    expect(at("#vc-sku-10001")).to_have_value("Box")
+    expect(at("#vc-total")).to_have_text("10000")
+    at("#vc-save").click()
+    expect(at("#virtual-catalog [role=status]")).to_have_text("Saved")
+    at("#virtual-catalog summary").click()
+
+
 def check_comparison_editor(page):
     at = page.locator
     at("#compare-edit summary").click()
@@ -1086,6 +1130,7 @@ def check_app(page, base):
     check_group_column(page)
     check_pages(page)
     check_comparison_editor(page)
+    check_virtual_catalog(page)
     expect(at("#count")).to_have_text("2 changes")
     at("#draft-batch").click()
     expect(at("#draft-total")).to_have_text("12")

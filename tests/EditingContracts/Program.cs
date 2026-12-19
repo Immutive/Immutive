@@ -454,6 +454,73 @@ static async Task CheckLifecycle(Shipment original)
     Console.WriteLine("Editing lifecycle: history, conflict, asynchronous checks");
 }
 await CheckLifecycle(original);
+static async Task CheckCatalog()
+{
+    var catalog = new CatalogEditor(50);
+    catalog.Rename(1, "P00002");
+    Check(catalog.Sku(1) == "P00001", "Renaming is opt-in");
+    catalog.AllowRename = true;
+    catalog.Rename(1, "p00002");
+    catalog.Rename(3, "P00002");
+    Check(catalog.Duplicate(1) && catalog.Duplicate(2) && catalog.Duplicate(3) &&
+        !await catalog.Save() && catalog.Copy([1]) == null, "Duplicate business code");
+    catalog.Rename(1, "Box");
+    catalog.Rename(3, "Bag");
+    Check(!catalog.Invalid && catalog.CanSave, "Repair duplicate set");
+    catalog.SetUnits(1, "9");
+    catalog.SetUnits(1, "-");
+    Check(catalog.Total == 58 && catalog.BadUnits(1) && !await catalog.Save(), "Invalid typed quantity");
+    catalog.SetUnits(1, "8");
+    int next = catalog.Replace(1);
+    catalog.SetUnits(1, "80");
+    Check(next != 1 && catalog.Sku(next) == "Box" && catalog.Total == 50 &&
+        catalog.Copy([1]) == null && catalog.Copy([next, 3]) == "Box\t1\r\nBag\t1", "New ID for reused SKU");
+    Check(await catalog.Save(), "Store replacement");
+    catalog.SetUnits(next, "2");
+    catalog.Reset();
+    Check(catalog.Total == 50 && !catalog.CanSave && catalog.Sku(next) == "Box", "Reset after save");
+
+    var random = new Random(193);
+    for (int i = 0; i < 250; i++)
+    {
+        int id = catalog.Ids[random.Next(catalog.Ids.Count)];
+        if (i % 2 == 0) catalog.Rename(id, $"R{random.Next(100):D3}");
+        else catalog.SetUnits(id, random.Next(500).ToString());
+        var duplicates = catalog.Ids.GroupBy(catalog.Sku, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).SelectMany(g => g).ToHashSet();
+        Check(catalog.Ids.All(k => catalog.Duplicate(k) == duplicates.Contains(k)) &&
+            catalog.Total == catalog.Ids.Sum(k => int.Parse(catalog.Units(k))), "Index versus full scan");
+    }
+}
+await CheckCatalog();
+if (args.Contains("--measure-catalog"))
+{
+    foreach (int size in new[] { 50, 10000 })
+    {
+        long initial = GC.GetAllocatedBytesForCurrentThread();
+        var editor = new CatalogEditor(size) { AllowRename = true };
+        Console.WriteLine($"catalog rows={size} setup={GC.GetAllocatedBytesForCurrentThread() - initial} B");
+        foreach (var full in new[] { false, true })
+        {
+            var durations = new long[31];
+            var bytes = new long[31];
+            for (int i = -10; i < 31; i++)
+            {
+                string text = (i & 1) == 0 ? "6" : "7";
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                editor.SetUnits(7, text);
+                long total = full ? editor.Ids.Sum(k => (long)editor.ValidUnits(k)) : editor.Total;
+                bool invalid = full ? editor.Ids.Select(editor.Sku).Distinct(StringComparer.OrdinalIgnoreCase).Count() != size : editor.Invalid;
+                long elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Check(total == size - 1 + int.Parse(text) && !invalid, "Measured result");
+                if (i >= 0) { durations[i] = elapsed; bytes[i] = allocated; }
+            }
+            Console.WriteLine($"rows={size} scan={full} {durations.Order().ElementAt(15)*1000.0/System.Diagnostics.Stopwatch.Frequency:F5} ms {bytes.Order().ElementAt(15)} B");
+        }
+    }
+}
 Console.WriteLine("Editing contracts passed");
 
 sealed class InspectEditor : IEditVisitor
