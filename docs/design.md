@@ -281,6 +281,8 @@ One writer serializes changes. Batch is synchronous and rolls back on exceptions
 
 Schema equality removes equivalent edits. SetInput retains invalid text separately from the last typed value. TryBuild reconstructs changed branches and accepts a predicate for expected domain exceptions. CommitAsync blocks writes while saving. Return the accepted model to advance the baseline and reacquire field handles. Returning null on conflict, cancellation by exception and failed saves preserve the draft.
 
+[Edit and compare side by side](../site/Playground/ComparisonDemo.razor.cs) keeps the session on the full schema. ByKey(7) identifies the parcel. Check selections saved and restored with SaveSelection and RestoreSelection against the current schema, supported views and permissions. Hidden edits block saving. Invalid input suspends comparison. The reference snapshot is independent of the session baseline. The local file is one line such as 7,12,2,1 for ID, price, quantity and fee, read within the browser. The export names the reference and selected fields.
+
 ## Editing a filtered table
 
 [ProductEditor](../examples/EditingDomain/ProductEditor.cs) binds typed fields to cells. A table and a detail view share the draft, including malformed input. Capture both the depot and product keys. Filter and sort those rows with LINQ, compute totals before paging and construct an EditRange from the desired rows and columns. Changing view order leaves the saved order intact. See the [Blazor example](../site/Playground/ProductGrid.razor) and [contract tests](../tests/EditingContracts/Program.cs).

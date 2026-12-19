@@ -283,6 +283,8 @@ edit.Batch(fields =>
 
 Schema で同値と判定した変更は残りません。SetInput は変換できない文字列と直前の型付きの値を別々に保持します。TryBuild は変更された枝を再構築します。想定するドメイン例外は述語で指定できます。CommitAsync は保存中の変更を拒否します。保存先が返した承認済みモデルに基準が移ったら、項目を再取得してください。競合で null が返った場合や、キャンセル・失敗で例外が発生した場合は Draft が残ります。
 
+[編集と比較を並べる例](../site/Playground/ComparisonDemo.razor.cs)では、編集セッションを完全な Schema に結び付け、ByKey(7) で指定した行の項目を選びます。SaveSelection と RestoreSelection で復元した内容を、現在の定義、画面の許可リスト、権限と照合します。表示対象から外れた下書きの保存を禁止し、不正入力中は比較を保留します。比較用のスナップショットは入力と独立して切り替えます。ローカルファイルは番号、単価、数量、送料の順で 7,12,2,1 のような 1 行に限定し、ブラウザー内で読みます。出力には比較基準と対象項目を明記します。
+
 ## 抽出した表を編集する
 
 [ProductEditor](../examples/EditingDomain/ProductEditor.cs) は型付きの項目をセルに関連付けます。表と詳細画面で変換前の不正入力も共有します。倉庫と商品の両方のキーを保持し、LINQ で行を抽出・ソートします。ページ分割の前に合計を計算し、対象の行と列から EditRange を作ります。表示順を変えても保存順は変わりません。[Blazor の利用例](../site/Playground/ProductGrid.razor)と[回帰検査](../tests/EditingContracts/Program.cs)を参照してください。
