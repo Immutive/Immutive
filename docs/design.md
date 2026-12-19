@@ -397,3 +397,19 @@ Filters control presentation. Set access rules separately and only use permitted
 The [catalog](../site/Playground/VirtualCatalog.razor) uses Blazor Virtualize to create inputs for the viewport. Immutable IDs preserve selection and focus across SKU renames. Replacing a deleted article assigns a new ID. Error navigation and copying include off-screen rows. The sample uses fixed 48 px rows.
 
 The [application index](../examples/EditingDomain/CatalogEditor.cs) updates only the old and new duplicate sets for a rename and only the total for a quantity edit. Replacement, reset and successful save rebuild the index. Keeping field handles for all rows costs memory proportional to row count. [Contract checks](../tests/EditingContracts/Program.cs) compare with a full scan. Measure with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-catalog`.
+
+### Edit an existing DLL without modifying the model
+
+The [order adapter](../examples/ReflectionEditing/OrderEditor.cs) calls `StructureSchema.From<Order>("shipment")` once for an [unannotated DLL](../examples/LegacyOrders/Order.cs). It keys lines by Id and keeps each sparse draft in a separate session.
+
+```csharp
+var adapter = new OrderEditor((original, lines) => original.Replace(lines));
+var edit = adapter.Begin(order);
+var row = edit.Fields.ByKey(7);
+row.Price.Set(9m);
+row.Get<int>("Quantity").Set(3);
+```
+
+Runtime selection checks the declared type and excludes keys and calculated values. The adapter checks the line's single public constructor and readonly auto-property backing fields before editing. Review the mapping if a constructor or hidden state is added. An explicit factory receives the original order to preserve the private depot. Metadata alone cannot establish business semantics or verify arbitrary factories.
+
+This application example relies on private field metadata and runtime type resolution. Prefer generated bindings for trimming and Native AOT. Run `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-reflection` to measure initial resolution and repeated updates of bound fields separately.

@@ -40,10 +40,11 @@ def verify():
         if (ROOT / "global.json").exists():
             shutil.copy(ROOT / "global.json", root)
         for project, file, references in (
+            ("Legacy", "examples/LegacyOrders/Order.cs", ""),
             ("Domain", "examples/EditingDomain/Shipment.cs",
              f'<PackageReference Include="Immutive.StructuralView" Version="[{version}]" />'
              f'<PackageReference Include="Immutive.StructuralView.Editing" Version="[{version}]" />'),
-            ("Consumer", "tests/EditingContracts/Program.cs", '<ProjectReference Include="../Domain/Domain.csproj" />')
+            ("Consumer", "tests/EditingContracts/Program.cs", '<ProjectReference Include="../Domain/Domain.csproj" /><ProjectReference Include="../Legacy/Legacy.csproj" />')
         ):
             directory = root / project
             directory.mkdir()
@@ -51,9 +52,10 @@ def verify():
             if project == "Domain":
                 shutil.copy(ROOT / "examples/EditingDomain/ProductEditor.cs", directory)
                 shutil.copy(ROOT / "examples/EditingDomain/CatalogEditor.cs", directory)
-            else:
+            elif project == "Consumer":
+                shutil.copy(ROOT / "examples/ReflectionEditing/OrderEditor.cs", directory)
                 shutil.copy(ROOT / "tests/EditingContracts/DeclaredValidation.cs", directory)
-            output = "Library" if project == "Domain" else "Exe"
+            output = "Library" if project != "Consumer" else "Exe"
             (directory / (project + ".csproj")).write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>{output}</OutputType>
 <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors>

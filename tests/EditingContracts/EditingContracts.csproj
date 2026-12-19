@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../examples/EditingDomain/EditingDomain.csproj" />
+    <ProjectReference Include="../../examples/LegacyOrders/LegacyOrders.csproj" />
+    <Compile Include="../../examples/ReflectionEditing/OrderEditor.cs" />
     <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
