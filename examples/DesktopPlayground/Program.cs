@@ -323,6 +323,67 @@ internal static class Program
             forms.Dispose();
             session.Refresh();
             Console.WriteLine("WinForms + WPF: 5 -> 12 -> 5 -> 9 (saved)");
+            // Both tabs use one session. A custom control can move a row out of the current view.
+            // 同じセッションを使い、独自入力で行が表示対象から外れる場合を検査する。
+            var large = Shipment.StructureSchema.BeginEdit(new Shipment(new(1, 2),
+                [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, null));
+            var query = large.RowView(f => f.Parcels, r => r.Price.Value, descending: true,
+                filter: r => r.Price.Value > 9950, group: r => r.Price.Value > 9975 ? "A" : "B");
+            using var nativeTabs = new TabControl();
+            nativeTabs.TabPages.Add("Grid");
+            nativeTabs.TabPages.Add("Price");
+            using var native = FormsGrid.CreateView(large, parcels, [], query);
+            nativeTabs.TabPages[0].Controls.Add(native);
+            var amount = new NumericUpDown { Maximum = 10000, Value = 10000 };
+            nativeTabs.TabPages[1].Controls.Add(amount);
+            var windowsTabs = new W.TabControl();
+            using var managed = WpfGrid.CreateView(large, parcels, [], query);
+            var slider = new W.Slider { Maximum = 10000, Value = 10000 };
+            windowsTabs.Items.Add(new W.TabItem { Header = "Grid", Content = managed });
+            windowsTabs.Items.Add(new W.TabItem { Header = "Price", Content = slider });
+            var tracked = large.Fields.Parcels.ByKey(10000).Price;
+            amount.ValueChanged += (_, _) => { if (tracked.Value != amount.Value) tracked.Set(amount.Value); };
+            slider.ValueChanged += (_, _) => { if (tracked.Value != (decimal)slider.Value) tracked.Set((decimal)slider.Value); };
+            large.Changed += (_, _) =>
+            {
+                amount.Value = tracked.Value;
+                slider.Value = (double)tracked.Value;
+            };
+            void CheckRows(int count, int firstId) =>
+                Assert(native.RowCount == count && managed.Items.Count == count &&
+                    query.Rows().First().Key == firstId && native.Rows[0].HeaderCell.Value?.ToString() == "A" &&
+                    large.Original.Parcels[^1].Price == 10000m, "Filtered native grids");
+            CheckRows(50, 10000);
+            nativeTabs.SelectedIndex = 1;
+            amount.Value = 1;
+            nativeTabs.SelectedIndex = 0;
+            CheckRows(49, 9999);
+            Assert(slider.Value == 1, "Custom slider follows numeric input");
+            windowsTabs.SelectedIndex = 1;
+            slider.Value = 2;
+            Assert(tracked.Value == 2 && amount.Value == 2, "Custom input targets original row");
+            slider.Value = 10000;
+            windowsTabs.SelectedIndex = 0;
+            CheckRows(50, 10000);
+            Assert(!large.HasChanges, "Reset by value");
+            Console.WriteLine("Windows: 10000 parcels, two tabs, custom controls, filtered views");
+
+            // Nested tables use the forms fallback. Product 7 exists in both depots.
+            // ネストはフォームで表示し、倉庫ごとに同じ商品番号を使う。
+            var nested = Dispatch.StructureSchema.BeginEdit(new Dispatch([
+                new(1, [new(7, "Pen", 5m, 1)]), new(2, [new(7, "Bag", 3m, 1)])]));
+            using var nestedForms = FormsEditor.Create(nested, culture: CultureInfo.InvariantCulture);
+            using var nestedWpf = WpfEditor.Create(nested, culture: CultureInfo.InvariantCulture);
+            var prices = ((FlowLayoutPanel)nestedForms.Controls[0]).Controls.OfType<FlowLayoutPanel>()
+                .SelectMany(p => p.Controls.OfType<TextBox>()).Where(b => b.AccessibleName == "Price").ToArray();
+            var targets = ((W.StackPanel)((W.ScrollViewer)nestedWpf.Content).Content).Children.OfType<W.StackPanel>()
+                .SelectMany(p => p.Children.OfType<W.TextBox>()).Where(b => AutomationProperties.GetName(b) == "Price").ToArray();
+            prices[1].Text = "17";
+            Assert(targets[0].Text == "5" && targets[1].Text == "17" &&
+                nested.Fields.Depots.ByKey(2).Products.ByKey(7).Price.Value == 17, "Nested duplicate keys");
+            targets[1].Text = "3";
+            Assert(!nested.HasChanges && prices[1].Text == "3", "Nested reset");
+            Console.WriteLine("Windows: nested forms preserve depot and product identity");
         }
     }
 }
