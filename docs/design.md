@@ -281,6 +281,12 @@ One writer serializes changes. Batch is synchronous and rolls back on exceptions
 
 Schema equality removes equivalent edits. SetInput retains invalid text separately from the last typed value. TryBuild reconstructs changed branches and accepts a predicate for expected domain exceptions. CommitAsync blocks writes while saving. Return the accepted model to advance the baseline and reacquire field handles. Returning null on conflict, cancellation by exception and failed saves preserve the draft.
 
+The [shipment session](../site/Playground/EditingDemo.razor) uses EnableHistory(20) to retain twenty operations. History is off by default. Zero clears and disables it. Undo and Redo restore raw text and row order. A batch or a rectangular paste counts once. A rejected paste leaves history intact. New edits discard redo. Successful save and reload clear both directions. Structural changes include the order vector in snapshots, so choose a capacity appropriate to the table size.
+
+Pass the latest source instance to ObserveExternal. A different reference from Original remains in ExternalUpdate and blocks saving. The host interprets versions and equivalent content. Call ReloadExternal only to discard the draft. To merge manually, keep the chosen values, reload and apply them to fresh Fields. Queue external notifications during a save and check for conflicts at the persistence boundary.
+
+Register an immutable candidate check with ValidateWithAsync and call ValidateAsync. AsyncState.Completed means a response arrived. Errors in Problems block saving and warnings need confirmation. Transport failures set Failed and propagate the exception. Cancellation restores Required. Editing, undo, another check, Refresh and baseline changes supersede old responses. Serialize writes and continuations on the same UI context. Call Refresh if external conditions change and validate again at the persistence boundary. [Regression checks](../tests/EditingContracts/Program.cs)
+
 ## Editing a filtered table
 
 [ProductEditor](../examples/EditingDomain/ProductEditor.cs) binds typed fields to cells. A table and a detail view share the draft, including malformed input. Capture both the depot and product keys. Filter and sort those rows with LINQ, compute totals before paging and construct an EditRange from the desired rows and columns. Changing view order leaves the saved order intact. See the [Blazor example](../site/Playground/ProductGrid.razor) and [contract tests](../tests/EditingContracts/Program.cs).

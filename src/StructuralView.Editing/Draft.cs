@@ -35,6 +35,7 @@ internal sealed class Draft(DefinitionContext context, Action notify)
     internal bool Expired;
     internal bool Saving;
     internal bool Batching;
+    internal bool BatchEdited;
     internal long Revision;
     internal int NextId;
 
@@ -47,7 +48,8 @@ internal sealed class Draft(DefinitionContext context, Action notify)
     internal void Publish()
     {
         Revision++;
-        if (!Batching) notify();
+        if (Batching) BatchEdited = true;
+        else notify();
     }
 }
 

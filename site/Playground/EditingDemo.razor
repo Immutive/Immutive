@@ -21,7 +21,30 @@
        @T("Saved quantity", "保存済み数量") <span id="draft-original">@edit.Original.Parcels[0].Quantity</span></p>
     <button id="draft-batch" disabled="@(edit.HasInvalidInput || Quantity.Value == int.MaxValue)" @onclick="Increase">@T("Add 1 to quantity and price", "数量と単価を各 1 増やす")</button>
     <button id="draft-reset" disabled="@(!edit.HasChanges && !edit.HasInvalidInput)" @onclick="edit.Revert">@T("Reset shipment", "出荷明細を元に戻す")</button>
-    <button id="draft-save" disabled="@(!edit.HasChanges || edit.HasInvalidInput || edit.IsSaving)" @onclick="Save">@T("Save shipment", "出荷明細を保存")</button>
+    <button id="draft-undo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">@T("Undo", "元に戻す")</button>
+    <button id="draft-redo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">@T("Redo", "やり直す")</button>
+    <button id="draft-external" @onclick="External">@T("Simulate a source update", "外部更新を再現")</button>
+    @if (edit.ExternalUpdate is { } latest)
+    {
+        <p role="alert">@T("New saved quantity", "外部で保存された数量") @latest.Parcels[0].Quantity</p>
+        <button id="draft-reload" @onclick="() => edit.ReloadExternal()">@T("Discard edits and reload", "変更を破棄して再読込")</button>
+    }
+    <label><input id="draft-remote" type="checkbox" @bind="checkStock" @bind:after="Configure" />
+        @T("Check stock before saving (limit 10)", "保存前に在庫を確認（上限 10）")</label>
+    @if (checkStock)
+    {
+        <button id="draft-check" disabled="@(edit.HasInvalidInput || edit.ExternalUpdate != null || edit.AsyncState == EditCheckState.Pending)"
+                @onclick="CheckStock">@T("Check stock", "在庫を確認")</button>
+        <span id="draft-status" aria-live="polite">@(edit.AsyncState switch
+        {
+            EditCheckState.Pending => T("Checking", "確認中"),
+            EditCheckState.Failed => T("Service unavailable", "通信失敗"),
+            EditCheckState.Completed => edit.Problems.Count == 0 ? T("Available", "在庫あり") : T("Insufficient stock", "在庫不足"),
+            _ => T("Check required", "要確認")
+        })</span>
+    }
+    <button id="draft-save" disabled="@(!edit.HasChanges || edit.HasInvalidInput || edit.IsSaving || edit.ExternalUpdate != null ||
+        edit.AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) || edit.Problems.Count != 0)" @onclick="Save">@T("Save shipment", "出荷明細を保存")</button>
 </section>
 
 @code {
@@ -34,6 +57,7 @@
     protected override void OnInitialized()
     {
         total = edit.Original.Parcels[0].Total;
+        edit.EnableHistory(20);
         edit.Changed += Refresh;
     }
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(() =>
@@ -50,6 +74,18 @@
     });
     private void SetQuantity(ChangeEventArgs e) => Quantity.SetInput(e.Value?.ToString() ?? "",
         text => (int.TryParse(text, out var n) && n > 0, n));
+    private bool checkStock;
+    private void External() => edit.ObserveExternal(edit.Original with
+    {
+        Parcels = [edit.Original.Parcels[0] with { Quantity = 4 }]
+    });
+    private void Configure() => edit.ValidateWithAsync(checkStock ? Stock : null);
+    private static async Task<IReadOnlyList<EditProblem>> Stock(Shipment candidate, CancellationToken token)
+    {
+        await Task.Delay(100, token);
+        return candidate.Parcels[0].Quantity <= 10 ? [] : [new("", "stock")];
+    }
+    private Task CheckStock() => edit.ValidateAsync();
     private Task Save() => edit.CommitAsync((candidate, _) => Task.FromResult<Shipment?>(candidate));
     public void Dispose() => edit.Changed -= Refresh;
 }

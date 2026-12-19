@@ -283,6 +283,12 @@ edit.Batch(fields =>
 
 Schema で同値と判定した変更は残りません。SetInput は変換できない文字列と直前の型付きの値を別々に保持します。TryBuild は変更された枝を再構築します。想定するドメイン例外は述語で指定できます。CommitAsync は保存中の変更を拒否します。保存先が返した承認済みモデルに基準が移ったら、項目を再取得してください。競合で null が返った場合や、キャンセル・失敗で例外が発生した場合は Draft が残ります。
 
+[出荷明細](../site/Playground/EditingDemo.razor)では、EnableHistory(20) で直近 20 操作の下書きを保持します。既定では履歴を保持しません。0 を指定すると履歴を破棄し、記録を停止します。Undo と Redo は変換前の文字列と行順も復元します。Batch や矩形貼り付けは 1 操作です。失敗した貼り付けでは履歴が変わりません。新しい編集でやり直し履歴を、保存成功と再読込で全履歴を破棄します。行操作後は順序配列も複製するため、保持件数は対象の規模に合わせます。
+
+ObserveExternal に保存元の最新インスタンスを渡します。Original と参照が異なる間は ExternalUpdate に保持し、保存を止めます。内容が同じかどうかや版番号はアプリ側で判断します。編集内容を確認し、破棄する場合だけ ReloadExternal を呼びます。手動で統合する場合は必要な値を退避し、再読込して新しい Fields に適用します。保存中は外部通知を保留し、保存先でも競合を検査します。
+
+ValidateWithAsync で不変の候補を受け取る検証関数を設定し、ValidateAsync を呼びます。AsyncState の Completed は応答を受け取った状態です。Problems にエラーがあれば保存できません。警告は確認が必要です。通信障害は Failed になり、呼び出し側に例外を返します。キャンセル後は Required に戻ります。変更・取消・再検証・Refresh・基準の変更で以前の応答を無効にします。書き込みと検証の継続処理は同じ UI コンテキストで直列に実行します。外部条件が変わったら Refresh で結果を無効にし、保存先でも再検証します。[回帰検査](../tests/EditingContracts/Program.cs)
+
 ## 抽出した表を編集する
 
 [ProductEditor](../examples/EditingDomain/ProductEditor.cs) は型付きの項目をセルに関連付けます。表と詳細画面で変換前の不正入力も共有します。倉庫と商品の両方のキーを保持し、LINQ で行を抽出・ソートします。ページ分割の前に合計を計算し、対象の行と列から EditRange を作ります。表示順を変えても保存順は変わりません。[Blazor の利用例](../site/Playground/ProductGrid.razor)と[回帰検査](../tests/EditingContracts/Program.cs)を参照してください。
