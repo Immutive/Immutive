@@ -5,8 +5,8 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime Js
 
-<details id="virtual-catalog" class="panel">
-    <summary>@T("Rename SKUs in a virtualized table", "仮想化した商品表でコードを変更")</summary>
+<section id="virtual-catalog" class="panel">
+
     @if (catalog == null)
     {
         <button id="vc-load" @onclick="Load">@T("Load 10,000 articles", "商品 1 万件を読み込む")</button>
@@ -45,7 +45,7 @@
             </Virtualize>
         </div>
     }
-</details>
+</section>
 
 @code {
     [Parameter] public bool Japanese { get; set; }

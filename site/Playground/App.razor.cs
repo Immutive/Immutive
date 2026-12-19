@@ -22,8 +22,15 @@ public partial class App
 
     private enum View { Compare, Render, Markdown, HTML, JSON, XML }
 
-    private enum Mode { Order, Examples, Workflows }
+    private enum Mode { Order, Editing, Examples, Workflows }
     private Mode mode;
+    private bool editingOpened;
+    private string scene = "grid";
+    private Task ChooseScene(string id)
+    {
+        scene = id;
+        return SelectMode(Mode.Editing, id);
+    }
     private string example = "01", workflow = "";
     private int startValue = 7;
 
@@ -33,11 +40,13 @@ public partial class App
         // 表示中の例を選び直しても、変更した入力と共有 URL を保つ。
         if (next == mode && (key is null || key == (mode == Mode.Examples ? example : workflow))) return;
         mode = next;
+        editingOpened |= mode == Mode.Editing;
         startValue = input;
         if (mode == Mode.Examples) example = key ?? example;
         if (mode == Mode.Workflows) workflow = key ?? workflow;
         await Js.InvokeVoidAsync("structuralViewExample",
-            mode == Mode.Examples ? example : null, mode == Mode.Workflows ? workflow : null, startValue);
+            mode == Mode.Examples ? example : null, mode == Mode.Workflows ? workflow : null, startValue,
+            mode == Mode.Editing ? scene : null);
     }
 
     private View view;
@@ -64,6 +73,8 @@ public partial class App
             await SelectMode(Mode.Examples, number.ToString("D2"), input);
         else if (requested["workflow"] is { } key)
             await SelectMode(Mode.Workflows, key, input);
+        else if (requested["edit"] is { } id)
+            await ChooseScene(EditingLab.Valid(id) ? id : "grid");
         try
         {
             presets = Presets.Decode(await Js.InvokeAsync<string?>("sessionStorage.getItem", TabKey));

@@ -1,8 +1,8 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Web
 
-<details class="panel" id="compare-edit">
-    <summary>@T("Save a field selection and compare a draft", "編集項目を保存して下書きを比較")</summary>
+<section class="panel" id="compare-edit">
+
     <p>@T("Parcel 7. The comparison uses the selected fields only. Saving and resetting use the last accepted shipment.",
           "荷物 7 の選択項目だけを比較します。保存と取消の基準は最後に保存した出荷データです。")</p>
     <div class="sv-actions">
@@ -61,4 +61,4 @@
         </div>
         <button id="ce-download" @onclick="Download">@T("Download comparison", "比較結果をダウンロード")</button>
     }
-</details>
+</section>

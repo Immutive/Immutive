@@ -589,3 +589,80 @@ article .try-it:hover { background: #dceaff }
 #generated-editor .sv-outline { outline: 2px solid #0c7669; outline-offset: -2px }
 #generated-editor .sv-outline strong { color: #0c6659 }
 #generated-editor .sv-price { display: flex; align-items: center; gap: .3em; max-width: 100% }
+
+/* Editing tasks share one workspace. Keep the exercise beside its expected result. */
+.editing-lab { display:grid; grid-template-columns: 232px minmax(0, 1fr); align-items:start; gap:24px; margin-bottom:40px; font-size:14px }
+.editing-lab [hidden], .lab-picker { display:none !important }
+.lab-nav { display:grid; position:sticky; top:calc(var(--bar) + 15px); max-height:calc(100vh - var(--bar) - 32px); overflow:auto; gap:3px }
+.lab-nav strong { color:var(--muted); margin:20px 10px 4px; font-size:12px; font-weight:600; letter-spacing:.04em }
+.lab-nav strong:first-child { margin-top:6px }
+.lab-nav button { display:flex; align-items:center; gap:11px; text-align:left; border-radius:8px; font-weight:550; padding:10px 12px }
+.lab-nav span, .lab-progress { font:12px var(--mono); color:var(--muted); letter-spacing:.04em }
+.lab-nav button:hover { background:#edf2f7 }
+.lab-nav [aria-current], .lab-nav [aria-current]:hover { background:#e0ebff; color:#0049c1 }
+.lab-nav [aria-current] span { color:inherit }
+.lab-work { min-width:0; background:white; border-radius:15px; box-shadow:0 4px 14px #29415b08; border:1px solid var(--line); overflow-wrap:anywhere }
+.lab-guide { padding:22px 24px 18px; border-bottom:1px solid var(--line) }
+.lab-progress { float:right; margin:6px 0 4px 14px }
+.lab-guide h2 { font-size:22px; margin-bottom:9px }
+.lab-guide p { max-width:78ch; line-height:1.7 }
+.lab-expected { display:flex; gap:12px; padding-top:9px; color:#195f54 }
+.lab-expected strong { flex:none; font-weight:650 }
+.lab-work .panel, .lab-work #generated-editor { margin:0; border:none; box-shadow:none; min-width:0; padding:20px 24px }
+.lab-work :is(input:not([type=checkbox]), select, button, .lab-download) { font:inherit; padding:7px 11px; max-width:100%; min-width:0; border:1px solid #bacbdd; background:white; border-radius:7px; color:var(--ink) }
+.lab-work :is(button,.lab-download) { font-weight:550; color:#164783 }
+.lab-work button:not(:disabled):hover { background:#edf4ff; border-color:#77a9ea; color:#0046b0 }
+.lab-work :is(#grid-sample-copy,#draft-save,#ce-save,#vc-load,#vc-save,#auto-large > button,.lab-download) { background:#0757cf; color:white; border-color:#0757cf }
+.lab-work :is(button,input,select):focus-visible, .lab-picker:focus-visible { outline:3px solid #0057e7; outline-offset:2px }
+.lab-work :is(.lab-options, .sv-range) > summary { cursor:pointer; color:#24528f; font-weight:550; padding:6px 0 }
+.lab-options[open] { border-block:1px solid var(--line); padding:6px 0 12px; margin:8px 0 }
+.grid-sample { background:var(--pale); border:1px solid #dde6ef; border-radius:10px; padding:10px 14px; display:flex; gap:20px; align-items:center; flex-wrap:wrap }
+.grid-sample p { color:var(--muted); font-size:13px }
+.grid-sample table { width:auto; margin-left:auto; background:white; font:13px var(--mono); text-align:center }
+.grid-sample td { padding:2px 14px; border:1px solid #c8d7e6 }
+.grid-sample button { white-space:nowrap }
+.lab-work .sv-grid-help { margin-top:0; font-size:13px }
+.lab-work .grid-total { margin-left:auto; color:var(--muted); font-weight:500 }
+.grid-total output { display:inline-block; font-size:22px; color:var(--ink); font-weight:650; margin-left:8px; font-variant-numeric:tabular-nums }
+.lab-work .grid-inspector { padding:10px 12px; background:var(--pale); border-radius:8px }
+.lab-work .product-grid td button { border:0; padding:3px 9px }
+.lab-work .product-grid td button[aria-pressed=true] { background:var(--soft); color:var(--link) }
+.lab-work .product-grid .modified { box-shadow:inset 0 -3px #d69300 }
+.lab-work .product-grid #grid-result:empty { display:none }
+.lab-work .product-grid #grid-result:not(:empty) { color:#204d79; background:#edf5ff; padding:8px 12px; border-radius:7px }
+.lab-buttons, #edit-session { display:flex; flex-wrap:wrap; align-items:center; gap:12px }
+#edit-session :is(p, details) { width:100% }
+#edit-session p { background:var(--pale); padding:14px; border-radius:8px }
+#edit-session output { font-size:22px; font-weight:650 }
+#edit-session .lab-options > :not(summary) { margin:6px 8px 6px 0 }
+.lab-locale { color:var(--muted); margin-bottom:12px }
+.lab-work table.sv-diff { border-collapse:collapse; text-align:left; width:100% }
+.lab-work .sv-diff :is(td,th) { padding:8px; border-bottom:1px solid var(--line) }
+.lab-work .sv-diff th { background:var(--pale) }
+.lab-local { padding:22px }
+.lab-download { display:inline-block; margin-bottom:10px }
+.lab-local details.panel { padding:12px 0 0 }
+.lab-local summary { cursor:pointer; font-weight:600 }
+.lab-local p { margin-block:8px }
+.lab-local pre { max-height:26rem; overflow:auto; padding:14px; background:var(--code); color:white; border-radius:8px }
+@media(max-width:900px) {
+    .editing-lab { grid-template-columns:minmax(0,1fr); gap:12px }
+    .lab-nav { display:none }
+    .lab-picker { display:block !important; width:100%; font:inherit; font-weight:600; padding:10px; border:1px solid #b8cce6; color:#144987; background:white; border-radius:8px }
+}
+@media(max-width:620px) {
+    .modebar .switch { display:grid; grid-template-columns:1fr 1fr; width:100% }
+    .lab-guide, .lab-work .panel, .lab-work #generated-editor,.lab-local { padding:14px }
+    .lab-guide h2 { font-size:19px }
+    .lab-expected { display:block }
+    .lab-expected strong { display:block; margin-bottom:2px }
+    .grid-sample { gap:8px; padding:10px }
+    .grid-sample > div { width:100% }
+    .grid-sample table { margin:0 auto 0 0 }
+    .grid-sample td { padding:2px 9px }
+    .lab-work .grid-tools { gap:6px }
+    .lab-work .grid-total { width:100%; text-align:right }
+    .lab-work .sv-editor fieldset { padding:8px }
+    .lab-work .sv-actions label { min-width:0; max-width:100% }
+    .lab-work .sv-sheet table td[data-sv-cell] input { min-width:3.8em }
+}

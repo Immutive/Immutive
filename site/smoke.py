@@ -644,13 +644,14 @@ def check_editor_touch(browser, base):
     touch = browser.new_page(has_touch=True, viewport={"width": 390, "height": 844}, is_mobile=True)
     try:
         load_app(touch, base + "playground/")
-        root = touch.locator("#generated-editor > .sv-editor")
+        root = touch.locator("#form-demo > .sv-editor")
         group = touch.locator("#group-demo")
-        group.locator("summary").first.tap()
+        touch.locator("#editing-mode").tap()
+        touch.locator(".lab-picker").select_option("address")
         group.locator(".sv-group-cell").first.tap()
         expect(group.locator(".sv-group-detail")).to_be_visible()
         group.locator(".sv-close-group").tap()
-        group.locator("summary").first.tap()
+        touch.locator(".lab-picker").select_option("form")
         touch.locator("#auto-batch").tap()
         root.locator(".sv-tab").last.tap()
         expect(root.locator(".sv-changed")).to_have_count(2)
@@ -663,6 +664,10 @@ def check_editor_touch(browser, base):
         expect(root.locator(".sv-changed")).to_have_count(1)
         root.locator(".sv-reset").tap()
         expect(root.locator(".sv-changed")).to_have_count(0)
+        touch.goto(base + "ja/playground/?edit=large")
+        expect(touch.locator("#auto-large > button")).to_be_visible(timeout=60000)
+        expect(touch.locator(".lab-picker")).to_have_value("large")
+        fits(touch)
     finally:
         touch.close()
 
@@ -686,7 +691,8 @@ def check_report(page, root, language, *expected):
 
 def check_group_column(page):
     section = page.locator("#group-demo")
-    section.locator("summary").first.click()
+    page.locator("#lab-address").click()
+    page.locator("#address-tools summary").click()
     root = section.locator(".sv-editor")
     buttons = root.locator(".sv-group-cell")
     detail = root.locator(".sv-group-detail")
@@ -888,7 +894,6 @@ def check_group_column(page):
         expect(section.locator("#group-" + action)).to_be_disabled()
     root.locator(".sv-reset").click()
     expect(add).to_be_enabled()
-    section.locator("summary").first.click()
 
 
 def check_grid_shortcuts(page, root, first, last):
@@ -913,7 +918,7 @@ def paste_cells(page, text):
 
 def check_pages(page):
     at = page.locator
-    at("#auto-large summary").first.click()
+    at("#lab-large").click()
     at("#auto-large > button").click()
     root = at("#auto-large .sv-editor")
     rows = root.locator(".sv-table tbody tr")
@@ -1080,12 +1085,11 @@ def check_pages(page):
     tracked.press("Tab")
     expect(total).to_have_text("42")
     expect(first).to_have_value("9997")
-    at("#auto-large summary").first.click()
 
 
 def check_virtual_catalog(page):
     at = page.locator
-    at("#virtual-catalog summary").click()
+    at("#lab-virtual").click()
     at("#vc-load").click()
     first = at("#vc-units-1")
     expect(first).to_have_value("1", timeout=30000)
@@ -1124,12 +1128,11 @@ def check_virtual_catalog(page):
     expect(at("#vc-total")).to_have_text("10000")
     at("#vc-save").click()
     expect(at("#virtual-catalog [role=status]")).to_have_text("Saved")
-    at("#virtual-catalog summary").click()
 
 
 def check_comparison_editor(page):
     at = page.locator
-    at("#compare-edit summary").click()
+    at("#lab-compare").click()
     view, basis = at("#ce-view"), at("#ce-base")
     rows = at("#ce-table tbody tr")
     price = at("#ce-1")
@@ -1183,7 +1186,6 @@ def check_comparison_editor(page):
     basis.select_option("saved")
     expect(rows).to_have_count(0)
     expect(at("#ce-save")).to_be_disabled()
-    at("#compare-edit summary").click()
 
 
 def check_app(page, base):
@@ -1195,6 +1197,8 @@ def check_app(page, base):
         at(selector).fill(value)
         at(selector).press("Tab")
 
+    at("#editing-mode").click()
+    at("#lab-local").click()
     desktop = at("#windows-editor")
     desktop.locator("summary").click()
     expect(desktop).to_contain_text("FormsEditor.Create(session")
@@ -1207,7 +1211,7 @@ def check_app(page, base):
     check_pages(page)
     check_comparison_editor(page)
     check_virtual_catalog(page)
-    expect(at("#count")).to_have_text("2 changes")
+    at("#lab-draft").click()
     at("#draft-batch").click()
     expect(at("#draft-total")).to_have_text("12")
     expect(at("#draft-original")).to_have_text("1")
@@ -1228,6 +1232,7 @@ def check_app(page, base):
     at("#draft-redo").click()
     expect(at("#draft-total")).to_have_text("24")
     edit("#draft-quantity", "12")
+    at("#draft-tools summary").click()
     at("#draft-remote").check()
     at("#draft-check").click()
     expect(at("#draft-status")).to_have_text("Insufficient stock")
@@ -1247,7 +1252,18 @@ def check_app(page, base):
     at("#draft-remote").uncheck()
     # Exercise the OS clipboard in Chromium. This does not exercise Excel itself.
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    at("#lab-grid").click()
     products = at("#product-grid")
+    at("#grid-sample-copy").click()
+    expect(at("#grid-result")).to_contain_text("Sample copied")
+    at("#price-1-7").click()
+    page.keyboard.press("Control+v")
+    expect(at("#grid-sum")).to_have_text("22")
+    at("#lab-draft").click()
+    at("#lab-grid").click()
+    expect(at("#grid-sum")).to_have_text("22")
+    at("#grid-reset").click()
+    at("#grid-rules summary").click()
     assert check_grid_shortcuts(page, products, at("#fee-1-8"), at("#price-1-7")) == "5\t1\n4\t2"
     paste_cells(page, "7\t2\n8\t3")
     expect(at("#grid-result")).to_contain_text("Nothing pasted")
@@ -1266,6 +1282,7 @@ def check_app(page, base):
     expect(products.locator(".sv-selection")).to_contain_text("Check the range")
     assert page.evaluate("navigator.clipboard.readText()") == "sentinel"
     at("#grid-copy").check()
+    at("#grid-manual summary").click()
     pad = at("#grid-clipboard")
 
     def paste_range(text):
@@ -1298,6 +1315,8 @@ def check_app(page, base):
     at(".grid-error").first.click()
     expect(at("#price-1-7")).to_be_focused()
     at("#grid-reset").click()
+    if not pad.is_visible():
+        at("#grid-manual summary").click()
     at("#grid-all").click()
     assert read_range() == "5\t1\n4\t2\n3\t1"
     paste_range("6\t1\n5\t2\n8\t2")
@@ -1345,7 +1364,8 @@ def check_app(page, base):
     expect(at("#grid-sum")).to_have_text("16")
     page.context.clear_permissions()
     # Generated editor. Inspect inputs via stable schema placements, independent of language.
-    form = at("#generated-editor > .sv-editor")
+    at("#lab-form").click()
+    form = at("#form-demo > .sv-editor")
     tabs = form.locator(".sv-tab")
     price = form.locator('[data-field$=":Price"]').first
     value = price.locator("input")
@@ -1454,7 +1474,7 @@ def check_app(page, base):
     price.locator(".sv-undo").click()
     expect(value).to_have_value("7")
     expect(form.locator(".sv-save")).to_be_disabled()
-    at("#auto-minimal summary").first.click()
+    at("#lab-options").click()
     mini = at("#auto-minimal")
     mini.locator('[data-field$=":Insured"] input').check()
     mini.locator('[data-field$=":Service"] select').select_option("Priority")
@@ -1464,7 +1484,7 @@ def check_app(page, base):
     expect(mini.locator(".sv-changed")).to_have_count(4)
     mini.locator(".sv-reset").click()
     expect(mini.locator(".sv-changed")).to_have_count(0)
-    at("#auto-minimal summary").first.click()
+    at("#order-mode").click()
     expect(at("#price-7")).to_have_value("50")
     expect(at("#selection-code")).to_contain_text("lines.ByKey(7)")
     at("#changes").check()
