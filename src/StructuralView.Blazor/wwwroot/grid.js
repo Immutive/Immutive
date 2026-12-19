@@ -124,8 +124,8 @@ export function attach(root, receiver) {
         const bounds = [...s.rect];
         if (!copying) {
             const [height, width] = extent(text);
-            bounds[2] += height - 1;
-            bounds[3] += width - 1;
+            bounds[2] = bounds[0] + height - 1;
+            bounds[3] = bounds[1] + width - 1;
         }
         try {
             const result = await receiver.invokeMethodAsync('Transfer', Number(s.token), ...bounds, text);
