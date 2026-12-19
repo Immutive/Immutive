@@ -48,6 +48,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     }
     internal List<Item> Items { get; } = [];
     internal List<string> Operations { get; } = [];
+    internal bool CanCopyOperations { get; private set; } = true;
     internal bool Locked { get; private set; }
     internal string General => language.TwoLetterISOLanguageName == "ja" ? "基本" : "General";
 
@@ -158,7 +159,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         foreach (var delta in rows.Changes())
         {
             var key = delta.Key.ToString()!;
-            if (!policy().CanEdit || layout.ShowRow?.Invoke(m, key) == false) Locked = true;
+            var access = policy();
+            if (!access.CanEdit || layout.ShowRow?.Invoke(m, key) == false) Locked = true;
             else
             {
                 bool ja = language.TwoLetterISOLanguageName == "ja";
@@ -168,6 +170,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                     RowOperation.Removed => ja ? "削除" : "Removed",
                     _ => ja ? "移動" : "Moved"
                 };
+                CanCopyOperations &= access.CanCopy;
                 Operations.Add($"{table} [{key}] {op} {delta.Before + 1} → {delta.After + 1}");
             }
         }
