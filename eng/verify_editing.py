@@ -21,6 +21,12 @@ def verify():
         for name in (*EDITING_PACKAGES, "StructuralView.Blazor"):
             subprocess.run(["dotnet", "pack", ROOT / "src" / name, "-c", "Release", "-o", feed,
                             "-m:1"], cwd=ROOT, check=True)
+        blazor, = feed.glob("Immutive.StructuralView.Blazor.*.nupkg")
+        with ZipFile(blazor) as archive:
+            for asset in ("editor.css", "report.js"):
+                source = ROOT / "src/StructuralView.Blazor/wwwroot" / asset
+                if archive.read("staticwebassets/" + asset) != source.read_bytes():
+                    raise RuntimeError(f"Unexpected Blazor asset: {asset}")
         package, = feed.glob("Immutive.StructuralView.Editing.*.nupkg")
         with ZipFile(package) as archive:
             manifest, = (p for p in archive.namelist() if p.endswith(".nuspec"))

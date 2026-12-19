@@ -44,6 +44,31 @@ public sealed class EditSession<T, TFields> where T : class
         return id;
     }
 
+    /// <summary>Filter in storage order, then group by first occurrence. Use only permitted data in labels.</summary>
+    public EditRowView<K, R> RowView<K, V, R>(Func<TFields, EditRows<K, V, R>> table,
+        Func<R, bool>? filter = null, Func<R, string?>? group = null) where K : notnull =>
+        RowView<K, V, R, int>(table, null, false, filter, group);
+
+    /// <summary>Evaluate the sort key once per match and keep storage order for ties.</summary>
+    public EditRowView<K, R> RowView<K, V, R, S>(Func<TFields, EditRows<K, V, R>> table,
+        Func<R, S>? orderBy, bool descending, Func<R, bool>? filter = null,
+        Func<R, string?>? group = null, IComparer<S>? comparer = null) where K : notnull
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return new(() => table(Fields).Source, Query);
+
+        IEnumerable<(K, R, string?)> Query()
+        {
+            var result = table(Fields).ViewRows();
+            if (filter != null) result = result.Where(r => filter(r.Fields));
+            if (orderBy != null)
+                result = descending ? result.OrderByDescending(r => orderBy(r.Fields), comparer)
+                                    : result.OrderBy(r => orderBy(r.Fields), comparer);
+            var labeled = result.Select(r => (r.Key, r.Fields, Group: group?.Invoke(r.Fields)));
+            return group == null ? labeled : labeled.GroupBy(r => r.Group).SelectMany(g => g);
+        }
+    }
+
     public EditGroupColumn<T> GroupColumn<V>(StructureGroup<T, V> group,
         Func<Func<StructureSelection<T>, string?>, string> summarize)
     {
