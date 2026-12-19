@@ -9,6 +9,7 @@
         <p>@(mode switch
         {
             Mode.Order => T("Edit an order, then change the view. C# runs entirely in your browser.", "注文を編集し、表示を切り替えてみましょう。C# の実行はブラウザー内で完結します。"),
+            Mode.Editing => T("Choose a task and try it with sample data. Changes stay in this page until you reload.", "目的を選び、サンプルデータで試せます。保存した値もページを再読み込みすると初期値に戻ります。"),
             Mode.Examples => T("Choose an example and change the input to run its C# code in your browser.", "例を選んで入力値を変えると、掲載している C# がブラウザーで動きます。"),
             _ => T("These workflows include features such as reflection. The site build runs them in .NET for every input from 1 to 99, checks the results and records them for you to explore here.",
                    "実務例には Reflection を使うものもあります。サイトのビルド時に .NET で 1～99 の全入力を実行し、検証・記録した結果を表示します。")
@@ -18,12 +19,17 @@
 <div class="modebar">
     <div class="switch">
         <button id="order-mode" aria-pressed="@Pressed(mode == Mode.Order)" @onclick="() => SelectMode(Mode.Order)">@T("Order editor", "注文を編集")</button>
+        <button id="editing-mode" aria-pressed="@Pressed(mode == Mode.Editing)" @onclick="() => SelectMode(Mode.Editing)">@T("Try editing", "編集を試す")</button>
         <button id="examples-mode" aria-pressed="@Pressed(mode == Mode.Examples)" @onclick="() => SelectMode(Mode.Examples)">@T("Examples", "利用例") <span>@Samples.Count</span></button>
         <button id="workflows-mode" aria-pressed="@Pressed(mode == Mode.Workflows)" @onclick="() => SelectMode(Mode.Workflows)">@T("Workflows", "実務例") <span>CLI</span></button>
     </div>
     @if (mode == Mode.Order)
     {
         <button class="btn small" id="reset" @onclick="Reset"><span aria-hidden="true">↺</span> @T("Reset example", "初期値に戻す")</button>
+    }
+    else if (mode == Mode.Editing)
+    {
+        <a href="@T("docs/use-cases/", "ja/docs/use-cases/")">@T("Editing examples", "利用例と実行手順") ↗</a>
     }
     else if (mode == Mode.Workflows)
     {
@@ -34,12 +40,12 @@
         <a href="@T("docs/use-cases/", "ja/docs/use-cases/")">@T("All use cases", "利用場面の一覧") ↗</a>
     }
 </div>
-@if (mode != Mode.Order)
+@if (mode is Mode.Examples or Mode.Workflows)
 {
     <CaseBrowser @key="mode" StartValue="@startValue" Workflows="@(mode == Mode.Workflows)"
         Selection="@(mode == Mode.Workflows ? workflow : example)" Changed="key => SelectMode(mode, key)" Japanese="Japanese" />
 }
-else
+else if (mode == Mode.Order)
 {
     var labels = Labels;
     Report? report = Pick.IsValid ? model.Render(language, numbers, layout, hideShipping) : null;
@@ -301,28 +307,10 @@ else
             </section>
         </div>
     </div>
-    <EditingDemo Japanese="@Japanese" />
-    <ProductGrid Japanese="@Japanese" />
-    <GeneratedEditorDemo Japanese="@Japanese" />
-    <ComparisonDemo Japanese="@Japanese" />
-    <VirtualCatalog Japanese="@Japanese" />
-    <details class="panel" id="reflection-editor">
-        <summary>@(Japanese ? "属性のない既存 DLL の注文を編集する" : "Edit orders from an unannotated DLL")</summary>
-        <p>@(Japanese ? "検査例では明細 7 の単価を 9、数量を 3 に変更し、合計 27 と出荷元の維持を確認します。" :
-            "The recorded check updates line 7 to price 9 and quantity 3, verifies a total of 27 and preserves the depot.")</p>
-        <pre><code>dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-reflection
-Legacy orders: batch, validation, comparison, save</code></pre>
-    </details>
-    <details class="panel" id="windows-editor">
-        <summary>@(Japanese ? "同じ出荷データを WinForms と WPF で編集する" : "Edit one shipment in WinForms and WPF")</summary>
-        <p>@(Japanese ? "Windows での検査結果です。単価 5 を左画面で 12 に変更し、右画面で 5 に戻します。プログラムから 9 に変更して保存すると、次の取消では 9 に戻ります。" :
-            "Recorded Windows check. Set the price from 5 to 12 on the left and undo on the right. Save a programmatic change to 9. Reset now restores 9.")</p>
-        <p>@(Japanese ? "表の単価と数量を 2 行 × 2 列で選択します。Ctrl+C でコピーし、同じ大きさの範囲に Ctrl+V で貼り付けます。変換できない値が 1 件でもあると全件を取り消します。" :
-            "Select a 2 × 2 rectangle of prices and quantities. Use Ctrl+C and Ctrl+V on an equally sized selection. One invalid value rejects the entire paste.")</p>
-        <pre><code>dotnet run --project examples/DesktopPlayground -c Release -- --check
-Group columns: editing, summary, row move, read only, redaction
-Desktop grids: 2x2 TSV, rollback, permissions, row order
-WinForms + WPF: 5 -&gt; 12 -&gt; 5 -&gt; 9 (saved)</code></pre>
-        <pre><code>@Scenarios.Samples.DesktopSource()</code></pre>
-    </details>
+}
+@if (editingOpened)
+{
+    <div hidden="@(mode != Mode.Editing)">
+        <EditingLab Japanese="@Japanese" Scene="@scene" Changed="ChooseScene" />
+    </div>
 }

@@ -10,6 +10,7 @@
 @inject IJSRuntime JS
 
 @{
+    grid.BeginRender();
     var view = Project();
     var leaves = Options.GroupColumns.Count == 0 ? view.Items : Leaves(view.Items).ToList();
     var opened = openAddress == null ? null : view.Items.FirstOrDefault(i =>
@@ -31,7 +32,7 @@
 {
     <NavigationLock ConfirmExternalNavigation="true" OnBeforeInternalNavigation="Leave" />
 }
-<section class="sv-editor" aria-label="@L("Editor", "編集")" aria-busy="@(edit.IsSaving ? "true" : "false")">
+<section @ref="gridRoot" class="sv-editor" aria-label="@L("Editor", "編集")" aria-busy="@(edit.IsSaving ? "true" : "false")">
     <div class="sv-actions">
         @if (Options.Tabs)
         {
@@ -177,7 +178,16 @@
                             </div>
                         </details>
                     }
-                    <div class="sv-scroll">
+                    var token = grid.Register(lines.Length, columns.Length,
+                        (r, c) => lines[r].FirstOrDefault(i => i.Member.Id == columns[c].Member.Id)?.Input?.Binding.Cell,
+                        (selected, text) => { PasteCells(selected, text); StateHasChanged(); });
+                    <div class="sv-sheet" data-sv-grid="@token" data-copied="@L("Copied", "コピーしました")"
+                         data-denied="@L("Check the range and permissions", "範囲と権限を確認してください")">
+                        <div class="sv-grid-help">
+                            @L("Drag cells or use Shift + arrows · Ctrl+C / Ctrl+V", "ドラッグまたは Shift＋矢印で範囲選択 · Ctrl+C / Ctrl+V")
+                            <span aria-live="polite" class="sv-selection"></span>
+                        </div>
+                        <div class="sv-scroll">
                         <table class="sv-table">
                             <thead><tr><th scope="col">@L("Row", "行")</th>
                             @foreach (var column in columns) { <th scope="col">@column.Label</th> }
@@ -194,7 +204,7 @@
                                 <tr @key="line[0].RowKey"><th scope="row">@line.First().Row @Count(line)</th>
                                 @foreach (var column in columns)
                                 {
-                                    <td>
+                                    <td data-sv-cell="" tabindex="-1">
                                         @if (line.FirstOrDefault(i => i.Member.Id == column.Member.Id) is { } item)
                                         {
                                             @if (item.Children is { } kids)
@@ -213,6 +223,7 @@
                             }
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 }
             </fieldset>
@@ -261,6 +272,8 @@
     [Parameter] public Func<Exception, bool>? ExpectedError { get; set; }
     [Parameter] public bool WarnOnLeave { get; set; } = true;
 
+    private ElementReference gridRoot;
+    private readonly Immutive.StructuralView.Inputs.GridClipboard grid = new();
     private readonly EditorLayout<T> standard = new();
     private EditorLayout<T> Options => Layout ?? standard;
     private readonly string prefix = "sv-" + Guid.NewGuid().ToString("N") + "-";
@@ -388,6 +401,7 @@
     public void Dispose()
     {
         revision++;
+        grid.Dispose();
         if (edit != null) edit.Changed -= Changed;
         pages = new();
         ranges.Clear();
@@ -413,6 +427,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         pages.Reveal = null;
+        await grid.Attach(JS, gridRoot);
         if (focusClose)
         {
             focusClose = false;

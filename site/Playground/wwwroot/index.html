@@ -20,7 +20,7 @@
 // 固定の実行記録を描画する前に判定する。JavaScript が無効でも例は読める。
 {
     const params = new URLSearchParams(location.search);
-    if (params.has("workflow") || (params.has("case") &&
+    if (params.has("edit") || params.has("workflow") || (params.has("case") &&
         (params.get("case") !== "48" || params.get("value") !== "50"))) {
         document.getElementById("static-example").classList.add("requested");
     }
@@ -50,7 +50,12 @@ window.focusCatalogCell = (index, id) => {
     setTimeout(() => observer.disconnect(), 3000);
     viewport.scrollTop = index * 48;
 };
-window.focusProductCell = id => document.getElementById(id)?.focus();
+window.focusProductCell = id => {
+    const cell = document.getElementById(id);
+    const details = cell?.closest("details");
+    if (details) details.open = true;
+    cell?.focus();
+};
 document.addEventListener("copy", event => {
     if (event.target.id !== "grid-clipboard") return;
     event.preventDefault();
@@ -71,11 +76,13 @@ window.structuralViewRevision = () => document.querySelector("#search")?.dataset
 
 // Use shareable URLs without resetting the edited orders when entering or leaving a sample.
 // 注文の編集中に例を切り替えても、注文を失わずに URL を共有できるようにする。
-window.structuralViewExample = (number, workflow, value) => {
+window.structuralViewExample = (number, workflow, value, edit) => {
     const current = new URL(location.href);
     const other = new URL(document.querySelector(".lang").href);
     for (const link of [current, other]) {
         link.hash = "";
+        if (edit) link.searchParams.set("edit", edit);
+        else link.searchParams.delete("edit");
         if (number) link.searchParams.set("case", number);
         else link.searchParams.delete("case");
         if (workflow != null) link.searchParams.set("workflow", workflow);

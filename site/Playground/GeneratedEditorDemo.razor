@@ -7,11 +7,11 @@
 @using Immutive.StructuralView.Blazor
 
 <section id="generated-editor" class="panel">
-    <h2>@L("Generated shipment editor", "出荷データから生成した編集画面")</h2>
-    <p>@L("Edit the parcel price, then change the layout or language. Both views share one draft. Save updates this page in memory.",
-        "荷物の単価を編集してから配置や言語を切り替えてください。2 つの画面で同じ下書きを共有します。保存先はメモリ内です。")</p>
+    <div class="lab-locale">
+        <label><input id="auto-ja" type="checkbox" @bind="ja" /> @L("Japanese labels", "日本語で表示")</label>
+    </div>
+    <div id="form-demo" hidden="@(Scene != "form")">
     <div class="sv-actions">
-        <label><input id="auto-ja" type="checkbox" @bind="ja" /> 日本語</label>
         <label><input id="auto-de" type="checkbox" @bind="comma" /> 1,25 (de-DE)</label>
         <label><input id="auto-layout" type="checkbox" @bind="custom" /> @L("Regroup", "再配置")</label>
         <label><input id="auto-template" type="checkbox" @bind="customInput" /> @L("Custom price", "単価の独自入力")</label>
@@ -27,13 +27,14 @@
         <button id="auto-batch" disabled="@(mode != EditMode.Editable)" @onclick="Update">@L("Update both prices", "単価を一括変更")</button>
     </div>
     <StructureEditor ProblemText="@TranslateProblem" Session="@session" Layout="@Layout()" OnCommit="@Accept" Language="@Language" Culture="@Numbers" />
-    <details id="auto-minimal">
-        <summary>@L("Delivery options · minimal configuration", "配送オプション・最小構成")</summary>
+    </div>
+    <section id="auto-minimal" hidden="@(Scene != "options")">
         <StructureEditor Schema="@DeliveryOptions.StructureSchema.Editor()" Value="@initial" OnCommit="@AcceptOptions"
                          Language="@Language" Culture="@Numbers" Layout="@DeliveryLayout()" />
-    </details>
-    <details id="group-demo">
-        <summary>@L("Open a delivery address from a cell", "セルから配送先を開く")</summary>
+    </section>
+    <section id="group-demo" hidden="@(Scene != "address")">
+        <details class="lab-options" id="address-tools">
+            <summary>@L("Access, filters and row actions", "権限・絞り込み・行の操作")</summary>
         <div class="sv-actions">
             <select id="group-mode" aria-label="@L("Address access", "配送先の権限")" @bind="addressMode">
                 <option value="Editable">@L("Editable", "編集可能")</option>
@@ -54,6 +55,7 @@
             <button id="group-update" disabled="@(!CanEditSeven)"
                     @onclick="UpdateCity">@L("Update city for order 7", "注文 7 の市区を変更")</button>
         </div>
+        </details>
         @{
             var view = deliveries.RowView(f => f.Orders,
                 filter: r => r.Price.Value >= minimumPrice && r.Quantity.Value >= minimumQuantity,
@@ -71,9 +73,8 @@
         </div>
         <StructureEditor Session="@deliveries" Layout="@Addresses(view)" Language="@Language" Culture="@Numbers"
                          OnCommit="@SaveDeliveries" />
-    </details>
-    <details id="auto-large">
-        <summary>@L("10,000 parcels · 50 per page", "荷物 1 万件・1 ページ 50 件")</summary>
+    </section>
+    <section id="auto-large" hidden="@(Scene != "large")">
         @if (large == null)
         {
             <button type="button" @onclick="Load">@L("Load parcels", "荷物を読み込む")</button>
@@ -98,10 +99,11 @@
                              Language="@Language" Culture="@Numbers" />
             <label><input id="auto-reject" type="checkbox" @bind="reject" /> @L("Simulate a failed save", "保存失敗を再現")</label>
         }
-    </details>
+    </section>
 </section>
 
 @code {
+    [Parameter] public string Scene { get; set; } = "form";
     [Parameter] public bool Japanese { get; set; }
     private bool ja, comma, custom, customInput, accent, cents, round;
     private bool pageOrders, descending, groupOrders;

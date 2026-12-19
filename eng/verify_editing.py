@@ -23,7 +23,7 @@ def verify():
                             "-m:1"], cwd=ROOT, check=True)
         blazor, = feed.glob("Immutive.StructuralView.Blazor.*.nupkg")
         with ZipFile(blazor) as archive:
-            for asset in ("editor.css", "report.js"):
+            for asset in ("editor.css", "report.js", "grid.js"):
                 source = ROOT / "src/StructuralView.Blazor/wwwroot" / asset
                 if archive.read("staticwebassets/" + asset) != source.read_bytes():
                     raise RuntimeError(f"Unexpected Blazor asset: {asset}")

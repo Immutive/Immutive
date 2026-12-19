@@ -7,16 +7,22 @@
 @inject IJSRuntime JS
 
 @{
+    grid.BeginRender();
     var rows = Rows();
-    var window = rows.Skip(page * 2).Take(2);
+    var window = rows.Skip(page * 2).Take(2).ToArray();
     var range = Range(rows);
     var clipboard = range?.Copy();
     var issues = editor.Session.Problems;
 }
-<section class="panel product-grid" id="product-grid">
-    <h2>@T("Products · linked views", "商品 · 複数ビューの連動")</h2>
-    <p>@T("At a price of 8 or more the fee becomes read-only. Try pasting 8 and 2 into the first row, then 7 and 2.",
-          "単価が 8 以上になると手数料は読み取り専用です。先頭行に 8 と 2、次に 7 と 2 を貼り付けてください。")</p>
+<section @ref="gridRoot" class="panel product-grid" id="product-grid">
+    <div class="grid-sample">
+        <div><strong>@T("Sample · 2 rows × 2 columns", "貼り付け見本 · 2 行 × 2 列")</strong>
+        <p>@T("Price and fee, in that order", "左が単価、右が手数料です")</p></div>
+        <table aria-label="@T("Sample", "見本")"><tbody><tr><td>7</td><td>2</td></tr><tr><td>6</td><td>3</td></tr></tbody></table>
+        <button id="grid-sample-copy" @onclick="CopySample">@T("Copy sample", "見本をコピー")</button>
+    </div>
+    <details class="lab-options" id="grid-rules">
+        <summary>@T("Permissions, delivery and filters", "権限・配送条件・絞り込み")</summary>
     <div class="grid-tools">
         <label>@T("Mode", "操作モード")
             <select id="grid-mode" value="@editor.Access.Mode" @onchange="ChangeMode">
@@ -58,6 +64,17 @@
             <label><input type="checkbox" @bind="sort" @bind:after="ResetPage" /> @T("Sort by amount", "金額順")</label>
             <label><input type="checkbox" @bind="group" @bind:after="ResetPage" /> @T("Group by depot", "倉庫別")</label>
         </div>
+    }
+    </details>
+    @if (editor.Access.Visible)
+    {
+        var token = grid.Register(window.Length, 2, (r, c) => c == 0 ? window[r].Price : window[r].Fee,
+            (selectedRange, text) => { Paste(selectedRange, text); StateHasChanged(); });
+        <div class="sv-sheet" data-sv-grid="@token" data-copied="@T("Copied", "コピーしました")"
+             data-denied="@T("Check the range and permissions", "範囲と権限を確認してください")">
+        <div class="sv-grid-help">@T("Drag cells or use Shift + arrows · Ctrl+C / Ctrl+V", "ドラッグまたは Shift＋矢印で範囲選択 · Ctrl+C / Ctrl+V")
+            <span aria-live="polite" class="sv-selection"></span>
+        </div>
         <div class="grid-scroll">
             <table>
                 <thead><tr><th>#</th><th>@T("Product", "商品")</th><th>@T("Price", "単価")</th><th>@T("Fee", "手数料")</th><th>@T("Amount", "金額")</th></tr></thead>
@@ -74,9 +91,9 @@
                         string key = $"{row.Depot}-{row.Id}";
                         <tr @key="key">
                             <td>@index</td>
-                            <td><button disabled="@(!editor.Access.Focusable)" @onclick="() => selected = (row.Depot, row.Id)">@row.Name</button></td>
-                            <td class="@Highlight(index, true)">@Input(row.Price, $"price-{key}", row.Name + T(" price", " 単価"))</td>
-                            <td class="@Highlight(index, false)">@Input(row.Fee, $"fee-{key}", row.Name + T(" fee", " 手数料"))</td>
+                            <td><button aria-pressed="@(selected == (row.Depot, row.Id) ? "true" : "false")" disabled="@(!editor.Access.Focusable)" @onclick="() => selected = (row.Depot, row.Id)">@row.Name</button></td>
+                            <td data-sv-cell="" tabindex="-1">@Input(row.Price, $"price-{key}", row.Name + T(" price", " 単価"))</td>
+                            <td data-sv-cell="" tabindex="-1">@Input(row.Fee, $"fee-{key}", row.Name + T(" fee", " 手数料"))</td>
                             <td>@row.Amount()</td>
                         </tr>
                     }
@@ -84,10 +101,14 @@
                 </tbody>
             </table>
         </div>
+        </div>
         <div class="grid-tools">
             <button disabled="@(page == 0)" @onclick="() => page--">@T("Previous", "前へ")</button>
             <button id="grid-next" disabled="@((page + 1) * 2 >= rows.Length)" @onclick="() => page++">@T("Next", "次へ")</button>
-            <strong>@T("Filtered total", "抽出結果の合計") <output id="grid-sum">@rows.Sum(r => r.Amount())</output></strong>
+            <span>@(page + 1) / @Math.Max(1, (rows.Length + 1) / 2)</span>
+            <strong class="grid-total">@T("Total across pages", "全ページの合計") <output id="grid-sum">@rows.Sum(r => r.Amount())</output></strong>
+        </div>
+        <div class="grid-tools grid-inspector">
             @{ var detail = editor.Bind(selected.Depot, selected.Id); }
             <span>@T("Detail", "詳細") · @detail.Name @T("price", "単価")</span>
             @Input(detail.Price, "grid-detail", T("Detail price", "詳細の単価"))
@@ -97,6 +118,8 @@
             </button>
             <button id="grid-revert" disabled="@(!editor.Access.CanEdit)" @onclick="RevertRow">@T("Revert product", "商品単位で戻す")</button>
         </div>
+        <details class="lab-options" id="grid-manual">
+        <summary>@T("Select by row number or across pages", "行番号で指定・ページをまたいで選択")</summary>
         <div class="grid-tools">
             <label>@T("First row", "開始行") <input id="grid-start" type="number" min="1" max="@rows.Length" @bind="start" /></label>
             <label>@T("Last row", "終了行") <input id="grid-end" type="number" min="1" max="@rows.Length" @bind="end" /></label>
@@ -115,8 +138,9 @@
             <textarea id="grid-clipboard" rows="1" disabled="@(!editor.Access.Focusable || range == null)"
                       data-tsv="@clipboard" @onchange="e => Paste(range, e.Value?.ToString())"></textarea>
         </label>
-        <p id="grid-result" role="status">@status</p>
+        </details>
     }
+    <p id="grid-result" role="status">@status</p>
     @foreach (var issue in issues)
     {
         @if (issue.Target.Length != 0 && editor.Access.Focusable)
@@ -140,9 +164,12 @@
     private bool sort, group;
     private int start = 1, end = 1, page;
     private (int Depot, int Id) selected = (1, 7);
+    private ElementReference gridRoot;
+    private readonly Immutive.StructuralView.Inputs.GridClipboard grid = new();
     private string? focus;
     private string T(string en, string ja) => Japanese ? ja : en;
     private RenderFragment Input(EditCell cell, string id, string label) => @<input
+        @oncopy:preventDefault="@(!cell.Access.CanCopy)" @oncut:preventDefault="@(!cell.Access.CanCopy)"
         id="@id" aria-label="@label" aria-invalid="@(cell.IsInvalid ? "true" : "false")"
         class="@(cell.IsChanged ? "modified" : null)" disabled="@(!cell.Access.Focusable)"
         readonly="@(!cell.Access.CanEdit)" value="@cell.Text"
@@ -162,8 +189,6 @@
             "fee" => new[] { r.Fee },
             _ => new[] { r.Price, r.Fee }
         }));
-    private string? Highlight(int i, bool price) =>
-        start <= i && i <= end && columns != (price ? "fee" : "price") ? "selected" : null;
     private void SelectAll(int count) => (start, end) = (1, count);
     private void ResetPage() => (start, end, page) = (1, 1, 0);
     private void Carrier(ChangeEventArgs e) =>
@@ -191,6 +216,15 @@
         ResetPage();
     }
     private void Reset() { selected = (1, 7); editor.Session.Revert(); ResetPage(); status = ""; }
+    private async Task CopySample()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", "7\t2\n6\t3");
+            status = T("Sample copied. Click the price of Pen and press Ctrl+V.", "見本をコピーしました。Pen の単価をクリックし、Ctrl+V で貼り付けます。");
+        }
+        catch (JSException) { status = T("Copy the four sample cells manually.", "見本の4セルを手動でコピーしてください。"); }
+    }
     private void Paste(EditRange? range, string? value)
     {
         if (range == null || value == null) return;
@@ -226,6 +260,7 @@
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await grid.Attach(JS, gridRoot);
         if (focus is { } id) { focus = null; await JS.InvokeVoidAsync("focusProductCell", id); }
     }
     private Task Save()
@@ -241,5 +276,5 @@
         status = "";
         StateHasChanged();
     });
-    public void Dispose() => editor.Session.Changed -= Refresh;
+    public void Dispose() { grid.Dispose(); editor.Session.Changed -= Refresh; }
 }
