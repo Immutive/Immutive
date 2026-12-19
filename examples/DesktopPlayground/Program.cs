@@ -141,6 +141,18 @@ internal static class Program
                 .SelectMany(p => p.Controls.OfType<TextBox>()).Single(b => b.AccessibleName == "City");
             var remote = ((W.StackPanel)((W.ScrollViewer)rightAddress.Content).Content).Children.OfType<W.StackPanel>()
                 .SelectMany(p => p.Children.OfType<W.TextBox>()).Single(b => AutomationProperties.GetName(b) == "City");
+            void CheckSinceOpen(int count)
+            {
+                string suffix = "Changed since opening " + count;
+                Assert(leftAddress.FindForm()!.Text.EndsWith(suffix, StringComparison.Ordinal) &&
+                    System.Windows.Window.GetWindow(rightAddress)!.Title.EndsWith(suffix, StringComparison.Ordinal),
+                    "Independent detail baseline");
+            }
+            CheckSinceOpen(0);
+            city.Text = "Kyoto";
+            CheckSinceOpen(1);
+            city.Text = "Tokyo";
+            CheckSinceOpen(0);
             city.Text = "Kyoto";
             string Summary(int row) => leftOrders.Rows[row].Cells[addressIndex].Value?.ToString() ?? "";
             Assert(remote.Text == "Kyoto" && Summary(0).Contains("Kyoto · HQ"), "Live group summary");

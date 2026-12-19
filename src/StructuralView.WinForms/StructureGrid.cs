@@ -32,6 +32,10 @@ public sealed partial class StructureGrid : DataGridView
         if (FindForm() is { } owner) window.Show(owner);
         else window.Show();
     }
+    private void UpdateTitle(string title)
+    {
+        if (detailWindow != null) detailWindow.Text = title;
+    }
     private void CloseDetail() => detailWindow?.Close();
     private void ReturnFocus(int row, int col)
     {

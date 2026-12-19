@@ -14,7 +14,9 @@
     var leaves = Options.GroupColumns.Count == 0 ? view.Items : Leaves(view.Items).ToList();
     var opened = openAddress == null ? null : view.Items.FirstOrDefault(i =>
         i.Member.Address == openAddress && i.Children != null && i.Access.Focusable && !edit.IsSaving);
-    if (opened == null) openAddress = null;
+    if (opened == null) { openAddress = null; baseline.Clear(); }
+    var sinceOpen = opened == null ? 0 : baseline.Count(opened.Member.Address,
+        opened.Children!.Select(i => (i.Member.Address, i.DetailState)));
     var pending = leaves.Where(i => i.Pending).ToArray();
     var problems = view.Problems;
     var errors = leaves.Where(i => i.Invalid).ToArray();
@@ -220,6 +222,7 @@
     {
         <fieldset class="sv-group-detail" @key="opened.Member.Address">
             <legend>@opened.Path @Count(children)</legend>
+            <span class="sv-since-open">@L("Changed since opening", "詳細を開いてからの変更") @sinceOpen</span>
             <button type="button" class="sv-close-group" @ref="closeButton" @onclick="() => Close(opened, view)">@L("Close", "閉じる")</button>
             @foreach (var sectionItems in children.GroupBy(i => i.Style.Group ?? ""))
             {
@@ -276,6 +279,7 @@
     private readonly Dictionary<string, ElementReference> elements = new();
     private string L(string en, string ja) => Language.TwoLetterISOLanguageName == "ja" ? ja : en;
     private static string Pressed(bool value) => value ? "true" : "false";
+    private readonly Immutive.StructuralView.Inputs.DetailBaseline baseline = new();
     private string? openAddress;
     private ElementReference closeButton;
     private bool focusClose;
@@ -364,6 +368,7 @@
         edit = next;
         edit.Changed += Changed;
         review = onlyChanges = allRows = false;
+        baseline.Clear();
         tab = target = notice = openAddress = null;
     }
     private bool ExternalUpdate => Session == null &&

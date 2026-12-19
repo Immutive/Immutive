@@ -33,7 +33,7 @@ public sealed partial class StructureGrid
         ArgumentNullException.ThrowIfNull(session);
         var id = session.RepeatId(repeat);
         culture ??= CultureInfo.CurrentCulture;
-        var grid = new StructureGrid();
+        var grid = new StructureGrid { japanese = culture.TwoLetterISOLanguageName == "ja" };
         var formats = columns.Count == 0 ? null : columns.ToDictionary(c => c.Id,
             c => new Func<Func<string, EditCell?>, string>(c.Format));
         void Update(object? sender, EventArgs args)
@@ -65,6 +65,14 @@ public sealed partial class StructureGrid
         return grid;
     }
 
+    private readonly Immutive.StructuralView.Inputs.DetailBaseline baseline = new();
+    private bool japanese;
+    private string Title(StructureEditor.Entry group)
+    {
+        int count = baseline.Count(group.Address, group.Children!.Select(e => (e.Address, e.DetailState)));
+        return group.Label + (japanese ? " · 詳細を開いてからの変更 " : " · Changed since opening ") + count;
+    }
+
     private string? opened;
     private StructureEditor? editor;
 
@@ -81,12 +89,13 @@ public sealed partial class StructureGrid
         opened = item.Address;
         editor = StructureEditor.Detail();
         editor.Render(children);
-        ShowDetail(item.Label, editor);
+        ShowDetail(Title(item), editor);
         return editor;
     }
 
     private void ClosedDetail()
     {
+        baseline.Clear();
         editor?.Dispose();
         editor = null;
         var address = opened;
@@ -124,7 +133,11 @@ public sealed partial class StructureGrid
             if (opened != null)
             {
                 var group = rows.SelectMany(r => r).FirstOrDefault(i => i.Address == opened);
-                if (group is { Access.Focusable: true, Children: { } children }) editor!.Render(children);
+                if (group is { Access.Focusable: true, Children: { } children })
+                {
+                    editor!.Render(children);
+                    UpdateTitle(Title(group));
+                }
                 else CloseDetail();
             }
         }

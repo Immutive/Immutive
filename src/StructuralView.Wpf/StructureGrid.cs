@@ -40,6 +40,10 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         window.Closed += (_, _) => { detailWindow = null; ClosedDetail(); };
         window.Show();
     }
+    private void UpdateTitle(string title)
+    {
+        if (detailWindow != null) detailWindow.Title = title;
+    }
     private void CloseDetail() => detailWindow?.Close();
     private void ReturnFocus(int row, int col)
     {

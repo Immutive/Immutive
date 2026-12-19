@@ -92,6 +92,7 @@ public sealed partial class StructureEditor
     internal sealed record Entry(string Id, string Address, string Group, string Label, string Text, bool Boolean,
         EditCell? Cell, Action? Revert, EditAccess Access, string? Original, string? Error, string Undo)
     {
+        internal object? DetailState { get; init; }
         internal List<Entry>? Children { get; init; }
         internal string Caption => Label + (Original == null ? "" : " ✎") + (Error == null ? "" : " !");
         internal string Detail => string.Join(" · ", new[] { Original, Error }.Where(s => s != null));
@@ -125,7 +126,8 @@ public sealed partial class StructureEditor
             string? before = cell.IsChanged ? (Japanese ? "元の値 " : "Original ") +
                 (field.OriginalValue is null ? "null" : Scalar<V>.Format(field.OriginalValue, culture)) : null;
             Items.Add(new(m.Id, m.Address, group, m.Label(culture), cell.Text!, typeof(V) == typeof(bool),
-                cell, field.Revert, rule, before, error, Japanese ? "元に戻す" : "Undo"));
+                cell, field.Revert, rule, before, error, Japanese ? "元に戻す" : "Undo")
+                { DetailState = insideGroup ? (field.Value, field.InvalidText) : null });
         }
 
         public void Display<V>(EditMember m, Func<V> read)
