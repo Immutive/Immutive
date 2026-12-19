@@ -1,4 +1,5 @@
 using System.Globalization;
+using Immutive.StructuralView.Inputs;
 using Immutive.StructuralView.Editing;
 
 #if WINFORMS
@@ -62,6 +63,7 @@ public sealed partial class StructureGrid
         session.Changed += Update;
         grid.detach = () => session.Changed -= Update;
         grid.paste = (range, text) => session.Paste(range, text, e => e is ArgumentException);
+        grid.InstallMenu();
         return grid;
     }
 
@@ -166,7 +168,7 @@ public sealed partial class StructureGrid
         }
     }
 
-    private EditRange? Rectangle()
+    private (int Top, int Left, int Bottom, int Right)? Rectangle()
     {
         if (paste == null || refreshing || queued || editing >= 0) return null;
         var selected = Selection().ToHashSet();
@@ -174,24 +176,57 @@ public sealed partial class StructureGrid
         int top = selected.Min(p => p.Row), bottom = selected.Max(p => p.Row);
         int left = selected.Min(p => p.Col), right = selected.Max(p => p.Col);
         if ((long)(bottom - top + 1) * (right - left + 1) != selected.Count) return null;
-        var rows = new List<EditCell[]>();
-        for (int i = top; i <= bottom; i++)
-        {
-            var cells = new List<EditCell>();
-            for (int j = left; j <= right; j++)
-            {
-                if (At(i, j)?.Cell is not { } cell) return null;
-                cells.Add(cell);
-            }
-            rows.Add(cells.ToArray());
-        }
-        return new(rows);
+        return (top, left, bottom, right);
     }
 
-    public string? CopySelection() => Rectangle()?.Copy();
+    public string? CopySelection()
+    {
+        if (Rectangle() is not { } rect) return null;
+        var output = new System.Text.StringBuilder();
+        try
+        {
+            for (int i = rect.Top; i <= rect.Bottom; i++)
+            {
+                if (i != rect.Top) output.Append("\r\n");
+                for (int j = rect.Left; j <= rect.Right; j++)
+                {
+                    if (At(i, j) is not { } entry || !(entry.Cell?.Access ?? entry.DisplayAccess?.Invoke() ?? default).CanCopy)
+                        return null;
+                    if (j != rect.Left) output.Append('\t');
+                    output.Append(ClipboardText.Encode(entry.Cell?.Text ?? entry.Text,
+                        entry.TextValue || entry.Cell?.IsInvalid == true));
+                }
+            }
+            return output.ToString();
+        }
+        catch (InvalidOperationException) { return null; }
+    }
 
     public PasteResult PasteSelection(string text) =>
-        Rectangle() is { } range && paste != null ? paste(range, text) : PasteResult.Shape;
+        Rectangle() is { } rect ? PasteAt(rect.Top, rect.Left, text) : PasteResult.Shape;
+
+    private PasteResult PasteAt(int top, int left, string text)
+    {
+        if (paste == null || At(top, left) == null) return PasteResult.Shape;
+        // Use the source footprint once. Never tile a large selection or clip a protected column.
+        // 選択範囲の左上から元の大きさで一度だけ貼り付ける。繰り返しや切り捨ては行わない。
+        var inputs = ClipboardText.Decode(text, data.Length - top, data[top].Length - left);
+        if (inputs == null || inputs.Any(row => row.Count != inputs[0].Count)) return PasteResult.Shape;
+        var rows = new List<EditCell[]>();
+        for (int i = 0; i < inputs.Count; i++)
+        {
+            var cells = new EditCell[inputs[i].Count];
+            for (int j = 0; j < cells.Length; j++)
+            {
+                if (At(top + i, left + j)?.Cell is not { } cell) return PasteResult.Denied;
+                cells[j] = cell;
+            }
+            rows.Add(cells);
+        }
+        return paste(new EditRange(rows), text);
+    }
+
+    private bool CanPasteHere() => Rectangle() is { } r && At(r.Top, r.Left)?.Cell?.Access.CanEdit == true;
 
     private void Transfer(bool copy)
     {
@@ -212,8 +247,8 @@ public sealed partial class StructureGrid
             long before = revision;
             if (Rectangle() is not { } range) return false;
             var text = ReadClipboard();
-            return text != null && before == revision && paste != null &&
-                paste(range, text) == PasteResult.Applied;
+            return text != null && before == revision && Rectangle() == range &&
+                PasteAt(range.Top, range.Left, text) == PasteResult.Applied;
         }
         catch (System.Runtime.InteropServices.ExternalException) { return false; } // Clipboard temporarily busy.
     }

@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../StructuralView/StructuralView.csproj" />
     <ProjectReference Include="../StructuralView.Validation/StructuralView.Validation.csproj" />
+    <Compile Include="../Inputs/ClipboardText.cs" Link="Shared/ClipboardText.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>

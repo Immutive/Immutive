@@ -30,6 +30,47 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         ItemsSource = null;
     }
 
+    private void InstallMenu()
+    {
+        var menu = new ContextMenu();
+        MenuItem Add(string id, string label, string shortcut, Action action)
+        {
+            var item = new MenuItem { Name = id, Header = label, InputGestureText = shortcut };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+            return item;
+        }
+        var copy = Add("Copy", japanese ? "コピー" : "Copy", "Ctrl+C", () => Transfer(true));
+        var pasteItem = Add("Paste", japanese ? "貼り付け" : "Paste", "Ctrl+V", () => Transfer(false));
+        menu.Items.Add(new Separator());
+        Add("SelectAll", japanese ? "すべて選択" : "Select all", "Ctrl+A", SelectAllCells);
+        menu.Opened += (_, _) =>
+        {
+            copy.IsEnabled = CopySelection() != null;
+            pasteItem.IsEnabled = CanPasteHere();
+        };
+        ContextMenu = menu;
+    }
+
+    protected override void OnPreviewMouseRightButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseRightButtonDown(e);
+        if (e.Handled || editing >= 0) return;
+        for (var node = e.OriginalSource as Visual; node != null && node != this;
+             node = VisualTreeHelper.GetParent(node) as Visual)
+        {
+            if (node is not DataGridCell cell) continue;
+            if (!cell.IsSelected)
+            {
+                SelectedCells.Clear();
+                CurrentCell = new DataGridCellInfo(cell);
+                cell.IsSelected = true;
+                cell.Focus();
+            }
+            break;
+        }
+    }
+
     private Window? detailWindow;
     private (int, int) Position() => CurrentCell.IsValid ? (Items.IndexOf(CurrentItem), Columns.IndexOf(CurrentColumn)) : (-1, -1);
     private void ShowDetail(string title, StructureEditor control)

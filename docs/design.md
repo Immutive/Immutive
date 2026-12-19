@@ -334,7 +334,7 @@ Review lists visible fields that differ under schema comparison and structural r
 
 In [the shipment editor](../site/Playground/GeneratedEditorDemo.razor), choose Review and download the draft HTML report. It includes the same fields and row operations across pages, in the current language and numeric culture, before display rounding. Download requires a nonempty review, valid inputs, no locked changes and copy access to every listed field and row operation. The report does not save or approve the draft.
 
-Drag across inputs or hold Shift and use the arrow keys. Press Ctrl+C, click the top-left destination and press Ctrl+V. When selecting multiple destination cells, match the rectangle exactly. Escape clears the selection. The whole paste fails if it exceeds the current page or includes invalid values or protected cells. Select again after sorting or filtering.
+Drag across inputs or hold Shift and use the arrow keys. Press Ctrl+C, click the top-left destination and press Ctrl+V. For a multi-cell destination, paste the source once starting at the top left, regardless of the selection size. Escape clears the selection. The whole paste fails if it exceeds the current page or includes invalid values or protected cells. Select again after sorting or filtering.
 
 Use Copy or paste a range to select the first and last visible rows (one-based) and columns. Keys and computed columns are excluded. Custom inputs share the same conversion and access rules. Reselect if the session changes while reading the clipboard. Browser clipboard permission is required. Attach validation results with the field’s Problem method to navigate to an input across tabs. Counts distinguish errors from changes.
 
@@ -356,7 +356,9 @@ Update the session, deliver notifications and dispose controls on the same UI th
 
 In the [Windows Playground](../examples/DesktopPlayground/Program.cs), `Shipment.StructureFields.Parcels.Source` selects the typed repeat. Pass it to `StructureGrid.Create(session, parcels)` in WinForms or WPF to generate DataGridView or DataGrid columns. RepeatId checks the schema against the session. Use a keyed collection of scalar columns outside any other repeat. A selection that would lose its parent row is rejected.
 
-Finish editing the current cell, then select price and quantity for two rows. Ctrl+C and Ctrl+V transfer the selected rectangle as tab-separated values. Select the same dimensions for paste. CopySelection returns null when copying is unavailable. PasteSelection returns a PasteResult. Keys, computed columns, gaps, denied access, conversion failures and validation errors prevent partial writes. Read-only input columns can still be copied with permission.
+Finish editing the cell. Select prices and quantities for two rows and press Ctrl+C. Select the first destination price and press Ctrl+V. The source is written once from the top left, regardless of the selection size. Gaps, overflow, protected cells and conversion failures reject the whole paste. Keys and calculated values can be copied with permission but cannot be overwritten. CopySelection returns null when copying is unavailable. PasteSelection returns a PasteResult.
+
+Right-click to copy, paste or select all. Right-clicking outside the selection starts a new selection at that cell. Add, remove or reorder items in `grid.ContextMenuStrip.Items` (WinForms) or `grid.ContextMenu.Items` (WPF). The commands have Name values Copy, Paste and SelectAll. You can also replace the menu. The Windows sample adds a command to reset the shipment.
 
 Rows follow session order. Reselect after moving rows or changing column visibility. Start with small tables because all rows are evaluated. Browser paging does not apply.
 

@@ -16,8 +16,52 @@ public sealed partial class StructureGrid : DataGridView
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) DetachGrid();
+        if (disposing)
+        {
+            DetachGrid();
+            defaultMenu?.Dispose();
+            defaultMenu = null;
+        }
         base.Dispose(disposing);
+    }
+
+    private ContextMenuStrip? defaultMenu;
+
+    private void InstallMenu()
+    {
+        var menu = defaultMenu = new ContextMenuStrip();
+        ToolStripMenuItem Add(string id, string label, string shortcut, Action action)
+        {
+            var item = new ToolStripMenuItem(label, null, (_, _) => action())
+                { Name = id, ShortcutKeyDisplayString = shortcut };
+            menu.Items.Add(item);
+            return item;
+        }
+        var copy = Add("Copy", japanese ? "コピー" : "Copy", "Ctrl+C", () => Transfer(true));
+        var pasteItem = Add("Paste", japanese ? "貼り付け" : "Paste", "Ctrl+V", () => Transfer(false));
+        menu.Items.Add(new ToolStripSeparator());
+        Add("SelectAll", japanese ? "すべて選択" : "Select all", "Ctrl+A", SelectAll);
+        menu.Opening += (_, _) =>
+        {
+            copy.Enabled = CopySelection() != null;
+            pasteItem.Enabled = CanPasteHere();
+        };
+        ContextMenuStrip = menu;
+    }
+
+    protected override void OnCellMouseDown(DataGridViewCellMouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Right && e.RowIndex >= 0 && e.ColumnIndex >= 0 && !IsCurrentCellInEditMode)
+        {
+            var cell = Rows[e.RowIndex].Cells[e.ColumnIndex];
+            if (!cell.Selected)
+            {
+                ClearSelection();
+                CurrentCell = cell;
+                cell.Selected = true;
+            }
+        }
+        base.OnCellMouseDown(e);
     }
 
     private Form? detailWindow;
