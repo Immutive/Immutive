@@ -78,7 +78,11 @@
     }
     @if (review)
     {
-        <div class="sv-scroll">
+        bool exportable = CanReport(view, pending);
+        <button type="button" class="sv-report" disabled="@(!exportable)" @onclick="DownloadReport">
+            @L("Download draft report (HTML)", "変更レポートをダウンロード（確定前・HTML）")
+        </button>
+        <div class="sv-scroll" @oncopy:preventDefault="@(!exportable)">
             <table class="sv-diff">
                 <thead><tr><th>@L("Field", "項目")</th><th>@L("Before", "変更前")</th><th>@L("After", "変更後")</th></tr></thead>
                 <tbody>

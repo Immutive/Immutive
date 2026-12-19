@@ -667,6 +667,23 @@ def check_editor_touch(browser, base):
         touch.close()
 
 
+def check_report(page, root, language, *expected):
+    with page.expect_download() as download:
+        root.locator(".sv-report").click()
+    file = download.value
+    assert file.suggested_filename == "draft-changes.html"
+    result = page.evaluate("""html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return [doc.documentElement.lang, doc.title, doc.querySelectorAll('script,img').length,
+                [...doc.querySelectorAll('tbody tr')].map(row => [...row.cells].map(c => c.textContent))];
+    }""", file.path().read_text(encoding="utf-8"))
+    assert result[:3] == [language, "変更内容（確定前）" if language == "ja" else "Draft changes", 0]
+    assert result[3] == root.locator(".sv-diff tbody tr").evaluate_all(
+        "rows => rows.map(row => [...row.cells].map(c => c.textContent))")
+    for text in expected:
+        assert any(text in cell for row in result[3] for cell in row), text
+
+
 def check_group_column(page):
     section = page.locator("#group-demo")
     section.locator("summary").first.click()
@@ -830,10 +847,16 @@ def check_group_column(page):
     site.locator("input").press("Control+a")
     site.locator("input").press("Control+c")
     assert page.evaluate("navigator.clipboard.readText()") == "sentinel", "copy not blocked"
+    root.locator(".sv-review").click()
+    expect(root.locator(".sv-report")).to_be_disabled()
+    root.locator(".sv-review").click()
     section.locator("#group-remove").click()
     expect(detail).to_have_count(0)
     expect(buttons).to_have_count(1)
     expect(buttons.first).to_contain_text("Osaka")
+    root.locator(".sv-review").click()
+    check_report(page, root, "en", "Removed")
+    root.locator(".sv-review").click()
     root.locator(".sv-reset").click()
     section.locator("#group-no-copy").uncheck()
     section.locator("summary").first.click()
@@ -857,6 +880,7 @@ def check_pages(page):
     expect(first).to_have_value("9999", timeout=30000)
     expect(rows).to_have_count(50)
     root.locator(".sv-review").click()
+    check_report(page, root, "en", "10000", "4")
     root.locator(".sv-diff button").click()
     expect(last).to_be_focused(timeout=30000)
     expect(last).to_have_value("4")
@@ -897,6 +921,9 @@ def check_pages(page):
     root.locator(".sv-error").click()
     expect(last).to_be_focused(timeout=15000)
     expect(last).to_have_value("1e-")
+    root.locator(".sv-review").click()
+    expect(root.locator(".sv-report")).to_be_disabled()
+    root.locator(".sv-review").click()
     last.fill("9000")
     last.press("Tab")
     expect(root.locator(".sv-summary")).to_contain_text("2 changed")
@@ -906,6 +933,7 @@ def check_pages(page):
     expect(last).to_have_value("9000")
     root.locator(".sv-review").click()
     expect(root.locator(".sv-diff tbody tr")).to_have_count(2)
+    check_report(page, root, "en", "9000")
     root.locator(".sv-review").click()
     root.locator(".sv-only").uncheck()
     expect(number).to_have_value("200")
@@ -1059,6 +1087,7 @@ def check_app(page, base):
     form.locator(".sv-review").click()
     expect(form.locator(".sv-diff")).to_contain_text("1.23456789")
     expect(form.locator(".sv-diff")).to_contain_text("1.2349")
+    check_report(page, form, "en", "1.23456789", "1.2349")
     form.locator(".sv-review").click()
     form.locator(".sv-reset").click()
     at("#auto-round").uncheck()
@@ -1069,6 +1098,11 @@ def check_app(page, base):
     form.locator(".sv-error").click()
     expect(end).to_be_focused()
     form.locator(".sv-reset").click()
+    literal = "<img src=x> & <script>1</script>"
+    enter(note.locator("input"), literal)
+    form.locator(".sv-review").click()
+    check_report(page, form, "en", literal)
+    form.locator(".sv-review").click()
     enter(note.locator("input"), "")
     expect(note.locator("details span")).to_have_text("Box")
     note.locator(".sv-null").click()
@@ -1117,6 +1151,7 @@ def check_app(page, base):
     expect(form.locator(".sv-save")).to_be_disabled()
     form.locator(".sv-review").click()
     expect(form.locator(".sv-diff tbody tr")).to_have_count(0)
+    expect(form.locator(".sv-report")).to_be_disabled()
     form.locator(".sv-review").click()
     at("#auto-access").select_option("Editable")
     at("#auto-units").uncheck()
@@ -1126,6 +1161,7 @@ def check_app(page, base):
     expect(form.locator(".sv-table tbody tr")).to_have_count(1)
     form.locator(".sv-review").click()
     expect(form.locator(".sv-diff")).to_contain_text("12,5")
+    check_report(page, form, "ja", "12,5")
     form.locator(".sv-review").click()
     form.locator(".sv-only").uncheck()
     price.locator(".sv-undo").click()
