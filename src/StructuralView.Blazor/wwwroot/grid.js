@@ -1,4 +1,4 @@
-// Only estimate the destination size for a single anchor. EditRange validates the TSV.
+// Only estimate the destination size from the top-left cell. EditRange validates the TSV.
 function extent(text) {
     let rows = 1, columns = 1, quoted = false, start = true;
     for (let i = 0; i < text.length; i++) {
@@ -122,10 +122,10 @@ export function attach(root, receiver) {
         if (s.token !== s.grid.dataset.svGrid) return clear();
         const text = copying ? null : e.clipboardData.getData('text/plain');
         const bounds = [...s.rect];
-        if (!copying && s.marked.length === 1) {
+        if (!copying) {
             const [height, width] = extent(text);
-            bounds[2] += height - 1;
-            bounds[3] += width - 1;
+            bounds[2] = bounds[0] + height - 1;
+            bounds[3] = bounds[1] + width - 1;
         }
         try {
             const result = await receiver.invokeMethodAsync('Transfer', Number(s.token), ...bounds, text);

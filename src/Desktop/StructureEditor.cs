@@ -92,6 +92,8 @@ public sealed partial class StructureEditor
     internal sealed record Entry(string Id, string Address, string Group, string Label, string Text, bool Boolean,
         EditCell? Cell, Action? Revert, EditAccess Access, string? Original, string? Error, string Undo)
     {
+        internal bool TextValue { get; init; }
+        internal Func<EditAccess>? DisplayAccess { get; init; }
         internal object? DetailState { get; init; }
         internal List<Entry>? Children { get; init; }
         internal string Caption => Label + (Original == null ? "" : " ✎") + (Error == null ? "" : " !");
@@ -127,18 +129,21 @@ public sealed partial class StructureEditor
                 (field.OriginalValue is null ? "null" : Scalar<V>.Format(field.OriginalValue, culture)) : null;
             Items.Add(new(m.Id, m.Address, group, m.Label(culture), cell.Text!, typeof(V) == typeof(bool),
                 cell, field.Revert, rule, before, error, Japanese ? "元に戻す" : "Undo")
-                { DetailState = insideGroup ? (field.Value, field.InvalidText) : null });
+                { TextValue = typeof(V) == typeof(string), DetailState = insideGroup ? (field.Value, field.InvalidText) : null });
         }
 
         public void Display<V>(EditMember m, Func<V> read)
         {
             if (tableId != null && !collecting) return;
-            var rule = parent().Restrict(Access(m)).Restrict(new(EditMode.ReadOnly));
+            var ancestor = parent;
+            EditAccess Policy() => ancestor().Restrict(Access(m)).Restrict(new(EditMode.ReadOnly));
+            var rule = Policy();
             if (!rule.Visible) return;
             string text;
             try { text = Scalar<V>.Format(read(), culture); }
             catch (ArgumentException) { text = "—"; }
-            Items.Add(new(m.Id, m.Address, group, m.Label(culture), text, false, null, null, rule, null, null, ""));
+            Items.Add(new(m.Id, m.Address, group, m.Label(culture), text, false, null, null, rule, null, null, "")
+                { TextValue = typeof(V) == typeof(string), DisplayAccess = Policy });
         }
 
         public void Group(EditMember m, IEditFields fields)

@@ -32,6 +32,16 @@ internal static class Program
         var parcels = Shipment.StructureFields.Parcels.Source;
         using var leftGrid = FormsGrid.Create(session, parcels, Policy, CultureInfo.InvariantCulture);
         using var rightGrid = WpfGrid.Create(session, parcels, Policy, CultureInfo.InvariantCulture);
+        // Extend the native menus without replacing the built-in clipboard commands.
+        // 標準のコピー・貼り付けを残し、アプリ固有の操作を末尾に追加する。
+        var formsMenu = leftGrid.ContextMenuStrip!;
+        var wpfMenu = rightGrid.ContextMenu!;
+        formsMenu.Items.Add(new ToolStripSeparator());
+        formsMenu.Items.Add("Reset shipment", null, (_, _) => session.Revert());
+        wpfMenu.Items.Add(new W.Separator());
+        var resetItem = new W.MenuItem { Header = "Reset shipment" };
+        resetItem.Click += (_, _) => session.Revert();
+        wpfMenu.Items.Add(resetItem);
         // The summary receives formatted values only for permitted fields of this row.
         // 要約には、同じ行で表示・コピーを許可した子項目の値だけを渡す。
         var orders = Deliveries.StructureFields.Orders;
@@ -212,7 +222,7 @@ internal static class Program
             Assert(leftOrders.PasteSelection("3\t9\t4") != PasteResult.Applied &&
                 deliveries.Fields.Orders.ByKey(8).Quantity.Value == 2, "Group paste");
             Console.WriteLine("Group columns: editing, summary, row move, read only, redaction");
-            void SelectPrices()
+            void SelectPrices(int height = 2, int width = 2)
             {
                 // Realize the grid before addressing WPF's virtualized cell selection.
                 // WPF の仮想化されたセルを選択する前に、表示列を確定する。
@@ -221,8 +231,8 @@ internal static class Program
                 rightGrid.UpdateLayout();
                 leftGrid.ClearSelection();
                 rightGrid.SelectedCells.Clear();
-                for (int i = 0; i < 2; i++)
-                    for (int j = 1; j <= 2; j++)
+                for (int i = 0; i < height; i++)
+                    for (int j = 1; j <= width; j++)
                     {
                         leftGrid.Rows[i].Cells[j].Selected = true;
                         var column = rightGrid.ColumnFromDisplayIndex(j);
@@ -230,7 +240,7 @@ internal static class Program
                             rightGrid.Items.IndexOf(rightGrid.Items[i]) == i, $"Grid coordinate {i},{j}");
                         rightGrid.SelectedCells.Add(new W.DataGridCellInfo(rightGrid.Items[i], column));
                     }
-                Assert(rightGrid.SelectedCells.Count == 4, "Four distinct cells");
+                Assert(rightGrid.SelectedCells.Count == height * width, "Distinct selected cells");
             }
 
             Assert(leftGrid.ColumnCount == 4 && rightGrid.Columns.Count == 4, "Grid shape");
@@ -238,6 +248,32 @@ internal static class Program
             const string before = "5\t2\r\n6\t1";
             const string after = "12\t3\r\n8\t4";
             Assert(leftGrid.CopySelection() == before && rightGrid.CopySelection() == before, "Display order");
+            void WpfClick(W.MenuItem item) => item.RaiseEvent(new System.Windows.RoutedEventArgs(W.MenuItem.ClickEvent));
+            W.MenuItem Command(string name) => wpfMenu.Items.OfType<W.MenuItem>().Single(item => item.Name == name);
+            formsMenu.Items["SelectAll"]!.PerformClick();
+            WpfClick(Command("SelectAll"));
+            const string full = "7\t5\t2\t10\r\n8\t6\t1\t6";
+            Assert(leftGrid.CopySelection() == full && rightGrid.CopySelection() == full, "Keys and calculated totals");
+            SelectPrices(1, 1);
+            Assert(leftGrid.PasteSelection(after) == PasteResult.Applied, "Expand from one cell");
+            SelectPrices();
+            Assert(rightGrid.CopySelection() == after && rightGrid.PasteSelection("7") == PasteResult.Applied &&
+                leftGrid.CopySelection() == "7\t3\r\n8\t4", "Shrink without tiling");
+            WpfClick(resetItem);
+            Assert(!session.HasChanges, "Custom WPF menu");
+            SelectPrices(1, 2);
+            Assert(rightGrid.PasteSelection("9\r\n10") == PasteResult.Applied, "Replace row with column");
+            SelectPrices();
+            Assert(leftGrid.CopySelection() == "9\t2\r\n10\t1", "Only source footprint changes");
+            formsMenu.Items[formsMenu.Items.Count - 1].PerformClick();
+            Assert(!session.HasChanges, "Custom Forms menu");
+            SelectPrices(1, 1);
+            Assert(leftGrid.PasteSelection("10\n11\n12") == PasteResult.Shape &&
+                rightGrid.PasteSelection("10\t2\t3") == PasteResult.Denied &&
+                leftGrid.PasteSelection("9\t1\n7") == PasteResult.Shape &&
+                rightGrid.PasteSelection("8\t1\n9\tx") == PasteResult.Invalid &&
+                !session.HasChanges, "No clipping or partial writes");
+            SelectPrices();
             allowCopy = false;
             session.Refresh();
             Assert(leftGrid.CopySelection() == null && rightGrid.CopySelection() == null, "Copy permission");
@@ -247,11 +283,21 @@ internal static class Program
             {
                 // Only the disposable Windows runner opts in to replacing its clipboard.
                 // 使い捨ての Windows ランナーでのみクリップボードの書き換えを有効にする。
-                Clipboard.SetText(leftGrid.CopySelection()!);
+                formsMenu.Items["Copy"]!.PerformClick();
                 Assert(System.Windows.Clipboard.GetText() == before, "Read WinForms clipboard in WPF");
                 System.Windows.Clipboard.SetText(after);
-                Assert(leftGrid.PasteSelection(Clipboard.GetText()) == PasteResult.Applied &&
-                    rightGrid.CopySelection() == after, "Read WPF clipboard in WinForms");
+                SelectPrices(1, 1);
+                formsMenu.Items["Paste"]!.PerformClick();
+                SelectPrices();
+                Assert(rightGrid.CopySelection() == after, "Read WPF clipboard in WinForms");
+                Clipboard.SetText("sentinel");
+                WpfClick(Command("Copy"));
+                Assert(Clipboard.GetText() == after, "Read WPF menu copy in WinForms");
+                Clipboard.SetText(before);
+                SelectPrices(1, 1);
+                WpfClick(Command("Paste"));
+                SelectPrices();
+                Assert(leftGrid.CopySelection() == before, "Read WinForms clipboard in WPF menu");
                 session.Revert();
                 Console.WriteLine("Windows clipboard: WinForms <-> WPF");
             }
