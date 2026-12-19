@@ -373,6 +373,8 @@ The text resolver uses formatted inputs for the current row. It returns null for
 
 Blazor opens details below the table. Use Field to order inputs or replace individual controls. Fields with the same FieldStyle.Group heading appear together with their change and error counts. Changing pages keeps the detail bound to the original order. Closing it returns to the page that now contains that order and focuses its cell. On [Windows](../examples/DesktopPlayground/Program.cs), pass the same columns to StructureGrid.CreateWithGroups to open a separate window. Use groups directly on the row. Tables inside these groups are unsupported.
 
+The detail counts changes since opening separately from session changes. It compares visible inputs by typed value and unconverted text. Returning to the opening value removes the change. A previously hidden input starts counting when visible again. Reopening resets only this count.
+
 Closing the detail keeps the shared draft. Read-only groups allow viewing. Disabling or hiding the group closes the detail. Moving a row preserves its target. Removing the row or starting a save closes the detail. Failed saves retain the draft.
 
 ### Share a row query across views

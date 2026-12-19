@@ -12,6 +12,7 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
 {
     internal string? TableAddress { get; init; }
     internal object? RowKey { get; init; }
+    internal object? DetailState { get; init; }
     internal Item[]? Children { get; init; }
     internal EditAccess Access { get; init; }
     internal string? ParentAddress { get; init; }
@@ -102,7 +103,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         Register(Tab(style));
         Items.Add(new(m, label, Tab(style), Panel(style), table, row, Join(trail, label), style, input, null,
             Exact(field.OriginalValue), Exact(field.Value), field.IsChanged, nullable,
-            nullable && field.Value is null && field.InvalidText == null, Clear, Undo, Scalar<V>.Type, error) { TableAddress = tableAddress, RowKey = rowKey, ParentAddress = detail?.Address });
+            nullable && field.Value is null && field.InvalidText == null, Clear, Undo, Scalar<V>.Type, error) { DetailState = detail == null ? null : (field.Value, field.InvalidText),
+                TableAddress = tableAddress, RowKey = rowKey, ParentAddress = detail?.Address });
     }
 
     public void Display<V>(EditMember m, Func<V> read)
