@@ -34,6 +34,22 @@
 <script>document.querySelector(".loading").hidden = false;</script>
 <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
 <script>
+window.focusCatalogCell = (index, id) => {
+    const viewport = document.getElementById("vc-scroll");
+    if (!viewport) return;
+    const active = document.activeElement;
+    function focus() {
+        const cell = document.getElementById(id);
+        if (!cell || document.activeElement !== active) return false;
+        cell.focus();
+        return true;
+    }
+    if (focus()) return;
+    const observer = new MutationObserver(() => { if (focus()) observer.disconnect(); });
+    observer.observe(viewport, { childList: true, subtree: true });
+    setTimeout(() => observer.disconnect(), 3000);
+    viewport.scrollTop = index * 48;
+};
 window.focusProductCell = id => document.getElementById(id)?.focus();
 document.addEventListener("copy", event => {
     if (event.target.id !== "grid-clipboard") return;
