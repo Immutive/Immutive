@@ -7,7 +7,7 @@ namespace Immutive.StructuralView.Engine;
 
 internal static partial class ReflectionPresentation
 {
-    private static StructureDisplayResourceAttribute? DefaultResource(Type owner)
+    internal static StructureDisplayResourceAttribute? DefaultResource(Type owner)
         => owner.GetCustomAttribute<StructureDisplayResourceAttribute>(false)
             ?? owner.Assembly.GetCustomAttribute<StructureDisplayResourceAttribute>();
 
