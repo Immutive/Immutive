@@ -1,6 +1,78 @@
+using LegacyOrders;
+using ReflectionEditing;
 using Immutive.StructuralView.Editing;
 using EditingDomain;
 using Immutive.StructuralView;
+static async Task CheckOrders(bool measure)
+{
+    var start = System.Diagnostics.Stopwatch.GetTimestamp();
+    var adapter = new OrderEditor((o, lines) => o.Replace(lines));
+    var cold = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+    var order = new Order("East", [new(7, 5m, 1), new(8, 4m, 2)]);
+    var shipment = new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 4m, 2)], 5m, "box");
+    var legacy = adapter.Begin(order);
+    var generated = Shipment.StructureSchema.BeginEdit(shipment);
+    Check(!typeof(Order).Assembly.GetReferencedAssemblies().Any(a => a.Name!.Contains("StructuralView")),
+        "Independent DLL");
+    static void Deny<E>(Action action) where E : Exception
+    {
+        try { action(); }
+        catch (E) { return; }
+        throw new Exception("Unsafe mapping accepted");
+    }
+    Deny<NotSupportedException>(() => OrderEditor.RequireShape<DeliveryWindow>("Start", "End"));
+    Deny<NotSupportedException>(() => OrderEditor.RequireShape<Order>("Parcels"));
+    var cells = legacy.Fields.ByKey(7);
+    Deny<ArgumentException>(() => cells.Get<int>("Price"));
+    Deny<ArgumentException>(() => cells.Get<int>("Id"));
+    Deny<ArgumentException>(() => cells.Get<decimal>("Total"));
+    Check(!legacy.HasChanges, "Rejected binding mutated draft");
+    int left = 0, right = 0;
+    legacy.Changed += (_, _) => left++;
+    generated.Changed += (_, _) => right++;
+    legacy.Batch(f => { f.ByKey(7).Get<decimal>("Price").Set(9m); f.ByKey(7).Quantity.Set(3); });
+    generated.Batch(f => { f.Parcels.ByKey(7).Price.Set(9m); f.Parcels.ByKey(7).Quantity.Set(3); });
+    Check(left == 1 && right == 1 && legacy.Fields.PendingRows().Single().Key == 7 &&
+        generated.Fields.Parcels.PendingRows().Single().Key == 7, "Batch parity");
+    Check(legacy.TryBuild(out var a, out _) && generated.TryBuild(out var b, out _) &&
+        ReferenceEquals(a.Parcels[1], order.Parcels[1]) && a.ShippingLabel() == "East" &&
+        a.Parcels[0].Total == b.Parcels[0].Total && a.Parcels[0].Total == 27 &&
+        adapter.Schema.Compare(order, a).Changes.Count() == Shipment.StructureSchema.Compare(shipment, b).Changes.Count(),
+        "Comparison, factory and sharing");
+    cells.Price.SetInput("-", _ => (false, 0m));
+    generated.Fields.Parcels.ByKey(7).Price.SetInput("-", _ => (false, 0m));
+    Check(legacy.HasInvalidInput && generated.HasInvalidInput && !legacy.TryBuild(out _, out _) &&
+        !generated.TryBuild(out _, out _), "Invalid input parity");
+    legacy.Fields.Revert(7);
+    generated.Fields.Parcels.Revert(7);
+    Check(!legacy.HasChanges && !generated.HasChanges && left == right, "Undo parity");
+    cells.Quantity.Set(0);
+    Check(!legacy.TryBuild(out _, out var error, e => e is ArgumentOutOfRangeException) &&
+        error is ArgumentOutOfRangeException, "Constructor bypass");
+    cells.Quantity.Set(2);
+    generated.Fields.Parcels.ByKey(7).Quantity.Set(2);
+    legacy.Fields.Move(7, 1);
+    generated.Fields.Parcels.Move(7, 1);
+    Check(await legacy.CommitAsync((o, _) => Task.FromResult<Order?>(o)) &&
+        await generated.CommitAsync((s, _) => Task.FromResult<Shipment?>(s)) &&
+        legacy.Original.Parcels[1].Id == 7 && generated.Original.Parcels[1].Id == 7 &&
+        legacy.Original.Parcels[1].Total == 10 && generated.Original.Parcels[1].Total == 10 &&
+        !legacy.HasChanges && !generated.HasChanges, "Save parity");
+    Console.WriteLine("Legacy orders: batch, validation, comparison, save");
+    if (!measure) return;
+    Console.WriteLine($"First adapter {cold.TotalMilliseconds:F3} ms");
+    foreach (var price in new[] { legacy.Fields.ByKey(7).Price, generated.Fields.Parcels.ByKey(7).Price })
+    {
+        for (int i = 0; i < 1000; i++) price.Set(6 + i % 2);
+        var bytes = GC.GetAllocatedBytesForCurrentThread();
+        start = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (int i = 0; i < 10000; i++) price.Set(6 + i % 2);
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        Console.WriteLine($"Set {elapsed.TotalNanoseconds / 10000:F1} ns {bytes / 10000} B");
+    }
+}
+
 
 static void Check(bool ok, string message)
 {
@@ -13,6 +85,7 @@ static void Reject(Action action)
     throw new Exception("Stale or concurrent operation succeeded");
 }
 
+await CheckOrders(args.Contains("--measure-reflection"));
 await ValidationBaseline.Run();
 await DeclaredValidation.Run();
 Check(typeof(Shipment).Assembly != typeof(Program).Assembly, "Separate application");

@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="benchmarks/StructuralView.Benchmarks/StructuralView.Benchmarks.csproj" />
   <Project Path="examples/EditingDomain/EditingDomain.csproj" />
+  <Project Path="examples/LegacyOrders/LegacyOrders.csproj" />
   <Project Path="examples/OrderReview/OrderReview.csproj" />
   <Project Path="examples/OrderTree/OrderTree.csproj" />
   <Project Path="examples/ViewComposition/ViewComposition.csproj" />

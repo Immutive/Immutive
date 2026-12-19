@@ -399,3 +399,19 @@ Rows は呼び出した時点の全ページの対象と順序を固定します
 [商品表](../site/Playground/VirtualCatalog.razor)は Blazor の Virtualize で表示範囲の入力欄だけを作ります。コードを改名しても選択とフォーカスは不変の ID で追跡します。削除後の再追加には別の ID を割り当てます。エラーへの移動と選択範囲のコピーでは画面外も含めます。固定高 48 px の行を使う例です。
 
 [アプリの索引](../examples/EditingDomain/CatalogEditor.cs)は、商品コードの変更時に新旧の重複集合だけを、数量変更時に合計だけを更新します。行の入れ替え、全取消、保存後には索引を作り直します。全行の項目を保持するため初期コストは行数に比例します。[契約検査](../tests/EditingContracts/Program.cs)は全件再計算と照合します。測定は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-catalog` で実行します。
+
+### モデルを変更できない DLL で編集する
+
+[注文のアダプター](../examples/ReflectionEditing/OrderEditor.cs)は、属性のない [別 DLL](../examples/LegacyOrders/Order.cs) から `StructureSchema.From<Order>("shipment")` で定義を作り、明細を Id で識別します。スキーマを一度解決し、セッションごとに疎な変更を保持します。
+
+```csharp
+var adapter = new OrderEditor((original, lines) => original.Replace(lines));
+var edit = adapter.Begin(order);
+var row = edit.Fields.ByKey(7);
+row.Price.Set(9m);
+row.Get<int>("Quantity").Set(3);
+```
+
+実行時に選ぶ項目も型を確認し、キーと計算値は編集できません。明細の再構築は単一の公開コンストラクタと対応する読み取り専用の自動プロパティに限定しました。新たな非公開状態やコンストラクタを検出した場合は対応を見直してください。注文の非公開の出荷元は元の注文を受け取るファクトリで保持します。業務上の意味や任意のファクトリの正しさは型情報だけでは判定できません。
+
+これはアプリ側の実装例です。非公開フィールドを含むメタデータと動的な型解決を使うため、トリミングと Native AOT は保証しません。対象環境では生成版を優先してください。初回の解決時間と取得済みの項目を更新する時間は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-reflection` で別々に測定できます。
