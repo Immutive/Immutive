@@ -354,6 +354,106 @@ beforeSave.Set(25m);
 Check(await supply.CommitAsync((v, _) => Task.FromResult<Deliveries?>(v)), "Save view edit");
 Reject(() => beforeSave.Set(99m));
 Check(prices.Rows()[0].Fields.Price.Value == 25m, "Rebind view to saved session");
+static async Task CheckLifecycle(Shipment original)
+{
+    var session = Shipment.StructureSchema.BeginEdit(original);
+    var table = session.Fields.Parcels;
+    var price = table.ByKey(7).Price;
+    var quantity = table.ByKey(8).Quantity;
+    Check(!session.CanUndo && !session.Redo(), "History is opt-in");
+    session.EnableHistory(4);
+    int count = 0;
+    session.Changed += (_, _) => count++;
+    static EditCell Number<V>(EditField<V> field) where V : System.Numerics.INumber<V> =>
+        field.Bind(() => new(EditMode.Editable), v => v.ToString()!,
+            s => V.TryParse(s, null, out var v) ? (true, v) : (false, V.Zero));
+    var range = new EditRange([[Number(price), Number(quantity)]]);
+    Check(session.Paste(range, "11\t3") == PasteResult.Applied && count == 1, "Record a rectangle");
+    Check(session.Undo() && !session.HasChanges && !session.CanUndo && count == 2, "One undo per paste");
+    Check(session.Paste(range, "8\tbad") == PasteResult.Invalid && session.CanRedo && count == 2,
+        "A rejected paste preserves redo");
+    session.Refresh();
+    Check(session.Redo() && price.Value == 11m && quantity.Value == 3 && count == 4, "Redo the rectangle");
+    session.Batch(_ =>
+    {
+        table.Add(new(10, 9m, 1));
+        table.Move(10, 0);
+        table.Remove(8);
+    });
+    var added = table.ByKey(10).Price;
+    Check(session.Undo() && table.Keys().SequenceEqual([7, 8]) && quantity.Value == 3, "Undo structural batch");
+    Reject(() => added.Set(2m));
+    Check(session.Redo() && table.Keys().SequenceEqual([10, 7]), "Redo structural batch");
+    session.Undo();
+    table.Add(new(10, 1m, 2));
+    Reject(() => added.Set(2m));
+    Check(!session.CanRedo && table.ByKey(10).Price.Value == 1m, "New branch cannot reuse removed identity");
+    session.EnableHistory(1);
+    price.Set(9m);
+    price.SetInput("-", _ => (false, 0m));
+    Check(session.Undo() && !session.CanUndo && price.Value == 9m && !session.HasInvalidInput, "Bounded history");
+    Check(session.Redo() && price.InvalidText == "-" && price.Value == 9m, "Restore input and typed value");
+    var latest = original with { Fee = 99m };
+    session.ObserveExternal(latest);
+    Check(session.ExternalUpdate == latest && price.InvalidText == "-", "Hold conflicting snapshot");
+    price.Set(7m);
+    Check(!await session.CommitConfirmedAsync((_, _) => throw new Exception("Overwrote conflict")), "Block conflict");
+    Check(session.ReloadExternal() && !session.CanUndo && !session.HasChanges && session.Original == latest,
+        "Explicit reload resets history");
+    Reject(() => price.Set(22m));
+    session.Fields.Fee.Set(10m);
+    var reply = new TaskCompletionSource<IReadOnlyList<EditProblem>>();
+    session.ValidateWithAsync((_, _) => reply.Task);
+    var first = session.ValidateAsync();
+    Check(session.AsyncState == EditCheckState.Pending &&
+        !await session.CommitAsync((_, _) => throw new Exception("Saved pending")), "Pending blocks save");
+    session.Fields.Parcels.Remove(8);
+    reply.SetResult([new("", "obsolete")]);
+    await first;
+    Check(session.AsyncState == EditCheckState.Required && session.Problems.Count == 0, "Removed row");
+    reply = new();
+    var pending = session.ValidateAsync();
+    session.Undo();
+    reply.SetException(new IOException());
+    await pending;
+    Check(session.AsyncState == EditCheckState.Required, "Ignore an obsolete transport failure");
+    reply = new();
+    var obsolete = session.ValidateAsync();
+    var old = reply;
+    reply = new();
+    reply.SetResult([new("", "duplicate")]);
+    await session.ValidateAsync();
+    Check(session.Problems.Single().Message == "duplicate" &&
+        !await session.CommitConfirmedAsync((_, _) => throw new Exception("Saved invalid")), "Business error");
+    session.Fields.Fee.Set(11m);
+    Check(session.Problems.Count == 0 && session.AsyncState == EditCheckState.Required, "New input");
+    session.ValidateWithAsync((_, _) => throw new IOException());
+    try { await session.ValidateAsync(); throw new Exception("Missing outage"); }
+    catch (IOException) { }
+    Check(session.AsyncState == EditCheckState.Failed && session.Problems.Count == 0, "Transport failure");
+    using var cancel = new CancellationTokenSource();
+    session.ValidateWithAsync((_, _) => { cancel.Cancel(); return Task.FromResult<IReadOnlyList<EditProblem>>([]); });
+    try { await session.ValidateAsync(cancel.Token); throw new Exception("Missing cancellation"); }
+    catch (OperationCanceledException) { }
+    Check(session.AsyncState == EditCheckState.Required, "Cancelled result");
+    session.EnableValidation();
+    session.ValidateWithAsync((value, _) => Task.FromResult<IReadOnlyList<EditProblem>>(
+        value.Fee == 11m ? [new("", "warning", true)] : throw new Exception("Wrong candidate")));
+    await session.ValidateAsync();
+    Check(session.AsyncState == EditCheckState.Completed &&
+        !await session.CommitAsync((_, _) => throw new Exception("Skipped warning")), "Confirm async warnings");
+    Check(!await session.CommitConfirmedAsync((_, _) => Task.FromResult<Shipment?>(null)) && session.CanUndo,
+        "Rejected save keeps history");
+    Check(await session.CommitConfirmedAsync((v, _) => Task.FromResult<Shipment?>(v)), "Accept warning");
+    old.SetResult([new("", "late")]);
+    await obsolete;
+    Check(!session.CanUndo && !session.CanRedo && session.Problems.Count == 0 &&
+        session.AsyncState == EditCheckState.Required, "Ignore old reply after save");
+    session.ValidateWithAsync(null);
+    Check(session.AsyncState == EditCheckState.Disabled, "Detach validator");
+    Console.WriteLine("Editing lifecycle: history, conflict, asynchronous checks");
+}
+await CheckLifecycle(original);
 Console.WriteLine("Editing contracts passed");
 
 sealed class InspectEditor : IEditVisitor
