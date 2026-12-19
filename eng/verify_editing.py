@@ -8,6 +8,8 @@ import sys
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from editing_packages import EDITING_PACKAGES
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -16,7 +18,7 @@ def verify():
         root = Path(tmp)
         feed = root / "feed"
         feed.mkdir()
-        for name in ("StructuralView", "StructuralView.Editing", "StructuralView.Blazor"):
+        for name in (*EDITING_PACKAGES, "StructuralView.Blazor"):
             subprocess.run(["dotnet", "pack", ROOT / "src" / name, "-c", "Release", "-o", feed,
                             "-m:1"], cwd=ROOT, check=True)
         package, = feed.glob("Immutive.StructuralView.Editing.*.nupkg")
@@ -24,7 +26,9 @@ def verify():
             manifest, = (p for p in archive.namelist() if p.endswith(".nuspec"))
             metadata = ET.fromstring(archive.read(manifest))
             version = metadata.findtext(".//{*}version")
-            if [n.get("id") for n in metadata.findall(".//{*}dependency")] != ["Immutive.StructuralView"]:
+            if sorted(n.get("id") for n in metadata.findall(".//{*}dependency")) != [
+                "Immutive.StructuralView", "Immutive.StructuralView.Validation"
+            ]:
                 raise RuntimeError("Unexpected Editing package dependencies")
         env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
         if (ROOT / "global.json").exists():
@@ -40,6 +44,8 @@ def verify():
             shutil.copy(ROOT / file, directory)
             if project == "Domain":
                 shutil.copy(ROOT / "examples/EditingDomain/ProductEditor.cs", directory)
+            else:
+                shutil.copy(ROOT / "tests/EditingContracts/DeclaredValidation.cs", directory)
             output = "Library" if project == "Domain" else "Exe"
             (directory / (project + ".csproj")).write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>{output}</OutputType>
