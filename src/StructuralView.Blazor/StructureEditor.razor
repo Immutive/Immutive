@@ -72,6 +72,19 @@
             <p role="alert">@(ProblemText?.Invoke(problem) ?? problem.Message)</p>
         }
     }
+    @if (edit.ExternalUpdate != null)
+    {
+        <p role="alert">@L("The source changed. Resolve the conflict before saving.", "元データが更新されました。保存前に競合を解決してください。")</p>
+    }
+    @if (edit.AsyncState is EditCheckState.Required or EditCheckState.Pending or EditCheckState.Failed)
+    {
+        <p aria-live="polite">@(edit.AsyncState switch
+        {
+            EditCheckState.Pending => L("Checking…", "検証中…"),
+            EditCheckState.Failed => L("Check failed. Retry before saving.", "検証できませんでした。保存前に再試行してください。"),
+            _ => L("Check before saving.", "保存前に検証してください。")
+        })</p>
+    }
     @if (view.Locked && !edit.IsSaving)
     {
         <p role="alert">@L("Some edits are locked. Restore access or reset before saving.", "編集制限を解除するか変更を取り消してください。")</p>
@@ -224,7 +237,8 @@
     <div class="sv-actions">
         <button type="button" class="sv-reset" disabled="@(!dirty || edit.IsSaving)" @onclick="Reset">@L("Reset all", "すべて元に戻す")</button>
         <button type="button" class="sv-save" disabled="@(!edit.HasChanges || edit.HasInvalidInput || edit.IsSaving ||
-                ExternalUpdate || view.Locked || errors.Length != 0 || problems.Any(p => !p.Warning) || OnCommit == null)"
+                ExternalUpdate || edit.ExternalUpdate != null ||
+                edit.AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) || view.Locked || errors.Length != 0 || problems.Any(p => !p.Warning) || OnCommit == null)"
                 @onclick="() => Save(warnings)">
             @(warnings ? L("Accept warnings and save", "警告を確認して保存") : L("Save", "保存"))
         </button>

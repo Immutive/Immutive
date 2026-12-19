@@ -5,7 +5,7 @@ namespace Immutive.StructuralView.Editing;
 public sealed record EditProblem(string Target, string Message, bool Warning = false);
 
 /// <summary>One serialized writer. Observers run on the notifying thread and own their subscriptions.</summary>
-public sealed class EditSession<T, TFields> where T : class
+public sealed partial class EditSession<T, TFields> where T : class
 {
     private readonly DefinitionContext context;
     private readonly StructureSchema<T> schema;
@@ -31,7 +31,7 @@ public sealed class EditSession<T, TFields> where T : class
         this.fields = fields;
         this.build = build;
         Original = original;
-        draft = new(context, Notify);
+        draft = new(context, Edited);
     }
 
     /// <summary>Identify a repeat outside other collections, with the same schema checks as field binding.</summary>
@@ -114,7 +114,8 @@ public sealed class EditSession<T, TFields> where T : class
     /// <summary>Declared rules for this draft. Instance errors are available after a build during commit.</summary>
     public StructureValidationResult? Validation => CurrentValidation?.Result;
 
-    public IReadOnlyList<EditProblem> Problems => Combine(CurrentValidation);
+    public IReadOnlyList<EditProblem> Problems => remoteProblems.Length == 0 || draft.Batching
+        ? Combine(CurrentValidation) : [.. Combine(CurrentValidation), .. remoteProblems];
 
     private EditProblem[] Combine(EditValidation<T>? result)
     {
@@ -130,6 +131,7 @@ public sealed class EditSession<T, TFields> where T : class
         if (draft.Batching) throw new InvalidOperationException("Finish the batch before enabling validation.");
         if (readValidation != null) return;
         if (Fields is not IEditFields) throw new NotSupportedException("Validation requires visitable edit fields.");
+        InvalidateCheck();
         cleanRows = new();
         readValidation = preview =>
         {
@@ -146,6 +148,7 @@ public sealed class EditSession<T, TFields> where T : class
         ArgumentNullException.ThrowIfNull(rules);
         draft.Check(true);
         if (draft.Batching) throw new InvalidOperationException("Finish the batch before replacing rules.");
+        InvalidateCheck();
         validate = rules;
         Notify();
     }
@@ -153,7 +156,10 @@ public sealed class EditSession<T, TFields> where T : class
     public void Refresh()
     {
         cleanRows?.Clear();
-        draft.Publish();
+        draft.Revision++;
+        if (draft.Batching) return;
+        InvalidateCheck();
+        Notify();
     }
 
     public PasteResult Paste(EditRange range, string text, Func<Exception, bool>? expected = null)
@@ -187,6 +193,7 @@ public sealed class EditSession<T, TFields> where T : class
         if (draft.Batching) throw new InvalidOperationException("Nested batches are not supported.");
         var saved = draft.Root?.Copy();
         var revision = draft.Revision;
+        draft.BatchEdited = false;
         draft.Batching = true;
         try { update(Fields); }
         catch
@@ -196,7 +203,12 @@ public sealed class EditSession<T, TFields> where T : class
             throw;
         }
         finally { draft.Batching = false; }
-        if (draft.Revision != revision) Notify();
+        if (draft.BatchEdited) Edited();
+        else if (draft.Revision != revision)
+        {
+            InvalidateCheck();
+            Notify();
+        }
     }
 
     public bool TryBuild(out T candidate, out Exception? error, Func<Exception, bool>? expected = null)
@@ -235,7 +247,9 @@ public sealed class EditSession<T, TFields> where T : class
         draft.Check(true);
         if (draft.Batching) throw new InvalidOperationException("Finish the batch before committing.");
         cancellationToken.ThrowIfCancellationRequested();
-        if (!HasChanges || HasInvalidInput) return false;
+        if (!HasChanges || HasInvalidInput || ExternalUpdate != null ||
+            AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) ||
+            remoteProblems.Any(p => !p.Warning || !confirmed)) return false;
         draft.Saving = true;
         try
         {
@@ -258,11 +272,7 @@ public sealed class EditSession<T, TFields> where T : class
             cancellationToken.ThrowIfCancellationRequested();
             var accepted = await save(candidate, cancellationToken);
             if (accepted is null) return false;
-            completed = null;
-            cleanRows?.Clear();
-            draft.Expired = true;
-            Original = accepted;
-            draft = new(context, Notify);
+            ReplaceBaseline(accepted);
             return true;
         }
         finally
