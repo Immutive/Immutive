@@ -251,6 +251,8 @@ Both programs also run [exhaustive checks on small inputs](combination-tests.md)
 
 Use [the adoption checklist](adoption.md) to decide whether this lifetime fits your application.
 
+**Development preview below.** [Try the draft workflow](editing.md) to see how input errors differ from model constraints.
+
 ## Validate a time window
 
 In [example 50](../site/Scenarios/Case50.cs), set the start to 7, then 33. The end stays at 20. Both starts pass the individual range check. The second window violates the ordering rule, so one issue identifies both endpoints.

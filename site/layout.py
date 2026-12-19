@@ -100,6 +100,8 @@ class Page:
 {self.footer()}</body></html>"""
 
     def version_label(self):
+        if self.route == "docs/editing/":
+            return self.t("Development · main", "開発版 · main")
         if self.route in ("docs/quick-start/", "docs/first-schema/", "docs/schema-sources/") or self.version == RELEASE:
             return f'{self.t("Release", "配布版")} v{RELEASE}'
         return f'{self.t("Development", "開発版")} {self.version}'
@@ -142,7 +144,7 @@ class Page:
             "<!-- site-head -->": self.head("Playground", tr(
                 "Compare two orders with StructuralView in your browser.", "ブラウザーで 2 つの注文の差分を確認できます。")),
             "<!-- site-nav -->": self.nav(), "<!-- site-footer -->": self.footer(),
-            "<!-- edition -->": self.edition(),
+            "<!-- edition -->": f'<div class="edition"><b>{tr("Compare", "比較")} v{RELEASE} · {tr("Drafts and validation on main", "編集と入力検証は開発版")}</b><a href="{self.local}docs/quick-start/">{tr("Release quick start", "配布版で試す")}{icon("arrow")}</a></div>',
             "<!-- static-example -->": example,
             "<!-- loading -->": tr("Loading the .NET Playground…", ".NET Playground を読み込んでいます…"),
             "<!-- recovery -->": recovery,
@@ -154,9 +156,9 @@ class Page:
 
     def home(self, sample, outputs, intro_guide, reports):
         tr = self.t
-        promise = tr("One definition for diffs and multilingual reports.", "差分検出も、多言語レポートも、ひとつの定義で。")
-        intro = tr("Add attributes to an immutable C# model. StructuralView generates a type-safe schema for nested objects and collections. Compare once and render in any language using .NET .resx files.",
-                   "不変の C# モデルに属性を付けると、入れ子や一覧まで型安全なスキーマを自動生成します。比較は一度で済み、項目名は .NET の .resx で翻訳できます。")
+        promise = tr("One schema for immutable C# data.", "不変の C# モデルに、ひとつの定義を。")
+        intro = tr("StructuralView generates a type-safe schema for diffs and multilingual reports with .NET .resx labels.",
+                   "属性から型安全なスキーマを自動生成。差分検出と多言語レポートに使い、項目名は .NET の .resx で翻訳できます。")
         example = sample[self.lang]
         code = "".join(
             f'<pre id="{kind}"{hidden}><code>{_highlight(sample[kind], "csharp", "")}</code></pre>'
@@ -186,10 +188,10 @@ class Page:
 <section class="wrap hero">
 <div class="promise">
 <h1 lang="en">Define once. <span>View anywhere.</span></h1>
-<p><strong>{promise}</strong>{intro}</p>
+<p><strong>{promise}</strong>{intro} <a href="{self.local}playground/?edit=draft">{tr("Edit and validate an immutable draft (preview)", "元の値を保って編集・検証する（開発版）")}{icon("arrow")}</a></p>
 <div class="actions">
 <a class="btn primary" href="{self.local}docs/quick-start/">{icon("code")}{tr("Run this example", "この例を動かす")}</a>
-<a class="btn" href="{self.local}playground/">{icon("play")}{tr("Try the Playground", "Playground で試す")}</a>
+<a class="btn" href="{self.local}playground/">{icon("play")}{tr("Compare in Playground", "注文を比較する")}</a>
 </div>
 <a class="compare-sources" href="{self.local}docs/schema-sources/">{tr("Try the same report with attributes, reflection or code", "同じ例で属性・リフレクション・コードを比べる")} {icon('arrow')}</a>
 <small><a href="{REPOSITORY}">{icon('github')} GitHub</a> · <a href="{self.source}LICENSE">MIT</a> · .NET 10 / 11 · {tr("C# 14 generator", "C# 14 ソース生成")}</small>
@@ -217,7 +219,7 @@ class Page:
 <a href="{self.local}docs/keys/#{tr('declare-a-matching-key-with-an-attribute', '照合キーを属性で宣言する')}">{tr("Declare the key in C#", "照合キーを属性で宣言する")} {icon("arrow")}</a></p>
 </div>{shared_view(sample['tour'][self.lang], tr)}</div>
 <div class="section-title"><h3>{tr("Compare several fields", "複数の項目を比較する")}</h3>
-<a href="{self.local}playground/">{tr("Edit this order", "この注文を編集する")} {icon('arrow')}</a></div>
+<a href="{self.local}playground/">{tr("Compare these orders", "注文の変更点を比べる")} {icon('arrow')}</a></div>
 <div class="demo">
 <div class="editor">
 <div class="tabbar" data-tabs>{button("typed","StructuralView",active=True)}{button("plain",tr("Standard C#", "標準 C#"))}</div>

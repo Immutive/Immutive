@@ -630,11 +630,30 @@ article .try-it:hover { background: #dceaff }
 .lab-work .product-grid .modified { box-shadow:inset 0 -3px #d69300 }
 .lab-work .product-grid #grid-result:empty { display:none }
 .lab-work .product-grid #grid-result:not(:empty) { color:#204d79; background:#edf5ff; padding:8px 12px; border-radius:7px }
-.lab-buttons, #edit-session { display:flex; flex-wrap:wrap; align-items:center; gap:12px }
-#edit-session :is(p, details) { width:100% }
-#edit-session p { background:var(--pale); padding:14px; border-radius:8px }
-#edit-session output { font-size:22px; font-weight:650 }
+#edit-session { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
+.draft-bar, .draft-history { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.draft-bar > :last-child { margin-left:auto }
+.draft-history button { display:grid; place-items:center; width:40px; height:40px }
+.draft-history svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; width:20px; height:20px }
+.draft-table { border-collapse:collapse; width:100%; table-layout:fixed; font-variant-numeric:tabular-nums }
+.draft-table :is(th,td) { padding:10px 14px; text-align:right; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.draft-table th:first-child { text-align:left; width:31% }
+.draft-table thead { background:var(--pale); color:var(--muted) }
+.draft-table :is(th,td):last-child { background:#eff6ff; color:#174a97 }
+.draft-table td.pending { background:#fff3d6; color:#704100; font-weight:650 }
+.draft-table input { width:7em; text-align:right }
+.draft-table input[aria-invalid=true] { border-color:#be2534 }
+.draft-table tbody tr:last-child { font-size:18px; font-weight:650 }
+#draft-feedback { color:#195f54; min-height:1.6em }
+#edit-session [role=alert] { color:#af1827 }
 #edit-session .lab-options > :not(summary) { margin:6px 8px 6px 0 }
+@media(max-width:540px) {
+    .draft-table :is(th,td) { padding:9px 6px }
+    #edit-session #draft-batch { width:100% }
+    .draft-bar strong { margin-right:auto }
+    #edit-session .draft-bar button { padding:7px }
+}
+
 .lab-locale { color:var(--muted); margin-bottom:12px }
 .lab-work table.sv-diff { border-collapse:collapse; text-align:left; width:100% }
 .lab-work .sv-diff :is(td,th) { padding:8px; border-bottom:1px solid var(--line) }

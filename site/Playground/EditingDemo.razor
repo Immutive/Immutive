@@ -1,26 +1,62 @@
+@using System.Diagnostics.CodeAnalysis
 @using EditingDomain
 @using Immutive.StructuralView.Editing
 @using Microsoft.AspNetCore.Components
 @using Microsoft.AspNetCore.Components.Web
 @implements IDisposable
 
+@using Immutive.StructuralView
+@{
+    var saved = edit.Original.Parcels[0];
+    var line = edit.Fields.Parcels.ByKey(7);
+    var invalid = edit.HasInvalidInput || edit.Validation?.IsValid == false;
+    var undo = T("Undo last edit", "直前の操作を元に戻す");
+    var redo = T("Redo edit", "取り消した操作をやり直す");
+}
 <section class="panel" id="edit-session">
-    <label>@T("Quantity", "数量")
-        <input id="draft-quantity" value="@(Quantity.InvalidText ?? Quantity.Value.ToString())"
-               aria-invalid="@(edit.HasInvalidInput ? "true" : "false")" @onchange="SetQuantity" />
-    </label>
-    @if (edit.HasInvalidInput)
-    {
-        <span role="alert">@T("Enter a positive integer. Total uses the last valid quantity.", "正の整数を入力してください。合計には直前の有効な数量を使います。")</span>
-    }
-    <p>@T("Unit price", "単価") @edit.Fields.Parcels.ByKey(7).Price.Value ·
-       @T("Total", "合計") <output id="draft-total">@total</output> ·
-       @T("Saved quantity", "保存済み数量") <span id="draft-original">@edit.Original.Parcels[0].Quantity</span></p>
-    <div class="lab-buttons">
-    <button id="draft-batch" disabled="@(edit.HasInvalidInput || Quantity.Value == int.MaxValue)" @onclick="Increase">@T("Add 1 to quantity and price", "数量と単価を各 1 増やす")</button>
-    <button id="draft-reset" disabled="@(!edit.HasChanges && !edit.HasInvalidInput)" @onclick="edit.Revert">@T("Reset shipment", "出荷明細を元に戻す")</button>
-    <button id="draft-undo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">@T("Undo", "元に戻す")</button>
-    <button id="draft-redo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">@T("Redo", "やり直す")</button>
+    <div class="draft-bar">
+        <strong>@T("Parcel 7", "荷物 7")</strong>
+        <div class="draft-history" role="group" aria-label="@T("Edit history", "操作履歴")">
+            <button id="draft-undo" title="@undo" aria-label="@undo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M4 10h10a6 6 0 0 1 6 6v3"/></svg>
+            </button>
+            <button id="draft-redo" title="@redo" aria-label="@redo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 6-6 6m5-6H10a6 6 0 0 0-6 6v3"/></svg>
+            </button>
+        </div>
+        <button id="draft-batch" disabled="@(invalid || Quantity.Value >= 999)" @onclick="Increase">@T("Add 1 to both", "数量と単価を各 1 増やす")</button>
+    </div>
+    <table class="draft-table">
+        <thead><tr><th scope="col">@T("Field", "項目")</th><th scope="col">@T("Saved", "保存済み")</th><th scope="col">@T("Draft", "下書き")</th></tr></thead>
+        <tbody>
+            <tr><th scope="row"><label for="draft-quantity">@T("Quantity", "数量")</label></th>
+                <td id="draft-original">@saved.Quantity</td>
+                <td class="@(Quantity.IsChanged ? "pending" : null)">
+                    <input id="draft-quantity" value="@(Quantity.InvalidText ?? Quantity.Value.ToString())"
+                           aria-invalid="@(invalid ? "true" : "false")" aria-describedby="draft-feedback" @onchange="SetQuantity" />
+                </td></tr>
+            <tr><th scope="row">@T("Unit price", "単価")</th><td>@saved.Price</td>
+                <td class="@(line.Price.IsChanged ? "pending" : null)">@line.Price.Value</td></tr>
+            <tr><th scope="row">@T("Total", "小計")</th><td id="saved-total">@saved.Total</td>
+                <td><output id="draft-total">@total</output></td></tr>
+        </tbody>
+    </table>
+    <div id="draft-feedback" aria-live="polite">
+        @if (edit.HasInvalidInput)
+        {
+            <span role="alert">@T("Enter a whole number. The total uses the last valid number.", "整数を入力してください。小計には直前の有効な数量を使います。")</span>
+        }
+        else if (invalid)
+        {
+            <span role="alert">@T("Quantity must be 1–999. Correct it before saving.", "数量は 1～999 です。範囲内に直すと保存できます。")</span>
+        }
+        else if (edit.TryBuild(out var candidate, out _))
+        {
+            var fields = Shipment.StructureFields.Parcels.ByKey(7);
+            var count = Shipment.StructureSchema.Select(fields.Quantity, fields.Price).Compare(edit.Original, candidate).Changes.Count();
+            <span id="draft-diff">@(count == 0 ? T("No changes to save", "保存済みの値と同じです") :
+                T($"{count} of 2 fields changed. The saved values are intact.", $"2 項目中 {count} 項目を変更。保存済みの値は変わっていません。"))</span>
+        }
     </div>
     <details class="lab-options" id="draft-tools">
     <summary>@T("Simulate conflicts and stock checks", "外部更新と在庫確認を試す")</summary>
@@ -45,8 +81,11 @@
         })</span>
     }
     </details>
+    <div class="draft-bar">
+    <button id="draft-reset" disabled="@(!edit.HasChanges && !edit.HasInvalidInput)" @onclick="edit.Revert">@T("Discard all edits", "変更をすべて破棄")</button>
     <button id="draft-save" disabled="@(!edit.HasChanges || edit.HasInvalidInput || edit.IsSaving || edit.ExternalUpdate != null ||
-        edit.AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) || edit.Problems.Count != 0)" @onclick="Save">@T("Save shipment", "出荷明細を保存")</button>
+        edit.AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) || edit.Problems.Count != 0)" @onclick="Save">@T("Save in memory", "メモリに保存")</button>
+    </div>
 </section>
 
 @code {
@@ -56,9 +95,14 @@
         Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20), [new(7, 5m, 1)], 5m, null));
     private EditField<int> Quantity => edit.Fields.Parcels.ByKey(7).Quantity;
     private decimal total;
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Shipment))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(DeliveryWindow))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Parcel))]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Preserve the entire sample model above for validation.")]
     protected override void OnInitialized()
     {
         total = edit.Original.Parcels[0].Total;
+        edit.EnableValidation();
         edit.EnableHistory(20);
         edit.Changed += Refresh;
     }
@@ -75,7 +119,7 @@
         line.Price.Set(line.Price.Value + 1m);
     });
     private void SetQuantity(ChangeEventArgs e) => Quantity.SetInput(e.Value?.ToString() ?? "",
-        text => (int.TryParse(text, out var n) && n > 0, n));
+        text => (int.TryParse(text, out var n), n));
     private bool checkStock;
     private void External() => edit.ObserveExternal(edit.Original with
     {

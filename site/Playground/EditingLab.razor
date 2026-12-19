@@ -11,12 +11,12 @@
             var task = Tasks[i];
             @if (i == 0 || i == 4 || i == 8)
             {
-                <strong>@(i == 0 ? T("Work with data", "データを編集") :
+                <strong>@(i == 0 ? T("Change data", "値を変える") :
                     i == 4 ? T("Explore the UI", "画面と表示") : T("Outside the browser", "ローカル環境"))</strong>
             }
             <button id="lab-@task.Id" aria-current="@(task.Id == Scene ? "page" : null)"
                     @onclick="() => Changed.InvokeAsync(task.Id)">
-                <span>@((i + 1).ToString("00"))</span>@T(task.En, task.Ja)
+                @T(task.En, task.Ja)
             </button>
         }
     </nav>
@@ -29,7 +29,7 @@
     </select>
     <div class="lab-work">
         <header class="lab-guide" aria-live="polite">
-            <div class="lab-progress">@((active + 1).ToString("00")) / @Tasks.Length</div>
+            <div class="lab-progress">@T("Development", "開発版")</div>
             <h2>@T(lesson.En, lesson.Ja)</h2>
             <p>@T(lesson.TryEn, lesson.TryJa)</p>
             <div class="lab-expected"><strong>@T("Look for", "確認ポイント")</strong>@T(lesson.ResultEn, lesson.ResultJa)</div>
@@ -75,21 +75,21 @@ WinForms + WPF: 5 -&gt; 12 -&gt; 5 -&gt; 9 (saved)</code></pre>
 
 @code {
     [Parameter] public bool Japanese { get; set; }
-    [Parameter] public string Scene { get; set; } = "grid";
+    [Parameter] public string Scene { get; set; } = "draft";
     [Parameter] public EventCallback<string> Changed { get; set; }
     private string T(string en, string ja) => Japanese ? ja : en;
     internal static bool Valid(string id) => Tasks.Any(t => t.Id == id);
     private sealed record Lesson(string Id, string En, string Ja, string TryEn, string TryJa, string ResultEn, string ResultJa);
     private static readonly Lesson[] Tasks =
     [
+        new("draft", "Edit an immutable value", "元の値を保って編集する",
+            "Add 1 to both fields. Compare the saved and draft totals, then try a quantity of 0.", "「数量と単価を各 1 増やす」を押し、小計を見比べます。次に数量を 0 にして Tab を押します。",
+            "Only the draft goes from 5 to 12. Change 0 to 2 and save. Both totals now read 12.", "小計が 5 から 12 に変わるのは下書きだけです。数量を 2 に直して保存すると、両方の小計が 12 になります。"),
         new("grid", "Paste a range", "表にまとめて貼り付ける",
             "Copy the sample, click the price of Pen and press Ctrl+V. Drag across the four cells and press Ctrl+C to take them into Excel.",
             "見本をコピーし、Pen の単価をクリックして Ctrl+V。次に4セルをドラッグして Ctrl+C で Excel にコピーできます。",
             "The total across both pages changes from 16 to 22. Try a price of 8 to lock the fee.",
             "全ページの合計が 16 から 22 に変わります。単価を 8 にすると、その行の手数料が読み取り専用になります。"),
-        new("draft", "Undo and save", "変更を取り消す・保存する",
-            "Add one to both quantity and price. Undo once, then redo and save.", "「数量と単価を各 1 増やす」を押し、元に戻す → やり直す → 保存の順に試します。",
-            "One undo restores the total from 12 to 5. Saving changes the saved quantity to 2.", "1回の取消で合計が 12 から 5 に戻ります。やり直して保存すると保存済み数量は 2 です。"),
         new("address", "Edit an address", "表から配送先を開く",
             "Open Tokyo · HQ. Change Floor from 2 to 4, press Tab, then close and reopen the address.", "Tokyo · HQ を開いて階を 2 から 4 に変更し、Tab で確定します。詳細を閉じてもう一度開きます。",
             "One field is still changed, but the count since reopening is zero.", "全体の変更は 1 件のまま、詳細を開いてからの変更は 0 件です。"),

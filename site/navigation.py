@@ -20,6 +20,7 @@ SECTIONS = [
         QUICK_START,
     ]),
     ("Customize a view", "用途に合わせる", [
+        ("editing", "Edit and validate a draft · preview", "下書きを編集・検証する（開発版）"),
         ("schema-sources", "Choose how to build a schema", "スキーマの作り方を選ぶ"),
         ("concepts", "Explore different views", "図で見方を変える"),
         ("first-schema", "Select and extend fields", "項目を選んで拡張する"),

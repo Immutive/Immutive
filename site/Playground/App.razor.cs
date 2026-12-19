@@ -25,7 +25,7 @@ public partial class App
     private enum Mode { Order, Editing, Examples, Workflows }
     private Mode mode;
     private bool editingOpened;
-    private string scene = "grid";
+    private string scene = "draft";
     private Task ChooseScene(string id)
     {
         scene = id;
@@ -74,7 +74,7 @@ public partial class App
         else if (requested["workflow"] is { } key)
             await SelectMode(Mode.Workflows, key, input);
         else if (requested["edit"] is { } id)
-            await ChooseScene(EditingLab.Valid(id) ? id : "grid");
+            await ChooseScene(EditingLab.Valid(id) ? id : "draft");
         try
         {
             presets = Presets.Decode(await Js.InvokeAsync<string?>("sessionStorage.getItem", TabKey));
