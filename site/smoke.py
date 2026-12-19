@@ -891,6 +891,26 @@ def check_group_column(page):
     section.locator("summary").first.click()
 
 
+def check_grid_shortcuts(page, root, first, last):
+    """Select a real 2x2 range, then use the browser's native clipboard events."""
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    first.evaluate("e => e.scrollIntoView({block:'center'})")
+    a, b = first.bounding_box(), last.bounding_box()
+    page.mouse.move(a["x"] + 12, a["y"] + 12)
+    page.mouse.down()
+    page.mouse.move(b["x"] + 12, b["y"] + 12, steps=12)
+    page.mouse.up()
+    expect(root.locator("[data-sv-selected]")).to_have_count(4)
+    page.keyboard.press("Control+c")
+    expect(root.locator(".sv-selection")).to_have_text("Copied")
+    return page.evaluate("navigator.clipboard.readText()").replace("\r", "")
+
+
+def paste_cells(page, text):
+    page.evaluate("s => navigator.clipboard.writeText(s)", text)
+    page.keyboard.press("Control+v")
+
+
 def check_pages(page):
     at = page.locator
     at("#auto-large summary").first.click()
@@ -901,6 +921,33 @@ def check_pages(page):
     first = rows.first.locator('[data-field$=":Price"] input')
     last = rows.last.locator('[data-field$=":Price"] input')
     expect(first).to_have_value("1")
+    second_quantity = rows.nth(1).locator('[data-field$=":Quantity"] input')
+    assert check_grid_shortcuts(page, root, first, second_quantity) == "1\t1\n2\t1"
+    paste_cells(page, "12\t3\r\n8\t4\r\n")
+    expect(first).to_have_value("12")
+    expect(second_quantity).to_have_value("4")
+    expect(rows.first.locator('[data-field$=":Total"]')).to_contain_text("36")
+    root.locator(".sv-reset").click()
+    first.click()
+    paste_cells(page, "31\n42")
+    expect(first).to_have_value("31")
+    expect(rows.nth(1).locator('[data-field$=":Price"] input')).to_have_value("42")
+    root.locator(".sv-reset").click()
+    first.click()
+    page.keyboard.press("Shift+ArrowRight")
+    page.keyboard.press("Shift+ArrowDown")
+    expect(root.locator("[data-sv-selected]")).to_have_count(4)
+    paste_cells(page, "12\t3\n8\tx")
+    expect(root.locator("[role=status]")).to_contain_text("Nothing pasted")
+    expect(first).to_have_value("1")
+    expect(second_quantity).to_have_value("1")
+    expect(root.locator(".sv-save")).to_be_disabled()
+    last.click()
+    paste_cells(page, "1\n2")
+    expect(root.locator(".sv-selection")).to_contain_text("Check the range")
+    expect(last).to_have_value("50")
+    page.keyboard.press("Escape")
+    expect(root.locator("[data-sv-selected]")).to_have_count(0)
     at("#large-query").check()
     expect(first).to_have_value("10000", timeout=30000)
     expect(root.locator(".sv-pages input")).to_have_attribute("max", "100")
@@ -1200,6 +1247,25 @@ def check_app(page, base):
     at("#draft-remote").uncheck()
     # Exercise the OS clipboard in Chromium. This does not exercise Excel itself.
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    products = at("#product-grid")
+    assert check_grid_shortcuts(page, products, at("#fee-1-8"), at("#price-1-7")) == "5\t1\n4\t2"
+    paste_cells(page, "7\t2\n8\t3")
+    expect(at("#grid-result")).to_contain_text("Nothing pasted")
+    expect(at("#price-1-7")).to_have_value("5")
+    expect(at("#grid-sum")).to_have_text("16")
+    at("#price-1-7").click()
+    page.keyboard.press("Shift+ArrowRight")
+    paste_cells(page, "7\t2")
+    expect(at("#grid-sum")).to_have_text("19")
+    at("#grid-reset").click()
+    at("#grid-copy").uncheck()
+    at("#price-1-7").click()
+    page.keyboard.press("Shift+ArrowRight")
+    page.evaluate("navigator.clipboard.writeText('sentinel')")
+    page.keyboard.press("Control+c")
+    expect(products.locator(".sv-selection")).to_contain_text("Check the range")
+    assert page.evaluate("navigator.clipboard.readText()") == "sentinel"
+    at("#grid-copy").check()
     pad = at("#grid-clipboard")
 
     def paste_range(text):

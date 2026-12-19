@@ -35,13 +35,18 @@ public partial class StructureEditor<T, TFields> where T : class where TFields :
                 notice = L("The view changed. Select again.", "画面が更新されました。再選択してください。");
                 return;
             }
-            var result = edit.Paste(range, value, e => e is ArgumentException || ExpectedError?.Invoke(e) == true);
-            notice = result == PasteResult.Applied ? L("Pasted", "貼り付けました") :
-                L("Nothing pasted. Check shape, values and access.", "範囲・値・権限を確認してください。貼り付けませんでした。");
+            PasteCells(range, value);
         }
         catch (JSException)
         {
             notice = L("Clipboard unavailable", "クリップボードを使用できません");
         }
+    }
+
+    private void PasteCells(EditRange range, string value)
+    {
+        var result = edit.Paste(range, value, e => e is ArgumentException || ExpectedError?.Invoke(e) == true);
+        notice = result == PasteResult.Applied ? L("Pasted", "貼り付けました") :
+            L("Nothing pasted. Check shape, values and access.", "範囲・値・権限を確認してください。貼り付けませんでした。");
     }
 }

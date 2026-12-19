@@ -27,3 +27,24 @@
 .sv-editor .sv-range input[type=number] { width: 5em }
 .sv-editor .sv-range summary { cursor: pointer }
 .sv-editor [role=group] label { margin-inline-end: 1em }
+
+/* Tables keep real inputs and labels. The blue frame is separate from draft highlights. */
+.sv-sheet { min-width: 0; --sv-blue: #1162bd }
+.sv-grid-help { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.5rem 0; font-size:.87em; color:#455d74 }
+.sv-selection:not(:empty) { margin-inline-start:auto; background:#e5f0ff; color:#114b92; font-weight:650; font-variant-numeric:tabular-nums; padding:.12rem .55rem; border-radius:.35rem }
+.sv-sheet :is(.sv-scroll,.grid-scroll) { border:1px solid #bfcedb; border-radius:.55rem; overflow:auto; max-height:min(60vh,38rem); overscroll-behavior:contain }
+.sv-sheet table { border-spacing:0; border-collapse:separate; font-variant-numeric:tabular-nums }
+.sv-sheet table :is(th,td) { padding:.4rem .55rem; border:0; border-bottom:1px solid #d6e0e9; border-inline-end:1px solid #d6e0e9 }
+.sv-sheet table th { background:#edf3f8; color:#334d65; font-size:.86em; white-space:nowrap }
+.sv-sheet table thead th { position:sticky; top:0; z-index:1 }
+.sv-sheet table td[data-sv-cell] { padding:0; cursor:cell; vertical-align:top; scroll-margin-top:3rem }
+.sv-sheet table td .sv-control { min-width:6rem; padding:.2rem; gap:.25rem; border-radius:0 }
+.sv-sheet .sv-control > label:not(:has(strong)) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap }
+.sv-sheet table td[data-sv-cell] input:not([type=checkbox]) { color:inherit; border:1px solid transparent; border-radius:0; background:transparent; font:inherit; font-variant-numeric:tabular-nums; padding:.35rem .55rem; width:100%; min-width:4.2rem; box-sizing:border-box; cursor:cell }
+.sv-sheet table td input:not([type=checkbox]):focus { cursor:text; background:#fff; outline:2px solid var(--sv-blue); outline-offset:-2px }
+.sv-sheet table td input[aria-invalid=true] { box-shadow:inset 0 -3px #b52818 }
+.sv-sheet td[data-sv-selected] { outline:1px solid #5091d7; outline-offset:-1px; background:#deedff }
+.sv-sheet td[data-sv-selected=anchor], .sv-sheet td[data-sv-selected]:focus { outline:2px solid var(--sv-blue); outline-offset:-2px }
+.sv-sheet td[data-sv-selected] .sv-changed { box-shadow:inset 0 -3px #d69300; background:transparent }
+.sv-sheet td[data-sv-selected] { user-select:none }
+.sv-sheet td[data-sv-selected] input { user-select:text }
