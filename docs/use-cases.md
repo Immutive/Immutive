@@ -111,6 +111,8 @@ The [Windows Playground](../examples/DesktopPlayground/Program.cs) changes the s
 dotnet run --project examples/DesktopPlayground -c Release
 ```
 
+The Windows check also filters 10,000 parcels to 50. On a separate tab, changing the last parcel to a price of 1 removes it from both grids. The WPF slider can still edit the same parcel. Nested products use forms in both frameworks. Their depot and product keys distinguish two products numbered 7.
+
 In the same example, select two rows of prices and quantities. Paste 12 and 3, then 8 and 4 as one rectangle in WPF. The first total in WinForms becomes 36. Replacing the last 4 with x rejects the entire paste. [Edit a rectangle in a Windows grid](design.md#edit-a-rectangle-in-a-windows-grid)
 
 Open Tokyo · HQ in the [address column](design.md#open-details-from-a-group-column) and change the floor from 2 to 4. One change appears even though the city and site stay the same. Move order 7 to the end. The open address still belongs to order 7.
