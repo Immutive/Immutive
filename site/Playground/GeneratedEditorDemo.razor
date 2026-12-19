@@ -48,10 +48,10 @@
             <label><input id="group-pages" type="checkbox" @bind="pageOrders" /> @L("One order per page", "1 ページに 1 注文")</label>
             <label><input id="group-redact" type="checkbox" @bind="hideSite" /> @L("Hide site", "拠点を隠す")</label>
             <label><input id="group-no-copy" type="checkbox" @bind="restrictSite" /> @L("Block site copying", "拠点のコピー禁止")</label>
-            <button id="group-remove" disabled="@(addressMode != EditMode.Editable || deliveries.Fields.Orders.Count < 2)"
-                    @onclick="() => deliveries.Fields.Orders.Remove(7)">@L("Remove order 7", "注文 7 を削除")</button>
-            <button id="group-move" disabled="@(deliveries.Fields.Orders.Count < 2)" @onclick="() => deliveries.Fields.Orders.Move(7, 1)">@L("Move order 7", "注文 7 を末尾へ")</button>
-            <button id="group-update" disabled="@(addressMode != EditMode.Editable || deliveries.Fields.Orders.Count < 2)"
+            <button id="group-add" disabled="@(!CanAdd)" @onclick="AddOrder">@L("Add order 9", "注文 9 を追加")</button>
+            <button id="group-remove" disabled="@(!CanEditSeven)" @onclick="RemoveOrder">@L("Remove order 7", "注文 7 を削除")</button>
+            <button id="group-move" disabled="@(!CanMove)" @onclick="MoveOrder">@L("Move order 7", "注文 7 を末尾へ")</button>
+            <button id="group-update" disabled="@(!CanEditSeven)"
                     @onclick="UpdateCity">@L("Update city for order 7", "注文 7 の市区を変更")</button>
         </div>
         @{
@@ -118,10 +118,26 @@
     private readonly EditSession<Deliveries, DeliveriesStructureEditing.Fields0> deliveries =
         Deliveries.StructureSchema.BeginEdit(new Deliveries([new(7, 1, new("Tokyo", "HQ", 2), 10m),
             new(8, 2, new("Osaka", "West", 3), 20m)]));
+    private bool CanEditAddress => !deliveries.IsSaving && addressMode == EditMode.Editable;
+    private bool HasSeven => deliveries.Fields.Orders.Keys().Contains(7);
+    private bool CanEditSeven => CanEditAddress && HasSeven;
+    private bool CanAdd => CanEditAddress && !deliveries.Fields.Orders.Keys().Contains(9);
+    private bool CanMove => !deliveries.IsSaving && HasSeven && deliveries.Fields.Orders.Count > 1;
+    private void AddOrder()
+    {
+        if (CanAdd) deliveries.Fields.Orders.Add(new(9, 1, new("Otsu", "East", 1), 15m));
+    }
+    private void RemoveOrder()
+    {
+        if (CanEditSeven) deliveries.Fields.Orders.Remove(7);
+    }
+    private void MoveOrder()
+    {
+        if (CanMove) deliveries.Fields.Orders.Move(7, deliveries.Fields.Orders.Count - 1);
+    }
     private void UpdateCity()
     {
-        if (!deliveries.IsSaving && addressMode == EditMode.Editable && deliveries.Fields.Orders.Count == 2)
-            deliveries.Fields.Orders.ByKey(7).ShipTo.City.Set("Kyoto");
+        if (CanEditSeven) deliveries.Fields.Orders.ByKey(7).ShipTo.City.Set("Kyoto");
     }
     private static Task<Deliveries?> SaveDeliveries(Deliveries value, CancellationToken token) =>
         Task.FromResult<Deliveries?>(value);
