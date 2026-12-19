@@ -105,6 +105,8 @@ Playground で[抽出した表を編集](design.ja.md)できます。先頭の�
 
 [生成した出荷編集画面](design.ja.md)で単価に 1e- を入力し、言語・配置・入力部品を変更します。未完成の入力を保持したまま、エラー一覧から対象へ移動できます。
 
+ビルドせずに試すには、[Windows Playground の実行一覧](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain)で main の成功した実行を開きます。GitHub にサインインして Artifacts から `StructuralView-DesktopPlayground-win-x64` をダウンロードし、ZIP をすべて展開して `DesktopPlayground.exe` を起動してください。Windows x64 用の .NET ランタイムを同梱しています。左右の画面で同じデータを編集でき、保存先はアプリのメモリです。検証したコミットは `BUILD.txt` で確認できます。保持期間は14日です。期限切れの場合は書き込み権限のある人が Run workflow で main を選び、再作成できます。
+
 [Windows Playground](../examples/DesktopPlayground/Program.cs) は出荷データの単価 5 を WinForms で 12 に変更し、WPF で 5 に戻します。プログラムから 9 に変更して保存すると、次の取消では 9 に戻ります。Windows で次のコマンドを実行します。自動検査には末尾に ` -- --check` を付けます。
 
 ```shell

@@ -1,0 +1,55 @@
+name: Windows Playground
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-playground.yml'
+      - 'examples/DesktopPlayground/**'
+      - 'examples/EditingDomain/**'
+      - 'src/**'
+      - 'Directory.Build.*'
+      - 'global.json'
+  pull_request:
+    paths:
+      - '.github/workflows/desktop-playground.yml'
+      - 'examples/DesktopPlayground/**'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Publish both desktop controls with the Windows runtime
+        run: >
+          dotnet publish examples/DesktopPlayground/DesktopPlayground.csproj
+          -c Release -r win-x64 --self-contained true -o artifacts/desktop
+          -p:DebugType=None -p:DebugSymbols=false
+      - name: Exercise the published executable
+        shell: pwsh
+        working-directory: artifacts/desktop
+        run: |
+          foreach ($file in 'DesktopPlayground.exe','coreclr.dll','System.Windows.Forms.dll','PresentationFramework.dll') {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file" }
+          }
+          $app = Start-Process -FilePath .\DesktopPlayground.exe -ArgumentList '--check','--clipboard' -PassThru -NoNewWindow
+          if (!$app.WaitForExit(120000)) { $app.Kill(); throw 'Desktop checks timed out' }
+          if ($app.ExitCode -ne 0) { throw "Desktop checks failed ($($app.ExitCode))" }
+          Copy-Item ../../LICENSE LICENSE-StructuralView.txt
+          "Immutive/StructuralView $env:GITHUB_SHA" | Set-Content BUILD.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StructuralView-DesktopPlayground-win-x64
+          path: artifacts/desktop/
+          if-no-files-found: error
+          retention-days: 14

@@ -105,6 +105,8 @@ To combine several operations in one application, [open a complete workflow](wor
 
 Enter 1e- in a parcel price in the [generated shipment editor](design.md). Switch languages, layout and input components, then follow the error to the original field without losing the incomplete input.
 
+To try the app without building it, open a successful main run in [Windows Playground](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain). Sign in to GitHub, download `StructuralView-DesktopPlayground-win-x64` under Artifacts, extract the entire ZIP and start `DesktopPlayground.exe`. The Windows x64 .NET runtime is included. Both views edit the same data and save in memory. See `BUILD.txt` for the commit. Artifacts expire after 14 days. Anyone with write access can select main under Run workflow to rebuild.
+
 The [Windows Playground](../examples/DesktopPlayground/Program.cs) changes the shipment price from 5 to 12 in WinForms and reverts it to 5 in WPF. Set it to 9 programmatically and save. The next reset restores 9. Run this on Windows. Append ` -- --check` for the automated check.
 
 ```shell
