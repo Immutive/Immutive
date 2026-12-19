@@ -6,6 +6,8 @@ You can also browse by [public type](public-types.md). To reproduce the diagrams
 
 See [which examples support your goals](design.md#business-problems-and-adoption-goals) and [what the application handles](design.md#library-and-application-responsibilities).
 
+[Edit and validate a draft](editing.md) to see which fields change together, what blocks a save and what your application implements.
+
 ## Run an example
 
 On the site, click any number in the table to run its C# in the Playground. In [example 17](https://immutive.github.io/StructuralView/playground/?case=17), set the price to 25. Line 7 changes to 25 and the two missing lines stay missing. Read the [source](../site/Scenarios/Case17.cs) or run the same code at the repository root.
@@ -98,35 +100,3 @@ Cases 01–39 follow the [original inventory](https://github.com/Immutive/Struct
 - Where generated, handwritten and reflection-based schemas support the same operation, the tests compare values, differences, saved data and restoration on the same inputs. The cases cover specific inputs and make no general performance guarantees. See [combination tests](combination-tests.md) and [benchmarks](../benchmarks/README.md).
 
 To combine several operations in one application, [open a complete workflow](workflows.md).
-
-[Editing an immutable shipment](design.md) uses a separate model assembly. EditingContracts verifies programmatic updates, cancellation and persistence.
-
-[Edit a filtered table](design.md) in the Playground. Paste 8 and 2 into the first product to see both cells stay unchanged. Retry with 7 and 2 to update the detail and total together.
-
-Enter 1e- in a parcel price in the [generated shipment editor](design.md). Switch languages, layout and input components, then follow the error to the original field without losing the incomplete input.
-
-To try the app without building it, open a successful main run in [Windows Playground](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain). Sign in to GitHub, download `StructuralView-DesktopPlayground-win-x64` under Artifacts, extract the entire ZIP and start `DesktopPlayground.exe`. The Windows x64 .NET runtime is included. Both views edit the same data and save in memory. See `BUILD.txt` for the commit. Artifacts expire after 14 days. Anyone with write access can select main under Run workflow to rebuild.
-
-The [Windows Playground](../examples/DesktopPlayground/Program.cs) changes the shipment price from 5 to 12 in WinForms and reverts it to 5 in WPF. Set it to 9 programmatically and save. The next reset restores 9. Run this on Windows. Append ` -- --check` for the automated check.
-
-```shell
-dotnet run --project examples/DesktopPlayground -c Release
-```
-
-The Windows check also filters 10,000 parcels to 50. On a separate tab, changing the last parcel to a price of 1 removes it from both grids. The WPF slider can still edit the same parcel. Nested products use forms in both frameworks. Their depot and product keys distinguish two products numbered 7.
-
-In the same example, select two rows of prices and quantities. Paste 12 and 3, then 8 and 4 as one rectangle in WPF. The first total in WinForms becomes 36. Replacing the last 4 with x rejects the entire paste. [Edit a rectangle in a Windows grid](design.md#edit-a-rectangle-in-a-windows-grid)
-
-In [Try editing](https://immutive.github.io/StructuralView/playground/?edit=grid), copy the sample, click the price of Pen and press Ctrl+V. The total changes from 16 to 22. Select the four cells by dragging or using Shift+arrows. Press Ctrl+C and paste into Excel as two rows and two columns.
-
-Open Tokyo · HQ in the [address column](design.md#open-details-from-a-group-column) and change the floor from 2 to 4. One change appears even though the city and site stay the same. Move order 7 to the end. The open address still belongs to order 7.
-
-[Share the query](design.md#share-a-row-query-across-views) across pages. Sort by descending price and paste 5 and 30 into orders 8 and 7. Order 7 moves to the top and the total becomes 40.
-
-In the [10,000 parcels example](../site/Playground/GeneratedEditorDemo.razor), choose “Prices from 5001, highest first” and paste 31 and 42 into the first two prices. Both rows leave the table. Add one unit to tracked parcel 10000 and its subtotal becomes 62. Read-only mode blocks editing in both views and prevents saving. Unlock the shipment, review three changes and download the report. After a simulated failure, turn off the simulation and retry. Resetting a subsequent edit restores the subtotal of 62. This example saves in page memory.
-
-In [Save a field selection and compare a draft](../site/Playground/ComparisonDemo.razor), choose Administrator and save a favorite. The tab stores column choices for parcel 7, without the shipment values. Switch to Starter and remove the fee or restrict price. Restoring the favorite keeps the current view and explains the problem. Restore access and reload the favorite. Change price from 5 to 8 and compare with Standard. The difference disappears but the edit can still be saved. After saving, compare with At opening to see the change again. [Selection, permissions and comparison code](../site/Playground/ComparisonDemo.razor.cs)
-
-In the [shipment session](../site/Playground/EditingDemo.razor), increase price and quantity together and undo both in one step. Enable the stock check. Quantity 12 exceeds stock and 7 permits saving after checking. Simulate a source update. The draft stays at 7 and saving stops. Discard and reload to see 4.
-
-In the [virtualized catalog](../site/Playground/VirtualCatalog.razor), allow renaming and change P00001 to P00002. Both rows show an error. Type Box instead. Select the first and last articles to copy both, even when one is off screen. Replace just the first article. Box now belongs to ID 10001. The previous selection no longer points to it. [Business keys and incremental totals](../examples/EditingDomain/CatalogEditor.cs)

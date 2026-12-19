@@ -128,7 +128,7 @@ public sealed partial class StructureEditor
             string? before = cell.IsChanged ? (Japanese ? "元の値 " : "Original ") +
                 (field.OriginalValue is null ? "null" : Scalar<V>.Format(field.OriginalValue, culture)) : null;
             Items.Add(new(m.Id, m.Address, group, m.Label(culture), cell.Text!, typeof(V) == typeof(bool),
-                cell, field.Revert, rule, before, error, Japanese ? "元に戻す" : "Undo")
+                cell, field.Revert, rule, before, error, Japanese ? "↺ 保存値に戻す" : "↺ Restore")
                 { TextValue = typeof(V) == typeof(string), DetailState = insideGroup ? (field.Value, field.InvalidText) : null });
         }
 

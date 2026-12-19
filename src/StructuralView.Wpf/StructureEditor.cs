@@ -72,6 +72,7 @@ public sealed partial class StructureEditor : UserControl, IDisposable
             label.Text = Entry.Caption;
             detail.Text = Entry.Detail;
             undo.Content = Entry.Undo;
+            System.Windows.Automation.AutomationProperties.SetName(undo, Entry.Label + " · " + Entry.Undo);
             undo.IsEnabled = Entry.Access.CanEdit;
             undo.Visibility = Entry.Original != null || Entry.Cell?.IsInvalid == true ? Visibility.Visible : Visibility.Collapsed;
             if (text != null)

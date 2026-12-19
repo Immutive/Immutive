@@ -4,7 +4,7 @@
 
 [English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [利用ガイド](https://immutive.github.io/StructuralView/ja/docs/) ・ [Playground](https://immutive.github.io/StructuralView/ja/playground/)
 
-StructuralView は、差分検出と多言語レポートに同じ定義を使える .NET ライブラリです。不変かつ非循環の C# モデルに属性を付けると、入れ子や一覧を含む型安全なスキーマを自動生成します。一度の比較から現在値と変更点を表示でき、項目名は .resx で翻訳できます。
+StructuralView は、不変の C# モデルに付けた属性から型安全なスキーマを生成します。公開版では、同じ定義から差分と多言語レポートを作れます。[開発版で下書きを編集・検証する](https://immutive.github.io/StructuralView/ja/docs/editing/)ときも、同じキーで対象を選び、元の値を変えずに保存前の差分を確認できます。
 
 [日英のレポートと差分を作る](https://immutive.github.io/StructuralView/ja/docs/quick-start/) ・ [図で見方を変える](https://immutive.github.io/StructuralView/ja/docs/concepts/) ・ [C# でスキーマを定義する](https://immutive.github.io/StructuralView/ja/docs/first-schema/) ・ [キーと位置で比べる](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50) ・ [導入を検討する](https://immutive.github.io/StructuralView/ja/docs/adoption/)
 

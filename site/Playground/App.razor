@@ -4,12 +4,11 @@
 @using Scenarios
 <header class="intro">
     <div>
-        <div class="eyebrow">StructuralView Playground</div>
-        <h1>Define once. <span>View anywhere.</span></h1>
+        <h1>Playground</h1>
         <p>@(mode switch
         {
-            Mode.Order => T("Edit an order, then change the view. C# runs entirely in your browser.", "注文を編集し、表示を切り替えてみましょう。C# の実行はブラウザー内で完結します。"),
-            Mode.Editing => T("Choose a task and try it with sample data. Changes stay in this page until you reload.", "目的を選び、サンプルデータで試せます。保存した値もページを再読み込みすると初期値に戻ります。"),
+            Mode.Order => T("Compare two versions of an order. Switch languages and layouts without changing which lines match.", "変更前と変更後の注文を比較します。言語や表示形式を変えても、同じ ID の明細を追跡できます。"),
+            Mode.Editing => T("Edit a draft, validate it and compare it with the saved value. Reload to reset the samples.", "下書きを検証し、保存済みの値との差分を確認します。サンプルは再読み込みで初期値に戻ります。"),
             Mode.Examples => T("Choose an example and change the input to run its C# code in your browser.", "例を選んで入力値を変えると、掲載している C# がブラウザーで動きます。"),
             _ => T("These workflows include features such as reflection. The site build runs them in .NET for every input from 1 to 99, checks the results and records them for you to explore here.",
                    "実務例には Reflection を使うものもあります。サイトのビルド時に .NET で 1～99 の全入力を実行し、検証・記録した結果を表示します。")
@@ -18,8 +17,8 @@
 </header>
 <div class="modebar">
     <div class="switch">
-        <button id="order-mode" aria-pressed="@Pressed(mode == Mode.Order)" @onclick="() => SelectMode(Mode.Order)">@T("Order editor", "注文を編集")</button>
-        <button id="editing-mode" aria-pressed="@Pressed(mode == Mode.Editing)" @onclick="() => SelectMode(Mode.Editing)">@T("Try editing", "編集を試す")</button>
+        <button id="order-mode" aria-pressed="@Pressed(mode == Mode.Order)" @onclick="() => SelectMode(Mode.Order)">@T("Compare orders", "注文を比較する")</button>
+        <button id="editing-mode" aria-pressed="@Pressed(mode == Mode.Editing)" @onclick="() => SelectMode(Mode.Editing)">@T("Edit a draft", "下書きを編集する")</button>
         <button id="examples-mode" aria-pressed="@Pressed(mode == Mode.Examples)" @onclick="() => SelectMode(Mode.Examples)">@T("Examples", "利用例") <span>@Samples.Count</span></button>
         <button id="workflows-mode" aria-pressed="@Pressed(mode == Mode.Workflows)" @onclick="() => SelectMode(Mode.Workflows)">@T("Workflows", "実務例") <span>CLI</span></button>
     </div>
@@ -29,7 +28,7 @@
     }
     else if (mode == Mode.Editing)
     {
-        <a href="@T("docs/use-cases/", "ja/docs/use-cases/")">@T("Editing examples", "利用例と実行手順") ↗</a>
+        <a id="editing-guide" href="@EditingGuide">@T("Guide and C# for this task", "この操作の解説と C# コード") ↗</a>
     }
     else if (mode == Mode.Workflows)
     {

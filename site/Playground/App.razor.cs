@@ -25,7 +25,15 @@ public partial class App
     private enum Mode { Order, Editing, Examples, Workflows }
     private Mode mode;
     private bool editingOpened;
-    private string scene = "grid";
+    private string scene = "draft";
+    private string EditingGuide => T("docs/editing/", "ja/docs/editing/") + (scene switch
+    {
+        "draft" => T("#use-the-same-key-to-edit-and-compare", "#同じキーを編集と比較に使う"),
+        "grid" or "large" or "virtual" => T("#work-across-rows", "#複数の行を扱う"),
+        "local" => T("#share-the-data-on-windows", "#windows-で同じデータを共有する"),
+        _ => T("#change-the-inputs-or-presentation", "#入力や表示を変える")
+    });
+
     private Task ChooseScene(string id)
     {
         scene = id;
@@ -74,7 +82,7 @@ public partial class App
         else if (requested["workflow"] is { } key)
             await SelectMode(Mode.Workflows, key, input);
         else if (requested["edit"] is { } id)
-            await ChooseScene(EditingLab.Valid(id) ? id : "grid");
+            await ChooseScene(EditingLab.Valid(id) ? id : "draft");
         try
         {
             presets = Presets.Decode(await Js.InvokeAsync<string?>("sessionStorage.getItem", TabKey));

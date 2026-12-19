@@ -13,7 +13,15 @@ Two things support that decision.
 
 When proposing a page, name the task that trips people up and the decision the page will help them make. Link straight to an existing section if it already answers the question.
 
-## Lead with change detection and multilingual reports from one definition
+## Follow the same field from the original to the next value
+
+Route by what the reader has. Compare two existing values or [edit a draft](../docs/editing.md) from one saved value. Identify release and development features at the point of choice.
+
+Keep input, rule violation, correction, comparison and saving on one line in the introductory editing task. Show which value remains intact and when the reference changes. Readers who only need validation can go directly to the example for checking an existing model. Distinguish undoing an action, restoring a field and discarding a draft.
+
+For each new feature, identify the decision it changes in an existing example. Link the observed result to the corresponding C# within that task. Introduce a screen or guide when the starting point or the decision changes.
+
+## Start the release tutorial with diffs and multilingual reports from one definition
 
 The library grew out of a practical need to share the same mechanism for detecting changes and producing reports, with translations declared in resources. Demonstrate three things in one runnable example on the homepage and in the quick start.
 

@@ -5,10 +5,10 @@
 [日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
 
 - [Quick start · v0.4.0](quick-start.md)
-- [Try in your browser](https://immutive.github.io/StructuralView/playground/)
+- [Edit and validate a draft · preview](editing.md)
 - [Look up an API](public-types.md)
 
-These guides and the Playground cover **v0.4.0**. [Install the package](overview.md#install-the-published-version) · [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Previous guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md)
+Use **v0.4.0** for [comparing orders](https://immutive.github.io/StructuralView/playground/) and reports. Try draft editing and validation in the [development Playground](https://immutive.github.io/StructuralView/playground/?edit=draft). [Install the package](overview.md#install-the-published-version) · [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Previous guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md)
 
 <a id="how-far-do-i-need-to-go"></a>
 
