@@ -527,6 +527,42 @@ static async Task CheckLifecycle(Shipment original)
     Console.WriteLine("Editing lifecycle: history, conflict, asynchronous checks");
 }
 await CheckLifecycle(original);
+static void CheckAccessLayers(Shipment shipment)
+{
+    var session = Shipment.StructureSchema.BeginEdit(shipment);
+    var price = session.Fields.Parcels.ByKey(7).Price;
+    // Form, tab, group, row, cell. Both views retain their original bindings.
+    // フォーム、タブ、グループ、行、セル。両画面とも最初のバインドを保持する。
+    var levels = new EditAccess[5];
+    EditAccess Policy() => levels.Aggregate((parent, child) => parent.Restrict(child));
+    EditCell Bind() => price.Bind(Policy, n => n.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        value => (decimal.TryParse(value, out var n), n));
+    var custom = Bind();
+    var other = Bind();
+    var range = new EditRange([[other]]);
+    var choices = Enum.GetValues<EditMode>().SelectMany(mode =>
+        new[] { new EditAccess(mode, true), new EditAccess(mode, false) }).ToArray();
+    void Visit(int index)
+    {
+        if (index < levels.Length)
+        {
+            foreach (var choice in choices) { levels[index] = choice; Visit(index + 1); }
+            return;
+        }
+        bool visible = levels.All(a => a.Mode != EditMode.Hidden);
+        bool focus = levels.All(a => a.Mode is EditMode.ReadOnly or EditMode.Editable);
+        bool edit = levels.All(a => a.Mode == EditMode.Editable);
+        bool copy = focus && levels.All(a => a.AllowCopy);
+        Check(custom.Access.Focusable == focus && other.Access.Focusable == focus &&
+            (custom.Text != null) == visible && (range.Copy() != null) == copy &&
+            custom.Input("9") == edit && other.Text == (!visible ? null : edit ? "9" : "5") &&
+            session.Paste(range, "8") == (edit ? PasteResult.Applied : PasteResult.Denied) &&
+            price.Value == (edit ? 8m : 5m), "Layered access or cross-view update");
+        if (edit) price.Revert();
+    }
+    Visit(0);
+}
+CheckAccessLayers(original);
 static async Task CheckCatalog()
 {
     var catalog = new CatalogEditor(50);

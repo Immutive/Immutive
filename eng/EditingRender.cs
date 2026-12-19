@@ -14,6 +14,8 @@ using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntim
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
     var original = new Shipment(new(1, 2), [.. Enumerable.Range(1, count).Select(i => new Parcel(i, 5, 1))], 0m, "Box");
+    if (args.Contains("--views") || (count == 50 && !args.Contains("--measure"))) await CompareViews(original);
+    if (args.Contains("--views")) continue;
     var optimized = await Render(original, false);
     var baseline = await Render(original, true);
     var page = await Render(original, false, count == 50 ? 5 : 50);
@@ -79,6 +81,66 @@ async Task<List<string>> Render(Shipment original, bool full, int size = 0)
         if (output[^1].Contains("1 error")) throw new Exception("Stale error.");
     });
     return output;
+}
+
+async Task CompareViews(Shipment original)
+{
+    foreach (string mode in new[] { "table", "linked", "template", "query" })
+    {
+        var session = Shipment.StructureSchema.BeginEdit(original);
+        var price = session.Fields.Parcels.ByKey(1).Price;
+        var layout = new EditorLayout<Shipment>
+        {
+            Tabs = false, PageSize = 50,
+            RowViews = mode == "query" ? [session.RowView(f => f.Parcels, r => r.Price.Value,
+                descending: true, filter: r => r.Price.Value >= 5 && r.Quantity.Value > 0,
+                group: r => r.Quantity.Value == 1 ? "Single" : "Multiple")] : []
+        };
+        // Render only. Input conversion and focus are checked in the browser.
+        // 描画を測定し、入力変換とフォーカスはブラウザーで確認する。
+        if (mode == "template")
+            layout.Field(Shipment.StructureFields.Parcels.All().Price, new(Template: input => builder =>
+            {
+                builder.OpenElement(0, "input");
+                builder.AddAttribute(1, "class", "unit-price");
+                builder.AddAttribute(2, "value", input.Text);
+                builder.AddAttribute(3, "onchange", (ChangeEventArgs e) => { input.Input(e.Value?.ToString() ?? ""); });
+                builder.CloseElement();
+            }));
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = session, ["WarnOnLeave"] = false, ["Layout"] = layout,
+            ["Language"] = System.Globalization.CultureInfo.InvariantCulture
+        });
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var roots = new List<Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent>();
+            for (int view = 0; view < (mode == "linked" ? 2 : 1); view++)
+                roots.Add(await renderer.RenderComponentAsync<Editor>(parameters));
+            long[] bytes = new long[7];
+            double[] times = new double[7];
+            for (int i = -2; i < times.Length; i++)
+            {
+                int value = 11001 + (i & 1);
+                long before = GC.GetAllocatedBytesForCurrentThread(), start = Stopwatch.GetTimestamp();
+                price.Set(value);
+                var elapsed = Stopwatch.GetElapsedTime(start);
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                if (i >= 0) { times[i] = elapsed.TotalMilliseconds; bytes[i] = allocated; }
+                foreach (var root in roots)
+                {
+                    var html = root.ToHtmlString();
+                    if (Regex.Matches(html, "scope=\"row\"").Count != 50 ||
+                        !html.Contains($"value=\"{value}\"") || !html.Contains("1 changed") ||
+                        (mode == "template" && Regex.Matches(html, "unit-price").Count != 50) ||
+                        (mode == "query" && !html.Contains("Single")))
+                        throw new Exception($"Stale or incomplete {mode} view");
+                }
+            }
+            Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");
+        });
+    }
 }
 
 sealed class NoJs : IJSRuntime

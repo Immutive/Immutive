@@ -820,6 +820,8 @@ def check_group_column(page):
     expect(root).not_to_contain_text("HQ")
     expect(detail.locator('[data-field$=":Site"]')).to_have_count(0)
     mode.select_option("ReadOnly")
+    expect(section.locator("#group-update")).to_be_disabled()
+    expect(root.locator(".sv-save")).to_be_disabled()
     expect(floor).to_have_attribute("readonly", "")
     detail.locator(".sv-close-group").click()
     buttons.last.click()
