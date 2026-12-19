@@ -32,6 +32,21 @@ internal static class Program
         var parcels = Shipment.StructureFields.Parcels.Source;
         using var leftGrid = FormsGrid.Create(session, parcels, Policy, CultureInfo.InvariantCulture);
         using var rightGrid = WpfGrid.Create(session, parcels, Policy, CultureInfo.InvariantCulture);
+        // The summary receives formatted values only for permitted fields of this row.
+        // 要約には、同じ行で表示・コピーを許可した子項目の値だけを渡す。
+        var orders = Deliveries.StructureFields.Orders;
+        var address = orders.All().ShipTo;
+        var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries(
+            [new(7, 1, new("Tokyo", "HQ", 2), 10m), new(8, 2, new("Osaka", "West", 3), 20m)]));
+        var column = deliveries.GroupColumn(address.Source,
+            text => text(address.City) + (text(address.Site) is { } site ? " · " + site : ""));
+        var siteId = deliveries.FieldId(address.Site);
+        var addressMode = EditMode.Editable;
+        bool redact = false;
+        EditAccess AddressPolicy(EditMember m) =>
+            new(m.Id == column.Id ? addressMode : EditMode.Editable, !redact || m.Id != siteId);
+        using var leftOrders = FormsGrid.CreateWithGroups(deliveries, orders.Source, [column], AddressPolicy, CultureInfo.InvariantCulture);
+        using var rightOrders = WpfGrid.CreateWithGroups(deliveries, orders.Source, [column], AddressPolicy, CultureInfo.InvariantCulture);
         if (args.Contains("--check"))
         {
             Check();
@@ -47,12 +62,16 @@ internal static class Program
         leftGrid.Height = 185;
         split.Panel1.Controls.Add(leftGrid);
         split.Panel2.Controls.Add(new ElementHost { Dock = DockStyle.Bottom, Height = 185, Child = rightGrid });
+        leftOrders.Dock = DockStyle.Bottom;
+        leftOrders.Height = 140;
+        split.Panel1.Controls.Add(leftOrders);
+        split.Panel2.Controls.Add(new ElementHost { Dock = DockStyle.Bottom, Height = 140, Child = rightOrders });
         var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
         var update = new Button { Text = "Set price to 12", AutoSize = true };
         update.Click += (_, _) => session.Fields.Parcels.ByKey(7).Price.Set(12m);
-        var reset = new Button { Text = "Reset all", AutoSize = true };
+        var reset = new Button { Text = "Reset shipment", AutoSize = true };
         reset.Click += (_, _) => session.Revert();
-        var save = new Button { Text = "Save in memory", AutoSize = true };
+        var save = new Button { Text = "Save shipment in memory", AutoSize = true };
         var status = new System.Windows.Forms.Label { AutoSize = true };
         save.Click += async (_, _) =>
         {
@@ -63,7 +82,19 @@ internal static class Program
             }
             catch (ArgumentException) { status.Text = "Check the delivery interval"; }
         };
-        actions.Controls.AddRange(new Control[] { update, reset, save, status });
+        var readOnly = new CheckBox { Text = "Read-only address", AutoSize = true };
+        readOnly.CheckedChanged += (_, _) =>
+        {
+            addressMode = readOnly.Checked ? EditMode.ReadOnly : EditMode.Editable;
+            deliveries.Refresh();
+        };
+        var saveOrders = new Button { Text = "Save orders in memory", AutoSize = true };
+        saveOrders.Click += async (_, _) =>
+        {
+            var accepted = await deliveries.CommitAsync((value, _) => Task.FromResult<Deliveries?>(value));
+            status.Text = accepted ? "Orders saved" : "No changes or invalid input";
+        };
+        actions.Controls.AddRange(new Control[] { update, reset, save, status, readOnly, saveOrders });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Application.Run(window);
@@ -80,6 +111,50 @@ internal static class Program
             {
                 if (!ok) throw new InvalidOperationException(message);
             }
+            rightOrders.Measure(new System.Windows.Size(640, 180));
+            rightOrders.Arrange(new System.Windows.Rect(0, 0, 640, 180));
+            rightOrders.UpdateLayout();
+            // Generated column order need not match constructor parameter order.
+            // 生成列の順序はコンストラクター引数の順序と異なることがある。
+            int addressIndex = leftOrders.Columns.OfType<DataGridViewButtonColumn>().Single().Index;
+            var addressColumn = rightOrders.Columns.Single(c => Equals(c.Header, leftOrders.Columns[addressIndex].HeaderText));
+            leftOrders.CurrentCell = leftOrders.Rows[0].Cells[addressIndex];
+            rightOrders.CurrentCell = new W.DataGridCellInfo(rightOrders.Items[0], addressColumn);
+            Assert(leftOrders.CurrentCell?.ColumnIndex == addressIndex && rightOrders.CurrentColumn == addressColumn,
+                "Selected address column");
+            var leftAddress = leftOrders.OpenCurrentGroup() ?? throw new Exception("Missing WinForms detail");
+            var rightAddress = rightOrders.OpenCurrentGroup() ?? throw new Exception("Missing WPF detail");
+            var city = ((FlowLayoutPanel)leftAddress.Controls[0]).Controls.OfType<FlowLayoutPanel>()
+                .SelectMany(p => p.Controls.OfType<TextBox>()).Single(b => b.AccessibleName == "City");
+            var remote = ((W.StackPanel)((W.ScrollViewer)rightAddress.Content).Content).Children.OfType<W.StackPanel>()
+                .SelectMany(p => p.Children.OfType<W.TextBox>()).Single(b => AutomationProperties.GetName(b) == "City");
+            city.Text = "Kyoto";
+            string Summary(int row) => leftOrders.Rows[row].Cells[addressIndex].Value?.ToString() ?? "";
+            Assert(remote.Text == "Kyoto" && Summary(0).Contains("Kyoto · HQ"), "Live group summary");
+            redact = true;
+            deliveries.Refresh();
+            Assert(!Summary(0).Contains("HQ"), "Protected summary");
+            deliveries.Fields.Orders.Move(7, 1);
+            remote.Text = "Kobe";
+            Assert(city.Text == "Kobe" && Summary(1).Contains("Kobe"), "Move while open");
+            addressMode = EditMode.ReadOnly;
+            deliveries.Refresh();
+            Assert(city.ReadOnly && remote.IsReadOnly, "Group read only");
+            addressMode = EditMode.Disabled;
+            deliveries.Refresh();
+            Assert(leftAddress.IsDisposed && !rightAddress.IsEnabled && leftOrders.OpenCurrentGroup() == null,
+                "Close restricted details");
+            addressMode = EditMode.Hidden;
+            deliveries.Refresh();
+            Assert(leftOrders.ColumnCount == 3 && rightOrders.Columns.Count == 3, "Hide group");
+            addressMode = EditMode.Editable;
+            deliveries.Refresh();
+            leftOrders.ClearSelection();
+            foreach (DataGridViewCell cell in leftOrders.Rows[0].Cells)
+                if (cell is DataGridViewButtonCell || !cell.ReadOnly) cell.Selected = true;
+            Assert(leftOrders.PasteSelection("3\t9\t4") != PasteResult.Applied &&
+                deliveries.Fields.Orders.ByKey(8).Quantity.Value == 2, "Group paste");
+            Console.WriteLine("Group columns: editing, summary, row move, read only, redaction");
             void SelectPrices()
             {
                 // Realize the grid before addressing WPF's virtualized cell selection.
