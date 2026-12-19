@@ -118,7 +118,11 @@
     private readonly EditSession<Deliveries, DeliveriesStructureEditing.Fields0> deliveries =
         Deliveries.StructureSchema.BeginEdit(new Deliveries([new(7, 1, new("Tokyo", "HQ", 2), 10m),
             new(8, 2, new("Osaka", "West", 3), 20m)]));
-    private void UpdateCity() => deliveries.Fields.Orders.ByKey(7).ShipTo.City.Set("Kyoto");
+    private void UpdateCity()
+    {
+        if (!deliveries.IsSaving && addressMode == EditMode.Editable && deliveries.Fields.Orders.Count == 2)
+            deliveries.Fields.Orders.ByKey(7).ShipTo.City.Set("Kyoto");
+    }
     private static Task<Deliveries?> SaveDeliveries(Deliveries value, CancellationToken token) =>
         Task.FromResult<Deliveries?>(value);
     private EditorLayout<Deliveries> Addresses(EditRowView view)
