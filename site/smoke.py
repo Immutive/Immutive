@@ -680,6 +680,8 @@ def check_editor_touch(browser, base):
         expect(touch.locator("#saved-total")).to_have_text("12")
         expect(touch.locator("#draft-redo")).to_be_disabled()
         fits(touch)
+        touch.locator("#editing-guide").tap()
+        expect(touch.locator("article h2:target")).to_have_text("同じキーを編集と比較に使う")
         touch.goto(base + "ja/playground/?edit=large")
         expect(touch.locator("#auto-large > button")).to_be_visible(timeout=60000)
         expect(touch.locator(".lab-picker")).to_have_value("large")

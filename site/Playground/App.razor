@@ -4,8 +4,7 @@
 @using Scenarios
 <header class="intro">
     <div>
-        <div class="eyebrow">StructuralView Playground</div>
-        <h1>Define once. <span>View anywhere.</span></h1>
+        <h1>Playground</h1>
         <p>@(mode switch
         {
             Mode.Order => T("Compare two versions of an order. Switch languages and layouts without changing which lines match.", "変更前と変更後の注文を比較します。言語や表示形式を変えても、同じ ID の明細を追跡できます。"),
@@ -29,7 +28,7 @@
     }
     else if (mode == Mode.Editing)
     {
-        <a href="@T("docs/editing/", "ja/docs/editing/")">@T("How drafts work", "下書きの仕組みと C# コード") ↗</a>
+        <a id="editing-guide" href="@EditingGuide">@T("Guide and C# for this task", "この操作の解説と C# コード") ↗</a>
     }
     else if (mode == Mode.Workflows)
     {

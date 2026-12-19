@@ -21,6 +21,7 @@ Use this facilitator's sheet to find where a reader gets stuck. Give the partici
 | D | [Guide index](https://immutive.github.io/StructuralView/docs/) | A supplier owns the model. You cannot edit it. Show how you would follow an item after a reorder and change its label. |
 | E | [Inside a guide](https://immutive.github.io/StructuralView/docs/selection/#let-users-choose-fields-at-runtime) | Offer a column before any data arrives. Replace the price with the identifier, reopen the choice and predict the changed values. |
 | F | [Guide index](https://immutive.github.io/StructuralView/docs/) | Show the subtotal of an existing quote. Double the quantity, keep the original quote and explain which code can stay unchanged. |
+| G | [Home](https://immutive.github.io/StructuralView/) | Increase both quantity and unit price by 1 while keeping the original intact. Set quantity to 0, correct it to 2 and save. What changed at each step? |
 
 To isolate navigation from comprehension, give a **new person** the same prompt by a different route. For example, repeat B [at the display section](https://immutive.github.io/StructuralView/docs/display/#exclude-a-field-from-comparison-or-hide-it-on-screen). Keep the version, task and time budget fixed.
 
@@ -32,6 +33,7 @@ To isolate navigation from comprehension, give a **new person** the same prompt 
 - D · Accept reflection with an explicit matching rule and display override, or an explicit schema. Ask which deployment constraints could influence the choice.
 - E · Persist schema and field IDs and key 7. The identifier remains 7 with zero changes. A label or request number alone cannot identify the saved field.
 - F · Add a typed calculation once. At price 50, changing quantity from 2 to 4 gives 100 then 200. The original model stays intact.
+- G · Look for totals of 5 and 12 before saving. Zero blocks the save. Correcting to 2 and saving makes both totals 12. Check whether the reader recognizes the preview and distinguishes undo from restoring a field.
 
 ## Copy one record per attempt
 

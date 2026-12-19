@@ -26,6 +26,14 @@ public partial class App
     private Mode mode;
     private bool editingOpened;
     private string scene = "draft";
+    private string EditingGuide => T("docs/editing/", "ja/docs/editing/") + (scene switch
+    {
+        "draft" => T("#use-the-same-key-to-edit-and-compare", "#同じキーを編集と比較に使う"),
+        "grid" or "large" or "virtual" => T("#work-across-rows", "#複数の行を扱う"),
+        "local" => T("#share-the-data-on-windows", "#windows-で同じデータを共有する"),
+        _ => T("#change-the-inputs-or-presentation", "#入力や表示を変える")
+    });
+
     private Task ChooseScene(string id)
     {
         scene = id;

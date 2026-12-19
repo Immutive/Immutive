@@ -57,29 +57,25 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 
 ## Change the inputs or presentation
 
-Enter 1e- in a parcel price in the [generated shipment editor](design.md). Switch languages, layout and input components, then follow the error to the original field without losing the incomplete input. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=form)
-
-Open Tokyo · HQ in the [address column](design.md#open-details-from-a-group-column) and change the floor from 2 to 4. One change appears even though the city and site stay the same. Move order 7 to the end. The open address still belongs to order 7. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=address)
-
-In [Save a field selection and compare a draft](../site/Playground/ComparisonDemo.razor), choose Administrator and save a favorite. The tab stores column choices for parcel 7, without the shipment values. Switch to Starter and remove the fee or restrict price. Restoring the favorite keeps the current view and explains the problem. Restore access and reload the favorite. Change price from 5 to 8 and compare with Standard. The difference disappears but the edit can still be saved. After saving, compare with At opening to see the change again. [Selection, permissions and comparison code](../site/Playground/ComparisonDemo.razor.cs) [Open demo](https://immutive.github.io/StructuralView/playground/?edit=compare)
-
-In the [shipment session](../site/Playground/EditingDemo.razor), increase price and quantity together and undo both in one step. Enable the stock check. Quantity 12 exceeds stock and 7 permits saving after checking. Simulate a source update. The draft stays at 7 and saving stops. Discard and reload to see 4. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=draft)
+| Try it | What to look for | C# and design |
+|---|---|---|
+| [Change input controls](https://immutive.github.io/StructuralView/playground/?edit=form) | Enter `1e-` for a price. The incomplete text survives a change of language or controls. | [Generated form](design.md#generate-a-blazor-editor) |
+| [Open details from a table](https://immutive.github.io/StructuralView/playground/?edit=address) | Change the floor in Tokyo · HQ from 2 to 4. The summary stays the same but one change remains. | [Group column](design.md#open-details-from-a-group-column) |
+| [Switch the comparison baseline](https://immutive.github.io/StructuralView/playground/?edit=compare) | A price of 8 matches Standard. It still differs from the saved price of 5. | [Comparison](../site/Playground/ComparisonDemo.razor.cs) |
+| [Check stock](https://immutive.github.io/StructuralView/playground/?edit=draft) | Enable stock checks. Quantity 12 exceeds stock, and 7 allows saving. Simulate an external update to block saving again. | [Async validation](../site/Playground/EditingDemo.razor) |
+| [Change insurance and service](https://immutive.github.io/StructuralView/playground/?edit=options) | Review shows both changes. | [Form setup](../site/Playground/GeneratedEditorDemo.razor) |
 
 ## Work across rows
 
-In [Try editing](https://immutive.github.io/StructuralView/playground/?edit=grid), copy the sample, click the price of Pen and press Ctrl+V. The total changes from 16 to 22. Select the four cells by dragging or using Shift+arrows. Press Ctrl+C and paste into Excel as two rows and two columns. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=grid)
-
-[Edit a filtered table](design.md) in the Playground. Paste 8 and 2 into the first product to see both cells stay unchanged. Retry with 7 and 2 to update the detail and total together. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=grid)
-
-[Share the query](design.md#share-a-row-query-across-views) across pages. Sort by descending price and paste 5 and 30 into orders 8 and 7. Order 7 moves to the top and the total becomes 40. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=address)
-
-In the [10,000 parcels example](../site/Playground/GeneratedEditorDemo.razor), choose “Prices from 5001, highest first” and paste 31 and 42 into the first two prices. Both rows leave the table. Add one unit to tracked parcel 10000 and its subtotal becomes 62. Read-only mode blocks editing in both views and prevents saving. Unlock the shipment, review three changes and download the report. After a simulated failure, turn off the simulation and retry. Resetting a subsequent edit restores the subtotal of 62. This example saves in page memory. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=large)
-
-In the [virtualized catalog](../site/Playground/VirtualCatalog.razor), allow renaming and change P00001 to P00002. Both rows show an error. Type Box instead. Select the first and last articles to copy both, even when one is off screen. Replace just the first article. Box now belongs to ID 10001. The previous selection no longer points to it. [Business keys and incremental totals](../examples/EditingDomain/CatalogEditor.cs) [Open demo](https://immutive.github.io/StructuralView/playground/?edit=virtual)
+| Try it | What to look for | C# and design |
+|---|---|---|
+| [Paste a range](https://immutive.github.io/StructuralView/playground/?edit=grid) | Copy the sample and paste at the price of Pen. The total goes from 16 to 22. From the initial state, pasting price 8 and fee 2 together changes neither. | [Permissions and batch updates](design.md#editing-a-filtered-table) |
+| [Filter 10,000 rows](https://immutive.github.io/StructuralView/playground/?edit=large) | Sort prices from 5001 highest first. Set the first price to 31. Parcel 10000 leaves the table. Add one unit to it to see a subtotal of 62. | [Tracking a row](design.md#share-a-row-query-across-views) |
+| [Find duplicate codes](https://immutive.github.io/StructuralView/playground/?edit=virtual) | Allow renaming and set the first code to P00002. Two errors appear. Change the code to Box to clear both. | [Off-screen rows](design.md#edit-off-screen-rows) |
 
 ## Share the data on Windows
 
-To try the app without building it, open a successful main run in [Windows Playground](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain). Sign in to GitHub, download `StructuralView-DesktopPlayground-win-x64` under Artifacts, extract the entire ZIP and start `DesktopPlayground.exe`. The Windows x64 .NET runtime is included. Both views edit the same data and save in memory. See `BUILD.txt` for the commit. Artifacts expire after 14 days. Anyone with write access can select main under Run workflow to rebuild. [Open demo](https://immutive.github.io/StructuralView/playground/?edit=local)
+To try the app without building it, open a successful main run in [Windows Playground](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain). Sign in to GitHub, download `StructuralView-DesktopPlayground-win-x64` under Artifacts, extract the entire ZIP and start `DesktopPlayground.exe`. The Windows x64 .NET runtime is included. Both views edit the same data and save in memory. See `BUILD.txt` for the commit. Artifacts expire after 14 days. Anyone with write access can select main under Run workflow to rebuild.
 
 The [Windows Playground](../examples/DesktopPlayground/Program.cs) changes the shipment price from 5 to 12 in WinForms and reverts it to 5 in WPF. Set it to 9 programmatically and save. The next reset restores 9. Run this on Windows. Append ` -- --check` for the automated check.
 

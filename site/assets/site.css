@@ -482,7 +482,8 @@ details pre { max-height: 180px; white-space: pre-wrap; overflow-wrap: anywhere 
 }
 
 /* Shareable C# examples */
-.intro { padding-block: 29px 18px }
+.intro { padding-block: 16px }
+.intro h1 { margin:0 0 5px; font-size:26px; letter-spacing:-.025em }
 .modebar { display: flex; align-items: center; justify-content: space-between; gap: 13px; flex-wrap: wrap; margin-bottom: 20px; font-size: 14px }
 .modebar .switch { background: #e5ebf5; padding: 4px }
 .modebar .switch button { min-height: 35px; font-size: 14px; color: #465569; padding: 5px 16px }
@@ -672,7 +673,7 @@ article .try-it:hover { background: #dceaff }
 @media(max-width:620px) {
     .modebar .switch { display:grid; grid-template-columns:1fr 1fr; width:100% }
     .lab-guide, .lab-work .panel, .lab-work #generated-editor,.lab-local { padding:14px }
-    .lab-guide h2 { font-size:19px }
+    .lab-guide h2, .lab-progress { display:none }
     .lab-expected { display:block }
     .lab-expected strong { display:block; margin-bottom:2px }
     .grid-sample { gap:8px; padding:10px }
