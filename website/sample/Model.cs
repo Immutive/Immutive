@@ -9,12 +9,13 @@ namespace Checkout;
 
 public static class Labels;
 
-// <snippet model>
 #if EDITING
 [GenerateStructureEdits]
 #endif
+// <snippet model>
 [GenerateStructureSchema("service")]
-public sealed record Service(string Name, ImmutableArray<Route> Routes);
+public sealed record Service(
+    string Name, ImmutableArray<Route> Routes);
 
 public sealed record Route(
     [property: StructureSchemaKey] string Id,
@@ -22,5 +23,6 @@ public sealed record Route(
     Policy Policy);
 
 public sealed record Policy(int TimeoutMs, Retry Retry);
-public sealed record Retry([property: Range(1, 5)] int MaxAttempts);
+public sealed record Retry(
+    [property: Range(1, 5)] int MaxAttempts);
 // </snippet>

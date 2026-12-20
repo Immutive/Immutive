@@ -1,10 +1,10 @@
-# 並べ替えても同じルートを追う
+# 並べ替えても同じ要素を追う
 
-`/pay` は 2 行目に移ることも、URL が変わることもあります。安定した ID `pay` をキーにすると同じルートを追跡できます。
+[入門](../guide/#model)の `Item.Id` にあたるのが、[サービス設定の例](../examples/#service)の `Route.Id` です。支払いルートの位置や URL のパス（`/pay`）が変わっても、キーの `pay` で同じルートを見つけられます。
 
 ## 1 つの値を読み取る {#read}
 
-[プロジェクト]({{base}}sample.zip)の `Exercises.cs` では、[Playground と同じレコード](../guide/)を使い、ルートを 1 件だけ用意します。
+[サンプルプロジェクト]({{base}}sample.zip)の `Exercises.cs` では、Playground と同じレコードを使い、ルートを 1 件だけ用意します。
 
 {{code:lookup}}
 

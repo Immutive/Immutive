@@ -1,4 +1,4 @@
-// The client controls selection and layout. Only the compiled Review returns values and counts.
+// Both demos use their compiled C# samples for values and counts.
 (() => {
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
@@ -11,7 +11,9 @@
   const code = $('#code');
   const result = $('#result');
   const query = new URLSearchParams(location.search);
-  let runner, pending = 0, view = 'diff', file = 'compare', data = initial;
+  const defaultFile = home ? 'model' : 'compare';
+  const defaultView = home ? 'tree' : 'diff';
+  let runner, pending = 0, view = defaultView, file = defaultFile, data = initial;
   let lastEdit = 'set';
   let saved = Number(query.get('saved'));
   if (!Number.isInteger(saved) || saved < 1 || saved > 5) saved = null;
@@ -23,6 +25,7 @@
   const scope = () => $('input[name=scope]:checked').value;
 
   function options() {
+    if (home) return {scope:scope(), keepB:$('#keep-b').checked};
     return {
       lang, saved, scope:scope(), pair:pair?.value || 'live-a', compact:$('#compact').checked,
       reversed:!!$('#reversed')?.checked, ms:ms && ms.dataset.override ? ms.valueAsNumber : null
@@ -33,17 +36,16 @@
     const state = options();
     const params = new URLSearchParams();
     if (state.scope !== 'both') params.set('scope',state.scope);
-    if (state.pair !== 'live-a') params.set('pair',state.pair);
-    if (saved) params.set('saved',saved);
+    if (state.pair && state.pair !== 'live-a') params.set('pair',state.pair);
+    if (!home && saved) params.set('saved',saved);
     if (state.ms) params.set('ms',state.ms);
-    for (const key of ['compact','reversed']) if (state[key]) params.set(key,'1');
-    if (view !== 'diff') params.set('tab',view);
-    if (file !== 'compare') params.set('file',file);
+    for (const key of ['compact','reversed','keepB']) if (state[key]) params.set(key,'1');
+    if (view !== defaultView) params.set('tab',view);
+    if (file !== defaultFile) params.set('file',file);
     const url = new URL(location.href);
     url.search = params;
     history.replaceState(null,'',url);
     $('#locale-switch').search = params;
-    if (home) $('#continue').search = params;
   }
 
   function markField(field) {
@@ -54,15 +56,36 @@
     const state = options();
     const chunks = [];
     let note = '';
-    if (file === 'model') {
+    if (home) {
+      const selection = {both:'basicBoth', a:'basicA', b:'basicB'}[state.scope];
+      chunks.push({model:'basicModel', inputs:'basicInputs', compare:selection, manual:'basicManual'}[file]);
+      if (file === 'inputs' && state.keepB) chunks.push('basicKeep');
+      note = {
+        model:t('Generated members · StructureFields / StructureSchema',
+                '属性から自動生成　StructureFields / StructureSchema'),
+        inputs:t('Two immutable lists. Match items by Id.', '2 つの不変な一覧を Id で照合します。'),
+        compare:t('Select a scope below to change this code.', '下の比較範囲を選ぶと、このコードが変わります。'),
+        manual:t('Counts X changes across the list. Assumes unique, matching IDs.',
+                 'ID が両方の一覧に 1 回ずつある場合に、X が変わった要素を数えます。')
+      }[file];
+    } else if (file === 'model') {
       chunks.push('model');
-      note = t('The generator adds StructureFields and StructureSchema.', 'StructureFields と StructureSchema は自動生成されます。');
+      note = t('The attribute on Service generates StructureSchema and StructureFields. Route.Id is the key.',
+               'Service の属性から StructureSchema と StructureFields が生成されます。照合のキーは Route.Id です。');
     } else if (file === 'inputs') {
       chunks.push('inputs');
       if (state.pair === 'other') chunks.push('otherInput');
       if (state.pair === 'same') chunks.push('sameInput');
-      if (['a-b','live-b'].includes(state.pair)) chunks.push('historyB',state.pair==='live-b' ? 'liveB' : 'proposalB');
-      if (state.ms) chunks.push('timeoutInput');
+      // Use the values returned by C#, including any saved revision B.
+      const pay = data.rows.find(row => row.id === 'pay');
+      if (['a-b','live-b'].includes(state.pair)) {
+        source.attemptsValue = element('span', `var attempts = ${pay.tries};`).innerHTML;
+        chunks.push('attemptsValue','historyB',state.pair==='live-b' ? 'liveB' : 'proposalB');
+      }
+      if (representable(state.ms)) {
+        source.timeoutValue = element('span', `var timeout = ${pay.time};`).innerHTML;
+        chunks.push('timeoutValue','timeoutInput');
+      }
       if (state.reversed) chunks.push('reverse');
       note = t('Initial snapshots and selected input transformations. See Tree for current values.', '初期データと選択した変換です。現在の入力値はツリーで確認できます。');
     } else if (file === 'manual') {
@@ -75,7 +98,8 @@
       else if (['undo','redo'].includes(lastEdit)) chunks.push(lastEdit);
       note = t('Save is an application callback. Edit history lives in this session.', '保存処理はアプリが用意します。編集履歴はこのセッション内だけです。');
     } else {
-      if (state.reversed) chunks.push('reverse');
+      note = t('Generated members · StructureFields / StructureSchema',
+               '属性から自動生成　StructureFields / StructureSchema');
       chunks.push(state.scope);
       if (state.compact || ['raw','report'].includes(view)) {
         chunks.push('style',state.compact ? 'compact' : 'display');
@@ -90,13 +114,16 @@
       const line = document.createElement('span');
       line.className = 'line';
       line.dataset.line = i + 1;
-      // Only highlighted source from the checked-in C# goes through the HTML parser.
+      // Highlighted C# and escaped integer declarations only.
       line.innerHTML = html;
       if (previous.length && line.textContent && !previous.includes(line.textContent))
         line.classList.add('updated');
       for (const el of line.querySelectorAll('span')) {
-        if (['TimeoutMs','MaxAttempts'].includes(el.textContent)) {
-          el.dataset.field = el.textContent;
+        const field = home ? ['A','B','Items','Id','Position','X','Y'].find(name =>
+          name === el.textContent || '"' + name + '"' === el.textContent) :
+          ['TimeoutMs','MaxAttempts'].find(name => name === el.textContent);
+        if (field) {
+          el.dataset.field = field;
           el.tabIndex = 0;
           el.setAttribute('role','button');
           el.onmouseenter = el.onfocus = el.onclick = () => markField(el.dataset.field);
@@ -128,7 +155,7 @@
   function diffRow(change, showRoute) {
     const tr = element('tr');
     const name = element('th');
-    const field = change.field;
+    const field = home ? change.id : change.field;
     const button = element('button', field === 'MaxAttempts' ? 'Retry.MaxAttempts' : field);
     if (showRoute && change.route) {
       name.append(element('small',data.rows.find(x => x.id === change.route)?.path));
@@ -138,8 +165,6 @@
     button.onfocus = tr.onmouseenter = () => markField(field);
     button.onblur = tr.onmouseleave = () => markField('');
     button.onclick = () => {
-      file = 'compare';
-      showCode();
       markField(field);
       if (!home) $('#explain').textContent = change.path + ' · ' + change.kind;
     };
@@ -164,7 +189,8 @@
   function showDiff(state) {
     const whole = state.scope === 'all';
     $('.crumbs').replaceChildren();
-    const path = whole ? ['checkout','Routes'] : ['checkout','Routes','/pay','Policy'];
+    const path = home ? ['Data','Items','Position.X'] :
+      whole ? ['checkout','Routes'] : ['checkout','Routes','/pay (ID: pay)','Policy'];
     path.forEach((name,i) => {
       if (i) $('.crumbs').append(element('i','›'));
       $('.crumbs').append(element(i===2 ? 'b':'span', name));
@@ -172,11 +198,13 @@
     const body = $('.diff-table tbody');
     const previousRows = [...body.rows].map(row => row.textContent);
     body.replaceChildren();
-    const visible = data.changes.filter(c => c.visible);
-    for (const row of data.rows) {
-      for (const field of ['TimeoutMs','MaxAttempts']) {
-        const change = visible.find(c => c.route === row.id && c.field === field);
-        if (change) body.append(diffRow(change,whole));
+    const visible = home ? data.changes : data.changes.filter(c => c.visible);
+    if (!home) {
+      for (const row of data.rows) {
+        for (const field of ['TimeoutMs','MaxAttempts']) {
+          const change = visible.find(c => c.route === row.id && c.field === field);
+          if (change) body.append(diffRow(change,whole));
+        }
       }
     }
     for (const change of visible.filter(c => !c.route)) body.append(diffRow(change,whole));
@@ -197,11 +225,27 @@
         if (!previousRows.includes(row.textContent)) row.classList.add('new-value');
       }
     }
+    if (home) return;
     const [from,to] = {'live-a':['r42','A'],'live-b':['r42','B'],'a-b':['A','B'],
       'same':['r42','r42'],'other':['r42','/status']}[state.pair];
-    $('#before').textContent = t('Before','変更前') + (home ? '' : ' · ' + from);
+    $('#before').textContent = t('Before','変更前') + ' · ' + from;
     const preview = state.ms != null || state.reversed;
-    $('#after').textContent = (preview ? t('Preview','試算') : t('After','変更後')) + (home ? '' : ' · ' + to);
+    $('#after').textContent = (preview ? t('Preview','試算') : t('After','変更後')) + ' · ' + to;
+  }
+
+  function showStructure(state) {
+    const cells = all('.structure tr[data-field=X] td[data-field]');
+    for (const cell of cells) {
+      const id = cell.dataset.field;
+      const change = data.changes.find(c => c.id === id);
+      const inScope = state.scope === 'both' || state.scope === id.toLowerCase();
+      if (change) {
+        cell.replaceChildren(element('del',change.before), ' → ', element('ins',change.after));
+      } else {
+        cell.textContent = inScope ? data.rows.find(row => row.id === id).position.x : t('Excluded','対象外');
+      }
+      cell.classList.toggle('excluded',!inScope);
+    }
   }
 
   function showTree(state) {
@@ -243,7 +287,7 @@
     message.dataset.status = edit.status;
     message.textContent = edit.message || ({
       rejected:t('Save rejected. The draft is intact. Retry with Save as B.', '保存を拒否しました。下書きを保持しています。B として再保存できます。'),
-      saved:t('B saved in memory. See Changes for r42 → B.', 'B をメモリ内に保存しました。変更点で r42 → B を確認できます。'),
+      saved:t('B saved in memory. Changes now compares both fields in r42 and B, in original order without filters.', 'B をメモリに保存しました。「変更点」は本番 r42 と B の 2 項目を、元の順序ですべて表示します。'),
       ready:t('Enter a value from 1 to 5.', '1〜5 の値を入力してください。')
     })[edit.status];
     attempts.setAttribute('aria-invalid', !edit.valid);
@@ -266,10 +310,13 @@
     $('#count').textContent = data.count;
     $('#count').nextElementSibling.textContent = t(data.count===1 ? 'change':'changes','件の変更');
     $('#total').textContent = data.total;
-    $('#hidden').textContent = data.hidden;
     showDiff(state);
-    if (view === 'tree') showTree(state);
+    if (view === 'tree') {
+      if (home) showStructure(state);
+      else showTree(state);
+    }
     if (!home) {
+      $('#hidden').textContent = data.hidden;
       if (data.edit.enabled) showEdit();
       if (document.activeElement !== ms) ms.value = data.rows.find(r => r.id==='pay').time;
       $('#raw').textContent = JSON.stringify({type:data.type, changes:data.changes}, null, 2);
@@ -294,9 +341,10 @@
     result.dataset.state = 'loading';
     result.setAttribute('aria-busy','true');
     status.textContent = t('Running C# locally…','ブラウザーで C# を実行中…');
-    const request = {...options(), action, attempts:representable(attempts?.valueAsNumber) ? attempts.valueAsNumber : data.edit.draft};
+    const request = home ? options() : {...options(), action, attempts:representable(attempts?.valueAsNumber) ? attempts.valueAsNumber : data.edit.draft};
     try {
-      const {run} = await (runner ??= import(new URL(model.dataset.runtime, document.baseURI)));
+      const runtime = await (runner ??= import(new URL(model.dataset.runtime, document.baseURI)));
+      const run = home ? runtime.runBasic : runtime.run;
       let next = await run(request);
       if (token !== pending) return;
       if (action === 'save' && next.edit.status === 'saved') {
@@ -325,7 +373,6 @@
 
   function selectView(next) {
     view = next;
-    file = 'compare';
     render();
   }
   tabs.forEach(b => b.onclick = () => selectView(b.dataset.view));
@@ -336,16 +383,12 @@
   });
   all('.demo input:not([type=number]), #pair').forEach(control => control.onchange = () => {
     if (control === pair) delete ms.dataset.override;
-    view = control.id==='reversed' && control.checked ? 'tree' : 'diff';
-    file = 'compare';
     execute();
   });
   if (!home) {
     ms.onchange = () => {
       if (!ms.reportValidity()) { ms.value = data.rows.find(r => r.id==='pay').time; return; }
       ms.dataset.override = '1';
-      view = 'diff';
-      file = 'compare';
       execute();
     };
     $('#reset').onclick = () => {
@@ -363,14 +406,12 @@
       attempts.onchange = () => {
         if (!representable(attempts.valueAsNumber)) return attempts.reportValidity();
         lastEdit = 'set';
-        file = 'compare';
         execute('set');
       };
       for (const action of ['undo','redo','reject','save']) {
         $('#' + action).onclick = () => {
           if (!representable(attempts.valueAsNumber)) return attempts.reportValidity();
           lastEdit = action;
-          file = 'compare';
           execute(action);
         };
       }
@@ -381,8 +422,10 @@
       if (ms.validity.valid) ms.dataset.override = '1';
     }
     $('#reversed').checked = query.get('reversed')==='1';
+    $('#compact').checked = query.get('compact')==='1';
+  } else {
+    $('#keep-b').checked = query.get('keepB')==='1';
   }
-  $('#compact').checked = query.get('compact')==='1';
   if (tabs.some(b => b.dataset.view===query.get('tab'))) view=query.get('tab');
   if (files.some(b => b.dataset.file===query.get('file'))) file=query.get('file');
   for (const box of all('input[name=scope]')) if (box.value===query.get('scope')) box.checked=true;

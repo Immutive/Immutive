@@ -1,4 +1,4 @@
-<section class="demo" aria-label="{{ t('Compare service settings','サービス設定の比較') }}" data-runtime="{{ base }}{{ runtime }}/run.js">
+<section id="demo" class="demo" aria-label="{{ t('Compare two lists','2 つの一覧の比較') if home else t('Compare service settings','サービス設定の比較') }}" data-runtime="{{ base }}{{ runtime }}/run.js">
   {% if not home %}
   <div class="controls">
     <label>{{ t('Compare','比較する版') }}
@@ -21,20 +21,22 @@
     <section class="editor">
       <div class="files">
         <div class="tabs">
-        {% for key, label in [('compare','Compare.cs'), ('model','Model.cs'), ('inputs',t('Inputs','入力')), ('manual',t('Plain C#','自前の実装'))] %}
-          <button data-file="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{% if loop.first %}<b>C#</b>{% endif %}{{ label }}</button>
+        {% for key, label in [('model',t('Schema','スキーマ')), ('inputs',t('Inputs','入力')), ('compare','Compare.cs'), ('manual',t('Plain C#','自前の実装'))] %}
+          <button data-file="{{ key }}" aria-pressed="{{ 'true' if key==('model' if home else 'compare') else 'false' }}">{% if loop.first %}<b>C#</b>{% endif %}{{ label }}</button>
         {% endfor %}
         </div>
         <button id="copy" aria-label="{{ t('Copy C#','C# をコピー') }}" title="{{ t('Copy code','コードをコピー') }}">{{ icon('copy',17) }}</button>
       </div>
-      <div class="source">
-        <pre tabindex="0"><code id="code">{{ prepared.both|safe }}</code></pre>
-      </div>
       <p id="file-note" hidden></p>
+      <div class="source">
+        <pre tabindex="0"><code id="code">{{ (prepared.basicModel if home else prepared.both)|safe }}</code></pre>
+      </div>
       <fieldset class="scope">
         <legend class="sr">{{ t('Compare which fields?','比較する項目') }}</legend>
         <span>{{ t('Scope','比較範囲') }}</span>
-        {% for key,label in [('both',t('Both fields','2 項目')), ('time',t('Timeout only','時間のみ')), ('all',t('All routes','サービス全体'))] %}
+        {% set simple = [('both',t('All items','一覧全体')), ('a',t('A only','A のみ')), ('b',t('B only','B のみ'))] %}
+        {% set service = [('both',t('Both fields','2 項目')), ('time',t('Timeout only','時間のみ')), ('all',t('All routes','サービス全体'))] %}
+        {% for key,label in (simple if home else service) %}
         <label><input type="radio" name="scope" value="{{ key }}" {% if loop.first %}checked{% endif %}><span>{{ label }}</span></label>
         {% endfor %}
       </fieldset>
@@ -42,9 +44,10 @@
     <section id="result" data-state="snapshot">
       <div class="result-top">
         <div class="tabs">
-          <button data-view="diff" aria-pressed="true">{{ icon('branch',18) }} {{ t('Changes','変更点') }}</button>
-          <button data-view="tree" aria-pressed="false">{{ t('Tree','ツリー') }}</button>
+          {% if home %}<button data-view="tree" aria-pressed="true">{{ icon('branch',18) }} {{ t('Schema tree','構造ツリー') }}</button>{% endif %}
+          <button data-view="diff" aria-pressed="{{ 'false' if home else 'true' }}">{% if not home %}{{ icon('branch',18) }}{% endif %} {{ t('Changes','変更点') }}</button>
           {% if not home %}
+          <button data-view="tree" aria-pressed="false">{{ t('Tree','ツリー') }}</button>
           {% if editing %}<button id="edit" data-view="edit" aria-pressed="false">{{ t('Edit','編集') }}</button>{% endif %}
           <button data-view="raw" aria-pressed="false">{{ t('API data','API の値') }}</button>
           <button data-view="report" aria-pressed="false">{{ t('Report','出力') }}</button>
@@ -52,18 +55,41 @@
         </div>
         <strong id="change-label"><span id="count">{{ initial.count }}</span> <span>{{ t('changes','件の変更') }}</span></strong>
       </div>
-      <div id="diff-pane">
-        <div class="crumbs"><span>checkout</span> <i>›</i> Routes <i>›</i> <b>/pay</b> <i>›</i> Policy</div>
+      <div id="diff-pane" {% if home %}hidden{% endif %}>
+        <div class="crumbs">{% if home %}<span>Data</span> <i>›</i> Items <i>›</i> <b>Position.X</b>{% else %}<span>checkout</span> <i>›</i> Routes <i>›</i> <b>/pay (ID: pay)</b> <i>›</i> Policy{% endif %}</div>
         <table class="diff-table">
-          <thead><tr><th>{{ t('Field','項目') }}</th><th id="before">{{ t('Before','変更前') }}</th><th><span class="sr">{{ t('Direction','変化の向き') }}</span></th><th id="after">{{ t('After','変更後') }}</th></tr></thead>
+          <thead><tr><th>{{ 'Item.Id' if home else t('Field','項目') }}</th><th id="before">{{ t('Before','変更前') }}</th><th><span class="sr">{{ t('Direction','変化の向き') }}</span></th><th id="after">{{ t('After','変更後') }}</th></tr></thead>
           <tbody>
-            {% for change in initial.changes|reverse %}
-            <tr><th>{{ change.field }}</th><td><del>{{ change.before }}</del></td><td>→</td><td><ins>{{ change.after }}</ins></td></tr>
+            {% for change in (initial.changes if home else initial.changes|reverse) %}
+            <tr><th>{{ change.id if home else change.field }}</th><td><del>{{ change.before }}</del></td><td>→</td><td><ins>{{ change.after }}</ins></td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+      {% if home %}
+      <div id="tree-pane">
+        <table class="structure" aria-label="{{ t('Data fields and changes by ID', 'Data の構造と ID ごとの変更') }}">
+          <thead><tr><th>Data</th><th>{{ t('Kind','構成') }}</th>
+            {% for row in initial.rows %}<th data-field="{{ row.id }}">Id = {{ row.id }}</th>{% endfor %}
+          </tr></thead>
+          <tbody>
+            <tr data-field="Items"><th scope="row">Items</th><td>{{ t('Repetition','繰り返し') }}</td><td colspan="2"></td></tr>
+            <tr data-field="Id"><th scope="row"><i>├</i>Id</th><td>{{ t('Scalar','スカラー') }}</td>
+              {% for row in initial.rows %}<td>{{ row.id }}</td>{% endfor %}
+            </tr>
+            <tr data-field="Position"><th scope="row"><i>└</i>Position</th><td>{{ t('Group','グループ') }}</td><td colspan="2"></td></tr>
+            <tr data-field="X"><th scope="row"><i> ├</i>X</th><td>{{ t('Scalar','スカラー') }}</td>
+              {% for change in initial.changes %}<td data-field="{{ change.id }}"><del>{{ change.before }}</del> → <ins>{{ change.after }}</ins></td>{% endfor %}
+            </tr>
+            <tr data-field="Y"><th scope="row"><i> └</i>Y</th><td>{{ t('Scalar','スカラー') }}</td>
+              {% for row in initial.rows %}<td>{{ row.position.y }}</td>{% endfor %}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {% else %}
       <div id="tree-pane" hidden></div>
+      {% endif %}
       {% if not home %}
       {% if editing %}
       <div id="edit-pane" hidden>
@@ -89,26 +115,32 @@
       </div>
       {% endif %}
       <div class="summary" aria-live="polite">
-        {% if home %}<label><input type="checkbox" id="compact">{{ t('Hide retry limit','試行回数を隠す') }}</label>{% endif %}
+        {% if home %}
+        <label><input type="checkbox" id="keep-b">{{ t('Keep B unchanged','B は変更しない') }}</label>
+        <span>{{ t('Changes in list','一覧全体の変更') }} <b id="total">{{ initial.total }}</b></span>
+        {% else %}
         <span>{{ t('Hidden','非表示') }} <b id="hidden">{{ initial.hidden }}</b></span>
         <span>{{ t('Entire service','サービス全体') }} <b id="total">{{ initial.total }}</b></span>
+        {% endif %}
       </div>
     </section>
   </div>
   <div class="footline">
     <small id="run-status" role="status">{{ t('Recorded C# result','C# 実行記録') }}</small>
-    {% if home %}<a id="continue" href="{{ local }}playground/">{{ t('Explore in Playground','Playground で詳しく見る') }} {{ icon('arrow',16) }}</a>
-    {% else %}<a href="{{ local }}guide/">{{ t('How the sample works','サンプルの解説') }} {{ icon('arrow',16) }}</a>{% endif %}
+    {% if home %}<a id="continue" href="{{ local }}guide/#run">{{ t('Run this example','この例を手元で実行') }} {{ icon('arrow',16) }}</a>
+    {% else %}<a href="{{ local }}examples/#service">{{ t('How the sample works','サンプルの解説') }} {{ icon('arrow',16) }}</a>{% endif %}
   </div>
   {% if not home %}
   <p class="context" id="explain" aria-live="polite"></p>
   <details class="model" open>
-    <summary><h2>{{ t('Model declaration and generated members','モデル宣言と自動生成されるメンバー') }}</h2></summary>
+    <summary><h2>{{ t('Schema attributes and generated members','スキーマの定義と自動生成されるメンバー') }}</h2></summary>
     <div>
       <pre tabindex="0"><code>{{ prepared.model|safe }}</code></pre>
       <section><h3>{{ t('Generated by StructuralView','StructuralView が生成') }}</h3>
+      <p><code>GenerateStructureSchema</code> {{ t('marks the root. StructureSchemaKey identifies each route by its ID (pay), independently of its path (/pay).', 'で起点を指定し、StructureSchemaKey でルートの ID（pay）をキーにします。URL のパス（/pay）は別の項目です。') }}</p>
       <p><code>Service.StructureFields</code> {{ t('provides typed paths. ByKey("pay") follows the route ID, even when its position changes.', 'は型付きの経路です。ByKey("pay") は位置が変わっても同じ ID を追います。') }}</p>
       <p><code>Service.StructureSchema</code> {{ t('describes the logical tree. You choose the inputs and fields to compare.', 'が論理ツリーを定義します。比較する入力と項目を選ぶのは利用者です。') }}</p>
+      {% if editing %}<p>{{ t('For editing, the sample also adds', '編集時は、サンプルの Service に') }} <code>[GenerateStructureEdits]</code> {{ t('to Service.', 'も付けています。') }}</p>{% endif %}
       <h3>{{ t('Built by the application','アプリの責務') }}</h3>
       <p>{{ t('This app draws the tree, chooses revisions and handles saving in memory. It has no approval, authorization, audit storage or deployment service.', 'ツリー描画・版の選択・メモリ内保存はアプリの処理です。承認・認可・監査記録の保管やデプロイは行いません。') }}</p>
       <a href="{{ github }}/website/sample/Review.cs">Review.cs ↗</a></section>
@@ -118,9 +150,13 @@
 </section>
 {% if home %}
 <section class="paths">
-  {% for slug,title,subtitle in [('selection',t('Track a route by ID','ID でルートを追う'),t('Reorder the routes and keep the same typed selection.','順序を変えても、同じ経路の設定を追跡できます。')), ('display',t('Explain hidden changes','見えない変更を説明する'),t('Share one comparison across a tree, a table and a report.','ツリー、表、レポートで同じ比較結果を共有します。')), ('adoption',t('Decide where it fits','採用の条件を知る'),t('Compare plain C#, measure costs and check constraints.','自前の実装と比べ、コストと制約を確認します。'))] %}
-  <a href="{{ local }}{{ slug }}/"><strong>{{ title }} {{ icon('arrow',16) }}</strong><span>{{ subtitle }}</span></a>
-  {% endfor %}
+  {% if editing %}
+  <a href="{{ local }}playground/?tab=edit"><strong>{{ t('Edit and validate a draft','下書きを編集・検証する') }} {{ icon('arrow',16) }}</strong><span>{{ t('Correct invalid input and undo the edit while the original stays intact.', '元の値を変えずに、入力エラーの訂正と取り消しを試せます。') }}</span></a>
+  {% else %}
+  <a href="{{ local }}selection/"><strong>{{ t('Track a route by ID','ID でルートを追う') }} {{ icon('arrow',16) }}</strong><span>{{ t('Reorder the routes and keep the same typed selection.','順序を変えても、同じ経路の設定を追跡できます。') }}</span></a>
+  {% endif %}
+  <a href="{{ local }}playground/?tab=report"><strong>{{ t('Export a multilingual report','多言語レポートを出力する') }} {{ icon('arrow',16) }}</strong><span>{{ t('Switch between English and Japanese to see the same changes with translated labels.', '言語を切り替えて、同じ差分を日本語と英語の項目名で確認できます。') }}</span></a>
+  <a href="{{ local }}adoption/"><strong>{{ t('Decide where it fits','採用の条件を知る') }} {{ icon('arrow',16) }}</strong><span>{{ t('Compare plain C#, measure costs and check constraints.','自前の実装と比べ、コストと制約を確認します。') }}</span></a>
 </section>
 {% endif %}
 <script type="application/json" id="sample-data">{{ dict(initial=initial, source=prepared)|tojson }}</script>

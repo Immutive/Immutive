@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }} · StructuralView</title>
-<meta name="description" content="{{ title }} · {{ t('Select, compare and display fields in immutable .NET models.', '不変の .NET モデルで項目の選択、比較、表示を行うライブラリ。') }}">
+<meta name="description" content="{{ title }} · {{ overview }}">
 <link rel="icon" href="{{ base }}assets/mark.svg">
 <link rel="preload" href="{{ base }}assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ base }}styles.css?rev={{ hashes['styles.css'] }}">
@@ -38,9 +38,9 @@
 <section class="hero">
   <div>
     <h1>Define once. <span>View anywhere.</span></h1>
-    <p>{{ t('Compare immutable .NET models by key. Use one typed schema to show the same changes in trees, tables, and reports.', '不変の .NET モデルをキーで照合・比較するライブラリです。1 つの型付きスキーマから、同じ差分をツリー・表・レポートに表示できます。') }}</p>
+    <p>{{ overview }}</p>
     <div class="actions">
-      <a href="{{ local }}guide/" class="button primary">{{ nav.guide }} {{ icon('arrow') }}</a>
+      <a href="{{ local }}guide/" class="button primary">{{ t('Define a schema','スキーマを定義する') }} {{ icon('arrow') }}</a>
       <a href="{{ local }}playground/" class="button">{{ icon('play',16) }} {{ t('Open Playground','Playground を開く') }}</a>
     </div>
   </div>
@@ -49,7 +49,7 @@
 {% elif demo %}
 <div class="intro">
   <div><h1>{{ t('Production config review','本番設定レビュー') }}</h1>
-  <p>{{ t('A timeout increase was requested for /pay. What else changed?', '/pay のタイムアウトを延ばす申請です。ほかにも変更はありますか？') }}</p></div>
+  <p>{{ t('The payment API needs a longer timeout on /pay. What else differs from production?', '決済 API の /pay で待ち時間を延ばす変更案です。本番と比べて、ほかに何が変わりましたか？') }}</p></div>
   <div class="actions"><button id="reset" aria-label="{{ t('Reset','リセット') }}">{{ icon('reset',16) }} {{ t('Reset','リセット') }}</button>
   <a class="button" aria-label="{{ t('Sample project','プロジェクト') }}" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download') }} {{ t('Sample project','プロジェクト') }}</a></div>
 </div>

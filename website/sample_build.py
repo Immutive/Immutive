@@ -14,6 +14,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 CORE = "Immutive.StructuralView"
+TESTED_CORE = "0.4.0"
 
 
 def specialize(source, editing):
@@ -61,6 +62,28 @@ def project(version, editing):
     return ET.tostring(props, encoding="utf-8")
 
 
+def starter(data):
+    """Assemble the guide's three C# excerpts in top-level statement order."""
+    return f"""using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Immutive.StructuralView;
+
+{data["basicInputs"]}
+
+{data["basicBoth"]}
+
+foreach (var change in diff.Changes)
+{{
+    var id = change.Path.Select(s => s.Key)
+        .OfType<string>().Single();
+    Console.WriteLine(
+        $"{{id}}: {{change.Before?.Value}} -> {{change.After?.Value}}");
+}}
+
+{data["basicModel"]}"""
+
+
 def download(destination, version, sha, editing):
     with ZipFile(destination, "w") as archive:
         def put(path, data):
@@ -72,8 +95,12 @@ Run the comparison and checks from this folder. Use a .NET 10 SDK or a .NET 11 S
 このフォルダーから比較と検査を実行します。.NET 10 SDK または .NET 11 SDK と .NET 10 ランタイムを使用します。
 
 ```sh
+dotnet run --project website/quickstart
 dotnet run --project website/sample
 ```
+
+The first command runs the Core-only example from the guide.
+最初のコマンドは入門の最小例を Core だけで実行します。
 
 The browser and console hosts share website/sample/Review.cs. All data is fictional and held in memory.
 ブラウザーとコンソールは website/sample/Review.cs を共有します。すべて架空のデータで、メモリ上で扱います。
@@ -90,6 +117,10 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
                 elif file.name == "Sample.props":
                     data = project(version, editing)
                 put(file.relative_to(ROOT), data)
+        quick = Path("website/quickstart")
+        put(quick / "Quickstart.csproj", (HERE / "sample/Review.csproj").read_bytes())
+        put(quick / "Sample.props", project(version, False))
+        put(quick / "Program.cs", starter(snippets(HERE / "sample")))
         put(Path("LICENSE"), (ROOT / "LICENSE").read_bytes())
         if version == "next":
             put(Path("Directory.Build.props"), (ROOT / "Directory.Build.props").read_bytes())
@@ -119,6 +150,10 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
             project_zip.extractall(root)
         sample = root / "website" / "sample"
         data = snippets(sample)
+        quick = root / "website" / "quickstart"
+        data["starter"] = (quick / "Program.cs").read_text(encoding="utf-8")
+        if data["starter"] != starter(data):
+            raise ValueError("The starter differs from the examples for this version")
         (out / "snippets.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
         def dotnet(*args):
@@ -126,6 +161,11 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
 
         # Build the actual download. Its assertions are independent of the generated site.
         options = ["-c", "Release", "--disable-build-servers"]
+        dotnet("build", quick, *options)
+        output = subprocess.check_output(["dotnet", quick / "bin/Release/net10.0/Quickstart.dll"],
+                                         cwd=ROOT, text=True)
+        if sorted(output.splitlines()) != ["A: 10 -> 15", "B: 20 -> 25"]:
+            raise ValueError(f"Unexpected guide result: {output}")
         dotnet("build", sample, *options)
         dotnet(sample / "bin/Release/net10.0/Review.dll", "--snapshots", out.resolve())
         if console_only:
@@ -142,4 +182,4 @@ if __name__ == "__main__":
     parser.add_argument("--verify-core", action="store_true", required=True)
     parser.parse_args()
     with TemporaryDirectory() as output:
-        build(Path(output), "0.4.0", "v0.4.0", [CORE], console_only=True)
+        build(Path(output), TESTED_CORE, f"v{TESTED_CORE}", [CORE], console_only=True)

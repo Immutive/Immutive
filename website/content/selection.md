@@ -1,10 +1,10 @@
-# Follow a route by key
+# Follow an item by key
 
-`/pay` can move to the second row. Its URL could even change. The stable ID `pay` lets the app keep following the same route.
+The [guide](../guide/#model) uses `Item.Id` to identify an item. In the [service settings example](../examples/#service), `Route.Id` serves the same purpose. The app can find the payment route by its key `pay` even if its position or URL path (`/pay`) changes.
 
 ## Read one value {#read}
 
-This smaller example from `Exercises.cs` in the [project]({{base}}sample.zip) has only one route. It uses the [same records](../guide/) as the playground.
+This exercise in the [sample project]({{base}}sample.zip) uses the same records as the Playground. Open `Exercises.cs` to try it with just one route.
 
 {{code:lookup}}
 

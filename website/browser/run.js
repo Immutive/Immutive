@@ -10,12 +10,20 @@ async function start() {
 }
 
 // Preserve the ordering of user input, including asynchronous save callbacks.
-export function run(options = {}) {
-  const input = JSON.stringify(options);
+function enqueue(invoke) {
   const result = queue.then(async () => {
     const program = await (runtime ??= start());
-    return JSON.parse(await program.Run(input));
+    return JSON.parse(await invoke(program));
   });
   queue = result.catch(() => {});
   return result;
+}
+
+export function run(options = {}) {
+  const input = JSON.stringify(options);
+  return enqueue(program => program.Run(input));
+}
+
+export function runBasic({ scope = 'both', keepB = false } = {}) {
+  return enqueue(program => program.RunBasic(scope, keepB));
 }

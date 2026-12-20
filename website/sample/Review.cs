@@ -33,13 +33,18 @@ public sealed class Review
     internal static (Service, Service) Inputs()
     {
         // <snippet inputs>
-        var before = new Service("checkout", [
-            new("pay", "/pay", new(1000, new(2))),
-            new("health", "/status", new(500, new(1)))]);
-        var after = before with
-        {
-            Routes = [new("pay", "/pay", new(2000, new(3))), before.Routes[1]]
-        };
+        var payR42 = new Route("pay", "/pay",
+            new Policy(TimeoutMs: 1000,
+                       Retry: new Retry(MaxAttempts: 2)));
+        var payA = new Route("pay", "/pay",
+            new Policy(TimeoutMs: 2000,
+                       Retry: new Retry(MaxAttempts: 3)));
+        var status = new Route("health", "/status",
+            new Policy(TimeoutMs: 500,
+                       Retry: new Retry(MaxAttempts: 1)));
+
+        var before = new Service("checkout", [payR42, status]);
+        var after = before with { Routes = [payA, status] };
         // </snippet>
         return (before, after);
     }
@@ -47,11 +52,17 @@ public sealed class Review
     private static readonly (Service Live, Service A) History = Inputs();
     private static Service Revision(int attempts)
     {
-        var proposal = History.A;
+        var after = History.A;
         // <snippet historyB>
-        var corrected = proposal with
+        var route = after.Routes[0];
+        var revised = route.Policy with
         {
-            Routes = [new("pay", "/pay", new(2000, new(attempts))), proposal.Routes[1]]
+            Retry = new Retry(MaxAttempts: attempts)
+        };
+        var corrected = after with
+        {
+            Routes = [route with { Policy = revised },
+                      after.Routes[1]]
         };
         // </snippet>
         return corrected;
@@ -64,8 +75,7 @@ public sealed class Review
         // <snippet both>
         var policy = Service.StructureFields
             .Routes.ByKey("pay").Policy;
-
-        var diff = Service.StructureSchema
+        StructureComparison diff = Service.StructureSchema
             .Select(policy.TimeoutMs, policy.Retry.MaxAttempts)
             .Compare(before, after);
         // </snippet>
@@ -77,8 +87,7 @@ public sealed class Review
         // <snippet time>
         var policy = Service.StructureFields
             .Routes.ByKey("pay").Policy;
-
-        var diff = Service.StructureSchema
+        StructureComparison diff = Service.StructureSchema
             .Select(policy.TimeoutMs)
             .Compare(before, after);
         // </snippet>
@@ -88,7 +97,8 @@ public sealed class Review
     private static StructureComparison All(Service before, Service after)
     {
         // <snippet all>
-        var diff = Service.StructureSchema.Compare(before, after);
+        StructureComparison diff = Service.StructureSchema
+            .Compare(before, after);
         // </snippet>
         return diff;
     }
@@ -184,7 +194,8 @@ public sealed class Review
                 // <snippet otherInput>
                 after = before with
                 {
-                    Routes = [before.Routes[0], new("health", "/status", new(750, new(1)))]
+                    Routes = [before.Routes[0],
+                        new("health", "/status", new(750, new(1)))]
                 };
                 // </snippet>
                 break;
@@ -195,16 +206,21 @@ public sealed class Review
         {
             // <snippet timeoutInput>
             var pay = after.Routes[0];
+            var preview = pay.Policy with { TimeoutMs = timeout };
             after = after with
             {
-                Routes = [pay with { Policy = pay.Policy with { TimeoutMs = timeout } }, after.Routes[1]]
+                Routes = [pay with { Policy = preview },
+                          after.Routes[1]]
             };
             // </snippet>
         }
         if (key.Reversed)
         {
             // <snippet reverse>
-            after = after with { Routes = [.. after.Routes.Reverse()] };
+            after = after with
+            {
+                Routes = [.. after.Routes.Reverse()]
+            };
             // </snippet>
         }
         var whole = All(before, after);

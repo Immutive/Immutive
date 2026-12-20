@@ -27,6 +27,10 @@ def check_navigation(root, documents):
     pages = {p: re.sub(r"^```.*?^```[ \t]*$", "", p.read_text(encoding="utf-8"), flags=re.M | re.S)
              for p in documents}
     sections = {p: anchors(text) for p, text in pages.items()}
+    # The bilingual website uses Markdown attr_list IDs shared across languages.
+    for page, text in pages.items():
+        if page.parent == root / "website/content":
+            sections[page].update(re.findall(r"^#{1,6} .+ \{#([\w-]+)\}$", text, re.M))
     links = {p: set() for p in pages}
     errors = []
     for page, text in pages.items():

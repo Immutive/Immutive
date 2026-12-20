@@ -109,6 +109,19 @@ def check_pages(site, pages, version, editing):
         require(path in pages, f"Missing {path}")
         require(pages[path].blocks == pages["ja/" + path].blocks, f"{path}: code differs by language")
     guide = [line.strip() for line in pages["guide/index.html"].blocks]
+    snippets = json.loads((site / "snippets.json").read_text(encoding="utf-8"))
+    require(guide[:4] == [snippets[key] for key in ("basicModel", "basicInputs", "basicBoth", "basicA")],
+            "The guide should start with the schema, inputs and comparison, in order")
+    require(guide[0].startswith('[GenerateStructureSchema(') and 'StructureSchemaKey' in guide[0],
+            "Introduce schema generation and key selection before optional editing")
+    examples = [line.strip() for line in pages["examples/index.html"].blocks]
+    require(examples[:3] == [snippets[key] for key in ("model", "inputs", "both")],
+            "Introduce the application model before comparing service configurations")
+    require(all("StructureComparison diff =" in snippets[key]
+                for key in ("basicBoth", "basicA", "basicB", "both", "time", "all")),
+            "Show the concrete return type for every comparison scope")
+    require("dotnet run --project website/quickstart" in guide and snippets["starter"] in guide,
+            "Missing runnable Core example from the download")
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
     installs = [line for line in guide if line.startswith("dotnet package add Immutive.StructuralView")]
     expected = [] if version == "next" else [f"dotnet package add Immutive.StructuralView --version {version}"]
@@ -141,6 +154,10 @@ def check_search(site, pages, lang):
 
 
 def check_sample(site, editing):
+    basic = json.loads((site / "basic.json").read_bytes())
+    require(basic["count"] == basic["total"] == 2 and
+            [(c["id"], c["before"], c["after"]) for c in basic["changes"]] == [("A", 10, 15), ("B", 20, 25)],
+            "Unexpected initial values in the small example")
     # Independent acceptance values for r42 → A. A passing C# run must also reach both snapshots.
     for suffix in ["", ".ja"]:
         snapshot = json.loads((site / f"initial{suffix}.json").read_text(encoding="utf-8"))
@@ -154,6 +171,8 @@ def check_sample(site, editing):
     snippets = json.loads((site / "snippets.json").read_text(encoding="utf-8"))
     with ZipFile(site / "sample.zip") as archive:
         require(archive.testzip() is None, "Corrupted project download")
+        require(snippets.pop("starter") == archive.read("website/quickstart/Program.cs").decode("utf-8"),
+                "The guide must offer the exact tested standalone file")
         require("website/sample/Review.csproj" in archive.namelist(), "Missing sample project")
         files = [archive.read(name).decode("utf-8") for name in archive.namelist()
                  if name.startswith("website/sample/") and name.endswith(".cs")]

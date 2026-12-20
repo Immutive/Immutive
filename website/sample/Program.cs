@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Basics;
 using Checkout;
+using Immutive.StructuralView;
 
 // Run the same scenario as the browser and exercise the standalone examples.
 // ブラウザーと同じ処理を実行し、独立した例の結果も照合します。
@@ -8,6 +10,7 @@ var review = new Review();
 if (args is ["--snapshots", var directory])
 {
     Directory.CreateDirectory(directory);
+    await File.WriteAllTextAsync(Path.Combine(directory, "basic.json"), Basic.RunJson());
     await File.WriteAllTextAsync(Path.Combine(directory, "initial.json"), await review.RunJson("{}"));
     await File.WriteAllTextAsync(Path.Combine(directory, "initial.ja.json"), await review.RunJson("""{"lang":"ja"}"""));
 }
@@ -19,11 +22,61 @@ else
     Console.WriteLine(result.Report);
 }
 Exercises.Run();
+VerifyBasic();
 await Verify();
 
 static void Check(bool passed, [CallerArgumentExpression(nameof(passed))] string? expression = null)
 {
     if (!passed) throw new InvalidOperationException($"Review check failed: {expression}");
+}
+
+static void VerifyBasic()
+{
+    var schema = Data.StructureSchema;
+    var items = schema.GetFields().Single();
+    Check(items is { MemberId: "Items", Kind: StructureFieldKind.Repeated,
+        Repetition: StructureRepeatKind.KeyedSequence });
+    var item = schema.GetFields(items).Single();
+    Check(schema.GetFields(item).Single(f => f.MemberId == "Id").Kind == StructureFieldKind.Scalar);
+    var position = schema.GetFields(item).Single(f => f.MemberId == "Position");
+    Check(position.Kind == StructureFieldKind.Group);
+    Check(schema.GetFields(position).ToArray() is [
+        { MemberId: "X", Kind: StructureFieldKind.Scalar },
+        { MemberId: "Y", Kind: StructureFieldKind.Scalar }
+    ]);
+    foreach (var invalidId in new[] { "A", null })
+    {
+        var (original, _) = Basic.Inputs(false);
+        var invalid = new Data([original.Items[0], new Item(invalidId!, new Point(20, 2))]);
+        try
+        {
+            _ = schema.Compare(original, invalid).Changes.ToArray();
+            throw new InvalidOperationException("An invalid item ID was accepted.");
+        }
+        catch (ArgumentException) { }
+    }
+
+    foreach (var keepB in new[] { false, true })
+    {
+        var (before, after) = Basic.Inputs(keepB);
+        var total = keepB ? 1 : 2;
+        Check(Basic.Manual(before, after) == total);
+        Check(schema.Compare(before, after).Changes.All(c => c.Path.LastSegment?.MemberId == nameof(Point.X)));
+        foreach (var scope in new[] { "both", "a", "b" })
+        {
+            var result = Basic.Run(scope, keepB);
+            Check(result.BeforeRows is [("A", (10, 1)), ("B", (20, 2))]);
+            Check(result.Rows is [("A", (15, 1)), ("B", (var x, 2))] && x == (keepB ? 20 : 25));
+            Check(result.Total == total && result.Count == result.Changes.Length);
+            Check((scope, keepB) switch
+            {
+                ("both", false) => result.Changes is [("A", 10, 15), ("B", 20, 25)],
+                ("b", false) => result.Changes is [("B", 20, 25)],
+                ("b", true) => result.Changes is [],
+                _ => result.Changes is [("A", 10, 15)]
+            });
+        }
+    }
 }
 
 static async Task Verify()

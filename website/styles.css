@@ -73,7 +73,7 @@ dialog a:focus,dialog a:hover{border-radius:6px;text-decoration:none;background:
 dialog small{display:block;font-weight:400;color:var(--muted)}
 
 /* Introduction */
-.hero{display:grid;grid-template-columns:51% 49%;align-items:center;padding:36px 0 38px}
+.hero{display:grid;grid-template-columns:51% 49%;align-items:center;padding:26px 0 28px}
 .hero h1{font-size:clamp(50px,5.1vw,74px);letter-spacing:-.065em;font-weight:695;line-height:1.045}
 .hero h1 span{color:var(--blue);display:block}
 .hero p{margin:21px 0 24px;max-width:535px;font-size:clamp(16px,1.32vw,19px);line-height:1.57;letter-spacing:-.018em;color:#485872}
@@ -114,12 +114,18 @@ dialog small{display:block;font-weight:400;color:var(--muted)}
 .source{flex:1;min-width:0}
 .source pre{padding:22px 19px;min-height:208px;max-height:438px;line-height:1.96;font-size:14px}
 .source pre:focus-visible{outline-offset:-3px}
+@media(min-width:701px){
+  .source pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  .line{max-width:100%;padding-left:3.15em;text-indent:-3.15em}
+  .line:before{text-indent:0}
+}
 .line{display:inline-block;min-width:100%}
 .line:before{display:inline-block;content:attr(data-line);color:#8294b5;text-align:right;min-width:1.6em;margin-right:1.55em;user-select:none}
 .line.updated{background:#203a66}
 .line [data-field]{cursor:pointer;text-decoration:underline;text-decoration-color:#7e97b888;text-underline-offset:4px}
 .line .linked{background:#3967ac;outline:1px solid #8fb9ff;color:white;border-radius:2px}
-#file-note{font-size:13px;padding:0 24px 18px;color:#c3d1e9}
+#file-note{font-size:13px;padding:15px 24px 0;color:#c3d1e9;overflow-wrap:anywhere}
+#file-note:not([hidden])+.source pre{padding-top:11px;min-height:0}
 .scope,.summary{height:65px;border:0;border-top:1px solid var(--line);margin:0;padding:0 24px;font-size:13px;font-weight:480;flex-wrap:wrap;gap:6px}
 .scope{border-color:#ffffff22;min-width:0}
 .scope>span{margin-right:11px;color:#afbeda}
@@ -145,10 +151,18 @@ table{width:100%;border-collapse:collapse;text-align:left}
 .diff-table td:nth-child(3){width:10%;color:var(--muted)}
 .diff-table td:nth-child(2),.diff-table td:last-child{width:22%}
 .diff-table td[colspan]{font:14px/1.7 Inter,sans-serif;color:var(--muted)}
-.diff-table ins,.diff-table del{display:inline-block;text-decoration:none;padding:1px 7px;border-radius:5px;white-space:nowrap}
-.diff-table del{background:#fff0ef;color:#aa3542}
-.diff-table ins{background:#e1f7ed;color:#087448}
-.diff-table tr.linked,.trees .linked{background:#eef4ff}
+.structure{font:14px/1.5 var(--mono);color:var(--ink)}
+.structure th,.structure td{padding:6px 0;font-weight:500}
+.structure td:nth-child(2),.structure .excluded{font:13px/1.55 Inter,sans-serif;color:var(--muted)}
+.structure thead th{font-size:13px;color:var(--muted)}
+.structure tbody tr{border-top:1px solid #e7ecf3}
+.structure :is(th,td):nth-child(n+3){text-align:center;width:23%}
+.structure i{white-space:pre;color:#7392c8;margin-right:6px;font-style:normal}
+.structure tbody tr:nth-child(n+4) i{padding-left:.75em}
+.demo ins,.demo del{display:inline-block;text-decoration:none;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.demo del{background:#fff0ef;color:#aa3542}
+.demo ins{background:#e1f7ed;color:#087448}
+.diff-table tr.linked,.trees .linked,.structure .linked{background:#eef4ff}
 .summary{background:#fafbfd;gap:20px;color:var(--muted);border-bottom-right-radius:14px}
 .summary label{margin-right:auto}
 .summary b{color:var(--ink);font-family:var(--mono)}
@@ -201,6 +215,7 @@ table{width:100%;border-collapse:collapse;text-align:left}
 .prose h1{font-size:clamp(30px,3vw,40px);font-weight:690}
 .prose h2{font-size:25px;margin:44px 0 15px;font-weight:650}
 .prose h3{margin-top:25px;font-size:20px}
+.prose details summary{color:var(--blue);font-weight:550;padding-block:6px}
 .prose p,.prose ul,.prose ol,.prose .table-scroll,.prose .copyable{margin:16px 0}
 .prose ul,.prose ol{padding-left:24px}
 .prose li{margin:9px 0}
@@ -298,6 +313,8 @@ table{width:100%;border-collapse:collapse;text-align:left}
   .tabs button,.result-top .tabs button{font-size:12px}
   #copy{padding-inline:6px;margin-left:4px}
   .source pre{padding:15px 12px;font-size:12px;line-height:1.75;max-height:300px;white-space:pre-wrap;overflow-wrap:anywhere}
+  #file-note{font-size:12px;padding:9px 12px 0}
+  #file-note:not([hidden])+.source pre{padding-top:7px}
   .line{white-space:pre-wrap;display:inline;overflow-wrap:anywhere}
   .line:before{display:none}
   .scope,.summary{padding:9px 12px;min-height:50px;height:auto;font-size:12px;gap:6px}
@@ -308,6 +325,11 @@ table{width:100%;border-collapse:collapse;text-align:left}
   .diff-table td,.diff-table tbody th{font-size:12px;padding-block:8px}
   .diff-table td:nth-child(3){width:7%}
   .diff-table del,.diff-table ins{padding:1px 3px}
+  .structure,.structure thead th{font-size:12px}
+  .structure td:nth-child(2),.structure .excluded{font-size:11px}
+  .structure th,.structure td{padding-block:4px}
+  .structure del,.structure ins{padding:1px 2px}
+  .structure i{margin-right:3px}
   .crumbs{font-size:12px;gap:7px;margin-bottom:6px}
   .footline{font-size:12px;flex-wrap:wrap;margin:10px 0}
   .footline small{font-size:11px}
@@ -376,10 +398,28 @@ table{width:100%;border-collapse:collapse;text-align:left}
   .lab .result-top .tabs{width:auto;gap:10px;height:44px}
   .lab .result-top{gap:0 6px}
   .lab #change-label{font-size:11px;padding:3px 6px}
-  .hero{padding-block:24px}
+  .hero{padding-block:20px}
   .hero p,:lang(ja) .hero p{margin:11px 0 15px}
+  .hero .actions{flex-wrap:nowrap}
+  .home .source pre{line-height:1.5;padding-block:10px}
+  .home .diff-table td,.home .diff-table tbody th{padding-block:6px}
+  .home .files,.home .result-top{height:43px}
+  .home .scope{padding-block:6px;min-height:45px}
   .line{display:inline-block;padding-left:1.5em;text-indent:-1.5em;max-width:100%}
-  .line:empty{display:inline}
+  .line:empty{display:none}
+}
+@media(max-width:375px){
+  .hero .button{font-size:12px;padding-inline:8px}
+  .hero .actions{gap:6px}
+  .hero .actions svg{display:none}
+  .crumbs{font-size:11px;gap:4px}
+  .files .tabs{gap:9px}
+  .files b{display:none}
+  .crumbs b{white-space:nowrap}
+  .crumbs>span:first-child,.crumbs i:first-of-type{display:none}
+  .structure,.structure thead th{font-size:11px}
+  .structure td:nth-child(2),.structure .excluded{font-size:10px}
+  .structure :is(th,td):nth-child(n+3){width:24%}
 }
 @media(max-width:360px){.controls{display:flex}.controls label:has(select),.controls label:has(input[type=number]){display:flex}.controls label select,.controls input[type=number]{width:auto;margin:0}}
 @media(prefers-reduced-motion:no-preference){

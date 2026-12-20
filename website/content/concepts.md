@@ -1,26 +1,30 @@
 # One schema, several views
 
-A route has the same identity in a tree, a comparison table and a change request. Decide once what identifies the route. Each screen can then choose the fields and layout it needs.
+Decide once how to identify an item. A tree and a comparison table can then follow the same item even when they show different fields in different orders.
 
 ## Separate the definition from the data {#definition}
 
-The [service model](../guide/) defines a logical tree. The structure is known before the first configuration file is loaded. A service has a **repeated** field `Routes`. Each route has a **group** called `Policy`, with a **scalar** timeout and another group, `Retry`. A group can contain further repetitions. Rows and columns are choices you make at output time.
+The [model in the guide](../guide/#model) defines a logical tree rooted at `Data`. You choose rows and columns when you display or export the data.
+
+- **Scalar** fields such as `Id`, `X` and `Y` each hold a single value.
+- A **group** holds related fields. Each item’s `Position` groups the coordinates `X` and `Y` in a `Point`.
+- A **repetition** holds zero or more elements. In `Items`, each element has its own `Id` and `Position`.
 
 | Start with | Operation | Result |
 |---|---|---|
-| A model type | `Service.StructureSchema` | Rules for traversing values and matching routes |
+| A model type | `Data.StructureSchema` | Rules for traversing values and matching items |
 | A full schema | `Select` | A schema restricted to the requested fields |
 | One snapshot | `Read` | A `StructureTree` with the values |
 | Two snapshots | `Compare` | A `StructureComparison` with both trees and their changes |
 | A comparison | `ForDisplay` | Localized, formatted content with links back to the changes |
 
-Production, staging and the revision number belong to the app in this example. To compare staging to production, load a snapshot of `checkout` from each environment and reuse the same schema. Verify that the two systems give `pay` the same meaning first.
+The [service settings example](../examples/#service) adds nested **groups**. Each element of `Routes` contains a `Policy` group with a scalar `TimeoutMs` and another group, `Retry`. A group can also contain a collection.
 
 ## Keep the whole input stable {#snapshots}
 
-Here the app constructs proposal A with a new `/pay` route. It shares the unchanged `/status` route with r42.
+Start with [the guide’s two lists](../guide/#inputs). To keep B unchanged, build a new list with A from `after` and B from `before`. In these inputs, A is first and B is second.
 
-{{code:inputs}}
+{{code:basicKeep}}
 
 A C# `with` expression makes a shallow copy. Keep **all reachable values** immutable, including collection order and keys. If a UI mutates a list in place, capture a separate snapshot before and after the edit. Passing the same reference twice can skip reads and lose the evidence of a change.
 

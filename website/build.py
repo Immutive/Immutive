@@ -16,11 +16,12 @@ from markupsafe import Markup, escape
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import CSharpLexer
+from sample_build import TESTED_CORE
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.append(str(ROOT / "eng"))
-from package_set import DEPENDENCIES, NAME, EDITING  # noqa: E402
+from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION  # noqa: E402
 
 REPO = "https://github.com/Immutive/StructuralView"
 NAV = {
@@ -57,6 +58,21 @@ def code_block(code, language="csharp"):
     return f'<pre tabindex="0"><code class="language-{language}">{text}</code></pre>'
 
 
+def overview(packages, t):
+    if EDITING in packages:
+        use = t("compare immutable .NET models by key, edit drafts and validate input",
+                "キーで比較し、元の値を保ったまま編集・検証")
+    elif VALIDATION in packages:
+        use = t("compare immutable .NET models by key and validate input",
+                "キーで比較し、入力を検証")
+    else:
+        use = t("compare immutable .NET models by key", "キーで比較")
+    return t(f"Use one schema generated from C# attributes to {use}. "
+             "Show changes in trees, tables and multilingual reports.",
+             f"C# の属性から生成したスキーマで、不変の .NET モデルを{use}できます。"
+             "差分はツリーや表に表示し、多言語レポートにも出力できます。")
+
+
 def install(version, t):
     result = code_block("dotnet run --project website/sample", "sh")
     if version != "next":
@@ -89,7 +105,7 @@ def guide(ctx):
     if not heading.startswith("# "):
         raise ValueError(route)
     text = re.sub(r"{{code:(\w+)}}", lambda m: code_block(ctx["snippets"][m[1]]), text)
-    for key, value in {"base": ctx["base"], "github": ctx["github"], "version": version,
+    for key, value in {"base": ctx["base"], "github": ctx["github"], "version": version, "testedCore": TESTED_CORE,
                        "packages": package_table(ctx), "install": install(version, ctx["t"])}.items():
         text = text.replace("{{" + key + "}}", value)
     if re.search(r"{{|<!-- /?(?:next|stable|editing|validation|blazor|winforms|wpf) -->", text):
@@ -128,7 +144,10 @@ def render(out, version, sha, packages, runtime, references):
     with (out / "styles.css").open("a", encoding="utf-8") as css:
         css.write((HERE / "reference/api.css").read_text("utf-8"))
     hashes = {key: fingerprint(out / key) for key in scripts}
-    prepared = {key: str(csharp(code)) for key, code in snippets.items()}
+    prepared = {key: str(csharp(code)) for key, code in snippets.items() if key != "starter"}
+    basic = {key: code for key, code in prepared.items() if key.startswith("basic")}
+    review = {key: code for key, code in prepared.items() if key not in basic}
+    simple_result = json.loads((out / "basic.json").read_text("utf-8"))
     for lang in ("en", "ja"):
         ja = lang == "ja"
 
@@ -149,9 +168,11 @@ def render(out, version, sha, packages, runtime, references):
             dest.mkdir(parents=True, exist_ok=True)
             ctx = dict(lang=lang, t=t, nav=nav, route=route, base=base, local=local,
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
-                       version=version, packages=packages, sha=sha, editing=editing, hashes=hashes,
+                       version=version, packages=packages, sha=sha, editing=editing,
+                       overview=overview(packages, t), hashes=hashes,
                        repo=REPO, github=f"{REPO}/blob/{sha}", snippets=snippets, runtime=runtime,
-                       initial=initial, prepared=prepared, home=not route, demo=route in ("", "playground"))
+                       initial=initial if route else simple_result, prepared=review if route else basic,
+                       home=not route, demo=route in ("", "playground"))
             toc = []
             api = route.split("/")[0] == "api"
             if not ctx["demo"]:
@@ -160,7 +181,9 @@ def render(out, version, sha, packages, runtime, references):
                 body, toc, sections = article(body, title, api)
                 entries = list(entries) + sections
             if not entries or entries[0][0] != title or entries[0][1]:
-                entries = [(title, "", t("C# • Compare • TimeoutMs", "C# • 比較 • TimeoutMs") if ctx["demo"] else title)] + entries
+                summary = ctx["overview"] if ctx["home"] else (
+                    t("C# • Compare • TimeoutMs", "C# • 比較 • TimeoutMs") if ctx["demo"] else title)
+                entries = [(title, "", summary)] + entries
             for item, anchor, description in entries:
                 index.append(dict(title=item, url=(path or "./") + ("#" + anchor if anchor else ""),
                                   text=description, page=title))

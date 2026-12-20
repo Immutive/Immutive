@@ -121,21 +121,121 @@ def changes(page):
     return parsed["changes"]
 
 
-def home(page, base):
+def independent_tabs(page, base, snippets):
+    # The review and the introductory example share the same control behavior.
+    page.goto(base + "playground/")
+    compared(page, 2)
+    code = page.locator("#code")
+    for file, scope, count in [("model", "time", 1), ("inputs", "all", 2), ("manual", "both", 2)]:
+        page.locator(f"[data-file={file}]").click()
+        choose(page, scope)
+        compared(page, count)
+        expect(page.locator(f"[data-file={file}]")).to_have_attribute("aria-pressed", "true")
+        expect(code).to_have_text(snippets[file])
+    page.locator("[data-file=model]").click()
+    view(page, "tree")
+    page.locator("#compact").press("Space")
+    compared(page, 2, hidden=1)
+    expect(page.locator("#tree-pane")).to_be_visible()
+    expect(code).to_have_text(snippets["model"])
+    page.reload()
+    compared(page, 2, hidden=1)
+    expect(page.locator("#tree-pane")).to_be_visible()
+    expect(code).to_have_text(snippets["model"])
+    view(page, "diff")
+    expect(code).to_have_text(snippets["model"])
+    page.locator("[data-file=compare]").click()
+    expect(code).to_contain_text(snippets["both"])
+    expect(code).to_contain_text(snippets["compact"])
+
+
+def introduction(page, base, snippets, lang, packages):
+    page.goto(base)
+    hero = page.locator(".hero p")
+    expect(page.locator("#file-note")).to_contain_text("StructureSchema")
+    expect(page.locator("#file-note")).to_contain_text("StructureFields")
+    expect(hero).to_contain_text("多言語レポート" if lang == "ja" else "multilingual reports")
+    for feature, term in [("Editing", "編集" if lang == "ja" else "edit drafts"),
+                          ("Validation", "検証" if lang == "ja" else "validate input")]:
+        present = "Immutive.StructuralView." + feature in packages
+        if (term in hero.inner_text()) != present:
+            raise AssertionError(f"Landing page does not match release for {feature}")
+    expect(page.locator(".paths a[href*='tab=report']")).to_have_count(1)
+    expect(page.locator(".paths a[href*='tab=edit']")).to_have_count(
+        int("Immutive.StructuralView.Editing" in packages))
+    page.locator(".hero .primary").click()
+    expect(page).to_have_url(base + "guide/")
+    expect(page.locator("article h1")).to_contain_text("スキーマ" if lang == "ja" else "schema")
+    expect(page.locator("article pre").first).to_have_text(snippets["basicModel"])
+    page.locator("article details summary").click()
+    page.locator("article details .copyable button").click()
+    page.wait_for_function("async code => (await navigator.clipboard.readText()) === code", arg=snippets["starter"])
+    page.locator("article a[href*='scope=a']").click()
+    expect(page.locator("#code")).to_have_text(snippets["basicA"], timeout=30_000)
+    view(page, "diff")
+    diff_row(page, "A", 10, 15)
+    page.goto(base + "adoption/")
+    page.locator("article a[href$='guide/#packages']").click()
+    expect(page.locator("#packages")).to_be_in_viewport()
+
+
+def home(page, base, snippets):
+    def results(count, total=2):
+        expect(page.locator("#result")).to_have_attribute("data-state", "ready", timeout=30_000)
+        number(page, "#count", count)
+        number(page, "#total", total)
+
     page.goto(base)
     expect(page.locator("#result")).to_have_attribute("data-state", "snapshot")
-    diff_row(page, "MaxAttempts", 2, 3)
-    page.locator("#compact").press("Space")
-    compared(page, 2, hidden=1)
+    code = page.locator("#code")
+    expect(code).to_have_text(snippets["basicModel"])
+    ja = page.locator("html").get_attribute("lang") == "ja"
+    tree = page.locator(".structure")
+    expect(tree).to_be_visible()
+    expect(tree.locator("tbody tr td:nth-child(2)")).to_have_text(
+        ["繰り返し", "スカラー", "グループ", "スカラー", "スカラー"] if ja else
+        ["Repetition", "Scalar", "Group", "Scalar", "Scalar"])
+    expect(tree.locator("tr[data-field=X] td[data-field]")).to_have_text(["10 → 15", "20 → 25"])
+    expect(tree.locator("tr[data-field=X]")).to_be_in_viewport()
+    expect(tree.locator("tr[data-field=Y] td")).to_have_text(["スカラー" if ja else "Scalar", "1", "2"])
+    code.locator("[data-field=Position]").press("Enter")
+    expect(tree.locator("tr[data-field=Position].linked")).to_be_visible()
+    for file, scope, count, snippet in [
+            ("model", "a", 1, "basicModel"), ("inputs", "b", 1, "basicInputs"),
+            ("manual", "both", 2, "basicManual"), ("compare", "a", 1, "basicA")]:
+        page.locator(f"[data-file={file}]").click()
+        choose(page, scope)
+        results(count)
+        expect(page.locator(f"[data-file={file}]")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#tree-pane")).to_be_visible()
+        expect(code).to_have_text(snippets[snippet])
+    expect(tree.locator("tr[data-field=X] td[data-field=A]")).to_have_text("10 → 15")
+    expect(tree.locator("td[data-field=B]")).to_have_class("excluded")
     expect(page.locator("#run-status")).to_contain_text("WebAssembly")
-    expect(page.locator("#diff-pane [data-field=MaxAttempts]")).to_have_count(0)
-    page.locator("#continue").click()
-    expect(page).to_have_url(base + "playground/?compact=1")
-    compared(page, 2, hidden=1)
-    expect(page.locator("#compact")).to_be_checked()
-    page.locator("#compact").press("Space")
-    compared(page, 2)
-    diff_row(page, "MaxAttempts", 2, 3)
+    page.reload()
+    results(1)
+    expect(page.locator("#tree-pane")).to_be_visible()
+    expect(code).to_have_text(snippets["basicA"])
+    view(page, "diff")
+    diff_row(page, "A", 10, 15)
+    choose(page, "b")
+    results(1)
+    expect(code).to_have_text(snippets["basicB"])
+    diff_row(page, "B", 20, 25)
+    page.locator("#keep-b").press("Space")
+    results(0, 1)
+    expect(page.locator("#diff-pane tr[data-field]")).to_have_count(0)
+    page.locator("[data-file=inputs]").click()
+    expect(code).to_contain_text(snippets["basicKeep"])
+    page.locator("#locale-switch").click()
+    results(0, 1)
+    expect(page.locator("#keep-b")).to_be_checked()
+    expect(code).to_contain_text(snippets["basicKeep"])
+    choose(page, "both")
+    results(1, 1)
+    diff_row(page, "A", 10, 15)
+    page.locator("[data-file=compare]").click()
+    expect(code).to_have_text(snippets["basicBoth"])
 
 
 def outputs(page, snapshot):
@@ -172,13 +272,15 @@ def compare(page, base, screens, lang, snapshot, snippets):
     for tab in ["model", "manual", "inputs"]:
         page.locator(f"[data-file={tab}]").click()
         expect(code).to_have_text(snippets[tab])
+    page.locator("[data-file=compare]").click()
     outputs(page, snapshot)
 
     # Identical field IDs survive a move. Whole-service comparison sees one additional change.
     page.locator("#reversed").press("Space")
     compared(page, 2, total=3)
-    expect(code).to_contain_text(snippets["reverse"])
+    expect(code).not_to_contain_text(snippets["reverse"])
     expect(code).to_contain_text('ByKey("pay")')
+    view(page, "tree")
     tree = page.locator("#tree-pane")
     expect(tree).to_be_visible()
     expect(tree.locator("summary")).to_have_text(["/pay · pay", "/status · health", "/status · health", "/pay · pay"])
@@ -187,6 +289,8 @@ def compare(page, base, screens, lang, snapshot, snippets):
     expect(tree.locator("[data-id=health] .different")).to_have_count(0)
     choose(page, "all")
     compared(page, 3, total=3)
+    expect(tree).to_be_visible()
+    view(page, "diff")
     expect(page.locator("#diff-pane tr[data-field=Routes]")).to_be_visible()
     choose(page, "both")
     compared(page, 2, total=3)
@@ -202,6 +306,8 @@ def compare(page, base, screens, lang, snapshot, snippets):
         raise AssertionError("The selection still contains excluded values")
     choose(page, "both")
     compared(page, 2)
+    expect(page.locator("#raw-pane")).to_be_visible()
+    view(page, "diff")
     page.locator("#compact").press("Space")
     compared(page, 2, hidden=1)
     expect(code).to_contain_text(snippets["compact"])
@@ -212,6 +318,8 @@ def compare(page, base, screens, lang, snapshot, snippets):
     view(page, "report")
     expect(page.locator("#report")).not_to_contain_text("最大試行回数" if lang == "ja" else "Max attempts")
     enter(page, "#ms", 1000)
+    expect(page.locator("#report-pane")).to_be_visible()
+    view(page, "diff")
     expect(page.locator("#after")).to_contain_text("試算" if lang == "ja" else "Preview")
     compared(page, 1, hidden=1, total=1)
     expect(page.locator("#diff-pane")).to_contain_text("すべて非表示" if lang == "ja" else "are hidden")
@@ -224,6 +332,8 @@ def compare(page, base, screens, lang, snapshot, snippets):
     expect(tree.locator("[data-id=pay] [data-field=TimeoutMs]")).to_have_text(["TimeoutMs 1000"] * 2)
     page.locator("#compact").press("Space")
     compared(page, 1, total=1)
+    expect(tree).to_be_visible()
+    view(page, "diff")
     diff_row(page, "MaxAttempts", 2, 3)
 
     # A scoped result with zero changes cannot rule out a change on /status.
@@ -236,6 +346,15 @@ def compare(page, base, screens, lang, snapshot, snippets):
     expect(diff_row(page, "TimeoutMs", 500, 750)).to_contain_text("/status")
     page.locator("[data-file=inputs]").click()
     expect(code).to_contain_text(snippets["otherInput"])
+
+    # Combining the input and selection snippets must not reverse twice.
+    page.goto(base + "playground/?scope=all&ms=3456&reversed=1&file=inputs")
+    compared(page, 3, total=3)
+    expect(code).to_contain_text("var timeout = 3456;")
+    expect(code).to_contain_text(snippets["reverse"])
+    diff_row(page, "TimeoutMs", 1000, 3456)
+    page.locator("[data-file=compare]").click()
+    expect(code).to_have_text(snippets["all"])
 
 
 def edit(page, base, screens, lang):
@@ -297,6 +416,8 @@ def edit(page, base, screens, lang):
     number(page, "#calls", 0)
     view(page, "diff")
     diff_row(page, "MaxAttempts", 2, 4)
+    page.locator("[data-file=inputs]").click()
+    expect(code).to_contain_text("var attempts = 4;")
     page.locator("#reset").click()
     compared(page, 2)
     diff_row(page, "MaxAttempts", 2, 3)
@@ -346,7 +467,9 @@ def visit(browser, root, site, screens, lang, width, height):
         for route in ("guide", "adoption", "examples", "migration", "api"):
             page.goto(base + route + "/")
             fits(page)
-        home(page, base)
+        home(page, base, snippets)
+        introduction(page, base, snippets, lang, meta["packages"])
+        independent_tabs(page, base, snippets)
         compare(page, base, screens, lang, snapshot, snippets)
         if "Immutive.StructuralView.Editing" in meta["packages"]:
             edit(page, base, screens, lang)

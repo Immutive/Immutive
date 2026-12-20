@@ -4,24 +4,24 @@ Try it when several screens need to agree on **which object changed, which value
 
 ## What would you write yourself? {#manual}
 
-To count the changes to two settings when both snapshots contain exactly one route with ID `pay`, this is sufficient.
+Suppose you only need to count items whose `Position.X` changed between [the two lists in the guide](../guide/#inputs). If both lists contain the same IDs, each exactly once, this loop is enough.
 
-{{code:manual}}
+{{code:basicManual}}
 
-The [sample project]({{base}}sample.zip) checks that this code and the [typed comparison](../guide/) both count two changes. The results differ in what you can do next. The integer cannot tell a detail view which value changed. `Single` also throws when a route disappears. Decide how much of the following you need.
+Only `X` changes in these inputs. The [sample project]({{base}}sample.zip) checks that this loop and the [full comparison](../guide/#compare) both count two changes. The loop ignores changes to `Y` and skips new IDs. If an ID disappears or matches twice, `Single` throws.
 
 | Requirement | A starting point | What to check |
 |---|---|---|
-| Read a few known fields | C# properties, LINQ or a shared helper | Missing routes and duplicate keys |
+| Read a few known fields | C# properties, LINQ or a shared helper | Missing items and duplicate keys |
 | Convert the model to a DTO | A constructor or a mapper such as Mapperly | Which code matches and compares two DTOs |
 | List differences between objects | A comparison library such as CompareNETObjects | Configure keys and test additions, removals and reordering |
 | Keep a tree, table and localized output consistent | A StructuralView schema and shared comparison | Account for changes excluded by selection and [changes hidden in the UI](../display/) |
 
-These approaches can coexist. For example, use a mapper at the boundary of the service to capture an immutable configuration, then compare two revisions in a review screen.
+These approaches can coexist. For example, use a mapper to capture immutable settings, then compare two revisions in a review screen. See [the service settings example](../examples/#service) and its [plain C# comparison](../playground/?file=manual).
 
 ## Budget for integration {#cost}
 
-- **Build.** Verify the [framework, generator and package requirements](../guide/) in the actual app. The project is [MIT licensed]({{github}}/LICENSE). Include the license notice with redistributed copies.
+- **Build.** Verify the [framework, generator and package requirements](../guide/#packages) in the actual app. The project is [MIT licensed]({{github}}/LICENSE). Include the license notice with redistributed copies.
 - **Data.** Model stable keys and capture immutable, acyclic snapshots. Rolling a mutable object back in place loses the previous state. For incompatible versions of your own model, map both to a common structure first.
 - **Security.** Authorize access before sending anything to a client. A hidden field, a raw key or the underlying comparison can still contain sensitive data. The application owns persistence, concurrency, approvals, audit records and deployment.
 - **Maintenance.** Version saved choices and business rules. Test a [migration](../migration/) against real selections and known inputs before updating the stored copy.

@@ -4,7 +4,7 @@ The operations screen needs only the new timeout. The reviewer also needs to kno
 
 ## Compare first or hide later? {#visibility}
 
-Try the three views of r42 and proposal A. Each shows the same new timeout of **2,000 ms**.
+Try three views of [the production settings (r42) and proposal A](../examples/#service). Each shows the same new timeout of **2,000 ms**.
 
 | View | Changes in scope | Hidden | Meaning of the retry setting |
 |---|---:|---:|---|
@@ -16,7 +16,7 @@ The second view starts a narrower comparison.
 
 {{code:time}}
 
-The third view reuses the [two-field result](../guide/) named `diff`. Pass the desired `CultureInfo` as `language` to configure `style`.
+The third view reuses the [two-field result](../examples/#compare) named `diff`. Pass the desired `CultureInfo` as `language` to configure `style`.
 
 {{code:style}}
 

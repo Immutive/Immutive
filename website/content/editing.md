@@ -1,6 +1,6 @@
 # Correct a proposal without changing production
 
-In [the editor](../playground/?tab=edit), start from proposal A. Keep its new timeout and bring `MaxAttempts` back from 3 to 2. This saves a revised proposal B in memory. Production remains at r42.
+In [the editor](../playground/?tab=edit), start from [proposal A](../examples/#compare). Keep its new timeout and bring `MaxAttempts` back from 3 to 2. Save the revised proposal B in memory. Production remains at r42.
 
 <!-- next -->
 **Development build.** Validation and Editing are stabilization candidates. Check the [scope under review](https://github.com/Immutive/StructuralView/issues/171) before planning a release around them.
@@ -12,7 +12,7 @@ For a model you have already constructed, the Validation package can check its d
 
 {{code:validate}}
 
-The [model](../guide/) declares `[Range(1, 5)]` on `MaxAttempts`. The result has `IsValid` set to false and one issue. Use `GetMessage` on that issue with the desired culture. The sample uses the resource key `Retry_MaxAttempts_Range`.
+The [service model](../examples/#service) declares `[Range(1, 5)]` on `MaxAttempts`. The result has `IsValid` set to false and one issue. Use `GetMessage` on that issue with the desired culture. The sample uses the resource key `Retry_MaxAttempts_Range`.
 
 ## Open a draft {#draft}
 

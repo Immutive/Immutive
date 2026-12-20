@@ -1,6 +1,6 @@
 # 本番を変えずに申請案を訂正する
 
-[編集画面](../playground/?tab=edit)で申請案 A を開き、タイムアウトの変更を残したまま `MaxAttempts` を 3 から 2 に戻します。訂正版 B はメモリに保存します。本番は r42 のままです。
+[編集画面](../playground/?tab=edit)で[申請案 A](../examples/#compare) を開き、タイムアウトの変更を残したまま `MaxAttempts` を 3 から 2 に戻します。訂正版 B はメモリに保存します。本番は r42 のままです。
 
 <!-- next -->
 **開発版の機能です。** Validation と Editing は安定化候補です。リリース計画に組み込む前に[検討中の範囲](https://github.com/Immutive/StructuralView/issues/171)を確認してください。
@@ -12,7 +12,7 @@
 
 {{code:validate}}
 
-[モデル](../guide/)の `MaxAttempts` には `[Range(1, 5)]` を宣言しています。結果は `IsValid` が false で、違反が 1 件です。違反の `GetMessage` に言語を渡すと、その言語の文言を取得できます。サンプルのリソースキーは `Retry_MaxAttempts_Range` です。
+[サービスのモデル](../examples/#service)の `MaxAttempts` には `[Range(1, 5)]` を宣言しています。結果は `IsValid` が false で、違反が 1 件です。違反の `GetMessage` に言語を渡すと、その言語の文言を取得できます。サンプルのリソースキーは `Retry_MaxAttempts_Range` です。
 
 ## 下書きを開く {#draft}
 

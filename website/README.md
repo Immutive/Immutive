@@ -4,7 +4,7 @@
 
 ## What the reader should be able to do
 
-A developer starts with a change request for the timeout on the payment route. The comparison also finds a change to retries. Keep the handwritten selection beside the actual result. Let readers change one variable at a time and inspect the model, returned properties, display rules and host responsibilities.
+Start with an attribute-defined schema and the work it supports. Use a list of points to introduce scalar fields (Id, X and Y), a group (Position) and a repetition (Items) together in the initial schema and tree. Reserve the payment service, its two routes and the timeout change for the worked application. The guide shares its first three snippets (`basicModel`, `basicInputs`, `basicBoth`) with the Core-only `website/quickstart/Program.cs` built and executed by [sample_build.py](sample_build.py). Spell out the return type when teaching a result. Keep the selection code beside the result and let readers choose the code, comparison scope and result view independently. Show each input transformation once, in Inputs.
 
 - **Start and evaluate.** Use the same schema on multiple views (V01), distinguish generated selectors from application code (V07), compare a small hand-written implementation and examine the limits of measured performance (V08).
 - **Follow a route.** Match by ID across a reorder (V03). Keep a comparison limited to one field distinct from one that hides a change (V04). Check the entire service before reasoning about approval.
