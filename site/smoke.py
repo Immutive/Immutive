@@ -645,6 +645,61 @@ def check_startup(browser, base):
     print("Verified recorded results, disabled scripts, missing WebAssembly and startup recovery.", flush=True)
 
 
+def check_editor_keyboard(browser, base):
+    # Exercise real focus order. Never focus the target directly or use a mouse.
+    # フォーカスを直接指定せず、キー操作だけでエラーの発生から訂正・確認まで進める。
+    for lang, name, failure in [("en", "Floor", "Invalid input"), ("ja", "階", "入力エラー")]:
+        page = browser.new_page(locale=lang, viewport={"width": 1366, "height": 900})
+        press = page.keyboard.press
+
+        def tab_to(target, *, reverse=False):
+            for _ in range(64):
+                if target.evaluate("el => el === document.activeElement"):
+                    return
+                press("Shift+Tab" if reverse else "Tab")
+            raise AssertionError(f"Cannot reach {target} by keyboard on {page.url}")
+
+        try:
+            page.goto(base + ("ja/" if lang == "ja" else "") + "playground/?edit=address")
+            root = page.locator("#group-demo")
+            cell = root.locator(".sv-group-cell").first
+            close = root.locator(".sv-close-group")
+            floor = root.locator('.sv-group-detail [data-field$=":Floor"] input')
+            error = root.locator(".sv-error")
+            expect(cell).to_be_visible(timeout=60000)
+            tab_to(cell)
+            press("Enter")
+            expect(close).to_be_focused()
+            tab_to(floor)
+            expect(floor).to_have_accessible_name(name)
+            press("Control+a")
+            page.keyboard.type("1e-")
+            press("Tab")
+            expect(error).to_contain_text(failure)
+            tab_to(close, reverse=True)
+            press("Enter")
+            expect(cell).to_be_focused()
+            tab_to(error, reverse=True)
+            press("Enter")
+            expect(floor).to_be_focused()
+            expect(floor).to_have_value("1e-")
+            expect(floor).to_have_accessible_description(error.inner_text())
+            press("Control+a")
+            press("4")
+            press("Tab")
+            expect(error).to_have_count(0)
+            tab_to(root.locator(".sv-review"), reverse=True)
+            press("Enter")
+            changes = root.locator(".sv-diff tbody tr")
+            expect(changes).to_have_count(1)
+            expect(changes.locator("th")).to_contain_text("[7]")
+            expect(changes.locator("th")).to_contain_text(name)
+            expect(changes.locator("td")).to_have_text(["2", "4"])
+            print(f"{lang} keyboard: open, invalid floor, return, correct, review [7] 2 -> 4", flush=True)
+        finally:
+            page.close()
+
+
 def check_editor_touch(browser, base):
     touch = browser.new_page(has_touch=True, viewport={"width": 390, "height": 844}, is_mobile=True)
     try:
@@ -1920,6 +1975,7 @@ def verify(base, *, full=False):
         check_guides(page, base)
         check_app(page, base)
         check_editor_touch(browser, base)
+        check_editor_keyboard(browser, base)
         check_members(page, base)
         queries = check_examples(page, base, revision, full)
         check_search(page, base)

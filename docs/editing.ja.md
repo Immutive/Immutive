@@ -144,7 +144,7 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 
 ビルドせずに試すには、[Windows Playground の実行一覧](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain)で main の成功した実行を開きます。GitHub にサインインして Artifacts から `StructuralView-DesktopPlayground-win-x64` をダウンロードし、ZIP をすべて展開して `DesktopPlayground.exe` を起動してください。Windows x64 用の .NET ランタイムを同梱しています。最初のウィンドウでは左右の画面で同じデータを編集し、メモリに保存します。検証したコミットは `BUILD.txt` で確認できます。保持期間は14日です。期限切れの場合は書き込み権限のある人が Run workflow で main を選び、再作成できます。
 
-[Windows Playground](../examples/DesktopPlayground/Program.cs) は出荷データの単価 5 を WinForms で 12 に変更し、WPF で 5 に戻します。プログラムから 9 に変更して保存すると、次の取消では 9 に戻ります。Windows で次のコマンドを実行します。自動検査には末尾に ` -- --check` を付けます。
+[Windows Playground](../examples/DesktopPlayground/Program.cs) で出荷データの単価 5 を WinForms で 12 に変更し、WPF で 5 に戻します。次に単価を 9 にして **Save shipment in memory** を押します。その後の変更は **Reset shipment** で 9 に戻せます。Windows で次のコマンドを実行します。自動検査には末尾に ` -- --check` を付けます。
 
 ```shell
 dotnet run --project examples/DesktopPlayground -c Release

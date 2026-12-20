@@ -21,12 +21,13 @@ def report_binding_size(root):
     calls = code(root / "Ui/Program.cs")
     source = code(root / "Domain/Shipment.cs")
     signature = next(i for i, line in enumerate(source) if line.startswith("public sealed record Shipment("))
-    if ("GenerateStructureEdits" not in source[signature - 1] or
-            "var manual = ManualShipment.Begin(original);" not in calls or
-            "var generated = Shipment.StructureSchema.BeginEdit(original);" not in calls):
+    attributes = [line for line in source[:signature] if "GenerateStructureEdits" in line]
+    manual_call = [line for line in calls if line.startswith("var manual = ManualShipment.Begin(")]
+    generated_call = [line for line in calls if line.startswith("var generated = Shipment.StructureSchema.BeginEdit(")]
+    if not attributes or not manual_call or not generated_call:
         raise ValueError("Recheck the scope of the Shipment binding comparison")
-    manual = len(code(root / "Ui/ManualShipment.cs")) + 1  # adapter and call
-    generated = 2  # attribute on the existing schema line and call
+    manual = len(code(root / "Ui/ManualShipment.cs") + manual_call)
+    generated = len(attributes + generated_call)
     print(f"Shipment update bindings only: {manual} handwritten vs {generated} with generation "
           f"({1 - generated / manual:.1%} fewer nonblank lines, excluding comments)")
 
