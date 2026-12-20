@@ -43,7 +43,7 @@ dotnet run --project website/sample -- --core
 |---|---|---|
 | 共通のスキーマ | ツリー全体を比較 | 変更 2 件 |
 | A を監視するビュー | 比較前に [`Select`](../api/structureschema-1/#member-select) で A の X を指定 | 変更 1 件、B は対象外 |
-| A だけを見る画面 | 両方を比較し、[`ForDisplay` で B を隠す](../display/#visibility) | 変更 2 件、うち非表示 1 件 |
+| A だけを見る画面 | 両方を比較し、[`ForDisplay` で B の X の変更を隠す](../display/#visibility) | 変更 2 件、うち非表示 1 件 |
 | 帳票 | [`RenderMarkdown`](../api/structuredisplaycomparison/#member-rendermarkdown) にレイアウトを指定 | 件数と表記を保って行や列を変更 |
 
 ## 入力の条件とパッケージの分担 {#limits}

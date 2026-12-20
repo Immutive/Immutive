@@ -27,7 +27,7 @@
 - [A のみ](../?scope=a&file=compare#demo)では **1 件**（10 → 15）。B は比較対象外です。
 - [B のみで B を変更しない場合](../?scope=b&keepB=1&file=compare#demo)は **0 件**。一覧全体には A の変更が 1 件残ります。
 
-2 件とも数えて A だけを表示するには、一覧全体を比較してから [`ForDisplay` で B を隠します](../display/#visibility)。比較対象外の変更は表示時に戻せません。
+2 件とも数えて A だけを表示するには、一覧全体を比較してから [`ForDisplay` で B の X の変更を隠します](../display/#visibility)。比較対象外の変更は表示時に戻せません。
 
 ## 変更の有無・件数・明細で操作を選ぶ {#reuse}
 

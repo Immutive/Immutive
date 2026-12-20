@@ -21,10 +21,10 @@
 
 | 操作 | 全件 | 非表示 | B（20 → 25） |
 |---|---:|---:|---|
-| [比較前に `Select` で A を指定](../comparison/#select) | 1 | 0 | 比較対象外 |
+| [比較前に `Select` で A の X を指定](../comparison/#select) | 1 | 0 | 比較対象外 |
 | 両方を比較してから `ForDisplay` | 2 | 1 | 結果に残る |
 
-[実行例](../core/#start)は後者です。対象を絞って読み取るのは B の[経路](../selection/#identity)を調べるためです。表示には一覧全体の比較結果 `diff` を使います。
+[実行例](../core/#start)は後者です。対象を絞って読み取るのは B の X 座標の[経路](../selection/#identity)を調べるためです。表示には一覧全体の比較結果 `diff` を使います。
 
 {{code:coreHide}}
 

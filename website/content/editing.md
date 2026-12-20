@@ -20,7 +20,7 @@ Add [`GenerateStructureEdits`](../api/generatestructureeditsattribute/) alongsid
 |---|---|
 | Original snapshot | `edit.Original` holds the last accepted model. |
 | Current draft | `edit.Fields` exposes typed values. Check `x.IsChanged` for this field, `edit.HasChanges` for the session and [`HasInvalidInput`](#input) for unconverted text. |
-| Preview | [`TryBuild`](#commit) returns a candidate without saving. |
+| Preview | [`TryBuild`](#commit) fails on unconverted input. A candidate that builds can still fail validation. |
 | Accepted model | After a [successful commit](#commit), `edit.Original` holds the snapshot returned by your save function. |
 | Discard a change | [Revert a field, undo an operation or reset the draft](#history). |
 

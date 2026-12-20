@@ -20,7 +20,7 @@ Editing は v1.0 に向けて[検証中](https://github.com/Immutive/StructuralV
 |---|---|
 | 原本を確認する | `edit.Original` は最後に受け入れたモデルです。 |
 | 下書きを調べる | `edit.Fields` で型付きの値を取得します。項目の変更は `x.IsChanged`、全体の変更は `edit.HasChanges`、未変換の入力は [`HasInvalidInput`](#input) で確認します。 |
-| 保存前に候補を作る | [`TryBuild`](#commit) は保存せずに候補を返します。 |
+| 保存前に候補を作る | [`TryBuild`](#commit) は未変換の入力があると失敗します。構築できても、規則違反があれば保存できません。 |
 | 確定済みのモデルを使う | [確定に成功](#commit)すると、保存関数が返したモデルが次の `edit.Original` になります。 |
 | 変更を取り消す | [項目だけ戻す、直前の操作を取り消す、下書き全体を戻す](#history) |
 

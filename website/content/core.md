@@ -43,7 +43,7 @@ In the [point list](../guide/#run), A and B both move along X. A **schema** defi
 |---|---|---|
 | Shared schema | Compare the full tree | 2 changes |
 | View for monitoring A | [`Select`](../api/structureschema-1/#member-select) A’s X before comparing | 1 change, B excluded |
-| Display for reviewing A | Compare both, then [hide B with `ForDisplay`](../display/#visibility) | 2 changes, 1 hidden |
+| Display for reviewing A | Compare both, then [hide the change to B’s X with `ForDisplay`](../display/#visibility) | 2 changes, 1 hidden |
 | Report | Pass a layout to [`RenderMarkdown`](../api/structuredisplaycomparison/#member-rendermarkdown) | New rows or columns, same counts and text |
 
 ## Check the input and package boundaries {#limits}

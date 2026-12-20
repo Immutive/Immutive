@@ -27,7 +27,7 @@ Replace the full comparison with this code. `ByKey("A")` identifies the item. `S
 - [A only](../?scope=a&file=compare#demo) gives **1 change** (10 → 15). B is outside the comparison.
 - [B only with B unchanged](../?scope=b&keepB=1&file=compare#demo) gives **0 changes**. The full list still has 1 change to A.
 
-To count both changes and show only A, compare the full lists and [hide B with `ForDisplay`](../display/#visibility). It cannot recover excluded changes.
+To count both changes and show only A, compare the full lists and [hide the change to B’s X with `ForDisplay`](../display/#visibility). It cannot recover excluded changes.
 
 ## Check, count or inspect changes {#reuse}
 

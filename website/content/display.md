@@ -21,10 +21,10 @@ Both X coordinates changed. To show **only A (10 → 15)**, decide whether B bel
 
 | Operation | Count | Hidden | B (20 → 25) |
 |---|---:|---:|---|
-| [`Select` A before comparing](../comparison/#select) | 1 | 0 | Outside the comparison |
+| [`Select` A’s X before comparing](../comparison/#select) | 1 | 0 | Outside the comparison |
 | Compare both, then `ForDisplay` | 2 | 1 | Still in `compact.Changes` |
 
-[Run the second case](../core/#start). The narrow read only finds B’s [path](../selection/#identity). Use the full `diff` for the display.
+[Run the second case](../core/#start). The narrow read finds the [path](../selection/#identity) to B’s X coordinate. Use the full `diff` for the display.
 
 {{code:coreHide}}
 
