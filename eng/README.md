@@ -26,6 +26,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check contracts` | Run quick checks, build and exercise the contracts, examples and package. Add `--aot` for the Linux x64 Native AOT path. |
 | `check bookmarks --base REF` | Check old guide paths, heading IDs and explicit anchors against the working tree. Uses the site packages for Markdown. |
 | `check website` | After [v1 website setup](../website/operations.md), check bilingual guides, API, runnable projects, browser interaction and version switching locally. |
+| `check blazor` | Publish the [test app](BlazorModes/Host) locally for .NET 10 and 11 and exercise validation, focus, undo, redo and save in Interactive Server, WebAssembly and Auto. Requires [Playwright and Chromium](../site/browser-requirements.txt). Touch is emulated. |
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |
 | `check browser` | Repeat the browser checks on the local build. Rebuild with `check site` after changing its inputs. |
 | `check packages --output artifacts/packages` | Build six local prerelease packages into a new directory and check installation with each direct reference. |
@@ -39,6 +40,16 @@ For `check bookmarks` and `check site`, `REF` defaults to local `origin/main`. N
 Add `--full` to `check site` or `check browser` to exercise every input, search destination and four viewport widths locally. Ordinary CI tests every example at 7 and 33 in Chromium and checks all inputs in .NET. These checks do not measure usability.
 
 ## Compare editing behavior across hosts
+
+[`check blazor`](verify_blazor.py) runs the same [generated form](BlazorModes/Client/Editor.razor) in Chromium against local Release builds. The test checks the renderer after activation, including Auto on a cold visit (Server) and after WebAssembly is cached (WebAssembly). Entering zero must disable save. The invalid value and its accessible description survive a language change. The [host](BlazorModes/Host/App.razor) explicitly loads the Japanese satellite assembly even in an English browser. The model's default resources are English. Undo restores the error and redo restores the corrected value. Real touch devices and screen readers still need [separate testing](https://github.com/Immutive/StructuralView/issues/191).
+
+For the keyboard check in #191, start the interactive host from the repository root.
+
+```sh
+dotnet run --project eng/BlazorModes/Host -- --urls http://127.0.0.1:5087 --environment Development
+```
+
+Open `http://127.0.0.1:5087/server`. Repeat on `/wasm` and `/auto`. Use Tab to reach **Edit scores** and Enter to open the table. Change only the second 5 to 6, then press Tab. In **Scores**, activate **Move second score up** to see `[6, 5]`, then **Undo** to return to `[5, 6]`. **Saved scores** must stay at `[5, 5]` until you activate **Save** in the same section. It then shows `[5, 6]`. The host keeps the accepted value in memory until you reload.
 
 `python eng/verify_editing.py` builds the packages and runs both the [manual bindings](ManualShipment.cs) and the generated bindings against the [same Blazor form](EditingRender.cs). It compares the initial render, invalid input, revert, correction and accepted save. After these checks it counts nonblank physical lines excluding line comments. The manual side includes the adapter and its call. The generated side includes the line with the edit attribute and its call. The model, common schema, UI, storage and tests are outside the comparison. The result measures update bindings for this model only.
 

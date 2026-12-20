@@ -2,16 +2,16 @@ namespace Immutive.StructuralView.Editing
 {
     // Nonnegative identities refer to the original index. Added rows use session-unique negative IDs.
     // An order vector is allocated only on a structural edit, never on a scalar edit.
-    /// <summary>A keyed collection in one draft. Keys identify rows across moves.</summary>
+    /// <summary>A collection in one draft. Model keys or draft-local row IDs track rows across moves.</summary>
     public sealed class EditRows<K, T, TFields> where K : notnull
     {
         private readonly Cursor cursor;
         internal (Draft, string) Source => (cursor.Draft, cursor.Address(0));
         private readonly IReadOnlyList<T> original;
-        private readonly Func<T,K> key;
+        private readonly Func<T,K>? key;
         private readonly Func<EditScope<T>, TFields> fields;
         private readonly Func<EditScope<T>, T> rebuild;
-        internal EditRows(Cursor cursor, IReadOnlyList<T> original, Func<T,K> key,
+        internal EditRows(Cursor cursor, IReadOnlyList<T> original, Func<T,K>? key,
             Func<EditScope<T>, TFields> fields, Func<EditScope<T>, T> rebuild)
             => (this.cursor, this.original, this.key, this.fields, this.rebuild) =
                 (cursor, original, key, fields, rebuild);
@@ -28,6 +28,13 @@ namespace Immutive.StructuralView.Editing
             }
             internal readonly HashSet<int> Deleted = new();
             internal readonly List<int> Order = Enumerable.Range(0, count).ToList();
+            internal IReadOnlyList<int>? Positions;
+            internal Dictionary<int, int>? PositionById;
+            internal void InvalidatePositions()
+            {
+                Positions = null;
+                PositionById = null;
+            }
             internal readonly Dictionary<int, T> Added = new();
         }
 
@@ -35,16 +42,59 @@ namespace Immutive.StructuralView.Editing
         private Delta Mutable()
         {
             var node = cursor.Ensure();
-            return (Delta)(node.Sequence ??= new Delta(original.Count));
+            var delta = (Delta)(node.Sequence ??= new Delta(original.Count));
+            delta.InvalidatePositions();
+            return delta;
         }
 
-    /// <summary>Capture the current storage order before applying view-specific LINQ operations.</summary>
-    public IReadOnlyList<K> Keys()
-    {
-        var result = new K[Count];
-        for (var i = 0; i < result.Length; i++) result[i] = key(Read(IdAt(i)));
-        return result;
-    }
+        // Value lists have no model key. Reuse the same stable IDs as row
+        // cursors, even across moves, failed batches and branching undo.
+        internal bool Positional => key == null;
+        private K Identity(int id, T item) => key == null ? (K)(object)id : key(item);
+
+        // Only the caption follows a positional row's current index. Bindings and
+        // permission callbacks keep using its stable identity, including after moves.
+        // 添字は表示用。並べ替え後も操作対象と権限は同じ行の識別子で判断する。
+        internal string Caption(K value)
+        {
+            if (!Positional || State is not { } state) return value.ToString()!;
+            if (state.PositionById is null)
+            {
+                var positions = new Dictionary<int, int>(state.Order.Count);
+                for (int i = 0; i < state.Order.Count; i++) positions.Add(state.Order[i], i);
+                state.PositionById = positions;
+            }
+            return state.PositionById[(int)(object)value].ToString();
+        }
+
+        internal string Caption(RowChange<K> change) => Positional
+            ? (change.After ?? change.Before)!.Value.ToString() : change.Key.ToString()!;
+
+        // Reading every value via ByIndex must not copy the entire list per item.
+        // Only a structural change invalidates the captured order.
+        private sealed class OriginalPositions(int count) : IReadOnlyList<int>
+        {
+            public int Count => count;
+            public int this[int index] => (uint)index < (uint)count ? index :
+                throw new ArgumentOutOfRangeException(nameof(index));
+            public IEnumerator<int> GetEnumerator() => Enumerable.Range(0, count).GetEnumerator();
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        /// <summary>Capture the current storage order before applying view-specific LINQ operations.</summary>
+        public IReadOnlyList<K> Keys()
+        {
+            if (key == null)
+            {
+                IReadOnlyList<int> ids = State is { } state
+                    ? state.Positions ??= Array.AsReadOnly(state.Order.ToArray())
+                    : new OriginalPositions(original.Count);
+                return (IReadOnlyList<K>)ids;
+            }
+            var result = new K[Count];
+            for (var i = 0; i < result.Length; i++) result[i] = key(Read(IdAt(i)));
+            return result;
+        }
 
         internal IEnumerable<(K Key, TFields Fields)> ViewRows()
         {
@@ -53,7 +103,7 @@ namespace Immutive.StructuralView.Editing
             {
                 int id = IdAt(i);
                 var item = Read(id);
-                var value = key(item);
+                var value = Identity(id, item);
                 ArgumentNullException.ThrowIfNull(value);
                 if (!seen.Add(value)) throw new InvalidOperationException("Duplicate row key");
                 yield return (value, BindRow(id, item));
@@ -71,7 +121,7 @@ namespace Immutive.StructuralView.Editing
             foreach (int id in ids)
             {
                 var item = Read(id);
-                yield return (key(item), BindRow(id, item));
+                yield return (Identity(id, item), BindRow(id, item));
             }
         }
 
@@ -93,7 +143,7 @@ namespace Immutive.StructuralView.Editing
                 bool unchanged = id >= 0 && node?.Children?.ContainsKey(id) != true;
                 if (unchanged && clean?.Contains(id) == true) continue;
                 var item = Read(id);
-                yield return (id, key(item), BindRow(id, item), unchanged);
+                yield return (id, Identity(id, item), BindRow(id, item), unchanged);
             }
         }
 
@@ -103,17 +153,17 @@ namespace Immutive.StructuralView.Editing
             if (State is not { } state) return [];
             var changes = new List<RowChange<K>>();
             foreach (var id in state.Deleted.Order())
-                changes.Add(new(key(original[id]), RowOperation.Removed, id, null));
+                changes.Add(new(Identity(id, original[id]), RowOperation.Removed, id, null));
             // Compare survivors in their relative order. An insertion alone does not move every later row.
             int survivor = 0;
             for (int i = 0; i < state.Order.Count; i++)
             {
                 int id = state.Order[i];
-                if (id < 0) changes.Add(new(key(Read(id)), RowOperation.Added, null, i));
+                if (id < 0) changes.Add(new(Identity(id, Read(id)), RowOperation.Added, null, i));
                 else
                 {
                     while (state.Deleted.Contains(survivor)) survivor++;
-                    if (id != survivor++) changes.Add(new(key(original[id]), RowOperation.Moved, id, i));
+                    if (id != survivor++) changes.Add(new(Identity(id, original[id]), RowOperation.Moved, id, i));
                 }
             }
             return changes;
@@ -136,6 +186,11 @@ namespace Immutive.StructuralView.Editing
         private int? Lookup(K value)
         {
             ArgumentNullException.ThrowIfNull(value);
+            if (key is null)
+            {
+                int id = (int)(object)value;
+                return (id < 0 ? State?.Added.ContainsKey(id) == true : id < original.Count) ? id : null;
+            }
             int? match = null;
             // Removed original keys remain reserved until commit.
             if (searched && original.Count >= 256)
@@ -187,11 +242,11 @@ namespace Immutive.StructuralView.Editing
             return BindRow(id, Read(id));
         }
 
-        /// <summary>Append a row with an unused key.</summary>
+        /// <summary>Append a row. A model key, when present, must be unused.</summary>
         public void Add(T row)
         {
             cursor.Draft.Check(true);
-            if (Lookup(key(row)).HasValue) throw new InvalidOperationException("Reserved row key");
+            if (key != null && Lookup(key(row)).HasValue) throw new InvalidOperationException("Reserved row key");
             var id = cursor.NewId();
             var state = Mutable();
             state.Added.Add(id, row);
@@ -239,6 +294,7 @@ namespace Immutive.StructuralView.Editing
                 if (changed) cursor.Draft.Publish();
                 return;
             }
+            state.InvalidatePositions();
             state.Order.Remove(id);
             state.Deleted.Remove(id);
             state.Order.Insert(Math.Min(id, state.Order.Count), id);
@@ -264,7 +320,7 @@ namespace Immutive.StructuralView.Editing
         public T[] Build()
         {
             var result = new T[Count];
-            var seen = new HashSet<K>(result.Length);
+            var seen = key == null ? null : new HashSet<K>(result.Length);
             var changed = cursor.Find()?.Children;
             for (int i = 0; i < result.Length; i++)
             {
@@ -272,7 +328,7 @@ namespace Immutive.StructuralView.Editing
                 T item = Read(id);
                 T next = changed?.ContainsKey(id) == true
                     ? rebuild(new(item, cursor.Child(id))) : item;
-                if (key(next) is not { } k || !EqualityComparer<K>.Default.Equals(k, key(item)) || !seen.Add(k))
+                if (key != null && (key(next) is not { } k || !EqualityComparer<K>.Default.Equals(k, key(item)) || !seen!.Add(k)))
                     throw new InvalidOperationException("Invalid, changed or duplicate key");
                 result[i] = next;
             }

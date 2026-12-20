@@ -29,9 +29,15 @@ These approaches can coexist. For example, use a mapper to capture immutable set
 - **Maintenance.** Version saved choices and business rules. Test a [migration](../migration/) against real selections and known inputs before updating the stored copy.
 
 <!-- next -->
-## What is still under evaluation? {#candidates}
+## What to check before adopting v1.0 {#candidates}
 
-[The product roadmap](https://github.com/Immutive/StructuralView/issues/16) separates the Core contract from additional stabilization candidates. Development builds include validation, editing and UI packages. Their presence here does not establish a support commitment for a release. [Editing scope](https://github.com/Immutive/StructuralView/issues/171) and [device checks](https://github.com/Immutive/StructuralView/issues/191) track open questions about lists without keys, spreadsheets, screen readers, physical input and mixed DPI.
+The [roadmap](https://github.com/Immutive/StructuralView/issues/16) targets six packages for v1.0. Core, Validation, Editing, Blazor, WinForms and WPF are all included in this development build. Check the combination you intend to ship.
+
+- **Model**  Decide when to [edit by position](../editing/#values) and when to follow a row by both parent and child keys. See the [editing requirements](https://github.com/Immutive/StructuralView/issues/171) for supported shapes.
+- **Deployment**  Keep references aligned on .NET 10 and 11. With trimming or Native AOT, exercise generated code, validation attributes and labels under your actual publish settings. Check what metadata reflection and custom rules require.
+- **Interface**  Test the Blazor interactive mode or Windows desktop environment you use. Check the [device results](https://github.com/Immutive/StructuralView/issues/191) for Excel, screen readers, touch and moving windows between displays with different DPI settings.
+
+The [Linux x64 Native AOT check]({{github}}/tests/StructuralView.AotSmoke/EditLimits.cs) uses generated editing, a range attribute and a two-field rule. It does not cover arbitrary reflection, standalone validation or Windows UI publishing. Test your own model in the published application.
 <!-- /next -->
 
 ## Measure equivalent work {#measure}

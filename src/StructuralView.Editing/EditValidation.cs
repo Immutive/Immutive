@@ -147,6 +147,9 @@ internal sealed class EditValidation<T>(StructureSchema<T> schema, Dictionary<st
             where K : notnull where F : IEditFields
         {
             var (_, target) = Resolve(member);
+            // Scalar elements do not have CLR members of their own. The model's
+            // collection attributes and rules run on the rebuilt list in Complete.
+            if (rows.Positional) return;
             var element = owner.Children(fields[member.Id]).Single(f => !f.IsMapKey);
             var clean = owner.CleanRows(member.Address);
             Reader? reader = null;

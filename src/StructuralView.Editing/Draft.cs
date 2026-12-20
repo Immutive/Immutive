@@ -80,11 +80,25 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         return column;
     }
 
+    // A scalar element is the field itself. The generated editor uses an empty
+    // member name here, which is never a valid declared member ID.
+    private DefinitionPath FieldPath(string id) =>
+        id.Length == 0 && path.Steps is [.., null] ? path : new([.. path.Steps, id]);
+
+    internal void RequireValueList<K, V>(string id)
+    {
+        var list = new DefinitionPath([.. path.Steps, id]);
+        var repetition = draft.Context.Find(list).Repetition;
+        if (typeof(K) != typeof(int) || repetition?.Kind != Engine.GroupKind.Sequence ||
+            repetition.ElementType != typeof(V) || draft.Context.Find(list.Element()).Kind != Engine.FieldKind.Scalar)
+            throw new ArgumentException("A positional binding requires an unkeyed scalar list and integer row IDs.", nameof(id));
+    }
+
     private ColumnInfo? Resolve(string id)
     {
         try
         {
-            var field = draft.Context.Find(new([.. path.Steps, id]));
+            var field = draft.Context.Find(FieldPath(id));
             return new(field.Reference.FieldId.Value, culture => field.GetDisplayName(new(culture, culture)));
         }
         catch (ArgumentException) { return null; } // Without removed this placement.
@@ -96,11 +110,11 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         return new(draft, repeated ? child.Element() : child, this, slot);
     }
     internal IEqualityComparer<T> Comparer<T>(string id) =>
-        draft.Context.EditComparer<T>(new([.. path.Steps, id]));
+        draft.Context.EditComparer<T>(FieldPath(id));
     internal void CheckField(string id)
     {
         draft.Check(true);
-        draft.Context.Find(new([.. path.Steps, id]));
+        draft.Context.Find(FieldPath(id));
     }
 
     internal Cursor Child(int id, Action? guard = null) => new(draft, path, this, id, guard);

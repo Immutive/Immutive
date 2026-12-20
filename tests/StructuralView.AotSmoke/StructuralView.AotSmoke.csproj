@@ -13,6 +13,7 @@
     <Compile Include="../SelectionContracts/CombinationLifetime.cs" Link="CombinationLifetime.cs" />
     <Compile Include="../StructuralView.ViewKeys/OrderFlow.cs" Link="OrderFlow.cs" />
     <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Editing/StructuralView.Editing.csproj" />
     <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

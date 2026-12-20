@@ -188,7 +188,13 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
         if counts != ["2", "1", "1", "1", "1", "0"]:
             raise ValueError(f"Unexpected counts from the combined guide snippets: {counts}")
         dotnet("build", sample, *options)
-        dotnet(sample / "bin/Release/net10.0/Review.dll", "--snapshots", out.resolve())
+        program = sample / "bin/Release/net10.0/Review.dll"
+        dotnet(program, "--snapshots", out.resolve())
+        if CORE + ".Editing" in packages:
+            values = subprocess.check_output(["dotnet", program, "--lists"], cwd=ROOT, text=True).splitlines()
+            if values != ["Original: [5, 5]", "Draft: [5, 6]", "Undo: [5, 5]", "Redo: [5, 6]",
+                          "back/A.X: 20 -> 25", "front/A.X: 10 -> 10"]:
+                raise ValueError(f"Unexpected list editing results: {values}")
         if console_only:
             return
         publish = root / "publish"

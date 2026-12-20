@@ -34,7 +34,7 @@
             <p>@T(lesson.TryEn, lesson.TryJa)</p>
             <div class="lab-expected"><strong>@T("Look for", "確認ポイント")</strong>@T(lesson.ResultEn, lesson.ResultJa)</div>
         </header>
-        <div hidden="@(Scene != "grid")"><ProductGrid Japanese="@Japanese" /></div>
+        <div hidden="@(Scene != "grid")"><ProductGrid Japanese="@Japanese" /><NestedEditorDemo Japanese="@Japanese" /></div>
         <div hidden="@(Scene != "draft")"><EditingDemo Japanese="@Japanese" /></div>
         <div hidden="@(Scene != "compare")"><ComparisonDemo Japanese="@Japanese" /></div>
         <div hidden="@(Scene != "virtual")"><VirtualCatalog Japanese="@Japanese" /></div>

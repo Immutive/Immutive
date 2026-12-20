@@ -715,6 +715,16 @@ def check_editor_touch(browser, base):
         group.locator(".sv-close-group").tap()
         expect(cell).to_be_focused()
         expect(cell).to_have_attribute("aria-expanded", "false")
+        touch.locator(".lab-picker").select_option("grid")
+        nested = touch.locator("#nested-grid")
+        nested.locator(":scope > summary").tap()
+        products = nested.locator(".sv-table-cell").last
+        products.tap()
+        expect(products).to_have_attribute("aria-expanded", "true")
+        expect(nested.locator('.sv-subtable [data-field$=":Price"] input')).to_have_value("3")
+        fits(touch)
+        products.tap()
+        expect(products).to_be_focused()
         touch.locator(".lab-picker").select_option("form")
         touch.locator("#auto-batch").tap()
         root.locator(".sv-tab").last.tap()
@@ -779,6 +789,161 @@ def check_report(page, root, language, *expected):
         "rows => rows.map(row => [...row.cells].map(c => c.textContent))")
     for text in expected:
         assert any(text in cell for row in result[3] for cell in row), text
+
+
+def check_nested_tables(page):
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.locator("#lab-grid").click()
+    section = page.locator("#nested-grid")
+    section.locator(":scope > summary").click()
+    root = section.locator(".sv-editor")
+    buttons = root.locator(".sv-table-cell")
+    tables = root.locator(".sv-subtable")
+    price = '[data-field$=":Price"] input'
+    left = tables.first.locator(price).first
+    right = tables.last.locator(price).first
+    expect(buttons).to_have_count(2)
+    expect(tables).to_have_count(0)
+    expect(section.locator("#nested-sum")).to_have_text("12")
+    buttons.first.press("Enter")
+    buttons.first.press("Tab")
+    expect(tables.first.locator(".sv-range summary")).to_be_focused()
+    buttons.last.click()
+    expect(tables).to_have_count(2)
+    expect(tables.first.locator("table")).to_have_accessible_name("Depots [1] / Products")
+    expect(tables.last.locator("table")).to_have_accessible_name("Depots [2] / Products")
+    expect(left).to_have_value("5")
+    expect(right).to_have_value("3")
+    # Both depots have product 7. Rectangles and copy rights stop at the parent.
+    left.click()
+    left.press("Shift+ArrowDown")
+    expect(tables.first.locator("[data-sv-selected]")).to_have_count(2)
+    page.keyboard.press("Control+c")
+    expect(tables.first.locator(".sv-selection")).to_have_text("Copied")
+    assert page.evaluate("navigator.clipboard.readText()").replace("\r", "") == "5\n4"
+    right.click(modifiers=["Shift"])
+    expect(root.locator("[data-sv-selected]")).to_have_count(0)
+    expect(tables.first.locator(".sv-selection")).to_have_text("Check the range and permissions")
+    paste_cells(page, "88")
+    page.keyboard.press("Tab")
+    expect(left).to_have_value("5")
+    expect(right).to_have_value("3")
+    right.click()
+    paste_cells(page, "6\n7")
+    expect(tables.last.locator(".sv-selection")).to_have_text("Check the range and permissions")
+    expect(right).to_have_value("3")
+    section.locator("#nested-copy").check()
+    page.evaluate("navigator.clipboard.writeText('keep')")
+    left.click()
+    left.press("Control+c")
+    expect(tables.first.locator(".sv-selection")).to_have_text("Check the range and permissions")
+    assert page.evaluate("navigator.clipboard.readText()") == "keep"
+    section.locator("#nested-copy").uncheck()
+    section.locator("#nested-fee").check()
+    fee = tables.last.locator('[data-field$=":Fee"] input')
+    expect(fee).not_to_be_editable()
+    expect(right).to_be_editable()
+    fee.click()
+    paste_cells(page, "8")
+    expect(fee).to_have_value("1")
+    section.locator("#nested-fee").uncheck()
+    # Stale async paste destinations are invalid after an access or view change.
+    controls = tables.last.locator(".sv-range")
+    # Blazor caches the bound JS function. Even after the override is removed,
+    # cached calls must reach the native clipboard in subsequent editor tests.
+    page.evaluate("""() => {
+        const read = navigator.clipboard.readText.bind(navigator.clipboard);
+        navigator.clipboard.readText = () => window.delayPaste
+            ? new Promise(resolve => window.finishPaste = resolve) : read();
+    }""")
+    try:
+        for selector in ("#nested-lock", ".sv-only", ".sv-review"):
+            toggle = section.locator(selector)
+            controls.locator("summary").click()
+            for column in controls.locator("select").all():
+                column.select_option(label="Price")
+            page.evaluate("window.delayPaste = true")
+            controls.locator(".sv-paste").click()
+            page.wait_for_function("typeof window.finishPaste === 'function'")
+            toggle.click()
+            if selector == "#nested-lock":
+                toggle.click()  # Permissions restored before delivery.
+            else:
+                expect(tables).to_have_count(0)
+            page.evaluate("delete window.delayPaste; window.finishPaste('44'); delete window.finishPaste")
+            expect(root.locator("[role=status]")).to_have_text("The view changed. Select again.")
+            expect(section.locator("#nested-price-2")).to_have_text("3")
+            if selector == "#nested-lock":
+                controls.locator("summary").click()
+            else:
+                toggle.click()
+    finally:
+        page.evaluate("delete window.delayPaste; delete window.finishPaste; delete navigator.clipboard.readText")
+    left.click()
+    paste_cells(page, "11\n12")
+    expect(section.locator("#nested-price-1")).to_have_text("11")
+    expect(tables.first.locator(price).last).to_have_value("12")
+    right.fill("13")
+    right.press("Tab")
+    expect(section.locator("#nested-price-2")).to_have_text("13")
+    expect(section.locator("#nested-sum")).to_have_text("36")
+    section.locator("#nested-hide").check()
+    expect(buttons).to_have_count(0)
+    expect(section.locator("#nested-sum")).to_have_count(0)
+    expect(root.locator(".sv-save")).to_be_disabled()
+    expect(root).not_to_contain_text("Products")
+    section.locator("#nested-hide").uncheck()
+    buttons.first.click()
+    buttons.last.click()
+    section.locator("#nested-lock").check()
+    expect(left).not_to_be_editable()
+    expect(right).not_to_be_editable()
+    expect(root.locator(".sv-save")).to_be_disabled()
+    section.locator("#nested-lock").uncheck()
+    section.locator("#nested-move").click()
+    expect(left).to_have_value("13")
+    expect(right).to_have_value("11")
+    left.press("Escape")
+    expect(buttons.first).to_be_focused()
+    expect(buttons.first).to_have_attribute("aria-expanded", "false")
+    section.locator("#nested-revert-2").click()
+    expect(section.locator("#nested-price-2")).to_have_text("3")
+    expect(section.locator("#nested-price-1")).to_have_text("11")
+    expect(section.locator("#nested-sum")).to_have_text("26")
+    # Restore a collapsed child from a parent page not currently mounted.
+    failing = tables.last.locator(price).last
+    failing.fill("-")
+    failing.press("Tab")
+    expect(section.locator("#nested-sum")).to_have_text("26")
+    expect(root.locator(".sv-save")).to_be_disabled()
+    buttons.last.click()
+    section.locator("#nested-page").check()
+    expect(tables).to_have_count(0)
+    root.locator(".sv-error").click()
+    expect(failing).to_be_focused()
+    expect(failing).to_have_value("-")
+    failing.fill("12")
+    failing.press("Tab")
+    root.locator(".sv-review").click()
+    expect(root.locator(".sv-diff tbody button")).to_have_count(2)
+    path = "Depots [1] / Products [7] / Price"
+    check_report(page, root, "en", path)
+    root.locator(".sv-diff button").filter(has_text=path).click()
+    expect(left).to_be_focused()
+    expect(left).to_have_value("11")
+    root.locator(".sv-reset").click()
+    expect(section.locator("#nested-price-1")).to_have_text("5")
+    expect(root.locator(".sv-save")).to_be_disabled()
+    section.locator("#nested-page").uncheck()
+    if buttons.first.get_attribute("aria-expanded") == "false":
+        buttons.first.click()
+    expect(tables.first.locator("table")).to_have_accessible_name("Depots [1] / Products")
+    section.locator("#nested-reload").click()
+    expect(buttons.first).to_contain_text("Depots [2]")
+    expect(tables).to_have_count(0)
+    buttons.first.click()
+    expect(left).to_have_value("3")
+    section.locator(":scope > summary").click()
 
 
 def check_group_column(page):
@@ -1331,6 +1496,7 @@ def check_app(page, base):
     expect(desktop).to_contain_text("WpfGrid.Create(session")
     expect(desktop).to_contain_text("PasteSelection(")
     desktop.locator("summary").click()
+    check_nested_tables(page)
     check_group_column(page)
     check_pages(page)
     check_comparison_editor(page)

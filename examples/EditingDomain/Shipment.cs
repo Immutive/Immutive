@@ -70,3 +70,10 @@ public sealed record Destination(string City, string Site,
     [property: System.ComponentModel.DataAnnotations.Range(1, 99, ErrorMessage = "Choose a floor from 1 to 99.")] int Floor);
 
 public sealed class ShipmentText;
+
+[GenerateStructureSchema("scores"), GenerateStructureEdits]
+public sealed record Scores(ImmutableArray<int> Values)
+{
+    [StructureRule(nameof(Values), ErrorMessage = "Scores must be non-negative.")]
+    private static bool NonNegative(ImmutableArray<int> values) => values.All(x => x >= 0);
+}

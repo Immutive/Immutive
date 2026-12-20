@@ -68,8 +68,11 @@ def pack_set(source, feed, *, release_version=None):
         for name in DEPENDENCIES:
             project = source / "src" / name.removeprefix("Immutive.")
             if not release_version or name != NAME:  # Core has already passed the release/AOT checks.
+                # A previous desktop probe may have loaded Windows Forms analyzers
+                # from a temporary NuGet cache that no longer exists.
+                isolated = ["--disable-build-servers"] if name.endswith(".WinForms") else []
                 subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", feed, "-m:1",
-                                *paths, "-warnaserror", "-p:Version=" + version, "-p:PackageReadmeVersion=" + current],
+                                *paths, *isolated, "-warnaserror", "-p:Version=" + version, "-p:PackageReadmeVersion=" + current],
                                cwd=source, check=True)
             package = feed / f"{name}.{version}.nupkg"
             with ZipFile(package) as archive:

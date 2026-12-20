@@ -23,7 +23,7 @@ public sealed class EditorLayout<T> where T : class
     public IReadOnlyList<EditGroupColumn<T>> GroupColumns { get; init; } = [];
     /// <summary>Number of field columns in the form.</summary>
     public int Columns { get; init; } = 1;
-    /// <summary>Whether to organize the form into tabs.</summary>
+    /// <summary>Whether to organize the form into tabs. Without tabs, child tables open inside their parent cells.</summary>
     public bool Tabs { get; init; } = true;
     /// <summary>Whether to flatten nested groups.</summary>
     public bool Flatten { get; init; }

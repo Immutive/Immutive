@@ -39,7 +39,7 @@ dotnet run --project website/quickstart
 この例は `net10.0` と C# 14 以降を使います。比較には `Immutive.StructuralView` を使います。Core パッケージに生成器が付属します。モデルを別プロジェクトに置くときは、モデル側で生成器を使い、参照する側も同じ版で再ビルドしてください。`Immutive.StructuralView` とモデルの名前空間をインポートします。
 
 <!-- next -->
-**公開版で比較だけを試す場合**　上の最小例は [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認しています。この開発版のパッケージ一覧には、安定化を検討中の機能も含みます。
+**公開版で比較だけを試す場合**　上の最小例は [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認しています。開発版の検証・編集・UI を使うには、下記の各プロジェクトを同じコミットから参照してください。
 
 **開発版を試す場合**　展開した `website/quickstart/Sample.props` の `ProjectReference` を参照し、モデル側のプロジェクトに合わせて相対パスを調整します。生成器の参照では `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を保ちます。
 <!-- /next -->

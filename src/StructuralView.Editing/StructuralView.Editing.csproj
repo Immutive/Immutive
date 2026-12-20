@@ -12,6 +12,9 @@
   <ItemGroup>
     <ProjectReference Include="../StructuralView/StructuralView.csproj" PrivateAssets="contentfiles;build" />
     <ProjectReference Include="../StructuralView.Validation/StructuralView.Validation.csproj" PrivateAssets="contentfiles;build" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.Blazor" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.WinForms" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.Wpf" />
     <Compile Include="../Inputs/ClipboardText.cs" Link="Shared/ClipboardText.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Update="README.md" Pack="true" PackagePath="/" />

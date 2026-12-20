@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -18,7 +19,8 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         ColumnWidth = new DataGridLength(1, DataGridLengthUnitType.Star);
         DataObject.AddCopyingHandler(this, (_, e) =>
         {
-            if (CurrentCell.IsValid && At(Items.IndexOf(CurrentItem), Columns.IndexOf(CurrentColumn))?.Access.CanCopy != true)
+            if (inlinePanel?.IsKeyboardFocusWithin != true && CurrentCell.IsValid &&
+                At(Items.IndexOf(CurrentItem), Columns.IndexOf(CurrentColumn))?.Cell?.Access.CanCopy != true)
                 e.CancelCommand();
         });
     }
@@ -43,6 +45,11 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         }
         var copy = Add("Copy", ui.Copy, "Ctrl+C", () => Transfer(true));
         var pasteItem = Add("Paste", ui.Paste, "Ctrl+V", () => Transfer(false));
+        if (containerGrid != null)
+        {
+            var restore = Add("Restore", ui.Restore, "", () => RestoreCurrent()?.Invoke());
+            menu.Opened += (_, _) => restore.IsEnabled = RestoreCurrent() != null;
+        }
         menu.Items.Add(new Separator());
         Add("SelectAll", ui.SelectAll, "Ctrl+A", SelectAllCells);
         menu.Opened += (_, _) =>
@@ -57,7 +64,7 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     protected override void OnPreviewMouseRightButtonDown(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseRightButtonDown(e);
-        if (e.Handled || editing >= 0) return;
+        if (e.Handled || editing >= 0 || inlinePanel?.IsMouseOver == true) return;
         for (var node = e.OriginalSource as Visual; node != null && node != this;
              node = VisualTreeHelper.GetParent(node) as Visual)
         {
@@ -101,10 +108,56 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseLeftButtonUp(e);
-        if (e.OriginalSource is DependencyObject source &&
+        if (inlinePanel?.IsMouseOver != true && e.OriginalSource is DependencyObject source &&
             ItemsControl.ContainerFromElement(this, source) is DataGridRow row &&
             row.Item == CurrentItem && SelectedCells.Count == 1)
-            OpenCurrentGroup();
+            Activate();
+    }
+
+    // Keep only the open table alive. Virtualized cells resolve the current content by row.
+    // 開いた表だけを保持し、仮想化されたセルは現在の行から表示内容を取得する。
+    private sealed class RepeatColumn(int column) : DataGridColumn
+    {
+        protected override FrameworkElement GenerateElement(DataGridCell cell, object dataItem)
+        {
+            var presenter = new ContentControl { Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            presenter.SetBinding(ContentControl.ContentProperty, new Binding($"[{column}].Content"));
+            return presenter;
+        }
+
+        protected override FrameworkElement GenerateEditingElement(DataGridCell cell, object dataItem) =>
+            GenerateElement(cell, dataItem);
+    }
+
+    private DockPanel? inlinePanel;
+    private Value? expanded;
+    private DataGridColumn? expandedColumn;
+    private double oldWidth;
+
+    private void MountTable(int row, int col, StructureGrid grid)
+    {
+        var title = TableTitle(row, col);
+        AutomationProperties.SetName(grid, title);
+        var close = new Button { Content = $"{title} · {ui.Close}" };
+        DockPanel.SetDock(close, Dock.Top);
+        close.Click += (_, _) => CloseTable(true);
+        inlinePanel = new DockPanel { Height = 182, Children = { close, grid } };
+        expandedColumn = Columns[col];
+        oldWidth = expandedColumn.MinWidth;
+        expandedColumn.MinWidth = Math.Max(oldWidth, 288);
+        expanded = values[row][col];
+        expanded.Host(inlinePanel);
+    }
+
+    private void UnmountTable()
+    {
+        if (inlinePanel == null) return;
+        inlinePanel.Children.Clear();
+        inlinePanel = null;
+        expanded!.Host(null);
+        expanded = null;
+        expandedColumn!.MinWidth = oldWidth;
+        expandedColumn = null;
     }
 
     private sealed class Value : INotifyPropertyChanged
@@ -114,7 +167,15 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         public string Hint { get; private set; } = "";
         public Brush Background { get; private set; } = Brushes.Transparent;
         public bool Enabled { get; private set; }
+        private DockPanel? panel;
+        public object Content => panel == null ? Text : panel;
         public event PropertyChangedEventHandler? PropertyChanged;
+
+        internal void Host(DockPanel? control)
+        {
+            panel = control;
+            PropertyChanged?.Invoke(this, new(nameof(Content)));
+        }
 
         internal void Update(StructureEditor.Entry? item)
         {
@@ -151,11 +212,17 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
                     Setters = { new Setter(BackgroundProperty, SystemColors.HighlightBrush),
                         new Setter(ForegroundProperty, SystemColors.HighlightTextBrush) }
                 });
-                Columns.Add(new DataGridTextColumn
+                DataGridColumn column = fields[j].Table != null
+                    ? new RepeatColumn(j) { IsReadOnly = true }
+                    : new DataGridTextColumn
                 {
-                    Header = fields[j].Label, DisplayIndex = j, CellStyle = style, IsReadOnly = fields[j].Children != null,
+                    IsReadOnly = fields[j].Children != null,
                     Binding = new Binding($"[{j}].Text") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.Explicit }
-                });
+                };
+                column.Header = fields[j].Label;
+                column.DisplayIndex = j;
+                column.CellStyle = style;
+                Columns.Add(column);
             }
             // Initialize the display map before a refresh can clear unrealized columns.
             // 初回描画前に列を再構築する場合も、先に表示順を確定しておく。
@@ -202,7 +269,14 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     /// <inheritdoc/>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        if (editing < 0 && e.Key == Key.Enter && OpenCurrentGroup() != null)
+        if (inlinePanel?.IsKeyboardFocusWithin == true) return;
+        if (editing < 0 && e.Key == Key.Escape && containerGrid != null)
+        {
+            e.Handled = true;
+            containerGrid.CloseTable(true);
+            return;
+        }
+        if (editing < 0 && e.Key == Key.Enter && Activate())
         {
             e.Handled = true;
             return;

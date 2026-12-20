@@ -14,6 +14,7 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
     internal object? RowKey { get; init; }
     internal object? DetailState { get; init; }
     internal Item[]? Children { get; init; }
+    internal bool IsTable { get; init; }
     internal EditAccess Access { get; init; }
     internal string? ParentAddress { get; init; }
     internal bool Invalid => Children?.Any(i => i.Invalid) == true || Input?.Invalid == true || Error != null;
@@ -38,6 +39,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     private Func<EditAccess> parent = () => new(EditMode.Editable);
     internal IReadOnlyList<EditProblem> Problems { get; }
     internal EditorIssues Issues { get; }
+    internal Dictionary<string, int>? ListIssues { get; private set; }
     private readonly EditorText text;
     private readonly Func<EditProblem, string>? translate;
     private string? Error(EditMember m) =>
@@ -53,6 +55,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         if (!Tabs.Contains(name)) Tabs.Add(name);
     }
     internal List<Item> Items { get; } = [];
+    internal Dictionary<string, Item> Embedded { get; } = new();
     internal List<string> Operations { get; } = [];
     internal bool CanCopyOperations { get; private set; } = true;
     internal bool Locked { get; private set; }
@@ -159,9 +162,15 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         where K : notnull where R : IEditFields
     {
         if (detail != null) throw new NotSupportedException("A group column cannot contain another table.");
+        // Without tabs, each repeated child occupies a cell of its parent. Its own
+        // table address (including ancestor row handles) scopes paging and clipboard.
+        var inline = table != null && !layout.Tabs;
+        int start = Items.Count;
         var previous = (table, row, trail, parent, group, tableAddress, rowKey);
         var ancestor = parent;
         Func<EditAccess> policy = () => ancestor().Restrict(Access(m));
+        if (rows.Positional && Issues.NeedsListCheck(m.Address) && policy().CanCopy)
+            (ListIssues ??= new()).Add(m.Address, rows.Count);
         var name = Name(m);
         table = Join(trail, name);
         tableAddress = m.Address;
@@ -180,7 +189,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                     _ => text.Moved
                 };
                 CanCopyOperations &= access.CanCopy;
-                Operations.Add($"{table} [{key}] {op} {delta.Before + 1} → {delta.After + 1}");
+                int offset = rows.Positional ? 0 : 1;
+                Operations.Add($"{table} [{rows.Caption(delta)}] {op} {delta.Before + offset} → {delta.After + offset}");
             }
         }
         // Keep all authorized changes in review even when they leave the query.
@@ -233,14 +243,28 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
             foreach (var key in rows.Keys()) VisitRow(key, rows.ByKey(key));
         }
         (table, row, trail, parent, group, tableAddress, rowKey) = previous;
+        if (inline)
+        {
+            var fields = Items.GetRange(start, Items.Count - start).ToArray();
+            Items.RemoveRange(start, fields.Length);
+            var access = policy();
+            if (!access.Visible || (fields.Length == 0 && rows.Count > 0 && !Windows.ContainsKey(m.Address))) return;
+            var column = new Item(m, name, table!, Panel(new()), table, row, Join(trail, name), new(), null, null,
+                null, null, fields.Any(x => x.Changed), false, false, null, null, null, null)
+            {
+                TableAddress = tableAddress, RowKey = rowKey, Children = fields, Access = access, IsTable = true
+            };
+            Embedded.Add(m.Address, column);
+            Items.Add(column);
+        }
 
         void VisitRow(K key, R fields)
         {
-            string caption = key.ToString()!;
-            parent = () => layout.ShowRow?.Invoke(m, caption) == false ? default : policy();
-            row = caption;
+            string identity = key.ToString()!;
+            parent = () => layout.ShowRow?.Invoke(m, identity) == false ? default : policy();
+            row = rows.Caption(key);
             rowKey = key;
-            trail = $"{table} [{caption}]";
+            trail = $"{table} [{row}]";
             fields.Visit(this);
         }
     }

@@ -8,6 +8,14 @@ if (RuntimeFeature.IsDynamicCodeSupported)
 OrderArrays.SequenceExample.Check();
 NestedQuantities.Check();
 StockReview.CheckStock.Run();
+await EditLimits.Check();
+// A display provider selected by name must survive trimming without a direct call.
+// 表示名をメソッド名で引く経路だけを使い、直接参照でトリミングの不具合を隠さない。
+var label = new StructureDisplayNameAttribute(typeof(PublishedLabels), nameof(PublishedLabels.Name));
+var getLabel = label.Provider!.GetMethod(label.Method!, System.Reflection.BindingFlags.Static |
+    System.Reflection.BindingFlags.Public)!.CreateDelegate<Func<System.Globalization.CultureInfo, string>>();
+if (getLabel(System.Globalization.CultureInfo.GetCultureInfo("ja-JP")) != "点")
+    throw new InvalidOperationException("The published display provider lost its label.");
 BulkPricing.Check();
 CombinationTests.CombinationCases.Check();
 OrderExample.Run(Cart.StructureSchema, Cart.StructureFields.Lines.Source);
@@ -141,3 +149,9 @@ internal struct ChangeCount : IStructureChangeVisitor
 public readonly record struct AotZone(int Number);
 [GenerateStructureSchema("shipment")]
 public sealed record AotShipment(AotZone? Destination);
+
+internal static class PublishedLabels
+{
+    public static string Name(System.Globalization.CultureInfo culture) =>
+        culture.TwoLetterISOLanguageName == "ja" ? "点" : "Point";
+}

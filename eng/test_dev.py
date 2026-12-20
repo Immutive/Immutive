@@ -73,6 +73,7 @@ class CommandTests(TestCase):
             ("contracts --aot", ("eng/verify.py", "--aot")),
             ("browser --full", ("site/smoke.py", "--full")),
             ("published", ("website/published.py",)),
+            ("blazor", ("eng/verify_blazor.py",)),
             ("bookmarks", ("site/bookmarks.py", "--base", "origin/main")),
         ):
             with self.subTest(args=args), patch("dev.run") as run:

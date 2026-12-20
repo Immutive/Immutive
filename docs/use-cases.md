@@ -8,6 +8,8 @@ See [which examples support your goals](design.md#business-problems-and-adoption
 
 [Edit and validate a draft](editing.md) to see which fields change together, what blocks a save and what your application implements.
 
+Run the [list editing example](../website/sample/Lists.cs) to check the draft and original when two values are equal or the same child key occurs under different parents.
+
 ## Run an example
 
 On the site, click any number in the table to run its C# in the Playground. In [example 17](https://immutive.github.io/StructuralView/playground/?case=17), set the price to 25. Line 7 changes to 25 and the two missing lines stay missing. Read the [source](../site/Scenarios/Case17.cs) or run the same code at the repository root.

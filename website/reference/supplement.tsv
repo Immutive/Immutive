@@ -16,7 +16,7 @@ Editing.EditDefinition`2.Begin	Start a session for an original snapshot.	原本�
 Editing.EditMember.Id	Schema placement identifier.	スキーマ上の配置 ID です。
 Editing.EditMember.Address	Session address including row identities.	行の識別情報を含むセッション内の位置です。
 Editing.EditMember.Label	Resolve the label for a UI culture.	UI カルチャに対応する名前を取得します。
-Editing.RowChange`1.Key	The row key tracked across both snapshots.	前後の行を照合するキーです。
+Editing.RowChange`1.Key	The model key or, for an unkeyed value, its draft-local row ID.	モデルのキーです。キーのない値では下書き内の行 ID です。
 Editing.RowChange`1.Operation	The structural operation on the row.	行の構造に対する操作です。
 Editing.RowChange`1.Before	Original row position, if present.	元の行があればその位置です。
 Editing.RowChange`1.After	Updated row position, if present.	更新後の行があればその位置です。

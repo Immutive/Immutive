@@ -152,6 +152,6 @@ dotnet run --project examples/DesktopPlayground -c Release
 
 **2 行を貼り付ける。** 出荷の表から 2 行分の単価と数量を Excel にコピーし、1 行目を 12 と 3、2 行目を 8 と 4 に変えます。先頭の単価を起点に貼り付けると、両画面の金額が 36 と 32 になります。次に 13 と 5、9 と `x` を貼り付けます。4 セルとも直前の値が残ります。**Read-only price** と **Block price copying** の違いも確認できます。[Windows の表で範囲を編集する](design.ja.md#windows-の表で範囲を編集する)
 
-**詳細を開く。** 注文の表で配送先を開いたまま **Address access** を変えます。`ReadOnly` では閲覧でき、`Disabled` では詳細が閉じます。`Hidden` では列も消えます。**Block site copying** を選ぶと要約から拠点が消えます。繰り返しが入れ子の場合はフォームで表示します。[Windows の検査](../examples/DesktopPlayground/Program.cs)では、倉庫と商品の両方のキーを使い、異なる倉庫にある同じ商品番号 7 を区別します。
+**詳細を開く。** 注文の表で配送先を開いたまま **Address access** を変えます。`ReadOnly` では閲覧でき、`Disabled` では詳細が閉じます。`Hidden` では列も消えます。**Block site copying** を選ぶと要約から拠点が消えます。Blazor では `EditorLayout<T>.Tabs = false` にすると、親のセルを開いてその行に属する子表を直接編集できます。[Windows の検査](../examples/DesktopPlayground/Program.cs)では、倉庫と商品の両方のキーを使い、異なる倉庫にある同じ商品番号 7 を区別します。
 
 **抽出条件から外れた荷物を追う。** **10,000 parcels** を開くと、単価が 9,950 を超える 50 件を降順で表示します。先ほどの正常な 2 行を先頭に貼り付けると、両画面から 2 行が外れます。**Price** タブで荷物 10000 の単価を 13 にします。**Reject save** を選んで **Save temporary file** を押し、保存を拒否されたらチェックを外して再試行します。単価を再び変更し、**Revert** を押すと 13 に戻ります。このウィンドウを閉じると一時ファイルは消えます。

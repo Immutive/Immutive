@@ -38,6 +38,7 @@ public sealed partial class StructureSchemaGenerator
         b.AppendLine($"public static {session} BeginEdit(this {Api}StructureSchema<{model}> schema, {model} original, bool validation = true) => new(schema, original, validation);");
         b.AppendLine($"public static {Api}Editing.EditDefinition<{model}, Fields0> Editor(this {Api}StructureSchema<{model}> schema) => new(schema, value => BeginEdit(schema, value));");
 
+        bool valueLists = false;
         foreach (var node in nodes)
         {
             var type = node.Type;
@@ -136,22 +137,37 @@ public sealed partial class StructureSchemaGenerator
                     visit.AppendLine($"Group(m{j}, this.{name});");
                     args[m] = $"Build{child.Index}(s.Group({j}, {id}, {read}))";
                 }
-                else if (child?.Key is { } key && m.Kind == Kind.Repeat && m.Type is INamedTypeSymbol list &&
-                    m.Type.NullableAnnotation != NullableAnnotation.Annotated &&
+                else if (m.Type is INamedTypeSymbol list && m.Type.NullableAnnotation != NullableAnnotation.Annotated &&
                     list.OriginalDefinition.ToDisplayString() is "System.Collections.Generic.IReadOnlyList<T>" or "System.Collections.Immutable.ImmutableArray<T>")
                 {
-                    var item = TypeName(child.Type);
-                    var row = $"{Api}Editing.EditRows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>";
-                    b.AppendLine($"public {row} {name} => scope.Rows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>({j}, {id}, {value}, x => x.@{key.Name}, x => new Fields{child.Index}(x), Build{child.Index});");
-                    var scalarRows = child.Members.All(x => x.Kind is Kind.Scalar or Kind.Flags);
-                    visit.AppendLine($"Table(m{j}, this.{name}, {(scalarRows ? "true" : "false")});");
+                    if (child?.Key is { } key && m.Kind == Kind.Repeat)
+                    {
+                        var item = TypeName(child.Type);
+                        var row = $"{Api}Editing.EditRows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>";
+                        b.AppendLine($"public {row} {name} => scope.Rows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>({j}, {id}, {value}, x => x.@{key.Name}, x => new Fields{child.Index}(x), Build{child.Index});");
+                        var scalarRows = child.Members.All(x => x.Kind is Kind.Scalar or Kind.Flags);
+                        visit.AppendLine($"Table(m{j}, this.{name}, {(scalarRows ? "true" : "false")});");
+                    }
+                    else if (m.Kind == Kind.Values && m.FlagElement == null && m.ValueElement is { } element)
+                    {
+                        valueLists = true;
+                        var item = TypeName(element);
+                        var nullable = IsNullable(element) || element.NullableAnnotation == NullableAnnotation.Annotated;
+                        b.AppendLine($"public ValueList<{item}> {name} => new(scope.Rows<int, {item}, ValueItem<{item}>>({j}, {id}, {value}, null, static x => new(x, {(nullable ? "true" : "false")}), static x => ValueItem<{item}>.Bind(x).Value));");
+                        visit.AppendLine($"Table(m{j}, this.{name}.Rows, true);");
+                    }
+                    else
+                    {
+                        Reject(m.Symbol, "Editing a list requires scalar values or keyed rows");
+                        return;
+                    }
                     var changed = path + ".Build()";
                     changed = $"global::System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray({changed})";
                     args[m] = $"{path}.HasChanges ? {changed} : {read}";
                 }
                 else
                 {
-                    Reject(m.Symbol, "Only scalar, required group and keyed list edits are supported");
+                    Reject(m.Symbol, "Only scalar, required group, value list and keyed list edits are supported");
                     return;
                 }
             }
@@ -162,10 +178,43 @@ public sealed partial class StructureSchemaGenerator
             var call = factory ? owner + ".@" + method.Name + "(s.Original, " : "new " + owner + "(";
             b.AppendLine("return " + call + string.Join(", ", parameters.Select(p => args[p])) + "); }");
         }
+        if (valueLists) EmitValueList(b);
         b.AppendLine("}");
         output.AddSource(root.Type.ToDisplayString().Replace("@", "") + ".Editing.g.cs", b.ToString());
 
         void Reject(ISymbol symbol, string reason)
             => output.ReportDiagnostic(Diagnostic.Create(Unsupported, symbol.Locations.FirstOrDefault(), reason + ": " + symbol.Name));
     }
+
+    // Keep the public draft positional. Session row IDs are a binding detail,
+    // never model keys or paths used for comparison across snapshots.
+    private static void EmitValueList(StringBuilder b) => b.AppendLine($$"""
+        public sealed class ValueList<T> {
+            internal readonly {{Api}}Editing.EditRows<int, T, ValueItem<T>> Rows;
+            internal ValueList({{Api}}Editing.EditRows<int, T, ValueItem<T>> rows) => Rows = rows;
+            public int Count => Rows.Count;
+            public bool HasChanges => Rows.HasChanges;
+            private int IdAt(int index) {
+                if (index < 0 || index >= Count) throw new global::System.ArgumentOutOfRangeException(nameof(index));
+                return Rows.Keys()[index];
+            }
+            /// <summary>Bind to the item at a zero-based storage position. The binding follows moves in this draft.</summary>
+            public {{Api}}Editing.EditField<T> ByIndex(int index) => Rows.ByKey(IdAt(index)).Value;
+            public void Add(T value) => Rows.Add(value);
+            public void RemoveAt(int index) => Rows.Remove(IdAt(index));
+            public void Move(int index, int newIndex) => Rows.Move(IdAt(index), newIndex);
+            public void RevertAll() => Rows.RevertAll();
+            internal T[] Build() => Rows.Build();
+        }
+        internal sealed class ValueItem<T> : {{Api}}Editing.IEditFields {
+            private readonly {{Api}}Editing.EditScope<T> scope;
+            private readonly bool nullable;
+            internal ValueItem({{Api}}Editing.EditScope<T> source, bool optional) => (scope, nullable) = (source, optional);
+            internal static {{Api}}Editing.EditField<T> Bind({{Api}}Editing.EditScope<T> source) => source.Field(0, "", source.Original);
+            internal {{Api}}Editing.EditField<T> Value => Bind(scope);
+            public void Visit({{Api}}Editing.IEditVisitor visitor) {
+                if (scope.Describe(0, "") is { } member) visitor.Field(member, Value, nullable);
+            }
+        }
+        """);
 }

@@ -86,6 +86,7 @@ static void Reject(Action action)
 }
 
 await CheckOrders(args.Contains("--measure-reflection"));
+await ValueListContracts.Run();
 static void CheckEditorTranslations()
 {
     // The host knows which dynamic keys it requires. Built-ins can use the standard fallback.

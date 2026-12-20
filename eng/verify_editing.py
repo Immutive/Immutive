@@ -8,6 +8,7 @@ import sys
 from zipfile import ZipFile
 
 from package_set import pack_set, ui_config, verify_hashes
+from verify_matrix import TARGETS, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,10 +39,11 @@ def single_reference(root, env, version, config):
     for suffix in ("", ".Blazor", ".WinForms", ".Wpf"):
         folder = root / ("Probe" + suffix)
         folder.mkdir()
-        target = "net10.0-windows" if suffix in (".Wpf", ".WinForms") else "net10.0"
+        platform = "-windows" if suffix in (".Wpf", ".WinForms") else ""
+        targets = ";".join(target + platform for target in TARGETS)
         name = "Immutive.StructuralView" + suffix
         (folder / "Probe.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><TargetFramework>{target}</TargetFramework><EnableWindowsTargeting>true</EnableWindowsTargeting>
+<PropertyGroup><TargetFrameworks>{targets}</TargetFrameworks><EnableWindowsTargeting>true</EnableWindowsTargeting>
 <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 </PropertyGroup><ItemGroup><PackageReference Include="{name}" Version="[{version}]" /></ItemGroup></Project>""",
                                              encoding="utf-8")
@@ -58,7 +60,7 @@ public sealed record Order(int Quantity)
 }}
 """, encoding="utf-8")
         subprocess.run(["dotnet", "restore", "--configfile", config], cwd=folder, env=env, check=True)
-        subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-m:1"],
+        subprocess.run(["dotnet", "build", "--no-restore", "--disable-build-servers", "-c", "Release", "-m:1"],
                        cwd=folder, env=env, check=True)
 
 
@@ -105,14 +107,16 @@ def verify(packages, version, *args):
                 shutil.copy(ROOT / "examples/EditingStorage/ShipmentFile.cs", directory)
             output = "Exe" if project in ("ValidationContracts", "Consumer") else "Library"
             (directory / (project + ".csproj")).write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><RootNamespace Condition="'{project}' == 'Domain'">EditingDomain</RootNamespace><TargetFramework>net10.0</TargetFramework><OutputType>{output}</OutputType>
+<PropertyGroup><RootNamespace Condition="'{project}' == 'Domain'">EditingDomain</RootNamespace><TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks><OutputType>{output}</OutputType>
 <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 </PropertyGroup><ItemGroup>{references}</ItemGroup></Project>""", encoding="utf-8")
         for app in ("ValidationContracts", "Consumer"):
             subprocess.run(["dotnet", "restore", app, "--source", feed], cwd=root, env=env, check=True)
             subprocess.run(["dotnet", "build", app, "--no-restore", "-c", "Release", "-m:1"],
                            cwd=root, env=env, check=True)
-            subprocess.run(["dotnet", f"{app}/bin/Release/net10.0/{app}.dll"], cwd=root, env=env, check=True)
+            for target in TARGETS:
+                dll = root / app / "bin/Release" / target / f"{app}.dll"
+                subprocess.run(launch(dll, target), cwd=root, env=env, check=True)
         from verify_editing_guide import check_guide
         check_guide(ROOT, root, feed, env)
 
@@ -123,7 +127,7 @@ def verify(packages, version, *args):
         shutil.copy(ROOT / "eng/EditingRender.cs", ui / "Program.cs")
         shutil.copy(ROOT / "site/Playground/GeneratedEditorDemo.razor", ui)
         (ui / "Ui.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk.Razor">
-<PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable>
+<PropertyGroup><TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks><Nullable>enable</Nullable>
 <ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
 <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
 <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /><ProjectReference Include="../Domain/Domain.csproj" />
@@ -134,7 +138,10 @@ def verify(packages, version, *args):
         subprocess.run(["dotnet", "restore", "Ui", "--configfile", config], cwd=root, env=env, check=True)
         subprocess.run(["dotnet", "build", "Ui", "--no-restore", "-c", "Release", "-m:1"],
                        cwd=root, env=env, check=True)
-        subprocess.run(["dotnet", "Ui/bin/Release/net10.0/Ui.dll", *args], cwd=root, env=env, check=True)
+        for target in TARGETS:
+            dll = ui / "bin/Release" / target / "Ui.dll"
+            subprocess.run([*launch(dll, target, shared_framework="Microsoft.AspNetCore.App"), *args],
+                           cwd=root, env=env, check=True)
         report_binding_size(root)
 
 

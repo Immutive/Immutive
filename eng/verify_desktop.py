@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 from package_set import pack_set, ui_config, verify_hashes
+from verify_matrix import TARGETS, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples/DesktopPlayground"
@@ -24,6 +25,10 @@ def verify(packages, version):
         for resource in (ROOT / "examples/EditingDomain").glob("ShipmentText*.resx"):
             shutil.copy(resource, root)
         project = ET.parse(SAMPLE / "DesktopPlayground.csproj")
+        platforms = [target + "-windows" for target in TARGETS]
+        frameworks = project.find("PropertyGroup/TargetFramework")
+        frameworks.tag = "TargetFrameworks"
+        frameworks.text = ";".join(platforms)
         ET.SubElement(project.find("PropertyGroup"), "RootNamespace").text = "EditingDomain"
         for setting in ("Nullable", "ImplicitUsings"):
             ET.SubElement(project.find("PropertyGroup"), setting).text = "enable"
@@ -34,12 +39,17 @@ def verify(packages, version):
         project.write(root / "Play.csproj")
         env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
         subprocess.run(["dotnet", "restore", "--configfile", ui_config(root)], cwd=root, env=env, check=True)
-        subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-warnaserror", "-m:1"],
+        # The Windows Forms analyzers live in this temporary package cache.
+        # Do not reuse a compiler server from a previous, already deleted cache.
+        subprocess.run(["dotnet", "build", "--no-restore", "--disable-build-servers",
+                        "-c", "Release", "-warnaserror", "-m:1"],
                        cwd=root, env=env, check=True)
-        if os.name == "nt":
-            flags = ["--clipboard"] if "--clipboard" in sys.argv else []
-            subprocess.run(["dotnet", "bin/Release/net10.0-windows/Play.dll", "--check", *flags],
-                           cwd=root, env=env, check=True, timeout=90)
+        for target in TARGETS:
+            dll = root / "bin/Release" / (target + "-windows") / "Play.dll"
+            command = launch(dll, target, shared_framework="Microsoft.WindowsDesktop.App")
+            if os.name == "nt":
+                flags = ["--clipboard"] if "--clipboard" in sys.argv else []
+                subprocess.run([*command, "--check", *flags], cwd=root, env=env, check=True, timeout=90)
 
 
 if __name__ == "__main__":

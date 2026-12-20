@@ -16,7 +16,9 @@ For each project and target framework, `python3 eng/verify.py` compares the [use
 
 To add a use case, append the next number. Call `UseCase.Verified(number)` at the point where the test has checked the input, operation and expected result. Link to that file from the list. Raise `MIN_CASES` in [verify_cases.py](../eng/verify_cases.py) to the new count and add the number to [public types and use cases](public-types.md). The checker verifies that every public type from the current package appears exactly once in the mapping and each number has a runnable example. Use the [review checklist](../AGENTS.md) to assess branch coverage, the validity of expectations and any requirements missing from the list.
 
-Each change to a public API must include a Playground example of the intended task. CI checks the published C# against the runtime declarations and matches executed source lines to calls. It verifies all 99 inputs against approved results and drives every example at two inputs in both languages. Follow the [update procedure](../site/README.md) to review changes. Keep the [numbered cases](../site/Scenarios/Samples.cs) and [workflows](workflows.md) aligned with the [public API guide](public-types.md). [Compiled references](../eng/ApiUsage/README.md) help investigate indirect use. The review still needs to establish whether the example is representative and easy to follow.
+When changing a public API, update the user code and expected results in the relevant [website guide](../website/README.md) in the same PR. Run `python eng/dev.py check website` for the bilingual reference, downloadable projects and version switching. For [list editing](../website/sample/Lists.cs), the check compares all six lines printed by the extracted project with `--lists`. Exercise each editor using the [environment checks](../eng/README.md).
+
+The legacy Playground serves as a regression suite. CI checks the published C# against the runtime declarations and matches executed source lines to calls. It verifies all 99 inputs against approved results and drives every example at two inputs in both languages. Follow the [update procedure](../site/README.md) to review changes. Keep the [numbered cases](../site/Scenarios/Samples.cs) and [workflows](workflows.md) aligned with the [public API guide](public-types.md). [Compiled references](../eng/ApiUsage/README.md) help investigate indirect use. The review still needs to establish whether the example is representative and easy to follow.
 
 ## Environments and test counts
 
@@ -95,6 +97,8 @@ On Linux x64, install a C/C++ linker and the zlib development package, then run 
 ```sh
 python3 eng/verify.py --aot
 ```
+
+The [editing and validation example](../tests/StructuralView.AotSmoke/EditLimits.cs) uses project references. It checks duplicate values, a range violation in an untouched row, a warning from a private two-field rule, Undo, Redo and confirmed save. The smoke test also invokes a display provider by name. Standalone `Validate`, arbitrary validation attributes and desktop UI deployment fall outside this Native AOT check.
 
 The checks compile and run native apps for .NET 10 and 11. They include an app with generated and explicitly defined schemas, an order example consuming the local package and a client with translations in a different DLL. The [inventory example](../examples/OrderReview/Stock.cs) saves and restores selections across generated and handwritten definitions and expects just two changes, in the selling price and the shipping code's spelling. Reflection-based paths require dynamic code generation and member metadata. The [OrderTree example](../examples/OrderTree/Program.cs) checks equivalent results under the regular .NET runtime.
 
