@@ -58,7 +58,7 @@ In PowerShell, use `Get-FileHash Immutive.StructuralView.0.4.0.nupkg -Algorithm 
 
 ### Verify the v0.2.0 baseline
 
-For the older v0.2.0 package, the SHA-256 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. Compare the result with the [value used by CI](../.github/workflows/verify.yml).
+For the v0.2.0 package used in [manual benchmarks](assurance.md), the SHA-256 is `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae`. For other versions, use the digest in the corresponding release notes.
 
 ## Check the license
 

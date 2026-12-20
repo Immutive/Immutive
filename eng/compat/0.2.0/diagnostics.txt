@@ -1,3 +1,0 @@
-SVGEN001 Error Generic
-SVGEN002 Error Matrix
-SVGEN003 Error Keys

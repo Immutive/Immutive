@@ -20,7 +20,7 @@ For every route, [compare saved definitions before restoring](restart.md), valid
 
 ## Compatibility from v1.0 onward
 
-The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. During v0, design decisions exclude compatibility with old source, binaries and package layouts. Preserve product requirements and the meaning of saved data. For previously released v0 versions, we mark incompatible changes with `breaking-change` and provide migration examples.
+The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. During v0, compatibility with old source, binaries and package layouts is outside the criteria for design decisions and CI checks. Preserve product requirements and the meaning of saved data. For previously released v0 versions, we mark incompatible changes with `breaking-change` and provide migration examples.
 
 | What the guarantee covers | Examples requiring a new major version |
 |---|---|
@@ -61,11 +61,11 @@ Compiled applications reference the old name. Swapping DLLs alone will leave tha
 
 1. Update the model, plug-ins and app to the same package version. Update direct DLL references and any explicit loads such as `Assembly.Load("StructuralView")`.
 2. Run `dotnet build -c Release -t:Rebuild` from your solution root to regenerate the code and rebuild all callers. Use an output directory free of stale DLLs.
-3. Restore a saved selection and check the values, as in the [order client](../eng/compat/Program.cs). Standard saved selections require no assembly name edits. Update any assembly-qualified type names your app stores separately.
+3. Restore a saved selection and check the values, as in the [order restore example](restart.md). Standard saved selections require no assembly name edits. Update any assembly-qualified type names your app stores separately.
 
 ### breaking-change — Generated helper names
 
-The list helper changed from `Rows1` to `Repeat1<TScope>` and the helper for a selected element changed from `Row1` to `Element1<TScope>`. Groups and dictionaries also gain a type parameter to distinguish where they occur in the schema. Numbers depend on the shape of the model. If your code names these types explicitly, use type inference as in the [order client](../eng/compat/Program.cs).
+The list helper changed from `Rows1` to `Repeat1<TScope>` and the helper for a selected element changed from `Row1` to `Element1<TScope>`. Groups and dictionaries also gain a type parameter to distinguish where they occur in the schema. Numbers depend on the shape of the model. If your code names these types explicitly, use type inference as shown below.
 
 | Before | After |
 |---|---|
@@ -111,49 +111,16 @@ The [valid and invalid predicate examples](../tests/StructuralView.GeneratorTest
 
 ## Use a saved selection with an older version
 
-Even format 2 requires matching definitions and rules at the destination. The [consumer test](../eng/compat/Program.cs) selects the price of line 7 and restores the result in both directions between v0.2.0 and the candidate. The key still identifies that price after the lines change order.
+Even format 2 requires matching definitions and rules at the destination. For example, if you selected the price of line 7, check that key 7 still retrieves that line’s price after reordering.
 
-If the candidate saves the price and a new `DoublePrice` field together, the older definition rejects the entire selection because it lacks the new field, even with the same order schema ID. Keep the original settings. Save a separate selection of fields supported by the older version, for example `schema.Select(lines.ByKey(7).Price).SaveSelection()`. When changing matching rules, also check the [restore requirements](keys.md#restore-a-saved-selection).
+If the updated application saves the price and a new `DoublePrice` field together, the older definition rejects the entire selection because it lacks the new field, even with the same order schema ID. Keep the original settings. Save a separate selection of fields supported by the older version, for example `schema.Select(lines.ByKey(7).Price).SaveSelection()`. When changing matching rules, also check the [restore requirements](keys.md#restore-a-saved-selection).
 
-## Test compatibility using the package
+<a id="test-compatibility-using-the-package"></a>
 
-[Standard verification](verification.md) builds a consumer against the current package and checks differences from the [v0.2.0 baseline](../eng/compat/0.2.0). To check only a candidate, run these commands from the repository root.
+## Test the updated app
 
-```sh
-dotnet pack src/StructuralView -c Release -o artifacts/compat
-python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg
-```
-
-Keep just one candidate in the output directory. To repeat the [Linux CI checks](../.github/workflows/verify.yml), place the [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0), [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0), and [v0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) release packages in `artifacts/baseline`. [Check all three SHA-256 digests](distribution.md#check-a-downloaded-file) before running the generators and client code. Each option can run independently.
-
-```sh
-python3 eng/compat.py artifacts/compat/Immutive.StructuralView.*.nupkg \
-  --baseline artifacts/baseline/Immutive.StructuralView.0.2.0.nupkg \
-  --binary-baseline artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg \
-  --report-baseline artifacts/baseline/Immutive.StructuralView.0.4.0.nupkg
-```
-
-`--baseline` checks the recorded baseline against the actual old package, verifies restore in both directions and checks rejection and reselection when downgrading a new field. The v0.2.0 client binary cannot resolve its previous assembly reference with only the new DLL available. Rebuilding the same client source against the candidate restores the price of line 7 from the saved selection.
-
-`--binary-baseline` builds the [order client](../eng/compat/Program.cs) once per target (.NET 10 and .NET 11) against v0.3.0. It keeps the client and generated model unchanged and replaces only `Immutive.StructuralView.dll`. Each process checks the loaded DLL against the SHA-256 digest of the DLL in the corresponding package. Each version restores the typed selection `lines.ByKey(7).Price` saved by the other. The check verifies key 7 and the price change from 100 to 50 after reordering. Both versions can restore a selection of all flags from v0.3.0. The candidate can restore a single bit it saved and v0.3.0 rejects that selection at index 0. Other combinations of a regenerated model DLL and an old client require separate checks.
-
-`--report-baseline` repeats the DLL swap with an application built against v0.4.0. The app saves a single flag with each DLL and restores it with the other. The JSON and XML reports must agree on the change from 100 to 50, and the string and `TextWriter` overloads must agree within each format.
+[Standard verification](verification.md) builds the model and client against the current package. The [order tests](../eng/sdk10/Models/PackageChecks.cs) check the price change after reordering and restore a selection that includes a newly added field. During v0, replacing an old DLL in place or sharing settings across versions carries no compatibility guarantee.
 
 ### Read the differences
 
-The [compatibility script](../eng/compat.py) uses a separate temporary directory for each package and restores the specified version from a single local feed. Roslyn from a stable .NET 10 SDK reads [DLL declarations and diagnostics](../eng/compat/Contracts.cs). Public declarations and generated results use a consistent order. A minus sign marks a removed baseline line and a plus sign marks an addition.
-
-| Check | What it covers |
-|---|---|
-| [Public API](../eng/compat/api.diff) | Public and nested types, public and protected members, base types, interfaces, parameter names, types and defaults, return types, nullability, generic constraints, property accessors, enum values and selected attributes |
-| [Generated results](../eng/compat/generated.diff) | Order entry points, index and key selection, generated helpers. A candidate-only nested inventory model includes a dictionary value with its own `Key` field and a set |
-| [Diagnostics](../eng/compat/diagnostics.diff) | Diagnostic IDs and severities for a generic root, rectangular arrays, duplicate keys and attributes on private fields |
-| [Consumer execution](../eng/compat/Program.cs) | Prices after reordering, missing versus null, display defaults, generated and runtime selections, saving and restoring the same field placement after extending a type or a shared definition |
-
-Even additions fail the check if they differ from the recorded changes. A signature change appears as a removal and an addition. A relaxed constraint may preserve all existing calls, while an extra overload can make a call ambiguous. Verify the impact in the relevant usage examples.
-
-For an intentional change, prepare a migration example and the corresponding tests. Run the command above with `--update` to refresh the differences while preserving the baseline files. Review each change with `git diff -- eng/compat` and repeat the check without `--update`.
-
-The script cannot assess diagnostic wording, generated source whitespace or internals, every attribute, or the meaning of arbitrary models and comparers. Use the [runtime checks](verification.md) for value, order, display and persistence behavior.
-
-When a field has moved, [inspect the old and new parent IDs](stable-ids.md) before accepting the migration.
+Test a copy of your original settings in the updated app and [check both definitions and values](restart.md). If units or formulas differ, verify the result for a known input even when the settings load successfully. When a field has moved, [inspect the old and new parent IDs](stable-ids.md) before accepting the migration.

@@ -12,7 +12,7 @@ For task-based instructions, see [selecting fields](selection.md), [saving and r
 
 The examples below cover [identifying selected values](#choose-a-field-and-identify-the-result) and [assigning type IDs to a grid](#assign-type-ids-to-a-rectangular-array).
 
-Each public type in `Immutive.StructuralView` appears once, grouped by its primary operation. `<>` indicates one type parameter and `<,>` indicates two. See the [compatibility checks](compatibility.md) for types that the generator adds to the model assembly and for generator diagnostics.
+Each public type in `Immutive.StructuralView` appears once, grouped by its primary operation. `<>` indicates one type parameter and `<,>` indicates two. For types added to the model assembly, see [supported model shapes](generated-shapes.md) and [generator diagnostics](../src/StructuralView.Generator/README.md).
 
 Typical operations by phase include [`Define` and `From`](schema-sources.md), [`Select`, `Read` and `Compare`](selection.md), [`ForDisplay`](display.md), and [`RenderMarkdown` or `WriteJson`](rendering.md).
 

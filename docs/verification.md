@@ -67,7 +67,7 @@ Open the HTML files in `artifacts/guides/` to see each verified program alongsid
 
 The [tree reuse tests](../tests/ChangeReuse/ReuseBoundaries.cs) compare one order with two others concurrently. They check that reads and predicate failures are shared and that keys from a finished comparison can be released. The [order example](../examples/OrderReview/Program.cs) checks a price drop from 100 to 50. The [inventory example](../examples/OrderReview/Stock.cs) changes key casing in dictionaries and sets. The examples check lookups and subsequent comparisons.
 
-The [package upgrade checks](compatibility.md) compare public declarations, generated results and diagnostics with the v0.2.0 baseline. Supplying the baseline nupkg also tests restore in both directions and the impact of replacing DLLs.
+Checks cover the current [public API and documentation](../website/reference/README.md), [generated code and diagnostics](../tests/StructuralView.GeneratorTests/Program.cs), and [saved selections and matching rules](../tests/SelectionContracts/Program.cs). During v0, CI skips compatibility checks against older packages. See [how to upgrade your application](compatibility.md).
 
 Both [the new app guide](package-usage.md) and [the separate model and app guide](../skills/structuralview/SKILL.md) run with SDKs 10 and 11, each time in a new directory with an empty cache. The [installation checks](../eng/verify_usage.py) inspect restored files, displayed results and the targets of the packaged README links.
 
