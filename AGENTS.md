@@ -2,7 +2,7 @@
 
 ## 適用する開発方針
 
-[Immutive 共通開発方針 第1版](https://github.com/Immutive/.github/blob/50e00a3130f13f6956a0cfc5e5eecbd9875d9de1/README.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/README.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
+[Immutive 共通開発方針 第2版](https://github.com/Immutive/.github/blob/021c600ce6b2524185776a677749542eb500c8fc/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
 対象は `Directory.Build.props` の 1.x。公開済みの 1.0.0 を基準に下記の契約を守る。[開発手順](docs/ja/development.md)に従い、軽量検査は `python3 eng/validate.py --check`、配布物を含む検査は `python3 eng/validate.py` を使う。CI は実パッケージを照合して `--baseline` に渡す。
 
@@ -36,6 +36,10 @@
 - 実際の失敗、見逃し、分かりにくい手順、不要なコストに基づいて検証基盤を改善する。再現可能なコマンドと対処可能なエラーを維持する。
 
 ## 完了条件
+
+- #7 の現行一覧（`<!-- immutive:active -->` と `<!-- /immutive:active -->` の間）に未完了の他の Issue を `- #番号 概要` で1件ずつ記載する。対象版を決めた場合のみマイルストーンを設定する。
+- 各 Issue に受入条件と `Next work 次の作業` を記載する。保留時は `Next hold 理由` に変更し、別の行に `Revisit 再開条件` を記載する。各項目は行頭から書く。
+- PR に追跡先、検証根拠、残件を記載する。統合後は対象 Issue に `Result #PR番号 結果と残件` を追記し、終了時は根拠を残して #7 の現行一覧を更新する。
 
 - マイルストーン完了を報告する前に、Issueの受入条件と実際に統合されたtree・検証証拠を照合する。実装、検証、文書化、統合、公開を区別し、CIの成功だけで完了としない。
 - 公開準備では未完了Issue/PR、現行API・計算量仕様、日英文書、XML・同梱スキル、実行可能なconsumer、互換性基準、公開用性能測定を確認し、例外・未検証範囲をマイルストーンIssueへ記録する。
