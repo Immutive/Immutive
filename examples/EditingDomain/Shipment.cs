@@ -3,15 +3,19 @@ using Immutive.StructuralView;
 
 namespace EditingDomain;
 
+// <snippet blazorModel>
 [GenerateStructureSchema("shipment"), GenerateStructureEdits]
-public sealed record Shipment(DeliveryWindow Window, ImmutableArray<Parcel> Parcels, decimal Fee, string? Note);
+public sealed record Shipment(DeliveryWindow Window, ImmutableArray<Parcel> Parcels,
+    decimal Fee, string? Note);
 
 [StructureDisplayResource(typeof(ShipmentText))]
-public sealed record Parcel([property: StructureSchemaKey] int Id, decimal Price, [property: System.ComponentModel.DataAnnotations.Range(1, Parcel.MaximumQuantity)] int Quantity)
+public sealed record Parcel([property: StructureSchemaKey] int Id, decimal Price,
+    [property: System.ComponentModel.DataAnnotations.Range(1, Parcel.MaximumQuantity)] int Quantity)
 {
     public const int MaximumQuantity = 999;
     public decimal Total => Price * Quantity;
 }
+// </snippet>
 
 // Share the ordering rule between the draft and the constructor.
 // 編集途中とコンストラクタで同じ前後関係の制約を使う。

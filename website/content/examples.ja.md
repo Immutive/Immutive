@@ -1,8 +1,30 @@
-# サービス設定への応用
+# 目的別の実行例
+
+最小例はどこからでも試せます。[サンプル一式]({{base}}sample.zip)を展開し、コマンドを展開先で実行してください。画面の例には各ページから実行プロジェクトを用意しています。
+
+## 一つの操作を試す {#quick}
+
+| 目的 | 実行方法 | 確認する結果 |
+|---|---|---|
+| [2 点を ID で比較](../guide/#run) | `dotnet run --project website/quickstart` | A と B がそれぞれ 5 増える |
+| [計算・選択・表示を変える](../core/#features) | `dotnet run --project website/sample -- --core` | 座標の和が 11 から 16 になる |
+<!-- validation -->
+| [範囲と項目間の検証](../validation/#standalone) | `dotnet run --project website/validation` | 101 点は範囲外、開始と終了の逆転は 2 項目が対象 |
+<!-- /validation -->
+<!-- editing -->
+| [確定を再試行](../editing/#commit) | `dotnet run --project website/sample -- --editing` | 保存の拒否後に下書きを再利用 |
+| [入れ子と位置の編集](../editing/#nested) | `dotnet run --project website/sample -- --lists` | 同じ ID のうち一方だけ変わる |
+<!-- /editing -->
+
+<!-- ui -->
+[実際の画面と操作を見る](../ui/#screens)には、各 UI のプロジェクトを開きます。画面部品はこのコンソール用 ZIP には含まれません。
+<!-- /ui -->
+
+## 応用例　サービス設定をレビューする {#service}
+
+[Playground で操作する](../playground/)と、選んだ C# に対応する結果を同じ画面で確認できます。ここからは、選択・比較・表示を組み合わせます。
 
 決済に 1 秒以上かかることがあるため、待ち時間を 2 秒に延ばす申請がありました。承認する前に、[ほかの設定も変わっていないか](#compare)確かめます。
-
-## ルートを ID で識別する {#service}
 
 架空の決済サービス `checkout` には、支払い用の `/pay` と稼働確認用の `/status` という 2 つのルートがあります。ルートごとに、待ち時間の上限（ミリ秒）と最大試行回数を `Policy` にまとめます。
 
@@ -56,7 +78,9 @@
 - [存在しないキーを調べる](../selection/#missing)。一覧にあるのは点 A と点 B だけなので、点 C を指定すると状態は `Missing` になります。
 - [計算項目を追加](../concepts/#compute)して、リクエスト枠の残り回数を比較します。
 - [選択を保存して開き直す](../migration/#restore)と、同じ経路と値を取得できます。
-<!-- editing -->- [取り込んだ設定を検証](../editing/#validate)してから下書きを開きます。<!-- /editing -->
+<!-- editing -->
+- [取り込んだ設定を検証](../editing/#validate)してから下書きを開きます。
+<!-- /editing -->
 
 ### ほかのデータ構造で試す {#other}
 

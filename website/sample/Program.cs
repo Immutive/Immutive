@@ -6,7 +6,24 @@ using Immutive.StructuralView;
 
 // Run the same scenario as the browser and exercise the standalone examples.
 // ブラウザーと同じ処理を実行し、独立した例の結果も照合します。
+if (args is ["--core"])
+{
+    CoreTour.Run(Console.Out);
+    return;
+}
+#if VALIDATION
+if (args is ["--validation"])
+{
+    ValidationTour.Run(Console.Out);
+    return;
+}
+#endif
 #if EDITING
+if (args is ["--editing"])
+{
+    await EditTour.Run(Console.Out);
+    return;
+}
 if (args is ["--lists"])
 {
     Lists.Run(Console.Out);
@@ -33,7 +50,12 @@ else
     Console.WriteLine(result.Report);
 }
 Exercises.Run();
+CoreTour.Run();
+#if VALIDATION
+ValidationTour.Run();
+#endif
 #if EDITING
+await EditTour.Run();
 Lists.Run();
 #endif
 await Verify();

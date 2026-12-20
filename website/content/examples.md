@@ -1,8 +1,30 @@
-# Compare service settings
+# Examples by task
+
+Each small example stands alone. Extract the [sample ZIP]({{base}}sample.zip) and run the commands from its root. The UI guides link to their own runnable projects.
+
+## Try one operation {#quick}
+
+| Task | Run | Observe |
+|---|---|---|
+| [Match two points by ID](../guide/#run) | `dotnet run --project website/quickstart` | A and B each increase by five |
+| [Compute, select and format](../core/#features) | `dotnet run --project website/sample -- --core` | The sum of coordinates changes from 11 to 16 |
+<!-- validation -->
+| [Check a range and two related fields](../validation/#standalone) | `dotnet run --project website/validation` | 101 is out of range. Reversed hours target two fields |
+<!-- /validation -->
+<!-- editing -->
+| [Retry a commit](../editing/#commit) | `dotnet run --project website/sample -- --editing` | Reuse the draft after a rejected save |
+| [Edit nested or positional items](../editing/#nested) | `dotnet run --project website/sample -- --lists` | Only one of two items with the same ID changes |
+<!-- /editing -->
+
+<!-- ui -->
+For [screens and interactions](../ui/#screens), open the project in the corresponding UI guide. The console ZIP omits UI controls.
+<!-- /ui -->
+
+## Combine features in a service configuration review {#service}
+
+[Open the Playground](../playground/) to see the C# you choose and its result side by side. This walkthrough combines selection, comparison and display.
 
 A payment can take longer than one second. The team asks for a two-second timeout. Before accepting the proposal, [check what else changed](#compare).
-
-## Identify each route {#service}
 
 The sample service, `checkout`, accepts payments at `/pay` and reports its health at `/status`. Each URL path belongs to a **route**. Each route has a `Policy` with a timeout in milliseconds and a limit on the number of attempts.
 
@@ -56,7 +78,9 @@ To make the correction yourself, [edit proposal A](../playground/?tab=edit). Ent
 - [Check for a missing key](../selection/#missing). The list contains points A and B, so the lookup for C returns `Missing`.
 - [Add a calculated field](../concepts/#compute) to compare the remaining request quota.
 - [Save and reopen a selection](../migration/#restore) to recover the same path and value.
-<!-- editing -->- [Validate imported settings](../editing/#validate) before opening a draft.<!-- /editing -->
+<!-- editing -->
+- [Validate imported settings](../editing/#validate) before opening a draft.
+<!-- /editing -->
 
 ### Test other data structures {#other}
 

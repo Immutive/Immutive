@@ -1,0 +1,10 @@
+<Project>
+  <!-- Capture the exact inputs of each project in one isolated MSBuild graph.
+       Separate output per project avoids accidentally combining different defines. -->
+  <Target Name="RecordWebsiteInputs" AfterTargets="CoreCompile"
+          Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net10.0-windows'">
+    <WriteLinesToFile File="$(WebsiteInputs)/$(AssemblyName).inputs" Overwrite="true"
+      Lines="$(AssemblyName);$(LangVersion);$(OutputType);$(CompilerGeneratedFilesOutputPath);$(TargetPath);
+             @(Compile->'C:%(FullPath)');@(ReferencePath->'R:%(FullPath)');$(DefineConstants)" />
+  </Target>
+</Project>

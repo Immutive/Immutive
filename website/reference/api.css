@@ -23,3 +23,13 @@
 .prose .api-index a { overflow-wrap: anywhere; }
 .prose .api-signature a { color: #8cd9ff; text-decoration: underline dotted; }
 .prose .api-signature a:hover { color: white; text-decoration-style: solid; }
+.prose .api-use {
+  border-inline-start: .18rem solid #6984ab;
+  margin-block: 1rem;
+  padding-inline-start: 1rem;
+  scroll-margin-top: 6rem;
+}
+.prose .api-use p { margin-block: .5rem; }
+.prose .api-use a, .prose .api-evidence a { overflow-wrap: anywhere; }
+.prose .api-choices { padding-inline-start: 1.5rem; }
+.prose .api-evidence { font-size: .92rem; }

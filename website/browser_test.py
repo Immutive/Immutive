@@ -166,15 +166,26 @@ def introduction(page, base, snippets, lang, packages):
     page.locator("[data-file=compare]").click()
     expect(page.locator("a[href$='guide/#run']")).to_be_visible()
     page.locator("#continue").click()
-    chapters = ["concepts", "selection", "comparison", "display"]
-    if "Immutive.StructuralView.Editing" in packages:
-        chapters.append("editing")
-    chapters += ["guide", "adoption", "migration"]
+    expect(page).to_have_url(base + "concepts/")
+    page.goto(base)
+    page.locator(".start-links a[href$='overview/']").click()
+    chapters = ["overview", "guide", "core", "concepts", "selection", "comparison", "display"]
+    supplied = [name.split(".")[-1].lower() for name in packages]
+    chapters.extend(key for key in ("validation", "editing") if key in supplied)
+    ui = [key for key in ("blazor", "wpf", "winforms") if key in supplied]
+    if ui:
+        chapters += ["ui", *ui]
+    chapters += ["examples", "performance", "adoption", "migration"]
     for index, chapter in enumerate(chapters):
         expect(page).to_have_url(base + chapter + "/")
         fits(page)
         expect(page.locator(".sidebar a[aria-current]")).to_have_count(1)
-        expect(page.locator(".sidebar a[href*='examples/'], .sidebar a[href*='playground/']")).to_have_count(0)
+        expect(page.locator(".sidebar a[href$='examples/']")).to_have_count(1)
+        if chapter in ui:
+            image = page.locator("article img").first
+            expect(image).to_be_visible()
+            expect(image).to_have_attribute("alt", re.compile(r"\S"))
+            page.wait_for_function("() => Array.from(document.querySelectorAll('article img')).every(i => i.naturalWidth > 0)")
         previous = base + (chapters[index-1] + "/" if index else "#demo")
         if page.locator("[rel=prev]").evaluate("a=>a.href") != previous:
             raise AssertionError(f"Wrong previous chapter at {chapter}")
@@ -199,6 +210,56 @@ def introduction(page, base, snippets, lang, packages):
     page.goto(base + "adoption/")
     page.locator("article a[href$='guide/#packages']").click()
     expect(page.locator("#packages")).to_be_in_viewport()
+
+
+def packages_and_api(page, base, packages):
+    page.goto(base + "overview/")
+    diagram = page.locator(".package-map")
+    expect(diagram.locator("a")).to_have_count(len(packages))
+    listing = page.locator(".package-list")
+    expect(listing.locator("dt")).to_have_count(len(packages))
+    if listing.evaluate("list => list.scrollWidth > list.clientWidth + 1"):
+        raise AssertionError("Package names must fit without horizontal scrolling")
+    for name in packages:
+        expect(listing.locator("dt code", has_text=re.compile("^" + re.escape(name) + "$"))).to_have_count(1)
+        slug = name.removeprefix("Immutive.StructuralView.").lower()
+        slug = "core" if slug == "immutive.structuralview" else slug
+        diagram.locator(f'a[href$="/{slug}/"]').press("Enter")
+        expect(page).to_have_url(base + slug + "/")
+        expect(page.locator("article pre").first).to_be_visible()
+        page.go_back()
+    if "Immutive.StructuralView.Validation" in packages:
+        page.locator("#search-open").click()
+        ja = page.locator("html").get_attribute("lang") == "ja"
+        page.locator("#search-input").fill("単独検証" if ja else "validation without editing")
+        page.locator("#search-results a").first.click()
+        expect(page).to_have_url(base + "validation/")
+        page.go_back()
+        page.keyboard.press("Escape")
+    if {"Immutive.StructuralView.WinForms", "Immutive.StructuralView.Wpf"} <= set(packages):
+        page.locator("#search-open").click()
+        page.locator("#search-input").fill("CreateView")
+        for package in ("WinForms", "WPF"):
+            item = page.locator(f"#search-results a[href*='api/{package.lower()}-structuregrid/#member-createview-']")
+            expect(item.first.locator("small")).to_contain_text(package)
+        page.keyboard.press("Escape")
+    if "Immutive.StructuralView.Editing" in packages:
+        expect(diagram.locator('path[data-from="Editing"]')).to_have_count(2)
+        page.locator("#search-open").click()
+        page.locator("#search-input").fill("CommitConfirmedAsync")
+        page.locator("#search-results a[href*='#member-commitconfirmedasync-']").first.click()
+        expect(page.locator(":target")).to_contain_text("Task<bool>")
+        page.locator(':target a[href*="editing/#commit"]').first.click()
+        expect(page).to_have_url(base + "editing/#commit")
+        links = page.locator('details.related:has(a[href*="editing-editsession-2/"])').first
+        links.locator("summary").click()
+        links.locator('a[href*="editing-editsession-2/"]').first.click()
+        expect(page.locator(":target")).to_have_class("api-use")
+    page.goto(base + "api/")
+    page.locator('article a[href="coverage/"]').click()
+    expect(page.locator("#packages")).to_be_visible()
+    expect(page.locator("article table").first.locator("tbody tr")).to_have_count(len(packages) + 1)
+    fits(page)
 
 
 def home(page, base, snippets):
@@ -537,6 +598,7 @@ def visit(browser, root, site, screens, lang, width, height):
         fits(page)
         home(page, base, snippets)
         introduction(page, base, snippets, lang, meta["packages"])
+        packages_and_api(page, base, meta["packages"])
         independent_tabs(page, base, snippets)
         compare(page, base, screens, lang, snapshot, snippets)
         if "Immutive.StructuralView.Editing" in meta["packages"]:

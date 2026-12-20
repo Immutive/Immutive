@@ -42,7 +42,7 @@ The [Linux x64 Native AOT check]({{github}}/tests/StructuralView.AotSmoke/EditLi
 
 ## Measure equivalent work {#measure}
 
-In a [recorded benchmark]({{github}}/benchmarks/Competitors/results/2026-12-17T233433Z-52884938f6e1/README.md) at commit `52884938f6e1`, materializing 103 changes among 1,024 keyed entries took a median **189.12 μs** and allocated **108,456 bytes** with the generated schema on Linux x64, .NET 10.0.16. This historical measurement used distinct inputs in the same order and excluded startup. It cannot predict a browser session, memory retained by your UI or the performance of the version you are reading.
+Review the [measurement conditions and results](../performance/#measure), then compare using your own inputs.
 
 1. Replay the same inputs in your implementation and the [sample](../examples/). Verify IDs, kinds and values first. Include a reorder, a missing key and a change outside the visible branch.
 2. Separate cold startup and schema construction from repeated comparisons. Time `HasChanges` for a yes/no decision, materialize `Changes` for a list and time formatting separately. For one-pass aggregation consider `VisitChanges`. Early termination can still require reading the keys.

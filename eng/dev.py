@@ -137,7 +137,7 @@ def execute(args):
         preflight()
     elif target == "website":
         run("website/test_releases.py", "-v")
-        run("website/reference/test_api.py", "-v")
+        run("-m", "unittest", "discover", "-s", "website/reference", "-v")
         run("website/sample_build.py", "--verify-core")
         run("website/build.py", "--output", "artifacts/website")
         for script in ("check", "browser_test", "test_releases"):

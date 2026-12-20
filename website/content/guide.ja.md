@@ -39,15 +39,19 @@ dotnet run --project website/quickstart
 この例は `net10.0` と C# 14 以降を使います。比較には `Immutive.StructuralView` を使います。Core パッケージに生成器が付属します。モデルを別プロジェクトに置くときは、モデル側で生成器を使い、参照する側も同じ版で再ビルドしてください。`Immutive.StructuralView` とモデルの名前空間をインポートします。
 
 <!-- next -->
-**公開版で比較だけを試す場合**　上の最小例は [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認しています。開発版の検証・編集・UI を使うには、下記の各プロジェクトを同じコミットから参照してください。
+**公開版で比較だけを試す場合**　上の最小例は [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認しています。開発版の検証・編集・UI を使うには、必要なプロジェクトを同じコミットから参照してください。
 
 **開発版を試す場合**　展開した `website/quickstart/Sample.props` の `ProjectReference` を参照し、モデル側のプロジェクトに合わせて相対パスを調整します。生成器の参照では `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を保ちます。
 <!-- /next -->
 
-{{packages}}
+[パッケージの全体図とプロジェクト別の選び方](../overview/#dependencies)で、必要な参照を 1 つ選びます。
+
+{{references}}
+
+検証や編集のコードだけを先に試すには、[操作別の実行コマンド](../examples/#quick)を使います。
 
 <!-- validation -->
-取込済みのモデルを検査するには、モデル側で [Validation](../api/structurevalidation/) を参照します。単項目には DataAnnotations、項目間の規則には静的な bool メソッドに `[StructureRule]` を使います。検証する公開メンバーをスキーマに含め、トリミング時にもメンバーのメタデータを保持してください。
+取込済みのモデルを検査するには、モデル側で [Validation](../validation/) を参照します。単項目には DataAnnotations、項目間の規則には静的な bool メソッドに `[StructureRule]` を使います。検証する公開メンバーをスキーマに含め、トリミング時にもメンバーのメタデータを保持してください。
 <!-- /validation -->
 
 <!-- editing -->

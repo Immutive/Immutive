@@ -38,12 +38,10 @@ internal sealed class Inventory
     public void Collect(SemanticModel model, IAssemblySymbol library)
     {
         var tree = model.SyntaxTree;
-        void Note(ISymbol? symbol, SyntaxNode node, string kind = "call")
+        CollectBindings(model, assembly => SymbolEqualityComparer.Default.Equals(assembly, library), Note);
+
+        void Note(ISymbol symbol, SyntaxNode node, string kind)
         {
-            if (symbol is IMethodSymbol { ReducedFrom: { } original }) symbol = original;
-            if (symbol is IMethodSymbol { MethodKind: MethodKind.BuiltinOperator }) return;
-            if (symbol is not (IMethodSymbol or INamedTypeSymbol or IFieldSymbol or IPropertySymbol or IEventSymbol)
-                || !SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, library)) return;
             var span = node.GetLocation().GetLineSpan();
             // A hit in an unrelated arm or a later statement must not cover the whole block.
             // 条件を通っただけで分岐先の文まで実行扱いしない。
@@ -67,14 +65,28 @@ internal sealed class Inventory
             if (symbol.ContainingType is { } type && members.TryGetValue(Id(type), out var owner))
                 owner.Uses.Add(use with { Kind = "type" });
         }
+    }
 
+    // The website and legacy checks use the same overload, setter and callback resolution.
+    internal static void CollectBindings(SemanticModel model, Func<IAssemblySymbol, bool> selected,
+        Action<ISymbol, SyntaxNode, string> found)
+    {
+        void Note(ISymbol? symbol, SyntaxNode node, string kind = "call")
+        {
+            if (symbol is IMethodSymbol { ReducedFrom: { } original }) symbol = original;
+            if (symbol is IMethodSymbol { MethodKind: MethodKind.BuiltinOperator }) return;
+            if (symbol is IMethodSymbol or INamedTypeSymbol or IFieldSymbol or IPropertySymbol or IEventSymbol
+                && symbol.ContainingAssembly is { } owner && selected(owner)) found(symbol, node, kind);
+        }
+
+        var tree = model.SyntaxTree;
         foreach (var node in tree.GetRoot().DescendantNodes())
         {
             if (node is MethodDeclarationSyntax method && model.GetDeclaredSymbol(method) is IMethodSymbol declared)
             {
                 foreach (var contract in declared.ContainingType.AllInterfaces)
                 {
-                    if (!SymbolEqualityComparer.Default.Equals(contract.ContainingAssembly, library)) continue;
+                    if (!selected(contract.ContainingAssembly)) continue;
                     foreach (var slot in contract.GetMembers())
                         if (SymbolEqualityComparer.Default.Equals(declared, declared.ContainingType.FindImplementationForInterfaceMember(slot)))
                             Note(slot, method, "callback");

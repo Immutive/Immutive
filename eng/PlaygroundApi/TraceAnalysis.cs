@@ -10,7 +10,7 @@ internal static class TraceAnalysis
     private sealed record Location(string File, int Line);
     private sealed record Member(string Signature, Location Declaration);
 
-    private static CSharpCompilation Load(string path)
+    internal static CSharpCompilation Load(string path)
     {
         using var input = JsonDocument.Parse(File.ReadAllBytes(path));
         var props = input.RootElement.GetProperty("Properties");

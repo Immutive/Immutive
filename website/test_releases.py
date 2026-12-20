@@ -76,6 +76,14 @@ class Releases(unittest.TestCase):
                 (folder / "index.html").write_text(markup, encoding="utf-8")
         put(self.archive, src, version, sha, revision, replace=replace)
 
+    def test_errata_allow_authored_guidance_but_keep_surface_and_generator_pinned(self):
+        for path in ("content/validation.ja.md", "reference/supplement.tsv", "reference/translations.tsv",
+                     "reference/guidance.tsv"):
+            self.assertIsNotNone(publish.COPY.fullmatch("website/" + path), path)
+        for path in ("reference/surface.json", "reference/Program.cs", "api.py",
+                     "reference/guidance.tsv.cs", "reference/unknown.tsv"):
+            self.assertIsNone(publish.COPY.fullmatch("website/" + path), path)
+
     def test_default_before_release(self):
         assemble(self.archive, self.site)
         self.assertEqual(read_json(self.site / "versions.json"), {"versions": ["next"], "latest": None})
