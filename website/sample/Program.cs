@@ -25,6 +25,9 @@ else
     Console.WriteLine(result.Report);
 }
 Exercises.Run();
+#if EDITING
+Lists.Run();
+#endif
 await Verify();
 
 static void Check(bool passed, [CallerArgumentExpression(nameof(passed))] string? expression = null)

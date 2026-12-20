@@ -1,5 +1,7 @@
 # Observe a first visit
 
+> For v1 and later, use the [current prompts and recording sheet](../website/READERS.md). The archived tasks below refer to the v0 site and its original URLs.
+
 [日本語](READERS.ja.md) · [Editorial policy](EDITORIAL.md) · [Run the checks](README.md)
 
 Use this facilitator's sheet to find where a reader gets stuck. Give the participant only one prompt and its starting URL. The second half contains answers.

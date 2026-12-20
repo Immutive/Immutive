@@ -58,6 +58,8 @@ jobs:
           python -m pip install -r site/requirements.txt
           python -m pip install -r site/browser-requirements.txt
           python -m playwright install --with-deps chromium
+      - name: Exercise Blazor Server, WebAssembly and Auto in Chromium
+        run: python eng/dev.py check blazor
       - name: Check old guide URLs, public API examples, the site and the Playground in Chromium
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^1' }}

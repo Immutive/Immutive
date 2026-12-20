@@ -28,7 +28,7 @@ public sealed partial class StructureEditor
         var ui = new EditorText(language ?? culture, labels);
         void RefreshView(object? sender, EventArgs args)
         {
-            var visitor = new Visitor(access, culture, ui, session.IsSaving, session.Problems);
+            var visitor = new Visitor(access, culture, ui, session.IsSaving, new(session.Problems));
             session.Fields.Visit(visitor);
             view.Render(visitor.Items);
             view.ShowSummary(visitor.Summary(session.HasInvalidInput));
@@ -63,7 +63,7 @@ public sealed partial class StructureEditor
         updating = true;
         try
         {
-            if (!lines.Select(x => x.Entry.Address).SequenceEqual(items.Select(x => x.Address)))
+            if (!lines.Select(x => (x.Entry.Address, x.Entry.Group)).SequenceEqual(items.Select(x => (x.Address, x.Group))))
             {
                 lines.Clear();
                 foreach (var item in items) lines.Add(new(this, item));
@@ -116,20 +116,28 @@ public sealed partial class StructureEditor
         internal Func<EditAccess>? DisplayAccess { get; init; }
         internal object? DetailState { get; init; }
         internal List<Entry>? Children { get; init; }
+        internal TableData? Table { get; init; }
+        internal bool Contains(EditProblem problem) => Matches(problem) ||
+            Children?.Any(item => item.Matches(problem)) == true ||
+            Table?.Rows.Any(row => row.Any(item => item.Contains(problem))) == true;
         internal string Caption => Label + (Original == null ? "" : " ✎") + (Error == null ? "" : " !");
         internal string DiagnosticsText => Error == null ? Warning ?? "" : Warning == null ? Error : Error + " · " + Warning;
         internal string Detail => string.Join(" · ", new[] { Original, Error, Warning }.Where(s => s != null));
     }
 
+    internal sealed class TableData
+    {
+        internal List<string?> Headings { get; } = [];
+        internal List<Entry[]> Rows { get; } = [];
+    }
+
     internal sealed class Visitor(Func<EditMember, EditAccess>? access, CultureInfo culture,
-        EditorText ui, bool saving, IReadOnlyList<EditProblem> problems, string? tableId = null,
+        EditorText ui, bool saving, EditorIssues issues, string? tableId = null,
         IReadOnlyDictionary<string, Func<Func<string, EditCell?>, string>>? summaries = null, EditRowView? view = null) : IEditVisitor
     {
         internal List<Entry> Items { get; } = [];
-        internal List<string?> Headings { get; } = [];
-        internal List<Entry[]> Rows { get; } = [];
+        internal TableData Grid { get; } = new();
         private bool collecting;
-        private readonly EditorIssues issues = new(problems);
         internal string? Summary(bool invalidInput)
         {
             bool restricted = issues.Restricted || (invalidInput && !Items.Any(item => item.Cell?.IsInvalid == true));
@@ -191,9 +199,13 @@ public sealed partial class StructureEditor
             insideGroup = true;
             Visit(m, m.Label(ui.Language), fields);
             insideGroup = false;
-            var children = Items.GetRange(first, Items.Count - first);
+            // Repeats retain their own column and enclosing access rules, never a flattened detail.
+            // グループ配下の繰り返しは親の権限を引き継いだ独立の列として残す。
+            var contents = Items.GetRange(first, Items.Count - first);
+            var children = contents.FindAll(item => item.Table == null);
             if (children.Count == 0) return;
-            Items.RemoveRange(first, children.Count);
+            Items.RemoveRange(first, contents.Count);
+            Items.AddRange(contents.Where(item => item.Table != null));
             var text = format(id => children.FirstOrDefault(c => c.Id == id)?.Cell);
             int changed = children.Count(x => x.Original != null);
             int errors = children.Count(x => x.Error != null);
@@ -223,9 +235,27 @@ public sealed partial class StructureEditor
         {
             if (tableId != null)
             {
-                if (collecting) throw new NotSupportedException("Nested tables are not supported.");
+                if (collecting)
+                {
+                    var rule = parent().Restrict(Access(m));
+                    if (!rule.Visible) return;
+                    // This repeat is bound to one concrete parent row. Only the outer table uses the view query.
+                    // 外側の抽出条件は子表には適用しない。親行に結び付いた繰り返しをそのまま訪問する。
+                    var child = new Visitor(access, culture, ui, saving, issues, m.Id, summaries) { parent = parent };
+                    child.Table(m, rows, scalarRows);
+                    var values = child.Grid.Rows.SelectMany(row => row);
+                    int changes = values.Count(item => item.Original != null);
+                    int errors = values.Count(item => item.Error != null);
+                    string? changed = changes == 0 ? null : $"✎ {changes}";
+                    string? invalid = errors == 0 ? null : $"! {errors}";
+                    string title = Path(m.Label(ui.Language));
+                    Items.Add(new(m.Id, m.Address, group, title,
+                        $"{title} ({child.Grid.Rows.Count}) ▾ {changed} {invalid}".TrimEnd(), false, null, null,
+                        saving || child.Grid.Rows.Count == 0 ? new(EditMode.Disabled) : rule, changed, invalid, "")
+                        { Table = child.Grid });
+                    return;
+                }
                 if (tableId != m.Id) return;
-                if (!scalarRows && summaries == null) throw new NotSupportedException("A desktop grid requires flat rows.");
                 if (!parent().Restrict(Access(m)).Visible) return;
                 collecting = true;
                 var order = view == null ? rows.Keys().Select(k => (k, (string?)null))
@@ -235,16 +265,25 @@ public sealed partial class StructureEditor
                     Visit(m, "", rows.ByKey(key));
                     if (Items.Count != 0)
                     {
-                        Rows.Add(Items.ToArray());
-                        Headings.Add(heading);
+                        Grid.Rows.Add(Items.ToArray());
+                        Grid.Headings.Add(heading ?? (rows.Positional ? rows.Caption(key) : null));
                     }
                     Items.Clear();
                 }
                 collecting = false;
                 return;
             }
-            if (!parent().Restrict(Access(m)).Visible) return;
-            foreach (var key in rows.Keys()) Visit(m, $"{m.Label(ui.Language)} [{key}]", rows.ByKey(key));
+            var policy = parent().Restrict(Access(m));
+            if (!policy.Visible) return;
+            bool complete = rows.Positional && rows.Count > 0 && policy.CanCopy && issues.NeedsListCheck(m.Address);
+            foreach (var key in rows.Keys())
+            {
+                int before = Items.Count;
+                Visit(m, $"{m.Label(ui.Language)} [{rows.Caption(key)}]", rows.ByKey(key));
+                if (complete && (Items.Count != before + 1 || Items[^1].Cell?.Access.CanCopy != true))
+                    complete = false;
+            }
+            if (complete) issues.AtVisibleList(m.Address);
         }
     }
 }

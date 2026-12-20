@@ -85,6 +85,7 @@ internal sealed class EditorIssues
 {
     private readonly ILookup<string, EditProblem> byAddress;
     private readonly HashSet<string>? unavailable;
+    private HashSet<string>? visibleLists;
 
     internal EditorIssues(IReadOnlyList<EditProblem> problems)
     {
@@ -95,7 +96,19 @@ internal sealed class EditorIssues
 
     internal bool Restricted => unavailable is { Count: > 0 };
     internal bool CanShow(EditProblem problem) => unavailable?.Contains(problem.Target) != true;
-    internal IEnumerable<EditProblem> Global => byAddress[string.Empty];
+    internal bool IsGlobal(EditProblem problem) => problem.Target.Length == 0 ||
+        visibleLists?.Contains(problem.Target) == true;
+    internal IEnumerable<EditProblem> Global => visibleLists == null ? byAddress[string.Empty] :
+        byAddress[string.Empty].Concat(visibleLists.SelectMany(address => byAddress[address]));
+
+    // A collection rule may quote any element. A visible header or one visible
+    // cell is insufficient. Resolve it only after checking every rendered row.
+    internal bool NeedsListCheck(string address) => unavailable?.Contains(address) == true;
+    internal void AtVisibleList(string address)
+    {
+        if (unavailable?.Remove(address) == true)
+            (visibleLists ??= new(StringComparer.Ordinal)).Add(address);
+    }
 
     internal IEnumerable<EditProblem> AtVisibleField(string address)
     {

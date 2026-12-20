@@ -687,12 +687,12 @@ Raised synchronously on the thread changing session state.	セッションの状
 A frozen rectangle in display order. Recreate it after selection or baseline changes.	表示順で固定した矩形範囲です。選択範囲または基準が変わったら作り直してください。
 Capture a nonempty rectangle of cells in display order.	空でない矩形範囲のセルを表示順に記録します。
 Encode tab-separated cells, or return null if any cell forbids copying or is stale.	セルをタブ区切りの文字列に変換します。コピー禁止のセルや古くなったセルがあれば null を返します。
-A keyed collection in one draft. Keys identify rows across moves.	一つの下書きに属するキー付きコレクションです。移動後もキーで行を識別します。
+A collection in one draft. Model keys or draft-local row IDs track rows across moves.	一つの下書きに属する一覧です。移動後もモデルのキーまたは下書き内の行 ID で行を識別します。
 Capture the current storage order before applying view-specific LINQ operations.	ビュー固有の LINQ 操作を適用する前に現在の格納順を記録します。
 Visit only rows with draft values or invalid text. Structural changes are reported separately.	下書きの値または不正な文字列がある行だけを列挙します。構造の変更は別に報告します。
 Describe added, removed or moved rows relative to the original sequence.	元の並びに対して追加、削除、移動された行を示します。
 Find the active row by its key, independent of display order.	表示順にかかわらず、キーで現在有効な行を探します。
-Append a row with an unused key.	未使用のキーを持つ行を末尾に追加します。
+Append a row. A model key, when present, must be unused.	末尾に行を追加します。モデルにキーがある場合は未使用のキーを指定します。
 Remove the active row with this key.	このキーを持つ現在有効な行を削除します。
 Move a row to the specified zero-based storage position.	0 から始まる格納位置を指定して行を移動します。
 Reset a row to its original state and position, or remove a draft addition.	行を元の状態と位置に戻します。下書きで追加した行は削除します。
@@ -709,7 +709,7 @@ Return placement information for the specified member slot, if exposed.	指定�
 Discard changes within this scope.	この範囲内の変更を破棄します。
 Bind a typed value to a schema slot.	型付きの値をスキーマのスロットに結び付けます。
 Create the scope for a nested object.	入れ子のオブジェクトに対する編集範囲を作成します。
-Bind a keyed collection and its row reconstruction functions.	キー付きコレクションと各行の再構築用の関数を結び付けます。
+Bind a collection and its row reconstruction functions.	一覧と各行の再構築用の関数を結び付けます。
 Snapshot underlying this scope.	この編集範囲の基になるスナップショットです。
 Whether this scope contains changes.	この範囲に変更があるかを示します。
 A diagnostic addressed to a draft member, or to the session when Target is empty.	下書きのメンバーを対象とする診断です。Target が空の場合はセッション全体が対象です。
@@ -723,7 +723,7 @@ Receives typed bindings for each kind of draft member.	下書きのメンバー�
 Visit an editable scalar.	編集可能なスカラー値を処理します。
 Visit a display-only value with a deferred reader.	遅延読み取り用の関数を使って表示専用の値を処理します。
 Visit the fields of a nested group.	入れ子のグループ内の項目を処理します。
-Visit a keyed collection and its row bindings.	キー付きコレクションと各行のバインディングを処理します。
+Visit a collection and its row bindings, using draft-local row IDs for unkeyed values.	一覧と各行のバインディングを処理します。キーのない値は下書き内の行 ID で識別します。
 A structural change to a collection.	コレクションの構造上の変更です。
 Inserted a row.	行を挿入しました。
 Deleted a row.	行を削除しました。
@@ -738,7 +738,7 @@ Rows per table page. Zero (default) keeps all rows on one page.	表の 1 ペー�
 Alternative ordering or filtering for tables.	表に別の並べ替えや絞り込みを適用します。
 Nested groups represented by summary cells.	要約セルで表す入れ子のグループです。
 Number of field columns in the form.	フォームで項目を並べる列数です。
-Whether to organize the form into tabs.	フォームをタブに分けるかを示します。
+Whether to organize the form into tabs. Without tabs, child tables open inside their parent cells.	フォームをタブに分けるかどうかです。タブを使わない場合は親のセル内で子表を開きます。
 Whether to flatten nested groups.	入れ子のグループを平らに展開するかを示します。
 CSS class for changed fields.	変更した項目に適用する CSS クラスです。
 Text marking a changed label.	ラベルに変更を示すためのテキストです。

@@ -13,6 +13,7 @@ using Editor = Immutive.StructuralView.Blazor.StructureEditor<EditingDomain.Ship
 
 using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new NoJs()).BuildServiceProvider();
 await CheckDiagnostics();
+await CheckValueList();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
@@ -253,6 +254,47 @@ async Task CheckDiagnostics()
         !multiple.Contains("Price error two") || multiple.Contains("TotalExceedsLimit"))
         throw new Exception("Lost or stale diagnostics.");
     Console.WriteLine("Computed, restricted and simultaneous diagnostics, custom UI language and fallback passed.");
+}
+
+async Task CheckValueList()
+{
+    var edit = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false, ["Layout"] = new EditorLayout<Scores> { Tabs = false }
+    });
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = await renderer.RenderComponentAsync<StructureEditor<Scores, ScoresStructureEditing.Fields0>>(parameters);
+        void Expect(params string[] expected)
+        {
+            var html = root.ToHtmlString();
+            var table = html[html.IndexOf("<tbody>", StringComparison.Ordinal)..html.IndexOf("</tbody>", StringComparison.Ordinal)];
+            var inputs = Regex.Matches(table, @"<input [^>]*value=""([^""]*)""");
+            var labels = Regex.Matches(table, @"<th scope=""row"">(-?\d+)");
+            if (!labels.Select(m => int.Parse(m.Groups[1].Value)).SequenceEqual(Enumerable.Range(0, expected.Length)) ||
+                !inputs.Select(m => m.Groups[1].Value).SequenceEqual(expected))
+                throw new Exception("Wrong scalar row order or value: " + table);
+        }
+        var rows = edit.Fields.Values;
+        Expect("5", "5");
+        var second = rows.ByIndex(1);
+        second.Set(6);
+        Expect("5", "6");
+        rows.Move(1, 0);
+        Expect("6", "5");
+        rows.Add(7);
+        Expect("6", "5", "7");
+        rows.RemoveAt(1);
+        Expect("6", "7");
+        second.SetInput("-", _ => (false, 0));
+        Expect("-", "7");
+        if (!root.ToHtmlString().Contains("class=\"sv-error\""))
+            throw new Exception("Missing conversion error after row move.");
+        rows.RevertAll();
+        Expect("5", "5");
+    });
 }
 
 [GenerateStructureSchema("bill"), GenerateStructureEdits]

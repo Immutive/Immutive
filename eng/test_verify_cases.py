@@ -77,6 +77,17 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("LatestPatch", launch(dll, "net10.0"))
         with self.assertRaises(RuntimeError):
             launch(dll, "net11.0")
+        for name in ("Microsoft.AspNetCore.App", "Microsoft.WindowsDesktop.App"):
+            ui = {"name": name, "version": "10.0.1"}
+            config = {"runtimeOptions": {"tfm": "net10.0", "frameworks": [ui, framework]}}
+            dll.with_suffix(".runtimeconfig.json").write_text(json.dumps(config))
+            self.assertIn("LatestPatch", launch(dll, "net10.0", shared_framework=name))
+            with self.assertRaises(RuntimeError):
+                launch(dll, "net10.0")
+            ui["version"] = "11.0.0"
+            dll.with_suffix(".runtimeconfig.json").write_text(json.dumps(config))
+            with self.assertRaises(RuntimeError):
+                launch(dll, "net10.0", shared_framework=name)
 
     def test_links(self):
         readme = self.root / "README.md"

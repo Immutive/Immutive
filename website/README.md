@@ -32,7 +32,7 @@ Offer **Keep B unchanged** in Inputs and Compare. Show the scope controls only i
 
 The split view showed both code and results on the first screen in desktop and mobile prototypes. Setup-first and result-first layouts each needed another interaction. The [decision record](README.ja.md) compares these early prototypes and evaluates Docusaurus, VitePress, Starlight, DocFX and the legacy generator.
 
-Build one self-contained tree per product version. The Python generator combines Markdown, Jinja templates, a Roslyn API inventory, and the results of a real .NET build. A canonical source pair serves the current branch. The archive retains old static outputs. Keep the legacy site and its regression tests isolated until the separate cutover decision.
+Build one self-contained tree per product version. The Python generator combines Markdown, Jinja templates, a Roslyn API inventory, and the results of a real .NET build. A canonical source pair serves the current branch. The archive retains old static outputs. Keep the legacy site isolated for regression checks and rollback.
 
 The site build runs the [C# sample](sample/Basic.cs) for all six combinations of three scopes and two choices for B. JavaScript immediately displays the matching recorded result. The home page loads no WebAssembly. This works because the choices are finite. Each new option adds cases to generate and check.
 
@@ -49,4 +49,4 @@ Keep `basicModel`, `basicBefore` and `basicAfter` in the schema chapter, and `ba
 
 ## First-use evaluation
 
-For [#168](https://github.com/Immutive/StructuralView/issues/168), note the version, locale, viewport, starting URL, first route and time. After 30 seconds ask what the library does and what code the developer would write. Check whether the reader can explain why a selection has zero changes when the full list has one. In the Playground, observe how they find hidden changes, distinguish a saved proposal from live configuration and diagnose a failed save. Ask which packages their app needs. Record unaided answers separately from those after hints. Keep first-time reader observations separate from AI review and automated checks.
+Use the [first-visit prompts and recording sheet](READERS.md) for [#168](https://github.com/Immutive/StructuralView/issues/168) and [#239 R5](https://github.com/Immutive/StructuralView/issues/239). Record real reader observations separately from AI walkthroughs and browser automation.

@@ -12,15 +12,22 @@ def check_targets(project, targets=TARGETS):
         raise RuntimeError(f"{project.name} の対象は {targets} です。宣言 {tfms}")
 
 
-def check_runtime(dll, target):
+def check_runtime(dll, target, *, shared_framework=None):
     config = json.loads(dll.with_suffix(".runtimeconfig.json").read_text(encoding="utf-8-sig"))
     options = config["runtimeOptions"]
-    if (options["tfm"] != target or options["framework"]["name"] != "Microsoft.NETCore.App"
-            or not options["framework"]["version"].startswith(target.removeprefix("net") + ".")):
+    expected = ["Microsoft.NETCore.App"]
+    if shared_framework:
+        expected.append(shared_framework)
+        frameworks = options.get("frameworks", [])
+    else:
+        frameworks = [options.get("framework", {})]
+    version = target.removeprefix("net") + "."
+    if (options["tfm"] != target or sorted(f.get("name", "") for f in frameworks) != sorted(expected)
+            or any(not f.get("version", "").startswith(version) for f in frameworks)):
         raise RuntimeError(f"{dll} の実行設定が {target} ではありません。{options}")
 
 
-def launch(dll, target):
-    check_runtime(dll, target)
+def launch(dll, target, *, shared_framework=None):
+    check_runtime(dll, target, shared_framework=shared_framework)
     # 他のメジャー / マイナーの runtime に移行させない。
     return ["dotnet", "--roll-forward", "LatestPatch", dll]

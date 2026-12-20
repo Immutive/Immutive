@@ -13,8 +13,32 @@ Start from [the original list](../concepts/#inputs), `before`. To enable editing
 To inspect both values, [run the full sample](../guide/#app) and set a breakpoint at the end of `Basic.Edit` in `website/sample/Basic.cs`.
 
 <!-- next -->
-**Development build.** Validation and Editing are under review for stabilization. Check [the current scope](https://github.com/Immutive/StructuralView/issues/171) before planning a release around them.
+**Development build.** Validation and Editing are [being tested for v1.0](https://github.com/Immutive/StructuralView/issues/171). These examples require more than the released Core 0.4.0 package.
 <!-- /next -->
+
+## Select the second of two equal values {#values}
+
+Change only the second 5 in `[5, 5]` to 6. These values have no IDs, so use a zero-based position.
+
+{{code:listModel}}
+
+{{code:listEdit}}
+
+The original stays `[5, 5]`. The draft contains `[5, 6]`. Call `edit.Undo()` to restore the pair and `edit.Redo()` to apply the change again.
+
+`ByIndex(1)` looks up the second item in the draft’s current storage order. An existing binding follows its item when you move it within that draft. Obtain a fresh binding after removal or a successful save. To follow an item across snapshots, give it a stable key as you did for point A.
+
+For example, swapping the two items in `[5, 5]` with `Move(1, 0)` records a move you can undo. Comparing those snapshots by value at each position gives zero differences.
+
+## Distinguish two points named A {#nested}
+
+The front and back layers each contain a point named A. Represent a point with a `Marker` containing its ID and X coordinate.
+
+{{code:layers}}
+
+{{code:nestedEdit}}
+
+Only the back layer’s X changes from 20 to 25. The front layer retains 10. Both keys identify the point even after you reorder the layers. See `website/sample/Lists.cs` in the [runnable project]({{base}}sample.zip) for the check after moving a layer.
 
 ## Optional exercise with a validation rule {#validate}
 
@@ -61,15 +85,17 @@ Use one session for related screens. Read pending changes and problems from that
 In a real callback, verify permissions, rerun server-side checks, detect revision conflicts and return the snapshot the store accepted. A false return from [`CommitAsync`](../api/editing-editsession-2/#member-commitasync) alone cannot identify the cause. Check pending changes, input errors, validation and external updates before reporting a storage failure.
 
 <!-- blazor -->
-**Blazor.** Reference the Blazor package in the UI project. Pass an existing session to [`StructureEditor`](../api/blazor-structureeditor-2/) or supply `Schema`, `Value` and `OnCommit` for the component to manage the session.
+**Blazor.** Reference the Blazor package in the UI project. Pass an existing session to [`StructureEditor`](../api/blazor-structureeditor-2/) or supply `Schema`, `Value` and `OnCommit` for the component to manage the session. Set the layout’s `Tabs` to `false` to open child tables inside their parent cells. Tabs are on by default.
+
+For a multilingual WebAssembly app, load the satellite assemblies for the languages you offer. Switching `Language` does not download missing translations. The [Blazor Web App example]({{github}}/eng/BlazorModes/Host/App.razor) starts with `applicationCulture: "ja-JP"` and uses English base resources. Test both the first and subsequent visits in Auto mode.
 <!-- /blazor -->
 
 <!-- winforms -->
-**WinForms.** In a Windows project, use [`StructureEditor.Create(session)`](../api/winforms-structureeditor/). Update on the UI thread and dispose the control when finished.
+**WinForms.** In a Windows project, use [`StructureEditor.Create(session)`](../api/winforms-structureeditor/). Update on the UI thread and dispose the control when finished. For a grid, pass the parent list to `StructureGrid.Create(session, Drawing.StructureFields.Layers.Source)` and open the child table in its parent row.
 <!-- /winforms -->
 
 <!-- wpf -->
-**WPF.** In a Windows project, use [`StructureEditor.Create(session)`](../api/wpf-structureeditor/). Update on the UI thread and dispose the control when finished.
+**WPF.** In a Windows project, use [`StructureEditor.Create(session)`](../api/wpf-structureeditor/). Update on the UI thread and dispose the control when finished. As in WinForms, select the parent list for the grid to open a child table within a row.
 <!-- /wpf -->
 
 [Download the code]({{base}}sample.zip) · [Editing API](../api/editing-editsession-2/) · [Tests for rejection and retry]({{github}}/tests/EditingContracts/DeclaredValidation.cs)

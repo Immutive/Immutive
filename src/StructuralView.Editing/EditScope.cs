@@ -24,8 +24,13 @@ public sealed class EditScope<T>
     public EditField<V> Field<V>(int index, string id, V original) => new(cursor, index, id, original);
     /// <summary>Create the scope for a nested object.</summary>
     public EditScope<V> Group<V>(int index, string id, V original) => new(original, cursor.Member(index, id));
-    /// <summary>Bind a keyed collection and its row reconstruction functions.</summary>
+    /// <summary>Bind a collection and its row reconstruction functions.</summary>
+    /// <remarks>A null key selector requires an unkeyed scalar list with K = int.
+    /// Its row identities are local to the draft and never used for schema comparison.</remarks>
     public EditRows<K,V,F> Rows<K,V,F>(int index, string id, IReadOnlyList<V> original,
-        Func<V,K> key, Func<EditScope<V>,F> fields, Func<EditScope<V>,V> build) where K : notnull =>
-        new(cursor.Member(index, id, true), original, key, fields, build);
+        Func<V,K>? key, Func<EditScope<V>,F> fields, Func<EditScope<V>,V> build) where K : notnull
+    {
+        if (key is null) cursor.RequireValueList<K, V>(id);
+        return new(cursor.Member(index, id, true), original, key, fields, build);
+    }
 }

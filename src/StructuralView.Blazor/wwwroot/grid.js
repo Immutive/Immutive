@@ -41,9 +41,12 @@ export function attach(root, receiver) {
     function select(cell, extend) {
         const grid = cell.closest('[data-sv-grid]');
         if (!grid || !root.contains(grid)) return;
-        if (!extend || current?.grid !== grid || current.token !== grid.dataset.svGrid) {
+        if (extend && current && current.grid !== grid) return clear();
+        if (!extend || !current || current.token !== grid.dataset.svGrid) {
             clear();
+            // A child table has its own coordinates, permissions and render token.
             const rows = [...grid.querySelectorAll('tbody > tr')]
+                .filter(row => row.closest('[data-sv-grid]') === grid)
                 .map(row => [...row.querySelectorAll(':scope > td[data-sv-cell]')]).filter(row => row.length);
             current = {grid, rows, token: grid.dataset.svGrid, marked: [], message: grid.querySelector('.sv-selection')};
         }
@@ -69,7 +72,12 @@ export function attach(root, receiver) {
         s.message.textContent = (bottom - top + 1) + ' × ' + (right - left + 1);
     }
 
-    const target = e => e.target.closest('td[data-sv-cell]');
+    function cellAt(element) {
+        const cell = element?.closest('td[data-sv-cell]');
+        // Paging and manual clipboard controls are inside the parent cell too.
+        return cell && element.closest('.sv-subtable') === cell.closest('.sv-subtable') ? cell : null;
+    }
+    const target = e => cellAt(e.target);
     on('pointerdown', e => {
         const cell = target(e);
         if (!cell || e.target.closest('button,summary,select,input[type=checkbox],label')) return clear();
@@ -83,8 +91,9 @@ export function attach(root, receiver) {
     on('pointermove', e => {
         if (!drag || e.pointerId !== drag.id) return;
         if (!(e.buttons & 1)) { drag = null; return; }
-        const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest('td[data-sv-cell]');
-        if (!cell || cell === drag.cell || !current.grid.contains(cell)) return;
+        const cell = cellAt(document.elementFromPoint(e.clientX, e.clientY));
+        if (!cell || cell === drag.cell) return;
+        if (cell.closest('[data-sv-grid]') !== current.grid) return clear();
         drag.cell = cell;
         select(cell, true);
         window.getSelection()?.removeAllRanges();
@@ -102,8 +111,13 @@ export function attach(root, receiver) {
     on('focusout', e => { if (!current?.grid.contains(e.relatedTarget)) clear(); });
     on('keydown', e => {
         const cell = target(e);
-        if (!cell || e.isComposing) return;
-        if (e.key === 'Escape') { clear(); return; }
+        if (e.isComposing) return;
+        if (e.key === 'Escape') {
+            clear();
+            e.target.closest('.sv-subtable')?.parentElement.querySelector(':scope > .sv-table-cell')?.click();
+            return;
+        }
+        if (!cell) return;
         const delta = {ArrowDown:[1,0], ArrowUp:[-1,0], ArrowLeft:[0,-1], ArrowRight:[0,1]}[e.key];
         if (!delta || (!e.shiftKey && cell !== e.target)) return;
         if (!current) select(cell, false);

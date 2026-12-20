@@ -29,9 +29,15 @@
 - **保守**　保存した選択と業務規則の版を管理します。保存先を更新する前に、実際の選択と既知の入力で[移行](../migration/)を試します。
 
 <!-- next -->
-## どこまでが検討中か {#candidates}
+## v1.0 で使う前に確認すること {#candidates}
 
-[製品ロードマップ](https://github.com/Immutive/StructuralView/issues/16)では Core の基本契約と追加の安定化候補を区別しています。開発版には検証、編集、各 UI のパッケージが含まれます。正式版での保証範囲は別途決まります。キーのないリスト、表計算ソフト、読み上げ、物理入力、混在 DPI に関する残件は[編集要件](https://github.com/Immutive/StructuralView/issues/171)と[実機での受入](https://github.com/Immutive/StructuralView/issues/191)で確認できます。
+[製品ロードマップ](https://github.com/Immutive/StructuralView/issues/16)では Core、Validation、Editing、Blazor、WinForms、WPF の 6 パッケージを v1.0 の対象としています。現在のページは開発版です。利用する組み合わせで次を確認してください。
+
+- **モデル**　[値の位置で編集する場合](../editing/#values)と、親子のキーで同じ行を追う場合を区別します。対応する型は[編集要件](https://github.com/Immutive/StructuralView/issues/171)で確認できます。
+- **配布環境**　.NET 10 と 11 で参照先をそろえます。トリミングや Native AOT では、生成したコード、検証属性、表示名の取得を実際の発行設定で試してください。Reflection や独自の規則に必要なメタデータを確認します。
+- **画面**　Blazor の対話モードや、WinForms・WPF の環境ごとに確認します。Excel、読み上げ、タッチ、異なる DPI の画面間の移動については[実機での受入結果](https://github.com/Immutive/StructuralView/issues/191)を参照してください。
+
+[Linux x64 の Native AOT 検査]({{github}}/tests/StructuralView.AotSmoke/EditLimits.cs)では、生成した編集処理で範囲属性と 2 項目の規則を使います。独自の Reflection、単独の検証呼び出し、Windows UI の発行はこの検査の対象外です。発行後のアプリで自分のモデルを確認してください。
 <!-- /next -->
 
 ## 同じ結果を得るまでの負荷を測る {#measure}

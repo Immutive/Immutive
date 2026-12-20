@@ -8,6 +8,7 @@ if (RuntimeFeature.IsDynamicCodeSupported)
 OrderArrays.SequenceExample.Check();
 NestedQuantities.Check();
 StockReview.CheckStock.Run();
+await EditLimits.Check();
 BulkPricing.Check();
 CombinationTests.CombinationCases.Check();
 OrderExample.Run(Cart.StructureSchema, Cart.StructureFields.Lines.Source);

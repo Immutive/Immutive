@@ -26,6 +26,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check contracts` | 軽量検査に続いてビルドし、仕様、実行例と配布物を検査します。`--aot` を付けると Linux x64 の Native AOT を検査します。 |
 | `check bookmarks --base REF` | 旧ガイドのパス、見出し ID、明示したアンカーを作業中の原稿と照合します。サイト用の Markdown 処理パッケージを使います。 |
 | `check website` | [v1 サイトの準備](../website/operations.ja.md)後、日英のガイド、API、実行プロジェクト、ブラウザーと版切替を検査します。公開操作は行いません。 |
+| `check blazor` | .NET 10・11 の[検査アプリ](BlazorModes/Host)をローカルで起動し、Interactive Server・WebAssembly・Auto で検証、フォーカス、Undo、Redo、保存を確認します。[Playwright と Chromium](../site/browser-requirements.txt)を使用し、タッチはエミュレートします。 |
 | `check site --base REF` | 旧リンクの検査、サイトのビルド、Chromium での操作を順に実行します。[準備と期待結果](../site/README.ja.md) |
 | `check browser` | 手元のビルド済みサイトでブラウザー検査を繰り返します。入力を変更したら `check site` で作り直します。 |
 | `check packages --output artifacts/packages` | 開発版の全 6 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
@@ -39,6 +40,8 @@ python eng/dev.py check bookmarks --base origin/main
 `check site` と `check browser` に `--full` を付けると、全入力、検索先、4 種類の画面幅を手元で検査します。通常の CI は Chromium で全例の入力 7 と 33、.NET で全入力を確認します。使いやすさの評価は別途必要です。
 
 ## 環境ごとに編集の結果を照合する
+
+[`check blazor`](verify_blazor.py) は Release ビルドした同じ[生成フォーム](BlazorModes/Client/Editor.razor)を手元の Chromium で開きます。操作可能になった時点のレンダラーを確認し、Auto では初回の Server と WebAssembly 取得後の WebAssembly の両方を検査します。数量が 0 なら保存できず、言語を切り替えても入力値とエラーの関連を維持します。モデルの既定リソースは英語で、英語ブラウザーでも日本語のサテライトアセンブリを読み込むように[ホスト](BlazorModes/Host/App.razor)で指定しています。訂正後に Undo でエラーを復元し、Redo で訂正後の値に戻します。実機のタッチ操作と読み上げは[別に確認](https://github.com/Immutive/StructuralView/issues/191)します。
 
 `python eng/verify_editing.py` は配布物を作り、[手書き版](ManualShipment.cs)と生成版を[同じ Blazor 画面](EditingRender.cs)に接続します。初期表示、不正入力、取消、訂正、保存後を照合してから、空行と行コメントを除く物理行数を表示します。手書き版では編集用の型と呼び出し、生成版では編集属性を置いた行と呼び出しを数えます。共通のモデル、スキーマ、UI、保存、テストを除き、このモデルの更新処理を結び付ける記述だけを比較します。
 

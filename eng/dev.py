@@ -75,6 +75,7 @@ def parser():
     operation.add_argument("--published", action="store_true", help="NuGet.org の署名、内容と両 SDK での導入も確認")
     bookmarks = tests.add_parser("bookmarks", help="以前のガイド URL と見出しを照合")
     tests.add_parser("website", help="v1 日英サイトと実行例を生成し、API・ブラウザー・仮想版を検査")
+    tests.add_parser("blazor", help="Blazor の Server・WebAssembly・Auto で生成フォームを Chromium から操作")
     site = tests.add_parser("site", help="旧リンクの検査、公開用ビルド、ブラウザー検査を順に実行")
     browser = tests.add_parser("browser", help="ビルド済みのサイトを Chromium で再検査")
     for cmd in (bookmarks, site):
@@ -145,6 +146,8 @@ def execute(args):
         run("eng/verify.py", *(["--aot"] if args.aot else []))
     elif target == "published":
         run("website/published.py")
+    elif target == "blazor":
+        run("eng/verify_blazor.py")
     elif target in ("bookmarks", "site", "browser"):
         if target != "browser":
             run("site/bookmarks.py", "--base", args.base)

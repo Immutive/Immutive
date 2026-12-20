@@ -202,6 +202,10 @@ def generator(lang, packages):
         rows += [
             ("BeginEdit", "Use GenerateStructureEdits to generate a typed draft session factory. Pass the complete schema.",
              "GenerateStructureEdits で型付き編集セッションの生成処理を追加します。完全なスキーマを渡します。"),
+            ("Values.ByIndex", "In a generated draft, select an unkeyed scalar by its current zero-based storage index. The binding follows moves until removal or save.",
+             "生成された下書きで、キーのない単一値を現在の格納順の 0 始まりの位置で選びます。削除または保存までは移動した要素を追跡します。"),
+            ("Values.Move", "Move a draft value from one index to another. Add appends, RemoveAt deletes by index and RevertAll restores the entire list. Count and HasChanges describe the draft list.",
+             "下書きの値を指定位置へ移します。Add で末尾に追加、RemoveAt で指定位置を削除、RevertAll で一覧全体を元に戻します。Count は下書きの要素数、HasChanges は変更の有無です。"),
             ("Editor", "Obtain the generated edit definition to bind the model and schema to an editor.",
              "編集用の定義を取得し、モデルとスキーマをエディターにつなぎます。"),
         ]

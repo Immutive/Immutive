@@ -66,6 +66,35 @@ Run("編集を明示したモデルだけで型付き更新を生成し、読み
             .GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error), invalid);
 });
 
+Run("値のリストでは重複する値を位置で個別に編集する", () =>
+{
+    const string source = """
+        #nullable enable
+        using Immutive.StructuralView;
+        using System.Collections.Immutable;
+        using System.Collections.Generic;
+        namespace GeneratedSample;
+        [GenerateStructureSchema("data"), GenerateStructureEdits]
+        public sealed record Data(ImmutableArray<int> Scores, IReadOnlyList<string?> Notes);
+        public static class Probe
+        {
+            public static void Run()
+            {
+                var session = Data.StructureSchema.BeginEdit(new Data([5, 5], [null, "A"]));
+                session.Fields.Scores.ByIndex(1).Set(6);
+                session.Fields.Notes.ByIndex(0).Set("B");
+                if (!session.TryBuild(out var actual, out _) ||
+                    actual.Scores is not [5, 6] || actual.Notes is not ["B", "A"])
+                    throw new System.Exception();
+            }
+        }
+        """;
+    Execute(source, checkAllWarnings: true);
+    foreach (var invalid in new[] { "ByIndex(1).Set(1.5)", "ByKey(5).Set(6)" })
+        Assert(Generate(source.Replace("ByIndex(1).Set(6)", invalid)).Compilation.GetDiagnostics()
+            .Any(d => d.Severity == DiagnosticSeverity.Error), invalid);
+});
+
 Run("状態を失う可能性のあるモデルでは編集の生成を拒否", () =>
 {
     foreach (var model in new[] {
@@ -76,6 +105,8 @@ Run("状態を失う可能性のあるモデルでは編集の生成を拒否", 
         "sealed record A(int X) { [StructureFactory] public static A? Make(A old, int x) => null; }",
         "sealed record A(System.Collections.Generic.IReadOnlyList<B> Items); public sealed record B(int X);",
         "sealed record A(int[] Values);",
+        "sealed record A(System.Collections.Generic.IReadOnlyList<int>? Values);",
+        "sealed record A(System.Collections.Generic.IReadOnlyCollection<int> Values);",
         "sealed record A(B? Child); public sealed record B(int X);",
         "sealed record A(int X) { [StructureFactory] public static A Make(int x) => new(x); }"
     })

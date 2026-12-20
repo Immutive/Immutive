@@ -2,6 +2,8 @@
 import re
 import subprocess
 
+from verify_matrix import TARGETS, launch
+
 
 def check_guide(repo, root, feed, env):
     def blocks(filename):
@@ -14,8 +16,8 @@ def check_guide(repo, root, feed, env):
 
     guide = root / "Guide"
     guide.mkdir()
-    (guide / "Guide.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>
+    (guide / "Guide.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks><OutputType>Exe</OutputType>
 <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 </PropertyGroup><ItemGroup><ProjectReference Include="../Domain/Domain.csproj" /></ItemGroup></Project>""",
                                        encoding="utf-8")
@@ -25,7 +27,8 @@ def check_guide(repo, root, feed, env):
     subprocess.run(["dotnet", "restore", "Guide", "--source", feed], cwd=root, env=env, check=True)
     subprocess.run(["dotnet", "build", "Guide", "--no-restore", "-c", "Release", "-m:1"],
                    cwd=root, env=env, check=True)
-    actual = subprocess.check_output(["dotnet", "Guide/bin/Release/net10.0/Guide.dll"],
-                                     cwd=root, env=env, encoding="utf-8-sig")
-    if not expected or actual != expected:
-        raise RuntimeError(f"Editing guide output differs. Expected {expected!r}, received {actual!r}")
+    for target in TARGETS:
+        actual = subprocess.check_output(launch(guide / "bin/Release" / target / "Guide.dll", target),
+                                         cwd=root, env=env, encoding="utf-8-sig")
+        if not expected or actual != expected:
+            raise RuntimeError(f"{target} editing guide output differs. Expected {expected!r}, received {actual!r}")

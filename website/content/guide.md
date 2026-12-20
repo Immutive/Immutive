@@ -39,7 +39,7 @@ To inspect a single point, set a breakpoint just after `selected.Read(before)` i
 The sample targets `net10.0` and requires C# 14 or later. Start with `Immutive.StructuralView` for the comparison. The Core package includes the generator. In a multi-project solution, build the model project with the generator and rebuild its consumers against the same release. Import `Immutive.StructuralView` and the model namespace.
 
 <!-- next -->
-**For comparison only**, the minimal example above also runs with [Core {{testedCore}} on NuGet](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}). The development package list below includes features still under consideration for a stable release.
+**For comparison only**, the minimal example above also runs with [Core {{testedCore}} on NuGet](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}). For validation, editing and UI features, reference the development projects listed below at the same commit.
 
 **To try this development build**, adapt the `ProjectReference` paths in the extracted `website/quickstart/Sample.props` to the location of your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
 <!-- /next -->

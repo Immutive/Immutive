@@ -12,6 +12,10 @@ public sealed partial class StructureGrid : DataGridView
         SelectionMode = DataGridViewSelectionMode.CellSelect;
         RowHeadersVisible = false;
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        Scroll += (_, _) => PlaceTable();
+        ColumnWidthChanged += (_, _) => PlaceTable();
+        RowHeightChanged += (_, _) => PlaceTable();
+        Resize += (_, _) => PlaceTable();
     }
 
     /// <inheritdoc/>
@@ -40,6 +44,11 @@ public sealed partial class StructureGrid : DataGridView
         }
         var copy = Add("Copy", ui.Copy, "Ctrl+C", () => Transfer(true));
         var pasteItem = Add("Paste", ui.Paste, "Ctrl+V", () => Transfer(false));
+        if (containerGrid != null)
+        {
+            var restore = Add("Restore", ui.Restore, "", () => RestoreCurrent()?.Invoke());
+            menu.Opening += (_, _) => restore.Enabled = RestoreCurrent() != null;
+        }
         menu.Items.Add(new ToolStripSeparator());
         Add("SelectAll", ui.SelectAll, "Ctrl+A", SelectAll);
         menu.Opening += (_, _) =>
@@ -94,7 +103,54 @@ public sealed partial class StructureGrid : DataGridView
     {
         base.OnCellClick(e);
         if (e.RowIndex >= 0 && e.ColumnIndex >= 0 && Position() == (e.RowIndex, e.ColumnIndex))
-            OpenCurrentGroup();
+            Activate();
+    }
+
+    private Panel? inlinePanel;
+    private DataGridViewCell? expanded;
+    private int oldHeight, oldWidth;
+
+    private void MountTable(int row, int col, StructureGrid grid)
+    {
+        var title = TableTitle(row, col);
+        var panel = new Panel { AccessibleName = title };
+        grid.AccessibleName = title;
+        grid.Dock = DockStyle.Fill;
+        var close = new Button { Text = $"{title} · {ui.Close}", Dock = DockStyle.Top, AutoSize = true };
+        close.Click += (_, _) => CloseTable(true);
+        panel.Controls.Add(grid);
+        panel.Controls.Add(close);
+        oldHeight = Rows[row].Height;
+        oldWidth = Columns[col].MinimumWidth;
+        Rows[row].Height = Math.Max(oldHeight, LogicalToDeviceUnits(182));
+        Columns[col].MinimumWidth = Math.Max(oldWidth, LogicalToDeviceUnits(288));
+        expanded = Rows[row].Cells[col];
+        inlinePanel = panel;
+        Controls.Add(panel);
+        panel.BringToFront();
+        PlaceTable();
+    }
+
+    private void PlaceTable()
+    {
+        if (expanded is not { RowIndex: >= 0, ColumnIndex: >= 0 } cell || inlinePanel == null) return;
+        // Clip to the parent cell, including when the user scrolls it out of view.
+        // 表をスクロールしたときも親セルの可視範囲内にだけ子表を表示する。
+        var rect = GetCellDisplayRectangle(cell.ColumnIndex, cell.RowIndex, true);
+        inlinePanel.Visible = rect.Width > 2 && rect.Height > 2;
+        if (rect.Width > 2 && rect.Height > 2) inlinePanel.Bounds = System.Drawing.Rectangle.Inflate(rect, -1, -1);
+    }
+
+    private void UnmountTable()
+    {
+        if (inlinePanel == null || expanded == null) return;
+        var cell = expanded;
+        expanded = null;
+        foreach (var grid in inlinePanel.Controls.OfType<StructureGrid>().ToArray()) inlinePanel.Controls.Remove(grid);
+        inlinePanel.Dispose();
+        inlinePanel = null;
+        if (cell.OwningRow != null) cell.OwningRow.Height = oldHeight;
+        if (cell.OwningColumn != null) cell.OwningColumn.MinimumWidth = oldWidth;
     }
 
     private void AfterEdit(Action action) => BeginInvoke(action);
@@ -107,7 +163,7 @@ public sealed partial class StructureGrid : DataGridView
             Rows.Clear();
             Columns.Clear();
             foreach (var field in fields)
-                Columns.Add(field.Children != null
+                Columns.Add(field.Children != null || field.Table != null
                     ? new DataGridViewButtonColumn { HeaderText = field.Label }
                     : new DataGridViewTextBoxColumn { HeaderText = field.Label, SortMode = DataGridViewColumnSortMode.NotSortable });
             if (data.Length > 0) Rows.Add(data.Length);
@@ -154,7 +210,12 @@ public sealed partial class StructureGrid : DataGridView
     /// <inheritdoc/>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (!IsCurrentCellInEditMode && keyData == Keys.Enter && OpenCurrentGroup() != null) return true;
+        if (!IsCurrentCellInEditMode && keyData == Keys.Enter && Activate()) return true;
+        if (!IsCurrentCellInEditMode && keyData == Keys.Escape && containerGrid != null)
+        {
+            containerGrid.CloseTable(true);
+            return true;
+        }
         if (!IsCurrentCellInEditMode && keyData is (Keys.Control | Keys.C) or (Keys.Control | Keys.V)
             or (Keys.Control | Keys.Insert) or (Keys.Shift | Keys.Insert))
         {

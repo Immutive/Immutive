@@ -307,7 +307,9 @@ edit.Batch(fields =>
 });
 ```
 
-Use sealed classes with a matching public constructor, scalar fields, required groups and keyed IReadOnlyList or ImmutableArray rows. Keys are read-only. StructureConstructor selects an overload. A StructureFactory receives the original to preserve hidden state. The generator rejects unsupported shapes with SVGEN002.
+Use sealed classes with a matching public constructor, scalar fields, required groups and IReadOnlyList or ImmutableArray collections of keyed rows or unkeyed scalars. Keys are read-only. StructureConstructor selects an overload. A StructureFactory receives the original to preserve hidden state. The generator rejects unsupported shapes with SVGEN002.
+
+In the [scalar list example](../website/sample/Lists.cs), the value 5 occurs twice. Using its value as a key would make the target ambiguous. `ByIndex(1)` selects the second item in the current storage order of the draft. A bound field follows moves by a draft-local ID. Removing a row invalidates its binding even if the same value is added again. Comparisons still use positions. The ID is never persisted or carried across snapshots.
 
 One writer serializes changes. Batch is synchronous and rolls back on exceptions in its callback. Changed runs on the notifying thread once per completed batch with writes, including programmatic updates. Dispatch UI work with InvokeAsync and unsubscribe on disposal. Save start and finish also notify. Keep handlers nonthrowing.
 
@@ -357,8 +359,10 @@ Editor() pairs the schema with the typed session factory. To share a session, su
 | Flags | Checkboxes for named single bits. Unknown bits survive toggles |
 | Date and duration | Date input for DateOnly and round-trip text with ISO date formats |
 | Nullable | Unset control. Conversion errors, null and zero remain distinct |
-| Required groups and keyed lists | Groups and tables with read-only keys and computed values |
+| Required groups, keyed rows and scalar lists | Groups and tables with read-only keys and computed values |
 | Other | Unsupported scalar conversions are read-only. Unsupported editable shapes produce SVGEN002 |
+
+Blazor enables `EditorLayout<T>.Tabs` by default. Set it to `false` to work with a child table inside a parent cell. Identical child keys under different parents refer to distinct rows. Only operations permitted by both the parent and the child are available.
 
 EditorLayout controls placement, input components and access. Combine FieldStyle Tab, Group and Order with Columns and Flatten. Templates receive EditorInput with text, validation state and guarded input. Bind Element to the focus target. Convert pairs display units with input conversion. Untouched values retain their precision. Language controls labels and Culture controls value formatting. Actions support English and Japanese. Labels come from the schema and Translate.
 
@@ -386,7 +390,7 @@ Update the session, deliver notifications and dispose controls on the same UI th
 
 ### Edit a rectangle in a Windows grid
 
-In the [Windows Playground](../examples/DesktopPlayground/Program.cs), `Shipment.StructureFields.Parcels.Source` selects the typed repeat. Pass it to `StructureGrid.Create(session, parcels)` in WinForms or WPF to generate DataGridView or DataGrid columns. RepeatId checks the schema against the session. Use a keyed collection of scalar columns outside any other repeat. A selection that would lose its parent row is rejected.
+In the [Windows Playground](../examples/DesktopPlayground/Program.cs), `Shipment.StructureFields.Parcels.Source` selects the typed repeat. Pass it to `StructureGrid.Create(session, parcels)` in WinForms or WPF to generate DataGridView or DataGrid columns. RepeatId checks the schema against the session. Start with a list outside any other repeat. Open a child table within a parent cell to work on the same draft. A selection that would lose its parent row is rejected.
 
 Finish editing the cell. Select prices and quantities for two rows and press Ctrl+C. Select the first destination price and press Ctrl+V. The source is written once from the top left, regardless of the selection size. Gaps, overflow, protected cells and conversion failures reject the whole paste. Keys and calculated values can be copied with permission but cannot be overwritten. CopySelection returns null when copying is unavailable. PasteSelection returns a PasteResult.
 

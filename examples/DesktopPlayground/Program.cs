@@ -126,6 +126,8 @@ internal static class Program
         block.CheckedChanged += (_, _) => { allowCopy = !block.Checked; session.Refresh(); };
         var open = new Button { Text = "10,000 parcels", AutoSize = true };
         open.Click += (_, _) => LargeShipment(window);
+        var products = new Button { Text = "Nested products", AutoSize = true };
+        products.Click += (_, _) => NestedProducts(window);
         var filtered = new CheckBox { Text = "Left: price ≥ 10, grouped", AutoSize = true };
         filtered.CheckedChanged += (_, _) => { filterOrders = filtered.Checked; deliveries.Refresh(); };
         var total = new System.Windows.Forms.Label { AutoSize = true };
@@ -147,7 +149,7 @@ internal static class Program
                 if (leftOrders.TryReveal(problem) || rightOrders.TryReveal(problem)) return;
             status.Text = "No visible validation issues";
         };
-        actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open,
+        actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open, products,
             new System.Windows.Forms.Label { Text = "Address access", AutoSize = true }, access, blockSite, saveOrders,
             filtered, total, find, status });
         window.Controls.Add(split);
@@ -484,8 +486,10 @@ internal static class Program
             session.Refresh();
             Console.WriteLine("WinForms + WPF: 5 -> 12 -> 5 -> 9 (saved)");
             LargeShipment(null);
+            ScalarLists();
+            NestedProducts(null);
 
-            // Nested tables use the forms fallback. Product 7 exists in both depots.
+            // The form projection also separates product 7 in two depots.
             // ネストはフォームで表示し、倉庫ごとに同じ商品番号を使う。
             var nested = Dispatch.StructureSchema.BeginEdit(new Dispatch([
                 new(1, [new(7, "Pen", 5m, 1)]), new(2, [new(7, "Bag", 3m, 1)])]));
@@ -501,6 +505,208 @@ internal static class Program
             targets[1].Text = "3";
             Assert(!nested.HasChanges && prices[1].Text == "3", "Nested reset");
             Console.WriteLine("Windows: nested forms preserve depot and product identity");
+        }
+    }
+
+    private static void ScalarLists()
+    {
+        var session = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+        var rows = session.Fields.Values;
+        var source = Scores.StructureFields.Values.Source;
+        var first = rows.ByIndex(0).Problem("First").Target;
+        var list = session.RepeatId(source);
+        bool hideFirst = false, hideList = false;
+        EditAccess Policy(EditMember member) => new(hideFirst && member.Address == first || hideList && member.Id == list
+            ? EditMode.Hidden : EditMode.Editable);
+        using var form = FormsEditor.Create(session, Policy, CultureInfo.InvariantCulture);
+        using var view = WpfEditor.Create(session, Policy, CultureInfo.InvariantCulture);
+        using var left = FormsGrid.Create(session, source, Policy, CultureInfo.InvariantCulture);
+        using var right = WpfGrid.Create(session, source, Policy, CultureInfo.InvariantCulture);
+        var native = ((FlowLayoutPanel)form.Controls[0]).Controls;
+        var managed = ((W.StackPanel)((W.ScrollViewer)view.Content).Content).Children;
+        void Message(string expected, string excluded)
+        {
+            string a = native[0].Text, b = ((W.TextBlock)managed[0]).Text;
+            Assert(a == b && a.Contains(expected) && !a.Contains(excluded), "List diagnostic visibility");
+        }
+        left.Rows[1].Cells[0].Selected = true;
+        Assert(left.PasteSelection("-1") == PasteResult.Applied && rows.ByIndex(0).Value == 5 &&
+            rows.ByIndex(1).Value == -1, "Second duplicate scalar");
+        const string detail = "Scores must be non-negative.";
+        Message(detail, "restricted");
+        hideFirst = true;
+        session.Refresh();
+        Message("restricted", detail);
+        hideList = true;
+        session.Refresh();
+        Message("restricted", detail);
+        hideFirst = hideList = false;
+        rows.Move(1, 0);
+        rows.Add(7);
+        rows.RemoveAt(1);
+        Message(detail, "restricted");
+        Assert(left.RowCount == 2 && right.Items.Count == 2 && left.Rows[0].HeaderCell.Value?.ToString() == "0" &&
+            left.Rows[1].HeaderCell.Value?.ToString() == "1" && native[1].Text.EndsWith("[0]") &&
+            ((W.TextBlock)managed[3]).Text.EndsWith("[1]"), "Use storage positions after move, addition and removal");
+        right.SelectedCells.Add(new W.DataGridCellInfo(right.Items[0], right.Columns[0]));
+        Assert(right.PasteSelection("8") == PasteResult.Applied && rows.ByIndex(0).Value == 8 &&
+            rows.ByIndex(1).Value == 7 && session.Problems.Count == 0 && native[0].Text == "" &&
+            ((W.TextBlock)managed[0]).Text == "", "Repair scalar list from the other view");
+        Console.WriteLine("Windows: scalar list positions, duplicate values and restricted diagnostics");
+    }
+
+    // The nested grids and summary share a draft, even when the two depots have the same product ID.
+    // 同じ商品番号が複数の倉庫にあっても両方の子表と集計は同じ下書きを参照する。
+    private static void NestedProducts(Form? owner)
+    {
+        var session = Dispatch.StructureSchema.BeginEdit(new Dispatch([
+            new(1, [new(7, "Pen", 5m, 1)]),
+            new(2, [new(7, "Bag", 3m, 1), new(8, "Tea", 6m, 2)])]));
+        session.EnableHistory(12);
+        var depots = session.Fields.Depots;
+        var first = depots.ByKey(1).Products.ByKey(7).Price;
+        var products = depots.ByKey(2).Products;
+        var target = products.ByKey(7).Price;
+        var next = products.ByKey(8).Price;
+        var source = Dispatch.StructureFields.Depots.Source;
+        string parent = session.RepeatId(source);
+        var mode = EditMode.Editable;
+        bool copy = true, filter = false, lockAfterInput = false;
+        EditAccess Policy(EditMember item) => item.Id == parent ? new(mode, copy)
+            : new(lockAfterInput && item.Id == target.Id && target.Value == 15m ? EditMode.ReadOnly : EditMode.Editable);
+        var view = session.RowView(f => f.Depots, filter: r => !filter || r.Products.Count == 1);
+        using var left = FormsGrid.CreateView(session, source, [], view, Policy, CultureInfo.InvariantCulture);
+        using var right = WpfGrid.Create(session, source, Policy, CultureInfo.InvariantCulture);
+        using var window = new Form { Text = "Depots · open Products with Enter · Esc returns to the depot",
+            Width = 1130, Height = 450 };
+        var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
+        left.Dock = DockStyle.Fill;
+        split.Panel1.Controls.Add(left);
+        split.Panel2.Controls.Add(new ElementHost { Dock = DockStyle.Fill, Child = right });
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        var move = new Button { Text = "Move depot 2", AutoSize = true };
+        var undo = new Button { Text = "Undo", AutoSize = true };
+        var redo = new Button { Text = "Redo", AutoSize = true };
+        var reset = new Button { Text = "Restore depot 2 / product 7", AutoSize = true };
+        var restrict = new CheckBox { Text = "Read only", AutoSize = true };
+        var summary = new System.Windows.Forms.Label { AutoSize = true };
+        move.Click += (_, _) => depots.Move(2, depots.Keys()[0] == 2 ? 1 : 0);
+        undo.Click += (_, _) => session.Undo();
+        redo.Click += (_, _) => session.Redo();
+        reset.Click += (_, _) => products.Revert(7);
+        restrict.CheckedChanged += (_, _) =>
+        {
+            mode = restrict.Checked ? EditMode.ReadOnly : EditMode.Editable;
+            session.Refresh();
+        };
+        void Refresh()
+        {
+            move.Enabled = reset.Enabled = mode == EditMode.Editable;
+            undo.Enabled = move.Enabled && session.CanUndo;
+            redo.Enabled = move.Enabled && session.CanRedo;
+            summary.Text = $"Product 7 · both depots: {first.Value + target.Value}";
+        }
+        session.Changed += (_, _) => Refresh();
+        Refresh();
+        actions.Controls.AddRange(new Control[] { move, undo, redo, reset, restrict, summary });
+        window.Controls.Add(split);
+        window.Controls.Add(actions);
+        Exception? failure = null;
+        if (owner == null)
+        {
+            window.Shown += (_, _) =>
+            {
+                try { Check(); }
+                catch (Exception error) { failure = error; }
+                finally { window.Close(); }
+            };
+        }
+        window.ShowDialog(owner);
+        if (failure != null) throw new InvalidOperationException("Nested grid check failed.", failure);
+
+        void Check()
+        {
+            session.ValidateWith(_ => [target.Problem("Review depot 2", warning: true)]);
+            var warning = session.Problems.Single();
+            Assert(left.TryReveal(warning) && right.TryReveal(warning), "Show the nested diagnostic");
+            right.UpdateLayout();
+            var native = left.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<FormsGrid>()).Single();
+            var cell = (W.ContentControl)right.Columns[1].GetCellContent(right.Items[1]);
+            var managed = ((W.DockPanel)cell.Content).Children.OfType<WpfGrid>().Single();
+            Assert(native.RowCount == 2 && managed.Items.Count == 2 && native.Visible &&
+                native.AccessibleName == AutomationProperties.GetName(managed), "Inline child controls");
+            int price = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText == "Price").Index;
+            void Select()
+            {
+                native.ClearSelection();
+                native.Rows[0].Cells[price].Selected = true;
+                managed.SelectedCells.Clear();
+                managed.SelectedCells.Add(new W.DataGridCellInfo(managed.Items[0], managed.Columns[price]));
+            }
+            Select();
+            Assert(native.CopySelection() == "3" && managed.CopySelection() == "3", "Nested review target");
+            left.ClearSelection();
+            left.Rows[0].Cells[1].Selected = left.Rows[1].Cells[1].Selected = true;
+            Assert(left.CopySelection() == null && left.PasteSelection("9\n10") == PasteResult.Denied &&
+                managed.PasteSelection("1\n2\n3") == PasteResult.Shape, "Never paste across parent boundaries");
+            lockAfterInput = true;
+            Assert(native.PasteSelection("15\n9") == PasteResult.Denied && !session.HasChanges,
+                "Reject the whole paste when a child permission changes");
+            lockAfterInput = false;
+            Assert(managed.PasteSelection("17\n9") == PasteResult.Applied &&
+                target.Value == 17m && next.Value == 9m && first.Value == 5m &&
+                native.CopySelection() == "17", "Only depot 2 changes, both views follow");
+            Assert(session.Undo() && target.Value == 3m && session.Redo() && next.Value == 9m, "Nested history");
+            first.Set(12m);
+            products.Revert(7);
+            Assert(first.Value == 12m && target.Value == 3m && next.Value == 9m, "Revert one child only");
+            depots.Move(2, 0);
+            Select();
+            Assert(native.PasteSelection("19") == PasteResult.Applied && target.Value == 19m &&
+                first.Value == 12m && managed.CopySelection() == "19", "Nested edit follows moved parent");
+            mode = EditMode.ReadOnly;
+            copy = false;
+            session.Refresh();
+            Assert(native.CopySelection() == null && managed.CopySelection() == null &&
+                native.PasteSelection("6") == PasteResult.Denied && managed.PasteSelection("6") == PasteResult.Denied,
+                "Parent access restricts both children");
+            ((Panel)native.Parent!).Controls.OfType<Button>().Single().PerformClick();
+            ((W.DockPanel)managed.Parent).Children.OfType<W.Button>().Single()
+                .RaiseEvent(new System.Windows.RoutedEventArgs(W.Button.ClickEvent));
+            Assert(left.CurrentCell == left.Rows[0].Cells[1] && right.CurrentItem == right.Items[0] &&
+                right.CurrentColumn == right.Columns[1], "Close returns to the moved parent cell");
+            mode = EditMode.Editable;
+            copy = true;
+            session.Refresh();
+            Assert(left.TryReveal(warning) && right.TryReveal(warning), "Reopen nested controls");
+            var previous = left.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<FormsGrid>()).Single();
+            filter = true;
+            session.Refresh();
+            Assert(previous.IsDisposed && left.RowCount == 1 && !left.TryReveal(warning) &&
+                previous.PasteSelection("123") == PasteResult.Shape && right.TryReveal(warning),
+                "Filtered-out table loses access without invalidating the other view");
+            mode = EditMode.Hidden;
+            session.Refresh();
+            Assert(right.Items.Count == 0 && !right.TryReveal(warning), "Hidden parents retain no child output");
+            mode = EditMode.Editable;
+            filter = false;
+            depots.Add(new(3, [new(7, "Cup", 4m, 1)]));
+            var added = depots.ByKey(3).Products.ByKey(7).Price;
+            session.ValidateWith(_ => [added.Problem("Review depot 3", warning: true)]);
+            var review = session.Problems.Single();
+            Assert(left.TryReveal(review) && right.TryReveal(review), "Reveal a row added in this session");
+            right.UpdateLayout();
+            var oldLeft = left.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<FormsGrid>()).Single();
+            var oldCell = (W.ContentControl)right.Columns[1].GetCellContent(right.Items[2]);
+            var oldRight = ((W.DockPanel)oldCell.Content).Children.OfType<WpfGrid>().Single();
+            session.ValidateWith(_ => []);
+            depots.Remove(3);
+            depots.Add(new(3, [new(7, "Fork", 9m, 1)]));
+            Assert(oldLeft.IsDisposed && !oldRight.IsEnabled && oldLeft.CopySelection() == null &&
+                oldRight.CopySelection() == null && oldLeft.PasteSelection("8") == PasteResult.Shape &&
+                oldRight.PasteSelection("8") == PasteResult.Shape && !left.TryReveal(review) && !right.TryReveal(review) &&
+                depots.ByKey(3).Products.ByKey(7).Price.Value == 9m, "No stale operations after key reuse");
+            Console.WriteLine("Windows: nested grids preserve parent identity, permissions and focus");
         }
     }
 

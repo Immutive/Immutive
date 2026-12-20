@@ -25,7 +25,7 @@ public interface IEditVisitor
     void Display<V>(EditMember member, Func<V> read);
     /// <summary>Visit the fields of a nested group.</summary>
     void Group(EditMember member, IEditFields fields);
-    /// <summary>Visit a keyed collection and its row bindings.</summary>
+    /// <summary>Visit a collection and its row bindings, using draft-local row IDs for unkeyed values.</summary>
     void Table<K, T, F>(EditMember member, EditRows<K, T, F> rows, bool scalarRows) where K : notnull where F : IEditFields;
 }
 

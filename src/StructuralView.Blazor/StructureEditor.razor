@@ -12,9 +12,11 @@
 @{
     grid.BeginRender();
     var view = Project();
-    var leaves = Options.GroupColumns.Count == 0 ? view.Items : Leaves(view.Items).ToList();
-    var opened = openAddress == null ? null : view.Items.FirstOrDefault(i =>
-        i.Member.Address == openAddress && i.Children != null && i.Access.Focusable && !edit.IsSaving);
+    hasEmbeddedTables = view.Embedded.Count > 0;
+    expanded.RemoveWhere(address => !view.Embedded.TryGetValue(address, out var parent) || !parent.Access.Focusable);
+    var leaves = Options.GroupColumns.Count == 0 && view.Embedded.Count == 0 ? view.Items : Leaves(view.Items).ToList();
+    var opened = openAddress == null ? null : view.Items.Concat(view.Embedded.Values.SelectMany(t => t.Children!)).FirstOrDefault(i =>
+        !i.IsTable && i.Member.Address == openAddress && i.Children != null && i.Access.Focusable && !edit.IsSaving);
     if (opened == null) { openAddress = null; baseline.Clear(); }
     var sinceOpen = opened == null ? 0 : baseline.Count(opened.Member.Address,
         opened.Children!.Select(i => (i.Member.Address, i.DetailState)));
@@ -122,9 +124,9 @@
     }
     else
     {
-        @foreach (var panel in visible.OrderBy(i => i.Style.Order).GroupBy(i => (i.Panel, i.Table, i.TableAddress)))
-        {
-            <fieldset>
+        RenderFragment<IGrouping<(string Panel, string? Table, string? TableAddress), Item>> render = null!;
+        render = panel =>
+            @<fieldset @key="(mount, panel.Key)">
                 <legend>@(panel.Key.Table ?? (panel.Key.Panel.Length == 0 ? view.General : panel.Key.Panel)) @Count(panel)</legend>
                 @if (panel.Key.Table == null)
                 {
@@ -193,7 +195,7 @@
                             <span aria-live="polite" class="sv-selection"></span>
                         </div>
                         <div class="sv-scroll">
-                        <table class="sv-table">
+                        <table class="sv-table" aria-label="@panel.Key.Table">
                             <thead><tr><th scope="col">@Text.Row</th>
                             @foreach (var column in columns) { <th scope="col">@column.Label</th> }
                             </tr></thead>
@@ -212,7 +214,25 @@
                                     <td data-sv-cell="" tabindex="-1">
                                         @if (line.FirstOrDefault(i => i.Member.Id == column.Member.Id) is { } item)
                                         {
-                                            @if (item.Children is { } kids)
+                                            @if (item.IsTable)
+                                            {
+                                                var isOpen = expanded.Contains(item.Member.Address);
+                                                <button type="button" class="sv-table-cell @(item.Changed ? Options.ChangedClass : null)"
+                                                        @ref="elements[GroupId(item)]" aria-expanded="@Pressed(isOpen)"
+                                                        disabled="@(edit.IsSaving || !item.Access.Focusable)" @onclick="() => Toggle(item)">
+                                                    @item.Path @Count(item.Children!)
+                                                </button>
+                                                @if (isOpen)
+                                                {
+                                                    <div class="sv-subtable" role="group" aria-label="@item.Path">
+                                                        @foreach (var nested in Panels(item.Children!.Where(i => !onlyChanges || i.Pending)))
+                                                        {
+                                                            @render(nested)
+                                                        }
+                                                    </div>
+                                                }
+                                            }
+                                            else if (item.Children is { } kids)
                                             {
                                                 <button type="button" class="sv-group-cell @(item.Changed ? Options.ChangedClass : null)"
                                                         @ref="elements[GroupId(item)]" aria-expanded="@Pressed(item == opened)"
@@ -231,7 +251,10 @@
                         </div>
                     </div>
                 }
-            </fieldset>
+            </fieldset>;
+        @foreach (var panel in Panels(visible))
+        {
+            @render(panel)
         }
     }
     @if (!review && opened?.Children is { } children)
@@ -290,6 +313,9 @@
     private EditSession<T, TFields>? owned;
     private StructureSchema<T>? definition;
     private T? source;
+    private T? original;
+    private int mount;
+    private bool externalPending, hasEmbeddedTables;
     private string? tab, target, notice;
     private bool review, onlyChanges, allRows;
     private void ResetRange()
@@ -318,12 +344,25 @@
         Reveal(item, view);
         target = GroupId(item);
     }
+    private readonly HashSet<string> expanded = new();
+    private static IEnumerable<IGrouping<(string Panel, string? Table, string? TableAddress), Item>> Panels(IEnumerable<Item> items) =>
+        items.OrderBy(i => i.Style.Order).GroupBy(i => (i.Panel, i.Table, i.TableAddress));
+    private void Toggle(Item item)
+    {
+        ResetRange();
+        if (!expanded.Add(item.Member.Address))
+        {
+            expanded.Remove(item.Member.Address);
+            openAddress = null;
+            target = GroupId(item);
+        }
+    }
     private static IEnumerable<Item> Leaves(IEnumerable<Item> items)
     {
         foreach (var item in items)
             if (item.Children is { } children)
             {
-                foreach (var child in children) yield return child;
+                foreach (var child in Leaves(children)) yield return child;
             }
             else yield return item;
     }
@@ -335,7 +374,7 @@
 
     private string Count(IEnumerable<Item> items, bool unlisted = false)
     {
-        if (Options.GroupColumns.Count > 0) items = Leaves(items);
+        if (!Options.Tabs || Options.GroupColumns.Count > 0) items = Leaves(items);
         int changed = items.Count(i => i.Changed), invalid = items.Count(i => i.Invalid);
         return changed + invalid == 0 || (unlisted && invalid == 0) ? "" :
             string.Format(Language, invalid == 1 ? Text.CountOne : Text.CountMany, changed, invalid);
@@ -348,8 +387,9 @@
             lines = lines.Where(line => window.Keys.Contains(line[0].RowKey!)).ToArray();
             return window.Page;
         }
-        int reveal = target == null ? -1 : Array.FindIndex(lines, line => line.Any(i => FocusId(i) == target ||
-            (i.Children != null && (GroupId(i) == target || i.Children.Any(c => FocusId(c) == target)))));
+        bool ContainsTarget(Item i) => FocusId(i) == target ||
+            (i.Children != null && (GroupId(i) == target || i.Children.Any(ContainsTarget)));
+        int reveal = target == null ? -1 : Array.FindIndex(lines, line => line.Any(ContainsTarget));
         var page = pages.Get(address, panel, Options.Tabs ? current ?? "" : "", onlyChanges, Options.PageSize, lines.Length, reveal);
         if (page.Last > 0) lines = lines.Skip(page.Start).Take(page.Size).ToArray();
         return page;
@@ -393,6 +433,8 @@
         if (ReferenceEquals(edit, next)) return;
         Dispose();
         edit = next;
+        original = edit.Original;
+        externalPending = edit.ExternalUpdate != null;
         edit.Changed += Changed;
         review = onlyChanges = allRows = false;
         baseline.Clear();
@@ -402,11 +444,20 @@
         (!ReferenceEquals(Schema?.Schema, definition) || !ReferenceEquals(Value, source));
     private void Changed(object? sender, EventArgs args)
     {
-        // A synchronous save can replace row addresses before another render runs.
+        // Saving and reloading can reuse addresses for unrelated rows. Preserve
+        // flat table navigation after a normal save, never after external reload.
         bool saving = edit.IsSaving;
+        bool external = edit.ExternalUpdate != null;
         _ = InvokeAsync(() =>
         {
-            if (saving) openAddress = null;
+            if (!ReferenceEquals(sender, edit)) return;
+            if (!ReferenceEquals(original, edit.Original))
+            {
+                original = edit.Original;
+                ClearRows(keepPage: !externalPending && !hasEmbeddedTables);
+            }
+            else if (saving) { openAddress = null; expanded.Clear(); }
+            externalPending = external;
             revision++;
             notice = null;
             StateHasChanged();
@@ -417,8 +468,18 @@
         revision++;
         grid.Dispose();
         if (edit != null) edit.Changed -= Changed;
-        pages = new();
+        ClearRows();
+    }
+    private void ClearRows(bool keepPage = false)
+    {
+        mount++;
+        target = openAddress = null;
+        focusClose = false;
+        baseline.Clear();
+        if (keepPage) pages.Reveal = null;
+        else pages = new();
         ranges.Clear();
+        expanded.Clear();
         elements.Clear();
     }
     private async Task Leave(LocationChangingContext context)
@@ -428,8 +489,15 @@
     }
     private void Reveal(Item item, Projection<T, TFields> view)
     {
-        if (item.TableAddress is { } address && item.RowKey is { } key && Options.RowViews.Count > 0 &&
-            view.Orders.TryGetValue(address, out var order) && !order.ContainsKey(key)) allRows = true;
+        var ancestor = item;
+        while (ancestor.TableAddress is { } address)
+        {
+            if (ancestor.RowKey is { } key && view.Orders.TryGetValue(address, out var order) && !order.ContainsKey(key))
+                allRows = true;
+            if (!view.Embedded.TryGetValue(address, out var parent)) break;
+            expanded.Add(address);
+            ancestor = parent;
+        }
         tab = item.Tab;
         review = onlyChanges = false;
         revision++;
