@@ -471,6 +471,18 @@ table{width:100%;border-collapse:collapse;text-align:left}
 }
 .prose .related{margin-block:18px;font-size:14px}
 .related a{display:block;margin:4px 0 4px 1.2em}
-.prose .package-name{white-space:nowrap}
-.prose table:has(.package-name) td{overflow-wrap:normal}
-.prose table:has(.package-name) td:last-child{white-space:nowrap}
+.package-list{display:grid;grid-template-columns:auto 1fr;margin-block:22px;font-size:14px}
+.package-list dt,.package-list dd{padding:12px 8px;border-block-start:1px solid var(--line);margin:0}
+.package-list dt a{font-weight:660}
+.package-list dd span{font-size:13px;color:var(--muted);margin-right:4px}
+.prose table.coverage{font-variant-numeric:tabular-nums}
+.prose table.coverage th[scope]{position:sticky;left:0;overflow-wrap:normal}
+.prose table.coverage td{min-width:4rem;text-align:right;overflow-wrap:normal}
+.prose table.coverage th:not(:first-child){text-align:right;min-width:4rem;overflow-wrap:normal}
+@media(max-width:700px){
+  .package-list{display:block}
+  .package-list dt{padding:12px 0 2px}
+  .package-list dd{padding:2px 0 12px;border:0}
+  .prose .table-scroll th:first-child,.prose .table-scroll td:first-child{overflow-wrap:normal}
+  .prose table.coverage th[scope]{min-width:7rem;max-width:9rem;overflow-wrap:break-word}
+}

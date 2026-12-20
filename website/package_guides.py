@@ -43,14 +43,18 @@ def navigation(packages, t):
 
 def package_table(ctx):
     t = ctx["t"]
-    rows = ["| " + t("Package | Direct dependencies | Target", "パッケージ | 直接の依存先 | 対象") + " |",
-            "|---|---|---|"]
+    rows = ['<dl class="package-list">']
+    requires = t("Direct dependencies", "直接の依存先")
+    framework = t("Target", "対象")
     for name in ctx["packages"]:
         deps = [LABEL.get(dep, dep) for dep in DEPENDENCIES[name]]
         project = name.removeprefix("Immutive.")
         target = ET.parse(ROOT / "src" / project / (project + ".csproj")).findtext(".//TargetFramework")
-        rows.append(f"| [**{LABEL[name]}**](../{LABEL[name].lower()}/)<br><code class='package-name'>{name}</code> | {', '.join(deps) or '—'} | `{target}` |")
-    return "\n".join(rows)
+        label = LABEL[name]
+        rows.append(f'<dt><a href="../{label.lower()}/">{label}</a><br><code>{name}</code></dt>'
+                    f'<dd><span>{requires}</span> {", ".join(deps) or "—"}<br>'
+                    f'<span>{framework}</span> <code>{target}</code></dd>')
+    return "".join([*rows, "</dl>"])
 
 
 def diagram(ctx):

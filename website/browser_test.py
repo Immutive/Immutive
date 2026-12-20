@@ -216,7 +216,12 @@ def packages_and_api(page, base, packages):
     page.goto(base + "overview/")
     diagram = page.locator(".package-map")
     expect(diagram.locator("a")).to_have_count(len(packages))
+    listing = page.locator(".package-list")
+    expect(listing.locator("dt")).to_have_count(len(packages))
+    if listing.evaluate("list => list.scrollWidth > list.clientWidth + 1"):
+        raise AssertionError("Package names must fit without horizontal scrolling")
     for name in packages:
+        expect(listing.locator("dt code", has_text=re.compile("^" + re.escape(name) + "$"))).to_have_count(1)
         slug = name.removeprefix("Immutive.StructuralView.").lower()
         slug = "core" if slug == "immutive.structuralview" else slug
         diagram.locator(f'a[href$="/{slug}/"]').press("Enter")

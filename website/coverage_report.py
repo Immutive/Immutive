@@ -106,7 +106,7 @@ def report(data, lang, digest):
 
     def table(groups, heading, labels):
         cells = [heading, t("APIs", "宣言"), "L1", "L2", "L3", t("Executed lines", "実行行")]
-        result = ["<table><thead><tr>" + "".join(f"<th>{c}</th>" for c in cells) + "</tr></thead><tbody>"]
+        result = ['<table class="coverage"><thead><tr>' + "".join(f"<th>{c}</th>" for c in cells) + "</tr></thead><tbody>"]
         for key, stats in groups.items():
             result.append(f'<tr><th scope="row">{labels(key)}</th><td>{stats["count"]}</td>')
             result.extend(f"<td>{percent(stats, k)}</td>" for k in ("L1", "L2", "L3", "executed"))
@@ -127,6 +127,8 @@ def report(data, lang, digest):
           "L2 は使い分けの説明とガイドへのリンク、L3 は別に記述した操作例との対応を確認します。関連 API で説明を共有する場合があります。"),
         t("An executed line is a Roslyn-resolved reference on a sample line hit under coverage. This cannot prove which branch ran or that each accessor was called.",
           "実行行は Roslyn が参照先を特定し、実行例で通過を記録した行です。同じ行の分岐や個々のアクセサーの実行までは判別できません。"),
+        t("Only console and rendering probes contribute to this line count. Windows controls and interactive browser tests run separately. A zero here can include APIs exercised in those tests.",
+          "行の計測対象はコンソールと描画用の実行例です。Windows の実画面やブラウザーでの操作は別に検査するため、そこで使った API もこの表では 0 件になることがあります。"),
         t("A matching link or a hit does not assess accuracy or a reader’s understanding. Review the choice, expected result and failure case together.",
           "対応率は説明の正確さや読者の理解度を表しません。使い分け、期待結果、失敗時の挙動は個別にレビューします。")]
     total = data["total"]
@@ -135,11 +137,12 @@ def report(data, lang, digest):
              + t("Download symbol IDs, examples, tests and exclusions (JSON)", "宣言 ID・例・テスト・除外一覧を取得（JSON）") + "</a></p>",
              f'<h2 id="packages">{t("By package", "パッケージ別")}</h2>',
              table({**data["byPackage"], t("Total", "合計"): total}, t("Package", "パッケージ"),
-                   lambda key: "Core" if key == api.CORE else key.removeprefix(api.CORE + ".")),
+                   lambda key: "Core" if key == api.CORE else key.removeprefix(api.CORE + ".").replace("Wpf", "WPF")),
              f'<h2 id="features">{t("By feature", "機能別")}</h2>',
              table(data["byFeature"], t("Guide", "ガイド"), feature),
              f'<h2 id="gaps">{t("Gaps", "未説明・未検証の宣言")}</h2>']
     for field, label in [("L2", t("Missing intent", "意図の説明なし")), ("L3", t("Missing usage", "操作例なし")),
+                         ("sample", t("No direct sample reference", "実行例からの直接参照なし")),
                          ("executed", t("No executed sample line", "実行例での行通過を未確認"))]:
         missing = [r for r in data["symbols"] if not r[field]]
         parts.append(f"<p>{label} · {len(missing)}</p>")

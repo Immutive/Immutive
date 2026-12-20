@@ -21,7 +21,7 @@ Each arrow points from a package to a **direct dependency**. Select a name to se
 
 {{diagram}}
 
-When you reference a package directly, NuGet restores its dependencies and follows their dependencies in turn. These indirect references are **transitive**. The diagram shows the StructuralView packages. The table also lists external dependencies.
+When you reference a package directly, NuGet restores its dependencies and follows their dependencies in turn. These indirect references are **transitive**. The diagram shows the StructuralView packages. The list below also includes external dependencies.
 
 {{packages}}
 
