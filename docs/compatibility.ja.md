@@ -20,7 +20,7 @@
 
 ## v1.0 以降の互換性
 
-v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に従います。以下はそのときの更新判断です。v0 系では非互換変更に `breaking-change` と移行例を付けます。
+v1.0 の安定版から [Semantic Versioning](https://semver.org/lang/ja/) に従います。以下はそのときの更新判断です。v0 系では従来のソース・バイナリ・パッケージ構成との互換性を設計の評価基準に含めません。業務要件と保存データの意味は維持します。公開済みの版については非互換変更に `breaking-change` と移行例を付けます。
 
 | 保証するもの | メジャー版を上げる例 |
 |---|---|

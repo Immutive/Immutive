@@ -1,0 +1,7 @@
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|------
+INV001 | Invariants | Error | Unsupported state or construction path
+INV002 | Invariants | Error | Invalid or unsupported invariant
+INV003 | Invariants | Error | Direct constructor call

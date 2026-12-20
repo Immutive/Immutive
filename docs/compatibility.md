@@ -20,7 +20,7 @@ For every route, [compare saved definitions before restoring](restart.md), valid
 
 ## Compatibility from v1.0 onward
 
-The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. For v0, we mark incompatible changes with `breaking-change` and provide migration examples.
+The first stable v1.0 release will adopt [Semantic Versioning](https://semver.org/). The table describes that policy. During v0, design decisions exclude compatibility with old source, binaries and package layouts. Preserve product requirements and the meaning of saved data. For previously released v0 versions, we mark incompatible changes with `breaking-change` and provide migration examples.
 
 | What the guarantee covers | Examples requiring a new major version |
 |---|---|
