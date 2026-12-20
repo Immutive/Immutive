@@ -1,0 +1,25 @@
+
+/* Reference signatures must remain readable without scrolling through a method. */
+.prose .api-signature {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.prose .api-entry {
+  scroll-margin-top: 6rem;
+  margin-block: 1.8rem;
+}
+.prose .api-entry:target {
+  border-inline-start: .22rem solid currentColor;
+  padding-inline-start: 1rem;
+}
+.prose .api-entry h3 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.prose .api-entry pre { margin: .7rem 0; }
+.prose .api-entry p { margin: .4rem 0; }
+.prose .api-types { padding: 0; list-style: none; }
+.prose .api-types li { margin-block: .85rem; }
+.prose .api-types a { display: block; overflow-wrap: anywhere; }
+.prose .api-index { display: flex; gap: .25rem 1rem; flex-wrap: wrap; }
+.prose .api-index a { overflow-wrap: anywhere; }
+.prose .api-signature a { color: #8cd9ff; text-decoration: underline dotted; }
+.prose .api-signature a:hover { color: white; text-decoration-style: solid; }

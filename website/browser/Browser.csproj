@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <Import Project="../sample/Sample.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- This demo uses resource keys, never a reflected label provider. Keep IL2075 visible. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2075</WarningsNotAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <!-- The CJK shard includes English as well as Japanese. -->
+    <BlazorIcuDataFileName>icudt_CJK.dat</BlazorIcuDataFileName>
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../sample/Model.cs;../sample/Review.cs" />
+    <EmbeddedResource Include="../sample/Labels*.resx" Link="%(Filename)%(Extension)" />
+    <!-- Preserve the model and its validation attributes for the generated schema. -->
+    <TrimmerRootAssembly Include="$(AssemblyName)" />
+  </ItemGroup>
+</Project>

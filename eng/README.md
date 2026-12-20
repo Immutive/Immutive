@@ -25,6 +25,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. |
 | `check contracts` | Run quick checks, build and exercise the contracts, examples and package. Add `--aot` for the Linux x64 Native AOT path. |
 | `check bookmarks --base REF` | Check old guide paths, heading IDs and explicit anchors against the working tree. Uses the site packages for Markdown. |
+| `check website` | After [v1 website setup](../website/operations.md), check bilingual guides, API, runnable projects, browser interaction and version switching locally. |
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |
 | `check browser` | Repeat the browser checks on the local build. Rebuild with `check site` after changing its inputs. |
 | `check packages --output artifacts/packages` | Build six local prerelease packages into a new directory and check installation with each direct reference. |

@@ -21,6 +21,19 @@ class BilingualTests(unittest.TestCase):
         self.page.write_text(self.original, encoding="utf-8")
         self.translation = "# 配列\n[English](sequences.md)\n" + self.example
 
+    def test_site_section_links_use_explicit_ids(self):
+        guide = self.root / "website/content/examples.ja.md"
+        guide.parent.mkdir(parents=True)
+        home = self.root / "README.md"
+        home.write_text("# Home", encoding="utf-8")
+        for target in ("service", "missing"):
+            guide.write_text(f"[例](#{target})\n## 設定を表す {{#service}}\n", encoding="utf-8")
+            if target == "service":
+                check_navigation(self.root, [home, guide])
+            else:
+                with self.assertRaisesRegex(RuntimeError, "#missing"):
+                    check_navigation(self.root, [home, guide])
+
     def test_pair(self):
         with self.assertRaisesRegex(RuntimeError, "sequences.ja.md"):
             check_pair(self.page)

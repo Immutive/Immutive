@@ -1,0 +1,206 @@
+"""Build both hosts from the exact C# sources in the downloadable project."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from textwrap import dedent
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+CORE = "Immutive.StructuralView"
+TESTED_CORE = "0.4.0"
+
+
+def specialize(source, editing):
+    """Keep only the selected release's example code, including conditional attributes."""
+    pattern = r"^#if EDITING\n(.*?)(?:^#else\n(.*?))?^#endif\n"
+    source = re.sub(pattern, lambda m: m[1] if editing else (m[2] or ""), source, flags=re.M | re.S)
+    if re.search(r"^#(if|else|endif)", source, re.M):
+        raise ValueError("Unsupported conditional in sample")
+    return source
+
+
+def snippets(sample):
+    result = {}
+    for file in sorted(sample.glob("*.cs")):
+        text = file.read_text(encoding="utf-8")
+        matches = re.findall(r"^ *// <snippet (\w+)>\n(.*?)^ *// </snippet>$", text, re.M | re.S)
+        if len(matches) != text.count("// <snippet ") or len(matches) != text.count("// </snippet>"):
+            raise ValueError(f"Check snippet boundaries in {file}")
+        for key, code in matches:
+            if key in result or not code.strip():
+                raise ValueError(f"Duplicate or empty snippet {key}")
+            result[key] = dedent(code).strip()
+    return result
+
+
+def project(version, editing):
+    # Keep exactly one reference mode. Pin every dependency in a release download.
+    props = ET.parse(HERE / "sample" / "Sample.props").getroot()
+    group = props.find("PropertyGroup")
+    for key in ("SampleEditing", "DefineConstants"):
+        group.remove(group.find(key))
+    for items in props.findall("ItemGroup"):
+        if (items.find("ProjectReference") is not None) != (version == "next"):
+            props.remove(items)
+            continue
+        del items.attrib["Condition"]
+        for item in list(items):
+            if "Condition" in item.attrib and not editing:
+                items.remove(item)
+            else:
+                item.attrib.pop("Condition", None)
+                if item.tag == "PackageReference":
+                    item.set("Version", f"[{version}]")
+    ET.indent(props)
+    return ET.tostring(props, encoding="utf-8")
+
+
+def starter(data):
+    """Assemble the guide's C# excerpts in top-level statement order."""
+    return f"""using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Immutive.StructuralView;
+
+{data["basicBefore"]}
+{data["basicAfter"]}
+
+{data["basicBoth"]}
+
+foreach (var change in diff.Changes)
+{{
+    var id = change.Path.Select(s => s.Key)
+        .OfType<string>().Single();
+    Console.WriteLine(
+        $"{{id}}: {{change.Before?.Value}} -> {{change.After?.Value}}");
+}}
+
+{data["basicModel"]}"""
+
+
+def walkthrough(data):
+    """Compile the same excerpts together as a reader moving from chapter to chapter."""
+    cases = []
+    for inputs in ("basicAfter", "basicKeep"):
+        for scope in ("basicBoth", "basicA", "basicB"):
+            names = ["basicBefore", inputs, "lookup", "reversePoints", "allPoints",
+                     "missing", scope, "basicDisplay", "restore"]
+            code = "\n".join(data[key] for key in names)
+            cases.append("{\n" + code + "\nConsole.WriteLine(diff.Changes.Count());\n}")
+    imports = data["starter"].split(data["basicBefore"], 1)[0]
+    return imports + "\n".join([*cases, data["basicModel"]])
+
+
+def download(destination, version, sha, editing):
+    with ZipFile(destination, "w") as archive:
+        def put(path, data):
+            archive.writestr(ZipInfo(path.as_posix()), data, compress_type=ZIP_DEFLATED)
+
+        put(Path("README.md"), f"""# StructuralView · {version}
+
+Run the comparison and checks from this folder. Use a .NET 10 SDK or a .NET 11 SDK with the .NET 10 runtime.
+このフォルダーから比較と検査を実行します。.NET 10 SDK または .NET 11 SDK と .NET 10 ランタイムを使用します。
+
+```sh
+dotnet run --project website/quickstart
+dotnet run --project website/sample
+```
+
+The first command runs the Core-only example from the guide.
+最初のコマンドは入門の最小例を Core だけで実行します。
+
+The browser and console hosts share website/sample/Review.cs. All data is fictional and held in memory.
+ブラウザーとコンソールは website/sample/Review.cs を共有します。すべて架空のデータで、メモリ上で扱います。
+
+https://github.com/Immutive/StructuralView/tree/{sha}/website
+""")
+        for folder in ("sample", "browser"):
+            for file in sorted((HERE / folder).iterdir()):
+                if file.suffix not in (".cs", ".csproj", ".resx", ".props", ".js"):
+                    continue
+                data = file.read_bytes()
+                if file.suffix == ".cs":
+                    data = specialize(file.read_text(encoding="utf-8"), editing).encode()
+                elif file.name == "Sample.props":
+                    data = project(version, editing)
+                put(file.relative_to(ROOT), data)
+        quick = Path("website/quickstart")
+        put(quick / "Quickstart.csproj", (HERE / "sample/Review.csproj").read_bytes())
+        put(quick / "Sample.props", project(version, False))
+        put(quick / "Program.cs", starter(snippets(HERE / "sample")))
+        put(Path("LICENSE"), (ROOT / "LICENSE").read_bytes())
+        if version == "next":
+            put(Path("Directory.Build.props"), (ROOT / "Directory.Build.props").read_bytes())
+            names = ["StructuralView", "StructuralView.Generator"]
+            if editing:
+                names.extend(["StructuralView.Validation", "StructuralView.Editing"])
+                source = Path("src/Inputs/ClipboardText.cs")
+                put(source, (ROOT / source).read_bytes())
+            for name in names:
+                folder = ROOT / "src" / name
+                for file in sorted(folder.rglob("*")):
+                    if set(file.relative_to(folder).parts) & {"bin", "obj"}:
+                        continue
+                    if file.suffix in (".cs", ".csproj", ".resx", ".md"):
+                        put(file.relative_to(ROOT), file.read_bytes())
+
+
+def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False):
+    if CORE not in packages or (version != "next" and not re.fullmatch(r"\d+\.\d+\.\d+", version)):
+        raise ValueError("Expected Core and an explicit package version or next")
+    out.mkdir(parents=True, exist_ok=True)
+    archive = out / "sample.zip"
+    download(archive, version, sha, CORE + ".Editing" in packages)
+    with TemporaryDirectory() as folder:
+        root = Path(folder)
+        with ZipFile(archive) as project_zip:
+            project_zip.extractall(root)
+        sample = root / "website" / "sample"
+        data = snippets(sample)
+        quick = root / "website" / "quickstart"
+        data["starter"] = (quick / "Program.cs").read_text(encoding="utf-8")
+        if data["starter"] != starter(data):
+            raise ValueError("The starter differs from the examples for this version")
+        (out / "snippets.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+        def dotnet(*args):
+            subprocess.run(["dotnet", *args], cwd=ROOT, check=True)
+
+        # Build the actual download. Its assertions are independent of the generated site.
+        options = ["-c", "Release", "--disable-build-servers"]
+        dotnet("build", quick, *options)
+        output = subprocess.check_output(["dotnet", quick / "bin/Release/net10.0/Quickstart.dll"],
+                                         cwd=ROOT, text=True)
+        if sorted(output.splitlines()) != ["A: 10 -> 15", "B: 20 -> 25"]:
+            raise ValueError(f"Unexpected guide result: {output}")
+        # Only the temporary extraction changes. The ZIP retains the minimal two-point example.
+        (quick / "Program.cs").write_text(walkthrough(data), encoding="utf-8")
+        dotnet("build", quick, *options, "--no-restore")
+        counts = subprocess.check_output(["dotnet", quick / "bin/Release/net10.0/Quickstart.dll"],
+                                        cwd=ROOT, text=True).splitlines()
+        if counts != ["2", "1", "1", "1", "1", "0"]:
+            raise ValueError(f"Unexpected counts from the combined guide snippets: {counts}")
+        dotnet("build", sample, *options)
+        dotnet(sample / "bin/Release/net10.0/Review.dll", "--snapshots", out.resolve())
+        if console_only:
+            return
+        publish = root / "publish"
+        dotnet("publish", root / "website/browser", *options, "-o", publish)
+        runtime = out / "runtime"
+        shutil.copytree(publish / "wwwroot/_framework", runtime / "_framework")
+        shutil.copyfile(root / "website/browser/run.js", runtime / "run.js")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Test sample with the first published Core-only NuGet package.")
+    parser.add_argument("--verify-core", action="store_true", required=True)
+    parser.parse_args()
+    with TemporaryDirectory() as output:
+        build(Path(output), TESTED_CORE, f"v{TESTED_CORE}", [CORE], console_only=True)

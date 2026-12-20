@@ -25,6 +25,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 |
 | `check contracts` | 軽量検査に続いてビルドし、仕様、実行例と配布物を検査します。`--aot` を付けると Linux x64 の Native AOT を検査します。 |
 | `check bookmarks --base REF` | 旧ガイドのパス、見出し ID、明示したアンカーを作業中の原稿と照合します。サイト用の Markdown 処理パッケージを使います。 |
+| `check website` | [v1 サイトの準備](../website/operations.ja.md)後、日英のガイド、API、実行プロジェクト、ブラウザーと版切替を検査します。公開操作は行いません。 |
 | `check site --base REF` | 旧リンクの検査、サイトのビルド、Chromium での操作を順に実行します。[準備と期待結果](../site/README.ja.md) |
 | `check browser` | 手元のビルド済みサイトでブラウザー検査を繰り返します。入力を変更したら `check site` で作り直します。 |
 | `check packages --output artifacts/packages` | 開発版の全 6 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |

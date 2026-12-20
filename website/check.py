@@ -1,0 +1,225 @@
+"""Check one built version offline, before it enters the Pages archive."""
+import argparse
+import json
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
+from zipfile import ZipFile
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+class Page(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.path = path
+        self.ids = set()
+        self.links = []
+        self.language_links = {}
+        self.headings = 0
+        self.html = {}
+        self.blocks = []
+        self.in_pre = False
+
+    def handle_starttag(self, tag, attrs):
+        attr = dict(attrs)
+        if "id" in attr:
+            name = attr["id"]
+            require(name and name not in self.ids, f"{self.path}: missing or duplicate ID {name}")
+            self.ids.add(name)
+        if tag == "html":
+            self.html = attr
+        elif tag == "pre":
+            self.blocks.append("")
+            self.in_pre = True
+        elif tag == "h1":
+            self.headings += 1
+        elif tag == "a" and "hreflang" in attr:
+            self.language_links[attr["hreflang"]] = attr["href"]
+        for key in ("href", "src"):
+            if key in attr:
+                self.links.append((tag, attr[key]))
+
+    def handle_data(self, data):
+        if self.in_pre:
+            self.blocks[-1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "pre":
+            self.in_pre = False
+
+
+def resolve(source, url):
+    """Use a non-root mount so a stray ../ never silently resolves inside the site."""
+    mount = "/StructuralView/v/example/"
+    require(url and not url.startswith("/"), f"{source}: expected relative URL, got {url!r}")
+    target = urlsplit(urljoin(mount + source, unquote(url)))
+    require(target.path.startswith(mount), f"{source}: escapes version directory: {url!r}")
+    path = target.path.removeprefix(mount)
+    if target.path.endswith("/"):
+        path += "index.html"
+    return path, target.fragment
+
+
+def language(path):
+    return "ja" if path.startswith("ja/") else "en"
+
+
+def check_target(site, pages, source, url):
+    path, fragment = resolve(source, url)
+    require(path in pages or (site / path).is_file(), f"{source}: no target for {url}")
+    if fragment and path in pages:
+        require(fragment in pages[path].ids, f"{source}: missing anchor {url}")
+    return path
+
+
+def check_pages(site, pages, version, editing):
+    navigation = {}
+    for path, page in pages.items():
+        lang = language(path)
+        peer = path[3:] if lang == "ja" else "ja/" + path
+        require(peer in pages, f"{path}: missing translation {peer}")
+        require(page.headings == 1 and page.html.get("lang") == lang, f"{path}: check h1 and lang")
+        require(page.html.get("data-version") == version, f"{path}: version mismatch")
+        base = page.html.get("data-base", "")
+        require(base.endswith("/") and resolve(path, base)[0] == "index.html", f"{path}: invalid base")
+        alternate = page.language_links.get(language(peer))
+        require(alternate and resolve(path, alternate)[0] == peer, f"{path}: language switch lost page")
+        navigation[path] = set()
+        for tag, url in page.links:
+            if url and urlsplit(url).scheme in ("https", "http", "mailto", "data"):
+                if version != "next":
+                    require("/Immutive/StructuralView/blob/main/" not in url, f"{path}: {url} tracks main")
+                continue
+            target = check_target(site, pages, path, url)
+            if tag == "a" and target in pages and language(target) == lang:
+                navigation[path].add(target)
+
+    routes = {"guide", "concepts", "adoption", "selection", "comparison", "display", "migration", "examples", "playground", "api"}
+    if editing:
+        routes.add("editing")
+    else:
+        require("editing/index.html" not in pages, "Editing guide exposed without Editing package")
+    for route in routes:
+        path = f"{route}/index.html"
+        require(path in pages, f"Missing {path}")
+        require(pages[path].blocks == pages["ja/" + path].blocks, f"{path}: code differs by language")
+    guide = [line.strip() for line in pages["guide/index.html"].blocks]
+    snippets = json.loads((site / "snippets.json").read_text(encoding="utf-8"))
+    # Visitors should not need the service configuration exercise to follow the guide.
+    first = {"concepts": ["basicModel", "basicBefore", "basicAfter"], "selection": ["lookup"],
+             "comparison": ["basicBoth", "basicA"], "display": ["basicDisplay"]}
+    if editing:
+        first["editing"] = ["basicEdit"]
+    for chapter, keys in first.items():
+        actual = pages[chapter + "/index.html"].blocks[:len(keys)]
+        require([line.strip() for line in actual] == [snippets[key] for key in keys],
+                f"{chapter}: start with the same points as the tutorial")
+    require(snippets["basicModel"].startswith('[GenerateStructureSchema(')
+            and 'StructureSchemaKey' in snippets["basicModel"],
+            "Introduce schema generation and key selection before optional editing")
+    examples = [line.strip() for line in pages["examples/index.html"].blocks]
+    require(examples[:3] == [snippets[key] for key in ("model", "inputs", "both")],
+            "Introduce the application model before comparing service configurations")
+    require(all("StructureComparison diff =" in snippets[key]
+                for key in ("basicBoth", "basicA", "basicB", "both", "time", "all")),
+            "Show the concrete return type for every comparison scope")
+    require("dotnet run --project website/quickstart" in guide and snippets["starter"] in guide,
+            "Missing runnable Core example from the download")
+    require("dotnet run --project website/sample" in guide, "Missing sample run command")
+    installs = [line for line in guide if line.startswith("dotnet package add Immutive.StructuralView")]
+    expected = [] if version == "next" else [f"dotnet package add Immutive.StructuralView --version {version}"]
+    require(installs == expected, f"{version}: check package installation commands {installs}")
+
+    for start in ["index.html", "ja/index.html"]:
+        seen = set()
+        todo = [start]
+        while todo:
+            path = todo.pop()
+            if path not in seen:
+                seen.add(path)
+                todo.extend(navigation[path])
+        missing = {path for path in pages if language(path) == language(start)} - seen
+        require(not missing, f"{start}: unreachable pages {sorted(missing)[:10]}")
+
+
+def check_search(site, pages, lang):
+    source = f"search.{lang}.json"
+    entries = json.loads((site / source).read_text(encoding="utf-8"))
+    indexed = set()
+    for entry in entries:
+        path = check_target(site, pages, source, entry["url"])
+        require(entry["title"] and path in pages and language(path) == lang,
+                f"{source}: wrong language or missing page title for {entry['url']}")
+        indexed.add(path)
+    expected = {path for path in pages if language(path) == lang}
+    require(not expected - indexed, f"{source}: unindexed pages {sorted(expected - indexed)[:10]}")
+    return len(entries)
+
+
+def check_sample(site, editing):
+    basic = json.loads((site / "basic.json").read_bytes())
+    require([(x["name"], x["kind"], x["depth"]) for x in basic["fields"]] == [
+        ("Items", "Repeated", 0), ("Id", "Scalar", 1), ("Position", "Group", 1),
+        ("X", "Scalar", 2), ("Y", "Scalar", 2)], "Incorrect generated schema tree")
+    a, b = ("A", 10, 15), ("B", 20, 25)
+    for scope, pairs in {"both": [[a, b], [a]], "a": [[a], [a]], "b": [[b], []]}.items():
+        for keep, expected in enumerate(pairs):
+            case = basic["cases"][scope][keep]
+            require((case["count"], case["total"]) == (len(expected), 2 - keep) and
+                    [(c["id"], c["before"], c["after"]) for c in case["changes"]] == expected,
+                    f"Incorrect C# result for {scope}, keepB={keep}")
+    # Independent acceptance values for r42 → A. A passing C# run must also reach both snapshots.
+    for suffix in ["", ".ja"]:
+        snapshot = json.loads((site / f"initial{suffix}.json").read_text(encoding="utf-8"))
+        require((snapshot["count"], snapshot["hidden"], snapshot["total"]) == (2, 0, 2),
+                "Unexpected initial counts")
+        changes = {(c["route"], c["field"], c["before"], c["after"]) for c in snapshot["changes"]}
+        require(changes == {("pay", "TimeoutMs", 1000, 2000), ("pay", "MaxAttempts", 2, 3)},
+                f"Incorrect initial changes {changes}")
+        require(snapshot["edit"]["enabled"] == editing, "Editing runtime does not match packages")
+
+    snippets = json.loads((site / "snippets.json").read_text(encoding="utf-8"))
+    with ZipFile(site / "sample.zip") as archive:
+        require(archive.testzip() is None, "Corrupted project download")
+        require(snippets.pop("starter") == archive.read("website/quickstart/Program.cs").decode("utf-8"),
+                "The guide must offer the exact tested standalone file")
+        require("website/sample/Review.csproj" in archive.namelist(), "Missing sample project")
+        files = [archive.read(name).decode("utf-8") for name in archive.namelist()
+                 if name.startswith("website/sample/") and name.endswith(".cs")]
+    source = "\n".join(line.strip() for file in files for line in file.splitlines()
+                       if not line.startswith("#"))
+    for name, snippet in snippets.items():
+        code = "\n".join(line.strip() for line in snippet.splitlines())
+        require(code and code in source, f"Snippet {name} differs from downloadable source")
+
+
+def check(site):
+    meta = json.loads((site / "site.json").read_text(encoding="utf-8"))
+    editing = "Immutive.StructuralView.Editing" in meta["packages"]
+    runtime = site / meta["runtime"]
+    require((runtime / "run.js").is_file() and any(runtime.rglob("*.wasm")), "Missing browser runtime")
+    pages = {}
+    for file in site.rglob("index.html"):
+        path = file.relative_to(site).as_posix()
+        if file.is_relative_to(runtime):
+            continue
+        page = pages[path] = Page(path)
+        html = file.read_text(encoding="utf-8")
+        require(not re.search(r"\{\{(code:|github|base|install|packages)", html), f"{path}: unexpanded template")
+        page.feed(html)
+        page.close()
+    check_pages(site, pages, meta["version"], editing)
+    size = sum(check_search(site, pages, lang) for lang in ("en", "ja"))
+    check_sample(site, editing)
+    print(f"{meta['version']}: {len(pages)} pages, {size} search entries, links, bilingual code and sample OK")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", type=Path, required=True)
+    check(parser.parse_args().site)

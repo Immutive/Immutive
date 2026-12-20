@@ -27,6 +27,10 @@ def check_navigation(root, documents):
     pages = {p: re.sub(r"^```.*?^```[ \t]*$", "", p.read_text(encoding="utf-8"), flags=re.M | re.S)
              for p in documents}
     sections = {p: anchors(text) for p, text in pages.items()}
+    # The bilingual website uses Markdown attr_list IDs shared across languages.
+    for page, text in pages.items():
+        if page.parent == root / "website/content":
+            sections[page].update(re.findall(r"^#{1,6} .+ \{#([\w-]+)\}$", text, re.M))
     links = {p: set() for p in pages}
     errors = []
     for page, text in pages.items():
@@ -34,7 +38,17 @@ def check_navigation(root, documents):
             file, _, anchor = url.partition("#")
             if ":" in file or file.startswith("/"):
                 continue
-            target = (page.parent / unquote(file)).resolve() if file else page
+            # v1 guide paths resolve under the generated locale/version, checked by website/check.py.
+            # Still validate pinned repository links here, including inactive package sections.
+            if page.parent == root / "website/content":
+                if file.startswith("{{github}}/"):
+                    target = (root / unquote(file.removeprefix("{{github}}/"))).resolve()
+                elif file.startswith("../") or file == "{{base}}sample.zip":
+                    continue
+                else:
+                    target = (page.parent / unquote(file)).resolve() if file else page
+            else:
+                target = (page.parent / unquote(file)).resolve() if file else page
             if target in pages:
                 links[page].add(target)
             if (not target.is_relative_to(root) or not target.exists() or
