@@ -38,7 +38,7 @@ Keep `before` and add 5 to each X in a new `Data` instance. The same schema can 
 ## Keep the whole input stable {#snapshots}
 
 - **Freeze every reachable value**, including list order and keys. Capture mutable data before and after an edit. Passing the same reference twice can skip reads and hide a change.
-- **Share unchanged items** such as [B in the second list](../?file=inputs&keepB=1#demo), which reuses `before.Items[1]`. A shared child has a distinct location on each branch. Recursive types are fine. Cycles anywhere in the data are unsupported.
+- **Share unchanged items.** In the example above, both points change. [Try changing A alone](../?file=inputs&keepB=1#demo) to reuse `before.Items[1]` for B. A shared child has a distinct location on each branch. Recursive types are fine. Cycles anywhere in the data are unsupported.
 - Keep external values fixed. Getters, predicates and comparers must give consistent results and handle concurrent calls when shared.
 
 ## Choose a schema with or without attributes {#sources}
@@ -46,7 +46,7 @@ Keep `before` and add 5 to each X in a new `Data` instance. The same schema can 
 | Model | How to define it | What to check |
 |---|---|---|
 | Your own annotated root | [Source generator](../api/generator/) | The compiler checks field names and key types. Unsupported shapes produce diagnostics. No automatic fallback to reflection. |
-| Existing public members | Reflection with [`StructureSchema.From<T>`](../api/structureschema/#member-from) | No attributes required. Reads existing ones. Needs metadata and dynamic code. Check trimming and Native AOT. |
+| Public instance fields and readable properties without index parameters | Reflection with [`StructureSchema.From<T>`](../api/structureschema/#member-from) | No attributes required. Reads existing ones. Needs metadata and dynamic code. Check trimming and Native AOT. |
 | Explicit or conditional fields | [`Define<T>`](../api/structureschema/#member-define) and [getters](../core/#start) | Supply stable IDs, labels and keys. You decide what to expose. |
 
 **For a third-party type**, start with `From` and add a calculation with `Extend` before selecting fields. The [plain Point record](#model) has only X and Y.

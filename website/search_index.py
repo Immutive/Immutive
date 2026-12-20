@@ -35,7 +35,7 @@ TOPICS = {
     "EditSession.CommitAsync": ("", f"{SAVE} {COMMIT}"),
     "EditSession.CommitConfirmedAsync": ("", "confirm warnings 警告 確認"),
     "migration/#storage": ("persistence persist 永続化", SAVE),
-    "editing/#input": ("invalid conversion 変換エラー 入力不正 不正入力", "text input error 入力"),
+    "editing/#input": ("invalid conversion 変換エラー 入力不正 不正入力", "text input error 入力 minus sign マイナス マイナス記号"),
     "validation/": (f"{CHECK} 単独検証", "standalone without editing input モデル 単体 入力"),
     "validation/#issues": ("warning warnings errors 警告 エラー", CHECK),
     "validation/#messages": ("messages メッセージ", f"{CHECK} {LANGUAGE}"),
@@ -57,6 +57,7 @@ TOPICS = {
     "selection/#identity": ("identifier identifiers identity 識別子 識別", KEY),
     "selection/#keys": (KEY, f"{SORT} match track by position index 位置 順番"),
     "concepts/#sources": ("reflection manual 属性なし 属性を付けられない 手動定義", "without attributes schema"),
+    "adoption/#measure": ("adoption rollback 段階導入 段階的な導入 切り戻し", "gradual phased roll back pilot"),
     "overview/#projects": ("projects assemblies プロジェクト 複数プロジェクト 別プロジェクト", "multiple separate references"),
 }
 

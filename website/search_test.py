@@ -52,7 +52,13 @@ def check_queries(page, base, lang, packages):
     page.locator("#search-open").click()
     box = page.locator("#search-input")
     first = page.locator("#search-results a").first
+    # Exploratory queries found in the independent walkthrough, outside the fixed benchmark.
+    for term in (["段階導入", "切り戻し"] if lang == "ja" else ["gradual adoption", "roll back"]):
+        box.fill(term)
+        expect(first).to_have_attribute("href", re.compile(r"adoption/#measure$"))
     if "Immutive.StructuralView.Editing" in packages:
+        box.fill("マイナス記号" if lang == "ja" else "minus sign")
+        expect(first).to_have_attribute("href", re.compile(r"editing/#input$"))
         box.fill("変更を取り消す" if lang == "ja" else "undo last edit")
         expect(first).to_have_attribute("href", re.compile(r"editing/#history$"))
         expect(first.locator("small")).to_have_text(re.compile(r"^Editing · .+"))
