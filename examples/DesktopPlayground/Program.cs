@@ -526,12 +526,22 @@ internal static class Program
         var managed = ((W.StackPanel)((W.ScrollViewer)view.Content).Content).Children;
         void Message(string expected, string excluded)
         {
+            // Collection rules run against the rebuilt candidate before storage.
+            // 一覧全体の規則は保存前に構築したモデルで評価する。
+            Assert(!session.CommitAsync((_, _) => throw new Exception("Invalid scores reached storage."))
+                .GetAwaiter().GetResult(), "Invalid scalar list");
             string a = native[0].Text, b = ((W.TextBlock)managed[0]).Text;
-            Assert(a == b && a.Contains(expected) && !a.Contains(excluded), "List diagnostic visibility");
+            Assert(a == b && a.Contains(expected) && !a.Contains(excluded),
+                $"List diagnostic expected '{expected}', got WinForms '{a}', WPF '{b}', hidden row={hideFirst}, list={hideList}");
         }
+        left.ClearSelection();
         left.Rows[1].Cells[0].Selected = true;
-        Assert(left.PasteSelection("-1") == PasteResult.Applied && rows.ByIndex(0).Value == 5 &&
-            rows.ByIndex(1).Value == -1, "Second duplicate scalar");
+        var rejected = left.PasteSelection("-1");
+        Assert(rejected == PasteResult.Invalid && !session.HasChanges,
+            $"Invalid scalar paste should roll back, got {rejected}, modified={session.HasChanges}");
+        rows.ByIndex(1).Set(-1);
+        string Pair() => $"[{rows.ByIndex(0).Value}, {rows.ByIndex(1).Value}]";
+        Assert(rows.ByIndex(0).Value == 5 && rows.ByIndex(1).Value == -1, $"Expected [5, -1], got {Pair()}");
         const string detail = "Scores must be non-negative.";
         Message(detail, "restricted");
         hideFirst = true;
@@ -545,13 +555,23 @@ internal static class Program
         rows.Add(7);
         rows.RemoveAt(1);
         Message(detail, "restricted");
-        Assert(left.RowCount == 2 && right.Items.Count == 2 && left.Rows[0].HeaderCell.Value?.ToString() == "0" &&
-            left.Rows[1].HeaderCell.Value?.ToString() == "1" && native[1].Text.EndsWith("[0]") &&
-            ((W.TextBlock)managed[3]).Text.EndsWith("[1]"), "Use storage positions after move, addition and removal");
+        Assert(left.RowCount == 2 && right.Items.Count == 2,
+            $"Expected two rows after move, addition and removal, got WinForms {left.RowCount}, WPF {right.Items.Count}");
+        var headers = left.Rows.Cast<DataGridViewRow>().Select(row => row.HeaderCell.Value?.ToString()).ToArray();
+        Assert(headers.SequenceEqual(["0", "1"]), $"Expected indices 0,1, got {string.Join(",", headers)}");
+        var heading = ((W.TextBlock)managed[3]).Text;
+        Assert(native[1].Text.EndsWith("[0]") && heading.EndsWith("[1]"),
+            $"Incorrect storage positions in forms '{native[1].Text}', '{heading}'");
+        right.Measure(new System.Windows.Size(640, 200));
+        right.Arrange(new System.Windows.Rect(0, 0, 640, 200));
+        right.UpdateLayout();
+        right.SelectedCells.Clear();
         right.SelectedCells.Add(new W.DataGridCellInfo(right.Items[0], right.Columns[0]));
-        Assert(right.PasteSelection("8") == PasteResult.Applied && rows.ByIndex(0).Value == 8 &&
-            rows.ByIndex(1).Value == 7 && session.Problems.Count == 0 && native[0].Text == "" &&
-            ((W.TextBlock)managed[0]).Text == "", "Repair scalar list from the other view");
+        var repaired = right.PasteSelection("8");
+        Assert(repaired == PasteResult.Applied && rows.ByIndex(0).Value == 8 && rows.ByIndex(1).Value == 7,
+            $"Expected [8, 7] from WPF, got {Pair()}, paste={repaired}");
+        Assert(session.Problems.Count == 0 && native[0].Text == "" && ((W.TextBlock)managed[0]).Text == "",
+            $"Stale diagnostic after correction, remaining issues={session.Problems.Count}");
         Console.WriteLine("Windows: scalar list positions, duplicate values and restricted diagnostics");
     }
 
@@ -631,13 +651,23 @@ internal static class Program
             Assert(left.TryReveal(warning) && right.TryReveal(warning), "Show the nested diagnostic");
             right.UpdateLayout();
             var native = left.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<FormsGrid>()).Single();
-            var cell = (W.ContentControl)right.Columns[1].GetCellContent(right.Items[1]);
-            var managed = ((W.DockPanel)cell.Content).Children.OfType<WpfGrid>().Single();
-            Assert(native.RowCount == 2 && managed.Items.Count == 2 && native.Visible &&
-                native.AccessibleName == AutomationProperties.GetName(managed), "Inline child controls");
+            WpfGrid Child(int row)
+            {
+                var cell = right.Columns[1].GetCellContent(right.Items[row]) as W.ContentControl;
+                if (cell?.Content is not W.DockPanel panel)
+                    throw new InvalidOperationException($"WPF parent row {row}, expected child panel, got {cell?.Content?.GetType().Name ?? "null"}");
+                return panel.Children.OfType<WpfGrid>().Single();
+            }
+            var managed = Child(1);
+            Assert(native.RowCount == 2 && managed.Items.Count == 2 && native.Visible,
+                $"Expected two visible rows, WinForms={native.RowCount} ({native.Bounds}, visible={native.Visible}), WPF={managed.Items.Count}");
+            Assert(native.AccessibleName == AutomationProperties.GetName(managed),
+                $"Nested control names differ, WinForms '{native.AccessibleName}', WPF '{AutomationProperties.GetName(managed)}'");
             int price = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText == "Price").Index;
             void Select()
             {
+                right.UpdateLayout();
+                managed.UpdateLayout();
                 native.ClearSelection();
                 native.Rows[0].Cells[price].Selected = true;
                 managed.SelectedCells.Clear();
@@ -697,8 +727,7 @@ internal static class Program
             Assert(left.TryReveal(review) && right.TryReveal(review), "Reveal a row added in this session");
             right.UpdateLayout();
             var oldLeft = left.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<FormsGrid>()).Single();
-            var oldCell = (W.ContentControl)right.Columns[1].GetCellContent(right.Items[2]);
-            var oldRight = ((W.DockPanel)oldCell.Content).Children.OfType<WpfGrid>().Single();
+            var oldRight = Child(2);
             session.ValidateWith(_ => []);
             depots.Remove(3);
             depots.Add(new(3, [new(7, "Fork", 9m, 1)]));

@@ -30,6 +30,8 @@ The original stays `[5, 5]`. The draft contains `[5, 6]`. Call `edit.Undo()` to 
 
 For example, swapping the two items in `[5, 5]` with `Move(1, 0)` records a move you can undo. Comparing those snapshots by value at each position gives zero differences.
 
+A list rule runs on the rebuilt candidate. The editor can show the message for a fully visible, copyable list. A hidden or unavailable item can cause a generic notice instead. When hosting a grid alone, provide a summary for `session.Problems` and apply the same visibility checks.
+
 ## Distinguish two points named A {#nested}
 
 The front and back layers each contain a point named A. Represent a point with a `Marker` containing its ID and X coordinate.

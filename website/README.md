@@ -36,7 +36,7 @@ Build one self-contained tree per product version. The Python generator combines
 
 The site build runs the [C# sample](sample/Basic.cs) for all six combinations of three scopes and two choices for B. JavaScript immediately displays the matching recorded result. The home page loads no WebAssembly. This works because the choices are finite. Each new option adds cases to generate and check.
 
-The Playground accepts custom settings and, when Editing is included, handles draft edits. It loads .NET WebAssembly on entry and runs the same [application code](sample/Review.cs) as the console project. JavaScript handles controls, navigation and rendering. Download the project to change the C# freely. The browser host retains the IL2075 warning for an unused reflected display-name provider. Recheck trimming if moving away from resources.
+The Playground accepts custom settings and, when Editing is included, handles draft edits. It loads .NET WebAssembly on entry and runs the same [application code](sample/Review.cs) as the console project. JavaScript handles controls, navigation and rendering. Download the project to change the C# freely. The browser host uses resource keys. When using reflected labels, keep the public methods of the provider available during trimming and verify the actual published app.
 
 ## Adding a feature
 

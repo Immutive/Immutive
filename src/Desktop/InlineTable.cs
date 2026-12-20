@@ -62,6 +62,7 @@ public sealed partial class StructureGrid
         var position = focus ? TablePosition() : null;
         child = null;
         childAddress = null;
+        grid.queued = true; // Discard lost-focus callbacks during teardown. 破棄時のフォーカス移動では入力を確定しない。
         UnmountTable();
         grid.Dispose();
         if (position is { } pos && detach != null && !refreshing) ReturnFocus(pos.Row, pos.Col);

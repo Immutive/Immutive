@@ -842,24 +842,33 @@ def check_nested_tables(page):
     paste_cells(page, "8")
     expect(fee).to_have_value("1")
     section.locator("#nested-fee").uncheck()
-    # Delay a manual paste until the parent policy changes. The old destination
-    # must be discarded even if the parent grants access again before delivery.
+    # Stale async paste destinations are invalid after an access or view change.
     controls = tables.last.locator(".sv-range")
-    controls.locator("summary").click()
-    page.evaluate("""() => {
-        navigator.clipboard.readText = () => new Promise(resolve => window.finishPaste = resolve);
-    }""")
-    try:
-        controls.locator(".sv-paste").click()
-        page.wait_for_function("typeof window.finishPaste === 'function'")
-        section.locator("#nested-lock").check()
-        section.locator("#nested-lock").uncheck()
-        page.evaluate("window.finishPaste('44')")
-        expect(root.locator("[role=status]")).to_have_text("The view changed. Select again.")
-        expect(fee).to_have_value("1")
-    finally:
-        page.evaluate("delete navigator.clipboard.readText; delete window.finishPaste")
-    controls.locator("summary").click()
+    for selector in ("#nested-lock", ".sv-only", ".sv-review"):
+        toggle = section.locator(selector)
+        controls.locator("summary").click()
+        for column in controls.locator("select").all():
+            column.select_option(label="Price")
+        page.evaluate("""() => {
+            navigator.clipboard.readText = () => new Promise(resolve => window.finishPaste = resolve);
+        }""")
+        try:
+            controls.locator(".sv-paste").click()
+            page.wait_for_function("typeof window.finishPaste === 'function'")
+            toggle.click()
+            if selector == "#nested-lock":
+                toggle.click()  # Permissions restored before delivery.
+            else:
+                expect(tables).to_have_count(0)
+            page.evaluate("window.finishPaste('44')")
+            expect(root.locator("[role=status]")).to_have_text("The view changed. Select again.")
+            expect(section.locator("#nested-price-2")).to_have_text("3")
+        finally:
+            page.evaluate("delete navigator.clipboard.readText; delete window.finishPaste")
+        if selector == "#nested-lock":
+            controls.locator("summary").click()
+        else:
+            toggle.click()
     left.click()
     paste_cells(page, "11\n12")
     expect(section.locator("#nested-price-1")).to_have_text("11")

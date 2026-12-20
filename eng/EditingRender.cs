@@ -295,6 +295,46 @@ async Task CheckValueList()
         rows.RevertAll();
         Expect("5", "5");
     });
+
+    // Collection validation can include any value, even one on another page.
+    var invalid = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+    var secondScore = invalid.Fields.Values.ByIndex(1);
+    secondScore.Set(-1);
+    if (await invalid.CommitAsync((_, _) => throw new Exception("Invalid scores reached storage.")))
+        throw new Exception("Accepted a negative score.");
+    var problem = invalid.Problems.Single();
+    var cell = secondScore.Problem("test").Target;
+    async Task CheckMessage(EditorLayout<Scores> layout, string message, bool visible = false)
+    {
+        var view = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = invalid, ["WarnOnLeave"] = false, ["Layout"] = layout,
+            ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+            ["ProblemText"] = (Func<EditProblem, string>)(p => visible
+                ? p.Message : throw new Exception("Resolved a partial list diagnostic."))
+        });
+        await using var app = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        await app.Dispatcher.InvokeAsync(async () =>
+        {
+            var ui = await app.RenderComponentAsync<StructureEditor<Scores, ScoresStructureEditing.Fields0>>(view);
+            var html = ui.ToHtmlString();
+            if (Regex.Matches(html, Regex.Escape(message)).Count != (visible ? 1 : 0) ||
+                html.Contains("A restricted or unavailable field needs attention.") == visible)
+                throw new Exception("Scalar list diagnostic or fallback missing or repeated: " + html);
+        });
+    }
+    const string message = "Scores must be non-negative.";
+    await CheckMessage(new() { Tabs = false }, message, visible: true);
+    await CheckMessage(new() { Tabs = false, PageSize = 1 }, message);
+    await CheckMessage(new() { Tabs = false, ShowRow = (_, key) => key != "1" }, message);
+    await CheckMessage(new() { Tabs = false, Access = m =>
+        new(m.Address == problem.Target || m.Address == cell ? EditMode.Hidden : EditMode.Editable) }, message);
+    await CheckMessage(new() { Tabs = false, Access = m => new(EditMode.Editable, m.Address != cell) }, message);
+    secondScore.Set(10);
+    invalid.ValidateWith(_ => [new EditProblem(problem.Target, "Check scores", Warning: true)]);
+    await CheckMessage(new() { Tabs = false }, "Check scores", visible: true);
+    await CheckMessage(new() { Tabs = false, PageSize = 1 }, "Check scores");
+    Console.WriteLine("Blazor scalar list order, errors and restricted collection messages passed.");
 }
 
 [GenerateStructureSchema("bill"), GenerateStructureEdits]

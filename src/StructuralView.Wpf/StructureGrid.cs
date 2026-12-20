@@ -20,7 +20,7 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         DataObject.AddCopyingHandler(this, (_, e) =>
         {
             if (inlinePanel?.IsKeyboardFocusWithin != true && CurrentCell.IsValid &&
-                At(Items.IndexOf(CurrentItem), Columns.IndexOf(CurrentColumn))?.Access.CanCopy != true)
+                At(Items.IndexOf(CurrentItem), Columns.IndexOf(CurrentColumn))?.Cell?.Access.CanCopy != true)
                 e.CancelCommand();
         });
     }

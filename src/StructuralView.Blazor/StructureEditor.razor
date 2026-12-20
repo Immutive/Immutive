@@ -22,13 +22,14 @@
         opened.Children!.Select(i => (i.Member.Address, i.DetailState)));
     var pending = leaves.Where(i => i.Pending).ToArray();
     var problems = view.Problems;
-    bool restricted = view.Issues.Restricted ||
-        (edit.HasInvalidInput && !leaves.Any(i => i.Input?.Binding.Cell.IsInvalid == true));
     var errors = leaves.Where(i => i.Invalid).ToArray();
     var changes = leaves.Count(i => i.Changed) + view.Operations.Count;
     var tabs = view.Tabs;
     var current = tab != null && tabs.Contains(tab) ? tab : tabs.FirstOrDefault();
     var visible = view.Items.Where(i => (!Options.Tabs || i.Tab == current) && (!onlyChanges || i.Pending));
+    if (!review && view.ListIssues != null) CheckVisibleLists(view, visible, current);
+    bool restricted = view.Issues.Restricted ||
+        (edit.HasInvalidInput && !leaves.Any(i => i.Input?.Binding.Cell.IsInvalid == true));
     bool dirty = edit.HasChanges || edit.HasInvalidInput;
     bool warnings = problems.Any(p => p.Warning);
 }
@@ -44,10 +45,10 @@
             {
                 var items = view.Items.Where(i => i.Tab == name);
                 <button type="button" class="sv-tab" aria-pressed="@Pressed(!review && current == name)"
-                        @onclick="() => { tab = name; review = false; openAddress = null; }">@name @Count(items)</button>
+                        @onclick="() => { ResetRange(); tab = name; review = false; openAddress = null; }">@name @Count(items)</button>
             }
         }
-        <button type="button" class="sv-review" aria-pressed="@Pressed(review)" @onclick="() => review = !review">
+        <button type="button" class="sv-review" aria-pressed="@Pressed(review)" @onclick="() => { ResetRange(); review = !review; }">
             @(review ? Text.Back : Text.Review) (@changes)
         </button>
         @if (!review)
@@ -56,7 +57,7 @@
             {
                 <label><input type="checkbox" class="sv-all-rows" @bind="allRows" @bind:after="ResetRange" /> @Text.IncludeFiltered</label>
             }
-            <label><input type="checkbox" class="sv-only" @bind="onlyChanges" /> @Text.ChangesOnly</label>
+            <label><input type="checkbox" class="sv-only" @bind="onlyChanges" @bind:after="ResetRange" /> @Text.ChangesOnly</label>
         }
     </div>
     <div aria-live="polite" class="sv-summary">@Count(view.Items, restricted || view.Issues.Global.Any(p => !p.Warning))</div>
@@ -77,7 +78,7 @@
     }
     @foreach (var problem in problems)
     {
-        @if (problem.Target.Length == 0 || (problem.Warning && view.Issues.CanShow(problem)))
+        @if (view.Issues.IsGlobal(problem) || (problem.Warning && view.Issues.CanShow(problem)))
         {
             <p role="alert">@(ProblemText?.Invoke(problem) ?? problem.GetMessage(Language))</p>
         }
@@ -141,16 +142,8 @@
                 {
                     var columns = panel.DistinctBy(i => i.Member.Id).ToArray();
                     var targets = columns.Where(i => i.Input != null || i.Children != null).ToArray();
-                    var lines = panel.GroupBy(i => i.RowKey).Select(g => g.ToArray()).ToArray();
-                    var address = panel.Key.TableAddress!;
-                    view.Orders.TryGetValue(address, out var order);
-                    if (order != null && !allRows)
-                    {
-                        lines = lines.Where(line => order.ContainsKey(line[0].RowKey!))
-                            .OrderBy(line => order[line[0].RowKey!].Rank).ToArray();
-                    }
                     string? previousGroup = null;
-                    var page = Page(view, address, panel.Key.Panel, current, ref lines);
+                    var page = Page(view, panel, current, out var lines, out var order);
                     @if (page.Last > 0)
                     {
                         <div class="sv-actions sv-pages">
@@ -380,8 +373,37 @@
             string.Format(Language, invalid == 1 ? Text.CountOne : Text.CountMany, changed, invalid);
     }
     private TablePages pages = new();
-    private TablePages.Page Page(Projection<T, TFields> view, string address, string panel, string? current, ref Item[][] lines)
+    // Consult the same row filter and page as rendering, including expanded
+    // parent rows. A projection can also contain off-screen edits for review.
+    private void CheckVisibleLists(Projection<T, TFields> view, IEnumerable<Item> items, string? current)
     {
+        foreach (var panel in Panels(items))
+        {
+            if (panel.Key.TableAddress is not { } address) continue;
+            bool check = view.ListIssues!.TryGetValue(address, out int count);
+            if (!check && expanded.Count == 0) continue;
+            Page(view, panel, current, out var lines, out _);
+            if (check && lines.Length == count && lines.All(line => line is [{ Input.Access.CanCopy: true }]))
+                view.Issues.AtVisibleList(address);
+            if (expanded.Count == 0) continue;
+            foreach (var line in lines)
+            foreach (var item in line)
+                if (item.IsTable && item.Access.CanCopy && expanded.Contains(item.Member.Address))
+                    CheckVisibleLists(view, item.Children!.Where(i => !onlyChanges || i.Pending), current);
+        }
+    }
+
+    private TablePages.Page Page(Projection<T, TFields> view,
+        IGrouping<(string Panel, string? Table, string? TableAddress), Item> panel, string? current,
+        out Item[][] lines, out Dictionary<object, (int Rank, string? Group)>? order)
+    {
+        string address = panel.Key.TableAddress!;
+        lines = panel.GroupBy(i => i.RowKey).Select(g => g.ToArray()).ToArray();
+        view.Orders.TryGetValue(address, out var ranks);
+        order = ranks;
+        if (ranks != null && !allRows)
+            lines = lines.Where(line => ranks.ContainsKey(line[0].RowKey!))
+                .OrderBy(line => ranks[line[0].RowKey!].Rank).ToArray();
         if (view.Windows.TryGetValue(address, out var window))
         {
             lines = lines.Where(line => window.Keys.Contains(line[0].RowKey!)).ToArray();
@@ -390,15 +412,13 @@
         bool ContainsTarget(Item i) => FocusId(i) == target ||
             (i.Children != null && (GroupId(i) == target || i.Children.Any(ContainsTarget)));
         int reveal = target == null ? -1 : Array.FindIndex(lines, line => line.Any(ContainsTarget));
-        var page = pages.Get(address, panel, Options.Tabs ? current ?? "" : "", onlyChanges, Options.PageSize, lines.Length, reveal);
+        var page = pages.Get(address, panel.Key.Panel, Options.Tabs ? current ?? "" : "", onlyChanges, Options.PageSize, lines.Length, reveal);
         if (page.Last > 0) lines = lines.Skip(page.Start).Take(page.Size).ToArray();
         return page;
     }
     private void Move(TablePages.Page page, int index)
     {
-        revision++;
-        ranges.Clear();
-        notice = null;
+        ResetRange();
         page.Move(index);
     }
     private Projection<T, TFields> Project()

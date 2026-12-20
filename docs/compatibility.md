@@ -6,6 +6,8 @@
 
 Edit generation now accepts unkeyed scalar lists declared as `ImmutableArray<T>` and `IReadOnlyList<T>` that previously raised SVGEN002. Lists of records still need a key. The generator binding `EditScope.Rows` accepts a null key selector only for scalar lists. Keyed bindings are unchanged. With Blazor’s `Tabs = false`, child tables now appear in parent cells. The default tab layout is unchanged.
 
+Trimming preserves public methods on the provider type passed to `StructureDisplayName`. Code that forwards a runtime type must preserve its public methods too.
+
 For an existing app, start with [upgrading from v0.3.0](#upgrade-from-v030), [upgrading from v0.2.0](#upgrade-from-v020) and [using saved selections with an older version](#use-a-saved-selection-with-an-older-version).
 
 | Starting point | Source and build | Settings to verify for v0.4.0 |

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Immutive.StructuralView;
@@ -53,13 +54,15 @@ public sealed class StructureDisplayNameAttribute : Attribute
     public StructureDisplayNameAttribute(string text) => Text = text ?? throw new ArgumentNullException(nameof(text));
 
     /// <summary>public static string? Method(CultureInfo) のメソッドを指定します。</summary>
-    public StructureDisplayNameAttribute(Type provider, string method)
+    public StructureDisplayNameAttribute(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] Type provider, string method)
         => (Provider, Method) = (provider ?? throw new ArgumentNullException(nameof(provider)),
             method ?? throw new ArgumentNullException(nameof(method)));
 
     /// <summary>固定の表示名です。</summary>
     public string? Text { get; }
     /// <summary>カルチャごとの表示名を提供する型です。</summary>
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)]
     public Type? Provider { get; }
     /// <summary>表示名を提供する public static メソッド名です。</summary>
     public string? Method { get; }

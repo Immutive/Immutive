@@ -169,6 +169,8 @@ public sealed partial class StructureGrid : DataGridView
             if (data.Length > 0) Rows.Add(data.Length);
             ClearSelection();
         }
+        if (EditingControl is TextBox text && CurrentCell is { } current)
+            text.ShortcutsEnabled = At(current.RowIndex, current.ColumnIndex)?.Cell?.Access.CanCopy == true;
         RowHeadersVisible = headings.Any(h => !string.IsNullOrEmpty(h));
         if (RowHeadersVisible)
         {
@@ -210,6 +212,9 @@ public sealed partial class StructureGrid : DataGridView
     /// <inheritdoc/>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        // Commands from a child editor must never act on the parent selection.
+        // 子表から伝播したキーで親の選択範囲を操作しない。
+        if (inlinePanel?.ContainsFocus == true) return false;
         if (!IsCurrentCellInEditMode && keyData == Keys.Enter && Activate()) return true;
         if (!IsCurrentCellInEditMode && keyData == Keys.Escape && containerGrid != null)
         {

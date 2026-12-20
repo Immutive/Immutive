@@ -114,11 +114,11 @@ def check_pages(site, pages, version, editing):
     first = {"concepts": ["basicModel", "basicBefore", "basicAfter"], "selection": ["lookup"],
              "comparison": ["basicBoth", "basicA"], "display": ["basicDisplay"]}
     if editing:
-        first["editing"] = ["basicEdit"]
+        first["editing"] = ["basicEdit", "listModel", "listEdit", "layers", "nestedEdit"]
     for chapter, keys in first.items():
         actual = pages[chapter + "/index.html"].blocks[:len(keys)]
         require([line.strip() for line in actual] == [snippets[key] for key in keys],
-                f"{chapter}: start with the same points as the tutorial")
+                f"{chapter}: introductory examples do not match the executable snippets")
     require(snippets["basicModel"].startswith('[GenerateStructureSchema(')
             and 'StructureSchemaKey' in snippets["basicModel"],
             "Introduce schema generation and key selection before optional editing")
