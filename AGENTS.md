@@ -1,5 +1,11 @@
 # 開発規約
 
+## 適用する開発方針
+
+[Immutive 共通開発方針 第1版](https://github.com/Immutive/StructuralView/issues/256)を適用する。共通方針の管理先は `Immutive/.github` の `README.md`。リンク先には採用時の全文を残す。方針の改訂時は製品への影響を確認し、PR で採用版を更新する。
+
+対象は `Directory.Build.props` の 1.x。公開済みの 1.0.0 を基準に下記の契約を守る。[開発手順](docs/ja/development.md)に従い、軽量検査は `python3 eng/validate.py --check`、配布物を含む検査は `python3 eng/validate.py` を使う。CI は実パッケージを照合して `--baseline` に渡す。
+
 ## 言語方針
 
 - Issue、PR、レビュー、作業報告、コミットメッセージ、開発規約・内部設計記録は日本語で記載する。
