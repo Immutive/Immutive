@@ -1,37 +1,38 @@
 # 表示と出力
 
-比較結果には、どの値がどう変わったかが記録されています。`ForDisplay` で見せ方を指定すると、同じ比較結果を表やツリー、帳票に合わせて書式化できます。
+同じ比較結果から `ForDisplay` で[項目を隠す](#visibility)、[言語を切り替える](#language)、[表に出力する](#tables)といった操作ができます。元の変更は残ります。
 
 ## 座標を 3 桁で表示する {#export}
 
-[一覧全体を比較するコード](../comparison/#compare)に戻し、A と B の両方を含む `diff` を使います。整数の書式に `"D3"` を指定し、`RenderMarkdown` でレポートを文字列として取得します。
+[一覧全体の比較](../guide/#run)の直後に次のコードを追加します。`RenderMarkdown` は文字列を返します。
 
 {{code:basicDisplay}}
 
-`markdown` から変更のあった 2 行を抜き出すと、X 座標の先頭に 0 が付きます。
+| 項目 | `diff` の整数 | `markdown` の表示文字列 |
+|---|---|---|
+| A / Position / X | 10 → 15 | `010` → `015` |
+| B / Position / X | 20 → 25 | `020` → `025` |
 
-| 経路 | 変更前 | 変更後 |
-|---|---:|---:|
-| Items / A / Position / X | `010` | `015` |
-| Items / B / Position / X | `020` | `025` |
+`Console.WriteLine(markdown)` で出力し、`"D3"` を `"D4"` に変えて再実行すると、A の変更後の X は `0015` になります。ほかの形式には `RenderHtml`、`RenderJson`、`RenderXml` を使えます。
 
-`diff` の値は整数のままです。[最小例](../guide/#run)の比較の直後に上のコードを追加し、`Console.WriteLine(markdown)` で出力してみましょう。`"D3"` を `"D4"` に変えて再実行すると、点 A の変更後の X 座標は `0015` と表示されます。
+## 比較から外すか、表示だけ隠すか {#visibility}
 
-ほかの形式には `RenderHtml`、`RenderJson`、`RenderXml` を使えます。利用者の選択を後で開き直すには、[選択を別途保存](../migration/)します。
+両方の点の X が変わり、**A（10 → 15）だけを見せる**場合、B を集計に含めるかで選びます。
 
-## 表示する項目を選ぶ {#visibility}
+| 操作 | 全件 | 非表示 | B（20 → 25） |
+|---|---:|---:|---|
+| [比較前に `Select` で A の X を指定](../comparison/#select) | 1 | 0 | 比較対象外 |
+| 両方を比較してから `ForDisplay` | 2 | 1 | 結果に残る |
 
-[点 A だけを選んで比較](../comparison/#select)すると、点 B は比較対象から外れます。画面によって一部の変更だけを見せたい場合は、両方の点を比較してから、画面ごとに不要な項目を隠します。
-
-**非表示は見せ方の設定です。** 元のキーや隠した値は結果に残ることがあります。サーバー側で権限を確認し、利用者が閲覧できるデータだけを送信してください。
-
-一覧全体の比較から A の X 座標だけを隠すには、その項目の[論理位置](../selection/#identity)を求めます。対象を絞って読むのは位置を調べるためです。`diff` は引き続き**両方の点**を比較した結果です。
+[実行例](../core/#start)は後者です。対象を絞って読み取るのは B の X 座標の[経路](../selection/#identity)を調べるためです。表示には一覧全体の比較結果 `diff` を使います。
 
 {{code:coreHide}}
 
-[Core の実行例](../core/#start)では `compact.ChangeCount` は **2** のまま、`HiddenChangeCount` は **1**、全体が見えるのは B の X 座標の 20 → 25 だけです。`compact.Changes` には非表示の変更も含まれます。各項目の [`Visibility`](../api/structurechangevisibility/) を確認します。非表示の子があるグループは `PartiallyVisible` になることがあります。`UnrepresentedChangeCount` は見える変更の中で、直接表す表示ノードがないものを数えます。
+`compact.Changes` には B も残り、`ChangeCount` は **2**、`HiddenChangeCount` は **1** です。隠した値や元のキーも結果に残ることがあるため、**サーバー側で権限を確認し、閲覧できる情報だけを送ります**。
 
-宣言型には `WithType`、同じメンバーの全配置には `WithMember`、一覧の要素には `WithElement`、1 か所だけなら `WithPath` で[項目のスタイル](../api/structureitemstyle/)に `Hidden` や `Order` を指定します。より具体的な規則を優先し、同じ対象に再指定すると設定を置き換えます。比較で変わらない行も表示するなら `DifferencesOnly = false` にします。
+各変更の [`Visibility`](../api/structurechangevisibility/) を確認します。非表示の子があるグループは `PartiallyVisible` になる場合があります。`UnrepresentedChangeCount` は見える変更のうち直接表す表示ノードがないものを数えます。
+
+[`Hidden` や `Order`](../api/structureitemstyle/) の適用先を指定します。1 か所なら `WithPath`、一覧の各要素には `WithElement`、同じメンバーの全配置には `WithMember`、宣言型には `WithType` を使います。より具体的な規則を優先し、同じ対象に再指定すると設定を置き換えます。変更のない行も出す場合は `DifferencesOnly = false` にします。
 
 ## 等価性を保ったまま数値の書式を変える {#formats}
 
@@ -79,17 +80,13 @@
 
 {{code:time}}
 
-「試行回数を隠す」では、元の 2 項目を比較した `diff` を使います。`language` には表示言語に対応する `CultureInfo` を渡します。
+両方を表示する場合は [2 項目を比較した](../examples/#compare) `diff` を使います。`language` には表示言語に対応する `CultureInfo` を渡します。
 
 {{code:style}}
 
-{{code:compact}}
-
-`WithMember` はこの表示に含まれるすべての `Retry.MaxAttempts` を隠します。特定の位置だけに適用するには `WithPath` を使います。両方の項目を再び表示するには、最後のコードを次の 1 行に置き換えます。
-
 {{code:display}}
 
-試行回数を隠したまま待ち時間を **1000** に戻します。画面の変更一覧は空ですが、`ChangeCount` と [`HiddenChangeCount`](../api/structuredisplaycomparison/#member-hiddenchangecount) はどちらも 1 です。利用者に「非表示の変更 1 件」と伝えられます。
+[試行回数を隠したまま待ち時間を 1000 に戻します](../playground/?compact=1&ms=1000)。画面の変更一覧は空ですが、`ChangeCount` と [`HiddenChangeCount`](../api/structuredisplaycomparison/#member-hiddenchangecount) はどちらも 1 です。利用者に「非表示の変更 1 件」と伝えられます。
 
 ## 一覧表とツリーを連動させる {#mapping}
 
@@ -105,9 +102,15 @@
 
 論理位置には `GetSourcePath()` で戻れます。`DirectChange` はこのノード自体の変更、`RelatedChange` は先祖の追加なども指します。異なるレイアウトを対応付けるには `EnumeratePairs()` を使い、片側がない場合も処理します。[コレクションの例]({{github}}/tests/DisplayContracts/CollectionDisplay.cs)
 
-## レポートの言語を切り替える {#language}
+## 言語を切り替えて非表示の変更を確認する {#language}
 
-[サンプルプロジェクト]({{base}}sample.zip)では `[assembly: StructureDisplayResource(typeof(Labels))]` で表示名を登録します。表示言語を切り替えて `ForDisplay` を再び呼び出し、新しい表示内容を出力します。
+**同じ `diff` を再利用**します。`language` に `CultureInfo.GetCultureInfo("ja")` または `CultureInfo.GetCultureInfo("en")` を指定し、`ForDisplay` を呼び直します。[サンプル]({{base}}sample.zip)では `[assembly: StructureDisplayResource(typeof(Labels))]` で表示名を登録しています。
+
+[2 項目の比較](../examples/#compare)で試行回数だけを隠して出力します。
+
+{{code:style}}
+
+{{code:compact}}
 
 {{code:output}}
 
@@ -116,8 +119,10 @@
 | `Policy_TimeoutMs` | Timeout | タイムアウト |
 | `Retry_MaxAttempts` | Max attempts | 最大試行回数 |
 
-経路、元の値、変更件数は変わりません。完全なスキーマで `GetMissingTranslations` を使うと表示名の翻訳漏れを調べられます。実行時にアプリが決める文言はリソースキーを追加で指定します。
+[試行回数を隠した帳票](../playground/?compact=1&tab=report)で言語を切り替えてください。日英とも `view.ChangeCount` は **2 件**、うち `view.HiddenChangeCount` は **1 件**です。`view.Changes` を `item.Change.Path` で照合すると、隠した試行回数の **2 → 3** も残り、表示名だけが変わったと確認できます。
 
-レポートの見出しや注記には [`StructureLabels`](../api/structurelabels/) を使います。直接指定した表示名が優先されます。それ以外は `ResourceResolver` が `RenderLabels.Added` などのキーと表示言語を受け取ります。null を返すと ja とその地域別の言語では日本語、それ以外では英語になります。件数の書式には `{0}` を含めます。必要なプレースホルダーが欠けると `FormatException` が発生します。
+翻訳漏れは完全なスキーマで `GetMissingTranslations` を使って調べます。実行時に決める文言はリソースキーを追加で指定します。
 
-[API リファレンス](../api/structuredisplaycomparison/) · [可視性と変更件数のテスト]({{github}}/tests/DisplayContracts/DisplayChanges.cs)
+見出しや注記には [`StructureLabels`](../api/structurelabels/) を使います。直接指定した表示名を優先し、それ以外は `ResourceResolver` が `RenderLabels.Added` などのキーと表示言語を受け取ります。null を返すと ja とその地域別言語では日本語、それ以外では英語になります。件数の書式で必須の `{0}` を省くと `FormatException` が発生します。
+
+[表示の API](../api/structuredisplaycomparison/) · [可視性と件数のテスト]({{github}}/tests/DisplayContracts/DisplayChanges.cs)

@@ -50,7 +50,7 @@
 | 差分 → C# を開く | 非表示 / 392 | 非表示 / 388 | 業務の確認には短い。実装の手掛かりが隠れる |
 | 同じ 2 項目の C# と差分を隣接 | 457 / 472 | 436 / 610 | コードと結果を隣り合わせにする配置を 3 手順それぞれに採用 |
 
-実装では画面幅が狭いときに説明図を外し、操作・コード・結果の順にする。第 1 案と第 2 案の利点を導入ページ、API の値、完全なプロジェクトに残す。Immutive の製品名とコピーを固定し、青色の層と接続線で定義と投影を表現する。ロゴはこのサイト内のナビゲーション用。企業ブランド変更は含まない。
+[#250](https://github.com/Immutive/StructuralView/issues/250) ではトップへの到着時点も比較した。スキーマから始めるだけでは結果を見るまで操作が必要になる。独立した紹介ページを設けると、モデルや入力の確認にページ遷移が増える。そこで冒頭に同じ題材の実行例と前提を置き、その下にチュートリアルを統合する。冒頭は初期入力の `basicBoth` と対応する C# の記録で固定し、操作中の結果は各手順の中に表示する。狭い画面でもコードと結果を両方見せる。パッケージ別の入口はその版で選べるものに絞る。
 
 ## 技術選定
 
@@ -80,6 +80,13 @@
 2. [原稿](content/)の同名の日英ペアに `{{code:name}}` を置く。見出し末尾は同じ `{#id}`。パッケージへの依存があれば `<!-- editing -->` と `<!-- /editing -->` 等で囲む。導入情報は `{{install}}` と `{{diagram}}`, `{{packages}}`, `{{references}}` を使い、最新版を本文に転記しない。生成時に必要なパッケージは配布物に合わせる。
 3. [API 更新手順](reference/README.ja.md)と [生成と版管理](operations.ja.md)に従って `python eng/dev.py check quick` と `python eng/dev.py check website` を実行する。トップは「B のみ」で「B は変更しない」を選んだ場合も含め、全 6 通りの結果を C# と照合する。Playground は WASM とコンソールの結果を照合する。リンク、言語、検索、実際の表示を確認する。版をまたぐ変更は訂正・復旧を試す。
 4. 採用範囲は [#16](https://github.com/Immutive/StructuralView/issues/16)、編集は [#171](https://github.com/Immutive/StructuralView/issues/171)、実機は [#191](https://github.com/Immutive/StructuralView/issues/191) で確認する。開発版での検証だけでは安定化の根拠にしない。
+
+### 検索・状態・読者課題の回帰検査
+
+- 追加する検索語の目的、該当パッケージと期待する節を先に [search_queries.tsv](search_queries.tsv) に記す。API の完全一致は先頭、目的は 3 位以内を [search_test.py](search_test.py) で確認する。結果の URL とフラグメントを比較し、オーバーロードの署名ハッシュだけを可変にする。版・言語ごとに検索を開いたときだけ索引を取得する。
+- [search_index.py](search_index.py) の語は既存の節か API に対応させる。目的を直接表す語と、関連性だけがある語を区別する。例えば「取消」との関連だけで `Undo` と `Revert` を同義にしない。容量と順位の変化を日英で確認する。
+- [playground_test.py](playground_test.py) は読み込みを止め、初期入力に一致する実行記録と結果待ちを区別する。制御するのは応答の順番と失敗条件。数値は実際の C# による。選択・履歴の変更後に古い応答を描画しない。
+- [reader_test.py](reader_test.py) は掲載版の読者課題に対応する節と用語を検査する。`python website/reader_test.py --site artifacts/website` で指定節の初期表示の文字数とコード行数を別々に記録する。重複する節もあり、実際に読む量や理解の正しさは別途点検する。独立評価では [#250 の課題](https://github.com/Immutive/StructuralView/issues/250)の質問だけを渡し、操作と回答を記録した後で判定条件と照合する。
 
 ### 初見評価
 

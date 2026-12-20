@@ -1,175 +1,203 @@
 # Editing · Edit an immutable model
 
-Open a **session** on an immutable snapshot. Change a **draft**, keep unfinished text, review the difference and accept a new snapshot only after the application saves it. A console application, your own controls and the optional UI packages can all use this workflow.
-
-For a single known correction, a C# `with` expression may suffice. A session becomes useful when several views must agree on the current input, the undo history, which errors block saving and what remains after a rejected save.
+Keep unfinished input, [undo changes](#history) and [retry a rejected save](#commit) **without changing the original**. Share one editing session across your own controls or use it in a console app. For one known correction, a C# `with` expression may suffice.
 
 ## Change one coordinate without a UI {#point}
 
-Reference [`Immutive.StructuralView.Editing`](../guide/#packages) in the model project. It brings in [Core](../core/), its generator and [Validation](../validation/). Import `Immutive.StructuralView`, the model namespace and, for bindings and diagnostics, `Immutive.StructuralView.Editing`.
+Reference [`Immutive.StructuralView.Editing`](../guide/#packages) in the model project. NuGet brings in [Core](../core/), its generator and [Validation](../validation/).
 
 <!-- next -->
-Use [matching development sources](../guide/#packages). Editing is [under evaluation for v1.0](https://github.com/Immutive/StructuralView/issues/171).
+Editing is [under evaluation for v1.0](https://github.com/Immutive/StructuralView/issues/171). Use [matching development sources](../guide/#packages).
 <!-- /next -->
 
-In the [`Data` model](../concepts/#model), add [`GenerateStructureEdits`](../api/generatestructureeditsattribute/) alongside `[GenerateStructureSchema("data")]`. The [input](../concepts/#inputs) `before` contains A (10, 1) and B (20, 2).
+Add [`GenerateStructureEdits`](../api/generatestructureeditsattribute/) alongside `[GenerateStructureSchema("data")]` on [`Data`](../concepts/#model). The [input](../concepts/#inputs) `before` contains A (10, 1) and B (20, 2).
 
 {{code:basicEdit}}
 
-**`original` is 10 and `draft` is 15.** The original points remain intact. `BeginEdit` uses a complete schema. A schema narrowed with `Select` could omit dependencies and is rejected. The generated `Fields` bind to the current draft. See [Basic.Edit]({{github}}/website/sample/Basic.cs) for the complete method. `IsChanged` tracks a replacement value, while `HasChanges` covers the session. Setting X back to a value equal to its original under the schema comparer removes the replacement.
+**A’s X is 10 in the original and 15 in the draft.** Setting X back to 10 clears the replacement under the schema’s equality rule.
 
-| Goal | Start here |
+| What do you need? | Read or call |
 |---|---|
-| Add, remove or move elements | [Value lists](#values) or [keyed records](#nested) |
-| Keep input that cannot yet be parsed | [Input and validation](#input) |
-| Review or discard a set of changes | [History and comparison](#history) |
-| Save, handle warnings or resolve a conflict | [Commit](#commit) and [external updates](#external) |
-| Build a custom editor | [Row views](#grid), [access and clipboard](#permissions), [notifications](#integrate) |
+| Original snapshot | `edit.Original` holds the last accepted model. |
+| Current draft | `edit.Fields` exposes typed values. Check `x.IsChanged` for this field, `edit.HasChanges` for the session and [`HasInvalidInput`](#input) for unconverted text. |
+| Preview | [`TryBuild`](#commit) fails on unconverted input. A candidate that builds can still fail validation. |
+| Accepted model | After a [successful commit](#commit), `edit.Original` holds the snapshot returned by your save function. |
+| Discard a change | [Revert a field, undo an operation or reset the draft](#history). |
+
+<details><summary>Imports, full schema and supported models</summary>
+<p>Import <code>Immutive.StructuralView</code> and the model namespace. Add <code>Immutive.StructuralView.Editing</code> for bindings and diagnostics. <code>BeginEdit</code> rejects a schema narrowed by <code>Select</code> because it could omit dependencies. See <a href="{{github}}/website/sample/Basic.cs">Basic.Edit</a>.</p>
+<p>Keep the graph immutable and acyclic. Generated editing supports scalars, required groups and non-null <code>ImmutableArray&lt;T&gt;</code> or <code>IReadOnlyList&lt;T&gt;</code> collections of supported scalars or keyed rows. Use <a href="../api/structureconstructorattribute/">StructureConstructor</a> to select a public constructor. To preserve private state, mark a public static method taking the original first with <a href="../api/structurefactoryattribute/">StructureFactory</a>. Match member names and types. <a href="{{github}}/examples/EditingDomain/Shipment.cs">Both patterns</a>.</p>
+</details>
+
+[Try a rejected save in the Playground](../playground/?tab=edit) · [Bind your own controls](#permissions)
 
 ## Select the second of two equal values {#values}
 
-Change only the second 5 in `[5, 5]` to 6. These values have no IDs, so use a zero-based position. Import `System.Collections.Immutable` for the list type.
+For `[5, 5]`, `ByIndex(1).Set(6)` changes only the second value. The draft becomes **[5, 6]**, Undo restores **[5, 5]** and Redo reapplies **[5, 6]**. The original stays unchanged.
 
+<details><summary>Value list model and edits</summary>
+<p>Import <code>System.Collections.Immutable</code>.</p>
 {{code:listModel}}
-
 {{code:listEdit}}
+<p><code>ByIndex</code> uses the draft’s current storage order, starting at 0. Bindings follow items across moves. Use <code>Add</code>, <code>RemoveAt</code>, <code>Move</code> and <code>RevertAll</code>. Reacquire bindings after removal or a successful save.</p>
+<p>Swapping the two equal values with <code>Move(1, 0)</code> is undoable even though a positional comparison finds zero differences. Use stable keys across snapshots. Rules on the whole list run on the rebuilt candidate. In a standalone grid, show a permission-filtered summary of <code>session.Problems</code>.</p>
+</details>
 
-Unpack the [sample project]({{base}}sample.zip) and run `dotnet run --project website/sample -- --lists`. The first four lines show the original, draft, Undo and Redo. The last two show the layers below. Both examples are in [Lists.cs]({{github}}/website/sample/Lists.cs).
-
-The original stays `[5, 5]`. The draft contains `[5, 6]`. Call `edit.Undo()` to restore the pair and `edit.Redo()` to apply the change again.
-
-- `ByIndex(1)` looks up the second item in the draft’s **current storage order**. An existing binding follows its item across moves in that draft. Use `Add`, `RemoveAt`, `Move` and `RevertAll` to change the list. Obtain new bindings after removal or a successful save.
-- Moving one 5 above the other with `Move(1, 0)` is undoable, even though comparing the snapshots by position yields zero differences. To track a row across snapshots, give it a stable model key.
-- A rule on the entire list runs on the rebuilt candidate. Respect access restrictions when reporting a list problem. A grid hosted alone needs an application-provided summary of `session.Problems`.
+Unzip the [sample]({{base}}sample.zip) and run `dotnet run --project website/sample -- --lists` for both [list examples]({{github}}/website/sample/Lists.cs).
 
 ## Distinguish two points named A {#nested}
 
-The front and back layers each contain a point named A. Identify both the layer and its child.
+Select the layer first, then the point. **back/A.X** changes from 20 to 25. **front/A.X** stays 10, even after moving the back layer to the front.
 
+<details><summary>Find a child by both keys</summary>
 {{code:layers}}
-
 {{code:nestedEdit}}
+</details>
 
-Only the back layer’s X changes from 20 to 25. The front layer retains 10. Both keys still work after a move. Keys must be unique within each parent, non-null and stable. A removed original key remains reserved until commit.
+Keys must be stable, non-null and unique within each parent. A removed original key stays reserved until commit.
 
-For a flat example, start a fresh [`Data` session](#point) with `var session = Data.StructureSchema.BeginEdit(before);` and take `var rows = session.Fields.Items;`. [`EditRows`](../api/editing-editrows-3/) separates changes inside rows from changes to the collection.
-
+<details><summary>Track row edits separately from additions, removals and moves</summary>
+<p>With a fresh <a href="#point">Data session</a>, set <code>var rows = session.Fields.Items;</code>.</p>
 {{code:editRows}}
+<p>On <a href="../api/editing-editrows-3/">EditRows</a>, <code>PendingRows()</code> finds changed fields and invalid text. <code>Changes()</code> reports <a href="../api/editing-rowchange-1/">positions</a> for additions, removals and moves. Here A leaves position 0 and C enters position 1. B retains its relative order. <code>Revert("A")</code> restores A and <code>RevertAll()</code> resets the list. Use <code>Move(key, newIndex)</code> to move keyed rows.</p>
+</details>
 
-`structural` records A removed from position 0 and C added at position 1. B retains its relative order. `Revert("A")` restores A, then `RevertAll()` resets the list. Read `PendingRows()` for changed fields and invalid text. Inspect `Changes()` for additions, removals and moves, with [before and after positions](../api/editing-rowchange-1/). A move uses `Move(key, newIndex)` on keyed rows.
+## Distinguish invalid input from a rule violation {#input}
 
-## Separate text, typed values and rule violations {#input}
-
-The next example uses the [HourRange](../validation/#rules) model. In addition to bounds on each hour, it declares two rules. Start must precede end. An end after 20 produces a warning.
+An [appointment](../validation/#rules) must start before it ends. An end after 20 produces a warning. Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) from the [download]({{base}}sample.zip) with `dotnet run --project website/sample -- --editing`.
 
 {{code:editModel}}
 
-Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) from the [download]({{base}}sample.zip). It checks the following operations without a UI or a database.
-
-```sh
-dotnet run --project website/sample -- --editing
-```
-
 {{code:editInput}}
 
-[`SetInput`](../api/editing-editfield-1/#member-setinput) calls your parser. The text `"-"` cannot yet be converted. `parsed` is false, `InvalidText` is `"-"` and the last typed `Value` is still **11**. Dependent rules wait. `HasInvalidInput` blocks construction and saving even when `Problems` is empty.
+**Conversion failed.** [`SetInput`](../api/editing-editfield-1/#member-setinput) returns false. `InvalidText` holds `"-"` and `Value` stays **11**. Dependent rules wait. Even with empty `Problems`, `HasInvalidInput` blocks building and saving.
 
 {{code:editBuild}}
 
-`Set(18)` clears the invalid text. The record accepts `(18, 17)`, so **`built` is true**. The order rule fails. `Validation.Issues` contains one violation and `Problems` contains two field diagnostics. Even a confirmed commit stops before the save callback.
+**Construction succeeds.** `Set(18)` clears the text. `TryBuild` returns true for (18, 17). The order rule produces **one** issue in `Validation.Issues` and **two** field diagnostics in `Problems`. [Both commit methods](#commit) block the save.
 
-Generated sessions enable declared rules by default. `BeginEdit(original, validation: false)` opts out of those rules. `EnableValidation()` enables them later. Use `Validation` for declared rules and `Problems` for the combined declared, manual and asynchronous diagnostics. [`EditProblem.GetMessage`](../api/editing-editproblem/#member-getmessage) resolves a declared message in the view’s language.
+## Revert a value, undo or redo a change {#history}
 
-## Undo a group and preview the difference {#history}
+| Goal | Call | Effect |
+|---|---|---|
+| Reset a field | `start.Revert()` | Remove its replacement and invalid text. |
+| Reset the whole draft | `edit.Revert()` | Discard all pending changes. |
+| Undo the last operation | `edit.Undo()` | Restore the previous draft if `CanUndo`. |
+| Redo that operation | `edit.Redo()` | Restore it if `CanRedo`. A new edit clears redo. |
+
+History starts off. `EnableHistory(5)` starts a new history from this draft. `EnableHistory(0)` clears and disables it.
 
 {{code:editHistory}}
 
-`start.Revert()` drops that field’s replacement and invalid text. `EnableHistory(5)` starts a new history at this point. The two writes form one synchronous [`Batch`](../api/editing-editsession-2/#member-batch). Undo returns to (9, 17), Redo restores (10, 21). Throwing from the batch rolls back its draft writes. Nested batches are unsupported.
+The synchronous [`Batch`](../api/editing-editsession-2/#member-batch) counts as **one operation**. Undo restores (9, 17), Redo restores (10, 21). An exception rolls back the batch. Nesting is unsupported.
 
+<details><summary>Compare the candidate with the original · two changed fields</summary>
 {{code:editDiff}}
+</details>
 
-`count` is **2**. This compares the candidate against the last accepted snapshot, independently of how many operations produced it. Use `CanUndo` and `CanRedo` for controls. A new edit after Undo drops the redo branch. `edit.Revert()` discards all current draft changes. `EnableHistory(0)` disables history.
+## Preview, save or confirm a warning {#commit}
 
-## Decide when to save {#commit}
+**[`TryBuild`](../api/editing-editsession-2/#member-trybuild) only tests construction.** For this [appointment](#input), assume no external update or pending checks. The last column shows when your save function can run.
 
-| Call | What it establishes | What can stop it |
-|---|---|---|
-| [`TryBuild`](../api/editing-editsession-2/#member-trybuild) | Returns a candidate for preview without saving. With no changes, returns the original. | Unconverted text gives false with a `FormatException`. An optional `expected` predicate turns selected construction exceptions into false. Other exceptions propagate. |
-| [`CommitAsync`](../api/editing-editsession-2/#member-commitasync) | Checks the draft and constructed candidate, then calls your save function. Returns true only for an accepted snapshot. | No changes, invalid input, outstanding external data, unfinished required checks, errors, warnings or a null save result give false. |
-| [`CommitConfirmedAsync`](../api/editing-editsession-2/#member-commitconfirmedasync) | Allows warnings after you present them and obtain confirmation. | All other checks still apply. The method itself does not ask the user. |
+| Draft | TryBuild | Validation | Save callback |
+|---|---|---|---|
+| (9, 17) unchanged | true, original | No issues | Skipped |
+| (11, 17) | true | No issues | On commit |
+| `"-"` after 11 | false | Dependent rules wait | Blocked by input |
+| (18, 17) | true | Order error | Blocked even with confirmation |
+| (10, 21) | true | Warning only | After confirmation |
 
-This in-memory save function rejects its first invocation and accepts its second. The draft ends at 21, so the initial attempt stops on a warning. **`calls` is still zero.**
+[`CommitAsync`](../api/editing-editsession-2/#member-commitasync) stops on warnings. Show the warnings, obtain confirmation and call [`CommitConfirmedAsync`](../api/editing-editsession-2/#member-commitconfirmedasync) on the same draft. Both methods check the draft and candidate. Instance-based attributes and `IValidatableObject` can still block the save after construction.
 
+<details><summary>Save function and the first attempt with CommitAsync</summary>
 {{code:editCommit}}
+</details>
 
-The sample simulates confirmation and a retry for the same unchanged draft.
+The sample simulates confirmation. Its in-memory `Save` rejects the first call and accepts the second.
 
 {{code:editConfirmed}}
 
-`accepted` is false and `pending` is true. The retry succeeds. `edit.Original` now holds (10, 21), history is reset and the initial `original` still holds (9, 17). Return the actual snapshot accepted by storage, including any server corrections. Reacquire field bindings after success.
+| Attempt for (10, 21) | Calls so far | Outcome |
+|---|---:|---|
+| Ordinary commit | 0 | false, warning |
+| Confirmed commit | 1 | Save returns null. Commit returns false and keeps the draft. |
+| Confirmed retry | 2 | Save returns (10, 21). Commit returns true. |
 
-A false result alone cannot identify a storage failure. Inspect the session and track whether your callback ran. Cancellation and unexpected exceptions can propagate. The session retains the draft on failure. If a write might have reached storage, check the saved revision before retrying. The application handles authorization, server validation, conflict detection and durability. [File-saving example]({{github}}/examples/EditingStorage/ShipmentFile.cs).
+Return the actual accepted snapshot, including server corrections. Success resets history and replaces `edit.Original`. Reacquire bindings. The initial `original` stays (9, 17).
 
-## Check availability and handle a newer snapshot {#external}
+<details><summary>Construction exceptions, conflicts and retries</summary>
+<p><code>TryBuild</code> reports unconverted text with false and a <code>FormatException</code> in the error output. The optional <code>expected</code> predicate converts selected construction exceptions to false. Others propagate.</p>
+<p>A false commit can occur before storage runs. Check whether your callback ran. An <a href="#external">external update or unfinished required check</a> blocks both methods. Cancellation and unexpected exceptions can propagate. Failure leaves the draft intact. Check the stored revision before retrying an uncertain write. The app owns authorization, server validation, conflicts and durability. <a href="{{github}}/examples/EditingStorage/ShipmentFile.cs">File example</a>.</p>
+</details>
+
+## Check availability and handle external updates {#external}
+
+| Check | Input | Example result |
+|---|---|---|
+| [`ValidateWith`](../api/editing-editsession-2/#member-validatewith) | Draft fields, synchronously | Start 7 violates opening hours. The remote check waits. |
+| [`ValidateWithAsync`](../api/editing-editsession-2/#member-validatewithasync) | Immutable candidate, on `await session.ValidateAsync()` | Start 10 is already booked. The check completes **with an error**. |
 
 {{code:editCheck}}
 
-[`ValidateWith`](../api/editing-editsession-2/#member-validatewith) registers an application callback alongside declared rules. Use `field.Problem(...)` for that draft location or an empty target for the whole session. Registering another callback replaces the earlier one. Instance-based attributes and `IValidatableObject` run on the rebuilt candidate during commit. A clean preview cannot guarantee a clean commit.
+Registering a new callback replaces the previous one of that kind. Use `field.Problem(...)` for a field or an empty target for the session. A configured async check must finish for the current draft before saving.
 
-[`ValidateWithAsync`](../api/editing-editsession-2/#member-validatewithasync) makes a current check mandatory. The sample simulates a booking service. At 10 the check is `Completed` **with an error**. Read `Problems`. Changing the start invalidates old results. Call `ValidateAsync` again before saving.
-
-| [`AsyncState`](../api/editing-editcheckstate/) | Application action |
+| [`AsyncState`](../api/editing-editcheckstate/) | What to do |
 |---|---|
-| `Disabled` | No asynchronous check is configured. Pass null to detach one. |
-| `Required` | Resolve local errors, then run the check. |
-| `Pending` | Wait. Superseded results cannot overwrite a newer draft. |
-| `Completed` | Review problems. Errors still block saving. |
-| `Failed` | Handle the exception and retry. Cancellation of the current check returns to `Required`. |
+| `Disabled` | No check configured. Pass null to detach one. |
+| `Required` | Resolve invalid input, local errors and external updates. Call `ValidateAsync` again after changes. |
+| `Pending` | Wait. Superseded responses are ignored. |
+| `Completed` | Inspect `Problems`. Errors block saving. Warnings require confirmation. |
+| `Failed` | Handle the exception and retry. Cancelling a running check returns it to `Required`. |
 
 {{code:editExternal}}
 
-`ObserveExternal` compares the supplied instance with the original by reference. A different instance becomes `ExternalUpdate`. The local start remains 11 and saving is blocked. Compare the draft with the incoming value before offering a choice. [`ReloadExternal()`](../api/editing-editsession-2/#member-reloadexternal) discards the draft and history, installs (8, 16) and invalidates old bindings. The application decides how to merge conflicting changes.
+`ObserveExternal` compares references. A different instance becomes `ExternalUpdate`, keeps the local start at **11** and blocks saving. Compare before merging. [`ReloadExternal()`](../api/editing-editsession-2/#member-reloadexternal) discards the draft and history, accepts (8, 16) and invalidates old bindings. Reapply any changes the app chooses to retain.
 
-## Sort a view without reordering storage {#grid}
+## Filter and sort a grid without reordering storage {#grid}
 
-Return to the original two points. A [`RowView`](../api/editing-editsession-2/#member-rowview) can filter, sort and group a session table. Here the filter leaves both points. Check for an empty result before indexing in your own application.
+For the two original points, [`RowView`](../api/editing-editsession-2/#member-rowview) keeps positive X values and sorts them in descending order.
 
 {{code:editViews}}
 
-Use the generated [`Editor()`](../api/editing-editdefinition-2/) when a component needs both `Schema` and the session factory `Begin`. Here `editor.Begin(before)` gives the same starting state as `BeginEdit(before)`.
+**B (20) appears first. A (10) stays first in storage.** `Rows()` captures order and membership while the fields stay live. Call it again after edits. Check for empty results before indexing.
 
-B is first on screen because its X is 20. A is still first in storage. `Rows()` captures membership and order but the fields remain live. Call it again after edits. The overload without a sort key keeps storage order before grouping. Ties keep storage order and groups follow first occurrence. `Project(rows)` returns null for another table and an empty list for no matches. Use only permitted data in group names.
+<details><summary>Session factories, grouping and projections</summary>
+<p>The generated <a href="../api/editing-editdefinition-2/">Editor()</a> pairs <code>Schema</code> with a session factory. <code>editor.Begin(before)</code> starts like <code>BeginEdit(before)</code>. Without a sort key, rows keep storage order before grouping. Ties keep storage order. Groups follow first occurrence. Use only permitted data in group names. <code>Project(rows)</code> returns null for another table and an empty list for no matches.</p>
+</details>
 
-## Bind custom controls and enforce view permissions {#permissions}
+## Bind a control and limit input or copying {#permissions}
+
+[`Bind`](../api/editing-editfield-1/#member-bind) gives a control an [`EditCell`](../api/editing-editcell/) with a live policy, formatter and optional parser. [`Restrict`](../api/editing-editaccess/#member-restrict) applies the tighter parent or child limits.
+
+| [`EditMode`](../api/editing-editmode/) | Display and focus | Copy | Input |
+|---|---|---|---|
+| `Hidden` (default) | Neither | No | No |
+| `Disabled` | Display only | No | No |
+| `ReadOnly` | Both | If `AllowCopy` | No |
+| `Editable` | Both | If `AllowCopy` | With a parser |
 
 {{code:editAccess}}
 
-[`Bind`](../api/editing-editfield-1/#member-bind) gives a control an [`EditCell`](../api/editing-editcell/) with a live access policy, formatter and parser. Without a parser it permits at most reading. Copy yields `"20"`. Pasting 5 moves B below A on screen while the binding still refers to B. After the policy change, `canCopy` is false, paste is denied and `Copy()` returns null.
+Copy yields **20**. Pasting **5** moves B below A on screen. The binding still points to B. After `Refresh()`, `ReadOnly` blocks pasting and `AllowCopy: false` makes `Copy()` return null. These settings govern the view. Authorize data access and saves in the app, including direct calls to `Set`.
 
-| [`EditMode`](../api/editing-editmode/) | Display | Focus | Input |
-|---|---|---|---|
-| `Hidden` (default) | No | No | No |
-| `Disabled` | Yes | No | No |
-| `ReadOnly` | Yes | Yes | No |
-| `Editable` | Yes | Yes | With a parser |
-
-[`EditAccess.Restrict`](../api/editing-editaccess/#member-restrict) combines parent and child limits. Copy needs focus and `AllowCopy`. Direct `Input` retains invalid text. An [`EditRange`](../api/editing-editrange/) freezes a nonempty rectangle in display order. Rebuild it after the selection or baseline changes. `Paste` applies the whole tab-separated rectangle or rolls back. [`PasteResult`](../api/editing-pasteresult/) distinguishes `Applied`, wrong shape, denial, invalid values and stale bindings.
-
+<details><summary>Direct input, rectangular paste and group summaries</summary>
+<p><code>Input</code> retains invalid text. An <a href="../api/editing-editrange/">EditRange</a> freezes a nonempty rectangle in display order. Rebuild after selection or baseline changes. All cells must allow copying. A tab-separated paste applies in full or rolls back. <a href="../api/editing-pasteresult/">PasteResult</a> distinguishes success, wrong shape, denial, invalid input and stale bindings.</p>
 {{code:editColumn}}
+<p>Use <code>All()</code> for a column. <code>FieldId</code> rejects a specific row. <a href="../api/editing-editsession-2/#member-groupcolumn">GroupColumn</a> summarizes a group. <code>Format</code> withholds missing, invalid and copy-restricted cell text. The summary changes from “—” to “5” when copying is allowed.</p>
+</details>
 
-`All()` identifies a column across rows. `FieldId` rejects a specific row selector. [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) lets a custom table summarize a group. `Format` provides no text for missing, invalid or copy-restricted cells. The summary is “—” here and becomes “5” when copying is allowed. View permissions cannot prevent direct access to the model or `Set`. Enforce data access and save permissions in the application.
+## Connect multiple views {#integrate}
 
-## Connect more than one view {#integrate}
-
-Share one session. In the sample, `RevertAll()` first restores A and B. Changing A’s X to 25 updates a second preview from B to A.
+Share one session. After `RevertAll()` restores A and B, changing A’s X to 25 also changes the second preview’s first point from **B to A**.
 
 {{code:editObserve}}
 
-[`Changed`](../api/editing-editsession-2/#member-changed) runs synchronously on the notifying thread. Serialize writes, marshal UI updates to the appropriate thread, avoid writes while `IsSaving` and unsubscribe on disposal. Call `Refresh()` when permissions or another external condition changes. This also invalidates cached checks.
+[`Changed`](../api/editing-editsession-2/#member-changed) runs synchronously on the notifying thread. Serialize writes, wait while `IsSaving`, dispatch UI updates to the UI thread and unsubscribe on disposal. Call `Refresh()` when permissions or external conditions change. This invalidates cached checks.
 
-- **Generic editors.** For known models use `Fields` directly. For a reusable renderer, pass an [`IEditVisitor`](../api/editing-ieditvisitor/) to `IEditFields.Visit`. Handle editable values, deferred display values, groups and tables separately. `EditMember.Id` identifies a placement and `Address` identifies the draft location including its row. [Visitor example]({{github}}/tests/EditingContracts/Program.cs).
-- **Model constraints.** Generated editing supports scalars, required groups, and non-null `ImmutableArray<T>` or `IReadOnlyList<T>` collections of supported scalars or keyed rows. Keep the entire graph immutable and acyclic. Unkeyed records need keys. Use [`StructureConstructor`](../api/structureconstructorattribute/) to select the public constructor or [`StructureFactory`](../api/structurefactoryattribute/) on a public static method taking the original first to retain private state. Match parameters to member names and types. [Both patterns]({{github}}/examples/EditingDomain/Shipment.cs).
-- **Cost.** The draft tracks changed branches and can reuse untouched objects. Rebuilding a changed list allocates a new sequence. Bounded history copies draft state. The preview can reuse clean original rows and rule outcomes for unchanged inputs. Paste and commit check all rows when validation is enabled. [Measurements](../performance/) · [Validation checks]({{github}}/tests/EditingContracts/DeclaredValidation.cs).
+<details><summary>Generic renderers and costs</summary>
+<p>Use <code>Fields</code> for known models. For a reusable renderer pass an <a href="../api/editing-ieditvisitor/">IEditVisitor</a> to <code>IEditFields.Visit</code>. Handle editable fields, deferred display values, groups and tables separately. <code>EditMember.Id</code> identifies a placement and <code>Address</code> includes the row. <a href="{{github}}/tests/EditingContracts/Program.cs">Visitor example</a>.</p>
+<p>The draft tracks changed branches and can reuse untouched objects. Rebuilding a changed list creates a new sequence. History copies draft state. A preview can reuse clean original rows and results for unchanged inputs. Paste and commit check all rows with validation enabled. <a href="../performance/">Measurements</a> · <a href="{{github}}/tests/EditingContracts/DeclaredValidation.cs">Validation checks</a>.</p>
+</details>
 
 <!-- ui -->
 [Compare the UI packages](../ui/) for controls that handle session notifications.
@@ -185,13 +213,18 @@ Share one session. In the sample, `RevertAll()` first restores A and B. Changing
 [WinForms](../winforms/) can use `StructureEditor.Create(session)` on the UI thread. Dispose the editor when done.
 <!-- /winforms -->
 
-## Optional exercise with a validation rule {#validate}
+## Try the same rule on an import and a draft {#validate}
 
-In the [payment service](../examples/#service), `MaxAttempts` limits the number of attempts per payment. The model declares `[Range(1, 5)]` on this field. Use the Validation package to check an imported value of **0**.
+The [payment service](../examples/#service) declares `[Range(1, 5)]` on `MaxAttempts`. First validate an imported limit of **0**.
 
 {{code:validate}}
 
-`validation.IsValid` is false. The single issue in `validation.Issues` describes the range violation. Pass the desired culture to its `GetMessage` method for a translated message. The sample uses the resource key `Retry_MaxAttempts_Range`.
+`validation.IsValid` is false. The single range error uses `Retry_MaxAttempts_Range` for translation.
+
+| In a generated session | What to check |
+|---|---|
+| `Validation` | Declared rules run by default. `BeginEdit(original, validation: false)` disables them. `EnableValidation()` enables them later. |
+| `Problems` | Field and session diagnostics, including [application and remote checks](#external). Use [`EditProblem.GetMessage`](../api/editing-editproblem/#member-getmessage) for declared messages in the view’s language. |
 
 ### Correct the limit in a draft {#draft}
 

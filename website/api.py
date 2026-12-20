@@ -382,7 +382,7 @@ def type_page(entry, lang, sha):
     if entry["bases"]:
         body.append('<p>' + ("Base types", "基底型とインターフェイス")[jp] + " · " +
                     ", ".join(f'<code>{escape(s)}</code>' for s in entry["bases"]) + '</p>')
-    search = [(name, "", f'{package} {entry["signature"]} {text}')]
+    search = [(name, "", f'{text}\n{package} {entry["signature"]}')]
     families = defaultdict(list)
     for item in entry["members"]:
         families[item["name"]].append(item)
@@ -415,7 +415,7 @@ def type_page(entry, lang, sha):
             simple_name = re.sub(r"<[^>]+>", "", name)
             detail = " ".join(pair[jp] for _, _, pair in item["details"])
             feature = item["guidance"]["feature"][jp] if item.get("guidance") else ""
-            search.append((label, target, f"{simple_name}.{member} {signature} {summary} {detail} {package} {feature}"))
+            search.append((label, target, f"{summary}\n{simple_name}.{member} {signature} {detail} {package} {feature}"))
     if len({token for _, token, _ in search}) != len(entry["members"]) + 1:
         raise ValueError(f"Missing or duplicate member URL: {name}")
     return "api/" + slug(entry), lang, name, "".join(body), search

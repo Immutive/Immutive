@@ -1,43 +1,47 @@
 # Choose a UI
 
-Connect a form and grid to the same editing session. A correction in the form appears in the grid. Both show the same original values, validation results and undo history without a separate synchronization layer.
+Use a **form** to edit a whole object or a **grid** to compare rows and paste ranges. Connect both to one Editing session and a correction in the form appears in the grid. The views share the draft, validation results and any enabled undo history.
 
-## See actual screens and code {#screens}
+## Choose by screen {#screens}
 
+| What you need | Start here |
+|---|---|
 <!-- blazor -->
-- [Blazor](../blazor/) brings forms and tables to an interactive web app. Try field templates, paging, reviewing changes and saving.
+| An interactive web form with editable lists | [Blazor](../blazor/) · Reuse the draft in a second layout |
 <!-- /blazor -->
 <!-- wpf -->
-- [WPF](../wpf/#screen) places a form and a `DataGrid` in one window. Follow a quantity change and an invalid value in both views.
+| A WPF form and a DataGrid | [WPF](../wpf/) · Filter rows and show an address in one column |
 <!-- /wpf -->
 <!-- winforms -->
-- [WinForms](../winforms/#screen) integrates an editor and a `DataGridView` into an existing form. Try range paste and a menu command.
+| An editor and a DataGridView in a Windows form | [WinForms](../winforms/) · Paste two quantities and reset the cart |
 <!-- /winforms -->
-- [Custom controls](../editing/#integrate) need only Editing. When your inputs and navigation are already defined, handle text conversion, notifications, navigation to errors and unsubscription in your app.
+| Your existing controls and navigation | [Editing](../editing/#integrate) · Handle input, notifications, errors and cleanup yourself |
+| Read-only tables or trees | [Core](../display/#tables) · Project values without opening a draft |
 
-For read-only tables or trees, start with [Core projection](../display/#tables).
-
-## Decide what to share {#shared}
-
-Open one session for each shared draft. To edit independently, open separate sessions. The [application handles conflicts](../editing/#external) and database writes.
-
-- **Input**. Check both [unparsed input](../editing/#input) and validation results. A partial number and a parsed number outside the allowed range need different feedback.
-- **Rows**. Sorting, filtering and grouping rows affect presentation. Hidden rows can still have errors. Showing a structural group in a summary column with details is a separate operation.
-- **Access**. Filtering cannot enforce authorization. Apply view, edit and copy restrictions to [all views](../editing/#permissions) and enforce permissions again on the server.
-- **Save**. Finish input in both views and review the draft before [committing](../editing/#commit). If saving fails, keep displaying the same draft.
+[Add the UI reference](../guide/#packages) to the screen project. A [separate model project](../overview/#projects) can stay independent of the UI.
 
 ## Platform differences {#platforms}
 
-| Platform | Controls and rows | Interaction and cleanup |
+| UI | Layout and rows | Clipboard and cleanup |
 |---|---|---|
 <!-- blazor -->
-| [Blazor](../blazor/#layout) | Replace templates in Razor. Show child tables in tabs or cells. Paging is built in. | Browser clipboard permissions apply. Supply your own menu. Disposal follows component lifetime. |
+| [Blazor](../blazor/#layout) | Razor templates, paging, child grids in tabs or cells | Browser permission required. Supply your own menu. Blazor disposes the component. |
 <!-- /blazor -->
 <!-- wpf -->
-| [WPF](../wpf/#views) | Place native controls, query rows with `CreateView` and bind custom controls to the draft. | `ContextMenu` and the OS clipboard. Call `Dispose` on the UI thread when the window closes. |
+| [WPF](../wpf/#views) | Native controls, child grids in cells, no built-in paging | OS clipboard and `ContextMenu`. Dispose both controls on the UI thread when the window closes. |
 <!-- /wpf -->
 <!-- winforms -->
-| [WinForms](../winforms/#views) | Add controls to a container. Use `CreateWithGroups` for summary columns and `CreateView` for row queries. | `ContextMenuStrip` and the OS clipboard. The parent form can dispose its children, or call `Dispose` explicitly. |
+| [WinForms](../winforms/#views) | Native controls, child grids in cells, no built-in paging | OS clipboard and `ContextMenuStrip`. Disposing the form releases child controls. Dispose removed controls yourself. |
 <!-- /winforms -->
 
-[Dependencies by project](../overview/#projects) · [Install matching versions](../guide/#packages)
+## Decide what to share {#shared}
+
+- **Draft** — Use separate sessions for independent edits. Before [committing](../editing/#commit), finish input in all connected views. Check [unparsed text](../editing/#input) as well as validation errors.
+- **Rows** — Filtering, sorting or grouping rows preserves storage order. A filtered-out row can still block saving. A group column instead collects fields of one row into a cell that opens details.
+- **Storage** — The application [resolves conflicts](../editing/#external) and writes to the database. Keep the draft on failure.
+
+## Allow reading without copying {#access}
+
+`ReadOnly` still allows focus and, by default, copying. Use `new EditAccess(EditMode.ReadOnly, AllowCopy: false)` to keep focus but block copying. Choose `Disabled` to prevent focus or `Hidden` to omit the field.
+
+Apply the [access policy](../editing/#permissions) to every view and check authorization again on the server. Anyone who can clear a filter can see the rows it excluded.

@@ -25,6 +25,7 @@ from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION  # noqa: E402
 
 REPO = "https://github.com/Immutive/StructuralView"
 from package_guides import LABEL, UI, navigation, diagram, package_table, ui_snippets  # noqa: E402
+import search_index  # noqa: E402
 
 ENV = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True,
                   undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True)
@@ -44,23 +45,21 @@ def csharp(code):
 
 
 def code_block(code, language="csharp"):
-    text = csharp(code) if language == "csharp" else escape(code)
+    text = escape(code)
+    if language == "csharp":
+        # Allow a method chain to wrap at a dot without changing copied C#.
+        text = str(csharp(code)).replace('<span class="p">.', '<wbr><span class="p">.')
     return f'<pre tabindex="0"><code class="language-{language}">{text}</code></pre>'
 
 
 def overview(packages, t):
+    extra = ""
     if EDITING in packages:
-        use = t("compare immutable .NET models by key, edit drafts and validate input",
-                "キーで比較し、元の値を保ったまま編集・検証")
+        extra = t(" You can also edit drafts and validate input.", "原本を変えずに下書きを編集し、入力を検証できます。")
     elif VALIDATION in packages:
-        use = t("compare immutable .NET models by key and validate input",
-                "キーで比較し、入力を検証")
-    else:
-        use = t("compare immutable .NET models by key", "キーで比較")
-    return t(f"Use one schema generated from C# attributes to {use}. "
-             "Show changes in trees, tables and multilingual reports.",
-             f"C# の属性から生成したスキーマで、不変の .NET モデルを{use}できます。"
-             "差分はツリーや表に表示し、多言語レポートにも出力できます。")
+        extra = t(" You can also validate input.", "入力の検証にも使えます。")
+    return t("Compare immutable .NET models by key. Reuse the same changes in trees, tables and multilingual reports.",
+             "不変の .NET モデルをキーで比較し、同じ差分をツリー、表、多言語レポートで共有できます。") + extra
 
 
 def guide(ctx):
@@ -144,7 +143,9 @@ def article(body, title, is_api):
             if element.name == "h2":
                 sections.append(topic)
                 topic = (element.get_text(strip=True), element["id"], [])
-            topic[2].append(element.get_text(" ", strip=True))
+            # Keep paragraph boundaries for a readable search preview.
+            prefix = "\n" if element.name == "p" else " "
+            topic[2].append(prefix + element.get_text(" ", strip=True).replace("\n", " ") + prefix)
         sections.append(topic)
     for table in soup.find_all("table"):
         table.wrap(soup.new_tag("div", attrs={"class": "table-scroll", "tabindex": 0}))
@@ -217,7 +218,7 @@ def render(out, version, sha, packages, runtime, references, coverage):
                                   text=description, page=(package_labels[route] + " · " + title if route in package_labels else title)))
             results.append((ctx, dict(title=title, body=body, toc=toc, api=api)))
         search = out / f"search.{lang}.json"
-        dump(search, index)
+        dump(search, search_index.prepare(index, lang, packages))
         digest = fingerprint(search)
         for ctx, info in results:
             html = ENV.get_template("page.html").render(**ctx, **info, search=digest)

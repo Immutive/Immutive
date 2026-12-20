@@ -1,37 +1,38 @@
 # Display and export
 
-A comparison records which values changed. Use `ForDisplay` to decide how those values appear in a table, tree or report. You can format the same comparison several ways.
+Use `ForDisplay` to [hide fields](#visibility), [switch languages](#language) or [export a table](#tables) from one comparison. The original changes remain available.
 
 ## Format the coordinates as three digits {#export}
 
-Return to [the full comparison](../comparison/#compare) so that `diff` includes both A and B. Set the integer format to `"D3"` and call `RenderMarkdown` to get the report as a string.
+Add this after the [full comparison](../guide/#run). `RenderMarkdown` returns a string.
 
 {{code:basicDisplay}}
 
-The two modified rows in `markdown` show the X coordinates with leading zeros.
+| Field | Integers in `diff` | Text in `markdown` |
+|---|---|---|
+| A / Position / X | 10 → 15 | `010` → `015` |
+| B / Position / X | 20 → 25 | `020` → `025` |
 
-| Path | Before | After |
-|---|---:|---:|
-| Items / A / Position / X | `010` | `015` |
-| Items / B / Position / X | `020` | `025` |
+Print `markdown` with `Console.WriteLine(markdown)`. Change `"D3"` to `"D4"` and run again. A’s new X appears as `0015`. For other formats use `RenderHtml`, `RenderJson` or `RenderXml`.
 
-The values in `diff` are still integers. To see the difference, add the snippet after the comparison in [the starter program](../guide/#run) and print `markdown` with `Console.WriteLine(markdown)`. Change `"D3"` to `"D4"` and run again. The new X coordinate of A appears as `0015`.
+## Exclude a change or hide it? {#visibility}
 
-Use `RenderHtml`, `RenderJson` or `RenderXml` for other formats. To reopen the user's selection later, [save the selection separately](../migration/).
+Both X coordinates changed. To show **only A (10 → 15)**, decide whether B belongs in the total.
 
-## Choose what to show {#visibility}
+| Operation | Count | Hidden | B (20 → 25) |
+|---|---:|---:|---|
+| [`Select` A’s X before comparing](../comparison/#select) | 1 | 0 | Outside the comparison |
+| Compare both, then `ForDisplay` | 2 | 1 | Still in `compact.Changes` |
 
-[Selecting only A](../comparison/#select) leaves B out of the comparison. If one screen needs a shorter list and another needs the full result, compare both points and hide fields when you create each view.
-
-**Hiding is a display option.** A result can still contain hidden values and raw keys. Check permissions on the server and send only the data the user may access.
-
-To hide only A's X coordinate in the full comparison, obtain its [logical path](../selection/#identity). The narrow read finds the location. `diff` is still the original comparison of **both** points.
+[Run the second case](../core/#start). The narrow read finds the [path](../selection/#identity) to B’s X coordinate. Use the full `diff` for the display.
 
 {{code:coreHide}}
 
-In [the Core example](../core/#start), `compact.ChangeCount` remains **2**, `HiddenChangeCount` is **1** and the only fully visible change is B's X from 20 to 25. `compact.Changes` also contains the hidden change. Inspect [`Visibility`](../api/structurechangevisibility/) on each entry. A group with a hidden child can be `PartiallyVisible`. `UnrepresentedChangeCount` counts visible changes with no display node representing them directly.
+`compact.ChangeCount` is **2** and `HiddenChangeCount` is **1**. **Check permissions before sending data**. Hidden values and raw keys can remain accessible.
 
-Use `WithType` for a declared type, `WithMember` for all occurrences of a member, `WithElement` for a collection's elements or `WithPath` for one location. Set `Hidden` or `Order` on the [item style](../api/structureitemstyle/). More specific rules take precedence. Setting the same target again replaces its settings. To include unchanged rows in a comparison, set `DifferencesOnly = false`.
+Inspect [`Visibility`](../api/structurechangevisibility/) for each change. A group with a hidden child can be `PartiallyVisible`. `UnrepresentedChangeCount` counts visible changes without a direct display node.
+
+To apply [`Hidden` or `Order`](../api/structureitemstyle/), use `WithPath` for one location, `WithElement` for collection elements, `WithMember` for every occurrence of a member and `WithType` for a declared type. Specific rules win. Setting a target again replaces its settings. Set `DifferencesOnly = false` to include unchanged rows.
 
 ## Format numbers without changing equality {#formats}
 
@@ -79,17 +80,13 @@ In the [payment service](../examples/#service), a request has a timeout and a li
 
 {{code:time}}
 
-**Hide retry limit** starts with the original two-field `diff`. Set `language` to a `CultureInfo` for the desired UI language.
+To display both fields, use the [original two-field comparison](../examples/#compare) `diff`. Set `language` to a `CultureInfo` for the desired UI language.
 
 {{code:style}}
 
-{{code:compact}}
-
-`WithMember` hides every occurrence of `Retry.MaxAttempts` in this view. Use `WithPath` to target one location. To show both fields again, replace the last block with this line.
-
 {{code:display}}
 
-In the view with the retry limit hidden, set the timeout back to **1000**. The visible list is empty, but `ChangeCount` and [`HiddenChangeCount`](../api/structuredisplaycomparison/#member-hiddenchangecount) are both 1. The app can show “1 change hidden.”
+[Restore the timeout to 1000 with attempts hidden](../playground/?compact=1&ms=1000). The visible list is empty, but `ChangeCount` and [`HiddenChangeCount`](../api/structuredisplaycomparison/#member-hiddenchangecount) are both 1. The app can show “1 change hidden.”
 
 ## Connect a table to the tree {#mapping}
 
@@ -105,9 +102,15 @@ A [display node](../api/structuredisplaynode/) can use a friendly heading such a
 
 Follow `GetSourcePath()` back to the logical location. `DirectChange` identifies a change on this node. `RelatedChange` can point to the addition of an ancestor. Use `EnumeratePairs()` to align different layouts and handle a missing side. [See the collection example]({{github}}/tests/DisplayContracts/CollectionDisplay.cs).
 
-## Switch the report language {#language}
+## Switch languages and verify hidden changes {#language}
 
-The [sample project]({{base}}sample.zip) registers labels with `[assembly: StructureDisplayResource(typeof(Labels))]`. Switch the UI culture, call `ForDisplay` again and export the new view.
+**Keep the same `diff`.** Set `language` to `CultureInfo.GetCultureInfo("ja")` or `CultureInfo.GetCultureInfo("en")` and call `ForDisplay` again. The [sample]({{base}}sample.zip) registers labels with `[assembly: StructureDisplayResource(typeof(Labels))]`.
+
+Use the [two-field comparison](../examples/#compare) and hide the retry limit for this report.
+
+{{code:style}}
+
+{{code:compact}}
 
 {{code:output}}
 
@@ -116,8 +119,10 @@ The [sample project]({{base}}sample.zip) registers labels with `[assembly: Struc
 | `Policy_TimeoutMs` | Timeout | タイムアウト |
 | `Retry_MaxAttempts` | Max attempts | 最大試行回数 |
 
-The path, values and change count stay the same. Use `GetMissingTranslations` on the full schema to check labels. Supply additional resource keys for text the app chooses at runtime.
+[Open the report with attempts hidden](../playground/?compact=1&tab=report) and switch languages. In either language, `view.ChangeCount` is **2** including **1** in `view.HiddenChangeCount`. Match `view.Changes` by `item.Change.Path` to verify both changes, including the hidden limit **2 → 3**. Only the labels change.
 
-Use [`StructureLabels`](../api/structurelabels/) for report headings and notes. A directly supplied label wins. For other labels, `ResourceResolver` receives keys such as `RenderLabels.Added` and the UI culture. Returning null uses Japanese for ja and its variants, English otherwise. Include the `{0}` placeholder in count formats. A missing required placeholder throws `FormatException`.
+Use `GetMissingTranslations` on the full schema. Add resource keys for text chosen at runtime.
 
-[API reference](../api/structuredisplaycomparison/) · [Tests for visibility and change counts]({{github}}/tests/DisplayContracts/DisplayChanges.cs)
+[`StructureLabels`](../api/structurelabels/) controls report headings and notes. Explicit labels win. Otherwise `ResourceResolver` receives keys like `RenderLabels.Added` and the UI culture. Returning null uses Japanese for ja and its variants, English otherwise. Include the required `{0}` in count formats to avoid `FormatException`.
+
+[Display API](../api/structuredisplaycomparison/) · [Visibility and count tests]({{github}}/tests/DisplayContracts/DisplayChanges.cs)

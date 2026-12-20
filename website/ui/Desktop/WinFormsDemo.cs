@@ -12,7 +12,9 @@ internal static class WinFormsDemo
         var items = Cart.StructureFields.Items.Source;
         using var editor = StructureEditor.Create(session);
         using var grid = StructureGrid.Create(session, items);
+        // </snippet>
 
+        // <snippet winformsPanel>
         using var window = new Form { Text = "Cart", ClientSize = new Size(640, 440) };
         editor.Dock = DockStyle.Fill;
         grid.Dock = DockStyle.Bottom;

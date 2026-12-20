@@ -40,12 +40,35 @@
     <h1>Define once. <span>View anywhere.</span></h1>
     <p>{{ overview }}</p>
     <nav class="start-links" aria-label="{{ t('Explore','次に読む') }}">
-      <a href="{{ local }}overview/">{{ t('Choose packages','パッケージを選ぶ') }} {{ icon('arrow',15) }}</a>
+      <a href="#demo">{{ t('Try it','試してみる') }} {{ icon('arrow',15) }}</a>
+      <a href="{{ local }}overview/">{{ t('Packages','パッケージを選ぶ') }} {{ icon('arrow',15) }}</a>
       <a href="{{ local }}guide/">{{ t('Install and run','導入と実行') }} {{ icon('arrow',15) }}</a>
     </nav>
   </div>
-  <img class="diagram" src="{{ base }}assets/views.svg" alt="{{ t('One schema connects a tree of fields to a table and a comparison.', '1つのスキーマから階層・一覧・差分の表示を作る。') }}" width="568" height="340">
+  <figure class="preview">
+    <figcaption>{{ t('Core example · Compare two lists of points by ID', 'Core の実行例 · 点を ID で照合して比較') }}</figcaption>
+    <pre tabindex="0"><code>{{ prepared.basicBoth|safe }}</code></pre>
+    <table aria-label="{{ t('Changes to the X coordinates in the original example','最初の例で変わった X 座標') }}">
+      <thead><tr><th scope="col">Id</th><th scope="col">{{ t('Field','項目') }}</th><th scope="col">{{ t('Before','変更前') }}</th><th scope="col">{{ t('After','変更後') }}</th></tr></thead>
+      <tbody>
+      {% for change in initial.cases.both[0].changes %}
+        <tr><th scope="row">{{ change.id }}</th><td>Position.X</td><td>{{ change.before }}</td><td>{{ change.after }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </figure>
 </section>
+<div class="prerequisite">
+  <span>{{ t('You supply the model, C# attributes and input lists. Core generates Data.StructureSchema for comparison and Data.StructureFields for selection.',
+             '用意するのは属性を付けた C# モデルと変更前後の一覧です。Core が比較用の Data.StructureSchema と項目選択用の Data.StructureFields を生成します。') }}</span>
+  <a href="{{ local }}adoption/#manual">{{ t('Compare with handwritten C#','自前の C# と比べる') }} {{ icon('arrow',15) }}</a>
+</div>
+<nav class="package-links" aria-label="{{ t('Package guides','パッケージ別ガイド') }}">
+  {% for key,label in [('core',t('Core · Read and compare','Core · 読み取りと比較')),('validation',t('Validation · Check a model','Validation · 単独検証')),('editing',t('Editing · Edit a draft','Editing · 下書き')),('ui',t('UI · Forms and grids','UI · フォームと表'))] if key in chapters %}
+  <a href="{{ local }}{{ key }}/">{{ label }}</a>
+  {% endfor %}
+</nav>
+
 {% elif demo %}
 <div class="intro">
   <div><h1>{{ t('Review service settings','サービス設定を操作する') }}</h1>

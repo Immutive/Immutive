@@ -17,7 +17,9 @@ internal static class WpfDemo
         var items = Cart.StructureFields.Items.Source;
         using var editor = StructureEditor.Create(session);
         using var grid = StructureGrid.Create(session, items);
+        // </snippet>
 
+        // <snippet wpfPanel>
         var panel = new W.DockPanel { Background = System.Windows.Media.Brushes.White };
         grid.Height = 100;
         W.DockPanel.SetDock(grid, W.Dock.Bottom);

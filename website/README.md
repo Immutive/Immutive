@@ -22,7 +22,7 @@ Extract UI snippets from the [Windows project](ui/Desktop/) and [Blazor host](..
 
 ## Pair each step with its result
 
-The home page is the tutorial. Give each step a short explanation and pair the C# on the left with its result on the right. Stack the two on narrow screens. Link from the relevant guide chapters to each step.
+The home page opens with the `basicBoth` comparison and its recorded C# output for the original inputs. Show the model and generator requirements next to it. A schema-only opening hides the outcome until a reader interacts. A separate introduction adds navigation to see the inputs. Keep the tutorial on the same page, with its own results for each selection. Give each step a short explanation and pair the C# on the left with its result on the right. Stack the two on narrow screens. Link from the relevant guide chapters to each step.
 
 | Step | C# | What the reader sees |
 |---|---|---|
@@ -50,6 +50,12 @@ Keep `basicModel`, `basicBefore` and `basicAfter` in the schema chapter, and `ba
 2. Write paired English and Japanese [guides](content/) using the same heading IDs and `{{code:name}}` tokens. Use `{{install}}` and `{{diagram}}`, `{{packages}}`, `{{references}}` for version-specific setup. Guard optional sections with package markers such as `<!-- editing -->` and `<!-- /editing -->`. Keep generated API translations current.
 3. After [setup](operations.md), run `python eng/dev.py check quick` and `python eng/dev.py check website`. Check all six home page results against C#, including the case where B stays unchanged and B alone is selected. Verify keyboard navigation, mobile layout and boundaries between packages. Test corrections and recovery when changing version handling.
 4. Separate development behavior from the release decision in [#16](https://github.com/Immutive/StructuralView/issues/16). Editing and device acceptance are tracked in [#171](https://github.com/Immutive/StructuralView/issues/171) and [#191](https://github.com/Immutive/StructuralView/issues/191).
+
+## Search, state and reader regressions
+
+- Record each search task, package and expected destination in [search_queries.tsv](search_queries.tsv) before tuning. Use [search_index.py](search_index.py) to associate primary and related terms with existing sections and API names. Keep actions such as undo and discard distinct. [search_test.py](search_test.py) checks the lazy index request and matches the URL and fragment, allowing variable signature hashes. Require exact API queries to rank first and tasks to reach a relevant result in the first three. Check ranking and size in each language.
+- [playground_test.py](playground_test.py) pauses startup, delays responses and injects failures. It runs the real C# code. Only show a labelled recording for matching inputs. Discard stale responses after changing options or navigating through history.
+- [reader_test.py](reader_test.py) checks section anchors and evidence terms for each available package. Run `python website/reader_test.py --site artifacts/website` for the initial character and code line counts in the selected sections. Sections can overlap. These counts cannot measure comprehension or actual reading effort. Give independent reviewers only the questions from [#250](https://github.com/Immutive/StructuralView/issues/250), then check their actions and answers against the criteria.
 
 ## First-use evaluation
 

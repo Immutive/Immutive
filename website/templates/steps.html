@@ -89,4 +89,8 @@
     <a id="continue" data-step="compare" hidden href="{{ local }}concepts/">{{ t('Next in the guide · Schema and data','ガイドへ進む　スキーマとデータ') }} {{ icon('arrow',16) }}</a>
   </div>
 </section>
+<nav class="try-next" aria-label="{{ t('Beyond the tutorial','チュートリアルの応用') }}">
+  <a href="{{ local }}examples/">{{ t('Examples by task','目的別の実行例') }}</a>
+  <a href="{{ local }}playground/?scope=time">{{ t('Playground · Compare one setting in C#','Playground · 設定を 1 項目だけ比較する') }} {{ icon('arrow',15) }}</a>
+</nav>
 <script type="application/json" id="sample-data">{{ dict(initial=initial, source=prepared)|tojson }}</script>

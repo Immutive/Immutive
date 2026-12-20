@@ -4,29 +4,38 @@ Decide whether you need one answer, a one-pass aggregate or a result people can 
 
 ## Choose how much to evaluate {#evaluation}
 
-| Question | Measure | What can still run |
+| Goal | Measure | Stopping point |
 |---|---|---|
-| Did anything change? | [`HasChanges`](../api/structurecomparison/#member-haschanges) | Stops at the first change. Matching can already have read all the keys. |
-| How many changes? | [`VisitChanges`](../api/structureschema-1/#member-visitchanges) | Sends events as it compares. Use `VisitValues` for a single input. |
-| What changed, and where? | `diff.Changes.ToArray()` | Finishes enumeration, keeps details and allocates the array. Reuse `diff.Before` and `diff.After`. |
-| What should another screen show? | [`ForDisplay` and rendering](../display/#tables) separately | Formatting and layout can cost more than detecting the change. |
+| Detect a change | [`diff.HasChanges`](../api/structurecomparison/#member-haschanges) | First difference or end. Matching may have read all keys. |
+| Count once | [`schema.VisitChanges`](../api/structureschema-1/#member-visitchanges) | End for a full count. Returning `false` from a callback stops the visit and makes it return `false`. |
+| Reopen details | `diff.Changes` | As far as you enumerate. `ToArray()` consumes all changes and allocates an array. |
+| Show another view | [`ForDisplay` and rendering](../display/#tables) | Measure each separately. Formatting and layout can cost more than change detection. |
 
-[Run the Core examples](../core/#start) with the [two point lists](../concepts/#inputs). The visitor counts both coordinate changes. A list with A modified and B removed also gives **2**. Counting only `Modified` would miss the removal. Place the counter type inside the containing class and the call inside a method.
-
-{{code:coreVisitor}}
+[Run the counter](../core/#start) on the [two point lists](../concepts/#inputs). Call this inside a method.
 
 {{code:coreCount}}
 
-`complete` is `true` and `counter.Total` is **2**. Pass a struct by `ref` to receive its final state or pass a class directly. Return `false` in a callback to stop early. The visit then returns `false`. Events already received remain in effect, including when a later callback throws. To keep a [visit path](../api/structurevisitpath/) after a callback, use `ToPath()` inside it.
+**`counter.Total` is 2** and `complete` is `true`. If A changes and B disappears, the total is still 2. Count both `Modified` and `Structural` callbacks to include the removal.
 
-For a [value visitor](../api/istructurevaluevisitor/), `Enter` precedes children and `Leave` follows a completed group. `Value<T>` receives each scalar, including null. [Check early termination]({{github}}/tests/SelectionContracts/ArrayVisits.cs).
+<details><summary>Counter definition to put inside the containing class</summary>
+{{code:coreVisitor}}
+</details>
 
-## Keep only results you need {#memory}
+Pass a struct by `ref` or a class directly. Stopping or throwing never undoes earlier callbacks. Call [`path.ToPath()`](../api/structurevisitpath/) inside a callback to retain the path.
 
-- Reuse the schema across immutable inputs. `Select` can skip unrequested calculations. Keys and predicate inputs may still be needed. [Share expensive intermediate calculations]({{github}}/benchmarks/price-sharing.md) explicitly when getters use the same data.
-- Reuse the same [comparison](../comparison/#reuse) for a summary and its details. Values and failures can be reused. A new `Read` starts a separate evaluation. Identical references can skip getters entirely.
-- Release the comparison, trees and displays when the review ends. With `Where` or `WhereDisplayValue`, keeping even one side can retain both inputs. [Check retention]({{github}}/tests/ChangeReuse/SnapshotSharing.cs).
-- For large exports, use `WriteHtml` or a similar writer to avoid constructing the whole output string in your code. Intermediate display data and the writer's own buffers still consume memory.
+For one input, use [`VisitValues`](../api/istructurevaluevisitor/). `Enter` precedes children, `Leave` follows a completed group and `Value<T>` receives each scalar, including null. [Early termination tests]({{github}}/tests/SelectionContracts/ArrayVisits.cs).
+
+## Share definitions or evaluated results? {#memory}
+
+| Reuse | What it saves |
+|---|---|
+| Same schema across inputs | Field definitions and rules. Each `Read` or `Compare` starts a new evaluation. |
+| Same [comparison](../comparison/#reuse) for summary and detail | Already evaluated values, failures and changes. Keep `diff.Before` and `diff.After` for this comparison. |
+| One baseline for multiple comparisons | Use `CompareTrees` on standalone reads from the same schema instance. |
+
+`Select` can skip unrequested calculations. Keys and predicates may still need values. Identical references can bypass reads. [Share expensive intermediate calculations]({{github}}/benchmarks/price-sharing.md) explicitly.
+
+Release comparisons, trees and displays after use. With `Where` or `WhereDisplayValue`, [keeping one side can retain both inputs]({{github}}/tests/ChangeReuse/SnapshotSharing.cs). For large exports, `WriteHtml` avoids a single output string. Display data and writer buffers still use memory.
 
 ## Read the numbers and reproduce the checks {#measure}
 

@@ -1,32 +1,35 @@
 # Read a point by ID
 
-What is the X coordinate of point A? In the [first input](../concepts/#inputs), A is at (10, 1) and B is at (20, 2). We want **10**, even if the list starts with B.
+Point A is at (10, 1) and B is at (20, 2). [Track A by key](#keys) to get **10** for X even when B comes first.
 
 ## Read one value {#read}
 
-Use the [point model](../concepts/#model) and the variable `before` from the previous chapter. You can also [run the sample](../guide/#app) and step through `website/sample/Exercises.cs`.
+Use the [generated fields](../concepts/#model) and [first input](../concepts/#inputs). Follow `Items` to A, then `Position.X`.
 
 {{code:lookup}}
 
-1. `Data.StructureFields` gives you the fields generated from the model. Follow `Items` to the element with ID `"A"`, then to `Position.X`.
-2. `schema.Select(xA)` creates a schema for that one field. You can reuse `schema` to make other selections.
-3. `selected.Read(before)` reads that input. LINQ’s `Single()` expects exactly one result in `Values`.
+**`current.Value` is 10** and `current.Status` is `Present`. `Select` creates a reusable definition. `Read` applies it to one input. LINQ’s `Single()` expects exactly one result. [Run Exercises.cs](../guide/#app).
 
-Inspect `current`. Its `Status` is `Present`, and its `Value` is the integer **10**.
+## Track a key or a position after sorting {#keys}
 
-## Reverse the list {#keys}
+Reverse A, B to B, A without moving either point in space. Choose the matching rule when defining the list.
 
-Create a new snapshot with B first and A second. The original `before` still starts with A.
+| Follow | Selection | Before → after |
+|---|---|---|
+| The same point | [`ByKey("A")`](../api/generator/#ByKey) | A → A, X stays **10** |
+| The first slot | `ByIndex(0)` | A → B, X goes **10 → 20** |
+
+For the [keyed list](#read), `StructureSchemaKey` marks `Id`. Keys must be unique and non-null within the list. An integer key still identifies an item by key.
 
 {{code:reversePoints}}
 
-`moved.Value` is still **10**. [`ByKey("A")`](../api/generator/#ByKey) follows the `Id` marked with `StructureSchemaKey`. Each item needs a unique, non-null ID within this list. `ByIndex(1)` works only for lists that match elements by position.
+`moved.Value` is **10**. Comparing the full keyed lists gives one [`Reordered`](../comparison/#changes).
 
-What if the question is “Who occupies the first slot?” Use the same model and override its key attribute in a separate reflection schema.
+`ByIndex` requires a positional list. It counts from zero before filtering. [Run the example](../core/#start) to see the first slot’s ID change from **A → B** (`Modified`).
 
+<details><summary>Override the key with a positional reflection schema</summary>
 {{code:corePosition}}
-
-`occupant` is **Modified, A → B**. `ByIndex(0)` follows the zero-based position in the original enumeration, before filtering. The full keyed comparison reports one [reorder](../comparison/#changes). You must choose the matching rule when defining the sequence. You cannot switch a keyed list to positional matching by passing an integer key. [Compare the two rules locally](../core/#start).
+</details>
 
 ## Read every X coordinate {#scope}
 
@@ -42,31 +45,34 @@ Ask for C first, then A. The input contains only A and B.
 
 {{code:missing}}
 
-| Requested ID | `SelectionIndex` | `Status` | What you learned |
+| ID | `SelectionIndex` | `Status` | Result |
 |---|---|---|---|
-| C | 0 | `Missing` | No item has ID C |
+| C | 0 | `Missing` | `Path` stops at `Items` |
 | A | 1 | `Present` | X is 10 |
 
-For C, `Path` stops at `Items`. Keep the requested IDs in order and use each result’s `SelectionIndex` to find the original request. The result’s position alone can be misleading when a request uses `All()`.
+Keep IDs in request order. Use `SelectionIndex` to identify the request because `All()` can return several values.
 
-Here `X` is an `int`. In a model with a nullable field, check `Status` before interpreting a null value. `Present` means the read reached the field, even when its value is null. `NullAncestor` means a parent was null and the read stopped early.
+## Distinguish null, missing values and failures {#states}
 
-## Tell a failed read from a reported error {#states}
+Check [`StructureValue.Status`](../api/structurevalue/#member-status) before interpreting `Value`.
 
-[`StructureValue.Status`](../api/structurevalue/#member-status) tells you whether the read reached the field. A sensor can report an error in a field that was reached successfully.
+| What happened | Result | What to do |
+|---|---|---|
+| The requested key is absent | `Missing` | Check the requested ID. |
+| A parent was null | `NullAncestor` | Inspect the parent. |
+| The field itself is null | `Present` | Handle the null value. |
+| A sensor reported an error | `Present` | Inspect the error stored in the field. |
+| A getter threw | Exception when evaluated | Fix the input or rule and start a new evaluation. Reusing the result can repeat the failure. |
 
+A sensor goes from `Error("OFFLINE")` to a valid zero. [Run this check](../core/#start). `old.Status` is **Present** and `recovered` is **true**.
+
+<details><summary>Check the sensor’s reported state in C#</summary>
 {{code:coreState}}
+</details>
 
-`old.Status` is **Present** and `recovered` is **true**. The sensor went from `Error("OFFLINE")` to a valid zero. [Run the Core examples](../core/#start) to check this case.
+[`StructureReportValue<T>`](../api/structurereportvalue-1/) distinguishes `Value`, `Text`, `Unavailable` and `Error`. `Text("0")` and `Value(0)` look alike but compare differently.
 
-| What happened | How to detect it |
-|---|---|
-| Item absent or blocked by a null parent | `Missing` or `NullAncestor`. Check this before interpreting `Value`. |
-| Field reached | `Present`. Inspect the actual value, including a possible null. |
-| Reading, substitute text, pending result or reported error | Match [`StructureReportValue<T>`](../api/structurereportvalue-1/) against `Value`, `Text`, `Unavailable` or `Error`. `Text("0")` and `Value(0)` look alike but compare differently. |
-| Getter threw an exception | Evaluation fails when the value is demanded. Correct the input or rule and start a new evaluation. Reading the same result can repeat the failure. |
-
-To navigate the hierarchy of a `StructureTree`, follow `Root.Children`. Enumerate [nodes](../api/structurenode/) for groups and scalars or `EnumerateScalars()` for leaves. Read `Value` only on a scalar. An empty list is a group with no children. A null list gives a null scalar at the list itself.
+Follow `Root.Children` for [groups and scalars](../api/structurenode/) or use `EnumerateScalars()` for leaves. Only scalars have a `Value`. An empty list is a group with no children. A null list is a null scalar.
 
 ## Build a picker and navigate nested lists {#lists}
 

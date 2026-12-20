@@ -1,33 +1,49 @@
 # 比較
 
-`Compare` は 2 つのスナップショットを照合し、どの項目がどう変わったかを返します。どこまで比較するかは、呼び出しに使うスキーマで決まります。
+1 つの時点の値を読むなら [`Read`](../selection/#read)、2 つの時点の要素を照合するなら `Compare` を使います。[変更の有無・件数・明細から操作を選ぶ](#reuse)
 
 ## 一覧全体を比較する {#compare}
 
-[最初の入力](../concepts/#inputs)を使います。変更後の X 座標は A が 15、B が 25 です。`Data.StructureSchema` は `Item.Id` をキーにして、A 同士、B 同士を照合します。
+[生成したスキーマ](../concepts/#model)は `Item.Id` で点を照合します。[変更前後の一覧](../concepts/#inputs)を渡します。
 
 {{code:basicBoth}}
 
-戻り値の [`StructureComparison`](../api/structurecomparison/) は、変更前のツリー `diff.Before`、変更後のツリー `diff.After`、変更の一覧 `diff.Changes` を持ちます。変更の有無だけを知りたい場合は `diff.HasChanges` を使います。
+`diff.Changes` に `Position.X` の[変更が 2 件](../?file=compare#demo)あります。各変更の `Path` で要素と項目を特定できます。
 
-[一覧全体の比較結果](../?file=compare#demo)には、`Position.X` の変更が 2 件あります。各変更の `Path` から対象の ID と項目を、`Before` と `After` から変更前後の値を確認できます。
+| 操作 | A の X | B の X |
+|---|---|---|
+| `Read(before)` | 10 | 20 |
+| `Read(after)` | 15 | 25 |
+| `Compare(before, after)` | 10 → 15 | 20 → 25 |
 
-| ID | 変更前の Position.X | 変更後の Position.X |
-|---|---:|---:|
-| A | 10 | 15 |
-| B | 20 | 25 |
+すでに [`StructureComparison`](../api/structurecomparison/) があれば、`diff.Before` と `diff.After` のツリーで比較に使った値を確認できます。[絞り込みの条件によっては単独で読んだ場合と対象が変わります](#matching)。
 
 ## A の X 座標だけを比較する {#select}
 
-一覧全体を比較したコードを次のコードに置き換えます。`ByKey("A")` で ID が A の要素を指定し、`Select` でその `Position.X` に絞ったスキーマを作ります。
+一覧全体の比較を次のコードに置き換えます。`ByKey("A")` で要素を指定し、`Select` でその X 座標だけに比較対象を絞ります。
 
 {{code:basicA}}
 
-[「A のみ」で試す](../?scope=a&file=compare#demo)と、変更は **A の 10 → 15 の 1 件** です。B の値も変わっていますが、この比較の対象から外れます。
+- [A のみ](../?scope=a&file=compare#demo)では **1 件**（10 → 15）。B は比較対象外です。
+- [B のみで B を変更しない場合](../?scope=b&keepB=1&file=compare#demo)は **0 件**。一覧全体には A の変更が 1 件残ります。
 
-次に「B のみ」を選び、「B は変更しない」にチェックを入れてください。選択範囲では変更が 0 件でも、一覧全体では A の変更が 1 件残ります。全件を確認するには、選択前のスキーマで比較します。
+2 件とも数えて A だけを表示するには、一覧全体を比較してから [`ForDisplay` で B の X の変更を隠します](../display/#visibility)。比較対象外の変更は表示時に戻せません。
 
-両方を変更件数に残す場合は、[表示時にだけ A を隠します](../display/#visibility)。`Select` で外した項目を `ForDisplay` で戻すことはできません。
+## 変更の有無・件数・明細で操作を選ぶ {#reuse}
+
+点 A と B が両方変わる例で、結果をどう使うかによって選びます。
+
+| 目的 | 操作 | 停止条件 |
+|---|---|---|
+| 変更の有無だけ知る | [`diff.HasChanges`](../api/structurecomparison/#member-haschanges) → `true` | 最初の差分まで。変更なしなら最後まで。照合用のキーは先に読む場合がある |
+| 1 回で全件を集計する | [`schema.VisitChanges`](../performance/#evaluation) → カウンターは **2** | 通知ごとに `true` で続行、`false` で停止。メソッドの戻り値は完了の有無 |
+| 後で明細を開く | [`diff.Changes`](../api/structurecomparison/#member-changes) → A と B | 必要なところまで列挙。読み取った変更を再利用できる |
+
+有無を確認してから詳細を開くなら、`HasChanges` を調べた後も**同じ `diff` を保持**します。`Read` や `Compare` を呼び直すと新しい評価になります。[表示](../display/#language)を終えるまで両側の入力を固定してください。
+
+基準を共有するには、**同じスキーマインスタンス**で単独に読んだ 2 つのツリーを [`CompareTrees`](../api/structureschema-1/#member-comparetrees) に渡します。`Select` や `RestoreSelection` をやり直した別のインスタンスのツリーや、前の比較の `After` を渡すと `ArgumentException` が発生します。[絞り込みで対象が変わる例](#matching)
+
+[入力の単位と型をそろえる例]({{github}}/tests/ChangeReuse/CommonOrder.cs) · [再利用と例外のテスト]({{github}}/tests/ChangeReuse/TreeReuse.cs)
 
 ## 変更の種類ごとに結果を読む {#changes}
 
@@ -69,11 +85,3 @@ A の ID の表記だけを `a` に変え、座標と B は元のままにしま
 Reflection で直下の項目をキーにするなら `KeyMember`、計算したキーなら `KeyBy` を使います。[`WithComparer`](../api/structureschema-1/#member-withcomparer) は照合後の値の判定に使います。等価なキーには同じハッシュ値が必要です。大文字と小文字を区別しないと、**同じ一覧にある** A と a は重複になります。[設定の保存](../selection/#contracts)には安定した規則 ID を使います。
 
 [状態を持つ値](../selection/#states)が独自の型なら [`WithVariant`](../api/structureschema-1/#member-withvariant) で元のオブジェクトを保持したまま通常の金額を抽出できます。`WithVariantComparer` と `WithVariantFormat` には通常値とそれ以外の規則を別々に指定します。価格未着を 0 と表示しても確定した 0 と区別できます。[独自の価格型を使った例]({{github}}/tests/TypedPricing/StatefulPrices.cs)
-
-## 結果をどこまで再利用するか決める {#reuse}
-
-`Read` と `Compare` は呼ぶたびに新しい評価を始めます。結果を使い終えるまで両側の入力を書き換えないでください。同じ比較結果を複数の[表示](../display/)で使えます。
-
-比較の基準を共有するには、絞り込みの例のように、**同じスキーマインスタンス**の `Read` の結果同士を [`CompareTrees`](../api/structureschema-1/#member-comparetrees) に渡します。`Select` や `RestoreSelection` をやり直すと別のインスタンスになります。別のインスタンスのツリーや前の比較の `After` を渡すと `ArgumentException` が発生します。比較結果の片側にはすでに相手側の条件判定が反映されている場合があるためです。入力の形式が異なる場合は先に[単位と型をそろえます]({{github}}/tests/ChangeReuse/CommonOrder.cs)。
-
-[評価とメモリの計測](../performance/) · [再利用と例外のテスト]({{github}}/tests/ChangeReuse/TreeReuse.cs)

@@ -34,18 +34,26 @@ Blazor から見れば Editing が直接の依存先で、Validation と Core �
 
 ## プロジェクトを分けている場合 {#projects}
 
-1. **モデル**　型を宣言するプロジェクトに、その宣言で使う属性のパッケージを参照します。構造だけなら Core です。Core の NuGet に C# の Source Generator が含まれ、ビルド時に `StructureSchema` と `StructureFields` が生成されます。[手動定義や Reflection](../concepts/#sources) も選べます。
+**モデルを宣言する側で生成し、画面から利用します。** 同じ製品バージョンで両方を再ビルドしてください。
+
+| プロジェクト | 必要な参照 |
+|---|---|
+| モデル DLL | 構造だけなら Core。NuGet に付属する生成器が `StructureSchema` と `StructureFields` を生成 |
 <!-- validation -->
-2. **アプリケーション**　データを検査するプロジェクトには Validation を参照します。モデルで `[StructureRule]` を使う場合は、モデル側でも Validation が必要です。
+| 項目間の規則 | `[StructureRule]` を付けるモデル側と、検査を実行する側に Validation |
 <!-- /validation -->
 <!-- editing -->
-3. **編集を提供する層**　`[GenerateStructureEdits]` を宣言するモデルと `BeginEdit` を呼ぶ側に Editing が届くようにします。セッションをどこまで共有するか、いつ保存するかはアプリが決めます。
+| 下書きを扱う層 | `[GenerateStructureEdits]` を宣言するモデルと、`BeginEdit` を呼ぶ側に Editing |
 <!-- /editing -->
 <!-- ui -->
-4. **画面**　UI 用のパッケージは画面プロジェクトに置きます。例えば Web 画面を追加してもモデルに Web の依存は入りません。
+| 画面 | 使う UI のパッケージだけ。モデル側には不要 |
 <!-- /ui -->
 
-同じプロジェクトにまとめる場合は、使う機能を含む最小の参照で始めます。すべて同じ製品バージョンにそろえ、モデルと利用側を再ビルドしてください。
+<!-- blazor -->
+例えば規則と編集を含むモデル DLL には Editing、Web 画面には Blazor を追加します。DLL に Web の依存は入りません。
+<!-- /blazor -->
+
+1 プロジェクトなら必要な機能を含む最小の参照で始めます。生成器を使えない場合は[手動定義や Reflection](../concepts/#sources)も選べます。
 
 <!-- next -->
 **開発版を試すとき**　図はこのコミットの構成です。配布済みの Core で試せる範囲と、開発版のプロジェクト参照・生成器の設定は[導入と実行](../guide/#packages)で確認してください。
