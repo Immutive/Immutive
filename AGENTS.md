@@ -1,6 +1,6 @@
 # StructuralView の開発を始めるとき
 
-[Immutive 共通開発方針 第1版](https://github.com/Immutive/StructuralView/issues/256)を適用する。共通方針の管理先は `Immutive/.github` の `README.md`。リンク先には採用時の全文を残す。方針の改訂時は製品への影響を確認し、PR で採用版を更新する。
+[Immutive 共通開発方針 第1版](https://github.com/Immutive/.github/blob/50e00a3130f13f6956a0cfc5e5eecbd9875d9de1/README.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/README.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
 ## 設計判断の前に確認する版別方針
 
