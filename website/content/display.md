@@ -4,7 +4,7 @@ A comparison records which values changed. Use `ForDisplay` to decide how those 
 
 ## Format the coordinates as three digits {#export}
 
-Start with `diff` from [the comparison of both points](../comparison/#compare). Set the integer format to `"D3"` and call `RenderMarkdown` to get the report as a string.
+Return to [the full comparison](../comparison/#compare) so that `diff` includes both A and B. Set the integer format to `"D3"` and call `RenderMarkdown` to get the report as a string.
 
 {{code:basicDisplay}}
 

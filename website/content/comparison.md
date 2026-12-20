@@ -4,7 +4,7 @@
 
 ## Compare the whole list {#compare}
 
-Pass [the two lists of points](../concepts/#inputs) in order, first `before`, then `after`. The generated `Data.StructureSchema` uses `Item.Id` to match A with A and B with B.
+Use [the original inputs](../concepts/#inputs). In `after`, the X coordinates are 15 for A and 25 for B. The generated `Data.StructureSchema` uses `Item.Id` to match A with A and B with B.
 
 {{code:basicBoth}}
 

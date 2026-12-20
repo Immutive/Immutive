@@ -4,7 +4,7 @@
 
 ## 一覧全体を比較する {#compare}
 
-[点の一覧](../concepts/#inputs)を変更前、変更後の順に渡します。`Data.StructureSchema` は `Item.Id` をキーにして、A 同士、B 同士を照合します。
+[最初の入力](../concepts/#inputs)を使います。変更後の X 座標は A が 15、B が 25 です。`Data.StructureSchema` は `Item.Id` をキーにして、A 同士、B 同士を照合します。
 
 {{code:basicBoth}}
 
@@ -19,7 +19,7 @@
 
 ## A の X 座標だけを比較する {#select}
 
-次のコードに置き換えます。`ByKey("A")` で ID が A の要素を指定し、`Select` でその `Position.X` に絞ったスキーマを作ります。
+一覧全体を比較したコードを次のコードに置き換えます。`ByKey("A")` で ID が A の要素を指定し、`Select` でその `Position.X` に絞ったスキーマを作ります。
 
 {{code:basicA}}
 

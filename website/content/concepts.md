@@ -37,9 +37,7 @@ Both snapshots have type `Data`, so the same schema can read them.
 
 ## Keep the whole input stable {#snapshots}
 
-In [the tutorial’s Inputs step](../?file=inputs#demo), check **Keep B unchanged**. Replace the definition of `after` with this one to share the unchanged point B, the second item in `before`.
-
-{{code:basicKeep}}
+Both lists can share an unchanged item. [See the inputs with B unchanged](../?file=inputs&keepB=1#demo). The second item in the new list is the original point B, `before.Items[1]`.
 
 Keep **all reachable values** immutable, including collection order and keys. If a UI mutates a list in place, capture a separate snapshot before and after the edit. Passing the same reference twice can skip reads and lose the evidence of a change.
 

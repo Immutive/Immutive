@@ -4,7 +4,7 @@
 
 ## 座標を 3 桁で表示する {#export}
 
-[点 A と点 B を比較した結果](../comparison/#compare)の `diff` を使います。整数の書式に `"D3"` を指定し、`RenderMarkdown` でレポートを文字列として取得します。
+[一覧全体を比較するコード](../comparison/#compare)に戻し、A と B の両方を含む `diff` を使います。整数の書式に `"D3"` を指定し、`RenderMarkdown` でレポートを文字列として取得します。
 
 {{code:basicDisplay}}
 

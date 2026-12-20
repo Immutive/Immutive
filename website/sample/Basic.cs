@@ -68,10 +68,10 @@ internal static class Basic
     private static StructureComparison A(Data before, Data after)
     {
         // <snippet basicA>
-        var items = Data.StructureFields.Items;
         StructureComparison diff =
             Data.StructureSchema
-                .Select(items.ByKey("A").Position.X)
+                .Select(Data.StructureFields.Items
+                    .ByKey("A").Position.X)
                 .Compare(before, after);
         // </snippet>
         return diff;
@@ -80,10 +80,10 @@ internal static class Basic
     private static StructureComparison B(Data before, Data after)
     {
         // <snippet basicB>
-        var items = Data.StructureFields.Items;
         StructureComparison diff =
             Data.StructureSchema
-                .Select(items.ByKey("B").Position.X)
+                .Select(Data.StructureFields.Items
+                    .ByKey("B").Position.X)
                 .Compare(before, after);
         // </snippet>
         return diff;

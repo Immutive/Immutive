@@ -85,6 +85,19 @@ foreach (var change in diff.Changes)
 {data["basicModel"]}"""
 
 
+def walkthrough(data):
+    """Compile the same excerpts together as a reader moving from chapter to chapter."""
+    cases = []
+    for inputs in ("basicAfter", "basicKeep"):
+        for scope in ("basicBoth", "basicA", "basicB"):
+            names = ["basicBefore", inputs, "lookup", "reversePoints", "allPoints",
+                     "missing", scope, "basicDisplay", "restore"]
+            code = "\n".join(data[key] for key in names)
+            cases.append("{\n" + code + "\nConsole.WriteLine(diff.Changes.Count());\n}")
+    imports = data["starter"].split(data["basicBefore"], 1)[0]
+    return imports + "\n".join([*cases, data["basicModel"]])
+
+
 def download(destination, version, sha, editing):
     with ZipFile(destination, "w") as archive:
         def put(path, data):
@@ -167,6 +180,13 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
                                          cwd=ROOT, text=True)
         if sorted(output.splitlines()) != ["A: 10 -> 15", "B: 20 -> 25"]:
             raise ValueError(f"Unexpected guide result: {output}")
+        # Only the temporary extraction changes. The ZIP retains the minimal two-point example.
+        (quick / "Program.cs").write_text(walkthrough(data), encoding="utf-8")
+        dotnet("build", quick, *options, "--no-restore")
+        counts = subprocess.check_output(["dotnet", quick / "bin/Release/net10.0/Quickstart.dll"],
+                                        cwd=ROOT, text=True).splitlines()
+        if counts != ["2", "1", "1", "1", "1", "0"]:
+            raise ValueError(f"Unexpected counts from the combined guide snippets: {counts}")
         dotnet("build", sample, *options)
         dotnet(sample / "bin/Release/net10.0/Review.dll", "--snapshots", out.resolve())
         if console_only:
