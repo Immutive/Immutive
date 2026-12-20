@@ -137,7 +137,7 @@ def report(data, lang, digest):
              + t("Download symbol IDs, examples, tests and exclusions (JSON)", "宣言 ID・例・テスト・除外一覧を取得（JSON）") + "</a></p>",
              f'<h2 id="packages">{t("By package", "パッケージ別")}</h2>',
              table({**data["byPackage"], t("Total", "合計"): total}, t("Package", "パッケージ"),
-                   lambda key: "Core" if key == api.CORE else key.removeprefix(api.CORE + ".").replace("Wpf", "WPF")),
+                   lambda key: "Core" if key == api.CORE else key.split(".")[-1].replace("Wpf", "WPF")),
              f'<h2 id="features">{t("By feature", "機能別")}</h2>',
              table(data["byFeature"], t("Guide", "ガイド"), feature),
              f'<h2 id="gaps">{t("Gaps", "未説明・未検証の宣言")}</h2>']

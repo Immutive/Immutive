@@ -4,7 +4,7 @@
 
 ## 取り込み前に点数を検証する {#standalone}
 
-モデルのプロジェクトで [`Immutive.StructuralView.Validation`](../guide/#packages) を参照します。NuGet では依存先の [Core](../core/) からスキーマと生成器が入ります。
+モデルのプロジェクトで [`Immutive.StructuralView.Validation`](../guide/#packages) を参照します。NuGet ではスキーマと生成器を提供する [Core](../core/) と、生成時の検証に使う [Invariants](../invariants/) が入ります。
 
 <!-- next -->
 開発版では[同じ版のソースプロジェクト](../guide/#packages)を使います。公開済みの Core 単体では実行できません。
@@ -18,7 +18,7 @@
 
 **101 点は範囲外**です。`$/Points` に `RangeAttribute` のエラーが 1 件出ます。**100 点**に変えると `valid` は true、問題は 0 件です。レコード自体は変わりません。
 
-[サンプル一式]({{base}}sample.zip)を展開し、Core と Validation だけを使うプロジェクトを実行します。
+[サンプル一式]({{base}}sample.zip)を展開し、Editing を使わずに検証するプロジェクトを実行します。
 
 ```sh
 dotnet run --project website/validation

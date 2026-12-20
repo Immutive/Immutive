@@ -5,6 +5,9 @@ StructuralView は、不変の .NET モデルの**構造と項目の識別方法
 ## やりたいことから選ぶ {#choose}
 
 - **読む・比べる・出力する** → [Core](../core/)。スキーマの生成、計算項目、型付きの選択、差分、ツリー、表、多言語の出力が使えます。
+<!-- invariants -->
+- **不正なインスタンスの生成を防ぐ** → [Invariants](../invariants/)。スキーマを定義せずに、検証付きのファクトリを生成できます。
+<!-- /invariants -->
 <!-- validation -->
 - **取り込んだデータを検査する** → [Validation](../validation/)。単項目や項目間の規則を実行し、問題のある項目を特定できます。編集セッションは不要です。
 <!-- /validation -->
@@ -21,15 +24,15 @@ StructuralView は、不変の .NET モデルの**構造と項目の識別方法
 
 {{diagram}}
 
-NuGet では、使うパッケージを直接参照すると、その依存先も順に復元されます。これが**推移的依存**です。図は StructuralView 内の関係を示します。外部への直接依存も下の一覧で確認できます。
+NuGet では、使うパッケージを直接参照すると、その依存先も順に復元されます。これが**推移的依存**です。図は この版に含まれるパッケージの関係を示します。外部への直接依存も下の一覧で確認できます。
 
 {{packages}}
 
 <!-- editing -->
-例えば Editing は Core と Validation の**両方に直接**依存します。三つのパッケージを手で追加する必要はありません。
+例えば Editing は Core と Validation の**両方に直接**依存します。Validation は Invariants にも依存します。Editing を参照すれば、これらの依存先がそろいます。
 <!-- /editing -->
 <!-- blazor -->
-Blazor から見れば Editing が直接の依存先で、Validation と Core は推移的に届きます。WPF や WinForms は不要です。
+Blazor から見れば Editing が直接の依存先で、Validation、Core、Invariants は推移的に届きます。WPF や WinForms は不要です。
 <!-- /blazor -->
 
 ## プロジェクトを分けている場合 {#projects}
@@ -39,6 +42,9 @@ Blazor から見れば Editing が直接の依存先で、Validation と Core �
 | プロジェクト | 必要な参照 |
 |---|---|
 | モデル DLL | 構造だけなら Core。NuGet に付属する生成器が `StructureSchema` と `StructureFields` を生成 |
+<!-- invariants -->
+| 生成時の検証 | `[GenerateInvariantFactory]` を宣言するモデル側に Invariants。Core は任意 |
+<!-- /invariants -->
 <!-- validation -->
 | 項目間の規則 | `[StructureRule]` を付けるモデル側と、検査を実行する側に Validation |
 <!-- /validation -->

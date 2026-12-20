@@ -148,7 +148,7 @@ public partial class EditSession<T, TFields> where T : class
         cancellationToken.ThrowIfCancellationRequested();
         if (HasInvalidInput || ExternalUpdate != null || Combine(CurrentValidation).Any(p => !p.Warning))
             return;
-        var candidate = HasChanges ? build(Root) : Original;
+        if (!TryBuild(out var candidate, out _)) return;
         InvalidateCheck();
         var ticket = request;
         AsyncState = EditCheckState.Pending;

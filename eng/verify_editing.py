@@ -78,6 +78,8 @@ def verify(packages, version, *args):
         env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
         if (ROOT / "global.json").exists():
             shutil.copy(ROOT / "global.json", root)
+        from verify_invariants import verify as verify_invariants
+        verify_invariants(root, feed, version, env)
         for project, file, references in (
             ("ValidationContracts", "tests/ValidationContracts/Program.cs",
              f'<PackageReference Include="Immutive.StructuralView.Validation" Version="[{version}]" />'),

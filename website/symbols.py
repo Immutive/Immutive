@@ -5,12 +5,15 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "website/reference"
-CORE = "Immutive.StructuralView"
+sys.path.append(str(ROOT / "eng"))
+from package_set import INVARIANTS, NAME as CORE, project_name  # noqa: E402
+
 SOURCE = "https://github.com/Immutive/StructuralView/blob/"
 CACHE = ROOT / "artifacts/website-bindings"
 
@@ -34,16 +37,17 @@ def consumers(tmp, packages):
     """Compile only consumers whose product dependencies are present in this version."""
     projects = {ROOT / "website/sample/Review.csproj"}
     for package in packages:
-        project = package.removeprefix("Immutive.")
+        project = project_name(package)
         projects.add(ROOT / "src" / project / f"{project}.csproj")
 
     def available(project):
         if project.parent.parent == ROOT / "src":
-            return project.stem == "StructuralView.Generator" or project in projects
+            return (project.stem == "StructuralView.Generator" or project in projects or
+                    (project.stem == INVARIANTS + ".Generator" and INVARIANTS in packages))
         return all(available((project.parent / ref.get("Include")).resolve())
                    for ref in ET.parse(project).iter("ProjectReference"))
 
-    for group in ("examples/*", "tests/*", "site/RunExamples", "site/Playground.Tests", "website/ui/*"):
+    for group in ("examples/*", "tests/*", "site/RunExamples", "site/Playground.Tests", "website/ui/*", "website/invariants"):
         for project in ROOT.glob(group + "/*.csproj"):
             if project.stem != "StructuralView.AotSmoke" and available(project):
                 projects.add(project)
@@ -117,7 +121,7 @@ def measured(tmp, binaries):
     hits = set()
     probes = [("Review", "Review", f'--snapshots "{tmp / "snapshots"}"'),
               ("RunExamples", "Scenarios", "--check"), ("Workflows", "Workflows", "--check"),
-              ("Ui", "Ui", "--views")]
+              ("Ui", "Ui", "--views"), ("Factories", "Factories", "")]
     for host, module, args in probes:
         if host not in binaries:
             continue

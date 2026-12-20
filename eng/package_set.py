@@ -10,17 +10,24 @@ from zipfile import ZipFile
 from verify_distribution import NAME, REPOSITORY, verify_terms
 
 # This order also defines the lines of the checksum list and the NuGet push order.
+INVARIANTS = "Immutive.Invariants"
 VALIDATION = NAME + ".Validation"
 EDITING = NAME + ".Editing"
 BLAZOR = NAME + ".Blazor"
 DEPENDENCIES = {
     NAME: (),
-    VALIDATION: (NAME,),
+    INVARIANTS: (),
+    VALIDATION: (NAME, INVARIANTS),
     EDITING: (NAME, VALIDATION),
     BLAZOR: (EDITING, "Microsoft.AspNetCore.Components.Web"),
     NAME + ".WinForms": (EDITING,),
     NAME + ".Wpf": (EDITING,),
 }
+
+
+def project_name(name):
+    """Map release IDs to source directories. Invariants keeps its full package name."""
+    return name if name == INVARIANTS else name.removeprefix("Immutive.")
 
 
 def release_digest(hashes):
@@ -51,8 +58,8 @@ def check_member(archive, name, version, commit):
     doc = ET.fromstring(archive.read(prefix + ".xml"))
     if doc.findtext("assembly/name") != name or doc.find("members/member/summary") is None:
         raise ValueError(f"{name} の XML ドキュメントを確認してください。")
-    if name == NAME:
-        archive.getinfo(f"analyzers/dotnet/cs/{NAME}.Generator.dll")
+    if name in (NAME, INVARIANTS):
+        archive.getinfo(f"analyzers/dotnet/cs/{name}.Generator.dll")
 
 
 def pack_set(source, feed, *, release_version=None):
@@ -66,7 +73,7 @@ def pack_set(source, feed, *, release_version=None):
     with TemporaryDirectory() as folder:
         paths = [] if release_version else ["--artifacts-path", folder]
         for name in DEPENDENCIES:
-            project = source / "src" / name.removeprefix("Immutive.")
+            project = source / "src" / project_name(name)
             if not release_version or name != NAME:  # Core has already passed the release/AOT checks.
                 # A previous desktop probe may have loaded Windows Forms analyzers
                 # from a temporary NuGet cache that no longer exists.

@@ -4,7 +4,7 @@ Check an import or a saved snapshot in one call. **Validation** finds errors and
 
 ## Check a score before importing it {#standalone}
 
-Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. Its NuGet dependency on [Core](../core/) supplies the schema and generator.
+Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. NuGet brings in [Core](../core/) for the schema and generator, and [Invariants](../invariants/) for checked construction.
 
 <!-- next -->
 For this development build use the [matching source projects](../guide/#packages). Released Core alone cannot run this example.
@@ -18,7 +18,7 @@ Put `Range` on the record **property**. Pass the constructed model to [`Validate
 
 **101 fails** with one error, `RangeAttribute` on `$/Points`. Change 101 to **100** and `valid` becomes true with no issues. The record stays unchanged.
 
-Unzip the [sample]({{base}}sample.zip) and run the project that uses only Core and Validation.
+Unzip the [sample]({{base}}sample.zip) and run the standalone validation project without Editing.
 
 ```sh
 dotnet run --project website/validation

@@ -273,6 +273,12 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 
 ## 時間範囲を検証する
 
+モデルを不正な状態で生成させたくない場合は、`Immutive.Invariants` をモデル側で使います。スキーマのないサービスやバッチでも同じ条件を強制できるように、生成器とアナライザーを単独の NuGet に含めます。Core はこのパッケージに依存しません。Validation はこのパッケージを参照し、規則をスキーマ上のパスと翻訳に対応付けます。
+
+- [構築](../tests/InvariantsContracts/Program.cs)では、[`FactorySource`](../src/Immutive.Invariants.Generator/FactorySource.cs) が生成したコードが値の組を検証した後でだけ private コンストラクタを呼びます。`TryCreate` は成否、モデル、全違反を一度の評価で返します。`Create` は失敗時に同じ違反を例外で伝えます。部分更新も全値を渡します。単項目の範囲外でも他の規則を評価するので、規則は入力全域で安全に判定できる純粋関数にします。
+- [編集](../tests/InvariantsEditingContracts/Program.cs)では、入力が途中でも下書きに保持し、型変換後の値で同じ規則を評価します。項目の識別、除外、行キー、比較規則にはスキーマを使います。表示単位の変換は入力から保存値に戻す処理と組にします。生成エディターは [`TryBuild`](../src/StructuralView.Editing/EditSession.cs) を通して確定時に `Create` を呼び、下書き検証を無効にしても不変条件を再確認します。確認できる警告や非同期の問い合わせは構築条件から分けます。
+- [配布物での検査](../eng/verify_invariants.py)では単独導入と Editing 経由の導入を分けて、型内の直接構築、書き換え、未対応の検証を拒否します。生成ファクトリは Reflection を使いません。スキーマ経由の検証には、規則、属性、文字列の null 許容情報が必要です。[Native AOT の検査範囲](../tests/StructuralView.AotSmoke/GuardedRange.cs)は整数の項目間規則です。
+
 [例 50](../site/Scenarios/Case50.cs) で、終了を 20 に固定して開始を 7 から 33 に変えます。開始の値はどちらも許容範囲内です。33 にすると前後関係の制約に違反し、1 件のエラーに開始と終了の両方が表示されます。
 
 `Immutive.StructuralView.Validation` を参照し、構築済みのモデルに対して `schema.Validate(model)` を呼びます。単項目には DataAnnotations を使います。項目間の条件は bool を返す static メソッドに `StructureRule` を付けて宣言します。引数は属性に指定した項目の順です。スキーマから到達できる同一プロジェクトのトップレベルの非ジェネリックな partial class または partial record では、`StructureRule` を検出すると自動でコンパイル時にシグネチャを検査し、呼び出しコードを生成します。メタデータの取得には Reflection を使うため、トリミング時はモデルの情報を保持してください。コンストラクタは不正な時間範囲を拒否します。編集時には構築前の候補値に同じ規則を適用します。開始を 33 にすると、`edit.Validation` では違反が 1 件、`edit.Problems` では開始と終了の 2 項目を確認できます。

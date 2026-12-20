@@ -4,7 +4,7 @@
 
 ## UI を使わずに座標を 1 つ変える {#point}
 
-モデルのプロジェクトで [`Immutive.StructuralView.Editing`](../guide/#packages) を参照します。NuGet では [Core](../core/) と生成器、[Validation](../validation/) も入ります。
+モデルのプロジェクトで [`Immutive.StructuralView.Editing`](../guide/#packages) を参照します。NuGet では [Core](../core/) と生成器、[Validation](../validation/)、さらに Validation の依存先の [Invariants](../invariants/) も入ります。
 
 <!-- next -->
 Editing は v1.0 に向けて[検証中](https://github.com/Immutive/StructuralView/issues/171)です。[同じ版の開発ソース](../guide/#packages)を使ってください。
@@ -126,7 +126,7 @@ Editing は v1.0 に向けて[検証中](https://github.com/Immutive/StructuralV
 保存関数はサーバー側の補正も含め、保存先が受け入れたモデルを返します。成功すると履歴が消え、`edit.Original` が更新されます。項目を取り直してください。最初に渡した `original` は (9, 17) のままです。
 
 <details><summary>構築時の例外、競合、再試行の注意点</summary>
-<p>未変換の入力があると <code>TryBuild</code> は false を返し、エラー出力に <code>FormatException</code> が入ります。<code>expected</code> で指定した構築時の例外も false にできます。ほかの例外は呼び出し側に伝わります。</p>
+<p>未変換の入力があると <code>TryBuild</code> は false を返し、エラー出力に <code>FormatException</code> が入ります。<a href="../invariants/#create">検証付きファクトリ</a>を使うモデルでは、<code>validation: false</code> でも不変条件を検証します。違反時は <code>TryBuild</code> が false を返し、エラー出力に <code>InvariantException</code> が入ります。保存関数は呼ばれません。<code>expected</code> で指定した構築時の例外も false にできます。ほかの例外は呼び出し側に伝わります。</p>
 <p>保存関数を呼ぶ前に確定が false になることがあります。呼び出しの有無も確認します。<a href="#external">外部更新や必須の検査の未完了</a>ではどちらの確定も止まります。キャンセルや予期しない例外は呼び出し側に伝わる場合があります。失敗しても下書きは残ります。書き込みが完了した可能性があれば再試行前に保存先の版を確認します。認可、サーバーでの再検証、競合検出、永続化はアプリが担当します。<a href="{{github}}/examples/EditingStorage/ShipmentFile.cs">ファイル保存の例</a>。</p>
 </details>
 

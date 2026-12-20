@@ -21,7 +21,7 @@ from sample_build import TESTED_CORE
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.append(str(ROOT / "eng"))
-from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION  # noqa: E402
+from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION, project_name  # noqa: E402
 
 REPO = "https://github.com/Immutive/StructuralView"
 from package_guides import LABEL, UI, navigation, diagram, package_table, ui_snippets  # noqa: E402
@@ -66,8 +66,8 @@ def guide(ctx):
     lang, route, version = (ctx[x] for x in ["lang", "route", "version"])
     text = (HERE / "content" / (route + (".ja" if lang == "ja" else "") + ".md")).read_text("utf-8")
     flags = {"next": version == "next", "stable": version != "next", "ui": bool(UI.intersection(ctx["packages"]))}
-    for suffix in ("Editing", "Validation", "Blazor", "WinForms", "Wpf"):
-        flags[suffix.lower()] = NAME + "." + suffix in ctx["packages"]
+    for package, label in LABEL.items():
+        flags[label.lower()] = package in ctx["packages"]
     for key, enabled in flags.items():
         text = re.sub(rf"(?m)^<!-- {key} -->\n(.*?)^<!-- /{key} -->(?:\n|$)", r"\1" if enabled else "", text, flags=re.S)
     text = text.replace("{{base}}sample.zip", "{{base}}sample.zip?rev=" + ctx["hashes"]["sample.zip"])
@@ -77,8 +77,7 @@ def guide(ctx):
     text = re.sub(r"{{code:(\w+)}}", lambda m: code_block(ctx["snippets"][m[1]]), text)
     if "{{references}}" in text:
         if version == "next":
-            lines = [f"src/{name.removeprefix('Immutive.')}/{name.removeprefix('Immutive.')}.csproj"
-                     for name in ctx["packages"]]
+            lines = [f"src/{project}/{project}.csproj" for project in map(project_name, ctx["packages"])]
             label = ctx["t"]("Find the matching projects in [the full source]({{repozip}}).",
                              "[この版のソース一式]({{repozip}})で、必要なプロジェクトの場所を確認します。")
             result = label + "\n\n" + code_block("\n".join(lines), "text")
@@ -96,7 +95,7 @@ def guide(ctx):
                        "repozip": ctx["repo"] + "/archive/" + ctx["sha"] + ".zip",
                        "tree": ctx["repo"] + "/tree/" + ctx["sha"], "install": code_block("dotnet run --project website/sample", "sh")}.items():
         text = text.replace("{{" + key + "}}", value)
-    if re.search(r"{{|<!-- /?(?:next|stable|ui|editing|validation|blazor|winforms|wpf) -->", text):
+    if re.search(r"{{|<!-- /?(?:next|stable|ui|core|invariants|editing|validation|blazor|winforms|wpf) -->", text):
         raise ValueError(f"{route}: unexpanded template")
     return heading[2:], markdown(text, extensions=["tables", "fenced_code", "attr_list"])
 

@@ -15,6 +15,7 @@ from zipfile import ZipFile
 
 import dev
 import verify_nuget as nuget
+from package_set import INVARIANTS, VALIDATION, project_name
 from verify_distribution import COPYRIGHT, NAME, REPOSITORY
 from verify_usage import NUGET_ORG, check_restore, installation_commands
 
@@ -49,7 +50,7 @@ class NuGetTests(TestCase):
                             draft=False, prerelease=False, html_url=f"{REPOSITORY}/releases/tag/{tag}",
                             body=f"**SHA-256** `{self.digest}`\r\n", assets=[self.asset])
 
-    def package_set(self, *, mixed=False):
+    def package_set(self, *, mixed=False, no_generator=None, omit_dependency=None):
         assets = []
         packages = {}
         hashes = {}
@@ -57,7 +58,8 @@ class NuGetTests(TestCase):
             buf = BytesIO()
             with ZipFile(buf, "w") as archive:
                 version = "1.2.0" if mixed else self.version
-                refs = "".join(f'<dependency id="{dep}" version="{version}" />' for dep in dependencies)
+                refs = "".join(f'<dependency id="{dep}" version="{version}" />' for dep in dependencies
+                               if (name, dep) != omit_dependency)
                 archive.writestr(name + ".nuspec", f"""<package><metadata>
                     <id>{name}</id><version>{self.version}</version><authors>P-tan</authors>
                     <license type="expression">MIT</license><copyright>{COPYRIGHT}</copyright>
@@ -69,8 +71,8 @@ class NuGetTests(TestCase):
                     archive.writestr(file, b"data")
                 archive.writestr(prefix + ".xml", f"""<doc><assembly><name>{name}</name></assembly>
                     <members><member><summary>Text</summary></member></members></doc>""")
-                if name == NAME:
-                    archive.writestr(f"analyzers/dotnet/cs/{NAME}.Generator.dll", b"generator")
+                if name in (NAME, INVARIANTS) and name != no_generator:
+                    archive.writestr(f"analyzers/dotnet/cs/{name}.Generator.dll", b"generator")
             filename = f"{name}.{self.version}.nupkg"
             url = f"{REPOSITORY}/releases/download/v{self.version}/{filename}"
             packages[url] = buf.getvalue()
@@ -93,6 +95,44 @@ class NuGetTests(TestCase):
         url, checksum = downloads[name]
         with self.assertRaisesRegex(ValueError, "依存関係"):
             nuget.check_package(packages[url], self.version, self.commit, checksum, name)
+
+    def test_invariants_is_standalone_and_validation_needs_both_generators(self):
+        self.assertEqual(project_name(INVARIANTS), "Immutive.Invariants")
+        self.assertEqual(project_name(VALIDATION), "StructuralView.Validation")
+        self.assertEqual(nuget.DEPENDENCIES[NAME], ())
+        self.assertEqual(nuget.DEPENDENCIES[INVARIANTS], ())
+        self.assertEqual(nuget.DEPENDENCIES[VALIDATION], (NAME, INVARIANTS))
+        for index, (name, deps) in enumerate(nuget.DEPENDENCIES.items()):
+            for dep in deps:
+                if dep in nuget.DEPENDENCIES:
+                    self.assertLess(list(nuget.DEPENDENCIES).index(dep), index)
+        for name, error, options in (
+            (INVARIANTS, KeyError, dict(no_generator=INVARIANTS)),
+            (NAME, KeyError, dict(no_generator=NAME)),
+            (VALIDATION, ValueError, dict(omit_dependency=(VALIDATION, INVARIANTS))),
+        ):
+            release, packages, digest = self.package_set(**options)
+            downloads = nuget.check_metadata(release, self.version, self.commit, digest, nuget.DEPENDENCIES)
+            url, checksum = downloads[name]
+            with self.subTest(name=name), self.assertRaises(error):
+                nuget.check_package(packages[url], self.version, self.commit, checksum, name)
+
+    @skipUnless(sys.platform.startswith("linux") and which("bash"), "Release workflows use Bash on Linux")
+    def test_workflow_sets_match_the_verified_ids(self):
+        workflows = dev.ROOT / ".github/workflows"
+        pages = (workflows / "pages.yml").read_text(encoding="utf-8")
+        assignments = [line.strip() for line in pages.splitlines()
+                       if line.strip().startswith(("names=(", "names+=("))]
+        script = "\n".join(assignments) + '\nprintf "%s\\n" "${names[@]}"'
+        names = run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual(names, list(nuget.DEPENDENCIES))
+        upload = (workflows / "nuget.yml").read_text(encoding="utf-8")
+        guard, = [line.strip() for line in upload.splitlines() if line.strip().startswith('[[ "$id" =~')]
+        for name in [*names, "Immutive.Invariants.Bad", "Immutive.StructuralView.Invariants",
+                     "ImmutiveXInvariants", "Other.Invariants", "Immutive.Unknown"]:
+            result = run(["bash", "-c", 'id="$1"; ' + guard, "test", name])
+            with self.subTest(name=name):
+                self.assertEqual(result.returncode, 0 if name in names else 1)
 
     def test_retry_queues_only_missing_members_in_dependency_order(self):
         release, packages, digest = self.package_set()

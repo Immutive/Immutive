@@ -4,7 +4,7 @@ Keep unfinished input, [undo changes](#history) and [retry a rejected save](#com
 
 ## Change one coordinate without a UI {#point}
 
-Reference [`Immutive.StructuralView.Editing`](../guide/#packages) in the model project. NuGet brings in [Core](../core/), its generator and [Validation](../validation/).
+Reference [`Immutive.StructuralView.Editing`](../guide/#packages) in the model project. NuGet brings in [Core](../core/), its generator, [Validation](../validation/) and, through Validation, [Invariants](../invariants/).
 
 <!-- next -->
 Editing is [under evaluation for v1.0](https://github.com/Immutive/StructuralView/issues/171). Use [matching development sources](../guide/#packages).
@@ -126,7 +126,7 @@ The sample simulates confirmation. Its in-memory `Save` rejects the first call a
 Return the actual accepted snapshot, including server corrections. Success resets history and replaces `edit.Original`. Reacquire bindings. The initial `original` stays (9, 17).
 
 <details><summary>Construction exceptions, conflicts and retries</summary>
-<p><code>TryBuild</code> reports unconverted text with false and a <code>FormatException</code> in the error output. The optional <code>expected</code> predicate converts selected construction exceptions to false. Others propagate.</p>
+<p><code>TryBuild</code> reports unconverted text with false and a <code>FormatException</code> in the error output. For models with <a href="../invariants/#create">checked factories</a>, construction still checks invariants with <code>validation: false</code>. A violation makes <code>TryBuild</code> return false with an <code>InvariantException</code> in the error output. The save callback does not run. The optional <code>expected</code> predicate converts selected construction exceptions to false. Others propagate.</p>
 <p>A false commit can occur before storage runs. Check whether your callback ran. An <a href="#external">external update or unfinished required check</a> blocks both methods. Cancellation and unexpected exceptions can propagate. Failure leaves the draft intact. Check the stored revision before retrying an uncertain write. The app owns authorization, server validation, conflicts and durability. <a href="{{github}}/examples/EditingStorage/ShipmentFile.cs">File example</a>.</p>
 </details>
 

@@ -145,6 +145,11 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "dependency"):
             publish.release_packages("1.0.0", release, SHA)
 
+    def test_validation_requires_the_separate_invariants_asset(self):
+        assets = [{"name": f"{name}.1.0.0.nupkg"} for name in (CORE, CORE + ".Validation")]
+        with self.assertRaisesRegex(ValueError, "dependency"):
+            publish.release_packages("1.0.0", {"assets": assets}, SHA)
+
     def test_reconcile_skips_history_and_catches_up_missing_releases(self):
         self.add("1.0.0")
         tags = [("1.0.2", {}), ("1.0.1", {}), ("1.0.0", {})]

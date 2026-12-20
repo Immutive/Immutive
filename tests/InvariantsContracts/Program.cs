@@ -1,0 +1,166 @@
+using System.ComponentModel.DataAnnotations;
+using System.Reflection;
+using Immutive.Invariants;
+
+static void Check(bool ok, string message)
+{
+    if (!ok) throw new Exception(message);
+}
+
+static void CheckViolations(IReadOnlyList<Violation> actual, List<string> expected)
+{
+    var entries = actual.Select(v => $"{v.Code}:{string.Join(",", v.Members)}").ToArray();
+    Check(entries.SequenceEqual(expected), $"Expected [{string.Join(";", expected)}], got [{string.Join(";", entries)}]");
+}
+
+var type = typeof(DeliveryWindow);
+Check(type.GetConstructors().Length == 0 &&
+    type.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance) is [{ IsPrivate: true }] &&
+    type.GetProperties().All(p => p.SetMethod == null), "Only private construction and get-only state");
+Check(type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.Static)
+    .Select(m => m.Name).Order().SequenceEqual(["Create", "TryCreate"]), "Two public factories");
+Check(!typeof(Violation).Assembly.GetReferencedAssemblies().Any(a => a.Name!.StartsWith("Immutive.", StringComparison.Ordinal)),
+    "Standalone runtime");
+
+int[] bounds = [int.MinValue, -1, 0, 1, 10, 20, 30, int.MaxValue];
+foreach (int start in bounds)
+foreach (int end in bounds)
+{
+    var expected = new List<string>();
+    if (start >= end) expected.Add("InvalidRange:Start,End");
+    if (start < 0) expected.Add("NonNegative:Start");
+
+    Checks.Order = Checks.Sign = 0;
+    if (DeliveryWindow.TryCreate(start, end, out var window, out IReadOnlyList<Violation> violations))
+    {
+        // Dereferencing the out value also verifies nullable flow with warnings as errors.
+        Check(expected.Count == 0 && window.Start == start && window.End == end, "TryCreate success");
+    }
+    else Check(expected.Count > 0 && window == null, "TryCreate failure must not return a model");
+    CheckViolations(violations, expected);
+    Check(Checks.Order == 1 && Checks.Sign == 1, "TryCreate evaluates every rule once");
+
+    Checks.Order = Checks.Sign = 0;
+    try
+    {
+        var created = DeliveryWindow.Create(End: end, Start: start);
+        Check(expected.Count == 0 && created.Start == start && created.End == end, "Create success");
+    }
+    catch (InvariantException e) when (expected.Count > 0)
+    {
+        CheckViolations(e.Violations, expected);
+    }
+    Check(Checks.Order == 1 && Checks.Sign == 1, "Create evaluates every rule once");
+}
+
+int[] points = [-1, 0, 1, 999, 1000, 1001];
+foreach (int lower in points)
+foreach (int upper in points)
+{
+    var expected = new List<string>();
+    if (lower is < 0 or > 1000) expected.Add("RangeAttribute:Lower");
+    if (upper is < 0 or > 1000) expected.Add("RangeAttribute:Upper");
+    if (upper < lower) expected.Add("Ordered:Upper,Lower");
+    bool ok = MeasurementRange.TryCreate(lower, upper, out var range, out var violations);
+    Check(ok == (expected.Count == 0) && (ok ? range?.Lower == lower && range.Upper == upper : range == null),
+        $"Inclusive range ({lower}, {upper})");
+    CheckViolations(violations, expected);
+}
+
+var original = MeasurementRange.Create(1, 2);
+var copy = original with { };
+Check(!ReferenceEquals(original, copy) && original == copy, "Record copy retains valid state");
+Check(!original.TryWithLower(3, out var invalid) && invalid == null &&
+    original.TryWithLower(2, out var updated) && updated is { Lower: 2, Upper: 2 } &&
+    original is { Lower: 1, Upper: 2 }, "Revalidate all properties on partial updates");
+
+Check(!Label.TryCreate(null!, null, out _, out var issues) &&
+    issues is [{ Code: "RequiredAttribute", Members: ["Name"] }, { Code: "HasAlias", Members: ["Alias"] }],
+    "Skip only rules whose non-null input is missing");
+Check(!Label.TryCreate("", "A", out _, out issues) && issues is [{ Code: "HasName", Members: ["Name"] }] &&
+    Label.TryCreate("Box", "A", out _, out _), "Null, empty and valid inputs are distinct");
+var names = @switch.@class.Create(result: 1, errors: 2, violations: 3, @default: 4);
+Check(names is { result: 1, errors: 2, violations: 3, @default: 4 } &&
+    !@switch.@class.TryCreate(4, 3, 2, 1, out _, out issues) &&
+    issues is [{ Code: "event", Members: ["result", "default"] }],
+    "Escaped identifiers and property names shared with generated locals");
+Check(@switch.Class.TryCreate(1, out _, out _) && !@switch.Class.TryCreate(0, out _, out _),
+    "Case-sensitive factory type names and attribute-only validation");
+Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, nullable inputs)");
+
+internal static class Checks
+{
+    internal static int Order, Sign;
+}
+
+[GenerateInvariantFactory]
+public sealed partial class DeliveryWindow
+{
+    public int Start { get; }
+    public int End { get; }
+
+    [Invariant(nameof(Start), nameof(End), Code = "InvalidRange")]
+    private static bool Ordered(int start, int end)
+    {
+        Checks.Order++;
+        return start < end;
+    }
+
+    [Invariant(nameof(Start))]
+    private static bool NonNegative(int start)
+    {
+        Checks.Sign++;
+        return start >= 0;
+    }
+}
+
+[GenerateInvariantFactory]
+public sealed partial record MeasurementRange
+{
+    [Range(0, 1000)]
+    public int Lower { get; }
+
+    [Range(0, 1000)]
+    public int Upper { get; }
+
+    [Invariant(nameof(Upper), nameof(Lower))]
+    private static bool Ordered(int upper, int lower) => upper >= lower;
+
+    public bool TryWithLower(int lower, out MeasurementRange? value) =>
+        TryCreate(lower, Upper, out value, out _);
+}
+
+[GenerateInvariantFactory]
+public sealed partial class Label
+{
+    public string Name { get; }
+    public string? Alias { get; }
+
+    [Invariant(nameof(Name))]
+    private static bool HasName(string name) => name.Length > 0;
+
+    [Invariant(nameof(Alias))]
+    private static bool HasAlias(string? alias) => alias != null;
+}
+
+namespace @switch
+{
+    [GenerateInvariantFactory]
+    internal sealed partial class Class
+    {
+        [Range(1, 2)]
+        public int A { get; }
+    }
+
+    [GenerateInvariantFactory]
+    internal sealed partial class @class
+    {
+        public int result { get; }
+        public int errors { get; }
+        public int violations { get; }
+        public int @default { get; }
+
+        [Invariant(nameof(result), nameof(@default))]
+        private static bool @event(int left, int right) => left < right;
+    }
+}

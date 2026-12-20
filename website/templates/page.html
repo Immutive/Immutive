@@ -64,7 +64,7 @@
   <a href="{{ local }}adoption/#manual">{{ t('Compare with handwritten C#','自前の C# と比べる') }} {{ icon('arrow',15) }}</a>
 </div>
 <nav class="package-links" aria-label="{{ t('Package guides','パッケージ別ガイド') }}">
-  {% for key,label in [('core',t('Core · Read and compare','Core · 読み取りと比較')),('validation',t('Validation · Check a model','Validation · 単独検証')),('editing',t('Editing · Edit a draft','Editing · 下書き')),('ui',t('UI · Forms and grids','UI · フォームと表'))] if key in chapters %}
+  {% for key,label in [('core',t('Core · Read and compare','Core · 読み取りと比較')),('invariants',t('Invariants · Check before creation','Invariants · 生成前に検証')),('validation',t('Validation · Check a model','Validation · 単独検証')),('editing',t('Editing · Edit a draft','Editing · 下書き')),('ui',t('UI · Forms and grids','UI · フォームと表'))] if key in chapters %}
   <a href="{{ local }}{{ key }}/">{{ label }}</a>
   {% endfor %}
 </nav>

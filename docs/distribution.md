@@ -18,9 +18,11 @@ The v0.4.0 release contains Core alone. To try validation, editing and UI suppor
 python eng/dev.py check packages --output artifacts/packages
 ```
 
-The [package checks](../eng/package_set.py) build six files with one prerelease version in dependency order. Core comes first, followed by `Validation`, `Editing`, `Blazor`, `WinForms` and `Wpf`. They check dependencies, XML documentation and source commit and compile generated code with each package as the only direct reference. Running the desktop UI checks requires Windows.
+The [package checks](../eng/package_set.py) build seven files with one prerelease version in dependency order. Core comes first, followed by `Immutive.Invariants`, `Validation`, `Editing`, `Blazor`, `WinForms` and `Wpf`. They check dependencies, XML documentation and source commit and compile generated code with each package as the only direct reference. Running the desktop UI checks requires Windows.
 
-Reference `Immutive.StructuralView.Validation` to validate a model or `Immutive.StructuralView.Editing` to edit it. In the UI project, reference the corresponding adapter. Add the output directory as a NuGet source and use the version printed at the end of the command throughout the application. Core and the generator arrive through dependencies. Microsoft packages for Blazor or Windows are available from NuGet.org.
+To generate factories that enforce model invariants, reference `Immutive.Invariants` alone. It includes the generator and analyzer and has no dependency on StructuralView Core. Core alone does not install Invariants.
+
+Reference `Immutive.StructuralView.Validation` to validate a model against a schema or `Immutive.StructuralView.Editing` to edit it. In the UI project, reference the corresponding adapter. Add the output directory as a NuGet source and use the version printed at the end of the command throughout the application. Validation depends on Core and Invariants and brings in both generators. Microsoft packages for Blazor or Windows are available from NuGet.org.
 
 ## Debug the version you installed
 
@@ -79,7 +81,7 @@ The [distribution workflow](../.github/workflows/release-package.yml) requires r
 3. The workflow rechecks the remote tag and draft, then attaches all checked files and compares them with a fresh download. It never overwrites an asset. Find the SHA-256 in the workflow summary.
 4. Publication is a separate decision. After publication, download the file and compare its SHA-256 with the recorded digest.
 
-Tags with six packages also run the local installation checks. Copy the `**SHA-256**` line from the workflow summary to the release notes. It hashes the checksum list in the dependency order above. Each line has a lowercase SHA-256, two spaces, the filename and an LF. For historical tags such as v0.4.0 use the Core file digest. If an upload is interrupted, inspect the draft and retry from an empty draft.
+Tags with seven packages also run the local installation checks. Copy the `**SHA-256**` line from the workflow summary to the release notes. It hashes the checksum list in the dependency order above. Each line has a lowercase SHA-256, two spaces, the filename and an LF. For historical tags such as v0.4.0 use the Core file digest. If an upload is interrupted, inspect the draft and retry from an empty draft.
 
 Use the following steps with the Core file and its individual SHA-256. Check out the tag with its Git history and build in Release mode. Run the second command once for the draft and again for a fresh download after publication. Set `PACKAGE` to the downloaded file path and `SHA256` to the digest from the packaging workflow. The check runs offline against the tag, build output, embedded Source Link data and README links.
 

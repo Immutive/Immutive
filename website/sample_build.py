@@ -101,13 +101,15 @@ def walkthrough(data):
     return imports + "\n".join([*cases, data["basicModel"]])
 
 
-def download(destination, version, sha, editing, validation):
+def download(destination, version, sha, editing, validation, invariants):
     with ZipFile(destination, "w") as archive:
         def put(path, data):
             archive.writestr(ZipInfo(path.as_posix()), data, compress_type=ZIP_DEFLATED)
 
         tours = ["core"] + (["validation"] if validation else []) + (["editing", "lists"] if editing else [])
         commands = "\n".join(f"dotnet run --project website/sample -- --{tour}" for tour in tours)
+        if invariants:
+            commands += "\ndotnet run --project website/invariants"
         if validation:
             commands += "\ndotnet run --project website/validation"
         put(Path("README.md"), f"""# StructuralView · {version}
@@ -143,6 +145,17 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
         put(quick / "Quickstart.csproj", (HERE / "sample/Review.csproj").read_bytes())
         put(quick / "Sample.props", project(version, False, False))
         put(quick / "Program.cs", starter(snippets(HERE / "sample")))
+        if invariants:
+            folder = Path("website/invariants")
+            put(folder / "Program.cs", (ROOT / folder / "Program.cs").read_bytes())
+            path = folder / "Factories.csproj"
+            example = ET.parse(ROOT / path).getroot()
+            if version != "next":
+                references = example.find("ItemGroup")
+                references.clear()
+                ET.SubElement(references, "PackageReference", Include="Immutive.Invariants", Version=f"[{version}]")
+            ET.indent(example)
+            put(path, ET.tostring(example, encoding="utf-8"))
         if validation:
             # A standalone consumer proves that validation works without Editing even in the full ZIP.
             folder = Path("website/validation")
@@ -169,6 +182,8 @@ namespace Checkout { public static class Labels; }
         if version == "next":
             put(Path("Directory.Build.props"), (ROOT / "Directory.Build.props").read_bytes())
             names = ["StructuralView", "StructuralView.Generator"]
+            if invariants:
+                names.extend(["Immutive.Invariants", "Immutive.Invariants.Generator"])
             if validation:
                 names.append("StructuralView.Validation")
             if editing:
@@ -189,13 +204,16 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
         raise ValueError("Expected Core and an explicit package version or next")
     out.mkdir(parents=True, exist_ok=True)
     archive = out / "sample.zip"
-    download(archive, version, sha, CORE + ".Editing" in packages, CORE + ".Validation" in packages)
+    invariants = "Immutive.Invariants" in packages
+    download(archive, version, sha, CORE + ".Editing" in packages, CORE + ".Validation" in packages, invariants)
     with TemporaryDirectory() as folder:
         root = Path(folder)
         with ZipFile(archive) as project_zip:
             project_zip.extractall(root)
         sample = root / "website" / "sample"
         data = snippets(sample)
+        if invariants:
+            data.update(snippets(root / "website/invariants"))
         quick = root / "website" / "quickstart"
         data["starter"] = (quick / "Program.cs").read_text(encoding="utf-8")
         if data["starter"] != starter(data):
@@ -219,6 +237,15 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
                                         cwd=ROOT, text=True).splitlines()
         if counts != ["2", "1", "1", "1", "1", "0"]:
             raise ValueError(f"Unexpected counts from the combined guide snippets: {counts}")
+        if invariants:
+            folder = root / "website/invariants"
+            dotnet("build", folder, *options)
+            output = folder / "bin/Release/net10.0"
+            if list(output.glob(CORE + "*.dll")):
+                raise ValueError("Standalone invariants pulled in StructuralView")
+            result = subprocess.check_output(["dotnet", output / "Factories.dll"], cwd=ROOT, text=True)
+            if result.splitlines() != ["10–20", "Order: Start, End"]:
+                raise ValueError(f"Unexpected invariant factory results: {result}")
         dotnet("build", sample, *options)
         program = sample / "bin/Release/net10.0/Review.dll"
         dotnet(program, "--snapshots", out.resolve())
