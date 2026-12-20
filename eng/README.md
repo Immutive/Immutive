@@ -33,6 +33,12 @@ For `check bookmarks` and `check site`, `REF` defaults to local `origin/main`. N
 
 Add `--full` to `check site` or `check browser` to exercise every input, search destination and four viewport widths locally. Ordinary CI tests every example at 7 and 33 in Chromium and checks all inputs in .NET. These checks do not measure usability.
 
+## Compare editing behavior across hosts
+
+`python eng/verify_editing.py` builds the packages and runs both the [manual bindings](ManualShipment.cs) and the generated bindings against the [same Blazor form](EditingRender.cs). It compares the initial render, invalid input, revert, correction and accepted save. After these checks it counts nonblank physical lines excluding line comments. The manual side includes the adapter and its call. The generated side includes the line with the edit attribute and its call. The model, common schema, UI, storage and tests are outside the comparison. The result measures update bindings for this model only.
+
+`python eng/verify_desktop.py` builds the Windows example. On Windows it also runs both UIs, retries a rejected save and reads the temporary file. Add `--clipboard` only on a disposable Windows runner. It replaces the clipboard contents. For physical Excel, assistive technology, touch and mixed DPI checks, use the [Windows guide](../docs/editing.md#share-the-data-on-windows) and [acceptance checklist](https://github.com/Immutive/StructuralView/issues/191).
+
 ## Trace goals and review possible retirements
 
 ```sh

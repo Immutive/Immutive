@@ -13,6 +13,7 @@ using Editor = Immutive.StructuralView.Blazor.StructureEditor<EditingDomain.Ship
 
 using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new NoJs()).BuildServiceProvider();
 await CheckDiagnostics();
+await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
     var original = new Shipment(new(1, 2), [.. Enumerable.Range(1, count).Select(i => new Parcel(i, 5, 1))], 0m, "Box");
@@ -141,6 +142,60 @@ async Task CompareViews(Shipment original)
             }
             Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");
         });
+    }
+}
+
+async Task CheckBindingParity()
+{
+    var original = new Shipment(new(10, 20), [new(7, 5, 2), new(8, 6, 1)], 1, "Box");
+    var manual = ManualShipment.Begin(original);
+    var generated = Shipment.StructureSchema.BeginEdit(original);
+    var expected = await Exercise(manual, f => f.Parcels.ByKey(7).Price, f => f.Window.End, f => f.Note);
+    var actual = await Exercise(generated, f => f.Parcels.ByKey(7).Price, f => f.Window.End, f => f.Note);
+    if (!actual.SequenceEqual(expected)) throw new Exception("Manual and generated Shipment editors differ.");
+    Console.WriteLine($"Shipment bindings: {actual.Count} identical renders, validation, revert, commit OK");
+
+    async Task<List<string>> Exercise<F>(EditSession<Shipment, F> session, Func<F, EditField<decimal>> price,
+        Func<F, EditField<int>> end, Func<F, EditField<string?>> note) where F : IEditFields
+    {
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = session, ["WarnOnLeave"] = false,
+            ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+            ["Layout"] = new EditorLayout<Shipment> { Tabs = false }
+        });
+        var root = await renderer.Dispatcher.InvokeAsync(() =>
+            renderer.RenderComponentAsync<StructureEditor<Shipment, F>>(parameters));
+        var captures = new List<string>();
+        void Capture()
+        {
+            var html = Regex.Replace(root.ToHtmlString(), "sv-[0-9a-f]{32}-", "sv-id-");
+            if (!html.Contains("Box") || Regex.Matches(html, "scope=\"row\"").Count != 2)
+                throw new Exception("Incomplete Shipment form.");
+            captures.Add(html);
+        }
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            Capture();
+            price(session.Fields).Set(12m);
+            end(session.Fields).Set(5);
+            Capture();
+            if (session.Problems.Count == 0 || !captures[^1].Contains("sv-changed") ||
+                await session.CommitAsync((_, _) => throw new Exception("Invalid window reached storage.")))
+                throw new Exception("Missing changes or validation.");
+            session.Revert();
+            Capture();
+            if (session.HasChanges || session.Problems.Count != 0) throw new Exception("Revert failed.");
+            session.Batch(f => { price(f).Set(12m); end(f).Set(21); note(f).Set("Box 2"); });
+            Capture();
+            if (!await session.CommitAsync((value, _) => Task.FromResult<Shipment?>(value)) ||
+                session.HasChanges || session.Original is not { Window.End: 21, Note: "Box 2" } ||
+                session.Original.Parcels[0].Total != 24 || session.Original.Parcels[1] != original.Parcels[1])
+                throw new Exception("Wrong baseline.");
+            Capture();
+        });
+        return captures;
     }
 }
 

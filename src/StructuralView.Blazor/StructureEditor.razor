@@ -62,11 +62,11 @@
     {
         @if (item.Input?.Access.Focusable ?? item.Access.Focusable)
         {
-            <button type="button" class="sv-error" @onclick="() => Reveal(item, view)">@item.Path · @Describe(item)</button>
+            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view)">@item.Path · @Describe(item)</button>
         }
         else
         {
-            <p role="alert">@item.Path · @Describe(item)</p>
+            <p role="alert" id="@ErrorId(item)">@item.Path · @Describe(item)</p>
         }
     }
     @if (restricted)
@@ -301,6 +301,7 @@
     private readonly Dictionary<string, ElementReference> elements = new();
     private Immutive.StructuralView.Inputs.EditorText Text => new(Language, Labels);
     private string FocusId(Item item) => item.Input?.Id ?? prefix + "output-" + item.Member.Address.Replace('/', '-');
+    private string? ErrorId(Item item) => item.Invalid ? FocusId(item) + "-error" : null;
     private static string Pressed(bool value) => value ? "true" : "false";
     private readonly Immutive.StructuralView.Inputs.DetailBaseline baseline = new();
     private string? openAddress;
@@ -495,11 +496,13 @@
             }
             else if (!input.Access.CanEdit)
             {
-                <input @ref="input.Element" id="@input.Id" readonly disabled="@(!input.Access.Focusable)" value="@input.Text" />
+                <input @ref="input.Element" id="@input.Id"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" readonly disabled="@(!input.Access.Focusable)" value="@input.Text" />
             }
             else if (item.Kind == typeof(bool) && !item.Unset)
             {
-                <input @ref="input.Element" id="@input.Id" type="checkbox" checked="@(input.Text == bool.TrueString)"
+                <input @ref="input.Element" id="@input.Id"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" type="checkbox" checked="@(input.Text == bool.TrueString)"
                     @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
             }
             else if (item.Kind!.IsEnum && item.Kind.IsDefined(typeof(FlagsAttribute), false) &&
@@ -525,7 +528,8 @@
             }
             else if (item.Kind.IsEnum && !item.Kind.IsDefined(typeof(FlagsAttribute), false))
             {
-                <select @ref="input.Element" id="@input.Id" value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)">
+                <select @ref="input.Element" id="@input.Id"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)">
                     @if (!Enum.GetNames(item.Kind).Contains(input.Text))
                     {
                         <option disabled value="@input.Text">@input.Text</option>
@@ -540,7 +544,7 @@
             {
                 <input @ref="input.Element" id="@input.Id" type="@(item.Kind == typeof(DateOnly) ? "date" : "text")"
                     value="@input.Text" placeholder="@item.Style.Placeholder"
-                    aria-invalid="@Pressed(input.Invalid)" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
             }
             @if (item.Style.Hint != null) { <small>@item.Style.Hint</small> }
             @if (item.Nullable && input.Access.CanEdit)
@@ -569,7 +573,7 @@
         }
         else if (item.Invalid && item.Access.Focusable)
         {
-            <output aria-label="@item.Label" aria-invalid="true" tabindex="-1" id="@FocusId(item)" @ref="elements[FocusId(item)]">@item.Display</output>
+            <output aria-label="@item.Label" aria-invalid="true" tabindex="-1" aria-describedby="@ErrorId(item)" id="@FocusId(item)" @ref="elements[FocusId(item)]">@item.Display</output>
         }
         else { <output aria-label="@item.Label">@item.Display</output> }
     </div>;

@@ -7,6 +7,7 @@ from io import BytesIO
 from itertools import zip_longest
 import json
 import os
+import re
 import subprocess
 from xml.etree import ElementTree
 from pathlib import Path
@@ -652,9 +653,13 @@ def check_editor_touch(browser, base):
         group = touch.locator("#group-demo")
         touch.locator("#editing-mode").tap()
         touch.locator(".lab-picker").select_option("address")
-        group.locator(".sv-group-cell").first.tap()
+        cell = group.locator(".sv-group-cell").first
+        cell.tap()
+        expect(cell).to_have_attribute("aria-expanded", "true")
         expect(group.locator(".sv-group-detail")).to_be_visible()
         group.locator(".sv-close-group").tap()
+        expect(cell).to_be_focused()
+        expect(cell).to_have_attribute("aria-expanded", "false")
         touch.locator(".lab-picker").select_option("form")
         touch.locator("#auto-batch").tap()
         root.locator(".sv-tab").last.tap()
@@ -709,9 +714,12 @@ def check_report(page, root, language, *expected):
     result = page.evaluate("""html => {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         return [doc.documentElement.lang, doc.title, doc.querySelectorAll('script,img').length,
-                [...doc.querySelectorAll('tbody tr')].map(row => [...row.cells].map(c => c.textContent))];
+                [...doc.querySelectorAll('tbody tr')].map(row => [...row.cells].map(c => c.textContent)),
+                [...doc.querySelectorAll('thead th')].map(c => c.textContent)];
     }""", file.path().read_text(encoding="utf-8"))
     assert result[:3] == [language, "変更内容（確定前）" if language == "ja" else "Draft changes", 0]
+    assert result[4] == (["項目", "変更前", "変更後"] if language == "ja" else ["Field", "Before", "After"])
+    assert result[4] == root.locator(".sv-diff thead th").all_text_contents()
     assert result[3] == root.locator(".sv-diff tbody tr").evaluate_all(
         "rows => rows.map(row => [...row.cells].map(c => c.textContent))")
     for text in expected:
@@ -819,10 +827,14 @@ def check_group_column(page):
     root.locator(".sv-error").click()
     expect(floor).to_be_focused()
     expect(floor).to_have_value("1e-")
+    expect(floor).to_have_accessible_name("Floor")
+    expect(floor).to_have_accessible_description("Orders [7] / ShipTo / Floor · Invalid input")
     expect(since).to_have_text("Changed since opening 0")
     expect(buttons).to_contain_text("Tokyo")
     floor.fill("4")
     floor.press("Tab")
+    expect(floor).to_have_accessible_description("")
+    expect(floor).not_to_have_attribute("aria-describedby", re.compile(".+"))
     expect(since).to_have_text("Changed since opening 1")
     detail.locator(".sv-close-group").click()
     buttons.first.click()
@@ -971,6 +983,11 @@ def check_pages(page):
     expect(first).to_have_value("12")
     expect(second_quantity).to_have_value("4")
     expect(rows.first.locator('[data-field$=":Total"]')).to_contain_text("36")
+    expect(rows.nth(1).locator('[data-field$=":Total"]')).to_contain_text("32")
+    first.click()
+    paste_cells(page, "13\t5\r\n9\tx")
+    expect(root.locator("[role=status]")).to_contain_text("Nothing pasted")
+    assert check_grid_shortcuts(page, root, first, second_quantity) == "12\t3\n8\t4"
     root.locator(".sv-reset").click()
     first.click()
     page.keyboard.press("Shift+ArrowRight")
@@ -1462,7 +1479,12 @@ def check_app(page, base):
     tabs.nth(1).click()
     form.locator(".sv-error").filter(has_text="End ·").click()
     expect(end).to_be_focused()
+    expect(end).to_have_accessible_description(re.compile("End must follow start"))
+    at("#auto-ja").check()
+    expect(end).to_have_accessible_description(re.compile("終了は開始より後に指定してください"))
+    at("#auto-ja").uncheck()
     form.locator(".sv-reset").click()
+    expect(end).to_have_accessible_description("")
     literal = "<img src=x> & <script>1</script>"
     enter(note.locator("input"), literal)
     form.locator(".sv-review").click()
@@ -1488,6 +1510,7 @@ def check_app(page, base):
     at("#auto-de").check()
     form.locator(".sv-error").click()
     expect(price.locator(".sv-price input")).to_be_focused()
+    expect(price.locator(".sv-price input")).to_have_accessible_description(re.compile("入力エラー"))
     expect(value).to_have_value("1e-")
     expect(form.locator(".sv-save")).to_be_disabled()
     enter(value, "1,25e1")

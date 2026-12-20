@@ -219,7 +219,8 @@
     });
     private RenderFragment<EditorInput> Price => input => @<div class="sv-price">
         <span>@(cents ? "¢" : "$")</span>
-        <input @ref="input.Element" id="@input.Id" aria-label="@input.Label" aria-invalid="@(input.Invalid ? "true" : "false")"
+        <input @ref="input.Element" id="@input.Id" aria-label="@input.Label"
+               aria-describedby="@(input.Invalid ? input.Id + "-error" : null)" aria-invalid="@(input.Invalid ? "true" : "false")"
                value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
     </div>;
     private EditorLayout<DeliveryOptions> DeliveryLayout() => new()

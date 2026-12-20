@@ -19,6 +19,7 @@ def verify(packages, version):
         feed = root / "feed"
         shutil.copytree(packages, feed)
         shutil.copy(SAMPLE / "Program.cs", root)
+        shutil.copy(ROOT / "examples/EditingStorage/ShipmentFile.cs", root)
         shutil.copy(ROOT / "examples/EditingDomain/Shipment.cs", root)
         for resource in (ROOT / "examples/EditingDomain").glob("ShipmentText*.resx"):
             shutil.copy(resource, root)

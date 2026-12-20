@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Windows.Automation;
 using System.Windows.Forms.Integration;
 using EditingDomain;
+using EditingStorage;
+using System.IO;
 using Immutive.StructuralView.Editing;
 using FormsEditor = Immutive.StructuralView.WinForms.StructureEditor;
 using WpfEditor = Immutive.StructuralView.Wpf.StructureEditor;
@@ -101,12 +103,29 @@ internal static class Program
             }
             catch (ArgumentException) { status.Text = "Check the delivery interval"; }
         };
-        var readOnly = new CheckBox { Text = "Read-only address", AutoSize = true };
-        readOnly.CheckedChanged += (_, _) =>
+        var access = new ComboBox { AccessibleName = "Address access", DropDownStyle = ComboBoxStyle.DropDownList,
+            AutoSize = true };
+        access.Items.AddRange(Enum.GetValues<EditMode>().Cast<object>().ToArray());
+        access.SelectedItem = EditMode.Editable;
+        access.SelectedValueChanged += (_, _) =>
         {
-            addressMode = readOnly.Checked ? EditMode.ReadOnly : EditMode.Editable;
+            if (access.SelectedItem is not EditMode selected) return;
+            addressMode = selected;
             deliveries.Refresh();
         };
+        var blockSite = new CheckBox { Text = "Block site copying", AutoSize = true };
+        blockSite.CheckedChanged += (_, _) => { redact = blockSite.Checked; deliveries.Refresh(); };
+        var protect = new CheckBox { Text = "Read-only price", AutoSize = true };
+        protect.CheckedChanged += (_, _) =>
+        {
+            mode = protect.Checked ? EditMode.ReadOnly : EditMode.Editable;
+            update.Enabled = !protect.Checked;
+            session.Refresh();
+        };
+        var block = new CheckBox { Text = "Block price copying", AutoSize = true };
+        block.CheckedChanged += (_, _) => { allowCopy = !block.Checked; session.Refresh(); };
+        var open = new Button { Text = "10,000 parcels", AutoSize = true };
+        open.Click += (_, _) => LargeShipment(window);
         var filtered = new CheckBox { Text = "Left: price ≥ 10, grouped", AutoSize = true };
         filtered.CheckedChanged += (_, _) => { filterOrders = filtered.Checked; deliveries.Refresh(); };
         var total = new System.Windows.Forms.Label { AutoSize = true };
@@ -128,7 +147,9 @@ internal static class Program
                 if (leftOrders.TryReveal(problem) || rightOrders.TryReveal(problem)) return;
             status.Text = "No visible validation issues";
         };
-        actions.Controls.AddRange(new Control[] { update, reset, save, find, status, readOnly, saveOrders, filtered, total });
+        actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open,
+            new System.Windows.Forms.Label { Text = "Address access", AutoSize = true }, access, blockSite, saveOrders,
+            filtered, total, find, status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Application.Run(window);
@@ -141,10 +162,6 @@ internal static class Program
                 .SelectMany(p => p.Controls.OfType<TextBox>()).Where(b => b.AccessibleName == name);
             IEnumerable<W.TextBox> Right(string name) => stack.Children.OfType<W.StackPanel>()
                 .SelectMany(p => p.Children.OfType<W.TextBox>()).Where(b => AutomationProperties.GetName(b) == name);
-            static void Assert(bool ok, string message)
-            {
-                if (!ok) throw new InvalidOperationException(message);
-            }
             var labels = new Immutive.StructuralView.StructureLabels
             {
                 ResourceResolver = (key, language) =>
@@ -374,7 +391,10 @@ internal static class Program
             Assert(leftGrid.PasteSelection("12\t3\r\n8\tx") == PasteResult.Invalid &&
                 !session.HasChanges && rightGrid.CopySelection() == before, "No partial writes");
             Assert(rightGrid.PasteSelection(after + "\r\n") == PasteResult.Applied &&
-                leftGrid.CopySelection() == after && Left("Total").First().Text == "36", "WPF to WinForms");
+                leftGrid.CopySelection() == after && Left("Total").Select(t => t.Text).SequenceEqual(["36", "32"]) &&
+                Right("Total").Select(t => t.Text).SequenceEqual(["36", "32"]), "WPF to WinForms");
+            Assert(rightGrid.PasteSelection("13\t5\r\n9\tx") == PasteResult.Invalid &&
+                leftGrid.CopySelection() == after && rightGrid.CopySelection() == after, "Keep all four edited cells");
             mode = EditMode.ReadOnly;
             session.Refresh();
             Assert(leftGrid.PasteSelection(before) == PasteResult.Denied &&
@@ -405,7 +425,15 @@ internal static class Program
             Assert(!session.HasChanges && Left("Price").First().Text == "5", "Field undo");
             Right("Price").Last().Text = "1e-";
             Assert(Left("Price").Last().Text == "1e-" && session.HasInvalidInput, "Incomplete input");
+            void CheckDescription(string name, string expected)
+            {
+                var description = Left(name).Last().AccessibleDescription;
+                Assert(description == expected && AutomationProperties.GetHelpText(Right(name).Last()) == expected,
+                    $"Accessible diagnostics for {name}: {description}");
+            }
+            CheckDescription("Price", "Invalid input");
             Right("Price").Last().Text = "17";
+            CheckDescription("Price", "");
             Assert(!session.HasInvalidInput && Left("Price").Last().Text == "17", "Correction");
             session.Fields.Window.Start.Set(20);
             var interval = session.Problems.First(p => p.Code == "InvalidRange");
@@ -421,9 +449,11 @@ internal static class Program
             Assert(((W.StackPanel)Right("Fee").Single().Parent).Children.OfType<W.TextBlock>()
                 .Any(t => t.Text.Contains("Negative fee") && t.Text.Contains("Fee too small") && t.Text.Contains("Review fee")),
                 "Missing simultaneous diagnostics");
+            CheckDescription("Fee", "Negative fee · Fee too small · Review fee");
             var feeProblems = session.Problems.ToArray();
             Assert(feeProblems.Length == 3 && feeProblems.All(p => forms.TryReveal(p) && wpf.TryReveal(p)), "Find fee diagnostics");
             session.Revert();
+            CheckDescription("Fee", "");
             Assert(!feeProblems.Any(p => forms.TryReveal(p) || wpf.TryReveal(p)), "Corrected fee");
             session.Fields.Parcels.ByKey(7).Price.Set(9m);
             Assert(Left("Price").First().Text == "9" && Right("Price").First().Text == "9", "External write");
@@ -453,50 +483,7 @@ internal static class Program
             forms.Dispose();
             session.Refresh();
             Console.WriteLine("WinForms + WPF: 5 -> 12 -> 5 -> 9 (saved)");
-            // Both tabs use one session. A custom control can move a row out of the current view.
-            // 同じセッションを使い、独自入力で行が表示対象から外れる場合を検査する。
-            var large = Shipment.StructureSchema.BeginEdit(new Shipment(new(1, 2),
-                [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, null));
-            var query = large.RowView(f => f.Parcels, r => r.Price.Value, descending: true,
-                filter: r => r.Price.Value > 9950, group: r => r.Price.Value > 9975 ? "A" : "B");
-            using var nativeTabs = new TabControl();
-            nativeTabs.TabPages.Add("Grid");
-            nativeTabs.TabPages.Add("Price");
-            using var native = FormsGrid.CreateView(large, parcels, [], query);
-            nativeTabs.TabPages[0].Controls.Add(native);
-            var amount = new NumericUpDown { Maximum = 10000, Value = 10000 };
-            nativeTabs.TabPages[1].Controls.Add(amount);
-            var windowsTabs = new W.TabControl();
-            using var managed = WpfGrid.CreateView(large, parcels, [], query);
-            var slider = new W.Slider { Maximum = 10000, Value = 10000 };
-            windowsTabs.Items.Add(new W.TabItem { Header = "Grid", Content = managed });
-            windowsTabs.Items.Add(new W.TabItem { Header = "Price", Content = slider });
-            var tracked = large.Fields.Parcels.ByKey(10000).Price;
-            amount.ValueChanged += (_, _) => { if (tracked.Value != amount.Value) tracked.Set(amount.Value); };
-            slider.ValueChanged += (_, _) => { if (tracked.Value != (decimal)slider.Value) tracked.Set((decimal)slider.Value); };
-            large.Changed += (_, _) =>
-            {
-                amount.Value = tracked.Value;
-                slider.Value = (double)tracked.Value;
-            };
-            void CheckRows(int count, int firstId) =>
-                Assert(native.RowCount == count && managed.Items.Count == count &&
-                    query.Rows().First().Key == firstId && native.Rows[0].HeaderCell.Value?.ToString() == "A" &&
-                    large.Original.Parcels[^1].Price == 10000m, "Filtered native grids");
-            CheckRows(50, 10000);
-            nativeTabs.SelectedIndex = 1;
-            amount.Value = 1;
-            nativeTabs.SelectedIndex = 0;
-            CheckRows(49, 9999);
-            Assert(slider.Value == 1, "Custom slider follows numeric input");
-            windowsTabs.SelectedIndex = 1;
-            slider.Value = 2;
-            Assert(tracked.Value == 2 && amount.Value == 2, "Custom input targets original row");
-            slider.Value = 10000;
-            windowsTabs.SelectedIndex = 0;
-            CheckRows(50, 10000);
-            Assert(!large.HasChanges, "Reset by value");
-            Console.WriteLine("Windows: 10000 parcels, two tabs, custom controls, filtered views");
+            LargeShipment(null);
 
             // Nested tables use the forms fallback. Product 7 exists in both depots.
             // ネストはフォームで表示し、倉庫ごとに同じ商品番号を使う。
@@ -514,6 +501,161 @@ internal static class Program
             targets[1].Text = "3";
             Assert(!nested.HasChanges && prices[1].Text == "3", "Nested reset");
             Console.WriteLine("Windows: nested forms preserve depot and product identity");
+        }
+    }
+
+    private static void Assert(bool ok, string message)
+    {
+        if (!ok) throw new InvalidOperationException(message);
+    }
+
+    // The interactive app and the Windows runner exercise the same controls and storage.
+    // 実機用画面と自動検査で同じコントロールと保存先を使う。
+    private static void LargeShipment(Form? owner)
+    {
+        var parcels = Shipment.StructureFields.Parcels.Source;
+        var large = Shipment.StructureSchema.BeginEdit(new Shipment(new(1, 2),
+            [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, null));
+        var query = large.RowView(f => f.Parcels, r => r.Price.Value, descending: true,
+            filter: r => r.Price.Value > 9950, group: r => r.Price.Value > 9975 ? "A" : "B");
+        using var nativeTabs = new TabControl();
+        nativeTabs.TabPages.Add("Grid");
+        nativeTabs.TabPages.Add("Price");
+        using var native = FormsGrid.CreateView(large, parcels, [], query);
+        nativeTabs.TabPages[0].Controls.Add(native);
+        var amount = new NumericUpDown { Maximum = 10000, Value = 10000 };
+        nativeTabs.TabPages[1].Controls.Add(amount);
+        var windowsTabs = new W.TabControl();
+        using var managed = WpfGrid.CreateView(large, parcels, [], query);
+        var slider = new W.Slider { Maximum = 10000, Value = 10000 };
+        windowsTabs.Items.Add(new W.TabItem { Header = "Grid", Content = managed });
+        windowsTabs.Items.Add(new W.TabItem { Header = "Price", Content = slider });
+        using var window = new Form { Text = "10,000 parcels · price > 9950 · highest first", Width = 1120, Height = 580 };
+        var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
+        nativeTabs.Dock = native.Dock = DockStyle.Fill;
+        amount.AccessibleName = "Parcel 10000 price";
+        amount.DecimalPlaces = 2;
+        amount.Width = 170;
+        AutomationProperties.SetName(slider, amount.AccessibleName);
+        slider.IsSnapToTickEnabled = true;
+        slider.TickFrequency = 1;
+        split.Panel1.Controls.Add(nativeTabs);
+        split.Panel2.Controls.Add(new ElementHost { Dock = DockStyle.Fill, Child = windowsTabs });
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        var reset = new Button { Text = "Revert", AutoSize = true };
+        var save = new Button { Text = "Save temporary file", AutoSize = true };
+        var reject = new CheckBox { Text = "Reject save", AutoSize = true };
+        var status = new System.Windows.Forms.Label { AutoSize = true };
+        var summary = new System.Windows.Forms.Label { AutoSize = true };
+        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, status });
+        window.Controls.Add(split);
+        window.Controls.Add(actions);
+        var folder = Directory.CreateTempSubdirectory("shipment-demo-");
+        var store = new ShipmentFile(Path.Combine(folder.FullName, "parcels.json"));
+        bool updating = false;
+        EditField<decimal> Price() => large.Fields.Parcels.ByKey(10000).Price;
+        void Set(decimal next)
+        {
+            if (!updating && !large.IsSaving && Price().InvalidText == null && Price().Value != next)
+                Price().Set(next);
+        }
+        amount.ValueChanged += (_, _) => Set(amount.Value);
+        slider.ValueChanged += (_, _) => Set((decimal)slider.Value);
+        void RefreshView()
+        {
+            updating = true;
+            try
+            {
+                var tracked = Price();
+                bool inRange = tracked.Value is >= 0 and <= 10000 && tracked.InvalidText == null;
+                amount.Enabled = slider.IsEnabled = inRange && !large.IsSaving;
+                if (inRange)
+                {
+                    amount.Value = tracked.Value;
+                    slider.Value = (double)tracked.Value;
+                }
+                summary.Text = $"Rows: {native.RowCount}. Parcel 10000 price: {tracked.InvalidText ?? tracked.Value.ToString()}.";
+                reset.Enabled = !large.IsSaving && (large.HasChanges || large.HasInvalidInput);
+                save.Enabled = !large.IsSaving && large.HasChanges && !large.HasInvalidInput && large.Problems.Count == 0;
+            }
+            finally { updating = false; }
+        }
+        large.Changed += (_, _) => RefreshView();
+        RefreshView();
+        reset.Click += (_, _) => large.Revert();
+        async Task<bool> Save()
+        {
+            var accepted = await large.CommitAsync((value, token) => reject.Checked
+                ? Task.FromResult<Shipment?>(null) : store.SaveAsync(value, token));
+            status.Text = accepted ? "Saved until this window closes." : "Not saved. Correct or retry.";
+            return accepted;
+        }
+        save.Click += async (_, _) =>
+        {
+            try { await Save(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                status.Text = "File unavailable. Retry or revert.";
+            }
+        };
+        window.FormClosing += (_, e) => { if (large.IsSaving) e.Cancel = true; };
+        Exception? failure = null;
+        if (owner == null)
+        {
+            window.Shown += async (_, _) =>
+            {
+                try { await CheckLarge(); }
+                catch (Exception error) { failure = error; }
+                finally { window.Close(); }
+            };
+        }
+        try { window.ShowDialog(owner); }
+        finally { folder.Delete(recursive: true); }
+        if (failure != null) throw new InvalidOperationException("Windows shipment check failed.", failure);
+
+        async Task CheckLarge()
+        {
+            void CheckRows(int count, int firstId) =>
+                Assert(native.RowCount == count && managed.Items.Count == count &&
+                    query.Rows().First().Key == firstId && native.Rows[0].HeaderCell.Value?.ToString() == "A" &&
+                    large.Original.Parcels[^1].Price == 10000m, "Filtered native grids");
+            CheckRows(50, 10000);
+            nativeTabs.SelectedIndex = 1;
+            amount.Value = 1;
+            nativeTabs.SelectedIndex = 0;
+            CheckRows(49, 9999);
+            Assert(slider.Value == 1, "Custom slider follows numeric input");
+            windowsTabs.SelectedIndex = 1;
+            slider.Value = 2;
+            Assert(Price().Value == 2 && amount.Value == 2, "Custom input targets original row");
+            slider.Value = 10000;
+            windowsTabs.SelectedIndex = 0;
+            CheckRows(50, 10000);
+            Assert(!large.HasChanges, "Reset by value");
+            Console.WriteLine("Windows: 10000 parcels, two tabs, custom controls, filtered views");
+            // Anchor by display coordinates. Both edited rows disappear from the query.
+            // 表示順で選んだ 2 行とも貼り付け後に表示対象から外れる。
+            native.ClearSelection();
+            native.Rows[0].Cells[1].Selected = true;
+            Assert(native.PasteSelection("12\t3\r\n8\tx") == PasteResult.Invalid && !large.HasChanges,
+                "Reject the complete rectangle");
+            Assert(native.PasteSelection("12\t3\r\n8\t4") == PasteResult.Applied, "Paste highest prices");
+            CheckRows(48, 9998);
+            Assert(amount.Value == 12 && slider.Value == 12, "Tracked parcel outside view");
+            slider.Value = 13;
+            reject.Checked = true;
+            Assert(!await Save() && large.HasChanges && Price().Value == 13, "Retain rejected draft");
+            reject.Checked = false;
+            Assert(await Save() && !large.HasChanges, "Save retry");
+            var saved = await store.ReadAsync();
+            Assert(saved.Parcels.Length == 10000 && saved.Parcels[^1] == new Parcel(10000, 13, 3) &&
+                saved.Parcels[^2] == new Parcel(9999, 8, 4) && saved.Parcels.SequenceEqual(large.Original.Parcels),
+                "File order and values");
+            amount.Value = 10000;
+            large.Revert();
+            Assert(!large.HasChanges && amount.Value == 13 && slider.Value == 13 && native.RowCount == 48 &&
+                managed.Items.Count == 48, "Revert against file baseline");
+            Console.WriteLine("Desktop: filtered paste, other view, reject, retry, reopen file, revert OK");
         }
     }
 }

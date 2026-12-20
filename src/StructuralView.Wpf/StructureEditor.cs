@@ -98,12 +98,14 @@ public sealed partial class StructureEditor : UserControl, IDisposable
             undo.Visibility = Entry.Original != null || Entry.Cell?.IsInvalid == true ? Visibility.Visible : Visibility.Collapsed;
             if (text != null)
             {
+                AutomationProperties.SetHelpText(text, Entry.DiagnosticsText);
                 text.IsEnabled = Entry.Access.Focusable;
                 text.IsReadOnly = !Entry.Access.CanEdit;
                 if (update && text.Text != Entry.Text) text.Text = Entry.Text;
             }
             if (check != null)
             {
+                AutomationProperties.SetHelpText(check, Entry.DiagnosticsText);
                 check.IsEnabled = Entry.Access.CanEdit;
                 if (update) check.IsChecked = bool.TryParse(Entry.Text, out var value) && value;
             }

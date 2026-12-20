@@ -112,12 +112,14 @@ public sealed partial class StructureEditor : UserControl
             undo.Visible = Entry.Original != null || Entry.Cell?.IsInvalid == true;
             if (text != null)
             {
+                text.AccessibleDescription = Entry.DiagnosticsText;
                 text.Enabled = Entry.Access.Focusable;
                 text.ReadOnly = !Entry.Access.CanEdit;
                 if (update && text.Text != Entry.Text) text.Text = Entry.Text;
             }
             if (check != null)
             {
+                check.AccessibleDescription = Entry.DiagnosticsText;
                 check.Enabled = Entry.Access.CanEdit;
                 if (update) check.Checked = bool.TryParse(Entry.Text, out var value) && value;
             }

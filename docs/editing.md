@@ -69,6 +69,8 @@ Quantity must be between 1 and 999.
 
 `GetMessage` also works on individual `EditProblem` values without revalidating. Set End to 10 in the [form](https://immutive.github.io/StructuralView/playground/?edit=form) and switch languages. For built-in controls such as Save, configure `StructureLabels.ResourceResolver` (key `EditorLabels.Save`). Pass `Labels` and `Language` to Blazor or `labels` and `language` to the Windows factories. The [form example](../site/Playground/GeneratedEditorDemo.razor) uses [shared keys](../src/Inputs/EditorText.cs) and separates UI language from number formatting. Check for [missing translations](display-defaults.md) with `schema.GetMissingTranslations(ja, includeValidation: true)`.
 
+**Check the words your app supplies.** Pass the [additional keys](../tests/EditingContracts/Program.cs) for actions, reports and dynamic messages to `GetMissingTranslations`. For example, check `EditorLabels.Save` for your own save button. An audit for `ja-JP` can flag a missing local entry even when the UI finds its parent `ja` translation. If the resolver returns `null` for `EditorLabels.DraftChanges`, the report uses its built-in title. The schema cannot infer which keys your callback will request.
+
 ## Use the same key to edit and compare
 
 Append the next two C# blocks to `Program.cs` to reproduce the [Blazor demo](../site/Playground/EditingDemo.razor). Start from the saved `shipment`, change both fields in a batch, then enter 0 for quantity and correct it to 2. `BeginEdit` validates the declared rules by default.
@@ -118,6 +120,8 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 - **Business rules**　Declare the allowed quantity with the model’s `Range` attribute. For rules involving two fields, try [start and end times](https://immutive.github.io/StructuralView/playground/?case=50&value=33). See [validation before and after construction](design.md#validate-a-time-window).
 - **External state**　Your application checks stock and concurrent updates. A successful `TryBuild` does not authorize a save. Supply the [save callback](design.md#editing-an-immutable-shipment) to `CommitAsync`. The model it accepts and returns becomes the new reference.
 
+**Retry a failed write.** The [file example](../examples/EditingStorage/ShipmentFile.cs) uses `await edit.CommitAsync(store.SaveAsync)`. The application writes a separate file in the same directory before replacing the saved JSON. An I/O error leaves the draft available for retry. The [executable check](../tests/EditingContracts/ShipmentStorage.cs) reopens all 10,000 parcels and checks their original order even after the edited rows disappear from a filtered view. The sample assumes one writer. A shared store needs its own concurrency and authorization checks.
+
 ## Change the inputs or presentation
 
 | Try it | What to look for | C# and design |
@@ -138,7 +142,7 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 
 ## Share the data on Windows
 
-To try the app without building it, open a successful main run in [Windows Playground](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain). Sign in to GitHub, download `StructuralView-DesktopPlayground-win-x64` under Artifacts, extract the entire ZIP and start `DesktopPlayground.exe`. The Windows x64 .NET runtime is included. Both views edit the same data and save in memory. See `BUILD.txt` for the commit. Artifacts expire after 14 days. Anyone with write access can select main under Run workflow to rebuild.
+To try the app without building it, open a successful main run in [Windows Playground](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain). Sign in to GitHub, download `StructuralView-DesktopPlayground-win-x64` under Artifacts, extract the entire ZIP and start `DesktopPlayground.exe`. The Windows x64 .NET runtime is included. Both views in the main window edit the same data and save in memory. See `BUILD.txt` for the commit. Artifacts expire after 14 days. Anyone with write access can select main under Run workflow to rebuild.
 
 The [Windows Playground](../examples/DesktopPlayground/Program.cs) changes the shipment price from 5 to 12 in WinForms and reverts it to 5 in WPF. Set it to 9 programmatically and save. The next reset restores 9. Run this on Windows. Append ` -- --check` for the automated check.
 
@@ -146,6 +150,8 @@ The [Windows Playground](../examples/DesktopPlayground/Program.cs) changes the s
 dotnet run --project examples/DesktopPlayground -c Release
 ```
 
-The Windows check also filters 10,000 parcels to 50. On a separate tab, changing the last parcel to a price of 1 removes it from both grids. The WPF slider can still edit the same parcel. Nested products use forms in both frameworks. Their depot and product keys distinguish two products numbered 7.
+**Test two rows.** In the shipment grid, copy the prices and quantities for both rows into Excel. Change them to 12 and 3, then 8 and 4. Paste the rectangle starting at the first price. Both views should show totals of 36 and 32. Try 13 and 5, then 9 and `x`. All four cells should keep their previous values. Compare **Read-only price** with **Block price copying**. [Edit a rectangle in a Windows grid](design.md#edit-a-rectangle-in-a-windows-grid)
 
-In the same example, select two rows of prices and quantities. Paste 12 and 3, then 8 and 4 as one rectangle in WPF. The first total in WinForms becomes 36. Replacing the last 4 with x rejects the entire paste. [Edit a rectangle in a Windows grid](design.md#edit-a-rectangle-in-a-windows-grid)
+**Open a detail.** In the orders grid, open an address and change **Address access**. `ReadOnly` keeps the detail open for viewing. `Disabled` closes it. `Hidden` also removes the column. **Block site copying** omits the site from the summary. Nested lists use forms in this example. The [Windows check](../examples/DesktopPlayground/Program.cs) distinguishes product 7 in two depots by both keys.
+
+**Follow one parcel through a filter.** Open **10,000 parcels**. Both grids show the 50 highest prices above 9,950. Paste the valid rectangle from the first step at the top of the grid. The two edited rows leave the view. On the **Price** tab, set parcel 10000 to 13. With **Reject save** checked, try **Save temporary file**. Clear the checkbox and retry. Change the price again and choose **Revert**. The price returns to 13. Closing this window deletes the temporary copy.

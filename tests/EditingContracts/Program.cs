@@ -86,6 +86,27 @@ static void Reject(Action action)
 }
 
 await CheckOrders(args.Contains("--measure-reflection"));
+static void CheckEditorTranslations()
+{
+    // The host knows which dynamic keys it requires. Built-ins can use the standard fallback.
+    // 動的なキーのうち必須のものはアプリが指定する。標準文言には既定の訳も使える。
+    var ja = System.Globalization.CultureInfo.GetCultureInfo("ja");
+    var japan = System.Globalization.CultureInfo.GetCultureInfo("ja-JP");
+    var save = new StructureResourceKey(typeof(ShipmentText), "EditorLabels.Save");
+    var title = new StructureResourceKey(typeof(ShipmentText), "EditorLabels.DraftChanges");
+    var custom = new StructureResourceKey(typeof(ShipmentText), "Carrier_" + Service.Priority);
+    Check(save.GetString(japan) == "出荷データを保存" && title.GetString(ja) == null &&
+        custom.GetString(ja) == null, "Parent resource and built-in fallback");
+    var schema = Shipment.StructureSchema;
+    Check(!schema.GetMissingTranslations(ja, true).Contains(custom), "Undeclared key");
+    var missing = schema.GetMissingTranslations(ja, true, save, title, custom, custom);
+    Check(!missing.Contains(save) && missing.Contains(title) && missing.Count(k => k == custom) == 1,
+        "Explicit operation, report and dynamic translations");
+    Check(schema.GetMissingTranslations(japan, true, save).Contains(save), "Exact culture after fallback");
+}
+
+CheckEditorTranslations();
+await ShipmentStorage.Run();
 await ValidationBaseline.Run();
 await DeclaredValidation.Run();
 if (args.Contains("--measure-validation")) DeclaredValidation.Measure(args.Contains("--annotations"));

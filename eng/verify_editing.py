@@ -12,6 +12,25 @@ from package_set import pack_set, ui_config, verify_hashes
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def report_binding_size(root):
+    """Compare only Shipment update bindings. Shared model, UI and test steps are excluded."""
+    def code(path):
+        return [line.strip() for line in path.read_text(encoding="utf-8-sig").splitlines()
+                if line.strip() and not line.strip().startswith("//")]
+
+    calls = code(root / "Ui/Program.cs")
+    source = code(root / "Domain/Shipment.cs")
+    signature = next(i for i, line in enumerate(source) if line.startswith("public sealed record Shipment("))
+    if ("GenerateStructureEdits" not in source[signature - 1] or
+            "var manual = ManualShipment.Begin(original);" not in calls or
+            "var generated = Shipment.StructureSchema.BeginEdit(original);" not in calls):
+        raise ValueError("Recheck the scope of the Shipment binding comparison")
+    manual = len(code(root / "Ui/ManualShipment.cs")) + 1  # adapter and call
+    generated = 2  # attribute on the existing schema line and call
+    print(f"Shipment update bindings only: {manual} handwritten vs {generated} with generation "
+          f"({1 - generated / manual:.1%} fewer nonblank lines, excluding comments)")
+
+
 def single_reference(root, env, version, config):
     # Validation and Editing are covered by the executable contracts. Compile the remaining
     # entry points independently: another project must not supply the generator transitively.
@@ -82,6 +101,7 @@ def verify(packages, version, *args):
                 shutil.copy(ROOT / "examples/EditingDomain/CatalogEditor.cs", directory)
             elif project == "Consumer":
                 shutil.copy(ROOT / "examples/ReflectionEditing/OrderEditor.cs", directory)
+                shutil.copy(ROOT / "examples/EditingStorage/ShipmentFile.cs", directory)
             output = "Exe" if project in ("ValidationContracts", "Consumer") else "Library"
             (directory / (project + ".csproj")).write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><RootNamespace Condition="'{project}' == 'Domain'">EditingDomain</RootNamespace><TargetFramework>net10.0</TargetFramework><OutputType>{output}</OutputType>
@@ -98,6 +118,7 @@ def verify(packages, version, *args):
         # Razor client consumes the packed library. Keep all Immutive packages on the local feed.
         ui = root / "Ui"
         ui.mkdir()
+        shutil.copy(ROOT / "eng/ManualShipment.cs", ui)
         shutil.copy(ROOT / "eng/EditingRender.cs", ui / "Program.cs")
         shutil.copy(ROOT / "site/Playground/GeneratedEditorDemo.razor", ui)
         (ui / "Ui.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk.Razor">
@@ -113,6 +134,7 @@ def verify(packages, version, *args):
         subprocess.run(["dotnet", "build", "Ui", "--no-restore", "-c", "Release", "-m:1"],
                        cwd=root, env=env, check=True)
         subprocess.run(["dotnet", "Ui/bin/Release/net10.0/Ui.dll", *args], cwd=root, env=env, check=True)
+        report_binding_size(root)
 
 
 if __name__ == "__main__":

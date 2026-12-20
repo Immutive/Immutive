@@ -69,6 +69,8 @@ Quantity must be between 1 and 999.
 
 `GetMessage` は検証を再実行しません。項目別の `EditProblem` でも同じ操作ができます。[フォーム](https://immutive.github.io/StructuralView/ja/playground/?edit=form)で終了を 10 にして言語を切り替えてください。保存ボタンなど標準 UI の翻訳には `StructureLabels.ResourceResolver` を指定します。保存のキーは `EditorLabels.Save` です。Blazor には `Labels` と `Language`、Windows のファクトリには `labels` と `language` を渡します。 [フォームの設定例](../site/Playground/GeneratedEditorDemo.razor)では、[共通のキー](../src/Inputs/EditorText.cs)を使い、数値の書式と UI 言語を別々に選べます。[検証メッセージの翻訳漏れ](display-defaults.ja.md)は `schema.GetMissingTranslations(ja, includeValidation: true)` で調べます。
 
+**アプリが指定する訳を確認する。** 操作名やレポートの見出し、実行時に組み立てるメッセージのキーは、[検査するキー](../tests/EditingContracts/Program.cs)として `GetMissingTranslations` に追加します。たとえば、保存ボタンの訳は `EditorLabels.Save` です。画面に親言語 `ja` の訳が表示されても、`ja-JP` のファイルに訳がなければ検査で分かります。`EditorLabels.DraftChanges` に対してアプリが `null` を返すと、レポートには標準の表題が付きます。アプリが実行時に要求するキーは、スキーマだけでは特定できません。
+
 ## 同じキーを編集と比較に使う
 
 先ほどの `Program.cs` に以降の C# を順に追記して、[Blazor 画面](../site/Playground/EditingDemo.razor)の操作を再現します。保存済みの `shipment` を起点に、荷物 7 の単価と数量を一括変更し、数量を 0 にしてから 2 に直します。`BeginEdit` は既定でモデルの規則を検証します。
@@ -118,6 +120,8 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 - **業務規則**　数量の範囲はモデルの `Range` 属性で指定します。複数項目にまたがる規則は[開始と終了の例](https://immutive.github.io/StructuralView/ja/playground/?case=50&value=33)で確認できます。[編集中と構築後の検証](design.ja.md#時間範囲を検証する)も参照してください。
 - **外部の状態**　在庫や他の利用者の更新は、アプリが確認します。`TryBuild` が成功しても保存が許可されたとは限りません。[保存処理](design.ja.md#不変の出荷データを編集する)は `CommitAsync` に渡します。保存先が受理したモデルを返したときに基準が更新されます。
 
+**ファイル保存に失敗したら再試行する。** [ファイルに保存する例](../examples/EditingStorage/ShipmentFile.cs)では `await edit.CommitAsync(store.SaveAsync)` を呼びます。アプリが同じディレクトリの別ファイルに書き終えてから、保存済みの JSON を置き換えます。書き込みに失敗しても下書きは残ります。[実行例](../tests/EditingContracts/ShipmentStorage.cs)では、編集した行が抽出条件から外れても、保存した荷物 1 万件を開き直すと元の順序で値を読めることを確認します。この例は書き手が 1 人の場合を扱います。複数人で共有する場合は、保存先で競合と権限を確認してください。
+
 ## 入力や表示を変える
 
 | 試す操作 | 確認する結果 | C# と設計 |
@@ -138,7 +142,7 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 
 ## Windows で同じデータを共有する
 
-ビルドせずに試すには、[Windows Playground の実行一覧](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain)で main の成功した実行を開きます。GitHub にサインインして Artifacts から `StructuralView-DesktopPlayground-win-x64` をダウンロードし、ZIP をすべて展開して `DesktopPlayground.exe` を起動してください。Windows x64 用の .NET ランタイムを同梱しています。左右の画面で同じデータを編集でき、保存先はアプリのメモリです。検証したコミットは `BUILD.txt` で確認できます。保持期間は14日です。期限切れの場合は書き込み権限のある人が Run workflow で main を選び、再作成できます。
+ビルドせずに試すには、[Windows Playground の実行一覧](https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain)で main の成功した実行を開きます。GitHub にサインインして Artifacts から `StructuralView-DesktopPlayground-win-x64` をダウンロードし、ZIP をすべて展開して `DesktopPlayground.exe` を起動してください。Windows x64 用の .NET ランタイムを同梱しています。最初のウィンドウでは左右の画面で同じデータを編集し、メモリに保存します。検証したコミットは `BUILD.txt` で確認できます。保持期間は14日です。期限切れの場合は書き込み権限のある人が Run workflow で main を選び、再作成できます。
 
 [Windows Playground](../examples/DesktopPlayground/Program.cs) は出荷データの単価 5 を WinForms で 12 に変更し、WPF で 5 に戻します。プログラムから 9 に変更して保存すると、次の取消では 9 に戻ります。Windows で次のコマンドを実行します。自動検査には末尾に ` -- --check` を付けます。
 
@@ -146,6 +150,8 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 dotnet run --project examples/DesktopPlayground -c Release
 ```
 
-Windows の検査では、荷物 1 万件から 50 件を抽出します。別タブで最後の荷物の単価を 1 にすると両方の表から外れますが、WPF のスライダーは同じ荷物を編集できます。ネストした商品には両環境のフォームを使い、同じ商品番号 7 を倉庫と商品のキーで区別します。
+**2 行を貼り付ける。** 出荷の表から 2 行分の単価と数量を Excel にコピーし、1 行目を 12 と 3、2 行目を 8 と 4 に変えます。先頭の単価を起点に貼り付けると、両画面の金額が 36 と 32 になります。次に 13 と 5、9 と `x` を貼り付けます。4 セルとも直前の値が残ります。**Read-only price** と **Block price copying** の違いも確認できます。[Windows の表で範囲を編集する](design.ja.md#windows-の表で範囲を編集する)
 
-同じ例で単価と数量を 2 行分選択します。WPF から 12 と 3、8 と 4 を貼り付けると、WinForms の先頭行の金額は 36 になります。最後の 4 を x に変えて貼り付けると、どのセルも更新されません。[Windows の表で範囲を編集する](design.ja.md#windows-の表で範囲を編集する)
+**詳細を開く。** 注文の表で配送先を開いたまま **Address access** を変えます。`ReadOnly` では閲覧でき、`Disabled` では詳細が閉じます。`Hidden` では列も消えます。**Block site copying** を選ぶと要約から拠点が消えます。繰り返しが入れ子の場合はフォームで表示します。[Windows の検査](../examples/DesktopPlayground/Program.cs)では、倉庫と商品の両方のキーを使い、異なる倉庫にある同じ商品番号 7 を区別します。
+
+**抽出条件から外れた荷物を追う。** **10,000 parcels** を開くと、単価が 9,950 を超える 50 件を降順で表示します。先ほどの正常な 2 行を先頭に貼り付けると、両画面から 2 行が外れます。**Price** タブで荷物 10000 の単価を 13 にします。**Reject save** を選んで **Save temporary file** を押し、保存を拒否されたらチェックを外して再試行します。単価を再び変更し、**Revert** を押すと 13 に戻ります。このウィンドウを閉じると一時ファイルは消えます。

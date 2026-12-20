@@ -117,6 +117,7 @@ public sealed partial class StructureEditor
         internal object? DetailState { get; init; }
         internal List<Entry>? Children { get; init; }
         internal string Caption => Label + (Original == null ? "" : " ✎") + (Error == null ? "" : " !");
+        internal string DiagnosticsText => Error == null ? Warning ?? "" : Warning == null ? Error : Error + " · " + Warning;
         internal string Detail => string.Join(" · ", new[] { Original, Error, Warning }.Where(s => s != null));
     }
 

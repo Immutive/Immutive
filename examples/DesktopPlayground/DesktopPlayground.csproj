@@ -7,6 +7,7 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../EditingStorage/ShipmentFile.cs" />
     <ProjectReference Include="../EditingDomain/EditingDomain.csproj" />
     <ProjectReference Include="../../src/StructuralView.Wpf/StructuralView.Wpf.csproj" />
     <ProjectReference Include="../../src/StructuralView.WinForms/StructuralView.WinForms.csproj" />
