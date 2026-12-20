@@ -1,34 +1,46 @@
-# Correct a proposal without changing production
+# Validate and edit
 
-In [the editor](../playground/?tab=edit), start from [proposal A](../examples/#compare). Keep its new timeout and bring `MaxAttempts` back from 3 to 2. Save the revised proposal B in memory. Production remains at r42.
+A **draft** holds your changes while the original data stays intact. **Validation** checks whether a value follows the rules on your model. You can also validate an existing value without opening a draft.
+
+## Change one coordinate in a draft {#point}
+
+Start from [the original list](../concepts/#inputs), `before`. To enable editing, reference [`Immutive.StructuralView.Editing`](../guide/#packages) and add `[GenerateStructureEdits]` above `[GenerateStructureSchema("data")]` on [`Data`](../concepts/#model).
+
+{{code:basicEdit}}
+
+`BeginEdit` opens an editing session. `ByKey("A")` finds point A and `Set(15)` changes its X coordinate in the draft. **`original` is 10 and `draft` is 15.** The points in `before` are still A (10, 1) and B (20, 2).
+
+To inspect both values, [run the full sample](../guide/#app) and set a breakpoint at the end of `Basic.Edit` in `website/sample/Basic.cs`.
 
 <!-- next -->
-**Development build.** Validation and Editing are stabilization candidates. Check the [scope under review](https://github.com/Immutive/StructuralView/issues/171) before planning a release around them.
+**Development build.** Validation and Editing are under review for stabilization. Check [the current scope](https://github.com/Immutive/StructuralView/issues/171) before planning a release around them.
 <!-- /next -->
 
-## Validate an import {#validate}
+## Optional exercise with a validation rule {#validate}
 
-For a model you have already constructed, the Validation package can check its declared rules without an editing session. This exercise creates one route with zero allowed attempts.
+In the [payment service](../examples/#service), `MaxAttempts` limits the number of attempts per payment. The model declares `[Range(1, 5)]` on this field. Use the Validation package to check an imported value of **0**.
 
 {{code:validate}}
 
-The [service model](../examples/#service) declares `[Range(1, 5)]` on `MaxAttempts`. The result has `IsValid` set to false and one issue. Use `GetMessage` on that issue with the desired culture. The sample uses the resource key `Retry_MaxAttempts_Range`.
+`validation.IsValid` is false. The single issue in `validation.Issues` describes the range violation. Pass the desired culture to its `GetMessage` method for a translated message. The sample uses the resource key `Retry_MaxAttempts_Range`.
 
-## Open a draft {#draft}
+### Correct the limit in a draft {#draft}
 
-For interactive edits, use the Editing package and add `[GenerateStructureEdits]` to the schema root. Begin with the **full schema** and proposal A. Enable a history of 20 operations.
+[Proposal A](../examples/#compare) extends the timeout and raises the limit from 2 attempts to 3. Keep the longer timeout and restore the limit to 2 in [the settings editor](../playground/?tab=edit).
+
+As with `Data`, add `[GenerateStructureEdits]` to `Service`. Use the full schema and pass A as `proposal`. The session keeps a history of 20 operations.
 
 {{code:begin}}
 
-The editor passes an integer from the input as `attempts`. It uses the same stable route key as the comparison.
+The app passes the integer from the input as `attempts` and finds the payment route by ID.
 
 {{code:edit}}
 
-Enter **0**. The input parses as an integer but violates the declared range. `TryBuild` can still construct this record. Check validation separately. For text inputs, also check `HasInvalidInput` for conversion errors. Undo returns to 3 and Redo reapplies 0.
+Enter **0**. It is an integer, so `TryBuild` can construct this record. It falls outside the allowed range, so `valid` is false. **Undo** restores 3 and **Redo** reapplies 0. For text inputs, check `HasInvalidInput` for conversion errors too.
 
-## Reject a save, then retry {#save}
+### Reject a save, then retry {#save}
 
-The application supplies the callback. Here `calls` starts at zero and `reject` is true only for the simulated rejection. Returning null declines the candidate. On success the returned value becomes the new `edit.Original`.
+The app supplies a save function. Here `calls` starts at 0 and `reject` is true only when simulating a rejection. Returning null declines the draft. On success the returned value becomes the new `edit.Original`.
 
 {{code:save}}
 
@@ -38,7 +50,9 @@ The application supplies the callback. Here `calls` starts at zero and `reject` 
 | Enter 2 and choose **Reject save** | 2 | 3 | 1 |
 | Choose **Save as B** | 2 | 2 | 2 |
 
-A successful save clears the pending change in this session. [Compare A to B](../playground/?pair=a-b) to see the correction. [Compare r42 to B](../playground/?pair=live-b) to see the one outstanding production change, the timeout. The URL keeps the retry limit saved in B. Reset restores the original snapshots. Navigating away discards unsaved drafts and undo history.
+The invalid value never reaches the save function. A rejected save keeps the draft. A successful save clears the pending change and stores revision B in memory.
+
+[Compare A to B](../playground/?pair=a-b) to see the correction. [Compare production r42 to B](../playground/?pair=live-b) to see the remaining timeout change. Production stays at r42. The URL keeps the limit saved in B. **Reset** restores the original inputs. Leaving the page discards unsaved edits and undo history.
 
 ## Connect an application {#integrate}
 

@@ -99,7 +99,7 @@ def check_pages(site, pages, version, editing):
             if tag == "a" and target in pages and language(target) == lang:
                 navigation[path].add(target)
 
-    routes = {"guide", "concepts", "adoption", "selection", "display", "migration", "examples", "playground", "api"}
+    routes = {"guide", "concepts", "adoption", "selection", "comparison", "display", "migration", "examples", "playground", "api"}
     if editing:
         routes.add("editing")
     else:
@@ -110,9 +110,17 @@ def check_pages(site, pages, version, editing):
         require(pages[path].blocks == pages["ja/" + path].blocks, f"{path}: code differs by language")
     guide = [line.strip() for line in pages["guide/index.html"].blocks]
     snippets = json.loads((site / "snippets.json").read_text(encoding="utf-8"))
-    require(guide[:4] == [snippets[key] for key in ("basicModel", "basicInputs", "basicBoth", "basicA")],
-            "The guide should start with the schema, inputs and comparison, in order")
-    require(guide[0].startswith('[GenerateStructureSchema(') and 'StructureSchemaKey' in guide[0],
+    # Visitors should not need the service configuration exercise to follow the guide.
+    first = {"concepts": ["basicModel", "basicBefore", "basicAfter"], "selection": ["lookup"],
+             "comparison": ["basicBoth", "basicA"], "display": ["basicDisplay"]}
+    if editing:
+        first["editing"] = ["basicEdit"]
+    for chapter, keys in first.items():
+        actual = pages[chapter + "/index.html"].blocks[:len(keys)]
+        require([line.strip() for line in actual] == [snippets[key] for key in keys],
+                f"{chapter}: start with the same points as the tutorial")
+    require(snippets["basicModel"].startswith('[GenerateStructureSchema(')
+            and 'StructureSchemaKey' in snippets["basicModel"],
             "Introduce schema generation and key selection before optional editing")
     examples = [line.strip() for line in pages["examples/index.html"].blocks]
     require(examples[:3] == [snippets[key] for key in ("model", "inputs", "both")],
@@ -155,9 +163,16 @@ def check_search(site, pages, lang):
 
 def check_sample(site, editing):
     basic = json.loads((site / "basic.json").read_bytes())
-    require(basic["count"] == basic["total"] == 2 and
-            [(c["id"], c["before"], c["after"]) for c in basic["changes"]] == [("A", 10, 15), ("B", 20, 25)],
-            "Unexpected initial values in the small example")
+    require([(x["name"], x["kind"], x["depth"]) for x in basic["fields"]] == [
+        ("Items", "Repeated", 0), ("Id", "Scalar", 1), ("Position", "Group", 1),
+        ("X", "Scalar", 2), ("Y", "Scalar", 2)], "Incorrect generated schema tree")
+    a, b = ("A", 10, 15), ("B", 20, 25)
+    for scope, pairs in {"both": [[a, b], [a]], "a": [[a], [a]], "b": [[b], []]}.items():
+        for keep, expected in enumerate(pairs):
+            case = basic["cases"][scope][keep]
+            require((case["count"], case["total"]) == (len(expected), 2 - keep) and
+                    [(c["id"], c["before"], c["after"]) for c in case["changes"]] == expected,
+                    f"Incorrect C# result for {scope}, keepB={keep}")
     # Independent acceptance values for r42 → A. A passing C# run must also reach both snapshots.
     for suffix in ["", ".ja"]:
         snapshot = json.loads((site / f"initial{suffix}.json").read_text(encoding="utf-8"))

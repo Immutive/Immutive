@@ -23,7 +23,3 @@ export function run(options = {}) {
   const input = JSON.stringify(options);
   return enqueue(program => program.Run(input));
 }
-
-export function runBasic({ scope = 'both', keepB = false } = {}) {
-  return enqueue(program => program.RunBasic(scope, keepB));
-}

@@ -1,32 +1,44 @@
-# 本番を変えずに申請案を訂正する
+# 検証と編集
 
-[編集画面](../playground/?tab=edit)で[申請案 A](../examples/#compare) を開き、タイムアウトの変更を残したまま `MaxAttempts` を 3 から 2 に戻します。訂正版 B はメモリに保存します。本番は r42 のままです。
+**下書き**は、元のデータを保ったまま変更を一時的に記録する場所です。**検証**では、値がモデルに宣言した規則を満たすか調べます。すでにあるデータは、下書きを開かずに検証することもできます。
+
+## 下書きで座標を 1 つ変える {#point}
+
+[変更前の一覧](../concepts/#inputs) `before` を使います。編集を有効にするには [`Immutive.StructuralView.Editing`](../guide/#packages) を参照し、[`Data`](../concepts/#model) の `[GenerateStructureSchema("data")]` の上に `[GenerateStructureEdits]` を追加します。
+
+{{code:basicEdit}}
+
+`BeginEdit` で編集セッションを開きます。`ByKey("A")` で点 A を探し、`Set(15)` で下書きの X 座標を変えます。**`original` は 10、`draft` は 15** です。`before` の点 A は (10, 1)、点 B は (20, 2) のままです。
+
+[応用例を実行](../guide/#app)して `website/sample/Basic.cs` の `Basic.Edit` の末尾にブレークポイントを置くと、両方の値を確認できます。
 
 <!-- next -->
 **開発版の機能です。** Validation と Editing は安定化候補です。リリース計画に組み込む前に[検討中の範囲](https://github.com/Immutive/StructuralView/issues/171)を確認してください。
 <!-- /next -->
 
-## 取り込んだ値を検証する {#validate}
+## 応用例　入力範囲を検証する {#validate}
 
-構築済みのモデルなら、Validation パッケージで編集セッションを開始せずに宣言した規則を検査できます。ここでは最大試行回数が 0 のルートを 1 件作ります。
+[決済サービス](../examples/#service)では、1 回の支払いに対する最大試行回数を `MaxAttempts` で設定します。この項目には `[Range(1, 5)]` が付いています。最大試行回数が **0** の設定を取り込み、Validation パッケージで検証します。
 
 {{code:validate}}
 
-[サービスのモデル](../examples/#service)の `MaxAttempts` には `[Range(1, 5)]` を宣言しています。結果は `IsValid` が false で、違反が 1 件です。違反の `GetMessage` に言語を渡すと、その言語の文言を取得できます。サンプルのリソースキーは `Retry_MaxAttempts_Range` です。
+`validation.IsValid` は false です。`validation.Issues` に範囲違反が 1 件あります。違反の `GetMessage` に表示言語を渡すと、その言語の文言を取得できます。サンプルのリソースキーは `Retry_MaxAttempts_Range` です。
 
-## 下書きを開く {#draft}
+### 下書きで最大試行回数を訂正する {#draft}
 
-画面で値を編集するには Editing パッケージを使い、スキーマのルートに `[GenerateStructureEdits]` を追加します。**選択前の完全なスキーマ**と申請案 A から開始し、20 操作分の履歴を有効にします。
+[申請案 A](../examples/#compare) では、待ち時間が延び、最大試行回数も 2 回から 3 回に増えました。[設定の編集画面](../playground/?tab=edit)で、待ち時間の変更を残して最大試行回数を 2 回に戻します。
+
+`Data` と同様に `Service` にも `[GenerateStructureEdits]` を追加します。完全なスキーマを使い、`proposal` に申請案 A を渡します。履歴は 20 操作分を保持します。
 
 {{code:begin}}
 
-画面から整数の `attempts` を渡します。対象のルートは比較時と同じキーで選びます。
+アプリは入力欄の整数を `attempts` として渡し、支払いルートを ID で探します。
 
 {{code:edit}}
 
-**0** を入力します。整数に変換できますが、宣言した範囲に違反します。このレコードは `TryBuild` で構築できるので、検証結果も確認してください。テキスト入力なら `HasInvalidInput` で変換エラーも確認します。「元に戻す」で 3 に戻り、「やり直す」で 0 を再適用できます。
+**0** を入力します。整数なので `TryBuild` でレコードを構築できますが、指定した範囲を外れるため `valid` は false です。「元に戻す」で 3 に戻り、「やり直す」で 0 を再適用します。テキスト入力なら `HasInvalidInput` で変換エラーも確認します。
 
-## 保存を拒否して再試行する {#save}
+### 保存を拒否して再試行する {#save}
 
 保存関数はアプリが用意します。ここでは `calls` を 0 から数え、保存の拒否を再現するときだけ `reject` を true にします。null を返すと保存を拒否します。成功時に返した値が次の基準 `edit.Original` になります。
 
@@ -38,7 +50,9 @@
 | 2 に直して「保存を拒否」を選ぶ | 2 | 3 | 1 |
 | 「B として保存」を選ぶ | 2 | 2 | 2 |
 
-保存が成功すると、このセッションの未保存差分は解消します。[A と B の比較](../playground/?pair=a-b)で訂正箇所を、[本番 r42 と B の比較](../playground/?pair=live-b)で本番に対する変更がタイムアウトの 1 件であることを確認できます。URL には保存した B の試行回数が残ります。「リセット」で初期データに戻ります。未保存の下書きと操作履歴はページ移動で失われます。
+範囲違反があると保存関数は呼ばれません。保存を拒否すると下書きが残ります。成功すると未保存の変更がなくなり、訂正版 B がメモリに保存されます。
+
+[申請案 A と B の比較](../playground/?pair=a-b)では訂正箇所だけが、[本番 r42 と B の比較](../playground/?pair=live-b)では待ち時間の変更だけが分かります。本番は r42 のままです。URL には保存した B の試行回数が残ります。「リセット」で初期データに戻ります。未保存の下書きと操作履歴はページ移動で失われます。
 
 ## アプリに組み込む {#integrate}
 

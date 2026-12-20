@@ -1,0 +1,92 @@
+<section id="demo" class="demo" aria-label="{{ t('From schema to comparison','スキーマから比較まで') }}">
+  <div class="lesson">
+    <div data-step="model">
+      <h2>{{ t('Define a schema with attributes','属性でスキーマを定義する') }}</h2>
+      <p>{{ t('A schema describes the structure of your data. Use two C# attributes to define a list of points with IDs and coordinates.', 'スキーマはデータの構造を表します。ID と座標を持つ点の一覧を、C# の型と 2 つの属性で定義します。') }}</p>
+    </div>
+    <div data-step="inputs" hidden>
+      <h2>{{ t('Create two lists of points','変更前と変更後の一覧を作る') }}</h2>
+      <p>{{ t('Create a new list (after) without modifying the original (before). Which coordinates are different?', '元の一覧（before）を残して新しい一覧（after）を作ります。どの座標が変わったでしょうか。') }}</p>
+    </div>
+    <div data-step="compare" hidden>
+      <h2>{{ t('Compare the two lists','2 つの一覧を比較する') }}</h2>
+      <p>{{ t('Compare matches points by ID. Choose A or B to compare just its X coordinate with Select.', 'Compare は同じ ID の点を照合します。「A のみ」「B のみ」を選ぶと、Select でその点の X 座標だけに絞れます。') }}</p>
+    </div>
+  </div>
+  <div class="workspace">
+    <section class="editor">
+      <div class="files">
+        <div class="tabs" role="group" aria-label="{{ t('C# example, step by step','C# の手順') }}">
+        {% for key, label in [('model',t('Schema','スキーマ')), ('inputs',t('Inputs','入力')), ('compare',t('Compare','比較'))] %}
+          <button data-file="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span>{{ loop.index }}</span> {{ label }}</button>
+        {% endfor %}
+        </div>
+        <button id="copy" aria-label="{{ t('Copy C#','C# をコピー') }}" title="{{ t('Copy code','コードをコピー') }}">{{ icon('copy',17) }}</button>
+      </div>
+      <p id="file-note">{{ t('GenerateStructureSchema marks the root.','GenerateStructureSchema で起点となる型を指定します。') }}</p>
+      <div class="source">
+        <pre tabindex="0"><code id="code">{{ prepared.basicModel|safe }}</code></pre>
+      </div>
+      <fieldset class="scope" hidden>
+        <legend class="sr">{{ t('Comparison scope','比較範囲') }}</legend>
+        <span>{{ t('Scope','比較範囲') }}</span>
+        {% for key, label in [('both',t('All items','一覧全体')), ('a',t('A only','A のみ')), ('b',t('B only','B のみ'))] %}
+        <label><input type="radio" name="scope" value="{{ key }}" {% if loop.first %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+    </section>
+    <section id="result" data-state="snapshot" aria-labelledby="result-title">
+      <div class="result-top">
+        <h2 id="result-title" aria-live="polite">
+          <span data-step="model">{{ icon('branch',18) }} {{ t('Generated tree','生成された構造ツリー') }}</span>
+          <span data-step="inputs" hidden>{{ t('Two immutable lists','2 つの不変な一覧') }}</span>
+          <span data-step="compare" hidden>{{ t('Comparison result','比較結果') }}</span>
+        </h2>
+        <code data-step="model">Data.StructureSchema</code>
+        <strong id="change-label" data-step="compare" hidden><span id="count"></span> <span></span></strong>
+      </div>
+      <div id="tree-pane" data-step="model">
+        {% set kinds = {'Repeated': t('Repetition','繰り返し'), 'Group': t('Group','グループ'), 'Scalar': t('Scalar','スカラー')} %}
+        <table class="structure" aria-labelledby="result-title">
+          <thead><tr><th>Data</th><th>{{ t('Kind','構成') }}</th></tr></thead>
+          <tbody>
+          {% for field in initial.fields %}
+            <tr data-field="{{ field.name }}">
+              <th scope="row"><i aria-hidden="true">{{ '  ' * field.depth }}{{ '├' if not loop.last and loop.nextitem.depth == field.depth else '└' }}</i>{{ field.name }}{% if field.name == 'Id' %}<small>{{ t('key','キー') }}</small>{% endif %}</th>
+              <td>{{ kinds[field.kind] }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div id="inputs-pane" data-step="inputs" hidden>
+        {% for name, title in [('before',t('Before','変更前')), ('after',t('After','変更後'))] %}
+        <table class="points">
+          <caption><code>{{ name }}</code> {{ title }}</caption>
+          <thead><tr><th>Id</th><th>X</th><th>Y</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        {% endfor %}
+      </div>
+      <div id="diff-pane" data-step="compare" aria-live="polite" aria-atomic="true" hidden>
+        <div class="crumbs"></div>
+        <table class="diff-table">
+          <thead><tr><th>Item.Id</th><th>{{ t('Before','変更前') }}</th><th><span class="sr">{{ t('Direction','変化の向き') }}</span></th><th>{{ t('After','変更後') }}</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="summary">
+        <span data-step="model">{{ t('Id is the key for each item.', 'Id を要素のキーにします。') }}</span>
+        <label hidden><input type="checkbox" id="keep-b">{{ t('Keep B unchanged','B は変更しない') }}</label>
+        <button id="next-step"><span data-step="model">{{ t('Set inputs','入力に進む') }}</span><span data-step="inputs" hidden>{{ t('Compare','比較に進む') }}</span> {{ icon('arrow',16) }}</button>
+        <span data-step="compare" hidden>{{ t('Changes in list','一覧全体の変更') }} <b id="total"></b></span>
+      </div>
+    </section>
+  </div>
+  <div class="footline">
+    <small id="run-status">{{ t('Generated by C# at build time','サイト生成時に C# を実行') }}</small>
+    <a data-step="compare" hidden href="{{ local }}guide/#run">{{ t('Run locally','手元で実行する') }}</a>
+    <a id="continue" data-step="compare" hidden href="{{ local }}concepts/">{{ t('Next in the guide · Schema and data','ガイドへ進む　スキーマとデータ') }} {{ icon('arrow',16) }}</a>
+  </div>
+</section>
+<script type="application/json" id="sample-data">{{ dict(initial=initial, source=prepared)|tojson }}</script>

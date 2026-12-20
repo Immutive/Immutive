@@ -14,10 +14,10 @@ REFERENCE = ROOT / "website/reference"
 CORE = "Immutive.StructuralView"
 JAPANESE = re.compile("[ぁ-んァ-ン一-龯]")
 TOPICS = {
-    "define": ("Define a model", "モデルを定義する", "guide"),
+    "define": ("Define a schema", "スキーマを定義する", "concepts"),
     "select": ("Select and restore fields", "項目を選択・復元する", "selection"),
-    "read": ("Read a snapshot", "値と位置を取得する", "concepts"),
-    "compare": ("Compare and track changes", "変更を追う", "concepts"),
+    "read": ("Read a snapshot", "値と位置を取得する", "selection"),
+    "compare": ("Compare and track changes", "変更を追う", "comparison"),
     "display": ("Format and export", "表示を変えて出力する", "display"),
     "Validation": ("Validate inputs", "入力を検証する", "guide"),
     "Editing": ("Edit a draft", "下書きを編集する", "editing"),
@@ -179,8 +179,8 @@ def generator(lang, packages):
     rows = [
         ("StructureSchema", "The generator adds this static extension property to your model. Build the model and consumers with C# 14 or newer.",
          "モデルの静的拡張プロパティです。モデルと呼び出し側を C# 14 以降でビルドします。"),
-        ("StructureFields", "Start a typed selection here. For a name conflict on Service, use ServiceStructure.Schema and ServiceStructure.StructureFields.",
-         "型付きの選択を開始します。Service で名前が衝突した場合は ServiceStructure.Schema と ServiceStructure.StructureFields を使います。"),
+        ("StructureFields", "Start a typed selection here. For a name conflict on Data, use DataStructure.Schema and DataStructure.StructureFields.",
+         "型付きの選択を開始します。Data で名前が衝突した場合は DataStructure.Schema と DataStructure.StructureFields を使います。"),
         ("ByKey", "On a keyed collection, select the element by its declared key. For a dictionary, Key selects the key itself.",
          "キー付きの一覧から宣言したキーで要素を選びます。辞書のキー自体を選ぶには Key を使います。"),
         ("ByIndex", "Use the original zero-based position in an unkeyed sequence.",
@@ -228,7 +228,7 @@ def generator(lang, packages):
     optional = {"SVGEN005", "SVGEN006"} if CORE + ".Validation" not in packages else set()
     if set(levels) - optional != {entry[0] for entry in diagnostics}:
         raise ValueError("Check generator diagnostics against AnalyzerReleases")
-    body = '<p><a href="../">API</a> · <a href="../../guide/">' + ("Sample model", "モデルの例")[jp] + '</a></p>'
+    body = '<p><a href="../">API</a> · <a href="../../concepts/#model">' + ("Sample model", "モデルの例")[jp] + '</a></p>'
     search = []
     for heading, entries in [(("Generated members", "生成されるメンバー"), rows),
                              (("Build diagnostics", "ビルド時の診断"), diagnostics)]:

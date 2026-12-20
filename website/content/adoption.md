@@ -4,11 +4,13 @@ Try it when several screens need to agree on **which object changed, which value
 
 ## What would you write yourself? {#manual}
 
-Suppose you only need to count items whose `Position.X` changed between [the two lists in the guide](../guide/#inputs). If both lists contain the same IDs, each exactly once, this loop is enough.
+Suppose you only need to count items whose `Position.X` changed between [the two lists in the guide](../concepts/#inputs). If both lists contain the same IDs, each exactly once, this loop is enough.
 
 {{code:basicManual}}
 
-Only `X` changes in these inputs. The [sample project]({{base}}sample.zip) checks that this loop and the [full comparison](../guide/#compare) both count two changes. The loop ignores changes to `Y` and skips new IDs. If an ID disappears or matches twice, `Single` throws.
+Only `X` changes in these inputs. The [sample project]({{base}}sample.zip) checks that this loop and the [full comparison](../comparison/#compare) both count two changes. [Select A only](../?scope=a&file=compare#demo) and the comparison returns one change. The loop still counts both.
+
+The loop ignores changes to `Y` and skips new IDs. If an ID disappears or matches twice, `Single` throws.
 
 | Requirement | A starting point | What to check |
 |---|---|---|

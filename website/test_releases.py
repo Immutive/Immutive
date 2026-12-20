@@ -182,7 +182,7 @@ class Releases(unittest.TestCase):
 
 def check_mounted_runtime(site):
     """Mount the actual dev build under three temporary paths. Never publish fixtures."""
-    from browser_test import choose, compared
+    from browser_test import choose, compared, diff_row, number
     from playwright.sync_api import expect
 
     with TemporaryDirectory() as tmp:
@@ -206,6 +206,21 @@ def check_mounted_runtime(site):
             urls, errors = [], []
             page.on("response", lambda response: urls.append(response.url))
             page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(base + "ja/")
+            page.locator("[data-file=compare]").click()
+            choose(page, "b")
+            page.locator("#keep-b").check()
+            for target in ("1.0.0", "next"):
+                page.locator("#version").select_option(target)
+                expect(page).to_have_url(base + prefix(target) + "/ja/?scope=b&keepB=1&file=compare")
+                expect(page.locator("#diff-pane")).to_be_visible()
+                expect(page.locator("#keep-b")).to_be_checked()
+                number(page, "#count", 0)
+                number(page, "#total", 1)
+            page.locator("#keep-b").uncheck()
+            diff_row(page, "B", 20, 25)
+            if any("/runtime-" in url for url in urls):
+                raise ValueError("Tutorial requested the Playground runtime")
             page.goto(base + "ja/playground/")
             compared(page, 2)
             choose(page, "time")

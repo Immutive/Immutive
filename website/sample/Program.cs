@@ -7,10 +7,13 @@ using Immutive.StructuralView;
 // Run the same scenario as the browser and exercise the standalone examples.
 // ブラウザーと同じ処理を実行し、独立した例の結果も照合します。
 var review = new Review();
+var basic = Basic.Snapshot();
+VerifyBasic(basic);
 if (args is ["--snapshots", var directory])
 {
     Directory.CreateDirectory(directory);
-    await File.WriteAllTextAsync(Path.Combine(directory, "basic.json"), Basic.RunJson());
+    await File.WriteAllTextAsync(Path.Combine(directory, "basic.json"),
+        JsonSerializer.Serialize(basic, JsonSerializerOptions.Web));
     await File.WriteAllTextAsync(Path.Combine(directory, "initial.json"), await review.RunJson("{}"));
     await File.WriteAllTextAsync(Path.Combine(directory, "initial.ja.json"), await review.RunJson("""{"lang":"ja"}"""));
 }
@@ -22,7 +25,6 @@ else
     Console.WriteLine(result.Report);
 }
 Exercises.Run();
-VerifyBasic();
 await Verify();
 
 static void Check(bool passed, [CallerArgumentExpression(nameof(passed))] string? expression = null)
@@ -30,8 +32,16 @@ static void Check(bool passed, [CallerArgumentExpression(nameof(passed))] string
     if (!passed) throw new InvalidOperationException($"Review check failed: {expression}");
 }
 
-static void VerifyBasic()
+static void VerifyBasic(BasicSnapshot basic)
 {
+    Check(basic.Fields is [
+        ("Items", "Repeated", 0),
+        ("Id", "Scalar", 1),
+        ("Position", "Group", 1),
+        ("X", "Scalar", 2),
+        ("Y", "Scalar", 2)
+    ]);
+    Check(basic.Cases.Count == 3 && basic.Cases.Values.All(pair => pair.Length == 2));
     var schema = Data.StructureSchema;
     var items = schema.GetFields().Single();
     Check(items is { MemberId: "Items", Kind: StructureFieldKind.Repeated,
@@ -61,10 +71,19 @@ static void VerifyBasic()
         var (before, after) = Basic.Inputs(keepB);
         var total = keepB ? 1 : 2;
         Check(Basic.Manual(before, after) == total);
-        Check(schema.Compare(before, after).Changes.All(c => c.Path.LastSegment?.MemberId == nameof(Point.X)));
+        var diff = Basic.Both(before, after);
+        var markdown = Basic.Display(diff);
+        Check(markdown.Contains("010") && markdown.Contains("015"));
+        Check(markdown.Contains("020") == !keepB && markdown.Contains("025") == !keepB);
+        Check(diff.Changes.All(c => c.Path.LastSegment?.MemberId == nameof(Point.X)));
+        Check(diff.Changes.First() is { Before.Value: 10, After.Value: 15 });
+#if EDITING
+        Check(Basic.Edit(before) == (10, 15));
+        Check(before.Items is [("A", (10, 1)), ("B", (20, 2))]);
+#endif
         foreach (var scope in new[] { "both", "a", "b" })
         {
-            var result = Basic.Run(scope, keepB);
+            var result = basic.Cases[scope][keepB ? 1 : 0];
             Check(result.BeforeRows is [("A", (10, 1)), ("B", (20, 2))]);
             Check(result.Rows is [("A", (15, 1)), ("B", (var x, 2))] && x == (keepB ? 20 : 25));
             Check(result.Total == total && result.Count == result.Changes.Length);

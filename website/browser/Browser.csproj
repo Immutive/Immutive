@@ -11,7 +11,7 @@
     <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../sample/Basic.cs;../sample/Model.cs;../sample/Review.cs" />
+    <Compile Include="../sample/Model.cs;../sample/Review.cs" />
     <EmbeddedResource Include="../sample/Labels*.resx" Link="%(Filename)%(Extension)" />
     <!-- Preserve the model and its validation attributes for the generated schema. -->
     <TrimmerRootAssembly Include="$(AssemblyName)" />

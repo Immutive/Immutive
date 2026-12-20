@@ -1,10 +1,11 @@
 using System.Collections.Immutable;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Immutive.StructuralView;
 
 namespace Basics;
 
+#if EDITING
+[GenerateStructureEdits]
+#endif
 // <snippet basicModel>
 [GenerateStructureSchema("data")]
 public sealed record Data(
@@ -19,38 +20,42 @@ internal sealed record BasicChange(string Id, int Before, int After);
 internal sealed record BasicResult(
     int Count, int Total, BasicChange[] Changes,
     ImmutableArray<Item> BeforeRows, ImmutableArray<Item> Rows);
-
-[JsonSerializable(typeof(BasicResult))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-internal partial class BasicJson : JsonSerializerContext;
+internal sealed record BasicField(string Name, string Kind, int Depth);
+internal sealed record BasicSnapshot(BasicField[] Fields, Dictionary<string, BasicResult[]> Cases);
 
 internal static class Basic
 {
     internal static (Data, Data) Inputs(bool keepB)
     {
-        // <snippet basicInputs>
+        // <snippet basicBefore>
         var before = new Data([
             new Item("A", new Point(10, 1)),
             new Item("B", new Point(20, 2))
-        ]);
-        var after = new Data([
-            new Item("A", new Point(15, 1)),
-            new Item("B", new Point(25, 2))
         ]);
         // </snippet>
         if (keepB)
         {
             // <snippet basicKeep>
-            after = after with
-            {
-                Items = [after.Items[0], before.Items[1]]
-            };
+            var after = new Data([
+                new Item("A", new Point(15, 1)),
+                before.Items[1]
+            ]);
             // </snippet>
+            return (before, after);
         }
-        return (before, after);
+        else
+        {
+            // <snippet basicAfter>
+            var after = new Data([
+                new Item("A", new Point(15, 1)),
+                new Item("B", new Point(25, 2))
+            ]);
+            // </snippet>
+            return (before, after);
+        }
     }
 
-    private static StructureComparison Both(Data before, Data after)
+    internal static StructureComparison Both(Data before, Data after)
     {
         // <snippet basicBoth>
         StructureComparison diff =
@@ -84,6 +89,35 @@ internal static class Basic
         return diff;
     }
 
+    internal static string Display(StructureComparison diff)
+    {
+        // <snippet basicDisplay>
+        var style = new StructureStyle
+        {
+            NumberFormat = "D3"
+        };
+        var view = diff.ForDisplay(style);
+        var markdown = view.RenderMarkdown();
+        // </snippet>
+        return markdown;
+    }
+
+#if EDITING
+    internal static (int Original, int Draft) Edit(Data before)
+    {
+        // <snippet basicEdit>
+        var edit = Data.StructureSchema
+            .BeginEdit(before);
+        var x = edit.Fields.Items
+            .ByKey("A").Position.X;
+        x.Set(15);
+        var original = x.OriginalValue;
+        var draft = x.Value;
+        // </snippet>
+        return (original, draft);
+    }
+#endif
+
     // Each ID occurs exactly once in each input.
     // 両方の入力に同じ ID が一つずつある場合の例です。
     internal static int Manual(Data before, Data after)
@@ -100,7 +134,7 @@ internal static class Basic
         return count;
     }
 
-    internal static BasicResult Run(string scope, bool keepB)
+    private static BasicResult Run(string scope, bool keepB)
     {
         var (before, after) = Inputs(keepB);
         var whole = Both(before, after);
@@ -117,6 +151,24 @@ internal static class Basic
         return new(changes.Length, whole.Changes.Count(), changes, before.Items, after.Items);
     }
 
-    internal static string RunJson(string scope = "both", bool keepB = false) =>
-        JsonSerializer.Serialize(Run(scope, keepB), BasicJson.Default.BasicResult);
+    private static IEnumerable<BasicField> Fields(StructureFieldInfo? parent = null, int depth = 0)
+    {
+        var schema = Data.StructureSchema;
+        foreach (var field in schema.GetFields(parent))
+        {
+            yield return new(field.MemberId!, field.Kind.ToString(), depth);
+            // Show the item's members directly under the keyed sequence.
+            // キー付きの繰り返しの直下に、要素のメンバーを並べます。
+            var childParent = field.Kind == StructureFieldKind.Repeated
+                ? schema.GetFields(field).Single()
+                : field;
+            foreach (var child in Fields(childParent, depth + 1))
+                yield return child;
+        }
+    }
+
+    internal static BasicSnapshot Snapshot() => new(
+        Fields().ToArray(),
+        new[] { "both", "a", "b" }.ToDictionary(scope => scope,
+            scope => new[] { Run(scope, keepB: false), Run(scope, keepB: true) }));
 }

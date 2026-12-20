@@ -1,61 +1,66 @@
-# Examples by task
+# Compare service settings
 
-Try a task in the Playground, [follow the C# example](#service) or [run a smaller exercise locally](#exercises).
+A payment can take longer than one second. The team asks for a two-second timeout. Before accepting the proposal, [check what else changed](#compare).
 
-## Review a proposed change {#review}
+## Identify each route {#service}
 
-The team wants to give payments more time to finish. Does the proposal change anything besides the timeout?
-
-| Try in the playground | What to look for |
-|---|---|
-| [Find the unexpected change](../playground/) | The timeout doubles and the maximum number of attempts increases. See [the comparison in C#](#compare). |
-| [Reverse the routes](../playground/?reversed=1&tab=tree) | `pay` moves. Both changes still belong to it. Follow the [route key](../selection/). |
-| [Compare one field](../playground/?scope=time) | One change in scope. The retry setting is outside the comparison. |
-| [Compare both and hide one](../playground/?compact=1) | Two changes, one hidden. Change the timeout to 1000. [Explain why one change remains](../display/). |
-| [Change only another route](../playground/?pair=other) | Switch from **Both fields** to **All routes**. The count goes from zero to one. |
-| [Compare a snapshot to itself](../playground/?pair=same) | Zero changes in the selection and the whole service. |
-
-## Model the service settings in C# {#service}
-
-The fictional `checkout` service has two routes. One accepts payments at `/pay`. The other reports whether the service is running at `/status`. In the [schema](../playground/?file=model), `Route.Id` plays the same role as `Item.Id` in [the guide](../guide/#model). The payment route’s key is `pay` and its URL path is `/pay`.
+The sample service, `checkout`, accepts payments at `/pay` and reports its health at `/status`. Each URL path belongs to a **route**. Each route has a `Policy` with a timeout in milliseconds and a limit on the number of attempts.
 
 {{code:model}}
 
-The request is to increase only the payment timeout from one second to two. Compare the production settings r42 (`before`) with proposal A (`after`). Both snapshots [share the unchanged route](../concepts/#snapshots) for `/status`.
+In this [schema](../playground/?file=model), `Route.Id` serves the same purpose as `Item.Id` in [the points example](../concepts/#model). The payment route has ID `pay` and path `/pay`. Use the ID to find it even if the path or position changes.
+
+## Prepare the two versions {#review}
+
+The current settings are revision **r42** (`before`). The proposed settings are **A** (`after`). Both [share the unchanged route](../concepts/#snapshots) for `/status`.
 
 {{code:inputs}}
 
-## Check what changed {#compare}
+## Check the payment settings {#compare}
 
-Use `ByKey("pay")` to find the payment route in [both snapshots](#service). Select its timeout and maximum number of attempts.
+Use `ByKey("pay")` to find the [payment route](#service) in both versions. [Select two fields](../comparison/#select) on its policy and compare them.
 
 {{code:both}}
 
-`diff.Changes` contains [two changes](../playground/?tab=raw). The timeout increases from 1,000 to 2,000 ms as requested. **The maximum number of attempts also increases from 2 to 3.** [Revision B](#history) restores the original limit and keeps the longer timeout.
+[Inspect the two entries in `diff.Changes`](../playground/?tab=raw). The timeout increases from 1,000 to 2,000 ms as requested. **The maximum number of attempts also increases from 2 to 3.** [Revision B](#history) corrects the limit.
 
-## Reconstruct a review {#history}
+### Try changing the settings {#try}
+
+[Open the service settings](../playground/). Each link below starts an independent check.
+
+- [Reverse the routes](../playground/?reversed=1&tab=tree). The [key](../selection/) still identifies `pay` in its new position. Both changes belong to it.
+- [Compare just the timeout](../playground/?scope=time), then [compare both fields and hide the retry limit](../playground/?compact=1). In the second view, set the timeout back to 1000. [One hidden change remains](../display/#visibility).
+- [Change only the health check](../playground/?pair=other). Switch from **Both fields** to **All routes**. The count goes from zero to one.
+- [Compare r42 to itself](../playground/?pair=same). The count stays at zero for both scopes.
+
+## Check the correction {#history}
+
+Revision **B** keeps the longer timeout and restores the original limit of two attempts. It is still a proposal. Production remains at r42.
 
 <!-- editing -->
-[Correct the retry limit](../playground/?tab=edit). Enter 0, then 2. Reject the first save and retry. Follow the [editing guide](../editing/) to check exactly when the application receives a new snapshot.
+To make the correction yourself, [edit proposal A](../playground/?tab=edit). Enter 0 to see the validation error, then enter 2. Choose **Reject save**, then **Save as B**. The [editing guide](../editing/#save) explains when the application receives the draft.
 <!-- /editing -->
 
-Compare [proposal A to revision B](../playground/?pair=a-b) to see the correction alone. Compare [production r42 to B](../playground/?pair=live-b) to see the remaining timeout change. B is still a proposal.
+| Compare | What changed? |
+|---|---|
+| [A and B](../playground/?pair=a-b) | Only the limit, from 3 attempts to 2 |
+| [r42 and B](../playground/?pair=live-b) | Only the timeout, from 1,000 to 2,000 ms |
 
-Open the [production and B trees](../playground/?pair=live-b&tab=tree) to see route order. [Export the same comparison](../playground/?pair=live-b&tab=report) as Markdown. Switch languages and check the path and count in **API data**. The application records the revisions and decides whether a reviewer can access them.
+[Check the route order in both trees](../playground/?pair=live-b&tab=tree), then [export the comparison as Markdown](../playground/?pair=live-b&tab=report). Switch languages and verify that the path and count in **API data** stay the same. The application tracks versions and controls access to them.
 
-## Try smaller examples locally {#exercises}
+## Run the checks locally {#exercises}
 
-[Download the runnable project]({{base}}sample.zip) and [run it](../guide/#app). `website/sample/Exercises.cs` contains these checks.
+[Download the project]({{base}}sample.zip) and [run the service sample](../guide/#app). Its `website/sample/Exercises.cs` also checks the operations from the earlier chapters.
 
-- [Read a single timeout](../selection/#read). Inspect [`StructureValue`](../api/structurevalue/) for the integer 1000.
-- [Request an absent route](../selection/#missing). Identify the missing request even when no leaf exists.
-- [Add a computed field to an external type](../concepts/#compute). Compare the remaining quota without changing the model.
-- [Save and reopen a selection](../migration/#restore). Recover the same path and value.
-<!-- editing -->- [Check an imported snapshot](../editing/#validate). Find the range violation before starting a draft.<!-- /editing -->
+- [Read a value by key](../selection/#read). The returned [`StructureValue`](../api/structurevalue/) holds the original X coordinate of A, 10.
+- [Check for a missing key](../selection/#missing). The list contains points A and B, so the lookup for C returns `Missing`.
+- [Add a calculated field](../concepts/#compute) to compare the remaining request quota.
+- [Save and reopen a selection](../migration/#restore) to recover the same path and value.
+<!-- editing -->- [Validate imported settings](../editing/#validate) before opening a draft.<!-- /editing -->
 
-## Explore other model shapes {#other}
+### Test other data structures {#other}
 
-The repository also contains focused executable checks. Follow [a rectangular array by coordinate and a recursive type to a finite leaf]({{github}}/tests/StructuralView.GeneratorTests/GeneratedShapes.cs), or [verify how a dictionary matches keys]({{github}}/tests/StructuralView.ViewKeys/MapAndCoordinate.cs). These require the repository at the displayed build and its [SDK]({{github}}/global.json). Run from its root.
+The repository includes checks for [a rectangular array and a recursive type]({{github}}/tests/StructuralView.GeneratorTests/GeneratedShapes.cs) and for [matching dictionary keys]({{github}}/tests/StructuralView.ViewKeys/MapAndCoordinate.cs). Use the repository revision shown in the footer and its [SDK]({{github}}/global.json). Run these commands from the repository root.
 
 ```sh
 dotnet run --project tests/StructuralView.GeneratorTests -c Release -f net10.0

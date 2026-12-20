@@ -19,9 +19,9 @@
   <div class="wrap bar">
     <a class="brand" href="{{ local }}"><img width="31" height="31" src="{{ base }}assets/mark.svg" alt="">StructuralView</a>
     <nav id="primary" aria-label="{{ t('Main','メイン') }}">
-      {% for slug, label in [('guide',t('Docs','ドキュメント')), ('examples',nav.examples), ('playground','Playground'), ('api','API')] %}
-      <a href="{{ local }}{{ slug }}/" {% if slug == route or (slug=='api' and api) or (slug=='guide' and not demo and not api and route!='examples') %}aria-current="page"{% endif %}>{{ label }}</a>
-      {% endfor %}
+      <a href="{{ local }}#demo" {% if home %}aria-current="page"{% endif %}>{{ t('Tutorial','チュートリアル') }}</a>
+      <a href="{{ local }}concepts/" {% if not api and not home %}aria-current="page"{% endif %}>{{ t('Guide','ガイド') }}</a>
+      <a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>API</a>
     </nav>
     <div class="tools">
       <button id="search-open" aria-label="{{ t('Search','検索') }}">{{ icon('search') }}<span>{{ t('Search','検索') }}</span><kbd>/</kbd></button>
@@ -39,39 +39,44 @@
   <div>
     <h1>Define once. <span>View anywhere.</span></h1>
     <p>{{ overview }}</p>
-    <div class="actions">
-      <a href="{{ local }}guide/" class="button primary">{{ t('Define a schema','スキーマを定義する') }} {{ icon('arrow') }}</a>
-      <a href="{{ local }}playground/" class="button">{{ icon('play',16) }} {{ t('Open Playground','Playground を開く') }}</a>
-    </div>
   </div>
   <img class="diagram" src="{{ base }}assets/views.svg" alt="{{ t('One schema connects a tree of fields to a table and a comparison.', '1つのスキーマから階層・一覧・差分の表示を作る。') }}" width="568" height="340">
 </section>
 {% elif demo %}
 <div class="intro">
-  <div><h1>{{ t('Production config review','本番設定レビュー') }}</h1>
+  <div><h1>{{ t('Review service settings','サービス設定を操作する') }}</h1>
   <p>{{ t('The payment API needs a longer timeout on /pay. What else differs from production?', '決済 API の /pay で待ち時間を延ばす変更案です。本番と比べて、ほかに何が変わりましたか？') }}</p></div>
   <div class="actions"><button id="reset" aria-label="{{ t('Reset','リセット') }}">{{ icon('reset',16) }} {{ t('Reset','リセット') }}</button>
   <a class="button" aria-label="{{ t('Sample project','プロジェクト') }}" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download') }} {{ t('Sample project','プロジェクト') }}</a></div>
 </div>
 {% endif %}
-{% if demo %}
+{% if home %}
+  {% include "steps.html" %}
+{% elif demo %}
   {% include "demo.html" %}
 {% else %}
   <div class="reading">
     <nav class="sidebar" aria-label="{{ t('Documentation','ドキュメント') }}">
-      <details open><summary>{{ t('Documentation','ドキュメント') }}</summary>
-      {% for slug,label in nav.items() %}
-        <a href="{{ local }}{{ slug }}/" {% if slug == route or (slug == 'api' and api) %}aria-current="page"{% endif %}>{{ label }}</a>
+      <details open><summary>{{ t('Guide','ガイド') }}</summary>
+      <a href="{{ local }}#demo">{{ t('Tutorial','チュートリアル') }}</a>
+      {% for slug,label in chapters.items() %}
+        <a href="{{ local }}{{ slug }}/" {% if slug == route %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
+      <a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>{{ t('API reference','API リファレンス') }}</a>
       <a class="download" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download',16) }} {{ t('Sample project','サンプル一式') }}</a>
       </details>
     </nav>
     <article class="prose">
-      {% if api and route!='api' %}<a href="{{ local }}api/">← {{ nav.api }}</a>{% endif %}
+      {% if api and route!='api' %}<a href="{{ local }}api/">← {{ t('API reference','API リファレンス') }}</a>{% endif %}
       <h1>{{ title }}</h1>
       {{ body }}
-      <div class="article-end"><a href="{{ repo+'/tree/'+sha+'/src' if api else github+'/website/content/'+route+('.ja' if lang=='ja' else '')+'.md' }}">{{ t('View source','原稿・ソース') }} ↗</a>
-      <a href="{{ local }}playground/">{{ t('Try in Playground','Playground で試す') }} →</a></div>
+      {% if route in chapters %}
+      <nav class="article-end" aria-label="{{ t('Guide chapters','前後の章') }}">
+        <a rel="prev" href="{{ local }}{{ previous + '/' if previous else '#demo' }}">← {{ chapters[previous] if previous else t('Tutorial','チュートリアル') }}</a>
+        <a rel="next" href="{{ local }}{{ (following or 'api') + '/' }}">{{ chapters[following] if following else t('API reference','API リファレンス') }} →</a>
+      </nav>
+      {% endif %}
+      <div class="article-source"><a href="{{ repo+'/tree/'+sha+'/src' if api else github+'/website/content/'+route+('.ja' if lang=='ja' else '')+'.md' }}">{{ t('View source','原稿・ソース') }} ↗</a></div>
     </article>
     {% if toc %}<nav class="toc" aria-label="{{ t('On this page','このページの内容') }}">
       <strong>{{ t('On this page','このページの内容') }}</strong>
@@ -88,7 +93,7 @@
   <a href="{{ github }}/LICENSE">MIT</a>
 </footer>
 <dialog id="search" aria-label="{{ t('Search this version','この版を検索') }}">
-  <div>{{ icon('search',22) }}<input id="search-input" type="search" autocomplete="off" placeholder="{{ t('Search guides, examples and API','ガイド・利用例・API を検索') }}" aria-label="{{ t('Search terms','検索語') }}">
+  <div>{{ icon('search',22) }}<input id="search-input" type="search" autocomplete="off" placeholder="{{ t('Search guide and API','ガイド・API を検索') }}" aria-label="{{ t('Search terms','検索語') }}">
   <button aria-label="{{ t('Close','閉じる') }}">{{ icon('close') }}</button></div>
   <p role="status"></p><ul id="search-results"></ul>
 </dialog>

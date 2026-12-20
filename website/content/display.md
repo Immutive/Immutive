@@ -1,62 +1,77 @@
-# Show one change and keep both
+# Display and export
 
-The operations screen needs only the new timeout. The reviewer also needs to know that someone changed the number of attempts. These two screens can share a single comparison.
+A comparison records which values changed. Use `ForDisplay` to decide how those values appear in a table, tree or report. You can format the same comparison several ways.
 
-## Compare first or hide later? {#visibility}
+## Format the coordinates as three digits {#export}
 
-Try three views of [the production settings (r42) and proposal A](../examples/#service). Each shows the same new timeout of **2,000 ms**.
+Start with `diff` from [the comparison of both points](../comparison/#compare). Set the integer format to `"D3"` and call `RenderMarkdown` to get the report as a string.
 
-| View | Changes in scope | Hidden | Meaning of the retry setting |
+{{code:basicDisplay}}
+
+The two modified rows in `markdown` show the X coordinates with leading zeros.
+
+| Path | Before | After |
+|---|---:|---:|
+| Items / A / Position / X | `010` | `015` |
+| Items / B / Position / X | `020` | `025` |
+
+The values in `diff` are still integers. To see the difference, add the snippet after the comparison in [the starter program](../guide/#run) and print `markdown` with `Console.WriteLine(markdown)`. Change `"D3"` to `"D4"` and run again. The new X coordinate of A appears as `0015`.
+
+Use `RenderHtml`, `RenderJson` or `RenderXml` for other formats. To reopen the user's selection later, [save the selection separately](../migration/).
+
+## Choose what to show {#visibility}
+
+[Selecting only A](../comparison/#select) leaves B out of the comparison. If one screen needs a shorter list and another needs the full result, compare both points and hide fields when you create each view.
+
+**Hiding is a display option.** A result can still contain hidden values and raw keys. Check permissions on the server and send only the data the user may access.
+
+## Optional exercise with service settings {#service}
+
+In the [payment service](../examples/#service), a request has a timeout and a limit on the number of attempts. The [proposed settings](../examples/#compare) change both. Try these views of the same inputs.
+
+| View | Changes counted | Hidden | Limit on attempts |
 |---|---:|---:|---|
 | [Both fields](../playground/) | 2 | 0 | Changed from 2 to 3 |
 | [Timeout only](../playground/?scope=time) | 1 | 0 | Outside the comparison |
-| [Hide attempts](../playground/?compact=1) | 2 | 1 | Compared and hidden |
+| [Hide retry limit](../playground/?compact=1) | 2 | 1 | Compared and hidden |
 
-The second view starts a narrower comparison.
+**Timeout only** uses a narrower comparison.
 
 {{code:time}}
 
-The third view reuses the [two-field result](../examples/#compare) named `diff`. Pass the desired `CultureInfo` as `language` to configure `style`.
+**Hide retry limit** starts with the original two-field `diff`. Set `language` to a `CultureInfo` for the desired UI language.
 
 {{code:style}}
 
 {{code:compact}}
 
-This `WithMember` rule applies to **every** occurrence of `Retry.MaxAttempts` within the comparison. Use `WithPath` to target a single location. To show both fields again, use the original style on the same result.
+`WithMember` hides every occurrence of `Retry.MaxAttempts` in this view. Use `WithPath` to target one location. To show both fields again, replace the last block with this line.
 
 {{code:display}}
 
-In the compact view, change the proposed timeout back to **1000**. `ChangeCount` is now 1 and [`HiddenChangeCount`](../api/structuredisplaycomparison/#member-hiddenchangecount) is 1. The screen should say “1 change hidden” even though the visible change list is empty.
+In the view with the retry limit hidden, set the timeout back to **1000**. The visible list is empty, but `ChangeCount` and [`HiddenChangeCount`](../api/structuredisplaycomparison/#member-hiddenchangecount) are both 1. The app can show “1 change hidden.”
 
-## Connect a table to the tree {#mapping}
+### Connect a table to the tree {#mapping}
 
-The app takes each `StructureDisplayChange` from `view.Changes` and extracts the underlying values. In this example the modified leaves are integers.
+For each `StructureDisplayChange` named `item` in `view.Changes`, the app reads the underlying values. In this example, the modified fields are integers.
 
 {{code:change}}
 
-Use `change.Path` and the route key to focus the same logical field in both widgets. Use the display nodes for formatted text. For a current-state tree with unchanged branches, start from `diff.After` or read the full schema if the comparison was restricted. A comparison's default display focuses on differences. Use `GetCounterpart` for the corresponding node on the other side and handle an absent counterpart.
+Use `change.Path` and the route key to select the same field in both views. Display nodes provide formatted text. `GetCounterpart` finds the corresponding node on the other side when one exists.
 
-A change can also be partially visible, for example when a new group contains a hidden child. Count changes from the comparison, independently of the number of rendered rows.
+For a tree that includes unchanged branches, start from `diff.After`. If the comparison was restricted, read the full schema. A change can be partly visible when a new group contains a hidden child. Use the comparison’s count even when the number of visible rows differs.
 
-**Hiding is a display option.** Before sending a result to a client, check permissions on the server and limit the payload. Raw keys, values and hidden changes may still exist in the result.
+### Switch the report language {#language}
 
-## Reuse the comparison in another language {#language}
+The [sample project]({{base}}sample.zip) registers labels with `[assembly: StructureDisplayResource(typeof(Labels))]`. Switch the UI culture, call `ForDisplay` again and export the new view.
 
-In [the project]({{base}}sample.zip), `[assembly: StructureDisplayResource(typeof(Labels))]` registers the application's labels. Switch the UI culture and format the same comparison again. The path, original values and count stay the same.
+{{code:output}}
 
 | Resource key | Labels.resx | Labels.ja.resx |
 |---|---|---|
 | `Policy_TimeoutMs` | Timeout | タイムアウト |
 | `Retry_MaxAttempts` | Max attempts | 最大試行回数 |
 
-Use `GetMissingTranslations` on the complete schema to audit expected labels. Supply extra resource keys for text calculated by the app at runtime.
-
-## Export a view {#export}
-
-The app can also turn the formatted comparison into a Markdown report.
-
-{{code:output}}
-
-Use `RenderHtml`, `RenderJson` or `RenderXml` for other destinations. A report captures the display choices. To reopen the user's selection, [save the selection separately](../migration/).
+The path, values and change count stay the same. Use `GetMissingTranslations` on the full schema to check labels. Supply additional resource keys for text the app chooses at runtime.
 
 [API reference](../api/structuredisplaycomparison/) · [Tests for visibility and change counts]({{github}}/tests/DisplayContracts/DisplayChanges.cs)

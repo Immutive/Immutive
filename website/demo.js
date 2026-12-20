@@ -1,4 +1,4 @@
-// Both demos use their compiled C# samples for values and counts.
+// The introduction selects a recorded C# case. Only the open-ended Playground needs .NET at runtime.
 (() => {
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
@@ -10,9 +10,10 @@
   const status = $('#run-status');
   const code = $('#code');
   const result = $('#result');
+  const modelNote = $('#file-note').textContent;
   const query = new URLSearchParams(location.search);
   const defaultFile = home ? 'model' : 'compare';
-  const defaultView = home ? 'tree' : 'diff';
+  const defaultView = 'diff';
   let runner, pending = 0, view = defaultView, file = defaultFile, data = initial;
   let lastEdit = 'set';
   let saved = Number(query.get('saved'));
@@ -41,11 +42,12 @@
     if (state.ms) params.set('ms',state.ms);
     for (const key of ['compact','reversed','keepB']) if (state[key]) params.set(key,'1');
     if (view !== defaultView) params.set('tab',view);
-    if (file !== defaultFile) params.set('file',file);
+    if (file !== defaultFile || (home && state.scope !== 'both')) params.set('file',file);
     const url = new URL(location.href);
     url.search = params;
-    history.replaceState(null,'',url);
+    if (url.href !== location.href) history.replaceState(null,'',url);
     $('#locale-switch').search = params;
+    if (home && file !== 'model') $('#locale-switch').hash = 'demo';
   }
 
   function markField(field) {
@@ -58,16 +60,16 @@
     let note = '';
     if (home) {
       const selection = {both:'basicBoth', a:'basicA', b:'basicB'}[state.scope];
-      chunks.push({model:'basicModel', inputs:'basicInputs', compare:selection, manual:'basicManual'}[file]);
-      if (file === 'inputs' && state.keepB) chunks.push('basicKeep');
-      note = {
-        model:t('Generated members · StructureFields / StructureSchema',
-                '属性から自動生成　StructureFields / StructureSchema'),
-        inputs:t('Two immutable lists. Match items by Id.', '2 つの不変な一覧を Id で照合します。'),
-        compare:t('Select a scope below to change this code.', '下の比較範囲を選ぶと、このコードが変わります。'),
-        manual:t('Counts X changes across the list. Assumes unique, matching IDs.',
-                 'ID が両方の一覧に 1 回ずつある場合に、X が変わった要素を数えます。')
-      }[file];
+      if (file === 'inputs') chunks.push('basicBefore', state.keepB ? 'basicKeep' : 'basicAfter');
+      else chunks.push(file === 'model' ? 'basicModel' : selection);
+      if (file === 'model') note = modelNote;
+      if (file === 'inputs') note = state.keepB
+        ? t('Reuse B from the original list.', 'B は元の一覧の 2 番目の要素を使います。')
+        : t('Both before and after have type Data.', 'before と after はどちらも Data 型です。');
+      if (file === 'compare') note = state.scope === 'both'
+        ? t('Compare all fields of every item.', 'すべての要素の全項目を比較します。')
+        : t(`Follow StructureFields to the X coordinate of ${state.scope.toUpperCase()}.`,
+            `StructureFields で ${state.scope.toUpperCase()} の X 座標を指定します。`);
     } else if (file === 'model') {
       chunks.push('model');
       note = t('The attribute on Service generates StructureSchema and StructureFields. Route.Id is the key.',
@@ -107,8 +109,12 @@
       if (view === 'report') chunks.push('output');
       if (view === 'raw') chunks.push('change');
     }
-    const lines = chunks.map(k => source[k]).filter(Boolean).join('\n\n').split('\n');
-    const previous = all('#code > .line').map(line => line.textContent);
+    const lines = chunks.map(k => source[k]).filter(Boolean).join(home ? '\n' : '\n\n').split('\n');
+    const activeFields = home ? (file === 'model' ? initial.fields.map(x => x.name) : ['A','B']) :
+      ['TimeoutMs','MaxAttempts'];
+    const previous = code.dataset.source === file ? all('#code > .line').map(line => line.textContent) : [];
+    code.dataset.source = file;
+    code.closest('pre').scrollTop = 0;
     code.replaceChildren();
     lines.forEach((html, i) => {
       const line = document.createElement('span');
@@ -119,9 +125,7 @@
       if (previous.length && line.textContent && !previous.includes(line.textContent))
         line.classList.add('updated');
       for (const el of line.querySelectorAll('span')) {
-        const field = home ? ['A','B','Items','Id','Position','X','Y'].find(name =>
-          name === el.textContent || '"' + name + '"' === el.textContent) :
-          ['TimeoutMs','MaxAttempts'].find(name => name === el.textContent);
+        const field = activeFields.find(name => name === el.textContent || '"' + name + '"' === el.textContent);
         if (field) {
           el.dataset.field = field;
           el.tabIndex = 0;
@@ -156,11 +160,11 @@
     const tr = element('tr');
     const name = element('th');
     const field = home ? change.id : change.field;
-    const button = element('button', field === 'MaxAttempts' ? 'Retry.MaxAttempts' : field);
+    const button = element(home ? 'span' : 'button', field === 'MaxAttempts' ? 'Retry.MaxAttempts' : field);
     if (showRoute && change.route) {
       name.append(element('small',data.rows.find(x => x.id === change.route)?.path));
     }
-    button.title = change.path;
+    if (change.path) button.title = change.path;
     tr.dataset.field = field;
     button.onfocus = tr.onmouseenter = () => markField(field);
     button.onblur = tr.onmouseleave = () => markField('');
@@ -189,7 +193,7 @@
   function showDiff(state) {
     const whole = state.scope === 'all';
     $('.crumbs').replaceChildren();
-    const path = home ? ['Data','Items','Position.X'] :
+    const path = home ? ['Items', state.scope === 'both' ? t('All items','一覧全体') : 'Id = ' + state.scope.toUpperCase(), 'Position.X'] :
       whole ? ['checkout','Routes'] : ['checkout','Routes','/pay (ID: pay)','Policy'];
     path.forEach((name,i) => {
       if (i) $('.crumbs').append(element('i','›'));
@@ -212,7 +216,8 @@
       const row = body.insertRow();
       const cell = row.insertCell();
       cell.colSpan = 4;
-      cell.textContent = data.hidden ? t('All selected changes are hidden','選択範囲の変更はすべて非表示です') :
+      cell.textContent = home ? t('No changes to B. Choose All items to see A.', 'B に変更はありません。「一覧全体」で A の変更を確認できます。') :
+        data.hidden ? t('All selected changes are hidden','選択範囲の変更はすべて非表示です') :
         t('No changes in scope','比較範囲内の変更は 0 件です');
     }
     if (state.scope === 'time') {
@@ -233,19 +238,33 @@
     $('#after').textContent = (preview ? t('Preview','試算') : t('After','変更後')) + ' · ' + to;
   }
 
-  function showStructure(state) {
-    const cells = all('.structure tr[data-field=X] td[data-field]');
-    for (const cell of cells) {
-      const id = cell.dataset.field;
-      const change = data.changes.find(c => c.id === id);
-      const inScope = state.scope === 'both' || state.scope === id.toLowerCase();
-      if (change) {
-        cell.replaceChildren(element('del',change.before), ' → ', element('ins',change.after));
+  function showStep() {
+    const state = options();
+    const comparing = file === 'compare';
+    all('[data-step]').forEach(el => el.hidden = el.dataset.step !== file);
+    $('.scope').hidden = !comparing;
+    $('#keep-b').closest('label').hidden = file === 'model';
+    $('#next-step').hidden = comparing;
+    if (file !== 'model') {
+      // Each case contains the two original inputs and its own StructureComparison projection.
+      data = initial.cases[state.scope][Number(state.keepB)];
+      if (comparing) {
+        showCounts();
+        showDiff(state);
       } else {
-        cell.textContent = inScope ? data.rows.find(row => row.id === id).position.x : t('Excluded','対象外');
+        const tables = all('.points tbody');
+        [data.beforeRows, data.rows].forEach((rows, index) => {
+          tables[index].replaceChildren(...rows.map(item => {
+            const tr = element('tr');
+            tr.dataset.field = item.id;
+            tr.append(element('th', item.id), element('td', item.position.x), element('td', item.position.y));
+            return tr;
+          }));
+        });
       }
-      cell.classList.toggle('excluded',!inScope);
     }
+    showCode();
+    syncLinks();
   }
 
   function showTree(state) {
@@ -299,6 +318,12 @@
     $('#dirty').textContent = edit.dirty ? t('Unsaved draft','未保存') : t('No pending edits','未保存分なし');
   }
 
+  function showCounts() {
+    $('#count').textContent = data.count;
+    $('#count').nextElementSibling.textContent = t(data.count===1 ? 'change':'changes','件の変更');
+    $('#total').textContent = data.total;
+  }
+
   function render() {
     const state = options();
     showCode();
@@ -307,28 +332,21 @@
       button.setAttribute('aria-pressed', active);
       $('#' + button.dataset.view + '-pane').hidden = !active;
     }
-    $('#count').textContent = data.count;
-    $('#count').nextElementSibling.textContent = t(data.count===1 ? 'change':'changes','件の変更');
-    $('#total').textContent = data.total;
+    showCounts();
     showDiff(state);
-    if (view === 'tree') {
-      if (home) showStructure(state);
-      else showTree(state);
-    }
-    if (!home) {
-      $('#hidden').textContent = data.hidden;
-      if (data.edit.enabled) showEdit();
-      if (document.activeElement !== ms) ms.value = data.rows.find(r => r.id==='pay').time;
-      $('#raw').textContent = JSON.stringify({type:data.type, changes:data.changes}, null, 2);
-      $('#report').textContent = data.report;
-      $('#export').href = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(data.report);
-      $('#explain').textContent =
-        (state.scope==='all' ? t('Comparing the entire service.', 'サービス全体を比較しています。') :
-          state.scope==='time' ? t('Comparing /pay timeout only. Retries are out of scope.', '/pay の時間だけを比較し、試行回数は比較対象外です。') :
-          t('Comparing two fields on /pay. Check all routes before making a decision.', '/pay の 2 項目だけを比較しています。判断前にサービス全体を確認してください。')) +
-        (state.compact ? t(' Hiding values preserves the comparison.',' 非表示にしても元の差分は残ります。') : '') +
-        (state.reversed ? t(' The pay route moved from position 1 to 2.',' pay は 1 番目から 2 番目に移動しました。') : '');
-    }
+    if (view === 'tree') showTree(state);
+    $('#hidden').textContent = data.hidden;
+    if (data.edit.enabled) showEdit();
+    if (document.activeElement !== ms) ms.value = data.rows.find(r => r.id==='pay').time;
+    $('#raw').textContent = JSON.stringify({type:data.type, changes:data.changes}, null, 2);
+    $('#report').textContent = data.report;
+    $('#export').href = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(data.report);
+    $('#explain').textContent =
+      (state.scope==='all' ? t('Comparing the entire service.', 'サービス全体を比較しています。') :
+        state.scope==='time' ? t('Comparing /pay timeout only. Retries are out of scope.', '/pay の時間だけを比較し、試行回数は比較対象外です。') :
+        t('Comparing two fields on /pay. Check all routes before making a decision.', '/pay の 2 項目だけを比較しています。判断前にサービス全体を確認してください。')) +
+      (state.compact ? t(' Hiding values preserves the comparison.',' 非表示にしても元の差分は残ります。') : '') +
+      (state.reversed ? t(' The pay route moved from position 1 to 2.',' pay は 1 番目から 2 番目に移動しました。') : '');
     syncLinks();
   }
 
@@ -341,10 +359,10 @@
     result.dataset.state = 'loading';
     result.setAttribute('aria-busy','true');
     status.textContent = t('Running C# locally…','ブラウザーで C# を実行中…');
-    const request = home ? options() : {...options(), action, attempts:representable(attempts?.valueAsNumber) ? attempts.valueAsNumber : data.edit.draft};
+    const request = {...options(), action, attempts:representable(attempts?.valueAsNumber) ? attempts.valueAsNumber : data.edit.draft};
     try {
       const runtime = await (runner ??= import(new URL(model.dataset.runtime, document.baseURI)));
-      const run = home ? runtime.runBasic : runtime.run;
+      const {run} = runtime;
       let next = await run(request);
       if (token !== pending) return;
       if (action === 'save' && next.edit.status === 'saved') {
@@ -371,6 +389,29 @@
     }
   }
 
+  for (const box of all('input[name=scope]')) box.checked = box.value === query.get('scope');
+  if (!$('input[name=scope]:checked')) $('input[value=both]').checked = true;
+  if (files.some(b => b.dataset.file === query.get('file'))) file = query.get('file');
+  else if (home && (scope() !== 'both' || query.get('tab') === 'diff')) file = 'compare';
+
+  if (home) {
+    $('#keep-b').checked = query.get('keepB') === '1';
+    all('.demo input').forEach(control => control.onchange = showStep);
+    files.forEach(button => button.onclick = () => {
+      file = button.dataset.file;
+      showStep();
+      const bounds = model.getBoundingClientRect();
+      if (bounds.top < $('header').offsetHeight || bounds.bottom > innerHeight) model.scrollIntoView();
+    });
+    $('#next-step').onclick = () => {
+      const next = file === 'model' ? $('[data-file=inputs]') : $('[data-file=compare]');
+      next.click();
+      next.focus({preventScroll:true});
+    };
+    showStep();
+    return;
+  }
+
   function selectView(next) {
     view = next;
     render();
@@ -385,50 +426,43 @@
     if (control === pair) delete ms.dataset.override;
     execute();
   });
-  if (!home) {
-    ms.onchange = () => {
-      if (!ms.reportValidity()) { ms.value = data.rows.find(r => r.id==='pay').time; return; }
-      ms.dataset.override = '1';
-      execute();
-    };
-    $('#reset').onclick = () => {
-      all('.controls input[type=checkbox]').forEach(box => box.checked=false);
-      $('input[value=both]').checked = true;
-      pair.value = 'live-a';
-      delete ms.dataset.override;
+  ms.onchange = () => {
+    if (!ms.reportValidity()) { ms.value = data.rows.find(r => r.id==='pay').time; return; }
+    ms.dataset.override = '1';
+    execute();
+  };
+  $('#reset').onclick = () => {
+    all('.controls input[type=checkbox]').forEach(box => box.checked=false);
+    $('input[value=both]').checked = true;
+    pair.value = 'live-a';
+    delete ms.dataset.override;
+    lastEdit = 'set';
+    saved = null;
+    view = 'diff';
+    file = 'compare';
+    execute('reset');
+  };
+  if (attempts) {
+    attempts.onchange = () => {
+      if (!representable(attempts.valueAsNumber)) return attempts.reportValidity();
       lastEdit = 'set';
-      saved = null;
-      view = 'diff';
-      file = 'compare';
-      execute('reset');
+      execute('set');
     };
-    if (attempts) {
-      attempts.onchange = () => {
+    for (const action of ['undo','redo','reject','save']) {
+      $('#' + action).onclick = () => {
         if (!representable(attempts.valueAsNumber)) return attempts.reportValidity();
-        lastEdit = 'set';
-        execute('set');
+        lastEdit = action;
+        execute(action);
       };
-      for (const action of ['undo','redo','reject','save']) {
-        $('#' + action).onclick = () => {
-          if (!representable(attempts.valueAsNumber)) return attempts.reportValidity();
-          lastEdit = action;
-          execute(action);
-        };
-      }
     }
-    if ([...pair.options].some(option => option.value===query.get('pair'))) pair.value = query.get('pair');
-    if (query.has('ms')) {
-      ms.value = query.get('ms');
-      if (ms.validity.valid) ms.dataset.override = '1';
-    }
-    $('#reversed').checked = query.get('reversed')==='1';
-    $('#compact').checked = query.get('compact')==='1';
-  } else {
-    $('#keep-b').checked = query.get('keepB')==='1';
   }
+  if ([...pair.options].some(option => option.value===query.get('pair'))) pair.value = query.get('pair');
+  if (query.has('ms')) {
+    ms.value = query.get('ms');
+    if (ms.validity.valid) ms.dataset.override = '1';
+  }
+  $('#reversed').checked = query.get('reversed')==='1';
+  $('#compact').checked = query.get('compact')==='1';
   if (tabs.some(b => b.dataset.view===query.get('tab'))) view=query.get('tab');
-  if (files.some(b => b.dataset.file===query.get('file'))) file=query.get('file');
-  for (const box of all('input[name=scope]')) if (box.value===query.get('scope')) box.checked=true;
-  if (home && !location.search) render();
-  else execute();
+  execute();
 })();

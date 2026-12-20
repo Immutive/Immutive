@@ -1,3 +1,4 @@
+using Basics;
 using Immutive.StructuralView;
 
 namespace Checkout;
@@ -6,36 +7,55 @@ internal static class Exercises
 {
     internal static void Run()
     {
+        var (before, after) = Basic.Inputs(keepB: false);
         // <snippet lookup>
-        var service = new Service("checkout", [
-            new Route("pay", "/pay", new Policy(1000, new Retry(2)))
-        ]);
-        var schema = Service.StructureSchema;
-        var routes = Service.StructureFields.Routes;
-        var timeout = routes.ByKey("pay").Policy.TimeoutMs;
-        var selected = schema.Select(timeout);
-        var current = selected.Read(service).Values.Single();
+        var schema = Data.StructureSchema;
+        var items = Data.StructureFields.Items;
+        var xA = items.ByKey("A").Position.X;
+        var selected = schema.Select(xA);
+        var current = selected.Read(before).Values.Single();
         // </snippet>
-        Check(current is { Status: StructureValueStatus.Present, Value: 1000 });
+        Check(current is { Status: StructureValueStatus.Present, Value: 10 });
+
+        // <snippet reversePoints>
+        var reversed = before with
+        {
+            Items = [.. before.Items.Reverse()]
+        };
+        var moved = selected.Read(reversed).Values.Single();
+        // </snippet>
+        Check(before.Items[0].Id == "A" && reversed.Items[1].Id == "A");
+        Check(moved is { Status: StructureValueStatus.Present, Value: 10 });
+
+        // <snippet allPoints>
+        var allX = schema.Select(items.All().Position.X);
+        var coordinates = allX.Read(before).Values.ToArray();
+        // </snippet>
+        Check(coordinates is [
+            { SelectionIndex: 0, Value: 10 },
+            { SelectionIndex: 0, Value: 20 }
+        ]);
 
         // Path ends at the collection for a missing key. Keep the original selection.
         // 欠損時は一覧までしかたどれないため、要求した項目を残します。
         // <snippet missing>
-        var requested = schema.Select(
-            routes.ByKey("health").Policy.TimeoutMs, timeout);
-        var values = requested.Read(service).Values.ToArray();
+        var xC = items.ByKey("C").Position.X;
+        var requested = schema.Select(xC, xA);
+        var values = requested.Read(before).Values.ToArray();
         // </snippet>
         Check(values is [
             { SelectionIndex: 0, Status: StructureValueStatus.Missing },
-            { SelectionIndex: 1, Status: StructureValueStatus.Present, Value: 1000 }
+            { SelectionIndex: 1, Status: StructureValueStatus.Present, Value: 10 }
         ]);
 
         // <snippet restore>
         var saved = selected.SaveSelection();
         var restored = schema.RestoreSelection(saved);
-        var again = restored.Read(service).Values.Single();
+        var again = restored.Read(before).Values.Single();
+        var latest = restored.Read(after).Values.Single();
         // </snippet>
-        Check(again.Value is 1000 && again.Path.Equals(current.Path));
+        Check(again.Value is 10 && again.Path.Equals(current.Path));
+        Check(latest.Value is 15 && latest.Path.Equals(current.Path));
 
 #if EDITING
         // <snippet validate>

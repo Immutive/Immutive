@@ -63,13 +63,14 @@ def project(version, editing):
 
 
 def starter(data):
-    """Assemble the guide's three C# excerpts in top-level statement order."""
+    """Assemble the guide's C# excerpts in top-level statement order."""
     return f"""using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Immutive.StructuralView;
 
-{data["basicInputs"]}
+{data["basicBefore"]}
+{data["basicAfter"]}
 
 {data["basicBoth"]}
 

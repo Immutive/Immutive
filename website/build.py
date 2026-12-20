@@ -24,17 +24,16 @@ sys.path.append(str(ROOT / "eng"))
 from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION  # noqa: E402
 
 REPO = "https://github.com/Immutive/StructuralView"
-NAV = {
-    "guide": ("Get started", "はじめに"),
-    "concepts": ("How it works", "仕組みと設計"),
-    "adoption": ("Evaluate the fit", "採用を判断する"),
-    "selection": ("Select by key", "キーで選択する"),
+# One ordered reading path. Hands-on application routes are linked from the relevant lessons.
+CHAPTERS = {
+    "concepts": ("Schema and data", "スキーマとデータ"),
+    "selection": ("Select and read", "選択と読み取り"),
+    "comparison": ("Compare", "比較"),
     "display": ("Display and export", "表示と出力"),
     "editing": ("Validate and edit", "検証と編集"),
-    "migration": ("Upgrade safely", "移行ガイド"),
-    "examples": ("Examples", "利用例"),
-    "playground": ("Playground", "Playground"),
-    "api": ("API reference", "API リファレンス"),
+    "guide": ("Install and run", "導入と実行"),
+    "adoption": ("Evaluate the fit", "採用の判断"),
+    "migration": ("Upgrade safely", "移行"),
 }
 ENV = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True,
                   undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True)
@@ -145,8 +144,9 @@ def render(out, version, sha, packages, runtime, references):
         css.write((HERE / "reference/api.css").read_text("utf-8"))
     hashes = {key: fingerprint(out / key) for key in scripts}
     prepared = {key: str(csharp(code)) for key, code in snippets.items() if key != "starter"}
-    basic = {key: code for key, code in prepared.items() if key.startswith("basic")}
-    review = {key: code for key, code in prepared.items() if key not in basic}
+    basic = {key: code for key, code in prepared.items() if key in {
+        "basicModel", "basicBefore", "basicAfter", "basicKeep", "basicBoth", "basicA", "basicB"}}
+    review = {key: code for key, code in prepared.items() if not key.startswith("basic")}
     simple_result = json.loads((out / "basic.json").read_text("utf-8"))
     for lang in ("en", "ja"):
         ja = lang == "ja"
@@ -154,9 +154,12 @@ def render(out, version, sha, packages, runtime, references):
         def t(en, jp):
             return jp if ja else en
 
-        nav = {slug: t(*label) for slug, label in NAV.items() if slug != "editing" or editing}
+        chapters = {slug: t(*label) for slug, label in CHAPTERS.items() if slug != "editing" or editing}
+        path_order = list(chapters)
+        articles = {**chapters, "examples": t("Service configuration", "サービス設定への応用"),
+                    "playground": t("Review service settings", "設定を操作する")}
         first = [("", "Define once. View anywhere.", "", [])]
-        pages = first + [(slug, nav[slug], "", []) for slug in nav if slug != "api"]
+        pages = first + [(slug, title, "", []) for slug, title in articles.items()]
         pages.extend((slug, title, body, entries) for slug, loc, title, body, entries in references if loc == lang)
         initial = json.loads((out / t("initial.json", "initial.ja.json")).read_text(encoding="utf-8"))
         index, results = [], []
@@ -166,7 +169,10 @@ def render(out, version, sha, packages, runtime, references):
             local = base + ("ja/" if ja else "")
             dest = out / path
             dest.mkdir(parents=True, exist_ok=True)
-            ctx = dict(lang=lang, t=t, nav=nav, route=route, base=base, local=local,
+            position = path_order.index(route) if route in chapters else None
+            ctx = dict(lang=lang, t=t, chapters=chapters, route=route, base=base, local=local,
+                       previous=path_order[position-1] if position else None,
+                       following=path_order[position+1] if position is not None and position+1 < len(path_order) else None,
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
                        version=version, packages=packages, sha=sha, editing=editing,
                        overview=overview(packages, t), hashes=hashes,

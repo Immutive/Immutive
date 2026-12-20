@@ -122,7 +122,7 @@ def changes(page):
 
 
 def independent_tabs(page, base, snippets):
-    # The review and the introductory example share the same control behavior.
+    # In the full Playground, code and output remain independently selectable.
     page.goto(base + "playground/")
     compared(page, 2)
     code = page.locator("#code")
@@ -152,27 +152,41 @@ def independent_tabs(page, base, snippets):
 def introduction(page, base, snippets, lang, packages):
     page.goto(base)
     hero = page.locator(".hero p")
-    expect(page.locator("#file-note")).to_contain_text("StructureSchema")
-    expect(page.locator("#file-note")).to_contain_text("StructureFields")
+    expect(page.locator("#file-note")).to_contain_text("GenerateStructureSchema")
+    expect(page.locator(".result-top")).to_contain_text("Data.StructureSchema")
     expect(hero).to_contain_text("多言語レポート" if lang == "ja" else "multilingual reports")
     for feature, term in [("Editing", "編集" if lang == "ja" else "edit drafts"),
                           ("Validation", "検証" if lang == "ja" else "validate input")]:
         present = "Immutive.StructuralView." + feature in packages
         if (term in hero.inner_text()) != present:
             raise AssertionError(f"Landing page does not match release for {feature}")
-    expect(page.locator(".paths a[href*='tab=report']")).to_have_count(1)
-    expect(page.locator(".paths a[href*='tab=edit']")).to_have_count(
-        int("Immutive.StructuralView.Editing" in packages))
-    page.locator(".hero .primary").click()
-    expect(page).to_have_url(base + "guide/")
-    expect(page.locator("article h1")).to_contain_text("スキーマ" if lang == "ja" else "schema")
-    expect(page.locator("article pre").first).to_have_text(snippets["basicModel"])
+    expect(page.locator("#primary a")).to_have_count(3)
+    expect(page.locator("#main a[href*='playground/'], #main a[href*='examples/']")).to_have_count(0)
+    expect(page.locator("#continue")).to_be_hidden()
+    page.locator("[data-file=compare]").click()
+    expect(page.locator("a[href$='guide/#run']")).to_be_visible()
+    page.locator("#continue").click()
+    chapters = ["concepts", "selection", "comparison", "display"]
+    if "Immutive.StructuralView.Editing" in packages:
+        chapters.append("editing")
+    chapters += ["guide", "adoption", "migration"]
+    for index, chapter in enumerate(chapters):
+        expect(page).to_have_url(base + chapter + "/")
+        fits(page)
+        expect(page.locator(".sidebar a[aria-current]")).to_have_count(1)
+        expect(page.locator(".sidebar a[href*='examples/'], .sidebar a[href*='playground/']")).to_have_count(0)
+        previous = base + (chapters[index-1] + "/" if index else "#demo")
+        if page.locator("[rel=prev]").evaluate("a=>a.href") != previous:
+            raise AssertionError(f"Wrong previous chapter at {chapter}")
+        page.locator("article a[rel=next]").click()
+    expect(page).to_have_url(base + "api/")
+    page.goto(base + "guide/")
     page.locator("article details summary").click()
     page.locator("article details .copyable button").click()
     page.wait_for_function("async code => (await navigator.clipboard.readText()) === code", arg=snippets["starter"])
+    page.goto(base + "comparison/")
     page.locator("article a[href*='scope=a']").click()
     expect(page.locator("#code")).to_have_text(snippets["basicA"], timeout=30_000)
-    view(page, "diff")
     diff_row(page, "A", 10, 15)
     page.goto(base + "adoption/")
     page.locator("article a[href$='guide/#packages']").click()
@@ -180,62 +194,109 @@ def introduction(page, base, snippets, lang, packages):
 
 
 def home(page, base, snippets):
-    def results(count, total=2):
-        expect(page.locator("#result")).to_have_attribute("data-state", "ready", timeout=30_000)
-        number(page, "#count", count)
-        number(page, "#total", total)
+    # Fail even if a stale result would eventually be replaced after downloading .NET.
+    requests = []
 
+    def block_runtime(route):
+        requests.append(route.request.url)
+        route.abort()
+
+    page.route("**/runtime-*/**", block_runtime)
     page.goto(base)
-    expect(page.locator("#result")).to_have_attribute("data-state", "snapshot")
     code = page.locator("#code")
-    expect(code).to_have_text(snippets["basicModel"])
-    ja = page.locator("html").get_attribute("lang") == "ja"
     tree = page.locator(".structure")
-    expect(tree).to_be_visible()
-    expect(tree.locator("tbody tr td:nth-child(2)")).to_have_text(
+    inputs = page.locator("#inputs-pane")
+    scope = page.locator(".scope")
+    keep = page.locator("#keep-b")
+    count = page.locator("#change-label")
+    ja = page.locator("html").get_attribute("lang") == "ja"
+
+    def step(name, pane):
+        expect(page.locator(f"[data-file={name}]")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator(f"#{pane}-pane")).to_be_visible()
+        expect(page.locator("#result > [id$='-pane']:visible")).to_have_count(1)
+        for control in [scope, count, page.locator("#total")]:
+            if name == "compare":
+                expect(control).to_be_visible()
+            else:
+                expect(control).to_be_hidden()
+        fits(page)
+
+    step("model", "tree")
+    expect(keep).to_be_hidden()
+    expect(code).to_have_text(snippets["basicModel"])
+    expect(tree.locator("td")).to_have_text(
         ["繰り返し", "スカラー", "グループ", "スカラー", "スカラー"] if ja else
         ["Repetition", "Scalar", "Group", "Scalar", "Scalar"])
-    expect(tree.locator("tr[data-field=X] td[data-field]")).to_have_text(["10 → 15", "20 → 25"])
     expect(tree.locator("tr[data-field=X]")).to_be_in_viewport()
-    expect(tree.locator("tr[data-field=Y] td")).to_have_text(["スカラー" if ja else "Scalar", "1", "2"])
     code.locator("[data-field=Position]").press("Enter")
     expect(tree.locator("tr[data-field=Position].linked")).to_be_visible()
-    for file, scope, count, snippet in [
-            ("model", "a", 1, "basicModel"), ("inputs", "b", 1, "basicInputs"),
-            ("manual", "both", 2, "basicManual"), ("compare", "a", 1, "basicA")]:
-        page.locator(f"[data-file={file}]").click()
-        choose(page, scope)
-        results(count)
-        expect(page.locator(f"[data-file={file}]")).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#tree-pane")).to_be_visible()
+
+    page.locator("#next-step").click()
+    step("inputs", "inputs")
+    expect(code).to_have_text(snippets["basicBefore"] + "\n" + snippets["basicAfter"])
+    expect(inputs.locator("tbody tr :is(th, td)")).to_have_text(
+        ["A", "10", "1", "B", "20", "2", "A", "15", "1", "B", "25", "2"])
+    expect(inputs.locator("ins,del")).to_have_count(0)
+    button = page.locator("#next-step")
+    position = button.evaluate("b => b.getBoundingClientRect().top + scrollY")
+    keep.check()
+    if abs(button.evaluate("b => b.getBoundingClientRect().top + scrollY") - position) > 1:
+        raise AssertionError("Input changed the location of the Compare button")
+    expect(code).to_have_text(snippets["basicBefore"] + "\n" + snippets["basicKeep"])
+    expect(inputs.locator("tbody tr").last.locator("td")).to_have_text(["20", "2"])
+    keep.uncheck()
+    page.locator("#next-step").press("Enter")
+    step("compare", "diff")
+
+    def check(key, snippet, ids, total):
+        # Read the displayed rows synchronously, without a wait for a later render.
+        visible = page.locator("#diff-pane tr[data-field] th").all_text_contents()
+        if visible != list(ids):
+            raise AssertionError(f"{key}: expected {ids}, got {visible}")
         expect(code).to_have_text(snippets[snippet])
-    expect(tree.locator("tr[data-field=X] td[data-field=A]")).to_have_text("10 → 15")
-    expect(tree.locator("td[data-field=B]")).to_have_class("excluded")
-    expect(page.locator("#run-status")).to_contain_text("WebAssembly")
-    page.reload()
-    results(1)
-    expect(page.locator("#tree-pane")).to_be_visible()
-    expect(code).to_have_text(snippets["basicA"])
-    view(page, "diff")
-    diff_row(page, "A", 10, 15)
+        expect(page.locator(f"input[value={key}]")).to_be_checked()
+        number(page, "#count", len(ids))
+        number(page, "#total", total)
+        if "A" in ids:
+            diff_row(page, "A", 10, 15)
+        if "B" in ids:
+            diff_row(page, "B", 20, 25)
+        if not ids:
+            expect(page.locator("#diff-pane td[colspan]")).to_contain_text("B")
+
+    check("both", "basicBoth", "AB", 2)
+    top = scope.evaluate("e => e.getBoundingClientRect().top + scrollY")
+    for key, snippet, ids in [("a", "basicA", "A"), ("b", "basicB", "B"), ("both", "basicBoth", "AB")]:
+        page.locator(f".scope label:has([value={key}])").click()
+        check(key, snippet, ids, 2)
+        if abs(scope.evaluate("e => e.getBoundingClientRect().top + scrollY") - top) > 1:
+            raise AssertionError("Changing scope moved the controls")
     choose(page, "b")
-    results(1)
-    expect(code).to_have_text(snippets["basicB"])
-    diff_row(page, "B", 20, 25)
-    page.locator("#keep-b").press("Space")
-    results(0, 1)
-    expect(page.locator("#diff-pane tr[data-field]")).to_have_count(0)
+    keep.press("Space")
+    check("b", "basicB", "", 1)
+    page.locator("[data-file=model]").click()
+    step("model", "tree")
+    expect(code).to_have_text(snippets["basicModel"])
+    page.reload()
+    step("model", "tree")
     page.locator("[data-file=inputs]").click()
+    step("inputs", "inputs")
+    expect(keep).to_be_checked()
     expect(code).to_contain_text(snippets["basicKeep"])
-    page.locator("#locale-switch").click()
-    results(0, 1)
-    expect(page.locator("#keep-b")).to_be_checked()
-    expect(code).to_contain_text(snippets["basicKeep"])
-    choose(page, "both")
-    results(1, 1)
-    diff_row(page, "A", 10, 15)
     page.locator("[data-file=compare]").click()
-    expect(code).to_have_text(snippets["basicBoth"])
+    page.locator("#locale-switch").click()
+    step("compare", "diff")
+    check("b", "basicB", "", 1)
+    choose(page, "a")
+    check("a", "basicA", "A", 1)
+    choose(page, "both")
+    check("both", "basicBoth", "A", 1)
+    page.goto(base + "?scope=b#demo")
+    check("b", "basicB", "B", 2)
+    page.unroute("**/runtime-*/**", block_runtime)
+    if requests:
+        raise AssertionError(f"Home must work without the Playground runtime: {requests}")
 
 
 def outputs(page, snapshot):
@@ -464,9 +525,8 @@ def visit(browser, root, site, screens, lang, width, height):
             expect(page.locator("#menu")).to_be_focused()
             page.reload()
         search(page, base)
-        for route in ("guide", "adoption", "examples", "migration", "api"):
-            page.goto(base + route + "/")
-            fits(page)
+        page.goto(base + "examples/")
+        fits(page)
         home(page, base, snippets)
         introduction(page, base, snippets, lang, meta["packages"])
         independent_tabs(page, base, snippets)

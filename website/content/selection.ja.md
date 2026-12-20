@@ -1,48 +1,54 @@
-# 並べ替えても同じ要素を追う
+# ID で点を選んで値を読む
 
-[入門](../guide/#model)の `Item.Id` にあたるのが、[サービス設定の例](../examples/#service)の `Route.Id` です。支払いルートの位置や URL のパス（`/pay`）が変わっても、キーの `pay` で同じルートを見つけられます。
+点 A の X 座標はいくつでしょうか。[最初の入力](../concepts/#inputs)では A が (10, 1)、B が (20, 2) にあります。B が先頭に来ても、A の X 座標 **10** を取得できるようにします。
 
 ## 1 つの値を読み取る {#read}
 
-[サンプルプロジェクト]({{base}}sample.zip)の `Exercises.cs` では、Playground と同じレコードを使い、ルートを 1 件だけ用意します。
+前の章の[点のモデル](../concepts/#model)と変数 `before` を使います。[サンプルを実行](../guide/#app)して、`website/sample/Exercises.cs` を 1 行ずつ追うこともできます。
 
 {{code:lookup}}
 
-`current.Status` は `Present`、`current.Value` は整数の **1000** です。選択式はルート一覧、キーで特定したルート、設定、タイムアウトという経路を表します。1 つの入力からの取得には `Read` を使います。同じ `selected` で 2 つの入力を比較することもできます。
+1. `Data.StructureFields` から、モデルの定義に基づいて生成された項目をたどれます。`Items` で ID が `"A"` の要素を選び、その中の `Position.X` を指定します。
+2. `schema.Select(xA)` で 1 項目に絞ったスキーマを作ります。元の `schema` は別の選択にも使えます。
+3. `selected.Read(before)` で入力を読み取ります。LINQ の `Single()` は、`Values` の結果がちょうど 1 件のときにその 1 件を返します。
 
-## 階層ごとに照合方法を選ぶ {#keys}
+`current` を確認すると、`Status` は `Present`、`Value` は整数の **10** です。
 
-| 目的 | 選択式 | 条件と結果 |
-|---|---|---|
-| 同じルートを追う | [`Routes.ByKey("pay")`](../api/generator/#ByKey) | ID がその一覧の中で一意であること |
-| 全ルートのタイムアウトを調べる | `Routes.All().Policy.TimeoutMs` | 1 つの指定から 0 件以上の値を取得 |
-| 2 番目の位置を読む | `ByIndex(1)` | 位置で照合する一覧で使う。キー付きのルート一覧では使えない |
-| 条件で絞る | `Where` | 比較では片側でも条件に合えば両側を対象にする |
+## 一覧を逆順にする {#keys}
 
-キーはモデルに宣言した型で指定します。同じキーで 2 行を識別することはできません。入れ子の一覧では、外側から**繰り返しごとに**対象を指定します。例えば上の階層にキー付きのサービス一覧があれば、サービス ID を選んでから配下のルートを選びます。別サービスで同じルート ID を使うこともできます。
+B が先頭、A が 2 番目になる新しい入力を作ります。元の `before` の先頭は A のままです。
 
-2 ルートの例で[申請案の順番を逆にする](../playground/?reversed=1&tab=tree)と、アプリは入力を次のように変更します。
+{{code:reversePoints}}
 
-{{code:reverse}}
+`moved.Value` は引き続き **10** です。[`ByKey("A")`](../api/generator/#ByKey) は `StructureSchemaKey` を付けた `Id` で要素をたどります。ID には同じ一覧の中で重複しない、null 以外の値を使います。`ByIndex(1)` は位置で照合する一覧でだけ使えます。
 
-`pay` の選択結果は引き続き**項目の変更 2 件**です。サービス全体の比較には並べ替えも現れます。位置が変わったルートを同じルートとして照合できています。
+## すべての点の X 座標を読む {#scope}
 
-## 欠損と null を区別する {#missing}
+`ByKey("A")` を `All()` に替えると、一覧のすべての要素をたどります。1 つの指定から 0 件以上の結果が返るようになります。
 
-ルートが 1 件だけの演習に戻ります。`health`、`pay` の順にタイムアウトを要求します。
+{{code:allPoints}}
+
+今回の `coordinates` には **10** と **20** の 2 件が入ります。どちらも最初の 1 つの指定から得られたため、`SelectionIndex` はどちらも 0 です。
+
+## 存在しない ID を指定する {#missing}
+
+C、A の順に X 座標を要求します。入力にあるのは A と B だけです。
 
 {{code:missing}}
 
-最初の結果は `SelectionIndex` が 0、状態が `Missing` です。次の結果は番号が 1、状態が `Present` で値が 1000 です。末端の項目が null を許す型なら、`Present` でも値が null の場合があります。親が null で末端に届かなかった場合は `NullAncestor` です。
+| 要求した ID | `SelectionIndex` | `Status` | わかること |
+|---|---|---|---|
+| C | 0 | `Missing` | ID が C の要素はない |
+| A | 1 | `Present` | X 座標は 10 |
 
-キーが見つからない場合の `Path` は一覧までしか示さないことがあります。要求したキーを保持し、`SelectionIndex` で元の指定を特定してください。ある指定から複数の値が返ると、結果の通し番号では対応がずれます。
+C の `Path` は `Items` までしか示しません。要求した ID を順番に保持し、結果ごとの `SelectionIndex` で元の指定を特定します。`All()` で複数の値が返ると、結果の通し番号だけでは対応がずれます。
 
-## 選択から外れた変更も調べる {#scope}
+今回の `X` は `int` 型です。null を許す項目を持つモデルでは、値が null のときに `Status` を確認します。`Present` なら項目まで到達し、その値が null でした。`NullAncestor` なら途中の親が null だったため、その先に進めませんでした。
 
-[/status だけを変更](../playground/?pair=other)すると、選んだ `pay` には変更が **0 件**、サービス全体には **1 件**あります。全体のレビューでは、選択前のスキーマに両方の入力を直接渡します。
+## ほかの一覧に応用する {#lists}
 
-{{code:all}}
+一覧が入れ子のときは、外側から順に、一覧ごとに要素を指定します。実行時に項目を選ぶなら、`GetFields` で項目を列挙し、`TryGetField` でスキーマ ID と項目 ID に合う項目を探します。`GetSelection` には一覧ごとに 1 つずつ要素の指定を渡します。`Where` で条件を指定することもできます。比較では片側でも条件に合えば両側が対象になります。
 
-選び直すときも完全なスキーマから始めます。実行時に項目を選ぶ場合は `GetFields` で列挙し、スキーマ ID と項目 ID の組から `TryGetField` で項目を探します。`GetSelection` には繰り返しごとに 1 つずつ要素の指定を渡します。[更新後に選択を復元する](../migration/)方法や、[比較後に表示だけを隠す](../display/)方法も確認できます。
+[サービス設定のルートを逆順にする](../playground/?reversed=1&tab=tree)と、別のモデルでも同じ仕組みを試せます。`pay` が 2 番目に移っても、変更 2 件は同じルートにあります。
 
-[API リファレンス](../api/structureschema-1/) · [辞書と座標の実行例]({{github}}/tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
+[選択の API](../api/structureschema-1/) · [辞書と座標の実行例]({{github}}/tests/StructuralView.ViewKeys/MapAndCoordinate.cs)

@@ -1,48 +1,54 @@
-# Follow an item by key
+# Read a point by ID
 
-The [guide](../guide/#model) uses `Item.Id` to identify an item. In the [service settings example](../examples/#service), `Route.Id` serves the same purpose. The app can find the payment route by its key `pay` even if its position or URL path (`/pay`) changes.
+What is the X coordinate of point A? In the [first input](../concepts/#inputs), A is at (10, 1) and B is at (20, 2). We want **10**, even if the list starts with B.
 
 ## Read one value {#read}
 
-This exercise in the [sample project]({{base}}sample.zip) uses the same records as the Playground. Open `Exercises.cs` to try it with just one route.
+Use the [point model](../concepts/#model) and the variable `before` from the previous chapter. You can also [run the sample](../guide/#app) and step through `website/sample/Exercises.cs`.
 
 {{code:lookup}}
 
-`current.Status` is `Present` and `current.Value` is the integer **1000**. The selected field describes the path through the routes, one route key, the policy and its timeout. Use `Read` for a single snapshot. The same `selected` schema can compare two snapshots.
+1. `Data.StructureFields` gives you the fields generated from the model. Follow `Items` to the element with ID `"A"`, then to `Position.X`.
+2. `schema.Select(xA)` creates a schema for that one field. You can reuse `schema` to make other selections.
+3. `selected.Read(before)` reads that input. LINQ’s `Single()` expects exactly one result in `Values`.
 
-## Match the right element at each level {#keys}
+Inspect `current`. Its `Status` is `Present`, and its `Value` is the integer **10**.
 
-| Intent | Selection | Consequence |
-|---|---|---|
-| Follow a route | [`Routes.ByKey("pay")`](../api/generator/#ByKey) | The ID must be unique within that collection |
-| Select all route timeouts | `Routes.All().Policy.TimeoutMs` | Zero or more values from a single selection |
-| Read the second slot | `ByIndex(1)` | Requires a collection matched by position. Invalid for keyed routes |
-| Match a condition | `Where` | In a comparison, a match on either side brings both sides into scope |
+## Reverse the list {#keys}
 
-Use the key type declared by the model. Two equal keys cannot identify two different rows. For nested collections, choose a selector at **every repetition**, working from the outside in. For example, with a keyed services collection above routes, select the service by ID before selecting its route. This also lets you reuse the route ID in a different service.
+Create a new snapshot with B first and A second. The original `before` still starts with A.
 
-[Reverse the proposal](../playground/?reversed=1&tab=tree) in the two-route example. The app changes the input order.
+{{code:reversePoints}}
 
-{{code:reverse}}
+`moved.Value` is still **10**. [`ByKey("A")`](../api/generator/#ByKey) follows the `Id` marked with `StructureSchemaKey`. Each item needs a unique, non-null ID within this list. `ByIndex(1)` works only for lists that match elements by position.
 
-The `pay` selection still yields **two field changes**. A comparison of the entire service also reports the order change. An item that moved has kept its identity.
+## Read every X coordinate {#scope}
 
-## Distinguish missing data from a null value {#missing}
+Replace `ByKey("A")` with `All()` to visit every item. A single selection can now return zero or more results.
 
-Return to the single-route exercise. Ask for `health` first and `pay` second.
+{{code:allPoints}}
+
+Here `coordinates` holds two results, **10** and **20**. Both have `SelectionIndex` 0 because both came from the first and only selection.
+
+## Request an ID that is missing {#missing}
+
+Ask for C first, then A. The input contains only A and B.
 
 {{code:missing}}
 
-The first result has `SelectionIndex` 0 and status `Missing`. The second has index 1, status `Present` and value 1000. For a nullable leaf, `Present` can also carry a null value. If a parent is null and prevents traversal, the status is `NullAncestor`.
+| Requested ID | `SelectionIndex` | `Status` | What you learned |
+|---|---|---|---|
+| C | 0 | `Missing` | No item has ID C |
+| A | 1 | `Present` | X is 10 |
 
-A missing key's `Path` may end at the collection. Retain the requested keys and use `SelectionIndex` to identify which request produced the result. Matching by result position can fail when another selection returns multiple values.
+For C, `Path` stops at `Items`. Keep the requested IDs in order and use each result’s `SelectionIndex` to find the original request. The result’s position alone can be misleading when a request uses `All()`.
 
-## Check what the selection left out {#scope}
+Here `X` is an `int`. In a model with a nullable field, check `Status` before interpreting a null value. `Present` means the read reached the field, even when its value is null. `NullAncestor` means a parent was null and the read stopped early.
 
-[Change only /status](../playground/?pair=other). The selected `pay` fields yield **zero** changes, yet the whole service has **one**. For a complete review, keep the original schema and compare both inputs directly.
+## Apply the same rule to other lists {#lists}
 
-{{code:all}}
+For nested lists, choose an element at each level, starting with the outer list. To select a field at runtime, use `GetFields` to list available fields, `TryGetField` to resolve a schema ID and field ID, and `GetSelection` with one selector per list. A `Where` filter can also select elements by condition. During comparison a match on either side includes both sides.
 
-Build each new selection from that full schema. For fields picked at runtime, enumerate `GetFields`, resolve the pair of schema ID and field ID with `TryGetField`, and use `GetSelection` with one element selector per repetition. [Preserve a selection across upgrades](../migration/) or [hide a field after comparing](../display/).
+[Reverse the routes in a service configuration](../playground/?reversed=1&tab=tree) to see the same rule with a different model. Route `pay` moves to the second position and keeps both field changes.
 
-[API reference](../api/structureschema-1/) · [Executable cases for maps and coordinates]({{github}}/tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
+[Selection API](../api/structureschema-1/) · [Map and coordinate examples]({{github}}/tests/StructuralView.ViewKeys/MapAndCoordinate.cs)
