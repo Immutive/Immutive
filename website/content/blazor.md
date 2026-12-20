@@ -1,102 +1,124 @@
 # Blazor · Generate a form and editable tables
 
-`Immutive.StructuralView.Blazor` turns one [Editing session](../editing/) into a form with fields for individual values, sections for groups and tables for lists. You can replace one control, change the table order or open a second view without making a second copy of the draft.
+`Immutive.StructuralView.Blazor` builds fields, groups and tables from [one draft](#start). Change a value in one layout and see it in [a second view](#layout). With your own controls, you can [use Editing directly](../editing/#integrate).
 
-## See a validation error in the table {#screen}
+## See an invalid quantity block saving {#screen}
 
-Here a user changed the quantity of parcel **7** from **2** to **0**. The editor highlights that cell, links the error to it and disables **Save**. The original still holds **2**.
+In an interactive Razor component, pass the [shipment session and save callback](#model) to `StructureEditor`. The app supplies the language switch.
+
+{{code:blazorEditor}}
+
+On **Parcels**, change the quantity for parcel **7** from **2** to **0** and press Tab. The editor highlights the cell, links the error to it and disables **Save**. The original quantity stays **2**.
 
 ![Blazor editor with two parcels. Row 7 has a changed quantity of 0, a range error and a disabled Save button.]({{base}}assets/blazor.png)
 
-Unzip [the source for this version]({{repozip}}). Use the SDK in [global.json]({{github}}/global.json) and the .NET 10 runtime. Run this command from the repository root. Development mode serves the static assets for the local build. Open `http://127.0.0.1:5180/server` and choose **Parcels**. The same app serves `/wasm` and `/auto`.
+Unzip [this version’s source]({{repozip}}). Use the SDK in `global.json` and the .NET 10 runtime. Start the host from the repository root in development mode to serve local assets.
 
 ```sh
 dotnet run --project eng/BlazorModes/Host -c Release -- --environment Development --urls http://127.0.0.1:5180
 ```
 
-## Connect a model to a Razor component {#start}
+Open `http://127.0.0.1:5180/server` and select **Parcels**. The same app also serves `/wasm` and `/auto`.
 
-Reference [`Immutive.StructuralView.Editing`](../editing/) in the model project and [`Immutive.StructuralView.Blazor`](../guide/#packages) in the UI. The UI package targets `net10.0`. Use [`StructureEditor`](../api/blazor-structureeditor-2/) in an interactive render mode for input and JavaScript interop. With an existing hand-built form, you can bind to Editing directly.
+## Share a session or let the component manage it {#start}
 
-**Model.** Enable schema and editing code generation on the immutable root. The complete [Shipment.cs]({{github}}/examples/EditingDomain/Shipment.cs) includes the delivery window and the resource type. The key identifies a row, the range constrains its quantity and the calculated total is read-only.
+| Use case | What to pass to [`StructureEditor`](../api/blazor-structureeditor-2/) |
+|---|---|
+| Two views, history or app commands | `Session="@edit"`. Create the session once with `BeginEdit` and keep it across renders. Both views must receive the same instance. |
+| One independent form | `Schema="@Shipment.StructureSchema.Editor()"` and `Value="@original"`. The component opens its own draft from a stable snapshot. |
+
+Each editor subscribes to `Changed` and unsubscribes on [`Dispose`](../api/blazor-structureeditor-2/#member-dispose). Supply `OnCommit` on each view that may save. Omitting both sources of a draft throws `InvalidOperationException`.
+
+## Connect the model and Razor projects {#model}
+
+- **Model** — Use `Immutive.StructuralView.Editing` and the Core generator on the immutable root. [Shipment.cs]({{github}}/examples/EditingDomain/Shipment.cs) includes the delivery window and resource type. The key identifies each parcel, the range constrains quantity and the total is read-only.
+- **UI** — Reference `Immutive.StructuralView.Blazor` [at the same version](../guide/#packages). It targets `net10.0`. Input and JavaScript interop need interactive rendering.
 
 {{code:blazorModel}}
 
-**Component.** In [Editor.razor]({{github}}/eng/BlazorModes/Client/Editor.razor), import `EditingDomain`, `Immutive.StructuralView.Blazor` and `System.Globalization`. Put these members inside `@code`. Keep the session across renders.
+In [Editor.razor]({{github}}/eng/BlazorModes/Client/Editor.razor), import `EditingDomain`, `Immutive.StructuralView.Blazor` and `System.Globalization`. Put these members inside `@code` for the [first editor](#screen).
 
 {{code:blazorSession}}
 
-Place the component in the Razor markup. The language switch belongs to the host. The [host page]({{github}}/eng/BlazorModes/Host/App.razor) loads the packaged stylesheet through `@Assets["_content/Immutive.StructuralView.Blazor/editor.css"]`.
+The [host page]({{github}}/eng/BlazorModes/Host/App.razor) loads `@Assets["_content/Immutive.StructuralView.Blazor/editor.css"]`. The sample’s `Accept` keeps changes in memory.
 
-{{code:blazorEditor}}
+## Correct an error and save {#save}
 
-Use **`Session`** for shared state, history or app-driven commands. For one self-contained form, supply **`Schema`** from `Shipment.StructureSchema.Editor()` and **`Value`** from a stable snapshot instead. The component then creates its own session. Omitting both sources throws `InvalidOperationException`. Supply **`OnCommit`** to enable saving in either case.
-
-## Correct an error and accept a snapshot {#save}
-
-| Action in the first table | What to check |
+| In the first table | Result |
 |---|---|
-| Enter **0** in the first quantity and press Tab | The 1–999 rule fails. Choose the message to focus the field. Invalid numeric text also blocks saving and stays available for correction. |
+| Enter **0** and press Tab | The 1–999 rule fails. Select the message to focus the field. Unparseable text also blocks saving and stays available for correction. |
 | Enter **4** and press Tab | Total becomes **20**. **Original** shows **2**. **Review** lists one change. |
-| Use the host's **Undo**, then **Redo** | The error returns, then clears. The host calls `edit.EnableHistory(8)` to keep these steps. |
-| Choose **Save** | The accepted quantity becomes **4**. The pending change and history clear. The sample stores data in memory. |
+| Use the app’s **Undo**, then **Redo** | The error returns, then clears. The app enables history with `edit.EnableHistory(8)`. |
+| Choose **Save** | The accepted quantity becomes **4**. Pending changes and history clear. |
 
-The [`CommitEdit<T>`](../api/blazor-commitedit-1/) callback receives a candidate and cancellation token. Check authorization, the stored revision and the rules again at the server. Return the snapshot actually accepted, or `null` to keep the draft for retry. Warnings change the action to **Accept warnings and save**. Errors, unresolved external updates and outstanding asynchronous checks block saving.
+**Reset all** discards draft edits. The restore arrow reverts one field. Warnings change the save action to **Accept warnings and save**. Errors, unresolved external updates and pending asynchronous checks block saving.
 
-The editor reports a failed save for `ArgumentException`, cancellation or an exception recognized by `ExpectedError`. For a remote save, `ExpectedError="@(e => e is System.Net.Http.HttpRequestException)"` handles a request failure. Other exceptions propagate. **Reset all** discards the draft edits. The restore arrow reverts one field.
+The [`CommitEdit<T>`](../api/blazor-commitedit-1/) callback receives a candidate and cancellation token. Recheck authorization, revision and rules on the server. Return the accepted snapshot, or `null` to keep the draft for retry.
+
+The editor reports a failed save for `ArgumentException`, cancellation or errors recognized by `ExpectedError`, such as `ExpectedError="@(e => e is System.Net.Http.HttpRequestException)"`. Other exceptions propagate.
 
 ## Show the same draft in two layouts {#layout}
 
-Choose **Customize** in the host. This adds a second editor. In the first, choose **General**. Change the second editor's note from **Box** to **Bag** and press Tab. Both notes now read **Bag**. Only the first editor has a save callback. **Reset all** in either editor resets both.
-
-![Second view with a read-only fee, custom note box, two-column delivery window and parcel 8 first in a paged table.]({{base}}assets/blazor-form.png)
+Enable **Customize**. The app adds this editor with [the same session](#start). Only the first editor has a save callback.
 
 {{code:blazorSecond}}
 
-Import `Immutive.StructuralView.Editing` for `EditMode`. This [`EditorLayout<T>`](../api/blazor-editorlayout-1/) combines a [row view](#grid) with a [note template](#input).
+![Second view before editing, with a read-only fee, the note Box, two-column delivery window and parcel 8 first in a paged table.]({{base}}assets/blazor-form.png)
 
+Choose **General** in the first editor. Change the second editor’s note from **Box** to **Bag** and press Tab. Both show **Bag**. **Reset all** in either resets both.
+
+The [`EditorLayout<T>`](../api/blazor-editorlayout-1/) combines a [row view](#grid) and a [note template](#input). Import `Immutive.StructuralView.Editing` for `EditMode`.
+
+<details><summary>Show Customize() for this layout</summary>
 {{code:blazorLayout}}
+</details>
 
-| Goal | Setting and effect |
+| Goal | Setting |
 |---|---|
-| Arrange the form | `Columns` uses 1–8 columns. `Flatten` removes the default group divisions. [`FieldStyle`](../api/blazor-fieldstyle/) sets a field's `Tab`, `Group`, `Order`, `Label`, `Hint` and `Placeholder`. Lower orders come first. |
-| Flag changes | Set `ChangedClass` to a CSS class you provide and `ChangedMark` to a visible symbol. **Changes and errors only** narrows the display. |
-| Limit actions | `Access` returns [`EditAccess`](../api/editing-editaccess/). `ReadOnly` permits focus, `Disabled` prevents it and `Hidden` omits the field. Set `AllowCopy` separately. A child inherits parent restrictions. A changed field that loses edit access can block saving in that view. |
-| Add a local check | `Error` supplies a message for the current view. Put a rule that must hold in every view in [Validation](../validation/). |
+| Arrange fields | Set `Columns` to 1–8. Use `Flatten` to remove group divisions. [`FieldStyle`](../api/blazor-fieldstyle/) sets `Tab`, `Group`, `Order` (lowest first), `Label`, `Hint` and `Placeholder`. |
+| Flag changes | Supply a CSS class in `ChangedClass` and a symbol in `ChangedMark`. Filter by **Changes and errors only**. |
+| Limit actions | `Access` sets [edit and copy permissions](../ui/#access). Children inherit restrictions. Losing edit access after a change can block saving in that view. |
+| Check one view | Use `Error` for local messages. Put shared rules in [Validation](../validation/). |
 
 ## Replace one input {#input}
 
-The editor chooses a checkbox for a Boolean value, a list for a regular enum, checkboxes for supported flags and a date input for `DateOnly`. A field without a parser is read-only. Use [`Convert`](../api/blazor-editorlayout-1/#member-convert) with a representative field and a culture-aware formatter and parser to change text conversion across a column.
+Booleans get checkboxes, regular enums a list, supported flags multiple checkboxes and `DateOnly` a date input. Fields without a parser are read-only.
 
-For different markup, use `FieldStyle.Template`. The note template receives [`EditorInput`](../api/blazor-editorinput/) when the field is editable.
+- **Change conversion for a column** — Pass a representative field and a culture-aware formatter and parser to [`Convert`](../api/blazor-editorlayout-1/#member-convert).
+- **Change the markup** — Use `FieldStyle.Template`. The note template receives [`EditorInput`](../api/blazor-editorinput/) when editable.
 
 {{code:blazorNote}}
 
-Keep the ID, label, error association and element reference so that users can follow an error to the control. `Text` includes unconverted input. `Input` checks access and returns whether conversion succeeded. A successful conversion can still violate a rule. The template has no direct setter for the draft.
+Keep the ID, label, error association and element reference for navigation from an error. `Text` includes unconverted input. `Input` checks access and reports conversion success. Validation can still fail. Templates have no direct setter for the draft.
 
 ## Filter, navigate and copy rows {#grid}
 
-- **Sort and group.** The [`RowView`](../api/editing-editsession-2/#member-rowview) above keeps prices of at least 5, sorts highest first and groups by quantity. Parcel 8 appears first at 9. Change parcel 7's price to 4 in the first editor. Its row disappears from the second table but the change stays in **Review**. `PageSize = 1` shows one row per page. Zero shows all rows. Filtering and sorting preserve storage order. Supply your own query controls or context menu.
-- **Restrict visibility.** Use `ShowRow` for a row visibility policy. For a keyless list its identity is local to the draft. A filter can be cleared by **Include filtered-out rows**. Never rely on filtering for authorization. Use only permitted values in group headings.
-- **Open details.** For a group within a row, pass a session [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) to `GroupColumns` to show a summary and open its fields. Details cannot contain another group column or table. For a repeated child, tabs are the default. With `Tabs = false`, press Enter on its cell button, Tab through the child controls and Escape to close. Child tables keep their own pages and selections.
-- **Transfer a rectangle.** Drag or use Shift + arrow keys on the current page. Ctrl+C copies tab-separated values. Ctrl+V pastes from the top-left cell. You can also enter coordinates in **Copy or paste a range**. Use HTTPS or localhost and allow clipboard access. A stale, inaccessible or invalid target can reject the entire paste. Select again after a page or view change.
-- **Export a draft.** Open **Review** to download HTML before saving. Invalid input, locked edits or a change that cannot be copied can disable export. This report describes a draft and cannot establish that a save succeeded.
+The second editor’s [`RowView`](../api/editing-editsession-2/#member-rowview) keeps prices of at least 5, sorts highest first and groups by quantity. Parcel 8 appears first at 9. Change parcel 7’s price to 4 in the first editor. It disappears from the second table but stays in **Review**.
+
+| Task | Behavior |
+|---|---|
+| Page through rows | `PageSize = 1` shows one per page, zero shows all. Storage order stays intact. Supply query controls and context menus in the app. |
+| Restrict visibility | Use `ShowRow`. **Include filtered-out rows** clears ordinary filters. Use only permitted values in headings. Keyless identities last one draft. |
+| Summarize a group | Pass a session [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) to `GroupColumns`. Details open from the summary and cannot contain another group column or table. |
+| Open a child table | Tabs are the default. With `Tabs = false`, press Enter on the cell button, Tab through the child and Esc to close. Each child has independent paging and selection. |
 
 ### Try a two-cell paste {#paste}
 
-Start with the original table. Focus the first price, press Shift + Right, then Ctrl+C. A spreadsheet receives **5** and **2** in adjacent cells. Edit the two cells there, copy them and paste at the first price in Blazor.
+In the initial table, focus the first price and press Shift + Right, then Ctrl+C. A spreadsheet receives **5** and **2** in adjacent cells. Copy the edited pair and press Ctrl+V at the first price.
 
 | Price and quantity | Result for parcel 7 |
 |---|---|
-| **7** and **0** | The invalid quantity rejects both values. Price stays **5** and quantity stays **2**. |
-| **7** and **3** | Both values enter the draft. **Review** shows two changes. You can download `draft-changes.html`. |
+| **7** and **0** | The invalid quantity rejects both changes. Price stays **5** and quantity stays **2**. |
+| **7** and **3** | Both enter the draft. **Review** shows two changes. Download `draft-changes.html` to inspect them. |
+
+Use HTTPS or localhost and allow clipboard access. Drag or use Shift + arrows to select a rectangle on the current page. Copy uses tabs. Paste starts at the top left. **Copy or paste a range** accepts coordinates. Select again after changing pages or views. Stale, restricted or invalid targets can reject the entire paste.
+
+The HTML report covers pending changes. Invalid input, locked edits or copy restrictions can block export. Check save status separately.
 
 ## Manage rendering, language and cleanup {#lifecycle}
 
-**Own the session where the draft should live.** The component subscribes to `Changed` and Blazor calls [`Dispose`](../api/blazor-structureeditor-2/#member-dispose) to detach and release grid interop. For a separate summary, subscribe in the host, use `InvokeAsync(StateHasChanged)` and unsubscribe on disposal. Serialize writes. In component-owned mode, a new `Value` reference during editing prompts a reset before reload. `WarnOnLeave` defaults to true. The second view disables its duplicate prompt. A prompt cannot recover a draft after a lost circuit.
+- **Updates** — Serialize writes. For a custom summary, subscribe to `Changed`, call `InvokeAsync(StateHasChanged)` and unsubscribe on disposal. The editor releases its own subscriptions and grid interop.
+- **Navigation** — In component-owned mode, a new `Value` during editing prompts a reset before reload. `WarnOnLeave` defaults to true. The second view suppresses the duplicate prompt. Recovering a draft after disconnection requires app support.
+- **Translation** — `Language` selects messages, `Culture` controls conversion and `Labels` resolves keys like `EditorLabels.Save`. Use `EditorLayout.Translate` for captions. To flag warnings, set `ProblemText` to `p => p.Warning ? "⚠ " + p.GetMessage(Language) : p.GetMessage(Language)`.
 
-**Choose language separately from number formats.** `Language` selects messages, `Culture` controls conversion and `Labels` can resolve keys such as `EditorLabels.Save`. Use `ProblemText` to customize issues, for example `p => p.Warning ? "⚠ " + p.GetMessage(Language) : p.GetMessage(Language)`. Use `EditorLayout.Translate` for view-specific captions. The sample has Japanese resources for parcel fields. The table name **Parcels** retains the model spelling.
-
-WebAssembly needs the corresponding satellite assemblies at startup. The host requests Japanese and uses English base resources. The [browser test]({{github}}/eng/verify_blazor.py) checks .NET 10 and 11 in Server, WebAssembly and Auto, including a repeat visit after WebAssembly loads.
-
-[Compare UI packages](../ui/) · [Run the complete Blazor app]({{tree}}/eng/BlazorModes) · [Build a custom UI with Editing](../editing/)
+WebAssembly needs satellite assemblies at startup. The sample loads Japanese and uses English base resources. Parcel fields have translations. **Parcels** retains the model spelling. The [browser test]({{github}}/eng/verify_blazor.py) covers .NET 10 and 11 on Server, WebAssembly and Auto, including a repeat visit after WebAssembly loads.

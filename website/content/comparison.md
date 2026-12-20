@@ -1,33 +1,49 @@
 # Compare
 
-`Compare` matches two snapshots and reports which fields changed. The schema determines which fields to compare.
+Use [`Read`](../selection/#read) for the values in one snapshot. Use `Compare` to match items across two snapshots. [Choose a quick check, a count or the details](#reuse).
 
 ## Compare the whole list {#compare}
 
-Use [the original inputs](../concepts/#inputs). In `after`, the X coordinates are 15 for A and 25 for B. The generated `Data.StructureSchema` uses `Item.Id` to match A with A and B with B.
+The [generated schema](../concepts/#model) matches points by `Item.Id`. Start with [both lists](../concepts/#inputs).
 
 {{code:basicBoth}}
 
-The returned [`StructureComparison`](../api/structurecomparison/) contains the two trees, `diff.Before` and `diff.After`, and the sequence of changes, `diff.Changes`. Use `diff.HasChanges` when you only need to know whether anything changed.
+[Two changes](../?file=compare#demo) to `Position.X` appear in `diff.Changes`. Each `Path` identifies the item and field.
 
-The [full comparison](../?file=compare#demo) reports two changes to `Position.X`. Each change has a `Path` identifying the item and field. Its `Before` and `After` nodes hold the old and new values.
+| Operation | A.X | B.X |
+|---|---|---|
+| `Read(before)` | 10 | 20 |
+| `Read(after)` | 15 | 25 |
+| `Compare(before, after)` | 10 → 15 | 20 → 25 |
 
-| ID | Position.X before | Position.X after |
-|---|---:|---:|
-| A | 10 | 15 |
-| B | 20 | 25 |
+Already have a [`StructureComparison`](../api/structurecomparison/)? Its `diff.Before` and `diff.After` trees give you the values used in the comparison. [Filters can affect which items they contain](#matching).
 
 ## Compare only the X coordinate of A {#select}
 
-Replace the comparison above with this code. `ByKey("A")` identifies the item, and `Select` creates a schema restricted to its `Position.X`.
+Replace the full comparison with this code. `ByKey("A")` identifies the item. `Select` limits the comparison to its X coordinate.
 
 {{code:basicA}}
 
-Try [A only](../?scope=a&file=compare#demo). The result contains **one change, A from 10 to 15**. B also changed, but it falls outside this comparison.
+- [A only](../?scope=a&file=compare#demo) gives **1 change** (10 → 15). B is outside the comparison.
+- [B only with B unchanged](../?scope=b&keepB=1&file=compare#demo) gives **0 changes**. The full list still has 1 change to A.
 
-Now select **B only** and check **Keep B unchanged**. The selection has zero changes while the full list still has one, the change to A. To see all changes, compare with the original schema.
+To count both changes and show only A, compare the full lists and [hide B with `ForDisplay`](../display/#visibility). It cannot recover excluded changes.
 
-If both changes must remain in the count, [hide A in one display](../display/#visibility) instead. `ForDisplay` cannot recover a field already omitted by `Select`.
+## Check, count or inspect changes {#reuse}
+
+For the two modified points, choose by what you need next.
+
+| Goal | Operation | When it stops |
+|---|---|---|
+| Any change? | [`diff.HasChanges`](../api/structurecomparison/#member-haschanges) → `true` | First difference, or the end if equal. Some keys may already have been read. |
+| Count once | [`schema.VisitChanges`](../performance/#evaluation) → counter **2** | Return `true` for every event. Returning `false` stops early. The method returns completion status. |
+| Open details later | [`diff.Changes`](../api/structurecomparison/#member-changes) → A and B | Enumerate on demand. The comparison reuses changes already read. |
+
+For a summary with drill-down, **keep the same `diff`** after `HasChanges`. Each new `Read` or `Compare` starts a separate evaluation. Keep both inputs fixed until the last [display](../display/#language).
+
+To share a baseline, give [`CompareTrees`](../api/structureschema-1/#member-comparetrees) two standalone reads from the **same schema instance**. Repeating `Select` or `RestoreSelection` creates another instance. Its tree and a previous comparison’s `After` both cause `ArgumentException` here. [See how a filter changes the comparison trees](#matching).
+
+[Align different input types and units]({{github}}/tests/ChangeReuse/CommonOrder.cs) · [Tests for reuse and failures]({{github}}/tests/ChangeReuse/TreeReuse.cs)
 
 ## Understand each kind of change {#changes}
 
@@ -69,11 +85,3 @@ Change the spelling of A's ID to `a`. Leave all coordinates and B unchanged. The
 `KeyMember` picks a direct key in a reflection schema. Use `KeyBy` for a calculated key. [`WithComparer`](../api/structureschema-1/#member-withcomparer) controls a field after matching. Equal keys must have equal hashes. With case-insensitive matching, A and a in **one input list** are duplicates. Use stable policy IDs when [saving settings](../selection/#contracts).
 
 For a custom value with a [status](../selection/#states), [`WithVariant`](../api/structureschema-1/#member-withvariant) can extract an ordinary amount while retaining the original object. `WithVariantComparer` and `WithVariantFormat` accept separate rules for ordinary values and other states. A missing price displayed as zero can still differ from a known zero. [Example with a custom price type]({{github}}/tests/TypedPricing/StatefulPrices.cs)
-
-## Reuse results deliberately {#reuse}
-
-A call to `Read` or `Compare` starts a new evaluation. Keep both snapshots unchanged until you finish using the result. Reuse the comparison for several [displays](../display/).
-
-To share a baseline, pass standalone `Read` results from the **same schema instance** to [`CompareTrees`](../api/structureschema-1/#member-comparetrees), as in the threshold example. A new `Select` or `RestoreSelection` creates a different instance. Passing its tree or a previous comparison's `After` tree raises `ArgumentException`. A comparison side can already reflect the other side's predicate. For incompatible inputs, first [convert them to common units and types]({{github}}/tests/ChangeReuse/CommonOrder.cs).
-
-[Measure evaluation and memory](../performance/) · [Verify reuse and failures]({{github}}/tests/ChangeReuse/TreeReuse.cs)

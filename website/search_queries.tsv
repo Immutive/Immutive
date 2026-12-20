@@ -1,0 +1,33 @@
+package	expected	ja	en
+Editing	api/editing-editsession-2/#member-trybuild-*	TryBuild	TryBuild
+WPF+WinForms	api/wpf-structuregrid/#member-createview-*|api/winforms-structuregrid/#member-createview-*	CreateView	CreateView
+WPF	api/wpf-structuregrid/#member-createview-*	WPF CreateView	WPF CreateView
+WinForms	api/winforms-structuregrid/#member-createview-*	WinForms CreateView	WinForms CreateView
+Editing	api/editing-editsession-2/	EditSession	EditSession
+Core	api/structurestyle/	StructureStyle	StructureStyle
+Editing	api/editing-editsession-2/#member-undo-*	Undo	Undo
+Editing	api/editing-editsession-2/#member-redo-*	Redo	Redo
+Editing	api/editing-editsession-2/#member-commitasync-*	CommitAsync	CommitAsync
+Editing	api/editing-editsession-2/#member-commitconfirmedasync-*	CommitConfirmedAsync	CommitConfirmedAsync
+Editing	editing/#history	取消|取り消し|取り消す|元に戻す	undo last edit|cancel changes|discard draft
+Editing	editing/#history	やり直し|やり直す	redo changes|redo last edit
+Editing	editing/#commit	確定|保存|Commit|警告 保存	commit|save|save changes|save with warnings
+Validation	validation/	検証|バリデーション|Validation|単独検証	validation|validate input|validation without editing
+Core	comparison/|comparison/#compare	比較|差分|Diff	diff|compare two objects|find differences
+Core	comparison/#changes	変更点	what changed
+Editing	editing/#grid	並べ替え|ソート|Sort	sort|sort rows|sorting
+Editing	editing/#grid	絞り込み|フィルタ|フィルター|Filter	filter|filter rows|filtering
+Core	comparison/#matching	差分 絞り込み	filter changes
+Core	display/#language	多言語化|翻訳|ローカライズ|Localization	translation|localization|localisation|switch language
+Validation	validation/#messages	検証 翻訳	translate validation messages
+Editing	editing/#permissions	読取専用|読み取り専用	read only|read-only|disable editing
+Editing	api/editing-editmode/#member-readonly-*	ReadOnly	ReadOnly
+Core	display/#tables	表	table|export table
+Editing	editing/#grid|ui/#screens	一覧|グリッド|Grid	grid|list|editable grid
+Core	selection/#identity	識別子	identifier
+Core	selection/#keys	キー|並べ替え キー	track by key|match by key
+Core	api/generator/#Key|api/structurerepeat-2/#member-key-*	Key	Key
+Core	concepts/#sources	属性なし	without attributes
+Core	overview/#projects	複数プロジェクト	multiple projects
+Editing	editing/#input	入力不正	invalid input
+WPF	wpf/#views	WPF 絞り込み	filter WPF rows

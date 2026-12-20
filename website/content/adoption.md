@@ -4,6 +4,8 @@ Try it when several screens need to agree on **which object changed, which value
 
 ## What would you write yourself? {#manual}
 
+[Pilot the library on one screen and keep a way back](#measure)
+
 Suppose you only need to count items whose `Position.X` changed between [the two lists in the guide](../concepts/#inputs). If both lists contain the same IDs, each exactly once, this loop is enough.
 
 {{code:basicManual}}
@@ -40,12 +42,11 @@ The [roadmap](https://github.com/Immutive/StructuralView/issues/16) targets six 
 The [Linux x64 Native AOT check]({{github}}/tests/StructuralView.AotSmoke/EditLimits.cs) uses generated editing, a range attribute and a two-field rule. It does not cover arbitrary reflection, standalone validation or Windows UI publishing. Test your own model in the published application.
 <!-- /next -->
 
-## Measure equivalent work {#measure}
+## Pilot one screen and keep a way back {#measure}
 
-Review the [measurement conditions and results](../performance/#measure), then compare using your own inputs.
-
-1. Replay the same inputs in your implementation and the [sample](../examples/). Verify IDs, kinds and values first. Include a reorder, a missing key and a change outside the visible branch.
-2. Separate cold startup and schema construction from repeated comparisons. Time `HasChanges` for a yes/no decision, materialize `Changes` for a list and time formatting separately. For one-pass aggregation consider `VisitChanges`. Early termination can still require reading the keys.
-3. Compare elapsed time, allocations and retained memory with your own data sizes. Keep the previous implementation available until one screen agrees on meaning and meets your budget.
+1. **Start with reads.** Keep the old screen. Pass the same inputs to your implementation and the [sample](../examples/). Match IDs, kinds and values after reordering, a missing key and a change outside the visible branch.
+2. **Measure equivalent work.** Separate startup and schema construction from comparison and formatting. Compare [time, allocations and retained memory](../performance/#measure) on real inputs.
+3. **Switch one screen** with an application setting once results and costs meet your requirements. Keep the existing save path. Consider editing support when you need drafts.
+4. **Roll back.** [Save new selections separately](../migration/#rollback). If the results differ, switch back to the old screen and replay the inputs with the original settings. Switching screens cannot undo saved data.
 
 [Benchmark methodology]({{github}}/benchmarks/Competitors/README.md) · [Coverage and limits]({{github}}/docs/assurance.md)

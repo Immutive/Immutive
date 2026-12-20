@@ -37,6 +37,7 @@ internal static class CoreTour
         output?.WriteLine($"Unit: {mismatch.Before?.UnitId} -> {mismatch.After?.UnitId}");
 
         var (before, after) = Basic.Inputs(keepB: false);
+        ExternalPoint(output);
         Position(output, before);
         Metrics(output, before, after);
         Picker(output, before, after);
@@ -45,6 +46,21 @@ internal static class CoreTour
         ValueStates(output);
         Output(output, before, after);
         Count(output, before, after);
+    }
+
+    private static void ExternalPoint(TextWriter? output)
+    {
+        // <snippet coreExternal>
+        var original = StructureSchema.From<Point>("coordinates");
+        var extended = original.Extend(b =>
+            b.Scalar("sum", p => p.X + p.Y));
+        var sum = extended.GetField<int>("sum");
+        var total = extended.Select(sum).Read(new Point(10, 1)).Values.Single();
+        // </snippet>
+        Check(original.GetFields().Select(f => f.MemberId).ToHashSet().SetEquals(["X", "Y"]));
+        Check(extended.GetFields().Count() == 3);
+        Check(total is { Status: StructureValueStatus.Present, Value: 11 });
+        output?.WriteLine($"Point.X + Point.Y: {total.Value}");
     }
 
     private static void Position(TextWriter? output, Data before)
@@ -207,15 +223,23 @@ internal static class CoreTour
         Check(writer.ToString().Contains("<table>") && writer.ToString().Contains("015"));
 
         // <snippet coreHide>
-        var xA = Data.StructureFields.Items.ByKey("A").Position.X;
-        var selected = Data.StructureSchema.Select(xA);
+        var xB = Data.StructureFields.Items.ByKey("B").Position.X;
+        var selected = Data.StructureSchema.Select(xB);
         var location = selected.Read(before).Values.Single().Path;
         var compact = diff.ForDisplay(new StructureStyle { HiddenPaths = [location] });
         var visible = compact.Changes.Where(c =>
             c.Visibility == StructureChangeVisibility.Visible).ToArray();
         // </snippet>
         Check(compact is { ChangeCount: 2, HiddenChangeCount: 1 });
-        Check(visible is [{ Change.After.Value: 25 }]);
+        Check(visible is [{ Change.Before.Value: 10, Change.After.Value: 15 }]);
+        var hidden = compact.Changes.Single(c => c.Visibility == StructureChangeVisibility.Hidden);
+        Check(hidden.Change is { Before.Value: 20, After.Value: 25 } && hidden.Change.Path.Equals(location));
+        var xA = Data.StructureFields.Items.ByKey("A").Position.X;
+        var onlyA = Data.StructureSchema.Select(xA).Compare(before, after).Changes.Single();
+        Check(onlyA.Path.Equals(visible.Single().Change.Path));
+        var hideA = diff.ForDisplay(new StructureStyle { HiddenPaths = [onlyA.Path] });
+        Check(hideA is { ChangeCount: 2, HiddenChangeCount: 1 });
+        Check(hideA.Changes.Single(c => c.Visibility == StructureChangeVisibility.Visible).Change.After?.Value is 25);
         output?.WriteLine($"Hidden: {compact.HiddenChangeCount} of {compact.ChangeCount}");
     }
 

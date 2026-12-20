@@ -1,91 +1,119 @@
 # WinForms · Generate a form and a data grid
 
-Add `Immutive.StructuralView.WinForms` to a Windows Forms app to generate a `UserControl` for the whole draft or a `DataGridView` for a collection. Both controls use [Editing](../editing/). When a user changes a value, the session updates every attached view. You can skip the mutable row copies and the event handlers that would otherwise synchronize the form and grid.
+`Immutive.StructuralView.WinForms` generates a `UserControl` for a cart and a `DataGridView` for its items. Already have your own controls? [Use Editing directly](../editing/#integrate).
 
-## Inspect the result in a DataGridView {#screen}
+## Edit once and see both controls update {#screen}
 
-Change the two Quantity boxes in the form from **3 to 9** and **5 to 0**. The grid marks Pen as changed and places an error icon on Paper. The form shows the original quantities and the message `Enter 1 to 99.` beside the invalid entry.
+Enable [editing code generation on Cart](#start). Pass both controls the same session and tell the grid which list to show.
+
+{{code:winformsBind}}
+
+Change Pen’s quantity **3 → 9** and Paper’s **5 → 0** in the form. Both controls show the new quantities and flag Paper’s range error. The original cart still holds 3 and 5.
 
 ![Native Windows Forms editor above a DataGridView. Pen shows 9, Paper shows 0 with a red error icon and both have Restore buttons.]({{base}}assets/winforms.png)
 
-Click **Restore** beside Paper to return it to 5 in both controls while retaining Pen’s 9. The original cart stays at 3 and 5 throughout this exercise.
+**Restore** beside Paper resets it to 5 and clears the error in both views. Pen stays at 9.
 
-To try the [desktop project]({{tree}}/website/ui/Desktop) on Windows, extract [this version’s source]({{repozip}}) and run the following command from the repository root with the SDK specified in `global.json` and the .NET 10 Desktop Runtime.
+On Windows, unzip [this version’s source]({{repozip}}). From the root, use the SDK in `global.json` and the .NET 10 Desktop Runtime.
 
 ```sh
 dotnet run --project website/ui/Desktop -- --winforms
 ```
 
-Pass the current range error from `session.Problems` to [`grid.TryReveal(issue)`](../api/winforms-structuregrid/#member-tryreveal) to select its cell or open a detail. For a filtered-out row try [`editor.TryReveal(issue)`](../api/winforms-structureeditor/#member-tryreveal) on the full form. Corrected, hidden or disabled targets can return `false`. Provide an access-checked summary for global or unreachable issues.
+Before restoring, pass the issue from `session.Problems` to [`grid.TryReveal(issue)`](../api/winforms-structuregrid/#member-tryreveal). If the grid cannot reveal a filtered-out row, try [`editor.TryReveal(issue)`](../api/winforms-structureeditor/#member-tryreveal) on the form. A corrected, disabled or hidden target can return `false`. Summarize unreachable or global issues within the user’s permissions.
 
-## Add generated controls to a Form {#start}
+## Define the cart and place the controls {#start}
 
-Enable `UseWindowsForms` in a `net10.0-windows` project and reference `Immutive.StructuralView.WinForms`. In a separate model library, reference Editing and use the generator from Core. The comparison project above also references WPF. You can omit it in a WinForms app. See [project setup](../guide/#packages).
+Target `net10.0-windows`, enable `UseWindowsForms` and reference `Immutive.StructuralView.WinForms`. Only the sample needs both Windows UIs. In a separate model project, use Editing and the Core generator [at the same version](../guide/#packages).
 
 {{code:desktopModel}}
 
-[WinFormsDemo.cs]({{github}}/website/ui/Desktop/WinFormsDemo.cs) imports `Immutive.StructuralView.WinForms`. Pass the session to [`StructureEditor.Create`](../api/winforms-structureeditor/#member-create). For [`StructureGrid.Create`](../api/winforms-structuregrid/#member-create), also pass the repeat to display. The controls build their own fields and columns.
+Import `Immutive.StructuralView.WinForms` as in [WinFormsDemo.cs]({{github}}/website/ui/Desktop/WinFormsDemo.cs). After [creating the controls](#screen), dock the grid below the form.
 
-{{code:winformsBind}}
+{{code:winformsPanel}}
 
-Call `Application.Run(window)` in the same `using` scope at the app’s entry point. To embed the pair in an existing form, add the controls to a panel’s `Controls` collection in the order shown. The grid docks to the bottom first, then the editor fills the remaining space.
+Call `Application.Run(window)` in the same `using` scope at startup. In an existing form, add the controls to a panel’s `Controls` collection in the order shown.
 
-## Adjust the form and locate errors {#layout}
+## Adjust inputs and messages {#layout}
 
-The editor arranges groups and keyed rows vertically in a scrolling `FlowLayoutPanel`. A non-nullable `bool` such as Express gets a checkbox. Quantity gets a text box. Keys, computed fields and values with no supported parser are read-only. The grid uses text cells for scalar values.
+The form stacks groups and keyed rows in a scrollable `FlowLayoutPanel`. A non-nullable `bool` like `Express` gets a checkbox. `Quantity` gets a text box. Keys, calculated values and types without a parser are read-only. The grid uses text cells for scalar values.
 
-| To change | Use |
+| Input | What to check |
 |---|---|
-| Input control | For a `NumericUpDown`, hide the generated field with `access` and [connect your own control](../editing/#permissions) to the draft. For example, call `session.Fields.Items.ByKey(1).Quantity.Set(6)` and listen to `session.Changed` for updates. The factory has no per-field control selector. |
-| Access | Pass a function returning [`EditAccess`](../api/editing-editaccess/) to each view. `ReadOnly` keeps a field accessible, `Disabled` blocks interaction, `Hidden` omits it. Parent restrictions apply. Call `session.Refresh()` when the policy changes. |
-| Formatting and text | Choose `culture` for conversion and `language` for UI messages. Use `labels` to override resources such as `EditorLabels.Paste`. The example’s range message is English. Use [validation resources](../validation/#messages) for other languages. |
+| `x` | `session.HasInvalidInput` is true. The text stays available for correction. |
+| `0` | Conversion succeeds. Check `session.Problems`, the field’s `AccessibleDescription` and the cell’s `ErrorText` and `ToolTipText`. |
 
-Entering `x` preserves the text for correction and sets `session.HasInvalidInput`. Entering `0` succeeds as an integer and violates the range rule. Look in `session.Problems` for that issue. The editor sets `AccessibleDescription` on the input. The grid also exposes `ErrorText` and `ToolTipText` on the cell.
+- **Custom input** — The factory has no per-field templates. Hide the generated field with `access`, connect a `NumericUpDown` to the same draft, call `session.Fields.Items.ByKey(1).Quantity.Set(6)` and refresh on `session.Changed`.
+- **Access** — Pass [edit and copy restrictions](../ui/#access) via `access` to each view. Parent restrictions apply. Call `session.Refresh()` when an external condition changes.
+- **Language** — Use `culture` for conversion, `language` for UI text and `labels` for overrides like `EditorLabels.Paste`. The sample hardcodes its range message in English. Use [validation resources](../validation/#messages) for translations.
 
-## Paste two quantities in one operation {#clipboard}
+## Filter rows or show group columns {#views}
 
-Finish editing the cell, select Pen’s Quantity and press Ctrl+C. [`grid.CopySelection()`](../api/winforms-structuregrid/#member-copyselection) also gives you the text `"9"` in code. It returns `null` for a disjoint selection or if any cell blocks copying.
-
-Press Ctrl+V with two lines, 6 and 4, on the clipboard. You can test the same change without the clipboard using [`grid.PasteSelection("6\r\n4")`](../api/winforms-structuregrid/#member-pasteselection). The grid applies the source once from the top left. The form now shows 6 and 4, and the error disappears.
-
-Check [`PasteResult`](../api/editing-pasteresult/) for `Applied`. A paste extending past the grid, touching a key or summary column, or failing conversion or validation leaves the entire draft as it was. Select the range again after a row move or column change.
-
-Right-clicking outside a selection makes that cell the new starting point. Keep the default Copy, Paste and SelectAll actions and add a draft reset to the native `ContextMenuStrip`.
-
-{{code:winformsMenu}}
-
-## Choose the grid factory {#views}
-
-| Factory | When to use it |
+| What the grid needs | StructureGrid method |
 |---|---|
-| [`Create`](../api/winforms-structuregrid/#member-create) | Follow draft order for a repeat with no direct group fields. |
-| [`CreateView`](../api/winforms-structuregrid/#member-createview) | Show a subset, change the order or label groups of rows. Pass `[]` if there are no group columns. |
-| [`CreateWithGroups`](../api/winforms-structuregrid/#member-createwithgroups) | Keep draft order and present each direct group as a button column. Pass the same column definitions to `CreateView` to combine both features. |
+| Draft order, no group columns | [`Create`](../api/winforms-structuregrid/#member-create) |
+| Draft order, one cell per address | [`CreateWithGroups`](../api/winforms-structuregrid/#member-createwithgroups) with a summary column per direct group |
+| Filter, sort or group rows | [`CreateView`](../api/winforms-structuregrid/#member-createview) with a `RowView`. Pass `[]` for no group columns or [`[column]` to summarize each address](#groups). |
 
-For a second grid, add `filtered` to another panel. This query sorts positive quantities in descending order, then groups them by the first occurrence of each label. It leaves storage order unchanged. The generated columns disable the default header sort.
+Place `filtered` in a second panel. It groups positive quantities after sorting highest first. Group order follows first appearance.
 
 {{code:winformsView}}
 
-With 9 and 0 only Pen appears under Bulk. The hidden row’s error still affects the session. With 6 and 4 the view has both rows. The grid reevaluates rows on change and has no built-in paging. Test responsiveness with a realistic row count.
+| Draft in storage order | Filtered grid | Paper’s error |
+|---|---|---|
+| Pen 9, Paper 0 | Bulk · Pen | Still in the session |
+| [Paste 6 and 4](#clipboard) | Bulk · Pen, Standard · Paper | Cleared |
 
-### Open a group or a child table {#groups}
+Edits refresh the query without reordering the draft. Header sorting is disabled. Test your row count as there is no paging.
 
-In this separate [address example]({{github}}/website/ui/Desktop/Addresses.cs), a policy keeps the site readable but blocks copying. Import `Immutive.StructuralView.Editing` to define it.
+### Combine a row filter with an address column {#groups}
 
+In [Addresses.cs]({{github}}/website/ui/Desktop/Addresses.cs), use `session.GroupColumn` to summarize the address. Pass the column to `CreateWithGroups` for draft order or to `CreateView` with a `RowView` to filter `Orders.Rows`.
+
+<details><summary>Show the order model, summary column and copy policy</summary>
 {{code:desktopAddress}}
-
 {{code:desktopSummary}}
+</details>
+
+**Tokyo and Kyoto** in draft order
 
 {{code:winformsGroup}}
 
-The button shows **Tokyo**. The supplied `text` function returns `null` for HQ because the site cannot be copied. Provide a column for each direct group or creation can throw `NotSupportedException`.
+**Kyoto only** after filtering
 
-Click the button, press Enter, or call [`forms.OpenCurrentGroup()`](../api/winforms-structuregrid/#member-opencurrentgroup) on the selected group cell. The grid owns the editor in the separate form. Its title counts changes since opening. Closing it keeps the shared draft. On a regular cell the method returns `null`.
+{{code:desktopCity}}
 
-A nested collection opens a child grid inside its parent cell. Select the outer repeat at creation so a parent row can be identified. Click the cell or press Enter to open it. After finishing a cell edit press Esc to return. The child has an independent selection and inherits the parent’s restrictions.
+{{code:winformsCity}}
 
-## Manage the controls’ lifetime {#lifetime}
+Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries. Omitting the address column here raises `NotSupportedException`.
 
-Change the session on the UI thread. Use `Control.InvokeAsync` to return from a worker. Disposing a WinForms form disposes its child controls and releases their subscriptions. If you remove and replace a control yourself, call `Dispose()` on the old control. Unsubscribe any handlers you added.
+Click the group cell, press Enter or call [`forms.OpenCurrentGroup()`](../api/winforms-structuregrid/#member-opencurrentgroup). The grid owns the detail editor in a separate form. It counts changes since opening. Closing it keeps the draft. A regular cell returns `null`.
 
-The sample keeps edits in memory. The host finishes active cell input, checks authorization and [saves the candidate](../editing/#commit). [Compare UI packages](../ui/) or see [both Windows controls in one application]({{github}}/examples/DesktopPlayground/Program.cs).
+For nested lists, create the grid for the outer list. Enter opens a child grid **in its parent cell**, with its own selection and inherited restrictions. Finish editing and press Esc to return.
+
+To run the filter and address checks, replace `--winforms` in the [sample command](#screen) with `--capture artifacts/screens`.
+
+## Paste two quantities and extend the menu {#clipboard}
+
+In the original grid, finish editing and select Pen’s Quantity. Ctrl+C and Ctrl+V use the system clipboard. The same operations in code work without it.
+
+| Call | Result |
+|---|---|
+| [`grid.CopySelection()`](../api/winforms-structuregrid/#member-copyselection) | `"9"` for the screenshot, `null` for a disjoint or restricted selection |
+| [`grid.PasteSelection("6\r\n4")`](../api/winforms-structuregrid/#member-pasteselection) | [`PasteResult`](../api/editing-pasteresult/) is `Applied`. Both views show 6 and 4, and the error clears. |
+
+Paste starts at the top left and applies the source once. Keys, summary columns, out-of-bounds cells and conversion or validation failures reject the entire paste. Select again after rows or columns move.
+
+Right-click outside the selection to start a new one. To add a reset alongside Copy, Paste and SelectAll, extend `ContextMenuStrip`.
+
+{{code:winformsMenu}}
+
+## Dispose the controls when the form closes {#lifetime}
+
+Create, update and dispose controls on the UI thread. Use `Control.InvokeAsync` for background results.
+
+- **Disposing the form** also disposes its child controls and releases their session subscriptions.
+- **Replacing a control** requires calling `Dispose()` on the removed control.
+- **In either case**, unsubscribe handlers the app added.
+
+The app must finish input, authorize and [save the candidate](../editing/#commit). The [two-UI sample]({{github}}/examples/DesktopPlayground/Program.cs) demonstrates shared editing in memory.

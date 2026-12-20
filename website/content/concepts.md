@@ -1,6 +1,6 @@
 # Schema and data
 
-A **schema** describes the fields in your data and how to identify each item in a collection. When points A and B move, their IDs let you follow the same points even as their coordinates change.
+A **schema** defines fields and how to match items. Here, IDs let you follow points A and B as they move. [Can't add attributes to an existing model?](#sources)
 
 ## Mark the root and key with attributes {#model}
 
@@ -27,35 +27,35 @@ Build a [column picker](../selection/#lists) with `GetFields()` and `GetFields(p
 
 ## Prepare two snapshots {#inputs}
 
-A **snapshot** captures the data at one point in time. Keep the original list, `before`, and create a new one, `after`, where only the `X` coordinates of A and B change.
+A **snapshot** holds the data at one instant. Start with A at (10, 1) and B at (20, 2).
 
 {{code:basicBefore}}
 
-Now create a list with 5 added to each X coordinate.
+Keep `before` and add 5 to each X in a new `Data` instance. The same schema can [compare both lists](../comparison/#compare).
 
 {{code:basicAfter}}
 
-Both snapshots have type `Data`, so the same schema can read them.
-
 ## Keep the whole input stable {#snapshots}
 
-Both lists can share an unchanged item. [See the inputs with B unchanged](../?file=inputs&keepB=1#demo). The second item in the new list is the original point B, `before.Items[1]`.
+- **Freeze every reachable value**, including list order and keys. Capture mutable data before and after an edit. Passing the same reference twice can skip reads and hide a change.
+- **Share unchanged items** such as [B in the second list](../?file=inputs&keepB=1#demo), which reuses `before.Items[1]`. A shared child has a distinct location on each branch. Recursive types are fine. Cycles anywhere in the data are unsupported.
+- Keep external values fixed. Getters, predicates and comparers must give consistent results and handle concurrent calls when shared.
 
-Keep **all reachable values** immutable, including collection order and keys. If a UI mutates a list in place, capture a separate snapshot before and after the edit. Passing the same reference twice can skip reads and lose the evidence of a change.
+## Choose a schema with or without attributes {#sources}
 
-Recursive **types** are possible. Input instances must be acyclic, including branches outside the current selection. A shared child referenced from two branches has two logical locations. Freeze any external data used by getters, predicates or comparison functions as well. Make those functions deterministic and safe for concurrent callers when sharing a schema.
-
-## Choose how to build the schema {#sources}
-
-All three paths produce a [`StructureSchema<T>`](../api/structureschema-1/). Use the resulting schema's own field handles. A matching string ID alone cannot make a field from an independently built schema valid.
-
-| Situation | Start here | Trade-off |
+| Model | How to define it | What to check |
 |---|---|---|
-| You can annotate the root | [Source generator](../api/generator/) and `Data.StructureFields` | The compiler checks generated names and key types. Unsupported shapes produce diagnostics. There is no automatic fallback to reflection. |
-| You inspect public members at runtime | [`StructureSchema.From<Data>("data")`](../api/structureschema/#member-from) | Reads attributes and supports [typed overrides](../selection/#keys) on existing types. Requires metadata and dynamic code. Check trimming and Native AOT before choosing this path. |
-| You decide which getters exist | [`Define<T>`](../api/structureschema/#member-define) with a [builder](../api/structurebuilder-1/) | Specify stable IDs, labels and keys yourself. You can choose fields conditionally when building the schema. [Try two explicit getters](../core/#start). |
+| Your own annotated root | [Source generator](../api/generator/) | The compiler checks field names and key types. Unsupported shapes produce diagnostics. No automatic fallback to reflection. |
+| Existing public members | Reflection with [`StructureSchema.From<T>`](../api/structureschema/#member-from) | No attributes required. Reads existing ones. Needs metadata and dynamic code. Check trimming and Native AOT. |
+| Explicit or conditional fields | [`Define<T>`](../api/structureschema/#member-define) and [getters](../core/#start) | Supply stable IDs, labels and keys. You decide what to expose. |
 
-Use `Scalar` for a leaf, `Group` with a child schema, and `Repeat` for a sequence of objects. For lists of ordinary values use `RepeatValues`. For a list at the very root, [`Sequence` or `SequenceValues`](../api/structureschema/#member-sequence) avoids a wrapper model.
+**For a third-party type**, start with `From` and add a calculation with `Extend` before selecting fields. The [plain Point record](#model) has only X and Y.
+
+{{code:coreExternal}}
+
+[Run the example](../core/#start). `total.Value` is **11**. Only `extended` has a third field. All three approaches produce a [`StructureSchema<T>`](../api/structureschema-1/). Use its own fields, even if another definition has the same ID.
+
+With a [builder](../api/structurebuilder-1/), choose `Scalar` for a leaf, `Group` for a child schema and `Repeat` or `RepeatValues` for objects or values in a list. For a list at the root, use [`Sequence` or `SequenceValues`](../api/structureschema/#member-sequence).
 
 ## Decide what one change means {#rules}
 

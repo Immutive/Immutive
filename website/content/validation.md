@@ -1,99 +1,107 @@
 # Validation without Editing
 
-Validate an import, a request or a snapshot read from storage. One call checks fields and related values throughout the schema and returns errors and warnings with their locations. **No editing session or UI is required.**
+Check an import or a saved snapshot in one call. **Validation** finds errors and warnings and identifies the affected fields, even in nested rows. No editing session is required.
 
-## Reject a score of 101 {#standalone}
+## Check a score before importing it {#standalone}
 
-Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. Its NuGet dependency on [Core](../core/) supplies the schema and source generator. Import `Immutive.StructuralView` and `System.ComponentModel.DataAnnotations`. The examples also use LINQ and `System.Globalization`.
+Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. Its NuGet dependency on [Core](../core/) supplies the schema and generator.
 
 <!-- next -->
-For this development version, use the [source projects](../guide/#packages) from the same revision. The released Core package on its own cannot run this example.
+For this development build use the [matching source projects](../guide/#packages). Released Core alone cannot run this example.
 <!-- /next -->
 
-Put `Range` on the generated **property** of a positional record.
+Put `Range` on the record **property**. Pass the constructed model to [`Validate`](../api/structurevalidation/#member-validate) on the full generated schema.
 
 {{code:validationModel}}
 
-In the calling method, pass a constructed value to [`Validate`](../api/structurevalidation/#member-validate).
-
 {{code:validationCheck}}
 
-**`valid` is false.** The single error has code `RangeAttribute` and target `$/Points`. With `new Score(100)`, the result is valid and the issue list is empty. The record stays unchanged.
+**101 fails** with one error, `RangeAttribute` on `$/Points`. Change 101 to **100** and `valid` becomes true with no issues. The record stays unchanged.
 
-Download the [sample project]({{base}}sample.zip) and run from the extracted folder. This project references only Core and Validation. [ValidationTour.cs]({{github}}/website/sample/ValidationTour.cs) contains all the checks on this page.
+Unzip the [sample]({{base}}sample.zip) and run the project that uses only Core and Validation.
 
 ```sh
 dotnet run --project website/validation
 ```
 
-A direct range check is enough for a lone number. Use Validation when a nested value can appear in several rows or one rule can affect more than one field. The schema supplies the traversal, identity of each row and paths back to the values. The same declarations can check both imported and edited values.
+[ValidationTour.cs]({{github}}/website/sample/ValidationTour.cs) uses `Immutive.StructuralView`, `System.ComponentModel.DataAnnotations`, LINQ and, for translation, `System.Globalization`.
+
+| What do you need to check? | Start with |
+|---|---|
+| One number in one place | A direct C# range check may suffice. |
+| A constructed model, including repeated rows | `Validate` runs synchronously. The app handles parsing, remote checks, warning policy and storage. |
+<!-- editing -->
+| Unfinished input before construction | [Editing](../editing/#input) reuses the rules on typed draft values. It can require a [remote check](../editing/#external) and requires [confirmation](../editing/#commit) for warnings. |
+<!-- /editing -->
 
 ## Choose a rule {#rules}
 
-For an appointment, `18` and `9` are both valid hours. Their order still matters. An end time of `21` is allowed with a warning.
+An appointment from 18 to 9 passes both hour limits but fails the order check. An end time of 21 merits a warning.
+
+| Check | Declaration | Result on failure |
+|---|---|---|
+| One field | DataAnnotations such as `Range`, `StringLength` or `RegularExpression` | One field error. Add `Required` to reject null. |
+| A custom condition on one or more fields | [`StructureRule`](../api/structureruleattribute/) on a static `bool` method | Returning false produces one issue for all named fields. |
+| An acceptable exception | `Warning = true` on a rule | A warning remains in `Issues`. Warnings alone leave `IsValid` true. |
+| An instance or validation context | A custom `ValidationAttribute` or [`IValidatableObject`](#integrate) | An error on the returned members, or the attribute target or object if none are named. |
 
 {{code:validationWindow}}
 
-| Need | Write | What a failure produces |
+Use `nameof` with CLR member names in parameter order. Match types exactly and give each rule a unique method name and at least one value parameter. The default `Code` is the method name, and `ErrorMessage` defaults to the code. Keep rules deterministic and free of side effects. Return false for violations. Exceptions interrupt validation.
+
+## Distinguish errors, warnings and affected fields {#issues}
+
+| Hours | [`IsValid`](../api/structurevalidationresult/#member-isvalid) | [`Issues`](../api/structurevalidationresult/#member-issues) |
 |---|---|---|
-| Presence, bounds, length or a pattern | DataAnnotations such as `Required`, `Range`, `StringLength` or `RegularExpression` | An error on the member. Add `Required` separately if null is forbidden. |
-| A custom condition on one or more members | [`StructureRule`](../api/structureruleattribute/) on a static `bool` method | Returning false creates one issue for all named members. `Code` defaults to the method name, `ErrorMessage` to the code. |
-| Advice that allows the value | `Warning = true` on a rule | The issue stays in the result. Warnings alone leave `IsValid` true. |
-| The whole constructed object or a validation context | A custom `ValidationAttribute` or [`IValidatableObject`](#integrate) | An error on the returned members or, when none are supplied, the attribute target or object. |
-
-Use `nameof` with **CLR member names**, in parameter order. Match the declared types exactly. Give each rule a unique method name and at least one value parameter. Keep rules deterministic and free of side effects. Throwing an exception interrupts validation. Return false for an ordinary violation.
-
-## Find every affected value {#issues}
+| `(9, 17)` | true | None |
+| `(18, 9)` | false | **One** `Order` error on **both** `$/Start` and `$/End` |
+| `(9, 21)` | true | One `RegularHours` warning on `$/End` |
 
 {{code:validationPaths}}
 
-| Input | [`IsValid`](../api/structurevalidationresult/#member-isvalid) | [`Issues`](../api/structurevalidationresult/#member-issues) |
-|---|---|---|
-| `(9, 17)` | true | None |
-| `(18, 9)` | false | One `Order` error on `$/Start` and `$/End` |
-| `(9, 21)` | true | One `RegularHours` warning on `$/End` |
+`affected` contains **Start = 18** and **End = 9** in any read order. This input has one issue, so the sample uses `Single()`. In an app, iterate over `Issues`.
 
-`Single()` is specific to these known inputs. Iterate over `Issues` in an application. Use `Code` for routing, `Warning` for severity and `Paths` to match the locations returned by [`Read`](../selection/). The example finds `Start = 18` and `End = 9` regardless of read order. For repeated rows keep the **whole path** as the key. For example, the [order and row checks]({{github}}/tests/ValidationContracts/Program.cs) use the same time window twice. The paths `$/Period/Start` and `$/Rows/7/Period/Start` distinguish the order itself from row 7.
+| Task | Use |
+|---|---|
+| Identify the rule and severity | `Code` and `Warning` |
+| Match a field in [`Read`](../selection/) | Typed `Paths`. Keep the whole path for rows. [These checks]({{github}}/tests/ValidationContracts/Program.cs) distinguish `$/Period/Start` from row 7’s `$/Rows/7/Period/Start`. |
+| Show a location or [translate a message](#messages) | `Targets` for readable locations and `GetMessage` for text. Distinct keys can produce identical strings. |
 
-`Targets` contains readable diagnostic strings. Two typed keys can produce the same text. A [manually constructed violation](../api/structureviolation/) accepts only text targets and has empty `Paths`. Preserve the original validation result for field navigation.
-
-## Translate without running the rules again {#messages}
+## Translate without rerunning validation {#messages}
 
 {{code:validationMessages}}
 
-The same [violation](../api/structureviolation/) yields “Start must precede end.” and “開始時刻は終了時刻より前にしてください。” The sample declares `[assembly: StructureDisplayResource(typeof(Labels))]` in [Model.cs]({{github}}/website/sample/Model.cs). The [default]({{github}}/website/sample/Labels.resx) and [Japanese]({{github}}/website/sample/Labels.ja.resx) files contain these keys.
+The same [violation](../api/structureviolation/) yields “Start must precede end.” and “開始時刻は終了時刻より前にしてください。” [`GetMessage`](../api/structureviolation/#member-getmessage) falls back to `Message` if no translation resolves.
 
-| Resource key | Purpose |
+[Model.cs]({{github}}/website/sample/Model.cs) declares `[assembly: StructureDisplayResource(typeof(Labels))]`. The [default]({{github}}/website/sample/Labels.resx) and [Japanese]({{github}}/website/sample/Labels.ja.resx) resources use these keys.
+
+| Resource key | Content |
 |---|---|
-| `HourRange_Start` | Field label. [Display](../display/) and Validation can share it. |
-| `HourRange_Start_Range` | Attribute template. `{0}` is the label, `{1}` and `{2}` are the lower and upper limits. Omit the `Attribute` suffix. |
+| `HourRange_Start` | Field label shared with [Display](../display/) |
+| `HourRange_Start_Range` | Attribute template without the `Attribute` suffix. `{0}` is the label, `{1}` and `{2}` the bounds. |
 | `HourRange_Order`, `HourRange_RegularHours` | Type name plus rule code. Supply the complete message. |
 
-[`GetMessage`](../api/structureviolation/#member-getmessage) uses the requested culture and falls back to `Message` when no translation resolves. [`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) checks the exact resource file without relying on a parent language. Pass `includeValidation: true` to include declared messages. The example checks `ja` and finds no missing keys. Supply extra `StructureResourceKey` values for dynamic messages. The audit reads declarations without building a model or running rules.
+[`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) checks the exact language file without parent fallback, model construction or rule execution. Include declared messages with `includeValidation: true` and supply extra `StructureResourceKey` values for dynamic text. The sample finds no missing keys for `ja`.
 
 ## Integrate existing checks {#integrate}
 
-An existing .NET validator can return `ValidationResult` values with member names from `IValidatableObject.Validate`. This example flags a reserved name.
+`IValidatableObject.Validate` can return a `ValidationResult` naming the fields. Here the reserved name “system” produces one `IValidatableObject` error on `$/Name`. The app translates external text.
 
+<details><summary>Reserved name and the same hour rule called by reflection</summary>
 {{code:validationExternal}}
-
 {{code:validationReflection}}
+</details>
 
-`reserved` contains an `IValidatableObject` error on `$/Name`. The application supplies translations for arbitrary text from external validators. `reflected` runs the earlier hour rule by reflection, with the same two paths as the generated call.
+`reflected` has the same two paths as the generated hour check. A [manually constructed violation](../api/structureviolation/) with the same target text as `reserved` has **empty Paths**. Keep the original result for field navigation.
 
-You can present an external diagnostic alongside these results. Even though its target text is also `$/Name`, this constructor has no typed path to attach. `hasLocation` is false.
-
+<details><summary>External diagnostic with hasLocation = false</summary>
 {{code:validationManual}}
+</details>
 
 ## Check schema and deployment constraints {#constraints}
 
-- **Schema scope.** Validate an immutable, acyclic snapshot with the complete schema. Passing a [selection](../selection/) throws `ArgumentException`. Include the readable public members the rules depend on. A computed CLR property can have attributes. A display-only virtual scalar with no matching CLR member supplies no validation metadata.
-- **Generation.** For a top-level, non-generic `partial class` or `partial record` reached from a generated schema in the same project, the generator detects `StructureRule`, checks the signature and emits a call. Use [`GenerateStructureValidation`](../api/generatestructurevalidationattribute/) explicitly on a rule type in a separate model project. A malformed generated rule reports `SVGEN005`. An invalid signature encountered at runtime can throw `InvalidOperationException`.
-- **Deployment.** The default uses generated calls when available and otherwise invokes rules by reflection. Metadata lookup still uses reflection. Preserve members, attributes and rule methods when trimming. Check the [published build](../adoption/) with representative models.
-- **Application policy.** `Validate` is synchronous and accepts a constructed snapshot. The caller handles parsing, remote checks, warning policy and persistence. It cannot validate a value the constructor already rejected.
+- **Input.** Use an immutable, acyclic model and a complete schema. A [selection](../selection/) throws `ArgumentException`. Include every readable public member used by the rules. Computed CLR properties support attributes. Display-only virtual scalars without matching members have no validation metadata. A value rejected by the constructor cannot reach `Validate`.
+- **Generation.** For a top-level, non-generic `partial class` or `partial record` reached from a generated schema in the same project, the generator checks `StructureRule` signatures and emits calls. On a rule type in a separate project, specify [`GenerateStructureValidation`](../api/generatestructurevalidationattribute/). Invalid signatures can cause `SVGEN005` during generation or `InvalidOperationException` at runtime.
+- **Deployment.** Validation uses generated calls when available and reflection otherwise. Metadata lookup always uses reflection. Preserve members, attributes and rule methods when trimming. Test representative models in the [published build](../adoption/).
 
-<!-- editing -->
-[Editing](../editing/#input) can check typed draft values before construction. Rules that require an instance run on the rebuilt candidate before saving. A warning requires explicit [confirmation](../editing/#commit) in a session. Use [`ValidateWithAsync`](../editing/#external) there for an application-supplied remote check.
-<!-- /editing -->
-
-[Validation API](../api/structurevalidation/) · [Checks for keys, maps and computed values]({{github}}/tests/ValidationContracts/SchemaIdentity.cs) · [Translation tests]({{github}}/tests/ValidationContracts/TranslationAudit.cs)
+[Validation API](../api/structurevalidation/) · [Keys, maps and computed values]({{github}}/tests/ValidationContracts/SchemaIdentity.cs) · [Translation tests]({{github}}/tests/ValidationContracts/TranslationAudit.cs)

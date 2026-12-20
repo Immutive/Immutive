@@ -1,82 +1,118 @@
 # WPF · Generate a form and a data grid
 
-`Immutive.StructuralView.Wpf` turns one [Editing](../editing/) session into a WPF `UserControl` and a `DataGrid`. Use the form to edit a whole object or the grid to compare rows and paste a range. Pass the same session to both to keep input, errors and original values in sync without writing a second mutable view model.
+`Immutive.StructuralView.Wpf` generates a `UserControl` for a cart and a `DataGrid` for its items. Already have your own controls? [Use Editing directly](../editing/#integrate).
 
-## See an edit in two places {#screen}
+## Edit once and see both controls update {#screen}
 
-In the form, change Pen’s quantity from **3 to 9** and Paper’s from **5 to 0**. The WPF controls below show the resulting draft. The original cart still holds 3 and 5.
+Enable [editing code generation on Cart](#start). Pass both controls the same session and tell the grid which list to show.
+
+{{code:wpfBind}}
+
+Change Pen’s quantity **3 → 9** and Paper’s **5 → 0** in the form. Both controls show the new quantities and flag Paper’s range error. The original cart still holds 3 and 5.
 
 ![WPF form and grid. Pen is highlighted as changed to 9. Paper is marked with an exclamation point at 0 and requires 1 to 99.]({{base}}assets/wpf.png)
 
-**Restore** next to Paper returns it to 5 and clears its error in both views. Pen stays at 9. To reproduce the screen on Windows, unzip the [source for this version]({{repozip}}), use the SDK in `global.json` and the .NET 10 Desktop Runtime, and run the [desktop project]({{tree}}/website/ui/Desktop) from the repository root.
+**Restore** beside Paper resets it to 5 and clears the error in both views. Pen stays at 9.
+
+On Windows, unzip [this version’s source]({{repozip}}). From the root, use the SDK in `global.json` and the .NET 10 Desktop Runtime.
 
 ```sh
 dotnet run --project website/ui/Desktop -- --wpf
 ```
 
-For the range error in `session.Problems`, try [`grid.TryReveal(issue)`](../api/wpf-structuregrid/#member-tryreveal) and then [`editor.TryReveal(issue)`](../api/wpf-structureeditor/#member-tryreveal) if the row is filtered out. The grid can open a detail. A corrected, hidden or disabled target can return `false`. Provide a permission-aware summary for unresolved or global issues.
+Before restoring, pass the issue from `session.Problems` to [`grid.TryReveal(issue)`](../api/wpf-structuregrid/#member-tryreveal). If the grid cannot reveal a filtered-out row, try [`editor.TryReveal(issue)`](../api/wpf-structureeditor/#member-tryreveal) on the form. A corrected, disabled or hidden target can return `false`. Summarize unreachable or global issues within the user’s permissions.
 
-## Put both controls in a window {#start}
+## Define the cart and place the controls {#start}
 
-Target `net10.0-windows` with `UseWPF` enabled. Reference `Immutive.StructuralView.Wpf` in the UI project. A separate model project can reference Editing and use the generator from Core. Only the comparison project above needs both Windows UI libraries. See [project references and versions](../guide/#packages).
+Target `net10.0-windows`, enable `UseWPF` and reference `Immutive.StructuralView.Wpf`. Only the sample needs both Windows UIs. In a separate model project, use Editing and the Core generator [at the same version](../guide/#packages).
 
 {{code:desktopModel}}
 
-In [WpfDemo.cs]({{github}}/website/ui/Desktop/WpfDemo.cs), import `Immutive.StructuralView.Wpf` and declare `using W = System.Windows.Controls;`. The [form](../api/wpf-structureeditor/#member-create) walks the session’s fields. The [grid](../api/wpf-structuregrid/#member-create) needs the typed repeat to choose its rows.
+Import `Immutive.StructuralView.Wpf` as in [WpfDemo.cs]({{github}}/website/ui/Desktop/WpfDemo.cs). Declare `using W = System.Windows.Controls;`. After [creating the controls](#screen), dock the grid below the form.
 
-{{code:wpfBind}}
+{{code:wpfPanel}}
 
-Set `window.Content = panel` and call `window.ShowDialog()` inside the `using` scope. The grid docks at the bottom. The form takes the remaining space. In an existing XAML view you can put the controls in separate `ContentControl` hosts and retain them until the window closes.
+Set `window.Content = panel` and call `window.ShowDialog()` inside the same `using` scope. In existing XAML, host each control in a `ContentControl` until the window closes.
 
-## Control the layout, inputs and messages {#layout}
+## Adjust inputs and messages {#layout}
 
-- The form uses a scrollable stack with group and row headings. `Express` becomes a checkbox because it is a non-nullable `bool`. `Quantity` gets a text box. The row key `Id`, calculated fields and types without a supported parser are read-only.
-- To replace one field with a picker, hide its generated input with `access` and [bind your own WPF control](../editing/#permissions) to the same draft. For example, write a selected quantity with `session.Fields.Items.ByKey(1).Quantity.Set(6)` and refresh your control on `session.Changed`. The native factory has no per-field template option.
-- Use [`EditAccess`](../api/editing-editaccess/) to distinguish `ReadOnly`, `Disabled` and `Hidden`. Set `AllowCopy: false` separately to block copying. Apply the policy to every relevant view and call `session.Refresh()` after an external change. Parent restrictions still apply.
-- `culture` controls conversion, `language` selects UI text and `labels` can override resources such as `EditorLabels.Copy`. The literal English range message comes from this model. Use [validation resources](../validation/#messages) for localized diagnostics.
+A `StackPanel` inside a scroll viewer stacks groups and keyed rows. A non-nullable `bool` like `Express` gets a checkbox. `Quantity` gets a text box. Keys, calculated values and types without a parser are read-only.
 
-A number outside the range produces a validation issue. Unparseable text such as `x` stays available for correction and sets `session.HasInvalidInput`. Check that flag alongside `session.Problems`. WPF exposes field messages through automation help text and grid tooltips.
+| Input | What to check |
+|---|---|
+| `x` | `session.HasInvalidInput` is true. The text stays available for correction. |
+| `0` | Conversion succeeds. Check `session.Problems`, automation help text and cell tooltips. |
 
-## Choose rows or open details {#views}
+- **Custom input** — The factory has no per-field templates. Hide the generated field with `access`, connect a picker to the same draft, call `session.Fields.Items.ByKey(1).Quantity.Set(6)` and refresh on `session.Changed`.
+- **Access** — Pass [edit and copy restrictions](../ui/#access) via `access` to each view. Parent restrictions apply. Call `session.Refresh()` when an external condition changes.
+- **Language** — Use `culture` for conversion, `language` for UI text and `labels` for overrides like `EditorLabels.Copy`. The sample hardcodes its range message in English. Use [validation resources](../validation/#messages) for translations.
 
-| Need | Factory | Effect |
-|---|---|---|
-| Regular rows | [`Create`](../api/wpf-structuregrid/#member-create) | Show the repeat in draft order. |
-| One cell for a group of fields | [`CreateWithGroups`](../api/wpf-structuregrid/#member-createwithgroups) | Provide a summary column for each direct group in the row. |
-| Filter, sort or group rows | [`CreateView`](../api/wpf-structuregrid/#member-createview) | Supply a row query and optionally group columns. Use `[]` when there are none. |
+## Filter rows or show group columns {#views}
 
-To show positive quantities in a second grid, attach `filtered` to another host. The built-in WPF column sort is disabled. This query groups the sorted rows by the first occurrence of each label and leaves storage order intact.
+| What the grid needs | StructureGrid method |
+|---|---|
+| Draft order, no group columns | [`Create`](../api/wpf-structuregrid/#member-create) |
+| Draft order, one cell per address | [`CreateWithGroups`](../api/wpf-structuregrid/#member-createwithgroups) with a summary column per direct group |
+| Filter, sort or group rows | [`CreateView`](../api/wpf-structuregrid/#member-createview) with a `RowView`. Pass `[]` for no group columns or [`[column]` to summarize each address](#groups). |
+
+Place `filtered` in a second panel. It groups positive quantities after sorting highest first. Group order follows first appearance.
 
 {{code:wpfView}}
 
-With 9 and 0 only Pen appears, under Bulk. The error on Paper still affects the session. After [pasting 6 and 4](#clipboard), both rows appear. Filtering runs again after changes. The Windows grid processes the full data set with no built-in paging, so measure large inputs on the UI thread.
+| Draft in storage order | Filtered grid | Paper’s error |
+|---|---|---|
+| Pen 9, Paper 0 | Bulk · Pen | Still in the session |
+| [Paste 6 and 4](#clipboard) | Bulk · Pen, Standard · Paper | Cleared |
 
-### Show an address as a single column {#groups}
+Edits refresh the query without reordering the draft. Header sorting is disabled. Test your row count as there is no paging.
 
-In this separate [address example]({{github}}/website/ui/Desktop/Addresses.cs), the user may read the site in the detail but may only copy the city. Import `Immutive.StructuralView.Editing` for the access policy.
+### Combine a row filter with an address column {#groups}
 
+In [Addresses.cs]({{github}}/website/ui/Desktop/Addresses.cs), use `session.GroupColumn` to summarize the address. Pass the column to `CreateWithGroups` for draft order or to `CreateView` with a `RowView` to filter `Orders.Rows`.
+
+<details><summary>Show the order model, summary column and copy policy</summary>
 {{code:desktopAddress}}
-
 {{code:desktopSummary}}
+</details>
+
+**Tokyo and Kyoto** in draft order
 
 {{code:wpfGroup}}
 
-The cell shows **Tokyo**. The summary callback receives `null` for HQ because copying is blocked. Use the supplied `text` function to respect that rule. Omitting the group column for this model raises `NotSupportedException`.
+**Kyoto only** after filtering
 
-Select the cell and press Enter, click it, or call [`wpf.OpenCurrentGroup()`](../api/wpf-structuregrid/#member-opencurrentgroup). The grid owns the returned editor and opens it in another window. A regular cell returns `null`. The detail counts changes since opening. Closing it leaves edits in the shared draft.
+{{code:desktopCity}}
 
-A nested repeat opens a child grid **inside its parent cell**. Choose the outer repeat at creation so the parent row is known. Enter opens the child, and Esc after editing returns to the parent. Each grid has its own selection.
+{{code:wpfCity}}
 
-## Copy, paste and extend the menu {#clipboard}
+Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries. Omitting the address column here raises `NotSupportedException`.
 
-Finish the cell edit and select the first Quantity cell. [`grid.CopySelection()`](../api/wpf-structuregrid/#member-copyselection) returns `"9"` for the screenshot, or `null` for a disjoint or restricted selection. [`grid.PasteSelection("6\r\n4")`](../api/wpf-structuregrid/#member-pasteselection) writes two rows once from the top left and returns `Applied`. A key, a summary column, an out-of-bounds rectangle or a failed validation rejects the entire paste. Inspect [`PasteResult`](../api/editing-pasteresult/) before reporting success.
+Click the group cell, press Enter or call [`wpf.OpenCurrentGroup()`](../api/wpf-structuregrid/#member-opencurrentgroup). The grid owns the detail editor in a separate window. It counts changes since opening. Closing it keeps the draft. A regular cell returns `null`.
 
-Ctrl+C and Ctrl+V use the system clipboard. Right-clicking outside the selection starts a new one. Extend the WPF `ContextMenu` alongside Copy, Paste and SelectAll to reset the whole draft.
+For nested lists, create the grid for the outer list. Enter opens a child grid **in its parent cell**, with its own selection and inherited restrictions. Finish editing and press Esc to return.
+
+To run the filter and address checks, replace `--wpf` in the [sample command](#screen) with `--capture artifacts/screens`.
+
+## Paste two quantities and extend the menu {#clipboard}
+
+In the original grid, finish editing and select Pen’s Quantity. Ctrl+C and Ctrl+V use the system clipboard. The same operations in code work without it.
+
+| Call | Result |
+|---|---|
+| [`grid.CopySelection()`](../api/wpf-structuregrid/#member-copyselection) | `"9"` for the screenshot, `null` for a disjoint or restricted selection |
+| [`grid.PasteSelection("6\r\n4")`](../api/wpf-structuregrid/#member-pasteselection) | [`PasteResult`](../api/editing-pasteresult/) is `Applied`. Both views show 6 and 4, and the error clears. |
+
+Paste starts at the top left and applies the source once. Keys, summary columns, out-of-bounds cells and conversion or validation failures reject the entire paste. Select again after rows or columns move.
+
+Right-click outside the selection to start a new one. To add a reset alongside Copy, Paste and SelectAll, extend `ContextMenu`.
 
 {{code:wpfMenu}}
 
-## Keep the session alive for the right window {#lifetime}
+## Dispose the controls when the window closes {#lifetime}
 
-Create, change and dispose the views on their UI thread. Use `Dispatcher.InvokeAsync` for updates from background work. In a modeless window, release your event handlers and call [`editor.Dispose()`](../api/wpf-structureeditor/#member-dispose) and [`grid.Dispose()`](../api/wpf-structuregrid/#member-dispose) on `Closed`. A `using` scope ending immediately after `Show()` would detach the controls too early.
+Create, update and dispose controls on the UI thread. Use `Dispatcher.InvokeAsync` for background results.
 
-The sample only edits in memory. The host finishes input, authorizes the operation and [saves the candidate through Editing](../editing/#commit). [Compare UI packages](../ui/) or see [both desktop views in one window]({{github}}/examples/DesktopPlayground/Program.cs).
+- **Modal** — Keep the `using` scope open until `ShowDialog()` returns.
+- **Modeless** — On `Closed`, detach your event handlers and call [`editor.Dispose()`](../api/wpf-structureeditor/#member-dispose) and [`grid.Dispose()`](../api/wpf-structuregrid/#member-dispose). Ending the scope after `Show()` detaches them too soon.
+
+The app must finish input, authorize and [save the candidate](../editing/#commit). The [two-UI sample]({{github}}/examples/DesktopPlayground/Program.cs) demonstrates shared editing in memory.

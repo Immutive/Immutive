@@ -1,63 +1,59 @@
 # 導入と実行
 
-チュートリアルの比較は Core パッケージだけで実行できます。
+点の比較には **Core だけ**を使います。サンプルの対象は `net10.0`、C# 14 以降です。.NET 8 のままのアプリには直接組み込めません。
 
 ## 手元で実行する {#run}
 
-[サンプル一式]({{base}}sample.zip)を展開し、そのフォルダーで次のコマンドを実行します。.NET 10 SDK、または .NET 11 SDK と .NET 10 ランタイムが必要です。
+.NET 10 SDK、または .NET 11 SDK と .NET 10 ランタイムを用意します。[サンプル一式]({{base}}sample.zip)を展開し、そのフォルダーで実行してください。
 
 ```sh
 dotnet run --project website/quickstart
 ```
 
-実行すると `A: 10 -> 15` と `B: 20 -> 25` の 2 行が表示されます。`website/quickstart/Program.cs` の B の `X` を 25 から 20 に戻して実行すると、A の変更だけが残ります。
+**出力は 2 行**。点 A と B の X 座標が変わります。
+
+```text
+A: 10 -> 15
+B: 20 -> 25
+```
+
+`website/quickstart/Program.cs` で B の X を 25 から 20 に戻すと、A の変更だけが残ります。
 
 <details><summary>Program.cs 全体を表示してコピーする</summary>
 {{code:starter}}
 </details>
 
-## 追加の演習を実行する {#app}
-
-同じフォルダーからサンプルの検査をまとめて実行できます。
+## 自分のアプリで使う {#packages}
 
 <!-- next -->
-このダウンロードには開発版のソースが含まれます。このサイトと同じリビジョンで検査できます。NuGet の最新版を入れると使える API が異なる場合があります。
-<!-- /next -->
+| 試す範囲 | 参照するもの |
+|---|---|
+| 上の比較だけ | [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認済み |
+| この開発版の機能 | 同じコミットのソース。ダウンロードした例もこの構成 |
 
+開発版では、展開した `website/quickstart/Sample.props` の `ProjectReference` を参考に、モデルのプロジェクトからの相対パスに直します。生成器には `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を指定します。
+<!-- /next -->
 <!-- stable -->
-サンプルは選択中のリリースの NuGet パッケージに依存関係を固定しています。自分のプロジェクトにも同じ版を追加してください。
+サンプルでは NuGet の依存関係をこのリリースに固定しています。利用側も同じ版にそろえます。
 <!-- /stable -->
 
-{{install}}
-
-[応用例](../examples/#service)の変更 2 件が JSON と Markdown の表で出力されます。検査の入口は `website/sample/Program.cs` です。
-
-点 A の座標を調べるには、`website/sample/Exercises.cs` の `selected.Read(before)` の直後にブレークポイントを置きます。`current.Value` が変更前の X 座標 **10** になっていることを確認してください。
-
-## 自分のアプリに必要なパッケージを選ぶ {#packages}
-
-この例は `net10.0` と C# 14 以降を使います。比較には `Immutive.StructuralView` を使います。Core パッケージに生成器が付属します。モデルを別プロジェクトに置くときは、モデル側で生成器を使い、参照する側も同じ版で再ビルドしてください。`Immutive.StructuralView` とモデルの名前空間をインポートします。
-
-<!-- next -->
-**公開版で比較だけを試す場合**　上の最小例は [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認しています。開発版の検証・編集・UI を使うには、必要なプロジェクトを同じコミットから参照してください。
-
-**開発版を試す場合**　展開した `website/quickstart/Sample.props` の `ProjectReference` を参照し、モデル側のプロジェクトに合わせて相対パスを調整します。生成器の参照では `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を保ちます。
-<!-- /next -->
-
-[パッケージの全体図とプロジェクト別の選び方](../overview/#dependencies)で、必要な参照を 1 つ選びます。
+[プロジェクト別の参照](../overview/#projects)を選びます。Core の NuGet パッケージには生成器が付属します。モデル側で生成し、利用側で `Immutive.StructuralView` とモデルの名前空間をインポートして再ビルドします。
 
 {{references}}
 
-検証や編集のコードだけを先に試すには、[操作別の実行コマンド](../examples/#quick)を使います。
-
-<!-- validation -->
-取込済みのモデルを検査するには、モデル側で [Validation](../validation/) を参照します。単項目には DataAnnotations、項目間の規則には静的な bool メソッドに `[StructureRule]` を使います。検証する公開メンバーをスキーマに含め、トリミング時にもメンバーのメタデータを保持してください。
-<!-- /validation -->
-
-<!-- editing -->
-応用例の[下書き](../editing/)では、元のデータを変えずに変更分を保持し、入力を検証します。比較だけなら、編集用の `[GenerateStructureEdits]` と UI パッケージは不要です。
-<!-- /editing -->
-
 ## 生成されたプロパティが見つからないとき {#troubleshoot}
 
-インストールした SDK と、プロジェクトの**対象フレームワーク**を確認します。.NET 8 のプロジェクトでは `net10.0` のライブラリを直接参照できません。モデル側のビルドで生成器の診断も確認してください。位置指定レコードのキー属性は `property:` に付けます。`field:` では非公開のバッキングフィールドに付くことがあります。
+- **.NET 8 のアプリ**　SDK を更新してもアプリの対象は変わりません。`net10.0` を参照できるか、プロジェクトの `TargetFramework` を確認します。
+- **モデル側**　生成器の診断を確認します。位置指定レコードのキー属性は `property:` に付けます。`field:` は非公開のバッキングフィールドに付くことがあります。
+
+## 追加の演習を実行する {#app}
+
+[目的別に 1 つ試す](../examples/#quick)か、展開先で次の検査をまとめて実行します。
+
+{{install}}
+
+[サービス設定](../examples/#service)の変更 2 件を JSON と Markdown の表で確認できます。検査の入口は `website/sample/Program.cs` です。
+
+<details><summary>デバッガーで比較前の値を確認する</summary>
+<p><code>website/sample/Exercises.cs</code> の <code>selected.Read(before)</code> の直後にブレークポイントを置きます。点 A の X 座標は <code>current.Value</code> で、値は 10 です。</p>
+</details>

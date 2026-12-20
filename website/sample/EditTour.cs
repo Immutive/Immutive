@@ -11,6 +11,9 @@ public sealed record Appointment(HourRange Hours);
 
 internal static class EditTour
 {
+    private static Task<Appointment?> UnexpectedSave(Appointment value, CancellationToken token) =>
+        throw new InvalidOperationException("A blocked commit reached storage.");
+
     internal static async Task Run(TextWriter? output = null)
     {
         // <snippet editInput>
@@ -21,8 +24,9 @@ internal static class EditTour
         bool parsed = start.SetInput("-", text => (int.TryParse(text, out var n), n));
         // </snippet>
         if (parsed || !edit.HasInvalidInput || start.InvalidText != "-" || start.Value != 11 ||
-            edit.TryBuild(out _, out var error) || error is not FormatException)
-            throw new InvalidOperationException("Unconverted text must block construction.");
+            edit.Problems.Count != 0 || edit.TryBuild(out _, out var error) || error is not FormatException ||
+            await edit.CommitAsync(UnexpectedSave) || await edit.CommitConfirmedAsync(UnexpectedSave))
+            throw new InvalidOperationException("Unconverted text alone must block construction and saving.");
         output?.WriteLine($"Input: {start.InvalidText}, value: {start.Value}");
 
         // <snippet editBuild>
@@ -33,7 +37,7 @@ internal static class EditTour
         // </snippet>
         if (!built || failure != null || draft.Hours.Start != 18 || edit.HasInvalidInput ||
             violations is not [{ Code: "Order" }] || targets.Count != 2 ||
-            await edit.CommitConfirmedAsync((_, _) => throw new InvalidOperationException("Invalid save.")))
+            await edit.CommitAsync(UnexpectedSave) || await edit.CommitConfirmedAsync(UnexpectedSave))
             throw new InvalidOperationException("A constructed value can still violate a rule.");
         output?.WriteLine($"Built: {built}, errors: {violations.Count}, fields: {targets.Count}");
 
@@ -49,6 +53,7 @@ internal static class EditTour
         var restored = edit.Redo();
         // </snippet>
         if (!undone || !restored || !edit.HasChanges || !edit.CanUndo || edit.CanRedo ||
+            !edit.Validation!.IsValid || edit.Fields.Hours.Start.Value != 10 || edit.Fields.Hours.End.Value != 21 ||
             edit.Problems is not [{ Warning: true }])
             throw new InvalidOperationException("Expected one undo step and one warning.");
 
@@ -85,8 +90,26 @@ internal static class EditTour
             throw new InvalidOperationException("The retry should advance the baseline exactly once.");
         output?.WriteLine($"Accepted: {accepted}, retry: {retried}, calls: {calls}");
 
+        await CheckCommit(original);
         await CheckExternal(original);
         CheckViews(output);
+    }
+
+    private static async Task CheckCommit(Appointment original)
+    {
+        var session = Appointment.StructureSchema.BeginEdit(original);
+        if (!session.TryBuild(out var initial, out _) || !ReferenceEquals(initial, original) ||
+            await session.CommitAsync(UnexpectedSave) || await session.CommitConfirmedAsync(UnexpectedSave))
+            throw new InvalidOperationException("An unchanged draft should return the original without saving.");
+
+        session.Fields.Hours.Start.Set(11);
+        var accepted = new Appointment(new HourRange(12, 17));
+        if (!session.TryBuild(out var preview, out _) || preview.Hours != new HourRange(11, 17) ||
+            session.Problems.Count != 0 || !ReferenceEquals(session.Original, original) ||
+            !await session.CommitAsync((candidate, _) => Task.FromResult<Appointment?>(
+                candidate == preview ? accepted : null)) ||
+            !ReferenceEquals(session.Original, accepted) || session.HasChanges)
+            throw new InvalidOperationException("The accepted snapshot should become the baseline, including corrections.");
     }
 
     private static async Task CheckExternal(Appointment original)
@@ -102,9 +125,11 @@ internal static class EditTour
         await session.ValidateAsync();
         // </snippet>
         if (session.AsyncState != EditCheckState.Completed ||
-            session.Problems is not [{ Target: "", Message: "Already booked." }])
+            session.Problems is not [{ Target: "", Message: "Already booked." }] ||
+            await session.CommitConfirmedAsync(UnexpectedSave))
             throw new InvalidOperationException("A completed check may report errors.");
         session.Fields.Hours.Start.Set(7);
+        await session.ValidateAsync();
         if (session.AsyncState != EditCheckState.Required ||
             session.Problems is not [{ Message: "Opens at 8." }])
             throw new InvalidOperationException("A change must invalidate the old check.");
@@ -116,8 +141,8 @@ internal static class EditTour
         session.ObserveExternal(latest);
         var localStart = session.Fields.Hours.Start.Value;
         // </snippet>
-        if (session.ExternalUpdate != latest || localStart != 11 ||
-            await session.CommitAsync((_, _) => throw new InvalidOperationException("Conflicting save.")))
+        if (session.ExternalUpdate != latest || localStart != 11 || session.AsyncState != EditCheckState.Required ||
+            await session.CommitAsync(UnexpectedSave) || await session.CommitConfirmedAsync(UnexpectedSave))
             throw new InvalidOperationException("A conflict must block the save.");
         if (!session.ReloadExternal() || session.HasChanges || session.Original != latest)
             throw new InvalidOperationException("Only an explicit reload should discard local edits.");

@@ -1,63 +1,59 @@
 # Install and run
 
-The comparison from the tutorial needs only the Core package.
+The point comparison needs **Core only**. The sample targets `net10.0` and uses C# 14 or later. An app targeting .NET 8 cannot reference the library directly.
 
 ## Run the sample locally {#run}
 
-Unzip the [sample projects]({{base}}sample.zip) and run this command from the extracted folder. Use the .NET 10 SDK, or the .NET 11 SDK with the .NET 10 runtime.
+Use the .NET 10 SDK, or the .NET 11 SDK with the .NET 10 runtime. Extract the [sample ZIP]({{base}}sample.zip) and run this command from its root.
 
 ```sh
 dotnet run --project website/quickstart
 ```
 
-The program prints two lines, `A: 10 -> 15` and `B: 20 -> 25`. In `website/quickstart/Program.cs`, change the X coordinate of B in the second list from 25 back to 20 and run again. Only the change to A remains.
+**Two lines** show how the X coordinates changed.
+
+```text
+A: 10 -> 15
+B: 20 -> 25
+```
+
+In `website/quickstart/Program.cs`, change the second X coordinate of B from 25 back to 20. Run the program again. Only A remains in the output.
 
 <details><summary>Show and copy the complete Program.cs</summary>
 {{code:starter}}
 </details>
 
-## Run the optional exercises {#app}
-
-Run the full set of sample checks from the same folder.
+## Add references to your app {#packages}
 
 <!-- next -->
-This download includes development sources. It tests the revision shown on this site. Installing the latest package from NuGet can give you a different API.
-<!-- /next -->
+| What to try | What to reference |
+|---|---|
+| Just the comparison above | Also tested with [Core {{testedCore}} from NuGet](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) |
+| Features in this development build | Source projects at the same commit, as in the download |
 
+For development builds, adapt the `ProjectReference` paths from the extracted `website/quickstart/Sample.props` to your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
+<!-- /next -->
 <!-- stable -->
-The sample pins its NuGet dependencies to the selected release. Use the same versions when adding the packages to your own projects.
+The sample pins its NuGet dependencies to this release. Use the same versions in your projects.
 <!-- /stable -->
 
-{{install}}
-
-The program prints the [advanced example’s](../examples/#service) two changes as JSON and a Markdown table. The checks start in `website/sample/Program.cs`.
-
-To inspect a single point, set a breakpoint just after `selected.Read(before)` in `website/sample/Exercises.cs`. Check that `current.Value` is **10**, the original X coordinate of A.
-
-## Choose packages for your app {#packages}
-
-The sample targets `net10.0` and requires C# 14 or later. Start with `Immutive.StructuralView` for the comparison. The Core package includes the generator. In a multi-project solution, build the model project with the generator and rebuild its consumers against the same release. Import `Immutive.StructuralView` and the model namespace.
-
-<!-- next -->
-**For comparison only**, the minimal example above also runs with [Core {{testedCore}} on NuGet](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}). For validation, editing and UI features, reference the development projects listed below at the same commit.
-
-**To try this development build**, adapt the `ProjectReference` paths in the extracted `website/quickstart/Sample.props` to the location of your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
-<!-- /next -->
-
-Choose the smallest reference for your project from the [dependency diagram](../overview/#dependencies).
+[Choose a reference for each project](../overview/#projects). The Core NuGet package includes the generator. Run it in the model project. Import `Immutive.StructuralView` and the model namespace in the consumer and rebuild.
 
 {{references}}
 
-Use the [commands by task](../examples/#quick) to run individual examples.
-
-<!-- validation -->
-For imported models, reference [Validation](../validation/) in the model project. Use DataAnnotations for a single field and `[StructureRule]` on a static bool method for related fields. Include every validated public member in the schema and preserve member metadata when trimming.
-<!-- /validation -->
-
-<!-- editing -->
-In the full example, a [draft](../editing/) holds and validates edits while the original data stays intact. For comparisons alone, you can omit `[GenerateStructureEdits]` and the UI packages.
-<!-- /editing -->
-
 ## If the generated properties are missing {#troubleshoot}
 
-Check the **target framework** as well as the installed SDK. A .NET 8 project cannot directly reference a `net10.0` library. Look for generator diagnostics on the model assembly. With positional records, use `property:` for the key attribute. A `field:` attribute can land on a private backing field.
+- **.NET 8 apps** keep their target when you install a new SDK. Check whether the project's `TargetFramework` can reference `net10.0`.
+- **Model projects** report generator diagnostics at build time. Use `property:` for the key on a positional record. With `field:` the attribute can land on a private backing field.
+
+## Run the optional exercises {#app}
+
+[Choose one exercise](../examples/#quick) or run the full set of checks from the extracted folder.
+
+{{install}}
+
+The program prints the two [service configuration](../examples/#service) changes as JSON and a Markdown table. The checks start in `website/sample/Program.cs`.
+
+<details><summary>Inspect the original value in a debugger</summary>
+<p>Set a breakpoint just after <code>selected.Read(before)</code> in <code>website/sample/Exercises.cs</code>. Check that <code>current.Value</code> is 10, the original X coordinate of A.</p>
+</details>

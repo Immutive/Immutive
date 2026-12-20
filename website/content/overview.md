@@ -34,18 +34,26 @@ For Blazor, Editing is a direct dependency. Validation and Core are transitive. 
 
 ## Where to add references {#projects}
 
-1. **Model**. Reference the package that supplies the attributes on your types. Core suffices for schema generation. Its NuGet package includes the C# source generator that produces `StructureSchema` and `StructureFields` at build time. You can also use [explicit definitions or reflection](../concepts/#sources).
+**Run the generator in the project that declares the model.** Rebuild that project and its consumers with the same product version.
+
+| Project | Required reference |
+|---|---|
+| Model library | Core for the schema. Its NuGet package includes the generator for `StructureSchema` and `StructureFields` |
 <!-- validation -->
-2. **Application**. Reference Validation where you check data. A model project that declares a `[StructureRule]` also needs Validation.
+| Cross-field rules | Validation where the model declares `[StructureRule]` and where you check data |
 <!-- /validation -->
 <!-- editing -->
-3. **Editing**. Make Editing available to the model that declares `[GenerateStructureEdits]` and the code that calls `BeginEdit`. The application determines the session lifetime and when to save.
+| Drafts | Editing where you declare `[GenerateStructureEdits]` and where you call `BeginEdit` |
 <!-- /editing -->
 <!-- ui -->
-4. **Presentation**. Add the UI package in the project that builds the screen. Adding a web interface keeps the model independent of the web framework.
+| Screens | The chosen UI package in the presentation project only |
 <!-- /ui -->
 
-In a single project, start with the smallest reference that includes your features. Keep product versions aligned and rebuild both model and consumer.
+<!-- blazor -->
+For example, add Editing to a model library with rules and drafts, and Blazor to the web project. The library stays independent of the web framework.
+<!-- /blazor -->
+
+In one project, choose the smallest reference that covers your use case. If you cannot use the generator, consider [explicit definitions or reflection](../concepts/#sources).
 
 <!-- next -->
 **Trying development code?** This graph corresponds to the displayed commit. See [Install and run](../guide/#packages) for published Core support, development project references and generator setup.

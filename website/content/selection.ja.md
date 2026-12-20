@@ -1,32 +1,35 @@
 # ID で点を選んで値を読む
 
-点 A の X 座標はいくつでしょうか。[最初の入力](../concepts/#inputs)では A が (10, 1)、B が (20, 2) にあります。B が先頭に来ても、A の X 座標 **10** を取得できるようにします。
+点 A は (10, 1)、点 B は (20, 2) にあります。[キーで A を追う](#keys)と、B が先頭に来ても A の X 座標 **10** を取得できます。
 
 ## 1 つの値を読み取る {#read}
 
-前の章の[点のモデル](../concepts/#model)と変数 `before` を使います。[サンプルを実行](../guide/#app)して、`website/sample/Exercises.cs` を 1 行ずつ追うこともできます。
+[生成した項目](../concepts/#model)と[最初の入力](../concepts/#inputs)を使います。`Items` で A を選び、その中の `Position.X` を指定します。
 
 {{code:lookup}}
 
-1. `Data.StructureFields` から、モデルの定義に基づいて生成された項目をたどれます。`Items` で ID が `"A"` の要素を選び、その中の `Position.X` を指定します。
-2. `schema.Select(xA)` で 1 項目に絞ったスキーマを作ります。元の `schema` は別の選択にも使えます。
-3. `selected.Read(before)` で入力を読み取ります。LINQ の `Single()` は、`Values` の結果がちょうど 1 件のときにその 1 件を返します。
+**`current.Value` は 10**、`current.Status` は `Present` です。`Select` で再利用できる定義を作り、`Read` で 1 つの入力を読み取ります。LINQ の `Single()` は結果がちょうど 1 件の場合に使います。[Exercises.cs を実行する](../guide/#app)
 
-`current` を確認すると、`Status` は `Present`、`Value` は整数の **10** です。
+## 並べ替えた後もキーで追うか、位置で追うか {#keys}
 
-## 一覧を逆順にする {#keys}
+各点の座標を変えずに A、B を B、A の順にします。照合方法は一覧の定義時に選びます。
 
-B が先頭、A が 2 番目になる新しい入力を作ります。元の `before` の先頭は A のままです。
+| 追う対象 | 指定 | 並べ替えの前後 |
+|---|---|---|
+| 同じ点 | [`ByKey("A")`](../api/generator/#ByKey) | A → A、X は **10** のまま |
+| 先頭の位置 | `ByIndex(0)` | A → B、X は **10 → 20** |
+
+[キー付きの一覧](#read)では `StructureSchemaKey` を付けた `Id` で照合します。同じ一覧の中で重複しない、null 以外のキーが必要です。整数のキーでも位置照合には切り替わりません。
 
 {{code:reversePoints}}
 
-`moved.Value` は引き続き **10** です。[`ByKey("A")`](../api/generator/#ByKey) は `StructureSchemaKey` を付けた `Id` で要素をたどります。ID には同じ一覧の中で重複しない、null 以外の値を使います。`ByIndex(1)` は位置で照合する一覧でだけ使えます。
+`moved.Value` は **10** です。キー付きの一覧全体を比較すると [`Reordered`](../comparison/#changes) が 1 件です。
 
-先頭にどの点があるかを知るには、同じモデルから Reflection で別のスキーマを作り、キーの指定を上書きします。
+`ByIndex` は位置照合の一覧で使います。絞り込み前の順で 0 から数えます。[実行例](../core/#start)で先頭の ID の変更 **A → B**（`Modified`）を確認できます。
 
+<details><summary>Reflection でキーの指定を位置照合に切り替えるコード</summary>
 {{code:corePosition}}
-
-`occupant` は **Modified、A → B** です。`ByIndex(0)` は絞り込む前の列挙順で 0 番目の位置を追います。キー付きの一覧全体を比較すると[並べ替え](../comparison/#changes)が 1 件です。照合規則は一覧の定義時に決めます。整数のキーを渡しても位置照合には切り替わりません。[両方を手元で試す](../core/#start)
+</details>
 
 ## すべての点の X 座標を読む {#scope}
 
@@ -42,31 +45,34 @@ C、A の順に X 座標を要求します。入力にあるのは A と B だ�
 
 {{code:missing}}
 
-| 要求した ID | `SelectionIndex` | `Status` | わかること |
+| ID | `SelectionIndex` | `Status` | 結果 |
 |---|---|---|---|
-| C | 0 | `Missing` | ID が C の要素はない |
+| C | 0 | `Missing` | `Path` は `Items` まで |
 | A | 1 | `Present` | X 座標は 10 |
 
-C の `Path` は `Items` までしか示しません。要求した ID を順番に保持し、結果ごとの `SelectionIndex` で元の指定を特定します。`All()` で複数の値が返ると、結果の通し番号だけでは対応がずれます。
+`All()` では 1 つの要求から複数の値が返る場合があります。ID を要求順に保持し、`SelectionIndex` で元の指定を特定します。
 
-今回の `X` は `int` 型です。null を許す項目を持つモデルでは、値が null のときに `Status` を確認します。`Present` なら項目まで到達し、その値が null でした。`NullAncestor` なら途中の親が null だったため、その先に進めませんでした。
+## null、欠損、取得失敗を区別する {#states}
 
-## 取得の成否と値の状態を区別する {#states}
+`Value` を解釈する前に [`StructureValue.Status`](../api/structurevalue/#member-status) を確認します。
 
-[`StructureValue.Status`](../api/structurevalue/#member-status) で項目に到達できたかが分かります。読み取れた項目にセンサーのエラーが記録されていることもあります。
+| 状況 | 結果 | 対処 |
+|---|---|---|
+| 指定したキーの要素がない | `Missing` | 要求した ID を確認 |
+| 途中の親が null | `NullAncestor` | 親の値を確認 |
+| 項目自体が null | `Present` | 到達した値を null として処理 |
+| センサーがエラーを報告 | `Present` | 項目に記録されたエラーを確認 |
+| 取得関数が例外を投げた | 評価時に例外 | 入力や規則を直して再評価。同じ結果を使うと同じ失敗が返る場合がある |
 
+[実行例](../core/#start)ではセンサーの `Error("OFFLINE")` が正常値の 0 に変わります。`old.Status` は **Present**、`recovered` は **true** です。
+
+<details><summary>センサーが報告した状態を確認する C# コード</summary>
 {{code:coreState}}
+</details>
 
-`old.Status` は **Present**、`recovered` は **true** です。センサーの `Error("OFFLINE")` が正常値の 0 に変わりました。[Core の例で実行](../core/#start)できます。
+[`StructureReportValue<T>`](../api/structurereportvalue-1/) で測定値 `Value`、代替文字 `Text`、未着 `Unavailable`、エラー `Error` を区別します。`Text("0")` と `Value(0)` は表示が同じでも差分になります。
 
-| 状況 | 判定方法 |
-|---|---|
-| 要素がない、または親が null | `Missing` または `NullAncestor`。`Value` を解釈する前に確認します。 |
-| 項目に到達した | `Present`。null も含め、実際の値を確認します。 |
-| 測定値、代替文字、未着、報告されたエラー | [`StructureReportValue<T>`](../api/structurereportvalue-1/) の `Value`、`Text`、`Unavailable`、`Error` を区別します。`Text("0")` と `Value(0)` は表示が同じでも差分になります。 |
-| 取得関数が例外を投げた | 値が必要になった時点で評価が失敗します。入力や規則を直して評価し直します。同じ結果から再取得すると同じ失敗が返ることがあります。 |
-
-`StructureTree` の階層は `Root.Children` からたどります。グループと単一値の両方を見るには[ノード](../api/structurenode/)を、末端の値だけなら `EnumerateScalars()` を列挙します。`Value` は単一値だけで読み取ります。空の一覧は子のないグループ、一覧自体が null ならその位置は null の単一値です。
+[グループと単一値](../api/structurenode/)は `Root.Children` から、末端の値だけなら `EnumerateScalars()` でたどります。`Value` は単一値だけで読みます。空の一覧は子のないグループ、一覧自体が null なら null の単一値です。
 
 ## 項目を実行時に選び、入れ子の一覧をたどる {#lists}
 

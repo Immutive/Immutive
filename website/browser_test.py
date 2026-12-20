@@ -11,6 +11,9 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from playground_test import playground_states
+from search_test import check_queries
+
 MOUNT = "/StructuralView/preview/"
 
 
@@ -161,7 +164,17 @@ def introduction(page, base, snippets, lang, packages):
         if (term in hero.inner_text()) != present:
             raise AssertionError(f"Landing page does not match release for {feature}")
     expect(page.locator("#primary a")).to_have_count(3)
-    expect(page.locator("#main a[href*='playground/'], #main a[href*='examples/']")).to_have_count(0)
+    expect(page.locator(".try-next a[href$='playground/?scope=time']")).to_be_visible()
+    expect(page.locator(".try-next a[href$='examples/']")).to_be_visible()
+    expect(page.locator(".prerequisite a[href$='adoption/#manual']")).to_be_visible()
+    expect(page.locator(".prerequisite")).to_contain_text("Data.StructureFields")
+    available = {name.rsplit(".", 1)[-1].lower() for name in packages}
+    links = ["core"] + [name for name in ("validation", "editing") if name in available]
+    if available & {"blazor", "wpf", "winforms"}:
+        links.append("ui")
+    expect(page.locator(".package-links a")).to_have_count(len(links))
+    for slug in links:
+        expect(page.locator(f".package-links a[href$='/{slug}/']")).to_be_visible()
     expect(page.locator("#continue")).to_be_hidden()
     page.locator("[data-file=compare]").click()
     expect(page.locator("a[href$='guide/#run']")).to_be_visible()
@@ -181,6 +194,12 @@ def introduction(page, base, snippets, lang, packages):
         fits(page)
         expect(page.locator(".sidebar a[aria-current]")).to_have_count(1)
         expect(page.locator(".sidebar a[href$='examples/']")).to_have_count(1)
+        if chapter in ("editing", "display") and page.viewport_size["width"] >= 390:
+            # Check edges as well as the page itself. Tables can scroll independently.
+            clipped = page.locator("article .table-scroll").evaluate_all(
+                "nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.innerText.slice(0, 60))")
+            if clipped:
+                raise AssertionError(f"{chapter} comparison tables need horizontal scrolling: {clipped}")
         if chapter in ui:
             image = page.locator("article img").first
             expect(image).to_be_visible()
@@ -192,7 +211,7 @@ def introduction(page, base, snippets, lang, packages):
         page.locator("article a[rel=next]").click()
     expect(page).to_have_url(base + "api/")
     page.goto(base + "guide/")
-    page.locator("article details summary").click()
+    page.locator("article details:has(.copyable) summary").click()
     page.locator("article details .copyable button").click()
     page.wait_for_function("async code => (await navigator.clipboard.readText()) === code", arg=snippets["starter"])
     page.goto(base + "concepts/")
@@ -291,6 +310,12 @@ def home(page, base, snippets):
                 expect(control).to_be_hidden()
         fits(page)
 
+    preview = page.locator(".preview")
+    expect(preview.locator("pre")).to_have_text(snippets["basicBoth"])
+    expect(preview.locator("tbody tr > *")).to_have_text(["A", "Position.X", "10", "15", "B", "Position.X", "20", "25"])
+    expect(preview.locator("tbody tr").last).to_be_in_viewport(ratio=1)
+    expect(preview.locator("pre")).to_be_in_viewport(ratio=1)
+    page.locator(".start-links a[href='#demo']").click()
     step("model", "tree")
     expect(keep).to_be_hidden()
     expect(code).to_have_text(snippets["basicModel"])
@@ -594,12 +619,14 @@ def visit(browser, root, site, screens, lang, width, height):
             expect(page.locator("#menu")).to_be_focused()
             page.reload()
         search(page, base)
+        check_queries(page, base, lang, meta["packages"])
         page.goto(base + "examples/")
         fits(page)
         home(page, base, snippets)
         introduction(page, base, snippets, lang, meta["packages"])
         packages_and_api(page, base, meta["packages"])
         independent_tabs(page, base, snippets)
+        playground_states(page, base, snippets, lang)
         compare(page, base, screens, lang, snapshot, snippets)
         if "Immutive.StructuralView.Editing" in meta["packages"]:
             edit(page, base, screens, lang)

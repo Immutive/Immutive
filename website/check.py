@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 from zipfile import ZipFile
 
+import reader_test
+
 
 def require(condition, message):
     if not condition:
@@ -247,6 +249,8 @@ def check(site):
     check_coverage(site, pages, meta)
     size = sum(check_search(site, pages, lang) for lang in ("en", "ja"))
     check_sample(site, editing)
+    for lang in ("ja", "en"):
+        reader_test.evaluate(site, lang)
     print(f"{meta['version']}: {len(pages)} pages, {size} search entries, links, bilingual code and sample OK")
 
 
