@@ -1,8 +1,16 @@
 ## 変更の目的と関連 Issue
 
+Refs <!-- #番号（未完了の Issue） -->
+
+Evidence <!-- 検査名と結果またはリンク -->
+
+Remaining <!-- 残件と追跡先。なければ「なし」 -->
+
 ## 確認結果
 
-[Immutive 共通開発方針 第1版](https://github.com/Immutive/.github/blob/50e00a3130f13f6956a0cfc5e5eecbd9875d9de1/README.md) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
+<!-- 方針改訂時は [反映手順](https://github.com/Immutive/.github/blob/main/docs/operations.md) に従う -->
+
+[Immutive 共通開発方針 第2版](https://github.com/Immutive/.github/blob/021c600ce6b2524185776a677749542eb500c8fc/policy/development.md) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
 
 <!-- 1.x は公開済み 1.0.0 との API 照合を維持する。等価性、比較器、スナップショット、診断のうち影響する振る舞いを別途確認する。 -->
 
