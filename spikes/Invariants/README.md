@@ -5,6 +5,8 @@
 
 ```sh
 python spikes/Invariants/verify.py
+# このディレクトリだけを別の場所にコピーした場合は、その中で実行
+# python verify.py --standalone
 ```
 
 一時ディレクトリで Runtime と Generator を単一のローカル NuGet にし、Domain がそれだけを参照して構築する。StructuralView の DLL が出力されると失敗する。スキーマ統合は同じ DeliveryWindow の定義に属性を追加し、一時コピーの StructuralView で検証する。手元の src は変更しない。パッケージ復元には NuGet への接続が必要。

@@ -1,5 +1,6 @@
 """Local experiment only. All integration changes go into a temporary copy."""
 import os
+import sys
 from pathlib import Path
 from shutil import copytree, copy2, ignore_patterns
 from subprocess import run, PIPE, STDOUT
@@ -45,6 +46,8 @@ def integrate(src):
 def build(project, action="build", failure=None):
     command = ["dotnet", action, project, "-c", "Release", "--disable-build-servers", "-m:1",
                "-p:NuGetAudit=false", f"-p:RestoreAdditionalProjectSources={feed}"]
+    if project == "trial/Domain":
+        command += ["--source", str(feed)]
     if action == "pack":
         command += ["-o", str(feed), "-p:Version=0.0.1-spike252"]
     result = run(command, cwd=work, stdout=PIPE, stderr=STDOUT, text=True)
@@ -64,24 +67,27 @@ with TemporaryDirectory() as folder:
     feed.mkdir()
     # Isolate the unpublished package even when a previous experiment used the same version.
     os.environ["NUGET_PACKAGES"] = str(work / "packages")
-    for file in ("Directory.Build.props", "global.json", "LICENSE"):
-        copy2(root / file, work)
-    for source, target in [(here, work / "trial"), (root / "src", work / "src"),
-                           (root / "tests/ValidationContracts", work / "tests/ValidationContracts")]:
-        copytree(source, target, ignore=ignore_patterns("obj", "bin", "__pycache__"))
-    for file in ("Directory.Build.targets", "UseCase.cs"):
-        copy2(root / "tests" / file, work / "tests")
-    integrate(work / "src")
+    ignore = ignore_patterns("obj", "bin", "__pycache__")
+    copytree(here, work / "trial", ignore=ignore)
+    if "--standalone" not in sys.argv:
+        for file in ("Directory.Build.props", "global.json", "LICENSE"):
+            copy2(root / file, work)
+        for relative in ("src", "tests/ValidationContracts"):
+            copytree(root / relative, work / relative, ignore=ignore)
+        for file in ("Directory.Build.targets", "UseCase.cs"):
+            copy2(root / "tests" / file, work / "tests")
+        integrate(work / "src")
     build("trial/Runtime", "pack")
     build("trial/Domain")
     output = work / "trial/Domain/bin/Release/net11.0"
     if list(output.glob("*StructuralView*.dll")):
         raise RuntimeError("Unexpected dependency")
     run(["dotnet", output / "Domain.dll"], check=True)
-    build("trial/Integration")
-    run(["dotnet", work / "trial/Integration/bin/Release/net11.0/Integration.dll"], check=True)
-    build("tests/ValidationContracts")
-    run(["dotnet", work / "tests/ValidationContracts/bin/Release/net11.0/ValidationContracts.dll"], check=True)
+    if "--standalone" not in sys.argv:
+        build("trial/Integration")
+        run(["dotnet", work / "trial/Integration/bin/Release/net11.0/Integration.dll"], check=True)
+        build("tests/ValidationContracts")
+        run(["dotnet", work / "tests/ValidationContracts/bin/Release/net11.0/ValidationContracts.dll"], check=True)
     model = work / "trial/DeliveryWindow.cs"
     original = model.read_text(encoding="utf8")
     for before, after, error in [

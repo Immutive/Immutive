@@ -1,0 +1,11 @@
+<Project>
+  <!-- The experiment must build outside StructuralView with its own defaults. -->
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <Version>0.0.1-spike252</Version>
+  </PropertyGroup>
+</Project>
