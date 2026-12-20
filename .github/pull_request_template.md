@@ -1,3 +1,16 @@
+<!-- Use one reference per line, with the actual issue and its acceptance IDs. See eng/github-operations.md.
+1 行に 1 件。例は Refs #240 GOV1 GOV2。継続する場合は Refs。全条件を満たし自動終了してよい場合だけ Closes。
+https://github.com/Immutive/StructuralView/blob/main/eng/github-operations.ja.md -->
+
+Refs <!-- #number ID ... -->
+
+Evidence <!-- test and result or link / 検査名と結果またはリンク -->
+
+Remaining <!-- follow-up or none / 残件と追跡先。なければ「なし」 -->
+
+<!-- If closed without merging, add Decision and the reason on one line.
+未統合で閉じる場合は Decision とその理由・後続を 1 行で追記。 -->
+
 ## 変更する利用場面
 
 関連する Issue、[利用場面](https://github.com/Immutive/StructuralView/blob/main/docs/use-cases.ja.md)の番号と、利用者の操作で何が変わるかを記載してください。

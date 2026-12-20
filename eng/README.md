@@ -15,7 +15,11 @@ python eng/dev.py check bookmarks --base origin/main
 
 | After `python eng/dev.py` | What it does |
 |---|---|
-| `resume` | Read the version, design principles, Git status, last commit and changes. Check issues and PRs separately. |
+| `resume [--github]` | Read design and local Git state. Add GitHub release and open work when starting or resuming. |
+| `report progress` | Show [GitHub tracking](github-operations.md), next steps, outstanding decisions, manual checks and revisit triggers. |
+| `check github [--release NUMBER]` | Check all records and transfers and optionally a release milestone. Retrieval failures are errors even with `--warn-only`. |
+| `check issue NUMBER` / `check roadmap` | Check a single issue and its criteria, or the roadmap, ancestry and classifications. |
+| `check handoff` | Run progress and all tracking checks before handing off or reporting completion. |
 | `trace [--base REF] [--roslyn] [--proposal FILE]` | Write a trace graph and review findings as HTML and JSON. |
 | `context` | Find design decisions and checks by request, path or Git diff. |
 | `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. |
@@ -27,7 +31,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check release PACKAGE --sha256 HASH` | Check a download against the packaging workflow digest, the local release tag and the Release build. [Steps](../docs/distribution.md#check-a-downloaded-file) |
 | `check nuget VERSION --sha256 HASH` | Read the public GitHub release, tag and package. Add `--published` to verify the NuGet.org copy and restore with both SDKs. [Steps](#publish-an-existing-release-to-nugetorg) |
 | `check published` | Read the live Pages site over HTTPS. Verify URLs, language and revision against HEAD before testing the published app. No deployment. |
-| `check pr NUMBER` | With authenticated GitHub CLI, check a clean checkout, a same-repository PR to main, fast-forward ancestry, merge status and the latest Verify run. Review comments and recheck the head before integrating. |
+| `check pr NUMBER` | Warn about missing issue and acceptance links. With authenticated GitHub CLI, check a clean checkout, a same-repository PR to main, fast-forward ancestry, merge status and the latest Verify run. Review comments and recheck the head before integrating. |
 
 For `check bookmarks` and `check site`, `REF` defaults to local `origin/main`. No fetch is implicit. Use a known previous commit when both refs point at the same revision. CI uses the PR base or the previous main commit. Keep old anchors with `<a id="old-heading"></a>`. The check applies the current renderer to both sets of sources. If routing or slug generation changes, also compare the generated sites.
 

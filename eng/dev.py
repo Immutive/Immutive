@@ -31,7 +31,10 @@ def run(script, *args):
 def parser():
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     verbs = cli.add_subparsers(dest="verb", required=True)
-    verbs.add_parser("resume", help="作業ツリーの状態と設計の参照先を確認")
+    start = verbs.add_parser("resume", help="作業ツリーの状態と設計の参照先を確認")
+    start.add_argument("--github", action="store_true", help="GitHub から未完了の課題と追跡先も取得")
+    reports = verbs.add_parser("report", help="進捗を読み取る")
+    reports.add_argument("subject", choices=["progress"])
     trace = verbs.add_parser("trace", help="作業ツリーから目的・設計・検証のグラフと整理候補を生成")
     trace.add_argument("--base", help="ローカルにある Git 基準版から消えた文書上の関係を確認")
     trace.add_argument("--proposal", type=Path, help="ローカルの Issue 本文から要件案・関連例・検証先候補を追加")
@@ -50,6 +53,13 @@ def parser():
     contracts = tests.add_parser("contracts", help="軽量検査、実行例、ライブラリ、パッケージを検査")
     contracts.add_argument("--aot", action="store_true", help="Linux x64 で Native AOT の経路を選択")
     tests.add_parser("identity", help="Git の実効名義をローカルの設定と照合")
+    github = tests.add_parser("github", help="GitHub の全 Issue・PR・マイルストーンと移管先を検査")
+    github.add_argument("--warn-only", action="store_true", help="管理上の不備は警告に留める。取得失敗はエラー")
+    github.add_argument("--release", type=int, metavar="MILESTONE", help="配布候補のマイルストーン番号")
+    issue = tests.add_parser("issue", help="対象 Issue の要件・移管先と関連 PR を検査")
+    issue.add_argument("number", type=int)
+    tests.add_parser("roadmap", help="ロードマップと親子関係を検査")
+    tests.add_parser("handoff", help="未完了項目・次の確認を表示し、引き継ぎ前に全体を検査")
     pr = tests.add_parser("pr", help="現在の HEAD と PR、main、最新の Verify の状態を照合")
     pr.add_argument("number", type=int)
     packages = tests.add_parser("packages", help="開発版の全パッケージを作成し、導入を検査")
@@ -76,7 +86,12 @@ def parser():
 
 def execute(args):
     if args.verb == "resume":
-        return resume()
+        resume()
+        if not args.github:
+            return
+    if args.verb in ("resume", "report"):
+        import github_audit
+        return github_audit.run("progress", warn_only=True)
     if args.verb == "trace":
         from trace_graph import generate
         return generate(ROOT, args.base, args.roslyn, args.proposal)
@@ -100,6 +115,12 @@ def execute(args):
     elif target == "pr":
         from verify_pr import check_pr
         check_pr(ROOT, args.number)
+        import github_audit
+        github_audit.run("pr", args.number, warn_only=True)
+    elif target in ("github", "issue", "roadmap", "handoff"):
+        import github_audit
+        github_audit.run(target, getattr(args, "number", None), warn_only=getattr(args, "warn_only", False),
+                         release=getattr(args, "release", None))
     elif target == "packages":
         from package_set import check_packages
         check_packages(ROOT, args.output.resolve())

@@ -15,7 +15,11 @@ python eng/dev.py check bookmarks --base origin/main
 
 | `python eng/dev.py` に続ける指定 | 確認すること |
 |---|---|
-| `resume` | 開発版、設計の原則、Git の状態、最後のコミットと差分を表示します。Issue と PR は別途照合します。 |
+| `resume [--github]` | 設計と Git の状態を確認。着手・再開時は GitHub の公開版と未完了課題を追加します。 |
+| `report progress` | [GitHub 運用](github-operations.ja.md)の一覧、次の操作、判断・実機待ち、保留と再検討条件を表示します。 |
+| `check github [--release 番号]` | 全件と移管を照合し、指定時は配布候補のマイルストーンも確認。`--warn-only` でも取得失敗はエラーです。 |
+| `check issue 番号` / `check roadmap` | 個別の受入条件と追跡先、またはロードマップ、親子関係、分類を確認します。 |
+| `check handoff` | 完了報告の前に進捗と全件の検査をまとめて実行します。 |
 | `trace [--base REF] [--roslyn] [--proposal FILE]` | 目的とコードの関係、整理候補を HTML と JSON に出力します。 |
 | `context` | 変更内容、ファイル、Git 差分から設計と検証先を検索します。 |
 | `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 |
@@ -27,7 +31,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
 | `check nuget VERSION --sha256 HASH` | GitHub の公開版、タグと配布物を照合する。`--published` を付けると NuGet.org の署名と両 SDK での導入も検査する。[手順](#github-の配布物を-nugetorg-で公開する) |
 | `check published` | 公開済み Pages を HTTPS で読み、URL、言語、HEAD との一致を確認してからアプリを操作します。公開処理は行いません。 |
-| `check pr NUMBER` | 認証済み GitHub CLI で、作業ツリー、同一リポジトリの main 宛て PR、早送りの可否、競合、最新の Verify を照合します。統合前にレビュー内容と最新のコミットを確認してください。 |
+| `check pr NUMBER` | Issue と受入条件の不備は警告します。認証済み GitHub CLI で、作業ツリー、同一リポジトリの main 宛て PR、早送りの可否、競合、最新の Verify を照合します。統合前にレビュー内容と最新のコミットを確認してください。 |
 
 `check bookmarks` と `check site` の `REF` の既定値は手元の `origin/main` です。自動取得はしません。同じ版を指す場合は以前のコミットを指定します。CI は PR の比較元か更新前の main を使います。見出しを変えたら `<a id="old-heading"></a>` で旧リンクを維持できます。両方の原稿を現在の規則で変換するので、URL や見出し ID の生成規則を変える場合は生成済みのサイト同士も照合してください。
 

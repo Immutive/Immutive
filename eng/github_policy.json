@@ -1,0 +1,12 @@
+{
+  "roadmap": 16,
+  "structured_from": 240,
+  "classification_labels": ["bug", "documentation", "enhancement", "question", "accessibility"],
+  "next": {
+    "work": "開発・検証",
+    "decision": "判断待ち",
+    "device": "実機確認待ち",
+    "reader": "初見評価待ち",
+    "hold": "保留"
+  }
+}
