@@ -132,8 +132,6 @@ def consume(native, *, package=None, source=ROOT):
                     run(labels / "ResourceClient", cwd=root)
                 print(f"{target} Native AOT のパッケージ利用例 {1 + bool(resources)} 本を確認しました。", flush=True)
         else:
-            if (source / "eng/compat.py").is_file():
-                run(sys.executable, source / "eng/compat.py", next(feed.glob("*.nupkg")), cwd=source)
             if source == ROOT or (source / "docs/package-usage.md").is_file():
                 from verify_usage import verify_usage
                 verify_usage(next(feed.glob("*.nupkg")), source)

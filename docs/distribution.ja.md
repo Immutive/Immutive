@@ -58,7 +58,7 @@ PowerShell では `Get-FileHash Immutive.StructuralView.0.4.0.nupkg -Algorithm S
 
 ### v0.2.0 の基準を照合する
 
-旧版 v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。[CI で使う値](../.github/workflows/verify.yml)と一致することを確認します。別の版では、その版のリリースノートに記載された値を使ってください。
+手動の[性能比較](assurance.ja.md)で使う v0.2.0 の SHA-256 は `96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae` です。別の版では、その版のリリースノートに記載された値を使ってください。
 
 ## 利用条件を確認する
 

@@ -2,7 +2,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 import dev
@@ -27,6 +27,15 @@ class PolicyTests(TestCase):
                 with redirect_stdout(StringIO()) as output:
                     policy.notice(Path(folder))
                 self.assertEqual(bool(output.getvalue()), expected)
+
+    @skipUnless(policy.is_v0(dev.ROOT), "v0 development policy")
+    def test_candidate_checks_do_not_require_previous_v0_packages(self):
+        # Release-tag verification and manually selected performance comparisons are separate.
+        old_package = (r"eng/compat[.]py|gh release download ['\"]?v0[.]|"
+                       r"Immutive[.]StructuralView[.]0[.]\d+[.]\d+[^/ ]*[.]nupkg")
+        for path in (".github/workflows/verify.yml", "eng/verify.py"):
+            for number, line in enumerate((dev.ROOT / path).read_text(encoding="utf-8").splitlines(), 1):
+                self.assertNotRegex(line, old_package, f"{path}:{number}")
 
     def test_only_added_candidates(self):
         diff = """+++ b/src/Adapter.cs

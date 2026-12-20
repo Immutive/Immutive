@@ -14,7 +14,7 @@ Reproduce the mismatch between the screen and report with [example 48](Scenarios
 
 For customization, use the [three quote examples](../docs/first-schema.md). Show the model first and copy each complete program with its record at the end. Verify each output and the `--price-only` branch.
 
-Start with the [multilingual quick start](../docs/quick-start.md) before the [matching tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate. The [binary compatibility check](../eng/compat.py) runs consumers built against v0.3.0 and v0.4.0.
+Start with the [multilingual quick start](../docs/quick-start.md) before the [matching tutorial](../docs/package-usage.md). The package checks [run the documented commands](../eng/verify_usage.py) on both SDKs using the actual release candidate.
 
 The Playground shows a labeled recording of example 48 on the default page, for matching inputs and when JavaScript is disabled. When a different example or input is requested, keep the links to both indexes and suppress the unrelated recording during startup and on failure. The browser checks cover startup delays, a failed script request, missing WebAssembly and retrying the same link. They also check both languages with JavaScript disabled. An actual startup error must only appear after the failure.
 
@@ -89,7 +89,7 @@ git diff --no-index site/expected.json artifacts/playground-api/expected.json
 - [The build](verify_examples.py) executes inputs 1–99 under `en-US` and `ja-JP` on .NET 10 and 11, checks repeatability, compares the runtimes and verifies the approved results. [Chromium](smoke.py) opens each example in both languages under the Pages subpath. It compares the input, output, source, command and URL at 7 and 33 and checks the order editor, saved settings and recovery from load errors.
 - [Roslyn](../eng/PlaygroundApi/Inventory.cs) reads the public declarations of `Immutive.StructuralView.dll` and binds the published C# with the project's references and generator. The check distinguishes overloads, property reads and initialization, attributes, callbacks and individual enum values. Only sources registered in the Playground count. A test or an example mentioned solely in a guide cannot satisfy it.
 - Coverlet checks .NET 10 execution at the call, constant or callback. It uses the enclosing expression or statement when there is no sequence point on that line. Type and attribute use is checked by the compiler. A line hit alone cannot distinguish two calls on the same line or establish the meaning of a result. Review the scenario and keep focused regression tests.
-- The inventory counts authored APIs. Compiler-generated record helpers and members generated into each application model have separate [compatibility checks](../docs/compatibility.md). The [IL reference report](../eng/ApiUsage/README.md) also includes tests and generated code. Its totals use different rules.
+- The inventory counts authored APIs. It excludes compiler-generated record helpers and members generated into each application model. The [IL reference report](../eng/ApiUsage/README.md) also includes tests and generated code. Its totals use different rules.
 
 ## Update and publish
 

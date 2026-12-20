@@ -67,7 +67,7 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 [取得済みのツリーのテスト](../tests/ChangeReuse/ReuseBoundaries.cs) では一つの注文を別の二つの注文と並行して比較します。取得済みの値と条件判定の失敗を共有し、比較を終えた相手のキーを保持しないことを確認します。[注文の例](../examples/OrderReview/Program.cs) では単価が 100 から 50 に下がる明細を、[在庫の例](../examples/OrderReview/Stock.cs) では辞書と集合のキーの大文字と小文字を変え、再比較と検索の結果を検査します。
 
-[パッケージ更新時の確認](compatibility.ja.md) では v0.2.0 の公開宣言、生成結果と診断に対する差分を検査します。基準版の nupkg も指定すると、実ファイルを使って保存した選択の相互復元と DLL 差し替えを検査できます。
+現行版の[公開 API と説明](../website/reference/README.ja.md)、[生成コードと診断](../tests/StructuralView.GeneratorTests/Program.cs)、[保存した選択と照合規則](../tests/SelectionContracts/Program.cs)を検査します。v0 では旧パッケージとの互換性は検査しません。[アプリを更新するときの確認事項](compatibility.ja.md)
 
 [新規アプリの手順](package-usage.ja.md) と [モデルとアプリを分ける手順](../skills/structuralview/SKILL.ja.md) は、SDK 10 と 11 でそれぞれ新しいディレクトリと空のキャッシュから実行します。復元したファイル、表示例、同梱 README の参照先は [導入の検査](../eng/verify_usage.py) で照合します。
 

@@ -44,7 +44,7 @@ def review(change, paths, lines):
         layers.update([2, 5])
     if hit("可能に|できるよう|機能追加|既定で|サポート|support for"):
         layers.update([2, 4, 5])
-    if hit("公開|API|属性|簡素化|廃止|統合|一本化|破壊的|Attribute|Generator|compat/"):
+    if hit("公開|API|属性|簡素化|廃止|統合|一本化|破壊的|Attribute|Generator|eng/sdk10/|website/reference/"):
         layers.update([3, 4, 5])
     if hit("高速|性能|最適化|割り当て|メモリ|不具合|修正|src/|benchmarks/|performance|optimi[sz]"):
         layers.update([4, 5])

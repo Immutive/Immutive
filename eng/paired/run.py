@@ -1,4 +1,4 @@
-"""固定した二つのパッケージを同じプログラムで交互に計測する。"""
+"""候補パッケージを計測する。比較元も指定した場合は二つを交互に計測する。"""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -79,9 +79,9 @@ def review(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("baseline", type=Path)
+    parser.add_argument("baseline", type=Path, nargs="?", help="手動計測で比較に使うパッケージ")
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--quick", action="store_true", help="32 件、開始順を逆にした 2 組だけを実行")
+    parser.add_argument("--quick", action="store_true", help="32 件だけを実行。比較時は開始順を逆にした 2 組")
     parser.add_argument("--external", action="store_true", help="別プロセスで比較用の 4 パッケージを復元し、差分の内容を照合")
     args = parser.parse_args()
     home = ROOT / "artifacts/paired"
@@ -92,7 +92,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         versions = {label: build(package, root / label, False)
-                    for label, package in (("base", args.baseline), ("head", args.candidate))}
+                    for label, package in (("base", args.baseline), ("head", args.candidate)) if package}
         if args.external:
             build(args.candidate, root / "external", True)
         (out / "inputs.json").write_text(json.dumps({"packages": versions, "sizes": sizes,
@@ -105,15 +105,19 @@ def main():
                     cwd=root / label, text=True)
                 (out / f"{target}-{batch}-{label}.tsv").write_text(result, encoding="utf-8")
                 return read(result, sizes)
-            rows = []
-            for i in range(2 if args.quick else 6):
-                labels = ("base", "head") if i % 2 == 0 else ("head", "base")
-                pair = {label: execute(label, i) for label in labels}
-                rows.extend((pair["base"], pair["head"]))
-            with (out / f"{target}-summary.tsv").open("w", encoding="utf-8") as stream:
-                print("size\tpattern\tmethod\toperation\tresult\tbase_us\thead_us\tbase_B\thead_B\ttime_ratio", file=stream)
-                for row in review(rows):
-                    print("\t".join(row), file=stream)
+
+            if args.baseline:
+                rows = []
+                for i in range(2 if args.quick else 6):
+                    labels = ("base", "head") if i % 2 == 0 else ("head", "base")
+                    pair = {label: execute(label, i) for label in labels}
+                    rows.extend((pair["base"], pair["head"]))
+                with (out / f"{target}-summary.tsv").open("w", encoding="utf-8") as stream:
+                    print("size\tpattern\tmethod\toperation\tresult\tbase_us\thead_us\tbase_B\thead_B\ttime_ratio", file=stream)
+                    for row in review(rows):
+                        print("\t".join(row), file=stream)
+            else:
+                execute("head", 0)
             if args.external:
                 execute("external", "probes")
 

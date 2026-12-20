@@ -12,7 +12,7 @@
 
 表の後で、[項目を選んで結果を識別する方法](#項目を選び結果を識別する)と[矩形配列の型に ID を割り当てる方法](#矩形配列の型に-id-を割り当てる)を紹介します。
 
-表は `Immutive.StructuralView` の公開型を主な操作ごとに一度ずつ掲載します。`<>` と `<,>` は型引数が一つと二つの型を区別します。生成器がモデル側に追加する型・診断は[別アセンブリの利用と互換性の検査](compatibility.ja.md)で扱います。
+表は `Immutive.StructuralView` の公開型を主な操作ごとに一度ずつ掲載します。`<>` と `<,>` は型引数が一つと二つの型を区別します。モデルに追加される型については[生成に対応したモデル](generated-shapes.ja.md)と[生成器の診断](../src/StructuralView.Generator/README.ja.md)を参照してください。
 
 操作の代表例は、定義の [`Define` と `From`](schema-sources.ja.md)、選択・評価・比較の [`Select`、`Read`、`Compare`](selection.ja.md)、表示の [`ForDisplay`](display.ja.md)、出力の [`RenderMarkdown`、`WriteJson`](rendering.ja.md) です。
 
