@@ -147,9 +147,10 @@ class GuideEntryTests(unittest.TestCase):
     def test_site_links(self):
         for name, locale in (("README.md", ""), ("README.ja.md", "ja/")):
             site = f"https://immutive.github.io/StructuralView/{locale}"
-            for page in (self.root / name, self.root / "docs" / name):
+            for page, routes in ((self.root / name, ("", "concepts/", "api/")),
+                                 (self.root / "docs" / name, ("", "playground/", "docs/"))):
                 links = re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8"))
-                for path in ("", "playground/", "docs/"):
+                for path in routes:
                     with self.subTest(page=page, path=path):
                         self.assertIn(site + path, links)
 
@@ -162,8 +163,8 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"](docs/{name})", intro)
                 self.assertIn(f"](overview{locale}.md)", index)
                 overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
-                locale_path = "ja/" if locale else ""
-                prefix = f"https://immutive.github.io/StructuralView/{locale_path}docs/overview/#"
+                version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", intro)
+                prefix = f"https://github.com/Immutive/StructuralView/blob/v{version}/docs/overview{locale}.md#"
                 targets = set(re.findall(re.escape(prefix) + r"([^)]+)\)", intro))
                 required = ({"公開版を追加する", "ソースからパッケージを作る"} if locale else
                             {"install-the-published-version", "build-the-package-from-source"})

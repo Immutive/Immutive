@@ -31,12 +31,12 @@ python -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 `sv-pages-archive` はソースから独立した静的成果物のブランチ。各ディレクトリには言語別ガイド、移行情報、API、Examples、Playground、検索索引、実行資産、サンプル、製品 SHA とパッケージ一覧がある。`catalog.json` は製品 SHA、説明の改訂 SHA、パッケージ、容量、内容のダイジェストを保持する。配備時にハッシュを照合し、各版のページ一覧と共通の `versions.json` を生成する。過去版の原稿コピーや一括再コンパイルは不要。更新していない版からも新しい版を選べる。
 
-## 本番を切り替えると決めた後だけ行う操作
+## 公開と切り戻し
 
-1. 既存の公開処理が完了したことを確認する。Pages の公開元を GitHub Actions に設定し、`github-pages` 環境の承認規則と `sv-pages-archive` への Actions の書き込み権限を確認する。アーカイブを保護し、強制更新と削除を許可しない。
-2. リポジトリ変数 `SV_VERSIONED_PAGES` を `true` にする。既定では従来の [Publish Pages](../.github/workflows/pages.yml) だけが本番を更新できる。変数を切り替えると有効なワークフローが入れ替わる。
-3. main の Verify 成功後、Versioned Pages を main で `refresh`、初回のみ `initialize=true` で実行する。アーカイブ消失時は初期化せず、バックアップを復旧する。
-4. サマリーのアーカイブ SHA を記録し、公開先の両言語、既定版、旧版から最新版へのリンク、検索、ダウンロード、Playground を確認する。配備は製品の公開や機能の採否を決定しない。
+1. Pages の公開元を GitHub Actions とし、`github-pages` 環境を main に限定する。Actions に `sv-pages-archive` の追記を許可し、このブランチの強制更新と削除を GitHub のルールで禁止する。
+2. リポジトリ変数 `SV_VERSIONED_PAGES` が未設定または `true` なら Versioned Pages が公開する。`false` の場合のみ、切り戻し用の [Publish Pages](../.github/workflows/pages.yml) が有効になる。その他の値ではどちらも配備しない。切替前に両方の実行と承認待ちが終了したことを確認する。旧サイトに戻すときは最新の main で成功した Verify のサイト成果物が残っていることを確認し、`false` に変更して Publish Pages を main で実行する。
+3. 再配備は main の Verify 成功後、Versioned Pages を main で `refresh` する。初回だけ独立ブランチに空の `catalog.json`（`{}`）を用意するか、手動で `initialize=true` を指定する。保管履歴が一度でも存在した場合は再初期化せず、消失時はバックアップを復旧する。
+4. サマリーのアーカイブ SHA を記録する。公開対象の main で `python eng/dev.py check published` を実行し、既定版、NuGet の旧入口、開発版の SHA、日英の検索、ダウンロード、チュートリアルと C# の実行を確認する。旧版があるときは最新版へのリンクも確認する。配備は製品の公開や機能の採否を決定しない。
 
 以後は main の Verify または NuGet.org ワークフロー成功時に同期する。GitHub の公開済み v1 以降の正式タグを列挙し、未保管版だけを追加する。タグの main への統合、Verify、リリースのハッシュ、製品 SHA、既知の依存関係、NuGet.org の署名と所有者、署名を除く配布物の一致を確認する。該当タグの生成コードを使い、明示した公開パッケージでビルドしてブラウザーでも検査する。公開セットは配布済みファイルで決まり、開発ツリーにある候補は自動追加しない。インデックス反映待ちなら反映後に `verify-published` または `refresh` を再実行する。
 

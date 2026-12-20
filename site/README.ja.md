@@ -1,5 +1,7 @@
 # ドキュメントと Playground を手元で動かす
 
+> v0 の回帰検査と切り戻しのための手順です。通常の公開と開発には[公式サイトの運用手順](../website/operations.ja.md)を使います。以下の公開手順は旧サイトが有効な場合だけ適用します。
+
 [English](README.md) ・ [ガイド一覧](../docs/README.ja.md) ・ [Playground を開く](https://immutive.github.io/StructuralView/ja/playground/)
 
 目次やガイドの変更前に、[Pages の目的と全体設計](EDITORIAL.ja.md)を確認します。

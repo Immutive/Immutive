@@ -1,5 +1,7 @@
 # Build the documentation and Playground
 
+> These instructions cover v0 regression tests and rollback. Use the [website operations guide](../website/operations.md) for normal development and publication. The deployment instructions below apply only when the legacy site is enabled.
+
 [日本語](README.ja.md) · [Guides](../docs/README.md) · [Open Playground](https://immutive.github.io/StructuralView/playground/)
 
 Read the [Pages editorial policy and site structure](EDITORIAL.md) before changing navigation or guides.

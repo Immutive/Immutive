@@ -206,6 +206,9 @@ def check_mounted_runtime(site):
             urls, errors = [], []
             page.on("response", lambda response: urls.append(response.url))
             page.on("pageerror", lambda error: errors.append(str(error)))
+            for lang in ("", "ja/"):
+                page.goto(base + lang + "docs/?source=package#inputs")
+                expect(page).to_have_url(base + "v/1.0.1/" + lang + "concepts/?source=package#inputs")
             page.goto(base + "ja/")
             page.locator("[data-file=compare]").click()
             choose(page, "b")
