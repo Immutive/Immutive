@@ -16,6 +16,7 @@ internal static class Program
                 Directory.CreateDirectory(folder);
                 WpfDemo.Run(Path.Combine(folder, "wpf.png"));
                 WinFormsDemo.Run(Path.Combine(folder, "winforms.png"));
+                Addresses.Check();
                 break;
             default:
                 throw new ArgumentException("Use --wpf, --winforms or --capture <directory>.");

@@ -6,9 +6,13 @@
 
 最初に ID と座標だけの一覧を使う。スカラー（`Id`、`X`、`Y`）、グループ（`Position`）、繰り返し（`Items`）の 3 種類を、C# の宣言とツリーで対応させる。選択、読み取り、比較にも同じ点の一覧を使う。
 
-主な入口は 3 つ。「チュートリアル」はトップの `#demo`、「ガイド」は[スキーマとデータ](content/concepts.ja.md)を開く。「API」では型やメンバーを直接調べられる。
+主な入口は 3 つ。「チュートリアル」はトップの `#demo`、「ガイド」は[パッケージの選び方](content/overview.ja.md)を開く。「API」では型やメンバーを直接調べられる。トップの比較を終えた人は[スキーマとデータ](content/concepts.ja.md)の続きを読める。
 
-ガイドは概念と機能ごとに、スキーマとデータ、選択と読み取り、[比較](content/comparison.ja.md)、表示と出力、検証と編集、[導入と実行](content/guide.ja.md)、採用判断、移行の順に読む。「検証と編集」は対象パッケージを含む版に載せる。前後の章へのリンクは共通テンプレートで生成する。決済サービスの設定を扱う応用例 `/examples/` と、その操作画面 `/playground/` は、該当する操作を説明する本文から案内する。
+[配布検査の依存定義](../eng/package_set.py)と[案内の順序](package_guides.py)から、その版の図と章を作る。利用目的から最小の参照へ、既知のパッケージから具体的なコードへ進めるようにする。[導入と実行](content/guide.ja.md)の次は Core の定義、選択と読み取り、[比較](content/comparison.ja.md)、表示と出力。検証だけ、画面なしの編集、各 UI を独立して読めるようにする。実行例、性能、採用判断、移行を別に参照できる。応用例のサービス設定は `/examples/#service` と `/playground/` で扱う。
+
+[使い分けと操作例](reference/guidance.tsv)には、同じ判断で選べる API をまとめる。ガイドの節と API の相互リンク、版別の `api/coverage/` と `api-coverage.json` は生成する。説明の対応、静的参照、実行した行を区別し、意味の妥当性は人が判断する。新しい署名や機能の追加は [API 生成の手順](reference/README.ja.md)を参照。
+
+画面例は [Windows のプロジェクト](ui/Desktop/)と [Blazor のホスト](../eng/BlazorModes/)から抜粋する。Windows では `dotnet run --project website/ui/Desktop -c Release -- --capture artifacts/screens` または Verify の desktop-screens を使う。Blazor では [ブラウザー検査](../eng/verify_blazor.py)のホストから日英の画面を撮る。表示に影響する変更では結果と代替テキストを照合し、[画像](assets/)を更新する。
 
 調査の出発点は [製品設計](../docs/design.ja.md)、[利用場面](../docs/use-cases.ja.md)、[互換性](../docs/compatibility.ja.md)と [#239](https://github.com/Immutive/StructuralView/issues/239)。過去の例と実務例は回帰検査・不足調査用に残す。
 
@@ -73,7 +77,7 @@
 「スキーマとデータ」に `basicModel`、`basicBefore`、`basicAfter`、「比較」に `basicBoth` と `basicA` を置く。最初の 4 つから [sample_build.py](sample_build.py) が ZIP の `website/quickstart/Program.cs` を組み立て、Core だけで実行する。「導入と実行」にはコード全体と実行コマンドを載せる。返り値が学習対象なら型を明示する。スキーマの属性と編集のための追加属性は分ける。入力の変換は「入力」に一度だけ載せる。
 
 1. 読者の問いと誤解しやすい反例を決める。機能を増やすたびに項目や分類を追加せず、既存の例で表せるか判断する。モデルや操作は [sample](sample/) に書き、`Program.cs` で期待値を検査する。C# の抜粋は `// <snippet name>` と `// </snippet>` で囲む。
-2. [原稿](content/)の同名の日英ペアに `{{code:name}}` を置く。見出し末尾は同じ `{#id}`。パッケージへの依存があれば `<!-- editing -->` と `<!-- /editing -->` 等で囲む。導入情報は `{{install}}` と `{{packages}}` を使い、最新版を本文に転記しない。生成時に必要なパッケージは配布物に合わせる。
+2. [原稿](content/)の同名の日英ペアに `{{code:name}}` を置く。見出し末尾は同じ `{#id}`。パッケージへの依存があれば `<!-- editing -->` と `<!-- /editing -->` 等で囲む。導入情報は `{{install}}` と `{{diagram}}`, `{{packages}}`, `{{references}}` を使い、最新版を本文に転記しない。生成時に必要なパッケージは配布物に合わせる。
 3. [API 更新手順](reference/README.ja.md)と [生成と版管理](operations.ja.md)に従って `python eng/dev.py check quick` と `python eng/dev.py check website` を実行する。トップは「B のみ」で「B は変更しない」を選んだ場合も含め、全 6 通りの結果を C# と照合する。Playground は WASM とコンソールの結果を照合する。リンク、言語、検索、実際の表示を確認する。版をまたぐ変更は訂正・復旧を試す。
 4. 採用範囲は [#16](https://github.com/Immutive/StructuralView/issues/16)、編集は [#171](https://github.com/Immutive/StructuralView/issues/171)、実機は [#191](https://github.com/Immutive/StructuralView/issues/191) で確認する。開発版での検証だけでは安定化の根拠にしない。
 

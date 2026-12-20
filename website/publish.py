@@ -18,7 +18,7 @@ import verify_nuget as nuget
 from package_set import DEPENDENCIES
 
 REPO = "Immutive/StructuralView"
-COPY = re.compile(r"website/(?:content/[\w.-]+\.md|reference/(?:translations|supplement)\.tsv)")
+COPY = re.compile(r"website/(?:content/[\w.-]+\.md|reference/(?:translations|supplement|guidance)\.tsv)")
 
 
 def output(*args, cwd=ROOT):

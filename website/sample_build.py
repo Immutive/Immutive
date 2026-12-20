@@ -17,10 +17,11 @@ CORE = "Immutive.StructuralView"
 TESTED_CORE = "0.4.0"
 
 
-def specialize(source, editing):
+def specialize(source, editing, validation):
     """Keep only the selected release's example code, including conditional attributes."""
-    pattern = r"^#if EDITING\n(.*?)(?:^#else\n(.*?))?^#endif\n"
-    source = re.sub(pattern, lambda m: m[1] if editing else (m[2] or ""), source, flags=re.M | re.S)
+    pattern = r"^#if (EDITING|VALIDATION)\n(.*?)(?:^#else\n(.*?))?^#endif\n"
+    enabled = {"EDITING": editing, "VALIDATION": validation}
+    source = re.sub(pattern, lambda m: m[2] if enabled[m[1]] else (m[3] or ""), source, flags=re.M | re.S)
     if re.search(r"^#(if|else|endif)", source, re.M):
         raise ValueError("Unsupported conditional in sample")
     return source
@@ -40,19 +41,21 @@ def snippets(sample):
     return result
 
 
-def project(version, editing):
+def project(version, editing, validation):
     # Keep exactly one reference mode. Pin every dependency in a release download.
     props = ET.parse(HERE / "sample" / "Sample.props").getroot()
     group = props.find("PropertyGroup")
-    for key in ("SampleEditing", "DefineConstants"):
-        group.remove(group.find(key))
+    for key in ("SampleEditing", "SampleValidation", "DefineConstants"):
+        for prop in group.findall(key):
+            group.remove(prop)
     for items in props.findall("ItemGroup"):
         if (items.find("ProjectReference") is not None) != (version == "next"):
             props.remove(items)
             continue
         del items.attrib["Condition"]
         for item in list(items):
-            if "Condition" in item.attrib and not editing:
+            if ("Condition" in item.attrib and
+                    not (validation if "SampleValidation" in item.attrib["Condition"] else editing)):
                 items.remove(item)
             else:
                 item.attrib.pop("Condition", None)
@@ -98,11 +101,15 @@ def walkthrough(data):
     return imports + "\n".join([*cases, data["basicModel"]])
 
 
-def download(destination, version, sha, editing):
+def download(destination, version, sha, editing, validation):
     with ZipFile(destination, "w") as archive:
         def put(path, data):
             archive.writestr(ZipInfo(path.as_posix()), data, compress_type=ZIP_DEFLATED)
 
+        tours = ["core"] + (["validation"] if validation else []) + (["editing", "lists"] if editing else [])
+        commands = "\n".join(f"dotnet run --project website/sample -- --{tour}" for tour in tours)
+        if validation:
+            commands += "\ndotnet run --project website/validation"
         put(Path("README.md"), f"""# StructuralView · {version}
 
 Run the comparison and checks from this folder. Use a .NET 10 SDK or a .NET 11 SDK with the .NET 10 runtime.
@@ -111,6 +118,7 @@ Run the comparison and checks from this folder. Use a .NET 10 SDK or a .NET 11 S
 ```sh
 dotnet run --project website/quickstart
 dotnet run --project website/sample
+{commands}
 ```
 
 The first command runs the Core-only example from the guide.
@@ -127,20 +135,44 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
                     continue
                 data = file.read_bytes()
                 if file.suffix == ".cs":
-                    data = specialize(file.read_text(encoding="utf-8"), editing).encode()
+                    data = specialize(file.read_text(encoding="utf-8"), editing, validation).encode()
                 elif file.name == "Sample.props":
-                    data = project(version, editing)
+                    data = project(version, editing, validation)
                 put(file.relative_to(ROOT), data)
         quick = Path("website/quickstart")
         put(quick / "Quickstart.csproj", (HERE / "sample/Review.csproj").read_bytes())
-        put(quick / "Sample.props", project(version, False))
+        put(quick / "Sample.props", project(version, False, False))
         put(quick / "Program.cs", starter(snippets(HERE / "sample")))
+        if validation:
+            # A standalone consumer proves that validation works without Editing even in the full ZIP.
+            folder = Path("website/validation")
+            put(folder / "Sample.props", project(version, False, True))
+            put(folder / "Validation.csproj", """<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <Import Project="Sample.props" />
+  <ItemGroup>
+    <Compile Include="../sample/ValidationTour.cs" Link="ValidationTour.cs" />
+    <EmbeddedResource Include="../sample/Labels*.resx" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
+""")
+            put(folder / "Program.cs", """using Immutive.StructuralView;
+
+[assembly: StructureDisplayResource(typeof(Checkout.Labels))]
+Basics.ValidationTour.Run(Console.Out);
+
+namespace Checkout { public static class Labels; }
+""")
         put(Path("LICENSE"), (ROOT / "LICENSE").read_bytes())
         if version == "next":
             put(Path("Directory.Build.props"), (ROOT / "Directory.Build.props").read_bytes())
             names = ["StructuralView", "StructuralView.Generator"]
+            if validation:
+                names.append("StructuralView.Validation")
             if editing:
-                names.extend(["StructuralView.Validation", "StructuralView.Editing"])
+                names.append("StructuralView.Editing")
                 source = Path("src/Inputs/ClipboardText.cs")
                 put(source, (ROOT / source).read_bytes())
             for name in names:
@@ -157,7 +189,7 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
         raise ValueError("Expected Core and an explicit package version or next")
     out.mkdir(parents=True, exist_ok=True)
     archive = out / "sample.zip"
-    download(archive, version, sha, CORE + ".Editing" in packages)
+    download(archive, version, sha, CORE + ".Editing" in packages, CORE + ".Validation" in packages)
     with TemporaryDirectory() as folder:
         root = Path(folder)
         with ZipFile(archive) as project_zip:
@@ -190,7 +222,22 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
         dotnet("build", sample, *options)
         program = sample / "bin/Release/net10.0/Review.dll"
         dotnet(program, "--snapshots", out.resolve())
+        def exercise(name):
+            return subprocess.check_output(["dotnet", program, "--" + name], cwd=ROOT, text=True).splitlines()
+
+        if exercise("core")[0] != "x: 10 -> 15":
+            raise ValueError("Unexpected initial comparison")
+        if CORE + ".Validation" in packages:
+            dotnet("build", root / "website/validation", *options)
+            output = root / "website/validation/bin/Release/net10.0"
+            if (output / (CORE + ".Editing.dll")).exists():
+                raise ValueError("Standalone validation pulled in Editing")
+            standalone = subprocess.check_output(["dotnet", output / "Validation.dll"], cwd=ROOT, text=True)
+            if standalone.splitlines() != exercise("validation") or not standalone.startswith("101: RangeAttribute $/Points"):
+                raise ValueError("Validation results diverged")
         if CORE + ".Editing" in packages:
+            if "Accepted: False, retry: True, calls: 2" not in exercise("editing"):
+                raise ValueError("Missing failed save and retry")
             values = subprocess.check_output(["dotnet", program, "--lists"], cwd=ROOT, text=True).splitlines()
             if values != ["Original: [5, 5]", "Draft: [5, 6]", "Undo: [5, 5]", "Redo: [5, 6]",
                           "back/A.X: 20 -> 25", "front/A.X: 10 -> 10"]:

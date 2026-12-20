@@ -20,7 +20,7 @@
     <a class="brand" href="{{ local }}"><img width="31" height="31" src="{{ base }}assets/mark.svg" alt="">StructuralView</a>
     <nav id="primary" aria-label="{{ t('Main','メイン') }}">
       <a href="{{ local }}#demo" {% if home %}aria-current="page"{% endif %}>{{ t('Tutorial','チュートリアル') }}</a>
-      <a href="{{ local }}concepts/" {% if not api and not home %}aria-current="page"{% endif %}>{{ t('Guide','ガイド') }}</a>
+      <a href="{{ local }}overview/" {% if not api and not home %}aria-current="page"{% endif %}>{{ t('Guide','ガイド') }}</a>
       <a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>API</a>
     </nav>
     <div class="tools">
@@ -39,6 +39,10 @@
   <div>
     <h1>Define once. <span>View anywhere.</span></h1>
     <p>{{ overview }}</p>
+    <nav class="start-links" aria-label="{{ t('Explore','次に読む') }}">
+      <a href="{{ local }}overview/">{{ t('Choose packages','パッケージを選ぶ') }} {{ icon('arrow',15) }}</a>
+      <a href="{{ local }}guide/">{{ t('Install and run','導入と実行') }} {{ icon('arrow',15) }}</a>
+    </nav>
   </div>
   <img class="diagram" src="{{ base }}assets/views.svg" alt="{{ t('One schema connects a tree of fields to a table and a comparison.', '1つのスキーマから階層・一覧・差分の表示を作る。') }}" width="568" height="340">
 </section>
@@ -59,8 +63,12 @@
     <nav class="sidebar" aria-label="{{ t('Documentation','ドキュメント') }}">
       <details open><summary>{{ t('Guide','ガイド') }}</summary>
       <a href="{{ local }}#demo">{{ t('Tutorial','チュートリアル') }}</a>
-      {% for slug,label in chapters.items() %}
-        <a href="{{ local }}{{ slug }}/" {% if slug == route %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% for heading,slugs in groups if slugs %}
+        <strong>{{ heading }}</strong>
+        {% for slug in slugs %}
+          <a href="{{ local }}{{ slug }}/" {% if slug == route %}aria-current="page"{% endif %}
+             {% if slug in ('concepts','selection','comparison','display') %}class="topic"{% endif %}>{{ chapters[slug] }}</a>
+        {% endfor %}
       {% endfor %}
       <a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>{{ t('API reference','API リファレンス') }}</a>
       <a class="download" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download',16) }} {{ t('Sample project','サンプル一式') }}</a>

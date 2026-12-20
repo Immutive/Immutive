@@ -1,0 +1,8 @@
+{
+  "Immutive.StructuralView": "f4441d1af21d564f977443015c585e2eea9cd939662e4f125b96ea74914e9c59",
+  "Immutive.StructuralView.Blazor": "93e83494d9260866e27fe6ecb72023c9ff9981253dc7e86acf84d47c587a8bbd",
+  "Immutive.StructuralView.Editing": "4a983f1be3829b634f9c26f437947a8325aeb92204cca0684fcbf722903d5d58",
+  "Immutive.StructuralView.Validation": "4287faea713b9471ed33aad4c203605512eca6c3cc040ad01d70f922b07cb4b9",
+  "Immutive.StructuralView.WinForms": "fd48100bc130c6b5883c4f753f4a2721745c94edd9c465a14f8239d6e6ed80eb",
+  "Immutive.StructuralView.Wpf": "a8dc62bf444f2f3f4b533cd4bbccfe5e3e6284f36a7c2533a1cabbeafc3e4e09"
+}

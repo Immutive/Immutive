@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
-from browser_test import fits, home, independent_tabs, search
+from browser_test import fits, home, independent_tabs, packages_and_api, search
 from releases import DEFAULT_URL, prefix
 
 
@@ -47,6 +47,7 @@ def check(root, head):
                 expect(page.locator('meta[name="sv-revision"]')).to_have_attribute("content", head)
                 expect(page.locator("#version-note")).to_be_visible()
                 search(page, base)
+                packages_and_api(page, base, meta["packages"])
                 home(page, base, snippets)
                 independent_tabs(page, base, snippets)
                 if errors:

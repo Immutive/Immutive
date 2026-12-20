@@ -12,6 +12,8 @@ Continue the [exercise for point A](../selection/#read) in `website/sample/Exerc
 
 ## Check what changed before restoring {#changes}
 
+See [exporting a definition](../selection/#contracts) for the information to compare.
+
 Imagine an upgrade that switches coordinates from pixels to millimetres. The field name `X` and key `"A"` can still match. A successful restore alone cannot tell you that the unit changed.
 
 Before calling `RestoreSelection`, compare the previous `StructureDefinitionSnapshot` against the rebuilt definition. Check field IDs, calculation IDs and key policies. Verify units and replay known values as well. A calculation can change while its ID stays the same.

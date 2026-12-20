@@ -1,6 +1,7 @@
 """Markdown のリポジトリ内リンク、見出し、README からガイドへの経路を検査する。"""
 import re
 import subprocess
+from pathlib import Path
 from urllib.parse import unquote
 
 
@@ -38,20 +39,27 @@ def check_navigation(root, documents):
             file, _, anchor = url.partition("#")
             if ":" in file or file.startswith("/"):
                 continue
-            # v1 guide paths resolve under the generated locale/version, checked by website/check.py.
-            # Still validate pinned repository links here, including inactive package sections.
+            # Check source files, directories and screenshots even in inactive package sections.
+            # website/check.py resolves generated routes and downloads for the selected version.
+            file = file or page.name
+            base = page.parent
+            boundary = root
+            check_target = Path.exists
             if page.parent == root / "website/content":
-                if file.startswith("{{github}}/"):
-                    target = (root / unquote(file.removeprefix("{{github}}/"))).resolve()
-                elif file.startswith("../") or file == "{{base}}sample.zip":
+                if file.startswith("../") or file in ("{{base}}sample.zip", "{{repozip}}"):
                     continue
-                else:
-                    target = (page.parent / unquote(file)).resolve() if file else page
-            else:
-                target = (page.parent / unquote(file)).resolve() if file else page
+                if file.startswith(("{{github}}/", "{{tree}}/")):
+                    prefix, _, file = file.partition("/")
+                    base = root
+                    check_target = Path.is_dir if prefix == "{{tree}}" else Path.is_file
+                elif file.startswith("{{base}}assets/"):
+                    base = boundary = root / "website/assets"
+                    file = file.removeprefix("{{base}}assets/")
+                    check_target = Path.is_file
+            target = (base / unquote(file)).resolve()
             if target in pages:
                 links[page].add(target)
-            if (not target.is_relative_to(root) or not target.exists() or
+            if (not target.is_relative_to(boundary) or not check_target(target) or
                     (target in sections and anchor and unquote(anchor) not in sections[target])):
                 errors.append(f"{page.relative_to(root)} → {url}")
     # 翻訳リンクを経由すれば読める、という状態も検出する。

@@ -5,12 +5,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <SampleEditing Condition="'$(SampleEditing)' == ''">true</SampleEditing>
+    <SampleValidation Condition="'$(SampleValidation)' == ''">$(SampleEditing)</SampleValidation>
+    <DefineConstants Condition="'$(SampleValidation)' == 'true'">$(DefineConstants);VALIDATION</DefineConstants>
     <DefineConstants Condition="'$(SampleEditing)' == 'true'">$(DefineConstants);EDITING</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(SampleVersion)' == ''">
     <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
     <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/StructuralView.Validation/StructuralView.Validation.csproj"
+                      Condition="'$(SampleValidation)' == 'true'" />
     <ProjectReference Include="../../src/StructuralView.Editing/StructuralView.Editing.csproj"
                       Condition="'$(SampleEditing)' == 'true'" />
   </ItemGroup>
@@ -19,6 +23,6 @@
     <PackageReference Include="Immutive.StructuralView.Editing" Version="[$(SampleVersion)]"
                       Condition="'$(SampleEditing)' == 'true'" />
     <PackageReference Include="Immutive.StructuralView.Validation" Version="[$(SampleVersion)]"
-                      Condition="'$(SampleEditing)' == 'true'" />
+                      Condition="'$(SampleValidation)' == 'true'" />
   </ItemGroup>
 </Project>

@@ -34,6 +34,30 @@ class BilingualTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "#missing"):
                     check_navigation(self.root, [home, guide])
 
+    def test_site_links_resolve_assets_and_versioned_sources(self):
+        home = self.root / "README.md"
+        home.write_text("# Home", encoding="utf-8")
+        guide = self.root / "website/content/guide.md"
+        guide.parent.mkdir(parents=True)
+        for file in ("website/assets/form.ja.png", "examples/Client/App.cs"):
+            path = self.root / file
+            path.parent.mkdir(parents=True)
+            path.touch()
+        guide.write_text(
+            "{{install}}\n{{references}}\n[Core](https://www.nuget.org/packages/Core/{{testedCore}})\n"
+            "[Sample]({{base}}sample.zip) [Source]({{repozip}}) [Guide](../core/)\n"
+            "<!-- wpf -->\n![Form]({{base}}assets/form.ja.png)\n"
+            "[Project]({{tree}}/examples/Client) [Code]({{github}}/examples/Client/App.cs)\n<!-- /wpf -->",
+            encoding="utf-8")
+        check_navigation(self.root, [home, guide])
+        for target in ("{{base}}assets/missing.png", "{{base}}assets/%2e%2e/content/guide.md",
+                       "{{tree}}/examples/Missing", "{{tree}}/examples/Client/App.cs",
+                       "{{github}}/examples/Client", "{{repozip}}/missing"):
+            with self.subTest(target=target):
+                guide.write_text(f"<!-- wpf -->\n[Broken]({target})\n<!-- /wpf -->", encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError, re.escape(target)):
+                    check_navigation(self.root, [home, guide])
+
     def test_pair(self):
         with self.assertRaisesRegex(RuntimeError, "sequences.ja.md"):
             check_pair(self.page)

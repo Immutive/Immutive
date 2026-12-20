@@ -77,7 +77,8 @@ def check_target(site, pages, source, url):
     return path
 
 
-def check_pages(site, pages, version, editing):
+def check_pages(site, pages, version, packages):
+    editing = "Immutive.StructuralView.Editing" in packages
     navigation = {}
     for path, page in pages.items():
         lang = language(path)
@@ -99,11 +100,17 @@ def check_pages(site, pages, version, editing):
             if tag == "a" and target in pages and language(target) == lang:
                 navigation[path].add(target)
 
-    routes = {"guide", "concepts", "adoption", "selection", "comparison", "display", "migration", "examples", "playground", "api"}
-    if editing:
-        routes.add("editing")
-    else:
-        require("editing/index.html" not in pages, "Editing guide exposed without Editing package")
+    routes = {"overview", "core", "guide", "concepts", "adoption", "selection", "comparison", "display",
+              "migration", "examples", "performance", "playground", "api", "api/coverage"}
+    for feature in ("Editing", "Validation", "Blazor", "Wpf", "WinForms"):
+        route = feature.lower()
+        if "Immutive.StructuralView." + feature in packages:
+            routes.add(route)
+            if feature in ("Blazor", "Wpf", "WinForms"):
+                routes.add("ui")
+        else:
+            require(route + "/index.html" not in pages, f"Exposed guide for unavailable {route}")
+    require(("ui" in routes) == ("ui/index.html" in pages), "UI guide does not match distribution")
     for route in routes:
         path = f"{route}/index.html"
         require(path in pages, f"Missing {path}")
@@ -113,6 +120,8 @@ def check_pages(site, pages, version, editing):
     # Visitors should not need the service configuration exercise to follow the guide.
     first = {"concepts": ["basicModel", "basicBefore", "basicAfter"], "selection": ["lookup"],
              "comparison": ["basicBoth", "basicA"], "display": ["basicDisplay"]}
+    if "validation" in routes:
+        first["validation"] = ["validationModel", "validationCheck"]
     if editing:
         first["editing"] = ["basicEdit", "listModel", "listEdit", "layers", "nestedEdit"]
     for chapter, keys in first.items():
@@ -132,7 +141,7 @@ def check_pages(site, pages, version, editing):
             "Missing runnable Core example from the download")
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
     installs = [line for line in guide if line.startswith("dotnet package add Immutive.StructuralView")]
-    expected = [] if version == "next" else [f"dotnet package add Immutive.StructuralView --version {version}"]
+    expected = [] if version == "next" else [f"dotnet package add {name} --version {version}" for name in packages]
     require(installs == expected, f"{version}: check package installation commands {installs}")
 
     for start in ["index.html", "ja/index.html"]:
@@ -198,6 +207,27 @@ def check_sample(site, editing):
         require(code and code in source, f"Snippet {name} differs from downloadable source")
 
 
+def check_coverage(site, pages, meta):
+    data = json.loads((site / "api-coverage.json").read_bytes())
+    require(data["revision"] == meta["sha"] and data["version"] == meta["version"], "Stale API evidence")
+    require(set(data["byPackage"]) == set(meta["packages"]), "Coverage package mismatch")
+    rows = data["symbols"]
+    require(rows and len({row["id"] for row in rows}) == len(rows), "Missing or duplicate declaration")
+    for row in rows:
+        for lang in ["", "ja/"]:
+            for name in ["reference", "guide"]:
+                check_target(site, pages, lang + "index.html", row[name])
+            page = pages[lang + row["reference"].partition("#")[0] + "index.html"]
+            require("use-" + row["feature"] in page.ids, "Missing decision for " + row["id"])
+        require(row["source"] and all(row[key] for key in ("L1", "L2", "L3")), "Incomplete " + row["id"])
+        for kind in ["source", "sample", "test", "executed"]:
+            for url in row[kind]:
+                require("/blob/" + meta["sha"] + "/" in url and "#L" in url, "Unpinned evidence " + url)
+    require(any(r["executed"] for r in rows), "No sample execution evidence")
+    for key in ("L1", "L2", "L3", "sample", "test", "executed"):
+        require(data["total"][key] == sum(bool(r[key]) for r in rows), f"Coverage mismatch for {key}")
+
+
 def check(site):
     meta = json.loads((site / "site.json").read_text(encoding="utf-8"))
     editing = "Immutive.StructuralView.Editing" in meta["packages"]
@@ -213,7 +243,8 @@ def check(site):
         require(not re.search(r"\{\{(code:|github|base|install|packages)", html), f"{path}: unexpanded template")
         page.feed(html)
         page.close()
-    check_pages(site, pages, meta["version"], editing)
+    check_pages(site, pages, meta["version"], meta["packages"])
+    check_coverage(site, pages, meta)
     size = sum(check_search(site, pages, lang) for lang in ("en", "ja"))
     check_sample(site, editing)
     print(f"{meta['version']}: {len(pages)} pages, {size} search entries, links, bilingual code and sample OK")

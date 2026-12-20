@@ -152,6 +152,16 @@ jobs:
       - name: Exercise WinForms and WPF controls from a clean local package feed
         if: matrix.suite == 'contracts' && runner.os == 'Windows'
         run: python eng/verify_desktop.py --clipboard
+      - name: Exercise the desktop documentation on native controls
+        if: matrix.suite == 'contracts' && runner.os == 'Windows'
+        run: dotnet run -c Release --project website/ui/Desktop -- --capture "$env:GITHUB_WORKSPACE/artifacts/screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.suite == 'contracts' && runner.os == 'Windows'
+        with:
+          name: desktop-screens
+          path: artifacts/screens/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Exercise Editing and Blazor packages from a separate model and application
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
         run: python eng/verify_editing.py

@@ -2,6 +2,12 @@ using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+if (args is ["--bindings", var directory])
+{
+    Bindings.Run(directory);
+    return;
+}
+
 // Read public metadata without loading application code or a Windows UI runtime.
 // Use MSBuild's reference paths so Roslyn can resolve nullable and cross-package signatures.
 var format = new SymbolDisplayFormat(
@@ -28,13 +34,19 @@ static string Id(ISymbol symbol) => symbol.GetDocumentationCommentId()
 
 // Keep positional record properties and declared overrides. Accessors appear in the
 // property/event signature. Delegates already display their Invoke signature.
-static bool Published(ISymbol symbol)
+static string? Exclusion(ISymbol symbol)
 {
-    if (symbol.DeclaredAccessibility != Accessibility.Public || symbol.IsImplicitlyDeclared) return false;
-    if (symbol is not IMethodSymbol method) return true;
-    if (method.AssociatedSymbol != null || method.ContainingType.TypeKind == TypeKind.Delegate) return false;
-    return !method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() ==
-        "System.Runtime.CompilerServices.CompilerGeneratedAttribute");
+    if (symbol is IMethodSymbol { AssociatedSymbol: not null }) return "accessor";
+    if (symbol.ContainingType.TypeKind == TypeKind.Delegate) return "delegate";
+    if (symbol.IsImplicitlyDeclared) return "implicit";
+    // A compiler-generated marker on its own is not a reason to omit a public contract.
+    // Metadata may present a record struct as a plain struct.
+    if (symbol is IMethodSymbol method && (method.ContainingType.IsRecord || method.ContainingType.IsValueType)
+        && method.Name is "Equals" or "GetHashCode" or "ToString" or "<Clone>$" or "Deconstruct"
+            or "op_Equality" or "op_Inequality"
+        && method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() ==
+            "System.Runtime.CompilerServices.CompilerGeneratedAttribute")) return "record";
+    return null;
 }
 
 // Keep the target of each type name. Linking the rendered text by name alone
@@ -77,7 +89,10 @@ void Walk(INamespaceOrTypeSymbol root)
     foreach (var symbol in root.GetMembers())
     {
         if (symbol is INamespaceSymbol ns) Walk(ns);
-        if (symbol is not INamedTypeSymbol type || !Published(type)) continue;
+        if (symbol is not INamedTypeSymbol { DeclaredAccessibility: Accessibility.Public } type) continue;
+        var declared = type.GetMembers()
+            .Where(m => m is not INamedTypeSymbol && m.DeclaredAccessibility == Accessibility.Public)
+            .Select(m => (Member: m, Reason: Exclusion(m))).ToList();
         var bases = type.Interfaces.AsEnumerable<ITypeSymbol>();
         if (type is { TypeKind: TypeKind.Class, BaseType.SpecialType: SpecialType.None })
             bases = bases.Prepend(type.BaseType);
@@ -89,7 +104,8 @@ void Walk(INamespaceOrTypeSymbol root)
             signature = (type.IsStatic ? "static " : "") + type.ToDisplayString(format),
             warnings = Warnings(type),
             bases = bases.Select(b => b.ToDisplayString(shortName)),
-            members = type.GetMembers().Where(m => m is not INamedTypeSymbol && Published(m))
+            excluded = declared.Where(d => d.Reason != null).Select(d => new { id = Id(d.Member), reason = d.Reason }),
+            members = declared.Where(d => d.Reason == null).Select(d => d.Member)
                 .Select(m => new
                 {
                     id = Id(m),

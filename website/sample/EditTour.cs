@@ -1,0 +1,204 @@
+#if EDITING
+using Immutive.StructuralView;
+using Immutive.StructuralView.Editing;
+
+namespace Basics;
+
+// <snippet editModel>
+[GenerateStructureSchema("appointment"), GenerateStructureEdits]
+public sealed record Appointment(HourRange Hours);
+// </snippet>
+
+internal static class EditTour
+{
+    internal static async Task Run(TextWriter? output = null)
+    {
+        // <snippet editInput>
+        var original = new Appointment(new HourRange(9, 17));
+        var edit = Appointment.StructureSchema.BeginEdit(original);
+        var start = edit.Fields.Hours.Start;
+        start.Set(11);
+        bool parsed = start.SetInput("-", text => (int.TryParse(text, out var n), n));
+        // </snippet>
+        if (parsed || !edit.HasInvalidInput || start.InvalidText != "-" || start.Value != 11 ||
+            edit.TryBuild(out _, out var error) || error is not FormatException)
+            throw new InvalidOperationException("Unconverted text must block construction.");
+        output?.WriteLine($"Input: {start.InvalidText}, value: {start.Value}");
+
+        // <snippet editBuild>
+        start.Set(18);
+        bool built = edit.TryBuild(out var draft, out var failure);
+        var violations = edit.Validation!.Issues;
+        var targets = edit.Problems;
+        // </snippet>
+        if (!built || failure != null || draft.Hours.Start != 18 || edit.HasInvalidInput ||
+            violations is not [{ Code: "Order" }] || targets.Count != 2 ||
+            await edit.CommitConfirmedAsync((_, _) => throw new InvalidOperationException("Invalid save.")))
+            throw new InvalidOperationException("A constructed value can still violate a rule.");
+        output?.WriteLine($"Built: {built}, errors: {violations.Count}, fields: {targets.Count}");
+
+        // <snippet editHistory>
+        start.Revert();
+        edit.EnableHistory(5);
+        edit.Batch(fields =>
+        {
+            fields.Hours.Start.Set(10);
+            fields.Hours.End.Set(21);
+        });
+        var undone = edit.Undo();
+        var restored = edit.Redo();
+        // </snippet>
+        if (!undone || !restored || !edit.HasChanges || !edit.CanUndo || edit.CanRedo ||
+            edit.Problems is not [{ Warning: true }])
+            throw new InvalidOperationException("Expected one undo step and one warning.");
+
+        // <snippet editDiff>
+        if (!edit.TryBuild(out var changed, out var reason))
+            throw new InvalidOperationException("Cannot preview.", reason);
+        var differences = Appointment.StructureSchema.Compare(edit.Original, changed);
+        var count = differences.Changes.Count();
+        // </snippet>
+        if (count != 2 || original.Hours != new HourRange(9, 17))
+            throw new InvalidOperationException("Expected two differences and an intact original.");
+        output?.WriteLine($"Changes: {count}, warning: {edit.Problems.Single().Code}");
+
+        // <snippet editCommit>
+        var calls = 0;
+        Task<Appointment?> Save(Appointment value, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            calls++;
+            return Task.FromResult<Appointment?>(calls == 1 ? null : value);
+        }
+
+        bool blocked = !await edit.CommitAsync(Save);
+        // </snippet>
+        if (!blocked || calls != 0 || !edit.HasChanges)
+            throw new InvalidOperationException("A warning should require confirmation.");
+        // <snippet editConfirmed>
+        bool accepted = await edit.CommitConfirmedAsync(Save);
+        bool pending = edit.HasChanges;
+        bool retried = await edit.CommitConfirmedAsync(Save);
+        // </snippet>
+        if (accepted || !pending || !retried || calls != 2 || edit.HasChanges || edit.CanUndo ||
+            edit.Original != changed || original.Hours.Start != 9)
+            throw new InvalidOperationException("The retry should advance the baseline exactly once.");
+        output?.WriteLine($"Accepted: {accepted}, retry: {retried}, calls: {calls}");
+
+        await CheckExternal(original);
+        CheckViews(output);
+    }
+
+    private static async Task CheckExternal(Appointment original)
+    {
+        // <snippet editCheck>
+        var session = Appointment.StructureSchema.BeginEdit(original);
+        session.ValidateWith(f => f.Hours.Start.Value < 8
+            ? [f.Hours.Start.Problem("Opens at 8.")] : []);
+        session.ValidateWithAsync((value, token) =>
+            Task.FromResult<IReadOnlyList<EditProblem>>(
+                value.Hours.Start == 10 ? [new("", "Already booked.")] : []));
+        session.Fields.Hours.Start.Set(10);
+        await session.ValidateAsync();
+        // </snippet>
+        if (session.AsyncState != EditCheckState.Completed ||
+            session.Problems is not [{ Target: "", Message: "Already booked." }])
+            throw new InvalidOperationException("A completed check may report errors.");
+        session.Fields.Hours.Start.Set(7);
+        if (session.AsyncState != EditCheckState.Required ||
+            session.Problems is not [{ Message: "Opens at 8." }])
+            throw new InvalidOperationException("A change must invalidate the old check.");
+
+        // <snippet editExternal>
+        session.Fields.Hours.Start.Set(11);
+        await session.ValidateAsync();
+        var latest = new Appointment(new HourRange(8, 16));
+        session.ObserveExternal(latest);
+        var localStart = session.Fields.Hours.Start.Value;
+        // </snippet>
+        if (session.ExternalUpdate != latest || localStart != 11 ||
+            await session.CommitAsync((_, _) => throw new InvalidOperationException("Conflicting save.")))
+            throw new InvalidOperationException("A conflict must block the save.");
+        if (!session.ReloadExternal() || session.HasChanges || session.Original != latest)
+            throw new InvalidOperationException("Only an explicit reload should discard local edits.");
+    }
+
+    private static void CheckViews(TextWriter? output)
+    {
+        var (before, _) = Basic.Inputs(false);
+        // <snippet editViews>
+        var editor = Data.StructureSchema.Editor();
+        var session = editor.Begin(before);
+        var view = session.RowView(f => f.Items, row => row.Position.X.Value,
+            descending: true, filter: row => row.Position.X.Value > 0);
+        var top = view.Rows()[0];
+        var rows = session.Fields.Items;
+        var firstKey = rows.Keys()[0];
+        // </snippet>
+        if (top.Key != "B" || firstKey != "A" || view.Project(rows)?[0].Key != "B" ||
+            editor.Schema.Compare(before, session.Original).Changes.Any())
+            throw new InvalidOperationException("A query must preserve storage order.");
+
+        // <snippet editAccess>
+        var access = new EditAccess(EditMode.Editable);
+        var cell = top.Fields.Position.X.Bind(
+            () => access, n => n.ToString(),
+            text => (int.TryParse(text, out var n), n));
+        var range = new EditRange([[cell]]);
+        var copied = range.Copy();
+        var applied = session.Paste(range, "5");
+        access = new EditAccess(EditMode.ReadOnly, AllowCopy: false);
+        session.Refresh();
+        var canCopy = cell.Access.CanCopy;
+        var denied = session.Paste(range, "10");
+        // </snippet>
+        if (copied != "20" || applied != PasteResult.Applied || canCopy || denied != PasteResult.Denied ||
+            range.Copy() != null || cell.Input("30") || cell.Text != "5" ||
+            !cell.IsChanged || cell.IsInvalid || view.Rows()[0].Key != "A" ||
+            rows.PendingRows().Single().Key != "B" || rows.Changes().Count != 0)
+            throw new InvalidOperationException("Permissions or live row identity changed.");
+        output?.WriteLine($"First row: {top.Key} -> {view.Rows()[0].Key}, B.X: {cell.Text}");
+
+        // <snippet editColumn>
+        var point = Data.StructureFields.Items.All().Position;
+        var xId = session.FieldId(point.X);
+        var column = session.GroupColumn(point.Source, text => text(point.X) ?? "—");
+        string Summary() => column.Format(id => id == xId ? cell : null);
+        // </snippet>
+        if (Summary() != "—" || xId != top.Fields.Position.X.Id)
+            throw new InvalidOperationException("A summary must respect copy permissions.");
+        access = new EditAccess(EditMode.ReadOnly);
+        session.Refresh();
+        if (Summary() != "5") throw new InvalidOperationException("Expected the permitted summary.");
+
+        // <snippet editRows>
+        rows.Add(new Item("C", new Point(30, 3)));
+        rows.Remove("A");
+        var structural = rows.Changes();
+        rows.Revert("A");
+        rows.RevertAll();
+        // </snippet>
+        if (structural is not [{ Key: "A", Operation: RowOperation.Removed, Before: 0, After: null },
+            { Key: "C", Operation: RowOperation.Added, Before: null, After: 1 }] || session.HasChanges)
+            throw new InvalidOperationException("Adding and removing rows must be reversible.");
+
+        // <snippet editObserve>
+        var preview = view.Rows()[0].Key;
+        void OnChanged(object? sender, EventArgs e) => preview = view.Rows()[0].Key;
+        session.Changed += OnChanged;
+        try
+        {
+            rows.ByKey("A").Position.X.Set(25);
+        }
+        finally
+        {
+            session.Changed -= OnChanged;
+        }
+        // </snippet>
+        if (preview != "A") throw new InvalidOperationException("Refresh the second view.");
+        session.Revert();
+        if (preview != "A" || view.Rows()[0].Key != "B")
+            throw new InvalidOperationException("The detached observer must retain its last result.");
+    }
+}
+#endif

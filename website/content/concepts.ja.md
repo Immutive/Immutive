@@ -23,6 +23,8 @@ Core の[ソース生成器](../api/generator/)がビルド時に 2 つのプロ
 
 [チュートリアルの構造ツリー](../#demo)で `Items` から `Position`、その下の `X` と `Y` をたどれます。項目の種類と階層はデータを用意する前に決まります。表の行や列は出力時に決めます。
 
+`GetFields()` と `GetFields(parent)` で[項目の選択肢](../selection/#lists)を作れます。空の一覧でも繰り返しには要素の定義があります。再帰する型では[探索する深さを制限](#rules)します。
+
 ## 変更前と変更後の一覧を作る {#inputs}
 
 ある時点のデータを固定したものを**スナップショット**と呼びます。ここでは元の一覧 `before` を残したまま、A と B の `X` だけを変えた一覧 `after` を作ります。
@@ -45,14 +47,45 @@ Core の[ソース生成器](../api/generator/)がビルド時に 2 つのプロ
 
 ## スキーマの作り方を選ぶ {#sources}
 
-- **モデルを変更できる場合**は[生成器](../api/generator/)を使うと、型付きの項目選択とコンパイル時の診断を利用できます。
-- **外部の型を受け取る場合**は `StructureSchema.Define<T>` で取得関数と ID を指定できます。一つの画面だけに計算項目を追加することもできます。
-- **実行時に公開メンバーを調べる場合**は Reflection を使う `StructureSchema.From<T>` があります。特にトリミングや Native AOT を使う場合は、発行後のアプリでメタデータの保持や動的コード生成の要件を確認します。
+どの方法でも [`StructureSchema<T>`](../api/structureschema-1/) ができます。項目を指定するときは、そのスキーマで取得したものを使います。ID が一致するだけでは、別々に作ったスキーマの項目を相互に使えません。
 
-## 応用例として計算項目を追加する {#compute}
+| 状況 | 入口 | 特徴と注意点 |
+|---|---|---|
+| 起点の型に属性を付けられる | [ソース生成器](../api/generator/)と `Data.StructureFields` | 生成した項目名やキーの型はコンパイル時に検査されます。未対応の構造は診断が出ます。Reflection に自動では切り替わりません。 |
+| 実行時に公開メンバーを調べる | [`StructureSchema.From<Data>("data")`](../api/structureschema/#member-from) | 属性を読み取り、既存の型にも[型付きの規則](../selection/#keys)を指定できます。メタデータと動的コードが必要です。トリミングや Native AOT の制約を確認してください。 |
+| 取得関数を自分で決める | [`Define<T>`](../api/structureschema/#member-define) と[ビルダー](../api/structurebuilder-1/) | 安定した ID、表示名、キーを自分で指定します。構築時の条件に応じて項目を増減できます。[2 つの取得関数で試す](../core/#start) |
 
-独立した例として、属性を付けていない整数の組でリクエスト枠を表します。保存するのは上限と使用数で、ダッシュボードだけに残りの回数が必要です。
+末端の値には `Scalar`、子のスキーマを配置するには `Group`、オブジェクトの一覧には `Repeat` を使います。単一値の一覧は `RepeatValues` で指定できます。ルート自体が一覧なら [`Sequence` や `SequenceValues`](../api/structureschema/#member-sequence) を使うと、一覧を包む型を用意せずに済みます。
+
+## 何を変更 1 件と数えるか決める {#rules}
+
+`Position` を展開すると、両方の座標が変わったときに X と Y の変更が各 1 件になります。点全体を単一値にすると、点の変更 1 件として扱えます。この場合、`X` だけを選ぶことはできません。
+
+- **属性**では `StructureSchemaScalar` と `StructureSchemaStructure` で展開の有無を選びます。`StructureSchemaIgnore` で項目を除外できます。位置指定レコードの引数では `property:` を付けて公開プロパティを指定します。
+- **Reflection** の `From<T>(id, configure)` では [`For<T>()`](../api/structurerules/#member-for) で宣言型ごとの既定を指定します。`Member` で直下のプロパティやフィールドを選び、さらに `Elements<TElement>()` で要素を指定できます。`AsScalar`、`AsStructure` と `Equality` で展開と等価性を別々に決めます。項目の規則は型の既定より優先されます。同じ場所の指定が矛盾すると定義時に失敗することがあります。
+- **派生スキーマ**では `Without` で項目を除外し、`Transform` で特定のグループや繰り返しの規則を変更できます。[キーの照合と値の比較](../comparison/#equality)も区別します。変更を済ませてから `Select` します。
+
+再帰するモデルでは、同じ型の子に `RepeatSelf`、相互参照には[宣言](../api/structuredeclaration-1/)と `GroupReference` や `RepeatReference` を使います。定義は `GetFields(parent)` で 1 段ずつ調べます。孫までなら `GetDescendants(parent, maxDepth: 2)` です。再帰する枝を上限なしで列挙すると `InvalidOperationException` が発生します。[再帰のテストを読む]({{github}}/tests/ExtensionScopes/Program.cs)
+
+## 用途別のビューに計算項目を追加する {#compute}
+
+ほかの利用先に元のスキーマを残したまま、特定のビューに計算を追加できます。例えばリクエスト枠の上限と使用数だけを保存し、ダッシュボードに残りの回数も表示します。
 
 {{code:compute}}
 
-元のスキーマは 2 項目のままです。`Extend` で `dashboard` に 3 番目の項目を追加しました。使用数が 60 から 85 に増え、選んだ残り回数が **40 から 15** に減ります。実行コードと検査は[サンプルプロジェクト]({{base}}sample.zip)の `Exercises.cs` にあります。
+元のスキーマは 2 項目のままです。`Extend` で `dashboard` に 3 番目の項目を追加しました。使用数が 60 から 85 に増え、選んだ残り回数が **40 から 15** に減ります。[サンプルプロジェクト]({{base}}sample.zip)の `Exercises.cs` で確認できます。
+
+[点の一覧](#inputs)では各 `Item` に計算項目を追加し、A の分を選びます。[Core の例を実行](../core/#start)すると **11 → 16** と出ます。
+
+{{code:coreMetrics}}
+
+`sum` は追加項目の定義です。`ByKey("A").Get(sum)` で点 A を指定します。`"metrics"` は拡張の ID、`"x-plus-y/v1"` は[定義の照合](../selection/#contracts)に使う計算式の版です。
+
+| 計算を適用する範囲 | 操作 |
+|---|---|
+| ルートだけ | `ExtendRoot`。同じ型が子孫にも現れる場合に指定 |
+| 特定のグループや一覧 | [`Extend`](../api/structureschema-1/#member-extend) に対象を指定。繰り返しでは各要素、繰り返しの外のグループではルートを入力として受け取る |
+| 同じ宣言型のすべての配置 | `ExtendAll`。元の定義の中で再帰する配置も対象 |
+| 同じ子の定義を使う配置 | `ExtendShared` に共有している定義のインスタンスを渡す。ID の一致だけでは対象にならない |
+
+複数の結果が同じ変換を使うなら、[計算用のモデル]({{github}}/tests/TypedPricing/Program.cs)を使って拡張し、[`StructureViewFields`](../api/structureviewfields-2/) から項目を取り出せます。入力全体をスキーマに合わせるなら [`MapSource`](../api/structureschema-1/#member-mapsource) で受け取ったデータを変換します。評価中は外部の価格表や設定も固定してください。

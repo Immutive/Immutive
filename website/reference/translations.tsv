@@ -670,7 +670,8 @@ Reevaluate dependent view state after external conditions change.	外部条件�
 Apply a rectangular paste atomically or leave the draft unchanged.	矩形範囲への貼り付けを一括で反映し、失敗した場合は下書きを変更しません。
 Coalesce synchronous writes. An exception restores the prior draft.	同期的な書き込みを一つにまとめます。例外が発生すると直前の下書きを復元します。
 Probe construction without saving. This does not establish that validation passed.	保存せずに構築を試みます。成功しても検証を通過したとは限りません。
-Return the accepted snapshot, or null on rejection or conflict.	受け入れたスナップショットを返します。拒否または競合の場合は null を返します。
+Return true when the save callback supplies an accepted snapshot. Return false if blocked or the callback returns null.	保存関数が受理したスナップショットを返すと true、保存できない場合や保存関数が null を返した場合は false です。
+Return the accepted snapshot, or null on rejection or conflict.	保存関数が受理したスナップショットを返すと true、保存できない場合や保存関数が null を返した場合は false です。	Return true when the save callback supplies an accepted snapshot. Return false if blocked or the callback returns null.
 Commit after confirming warnings. Errors still block saving.	警告を確認した上で確定します。エラーがある場合は保存できません。
 Whether an earlier draft is available for undo.	取り消しで以前の下書きに戻れるかを示します。
 Whether an undone draft can be restored.	取り消した下書きを復元できるかを示します。

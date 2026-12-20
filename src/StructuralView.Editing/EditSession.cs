@@ -260,7 +260,7 @@ public partial class EditSession<T, TFields> where T : class
         }
     }
 
-    /// <summary>Return the accepted snapshot, or null on rejection or conflict.</summary>
+    /// <summary>Return true when the save callback supplies an accepted snapshot. Return false if blocked or the callback returns null.</summary>
     public Task<bool> CommitAsync(Func<T, CancellationToken, Task<T?>> save,
         CancellationToken cancellationToken = default) => CommitCore(save, false, cancellationToken);
 

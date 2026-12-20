@@ -19,11 +19,11 @@ TOPICS = {
     "read": ("Read a snapshot", "値と位置を取得する", "selection"),
     "compare": ("Compare and track changes", "変更を追う", "comparison"),
     "display": ("Format and export", "表示を変えて出力する", "display"),
-    "Validation": ("Validate inputs", "入力を検証する", "guide"),
+    "Validation": ("Validate inputs", "入力を検証する", "validation"),
     "Editing": ("Edit a draft", "下書きを編集する", "editing"),
-    "Blazor": ("Blazor", "Blazor", "editing"),
-    "WinForms": ("WinForms", "WinForms", "editing"),
-    "Wpf": ("WPF", "WPF", "editing"),
+    "Blazor": ("Blazor", "Blazor", "blazor"),
+    "WinForms": ("WinForms", "WinForms", "winforms"),
+    "Wpf": ("WPF", "WPF", "wpf"),
 }
 
 
@@ -145,6 +145,108 @@ def slug(entry):
 
 def anchor(member):
     return "member-" + re.sub(r"[^a-z0-9]+", "-", member.lower()).strip("-")
+
+
+def token(item):
+    # Adding an overload must leave existing links valid.
+    return anchor(item["name"]) + "-" + sha256(item["id"].encode()).hexdigest()[:10]
+
+
+def path(entry, item):
+    return "api/" + slug(entry) + "/" + ("" if entry["id"] == item["id"] else "#" + token(item))
+
+
+def annotate(types, strict=True):
+    """Bind authored decisions to declared symbol families, never to words found in prose."""
+    expected = {}
+    for key, fields in read_table("guidance.tsv").items():
+        guide, *localized, selectors = fields
+        if (len(localized) != 6 or not re.fullmatch(r"[a-z0-9-]+", key)
+                or not re.fullmatch(r"[a-z0-9-]+/(#[a-z0-9-]+)?", guide)):
+            raise ValueError(f"Invalid guidance for {key}")
+        group = {"id": key, "guide": guide, "related": {}}
+        for index, part in enumerate(("feature", "intent", "usage")):
+            en, ja = localized[index * 2:index * 2 + 2]
+            if JAPANESE.search(en) or not JAPANESE.search(ja) or not en.strip():
+                raise ValueError(f"Missing bilingual {part} for {key}")
+            group[part] = (en, ja)
+        if any(a.strip() == b.strip() for a, b in zip(group["intent"], group["usage"])):
+            raise ValueError(f"Duplicate intent and usage for {key}")
+        for selector in selectors.split():
+            name, members = selector.split(":")
+            for spec in members.split(","):
+                member, _, count = spec.partition("*")
+                family = ("T:" + CORE + "." + name, member)
+                if family in expected:
+                    raise ValueError(f"Duplicate guidance for {family}")
+                expected[family] = (group, int(count or 1))
+
+    problems = []
+    for entry in types:
+        families = defaultdict(list)
+        families["+"].append(entry)
+        for member in entry["members"]:
+            families[member["name"]].append(member)
+        for member, items in families.items():
+            group, count = expected.pop((entry["id"], member), (None, 0))
+            if len(items) != count:
+                problems.append(f"{entry['id']}.{member} expected {count}, found {len(items)}")
+                group = None
+            for item in items:
+                item["guidance"] = group
+            if group:
+                # One link per related type, to the first relevant member on that page.
+                url = path(entry, entry) + ("" if member == "+" else "#" + anchor(member))
+                group["related"].setdefault(slug(entry), (url, entry["name"]))
+    # Packages are optional. Only check removed members of types present in this build.
+    present = {entry["id"] for entry in types}
+    problems.extend(f"obsolete {name}.{member}" for name, member in expected if name in present)
+    if strict and problems:
+        raise ValueError("Review API guidance in website/reference/guidance.tsv: " + ", ".join(problems))
+
+
+def guidance_html(entry, item, jp, shown):
+    group = item.get("guidance")
+    if not group:
+        return ""
+    key = "use-" + group["id"]
+    feature = escape(group["feature"][jp])
+    if key in shown:
+        return ""
+    shown.add(key)
+    related = [f'<a href="../../{url}">{escape(name)}</a>'
+               for other, (url, name) in group["related"].items() if other != slug(entry)]
+    guide = f'<a href="../../{group["guide"]}">{("Guide", "ガイド")[jp]} · {feature}</a>'
+    links = "<p>" + " · ".join([guide, *related]) + "</p>"
+    members = sorted({m["name"] for m in entry["members"] if m.get("guidance") is group})
+    if len(members) > 1:
+        local = " · ".join(f'<a href="#{anchor(m)}">{escape(m)}</a>' for m in members)
+        if len(members) > 5:
+            title = ("Members in this group", "この説明に対応するメンバー")[jp]
+            links += f'<details><summary>{title} ({len(members)})</summary>{local}</details>'
+        else:
+            links += f"<p>{local}</p>"
+    return (f'<div class="api-use" id="{key}"><p><strong>{feature}</strong></p>'
+            f'<p>{escape(group["intent"][jp])}</p>'
+            f'<p><strong>{("Example", "操作例")[jp]}</strong> · {escape(group["usage"][jp])}</p>'
+            f'{links}</div>')
+
+
+def evidence_html(item, jp):
+    evidence = item.get("evidence", {})
+    links = []
+    for key, en, ja in (("source", "Source", "定義"),
+                        ("executed", "Executed sample line", "実行した例の行"),
+                        ("sample", "Sample reference", "使用例"),
+                        ("test", "Related test", "関連テスト")):
+        urls = evidence.get(key, [])
+        if key == "sample":
+            urls = [url for url in urls if url not in evidence.get("executed", [])]
+        if urls:
+            url = urls[0]
+            location = url.rsplit("/", 1)[-1].replace("#L", " · L")
+            links.append(f'<a href="{escape(url)}">{(en, ja)[jp]} · {escape(location)}</a>')
+    return '<p class="api-evidence">' + "　".join(links) + "</p>" if links else ""
 
 
 WARNINGS = {
@@ -273,7 +375,10 @@ def type_page(entry, lang, sha):
             f'<a href="{source}">{("Source", "ソース")[jp]}</a></p>',
             f'<p>{escape(text)}</p>', f'<p>NuGet · <code>{package}</code><br>namespace · <code>{entry["ns"]}</code></p>',
             f'<pre class="api-signature"><code>{escape(entry["signature"])}</code></pre>']
+    shown = set()
     body.append(notes(entry, jp))
+    body.append(guidance_html(entry, entry, jp, shown))
+    body.append(evidence_html(entry, jp))
     if entry["bases"]:
         body.append('<p>' + ("Base types", "基底型とインターフェイス")[jp] + " · " +
                     ", ".join(f'<code>{escape(s)}</code>' for s in entry["bases"]) + '</p>')
@@ -284,35 +389,56 @@ def type_page(entry, lang, sha):
     for member, overloads in sorted(families.items(), key=lambda it: it[0].casefold()):
         first = anchor(member)
         body.append(f'<h2 id="{first}">{escape(member)}</h2>')
+        if len(overloads) > 1:
+            choices = "".join(f'<li><a href="#{token(item)}">{escape(item["text"][jp])}</a></li>'
+                              for item in overloads)
+            body.append(f'<ol class="api-choices">{choices}</ol>')
+        body.append(guidance_html(entry, overloads[0], jp, shown))
         for i, item in enumerate(overloads, start=1):
-            # Always append a stable suffix. Adding an overload must leave existing URLs valid.
-            token = first + "-" + sha256(item["id"].encode()).hexdigest()[:10]
+            target = token(item)
             summary = item["text"][jp]
             signature = item["signature"]
-            body.append(f'<section class="api-entry" id="{token}">')
+            body.append(f'<section class="api-entry" id="{target}">')
             if len(overloads) > 1:
-                body.append(f'<h3><a href="#{token}">{("Overload", "オーバーロード")[jp]} {i}</a></h3>')
+                body.append(f'<h3><a href="#{target}">{("Overload", "オーバーロード")[jp]} {i}</a></h3>')
             code = signature_html(item, entry["id"])
             body.append(f'<pre class="api-signature"><code>{code}</code></pre><p>{escape(summary)}</p>')
-            body.append(notes(item, jp) + "</section>")
+            body.append(notes(item, jp))
+            if guide := item.get("guidance"):
+                label = ("When and how", "使い分けと操作例")[jp]
+                body.append(f'<p><a href="#use-{guide["id"]}">{label} · {escape(guide["feature"][jp])}</a>'
+                            f' · <a href="../../{guide["guide"]}">{("Guide", "ガイド")[jp]}</a></p>')
+            body.append(evidence_html(item, jp) + "</section>")
             label = name + "." + member
             if len(overloads) > 1:
                 label += signature[signature.index("("):]
             simple_name = re.sub(r"<[^>]+>", "", name)
             detail = " ".join(pair[jp] for _, _, pair in item["details"])
-            search.append((label, token, f"{simple_name}.{member} {signature} {summary} {detail} {package}"))
+            feature = item["guidance"]["feature"][jp] if item.get("guidance") else ""
+            search.append((label, target, f"{simple_name}.{member} {signature} {summary} {detail} {package} {feature}"))
     if len({token for _, token, _ in search}) != len(entry["members"]) + 1:
         raise ValueError(f"Missing or duplicate member URL: {name}")
     return "api/" + slug(entry), lang, name, "".join(body), search
 
 
-def pages(version, sha, packages):
+def prepare(version, sha, packages):
     types = sorted(extract(version, packages), key=lambda t: t["name"])
     if not types or len({slug(item) for item in types}) != len(types):
         raise ValueError("Expected a unique page for each public type")
     if unknown := {topic(entry) for entry in types} - TOPICS.keys():
         raise ValueError(f"Missing API groups: {unknown}")
     descriptions(types)
+    annotate(types)
+    import coverage_report
+    coverage_report.verify_surface(types, json.loads(coverage_report.SURFACE.read_text("utf-8")))
+    import symbols
+    symbols.attach(types, version, sha, packages)
+    return types
+
+
+def pages(version, sha, packages, types=None):
+    if types is None:
+        types = prepare(version, sha, packages)
     for lang in ("en", "ja"):
         jp = lang == "ja"
         title = ("API reference", "API リファレンス")[jp]
@@ -320,7 +446,8 @@ def pages(version, sha, packages):
                  "Property signatures include accessors. Compiler-generated record helpers are omitted.",
                  "StructureChangeKind.Reordered のように型名やメンバー名で検索できます。各型で宣言したメンバーを掲載し、"
                  "アクセサーはプロパティに併記します。コンパイラーが自動生成した record の補助メソッドは省いています。")[jp]
-        body = [f'<p>{intro}</p>']
+        coverage = ("Coverage by package and feature", "パッケージ別・機能別の網羅性")[jp]
+        body = [f'<p>{intro}</p>', f'<p><a href="coverage/">{coverage}</a></p>']
         generated = generator(lang, packages)
         yield generated
         body.append(f'<p><a href="generator/">{generated[2]}</a></p>')
@@ -331,9 +458,13 @@ def pages(version, sha, packages):
             matching = [entry for entry in types if topic(entry) == key]
             if not matching:
                 continue
-            links.append(f'<a href="#{key}">{group[jp]}</a>')
-            sections.append(f'<h2 id="{key}">{group[jp]}</h2><ul class="api-types">')
-            search.append((group[jp], key, " ".join(entry["name"] for entry in matching)))
+            label = group[jp]
+            package = matching[0]["package"]
+            if package == CORE or key in ("Validation", "Editing"):
+                label = ("Core" if package == CORE else key) + " · " + label
+            links.append(f'<a href="#{key}">{label}</a>')
+            sections.append(f'<h2 id="{key}">{label}</h2><ul class="api-types">')
+            search.append((label, key, " ".join(entry["name"] for entry in matching)))
             for entry in matching:
                 sections.append(f'<li><a href="{slug(entry)}/"><code>{escape(entry["name"])}</code></a>'
                                 f'{escape(entry["text"][jp])}</li>')

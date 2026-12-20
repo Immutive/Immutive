@@ -24,17 +24,8 @@ sys.path.append(str(ROOT / "eng"))
 from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION  # noqa: E402
 
 REPO = "https://github.com/Immutive/StructuralView"
-# One ordered reading path. Hands-on application routes are linked from the relevant lessons.
-CHAPTERS = {
-    "concepts": ("Schema and data", "スキーマとデータ"),
-    "selection": ("Select and read", "選択と読み取り"),
-    "comparison": ("Compare", "比較"),
-    "display": ("Display and export", "表示と出力"),
-    "editing": ("Validate and edit", "検証と編集"),
-    "guide": ("Install and run", "導入と実行"),
-    "adoption": ("Evaluate the fit", "採用の判断"),
-    "migration": ("Upgrade safely", "移行"),
-}
+from package_guides import LABEL, UI, navigation, diagram, package_table, ui_snippets  # noqa: E402
+
 ENV = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True,
                   undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True)
 
@@ -72,44 +63,71 @@ def overview(packages, t):
              "差分はツリーや表に表示し、多言語レポートにも出力できます。")
 
 
-def install(version, t):
-    result = code_block("dotnet run --project website/sample", "sh")
-    if version != "next":
-        result += "\n\n" + t("In a separate application, install Core with",
-                              "自分のアプリに Core を導入するときは、次のコマンドを使います。")
-        result += "\n\n" + code_block(f"dotnet package add {NAME} --version {version}", "sh")
-    return result
-
-
-def package_table(ctx):
-    t = ctx["t"]
-    rows = ["| " + t("Package | Direct dependencies", "パッケージ | 直接の依存先") + " |", "|---|---|"]
-    for name in ctx["packages"]:
-        dependencies = [dep.removeprefix(NAME + ".") if dep != NAME else "Core"
-                        for dep in DEPENDENCIES[name]]
-        rows.append(f"| `{name}` | {', '.join(dependencies) or '—'} |")
-    return "\n".join(rows)
-
-
 def guide(ctx):
     lang, route, version = (ctx[x] for x in ["lang", "route", "version"])
     text = (HERE / "content" / (route + (".ja" if lang == "ja" else "") + ".md")).read_text("utf-8")
-    flags = {"next": version=="next", "stable": version!="next"}
+    flags = {"next": version == "next", "stable": version != "next", "ui": bool(UI.intersection(ctx["packages"]))}
     for suffix in ("Editing", "Validation", "Blazor", "WinForms", "Wpf"):
         flags[suffix.lower()] = NAME + "." + suffix in ctx["packages"]
     for key, enabled in flags.items():
-        text = re.sub(rf"<!-- {key} -->(.*?)<!-- /{key} -->", r"\1" if enabled else "", text, flags=re.S)
+        text = re.sub(rf"(?m)^<!-- {key} -->\n(.*?)^<!-- /{key} -->(?:\n|$)", r"\1" if enabled else "", text, flags=re.S)
     text = text.replace("{{base}}sample.zip", "{{base}}sample.zip?rev=" + ctx["hashes"]["sample.zip"])
     heading, _, text = text.partition("\n")
     if not heading.startswith("# "):
         raise ValueError(route)
     text = re.sub(r"{{code:(\w+)}}", lambda m: code_block(ctx["snippets"][m[1]]), text)
+    if "{{references}}" in text:
+        if version == "next":
+            lines = [f"src/{name.removeprefix('Immutive.')}/{name.removeprefix('Immutive.')}.csproj"
+                     for name in ctx["packages"]]
+            label = ctx["t"]("Find the matching projects in [the full source]({{repozip}}).",
+                             "[この版のソース一式]({{repozip}})で、必要なプロジェクトの場所を確認します。")
+            result = label + "\n\n" + code_block("\n".join(lines), "text")
+        else:
+            label = ctx["t"]("Run only the command for the chosen package.",
+                             "選んだパッケージのコマンドを 1 つだけ実行します。")
+            result = label + "\n\n" + "\n\n".join(
+                code_block(f"dotnet package add {name} --version {version}", "sh") for name in ctx["packages"])
+        text = text.replace("{{references}}", result)
+    if "{{diagram}}" in text:
+        text = text.replace("{{diagram}}", diagram(ctx))
+    if "{{packages}}" in text:
+        text = text.replace("{{packages}}", package_table(ctx))
     for key, value in {"base": ctx["base"], "github": ctx["github"], "version": version, "testedCore": TESTED_CORE,
-                       "packages": package_table(ctx), "install": install(version, ctx["t"])}.items():
+                       "repozip": ctx["repo"] + "/archive/" + ctx["sha"] + ".zip",
+                       "tree": ctx["repo"] + "/tree/" + ctx["sha"], "install": code_block("dotnet run --project website/sample", "sh")}.items():
         text = text.replace("{{" + key + "}}", value)
-    if re.search(r"{{|<!-- /?(?:next|stable|editing|validation|blazor|winforms|wpf) -->", text):
+    if re.search(r"{{|<!-- /?(?:next|stable|ui|editing|validation|blazor|winforms|wpf) -->", text):
         raise ValueError(f"{route}: unexpanded template")
     return heading[2:], markdown(text, extensions=["tables", "fenced_code", "attr_list"])
+
+
+def related(body, route, coverage, ja):
+    """Show a compact reverse index of decisions for each section with mapped declarations."""
+    soup = BeautifulSoup(body, "html.parser")
+    sections = {}
+    for row in coverage["symbols"]:
+        if row["guide"].startswith(route + "/"):
+            target = row["guide"].partition("#")[2]
+            sections.setdefault(target, {}).setdefault(row["feature"], row)
+    for target, groups in sections.items():
+        heading = soup.find(id=target) if target else None
+        if target and not heading:
+            raise ValueError(f"Missing guide section {route}#{target}")
+        links = soup.new_tag("details", attrs={"class": "related"})
+        summary = soup.new_tag("summary")
+        summary.string = ("関連 API と使い分け" if ja else "Related APIs and decisions") + f" ({len(groups)})"
+        links.append(summary)
+        for key, row in groups.items():
+            link = soup.new_tag("a", href="../" + row["reference"].partition("#")[0] + "#use-" + key)
+            link.string = coverage["features"][key]["feature"][ja] + " · " + row["type"]
+            links.append(link)
+        following = heading.find_next_sibling(["h2", "h3"]) if heading else None
+        if following:
+            following.insert_before(links)
+        else:
+            soup.append(links)
+    return str(soup)
 
 
 def article(body, title, is_api):
@@ -133,9 +151,10 @@ def article(body, title, is_api):
     return Markup(str(soup)), toc, [(name, anchor, " ".join(parts)) for name, anchor, parts in sections]
 
 
-def render(out, version, sha, packages, runtime, references):
+def render(out, version, sha, packages, runtime, references, coverage):
     editing = EDITING in packages
     snippets = json.loads((out / "snippets.json").read_text("utf-8"))
+    snippets.update(ui_snippets(packages))
     scripts = ("site.js", "styles.css", "versions.js", "demo.js", "sample.zip")
     shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True)
     for name in scripts[:-1]:
@@ -148,15 +167,17 @@ def render(out, version, sha, packages, runtime, references):
         "basicModel", "basicBefore", "basicAfter", "basicKeep", "basicBoth", "basicA", "basicB"}}
     review = {key: code for key, code in prepared.items() if not key.startswith("basic")}
     simple_result = json.loads((out / "basic.json").read_text("utf-8"))
+    package_labels = {row["reference"].partition("#")[0].rstrip("/"): LABEL[row["package"]]
+                      for row in coverage["symbols"]}
     for lang in ("en", "ja"):
         ja = lang == "ja"
 
         def t(en, jp):
             return jp if ja else en
 
-        chapters = {slug: t(*label) for slug, label in CHAPTERS.items() if slug != "editing" or editing}
+        groups, chapters = navigation(packages, t)
         path_order = list(chapters)
-        articles = {**chapters, "examples": t("Service configuration", "サービス設定への応用"),
+        articles = {**chapters,
                     "playground": t("Review service settings", "設定を操作する")}
         first = [("", "Define once. View anywhere.", "", [])]
         pages = first + [(slug, title, "", []) for slug, title in articles.items()]
@@ -170,7 +191,7 @@ def render(out, version, sha, packages, runtime, references):
             dest = out / path
             dest.mkdir(parents=True, exist_ok=True)
             position = path_order.index(route) if route in chapters else None
-            ctx = dict(lang=lang, t=t, chapters=chapters, route=route, base=base, local=local,
+            ctx = dict(lang=lang, t=t, chapters=chapters, groups=groups, route=route, base=base, local=local,
                        previous=path_order[position-1] if position else None,
                        following=path_order[position+1] if position is not None and position+1 < len(path_order) else None,
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
@@ -184,6 +205,7 @@ def render(out, version, sha, packages, runtime, references):
             if not ctx["demo"]:
                 if not api:
                     title, body = guide(ctx)
+                    body = related(body, route, coverage, ja)
                 body, toc, sections = article(body, title, api)
                 entries = list(entries) + sections
             if not entries or entries[0][0] != title or entries[0][1]:
@@ -192,7 +214,7 @@ def render(out, version, sha, packages, runtime, references):
                 entries = [(title, "", summary)] + entries
             for item, anchor, description in entries:
                 index.append(dict(title=item, url=(path or "./") + ("#" + anchor if anchor else ""),
-                                  text=description, page=title))
+                                  text=description, page=(package_labels[route] + " · " + title if route in package_labels else title)))
             results.append((ctx, dict(title=title, body=body, toc=toc, api=api)))
         search = out / f"search.{lang}.json"
         dump(search, index)
@@ -206,9 +228,11 @@ def render(out, version, sha, packages, runtime, references):
 
 def build(out, version, sha, packages):
     import api
+    import coverage_report
     import sample_build
     with TemporaryDirectory(dir=out.parent) as temp:
         stage = Path(temp)
+        types = api.prepare(version, sha, packages)
         sample_build.build(stage, version, sha, packages)
         runtime = stage / "runtime"
         digest = hashlib.sha256()
@@ -218,7 +242,9 @@ def build(out, version, sha, packages):
                 digest.update(path.read_bytes())
         name = "runtime-" + digest.hexdigest()[:16]
         runtime.rename(stage / name)
-        render(stage, version, sha, packages, name, list(api.pages(version, sha, packages)))
+        references = list(api.pages(version, sha, packages, types=types))
+        coverage = coverage_report.generate(stage, types, references, version, sha)
+        render(stage, version, sha, packages, name, references, coverage)
         dump(stage / "site.json", dict(version=version, sha=sha, packages=packages, runtime=name))
         if out.exists():
             if any(out.iterdir()) and not (out / "site.json").is_file():

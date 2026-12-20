@@ -44,10 +44,14 @@ The sample targets `net10.0` and requires C# 14 or later. Start with `Immutive.S
 **To try this development build**, adapt the `ProjectReference` paths in the extracted `website/quickstart/Sample.props` to the location of your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
 <!-- /next -->
 
-{{packages}}
+Choose the smallest reference for your project from the [dependency diagram](../overview/#dependencies).
+
+{{references}}
+
+Use the [commands by task](../examples/#quick) to run individual examples.
 
 <!-- validation -->
-For imported models, reference [Validation](../api/structurevalidation/) in the model project. Use DataAnnotations for a single field and `[StructureRule]` on a static bool method for related fields. Include every validated public member in the schema and preserve member metadata when trimming.
+For imported models, reference [Validation](../validation/) in the model project. Use DataAnnotations for a single field and `[StructureRule]` on a static bool method for related fields. Include every validated public member in the schema and preserve member metadata when trimming.
 <!-- /validation -->
 
 <!-- editing -->

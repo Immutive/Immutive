@@ -74,6 +74,38 @@ def exercise_scores(page):
     expect(save).to_be_disabled()
 
 
+def exercise_second_view(page):
+    """The Blazor guide shows two layouts editing one draft."""
+    toggle = page.get_by_role("checkbox", name="Customize")
+    toggle.check()
+    second = page.get_by_role("region", name="Second view", exact=True)
+    expect(second.get_by_role("textbox", name="Fee")).to_have_attribute("readonly", "")
+    expect(second.get_by_role("textbox", name="Price")).to_have_value("9")
+    second.get_by_role("button", name="Next").click()
+    expect(second.get_by_role("textbox", name="Price")).to_have_value("5")
+    expect(second.get_by_role("textbox", name="Quantity")).to_have_value("4")
+    first = page.get_by_role("region", name="Editor", exact=True).first
+    price = first.get_by_role("textbox", name="Price").first
+    price.fill("4")
+    price.press("Tab")
+    expect(second.get_by_role("textbox", name="Price")).to_have_value("9")
+    expect(second.get_by_role("button", name="Next")).to_have_count(0)
+    expect(second.get_by_role("button", name="Review (1)")).to_be_visible()
+    first.get_by_role("button", name="Reset all").click()
+    first.get_by_role("button", name=re.compile("^General")).click()
+    note = second.locator("textarea")
+    expect(note).to_have_value("Box")
+    note.fill("Bag")
+    note.press("Tab")
+    expect(first.get_by_role("textbox", name="Note")).to_have_value("Bag")
+    expect(second.get_by_role("button", name="Save", exact=True)).to_be_disabled()
+    expect(first.get_by_role("button", name="Save", exact=True)).to_be_enabled()
+    first.get_by_role("button", name="Reset all").click()
+    expect(note).to_have_value("Box")
+    toggle.uncheck()
+    expect(second).to_have_count(0)
+
+
 def exercise(page, url, renderer):
     page.goto(url)
     main = page.get_by_role("main")
@@ -83,7 +115,7 @@ def exercise(page, url, renderer):
     page.keyboard.press("Tab")
     expect(language).to_be_focused()
     page.get_by_role("button", name=re.compile("^Parcels")).press("Enter")
-    quantity = page.get_by_role("textbox", name=re.compile("Quantity"))
+    quantity = page.get_by_role("textbox", name=re.compile("Quantity")).first
     save = page.get_by_role("button", name="Save", exact=True)
     undo = page.get_by_role("button", name="Undo", exact=True)
     redo = page.get_by_role("button", name="Redo", exact=True)
@@ -99,7 +131,7 @@ def exercise(page, url, renderer):
     expect(quantity).to_have_accessible_description(re.compile("between 1 and 999"))
     expect(save).to_be_disabled()
     language.check()
-    translated = page.get_by_role("textbox", name=re.compile("数量"))
+    translated = page.get_by_role("textbox", name=re.compile("数量")).first
     expect(translated).to_have_value("0")
     expect(translated).to_have_accessible_description(re.compile("1～999"))
     expect(page.get_by_role("button", name="保存", exact=True)).to_be_disabled()
@@ -121,8 +153,9 @@ def exercise(page, url, renderer):
     expect(saved).to_have_text("4")
     expect(undo).to_be_disabled()
     expect(save).to_be_disabled()
+    exercise_second_view(page)
     exercise_scores(page)
-    print(f"{url} → {renderer}: localized validation, focus, history, duplicate scores and save passed", flush=True)
+    print(f"{url} → {renderer}: localized validation, focus, history, linked views, duplicate scores and save passed", flush=True)
 
 
 def verify(browser, base):

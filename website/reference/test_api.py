@@ -27,6 +27,12 @@ def sample(*calls):
     }
 
 
+def guidance(members, usage="A を比べます。"):
+    return {"scope": ["comparison/#select", "Choose scope", "範囲を選ぶ",
+                      "Limit the audit.", "監査対象を限定します。", "Compare A.", usage,
+                      "StructureSchema`1:+," + members]}
+
+
 class ReferenceTests(unittest.TestCase):
     def test_overload_urls_survive_reordering_and_language_switch(self):
         before = sample("T before, T after")
@@ -39,6 +45,56 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn("StructureSchema.Compare ", ja[-1][2][2])
         self.assertIn("StructureSchema&lt;T&gt;", en[3])
         self.assertIn('id="member-compare"', ja[3])
+
+    def test_authored_decision_links_each_overload_and_preserves_evidence(self):
+        entry = sample("T a, T b", "T a, T b, int limit")
+        first = entry["members"][0]
+        url = "https://github.com/Immutive/StructuralView/blob/abc/Example.cs#L4"
+        first["evidence"] = {"sample": [url], "executed": [url]}
+        with patch.object(api, "read_table", return_value=guidance("Compare*2")):
+            api.annotate([entry])
+        for lang, label, action in [("en", "Choose scope", "Compare A."), ("ja", "範囲を選ぶ", "A を比べます。")]:
+            body = api.type_page(entry, lang, "abc")[3]
+            self.assertIn(label, body)
+            self.assertEqual(body.count(action), 1)
+            self.assertEqual(body.count(url), 1)
+            for item in entry["members"]:
+                target = api.path(entry, item).split("#")[1]
+                section = body.split(f'id="{target}"')[1].split("</section>")[0]
+                self.assertIn('href="#use-scope"', section)
+                self.assertIn('href="../../comparison/#select"', section)
+
+    def test_new_overload_or_member_requires_review_even_with_an_example(self):
+        entry = sample("T a, T b", "T a, T b, int limit")
+        for item in entry["members"]:
+            item["evidence"] = {"sample": ["Example.cs#L4"]}
+        with patch.object(api, "read_table", return_value=guidance("Compare")):
+            with self.assertRaisesRegex(ValueError, "Compare expected 1, found 2"):
+                api.annotate([entry])
+            api.annotate([entry], strict=False)
+            self.assertTrue(all(item["guidance"] is None for item in entry["members"]))
+            entry["members"][-1]["name"] = "Added"
+            with self.assertRaisesRegex(ValueError, "Added expected 0"):
+                api.annotate([entry])
+
+    def test_guidance_needs_two_distinct_bilingual_explanations(self):
+        for bad, message in [(guidance("Compare,Compare"), "Duplicate guidance"),
+                             (guidance("Compare", usage="English only"), "bilingual usage"),
+                             (guidance("Compare,Retired"), "obsolete")]:
+            with patch.object(api, "read_table", return_value=bad):
+                with self.assertRaisesRegex(ValueError, message):
+                    api.annotate([sample("T a, T b")])
+
+    def test_commit_summary_distinguishes_boolean_from_callback_snapshot(self):
+        original = "Return the accepted snapshot, or null on rejection or conflict."
+        en, ja = api.languages(original, *api.read_table("translations.tsv")[original])
+        for text in (en, ja):
+            self.assertIn("true", text)
+            self.assertIn("false", text)
+            self.assertIn("null", text)
+        source = (api.ROOT / "src/StructuralView.Editing/EditSession.cs").read_text("utf-8")
+        self.assertIn(f"<summary>{en}</summary>\n    public Task<bool> CommitAsync(", source)
+        self.assertEqual([ja], api.read_table("translations.tsv")[en])
 
     def test_undocumented_or_changed_xml_stops_build(self):
         with self.assertRaisesRegex(ValueError, "Missing XML translation"):

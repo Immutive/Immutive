@@ -42,7 +42,7 @@ python -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 ## 訂正と障害対応
 
-- **訂正**　該当タグの作業ツリーで `website/content/` の日英原稿または API 説明の `website/reference/translations.tsv`、`website/reference/supplement.tsv` を修正し、タグからの差分を `git diff -- website/content website/reference` で作る。main の `website/errata/<製品版>.patch` に累積差分を置いてレビューする。共通する訂正は main の原稿にも反映する。統合後、Versioned Pages の `correct` で `version` に v を除いた製品版を指定する。対象版だけタグにパッチを適用して再検査する。製品 SHA とパッケージを固定し、説明の改訂 SHA を main に更新する。実行コード変更はこの操作の対象外。
+- **訂正**　該当タグの作業ツリーで `website/content/` の日英原稿または API 説明の `website/reference/translations.tsv`、`website/reference/supplement.tsv`、`website/reference/guidance.tsv` を修正する。公開宣言の照合値 `website/reference/surface.json` はタグの内容に固定する。タグからの差分を `git diff -- website/content website/reference` で作る。main の `website/errata/<製品版>.patch` に累積差分を置いてレビューする。共通する訂正は main の原稿にも反映する。統合後、Versioned Pages の `correct` で `version` に v を除いた製品版を指定する。対象版だけタグにパッチを適用して再検査する。製品 SHA とパッケージを固定し、説明の改訂 SHA を main に更新する。実行コード変更はこの操作の対象外。
 - **配備に失敗**　保管コミットの有無を確認する。保管済みなら `refresh` で再配備できる。新しい main や保管ブランチと競合した場合も最新の main から再実行する。ワークフローは直列化し、書き込み直前に main と保管元を再確認して、早送りだけを許可する。待機実行が入れ替わっても、未収録の正式版を次回に再走査する。手動の訂正・復旧がキャンセルされた場合は再指定する。
 - **一版だけ戻す**　Versioned Pages の `recover` を選び、`version` に対象版または `next`、`snapshot` に動作を確認した保管ブランチの完全な SHA を入力する。過去の成果物を再検証して追加コミットする。他の版は残る。開発版は次回同期で現在の main に戻るため、原因を main でも直す。
 - **容量とキャッシュ**　Actions の一時ファイルはジョブ間の受け渡し用。保管ブランチと履歴を定期的にバックアップする。Pages の [1 GB 上限](https://docs.github.com/pages/getting-started-with-github-pages/github-pages-limits) に余裕を持たせ、展開後 850 MiB で停止する。実行資産も含む実測値から残り版数を見積もり、超過前に共通資産のハッシュ単位での集約または配信先の変更を検討する。旧版を自動削除しない。実行資産は版ごとにハッシュ付きのパスを持つ。版一覧とページ一覧は毎回再取得し、既定版へのリダイレクト、開発版、旧版には `noindex` を付ける。
