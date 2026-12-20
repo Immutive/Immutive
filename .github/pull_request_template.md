@@ -2,7 +2,7 @@
 
 ## 確認結果
 
-[Immutive 共通開発方針 第1版](https://github.com/Immutive/StructuralView/issues/256) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
+[Immutive 共通開発方針 第1版](https://github.com/Immutive/.github/blob/50e00a3130f13f6956a0cfc5e5eecbd9875d9de1/README.md) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
 
 <!-- 1.x は公開済み 1.0.0 との API 照合を維持する。等価性、比較器、スナップショット、診断のうち影響する振る舞いを別途確認する。 -->
 
