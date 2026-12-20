@@ -87,6 +87,11 @@ def parser():
 
 
 def execute(args):
+    if args.verb in ("resume", "context") or (args.verb == "check" and args.target == "pr"):
+        import version_policy
+        version_policy.notice(ROOT)
+        if args.verb == "check":
+            version_policy.review(ROOT)
     if args.verb == "resume":
         resume()
         if not args.github:
