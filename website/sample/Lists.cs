@@ -24,7 +24,7 @@ public sealed record Marker(
 
 internal static class Lists
 {
-    internal static void Run()
+    internal static void Run(TextWriter? output = null)
     {
         // <snippet listEdit>
         var series = new Series([5, 5]);
@@ -33,9 +33,16 @@ internal static class Lists
         edit.Fields.Values.ByIndex(1).Set(6);
         // </snippet>
         if (!edit.TryBuild(out var result, out _) || result.Values is not [5, 6] ||
-            series.Values is not [5, 5] || !edit.Undo() || edit.HasChanges ||
-            !edit.Redo() || edit.Fields.Values.ByIndex(1).Value != 6)
+            series.Values is not [5, 5])
             throw new InvalidOperationException("Only the second value should change.");
+        output?.WriteLine($"Original: [{string.Join(", ", series.Values)}]");
+        output?.WriteLine($"Draft: [{string.Join(", ", result.Values)}]");
+        if (!edit.Undo() || edit.HasChanges)
+            throw new InvalidOperationException("Undo should restore the original pair.");
+        output?.WriteLine($"Undo: [{edit.Fields.Values.ByIndex(0).Value}, {edit.Fields.Values.ByIndex(1).Value}]");
+        if (!edit.Redo() || edit.Fields.Values.ByIndex(1).Value != 6)
+            throw new InvalidOperationException("Redo should edit the second value again.");
+        output?.WriteLine($"Redo: [{edit.Fields.Values.ByIndex(0).Value}, {edit.Fields.Values.ByIndex(1).Value}]");
 
         edit.Undo();
         edit.Fields.Values.Move(1, 0);
@@ -59,6 +66,12 @@ internal static class Lists
                                 { Id: "front", Items: [{ X: 10 }] }] ||
             drawing.Layers[1].Items[0].X != 20)
             throw new InvalidOperationException("Keep both row keys when reordering.");
+        foreach (var layer in next.Layers)
+        {
+            var prior = drawing.Layers.Single(item => item.Id == layer.Id);
+            var point = layer.Items.Single();
+            output?.WriteLine($"{layer.Id}/{point.Id}.X: {prior.Items.Single().X} -> {point.X}");
+        }
     }
 }
 #endif

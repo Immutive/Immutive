@@ -60,7 +60,7 @@ public sealed record Order(int Quantity)
 }}
 """, encoding="utf-8")
         subprocess.run(["dotnet", "restore", "--configfile", config], cwd=folder, env=env, check=True)
-        subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-m:1"],
+        subprocess.run(["dotnet", "build", "--no-restore", "--disable-build-servers", "-c", "Release", "-m:1"],
                        cwd=folder, env=env, check=True)
 
 

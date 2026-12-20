@@ -41,6 +41,39 @@ def serve(app):
                     process.kill()
 
 
+def exercise_scores(page):
+    scores = page.get_by_role("region", name="Scores", exact=True)
+    expect(scores).to_have_count(0)
+    page.get_by_role("button", name="Edit scores").press("Enter")
+    fields = scores.get_by_role("table").get_by_role("textbox")
+    expect(fields).to_have_count(2)
+    first, second = fields.nth(0), fields.nth(1)
+    save = scores.get_by_role("button", name="Save", exact=True)
+    undo = scores.get_by_role("button", name="Undo", exact=True)
+    saved = scores.get_by_role("status", name="Saved scores")
+    expect(first).to_have_value("5")
+    expect(second).to_have_value("5")
+    first.press("Tab")
+    expect(second).to_be_focused()
+    page.keyboard.press("Control+a")
+    page.keyboard.press("6")
+    page.keyboard.press("Tab")
+    expect(save).to_be_enabled()
+    expect(first).to_have_value("5")
+    expect(second).to_have_value("6")
+    scores.get_by_role("button", name="Move second score up").press("Enter")
+    expect(first).to_have_value("6")
+    expect(second).to_have_value("5")
+    undo.press("Enter")
+    expect(first).to_have_value("5")
+    expect(second).to_have_value("6")
+    expect(saved).to_have_text("[5, 5]")
+    save.press("Enter")
+    expect(saved).to_have_text("[5, 6]")
+    expect(undo).to_be_disabled()
+    expect(save).to_be_disabled()
+
+
 def exercise(page, url, renderer):
     page.goto(url)
     main = page.get_by_role("main")
@@ -88,7 +121,8 @@ def exercise(page, url, renderer):
     expect(saved).to_have_text("4")
     expect(undo).to_be_disabled()
     expect(save).to_be_disabled()
-    print(f"{url} → {renderer}: localized validation, focus, history and save passed", flush=True)
+    exercise_scores(page)
+    print(f"{url} → {renderer}: localized validation, focus, history, duplicate scores and save passed", flush=True)
 
 
 def verify(browser, base):

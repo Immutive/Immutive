@@ -823,6 +823,11 @@ def check_nested_tables(page):
     assert page.evaluate("navigator.clipboard.readText()").replace("\r", "") == "5\n4"
     right.click(modifiers=["Shift"])
     expect(root.locator("[data-sv-selected]")).to_have_count(0)
+    expect(tables.first.locator(".sv-selection")).to_have_text("Check the range and permissions")
+    paste_cells(page, "88")
+    page.keyboard.press("Tab")
+    expect(left).to_have_value("5")
+    expect(right).to_have_value("3")
     right.click()
     paste_cells(page, "6\n7")
     expect(tables.last.locator(".sv-selection")).to_have_text("Check the range and permissions")
@@ -844,15 +849,20 @@ def check_nested_tables(page):
     section.locator("#nested-fee").uncheck()
     # Stale async paste destinations are invalid after an access or view change.
     controls = tables.last.locator(".sv-range")
-    for selector in ("#nested-lock", ".sv-only", ".sv-review"):
-        toggle = section.locator(selector)
-        controls.locator("summary").click()
-        for column in controls.locator("select").all():
-            column.select_option(label="Price")
-        page.evaluate("""() => {
-            navigator.clipboard.readText = () => new Promise(resolve => window.finishPaste = resolve);
-        }""")
-        try:
+    # Blazor caches the bound JS function. Even after the override is removed,
+    # cached calls must reach the native clipboard in subsequent editor tests.
+    page.evaluate("""() => {
+        const read = navigator.clipboard.readText.bind(navigator.clipboard);
+        navigator.clipboard.readText = () => window.delayPaste
+            ? new Promise(resolve => window.finishPaste = resolve) : read();
+    }""")
+    try:
+        for selector in ("#nested-lock", ".sv-only", ".sv-review"):
+            toggle = section.locator(selector)
+            controls.locator("summary").click()
+            for column in controls.locator("select").all():
+                column.select_option(label="Price")
+            page.evaluate("window.delayPaste = true")
             controls.locator(".sv-paste").click()
             page.wait_for_function("typeof window.finishPaste === 'function'")
             toggle.click()
@@ -860,15 +870,15 @@ def check_nested_tables(page):
                 toggle.click()  # Permissions restored before delivery.
             else:
                 expect(tables).to_have_count(0)
-            page.evaluate("window.finishPaste('44')")
+            page.evaluate("delete window.delayPaste; window.finishPaste('44'); delete window.finishPaste")
             expect(root.locator("[role=status]")).to_have_text("The view changed. Select again.")
             expect(section.locator("#nested-price-2")).to_have_text("3")
-        finally:
-            page.evaluate("delete navigator.clipboard.readText; delete window.finishPaste")
-        if selector == "#nested-lock":
-            controls.locator("summary").click()
-        else:
-            toggle.click()
+            if selector == "#nested-lock":
+                controls.locator("summary").click()
+            else:
+                toggle.click()
+    finally:
+        page.evaluate("delete window.delayPaste; delete window.finishPaste; delete navigator.clipboard.readText")
     left.click()
     paste_cells(page, "11\n12")
     expect(section.locator("#nested-price-1")).to_have_text("11")

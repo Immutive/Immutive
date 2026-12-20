@@ -39,7 +39,10 @@ def verify(packages, version):
         project.write(root / "Play.csproj")
         env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
         subprocess.run(["dotnet", "restore", "--configfile", ui_config(root)], cwd=root, env=env, check=True)
-        subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-warnaserror", "-m:1"],
+        # The Windows Forms analyzers live in this temporary package cache.
+        # Do not reuse a compiler server from a previous, already deleted cache.
+        subprocess.run(["dotnet", "build", "--no-restore", "--disable-build-servers",
+                        "-c", "Release", "-warnaserror", "-m:1"],
                        cwd=root, env=env, check=True)
         for target in TARGETS:
             dll = root / "bin/Release" / (target + "-windows") / "Play.dll"

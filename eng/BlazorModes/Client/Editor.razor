@@ -10,6 +10,22 @@
     <button disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">Undo</button>
     <button disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">Redo</button>
     <output id="saved">@edit.Original.Parcels[0].Quantity</output>
+
+    @if (scores is null)
+    {
+        <button @onclick="OpenScores">Edit scores</button>
+    }
+    else
+    {
+        <section aria-labelledby="scores-heading">
+            <h2 id="scores-heading">Scores</h2>
+            <StructureEditor Session="@scores" Layout="@scoreLayout" OnCommit="@AcceptScores"
+                             Language="@Language" Culture="@Language" />
+            <button @onclick="() => scores.Fields.Values.Move(1, 0)">Move second score up</button>
+            <button disabled="@(!scores.CanUndo)" @onclick="() => scores.Undo()">Undo</button>
+            <p>Saved scores <output aria-label="Saved scores">[@string.Join(", ", scores.Original.Values)]</output></p>
+        </section>
+    }
 </main>
 
 @code {
@@ -18,6 +34,15 @@
 
     private readonly ShipmentEditSession edit = Shipment.StructureSchema.BeginEdit(
         new Shipment(new(10, 20), [new(7, 5m, 2)], 1m, "Box"));
+    private readonly EditorLayout<Scores> scoreLayout = new() { Tabs = false };
+    private ScoresEditSession? scores;
+
+    private void OpenScores()
+    {
+        scores = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+        scores.EnableHistory(8);
+        scores.Changed += Refresh;
+    }
 
     protected override void OnInitialized()
     {
@@ -26,8 +51,15 @@
     }
 
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
-    public void Dispose() => edit.Changed -= Refresh;
+    public void Dispose()
+    {
+        edit.Changed -= Refresh;
+        if (scores is not null) scores.Changed -= Refresh;
+    }
 
     private static Task<Shipment?> Accept(Shipment value, CancellationToken token) =>
         Task.FromResult<Shipment?>(value);
+
+    private static Task<Scores?> AcceptScores(Scores value, CancellationToken token) =>
+        Task.FromResult<Scores?>(value);
 }

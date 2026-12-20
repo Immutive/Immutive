@@ -24,6 +24,8 @@ Change only the second 5 in `[5, 5]` to 6. These values have no IDs, so use a ze
 
 {{code:listEdit}}
 
+Unpack the [sample project]({{base}}sample.zip) and run `dotnet run --project website/sample -- --lists` from the extracted folder. The first four lines show the original, draft, Undo and Redo. The last two show the layers in the next example. Both examples are in `website/sample/Lists.cs`.
+
 The original stays `[5, 5]`. The draft contains `[5, 6]`. Call `edit.Undo()` to restore the pair and `edit.Redo()` to apply the change again.
 
 `ByIndex(1)` looks up the second item in the draft’s current storage order. An existing binding follows its item when you move it within that draft. Obtain a fresh binding after removal or a successful save. To follow an item across snapshots, give it a stable key as you did for point A.

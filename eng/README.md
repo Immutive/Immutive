@@ -43,6 +43,14 @@ Add `--full` to `check site` or `check browser` to exercise every input, search 
 
 [`check blazor`](verify_blazor.py) runs the same [generated form](BlazorModes/Client/Editor.razor) in Chromium against local Release builds. The test checks the renderer after activation, including Auto on a cold visit (Server) and after WebAssembly is cached (WebAssembly). Entering zero must disable save. The invalid value and its accessible description survive a language change. The [host](BlazorModes/Host/App.razor) explicitly loads the Japanese satellite assembly even in an English browser. The model's default resources are English. Undo restores the error and redo restores the corrected value. Real touch devices and screen readers still need [separate testing](https://github.com/Immutive/StructuralView/issues/191).
 
+For the keyboard check in #191, start the interactive host from the repository root.
+
+```sh
+dotnet run --project eng/BlazorModes/Host -- --urls http://127.0.0.1:5087 --environment Development
+```
+
+Open `http://127.0.0.1:5087/server`. Repeat on `/wasm` and `/auto`. Use Tab to reach **Edit scores** and Enter to open the table. Change only the second 5 to 6, then press Tab. In **Scores**, activate **Move second score up** to see `[6, 5]`, then **Undo** to return to `[5, 6]`. **Saved scores** must stay at `[5, 5]` until you activate **Save** in the same section. It then shows `[5, 6]`. The host keeps the accepted value in memory until you reload.
+
 `python eng/verify_editing.py` builds the packages and runs both the [manual bindings](ManualShipment.cs) and the generated bindings against the [same Blazor form](EditingRender.cs). It compares the initial render, invalid input, revert, correction and accepted save. After these checks it counts nonblank physical lines excluding line comments. The manual side includes the adapter and its call. The generated side includes the line with the edit attribute and its call. The model, common schema, UI, storage and tests are outside the comparison. The result measures update bindings for this model only.
 
 `python eng/verify_desktop.py` builds the Windows example. On Windows it also runs both UIs, retries a rejected save and reads the temporary file. Add `--clipboard` only on a disposable Windows runner. It replaces the clipboard contents. For physical Excel, assistive technology, touch and mixed DPI checks, use the [Windows guide](../docs/editing.md#share-the-data-on-windows) and [acceptance checklist](https://github.com/Immutive/StructuralView/issues/191).

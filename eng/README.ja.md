@@ -43,6 +43,14 @@ python eng/dev.py check bookmarks --base origin/main
 
 [`check blazor`](verify_blazor.py) は Release ビルドした同じ[生成フォーム](BlazorModes/Client/Editor.razor)を手元の Chromium で開きます。操作可能になった時点のレンダラーを確認し、Auto では初回の Server と WebAssembly 取得後の WebAssembly の両方を検査します。数量が 0 なら保存できず、言語を切り替えても入力値とエラーの関連を維持します。モデルの既定リソースは英語で、英語ブラウザーでも日本語のサテライトアセンブリを読み込むように[ホスト](BlazorModes/Host/App.razor)で指定しています。訂正後に Undo でエラーを復元し、Redo で訂正後の値に戻します。実機のタッチ操作と読み上げは[別に確認](https://github.com/Immutive/StructuralView/issues/191)します。
 
+#191 のキーボード操作を手元で確認するには、リポジトリ直下から検査アプリを起動します。
+
+```sh
+dotnet run --project eng/BlazorModes/Host -- --urls http://127.0.0.1:5087 --environment Development
+```
+
+`http://127.0.0.1:5087/server` を開き、`/wasm` と `/auto` でも同じ操作を確認します。Tab で **Edit scores** に移り、Enter で表を開きます。2 番目の 5 だけを 6 に変更し、Tab で確定します。**Scores** 内の **Move second score up** で `[6, 5]` になり、**Undo** で `[5, 6]` に戻ります。**Saved scores** は同じ欄の **Save** を押すまで `[5, 5]` のままで、保存後に `[5, 6]` になります。保存先はメモリで、再読み込みすると初期値に戻ります。
+
 `python eng/verify_editing.py` は配布物を作り、[手書き版](ManualShipment.cs)と生成版を[同じ Blazor 画面](EditingRender.cs)に接続します。初期表示、不正入力、取消、訂正、保存後を照合してから、空行と行コメントを除く物理行数を表示します。手書き版では編集用の型と呼び出し、生成版では編集属性を置いた行と呼び出しを数えます。共通のモデル、スキーマ、UI、保存、テストを除き、このモデルの更新処理を結び付ける記述だけを比較します。
 
 `python eng/verify_desktop.py` は Windows の例をビルドします。Windows では両方の UI で、保存を拒否した後の再試行と一時ファイルの再読込まで確認します。`--clipboard` はクリップボードを上書きするため、使い捨ての Windows 環境でだけ指定してください。実際の Excel、読み上げ、タッチ、倍率の異なるモニターでの操作は、[Windows の手順](../docs/editing.ja.md#windows-で同じデータを共有する)と[受入項目](https://github.com/Immutive/StructuralView/issues/191)に沿って確認します。

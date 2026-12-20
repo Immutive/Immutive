@@ -6,6 +6,14 @@ using Immutive.StructuralView;
 
 // Run the same scenario as the browser and exercise the standalone examples.
 // ブラウザーと同じ処理を実行し、独立した例の結果も照合します。
+#if EDITING
+if (args is ["--lists"])
+{
+    Lists.Run(Console.Out);
+    return;
+}
+#endif
+
 var review = new Review();
 var basic = Basic.Snapshot();
 VerifyBasic(basic);
