@@ -19,7 +19,7 @@ public sealed class Guard : DiagnosticAnalyzer
     public override void Initialize(AnalysisContext context)
     {
         context.EnableConcurrentExecution();
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
         context.RegisterCompilationStartAction(start =>
         {
             var marker = start.Compilation.GetTypeByMetadataName(Factory.Marker);
@@ -32,8 +32,13 @@ public sealed class Guard : DiagnosticAnalyzer
 
             start.RegisterOperationAction(c =>
             {
-                if (c.Operation.Type is INamedTypeSymbol model && IsMarked(model))
-                    c.ReportDiagnostic(Diagnostic.Create(Direct, c.Operation.Syntax.GetLocation(), model.Name));
+                if (c.Operation.Type is not INamedTypeSymbol model || !IsMarked(model))
+                    return;
+                // INV001 reserves TryCreate. A filename such as *.Designer.cs is not an exemption.
+                if (c.ContainingSymbol is IMethodSymbol { Name: "TryCreate", IsStatic: true } method &&
+                    SymbolEqualityComparer.Default.Equals(method.ContainingType, model))
+                    return;
+                c.ReportDiagnostic(Diagnostic.Create(Direct, c.Operation.Syntax.GetLocation(), model.Name));
             }, OperationKind.ObjectCreation, OperationKind.DynamicObjectCreation);
 
             // Attributes on local functions and unmarked types never reach the factory generator.

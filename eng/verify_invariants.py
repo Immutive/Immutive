@@ -55,6 +55,7 @@ def check_diagnostics(app, build, env, *, standalone):
     cases = {
         "NewInside": ("INV003", model("public static Sample Bypass() => new Sample(-1);")),
         "ImplicitNew": ("INV003", model("public static Sample Bypass() => new(-1);")),
+        "Bypass.Designer": ("INV003", model("public static Sample Bypass() => new(-1);")),
         "DynamicNew": ("INV003", model("public static Sample Bypass(dynamic x) => new Sample(x);")),
     }
     if standalone:
@@ -100,7 +101,7 @@ def check_diagnostics(app, build, env, *, standalone):
             f"namespace Rejected.{name};\n{source}\n", encoding="utf-8")
     result = subprocess.run([*build, "-f", TARGETS[0]], cwd=app, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
-    errors = set(re.findall(r"(\w+)\.cs\(\d+,\d+\): error (\w+):", result.stdout))
+    errors = set(re.findall(r"([\w.]+)\.cs\(\d+,\d+\): error (\w+):", result.stdout))
     missing = {(name, code) for name, (code, _) in cases.items()} - errors
     if result.returncode == 0 or missing or "AD0001" in result.stdout or "CS8785" in result.stdout:
         raise RuntimeError(f"Missing expected compiler diagnostics {missing}\n{result.stdout}")
