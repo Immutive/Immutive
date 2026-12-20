@@ -128,6 +128,17 @@ class GovernanceTests(TestCase):
             dev.main(["check", "github", "--warn-only"])
             self.assertIn("::warning", out.getvalue())
 
+    @patch("github_audit.versions", return_value=("v1.0", "deadbeef"))
+    def test_pr_inherits_the_issue_milestone_and_shows_covered_ids(self, versions):
+        self.items[241]["milestone"] = None
+        self.items[241]["body"] += "\nRefs #191 READ"
+        with redirect_stdout(StringIO()) as output:
+            audit.report(self.items, MILESTONES)
+        line = next(s for s in output.getvalue().splitlines() if s.startswith("  #241 "))
+        self.assertIn("[Review / PR]", line)
+        self.assertIn("#171 E17", line)
+        self.assertIn("#191 READ", line)
+
     def test_release_target_and_required_labels(self):
         self.assertIn("#171", "\n".join(audit.inspect(self.items, MILESTONES, release=1)))
         with self.assertRaises(ValueError):

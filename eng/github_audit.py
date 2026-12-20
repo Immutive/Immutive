@@ -275,14 +275,20 @@ def report(items, milestones):
             continue
         body = prose(i["body"])
         kind, note = next_step(body)
-        topic = names.get((i["milestone"] or {}).get("number"), "未分類")
+        topic = names.get((i["milestone"] or {}).get("number"))
         if "pull_request" in i:
             status = "PR"
             note = field(body, "Remaining")
+            links = PR_LINE.findall(body)
+            keys = ", ".join(f"#{number}{ids}" for _, number, ids in links)
+            if not topic:
+                parents = (items.get(int(number), {}) for _, number, _ in links)
+                inherited = {names.get((p.get("milestone") or {}).get("number")) for p in parents}
+                topic = " / ".join(sorted(inherited - {None}))
         else:
             status = POLICY["next"].get(kind, "要確認")
-        keys = ", ".join(k or "?" for k, t in tasks(body) if not t.done)
-        print(f"  #{n} [{topic} / {status}] {i['title']}  {keys}")
+            keys = ", ".join(k or "?" for k, t in tasks(body) if not t.done)
+        print(f"  #{n} [{topic or '未分類'} / {status}] {i['title']}  {keys}")
         if note:
             print(f"    {note}")
         if kind == "hold":
