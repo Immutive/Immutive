@@ -353,6 +353,12 @@ def visit(browser, root, site, screens, lang, width, height):
         else:
             expect(page.locator("#edit")).to_have_count(0)
         history(page, base, "en" if lang == "ja" else "ja")
+        legacy = "case=49" if lang == "ja" else "workflow=pricing"
+        page.goto(base + "playground/?" + legacy)
+        compared(page, 2)
+        expect(page.locator("#version-note")).to_contain_text("v0")
+        expect(page.locator("#version-note a")).to_have_attribute(
+            "href", "https://github.com/Immutive/StructuralView/tags")
     if errors:
         raise AssertionError(errors)
     print(f"{lang} {width}×{height}: navigation, search and review passed ({meta['version']})")

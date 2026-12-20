@@ -10,8 +10,8 @@
         <option value="other">{{ t('Only /status changed','/status だけ変更') }}</option>
       </select>
     </label>
-    <label>{{ t('After · /pay timeout (ms)','変更後 · /pay の時間 (ms)') }}
-      <input id="ms" type="number" required min="1" max="600000" value="2000">
+    <label>{{ t('After · /pay (ms)','変更後 · /pay (ms)') }}
+      <input id="ms" aria-label="{{ t('After · /pay timeout (ms)', '変更後 · /pay のタイムアウト (ms)') }}" type="number" required min="1" max="600000" value="2000">
     </label>
     <label><input id="reversed" type="checkbox">{{ t('Reverse routes','ルートを逆順に') }}</label>
     <label><input id="compact" type="checkbox">{{ t('Hide retry limit','試行回数を隠す') }}</label>

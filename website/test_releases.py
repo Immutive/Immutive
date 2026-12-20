@@ -80,6 +80,10 @@ class Releases(unittest.TestCase):
         assemble(self.archive, self.site)
         self.assertEqual(read_json(self.site / "versions.json"), {"versions": ["next"], "latest": None})
         self.assertIn("next/ja/", (self.site / "ja/index.html").read_text())
+        missing = (self.site / "404.html").read_text(encoding="utf-8")
+        self.assertIn('href="/StructuralView/ja/"', missing)
+        self.assertIn('href="/StructuralView/"', missing)
+        self.assertIn("https://github.com/Immutive/StructuralView/tags", missing)
 
     def test_correct_recover_and_preserve_newer(self):
         self.add("1.0.0")

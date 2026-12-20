@@ -158,6 +158,18 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
                     if route.split("/")[0] in {"v", "next"}:
                         raise ValueError(f"Reserved route {route}")
                     redirect(root / route, "../" * route.count("/") + folder + "/" + quote(route))
+        # GitHub serves the same error document from any depth. Use the project's base path.
+        start = escape(base.path.rstrip("/") + "/")
+        (root / "404.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page unavailable · StructuralView</title></head>
+<body style="font:1rem/1.65 system-ui;max-width:38rem;padding:3rem 6%;margin:auto;color:#101a32">
+<main><h1>StructuralView · 404</h1>
+<p>This link may refer to an earlier version. <a href="{start}">Open the current documentation</a></p>
+<p lang="ja">このページは移動したか、旧版の資料です。<a href="{start}ja/">現在のドキュメントへ</a></p>
+<a href="https://github.com/Immutive/StructuralView/tags">v0 · GitHub tags</a></main></body></html>""",
+                                       encoding="utf-8")
         write_json(root / "versions.json", {"latest": latest, "versions": versions})
         size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
         print(f"{len(versions)} builds, {size:,} / {budget:,} bytes. Default {latest or 'next'}")

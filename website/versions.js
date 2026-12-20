@@ -48,6 +48,14 @@
     return url;
   }
 
+  if (query.has('case') || query.has('workflow')) {
+    const link = document.createElement('a');
+    link.href = 'https://github.com/Immutive/StructuralView/tags';
+    link.textContent = t('Find the original example on GitHub', '以前の例を GitHub で探す');
+    show(t('This v0 example has been retired. The Playground now opens a configuration review.',
+           'この v0 の例は終了しました。新しい Playground では設定レビューを表示します。'));
+    show(link);
+  }
   if (query.has('sv-missing')) {
     show(t('That page is unavailable in this version. Showing its home page.',
            'この版には該当ページがありません。この版のトップを表示しています。'));
