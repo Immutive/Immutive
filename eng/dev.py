@@ -18,7 +18,7 @@ def resume():
         subprocess.run(["git", *args], cwd=ROOT, check=True)
     print("要求 → 既存の提供価値・概念と照合 → 再利用・統合・置換を比較。context --change で影響層を確認")
     print("docs/design.ja.md ・ docs/use-cases.ja.md ・ docs/compatibility.ja.md")
-    print("v1 は website/README.ja.md、公開中の v0 の保守は site/EDITORIAL.ja.md")
+    print("公式サイトは website/README.ja.md、v0 の検証資産は site/EDITORIAL.ja.md")
     print("配布版・未統合の変更・保留事項は関連する Issue と PR を照合してください。")
     print("https://github.com/Immutive/StructuralView/issues/16")
 
@@ -144,7 +144,7 @@ def execute(args):
     elif target == "contracts":
         run("eng/verify.py", *(["--aot"] if args.aot else []))
     elif target == "published":
-        run("site/smoke.py", "--published")
+        run("website/published.py")
     elif target in ("bookmarks", "site", "browser"):
         if target != "browser":
             run("site/bookmarks.py", "--base", args.base)

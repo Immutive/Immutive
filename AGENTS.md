@@ -7,7 +7,7 @@
 1. [概念設計](docs/design.ja.md)を読み直す。**論理スキーマはツリー。行・列は表の出力時に決める。入力全体は不変かつ非循環。** 定義・選択・評価・比較・編集・検証・表示・出力のどこを変更するかを特定する。
 2. `git status -sb`、`git log -1`、未統合の差分と[進捗表](https://github.com/Immutive/StructuralView/issues/16)、該当 Issue・PR を照合する。配布版、統合済みの実装、採用済みの設計、試作、保留事項を区別する。
 3. [利用場面](docs/use-cases.ja.md)から関係する実行例と[互換性](docs/compatibility.ja.md)を確認する。既存の制約に疑問があれば、該当版の設計・公開 API・実装・テストに戻って再現する。
-4. v1 の公式サイトは [設計と執筆方針](website/README.ja.md)、[版別の運用](website/operations.ja.md)を確認する。公式公開は別判断。切替前に本番を維持するための v0 専用資産は [旧運用](site/EDITORIAL.ja.md)に従う。旧サイトの分類、例数、URL、目次は新サイトの要件に含めない。
+4. v1 の公式サイトは [設計と執筆方針](website/README.ja.md)、[版別の運用](website/operations.ja.md)を確認する。正式版の配布は別判断。切り戻しと回帰検査に残す v0 専用資産は [旧運用](site/EDITORIAL.ja.md)に従う。旧サイトの分類、例数、URL、目次は新サイトの要件に含めない。
 
 ## GitHub の運用と完了条件
 

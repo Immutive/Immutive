@@ -31,7 +31,7 @@ concurrency:
 jobs:
   prepare:
     if: >-
-      vars.SV_VERSIONED_PAGES == 'true' && github.repository == 'Immutive/StructuralView' &&
+      (vars.SV_VERSIONED_PAGES == '' || vars.SV_VERSIONED_PAGES == 'true') && github.repository == 'Immutive/StructuralView' &&
       github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
         (github.event.workflow_run.head_repository.full_name == github.repository &&
          github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success' &&
@@ -109,7 +109,7 @@ jobs:
 
   publish:
     needs: prepare
-    if: vars.SV_VERSIONED_PAGES == 'true' && github.ref == 'refs/heads/main'
+    if: (vars.SV_VERSIONED_PAGES == '' || vars.SV_VERSIONED_PAGES == 'true') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:

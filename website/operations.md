@@ -31,12 +31,12 @@ Share the address after redirection. Switching languages keeps the version. Swit
 
 The independent `sv-pages-archive` branch holds static outputs. Each directory contains bilingual guides, migration notes, API, Examples, Playground, search, runtime assets, samples, product SHA and package list. The generated `catalog.json` stores product and documentation SHAs separately alongside packages, size and content digest. Assembly verifies each digest and generates per-version route maps and a shared `versions.json`. Existing releases can discover new ones without source duplication or rebuilding.
 
-## After approval to switch production
+## Deployment and rollback
 
-1. Wait for existing deployments to finish. Set the Pages source to GitHub Actions. Review protections on the `github-pages` environment. Permit Actions to append to `sv-pages-archive`, and protect it against deletion and force pushes.
-2. Set the repository variable `SV_VERSIONED_PAGES` to `true`. By default only the legacy [Publish Pages](../.github/workflows/pages.yml) can publish. The variable switches which workflow is active.
-3. After Verify succeeds on main, run Versioned Pages from main with `refresh`. Use `initialize=true` only for the first run. Restore backups if the archive disappears.
-4. Record the archive SHA from the summary. Check both languages, the default version, the link from an older version to latest, search, downloads and Playground on the public site. Product publication and feature approval remain separate decisions.
+1. Use GitHub Actions as the Pages source and restrict the `github-pages` environment to main. Let Actions append to `sv-pages-archive` and protect this branch against deletion and force pushes with GitHub rules.
+2. Versioned Pages publishes when the repository variable `SV_VERSIONED_PAGES` is unset or `true`. Only `false` enables the legacy [Publish Pages](../.github/workflows/pages.yml) workflow. Other values disable both. Wait for all runs and pending approvals to finish before switching. For rollback, check that the latest successful main Verify still has its site artifact, set the variable to `false` and run Publish Pages on main.
+3. To redeploy after Verify succeeds on main, run Versioned Pages from main with `refresh`. For first use only, provision an independent archive branch with an empty `catalog.json` (`{}`) or dispatch with `initialize=true`. If the archive has ever existed, restore backups instead of reinitializing it.
+4. Record the archive SHA from the summary. At the deployed main commit, run `python eng/dev.py check published` to check default and legacy package URLs, the development revision, search, download, tutorial and C# in both languages. When available, check the link from an older release to latest. Product publication and feature approval remain separate decisions.
 
 Successful main Verify or NuGet.org workflows subsequently trigger synchronization. Only missing public stable releases from v1 onward are added. The workflow verifies the tag’s ancestry on main, Verify result, release digest, product SHA, known dependencies, NuGet.org signature and owner, and matching package contents apart from the signature. It builds the tagged site with the explicit set of published packages and tests it in Chromium. Features under development require their own release before inclusion. If indexing is pending, rerun `verify-published` or `refresh` once NuGet.org serves every package.
 

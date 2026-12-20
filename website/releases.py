@@ -158,6 +158,12 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
                     if route.split("/")[0] in {"v", "next"}:
                         raise ValueError(f"Reserved route {route}")
                     redirect(root / route, "../" * route.count("/") + folder + "/" + quote(route))
+        # Keep the two entry points embedded in already published NuGet readmes.
+        for lang in ("", "ja/"):
+            alias = root / lang / "docs"
+            if not (alias / "index.html").exists():
+                target = "concepts/" if (root / lang / "concepts/index.html").exists() else ""
+                redirect(alias, "../" * (1 + lang.count("/")) + prefix(latest or "next") + "/" + lang + target)
         # GitHub serves the same error document from any depth. Use the project's base path.
         start = escape(base.path.rstrip("/") + "/")
         (root / "404.html").write_text(f"""<!doctype html>

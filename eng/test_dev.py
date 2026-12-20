@@ -72,7 +72,7 @@ class CommandTests(TestCase):
             ("contracts", ("eng/verify.py",)),
             ("contracts --aot", ("eng/verify.py", "--aot")),
             ("browser --full", ("site/smoke.py", "--full")),
-            ("published", ("site/smoke.py", "--published")),
+            ("published", ("website/published.py",)),
             ("bookmarks", ("site/bookmarks.py", "--base", "origin/main")),
         ):
             with self.subTest(args=args), patch("dev.run") as run:

@@ -31,7 +31,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check packages --output artifacts/packages` | 開発版の全 6 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
 | `check nuget VERSION --sha256 HASH` | GitHub の公開版、タグと配布物を照合する。`--published` を付けると NuGet.org の署名と両 SDK での導入も検査する。[手順](#github-の配布物を-nugetorg-で公開する) |
-| `check published` | 公開済み Pages を HTTPS で読み、URL、言語、HEAD との一致を確認してからアプリを操作します。公開処理は行いません。 |
+| `check published` | [版別サイト](../website/operations.ja.md)の既定版と NuGet の旧入口を HTTPS で開き、開発版を HEAD と照合します。ZIP、日英の検索、入門、C# の動作を検査します。公開処理は行いません。 |
 | `check pr NUMBER` | Issue と受入条件の不備は警告します。認証済み GitHub CLI で、作業ツリー、同一リポジトリの main 宛て PR、早送りの可否、競合、最新の Verify を照合します。統合前にレビュー内容と最新のコミットを確認してください。 |
 
 `check bookmarks` と `check site` の `REF` の既定値は手元の `origin/main` です。自動取得はしません。同じ版を指す場合は以前のコミットを指定します。CI は PR の比較元か更新前の main を使います。見出しを変えたら `<a id="old-heading"></a>` で旧リンクを維持できます。両方の原稿を現在の規則で変換するので、URL や見出し ID の生成規則を変える場合は生成済みのサイト同士も照合してください。
