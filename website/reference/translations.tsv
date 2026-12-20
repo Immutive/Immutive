@@ -1,0 +1,873 @@
+入力からどの項目をどう読み、比較するかを定めた不変のスキーマです。	An immutable definition of which fields to read and how to compare them.
+元の定義の中で宣言型が TItem のオブジェクトすべてに単一値を追加します。	Add scalar fields to every object declared as TItem in the original definition.
+指定した定義を共有しているすべての配置に単一値を追加します。	Add scalar fields at every location sharing the specified definition.
+元の宣言型が TItem のすべての配置に、計算モデル直下の単一値を追加します。	Add top-level scalars from a computed model at every location originally declared as TItem.
+同じ定義を共有する配置に、計算モデル直下の単一値を追加します。	Add top-level scalars from a computed model wherever the same definition is shared.
+入力変換を追加したスキーマを返します。変換は値が必要になったときに一度だけ実行されます。	Return a schema that converts input once, on demand.
+既存スキーマのルートへ、独立した識別子を持つ項目を追加します。	Add fields with independent identifiers to the existing schema root.
+指定した繰り返しの各要素へ、計算項目や子グループを追加します。	Add computed fields or child groups to each element of a repeat.
+繰り返しの外にあるグループへ、入力ルートから計算する項目を追加します。	Add fields computed from the input root to a group outside any repeat.
+項目を追加した新しいスキーマを返します。元のスキーマと既存のハンドルは変わりません。	Return an extended schema. Existing handles and the original schema stay valid.
+項目と要素の選択条件を検証し、選択した範囲を読むスキーマを返します。	Validate the field and element selectors and return a schema limited to that scope.
+メンバー ID の経路から、単一値の型付きハンドルを取得します。	Resolve a typed scalar handle from a path of member IDs.
+Reflection で定義した直接の単一値を、メンバー ID を記述せずに参照します。	Reference a direct reflected scalar without writing member IDs.
+グループの型付きハンドルを取得します。	Get a typed group handle.
+繰り返しの型付きハンドルを取得します。	Get a typed repeat handle.
+選択した項目と要素の選択条件を、版付きの JSON に保存します。	Save selected fields and element selectors as versioned JSON.
+保存した選択を現在の定義と照合し、すべて有効な場合だけスキーマを返します。	Check the saved selection against the current definition. Return a schema only if every selector is valid.
+入れ子を含む定義全体で、指定した言語のファイルにない翻訳をリソース型とキーごとに一度返します。	Find missing translations across nested definitions for the specified language file. Report each resource type and key once.
+項目定義と繰り返しごとの条件から、Select に渡す指定を作ります。	Build a Select argument from field metadata and a selector for each repeat.
+再利用可能な定義の直下だけに追加します。既存の自己参照は元の定義を指し続けます。	Add fields directly under a reusable definition. Existing recursive references still point to the original.
+指定した宣言型の全配置に一つの値を追加し、配置を選ぶための項目を返します。	Add a value wherever this declared type occurs. Return a field for selecting its location.
+共有定義の全配置に一つの値を追加し、配置を選ぶための項目を返します。	Add a value wherever this definition is shared. Return a field for selecting its location.
+単一値に、親を移しても変わらない保存用の項目 ID を付けた新しい定義を返します。	Assign a persistent field ID that survives moving the scalar to another parent.
+グループ自体の項目 ID を固定します。子の自動 ID は引き続き経路から決まります。	Fix the group ID. Automatic child IDs still depend on their paths.
+繰り返し自体の項目 ID を固定します。照合方法、キー型、規則 ID は変わりません。	Fix the repeat ID while keeping its matching policy, key type and rule ID.
+ルートに項目を追加し、コールバックが返した項目や項目の組を受け取ります。	Add root fields and capture the field or tuple returned by the callback.
+繰り返しに項目を追加し、各要素で選択する項目や項目の組を受け取ります。	Add fields to a repeat and capture a field or tuple for use on each element.
+保存した項目参照の現在の定義を探します。未初期化の参照には false を返します。	Resolve a saved field reference against today's definition. Return false for an uninitialized reference.
+スキーマ ID と項目 ID の組で定義を探します。入力値は読みません。	Look up the definition by schema ID and field ID without reading data.
+選択した範囲の変更から元の項目を取得します。並べ替えは繰り返しの定義を返します。	Find the source field of a change in the selected scope. Reorders identify the repeat.
+選択した範囲の表示項目から、表示名や表示順に依存せずに元の項目を取得します。	Find the source field of a selected display item independently of its label and order.
+指定した項目を含めず、直上の親から最上位の項目まで順に列挙します。	Enumerate ancestors from the immediate parent to the top-level field.
+指定した項目の直下を列挙します。省略時は最上位です。	Enumerate immediate children, or top-level fields when no parent is supplied.
+指定した項目の子孫を親から順に列挙します。再帰する枝ではmaxDepthが必要です。	Enumerate descendants parent first. Recursive branches require maxDepth.
+項目の親を返します。最上位の項目ではnullです。	Get the parent, or null at the top level.
+特定の項目の値比較だけを変更します。要素のキーの照合方法は変更しません。	Change value equality for one field while preserving element key matching.
+特定の項目の表示書式を変更します。数値カルチャを受け取り、nullを返すと既定表示になります。	Change one field's format using the numeric culture. Return null for default formatting.
+項目の単位、計算規則などの監査用識別子を変更します。入力値と比較方法は変更しません。	Update audit identifiers for units or calculation rules without changing values or comparison.
+直下の単一値を定義から除外した新しいスキーマを返します。	Return a new schema without the specified direct scalar.
+直下のグループの定義をこの配置だけで変換します。	Transform the direct group's definition at this location only.
+直下の繰り返しの照合規則を維持し、この配置の要素定義だけを変換します。	Transform element definitions for this direct repeat only. Keep its matching rules.
+ルートから計算した別モデルの項目を追加します。変換は項目が必要になったときに共有します。	Add fields from a model computed from the root. Share the conversion on demand.
+一つの繰り返しの要素ごとに別モデルの項目を追加します。要素の照合方法は維持します。	Add fields from another model to each element of one repeat. Keep element matching.
+繰り返しの外にあるグループに、入力ルートから計算した別モデルの項目を追加します。	Add fields computed from the input root via a second model to a group outside repeats.
+独自の状態型から通常値を取り出す規則を登録し、基本型を明示します。	Specify the underlying type and how to extract regular values from a custom state type.
+通常値どうしとそれ以外の状態どうしの比較器を分けます。異なる区分は常に区別します。	Use different comparers for regular values and other states. Different categories always compare unequal.
+通常値の書式と、それ以外の状態や格納値の null に対する書式を分けます。	Format regular values separately from other states and stored nulls.
+値を一回走査します。全件を処理すると true、受け手が停止すると false です。	Visit values in one pass. Return true on completion or false if the visitor stops.
+構造体の受け手を走査ごとにコピーし、停止や例外の場合も終了時に書き戻します。	Copy the struct visitor for this traversal and write it back even on early stop or exception.
+差分を比較順に処理します。全件で true、受け手が停止すると false です。	Visit changes in comparison order. Return true on completion or false if the visitor stops.
+構造体の受け手を比較ごとにコピーし、停止や例外の場合も終了時に書き戻します。	Copy the struct visitor for this comparison and write it back even on early stop or exception.
+位置で照合している一覧のキーに、要素の単一値を使います。	Switch a positional list to keys taken from an element's scalar field.
+位置で照合している一覧のキーに、要素から計算した値を使います。	Switch a positional list to keys calculated from each element.
+既存の一覧を、変換後のスキーマの照合方法で指定します。	Reference an existing list using the transformed schema's matching rules.
+入力を読まずに、構造と宣言した意味の識別子を保存します。	Export structure and declared meaning IDs without reading input values.
+選択した項目と要素の指定を、保存先の列に分けて扱える形で取得します。	Split selected fields and element selectors into parts suitable for storage columns.
+保存した項目と要素指定を現在の定義に照合し、すべて有効な場合だけ選択を復元します。	Check saved fields and element selectors against the current definition and restore only a fully valid selection.
+一つの入力から値のツリーを作ります。各項目は必要なときに読み取ります。	Build a tree from one input. Values are read on demand.
+このスキーマの Read で得た二つの結果を比較します。未取得の値は必要になったときに読みます。	Compare two trees returned by this schema's Read. Read outstanding values on demand.
+同じ定義と選択で二つの入力を比較します。	Compare two inputs with the same definition and selection.
+同じ定義を識別するためのスキーマ ID です。	Schema ID identifying this definition.
+項目を選択したスキーマかどうかを返します。	Whether this schema restricts the selection.
+定義に再帰する経路が含まれるかどうかを返します。入力は読みません。	Whether the definition contains a recursive path. No input is read.
+公開メンバーまたは登録した取得関数からスキーマを作ります。	Build a schema from public members or registered getters.
+公開メンバーを Reflection で読むスキーマを作成します。	Create a schema reading public members through reflection.
+宣言型と直接のメンバーごとの規則を指定し、公開メンバーからスキーマを作成します。	Create a schema from public members with rules for declared types and direct members.
+取得関数、グループ、繰り返しからスキーマを定義します。	Define getters, groups and repeats.
+スキーマを定義し、コールバックが返した項目や項目の組を受け取ります。	Define a schema and capture the field or tuple returned by the callback.
+単一値の一覧そのものを定義し、その中の要素を選ぶための指定を返します。	Define a list of scalars as the root and capture a selector for its elements.
+グループや一覧を要素として持つ一覧そのものを定義し、列挙順の位置で照合します。	Define a list of groups or lists as the root and match by enumeration position.
+グループを要素として持つ一覧そのものを定義し、各要素の一意なキーで照合します。	Define a list of groups as the root and match by unique element key.
+同じ範囲へまとめて追加する単一値を定義します。	Define scalars to add together in one scope.
+追加する項目を登録します。値の取得は入力の評価まで行いません。	Register an additional field. The getter runs when input is evaluated.
+追加した単一値です。グループや繰り返しの Get で配置を指定して選べます。	An added scalar. Select its location with Get on a group or repeat.
+追加した項目の宣言型も保持する指定です。	A selector that retains the added field's declared type.
+保存した選択の復元を妨げた不備です。	A problem preventing restoration of a saved selection.
+保存した指定の 0 始まりの位置です。設定全体の不備では null です。	Zero-based index of the saved selector, or null for a problem affecting the entire selection.
+保存時の対象項目が属するスキーマの ID です。特定できない場合は null です。	Schema ID of the original field, or null if unknown.
+保存時の対象項目の ID です。特定できない場合は null です。	Original field ID, or null if unknown.
+表示用の説明です。プログラムでの識別には使用しません。	A human-readable description. Use identifiers for programmatic matching.
+保存した選択を復元できませんでした。有効な指定だけを返すことはありません。	Restoration failed. No partial selection is returned.
+設定全体の不備、または各指定で最初に見つかった不備を保存順に返します。	A global problem or the first issue per selector, in saved order.
+スキーマの一階層へ、型付きの項目を登録します。	Register typed fields at one level of a schema.
+単一値を登録し、同じ値型の項目ハンドルを返します。	Register a scalar and return a field handle of the same value type.
+再利用可能なスキーマを、グループとして配置します。	Place a reusable schema as a group.
+値型のグループを配置します。null のときは子の値を評価しません。	Place a value-type group. Skip its children when null.
+要素を元の位置で照合する繰り返しを配置します。	Place a repeat that matches by original position.
+要素を一意なキーで照合する繰り返しを配置します。	Place a repeat that matches by unique key.
+子要素へ同じ定義を再帰的に適用します。	Apply this definition recursively to children.
+相互参照する宣言をグループとして配置します。	Place a mutually recursive declaration as a group.
+相互参照する値型の宣言を null 許容のグループとして配置します。	Place a mutually recursive value-type declaration as a nullable group.
+相互参照する宣言を位置で照合する繰り返しに使います。	Use a mutually recursive declaration in a positional repeat.
+相互参照する宣言をキーで照合する繰り返しに使います。	Use a mutually recursive declaration in a keyed repeat.
+相互参照する宣言を辞書の値に使います。	Use a mutually recursive declaration for dictionary values.
+このビルダーで追加する項目の表示設定と翻訳の検査対象を指定します。元のビルダーは変わりません。	Set display options and translation checks for fields added through this builder. Keep the original builder intact.
+集合の各要素に同じ定義を適用します。要素の照合には集合の比較器を使います。	Apply one definition to all set elements. Match using the set's comparer.
+有効な各ビットを列挙値の集合として登録します。0 は空集合になります。	Register each set bit as an enum element. Zero gives an empty set.
+null と空集合を区別し、有効な各ビットを列挙値の集合として登録します。	Register set bits as enum elements while distinguishing null from an empty set.
+矩形配列の各要素を単一値として登録します。	Register each element of a rectangular array as a scalar.
+矩形配列の各要素に同じ定義を使います。要素の照合には配列の座標を使います。	Apply one definition to all rectangular array elements. Match by coordinate.
+相互参照する宣言を矩形配列の各要素に使います。	Use a mutually recursive declaration for rectangular array elements.
+読み取り専用コレクションの要素を列挙順の位置で照合します。	Match read-only collection elements by enumeration position.
+読み取り専用コレクションの要素を一意なキーで照合します。	Match read-only collection elements by unique key.
+同じ定義を子要素にも使い、各階層で列挙順の位置を照合します。	Reuse the definition recursively and match enumeration positions at each level.
+同じ定義を子要素にも使い、各階層で一意なキーを照合します。	Reuse the definition recursively and match unique keys at each level.
+各要素を単一値として登録し、列挙順の位置で照合します。	Register each element as a scalar and match by enumeration position.
+各要素を単一値として比較し、一意なキーで照合します。並べ替えも検出します。	Compare elements as scalars matched by unique key. Also detect reordering.
+辞書の各値を単一値として登録し、辞書のキーで照合します。	Register each dictionary value as a scalar and match by key.
+辞書の値に子のスキーマを適用します。子の項目は ByKey や All で商品などを選んだ後に指定します。	Apply a child schema to dictionary values. Select entries with ByKey or All before picking child fields.
+集合の各要素を単一値として登録します。	Register each set element as a scalar.
+相互に参照する定義を、すべての宣言が揃ってから組み立てます。	Assemble mutually recursive definitions after all declarations are available.
+入力を読まずに、必要になった時点で一度だけ実行する定義を登録します。	Register a definition that runs once on demand without reading input.
+この宣言を起点に選択、取得、比較できるスキーマです。	The schema for selecting, reading and comparing from this declaration.
+比較には残したまま、表示するときの項目の配置を指定します。	Control field placement for display while keeping the field in comparisons.
+既定の表示から項目と子孫を隠します。	Hide the field and its descendants from the default display.
+グループを省き、直下の項目を一段上に表示します。	Omit the group and promote its children by one level.
+繰り上げた子に親の名前を付ける区切りです。区切りもそのキーもなければ親の名前を省きます。	Separator between parent and promoted child names. Omit the parent when neither separator nor key is set.
+区切りの翻訳キーです。訳がないときは FlattenSeparator、未指定ならピリオドを使います。	Translation key for the separator. Fall back to FlattenSeparator, then a period.
+区切りのリソース型です。属性では宣言型、次にアセンブリの既定値を使えます。	Separator resource type. Attributes can use the declaring type's default, then the assembly's.
+キー付き一覧を連番で表示したり、辞書をキーと値に展開したりします。	Show a keyed list as numbered rows or split dictionary entries into keys and values.
+この型またはアセンブリで宣言する項目・列挙値の表示名と検証メッセージに使うリソースを指定します。	Specify a resource for field and enum labels and validation messages on this type or assembly.
+表示名と検証メッセージを検索するリソースの型です。	Resource type used for labels and validation messages.
+{Type}、{Member}、{Id}、{Namespace} を使って表示名のキーを組み立てます。既定は {Type}_{Member} です。	Build a label key using {Type}, {Member}, {Id} and {Namespace}. The default is {Type}_{Member}.
+個別の項目または列挙値の表示名に使うキーを指定します。	Specify a label resource key for one field or enum value.
+リソースキーです。	Resource key.
+宣言型やアセンブリに指定したリソース型を上書きします。	Override the resource type set on the declaring type or assembly.
+表示用のリソース型と翻訳キーの組です。	A resource type and translation key for display.
+埋め込みリソースとその中の一つの文言を指定します。	Specify an embedded resource and one string in it.
+親言語と既定言語も使って表示用の文言を取得します。見つからない場合は null です。	Look up display text with parent and default language fallback. Return null if missing.
+表示時の言語でリソースを検索します。空の区切りも有効な文言です。	Look up the resource in the display language. An empty separator is valid.
+文言を検索するリソース型です。	Resource type to search.
+リソース内のキーです。	Key within the resource.
+項目定義から実行時に作成する、繰り返し一つ分の要素の選択条件です。	An element selector for one repeat, built at runtime from field metadata.
+この繰り返しのすべての要素を選びます。	Select every element of this repeat.
+元の位置で照合する列から、0 始まりの位置で選びます。	Select a zero-based index in a sequence matched by original position.
+キー付きの列、辞書、集合の要素をキーで選びます。キーの型変換は行いません。	Select by key in a keyed sequence, dictionary or set. No key conversion is performed.
+多次元配列の Cells から各次元の添字で一つの要素を選びます。	Select one element of a multidimensional array's Cells by index in each dimension.
+繰り返し内の単一値を、宣言された型のまま判定して要素を選びます。	Select elements by testing a scalar in its declared type.
+繰り返し内の単一値を、指定したスタイルで書式化した文字列で判定します。	Test a scalar in a repeat using the text produced by a specified style.
+Flags 列挙値のビットごとの表示名を、一つの表記にまとめます。	Combine individual flag labels into a single display string.
+繰り返しの要素にも使えるビット集合と、個々のビットを選ぶ指定を作ります。	Build a set of bits usable as repeat elements, with selectors for individual bits.
+繰り返しの要素に null も含むビット集合と、個々のビットを選ぶ指定を作ります。	Build a nullable set of bits for repeat elements, with selectors for individual bits.
+単一値や辞書キーを値の小さいビットから順に表示します。0 には 0 自体の表示名を使います。	Display a scalar or dictionary key from lowest bit up. Use zero's own label for zero.
+モデルから型付きのスキーマと項目を指定するプロパティを生成します。	Generate properties for a typed schema and its fields from this model.
+保存と復元に使うスキーマ ID です。	Schema ID used for saving and restoring.
+このメンバーを既定の構造から除外します。	Exclude this member from the default structure.
+このメンバーを、一覧の要素を照合する一意なキーにします。	Use this member as a unique key for matching list elements.
+C# の名前から独立した、同じ親の下で一意のメンバー ID を指定します。	Specify a member ID independent of the C# name and unique within the parent.
+親からこのメンバーを参照するための識別子です。	Identifier for referencing this member from its parent.
+表示上の並び順を指定します。値の比較順序や項目 ID は変えません。	Set display order without changing comparison order or field IDs.
+表示順です。	Display order.
+固定の表示名、または UI カルチャを受け取る表示名提供メソッドを指定します。	Specify a fixed display name or a provider method taking a UI culture.
+カルチャに依存しない表示名を指定します。	Specify a culture-independent display name.
+public static string? Method(CultureInfo) のメソッドを指定します。	Specify a method with signature public static string? Method(CultureInfo).
+固定の表示名です。	Fixed display name.
+カルチャごとの表示名を提供する型です。	Type providing culture-specific display names.
+表示名を提供する public static メソッド名です。	Name of the public static method supplying display names.
+矩形配列の各次元の範囲と、実際の添字で照合する要素の集まりです。	Dimension bounds and elements of a rectangular array, matched by actual indices.
+グループ内でこの配列を選びます。	Select this array within a group.
+指定した繰り返し要素の内側でこの配列を選びます。	Select this array within a specified repeat element.
+次元ごとの下限と長さを選びます。要素が 0 件でも取得できます。	Select the lower bound and length for each dimension, even for an empty array.
+各次元の実際の添字で要素を選べる繰り返しです。	A repeat whose elements can be selected by actual indices in each dimension.
+配置を特定するスキーマ ID と項目 ID の組。行の選択条件やスキーマ本体は保持しません。	Schema ID and field ID identifying a placement. Retains neither row selectors nor the schema.
+スキーマ ID と項目 ID は空白だけの文字列を指定できません。	Schema and field IDs must contain more than whitespace.
+項目を宣言したスキーマの ID です。	ID of the schema declaring this field.
+そのスキーマ内で一意な項目 ID です。	Field ID unique within that schema.
+入力値から独立した項目定義の種類です。	Kind of field definition, independent of input.
+単一値。	A scalar.
+名前付きの子項目を持つグループ。	A group of named child fields.
+入力ごとに要素数が変わる繰り返し。	A repeat whose element count depends on input.
+繰り返しの要素を照合する方法です。	How elements of a repeat are matched.
+要素を元の位置で照合する繰り返し。	A repeat matching by original position.
+要素をキーで照合し、順序も比較する繰り返し。	A repeat matching by key and comparing order.
+辞書。	A dictionary.
+集合。	A set.
+版をまたいだ意味の変更を監査するため、利用側が管理する識別子です。	Application-managed identifiers for auditing changes in meaning across versions.
+単位、計算規則、比較規則、業務上の意味の識別子を指定します。	Specify identifiers for the unit, calculation, comparison and business meaning.
+単位の識別子です。	Unit identifier.
+計算規則の識別子です。	Calculation rule identifier.
+比較規則の識別子です。	Comparison rule identifier.
+業務上の意味の識別子です。	Business meaning identifier.
+入力を読まずに参照できる、ある配置における項目の情報です。	Field metadata for one placement, available without reading input.
+入力を読まずに、指定した言語の表示名を取得します。	Get the display name for a specified language without reading input.
+モデルに対応するメンバーのないルート、キー、要素に出力と同じ見出し設定を使います。	Use output labels for roots, keys and elements with no corresponding model member.
+この配置のスキーマ ID と項目 ID をまとめて保持します。	The schema ID and field ID of this placement.
+この項目が属するスキーマの ID です。	ID of the schema containing this field.
+この配置における安定した項目IDです。	Stable field ID at this placement.
+宣言されたメンバーIDです。繰り返しの要素定義ではnullの場合があります。	Declared member ID. May be null for a repeat element definition.
+単一値、グループ、繰り返しの区別です。	Whether this is a scalar, group or repeat.
+格納値の宣言型です。単一値以外はnullです。	Declared storage type, or null for non-scalars.
+通常の値の型です。帳票値では格納型と異なります。	Type of the regular value. Report values have a different storage type.
+基本型が対応する数値型またはそのnull許容型かどうかを返します。	Whether the underlying type is a supported numeric type or its nullable counterpart.
+辞書のキーや多次元配列の座標を表す項目かどうかを返します。	Whether this field represents a dictionary key or multidimensional array coordinate.
+繰り返しの要素の宣言型です。	Declared type of repeat elements.
+繰り返しのキーの宣言型です。位置で照合する場合は null です。	Declared repeat key type, or null for positional matching.
+繰り返しの照合方法です。繰り返し以外はnullです。	Matching method of a repeat, or null for other fields.
+利用側が宣言した意味の識別子です。	Identifiers of meanings declared by the application.
+定義した単一値の型付きハンドルです。	A typed handle to a defined scalar.
+指定した UI カルチャの表示名を返します。	Get the display name in the specified UI culture.
+入力を読まずに項目の型、基本型、表示名、意味の識別子を取得します。	Get field and underlying types, display name and meaning IDs without reading input.
+この配置における安定した項目 ID です。	Stable field ID at this placement.
+スキーマ内の単一値と、経路上の繰り返しで要素を選ぶ条件です。	A scalar in a schema and element selectors for repeats along its path.
+スキーマ内の繰り返しと、その要素の定義です。	A repeat in a schema and its element definition.
+この入力に存在するすべての要素を選びます。	Select all elements present in this input.
+キーで照合する繰り返しから、指定したキーを選びます。	Select a key from a repeat that matches by key.
+矩形配列の Cells から、各次元の実際の添字で要素を選びます。	Select elements from the Cells of a rectangular array using the actual indices for each dimension.
+辞書のキーをすべて選びます。単一値の集合では要素自体を選びます。	Select all dictionary keys, or the elements themselves in a set of scalars.
+辞書の照合規則でキーを検索し、入力にある実際のキーを取得します。単一値の集合では要素自体を選びます。	Look up the actual stored key using the dictionary's comparer. Select the element itself for a set of scalars.
+位置で照合する列から、元の 0 始まりの位置を選びます。	Select the original zero-based position in a positional sequence.
+要素内の単一値で要素を選びます。比較時は左右の一方でも一致した要素を対象にします。	Select elements by testing one of their scalars. A match on either side includes the element in a comparison.
+指定した言語と書式で表示した文字列に一致する要素を選びます。	Select elements matching text formatted in the specified language and style.
+一つの要素を読む、再利用可能なスキーマです。	Reusable schema for reading one element.
+繰り返し要素の選択条件を保持し、その内側の項目へ進むための指定です。	An element selector carrying the criteria for navigating fields inside a repeat.
+選択対象の各要素に属する値項目を指定します。この時点では値を取得しません。	Specify a value field on each selected element without reading the value yet.
+この要素に追加した項目を選びます。	Select a field added to this element.
+選択対象の各要素に属するグループへ進みます。	Navigate to a group on each selected element.
+選択対象の各要素に属する内側の繰り返しへ進みます。	Navigate to a nested repeat on each selected element.
+再利用可能な定義を配置したグループです。	A group containing a reusable definition.
+このグループに属する単一値を選びます。	Select a scalar in this group.
+このグループに追加した項目を選びます。	Select a field added to this group.
+内側のグループを選びます。	Select a nested group.
+内側の繰り返しを選びます。	Select a nested repeat.
+このグループの再利用可能な定義です。	Reusable definition for this group.
+宣言型の値を一つの単一値として取得します。メンバーへの指定を型への指定より優先します。	Read a declared type as a scalar. A member setting overrides the type setting.
+値の構造を展開します。単一値として扱う型のうち一つのメンバーだけを展開するときにも使えます。	Expand the value's structure. This can apply to a single member of an otherwise scalar type.
+計算用の型で宣言した項目を、元の型の配置から選ぶための対応です。	Mapping for selecting computed fields at locations of the original type.
+計算モデルで宣言した単一値を指定します。子グループの単一値も選べます。	Specify a scalar declared on the computed model, including scalars in child groups.
+生成された子グループの項目を指定します。要素条件付きの選択は指定できません。	Specify a generated child group field. Element filters are unsupported here.
+訪問中のグループが、どの規則で子を照合するかを示します。	How the group being visited matches its children.
+名前付きメンバー。	Named members.
+要素を位置で照合する繰り返し。	A repeat matching by position.
+要素をキーで照合し、残存キーの相対順も比較する繰り返し。	A repeat matching by key and comparing the relative order of surviving keys.
+キーで照合する辞書。	A dictionary matching by key.
+値の等価性で照合する集合。	A set matching by value equality.
+通知中だけ参照する位置です。保存するときに ToPath を呼びます。	A path valid during the callback. Use ToPath to keep it.
+訪問終了後も保持できる位置を取得します。	Get a path that remains valid after traversal.
+末端の位置です。ルートでは null です。	Last segment, or null at the root.
+宣言型を保った値を一回の走査で受け取ります。false で停止します。	Receive values with their declared types in one pass. Return false to stop.
+子を読む前に通知します。空のグループも含みます。	Called before reading children, including for empty groups.
+宣言型の単一値を受け取ります。null も値の一つです。	Receive a scalar in its declared type. Null is a value.
+すべての子の処理を完了したグループを通知します。	Called after processing all children in a group.
+値の変更は宣言型のまま、構造上の変更は変更情報として受け取ります。	Receive typed value changes and structural change records.
+同じ宣言型の値の変更を受け取ります。	Receive a change between values of the same declared type.
+追加、削除、並べ替え、宣言型や構造境界の変更を受け取ります。	Receive additions, removals, reorders and changes in declared type or structural boundaries.
+左右の表示順が異なるときに優先する側です。	The side whose display order takes priority when the orders differ.
+変更後の表示順を保ちます。	Keep the new display order.
+変更前の表示順を保ちます。	Keep the original display order.
+保存された項目定義の変更分類です。	Kind of change to a stored field definition.
+項目が追加されました。	A field was added.
+項目が削除されました。	A field was removed.
+項目の構造、型または宣言した意味が変更されました。	A field's structure, type or declared meaning changed.
+互換性を確認するための、入力値を含まない項目の契約です。	Field contract for checking compatibility without input values.
+親項目が属するスキーマの ID です。	ID of the parent field's schema.
+親項目のIDです。最上位ではnullです。	Parent field ID, or null at the top level.
+項目の種類です。	Kind of field.
+繰り返しの照合方法です。	How the repeat matches elements.
+利用側が指定した格納型の安定IDです。	Application-defined stable ID of the storage type.
+利用側が指定したキー型の安定IDです。	Application-defined stable ID of the key type.
+キー照合に対して利用側が宣言した規則のID。未宣言の場合はnull。	Application-defined key matching rule ID, or null if unspecified.
+多次元配列の場合の次元数です。	Rank of a multidimensional array.
+同じ項目IDに対応する新旧の契約です。許容する変更は利用側で判断します。	Previous and current contracts for one field ID. The application decides which changes are acceptable.
+項目が属するスキーマの ID です。	ID of the field's schema.
+変更された項目のIDです。	ID of the changed field.
+追加、削除、変更の分類です。	Whether the field was added, removed or modified.
+以前の契約です。追加ではnullです。	Previous contract, or null for an addition.
+新しい契約です。削除ではnullです。	New contract, or null for a removal.
+スキーマの構造と、明示した意味の識別子を保存した不変データです。	Immutable snapshot of schema structure and explicitly declared meaning IDs.
+入力や関数を含まないJSONへ変換します。	Serialize to JSON without inputs or functions.
+形式の版、参照、グラフと意味の識別子を検証して復元します。	Validate the format version, references, graph and meaning IDs before restoring.
+同じスキーマ ID の新旧を照合し、追加・削除・親・型・単位・計算規則などの違いを返します。	Compare versions with the same schema ID. Report additions, removals and differences in parent, type, units or calculation rules.
+保存形式の版です。	Storage format version.
+起点となるスキーマの ID です。	Root schema ID.
+一つの変更が画面に表れている範囲です。	How much of one change is visible in this view.
+変更を確認できません。	The change is hidden.
+変更の一部が表示されています。	Part of the change is visible.
+変更の全体が表示されています。	The entire change is visible.
+比較で検出した一つの変更と左右の表示項目の対応です。	Mapping from one detected change to the display items on both sides.
+元の比較結果に含まれる変更です。非表示の値を含む場合があります。	The original change, which can contain hidden values.
+この変更の表示状態です。項目自体が残っても並べ替えが見えない場合があります。	Visibility of this change. A reorder can be invisible even when the items remain visible.
+変更箇所を直接表す変更前の表示項目です。追加や非表示などで該当しない場合は null です。	Original display item directly representing the change, or null for additions, hidden items and other absent cases.
+変更箇所を直接表す変更後の表示項目です。削除や非表示などで該当しない場合は null です。	New display item directly representing the change, or null for removals, hidden items and other absent cases.
+左右の表示ツリーです。件数は比較が検出した変更を単位とします。	Both display trees. Counts refer to changes detected by the comparison.
+この画面の反対側で対応する項目です。片側だけの項目や別の画面の項目では null です。	Find the matching display item on the opposite side. Return null for unmatched items or items from another view.
+表示前の左右のどちらかの項目を取得します。非表示でも元の比較にあれば取得できます。	Get an original item on either side even if hidden, provided it exists in the comparison.
+指定した側の元の一覧での位置です。非表示でも取得でき、位置がない場合は null です。	Original list position on the specified side, even if hidden. Null if no position exists.
+左右の項目を対応付け、優先側の表示順で列挙します。表示にない側は null です。	Enumerate matched items in the preferred side's display order. A side absent from the display is null.
+表示した名前と値を使って Markdown として返します。改行は LF です。	Return Markdown using displayed names and values, with LF line endings.
+表示した名前と値を使って Markdown として書き込みます。出力先の改行設定を使い、閉じません。	Write Markdown using displayed names and values. Respect the destination's line endings and leave it open.
+表示した名前と値を使って HTML 断片として返します。改行は LF です。	Return an HTML fragment using displayed names and values, with LF line endings.
+表示した名前と値を使って HTML 断片として書き込みます。出力先の改行設定を使い、閉じません。	Write an HTML fragment using displayed names and values. Respect the destination's line endings and leave it open.
+表示した名前と値を使って JSON の表示レポートとして返します。	Return a JSON report of displayed names and values.
+表示した名前と値を使って JSON の表示レポートとして書き込みます。出力先は閉じません。	Write a JSON report of displayed names and values. Leave the destination open.
+表示した名前と値を使って XML の表示レポートとして返します。	Return an XML report of displayed names and values.
+表示した名前と値を使って XML の表示レポートとして書き込みます。出力先は閉じません。	Write an XML report of displayed names and values. Leave the destination open.
+変更前の表示です。	Display before the change.
+変更後の表示です。	Display after the change.
+非表示も含む全変更と表示状態を、元の比較順で返します。	Return all changes and their visibility in original comparison order, including hidden changes.
+元の変更総数です。	Total number of original changes.
+表示から除外された変更の数です。	Number of hidden changes.
+一部のみ表示された変更の数です。	Number of partially visible changes.
+表示対象のうち、平坦化などにより直接対応する項目を持たない変更の数です。	The number of changes selected for display that have no directly corresponding item, for example after flattening.
+繰り返しの要素名に使う値です。照合方法と元の経路はそのままです。	The value used to label a collection element. Matching and the original path remain unchanged.
+要素の直下の項目を表示名に使います。表示上隠した項目も参照します。	Uses a direct child of the element as its display name. Hidden items can also supply the name.
+繰り返しの直下の単一値を検証し、その項目を表示名に使います。	Validates a scalar directly inside the collection and uses it as the display name.
+元のキーまたは位置を表示します。親の設定を個別の経路で取り消す場合にも使えます。	Shows the original key or position. Use this on a specific path to override an inherited setting.
+元の一覧内での位置を表示します。先頭は 0 です。	Shows the zero-based position in the original list.
+表示順を変更し、非表示項目を除いた後の位置を表示します。先頭は 0 です。	Shows the zero-based position after applying display order and removing hidden items.
+繰り返しの表示方法です。	How to display a collection.
+元の形を保ちます。	Preserves the original shape.
+キー付きの一覧を表示位置で番号付けします。	Numbers a keyed list in display order.
+辞書の要素をキーと値に分けて表示します。	Displays each dictionary entry as a separate key and value.
+表示順と書式を適用した読み取り専用のツリーです。	A read-only tree with display order and formatting applied.
+ルートを含む全項目を、親、子の順に深さ優先で列挙します。	Enumerates all items, including the root, depth first with parents before children.
+表示上のルートです。ルート自体が非表示なら null です。	The display root, or null if the root itself is hidden.
+表示される単一値のノードを、画面の上から順に列挙します。	Enumerates visible scalar nodes in the order shown on screen.
+一つの入力から読み取る値のツリーです。ノードの探索、値の列挙、出力で取得済みの値を共有します。	A tree of values read from one input. Node lookup, enumeration and rendering reuse values already read.
+画面用のツリーを作り、表示対象の項目を表示順に書式化します。	Builds a display tree and formats visible items in display order.
+論理位置からこのツリーのノードを探します。値が null でもノードがあれば true を返します。	Finds a node in this tree by logical path. Returns true if the node exists, even when its value is null.
+取得済みの値を Markdown として返します。改行は LF です。	Returns the retrieved values as Markdown with LF line endings.
+取得済みの値を Markdown として書き込みます。出力先の改行設定を使い、閉じません。	Writes the retrieved values as Markdown using the writer's line endings. Leaves the writer open.
+取得済みの値を HTML 断片として返します。改行は LF です。	Returns the retrieved values as an HTML fragment with LF line endings.
+取得済みの値を HTML 断片として書き込みます。出力先の改行設定を使い、閉じません。	Writes the retrieved values as an HTML fragment using the writer's line endings. Leaves the writer open.
+取得済みの値を JSON の表示レポートとして返します。	Returns the retrieved values as a JSON display report.
+取得済みの値を JSON の表示レポートとして書き込みます。出力先は閉じません。	Writes the retrieved values as a JSON display report. Leaves the destination open.
+取得済みの値を XML の表示レポートとして返します。	Returns the retrieved values as an XML display report.
+取得済みの値を XML の表示レポートとして書き込みます。出力先は閉じません。	Writes the retrieved values as an XML display report. Leaves the destination open.
+取得したツリーのルートです。	The root of the retrieved tree.
+選択順の値と到達状態です。比較の片側では左右のどちらかで条件を満たした要素を対象にします。全体取得ではツリー内の単一値を列挙します。	Values and their retrieval status in selection order. Each side of a comparison includes elements that match on either side. A full read enumerates the tree's scalar values.
+左右の評価結果と遅延取得する差分です。同じインスタンスから表示・集計を行います。	The results for both inputs and their lazily computed differences. Reuse this instance for display and aggregation.
+比較で照合した項目の対応を保ちながら、左右の表示ツリーを作ります。	Builds both display trees while preserving the matches established by the comparison.
+表示対象や順序、書式を左右別に指定します。差分に絞るかどうかは両側で揃えます。	Sets visibility, order and formatting separately for each side. Both sides must agree on whether to show only differences.
+取得済みの比較結果を Markdown として返します。改行は LF です。	Returns the comparison result as Markdown with LF line endings.
+取得済みの比較結果を Markdown として書き込みます。出力先の改行設定を使い、閉じません。	Writes the comparison result as Markdown using the writer's line endings. Leaves the writer open.
+取得済みの比較結果を HTML 断片として返します。改行は LF です。	Returns the comparison result as an HTML fragment with LF line endings.
+取得済みの比較結果を HTML 断片として書き込みます。出力先の改行設定を使い、閉じません。	Writes the comparison result as an HTML fragment using the writer's line endings. Leaves the writer open.
+取得済みの比較結果を JSON の表示レポートとして返します。	Returns the comparison result as a JSON display report.
+取得済みの比較結果を JSON の表示レポートとして書き込みます。出力先は閉じません。	Writes the comparison result as a JSON display report. Leaves the destination open.
+取得済みの比較結果を XML の表示レポートとして返します。	Returns the comparison result as an XML display report.
+取得済みの比較結果を XML の表示レポートとして書き込みます。出力先は閉じません。	Writes the comparison result as an XML display report. Leaves the destination open.
+比較に使った変更前の値のツリーです。	The tree of values used for the before side of the comparison.
+比較に使った変更後の値のツリーです。	The tree of values used for the after side of the comparison.
+最初の差分までを調べます。	Checks for differences, stopping at the first one.
+差分を遅延列挙し、取得済みの変更を再利用します。	Enumerates differences lazily and reuses changes already retrieved.
+表示項目が表す内容です。	What a display item represents.
+元の項目です。辞書の値も含みます。	An original item, including a dictionary value.
+辞書のキーと値をまとめる表示用の親です。	A display parent grouping a dictionary key with its value.
+辞書から表示用に取り出したキーです。	A key extracted from a dictionary for display.
+画面に表示する項目です。文言はプレーンテキストです。	An item shown on screen. All labels and values are plain text.
+表示変換前の項目です。表示用に作った辞書のキーと親では元の辞書要素を返します。	The item before the display transformation. For a dictionary key or parent created for display, this is the original dictionary entry.
+表示変換前の位置です。実際のキー値が含まれます。	The path before the display transformation, including the actual key values.
+この項目と子孫を深さ優先で列挙します。深さは表示ツリーのルートを基準とします。	Enumerates this item and its descendants depth first. Depth is relative to the display root.
+ルートを 0 とする表示上の深さです。	The depth in the display tree, with the root at zero.
+元の配列やリストでの 0 始まりの位置です。位置を持たない場合は null です。	The zero-based position in the original array or list, or null if there is no position.
+表示上の親の中での 0 始まりの位置です。ルートでは null です。	The zero-based position within the display parent, or null for the root.
+元の項目と、辞書の表示用に作った項目を区別します。	Distinguishes original items from items created for dictionary display.
+この階層の表示名です。	The display name at this level.
+表示上の親から組み立てた経路です。	The path assembled from display parents.
+画面上の単一値またはグループです。	A scalar or group as shown on screen.
+単一値が null のとき true です。書式が同じでも空文字と区別できます。	True when the scalar is null. This distinguishes null from an empty string even when both look the same.
+単一値が空文字のとき true です。	True when the scalar is an empty string.
+書式適用後の値と状態の文言です。	The formatted text for the value and its status.
+この項目自体に発生した変更です。	A change to this item itself.
+この項目自体に発生した変更と、その表示状態です。	A change to this item itself and its visibility.
+直接の変更、またはこの項目を含む祖先の追加・削除や構造変更です。	A direct change or a change inherited from the addition, removal or restructuring of an ancestor.
+左右の構造が変わり、子同士を照合しない境界です。	A boundary where the structures differ and their children are no longer matched.
+左右の単一値が変わったのに、書式を適用すると同じ文字列になる場合に true です。	True when the two scalar values differ but format to the same text.
+比較での判定と注記です。単一入力の場合は空文字列です。	The comparison verdict and notes, or an empty string for a single input.
+表示上の子項目です。	The children of this display item.
+表で、繰り返しの各要素とその項目を並べる方法です。	How to arrange a collection's elements and their fields in a table.
+表示パスと値を並べます。グループ自体にも一行を使います。	Lists display paths alongside values, with a row for each group as well.
+各項目を一行にして、要素のキーや位置、項目名、値を並べます。	Uses one row per field, showing the element key or position, field name and value.
+各要素を一行にして、項目別に値を横に並べます。	Uses one row per element, with values in separate columns by field.
+取得済みのツリーや比較を出力するときの配置です。	The layout used to render a retrieved tree or comparison.
+変更前後の値を同じ欄に並べます。既定は横持ちの表で true、それ以外で false です。	Places the before and after values in the same cell. Defaults to true for wide tables and false otherwise.
+比較表で優先する表示順です。既定は変更後です。	Which side determines the preferred display order in a comparison table. Defaults to the after side.
+追加・削除や構造変更があった位置から表示する子孫の深さです。既定の 0 ではその位置だけ、null では全体を表示します。	How many levels to show beneath an addition, removal or structural change. The default of zero shows only the affected item. Use null for all levels.
+単一のツリーは入れ子のリスト、比較は階層付きの表で表示します。	Displays a single tree as a nested list and a comparison as a hierarchical table.
+項目を表に並べます。異なる一覧を横持ちにすると一覧ごとに表を分けます。	Arranges items in a table. In wide layouts, each list has its own table.
+表の形を指定します。省略すると表示パスと値を並べます。	Sets the table shape. By default, the table shows display paths alongside values.
+項目の並べ方です。	How to arrange the items.
+項目名に親の名前を含めます。	Includes the parent name in field names.
+指定した深さのグループごとに見出しを付け、表を分けます。	Starts a separate table with a heading for each group at the specified depth.
+表の形を指定します。省略するとグループからの表示パスと値を並べます。	Sets the table shape. By default, the table shows group-relative display paths alongside values.
+ルートを 0 とした見出しの深さです。1 以上を指定します。	The heading depth, counting the root as zero. Specify at least one.
+実データの位置。表示名と独立し、キーの比較規則を保持します。	A location in the source data. It is independent of display names and retains the key comparison rules.
+ルート側から順に並んだ経路要素から位置を作ります。空ならルートを返します。	Builds a path from segments ordered from the root down. An empty sequence returns the root.
+元のキーの照合規則を保ったまま、末尾に経路要素を一つ追加します。	Appends a path segment while preserving the original key matching rules.
+メンバー ID を末尾に追加します。	Appends a member ID.
+位置で照合する一覧の、選択前の 0 始まりの位置を末尾に追加します。	Appends the original zero-based index in a list matched by position, before selection.
+一覧や辞書のキー、または集合の要素を末尾に追加します。	Appends a list key, dictionary key or set element.
+この位置を起点に、相対位置を連結します。	Appends a relative path to this location.
+指定した祖先からの相対位置を返します。同じ位置ならルートです。	Returns the path relative to the specified ancestor. Identical locations yield the root.
+経路要素を末尾からルートに向かって列挙します。	Enumerates segments from the end of the path toward the root.
+指定位置の配下か判定します。	Checks whether this location falls under the specified path.
+確認用の文字列を返します。保存・同一性判定には使用しません。	Returns a string for inspection. Do not use it for persistence or identity checks.
+ルートの位置です。	The root path.
+経路要素数です。	The number of path segments.
+ルートからの経路要素です。	The path segments in order from the root.
+ルートならtrueです。	True for the root.
+親の位置です。ルートではnullです。	The parent path, or null for the root.
+末尾の要素です。ルートでは null です。	The last segment, or null for the root.
+位置を構成する要素の種類です。	The kind of segment in a path.
+位置で照合する要素。	An element matched by position.
+キーで照合する要素。	An element matched by key.
+型を保ったメンバー、位置、キーの情報です。	A member, index or key segment that preserves type information.
+要素の種類です。	The segment kind.
+メンバーの安定した識別子です。	The stable identifier of the member.
+0から始まる元の位置です。	The original zero-based position.
+元のキー値です。	The original key value.
+キーの宣言型です。	The declared type of the key.
+基本値、代替文字列、取得不可、入力に明示されたエラーのいずれかを表します。	A normal value, literal replacement text, an unavailable value or an explicit input error.
+現在のカルチャで通常の値、代替文字列または状態コードを表示します。	Displays the normal value, replacement text or status code using the current culture.
+通常の値にだけ書式を適用します。その他の状態は既定の文字列を返します。	Applies formatting only to normal values. Other states return their default text.
+通常の値です。Dataがnullでもこの状態を維持します。	A normal value. This state is preserved even when Data is null.
+通常の値。	The normal value.
+そのまま表示する代替文字列です。	Replacement text displayed as supplied.
+null以外の代替文字列を指定します。	Specifies non-null replacement text.
+翻訳しない文字列です。	Text that is never translated.
+取得不可、対象外などを表します。	Indicates an unavailable or inapplicable value, among other reasons.
+表示言語に依存しない理由コードを指定します。	Specifies a reason code independent of the display language.
+比較に使用する理由コードです。	The reason code used for comparison.
+入力に明示されたエラーを表します。	An error explicitly present in the input.
+表示言語に依存しないエラーコードと任意の詳細を指定します。	Specifies a language-independent error code and optional details.
+比較に使用するエラーコードです。	The error code used for comparison.
+比較対象の詳細です。既定表示ではコードだけを出します。	Details included in the comparison. The default display shows only the code.
+Reflection で作るスキーマに、宣言型やメンバーごとの規則を登録します。	Registers rules for declared types and individual members in a schema built by reflection.
+指定した宣言型の設定スコープを取得します。	Gets the configuration scope for the specified declared type.
+宣言型 T に一致するすべての配置に適用する規則です。	Rules applied wherever the declared type matches T.
+直接の宣言メンバーを設定します。	Configures a member declared directly on the type.
+値全体を一つの単一値として扱います。	Treats the entire value as a single scalar.
+対応する宣言型の構造展開を明示します。	Explicitly expands the structure of the matching declared type.
+単一値を比較する規則を指定します。	Specifies how to compare scalar values.
+一覧の要素を直接のメンバーで照合します。	Matches list elements by a direct member.
+一覧の要素を安定した計算キーで照合します。	Matches list elements by a stable computed key.
+位置による要素照合を指定します。	Matches elements by position.
+宣言型 T の直接のメンバーに適用する規則です。	Rules applied to a direct member of the declared type T.
+元の比較・検査対象から除外します。後段の投影では復元できません。	Excludes the item from the original comparison and inspection. Later projections cannot recover it.
+比較対象からの除外を解除します。	Includes the item in the comparison again.
+この一覧に限って要素の比較や照合方法を指定します。	Configures element comparison or matching for this list only.
+指定した一覧の各要素に適用する規則です。	Rules applied to each element of the specified list.
+各要素を一つの単一値として扱います。	Treats each element as a single scalar.
+各要素の構造を展開します。	Expands the structure of each element.
+各要素を単一値として比較する規則を指定します。キーの照合には使いません。	Specifies how to compare elements as scalars. Key matching uses separate rules.
+保存先の列ごとに取り出せる、入力値や取得関数を含まない選択の指定です。	A selection that can be stored column by column. It contains no input values or getters.
+保存した形式の版、ルートのスキーマ ID と選択順を指定します。項目の一覧はコピーします。	Specifies the storage format version, root schema ID and selection order. Copies the field list.
+選択の保存形式の版です。スキーマやキーの版から独立しています。	The version of the selection storage format, independent of schema and key versions.
+選択に使ったルートのスキーマ ID です。	The root schema ID used for the selection.
+選択順の項目です。同じ項目に対する異なる要素指定を区別します。	Fields in selection order. Different element selectors for the same field remain distinct.
+選択した単一値と、その位置に達するまでの繰り返しごとの指定です。	A selected scalar and the element selector for each collection along its path.
+項目の所属スキーマ ID と項目 ID を指定します。要素指定の一覧はコピーします。	Specifies the owning schema ID and field ID. Copies the list of element selectors.
+項目の所属スキーマ ID です。ルートと異なることがあります。	The ID of the schema that owns this field. It may differ from the root schema ID.
+単一値の項目 ID です。	The scalar field ID.
+外側から内側への要素指定です。繰り返しを通らない項目では空です。	Element selectors from outermost to innermost. Empty for a field whose path crosses no collections.
+保存できる要素の指定方法です。要素どうしの照合方法は別に保存します。	A way to select elements that can be persisted. Element matching rules are stored separately.
+全要素。	All elements.
+元の位置による指定。	Selection by original position.
+キーによる指定。矩形配列では座標を保存します。	Selection by key. For rectangular arrays, the coordinates are stored.
+選択したキーを元の型に復元するための保存値です。	A stored representation used to restore the selected key to its original type.
+キーの符号化方式の ID。	The identifier of the key encoding.
+符号化方式の版。	The encoding version.
+符号化された値。空白を含めてそのまま保存します。	The encoded value. Preserve it exactly, including whitespace.
+一つの繰り返しに対して保存した要素指定と照合規則です。	The element selector and matching rule saved for one collection.
+繰り返しの所属スキーマ ID。	The ID of the schema that owns the collection.
+繰り返しの項目 ID。	The field ID of the collection.
+全要素、位置、キーのいずれか。	All elements, a position or a key.
+保存時の要素の照合方法。	The element matching method in effect when saved.
+宣言されたキー規則の ID。未指定なら null。	The declared key rule ID, or null if unspecified.
+ByIndex の場合の 0 始まりの位置。他の場合は null。	The zero-based index for ByIndex, otherwise null.
+ByKey の場合のキー。他の場合は null。	The key for ByKey, otherwise null.
+表示の言語・書式・配置です。元の値と差分は変えません。	Display language, formatting and layout. The original values and differences remain unchanged.
+値とキーの宣言型に共通の書式を指定します。項目・経路の書式があればそちらを優先します。	Sets a shared format for values and keys of a declared type. Field and path formats take precedence.
+列挙値を UI カルチャに応じて翻訳します。null 許容の列挙型にも適用します。	Translates enum values using the UI culture. Also applies to nullable enums.
+指定した宣言型の表示規則をまとめて設定します。メンバーや経路で個別に上書きできます。	Sets display rules for a declared type. Individual members or paths can override them.
+ルート直下のグループを型付きで指定します。同じ型の同じメンバーに共通です。	Selects a direct child group of the root using a typed selector. The setting applies to the same member of the same type everywhere.
+ルート直下の繰り返しを型付きで指定します。同じ型の同じメンバーに共通です。	Selects a direct child collection of the root using a typed selector. The setting applies to the same member of the same type everywhere.
+指定した繰り返しの直下にあるすべての要素に表示設定を適用します。	Applies display settings to all elements immediately within the specified collection.
+ルート直下の単一値を型付きで指定します。同じ型の同じメンバーに共通です。	Selects a direct scalar field of the root using a typed selector. The setting applies to the same member of the same type everywhere.
+その階層の入力型とメンバー ID で、すべての出現位置の表示設定を指定します。	Sets display options for every occurrence of a member identified by the input type at that level and the member ID.
+元の経路だけに設定を適用します。指定した設定はメンバーの設定より優先します。	Applies settings only to the original path. Specified settings take precedence over member settings.
+値の表示カルチャです。	The culture used to format values.
+項目名と見出しの表示言語です。	The display language for field names and headings.
+定義や属性で指定した項目名、書式、配置を使います。	Uses field names, formats and layout specified by definitions or attributes.
+UseDefaults が有効な場合に、既定の表示順、非表示、階層、繰り返しの配置を適用します。	When UseDefaults is enabled, applies the default display order, visibility, hierarchy and collection layout.
+数値、数値を含む帳票値、数値キーの表示書式です。項目固有の書式を優先し、nullでは元の定義を使います。	The display format for numbers, numeric report values and numeric keys. Field formats take precedence. A null setting uses the original definition.
+表示の配置です。省略時は単一のツリーを階層表示し、比較は表示パスと値を表にします。	The display layout. By default, a single tree uses a hierarchy and a comparison uses a table of display paths and values.
+親と子の表示名の区切りです。空文字も指定できます。	The separator between parent and child display names. May be an empty string.
+表示パスの各要素の先頭に付ける文字です。	The prefix for each display path segment.
+表示パスの各要素の末尾に付ける文字です。	The suffix for each display path segment.
+列見出しや判定の文言を個別に指定します。	Overrides individual column headings and comparison labels.
+比較結果に差分に関連する行だけを表示します。	Shows only rows related to differences in the comparison.
+比較後に表示から隠す位置です。元のChangesには影響しません。	Paths hidden from display after comparison. The original Changes collection remains intact.
+書式を適用する側です。単一の入力には Both だけを使います。	Which side to format. For a single input, use only Both.
+共通の書式。	Formatting shared by both sides.
+比較の変更前だけ。	Only the before side of the comparison.
+比較の変更後だけ。	Only the after side of the comparison.
+一つのメンバーまたは元の経路に適用する表示設定です。	Display settings for a member or an original path.
+値の書式を指定した新しい設定を返します。型は表示時に宣言型と照合します。	Returns new settings with the specified value format. The format type is checked against the declared type at display time.
+繰り返しまたはその要素のキーの表示書式を指定します。照合には元のキーを使います。	Sets the display format for a collection key or an element's key. Matching uses the original key.
+UI カルチャに応じた項目名です。null を返すと既定名を使います。	The field name for the UI culture. Returning null uses the default name.
+同じ親の中で小さい値を先に表示します。同順位では元の順序を維持します。	Shows lower values first within a parent. Ties retain the original order.
+項目と子孫を表示から除外します。元の値と変更は保持します。	Hides the item and its descendants while preserving the original values and changes.
+オブジェクト内の子グループを省き、その直下の項目を一段上に表示します。	Omits a child group within an object and moves its immediate children up one level for display.
+平坦化した親の名前を子に付ける場合の区切りです。null なら親の名前を省きます。	The separator used when prefixing a child's name with its flattened parent's name. Null omits the parent name.
+表示言語ごとの区切りです。null を返す場合は FlattenSeparator、未指定ならピリオドを使います。	A separator for each display language. Returning null uses FlattenSeparator, which defaults to a period.
+表示順の既定値を取り消し、元の順序を使います。Order と同時には指定できません。	Cancels the default display order and uses the original order. Cannot be combined with Order.
+繰り返しの表示方法です。null なら既定の設定を引き継ぎます。	How to display a collection. Null inherits the default setting.
+子要素の表示キーの取得元です。非表示の項目も参照できます。	The source of the display key for child elements. Hidden fields are also available.
+スキーマや属性の表示名を使うかどうかです。null は上位設定を引き継ぎます。	Whether to use display names from the schema or attributes. Null inherits the parent setting.
+スキーマや属性の値書式を使うかどうかです。	Whether to use value formats from the schema or attributes.
+キーの既定書式を使うかどうかです。	Whether to use the default key format.
+表示の見出しと状態の文言です。未指定の項目は UI カルチャに応じて日本語または英語になります。	Headings and status labels. Unspecified text defaults to Japanese or English according to the UI culture.
+項目名の列です。	Field name column.
+グループ表で要素のキーや位置を表す列です。	Element key or position column in a grouped table.
+最上位を表す名前です。	Name of the top level.
+指定した経路を隠した欄です。	Cell where the specified path is hidden.
+横持ちの表で表示対象の値がない欄です。	Cell with no value to display in a wide table.
+同じ欄で変更前と変更後を区切る文字列です。	Separator between old and new values in the same cell.
+追加や削除などで子の表示を省いた場合の注記です。	Note about children omitted from an added or removed item.
+単一の入力を表示する値の列です。	Value column for one input.
+変更前の列です。	Before column.
+変更後の列です。	After column.
+判定の列です。	Change classification column.
+追加の判定です。	Label for an addition.
+削除の判定です。	Label for a removal.
+変更の判定です。	Label for a modification.
+並べ替えの判定です。	Label for a reorder.
+変更のない行の判定です。	Label for an unchanged row.
+変更前後の値が同じ表示になったときの注記です。	Note when the old and new values display identically.
+子を持つグループです。	Group with children.
+空のグループです。	Empty group.
+取得した null です。	A successfully read null.
+取得した空文字列です。	A successfully read empty string.
+一方の入力に対応する行がないときの表示です。	Placeholder for an unmatched row on one side.
+変更がない場合のメッセージです。	Message when no changes were found.
+表示できる行がない場合のメッセージです。	Message when no rows can be displayed.
+非表示の変更件数を引数 {0} とする書式です。	Format with hidden change count in {0}.
+折りたたみにより表示できない変更件数を引数 {0} とする書式です。	Format with change count hidden by collapsing in {0}.
+一部を表示した変更件数を引数 {0} とする書式です。	Format with partially visible change count in {0}.
+対応する表示位置がない変更件数を引数 {0} とする書式です。	Format with count of changes lacking a display position in {0}.
+表示パスが変わったときの書式です。{0} と {1} は変更前の見出しとパス、{2} と {3} は変更後の見出しとパスです。	Format for a changed display path. Use {0} and {1} for the old heading and path, {2} and {3} for the new ones.
+優先する側に対応する項目がない場合の書式です。{0} は反対側の見出し、{1} はその表示パスです。	Format for an item absent from the preferred side. Use {0} for the other side's heading and {1} for its display path.
+個別に指定されていない文言を「RenderLabels.プロパティ名」または編集 UI の「EditorLabels.項目名」と UI カルチャから取得します。null を返すと既定の文言を使います。	Resolve unspecified captions by UI culture and RenderLabels.property or EditorLabels.field key. Return null to use defaults.
+取得したノードの種類です。	Kind of retrieved node.
+一つの値。	A single value.
+オブジェクトまたは繰り返し。	An object or a repeat.
+選択した項目への到達状態です。	Outcome of navigating to a selected field.
+項目に到達しました。値自体がnullの場合を含みます。	The field was reached, including when its value is null.
+指定された要素がありません。	The specified element is missing.
+途中の親オブジェクトまたは繰り返しがnullです。	An ancestor object or repeat is null.
+必要なときに子を取得する読み取り専用ノードです。	Read-only node whose children are retrieved on demand.
+指定した言語の既定表示名を取得します。	Get the default display name in the specified language.
+このノードを起点とした相対位置から子孫を探します。空の位置はこのノードを指します。	Find a descendant by a path relative to this node. An empty path points to this node.
+このノードと子孫を親から子へ深さ優先で列挙します。各ノードの Path は元の位置です。	Enumerate this subtree depth first, parent before children. Each node retains its original Path.
+このノードと子孫のうち、単一値を持つノードだけを深さ優先で列挙します。	Enumerate only scalar nodes in this subtree, depth first.
+ノードの種類です。	Node kind.
+グループが子を照合する方法です。単一値では null です。	How a group matches children, or null for a scalar.
+子の照合に使うキーの宣言型です。キーを持たない場合は null です。	Declared key type for matching children, or null without keys.
+値またはグループの宣言型です。	Declared type of the value or group.
+単一値です。グループに対する呼び出しは拒否します。	Scalar value. Access on a group is rejected.
+比較用の位置です。表示順序や翻訳から独立しています。	Comparison path independent of display order and translation.
+必要な子だけを評価する読み取り専用リストです。	Read-only list evaluating only the children needed.
+項目の取得結果です。欠損と、取得できたnullを区別します。	A read result distinguishing a missing value from a successfully read null.
+到達状態です。	Whether and how the field was reached.
+辞書のキー項目を値として取得した場合に true を返します。	True when a dictionary key was read as a value.
+この値に対応する指定の 0 始まりの位置です。選択せずに全体を取得した場合は null です。	Zero-based index of the request producing this value. Null for an unselected read of the full input.
+到達した位置です。指定された要素がない場合は、親の繰り返しまでの位置です。	Path reached. When an element is missing, the path stops at the parent repeat.
+取得成功時のノードです。	Node on a successful read.
+取得成功時の値です。成功判定にはStatusを使います。	Value on a successful read. Check Status for success.
+取得成功時の値の宣言型です。	Declared type of a successfully read value.
+構造上の変更の種類です。	Kind of structural change.
+項目または要素の追加。	Addition of a field or element.
+項目または要素の削除。	Removal of a field or element.
+対応する値、構造境界または比較規則の変更。	Change in a matching value, structural boundary or comparison rule.
+残存するキーの相対順序の変更。	Change in the relative order of surviving keys.
+グループの比較規則のうち、変更があった項目の組み合わせです。	Combination of comparison rules that changed for a group.
+規則の変更はありません。	No policy changes.
+グループの種類が変わりました。	The group kind changed.
+キーや集合の要素を照合する規則が変わりました。	Key or set element matching rules changed.
+コレクションの値の等価性を判定する規則が変わりました。	Collection value equality rules changed.
+順序を決める規則が変わりました。	Ordering rules changed.
+一つの変更です。表示設定は変更分類に影響しません。	A change whose classification is independent of display settings.
+変更の種類です。	Kind of change.
+順序のある一覧から削除された要素の、変更前の入力での 0 始まりの位置です。それ以外は null です。	Original zero-based position of an element removed from an ordered list, otherwise null.
+順序のある一覧に追加された要素の、変更後の入力での 0 始まりの位置です。それ以外は null です。	New zero-based position of an element added to an ordered list, otherwise null.
+グループ全体の変更として検出した比較規則の違いです。値や要素の順序だけが変わった場合は None です。	Comparison policy differences detected for the group as a whole. None for changes to values or element order alone.
+照合に用いた論理位置です。	Logical path used for matching.
+変更前のノードです。追加・並べ替えではnullです。	Original node, or null for additions and reorders.
+変更後のノードです。削除・並べ替えではnullです。	New node, or null for removals and reorders.
+並べ替え前の残存キー順序です。それ以外は空です。	Surviving key order before a reorder, otherwise empty.
+並べ替え後の残存キー順序です。それ以外は空です。	Surviving key order after a reorder, otherwise empty.
+Request compile-time validation of rule signatures and generated rule bridges on this type.	この型の検証規則のシグネチャをコンパイル時に検査し、規則の呼び出しコードを生成するよう指定します。
+Declare a static Boolean rule with one parameter per named member, in the supplied order.	指定したメンバーごとに引数を一つずつ指定順に受け取り、bool を返す静的メソッドを検証規則として宣言します。
+Untranslated member names in parameter order.	引数の順に並べた翻訳前のメンバー名です。
+Stable diagnostic code. Defaults to the rule method name.	安定した診断コードです。既定値は規則のメソッド名です。
+Fallback text when no translation is available.	翻訳がない場合に使うメッセージです。
+Allow an explicitly confirmed commit despite this violation.	この違反があっても、明示的に確認した場合は確定を許可します。
+One rule violation and its affected targets. Use GetMessage for the current display language.	一つの規則違反と影響を受ける対象です。現在の表示言語でメッセージを得るには GetMessage を使います。
+Resolve a message for this view without running validation again.	検証をやり直さずに、このビュー向けのメッセージを取得します。
+Typed schema locations for results produced by validation. Use these for matching values.	検証結果が指すスキーマ上の型付きパスです。値の照合に使います。
+All diagnostics produced by one validation pass.	一回の検証で得られたすべての診断です。
+Errors and warnings, including shared rules with multiple targets.	複数の対象に共通する規則も含め、検出されたエラーと警告を示します。
+True when there are no errors. Warnings alone are valid.	エラーがなければ true です。警告だけの場合も有効です。
+Validation of immutable snapshots using schema and model metadata.	スキーマとモデルのメタデータを使って不変のスナップショットを検証します。
+Check a constructed model. Set useGeneratedRules to false to invoke rules through reflection.	構築済みのモデルを検証します。リフレクションで規則を呼び出すには useGeneratedRules に false を指定します。
+検証規則のメッセージを含め、指定した言語のファイルにない翻訳を調べます。	Find translations missing from the specified language file, including validation rule messages.
+Generate typed editing alongside the model's structure schema.	モデルの構造スキーマとともに型付きの編集コードを生成します。
+Select the constructor used to rebuild the immutable value.	不変の値を再構築するコンストラクターを指定します。
+Select a static factory receiving the original instance before the editable values.	編集可能な値の前に元のインスタンスを受け取る静的ファクトリを指定します。
+Interaction permitted by a view.	ビューが許可する操作です。
+Do not display the value.	値を表示しません。
+Show without focus or editing.	値を表示します。フォーカスと編集は許可しません。
+Allow focus but prohibit changes.	フォーカスを許可し、値の変更を禁止します。
+Allow input when a parser is available.	パーサーがある場合に入力を許可します。
+View permissions for one member. A default value hides the member.	一つのメンバーに対するビューの操作権限です。既定値ではメンバーを隠します。
+Combine parent and child permissions, keeping the more restrictive policy.	親と子の権限を組み合わせ、より厳しい制限を適用します。
+Whether the view can display the value.	ビューに値を表示できるかを示します。
+Whether the view can move focus to this member.	このメンバーにフォーカスを移せるかを示します。
+Whether this member can contribute to a copied selection.	選択範囲のコピーにこのメンバーを含められるかを示します。
+Whether this view permits input.	このビューで入力を許可するかを示します。
+Outcome of a rectangular paste.	矩形範囲に貼り付けた結果です。
+Committed the entire rectangle to the draft.	矩形範囲の全体を下書きに反映しました。
+The source or target shape is unsuitable.	コピー元または貼り付け先の範囲の形が適合しません。
+At least one cell disallows editing.	編集できないセルが一つ以上あります。
+Conversion, construction or validation failed.	変換、構築、検証のいずれかに失敗しました。
+The selection no longer refers to the same draft.	選択範囲が元の下書きを指していません。
+A short-lived binding to a specific draft cell, including access and conversion policies.	下書きの特定のセルに一時的に結び付けた操作権限と変換規則を含むバインディングです。
+Attempt direct input. A failed conversion retains the invalid text for correction.	直接入力を試みます。変換に失敗した場合は訂正できるように入力文字列を保持します。
+Current access after applying binding restrictions.	バインディングの制限を適用した後の操作権限です。
+Visible input or formatted value. Hidden cells return null.	画面に表示する入力文字列または書式設定済みの値です。非表示のセルでは null を返します。
+Whether this visible cell contains a changed value.	この表示中のセルに変更した値があるかを示します。
+Whether this visible cell contains unconverted input.	この表示中のセルに未変換の入力があるかを示します。
+A typed value in the draft with separate storage for unconverted text.	未変換の文字列を別に保持できる下書きの型付きの値です。
+Bind to a view. Omitting the parser limits the cell to reading.	ビューに結び付けます。パーサーを省略するとセルは読み取り専用になります。
+Create a diagnostic addressed to this field in its current row.	現在の行のこの項目を対象とする診断を作成します。
+Replace the draft value. A value equal to the original under the schema comparer reverts the edit.	下書きの値を置き換えます。スキーマの比較規則で元の値と等しい場合は編集を取り消します。
+Parse text and return success. On failure, preserve the last typed value.	文字列を解析して成否を返します。失敗した場合は直前の型付きの値を保持します。
+Remove both the typed change and any invalid input for this field.	この項目の値の変更と不正な入力の両方を取り消します。
+Schema field identifier for this placement.	この配置に対応するスキーマの項目 ID です。
+Typed value before draft edits.	下書きを編集する前の型付きの値です。
+Latest successfully converted value, or the original value if unchanged.	最後に変換に成功した値です。変更がなければ元の値です。
+Whether the draft holds a replacement value.	下書きに置き換え後の値があるかを示します。
+Text that could not be converted, or null.	変換できなかった文字列です。該当しなければ null です。
+A group placement and its summary. A missing or protected input resolves to null.	グループの配置とその要約です。欠損した入力や保護された入力は null として扱います。
+Resolve editable field bindings for one group instance, including read-only inputs.	グループの一つのインスタンスについて、読み取り専用の入力を含む編集項目のバインディングを解決します。
+Schema identifier of the group represented by this column.	この列で表すグループのスキーマ ID です。
+State of the asynchronous check for the current draft.	現在の下書きに対する非同期検査の状態です。
+No check is required.	検査は不要です。
+The current draft has not been checked.	現在の下書きは未検査です。
+A check is running.	検査を実行中です。
+The check finished. Consult Problems for its result.	検査が完了しました。結果は Problems で確認できます。
+The check failed to complete.	検査を完了できませんでした。
+One serialized writer. Observers run on the notifying thread and own their subscriptions.	書き込み元は一つにし、順に処理します。購読者は通知元のスレッドで実行され、各自で購読を管理します。
+Start a new history at the current draft. Zero disables history.	現在の下書きから新しい履歴を開始します。0 を指定すると履歴を無効にします。
+Restore the previous history entry if available.	一つ前の履歴があれば復元します。
+Reapply the most recently undone entry if available.	最後に取り消した操作があればやり直します。
+Supply the latest immutable instance. The host decides when to discard local edits.	最新の不変インスタンスを渡します。手元の編集を破棄する時点はホストが決めます。
+Discard the draft and accept the pending external value, if any.	保留中の外部の値があれば、下書きを破棄してその値を受け入れます。
+Require an explicit, current check before saving. Pass null to detach the validator.	保存前に現在の下書きを明示的に検査するよう求めます。検証処理を解除するには null を渡します。
+Validate an immutable candidate. Superseded results never update the session.	不変の保存候補を検証します。古くなった結果はセッションに反映しません。
+Create a session from its schema, definition, original model and reconstruction functions.	スキーマ、定義、元のモデル、再構築用の関数からセッションを作成します。
+Identify a repeat outside other collections, with the same schema checks as field binding.	ほかのコレクションに入れ子になっていない繰り返しを特定します。項目のバインドと同じスキーマ検査を行います。
+Filter in storage order, then group by first occurrence. Use only permitted data in labels.	格納順に絞り込み、最初に現れる順にグループ化します。ラベルには使用を許可されたデータだけを使います。
+Evaluate the sort key once per match and keep storage order for ties.	一致した行ごとに並べ替えキーを一度評価し、同じキーでは格納順を保ちます。
+Describe a group shown as one table column with its own detail editor.	専用の詳細エディターを持ち、表の一列として表示するグループを定義します。
+Resolve the schema identifier for a field selection.	選択した項目のスキーマ ID を取得します。
+Discard changes to the current draft.	現在の下書きの変更を破棄します。
+Run schema validation alongside the application's ValidateWith rules.	アプリの ValidateWith 規則とともにスキーマの検証を実行します。
+Register application rules that run alongside declared validation.	宣言された検証とともに実行するアプリの規則を登録します。
+Reevaluate dependent view state after external conditions change.	外部条件が変わったときに、その条件に依存するビューの状態を再評価します。
+Apply a rectangular paste atomically or leave the draft unchanged.	矩形範囲への貼り付けを一括で反映し、失敗した場合は下書きを変更しません。
+Coalesce synchronous writes. An exception restores the prior draft.	同期的な書き込みを一つにまとめます。例外が発生すると直前の下書きを復元します。
+Probe construction without saving. This does not establish that validation passed.	保存せずに構築を試みます。成功しても検証を通過したとは限りません。
+Return the accepted snapshot, or null on rejection or conflict.	受け入れたスナップショットを返します。拒否または競合の場合は null を返します。
+Commit after confirming warnings. Errors still block saving.	警告を確認した上で確定します。エラーがある場合は保存できません。
+Whether an earlier draft is available for undo.	取り消しで以前の下書きに戻れるかを示します。
+Whether an undone draft can be restored.	取り消した下書きを復元できるかを示します。
+Snapshot awaiting a decision on an external update.	外部更新を受け入れるかどうかの判断を待っているスナップショットです。
+Current asynchronous validation status.	現在の非同期検証の状態です。
+Most recently accepted immutable snapshot.	最後に受け入れた不変のスナップショットです。
+Typed access to the current draft.	現在の下書きを型付きで操作できます。
+Whether the draft contains pending changes.	下書きに未確定の変更があるかを示します。
+Whether any input text still needs conversion.	変換が必要な入力文字列が残っているかを示します。
+Whether a commit is in progress.	確定処理が進行中かを示します。
+Declared rules for this draft. Instance errors are available after a build during commit.	この下書きの宣言済み規則による検証結果です。インスタンスのエラーは確定処理での構築後に確認できます。
+Current declared, manual and asynchronous diagnostics. Check HasInvalidInput separately.	宣言済み規則、手動の検証、非同期検証による現在の診断です。HasInvalidInput は別に確認してください。
+Raised synchronously on the thread changing session state.	セッションの状態を変更するスレッドで同期的に発生します。
+A frozen rectangle in display order. Recreate it after selection or baseline changes.	表示順で固定した矩形範囲です。選択範囲または基準が変わったら作り直してください。
+Capture a nonempty rectangle of cells in display order.	空でない矩形範囲のセルを表示順に記録します。
+Encode tab-separated cells, or return null if any cell forbids copying or is stale.	セルをタブ区切りの文字列に変換します。コピー禁止のセルや古くなったセルがあれば null を返します。
+A keyed collection in one draft. Keys identify rows across moves.	一つの下書きに属するキー付きコレクションです。移動後もキーで行を識別します。
+Capture the current storage order before applying view-specific LINQ operations.	ビュー固有の LINQ 操作を適用する前に現在の格納順を記録します。
+Visit only rows with draft values or invalid text. Structural changes are reported separately.	下書きの値または不正な文字列がある行だけを列挙します。構造の変更は別に報告します。
+Describe added, removed or moved rows relative to the original sequence.	元の並びに対して追加、削除、移動された行を示します。
+Find the active row by its key, independent of display order.	表示順にかかわらず、キーで現在有効な行を探します。
+Append a row with an unused key.	未使用のキーを持つ行を末尾に追加します。
+Remove the active row with this key.	このキーを持つ現在有効な行を削除します。
+Move a row to the specified zero-based storage position.	0 から始まる格納位置を指定して行を移動します。
+Reset a row to its original state and position, or remove a draft addition.	行を元の状態と位置に戻します。下書きで追加した行は削除します。
+Discard all changes to this collection.	このコレクションに対するすべての変更を破棄します。
+Rebuild the current sequence in storage order for the generated editor.	生成されたエディターのために現在の並びを格納順で再構築します。
+Row count including additions and excluding removals.	追加した行を含み、削除した行を除いた行数です。
+Whether the collection or its rows contain draft changes.	コレクションまたはその行に下書きの変更があるかを示します。
+A view is a query over one session table. It never reorders the draft.	ビューはセッションの一つの表に対するクエリです。下書きの順序は変更しません。
+Returns null for a different table, and an empty list for an empty match.	別の表の場合は null、一致する行がない場合は空のリストを返します。
+Call Rows after a change to read the full result, independent of paging.	変更後に Rows を呼び出すと、ページ分割に関係なく結果全体を取得できます。
+Membership and order are captured now. Fields remain live until removed or saved.	対象の行と順序をこの時点で固定します。削除または保存までは項目に変更が反映されます。
+Binds generated member slots to one part of the draft.	生成されたメンバーのスロットを下書きの一部に結び付けます。
+Return placement information for the specified member slot, if exposed.	指定したメンバーのスロットが公開されていれば、その配置情報を返します。
+Discard changes within this scope.	この範囲内の変更を破棄します。
+Bind a typed value to a schema slot.	型付きの値をスキーマのスロットに結び付けます。
+Create the scope for a nested object.	入れ子のオブジェクトに対する編集範囲を作成します。
+Bind a keyed collection and its row reconstruction functions.	キー付きコレクションと各行の再構築用の関数を結び付けます。
+Snapshot underlying this scope.	この編集範囲の基になるスナップショットです。
+Whether this scope contains changes.	この範囲に変更があるかを示します。
+A diagnostic addressed to a draft member, or to the session when Target is empty.	下書きのメンバーを対象とする診断です。Target が空の場合はセッション全体が対象です。
+Use this view's language, falling back to the original diagnostic.	このビューの言語を使います。翻訳がなければ元の診断を使います。
+Stable identifier for translating a declared rule. Manual diagnostics may omit it.	宣言済み規則の翻訳に使う安定した ID です。手動で作成する診断では省略できます。
+A schema paired with its generated, strongly typed session factory.	スキーマと、生成された厳密な型付きのセッションファクトリの組です。
+Generated fields that can be traversed by an editor or validator.	エディターや検証処理がたどれる自動生成された項目です。
+Present the fields of this scope to the visitor.	この範囲の項目をビジターに渡します。
+Id identifies the schema placement. Address includes session row identities.	Id はスキーマ上の配置を識別します。Address はセッション内の行の識別情報も含みます。
+Receives typed bindings for each kind of draft member.	下書きのメンバーの種類ごとに型付きのバインディングを受け取ります。
+Visit an editable scalar.	編集可能なスカラー値を処理します。
+Visit a display-only value with a deferred reader.	遅延読み取り用の関数を使って表示専用の値を処理します。
+Visit the fields of a nested group.	入れ子のグループ内の項目を処理します。
+Visit a keyed collection and its row bindings.	キー付きコレクションと各行のバインディングを処理します。
+A structural change to a collection.	コレクションの構造上の変更です。
+Inserted a row.	行を挿入しました。
+Deleted a row.	行を削除しました。
+Changed the relative order of a surviving row.	前後に共通する行の相対的な順序を変更しました。
+A structural change keyed by row, with positions on each side where present.	行のキーで識別する構造上の変更です。変更前後のうち行が存在する側の位置を含みます。
+Persist a candidate and return the accepted snapshot, or null to keep the draft.	保存候補を永続化して受け入れたスナップショットを返します。下書きを保持する場合は null を返します。
+Override grouping, order, text and input template for a field.	項目のグループ化、順序、テキスト、入力テンプレートを上書きします。
+Presentation is keyed by schema placement. Row identity is provided separately.	表示設定はスキーマ上の配置で識別します。行の識別情報は別に渡します。
+Apply a style to a selected placement and return this layout.	選択した配置にスタイルを適用し、このレイアウトを返します。
+Set culture-aware formatting and parsing for a column using a representative field.	代表となる項目を使い、カルチャに応じた列の書式設定と文字列の解析方法を指定します。
+Rows per table page. Zero (default) keeps all rows on one page.	表の 1 ページあたりの行数です。既定値の 0 ではすべての行を 1 ページに表示します。
+Alternative ordering or filtering for tables.	表に別の並べ替えや絞り込みを適用します。
+Nested groups represented by summary cells.	要約セルで表す入れ子のグループです。
+Number of field columns in the form.	フォームで項目を並べる列数です。
+Whether to organize the form into tabs.	フォームをタブに分けるかを示します。
+Whether to flatten nested groups.	入れ子のグループを平らに展開するかを示します。
+CSS class for changed fields.	変更した項目に適用する CSS クラスです。
+Text marking a changed label.	ラベルに変更を示すためのテキストです。
+Resolve member permissions for the current view.	現在のビューでメンバーの操作権限を決定します。
+Override the resolved label for a member.	メンバーのラベルを決定した後に上書きします。
+Supply a view-specific diagnostic for a member.	このビュー固有の診断をメンバーに対して指定します。
+Decide whether a row appears in this view.	このビューに行を表示するかを決定します。
+Templates receive guarded input operations, without exposing the draft or a raw setter.	テンプレートには制限を適用した入力操作を渡します。下書きや直接値を書き込むセッターは公開しません。
+Submit text to the guarded cell and return conversion success.	制限を適用したセルに文字列を渡し、変換の成否を返します。
+Bind the input element so the editor can focus it.	エディターがフォーカスを移せるように入力要素を結び付けます。
+Element identifier for the template input.	テンプレートの入力要素の ID です。
+Display label for this input.	この入力欄の表示ラベルです。
+Current interaction permissions.	現在許可されている操作です。
+Visible formatted value or unconverted input.	画面に表示する書式設定済みの値または未変換の入力です。
+Whether this input has a conversion or validation error.	この入力に変換または検証のエラーがあるかを示します。
+Render a typed editing session, or create a session from Schema and Value.	型付きの編集セッションを描画します。Schema と Value からセッションを作成することもできます。
+Editor captions and resource overrides. Resolve EditorLabels.* keys in Language.	エディターの表示文言とリソースの上書き設定です。Language で EditorLabels.* のキーを解決します。
+Native session view. Create, update and dispose on the owning UI thread.	ネイティブ UI 用のセッションビューです。作成、更新、破棄は所有元の UI スレッドで行います。
+Bind a form on its UI thread with separate formatting, language and EditorLabels.* overrides. Dispose the view when finished.	フォームの UI スレッドでバインドし、書式、言語、EditorLabels.* の上書きを個別に指定します。使用後はビューを破棄してください。
+Route a current diagnostic to a visible field. Hidden and disabled fields are skipped.	現在の診断を表示中の項目に対応付けます。非表示または無効な項目は飛ばします。
+Native cell selection over a keyed collection. All operations run on the UI thread.	キー付きコレクションに対するネイティブ UI のセル選択です。すべての操作を UI スレッドで行います。
+Create a view with independent value formatting, UI language and EditorLabels.* overrides.	値の書式、UI 言語、EditorLabels.* の上書きを個別に指定してビューを作成します。
+Create a grid with grouped columns and optional UI translations.	列をグループ化したグリッドを作成します。必要に応じて UI の翻訳を指定できます。
+Create a grid from the selected rows and optional UI translations.	選択した行からグリッドを作成します。必要に応じて UI の翻訳を指定できます。
+Select the target in the current view and open its detail if necessary.	現在のビューで対象を選択し、必要なら詳細を開きます。
+Open the current group cell. The grid owns the returned editor.	現在のグループセルを開きます。返されたエディターはグリッドが所有します。
+Copy the selected rectangle if all its cells permit copying.	選択した矩形範囲のすべてのセルでコピーが許可されていればコピーします。
+Apply text to the selection as a single draft operation.	選択範囲に文字列を適用し、下書きに対する一回の操作として扱います。
+Detach this view from its session.	このビューをセッションから切り離します。
+CLR型ごとに一意で、版をまたいで維持する型IDを返す関数。	Function returning a unique CLR type ID that stays stable across versions.
+配列や IReadOnlyCollection を実装するコレクションの宣言型。	Declared array type or collection type implementing IReadOnlyCollection.
+一つの値として比較する要素の宣言型。	Declared type of the element compared as one value.
+同じ親の下で一意の項目 ID。	Field ID unique within its parent.
+必要になったときにコレクションを取得する関数。	Function reading the collection on demand.
+UI カルチャに応じて項目名を返す関数。	Function returning a label for a UI culture.
+表示順。小さい値を先に表示します。	Display order, with lower numbers first.
+値と UI カルチャから要素の表示名を返す関数。	Function returning an element label for a value and UI culture.
+名前空間と型名が埋め込みリソースの基底名に対応する型。	Type whose namespace and type name match the embedded resource's base name.
+他の項目と共用できるリソースキー。	Resource key that can be shared with other fields.
+保存する選択に使う、安定したスキーマ ID。	Stable schema ID for saved selections.
+正規化や翻訳を行わないメンバー ID。	Member ID without normalization or translation.
+通常の値の型です。値としてnullを許す場合はnull許容型を使います。	Type of the regular value. Use a nullable type if null is allowed.
+対象の宣言型。	Declared type of the target.
+メンバーの宣言型。	Declared type of the member.
+直接のメンバーを選ぶ式。	Expression selecting a direct member.
+安定した等価性・ハッシュの比較器。	Comparer with stable equality and hashing.
+定義にも比較 ID として記録する、比較規則の任意の非空 ID。	Optional nonempty identifier of the equality rule, recorded in the definition as the comparison ID.
+非nullのキー型。	Non-null key type.
+直接メンバーを指定する式。	Expression specifying a direct member.
+キーの等価性比較器。nullは既定。	Key equality comparer, or null for the default.
+比較ポリシーの任意ID。	Optional comparison policy ID.
+非nullで一意なキーを返す関数。	Function returning a unique, non-null key.
+要素の宣言型。	Declared element type.
+定義と選択は入力を読みません。Read と Compare は新しい評価を開始し、CompareTrees は Read の評価を再利用します。	Definition and selection leave the input unread. Read and Compare each start a new evaluation. CompareTrees reuses the evaluations from Read.
+再帰する子孫も含みます。独立した ID で合成した別の定義には広げません。	Includes recursive descendants. Separate definitions composed under independent IDs are outside this scope.
+元のスキーマのグループの Definition や繰り返しの Element を指定できます。	You can pass a group's Definition or a repeat's Element from the original schema.
+再帰する子孫も含みます。配置ごとに最初に必要になったときだけ変換し、全項目で共有します。 変換結果は null にできません。子グループや繰り返しを含むモデルには個別の Extend を使います。	Includes recursive descendants. At each location, conversion runs on first use and all fields share the result. The result must be non-null. Use Extend separately for models with child groups or repeats.
+定義を共有する場合も、変換結果と失敗は入力の配置ごとに保持します。 変換結果は null にできません。子グループや繰り返しを含むモデルには個別の Extend を使います。	Even when locations share a definition, each input location retains its own conversion results and failures. The result must be non-null. Use Extend separately for models with child groups or repeats.
+項目のIDと表示規則は維持します。選択済みの場合は先に完全なスキーマを変換してください。	Field IDs and display rules are preserved. If a selection is already in effect, convert the full schema before selecting fields.
+追加の定義コールバックは一度だけ実行します。入力は読みません。	The additional definition callback runs once without reading the input.
+選択条件付きの配置は指定できません。入れ子では外側をAllで指定します。既存の要素とキーを共有し、追加項目を読むまでGetterを呼びません。	Choose a location without filtering conditions. For nested repeats, use All on the outer repeats. The added fields share the existing elements and keys. The getter runs only when an added field is read.
+Getterにはこのスキーマの入力ルートが渡ります。親グループがnullの場合、追加項目は評価しません。返されたフィールドはそのままSelectできます。	The getter receives this schema's input root. A null parent group skips evaluation of the added fields. Pass the returned fields directly to Select.
+表示名は指定しません。繰り返しの内側は GetRepeat と要素の Get を使います。	Omit display names. Inside a repeat, use GetRepeat followed by Get on its element.
+入力値、取得関数、条件関数、表示設定は保存しません。	Input values, getters, predicates and display settings are excluded from the saved data.
+保存時と現在の繰り返しの種別、宣言されたキー規則 ID を検査します。 双方で規則 ID が未指定の場合、関数の意味は検査できません。 形式 1 の ByKey と All は元の規則を確認できないため、項目を選び直してください。	Restoration checks the saved and current repeat kinds and declared key policy IDs. If both IDs are absent, the functions' meanings cannot be verified. For ByKey and All saved in format 1, select the fields again because the original policy cannot be verified.
+保存データ全体または一つ以上の指定を復元できません。	The saved data as a whole or one or more selectors could not be restored.
+入力や表示関数を呼ばず、親言語・既定言語でも補いません。項目名の空白は不足とし、空の区切りは許可します。 追加のキーにはアプリ独自の見出しなどを指定できます。	The check skips input and display functions and disables fallback to parent and default languages. Blank field names count as missing. Empty separators are valid. Include application-specific headings and similar strings as additional keys.
+単一値までの繰り返しを外側から順に指定してください。Select で経路と条件を検証します。	Specify the repeats leading to the scalar from outermost to innermost. Select validates the path and conditions.
+名前の付いた項目を指定します。繰り返しの中では All を使います。 項目 ID は同じスキーマ内の全配置で一意にします。メンバー ID、比較経路、意味 ID は変わりません。	Choose a named field. Use All inside a repeat. Field IDs must be unique across all locations in the schema. Member IDs, comparison paths and meaning IDs stay unchanged.
+追加した項目には、その項目の StructureFieldInfo.SchemaId を指定してください。	For an added field, specify that field's StructureFieldInfo.SchemaId.
+全体比較や別の定義による比較など、選択元を特定できない場合は false を返します。	Returns false if the original selection cannot be identified, as in a full comparison or a comparison using another definition.
+ルートや合成した見出しなど、選択元を特定できない場合は false を返します。	Returns false when the original selection cannot be identified, as for a root or a synthesized heading.
+comparisonIdを省略した場合、この項目の比較規則の監査用IDは未宣言になります。 一括追加した項目は、共通の比較 ID が未宣言で、ここでも ID を省略する場合に限り変更できます。	Omitting comparisonId leaves the audit ID for this field's comparison rule undeclared. You can change a field added in bulk only if it has no declared shared comparison ID and you also omit the ID here.
+比較 ID を省略すると、その配置で有効な比較 ID を保持します。ほかの ID は指定した契約で置き換えます。 一括追加した項目は、追加時の Scalar で全配置に共通の契約を指定してください。	Omitting the comparison ID preserves the effective comparison ID at this location. The supplied contract replaces the other IDs. For fields added in bulk, specify a shared contract for all locations in Scalar when adding the fields.
+除外した ID は同じ階層で再登録できません。キーを兼ねる項目を値から除外しても、 そのキーは要素の識別と照合に使われます。選択より前に変換してください。	An excluded ID cannot be registered again at the same level. Excluding a key field from the values still leaves the key available for identifying and matching elements. Apply the transformation before selecting fields.
+変換は定義構築時に一度呼ばれます。渡されたスキーマから派生させ、Select は後で行います。	The transformation runs once when building the definition. Derive the result from the supplied schema and call Select afterwards.
+対象はオブジェクトの配列やリストと、値がオブジェクトの辞書です。渡されたスキーマから派生させ、Select は後で行います。	Applies to arrays and lists of objects and dictionaries with object values. Derive the result from the supplied schema and call Select afterwards.
+グループが null の場合は変換を実行しません。	The transformation is skipped for a null group.
+取得値は元の型のままです。比較と書式は変更しません。格納値が null なら抽出しません。 通常値自体が null の場合は (true, null) で区別できます。	The retrieved value keeps its original type, comparison and formatting. Extraction is skipped for a stored null. Return (true, null) to distinguish a regular value that is itself null.
+この項目の比較器だけを差し替えます。要素の照合と表示書式は変更しません。	Replaces only this field's comparer. Element matching and display formatting stay unchanged.
+通常値の書式が null を返すときは基本値の既定書式を使います。値と比較結果は変えません。	If the formatter for a regular value returns null, the default format for the underlying value applies. The value and comparison result stay unchanged.
+値を再利用する場合は Read を使用します。停止や例外までに受け取った通知は取り消しません。	Use Read to reuse values. Notifications already delivered remain in effect after an early stop or exception.
+最上位の一覧と、その要素の直下にある項目を指定します。キーと同じ項目の取得結果を共有します。 policyId にはキーの選び方と照合規則を識別する、更新後も使える名前を指定します。	Specify a top-level list and a direct field of its elements. The key and the corresponding field share the retrieved value. Set policyId to a stable name identifying key selection and matching rules across updates.
+最上位の一覧を指定します。関数が参照する項目は独立に取得されます。 policyId を省略すると、選択の復元時に規則同士が同じ意味かどうかは検査できません。	Specify a top-level list. The function retrieves any fields it uses independently. Without policyId, restoring a selection cannot verify that the rules have the same meaning.
+条件関数や、保存できないキー、識別子を含みます。	Contains a predicate or a key or identifier that cannot be saved.
+入力値は読みません。キー規則 ID が双方で未指定の場合、関数の意味は検査できません。	Input values remain unread. If neither side specifies a key policy ID, the functions' meanings cannot be verified.
+子やキーを含めて不変かつ非循環の入力を渡します。コピーは作りません。値の取得や比較には安定し、副作用のない関数を使います。	Provide immutable, acyclic input, including all children and keys. The input is used without copying. Use stable, side-effect-free functions for reading and comparing values.
+要素の選択条件に左右の一方でも一致すれば、両側を比較します。取得済みの値と失敗を再利用します。	If an element on either side matches the selection condition, both sides are compared. Previously retrieved values and failures are reused.
+別のスキーマインスタンスから取得したツリー、または比較結果の片側を渡しました。	The supplied tree came from a different schema instance or represents one side of a comparison result.
+不変かつ非循環の入力を二つ渡します。同一参照の比較は省くことがあります。要素の選択条件に左右の一方でも一致すれば、両側を比較します。	Provide two immutable, acyclic inputs. Comparison may be skipped for identical references. If an element on either side matches the selection condition, both sides are compared.
+保存した選択を復元する用途では同じ定義に同じ ID を指定します。	When restoring saved selections, use the same ID for the same definition.
+コールバックを一度呼び、確定した規則を保持します。入力の値は読みません。	The callback runs once and the resulting rules are retained. Input values remain unread.
+ラムダの引数に StructureBuilder<T> を指定すると、モデルと戻り値の型を推論できます。	Specify StructureBuilder<T> as the lambda parameter type to enable inference of the model and return types.
+別の一覧の要素としても使えます。照合は列挙順の位置によります。	Can also serve as an element of another list. Elements match by position in enumeration order.
+単位、計算規則、比較規則、意味の ID は対象となるすべての配置で共通です。	The IDs for units, calculation rules, comparison rules and meanings apply to all target locations.
+ビルダーは定義コールバックの中だけで使用できます。ID は同じ親の中で一意にします。	Use the builder only inside the definition callback. IDs must be unique within the same parent.
+label は UI カルチャで項目名を返します。値にはまず format で数値・日付の書式を適用し、 結果が null なら valueLabel で UI カルチャに応じた表示名を取得します。 いずれも表示時だけに呼び出し、値やキーの比較には使いません。	label returns the field name for the UI culture. For values, format first applies number or date formatting. If it returns null, valueLabel supplies a display name for the UI culture. These functions run only for display and never participate in value or key comparison.
+翻訳に使う関数は各項目の label などに指定します。検査では関数を呼ばずリソースを直接調べます。	Supply translation functions through each field's label or similar settings. The check inspects resources directly without invoking the functions.
+辞書や集合には Dictionary、DictionaryValues、SetValues を使ってください。	Use Dictionary, DictionaryValues or SetValues for dictionaries and sets.
+要素は直接値を持ちます。ByIndex は 0 から始まる元の位置を指定します。	Elements hold values directly. ByIndex specifies the original zero-based position.
+keyLabel はキーの表示、valueLabel は値の表示にだけ使います。照合には入力の辞書の比較器を使います。	keyLabel and valueLabel control only how keys and values appear. Matching uses the input dictionary's comparer.
+照合には入力の辞書のキーと比較器を使います。値の型に定義された一覧用のキーは使いません。	Matching uses the input dictionary's keys and comparer. List keys defined on the value type are ignored.
+集合の比較器で要素を対応付けてから、実際の値を比較します。列挙順の違いは変更に含めません。	The set comparer pairs elements before the actual values are compared. Differences in enumeration order do not count as changes.
+宣言どうしを GroupReference、RepeatReference、DictionaryReference で結び、完成した Schema を使います。 定義中に他の宣言の Schema は取得しません。入力のオブジェクトは不変、非循環とします。	Link declarations with GroupReference, RepeatReference and DictionaryReference, then use the completed Schema. Avoid accessing another declaration's Schema during definition. Input objects must be immutable and acyclic.
+各階層で Display の名前・リソース・表示順と、単一値に指定した DisplayFormat の複合書式・null の文言を使います。 リソースは表示時の UI カルチャで取得し、数値・日付は書式カルチャで表示します。 列挙値に表示名を指定できます。Flags 列挙型は有効な各ビットを要素とする集合に展開します。	Each level uses the name, resource and order from Display. Scalars also use the composite format and null text from DisplayFormat. Resources follow the UI culture at display time. Numbers and dates follow the formatting culture. Enum values can have display names. Flags enums expand into sets with one element per enabled bit.
+照合キーを兼ねているときは、要素の表示名や保存する選択にキーが残ります。	If the field also serves as a matching key, the key remains in element labels and saved selections.
+Display の Order より優先します。	Takes precedence over Display.Order.
+Display の Name より優先します。表示順は独立に指定できます。	Takes precedence over Display.Name. Display order can be set independently.
+グループが二段なら grid.In(outer.GroupOf(inner)) のように、元の配列の宣言に対して一度だけ In を呼びます。	For two nested groups, call In once on the original array declaration, as in grid.In(outer.GroupOf(inner)).
+要素内のグループを経由する場合は grid.In(element.Group(inner)) のように経路を先に組み立てます。	For a path through a group inside an element, build the path first, as in grid.In(element.Group(inner)).
+取得関数や比較関数の意味を自動推定しません。同じ意味には同じ識別子を使います。	The meanings of getters and comparison functions cannot be inferred automatically. Use the same identifier for the same meaning.
+下限が 0 以外の配列にも対応します。次元数が合わない指定は Select までに拒否します。	Arrays with nonzero lower bounds are supported. A mismatched number of dimensions is rejected by the time Select runs.
+比較時は片側でも条件に合えば両側の元値を比較します。条件を含む選択は保存できません。	If either side satisfies the condition, comparison uses both original values. Selections with predicates cannot be saved.
+入力値や取得済みノードは保持しません。All/Whereに一致する要素は0件以上で、ByKey/ByIndexは到達した親ごとに適用します。入力の評価はRead/Compareで行います。	Input values and previously retrieved nodes are never retained. All and Where match zero or more elements. ByKey and ByIndex apply separately to each parent reached. Read and Compare evaluate the input.
+入力値、Getter、表示関数、比較関数は保存しません。差分なしは関数の意味の同一性を証明しません。	Saved data excludes input values, getters, display functions and comparison functions. An empty diff does not prove that functions have the same meaning.
+許容する変更は利用側で判断します。翻訳や表示書式の変更は含みません。 形式 1 のキー規則 ID は未指定として扱います。両側で未指定の場合、規則の違いは検出できません。	Consumers decide which changes to allow. Translation and formatting changes are excluded. Format 1 key policy IDs are treated as unspecified. If both sides omit their IDs, differences in policy cannot be detected.
+片側だけにある項目の反対側や、別の画面の項目では null です。	Returns null for the missing counterpart of a field present on only one side, or for a field from another view.
+反対側だけにある項目は、その側で次に対応する項目の直前、続く対応がなければ末尾に置きます。	Fields found only on the opposite side appear just before the next matching field on that side, or at the end if no match follows.
+選択外の位置には到達できません。欠損した値の Path は到達できた親を指す場合があります。	Locations outside the selection are unreachable. A missing value's Path may point to the parent that could be reached.
+表示上の階層を省略しても、深さは元のツリーで数えます。元の差分の数は変わりません。	Depth is measured in the original tree even when the display skips levels. The original change count stays the same.
+キーの宣言型、比較器と規則 ID は照合対象に合わせます。集合では null も指定できます。	Use the declared key type, comparer and policy ID of the matching target. Sets also accept null.
+この位置が指定した祖先の配下にありません。	This location is outside the specified ancestor's subtree.
+状態コードは翻訳前の値で比較します。取得処理の例外をエラー状態へ自動変換しません。	State codes are compared before translation. Exceptions from getters propagate without automatic conversion to an error state.
+定義時に規則を確定します。登録する関数と比較器は入力ごとに安定した結果を返すものを使ってください。	Rules are fixed at definition time. Register functions and comparers that return consistent results for the same input.
+列から再構成した指定は復元時にまとめて検査します。順序は選択番号に対応します。	Selectors reconstructed from columns are validated together during restoration. Their order corresponds to the selection numbers.
+書式の優先順位は元の経路、繰り返しの要素またはメンバー、宣言型、スキーマの項目書式、数値の共通書式です。 同じ範囲では左右別の書式を優先します。個別の書式が null を返した場合は既定の表示に戻ります。	Format precedence runs from original path to repeat element or member, declared type, schema field format and finally common numeric format. Within a scope, side-specific formats take priority. A custom formatter returning null restores the default display.
+ルートからグループをたどった先も指定できます。別の繰り返しの内側は指定できません。 辞書では値に WithFormat、キーに WithKeyFormat を使います。個々の WithPath が優先します。	You can follow groups from the root, but cannot target a location inside another repeat. For dictionaries, use WithFormat for values and WithKeyFormat for keys. Individual WithPath settings take precedence.
+実行時定義ではその階層の入力型と登録した ID を使います。同じ指定先では後の設定で置き換えます。	For runtime definitions, use the input type at that level and the registered ID. Later settings replace earlier settings for the same target.
+表示上の移動や平坦化の前の経路を指定します。同じ指定先では後の設定で置き換えます。	Specify the path before display reordering or flattening. Later settings replace earlier settings for the same target.
+見つかったノードの Path は元のツリーのルートからの位置です。	The matched node's Path describes its location relative to the original tree's root.
+Manually constructed text-only violations have no typed locations.	文字列だけで手動作成した規則違反には型付きのパスがありません。
+モデルを構築せずに宣言をたどります。動的なエラー文言には追加のキーを指定してください。	The check traverses declarations without constructing the model. Supply additional keys for dynamic error messages.

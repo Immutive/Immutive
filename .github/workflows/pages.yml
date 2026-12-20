@@ -11,6 +11,7 @@ permissions: {}
 jobs:
   prepare:
     if: >-
+      vars.SV_VERSIONED_PAGES != 'true' &&
       github.repository == 'Immutive/StructuralView' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
@@ -124,7 +125,7 @@ jobs:
 
   deploy:
     needs: prepare
-    if: needs.prepare.outputs.run_id
+    if: needs.prepare.outputs.run_id && vars.SV_VERSIONED_PAGES != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:

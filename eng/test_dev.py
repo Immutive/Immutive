@@ -49,6 +49,15 @@ class CommandTests(TestCase):
                     call("site/bookmarks.py", "--base", "abc123"),
                     call("site/build.py"), call("site/smoke.py", *flags)])
 
+    def test_versioned_site_exercises_built_artifact_without_deploying(self):
+        with patch("dev.run") as run:
+            dev.main(["check", "website"])
+        self.assertEqual(run.call_args_list[-4:], [
+            call("website/build.py", "--output", "artifacts/website"),
+            call("website/check.py", "--site", "artifacts/website"),
+            call("website/browser_test.py", "--site", "artifacts/website"),
+            call("website/test_releases.py", "--site", "artifacts/website")])
+
     def test_stop_at_the_first_failure(self):
         for failure in (1, 2, 3):
             errors = [None] * (failure - 1) + [subprocess.CalledProcessError(4, "bad")]

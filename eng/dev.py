@@ -18,7 +18,7 @@ def resume():
         subprocess.run(["git", *args], cwd=ROOT, check=True)
     print("要求 → 既存の提供価値・概念と照合 → 再利用・統合・置換を比較。context --change で影響層を確認")
     print("docs/design.ja.md ・ docs/use-cases.ja.md ・ docs/compatibility.ja.md")
-    print("Pages の目的・構成・目次の方針は site/EDITORIAL.ja.md")
+    print("v1 は website/README.ja.md、公開中の v0 の保守は site/EDITORIAL.ja.md")
     print("配布版・未統合の変更・保留事項は関連する Issue と PR を照合してください。")
     print("https://github.com/Immutive/StructuralView/issues/16")
 
@@ -74,6 +74,7 @@ def parser():
     operation.add_argument("--pending", type=Path, help="NuGet.org の既存分を照合し、未公開の ID と SHA-256 を保存")
     operation.add_argument("--published", action="store_true", help="NuGet.org の署名、内容と両 SDK での導入も確認")
     bookmarks = tests.add_parser("bookmarks", help="以前のガイド URL と見出しを照合")
+    tests.add_parser("website", help="v1 日英サイトと実行例を生成し、API・ブラウザー・仮想版を検査")
     site = tests.add_parser("site", help="旧リンクの検査、公開用ビルド、ブラウザー検査を順に実行")
     browser = tests.add_parser("browser", help="ビルド済みのサイトを Chromium で再検査")
     for cmd in (bookmarks, site):
@@ -133,6 +134,13 @@ def execute(args):
     elif target == "quick":
         from verify import preflight
         preflight()
+    elif target == "website":
+        run("website/test_releases.py", "-v")
+        run("website/reference/test_api.py", "-v")
+        run("website/sample_build.py", "--verify-core")
+        run("website/build.py", "--output", "artifacts/website")
+        for script in ("check", "browser_test", "test_releases"):
+            run(f"website/{script}.py", "--site", "artifacts/website")
     elif target == "contracts":
         run("eng/verify.py", *(["--aot"] if args.aot else []))
     elif target == "published":

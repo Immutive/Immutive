@@ -34,7 +34,17 @@ def check_navigation(root, documents):
             file, _, anchor = url.partition("#")
             if ":" in file or file.startswith("/"):
                 continue
-            target = (page.parent / unquote(file)).resolve() if file else page
+            # v1 guide paths resolve under the generated locale/version, checked by website/check.py.
+            # Still validate pinned repository links here, including inactive package sections.
+            if page.parent == root / "website/content":
+                if file.startswith("{{github}}/"):
+                    target = (root / unquote(file.removeprefix("{{github}}/"))).resolve()
+                elif file.startswith("../") or file == "{{base}}sample.zip":
+                    continue
+                else:
+                    target = (page.parent / unquote(file)).resolve() if file else page
+            else:
+                target = (page.parent / unquote(file)).resolve() if file else page
             if target in pages:
                 links[page].add(target)
             if (not target.is_relative_to(root) or not target.exists() or

@@ -1,0 +1,231 @@
+"""Private, ephemeral releases only. Neither a registry nor a remote repository is touched."""
+
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+from unittest.mock import patch
+
+import publish
+
+from releases import CORE, assemble, catalog, prefix, put, read_json, recover, write_json
+
+SHA = "a" * 64
+OTHER = "b" * 40
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+@contextmanager
+def mounted(public, width):
+    from playwright.sync_api import sync_playwright
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=public)) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH"))
+                page = browser.new_page(viewport={"width": width, "height": 844})
+                yield f"http://127.0.0.1:{server.server_port}/StructuralView/", page
+                browser.close()
+        finally:
+            server.shutdown()
+
+
+class Releases(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.archive = self.root / "archive"
+        self.site = self.root / "public" / "StructuralView"
+        self.add("next")
+
+    def add(self, version, sha=SHA, revision=SHA, replace=False):
+        src = self.root / (version + revision)
+        src.mkdir()
+        write_json(src / "site.json", {"version": version, "sha": sha, "packages": [CORE]})
+        shutil.copyfile(Path(__file__).with_name("versions.js"), src / "versions.js")
+        for file in ("sample.zip", "engine.wasm", "search.json"):
+            (src / file).write_text(version, encoding="utf-8")
+        for lang in ("ja", "en"):
+            for page in ("", "guide/", "edit/"):
+                if version == "1.0.0" and page == "edit/":
+                    continue
+                route = ("ja/" if lang == "ja" else "") + page
+                base = "../" * route.count("/") or "./"
+                folder = src / route
+                folder.mkdir(exist_ok=True)
+                link = base + ("ja/" if lang == "en" else "") + page
+                markup = f"""<!doctype html>
+<html lang="{lang}" data-version="{version}" data-base="{base}"><head>
+<meta charset="utf-8"><script src="{base}versions.js" defer></script></head><body>
+<select aria-label="Version" id="version" disabled><option>{version}</option></select>
+<aside id="version-note" hidden></aside><a id="lang" href="{link}">EN/JA</a>
+<h1 id="title">{version}</h1><a id="zip" href="{base}sample.zip">ZIP</a>
+</body></html>"""
+                (folder / "index.html").write_text(markup, encoding="utf-8")
+        put(self.archive, src, version, sha, revision, replace=replace)
+
+    def test_default_before_release(self):
+        assemble(self.archive, self.site)
+        self.assertEqual(read_json(self.site / "versions.json"), {"versions": ["next"], "latest": None})
+        self.assertIn("next/ja/", (self.site / "ja/index.html").read_text())
+
+    def test_correct_recover_and_preserve_newer(self):
+        self.add("1.0.0")
+        saved = self.root / "last-good"
+        shutil.copytree(self.archive, saved)
+        self.add("1.0.2")
+        self.add("1.0.10")
+        self.add("1.0.0", revision=OTHER, replace=True)
+        self.assertEqual(catalog(self.archive)["1.0.0"]["revision"], OTHER)
+        recover(self.archive, saved, "1.0.0")
+        self.assertEqual(catalog(self.archive)["1.0.0"], catalog(saved)["1.0.0"])
+        assemble(self.archive, self.site)
+        index = read_json(self.site / "versions.json")
+        self.assertEqual(index["versions"], ["1.0.10", "1.0.2", "1.0.0", "next"])
+        self.assertEqual(index["latest"], "1.0.10")
+        for version in index["versions"]:
+            site = self.site / prefix(version)
+            for file in ("sample.zip", "engine.wasm", "search.json"):
+                self.assertEqual((site / file).read_text(), version)
+            guide = (site / "ja/guide/index.html").read_text()
+            self.assertEqual("noindex" in guide, version != index["latest"])
+            self.assertIn("https://immutive.github.io/StructuralView/" + prefix(version) + "/ja/guide/", guide)
+
+    def test_immutable_product(self):
+        self.add("1.0.0")
+        with self.assertRaises(ValueError):
+            self.add("1.0.0", revision=OTHER)
+        with self.assertRaises(ValueError):
+            self.add("1.0.0", sha=OTHER, revision="c" * 40, replace=True)
+        for bad in ("0.4.0", "v1.0.0", "1.0.0-rc.1", "01.0.0", "1.0.01", "../"):
+            with self.assertRaises(ValueError):
+                prefix(bad)
+
+    def test_capacity_and_corruption_never_stage_partial_site(self):
+        self.add("1.0.0")
+        with self.assertRaisesRegex(ValueError, "budget"):
+            assemble(self.archive, self.site, budget=100)
+        (self.archive / "v/1.0.0/engine.wasm").write_bytes(b"wrong runtime")
+        with self.assertRaisesRegex(ValueError, "integrity"):
+            assemble(self.archive, self.site)
+        self.assertFalse(self.site.exists())
+
+    def test_nuget_absent_and_unpublished_dependency(self):
+        release = {"assets": [{"name": f"{CORE}.1.0.0.nupkg"}], "body": "**SHA-256** `" + "0" * 64 + "`"}
+        with (patch.object(publish.nuget, "check_metadata", return_value={CORE: ("url", "sha")}),
+              patch.object(publish.nuget, "download"), patch.object(publish.nuget, "check_package"),
+              patch.object(publish.nuget, "check_published", return_value=False)):
+            with self.assertRaisesRegex(ValueError, "not yet indexed"):
+                publish.release_packages("1.0.0", release, SHA)
+        release["assets"].append({"name": f"{CORE}.Editing.1.0.0.nupkg"})
+        with self.assertRaisesRegex(ValueError, "dependency"):
+            publish.release_packages("1.0.0", release, SHA)
+
+    def test_reconcile_skips_history_and_catches_up_missing_releases(self):
+        self.add("1.0.0")
+        tags = [("1.0.2", {}), ("1.0.1", {}), ("1.0.0", {})]
+        with (patch.object(publish, "stable_releases", return_value=tags),
+              patch.object(publish, "output", return_value=OTHER), patch.object(publish, "verified_main"),
+              patch.object(publish, "source_tree"), patch.object(publish, "release_packages", return_value=[CORE]),
+              patch.object(publish, "build") as build):
+            publish.reconcile(self.archive, SHA, None)
+            self.assertEqual([call.args[1] for call in build.call_args_list], ["1.0.2", "1.0.1"])
+
+    def test_browser_project_path_and_absent_destination(self):
+        from playwright.sync_api import expect
+        self.add("1.0.0")
+        self.add("2.0.0")
+        for patch_number in range(1, 5):
+            self.add(f"1.0.{patch_number}")
+        assemble(self.archive, self.site)
+        with mounted(self.site.parent, 360) as (base, page):
+            page.goto(base + "guide/?scope=time#title")
+            picker = page.locator("#version")
+            note = page.locator("#version-note")
+            expect(page).to_have_url(base + "v/2.0.0/guide/?scope=time#title")
+            expect(picker.locator("optgroup")).to_have_count(2)
+            picker.select_option("1.0.0")
+            expect(page).to_have_url(base + "v/1.0.0/guide/?scope=time#title")
+            expect(note).to_contain_text("older")
+            page.locator("#lang").click()
+            expect(page).to_have_url(base + "v/1.0.0/ja/guide/")
+            expect(note).to_contain_text("過去")
+            note.locator("a").click()
+            expect(page).to_have_url(base + "v/2.0.0/ja/guide/")
+            picker.select_option("next")
+            expect(page).to_have_url(base + "next/ja/guide/")
+            expect(note).to_contain_text("開発版")
+            page.goto(base + "next/ja/edit/")
+            picker.select_option("1.0.0")
+            expect(page).to_have_url(base + "v/1.0.0/ja/?sv-missing=1")
+            expect(note).to_contain_text("該当ページ")
+            expect(page.locator("h1")).to_have_text("1.0.0")
+            page.goto(base + "v/1.0.0/guide/#removed")
+            expect(note).to_contain_text("section or option is unavailable")
+
+
+def check_mounted_runtime(site):
+    """Mount the actual dev build under three temporary paths. Never publish fixtures."""
+    from browser_test import choose, compared
+    from playwright.sync_api import expect
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        source = root / "site"
+        shutil.copytree(site, source)
+        archive = root / "archive"
+        for version in ("next", "1.0.0", "1.0.1"):
+            info = read_json(source / "site.json")
+            previous = info["version"]
+            info["version"] = version
+            write_json(source / "site.json", info)
+            for page in source.rglob("index.html"):
+                text = page.read_text(encoding="utf-8")
+                text = text.replace(f'data-version="{previous}"', f'data-version="{version}"')
+                page.write_text(text, encoding="utf-8")
+            put(archive, source, version, info["sha"])
+        public = root / "public"
+        assemble(archive, public / "StructuralView")
+        with mounted(public, 390) as (base, page):
+            urls, errors = [], []
+            page.on("response", lambda response: urls.append(response.url))
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(base + "ja/playground/")
+            compared(page, 2)
+            choose(page, "time")
+            compared(page, 1)
+            expect(page).to_have_url(base + "v/1.0.1/ja/playground/?scope=time")
+            for target in ("1.0.0", "next"):
+                urls.clear()
+                page.locator("#version").select_option(target)
+                expected = base + prefix(target) + "/"
+                expect(page).to_have_url(expected + "ja/playground/?scope=time")
+                compared(page, 1)
+                assets = [url for url in urls if "/runtime-" in url]
+                if not assets or any(not url.startswith(expected) for url in assets):
+                    raise ValueError(f"Mixed runtime assets on {target}: {assets}")
+            page.locator('a[hreflang="en"]').click()
+            expect(page).to_have_url(base + "next/playground/?scope=time")
+            compared(page, 1)
+            if errors:
+                raise ValueError(errors)
+            print("C# Playground kept its scope, language and runtime across version paths.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--site":
+        check_mounted_runtime(Path(sys.argv[2]))
+    else:
+        unittest.main()

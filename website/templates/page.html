@@ -1,0 +1,95 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="{{ lang }}" data-version="{{ version }}" data-base="{{ base }}" data-search="{{ search }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · StructuralView</title>
+<meta name="description" content="{{ title }} · {{ t('Select, compare and display fields in immutable .NET models.', '不変の .NET モデルで項目の選択、比較、表示を行うライブラリ。') }}">
+<link rel="icon" href="{{ base }}assets/mark.svg">
+<link rel="preload" href="{{ base }}assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ base }}styles.css?rev={{ hashes['styles.css'] }}">
+<script defer src="{{ base }}site.js?rev={{ hashes['site.js'] }}"></script>
+<script defer src="{{ base }}versions.js?rev={{ hashes['versions.js'] }}"></script>
+{% if demo %}<script defer src="{{ base }}demo.js?rev={{ hashes['demo.js'] }}"></script>{% endif %}
+</head>
+<body class="{{ 'home' if home else 'lab' if demo else 'docs' }}">
+<a class="skip" href="#main">{{ t('Skip to content','本文へ移動') }}</a>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="{{ local }}"><img width="31" height="31" src="{{ base }}assets/mark.svg" alt="">StructuralView</a>
+    <nav id="primary" aria-label="{{ t('Main','メイン') }}">
+      {% for slug, label in [('guide',t('Docs','ドキュメント')), ('examples',nav.examples), ('playground','Playground'), ('api','API')] %}
+      <a href="{{ local }}{{ slug }}/" {% if slug == route or (slug=='api' and api) or (slug=='guide' and not demo and not api and route!='examples') %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="tools">
+      <button id="search-open" aria-label="{{ t('Search','検索') }}">{{ icon('search') }}<span>{{ t('Search','検索') }}</span><kbd>/</kbd></button>
+      <select id="version" aria-label="{{ t('Version','バージョン') }}" disabled><option>{{ t('Development','開発版') if version=='next' else 'v'+version }}</option></select>
+      <a id="locale-switch" href="{{ alternate }}" hreflang="{{ t('ja','en') }}" lang="{{ t('ja','en') }}">{{ icon('globe') }}{{ t('日本語','EN') }}</a>
+      <a class="git" href="{{ repo }}" aria-label="GitHub">{{ icon('git',21) }}</a>
+      <button id="menu" aria-controls="primary" aria-expanded="false" aria-label="{{ t('Menu','メニュー') }}">{{ icon('menu',21) }}</button>
+    </div>
+  </div>
+</header>
+<aside id="version-note" hidden></aside>
+<main id="main" class="wrap" tabindex="-1">
+{% if home %}
+<section class="hero">
+  <div>
+    <h1>Define once. <span>View anywhere.</span></h1>
+    <p>{{ t('Compare immutable .NET models by key. Use one typed schema to show the same changes in trees, tables, and reports.', '不変の .NET モデルをキーで照合・比較するライブラリです。1 つの型付きスキーマから、同じ差分をツリー・表・レポートに表示できます。') }}</p>
+    <div class="actions">
+      <a href="{{ local }}guide/" class="button primary">{{ nav.guide }} {{ icon('arrow') }}</a>
+      <a href="{{ local }}playground/" class="button">{{ icon('play',16) }} {{ t('Open Playground','Playground を開く') }}</a>
+    </div>
+  </div>
+  <img class="diagram" src="{{ base }}assets/views.svg" alt="{{ t('One schema connects a tree of fields to a table and a comparison.', '1つのスキーマから階層・一覧・差分の表示を作る。') }}" width="568" height="340">
+</section>
+{% elif demo %}
+<div class="intro">
+  <div><h1>{{ t('Production config review','本番設定レビュー') }}</h1>
+  <p>{{ t('A timeout increase was requested for /pay. What else changed?', '/pay のタイムアウトを延ばす申請です。ほかにも変更はありますか？') }}</p></div>
+  <div class="actions"><button id="reset" aria-label="{{ t('Reset','リセット') }}">{{ icon('reset',16) }} {{ t('Reset','リセット') }}</button>
+  <a class="button" aria-label="{{ t('Sample project','プロジェクト') }}" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download') }} {{ t('Sample project','プロジェクト') }}</a></div>
+</div>
+{% endif %}
+{% if demo %}
+  {% include "demo.html" %}
+{% else %}
+  <div class="reading">
+    <nav class="sidebar" aria-label="{{ t('Documentation','ドキュメント') }}">
+      <details open><summary>{{ t('Documentation','ドキュメント') }}</summary>
+      {% for slug,label in nav.items() %}
+        <a href="{{ local }}{{ slug }}/" {% if slug == route or (slug == 'api' and api) %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+      <a class="download" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download',16) }} {{ t('Sample project','サンプル一式') }}</a>
+      </details>
+    </nav>
+    <article class="prose">
+      {% if api and route!='api' %}<a href="{{ local }}api/">← {{ nav.api }}</a>{% endif %}
+      <h1>{{ title }}</h1>
+      {{ body }}
+      <div class="article-end"><a href="{{ repo+'/tree/'+sha+'/src' if api else github+'/website/content/'+route+('.ja' if lang=='ja' else '')+'.md' }}">{{ t('View source','原稿・ソース') }} ↗</a>
+      <a href="{{ local }}playground/">{{ t('Try in Playground','Playground で試す') }} →</a></div>
+    </article>
+    {% if toc %}<nav class="toc" aria-label="{{ t('On this page','このページの内容') }}">
+      <strong>{{ t('On this page','このページの内容') }}</strong>
+      {% for anchor, label in toc %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
+    </nav>{% endif %}
+  </div>
+{% endif %}
+</main>
+<footer class="wrap">
+  <span>Immutive / StructuralView</span>
+  <a href="{{ repo }}/tree/{{ sha }}">{{ t('Build','ビルド') }} {{ sha[:8] }}</a>
+  <a href="{{ repo }}/tags">{{ t('Releases & tags','リリースとタグ') }}</a>
+  <a href="{{ repo }}">GitHub</a>
+  <a href="{{ github }}/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="{{ t('Search this version','この版を検索') }}">
+  <div>{{ icon('search',22) }}<input id="search-input" type="search" autocomplete="off" placeholder="{{ t('Search guides, examples and API','ガイド・利用例・API を検索') }}" aria-label="{{ t('Search terms','検索語') }}">
+  <button aria-label="{{ t('Close','閉じる') }}">{{ icon('close') }}</button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

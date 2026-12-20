@@ -1,0 +1,84 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Checkout;
+
+// Run the same scenario as the browser and exercise the standalone examples.
+// ブラウザーと同じ処理を実行し、独立した例の結果も照合します。
+var review = new Review();
+if (args is ["--snapshots", var directory])
+{
+    Directory.CreateDirectory(directory);
+    await File.WriteAllTextAsync(Path.Combine(directory, "initial.json"), await review.RunJson("{}"));
+    await File.WriteAllTextAsync(Path.Combine(directory, "initial.ja.json"), await review.RunJson("""{"lang":"ja"}"""));
+}
+else
+{
+    var options = args is [var json] ? JsonSerializer.Deserialize(json, Transport.Default.Input) : null;
+    var result = await review.Run(options ?? new());
+    Console.WriteLine(JsonSerializer.Serialize(result, Transport.Default.Result));
+    Console.WriteLine(result.Report);
+}
+Exercises.Run();
+await Verify();
+
+static void Check(bool passed, [CallerArgumentExpression(nameof(passed))] string? expression = null)
+{
+    if (!passed) throw new InvalidOperationException($"Review check failed: {expression}");
+}
+
+static async Task Verify()
+{
+    var review = new Review();
+    var baseline = await review.Run(new());
+    Check(baseline is { Count: 2, Hidden: 0, Total: 2, Type: "StructureComparison" });
+    Check(baseline.Changes.Any(c => c is { Field: "TimeoutMs", Route: "pay", Before: 1000, After: 2000 }));
+    Check(baseline.Changes.Any(c => c is { Field: "MaxAttempts", Route: "pay", Before: 2, After: 3 }));
+    var (before, after) = Review.Inputs();
+    Check(Review.Manual(before, after) == baseline.Count);
+
+    var moved = await review.Run(new(Reversed: true));
+    Check(moved.Rows[1].Id == "pay" && moved.Changes.SequenceEqual(baseline.Changes));
+    var full = await review.Run(new(Scope: "all", Reversed: true));
+    Check(full.Changes.Any(c => c.Kind == "Reordered") && full.Count == moved.Total);
+
+    var limited = await review.Run(new(Scope: "time"));
+    Check(limited.Changes is [{ Field: "TimeoutMs" }] && limited.Total == 2);
+    var compact = await review.Run(new(Compact: true));
+    Check(compact is { Count: 2, Hidden: 1 });
+    Check(compact.Changes.Single(c => c.Visible).AfterText == "2000");
+    Check((await review.Run(new(Compact: true, Ms: 1000))) is { Count: 1, Hidden: 1 });
+    Check((await review.Run(new(Pair: "same"))).Count == 0);
+    Check((await review.Run(new(Pair: "other"))) is { Count: 0, Total: 1 });
+    Check((await review.Run(new(Pair: "other", Scope: "all"))).Changes is [{ Route: "health" }]);
+
+    var japanese = await review.Run(new(Lang: "ja"));
+    Check(japanese.Report.Contains("最大試行回数") && baseline.Report.Contains("Max attempts"));
+    Check(japanese.Changes.Select(c => c.Path).SequenceEqual(baseline.Changes.Select(c => c.Path)));
+
+#if EDITING
+    var invalid = await review.Run(new(Action: "set", Attempts: 0, Lang: "ja"));
+    Check(!invalid.Edit.Valid && invalid.Edit.Message.Contains("最大試行回数"));
+    Check((await review.Run(new(Action: "save"))).Edit is { Draft: 0, Saved: 3, Calls: 0 });
+    Check((await review.Run(new(Action: "undo"))).Edit is { Draft: 3, CanRedo: true });
+    Check((await review.Run(new(Action: "redo"))).Edit.Draft == 0);
+    await review.Run(new(Action: "set", Attempts: 2));
+    var rejected = await review.Run(new(Action: "reject"));
+    Check(rejected.Edit is { Draft: 2, Saved: 3, Dirty: true, Status: "rejected", Calls: 1 });
+    var saved = await review.Run(new(Action: "save", Pair: "live-b"));
+    Check(saved.Edit is { Draft: 2, Saved: 2, Dirty: false, Status: "saved", Calls: 2 });
+    Check((await review.Run(new(Action: "set", Attempts: 4))).Edit.Dirty);
+    Check((await review.Run(new(Action: "save", Pair: "live-b"))).Count == 2);
+    Check((await review.Run(new(Action: "reset"))).Edit is { Draft: 3, Calls: 0 });
+
+    var shared = new Review();
+    var restored = await shared.Run(new(Pair: "live-b", Saved: 4, Lang: "ja"));
+    Check(restored.Edit is { Draft: 4, Saved: 4, Calls: 0, Dirty: false });
+    Check(restored.Changes.Any(c => c is { Field: "MaxAttempts", Before: 2, After: 4 }));
+    Check((await shared.Run(new(Pair: "a-b"))).Changes is [{ Before: 3, After: 4 }]);
+    Check((await new Review().Run(new(Saved: 0))).Edit.Saved == 3);
+#endif
+
+    Check((await review.Run(new(Pair: "live-a"))).Count == 2);
+    Check((await review.Run(new(Pair: "a-b"))).Changes is [{ Field: "MaxAttempts", Before: 3, After: 2 }]);
+    Check((await review.Run(new(Pair: "live-b"))).Changes is [{ Field: "TimeoutMs" }]);
+}

@@ -1,0 +1,188 @@
+"""Store tested static builds and assemble one Pages project without rebuilding history."""
+
+import argparse
+from hashlib import sha256
+from html import escape
+import json
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+from urllib.parse import quote, urlsplit
+
+DEFAULT_URL = "https://immutive.github.io/StructuralView/"
+VERSION = re.compile(r"[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2}")
+COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+CORE = "Immutive.StructuralView"
+BUDGET = 850 * 1024**2
+
+
+def prefix(version):
+    if version == "next":
+        return "next"
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"Expected a stable v1+ version, got {version!r}")
+    return "v/" + version
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+
+def read_json(path):
+    return json.loads(path.read_bytes())
+
+
+def inspect(site):
+    """Hash all bytes including WASM, sample and search. Reject aliases and links."""
+    paths, size, digest = [], 0, sha256()
+    if site.is_symlink() or not site.is_dir():
+        raise ValueError(f"Missing static build {site}")
+    for path in sorted(site.rglob("*")):
+        if path.is_symlink() or (not path.is_file() and not path.is_dir()):
+            raise ValueError(f"Unsupported file {path}")
+        if path.is_dir():
+            continue
+        name = path.relative_to(site).as_posix()
+        if name == "route-map.json" or any(p.startswith(".") for p in Path(name).parts):
+            raise ValueError(f"Reserved path {name}")
+        if path.name == "index.html":
+            paths.append(quote(name.removesuffix("index.html")))
+        size += path.stat().st_size
+        digest.update(name.encode() + b"\0" + sha256(path.read_bytes()).digest())
+    if "" not in paths or "ja/" not in paths:
+        raise ValueError("Missing English or Japanese home page")
+    return {"bytes": size, "hash": digest.hexdigest()}, paths
+
+
+def catalog(archive):
+    path = archive / "catalog.json"
+    return read_json(path) if path.exists() else {}
+
+
+def verify(site, version, entry):
+    info = read_json(site / "site.json")
+    if (info["version"] != version or info["sha"] != entry["sha"]
+            or not COMMIT.fullmatch(info["sha"]) or not COMMIT.fullmatch(entry["revision"])
+            or info["packages"] != entry["packages"] or CORE not in info["packages"]):
+        raise ValueError(f"Inconsistent build metadata for {version}")
+    actual, paths = inspect(site)
+    if any(actual[k] != entry[k] for k in actual):
+        raise ValueError(f"Archive integrity failure for {version}")
+    return paths
+
+
+def put(archive, site, version, sha, revision=None, *, replace=False):
+    """Update a disposable archive checkout. The git commit is the transaction boundary."""
+    dest = archive / prefix(version)
+    entries = catalog(archive)
+    fingerprints, _ = inspect(site)
+    entry = dict(fingerprints, sha=sha, revision=revision or sha, packages=read_json(site / "site.json")["packages"])
+    verify(site, version, entry)
+    if entries.get(version) == entry:
+        verify(dest, version, entry)
+        return
+    if version != "next" and version in entries:
+        old = entries[version]
+        if not replace or sha != old["sha"] or entry["packages"] != old["packages"]:
+            raise ValueError("Official product SHA and package set are immutable. Use a documentation revision.")
+    if dest.exists() and version not in entries:
+        raise ValueError(f"Untracked destination {dest}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_symlink() or dest.parent.is_symlink():
+        raise ValueError(f"Unexpected link under {archive}")
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(site, dest)
+    entries[version] = entry
+    write_json(archive / "catalog.json", entries)
+
+
+def recover(archive, source, version):
+    """Restore one version from a historical checkout, retaining newer releases."""
+    entry = catalog(source)[version]
+    site = source / prefix(version)
+    verify(site, version, entry)
+    put(archive, site, version, entry["sha"], entry["revision"], replace=True)
+
+
+def redirect(folder, target):
+    # Relative URLs support Pages project prefixes and local previews.
+    folder.mkdir(parents=True, exist_ok=True)
+    page = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>StructuralView</title>
+<meta name="robots" content="noindex">
+<script>location.replace({json.dumps(target)} + location.search + location.hash)</script>
+<noscript><meta http-equiv="refresh" content="0;url={escape(target)}"></noscript>
+</head><body><a href="{escape(target)}">StructuralView</a></body></html>"""
+    (folder / "index.html").write_text(page, encoding="utf-8")
+
+
+def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
+    """Validate everything before making the output available for deployment."""
+    base = urlsplit(url)
+    if base.scheme != "https" or not base.netloc or base.query or base.fragment:
+        raise ValueError("Expected HTTPS site root")
+    entries = catalog(archive)
+    if "next" not in entries:
+        raise ValueError("Build next before assembling the archive")
+    versions = sorted((v for v in entries if v != "next"),
+                      key=lambda v: tuple(map(int, v.split("."))), reverse=True)
+    latest = versions[0] if versions else None
+    versions.append("next")
+    if output.exists() and any(output.iterdir()):
+        raise ValueError("Choose a new or empty output directory")
+    if sum(e["bytes"] for e in entries.values()) > budget:
+        raise ValueError("Static site exceeds storage budget")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        root = Path(tmp) / "pages"
+        for version in versions:
+            folder = prefix(version)
+            source, dest = archive / folder, root / folder
+            paths = verify(source, version, entries[version])
+            shutil.copytree(source, dest)
+            write_json(dest / "route-map.json", paths)
+            for index in dest.rglob("index.html"):
+                route = index.relative_to(dest).as_posix().removesuffix("index.html")
+                canonical = f"{url.rstrip('/')}/{folder}/{quote(route)}"
+                meta = f'<link rel="canonical" href="{escape(canonical)}">'
+                meta += f'<meta name="sv-revision" content="{entries[version]["revision"]}">'
+                if version != latest:
+                    meta += '<meta name="robots" content="noindex,follow">'
+                page = index.read_text(encoding="utf-8")
+                if "</head>" not in page or 'rel="canonical"' in page:
+                    raise ValueError(f"Invalid canonical insertion point {index}")
+                index.write_text(page.replace("</head>", meta + "</head>", 1), encoding="utf-8")
+                if version == (latest or "next"):
+                    if route.split("/")[0] in {"v", "next"}:
+                        raise ValueError(f"Reserved route {route}")
+                    redirect(root / route, "../" * route.count("/") + folder + "/" + quote(route))
+        write_json(root / "versions.json", {"latest": latest, "versions": versions})
+        size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+        print(f"{len(versions)} builds, {size:,} / {budget:,} bytes. Default {latest or 'next'}")
+        if size > budget:
+            raise ValueError("Assembled Pages site exceeds storage budget")
+        root.replace(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="operation", required=True)
+    for action, options in (("put", ("site", "version", "sha")), ("assemble", ("output",)),
+                            ("recover", ("source", "version"))):
+        command = commands.add_parser(action)
+        for key in ("archive", *options):
+            command.add_argument("--" + key, required=True, type=str if key in {"version", "sha"} else Path)
+        if action == "assemble":
+            command.add_argument("--url", default=DEFAULT_URL)
+        if action == "put":
+            command.add_argument("--revision")
+            command.add_argument("--replace", action="store_true")
+    args = vars(parser.parse_args())
+    action = args.pop("operation")
+    {"put": put, "assemble": assemble, "recover": recover}[action](**args)
+
+
+if __name__ == "__main__":
+    main()
