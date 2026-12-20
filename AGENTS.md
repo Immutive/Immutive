@@ -2,7 +2,7 @@
 
 ## 適用する開発方針
 
-[Immutive 共通開発方針 第1版](https://github.com/Immutive/StructuralView/issues/256)を適用する。共通方針の管理先は `Immutive/.github` の `README.md`。リンク先には採用時の全文を残す。方針の改訂時は製品への影響を確認し、PR で採用版を更新する。
+[Immutive 共通開発方針 第1版](https://github.com/Immutive/.github/blob/50e00a3130f13f6956a0cfc5e5eecbd9875d9de1/README.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/README.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
 対象は `Directory.Build.props` の 1.x。公開済みの 1.0.0 を基準に下記の契約を守る。[開発手順](docs/ja/development.md)に従い、軽量検査は `python3 eng/validate.py --check`、配布物を含む検査は `python3 eng/validate.py` を使う。CI は実パッケージを照合して `--baseline` に渡す。
 
