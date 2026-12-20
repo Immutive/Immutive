@@ -169,7 +169,7 @@ def introduction(page, base, snippets, lang, packages):
     expect(page.locator(".prerequisite a[href$='adoption/#manual']")).to_be_visible()
     expect(page.locator(".prerequisite")).to_contain_text("Data.StructureFields")
     available = {name.rsplit(".", 1)[-1].lower() for name in packages}
-    links = ["core"] + [name for name in ("validation", "editing") if name in available]
+    links = ["core"] + [name for name in ("invariants", "validation", "editing") if name in available]
     if available & {"blazor", "wpf", "winforms"}:
         links.append("ui")
     expect(page.locator(".package-links a")).to_have_count(len(links))
@@ -184,7 +184,7 @@ def introduction(page, base, snippets, lang, packages):
     page.locator(".start-links a[href$='overview/']").click()
     chapters = ["overview", "guide", "core", "concepts", "selection", "comparison", "display"]
     supplied = [name.split(".")[-1].lower() for name in packages]
-    chapters.extend(key for key in ("validation", "editing") if key in supplied)
+    chapters.extend(key for key in ("invariants", "validation", "editing") if key in supplied)
     ui = [key for key in ("blazor", "wpf", "winforms") if key in supplied]
     if ui:
         chapters += ["ui", *ui]
@@ -241,13 +241,14 @@ def packages_and_api(page, base, packages):
         raise AssertionError("Package names must fit without horizontal scrolling")
     for name in packages:
         expect(listing.locator("dt code", has_text=re.compile("^" + re.escape(name) + "$"))).to_have_count(1)
-        slug = name.removeprefix("Immutive.StructuralView.").lower()
-        slug = "core" if slug == "immutive.structuralview" else slug
+        slug = "core" if name == "Immutive.StructuralView" else name.split(".")[-1].lower()
         diagram.locator(f'a[href$="/{slug}/"]').press("Enter")
         expect(page).to_have_url(base + slug + "/")
         expect(page.locator("article pre").first).to_be_visible()
         page.go_back()
     if "Immutive.StructuralView.Validation" in packages:
+        expect(diagram.locator('path[data-from="Validation"][data-to="Invariants"]')).to_have_count(1)
+        expect(diagram.locator('path[data-from="Core"], path[data-from="Invariants"]')).to_have_count(0)
         page.locator("#search-open").click()
         ja = page.locator("html").get_attribute("lang") == "ja"
         page.locator("#search-input").fill("単独検証" if ja else "validation without editing")

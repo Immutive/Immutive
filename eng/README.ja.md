@@ -29,7 +29,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check blazor` | .NET 10・11 の[検査アプリ](BlazorModes/Host)をローカルで起動し、Interactive Server・WebAssembly・Auto で検証、フォーカス、Undo、Redo、保存を確認します。[Playwright と Chromium](../site/browser-requirements.txt)を使用し、タッチはエミュレートします。 |
 | `check site --base REF` | 旧リンクの検査、サイトのビルド、Chromium での操作を順に実行します。[準備と期待結果](../site/README.ja.md) |
 | `check browser` | 手元のビルド済みサイトでブラウザー検査を繰り返します。入力を変更したら `check site` で作り直します。 |
-| `check packages --output artifacts/packages` | 開発版の全 6 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
+| `check packages --output artifacts/packages` | 開発版の全 7 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
 | `check nuget VERSION --sha256 HASH` | GitHub の公開版、タグと配布物を照合する。`--published` を付けると NuGet.org の署名と両 SDK での導入も検査する。[手順](#github-の配布物を-nugetorg-で公開する) |
 | `check published` | [版別サイト](../website/operations.ja.md)の既定版と NuGet の旧入口を HTTPS で開き、開発版を HEAD と照合します。ZIP、日英の検索、入門、C# の動作を検査します。公開処理は行いません。 |
@@ -110,7 +110,7 @@ python eng/dev.py check nuget 0.4.0 --sha256 d6cb7f4b990ee6bccf09df3f6d85e8f336f
 
 [NuGet.org ワークフロー](../.github/workflows/nuget.yml)は検証済みの最新の `main` から手動実行します。`version` には先頭の v を除いた版番号、`sha256` には上と同じハッシュ値を指定します。二つの検査では `nuget_user` を空欄にします。
 
-6 個を配布する場合は[一覧の SHA-256](../docs/distribution.ja.md) を指定します。送信は本体、Validation、Editing、Blazor、WinForms、Wpf の順です。途中で失敗したら反映を待ち、同じ版とハッシュで **publish** を再実行します。公開済みの署名・所有者・内容が一致した場合に限り、未公開分だけを送信します。不一致や通信エラーがあればキーの取得前に停止します。
+7 個を配布する場合は[一覧の SHA-256](../docs/distribution.ja.md) を指定します。送信は本体、`Immutive.Invariants`、Validation、Editing、Blazor、WinForms、Wpf の順です。途中で失敗したら反映を待ち、同じ版とハッシュで **publish** を再実行します。公開済みの署名・所有者・内容が一致した場合に限り、未公開分だけを送信します。不一致や通信エラーがあればキーの取得前に停止します。
 
 1. **check** は既定の検査です。公開状態、タグ、添付ファイル、ハッシュ、パッケージ ID とビルド元のコミットを照合します。OIDC トークンの発行権限はありません。
 2. **publish** は公開を決めたときだけ使います。GitHub の環境 `nuget` で許可するブランチを `main` に限定します。NuGet.org のパッケージ所有者に `Immutive` を選び、[Trusted Publishing ポリシー](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)にリポジトリ所有者 `Immutive`、リポジトリ `StructuralView`、ファイル名 `nuget.yml`、環境 `nuget` を指定します。対象はそのタグで配布する ID に限定し、初回だけ新規パッケージの作成を許可します。`nuget_user` はポリシーを作成した人の NuGet.org プロフィール名です。入力内容は公開されます。キーやメールアドレスは入力しないでください。公開ジョブだけが短期キーを取得し、再照合したファイルをそのまま送信します。

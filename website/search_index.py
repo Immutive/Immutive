@@ -58,6 +58,7 @@ TOPICS = {
     "selection/#keys": (KEY, f"{SORT} match track by position index 位置 順番"),
     "concepts/#sources": ("reflection manual 属性なし 属性を付けられない 手動定義", "without attributes schema"),
     "adoption/#measure": ("adoption rollback 段階導入 段階的な導入 切り戻し", "gradual phased roll back pilot"),
+    "invariants/": ("invariants invariant factory TryCreate 不変条件 ファクトリ 生成前", "construction 構築 コンストラクター"),
     "overview/#projects": ("projects assemblies プロジェクト 複数プロジェクト 別プロジェクト", "multiple separate references"),
 }
 
@@ -79,6 +80,8 @@ def prepare(index, lang, packages):
             name = path.partition("#")[2]
             if name in ("BeginEdit", "Values.ByIndex", "Values.Move", "Editor"):
                 package = "Editing"
+            elif name in ("Create", "TryCreate") or name.startswith("INV"):
+                package = "Invariants"
             elif name in ("SVGEN005", "SVGEN006"):
                 package = "Validation"
             else:

@@ -6,12 +6,15 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "website/reference"
-CORE = "Immutive.StructuralView"
+sys.path.append(str(ROOT / "eng"))
+from package_set import INVARIANTS, NAME as CORE, project_name  # noqa: E402
+
 JAPANESE = re.compile("[ぁ-んァ-ン一-龯]")
 TOPICS = {
     "define": ("Define a schema", "スキーマを定義する", "concepts"),
@@ -19,6 +22,7 @@ TOPICS = {
     "read": ("Read a snapshot", "値と位置を取得する", "selection"),
     "compare": ("Compare and track changes", "変更を追う", "comparison"),
     "display": ("Format and export", "表示を変えて出力する", "display"),
+    "Invariants": ("Check before construction", "生成前に不変条件を検証する", "invariants"),
     "Validation": ("Validate inputs", "入力を検証する", "validation"),
     "Editing": ("Edit a draft", "下書きを編集する", "editing"),
     "Blazor": ("Blazor", "Blazor", "blazor"),
@@ -39,7 +43,7 @@ def extract(version, packages):
     items = ET.SubElement(probe, "ItemGroup")
     for name in packages:
         if version == "next":
-            project = name.removeprefix("Immutive.")
+            project = project_name(name)
             path = ROOT / "src" / project / f"{project}.csproj"
             ET.SubElement(items, "ProjectReference", Include=str(path))
         else:
@@ -116,6 +120,11 @@ def languages(source, target, correction=None):
     return (target, original) if JAPANESE.search(source) else (original, target)
 
 
+def local_id(xml_id):
+    """Use the same namespace prefixes for page slugs and authored documentation."""
+    return xml_id.split(":", 1)[1].removeprefix(CORE + ".").removeprefix("Immutive.")
+
+
 def descriptions(types):
     translations = read_table("translations.tsv")
     extras = read_table("supplement.tsv")
@@ -132,7 +141,7 @@ def descriptions(types):
             elif item["id"].endswith(".#ctor"):
                 pair = (f"Create a new {entry['name']} instance.", f"{entry['name']} のインスタンスを作成します。")
             else:
-                pair = extras.get(item["id"].split(CORE + ".", 1)[1], ())
+                pair = extras.get(local_id(item["id"]), ())
             if len(pair) != 2 or not all(pair) or pair[0] == pair[1]:
                 raise ValueError(f"Missing localized summary for {item['id']}")
             item["text"] = pair
@@ -140,7 +149,7 @@ def descriptions(types):
 
 
 def slug(entry):
-    return re.sub(r"[^a-z0-9]+", "-", entry["id"].split(CORE + ".", 1)[1].lower())
+    return re.sub(r"[^a-z0-9]+", "-", local_id(entry["id"]).lower())
 
 
 def anchor(member):
@@ -174,9 +183,10 @@ def annotate(types, strict=True):
             raise ValueError(f"Duplicate intent and usage for {key}")
         for selector in selectors.split():
             name, members = selector.split(":")
+            qualified = "Immutive." + name if name.startswith("Invariants.") else CORE + "." + name
             for spec in members.split(","):
                 member, _, count = spec.partition("*")
-                family = ("T:" + CORE + "." + name, member)
+                family = ("T:" + qualified, member)
                 if family in expected:
                     raise ValueError(f"Duplicate guidance for {family}")
                 expected[family] = (group, int(count or 1))
@@ -300,6 +310,13 @@ def generator(lang, packages):
         ("ByCoordinate", "For a rectangular array, select a cell by its coordinates. Shape selects each dimension's lower bound and length.",
          "矩形配列の座標でセルを選択します。Shape は各次元の下限と長さを選びます。"),
     ]
+    if INVARIANTS in packages:
+        rows += [
+            ("Create", "Pass the values in property declaration order. Invariants throws InvariantException when a rule fails.",
+             "プロパティの宣言順に値を渡します。不変条件に違反すると InvariantException が発生します。"),
+            ("TryCreate", "Use the Boolean result to branch. On success the model is non-null and the violation list is empty. On failure the model is null and the list contains all detected violations.",
+             "戻り値が true ならモデルは非 null で違反一覧は空です。false ならモデルは null で、検出したすべての違反を一覧で受け取ります。"),
+        ]
     if CORE + ".Editing" in packages:
         rows += [
             ("BeginEdit", "Use GenerateStructureEdits to generate a typed draft session factory. Pass the complete schema.",
@@ -331,17 +348,30 @@ def generator(lang, packages):
     levels = {}
     for path in (ROOT / "src/StructuralView.Generator").glob("AnalyzerReleases.*.md"):
         levels.update(re.findall(r"^(SVGEN\d+) \| StructuralView \| (\w+)", path.read_text(encoding="utf-8"), re.M))
+    if INVARIANTS in packages:
+        diagnostics += [
+            ("INV001", "Use a sealed partial model with get-only properties. Remove handwritten constructors.",
+             "sealed partial の型に get 専用プロパティを宣言し、手書きのコンストラクターを取り除きます。"),
+            ("INV002", "Check the static Boolean rule, parameter types, property names and supported attributes.",
+             "静的な bool メソッドの引数型、プロパティ名、検証属性の対応範囲を確認します。"),
+            ("INV003", "Call Create or TryCreate even from inside the declaring type.",
+             "モデルの型の内部からも Create または TryCreate を呼びます。"),
+        ]
+        for path in (ROOT / "src/Immutive.Invariants.Generator").glob("AnalyzerReleases.*.md"):
+            levels.update(re.findall(r"^(INV\d+) \| Invariants \| (\w+)", path.read_text(encoding="utf-8"), re.M))
     optional = {"SVGEN005", "SVGEN006"} if CORE + ".Validation" not in packages else set()
     if set(levels) - optional != {entry[0] for entry in diagnostics}:
         raise ValueError("Check generator diagnostics against AnalyzerReleases")
     body = '<p><a href="../">API</a> · <a href="../../concepts/#model">' + ("Sample model", "モデルの例")[jp] + '</a></p>'
+    if INVARIANTS in packages:
+        body += '<p><a href="../../invariants/#create">' + ("Checked factories", "検証付きファクトリ")[jp] + '</a></p>'
     search = []
     for heading, entries in [(("Generated members", "生成されるメンバー"), rows),
                              (("Build diagnostics", "ビルド時の診断"), diagnostics)]:
         body += f'<h2>{heading[jp]}</h2>'
         for name, en, ja in entries:
             text = (en, ja)[jp]
-            label = name + " · " + levels[name] if name.startswith("SVGEN") else name
+            label = name + " · " + levels[name] if name in levels else name
             body += f'<h3 id="{name}"><code>{label}</code></h3><p>{escape(text)}</p>'
             search.append((name, name, text))
     return "api/generator", lang, title, body, search
@@ -369,7 +399,7 @@ def type_page(entry, lang, sha):
     name, package = entry["name"], entry["package"]
     group = topic(entry)
     category = TOPICS[group]
-    source = f'https://github.com/Immutive/StructuralView/tree/{sha}/src/{package.removeprefix("Immutive.")}'
+    source = f'https://github.com/Immutive/StructuralView/tree/{sha}/src/{project_name(package)}'
     text = entry["text"][jp]
     body = [f'<p><a href="../#{group}">API</a> · <a href="../../{category[2]}/">{category[jp]}</a> · '
             f'<a href="{source}">{("Source", "ソース")[jp]}</a></p>',
@@ -460,7 +490,7 @@ def pages(version, sha, packages, types=None):
                 continue
             label = group[jp]
             package = matching[0]["package"]
-            if package == CORE or key in ("Validation", "Editing"):
+            if package == CORE or key in ("Invariants", "Validation", "Editing"):
                 label = ("Core" if package == CORE else key) + " · " + label
             links.append(f'<a href="#{key}">{label}</a>')
             sections.append(f'<h2 id="{key}">{label}</h2><ul class="api-types">')

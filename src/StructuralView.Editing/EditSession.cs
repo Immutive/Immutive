@@ -238,6 +238,7 @@ public partial class EditSession<T, TFields> where T : class
     }
 
     /// <summary>Probe construction without saving. This does not establish that validation passed.</summary>
+    /// <remarks>Factory invariant failures are returned in error even when draft validation is disabled.</remarks>
     public bool TryBuild(out T candidate, out Exception? error, Func<Exception, bool>? expected = null)
     {
         if (HasInvalidInput)
@@ -252,7 +253,7 @@ public partial class EditSession<T, TFields> where T : class
             error = null;
             return true;
         }
-        catch (Exception ex) when (expected?.Invoke(ex) == true)
+        catch (Exception ex) when (ex is Immutive.Invariants.InvariantException || expected?.Invoke(ex) == true)
         {
             candidate = default!;
             error = ex;
@@ -290,7 +291,7 @@ public partial class EditSession<T, TFields> where T : class
                 completed = (draft, draft.Revision, check);
                 return false;
             }
-            var candidate = build(Root);
+            if (!TryBuild(out var candidate, out _)) return false;
             if (check != null)
             {
                 completeValidation!(check, candidate);

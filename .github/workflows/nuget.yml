@@ -108,7 +108,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           printf '%s' "$PENDING" | base64 -d > "$RUNNER_TEMP/pending"
           while read -r id digest; do
-            [[ "$id" =~ ^Immutive\.StructuralView(\.(Validation|Editing|Blazor|WinForms|Wpf))?$ ]]
+            [[ "$id" =~ ^Immutive\.(Invariants|StructuralView(\.(Validation|Editing|Blazor|WinForms|Wpf))?)$ ]]
             [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
             file="$id.$VERSION.nupkg"
             curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$file" -o "$file"

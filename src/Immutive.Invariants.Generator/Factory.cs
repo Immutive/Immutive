@@ -1,0 +1,180 @@
+using System;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Immutive.Invariants.Generator;
+
+[Generator(LanguageNames.CSharp)]
+public sealed class Factory : IIncrementalGenerator
+{
+    internal const string Marker = "Immutive.Invariants.GenerateInvariantFactoryAttribute";
+    internal const string Invariant = "Immutive.Invariants.InvariantAttribute";
+    private static readonly DiagnosticDescriptor Shape = new("INV001", "Unsafe construction", "{0}",
+        "Invariants", DiagnosticSeverity.Error, true);
+    internal static readonly DiagnosticDescriptor Rule = new("INV002", "Unsupported rule", "{0}",
+        "Invariants", DiagnosticSeverity.Error, true);
+
+    public void Initialize(IncrementalGeneratorInitializationContext context)
+    {
+        context.RegisterSourceOutput(context.SyntaxProvider.ForAttributeWithMetadataName(Marker,
+            static (node, _) => node is TypeDeclarationSyntax,
+            static (ctx, _) => (INamedTypeSymbol)ctx.TargetSymbol), Generate);
+    }
+
+    private static void Generate(SourceProductionContext output, INamedTypeSymbol type)
+    {
+        void Reject(ISymbol target, string reason, DiagnosticDescriptor diagnostic) =>
+            output.ReportDiagnostic(Diagnostic.Create(diagnostic, target.Locations.FirstOrDefault(), reason));
+
+        var members = type.GetMembers();
+        var properties = members.OfType<IPropertySymbol>()
+            .Where(p => !p.IsStatic && !p.IsImplicitlyDeclared)
+            .OrderBy(p => p.Locations[0].SourceSpan.Start).ToArray();
+        if (type.TypeKind != TypeKind.Class || !type.IsSealed || type.IsStatic || type.IsFileLocal ||
+            type.IsGenericType || type.ContainingType != null || type.BaseType?.SpecialType != SpecialType.System_Object ||
+            type.DeclaringSyntaxReferences.Length != 1 ||
+            type.DeclaringSyntaxReferences[0].GetSyntax(output.CancellationToken) is not TypeDeclarationSyntax declaration ||
+            !declaration.Modifiers.Any(SyntaxKind.PartialKeyword) || declaration.ParameterList != null ||
+            type.InstanceConstructors.Any(c => !c.IsImplicitlyDeclared) || properties.Length == 0 ||
+            type.Name is "Create" or "TryCreate" ||
+            members.Any(m => m.Name is "Create" or "TryCreate" || HasExtraState(m)))
+        {
+            Reject(type, "Use one sealed partial class or non-positional record without handwritten constructors, " +
+                "extra state, explicit layout, Create or TryCreate.", Shape);
+            return;
+        }
+
+        foreach (var property in properties)
+        {
+            // Reflection observes getter flow attributes as well as the declared nullable type.
+            if (property.Type.SpecialType == SpecialType.System_String && property.GetMethod is { } getter &&
+                property.GetAttributes().Concat(getter.GetReturnTypeAttributes()).Any(a =>
+                    a.AttributeClass?.ToDisplayString() == (IsRequiredString(property)
+                        ? "System.Diagnostics.CodeAnalysis.MaybeNullAttribute"
+                        : "System.Diagnostics.CodeAnalysis.NotNullAttribute")))
+            {
+                Reject(property, "Use string or string? without conflicting nullability attributes.", Shape);
+                return;
+            }
+            if (!IsSupported(property))
+            {
+                Reject(property, "Use public get-only scalar auto-properties without initializers.", Shape);
+                return;
+            }
+        }
+
+        if (type.AllInterfaces.Any(i => i.ToDisplayString() == "System.ComponentModel.DataAnnotations.IValidatableObject") ||
+            members.Prepend(type).Any(m => m is not IPropertySymbol { IsStatic: false } && m.GetAttributes().Any(IsValidation)))
+        {
+            Reject(type, "Only property-level Range(int, int) is supported from DataAnnotations.", Rule);
+            return;
+        }
+
+        var source = new FactorySource(type, properties);
+        bool hasExplicitRule = false;
+        foreach (var property in properties)
+        {
+            if (IsRequiredString(property))
+                source.AddCheck($"@{property.Name} is null", "RequiredAttribute", property.Name);
+
+            foreach (var attribute in property.GetAttributes().Where(IsValidation))
+            {
+                if (property.Type.SpecialType != SpecialType.System_Int32 ||
+                    attribute.AttributeClass?.ToDisplayString() != "System.ComponentModel.DataAnnotations.RangeAttribute" ||
+                    attribute.NamedArguments.Length != 0 || attribute.ConstructorArguments.Length != 2 ||
+                    attribute.ConstructorArguments[0].Value is not int min ||
+                    attribute.ConstructorArguments[1].Value is not int max || min > max)
+                {
+                    Reject(property, "Only inclusive Range(int, int) on int properties is supported.", Rule);
+                    return;
+                }
+                source.AddCheck(FormattableString.Invariant($"@{property.Name} < {min} || @{property.Name} > {max}"),
+                    "RangeAttribute", property.Name);
+                hasExplicitRule = true;
+            }
+        }
+
+        foreach (var method in members.OfType<IMethodSymbol>().OrderBy(m => m.Locations.FirstOrDefault()?.SourceSpan.Start))
+        {
+            var rule = method.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == Invariant);
+            if (rule == null)
+                continue;
+
+            var inputs = rule.ConstructorArguments.Length == 1 &&
+                rule.ConstructorArguments[0] is { Kind: TypedConstantKind.Array, IsNull: false } names
+                ? names.Values.Select(n => properties.FirstOrDefault(p => p.Name == n.Value as string)).ToArray()
+                : Array.Empty<IPropertySymbol?>();
+            var code = rule.NamedArguments.FirstOrDefault(a => a.Key == "Code").Value.Value as string ?? method.Name;
+            if (string.IsNullOrWhiteSpace(code) || inputs.Length == 0 || inputs.Length != method.Parameters.Length ||
+                inputs.Distinct(SymbolEqualityComparer.Default).Count() != inputs.Length ||
+                !method.IsStatic || method.IsGenericMethod || method.MethodKind != MethodKind.Ordinary ||
+                type.GetMembers(method.Name).Length != 1 ||
+                method.IsPartialDefinition || method.ReturnsByRef || method.ReturnsByRefReadonly ||
+                method.ReturnType.SpecialType != SpecialType.System_Boolean ||
+                !method.Parameters.Select((p, i) => Matches(p, inputs[i])).All(match => match))
+            {
+                Reject(method, "Use a uniquely named static bool rule with one matching parameter per " +
+                    "distinct named property and a nonblank code.", Rule);
+                return;
+            }
+
+            var arguments = inputs.Select(p => p!.Name).ToArray();
+            // A null input already has its own violation. Do not pass it to a non-nullable rule.
+            string guard = string.Concat(inputs.Where(p => IsRequiredString(p!)).Select(p => $"@{p!.Name} is not null && "));
+            string call = $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{method.Name}({string.Join(", ", arguments.Select(n => "@" + n))})";
+            source.AddCheck($"{guard}!{call}", code, arguments);
+            hasExplicitRule = true;
+        }
+
+        if (!hasExplicitRule)
+        {
+            Reject(type, "Declare at least one invariant or Range.", Rule);
+            return;
+        }
+        // Hint names cannot contain '@' and are compared case-insensitively by Roslyn.
+        var identity = SourceText.From(type.ToDisplayString(), Encoding.UTF8).GetChecksum();
+        var suffix = BitConverter.ToString(identity.ToArray(), 0, 8).Replace("-", "");
+        output.AddSource($"{type.Name}.{suffix}.Factory.g.cs", source.Build());
+    }
+
+    private static bool HasExtraState(ISymbol member)
+    {
+        if (member.IsStatic)
+            return false;
+        // Overlapping backing fields can overwrite a validated property in the constructor.
+        return member is IEventSymbol || member is IFieldSymbol field &&
+            (!field.IsImplicitlyDeclared || field.GetAttributes().Any(a =>
+                a.AttributeClass?.ToDisplayString() == "System.Runtime.InteropServices.FieldOffsetAttribute"));
+    }
+
+    private static bool IsSupported(IPropertySymbol p) =>
+        !p.IsIndexer && !p.ReturnsByRef && !p.ReturnsByRefReadonly &&
+        p.GetMethod?.DeclaredAccessibility == Accessibility.Public && p.SetMethod == null &&
+        p.Type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String or
+            SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or
+            SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or
+            SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal &&
+        p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax
+            { Initializer: null, AccessorList: { } list } && list.Accessors.Count == 1 &&
+        list.Accessors[0] is { Body: null, ExpressionBody: null };
+
+    internal static bool IsRequiredString(IPropertySymbol p) =>
+        p.Type.SpecialType == SpecialType.System_String && p.NullableAnnotation != NullableAnnotation.Annotated;
+
+    private static bool Matches(IParameterSymbol parameter, IPropertySymbol? property) =>
+        property != null && parameter.RefKind == RefKind.None &&
+        SymbolEqualityComparer.Default.Equals(parameter.Type, property.Type) &&
+        (parameter.NullableAnnotation == NullableAnnotation.Annotated) == (property.NullableAnnotation == NullableAnnotation.Annotated);
+
+    private static bool IsValidation(AttributeData attribute)
+    {
+        for (var type = attribute.AttributeClass; type != null; type = type.BaseType)
+            if (type.ToDisplayString() == "System.ComponentModel.DataAnnotations.ValidationAttribute")
+                return true;
+        return false;
+    }
+}

@@ -79,7 +79,7 @@ jobs:
           if grep -Fxq "$base/Immutive.StructuralView.$version.nupkg" <<< "$assets"; then
             set_release=$(gh api "$repo/contents/eng?ref=v$version" --jq 'any(.[]; .name == "package_set.py")')
             if [[ "$set_release" == true ]]; then
-              names+=(Immutive.StructuralView.{Validation,Editing,Blazor,WinForms,Wpf})
+              names+=(Immutive.Invariants Immutive.StructuralView.{Validation,Editing,Blazor,WinForms,Wpf})
             fi
           fi
           # GitHub Releases can be ahead of the NuGet.org index.

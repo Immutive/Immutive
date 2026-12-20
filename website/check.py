@@ -104,9 +104,10 @@ def check_pages(site, pages, version, packages):
 
     routes = {"overview", "core", "guide", "concepts", "adoption", "selection", "comparison", "display",
               "migration", "examples", "performance", "playground", "api", "api/coverage"}
-    for feature in ("Editing", "Validation", "Blazor", "Wpf", "WinForms"):
+    for feature in ("Invariants", "Editing", "Validation", "Blazor", "Wpf", "WinForms"):
         route = feature.lower()
-        if "Immutive.StructuralView." + feature in packages:
+        package = "Immutive.Invariants" if feature == "Invariants" else "Immutive.StructuralView." + feature
+        if package in packages:
             routes.add(route)
             if feature in ("Blazor", "Wpf", "WinForms"):
                 routes.add("ui")
@@ -122,6 +123,8 @@ def check_pages(site, pages, version, packages):
     # Visitors should not need the service configuration exercise to follow the guide.
     first = {"concepts": ["basicModel", "basicBefore", "basicAfter"], "selection": ["lookup"],
              "comparison": ["basicBoth", "basicA"], "display": ["basicDisplay"]}
+    if "invariants" in routes:
+        first["invariants"] = ["invariantModel", "invariantCreate"]
     if "validation" in routes:
         first["validation"] = ["validationModel", "validationCheck"]
     if editing:
@@ -142,7 +145,7 @@ def check_pages(site, pages, version, packages):
     require("dotnet run --project website/quickstart" in guide and snippets["starter"] in guide,
             "Missing runnable Core example from the download")
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
-    installs = [line for line in guide if line.startswith("dotnet package add Immutive.StructuralView")]
+    installs = [line for line in guide if line.startswith("dotnet package add Immutive.")]
     expected = [] if version == "next" else [f"dotnet package add {name} --version {version}" for name in packages]
     require(installs == expected, f"{version}: check package installation commands {installs}")
 
@@ -201,7 +204,7 @@ def check_sample(site, editing):
                 "The guide must offer the exact tested standalone file")
         require("website/sample/Review.csproj" in archive.namelist(), "Missing sample project")
         files = [archive.read(name).decode("utf-8") for name in archive.namelist()
-                 if name.startswith("website/sample/") and name.endswith(".cs")]
+                 if name.startswith(("website/sample/", "website/invariants/")) and name.endswith(".cs")]
     source = "\n".join(line.strip() for file in files for line in file.splitlines()
                        if not line.startswith("#"))
     for name, snippet in snippets.items():

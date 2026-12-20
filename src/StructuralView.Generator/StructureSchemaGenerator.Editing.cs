@@ -48,6 +48,10 @@ public sealed partial class StructureSchemaGenerator
             var constructors = type.InstanceConstructors.Where(m => m.DeclaredAccessibility == Accessibility.Public).ToArray();
             var marked = constructors.Where(m => Attribute(m, "StructureConstructor") != null).ToArray();
             var factory = methods.Length != 0;
+            // Sibling generators cannot inspect each other's output. Bind by the declared contract.
+            // 別の生成器による private コンストラクタや Create の検出には依存しない。
+            var invariantFactory = !factory && type.GetAttributes().Any(a =>
+                a.AttributeClass?.ToDisplayString() == "Immutive.Invariants.GenerateInvariantFactoryAttribute");
             var choices = factory ? methods : marked.Length != 0 ? marked : constructors;
             Member? Match(IParameterSymbol p) => node.Members.FirstOrDefault(m =>
                 string.Equals(m.Symbol.Name, p.Name, System.StringComparison.OrdinalIgnoreCase) &&
@@ -64,15 +68,15 @@ public sealed partial class StructureSchemaGenerator
             }
 
             var candidates = choices.Where(Suitable).ToArray();
-            if (!type.IsSealed || type.TypeKind != TypeKind.Class || candidates.Length != 1 ||
+            if (!type.IsSealed || type.TypeKind != TypeKind.Class || !invariantFactory && candidates.Length != 1 ||
                 (factory || marked.Length != 0) && choices.Length != 1 ||
                 node.Members.GroupBy(m => m.Symbol.Name, System.StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
             {
                 Reject(type, "Expected a sealed class with one matching constructor or one explicit factory");
                 return;
             }
-            var method = candidates[0];
-            var parameters = method.Parameters.Skip(factory ? 1 : 0).Select(p => Match(p)!).ToArray();
+            var parameters = invariantFactory ? node.Members.ToArray()
+                : candidates[0].Parameters.Skip(factory ? 1 : 0).Select(p => Match(p)!).ToArray();
             // Reject unaccounted state. Expression-bodied scalar getters are derived, never assigned.
             if (!factory && (type.BaseType?.SpecialType != SpecialType.System_Object ||
                 type.GetMembers().OfType<IFieldSymbol>().Any(f => !f.IsStatic &&
@@ -175,8 +179,10 @@ public sealed partial class StructureSchemaGenerator
             b.AppendLine("}");
             b.AppendLine($"internal static {owner} Build{n}({Api}Editing.EditScope<{owner}> s) {{");
             b.AppendLine($"if (!s.HasChanges) return s.Original; var f = new Fields{n}(s);");
-            var call = factory ? owner + ".@" + method.Name + "(s.Original, " : "new " + owner + "(";
-            b.AppendLine("return " + call + string.Join(", ", parameters.Select(p => args[p])) + "); }");
+            var call = invariantFactory ? owner + ".Create(" :
+                factory ? owner + ".@" + candidates[0].Name + "(s.Original, " : "new " + owner + "(";
+            var arguments = parameters.Select(p => invariantFactory ? "@" + p.Symbol.Name + ": " + args[p] : args[p]);
+            b.AppendLine("return " + call + string.Join(", ", arguments) + "); }");
         }
         if (valueLists) EmitValueList(b);
         b.AppendLine("}");

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="DeliveryWindow_Start" xml:space="preserve"><value>Start</value></data>
+  <data name="DeliveryWindow_End" xml:space="preserve"><value>End</value></data>
+  <data name="DeliveryWindow_Start_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="DeliveryWindow_InvalidRange" xml:space="preserve"><value>End must follow start.</value></data>
+  <data name="DeliveryWindow_Short" xml:space="preserve"><value>Long interval.</value></data>
+</root>

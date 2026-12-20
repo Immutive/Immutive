@@ -114,6 +114,17 @@ class ReferenceTests(unittest.TestCase):
                 self.assertEqual("SVGEN005" in html, packages != core)
                 self.assertEqual("BeginEdit" in html, packages == editing)
 
+    def test_invariant_factories_and_diagnostics_follow_the_package(self):
+        for lang in ("ja", "en"):
+            core = api.generator(lang, [api.CORE])[3]
+            factories = api.generator(lang, [api.CORE, api.INVARIANTS])[3]
+            for name in ("Create", "TryCreate", "INV001", "INV002", "INV003"):
+                self.assertIn(f'id="{name}"', factories)
+                self.assertNotIn(f'id="{name}"', core)
+            self.assertNotIn("BeginEdit", factories)
+        self.assertEqual("invariants-violation", api.slug({"id": "T:Immutive.Invariants.Violation"}))
+        self.assertEqual("Invariants.Violation.Code", api.local_id("P:Immutive.Invariants.Violation.Code"))
+
     def test_missing_or_duplicate_pages_are_rejected(self):
         for inventory in [[], [sample(), sample()]]:
             with patch.object(api, "extract", return_value=inventory):

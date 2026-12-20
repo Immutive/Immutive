@@ -5,6 +5,9 @@ StructuralView lets you **define the shape and identity of fields once** for imm
 ## Start from a task {#choose}
 
 - **Read, compare or export** → [Core](../core/). Generate a schema, compute fields, make typed selections, inspect changes and produce trees, tables and multilingual reports.
+<!-- invariants -->
+- **Prevent invalid instances** → [Invariants](../invariants/). Generate checked factories in the model project without defining a schema.
+<!-- /invariants -->
 <!-- validation -->
 - **Check imported data** → [Validation](../validation/). Apply rules to individual fields or across fields and locate the affected values. No editing session is required.
 <!-- /validation -->
@@ -21,15 +24,15 @@ Each arrow points from a package to a **direct dependency**. Select a name to se
 
 {{diagram}}
 
-When you reference a package directly, NuGet restores its dependencies and follows their dependencies in turn. These indirect references are **transitive**. The diagram shows the StructuralView packages. The list below also includes external dependencies.
+When you reference a package directly, NuGet restores its dependencies and follows their dependencies in turn. These indirect references are **transitive**. The diagram shows the packages in this build. The list below also includes external dependencies.
 
 {{packages}}
 
 <!-- editing -->
-Editing depends directly on **both** Core and Validation. Adding Editing brings in all three.
+Editing depends directly on **both** Core and Validation. Validation in turn brings in Invariants. One reference to Editing is enough.
 <!-- /editing -->
 <!-- blazor -->
-For Blazor, Editing is a direct dependency. Validation and Core are transitive. The desktop packages are independent of Blazor.
+For Blazor, Editing is a direct dependency. Validation, Core and Invariants are transitive. The desktop packages are independent of Blazor.
 <!-- /blazor -->
 
 ## Where to add references {#projects}
@@ -39,6 +42,9 @@ For Blazor, Editing is a direct dependency. Validation and Core are transitive. 
 | Project | Required reference |
 |---|---|
 | Model library | Core for the schema. Its NuGet package includes the generator for `StructureSchema` and `StructureFields` |
+<!-- invariants -->
+| Checked construction | Invariants where you declare `[GenerateInvariantFactory]`. Core is optional |
+<!-- /invariants -->
 <!-- validation -->
 | Cross-field rules | Validation where the model declares `[StructureRule]` and where you check data |
 <!-- /validation -->

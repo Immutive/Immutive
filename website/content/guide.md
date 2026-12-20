@@ -37,7 +37,11 @@ For development builds, adapt the `ProjectReference` paths from the extracted `w
 The sample pins its NuGet dependencies to this release. Use the same versions in your projects.
 <!-- /stable -->
 
-[Choose a reference for each project](../overview/#projects). The Core NuGet package includes the generator. Run it in the model project. Import `Immutive.StructuralView` and the model namespace in the consumer and rebuild.
+[Choose a reference for each project](../overview/#projects). For schemas, the Core NuGet package includes the generator. Run it in the model project. Import `Immutive.StructuralView` and the model namespace in the consumer and rebuild.
+
+<!-- invariants -->
+For [checked construction](../invariants/#run) alone, use `Immutive.Invariants` and its generator. The sample project is `website/invariants/Factories.csproj`.
+<!-- /invariants -->
 
 {{references}}
 

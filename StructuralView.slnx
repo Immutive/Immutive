@@ -6,6 +6,8 @@
   <Project Path="examples/OrderTree/OrderTree.csproj" />
   <Project Path="examples/ViewComposition/ViewComposition.csproj" />
   <Project Path="examples/Workflows/Workflows.csproj" />
+  <Project Path="src/Immutive.Invariants/Immutive.Invariants.csproj" />
+  <Project Path="src/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj" />
   <Project Path="src/StructuralView/StructuralView.csproj" />
   <Project Path="src/StructuralView.Generator/StructuralView.Generator.csproj" />
   <Project Path="src/StructuralView.Blazor/StructuralView.Blazor.csproj" />
@@ -16,6 +18,8 @@
   <Project Path="tests/EditingContracts/EditingContracts.csproj" />
   <Project Path="tests/ValidationContracts/ValidationContracts.csproj" />
   <Project Path="tests/ExtensionScopes/ExtensionScopes.csproj" />
+  <Project Path="tests/InvariantsContracts/InvariantsContracts.csproj" />
+  <Project Path="tests/InvariantsEditingContracts/InvariantsEditingContracts.csproj" />
   <Project Path="tests/OrderExample/OrderExample.csproj" />
   <Project Path="tests/RenderContracts/RenderContracts.csproj" />
   <Project Path="tests/SelectionContracts/SelectionContracts.csproj" />

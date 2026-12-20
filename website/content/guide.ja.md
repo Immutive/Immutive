@@ -37,7 +37,11 @@ B: 20 -> 25
 サンプルでは NuGet の依存関係をこのリリースに固定しています。利用側も同じ版にそろえます。
 <!-- /stable -->
 
-[プロジェクト別の参照](../overview/#projects)を選びます。Core の NuGet パッケージには生成器が付属します。モデル側で生成し、利用側で `Immutive.StructuralView` とモデルの名前空間をインポートして再ビルドします。
+[プロジェクト別の参照](../overview/#projects)を選びます。スキーマを生成する場合、Core の NuGet パッケージには生成器が付属します。モデル側で生成し、利用側で `Immutive.StructuralView` とモデルの名前空間をインポートして再ビルドします。
+
+<!-- invariants -->
+[生成時の検証](../invariants/#run)だけなら `Immutive.Invariants` とその生成器を使います。サンプルの設定は `website/invariants/Factories.csproj` で確認できます。
+<!-- /invariants -->
 
 {{references}}
 

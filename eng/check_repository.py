@@ -64,7 +64,7 @@ def check_repository(root=ROOT):
                 continue
             if any(part in ("bin", "obj", "StrykerOutput") for part in path.relative_to(root).parts):
                 continue
-            tree = check_project(path, product=path == product)
+            tree = check_project(path, product=path in (product, root / "src/Immutive.Invariants/Immutive.Invariants.csproj"))
             if path in (product, generator):
                 name = NAME if path == product else NAME + ".Generator"
                 if any(tree.findtext(".//" + field) != name for field in ("AssemblyName", "RootNamespace")):

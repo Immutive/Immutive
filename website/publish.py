@@ -54,7 +54,7 @@ def release_packages(version, release, sha):
     assets = {asset["name"] for asset in release["assets"]}
     names = [name for name in DEPENDENCIES if f"{name}.{version}.nupkg" in assets]
     if CORE not in names or any(dep not in names for name in names
-                                for dep in DEPENDENCIES[name] if dep.startswith(CORE)):
+                                for dep in DEPENDENCIES[name] if dep in DEPENDENCIES):
         raise ValueError(f"Missing package dependency in {version}")
     digest = re.search(r"^\*\*SHA-256\*\*\s+`([0-9a-f]{64})`\s*$", release["body"] or "", re.M)
     if not digest:

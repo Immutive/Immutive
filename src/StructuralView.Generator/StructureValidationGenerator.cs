@@ -21,8 +21,13 @@ public sealed class StructureValidationGenerator : IIncrementalGenerator
         var roots = context.SyntaxProvider.ForAttributeWithMetadataName(
             "Immutive.StructuralView.GenerateStructureSchemaAttribute",
             static (node, _) => node is TypeDeclarationSyntax, static (ctx, _) => (INamedTypeSymbol)ctx.TargetSymbol);
-        context.RegisterSourceOutput(roots.Collect(), static (output, models) =>
+        // A schema and an invariant factory can coexist without the Validation package.
+        var canValidate = context.CompilationProvider.Select(static (compilation, _) =>
+            compilation.GetTypeByMetadataName("Immutive.StructuralView.GenerateStructureValidationAttribute") != null);
+        context.RegisterSourceOutput(roots.Collect().Combine(canValidate), static (output, input) =>
         {
+            var (models, enabled) = input;
+            if (!enabled) return;
             var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
             foreach (var root in models) Visit(root);
 
@@ -33,7 +38,7 @@ public sealed class StructureValidationGenerator : IIncrementalGenerator
                 foreach (var arg in t.TypeArguments) Visit(arg);
                 if (t.DeclaringSyntaxReferences.Length == 0 || t.IsGenericType || t.TypeKind == TypeKind.Enum) return;
                 if (t.TypeKind == TypeKind.Class && t.ContainingType == null && !t.IsFileLocal && !t.IsStatic &&
-                    !Has(t, "GenerateStructureValidation") && t.GetMembers().Any(m => Has(m, "StructureRule")) &&
+                    !Has(t, "GenerateStructureValidation") && t.GetMembers().Any(m => m.GetAttributes().Any(IsRule)) &&
                     t.DeclaringSyntaxReferences[0].GetSyntax() is TypeDeclarationSyntax declaration &&
                     declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
                     EmitType(output, t, declaration, true);
@@ -49,6 +54,9 @@ public sealed class StructureValidationGenerator : IIncrementalGenerator
         static bool Has(ISymbol s, string name) => s.GetAttributes().Any(a =>
             a.AttributeClass?.ToDisplayString() == "Immutive.StructuralView." + name + "Attribute");
     }
+
+    private static bool IsRule(AttributeData attribute) => attribute.AttributeClass?.ToDisplayString() is
+        "Immutive.StructuralView.StructureRuleAttribute" or "Immutive.Invariants.InvariantAttribute";
 
     private static void Emit(SourceProductionContext output, GeneratorAttributeSyntaxContext syntax)
         => EmitType(output, (INamedTypeSymbol)syntax.TargetSymbol, (TypeDeclarationSyntax)syntax.TargetNode, false);
@@ -68,9 +76,14 @@ public sealed class StructureValidationGenerator : IIncrementalGenerator
         code.Append(type.IsRecord ? "partial record @" : "partial class @").Append(type.Name).AppendLine(" {");
         foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
         {
-            var attribute = method.GetAttributes().FirstOrDefault(a =>
-                a.AttributeClass?.ToDisplayString() == "Immutive.StructuralView.StructureRuleAttribute");
-            if (attribute == null) continue;
+            var rules = method.GetAttributes().Where(IsRule).ToArray();
+            if (rules.Length == 0) continue;
+            if (rules.Length != 1)
+            {
+                Error(method, "Do not apply both Invariant and StructureRule to the same method.");
+                continue;
+            }
+            var attribute = rules[0];
             if (!method.IsStatic || method.IsGenericMethod || type.GetMembers("__SVValidate_" + method.Name).Length != 0 || method.MethodKind != MethodKind.Ordinary ||
                 method.ReturnType.SpecialType != SpecialType.System_Boolean || method.Parameters.Length == 0 ||
                 method.Parameters.Any(p => p.RefKind != RefKind.None) || type.GetMembers(method.Name).Length != 1 ||

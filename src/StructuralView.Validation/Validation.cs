@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Diagnostics.CodeAnalysis;
+using Immutive.Invariants;
 
 namespace Immutive.StructuralView;
 
@@ -189,24 +190,34 @@ public static partial class StructureValidation
     // Weak keys allow plugin assemblies to unload. Never share model values or mutable validators.
     // 型に固有の情報のみを共有し、検証属性のインスタンスは呼び出しごとに取得する。
     private static readonly ConditionalWeakTable<MemberInfo, AttributeFlags> Flags = new();
-    private sealed record AttributeFlags(bool Validates, bool Key, bool Generated, bool Reusable);
+    private sealed record AttributeFlags(bool Validates, bool Key, bool Generated, bool Reusable, bool RequiredString);
     internal static bool IsKey(MemberInfo member) => Metadata(member).Key;
-    internal static IEnumerable<ValidationAttribute> Attributes(MemberInfo member) =>
-        Metadata(member).Validates ? member.GetCustomAttributes<ValidationAttribute>() : Array.Empty<ValidationAttribute>();
+    internal static IEnumerable<ValidationAttribute> Attributes(MemberInfo member)
+    {
+        var flags = Metadata(member);
+        if (!flags.Validates) return Array.Empty<ValidationAttribute>();
+        var attributes = member.GetCustomAttributes<ValidationAttribute>();
+        return flags.RequiredString ? attributes.Append(new RequiredAttribute { AllowEmptyStrings = true }) : attributes;
+    }
 
     private static AttributeFlags Metadata(MemberInfo member) => Flags.GetValue(member, static m =>
     {
+        // The factory rejects null, but permits an empty non-nullable string.
+        // ファクトリと同じく、nullable 無効時も string は null のみ拒否する。
+        var required = m is PropertyInfo { DeclaringType: { } owner } property && property.PropertyType == typeof(string) &&
+            owner.IsDefined(typeof(GenerateInvariantFactoryAttribute), false) &&
+            new NullabilityInfoContext().Create(property).ReadState != NullabilityState.Nullable;
         var validates = m.IsDefined(typeof(ValidationAttribute));
-        return new(validates, m.IsDefined(typeof(StructureSchemaKeyAttribute)),
+        return new(validates || required, m.IsDefined(typeof(StructureSchemaKeyAttribute)),
             m is Type t && t.IsDefined(typeof(GenerateStructureValidationAttribute), false),
             validates && m is PropertyInfo or FieldInfo && m.DeclaringType?.BaseType == typeof(object) &&
-            m.GetCustomAttributesData().All(CanReuse));
+            m.GetCustomAttributesData().All(CanReuse), required);
     });
 
     private static readonly ConditionalWeakTable<Type, Dictionary<string, MemberInfo>> MemberMaps = new();
     private static readonly ConditionalWeakTable<Type, Rule[]> Rules = new();
     private sealed record Rule(MethodInfo Method, StructureRuleAttribute Attribute, ParameterInfo[] Parameters,
-        Lazy<Func<object?[], bool>?> Generated);
+        Lazy<Func<object?[], bool>?> Generated, bool Invariant);
 
     [RequiresUnreferencedCode("Preserve validation rule methods.")]
     private static Func<object?[], bool>? Bridge(Type type, MethodInfo rule)
@@ -238,8 +249,19 @@ public static partial class StructureValidation
     {
         var found = new List<Rule>();
         foreach (var method in t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static))
-            if (method.GetCustomAttribute<StructureRuleAttribute>() is { } attribute)
-                found.Add(new(method, attribute, method.GetParameters(), new(() => Bridge(t, method))));
+        {
+            // Construction invariants always block saving, including confirmed commits.
+            var invariant = method.GetCustomAttribute<InvariantAttribute>();
+            var attribute = method.GetCustomAttribute<StructureRuleAttribute>();
+            if (invariant != null)
+            {
+                if (attribute != null)
+                    throw new InvalidOperationException($"Cannot combine Invariant and StructureRule on {t}.{method.Name}.");
+                attribute = new StructureRuleAttribute(invariant.Members.ToArray()) { Code = invariant.Code };
+            }
+            if (attribute != null)
+                found.Add(new(method, attribute, method.GetParameters(), new(() => Bridge(t, method)), invariant != null));
+        }
         return found.ToArray();
     });
 
@@ -324,19 +346,28 @@ public static partial class StructureValidation
 
         path ??= E.StructurePath.Root;
         var rules = RulesFor(type);
-        foreach (var (rule, attr, parameters, generated) in rules)
+        foreach (var (rule, attr, parameters, generated, invariant) in rules)
         {
             if (include != null ? !include(attr) : !AllInputsAvailable(attr)) continue;
             if (!rule.IsStatic || rule.IsGenericMethod || rule.ReturnType != typeof(bool) ||
                 attr.Members.Count == 0 || parameters.Length != attr.Members.Count)
                 throw new InvalidOperationException($"Invalid StructureRule: {type}.{rule.Name}");
             var args = new object?[parameters.Length];
+            bool missing = false;
             for (int i = 0; i < parameters.Length; i++)
             {
                 if (!values.TryGetValue(attr.Members[i], out var v) || v.Type != parameters[i].ParameterType)
                     throw new InvalidOperationException($"Invalid StructureRule: {type}.{rule.Name}");
+                // A missing required input already has its own diagnostic. Defer only dependent invariants.
+                if (invariant && v.Value is null && type.GetProperty(attr.Members[i]) is { } property &&
+                    Metadata(property).RequiredString)
+                {
+                    missing = true;
+                    break;
+                }
                 args[i] = v.Value;
             }
+            if (missing) continue;
             bool valid;
             if (cache == null || !cache.TryRead(path, rule, args, out valid))
             {

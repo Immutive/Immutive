@@ -9,6 +9,7 @@ OrderArrays.SequenceExample.Check();
 NestedQuantities.Check();
 StockReview.CheckStock.Run();
 await EditLimits.Check();
+GuardedRange.Check();
 // A display provider selected by name must survive trimming without a direct call.
 // 表示名をメソッド名で引く経路だけを使い、直接参照でトリミングの不具合を隠さない。
 var label = new StructureDisplayNameAttribute(typeof(PublishedLabels), nameof(PublishedLabels.Name));

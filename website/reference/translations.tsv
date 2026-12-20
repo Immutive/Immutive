@@ -873,3 +873,12 @@ Display の Name より優先します。表示順は独立に指定できます
 見つかったノードの Path は元のツリーのルートからの位置です。	The matched node's Path describes its location relative to the original tree's root.
 Manually constructed text-only violations have no typed locations.	文字列だけで手動作成した規則違反には型付きのパスがありません。
 モデルを構築せずに宣言をたどります。動的なエラー文言には追加のキーを指定してください。	The check traverses declarations without constructing the model. Supply additional keys for dynamic error messages.
+Generates checked Create and TryCreate factories and a private constructor.	検証付きの Create と TryCreate、および非公開のコンストラクターを生成します。
+Identifies a pure static Boolean rule. Its parameters receive the named properties in order.	副作用のない静的な bool メソッドを規則として指定します。引数には指定順にプロパティの値が渡されます。
+Property names used as rule arguments and as targets of a failure.	規則の引数と違反の報告先に使うプロパティ名です。
+Stable error code. The default is the method name.	エラーを識別する固定のコードです。既定ではメソッド名を使います。
+One failed rule, with its stable error code and affected property names.	不変条件の違反 1 件を、固定のエラーコードと対象のプロパティ名で表します。
+Thrown by Create if one or more invariants fail before construction.	生成前に不変条件の違反が 1 件以上あると Create が送出します。
+Initializes the exception with all failures for this construction attempt.	今回の生成で検出したすべての違反を指定して例外を初期化します。
+All applicable rule failures, in evaluation order.	評価できた規則の違反を評価順に格納した一覧です。
+Factory invariant failures are returned in error even when draft validation is disabled.	下書きの検証を無効にした場合も、ファクトリでの不変条件の違反は error に返されます。
