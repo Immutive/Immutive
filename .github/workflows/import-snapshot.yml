@@ -1,0 +1,40 @@
+name: One-time snapshot for the monorepo comparison
+on:
+  push:
+    branches: [poc/import-snapshot]
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    if: github.repository == 'Immutive/Immutive' && github.actor == 'P-tan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+      - name: Import tracked trees without running product code
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=16495c813d0995781a3cd71cdd979c1a0736e19f3af87a929ec8e5888167372c
+          sv=84f3be3814fb08c4920fc485d2a69b3fb6526dbccc3b16169d0a75a86c836fbd
+          vc=618f027ec77d5ce8a88940b36ef848ae9db4e287cd92b9a723b9ac2cf6c99187
+          imm=2c35617813f6a3bf68963600d67053f5b830326ad861384c001fc4e418889358
+          test "$(git rev-parse HEAD^)" = "$base"
+          git fetch --no-tags --depth=1 https://github.com/Immutive/StructuralView.git "$sv" "$imm"
+          git fetch --no-tags --depth=1 https://github.com/Immutive/ValueCollections.git "$vc"
+          git read-tree "$base"
+          git read-tree --prefix=products/StructuralView/ "$sv^{tree}"
+          git read-tree --prefix=products/ValueCollections/ "$vc^{tree}"
+          git read-tree --prefix=products/Immutability/eng/poc-imm/ "$imm:eng/poc-imm"
+          for p in LICENSE Directory.Build.props global.json examples/LegacyOrders/Order.cs tests/OrderExample/Order.cs examples/EditingDomain/Shipment.cs examples/OrderReview/Stock.cs examples/OrderReview/ShippingNotice.cs; do
+            git update-index --add --cacheinfo "100644,$(git rev-parse "$imm:$p"),products/Immutability/$p"
+          done
+          tree=$(git write-tree)
+          test "$(git rev-parse "$tree:products/StructuralView")" = "$(git rev-parse "$sv^{tree}")"
+          test "$(git rev-parse "$tree:products/ValueCollections")" = "$(git rev-parse "$vc^{tree}")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          commit=$(git commit-tree "$tree" -p "$base" -m "比較用に製品と診断試作の固定スナップショットを配置する" -m "StructuralView $sv / ValueCollections $vc / StructuralView PR 274 $imm")
+          git push origin "$commit:refs/heads/poc/monorepo"
