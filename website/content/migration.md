@@ -34,6 +34,8 @@ Before calling `RestoreSelection`, compare the previous `StructureDefinitionSnap
 
 <!-- editing -->
 When migrating editing code, start `BeginEdit` and `Validate` from the full schema. Use typed `Paths` to match validation issues to rows. Display strings in `Targets` can vary.
+
+When updating a preview that used per-view converters, register the [typed conversion](../editing/#units) on the schema used to create the session. Check that saving a different field leaves 1,501 ms intact, and that 0.0005 seconds cannot be saved. Reapply [grid filters](../editing/#grid) in storage units only after checking current permissions. Saved selections do not include view order, drafts or undo history.
 <!-- /editing -->
 
 ## What does the app save? {#storage}
@@ -50,5 +52,11 @@ A selection containing `Where` uses executable code. `SaveSelection` rejects it.
 ## Understand compatibility {#compatibility}
 
 Starting with v1.0, [SemVer](https://semver.org/) applies to the supported public surface. This covers public source and binary compatibility, generated entry points after a rebuild, documented comparison semantics and reading supported older selections under the same contract. Avoid depending on generated helper names, exception text, unspecified iteration order or JSON whitespace. Newer selections may be unreadable by older clients.
+
+The guarantee also covers the documented rules for validating, constructing and saving a model. Check your application's storage, authorization and conflict handling separately.
+
+<!-- ui -->
+Use the documented customization points for the host theme. Internal HTML structure, exact colors, pixels and the layout of native templates can change.
+<!-- /ui -->
 
 [Version-specific compatibility notes]({{github}}/docs/compatibility.md) · [Migration checks]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [Pre-v1 tags](https://github.com/Immutive/StructuralView/tags)

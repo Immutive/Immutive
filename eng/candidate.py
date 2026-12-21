@@ -68,7 +68,7 @@ def apps(root, feed):
     verify(feed, VERSION, "--measure")
     consume(True, package=package, source=root)
     run(sys.executable, "eng/first-use/score.py", package, cwd=root)
-    run(sys.executable, "eng/paired/run.py", package, "--external", cwd=root)
+    run(sys.executable, "eng/paired/run.py", package, cwd=root)
 
 
 def website(root, feed, hashes, commit):

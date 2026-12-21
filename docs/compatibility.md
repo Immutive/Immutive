@@ -28,6 +28,8 @@ The first stable v1.0 release will adopt [Semantic Versioning](https://semver.or
 | Generated entry points and typed selection expressions after rebuilding the model, diagnostic IDs and default severities | Breaking a valid `Order.StructureFields.Lines.ByKey(7).Price` expression, raising the severity of an existing diagnostic to an error |
 | The meaning of reads and comparisons for the same definitions, rules and valid inputs | Changing key matching, equality, missing versus null, reorder detection or a documented ordering guarantee |
 | Reading supported saved definitions and selections with the same contracts in a newer version | Requiring migration to read an existing selection, reinterpreting a saved key or field ID |
+| Editing, validation and invariant factories under the same schema and rules | Writing rounded display values without input, persisting invalid drafts, changing which field a row edit targets, accepting a construction previously rejected by the documented rules |
+| Documented host customization points | Removing a documented Blazor CSS variable, WPF resource key or WinForms state color property |
 
 A backward-compatible feature, such as a selection method that leaves existing calls intact, increments the minor version. A fix that restores documented behavior, or an allocation improvement that preserves results, increments the patch version. If a fix breaks a valid existing use case, its intent alone does not qualify it for a patch release.
 
