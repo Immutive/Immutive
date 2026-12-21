@@ -17,14 +17,23 @@ internal static partial class Program
         Assert(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
             Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted",
             "This check requires a disposable GitHub-hosted runner.");
+        if (args is ["contrast"])
+        {
+            WithHighContrast();
+            return;
+        }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         if (args is ["touch"])
         {
-            if (!InitializeTouchInjection(1, 3)) throw new Win32Exception();
-            CheckHeaderInput();
+            Console.WriteLine($"Display {Screen.PrimaryScreen!.Bounds}, virtual {SystemInformation.VirtualScreen}, " +
+                $"interactive {Environment.UserInteractive}, pointer sizes {Marshal.SizeOf<PointerInfo>()}/{Marshal.SizeOf<TouchInfo>()}");
+            device = CreateSyntheticPointerDevice(2, 1, 3);
+            if (device == 0) throw new Win32Exception();
+            try { CheckHeaderInput(); }
+            finally { DestroySyntheticPointerDevice(device); }
         }
-        else if (args is ["contrast"]) WithHighContrast();
+        else if (args is ["check-colors"]) CheckSystemContrast();
         else throw new ArgumentException("Expected touch or contrast.");
     }
 
@@ -45,7 +54,8 @@ internal static partial class Program
         try
         {
             if (!SystemParametersInfo(set, size, ref enabled, notify)) throw new Win32Exception();
-            CheckSystemContrast();
+            using var child = System.Diagnostics.Process.Start(Environment.ProcessPath!, "check-colors")!;
+            Assert(child.WaitForExit(45000) && child.ExitCode == 0, "Windows contrast test failed");
         }
         finally
         {
@@ -67,10 +77,12 @@ internal static partial class Program
             Pointer = new PointerInfo { Type = 2, Id = 1, Pixel = point, Flags = 0x10000 | 2 | 4 }, // DOWN, INRANGE, INCONTACT
             Mask = 1, Contact = new Rect(point.X - 2, point.Y - 2, point.X + 2, point.Y + 2)
         };
-        if (!InjectTouchInput(1, ref touch)) throw new Win32Exception();
-        Thread.Sleep(45);
-        touch.Pointer.Flags = 0x40000; // UP
-        if (!InjectTouchInput(1, ref touch)) throw new Win32Exception();
+        Console.WriteLine($"Inject tap at {point}, owner {owner}");
+        var frame = new SyntheticPointer { Type = 2, Touch = touch };
+        if (!InjectSyntheticPointerInput(device, ref frame, 1)) throw new Win32Exception();
+        Thread.Sleep(60);
+        frame.Touch.Pointer.Flags = 0x40000; // UP
+        if (!InjectSyntheticPointerInput(device, ref frame, 1)) throw new Win32Exception();
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -101,10 +113,16 @@ internal static partial class Program
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool SystemParametersInfo(uint action, uint size, ref HighContrast settings, uint flags);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SyntheticPointer { public uint Type; public TouchInfo Touch; }
+
+    private static nint device;
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool InitializeTouchInjection(uint contacts, uint feedback);
+    private static extern nint CreateSyntheticPointerDevice(uint type, uint contacts, uint feedback);
+    [DllImport("user32.dll")]
+    private static extern void DestroySyntheticPointerDevice(nint device);
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool InjectTouchInput(uint count, ref TouchInfo contacts);
+    private static extern bool InjectSyntheticPointerInput(nint device, ref SyntheticPointer input, uint count);
     [DllImport("user32.dll")]
     private static extern nint WindowFromPoint(Point point);
     [DllImport("user32.dll")]

@@ -11,7 +11,7 @@ using X = System.Windows;
 
 internal static partial class Program
 {
-    // The caller enables a Windows contrast theme before starting this process.
+    // The parent enables a Windows contrast theme before starting this process.
     // 起動前に有効になった OS の配色を使う。アプリ側のテーマは指定しない。
     private static void CheckSystemContrast()
     {
@@ -40,6 +40,12 @@ internal static partial class Program
         var managed = ((W.StackPanel)field.Parent).Children.OfType<W.TextBlock>().ToArray();
         var regularSize = field.FontSize;
         var normal = native[0].BackColor;
+        Console.WriteLine($"WinForms control {SystemColors.Control.ToArgb():X8}/{SystemColors.ControlText.ToArgb():X8}, " +
+            $"window {SystemColors.Window.ToArgb():X8}/{SystemColors.WindowText.ToArgb():X8}, " +
+            $"bridge {bridge.BackColor.ToArgb():X8}/{bridge.ForeColor.ToArgb():X8}, " +
+            $"WPF control {X.SystemColors.ControlBrush}/{X.SystemColors.ControlTextBrush}, " +
+            $"editor {view.Background}/{view.Foreground}, input {field.Background}/{field.Foreground}, " +
+            $"label {managed[0].Background}/{managed[0].Foreground}");
 
         void Check(bool invalid)
         {
