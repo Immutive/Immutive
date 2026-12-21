@@ -1,0 +1,132 @@
+"""Local-feed experiment only. No upload, release or Source Link certification."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from time import monotonic
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+PRODUCTS = Path(__file__).resolve().parents[1] / "products"
+SV, VC, IMM = (PRODUCTS / p for p in ("StructuralView", "ValueCollections", "Immutability"))
+CORE, INV, COLL = "Immutive.StructuralView", "Immutive.Invariants", "Immutive.ValueCollections"
+VAL, EDIT = CORE + ".Validation", CORE + ".Editing"
+EXPECTED = {
+    CORE: set(), INV: set(), VAL: {CORE, INV}, EDIT: {CORE, VAL},
+    CORE + ".Blazor": {EDIT}, CORE + ".WinForms": {EDIT}, CORE + ".Wpf": {EDIT},
+    COLL: set(),
+}
+
+SMOKE = """
+using Immutive.Invariants;
+using Immutive.StructuralView;
+using Immutive.ValueCollections;
+
+var first = Window.Create(10, 20);
+var second = Window.Create(10, 21);
+IValueList<int> snapshot = [first.Start, first.End];
+IValueList<int> equivalent = new ValueList<int>([10, 20]);
+var schema = StructureSchema.From<Window>("window");
+var projection = schema.Select(schema.GetField<int>(nameof(Window.End)));
+if (projection.Compare(first, second).Changes.Count() != 1 ||
+    !snapshot.Equals(equivalent) || Window.TryCreate(30, 20, out _, out var errors) ||
+    errors.Count != 1 || errors[0].Code != "Order")
+    throw new Exception("Cross-product contract failed");
+Console.WriteLine("PASS net10.0 isolated package consumer");
+
+[GenerateInvariantFactory]
+public sealed partial class Window
+{
+    public int Start { get; }
+    public int End { get; }
+    [Invariant(nameof(Start), nameof(End), Code = "Order")]
+    private static bool Ordered(int start, int end) => start <= end;
+}
+
+sealed class ImmutableAttribute : Attribute {}
+[Immutable] sealed record Good(int Id, string Name);
+"""
+
+
+def run(cwd, *args):
+    started = monotonic()
+    subprocess.run(["dotnet", *args], check=True, cwd=cwd)
+    print(f"{cwd.name} {' '.join(map(str, args[:2]))} {monotonic()-started:.2f}s", flush=True)
+
+
+def pack(feed):
+    versions = {}
+    for name, dependencies in EXPECTED.items():
+        root = VC if name == COLL else SV
+        project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
+        run(root, "pack", "src/" + project, "-c", "Release", "-o", feed,
+            "-p:RepositoryUrl=https://github.com/Immutive/Immutive")
+        added = set(feed.glob("*.nupkg")) - set(versions.values())
+        if len(added) != 1:
+            raise ValueError(f"Expected one new nupkg for {name}: {added}")
+        package = added.pop()
+        with ZipFile(package) as archive:
+            metadata = ET.fromstring(archive.read(name + ".nuspec"))
+            actual = metadata.findtext(".//{*}id")
+            version = metadata.findtext(".//{*}version")
+            refs = {node.attrib["id"] for node in metadata.findall(".//{*}dependency")
+                    if node.attrib["id"].startswith("Immutive.")}
+            if actual != name or refs != dependencies or package.name != f"{name}.{version}.nupkg":
+                raise ValueError((package, actual, version, refs, dependencies))
+            print(f"PASS {name} {version} {package.stat().st_size} bytes, Immutive dependencies {sorted(refs)}")
+            repo = metadata.find(".//{*}repository")
+            print("PROVENANCE", name, repo.attrib if repo is not None else "absent")
+            docs = [x for x in archive.namelist() if x.lower() == "readme.md"]
+            if docs:
+                readme = archive.read(docs[0]).decode("utf-8-sig")
+                links = re.findall(r"https://github.com/Immutive/(?:StructuralView|ValueCollections)/(?:tree|blob)/[a-f0-9]{64}/",readme)
+                print("LEGACY README REFERENCES", name, len(links))
+            versions[name] = package
+    return {name: path.name[len(name)+1:-len(".nupkg")] for name, path in versions.items()}
+
+
+def consume(folder, feed, versions):
+    run(IMM, "build", "eng/poc-imm/Analyzer", "-c", "Release")
+    analyzer = IMM / "eng/poc-imm/Analyzer/bin/Release/netstandard2.0/Immutive.Immutability.Analyzers.dll"
+    client = folder / "client"
+    client.mkdir()
+    shutil.copyfile(VC / "global.json", client / "global.json")
+    shutil.copyfile(analyzer, client / analyzer.name)
+    refs = "".join(f'<PackageReference Include="{name}" Version="[{versions[name]}]" />'
+                   for name in (CORE, INV, COLL))
+    (client / "Client.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+      <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+      <ItemGroup>{refs}<Analyzer Include="{analyzer.name}" /></ItemGroup>
+    </Project>""", encoding="utf-8")
+    (client / "Program.cs").write_text(SMOKE, encoding="utf-8")
+    (client / "NuGet.Config").write_text(
+        '<configuration><packageSources><clear/><add key="local" value="../feed"/></packageSources>'
+        '<fallbackPackageFolders><clear/></fallbackPackageFolders></configuration>', encoding="utf-8")
+    run(client, "restore", "--configfile", "NuGet.Config", "--packages", folder / "empty-cache",
+        "--no-http-cache")
+    assets = json.loads((client / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
+    required = {key + "/" + versions[key] for key in (CORE, INV, COLL)}
+    assert {k for k in assets["libraries"] if k.startswith("Immutive.")} == required
+    run(client, "run", "--no-restore", "-c", "Release")
+    for name, field in [("IMM001", "int[]"), ("IMM002", "IReadOnlyList<int>")]:
+        (client / "Bad.cs").write_text(f"[Immutable] sealed record Bad({field} Data);\n", encoding="utf-8")
+        result = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release"], cwd=client,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                env={**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en"})
+        errors = set(re.findall(r"error (\w+)\s*:", result.stdout))
+        if result.returncode == 0 or errors != {name} or f"{name}: Bad " not in result.stdout:
+            raise RuntimeError(f"Expected only {name} on Bad\n{result.stdout}")
+        print(f"PASS rejected {field} with {name}", flush=True)
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="imm-pack-") as tmp:
+        folder = Path(tmp)
+        feed = folder / "feed"
+        feed.mkdir()
+        consume(folder, feed, pack(feed))
