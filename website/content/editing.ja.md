@@ -261,7 +261,7 @@ Editing は v1.0 に向けて[検証中](https://github.com/Immutive/StructuralV
 
 {{code:validate}}
 
-`validation.IsValid` は false です。範囲違反が 1 件あり、翻訳には `Retry_MaxAttempts_Range` を使います。
+`validation.IsValid` は false です。範囲違反が 1 件あり、翻訳には [共通の `Range`](../validation/#messages) を使います。この項目だけ文言を変えるには `Retry_MaxAttempts_Range` を追加します。
 
 | 生成したセッション | 確認する内容 |
 |---|---|

@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <data name="DeliveryWindow_InvalidRange" xml:space="preserve"><value>End must follow start.</value></data>
+  <data name="DeliveryWindow_Start_InvalidRange" xml:space="preserve"><value>Check start.</value></data>
+  <data name="InvalidRange" xml:space="preserve"><value>End must follow {start}.</value></data>
+  <data name="Range" xml:space="preserve"><value>{0} is outside {1}–{2}.</value></data>
+  <data name="Required" xml:space="preserve"><value>Enter {0}.</value></data>
   <data name="MeasurementRange_Lower" xml:space="preserve"><value>Minimum</value></data>
   <data name="MeasurementRange_Upper" xml:space="preserve"><value>Maximum</value></data>
   <data name="MeasurementRange_Lower_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
-  <data name="MeasurementRange_Upper_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="MeasurementRange_Range" xml:space="preserve"><value>Use {1} to {2} for {0}.</value></data>
   <data name="Label_Name" xml:space="preserve"><value>Label name</value></data>
   <data name="Label_Name_Required" xml:space="preserve"><value>{0} is required.</value></data>
+  <data name="Label_Required" xml:space="preserve"><value>Supply {0}.</value></data>
+  <data name="Label_Alias_HasAlias" xml:space="preserve"><value>Enter {alias}.</value></data>
+  <data name="Label_HasAlias" xml:space="preserve"><value>Check the alias.</value></data>
+  <data name="HasAlias" xml:space="preserve"><value>Alias missing.</value></data>
   <data name="Quantity_Value_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
   <data name="Quantity_RangeAttribute" xml:space="preserve"><value>Units {pcs}.</value></data>
 </root>

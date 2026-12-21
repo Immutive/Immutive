@@ -94,5 +94,10 @@ public sealed record Nickname([property: Required, StructureSchemaMemberId("alia
 namespace ValidationContracts
 {
     internal sealed class Common;
-    internal sealed class Times;
+    internal sealed class Times
+    {
+        // DataAnnotations reads the static property before the UI chooses a language.
+        // UI の言語を選ぶ前に、DataAnnotations 自身がこのプロパティを参照する。
+        public static string TrackingLimit => "Tracking number too long";
+    }
 }

@@ -32,13 +32,17 @@ foreach (bool generated in new[] { true, false })
     Check(current.Validate(original, useGeneratedRules: generated).Issues.Count == 0 && DeliveryWindow.Calls == 1,
         "Run the invariant once on the valid snapshot");
     Check(current.Validate(DeliveryWindow.Create(10, 95), useGeneratedRules: generated).Issues is
-        [{ Code: "Short", Warning: true }], "A warning does not prevent construction");
+        [{ Code: "Short", Warning: true } shortWindow] &&
+        shortWindow.GetMessage(ja) == "時間帯が長すぎます。" && shortWindow.GetMessage(en) == "Long interval.",
+        "A single-member warning can use a member or type message without preventing construction");
     int beforeAudit = DeliveryWindow.Calls;
     var missingKeys = current.GetMissingTranslations(ja, includeValidation: true);
     Check(current.GetMissingTranslations(ja.Parent, includeValidation: true).Count == 0 &&
+        missingKeys.Count == 5 &&
+        missingKeys.Contains(new(typeof(Text), "DeliveryWindow_Short")) &&
         missingKeys.Contains(new(typeof(Text), "DeliveryWindow_InvalidRange")) &&
         missingKeys.Contains(new(typeof(Text), "DeliveryWindow_Start_Range")) && DeliveryWindow.Calls == beforeAudit,
-        "Audit both templates without language fallback or running the rules");
+        "Accept shared and member messages in ja, but report the original keys in ja-JP without rerunning rules");
 }
 
 int saves = 0;
@@ -159,6 +163,7 @@ Check(endSeconds.Input("2400") && await converted.CommitAsync(Save) && saves == 
 var label = Label.StructureSchema.BeginEdit(Label.Create("Box"));
 var missingLabelKeys = Label.StructureSchema.GetMissingTranslations(ja, includeValidation: true);
 Check(Label.StructureSchema.GetMissingTranslations(ja.Parent, includeValidation: true).Count == 0 &&
+    missingLabelKeys.Count == 3 &&
     missingLabelKeys.Contains(new(typeof(Text), "Label_Name")) &&
     missingLabelKeys.Contains(new(typeof(Text), "Label_Name_Required")) &&
     missingLabelKeys.Contains(new(typeof(Text), "Label_NotEmpty")),
@@ -182,12 +187,12 @@ size.Fields.Width.Set(0);
 size.Fields.Height.Set(0);
 foreach (var language in new[] { ja, en })
 {
-    string[] expected = language == ja ? ["幅は1以上", "高さは1以上"] : ["Width ≥ 1", "Height ≥ 1"];
+    string[] expected = language == ja ? ["幅は1以上", "高さは10以下、1以上"] : ["Width ≥ 1", "Height ≥ 1"];
     Check(sizeErrors.Select(v => v.GetMessage(language)).SequenceEqual(expected) &&
         size.Validation!.Issues.Count == 2 &&
         size.Validation.Issues.Single(v => v.Targets.Single() == "$/w").GetMessage(language) == expected[0] &&
         size.Validation.Issues.Single(v => v.Targets.Single() == "$/Height").GetMessage(language) == expected[1],
-        "Apply custom label patterns and shared keys only to labels. Templates use CLR member names.");
+        "Choose member then type then shared range templates independently of the custom label keys");
 }
 foreach (var sizeSchema in new[] { ParcelSize.StructureSchema, StructureSchema.From<ParcelSize>("parcel-size") })
     Check(sizeSchema.GetMissingTranslations(ja.Parent, true).Count == 0 &&
@@ -196,14 +201,22 @@ foreach (var sizeSchema in new[] { ParcelSize.StructureSchema, StructureSchema.F
 
 var parcel = ParcelLabel.StructureSchema.BeginEdit(ParcelLabel.Create("Box", "B"));
 parcel.Fields.Name.Set(null!);
-Check(parcel.Validation?.Issues is [{ Code: "RequiredAttribute" }, { Code: "MissingName", Warning: true }] &&
+Check(parcel.Validation?.Issues is [{ Code: "RequiredAttribute" } nameMissing, { Code: "MissingName", Warning: true }] &&
+    !ParcelLabel.TryCreate(null!, "B", out _, out var requiredName) &&
+    requiredName.Single().GetMessage(ja) == "宛名を入力してください。" &&
+    nameMissing.GetMessage(ja) == requiredName[0].GetMessage(ja) &&
+    requiredName[0].GetMessage(en) == "Enter Addressee." && nameMissing.GetMessage(en) == requiredName[0].GetMessage(en) &&
     !await parcel.CommitConfirmedAsync((_, _) => throw new Exception("Saved a missing required name")),
-    "Only the warning accepting null can inspect the missing name");
+    "Use a type-specific or shared required template. Only the warning accepting null inspects the missing name.");
 parcel.Fields.Name.Set("Large box");
 parcel.Fields.Alias.Set(null);
-Check(parcel.Validation?.Issues is [{ Code: "MissingAlias" }, { Code: "LongName", Warning: true }] &&
-    !ParcelLabel.TryCreate("Large box", null, out _, out var absent) && absent is [{ Code: "MissingAlias" }],
-    "The nullable invariant still runs and the length warning resumes after correction");
+Check(parcel.Validation?.Issues is [{ Code: "MissingAlias" } aliasMissing, { Code: "LongName", Warning: true }] &&
+    !ParcelLabel.TryCreate("Large box", null, out _, out var absent) && absent is [{ Code: "MissingAlias" }] &&
+    !parcel.TryBuild(out _, out var failure) && failure is InvariantException { Violations: [var alias] } &&
+    alias.GetMessage(ja) == "別名 {alias} が必要です。" && alias.GetMessage(en) == "Enter {alias}." &&
+    new[] { ja, en }.All(language => aliasMissing.GetMessage(language) == alias.GetMessage(language) &&
+        absent[0].GetMessage(language) == alias.GetMessage(language)),
+    "Use the local shared rule before a neutral member key. Keep braces literal and resume the length warning.");
 
 var (booked, shipped) = await Consignment.CheckEdit();
 foreach (bool generated in new[] { true, false })

@@ -42,7 +42,7 @@ public sealed class Violation
         Code = code;
         Members = Array.AsReadOnly(members.ToArray());
         message = attribute == null
-            ? RuleMessage.Rule(model, resourceType, code)
+            ? RuleMessage.Rule(model, resourceType, code, Members)
             : RuleMessage.For(model, resourceType, members[0], attribute);
         if (attribute != null && label == null && resourceType != null)
             labelKey = model.Name + "_" + members[0];

@@ -1,6 +1,6 @@
 # Invariants · Check values before creating a model
 
-A delivery window can start and end at the same time. **The end must never precede the start.** Use `Immutive.Invariants` in the model project to enforce this rule at construction. The package works on .NET 10 without a StructuralView schema.
+A delivery window starts and ends between 0 and 60 minutes after dispatch. The times can be equal. **The end must never precede the start.** Use `Immutive.Invariants` in the model project to enforce these rules at construction. The package works on .NET 10 without a StructuralView schema.
 
 ## Define the model and the rule {#model}
 
@@ -39,14 +39,27 @@ For **30, 20** the two lines read “End cannot be earlier than start.” and �
 
 Put [Text.resx]({{github}}/website/invariants/Text.resx) and [Text.ja.resx]({{github}}/website/invariants/Text.ja.resx) at the project root. Here `Factories.Text` matches the project's root namespace and the resource name. The lookup for `ja-JP` finds the parent language `ja`. The lookup for `en-US` falls back to the default English file.
 
-| Default key | What to put in the resource |
-|---|---|
-| `Type_Code` | A complete message. `DeliveryWindow_Order` uses the rule's code, which defaults to the method name. Braces are literal. |
-| `Type_Member` | A field label such as “Start time” for `DeliveryWindow_Start`. |
-| `Type_Member_Required` | A template for a missing required string. `{0}` is the field label. |
-| `Type_Member_Range` | A template such as “{0} must be between {1} and {2}.” The arguments are the label, minimum and maximum. |
+### Share a message and override it for one field {#shared}
 
-If a message is missing or its template is invalid, `GetMessage` returns `Code`. The [standalone checks]({{github}}/tests/InvariantsContracts/Program.cs) cover both cases.
+In `Text.ja.resx`, one `Range` entry covers both fields. Its template is `{0}は{1}～{2}の範囲で指定してください。`. The labels come from `DeliveryWindow_Start` and `DeliveryWindow_End`. The English file also defines a template for the whole type and a more specific one for the start.
+
+| Input | English key and result | Japanese result from `Range` |
+|---|---|---|
+| **-1, 20** | `DeliveryWindow_Start_Range` · Choose a start time between 0 and 60 minutes. | 開始時刻は0～60の範囲で指定してください。 |
+| **10, 61** | `DeliveryWindow_Range` · End time must be between 0 and 60 minutes. | 終了時刻は0～60の範囲で指定してください。 |
+
+The [sample](#run) checks both cases. Lookup tries all keys for the requested culture, then each parent, then the default file. A shared Japanese message therefore wins over a field-specific English one. Missing and blank entries are skipped.
+
+| Rule | Keys in lookup order for each language | Message |
+|---|---|---|
+| Range | `Type_Member_Range` → `Type_Range` → `Range` | `{0}` is the field label, `{1}` the minimum and `{2}` the maximum. |
+| Required string | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` is the field label. |
+| Custom rule on one member | `Type_Member_Code` → `Type_Code` → `Code` | Literal text, including braces. |
+| Custom rule on several members | `Type_Code` → `Code` | Literal text. The example uses `DeliveryWindow_Order`. |
+
+Give labels and messages distinct keys. For example, `Limit_Range` can be both the label for `Limit.Range` and a model-wide range message. Supply a field message under `Limit_Range_Range`, or use `[Display]` to point the label to a different resource. Deploy translations before the first lookup.
+
+Replace `Type` and `Member` with the model and property names. The default label key is `Type_Member`. For custom rules, `Code` defaults to the method name. If no message is found or the selected template is malformed, `GetMessage` returns the violation code, such as `RangeAttribute`. See the [standalone checks]({{github}}/tests/InvariantsContracts/Program.cs).
 
 <!-- validation -->
 For a model with a schema, you can omit `ResourceType` and use `[StructureDisplayResource(typeof(Text))]` on the model or assembly. Lookup checks the model, then the assembly, then the factory attribute. If the factory also names a resource, a different type triggers [INV002](../api/generator/#INV002). When generating a schema in another assembly, make the resource type accessible there too. [Validation](../validation/#messages) shares the message format. Use a [warning](../validation/#rules) there when the value is acceptable but deserves attention. A failed invariant always prevents construction.

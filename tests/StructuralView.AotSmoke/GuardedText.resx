@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="GuardedRange_Min" xml:space="preserve"><value>Minimum</value></data>
-  <data name="GuardedRange_Min_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="GuardedRange_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
   <data name="GuardedRange_Ordered" xml:space="preserve"><value>Minimum must not exceed maximum.</value></data>
 </root>

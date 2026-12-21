@@ -1,4 +1,5 @@
 // <snippet invariantModel>
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Immutive.Invariants;
 
@@ -9,7 +10,9 @@ internal sealed class Text;
 [GenerateInvariantFactory(ResourceType = typeof(Text))]
 public sealed partial class DeliveryWindow
 {
+    [Range(0, 60)]
     public int Start { get; }
+    [Range(0, 60)]
     public int End { get; }
 
     [Invariant(nameof(Start), nameof(End), Code = "Order")]
@@ -68,6 +71,21 @@ internal static class Program
             Console.WriteLine(failure.GetMessage(ja));
         }
         // </snippet>
+
+        // English overrides the shared range template for the model and then for Start.
+        // 日本語では両項目に共通の Range が英語の項目別・型別の書式より優先されます。
+        CheckRange(-1, 20, "Start", "Choose a start time between 0 and 60 minutes.",
+            "開始時刻は0～60の範囲で指定してください。");
+        CheckRange(10, 61, "End", "End time must be between 0 and 60 minutes.",
+            "終了時刻は0～60の範囲で指定してください。");
+
+        void CheckRange(int start, int end, string member, string english, string japanese)
+        {
+            if (DeliveryWindow.TryCreate(start, end, out var result, out var violations) ||
+                result != null || violations is not [{ Code: "RangeAttribute", Members: [var target] }] ||
+                target != member || violations[0].GetMessage(en) != english || violations[0].GetMessage(ja) != japanese)
+                throw new InvalidOperationException($"Check the translated range for {member}.");
+        }
 
         if (DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors) ||
             updated is not null || errors is not [{ Code: "Order" }] || window is not { Start: 10, End: 20 })

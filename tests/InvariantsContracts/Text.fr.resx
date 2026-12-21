@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Label_Name"><value>Le nom</value></data>
+  <data name="Label_Required"><value>{0} est obligatoire.</value></data>
+  <data name="Required"><value>Veuillez renseigner ce champ.</value></data>
+</root>

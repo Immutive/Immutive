@@ -7,6 +7,9 @@ on:
       - eng/candidate.py
       - eng/verify_desktop.py
       - eng/verify_invariants.py
+      - tests/InvariantsContracts/**
+      - tests/InvariantsEditingContracts/**
+      - tests/ValidationContracts/**
       - examples/DesktopPlayground/**
       - eng/WindowsInput/**
   push:
@@ -16,6 +19,9 @@ on:
       - eng/candidate.py
       - eng/verify_desktop.py
       - eng/verify_invariants.py
+      - tests/InvariantsContracts/**
+      - tests/InvariantsEditingContracts/**
+      - tests/ValidationContracts/**
       - examples/DesktopPlayground/**
       - eng/WindowsInput/**
 

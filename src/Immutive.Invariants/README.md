@@ -18,9 +18,9 @@ var valid = Window.Create(10, 20);
 [GenerateInvariantFactory]
 public sealed partial class Window
 {
-    [Range(0, 1000)]
+    [Range(0, 60)]
     public int Start { get; }
-    [Range(0, 1000)]
+    [Range(0, 60)]
     public int End { get; }
 
     [Invariant(nameof(Start), nameof(End), Code = "Order")]
@@ -46,15 +46,22 @@ foreach (var error in errors)
 }
 ```
 
-| Default key / 既定のキー | Text.resx | Text.ja.resx |
+| Key / キー | Text.resx | Text.ja.resx |
 |---|---|---|
 | `Window_Order` | End cannot be earlier than start. | 終了時刻を開始時刻以降にしてください。 |
 | `Window_Start` | Start time | 開始時刻 |
-| `Window_Start_Range` | {0} must be between {1} and {2}. | {0}は{1}～{2}です。 |
+| `Window_End` | End time | 終了時刻 |
+| `Range` | {0} must be between {1} and {2}. | {0}は{1}～{2}の範囲で指定してください。 |
+| `Window_Range` | {0} must be between {1} and {2} minutes. | |
+| `Window_Start_Range` | Choose a start time between {1} and {2} minutes. | |
 
-`Type_Code` is a complete message. `Type_Member_Required` takes the field label `{0}`. `Type_Member_Range` also takes the lower and upper bounds `{1}` and `{2}`. Missing messages and invalid templates fall back to `Code`. For `Create`, call `GetMessage` on each item in `InvariantException.Violations`.
+For each language, lookup tries `Type_Member_Range`, `Type_Range`, then `Range`. Missing and blank entries are skipped. It checks the requested culture, then its parents, then the default file. For (-1, 20), English uses `Window_Start_Range`. For (10, 61), it uses `Window_Range`. Japanese uses `Range` for both.
 
-`Type_Code` は書式を適用せずに表示します。`Type_Member_Required` の `{0}` は項目の表示名です。`Type_Member_Range` には下限 `{1}` と上限 `{2}` も渡ります。文言が見つからない場合や書式に誤りがある場合は `Code` を返します。`Create` の失敗時は `InvariantException.Violations` の各要素で `GetMessage` を呼びます。
+各言語で `Type_Member_Range`、`Type_Range`、`Range` の順に探します。未登録、空文字、空白だけの文言は飛ばします。指定した言語、親言語、既定のファイルの順で調べるため、英語では (-1, 20) に `Window_Start_Range`、(10, 61) に `Window_Range`、日本語では両方に `Range` を使います。
+
+`Required` follows the same order. Both templates take the field label `{0}`. `Range` also takes the lower and upper bounds `{1}` and `{2}`. A custom rule uses literal text from `Type_Member_Code` → `Type_Code` → `Code` for one member and `Type_Code` → `Code` for several. Missing messages and malformed templates fall back to the violation code. For `Create`, call `GetMessage` on each item in `InvariantException.Violations`.
+
+`Required` も同じ順に探します。どちらの書式も `{0}` は項目の表示名です。`Range` には下限 `{1}` と上限 `{2}` も渡ります。独自規則は 1 項目なら `Type_Member_Code` → `Type_Code` → `Code`、複数項目なら `Type_Code` → `Code` の順で探し、波括弧もそのまま表示します。文言が見つからない場合や書式に誤りがある場合は違反コードを返します。`Create` の失敗時は `InvariantException.Violations` の各要素で `GetMessage` を呼びます。
 
 StructuralView users can share these resources with Validation and Editing via `[StructureDisplayResource(typeof(Text))]` on the model. If you specify both attributes, use the same resource type. Define warnings in Validation.
 

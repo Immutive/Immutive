@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Resources;
 using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
@@ -114,23 +113,13 @@ public sealed partial class StructureSchema<T>
             required[key] = true;
         }
         var missing = ImmutableArray.CreateBuilder<StructureResourceKey>();
-        // 表示に使った ResourceManager は親言語のファイルをキャッシュしている可能性がある。
         foreach (var group in required.GroupBy(pair => pair.Key.ResourceType))
         {
-            var manager = new ResourceManager(group.Key);
-            ResourceSet? translations;
-            try { translations = manager.GetResourceSet(uiCulture, createIfNotExists: true, tryParents: false); }
-            catch (MissingManifestResourceException) { translations = null; }
-            catch (MissingSatelliteAssemblyException) { translations = null; }
-            using (translations)
+            var translations = ResourceText.For(group.Key).Exact(uiCulture);
+            foreach (var (key, isLabel) in group)
             {
-                foreach (var (key, isLabel) in group)
-                {
-                    string? text;
-                    try { text = translations?.GetString(key.Key); }
-                    catch (InvalidOperationException) { text = null; } // 文字列以外のリソース
-                    if (text is null || isLabel && string.IsNullOrWhiteSpace(text)) missing.Add(key);
-                }
+                var text = ResourceText.GetString(translations, key.Key);
+                if (text is null || isLabel && string.IsNullOrWhiteSpace(text)) missing.Add(key);
             }
         }
         return missing.ToImmutable();
