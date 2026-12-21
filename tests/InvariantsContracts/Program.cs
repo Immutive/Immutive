@@ -102,6 +102,41 @@ Check(!MeasurementRange.TryCreate(-1, 1001, out _, out var limits) &&
     limits[1].GetMessage(ja) == "RangeAttribute" &&
     limits[1].GetMessage(en) == "Use 0 to 1000 for Maximum.",
     "Bind member and model keys before lookup and reject malformed formats");
+// Compare warm rendering of an existing violation with the same two lookups and formatting.
+var resources = new System.Resources.ResourceManager(typeof(Text));
+var lower = limits[0];
+foreach (var culture in new[] { CultureInfo.GetCultureInfo("ja"), ja, en })
+{
+    string Standard() => string.Format(culture,
+        resources.GetString("MeasurementRange_Lower_Range", culture)!,
+        resources.GetString("MeasurementRange_Lower", culture), 0, 1000);
+    string Render() => lower.GetMessage(culture);
+    Check(Standard() == Render(), "The standard and violation paths must render identical text");
+    static (double Time, long Bytes) Sample(Func<string> read)
+    {
+        const int count = 10000;
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        int length = 0;
+        for (int i = 0; i < count; i++) length += read().Length;
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        if (length == 0) throw new InvalidOperationException();
+        return (elapsed.TotalNanoseconds / count, (GC.GetAllocatedBytesForCurrentThread() - allocated) / count);
+    }
+    Sample(Standard);
+    Sample(Render);
+    var baseline = new (double Time, long Bytes)[7];
+    var actual = new (double Time, long Bytes)[7];
+    for (int i = 0; i < baseline.Length; i++)
+    {
+        if (i % 2 == 0) baseline[i] = Sample(Standard);
+        actual[i] = Sample(Render);
+        if (i % 2 != 0) baseline[i] = Sample(Standard);
+    }
+    Array.Sort(baseline);
+    Array.Sort(actual);
+    Console.WriteLine($"Localized {Environment.Version} {culture.Name} median (ns/op, B/op) standard={baseline[3]} violation={actual[3]}");
+}
 CheckViolations(limits, ["RangeAttribute:Lower", "RangeAttribute:Upper"]);
 
 Check(!Limit.TryCreate(0, out _, out var outside) &&
