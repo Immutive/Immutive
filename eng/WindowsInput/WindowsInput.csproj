@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Exercise the published binaries. The package consumer compiles the model into the app. -->
+    <Reference Include="$(DesktopDir)/Immutive.*.dll" />
+    <Reference Include="$(DesktopDir)/EditingDomain.dll" Condition="Exists('$(DesktopDir)/EditingDomain.dll')" />
+    <Reference Include="$(DesktopDir)/DesktopPlayground.dll" Condition="!Exists('$(DesktopDir)/EditingDomain.dll')" />
+    <Compile Include="../../examples/DesktopPlayground/ContrastMetrics.cs" />
+  </ItemGroup>
+</Project>
