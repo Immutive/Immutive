@@ -9,7 +9,18 @@ internal static partial class ReflectionPresentation
 {
     internal static StructureDisplayResourceAttribute? DefaultResource(Type owner)
         => owner.GetCustomAttribute<StructureDisplayResourceAttribute>(false)
-            ?? owner.Assembly.GetCustomAttribute<StructureDisplayResourceAttribute>();
+            ?? owner.Assembly.GetCustomAttribute<StructureDisplayResourceAttribute>() ?? FactoryResource(owner);
+
+    // Use metadata only. Core must also work without the optional factory package.
+    private static StructureDisplayResourceAttribute? FactoryResource(Type owner)
+    {
+        foreach (var attribute in owner.CustomAttributes)
+            if (attribute.AttributeType.FullName == "Immutive.Invariants.GenerateInvariantFactoryAttribute")
+                foreach (var argument in attribute.NamedArguments)
+                    if (argument.MemberName == "ResourceType" && argument.TypedValue.Value is Type resource)
+                        return new(resource);
+        return null;
+    }
 
     internal static Func<CultureInfo, string?>? Label(MemberInfo member,
         ICollection<StructureResourceKey>? required = null, Dictionary<StructureResourceKey, MemberInfo>? automatic = null)

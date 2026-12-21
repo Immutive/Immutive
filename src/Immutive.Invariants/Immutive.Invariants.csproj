@@ -11,6 +11,8 @@
     <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Inputs/ResourceText.cs" Link="ResourceText.cs" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.Validation" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Update="README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj"

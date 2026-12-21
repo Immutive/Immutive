@@ -64,6 +64,8 @@ def check_diagnostics(app, build, env, *, standalone):
     }
     if standalone:
         cases.update({
+            "MissingResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = null)]")),
+            "OpenResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = typeof(List<>))]")),
             "NewOutside": ("CS0122", model() + " class Use { Sample Make() => new Sample(-1); }"),
             "With": ("CS0200", model(kind="record") + " class Use { Sample Copy(Sample s) => s with { Value = -1 }; }"),
             "PublicValidate": ("CS0117", model() + " class Use { void Test() => Sample.Validate(0); }"),
@@ -109,6 +111,10 @@ def check_diagnostics(app, build, env, *, standalone):
             'using Immutive.StructuralView; '
             'class Sample { void Check(StructureSchema<Sample> schema, StructureField<Sample, int> field) '
             '{ schema.Select(field).Select(field); } }')
+        cases["ConflictingResources"] = ("INV002",
+            "[Immutive.StructuralView.StructureDisplayResource(typeof(Other))] " +
+            model().replace("Factory]", "Factory(ResourceType = typeof(Text))]") +
+            " class Text {} class Other {}")
         cases["MixedRules"] = ("SVGEN005",
             '[Immutive.StructuralView.GenerateStructureSchema("mixed")] '
             '[GenerateInvariantFactory] public sealed partial class Sample {'

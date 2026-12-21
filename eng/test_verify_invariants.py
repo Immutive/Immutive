@@ -15,7 +15,8 @@ class DiagnosticTests(TestCase):
         with TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             app = Path(folder)
             expected = dict.fromkeys(("NewInside", "ImplicitNew", "Bypass.Designer", "DynamicNew"), "INV003")
-            expected.update(PartialGetter="INV001", PartialSchema="SVGEN006", MixedRules="SVGEN005")
+            expected.update(PartialGetter="INV001", PartialSchema="SVGEN006", MixedRules="SVGEN005",
+                            ConflictingResources="INV002")
             lines = "".join(f"{app / name}.cs(3,2): error {code}: invalid sample\n"
                             for name, code in expected.items() if name != omit)
             # Only the last target fails. A successful first target must not mask it.

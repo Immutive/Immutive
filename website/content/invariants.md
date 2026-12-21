@@ -8,6 +8,8 @@ A delivery window can start and end at the same time. **The end must never prece
 
 Declare a top-level, non-generic `sealed partial class` or a non-positional `sealed partial record` in one place. The generator adds a private constructor and two public factories.
 
+The sample uses `Text` to [translate violations](#messages). If you only need codes and member names, omit the `Text` class and use `[GenerateInvariantFactory]`.
+
 - Apply `partial` to the type only. Use public get-only auto-properties without initializers. [INV001](../api/generator/#INV001) rejects custom getters and partial properties because they could return a different value from the one the factory checked.
 - Use `bool`, `char`, signed and unsigned 8-, 16-, 32- and 64-bit integers, `float`, `double`, `decimal`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid`, enums or their nullable forms. For text, choose `string` or `string?`. Custom structs, nested models and collections are unsupported.
 - For DataAnnotations, use inclusive `Range(int, int)` on an `int` or `int?` property. A null `int?` passes the range check. Use a static rule to require a value. [INV002](../api/generator/#INV002) rejects other validation attributes.
@@ -26,6 +28,33 @@ Use [`Create`](../api/generator/#Create) when a violation is exceptional. It thr
 To change just the start time, pass the existing end time back to the factory with `DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors)`. If the new start is later than the end, `updated` is null and the original `window` stays unchanged.
 
 A null value for a `string` produces a `RequiredAttribute` violation. Only the invariants that need that value are deferred. For `string?`, the rule receives null.
+
+## Show one violation in two languages {#messages}
+
+The factory checks the input once. Call [`GetMessage`](../api/invariants-violation/#member-getmessage) on the same violation when the user switches languages. If you used `Create`, read the violations from `InvariantException.Violations`.
+
+{{code:invariantMessages}}
+
+For **30, 20** the two lines read “End cannot be earlier than start.” and “終了時刻を開始時刻以降にしてください。” Both refer to `Order` on `Start` and `End`.
+
+Put [Text.resx]({{github}}/website/invariants/Text.resx) and [Text.ja.resx]({{github}}/website/invariants/Text.ja.resx) at the project root. Here `Factories.Text` matches the project's root namespace and the resource name. The lookup for `ja-JP` finds the parent language `ja`. The lookup for `en-US` falls back to the default English file.
+
+| Default key | What to put in the resource |
+|---|---|
+| `Type_Code` | A complete message. `DeliveryWindow_Order` uses the rule's code, which defaults to the method name. Braces are literal. |
+| `Type_Member` | A field label such as “Start time” for `DeliveryWindow_Start`. |
+| `Type_Member_Required` | A template for a missing required string. `{0}` is the field label. |
+| `Type_Member_Range` | A template such as “{0} must be between {1} and {2}.” The arguments are the label, minimum and maximum. |
+
+If a message is missing or its template is invalid, `GetMessage` returns `Code`. The [standalone checks]({{github}}/tests/InvariantsContracts/Program.cs) cover both cases.
+
+<!-- validation -->
+For a model with a schema, you can omit `ResourceType` and use `[StructureDisplayResource(typeof(Text))]` on the model or assembly. Lookup checks the model, then the assembly, then the factory attribute. If the factory also names a resource, a different type triggers [INV002](../api/generator/#INV002). When generating a schema in another assembly, make the resource type accessible there too. [Validation](../validation/#messages) shares the message format. Use a [warning](../validation/#rules) there when the value is acceptable but deserves attention. A failed invariant always prevents construction.
+<!-- /validation -->
+<!-- editing -->
+
+[Editing](../editing/#input) uses the same templates for typed draft values, so you can reuse the translations before saving.
+<!-- /editing -->
 
 ## Require a shipping date only for express delivery {#dispatch}
 

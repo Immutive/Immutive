@@ -87,6 +87,10 @@ The same [violation](../api/structureviolation/) yields “Start must precede en
 | `HourRange_Start_Range` | Attribute template without the `Attribute` suffix. `{0}` is the label, `{1}` and `{2}` the bounds. |
 | `HourRange_Order`, `HourRange_RegularHours` | Type name plus rule code. Supply the complete message. |
 
+<!-- editing -->
+If a model declares a resource type on its [factory attribute](../invariants/#messages), reuse those files directly. A custom label key does not change the CLR property name used in constraint keys. Use `Type_Member_Required` for required strings.
+<!-- /editing -->
+
 [`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) checks the exact language file without parent fallback, model construction or rule execution. Include declared messages with `includeValidation: true` and supply extra `StructureResourceKey` values for dynamic text. The sample finds no missing keys for `ja`.
 
 ## Integrate existing checks {#integrate}

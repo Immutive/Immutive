@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using Immutive.Invariants;
+using InvariantsContracts;
 
 static void Check(bool ok, string message)
 {
@@ -74,11 +76,50 @@ Check(!original.TryWithLower(3, out var invalid) && invalid == null &&
     original.TryWithLower(2, out var updated) && updated is { Lower: 2, Upper: 2 } &&
     original is { Lower: 1, Upper: 2 }, "Revalidate all properties on partial updates");
 
+var ja = CultureInfo.GetCultureInfo("ja-JP");
+var en = CultureInfo.GetCultureInfo("en-US");
+Checks.Order = Checks.Sign = 0;
+try
+{
+    DeliveryWindow.Create(-1, -1);
+    throw new Exception("A negative, empty delivery window must fail");
+}
+catch (InvariantException error)
+{
+    var order = error.Violations[0];
+    Check(order.GetMessage(ja) == "終了は開始より後に指定してください。" &&
+        order.GetMessage(en) == "End must follow start." &&
+        order.GetMessage(ja) == "終了は開始より後に指定してください。" &&
+        error.Violations[1].GetMessage(ja) == "NonNegative",
+        "Use the parent language, default resources or the code for a missing key");
+    CheckViolations(error.Violations, ["InvalidRange:Start,End", "NonNegative:Start"]);
+    Check(Checks.Order == 1 && Checks.Sign == 1, "Displaying a failure never runs the rules again");
+}
+
+Check(!MeasurementRange.TryCreate(-1, 1001, out _, out var limits) &&
+    limits[0].GetMessage(ja) == "下限は0～1000です。" &&
+    limits[0].GetMessage(en) == "Minimum must be between 0 and 1000." &&
+    limits[1].GetMessage(ja) == "RangeAttribute" &&
+    limits[1].GetMessage(en) == "Maximum must be between 0 and 1000.",
+    "Format each member and both bounds, falling back to the code for a malformed translation");
+CheckViolations(limits, ["RangeAttribute:Lower", "RangeAttribute:Upper"]);
+
 Check(!Label.TryCreate(null!, null, out _, out var issues) &&
     issues is [{ Code: "RequiredAttribute", Members: ["Name"] }, { Code: "HasAlias", Members: ["Alias"] }],
     "Skip only rules whose non-null input is missing");
+Check(issues[0].GetMessage(ja) == "名称は必須です。" && issues[0].GetMessage(en) == "Label name is required.",
+    "Translate an implicit required check with the localized member name");
 Check(!Label.TryCreate("", "A", out _, out issues) && issues is [{ Code: "HasName", Members: ["Name"] }] &&
     Label.TryCreate("Box", "A", out _, out _), "Null, empty and valid inputs are distinct");
+var before = CultureInfo.CurrentUICulture;
+Check(!Quantity.TryCreate(0, out _, out var quantity) &&
+    quantity[0].GetMessage(ja) == "個数は1～3です。" &&
+    quantity[0].GetMessage(en) == "Count must be between 1 and 3." &&
+    CultureInfo.CurrentUICulture.Equals(before) &&
+    quantity[1].GetMessage(ja) == "単位は {個} です。",
+    "Read the display getter in the requested culture. A rule code that looks like an attribute stays literal.");
+Check(!@switch.Class.TryCreate(0, out _, out var plain) && plain[0].GetMessage(ja) == "RangeAttribute",
+    "No resource declaration is required");
 var names = @switch.@class.Create(result: 1, errors: 2, violations: 3, @default: 4);
 Check(names is { result: 1, errors: 2, violations: 3, @default: 4 } &&
     !@switch.@class.TryCreate(4, 3, 2, 1, out _, out issues) &&
@@ -119,14 +160,14 @@ foreach (int retries in new[] { -1, 4 })
         options == null, "Reject unknown channel bits and retry limits outside the range");
     CheckViolations(issues, ["RangeAttribute:Retries", "KnownChannels:Channels"]);
 }
-Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, nullable inputs, pickups, dispatch options)");
+Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)");
 
 internal static class Checks
 {
     internal static int Order, Sign;
 }
 
-[GenerateInvariantFactory]
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
 public sealed partial class DeliveryWindow
 {
     public int Start { get; }
@@ -147,7 +188,7 @@ public sealed partial class DeliveryWindow
     }
 }
 
-[GenerateInvariantFactory]
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
 public sealed partial record MeasurementRange
 {
     [Range(0, 1000)]
@@ -163,7 +204,7 @@ public sealed partial record MeasurementRange
         TryCreate(lower, Upper, out value, out _);
 }
 
-[GenerateInvariantFactory]
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
 public sealed partial class Label
 {
     public string Name { get; }
@@ -217,6 +258,24 @@ internal sealed partial record DispatchOptions
     [Invariant(nameof(Channels))]
     private static bool KnownChannels(Channel? channels) =>
         channels == null || (channels.Value & ~(Channel.Email | Channel.Sms)) == Channel.None;
+}
+
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
+internal sealed partial class Quantity
+{
+    [Range(1, 3), Display(Name = nameof(Text.Count), ResourceType = typeof(Text))]
+    public int Value { get; }
+
+    [Invariant(nameof(Value), Code = "RangeAttribute")]
+    private static bool Positive(int value) => value > 0;
+}
+
+namespace InvariantsContracts
+{
+    internal sealed class Text
+    {
+        public static string Count => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? "個数" : "Count";
+    }
 }
 
 namespace @switch

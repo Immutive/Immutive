@@ -13,6 +13,7 @@
     <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Inputs/ResourceText.cs" Link="ResourceText.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <ProjectReference Include="../StructuralView.Generator/StructuralView.Generator.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />

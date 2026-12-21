@@ -148,6 +148,8 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
         if invariants:
             folder = Path("website/invariants")
             put(folder / "Program.cs", (ROOT / folder / "Program.cs").read_bytes())
+            for resource in sorted((ROOT / folder).glob("Text*.resx")):
+                put(resource.relative_to(ROOT), resource.read_bytes())
             path = folder / "Factories.csproj"
             example = ET.parse(ROOT / path).getroot()
             if version != "next":
@@ -182,6 +184,9 @@ namespace Checkout { public static class Labels; }
         if version == "next":
             for props in (Path("Directory.Build.props"), Path("src/Directory.Build.props")):
                 put(props, (ROOT / props).read_bytes())
+            for filename in ("ResourceText.cs", "DisplayResources.cs"):
+                source = Path("src/Inputs") / filename
+                put(source, (ROOT / source).read_bytes())
             names = ["StructuralView", "StructuralView.Generator"]
             if invariants:
                 names.extend(["Immutive.Invariants", "Immutive.Invariants.Generator"])
@@ -245,8 +250,9 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
             output = folder / "bin/Release/net10.0"
             if list(output.glob(CORE + "*.dll")):
                 raise ValueError("Standalone invariants pulled in StructuralView")
-            result = subprocess.check_output(["dotnet", output / "Factories.dll"], cwd=ROOT, text=True)
-            if result.splitlines() != ["10–20", "Order: Start, End"]:
+            result = subprocess.check_output(["dotnet", output / "Factories.dll"], cwd=ROOT, encoding="utf-8")
+            if result.splitlines() != ["10–20", "Order: Start, End",
+                                       "End cannot be earlier than start.", "終了時刻を開始時刻以降にしてください。"]:
                 raise ValueError(f"Unexpected invariant factory results: {result}")
         dotnet("build", sample, *options)
         program = sample / "bin/Release/net10.0/Review.dll"

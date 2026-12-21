@@ -908,3 +908,9 @@ Background for a warning without an error.	エラーのない警告に使う背�
 Background for invalid input or a validation error.	未変換の入力または検証エラーに使う背景色です。
 Set the backgrounds of changed, warning and error labels without rebuilding the form.	フォームを再作成せずに、変更、警告、エラーのあるラベルの背景色を指定します。
 Set state backgrounds for this grid, its child grids and its detail forms. Selection uses the native style.	この表と子表、詳細フォームの状態ごとの背景色を指定します。選択中は標準のスタイルを使います。
+Resource type for member labels and failure messages. Omit it to use the model or assembly display resource, if any.	項目名と違反の文言を取得するリソース型です。省略時はモデルまたはアセンブリの表示リソースがあれば使います。
+Used by generated factories to describe a failed rule or property constraint without storing the input.	生成ファクトリが入力値を保持せずに規則やプロパティの制約への違反を記録するときに使います。
+The generator supplies the rule code, affected members and model type. For a translated property constraint it also supplies the resource type, attribute and any label override.	生成器が規則のコード、対象の項目とモデルの型を渡します。プロパティの制約を翻訳する場合は、リソース型と属性、個別指定があれば表示名の取得関数も渡します。
+Stable rule code, independent of the display language.	表示言語にかかわらず規則を識別する固定のコードです。
+Names of the affected properties in rule argument order.	違反した規則の引数順に並べた対象のプロパティ名です。
+Read the message in the requested language without rerunning the rule. Missing or malformed templates fall back to the code.	再判定せずに指定した言語で違反の文言を取得します。翻訳が見つからない場合や書式に誤りがある場合はコードを返します。

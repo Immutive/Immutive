@@ -28,8 +28,7 @@ public sealed partial class StructureSchemaGenerator
             });
 
         static bool HasDefaults(GeneratorAttributeSyntaxContext target)
-            => Attribute(target.TargetSymbol, "StructureDisplayResource") is not null ||
-                Attribute(target.TargetSymbol.ContainingAssembly, "StructureDisplayResource") is not null;
+            => DisplayResources.Default(target.TargetSymbol) is not null;
     }
 
     // AdditionalFiles の中立リソースだけを静的に検査する。配布する各言語は実際のファイルから別途検査する。

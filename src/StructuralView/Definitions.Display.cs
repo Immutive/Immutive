@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Resources;
-using System.Runtime.CompilerServices;
 using E = Immutive.StructuralView.Engine;
 
 namespace Immutive.StructuralView;
@@ -50,8 +49,6 @@ public sealed class StructureDisplayResourceKeyAttribute(string key) : Attribute
 /// <summary>表示用のリソース型と翻訳キーの組です。</summary>
 public sealed record StructureResourceKey
 {
-    private static readonly ConditionalWeakTable<Type, ResourceManager> Managers = new();
-
     /// <summary>埋め込みリソースとその中の一つの文言を指定します。</summary>
     public StructureResourceKey(Type resourceType, string key)
     {
@@ -75,10 +72,7 @@ public sealed record StructureResourceKey
         ArgumentNullException.ThrowIfNull(resourceType);
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(uiCulture);
-        var manager = Managers.GetValue(resourceType, static type => new ResourceManager(type));
-        try { return manager.GetString(key, uiCulture); }
-        catch (MissingManifestResourceException) { return null; }
-        catch (MissingSatelliteAssemblyException) { return null; }
+        return ResourceText.Read(resourceType, key, uiCulture);
     }
 }
 

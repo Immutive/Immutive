@@ -5,4 +5,11 @@
   <data name="DeliveryWindow_Start_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
   <data name="DeliveryWindow_InvalidRange" xml:space="preserve"><value>End must follow start.</value></data>
   <data name="DeliveryWindow_Short" xml:space="preserve"><value>Long interval.</value></data>
+  <data name="Label_Name" xml:space="preserve"><value>Parcel name</value></data>
+  <data name="Label_Name_Required" xml:space="preserve"><value>{0} is required.</value></data>
+  <data name="Label_NotEmpty" xml:space="preserve"><value>Enter a parcel name.</value></data>
+  <data name="ParcelSize_w" xml:space="preserve"><value>Width</value></data>
+  <data name="SharedHeight" xml:space="preserve"><value>Height</value></data>
+  <data name="ParcelSize_Width_Range" xml:space="preserve"><value>{0} ≥ {1}</value></data>
+  <data name="ParcelSize_Height_Range" xml:space="preserve"><value>{0} ≥ {1}</value></data>
 </root>
