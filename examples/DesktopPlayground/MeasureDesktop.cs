@@ -49,6 +49,9 @@ internal static partial class Program
         {
             void Check(string expected)
             {
+                managed.ScrollIntoView(managed.Items[0], managed.Columns[1]);
+                managed.UpdateLayout();
+                managed.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 Assert(native.RowCount == count && managed.Items.Count == count && Equals(native[1, 0].Value, expected) &&
                     managed.Columns[1].GetCellContent(managed.Items[0]) is System.Windows.Controls.TextBlock { Text: var text } &&
                     text == expected, $"Both grids should show price {expected} for parcel 1");

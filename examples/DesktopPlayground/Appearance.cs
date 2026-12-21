@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Windows.Automation;
+using System.Windows.Forms.Integration;
+using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
 using EditingDomain;
 using Immutive.StructuralView.Editing;
 using Immutive.StructuralView.WinForms;
@@ -84,11 +86,16 @@ internal static partial class Program
         using var form = FormsEditor.Create(session, culture: CultureInfo.InvariantCulture);
         using var view = WpfEditor.Create(session, culture: CultureInfo.InvariantCulture);
         using var picker = ThemePicker(form, view, [left], [right]);
-        using var host = new Form { ClientSize = new Size(640, 190), ShowInTaskbar = false };
-        left.Dock = DockStyle.Fill;
-        host.Controls.Add(left);
-        host.Show();
-        left.ClearSelection();
+        using var host = new Form { ClientSize = new Size(1080, 430), ShowInTaskbar = false };
+        var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1080, SplitterDistance = 540 };
+        host.Controls.Add(split);
+        form.Dock = DockStyle.Fill;
+        left.Dock = DockStyle.Bottom;
+        left.Height = 190;
+        split.Panel1.Controls.Add(form);
+        split.Panel1.Controls.Add(left);
+        split.Panel2.Controls.Add(new ElementHost { Dock = DockStyle.Fill, Child = view });
+        split.Panel2.Controls.Add(new ElementHost { Dock = DockStyle.Bottom, Height = 190, Child = right });
         left.DefaultCellStyle.BackColor = Color.AliceBlue;
         left.Columns[1].DefaultCellStyle.BackColor = Color.Beige;
         left.Rows[1].DefaultCellStyle.BackColor = Color.Azure;
@@ -99,10 +106,26 @@ internal static partial class Program
         };
         style.Setters.Add(new X.Setter(W.Control.TemplateProperty, template));
         right.CellStyle = style;
-        right.Measure(new X.Size(640, 190));
-        right.Arrange(new X.Rect(0, 0, 640, 190));
+        host.Show();
+        left.ClearSelection();
+        right.ScrollIntoView(right.Items[0], right.Columns[1]);
         right.UpdateLayout();
-        W.DataGridCell Cell() => (W.DataGridCell)right.Columns[1].GetCellContent(right.Items[0])!.Parent;
+        right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        right.SelectedCells.Clear();
+        W.DataGridCell Cell()
+        {
+            var row = right.ItemContainerGenerator.ContainerFromIndex(0) ??
+                throw new InvalidOperationException("Missing first WPF row in the visible grid");
+            return Find(row) ?? throw new InvalidOperationException("Missing WPF price cell in the visible row");
+
+            W.DataGridCell? Find(X.DependencyObject parent)
+            {
+                if (parent is W.DataGridCell cell) return cell.Column == right.Columns[1] ? cell : null;
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+                    if (Find(VisualTreeHelper.GetChild(parent, i)) is { } match) return match;
+                return null;
+            }
+        }
         Assert(left[2, 0].InheritedStyle.BackColor == Color.AliceBlue && left[1, 0].InheritedStyle.BackColor == Color.Beige &&
             left[1, 1].InheritedStyle.BackColor == Color.Azure && !left[1, 0].HasStyle,
             "WinForms cell must retain column, row and host colors after creation");

@@ -70,7 +70,28 @@ internal static partial class Program
         using var rightOrders = WpfGrid.CreateWithGroups(deliveries, orders.Source, [column], AddressPolicy, CultureInfo.InvariantCulture);
         if (args.Contains("--check"))
         {
-            Check();
+            // Each scenario owns its session. Keep failures visible without suppressing independent checks.
+            // 各検査には独立したセッションがある。失敗を残しつつ、他の検査も最後まで実行する。
+            var failures = new List<Exception>();
+            void Exercise(Action scenario)
+            {
+                try { scenario(); }
+                catch (Exception failure)
+                {
+                    Console.Error.WriteLine(failure);
+                    failures.Add(failure);
+                }
+            }
+            Exercise(Check);
+            Exercise(CheckAppearance);
+            Exercise(CheckHeaders);
+            Exercise(() => MeasureDesktop(50));
+            Exercise(() => MeasureDesktop(10000));
+            Exercise(CheckSeconds);
+            Exercise(() => LargeShipment(null));
+            Exercise(ScalarLists);
+            Exercise(() => NestedProducts(null));
+            if (failures.Count > 0) throw new AggregateException(failures);
             return;
         }
 
@@ -493,14 +514,6 @@ internal static partial class Program
             forms.Dispose();
             session.Refresh();
             Console.WriteLine("WinForms + WPF: 5 -> 12 -> 5 -> 9 (saved)");
-            CheckAppearance();
-            CheckHeaders();
-            MeasureDesktop(50);
-            MeasureDesktop(10000);
-            CheckSeconds();
-            LargeShipment(null);
-            ScalarLists();
-            NestedProducts(null);
 
             // The form projection also separates product 7 in two depots.
             // ネストはフォームで表示し、倉庫ごとに同じ商品番号を使う。

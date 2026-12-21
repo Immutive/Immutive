@@ -202,8 +202,22 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
 
     private void AfterEdit(Action action) => Dispatcher.BeginInvoke(action);
 
+    private bool rowHeadings;
+
+    /// <inheritdoc/>
+    protected override void OnLoadingRow(DataGridRowEventArgs e)
+    {
+        // Bind the generated header separately so the host still owns RowStyle and its template.
+        // 行のスタイルとテンプレートを置き換えず、見出しだけをバインドする。
+        if (rowView != null || rowHeadings || containerGrid != null)
+            e.Row.SetBinding(DataGridRow.HeaderProperty, new Binding("[0].Heading"));
+        base.OnLoadingRow(e);
+    }
+
     private void DisplayRows(Field[] fields, bool rebuild, bool columnsChanged, List<string?> headings)
     {
+        bool previous = rowHeadings;
+        rowHeadings = headings.Any(h => !string.IsNullOrEmpty(h));
         if (rebuild)
         {
             CancelEdit();
@@ -233,17 +247,8 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
             values = data.Select(row => row.Select(_ => new Value()).ToArray()).ToArray();
             ItemsSource = values;
         }
-        if (headings.Any(h => !string.IsNullOrEmpty(h)))
-        {
-            if (RowStyle == null)
-            {
-                var headerStyle = new Style(typeof(DataGridRow));
-                headerStyle.Setters.Add(new Setter(DataGridRow.HeaderProperty, new Binding("[0].Heading")));
-                RowStyle = headerStyle;
-            }
-            HeadersVisibility = DataGridHeadersVisibility.All;
-        }
-        else if (HeadersVisibility == DataGridHeadersVisibility.All && RowStyle != null)
+        if (rowHeadings) HeadersVisibility = DataGridHeadersVisibility.All;
+        else if (previous && HeadersVisibility == DataGridHeadersVisibility.All)
             HeadersVisibility = DataGridHeadersVisibility.Column;
         for (int i = 0; i < data.Length; i++)
         {

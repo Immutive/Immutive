@@ -82,6 +82,10 @@ static class ReversibleContracts
                 first.InvalidUnit == "s" && first.InputError == error && first.Value == 2250 &&
                 !await edit.CommitConfirmedAsync(Save) && saves == 2, "Invalid input: " + text);
         }
+        var storage = new EditConversions().Bind(first, Allow, culture);
+        Check(!storage.Input("2147483648") && first.InputError == EditInputError.Overflow &&
+            first.InvalidUnit == null && first.Value == 2250 && edit.Undo() && first.InvalidUnit == "s",
+            "Overflow retains its category even without a unit conversion");
         var de = units.Bind(first, Allow, CultureInfo.GetCultureInfo("de-DE"));
         Check(de.Input("1,75") && first.Value == 1750 && first.InputError == null &&
             edit.Undo() && first.InvalidUnit == "s" && first.InvalidText == "-2147483.649" &&
@@ -119,34 +123,41 @@ static class ReversibleContracts
         var cents = new EditConversions().Add(price, "¢", p => p * 100m, c => c / 100m);
         Check(cents.Bind(price, Allow, culture).Input("525") && external.TryBuild(out var order, out _) &&
             order.Parcels[0].Price == 5.25m, "Explicit reflection adapter");
-        if (measure) Measure(units, first);
+        if (measure) Measure(units, original);
         Console.WriteLine("Reversible editing: precision, identity, invalid units, permissions, paste and storage passed");
     }
 
-    private static void Measure(EditConversions units, EditField<int> field)
+    private static void Measure(EditConversions units, TimingLog original)
     {
         var c = CultureInfo.InvariantCulture;
-        var direct = field.Bind(Allow, ms => (ms / 1000m).ToString("0.###", c),
-            s => (true, checked((int)(decimal.Parse(s, c) * 1000m))));
-        var converted = units.Bind(field, Allow, c);
-        foreach (var cell in new[] { direct, converted })
+        void Trial(bool direct, bool report)
         {
-            for (int trial = 0; trial < 5; trial++)
+            var session = TimingLog.StructureSchema.BeginEdit(original);
+            var field = session.Fields.Samples.ByKey(7).Milliseconds;
+            var cell = direct
+                ? field.Bind(Allow, ms => (ms / 1000m).ToString("0.###", c),
+                    s => (true, checked((int)(decimal.Parse(s, NumberStyles.Float, c) * 1000m))))
+                : units.Bind(field, Allow, c);
+            long start = Stopwatch.GetTimestamp(), before = GC.GetAllocatedBytesForCurrentThread();
+            long sum = 0;
+            for (int i = 0; i < 10000; i++)
             {
-                long start = Stopwatch.GetTimestamp(), before = GC.GetAllocatedBytesForCurrentThread();
-                long sum = 0;
-                for (int i = 0; i < 10000; i++)
-                {
-                    var text = i % 2 == 0 ? "1.5" : "2.25";
-                    Check(cell.Input(text) && cell.Text == text, "Equal input and output");
-                    sum += field.Value;
-                }
-                var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                var time = Stopwatch.GetElapsedTime(start);
-                Check(sum == 18750000, "Equal stored values");
-                if (trial != 0)
-                    Console.WriteLine($"seconds direct={cell == direct} n=10000 {time.TotalMilliseconds:F2} ms {bytes} B");
+                var text = i % 2 == 0 ? "2.25" : "1.5";
+                Check(cell.Input(text) && cell.Text == text, "Equal input and output");
+                sum += field.Value;
             }
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            var time = Stopwatch.GetElapsedTime(start);
+            Check(sum == 18750000 && !session.HasChanges, "Equal stored values");
+            if (report)
+                Console.WriteLine($"seconds direct={direct} n=10000 {time.TotalMilliseconds:F2} ms {bytes} B");
+        }
+
+        // Both sessions start with identical data and no history. Alternate order after warm-up.
+        for (int trial = 0; trial < 7; trial++)
+        {
+            Trial(trial % 2 == 0, trial >= 2);
+            Trial(trial % 2 != 0, trial >= 2);
         }
     }
 }

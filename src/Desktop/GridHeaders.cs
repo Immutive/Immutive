@@ -48,13 +48,16 @@ public sealed partial class StructureGrid
 
     private void RestoreLayout()
     {
-        int destination = 0;
-        foreach (var id in order)
+        // A newly permitted column keeps its schema position among columns with saved settings.
+        var slots = displayed.Index().ToDictionary(pair => pair.Item.Id, pair => pair.Index);
+        var previous = new Queue<string>(order.Where(slots.ContainsKey));
+        for (int destination = 0; destination < displayed.Length; destination++)
         {
-            int i = Array.FindIndex(displayed, f => f.Id == id);
-            if (i < 0) continue;
-            Columns[i].DisplayIndex = destination++;
-            ApplySettings(i, settings[id]);
+            string id = displayed[destination].Id;
+            if (settings.ContainsKey(id)) id = previous.Dequeue();
+            int index = slots[id];
+            Columns[index].DisplayIndex = destination;
+            if (settings.TryGetValue(id, out var value)) ApplySettings(index, value);
         }
         if (Columns.Count != 0 && VisibleOrder().Length == 0) SetVisible(0, true);
     }

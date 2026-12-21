@@ -1,9 +1,11 @@
 """同梱するデバッグ情報の参照先と生成ファイルの回帰検査。"""
 from hashlib import sha256
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from verify_source_link import MODULES, RAW, check_documents, check_remote
+from verify_source_link import MODULES, RAW, check_documents, check_remote, verify_modules
 
 
 class SourceLinkTests(unittest.TestCase):
@@ -92,6 +94,23 @@ class SourceLinkTests(unittest.TestCase):
             doc["path"] = "/_1/obj/" + bad
             with self.subTest(bad=bad), self.assertRaisesRegex(RuntimeError, "パス"):
                 check_documents(self.modules, self.expected, self.commit, isolated=True)
+
+    @patch("verify_source_link.download_source")
+    def test_online_check_downloads_a_shared_file_only_once(self, download):
+        shared = "src/Inputs/Scalar.cs"
+        self.expected[shared] = sha256(b"code").hexdigest()
+        for module in self.modules:
+            module["documents"].append({"path": "/_/" + shared, "hash": self.expected[shared]})
+        download.return_value = b"code"
+
+        def inspect(args, **kwargs):
+            args[-1].write_text(json.dumps(self.modules), encoding="utf-8")
+
+        with patch("verify_source_link.git_sources", return_value=self.expected), \
+                patch("verify_source_link.subprocess.run", side_effect=inspect):
+            verify_modules([Path("Core.nupkg")], Path("."), self.commit, MODULES, online=True)
+        urls = [call.args[0] for call in download.call_args_list]
+        self.assertCountEqual(urls, [f"{RAW}{self.commit}/{path}" for path in self.expected])
 
     @patch("verify_source_link.download_source")
     def test_remote_content(self, download):

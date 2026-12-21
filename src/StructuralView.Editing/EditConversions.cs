@@ -80,24 +80,29 @@ public sealed class EditConversions
         context?.RequireFamily(field.Owner.Context);
         if (!rules.TryGetValue(id, out var entry)) return Standard(field, access, culture);
         if (entry is not Rule<T> rule) throw new ArgumentException("Different storage type.", nameof(field));
+        return BindCore(field, access, culture, rule);
+    }
+
+    internal static EditCell Standard<T>(EditField<T> field, Func<EditAccess> access, CultureInfo culture) =>
+        BindCore(field, access, culture, null);
+
+    private static EditCell BindCore<T>(EditField<T> field, Func<EditAccess> access, CultureInfo culture, Rule<T>? rule)
+    {
         bool Write(string text)
         {
             ArgumentNullException.ThrowIfNull(text);
-            var result = rule.Parse!(text, culture);
+            var result = rule == null ? Scalar<T>.ParseExact(text, culture) : rule.Parse!(text, culture);
             if (result.Error is { } error)
             {
-                field.Reject(new(text, rule.Unit, error));
+                field.Reject(new(text, rule?.Unit, error));
                 return false;
             }
             field.Set(result.Value);
             return true;
         }
 
-        return EditCell.Bind(field, access, v => rule.Format(v, culture),
-            rule.Parse == null ? null : Write, rule.Unit, rule.Text);
+        bool editable = rule == null ? Scalar<T>.Supported : rule.Parse != null;
+        return EditCell.Bind(field, access, v => rule == null ? Scalar<T>.Format(v, culture) : rule.Format(v, culture),
+            editable ? Write : null, rule?.Unit, rule?.Text);
     }
-
-    internal static EditCell Standard<T>(EditField<T> field, Func<EditAccess> access, CultureInfo culture) =>
-        field.Bind(access, v => Scalar<T>.Format(v, culture),
-            Scalar<T>.Supported ? s => Scalar<T>.Parse(s, culture) : null);
 }

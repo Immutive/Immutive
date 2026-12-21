@@ -16,15 +16,21 @@ public sealed partial class StructureGrid
     private bool CanSort(int index) => Columns[index].SortMode == DataGridViewColumnSortMode.Programmatic;
     private bool ColumnVisible(int index) => Columns[index].Visible;
     private void SetVisible(int index, bool visible) => Columns[index].Visible = visible;
-    private readonly record struct ColumnSettings(int Width, float Weight, bool Visible);
+    private readonly record struct ColumnSettings(int Width, float Weight, bool Visible, DataGridViewCellStyle? Style);
 
-    private ColumnSettings SettingsFor(int i) => new(Columns[i].Width, Columns[i].FillWeight, ColumnVisible(i));
+    private ColumnSettings SettingsFor(int i)
+    {
+        var column = Columns[i];
+        return new(column.Width, column.FillWeight, column.Visible,
+            column.HasDefaultCellStyle ? new DataGridViewCellStyle(column.DefaultCellStyle) : null);
+    }
 
     private void ApplySettings(int index, ColumnSettings value)
     {
         var column = Columns[index];
         if (column.InheritedAutoSizeMode == DataGridViewAutoSizeColumnMode.Fill) column.FillWeight = value.Weight;
         else column.Width = value.Width;
+        if (value.Style != null) column.DefaultCellStyle = value.Style;
         SetVisible(index, value.Visible);
     }
 

@@ -190,17 +190,14 @@ public sealed partial class StructureGrid
         {
             if (rebuild && child != null) UnmountTable();
             var selection = rebuild && !reset ? CaptureSelection() : null;
-            if (columnsChanged && rowView != null) CaptureLayout();
+            if (columnsChanged && displayed.Length != 0) CaptureLayout();
             displayed = fields;
             rowKeys = table.Keys;
             data = next;
             if (containerGrid != null) PrefixParentRows(table.Headings);
             DisplayRows(fields, rebuild, columnsChanged, table.Headings);
-            if (rowView != null)
-            {
-                if (columnsChanged) RestoreLayout();
-                RefreshHeaders();
-            }
+            if (columnsChanged && settings.Count != 0) RestoreLayout();
+            if (rowView != null) RefreshHeaders();
             if (selection != null) RestoreSelection(selection);
             if (child != null)
             {

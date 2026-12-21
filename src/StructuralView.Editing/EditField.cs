@@ -6,7 +6,7 @@ public sealed class EditField<T>
     private readonly Cursor cursor;
     private readonly int index;
     private readonly string id;
-    private readonly IEqualityComparer<T> comparer;
+    private IEqualityComparer<T>? comparer;
 
     internal EditField(Cursor cursor, int index, string id, T original)
     {
@@ -14,7 +14,6 @@ public sealed class EditField<T>
         this.index = index;
         this.id = id;
         OriginalValue = original;
-        comparer = cursor.Comparer<T>(id);
     }
 
     /// <summary>Schema field identifier for this placement.</summary>
@@ -52,7 +51,9 @@ public sealed class EditField<T>
     /// <summary>Replace the draft value. A value equal to the original under the schema comparer reverts the edit.</summary>
     public void Set(T value)
     {
-        cursor.CheckField(id);
+        var path = cursor.CheckField(id);
+        // Reading a column does not need a comparison rule. Reuse the path checked for writing.
+        comparer ??= cursor.Draft.Context.EditComparer<T>(path);
         if (comparer.Equals(OriginalValue, value)) { Revert(); return; }
         if (InvalidText is null && IsChanged && comparer.Equals(Value, value)) return;
         var node = cursor.Ensure();

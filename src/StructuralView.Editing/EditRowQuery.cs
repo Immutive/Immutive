@@ -128,7 +128,6 @@ public abstract partial class EditRowView
     // Paths use typed values, including null. Labels are not unique and may change with culture.
     // 表示名は重複し、カルチャでも変わる。折り畳みの識別には親と型付きの値を使う。
     private sealed record GroupPath(GroupPath? Parent, string? Field, object? Value);
-    private readonly record struct Entry<K, F>((K Key, F Fields, string? Group) Row, object?[] Values);
 
     private protected IEnumerable<(K Key, F Fields, string? Group)> Evaluate<K, F>(
         IEnumerable<(K Key, F Fields, string? Group)> source, Func<EditMember, EditAccess>? access, bool project)
@@ -152,17 +151,21 @@ public abstract partial class EditRowView
             yield break;
         }
 
-        var indexes = filters.Keys.Concat(sorts.Select(s => s.Id)).Concat(groups)
-            .Distinct().Index().ToDictionary(p => p.Item, p => p.Index);
-        var reader = new ColumnReader(access, indexes);
-        var data = source.Select(row => new Entry<K, F>(row, reader.Read(row.Fields as IEditFields))).ToArray();
+        // Keep the live fields in one array. Sort and group integer offsets, with
+        // one value vector per active column even when it serves several operations.
+        // 行は一度だけ保持し、条件・順序・グループで同じ列の値を共有する。
+        var data = source.ToArray();
+        var values = filters.Keys.Concat(sorts.Select(s => s.Id)).Concat(groups)
+            .Distinct().ToDictionary(id => id, _ => new object?[data.Length]);
+        var reader = new ColumnReader(access, values);
+        foreach (var row in data) reader.Read(row.Fields as IEditFields);
         if (project) columns = reader.Columns;
         if (data.Length == 0) yield break;
-        if (reader.Columns.Count == 0 || indexes.Keys.Any(id => !reader.Columns.ContainsKey(id)))
+        if (reader.Columns.Count == 0 || values.Keys.Any(id => !reader.Columns.ContainsKey(id)))
         {
             // A computed value may become unavailable between projections. Do not
             // treat a failed getter as an actual null for sorting or filtering.
-            foreach (var id in indexes.Keys)
+            foreach (var id in values.Keys)
                 if (!reader.Columns.ContainsKey(id))
                 {
                     columns?.Remove(id);
@@ -172,48 +175,48 @@ public abstract partial class EditRowView
             if (groups.RemoveAll(id => !reader.Columns.ContainsKey(id)) > 0) collapsed.Clear();
             headings.Clear();
         }
-        var result = data.AsEnumerable();
+        var result = Enumerable.Range(0, data.Length);
         foreach (var (id, filter) in filters)
         {
-            int index = indexes[id];
-            result = result.Where(item => filter.Matches(item.Values[index]));
+            var column = values[id];
+            result = result.Where(i => filter.Matches(column[i]));
         }
 
-        IOrderedEnumerable<Entry<K, F>>? ordered = null;
+        IOrderedEnumerable<int>? ordered = null;
         var comparer = Comparer<object?>.Create((a, b) => Compare(a, b, culture));
         foreach (var (id, descending) in sorts)
         {
-            int index = indexes[id];
+            var column = values[id];
             ordered = ordered == null
-                ? descending ? result.OrderByDescending(i => i.Values[index], comparer) : result.OrderBy(i => i.Values[index], comparer)
-                : descending ? ordered.ThenByDescending(i => i.Values[index], comparer) : ordered.ThenBy(i => i.Values[index], comparer);
+                ? descending ? result.OrderByDescending(i => column[i], comparer) : result.OrderBy(i => column[i], comparer)
+                : descending ? ordered.ThenByDescending(i => column[i], comparer) : ordered.ThenBy(i => column[i], comparer);
         }
         result = ordered ?? result;
         if (groups.Count == 0)
         {
-            if (ordered != null && data.Any(r => r.Row.Group != null))
-                result = result.GroupBy(r => r.Row.Group).SelectMany(g => g);
-            foreach (var item in result) yield return item.Row;
+            if (ordered != null && data.Any(r => r.Group != null))
+                result = result.GroupBy(i => data[i].Group).SelectMany(g => g);
+            foreach (int i in result) yield return data[i];
             yield break;
         }
 
         var path = new (string Label, int Count, bool Collapsed, object Id)[groups.Count];
-        if (!data.Any(r => r.Row.Group != null))
+        if (!data.Any(r => r.Group != null))
         {
             foreach (var row in Group(result, 0, new(null, null, null), null)) yield return row;
             yield break;
         }
-        foreach (var outer in result.GroupBy(r => r.Row.Group))
+        foreach (var outer in result.GroupBy(i => data[i].Group))
             foreach (var row in Group(outer, 0, new(null, null, outer.Key), outer.Key))
                 yield return row;
 
         IEnumerable<(K Key, F Fields, string? Group)> Group(
-            IEnumerable<Entry<K, F>> rows,
+            IEnumerable<int> rows,
             int depth, GroupPath parent, string? caption)
         {
             string field = groups[depth];
-            int index = indexes[field];
-            foreach (var bucket in rows.GroupBy(r => r.Values[index]))
+            var column = values[field];
+            foreach (var bucket in rows.GroupBy(i => column[i]))
             {
                 var id = new GroupPath(parent, field, bucket.Key);
                 bool closed = project && collapsed.Contains(id);
@@ -228,10 +231,11 @@ public abstract partial class EditRowView
                 else
                 {
                     var levels = project ? path[..(depth + 1)] : [];
-                    foreach (var item in bucket)
+                    foreach (int i in bucket)
                     {
-                        if (project) headings[item.Row.Key] = levels;
-                        yield return (item.Row.Key, item.Row.Fields, title);
+                        var item = data[i];
+                        if (project) headings[item.Key] = levels;
+                        yield return (item.Key, item.Fields, title);
                         if (closed) break;
                     }
                 }
@@ -273,41 +277,37 @@ public abstract partial class EditRowView
     }
 
     // Visit generated fields rather than inspecting model properties via reflection.
-    private sealed class ColumnReader(Func<EditMember, EditAccess>? access, Dictionary<string, int> indexes) : IEditVisitor
+    private sealed class ColumnReader(Func<EditMember, EditAccess>? access, Dictionary<string, object?[]> values) : IEditVisitor
     {
         internal Dictionary<string, ParseCondition> Columns { get; } = [];
-        private bool first = true;
-        private object?[] values = [];
-        internal object?[] Read(IEditFields? fields)
+        private int row;
+        internal void Read(IEditFields? fields)
         {
-            values = indexes.Count == 0 ? [] : new object?[indexes.Count];
             fields?.Visit(this);
-            first = false;
-            return values;
+            row++;
         }
 
         private bool allowed = true;
-        private bool Accept<V>(EditMember member, out int index)
+        private object?[]? Column<V>(EditMember member)
         {
-            index = -1;
             if (!Scalar<V>.Supported || !allowed || access?.Invoke(member).CanCopy == false)
             {
                 Columns.Remove(member.Id);
-                return false;
+                return null;
             }
-            if (first) Columns[member.Id] = Parse<V>;
-            return indexes.TryGetValue(member.Id, out index) && Columns.ContainsKey(member.Id);
+            if (row == 0) Columns[member.Id] = Parse<V>;
+            return values.TryGetValue(member.Id, out var column) && Columns.ContainsKey(member.Id) ? column : null;
         }
 
         public void Field<V>(EditMember member, EditField<V> field, bool nullable)
         {
-            if (Accept<V>(member, out int index)) values[index] = field.Value;
+            if (Column<V>(member) is { } column) column[row] = field.Value;
         }
 
         public void Display<V>(EditMember member, Func<V> read)
         {
-            if (!Accept<V>(member, out int index)) return;
-            try { values[index] = read(); }
+            if (Column<V>(member) is not { } column) return;
+            try { column[row] = read(); }
             catch (ArgumentException) { Columns.Remove(member.Id); }
         }
 

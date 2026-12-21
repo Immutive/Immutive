@@ -124,6 +124,29 @@ internal static class RowViewContracts
         Check(restricted.Rows().Select(r => r.Key).SequenceEqual([8, 3, 2, 5]),
             "clearing headers retains host filter and group");
 
+        // Distinct screens share the draft. Their projection state and access rules are local.
+        var reviewer = edit.RowView(f => f.Bookings);
+        bool mayReadCity = true;
+        IReadOnlyList<(int Key, string? Group)> shown = [];
+        void RefreshReview(object? sender, EventArgs args) => shown = reviewer.Project(table,
+            m => new(!mayReadCity && m.Id == city ? EditMode.Hidden : EditMode.ReadOnly))!;
+        reviewer.Changed += RefreshReview;
+        edit.Changed += RefreshReview;
+        reviewer.GroupBy(city, true);
+        reviewer.ToggleGroup(8);
+        view.GroupBy(city, true);
+        Check(shown.Count == 3 && view.Project(table)!.Count == 5, "collapse is local to a view");
+        mayReadCity = false;
+        edit.Refresh();
+        Check(shown.Count == 5 && shown.All(row => row.Group == null) && !reviewer.CanQuery(city) &&
+            view.Project(table)![0].Group == "West (3)", "revocation removes stale headings on just one screen");
+        mayReadCity = true;
+        edit.Refresh();
+        Check(reviewer.CanQuery(city) && shown.All(row => row.Group == null), "restoring access keeps grouping cleared");
+        reviewer.Changed -= RefreshReview;
+        edit.Changed -= RefreshReview;
+        view.Clear();
+
         view.Sort(price, false);
         Check(view.Filter(price, "<3"), "two low-price rows");
         var frozen = new EditRange(view.Rows().Select(row => new[] { row.Fields.Price.Bind(

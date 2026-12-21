@@ -95,13 +95,15 @@ internal static partial class Program
         session.Refresh();
         Assert(!view.CanQuery(price) && view.SortPriority(price) == 0 && !left.Columns[1].HeaderText.Contains("↓"),
             "Copy restriction clears the header query");
+        left.Columns[1].DefaultCellStyle.BackColor = Color.Beige;
         access = new(EditMode.Hidden);
         session.Refresh();
         Assert(left.ColumnCount == 3 && right.Columns.Count == 3, "Permission change removes a column");
         access = new(EditMode.Editable);
         session.Refresh();
         Assert(left.Columns[2].DisplayIndex == 1 && right.Columns[2].DisplayIndex == 1 &&
-            right.Columns[2].Width.Value == 120, "Restore order and width by field after regeneration");
+            right.Columns[2].Width.Value == 120 && left[1, 0].InheritedStyle.BackColor == Color.Beige,
+            "Restore order, width and column style by field after regeneration");
 
         var orders = Deliveries.StructureFields.Orders;
         var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries(
@@ -134,9 +136,16 @@ internal static partial class Program
         Rows(count, count);
         measure("filter", () => Assert(view.Filter(price, ">" + (count / 2).ToString(CultureInfo.InvariantCulture)), "Filter prices"));
         Rows(count / 2, count);
+        var hostRows = new System.Windows.Style(typeof(W.DataGridRow));
+        managed.RowStyle = hostRows;
         measure("group", () => view.GroupBy(quantity, true));
         Rows(count / 2, count);
-        Assert(native.Rows[0].HeaderCell.Value?.ToString() == $"1 ({count / 2})", "Count the filtered group");
+        managed.ScrollIntoView(managed.Items[0]);
+        managed.UpdateLayout();
+        var expectedGroup = $"1 ({count / 2})";
+        Assert(Equals(native.Rows[0].HeaderCell.Value, expectedGroup) && managed.RowStyle == hostRows &&
+            managed.ItemContainerGenerator.ContainerFromIndex(0) is W.DataGridRow row && Equals(row.Header, expectedGroup),
+            "Count the filtered group using the host row style");
         string expected = string.Join("\r\n", Enumerable.Range(count / 2 + 1, count / 2).Reverse()
             .Select(i => FormattableString.Invariant($"{i}\t{i}\t1\t{i}")));
         string? copied = null, other = null;

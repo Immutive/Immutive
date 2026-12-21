@@ -217,8 +217,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         // Keep all authorized changes in review even when they leave the query.
         foreach (var view in layout.RowViews)
             if (view.Project(rows,
-                layout.Access == null ? null : field => policy().Restrict(Access(field)),
-                layout.ShowRow == null ? null : key => layout.ShowRow(m, key.ToString()!), culture) is { } order)
+                layout.Access == null && layout.ShowRow == null ? null : field => policy().Restrict(Access(field)),
+                layout.ShowRow == null ? null : key => policy().Visible && layout.ShowRow(m, key.ToString()!), culture) is { } order)
             {
                 Queries.Add(m.Address, view);
                 if (ancestors.Length > 0 && !layout.Flatten) RowHeaders.Add(m.Address, ancestors);

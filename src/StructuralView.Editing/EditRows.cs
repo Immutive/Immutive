@@ -110,7 +110,9 @@ namespace Immutive.StructuralView.Editing
             }
         }
 
-        private TFields BindRow(int id, T item) => fields(new(item, cursor.Child(id, () => Check(id))));
+        // Reuse the check, but always pass the original cursor ID, never a display index.
+        private Action<int>? guard;
+        private TFields BindRow(int id, T item) => fields(new(item, cursor.Child(id, guard ??= Check)));
 
         /// <summary>Visit only rows with draft values or invalid text. Structural changes are reported separately.</summary>
         public IEnumerable<(K Key, TFields Fields)> PendingRows()

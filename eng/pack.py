@@ -22,7 +22,9 @@ def pack(source, tag, output):
         raise RuntimeError("作業ツリーに未コミットの変更があります。")
     output.mkdir(parents=True, exist_ok=False)
     run("dotnet", "build", "src/StructuralView", "-c", "Release", "-warnaserror", cwd=source)
-    version = verify_package(output, source, online=True)
+    # A package set checks all Source Link URLs together, including Core.
+    has_set = (source / "eng/package_set.py").is_file()
+    version = verify_package(output, source, online=not has_set)
     package = output / f"{PACKAGE_ID}.{version}.nupkg"
     if tag != f"v{version}":
         raise RuntimeError("タグとパッケージの版が一致しません。")
@@ -37,7 +39,7 @@ def pack(source, tag, output):
     if digest != sha256(package.read_bytes()).hexdigest():
         raise RuntimeError("検証中にパッケージが変わりました。")
     hashes = {package.name: digest}
-    if (source / "eng/package_set.py").is_file():
+    if has_set:
         _, hashes = pack_set(source, output, release_version=version)
         run(sys.executable, "eng/package_set.py", output, version, cwd=source)
     verify_hashes(output, hashes)
