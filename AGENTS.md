@@ -1,6 +1,6 @@
 # StructuralView の開発を始めるとき
 
-[Immutive 共通開発方針 第5版](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
+[Immutive 共通開発方針 第6版](https://github.com/Immutive/.github/blob/041ee2cc956490a9954cb45f0dcb44bd6f30085c/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
 [共通開発手順](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/.agents/skills/immutive-development/SKILL.md)の[手元の固定版](.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使える。製品固有の契約と検査は本書を参照する。
 
