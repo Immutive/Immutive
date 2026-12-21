@@ -1,5 +1,6 @@
 using FsCheck.Xunit;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Immutive.ValueCollections.Tests;
 
@@ -540,5 +541,45 @@ public sealed class BuilderModelProperties
     {
         yield return Throw();
         static T Throw() => throw new InvalidOperationException("The rejected range must not enumerate its input.");
+    }
+}
+
+public sealed class DictionaryAssignmentTests(ITestOutputHelper output)
+{
+    [Theory]
+    [InlineData(ValueDictionaryStorage.PersistentHash)]
+    [InlineData(ValueDictionaryStorage.Hash)]
+    [InlineData(ValueDictionaryStorage.Frozen)]
+    [InlineData(ValueDictionaryStorage.Sorted)]
+    [InlineData(ValueDictionaryStorage.SortedArray)]
+    public void Single_bulk_and_builder_assignments_preserve_value_semantics_and_the_original(ValueDictionaryStorage storage)
+    {
+        var keys = StringComparer.Ordinal;
+        var values = StringComparer.OrdinalIgnoreCase;
+        bool sorted = storage is ValueDictionaryStorage.Sorted or ValueDictionaryStorage.SortedArray;
+        var seed = new ValueDictionaryBuilder<string, string>(storage, keys, values, sorted ? keys : null);
+        seed.Add("k", "A");
+        var original = seed.Build();
+
+        foreach (string input in new[] { "a", "B" })
+        {
+            var single = original.SetItem("k", input);
+            var batch = original.SetItems([new("k", input)]);
+            var builder = original.ToBuilder();
+            builder["k"] = input;
+            var built = builder.Build();
+
+            // Observe the spelling separately from the equality contract.
+            output.WriteLine($"{storage} A -> {input}  SetItem={single["k"]}  SetItems={batch["k"]}  Builder={built["k"]}");
+            foreach (var result in new[] { single, batch, built })
+            {
+                Assert.Single(result);
+                Assert.Same(keys, result.KeyComparer);
+                Assert.Same(values, result.ValueComparer);
+                Assert.True(values.Equals(input, result["k"]));
+                Assert.Equal(values.Equals("A", input), original.Equals(result));
+            }
+            Assert.Equal("A", original["k"]);
+        }
     }
 }

@@ -112,6 +112,8 @@ Search comparison does not change the stored equality domain of the returned sna
 - Bulk extension methods validate a null source/input even when the supplied range is empty.
 - Dictionary `Add` accepts an existing key with an equal value as a no-op and rejects conflicting values. `SetItem` adds or replaces.
 
+In an unordered dictionary with `StringComparer.OrdinalIgnoreCase` as its `ValueComparer`, the values `"A"` and `"a"` compare equal. If you assign `"a"` to a key that holds `"A"`, equality alone does not tell you which spelling you will read back after `SetItem`, `SetItems`, or a builder assignment. If casing matters for display or export, use `StringComparer.Ordinal` for values or keep the display spelling separately.
+
 ## Specialized domains
 
 | Domain | Contract |
