@@ -4,11 +4,11 @@ The [Japanese release procedure](../ja/releasing.md) covers release requests, re
 
 `Immutive.ValueCollections` ships its analyzer in the same package and has its own version. The product definition in `eng/products.json` lists the package ID and tag prefix. Only `Directory.Build.props` defines the version. Staging and verification reject extra packages, a changed prefix or a second version source.
 
-For trial use, download the CI `release-candidate` artifact, verify the checksums and restore from an isolated local NuGet source. GitHub Packages is optional for sharing release candidates across environments. Check approval, access, available storage and retention before distribution. CI does not push to this registry. NuGet.org publication requires separate approval.
+For trial use, download the CI `release-candidate` artifact, verify the checksums and restore from an isolated local NuGet source. GitHub Packages is optional for sharing release candidates across environments. Check approval, access, available storage and retention before distribution. Ordinary pull requests do not push to this registry. NuGet.org publication requires separate approval.
 
 ## Verify an RC using GitHub Packages
 
-Run [GitHub Packages RC](../../.github/workflows/github-packages.yml) manually on main. The default `check` builds `X.Y.Z-rc.N` (positive X and N), exercises consumers and keeps verified nupkg files as Actions artifacts for 14 days. It neither registers nor removes packages. Artifacts in public repositories have different access controls from private packages. Keep confidential data out of them.
+Run [GitHub Packages RC](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/github-packages.yml) manually on main. The default `check` builds `X.Y.Z-rc.N` (positive X and N), exercises consumers and keeps verified nupkg files as Actions artifacts for 14 days. It neither registers nor removes packages. Artifacts in public repositories have different access controls from private packages. Keep confidential data out of them.
 
 Use a candidate newer than published versions. Verify the bundled analyzer with the runtime at the same version. Linux RC checks do not establish Windows support or replace formal quality assessment.
 

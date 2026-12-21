@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Immutive/.github
-          ref: 50c4da9a5eabd7cf18cbc5d1019ba2b3e99bc6ec
+          ref: e4a216004a6e5ec81acdafd1b7f1d62b0cfd08d2
           persist-credentials: false
           path: artifacts/rc-policy
       - name: Check delivery inputs with the pinned policy, without a registry token

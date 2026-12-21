@@ -6,7 +6,7 @@
 
 `Immutive.ValueCollections` は Analyzer を同梱して独立採番します。`eng/products.json` は対象 ID とタグの接頭辞を定め、版は `Directory.Build.props` の `Version` だけで管理します。候補作成と再検証では、対象の追加、接頭辞の変更、版の二重指定を拒否します。
 
-通常の試用には、CI の `release-candidate` を取得してチェックサムを照合し、隔離したローカル NuGet ソースから復元します。GitHub Packages は複数の開発環境で RC を共有する必要があるときの任意の配布先です。利用前に配布の承認、閲覧権限、残容量と保持期限を確認します。現在の CI はこのレジストリへ送信しません。NuGet.org への配布には別途承認が必要です。
+通常の試用には、CI の `release-candidate` を取得してチェックサムを照合し、隔離したローカル NuGet ソースから復元します。GitHub Packages は複数の開発環境で RC を共有する必要があるときの任意の配布先です。利用前に配布の承認、閲覧権限、残容量と保持期限を確認します。通常の PR ではこのレジストリへ送信しません。NuGet.org への配布には別途承認が必要です。
 
 ## リリースに使う情報
 
@@ -96,7 +96,7 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 
 ## GitHub Packages で RC を検証する
 
-[GitHub Packages RC](../../.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
+[GitHub Packages RC](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
 
 公開済みの版より新しい候補を使います。同梱 Analyzer と本体は同じ版で検査します。Linux の RC 検査は Windows での検証や正式な品質評価とは区別します。
 
