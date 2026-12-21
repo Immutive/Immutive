@@ -62,7 +62,7 @@ public sealed class Factory : IIncrementalGenerator
             }
             if (!IsSupported(property))
             {
-                Reject(property, "Use public get-only scalar auto-properties without initializers.", Shape);
+                Reject(property, "Use public get-only scalar auto-properties without partial, custom getters or initializers.", Shape);
                 return;
             }
         }
@@ -152,7 +152,9 @@ public sealed class Factory : IIncrementalGenerator
     }
 
     private static bool IsSupported(IPropertySymbol p) =>
-        !p.IsIndexer && !p.ReturnsByRef && !p.ReturnsByRefReadonly &&
+        // A partial definition can look like an auto-property but return a different value.
+        // partial の宣言側が get; でも、実装側で検証後の値を変えられる。
+        !p.IsPartialDefinition && !p.IsExtern && !p.IsIndexer && !p.ReturnsByRef && !p.ReturnsByRefReadonly &&
         p.GetMethod?.DeclaredAccessibility == Accessibility.Public && p.SetMethod == null &&
         p.Type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String or
             SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or

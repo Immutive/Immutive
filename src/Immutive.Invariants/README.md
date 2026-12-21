@@ -34,7 +34,7 @@ Arguments follow property declaration order. Use named arguments when a mix-up w
 
 ## Supported models / 対象モデル
 
-- **INV001** — One top-level, non-generic, sealed partial class or non-positional record. Use public get-only auto-properties without initializers. The generator owns the private constructor. 単一宣言の型が対象です。継承、追加コンストラクタ、可変状態、init、set は使用できません。
+- **INV001** — One top-level, non-generic, sealed partial class or non-positional record. Use public get-only auto-properties without initializers. Only the type is `partial`. The generator owns the private constructor. 単一宣言の型が対象です。型にだけ `partial` を付け、プロパティは初期値のない get 専用の自動プロパティにします。継承、追加コンストラクタ、可変状態、init、set は使用できません。
 - **INV002** — Declare at least one uniquely named static bool rule or inclusive `Range(int, int)` on an int property. Each argument matches a distinct property by position and type. Other validation attributes are rejected. 静的規則の引数は属性に列挙したプロパティの順序・型に合わせます。対応しない検証属性は診断します。
 - **INV003** — Call the factory even inside the type. 型の内部でもコンストラクタを直接呼び出せません。
 

@@ -138,6 +138,17 @@ Check(label.Validation?.Issues is [{ Code: "RequiredAttribute", Targets: ["$/Nam
     "Skip dependent rules for missing non-null inputs");
 label.Fields.Name.Set("");
 Check(label.Validation?.Issues is [{ Code: "NotEmpty" }], "An empty string still runs the declared rule");
+
+var parcel = ParcelLabel.StructureSchema.BeginEdit(ParcelLabel.Create("Box", "B"));
+parcel.Fields.Name.Set(null!);
+Check(parcel.Validation?.Issues is [{ Code: "RequiredAttribute" }, { Code: "MissingName", Warning: true }] &&
+    !await parcel.CommitConfirmedAsync((_, _) => throw new Exception("Saved a missing required name")),
+    "Only the warning accepting null can inspect the missing name");
+parcel.Fields.Name.Set("Large box");
+parcel.Fields.Alias.Set(null);
+Check(parcel.Validation?.Issues is [{ Code: "MissingAlias" }, { Code: "LongName", Warning: true }] &&
+    !ParcelLabel.TryCreate("Large box", null, out _, out var absent) && absent is [{ Code: "MissingAlias" }],
+    "The nullable invariant still runs and the length warning resumes after correction");
 Console.WriteLine("Invariants editing contracts passed (snapshots, drafts, translation, history, commits, asynchronous checks)");
 
 [GenerateInvariantFactory, GenerateStructureSchema("window"), GenerateStructureEdits]
@@ -168,6 +179,23 @@ public sealed partial class Label
 
     [Invariant(nameof(Name))]
     private static bool NotEmpty(string name) => name.Length > 0;
+}
+
+[GenerateInvariantFactory, GenerateStructureSchema("parcel-label"), GenerateStructureEdits]
+public sealed partial class ParcelLabel
+{
+    public string Name { get; }
+    public string? Alias { get; }
+
+    // These valid rule names also occur as parameters of the generated validation methods.
+    [Invariant(nameof(Alias), Code = "MissingAlias")]
+    private static bool args(string? alias) => alias != null;
+
+    [StructureRule(nameof(Name), Code = "LongName", Warning = true)]
+    private static bool row(string name) => name.Length <= 8;
+
+    [StructureRule(nameof(Name), Warning = true)]
+    private static bool MissingName(string? name) => name != null;
 }
 
 namespace InvariantsEditingContracts

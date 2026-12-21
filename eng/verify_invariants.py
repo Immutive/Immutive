@@ -56,6 +56,10 @@ def check_diagnostics(app, build, env, *, standalone):
         "NewInside": ("INV003", model("public static Sample Bypass() => new Sample(-1);")),
         "ImplicitNew": ("INV003", model("public static Sample Bypass() => new(-1);")),
         "Bypass.Designer": ("INV003", model("public static Sample Bypass() => new(-1);")),
+        # The declaration alone looks like an auto-property. A getter in the other part
+        # could return -2 after Create(2) checked the range 0..9.
+        "PartialGetter": ("INV001", model(prop="public partial int Value { get; }",
+                                           body="public partial int Value { get => -field; }")),
         "DynamicNew": ("INV003", model("public static Sample Bypass(dynamic x) => new Sample(x);")),
     }
     if standalone:

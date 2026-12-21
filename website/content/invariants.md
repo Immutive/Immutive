@@ -6,9 +6,13 @@ A delivery window can start and end at the same time. **The end must never prece
 
 {{code:invariantModel}}
 
-Declare the model in one place. The generator adds a private constructor and two public factories. Keep the state in get-only auto-properties. A public constructor, `set` or `init` would allow callers to bypass the rule.
+Declare a top-level, non-generic `sealed partial class` or a non-positional `sealed partial record` in one place. The generator adds a private constructor and two public factories.
 
-The static method receives values in the order specified by [`Invariant`](../api/invariants-invariantattribute/). Keep it free of side effects. Both properties are reported together if the check fails.
+- Apply `partial` to the type only. Use public get-only auto-properties without initializers. [INV001](../api/generator/#INV001) rejects custom getters and partial properties because they could return a different value from the one the factory checked.
+- Supported values are `bool`, `char`, signed and unsigned 8-, 16-, 32- and 64-bit integers, `float`, `double`, `decimal`, `string` and `string?`. Dates, enums, nullable value types, nested models and collections are outside this set.
+- For DataAnnotations, use inclusive `Range(int, int)` on an `int` property. [INV002](../api/generator/#INV002) rejects other validation attributes. Use a static method for custom conditions.
+
+The static method receives values in the order specified by [`Invariant`](../api/invariants-invariantattribute/). Keep it free of side effects and safe to call even when an input falls outside its range. Both properties are reported together if the check fails.
 
 ## Choose a factory {#create}
 
@@ -18,6 +22,10 @@ Use [`Create`](../api/generator/#Create) when a violation is exceptional. It thr
 
 - **10, 20** creates a window. **20, 20** also succeeds. On success `TryCreate` supplies a non-null model and an empty list.
 - **30, 20** returns `false`. The model is `null`. The list contains one violation with code `Order` and members `Start` and `End`. Show that message next to both controls.
+
+To change just the start time, pass the existing end time back to the factory with `DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors)`. If the new start is later than the end, `updated` is null and the original `window` stays unchanged.
+
+A null value for a `string` produces a `RequiredAttribute` violation. Only the invariants that need that value are deferred. For `string?`, the rule receives null.
 
 ## Run the example {#run}
 

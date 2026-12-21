@@ -217,7 +217,7 @@ public static partial class StructureValidation
     private static readonly ConditionalWeakTable<Type, Dictionary<string, MemberInfo>> MemberMaps = new();
     private static readonly ConditionalWeakTable<Type, Rule[]> Rules = new();
     private sealed record Rule(MethodInfo Method, StructureRuleAttribute Attribute, ParameterInfo[] Parameters,
-        Lazy<Func<object?[], bool>?> Generated, bool Invariant);
+        Lazy<Func<object?[], bool>?> Generated, bool Invariant, bool Factory);
 
     [RequiresUnreferencedCode("Preserve validation rule methods.")]
     private static Func<object?[], bool>? Bridge(Type type, MethodInfo rule)
@@ -248,6 +248,7 @@ public static partial class StructureValidation
     private static Rule[] RulesFor(Type type) => Rules.GetValue(type, static t =>
     {
         var found = new List<Rule>();
+        bool factory = t.IsDefined(typeof(GenerateInvariantFactoryAttribute), false);
         foreach (var method in t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static))
         {
             // Construction invariants always block saving, including confirmed commits.
@@ -260,7 +261,7 @@ public static partial class StructureValidation
                 attribute = new StructureRuleAttribute(invariant.Members.ToArray()) { Code = invariant.Code };
             }
             if (attribute != null)
-                found.Add(new(method, attribute, method.GetParameters(), new(() => Bridge(t, method)), invariant != null));
+                found.Add(new(method, attribute, method.GetParameters(), new(() => Bridge(t, method)), invariant != null, factory));
         }
         return found.ToArray();
     });
@@ -346,7 +347,7 @@ public static partial class StructureValidation
 
         path ??= E.StructurePath.Root;
         var rules = RulesFor(type);
-        foreach (var (rule, attr, parameters, generated, invariant) in rules)
+        foreach (var (rule, attr, parameters, generated, invariant, factory) in rules)
         {
             if (include != null ? !include(attr) : !AllInputsAvailable(attr)) continue;
             if (!rule.IsStatic || rule.IsGenericMethod || rule.ReturnType != typeof(bool) ||
@@ -358,9 +359,11 @@ public static partial class StructureValidation
             {
                 if (!values.TryGetValue(attr.Members[i], out var v) || v.Type != parameters[i].ParameterType)
                     throw new InvalidOperationException($"Invalid StructureRule: {type}.{rule.Name}");
-                // A missing required input already has its own diagnostic. Defer only dependent invariants.
-                if (invariant && v.Value is null && type.GetProperty(attr.Members[i]) is { } property &&
-                    Metadata(property).RequiredString)
+                // A missing factory input has its own diagnostic. A nullable StructureRule can still inspect it.
+                // 必須の文字列が欠けた場合も、null を受け取れる StructureRule は評価する。
+                if (factory && v.Value is null && v.Type == typeof(string) &&
+                    type.GetProperty(attr.Members[i]) is { } property && Metadata(property).RequiredString &&
+                    (invariant || new NullabilityInfoContext().Create(parameters[i]).WriteState != NullabilityState.Nullable))
                 {
                     missing = true;
                     break;

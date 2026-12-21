@@ -6,9 +6,13 @@
 
 {{code:invariantModel}}
 
-モデルは 1 か所で宣言します。生成器が非公開のコンストラクターと 2 つの公開ファクトリを追加します。状態は get 専用の自動実装プロパティにします。公開コンストラクターや `set`、`init` があると検証を迂回できるためです。
+最上位に非ジェネリックな `sealed partial class` または位置パラメーターのない `sealed partial record` を 1 か所で宣言します。生成器が非公開のコンストラクターと 2 つの公開ファクトリを追加します。
 
-静的メソッドには [`Invariant`](../api/invariants-invariantattribute/) で指定した順に値が渡ります。副作用のない規則を定義します。違反した場合は両方のプロパティが報告されます。
+- `partial` は型にだけ付けます。状態は初期値のない公開の get 専用自動プロパティにします。検証した値を getter で変更できないように、手書きの getter や `partial` プロパティは [INV001](../api/generator/#INV001) で拒否されます。
+- 値には `bool`、`char`、8・16・32・64 ビットの符号付き・符号なし整数、`float`、`double`、`decimal`、`string`、`string?` を使えます。日付、列挙型、null 許容の値型、子モデル、コレクションは対象外です。
+- DataAnnotations では `int` に対する両端を含む `Range(int, int)` を使えます。ほかの属性による検証は [INV002](../api/generator/#INV002) で拒否されます。独自の条件は静的メソッドで定義します。
+
+静的メソッドには [`Invariant`](../api/invariants-invariantattribute/) で指定した順に値が渡ります。範囲外の値でも例外を投げずに判定できる、副作用のない規則を定義します。違反した場合は両方のプロパティが報告されます。
 
 ## ファクトリを選ぶ {#create}
 
@@ -18,6 +22,10 @@
 
 - **10, 20** は有効な時間帯です。**20, 20** も成功します。`TryCreate` の成功時には非 null のモデルと空の一覧を受け取ります。
 - **30, 20** では戻り値が `false`、モデルが `null` です。一覧にはコードが `Order`、対象が `Start` と `End` の違反が 1 件入ります。両方の入力欄に理由を表示できます。
+
+一部だけを変更するときも、変更しない項目と一緒にファクトリへ渡します。例えば終了時刻を維持するには `DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors)` を使います。開始が終了を超えると `updated` は null になり、元の `window` は変わりません。
+
+`string` に null が渡ると `RequiredAttribute` 違反が返ります。その値を必要とする不変条件は保留し、ほかの条件は引き続き評価します。`string?` は null も規則に渡します。
 
 ## 手元で実行する {#run}
 
