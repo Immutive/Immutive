@@ -70,7 +70,8 @@ internal static partial class Program
                 CheckPair(Opaque(text.Foreground), (text.Background ?? view.Background) is { } brush
                     ? Opaque(brush) : bridge.BackColor, "WPF caption or diagnostic");
             Assert(native.All(l => l.GetPreferredSize(new(l.Width, 0)).Height <= l.Height && !l.AutoEllipsis) &&
-                managed.All(l => l.ActualHeight + 1 >= l.DesiredSize.Height && l.ActualWidth + 1 >= l.DesiredSize.Width) &&
+                managed.All(l => l.ActualHeight + 1 >= l.DesiredSize.Height &&
+                    l.ActualWidth + l.Margin.Left + l.Margin.Right + 1 >= l.DesiredSize.Width) &&
                 input.Height >= input.Font.Height && field.ActualHeight >= field.FontSize,
                 "Price, state marker and diagnostic must fit at the current font size");
         }

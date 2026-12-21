@@ -11,7 +11,7 @@ using WpfGrid = Immutive.StructuralView.Wpf.StructureGrid;
 
 internal static partial class Program
 {
-    private static void CheckHeaderInput()
+    private static void CheckHeaderInput(Action<Point> activate)
     {
         var original = new Shipment(new(1, 2),
             [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, null);
@@ -48,8 +48,8 @@ internal static partial class Program
             return null;
         }
 
-        // Pump real input and layout messages. Never substitute a menu command or invoke an automation pattern.
-        // 実際の入力と配置が反映されるまで待つ。メニューや自動操作パターンでの代替は行わない。
+        // Pump real input and layout messages. Check the result, even when a provider reports success.
+        // 実際の入力と配置が反映されるまで待つ。操作の成否は表示結果で判定する。
         DataGridColumnHeader Check(int count, int first, int priority, string expected)
         {
             var timer = Stopwatch.StartNew();
@@ -83,13 +83,13 @@ internal static partial class Program
         var point = left.PointToScreen(new Point(rect.Left + rect.Width / 2, rect.Top + rect.Height / 2));
         Assert(rect.Width > 0 && rect.Height > 0 && area.Contains(point) && left.RectangleToScreen(left.ClientRectangle).Contains(point),
             $"WinForms Price header outside the visible grid at {point}");
-        TapHeader(point);
+        activate(point);
         var target = Check(1, 9951, 1, "Price ↑1 Ascending");
         var center = target.PointToScreen(new(target.ActualWidth / 2, target.ActualHeight / 2));
         point = new Point((int)Math.Round(center.X), (int)Math.Round(center.Y));
         Assert(area.Contains(point) && bridge.RectangleToScreen(bridge.ClientRectangle).Contains(point),
             $"WPF Price header outside the visible grid at {point}");
-        TapHeader(point);
+        activate(point);
         Check(2, 10000, -1, "Price ↓1 Descending");
         Console.WriteLine("Windows Price header input: 10000 -> 9951 -> 10000, two changes, two accessible names, no edit");
     }

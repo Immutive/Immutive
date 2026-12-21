@@ -30,11 +30,12 @@ internal static partial class Program
                 $"interactive {Environment.UserInteractive}, pointer sizes {Marshal.SizeOf<PointerInfo>()}/{Marshal.SizeOf<TouchInfo>()}");
             device = CreateSyntheticPointerDevice(2, 1, 3);
             if (device == 0) throw new Win32Exception();
-            try { CheckHeaderInput(); }
+            try { CheckHeaderInput(TapHeader); }
             finally { DestroySyntheticPointerDevice(device); }
         }
+        else if (args is ["invoke"]) CheckHeaderInput(InvokeHeader);
         else if (args is ["check-colors"]) CheckSystemContrast();
-        else throw new ArgumentException("Expected touch or contrast.");
+        else throw new ArgumentException("Expected touch, invoke or contrast.");
     }
 
     private static void Assert(bool condition, string message)

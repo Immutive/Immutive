@@ -6,7 +6,7 @@ if ($LASTEXITCODE) { throw "Windows input check build failed" }
 # Start fresh processes so neither framework can reuse cached system settings.
 # 各検査で新しいプロセスを使い、システム設定のキャッシュを引き継がない。
 $failed = @()
-foreach ($case in 'touch', 'contrast') {
+foreach ($case in 'touch', 'invoke', 'contrast') {
     & "$PSScriptRoot/bin/Release/net10.0-windows/WindowsInput.exe" $case
     if ($LASTEXITCODE) { $failed += $case }
 }
