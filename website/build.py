@@ -87,10 +87,9 @@ def guide(ctx):
             result = label + "\n\n" + "\n\n".join(
                 code_block(f"dotnet package add {name} --version {version}", "sh") for name in ctx["packages"])
         text = text.replace("{{references}}", result)
-    if "{{quality}}" in text:
-        url = (ctx["base"] + "quality/invariants/report.html" if ctx["invariants_quality"] else
-               ctx["github"] + "/eng/quality/README.md")
-        text = text.replace("{{quality}}", url)
+    if route == "invariants" and ctx["invariants_quality"]:
+        text = text.replace("({{github}}/eng/quality/README.md)",
+                            "(" + ctx["base"] + "quality/invariants/report.html)")
     if "{{diagram}}" in text:
         text = text.replace("{{diagram}}", diagram(ctx))
     if "{{packages}}" in text:

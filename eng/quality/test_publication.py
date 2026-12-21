@@ -49,6 +49,13 @@ class InvariantsPublication(unittest.TestCase):
         report.bundle(self.source, self.pkg, self.out, self.expected, self.policy, self.history, RUN)
         self.raw = pub.write_record(self.out, VERSION, RUN, self.samples).read_bytes()
 
+    def test_incremental_metrics_need_their_own_baseline(self):
+        results = json.loads(self.raw)["comparison"]["metrics"]
+        by_name = {m["name"]: m for m in results}
+        for kind in ("unchanged", "model", "unrelated"):
+            self.assertEqual(by_name[kind + "_paired_build_ratio"]["status"], "no-baseline")
+        self.assertEqual(by_name["paired_build_ratio"]["status"], "review")
+
     def test_replay_and_versioned_page_require_the_exact_record(self):
         target = self.root / "replay"
         pub.replay(target, self.pkg, VERSION, SHA, self.raw, self.policy, self.history)

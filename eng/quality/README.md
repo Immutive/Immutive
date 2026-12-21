@@ -50,6 +50,6 @@ For PRs changing Invariants, the fixture or the quality workflow, CI checks that
 
 [履歴](history.json)の初期記録は [#276 の3回目](https://github.com/Immutive/StructuralView/actions/runs/50813756543/attempts/3) と [#277](https://github.com/Immutive/StructuralView/actions/runs/50818103070) の検証済みの開発候補です。以後は成果物の site/history.json の追記分をレビューし、採用した場合にだけコミットします。訂正は元の実行 URL を `supersedes`、理由を `reason` に指定して同じ版と条件で追記します。比較条件が変われば profile を更新します。
 
-[比較条件](policy.json)は同じ OS、CPU アーキテクチャ、SDK、対象と profile の直近の採用記録を使います。比較基準がなければ no-baseline。生成量、利用側 DLL・IL の増加、再ビルド時間比の15%超の増加を review として再測定します。15% は調査を始める暫定値です。実測時間だけでリリースを止めません。欠測・配布物の不一致は検査失敗になります。
+[比較条件](policy.json)は同じ OS、CPU アーキテクチャ、SDK、対象と profile の直近の採用記録を使います。比較基準がなければ no-baseline。生成量、利用側 DLL・IL の増加、再ビルド・各増分ビルドの時間比の15%超の増加を review として再測定します。初期履歴にない増分ビルドの3条件は初回に no-baseline と表示されます。15% は調査を始める暫定値です。実測時間だけでリリースを止めません。欠測・配布物の不一致は検査失敗になります。
 
-An increase in generated, DLL or IL bytes or a rise of more than 15% in the paired rebuild ratio requests review against the latest matching profile and environment. This provisional threshold triggers a new measurement. Missing required measurements or package mismatches fail validation.
+An increase in generated, DLL or IL bytes or a rise of more than 15% in a paired rebuild or incremental ratio requests review against the latest matching profile and environment. This provisional threshold triggers a new measurement. Missing required measurements or package mismatches fail validation.
