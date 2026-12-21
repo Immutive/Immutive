@@ -1,5 +1,6 @@
 """配布パッケージと各導入手順から、それぞれ空の場所に利用アプリを作る。"""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -283,6 +284,21 @@ def try_guide(package, source, version, sdk, document, *, online=False):
                 try_sources(source, root / app, examples[0], expected, dotnet)
 
 
+def _check_examples(package, source, version, versions, guides):
+    def check_sdk(sdk):
+        for guide in guides:
+            try_guide(package, source, version, sdk, guide)
+
+    # Only Verify may overlap the two SDKs. Each try_guide owns its home, cache and feed.
+    # 同じ SDK 内の手順は順番を保つ。全件の結果を取得し、片方の失敗も呼び出し元へ戻す。
+    if source == ROOT and os.environ.get("GITHUB_WORKFLOW") == "Verify":
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(check_sdk, versions))
+    else:
+        for sdk in versions:
+            check_sdk(sdk)
+
+
 def verify_quick_start(package, version, source=ROOT):
     check_pair(source / QUICK)
     filename = f"{PACKAGE}.{version}.nupkg"
@@ -290,8 +306,7 @@ def verify_quick_start(package, version, source=ROOT):
     for file in (source / QUICK, (source / QUICK).with_suffix(".ja.md")):
         if f"]({url})" not in file.read_text(encoding="utf-8"):
             raise RuntimeError(f"{file} の配布版へのリンクを確認してください。")
-    for sdk in sdks():
-        try_guide(package, source, version, sdk, QUICK)
+    _check_examples(package, source, version, sdks(), (QUICK,))
 
 
 def verify_usage(package, source=ROOT):
@@ -301,9 +316,7 @@ def verify_usage(package, source=ROOT):
         raise RuntimeError(f"導入例をビルドする SDK を確認してください。{versions}")
     if "-" not in version and (source / QUICK).is_file():
         verify_quick_start(package, version, source)
-    for sdk in versions:
-        for guide in [GUIDE, SKILL]:
-            try_guide(package, source, version, sdk, guide)
+    _check_examples(package, source, version, versions, (GUIDE, SKILL))
 
 
 if __name__ == "__main__":
