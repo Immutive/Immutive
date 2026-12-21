@@ -84,10 +84,8 @@ jobs:
         with:
           name: verification
           path: artifacts
-      - name: Verify the packed portable asset and minimum compiler host on .NET Framework
-        run: python eng/validate.py --legacy
-      - name: Verify the current packed candidate with trimming and Native AOT (Windows x64)
-        run: python eng/check_aot.py artifacts --candidate-report artifacts/verification.json --rid win-x64
+      - name: Verify .NET Framework, minimum compiler host, trimming and Native AOT (Windows x64)
+        run: python eng/windows_ci.py
       - name: Keep Framework execution and compiler compatibility evidence
         uses: actions/upload-artifact@v7.0.2
         if: always()
