@@ -9,9 +9,11 @@ from verify_matrix import TARGETS, launch
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def verify(root, feed, version, env):
+def verify(root, feed, version, env, *, standalone_only=False):
     for name, package in (("InvariantsContracts", "Immutive.Invariants"),
                           ("InvariantsEditingContracts", "Immutive.StructuralView.Editing")):
+        if standalone_only and package != "Immutive.Invariants":
+            continue
         app = root / name
         app.mkdir()
         for file in (ROOT / "tests" / name).iterdir():
