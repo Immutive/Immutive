@@ -96,6 +96,14 @@ internal static partial class Program
             !session.HasChanges, "Skip the hidden price, protect the computed amount and avoid partial updates");
         Command(2, "ShowColumn1");
         right.Columns[1].Visibility = System.Windows.Visibility.Visible;
+        view.GroupBy(price, true);
+        Assert(Equals(left.Rows[0].HeaderCell.Value, "5 (1)"), "The first price group starts in model order");
+        access = new(EditMode.Editable, AllowCopy: false);
+        session.Refresh();
+        Assert(left.Rows[0].HeaderCell.Value == null && !left.RowHeadersVisible &&
+            right.HeadersVisibility == W.DataGridHeadersVisibility.Column, "Clear restricted native row headers in place");
+        access = new(EditMode.Editable);
+        session.Refresh();
         view.Sort(price, true);
         access = new(EditMode.Editable, AllowCopy: false);
         session.Refresh();

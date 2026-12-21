@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using EditingDomain;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
@@ -17,6 +18,9 @@ static class ReversibleContracts
 
     internal static async Task Run(bool measure)
     {
+        CheckFloatingPoint<Half>();
+        CheckFloatingPoint<float>();
+        CheckFloatingPoint<double>();
         var culture = CultureInfo.InvariantCulture;
         var schema = TimingLog.StructureSchema;
         var original = new TimingLog([new(7, 1500), new(8, 1501)], "A");
@@ -155,6 +159,37 @@ static class ReversibleContracts
         }
         catch (ArgumentException) { }
         Check(price.Value == 5m && !other.HasChanges, "A rejected binding must leave the draft intact");
+    }
+
+    // RV03. A nonzero input must not become zero, or lose digits before the inverse sees it.
+    private static void CheckFloatingPoint<T>() where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        var invariant = CultureInfo.InvariantCulture;
+        var session = TimingLog.StructureSchema.BeginEdit(new TimingLog([], "1.5"));
+        var field = session.Fields.Note;
+        int inversions = 0;
+        var units = new EditConversions().Add(field, "s", text => T.Parse(text, invariant),
+            value => { inversions++; return value.ToString("R", invariant); });
+        var cell = units.Bind(field, Allow, invariant);
+        foreach (var (text, error) in new[]
+        {
+            ("1e-999", EditInputError.Inexact), ("-1e-999", EditInputError.Inexact),
+            ("1e999", EditInputError.Overflow), ("-1e999", EditInputError.Overflow),
+            ("2.2500000000000001", EditInputError.Inexact), ("NaN", EditInputError.Format)
+        })
+            Check(!cell.Input(text) && inversions == 0 && field.Value == "1.5" &&
+                field.InputError == error && field.InvalidUnit == "s" && field.InvalidText == text &&
+                !session.TryBuild(out _, out _), $"Reject {typeof(T).Name} {text}");
+
+        Check(cell.Input("1e1") && field.Value == "10" && cell.Input("001.2300") && field.Value == "1.23" &&
+            cell.Input("0e-999") && field.Value == "0", "Equivalent numeric spellings");
+        var de = units.Bind(field, Allow, CultureInfo.GetCultureInfo("de-DE"));
+        Check(de.Input("  +123,00e-2 ") && field.Value == "1.23" && !de.Input("2,2500000000000001") &&
+            field.InputError == EditInputError.Inexact && field.Value == "1.23", "Localized precision");
+        foreach (var culture in new[] { invariant, CultureInfo.GetCultureInfo("de-DE"), CultureInfo.GetCultureInfo("ar-EG") })
+        foreach (var value in new[] { T.Epsilon, -T.Epsilon, T.Pi, T.MinValue, T.MaxValue })
+            Check(units.Bind(field, Allow, culture).Input(value.ToString("R", culture)) &&
+                T.Parse(field.Value, invariant) == value, $"Round trip {typeof(T).Name} {value} in {culture}");
     }
 
     private static void Measure(EditConversions units, TimingLog original)

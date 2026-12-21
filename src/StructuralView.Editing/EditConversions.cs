@@ -55,7 +55,7 @@ public sealed class EditConversions
                 if (parse != null) value = parse(text, culture);
                 else
                 {
-                    var result = Scalar<TView>.ParseExact(text, culture);
+                    var result = Scalar<TView>.ParseExact(text, culture, requireRoundTrip: true);
                     if (result.Error != null) return (default!, result.Error);
                     value = result.Value;
                 }

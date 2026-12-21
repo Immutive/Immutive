@@ -167,6 +167,8 @@ public sealed partial class StructureGrid : DataGridView
 
     private void AfterEdit(Action action) => BeginInvoke(action);
 
+    private bool rowHeadings;
+
     private void DisplayRows(Field[] fields, bool rebuild, bool columnsChanged, List<string?> headings)
     {
         if (rebuild)
@@ -188,12 +190,15 @@ public sealed partial class StructureGrid : DataGridView
         }
         if (EditingControl is TextBox text && CurrentCell is { } current)
             text.ShortcutsEnabled = At(current.RowIndex, current.ColumnIndex)?.Cell?.Access.CanCopy == true;
-        RowHeadersVisible = headings.Any(h => !string.IsNullOrEmpty(h));
-        if (RowHeadersVisible)
-        {
+        bool clearHeadings = rowHeadings && !rebuild;
+        RowHeadersVisible = rowHeadings = headings.Any(h => !string.IsNullOrEmpty(h));
+        if (rowHeadings)
             RowHeadersWidthSizeMode = DataGridViewRowHeadersWidthSizeMode.AutoSizeToDisplayedHeaders;
+        // Revoking permission can leave the rows in the same order. Clear the native header
+        // values too, even when the host or an accessibility client reveals them again.
+        // 権限変更で行を作り直さないときも、非表示になった見出しの値を残さない。
+        if (rowHeadings || clearHeadings)
             for (int i = 0; i < headings.Count; i++) Rows[i].HeaderCell.Value = headings[i];
-        }
         for (int i = 0; i < data.Length; i++)
             for (int j = 0; j < fields.Length; j++)
             {

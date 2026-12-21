@@ -883,7 +883,7 @@ Why input could not produce a storage value.	入力を保存単位の値に変�
 The input is incomplete or malformed.	入力が未完成か、書式が正しくありません。
 The value is outside the supported numeric range.	値が扱える数値の範囲を超えています。
 Converting back would change the parsed view value.	保存単位を経由すると入力から読み取った値に戻りません。
-Reusable typed conversions for the fields of one schema. Configure before binding any views.	同じスキーマの項目に使い回せる型付きの変換です。ビューに結び付ける前に設定します。
+Reusable typed conversions for the fields of one schema instance. Configure before binding any views.	同じスキーマインスタンスの項目で共有できる型付きの変換です。ビューに結び付ける前に設定します。
 Define the unit for a field or an entire repeated column. Omit the inverse to make it read-only. The inverse must round-trip through toView. Formatting may round. Use a distinct unit for each representation.	項目または繰り返しの列全体の単位を設定します。逆変換を省くと読み取り専用です。逆変換後に toView で入力値に戻せる必要があります。表示は丸められます。各表現には別々の単位名を付けてください。
 Bind a live field with its access policy. Unconfigured fields use standard scalar formatting.	現在の項目にアクセス規則を適用して結び付けます。変換を指定していない項目には標準の単一値の書式を使います。
 Source unit of the unconverted text, or null for ordinary input.	変換できなかった入力の単位です。通常の入力では null です。

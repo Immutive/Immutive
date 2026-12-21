@@ -97,6 +97,8 @@ Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) with `--editing`. A rep
 
 Give each unit a distinct identifier. This example accepts a decimal point. With `de-DE`, enter `2,25`. Use `decimal` for exact decimal quantities and pure functions covering your model’s range. A custom parser can signal malformed input with `FormatException` and overflow with `OverflowException`. Other exceptions propagate. Parse without rounding and decide explicitly how empty input maps to a nullable value.
 
+For a conversion through `Half`, `float` or `double`, the built-in parser also checks that round-trip formatting preserves the significant digits you entered. For example, `2.2500000000000001` cannot be kept as a `double`. A nonzero input that becomes zero is inexact. Binary floating-point arithmetic still has finite precision. A custom parser is responsible for detecting loss in the original text.
+
 ## Revert a value, undo or redo a change {#history}
 
 | Goal | Call | Effect |

@@ -174,7 +174,7 @@ internal static partial class Program
         };
         actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open, products,
             new System.Windows.Forms.Label { Text = "Address access", AutoSize = true }, access, blockSite, saveOrders,
-            filtered, total, find, ThemePicker(forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]),
+            filtered, total, find, ThemePicker([leftGrid, leftOrders], [rightGrid, rightOrders], forms, wpf),
             TextScale(largeFont, forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]), status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
@@ -656,7 +656,8 @@ internal static partial class Program
         }
         session.Changed += (_, _) => Refresh();
         Refresh();
-        actions.Controls.AddRange(new Control[] { move, undo, redo, reset, restrict, summary });
+        var theme = ThemePicker([left], [right]);
+        actions.Controls.AddRange(new Control[] { move, undo, redo, reset, restrict, theme, summary });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Exception? failure = null;
@@ -687,11 +688,9 @@ internal static partial class Program
                 return panel.Children.OfType<WpfGrid>().Single();
             }
             var managed = Child(1);
-            left.DefaultCellStyle.BackColor = Color.Lavender;
-            right.Resources["StructuralView.WarningBackground"] = System.Windows.Media.Brushes.Lavender;
-            left.StateColors = new(Color.Azure, Color.Khaki, Color.LightPink);
-            Assert(native.DefaultCellStyle.BackColor == Color.Lavender && native.StateColors == left.StateColors &&
-                managed.TryFindResource("StructuralView.WarningBackground") == System.Windows.Media.Brushes.Lavender,
+            theme.SelectedIndex = 2;
+            Assert(native.DefaultCellStyle.BackColor == Color.AliceBlue && native.StateColors == left.StateColors &&
+                managed.TryFindResource("StructuralView.WarningBackground") == System.Windows.Media.Brushes.Khaki,
                 "Open child grids follow their host");
             Assert(native.RowCount == 2 && managed.Items.Count == 2 && native.Visible,
                 $"Expected two visible rows, WinForms={native.RowCount} ({native.Bounds}, visible={native.Visible}), WPF={managed.Items.Count}");
@@ -819,7 +818,8 @@ internal static partial class Program
         var reject = new CheckBox { Text = "Reject save", AutoSize = true };
         var status = new System.Windows.Forms.Label { AutoSize = true };
         var summary = new System.Windows.Forms.Label { AutoSize = true };
-        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, status });
+        var theme = ThemePicker([native], [managed]);
+        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, theme, status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         var folder = Directory.CreateTempSubdirectory("shipment-demo-");
@@ -918,7 +918,11 @@ internal static partial class Program
             slider.Value = 13;
             reject.Checked = true;
             Assert(!await Save() && large.HasChanges && Price().Value == 13, "Retain rejected draft");
+            theme.SelectedIndex = 1;
+            CheckRows(48, 9998);
+            Assert(large.HasChanges && Price().Value == 13, "Keep rejected draft through theme switch");
             reject.Checked = false;
+            theme.SelectedIndex = 2;
             Assert(await Save() && !large.HasChanges, "Save retry");
             var saved = await store.ReadAsync();
             Assert(saved.Parcels.Length == 10000 && saved.Parcels[^1] == new Parcel(10000, 13, 3) &&

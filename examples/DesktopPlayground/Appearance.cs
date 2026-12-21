@@ -36,7 +36,7 @@ internal static partial class Program
         return scale;
     }
 
-    private static ComboBox ThemePicker(FormsEditor forms, WpfEditor wpf, FormsGrid[] native, WpfGrid[] managed)
+    private static ComboBox ThemePicker(FormsGrid[] native, WpfGrid[] managed, FormsEditor? forms = null, WpfEditor? wpf = null)
     {
         var picker = new ComboBox { AccessibleName = "Editor theme", DropDownStyle = ComboBoxStyle.DropDownList };
         picker.Items.AddRange(["System", "Dark", "Custom"]);
@@ -47,17 +47,22 @@ internal static partial class Program
             var colors = dark ? new EditorColors(Color.DarkSlateBlue, Color.SaddleBrown, Color.Maroon)
                 : custom ? new EditorColors(Color.PaleTurquoise, Color.Khaki, Color.LightPink)
                 : new EditorColors(Color.LemonChiffon, Color.PeachPuff, Color.MistyRose);
-            forms.StateColors = colors;
-            forms.ForeColor = dark ? Color.White : SystemColors.ControlText;
-            forms.BackColor = dark ? Color.FromArgb(35, 39, 51) : custom ? Color.AliceBlue : SystemColors.Control;
+            var background = dark ? Color.FromArgb(35, 39, 51) : custom ? Color.AliceBlue : SystemColors.Control;
+            if (forms != null)
+            {
+                forms.StateColors = colors;
+                forms.ForeColor = dark ? Color.White : SystemColors.ControlText;
+                forms.BackColor = background;
+            }
             foreach (var grid in native)
             {
                 grid.DefaultCellStyle.ForeColor = dark ? Color.White : SystemColors.WindowText;
-                grid.DefaultCellStyle.BackColor = dark || custom ? forms.BackColor : SystemColors.Window;
-                grid.BackgroundColor = dark || custom ? forms.BackColor : SystemColors.AppWorkspace;
+                grid.DefaultCellStyle.BackColor = dark || custom ? background : SystemColors.Window;
+                grid.BackgroundColor = dark || custom ? background : SystemColors.AppWorkspace;
                 grid.StateColors = colors;
             }
-            foreach (var host in managed.Cast<W.Control>().Append(wpf))
+            IEnumerable<W.Control> hosts = managed;
+            foreach (var host in wpf == null ? hosts : hosts.Append(wpf))
             {
                 host.Foreground = dark ? B.White : X.SystemColors.ControlTextBrush;
                 host.Background = dark ? B.MidnightBlue : custom ? B.AliceBlue : X.SystemColors.WindowBrush;
@@ -71,7 +76,9 @@ internal static partial class Program
                 if (host is WpfGrid grid)
                 {
                     grid.RowBackground = host.Background;
-                    grid.Resources[typeof(W.DataGridCell)] = CellTheme(host.Background);
+                    var style = CellTheme(host.Background);
+                    style.Setters.Add(new X.Setter(W.Control.ForegroundProperty, host.Foreground));
+                    grid.Resources[typeof(W.DataGridCell)] = style;
                 }
             }
         };
@@ -109,7 +116,7 @@ internal static partial class Program
         using var right = WpfGrid.Create(session, parcels, culture: CultureInfo.InvariantCulture);
         using var form = FormsEditor.Create(session, culture: CultureInfo.InvariantCulture);
         using var view = WpfEditor.Create(session, culture: CultureInfo.InvariantCulture);
-        using var picker = ThemePicker(form, view, [left], [right]);
+        using var picker = ThemePicker([left], [right], form, view);
         using var large = new Font(form.Font.FontFamily, form.Font.SizeInPoints * 1.5f);
         using var scale = TextScale(large, form, view, [left], [right]);
         using var host = new Form { ClientSize = new Size(1080, 430), ShowInTaskbar = false };
