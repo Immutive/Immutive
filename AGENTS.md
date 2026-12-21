@@ -2,7 +2,7 @@
 
 ## 適用する開発方針
 
-[Immutive 共通開発方針 第3版](https://github.com/Immutive/.github/blob/0dc1024831f5bd4aa93992470704bb7e7d774976/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
+[Immutive 共通開発方針 第4版](https://github.com/Immutive/.github/blob/e3e4da4c92e2efeef2c4d60415e93106895a2510/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
 [共通開発手順](https://github.com/Immutive/.github/blob/36a1dc05563a01a7fb7bf095f7ce677d77611354/.agents/skills/immutive-development/SKILL.md)の[手元の固定版](.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使える。製品固有の契約と検査は本書を参照する。
 
