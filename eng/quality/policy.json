@@ -1,0 +1,23 @@
+{
+  "profile": "invariants-40-v1",
+  "package": "Immutive.Invariants",
+  "metrics": {
+    "generated_source": {
+      "unit": "B",
+      "review_percent": 0
+    },
+    "consumer_dll": {
+      "unit": "B",
+      "review_percent": 0
+    },
+    "consumer_il": {
+      "unit": "B",
+      "review_percent": 0
+    },
+    "paired_build_ratio": {
+      "unit": "x",
+      "review_percent": 15
+    }
+  },
+  "reproduce": "python3 eng/dev.py check invariants-quality で再測定。元の記録は同じコミットで python3 eng/quality/report.py verify source.json Immutive.Invariants.$VERSION.nupkg . --id Immutive.Invariants --version \"$VERSION\" --commit \"$SHA\" で照合。配布版では GitHub Release のファイルを使う。"
+}

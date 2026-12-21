@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "eng"))
 import verify_nuget as nuget
 from package_set import DEPENDENCIES
+from quality import publication
 
 REPO = "Immutive/StructuralView"
 COPY = re.compile(r"website/(?:content/[\w.-]+\.md|reference/(?:translations|supplement|guidance)\.tsv)")
@@ -48,7 +49,7 @@ def verified_main(sha):
     return run["id"]
 
 
-def release_packages(version, release, sha):
+def release_packages(version, release, sha, quality_out=None):
     # Accept only known, dependency-closed sets from the official, signed release.
     # Presence in the development tree alone never authorizes a package.
     assets = {asset["name"] for asset in release["assets"]}
@@ -59,9 +60,17 @@ def release_packages(version, release, sha):
     digest = re.search(r"^\*\*SHA-256\*\*\s+`([0-9a-f]{64})`\s*$", release["body"] or "", re.M)
     if not digest:
         raise ValueError(f"No release digest for {version}")
+    proof = None
+    if output("git", "ls-tree", "--name-only", sha, "--", publication.MARKER):
+        if names != list(DEPENDENCIES):
+            raise ValueError("Expected the complete Invariants release set")
+        release, proof = publication.separate(release, version, nuget.download)
     downloads = nuget.check_metadata(release, version, sha, digest.group(1), names)
     for name, (url, checksum) in downloads.items():
-        expected = nuget.check_package(nuget.download(url), version, sha, checksum, name)
+        data = nuget.download(url)
+        expected = nuget.check_package(data, version, sha, checksum, name)
+        if name == publication.PACKAGE and proof is not None:
+            publication.from_tag(ROOT, quality_out, data, version, sha, proof)
         if not nuget.check_published(ROOT, version, expected, name, preflight=True):
             raise ValueError(f"{name} {version} is not yet indexed on NuGet.org. Retry after publication.")
     return names
@@ -83,7 +92,7 @@ def source_tree(sha, patch):
             output("git", "worktree", "remove", "--force", str(source))
 
 
-def build(archive, version, sha, revision, source, packages=None):
+def build(archive, version, sha, revision, source, packages=None, quality=None):
     # Run the build and browser in an isolated scratch directory without GitHub credentials.
     env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "GITHUB_OUTPUT"}}
     with TemporaryDirectory() as tmp:
@@ -92,7 +101,12 @@ def build(archive, version, sha, revision, source, packages=None):
         def run(script, *args):
             subprocess.run([sys.executable, "website/" + script, *args], check=True, cwd=source, env=env)
 
+        if version == "next":
+            subprocess.run([sys.executable, "eng/dev.py", "check", "invariants-quality"],
+                           cwd=source, env=env, check=True)
+            quality = source / "artifacts/quality/invariants/site"
         run("build.py", "--version", version, "--sha", sha, "--output", site,
+            *(["--invariants-quality", quality] if quality else []),
             *(["--packages", *packages] if packages else []))
         run("check.py", "--site", site)
         run("browser_test.py", "--site", site)
@@ -116,10 +130,13 @@ def reconcile(archive, sha, correction):
         commit = output("git", "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}")
         output("git", "merge-base", "--is-ancestor", commit, sha)
         verified_main(commit)
-        packages = release_packages(version, release, commit)
-        patch = ROOT / "website" / "errata" / (version + ".patch") if version == correction else None
-        with source_tree(commit, patch) as source:
-            build(archive, version, commit, sha if patch else commit, source, packages)
+        with TemporaryDirectory() as tmp:
+            evidence = Path(tmp) / "quality"
+            packages = release_packages(version, release, commit, evidence)
+            patch = ROOT / "website" / "errata" / (version + ".patch") if version == correction else None
+            with source_tree(commit, patch) as source:
+                build(archive, version, commit, sha if patch else commit, source, packages,
+                      evidence / "site" if evidence.is_dir() else None)
         updated.add(version)
     if correction and correction not in updated:
         raise ValueError("No matching public release")

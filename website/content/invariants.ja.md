@@ -101,3 +101,14 @@ dotnet run --project website/invariants
 <!-- validation -->
 すでに作成したモデルの問題箇所を調べるには [Validation](../validation/) を使います。`schema.Validate(model)` は完全なスキーマを使います。ファクトリの生成器は公開 `Validate` メソッドを追加しません。
 <!-- /validation -->
+
+## この版の品質報告 {#quality}
+
+[計測結果と再現手順]({{quality}})では、.NET 10 と 11 で検査したランタイムの行・分岐、40 型の生成量、利用側の DLL と IL、手書き版に対するビルド時間を確認できます。IL は DLL の内数です。時間比は計測環境での比較値です。
+
+<!-- next -->
+このページは開発候補を対象とします。公開版の保証範囲は、版を選び直して確認してください。
+<!-- /next -->
+<!-- stable -->
+[GitHub Release の対象パッケージと検証記録](https://github.com/Immutive/StructuralView/releases/tag/v{{version}})を確認してください。配布前の計測結果をそのまま示します。NuGet のリポジトリ署名付きファイルとはハッシュが異なります。
+<!-- /stable -->

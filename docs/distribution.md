@@ -105,6 +105,8 @@ The [distribution workflow](../.github/workflows/release-package.yml) requires r
 3. The workflow rechecks the remote tag and draft, then attaches all checked files and compares them with a fresh download. It never overwrites an asset. Find the SHA-256 in the workflow summary.
 4. Publication is a separate decision. After publication, download the file and compare its SHA-256 with the recorded digest.
 
+When the tag contains `eng/quality/policy.json`, the draft also receives the [Invariants quality record](../eng/quality/README.md). Copy the separate `**Invariants quality SHA-256**` line from the summary into the release notes and compare it with the attached JSON. The list of seven nupkg files and the NuGet queue both exclude this record. Never substitute a rebuilt package for the verified file.
+
 Tags with seven packages also run the local installation checks. Copy the `**SHA-256**` line from the workflow summary to the release notes. It hashes the checksum list in the dependency order above. Each line has a lowercase SHA-256, two spaces, the filename and an LF. For historical tags such as v0.4.0 use the Core file digest. If an upload is interrupted, inspect the draft and retry from an empty draft.
 
 Use the following steps with the Core file and its individual SHA-256. Check out the tag with its Git history and build in Release mode. Run the second command once for the draft and again for a fresh download after publication. Set `PACKAGE` to the downloaded file path and `SHA256` to the digest from the packaging workflow. The check runs offline against the tag, build output, embedded Source Link data and README links.

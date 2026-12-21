@@ -172,7 +172,11 @@ class Releases(unittest.TestCase):
 
     def test_nuget_absent_and_unpublished_dependency(self):
         release = {"assets": [{"name": f"{CORE}.1.0.0.nupkg"}], "body": "**SHA-256** `" + "0" * 64 + "`"}
-        with (patch.object(publish.nuget, "check_metadata", return_value={CORE: ("url", "sha")}),
+        with patch.object(publish, "output", return_value=publish.publication.MARKER):
+            with self.assertRaisesRegex(ValueError, "complete Invariants"):
+                publish.release_packages("1.0.0", release, SHA)
+        with (patch.object(publish, "output", return_value=""),
+              patch.object(publish.nuget, "check_metadata", return_value={CORE: ("url", "sha")}),
               patch.object(publish.nuget, "download"), patch.object(publish.nuget, "check_package"),
               patch.object(publish.nuget, "check_published", return_value=False)):
             with self.assertRaisesRegex(ValueError, "not yet indexed"):

@@ -147,13 +147,24 @@ def check_nuget(root, version, digest, published, pending=None):
     release = json.loads(download(f"{GITHUB_API}/releases/tags/v{version}"))
     # Select the contract from the reviewed tag, never from the number of uploaded assets.
     marker = "eng/package_set.py"
-    has_set = subprocess.check_output(["git", "ls-tree", "--name-only", commit, "--", marker],
-                                      cwd=root, text=True).strip() == marker
+    from quality import publication
+    files = subprocess.check_output(["git", "ls-tree", "--name-only", commit, "--", marker, publication.MARKER],
+                                    cwd=root, text=True).splitlines()
+    has_set = marker in files
+    proof = None
+    if publication.MARKER in files:
+        if not has_set:
+            raise ValueError("Expected the complete Invariants release set")
+        release, proof = publication.separate(release, version, download)
     downloads = check_metadata(release, version, commit, digest, DEPENDENCIES if has_set else (NAME,))
     queue = []
     try:
         for name, (url, checksum) in downloads.items():
-            expected = check_package(download(url), version, commit, checksum, name if has_set else None)
+            data = download(url)
+            expected = check_package(data, version, commit, checksum, name if has_set else None)
+            if proof is not None and name == publication.PACKAGE:
+                with TemporaryDirectory() as tmp:
+                    publication.from_tag(root, Path(tmp), data, version, commit, proof)
             print(f"{name} {version}  Git {commit}  SHA-256 {checksum}", flush=True)
             if published:
                 check_published(root, version, expected, name, commit=commit)
