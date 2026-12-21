@@ -22,7 +22,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check handoff` | 完了報告の前に進捗と全件の検査をまとめて実行します。 |
 | `trace [--base REF] [--roslyn] [--proposal FILE]` | 目的とコードの関係、整理候補を HTML と JSON に出力します。 |
 | `context` | 変更内容、ファイル、Git 差分から設計と検証先を検索します。 |
-| `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 |
+| `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 旧サイトに載る見出し（ベンチマークを含む）を変えた場合は、[準備](../site/README.ja.md)後に `python -m unittest discover -s site` で目次の文言も検査します。 |
 | `check contracts` | 軽量検査に続いてビルドし、仕様、実行例と配布物を検査します。`--aot` を付けると Linux x64 の Native AOT を検査します。 |
 | `check bookmarks --base REF` | 旧ガイドのパス、見出し ID、明示したアンカーを作業中の原稿と照合します。サイト用の Markdown 処理パッケージを使います。 |
 | `check website` | [v1 サイトの準備](../website/operations.ja.md)後、日英のガイド、API、実行プロジェクト、ブラウザーと版切替を検査します。公開操作は行いません。 |
@@ -30,6 +30,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check site --base REF` | 旧リンクの検査、サイトのビルド、Chromium での操作を順に実行します。[準備と期待結果](../site/README.ja.md) |
 | `check browser` | 手元のビルド済みサイトでブラウザー検査を繰り返します。入力を変更したら `check site` で作り直します。 |
 | `check packages --output artifacts/packages` | 開発版の全 7 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
+| `check candidate pack --feed artifacts/candidate` | [未公開の 1.0.0 候補](../docs/distribution.ja.md)を一度だけ作り、一覧の SHA-256 を `apps`、`desktop`、`website` の検査に渡す。 |
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
 | `check nuget VERSION --sha256 HASH` | GitHub の公開版、タグと配布物を照合する。`--published` を付けると NuGet.org の署名と両 SDK での導入も検査する。[手順](#github-の配布物を-nugetorg-で公開する) |
 | `check published` | [版別サイト](../website/operations.ja.md)の既定版と NuGet の旧入口を HTTPS で開き、開発版を HEAD と照合します。ZIP、日英の検索、入門、C# の動作を検査します。公開処理は行いません。 |
@@ -52,6 +53,8 @@ dotnet run --project eng/BlazorModes/Host -- --urls http://127.0.0.1:5087 --envi
 `http://127.0.0.1:5087/server` を開き、`/wasm` と `/auto` でも同じ操作を確認します。Tab で **Edit scores** に移り、Enter で表を開きます。2 番目の 5 だけを 6 に変更し、Tab で確定します。**Scores** 内の **Move second score up** で `[6, 5]` になり、**Undo** で `[5, 6]` に戻ります。**Saved scores** は同じ欄の **Save** を押すまで `[5, 5]` のままで、保存後に `[5, 6]` になります。保存先はメモリで、再読み込みすると初期値に戻ります。
 
 `python eng/verify_editing.py` は配布物を作り、[手書き版](ManualShipment.cs)と生成版を[同じ Blazor 画面](EditingRender.cs)に接続します。初期表示、不正入力、取消、訂正、保存後を照合してから、空行と行コメントを除く物理行数を表示します。手書き版では編集用の型と呼び出し、生成版では編集属性を置いた行と呼び出しを数えます。共通のモデル、スキーマ、UI、保存、テストを除き、このモデルの更新処理を結び付ける記述だけを比較します。
+
+`python eng/verify_editing.py --measure` は同じパッケージを使って、秒入力の直接バインドと型付き変換を1万回、固定条件と列指定の抽出・整列・グループ化を50行と1万行で比べます。保存値、行キー、見出し、表示中のページを照合したうえで経過時間と実行スレッドの割当量を出します。Blazor の HTML 描画、Windows の画面操作、ブラウザーの DOM は別々の測定です。
 
 `python eng/verify_desktop.py` は Windows の例をビルドします。Windows では両方の UI で、保存を拒否した後の再試行と一時ファイルの再読込まで確認します。`--clipboard` はクリップボードを上書きするため、使い捨ての Windows 環境でだけ指定してください。実際の Excel、読み上げ、タッチ、倍率の異なるモニターでの操作は、[Windows の手順](../docs/editing.ja.md#windows-で同じデータを共有する)と[受入項目](https://github.com/Immutive/StructuralView/issues/191)に沿って確認します。
 

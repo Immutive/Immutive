@@ -12,7 +12,7 @@ Git で取得したソースから [検証手順](verification.ja.md) を実行�
 
 ## 開発版をローカルで試す
 
-v0.4.0 の配布物は本体のみです。開発中の検証・編集・UI を試す場合は、リポジトリのルートで次のコマンドを実行します。出力先には存在しないディレクトリを指定します。
+v0.4.0 の配布物は本体のみです。開発中の検証・編集・UI を試す場合は、検査するコミットをチェックアウトし、リポジトリのルートで次のコマンドを実行します。出力先には存在しないディレクトリを指定します。C# や Razor のソースがコミットと異なる場合は Source Link の照合で止まります。
 
 ```sh
 python eng/dev.py check packages --output artifacts/packages
@@ -20,9 +20,31 @@ python eng/dev.py check packages --output artifacts/packages
 
 [パッケージ構成](../eng/package_set.py)に従い、本体、`Immutive.Invariants`、`Validation`、`Editing`、`Blazor`、`WinForms`、`Wpf` の順で、共通のプレリリース版を付けた 7 個の nupkg を作成します。各ファイルの依存関係、XML ドキュメント、ソースのコミットを照合し、各パッケージを単独で参照したプロジェクトで生成コードをビルドします。デスクトップ UI の実行検査には Windows が必要です。
 
+7 個の実行時 DLL と 2 個の生成器 DLL には [Release ビルド](../src/Directory.Build.props)で Portable PDB を埋め込みます。検査は nupkg を直接開き、各 DLL の CodeView、Source Link のコミット、C# と Razor のファイル名・内容、埋め込んだ生成ファイルを確認します。開発版の一時ビルドでは、生成した C# に限りプロジェクト別の `/_1/obj/` 以下も使います。共有ソースも Git の同じコミットで照合します。
+
 不変条件を検証するファクトリだけを生成する場合は `Immutive.Invariants` を参照します。生成器とアナライザーを同梱しており、StructuralView 本体は不要です。本体だけを参照しても Invariants は導入されません。
 
 スキーマを使った検証には `Immutive.StructuralView.Validation`、編集には `Immutive.StructuralView.Editing` を直接参照します。UI には対応するアダプターを指定します。出力したディレクトリを NuGet の取得元に追加し、コマンドの最後に表示される版に統一してください。Validation は本体と Invariants に依存し、両方の生成器を利用できます。Blazor や Windows 向けの Microsoft 製パッケージは NuGet.org から取得できます。
+
+## 未公開の 1.0.0 候補を検査する
+
+確認するコミットで [Unpublished candidate](../.github/workflows/candidate.yml) を実行します。Linux で版を 1.0.0 に指定し、7 パッケージを一度だけ作成してデバッグ情報を検査します。検査用の成果物の保存期間は 14 日です。プロジェクトの版やタグは変更せず、NuGet・Releases・Pages に公開する操作も行いません。
+
+手元で実行する場合は Linux x64 で変更のない作業ツリーから始め、新規のディレクトリを指定します。Windows でも**同じコミット**を取得し、同じパスに 7 ファイルすべてをコピーします。`HASH` は `pack` が表示した一覧全体の SHA-256 に置き換えます。各検査は利用前に 7 ファイルが一覧と一致することと、ビルド元のコミットを確認します。
+
+```sh
+python eng/dev.py check candidate pack --feed artifacts/candidate
+python eng/dev.py check candidate apps --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate website --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HASH
+```
+
+- **Linux x64**。`apps` で SDK 10 の利用例、.NET 10・11 のガイド例、生成したファクトリ、編集、Blazor の描画、Core の Native AOT を検査します。`website` には [Chromium の準備](../website/operations.ja.md)が必要です。パッケージの版を固定して日英サイトを生成し、復元したファイル、API リファレンス、サンプル ZIP とブラウザーでの動作を照合します。
+- **Windows**。`desktop` で .NET 10・11 の WinForms、WPF とクリップボードを検査します。
+
+`apps` では Editing 経由のアナライザーを含め、生成器の正常利用と誤用を検査し、行の抽出・単位変換・Blazor の描画を計測します。[Core の比較](../eng/paired/run.py)では同じ nupkg の生成・Reflection・選択を計測します。候補が固まったら `python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external` を手動で実行して外部 4 製品と比べます。時間と割り当ての比較は結果が一致する条件に限ります。入力、結果と除外理由は `artifacts/paired` で確認できます。[より広い競合比較](../benchmarks/Competitors/README.ja.md)は別途ソースからビルドします。
+
+対象コミット、ワークフロー、ハッシュ、実機確認の残件を [#16](https://github.com/Immutive/StructuralView/issues/16) に記録します。公開前にはタグから作成した配布物を改めて確認します。
 
 ## インストールした版をデバッグする
 

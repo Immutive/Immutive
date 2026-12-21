@@ -29,6 +29,14 @@
             <button id="vc-error" @onclick="Error">@T("Go to duplicate SKU or invalid input", "コードの重複または入力エラーに移動")</button>
         }
         <span role="status">@notice</span>
+        <div style="display:grid;grid-template-columns:2rem 4rem 1fr 1fr;gap:.25rem;align-items:center">
+            <button type="button" id="vc-order" style="grid-column:2" @onclick="Order"
+                    aria-label="@(descending ? T("Sort IDs ascending", "ID を昇順にする") : T("Sort IDs descending", "ID を降順にする"))">
+                ID @(descending ? "↓" : "↑")
+            </button>
+            <strong>@T("SKU", "コード")</strong>
+            <strong>@T("Units", "数量")</strong>
+        </div>
         <div id="vc-scroll" tabindex="0" style="height:288px;overflow:auto;overflow-anchor:none">
             <Virtualize Items="@ids" Context="id" ItemSize="48" OverscanCount="4">
                 <div @key="id" style="display:grid;grid-template-columns:2rem 4rem 1fr 1fr;height:48px;align-items:center;gap:.25rem">
@@ -52,6 +60,7 @@
     private string T(string en, string ja) => Japanese ? ja : en;
     private CatalogEditor? catalog;
     private int[] ids = [];
+    private bool descending;
     private readonly HashSet<int> selected = [];
     private (int Id, bool Sku)? focus;
     private string notice = "";
@@ -60,6 +69,11 @@
     {
         catalog = new(10000);
         ids = catalog.Ids.ToArray();
+    }
+    private void Order()
+    {
+        descending = !descending;
+        ids = catalog!.OrderedIds(descending);
     }
     private void Pick(int id, bool on)
     {
@@ -81,12 +95,13 @@
         if (catalog == null || selected.Count != 1 || !catalog.AllowRename || catalog.Invalid) return;
         int id = catalog.Replace(selected.Single());
         selected.Clear();
-        ids = catalog.Ids.ToArray();
+        ids = catalog.OrderedIds(descending);
         Remember(id, true);
     }
     private void Reset()
     {
         catalog!.Reset();
+        descending = false;
         ids = catalog.Ids.ToArray();
         selected.Clear();
         focus = null;

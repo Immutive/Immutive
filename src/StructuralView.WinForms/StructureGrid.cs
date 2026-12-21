@@ -16,6 +16,12 @@ public sealed partial class StructureGrid : DataGridView
         ColumnWidthChanged += (_, _) => PlaceTable();
         RowHeightChanged += (_, _) => PlaceTable();
         Resize += (_, _) => PlaceTable();
+        FontChanged += (_, _) => ApplyHost();
+        DefaultCellStyleChanged += (_, _) => ApplyHost();
+        RowsDefaultCellStyleChanged += (_, _) => ApplyHost();
+        AlternatingRowsDefaultCellStyleChanged += (_, _) => ApplyHost();
+        GridColorChanged += (_, _) => ApplyHost();
+        BackgroundColorChanged += (_, _) => ApplyHost();
     }
 
     /// <inheritdoc/>
@@ -24,6 +30,7 @@ public sealed partial class StructureGrid : DataGridView
         if (disposing)
         {
             DetachGrid();
+            ClearHeaderMenus();
             defaultMenu?.Dispose();
             defaultMenu = null;
         }
@@ -51,11 +58,13 @@ public sealed partial class StructureGrid : DataGridView
         }
         menu.Items.Add(new ToolStripSeparator());
         Add("SelectAll", ui.SelectAll, "Ctrl+A", SelectAll);
+        if (rowView != null) Add("ClearGrid", ui.ClearGrid, "", () => rowView?.Clear());
         menu.Opening += (_, _) =>
         {
             copy.Enabled = CopySelection() != null;
             pasteItem.Enabled = CanPasteHere();
         };
+        ApplyMenuTheme(menu);
         ContextMenuStrip = menu;
     }
 
@@ -81,6 +90,8 @@ public sealed partial class StructureGrid : DataGridView
     {
         var window = new Form { Text = title, Width = 580, Height = 330, ShowInTaskbar = false };
         detailWindow = window;
+        control.StateColors = colors;
+        ApplyHost();
         control.Dock = DockStyle.Fill;
         window.Controls.Add(control);
         window.FormClosed += (_, _) => { detailWindow = null; ClosedDetail(); };
@@ -127,6 +138,7 @@ public sealed partial class StructureGrid : DataGridView
         expanded = Rows[row].Cells[col];
         inlinePanel = panel;
         Controls.Add(panel);
+        ApplyHost();
         panel.BringToFront();
         PlaceTable();
     }
@@ -155,28 +167,38 @@ public sealed partial class StructureGrid : DataGridView
 
     private void AfterEdit(Action action) => BeginInvoke(action);
 
-    private void DisplayRows(StructureEditor.Entry[] fields, bool rebuild, List<string?> headings)
+    private bool rowHeadings;
+
+    private void DisplayRows(Field[] fields, bool rebuild, bool columnsChanged, List<string?> headings)
     {
         if (rebuild)
         {
             CancelEdit();
             Rows.Clear();
-            Columns.Clear();
-            foreach (var field in fields)
-                Columns.Add(field.Children != null || field.Table != null
-                    ? new DataGridViewButtonColumn { HeaderText = field.Label }
-                    : new DataGridViewTextBoxColumn { HeaderText = field.Label, SortMode = DataGridViewColumnSortMode.NotSortable });
+            if (columnsChanged)
+            {
+                ClearHeaderMenus();
+                Columns.Clear();
+                foreach (var field in fields)
+                    Columns.Add(field.Summary || field.Table
+                        ? new DataGridViewButtonColumn { HeaderText = field.Label }
+                        : new DataGridViewTextBoxColumn { HeaderText = field.Label, SortMode = DataGridViewColumnSortMode.NotSortable });
+                if (rowView != null) InstallHeaderMenus();
+            }
             if (data.Length > 0) Rows.Add(data.Length);
             ClearSelection();
         }
         if (EditingControl is TextBox text && CurrentCell is { } current)
             text.ShortcutsEnabled = At(current.RowIndex, current.ColumnIndex)?.Cell?.Access.CanCopy == true;
-        RowHeadersVisible = headings.Any(h => !string.IsNullOrEmpty(h));
-        if (RowHeadersVisible)
-        {
+        bool clearHeadings = rowHeadings && !rebuild;
+        RowHeadersVisible = rowHeadings = headings.Any(h => !string.IsNullOrEmpty(h));
+        if (rowHeadings)
             RowHeadersWidthSizeMode = DataGridViewRowHeadersWidthSizeMode.AutoSizeToDisplayedHeaders;
+        // Revoking permission can leave the rows in the same order. Clear the native header
+        // values too, even when the host or an accessibility client reveals them again.
+        // 権限変更で行を作り直さないときも、非表示になった見出しの値を残さない。
+        if (rowHeadings || clearHeadings)
             for (int i = 0; i < headings.Count; i++) Rows[i].HeaderCell.Value = headings[i];
-        }
         for (int i = 0; i < data.Length; i++)
             for (int j = 0; j < fields.Length; j++)
             {
@@ -184,11 +206,8 @@ public sealed partial class StructureGrid : DataGridView
                 var entry = data[i][j];
                 cell.ReadOnly = entry?.Cell == null || !entry.Access.CanEdit;
                 cell.Value = entry?.Text;
-                cell.ToolTipText = entry?.Detail ?? "";
+                cell.ToolTipText = entry?.Hint ?? "";
                 cell.ErrorText = entry?.Error ?? "";
-                cell.Style.BackColor = entry?.Error != null ? Color.MistyRose :
-                    entry?.Original != null ? Color.LemonChiffon : SystemColors.Window;
-                cell.Style.ForeColor = entry?.Access.Focusable == true ? SystemColors.WindowText : SystemColors.GrayText;
             }
     }
 
@@ -215,6 +234,13 @@ public sealed partial class StructureGrid : DataGridView
         // Commands from a child editor must never act on the parent selection.
         // 子表から伝播したキーで親の選択範囲を操作しない。
         if (inlinePanel?.ContainsFocus == true) return false;
+        if (Ready && keyData == (Keys.Alt | Keys.Down) && HeaderTarget() is >= 0 and var index &&
+            Columns[index].HeaderCell.ContextMenuStrip is { } menu)
+        {
+            var bounds = GetCellDisplayRectangle(index, -1, true);
+            menu.Show(this, bounds.Left, bounds.Bottom);
+            return true;
+        }
         if (!IsCurrentCellInEditMode && keyData == Keys.Enter && Activate()) return true;
         if (!IsCurrentCellInEditMode && keyData == Keys.Escape && containerGrid != null)
         {

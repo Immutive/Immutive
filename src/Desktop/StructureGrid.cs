@@ -21,26 +21,29 @@ public sealed partial class StructureGrid
     /// <summary>Create a view with independent value formatting, UI language and EditorLabels.* overrides.</summary>
     public static StructureGrid Create<T, F, V>(EditSession<T, F> session, StructureRepeat<T, V> repeat,
         Func<EditMember, EditAccess>? access = null, CultureInfo? culture = null,
-        StructureLabels? labels = null, CultureInfo? language = null)
-        where T : class where F : IEditFields => CreateWithGroups(session, repeat, [], access, culture, labels, language);
+        StructureLabels? labels = null, CultureInfo? language = null, EditConversions? conversions = null)
+        where T : class where F : IEditFields => CreateWithGroups(session, repeat, [], access, culture, labels, language, conversions);
 
     /// <summary>Create a grid with grouped columns and optional UI translations.</summary>
     public static StructureGrid CreateWithGroups<T, F, V>(EditSession<T, F> session, StructureRepeat<T, V> repeat,
         IReadOnlyList<EditGroupColumn<T>> columns, Func<EditMember, EditAccess>? access = null, CultureInfo? culture = null,
-        StructureLabels? labels = null, CultureInfo? language = null)
-        where T : class where F : IEditFields => CreateView(session, repeat, columns, null, access, culture, labels, language);
+        StructureLabels? labels = null, CultureInfo? language = null, EditConversions? conversions = null)
+        where T : class where F : IEditFields => CreateView(session, repeat, columns, null, access, culture, labels, language, conversions);
 
-    /// <summary>Create a grid from the selected rows and optional UI translations.</summary>
+    /// <summary>Create a grid from selected rows. Pass a row view to enable interactive headers.
+    /// Click to sort, Shift-click to add a key, or use the header menu (Alt+Down in a cell).
+    /// Nested groups without a summary become individually addressable leaf columns in a row view.</summary>
     public static StructureGrid CreateView<T, F, V>(EditSession<T, F> session, StructureRepeat<T, V> repeat,
         IReadOnlyList<EditGroupColumn<T>> columns, EditRowView? view,
         Func<EditMember, EditAccess>? access = null, CultureInfo? culture = null,
-        StructureLabels? labels = null, CultureInfo? language = null)
+        StructureLabels? labels = null, CultureInfo? language = null, EditConversions? conversions = null)
         where T : class where F : IEditFields
     {
         ArgumentNullException.ThrowIfNull(session);
         var id = session.RepeatId(repeat);
         culture ??= CultureInfo.CurrentCulture;
-        var grid = new StructureGrid { ui = new(language ?? culture, labels) };
+        var grid = new StructureGrid { ui = new(language ?? culture, labels), rowView = view };
+        if (view != null) grid.EnableHeaders();
         var original = session.Original;
         var formats = columns.Count == 0 ? null : columns.ToDictionary(c => c.Id,
             c => new Func<Func<string, EditCell?>, string>(c.Format));
@@ -62,18 +65,27 @@ public sealed partial class StructureGrid
                 }
                 return;
             }
-            if (!ReferenceEquals(original, session.Original))
+            bool reset = !ReferenceEquals(original, session.Original);
+            if (reset)
             {
+                // Draft addresses are only unique within this snapshot.
+                grid.opened = null;
+                grid.CloseDetail();
                 grid.CloseTable();
                 original = session.Original;
             }
-            var visitor = new StructureEditor.Visitor(access, culture, grid.ui, session.IsSaving, new(session.Problems), id, formats, view);
+            var visitor = new StructureEditor.Visitor(access, culture, grid.ui, session.IsSaving, new(session.Problems), id, formats, view, conversions);
             session.Fields.Visit(visitor);
-            grid.Render(visitor.Grid);
+            grid.Render(visitor.Grid, reset);
         }
         Update(null, EventArgs.Empty);
         session.Changed += Update;
-        grid.detach = () => session.Changed -= Update;
+        if (view != null) view.Changed += Update;
+        grid.detach = () =>
+        {
+            session.Changed -= Update;
+            if (view != null) view.Changed -= Update;
+        };
         grid.paste = (range, text) => session.Paste(range, text, e => e is ArgumentException);
         grid.InstallMenu();
         return grid;
@@ -98,7 +110,7 @@ public sealed partial class StructureGrid
         for (int r = 0; r < data.Length; r++)
         for (int c = 0; c < data[r].Length; c++)
         {
-            if (data[r][c] is not { Access.Focusable: true } entry) continue;
+            if (!ColumnVisible(c) || data[r][c] is not { Access.Focusable: true } entry) continue;
             if (entry.Matches(problem))
             {
                 ReturnFocus(r, c);
@@ -151,26 +163,68 @@ public sealed partial class StructureGrid
         containerGrid = null;
         CloseDetail();
         paste = null;
+        rowView = null;
+        rowKeys = [];
         data = [];
         revision++;
     }
 
-    private void Render(StructureEditor.TableData table)
+    private void Render(StructureEditor.TableData table, bool reset = false)
     {
         // A hidden cell must never shift its neighbour into the wrong column.
         // 非表示のセルがあっても、隣の項目を別の列に移動させない。
         var rows = table.Rows;
-        var fields = rows.SelectMany(r => r).DistinctBy(e => e.Id).ToArray();
-        var next = rows.Select(r => fields.Select(f => r.FirstOrDefault(e => e.Id == f.Id)).ToArray()).ToArray();
-        bool rebuild = next.Length != data.Length || next.Where((r, i) =>
-            !r.Select(e => e?.Address).SequenceEqual(data[i].Select(e => e?.Address))).Any();
+        // Most rows are already in schema order. Align only sparse rows and keep the visitor's
+        // arrays for complete rows instead of looking up every column by scanning each row.
+        // 通常行は訪問時の配列を使い、非表示セルで列位置がずれた行だけを整列する。
+        var slots = new Dictionary<string, int>(StringComparer.Ordinal);
+        var definitions = new List<Field>();
+        foreach (var row in rows)
+        foreach (var entry in row)
+        {
+            if (!slots.TryAdd(entry.Id, definitions.Count)) continue;
+            string label = rowView != null && entry.Group.Length > 0 && entry.Table == null
+                ? entry.Group + "\n" + entry.Label : entry.Label;
+            definitions.Add(new(entry.Id, label, entry.Table != null, entry.Children != null, entry.Cell != null,
+                entry.Cell?.Unit != null));
+        }
+        // An empty filter must leave its controls reachable. Never retain entries or restricted labels.
+        if (definitions.Count == 0 && table.Projected)
+            definitions.AddRange(displayed.Where(f => rowView!.CanQuery(f.Id)));
+        var fields = definitions.ToArray();
+        bool columnsChanged = !fields.SequenceEqual(displayed);
+        var next = new StructureEditor.Entry?[rows.Count][];
+        bool rebuild = reset || columnsChanged || rows.Count != data.Length;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            int j = 0;
+            while (j < row.Length && j < fields.Length && row[j].Id == fields[j].Id) j++;
+            if (j == row.Length && j == fields.Length) next[i] = row;
+            else
+            {
+                var aligned = next[i] = new StructureEditor.Entry?[fields.Length];
+                foreach (var entry in row) aligned[slots[entry.Id]] = entry;
+            }
+            for (j = 0; !rebuild && j < fields.Length; j++)
+                if (next[i][j]?.Address != data[i][j]?.Address) rebuild = true;
+        }
         refreshing = true;
         revision++;
         try
         {
             if (rebuild && child != null) UnmountTable();
+            var selection = rebuild && !reset ? CaptureSelection() : null;
+            if (columnsChanged && displayed.Length != 0) CaptureLayout();
+            if (columnsChanged) lastHeadings.Clear();
+            displayed = fields;
+            rowKeys = table.Keys;
             data = next;
-            DisplayRows(fields, rebuild, table.Headings);
+            if (containerGrid != null) PrefixParentRows(table.Headings);
+            DisplayRows(fields, rebuild, columnsChanged, table.Headings);
+            if (columnsChanged && settings.Count != 0) RestoreLayout();
+            if (rowView != null) RefreshHeaders();
+            if (selection != null) RestoreSelection(selection);
             if (child != null)
             {
                 if (TablePosition() is { } pos && At(pos.Row, pos.Col) is { Access.Focusable: true, Table: { } inner })
@@ -216,15 +270,27 @@ public sealed partial class StructureGrid
         }
     }
 
-    private (int Top, int Left, int Bottom, int Right)? Rectangle()
+    private readonly record struct GridRegion(int Top, int Left, int Bottom, int Right, int[] Order)
+    {
+        internal bool Matches(GridRegion other) => Top == other.Top && Left == other.Left &&
+            Bottom == other.Bottom && Right == other.Right && Order.SequenceEqual(other.Order);
+    }
+
+    private GridRegion? Rectangle()
     {
         if (paste == null || refreshing || Waiting || editing >= 0) return null;
-        var selected = Selection().ToHashSet();
+        // Clipboard coordinates follow the visible order, not the collection's insertion indices.
+        var order = VisibleOrder();
+        var positions = new int[displayed.Length];
+        Array.Fill(positions, -1);
+        for (int i = 0; i < order.Length; i++) positions[order[i]] = i;
+        var selected = Selection().Where(p => p.Row >= 0 && (uint)p.Col < (uint)positions.Length && positions[p.Col] >= 0)
+            .Select(p => (p.Row, Col: positions[p.Col])).ToHashSet();
         if (selected.Count == 0) return null;
         int top = selected.Min(p => p.Row), bottom = selected.Max(p => p.Row);
         int left = selected.Min(p => p.Col), right = selected.Max(p => p.Col);
         if ((long)(bottom - top + 1) * (right - left + 1) != selected.Count) return null;
-        return (top, left, bottom, right);
+        return new(top, left, bottom, right, order);
     }
 
     /// <summary>Copy the selected rectangle if all its cells permit copying.</summary>
@@ -239,7 +305,7 @@ public sealed partial class StructureGrid
                 if (i != rect.Top) output.Append("\r\n");
                 for (int j = rect.Left; j <= rect.Right; j++)
                 {
-                    if (At(i, j) is not { } entry || !(entry.Cell?.Access ?? entry.DisplayAccess?.Invoke() ?? default).CanCopy)
+                    if (At(i, rect.Order[j]) is not { } entry || !(entry.Cell?.Access ?? entry.DisplayAccess?.Invoke() ?? default).CanCopy)
                         return null;
                     if (j != rect.Left) output.Append('\t');
                     output.Append(ClipboardText.Encode(entry.Cell?.Text ?? entry.Text,
@@ -253,14 +319,15 @@ public sealed partial class StructureGrid
 
     /// <summary>Apply text to the selection as a single draft operation.</summary>
     public PasteResult PasteSelection(string text) =>
-        Rectangle() is { } rect ? PasteAt(rect.Top, rect.Left, text) : PasteResult.Shape;
+        Rectangle() is { } rect ? PasteAt(rect, text) : PasteResult.Shape;
 
-    private PasteResult PasteAt(int top, int left, string text)
+    private PasteResult PasteAt(GridRegion rect, string text)
     {
-        if (paste == null || At(top, left) == null) return PasteResult.Shape;
+        int top = rect.Top, left = rect.Left;
+        if (paste == null || At(top, rect.Order[left]) == null) return PasteResult.Shape;
         // Use the source footprint once. Never tile a large selection or clip a protected column.
         // 選択範囲の左上から元の大きさで一度だけ貼り付ける。繰り返しや切り捨ては行わない。
-        var inputs = ClipboardText.Decode(text, data.Length - top, data[top].Length - left);
+        var inputs = ClipboardText.Decode(text, data.Length - top, rect.Order.Length - left);
         if (inputs == null || inputs.Any(row => row.Count != inputs[0].Count)) return PasteResult.Shape;
         var rows = new List<EditCell[]>();
         for (int i = 0; i < inputs.Count; i++)
@@ -268,7 +335,7 @@ public sealed partial class StructureGrid
             var cells = new EditCell[inputs[i].Count];
             for (int j = 0; j < cells.Length; j++)
             {
-                if (At(top + i, left + j)?.Cell is not { } cell) return PasteResult.Denied;
+                if (At(top + i, rect.Order[left + j])?.Cell is not { } cell) return PasteResult.Denied;
                 cells[j] = cell;
             }
             rows.Add(cells);
@@ -276,7 +343,7 @@ public sealed partial class StructureGrid
         return paste(new EditRange(rows), text);
     }
 
-    private bool CanPasteHere() => Rectangle() is { } r && At(r.Top, r.Left)?.Cell?.Access.CanEdit == true;
+    private bool CanPasteHere() => Rectangle() is { } r && At(r.Top, r.Order[r.Left])?.Cell?.Access.CanEdit == true;
 
     private void Transfer(bool copy)
     {
@@ -297,8 +364,8 @@ public sealed partial class StructureGrid
             long before = revision;
             if (Rectangle() is not { } range) return false;
             var text = ReadClipboard();
-            return text != null && before == revision && Rectangle() == range &&
-                PasteAt(range.Top, range.Left, text) == PasteResult.Applied;
+            return text != null && before == revision && Rectangle() is { } current && range.Matches(current) &&
+                PasteAt(range, text) == PasteResult.Applied;
         }
         catch (System.Runtime.InteropServices.ExternalException) { return false; } // Clipboard temporarily busy.
     }

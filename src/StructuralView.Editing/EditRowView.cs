@@ -1,18 +1,27 @@
+using System.Globalization;
+
 namespace Immutive.StructuralView.Editing;
 
 /// <summary>A view is a query over one session table. It never reorders the draft.</summary>
-public abstract class EditRowView
+public abstract partial class EditRowView
 {
     private protected EditRowView() { }
     internal abstract (Draft Draft, string Address) Source { get; }
-    internal abstract IEnumerable<(object Key, string? Group)> Order();
+    internal abstract IEditFields? FirstRow();
+    internal abstract IEnumerable<(object Key, string? Group)> Order(
+        Func<EditMember, EditAccess>? access, Func<object, bool>? include);
 
-    /// <summary>Returns null for a different table, and an empty list for an empty match.</summary>
-    public IReadOnlyList<(K Key, string? Group)>? Project<K, V, F>(EditRows<K, V, F> table) where K : notnull
+    /// <summary>Project the permitted rows, retaining a representative key for each collapsed group.
+    /// Returns null for another table. Pass the table's inherited access policy and row visibility on every refresh.
+    /// Header queries require copy access in every included row. Culture governs string ordering and new filter inputs.</summary>
+    public IReadOnlyList<(K Key, string? Group)>? Project<K, V, F>(EditRows<K, V, F> table,
+        Func<EditMember, EditAccess>? access = null, Func<K, bool>? include = null, CultureInfo? culture = null)
+        where K : notnull
     {
         ArgumentNullException.ThrowIfNull(table);
         if (Source != table.Source) return null;
-        return Order().Select(r => ((K)r.Key, r.Group)).ToArray();
+        this.culture = culture ?? CultureInfo.CurrentCulture;
+        return Order(access, include == null ? null : key => include((K)key)).Select(r => ((K)r.Key, r.Group)).ToArray();
     }
 }
 
@@ -26,9 +35,29 @@ public sealed class EditRowView<K, F> : EditRowView where K : notnull
         => (this.source, this.query) = (source, query);
 
     internal override (Draft Draft, string Address) Source => source();
-    internal override IEnumerable<(object Key, string? Group)> Order() =>
-        query().Select(row => ((object)row.Key, row.Group));
+    internal override IEditFields? FirstRow() => query().FirstOrDefault().Fields as IEditFields;
 
-    /// <summary>Membership and order are captured now. Fields remain live until removed or saved.</summary>
-    public IReadOnlyList<(K Key, F Fields, string? Group)> Rows() => query().ToArray();
+    internal override IEnumerable<(object Key, string? Group)> Order(
+        Func<EditMember, EditAccess>? access, Func<object, bool>? include) =>
+        Evaluate(include == null ? query() : Included(include), access, project: true)
+            .Select(row => ((object)row.Key, row.Group));
+
+    private IEnumerable<(K Key, F Fields, string? Group)> Included(Func<object, bool> include)
+    {
+        bool skipped = false, visible = false;
+        foreach (var row in query())
+        {
+            if (!include(row.Key)) { skipped = true; continue; }
+            visible = true;
+            yield return row;
+        }
+        // Only revocation of every row invalidates the query. An empty host result can recover.
+        // 全行の閲覧権限を失った場合に限り条件を破棄する。元の一覧が空でも条件は残す。
+        if (skipped && !visible) ResetQuery();
+    }
+
+    /// <summary>Capture all matches including collapsed groups, before UI-specific visibility and paging.
+    /// Use the host query for application permissions. Fields remain live until removed or saved.</summary>
+    public IReadOnlyList<(K Key, F Fields, string? Group)> Rows() =>
+        (HasQuery ? Evaluate(query(), null, project: false) : query()).ToArray();
 }

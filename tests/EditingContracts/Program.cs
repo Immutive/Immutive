@@ -87,6 +87,9 @@ static void Reject(Action action)
 
 await CheckOrders(args.Contains("--measure-reflection"));
 await ValueListContracts.Run();
+await RowViewContracts.Run();
+if (args.Contains("--measure-grid")) RowViewContracts.Measure();
+await ReversibleContracts.Run(args.Contains("--measure-conversions"));
 static void CheckEditorTranslations()
 {
     // The host knows which dynamic keys it requires. Built-ins can use the standard fallback.

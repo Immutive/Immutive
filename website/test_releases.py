@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 import os
 from pathlib import Path
 import shutil
@@ -11,8 +12,11 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import publish
+import sample_build
 
 from releases import CORE, assemble, catalog, prefix, put, read_json, recover, write_json
 
@@ -39,6 +43,30 @@ def mounted(public, width):
                 browser.close()
         finally:
             server.shutdown()
+
+
+class SampleDownloads(unittest.TestCase):
+    def test_editing_sources_are_complete_only_in_the_development_download(self):
+        for version, editing in (("next", True), ("next", False), ("1.0.0", True)):
+            with self.subTest(version=version, editing=editing):
+                data = BytesIO()
+                sample_build.download(data, version, SHA, editing, editing, editing)
+                with ZipFile(data) as archive:
+                    sources = {path for path in archive.namelist() if path.startswith("src/")}
+                    if version != "next":
+                        self.assertFalse(sources)
+                        continue
+                    self.assertIn("src/Directory.Build.props", sources)
+                    inputs = {path for path in sources if path.startswith("src/Inputs/")}
+                    if not editing:
+                        self.assertFalse(inputs)
+                        continue
+                    project = "src/StructuralView.Editing/StructuralView.Editing.csproj"
+                    links = ET.fromstring(archive.read(project)).findall("ItemGroup/Compile[@Include]")
+                    expected = {item.get("Include").replace("../Inputs/", "src/Inputs/") for item in links}
+                    self.assertEqual(inputs, expected)
+                    for path in expected:
+                        self.assertEqual(archive.read(path), (sample_build.ROOT / path).read_bytes())
 
 
 class Releases(unittest.TestCase):

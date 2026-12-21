@@ -180,7 +180,8 @@ namespace Checkout { public static class Labels; }
 """)
         put(Path("LICENSE"), (ROOT / "LICENSE").read_bytes())
         if version == "next":
-            put(Path("Directory.Build.props"), (ROOT / "Directory.Build.props").read_bytes())
+            for props in (Path("Directory.Build.props"), Path("src/Directory.Build.props")):
+                put(props, (ROOT / props).read_bytes())
             names = ["StructuralView", "StructuralView.Generator"]
             if invariants:
                 names.extend(["Immutive.Invariants", "Immutive.Invariants.Generator"])
@@ -188,8 +189,9 @@ namespace Checkout { public static class Labels; }
                 names.append("StructuralView.Validation")
             if editing:
                 names.append("StructuralView.Editing")
-                source = Path("src/Inputs/ClipboardText.cs")
-                put(source, (ROOT / source).read_bytes())
+                for filename in ("ClipboardText.cs", "Scalar.cs"):
+                    source = Path("src/Inputs") / filename
+                    put(source, (ROOT / source).read_bytes())
             for name in names:
                 folder = ROOT / "src" / name
                 for file in sorted(folder.rglob("*")):

@@ -55,6 +55,7 @@ public sealed partial class StructureEditor : UserControl, IDisposable
         private readonly Button undo = new() { MinWidth = 65, Margin = new Thickness(5, 0, 0, 0) };
         private readonly TextBox? text;
         private readonly CheckBox? check;
+        private DependencyProperty? labelState;
 
         internal void Reveal()
         {
@@ -91,6 +92,7 @@ public sealed partial class StructureEditor : UserControl, IDisposable
         internal void ShowValue(bool update)
         {
             label.Text = Entry.Caption;
+            EditorAppearance.Label(label, Entry, ref labelState);
             detail.Text = Entry.Detail;
             undo.Content = Entry.Undo;
             System.Windows.Automation.AutomationProperties.SetName(undo, Entry.Label + " · " + Entry.Undo);

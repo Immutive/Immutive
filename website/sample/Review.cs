@@ -3,12 +3,17 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Immutive.StructuralView;
 
+#if EDITING
+using Immutive.StructuralView.Editing;
+#endif
+
 namespace Checkout;
 
 public sealed record Options(
     string Pair = "live-a", string Scope = "both", bool Compact = false,
     bool Reversed = false, int? Ms = null, string Lang = "en",
-    string Action = "compare", int Attempts = 3, int? Saved = null);
+    string Action = "compare", int Attempts = 3, int? Saved = null,
+    string? Seconds = null, int? SavedMs = null);
 
 // The app transports a projection, not the entire object graph.
 // アプリは画面に使う項目を選んで渡します。表示を隠すだけでは権限を制御できません。
@@ -18,7 +23,8 @@ public sealed record Change(
     string Kind, string Label, string? BeforeText, string? AfterText);
 public sealed record EditState(
     bool Enabled, bool Valid, int Draft, int Saved, int Calls, bool Dirty,
-    bool CanUndo, bool CanRedo, string Status, string Message);
+    bool CanUndo, bool CanRedo, string Status, string Message,
+    string Seconds = "", int DraftMs = 0, int SavedMs = 0, string? InputError = null);
 public sealed record Result(
     int Count, int Hidden, int Total, Change[] Changes, Row[] Rows, Row[] BeforeRows,
     EditState Edit, string Report, string Type);
@@ -50,13 +56,14 @@ public sealed class Review
     }
 
     private static readonly (Service Live, Service A) History = Inputs();
-    private static Service Revision(int attempts)
+    private static Service Revision(int attempts, int savedMs = 2000)
     {
         var after = History.A;
         // <snippet historyB>
         var route = after.Routes[0];
         var revised = route.Policy with
         {
+            TimeoutMs = savedMs,
             Retry = new Retry(MaxAttempts: attempts)
         };
         var corrected = after with
@@ -246,6 +253,11 @@ public sealed class Review
         var edit = Service.StructureSchema.BeginEdit(proposal);
         edit.EnableHistory(20);
         // </snippet>
+        // <snippet timeoutUnits>
+        var timeout = edit.Fields.Routes.ByKey("pay").Policy.TimeoutMs;
+        var units = new EditConversions().Add(timeout, "s",
+            ms => ms / 1000m, s => checked((int)(s * 1000m)));
+        // </snippet>
         int calls = 0;
         string status = "ready";
         return async (options, culture) =>
@@ -259,6 +271,16 @@ public sealed class Review
                 var valid = edit.Validation!.IsValid;
                 // </snippet>
                 status = valid ? "ready" : "invalid";
+            }
+            if (options.Action == "seconds")
+            {
+                var text = options.Seconds ?? "";
+                // <snippet timeoutEntry>
+                var ms = edit.Fields.Routes.ByKey("pay").Policy.TimeoutMs;
+                var seconds = units.Bind(ms, () => new(EditMode.Editable), culture);
+                seconds.Input(text);
+                // </snippet>
+                status = "ready";
             }
             if (options.Action is "undo" or "redo")
             {
@@ -297,10 +319,15 @@ public sealed class Review
                 else if (edit.HasChanges && edit.Validation!.IsValid) status = "rejected";
             }
             var issue = edit.Validation!.Issues.FirstOrDefault();
-            return new EditState(true, edit.Validation.IsValid,
+            var time = edit.Fields.Routes.ByKey("pay").Policy.TimeoutMs;
+            var cell = units.Bind(time, () => new(EditMode.Editable), culture);
+            bool validInput = !edit.HasInvalidInput && edit.Validation.IsValid;
+            if (!validInput) status = "invalid";
+            return new EditState(true, validInput,
                 edit.Fields.Routes.ByKey("pay").Policy.Retry.MaxAttempts.Value,
                 edit.Original.Routes[0].Policy.Retry.MaxAttempts, calls, edit.HasChanges,
-                edit.CanUndo, edit.CanRedo, status, issue?.GetMessage(culture) ?? "");
+                edit.CanUndo, edit.CanRedo, status, issue?.GetMessage(culture) ?? "",
+                cell.Text!, time.Value, edit.Original.Routes[0].Policy.TimeoutMs, time.InputError?.ToString());
         };
     }
 #endif
@@ -318,7 +345,8 @@ public sealed class Review
         {
             // Restore only a valid saved baseline from the shared URL. No save callback is run.
             // 共有 URL から有効な保存値だけを復元します。保存コールバックは呼びません。
-            corrected = Revision(options.Saved.Value);
+            corrected = Revision(options.Saved.Value,
+                options.SavedMs is >= 1 and <= 600000 ? options.SavedMs.Value : 2000);
             session = Start(corrected);
         }
         session ??= Start(History.A);

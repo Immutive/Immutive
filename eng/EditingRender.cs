@@ -14,11 +14,12 @@ using Editor = Immutive.StructuralView.Blazor.StructureEditor<EditingDomain.Ship
 using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new NoJs()).BuildServiceProvider();
 await CheckDiagnostics();
 await CheckValueList();
+await CheckGrid();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
     var original = new Shipment(new(1, 2), [.. Enumerable.Range(1, count).Select(i => new Parcel(i, 5, 1))], 0m, "Box");
-    if (args.Contains("--views") || (count == 50 && !args.Contains("--measure"))) await CompareViews(original);
+    if (!args.Contains("--validation") || args.Contains("--views")) await CompareViews(original);
     if (args.Contains("--views")) continue;
     var optimized = await Render(original, false);
     var baseline = await Render(original, true);
@@ -88,16 +89,26 @@ async Task<List<string>> Render(Shipment original, bool full, int size = 0)
 
 async Task CompareViews(Shipment original)
 {
-    foreach (string mode in new[] { "table", "linked", "template", "query" })
+    var queryRows = new List<string>();
+    foreach (string mode in new[] { "table", "linked", "template", "query", "headers" })
     {
         var session = Shipment.StructureSchema.BeginEdit(original);
-        var price = session.Fields.Parcels.ByKey(1).Price;
+        var parcel = session.Fields.Parcels.ByKey(1);
+        var price = parcel.Price;
+        var headers = session.RowView(f => f.Parcels);
+        if (mode == "headers")
+        {
+            if (!headers.Filter(price.Id, ">=5") || !headers.Filter(parcel.Quantity.Id, ">0"))
+                throw new Exception("Header filter was not applied.");
+            headers.Sort(price.Id, true);
+            headers.GroupBy(parcel.Quantity.Id, true);
+        }
         var layout = new EditorLayout<Shipment>
         {
             Tabs = false, PageSize = 50,
             RowViews = mode == "query" ? [session.RowView(f => f.Parcels, r => r.Price.Value,
                 descending: true, filter: r => r.Price.Value >= 5 && r.Quantity.Value > 0,
-                group: r => r.Quantity.Value == 1 ? "Single" : "Multiple")] : []
+                group: r => r.Quantity.Value == 1 ? "Single" : "Multiple")] : mode == "headers" ? [headers] : []
         };
         // Render only. Input conversion and focus are checked in the browser.
         // 描画を測定し、入力変換とフォーカスはブラウザーで確認する。
@@ -137,13 +148,122 @@ async Task CompareViews(Shipment original)
                     if (Regex.Matches(html, "scope=\"row\"").Count != 50 ||
                         !html.Contains($"value=\"{value}\"") || !html.Contains("1 changed") ||
                         (mode == "template" && Regex.Matches(html, "unit-price").Count != 50) ||
-                        (mode == "query" && !html.Contains("Single")))
+                        (mode == "query" && (!html.Contains("Single") || !html.Contains("sv-sort"))))
                         throw new Exception($"Stale or incomplete {mode} view");
+                    // Compare all visible row identities and rendered values outside the timed region.
+                    if (mode is "query" or "headers")
+                    {
+                        var startRow = html.IndexOf("<th scope=\"row\"", StringComparison.Ordinal);
+                        var rows = Regex.Replace(html[startRow..html.IndexOf("</tbody>", startRow, StringComparison.Ordinal)],
+                            "sv-[0-9a-f]{32}-", "sv-id-");
+                        if (mode == "query") queryRows.Add(rows);
+                        else if (rows != queryRows[i + 2] || !html.Contains("sv-toggle-group") ||
+                            !html.Contains($"({original.Parcels.Length})"))
+                            throw new Exception("Header query changed the page or the group count.");
+                    }
                 }
             }
             Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");
         });
     }
+}
+
+async Task CheckGrid()
+{
+    var deliveries = new Deliveries([new(7, 1, new("Tokyo", "HQ", 1), 9),
+        new(8, 1, new("Osaka", "West", 2), 10), new(9, 2, new("Tokyo", "East", 3), 15)]);
+    var edit = Deliveries.StructureSchema.BeginEdit(deliveries);
+    var query = edit.RowView(f => f.Orders);
+    var first = edit.Fields.Orders.ByKey(7);
+    string price = first.Price.Id, quantity = first.Quantity.Id, city = first.ShipTo.City.Id;
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false,
+        ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Deliveries>
+        {
+            RowViews = [query], PageSize = 2,
+            Conversions = new EditConversions().Add(first.Price, "¢", value => value * 100m, cents => cents / 100m)
+        }
+    });
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = await renderer.RenderComponentAsync<StructureEditor<Deliveries, DeliveriesStructureEditing.Fields0>>(parameters);
+        string Html() => root.ToHtmlString();
+        void ExpectKeys(params string[] keys)
+        {
+            var rows = Regex.Matches(Html(), @"<th scope=""row"">(\d+)");
+            if (!rows.Select(r => r.Groups[1].Value).SequenceEqual(keys))
+                throw new Exception($"Unexpected page after header action: {string.Join(",", keys)}");
+        }
+        ExpectKeys("7", "8");
+        if (!Html().Contains("Filter in stored units") || !Html().Contains("value=\"900\""))
+            throw new Exception("Converted prices must identify the stored units used by the filter.");
+        if (!Html().Contains("scope=\"colgroup\" colspan=\"3\"") || !Html().Contains("sv-sort"))
+            throw new Exception("Missing address band or sort buttons.");
+        query.Sort(quantity, false);
+        query.Sort(price, true, append: true);
+        ExpectKeys("8", "7");
+        if (!query.Filter(price, ">=10")) throw new Exception("Numeric filter rejected.");
+        ExpectKeys("8", "9");
+        if (query.Filter(price, ">=bad")) throw new Exception("Invalid filter accepted.");
+        ExpectKeys("8", "9");
+        query.GroupBy(city, true);
+        query.GroupBy(quantity, true);
+        if (Regex.Matches(Html(), "sv-toggle-group").Count != 4) throw new Exception("Missing nested group heading.");
+        query.ToggleGroup(8, 0);
+        ExpectKeys("9");
+        if (query.Rows().Count != 2 || edit.HasChanges) throw new Exception("Collapsing changed the result or draft.");
+        query.Clear();
+        query.Filter(price, ">99");
+        ExpectKeys();
+        if (!Html().Contains("sv-clear-grid")) throw new Exception("Cannot leave an empty filter result.");
+        query.Clear();
+        query.Sort(price, true);
+        first.Price.Set(22);
+        ExpectKeys("7", "9");
+        if (edit.Original.Orders[0].Price != 9 || first.Price.Value != 22 || edit.Fields.Orders.ByKey(9).Price.Value != 15)
+            throw new Exception("Changed the original or an adjacent row.");
+        edit.Revert();
+        ExpectKeys("9", "8");
+        var dispatch = Dispatch.StructureSchema.BeginEdit(new Dispatch([new(987654321, [new(7, "Pen", 5m, 1)])]));
+        var id = dispatch.FieldId(Dispatch.StructureFields.Depots.All().Id);
+        var hidden = true;
+        var nested = await renderer.RenderComponentAsync<StructureEditor<Dispatch, DispatchStructureEditing.Fields0>>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Session"] = dispatch, ["WarnOnLeave"] = false,
+                ["Layout"] = new EditorLayout<Dispatch>
+                {
+                    Tabs = false, RowViews = [dispatch.RowView(f => f.Depots.ByKey(987654321).Products)],
+                    Access = member => new(hidden && member.Id == id ? EditMode.Hidden : EditMode.Editable)
+                }
+            }));
+        var product = dispatch.Fields.Depots.ByKey(987654321).Products.ByKey(7);
+        product.Price.SetInput("-", _ => (false, 0m));
+        var html = nested.ToHtmlString();
+        if (html.Contains("987654321") || !html.Contains("Depots [#1] / Products [7] / Price"))
+            throw new Exception("A private key escaped into a nested heading, attribute or diagnostic.");
+        hidden = false;
+        product.Price.Set(8m);
+        if (!nested.ToHtmlString().Contains("Depots [987654321] / Products"))
+            throw new Exception("The authorized key did not return after permissions changed.");
+        var depots = Dispatch.StructureFields.Depots;
+        var reduced = Dispatch.StructureSchema.Transform(depots, d => d.Without(depots.Id))
+            .BeginEdit(dispatch.Original);
+        var excluded = await renderer.RenderComponentAsync<StructureEditor<Dispatch, DispatchStructureEditing.Fields0>>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Session"] = reduced, ["WarnOnLeave"] = false,
+                ["Layout"] = new EditorLayout<Dispatch> { Tabs = false }
+            }));
+        if (excluded.ToHtmlString().Contains("987654321") ||
+            !excluded.ToHtmlString().Contains("Depots [#1] / Products") ||
+            reduced.Fields.Depots.ByKey(987654321).Products.ByKey(7).Price.Value != 5m)
+            throw new Exception("An excluded key must remain usable for identity only.");
+    });
+    Console.WriteLine("Blazor grid header spans, multi-sort, typed filters, grouping and draft identity passed.");
 }
 
 async Task CheckBindingParity()

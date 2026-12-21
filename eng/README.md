@@ -22,7 +22,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check handoff` | Run progress and all tracking checks before handing off or reporting completion. |
 | `trace [--base REF] [--roslyn] [--proposal FILE]` | Write a trace graph and review findings as HTML and JSON. |
 | `context` | Find design decisions and checks by request, path or Git diff. |
-| `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. |
+| `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. When changing headings rendered on the legacy site, including benchmarks, follow the [setup instructions](../site/README.md) and run `python -m unittest discover -s site` to check navigation wording. |
 | `check contracts` | Run quick checks, build and exercise the contracts, examples and package. Add `--aot` for the Linux x64 Native AOT path. |
 | `check bookmarks --base REF` | Check old guide paths, heading IDs and explicit anchors against the working tree. Uses the site packages for Markdown. |
 | `check website` | After [v1 website setup](../website/operations.md), check bilingual guides, API, runnable projects, browser interaction and version switching locally. |
@@ -30,6 +30,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |
 | `check browser` | Repeat the browser checks on the local build. Rebuild with `check site` after changing its inputs. |
 | `check packages --output artifacts/packages` | Build seven local prerelease packages into a new directory and check installation with each direct reference. |
+| `check candidate pack --feed artifacts/candidate` | Build the [unpublished 1.0.0 set](../docs/distribution.md) once. Pass its SHA-256 to the `apps`, `desktop` and `website` checks. |
 | `check release PACKAGE --sha256 HASH` | Check a download against the packaging workflow digest, the local release tag and the Release build. [Steps](../docs/distribution.md#check-a-downloaded-file) |
 | `check nuget VERSION --sha256 HASH` | Read the public GitHub release, tag and package. Add `--published` to verify the NuGet.org copy and restore with both SDKs. [Steps](#publish-an-existing-release-to-nugetorg) |
 | `check published` | Check the [live site](../website/operations.md) over HTTPS. Verify default and package links, compare next with HEAD and test its ZIP, search, tutorial and C# in both languages. No deployment. |

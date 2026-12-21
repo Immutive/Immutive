@@ -4,7 +4,7 @@
 
 The standard checks use an order with 512 lines. They measure how much it costs to count changes once, stop at the first change or keep details for reuse. Timing excludes input construction and correctness checks. Display tests change the language and number format while reusing the same comparison.
 
-**Match the measurement to your operation.** The most recent competitor record here uses `0.4.0-alpha.1` (52884938f6e1). This table has no competitor run for the final v0.4.0 binary.
+**Match the measurement to your operation.** The most recent full comparison in the table uses `0.4.0-alpha.1` (52884938f6e1). This table has no competitor run for the final v0.4.0 binary.
 
 | Question | What to measure |
 |---|---|
@@ -31,6 +31,27 @@ The [comparison procedures and feature matrix](Competitors/README.md) cover unit
 At commit `5d423145fb45`, obtaining all 103 unit price changes among 1,024 lines took 200 µs on .NET 10 and 246 µs on .NET 11 with a generated StructuralView schema. Three external libraries measured on the same input took 516–4,394 µs and 513–4,606 µs respectively. The additional information returned varies by library. When only the count was needed, `VisitChanges` took 73–74 µs.
 
 For 1,024 calculated amounts with only the last amount changed, a specialized dictionary implementation assuming identical sets of IDs took about 12 µs. StructuralView took 128–159 µs. Compared with the previous run, StructuralView allocated 44,384 fewer bytes per operation in each of three scenarios (no changes, last only and all lines changed).
+
+### Comparing change counts with the unpublished 1.0.0 package
+
+[Run started 2026-12-21 03:52:15 UTC](https://github.com/Immutive/StructuralView/actions/runs/50723641614/job/156521663734). The Core package came from the test merge of PR #262 (`e636999`) at `7f5a2bed2a81bb74930cd4ecfd1f738231a5359f46c6437aa58f43020f4a9b75`. This check covers price changes only. The full comparison above and measurements on main after integration are separate evaluations.
+
+```sh
+python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external
+```
+
+Core SHA-256 `7d61603add5f75335c652730fa20725eb69fe65bf78a707df9b1c49bc0781a1b`
+
+Linux x64, SDK 11.0.101, Release, tiered compilation off. The run covered 128, 1,024 and 4,096 rows with no changes, first only, last only, every 17th row and all rows. Each implementation [matches lines by Id](../eng/paired/External.cs). [Before timing](../eng/paired/Program.cs), the harness checked keys, old and new prices, counts and whether any change occurred. The table shows the cost of counting 241 changes among 4,096 rows, starting with the first and changing every 17th row. Each value is the median time or thread allocation over five runs after two warmups.
+
+| Implementation | .NET 10 (µs / B) | .NET 11 (µs / B) |
+|---|---:|---:|
+| Generated | 557.2 / 339,600 | 723.1 / 339,416 |
+| CompareNETObjects 4.84.0 | 18,948.5 / 16,240,440 | 20,613.4 / 15,912,528 |
+| SmartObjectDiffKit 1.0.1 | 1,608.2 / 2,051,520 | 1,602.9 / 2,051,520 |
+| ObjectDiff.Net 0.3.0 | 2,049.8 / 2,781,888 | 1,986.7 / 2,781,880 |
+
+Raw TSV [.NET 10.0.16](results/2026-12-21T035215Z-7f5a2bed2a81/net10.0-probes-external.tsv) · [.NET 11.0.1](results/2026-12-21T035215Z-7f5a2bed2a81/net11.0-probes-external.tsv). Columns are row count, pattern, implementation, operation (`count` or `first` for any change), result, µs and bytes. The runtime budget limited aqua-graphcompare 1.4.0 to 128 rows (`# budget`). Reordering, substituting and removing all lines can yield different counts across implementations, so the `# probe` records report results only.
 
 <a id="matching-lines-with-gaps-in-their-ids"></a>
 

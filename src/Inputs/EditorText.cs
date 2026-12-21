@@ -46,6 +46,18 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string General => Get("General", "基本");
     internal string IncludeFiltered => Get("Include filtered-out rows", "絞り込み対象外も表示");
     internal string InvalidInput => Get("Invalid input", "入力エラー");
+    private string Inexact => Get("Cannot store exactly", "正確に保存できません");
+    private string Overflow => Get("Out of range", "範囲外です");
+    internal string Conversion(EditInputError? failure, string unit, string? error)
+    {
+        string message = failure switch
+        {
+            EditInputError.Inexact => unit + " · " + Inexact,
+            EditInputError.Overflow => unit + " · " + Overflow,
+            _ => unit
+        };
+        return error == null ? message : message + " · " + error;
+    }
     internal string LastRow => Get("Last row", "終了行");
     internal string Locked => Get("Some edits are locked. Restore access or reset before saving.", "編集制限を解除するか変更を取り消してください。");
     internal string Moved => labels?.Reordered ?? Get("Moved", "移動");
@@ -77,6 +89,30 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string UnknownBits => Get("Unknown bits retained", "未知のビットを保持");
     internal string Unset => Get("Unset", "未設定");
     internal string ViewChanged => Get("The view changed. Select again.", "画面が更新されました。再選択してください。");
+    internal string Warning => Get("Warning", "警告");
+    internal string Sort => Get("Sort", "並べ替え");
+    internal string Ascending => Get("Ascending", "昇順");
+    internal string Descending => Get("Descending", "降順");
+    internal string ThenBy => Get("Add to sort", "並べ替えに追加");
+    internal string ClearSort => Get("Clear sort", "並べ替えを解除");
+    internal string Filter => Get("Filter", "絞り込み");
+    internal string FilterOriginal => Get("Filter in stored units", "保存単位で絞り込み");
+    internal string FilterHelp => Get("e.g. >=10, =Tokyo, null", "入力例　>=10、=Tokyo、null");
+    internal string InvalidFilter => Get("Invalid condition. Previous filter retained.", "条件を確認してください。前の条件を維持しています。");
+    internal string ClearFilter => Get("Clear filter", "絞り込みを解除");
+    internal string GroupBy => Get("Group by this column", "この列でグループ化");
+    internal string Ungroup => Get("Ungroup this column", "この列のグループ化を解除");
+    internal string ToggleGroup => Get("Collapse or expand group", "グループの折りたたみ・展開");
+    internal string ClearGrid => Get("Reset table view", "表の表示設定をリセット");
+    internal string ColumnWidth => Get("Column width (px)", "列幅（px）");
+    internal string MoveLeft => Get("Move left", "左へ移動");
+    internal string MoveRight => Get("Move right", "右へ移動");
+    internal string HideColumn => Get("Hide column", "列を隠す");
+    internal string ShowColumn => Get("Show column", "列を表示");
+    internal string Columns => Get("Columns", "列");
+    internal string PinColumn => Get("Pin column", "列を固定");
+    internal string UnpinColumn => Get("Unpin column", "列の固定を解除");
+    internal string Apply => Get("Apply", "適用");
 }
 
 // Index once per render. Only resolve messages after the caller has checked visibility.

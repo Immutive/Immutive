@@ -3,6 +3,7 @@
   <data name="Service_Routes"><value>Routes</value></data>
   <data name="Route_Policy"><value>Policy</value></data>
   <data name="Policy_TimeoutMs"><value>Timeout</value></data>
+  <data name="Policy_TimeoutMs_Range"><value>{0} must be between {1} and {2} ms.</value></data>
   <data name="Policy_Retry"><value>Retry</value></data>
   <data name="Retry_MaxAttempts"><value>Max attempts</value></data>
   <data name="Retry_MaxAttempts_Range"><value>{0} must be between {1} and {2}.</value></data>

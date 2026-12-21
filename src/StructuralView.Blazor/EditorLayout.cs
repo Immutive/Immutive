@@ -1,4 +1,3 @@
-using System.Globalization;
 using Immutive.StructuralView.Editing;
 using Microsoft.AspNetCore.Components;
 
@@ -19,6 +18,8 @@ public sealed class EditorLayout<T> where T : class
     public int PageSize { get; init; }
     /// <summary>Alternative ordering or filtering for tables.</summary>
     public IReadOnlyList<EditRowView> RowViews { get; init; } = [];
+    /// <summary>Allow moving, resizing and hiding input columns in tables with a row view.</summary>
+    public bool AllowColumnLayout { get; init; } = true;
     /// <summary>Nested groups represented by summary cells.</summary>
     public IReadOnlyList<EditGroupColumn<T>> GroupColumns { get; init; } = [];
     /// <summary>Number of field columns in the form.</summary>
@@ -40,7 +41,8 @@ public sealed class EditorLayout<T> where T : class
     /// <summary>Decide whether a row appears in this view.</summary>
     public Func<EditMember, string, bool>? ShowRow { get; init; }
     internal List<(StructureSelection<T> Selection, FieldStyle Style)> Styles { get; } = [];
-    internal Dictionary<string, object> Conversions { get; } = new(StringComparer.Ordinal);
+    /// <summary>Typed conversions shared with headless and desktop views of the same schema.</summary>
+    public EditConversions Conversions { get; init; } = new();
 
     /// <summary>Apply a style to a selected placement and return this layout.</summary>
     public EditorLayout<T> Field(StructureSelection<T> selection, FieldStyle style)
@@ -48,18 +50,7 @@ public sealed class EditorLayout<T> where T : class
         Styles.Add((selection, style));
         return this;
     }
-
-    /// <summary>Set culture-aware formatting and parsing for a column using a representative field.</summary>
-    public EditorLayout<T> Convert<V>(EditField<V> example, Func<V, CultureInfo, string> format,
-        Func<string, CultureInfo, (bool Success, V Value)> parse)
-    {
-        Conversions[example.Id] = new Conversion<V>(format, parse);
-        return this;
-    }
 }
-
-internal sealed record Conversion<V>(Func<V, CultureInfo, string> Format,
-    Func<string, CultureInfo, (bool Success, V Value)> Parse);
 
 /// <summary>Templates receive guarded input operations, without exposing the draft or a raw setter.</summary>
 public sealed class EditorInput

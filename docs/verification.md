@@ -75,6 +75,8 @@ A separate check uses the newest installed stable .NET 10 SDK to build the model
 
 The second command checks [performance and memory](../benchmarks/README.md). Let concurrent builds finish before running timing measurements.
 
+Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. This excludes rendering and clipboard transfer.
+
 ## Measure field extensions and evaluation
 
 Run [measurements by extension scope](../tests/ExtensionScopes/Measurements.cs) separately. Omit `--measure` to run the standard tests for generated types and handwritten definitions.

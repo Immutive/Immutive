@@ -12,7 +12,7 @@ Run the [verification steps](verification.md) from a Git checkout. The [package 
 
 ## Try a local development build
 
-The v0.4.0 release contains Core alone. To try validation, editing and UI support in development, run this command at the repository root. Choose a directory that does not exist yet.
+The v0.4.0 release contains Core alone. To try validation, editing and UI support in development, check out the commit to test and run this command at the repository root. Choose a directory that does not exist yet. The Source Link check fails if the C# or Razor sources differ from that commit.
 
 ```sh
 python eng/dev.py check packages --output artifacts/packages
@@ -20,9 +20,31 @@ python eng/dev.py check packages --output artifacts/packages
 
 The [package checks](../eng/package_set.py) build seven files with one prerelease version in dependency order. Core comes first, followed by `Immutive.Invariants`, `Validation`, `Editing`, `Blazor`, `WinForms` and `Wpf`. They check dependencies, XML documentation and source commit and compile generated code with each package as the only direct reference. Running the desktop UI checks requires Windows.
 
+The [Release build](../src/Directory.Build.props) embeds portable PDBs in all seven runtime DLLs and both generator DLLs. The checks read each DLL from its nupkg and verify CodeView, the Source Link commit, the paths and contents of C# and Razor files, and the embedded generated sources. In temporary development builds only generated C# can use the project's directory under `/_1/obj/`. Shared sources are checked against the same Git commit.
+
 To generate factories that enforce model invariants, reference `Immutive.Invariants` alone. It includes the generator and analyzer and has no dependency on StructuralView Core. Core alone does not install Invariants.
 
 Reference `Immutive.StructuralView.Validation` to validate a model against a schema or `Immutive.StructuralView.Editing` to edit it. In the UI project, reference the corresponding adapter. Add the output directory as a NuGet source and use the version printed at the end of the command throughout the application. Validation depends on Core and Invariants and brings in both generators. Microsoft packages for Blazor or Windows are available from NuGet.org.
+
+## Check the unpublished 1.0.0 candidate
+
+Run [Unpublished candidate](../.github/workflows/candidate.yml) on the commit under review. Linux builds seven packages once using version 1.0.0 and checks their symbols. The workflow keeps the packages as a temporary test artifact for 14 days. It leaves the project version and tags unchanged and does not publish to NuGet, Releases or Pages.
+
+For a local run, start in a clean checkout on Linux x64. Use a new directory. Copy all seven files to the same path in a Windows checkout of the **same commit**. Replace `HASH` with the SHA-256 of the entire list printed by `pack`. Each check compares the seven files with that list and verifies their source commit before use.
+
+```sh
+python eng/dev.py check candidate pack --feed artifacts/candidate
+python eng/dev.py check candidate apps --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate website --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HASH
+```
+
+- **Linux x64**. `apps` runs the SDK 10 consumer, guide examples, generated factories, editing and Blazor rendering on .NET 10 and 11, and the Core Native AOT examples. Prepare [Chromium](../website/operations.md) for `website`. This builds both languages with exact package references and checks the restored files, API reference, sample ZIP and browser behavior.
+- **Windows**. `desktop` exercises WinForms, WPF and the clipboard on .NET 10 and 11.
+
+The `apps` job checks generator usage and misuse, including the analyzer delivered through Editing. It measures row queries, conversion and Blazor rendering. The [Core comparison](../eng/paired/run.py) measures generated, reflection and selected views from the same nupkg. Once the candidate is ready, run `python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external` manually to compare it with four external libraries. Compare time and allocations only for matching results. See `artifacts/paired` for inputs, results and exclusions. The [broader benchmark](../benchmarks/Competitors/README.md) builds from source separately.
+
+Record the commit, workflow, hashes and remaining manual checks in [#16](https://github.com/Immutive/StructuralView/issues/16). Recheck the actual tagged packages before publication.
 
 ## Debug the version you installed
 

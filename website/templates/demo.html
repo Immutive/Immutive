@@ -66,13 +66,17 @@
         <h2>{{ t('Correct proposal A','申請案 A を訂正') }}</h2>
         <p>{{ t('Set the retry limit to 0, then 2. Reject the save once, then retry.', '試行回数に 0、次に 2 を入力します。一度保存を拒否し、再試行してください。') }}</p>
         <label>MaxAttempts (1–5) <input autocomplete="off" id="attempts" type="number" min="1" max="5" required value="3" aria-describedby="edit-status"></label>
+        <label>{{ t('Timeout (seconds)', 'タイムアウト（秒）') }}
+          <input autocomplete="off" id="seconds" type="text" inputmode="decimal" value="2" aria-describedby="edit-status">
+        </label>
+        <span>{{ t('Last converted value', '変換済みの値') }} <output id="draft-ms" for="seconds">2000</output> ms</span>
         <div class="actions">
           <button id="undo">{{ t('Undo','元に戻す') }}</button><button id="redo">{{ t('Redo','やり直す') }}</button>
           <button id="reject">{{ t('Reject save','保存を拒否') }}</button><button id="save" class="button primary">{{ t('Save as B','B として保存') }}</button>
         </div>
         <p id="edit-status" role="status"></p>
-        <div id="edit-summary">{{ t('Saved value','保存値') }} <b id="saved">3</b> · {{ t('Save callbacks','保存呼出') }} <b id="calls">0</b> · <span id="dirty"></span></div>
-        <small>{{ t('Edit A separately from the preview. The URL keeps the saved retry limit. Unsaved edits are lost on navigation. Production remains r42.', '比較表示と独立した A を編集します。保存した試行回数は URL に残り、未保存の編集は移動時に失われます。本番は r42 のままです。') }}</small>
+        <div id="edit-summary">{{ t('Saved value','保存値') }} <b id="saved">3</b> / <b id="saved-ms">2000</b> ms · {{ t('Save callbacks','保存呼出') }} <b id="calls">0</b> · <span id="dirty"></span></div>
+        <small>{{ t('Edit A separately from the preview. The URL keeps the saved retry limit and timeout. Unsaved edits are lost on navigation. Production remains r42.', '比較表示と独立した A を編集します。保存した試行回数と待ち時間は URL に残り、未保存の編集は移動時に失われます。本番は r42 のままです。') }}</small>
       </div>
       {% endif %}
       <div id="raw-pane" hidden>

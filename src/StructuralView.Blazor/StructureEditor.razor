@@ -80,7 +80,10 @@
     {
         @if (view.Issues.IsGlobal(problem) || (problem.Warning && view.Issues.CanShow(problem)))
         {
-            <p role="alert">@(ProblemText?.Invoke(problem) ?? problem.GetMessage(Language))</p>
+            <p role="alert" class="@(problem.Warning ? "sv-warning" : null)">
+                @if (problem.Warning) { <strong>@Text.Warning · </strong> }
+                @(ProblemText?.Invoke(problem) ?? problem.GetMessage(Language))
+            </p>
         }
     }
     @if (edit.ExternalUpdate != null)
@@ -140,10 +143,33 @@
                 }
                 else
                 {
-                    var columns = panel.DistinctBy(i => i.Member.Id).ToArray();
+                    var address = panel.Key.TableAddress!;
+                    var query = allRows ? null : view.Queries.GetValueOrDefault(address);
+                    var preferences = query == null ? null : ColumnsFor(address);
+                    var available = panel.DistinctBy(i => i.Member.Id).ToArray();
+                    var columns = preferences?.Apply(available) ?? available;
                     var targets = columns.Where(i => i.Input != null || i.Children != null).ToArray();
+                    var parents = view.RowHeaders.GetValueOrDefault(address) ?? [];
+                    var first = true;
+                    IReadOnlyList<(string Label, int Count, bool Collapsed, object Id)> previous = [];
                     string? previousGroup = null;
-                    var page = Page(view, panel, current, out var lines, out var order);
+                    var page = Page(view, panel, current, out var entries, out var order);
+                    var lines = query == null ? entries : entries.Where(row => !Collapsed(query, row[0].RowKey!)).ToArray();
+                    @if (query != null)
+                    {
+                        <div class="sv-actions sv-view">
+                            <button type="button" class="sv-clear-grid" @onclick="() => ResetGrid(query, address)">@Text.ClearGrid</button>
+                            @if (preferences != null)
+                            {
+                                @foreach (var hidden in available.Where(preferences.Hidden))
+                                {
+                                    <button type="button" class="sv-show-column" @onclick="() => { preferences.Show(hidden.Member.Id, true); ResetRange(); }">
+                                        @Text.ShowColumn · @hidden.Label @Summary(query, hidden)
+                                    </button>
+                                }
+                            }
+                        </div>
+                    }
                     @if (page.Last > 0)
                     {
                         <div class="sv-actions sv-pages">
@@ -156,7 +182,7 @@
                         </div>
                     }
                     var range = Selection(panel.Key.TableAddress, panel.Key.Panel);
-                    @if (targets.Length > 0)
+                    @if (targets.Length > 0 && lines.Length > 0)
                     {
                         <details class="sv-range">
                             <summary>@Text.CopyRange</summary>
@@ -189,28 +215,57 @@
                         </div>
                         <div class="sv-scroll">
                         <table class="sv-table" aria-label="@panel.Key.Table">
-                            <thead><tr><th scope="col">@Text.Row</th>
-                            @foreach (var column in columns) { <th scope="col">@column.Label</th> }
-                            </tr></thead>
+                            @Headers(columns, parents, query, preferences)
                             <tbody>
-                            @foreach (var line in lines)
+                            @foreach (var line in entries)
                             {
-                                var heading = allRows ? null : order?.GetValueOrDefault(line[0].RowKey!).Group;
+                                var key = line[0].RowKey!;
+                                var groups = query?.Groups(key) ?? [];
+                                var heading = groups.Count > 0 ? query!.HostGroup(key) :
+                                    query == null ? null : order?.GetValueOrDefault(key).Group;
                                 @if (heading != previousGroup && heading != null)
                                 {
-                                    <tr class="sv-row-group"><th colspan="@(columns.Length + 1)">@heading</th></tr>
+                                    <tr class="sv-row-group">
+                                        @if (first) { @ParentHeaders(parents) }
+                                        <th colspan="@(columns.Length + 1)">@heading</th>
+                                    </tr>
+                                    first = false;
                                 }
                                 previousGroup = heading;
-                                <tr @key="line[0].RowKey"><th scope="row">@line.First().Row @Count(line)</th>
+                                @for (int i = 0; i < groups.Count; i++)
+                                {
+                                    if (i < previous.Count && Equals(groups[i].Id, previous[i].Id)) continue;
+                                    int level = i;
+                                    var node = groups[level];
+                                    <tr @key="node.Id" class="sv-row-group">
+                                        @if (first) { @ParentHeaders(parents) }
+                                        <th colspan="@(columns.Length + 1)">
+                                            <button type="button" class="sv-toggle-group" title="@Text.ToggleGroup"
+                                                style="margin-inline-start:@(level)em" aria-expanded="@Pressed(!node.Collapsed)"
+                                                @onclick="() => ToggleGroup(query!, key, level, node.Id)">
+                                                @(node.Collapsed ? "▸" : "▾") @node.Label (@node.Count)
+                                            </button>
+                                        </th>
+                                    </tr>
+                                    first = false;
+                                }
+                                previous = groups;
+                                if (Collapsed(query, key)) continue;
+                                <tr @key="key">
+                                @if (first) { @ParentHeaders(parents) }
+                                <th scope="row">@line.First().Row @Count(line)</th>
                                 @foreach (var column in columns)
                                 {
-                                    <td data-sv-cell="" tabindex="-1">
+                                    <td @key="column.Member.Id" data-sv-cell="" tabindex="-1"
+                                        class="@(preferences?.Pinned == column.Member.Id ? "sv-pinned" : null)"
+                                        style="@preferences?.Style(column.Member.Id)">
                                         @if (line.FirstOrDefault(i => i.Member.Id == column.Member.Id) is { } item)
                                         {
                                             @if (item.IsTable)
                                             {
                                                 var isOpen = expanded.Contains(item.Member.Address);
                                                 <button type="button" class="sv-table-cell @(item.Changed ? Options.ChangedClass : null)"
+                                                        data-sv-changed="@(item.Changed ? "true" : null)"
                                                         @ref="elements[GroupId(item)]" aria-expanded="@Pressed(isOpen)"
                                                         disabled="@(edit.IsSaving || !item.Access.Focusable)" @onclick="() => Toggle(item)">
                                                     @item.Path @Count(item.Children!)
@@ -228,6 +283,7 @@
                                             else if (item.Children is { } kids)
                                             {
                                                 <button type="button" class="sv-group-cell @(item.Changed ? Options.ChangedClass : null)"
+                                                        data-sv-changed="@(item.Changed ? "true" : null)"
                                                         @ref="elements[GroupId(item)]" aria-expanded="@Pressed(item == opened)"
                                                         disabled="@(!item.Access.Focusable)" @onclick="() => Open(item)">
                                                     @(string.IsNullOrEmpty(item.Display) ? item.Label : item.Display) @Count(kids)
@@ -238,6 +294,7 @@
                                     </td>
                                 }
                                 </tr>
+                                first = false;
                             }
                             </tbody>
                         </table>
@@ -359,6 +416,106 @@
             }
             else yield return item;
     }
+    private static RenderFragment ParentHeaders(Band[] parents) => @<text>
+        @foreach (var parent in parents)
+        {
+            <th scope="rowgroup" rowspan="0">@parent.Label</th>
+        }
+    </text>;
+    private RenderFragment Headers(Item[] columns, Band[] parents, EditRowView? query, GridColumns? layout) => @<thead>
+        @{ int levels = columns.Max(c => c.Bands.Length) + 1; }
+        @for (int depth = 0; depth < levels; depth++)
+        {
+            <tr>
+            @if (depth == 0)
+            {
+                @foreach (var parent in parents) { <th scope="col" rowspan="@levels">@parent.Id</th> }
+                <th scope="col" rowspan="@levels">@Text.Row</th>
+            }
+            @foreach (var header in Header.Level(columns, depth, levels))
+            {
+                var column = header.Column;
+                var id = column.Member.Id;
+                var sortable = query?.CanQuery(id) == true;
+                var move = layout != null && GridColumns.CanMove(column);
+                @if (header.Rows == 0)
+                {
+                    <th scope="colgroup" colspan="@header.Span">@header.Label</th>
+                }
+                else if (query == null || (!sortable && !move))
+                {
+                    <th scope="col" rowspan="@header.Rows">@header.Label</th>
+                }
+                else
+                {
+                    int priority = query.SortPriority(id);
+                    var direction = priority < 0 ? Text.Descending : Text.Ascending;
+                    var group = query.GroupPriority(id);
+                    var condition = query.FilterText(id);
+                    var filter = column.Converted ? Text.FilterOriginal : Text.Filter;
+                    <th @key="id" scope="col" data-sv-column="@id" rowspan="@header.Rows" aria-sort="@SortDirection(priority)"
+                        class="@(layout?.Pinned == id ? "sv-pinned" : null)" style="@(layout?.Style(id))"
+                        draggable="@(move ? "true" : null)" @ondragstart="() => drag = (layout!, id)"
+                        @ondragend="() => drag = null" @ondragover:preventDefault="@move" @ondrop:preventDefault="@move"
+                        @ondrop="() => Drop(layout, columns, id)">
+                        @if (sortable)
+                        {
+                            <button type="button" class="sv-sort" title="@Text.Sort"
+                                aria-label="@(header.Label + " · " + (priority == 0 ? Text.Sort : direction + " " + Math.Abs(priority)))"
+                                @onclick="e => SortColumn(query, id, e.ShiftKey)">
+                                @header.Label @(priority == 0 ? "↕" : (priority > 0 ? "↑" : "↓") + Math.Abs(priority))
+                            </button>
+                        }
+                        else { @header.Label }
+                        <details class="sv-column">
+                            <summary aria-label="@Text.Columns · @header.Label">⋯</summary>
+                            <div class="sv-column-actions">
+                                @if (sortable)
+                                {
+                                    var rejected = rejectedFilters.GetValueOrDefault((query, id));
+                                    <label>@filter · @column.Label
+                                        <input type="text" class="sv-filter" placeholder="@Text.FilterHelp"
+                                            aria-invalid="@Pressed(rejected != null)"
+                                            @bind:get="@(rejected ?? condition)" @bind:set="(string? value) => SetFilter(query, id, value ?? string.Empty)" />
+                                    </label>
+                                    @if (rejected != null) { <span role="alert">@Text.InvalidFilter</span> }
+                                    <button type="button" class="sv-clear-filter" @onclick="() => SetFilter(query, id, string.Empty)">@Text.ClearFilter</button>
+                                    <button type="button" class="sv-then-by" @onclick="() => SortColumn(query, id, true)">@Text.ThenBy</button>
+                                    <button type="button" disabled="@(priority == 0)" @onclick="() => query.Sort(id, null)">@Text.ClearSort</button>
+                                    <button type="button" class="sv-group-by" aria-pressed="@Pressed(group != 0)"
+                                        @onclick="() => { if (query.CanQuery(id)) query.GroupBy(id, group == 0); }">@(group == 0 ? Text.GroupBy : Text.Ungroup)</button>
+                                }
+                                @if (move)
+                                {
+                                    var peers = GridColumns.Siblings(columns, column);
+                                    var index = Array.IndexOf(peers, column);
+                                    <label>@Text.ColumnWidth
+                                        <input type="number" class="sv-width" min="96" max="1024"
+                                            @bind:get="layout!.Width(id)" @bind:set="(int value) => layout!.Resize(id, value)" />
+                                    </label>
+                                    <button type="button" class="sv-left" disabled="@(index <= 0)"
+                                        @onclick="() => { layout!.Move(columns, id, peers[index-1].Member.Id); ResetRange(); }">@Text.MoveLeft</button>
+                                    <button type="button" class="sv-right" disabled="@(index >= peers.Length-1)"
+                                        @onclick="() => { layout!.Move(columns, id, peers[index+1].Member.Id); ResetRange(); }">@Text.MoveRight</button>
+                                    <button type="button" class="sv-hide" disabled="@(columns.Length == 1)"
+                                        @onclick="() => { layout!.Show(id, false); ResetRange(); }">@Text.HideColumn</button>
+                                    @if (column.Bands.Length == 0)
+                                    {
+                                        <button type="button" class="sv-pin" @onclick="() => layout!.Pin(id)">
+                                            @(layout!.Pinned == id ? Text.UnpinColumn : Text.PinColumn)
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        </details>
+                        @if (condition.Length > 0) { <div class="sv-condition">@filter @condition</div> }
+                        @if (group > 0) { <div class="sv-condition">@Text.GroupBy @group</div> }
+                    </th>
+                }
+            }
+            </tr>
+        }
+    </thead>;
     private RenderFragment DetailFields(IEnumerable<Item> children) => @<div class="sv-fields" style="--sv-columns:@Math.Clamp(Options.Columns, 1, 8)">
         @foreach (var child in children) { @Control(child) }
     </div>;
@@ -383,7 +540,9 @@
             bool check = view.ListIssues!.TryGetValue(address, out int count);
             if (!check && expanded.Count == 0) continue;
             Page(view, panel, current, out var lines, out _);
-            if (check && lines.Length == count && lines.All(line => line is [{ Input.Access.CanCopy: true }]))
+            var query = allRows ? null : view.Queries.GetValueOrDefault(address);
+            if (check && lines.Length == count &&
+                lines.All(line => line is [{ Input.Access.CanCopy: true }] && !Collapsed(query, line[0].RowKey!)))
                 view.Issues.AtVisibleList(address);
             if (expanded.Count == 0) continue;
             foreach (var line in lines)
@@ -450,12 +609,13 @@
             }
         }
         var next = Session ?? owned!;
-        if (ReferenceEquals(edit, next)) return;
+        if (ReferenceEquals(edit, next)) { ObserveViews(Options.RowViews); return; }
         Dispose();
         edit = next;
         original = edit.Original;
         externalPending = edit.ExternalUpdate != null;
         edit.Changed += Changed;
+        ObserveViews(Options.RowViews);
         review = onlyChanges = allRows = false;
         baseline.Clear();
         tab = target = notice = openAddress = null;
@@ -487,6 +647,7 @@
     {
         revision++;
         grid.Dispose();
+        ObserveViews([]);
         if (edit != null) edit.Changed -= Changed;
         ClearRows();
     }
@@ -497,7 +658,13 @@
         focusClose = false;
         baseline.Clear();
         if (keepPage) pages.Reveal = null;
-        else pages = new();
+        else
+        {
+            pages = new();
+            // Nested table addresses include draft-local parent row handles.
+            columnLayouts.Clear();
+            drag = null;
+        }
         ranges.Clear();
         expanded.Clear();
         elements.Clear();
@@ -512,8 +679,10 @@
         var ancestor = item;
         while (ancestor.TableAddress is { } address)
         {
-            if (ancestor.RowKey is { } key && view.Orders.TryGetValue(address, out var order) && !order.ContainsKey(key))
+            if (ancestor.RowKey is { } key && view.Orders.TryGetValue(address, out var order) &&
+                (!order.ContainsKey(key) || Collapsed(view.Queries.GetValueOrDefault(address), key)))
                 allRows = true;
+            if (columnLayouts.TryGetValue(address, out var columns)) columns.Show(ancestor.Member.Id, true);
             if (!view.Embedded.TryGetValue(address, out var parent)) break;
             expanded.Add(address);
             ancestor = parent;
@@ -570,9 +739,10 @@
 
     private RenderFragment Control(Item item) => @<div @key="item.Member.Address"
         class="sv-control @(item.Changed ? Options.ChangedClass : null)" data-field="@item.Member.Id"
-        @oncopy:preventDefault="@(item.Input?.Access.CanCopy == false)"
-        @oncut:preventDefault="@(item.Input?.Access.CanCopy == false)"
-        title="@(item.Changed && item.Input?.Access.CanCopy == true ? Text.BeforePrefix + item.Before : null)">
+        data-sv-changed="@(item.Changed ? "true" : null)"
+        @oncopy:preventDefault="@(!(item.Input?.Access.CanCopy ?? item.Access.CanCopy))"
+        @oncut:preventDefault="@(!(item.Input?.Access.CanCopy ?? item.Access.CanCopy))"
+        title="@(item.Changed && item.Input?.Access.CanCopy == true ? Text.BeforePrefix + item.OriginalText : null)">
         @if (item.Input is { } input)
         {
             <label for="@input.Id">
@@ -656,7 +826,7 @@
             }
             @if (item.Changed)
             {
-                <details><summary>@Text.Original</summary><span>@item.Before</span></details>
+                <details><summary>@Text.Original</summary><span>@item.OriginalText</span></details>
             }
         }
         else if (item.Invalid && item.Access.Focusable)

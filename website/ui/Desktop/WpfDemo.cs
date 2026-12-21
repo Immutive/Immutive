@@ -75,6 +75,19 @@ internal static class WpfDemo
             using var stream = File.Create(capture);
             encoder.Save(stream);
 
+            // <snippet wpfTheme>
+            panel.Resources["StructuralView.ChangedBackground"] = System.Windows.Media.Brushes.PaleTurquoise;
+            panel.Resources["StructuralView.WarningBackground"] = System.Windows.Media.Brushes.Khaki;
+            panel.Resources["StructuralView.ErrorBackground"] = System.Windows.Media.Brushes.LightPink;
+            // </snippet>
+            Layout();
+            if (!System.Windows.SystemParameters.HighContrast &&
+                (column.GetCellContent(grid.Items[0])?.Parent is not W.DataGridCell changed ||
+                 changed.Background is not SolidColorBrush change || change.Color != Colors.PaleTurquoise ||
+                 column.GetCellContent(grid.Items[1])?.Parent is not W.DataGridCell invalid ||
+                 invalid.Background is not SolidColorBrush error || error.Color != Colors.LightPink))
+                throw new InvalidOperationException("Changing the host resources must update existing WPF cells.");
+
             // <snippet wpfView>
             var rows = session.RowView(f => f.Items,
                 orderBy: row => row.Quantity.Value, descending: true,

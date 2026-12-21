@@ -11,7 +11,7 @@ internal interface ISequence
 internal sealed class Node
 {
     internal Dictionary<int, object?>? Values;
-    internal Dictionary<int, string>? Invalid;
+    internal Dictionary<int, InvalidInput>? Invalid;
     internal Dictionary<int, Node>? Children;
     internal ISequence? Sequence;
     internal bool Empty => Values is not { Count: > 0 } && Invalid is not { Count: > 0 }
@@ -53,13 +53,15 @@ internal sealed class Draft(DefinitionContext context, Action notify)
     }
 }
 
-internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = null, int index = 0, Action? check = null)
+internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = null, int index = 0, Action<int>? check = null)
 {
     internal Draft Draft => draft;
-    // Member slots and session row IDs identify a target independently of its display position.
+    // This cursor's prefix uses its immutable slot or draft row ID. Never share
+    // it with sibling rows, even when they have the same caption.
+    private string? prefix;
     internal string Address(int slot) => parent is null ? slot.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        : parent.Address(index) + "/" + slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    // Row cursors share a definition path. Cache labels on the table, never row addresses.
+        : (prefix ??= parent.Address(index)) + "/" + slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // Row cursors share a definition path. Only column metadata belongs on the table.
     // 列定義は表内で共通。行のアドレスと表示言語は利用時に解決する。
     private sealed record ColumnInfo(string Id, Func<System.Globalization.CultureInfo, string> Label);
     private Dictionary<string, ColumnInfo?>? columns;
@@ -109,27 +111,27 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         DefinitionPath child = new([.. path.Steps, id]);
         return new(draft, repeated ? child.Element() : child, this, slot);
     }
-    internal IEqualityComparer<T> Comparer<T>(string id) =>
-        draft.Context.EditComparer<T>(FieldPath(id));
-    internal void CheckField(string id)
+    internal DefinitionPath CheckField(string id)
     {
         draft.Check(true);
-        draft.Context.Find(FieldPath(id));
+        var field = FieldPath(id);
+        draft.Context.Find(field);
+        return field;
     }
 
-    internal Cursor Child(int id, Action? guard = null) => new(draft, path, this, id, guard);
+    internal Cursor Child(int id, Action<int>? guard = null) => new(draft, path, this, id, guard);
     internal int NewId() => checked(--draft.NextId);
     internal Node? Find()
     {
         draft.Check();
-        check?.Invoke();
+        check?.Invoke(index);
         return parent is null ? draft.Root : parent.Find()?.Children?.GetValueOrDefault(index);
     }
 
     internal Node Ensure()
     {
         draft.Check(true);
-        check?.Invoke();
+        check?.Invoke(index);
         if (parent is null) return draft.Root ??= new();
         var children = parent.Ensure().Children ??= new();
         if (!children.TryGetValue(index, out var node)) children.Add(index, node = new());

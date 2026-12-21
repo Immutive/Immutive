@@ -20,6 +20,7 @@
         <label><input type="checkbox" id="nested-copy" @bind="noCopy" /> @L("Prevent depot copies", "倉庫のコピー禁止")</label>
         <label><input type="checkbox" id="nested-fee" @bind="lockFee" /> @L("Read-only fees", "手数料を参照専用にする")</label>
         <label><input type="checkbox" id="nested-page" @bind="paged" /> @L("One row per page", "1 ページに 1 行")</label>
+        <label><input type="checkbox" id="nested-headers" @bind="headers" /> @L("Show depot and product headers", "倉庫と商品の階層見出し")</label>
     </div>
     @if (!hidden)
     {
@@ -46,10 +47,11 @@
 @code {
     [Parameter] public bool Japanese { get; set; }
     private string L(string en, string ja) => Japanese ? ja : en;
-    private bool hidden, readOnly, noCopy, lockFee, paged;
+    private bool hidden, readOnly, noCopy, lockFee, paged, headers;
     private readonly DispatchEditSession session = Dispatch.StructureSchema.BeginEdit(new Dispatch([
         new(1, [new(7, "Pen", 5m, 1), new(8, "Paper", 4m, 2)]),
         new(2, [new(7, "Bag", 3m, 1)])]));
+    private EditRowView[] products = [];
     private EditorLayout<Dispatch> Layout()
     {
         var depots = session.RepeatId(Dispatch.StructureFields.Depots.Source);
@@ -57,6 +59,7 @@
         return new()
         {
             Tabs = false, PageSize = paged ? 1 : 0,
+            RowViews = headers ? products : [],
             Access = m => m.Id == depots ? new(hidden ? EditMode.Hidden : readOnly ? EditMode.ReadOnly : EditMode.Editable, !noCopy) :
                 new(lockFee && m.Id == fee ? EditMode.ReadOnly : EditMode.Editable),
             Translate = (_, name) => Japanese ? name switch
@@ -73,6 +76,10 @@
     }
     private static Task<Dispatch?> Save(Dispatch value, CancellationToken token) => Task.FromResult<Dispatch?>(value);
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
-    protected override void OnInitialized() => session.Changed += Refresh;
+    protected override void OnInitialized()
+    {
+        products = [.. session.Fields.Depots.Keys().Select(id => session.RowView(f => f.Depots.ByKey(id).Products))];
+        session.Changed += Refresh;
+    }
     public void Dispose() => session.Changed -= Refresh;
 }

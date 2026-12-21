@@ -1,4 +1,5 @@
 """Test generated Blazor editors in a local .NET 10/11 interactive web app."""
+import argparse
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -39,6 +40,38 @@ def serve(app):
                     process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     process.kill()
+
+
+def exercise_seconds(page):
+    page.get_by_role("button", name="Edit seconds").click()
+    panel = page.get_by_role("region", name="Timing", exact=True)
+    seconds = panel.get_by_role("checkbox", name="Seconds")
+    fields = panel.get_by_role("table").get_by_role("textbox")
+    save = panel.locator(".sv-save")
+    expect(fields.first).to_have_value("1.5")
+    expect(fields.nth(1)).to_have_value("1.501")
+    fields.first.fill("0.0005")
+    fields.first.press("Tab")
+    expect(fields.first).to_have_attribute("aria-invalid", "true")
+    expect(save).to_be_disabled()
+    seconds.uncheck()
+    expect(fields.first).to_have_value("1500")
+    expect(save).to_be_disabled()
+    seconds.check()
+    expect(fields.first).to_have_value("0.0005")
+    fields.first.fill("2.25")
+    fields.first.press("Tab")
+    expect(save).to_be_enabled()
+    panel.locator(".sv-review").click()
+    review = panel.locator(".sv-diff tbody")
+    expect(review.get_by_role("rowheader")).to_contain_text("Milliseconds")
+    expect(review.get_by_role("rowheader")).not_to_contain_text("Seconds")
+    expect(review.get_by_role("cell")).to_have_text(["1500", "2250"])
+    panel.locator(".sv-review").click()
+    save.click()
+    expect(panel.locator("#milliseconds")).to_have_text("2250")
+    expect(fields.first).to_have_value("2.25")
+    expect(fields.nth(1)).to_have_value("1.501")
 
 
 def exercise_scores(page):
@@ -86,6 +119,17 @@ def exercise_second_view(page):
     expect(second.get_by_role("textbox", name="Quantity")).to_have_value("4")
     first = page.get_by_role("region", name="Editor", exact=True).first
     price = first.get_by_role("textbox", name="Price").first
+    # Apply host tokens above just the second editor. Re-rendering either view
+    # must preserve the two palettes, including the host's template.
+    second.evaluate("""host => {
+        host.style.setProperty('--sv-accent', '#00634f');
+        host.style.setProperty('--sv-input-background', '#d5f4ec');
+        host.style.setProperty('--sv-font', '17px monospace');
+    }""")
+    expect(second.locator(".sv-save")).to_have_css("background-color", "rgb(0, 99, 79)")
+    expect(second.locator("textarea")).to_have_css("font-size", "17px")
+    expect(second.get_by_role("textbox", name="Fee")).to_have_css("border-top-style", "dashed")
+    expect(first.locator(".sv-save")).to_have_css("background-color", "rgb(21, 74, 161)")
     price.fill("4")
     price.press("Tab")
     expect(second.get_by_role("textbox", name="Price")).to_have_value("9")
@@ -98,6 +142,8 @@ def exercise_second_view(page):
     note.fill("Bag")
     note.press("Tab")
     expect(first.get_by_role("textbox", name="Note")).to_have_value("Bag")
+    expect(note).to_have_css("background-color", "rgb(213, 244, 236)")
+    expect(first.get_by_role("textbox", name="Note")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(second.get_by_role("button", name="Save", exact=True)).to_be_disabled()
     expect(first.get_by_role("button", name="Save", exact=True)).to_be_enabled()
     first.get_by_role("button", name="Reset all").click()
@@ -155,6 +201,7 @@ def exercise(page, url, renderer):
     expect(save).to_be_disabled()
     exercise_second_view(page)
     exercise_scores(page)
+    exercise_seconds(page)
     print(f"{url} → {renderer}: localized validation, focus, history, linked views, duplicate scores and save passed", flush=True)
 
 
@@ -174,7 +221,39 @@ def verify(browser, base):
             raise RuntimeError(errors)
 
 
+def capture(browser, base, destination):
+    """Capture the two states described by the Blazor guide from the verified host."""
+    destination.mkdir(parents=True, exist_ok=True)
+    for suffix, locale in (("", "en-US"), (".ja", "ja-JP")):
+        with browser.new_context(viewport={"width": 786, "height": 1100}, device_scale_factor=1.5,
+                                 locale=locale) as context:
+            page = context.new_page()
+            page.goto(base + "/server")
+            expect(page.locator("main")).to_have_attribute("data-interactive", "True", timeout=30_000)
+            if suffix:
+                page.get_by_role("checkbox", name="Japanese").check()
+                expect(page.locator("main")).to_have_attribute("lang", "ja-JP")
+            page.get_by_role("checkbox", name="Customize").check()
+            second = page.get_by_role("region", name="Second view").locator(".sv-editor")
+            expect(second.locator("textarea")).to_have_value("Box", timeout=30_000)
+            expect(second.locator('input[readonly]')).to_have_value("1")
+            expect(second.locator('[data-field$=":Price"] input')).to_have_value("9")
+            second.screenshot(path=destination / f"blazor-form{suffix}.png")
+            first = page.locator("main > .sv-editor")
+            first.locator(".sv-tab").last.click()
+            quantity = first.locator('[data-field$=":Quantity"] input').first
+            quantity.fill("0")
+            quantity.press("Tab")
+            expect(quantity).to_have_attribute("aria-invalid", "true")
+            expect(first.locator(".sv-save")).to_be_disabled()
+            first.locator(".sv-summary").click()
+            first.screenshot(path=destination / f"blazor{suffix}.png")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--capture", type=Path, help="Write English and Japanese guide screenshots to this folder.")
+    options = parser.parse_args()
     with sync_playwright() as pw:
         with pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH")) as browser:
             for framework in ("net10.0", "net11.0"):
@@ -189,6 +268,8 @@ def main():
                     ], check=True)
                     with serve(app) as base:
                         verify(browser, base)
+                        if options.capture and framework == "net10.0":
+                            capture(browser, base, options.capture)
 
 
 if __name__ == "__main__":

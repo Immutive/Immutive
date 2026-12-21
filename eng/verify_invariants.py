@@ -89,6 +89,12 @@ def check_diagnostics(app, build, env, *, standalone):
             "Orphan": ("INV002", 'class Sample { [Invariant("X")] static bool Check(int x) => true; }'),
         })
     else:
+        # The Core analyzer must also reach a client referencing only Editing.
+        # TreatWarningsAsErrors turns its warning into an error in this client.
+        cases["PartialSchema"] = ("SVGEN006",
+            'using Immutive.StructuralView; '
+            'class Sample { void Check(StructureSchema<Sample> schema, StructureField<Sample, int> field) '
+            '{ schema.Select(field).Select(field); } }')
         cases["MixedRules"] = ("SVGEN005",
             '[Immutive.StructuralView.GenerateStructureSchema("mixed")] '
             '[GenerateInvariantFactory] public sealed partial class Sample {'
@@ -99,10 +105,35 @@ def check_diagnostics(app, build, env, *, standalone):
         (app / f"{name}.cs").write_text(
             "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
             f"namespace Rejected.{name};\n{source}\n", encoding="utf-8")
-    result = subprocess.run([*build, "-f", TARGETS[0]], cwd=app, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True)
-    errors = set(re.findall(r"([\w.]+)\.cs\(\d+,\d+\): error (\w+):", result.stdout))
-    missing = {(name, code) for name, (code, _) in cases.items()} - errors
-    if result.returncode == 0 or missing or "AD0001" in result.stdout or "CS8785" in result.stdout:
-        raise RuntimeError(f"Missing expected compiler diagnostics {missing}\n{result.stdout}")
-    print(f"{app.name}: rejected {len(cases)} invalid examples", flush=True)
+    expected = {(app / f"{name}.cs", code) for name, (code, _) in cases.items()}
+    for target in TARGETS:
+        # ErrorsOnly avoids MSBuild repeating every error in the summary.
+        result = subprocess.run([*build, "-f", target, "--tl:off", "-clp:ErrorsOnly;DisableConsoleColor"],
+                                cwd=app, env=dict(env, DOTNET_CLI_UI_LANGUAGE="en-US"),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        verify_errors(app, target, result, expected)
+        print(f"{app.name} {target}: rejected {len(cases)} invalid examples", flush=True)
+
+
+def verify_errors(app, target, result, expected):
+    # Rejecting these two models also leaves their non-nullable properties uninitialized.
+    # この 2 例では生成を拒否すると非 null のプロパティが未初期化になる。
+    optional = {(file, "CS8618") for file, code in expected
+                if code == "INV001" and file.name in ("Array.cs", "GetterFlow.cs")}
+    missing = expected.copy()
+    unexpected = []
+    for line in result.stdout.splitlines():
+        match = re.match(r"(.+\.cs)\(\d+,\d+\): error (\w+):", line.strip())
+        if match:
+            diagnostic = (app / match[1], match[2])
+            if diagnostic in missing:
+                missing.remove(diagnostic)
+            elif diagnostic in optional:
+                optional.remove(diagnostic)
+            else:
+                unexpected.append(line)
+        elif re.search(r"\berror\b|\b(?:AD0001|CS8784|CS8785)\b", line):
+            # Compiler, analyzer and build failures can lack a source location.
+            unexpected.append(line)
+    if result.returncode != 1 or missing or unexpected:
+        raise RuntimeError(f"{target}: missing diagnostics {missing}, unexpected {unexpected}\n{result.stdout}")

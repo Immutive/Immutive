@@ -76,6 +76,29 @@ An [appointment](../validation/#rules) must start before it ends. An end after 2
 
 **Construction succeeds.** `Set(18)` clears the text. `TryBuild` returns true for (18, 17). The order rule produces **one** issue in `Validation.Issues` and **two** field diagnostics in `Problems`. [Both commit methods](#commit) block the save.
 
+## Enter seconds and store integer milliseconds {#units}
+
+**1,500 ms appears as 1.5 s. Enter 2.25 s and the draft holds 2,250 ms.** The original still holds 1,500 ms. Register the two typed functions in [EditConversions](../api/editing-editconversions/). Formatting only affects display.
+
+{{code:unitModel}}
+
+{{code:unitEdit}}
+
+Use the same schema instance to start all sessions that share a conversion. Register a new conversion after deriving a schema, even when the two schemas use the same field IDs. A different schema could assign the ID to another field.
+
+Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) with `--editing`. A representative field configures the whole column in the same schema. Bind fresh fields after saving. Omitting the inverse makes the cell read-only.
+
+| Action | Result |
+|---|---|
+| Format 1,501 ms to one decimal place and save another field | The stored value remains 1,501 ms. Comparison and review use storage values. |
+| Enter `0.0005` | The value cannot round-trip through whole milliseconds. `InputError` is `Inexact`. The last valid value remains 2,250 ms. |
+| Enter `-` or `2147483.648` | Incomplete input gives `Format`, an out-of-range value gives `Overflow`. Both block saving. |
+| Switch to milliseconds while input is invalid | The field shows the last valid value. `InvalidText` and `InvalidUnit` retain the spelling and `s`. Switch back to correct it. |
+
+Give each unit a distinct identifier. This example accepts a decimal point. With `de-DE`, enter `2,25`. Use `decimal` for exact decimal quantities and pure functions covering your model’s range. A custom parser can signal malformed input with `FormatException` and overflow with `OverflowException`. Other exceptions propagate. Parse without rounding and decide explicitly how empty input maps to a nullable value.
+
+For a conversion through `Half`, `float` or `double`, the built-in parser also checks that round-trip formatting preserves the significant digits you entered. For example, `2.2500000000000001` cannot be kept as a `double`. A nonzero input that becomes zero is inexact. Binary floating-point arithmetic still has finite precision. A custom parser is responsible for detecting loss in the original text.
+
 ## Revert a value, undo or redo a change {#history}
 
 | Goal | Call | Effect |
@@ -160,6 +183,25 @@ For the two original points, [`RowView`](../api/editing-editsession-2/#member-ro
 {{code:editViews}}
 
 **B (20) appears first. A (10) stays first in storage.** `Rows()` captures order and membership while the fields stay live. Call it again after edits. Check for empty results before indexing.
+
+Reuse `view` for header commands and a separate summary. The next operation keeps **only B**. `Clear()` restores the initial query.
+
+{{code:headerQuery}}
+
+Conditions on different columns are combined with AND. Use the storage type and display culture for numbers and dates. Filters support comparisons, `null`, `!null` and substring matching such as `~pen`. Clear with empty input. Invalid input preserves the last filter. For a millisecond column showing 2.25 seconds, enter `>=2250`. Sorting and grouping also use unrounded storage values. Ascending order places null first and preserves query order on ties. Each `GroupBy` adds a level.
+
+Pass the current access, row visibility and culture to `Project`. `Rows()` includes collapsed and off-screen matches. Apply application permissions before aggregating. Refresh on both `view.Changed` and `session.Changed`, then unsubscribe when done.
+
+<details><summary>Connect an external grid and compute totals across pages</summary>
+<p>Keep the user's column choices outside the draft. For a column the user may read and copy, apply the row allowlist before building value choices, counts and totals. Here A and B give 2 rows, a sum of 30 and a mean of 15. With no matches the mean is null.</p>
+
+{{code:gridSummary}}
+
+<p>Keep the schema field ID and filter text in the host, together with the culture used to parse the filter. On restore, recheck permissions and column availability before applying a saved condition. This example restores one descending key. Ignore a failed restore and omit restricted rows on <em>every</em> subsequent projection. Use the external grid’s own layout and selection controls. Never treat a visible index as the storage key.</p>
+
+{{code:gridAdapter}}
+
+</details>
 
 <details><summary>Session factories, grouping and projections</summary>
 <p>The generated <a href="../api/editing-editdefinition-2/">Editor()</a> pairs <code>Schema</code> with a session factory. <code>editor.Begin(before)</code> starts like <code>BeginEdit(before)</code>. Without a sort key, rows keep storage order before grouping. Ties keep storage order. Groups follow first occurrence. Use only permitted data in group names. <code>Project(rows)</code> returns null for another table and an empty list for no matches.</p>
@@ -254,4 +296,6 @@ The app supplies a save function. Here `calls` starts at 0 and `reject` is true 
 
 The invalid value never reaches the save function. A rejected save keeps the draft. A successful save clears the pending change and stores revision B in memory.
 
-[Compare A to B](../playground/?pair=a-b) to see the correction. [Compare production r42 to B](../playground/?pair=live-b) to see the remaining timeout change. Production stays at r42. The URL keeps the limit saved in B. **Reset** restores the original inputs. Leaving the page discards unsaved edits and undo history.
+[Compare A to B](../playground/?pair=a-b) to see the correction. [Compare production r42 to B](../playground/?pair=live-b) to see the remaining timeout change. Production stays at r42. The URL keeps the retry limit and timeout saved in B. **Reset** restores the original inputs. Leaving the page discards unsaved edits and undo history.
+
+In the same editor, enter `0.0005` seconds for the timeout. The editor keeps the input and blocks saving because the duration is not a whole number of milliseconds. Correct it to `2.25` seconds, save as B, then check that **Changes** shows `2250` for `TimeoutMs`.

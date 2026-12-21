@@ -14,12 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples/DesktopPlayground"
 
 
-def verify(packages, version):
+def verify(packages, version, *, clipboard=False):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         feed = root / "feed"
         shutil.copytree(packages, feed)
-        shutil.copy(SAMPLE / "Program.cs", root)
+        for source in SAMPLE.glob("*.cs"):
+            shutil.copy(source, root)
         shutil.copy(ROOT / "examples/EditingStorage/ShipmentFile.cs", root)
         shutil.copy(ROOT / "examples/EditingDomain/Shipment.cs", root)
         for resource in (ROOT / "examples/EditingDomain").glob("ShipmentText*.resx"):
@@ -48,7 +49,7 @@ def verify(packages, version):
             dll = root / "bin/Release" / (target + "-windows") / "Play.dll"
             command = launch(dll, target, shared_framework="Microsoft.WindowsDesktop.App")
             if os.name == "nt":
-                flags = ["--clipboard"] if "--clipboard" in sys.argv else []
+                flags = ["--clipboard"] if clipboard else []
                 subprocess.run([*command, "--check", *flags], cwd=root, env=env, check=True, timeout=90)
 
 
@@ -56,5 +57,5 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         feed = Path(folder)
         version, hashes = pack_set(ROOT, feed)
-        verify(feed, version)
+        verify(feed, version, clipboard="--clipboard" in sys.argv)
         verify_hashes(feed, hashes)

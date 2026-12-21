@@ -80,11 +80,38 @@ dotnet run --project eng/BlazorModes/Host -c Release -- --environment Developmen
 | 操作を制限する | `Access` で[編集とコピーを制限](../ui/#access)。子は親の制限を継承。変更後に編集権限を失うと、その画面での保存が止まる場合がある |
 | 画面独自のチェックを加える | `Error` で画面ごとの文言を指定。共通規則は [Validation](../validation/) に置く |
 
+## ホストの外観に合わせる {#theme}
+
+[2 画面の例](#layout)で [editor.css を読み込み](#model)、ホスト側のスタイルシートに次の指定を追加します。2 画面目の保存ボタンは緑、入力欄は淡い緑になり、最初の画面は標準の外観のままです。セッションを共有したまま、ホストのクラスや変数を切り替えられます。
+
+```css
+section[aria-label="Second view"] {
+    --sv-accent: #00634f;
+    --sv-input-background: #d5f4ec;
+    --sv-font: 17px monospace;
+}
+```
+
+親要素か `.sv-editor` に CSS 変数を指定します。最も近い指定が優先され、未指定なら [標準のスタイル]({{github}}/src/StructuralView.Blazor/wwwroot/editor.css)を使います。文字色と背景色は組み合わせて選んでください。
+
+| 適用先 | 変数 |
+|---|---|
+| 画面と入力部品 | `--sv-background`、`--sv-color`、`--sv-font`（CSS の font 一括指定）、`--sv-border`（色）。入力部品とフォーカス中の表の入力欄は `--sv-input-background`、`--sv-input-color` で個別に指定 |
+| 密度 | 最小高は `--sv-input-height`。間隔、余白、角丸は `--sv-gap`（長さ 1 つ）、`--sv-padding`、`--sv-radius` |
+| 保存ボタンと選択中のタブ | `--sv-accent`、`--sv-accent-color` |
+| 表と変更確認の見出し | `--sv-header-background`、`--sv-header-color` |
+| 変更と選択 | `--sv-change-background`、`--sv-change-color`、`--sv-change-marker`、`--sv-selection-background`、`--sv-selection-color` |
+| エラー、警告、フォーカス | `--sv-error-color`、`--sv-warning-color`、`--sv-focus` |
+
+変更した項目と要約ボタンには `[data-sv-changed]` が付きます。`ChangedClass` を差し替えると標準の `.sv-changed` による塗りが外れます。選択中のセル（`td[data-sv-selected]`）では選択の背景を優先し、線で変更を示します。フォーカス中の入力欄には入力用の背景とフォーカス枠が付きます。強制カラーでも文言、`[aria-invalid=true]`、`.sv-warning`、`readonly`、`disabled` の違いを残し、独自部品や外部テーマのコントラストとフォーカスは組み込み先で確認してください。
+
+[Playground のフォーム]({{github}}/site/Playground/GeneratedEditorDemo.razor)で送料を **0** にすると警告が出ます。変更確認を開く前に「外観」を「標準」「ダーク」「コンパクト」に切り替えてください。下書き、検証結果、保存権限は外観に左右されません。
+
 ## 一つの入力欄だけを差し替える {#input}
 
 真偽値はチェックボックス、通常の列挙型は選択リスト、対応するフラグは複数のチェックボックス、`DateOnly` は日付欄です。変換処理がない型は読み取り専用です。
 
-- **列全体の変換を変える**　[`Convert`](../api/blazor-editorlayout-1/#member-convert) に代表する項目と、カルチャを受け取る書式設定・解析の関数を渡します。
+- **列全体の変換を変える**　[表示単位と逆変換](../editing/#units)を `EditorLayout.Conversions` に設定します。上記ホストの **Edit seconds** で 2.25 を入力すると、変更確認と保存値は 2250 ms です。
 - **要素を変える**　`FieldStyle.Template` を使います。備考が編集可能ならテンプレートが [`EditorInput`](../api/blazor-editorinput/) を受け取ります。
 
 {{code:blazorNote}}
@@ -95,12 +122,20 @@ dotnet run --project eng/BlazorModes/Host -c Release -- --environment Developmen
 
 もう一方の画面の [`RowView`](../api/editing-editsession-2/#member-rowview) は単価 5 以上を高い順に並べ、数量でまとめます。先頭は単価 9 の荷物 8 です。最初の画面で荷物 7 の単価を 4 に変えると、もう一方の画面の表からは消えますが、「変更確認」に変更が残ります。
 
+同じ [RowView](../editing/#grid) を再描画後も保持します。列名で昇順、降順、解除を選び、Shift を押しながら別の列を選ぶと優先順位を追加できます。列メニューで条件やグループを設定します。親の見出しは `Flatten` で省略し、`FieldStyle.Group` で個別に指定できます。`AllowColumnLayout = false` で入力列の移動、幅変更、非表示を禁止できます。列を隠してもアクセス権限は変わりません。
+
 | 目的 | 動作 |
 |---|---|
-| ページを分ける | `PageSize = 1` は 1 ページ 1 行、0 は全行。格納順は変わらない。条件の入力欄やメニューはアプリで用意 |
+| ページを分ける | `PageSize = 1` は 1 ページ 1 行、0 は全行。格納順は変わらない。ヘッダーの条件は全ページに適用 |
 | 表示を制限する | `ShowRow` を使用。通常の抽出は「絞り込み対象外も表示」で解除可能。見出しには閲覧可能な値だけを使う。キーなしの識別子は下書き内だけで有効 |
 | グループを要約する | セッションの [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) を `GroupColumns` に渡す。要約から開く詳細には別のグループ列や表を置けない |
 | 子表を開く | 既定はタブ。`Tabs = false` ならセルのボタンで Enter、子表内の移動は Tab、閉じるときは Esc。ページと選択は子表ごとに独立 |
+
+キーが定義から除外されている場合や、非表示・コピー禁止の場合、エディターは行見出し、子表の名前、エラー、変更確認と出力に **#1** のような格納順の番号を使います。削除済みなら削除前の元の位置です。キーなしの一覧には 0 始まりの添字を使います。行の照合には元のキーを使います。ブラウザーに送るデータはあらかじめ認可し、アプリで用意した集計やボタン、抽出条件の見出しにも権限を適用します。[注文の例]({{github}}/site/Playground/GeneratedEditorDemo.razor)で「注文番号を隠す」を試せます。
+
+入力列は同じグループ内でドラッグするか、列メニューのボタンで移動できます。幅は 96～1,024 ピクセルで調整でき、非表示や最上位の入力列 1 列の固定もできます。列の配置はエディター内で保持し、「表の表示設定をリセット」で初期配置とアプリ指定の抽出条件に戻ります。隠した列にも条件が残ります。変更するときは表の上のボタンで列を再表示します。
+
+[荷物 1 万件]({{github}}/site/Playground/GeneratedEditorDemo.razor)で列見出しの操作を有効にし、単価で並べ替えて `>=9901` で絞ると、2 ページに 100 件が表示されます。固定行高の[商品一覧]({{github}}/site/Playground/VirtualCatalog.razor)では、並べ替えた ID を Blazor の `Virtualize` に渡します。数量を編集し、**ID** で逆順にして「入力欄に戻る」を選びます。フォーカスと選択はアプリ側で ID を使って保持します。[並べ替えの実装]({{github}}/examples/EditingDomain/CatalogEditor.cs)`StructureEditor` 自体はページを切り替えて表示します。
 
 ### 2 セルの貼り付けを試す {#paste}
 

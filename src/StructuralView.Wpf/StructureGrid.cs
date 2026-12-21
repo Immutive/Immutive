@@ -17,6 +17,7 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         ClipboardCopyMode = DataGridClipboardCopyMode.None;
         HeadersVisibility = DataGridHeadersVisibility.Column;
         ColumnWidth = new DataGridLength(1, DataGridLengthUnitType.Star);
+        SetResourceReference(ImplicitCellStyleProperty, typeof(DataGridCell));
         DataObject.AddCopyingHandler(this, (_, e) =>
         {
             if (inlinePanel?.IsKeyboardFocusWithin != true && CurrentCell.IsValid &&
@@ -52,11 +53,13 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         }
         menu.Items.Add(new Separator());
         Add("SelectAll", ui.SelectAll, "Ctrl+A", SelectAllCells);
+        if (rowView != null) Add("ClearGrid", ui.ClearGrid, "", () => rowView?.Clear());
         menu.Opened += (_, _) =>
         {
             copy.IsEnabled = CopySelection() != null;
             pasteItem.IsEnabled = CanPasteHere();
         };
+        ApplyMenuTheme(menu);
         ContextMenu = menu;
     }
 
@@ -86,6 +89,7 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     {
         var window = new Window { Title = title, Width = 580, Height = 330, ShowInTaskbar = false, Content = control };
         if (Window.GetWindow(this) is { } owner) window.Owner = owner;
+        ShareResources(window);
         detailWindow = window;
         window.Closed += (_, _) => { detailWindow = null; ClosedDetail(); };
         window.Show();
@@ -108,6 +112,12 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnPreviewMouseLeftButtonUp(e);
+        if (Ready && e.OriginalSource is DependencyObject origin && Ancestor<System.Windows.Controls.Primitives.DataGridRowHeader>(origin) is { } header)
+        {
+            if (ItemsControl.ContainerFromElement(this, header) is DataGridRow owner)
+                e.Handled = ToggleRow(Items.IndexOf(owner.Item));
+            return;
+        }
         if (inlinePanel?.IsMouseOver != true && e.OriginalSource is DependencyObject source &&
             ItemsControl.ContainerFromElement(this, source) is DataGridRow row &&
             row.Item == CurrentItem && SelectedCells.Count == 1)
@@ -138,6 +148,7 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     {
         var title = TableTitle(row, col);
         AutomationProperties.SetName(grid, title);
+        grid.SetBinding(CellStyleProperty, new Binding(nameof(CellStyle)) { Source = this });
         var close = new Button { Content = $"{title} · {ui.Close}" };
         DockPanel.SetDock(close, Dock.Top);
         close.Click += (_, _) => CloseTable(true);
@@ -162,10 +173,10 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
 
     private sealed class Value : INotifyPropertyChanged
     {
-        public string? Heading { get; set; }
+        public string? Heading { get; private set; }
         public string Text { get; set; } = "";
         public string Hint { get; private set; } = "";
-        public Brush Background { get; private set; } = Brushes.Transparent;
+        public DependencyProperty? State { get; private set; }
         public bool Enabled { get; private set; }
         private DockPanel? panel;
         public object Content => panel == null ? Text : panel;
@@ -177,13 +188,13 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
             PropertyChanged?.Invoke(this, new(nameof(Content)));
         }
 
-        internal void Update(StructureEditor.Entry? item)
+        internal void Update(StructureEditor.Entry? item, string? heading)
         {
-            Text = item?.Text ?? "";
-            Hint = item?.Detail ?? "";
-            Background = item?.Error != null ? Brushes.MistyRose :
-                item?.Original != null ? Brushes.LemonChiffon : Brushes.Transparent;
-            Enabled = item?.Access.Focusable == true;
+            string text = item?.Text ?? "", hint = item?.Hint ?? "";
+            var state = EditorAppearance.State(item);
+            bool enabled = item?.Access.Focusable == true;
+            if (Text == text && Hint == hint && State == state && Enabled == enabled && Heading == heading) return;
+            (Text, Hint, State, Enabled, Heading) = (text, hint, state, enabled, heading);
             PropertyChanged?.Invoke(this, new(null));
         }
     }
@@ -192,61 +203,57 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
 
     private void AfterEdit(Action action) => Dispatcher.BeginInvoke(action);
 
-    private void DisplayRows(StructureEditor.Entry[] fields, bool rebuild, List<string?> headings)
+    private bool rowHeadings;
+
+    /// <inheritdoc/>
+    protected override void OnLoadingRow(DataGridRowEventArgs e)
     {
+        // Bind the generated header separately so the host still owns RowStyle and its template.
+        // 行のスタイルとテンプレートを置き換えず、見出しだけをバインドする。
+        if (rowView != null || rowHeadings || containerGrid != null)
+            e.Row.SetBinding(DataGridRow.HeaderProperty, new Binding("[0].Heading"));
+        base.OnLoadingRow(e);
+    }
+
+    private void DisplayRows(Field[] fields, bool rebuild, bool columnsChanged, List<string?> headings)
+    {
+        bool previous = rowHeadings;
+        rowHeadings = headings.Any(h => !string.IsNullOrEmpty(h));
         if (rebuild)
         {
             CancelEdit();
             SelectedCells.Clear();
             ItemsSource = null;
-            Columns.Clear();
-            for (int j = 0; j < fields.Length; j++)
+            if (columnsChanged)
             {
-                var style = new Style(typeof(DataGridCell));
-                style.Setters.Add(new Setter(BackgroundProperty, new Binding($"[{j}].Background")));
-                style.Setters.Add(new Setter(ToolTipProperty, new Binding($"[{j}].Hint")));
-                style.Setters.Add(new Setter(IsEnabledProperty, new Binding($"[{j}].Enabled")));
-                style.Triggers.Add(new Trigger
+                Columns.Clear();
+                for (int j = 0; j < fields.Length; j++)
                 {
-                    Property = DataGridCell.IsSelectedProperty, Value = true,
-                    Setters = { new Setter(BackgroundProperty, SystemColors.HighlightBrush),
-                        new Setter(ForegroundProperty, SystemColors.HighlightTextBrush) }
-                });
-                DataGridColumn column = fields[j].Table != null
-                    ? new RepeatColumn(j) { IsReadOnly = true }
-                    : new DataGridTextColumn
-                {
-                    IsReadOnly = fields[j].Children != null,
-                    Binding = new Binding($"[{j}].Text") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.Explicit }
-                };
-                column.Header = fields[j].Label;
-                column.DisplayIndex = j;
-                column.CellStyle = style;
-                Columns.Add(column);
+                    DataGridColumn column = fields[j].Table
+                        ? new RepeatColumn(j) { IsReadOnly = true }
+                        : new DataGridTextColumn
+                    {
+                        IsReadOnly = fields[j].Summary,
+                        Binding = new Binding($"[{j}].Text") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.Explicit }
+                    };
+                    column.Header = fields[j].Label;
+                    column.DisplayIndex = j;
+                    column.CellStyle = EditorAppearance.CellStyle(j, HostCellStyle);
+                    Columns.Add(column);
+                }
+                // Initialize the display map before a refresh can clear unrealized columns.
+                // 初回描画前に列を再構築する場合も、先に表示順を確定しておく。
+                if (Columns.Count != 0) _ = ColumnFromDisplayIndex(0);
             }
-            // Initialize the display map before a refresh can clear unrealized columns.
-            // 初回描画前に列を再構築する場合も、先に表示順を確定しておく。
-            if (Columns.Count != 0) _ = ColumnFromDisplayIndex(0);
             values = data.Select(row => row.Select(_ => new Value()).ToArray()).ToArray();
             ItemsSource = values;
         }
-        if (headings.Any(h => !string.IsNullOrEmpty(h)))
-        {
-            if (RowStyle == null)
-            {
-                var headerStyle = new Style(typeof(DataGridRow));
-                headerStyle.Setters.Add(new Setter(DataGridRow.HeaderProperty, new Binding("[0].Heading")));
-                RowStyle = headerStyle;
-            }
-            HeadersVisibility = DataGridHeadersVisibility.All;
-        }
-        else if (HeadersVisibility == DataGridHeadersVisibility.All && RowStyle != null)
+        if (rowHeadings) HeadersVisibility = DataGridHeadersVisibility.All;
+        else if (previous && HeadersVisibility == DataGridHeadersVisibility.All)
             HeadersVisibility = DataGridHeadersVisibility.Column;
         for (int i = 0; i < data.Length; i++)
-        {
-            values[i][0].Heading = headings[i];
-            for (int j = 0; j < fields.Length; j++) values[i][j].Update(data[i][j]);
-        }
+            for (int j = 0; j < fields.Length; j++)
+                values[i][j].Update(data[i][j], j == 0 ? headings[i] : null);
     }
 
     /// <inheritdoc/>
@@ -270,6 +277,13 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         if (inlinePanel?.IsKeyboardFocusWithin == true) return;
+        if (Ready && e.SystemKey == Key.Down && Keyboard.Modifiers == ModifierKeys.Alt && HeaderTarget() is >= 0 and var index)
+        {
+            var cell = CurrentCell.IsValid ? Columns[index].GetCellContent(CurrentItem) : null;
+            OpenHeaderMenu(index, cell ?? (UIElement)this);
+            e.Handled = true;
+            return;
+        }
         if (editing < 0 && e.Key == Key.Escape && containerGrid != null)
         {
             e.Handled = true;
@@ -291,8 +305,15 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         base.OnPreviewKeyDown(e);
     }
 
-    private IEnumerable<(int Row, int Col)> Selection() =>
-        SelectedCells.Select(c => (Items.IndexOf(c.Item), Columns.IndexOf(c.Column)));
+    private IEnumerable<(int Row, int Col)> Selection()
+    {
+        // Avoid a linear scan of all rows for every selected cell of a large rectangle.
+        if (SelectedCells.Count <= 64)
+            return SelectedCells.Select(c => (Items.IndexOf(c.Item), Columns.IndexOf(c.Column)));
+        var positions = new Dictionary<object, int>(values.Length, ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < values.Length; i++) positions.Add(values[i], i);
+        return SelectedCells.Select(c => (positions.GetValueOrDefault(c.Item, -1), Columns.IndexOf(c.Column)));
+    }
 
     private static string? ReadClipboard() => Clipboard.ContainsText() ? Clipboard.GetText() : null;
     private static void WriteClipboard(string text) => Clipboard.SetText(text);

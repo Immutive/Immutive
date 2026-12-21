@@ -11,7 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Inputs/EditorText.cs" Link="Shared/EditorText.cs" />
-    <Compile Include="../Inputs/Scalar.cs" Link="Shared/Scalar.cs" />
     <Compile Include="../Inputs/DetailBaseline.cs" Link="Shared/DetailBaseline.cs" />
     <Compile Include="../Inputs/GridClipboard.cs" Link="Shared/GridClipboard.cs" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />

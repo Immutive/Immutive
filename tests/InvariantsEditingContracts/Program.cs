@@ -111,6 +111,25 @@ Check(remote.AsyncState == EditCheckState.Required && remote.Problems.Count == 2
     remote.Problems.All(p => p.Code == "InvalidRange") && !await remote.CommitConfirmedAsync(Save) && saves == 2,
     "Ignore stale results and retain current invariant targets");
 
+// RV06. Conversion must precede the same invariant, including the warning confirmation path.
+var converted = schema.BeginEdit(original);
+var seconds = new EditConversions()
+    .Add(converted.Fields.Start, "s", m => m * 60m, s => checked((int)(s / 60m)))
+    .Add(converted.Fields.End, "s", m => m * 60m, s => checked((int)(s / 60m)));
+var startSeconds = seconds.Bind(converted.Fields.Start, () => new(EditMode.Editable), en);
+var endSeconds = seconds.Bind(converted.Fields.End, () => new(EditMode.Editable), en);
+Check(!startSeconds.Input("1801") && converted.HasInvalidInput && converted.Problems.Count == 0 &&
+    converted.Fields.Start.Value == 10 && !await converted.CommitConfirmedAsync(Save) && saves == 2,
+    "Inexact seconds must not reach validation or storage");
+Check(startSeconds.Input("1800") && converted.Fields.Start.Value == 30 &&
+    converted.Problems.Count == 2 && converted.Problems.All(p => p.Code == "InvalidRange") &&
+    !converted.HasInvalidInput, "Validate converted minutes and identify both fields");
+DeliveryWindow.Calls = 0;
+Check(!await converted.CommitConfirmedAsync(Save) && DeliveryWindow.Calls == 1 && saves == 2,
+    "No factory call or save for a rejected converted candidate");
+Check(endSeconds.Input("2400") && await converted.CommitAsync(Save) && saves == 3 &&
+    converted.Original is { Start: 30, End: 40 }, "Save once after correction");
+
 var label = Label.StructureSchema.BeginEdit(Label.Create("Box"));
 label.Fields.Name.Set(null!);
 Check(label.Validation?.Issues is [{ Code: "RequiredAttribute", Targets: ["$/Name"] }] &&

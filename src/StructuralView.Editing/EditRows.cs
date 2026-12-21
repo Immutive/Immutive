@@ -9,12 +9,13 @@ namespace Immutive.StructuralView.Editing
         internal (Draft, string) Source => (cursor.Draft, cursor.Address(0));
         private readonly IReadOnlyList<T> original;
         private readonly Func<T,K>? key;
+        private readonly (int Index, string Id)? keyMember;
         private readonly Func<EditScope<T>, TFields> fields;
         private readonly Func<EditScope<T>, T> rebuild;
         internal EditRows(Cursor cursor, IReadOnlyList<T> original, Func<T,K>? key,
-            Func<EditScope<T>, TFields> fields, Func<EditScope<T>, T> rebuild)
-            => (this.cursor, this.original, this.key, this.fields, this.rebuild) =
-                (cursor, original, key, fields, rebuild);
+            Func<EditScope<T>, TFields> fields, Func<EditScope<T>, T> rebuild, (int Index, string Id)? keyMember)
+            => (this.cursor, this.original, this.key, this.fields, this.rebuild, this.keyMember) =
+                (cursor, original, key, fields, rebuild, keyMember);
 
         private sealed class Delta(int count) : ISequence
         {
@@ -51,6 +52,12 @@ namespace Immutive.StructuralView.Editing
         // cursors, even across moves, failed batches and branching undo.
         internal bool Positional => key == null;
         private K Identity(int id, T item) => key == null ? (K)(object)id : key(item);
+
+        // Removed originals retain their address until commit. A missing member never authorizes a caption.
+        // 削除した元行も確定まで同じアドレスを使う。列を特定できないキーは表示しない。
+        internal EditMember? KeyMember(K value) =>
+            keyMember is { } member && Lookup(value) is int id
+                ? cursor.Child(id).Describe(member.Index, member.Id) : null;
 
         // Only the caption follows a positional row's current index. Bindings and
         // permission callbacks keep using its stable identity, including after moves.
@@ -110,7 +117,9 @@ namespace Immutive.StructuralView.Editing
             }
         }
 
-        private TFields BindRow(int id, T item) => fields(new(item, cursor.Child(id, () => Check(id))));
+        // Reuse the check, but always pass the original cursor ID, never a display index.
+        private Action<int>? guard;
+        private TFields BindRow(int id, T item) => fields(new(item, cursor.Child(id, guard ??= Check)));
 
         /// <summary>Visit only rows with draft values or invalid text. Structural changes are reported separately.</summary>
         public IEnumerable<(K Key, TFields Fields)> PendingRows()

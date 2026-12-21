@@ -11,7 +11,7 @@ using FormsGrid = Immutive.StructuralView.WinForms.StructureGrid;
 using WpfGrid = Immutive.StructuralView.Wpf.StructureGrid;
 using W = System.Windows.Controls;
 
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static void Main(string[] args)
@@ -70,10 +70,32 @@ internal static class Program
         using var rightOrders = WpfGrid.CreateWithGroups(deliveries, orders.Source, [column], AddressPolicy, CultureInfo.InvariantCulture);
         if (args.Contains("--check"))
         {
-            Check();
+            // Each scenario owns its session. Keep failures visible without suppressing independent checks.
+            // 各検査には独立したセッションがある。失敗を残しつつ、他の検査も最後まで実行する。
+            var failures = new List<Exception>();
+            void Exercise(Action scenario)
+            {
+                try { scenario(); }
+                catch (Exception failure)
+                {
+                    Console.Error.WriteLine(failure);
+                    failures.Add(failure);
+                }
+            }
+            Exercise(Check);
+            Exercise(CheckAppearance);
+            Exercise(CheckHeaders);
+            Exercise(() => MeasureDesktop(50));
+            Exercise(() => MeasureDesktop(10000));
+            Exercise(CheckSeconds);
+            Exercise(() => LargeShipment(null));
+            Exercise(ScalarLists);
+            Exercise(() => NestedProducts(null));
+            if (failures.Count > 0) throw new AggregateException(failures);
             return;
         }
 
+        using var largeFont = new Font(forms.Font.FontFamily, forms.Font.SizeInPoints * 1.5f);
         using var window = new Form { Text = "Shipment — WinForms / WPF", Width = 1140, Height = 740 };
         var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
         forms.Dock = DockStyle.Fill;
@@ -133,6 +155,7 @@ internal static class Program
         var total = new System.Windows.Forms.Label { AutoSize = true };
         void RefreshTotal() => total.Text = $"Total: {orderView.Rows().Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value)}";
         deliveries.Changed += (_, _) => RefreshTotal();
+        orderView.Changed += (_, _) => RefreshTotal();
         RefreshTotal();
         var saveOrders = new Button { Text = "Save orders in memory", AutoSize = true };
         saveOrders.Click += async (_, _) =>
@@ -151,7 +174,8 @@ internal static class Program
         };
         actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open, products,
             new System.Windows.Forms.Label { Text = "Address access", AutoSize = true }, access, blockSite, saveOrders,
-            filtered, total, find, status });
+            filtered, total, find, ThemePicker([leftGrid, leftOrders], [rightGrid, rightOrders], forms, wpf),
+            TextScale(largeFont, forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]), status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Application.Run(window);
@@ -248,6 +272,13 @@ internal static class Program
                     "Independent detail baseline");
             }
             CheckSinceOpen(0);
+            leftOrders.DefaultCellStyle.BackColor = Color.AliceBlue;
+            leftOrders.StateColors = new(Color.Azure, Color.Khaki, Color.LightPink);
+            rightOrders.Resources["StructuralView.ChangedBackground"] = System.Windows.Media.Brushes.Azure;
+            Assert(city.BackColor == Color.AliceBlue && leftAddress.StateColors == leftOrders.StateColors &&
+                remote.TryFindResource("StructuralView.ChangedBackground") == System.Windows.Media.Brushes.Azure &&
+                rightOrders.ContextMenu!.TryFindResource("StructuralView.ChangedBackground") == System.Windows.Media.Brushes.Azure,
+                "Live detail and menu resources");
             city.Text = "Kyoto";
             CheckSinceOpen(1);
             city.Text = "Tokyo";
@@ -485,9 +516,6 @@ internal static class Program
             forms.Dispose();
             session.Refresh();
             Console.WriteLine("WinForms + WPF: 5 -> 12 -> 5 -> 9 (saved)");
-            LargeShipment(null);
-            ScalarLists();
-            NestedProducts(null);
 
             // The form projection also separates product 7 in two depots.
             // ネストはフォームで表示し、倉庫ごとに同じ商品番号を使う。
@@ -628,7 +656,8 @@ internal static class Program
         }
         session.Changed += (_, _) => Refresh();
         Refresh();
-        actions.Controls.AddRange(new Control[] { move, undo, redo, reset, restrict, summary });
+        var theme = ThemePicker([left], [right]);
+        actions.Controls.AddRange(new Control[] { move, undo, redo, reset, restrict, theme, summary });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Exception? failure = null;
@@ -659,8 +688,14 @@ internal static class Program
                 return panel.Children.OfType<WpfGrid>().Single();
             }
             var managed = Child(1);
+            theme.SelectedIndex = 2;
+            Assert(native.DefaultCellStyle.BackColor == Color.AliceBlue && native.StateColors == left.StateColors &&
+                managed.TryFindResource("StructuralView.WarningBackground") == System.Windows.Media.Brushes.Khaki,
+                "Open child grids follow their host");
             Assert(native.RowCount == 2 && managed.Items.Count == 2 && native.Visible,
                 $"Expected two visible rows, WinForms={native.RowCount} ({native.Bounds}, visible={native.Visible}), WPF={managed.Items.Count}");
+            Assert(native.Rows[0].HeaderCell.Value?.ToString() == "2 / 1" &&
+                managed.HeadersVisibility == W.DataGridHeadersVisibility.All, "Parent and child row positions");
             Assert(native.AccessibleName == AutomationProperties.GetName(managed),
                 $"Nested control names differ, WinForms '{native.AccessibleName}', WPF '{AutomationProperties.GetName(managed)}'");
             int price = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText == "Price").Index;
@@ -691,6 +726,7 @@ internal static class Program
             products.Revert(7);
             Assert(first.Value == 12m && target.Value == 3m && next.Value == 9m, "Revert one child only");
             depots.Move(2, 0);
+            Assert(native.Rows[0].HeaderCell.Value?.ToString() == "1 / 1", "Update the heading after a parent move");
             Select();
             Assert(native.PasteSelection("19") == PasteResult.Applied && target.Value == 19m &&
                 first.Value == 12m && managed.CopySelection() == "19", "Nested edit follows moved parent");
@@ -782,7 +818,8 @@ internal static class Program
         var reject = new CheckBox { Text = "Reject save", AutoSize = true };
         var status = new System.Windows.Forms.Label { AutoSize = true };
         var summary = new System.Windows.Forms.Label { AutoSize = true };
-        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, status });
+        var theme = ThemePicker([native], [managed]);
+        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, theme, status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         var folder = Directory.CreateTempSubdirectory("shipment-demo-");
@@ -816,6 +853,7 @@ internal static class Program
             finally { updating = false; }
         }
         large.Changed += (_, _) => RefreshView();
+        query.Changed += (_, _) => RefreshView();
         RefreshView();
         reset.Click += (_, _) => large.Revert();
         async Task<bool> Save()
@@ -880,7 +918,11 @@ internal static class Program
             slider.Value = 13;
             reject.Checked = true;
             Assert(!await Save() && large.HasChanges && Price().Value == 13, "Retain rejected draft");
+            theme.SelectedIndex = 1;
+            CheckRows(48, 9998);
+            Assert(large.HasChanges && Price().Value == 13, "Keep rejected draft through theme switch");
             reject.Checked = false;
+            theme.SelectedIndex = 2;
             Assert(await Save() && !large.HasChanges, "Save retry");
             var saved = await store.ReadAsync();
             Assert(saved.Parcels.Length == 10000 && saved.Parcels[^1] == new Parcel(10000, 13, 3) &&

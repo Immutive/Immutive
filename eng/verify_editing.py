@@ -118,7 +118,8 @@ def verify(packages, version, *args):
                            cwd=root, env=env, check=True)
             for target in TARGETS:
                 dll = root / app / "bin/Release" / target / f"{app}.dll"
-                subprocess.run(launch(dll, target), cwd=root, env=env, check=True)
+                timings = ["--measure-grid", "--measure-conversions"] if app == "Consumer" and "--measure" in args else []
+                subprocess.run([*launch(dll, target), *timings], cwd=root, env=env, check=True)
         from verify_editing_guide import check_guide
         check_guide(ROOT, root, feed, env)
 

@@ -47,6 +47,18 @@ A `StackPanel` inside a scroll viewer stacks groups and keyed rows. A non-nullab
 - **Access** — Pass [edit and copy restrictions](../ui/#access) via `access` to each view. Parent restrictions apply. Call `session.Refresh()` when an external condition changes.
 - **Language** — Use `culture` for conversion, `language` for UI text and `labels` for overrides like `EditorLabels.Copy`. The sample hardcodes its range message in English. Use [validation resources](../validation/#messages) for translations.
 
+## Use the host palette and templates {#theme}
+
+Set brushes on the [panel holding both controls](#start). With Pen at 9 and Paper at 0, the field labels and unselected cells show the change and error brushes respectively. You can replace the brushes while the window is open.
+
+{{code:wpfTheme}}
+
+- **Normal and selected cells.** Each column bases its style on `grid.CellStyle` or the implicit `DataGridCell` style. A custom template should display `Background` and expose selection and keyboard focus. Implicit `TextBox` and `CheckBox` styles apply to form inputs.
+- **State priority.** Unselected cells and field labels use the first applicable background in error, warning, change order. The defaults are MistyRose, PeachPuff and LemonChiffon. Cell tooltips and automation help retain original values and diagnostics. High contrast at creation skips these highlights.
+- **Scope.** The parent panel reaches the form, grid and inline tables in its tree. Add a dictionary to `grid.Resources.MergedDictionaries` to share it with the separate detail window and built-in menu. Use `Application.Resources` for application-wide styles. Changing a style or brush needs no `session.Refresh()`.
+
+In the [Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs), type `1e-` in Price. Switch between System, Dark and Custom and toggle **Text 150%**. Tab back to the field and check visible focus and whether Narrator announces the name and input error. After changing Windows display scaling or contrast themes, restart the app and repeat. Check contrast, focus and screen reader output with your own templates or third-party themes.
+
 ## Filter rows or show group columns {#views}
 
 | What the grid needs | StructureGrid method |
@@ -64,7 +76,11 @@ Place `filtered` in a second panel. It groups positive quantities after sorting 
 | Pen 9, Paper 0 | Bulk · Pen | Still in the session |
 | [Paste 6 and 4](#clipboard) | Bulk · Pen, Standard · Paper | Cleared |
 
-Edits refresh the query without reordering the draft. Header sorting is disabled. Test your row count as there is no paging.
+Edits refresh the query without reordering the draft. For large lists, limit the rows shown with `RowView` and combine related writes with [`session.Batch`](../editing/#history) so each grid refreshes once. Even a single edit can reevaluate every row. The grid has no built-in paging. The [Windows example]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs) measures a single edit, 50 edits in one batch and a theme switch for 50 and 10,000 rows. It reports elapsed time and UI thread allocations for both controls together.
+
+Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click a column header to cycle through ascending, descending and unsorted. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu. Filter rows or add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
+
+To edit in other units, pass [`conversions: units`](../editing/#units) when creating the form and grid. The [Windows example]({{github}}/examples/DesktopPlayground/UnitViews.cs) stores 2.25 seconds as 2,250 milliseconds and checks paste rejection and undo.
 
 ### Combine a row filter with an address column {#groups}
 
@@ -85,7 +101,11 @@ In [Addresses.cs]({{github}}/website/ui/Desktop/Addresses.cs), use `session.Grou
 
 {{code:wpfCity}}
 
-Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries. Omitting the address column here raises `NotSupportedException`.
+Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries.
+
+Hide an input column from its header menu and show it again from another column. Set `CanUserReorderColumns` to `false` to prevent reordering and hiding. Each grid retains its own widths and order. Clipboard operations follow the visible columns in display order. If no rows match, use Alt+Down to clear the filter.
+
+To sort by city, use `CreateView` with a `RowView` and an empty column list `[]`. The native control gives each column its own header, so the address label appears above both City and Site. Set `Header` to a string to rename a column or flatten its header. The [header example]({{github}}/examples/DesktopPlayground/GridHeaders.cs) sorts by city and edits only the first matching order. Without a `RowView`, omitting the address summary raises `NotSupportedException`.
 
 Click the group cell, press Enter or call [`wpf.OpenCurrentGroup()`](../api/wpf-structuregrid/#member-opencurrentgroup). The grid owns the detail editor in a separate window. It counts changes since opening. Closing it keeps the draft. A regular cell returns `null`.
 
