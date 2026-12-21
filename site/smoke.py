@@ -897,6 +897,11 @@ def check_nested_tables(page):
     expect(left).to_have_value("4")
     expect(right).to_have_value("3")
     expect(tables.first.locator("th[scope=row]")).to_have_text(["8", "7"])
+    section.locator("#nested-copy").check()
+    expect(tables.first.locator('th[data-sv-column$=":Price"] .sv-sort')).to_have_count(0)
+    expect(tables.first.locator("th[scope=row]")).to_have_text(["7", "8"])
+    section.locator("#nested-copy").uncheck()
+    expect(tables.first.locator('th[data-sv-column$=":Price"] .sv-sort')).to_have_count(1)
     section.locator("#nested-headers").uncheck()
     expect(left).to_have_value("5")
     # Both depots have product 7. Rectangles and copy rights stop at the parent.
@@ -1364,6 +1369,43 @@ def paste_cells(page, text):
     page.keyboard.press("Control+v")
 
 
+def check_large_headers(page, root):
+    # Start with the entire shipment. Filtering, grouping and counts must precede paging.
+    page.locator("#large-headers").check()
+    price = root.locator('th[data-sv-column$=":Price"]')
+    quantity = root.locator('th[data-sv-column$=":Quantity"]')
+    values = root.locator('tbody [data-field$=":Price"] input')
+    price.locator(".sv-sort").click()
+    expect(price).to_have_attribute("aria-sort", "ascending", timeout=30000)
+    price.locator(".sv-sort").click()
+    expect(values.first).to_have_value("10000", timeout=30000)
+    price.locator("summary").click()
+    condition = price.locator(".sv-filter")
+    condition.fill(">=9901")
+    condition.press("Tab")
+    expect(root.locator(".sv-pages input")).to_have_attribute("max", "2", timeout=30000)
+    price.locator("summary").click()
+    quantity.locator("summary").click()
+    quantity.locator(".sv-group-by").click()
+    group = root.locator(".sv-toggle-group")
+    expect(group).to_contain_text("1 (100)", timeout=30000)
+    quantity.locator("summary").click()
+    root.locator(".sv-next").click()
+    expect(values.first).to_have_value("9950", timeout=30000)
+    expect(values.last).to_have_value("9901")
+    expect(group).to_contain_text("1 (100)")
+    group.click()
+    expect(values).to_have_count(0, timeout=30000)
+    expect(group).to_have_attribute("aria-expanded", "false")
+    group.click()
+    expect(values.first).to_have_value("10000", timeout=30000)
+    root.locator(".sv-clear-grid").click()
+    expect(values.first).to_have_value("1", timeout=30000)
+    expect(root.locator(".sv-pages input")).to_have_attribute("max", "200")
+    expect(root.locator(".sv-save")).to_be_disabled()
+    page.locator("#large-headers").uncheck()
+
+
 def check_pages(page):
     at = page.locator
     at("#lab-large").click()
@@ -1424,6 +1466,7 @@ def check_pages(page):
     expect(last).to_have_value("50")
     page.keyboard.press("Escape")
     expect(root.locator("[data-sv-selected]")).to_have_count(0)
+    check_large_headers(page, root)
     at("#large-query").check()
     expect(first).to_have_value("10000", timeout=30000)
     expect(root.locator(".sv-pages input")).to_have_attribute("max", "100")

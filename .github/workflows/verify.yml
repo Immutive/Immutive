@@ -144,7 +144,7 @@ jobs:
           retention-days: 14
       - name: Exercise Editing and Blazor packages from a separate model and application
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
-        run: python eng/verify_editing.py
+        run: python eng/verify_editing.py --measure
       - name: Compare the packaged binaries, XML documentation, manifest, README and license across two worktrees
         if: matrix.suite == 'contracts' && runner.os == 'Linux'
         shell: bash

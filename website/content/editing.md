@@ -281,4 +281,6 @@ The app supplies a save function. Here `calls` starts at 0 and `reject` is true 
 
 The invalid value never reaches the save function. A rejected save keeps the draft. A successful save clears the pending change and stores revision B in memory.
 
-[Compare A to B](../playground/?pair=a-b) to see the correction. [Compare production r42 to B](../playground/?pair=live-b) to see the remaining timeout change. Production stays at r42. The URL keeps the limit saved in B. **Reset** restores the original inputs. Leaving the page discards unsaved edits and undo history.
+[Compare A to B](../playground/?pair=a-b) to see the correction. [Compare production r42 to B](../playground/?pair=live-b) to see the remaining timeout change. Production stays at r42. The URL keeps the retry limit and timeout saved in B. **Reset** restores the original inputs. Leaving the page discards unsaved edits and undo history.
+
+In the same editor, enter `0.0005` seconds for the timeout. The editor keeps the input and blocks saving because the duration is not a whole number of milliseconds. Correct it to `2.25` seconds, save as B, then check that **Changes** shows `2250` for `TimeoutMs`.

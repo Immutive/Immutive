@@ -130,10 +130,26 @@ internal static partial class Program
                 return null;
             }
         }
-        Assert(left[2, 0].InheritedStyle.BackColor == Color.AliceBlue && left[1, 0].InheritedStyle.BackColor == Color.Beige &&
-            left[1, 1].InheritedStyle.BackColor == Color.Azure && !left[1, 0].HasStyle,
-            "WinForms cell must retain column, row and host colors after creation");
-        Assert(Cell().Template == template && SameColor(Cell().Background, B.AliceBlue), "WPF column must compose the host CellStyle");
+        bool InheritsColors() => left[2, 0].InheritedStyle.BackColor == Color.AliceBlue &&
+            left[1, 0].InheritedStyle.BackColor == Color.Beige && left[1, 1].InheritedStyle.BackColor == Color.Azure;
+        bool InheritsTemplate() => Cell().Template == template && SameColor(Cell().Background, B.AliceBlue);
+        Assert(InheritsColors() && !left[1, 0].HasStyle, "WinForms keeps row, column and host colors");
+        Assert(InheritsTemplate(), "WPF column must compose the host CellStyle");
+
+        // Reproduce the two overrides that used to hide host settings, then remove them.
+        // 以前の固定色と単独の列スタイルがホスト設定を遮ることも同じ検査で確かめる。
+        left[2, 0].Style.BackColor = SystemColors.Window;
+        var composed = right.Columns[1].CellStyle;
+        right.Columns[1].CellStyle = new X.Style(typeof(W.DataGridCell))
+        {
+            Setters = { new X.Setter(W.Control.BackgroundProperty, B.Transparent) }
+        };
+        right.UpdateLayout();
+        Assert(!InheritsColors() && !InheritsTemplate(), "Detect fixed cell color and uncomposed column style");
+        left[2, 0].Style = null;
+        right.Columns[1].CellStyle = composed;
+        right.UpdateLayout();
+        Assert(InheritsColors() && InheritsTemplate(), "Restoring the host styles must restore both cells");
         var native = ((FlowLayoutPanel)form.Controls[0]).Controls.OfType<FlowLayoutPanel>()
             .SelectMany(row => row.Controls.OfType<TextBox>()).First(b => b.AccessibleName == "Price");
         var input = ((W.StackPanel)((W.ScrollViewer)view.Content).Content).Children.OfType<W.StackPanel>()

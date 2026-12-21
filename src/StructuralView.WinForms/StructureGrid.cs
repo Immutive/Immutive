@@ -229,10 +229,10 @@ public sealed partial class StructureGrid : DataGridView
         // Commands from a child editor must never act on the parent selection.
         // 子表から伝播したキーで親の選択範囲を操作しない。
         if (inlinePanel?.ContainsFocus == true) return false;
-        if (Ready && keyData == (Keys.Alt | Keys.Down) && CurrentCell is { } current &&
-            Columns[current.ColumnIndex].HeaderCell.ContextMenuStrip is { } menu)
+        if (Ready && keyData == (Keys.Alt | Keys.Down) && HeaderTarget() is >= 0 and var index &&
+            Columns[index].HeaderCell.ContextMenuStrip is { } menu)
         {
-            var bounds = GetCellDisplayRectangle(current.ColumnIndex, -1, true);
+            var bounds = GetCellDisplayRectangle(index, -1, true);
             menu.Show(this, bounds.Left, bounds.Bottom);
             return true;
         }

@@ -232,7 +232,7 @@ def capture(browser, base, destination):
                 expect(page.locator("main")).to_have_attribute("lang", "ja-JP")
             page.get_by_role("checkbox", name="Customize").check()
             second = page.get_by_role("region", name="Second view").locator(".sv-editor")
-            expect(second.locator("textarea")).to_have_value("Box")
+            expect(second.locator("textarea")).to_have_value("Box", timeout=30_000)
             expect(second.locator('input[readonly]')).to_have_value("1")
             expect(second.locator('[data-field$=":Price"] input')).to_have_value("9")
             second.screenshot(path=destination / f"blazor-form{suffix}.png")

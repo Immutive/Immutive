@@ -53,6 +53,8 @@ dotnet run --project eng/BlazorModes/Host -- --urls http://127.0.0.1:5087 --envi
 
 `python eng/verify_editing.py` は配布物を作り、[手書き版](ManualShipment.cs)と生成版を[同じ Blazor 画面](EditingRender.cs)に接続します。初期表示、不正入力、取消、訂正、保存後を照合してから、空行と行コメントを除く物理行数を表示します。手書き版では編集用の型と呼び出し、生成版では編集属性を置いた行と呼び出しを数えます。共通のモデル、スキーマ、UI、保存、テストを除き、このモデルの更新処理を結び付ける記述だけを比較します。
 
+`python eng/verify_editing.py --measure` は同じパッケージを使って、秒入力の直接バインドと型付き変換を1万回、固定条件と列指定の抽出・整列・グループ化を50行と1万行で比べます。保存値、行キー、見出し、表示中のページを照合したうえで経過時間と実行スレッドの割当量を出します。Blazor の HTML 描画、Windows の画面操作、ブラウザーの DOM は別々の測定です。
+
 `python eng/verify_desktop.py` は Windows の例をビルドします。Windows では両方の UI で、保存を拒否した後の再試行と一時ファイルの再読込まで確認します。`--clipboard` はクリップボードを上書きするため、使い捨ての Windows 環境でだけ指定してください。実際の Excel、読み上げ、タッチ、倍率の異なるモニターでの操作は、[Windows の手順](../docs/editing.ja.md#windows-で同じデータを共有する)と[受入項目](https://github.com/Immutive/StructuralView/issues/191)に沿って確認します。
 
 ## 目的から実装をたどり、廃止の影響を調べる

@@ -38,11 +38,15 @@ internal static partial class Program
             }
         }
 
-        void Command(int index, string name)
+        void Command(int index, string name, string? expression = null)
         {
             var menu = left.Columns[index].HeaderCell.ContextMenuStrip!;
             menu.Show(new System.Drawing.Point(2, 2));
-            try { menu.Items[name]!.PerformClick(); }
+            try
+            {
+                if (expression != null) ((ToolStripTextBox)menu.Items["Filter"]!).Text = expression;
+                menu.Items[name]!.PerformClick();
+            }
             finally { menu.Close(); }
         }
 
@@ -54,14 +58,16 @@ internal static partial class Program
             left.Rows[0].Cells[0].Value?.ToString() == "8" && left.CopySelection() == "5" &&
             right.CopySelection() == "5" && right.Columns[1].Header is string heading && heading.Contains("↓1") &&
             !session.HasChanges, "Header order, ties and retained selection");
-        Assert(view.Filter(price, ">=6") && !view.Filter(price, "bad") && left.RowCount == 2 && right.Items.Count == 2 &&
+        Command(1, "ApplyFilter", ">=6");
+        Assert(view.FilterText(price) == ">=6" && !view.Filter(price, "bad") && left.RowCount == 2 && right.Items.Count == 2 &&
             view.Rows().Count == 2 && left.CopySelection() == null && right.CopySelection() == null,
             "Filtered target is no longer selectable");
         Command(2, "Group");
         Command(1, "Group");
         Assert(left.Rows[0].HeaderCell.Value?.ToString() == "1 (2) / 6 (2)" &&
             right.HeadersVisibility == W.DataGridHeadersVisibility.All, "Two grouping levels and counts");
-        view.ToggleGroup(8, 0);
+        left.CurrentCell = left.Rows[0].Cells[2];
+        Command(2, "ToggleGroup");
         Assert(left.RowCount == 1 && right.Items.Count == 1 && view.Rows().Count == 2, "Collapse affects display only");
         view.ToggleGroup(8);
         Assert(view.Filter(price, ">100") && left.RowCount == 0 && right.Items.Count == 0 &&
@@ -113,7 +119,11 @@ internal static partial class Program
         using var managed = WpfGrid.CreateView(deliveries, orders.Source, [], places, culture: CultureInfo.InvariantCulture);
         var city = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText.EndsWith("\nCity", StringComparison.Ordinal));
         Assert(Equals(managed.Columns[city.Index].Header, city.HeaderText), "Nested column heading");
+        city.HeaderText = "City";
+        managed.Columns[city.Index].Header = "City";
         places.Sort(deliveries.FieldId(orders.All().ShipTo.City), false);
+        Assert(city.HeaderText == "City ↑1" && Equals(managed.Columns[city.Index].Header, city.HeaderText),
+            "Flatten the header without losing its sort indicator");
         native.ClearSelection();
         native.Rows[0].Cells[city.Index].Selected = true;
         Assert(native.PasteSelection("Kobe") == PasteResult.Applied &&

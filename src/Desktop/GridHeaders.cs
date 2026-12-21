@@ -94,17 +94,39 @@ public sealed partial class StructureGrid
 
     private string FilterLabel(Field field) => field.Converted ? ui.FilterOriginal : ui.Filter;
 
-    private string Heading(int index)
+    private readonly Dictionary<string, string> customHeadings = [];
+    private readonly Dictionary<string, string> lastHeadings = [];
+
+    private string Heading(int index, string current)
     {
         var field = displayed[index];
         var id = field.Id;
-        var label = field.Label;
-        if (rowView == null || !rowView.CanQuery(id)) return label;
-        int priority = rowView.SortPriority(id);
-        if (priority != 0) label += (priority > 0 ? " ↑" : " ↓") + Math.Abs(priority);
-        if (rowView.GroupPriority(id) is > 0 and var level) label += " · " + ui.GroupBy + " " + level;
-        if (rowView.FilterText(id) is { Length: > 0 } condition) label += " · " + FilterLabel(field) + " " + condition;
-        return label;
+        // A host may replace or flatten a caption using a native column property.
+        // Remember the host's text separately from our own sort, group and filter indicators.
+        if (lastHeadings.TryGetValue(id, out var last) && current != last)
+        {
+            if (current == field.Label) customHeadings.Remove(id);
+            else customHeadings[id] = current;
+        }
+        string label = customHeadings.GetValueOrDefault(id, field.Label);
+        if (rowView != null && rowView.CanQuery(id))
+        {
+            int priority = rowView.SortPriority(id);
+            if (priority != 0) label += (priority > 0 ? " ↑" : " ↓") + Math.Abs(priority);
+            if (rowView.GroupPriority(id) is > 0 and var level) label += " · " + ui.GroupBy + " " + level;
+            if (rowView.FilterText(id) is { Length: > 0 } condition) label += " · " + FilterLabel(field) + " " + condition;
+        }
+        return lastHeadings[id] = label;
+    }
+
+    // With no matches the current cell disappears. Keep the active filter reachable by keyboard.
+    private int HeaderTarget()
+    {
+        int current = Position().Item2;
+        if ((uint)current < (uint)displayed.Length && ColumnVisible(current)) return current;
+        var visible = VisibleOrder();
+        return visible.FirstOrDefault(i => rowView!.FilterText(displayed[i].Id).Length != 0,
+            visible.Length == 0 ? -1 : visible[0]);
     }
 
     private void CycleSort(int index, bool append)
@@ -170,7 +192,7 @@ public sealed partial class StructureGrid
             {
                 int target = j;
                 if (displayed[j].Input && !ColumnVisible(j))
-                    Add("ShowColumn" + j, ui.ShowColumn + " · " + displayed[j].Label, () => SetVisible(target, true));
+                    Add("ShowColumn" + j, ui.ShowColumn + " · " + customHeadings.GetValueOrDefault(displayed[j].Id, displayed[j].Label), () => SetVisible(target, true));
             }
         }
         Add("ClearGrid", ui.ClearGrid, view.Clear);

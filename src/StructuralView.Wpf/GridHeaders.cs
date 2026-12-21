@@ -38,7 +38,8 @@ public sealed partial class StructureGrid
     {
         for (int i = 0; i < displayed.Length; i++)
         {
-            string heading = Heading(i);
+            if (Columns[i].Header is not string current) continue;
+            string heading = Heading(i, current);
             if (!Equals(Columns[i].Header, heading)) Columns[i].Header = heading;
         }
     }

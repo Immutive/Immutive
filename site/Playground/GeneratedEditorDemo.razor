@@ -89,6 +89,7 @@
         else
         {
             var tracked = large.Fields.Parcels.ByKey(trackedId);
+            <label><input id="large-headers" type="checkbox" @bind="headers" /> @L("Use column headers on all 10,000 parcels", "荷物 1 万件を列見出しで操作")</label>
             <label><input id="large-query" type="checkbox" @bind="highest" /> @L("Prices from 5001, highest first", "単価 5001 以上を降順で表示")</label>
             <div class="sv-actions">
                 <label>@L("Track parcel", "追跡する荷物")
@@ -184,7 +185,7 @@
         return addressColumns ? layout : layout.Field(address.Site, new(Order: -1))
             .Field(address.Floor, new(Group: L("Building", "建物")));
     }
-    private bool highest, locked;
+    private bool highest, locked, headers;
     private int trackedId = 10000;
     private void AddOne()
     {
@@ -196,15 +197,16 @@
     {
         Tabs = false, PageSize = 50,
         Access = locked ? _ => new(EditMode.ReadOnly) : null,
-        RowViews = highest ? [highPrices!] : []
+        RowViews = highest ? [highPrices!] : headers ? [allParcels!] : []
     };
-    private EditRowView? highPrices;
+    private EditRowView? highPrices, allParcels;
     private ShipmentEditSession? large;
     private bool reject;
     private void Load()
     {
         large = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20),
             [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, "Box"));
+        allParcels = large.RowView(f => f.Parcels);
         highPrices = large.RowView(f => f.Parcels, r => r.Price.Value, descending: true,
             filter: r => r.Price.Value >= 5001);
         large.Changed += OrdersChanged;

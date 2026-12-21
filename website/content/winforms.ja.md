@@ -76,7 +76,7 @@ dotnet run --project website/ui/Desktop -- --winforms
 | Pen 9、Paper 0 | Bulk に Pen | セッションに残る |
 | [6 と 4 を貼り付ける](#clipboard) | Bulk に Pen、Standard に Paper | 解消 |
 
-変更時に条件を再評価し、格納順は保ちます。ページ分割はないので実際の行数で応答を確かめます。
+格納順は変わりません。大量の行を扱う場合は `RowView` で表示対象を絞り、関連する書き込みを [`session.Batch`](../editing/#history) でまとめて、各表の更新を 1 回にします。1 セルの変更でも全行を再評価することがあります。ページ分割はありません。[Windows の計測例]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs)は 50 行と 1 万行で、1 セルの変更、50 セルの一括変更、テーマ切り替えを比較します。表示するのは両 UI 合計の経過時間と UI スレッドの割り当てです。
 
 `CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。列見出しのクリックで昇順、降順、解除を切り替え、Shift で並べ替えの条件を追加します。右クリックまたは Alt＋↓ で列メニューを開きます。条件を指定して絞り込み、列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
 
@@ -103,7 +103,9 @@ dotnet run --project website/ui/Desktop -- --winforms
 
 `Policy` には `Immutive.StructuralView.Editing` をインポートします。詳細で拠点を読めますが、コピーは禁止です。渡された `text` 関数は HQ と Branch に `null` を返すので、要約には市区だけが出ます。
 
-市区で並べ替えるには `CreateView` に `RowView` と空の列指定 `[]` を渡します。住所の見出しの下に市区、拠点などが別々の列で並びます。[列の操作例]({{github}}/examples/DesktopPlayground/GridHeaders.cs)では市区で並べ替え、先頭の注文だけを修正します。`RowView` を使わずに住所の要約列を省くと `NotSupportedException` が発生します。
+入力列は列メニューで非表示にし、隣の列のメニューから再表示できます。列の移動と表示切り替えを禁止するには `AllowUserToOrderColumns` を `false` にします。幅と並び順は画面ごとに保持され、転記には表示中の列の順序を使います。絞り込みで 0 件になったら Alt＋↓ で条件を解除できます。
+
+市区で並べ替えるには `CreateView` に `RowView` と空の列指定 `[]` を渡します。各列の上段に住所、下段に市区や拠点を表示します。標準コントロールは列ごとに見出しを持つため、親の見出しも各列に表示します。`HeaderText` に文字列を設定すれば、見出しを 1 行にしたり、任意の名前に替えたりできます。[列の操作例]({{github}}/examples/DesktopPlayground/GridHeaders.cs)では市区で並べ替え、先頭の注文だけを修正します。`RowView` を使わずに住所の要約列を省くと `NotSupportedException` が発生します。
 
 セルのクリック、Enter、または [`forms.OpenCurrentGroup()`](../api/winforms-structuregrid/#member-opencurrentgroup) で別フォームの詳細を開きます。返されたエディターは表が管理します。開いてからの変更件数が表示され、閉じても下書きは残ります。通常のセルでは `null` が返ります。
 

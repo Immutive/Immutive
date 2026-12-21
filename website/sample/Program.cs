@@ -175,6 +175,22 @@ static async Task Verify()
     Check((await review.Run(new(Action: "save", Pair: "live-b"))).Count == 2);
     Check((await review.Run(new(Action: "reset"))).Edit is { Draft: 3, Calls: 0 });
 
+    var timing = new Review();
+    var half = await timing.Run(new(Action: "seconds", Seconds: "0.0005"));
+    Check(half.Edit is { Valid: false, DraftMs: 2000, Seconds: "0.0005", InputError: "Inexact" });
+    Check((await timing.Run(new(Action: "save"))).Edit is { Calls: 0, Status: "invalid" });
+    Check((await timing.Run(new(Action: "seconds", Seconds: "0"))).Edit is { Valid: false, InputError: null });
+    Check((await timing.Run(new(Action: "seconds", Seconds: "2.25"))).Edit is { Valid: true, DraftMs: 2250 });
+    Check((await timing.Run(new(Action: "undo"))).Edit.DraftMs == 0);
+    Check((await timing.Run(new(Action: "redo"))).Edit.DraftMs == 2250);
+    Check((await timing.Run(new(Action: "reject"))).Edit is { SavedMs: 2000, DraftMs: 2250 });
+    var changed = await timing.Run(new(Action: "save", Pair: "a-b"));
+    Check(changed.Edit is { Calls: 2, SavedMs: 2250, Seconds: "2.25" });
+    Check(changed.Changes is [{ Field: "TimeoutMs", Before: 2000, After: 2250 }]);
+    var loaded = await new Review().Run(new(Pair: "a-b", Saved: 3, SavedMs: 2250));
+    Check(loaded.Changes.SequenceEqual(changed.Changes) && loaded.Edit.Calls == 0);
+    Check((await new Review().Run(new(Saved: 3, SavedMs: -1))).Edit.SavedMs == 2000);
+
     var shared = new Review();
     var restored = await shared.Run(new(Pair: "live-b", Saved: 4, Lang: "ja"));
     Check(restored.Edit is { Draft: 4, Saved: 4, Calls: 0, Dirty: false });

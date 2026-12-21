@@ -174,16 +174,41 @@ public sealed partial class StructureGrid
         // A hidden cell must never shift its neighbour into the wrong column.
         // 非表示のセルがあっても、隣の項目を別の列に移動させない。
         var rows = table.Rows;
-        var fields = rows.SelectMany(r => r).DistinctBy(e => e.Id).Select(e => new Field(
-            e.Id, rowView != null && e.Group.Length > 0 && e.Table == null ? e.Group + "\n" + e.Label : e.Label,
-            e.Table != null, e.Children != null, e.Cell != null, e.Cell?.Unit != null)).ToArray();
+        // Most rows are already in schema order. Align only sparse rows and keep the visitor's
+        // arrays for complete rows instead of looking up every column by scanning each row.
+        // 通常行は訪問時の配列を使い、非表示セルで列位置がずれた行だけを整列する。
+        var slots = new Dictionary<string, int>(StringComparer.Ordinal);
+        var definitions = new List<Field>();
+        foreach (var row in rows)
+        foreach (var entry in row)
+        {
+            if (!slots.TryAdd(entry.Id, definitions.Count)) continue;
+            string label = rowView != null && entry.Group.Length > 0 && entry.Table == null
+                ? entry.Group + "\n" + entry.Label : entry.Label;
+            definitions.Add(new(entry.Id, label, entry.Table != null, entry.Children != null, entry.Cell != null,
+                entry.Cell?.Unit != null));
+        }
         // An empty filter must leave its controls reachable. Never retain entries or restricted labels.
-        if (fields.Length == 0 && table.Projected)
-            fields = displayed.Where(f => rowView!.CanQuery(f.Id)).ToArray();
+        if (definitions.Count == 0 && table.Projected)
+            definitions.AddRange(displayed.Where(f => rowView!.CanQuery(f.Id)));
+        var fields = definitions.ToArray();
         bool columnsChanged = !fields.SequenceEqual(displayed);
-        var next = rows.Select(r => fields.Select(f => r.FirstOrDefault(e => e.Id == f.Id)).ToArray()).ToArray();
-        bool rebuild = reset || columnsChanged || next.Length != data.Length || next.Where((r, i) =>
-            !r.Select(e => e?.Address).SequenceEqual(data[i].Select(e => e?.Address))).Any();
+        var next = new StructureEditor.Entry?[rows.Count][];
+        bool rebuild = reset || columnsChanged || rows.Count != data.Length;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            int j = 0;
+            while (j < row.Length && j < fields.Length && row[j].Id == fields[j].Id) j++;
+            if (j == row.Length && j == fields.Length) next[i] = row;
+            else
+            {
+                var aligned = next[i] = new StructureEditor.Entry?[fields.Length];
+                foreach (var entry in row) aligned[slots[entry.Id]] = entry;
+            }
+            for (j = 0; !rebuild && j < fields.Length; j++)
+                if (next[i][j]?.Address != data[i][j]?.Address) rebuild = true;
+        }
         refreshing = true;
         revision++;
         try
@@ -191,6 +216,7 @@ public sealed partial class StructureGrid
             if (rebuild && child != null) UnmountTable();
             var selection = rebuild && !reset ? CaptureSelection() : null;
             if (columnsChanged && displayed.Length != 0) CaptureLayout();
+            if (columnsChanged) lastHeadings.Clear();
             displayed = fields;
             rowKeys = table.Keys;
             data = next;

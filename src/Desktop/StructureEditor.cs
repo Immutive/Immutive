@@ -250,7 +250,8 @@ public sealed partial class StructureEditor
             var ancestor = parent;
             var previous = group;
             parent = () => ancestor().Restrict(Access(m));
-            group = Path(name);
+            if (name.Length != 0)
+                group = collecting && !insideGroup && view != null && group.Length > 0 ? group + "\n" + name : Path(name);
             fields.Visit(this);
             group = previous;
             parent = ancestor;

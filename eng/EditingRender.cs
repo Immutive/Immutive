@@ -19,7 +19,7 @@ await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
     var original = new Shipment(new(1, 2), [.. Enumerable.Range(1, count).Select(i => new Parcel(i, 5, 1))], 0m, "Box");
-    if (args.Contains("--views") || (count == 50 && !args.Contains("--measure"))) await CompareViews(original);
+    if (!args.Contains("--validation") || args.Contains("--views")) await CompareViews(original);
     if (args.Contains("--views")) continue;
     var optimized = await Render(original, false);
     var baseline = await Render(original, true);
@@ -89,16 +89,26 @@ async Task<List<string>> Render(Shipment original, bool full, int size = 0)
 
 async Task CompareViews(Shipment original)
 {
-    foreach (string mode in new[] { "table", "linked", "template", "query" })
+    var queryRows = new List<string>();
+    foreach (string mode in new[] { "table", "linked", "template", "query", "headers" })
     {
         var session = Shipment.StructureSchema.BeginEdit(original);
-        var price = session.Fields.Parcels.ByKey(1).Price;
+        var parcel = session.Fields.Parcels.ByKey(1);
+        var price = parcel.Price;
+        var headers = session.RowView(f => f.Parcels);
+        if (mode == "headers")
+        {
+            if (!headers.Filter(price.Id, ">=5") || !headers.Filter(parcel.Quantity.Id, ">0"))
+                throw new Exception("Header filter was not applied.");
+            headers.Sort(price.Id, true);
+            headers.GroupBy(parcel.Quantity.Id, true);
+        }
         var layout = new EditorLayout<Shipment>
         {
             Tabs = false, PageSize = 50,
             RowViews = mode == "query" ? [session.RowView(f => f.Parcels, r => r.Price.Value,
                 descending: true, filter: r => r.Price.Value >= 5 && r.Quantity.Value > 0,
-                group: r => r.Quantity.Value == 1 ? "Single" : "Multiple")] : []
+                group: r => r.Quantity.Value == 1 ? "Single" : "Multiple")] : mode == "headers" ? [headers] : []
         };
         // Render only. Input conversion and focus are checked in the browser.
         // 描画を測定し、入力変換とフォーカスはブラウザーで確認する。
@@ -140,6 +150,17 @@ async Task CompareViews(Shipment original)
                         (mode == "template" && Regex.Matches(html, "unit-price").Count != 50) ||
                         (mode == "query" && (!html.Contains("Single") || !html.Contains("sv-sort"))))
                         throw new Exception($"Stale or incomplete {mode} view");
+                    // Compare all visible row identities and rendered values outside the timed region.
+                    if (mode is "query" or "headers")
+                    {
+                        var startRow = html.IndexOf("<th scope=\"row\"", StringComparison.Ordinal);
+                        var rows = Regex.Replace(html[startRow..html.IndexOf("</tbody>", startRow, StringComparison.Ordinal)],
+                            "sv-[0-9a-f]{32}-", "sv-id-");
+                        if (mode == "query") queryRows.Add(rows);
+                        else if (rows != queryRows[i + 2] || !html.Contains("sv-toggle-group") ||
+                            !html.Contains($"({original.Parcels.Length})"))
+                            throw new Exception("Header query changed the page or the group count.");
+                    }
                 }
             }
             Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");

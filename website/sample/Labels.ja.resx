@@ -3,6 +3,7 @@
   <data name="Service_Routes"><value>ルート</value></data>
   <data name="Route_Policy"><value>設定</value></data>
   <data name="Policy_TimeoutMs"><value>タイムアウト</value></data>
+  <data name="Policy_TimeoutMs_Range"><value>{0}は{1}〜{2} ms の範囲で指定してください。</value></data>
   <data name="Policy_Retry"><value>再試行</value></data>
   <data name="Retry_MaxAttempts"><value>最大試行回数</value></data>
   <data name="Retry_MaxAttempts_Range"><value>{0}は{1}〜{2}の範囲で指定してください。</value></data>

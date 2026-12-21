@@ -76,7 +76,7 @@ Place `filtered` in a second panel. It groups positive quantities after sorting 
 | Pen 9, Paper 0 | Bulk · Pen | Still in the session |
 | [Paste 6 and 4](#clipboard) | Bulk · Pen, Standard · Paper | Cleared |
 
-Edits refresh the query without reordering the draft. Test your row count as there is no paging.
+Edits refresh the query without reordering the draft. For large lists, limit the rows shown with `RowView` and combine related writes with [`session.Batch`](../editing/#history) so each grid refreshes once. Even a single edit can reevaluate every row. The grid has no built-in paging. The [Windows example]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs) measures a single edit, 50 edits in one batch and a theme switch for 50 and 10,000 rows. It reports elapsed time and UI thread allocations for both controls together.
 
 Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click a column header to cycle through ascending, descending and unsorted. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu. Filter rows or add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
 
@@ -103,7 +103,9 @@ In [Addresses.cs]({{github}}/website/ui/Desktop/Addresses.cs), use `session.Grou
 
 Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries.
 
-To sort by city, use `CreateView` with a `RowView` and an empty column list `[]`. City and site appear as separate columns under the address heading. The [header example]({{github}}/examples/DesktopPlayground/GridHeaders.cs) sorts by city and edits only the first matching order. Without a `RowView`, omitting the address summary raises `NotSupportedException`.
+Hide an input column from its header menu and show it again from another column. Set `AllowUserToOrderColumns` to `false` to prevent reordering and hiding. Each grid retains its own widths and order. Clipboard operations follow the visible columns in display order. If no rows match, use Alt+Down to clear the filter.
+
+To sort by city, use `CreateView` with a `RowView` and an empty column list `[]`. The native control gives each column its own header, so the address label appears above both City and Site. Set `HeaderText` to a string to rename a column or flatten its header. The [header example]({{github}}/examples/DesktopPlayground/GridHeaders.cs) sorts by city and edits only the first matching order. Without a `RowView`, omitting the address summary raises `NotSupportedException`.
 
 Click the group cell, press Enter or call [`forms.OpenCurrentGroup()`](../api/winforms-structuregrid/#member-opencurrentgroup). The grid owns the detail editor in a separate form. It counts changes since opening. Closing it keeps the draft. A regular cell returns `null`.
 

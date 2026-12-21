@@ -173,7 +173,7 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
 
     private sealed class Value : INotifyPropertyChanged
     {
-        public string? Heading { get; set; }
+        public string? Heading { get; private set; }
         public string Text { get; set; } = "";
         public string Hint { get; private set; } = "";
         public DependencyProperty? State { get; private set; }
@@ -188,12 +188,13 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
             PropertyChanged?.Invoke(this, new(nameof(Content)));
         }
 
-        internal void Update(StructureEditor.Entry? item)
+        internal void Update(StructureEditor.Entry? item, string? heading)
         {
-            Text = item?.Text ?? "";
-            Hint = item?.Hint ?? "";
-            State = EditorAppearance.State(item);
-            Enabled = item?.Access.Focusable == true;
+            string text = item?.Text ?? "", hint = item?.Hint ?? "";
+            var state = EditorAppearance.State(item);
+            bool enabled = item?.Access.Focusable == true;
+            if (Text == text && Hint == hint && State == state && Enabled == enabled && Heading == heading) return;
+            (Text, Hint, State, Enabled, Heading) = (text, hint, state, enabled, heading);
             PropertyChanged?.Invoke(this, new(null));
         }
     }
@@ -251,10 +252,8 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         else if (previous && HeadersVisibility == DataGridHeadersVisibility.All)
             HeadersVisibility = DataGridHeadersVisibility.Column;
         for (int i = 0; i < data.Length; i++)
-        {
-            values[i][0].Heading = headings[i];
-            for (int j = 0; j < fields.Length; j++) values[i][j].Update(data[i][j]);
-        }
+            for (int j = 0; j < fields.Length; j++)
+                values[i][j].Update(data[i][j], j == 0 ? headings[i] : null);
     }
 
     /// <inheritdoc/>
@@ -278,9 +277,10 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         if (inlinePanel?.IsKeyboardFocusWithin == true) return;
-        if (Ready && e.SystemKey == Key.Down && Keyboard.Modifiers == ModifierKeys.Alt && CurrentColumn != null)
+        if (Ready && e.SystemKey == Key.Down && Keyboard.Modifiers == ModifierKeys.Alt && HeaderTarget() is >= 0 and var index)
         {
-            OpenHeaderMenu(Columns.IndexOf(CurrentColumn), CurrentColumn.GetCellContent(CurrentItem) ?? (UIElement)this);
+            var cell = CurrentCell.IsValid ? Columns[index].GetCellContent(CurrentItem) : null;
+            OpenHeaderMenu(index, cell ?? (UIElement)this);
             e.Handled = true;
             return;
         }

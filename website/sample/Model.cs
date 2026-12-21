@@ -22,7 +22,8 @@ public sealed record Route(
     string Path,
     Policy Policy);
 
-public sealed record Policy(int TimeoutMs, Retry Retry);
+public sealed record Policy(
+    [property: Range(1, 600000)] int TimeoutMs, Retry Retry);
 public sealed record Retry(
     [property: Range(1, 5)] int MaxAttempts);
 // </snippet>
