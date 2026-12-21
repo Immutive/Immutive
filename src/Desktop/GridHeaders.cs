@@ -112,7 +112,11 @@ public sealed partial class StructureGrid
         if (rowView != null && rowView.CanQuery(id))
         {
             int priority = rowView.SortPriority(id);
-            if (priority != 0) label += (priority > 0 ? " ↑" : " ↓") + Math.Abs(priority);
+            // Native accessible names use the header text. A reader may skip the arrow.
+            // 矢印を発話しない読み上げでも、並びの向きと優先順位が分かるようにする。
+            if (priority != 0)
+                label += (priority > 0 ? " ↑" : " ↓") + Math.Abs(priority) + " " +
+                    (priority > 0 ? ui.Ascending : ui.Descending);
             if (rowView.GroupPriority(id) is > 0 and var level) label += " · " + ui.GroupBy + " " + level;
             if (rowView.FilterText(id) is { Length: > 0 } condition) label += " · " + FilterLabel(field) + " " + condition;
         }
