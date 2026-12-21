@@ -3,4 +3,5 @@
   <data name="Label_Name"><value>Le nom</value></data>
   <data name="Label_Required"><value>{0} est obligatoire.</value></data>
   <data name="Required"><value>Veuillez renseigner ce champ.</value></data>
+  <data name="Label_Name_Required"><value>{0} est obligatoire.</value></data>
 </root>

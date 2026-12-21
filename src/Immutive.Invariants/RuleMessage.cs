@@ -5,13 +5,22 @@ namespace Immutive.Invariants;
 
 // Factories and Validation use the same priority for display and translation audits.
 // 単一項目の規則だけに項目別キーを作る。複数項目の文言は宣言順に依存させない。
-internal sealed record RuleMessage(Type ResourceType, string? MemberKey, string ModelKey, string? CommonKey,
+internal sealed record RuleMessage(Type ResourceType, string Key,
     string? Name = null, object? First = null, object? Second = null)
 {
     private static RuleMessage Create(Type resource, Type model, string? member, string code,
-        string? name = null, (object? First, object? Second) args = default) =>
-        new(resource, member == null ? null : model.Name + "_" + member + "_" + code,
-            model.Name + "_" + code, code, name, args.First, args.Second);
+        string? name = null, (object? First, object? Second) args = default)
+    {
+        // Bind once against the neutral catalog. Satellite files translate this key only.
+        var catalog = ResourceText.For(resource).Exact(CultureInfo.InvariantCulture);
+        bool Defined(string k) => !string.IsNullOrWhiteSpace(ResourceText.GetString(catalog, k));
+        var modelKey = model.Name + "_" + code;
+        var fieldKey = member == null ? null : model.Name + "_" + member + "_" + code;
+        var key = fieldKey != null && Defined(fieldKey) ? fieldKey :
+            Defined(modelKey) ? modelKey : Defined(code) ? code :
+            name == null ? modelKey : fieldKey ?? modelKey;
+        return new(resource, key, name, args.First, args.Second);
+    }
 
     internal static RuleMessage? Rule(Type model, Type? resource, string code, IReadOnlyList<string> members) =>
         resource == null ? null : Create(resource, model, members.Count == 1 ? members[0] : null, code);
@@ -33,37 +42,18 @@ internal sealed record RuleMessage(Type ResourceType, string? MemberKey, string 
             _ => (null, null)
         };
         if (attribute.ErrorMessageResourceName is { } key)
-            return new(resource, null, key, null, member ?? model.Name, args.Item1, args.Item2);
+            return new(resource, key, member ?? model.Name, args.Item1, args.Item2);
         return Create(resource, model, member, code, member ?? model.Name, args);
     }
 
-    // Report a concrete key the author can supply, once per constraint or named rule.
-    internal string MissingKey => Name == null ? ModelKey : MemberKey ?? ModelKey;
-
-    internal string? InLanguage(CultureInfo language)
-    {
-        var resources = ResourceText.For(ResourceType).Exact(language);
-        if (resources == null) return null;
-        return Find(MemberKey) ?? Find(ModelKey) ?? Find(CommonKey);
-
-        string? Find(string? key)
-        {
-            var text = key == null ? null : ResourceText.GetString(resources, key);
-            return string.IsNullOrWhiteSpace(text) ? null : text;
-        }
-    }
+    internal bool HasTranslation(CultureInfo language) =>
+        !string.IsNullOrWhiteSpace(ResourceText.GetString(ResourceText.For(ResourceType).Exact(language), Key));
 
     internal string? Read(CultureInfo language, Func<CultureInfo, string?>? label, string? labelKey = null)
     {
         ArgumentNullException.ThrowIfNull(language);
-        // Prefer a shared translation in the user's language over a more specific one in another language.
-        var current = language;
-        string? format;
-        while ((format = InLanguage(current)) == null)
-        {
-            if (current.Name.Length == 0) return null;
-            current = current.Parent;
-        }
+        var format = ResourceText.Read(ResourceType, Key, language);
+        if (string.IsNullOrWhiteSpace(format)) return null;
         if (Name == null) return format;
         var display = labelKey == null ? label?.Invoke(language) : ResourceText.Read(ResourceType, labelKey, language);
         try { return string.Format(language, format, display ?? Name, First, Second); }

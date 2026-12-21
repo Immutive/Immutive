@@ -16,4 +16,6 @@
   <data name="HasAlias" xml:space="preserve"><value>Alias missing.</value></data>
   <data name="Quantity_Value_Range" xml:space="preserve"><value>{0} must be between {1} and {2}.</value></data>
   <data name="Quantity_RangeAttribute" xml:space="preserve"><value>Units {pcs}.</value></data>
+  <data name="Limit_Range_Range"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="DeliveryWindow_InvalidRange"><value>End must follow {start}.</value></data>
 </root>
