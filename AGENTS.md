@@ -2,9 +2,11 @@
 
 ## 適用する開発方針
 
-[Immutive 共通開発方針 第4版](https://github.com/Immutive/.github/blob/e3e4da4c92e2efeef2c4d60415e93106895a2510/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
+[Immutive 共通開発方針 第5版](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
-[共通開発手順](https://github.com/Immutive/.github/blob/36a1dc05563a01a7fb7bf095f7ce677d77611354/.agents/skills/immutive-development/SKILL.md)の[手元の固定版](.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使える。製品固有の契約と検査は本書を参照する。
+[共通開発手順](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/.agents/skills/immutive-development/SKILL.md)の[手元の固定版](.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使える。製品固有の契約と検査は本書を参照する。
+
+利用者の結果が変わるときは、実装前に上の手順で要求と期待値の根拠を確かめる。値の等価性と表示される代表値を区別し、単体・一括・Builder の経路を照合する。重要な未決事項だけ判断待ちとし、独立作業は続ける。
 
 対象は `Directory.Build.props` の 1.x。公開済みの 1.0.0 を基準に下記の契約を守る。[開発手順](docs/ja/development.md)に従い、軽量検査は `python3 eng/validate.py --check`、配布物を含む検査は `python3 eng/validate.py` を使う。CI は実パッケージを照合して `--baseline` に渡す。
 
