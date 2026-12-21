@@ -138,3 +138,11 @@ python eng/dev.py commit -m "Check old guide links"
 ## 検査を追加する
 
 既存の動詞と対象を優先します。入力を再現できるようにし、失敗理由を示して、隣接する正常例と区別するテストを加えます。[旧リンクのテスト](../site/test_bookmarks.py)では、見出しが消えた場合と、ID を残した場合を確かめます。互換性、期待値の採否、配布の判断はレビューに残します。
+
+## GitHub Packages で RC を検証する
+
+[GitHub Packages RC](../.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
+
+最初に `invariants` を1件検査します。続いて `structuralview` の6件を一緒に検査します。正式な下限版がない場合は、登録済みの依存版を `invariants_rc`、検証時の SHA-256 を `invariants_sha256` に指定します。保持中の Validation が必要とする版を削除する場合は処理を停止します。
+
+非公開の GitHub Packages に登録する場合に限り、対象、依存版、容量・予算、アクセス権と[10世代の保持規則](https://github.com/Immutive/.github/blob/main/docs/releases.md)を確認します。承認後に `publish` を選び `PRIVATE-RC-10` と入力します。登録ジョブは同じ実行で検証した原本を使います。全件の再取得と SHA-256 照合後に、製品単位で最新10世代を残します。失敗時は反映を待ち、同じ実行の失敗ジョブだけを再実行します。NuGet.org への送信やタグの作成は行いません。

@@ -135,3 +135,11 @@ The commit command checks whitespace and both identities, runs Git with hooks en
 ## Add a check
 
 Reuse an existing verb and target when possible. Give new behavior a reproducible input, a clear failure and a test that distinguishes it from nearby valid behavior. For example, [the bookmark tests](../site/test_bookmarks.py) remove a heading and then retain its ID. Keep decisions about compatibility, expected results and publication with the reviewer.
+
+## Verify an RC using GitHub Packages
+
+Run [GitHub Packages RC](../.github/workflows/github-packages.yml) manually on main. The default `check` builds `X.Y.Z-rc.N` (positive X and N), exercises consumers and keeps verified nupkg files as Actions artifacts for 14 days. It neither registers nor removes packages. Artifacts in public repositories have different access controls from private packages. Keep confidential data out of them.
+
+Check `invariants` first, then the six `structuralview` packages together. Before a stable floor exists, specify a registered `invariants_rc` and its independently verified `invariants_sha256`. Cleanup stops if a retained Validation RC needs that version.
+
+Before registering a private GitHub Packages RC, review the target, dependencies, storage budget, permissions and [ten-generation policy](https://github.com/Immutive/.github/blob/main/docs/releases.md). After approval select `publish` and enter `PRIVATE-RC-10`. The registration job takes the verified originals from the same run. Only after downloading every file and comparing SHA-256 does it retain the ten newest complete generations per group. On failure, wait for indexing and rerun only failed jobs in that run. This workflow creates no tag and never pushes to NuGet.org.

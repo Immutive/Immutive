@@ -98,7 +98,7 @@ Check the README, XML and sample identifiers for personal information.
 
 Once the candidate is ready, compare it with the [latest benchmark record](../benchmarks/README.md#comparisons-with-other-implementations) to see whether the measured behavior has changed. When you need new measurements, follow the [manual procedure](../benchmarks/Competitors/README.md) and link the results from the release record. The distribution workflow skips competitor benchmarks.
 
-## Release a product
+## Release StructuralView and Invariants separately
 
 Run `python eng/dev.py check products` to inspect the [product definition](../eng/products.json). Use unpublished tests for 0.x development. Product releases start at v1. First set `InvariantsVersion` and verify the independent `invariants/vX.Y.Z` release. StructuralView uses `Version` and ships Core, Validation, Editing, Blazor, WinForms and Wpf together under `structuralview/vX.Y.Z`. Keep existing tags intact.
 

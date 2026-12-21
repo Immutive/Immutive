@@ -1,0 +1,117 @@
+name: GitHub Packages RC
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check only, or publish a private RC and retain the latest ten generations
+        required: true
+        type: choice
+        default: check
+        options: [check, publish]
+      product:
+        description: Choose a release group
+        required: true
+        type: choice
+        default: invariants
+        options: [invariants, structuralview]
+      invariants_rc:
+        description: Optional Invariants RC floor for StructuralView before a stable minimum exists
+        type: string
+      invariants_sha256:
+        description: Verified SHA-256 of that Invariants RC
+        type: string
+      version:
+        description: New version X.Y.Z-rc.N without v
+        required: true
+        type: string
+      confirm:
+        description: Only for publish, enter PRIVATE-RC-10 after reviewing access, budget and retention
+        type: string
+        default: ''
+
+permissions: {}
+concurrency:
+  group: github-packages-rc
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'Immutive/StructuralView' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      digest: ${{ steps.inspect.outputs.digest }}
+    env:
+      PRODUCT: ${{ inputs.product }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check input before preparing a candidate
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[1-9][0-9]*([.](0|[1-9][0-9]*)){2}-rc[.][1-9][0-9]*$ ]]
+          [[ "$OPERATION" == check || ( "$OPERATION" == publish && "$CONFIRM" == PRIVATE-RC-10 ) ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Immutive/.github
+          ref: 50c4da9a5eabd7cf18cbc5d1019ba2b3e99bc6ec
+          persist-credentials: false
+          path: artifacts/rc-policy
+      - name: Retrieve an explicitly pinned private Invariants candidate
+        if: inputs.invariants_rc != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLOOR: ${{ inputs.invariants_rc }}
+          INVARIANTS_SHA256: ${{ inputs.invariants_sha256 }}
+        run: python3 -ES artifacts/rc-policy/tools/rc_delivery.py floor "$RUNNER_TEMP/floor"
+      - name: Build and exercise the selected candidate locally
+        env:
+          FLOOR: ${{ inputs.invariants_rc }}
+          INVARIANTS_SHA256: ${{ inputs.invariants_sha256 }}
+        run: |
+          set -euo pipefail
+          options=()
+          if [[ -n "$FLOOR" ]]; then
+            options+=(--floor-file "$RUNNER_TEMP/floor/Immutive.Invariants.$FLOOR.nupkg")
+          else
+            test -z "$INVARIANTS_SHA256"
+          fi
+          python3 eng/rc.py "$PRODUCT" "$VERSION" "$RUNNER_TEMP/rc" "${options[@]}"
+      - id: inspect
+        name: Match the RC files, versions, repository and verified commit
+        run: python3 -ES artifacts/rc-policy/tools/rc_delivery.py inspect "$RUNNER_TEMP/rc"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-rc-${{ github.run_id }}
+          path: ${{ runner.temp }}/rc/*.nupkg
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' && inputs.operation == 'publish' &&
+      inputs.confirm == 'PRIVATE-RC-10' && needs.verify.outputs.digest != ''
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    uses: Immutive/.github/.github/workflows/rc-retention.yml@50c4da9a5eabd7cf18cbc5d1019ba2b3e99bc6ec
+    with:
+      product: ${{ inputs.product }}
+      version: ${{ inputs.version }}
+      confirm: ${{ inputs.confirm }}
+      digest: ${{ needs.verify.outputs.digest }}
