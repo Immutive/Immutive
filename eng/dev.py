@@ -49,6 +49,7 @@ def parser():
     commit.add_argument("-m", "--message", required=True)
     check = verbs.add_parser("check", help="目的ごとの検証を選択")
     tests = check.add_subparsers(dest="target", required=True)
+    tests.add_parser("invariants-quality", help="未公開 nupkg から品質報告書を生成・照合し、手書き対照と計測")
     tests.add_parser("quick", help="ビルド前の整合性、日英の原稿と開発ツールを検査")
     contracts = tests.add_parser("contracts", help="軽量検査、実行例、ライブラリ、パッケージを検査")
     contracts.add_argument("--aot", action="store_true", help="Linux x64 で Native AOT の経路を選択")
@@ -135,6 +136,9 @@ def execute(args):
         import github_audit
         github_audit.run(target, getattr(args, "number", None), warn_only=getattr(args, "warn_only", False),
                          release=getattr(args, "release", None))
+    elif target == "invariants-quality":
+        from quality.invariants import run as run_quality
+        run_quality()
     elif target == "packages":
         from package_set import check_packages
         check_packages(ROOT, args.output.resolve())

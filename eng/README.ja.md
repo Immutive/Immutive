@@ -29,6 +29,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check blazor` | .NET 10・11 の[検査アプリ](BlazorModes/Host)をローカルで起動し、Interactive Server・WebAssembly・Auto で検証、フォーカス、Undo、Redo、保存を確認します。[Playwright と Chromium](../site/browser-requirements.txt)を使用し、タッチはエミュレートします。 |
 | `check site --base REF` | 旧リンクの検査、サイトのビルド、Chromium での操作を順に実行します。[準備と期待結果](../site/README.ja.md) |
 | `check browser` | 手元のビルド済みサイトでブラウザー検査を繰り返します。入力を変更したら `check site` で作り直します。 |
+| `check invariants-quality` | 未公開の Invariants の導入、対照との再ビルド比較、[報告書の生成と照合](quality/README.md)を行う。 |
 | `check packages --output artifacts/packages` | 開発版の全 7 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
 | `check candidate pack --feed artifacts/candidate` | [未公開の 1.0.0 候補](../docs/distribution.ja.md)を一度だけ作り、一覧の SHA-256 を `apps`、`desktop`、`website` の検査に渡す。 |
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
