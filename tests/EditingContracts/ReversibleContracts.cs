@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using EditingDomain;
+using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 using LegacyOrders;
 using ReflectionEditing;
@@ -123,8 +124,37 @@ static class ReversibleContracts
         var cents = new EditConversions().Add(price, "¢", p => p * 100m, c => c / 100m);
         Check(cents.Bind(price, Allow, culture).Input("525") && external.TryBuild(out var order, out _) &&
             order.Parcels[0].Price == 5.25m, "Explicit reflection adapter");
+        CheckSchemaIdentity();
         if (measure) Measure(units, original);
         Console.WriteLine("Reversible editing: precision, identity, invalid units, permissions, paste and storage passed");
+    }
+
+    private static void CheckSchemaIdentity()
+    {
+        var schema = Shipment.StructureSchema;
+        var fields = Shipment.StructureFields;
+        var input = new Shipment(new(1, 2), [new(7, 5m, 1)], 1m, "Box");
+        var fees = schema.WithFieldId(fields.Fee, "value");
+        var prices = schema.WithFieldId(fields.Parcels.All().Price, "value");
+        var fee = fees.BeginEdit(input).Fields.Fee;
+        var other = prices.BeginEdit(input);
+        var price = other.Fields.Parcels.ByKey(7).Price;
+        var cents = new EditConversions().Add(fee, "¢", x => x * 100m, x => x / 100m);
+        Check(fee.Id == price.Id && cents.Bind(fees.BeginEdit(input).Fields.Fee, Allow).Input("700"),
+            "Reuse conversions across sessions of exactly the same schema");
+        try
+        {
+            cents.Bind(price, Allow).Input("7");
+            throw new Exception("A fee conversion reached an unrelated price with the same field ID");
+        }
+        catch (ArgumentException) { }
+        try
+        {
+            cents.Add(other.Fields.Fee, "¢", x => x * 100m);
+            throw new Exception("One registry accepted two different schema instances");
+        }
+        catch (ArgumentException) { }
+        Check(price.Value == 5m && !other.HasChanges, "A rejected binding must leave the draft intact");
     }
 
     private static void Measure(EditConversions units, TimingLog original)

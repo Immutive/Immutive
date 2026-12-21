@@ -131,6 +131,12 @@ Keep the same [RowView](../editing/#grid) across renders. Click a column name to
 | Summarize a group | Pass a session [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) to `GroupColumns`. Details open from the summary and cannot contain another group column or table. |
 | Open a child table | Tabs are the default. With `Tabs = false`, press Enter on the cell button, Tab through the child and Esc to close. Each child has independent paging and selection. |
 
+If a row key is excluded, hidden or unavailable for copying, the editor uses a storage position such as **#1** in headings, child table names, errors and change reports. After removal this is the original position. Keyless lists use zero-based indices. The underlying key still identifies the row. Apply authorization before sending data to the browser. The host must also restrict its own summaries, buttons and query labels. Try **Hide order IDs** in the [orders example]({{github}}/site/Playground/GeneratedEditorDemo.razor).
+
+Drag an input heading within its group or use the move buttons in its menu. Set a width of 96–1,024 pixels, hide the column or pin one top-level input column. The editor keeps layout choices locally. **Reset table view** restores the initial layout and base query. A hidden column may still filter the result. Restore it from the action bar to edit its condition.
+
+For large tables, try [paging through 10,000 parcels]({{github}}/site/Playground/GeneratedEditorDemo.razor). Enable header operations, sort by price and filter with `>=9901` to see 100 parcels over two pages. For fixed-height rows, [the virtual catalog]({{github}}/site/Playground/VirtualCatalog.razor) uses Blazor’s `Virtualize` with an ordered snapshot of IDs. Edit a quantity, reverse the order with **ID** and choose **Return to cell**. The [application]({{github}}/examples/EditingDomain/CatalogEditor.cs) keeps focus and selection by ID. `StructureEditor` itself uses paging.
+
 ### Try a two-cell paste {#paste}
 
 In the initial table, focus the first price and press Shift + Right, then Ctrl+C. A spreadsheet receives **5** and **2** in adjacent cells. Copy the edited pair and press Ctrl+V at the first price.

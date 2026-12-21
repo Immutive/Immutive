@@ -444,6 +444,8 @@ Rows captures membership and order across all pages at call time. Ties preserve 
 
 Keep the same `EditRowView` across renders to retain header operations. For a live total, subscribe to the view's `Changed` event as well as the session's. Create separate views over the same session for screens with different cultures or permissions. Remove a nested view bound by parent key when you delete its parent row.
 
+Row captions may show a model key only if the schema exposes its field and the row's effective access allows copying it. This check also applies to removed rows until commit. The generator supplies the key's slot and member ID to `EditScope.Rows`. When a custom binding omits them, the editor can use a position for the caption. Selection and edits still use the original row identity.
+
 ```csharp
 var orders = Deliveries.StructureFields.Orders.All();
 string price = session.FieldId(orders.Price);
@@ -457,7 +459,7 @@ if (view.Filter(price, ">=15"))
 
 The view filters the host query on typed values from generated columns and sorts by the supplied priorities. Null comes first in ascending order. Ties retain the host order. Groups nest inside any host group in order of first occurrence. The parent and underlying value distinguish groups with identical captions. Header changes leave the draft and storage order intact.
 
-`Project` uses `include` to limit visible rows before header operations. If `access` on a column or ancestor denies copying in any included row, the projection removes that column from sorting, filtering and grouping. Each condition uses the culture at entry. A failed `Filter` returns false and retains the previous condition. The first row key identifies a collapsed heading. `Rows()` returns every match before UI visibility and collapse. Use only authorized data for totals. See the [input, access and save contracts](../tests/EditingContracts/RowViewContracts.cs).
+`Project` uses `include` to limit visible rows before header operations. If it hides every row, the previous header query is cleared. An empty host result or a filter with no matches keeps the query. If `access` on a column or ancestor denies copying in any included row, the projection removes that column from sorting, filtering and grouping. Each condition uses the culture at entry. A failed `Filter` returns false and retains the previous condition. The first row key identifies a collapsed heading. `Rows()` returns every match before UI visibility and collapse. Use only authorized data for totals. See the [input, access and save contracts](../tests/EditingContracts/RowViewContracts.cs).
 
 Filters control presentation. Set access rules separately and only use permitted data for application predicates, headings and totals. Blazor review retains edits outside the filter. Navigating to one temporarily shows all authorized rows in storage order. Range operations target the current page. The [Windows example](../examples/DesktopPlayground/Program.cs) passes the query to CreateView and shows storage order in another grid. Call Refresh on the session after changing external conditions.
 

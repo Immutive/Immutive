@@ -145,6 +145,12 @@ internal static class ValueListContracts
             0, "Scores", original.Scores, null, s => s.Original, s => s.Original));
         Reject<ArgumentException>(() => manual.Fields.Rows<int, decimal, decimal>(
             0, "Scores", [1m], null, s => s.Original, s => s.Original));
+        // Positional rows have no key field. A declared key requires both its slot and member ID.
+        Reject<ArgumentException>(() => manual.Fields.Rows<int, int, int>(
+            0, "Scores", original.Scores, null, s => s.Original, s => s.Original, (0, "Id")));
+        foreach (var invalid in new[] { (-1, "Id"), (0, " ") })
+            Reject<ArgumentException>(() => manual.Fields.Rows<int, ValueParent, ValueParent>(
+                2, "Parents", original.Parents, p => p.Id, s => s.Original, s => s.Original, invalid));
         Console.WriteLine("Value lists: duplicate positions, moves, validation, nested values and stale bindings passed.");
     }
 }

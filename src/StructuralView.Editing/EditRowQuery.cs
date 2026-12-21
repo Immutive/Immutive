@@ -106,11 +106,16 @@ public abstract partial class EditRowView
     public void Clear()
     {
         if (!HasQuery) return;
+        ResetQuery();
+        Notify();
+    }
+
+    private protected void ResetQuery()
+    {
         filters.Clear();
         sorts.Clear();
         groups.Clear();
         collapsed.Clear();
-        Notify();
     }
 
     internal IReadOnlyList<(string Label, int Count, bool Collapsed, object Id)> Groups(object key) =>

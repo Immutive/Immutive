@@ -15,7 +15,9 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
     internal object? DetailState { get; init; }
     internal Item[]? Children { get; init; }
     internal bool IsTable { get; init; }
-    internal bool Converted => Input?.Binding.Cell.Unit != null;
+    internal string? StorageLabel { get; init; }
+    internal bool Converted => StorageLabel != null;
+    internal string? OriginalText => Converted ? $"{StorageLabel} {Before}" : Before;
     internal EditAccess Access { get; init; }
     internal string? ParentAddress { get; init; }
     internal Band[] Bands { get; init; } = [];
@@ -110,9 +112,10 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         if (field.IsChanged && !policy.CanEdit) Locked = true;
         if (!policy.Visible) return;
         var style = Style(m);
-        string label = style.Label ?? Name(m);
         var cell = layout.Conversions.Bind(field, m.Id, Policy, culture);
         bool converted = cell.Unit != null;
+        string? storage = converted ? Name(m) : null;
+        string label = style.Label ?? storage ?? Name(m);
         if (converted && style.Label == null) label += $" ({cell.Unit})";
         if (!cell.Access.CanEdit && field.IsChanged) Locked = true;
         string? error = Error(m);
@@ -124,9 +127,10 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         string Exact(V value) => value is null ? "null" :
             value is string { Length: 0 } ? "\"\"" : Scalar<V>.Format(value, culture);
         Register(Tab(style));
-        Items.Add(new(m, label, Tab(style), Panel(style), table, row, Join(trail, label), style, input, null,
+        // Review and exports contain storage values, even when an editor has a custom unit label.
+        Items.Add(new(m, label, Tab(style), Panel(style), table, row, Join(trail, storage ?? label), style, input, null,
             Exact(field.OriginalValue), Exact(field.Value), field.IsChanged, nullable,
-            nullable && field.Value is null && field.InvalidText == null, Clear, Undo, converted ? typeof(object) : Scalar<V>.Type, error) { DetailState = detail == null ? null : (field.Value, field.InvalidText),
+            nullable && field.Value is null && field.InvalidText == null, Clear, Undo, converted ? typeof(object) : Scalar<V>.Type, error) { StorageLabel = storage, DetailState = detail == null ? null : (field.Value, field.InvalidText),
                 TableAddress = tableAddress, RowKey = rowKey, ParentAddress = detail?.Address, Bands = Bands(style) });
     }
 
@@ -189,6 +193,11 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
             ancestors = [.. ancestors, new(tableLabel!, row)];
         var ancestor = parent;
         Func<EditAccess> policy = () => ancestor().Restrict(Access(m));
+        // Row headings also feed child labels, diagnostics, review and exports. Keep
+        // the actual key for edits, but never echo a restricted value in a path.
+        // 行見出しは子表・エラー・確認画面・出力でも使う。非公開キーは照合にだけ使う。
+        bool MayLabel(K key) => rows.Positional ||
+            rows.KeyMember(key) is { } member && policy().Restrict(Access(member)).CanCopy;
         if (rows.Positional && Issues.NeedsListCheck(m.Address) && policy().CanCopy)
             (ListIssues ??= new()).Add(m.Address, rows.Count);
         var name = Name(m);
@@ -198,9 +207,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         group = "";
         foreach (var delta in rows.Changes())
         {
-            var key = delta.Key.ToString()!;
             var access = policy();
-            if (!access.CanEdit || layout.ShowRow?.Invoke(m, key) == false) Locked = true;
+            if (!access.CanEdit || layout.ShowRow?.Invoke(m, delta.Key.ToString()!) == false) Locked = true;
             else
             {
                 string op = delta.Operation switch
@@ -211,7 +219,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                 };
                 CanCopyOperations &= access.CanCopy;
                 int offset = rows.Positional ? 0 : 1;
-                Operations.Add($"{table} [{rows.Caption(delta)}] {op} {delta.Before + offset} → {delta.After + offset}");
+                var caption = MayLabel(delta.Key) ? rows.Caption(delta) : $"#{(delta.After ?? delta.Before) + 1}";
+                Operations.Add($"{table} [{caption}] {op} {delta.Before + offset} → {delta.After + offset}");
             }
         }
         // Keep all authorized changes in review even when they leave the query.
@@ -232,6 +241,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
             !styles.Values.Any(s => s.Tab != null);
         bool sparse = simple && layout.Tabs && (selected ?? Tabs.FirstOrDefault()) is { } active &&
             active != table;
+        Dictionary<K, int>? positions = null;
         if (sparse || (simple && changesOnly && layout.PageSize > 0))
         {
             Register(table);
@@ -263,12 +273,13 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                 if (position >= page.Start && position - page.Start < page.Size) shown.Add(key);
                 // Keep the headers available to clear a filter with no matches.
                 else if (!pending.Contains(key) && !(i == 0 && ranks?.Count == 0)) continue;
-                VisitRow(key, rows.ByKey(key));
+                VisitRow(key, rows.ByKey(key), i + 1);
             }
         }
         else
         {
-            foreach (var key in rows.Keys()) VisitRow(key, rows.ByKey(key));
+            int position = 0;
+            foreach (var key in rows.Keys()) VisitRow(key, rows.ByKey(key), ++position);
         }
         (table, row, trail, parent, group, tableAddress, rowKey) = previous;
         (bands, ancestors, tableLabel) = previousBands;
@@ -287,11 +298,19 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
             Items.Add(column);
         }
 
-        void VisitRow(K key, R fields)
+        void VisitRow(K key, R fields, int? position = null)
         {
-            string identity = key.ToString()!;
-            parent = () => layout.ShowRow?.Invoke(m, identity) == false ? default : policy();
-            row = rows.Caption(key);
+            parent = () => layout.ShowRow?.Invoke(m, key.ToString()!) == false ? default : policy();
+            if (MayLabel(key)) row = rows.Caption(key);
+            else
+            {
+                if (position == null)
+                {
+                    positions ??= rows.Keys().Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i + 1);
+                    position = positions[key];
+                }
+                row = $"#{position}";
+            }
             rowKey = key;
             trail = $"{table} [{row}]";
             fields.Visit(this);

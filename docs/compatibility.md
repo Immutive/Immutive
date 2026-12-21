@@ -4,7 +4,7 @@
 
 **Moving to the development version**　Use matching package versions and rebuild both the model and callers. Pass the complete schema to `Validate` and `BeginEdit`. SVGEN006 flags unsupported calls chained directly after [selection](selection.md). Match rows using typed `Paths` instead of diagnostic `Targets`. Timestamp keys now retain their precision in text. The saved selection format is unchanged.
 
-Edit generation now accepts unkeyed scalar lists declared as `ImmutableArray<T>` and `IReadOnlyList<T>` that previously raised SVGEN002. Lists of records still need a key. The generator binding `EditScope.Rows` accepts a null key selector only for scalar lists. Keyed bindings are unchanged. With Blazor’s `Tabs = false`, child tables now appear in parent cells. The default tab layout is unchanged.
+Edit generation now accepts unkeyed scalar lists declared as `ImmutableArray<T>` and `IReadOnlyList<T>` that previously raised SVGEN002. Lists of records still need a key. The generator binding `EditScope.Rows` accepts a null key selector only for scalar lists. For keyed rows the generator passes the declared key slot and ID so editors can check access before showing a key in a caption. Handwritten bindings without this information omit the key from captions. With Blazor’s `Tabs = false`, child tables now appear in parent cells. The default tab layout is unchanged.
 
 Trimming preserves public methods on the provider type passed to `StructureDisplayName`. Code that forwards a runtime type must preserve its public methods too.
 

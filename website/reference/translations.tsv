@@ -709,7 +709,7 @@ Discard changes within this scope.	この範囲内の変更を破棄します。
 Bind a typed value to a schema slot.	型付きの値をスキーマのスロットに結び付けます。
 Create the scope for a nested object.	入れ子のオブジェクトに対する編集範囲を作成します。
 Bind a collection and its row reconstruction functions.	一覧と各行の再構築用の関数を結び付けます。
-A null key selector requires an unkeyed scalar list with K = int. Its row identities are local to the draft and never used for schema comparison.	キー取得関数に null を渡せるのは、キーのないスカラー一覧で K が int の場合だけです。行 ID は下書き内だけで使い、スキーマの比較には使いません。
+A null key selector requires an unkeyed scalar list with K = int. Its row identities are local to the draft and never used for schema comparison. For a declared key, pass its row slot and schema member ID as keyMember. Without that metadata, editors omit the key from row captions.	キー取得関数に null を渡せるのは、キーのないスカラー一覧で K が int の場合だけです。行 ID は下書き内だけで使い、スキーマの比較には使いません。キーを宣言した行では、行内の項目位置とスキーマの項目 ID を keyMember に渡します。省くとエディターは行見出しにキーを表示しません。
 Snapshot underlying this scope.	この編集範囲の基になるスナップショットです。
 Whether this scope contains changes.	この範囲に変更があるかを示します。
 A diagnostic addressed to a draft member, or to the session when Target is empty.	下書きのメンバーを対象とする診断です。Target が空の場合はセッション全体が対象です。

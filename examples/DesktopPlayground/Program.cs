@@ -95,6 +95,7 @@ internal static partial class Program
             return;
         }
 
+        using var largeFont = new Font(forms.Font.FontFamily, forms.Font.SizeInPoints * 1.5f);
         using var window = new Form { Text = "Shipment — WinForms / WPF", Width = 1140, Height = 740 };
         var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
         forms.Dock = DockStyle.Fill;
@@ -173,7 +174,8 @@ internal static partial class Program
         };
         actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open, products,
             new System.Windows.Forms.Label { Text = "Address access", AutoSize = true }, access, blockSite, saveOrders,
-            filtered, total, find, ThemePicker(forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]), status });
+            filtered, total, find, ThemePicker(forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]),
+            TextScale(largeFont, forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]), status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Application.Run(window);

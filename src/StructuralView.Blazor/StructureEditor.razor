@@ -740,9 +740,9 @@
     private RenderFragment Control(Item item) => @<div @key="item.Member.Address"
         class="sv-control @(item.Changed ? Options.ChangedClass : null)" data-field="@item.Member.Id"
         data-sv-changed="@(item.Changed ? "true" : null)"
-        @oncopy:preventDefault="@(item.Input?.Access.CanCopy == false)"
-        @oncut:preventDefault="@(item.Input?.Access.CanCopy == false)"
-        title="@(item.Changed && item.Input?.Access.CanCopy == true ? Text.BeforePrefix + item.Before : null)">
+        @oncopy:preventDefault="@(!(item.Input?.Access.CanCopy ?? item.Access.CanCopy))"
+        @oncut:preventDefault="@(!(item.Input?.Access.CanCopy ?? item.Access.CanCopy))"
+        title="@(item.Changed && item.Input?.Access.CanCopy == true ? Text.BeforePrefix + item.OriginalText : null)">
         @if (item.Input is { } input)
         {
             <label for="@input.Id">
@@ -826,7 +826,7 @@
             }
             @if (item.Changed)
             {
-                <details><summary>@Text.Original</summary><span>@item.Before</span></details>
+                <details><summary>@Text.Original</summary><span>@item.OriginalText</span></details>
             }
         }
         else if (item.Invalid && item.Access.Focusable)

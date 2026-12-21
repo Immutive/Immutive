@@ -60,11 +60,15 @@
             <label><input id="group-pages" type="checkbox" @bind="pageOrders" /> @L("One order per page", "1 ページに 1 注文")</label>
             <label><input id="group-redact" type="checkbox" @bind="hideSite" @bind:after="orders.Clear" /> @L("Hide site", "拠点を隠す")</label>
             <label><input id="group-no-copy" type="checkbox" @bind="restrictSite" @bind:after="orders.Clear" /> @L("Block site copying", "拠点のコピー禁止")</label>
-            <button id="group-add" disabled="@(!CanAdd)" @onclick="AddOrder">@L("Add order 9", "注文 9 を追加")</button>
-            <button id="group-remove" disabled="@(!CanEditSeven)" @onclick="RemoveOrder">@L("Remove order 7", "注文 7 を削除")</button>
-            <button id="group-move" disabled="@(!CanMove)" @onclick="MoveOrder">@L("Move order 7", "注文 7 を末尾へ")</button>
-            <button id="group-update" disabled="@(!CanEditSeven)"
-                    @onclick="UpdateCity">@L("Update city for order 7", "注文 7 の市区を変更")</button>
+            <label><input id="group-hide-id" type="checkbox" @bind="hideOrderId" @bind:after="orders.Clear" /> @L("Hide order IDs", "注文番号を隠す")</label>
+            @if (!hideOrderId)
+            {
+                <button id="group-add" disabled="@(!CanAdd)" @onclick="AddOrder">@L("Add order 9", "注文 9 を追加")</button>
+                <button id="group-remove" disabled="@(!CanEditSeven)" @onclick="RemoveOrder">@L("Remove order 7", "注文 7 を削除")</button>
+                <button id="group-move" disabled="@(!CanMove)" @onclick="MoveOrder">@L("Move order 7", "注文 7 を末尾へ")</button>
+                <button id="group-update" disabled="@(!CanEditSeven)"
+                        @onclick="UpdateCity">@L("Update city for order 7", "注文 7 の市区を変更")</button>
+            }
         </div>
         </details>
         @{
@@ -72,10 +76,13 @@
         }
         <div class="sv-actions">
             <strong>@L("All matching pages", "全ページの抽出結果") · <output id="order-total">@matches.Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value)</output></strong>
-            @foreach (var row in matches)
+            @if (!hideOrderId)
             {
-                <button type="button" @key="row.Key" class="order-add" disabled="@deliveries.IsSaving"
-                        @onclick="() => row.Fields.Quantity.Set(row.Fields.Quantity.Value + 1)">@L("Add one to order", "数量を 1 増やす注文") @row.Key</button>
+                @foreach (var row in matches)
+                {
+                    <button type="button" @key="row.Key" class="order-add" disabled="@deliveries.IsSaving"
+                            @onclick="() => row.Fields.Quantity.Set(row.Fields.Quantity.Value + 1)">@L("Add one to order", "数量を 1 増やす注文") @row.Key</button>
+                }
             }
         </div>
         <StructureEditor Session="@deliveries" Layout="@Addresses(orders)" Language="@Language" Culture="@Numbers"
@@ -134,7 +141,7 @@
         if (large != null) large.Changed -= OrdersChanged;
     }
     private EditMode addressMode = EditMode.Editable;
-    private bool hideSite, restrictSite;
+    private bool hideSite, restrictSite, hideOrderId;
     private readonly DeliveriesEditSession deliveries =
         Deliveries.StructureSchema.BeginEdit(new Deliveries([new(7, 1, new("Tokyo", "HQ", 2), 10m),
             new(8, 2, new("Osaka", "West", 3), 20m)]));
@@ -167,6 +174,7 @@
         var column = deliveries.GroupColumn(address.Source,
             text => text(address.City) + (text(address.Site) is { } site ? " · " + site : ""));
         var siteId = deliveries.FieldId(address.Site);
+        var orderId = deliveries.FieldId(Deliveries.StructureFields.Orders.All().Id);
         var layout = new EditorLayout<Deliveries>
         {
             RowViews = [view],
@@ -175,7 +183,8 @@
             PageSize = pageOrders ? 1 : 0,
             Columns = 2,
             Access = m => new(m.Id == column.Id ? addressMode :
-                m.Id == siteId && hideSite ? EditMode.Hidden : EditMode.Editable, m.Id != siteId || !restrictSite),
+                (m.Id == siteId && hideSite) || (m.Id == orderId && hideOrderId) ? EditMode.Hidden : EditMode.Editable,
+                m.Id != siteId || !restrictSite),
             Translate = (_, name) => ja ? name switch
             {
                 "ShipTo" => "配送先", "City" => "市区", "Site" => "拠点", "Floor" => "階",

@@ -57,7 +57,7 @@ Set brushes on the [panel holding both controls](#start). With Pen at 9 and Pape
 - **State priority.** Unselected cells and field labels use the first applicable background in error, warning, change order. The defaults are MistyRose, PeachPuff and LemonChiffon. Cell tooltips and automation help retain original values and diagnostics. High contrast at creation skips these highlights.
 - **Scope.** The parent panel reaches the form, grid and inline tables in its tree. Add a dictionary to `grid.Resources.MergedDictionaries` to share it with the separate detail window and built-in menu. Use `Application.Resources` for application-wide styles. Changing a style or brush needs no `session.Refresh()`.
 
-Switch between System, Dark and Custom in the [Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs) to compare unfinished input and selection. Check contrast, focus and screen reader output with your own templates or third-party themes.
+In the [Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs), type `1e-` in Price. Switch between System, Dark and Custom and toggle **Text 150%**. Tab back to the field and check visible focus and whether Narrator announces the name and input error. After changing Windows display scaling or contrast themes, restart the app and repeat. Check contrast, focus and screen reader output with your own templates or third-party themes.
 
 ## Filter rows or show group columns {#views}
 

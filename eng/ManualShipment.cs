@@ -17,7 +17,8 @@ internal sealed class ManualShipment(EditScope<Shipment> scope) : IEditFields
     internal EditField<decimal> Fee => scope.Field(0, nameof(Shipment.Fee), scope.Original.Fee);
     internal EditField<string?> Note => scope.Field(1, nameof(Shipment.Note), scope.Original.Note);
     internal EditRows<int, Parcel, Row> Parcels => scope.Rows<int, Parcel, Row>(
-        2, nameof(Shipment.Parcels), scope.Original.Parcels, p => p.Id, row => new(row), row => new Row(row).Build());
+        2, nameof(Shipment.Parcels), scope.Original.Parcels, p => p.Id, row => new(row), row => new Row(row).Build(),
+        (0, nameof(Parcel.Id)));
     internal Interval Window => new(scope.Group(3, nameof(Shipment.Window), scope.Original.Window));
 
     public void Visit(IEditVisitor visitor)

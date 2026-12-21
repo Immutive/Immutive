@@ -172,9 +172,9 @@ public sealed partial class StructureEditor
             var error = EditorIssues.Describe(diagnostics, ui.Language);
             if (field.InvalidUnit is { } unit) error = ui.Conversion(field.InputError, unit, error);
             if (cell.IsInvalid) error = error == null ? ui.InvalidInput : ui.InvalidInput + " · " + error;
-            string? before = cell.IsChanged ? ui.OriginalPrefix +
-                (field.OriginalValue is null ? "null" : Scalar<V>.Format(field.OriginalValue, culture)) : null;
             string label = m.Label(ui.Language);
+            string? before = cell.IsChanged ? ui.OriginalPrefix + (cell.Unit == null ? "" : label + " ") +
+                (field.OriginalValue is null ? "null" : Scalar<V>.Format(field.OriginalValue, culture)) : null;
             if (cell.Unit != null) label += $" ({cell.Unit})";
             Items.Add(new(m.Id, m.Address, group, label, cell.Text!, cell.Unit == null && typeof(V) == typeof(bool),
                 cell, field.Revert, rule, before, error, ui.Restore)
@@ -303,10 +303,15 @@ public sealed partial class StructureEditor
             var policy = parent().Restrict(Access(m));
             if (!policy.Visible) return;
             bool complete = rows.Positional && rows.Count > 0 && policy.CanCopy && issues.NeedsListCheck(m.Address);
+            int position = 0;
             foreach (var key in rows.Keys())
             {
                 int before = Items.Count;
-                Visit(m, $"{m.Label(ui.Language)} [{rows.Caption(key)}]", rows.ByKey(key));
+                position++;
+                // Captions are another projection of the key. An inaccessible key must not leak here.
+                bool mayShow = rows.Positional || rows.KeyMember(key) is { } member && policy.Restrict(Access(member)).CanCopy;
+                string caption = mayShow ? rows.Caption(key) : $"{ui.Row} {position}";
+                Visit(m, $"{m.Label(ui.Language)} [{caption}]", rows.ByKey(key));
                 if (complete && (Items.Count != before + 1 || Items[^1].Cell?.Access.CanCopy != true))
                     complete = false;
             }

@@ -57,7 +57,7 @@ dotnet run --project website/ui/Desktop -- --winforms
 - **強調の優先順**　[`EditorColors`](../api/winforms-editorcolors/) は変更、警告、エラーの順に指定します。既定は LemonChiffon、PeachPuff、MistyRose です。重なるとエラー、警告、変更の順に一つの背景を使います。`Color.Empty` なら継承色を保ちます。ハイコントラストでは状態色を省きます。元値や診断はラベルとツールチップにも残ります。
 - **適用範囲**　`grid.StateColors` は子表と別フォームの詳細にも届きます。表は各セルの `InheritedStyle` を保ち、表示時にだけ状態色を重ねます。さらに調整する場合は `CellFormatting` で `e.CellStyle` を編集します。標準メニューには表の基本色とフォントを使います。
 
-[Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs) で System、Dark、Custom を切り替えてください。独自のメニュー、第三者テーマやセルの描画を使う場合は、文字色とのコントラスト、選択、フォーカス、読み上げを確認します。
+[Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs) の Price に `1e-` を入力し、System、Dark、Custom と **Text 150%** を切り替えます。Tab で入力欄に戻り、フォーカスが見え、ナレーターで項目名と入力エラーを確認できるか試してください。Windows の表示倍率やコントラストテーマを変えた場合は、アプリを再起動して同じ操作を試します。独自のメニュー、第三者テーマやセルの描画を使う場合は、文字色とのコントラスト、選択、フォーカス、読み上げを確認します。
 
 ## 行を絞り込む、グループ列を作る {#views}
 

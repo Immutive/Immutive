@@ -16,6 +16,26 @@ using X = System.Windows;
 
 internal static partial class Program
 {
+    private static CheckBox TextScale(Font large, FormsEditor forms, WpfEditor wpf, FormsGrid[] native, WpfGrid[] managed)
+    {
+        var scale = new CheckBox { Text = "Text 150%", AutoSize = true };
+        var regular = forms.Font;
+        double size = wpf.FontSize;
+        scale.CheckedChanged += (_, _) =>
+        {
+            forms.Font = scale.Checked ? large : regular;
+            wpf.FontSize = scale.Checked ? size * 1.5 : size;
+            foreach (var grid in native)
+            {
+                grid.Font = forms.Font;
+                grid.AutoSizeRowsMode = scale.Checked ? DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders
+                    : DataGridViewAutoSizeRowsMode.None;
+            }
+            foreach (var grid in managed) grid.FontSize = wpf.FontSize;
+        };
+        return scale;
+    }
+
     private static ComboBox ThemePicker(FormsEditor forms, WpfEditor wpf, FormsGrid[] native, WpfGrid[] managed)
     {
         var picker = new ComboBox { AccessibleName = "Editor theme", DropDownStyle = ComboBoxStyle.DropDownList };
@@ -90,6 +110,8 @@ internal static partial class Program
         using var form = FormsEditor.Create(session, culture: CultureInfo.InvariantCulture);
         using var view = WpfEditor.Create(session, culture: CultureInfo.InvariantCulture);
         using var picker = ThemePicker(form, view, [left], [right]);
+        using var large = new Font(form.Font.FontFamily, form.Font.SizeInPoints * 1.5f);
+        using var scale = TextScale(large, form, view, [left], [right]);
         using var host = new Form { ClientSize = new Size(1080, 430), ShowInTaskbar = false };
         var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1080, SplitterDistance = 540 };
         host.Controls.Add(split);
@@ -197,6 +219,18 @@ internal static partial class Program
             price.Value == 12m && original.Parcels[0].Price == 5m, "Theme change preserves selection, invalid input and draft");
         Cell().IsSelected = false;
         Background(Color.LightPink, B.LightPink);
+        scale.Checked = true;
+        view.UpdateLayout();
+        right.UpdateLayout();
+        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(input);
+        Assert(native.Font.SizeInPoints == large.SizeInPoints && input.FontSize == view.FontSize &&
+            left[1, 0].InheritedStyle.Font!.SizeInPoints == large.SizeInPoints && Cell().FontSize == view.FontSize &&
+            native.AccessibilityObject.Name == "Price" && peer?.GetName() == "Price" &&
+            native.AccessibilityObject.Description?.Contains("Invalid input") == true &&
+            peer.GetHelpText().Contains("Review price") && session.HasInvalidInput && input.Text == "1e-",
+            "Larger text keeps the draft, control names and diagnostics for assistive technology");
+        Console.WriteLine($"Desktop accessibility: text 150%, WinForms DPI {native.DeviceDpi}, WPF scale {VisualTreeHelper.GetDpi(input).DpiScaleX}");
+        scale.Checked = false;
         session.Revert();
         Background(Color.Beige, B.AliceBlue);
         Assert(!session.HasChanges && !session.HasInvalidInput && !left[1, 0].HasStyle, "No residual cell state after cancellation");

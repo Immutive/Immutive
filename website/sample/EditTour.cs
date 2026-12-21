@@ -201,6 +201,37 @@ internal static class EditTour
             view.Rows().Count != 2 || session.HasChanges)
             throw new InvalidOperationException("Filter all matching rows without editing them.");
 
+        // <snippet gridSummary>
+        var permitted = new HashSet<string> { "A", "B" };
+        var choices = new HashSet<int> { 10, 20 };
+        var candidates = view.Rows().Where(r => permitted.Contains(r.Key))
+            .GroupBy(r => r.Fields.Position.X.Value)
+            .Select(g => (X: g.Key, Count: g.Count())).ToArray();
+        var matches = candidates.Where(c => choices.Contains(c.X)).ToArray();
+        int count = matches.Sum(c => c.Count);
+        long total = matches.Sum(c => (long)c.X * c.Count);
+        double? average = count == 0 ? null : (double)total / count;
+        // </snippet>
+        if (!candidates.SequenceEqual([(20, 1), (10, 1)]) || count != 2 || total != 30 || average != 15)
+            throw new InvalidOperationException("Summarize all permitted matches before paging.");
+
+        // <snippet gridAdapter>
+        var grid = session.RowView(f => f.Items);
+        bool Restore(string columnId, string condition)
+        {
+            grid.Clear();
+            grid.Project(rows, access: _ => new(EditMode.ReadOnly),
+                include: permitted.Contains, culture: System.Globalization.CultureInfo.InvariantCulture);
+            if (!grid.CanQuery(columnId) || !grid.Filter(columnId, condition)) return false;
+            grid.Sort(columnId, descending: true);
+            return true;
+        }
+        // </snippet>
+        permitted.Remove("B");
+        if (Restore("missing", ">=10") || Restore(x, "bad") || !Restore(x, ">=10") ||
+            grid.Project(rows, include: permitted.Contains) is not [{ Key: "A" }] || session.HasChanges)
+            throw new InvalidOperationException("Recheck columns and row access before restoring a grid.");
+
         // <snippet editAccess>
         var access = new EditAccess(EditMode.Editable);
         var cell = top.Fields.Position.X.Bind(

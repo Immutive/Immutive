@@ -111,6 +111,28 @@ internal static partial class Program
             right.Columns[2].Width.Value == 120 && left[1, 0].InheritedStyle.BackColor == Color.Beige,
             "Restore order, width and column style by field after regeneration");
 
+        // Hiding or copy-protecting an identity must also redact the generated form's group heading.
+        string identity = session.FieldId(source.All().Id);
+        EditAccess keyAccess = new(EditMode.Hidden);
+        EditAccess KeyPolicy(EditMember member) => member.Id == identity ? keyAccess : new(EditMode.Editable);
+        using var form = Immutive.StructuralView.WinForms.StructureEditor.Create(session, KeyPolicy, CultureInfo.InvariantCulture);
+        using var panel = Immutive.StructuralView.Wpf.StructureEditor.Create(session, KeyPolicy, CultureInfo.InvariantCulture);
+        void Captions(bool visible)
+        {
+            var captions = ((FlowLayoutPanel)form.Controls[0]).Controls.OfType<System.Windows.Forms.Label>().Select(l => l.Text);
+            var labels = ((W.StackPanel)((W.ScrollViewer)panel.Content).Content).Children.OfType<W.TextBlock>().Select(t => t.Text);
+            foreach (var items in new[] { captions, labels })
+                Assert(items.Any(t => t.EndsWith("[7]", StringComparison.Ordinal)) == visible &&
+                    items.Any(t => t.EndsWith("[Row 1]", StringComparison.Ordinal)) == !visible, "Respect key access in captions");
+        }
+        Captions(false);
+        keyAccess = new(EditMode.ReadOnly, false);
+        session.Refresh();
+        Captions(false);
+        keyAccess = new(EditMode.ReadOnly);
+        session.Refresh();
+        Captions(true);
+
         var orders = Deliveries.StructureFields.Orders;
         var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries(
             [new(7, 1, new("Tokyo", "HQ", 2), 10m), new(8, 2, new("Osaka", "West", 3), 20m)]));

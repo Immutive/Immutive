@@ -20,6 +20,16 @@ public sealed class CatalogEditor
     private readonly List<int> ids = [];
     private int nextId;
     public IReadOnlyList<int> Ids => ids;
+    // Virtualize consumes a snapshot of keys. Reordering never rebinds a cell by its display position.
+    // 仮想化に渡すキー順だけを更新し、表示位置で入力先を結び直さない。
+    public int[] OrderedIds(bool descending)
+    {
+        if (ids.Count == 0) return [];
+        var view = session.RowView(f => f.Articles);
+        view.Sort(session.FieldId(Catalog.StructureFields.Articles.All().Id), descending);
+        return [.. view.Rows().Select(r => r.Key)];
+    }
+
     public long Total { get; private set; }
     public bool AllowRename { get; set; }
     public bool Invalid => duplicates.Count != 0 || session.HasInvalidInput;

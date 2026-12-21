@@ -105,6 +105,12 @@ internal static class RowViewContracts
             !view.CanQuery(price) && !view.Filter(price, ">=2"), "deny hidden predicates");
         view.Project(table);
         Check(view.CanQuery(price) && Keys().SequenceEqual([8, 2, 5, 3, 4]), "restored access never restores denied terms");
+        view.GroupBy(city, true);
+        view.Sort(count, true);
+        Check(view.Filter(city, "West") && view.Project(table, include: _ => false)!.Count == 0 &&
+            view.FilterText(city) == "" && view.SortPriority(count) == 0 && view.GroupPriority(city) == 0 &&
+            view.Project(table)!.Select(row => row.Key).SequenceEqual([8, 2, 5, 3, 4]),
+            "revoking access to every row removes the previous viewer's query");
 
         string computed = edit.FieldId(columns.PerItem);
         Check(view.Filter(computed, "null") && Keys().Length == 0, "calculated values available");
@@ -166,6 +172,10 @@ internal static class RowViewContracts
         Check(!added.CanQuery(price), "no header binding without a row");
         empty.Fields.Bookings.Add(original.Bookings[0]);
         Check(added.CanQuery(price), "discover columns after first addition");
+        added.Sort(price, true);
+        empty.Fields.Bookings.Remove(8);
+        Check(added.Project(empty.Fields.Bookings, include: _ => true)!.Count == 0 &&
+            added.SortPriority(price) == -1, "a genuinely empty table preserves header state");
 
         var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries([
             new(7, 1, new("West", "Market", 2), 9), new(8, 1, new("East", "Store", 1), 5)]));

@@ -227,6 +227,41 @@ async Task CheckGrid()
             throw new Exception("Changed the original or an adjacent row.");
         edit.Revert();
         ExpectKeys("9", "8");
+        var dispatch = Dispatch.StructureSchema.BeginEdit(new Dispatch([new(987654321, [new(7, "Pen", 5m, 1)])]));
+        var id = dispatch.FieldId(Dispatch.StructureFields.Depots.All().Id);
+        var hidden = true;
+        var nested = await renderer.RenderComponentAsync<StructureEditor<Dispatch, DispatchStructureEditing.Fields0>>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Session"] = dispatch, ["WarnOnLeave"] = false,
+                ["Layout"] = new EditorLayout<Dispatch>
+                {
+                    Tabs = false, RowViews = [dispatch.RowView(f => f.Depots.ByKey(987654321).Products)],
+                    Access = member => new(hidden && member.Id == id ? EditMode.Hidden : EditMode.Editable)
+                }
+            }));
+        var product = dispatch.Fields.Depots.ByKey(987654321).Products.ByKey(7);
+        product.Price.SetInput("-", _ => (false, 0m));
+        var html = nested.ToHtmlString();
+        if (html.Contains("987654321") || !html.Contains("Depots [#1] / Products [7] / Price"))
+            throw new Exception("A private key escaped into a nested heading, attribute or diagnostic.");
+        hidden = false;
+        product.Price.Set(8m);
+        if (!nested.ToHtmlString().Contains("Depots [987654321] / Products"))
+            throw new Exception("The authorized key did not return after permissions changed.");
+        var depots = Dispatch.StructureFields.Depots;
+        var reduced = Dispatch.StructureSchema.Transform(depots, d => d.Without(depots.Id))
+            .BeginEdit(dispatch.Original);
+        var excluded = await renderer.RenderComponentAsync<StructureEditor<Dispatch, DispatchStructureEditing.Fields0>>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Session"] = reduced, ["WarnOnLeave"] = false,
+                ["Layout"] = new EditorLayout<Dispatch> { Tabs = false }
+            }));
+        if (excluded.ToHtmlString().Contains("987654321") ||
+            !excluded.ToHtmlString().Contains("Depots [#1] / Products") ||
+            reduced.Fields.Depots.ByKey(987654321).Products.ByKey(7).Price.Value != 5m)
+            throw new Exception("An excluded key must remain usable for identity only.");
     });
     Console.WriteLine("Blazor grid header spans, multi-sort, typed filters, grouping and draft identity passed.");
 }

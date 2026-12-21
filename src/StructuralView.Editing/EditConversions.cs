@@ -16,11 +16,18 @@ public enum EditInputError
 
 internal sealed record InvalidInput(string Text, string? Unit, EditInputError Error);
 
-/// <summary>Reusable typed conversions for the fields of one schema. Configure before binding any views.</summary>
+/// <summary>Reusable typed conversions for the fields of one schema instance. Configure before binding any views.</summary>
 public sealed class EditConversions
 {
     private readonly Dictionary<string, object> rules = new(StringComparer.Ordinal);
     private DefinitionContext? context;
+
+    // Derived schemas can assign the same public ID to different fields of the same type.
+    private void RequireSchema(DefinitionContext owner)
+    {
+        if (context != null && !ReferenceEquals(context, owner))
+            throw new ArgumentException("Conversions belong to another schema. Register them on the edited schema.");
+    }
 
     // Keep the schema placement, never the example row or its session.
     private sealed record Rule<T>(string Unit, bool Text, Func<T, CultureInfo, string> Format,
@@ -36,7 +43,7 @@ public sealed class EditConversions
         ArgumentException.ThrowIfNullOrWhiteSpace(unit);
         ArgumentNullException.ThrowIfNull(toView);
         string id = example.Id;
-        context?.RequireFamily(example.Owner.Context);
+        RequireSchema(example.Owner.Context);
         if (fromView != null && parse == null && !Scalar<TView>.Supported)
             throw new ArgumentException("Supply a parser for this view type.", nameof(parse));
 
@@ -77,7 +84,7 @@ public sealed class EditConversions
 
     internal EditCell Bind<T>(EditField<T> field, string id, Func<EditAccess> access, CultureInfo culture)
     {
-        context?.RequireFamily(field.Owner.Context);
+        RequireSchema(field.Owner.Context);
         if (!rules.TryGetValue(id, out var entry)) return Standard(field, access, culture);
         if (entry is not Rule<T> rule) throw new ArgumentException("Different storage type.", nameof(field));
         return BindCore(field, access, culture, rule);

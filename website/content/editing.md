@@ -84,6 +84,8 @@ An [appointment](../validation/#rules) must start before it ends. An end after 2
 
 {{code:unitEdit}}
 
+Use the same schema instance to start all sessions that share a conversion. Register a new conversion after deriving a schema, even when the two schemas use the same field IDs. A different schema could assign the ID to another field.
+
 Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) with `--editing`. A representative field configures the whole column in the same schema. Bind fresh fields after saving. Omitting the inverse makes the cell read-only.
 
 | Action | Result |
@@ -187,6 +189,17 @@ Reuse `view` for header commands and a separate summary. The next operation keep
 Conditions on different columns are combined with AND. Use the storage type and display culture for numbers and dates. Filters support comparisons, `null`, `!null` and substring matching such as `~pen`. Clear with empty input. Invalid input preserves the last filter. For a millisecond column showing 2.25 seconds, enter `>=2250`. Sorting and grouping also use unrounded storage values. Ascending order places null first and preserves query order on ties. Each `GroupBy` adds a level.
 
 Pass the current access, row visibility and culture to `Project`. `Rows()` includes collapsed and off-screen matches. Apply application permissions before aggregating. Refresh on both `view.Changed` and `session.Changed`, then unsubscribe when done.
+
+<details><summary>Connect an external grid and compute totals across pages</summary>
+<p>Keep the user's column choices outside the draft. For a column the user may read and copy, apply the row allowlist before building value choices, counts and totals. Here A and B give 2 rows, a sum of 30 and a mean of 15. With no matches the mean is null.</p>
+
+{{code:gridSummary}}
+
+<p>Keep the schema field ID and filter text in the host, together with the culture used to parse the filter. On restore, recheck permissions and column availability before applying a saved condition. This example restores one descending key. Ignore a failed restore and omit restricted rows on <em>every</em> subsequent projection. Use the external grid’s own layout and selection controls. Never treat a visible index as the storage key.</p>
+
+{{code:gridAdapter}}
+
+</details>
 
 <details><summary>Session factories, grouping and projections</summary>
 <p>The generated <a href="../api/editing-editdefinition-2/">Editor()</a> pairs <code>Schema</code> with a session factory. <code>editor.Begin(before)</code> starts like <code>BeginEdit(before)</code>. Without a sort key, rows keep storage order before grouping. Ties keep storage order. Groups follow first occurrence. Use only permitted data in group names. <code>Project(rows)</code> returns null for another table and an empty list for no matches.</p>
