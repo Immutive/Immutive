@@ -1,0 +1,9 @@
+{
+  "profile": "vc-copy-4096-v1",
+  "package": "Immutive.ValueCollections",
+  "metrics": {
+    "value_array_allocated": {"unit": "B/op", "review_percent": 0},
+    "paired_time_ratio": {"unit": "x", "review_percent": 15}
+  },
+  "reproduce": "Verify SHA256SUMS against the GitHub Release, extract quality.zip into quality/ and use the recorded commit. Run python3 eng/quality/report.py verify quality/source.json Immutive.ValueCollections.VERSION.nupkg quality --id Immutive.ValueCollections --version VERSION --commit COMMIT (substitute VERSION and COMMIT). See docs/en/quality.md or docs/ja/quality.md for the paired measurements and independent NuGet checks."
+}

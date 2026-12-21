@@ -1,5 +1,7 @@
-"""非公開候補。preflight が集めた同一コミットの証拠だけを共通形式へ変換する。"""
+"""配布候補。preflight が集めた同一コミットの証拠だけを共通形式へ変換する。"""
+import argparse
 import json
+import os
 from pathlib import Path
 from statistics import median
 import subprocess
@@ -9,7 +11,8 @@ from xml.etree import ElementTree
 
 from coverage_summary import COMPONENTS, configuration, read_report, select_report
 from quality.probe import summarize
-from release import git, read_candidate, validate_evidence
+from quality import report
+from release import attach_quality, git, read_candidate, validate_evidence
 from validate import ARTIFACTS, PACKAGE_ID, ROOT, property_value, require
 
 
@@ -83,7 +86,21 @@ def collect(directory, version, commit):
                 ])
 
 
+def check_history(base):
+    relative = "eng/quality/history.json"
+    # Only the initial adoption can have no committed history in the PR base.
+    previous = None
+    if base and git("ls-tree", base, "--", relative):
+        previous = json.loads(git("show", f"{base}:{relative}"), object_pairs_hook=report.unique)
+    report.check_history(report.read_json(ROOT / relative), PACKAGE_ID, previous)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--attach", action="store_true", help="Bind the report to a freshly prepared candidate.")
+    parser.add_argument("--run-url", default="local")
+    args = parser.parse_args()
+    check_history(os.environ.get("PR_BASE_SHA"))
     commit = git("rev-parse", "HEAD")
     version = property_value(ROOT / "Directory.Build.props", "Version")
     source = ARTIFACTS / "quality-input.json"
@@ -101,6 +118,18 @@ def main():
                         "--id", PACKAGE_ID, "--version", version, "--commit", commit, "--repeat", "5"],
                        cwd=ROOT, check=True)
         print(f"{op} CLI with 5 iterations incl. startup: {time.perf_counter() - start:.3f} s", flush=True)
+
+    directory = ARTIFACTS / "quality"
+    config = ROOT / "eng/quality"
+    bundle = (source, package, directory, (PACKAGE_ID, version, commit),
+              config / "policy.json", config / "history.json", args.run_url)
+    result = report.bundle(*bundle)
+    report.bundle(*bundle, verify=True)
+    if result["status"] in ("review", "no-baseline"):
+        print("::warning::Performance comparison needs review. See the job summary.")
+    if args.attach:
+        require(args.run_url != "local", "A release candidate requires a CI run.")
+        attach_quality(ARTIFACTS / "release", directory / "site", load(ARTIFACTS / "quality-probe.json")["samples"])
 
 
 if __name__ == "__main__":

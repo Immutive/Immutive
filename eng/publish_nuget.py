@@ -16,9 +16,16 @@ def validate_stable_tag(tag: str) -> None:
             "Only canonical stable version tags are allowed.")
 
 
+def read_stable(directory: Path):
+    manifest, paths = read_candidate(directory)
+    require(manifest["version"] in {"1.0.0", "1.0.1", "1.0.2"} or "quality_sha256" in manifest,
+            "New stable releases must include a quality archive.")
+    return manifest, paths
+
+
 def verify(client: GitHub, tag: str, directory: Path) -> Path:
     validate_stable_tag(tag)
-    manifest, paths = read_candidate(directory)
+    manifest, paths = read_stable(directory)
     require(manifest["tag"] == tag and manifest["tag_verified"] is True
             and manifest["prerelease"] is False, "Not the verified stable release.")
     info = client.find_release(tag)

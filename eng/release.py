@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 
+from quality import archive
 from validate import PACKAGE_ID, ROOT, SEMVER, check_repository, inspect_package, require
 
 
@@ -92,13 +93,32 @@ def stage_candidate(package: Path, destination: Path, *, version: str, commit: s
     staged_package = destination / package.name
     require(package.resolve() != staged_package.resolve(), "Stage from the verified package outside the output directory.")
     shutil.copyfile(package, staged_package)
-    manifest_path = destination / MANIFEST_NAME
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    (destination / CHECKSUM_NAME).write_text(checksums([staged_package, manifest_path]), encoding="utf-8")
+    write_metadata(destination, manifest)
     return manifest
 
 
-def read_candidate(directory: Path) -> tuple[dict, list[Path]]:
+def write_metadata(directory: Path, manifest: dict) -> None:
+    path = directory / MANIFEST_NAME
+    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    covered = [directory / manifest["package_file"], path]
+    if "quality_sha256" in manifest:
+        covered.append(directory / archive.NAME)
+    (directory / CHECKSUM_NAME).write_text(checksums(covered), encoding="utf-8")
+
+
+def attach_quality(directory: Path, site: Path, samples: list) -> None:
+    manifest, _ = read_candidate(directory)
+    data = archive.encode(site, samples)
+    archive.verify(data, directory / manifest["package_file"], manifest, reproduce=True)
+    path = directory / archive.NAME
+    with path.open("xb") as stream:
+        stream.write(data)
+    manifest["quality_sha256"] = sha256(path)
+    write_metadata(directory, manifest)
+    read_candidate(directory, require_quality=True)
+
+
+def read_candidate(directory: Path, *, require_quality: bool = False) -> tuple[dict, list[Path]]:
     manifest = json.loads((directory / MANIFEST_NAME).read_text(encoding="utf-8"))
     require(manifest.get("schema") == 1 and manifest.get("repository") == REPOSITORY
             and manifest.get("package_id") == PACKAGE_ID and manifest.get("license") == "Apache-2.0",
@@ -110,14 +130,21 @@ def read_candidate(directory: Path) -> tuple[dict, list[Path]]:
     filename = f"{PACKAGE_ID}.{version}.nupkg"
     require(manifest.get("package_file") == filename, "Release manifest has an unexpected package path.")
     names = {filename, MANIFEST_NAME, CHECKSUM_NAME}
+    require(not require_quality or "quality_sha256" in manifest, "Publishing requires a quality archive.")
+    if "quality_sha256" in manifest:
+        names.add(archive.NAME)
     require({path.name for path in directory.iterdir()} == names,
-            "Release candidate must contain only the package, manifest, and SHA256SUMS.")
+            "Release candidate must contain only the declared assets.")
     paths = [directory / name for name in sorted(names)]
     require(all(path.is_file() and not path.is_symlink() for path in paths), "Release assets must be regular files.")
     package = directory / filename
     require(sha256(package) == manifest["package_sha256"] and package.stat().st_size == manifest["package_size"],
             "Release package differs from its verified digest or size.")
-    expected = checksums([package, directory / MANIFEST_NAME])
+    if "quality_sha256" in manifest:
+        report = directory / archive.NAME
+        require(sha256(report) == manifest["quality_sha256"], "Quality archive digest mismatch.")
+        archive.verify(report.read_bytes(), package, manifest, reproduce=require_quality)
+    expected = checksums([path for path in paths if path.name != CHECKSUM_NAME])
     require((directory / CHECKSUM_NAME).read_text(encoding="utf-8") == expected,
             "Release checksums do not match the candidate files.")
     return manifest, paths
@@ -247,7 +274,7 @@ def publish_candidate(client: GitHub, manifest: dict, paths: list[Path]) -> str:
                     f"NuGet package: {PACKAGE_ID} {manifest['version']}\n\n"
                     f"Source commit: {commit}\n\n"
                     "Download the .nupkg asset and add it to a local NuGet source. "
-                    "SHA256SUMS covers the package and release manifest.\n\n"
+                    "SHA256SUMS covers the package, manifest and quality.zip. Open index.html after extraction.\n\n"
                     "License: Apache-2.0. LICENSE and NOTICE are included in the package.",
             "generate_release_notes": True,
         })
@@ -338,8 +365,8 @@ def publish_request(client: GitHub, artifacts: Path, environment: dict) -> str:
     require(git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}") == commit,
             "The local release tag must identify the verified request checkout.")
     require(client.resolve_tag(tag) == commit, "Remote tag changed before release preparation.")
-    stage_candidate(package, artifacts / "release", version=version, commit=commit, tag=tag,
-                    tag_verified=True, modern=modern, legacy=legacy)
+    # Upgrade only the tag assertion. Never repack or recreate the measured archive.
+    write_metadata(artifacts / "release", dict(manifest, tag_verified=True))
     verified, paths = read_candidate(artifacts / "release")
     return publish_candidate(client, verified, paths)
 
@@ -360,9 +387,10 @@ def main() -> int:
         if args.command == "prepare":
             prepare(args.artifacts.resolve(), args.tag, args.require_tag)
         elif args.command == "request":
+            read_candidate(args.artifacts.resolve() / "release", require_quality=True)
             print(f"Requested release verified and published: {publish_request(GitHub(), args.artifacts.resolve(), os.environ)}")
         else:
-            manifest, paths = read_candidate(args.assets.resolve())
+            manifest, paths = read_candidate(args.assets.resolve(), require_quality=True)
             require_publish_context(manifest, os.environ)
             require(git("rev-parse", "--verify", "HEAD") == manifest["commit"],
                     "Release candidate belongs to another checkout.")

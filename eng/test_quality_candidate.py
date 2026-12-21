@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from coverage_summary import COMPONENTS, configuration, read_report
-from quality_candidate import collect, summarize
+from quality_candidate import check_history, collect, summarize
 from release import FULL_STEPS, PACKAGE_ID, ROOT, sha256, stage_candidate
 
 
@@ -58,6 +58,17 @@ class QualityCandidateTests(unittest.TestCase):
             (self.root / (path + ".json")).write_text(json.dumps(obj))
         with patch("quality_candidate.ROOT", self.root), patch("quality_candidate.configuration", return_value=self.settings):
             return collect(self.root, self.version, self.sha)
+
+    def test_committed_history_allows_only_appends(self):
+        path = ROOT / "eng/quality/history.json"
+        old = json.loads(path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(old["entries"]), 2)
+        with patch("quality_candidate.git", side_effect=["blob", json.dumps(old)]):
+            check_history("a" * 64)
+        old["entries"][0]["report"]["limitations"] = ["unexpected edit"]
+        with patch("quality_candidate.git", side_effect=["blob", json.dumps(old)]):
+            with self.assertRaisesRegex(ValueError, "append-only"):
+                check_history("a" * 64)
 
     def test_keep_component_counts_and_omit_private_baseline_path(self):
         payload = self.run_collect()
