@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Estimate_Net" xml:space="preserve"><value>Amount</value></data>
+  <data name="Freight" xml:space="preserve"><value>Shipping</value></data>
+  <data name="Estimate_Tax" xml:space="preserve"><value>Tax</value></data>
+  <data name="Offer_Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Offer_Lines" xml:space="preserve"><value>Lines</value></data>
+  <data name="Offer_Rates" xml:space="preserve"><value>Rates</value></data>
+  <data name="ChargeKind_Standard" xml:space="preserve"><value>Standard</value></data>
+  <data name="ChargeKind_Special" xml:space="preserve"><value>Special</value></data>
+  <data name="OrderExample_Charge_Id" xml:space="preserve"><value>Number</value></data>
+  <data name="OrderExample_Charge_Kind" xml:space="preserve"><value>Kind</value></data>
+</root>

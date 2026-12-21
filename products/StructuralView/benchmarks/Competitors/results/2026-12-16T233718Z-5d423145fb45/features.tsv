@@ -1,0 +1,145 @@
+runtime	test	method	observation
+10.0.16	diff-key	StructuralView	ID 73 の単価 10→20
+10.0.16	diff-key	Reflection	ID 73 の単価 10→20
+10.0.16	diff-key	CompareNETObjects	ID 73 の単価 10→20
+10.0.16	diff-key	SmartObjectDiffKit	ID 73 の単価 10→20
+10.0.16	diff-key	ObjectDiff.Net	ID 73 の単価 10→20
+10.0.16	diff-key	aqua-graphcompare	ID 73 の単価 10→20
+10.0.16	diff-duplicate	StructuralView	ArgumentException
+10.0.16	diff-duplicate	Reflection	ArgumentException
+10.0.16	diff-duplicate	CompareNETObjects	5 件
+10.0.16	diff-duplicate	SmartObjectDiffKit	1 件
+10.0.16	diff-duplicate	ObjectDiff.Net	ObjectDiffException
+10.0.16	diff-duplicate	aqua-graphcompare	2 件
+10.0.16	diff-reorder	StructuralView	1 件
+10.0.16	diff-reorder	Reflection	1 件
+10.0.16	diff-reorder	CompareNETObjects	0 件
+10.0.16	diff-reorder	SmartObjectDiffKit	0 件
+10.0.16	diff-reorder	ObjectDiff.Net	0 件
+10.0.16	diff-reorder	aqua-graphcompare	0 件
+10.0.16	diff-mixed	StructuralView	4 件
+10.0.16	diff-mixed	Reflection	4 件
+10.0.16	diff-mixed	CompareNETObjects	3 件
+10.0.16	diff-mixed	SmartObjectDiffKit	3 件
+10.0.16	diff-mixed	ObjectDiff.Net	3 件
+10.0.16	diff-mixed	aqua-graphcompare	5 件
+10.0.16	diff-empty	StructuralView	1 件
+10.0.16	diff-empty	Reflection	1 件
+10.0.16	diff-empty	CompareNETObjects	4 件
+10.0.16	diff-empty	SmartObjectDiffKit	1 件
+10.0.16	diff-empty	ObjectDiff.Net	1 件
+10.0.16	diff-empty	aqua-graphcompare	2 件
+10.0.16	diff-nested	StructuralView	1 件
+10.0.16	diff-nested	Reflection	1 件
+10.0.16	diff-nested	CompareNETObjects	1 件
+10.0.16	diff-nested	SmartObjectDiffKit	1 件
+10.0.16	diff-nested	ObjectDiff.Net	1 件
+10.0.16	diff-nested	aqua-graphcompare	1 件
+10.0.16	diff-parent	StructuralView	1 件
+10.0.16	diff-parent	Reflection	1 件
+10.0.16	diff-parent	CompareNETObjects	1 件
+10.0.16	diff-parent	SmartObjectDiffKit	1 件
+10.0.16	diff-parent	ObjectDiff.Net	1 件
+10.0.16	diff-parent	aqua-graphcompare	1 件
+10.0.16	diff-missing-null	StructuralView	1 件
+10.0.16	diff-missing-null	Reflection	1 件
+10.0.16	diff-missing-null	CompareNETObjects	1 件
+10.0.16	diff-missing-null	SmartObjectDiffKit	1 件
+10.0.16	diff-missing-null	ObjectDiff.Net	1 件
+10.0.16	diff-missing-null	aqua-graphcompare	1 件
+10.0.16	diff-null-zero	StructuralView	1 件
+10.0.16	diff-null-zero	Reflection	1 件
+10.0.16	diff-null-zero	CompareNETObjects	1 件
+10.0.16	diff-null-zero	SmartObjectDiffKit	1 件
+10.0.16	diff-null-zero	ObjectDiff.Net	1 件
+10.0.16	diff-null-zero	aqua-graphcompare	3 件
+10.0.16	diff-cell	StructuralView	1 件
+10.0.16	diff-cell	Reflection	1 件
+10.0.16	diff-cell	CompareNETObjects	2 件
+10.0.16	diff-cell	SmartObjectDiffKit	1 件
+10.0.16	diff-cell	ObjectDiff.Net	1 件
+10.0.16	diff-cell	aqua-graphcompare	2 件
+10.0.16	diff-shape	StructuralView	1 件
+10.0.16	diff-shape	Reflection	1 件
+10.0.16	diff-shape	CompareNETObjects	0 件
+10.0.16	diff-shape	SmartObjectDiffKit	0 件
+10.0.16	diff-shape	ObjectDiff.Net	0 件
+10.0.16	diff-shape	aqua-graphcompare	0 件
+10.0.16	view-selection	StructuralView	ID 7 の金額を復元して比較、40 → 42
+10.0.16	view-selection	GraphQL	ID 7 の金額を両側で取得、40 → 42
+10.0.16	view-membership	StructuralView	追加・削除・金額・残存キー順
+10.0.16	view-membership	Mapster+CompareNETObjects	追加・削除・金額、長さが変わると件数も通知
+10.0.16	view-membership	Newtonsoft.Json+JsonDiffPatch.Net	追加・削除・金額とパッチ適用
+10.0.16	view-membership	System.Text.Json+SystemTextJson.JsonDiffPatch	追加・削除・金額とパッチ適用
+11.0.1	diff-key	StructuralView	ID 73 の単価 10→20
+11.0.1	diff-key	Reflection	ID 73 の単価 10→20
+11.0.1	diff-key	CompareNETObjects	ID 73 の単価 10→20
+11.0.1	diff-key	SmartObjectDiffKit	ID 73 の単価 10→20
+11.0.1	diff-key	ObjectDiff.Net	ID 73 の単価 10→20
+11.0.1	diff-key	aqua-graphcompare	ID 73 の単価 10→20
+11.0.1	diff-duplicate	StructuralView	ArgumentException
+11.0.1	diff-duplicate	Reflection	ArgumentException
+11.0.1	diff-duplicate	CompareNETObjects	5 件
+11.0.1	diff-duplicate	SmartObjectDiffKit	1 件
+11.0.1	diff-duplicate	ObjectDiff.Net	ObjectDiffException
+11.0.1	diff-duplicate	aqua-graphcompare	2 件
+11.0.1	diff-reorder	StructuralView	1 件
+11.0.1	diff-reorder	Reflection	1 件
+11.0.1	diff-reorder	CompareNETObjects	0 件
+11.0.1	diff-reorder	SmartObjectDiffKit	0 件
+11.0.1	diff-reorder	ObjectDiff.Net	0 件
+11.0.1	diff-reorder	aqua-graphcompare	0 件
+11.0.1	diff-mixed	StructuralView	4 件
+11.0.1	diff-mixed	Reflection	4 件
+11.0.1	diff-mixed	CompareNETObjects	3 件
+11.0.1	diff-mixed	SmartObjectDiffKit	3 件
+11.0.1	diff-mixed	ObjectDiff.Net	3 件
+11.0.1	diff-mixed	aqua-graphcompare	5 件
+11.0.1	diff-empty	StructuralView	1 件
+11.0.1	diff-empty	Reflection	1 件
+11.0.1	diff-empty	CompareNETObjects	4 件
+11.0.1	diff-empty	SmartObjectDiffKit	1 件
+11.0.1	diff-empty	ObjectDiff.Net	1 件
+11.0.1	diff-empty	aqua-graphcompare	2 件
+11.0.1	diff-nested	StructuralView	1 件
+11.0.1	diff-nested	Reflection	1 件
+11.0.1	diff-nested	CompareNETObjects	1 件
+11.0.1	diff-nested	SmartObjectDiffKit	1 件
+11.0.1	diff-nested	ObjectDiff.Net	1 件
+11.0.1	diff-nested	aqua-graphcompare	1 件
+11.0.1	diff-parent	StructuralView	1 件
+11.0.1	diff-parent	Reflection	1 件
+11.0.1	diff-parent	CompareNETObjects	1 件
+11.0.1	diff-parent	SmartObjectDiffKit	1 件
+11.0.1	diff-parent	ObjectDiff.Net	1 件
+11.0.1	diff-parent	aqua-graphcompare	1 件
+11.0.1	diff-missing-null	StructuralView	1 件
+11.0.1	diff-missing-null	Reflection	1 件
+11.0.1	diff-missing-null	CompareNETObjects	1 件
+11.0.1	diff-missing-null	SmartObjectDiffKit	1 件
+11.0.1	diff-missing-null	ObjectDiff.Net	1 件
+11.0.1	diff-missing-null	aqua-graphcompare	1 件
+11.0.1	diff-null-zero	StructuralView	1 件
+11.0.1	diff-null-zero	Reflection	1 件
+11.0.1	diff-null-zero	CompareNETObjects	1 件
+11.0.1	diff-null-zero	SmartObjectDiffKit	1 件
+11.0.1	diff-null-zero	ObjectDiff.Net	1 件
+11.0.1	diff-null-zero	aqua-graphcompare	3 件
+11.0.1	diff-cell	StructuralView	1 件
+11.0.1	diff-cell	Reflection	1 件
+11.0.1	diff-cell	CompareNETObjects	2 件
+11.0.1	diff-cell	SmartObjectDiffKit	1 件
+11.0.1	diff-cell	ObjectDiff.Net	1 件
+11.0.1	diff-cell	aqua-graphcompare	2 件
+11.0.1	diff-shape	StructuralView	1 件
+11.0.1	diff-shape	Reflection	1 件
+11.0.1	diff-shape	CompareNETObjects	0 件
+11.0.1	diff-shape	SmartObjectDiffKit	0 件
+11.0.1	diff-shape	ObjectDiff.Net	0 件
+11.0.1	diff-shape	aqua-graphcompare	0 件
+11.0.1	view-selection	StructuralView	ID 7 の金額を復元して比較、40 → 42
+11.0.1	view-selection	GraphQL	ID 7 の金額を両側で取得、40 → 42
+11.0.1	view-membership	StructuralView	追加・削除・金額・残存キー順
+11.0.1	view-membership	Mapster+CompareNETObjects	追加・削除・金額、長さが変わると件数も通知
+11.0.1	view-membership	Newtonsoft.Json+JsonDiffPatch.Net	追加・削除・金額とパッチ適用
+11.0.1	view-membership	System.Text.Json+SystemTextJson.JsonDiffPatch	追加・削除・金額とパッチ適用

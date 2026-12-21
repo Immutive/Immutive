@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>OrderExample</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);STRUCTURAL_VIEW</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../tests/OrderExample/Order.cs" Link="Order.cs" />
+    <EmbeddedResource Include="../../../tests/OrderExample/Labels*.resx" Link="%(Filename)%(Extension)" />
+    <PackageReference Include="Immutive.StructuralView" Version="[$(ConsumerVersion)]" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="./">
+<!-- site-head -->
+<link rel="preload" id="webassembly">
+<script type="importmap"></script>
+</head>
+<body class="workbench">
+<!-- site-nav -->
+<main id="main" class="wrap">
+<!-- edition -->
+<div id="blazor-error-ui" role="alert"><!-- recovery --></div>
+<section id="static-example">
+<h1>Playground</h1>
+<div class="loading" role="status" hidden><span></span><!-- loading --></div>
+<script>
+// Decide before painting the fixed recording. Keep a static example without JavaScript.
+// 固定の実行記録を描画する前に判定する。JavaScript が無効でも例は読める。
+{
+    const params = new URLSearchParams(location.search);
+    if (params.has("edit") || params.has("workflow") || (params.has("case") &&
+        (params.get("case") !== "48" || params.get("value") !== "50"))) {
+        document.getElementById("static-example").classList.add("requested");
+    }
+}
+</script>
+<!-- static-example -->
+</section>
+<div id="app"></div>
+</main>
+<!-- site-footer -->
+<script>document.querySelector(".loading").hidden = false;</script>
+<script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
+<script>
+window.focusCatalogCell = (index, id) => {
+    const viewport = document.getElementById("vc-scroll");
+    if (!viewport) return;
+    const active = document.activeElement;
+    function focus() {
+        const cell = document.getElementById(id);
+        if (!cell || document.activeElement !== active) return false;
+        cell.focus();
+        return true;
+    }
+    if (focus()) return;
+    const observer = new MutationObserver(() => { if (focus()) observer.disconnect(); });
+    observer.observe(viewport, { childList: true, subtree: true });
+    setTimeout(() => observer.disconnect(), 3000);
+    viewport.scrollTop = index * 48;
+};
+window.focusProductCell = id => {
+    const cell = document.getElementById(id);
+    const details = cell?.closest("details");
+    if (details) details.open = true;
+    cell?.focus();
+};
+document.addEventListener("copy", event => {
+    if (event.target.id !== "grid-clipboard") return;
+    event.preventDefault();
+    const text = event.target.dataset.tsv;
+    if (text !== undefined) event.clipboardData.setData("text/plain", text);
+});
+document.addEventListener("paste", event => {
+    if (event.target.id !== "grid-clipboard") return;
+    event.preventDefault();
+    const pad = event.target;
+    pad.value = event.clipboardData.getData("text/plain");
+    pad.dispatchEvent(new Event("change", {bubbles: true}));
+    pad.value = "";
+});
+// Keep the example catalog in sync with the running application across deployments.
+// 更新前の利用例一覧がキャッシュに残っていても、実行中のアプリと同じ版を読む。
+window.structuralViewRevision = () => document.querySelector("#search")?.dataset.revision ?? "";
+
+// Use shareable URLs without resetting the edited orders when entering or leaving a sample.
+// 注文の編集中に例を切り替えても、注文を失わずに URL を共有できるようにする。
+window.structuralViewExample = (number, workflow, value, edit) => {
+    const current = new URL(location.href);
+    const other = new URL(document.querySelector(".lang").href);
+    for (const link of [current, other]) {
+        link.hash = "";
+        if (edit) link.searchParams.set("edit", edit);
+        else link.searchParams.delete("edit");
+        if (number) link.searchParams.set("case", number);
+        else link.searchParams.delete("case");
+        if (workflow != null) link.searchParams.set("workflow", workflow);
+        else link.searchParams.delete("workflow");
+        if (value !== 7 && (number || workflow)) link.searchParams.set("value", value);
+        else link.searchParams.delete("value");
+    }
+    history.replaceState(history.state, "", current);
+    document.querySelector(".lang").href = other;
+    current.hash = "main";
+    document.querySelector(".skip").href = current;
+};
+
+// Scroll just the picker when opening a shared link or stepping between examples.
+// 共有リンクや前後のボタンで開いた例が見えるよう、一覧の中だけをスクロールする。
+window.showActiveExample = () => {
+    const selected = document.querySelector('.case-list [aria-current="true"]');
+    if (!selected) return;
+    const list = selected.parentElement;
+    const item = selected.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (item.top < box.top || item.bottom > box.bottom)
+        list.scrollTop += (item.top + item.bottom - box.top - box.bottom) / 2;
+};
+
+// Load the satellite assembly on English browsers too. Output cultures are chosen inside the app.
+// 英語のブラウザーにも日本語のリソースを読み込み、出力ごとにカルチャを選ぶ。
+(async () => {
+    const error = document.getElementById("blazor-error-ui");
+    const reason = error.querySelector("span");
+    error.querySelector("button").addEventListener("click", () => location.reload());
+    reason.textContent = reason.dataset.startup;
+    // A failed runtime download can show the error panel while Blazor.start() stays pending.
+    // 実行ファイルを取得できないと、起動処理が終わる前にエラーだけが表示されることがある。
+    const startup = new MutationObserver(() => {
+        if (error.style.display === "block") {
+            document.querySelector(".loading")?.remove();
+            startup.disconnect();
+        }
+    });
+    startup.observe(error, {attributes: true, attributeFilter: ["style"]});
+    try {
+        if (!window.WebAssembly || !window.Blazor) throw new Error("Missing Playground runtime");
+        await window.Blazor.start({applicationCulture:"ja-JP"});
+        startup.disconnect();
+        if (error.style.display === "block") return;
+        reason.textContent = reason.dataset.runtime;
+        document.getElementById("static-example").remove();
+    } catch {
+        reason.textContent = !window.WebAssembly ? reason.dataset.wasm
+            : !window.Blazor ? reason.dataset.script : reason.dataset.startup;
+        error.style.display = "block";
+    }
+})();
+</script>
+</body>
+</html>

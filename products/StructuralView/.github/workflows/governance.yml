@@ -1,0 +1,55 @@
+name: GitHub tracking
+on:
+  issues:
+    types: [opened, reopened, edited, closed, labeled, unlabeled, milestoned, demilestoned, transferred, deleted]
+  milestone:
+    types: [created, edited, closed, opened, deleted]
+  pull_request:
+    types: [opened, reopened, edited, synchronize, closed, ready_for_review]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/governance.yml', 'eng/github_*', 'eng/dev.py']
+  workflow_run:
+    workflows: ['Attach verified packages to draft', 'NuGet.org']
+    types: [requested]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: Optional release milestone number
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+# Each run reads the full current state. Never execute a PR's code with the audit token.
+# 常に main のコードで全件を読み直す。PR のブランチや Issue 本文を実行しない。
+concurrency:
+  group: github-tracking
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: github.repository == 'Immutive/StructuralView'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Check issue and PR records without changing them
+        # The installing PR has no checker on main yet.
+        if: github.event_name != 'pull_request' || hashFiles('eng/github_audit.py') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MILESTONE: ${{ inputs.milestone }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$MILESTONE" ]]; then args+=(--release "$MILESTONE"); fi
+          python3 eng/dev.py check github --warn-only "${args[@]}"

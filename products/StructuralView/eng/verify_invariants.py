@@ -1,0 +1,161 @@
+"""Exercise the packaged generators and analyzer, with no project references or shared NuGet cache."""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+from verify_matrix import TARGETS, launch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify(root, feed, version, env, *, standalone_only=False):
+    for name, package in (("InvariantsContracts", "Immutive.Invariants"),
+                          ("InvariantsEditingContracts", "Immutive.StructuralView.Editing")):
+        if standalone_only and package != "Immutive.Invariants":
+            continue
+        app = root / name
+        app.mkdir()
+        for file in (ROOT / "tests" / name).iterdir():
+            if file.suffix in (".cs", ".resx"):
+                shutil.copy(file, app)
+        (app / f"{name}.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+  <TargetFrameworks>{";".join(TARGETS)}</TargetFrameworks>
+  <RootNamespace>{name}</RootNamespace><OutputType>Exe</OutputType>
+  <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+  <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+</PropertyGroup>
+<ItemGroup><PackageReference Include="{package}" Version="[{version}]" /></ItemGroup>
+</Project>""", encoding="utf-8")
+        subprocess.run(["dotnet", "restore", "--source", feed], cwd=app, env=env, check=True)
+        build = ["dotnet", "build", "--no-restore", "--disable-build-servers", "-c", "Release", "-m:1"]
+        subprocess.run(build, cwd=app, env=env, check=True)
+        for target in TARGETS:
+            output = app / "bin/Release" / target
+            subprocess.run(launch(output / f"{name}.dll", target), cwd=app, env=env, check=True)
+            if package == "Immutive.Invariants":
+                if list(output.glob("Immutive.StructuralView*.dll")):
+                    raise ValueError("Unexpected StructuralView dependency in standalone application")
+                factory, = (app / "obj/Release" / target).rglob("DeliveryWindow.*.Factory.g.cs")
+                code = factory.read_text(encoding="utf-8-sig")
+                creation = "new global::DeliveryWindow("
+                if code.count(creation) != 1 or code.index("return false;") > code.index(creation):
+                    raise ValueError("Construct exactly once, after rejecting invalid input")
+        check_diagnostics(app, build, env, standalone=package == "Immutive.Invariants")
+
+
+def check_diagnostics(app, build, env, *, standalone):
+    # One file per scenario so an unrelated error cannot satisfy a negative check.
+    def model(body="", prop="public int Value { get; }", kind="class"):
+        return f"""[GenerateInvariantFactory] public sealed partial {kind} Sample {{
+            [Range(0, 9)] {prop}
+            {body}
+        }}"""
+
+    cases = {
+        "NewInside": ("INV003", model("public static Sample Bypass() => new Sample(-1);")),
+        "ImplicitNew": ("INV003", model("public static Sample Bypass() => new(-1);")),
+        "Bypass.Designer": ("INV003", model("public static Sample Bypass() => new(-1);")),
+        # The declaration alone looks like an auto-property. A getter in the other part
+        # could return -2 after Create(2) checked the range 0..9.
+        "PartialGetter": ("INV001", model(prop="public partial int Value { get; }",
+                                           body="public partial int Value { get => -field; }")),
+        "DynamicNew": ("INV003", model("public static Sample Bypass(dynamic x) => new Sample(x);")),
+    }
+    if standalone:
+        cases.update({
+            "MissingResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = null)]")),
+            "OpenResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = typeof(List<>))]")),
+            "NewOutside": ("CS0122", model() + " class Use { Sample Make() => new Sample(-1); }"),
+            "With": ("CS0200", model(kind="record") + " class Use { Sample Copy(Sample s) => s with { Value = -1 }; }"),
+            "PublicValidate": ("CS0117", model() + " class Use { void Test() => Sample.Validate(0); }"),
+            "Init": ("INV001", model(prop="public int Value { get; init; }")),
+            "PrivateSet": ("INV001", model(prop="public int Value { get; private set; }")),
+            "Constructor": ("INV001", model("private Sample() {}")),
+            "Primary": ("INV001", "[GenerateInvariantFactory] public sealed partial record Sample(int Value);"),
+            "Field": ("INV001", model("public int State;")),
+            "Array": ("INV001", model(prop="public int[] Value { get; }")),
+            "Lookalike": ("INV001", model("public Guid Id { get; }") +
+                          " public struct Guid { public object? State; }"),
+            "NullableStruct": ("INV001", model("public Custom? Extra { get; }") +
+                              " public struct Custom { public object? State; }"),
+            "NullableRule": ("INV002", model("public DateOnly? Day { get; }"
+                            "[Invariant(nameof(Day))] static bool Valid(DateOnly day) => true;")),
+            "EnumRule": ("INV002", model("public Kind? Option { get; }"
+                        "[Invariant(nameof(Option))] static bool Valid(int? option) => true;") +
+                        " public enum Kind { One }"),
+            "NullableRange": ("INV002", model(prop="public decimal? Value { get; }")),
+            "Overlap": ("INV001", "[System.Runtime.InteropServices.StructLayout("
+                        "System.Runtime.InteropServices.LayoutKind.Explicit)]"
+                        "[GenerateInvariantFactory] public sealed partial class Sample {"
+                        "[field:System.Runtime.InteropServices.FieldOffset(0)] [Range(0,9)] public int A { get; }"
+                        "[field:System.Runtime.InteropServices.FieldOffset(0)] public int B { get; } }"),
+            "Overload": ("INV002", model("[Invariant(nameof(Value))] static bool Valid(int x) => x > 0;"
+                         "[System.Runtime.CompilerServices.OverloadResolutionPriority(1)]"
+                         "static bool Valid(object x) => true;")),
+            "PropertyFlow": ("INV001", model(prop="[System.Diagnostics.CodeAnalysis.NotNull] public string? Name { get; }")),
+            "GetterFlow": ("INV001", model(prop="public string Name { [return:System.Diagnostics.CodeAnalysis.MaybeNull] get; }")),
+            "Conflict": ("INV001", model("public static void TryCreate() {}")),
+            "Missing": ("INV002", model('[Invariant("Other")] static bool Check(int x) => true;')),
+            "Instance": ("INV002", model("[Invariant(nameof(Value))] bool Check(int x) => true;")),
+            "Duplicate": ("INV002", model('[Invariant("Value", "Value")] static bool Rule(int a, int b) => true;')),
+            "Unsupported": ("INV002", model(prop="[Required] public int Value { get; }")),
+            "Exclusive": ("INV002", "[GenerateInvariantFactory] public sealed partial class Sample {"
+                          "[Range(0, 9, MinimumIsExclusive = true)] public int Value { get; } }"),
+            "Orphan": ("INV002", 'class Sample { [Invariant("X")] static bool Check(int x) => true; }'),
+        })
+    else:
+        # The Core analyzer must also reach a client referencing only Editing.
+        # TreatWarningsAsErrors turns its warning into an error in this client.
+        cases["PartialSchema"] = ("SVGEN006",
+            'using Immutive.StructuralView; '
+            'class Sample { void Check(StructureSchema<Sample> schema, StructureField<Sample, int> field) '
+            '{ schema.Select(field).Select(field); } }')
+        cases["ConflictingResources"] = ("INV002",
+            "[Immutive.StructuralView.StructureDisplayResource(typeof(Other))] " +
+            model().replace("Factory]", "Factory(ResourceType = typeof(Text))]") +
+            " class Text {} class Other {}")
+        cases["MixedRules"] = ("SVGEN005",
+            '[Immutive.StructuralView.GenerateStructureSchema("mixed")] '
+            '[GenerateInvariantFactory] public sealed partial class Sample {'
+            'public int X { get; } public int Y { get; }'
+            '[Invariant(nameof(X)), Immutive.StructuralView.StructureRule(nameof(Y))]'
+            'static bool Valid(int x) => x > 0; }')
+    for name, (_, source) in cases.items():
+        (app / f"{name}.cs").write_text(
+            "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
+            f"namespace Rejected.{name};\n{source}\n", encoding="utf-8")
+    expected = {(app / f"{name}.cs", code) for name, (code, _) in cases.items()}
+    for target in TARGETS:
+        # ErrorsOnly avoids MSBuild repeating every error in the summary.
+        result = subprocess.run([*build, "-f", target, "--tl:off", "-clp:ErrorsOnly;DisableConsoleColor"],
+                                cwd=app, env=dict(env, DOTNET_CLI_UI_LANGUAGE="en-US"),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        verify_errors(app, target, result, expected)
+        print(f"{app.name} {target}: rejected {len(cases)} invalid examples", flush=True)
+
+
+def verify_errors(app, target, result, expected):
+    # Rejecting these two models also leaves their non-nullable properties uninitialized.
+    # この 2 例では生成を拒否すると非 null のプロパティが未初期化になる。
+    optional = {(file, "CS8618") for file, code in expected
+                if code == "INV001" and file.name in ("Array.cs", "GetterFlow.cs")}
+    missing = expected.copy()
+    unexpected = []
+    for line in result.stdout.splitlines():
+        match = re.match(r"(.+\.cs)\(\d+,\d+\): error (\w+):", line.strip())
+        if match:
+            diagnostic = (app / match[1], match[2])
+            if diagnostic in missing:
+                missing.remove(diagnostic)
+            elif diagnostic in optional:
+                optional.remove(diagnostic)
+            else:
+                unexpected.append(line)
+        elif re.search(r"\berror\b|\b(?:AD0001|CS8784|CS8785)\b", line):
+            # Compiler, analyzer and build failures can lack a source location.
+            unexpected.append(line)
+    if result.returncode != 1 or missing or unexpected:
+        raise RuntimeError(f"{target}: missing diagnostics {missing}, unexpected {unexpected}\n{result.stdout}")

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Immutive.ValueCollections</PackageId>
+    <RootNamespace>Immutive.ValueCollections</RootNamespace>
+    <AssemblyName>Immutive.ValueCollections</AssemblyName>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReadmeDirectory>$(MSBuildProjectDirectory)/obj/package-readme/$(Configuration)</PackageReadmeDirectory>
+    <PackageReadmePython Condition="'$(PackageReadmePython)' == '' and '$(OS)' == 'Windows_NT'">python</PackageReadmePython>
+    <PackageReadmePython Condition="'$(PackageReadmePython)' == '' and '$(OS)' != 'Windows_NT'">python3</PackageReadmePython>
+    <PackageProjectUrl>https://github.com/Immutive/ValueCollections</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <DebugType>embedded</DebugType>
+    <Description>Immutable collections with explicit structural value equality.</Description>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Collections.Immutable" Version="10.0.0" />
+    <PackageReference Include="System.Memory" Version="4.6.3" />
+    <PackageReference Include="Microsoft.Bcl.HashCode" Version="1.1.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Immutive.ValueCollections.Analyzers/Immutive.ValueCollections.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../Immutive.ValueCollections.Analyzers/bin/$(Configuration)/netstandard2.0/Immutive.ValueCollections.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="$(PackageReadmeDirectory)/README.md" Pack="true" PackagePath="/" />
+    <None Include="$(PackageReadmeDirectory)/README.ja.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../NOTICE" Pack="true" PackagePath="/" />
+    <None Include="../../docs/**/*" Pack="true" PackagePath="docs/" />
+    <None Include="../../skills/**/*" Pack="true" PackagePath="skills/" />
+  </ItemGroup>
+  <Target Name="GeneratePackageReadmes" BeforeTargets="_GetPackageFiles">
+    <Exec Command="&quot;$(PackageReadmePython)&quot; &quot;$(MSBuildProjectDirectory)/../../eng/package_readme.py&quot; --output &quot;$(PackageReadmeDirectory)&quot;" />
+  </Target>
+</Project>

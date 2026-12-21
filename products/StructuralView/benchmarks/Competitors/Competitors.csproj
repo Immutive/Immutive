@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <TieredCompilation>false</TieredCompilation>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="CompareNETObjects" Version="[4.84.0]" />
+    <PackageReference Include="SmartObjectDiffKit" Version="[1.0.1]" />
+    <PackageReference Include="aqua-graphcompare" Version="[1.4.0]" />
+    <PackageReference Include="ObjectDiff.Net" Version="[0.3.0]" />
+    <PackageReference Include="DeltaMapper" Version="[1.2.0]" />
+    <PackageReference Include="GraphQL" Version="[8.8.5]" />
+    <PackageReference Include="JetMapper" Version="[1.2.3]" />
+    <PackageReference Include="JsonDiffPatch.Net" Version="[2.5.0]" />
+    <PackageReference Include="Mapster" Version="[10.0.14]" />
+    <PackageReference Include="Mapsicle.Audit" Version="[2.6.1]" />
+    <PackageReference Include="Newtonsoft.Json" Version="[13.0.4]" />
+    <PackageReference Include="Riok.Mapperly" Version="[4.3.1]" />
+    <PackageReference Include="SystemTextJson.JsonDiffPatch" Version="[2.0.0]" />
+    <PackageReference Include="XMLUnit.Core" Version="[2.11.2]" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,133 @@
+@using EditingDomain
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+
+<section id="virtual-catalog" class="panel">
+
+    @if (catalog == null)
+    {
+        <button id="vc-load" @onclick="Load">@T("Load 10,000 articles", "商品 1 万件を読み込む")</button>
+    }
+    else
+    {
+        <p>@T("IDs stay fixed when SKUs change. Replacing an article keeps the SKU and assigns a new ID with one unit.",
+            "商品コードを変更しても ID は固定です。選択した商品を入れ替えると、同じコードに新しい ID を割り当て、数量を 1 に戻します。")</p>
+        <div class="sv-actions">
+            <label><input id="vc-allow" type="checkbox" @bind="catalog.AllowRename" /> @T("Allow renaming", "コード変更を許可")</label>
+            <span>@T("Total units", "数量の合計") <output id="vc-total">@catalog.Total</output></span>
+            <button id="vc-copy" disabled="@(selected.Count == 0 || catalog.Invalid)" @onclick="Copy">@T("Copy selection", "選択をコピー") (@selected.Count)</button>
+            <button id="vc-replace" disabled="@(selected.Count != 1 || !catalog.AllowRename || catalog.Invalid)" @onclick="Replace">@T("Replace selected article", "選択した商品を入れ替える")</button>
+            <button id="vc-return" disabled="@(focus == null)" @onclick="Return">@T("Return to cell", "入力欄に戻る")</button>
+            <button id="vc-reset" @onclick="Reset">@T("Reset", "取消")</button>
+            <button id="vc-save" disabled="@(!catalog.CanSave)" @onclick="Save">@T("Save", "保存")</button>
+        </div>
+        @if (catalog.Invalid)
+        {
+            <button id="vc-error" @onclick="Error">@T("Go to duplicate SKU or invalid input", "コードの重複または入力エラーに移動")</button>
+        }
+        <span role="status">@notice</span>
+        <div style="display:grid;grid-template-columns:2rem 4rem 1fr 1fr;gap:.25rem;align-items:center">
+            <button type="button" id="vc-order" style="grid-column:2" @onclick="Order"
+                    aria-label="@(descending ? T("Sort IDs ascending", "ID を昇順にする") : T("Sort IDs descending", "ID を降順にする"))">
+                ID @(descending ? "↓" : "↑")
+            </button>
+            <strong>@T("SKU", "コード")</strong>
+            <strong>@T("Units", "数量")</strong>
+        </div>
+        <div id="vc-scroll" tabindex="0" style="height:288px;overflow:auto;overflow-anchor:none">
+            <Virtualize Items="@ids" Context="id" ItemSize="48" OverscanCount="4">
+                <div @key="id" style="display:grid;grid-template-columns:2rem 4rem 1fr 1fr;height:48px;align-items:center;gap:.25rem">
+                    <input type="checkbox" id="vc-pick-@id" checked="@selected.Contains(id)" aria-label="@T($"Select {id}", $"商品 {id} を選択")"
+                           @onchange="e => Pick(id, e.Value is true)" />
+                    <span>@id</span>
+                    <input id="vc-sku-@id" aria-label="@T($"SKU {id}", $"コード {id}")" style="min-width:0;width:100%"
+                           value="@catalog.Sku(id)" readonly="@(!catalog.AllowRename)" aria-invalid="@(catalog.BadSku(id) ? "true" : "false")"
+                           @onfocus="() => Remember(id, true)" @oninput="e => catalog.Rename(id, e.Value?.ToString() ?? string.Empty)" />
+                    <input id="vc-units-@id" aria-label="@T($"Units {id}", $"数量 {id}")" style="min-width:0;width:100%"
+                           value="@catalog.Units(id)" aria-invalid="@(catalog.BadUnits(id) ? "true" : "false")"
+                           @onfocus="() => Remember(id, false)" @oninput="e => catalog.SetUnits(id, e.Value?.ToString() ?? string.Empty)" />
+                </div>
+            </Virtualize>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public bool Japanese { get; set; }
+    private string T(string en, string ja) => Japanese ? ja : en;
+    private CatalogEditor? catalog;
+    private int[] ids = [];
+    private bool descending;
+    private readonly HashSet<int> selected = [];
+    private (int Id, bool Sku)? focus;
+    private string notice = "";
+
+    private void Load()
+    {
+        catalog = new(10000);
+        ids = catalog.Ids.ToArray();
+    }
+    private void Order()
+    {
+        descending = !descending;
+        ids = catalog!.OrderedIds(descending);
+    }
+    private void Pick(int id, bool on)
+    {
+        if (on) selected.Add(id); else selected.Remove(id);
+        notice = "";
+    }
+    private async Task Copy()
+    {
+        if (catalog?.Copy(ids.Where(selected.Contains)) is not { } text) return;
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            notice = T("Copied", "コピーしました");
+        }
+        catch (JSException) { notice = T("Clipboard unavailable", "コピーできませんでした"); }
+    }
+    private void Replace()
+    {
+        if (catalog == null || selected.Count != 1 || !catalog.AllowRename || catalog.Invalid) return;
+        int id = catalog.Replace(selected.Single());
+        selected.Clear();
+        ids = catalog.OrderedIds(descending);
+        Remember(id, true);
+    }
+    private void Reset()
+    {
+        catalog!.Reset();
+        descending = false;
+        ids = catalog.Ids.ToArray();
+        selected.Clear();
+        focus = null;
+        notice = "";
+    }
+    private async Task Save()
+    {
+        if (await catalog!.Save()) notice = T("Saved", "保存しました");
+    }
+    private void Remember(int id, bool sku) => focus = (id, sku);
+    private async Task Return()
+    {
+        if (focus is not { } target) return;
+        var index = Array.IndexOf(ids, target.Id);
+        if (index >= 0)
+            await Js.InvokeVoidAsync("focusCatalogCell", index, $"vc-{(target.Sku ? "sku" : "units")}-{target.Id}");
+    }
+    private async Task Error()
+    {
+        if (catalog == null) return;
+        foreach (int id in ids)
+            if (catalog.BadSku(id) || catalog.BadUnits(id))
+            {
+                Remember(id, catalog.BadSku(id));
+                await Return();
+                return;
+            }
+    }
+}

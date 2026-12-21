@@ -1,0 +1,140 @@
+name: NuGet.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check the GitHub release, verify the NuGet.org copy, or publish once
+        required: true
+        type: choice
+        default: check
+        options:
+          - check
+          - verify-published
+          - publish
+      version:
+        description: Stable version without v
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 from the successful release packaging run
+        required: true
+        type: string
+      nuget_user:
+        description: NuGet.org profile name for publish only. Never enter a key or email.
+        required: false
+        type: string
+
+permissions: {}
+concurrency:
+  group: nuget-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'Immutive/StructuralView' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      pending: ${{ steps.packages.outputs.pending }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the latest successful Verify push on this main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "$repo/actions/workflows/verify.yml/runs?branch=main&event=push&per_page=1" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .workflow_runs[0] | .head_sha == $sha and .head_repository.full_name == $repo and
+              .path == ".github/workflows/verify.yml" and .event == "push" and .head_branch == "main" and
+              .status == "completed" and .conclusion == "success"'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: inputs.operation != 'check'
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Check the public release and optionally restore from NuGet.org
+        id: packages
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          options=()
+          case "$OPERATION" in
+            check) ;;
+            publish) options+=(--pending "$RUNNER_TEMP/pending") ;;
+            verify-published) options+=(--published) ;;
+            *) exit 1 ;;
+          esac
+          python3 eng/dev.py check nuget "$VERSION" --sha256 "$SHA256" "${options[@]}"
+          if [[ "$OPERATION" == publish ]]; then
+            echo "pending=$(base64 -w0 "$RUNNER_TEMP/pending")" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: check
+    if: inputs.operation == 'publish' && needs.check.outputs.pending != '' && github.ref == 'refs/heads/main' && github.repository == 'Immutive/StructuralView'
+    environment: nuget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ inputs.version }}
+      SHA256: ${{ inputs.sha256 }}
+      PENDING: ${{ needs.check.outputs.pending }}
+    steps:
+      # This job has no checkout. It never builds or executes the package.
+      - name: Recheck main and the exact download before requesting a key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUGET_USER: ${{ inputs.nuget_user }}
+        run: |
+          set -euo pipefail
+          [[ "$NUGET_USER" =~ ^[a-zA-Z0-9_.-]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          printf '%s' "$PENDING" | base64 -d > "$RUNNER_TEMP/pending"
+          while read -r id digest; do
+            [[ "$id" =~ ^Immutive\.(Invariants|StructuralView(\.(Validation|Editing|Blazor|WinForms|Wpf))?)$ ]]
+            [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+            file="$id.$VERSION.nupkg"
+            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$file" -o "$file"
+            echo "$digest  $file" | sha256sum --check
+            status=$(curl -sS -o /dev/null -w '%{http_code}' \
+              "https://api.nuget.org/v3-flatcontainer/${id,,}/$VERSION/${file,,}")
+            if [[ "$status" != 404 ]]; then
+              echo "::error::$id returned HTTP $status. Recheck the existing version before retrying."
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/pending"
+      - name: Request a short-lived key using Trusted Publishing
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ inputs.nuget_user }}
+      - name: Push checked packages in dependency order
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$NUGET_API_KEY"
+          while read -r id digest; do
+            file="$id.$VERSION.nupkg"
+            echo "$digest  $file" | sha256sum --check
+            dotnet nuget push "$file" --no-symbols --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json
+          done < "$RUNNER_TEMP/pending"
+          echo 'After indexing, run verify-published with the same version and SHA-256.' >> "$GITHUB_STEP_SUMMARY"

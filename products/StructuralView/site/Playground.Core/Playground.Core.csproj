@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>OrderExample</RootNamespace>
+    <DefineConstants>$(DefineConstants);STRUCTURAL_VIEW</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../examples/ViewComposition/PricedLine.cs" Link="PricedLine.cs" />
+    <Compile Include="../../tests/OrderExample/Order.cs" Link="Order.cs" />
+    <EmbeddedResource Include="../../tests/OrderExample/Labels*.resx" Link="%(Filename)%(Extension)" />
+    <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

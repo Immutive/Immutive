@@ -1,0 +1,83 @@
+/* One definition, two snapshots, one selected comparison. */
+#tour {
+  container-type: inline-size;
+  margin: 20px 0 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  border: 1px solid #c6d6e9;
+  border-radius: 14px;
+  background: white;
+  overflow: hidden;
+}
+.tour-options, .tour-output > div:first-child, #tour label, .tour-heading, .selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tour-options, .tour-output > div:first-child {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 16px;
+}
+.tour-options { border-bottom: 1px solid var(--line); background: var(--pale) }
+#tour label { min-height: 44px; cursor: pointer; font-weight: 560 }
+#tour select { min-height: 42px; border: 1px solid #becde0; padding: 5px 8px; border-radius: 7px; background: white }
+#tour input { width: 18px; height: 18px; margin: 0 }
+.tour-scene { display: grid; grid-template-columns: 38% 62% }
+.tour-heading { font-size: 14px; color: var(--ink); font-weight: 660; margin-bottom: 12px }
+.tour-heading svg { color: var(--link) }
+.definition, .inputs-view { padding: 20px 16px }
+.definition { border-right: 1px solid var(--line) }
+.definition ul { list-style: none; margin: 0; padding: 0 }
+.definition li { position: relative; margin: 0; line-height: 29px; font-weight: 565 }
+.definition small { font-size: 12px; color: var(--muted); font-weight: 470 }
+.definition li li { padding-left: 21px; margin: 0; font-weight: 490 }
+.definition li li::before, .definition li li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 5px;
+  bottom: 0;
+  border-left: 1.5px solid #9eb2ca;
+}
+.definition li li::after { height: 14px; width: 11px; border-bottom: 1.5px solid #9eb2ca; border-bottom-left-radius: 4px }
+.definition li li:last-child::before, .definition li li:has(+ [hidden])::before { display: none }
+.definition .chosen { padding: 3px 6px; margin-left: -4px; border-radius: 4px; background: var(--soft); color: var(--link); font-weight: 630 }
+.inputs-view > div:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.snapshot { font-size: 13px; line-height: 1.6 }
+.snapshot > b { display: block; margin-bottom: 5px; color: var(--muted); font-weight: 540 }
+.snapshot > div { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-top: 6px }
+.snapshot .chosen-line, .snapshot .chosen { border-color: #76abff; background: #f3f8ff }
+.snapshot .chosen-line b, .snapshot .chosen strong, .snapshot .chosen-line span:first-of-type strong { color: var(--link) }
+.snapshot span, .snapshot div.fee { display: flex; flex-wrap: wrap; gap: 2px 6px; justify-content: space-between }
+#extra-line { border-style: dashed; border-color: #849ebd }
+.selection-bar { flex-wrap: wrap; font-size: 13px; background: var(--soft); color: var(--link); padding: 11px 16px }
+.selection-bar b { font-weight: 630 }
+.tour-output { padding-bottom: 2px }
+#tour-count { font-weight: 620; color: var(--ink) }
+#tour-report { overflow: auto }
+#tour-report pre { margin: 0; font-size: 13px; max-height: 310px; border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere }
+#tour-report table { font-size: 13px; line-height: 1.45 }
+#tour-report :is(td,th) { padding: 10px 12px }
+#tour-report :is(td,th):not(:first-child) { white-space: nowrap }
+#tour-report th:first-child { overflow-wrap: normal }
+#tour-report td:has(em) { color: var(--muted) }
+#tour-report [data-format=flat] tr:has(em) { display: none }
+#tour-report tr:last-child > * { border: 0 }
+#tour-report p { font-size: 13px; padding: 10px 14px; margin: 0; border-top: 1px solid var(--line) }
+@container (max-width: 565px) {
+  .tour-scene { grid-template-columns: minmax(0,1fr) }
+  .definition, .inputs-view { padding: 12px }
+  .definition { border: none; border-bottom: 1px solid var(--line) }
+  .tour-heading { margin-bottom: 5px }
+  .tour-options, .tour-output > div:first-child { padding: 8px 12px; gap: 5px 10px; font-size: 13px }
+  .tour-options label:last-child { flex-basis: 100%; justify-content: space-between }
+  .inputs-view > div:last-child { gap: 8px }
+  .snapshot > div { padding: 6px 7px }
+  .selection-bar { padding: 9px 12px; gap: 4px }
+  #tour-report :is(td,th) { padding: 8px 4px; font-size: 12px }
+}
+@container (max-width: 340px) {
+  .tour-output label { flex-basis: 100%; justify-content: space-between }
+}

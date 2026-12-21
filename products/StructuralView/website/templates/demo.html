@@ -1,0 +1,131 @@
+<section id="demo" class="demo" aria-label="{{ t('Compare service settings','サービス設定の比較') }}" data-runtime="{{ base }}{{ runtime }}/run.js">
+  <div class="controls" hidden>
+    <label>{{ t('Compare','比較する版') }}
+      <select id="pair" autocomplete="off">
+        <option value="live-a">{{ t('Production r42 → Proposal A','本番 r42 → 申請案 A') }}</option>
+        <option value="live-b">{{ t('Production r42 → Revision B','本番 r42 → 訂正版 B') }}</option>
+        <option value="a-b">{{ t('Proposal A → Revision B','申請案 A → 訂正版 B') }}</option>
+        <option value="same">{{ t('Production r42 → r42','本番 r42 → r42') }}</option>
+        <option value="other">{{ t('Only /status changed','/status だけ変更') }}</option>
+      </select>
+    </label>
+    <label>{{ t('After · /pay (ms)','変更後 · /pay (ms)') }}
+      <input autocomplete="off" id="ms" aria-label="{{ t('After · /pay timeout (ms)', '変更後 · /pay のタイムアウト (ms)') }}" type="number" required min="1" max="600000">
+    </label>
+    <label><input autocomplete="off" id="reversed" type="checkbox">{{ t('Reverse routes','ルートを逆順に') }}</label>
+    <label><input autocomplete="off" id="compact" type="checkbox">{{ t('Hide retry limit','試行回数を隠す') }}</label>
+  </div>
+  <div class="workspace" hidden>
+    <section class="editor">
+      <div class="files">
+        <div class="tabs">
+        {% for key, label in [('model',t('Schema','スキーマ')), ('inputs',t('Inputs','入力')), ('compare','Compare.cs'), ('manual',t('Plain C#','自前の実装'))] %}
+          <button data-file="{{ key }}" aria-pressed="{{ 'true' if key=='compare' else 'false' }}">{% if loop.first %}<b>C#</b>{% endif %}{{ label }}</button>
+        {% endfor %}
+        </div>
+        <button id="copy" aria-label="{{ t('Copy C#','C# をコピー') }}" title="{{ t('Copy code','コードをコピー') }}">{{ icon('copy',17) }}</button>
+      </div>
+      <p id="file-note" hidden></p>
+      <div class="source">
+        <pre tabindex="0"><code id="code"></code></pre>
+      </div>
+      <fieldset class="scope">
+        <legend class="sr">{{ t('Compare which fields?','比較する項目') }}</legend>
+        <span>{{ t('Scope','比較範囲') }}</span>
+        {% set service = [('both',t('Both fields','2 項目')), ('time',t('Timeout only','時間のみ')), ('all',t('All routes','サービス全体'))] %}
+        {% for key,label in service %}
+        <label><input autocomplete="off" type="radio" name="scope" value="{{ key }}" {% if loop.first %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+    </section>
+    <section id="result" data-state="loading" aria-busy="true">
+      <div class="result-top">
+        <div class="tabs">
+          <button data-view="diff" aria-pressed="true">{{ icon('branch',18) }} {{ t('Changes','変更点') }}</button>
+          <button data-view="tree" aria-pressed="false">{{ t('Tree','ツリー') }}</button>
+          {% if editing %}<button id="edit" data-view="edit" aria-pressed="false">{{ t('Edit','編集') }}</button>{% endif %}
+          <button data-view="raw" aria-pressed="false">{{ t('API data','API の値') }}</button>
+          <button data-view="report" aria-pressed="false">{{ t('Report','出力') }}</button>
+        </div>
+        <strong id="change-label" hidden><span id="recording" hidden>{{ t('Recorded', '実行記録') }} · </span><span id="count"></span> <span>{{ t('changes','件の変更') }}</span></strong>
+      </div>
+      <div id="pending-pane">
+        <p id="pending-note"></p>
+        <button class="button" id="retry" hidden>{{ t('Reload and retry', '再読み込みして再試行') }}</button>
+      </div>
+      <div id="diff-pane" hidden>
+        <div class="crumbs"><span>checkout</span> <i>›</i> Routes <i>›</i> <b>/pay (ID: pay)</b> <i>›</i> Policy</div>
+        <table class="diff-table">
+          <thead><tr><th>{{ t('Field','項目') }}</th><th id="before">{{ t('Before','変更前') }}</th><th><span class="sr">{{ t('Direction','変化の向き') }}</span></th><th id="after">{{ t('After','変更後') }}</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="tree-pane" hidden></div>
+      {% if editing %}
+      <div id="edit-pane" hidden>
+        <h2>{{ t('Correct proposal A','申請案 A を訂正') }}</h2>
+        <p>{{ t('Set the retry limit to 0, then 2. Reject the save once, then retry.', '試行回数に 0、次に 2 を入力します。一度保存を拒否し、再試行してください。') }}</p>
+        <label>MaxAttempts (1–5) <input autocomplete="off" id="attempts" type="number" min="1" max="5" required value="3" aria-describedby="edit-status"></label>
+        <label>{{ t('Timeout (seconds)', 'タイムアウト（秒）') }}
+          <input autocomplete="off" id="seconds" type="text" inputmode="decimal" value="2" aria-describedby="edit-status">
+        </label>
+        <span>{{ t('Last converted value', '変換済みの値') }} <output id="draft-ms" for="seconds">2000</output> ms</span>
+        <div class="actions">
+          <button id="undo">{{ t('Undo','元に戻す') }}</button><button id="redo">{{ t('Redo','やり直す') }}</button>
+          <button id="reject">{{ t('Reject save','保存を拒否') }}</button><button id="save" class="button primary">{{ t('Save as B','B として保存') }}</button>
+        </div>
+        <p id="edit-status" role="status"></p>
+        <div id="edit-summary">{{ t('Saved value','保存値') }} <b id="saved">3</b> / <b id="saved-ms">2000</b> ms · {{ t('Save callbacks','保存呼出') }} <b id="calls">0</b> · <span id="dirty"></span></div>
+        <small>{{ t('Edit A separately from the preview. The URL keeps the saved retry limit and timeout. Unsaved edits are lost on navigation. Production remains r42.', '比較表示と独立した A を編集します。保存した試行回数と待ち時間は URL に残り、未保存の編集は移動時に失われます。本番は r42 のままです。') }}</small>
+      </div>
+      {% endif %}
+      <div id="raw-pane" hidden>
+        <p>{{ t('Selected API properties, projected by the app. Includes hidden values.', 'アプリが抽出した API の値です。非表示の値も含みます。') }}</p>
+        <pre id="raw" tabindex="0"></pre>
+      </div>
+      <div id="report-pane" hidden>
+        <a id="export" download="checkout.md">{{ icon('download') }} Markdown</a>
+        <pre id="report" tabindex="0"></pre>
+      </div>
+      <div class="summary" aria-live="polite" hidden>
+        <span>{{ t('Hidden','非表示') }} <b id="hidden"></b></span>
+        <span>{{ t('Entire service','サービス全体') }} <b id="total"></b></span>
+      </div>
+    </section>
+  </div>
+  <div class="footline">
+    <small id="run-status" role="status">{{ t('Loading Playground…', 'Playground を読み込み中…') }}</small>
+    {% for action, member, name in [
+        ('select', 'structureschema-1/#member-select', 'Select'),
+        ('compare', 'structureschema-1/#member-compare', 'Compare'),
+        ('compact', 'structurecomparison/#member-fordisplay', 'ForDisplay'),
+        ('raw', 'structuredisplaychange/#member-change', 'StructureDisplayChange.Change'),
+        ('report', 'structuredisplaycomparison/#member-rendermarkdown', 'RenderMarkdown'),
+        ('set', 'editing-editfield-1/#member-set', 'Set'),
+        ('undo', 'editing-editsession-2/#member-undo', 'Undo'),
+        ('redo', 'editing-editsession-2/#member-redo', 'Redo'),
+        ('save', 'editing-editsession-2/#member-commitasync', 'CommitAsync')
+      ] if editing or not member.startswith('editing-') %}
+      <a data-help="{{ action }}" hidden href="{{ local }}api/{{ member }}">{{ name }} · API {{ icon('arrow',16) }}</a>
+    {% endfor %}
+    <a data-guide="examples" href="{{ local }}examples/#service">{{ t('How the sample works','サンプルの解説') }} {{ icon('arrow',16) }}</a>
+    <a data-guide="display" hidden href="{{ local }}display/#service">{{ t('Scope and visibility','比較範囲と非表示') }} {{ icon('arrow',16) }}</a>
+    {% if editing %}<a data-guide="editing" hidden href="{{ local }}editing/#draft">{{ t('Edit and save','編集と保存') }} {{ icon('arrow',16) }}</a>{% endif %}
+  </div>
+  <p class="context" id="explain" aria-live="polite" hidden></p>
+  <details class="model">
+    <summary><h2>{{ t('Schema attributes and generated members','スキーマの属性と生成メンバー') }}</h2></summary>
+    <div>
+      <pre tabindex="0"><code>{{ prepared.model|safe }}</code></pre>
+      <section><h3>{{ t('Generated by StructuralView','StructuralView が生成') }}</h3>
+      <p><code>GenerateStructureSchema</code> {{ t('marks the root. StructureSchemaKey identifies each route by its ID (pay), independently of its path (/pay).', 'で起点を指定し、StructureSchemaKey でルートの ID（pay）をキーにします。URL のパス（/pay）は別の項目です。') }}</p>
+      <p><code>Service.StructureFields</code> {{ t('provides typed paths. ByKey("pay") follows the route ID, even when its position changes.', 'は型付きの経路です。ByKey("pay") は位置が変わっても同じ ID を追います。') }}</p>
+      <p><code>Service.StructureSchema</code> {{ t('describes the logical tree. You choose the inputs and fields to compare.', 'が論理ツリーを定義します。比較する入力と項目を選ぶのは利用者です。') }}</p>
+      {% if editing %}<p>{{ t('For editing, the sample also adds', '編集時は、サンプルの Service に') }} <code>[GenerateStructureEdits]</code> {{ t('to Service.', 'も付けています。') }}</p>{% endif %}
+      <h3>{{ t('Built by the application','アプリの責務') }}</h3>
+      <p>{{ t('This app draws the tree, chooses revisions and handles saving in memory. It has no approval, authorization, audit storage or deployment service.', 'ツリー描画・版の選択・メモリ内保存はアプリの処理です。承認・認可・監査記録の保管やデプロイは行いません。') }}</p>
+      <a href="{{ github }}/website/sample/Review.cs">Review.cs ↗</a></section>
+    </div>
+  </details>
+</section>
+<script type="application/json" id="sample-data">{{ dict(initial=initial, source=prepared)|tojson }}</script>

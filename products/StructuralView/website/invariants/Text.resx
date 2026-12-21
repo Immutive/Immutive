@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="DeliveryWindow_Start"><value>Start time</value></data>
+  <data name="DeliveryWindow_End"><value>End time</value></data>
+  <data name="DeliveryWindow_Order"><value>End cannot be earlier than start.</value></data>
+  <data name="Range"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="DeliveryWindow_Range"><value>{0} must be between {1} and {2} minutes.</value></data>
+  <data name="DeliveryWindow_Start_Range"><value>Choose a start time between {1} and {2} minutes.</value></data>
+</root>

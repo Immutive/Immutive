@@ -1,0 +1,13 @@
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+.vs/
+.idea/
+*.user
+*.suo
+*.nupkg
+*.snupkg
+
+__pycache__/
+*.pyc

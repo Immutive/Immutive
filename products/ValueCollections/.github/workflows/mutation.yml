@@ -1,0 +1,56 @@
+name: Focused mutation tests
+
+on:
+  pull_request:
+    paths:
+      - 'src/Immutive.ValueCollections/ImmutableListOperations.cs'
+      - 'src/Immutive.ValueCollections/ImmutableLookupOperations.cs'
+      - 'src/Immutive.ValueCollections/Sorting.cs'
+      - 'src/Immutive.ValueCollections/ValueEquality.cs'
+      - 'src/Immutive.ValueCollections/OrderedMap.cs'
+      - 'src/Immutive.ValueCollections/HashCache.cs'
+      - 'src/Immutive.ValueCollections/Builders.cs'
+      - 'src/Immutive.ValueCollections/SpecializedBuilders.cs'
+      - 'src/Immutive.ValueCollections/ValueSet.cs'
+      - 'tests/**'
+      - 'Directory.Build.*'
+      - 'global.json'
+      - '.config/dotnet-tools.json'
+      - 'eng/summarize_mutation.py'
+      - 'eng/test_summarize_mutation.py'
+      - '.github/workflows/mutation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore pinned tools
+        run: dotnet tool restore
+      - name: Mutate immutable helpers, equality, ordered storage, hash caching, builders, and persistent sets
+        working-directory: tests/Immutive.ValueCollections.Tests
+        run: dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutation
+      - name: Summarize measured mutation outcomes
+        run: python3 eng/summarize_mutation.py
+      - name: Keep mutation evidence
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: mutation
+          retention-days: 7
+          path: artifacts/mutation/**
+          if-no-files-found: warn

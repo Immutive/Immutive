@@ -1,0 +1,36 @@
+{
+  "commit": "bb22518c0c7606e01f4c780ab2b42277dafd1e61f826ff64b61095b57eac2375",
+  "timestamp": "2026-12-16T22:51:12Z",
+  "version": "0.3.0-alpha.1",
+  "sdk": "11.0.101",
+  "system": "Linux",
+  "kernel": "6.18.64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "packages": {
+    "aqua-graphcompare": "1.4.0",
+    "CompareNETObjects": "4.84.0",
+    "DeltaMapper": "1.2.0",
+    "GraphQL": "8.8.5",
+    "JetMapper": "1.2.3",
+    "JsonDiffPatch.Net": "2.5.0",
+    "Mapsicle.Audit": "2.6.1",
+    "Mapster": "10.0.14",
+    "Newtonsoft.Json": "13.0.4",
+    "ObjectDiff.Net": "0.3.0",
+    "Riok.Mapperly": "4.3.1",
+    "SmartObjectDiffKit": "1.0.1",
+    "SystemTextJson.JsonDiffPatch": "2.0.0",
+    "XMLUnit.Core": "2.11.2"
+  },
+  "lock_sha256": "b713fdc88bec5d8a0157be1afeaaea9042df934f65c1c637fdffb1c8ba3f730f",
+  "logs": {
+    "net10.0-1.tsv": "28708d68da9252dae0b238f031e2396cb41a9aa5192aaa11c1eda3f1b2eb02c9",
+    "net10.0-2.tsv": "574d533e6df5dbecb36e5327b7b574c58cb7af2672b30156a0b1da59dce66ff0",
+    "net10.0-3.tsv": "a59e76da3358715b2e520dfd26cdf85cabbf3f0efdf55890a8314be1699d02c4",
+    "net10.0-4.tsv": "8c3f89a09bf701acfec0630f0b5663a039e08881f9bcbf1c756e6f7a32ac2742",
+    "net11.0-1.tsv": "eeabd3cf9133ea99f0fb7e4f0ebee8e29257edba4dd6a9d495b6e9bc2970ca1f",
+    "net11.0-2.tsv": "c80fd47a16f16c5639c9f0fddcf620715209201089a9d673e5daa2ac8616b7a6",
+    "net11.0-3.tsv": "d59e9b940d74c84e55c41d594ca8f2719924ae76101798aa6e0561bd39e7d3f7",
+    "net11.0-4.tsv": "4676f32c612f1df271de0eea0c7497d3e016c50fb5f31d465ef2d0cbb6189292"
+  }
+}

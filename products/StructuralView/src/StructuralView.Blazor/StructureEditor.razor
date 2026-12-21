@@ -1,0 +1,843 @@
+@using System.Globalization
+@using Immutive.StructuralView.Editing
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@typeparam T where T : class
+@typeparam TFields where TFields : IEditFields
+@implements IDisposable
+@inject IJSRuntime JS
+
+@{
+    grid.BeginRender();
+    var view = Project();
+    hasEmbeddedTables = view.Embedded.Count > 0;
+    expanded.RemoveWhere(address => !view.Embedded.TryGetValue(address, out var parent) || !parent.Access.Focusable);
+    var leaves = Options.GroupColumns.Count == 0 && view.Embedded.Count == 0 ? view.Items : Leaves(view.Items).ToList();
+    var opened = openAddress == null ? null : view.Items.Concat(view.Embedded.Values.SelectMany(t => t.Children!)).FirstOrDefault(i =>
+        !i.IsTable && i.Member.Address == openAddress && i.Children != null && i.Access.Focusable && !edit.IsSaving);
+    if (opened == null) { openAddress = null; baseline.Clear(); }
+    var sinceOpen = opened == null ? 0 : baseline.Count(opened.Member.Address,
+        opened.Children!.Select(i => (i.Member.Address, i.DetailState)));
+    var pending = leaves.Where(i => i.Pending).ToArray();
+    var problems = view.Problems;
+    var errors = leaves.Where(i => i.Invalid).ToArray();
+    var changes = leaves.Count(i => i.Changed) + view.Operations.Count;
+    var tabs = view.Tabs;
+    var current = tab != null && tabs.Contains(tab) ? tab : tabs.FirstOrDefault();
+    var visible = view.Items.Where(i => (!Options.Tabs || i.Tab == current) && (!onlyChanges || i.Pending));
+    if (!review && view.ListIssues != null) CheckVisibleLists(view, visible, current);
+    bool restricted = view.Issues.Restricted ||
+        (edit.HasInvalidInput && !leaves.Any(i => i.Input?.Binding.Cell.IsInvalid == true));
+    bool dirty = edit.HasChanges || edit.HasInvalidInput;
+    bool warnings = problems.Any(p => p.Warning);
+}
+@if (dirty && WarnOnLeave)
+{
+    <NavigationLock ConfirmExternalNavigation="true" OnBeforeInternalNavigation="Leave" />
+}
+<section @ref="gridRoot" class="sv-editor" aria-label="@Text.Editor" aria-busy="@(edit.IsSaving ? "true" : "false")">
+    <div class="sv-actions">
+        @if (Options.Tabs)
+        {
+            @foreach (var name in tabs)
+            {
+                var items = view.Items.Where(i => i.Tab == name);
+                <button type="button" class="sv-tab" aria-pressed="@Pressed(!review && current == name)"
+                        @onclick="() => { ResetRange(); tab = name; review = false; openAddress = null; }">@name @Count(items)</button>
+            }
+        }
+        <button type="button" class="sv-review" aria-pressed="@Pressed(review)" @onclick="() => { ResetRange(); review = !review; }">
+            @(review ? Text.Back : Text.Review) (@changes)
+        </button>
+        @if (!review)
+        {
+            @if (view.Orders.Count > 0)
+            {
+                <label><input type="checkbox" class="sv-all-rows" @bind="allRows" @bind:after="ResetRange" /> @Text.IncludeFiltered</label>
+            }
+            <label><input type="checkbox" class="sv-only" @bind="onlyChanges" @bind:after="ResetRange" /> @Text.ChangesOnly</label>
+        }
+    </div>
+    <div aria-live="polite" class="sv-summary">@Count(view.Items, restricted || view.Issues.Global.Any(p => !p.Warning))</div>
+    @foreach (var item in errors)
+    {
+        @if (item.Input?.Access.Focusable ?? item.Access.Focusable)
+        {
+            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view)">@item.Path · @Describe(item)</button>
+        }
+        else
+        {
+            <p role="alert" id="@ErrorId(item)">@item.Path · @Describe(item)</p>
+        }
+    }
+    @if (restricted)
+    {
+        <p role="alert">@Text.Restricted</p>
+    }
+    @foreach (var problem in problems)
+    {
+        @if (view.Issues.IsGlobal(problem) || (problem.Warning && view.Issues.CanShow(problem)))
+        {
+            <p role="alert" class="@(problem.Warning ? "sv-warning" : null)">
+                @if (problem.Warning) { <strong>@Text.Warning · </strong> }
+                @(ProblemText?.Invoke(problem) ?? problem.GetMessage(Language))
+            </p>
+        }
+    }
+    @if (edit.ExternalUpdate != null)
+    {
+        <p role="alert">@Text.Conflict</p>
+    }
+    @if (edit.AsyncState is EditCheckState.Required or EditCheckState.Pending or EditCheckState.Failed)
+    {
+        <p aria-live="polite">@(edit.AsyncState switch
+        {
+            EditCheckState.Pending => Text.Checking,
+            EditCheckState.Failed => Text.CheckFailed,
+            _ => Text.CheckRequired
+        })</p>
+    }
+    @if (view.Locked && !edit.IsSaving)
+    {
+        <p role="alert">@Text.Locked</p>
+    }
+    @if (review)
+    {
+        bool exportable = CanReport(view, pending);
+        <button type="button" class="sv-report" disabled="@(!exportable)" @onclick="DownloadReport">
+            @Text.Download
+        </button>
+        <div class="sv-scroll" @oncopy:preventDefault="@(!exportable)">
+            <table class="sv-diff">
+                <thead><tr><th>@Text.Field</th><th>@Text.Before</th><th>@Text.After</th></tr></thead>
+                <tbody>
+                @foreach (var item in pending)
+                {
+                    <tr><th scope="row"><button type="button" @onclick="() => Reveal(item, view)">@item.Path</button></th>
+                        <td>@item.Before</td><td>@(item.Invalid ? Describe(item) : item.After)</td></tr>
+                }
+                @foreach (var operation in view.Operations)
+                {
+                    <tr><td colspan="3">@operation</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        RenderFragment<IGrouping<(string Panel, string? Table, string? TableAddress), Item>> render = null!;
+        render = panel =>
+            @<fieldset @key="(mount, panel.Key)">
+                <legend>@(panel.Key.Table ?? (panel.Key.Panel.Length == 0 ? view.General : panel.Key.Panel)) @Count(panel)</legend>
+                @if (panel.Key.Table == null)
+                {
+                    <div class="sv-fields" style="--sv-columns:@Math.Clamp(Options.Columns, 1, 8)">
+                    @foreach (var item in panel)
+                    {
+                        @Control(item)
+                    }
+                    </div>
+                }
+                else
+                {
+                    var address = panel.Key.TableAddress!;
+                    var query = allRows ? null : view.Queries.GetValueOrDefault(address);
+                    var preferences = query == null ? null : ColumnsFor(address);
+                    var available = panel.DistinctBy(i => i.Member.Id).ToArray();
+                    var columns = preferences?.Apply(available) ?? available;
+                    var targets = columns.Where(i => i.Input != null || i.Children != null).ToArray();
+                    var parents = view.RowHeaders.GetValueOrDefault(address) ?? [];
+                    var first = true;
+                    IReadOnlyList<(string Label, int Count, bool Collapsed, object Id)> previous = [];
+                    string? previousGroup = null;
+                    var page = Page(view, panel, current, out var entries, out var order);
+                    var lines = query == null ? entries : entries.Where(row => !Collapsed(query, row[0].RowKey!)).ToArray();
+                    @if (query != null)
+                    {
+                        <div class="sv-actions sv-view">
+                            <button type="button" class="sv-clear-grid" @onclick="() => ResetGrid(query, address)">@Text.ClearGrid</button>
+                            @if (preferences != null)
+                            {
+                                @foreach (var hidden in available.Where(preferences.Hidden))
+                                {
+                                    <button type="button" class="sv-show-column" @onclick="() => { preferences.Show(hidden.Member.Id, true); ResetRange(); }">
+                                        @Text.ShowColumn · @hidden.Label @Summary(query, hidden)
+                                    </button>
+                                }
+                            }
+                        </div>
+                    }
+                    @if (page.Last > 0)
+                    {
+                        <div class="sv-actions sv-pages">
+                            <button type="button" class="sv-prev" disabled="@(page.Index == 0)" @onclick="() => Move(page, page.Index - 1)">@Text.Previous</button>
+                            <label>@Text.Page
+                                <input type="number" min="1" max="@(page.Last + 1)" @bind:get="(page.Index + 1)" @bind:set="(int n) => Move(page, Math.Max(1, n) - 1)" />
+                                / @(page.Last + 1)
+                            </label>
+                            <button type="button" class="sv-next" disabled="@(page.Index == page.Last)" @onclick="() => Move(page, page.Index + 1)">@Text.Next</button>
+                        </div>
+                    }
+                    var range = Selection(panel.Key.TableAddress, panel.Key.Panel);
+                    @if (targets.Length > 0 && lines.Length > 0)
+                    {
+                        <details class="sv-range">
+                            <summary>@Text.CopyRange</summary>
+                            <div class="sv-actions">
+                                <label>@Text.FirstRow <input type="number" min="1" max="@lines.Length" @bind="range.FromRow" /></label>
+                                <label>@Text.LastRow <input type="number" min="1" max="@lines.Length" @bind="range.ToRow" /></label>
+                                <label>@Text.From
+                                    <select @bind="range.FromColumn">
+                                    @for (int n = 0; n < targets.Length; n++) { <option value="@(n+1)">@targets[n].Label</option> }
+                                    </select>
+                                </label>
+                                <label>@Text.To
+                                    <select @bind="range.ToColumn">
+                                    @for (int n = 0; n < targets.Length; n++) { <option value="@(n+1)">@targets[n].Label</option> }
+                                    </select>
+                                </label>
+                                <button type="button" class="sv-copy" @onclick="() => Transfer(range, lines, targets, true)">@Text.Copy</button>
+                                <button type="button" class="sv-paste" @onclick="() => Transfer(range, lines, targets, false)">@Text.Paste</button>
+                            </div>
+                        </details>
+                    }
+                    var token = grid.Register(lines.Length, columns.Length,
+                        (r, c) => lines[r].FirstOrDefault(i => i.Member.Id == columns[c].Member.Id)?.Input?.Binding.Cell,
+                        (selected, text) => { PasteCells(selected, text); StateHasChanged(); });
+                    <div class="sv-sheet" data-sv-grid="@token" data-copied="@Text.Copied"
+                         data-denied="@Text.RangeDenied">
+                        <div class="sv-grid-help">
+                            @Text.RangeHelp
+                            <span aria-live="polite" class="sv-selection"></span>
+                        </div>
+                        <div class="sv-scroll">
+                        <table class="sv-table" aria-label="@panel.Key.Table">
+                            @Headers(columns, parents, query, preferences)
+                            <tbody>
+                            @foreach (var line in entries)
+                            {
+                                var key = line[0].RowKey!;
+                                var groups = query?.Groups(key) ?? [];
+                                var heading = groups.Count > 0 ? query!.HostGroup(key) :
+                                    query == null ? null : order?.GetValueOrDefault(key).Group;
+                                @if (heading != previousGroup && heading != null)
+                                {
+                                    <tr class="sv-row-group">
+                                        @if (first) { @ParentHeaders(parents) }
+                                        <th colspan="@(columns.Length + 1)">@heading</th>
+                                    </tr>
+                                    first = false;
+                                }
+                                previousGroup = heading;
+                                @for (int i = 0; i < groups.Count; i++)
+                                {
+                                    if (i < previous.Count && Equals(groups[i].Id, previous[i].Id)) continue;
+                                    int level = i;
+                                    var node = groups[level];
+                                    <tr @key="node.Id" class="sv-row-group">
+                                        @if (first) { @ParentHeaders(parents) }
+                                        <th colspan="@(columns.Length + 1)">
+                                            <button type="button" class="sv-toggle-group" title="@Text.ToggleGroup"
+                                                style="margin-inline-start:@(level)em" aria-expanded="@Pressed(!node.Collapsed)"
+                                                @onclick="() => ToggleGroup(query!, key, level, node.Id)">
+                                                @(node.Collapsed ? "▸" : "▾") @node.Label (@node.Count)
+                                            </button>
+                                        </th>
+                                    </tr>
+                                    first = false;
+                                }
+                                previous = groups;
+                                if (Collapsed(query, key)) continue;
+                                <tr @key="key">
+                                @if (first) { @ParentHeaders(parents) }
+                                <th scope="row">@line.First().Row @Count(line)</th>
+                                @foreach (var column in columns)
+                                {
+                                    <td @key="column.Member.Id" data-sv-cell="" tabindex="-1"
+                                        class="@(preferences?.Pinned == column.Member.Id ? "sv-pinned" : null)"
+                                        style="@preferences?.Style(column.Member.Id)">
+                                        @if (line.FirstOrDefault(i => i.Member.Id == column.Member.Id) is { } item)
+                                        {
+                                            @if (item.IsTable)
+                                            {
+                                                var isOpen = expanded.Contains(item.Member.Address);
+                                                <button type="button" class="sv-table-cell @(item.Changed ? Options.ChangedClass : null)"
+                                                        data-sv-changed="@(item.Changed ? "true" : null)"
+                                                        @ref="elements[GroupId(item)]" aria-expanded="@Pressed(isOpen)"
+                                                        disabled="@(edit.IsSaving || !item.Access.Focusable)" @onclick="() => Toggle(item)">
+                                                    @item.Path @Count(item.Children!)
+                                                </button>
+                                                @if (isOpen)
+                                                {
+                                                    <div class="sv-subtable" role="group" aria-label="@item.Path">
+                                                        @foreach (var nested in Panels(item.Children!.Where(i => !onlyChanges || i.Pending)))
+                                                        {
+                                                            @render(nested)
+                                                        }
+                                                    </div>
+                                                }
+                                            }
+                                            else if (item.Children is { } kids)
+                                            {
+                                                <button type="button" class="sv-group-cell @(item.Changed ? Options.ChangedClass : null)"
+                                                        data-sv-changed="@(item.Changed ? "true" : null)"
+                                                        @ref="elements[GroupId(item)]" aria-expanded="@Pressed(item == opened)"
+                                                        disabled="@(!item.Access.Focusable)" @onclick="() => Open(item)">
+                                                    @(string.IsNullOrEmpty(item.Display) ? item.Label : item.Display) @Count(kids)
+                                                </button>
+                                            }
+                                            else { @Control(item) }
+                                        }
+                                    </td>
+                                }
+                                </tr>
+                                first = false;
+                            }
+                            </tbody>
+                        </table>
+                        </div>
+                    </div>
+                }
+            </fieldset>;
+        @foreach (var panel in Panels(visible))
+        {
+            @render(panel)
+        }
+    }
+    @if (!review && opened?.Children is { } children)
+    {
+        <fieldset class="sv-group-detail" @key="opened.Member.Address">
+            <legend>@opened.Path @Count(children)</legend>
+            <span class="sv-since-open">@Text.ChangedSinceOpen @sinceOpen</span>
+            <button type="button" class="sv-close-group" @ref="closeButton" @onclick="() => Close(opened, view)">@Text.Close</button>
+            @foreach (var sectionItems in children.GroupBy(i => i.Style.Group ?? ""))
+            {
+                @if (sectionItems.Key.Length == 0) { @DetailFields(sectionItems) }
+                else
+                {
+                    <fieldset @key="sectionItems.Key">
+                        <legend>@sectionItems.Key @Count(sectionItems)</legend>
+                        @DetailFields(sectionItems)
+                    </fieldset>
+                }
+            }
+        </fieldset>
+    }
+    <div class="sv-actions">
+        <button type="button" class="sv-reset" disabled="@(!dirty || edit.IsSaving)" @onclick="Reset">@Text.Reset</button>
+        <button type="button" class="sv-save" disabled="@(!edit.HasChanges || edit.HasInvalidInput || edit.IsSaving ||
+                ExternalUpdate || edit.ExternalUpdate != null ||
+                edit.AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) || view.Locked || errors.Length != 0 || problems.Any(p => !p.Warning) || OnCommit == null)"
+                @onclick="() => Save(warnings)">
+            @(warnings ? Text.ConfirmWarnings : Text.Save)
+        </button>
+        <span role="status">@notice</span>
+    </div>
+</section>
+
+@code {
+    [Parameter] public EditDefinition<T, TFields>? Schema { get; set; }
+    [Parameter] public T? Value { get; set; }
+    [Parameter] public EditSession<T, TFields>? Session { get; set; }
+    [Parameter] public CommitEdit<T>? OnCommit { get; set; }
+    [Parameter] public EditorLayout<T>? Layout { get; set; }
+    [Parameter] public CultureInfo Language { get; set; } = CultureInfo.CurrentUICulture;
+    [Parameter] public CultureInfo Culture { get; set; } = CultureInfo.CurrentCulture;
+
+    /// <summary>Editor captions and resource overrides. Resolve EditorLabels.* keys in Language.</summary>
+    [Parameter] public StructureLabels? Labels { get; set; }
+
+    [Parameter] public Func<EditProblem, string>? ProblemText { get; set; }
+    [Parameter] public Func<Exception, bool>? ExpectedError { get; set; }
+    [Parameter] public bool WarnOnLeave { get; set; } = true;
+
+    private ElementReference gridRoot;
+    private readonly Immutive.StructuralView.Inputs.GridClipboard grid = new();
+    private readonly EditorLayout<T> standard = new();
+    private EditorLayout<T> Options => Layout ?? standard;
+    private readonly string prefix = "sv-" + Guid.NewGuid().ToString("N") + "-";
+    private EditSession<T, TFields> edit = null!;
+    private EditSession<T, TFields>? owned;
+    private StructureSchema<T>? definition;
+    private T? source;
+    private T? original;
+    private int mount;
+    private bool externalPending, hasEmbeddedTables;
+    private string? tab, target, notice;
+    private bool review, onlyChanges, allRows;
+    private void ResetRange()
+    {
+        revision++;
+        ranges.Clear();
+        notice = null;
+    }
+    private readonly Dictionary<string, ElementReference> elements = new();
+    private Immutive.StructuralView.Inputs.EditorText Text => new(Language, Labels);
+    private string FocusId(Item item) => item.Input?.Id ?? prefix + "output-" + item.Member.Address.Replace('/', '-');
+    private string? ErrorId(Item item) => item.Invalid ? FocusId(item) + "-error" : null;
+    private static string Pressed(bool value) => value ? "true" : "false";
+    private readonly Immutive.StructuralView.Inputs.DetailBaseline baseline = new();
+    private string? openAddress;
+    private ElementReference closeButton;
+    private bool focusClose;
+    private string GroupId(Item item) => prefix + "group-" + item.Member.Address;
+    private void Open(Item item)
+    {
+        openAddress = item.Member.Address;
+        focusClose = true;
+    }
+    private void Close(Item item, Projection<T, TFields> view)
+    {
+        Reveal(item, view);
+        target = GroupId(item);
+    }
+    private readonly HashSet<string> expanded = new();
+    private static IEnumerable<IGrouping<(string Panel, string? Table, string? TableAddress), Item>> Panels(IEnumerable<Item> items) =>
+        items.OrderBy(i => i.Style.Order).GroupBy(i => (i.Panel, i.Table, i.TableAddress));
+    private void Toggle(Item item)
+    {
+        ResetRange();
+        if (!expanded.Add(item.Member.Address))
+        {
+            expanded.Remove(item.Member.Address);
+            openAddress = null;
+            target = GroupId(item);
+        }
+    }
+    private static IEnumerable<Item> Leaves(IEnumerable<Item> items)
+    {
+        foreach (var item in items)
+            if (item.Children is { } children)
+            {
+                foreach (var child in Leaves(children)) yield return child;
+            }
+            else yield return item;
+    }
+    private static RenderFragment ParentHeaders(Band[] parents) => @<text>
+        @foreach (var parent in parents)
+        {
+            <th scope="rowgroup" rowspan="0">@parent.Label</th>
+        }
+    </text>;
+    private RenderFragment Headers(Item[] columns, Band[] parents, EditRowView? query, GridColumns? layout) => @<thead>
+        @{ int levels = columns.Max(c => c.Bands.Length) + 1; }
+        @for (int depth = 0; depth < levels; depth++)
+        {
+            <tr>
+            @if (depth == 0)
+            {
+                @foreach (var parent in parents) { <th scope="col" rowspan="@levels">@parent.Id</th> }
+                <th scope="col" rowspan="@levels">@Text.Row</th>
+            }
+            @foreach (var header in Header.Level(columns, depth, levels))
+            {
+                var column = header.Column;
+                var id = column.Member.Id;
+                var sortable = query?.CanQuery(id) == true;
+                var move = layout != null && GridColumns.CanMove(column);
+                @if (header.Rows == 0)
+                {
+                    <th scope="colgroup" colspan="@header.Span">@header.Label</th>
+                }
+                else if (query == null || (!sortable && !move))
+                {
+                    <th scope="col" rowspan="@header.Rows">@header.Label</th>
+                }
+                else
+                {
+                    int priority = query.SortPriority(id);
+                    var direction = priority < 0 ? Text.Descending : Text.Ascending;
+                    var group = query.GroupPriority(id);
+                    var condition = query.FilterText(id);
+                    var filter = column.Converted ? Text.FilterOriginal : Text.Filter;
+                    @* Keep menu commands and unsubmitted filter text out of the header name. *@
+                    var order = priority == 0 ? header.Label : $"{header.Label} · {direction} {Math.Abs(priority)}";
+                    var heading = order + (condition.Length == 0 ? "" : $" · {filter} {condition}")
+                        + (group == 0 ? "" : $" · {Text.GroupBy} {group}");
+                    <th @key="id" scope="col" data-sv-column="@id" rowspan="@header.Rows" aria-sort="@SortDirection(priority)"
+                        aria-label="@heading"
+                        class="@(layout?.Pinned == id ? "sv-pinned" : null)" style="@(layout?.Style(id))"
+                        draggable="@(move ? "true" : null)" @ondragstart="() => drag = (layout!, id)"
+                        @ondragend="() => drag = null" @ondragover:preventDefault="@move" @ondrop:preventDefault="@move"
+                        @ondrop="() => Drop(layout, columns, id)">
+                        @if (sortable)
+                        {
+                            <button type="button" class="sv-sort" title="@Text.Sort"
+                                aria-label="@(priority == 0 ? order + " · " + Text.Sort : order)"
+                                @onclick="e => SortColumn(query, id, e.ShiftKey)">
+                                @header.Label @(priority == 0 ? "↕" : (priority > 0 ? "↑" : "↓") + Math.Abs(priority))
+                            </button>
+                        }
+                        else { @header.Label }
+                        <details class="sv-column">
+                            <summary aria-label="@Text.Columns · @header.Label">⋯</summary>
+                            <div class="sv-column-actions">
+                                @if (sortable)
+                                {
+                                    var rejected = rejectedFilters.GetValueOrDefault((query, id));
+                                    <label>@filter · @column.Label
+                                        <input type="text" class="sv-filter" placeholder="@Text.FilterHelp"
+                                            aria-invalid="@Pressed(rejected != null)"
+                                            @bind:get="@(rejected ?? condition)" @bind:set="(string? value) => SetFilter(query, id, value ?? string.Empty)" />
+                                    </label>
+                                    @if (rejected != null) { <span role="alert">@Text.InvalidFilter</span> }
+                                    <button type="button" class="sv-clear-filter" @onclick="() => SetFilter(query, id, string.Empty)">@Text.ClearFilter</button>
+                                    <button type="button" class="sv-then-by" @onclick="() => SortColumn(query, id, true)">@Text.ThenBy</button>
+                                    <button type="button" disabled="@(priority == 0)" @onclick="() => query.Sort(id, null)">@Text.ClearSort</button>
+                                    <button type="button" class="sv-group-by" aria-pressed="@Pressed(group != 0)"
+                                        @onclick="() => { if (query.CanQuery(id)) query.GroupBy(id, group == 0); }">@(group == 0 ? Text.GroupBy : Text.Ungroup)</button>
+                                }
+                                @if (move)
+                                {
+                                    var peers = GridColumns.Siblings(columns, column);
+                                    var index = Array.IndexOf(peers, column);
+                                    <label>@Text.ColumnWidth
+                                        <input type="number" class="sv-width" min="96" max="1024"
+                                            @bind:get="layout!.Width(id)" @bind:set="(int value) => layout!.Resize(id, value)" />
+                                    </label>
+                                    <button type="button" class="sv-left" disabled="@(index <= 0)"
+                                        @onclick="() => { layout!.Move(columns, id, peers[index-1].Member.Id); ResetRange(); }">@Text.MoveLeft</button>
+                                    <button type="button" class="sv-right" disabled="@(index >= peers.Length-1)"
+                                        @onclick="() => { layout!.Move(columns, id, peers[index+1].Member.Id); ResetRange(); }">@Text.MoveRight</button>
+                                    <button type="button" class="sv-hide" disabled="@(columns.Length == 1)"
+                                        @onclick="() => { layout!.Show(id, false); ResetRange(); }">@Text.HideColumn</button>
+                                    @if (column.Bands.Length == 0)
+                                    {
+                                        <button type="button" class="sv-pin" @onclick="() => layout!.Pin(id)">
+                                            @(layout!.Pinned == id ? Text.UnpinColumn : Text.PinColumn)
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        </details>
+                        @if (condition.Length > 0) { <div class="sv-condition">@filter @condition</div> }
+                        @if (group > 0) { <div class="sv-condition">@Text.GroupBy @group</div> }
+                    </th>
+                }
+            }
+            </tr>
+        }
+    </thead>;
+    private RenderFragment DetailFields(IEnumerable<Item> children) => @<div class="sv-fields" style="--sv-columns:@Math.Clamp(Options.Columns, 1, 8)">
+        @foreach (var child in children) { @Control(child) }
+    </div>;
+    private string Describe(Item item) => item.Error == null ? Text.InvalidInput :
+        item.Input?.Binding.Cell.IsInvalid == true ? Text.InvalidInput + " · " + item.Error : item.Error;
+
+    private string Count(IEnumerable<Item> items, bool unlisted = false)
+    {
+        if (!Options.Tabs || Options.GroupColumns.Count > 0) items = Leaves(items);
+        int changed = items.Count(i => i.Changed), invalid = items.Count(i => i.Invalid);
+        return changed + invalid == 0 || (unlisted && invalid == 0) ? "" :
+            string.Format(Language, invalid == 1 ? Text.CountOne : Text.CountMany, changed, invalid);
+    }
+    private TablePages pages = new();
+    // Consult the same row filter and page as rendering, including expanded
+    // parent rows. A projection can also contain off-screen edits for review.
+    private void CheckVisibleLists(Projection<T, TFields> view, IEnumerable<Item> items, string? current)
+    {
+        foreach (var panel in Panels(items))
+        {
+            if (panel.Key.TableAddress is not { } address) continue;
+            bool check = view.ListIssues!.TryGetValue(address, out int count);
+            if (!check && expanded.Count == 0) continue;
+            Page(view, panel, current, out var lines, out _);
+            var query = allRows ? null : view.Queries.GetValueOrDefault(address);
+            if (check && lines.Length == count &&
+                lines.All(line => line is [{ Input.Access.CanCopy: true }] && !Collapsed(query, line[0].RowKey!)))
+                view.Issues.AtVisibleList(address);
+            if (expanded.Count == 0) continue;
+            foreach (var line in lines)
+            foreach (var item in line)
+                if (item.IsTable && item.Access.CanCopy && expanded.Contains(item.Member.Address))
+                    CheckVisibleLists(view, item.Children!.Where(i => !onlyChanges || i.Pending), current);
+        }
+    }
+
+    private TablePages.Page Page(Projection<T, TFields> view,
+        IGrouping<(string Panel, string? Table, string? TableAddress), Item> panel, string? current,
+        out Item[][] lines, out Dictionary<object, (int Rank, string? Group)>? order)
+    {
+        string address = panel.Key.TableAddress!;
+        lines = panel.GroupBy(i => i.RowKey).Select(g => g.ToArray()).ToArray();
+        view.Orders.TryGetValue(address, out var ranks);
+        order = ranks;
+        if (ranks != null && !allRows)
+            lines = lines.Where(line => ranks.ContainsKey(line[0].RowKey!))
+                .OrderBy(line => ranks[line[0].RowKey!].Rank).ToArray();
+        if (view.Windows.TryGetValue(address, out var window))
+        {
+            lines = lines.Where(line => window.Keys.Contains(line[0].RowKey!)).ToArray();
+            return window.Page;
+        }
+        bool ContainsTarget(Item i) => FocusId(i) == target ||
+            (i.Children != null && (GroupId(i) == target || i.Children.Any(ContainsTarget)));
+        int reveal = target == null ? -1 : Array.FindIndex(lines, line => line.Any(ContainsTarget));
+        var page = pages.Get(address, panel.Key.Panel, Options.Tabs ? current ?? "" : "", onlyChanges, Options.PageSize, lines.Length, reveal);
+        if (page.Last > 0) lines = lines.Skip(page.Start).Take(page.Size).ToArray();
+        return page;
+    }
+    private void Move(TablePages.Page page, int index)
+    {
+        ResetRange();
+        page.Move(index);
+    }
+    private Projection<T, TFields> Project()
+    {
+        Projection<T, TFields> Build(string? selected) =>
+            new(edit, Options, prefix, Text, Culture, elements, ProblemText, selected, pages, onlyChanges, allRows);
+        var view = Build(tab);
+        return tab != null && !view.Tabs.Contains(tab) ? Build(null) : view;
+    }
+
+    protected override void OnParametersSet()
+    {
+        revision++;
+        if (Session == null)
+        {
+            if (Schema == null || Value == null) throw new InvalidOperationException("Supply Session or Schema and Value.");
+            if (owned == null || !ReferenceEquals(Schema.Schema, definition) || !ReferenceEquals(Value, source))
+            {
+                if (owned != null && (owned.HasChanges || owned.HasInvalidInput || owned.IsSaving))
+                {
+                    notice = Text.ExternalUpdate;
+                }
+                else
+                {
+                    source = Value;
+                    definition = Schema.Schema;
+                    owned = Schema.Begin(Value);
+                }
+            }
+        }
+        var next = Session ?? owned!;
+        if (ReferenceEquals(edit, next)) { ObserveViews(Options.RowViews); return; }
+        Dispose();
+        edit = next;
+        original = edit.Original;
+        externalPending = edit.ExternalUpdate != null;
+        edit.Changed += Changed;
+        ObserveViews(Options.RowViews);
+        review = onlyChanges = allRows = false;
+        baseline.Clear();
+        tab = target = notice = openAddress = null;
+    }
+    private bool ExternalUpdate => Session == null &&
+        (!ReferenceEquals(Schema?.Schema, definition) || !ReferenceEquals(Value, source));
+    private void Changed(object? sender, EventArgs args)
+    {
+        // Saving and reloading can reuse addresses for unrelated rows. Preserve
+        // flat table navigation after a normal save, never after external reload.
+        bool saving = edit.IsSaving;
+        bool external = edit.ExternalUpdate != null;
+        _ = InvokeAsync(() =>
+        {
+            if (!ReferenceEquals(sender, edit)) return;
+            if (!ReferenceEquals(original, edit.Original))
+            {
+                original = edit.Original;
+                ClearRows(keepPage: !externalPending && !hasEmbeddedTables);
+            }
+            else if (saving) { openAddress = null; expanded.Clear(); }
+            externalPending = external;
+            revision++;
+            notice = null;
+            StateHasChanged();
+        });
+    }
+    public void Dispose()
+    {
+        revision++;
+        grid.Dispose();
+        ObserveViews([]);
+        if (edit != null) edit.Changed -= Changed;
+        ClearRows();
+    }
+    private void ClearRows(bool keepPage = false)
+    {
+        mount++;
+        target = openAddress = null;
+        focusClose = false;
+        baseline.Clear();
+        if (keepPage) pages.Reveal = null;
+        else
+        {
+            pages = new();
+            // Nested table addresses include draft-local parent row handles.
+            columnLayouts.Clear();
+            drag = null;
+        }
+        ranges.Clear();
+        expanded.Clear();
+        elements.Clear();
+    }
+    private async Task Leave(LocationChangingContext context)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", Text.Discard))
+            context.PreventNavigation();
+    }
+    private void Reveal(Item item, Projection<T, TFields> view)
+    {
+        var ancestor = item;
+        while (ancestor.TableAddress is { } address)
+        {
+            if (ancestor.RowKey is { } key && view.Orders.TryGetValue(address, out var order) &&
+                (!order.ContainsKey(key) || Collapsed(view.Queries.GetValueOrDefault(address), key)))
+                allRows = true;
+            if (columnLayouts.TryGetValue(address, out var columns)) columns.Show(ancestor.Member.Id, true);
+            if (!view.Embedded.TryGetValue(address, out var parent)) break;
+            expanded.Add(address);
+            ancestor = parent;
+        }
+        tab = item.Tab;
+        review = onlyChanges = false;
+        revision++;
+        ranges.Clear();
+        pages.Reveal = item;
+        openAddress = item.ParentAddress;
+        target = FocusId(item);
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        pages.Reveal = null;
+        await grid.Attach(JS, gridRoot);
+        if (focusClose)
+        {
+            focusClose = false;
+            if (openAddress != null) await closeButton.FocusAsync();
+        }
+        if (target is { } id)
+        {
+            target = null;
+            if (elements.TryGetValue(id, out var element)) await element.FocusAsync();
+        }
+    }
+    private void Reset()
+    {
+        edit.Revert();
+        review = onlyChanges = false;
+        OnParametersSet();
+    }
+    private async Task Save(bool confirmed)
+    {
+        if (ExternalUpdate || OnCommit == null || edit.IsSaving) return;
+        var current = Project();
+        if (current.Locked || current.Items.Any(i => i.Invalid)) return;
+        try
+        {
+            var ok = confirmed ? await edit.CommitConfirmedAsync(OnCommit.Invoke) : await edit.CommitAsync(OnCommit.Invoke);
+            notice = ok ? Text.Saved : Text.Rejected;
+            if (ok)
+            {
+                if (Session == null && ReferenceEquals(edit.Original, Value)) source = Value;
+                review = onlyChanges = false;
+            }
+        }
+        catch (Exception e) when (e is ArgumentException or OperationCanceledException || ExpectedError?.Invoke(e) == true)
+        {
+            notice = Text.SaveFailed;
+        }
+    }
+
+    private RenderFragment Control(Item item) => @<div @key="item.Member.Address"
+        class="sv-control @(item.Changed ? Options.ChangedClass : null)" data-field="@item.Member.Id"
+        data-sv-changed="@(item.Changed ? "true" : null)"
+        @oncopy:preventDefault="@(!(item.Input?.Access.CanCopy ?? item.Access.CanCopy))"
+        @oncut:preventDefault="@(!(item.Input?.Access.CanCopy ?? item.Access.CanCopy))"
+        title="@(item.Changed && item.Input?.Access.CanCopy == true ? Text.BeforePrefix + item.OriginalText : null)">
+        @if (item.Input is { } input)
+        {
+            <label for="@input.Id">
+                @item.Label @if (item.Changed) { <strong>@Options.ChangedMark @Text.Changed</strong> }
+            </label>
+            @if (item.Style.Template != null && input.Access.CanEdit)
+            {
+                @item.Style.Template(input)
+            }
+            else if (!input.Access.CanEdit)
+            {
+                <input @ref="input.Element" id="@input.Id"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" readonly disabled="@(!input.Access.Focusable)" value="@input.Text" />
+            }
+            else if (item.Kind == typeof(bool) && !item.Unset)
+            {
+                <input @ref="input.Element" id="@input.Id"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" type="checkbox" checked="@(input.Text == bool.TrueString)"
+                    @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
+            }
+            else if (item.Kind!.IsEnum && item.Kind.IsDefined(typeof(FlagsAttribute), false) &&
+                     Flags.Options(item.Kind).Any() && !input.Invalid)
+            {
+                var options = Flags.Options(item.Kind).ToArray();
+                var bits = Flags.Read(item.Kind, input);
+                <div role="group" aria-label="@item.Label">
+                    @foreach (var option in options)
+                    {
+                        <label>
+                            <input @ref="input.Element" type="checkbox" id="@(input.Id + "-" + option.Bit)"
+                                   checked="@((bits & option.Bit) != 0)"
+                                   @onchange="e => Flags.Toggle(item.Kind, input, option.Bit, e.Value is true)" />
+                            @(Options.Translate?.Invoke(item.Member, option.Name) ?? option.Name)
+                        </label>
+                    }
+                    @if ((bits & ~options.Aggregate(0UL, (b, o) => b | o.Bit)) != 0)
+                    {
+                        <small>@Text.UnknownBits</small>
+                    }
+                </div>
+            }
+            else if (item.Kind.IsEnum && !item.Kind.IsDefined(typeof(FlagsAttribute), false))
+            {
+                <select @ref="input.Element" id="@input.Id"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)">
+                    @if (!Enum.GetNames(item.Kind).Contains(input.Text))
+                    {
+                        <option disabled value="@input.Text">@input.Text</option>
+                    }
+                    @foreach (var option in Enum.GetNames(item.Kind))
+                    {
+                        <option value="@option">@(Options.Translate?.Invoke(item.Member, option) ?? option)</option>
+                    }
+                </select>
+            }
+            else
+            {
+                <input @ref="input.Element" id="@input.Id" type="@(item.Kind == typeof(DateOnly) ? "date" : "text")"
+                    value="@input.Text" placeholder="@item.Style.Placeholder"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
+            }
+            @if (item.Style.Hint != null) { <small>@item.Style.Hint</small> }
+            @if (item.Nullable && input.Access.CanEdit)
+            {
+                @if (item.Unset && item.Kind == typeof(string))
+                {
+                    <button type="button" class="sv-empty" @onclick="() => input.Input(string.Empty)">@Text.EmptyString</button>
+                }
+                <button type="button" class="sv-null" disabled="@item.Unset" @onclick="() => item.Clear!()">
+                    @(item.Unset ? Text.Unset : Text.SetNull)
+                </button>
+            }
+            @if (item.Pending && input.Access.CanEdit)
+            {
+                var restore = string.Format(Language, Text.RestoreField, item.Label);
+                <button type="button" class="sv-undo" title="@restore" aria-label="@restore" @onclick="() => item.Undo!()">
+                    <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 4v6h6M4 10a8 8 0 1 1 1 8"/>
+                    </svg>
+                </button>
+            }
+            @if (item.Changed)
+            {
+                <details><summary>@Text.Original</summary><span>@item.OriginalText</span></details>
+            }
+        }
+        else if (item.Invalid && item.Access.Focusable)
+        {
+            <output aria-label="@item.Label" aria-invalid="true" tabindex="-1" aria-describedby="@ErrorId(item)" id="@FocusId(item)" @ref="elements[FocusId(item)]">@item.Display</output>
+        }
+        else { <output aria-label="@item.Label">@item.Display</output> }
+    </div>;
+}

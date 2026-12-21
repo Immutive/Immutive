@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Shipment_Quantity" xml:space="preserve"><value>Parcel count</value></data>
+  <data name="Shipment_Method" xml:space="preserve"><value>Shipping method</value></data>
+  <data name="Service_Standard" xml:space="preserve"><value>Standard delivery</value></data>
+  <data name="Service_Express" xml:space="preserve"><value>Express delivery</value></data>
+</root>

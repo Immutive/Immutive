@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <TestingPlatformDotnetTestSupport>false</TestingPlatformDotnetTestSupport>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.ValueCollections" Version="[$(Version)]" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="FsCheck.Xunit" Version="3.6.0" PrivateAssets="all" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Roslyn-host tests stay in the modern suite; runtime contracts exercise the packed portable asset. -->
+    <Compile Include="../Immutive.ValueCollections.Tests/*.cs"
+             Exclude="../Immutive.ValueCollections.Tests/EqualityAnalyzerTests.cs;../Immutive.ValueCollections.Tests/MigrationRegressionTests.cs;../Immutive.ValueCollections.Tests/PublicApiContractReviewTests.cs"
+             Link="Contracts/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

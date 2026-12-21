@@ -1,0 +1,221 @@
+128	none	Generated	count	0	24.400	8224
+128	none	Generated	first	0	24.400	8128
+128	none	Reflection	count	0	25.300	8224
+128	none	Reflection	first	0	26.200	8128
+128	none	Selected	count	0	23.000	10984
+128	none	Selected	first	0	23.000	10888
+128	none	CompareNETObjects	count	0	538.000	498744
+128	none	CompareNETObjects	first	0	548.300	498744
+128	none	SmartObjectDiffKit	count	0	68.400	62872
+128	none	SmartObjectDiffKit	first	0	68.600	62872
+128	none	ObjectDiff.Net	count	0	79.300	76408
+128	none	ObjectDiff.Net	first	0	77.300	76408
+128	none	aqua-graphcompare	count	0	91493.400	59525200
+128	none	aqua-graphcompare	first	0	91214.000	59525200
+128	first	Generated	count	1	25.800	11184
+128	first	Generated	first	1	4.500	10256
+128	first	Reflection	count	1	22.700	11184
+128	first	Reflection	first	1	4.700	10256
+128	first	Selected	count	1	18.800	13944
+128	first	Selected	first	1	5.900	13064
+128	first	CompareNETObjects	count	1	383.500	498952
+128	first	CompareNETObjects	first	1	116.700	171144
+128	first	SmartObjectDiffKit	count	1	50.400	63064
+128	first	SmartObjectDiffKit	first	1	49.700	63064
+128	first	ObjectDiff.Net	count	1	56.600	76512
+128	first	ObjectDiff.Net	first	1	57.400	76512
+128	first	aqua-graphcompare	count	1	91479.100	59525368
+128	first	aqua-graphcompare	first	1	91748.500	59525368
+128	last	Generated	count	1	22.500	11184
+128	last	Generated	first	1	22.400	11008
+128	last	Reflection	count	1	22.700	11184
+128	last	Reflection	first	1	23.000	11008
+128	last	Selected	count	1	20.000	13944
+128	last	Selected	first	1	19.500	13768
+128	last	CompareNETObjects	count	1	392.600	498952
+128	last	CompareNETObjects	first	1	392.400	496264
+128	last	SmartObjectDiffKit	count	1	50.100	63064
+128	last	SmartObjectDiffKit	first	1	49.800	63064
+128	last	ObjectDiff.Net	count	1	55.900	76512
+128	last	ObjectDiff.Net	first	1	56.200	76512
+128	last	aqua-graphcompare	count	1	91118.700	59525368
+128	last	aqua-graphcompare	first	1	91088.700	59525368
+128	sparse	Generated	count	8	25.400	16448
+128	sparse	Generated	first	1	4.600	10256
+128	sparse	Reflection	count	8	25.700	16448
+128	sparse	Reflection	first	1	4.900	10256
+128	sparse	Selected	count	8	21.000	19208
+128	sparse	Selected	first	1	5.900	13064
+128	sparse	CompareNETObjects	count	8	382.600	500104
+128	sparse	CompareNETObjects	first	1	116.700	171144
+128	sparse	SmartObjectDiffKit	count	8	50.800	64104
+128	sparse	SmartObjectDiffKit	first	1	49.600	64104
+128	sparse	ObjectDiff.Net	count	8	56.900	76936
+128	sparse	ObjectDiff.Net	first	1	56.400	76936
+128	sparse	aqua-graphcompare	count	8	90925.900	59526240
+128	sparse	aqua-graphcompare	first	1	91196.100	59526240
+128	all	Generated	count	128	60.200	66464
+128	all	Generated	first	1	4.600	10256
+128	all	Reflection	count	128	53.000	66464
+128	all	Reflection	first	1	4.500	10256
+128	all	Selected	count	128	49.700	69224
+128	all	Selected	first	1	5.700	13064
+128	all	CompareNETObjects	count	128	402.900	520360
+128	all	CompareNETObjects	first	1	117.200	171144
+128	all	SmartObjectDiffKit	count	128	55.400	82440
+128	all	SmartObjectDiffKit	first	1	54.700	82440
+128	all	ObjectDiff.Net	count	128	58.800	84712
+128	all	ObjectDiff.Net	first	1	58.900	84712
+128	all	aqua-graphcompare	count	128	90391.800	59541696
+128	all	aqua-graphcompare	first	1	89915.200	59541696
+1024	none	Generated	count	0	166.000	26928
+1024	none	Generated	first	0	164.400	26832
+1024	none	Reflection	count	0	168.600	26928
+1024	none	Reflection	first	0	163.500	26832
+1024	none	Selected	count	0	123.000	29128
+1024	none	Selected	first	0	126.200	29032
+1024	none	CompareNETObjects	count	0	3519.000	3953264
+1024	none	CompareNETObjects	first	0	3471.900	3953264
+1024	none	SmartObjectDiffKit	count	0	400.600	558456
+1024	none	SmartObjectDiffKit	first	0	394.600	558456
+1024	none	ObjectDiff.Net	count	0	482.600	663128
+1024	none	ObjectDiff.Net	first	0	485.700	663128
+# budget	1024	none	aqua-graphcompare
+1024	first	Generated	count	1	163.600	30112
+1024	first	Generated	first	1	19.400	18656
+1024	first	Reflection	count	1	171.600	30112
+1024	first	Reflection	first	1	20.200	18656
+1024	first	Selected	count	1	123.400	32312
+1024	first	Selected	first	1	20.300	21576
+1024	first	CompareNETObjects	count	1	3539.100	3953472
+1024	first	CompareNETObjects	first	1	889.000	1331904
+1024	first	SmartObjectDiffKit	count	1	388.100	558648
+1024	first	SmartObjectDiffKit	first	1	390.400	558648
+1024	first	ObjectDiff.Net	count	1	477.600	663232
+1024	first	ObjectDiff.Net	first	1	484.000	663232
+# budget	1024	first	aqua-graphcompare
+1024	last	Generated	count	1	162.300	30112
+1024	last	Generated	first	1	162.400	29936
+1024	last	Reflection	count	1	169.000	30112
+1024	last	Reflection	first	1	165.500	29936
+1024	last	Selected	count	1	123.500	32312
+1024	last	Selected	first	1	128.900	32136
+1024	last	CompareNETObjects	count	1	3491.600	3953504
+1024	last	CompareNETObjects	first	1	3408.500	3950816
+1024	last	SmartObjectDiffKit	count	1	391.300	558648
+1024	last	SmartObjectDiffKit	first	1	384.800	558648
+1024	last	ObjectDiff.Net	count	1	476.600	663232
+1024	last	ObjectDiff.Net	first	1	483.000	663232
+# budget	1024	last	aqua-graphcompare
+1024	sparse	Generated	count	61	183.800	89576
+1024	sparse	Generated	first	1	19.900	18656
+1024	sparse	Reflection	count	61	191.300	89576
+1024	sparse	Reflection	first	1	20.300	18656
+1024	sparse	Selected	count	61	142.600	91776
+1024	sparse	Selected	first	1	20.400	21576
+1024	sparse	CompareNETObjects	count	61	3478.500	3965024
+1024	sparse	CompareNETObjects	first	1	886.400	1331904
+1024	sparse	SmartObjectDiffKit	count	61	393.600	567864
+1024	sparse	SmartObjectDiffKit	first	1	398.800	567864
+1024	sparse	ObjectDiff.Net	count	61	476.700	667168
+1024	sparse	ObjectDiff.Net	first	1	483.000	667168
+# budget	1024	sparse	aqua-graphcompare
+1024	all	Generated	count	1024	408.100	490232
+1024	all	Generated	first	1	19.600	18656
+1024	all	Reflection	count	1024	412.900	490232
+1024	all	Reflection	first	1	20.300	18656
+1024	all	Selected	count	1024	372.100	492432
+1024	all	Selected	first	1	20.600	21576
+1024	all	CompareNETObjects	count	1024	3524.600	4148680
+1024	all	CompareNETObjects	first	1	897.900	1331904
+1024	all	SmartObjectDiffKit	count	1024	422.500	714288
+1024	all	SmartObjectDiffKit	first	1	427.400	714288
+1024	all	ObjectDiff.Net	count	1024	491.700	728848
+1024	all	ObjectDiff.Net	first	1	489.300	728848
+# budget	1024	all	aqua-graphcompare
+4096	none	Generated	count	0	642.800	91056
+4096	none	Generated	first	0	649.700	90960
+4096	none	Reflection	count	0	655.300	91056
+4096	none	Reflection	first	0	655.800	90960
+4096	none	Selected	count	0	498.000	91336
+4096	none	Selected	first	0	498.600	91240
+4096	none	CompareNETObjects	count	0	20348.200	15864528
+4096	none	CompareNETObjects	first	0	20404.100	15864528
+4096	none	SmartObjectDiffKit	count	0	1580.900	2014512
+4096	none	SmartObjectDiffKit	first	0	1494.500	2014512
+4096	none	ObjectDiff.Net	count	0	2005.700	2766080
+4096	none	ObjectDiff.Net	first	0	2044.400	2766080
+# budget	4096	none	aqua-graphcompare
+4096	first	Generated	count	1	648.900	95008
+4096	first	Generated	first	1	69.800	47456
+4096	first	Reflection	count	1	654.400	95008
+4096	first	Reflection	first	1	71.000	47456
+4096	first	Selected	count	1	487.200	95288
+4096	first	Selected	first	1	67.900	50760
+4096	first	CompareNETObjects	count	1	20372.300	15864736
+4096	first	CompareNETObjects	first	1	3675.700	5378848
+4096	first	SmartObjectDiffKit	count	1	1538.000	2014704
+4096	first	SmartObjectDiffKit	first	1	1509.000	2014704
+4096	first	ObjectDiff.Net	count	1	2055.600	2766184
+4096	first	ObjectDiff.Net	first	1	1979.500	2766184
+# budget	4096	first	aqua-graphcompare
+4096	last	Generated	count	1	644.400	95008
+4096	last	Generated	first	1	648.400	94832
+4096	last	Reflection	count	1	651.600	95008
+4096	last	Reflection	first	1	655.000	94832
+4096	last	Selected	count	1	487.900	95288
+4096	last	Selected	first	1	487.600	95112
+4096	last	CompareNETObjects	count	1	20147.100	15864768
+4096	last	CompareNETObjects	first	1	20242.900	15862080
+4096	last	SmartObjectDiffKit	count	1	1574.500	2014704
+4096	last	SmartObjectDiffKit	first	1	1503.700	2014704
+4096	last	ObjectDiff.Net	count	1	2142.800	2766184
+4096	last	ObjectDiff.Net	first	1	2002.000	2766184
+# budget	4096	last	aqua-graphcompare
+4096	sparse	Generated	count	241	723.100	339416
+4096	sparse	Generated	first	1	67.500	47456
+4096	sparse	Reflection	count	241	740.000	339416
+4096	sparse	Reflection	first	1	73.600	47456
+4096	sparse	Selected	count	241	580.000	339696
+4096	sparse	Selected	first	1	70.900	50760
+4096	sparse	CompareNETObjects	count	241	20613.400	15912528
+4096	sparse	CompareNETObjects	first	1	3625.100	5378848
+4096	sparse	SmartObjectDiffKit	count	241	1602.900	2051520
+4096	sparse	SmartObjectDiffKit	first	1	1535.000	2051520
+4096	sparse	ObjectDiff.Net	count	241	1986.700	2781880
+4096	sparse	ObjectDiff.Net	first	1	1997.800	2781880
+# budget	4096	sparse	aqua-graphcompare
+4096	all	Generated	count	4096	1649.300	1942952
+4096	all	Generated	first	1	69.100	47456
+4096	all	Reflection	count	4096	1658.400	1942952
+4096	all	Reflection	first	1	73.800	47456
+4096	all	Selected	count	4096	1497.200	1943232
+4096	all	Selected	first	1	73.600	50760
+4096	all	CompareNETObjects	count	4096	21019.500	16674392
+4096	all	CompareNETObjects	first	1	3649.200	5378848
+4096	all	SmartObjectDiffKit	count	4096	1705.900	2637336
+4096	all	SmartObjectDiffKit	first	1	1672.400	2637336
+4096	all	ObjectDiff.Net	count	4096	2100.300	3028456
+4096	all	ObjectDiff.Net	first	1	2015.600	3028456
+# budget	4096	all	aqua-graphcompare
+# probe	Generated	reorder	1
+# probe	Reflection	reorder	1
+# probe	Selected	reorder	1
+# probe	CompareNETObjects	reorder	0
+# probe	SmartObjectDiffKit	reorder	0
+# probe	ObjectDiff.Net	reorder	0
+# probe	aqua-graphcompare	reorder	0
+# probe	Generated	substitute	3
+# probe	Reflection	substitute	3
+# probe	Selected	substitute	3
+# probe	CompareNETObjects	substitute	3
+# probe	SmartObjectDiffKit	substitute	3
+# probe	ObjectDiff.Net	substitute	3
+# probe	aqua-graphcompare	substitute	5
+# probe	Generated	empty	2
+# probe	Reflection	empty	2
+# probe	Selected	empty	2
+# probe	CompareNETObjects	empty	5
+# probe	SmartObjectDiffKit	empty	2
+# probe	ObjectDiff.Net	empty	2
+# probe	aqua-graphcompare	empty	4

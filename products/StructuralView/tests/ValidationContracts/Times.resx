@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Window_Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Window_End" xml:space="preserve"><value>End</value></data>
+  <data name="Window_InvalidRange" xml:space="preserve"><value>Bad order</value></data>
+  <data name="Window_Short" xml:space="preserve"><value>Long interval</value></data>
+  <data name="Parcel_From_StringLength" xml:space="preserve"><value>Enter a {1}-letter origin code</value></data>
+  <data name="Parcel_To" xml:space="preserve"><value>Destination</value></data>
+  <data name="Parcel_StringLength" xml:space="preserve"><value>{0} allows {1} letters</value></data>
+  <data name="StringLength" xml:space="preserve"><value>Too long</value></data>
+  <data name="Parcel_To_Short" xml:space="preserve"><value>Use a destination code</value></data>
+  <data name="Parcel_Short" xml:space="preserve"><value>Use port codes</value></data>
+  <data name="Parcel_Route" xml:space="preserve"><value>Choose different ports</value></data>
+  <data name="Route" xml:space="preserve"><value>Check the route</value></data>
+  <data name="TrackingLimit" xml:space="preserve"><value>Maximum {1} digits</value></data>
+</root>
