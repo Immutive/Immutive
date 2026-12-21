@@ -149,7 +149,45 @@ parcel.Fields.Alias.Set(null);
 Check(parcel.Validation?.Issues is [{ Code: "MissingAlias" }, { Code: "LongName", Warning: true }] &&
     !ParcelLabel.TryCreate("Large box", null, out _, out var absent) && absent is [{ Code: "MissingAlias" }],
     "The nullable invariant still runs and the length warning resumes after correction");
-Console.WriteLine("Invariants editing contracts passed (snapshots, drafts, translation, history, commits, asynchronous checks)");
+
+var (booked, shipped) = await Consignment.CheckEdit();
+foreach (bool generated in new[] { true, false })
+{
+    var shipping = generated ? Consignment.StructureSchema : StructureSchema.From<Consignment>("consignment");
+    Check(shipping.Validate(booked, useGeneratedRules: generated).Issues is
+        [{ Code: "DeclarePieces", Warning: true, Targets: ["$/DeliveryDay", "$/Pieces"] }] &&
+        shipping.Validate(shipped, useGeneratedRules: generated).Issues.Count == 0,
+        "The snapshot and draft must agree on omitted and corrected counts");
+}
+
+// Rules can observe representations that the default equality comparers ignore.
+// 同じ瞬間でもオフセットを、同じ ticks でも Kind を規則から判別できる。
+var stamp = booked.BookedAt;
+var clocks = LocalStamp.StructureFields;
+var timed = LocalStamp.StructureSchema
+    .WithComparer(clocks.Instant, EqualityComparer<DateTimeOffset>.Create((a, b) => a.EqualsExact(b)), "offset")
+    .WithComparer(clocks.Local, EqualityComparer<DateTime>.Create((a, b) => a == b && a.Kind == b.Kind), "kind")
+    .BeginEdit(LocalStamp.Create(stamp, stamp.DateTime));
+Check(timed.Validation!.IsValid, "Initial wall clock time");
+timed.Fields.Instant.Set(stamp.ToUniversalTime());
+Check(timed.Validation!.Issues is [{ Code: "Matches" }], "Recheck a changed offset at the same instant");
+timed.Fields.Instant.Revert();
+Check(timed.Validation!.IsValid, "Original offset restored");
+timed.Fields.Local.Set(DateTime.SpecifyKind(stamp.DateTime, DateTimeKind.Utc));
+Check(timed.Validation!.Issues is [{ Code: "Matches" }], "Recheck a changed kind at the same ticks");
+
+Console.WriteLine("Invariants editing contracts passed (snapshots, drafts, translation, history, commits, asynchronous checks, consignments)");
+
+[GenerateInvariantFactory, GenerateStructureSchema("local-stamp"), GenerateStructureEdits]
+public sealed partial class LocalStamp
+{
+    public DateTimeOffset Instant { get; }
+    public DateTime Local { get; }
+
+    [Invariant(nameof(Instant), nameof(Local))]
+    private static bool Matches(DateTimeOffset instant, DateTime local) =>
+        local.Kind == DateTimeKind.Unspecified && local == instant.DateTime;
+}
 
 [GenerateInvariantFactory, GenerateStructureSchema("window"), GenerateStructureEdits]
 [StructureDisplayResource(typeof(Text))]

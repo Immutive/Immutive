@@ -12,6 +12,26 @@ public sealed partial class DeliveryWindow
 }
 // </snippet>
 
+// <snippet dispatchModel>
+public enum Service { Standard, Express }
+
+[GenerateInvariantFactory]
+public sealed partial record Dispatch
+{
+    public Service Method { get; }
+    public DateOnly? ShipDate { get; }
+
+    [Invariant(nameof(Method), nameof(ShipDate))]
+    private static bool CanShip(Service method, DateOnly? date) =>
+        method switch
+        {
+            Service.Standard => true,
+            Service.Express => date.HasValue,
+            _ => false
+        };
+}
+// </snippet>
+
 internal static class Program
 {
     public static void Main()
@@ -42,5 +62,16 @@ internal static class Program
             throw new InvalidOperationException("Expected Create to reject the reversed window.");
         }
         catch (InvariantException e) when (e.Violations.Single().Code == "Order") { }
+
+        // <snippet dispatchCreate>
+        var standard = Dispatch.Create(Service.Standard, null);
+        var express = Dispatch.Create(Service.Express, new DateOnly(2028, 2, 29));
+        bool accepted = Dispatch.TryCreate(Service.Express, null, out _, out var issues);
+        // </snippet>
+
+        if (standard.ShipDate != null || express.ShipDate != new DateOnly(2028, 2, 29) ||
+            accepted || issues is not [{ Code: "CanShip", Members: ["Method", "ShipDate"] }] ||
+            Dispatch.TryCreate((Service)42, express.ShipDate, out _, out _))
+            throw new InvalidOperationException("Express needs a date and every service must be known.");
     }
 }

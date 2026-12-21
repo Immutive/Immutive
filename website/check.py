@@ -124,7 +124,7 @@ def check_pages(site, pages, version, packages):
     first = {"concepts": ["basicModel", "basicBefore", "basicAfter"], "selection": ["lookup"],
              "comparison": ["basicBoth", "basicA"], "display": ["basicDisplay"]}
     if "invariants" in routes:
-        first["invariants"] = ["invariantModel", "invariantCreate"]
+        first["invariants"] = ["invariantModel", "invariantCreate", "dispatchModel", "dispatchCreate"]
     if "validation" in routes:
         first["validation"] = ["validationModel", "validationCheck"]
     if editing:

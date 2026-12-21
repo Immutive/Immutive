@@ -7,6 +7,7 @@
     <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../InvariantsEditingContracts/Consignment.cs" Link="Consignment.cs" />
     <Compile Include="../ExtensionScopes/BulkPricing.cs" Link="BulkPricing.cs" />
     <Compile Include="../SelectionContracts/StoredDocuments.cs" Link="StoredDocuments.cs" />
     <Compile Include="../SelectionContracts/CombinationCases.cs" Link="CombinationCases.cs" />
