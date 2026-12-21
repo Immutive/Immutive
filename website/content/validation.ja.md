@@ -45,6 +45,10 @@ dotnet run --project website/validation
 | 注意を促したいが許容する値 | 規則に `Warning = true` | `Issues` に警告が残ります。警告だけなら `IsValid` は true です。 |
 | インスタンスや検証コンテキストが必要な条件 | 独自の `ValidationAttribute` または [`IValidatableObject`](#integrate) | 返した項目にエラーが出ます。項目名がなければ属性の対象かオブジェクトに付きます。 |
 
+<!-- editing -->
+[Invariants](../invariants/) を使うモデルで、下書きに必須の `string` が欠けているときは、その項目に `RequiredAttribute` のエラーが出ます。この値を使う `StructureRule` は、引数を `string?` にすると null の場合も実行されます。`string` の場合は入力があるまで保留されます。空文字列はどちらでも評価します。
+<!-- /editing -->
+
 {{code:validationWindow}}
 
 `nameof` で CLR のメンバー名を引数順に指定し、型を一致させます。規則ごとに固有のメソッド名を付け、値引数を 1 つ以上取ります。`Code` の既定はメソッド名、`ErrorMessage` の既定はコードです。同じ入力から同じ結果を返し、副作用のない規則にします。例外を投げると検証が中断するため、通常の違反では false を返します。

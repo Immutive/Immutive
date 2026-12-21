@@ -45,6 +45,10 @@ An appointment from 18 to 9 passes both hour limits but fails the order check. A
 | An acceptable exception | `Warning = true` on a rule | A warning remains in `Issues`. Warnings alone leave `IsValid` true. |
 | An instance or validation context | A custom `ValidationAttribute` or [`IValidatableObject`](#integrate) | An error on the returned members, or the attribute target or object if none are named. |
 
+<!-- editing -->
+For a model using [Invariants](../invariants/), a missing required `string` in a draft produces a `RequiredAttribute` error on that field. A `StructureRule` taking `string?` can inspect null. A rule taking `string` waits for a value. Both receive an empty string.
+<!-- /editing -->
+
 {{code:validationWindow}}
 
 Use `nameof` with CLR member names in parameter order. Match types exactly and give each rule a unique method name and at least one value parameter. The default `Code` is the method name, and `ErrorMessage` defaults to the code. Keep rules deterministic and free of side effects. Return false for violations. Exceptions interrupt validation.

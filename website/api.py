@@ -350,8 +350,8 @@ def generator(lang, packages):
         levels.update(re.findall(r"^(SVGEN\d+) \| StructuralView \| (\w+)", path.read_text(encoding="utf-8"), re.M))
     if INVARIANTS in packages:
         diagnostics += [
-            ("INV001", "Use a sealed partial model with get-only properties. Remove handwritten constructors.",
-             "sealed partial の型に get 専用プロパティを宣言し、手書きのコンストラクターを取り除きます。"),
+            ("INV001", "Use a sealed partial model with get-only auto-properties. Remove handwritten constructors and custom getters. Apply partial to the type only.",
+             "sealed partial の型に get 専用の自動プロパティを宣言します。手書きのコンストラクターや getter を取り除き、partial は型だけに付けます。"),
             ("INV002", "Check the static Boolean rule, parameter types, property names and supported attributes.",
              "静的な bool メソッドの引数型、プロパティ名、検証属性の対応範囲を確認します。"),
             ("INV003", "Call Create or TryCreate even from inside the declaring type.",

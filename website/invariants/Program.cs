@@ -32,6 +32,10 @@ internal static class Program
             instant.Start != instant.End || none.Count != 0)
             throw new InvalidOperationException("Check the inclusive boundary and the rejected result.");
 
+        if (DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors) ||
+            updated is not null || errors is not [{ Code: "Order" }] || window is not { Start: 10, End: 20 })
+            throw new InvalidOperationException("An invalid update must leave the original untouched.");
+
         try
         {
             DeliveryWindow.Create(30, 20);

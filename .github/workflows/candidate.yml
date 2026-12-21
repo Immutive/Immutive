@@ -6,6 +6,7 @@ on:
       - .github/workflows/candidate.yml
       - eng/candidate.py
       - eng/verify_desktop.py
+      - eng/verify_invariants.py
       - examples/DesktopPlayground/**
       - eng/WindowsInput/**
   push:
@@ -14,6 +15,7 @@ on:
       - .github/workflows/candidate.yml
       - eng/candidate.py
       - eng/verify_desktop.py
+      - eng/verify_invariants.py
       - examples/DesktopPlayground/**
       - eng/WindowsInput/**
 
