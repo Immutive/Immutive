@@ -1,4 +1,5 @@
 """Local-feed experiment only. No upload, release or Source Link certification."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -57,6 +58,36 @@ def run(cwd, *args):
     print(f"{cwd.name} {' '.join(map(str, args[:2]))} {monotonic()-started:.2f}s", flush=True)
 
 
+def head():
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=PRODUCTS, text=True).strip()
+
+
+def sources(folder, feed):
+    report = folder / "sources.json"
+    run(SV, "run", "--project", "eng/SourceLink", "-c", "Release", "--", *sorted(feed.glob("*.nupkg")), report)
+    modules = json.loads(report.read_text())
+    counts = {}
+    for module in modules:
+        docs = module["map"]["documents"]
+        expected = f"https://raw.githubusercontent.com/Immutive/Immutive/{head()}/*"
+        if docs.get("/_/*") != expected:
+            raise ValueError((module["name"], docs, expected))
+        checked = 0
+        for doc in module["documents"]:
+            name = doc["path"]
+            if not name.startswith("/_/products/") or "/obj/" in name:
+                continue
+            rel = name[3:]
+            data = subprocess.check_output(["git", "show", "HEAD:" + rel], cwd=PRODUCTS.parent)
+            if hashlib.sha256(data).hexdigest() != doc["hash"]:
+                raise ValueError(name)
+            checked += 1
+        if not checked:
+            raise ValueError(("Missing source", module["name"]))
+        counts[module["name"]] = checked
+    print("PASS Source Link", len(modules), "modules", sum(counts.values()), "source documents")
+
+
 def pack(feed):
     versions = {}
     for name, dependencies in EXPECTED.items():
@@ -79,11 +110,15 @@ def pack(feed):
             print(f"PASS {name} {version} {package.stat().st_size} bytes, Immutive dependencies {sorted(refs)}")
             repo = metadata.find(".//{*}repository")
             print("PROVENANCE", name, repo.attrib if repo is not None else "absent")
+            if repo is None or repo.get("url") != "https://github.com/Immutive/Immutive" or repo.get("commit") != head():
+                raise ValueError("Package repository must match the trial commit")
             docs = [x for x in archive.namelist() if x.lower() == "readme.md"]
             if docs:
                 readme = archive.read(docs[0]).decode("utf-8-sig")
                 links = re.findall(r"https://github.com/Immutive/(?:StructuralView|ValueCollections)/(?:tree|blob)/[a-f0-9]{64}/",readme)
                 print("LEGACY README REFERENCES", name, len(links))
+                if links:
+                    raise ValueError("Monorepo commit in a legacy README URL")
             versions[name] = package
     return {name: path.name[len(name)+1:-len(".nupkg")] for name, path in versions.items()}
 
@@ -130,3 +165,4 @@ if __name__ == "__main__":
         feed = folder / "feed"
         feed.mkdir()
         consume(folder, feed, pack(feed))
+        sources(folder, feed)

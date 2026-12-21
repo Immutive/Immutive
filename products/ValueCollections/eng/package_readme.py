@@ -102,8 +102,18 @@ def render(text: str, name: str, commit: str, files: set[str]) -> str:
 
 def expected_readmes(commit: str, root: Path = ROOT) -> dict[str, bytes]:
     files = tracked_files(commit, root)
-    return {name: render((root / name).read_text(encoding="utf-8"), name, commit, files).encode("utf-8")
-            for name in READMES}
+    subdir = git("rev-parse", "--show-prefix", root=root).strip()
+    output = {}
+    for name in READMES:
+        text = render((root / name).read_text(encoding="utf-8"), name, commit, files)
+        if subdir == "products/ValueCollections/":
+            for kind in ("blob", "tree"):
+                text = text.replace(f"{REPOSITORY}/{kind}/{commit}/",
+                                    f"https://github.com/Immutive/Immutive/{kind}/{commit}/{subdir}")
+            text = text.replace(f"{RAW}/{commit}/",
+                                f"https://raw.githubusercontent.com/Immutive/Immutive/{commit}/{subdir}")
+        output[name] = text.encode("utf-8")
+    return output
 
 
 def verify_readmes(archive, readme: str | None, commit: str, root: Path = ROOT) -> None:
