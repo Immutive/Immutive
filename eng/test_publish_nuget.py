@@ -15,16 +15,19 @@ class NuGetPromotionTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.directory = Path(temp.name)
-        self.tag = "v1.0.0"
+        self.configure("1.0.0")
+
+    def configure(self, version):
+        self.tag = f"v{version}"
         self.commit = "a" * 64
-        self.package = self.directory / "Immutive.ValueCollections.1.0.0.nupkg"
+        self.package = self.directory / f"Immutive.ValueCollections.{version}.nupkg"
         with zipfile.ZipFile(self.package, "w") as archive:
             archive.writestr("Immutive.ValueCollections.nuspec", f"""<package><metadata>
-              <id>{release.PACKAGE_ID}</id><version>1.0.0</version>
+              <id>{release.PACKAGE_ID}</id><version>{version}</version>
               <repository url="https://github.com/{release.REPOSITORY}" commit="{self.commit}"/>
               </metadata></package>""")
         self.manifest = {"schema": 1, "repository": release.REPOSITORY,
-                         "package_id": release.PACKAGE_ID, "version": "1.0.0", "tag": self.tag,
+                         "package_id": release.PACKAGE_ID, "version": version, "tag": self.tag,
                          "commit": self.commit, "prerelease": False, "tag_verified": True,
                          "license": "Apache-2.0", "package_file": self.package.name,
                          "package_size": self.package.stat().st_size,
@@ -47,6 +50,17 @@ class NuGetPromotionTests(unittest.TestCase):
     def test_exact_public_stable_assets(self):
         self.assertEqual(self.package, self.verify())
         self.assertEqual([], self.client.writes)
+
+    def test_only_existing_stable_releases_can_omit_the_quality_archive(self):
+        for version in ("1.0.1", "1.0.2", "1.0.3", "1.1.0"):
+            with self.subTest(version=version):
+                self.package.unlink()
+                self.configure(version)
+                if version in ("1.0.1", "1.0.2"):
+                    self.assertEqual(self.package, self.verify())
+                else:
+                    with self.assertRaisesRegex(ValueError, "quality archive"):
+                        self.verify()
 
     def test_reject_draft_prerelease_or_wrong_tag(self):
         for key, value in [("draft", True), ("prerelease", True), ("tag_name", "v2.0.0")]:

@@ -7,7 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import zipfile
+
+import publish_nuget
 import release
+from quality import archive, probe, report
 
 
 class FakeGitHub(release.GitHub):
@@ -136,6 +140,91 @@ class ReleaseTests(unittest.TestCase):
         return {"id": 1, "tag_name": self.tag, "target_commitish": self.commit, "draft": True,
                 "prerelease": manifest["prerelease"], "body": release.marker(self.commit),
                 "html_url": f"https://github.com/{release.REPOSITORY}/releases/tag/{self.tag}"}
+
+    def quality_site(self):
+        self.version, self.tag = "1.1.0", "v1.1.0"
+        self.package = self.root / f"{release.PACKAGE_ID}.{self.version}.nupkg"
+        with zipfile.ZipFile(self.package, "w") as package:
+            package.writestr("test.nuspec", f"""<package><metadata>
+                <id>{release.PACKAGE_ID}</id><version>{self.version}</version>
+                <repository url="https://github.com/{release.REPOSITORY}" commit="{self.commit}"/>
+                </metadata></package>""")
+        for evidence in [self.modern, self.legacy]:
+            evidence.update(version=self.version, package_sha256=release.sha256(self.package))
+        self.stage_request()
+        config = release.ROOT / "eng/quality"
+        policy, history = config / "policy.json", config / "history.json"
+        samples = [dict(floor=16384, vc=16448, bcl=16408, vcNs=1100, bclNs=1000)] * 5
+        data = report.read_json(history)["entries"][0]["report"].copy()
+        for k in ["stage", "package_bytes"]:
+            del data[k]
+        data.update(version=self.version, commit=self.commit, metrics=probe.summarize(samples),
+                    package_sha256=release.sha256(self.package))
+        source = self.root / "input.json"
+        source.write_text(report.encode(data), encoding="utf-8")
+        identity = (release.PACKAGE_ID, self.version, self.commit)
+        report.run("build", source, self.package, self.root, identity)
+        report.bundle(source, self.package, self.root, identity, policy, history,
+                      f"https://github.com/{release.REPOSITORY}/actions/runs/1")
+        return self.root / "site", samples
+
+    def test_quality_archive_survives_tag_request_and_nuget_verification(self):
+        site, samples = self.quality_site()
+        release.attach_quality(self.output, site, samples)
+        manifest, paths = release.read_candidate(self.output, require_quality=True)
+        self.assertEqual(4, len(paths))
+        self.assertEqual(archive.encode(site, samples), (self.output / archive.NAME).read_bytes())
+        client = FakeGitHub(manifest)
+        client.tag_present = False
+        self.run_request(client)
+        tagged, _ = release.read_candidate(self.output, require_quality=True)
+        self.assertEqual(dict(manifest, tag_verified=True), tagged)
+        self.assertEqual(self.output / self.package.name, publish_nuget.verify(client, self.tag, self.output))
+        (self.output / archive.NAME).write_bytes(b"swapped")
+        with self.assertRaisesRegex(ValueError, "archive digest"):
+            publish_nuget.verify(client, self.tag, self.output)
+
+    def test_cannot_substitute_a_consistent_but_unapproved_comparison_policy(self):
+        site, samples = self.quality_site()
+        policy = report.read_json(site / "policy.json")
+        policy["metrics"]["paired_time_ratio"]["review_percent"] = 1000
+        substitute = self.root / "other-policy.json"
+        substitute.write_bytes(report.encode(policy).encode())
+        report.bundle(site / "source.json", self.package, self.root,
+                      (release.PACKAGE_ID, self.version, self.commit), substitute,
+                      site / "baseline.json", report.read_json(site / "comparison.json")["run"])
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            release.attach_quality(self.output, site, samples)
+
+    def test_quality_manifest_cannot_omit_files_or_accept_changed_results(self):
+        site, samples = self.quality_site()
+        with self.assertRaisesRegex(ValueError, "requires a quality archive"):
+            release.read_candidate(self.output, require_quality=True)
+        with self.assertRaisesRegex(ValueError, "samples"):
+            release.attach_quality(self.output, site, [dict(s, vc=20000) for s in samples])
+        with self.assertRaisesRegex(ValueError, "sample fields"):
+            release.attach_quality(self.output, site, [dict(s, unexpected=1) for s in samples])
+        for name in ["quality.json", "comparison.json", "history.json", "source.json"]:
+            path = site / name
+            before = path.read_bytes()
+            changed = report.read_json(path)
+            if name == "history.json":
+                changed["entries"].pop()
+            elif name == "comparison.json":
+                changed["status"] = "fail"
+            else:
+                changed["commit"] = "e" * 64
+            path.write_bytes(report.encode(changed).encode())
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                release.attach_quality(self.output, site, samples)
+            path.write_bytes(before)
+        (site / "index.html").write_text("wrong report")
+        with self.assertRaisesRegex(ValueError, "index.html"):
+            release.attach_quality(self.output, site, samples)
+        (site / "index.html").unlink()
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            release.attach_quality(self.output, site, samples)
+        self.assertFalse((self.output / archive.NAME).exists())
 
     def test_tag_must_match_the_exact_canonical_package_version(self):
         for version in ("0.1.0-alpha.1", "1.0.0", "12.3.4-rc.0"):

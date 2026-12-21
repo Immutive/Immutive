@@ -34,9 +34,9 @@ Gitのオブジェクト形式はSHA-1とSHA-256に対応します。SHA-256で�
 
 復元設定を明示する環境では、`--nuget-config path/to/nuget.config`を指定します。依存パッケージは、その設定の配布元または既存のNuGetキャッシュから利用できる必要があります。独立した利用プロジェクトは、常にローカルの`artifacts`フィードから復元します。
 
-## 未公開候補の品質報告書
+## 配布候補の品質報告書
 
-PRの `verify` は、検証済みのnupkgを独立した利用側に復元し、整数4,096件のスナップショット構築を測定します。`release-preflight` は同じ実行のLinux・Windows検査記録、TRX、カバレッジ原本、パッケージを突き合わせます。ジョブの要約と `candidate-quality` 成果物（7日間）でMarkdown・JSONを確認できます。公開版と同じバージョンでも、検証対象はそのPRでビルドした候補です。配布用ファイルへの追加や公開は行いません。
+CI の `verify` は、検証済みのnupkgを独立した利用側に復元し、整数4,096件のスナップショット構築を測定します。`release-preflight` は同じ実行のLinux・Windows検査記録、TRX、カバレッジ原本、パッケージを突き合わせます。ジョブの要約と `candidate-quality` 成果物（7日間）でMarkdown・JSONを確認できます。公開版と同じバージョンでも、検証対象はその実行でビルドした候補です。`release-candidate` には検証した nupkg と [版別の品質報告](quality.md) を含めます。通常の CI では公開しません。
 
 - `payload_floor` は非圧縮の新しい連続領域が必要な場合の要素分（4,096 × 4 B）です。ヘッダー等を含む総割当量の下限とは区別します。所有権の移管や既存領域の再利用は対象外です。
 - LinuxのReleaseビルドで階層型コンパイルを無効化し、1組のウォームアップ後、各64個を5組、順序を交互にして測定します。構築と事前確保した配列への格納を計測し、元の入力変更後の全要素を計測外で照合します。`paired_time_ratio` は各組のValueArray構築時間を同じ組のImmutableArray.CreateRangeで割った値の中央値です。測定ログには各組を残します。短時間の参考測定であり、最速値の保証や公開判定には使用しません。
@@ -49,6 +49,14 @@ python3 eng/quality/report.py verify artifacts/quality-input.json \
   "artifacts/release/Immutive.ValueCollections.$version.nupkg" artifacts/quality \
   --id Immutive.ValueCollections --version "$version" --commit "$(git rev-parse HEAD)"
 ```
+
+### 履歴を更新する
+
+PR の `release-preflight` で出力された `artifacts/quality/site/comparison.md` を確認します。測定条件が変わった場合は `eng/quality/policy.json` の profile を更新し、旧条件の結果とは比較しません。計測のぶれを確認するには同一コミットの検査を再実行し、実行回と両系列の時間を比較します。
+
+1. 代表値として採用する実行の製品、版、コミット、nupkg、5対の測定値を照合します。複数回のうち都合のよい結果だけを採用しません。
+2. `site/history.json` の新しい項目を `eng/quality/history.json` の末尾へ追加し、採用理由と CI 実行先を PR に記録します。履歴の編集・削除は PR 基準コミットと照合して拒否します。
+3. 訂正は同じ版・条件で再測定した項目に `supersedes`（元の run URL）と `reason`（訂正理由）を追加します。過去の記録は残ります。
 
 ## 互換性
 

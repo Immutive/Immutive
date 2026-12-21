@@ -47,7 +47,6 @@ jobs:
           clang --version
           python3 eng/check_aot.py artifacts --candidate-report artifacts/verification.json
       - name: Measure array snapshots in the verified development package
-        if: github.event_name == 'pull_request'
         run: time python3 eng/quality/probe.py
       - name: Publish measured coverage and uncovered areas
         if: always()
@@ -131,21 +130,22 @@ jobs:
           else
             python3 eng/release.py prepare
           fi
+      - name: Verify the versioned report and compare the paired measurements
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          time python3 -m unittest discover -s eng/quality
+          time python3 eng/quality_candidate.py --attach \
+            --run-url "https://github.com/Immutive/ValueCollections/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          cat artifacts/quality/quality.md artifacts/quality/site/comparison.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-candidate
           retention-days: 7
           path: artifacts/release/
           if-no-files-found: error
-      - name: Test, build and verify the candidate quality report
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          time python3 -m unittest discover -s eng/quality
-          time python3 eng/quality_candidate.py
-          tee -a "$GITHUB_STEP_SUMMARY" < artifacts/quality/quality.md
-      - name: Keep the report separate from publishable assets
-        if: github.event_name == 'pull_request'
+      - name: Keep the expanded quality report and reproducible inputs
         uses: actions/upload-artifact@v7.0.2
         with:
           name: candidate-quality

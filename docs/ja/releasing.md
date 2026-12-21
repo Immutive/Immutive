@@ -10,7 +10,7 @@
 
 ## 検証とdry-run
 
-PRでは、Linuxでの通常検証、同一アーカイブを使ったWindowsの.NET Framework検証、リリース準備を実行します。release-candidateのartifactには、検証したNuGetパッケージ、チェックサム、manifestを含めます。この事前検証ではGitHub Releaseを公開しません。
+PRでは、Linuxでの通常検証、同一アーカイブを使ったWindowsの.NET Framework検証、リリース準備を実行します。release-candidateのartifactには、検証したNuGetパッケージ、チェックサム、manifest、[品質報告書](quality.md)の `quality.zip` を含めます。manifest は検証した nupkg と品質報告書の SHA-256 を記録し、SHA256SUMS はこの両方と manifest を照合します。この事前検証ではGitHub Releaseを公開しません。
 
 リリースワークフローには、手動の`workflow_dispatch`によるdry-runもあります。選択したコミットと、そのコミット内のパッケージバージョンを使い、候補成果物の準備まで実行します。バージョンタグを作る前に、ワークフローの結果とartifactを確認できます。
 
@@ -25,7 +25,7 @@ git tag v1.0.0-rc.1 VERIFIED_MAIN_COMMIT
 git push origin refs/tags/v1.0.0-rc.1
 ```
 
-4. ワークフローがタグのソースを検証し、候補成果物を準備して、GitHub Releaseへassetを添付します。実行結果と公開されたassetを確認してください。
+4. ワークフローがタグのソースを検証し、候補成果物を準備して、GitHub Releaseへassetを添付します。実行結果と公開されたassetを確認してください。配布物を再取得してチェックサム、report と nupkg の版・コミット・ハッシュ、ZIP 内の測定記録を確認します。
 
 公開ジョブはリポジトリの短命な`GITHUB_TOKEN`を使います。NuGetのAPIキーや個人アクセストークンは不要です。検証には読み取り権限、Releaseの公開には`contents: write`を割り当てます。
 
@@ -62,7 +62,7 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 [Trusted Publishing](https://learn.microsoft.com/ja-jp/nuget/nuget-org/trusted-publishing)を利用する。NuGet.orgの個人アカウントから所有者 `Immutive` のポリシーを作成し、Repository Owner=`Immutive`、Repository=`ValueCollections`、Workflow File=`publish-nuget.yml`、Environment=`nuget-org`、対象パッケージ=`Immutive.ValueCollections`、新規パッケージおよび新バージョンの公開に必要な権限のみを設定する。GitHub側の環境はmainからの公開に限定する。長期APIキーは登録しない。
 
 1. GitHub Releasesの正式版が公開済みであることを確認する。開発版・プレリリースは対象外。
-2. ActionsのPublish stable package to NuGet.orgをmainから手動実行し、`tag`に正式版タグを指定する。既定の`dry_run=true`では認証・公開せず、タグ・成果物3点・チェックサム・パッケージメタデータを照合する。
+2. ActionsのPublish stable package to NuGet.orgをmainから手動実行し、`tag`に正式版タグを指定する。既定の`dry_run=true`では認証・公開せず、タグ・成果物（1.0.2 以前は3点、以後は品質報告書を含む4点）・チェックサム・パッケージメタデータを照合する。
 3. 検証成功後、同じタグで`dry_run=false`、`nuget_user`にポリシーを作成した個人のNuGet.orgユーザー名（メールアドレスではない）を指定して実行する。OIDC認証の直前に再取得・再照合し、検証済みパッケージだけを送信する。重複は失敗として扱う。公開失敗時はNuGet.orgの実状態を確認してから再実行する。
 4. 公開ページで所有者・バージョンを確認し、公開フィードからの導入・実consumer検証を行い、Issue #70と#7を更新する。公開登録後のNuGet.org署名等によってアーカイブ全体のハッシュが変わり得るため、署名を除くパッケージ内容も照合する。
 

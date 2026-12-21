@@ -2,7 +2,7 @@
 
 Immutable .NET collections with explicit value equality and selectable storage.
 
-[日本語](README.ja.md) · [API contracts](docs/en/api.md) · [Complexity and memory](docs/en/complexity.md) · [Benchmarks](docs/en/benchmarks.md) · [Development](docs/en/development.md)
+[日本語](README.ja.md) · [API contracts](docs/en/api.md) · [Complexity and memory](docs/en/complexity.md) · [Benchmarks](docs/en/benchmarks.md) · [Quality by version](docs/en/quality.md) · [Development](docs/en/development.md)
 
 ## Quick start
 

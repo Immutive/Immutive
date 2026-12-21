@@ -12,8 +12,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import zipfile
 
-from publish_nuget import validate_stable_tag
-from release import PACKAGE_ID, read_candidate, require
+from publish_nuget import read_stable, validate_stable_tag
+from release import PACKAGE_ID, require, sha256
 from validate import check_consumer
 
 INDEX = "https://api.nuget.org/v3/index.json"
@@ -110,7 +110,7 @@ def main():
     args = parser.parse_args()
     try:
         validate_stable_tag(args.tag)
-        manifest, _ = read_candidate(args.directory)
+        manifest, _ = read_stable(args.directory)
         require(manifest["tag"] == args.tag and manifest["tag_verified"] is True and manifest["prerelease"] is False,
                 "Expected verified stable GitHub Release.")
         version = args.tag[1:]
@@ -126,6 +126,7 @@ def main():
         subprocess.run(["dotnet", "nuget", "verify", str(feed), "--all"], check=True)
         subprocess.run(["dotnet", "run", "--file", "eng/check_debug_symbols.cs", "--", str(feed), manifest["commit"]], check=True)
         check_consumer(version, INDEX, expected_package=feed)
+        print(f"GitHub Release SHA-256: {manifest['package_sha256']}; NuGet.org SHA-256: {sha256(feed)}")
         print(f"Verified public version {version}, unmodified package contents, Source Link, and isolated consumer.", flush=True)
         return 0
     except (ValueError, OSError, KeyError, TypeError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
