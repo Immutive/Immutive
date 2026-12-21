@@ -1,10 +1,10 @@
 # Candidate checks
 
-[日本語](candidate-quality.ja.md) · [Distribution](distribution.md) · [Invariants](../eng/quality/README.md) · [Actions](https://github.com/Immutive/StructuralView/actions/workflows/candidate.yml)
+[日本語](candidate-quality.ja.md) · [Distribution](../docs/distribution.md) · [Invariants](quality/README.md) · [Actions](https://github.com/Immutive/StructuralView/actions/workflows/candidate.yml)
 
 Open a successful run and match the commit and attempt. Download the `candidate-quality-<sha>` and `unpublished-candidate-<sha>` artifacts from that run. Extract them separately. Open `index.html` and select the package ID and version. The HTML and JSON for each package give the size, direct dependency requirements, target, scope, package digest, set digest and a link back to the run.
 
-The seven-file candidate is built once. The six StructuralView records share the result of the Linux apps, Windows desktop and website matrix. Each stage checks the package set. The Invariants file is part of that set. Its [separate measurements](../eng/quality/README.md) belong to their own candidate. A matching version alone does not identify the same build.
+The seven-file candidate is built once. The six StructuralView records share the result of the Linux apps, Windows desktop and website matrix. Each stage checks the package set. The Invariants file is part of that set. Its [separate measurements](quality/README.md) belong to their own candidate. A matching version alone does not identify the same build.
 
 ## Verify
 

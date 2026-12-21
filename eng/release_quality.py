@@ -87,7 +87,7 @@ def records(feed, digest, commit, result, run, attempt):
         details = "".join(f"<dt>{key}</dt><dd>{escape(value)}</dd>" for key, value in fields)
         outputs[stem + ".html"] = page(f"{name} {VERSION}",
             f'<p><a href="{source}">Actions</a> · <a href="{stem}.json">JSON</a> · '
-            f'<a href="{REPOSITORY}/blob/{commit}/docs/candidate-quality.md">Verify / 照合方法</a></p>'
+            f'<a href="{REPOSITORY}/blob/{commit}/eng/candidate-quality.md">Verify / 照合方法</a></p>'
             f'<dl>{details}</dl>')
         links.append(f'<li><a href="{stem}.html">{name} {VERSION}</a></li>')
     outputs["index.html"] = page("StructuralView · Candidate checks / 開発候補の検証",

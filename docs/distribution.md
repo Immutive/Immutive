@@ -30,7 +30,7 @@ Reference `Immutive.StructuralView.Validation` to validate a model against a sch
 
 Run [Unpublished candidate](../.github/workflows/candidate.yml) on the commit under review. Linux builds seven packages once using version 1.0.0 and checks their symbols. The workflow keeps the packages as a temporary test artifact for 14 days. It leaves the project version and tags unchanged and does not publish to NuGet, Releases or Pages.
 
-Read the [per-package candidate checks](candidate-quality.md) from the same run. The mixed-version check also exercises an unchanged client with a newer Invariants runtime built from the same source. This rehearsal does not establish compatibility with a published version.
+Read the [per-package candidate checks](../eng/candidate-quality.md) from the same run. The mixed-version check also exercises an unchanged client with a newer Invariants runtime built from the same source. This rehearsal does not establish compatibility with a published version.
 
 For a local run, start in a clean checkout on Linux x64. Use a new directory. Copy all seven files to the same path in a Windows checkout of the **same commit**. Replace `HASH` with the SHA-256 of the entire list printed by `pack`. Each check compares the seven files with that list and verifies their source commit before use.
 

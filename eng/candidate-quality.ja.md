@@ -1,10 +1,10 @@
 # 開発候補の検証記録
 
-[English](candidate-quality.md) · [配布手順](distribution.ja.md) · [Invariants](../eng/quality/README.md) · [Actions](https://github.com/Immutive/StructuralView/actions/workflows/candidate.yml)
+[English](candidate-quality.md) · [配布手順](../docs/distribution.ja.md) · [Invariants](quality/README.md) · [Actions](https://github.com/Immutive/StructuralView/actions/workflows/candidate.yml)
 
 成功した実行のコミットと試行番号を照合し、同じ実行から 検証記録 `candidate-quality-<sha>` と元のパッケージ一式 `unpublished-candidate-<sha>`を別々に展開します。`index.html` でパッケージ名と版を選ぶと、容量、直接依存の指定、対象、検査範囲、個別・一式の SHA-256 と実行先を HTML と JSON で確認できます。依存の指定値と実際の復元版は区別してください。
 
-7ファイルを一度に作成する未公開候補について、Linux の利用例、Windows のデスクトップ、サイトの検証結果を6件の記録で共有します。Invariants も一式の照合に含みます。[Invariants の独自計測](../eng/quality/README.md)はその計測対象に限ります。同じ版でも別ビルドの結果は流用できません。
+7ファイルを一度に作成する未公開候補について、Linux の利用例、Windows のデスクトップ、サイトの検証結果を6件の記録で共有します。Invariants も一式の照合に含みます。[Invariants の独自計測](quality/README.md)はその計測対象に限ります。同じ版でも別ビルドの結果は流用できません。
 
 ## 再照合
 
