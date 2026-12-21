@@ -19,7 +19,7 @@ Remaining <!-- follow-up or none / 残件と追跡先。なければ「なし」
 
 <!-- 方針改訂時は [反映手順](https://github.com/Immutive/.github/blob/main/docs/operations.md) に従う -->
 
-[Immutive 共通開発方針 第6版](https://github.com/Immutive/.github/blob/041ee2cc956490a9954cb45f0dcb44bd6f30085c/policy/development.md) ・ [StructuralView と Invariants の版別方針](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md)
+[Immutive 共通開発方針 第7版](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/policy/development.md) ・ [StructuralView と Invariants の版別方針](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md)
 
 - [ ] 概念設計、宣言型・共有定義・配置の違い、対応する定義方法を確認した
 - [ ] 変更に関係する利用場面と実行できる例を照合し、見落としたケースを回帰テストに加えた
