@@ -83,9 +83,9 @@ internal static class WpfDemo
             Layout();
             if (!System.Windows.SystemParameters.HighContrast &&
                 (column.GetCellContent(grid.Items[0])?.Parent is not W.DataGridCell changed ||
-                 changed.Background != System.Windows.Media.Brushes.PaleTurquoise ||
+                 changed.Background is not SolidColorBrush change || change.Color != Colors.PaleTurquoise ||
                  column.GetCellContent(grid.Items[1])?.Parent is not W.DataGridCell invalid ||
-                 invalid.Background != System.Windows.Media.Brushes.LightPink))
+                 invalid.Background is not SolidColorBrush error || error.Color != Colors.LightPink))
                 throw new InvalidOperationException("Changing the host resources must update existing WPF cells.");
 
             // <snippet wpfView>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows.Automation;
 using System.Windows.Forms.Integration;
 using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
+using SolidColorBrush = System.Windows.Media.SolidColorBrush;
 using EditingDomain;
 using Immutive.StructuralView.Editing;
 using Immutive.StructuralView.WinForms;
@@ -73,6 +74,9 @@ internal static partial class Program
         return style;
     }
 
+    private static bool SameColor(System.Windows.Media.Brush? actual, SolidColorBrush expected) =>
+        actual is SolidColorBrush brush && brush.Color == expected.Color && brush.Opacity == expected.Opacity;
+
     private static void CheckAppearance()
     {
         var original = new Shipment(new(1, 3), [new(7, 5m, 2), new(8, 6m, 1)], 0m, null);
@@ -129,7 +133,7 @@ internal static partial class Program
         Assert(left[2, 0].InheritedStyle.BackColor == Color.AliceBlue && left[1, 0].InheritedStyle.BackColor == Color.Beige &&
             left[1, 1].InheritedStyle.BackColor == Color.Azure && !left[1, 0].HasStyle,
             "WinForms cell must retain column, row and host colors after creation");
-        Assert(Cell().Template == template && Cell().Background == B.AliceBlue, "WPF column must compose the host CellStyle");
+        Assert(Cell().Template == template && SameColor(Cell().Background, B.AliceBlue), "WPF column must compose the host CellStyle");
         var native = ((FlowLayoutPanel)form.Controls[0]).Controls.OfType<FlowLayoutPanel>()
             .SelectMany(row => row.Controls.OfType<TextBox>()).First(b => b.AccessibleName == "Price");
         var input = ((W.StackPanel)((W.ScrollViewer)view.Content).Content).Children.OfType<W.StackPanel>()
@@ -139,21 +143,21 @@ internal static partial class Program
         {
             if (e.ColumnIndex == 1 && e.RowIndex == 0) rendered = e.CellStyle!.BackColor;
         };
-        void Background(Color expected, System.Windows.Media.Brush brush)
+        void Background(Color expected, SolidColorBrush brush)
         {
             rendered = default;
             left.Refresh();
             right.UpdateLayout();
             right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            Assert(rendered == expected && Cell().Background == brush,
+            Assert(rendered.ToArgb() == expected.ToArgb() && SameColor(Cell().Background, brush),
                 $"State backgrounds: got {rendered} / {Cell().Background}, expected {expected} / {brush}");
         }
         // Both themes change live. Explicit column styling takes precedence for normal cells.
         // テーマ変更は入力や選択を確定しない。通常セルには列の色を優先する。
         picker.SelectedIndex = 1;
         right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        Assert(native.ForeColor == Color.White && input.Foreground == B.White &&
-            left.ContextMenuStrip!.ForeColor == Color.White && right.ContextMenu!.Foreground == B.White,
+        Assert(native.ForeColor == Color.White && SameColor(input.Foreground, B.White) &&
+            left.ContextMenuStrip!.ForeColor == Color.White && SameColor(right.ContextMenu!.Foreground, B.White),
             "Generated inputs and menus follow host colors");
         price.Set(9m);
         Background(Color.DarkSlateBlue, B.DarkSlateBlue);
@@ -172,7 +176,7 @@ internal static partial class Program
         Cell().IsSelected = true;
         picker.SelectedIndex = 2;
         right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        Assert(Cell().IsSelected && Cell().Background == X.SystemColors.HighlightBrush &&
+        Assert(Cell().IsSelected && SameColor(Cell().Background, X.SystemColors.HighlightBrush) &&
             input.Text == "1e-" && native.Text == "1e-" && session.HasInvalidInput &&
             price.Value == 12m && original.Parcels[0].Price == 5m, "Theme change preserves selection, invalid input and draft");
         Cell().IsSelected = false;
