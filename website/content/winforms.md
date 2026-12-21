@@ -78,7 +78,7 @@ Place `filtered` in a second panel. It groups positive quantities after sorting 
 
 Edits refresh the query without reordering the draft. For large lists, limit the rows shown with `RowView` and combine related writes with [`session.Batch`](../editing/#history) so each grid refreshes once. Even a single edit can reevaluate every row. The grid has no built-in paging. The [Windows example]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs) measures a single edit, 50 edits in one batch and a theme switch for 50 and 10,000 rows. It reports elapsed time and UI thread allocations for both controls together.
 
-Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click a column header to cycle through ascending, descending and unsorted. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu. Filter rows or add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
+Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click or tap a sortable column header to cycle through ascending, descending and unsorted. UI Automation clients can use `Invoke` on the same header. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu. Filter rows or add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
 
 To edit in other units, pass [`conversions: units`](../editing/#units) when creating the form and grid. The [Windows example]({{github}}/examples/DesktopPlayground/UnitViews.cs) stores 2.25 seconds as 2,250 milliseconds and checks paste rejection and undo.
 

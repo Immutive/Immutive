@@ -13,6 +13,10 @@ public sealed partial class StructureEditor : UserControl, IDisposable
     private StructureEditor()
     {
         Content = new ScrollViewer { Content = panel, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // A hosted ScrollViewer can supply a different inherited foreground in high contrast.
+        // 見出し・項目名・診断はホストの前景色を継承し、個別のスタイル指定は維持する。
+        panel.SetBinding(System.Windows.Documents.TextElement.ForegroundProperty,
+            new System.Windows.Data.Binding { Source = this, Path = new PropertyPath(ForegroundProperty) });
         panel.Children.Add(summary);
     }
 

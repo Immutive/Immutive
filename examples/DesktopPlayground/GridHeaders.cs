@@ -105,10 +105,16 @@ internal static partial class Program
         access = new(EditMode.Editable);
         session.Refresh();
         view.Sort(price, true);
+        _ = left.Handle;
+        var sortAction = left.Columns[1].HeaderCell.AccessibilityObject;
+        Assert(!string.IsNullOrEmpty(sortAction.DefaultAction), "Offer a sort action on an allowed column");
         access = new(EditMode.Editable, AllowCopy: false);
         session.Refresh();
         Assert(!view.CanQuery(price) && view.SortPriority(price) == 0 && !left.Columns[1].HeaderText.Contains("↓"),
             "Copy restriction clears the header query");
+        sortAction.DoDefaultAction();
+        Assert(string.IsNullOrEmpty(sortAction.DefaultAction) && view.SortPriority(price) == 0,
+            "The previous accessibility action must respect a revoked permission");
         left.Columns[1].DefaultCellStyle.BackColor = Color.Beige;
         access = new(EditMode.Hidden);
         session.Refresh();
@@ -118,6 +124,9 @@ internal static partial class Program
         Assert(left.Columns[2].DisplayIndex == 1 && right.Columns[2].DisplayIndex == 1 &&
             right.Columns[2].Width.Value == 120 && left[1, 0].InheritedStyle.BackColor == Color.Beige,
             "Restore order, width and column style by field after regeneration");
+        sortAction.DoDefaultAction();
+        Assert(view.SortPriority(price) == 0 && view.SortPriority(quantity) == 0,
+            "An old accessible header must not act on a replacement column");
 
         // Hiding or copy-protecting an identity must also redact the generated form's group heading.
         string identity = session.FieldId(source.All().Id);

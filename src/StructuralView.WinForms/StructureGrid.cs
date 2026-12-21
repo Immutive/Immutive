@@ -180,9 +180,18 @@ public sealed partial class StructureGrid : DataGridView
                 ClearHeaderMenus();
                 Columns.Clear();
                 foreach (var field in fields)
-                    Columns.Add(field.Summary || field.Table
-                        ? new DataGridViewButtonColumn { HeaderText = field.Label }
-                        : new DataGridViewTextBoxColumn { HeaderText = field.Label, SortMode = DataGridViewColumnSortMode.NotSortable });
+                {
+                    DataGridViewColumn column = field.Summary || field.Table
+                        ? new DataGridViewButtonColumn()
+                        : new DataGridViewTextBoxColumn { SortMode = DataGridViewColumnSortMode.NotSortable };
+                    if (rowView != null && column is DataGridViewTextBoxColumn)
+                    {
+                        column.HeaderCell = new SortHeader();
+                        column.SortMode = DataGridViewColumnSortMode.Programmatic;
+                    }
+                    column.HeaderText = field.Label;
+                    Columns.Add(column);
+                }
                 if (rowView != null) InstallHeaderMenus();
             }
             if (data.Length > 0) Rows.Add(data.Length);

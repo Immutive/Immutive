@@ -79,7 +79,14 @@ Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) w
 
 On Windows, run `dotnet run --project examples/DesktopPlayground -c Release -- --check` to check [assistive technology access](../examples/DesktopPlayground/AutomationClient.cs), [text scaling and focus](../examples/DesktopPlayground/VisualAccess.cs) and [pasting after moving a column](../examples/DesktopPlayground/OrderTransfer.cs). By default, the two rows are supplied in memory. Add `--clipboard` only on a disposable Windows runner. This option overwrites the system clipboard.
 
-A Windows UI Automation client reads the field name, value and cleared error. On the web, [Chromium's accessibility tree](../site/smoke.py) reveals whether an open menu or unsubmitted filter text becomes part of a column name. These checks do not establish what a person hears, how touch feels or how a physical high-DPI display, a Windows contrast theme or Excel itself behaves.
+A Windows UI Automation client reads the field name, value and cleared error. On the web, [Chromium's accessibility tree](../site/smoke.py) reveals whether an open menu or unsubmitted filter text becomes part of a column name.
+
+On a disposable GitHub-hosted Windows runner, a [separate check](../eng/WindowsInput/check.ps1) loads the published DLLs from the Windows Playground or the app built from the unpublished packages.
+
+- With 50 of 10,000 rows visible, activate the WinForms Price header and then the WPF header. Run the sequence once with Windows synthetic touch and once with UI Automation `Invoke`. Both grids must show the first ID changing from 10000 to 9951 and back to 10000. Check direction, priority and notification count. The draft must stay unchanged.
+- Enable a Windows contrast theme and start a fresh process. Check an invalid price and its correction, colours, diagnostics, focus, layout and taps with text enlarged to 150%. Restore the setting on exit. Running the app with `--check` does not change the Windows theme.
+
+The log reports monitor DPI separately from font size. Enlarging text at 96 DPI does not test a 144 DPI display. These checks cannot assess what a person hears, how physical touch feels or how Excel itself behaves.
 
 ## Measure field extensions and evaluation
 
