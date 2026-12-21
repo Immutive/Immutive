@@ -4,7 +4,7 @@
 
 The standard checks use an order with 512 lines. They measure how much it costs to count changes once, stop at the first change or keep details for reuse. Timing excludes input construction and correctness checks. Display tests change the language and number format while reusing the same comparison.
 
-**Match the measurement to your operation.** The most recent full comparison in the table uses `0.4.0-alpha.1` (52884938f6e1). This table has no competitor run for the final v0.4.0 binary.
+**Match the measurement to your operation.** The latest full comparison uses a source build of main at `5c9a26e12f98`. The version `0.4.0` comes from the development project. The published v0.4.0 binary and the unpublished 1.0.0 package are separate builds.
 
 | Question | What to measure |
 |---|---|
@@ -22,19 +22,27 @@ The [comparison procedures and feature matrix](Competitors/README.md) cover unit
 
 | Start (UTC) | Version and commit | Report (Japanese) | Data |
 |---|---|---|---|
+| 2026-12-21 04:30 | 0.4.0 (development 5c9a26e12f98) | [Price differences, calculated amounts and reuse](Competitors/results/2026-12-21T043051Z-5c9a26e12f98/README.md) | [All measurements](Competitors/results/2026-12-21T043051Z-5c9a26e12f98/measurements.tsv) |
 | 2026-12-17 23:34 | 0.4.0-alpha.1 (52884938f6e1) | [Selection, comparison rules and calculated fields before v0.4.0](Competitors/results/2026-12-17T233433Z-52884938f6e1/README.md) | [All measurements](Competitors/results/2026-12-17T233433Z-52884938f6e1/measurements.tsv) |
 | 2026-12-16 23:37 | 0.3.0-alpha.1 (5d423145fb45) | [After changing how lines with gaps in their IDs are matched](Competitors/results/2026-12-16T233718Z-5d423145fb45/README.md) | [All measurements](Competitors/results/2026-12-16T233718Z-5d423145fb45/measurements.tsv) |
 | 2026-12-16 22:51 | 0.3.0-alpha.1 (bb22518c0c76) | [Changes, computed fields and notifications](Competitors/results/2026-12-16T225112Z-bb22518c0c76/README.md) | [All measurements](Competitors/results/2026-12-16T225112Z-bb22518c0c76/measurements.tsv) |
 
-**Historical example for the next two paragraphs.** [0.3.0-alpha.1, 5d423145fb45](Competitors/results/2026-12-16T233718Z-5d423145fb45/README.md), Linux x64, Xeon Platinum 8573C, SDK 11.0.101, .NET 10.0.16 and 11.0.1. Compare the same operation on the same runtime.
+The [run on main](https://github.com/Immutive/StructuralView/actions/runs/50728531845) included two operations on orders with 1,024 lines. The first retrieves all 103 price differences after changing the first price and every tenth price thereafter. The second calculates amounts and retrieves the ID and both values for the changed last line. The specialized dictionary assumes both inputs contain the same set of IDs.
 
-At commit `5d423145fb45`, obtaining all 103 unit price changes among 1,024 lines took 200 µs on .NET 10 and 246 µs on .NET 11 with a generated StructuralView schema. Three external libraries measured on the same input took 516–4,394 µs and 513–4,606 µs respectively. The additional information returned varies by library. When only the count was needed, `VisitChanges` took 73–74 µs.
+| Operation | Implementation | .NET 10.0.16 (µs / B) | .NET 11.0.1 (µs / B) |
+|---|---|---:|---:|
+| Prices | StructuralView | 125.89 / 108,456 | 148.38 / 108,272 |
+| Prices | CompareNETObjects | 2,970.69 / 4,055,568 | 2,790.42 / 3,973,416 |
+| Prices | SmartObjectDiffKit | 286.92 / 574,624 | 288.98 / 574,624 |
+| Prices | ObjectDiff.Net | 345.64 / 670,240 | 335.80 / 670,232 |
+| Amounts | StructuralView | 83.38 / 29,560 | 99.73 / 29,392 |
+| Amounts | Dictionary | 9.33 / 22,312 | 9.36 / 22,312 |
 
-For 1,024 calculated amounts with only the last amount changed, a specialized dictionary implementation assuming identical sets of IDs took about 12 µs. StructuralView took 128–159 µs. Compared with the previous run, StructuralView allocated 44,384 fewer bytes per operation in each of three scenarios (no changes, last only and all lines changed).
+Values are medians across four processes on Linux x64 (AMD EPYC 9V45). All 384 measured cases on each runtime matched the expected results. Compare values for the same operation and runtime. The resource budget limited aqua-graphcompare to 128 lines.
 
 ### Comparing change counts with the unpublished 1.0.0 package
 
-[Run started 2026-12-21 03:52:15 UTC](https://github.com/Immutive/StructuralView/actions/runs/50723641614/job/156521663734). The Core package came from the test merge of PR #262 (`e636999`) at `7f5a2bed2a81bb74930cd4ecfd1f738231a5359f46c6437aa58f43020f4a9b75`. This check covers price changes only. The full comparison above and measurements on main after integration are separate evaluations.
+[Run started 2026-12-21 03:52:15 UTC](https://github.com/Immutive/StructuralView/actions/runs/50723641614/job/156521663734). The Core package came from the test merge of PR #262 (`e636999`) at `7f5a2bed2a81bb74930cd4ecfd1f738231a5359f46c6437aa58f43020f4a9b75`. This check covers price changes only. The inputs and procedure differ from the full comparison above.
 
 ```sh
 python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external

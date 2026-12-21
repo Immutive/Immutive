@@ -1,0 +1,487 @@
+runtime	10.0.16	X64	2
+feature	diff-key	StructuralView	ID 73 の単価 10→20
+feature	diff-duplicate	StructuralView	ArgumentException
+feature	diff-reorder	StructuralView	1 件
+feature	diff-mixed	StructuralView	4 件
+feature	diff-empty	StructuralView	1 件
+feature	diff-key	Reflection	ID 73 の単価 10→20
+feature	diff-duplicate	Reflection	ArgumentException
+feature	diff-reorder	Reflection	1 件
+feature	diff-mixed	Reflection	4 件
+feature	diff-empty	Reflection	1 件
+feature	diff-key	CompareNETObjects	ID 73 の単価 10→20
+feature	diff-duplicate	CompareNETObjects	5 件
+feature	diff-reorder	CompareNETObjects	0 件
+feature	diff-mixed	CompareNETObjects	3 件
+feature	diff-empty	CompareNETObjects	4 件
+feature	diff-key	SmartObjectDiffKit	ID 73 の単価 10→20
+feature	diff-duplicate	SmartObjectDiffKit	1 件
+feature	diff-reorder	SmartObjectDiffKit	0 件
+feature	diff-mixed	SmartObjectDiffKit	3 件
+feature	diff-empty	SmartObjectDiffKit	1 件
+feature	diff-key	ObjectDiff.Net	ID 73 の単価 10→20
+feature	diff-duplicate	ObjectDiff.Net	ObjectDiffException
+feature	diff-reorder	ObjectDiff.Net	0 件
+feature	diff-mixed	ObjectDiff.Net	3 件
+feature	diff-empty	ObjectDiff.Net	1 件
+feature	diff-key	aqua-graphcompare	ID 73 の単価 10→20
+feature	diff-duplicate	aqua-graphcompare	2 件
+feature	diff-reorder	aqua-graphcompare	0 件
+feature	diff-mixed	aqua-graphcompare	5 件
+feature	diff-empty	aqua-graphcompare	2 件
+feature	diff-nested	StructuralView	1 件
+feature	diff-nested	Reflection	1 件
+feature	diff-nested	CompareNETObjects	1 件
+feature	diff-nested	SmartObjectDiffKit	1 件
+feature	diff-nested	ObjectDiff.Net	1 件
+feature	diff-nested	aqua-graphcompare	1 件
+feature	diff-parent	StructuralView	1 件
+feature	diff-parent	Reflection	1 件
+feature	diff-parent	CompareNETObjects	1 件
+feature	diff-parent	SmartObjectDiffKit	1 件
+feature	diff-parent	ObjectDiff.Net	1 件
+feature	diff-parent	aqua-graphcompare	1 件
+feature	diff-missing-null	StructuralView	1 件
+feature	diff-missing-null	Reflection	1 件
+feature	diff-missing-null	CompareNETObjects	1 件
+feature	diff-missing-null	SmartObjectDiffKit	1 件
+feature	diff-missing-null	ObjectDiff.Net	1 件
+feature	diff-missing-null	aqua-graphcompare	1 件
+feature	diff-null-zero	StructuralView	1 件
+feature	diff-null-zero	Reflection	1 件
+feature	diff-null-zero	CompareNETObjects	1 件
+feature	diff-null-zero	SmartObjectDiffKit	1 件
+feature	diff-null-zero	ObjectDiff.Net	1 件
+feature	diff-null-zero	aqua-graphcompare	3 件
+feature	diff-cell	StructuralView	1 件
+feature	diff-cell	Reflection	1 件
+feature	diff-cell	CompareNETObjects	2 件
+feature	diff-cell	SmartObjectDiffKit	1 件
+feature	diff-cell	ObjectDiff.Net	1 件
+feature	diff-cell	aqua-graphcompare	2 件
+feature	diff-shape	StructuralView	1 件
+feature	diff-shape	Reflection	1 件
+feature	diff-shape	CompareNETObjects	0 件
+feature	diff-shape	SmartObjectDiffKit	0 件
+feature	diff-shape	ObjectDiff.Net	0 件
+feature	diff-shape	aqua-graphcompare	0 件
+case	full	1024	none	aqua-graphcompare	budget
+case	count	1024	none	aqua-graphcompare	budget
+case	any	1024	none	aqua-graphcompare	budget
+case	full	1024	first	aqua-graphcompare	budget
+case	count	1024	first	aqua-graphcompare	budget
+case	any	1024	first	aqua-graphcompare	budget
+case	full	1024	last	aqua-graphcompare	budget
+case	count	1024	last	aqua-graphcompare	budget
+case	any	1024	last	aqua-graphcompare	budget
+case	full	1024	sparse	aqua-graphcompare	budget
+case	count	1024	sparse	aqua-graphcompare	budget
+case	any	1024	sparse	aqua-graphcompare	budget
+case	full	1024	all	aqua-graphcompare	budget
+case	count	1024	all	aqua-graphcompare	budget
+case	any	1024	all	aqua-graphcompare	budget
+case	full	4096	none	aqua-graphcompare	budget
+case	count	4096	none	aqua-graphcompare	budget
+case	any	4096	none	aqua-graphcompare	budget
+case	full	4096	first	aqua-graphcompare	budget
+case	count	4096	first	aqua-graphcompare	budget
+case	any	4096	first	aqua-graphcompare	budget
+case	full	4096	last	aqua-graphcompare	budget
+case	count	4096	last	aqua-graphcompare	budget
+case	any	4096	last	aqua-graphcompare	budget
+case	full	4096	sparse	aqua-graphcompare	budget
+case	count	4096	sparse	aqua-graphcompare	budget
+case	any	4096	sparse	aqua-graphcompare	budget
+case	full	4096	all	aqua-graphcompare	budget
+case	count	4096	all	aqua-graphcompare	budget
+case	any	4096	all	aqua-graphcompare	budget
+feature	view-membership	Mapster+CompareNETObjects	追加・削除・金額、長さが変わると件数も通知
+feature	view-selection	StructuralView	ID 7 の金額を復元して比較、40 → 42
+feature	view-selection	GraphQL	ID 7 の金額を両側で取得、40 → 42
+feature	view-membership	StructuralView	追加・削除・金額・残存キー順
+feature	view-membership	Newtonsoft.Json+JsonDiffPatch.Net	追加・削除・金額とパッチ適用
+feature	view-membership	System.Text.Json+SystemTextJson.JsonDiffPatch	追加・削除・金額とパッチ適用
+case	full	128	none	StructuralView	ok	256	14.645406	8392.000
+case	count	128	none	StructuralView	ok	256	14.538445	8392.000
+case	any	128	none	StructuralView	ok	256	14.965184	8296.000
+case	full	128	none	Reflection	ok	256	14.975629	8392.000
+case	count	128	none	Reflection	ok	256	14.672871	8392.000
+case	any	128	none	Reflection	ok	256	14.815387	8296.000
+case	full	128	none	CompareNETObjects	ok	8	309.709000	509216.000
+case	count	128	none	CompareNETObjects	ok	8	313.032875	509216.000
+case	any	128	none	CompareNETObjects	ok	8	318.779125	509216.000
+case	full	128	none	SmartObjectDiffKit	ok	64	35.328516	62872.000
+case	count	128	none	SmartObjectDiffKit	ok	64	35.228531	62872.000
+case	any	128	none	SmartObjectDiffKit	ok	64	36.253984	62872.000
+case	full	128	none	ObjectDiff.Net	ok	64	40.989406	76416.000
+case	count	128	none	ObjectDiff.Net	ok	64	41.376094	76416.000
+case	any	128	none	ObjectDiff.Net	ok	64	39.370266	76416.000
+case	full	128	none	aqua-graphcompare	ok	1	91157.462000	60864104.000
+case	count	128	none	aqua-graphcompare	ok	1	90349.612000	60864104.000
+case	any	128	none	aqua-graphcompare	ok	1	90914.725000	60864104.000
+case	count	128	none	VisitChanges	ok	512	5.571521	5912.000
+case	any	128	none	VisitChanges	ok	512	5.579797	5912.000
+case	full	128	first	StructuralView	ok	256	15.539293	11400.000
+case	count	128	first	StructuralView	ok	256	16.892277	11368.000
+case	any	128	first	StructuralView	ok	1024	3.499036	10440.000
+case	full	128	first	Reflection	ok	256	15.657086	11400.000
+case	count	128	first	Reflection	ok	256	15.467426	11368.000
+case	any	128	first	Reflection	ok	512	5.668604	10440.000
+case	full	128	first	CompareNETObjects	ok	4	322.011500	509424.000
+case	count	128	first	CompareNETObjects	ok	4	477.959500	509424.000
+case	any	128	first	CompareNETObjects	ok	16	95.626312	173360.000
+case	full	128	first	SmartObjectDiffKit	ok	64	36.498250	63064.000
+case	count	128	first	SmartObjectDiffKit	ok	64	36.069016	63064.000
+case	any	128	first	SmartObjectDiffKit	ok	64	36.178703	63064.000
+case	full	128	first	ObjectDiff.Net	ok	64	40.488031	76520.000
+case	count	128	first	ObjectDiff.Net	ok	64	40.159422	76520.000
+case	any	128	first	ObjectDiff.Net	ok	64	40.533250	76520.000
+case	full	128	first	aqua-graphcompare	ok	1	91734.196000	60864272.000
+case	count	128	first	aqua-graphcompare	ok	1	91364.278000	60864272.000
+case	any	128	first	aqua-graphcompare	ok	1	91400.403000	60864272.000
+case	count	128	first	VisitChanges	ok	512	5.437686	5912.000
+case	any	128	first	VisitChanges	ok	1024	2.630027	5912.000
+case	full	128	last	StructuralView	ok	256	15.083648	11400.000
+case	count	128	last	StructuralView	ok	256	14.886316	11368.000
+case	any	128	last	StructuralView	ok	256	14.939094	11192.000
+case	full	128	last	Reflection	ok	256	15.188137	11400.000
+case	count	128	last	Reflection	ok	256	14.874852	11368.000
+case	any	128	last	Reflection	ok	256	14.753027	11192.000
+case	full	128	last	CompareNETObjects	ok	8	313.881750	509424.000
+case	count	128	last	CompareNETObjects	ok	8	309.224500	509424.000
+case	any	128	last	CompareNETObjects	ok	8	299.088000	506608.000
+case	full	128	last	SmartObjectDiffKit	ok	64	43.957813	63064.000
+case	count	128	last	SmartObjectDiffKit	ok	64	37.292437	63064.000
+case	any	128	last	SmartObjectDiffKit	ok	64	37.324516	63064.000
+case	full	128	last	ObjectDiff.Net	ok	64	41.561375	76520.000
+case	count	128	last	ObjectDiff.Net	ok	64	42.079031	76520.000
+case	any	128	last	ObjectDiff.Net	ok	64	41.575781	76520.000
+case	full	128	last	aqua-graphcompare	ok	1	89806.995000	60864272.000
+case	count	128	last	aqua-graphcompare	ok	1	91025.586000	60864272.000
+case	any	128	last	aqua-graphcompare	ok	1	89734.385000	60864272.000
+case	count	128	last	VisitChanges	ok	512	5.438490	5912.000
+case	any	128	last	VisitChanges	ok	512	5.415172	5912.000
+case	full	128	sparse	StructuralView	ok	128	17.397063	18912.000
+case	count	128	sparse	StructuralView	ok	128	17.306609	18784.000
+case	any	128	sparse	StructuralView	ok	1024	3.671611	10440.000
+case	full	128	sparse	Reflection	ok	128	17.558867	18912.000
+case	count	128	sparse	Reflection	ok	128	17.133539	18784.000
+case	any	128	sparse	Reflection	ok	1024	3.805279	10440.000
+case	full	128	sparse	CompareNETObjects	ok	8	325.133625	511488.000
+case	count	128	sparse	CompareNETObjects	ok	8	321.226500	511488.000
+case	any	128	sparse	CompareNETObjects	ok	32	100.689281	173360.000
+case	full	128	sparse	SmartObjectDiffKit	ok	64	37.954844	64936.000
+case	count	128	sparse	SmartObjectDiffKit	ok	64	38.579219	64936.000
+case	any	128	sparse	SmartObjectDiffKit	ok	64	37.977375	64936.000
+case	full	128	sparse	ObjectDiff.Net	ok	64	42.818125	77336.000
+case	count	128	sparse	ObjectDiff.Net	ok	64	43.208562	77336.000
+case	any	128	sparse	ObjectDiff.Net	ok	64	42.704203	77336.000
+case	full	128	sparse	aqua-graphcompare	ok	1	91109.914000	60865856.000
+case	count	128	sparse	aqua-graphcompare	ok	1	89929.030000	60865856.000
+case	any	128	sparse	aqua-graphcompare	ok	1	90118.686000	60865856.000
+case	count	128	sparse	VisitChanges	ok	512	5.486197	5912.000
+case	any	128	sparse	VisitChanges	ok	1024	2.567326	5912.000
+case	full	128	all	StructuralView	ok	64	33.688703	67696.000
+case	count	128	all	StructuralView	ok	64	32.798922	66648.000
+case	any	128	all	StructuralView	ok	1024	3.345963	10440.000
+case	full	128	all	Reflection	ok	64	34.701484	67696.000
+case	count	128	all	Reflection	ok	64	32.852750	66648.000
+case	any	128	all	Reflection	ok	1024	3.303369	10440.000
+case	full	128	all	CompareNETObjects	ok	8	322.936625	530832.000
+case	count	128	all	CompareNETObjects	ok	8	325.559375	530832.000
+case	any	128	all	CompareNETObjects	ok	32	95.004156	173360.000
+case	full	128	all	SmartObjectDiffKit	ok	64	38.416312	82440.000
+case	count	128	all	SmartObjectDiffKit	ok	64	38.216484	82440.000
+case	any	128	all	SmartObjectDiffKit	ok	64	40.212453	82440.000
+case	full	128	all	ObjectDiff.Net	ok	64	41.608328	84720.000
+case	count	128	all	ObjectDiff.Net	ok	64	43.441250	84720.000
+case	any	128	all	ObjectDiff.Net	ok	64	43.013891	84720.000
+case	full	128	all	aqua-graphcompare	ok	1	90355.485000	60880600.000
+case	count	128	all	aqua-graphcompare	ok	1	91159.629000	60880600.000
+case	any	128	all	aqua-graphcompare	ok	1	91545.242000	60880600.000
+case	count	128	all	VisitChanges	ok	512	5.878197	5912.000
+case	any	128	all	VisitChanges	ok	1024	2.776430	5912.000
+case	full	1024	none	StructuralView	ok	32	124.782875	27096.000
+case	count	1024	none	StructuralView	ok	16	155.220063	27096.000
+case	any	1024	none	StructuralView	ok	32	105.236469	27000.000
+case	full	1024	none	Reflection	ok	32	106.380687	27096.000
+case	count	1024	none	Reflection	ok	32	105.966625	27096.000
+case	any	1024	none	Reflection	ok	32	108.661656	27000.000
+case	full	1024	none	CompareNETObjects	ok	1	2957.998000	4035416.000
+case	count	1024	none	CompareNETObjects	ok	1	2951.599000	4035416.000
+case	any	1024	none	CompareNETObjects	ok	1	2894.112000	4035416.000
+case	full	1024	none	SmartObjectDiffKit	ok	8	287.108750	558456.000
+case	count	1024	none	SmartObjectDiffKit	ok	8	286.381375	558456.000
+case	any	1024	none	SmartObjectDiffKit	ok	8	287.366625	558456.000
+case	full	1024	none	ObjectDiff.Net	ok	8	351.900375	663136.000
+case	count	1024	none	ObjectDiff.Net	ok	8	351.553625	663136.000
+case	any	1024	none	ObjectDiff.Net	ok	8	353.512875	663136.000
+case	count	1024	none	VisitChanges	ok	64	35.207094	13640.000
+case	any	1024	none	VisitChanges	ok	64	35.408953	13640.000
+case	full	1024	first	StructuralView	ok	32	107.989063	30328.000
+case	count	1024	first	StructuralView	ok	32	107.147156	30296.000
+case	any	1024	first	StructuralView	ok	256	13.956082	18840.000
+case	full	1024	first	Reflection	ok	32	107.743375	30328.000
+case	count	1024	first	Reflection	ok	32	107.996281	30296.000
+case	any	1024	first	Reflection	ok	256	14.575730	18840.000
+case	full	1024	first	CompareNETObjects	ok	1	2954.964000	4035624.000
+case	count	1024	first	CompareNETObjects	ok	1	4781.984000	4035824.000
+case	any	1024	first	CompareNETObjects	ok	2	729.797500	1348456.000
+case	full	1024	first	SmartObjectDiffKit	ok	8	278.165125	558648.000
+case	count	1024	first	SmartObjectDiffKit	ok	8	281.710625	558648.000
+case	any	1024	first	SmartObjectDiffKit	ok	8	276.923375	558648.000
+case	full	1024	first	ObjectDiff.Net	ok	8	337.325875	663240.000
+case	count	1024	first	ObjectDiff.Net	ok	8	347.717875	663240.000
+case	any	1024	first	ObjectDiff.Net	ok	8	332.723875	663240.000
+case	count	1024	first	VisitChanges	ok	64	35.049656	13640.000
+case	any	1024	first	VisitChanges	ok	256	12.800746	13640.000
+case	full	1024	last	StructuralView	ok	32	105.643031	30328.000
+case	count	1024	last	StructuralView	ok	32	106.101219	30296.000
+case	any	1024	last	StructuralView	ok	32	106.430156	30120.000
+case	full	1024	last	Reflection	ok	32	106.951250	30328.000
+case	count	1024	last	Reflection	ok	32	106.965969	30296.000
+case	any	1024	last	Reflection	ok	32	108.022563	30120.000
+case	full	1024	last	CompareNETObjects	ok	1	2809.515000	4035656.000
+case	count	1024	last	CompareNETObjects	ok	1	2775.663000	4035656.000
+case	any	1024	last	CompareNETObjects	ok	1	2753.860000	4032840.000
+case	full	1024	last	SmartObjectDiffKit	ok	8	278.930000	558648.000
+case	count	1024	last	SmartObjectDiffKit	ok	8	273.090000	558648.000
+case	any	1024	last	SmartObjectDiffKit	ok	8	276.371250	558648.000
+case	full	1024	last	ObjectDiff.Net	ok	8	341.916625	663240.000
+case	count	1024	last	ObjectDiff.Net	ok	8	337.528750	663240.000
+case	any	1024	last	ObjectDiff.Net	ok	8	354.616875	663240.000
+case	count	1024	last	VisitChanges	ok	64	35.550109	13640.000
+case	any	1024	last	VisitChanges	ok	64	35.458562	13640.000
+case	full	1024	sparse	StructuralView	ok	16	125.290500	108456.000
+case	count	1024	sparse	StructuralView	ok	16	126.856062	107608.000
+case	any	1024	sparse	StructuralView	ok	256	13.845016	18840.000
+case	full	1024	sparse	Reflection	ok	16	131.712063	108456.000
+case	count	1024	sparse	Reflection	ok	16	131.222563	107608.000
+case	any	1024	sparse	Reflection	ok	256	15.187512	18840.000
+case	full	1024	sparse	CompareNETObjects	ok	1	2953.411000	4055568.000
+case	count	1024	sparse	CompareNETObjects	ok	1	2852.098000	4055568.000
+case	any	1024	sparse	CompareNETObjects	ok	4	739.947750	1348456.000
+case	full	1024	sparse	SmartObjectDiffKit	ok	8	285.757875	574624.000
+case	count	1024	sparse	SmartObjectDiffKit	ok	8	287.535625	574624.000
+case	any	1024	sparse	SmartObjectDiffKit	ok	8	279.880250	574624.000
+case	full	1024	sparse	ObjectDiff.Net	ok	8	335.892375	670240.000
+case	count	1024	sparse	ObjectDiff.Net	ok	8	346.859000	670240.000
+case	any	1024	sparse	ObjectDiff.Net	ok	8	350.538250	670240.000
+case	count	1024	sparse	VisitChanges	ok	64	36.544266	13640.000
+case	any	1024	sparse	VisitChanges	ok	256	12.828090	13640.000
+case	full	1024	all	StructuralView	ok	8	248.405250	498632.000
+case	count	1024	all	StructuralView	ok	8	241.482250	490416.000
+case	any	1024	all	StructuralView	ok	256	13.190707	18840.000
+case	full	1024	all	Reflection	ok	16	260.716937	498632.000
+case	count	1024	all	Reflection	ok	8	244.459375	490416.000
+case	any	1024	all	Reflection	ok	256	14.542320	18840.000
+case	full	1024	all	CompareNETObjects	ok	1	2923.647000	4230832.000
+case	count	1024	all	CompareNETObjects	ok	1	2816.905000	4230832.000
+case	any	1024	all	CompareNETObjects	ok	4	718.260000	1348456.000
+case	full	1024	all	SmartObjectDiffKit	ok	8	295.530125	714288.000
+case	count	1024	all	SmartObjectDiffKit	ok	8	291.059625	714288.000
+case	any	1024	all	SmartObjectDiffKit	ok	8	291.481625	714288.000
+case	full	1024	all	ObjectDiff.Net	ok	8	360.721125	728856.000
+case	count	1024	all	ObjectDiff.Net	ok	8	354.816000	728856.000
+case	any	1024	all	ObjectDiff.Net	ok	8	361.253250	728856.000
+case	count	1024	all	VisitChanges	ok	64	38.563719	13640.000
+case	any	1024	all	VisitChanges	ok	256	12.555840	13640.000
+case	full	4096	none	StructuralView	ok	8	412.521875	91224.000
+case	count	4096	none	StructuralView	ok	8	416.380250	91224.000
+case	any	4096	none	StructuralView	ok	8	415.254875	91128.000
+case	full	4096	none	Reflection	ok	8	419.941750	91224.000
+case	count	4096	none	Reflection	ok	8	420.947125	91224.000
+case	any	4096	none	Reflection	ok	8	419.381000	91128.000
+case	full	4096	none	CompareNETObjects	ok	1	18245.391000	16211632.000
+case	count	4096	none	CompareNETObjects	ok	1	18304.811000	16193016.000
+case	any	4096	none	CompareNETObjects	ok	1	18653.647000	16193016.000
+case	full	4096	none	SmartObjectDiffKit	ok	2	1296.964000	2014512.000
+case	count	4096	none	SmartObjectDiffKit	ok	2	1421.042000	2014512.000
+case	any	4096	none	SmartObjectDiffKit	ok	1	1214.935000	2014512.000
+case	full	4096	none	ObjectDiff.Net	ok	2	1756.243000	2766088.000
+case	count	4096	none	ObjectDiff.Net	ok	2	1477.952500	2766088.000
+case	any	4096	none	ObjectDiff.Net	ok	2	1447.902000	2766088.000
+case	count	4096	none	VisitChanges	ok	16	149.256063	40136.000
+case	any	4096	none	VisitChanges	ok	16	134.216500	40136.000
+case	full	4096	first	StructuralView	ok	8	410.547625	95224.000
+case	count	4096	first	StructuralView	ok	8	420.937125	95192.000
+case	any	4096	first	StructuralView	ok	64	47.664812	47640.000
+case	full	4096	first	Reflection	ok	8	502.585375	95224.000
+case	count	4096	first	Reflection	ok	8	418.433375	95192.000
+case	any	4096	first	Reflection	ok	64	52.106047	47640.000
+case	full	4096	first	CompareNETObjects	ok	1	18968.273000	16193424.000
+case	count	4096	first	CompareNETObjects	ok	1	17491.892000	16193424.000
+case	any	4096	first	CompareNETObjects	ok	1	3586.457000	5444552.000
+case	full	4096	first	SmartObjectDiffKit	ok	2	1214.805500	2014704.000
+case	count	4096	first	SmartObjectDiffKit	ok	2	1206.082000	2014704.000
+case	any	4096	first	SmartObjectDiffKit	ok	1	1179.362000	2014704.000
+case	full	4096	first	ObjectDiff.Net	ok	2	1380.585500	2766192.000
+case	count	4096	first	ObjectDiff.Net	ok	2	1354.341000	2766192.000
+case	any	4096	first	ObjectDiff.Net	ok	2	2245.496500	2766192.000
+case	count	4096	first	VisitChanges	ok	16	135.903437	40136.000
+case	any	4096	first	VisitChanges	ok	64	45.928594	40136.000
+case	full	4096	last	StructuralView	ok	8	426.899875	95224.000
+case	count	4096	last	StructuralView	ok	8	424.074375	95192.000
+case	any	4096	last	StructuralView	ok	8	426.774750	95016.000
+case	full	4096	last	Reflection	ok	8	425.684375	95224.000
+case	count	4096	last	Reflection	ok	8	425.720625	95192.000
+case	any	4096	last	Reflection	ok	8	425.022000	95016.000
+case	full	4096	last	CompareNETObjects	ok	1	17267.003000	16193400.000
+case	count	4096	last	CompareNETObjects	ok	1	16832.306000	16193456.000
+case	any	4096	last	CompareNETObjects	ok	1	16821.170000	16190640.000
+case	full	4096	last	SmartObjectDiffKit	ok	2	1127.297500	2014704.000
+case	count	4096	last	SmartObjectDiffKit	ok	2	1114.103000	2014704.000
+case	any	4096	last	SmartObjectDiffKit	ok	1	1104.279000	2014704.000
+case	full	4096	last	ObjectDiff.Net	ok	2	2113.194500	2766192.000
+case	count	4096	last	ObjectDiff.Net	ok	2	1514.052500	2766192.000
+case	any	4096	last	ObjectDiff.Net	ok	2	1580.347500	2766192.000
+case	count	4096	last	VisitChanges	ok	16	152.104750	40136.000
+case	any	4096	last	VisitChanges	ok	16	138.509250	40136.000
+case	full	4096	sparse	StructuralView	ok	4	496.805500	414624.000
+case	count	4096	sparse	StructuralView	ok	8	492.174625	411320.000
+case	any	4096	sparse	StructuralView	ok	64	48.155563	47640.000
+case	full	4096	sparse	Reflection	ok	4	493.598250	414624.000
+case	count	4096	sparse	Reflection	ok	8	494.264125	411320.000
+case	any	4096	sparse	Reflection	ok	64	51.733297	47640.000
+case	full	4096	sparse	CompareNETObjects	ok	1	19599.206000	16294664.000
+case	count	4096	sparse	CompareNETObjects	ok	1	18350.790000	16275992.000
+case	any	4096	sparse	CompareNETObjects	ok	1	2992.511000	5444608.000
+case	full	4096	sparse	SmartObjectDiffKit	ok	2	1112.986500	2078624.000
+case	count	4096	sparse	SmartObjectDiffKit	ok	2	1111.879500	2078624.000
+case	any	4096	sparse	SmartObjectDiffKit	ok	1	1096.907000	2078624.000
+case	full	4096	sparse	ObjectDiff.Net	ok	2	1589.331000	2794120.000
+case	count	4096	sparse	ObjectDiff.Net	ok	2	1576.806500	2794120.000
+case	any	4096	sparse	ObjectDiff.Net	ok	2	1667.488500	2794120.000
+case	count	4096	sparse	VisitChanges	ok	16	143.230750	40136.000
+case	any	4096	sparse	VisitChanges	ok	32	51.313469	40136.000
+case	full	4096	all	StructuralView	ok	2	1072.660500	1975928.000
+case	count	4096	all	StructuralView	ok	2	1011.603000	1943136.000
+case	any	4096	all	StructuralView	ok	64	52.345016	47640.000
+case	full	4096	all	Reflection	ok	2	1024.723000	1975928.000
+case	count	4096	all	Reflection	ok	4	1021.297750	1943136.000
+case	any	4096	all	Reflection	ok	64	55.628719	47640.000
+case	full	4096	all	CompareNETObjects	ok	1	19429.690000	17003080.000
+case	count	4096	all	CompareNETObjects	ok	1	19021.874000	17003080.000
+case	any	4096	all	CompareNETObjects	ok	1	3126.713000	5444608.000
+case	full	4096	all	SmartObjectDiffKit	ok	1	1210.388000	2637336.000
+case	count	4096	all	SmartObjectDiffKit	ok	2	1171.254500	2637336.000
+case	any	4096	all	SmartObjectDiffKit	ok	2	1188.270000	2637336.000
+case	full	4096	all	ObjectDiff.Net	ok	1	1514.878000	3028464.000
+case	count	4096	all	ObjectDiff.Net	ok	2	1520.687000	3028464.000
+case	any	4096	all	ObjectDiff.Net	ok	2	1453.986000	3028464.000
+case	count	4096	all	VisitChanges	ok	16	151.455688	40136.000
+case	any	4096	all	VisitChanges	ok	64	50.177828	40136.000
+case	read	1	none	StructuralView	ok	4096	0.269858	1696.000
+case	pair	1	none	StructuralView	ok	8192	0.441794	2064.000
+case	pair	1	last	StructuralView	ok	4096	0.570681	2360.000
+case	read	1	none	Mapster	ok	524288	0.006163	24.000
+case	pair	1	none	Mapster	ok	262144	0.010770	48.000
+case	pair	1	last	Mapster	ok	262144	0.011824	48.000
+case	read	1	none	Mapperly	ok	524288	0.006808	24.000
+case	pair	1	none	Mapperly	ok	262144	0.011077	48.000
+case	pair	1	last	Mapperly	ok	262144	0.012045	48.000
+case	read	1	none	DeltaMapper	ok	16384	0.131534	384.000
+case	pair	1	none	DeltaMapper	ok	4096	0.699228	1432.000
+case	pair	1	last	DeltaMapper	ok	4096	0.768918	1536.000
+case	read	1	none	Mapsicle.Audit	ok	65536	0.054894	48.000
+case	pair	1	none	Mapsicle.Audit	ok	16384	0.150629	176.000
+case	pair	1	last	Mapsicle.Audit	ok	16384	0.216528	288.000
+case	read	1	none	JetMapper	ok	2048	1.008501	1232.000
+case	pair	1	none	JetMapper	ok	1024	2.359570	3640.000
+case	pair	1	last	JetMapper	ok	1024	2.522110	3800.000
+case	keyed	128	none	StructuralView	ok	256	11.156500	7728.000
+case	keyed	128	none	Dictionary	ok	2048	1.159437	2784.000
+case	keyed	128	none	Mapster+Dictionary	ok	512	4.989217	11072.000
+case	keyed	128	none	Mapperly+Dictionary	ok	1024	2.499742	11072.000
+case	keyed	128	none	Mapster+CompareNETObjects	ok	8	316.993875	517536.000
+case	keyed	128	none	Newtonsoft.Json+JsonDiffPatch.Net	ok	64	40.443438	95144.000
+case	keyed	128	none	System.Text.Json+SystemTextJson.JsonDiffPatch	ok	128	29.056078	49360.000
+case	keyed	128	none	XmlSerializer+XMLUnit	ok	2	1125.460000	2142344.000
+case	keyed	128	last	StructuralView	ok	256	11.655266	11416.000
+case	keyed	128	last	Dictionary	ok	2048	1.147945	2872.000
+case	keyed	128	last	Mapster+Dictionary	ok	512	4.831264	11160.000
+case	keyed	128	last	Mapperly+Dictionary	ok	1024	2.503606	11160.000
+case	keyed	128	last	Mapster+CompareNETObjects	ok	8	438.462250	517800.000
+case	keyed	128	last	Newtonsoft.Json+JsonDiffPatch.Net	ok	64	74.094422	96104.000
+case	keyed	128	last	System.Text.Json+SystemTextJson.JsonDiffPatch	ok	64	30.053203	50088.000
+case	keyed	128	last	XmlSerializer+XMLUnit	ok	2	1172.932000	2142712.000
+case	keyed	128	all	StructuralView	ok	32	67.108250	150032.000
+case	keyed	128	all	Dictionary	ok	2048	1.722285	6960.000
+case	keyed	128	all	Mapster+Dictionary	ok	512	5.414391	15248.000
+case	keyed	128	all	Mapperly+Dictionary	ok	1024	2.936917	15248.000
+case	keyed	128	all	Mapster+CompareNETObjects	ok	8	331.279125	539232.000
+case	keyed	128	all	Newtonsoft.Json+JsonDiffPatch.Net	ok	32	86.035906	177296.000
+case	keyed	128	all	System.Text.Json+SystemTextJson.JsonDiffPatch	ok	64	55.105734	103776.000
+case	keyed	128	all	XmlSerializer+XMLUnit	ok	2	1241.555500	2166176.000
+case	keyed	1024	none	StructuralView	ok	32	80.152312	25648.000
+case	keyed	1024	none	Dictionary	ok	256	8.995305	22224.000
+case	keyed	1024	none	Mapster+Dictionary	ok	64	38.785000	87856.000
+case	keyed	1024	none	Mapperly+Dictionary	ok	128	20.539625	87856.000
+case	keyed	1024	none	Mapster+CompareNETObjects	ok	1	2963.767000	4101080.000
+case	keyed	1024	none	Newtonsoft.Json+JsonDiffPatch.Net	ok	8	330.575500	795432.000
+case	keyed	1024	none	System.Text.Json+SystemTextJson.JsonDiffPatch	ok	16	243.589188	434112.000
+case	keyed	1024	none	XmlSerializer+XMLUnit	ok	1	12747.827000	17172448.000
+case	keyed	1024	last	StructuralView	ok	32	83.344969	29560.000
+case	keyed	1024	last	Dictionary	ok	256	9.890562	22312.000
+case	keyed	1024	last	Mapster+Dictionary	ok	64	61.290703	87944.000
+case	keyed	1024	last	Mapperly+Dictionary	ok	64	44.186422	87944.000
+case	keyed	1024	last	Mapster+CompareNETObjects	ok	1	3077.299000	4101408.000
+case	keyed	1024	last	Newtonsoft.Json+JsonDiffPatch.Net	ok	8	355.113875	796392.000
+case	keyed	1024	last	System.Text.Json+SystemTextJson.JsonDiffPatch	ok	8	252.179625	434840.000
+case	keyed	1024	last	XmlSerializer+XMLUnit	ok	1	12305.498000	17172816.000
+case	keyed	1024	all	StructuralView	ok	4	540.151000	1160864.000
+case	keyed	1024	all	Dictionary	ok	256	12.307926	55144.000
+case	keyed	1024	all	Mapster+Dictionary	ok	64	44.632578	120776.000
+case	keyed	1024	all	Mapperly+Dictionary	ok	128	25.084891	120776.000
+case	keyed	1024	all	Mapster+CompareNETObjects	ok	1	3143.895000	4330664.000
+case	keyed	1024	all	Newtonsoft.Json+JsonDiffPatch.Net	ok	4	721.344000	1471512.000
+case	keyed	1024	all	System.Text.Json+SystemTextJson.JsonDiffPatch	ok	8	454.430750	888848.000
+case	keyed	1024	all	XmlSerializer+XMLUnit	ok	1	14217.294000	17361288.000
+case	four-any	1	none	StructuralView	ok	2048	0.935496	3024.000
+case	four-full	1	none	StructuralView	ok	4096	0.921728	3120.000
+case	four-reuse	1	none	StructuralView	ok	262144	0.008121	0.000
+case	four-any	1	none	Mapster	ok	262144	0.011960	64.000
+case	four-full	1	none	Mapster	ok	131072	0.021426	96.000
+case	four-reuse	1	none	Mapster	ok	262144	0.009622	0.000
+case	four-any	1	none	Mapperly	ok	262144	0.012084	64.000
+case	four-full	1	none	Mapperly	ok	131072	0.023721	96.000
+case	four-reuse	1	none	Mapperly	ok	262144	0.009856	0.000
+case	four-any	1	none	Mapsicle.Audit	ok	8192	0.310806	520.000
+case	four-full	1	none	Mapsicle.Audit	ok	8192	0.316667	520.000
+case	four-reuse	1	none	Mapsicle.Audit	ok	262144	0.009330	0.000
+case	four-any	1	first	StructuralView	ok	4096	0.497399	2160.000
+case	four-full	1	first	StructuralView	ok	2048	1.301144	3616.000
+case	four-reuse	1	first	StructuralView	ok	131072	0.025781	40.000
+case	four-any	1	first	Mapster	ok	262144	0.012997	64.000
+case	four-full	1	first	Mapster	ok	65536	0.047867	232.000
+case	four-reuse	1	first	Mapster	ok	131072	0.026543	48.000
+case	four-any	1	first	Mapperly	ok	262144	0.014846	64.000
+case	four-full	1	first	Mapperly	ok	65536	0.048293	232.000
+case	four-reuse	1	first	Mapperly	ok	131072	0.026548	48.000
+case	four-any	1	first	Mapsicle.Audit	ok	8192	0.384633	632.000
+case	four-full	1	first	Mapsicle.Audit	ok	8192	0.428672	672.000
+case	four-reuse	1	first	Mapsicle.Audit	ok	65536	0.039740	40.000
+case	four-any	1	last	StructuralView	ok	2048	0.961306	3112.000
+case	four-full	1	last	StructuralView	ok	2048	1.307355	3616.000
+case	four-reuse	1	last	StructuralView	ok	131072	0.026957	40.000
+case	four-any	1	last	Mapster	ok	262144	0.013156	64.000
+case	four-full	1	last	Mapster	ok	65536	0.046240	232.000
+case	four-reuse	1	last	Mapster	ok	131072	0.025900	48.000
+case	four-any	1	last	Mapperly	ok	262144	0.014435	64.000
+case	four-full	1	last	Mapperly	ok	65536	0.047531	232.000
+case	four-reuse	1	last	Mapperly	ok	131072	0.026352	48.000
+case	four-any	1	last	Mapsicle.Audit	ok	8192	0.365777	632.000
+case	four-full	1	last	Mapsicle.Audit	ok	8192	0.430015	672.000
+case	four-reuse	1	last	Mapsicle.Audit	ok	65536	0.038423	40.000
+case	four-any	1	all	StructuralView	ok	8192	0.469927	2160.000
+case	four-full	1	all	StructuralView	ok	1024	2.868833	5192.000
+case	four-reuse	1	all	StructuralView	ok	32768	0.074452	40.000
+case	four-any	1	all	Mapster	ok	262144	0.011099	64.000
+case	four-full	1	all	Mapster	ok	32768	0.078492	232.000
+case	four-reuse	1	all	Mapster	ok	65536	0.059529	48.000
+case	four-any	1	all	Mapperly	ok	262144	0.012988	64.000
+case	four-full	1	all	Mapperly	ok	32768	0.079757	232.000
+case	four-reuse	1	all	Mapperly	ok	65536	0.059705	48.000
+case	four-any	1	all	Mapsicle.Audit	ok	8192	0.402871	800.000
+case	four-full	1	all	Mapsicle.Audit	ok	8192	0.482299	840.000
+case	four-reuse	1	all	Mapsicle.Audit	ok	32768	0.061045	40.000
