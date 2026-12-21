@@ -54,7 +54,7 @@ dotnet run --project website/ui/Desktop -- --wpf
 {{code:wpfTheme}}
 
 - **通常と選択**　表は `grid.CellStyle`、指定がなければ暗黙の `DataGridCell` スタイルを `BasedOn` で引き継ぎます。テンプレートで `Background` を表示し、選択とキーボードフォーカスも明示してください。フォームの入力には `TextBox` と `CheckBox` の暗黙のスタイルを使えます。
-- **状態の優先順**　未選択セルと項目ラベルにはエラー、警告、変更の順に一つの背景を適用します。指定がなければ MistyRose、PeachPuff、LemonChiffon です。元値や診断はツールチップと自動化用ヘルプにも残ります。ハイコントラストでの生成時は強調色を適用しません。
+- **状態の優先順**　未選択セルと項目ラベルにはエラー、警告、変更の順に一つの背景を適用します。指定がなければ MistyRose、PeachPuff、LemonChiffon です。元値や診断はツールチップと自動化用ヘルプにも残ります。ハイコントラストでの生成時は強調色を適用しません。項目名と診断の文字色は、個別のスタイルで指定しなければエディターの `Foreground` を引き継ぎます。
 - **適用範囲**　親パネルの辞書は同じツリー内のフォーム、表、子表に届きます。別ウィンドウの詳細や標準メニューにも使う辞書は `grid.Resources.MergedDictionaries` に加えます。アプリ全体には `Application.Resources` を使えます。`Style` やリソースの変更に `session.Refresh()` は不要です。
 
 [Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs) のタイトルで DPI と Windows のコントラスト設定を確認します。Price に `1e-` を入力し、System、Dark、Custom と **Text 150%** を切り替えます。Tab で入力欄に戻り、フォーカスが見え、ナレーターで項目名と入力エラーを確認できるか試してください。Windows の表示倍率やコントラストテーマを変えた場合は、アプリを再起動して同じ操作を試します。独自のテンプレートや第三者テーマは実際の背景と文字色の組み合わせ、フォーカス、読み上げを確認してください。
@@ -78,7 +78,7 @@ dotnet run --project website/ui/Desktop -- --wpf
 
 格納順は変わりません。大量の行を扱う場合は `RowView` で表示対象を絞り、関連する書き込みを [`session.Batch`](../editing/#history) でまとめて、各表の更新を 1 回にします。1 セルの変更でも全行を再評価することがあります。ページ分割はありません。[Windows の計測例]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs)は 50 行と 1 万行で、1 セルの変更、50 セルの一括変更、テーマ切り替えを比較します。表示するのは両 UI 合計の経過時間と UI スレッドの割り当てです。
 
-`CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。列見出しのクリックで昇順、降順、解除を切り替え、Shift で並べ替えの条件を追加します。右クリックまたは Alt＋↓ で列メニューを開きます。条件を指定して絞り込み、列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
+`CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。並べ替え可能な列の見出しをクリック、タップ、または UI Automation の `Invoke` で操作すると、昇順、降順、解除の順に切り替わります。Shift を押しながらクリックすると条件を追加できます。右クリックまたは Alt＋↓ で列メニューを開きます。条件を指定して絞り込み、列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
 
 同じデータを別単位で入力するには、フォームと表の生成時に [`conversions: units`](../editing/#units) を渡します。[Windows 実行例]({{github}}/examples/DesktopPlayground/UnitViews.cs)で 2.25 秒を 2,250 ミリ秒に戻し、貼り付けの失敗と取消も確認できます。
 

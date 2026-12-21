@@ -85,6 +85,15 @@ internal static partial class Program
         Check(true);
         Assert(input.Font.SizeInPoints == large.SizeInPoints && field.FontSize == regularSize * 1.5,
             "Text size must increase independently of monitor DPI");
+        Assert(host.ContainsFocus && input.Focused, "Focus must survive text enlargement");
+        SendKeys.SendWait("{TAB}");
+        Application.DoEvents();
+        Assert(host.ContainsFocus && !input.Focused, "Tab must leave the invalid Price field");
+        SendKeys.SendWait("+{TAB}");
+        Application.DoEvents();
+        Assert(input.Focused && input.AccessibilityObject.State.HasFlag(AccessibleStates.Focused),
+            "Shift+Tab must return focus to Price");
+        Check(true);
         bridge.Focus();
         field.BringIntoView();
         field.Focus();
@@ -93,6 +102,6 @@ internal static partial class Program
         Assert(field.IsKeyboardFocused && field.IsVisible, "WPF focus on corrected price");
         var dpi = X.Media.VisualTreeHelper.GetDpi(field);
         Console.WriteLine($"Windows high contrast enabled in both UIs, contrast >= 4.5, text 100% and 150%, " +
-            $"price correction and focus, WinForms DPI {input.DeviceDpi}, WPF scale {dpi.DpiScaleX}");
+            $"price correction, Tab and Shift+Tab, WinForms DPI {input.DeviceDpi}, WPF scale {dpi.DpiScaleX}");
     }
 }

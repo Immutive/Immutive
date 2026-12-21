@@ -11,7 +11,7 @@ using WpfGrid = Immutive.StructuralView.Wpf.StructureGrid;
 
 internal static partial class Program
 {
-    private static void CheckHeaderInput(Action<Point> activate)
+    private static void CheckHeaderInput(Action<Point> activate, bool enlarged = false)
     {
         var original = new Shipment(new(1, 2),
             [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, null);
@@ -37,6 +37,13 @@ internal static partial class Program
         int changes = 0, edits = 0;
         view.Changed += (_, _) => changes++;
         session.Changed += (_, _) => edits++;
+        using var large = new Font(left.Font.FontFamily, left.Font.SizeInPoints * 1.5f);
+        if (enlarged)
+        {
+            left.Font = large;
+            left.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders;
+            right.FontSize *= 1.5;
+        }
         window.Show();
         window.Activate();
 
@@ -70,6 +77,19 @@ internal static partial class Program
                     Assert(left.RowCount == 50 && right.Items.Count == 50 && view.Rows()[0].Key == first &&
                         edits == 0 && !session.HasChanges && ReferenceEquals(session.Original, original),
                         $"Header change {count} must affect only the projected rows, edits {edits}");
+                    if (priority != 0)
+                    {
+                        string marker = expected[..expected.LastIndexOf(' ')];
+                        var font = native.HeaderCell.InheritedStyle.Font;
+                        var size = TextRenderer.MeasureText(marker, font);
+                        var text = new FormattedText(marker, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
+                            new Typeface(header.FontFamily, header.FontStyle, header.FontWeight, header.FontStretch),
+                            header.FontSize, header.Foreground, VisualTreeHelper.GetDpi(header).PixelsPerDip);
+                        Assert(size.Width <= native.Width && size.Height <= left.ColumnHeadersHeight &&
+                            text.Width <= header.ActualWidth && text.Height <= header.ActualHeight + 1,
+                            $"Header too small for '{marker}': WinForms {size} in {native.Width}×{left.ColumnHeadersHeight}, " +
+                            $"WPF {text.Width}×{text.Height} in {header.ActualWidth}×{header.ActualHeight}");
+                    }
                     return header;
                 }
                 Thread.Sleep(15);
@@ -79,6 +99,13 @@ internal static partial class Program
         }
 
         Check(0, 10000, 0, "Price");
+        left.Enabled = false;
+        var action = native.HeaderCell.AccessibilityObject;
+        Assert(string.IsNullOrEmpty(action.DefaultAction), "Disabled grid must not offer sorting");
+        action.DoDefaultAction();
+        left.Enabled = true;
+        Check(0, 10000, 0, "Price");
+        Assert(action.DefaultAction == "Ascending", $"Unexpected sort action '{action.DefaultAction}'");
         var rect = left.GetCellDisplayRectangle(native.Index, -1, true);
         var point = left.PointToScreen(new Point(rect.Left + rect.Width / 2, rect.Top + rect.Height / 2));
         Assert(rect.Width > 0 && rect.Height > 0 && area.Contains(point) && left.RectangleToScreen(left.ClientRectangle).Contains(point),
@@ -91,6 +118,7 @@ internal static partial class Program
             $"WPF Price header outside the visible grid at {point}");
         activate(point);
         Check(2, 10000, -1, "Price ↓1 Descending");
-        Console.WriteLine("Windows Price header input: 10000 -> 9951 -> 10000, two changes, two accessible names, no edit");
+        Console.WriteLine($"Windows Price header input: 10000 -> 9951 -> 10000, two changes, two accessible names, no edit, " +
+            $"high contrast {SystemInformation.HighContrast}, text {(enlarged ? 150 : 100)}%");
     }
 }

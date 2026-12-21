@@ -24,18 +24,21 @@ internal static partial class Program
         }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
-        if (args is ["touch"])
-        {
-            Console.WriteLine($"Display {Screen.PrimaryScreen!.Bounds}, virtual {SystemInformation.VirtualScreen}, " +
-                $"interactive {Environment.UserInteractive}, pointer sizes {Marshal.SizeOf<PointerInfo>()}/{Marshal.SizeOf<TouchInfo>()}");
-            device = CreateSyntheticPointerDevice(2, 1, 3);
-            if (device == 0) throw new Win32Exception();
-            try { CheckHeaderInput(TapHeader); }
-            finally { DestroySyntheticPointerDevice(device); }
-        }
-        else if (args is ["invoke"]) CheckHeaderInput(InvokeHeader);
-        else if (args is ["check-colors"]) CheckSystemContrast();
-        else throw new ArgumentException("Expected touch, invoke or contrast.");
+        if (args is ["invoke"]) { CheckHeaderInput(InvokeHeader); return; }
+        bool contrast = args is ["check-colors"];
+        if (contrast) CheckSystemContrast();
+        else if (args is not ["touch"]) throw new ArgumentException("Expected touch, invoke or contrast.");
+        RunTouch(contrast);
+    }
+
+    private static void RunTouch(bool enlarged)
+    {
+        Console.WriteLine($"Display {Screen.PrimaryScreen!.Bounds}, virtual {SystemInformation.VirtualScreen}, " +
+            $"interactive {Environment.UserInteractive}, pointer sizes {Marshal.SizeOf<PointerInfo>()}/{Marshal.SizeOf<TouchInfo>()}");
+        device = CreateSyntheticPointerDevice(2, 1, 3);
+        if (device == 0) throw new Win32Exception();
+        try { CheckHeaderInput(TapHeader, enlarged); }
+        finally { DestroySyntheticPointerDevice(device); }
     }
 
     private static void Assert(bool condition, string message)
@@ -112,10 +115,11 @@ internal static partial class Program
         public uint Orientation, Pressure;
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool SystemParametersInfo(uint action, uint size, ref HighContrast settings, uint flags);
     [StructLayout(LayoutKind.Sequential)]
     private struct SyntheticPointer { public uint Type; public TouchInfo Touch; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SystemParametersInfo(uint action, uint size, ref HighContrast settings, uint flags);
 
     private static nint device;
     [DllImport("user32.dll", SetLastError = true)]

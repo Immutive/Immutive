@@ -47,6 +47,49 @@ public sealed partial class StructureGrid
         {
             string heading = Heading(i, Columns[i].HeaderText);
             if (Columns[i].HeaderText != heading) Columns[i].HeaderText = heading;
+            if (Columns[i].HeaderCell is SortHeader header)
+            {
+                string id = displayed[i].Id;
+                header.ActionText = rowView!.CanQuery(id) ? rowView.SortPriority(id) switch
+                {
+                    0 => ui.Ascending,
+                    > 0 => ui.Descending,
+                    _ => ui.ClearSort
+                } : "";
+            }
+        }
+    }
+
+    // The native provider advertises Invoke but sorts only in Automatic mode.
+    // Programmatic では既定の Invoke がソートしないため、クリックと同じ行ビューを操作する。
+    private sealed class SortHeader : DataGridViewColumnHeaderCell
+    {
+        internal string ActionText { get; set; } = "";
+        protected override AccessibleObject CreateAccessibilityInstance() => new SortAction(this);
+
+        private sealed class SortAction(SortHeader header) : DataGridViewColumnHeaderCellAccessibleObject(header)
+        {
+            public override string DefaultAction => Owner is SortHeader
+            {
+                DataGridView: StructureGrid { Enabled: true, ColumnHeadersVisible: true, IsDisposed: false, Disposing: false },
+                OwningColumn: { Visible: true, SortMode: DataGridViewColumnSortMode.Programmatic }
+            } cell ? cell.ActionText : "";
+
+            public override void DoDefaultAction()
+            {
+                if (Owner?.DataGridView is not StructureGrid { IsHandleCreated: true, IsDisposed: false, Disposing: false } grid)
+                    return;
+                if (grid.InvokeRequired)
+                {
+                    try { grid.BeginInvoke(DoDefaultAction); }
+                    catch (InvalidOperationException) when (grid.IsDisposed || grid.Disposing || !grid.IsHandleCreated) { }
+                    return;
+                }
+                // A queued request may outlive a permission change or a column rebuild.
+                if (Owner.OwningColumn is { } column && column.HeaderCell == Owner &&
+                    grid.Enabled && grid.ColumnHeadersVisible && column.Visible)
+                    grid.CycleSort(column.Index, false);
+            }
         }
     }
 
@@ -76,8 +119,6 @@ public sealed partial class StructureGrid
     {
         foreach (DataGridViewColumn column in Columns)
         {
-            if (!displayed[column.Index].Table && !displayed[column.Index].Summary)
-                column.SortMode = DataGridViewColumnSortMode.Programmatic;
             var menu = new ContextMenuStrip();
             headerMenus.Add(menu);
             column.HeaderCell.ContextMenuStrip = menu;

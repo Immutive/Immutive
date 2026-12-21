@@ -78,7 +78,7 @@ dotnet run --project website/ui/Desktop -- --winforms
 
 格納順は変わりません。大量の行を扱う場合は `RowView` で表示対象を絞り、関連する書き込みを [`session.Batch`](../editing/#history) でまとめて、各表の更新を 1 回にします。1 セルの変更でも全行を再評価することがあります。ページ分割はありません。[Windows の計測例]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs)は 50 行と 1 万行で、1 セルの変更、50 セルの一括変更、テーマ切り替えを比較します。表示するのは両 UI 合計の経過時間と UI スレッドの割り当てです。
 
-`CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。列見出しのクリックで昇順、降順、解除を切り替え、Shift で並べ替えの条件を追加します。右クリックまたは Alt＋↓ で列メニューを開きます。条件を指定して絞り込み、列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
+`CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。並べ替え可能な列の見出しをクリック、タップ、または UI Automation の `Invoke` で操作すると、昇順、降順、解除の順に切り替わります。Shift を押しながらクリックすると条件を追加できます。右クリックまたは Alt＋↓ で列メニューを開きます。条件を指定して絞り込み、列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
 
 同じデータを別単位で入力するには、フォームと表の生成時に [`conversions: units`](../editing/#units) を渡します。[Windows 実行例]({{github}}/examples/DesktopPlayground/UnitViews.cs)で 2.25 秒を 2,250 ミリ秒に戻し、貼り付けの失敗と取消も確認できます。
 

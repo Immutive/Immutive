@@ -79,7 +79,14 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 Windows で `dotnet run --project examples/DesktopPlayground -c Release -- --check` を実行すると、[支援技術向けの情報](../examples/DesktopPlayground/AutomationClient.cs)、[文字拡大とフォーカス](../examples/DesktopPlayground/VisualAccess.cs)、[列移動後の貼り付け](../examples/DesktopPlayground/OrderTransfer.cs)を検査します。通常はメモリ内で 2 行分の文字列を渡します。使い捨ての Windows ランナーでだけ `--clipboard` を追加します。このオプションは OS のクリップボードを上書きします。
 
-項目名、値、エラーの解除は Windows UI Automation の利用側から読み取ります。Web では [Chromium のアクセシビリティツリー](../site/smoke.py)で、列名に開いたメニューや未確定の検索文字列が混ざらないことを確認します。自動検査は人が聞く発話、物理タッチの操作感、実際の高 DPI や OS のコントラストテーマ、Excel 自体の動作までは判定しません。
+項目名、値、エラーの解除は Windows UI Automation の利用側から読み取ります。Web では [Chromium のアクセシビリティツリー](../site/smoke.py)で、列名に開いたメニューや未確定の検索文字列が混ざらないことを確認します。
+
+使い捨ての GitHub ホスト型 Windows ランナーでは、[専用の検査](../eng/WindowsInput/check.ps1)が発行先の DLL を読み込みます。Windows Playground と未公開のパッケージを使うアプリの両方が対象です。
+
+- 1 万件から表示した 50 件の Price 見出しを WinForms、WPF の順に操作します。Windows の合成タッチと UI Automation の `Invoke` を別々に試し、両方の表で先頭の ID が 10000 → 9951 → 10000 と変わること、方向・優先順位・通知回数が一致し、下書きが変わらないことを確認します。
+- Windows のコントラストテーマを有効にして別プロセスを起動し、誤入力と訂正、配色、診断、フォーカス、文字を 150% にしたときの表示とタップを検査します。終了時に設定を戻します。この処理は配布アプリの `--check` には含めません。
+
+OS の実測 DPI と文字拡大率は別に記録します。96 DPI での文字拡大では 144 DPI の表示を確認できません。人が聞く発話、物理タッチの操作感、Excel 自体の動作も自動検査の範囲外です。
 
 ## 項目の追加と評価を計測する
 
