@@ -19,7 +19,7 @@ Remaining <!-- follow-up or none / 残件と追跡先。なければ「なし」
 
 <!-- 方針改訂時は [反映手順](https://github.com/Immutive/.github/blob/main/docs/operations.md) に従う -->
 
-[Immutive 共通開発方針 第4版](https://github.com/Immutive/.github/blob/e3e4da4c92e2efeef2c4d60415e93106895a2510/policy/development.md) ・ [StructuralView と Invariants の版別方針](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md)
+[Immutive 共通開発方針 第5版](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/policy/development.md) ・ [StructuralView と Invariants の版別方針](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md)
 
 - [ ] 概念設計、宣言型・共有定義・配置の違い、対応する定義方法を確認した
 - [ ] 変更に関係する利用場面と実行できる例を照合し、見落としたケースを回帰テストに加えた
@@ -33,5 +33,8 @@ Remaining <!-- follow-up or none / 残件と追跡先。なければ「なし」
 
 実行した検証と結果、性能を比較した条件、未確認の範囲や保留事項を記載してください。
 
+<!-- 振る舞いを変える場合は、既存の受入条件に根拠（決定の出典／上位の条件からの導出）と
+解釈で結果が分かれる例を記載。仮定・未決事項を明示し、判断待ちの Issue には Refs を使う。
+仕様の訂正では旧版と後継の判断、影響する検査・日英の説明の確認結果を示す。 -->
 <!-- 契約に影響する場合は、受入条件ごとに「期待する動作 → テスト名 → 結果・未確認範囲」を記載。既存の Issue や CI へのリンクで代用可。
 保存など影響の大きい変更では、違反例を検出できたかも記載する。再試行時は対象コミットを明記する。 -->
