@@ -6,9 +6,14 @@ using System.Security.Cryptography;
 using System.Text.Json;
 
 // Read the actual DLLs as data. Never load or execute the library or analyzer.
-using var archive = ZipFile.OpenRead(args[0]);
-var modules = archive.Entries.Where(e => e.Name.EndsWith(".dll", StringComparison.Ordinal)).Select(Inspect);
-File.WriteAllText(args[1], JsonSerializer.Serialize(modules));
+var modules = new List<object>();
+foreach (var package in args[..^1])
+{
+    using var archive = ZipFile.OpenRead(package);
+    foreach (var entry in archive.Entries.Where(e => e.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+        modules.Add(Inspect(entry));
+}
+File.WriteAllText(args[^1], JsonSerializer.Serialize(modules));
 
 static object Inspect(ZipArchiveEntry entry)
 {

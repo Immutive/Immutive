@@ -75,6 +75,8 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 二つ目のコマンドでは [性能とメモリ](../benchmarks/README.ja.md) を調べます。時間計測は並行ビルドが終わってから実行してください。
 
+[表の抽出の計測](../tests/EditingContracts/RowViewContracts.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid` で実行します。50 件と 1 万件で単価を絞り込み、単価と数量で並べ、数量別にまとめます。型付きの固定条件とヘッダー操作で行キー・順序・件数を含む見出しの一致を確認してから、1 回あたりの時間と割り当てを比較します。UI の描画とクリップボードは計測に含みません。
+
 ## 項目の追加と評価を計測する
 
 [追加先ごとの計測](../tests/ExtensionScopes/Measurements.cs) を個別に実行できます。生成した型と手書き定義を使う通常のテストは、引数を付けずに実行します。

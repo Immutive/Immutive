@@ -54,6 +54,45 @@ class SourceLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "ソースがありません"):
             self.check()
 
+    def test_package_set_includes_desktop_and_razor_sources(self):
+        from package_set import package_modules
+        modules = package_modules()
+        self.assertEqual(len(modules), 9)
+        self.assertIn("analyzers/dotnet/cs/Immutive.Invariants.Generator.dll", modules)
+        self.assertIn("lib/net10.0-windows7.0/Immutive.StructuralView.Wpf.dll", modules)
+        self.assertIn("lib/net10.0-windows7.0/Immutive.StructuralView.WinForms.dll", modules)
+        self.assertIn("lib/net10.0/Immutive.StructuralView.Editing.dll", modules)
+        self.assertIn("lib/net10.0/Immutive.StructuralView.Validation.dll", modules)
+        razor = "src/StructuralView.Blazor/StructureEditor.razor"
+        shared = "src/Inputs/EditorText.cs"
+        expected = {p: sha256(p.encode()).hexdigest() for p in (razor, shared)}
+        name = "lib/net10.0/Immutive.StructuralView.Blazor.dll"
+        docs = [{"path": "/_/" + p, "hash": digest} for p, digest in expected.items()]
+        probe = [{"name": name, "map": self.modules[0]["map"], "documents": docs}]
+        self.assertEqual(check_documents(probe, expected, self.commit, {name: modules[name]}), 0)
+        docs[1]["hash"] = expected[razor]
+        with self.assertRaisesRegex(RuntimeError, "Git"):
+            check_documents(probe, expected, self.commit, {name: modules[name]})
+        with self.assertRaisesRegex(RuntimeError, "DLL"):
+            check_documents(self.modules, self.expected, self.commit, modules)
+
+    def test_isolated_build_only_embeds_generated_csharp_for_its_own_project(self):
+        for module in self.modules:
+            folder = MODULES[module["name"]].split("/")[1]
+            module["documents"][1]["path"] = f"/_1/obj/{folder}/release/File.g.cs"
+        self.assertEqual(check_documents(self.modules, self.expected, self.commit, isolated=True), 2)
+        with self.assertRaisesRegex(RuntimeError, "パス"):
+            self.check()
+        doc = self.modules[0]["documents"][1]
+        doc["embedded"] = False
+        with self.assertRaisesRegex(RuntimeError, "生成ファイル"):
+            check_documents(self.modules, self.expected, self.commit, isolated=True)
+        doc["embedded"] = True
+        for bad in ("Other/release/File.g.cs", "StructuralView/release/../File.cs", "StructuralView/release/App.razor"):
+            doc["path"] = "/_1/obj/" + bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(RuntimeError, "パス"):
+                check_documents(self.modules, self.expected, self.commit, isolated=True)
+
     @patch("verify_source_link.download_source")
     def test_remote_content(self, download):
         path = next(iter(self.expected))

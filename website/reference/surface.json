@@ -1,9 +1,9 @@
 {
   "Immutive.Invariants": "676c992541cd7a288f9962b545fde83cae5f9db3c41725c16edcd7d3a7b6a2d8",
   "Immutive.StructuralView": "f4441d1af21d564f977443015c585e2eea9cd939662e4f125b96ea74914e9c59",
-  "Immutive.StructuralView.Blazor": "93e83494d9260866e27fe6ecb72023c9ff9981253dc7e86acf84d47c587a8bbd",
-  "Immutive.StructuralView.Editing": "4a983f1be3829b634f9c26f437947a8325aeb92204cca0684fcbf722903d5d58",
+  "Immutive.StructuralView.Blazor": "cc1ec1f9f5d9226e851202ccd7359db5f87f5cf02469bdc54c6afd070db9f0a7",
+  "Immutive.StructuralView.Editing": "f840884bb881f875c14bf0a197545fa5dd4741b6805738aed55fafbb6bb022b3",
   "Immutive.StructuralView.Validation": "4287faea713b9471ed33aad4c203605512eca6c3cc040ad01d70f922b07cb4b9",
   "Immutive.StructuralView.WinForms": "fd48100bc130c6b5883c4f753f4a2721745c94edd9c465a14f8239d6e6ed80eb",
-  "Immutive.StructuralView.Wpf": "a8dc62bf444f2f3f4b533cd4bbccfe5e3e6284f36a7c2533a1cabbeafc3e4e09"
+  "Immutive.StructuralView.Wpf": "3bb6cab19cca2cb41984b06f789b4faeb3208f6c02b321c68a1ac9e2f4b877d6"
 }

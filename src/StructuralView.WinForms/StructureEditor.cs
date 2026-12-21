@@ -16,6 +16,14 @@ public sealed partial class StructureEditor : UserControl
     {
         Controls.Add(content);
         content.Controls.Add(summary);
+        BackColorChanged += (_, _) => RefreshColors();
+        ForeColorChanged += (_, _) => RefreshColors();
+        SystemColorsChanged += (_, _) => RefreshColors();
+    }
+
+    private void RefreshColors()
+    {
+        foreach (var line in lines) line.ApplyColors();
     }
 
     /// <inheritdoc/>
@@ -45,7 +53,7 @@ public sealed partial class StructureEditor : UserControl
                     group = line.Entry.Group;
                     if (group.Length != 0) content.Controls.Add(new Label
                     {
-                        Text = group, AutoSize = true, UseMnemonic = false, ForeColor = SystemColors.HotTrack
+                        Text = group, AutoSize = true, UseMnemonic = false
                     });
                 }
                 content.Controls.Add(line.Panel);
@@ -72,6 +80,7 @@ public sealed partial class StructureEditor : UserControl
         private readonly Button undo = new() { AutoSize = true };
         private readonly TextBox? text;
         private readonly CheckBox? check;
+        private readonly StructureEditor owner;
 
         internal void Reveal()
         {
@@ -82,6 +91,7 @@ public sealed partial class StructureEditor : UserControl
 
         internal Line(StructureEditor owner, Entry entry)
         {
+            this.owner = owner;
             Entry = entry;
             Panel.Controls.Add(label);
             if (entry.Boolean)
@@ -100,10 +110,20 @@ public sealed partial class StructureEditor : UserControl
             undo.Click += (_, _) => owner.Undo(this);
             Panel.Controls.Add(undo);
             Panel.Controls.Add(detail);
+            ApplyColors();
+        }
+
+        internal void ApplyColors()
+        {
+            label.BackColor = owner.StateColors.Background(Entry);
+            if (text == null) return;
+            text.BackColor = owner.BackColor == DefaultBackColor ? Color.Empty : owner.BackColor;
+            text.ForeColor = owner.ForeColor == DefaultForeColor ? Color.Empty : owner.ForeColor;
         }
 
         internal void ShowValue(bool update)
         {
+            label.BackColor = owner.StateColors.Background(Entry);
             label.Text = Entry.Caption;
             detail.Text = Entry.Detail;
             undo.Text = Entry.Undo;

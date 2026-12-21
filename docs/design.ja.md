@@ -370,7 +370,11 @@ Editor() はスキーマと型付きセッションの生成処理を組にし�
 | 必須グループ・キー付き行・単一値のリスト | グループ・表。キーと計算値は表示専用 |
 | その他 | 単一値の変換がない場合は読み取り専用。編集生成できない構造は SVGEN002 |
 
-EditorLayout は配置・入力部品・権限を定義します。FieldStyle の Tab・Group・Order、Columns、Flatten を組み合わせられます。Template に渡す EditorInput は入力文字列・エラー・変更操作を提供します。独自部品も Element にフォーカス先を登録します。Convert で表示単位と入力変換を対にします。未入力時はモデルを書き戻しません。Language は表示言語、Culture は値の書式を制御します。操作文は英語と日本語に対応し、項目名は Schema と Translate で取得します。
+EditorLayout は配置・入力部品・権限を定義します。FieldStyle の Tab・Group・Order、Columns、Flatten を組み合わせられます。Template に渡す EditorInput は入力文字列・エラー・変更操作を提供します。独自部品も Element にフォーカス先を登録します。Editing の EditConversions に表示単位と入力変換をまとめ、Conversions に渡します。未入力時はモデルを書き戻しません。Language は表示言語、Culture は値の書式を制御します。操作文は英語と日本語に対応し、項目名は Schema と Translate で取得します。
+
+[単位変換](../tests/EditingContracts/ReversibleContracts.cs)は元の配置と行を変えず、型付きの順変換と逆変換を共有します。表示書式で丸めても、入力しない限り保存候補は変わりません。解析した値を逆変換し、順変換で同じ値に戻ることを確認した後に元の比較規則で判定します。失敗した文字列は単位とともに履歴に残り、別の単位では直前の有効値を表示します。検証、不変条件と変更確認には保存単位を使います。[Windows](../examples/DesktopPlayground/UnitViews.cs)・[Blazor](../eng/BlazorModes/Client/Editor.razor) の入力は同じ定義を参照します。
+
+外観は各 UI が扱います。Blazor の CSS 変数はエディターの祖先で指定でき、変更・選択の状態属性は任意の強調クラスと独立しています。WPF はホストのリソース、WinForms は標準の書式設定を利用します。[ブラウザー](../eng/verify_blazor.py)と[Windows](../examples/DesktopPlayground/Appearance.cs)で実効値を照合します。
 
 変更確認には Schema の比較規則で差が残る表示対象の項目と行操作が出ます。非表示の値から導く計算値、行キー、メッセージもアプリ側で閲覧権限を指定してください。Access・ShowRow は画面側の制御です。保存先での認可と、外部の操作でタブや部品を閉じる際の警告はアプリ側で実施します。標準の離脱確認は Blazor ナビゲーションとブラウザー離脱を対象にします。
 
@@ -439,6 +443,23 @@ var layout = new EditorLayout<Deliveries> { RowViews = [view], PageSize = 50 };
 ```
 
 Rows は呼び出した時点の全ページの対象と順序を固定します。同順位では保存順を保ち、同じグループ名の行は最初に出現したグループの順にまとめます。項目は下書きに接続され、変換できない入力では直前の有効値を集計します。別画面はセッションの Changed で Rows を再取得し、終了時に購読を解除します。削除・保存後は以前の項目への書き込みを拒否します。
+
+ヘッダーの操作は同じ `EditRowView` に保持します。再描画のたびに作り直すと条件が消えます。集計画面はセッションの変更に加え、ビューの `Changed` も購読します。カルチャや閲覧権限が異なる画面には同じセッションから別々のビューを作ります。親の行をキーで指定した子表のビューは、親を削除したときに外します。
+
+```csharp
+var orders = Deliveries.StructureFields.Orders.All();
+string price = session.FieldId(orders.Price);
+string quantity = session.FieldId(orders.Quantity);
+view.Sort(price, descending: false);
+view.Sort(quantity, descending: true, append: true);
+view.GroupBy(quantity, enabled: true);
+if (view.Filter(price, ">=15"))
+    total = view.Rows().Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value);
+```
+
+ホストが指定した抽出範囲に対し、生成された列の型付きの値で絞り込み、指定順にソートします。昇順では null が先頭です。同順位ならホストの順序を維持します。既存のグループの内側に、値ごとのグループを出現順に作ります。同じ表示名のグループがあっても、親と元の値で識別します。列の追加や解除、折り畳みでは下書きと保存順を変更しません。
+
+`Project` はヘッダー操作より先に `include` で表示行を限定します。親を含む `access` が 1 行でもコピーを許可しない列は、ソート・条件・グループから外します。条件の値は入力時のカルチャで一度だけ解析します。失敗すると `Filter` は false を返し、元の条件が残ります。折り畳んだグループは先頭行のキーで見出しを識別できます。`Rows()` は UI 固有の表示制限や折り畳みを適用する前の全抽出行です。権限が必要な集計には許可済みのデータだけを渡します。[型別の入力・権限切替・保存の検査](../tests/EditingContracts/RowViewContracts.cs)
 
 フィルタは表示条件です。アクセス制御は別に設定し、アプリ側の条件・見出し・集計には表示を許可した値だけを使います。Blazor の変更確認には抽出対象外に移った変更も残ります。対象外の変更に移動すると絞り込みを一時的に解除し、保存順で表示します。表の範囲操作は表示中のページの行を対象にします。[Windows の例](../examples/DesktopPlayground/Program.cs)では CreateView に抽出条件を渡し、別の表に保存順を表示します。外部の条件を変更した場合はセッションの Refresh で再評価します。
 

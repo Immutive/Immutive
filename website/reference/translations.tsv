@@ -702,9 +702,7 @@ Rebuild the current sequence in storage order for the generated editor.	生成�
 Row count including additions and excluding removals.	追加した行を含み、削除した行を除いた行数です。
 Whether the collection or its rows contain draft changes.	コレクションまたはその行に下書きの変更があるかを示します。
 A view is a query over one session table. It never reorders the draft.	ビューはセッションの一つの表に対するクエリです。下書きの順序は変更しません。
-Returns null for a different table, and an empty list for an empty match.	別の表の場合は null、一致する行がない場合は空のリストを返します。
 Call Rows after a change to read the full result, independent of paging.	変更後に Rows を呼び出すと、ページ分割に関係なく結果全体を取得できます。
-Membership and order are captured now. Fields remain live until removed or saved.	対象の行と順序をこの時点で固定します。削除または保存までは項目に変更が反映されます。
 Binds generated member slots to one part of the draft.	生成されたメンバーのスロットを下書きの一部に結び付けます。
 Return placement information for the specified member slot, if exposed.	指定したメンバーのスロットが公開されていれば、その配置情報を返します。
 Discard changes within this scope.	この範囲内の変更を破棄します。
@@ -735,7 +733,6 @@ Persist a candidate and return the accepted snapshot, or null to keep the draft.
 Override grouping, order, text and input template for a field.	項目のグループ化、順序、テキスト、入力テンプレートを上書きします。
 Presentation is keyed by schema placement. Row identity is provided separately.	表示設定はスキーマ上の配置で識別します。行の識別情報は別に渡します。
 Apply a style to a selected placement and return this layout.	選択した配置にスタイルを適用し、このレイアウトを返します。
-Set culture-aware formatting and parsing for a column using a representative field.	代表となる項目を使い、カルチャに応じた列の書式設定と文字列の解析方法を指定します。
 Rows per table page. Zero (default) keeps all rows on one page.	表の 1 ページあたりの行数です。既定値の 0 ではすべての行を 1 ページに表示します。
 Alternative ordering or filtering for tables.	表に別の並べ替えや絞り込みを適用します。
 Nested groups represented by summary cells.	要約セルで表す入れ子のグループです。
@@ -764,7 +761,7 @@ Route a current diagnostic to a visible field. Hidden and disabled fields are sk
 Native cell selection over a keyed collection. All operations run on the UI thread.	キー付きコレクションに対するネイティブ UI のセル選択です。すべての操作を UI スレッドで行います。
 Create a view with independent value formatting, UI language and EditorLabels.* overrides.	値の書式、UI 言語、EditorLabels.* の上書きを個別に指定してビューを作成します。
 Create a grid with grouped columns and optional UI translations.	列をグループ化したグリッドを作成します。必要に応じて UI の翻訳を指定できます。
-Create a grid from the selected rows and optional UI translations.	選択した行からグリッドを作成します。必要に応じて UI の翻訳を指定できます。
+Create a grid from selected rows. Pass a row view to enable interactive headers. Click to sort, Shift-click to add a key, or use the header menu (Alt+Down in a cell). Nested groups without a summary become individually addressable leaf columns in a row view.	選択した行から表を作ります。行ビューを渡すと見出しを操作できます。クリックで並べ替え、Shift を押しながらクリックでキーを追加します。セル内の Alt+↓ で見出しのメニューを開けます。行ビューで要約を指定しない入れ子のグループは、末端の列ごとに操作できます。
 Select the target in the current view and open its detail if necessary.	現在のビューで対象を選択し、必要なら詳細を開きます。
 Open the current group cell. The grid owns the returned editor.	現在のグループセルを開きます。返されたエディターはグリッドが所有します。
 Copy the selected rectangle if all its cells permit copying.	選択した矩形範囲のすべてのセルでコピーが許可されていればコピーします。
@@ -882,3 +879,32 @@ Thrown by Create if one or more invariants fail before construction.	生成前�
 Initializes the exception with all failures for this construction attempt.	今回の生成で検出したすべての違反を指定して例外を初期化します。
 All applicable rule failures, in evaluation order.	評価できた規則の違反を評価順に格納した一覧です。
 Factory invariant failures are returned in error even when draft validation is disabled.	下書きの検証を無効にした場合も、ファクトリでの不変条件の違反は error に返されます。
+Why input could not produce a storage value.	入力を保存単位の値に変換できなかった理由です。
+The input is incomplete or malformed.	入力が未完成か、書式が正しくありません。
+The value is outside the supported numeric range.	値が扱える数値の範囲を超えています。
+Converting back would change the parsed view value.	保存単位を経由すると入力から読み取った値に戻りません。
+Reusable typed conversions for the fields of one schema. Configure before binding any views.	同じスキーマの項目に使い回せる型付きの変換です。ビューに結び付ける前に設定します。
+Define the unit for a field or an entire repeated column. Omit the inverse to make it read-only. The inverse must round-trip through toView. Formatting may round. Use a distinct unit for each representation.	項目または繰り返しの列全体の単位を設定します。逆変換を省くと読み取り専用です。逆変換後に toView で入力値に戻せる必要があります。表示は丸められます。各表現には別々の単位名を付けてください。
+Bind a live field with its access policy. Unconfigured fields use standard scalar formatting.	現在の項目にアクセス規則を適用して結び付けます。変換を指定していない項目には標準の単一値の書式を使います。
+Source unit of the unconverted text, or null for ordinary input.	変換できなかった入力の単位です。通常の入力では null です。
+Conversion failure, independent of validation of the stored value.	入力の変換に失敗した理由です。保存値の検証結果と区別します。
+Typed conversions shared with headless and desktop views of the same schema.	同じスキーマを使う UI なしの処理やデスクトップ画面と共有する型付き変換です。
+Allow moving, resizing and hiding input columns in tables with a row view.	行ビューを設定した表で入力列の移動、幅の変更、非表示を許可します。
+Project the permitted rows, retaining a representative key for each collapsed group. Returns null for another table. Pass the table's inherited access policy and row visibility on every refresh. Header queries require copy access in every included row. Culture governs string ordering and new filter inputs.	許可した行を抽出し、折りたたんだグループごとに代表キーを残します。別の表では null を返します。更新のたびに表が継承した権限と行の表示条件を渡します。見出しからの操作には対象行すべてでコピーの許可が必要です。カルチャは文字列の順序と新しい絞り込み条件の解釈に使います。
+Capture all matches including collapsed groups, before UI-specific visibility and paging. Use the host query for application permissions. Fields remain live until removed or saved.	画面別の行の非表示やページ分割の前に、折りたたんだグループを含む全抽出行を取得します。アプリの権限は元のクエリで制限してください。削除または保存までは項目に変更が反映されます。
+Raised synchronously for a header operation. Observe the session separately for draft changes.	見出しの操作時に同期的に通知します。下書きの変更はセッションで別に購読します。
+Whether a schema field ID is a supported scalar with copy access throughout the latest projection.	指定したスキーマ項目が対応する単一値で、直近の表示対象の全行でコピーを許可されているかを示します。
+One-based priority. Negative means descending, zero means unsorted.	1 から始まる優先順位です。負数は降順、0 は指定なしです。
+Order by a schema field ID. Append keeps other priorities. Pass null to remove this key. Null values come first in ascending order. Equal values retain the underlying query order.	スキーマの項目 ID で並べ替えます。append で他の優先順位を保ち、null でこのキーを解除します。昇順では null が先頭になり、同順位では元のクエリの順序を保ちます。
+Return the accepted input for the field, or an empty string if there is no filter.	その項目で受理した条件を返します。条件がなければ空文字列です。
+Filter by a typed comparison (=, !=, <, <=, >, >=), null, !null or a ~substring. Empty input clears the filter. Invalid input returns false without replacing the condition.	型に応じた比較（=、!=、<、<=、>、>=）、null、!null、~ で始まる部分一致で抽出します。空の入力で条件を解除します。不正な入力には false を返し、条件を維持します。
+One-based grouping depth for a schema field ID, or zero if ungrouped.	スキーマの項目 ID に対応する 1 から始まるグループの深さです。グループ化していなければ 0 です。
+Append or remove a grouping level. Groups follow first occurrence after sorting.	グループの階層を追加または解除します。並べ替え後に現れる順でグループが並びます。
+Toggle a projected row's group at a zero-based depth. The default selects the innermost visible group.	表示行のグループを展開または折りたたみます。深さは 0 から数え、省略時は表示中の最も内側のグループを選びます。
+Clear header filters, sorting, grouping and collapse state. The host's base query remains in effect.	見出しの絞り込み、並べ替え、グループ化、折りたたみを解除します。アプリが指定した元のクエリは有効です。
+State backgrounds for grid cells and form labels. Use Color.Empty to keep the inherited background.	表のセルとフォームのラベルで状態ごとに使う背景色です。Color.Empty を指定すると継承した背景を保ちます。
+Background for an edited field without a diagnostic.	診断のない変更済みの項目に使う背景色です。
+Background for a warning without an error.	エラーのない警告に使う背景色です。
+Background for invalid input or a validation error.	未変換の入力または検証エラーに使う背景色です。
+Set the backgrounds of changed, warning and error labels without rebuilding the form.	フォームを再作成せずに、変更、警告、エラーのあるラベルの背景色を指定します。
+Set state backgrounds for this grid, its child grids and its detail forms. Selection uses the native style.	この表と子表、詳細フォームの状態ごとの背景色を指定します。選択中は標準のスタイルを使います。

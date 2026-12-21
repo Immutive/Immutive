@@ -40,6 +40,19 @@
             <p>Saved scores <output aria-label="Saved scores">[@string.Join(", ", scores.Original.Values)]</output></p>
         </section>
     }
+    @if (timing is null)
+    {
+        <button @onclick="OpenTiming">Edit seconds</button>
+    }
+    else
+    {
+        <section aria-label="Timing">
+            <label><input type="checkbox" @bind="seconds" /> Seconds</label>
+            <StructureEditor Session="@timing" Layout="@(seconds ? asSeconds : asMilliseconds)"
+                             Culture="@CultureInfo.InvariantCulture" Language="@Language" OnCommit="@SaveTiming" />
+            <output id="milliseconds">@timing.Original.Samples[0].Milliseconds</output>
+        </section>
+    }
 </main>
 
 @code {
@@ -57,10 +70,11 @@
     private bool custom;
 
     // <snippet blazorLayout>
+    private EditRowView? rows;
     private EditorLayout<Shipment> Customize()
     {
         var fields = Shipment.StructureFields;
-        var rows = edit.RowView(f => f.Parcels,
+        rows ??= edit.RowView(f => f.Parcels,
             orderBy: r => r.Price.Value, descending: true,
             filter: r => r.Price.Value >= 5m,
             group: r => r.Quantity.Value >= 3 ? "3+" : "≤ 2");
@@ -86,6 +100,26 @@
     private readonly EditorLayout<Scores> scoreLayout = new() { Tabs = false };
     private ScoresEditSession? scores;
 
+    private TimingLogEditSession? timing;
+    private bool seconds = true;
+    private EditorLayout<TimingLog>? asSeconds;
+    private readonly EditorLayout<TimingLog> asMilliseconds = new() { Tabs = false };
+
+    private void OpenTiming()
+    {
+        timing = TimingLog.StructureSchema.BeginEdit(new TimingLog([new(7, 1500), new(8, 1501)], "A"));
+        asSeconds = new()
+        {
+            Tabs = false,
+            Conversions = TimingLog.Seconds(timing.Fields.Samples.ByKey(7).Milliseconds)
+        };
+        asSeconds.Field(TimingLog.StructureFields.Samples.All().Milliseconds, new(Label: "Seconds"));
+        timing.Changed += Refresh;
+    }
+
+    private static Task<TimingLog?> SaveTiming(TimingLog value, CancellationToken token) =>
+        Task.FromResult<TimingLog?>(value);
+
     private void OpenScores()
     {
         scores = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
@@ -104,6 +138,7 @@
     {
         edit.Changed -= Refresh;
         if (scores is not null) scores.Changed -= Refresh;
+        if (timing is not null) timing.Changed -= Refresh;
     }
 
     private static Task<Scores?> AcceptScores(Scores value, CancellationToken token) =>

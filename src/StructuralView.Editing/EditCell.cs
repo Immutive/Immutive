@@ -57,6 +57,7 @@ public sealed class EditCell
     private readonly Func<bool> changed;
     private readonly Func<bool> invalid;
     internal bool IsText { get; }
+    internal string? Unit { get; private init; }
     internal string Address { get; }
 
     private EditCell(Draft owner, string address, Func<EditAccess> access, Func<string> display,
@@ -78,17 +79,19 @@ public sealed class EditCell
     public bool Input(string text) => Access.CanEdit && Stage(text);
     internal bool Stage(string text) => write?.Invoke(text) == true;
 
-    internal static EditCell Bind<T>(Draft owner, EditField<T> field, Func<EditAccess> policy,
-        Func<T, string> format, Func<string, (bool Success, T Value)>? parse)
+    internal static EditCell Bind<T>(EditField<T> field, Func<EditAccess> policy,
+        Func<T, string> format, Func<string, bool>? write, string? unit = null, bool? text = null)
     {
         EditAccess Access()
         {
             _ = field.IsChanged; // Check generation and row before evaluating the application policy.
             var current = policy();
-            return parse is null ? current.Restrict(new(EditMode.ReadOnly)) : current;
+            return write is null ? current.Restrict(new(EditMode.ReadOnly)) : current;
         }
-        return new(owner, field.Address, Access, () => field.InvalidText ?? format(field.Value),
-            parse is null ? null : s => field.SetInput(s, parse), () => field.IsChanged,
-            () => field.InvalidText != null, typeof(T) == typeof(string));
+        // A failed seconds input must never become editable as milliseconds.
+        string Display() => field.Invalid is { } pending && pending.Unit == unit
+            ? pending.Text : format(field.Value);
+        return new(field.Owner, field.Address, Access, Display, write, () => field.IsChanged,
+            () => field.InvalidText != null, text ?? typeof(T) == typeof(string)) { Unit = unit };
     }
 }

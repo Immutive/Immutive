@@ -81,3 +81,16 @@ public sealed record Scores(ImmutableArray<int> Values)
     [StructureRule(nameof(Values), ErrorMessage = "Scores must be non-negative.")]
     private static bool NonNegative(ImmutableArray<int> values) => values.All(x => x >= 0);
 }
+
+// The UI and headless tests share the same definition. Each row keeps integer milliseconds.
+[GenerateStructureSchema("timing"), GenerateStructureEdits]
+public sealed record TimingLog(ImmutableArray<SampleTime> Samples, string Note)
+{
+    public static Immutive.StructuralView.Editing.EditConversions Seconds(
+        Immutive.StructuralView.Editing.EditField<int> example) =>
+        new Immutive.StructuralView.Editing.EditConversions().Add(example, "s",
+            ms => ms / 1000m, seconds => checked((int)(seconds * 1000m)),
+            (seconds, culture) => seconds.ToString("0.###", culture));
+}
+
+public sealed record SampleTime([property: StructureSchemaKey] int Id, int Milliseconds);

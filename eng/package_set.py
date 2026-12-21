@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from verify_distribution import NAME, REPOSITORY, verify_terms
+from verify_source_link import verify_modules
 
 # This order also defines the lines of the checksum list and the NuGet push order.
 INVARIANTS = "Immutive.Invariants"
@@ -28,6 +29,18 @@ DEPENDENCIES = {
 def project_name(name):
     """Map release IDs to source directories. Invariants keeps its full package name."""
     return name if name == INVARIANTS else name.removeprefix("Immutive.")
+
+
+def runtime_path(name):
+    target = "net10.0-windows7.0" if name.endswith((".WinForms", ".Wpf")) else "net10.0"
+    return f"lib/{target}/{name}"
+
+
+def package_modules():
+    modules = {runtime_path(name) + ".dll": f"src/{project_name(name)}/" for name in DEPENDENCIES}
+    for name in (NAME, INVARIANTS):
+        modules[f"analyzers/dotnet/cs/{name}.Generator.dll"] = f"src/{project_name(name)}.Generator/"
+    return modules
 
 
 def release_digest(hashes):
@@ -51,8 +64,7 @@ def check_member(archive, name, version, commit):
             or any(d.get("version") != version or "Analyzers" in d.get("exclude", "")
                    for d in dependencies if d.get("id") in DEPENDENCIES)):
         raise ValueError(f"{name} の依存関係が一致しません。")
-    target = "net10.0-windows7.0" if name.endswith((".WinForms", ".Wpf")) else "net10.0"
-    prefix = f"lib/{target}/{name}"
+    prefix = runtime_path(name)
     for path in ("LICENSE", "README.md", prefix + ".dll"):
         archive.getinfo(path)
     doc = ET.fromstring(archive.read(prefix + ".xml"))
@@ -87,6 +99,8 @@ def pack_set(source, feed, *, release_version=None):
             hashes[package.name] = sha256(package.read_bytes()).hexdigest()
     if set(p.name for p in feed.iterdir()) != hashes.keys():
         raise ValueError("配布フォルダーの構成が一致しません。")
+    verify_modules([feed / file for file in hashes], source, commit, package_modules(),
+                   isolated=not release_version, online=bool(release_version))
     return version, hashes
 
 

@@ -54,6 +54,16 @@ internal static class WinFormsDemo
         grid.DrawToBitmap(bitmap, grid.Bounds);
         bitmap.Save(capture, ImageFormat.Png);
 
+        // <snippet winformsTheme>
+        grid.DefaultCellStyle.BackColor = Color.AliceBlue;
+        editor.BackColor = Color.AliceBlue;
+        editor.StateColors = grid.StateColors = new EditorColors(
+            Color.PaleTurquoise, Color.Khaki, Color.LightPink);
+        // </snippet>
+        if (grid[column, 0].InheritedStyle.BackColor != Color.AliceBlue || inputs[1].BackColor != Color.AliceBlue ||
+            grid[column, 1].ErrorText.Length == 0 || inputs[0].Text != "9")
+            throw new InvalidOperationException("WinForms must preserve inherited styles and draft state.");
+
         // <snippet winformsView>
         var rows = session.RowView(f => f.Items,
             orderBy: row => row.Quantity.Value, descending: true,

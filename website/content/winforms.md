@@ -47,6 +47,18 @@ The form stacks groups and keyed rows in a scrollable `FlowLayoutPanel`. A non-n
 - **Access** — Pass [edit and copy restrictions](../ui/#access) via `access` to each view. Parent restrictions apply. Call `session.Refresh()` when an external condition changes.
 - **Language** — Use `culture` for conversion, `language` for UI text and `labels` for overrides like `EditorLabels.Paste`. The sample hardcodes its range message in English. Use [validation resources](../validation/#messages) for translations.
 
+## Use the host palette {#theme}
+
+Set the same palette on the [form and grid](#screen). With Pen at 9 and Paper at 0, the normal background is pale blue, the changed quantity is turquoise and the error is pink. The input and diagnostics stay intact.
+
+{{code:winformsTheme}}
+
+- **Normal cells.** `DefaultCellStyle` and row, column and cell styles use native precedence. The grid uses native fonts and selection colors. Set `BackColor`, `ForeColor` and `Font` on the generated form.
+- **State priority.** [`EditorColors`](../api/winforms-editorcolors/) accepts changed, warning and error backgrounds in that order. The defaults are LemonChiffon, PeachPuff and MistyRose. When states overlap, error takes priority over warning, then change. Use `Color.Empty` to retain the inherited background. High contrast skips state colors. Labels and tooltips retain original values and diagnostics.
+- **Scope.** `grid.StateColors` also applies to inline grids and separate detail forms. The grid keeps each cell's `InheritedStyle` and adds state color during formatting. To adjust it further, change `e.CellStyle` in `CellFormatting`. The built-in menu follows the grid's base colors and font.
+
+Switch between System, Dark and Custom in the [Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs). Check contrast, selection, focus and screen reader output with custom menus, third-party themes or owner-drawn cells.
+
 ## Filter rows or show group columns {#views}
 
 | What the grid needs | StructureGrid method |
@@ -64,7 +76,11 @@ Place `filtered` in a second panel. It groups positive quantities after sorting 
 | Pen 9, Paper 0 | Bulk · Pen | Still in the session |
 | [Paste 6 and 4](#clipboard) | Bulk · Pen, Standard · Paper | Cleared |
 
-Edits refresh the query without reordering the draft. Header sorting is disabled. Test your row count as there is no paging.
+Edits refresh the query without reordering the draft. Test your row count as there is no paging.
+
+Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click a column header to cycle through ascending, descending and unsorted. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu. Filter rows or add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
+
+To edit in other units, pass [`conversions: units`](../editing/#units) when creating the form and grid. The [Windows example]({{github}}/examples/DesktopPlayground/UnitViews.cs) stores 2.25 seconds as 2,250 milliseconds and checks paste rejection and undo.
 
 ### Combine a row filter with an address column {#groups}
 
@@ -85,7 +101,9 @@ In [Addresses.cs]({{github}}/website/ui/Desktop/Addresses.cs), use `session.Grou
 
 {{code:winformsCity}}
 
-Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries. Omitting the address column here raises `NotSupportedException`.
+Import `Immutive.StructuralView.Editing` for `Policy`. The site is visible in details. Copying it is blocked, so the supplied `text` function returns `null` for HQ and Branch. Only cities appear in the summaries.
+
+To sort by city, use `CreateView` with a `RowView` and an empty column list `[]`. City and site appear as separate columns under the address heading. The [header example]({{github}}/examples/DesktopPlayground/GridHeaders.cs) sorts by city and edits only the first matching order. Without a `RowView`, omitting the address summary raises `NotSupportedException`.
 
 Click the group cell, press Enter or call [`forms.OpenCurrentGroup()`](../api/winforms-structuregrid/#member-opencurrentgroup). The grid owns the detail editor in a separate form. It counts changes since opening. Closing it keeps the draft. A regular cell returns `null`.
 

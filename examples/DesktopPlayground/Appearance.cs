@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Windows.Automation;
+using EditingDomain;
+using Immutive.StructuralView.Editing;
+using Immutive.StructuralView.WinForms;
+using FormsEditor = Immutive.StructuralView.WinForms.StructureEditor;
+using FormsGrid = Immutive.StructuralView.WinForms.StructureGrid;
+using WpfEditor = Immutive.StructuralView.Wpf.StructureEditor;
+using WpfGrid = Immutive.StructuralView.Wpf.StructureGrid;
+using B = System.Windows.Media.Brushes;
+using W = System.Windows.Controls;
+using X = System.Windows;
+
+internal static partial class Program
+{
+    private static ComboBox ThemePicker(FormsEditor forms, WpfEditor wpf, FormsGrid[] native, WpfGrid[] managed)
+    {
+        var picker = new ComboBox { AccessibleName = "Editor theme", DropDownStyle = ComboBoxStyle.DropDownList };
+        picker.Items.AddRange(["System", "Dark", "Custom"]);
+        picker.SelectedIndex = 0;
+        picker.SelectedIndexChanged += (_, _) =>
+        {
+            bool dark = picker.SelectedIndex == 1, custom = picker.SelectedIndex == 2;
+            var colors = dark ? new EditorColors(Color.DarkSlateBlue, Color.SaddleBrown, Color.Maroon)
+                : custom ? new EditorColors(Color.PaleTurquoise, Color.Khaki, Color.LightPink)
+                : new EditorColors(Color.LemonChiffon, Color.PeachPuff, Color.MistyRose);
+            forms.StateColors = colors;
+            forms.ForeColor = dark ? Color.White : SystemColors.ControlText;
+            forms.BackColor = dark ? Color.FromArgb(35, 39, 51) : custom ? Color.AliceBlue : SystemColors.Control;
+            foreach (var grid in native)
+            {
+                grid.DefaultCellStyle.ForeColor = dark ? Color.White : SystemColors.WindowText;
+                grid.DefaultCellStyle.BackColor = dark || custom ? forms.BackColor : SystemColors.Window;
+                grid.BackgroundColor = dark || custom ? forms.BackColor : SystemColors.AppWorkspace;
+                grid.StateColors = colors;
+            }
+            foreach (var host in managed.Cast<W.Control>().Append(wpf))
+            {
+                host.Foreground = dark ? B.White : X.SystemColors.ControlTextBrush;
+                host.Background = dark ? B.MidnightBlue : custom ? B.AliceBlue : X.SystemColors.WindowBrush;
+                host.Resources["StructuralView.ChangedBackground"] = dark ? B.DarkSlateBlue : custom ? B.PaleTurquoise : B.LemonChiffon;
+                host.Resources["StructuralView.WarningBackground"] = dark ? B.SaddleBrown : custom ? B.Khaki : B.PeachPuff;
+                host.Resources["StructuralView.ErrorBackground"] = dark ? B.Maroon : custom ? B.LightPink : B.MistyRose;
+                var input = new X.Style(typeof(W.TextBox));
+                input.Setters.Add(new X.Setter(W.Control.BackgroundProperty, host.Background));
+                input.Setters.Add(new X.Setter(W.Control.ForegroundProperty, host.Foreground));
+                host.Resources[typeof(W.TextBox)] = input;
+                if (host is WpfGrid grid)
+                {
+                    grid.RowBackground = host.Background;
+                    grid.Resources[typeof(W.DataGridCell)] = CellTheme(host.Background);
+                }
+            }
+        };
+        return picker;
+    }
+
+    private static X.Style CellTheme(System.Windows.Media.Brush background)
+    {
+        var style = new X.Style(typeof(W.DataGridCell));
+        style.Setters.Add(new X.Setter(W.Control.BackgroundProperty, background));
+        style.Triggers.Add(new X.Trigger
+        {
+            Property = W.DataGridCell.IsSelectedProperty, Value = true,
+            Setters =
+            {
+                new X.Setter(W.Control.BackgroundProperty, new X.DynamicResourceExtension(X.SystemColors.HighlightBrushKey)),
+                new X.Setter(W.Control.ForegroundProperty, new X.DynamicResourceExtension(X.SystemColors.HighlightTextBrushKey))
+            }
+        });
+        return style;
+    }
+
+    private static void CheckAppearance()
+    {
+        var original = new Shipment(new(1, 3), [new(7, 5m, 2), new(8, 6m, 1)], 0m, null);
+        var session = Shipment.StructureSchema.BeginEdit(original);
+        session.EnableHistory(10);
+        var parcels = Shipment.StructureFields.Parcels.Source;
+        var price = session.Fields.Parcels.ByKey(7).Price;
+        session.ValidateWith(_ => price.Value > 10 ? [price.Problem("Review price", warning: true)] : []);
+        using var left = FormsGrid.Create(session, parcels, culture: CultureInfo.InvariantCulture);
+        using var right = WpfGrid.Create(session, parcels, culture: CultureInfo.InvariantCulture);
+        using var form = FormsEditor.Create(session, culture: CultureInfo.InvariantCulture);
+        using var view = WpfEditor.Create(session, culture: CultureInfo.InvariantCulture);
+        using var picker = ThemePicker(form, view, [left], [right]);
+        using var host = new Form { ClientSize = new Size(640, 190), ShowInTaskbar = false };
+        left.Dock = DockStyle.Fill;
+        host.Controls.Add(left);
+        host.Show();
+        left.ClearSelection();
+        left.DefaultCellStyle.BackColor = Color.AliceBlue;
+        left.Columns[1].DefaultCellStyle.BackColor = Color.Beige;
+        left.Rows[1].DefaultCellStyle.BackColor = Color.Azure;
+        var style = CellTheme(B.AliceBlue);
+        var template = new W.ControlTemplate(typeof(W.DataGridCell))
+        {
+            VisualTree = new X.FrameworkElementFactory(typeof(W.ContentPresenter))
+        };
+        style.Setters.Add(new X.Setter(W.Control.TemplateProperty, template));
+        right.CellStyle = style;
+        right.Measure(new X.Size(640, 190));
+        right.Arrange(new X.Rect(0, 0, 640, 190));
+        right.UpdateLayout();
+        W.DataGridCell Cell() => (W.DataGridCell)right.Columns[1].GetCellContent(right.Items[0])!.Parent;
+        Assert(left[2, 0].InheritedStyle.BackColor == Color.AliceBlue && left[1, 0].InheritedStyle.BackColor == Color.Beige &&
+            left[1, 1].InheritedStyle.BackColor == Color.Azure && !left[1, 0].HasStyle,
+            "WinForms cell must retain column, row and host colors after creation");
+        Assert(Cell().Template == template && Cell().Background == B.AliceBlue, "WPF column must compose the host CellStyle");
+        var native = ((FlowLayoutPanel)form.Controls[0]).Controls.OfType<FlowLayoutPanel>()
+            .SelectMany(row => row.Controls.OfType<TextBox>()).First(b => b.AccessibleName == "Price");
+        var input = ((W.StackPanel)((W.ScrollViewer)view.Content).Content).Children.OfType<W.StackPanel>()
+            .SelectMany(row => row.Children.OfType<W.TextBox>()).First(b => AutomationProperties.GetName(b) == "Price");
+        Color rendered = default;
+        left.CellPainting += (_, e) =>
+        {
+            if (e.ColumnIndex == 1 && e.RowIndex == 0) rendered = e.CellStyle!.BackColor;
+        };
+        void Background(Color expected, System.Windows.Media.Brush brush)
+        {
+            rendered = default;
+            left.Refresh();
+            right.UpdateLayout();
+            right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert(rendered == expected && Cell().Background == brush,
+                $"State backgrounds: got {rendered} / {Cell().Background}, expected {expected} / {brush}");
+        }
+        // Both themes change live. Explicit column styling takes precedence for normal cells.
+        // テーマ変更は入力や選択を確定しない。通常セルには列の色を優先する。
+        picker.SelectedIndex = 1;
+        right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Assert(native.ForeColor == Color.White && input.Foreground == B.White &&
+            left.ContextMenuStrip!.ForeColor == Color.White && right.ContextMenu!.Foreground == B.White,
+            "Generated inputs and menus follow host colors");
+        price.Set(9m);
+        Background(Color.DarkSlateBlue, B.DarkSlateBlue);
+        price.Set(12m);
+        Background(Color.SaddleBrown, B.SaddleBrown);
+        Assert(session.Undo() && price.Value == 9m, "Warning is cleared on undo");
+        Background(Color.DarkSlateBlue, B.DarkSlateBlue);
+        picker.SelectedIndex = 2;
+        Assert(session.Redo() && price.Value == 12m, "A palette change does not clear redo history");
+        Background(Color.Khaki, B.Khaki);
+        picker.SelectedIndex = 1;
+        native.Text = "1e-";
+        Background(Color.Maroon, B.Maroon);
+        Assert(left[1, 0].ToolTipText.Contains("Review price") && AutomationProperties.GetHelpText(Cell()).Contains("Invalid input"),
+            "Simultaneous warning and input error remain available without color");
+        Cell().IsSelected = true;
+        picker.SelectedIndex = 2;
+        right.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Assert(Cell().IsSelected && Cell().Background == X.SystemColors.HighlightBrush &&
+            input.Text == "1e-" && native.Text == "1e-" && session.HasInvalidInput &&
+            price.Value == 12m && original.Parcels[0].Price == 5m, "Theme change preserves selection, invalid input and draft");
+        Cell().IsSelected = false;
+        Background(Color.LightPink, B.LightPink);
+        session.Revert();
+        Background(Color.Beige, B.AliceBlue);
+        Assert(!session.HasChanges && !session.HasInvalidInput && !left[1, 0].HasStyle, "No residual cell state after cancellation");
+        right.CellStyle = null;
+        right.Resources[typeof(W.DataGridCell)] = CellTheme(B.Honeydew);
+        Background(Color.Beige, B.Honeydew);
+        Console.WriteLine("Desktop themes: input, style precedence, selection, diagnostics and cancellation");
+    }
+}

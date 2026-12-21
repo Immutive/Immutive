@@ -76,6 +76,25 @@ An [appointment](../validation/#rules) must start before it ends. An end after 2
 
 **Construction succeeds.** `Set(18)` clears the text. `TryBuild` returns true for (18, 17). The order rule produces **one** issue in `Validation.Issues` and **two** field diagnostics in `Problems`. [Both commit methods](#commit) block the save.
 
+## Enter seconds and store integer milliseconds {#units}
+
+**1,500 ms appears as 1.5 s. Enter 2.25 s and the draft holds 2,250 ms.** The original still holds 1,500 ms. Register the two typed functions in [EditConversions](../api/editing-editconversions/). Formatting only affects display.
+
+{{code:unitModel}}
+
+{{code:unitEdit}}
+
+Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) with `--editing`. A representative field configures the whole column in the same schema. Bind fresh fields after saving. Omitting the inverse makes the cell read-only.
+
+| Action | Result |
+|---|---|
+| Format 1,501 ms to one decimal place and save another field | The stored value remains 1,501 ms. Comparison and review use storage values. |
+| Enter `0.0005` | The value cannot round-trip through whole milliseconds. `InputError` is `Inexact`. The last valid value remains 2,250 ms. |
+| Enter `-` or `2147483.648` | Incomplete input gives `Format`, an out-of-range value gives `Overflow`. Both block saving. |
+| Switch to milliseconds while input is invalid | The field shows the last valid value. `InvalidText` and `InvalidUnit` retain the spelling and `s`. Switch back to correct it. |
+
+Give each unit a distinct identifier. This example accepts a decimal point. With `de-DE`, enter `2,25`. Use `decimal` for exact decimal quantities and pure functions covering your model’s range. A custom parser can signal malformed input with `FormatException` and overflow with `OverflowException`. Other exceptions propagate. Parse without rounding and decide explicitly how empty input maps to a nullable value.
+
 ## Revert a value, undo or redo a change {#history}
 
 | Goal | Call | Effect |
@@ -160,6 +179,14 @@ For the two original points, [`RowView`](../api/editing-editsession-2/#member-ro
 {{code:editViews}}
 
 **B (20) appears first. A (10) stays first in storage.** `Rows()` captures order and membership while the fields stay live. Call it again after edits. Check for empty results before indexing.
+
+Reuse `view` for header commands and a separate summary. The next operation keeps **only B**. `Clear()` restores the initial query.
+
+{{code:headerQuery}}
+
+Conditions on different columns are combined with AND. Use the storage type and display culture for numbers and dates. Filters support comparisons, `null`, `!null` and substring matching such as `~pen`. Clear with empty input. Invalid input preserves the last filter. For a millisecond column showing 2.25 seconds, enter `>=2250`. Sorting and grouping also use unrounded storage values. Ascending order places null first and preserves query order on ties. Each `GroupBy` adds a level.
+
+Pass the current access, row visibility and culture to `Project`. `Rows()` includes collapsed and off-screen matches. Apply application permissions before aggregating. Refresh on both `view.Changed` and `session.Changed`, then unsubscribe when done.
 
 <details><summary>Session factories, grouping and projections</summary>
 <p>The generated <a href="../api/editing-editdefinition-2/">Editor()</a> pairs <code>Schema</code> with a session factory. <code>editor.Begin(before)</code> starts like <code>BeginEdit(before)</code>. Without a sort key, rows keep storage order before grouping. Ties keep storage order. Groups follow first occurrence. Use only permitted data in group names. <code>Project(rows)</code> returns null for another table and an empty list for no matches.</p>

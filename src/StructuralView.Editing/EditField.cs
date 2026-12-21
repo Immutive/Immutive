@@ -27,14 +27,20 @@ public sealed class EditField<T>
     /// <summary>Whether the draft holds a replacement value.</summary>
     public bool IsChanged => cursor.Find()?.Values?.ContainsKey(index) == true;
     /// <summary>Text that could not be converted, or null.</summary>
-    public string? InvalidText => cursor.Find()?.Invalid?.GetValueOrDefault(index);
+    public string? InvalidText => Invalid?.Text;
+    /// <summary>Source unit of the unconverted text, or null for ordinary input.</summary>
+    public string? InvalidUnit => Invalid?.Unit;
+    /// <summary>Conversion failure, independent of validation of the stored value.</summary>
+    public EditInputError? InputError => Invalid?.Error;
+    internal InvalidInput? Invalid => cursor.Find()?.Invalid?.GetValueOrDefault(index);
+    internal Draft Owner => cursor.Draft;
 
     internal string Address => cursor.Address(index);
 
     /// <summary>Bind to a view. Omitting the parser limits the cell to reading.</summary>
     public EditCell Bind(Func<EditAccess> access, Func<T, string> format,
         Func<string, (bool Success, T Value)>? parse = null) =>
-        EditCell.Bind(cursor.Draft, this, access, format, parse);
+        EditCell.Bind(this, access, format, parse is null ? null : s => SetInput(s, parse));
 
     /// <summary>Create a diagnostic addressed to this field in its current row.</summary>
     public EditProblem Problem(string message, bool warning = false)
@@ -64,12 +70,16 @@ public sealed class EditField<T>
         cursor.CheckField(id);
         var (success, value) = parse(text);
         if (success) Set(value);
-        else if (InvalidText != text)
-        {
-            (cursor.Ensure().Invalid ??= new())[index] = text;
-            cursor.Draft.Publish();
-        }
+        else Reject(new(text, null, EditInputError.Format));
         return success;
+    }
+
+    internal void Reject(InvalidInput input)
+    {
+        cursor.CheckField(id);
+        if (Invalid == input) return;
+        (cursor.Ensure().Invalid ??= new())[index] = input;
+        cursor.Draft.Publish();
     }
 
     /// <summary>Remove both the typed change and any invalid input for this field.</summary>

@@ -11,7 +11,7 @@ internal interface ISequence
 internal sealed class Node
 {
     internal Dictionary<int, object?>? Values;
-    internal Dictionary<int, string>? Invalid;
+    internal Dictionary<int, InvalidInput>? Invalid;
     internal Dictionary<int, Node>? Children;
     internal ISequence? Sequence;
     internal bool Empty => Values is not { Count: > 0 } && Invalid is not { Count: > 0 }

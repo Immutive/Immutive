@@ -11,7 +11,7 @@ using FormsGrid = Immutive.StructuralView.WinForms.StructureGrid;
 using WpfGrid = Immutive.StructuralView.Wpf.StructureGrid;
 using W = System.Windows.Controls;
 
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static void Main(string[] args)
@@ -133,6 +133,7 @@ internal static class Program
         var total = new System.Windows.Forms.Label { AutoSize = true };
         void RefreshTotal() => total.Text = $"Total: {orderView.Rows().Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value)}";
         deliveries.Changed += (_, _) => RefreshTotal();
+        orderView.Changed += (_, _) => RefreshTotal();
         RefreshTotal();
         var saveOrders = new Button { Text = "Save orders in memory", AutoSize = true };
         saveOrders.Click += async (_, _) =>
@@ -151,7 +152,7 @@ internal static class Program
         };
         actions.Controls.AddRange(new Control[] { update, reset, save, protect, block, open, products,
             new System.Windows.Forms.Label { Text = "Address access", AutoSize = true }, access, blockSite, saveOrders,
-            filtered, total, find, status });
+            filtered, total, find, ThemePicker(forms, wpf, [leftGrid, leftOrders], [rightGrid, rightOrders]), status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         Application.Run(window);
@@ -248,6 +249,13 @@ internal static class Program
                     "Independent detail baseline");
             }
             CheckSinceOpen(0);
+            leftOrders.DefaultCellStyle.BackColor = Color.AliceBlue;
+            leftOrders.StateColors = new(Color.Azure, Color.Khaki, Color.LightPink);
+            rightOrders.Resources["StructuralView.ChangedBackground"] = System.Windows.Media.Brushes.Azure;
+            Assert(city.BackColor == Color.AliceBlue && leftAddress.StateColors == leftOrders.StateColors &&
+                remote.TryFindResource("StructuralView.ChangedBackground") == System.Windows.Media.Brushes.Azure &&
+                rightOrders.ContextMenu!.TryFindResource("StructuralView.ChangedBackground") == System.Windows.Media.Brushes.Azure,
+                "Live detail and menu resources");
             city.Text = "Kyoto";
             CheckSinceOpen(1);
             city.Text = "Tokyo";
@@ -485,6 +493,11 @@ internal static class Program
             forms.Dispose();
             session.Refresh();
             Console.WriteLine("WinForms + WPF: 5 -> 12 -> 5 -> 9 (saved)");
+            CheckAppearance();
+            CheckHeaders();
+            MeasureDesktop(50);
+            MeasureDesktop(10000);
+            CheckSeconds();
             LargeShipment(null);
             ScalarLists();
             NestedProducts(null);
@@ -659,8 +672,16 @@ internal static class Program
                 return panel.Children.OfType<WpfGrid>().Single();
             }
             var managed = Child(1);
+            left.DefaultCellStyle.BackColor = Color.Lavender;
+            right.Resources["StructuralView.WarningBackground"] = System.Windows.Media.Brushes.Lavender;
+            left.StateColors = new(Color.Azure, Color.Khaki, Color.LightPink);
+            Assert(native.DefaultCellStyle.BackColor == Color.Lavender && native.StateColors == left.StateColors &&
+                managed.TryFindResource("StructuralView.WarningBackground") == System.Windows.Media.Brushes.Lavender,
+                "Open child grids follow their host");
             Assert(native.RowCount == 2 && managed.Items.Count == 2 && native.Visible,
                 $"Expected two visible rows, WinForms={native.RowCount} ({native.Bounds}, visible={native.Visible}), WPF={managed.Items.Count}");
+            Assert(native.Rows[0].HeaderCell.Value?.ToString() == "2 / 1" &&
+                managed.HeadersVisibility == W.DataGridHeadersVisibility.All, "Parent and child row positions");
             Assert(native.AccessibleName == AutomationProperties.GetName(managed),
                 $"Nested control names differ, WinForms '{native.AccessibleName}', WPF '{AutomationProperties.GetName(managed)}'");
             int price = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText == "Price").Index;
@@ -691,6 +712,7 @@ internal static class Program
             products.Revert(7);
             Assert(first.Value == 12m && target.Value == 3m && next.Value == 9m, "Revert one child only");
             depots.Move(2, 0);
+            Assert(native.Rows[0].HeaderCell.Value?.ToString() == "1 / 1", "Update the heading after a parent move");
             Select();
             Assert(native.PasteSelection("19") == PasteResult.Applied && target.Value == 19m &&
                 first.Value == 12m && managed.CopySelection() == "19", "Nested edit follows moved parent");
@@ -816,6 +838,7 @@ internal static class Program
             finally { updating = false; }
         }
         large.Changed += (_, _) => RefreshView();
+        query.Changed += (_, _) => RefreshView();
         RefreshView();
         reset.Click += (_, _) => large.Revert();
         async Task<bool> Save()

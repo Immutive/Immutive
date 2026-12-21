@@ -587,9 +587,25 @@ article .try-it:hover { background: #dceaff }
 
 #generated-editor { margin: 1.5rem 0; min-width: 0 }
 #generated-editor h2 { margin-bottom: .7rem }
-#generated-editor .sv-outline { outline: 2px solid #0c7669; outline-offset: -2px }
-#generated-editor .sv-outline strong { color: #0c6659 }
+#generated-editor .sv-outline { outline: 2px solid var(--sv-change-marker, #0c7669); outline-offset: -2px }
+#generated-editor .sv-outline strong { color: var(--sv-change-marker, #0c6659) }
 #generated-editor .sv-price { display: flex; align-items: center; gap: .3em; max-width: 100% }
+/* Switching host styles leaves the same editor and session mounted. */
+#generated-editor:has(#auto-theme option[value=dark]:checked) .sv-editor {
+    color-scheme: dark;
+    --sv-background: #142134; --sv-color: #edf5ff;
+    --sv-input-background: #243346; --sv-input-color: #ffffff;
+    --sv-accent: #8bd6fb; --sv-accent-color: #102036; --sv-border: #70859b;
+    --sv-header-background: #2b435e; --sv-header-color: #edf5ff;
+    --sv-focus: #9fe4ff; --sv-selection-background: #244970; --sv-selection-color: #fff;
+    --sv-error-color: #ffadab; --sv-warning-color: #ffeebb;
+    --sv-change-background: #523c17; --sv-change-color: #fff6dc; --sv-change-marker: #ffcd65;
+    padding: .85rem; border-radius: .65rem;
+}
+#generated-editor:has(#auto-theme option[value=compact]:checked) .sv-editor {
+    --sv-accent: #00634f; --sv-focus: #00634f; --sv-header-background: #d5f4ec;
+    --sv-gap: .4rem; --sv-padding: .2rem .4rem; --sv-radius: .15rem; --sv-input-height: 2rem;
+}
 
 /* Editing tasks share one workspace. Keep the exercise beside its expected result. */
 .editing-lab { display:grid; grid-template-columns: 232px minmax(0, 1fr); align-items:start; gap:24px; margin-bottom:40px; font-size:14px }
@@ -612,10 +628,10 @@ article .try-it:hover { background: #dceaff }
 .lab-work .panel, .lab-work #generated-editor { margin:0; border:none; box-shadow:none; min-width:0; padding:20px 24px }
 .lab-work :is(input:not([type=checkbox]), select, button, .lab-download) { font:inherit; padding:7px 11px; max-width:100%; min-width:0; border:1px solid #bacbdd; background:white; border-radius:7px; color:var(--ink) }
 .lab-work :is(button,.lab-download) { font-weight:550; color:#164783 }
-.lab-work button:not(:disabled):hover { background:#edf4ff; border-color:#77a9ea; color:#0046b0 }
+.lab-work button:not(:disabled):hover:where(:not(.sv-editor *)) { background:#edf4ff; border-color:#77a9ea; color:#0046b0 }
 .lab-work :is(#grid-sample-copy,#draft-save,#ce-save,#vc-load,#vc-save,#auto-large > button,.lab-download) { background:#0757cf; color:white; border-color:#0757cf }
-.lab-work :is(button,input,select):focus-visible, .lab-picker:focus-visible { outline:3px solid #0057e7; outline-offset:2px }
-.lab-work :is(.lab-options, .sv-range) > summary { cursor:pointer; color:#24528f; font-weight:550; padding:6px 0 }
+.lab-work :is(button,input,select):focus-visible, .lab-picker:focus-visible { outline:3px solid var(--sv-focus,#0057e7); outline-offset:2px }
+.lab-work :is(.lab-options, .sv-range) > summary { cursor:pointer; color:var(--sv-color,#24528f); font-weight:550; padding:6px 0 }
 .lab-options[open] { border-block:1px solid var(--line); padding:6px 0 12px; margin:8px 0 }
 .grid-sample { background:var(--pale); border:1px solid #dde6ef; border-radius:10px; padding:10px 14px; display:flex; gap:20px; align-items:center; flex-wrap:wrap }
 .grid-sample p { color:var(--muted); font-size:13px }
@@ -657,8 +673,7 @@ article .try-it:hover { background: #dceaff }
 
 .lab-locale { color:var(--muted); margin-bottom:12px }
 .lab-work table.sv-diff { border-collapse:collapse; text-align:left; width:100% }
-.lab-work .sv-diff :is(td,th) { padding:8px; border-bottom:1px solid var(--line) }
-.lab-work .sv-diff th { background:var(--pale) }
+.lab-work .sv-diff :is(td,th) { padding:var(--sv-padding,8px); border-bottom:1px solid var(--sv-border,var(--line)) }
 .lab-local { padding:22px }
 .lab-download { display:inline-block; margin-bottom:10px }
 .lab-local details.panel { padding:12px 0 0 }

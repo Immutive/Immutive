@@ -25,27 +25,32 @@ def git_sources(source, commit):
     data = subprocess.check_output(["git", "archive", "--format=tar", commit, "src"], cwd=source)
     with tarfile.open(fileobj=BytesIO(data)) as archive:
         return {entry.name: sha256(archive.extractfile(entry).read()).hexdigest()
-                for entry in archive if entry.isfile() and entry.name.endswith(".cs")}
+                for entry in archive if entry.isfile() and entry.name.endswith((".cs", ".razor"))}
 
 
-def check_documents(modules, expected, commit):
-    if sorted(m["name"] for m in modules) != sorted(MODULES):
+def check_documents(modules, expected, commit, projects=MODULES, *, isolated=False):
+    if sorted(m["name"] for m in modules) != sorted(projects):
         raise RuntimeError("Source Link の検証対象 DLL を確認してください。")
     generated = 0
     for module in modules:
         name = module["name"]
-        project = MODULES[name]
+        project = projects[name]
         if module["map"] != {"documents": {"/_/*": f"{RAW}{commit}/*"}}:
             raise RuntimeError(f"Source Link のリポジトリまたはコミットが異なります。{name}")
+        # --artifacts-path maps the separate temporary build tree to /_1/. Only
+        # embedded generated C# may use this root, and only for this project.
+        generated_root = (f"/_1/obj/{Path(project).name}/release/" if isolated
+                          else f"/_/{project}obj/Release/")
         seen = set()
         for doc in module["documents"]:
             path = doc["path"]
             rel = path.removeprefix("/_/")
-            if (not path.startswith("/_/src/") or not rel.endswith(".cs") or re.search(r"[\\:]", rel)
-                    or {"", ".", ".."}.intersection(rel.split("/")) or rel in seen):
+            is_generated = path.startswith(generated_root) and path.endswith(".cs")
+            if (not (is_generated or path.startswith("/_/src/") and rel.endswith((".cs", ".razor")))
+                    or re.search(r"[\\:]", path) or {"", ".", ".."}.intersection(path[1:].split("/")) or rel in seen):
                 raise RuntimeError(f"PDB 内のパスが正規化されていないか重複しています。{path}")
             seen.add(rel)
-            if rel.startswith(project + "obj/Release/"):
+            if is_generated:
                 # The metadata reader verifies the checksum of every embedded source.
                 if not doc["embedded"]:
                     raise RuntimeError(f"生成ファイルが埋め込まれていません。{path}")
@@ -82,17 +87,22 @@ def check_remote(expected, commit):
 
 
 def verify_source_link(package, source, commit, *, online=False):
+    verify_modules([package], source, commit, MODULES, online=online)
+
+
+def verify_modules(packages, source, commit, projects, *, online=False, isolated=False):
     with TemporaryDirectory() as folder:
         report = Path(folder) / "modules.json"
         subprocess.run(["dotnet", "run", "--project", ROOT / "eng/SourceLink", "-c", "Release",
-                        "--no-launch-profile", "--", package.resolve(), report], cwd=ROOT, check=True)
+                        "--no-launch-profile", "--", *(p.resolve() for p in packages), report], cwd=ROOT, check=True)
         modules = json.loads(report.read_text(encoding="utf-8"))
     expected = git_sources(source, commit)
-    generated = check_documents(modules, expected, commit)
-    print(f"Source Link {commit} / Git {len(expected)} 件、埋め込み生成ファイル {generated} 件を照合しました。",
+    generated = check_documents(modules, expected, commit, projects, isolated=isolated)
+    tracked = {d["path"].removeprefix("/_/") for m in modules for d in m["documents"]} & expected.keys()
+    print(f"Source Link {commit} / DLL {len(modules)} 件、Git {len(tracked)} 件、埋め込み生成ファイル {generated} 件を照合しました。",
           flush=True)
     if online:
-        check_remote(expected, commit)
+        check_remote({p: expected[p] for p in tracked}, commit)
 
 
 if __name__ == "__main__":

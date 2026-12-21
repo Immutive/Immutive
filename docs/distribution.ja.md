@@ -12,13 +12,15 @@ Git で取得したソースから [検証手順](verification.ja.md) を実行�
 
 ## 開発版をローカルで試す
 
-v0.4.0 の配布物は本体のみです。開発中の検証・編集・UI を試す場合は、リポジトリのルートで次のコマンドを実行します。出力先には存在しないディレクトリを指定します。
+v0.4.0 の配布物は本体のみです。開発中の検証・編集・UI を試す場合は、検査するコミットをチェックアウトし、リポジトリのルートで次のコマンドを実行します。出力先には存在しないディレクトリを指定します。C# や Razor のソースがコミットと異なる場合は Source Link の照合で止まります。
 
 ```sh
 python eng/dev.py check packages --output artifacts/packages
 ```
 
 [パッケージ構成](../eng/package_set.py)に従い、本体、`Immutive.Invariants`、`Validation`、`Editing`、`Blazor`、`WinForms`、`Wpf` の順で、共通のプレリリース版を付けた 7 個の nupkg を作成します。各ファイルの依存関係、XML ドキュメント、ソースのコミットを照合し、各パッケージを単独で参照したプロジェクトで生成コードをビルドします。デスクトップ UI の実行検査には Windows が必要です。
+
+7 個の実行時 DLL と 2 個の生成器 DLL には [Release ビルド](../src/Directory.Build.props)で Portable PDB を埋め込みます。検査は nupkg を直接開き、各 DLL の CodeView、Source Link のコミット、C# と Razor のファイル名・内容、埋め込んだ生成ファイルを確認します。開発版の一時ビルドでは、生成した C# に限りプロジェクト別の `/_1/obj/` 以下も使います。共有ソースも Git の同じコミットで照合します。
 
 不変条件を検証するファクトリだけを生成する場合は `Immutive.Invariants` を参照します。生成器とアナライザーを同梱しており、StructuralView 本体は不要です。本体だけを参照しても Invariants は導入されません。
 

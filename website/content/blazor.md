@@ -80,11 +80,38 @@ The [`EditorLayout<T>`](../api/blazor-editorlayout-1/) combines a [row view](#gr
 | Limit actions | `Access` sets [edit and copy permissions](../ui/#access). Children inherit restrictions. Losing edit access after a change can block saving in that view. |
 | Check one view | Use `Error` for local messages. Put shared rules in [Validation](../validation/). |
 
+## Match the host’s theme {#theme}
+
+In the [two-view example](#layout), add this rule to the host stylesheet after [loading editor.css](#model). The second view gets a green primary action and pale inputs. The first keeps the defaults. Switch the host class or variables to change the theme while keeping the same session.
+
+```css
+section[aria-label="Second view"] {
+    --sv-accent: #00634f;
+    --sv-input-background: #d5f4ec;
+    --sv-font: 17px monospace;
+}
+```
+
+Place these custom properties on a parent or on `.sv-editor`. The nearest value wins. Missing values use [the stylesheet defaults]({{github}}/src/StructuralView.Blazor/wwwroot/editor.css). Choose foreground and background together.
+
+| Where | Properties |
+|---|---|
+| Surface and controls | `--sv-background`, `--sv-color`, `--sv-font` (CSS font shorthand), `--sv-border` (color). Set `--sv-input-background`, `--sv-input-color` for controls and focused table inputs. |
+| Density | `--sv-input-height` sets the minimum height. Set `--sv-gap` (one length), `--sv-padding` and `--sv-radius` for spacing and corners. |
+| Primary action and pressed tabs | `--sv-accent`, `--sv-accent-color` |
+| Table and review headers | `--sv-header-background`, `--sv-header-color` |
+| Changes and selection | `--sv-change-background`, `--sv-change-color`, `--sv-change-marker`, `--sv-selection-background`, `--sv-selection-color` |
+| Feedback | `--sv-error-color`, `--sv-warning-color`, `--sv-focus` |
+
+**Changed** fields and summary buttons carry `[data-sv-changed]`. Replacing `ChangedClass` replaces the default `.sv-changed` fill. On a selected cell (`td[data-sv-selected]`), the selection background takes priority and a line marks the change. A focused input uses its own surface and focus ring. Keep the text, `[aria-invalid=true]`, `.sv-warning`, `readonly` and `disabled` states visible, including in forced colors. Check contrast and focus in your own templates and third-party themes.
+
+In the [Playground form]({{github}}/site/Playground/GeneratedEditorDemo.razor), set the fee to **0** to see a warning. Switch **Theme** between **Default**, **Dark** and **Compact** before reviewing the change. The stylesheet leaves the draft, validation and save permissions intact.
+
 ## Replace one input {#input}
 
 Booleans get checkboxes, regular enums a list, supported flags multiple checkboxes and `DateOnly` a date input. Fields without a parser are read-only.
 
-- **Change conversion for a column** — Pass a representative field and a culture-aware formatter and parser to [`Convert`](../api/blazor-editorlayout-1/#member-convert).
+- **Change conversion for a column** — Set `EditorLayout.Conversions` to the [shared unit conversions](../editing/#units). In the host above, choose **Edit seconds** and enter 2.25. Review and storage show 2250 ms.
 - **Change the markup** — Use `FieldStyle.Template`. The note template receives [`EditorInput`](../api/blazor-editorinput/) when editable.
 
 {{code:blazorNote}}
@@ -95,9 +122,11 @@ Keep the ID, label, error association and element reference for navigation from 
 
 The second editor’s [`RowView`](../api/editing-editsession-2/#member-rowview) keeps prices of at least 5, sorts highest first and groups by quantity. Parcel 8 appears first at 9. Change parcel 7’s price to 4 in the first editor. It disappears from the second table but stays in **Review**.
 
+Keep the same [RowView](../editing/#grid) across renders. Click a column name to cycle through ascending, descending and unsorted. Shift-click a second column to add a priority. Use the column menu to filter or group. Set `Flatten` to omit parent headings or override a heading with `FieldStyle.Group`. Set `AllowColumnLayout = false` to prevent users moving, resizing or hiding input columns. Hiding a column leaves permissions unchanged.
+
 | Task | Behavior |
 |---|---|
-| Page through rows | `PageSize = 1` shows one per page, zero shows all. Storage order stays intact. Supply query controls and context menus in the app. |
+| Page through rows | `PageSize = 1` shows one per page, zero shows all. Storage order stays intact. Header filters apply across pages. |
 | Restrict visibility | Use `ShowRow`. **Include filtered-out rows** clears ordinary filters. Use only permitted values in headings. Keyless identities last one draft. |
 | Summarize a group | Pass a session [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) to `GroupColumns`. Details open from the summary and cannot contain another group column or table. |
 | Open a child table | Tabs are the default. With `Tabs = false`, press Enter on the cell button, Tab through the child and Esc to close. Each child has independent paging and selection. |

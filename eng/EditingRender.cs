@@ -14,6 +14,7 @@ using Editor = Immutive.StructuralView.Blazor.StructureEditor<EditingDomain.Ship
 using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new NoJs()).BuildServiceProvider();
 await CheckDiagnostics();
 await CheckValueList();
+await CheckGrid();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
@@ -137,13 +138,76 @@ async Task CompareViews(Shipment original)
                     if (Regex.Matches(html, "scope=\"row\"").Count != 50 ||
                         !html.Contains($"value=\"{value}\"") || !html.Contains("1 changed") ||
                         (mode == "template" && Regex.Matches(html, "unit-price").Count != 50) ||
-                        (mode == "query" && !html.Contains("Single")))
+                        (mode == "query" && (!html.Contains("Single") || !html.Contains("sv-sort"))))
                         throw new Exception($"Stale or incomplete {mode} view");
                 }
             }
             Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");
         });
     }
+}
+
+async Task CheckGrid()
+{
+    var deliveries = new Deliveries([new(7, 1, new("Tokyo", "HQ", 1), 9),
+        new(8, 1, new("Osaka", "West", 2), 10), new(9, 2, new("Tokyo", "East", 3), 15)]);
+    var edit = Deliveries.StructureSchema.BeginEdit(deliveries);
+    var query = edit.RowView(f => f.Orders);
+    var first = edit.Fields.Orders.ByKey(7);
+    string price = first.Price.Id, quantity = first.Quantity.Id, city = first.ShipTo.City.Id;
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false,
+        ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Deliveries>
+        {
+            RowViews = [query], PageSize = 2,
+            Conversions = new EditConversions().Add(first.Price, "¢", value => value * 100m, cents => cents / 100m)
+        }
+    });
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = await renderer.RenderComponentAsync<StructureEditor<Deliveries, DeliveriesStructureEditing.Fields0>>(parameters);
+        string Html() => root.ToHtmlString();
+        void ExpectKeys(params string[] keys)
+        {
+            var rows = Regex.Matches(Html(), @"<th scope=""row"">(\d+)");
+            if (!rows.Select(r => r.Groups[1].Value).SequenceEqual(keys))
+                throw new Exception($"Unexpected page after header action: {string.Join(",", keys)}");
+        }
+        ExpectKeys("7", "8");
+        if (!Html().Contains("Filter in stored units") || !Html().Contains("value=\"900\""))
+            throw new Exception("Converted prices must identify the stored units used by the filter.");
+        if (!Html().Contains("scope=\"colgroup\" colspan=\"3\"") || !Html().Contains("sv-sort"))
+            throw new Exception("Missing address band or sort buttons.");
+        query.Sort(quantity, false);
+        query.Sort(price, true, append: true);
+        ExpectKeys("8", "7");
+        if (!query.Filter(price, ">=10")) throw new Exception("Numeric filter rejected.");
+        ExpectKeys("8", "9");
+        if (query.Filter(price, ">=bad")) throw new Exception("Invalid filter accepted.");
+        ExpectKeys("8", "9");
+        query.GroupBy(city, true);
+        query.GroupBy(quantity, true);
+        if (Regex.Matches(Html(), "sv-toggle-group").Count != 4) throw new Exception("Missing nested group heading.");
+        query.ToggleGroup(8, 0);
+        ExpectKeys("9");
+        if (query.Rows().Count != 2 || edit.HasChanges) throw new Exception("Collapsing changed the result or draft.");
+        query.Clear();
+        query.Filter(price, ">99");
+        ExpectKeys();
+        if (!Html().Contains("sv-clear-grid")) throw new Exception("Cannot leave an empty filter result.");
+        query.Clear();
+        query.Sort(price, true);
+        first.Price.Set(22);
+        ExpectKeys("7", "9");
+        if (edit.Original.Orders[0].Price != 9 || first.Price.Value != 22 || edit.Fields.Orders.ByKey(9).Price.Value != 15)
+            throw new Exception("Changed the original or an adjacent row.");
+        edit.Revert();
+        ExpectKeys("9", "8");
+    });
+    Console.WriteLine("Blazor grid header spans, multi-sort, typed filters, grouping and draft identity passed.");
 }
 
 async Task CheckBindingParity()

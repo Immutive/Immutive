@@ -370,7 +370,11 @@ Editor() pairs the schema with the typed session factory. To share a session, su
 
 Blazor enables `EditorLayout<T>.Tabs` by default. Set it to `false` to work with a child table inside a parent cell. Identical child keys under different parents refer to distinct rows. Only operations permitted by both the parent and the child are available.
 
-EditorLayout controls placement, input components and access. Combine FieldStyle Tab, Group and Order with Columns and Flatten. Templates receive EditorInput with text, validation state and guarded input. Bind Element to the focus target. Convert pairs display units with input conversion. Untouched values retain their precision. Language controls labels and Culture controls value formatting. Actions support English and Japanese. Labels come from the schema and Translate.
+EditorLayout controls placement, input components and access. Combine FieldStyle Tab, Group and Order with Columns and Flatten. Templates receive EditorInput with text, validation state and guarded input. Bind Element to the focus target. Pass EditConversions from Editing to Conversions to pair display units with input conversion. Untouched values retain their precision. Language controls labels and Culture controls value formatting. Actions support English and Japanese. Labels come from the schema and Translate.
+
+[Unit conversions](../tests/EditingContracts/ReversibleContracts.cs) preserve the source placement and row. A rounded display cannot change an untouched draft. Convert the parsed view value back to storage, check the forward round trip, then apply the schema comparer. History keeps invalid text with its unit. Another unit shows the last valid value. Validation, invariants and review use storage units. [Windows](../examples/DesktopPlayground/UnitViews.cs) and [Blazor](../eng/BlazorModes/Client/Editor.razor) use the same definition.
+
+Each UI owns its appearance. Blazor inherits CSS variables from the host and separates selection and change attributes from the highlight class. WPF uses host resources and WinForms uses native formatting. The [browser](../eng/verify_blazor.py) and [Windows](../examples/DesktopPlayground/Appearance.cs) checks inspect effective values.
 
 Review lists visible fields that differ under schema comparison and structural row operations. Apply visibility rules to derived fields, row keys and messages too. Access and ShowRow control presentation. Authorize saves at the persistence boundary and guard host actions that remove a component or tab. The built-in leave prompt covers Blazor navigation and browser unload.
 
@@ -437,6 +441,23 @@ var layout = new EditorLayout<Deliveries> { RowViews = [view], PageSize = 50 };
 ```
 
 Rows captures membership and order across all pages at call time. Ties preserve storage order. Groups appear in order of first occurrence. Fields stay connected to the draft and totals use the last valid value during incomplete input. Read Rows again on the session's Changed event and unsubscribe when the view closes. Removed or superseded fields reject writes after deletion or save.
+
+Keep the same `EditRowView` across renders to retain header operations. For a live total, subscribe to the view's `Changed` event as well as the session's. Create separate views over the same session for screens with different cultures or permissions. Remove a nested view bound by parent key when you delete its parent row.
+
+```csharp
+var orders = Deliveries.StructureFields.Orders.All();
+string price = session.FieldId(orders.Price);
+string quantity = session.FieldId(orders.Quantity);
+view.Sort(price, descending: false);
+view.Sort(quantity, descending: true, append: true);
+view.GroupBy(quantity, enabled: true);
+if (view.Filter(price, ">=15"))
+    total = view.Rows().Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value);
+```
+
+The view filters the host query on typed values from generated columns and sorts by the supplied priorities. Null comes first in ascending order. Ties retain the host order. Groups nest inside any host group in order of first occurrence. The parent and underlying value distinguish groups with identical captions. Header changes leave the draft and storage order intact.
+
+`Project` uses `include` to limit visible rows before header operations. If `access` on a column or ancestor denies copying in any included row, the projection removes that column from sorting, filtering and grouping. Each condition uses the culture at entry. A failed `Filter` returns false and retains the previous condition. The first row key identifies a collapsed heading. `Rows()` returns every match before UI visibility and collapse. Use only authorized data for totals. See the [input, access and save contracts](../tests/EditingContracts/RowViewContracts.cs).
 
 Filters control presentation. Set access rules separately and only use permitted data for application predicates, headings and totals. Blazor review retains edits outside the filter. Navigating to one temporarily shows all authorized rows in storage order. Range operations target the current page. The [Windows example](../examples/DesktopPlayground/Program.cs) passes the query to CreateView and shows storage order in another grid. Call Refresh on the session after changing external conditions.
 

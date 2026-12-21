@@ -9,6 +9,11 @@ namespace Basics;
 public sealed record Appointment(HourRange Hours);
 // </snippet>
 
+// <snippet unitModel>
+[GenerateStructureSchema("timer"), GenerateStructureEdits]
+public sealed record TimerReading(int Milliseconds);
+// </snippet>
+
 internal static class EditTour
 {
     private static Task<Appointment?> UnexpectedSave(Appointment value, CancellationToken token) =>
@@ -93,6 +98,7 @@ internal static class EditTour
         await CheckCommit(original);
         await CheckExternal(original);
         CheckViews(output);
+        CheckUnits();
     }
 
     private static async Task CheckCommit(Appointment original)
@@ -148,6 +154,26 @@ internal static class EditTour
             throw new InvalidOperationException("Only an explicit reload should discard local edits.");
     }
 
+    private static void CheckUnits()
+    {
+        // <snippet unitEdit>
+        var edit = TimerReading.StructureSchema.BeginEdit(new TimerReading(1500));
+        var ms = edit.Fields.Milliseconds;
+        var units = new EditConversions().Add(ms, "s",
+            value => value / 1000m,
+            seconds => checked((int)(seconds * 1000m)),
+            (seconds, culture) => seconds.ToString("0.###", culture));
+        var cell = units.Bind(ms, () => new(EditMode.Editable),
+            System.Globalization.CultureInfo.InvariantCulture);
+        var shown = cell.Text;
+        var accepted = cell.Input("2.25");
+        // </snippet>
+        if (shown != "1.5" || !accepted || ms.Value != 2250 || edit.Original.Milliseconds != 1500 ||
+            cell.Input("0.0005") || ms.Value != 2250 || ms.InputError != EditInputError.Inexact ||
+            ms.InvalidUnit != "s" || edit.TryBuild(out _, out _))
+            throw new InvalidOperationException("Only exact milliseconds can reach storage.");
+    }
+
     private static void CheckViews(TextWriter? output)
     {
         var (before, _) = Basic.Inputs(false);
@@ -163,6 +189,17 @@ internal static class EditTour
         if (top.Key != "B" || firstKey != "A" || view.Project(rows)?[0].Key != "B" ||
             editor.Schema.Compare(before, session.Original).Changes.Any())
             throw new InvalidOperationException("A query must preserve storage order.");
+
+        // <snippet headerQuery>
+        var x = session.FieldId(Data.StructureFields.Items.All().Position.X);
+        view.Sort(x, descending: false);
+        bool appliedFilter = view.Filter(x, ">=15");
+        var selected = view.Rows();
+        view.Clear();
+        // </snippet>
+        if (!appliedFilter || selected.Count != 1 || selected[0].Key != "B" ||
+            view.Rows().Count != 2 || session.HasChanges)
+            throw new InvalidOperationException("Filter all matching rows without editing them.");
 
         // <snippet editAccess>
         var access = new EditAccess(EditMode.Editable);

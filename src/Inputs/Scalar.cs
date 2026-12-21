@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Immutive.StructuralView.Editing;
 
 namespace Immutive.StructuralView.Inputs;
 
@@ -26,6 +27,12 @@ internal static class Scalar<V>
 
     internal static (bool, V) Parse(string s, CultureInfo culture)
     {
+        var parsed = ParseExact(s, culture);
+        return (parsed.Error == null, parsed.Value);
+    }
+
+    internal static (V Value, EditInputError? Error) ParseExact(string s, CultureInfo culture)
+    {
         const NumberStyles number = NumberStyles.Float;
         try
         {
@@ -47,12 +54,37 @@ internal static class Scalar<V>
             if (v is double d && !double.IsFinite(d) || v is float f && !float.IsFinite(f) ||
                 v is Half h && !Half.IsFinite(h) ||
                 Type.IsEnum && !Type.IsDefined(typeof(FlagsAttribute), false) && !Enum.IsDefined(Type, v!))
-                return (false, default!);
-            return (true, (V)v!);
+                return (default!, EditInputError.Format);
+            // Decimal.Parse may silently discard significant fractional digits, including underflow to zero.
+            if (v is decimal amount && LostPrecision(s.AsSpan().Trim(), culture, amount.Scale))
+                return (default!, EditInputError.Inexact);
+            return ((V)v!, null);
         }
-        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
+        catch (OverflowException) { return (default!, EditInputError.Overflow); }
+        catch (Exception e) when (e is FormatException or ArgumentException)
         {
-            return (false, default!);
+            return (default!, EditInputError.Format);
         }
+    }
+
+    private static bool LostPrecision(ReadOnlySpan<char> value, CultureInfo culture, int scale)
+    {
+        int e = value.IndexOfAny('e', 'E');
+        int exponent = 0;
+        if (e >= 0)
+        {
+            exponent = int.Parse(value[(e + 1)..], NumberStyles.Integer, culture);
+            value = value[..e];
+        }
+        var separator = culture.NumberFormat.NumberDecimalSeparator;
+        int point = value.IndexOf(separator, StringComparison.Ordinal);
+        int fraction = point < 0 ? 0 : value.Length - point - separator.Length;
+        int trailing = 0;
+        for (int i = value.Length - 1; i >= 0; i--)
+        {
+            if (value[i] == '0') trailing++;
+            else if (char.IsAsciiDigit(value[i])) return (long)fraction - exponent - trailing > scale;
+        }
+        return false;
     }
 }

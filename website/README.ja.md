@@ -12,7 +12,7 @@
 
 [使い分けと操作例](reference/guidance.tsv)には、同じ判断で選べる API をまとめる。ガイドの節と API の相互リンク、版別の `api/coverage/` と `api-coverage.json` は生成する。説明の対応、静的参照、実行した行を区別し、意味の妥当性は人が判断する。新しい署名や機能の追加は [API 生成の手順](reference/README.ja.md)を参照。
 
-画面例は [Windows のプロジェクト](ui/Desktop/)と [Blazor のホスト](../eng/BlazorModes/)から抜粋する。Windows では `dotnet run --project website/ui/Desktop -c Release -- --capture artifacts/screens` または Verify の desktop-screens を使う。Blazor では [ブラウザー検査](../eng/verify_blazor.py)のホストから日英の画面を撮る。表示に影響する変更では結果と代替テキストを照合し、[画像](assets/)を更新する。
+画面例は [Windows のプロジェクト](ui/Desktop/)と [Blazor のホスト](../eng/BlazorModes/)から抜粋する。Windows では `dotnet run --project website/ui/Desktop -c Release -- --capture artifacts/screens` または Verify の desktop-screens を使う。Blazor は `python eng/verify_blazor.py --capture artifacts/screens` で[ブラウザー検査](../eng/verify_blazor.py)のホストから日英の画面を撮る。表示に影響する変更では結果と代替テキストを照合し、[画像](assets/)を更新する。
 
 調査の出発点は [製品設計](../docs/design.ja.md)、[利用場面](../docs/use-cases.ja.md)、[互換性](../docs/compatibility.ja.md)と [#239](https://github.com/Immutive/StructuralView/issues/239)。過去の例と実務例は回帰検査・不足調査用に残す。
 
