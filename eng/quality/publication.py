@@ -64,15 +64,16 @@ def write_record(out, version, run, samples):
     return path
 
 
-def separate(release, version, download):
+def separate(release, version, download, *, tag=None):
     """Require exactly one named quality file and keep the existing package-only checks strict."""
     name = filename(version)
     matches = [a for a in release["assets"] if a.get("name") == name]
-    url = f"{REPO}/releases/download/v{version}/{name}"
+    tag = tag or "v" + version
+    url = f"{REPO}/releases/download/{tag}/{name}"
     if (len(matches) != 1 or matches[0].get("state") != "uploaded"
-            or matches[0].get("browser_download_url") != url):
+            or matches[0].get("browser_download_url") not in (url, url.replace(tag, tag.replace("/", "%2F")))):
         raise ValueError("Missing or invalid Invariants quality asset")
-    data = download(url)
+    data = download(matches[0]["browser_download_url"])
     digest = sha256(data).hexdigest()
     notes = re.findall(r"^\*\*Invariants quality SHA-256\*\*\s+`([0-9a-f]{64})`\s*$",
                        release["body"] or "", re.M)

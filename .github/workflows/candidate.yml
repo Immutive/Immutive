@@ -9,6 +9,9 @@ on:
       - eng/release_quality.py
       - eng/package_set.py
       - eng/products.json
+      - eng/products.py
+      - eng/product_pack.py
+      - eng/product_evidence.py
       - eng/verify_desktop.py
       - eng/verify_invariants.py
       - tests/InvariantsContracts/**
@@ -25,6 +28,9 @@ on:
       - eng/release_quality.py
       - eng/package_set.py
       - eng/products.json
+      - eng/products.py
+      - eng/product_pack.py
+      - eng/product_evidence.py
       - eng/verify_desktop.py
       - eng/verify_invariants.py
       - tests/InvariantsContracts/**
@@ -102,6 +108,11 @@ jobs:
         env:
           DIGEST: ${{ needs.pack.outputs.digest }}
         run: python eng/mixed_versions.py --feed artifacts/candidate --sha256 "$DIGEST"
+      - name: Rehearse a six-package release against the isolated Invariants floor
+        if: matrix.stage == 'apps'
+        env:
+          DIGEST: ${{ needs.pack.outputs.digest }}
+        run: python eng/dev.py check rehearse --feed artifacts/candidate --sha256 "$DIGEST"
       - name: Exercise Windows input on the hosted desktop
         if: matrix.stage == 'desktop'
         timeout-minutes: 3

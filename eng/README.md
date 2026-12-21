@@ -33,6 +33,8 @@ python eng/dev.py check bookmarks --base origin/main
 | `check packages --output artifacts/packages` | Build seven local prerelease packages into a new directory and check installation with each direct reference. |
 | `check candidate pack --feed artifacts/candidate` | Build the [unpublished 1.0.0 set](../docs/distribution.md) once. Pass its SHA-256 to the `apps`, `desktop` and `website` checks. |
 | `check release PACKAGE --sha256 HASH` | Check a download against the packaging workflow digest, the local release tag and the Release build. [Steps](../docs/distribution.md#check-a-downloaded-file) |
+| `check products` | List package IDs, tags and dependency floors. 0.x is for development. |
+| `check rehearse --feed DIR --sha256 HASH` | Use the existing candidate to test six packages and their floor without publishing. |
 | `check nuget VERSION --sha256 HASH` | Read the public GitHub release, tag and package. Add `--published` to verify the NuGet.org copy and restore with both SDKs. [Steps](#publish-an-existing-release-to-nugetorg) |
 | `check published` | Check the [live site](../website/operations.md) over HTTPS. Verify default and package links, compare next with HEAD and test its ZIP, search, tutorial and C# in both languages. No deployment. |
 | `check pr NUMBER` | Warn about missing issue and acceptance links. With authenticated GitHub CLI, check a clean checkout, a same-repository PR to main, fast-forward ancestry, merge status and the latest Verify run. Review comments and recheck the head before integrating. |
@@ -102,6 +104,8 @@ The default uses the standard library and returns up to 1,800 characters. For an
 When linking implementation code from the [design guide](../docs/design.md), use a backticked identifier as the link label and link to a test on the same line. `check quick` checks identifier text, bilingual associations and the registered test for any Case linked on the same line. Check symbol resolution and meaning separately.
 
 ## Publish an existing release to NuGet.org
+
+For product tags add `--product structuralview` or `--product invariants` to `check nuget` and select the same product in the workflow. Omit the flag and select `legacy` in the workflow for the historical example below.
 
 Start with [GitHub Releases](../docs/distribution.md). Use the original package and the SHA-256 from the successful packaging run. This read-only example checks v0.4.0. Fetch the tag and its history first.
 

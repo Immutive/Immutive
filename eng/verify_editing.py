@@ -64,7 +64,7 @@ public sealed record Order(int Quantity)
                        cwd=folder, env=env, check=True)
 
 
-def verify(packages, version, *args):
+def verify(packages, version, *args, invariants_version=None):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         feed = root / "feed"
@@ -79,7 +79,7 @@ def verify(packages, version, *args):
         if (ROOT / "global.json").exists():
             shutil.copy(ROOT / "global.json", root)
         from verify_invariants import verify as verify_invariants
-        verify_invariants(root, feed, version, env)
+        verify_invariants(root, feed, version, env, invariants_version=invariants_version)
         for project, file, references in (
             ("ValidationContracts", "tests/ValidationContracts/Program.cs",
              f'<PackageReference Include="Immutive.StructuralView.Validation" Version="[{version}]" />'),

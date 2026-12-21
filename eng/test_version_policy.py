@@ -16,7 +16,7 @@ class PolicyTests(TestCase):
             for args in (["resume"], ["context", "--change", "Validation"], ["check", "pr", "1"]):
                 with redirect_stdout(StringIO()) as output:
                     dev.main(args)
-                self.assertEqual("互換性を採点しない" in output.getvalue(), policy.is_v0(dev.ROOT))
+                self.assertEqual("互換性を採点しない" in output.getvalue(), any(policy.is_v0(dev.ROOT, p) for p in ("invariants", "structuralview")))
             review.assert_called_once()
 
     def test_version(self):

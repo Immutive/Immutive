@@ -31,7 +31,7 @@ TOPICS = {
 }
 
 
-def extract(version, packages):
+def extract(version, packages, invariants=None):
     """Resolve a consumer like the sample. A release must read the distributed NuGet DLLs."""
     desktop = any(name.endswith((".WinForms", ".Wpf")) for name in packages)
     probe = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
@@ -47,7 +47,8 @@ def extract(version, packages):
             path = ROOT / "src" / project / f"{project}.csproj"
             ET.SubElement(items, "ProjectReference", Include=str(path))
         else:
-            ET.SubElement(items, "PackageReference", Include=name, Version=f"[{version}]")
+            selected = invariants["version"] if name == INVARIANTS and invariants else version
+            ET.SubElement(items, "PackageReference", Include=name, Version=f"[{selected}]")
 
     def run(*args):
         subprocess.run(["dotnet", *args], cwd=ROOT, check=True)
@@ -451,8 +452,8 @@ def type_page(entry, lang, sha):
     return "api/" + slug(entry), lang, name, "".join(body), search
 
 
-def prepare(version, sha, packages):
-    types = sorted(extract(version, packages), key=lambda t: t["name"])
+def prepare(version, sha, packages, invariants=None):
+    types = sorted(extract(version, packages, invariants), key=lambda t: t["name"])
     if not types or len({slug(item) for item in types}) != len(types):
         raise ValueError("Expected a unique page for each public type")
     if unknown := {topic(entry) for entry in types} - TOPICS.keys():
@@ -462,13 +463,13 @@ def prepare(version, sha, packages):
     import coverage_report
     coverage_report.verify_surface(types, json.loads(coverage_report.SURFACE.read_text("utf-8")))
     import symbols
-    symbols.attach(types, version, sha, packages)
+    symbols.attach(types, version, sha, packages, invariants)
     return types
 
 
-def pages(version, sha, packages, types=None):
+def pages(version, sha, packages, types=None, invariants=None):
     if types is None:
-        types = prepare(version, sha, packages)
+        types = prepare(version, sha, packages, invariants)
     for lang in ("en", "ja"):
         jp = lang == "ja"
         title = ("API reference", "API リファレンス")[jp]
@@ -498,7 +499,7 @@ def pages(version, sha, packages, types=None):
             for entry in matching:
                 sections.append(f'<li><a href="{slug(entry)}/"><code>{escape(entry["name"])}</code></a>'
                                 f'{escape(entry["text"][jp])}</li>')
-                yield type_page(entry, lang, sha)
+                yield type_page(entry, lang, invariants["sha"] if package == INVARIANTS and invariants else sha)
             sections.append("</ul>")
         body.extend(['<div class="api-index">', *links, "</div>", *sections])
         yield "api", lang, title, "".join(body), search

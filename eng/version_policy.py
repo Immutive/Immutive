@@ -5,14 +5,16 @@ import sys
 from xml.etree import ElementTree as ET
 
 
-def is_v0(root):
-    version = ET.parse(root / "Directory.Build.props").findtext("PropertyGroup/Version")
+def is_v0(root, product="structuralview"):
+    field = {"structuralview": "Version", "invariants": "InvariantsVersion"}[product]
+    version = ET.parse(root / "Directory.Build.props").findtext("PropertyGroup/" + field)
     return bool(version and version.strip().startswith("0."))
 
 
 def notice(root):
-    if is_v0(root):
-        print("v0 方針：旧ソース・バイナリ・パッケージの互換性を採点しない。"
+    names = [p for p in ("structuralview", "invariants") if is_v0(root, p)]
+    if names:
+        print(", ".join(names), "v0 方針：旧ソース・バイナリ・パッケージの互換性を採点しない。"
               "v1 の API・性能・保守性を優先し、保存の意味と業務要件を守る。", flush=True)
 
 
@@ -27,7 +29,7 @@ def review_hints(diff):
 
 
 def review(root, base="origin/main"):
-    if not is_v0(root):
+    if not any(is_v0(root, p) for p in ("structuralview", "invariants")):
         return
     diff = subprocess.run(["git", "diff", "--no-ext-diff", "--unified=0", base + "...HEAD",
                            "--", "src"], cwd=root, capture_output=True, encoding="utf-8", errors="replace")
@@ -35,4 +37,8 @@ def review(root, base="origin/main"):
         print("v0 互換目的の差分点検は未実施。基準ブランチを確認してください。", file=sys.stderr)
         return
     for hint in review_hints(diff.stdout):
+        product = "invariants" if hint.startswith("src/Immutive.Invariants") else "structuralview"
+        shared = hint.startswith("src/Inputs/") or hint.split("  ")[0].endswith(("/RuleMessage.cs", "/DisplayResourcePattern.cs"))
+        if not shared and not is_v0(root, product):
+            continue
         print("v0 要レビュー：旧版互換以外の製品上の理由を確認  " + hint)

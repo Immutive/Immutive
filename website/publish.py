@@ -28,14 +28,20 @@ def output(*args, cwd=ROOT):
 
 def stable_releases():
     lines = output("gh", "api", "--paginate", f"repos/{REPO}/releases?per_page=100", "--jq", ".[] | @json")
+    versions = set()
     for line in lines.split("\n"):
         if not line:
             continue
         item = json.loads(line)
         tag = item["tag_name"]
-        if (not item["prerelease"] and not item["draft"]
-                and tag.startswith("v") and VERSION.fullmatch(tag[1:])):
-            yield tag[1:], item
+        # Only StructuralView owns a selector entry. An Invariants release can serve many sites.
+        version = tag.removeprefix("structuralview/v") if tag.startswith("structuralview/v") else tag.removeprefix("v")
+        if (item["prerelease"] or item["draft"] or tag == version or not VERSION.fullmatch(version)):
+            continue
+        if version in versions:
+            raise ValueError(f"Multiple published StructuralView tags for {version}")
+        versions.add(version)
+        yield version, item
 
 
 def verified_main(sha):
@@ -47,6 +53,32 @@ def verified_main(sha):
             or run["conclusion"] != "success"):
         raise ValueError(f"No successful Verify push for {sha}")
     return run["id"]
+
+
+def product_packages(version, release, commit, quality_out):
+    """Verify both public releases before any documentation build. Never select latest."""
+    manifest = json.loads(output("git", "show", f"{commit}:eng/products.json"))
+    if manifest["schema"] != 1:
+        raise ValueError("Unsupported product manifest")
+    minimum = manifest["products"]["structuralview"]["invariantsMinimum"]
+    if not VERSION.fullmatch(minimum):
+        raise ValueError("Expected a stable Invariants minimum")
+    tag = f"invariants/v{minimum}"
+    dep_sha = output("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
+    output("git", "merge-base", "--is-ancestor", dep_sha, "HEAD")
+    verified_main(dep_sha)
+    dependency = json.loads(output("gh", "api", f"repos/{REPO}/releases/tags/invariants%2Fv{minimum}"))
+    for product, number, item, sha in (("invariants", minimum, dependency, dep_sha),
+                                        ("structuralview", version, release, commit)):
+        notes = re.findall(r"^\*\*SHA-256\*\*\s+`([0-9a-f]{64})`\s*$", item["body"] or "", re.M)
+        if (len(notes) != 1 or item["tag_name"] != f"{product}/v{number}"
+                or item["target_commitish"] != sha or item["draft"] or item["prerelease"]):
+            raise ValueError(f"Invalid public release for {product} {number}")
+        nuget.check_nuget(ROOT, number, notes[0], True, product=product,
+                          quality_out=quality_out if product == "invariants" else None)
+    if not (quality_out / "site/quality.json").is_file():
+        raise ValueError("Missing verified Invariants evidence")
+    return {"version": minimum, "sha": dep_sha}
 
 
 def release_packages(version, release, sha, quality_out=None):
@@ -92,7 +124,7 @@ def source_tree(sha, patch):
             output("git", "worktree", "remove", "--force", str(source))
 
 
-def build(archive, version, sha, revision, source, packages=None, quality=None):
+def build(archive, version, sha, revision, source, packages=None, quality=None, invariants=None):
     # Run the build and browser in an isolated scratch directory without GitHub credentials.
     env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "GITHUB_OUTPUT"}}
     with TemporaryDirectory() as tmp:
@@ -107,10 +139,14 @@ def build(archive, version, sha, revision, source, packages=None, quality=None):
             quality = source / "artifacts/quality/invariants/site"
         run("build.py", "--version", version, "--sha", sha, "--output", site,
             *(["--invariants-quality", quality] if quality else []),
+            *(["--invariants-release", invariants["version"], invariants["sha"]] if invariants else []),
             *(["--packages", *packages] if packages else []))
         run("check.py", "--site", site)
         run("browser_test.py", "--site", site)
-        if packages and sorted(read_json(site / "site.json")["packages"]) != sorted(packages):
+        info = read_json(site / "site.json")
+        if info.get("invariants") != invariants:
+            raise ValueError("Built site does not match the selected Invariants release")
+        if packages and sorted(info["packages"]) != sorted(packages):
             raise ValueError("Built site does not match the published package set")
         put(archive, site, version, sha, revision=revision, replace=revision != sha)
 
@@ -127,16 +163,22 @@ def reconcile(archive, sha, correction):
     for version, release in stable_releases():
         if version in existing and version != correction:
             continue
-        commit = output("git", "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}")
+        tag = release.get("tag_name", f"v{version}")
+        commit = output("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
         output("git", "merge-base", "--is-ancestor", commit, sha)
         verified_main(commit)
         with TemporaryDirectory() as tmp:
             evidence = Path(tmp) / "quality"
-            packages = release_packages(version, release, commit, evidence)
+            invariants = None
+            if tag == f"structuralview/v{version}":
+                invariants = product_packages(version, release, commit, evidence)
+                packages = list(DEPENDENCIES)
+            else:
+                packages = release_packages(version, release, commit, evidence)
             patch = ROOT / "website" / "errata" / (version + ".patch") if version == correction else None
             with source_tree(commit, patch) as source:
                 build(archive, version, commit, sha if patch else commit, source, packages,
-                      evidence / "site" if evidence.is_dir() else None)
+                      evidence / "site" if evidence.is_dir() else None, invariants)
         updated.add(version)
     if correction and correction not in updated:
         raise ValueError("No matching public release")

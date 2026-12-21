@@ -41,7 +41,7 @@ def snippets(sample):
     return result
 
 
-def project(version, editing, validation):
+def project(version, editing, validation, invariants_version=None):
     # Keep exactly one reference mode. Pin every dependency in a release download.
     props = ET.parse(HERE / "sample" / "Sample.props").getroot()
     group = props.find("PropertyGroup")
@@ -61,6 +61,8 @@ def project(version, editing, validation):
                 item.attrib.pop("Condition", None)
                 if item.tag == "PackageReference":
                     item.set("Version", f"[{version}]")
+        if version != "next" and validation and invariants_version:
+            ET.SubElement(items, "PackageReference", Include="Immutive.Invariants", Version=f"[{invariants_version}]")
     ET.indent(props)
     return ET.tostring(props, encoding="utf-8")
 
@@ -101,7 +103,7 @@ def walkthrough(data):
     return imports + "\n".join([*cases, data["basicModel"]])
 
 
-def download(destination, version, sha, editing, validation, invariants):
+def download(destination, version, sha, editing, validation, invariants, invariants_version=None):
     with ZipFile(destination, "w") as archive:
         def put(path, data):
             archive.writestr(ZipInfo(path.as_posix()), data, compress_type=ZIP_DEFLATED)
@@ -139,7 +141,7 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
                 if file.suffix == ".cs":
                     data = specialize(file.read_text(encoding="utf-8"), editing, validation).encode()
                 elif file.name == "Sample.props":
-                    data = project(version, editing, validation)
+                    data = project(version, editing, validation, invariants_version)
                 put(file.relative_to(ROOT), data)
         quick = Path("website/quickstart")
         put(quick / "Quickstart.csproj", (HERE / "sample/Review.csproj").read_bytes())
@@ -155,13 +157,13 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
             if version != "next":
                 references = example.find("ItemGroup")
                 references.clear()
-                ET.SubElement(references, "PackageReference", Include="Immutive.Invariants", Version=f"[{version}]")
+                ET.SubElement(references, "PackageReference", Include="Immutive.Invariants", Version=f"[{invariants_version or version}]")
             ET.indent(example)
             put(path, ET.tostring(example, encoding="utf-8"))
         if validation:
             # A standalone consumer proves that validation works without Editing even in the full ZIP.
             folder = Path("website/validation")
-            put(folder / "Sample.props", project(version, False, True))
+            put(folder / "Sample.props", project(version, False, True, invariants_version))
             put(folder / "Validation.csproj", """<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -207,13 +209,13 @@ namespace Checkout { public static class Labels; }
                 put(source, (ROOT / source).read_bytes())
 
 
-def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False):
+def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False, invariants_version=None):
     if CORE not in packages or (version != "next" and not re.fullmatch(r"\d+\.\d+\.\d+", version)):
         raise ValueError("Expected Core and an explicit package version or next")
     out.mkdir(parents=True, exist_ok=True)
     archive = out / "sample.zip"
     invariants = "Immutive.Invariants" in packages
-    download(archive, version, sha, CORE + ".Editing" in packages, CORE + ".Validation" in packages, invariants)
+    download(archive, version, sha, CORE + ".Editing" in packages, CORE + ".Validation" in packages, invariants, invariants_version)
     with TemporaryDirectory() as folder:
         root = Path(folder)
         with ZipFile(archive) as project_zip:

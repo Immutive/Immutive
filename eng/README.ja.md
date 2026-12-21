@@ -33,6 +33,8 @@ python eng/dev.py check bookmarks --base origin/main
 | `check packages --output artifacts/packages` | 開発版の全 7 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
 | `check candidate pack --feed artifacts/candidate` | [未公開の 1.0.0 候補](../docs/distribution.ja.md)を一度だけ作り、一覧の SHA-256 を `apps`、`desktop`、`website` の検査に渡す。 |
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
+| `check products` | 配布対象、タグ、依存下限を表示する。0.x は開発専用。 |
+| `check rehearse --feed DIR --sha256 HASH` | 既存の候補で 6 件と下限の復元を試す。公開しない。 |
 | `check nuget VERSION --sha256 HASH` | GitHub の公開版、タグと配布物を照合する。`--published` を付けると NuGet.org の署名と両 SDK での導入も検査する。[手順](#github-の配布物を-nugetorg-で公開する) |
 | `check published` | [版別サイト](../website/operations.ja.md)の既定版と NuGet の旧入口を HTTPS で開き、開発版を HEAD と照合します。ZIP、日英の検索、入門、C# の動作を検査します。公開処理は行いません。 |
 | `check pr NUMBER` | Issue と受入条件の不備は警告します。認証済み GitHub CLI で、作業ツリー、同一リポジトリの main 宛て PR、早送りの可否、競合、最新の Verify を照合します。統合前にレビュー内容と最新のコミットを確認してください。 |
@@ -105,6 +107,8 @@ python eng/dev.py trace --proposal ../issue.md
 [概念設計](../docs/design.ja.md)から実装にリンクするときは、リンク名にバッククォート付きの識別子を使い、同じ行にテストへのリンクを置きます。`check quick` は識別子の文字列、日英の対応、同じ行で参照した Case と利用場面の表の検証先を照合します。型の解決や説明の正しさは別途確認します。
 
 ## GitHub の配布物を NuGet.org で公開する
+
+新しいタグでは `check nuget` に `--product structuralview` または `--product invariants` を追加し、ワークフローでも同じ製品を選びます。以下の旧タグではオプションを省略し、ワークフローでは `legacy` を選びます。
 
 まず [GitHub Releases で配布](../docs/distribution.ja.md)します。配布に成功した実行で記録した SHA-256 と添付したファイルを使います。次の例は v0.4.0 の照合だけを行います。事前にタグとその履歴を取得してください。
 

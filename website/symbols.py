@@ -184,16 +184,34 @@ def analyze(version, packages):
     return records
 
 
-def attach(types, version, sha, packages):
+def attach(types, version, sha, packages, invariants=None):
     """Join by assembly and exact XML ID. Prefer current website examples and distinct source files."""
     records = {(r["package"], r["id"]): r["links"] for r in analyze(version, packages)}
-    prefix = f"{SOURCE}{sha}/"
+    source_lines = {}
 
-    def links(locations):
+    def declaration(file, line):
+        # Roslyn measured line numbers in the StructuralView checkout. Do not relabel a
+        # declaration with a different Invariants commit unless its source line still matches.
+        if file not in source_lines:
+            from difflib import SequenceMatcher
+            local = (ROOT / file).read_bytes().splitlines()
+            tagged = subprocess.check_output(["git", "show", f"{invariants['sha']}:{file}"], cwd=ROOT).splitlines()
+            blocks = SequenceMatcher(None, local, tagged, autojunk=False).get_matching_blocks()
+            source_lines[file] = {a + i + 1: b + i + 1 for a, b, count in blocks for i in range(count)}
+        if line not in source_lines[file]:
+            raise ValueError(f"Check Invariants declaration against the released source: {file}:{line}")
+        return source_lines[file][line]
+
+    def links(locations, dependency):
         files = {}
         for file, line in sorted(locations, key=lambda p: (not p[0].startswith(("website/", "eng/BlazorModes/")),
                                                           p[0].startswith("site/"), p[0], p[1])):
-            files.setdefault(file, f"{prefix}{file}#L{line}")
+            commit = sha
+            if dependency:
+                commit = invariants["sha"]
+                if commit != sha:
+                    line = declaration(file, line)
+            files.setdefault(file, f"{SOURCE}{commit}/{file}#L{line}")
         return list(files.values())[:3]
 
     for entry in types:
@@ -201,4 +219,6 @@ def attach(types, version, sha, packages):
             sites = records.get((entry["package"], item["id"]), {})
             if not sites.get("source"):
                 raise ValueError(f"Missing declaration for {entry['package']} {item['id']}")
-            item["evidence"] = {kind: links(sites.get(kind, [])) for kind in ("source", "sample", "test", "executed")}
+            item["evidence"] = {kind: links(sites.get(kind, []),
+                                            kind == "source" and entry["package"] == INVARIANTS and invariants)
+                                for kind in ("source", "sample", "test", "executed")}
