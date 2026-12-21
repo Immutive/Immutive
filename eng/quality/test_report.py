@@ -93,3 +93,103 @@ class QualityTests(unittest.TestCase):
         self.data["metrics"][-1]["value"] = 1
         self.data["metrics"][2]["value"] = 11
         self.assertRaises(ValueError, self.invoke)
+
+    def example(self, value=10):
+        self.data["metrics"] = [dict(name="cost", value=value, unit="B")]
+        self.invoke()
+        doc = report.read_json(self.out / "quality.json")
+        policy = dict(package=self.expected[0], profile="copy-v1", reproduce="python3 eng/validate.py",
+                      metrics={"cost": dict(unit="B", review_percent=15)})
+        url = "https://github.com/Immutive/ValueCollections/actions/runs/"
+        history = dict(schema=1, entries=[dict(profile="copy-v1", run=url + "1", report=doc)])
+        return doc, policy, history, url
+
+    def test_relative_bound_and_zero(self):
+        import copy
+        baseline, policy, history, url = self.example()
+        current = copy.deepcopy(baseline)
+        for previous, value, status in ((10, 11.5, "ok"), (10, 11.51, "review"),
+                                        (0, 0, "ok"), (0, 1, "review"), (5, 1, "ok")):
+            baseline["metrics"][0]["value"] = previous
+            current["metrics"][0]["value"] = value
+            result = report.compare(current, policy, history, url + "2")
+            self.assertEqual(status, result["status"])
+            self.assertEqual(result["baseline"], url + "1")
+
+    def test_mismatched_environment_and_profile(self):
+        doc, policy, history, url = self.example()
+        for key in ("sdk", "os", "target"):
+            other = dict(doc, environment=dict(doc["environment"], **{key: "changed"}))
+            self.assertEqual("no-baseline", report.compare(other, policy, history, "local")["status"])
+        policy["profile"] = "copy-v2"
+        result = report.compare(doc, policy, history, "local")
+        self.assertIsNone(result["baseline"])
+        self.assertEqual("no-baseline", result["status"])
+        policy["metrics"]["cost"]["max"] = 9
+        self.assertEqual("fail", report.compare(doc, policy, history, "local")["status"])
+
+    def test_rule_rejections(self):
+        doc, policy, history, url = self.example()
+        for rule in ({}, {"unit": "ms", "review_percent": 1}, {"unit": "B", "review_percent": -1},
+                     {"unit": "B", "review_percent": True}, {"unit": "B", "review_percent": 1, "max": None}):
+            self.assertRaises(ValueError, report.compare, doc, dict(policy, metrics={"cost": rule}), history, "local")
+        for bad in (url + "1", url + "1/attempts/1", url + "03", url.replace("ValueCollections", "StructuralView") + "1"):
+            self.assertRaises(ValueError, report.compare, doc, policy, history, bad)
+        self.assertRaises(ValueError, report.compare, dict(doc, metrics=[]), policy, history, "local")
+        self.assertRaises(ValueError, report.compare, doc, policy, dict(history, schema=True), "local")
+
+    def test_correction_preserves_original(self):
+        doc, policy, history, url = self.example()
+        original = history["entries"][0]
+        original["run"] += "/attempts/1"
+        amended = dict(original, run=url + "1/attempts/2", supersedes=original["run"], reason="手順を修正して再測定")
+        both = dict(history, entries=[original, amended])
+        active = report.check_history(both, self.expected[0], history)
+        self.assertEqual([amended], active)
+        self.assertEqual(report.compare(doc, policy, both, url + "2")["baseline"], amended["run"])
+        for entries in ([], [amended], [original, original], [original, dict(amended, reason="")],
+                        [original, dict(amended, supersedes=url + "4")]):
+            self.assertRaises(ValueError, report.check_history, dict(history, entries=entries), self.expected[0], history)
+
+    def test_bundle_reproduction_and_extra_files(self):
+        doc, policy, history, url = self.example()
+        rules, archive = self.root / "policy.json", self.root / "baseline.json"
+        rules.write_text(report.encode(policy), encoding="utf-8")
+        archive.write_text(report.encode(history), encoding="utf-8")
+        args = self.source, self.package, self.out, self.expected, rules, archive, url + "2"
+        result = report.bundle(*args)
+        self.assertEqual(result, report.bundle(*args, verify=True))
+        site = self.out / "site"
+        self.assertEqual(len(list(site.iterdir())), 10)
+        self.assertIn("Development candidate", (site / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(report.read_json(site / "history.json")["entries"]), 2)
+        self.assertEqual(report.read_json(archive), history)
+        for path in site.iterdir():
+            original = path.read_bytes()
+            path.write_bytes(original + b" ")
+            self.assertRaises(ValueError, report.bundle, *args, verify=True)
+            path.write_bytes(original)
+        (site / "raw.log").touch()
+        self.assertRaises(ValueError, report.bundle, *args)
+
+    def test_absolute_limit_and_review(self):
+        doc, policy, history, url = self.example()
+        rules, archive = self.root / "rules", self.root / "history"
+        archive.write_text(report.encode(history), encoding="utf-8")
+        self.example(12)
+        policy["metrics"]["cost"]["max"] = 12
+        rules.write_text(report.encode(policy), encoding="utf-8")
+        args = self.source, self.package, self.out, self.expected, rules, archive, "local"
+        self.assertEqual(report.bundle(*args)["status"], "review")
+        self.assertEqual(report.read_json(self.out / "site/history.json"), history)
+        policy["metrics"]["cost"]["max"] = 11
+        rules.write_text(report.encode(policy), encoding="utf-8")
+        self.assertRaisesRegex(ValueError, "maximum exceeded", report.bundle, *args)
+        self.assertEqual(report.read_json(self.out / "site/comparison.json")["status"], "fail")
+
+
+    def test_time_is_advisory_only(self):
+        doc, policy, history, url = self.example()
+        doc["metrics"][0]["unit"] = "x"
+        policy["metrics"]["cost"].update(unit="x", max=2)
+        self.assertRaisesRegex(ValueError, "advisory", report.compare, doc, policy, history, url + "2")
