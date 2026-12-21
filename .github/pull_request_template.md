@@ -10,7 +10,7 @@ Remaining <!-- 残件と追跡先。なければ「なし」 -->
 
 <!-- 方針改訂時は [反映手順](https://github.com/Immutive/.github/blob/main/docs/operations.md) に従う -->
 
-[Immutive 共通開発方針 第6版](https://github.com/Immutive/.github/blob/041ee2cc956490a9954cb45f0dcb44bd6f30085c/policy/development.md) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
+[Immutive 共通開発方針 第7版](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/policy/development.md) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
 
 <!-- 1.x は公開済み 1.0.0 との API 照合を維持する。等価性、比較器、スナップショット、診断のうち影響する振る舞いを別途確認する。 -->
 
