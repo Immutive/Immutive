@@ -4,6 +4,10 @@ Use the package on its own to keep invalid data out of immutable models. The .NE
 
 不変条件を満たす場合だけモデルを生成します。.NET 10 以降のモデル側でこのパッケージを参照してください。C# のソース生成器とアナライザーを同梱し、スキーマや UI に依存しません。
 
+[Quality reports](https://immutive.github.io/StructuralView/invariants/#quality) · [品質報告](https://immutive.github.io/StructuralView/ja/invariants/#quality)
+
+Select the exact package version to check tested scenarios and build cost. The development page covers candidates only. 対象の版を選ぶと検査範囲とビルド負担を確認できます。開発版の結果は配布版に適用しません。
+
 ```csharp
 using System.ComponentModel.DataAnnotations;
 using Immutive.Invariants;

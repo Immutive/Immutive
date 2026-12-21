@@ -29,7 +29,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check blazor` | Publish the [test app](BlazorModes/Host) locally for .NET 10 and 11 and exercise validation, focus, undo, redo and save in Interactive Server, WebAssembly and Auto. Requires [Playwright and Chromium](../site/browser-requirements.txt). Touch is emulated. |
 | `check site --base REF` | Check bookmarks, build the site and test it in Chromium. [Setup and expected results](../site/README.md) |
 | `check browser` | Repeat the browser checks on the local build. Rebuild with `check site` after changing its inputs. |
-| `check invariants-quality` | Build a local Invariants package, verify the isolated app, measure paired builds and check the [candidate reports](quality/README.md). |
+| `check invariants-quality` | Check standalone coverage, rebuilds and incremental builds. Generate [quality evidence](quality/README.md). Use `--base SHA` to check append-only history and `--feed DIR` to use the exact release package. |
 | `check packages --output artifacts/packages` | Build seven local prerelease packages into a new directory and check installation with each direct reference. |
 | `check candidate pack --feed artifacts/candidate` | Build the [unpublished 1.0.0 set](../docs/distribution.md) once. Pass its SHA-256 to the `apps`, `desktop` and `website` checks. |
 | `check release PACKAGE --sha256 HASH` | Check a download against the packaging workflow digest, the local release tag and the Release build. [Steps](../docs/distribution.md#check-a-downloaded-file) |

@@ -87,6 +87,9 @@ def guide(ctx):
             result = label + "\n\n" + "\n\n".join(
                 code_block(f"dotnet package add {name} --version {version}", "sh") for name in ctx["packages"])
         text = text.replace("{{references}}", result)
+    if route == "invariants" and ctx["invariants_quality"]:
+        text = text.replace("({{github}}/eng/quality/README.md)",
+                            "(" + ctx["base"] + "quality/invariants/report.html)")
     if "{{diagram}}" in text:
         text = text.replace("{{diagram}}", diagram(ctx))
     if "{{packages}}" in text:
@@ -197,6 +200,7 @@ def render(out, version, sha, packages, runtime, references, coverage):
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
                        version=version, packages=packages, sha=sha, editing=editing,
                        overview=overview(packages, t), hashes=hashes,
+                       invariants_quality=(out / "quality/invariants/report.html").is_file(),
                        repo=REPO, github=f"{REPO}/blob/{sha}", snippets=snippets, runtime=runtime,
                        initial=initial if route else simple_result, prepared=review if route else basic,
                        home=not route, demo=route in ("", "playground"))
@@ -226,12 +230,15 @@ def render(out, version, sha, packages, runtime, references, coverage):
         print(lang, len(pages), "pages,", len(index), "search entries")
 
 
-def build(out, version, sha, packages):
+def build(out, version, sha, packages, quality=None):
     import api
     import coverage_report
     import sample_build
     with TemporaryDirectory(dir=out.parent) as temp:
         stage = Path(temp)
+        if quality:
+            from quality.publication import install_site
+            install_site(quality, stage, version, sha, packages)
         types = api.prepare(version, sha, packages)
         sample_build.build(stage, version, sha, packages)
         runtime = stage / "runtime"
@@ -260,6 +267,7 @@ if __name__ == "__main__":
     parser.add_argument("--version", default="next")
     parser.add_argument("--sha", default=subprocess.check_output(
         ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip())
+    parser.add_argument("--invariants-quality", type=Path)
     parser.add_argument("--packages", nargs="+", choices=list(DEPENDENCIES))
     args = parser.parse_args()
     if args.version != "next" and (not args.packages or not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", args.version)):
@@ -270,4 +278,4 @@ if __name__ == "__main__":
     if NAME not in names or any(dep in DEPENDENCIES and dep not in names for n in names for dep in DEPENDENCIES[n]):
         parser.error("Incomplete package set")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    build(args.output.absolute(), args.version, args.sha, names)
+    build(args.output.absolute(), args.version, args.sha, names, args.invariants_quality)

@@ -43,6 +43,18 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build once and test the package on .NET 10, .NET 11 and Native AOT
         run: python eng/pack.py "$RUNNER_TEMP/source" "$TAG" "$RUNNER_TEMP/verified"
+      - name: Measure the verified Invariants package and prepare the machine-readable result
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/source"
+          if [[ -f eng/quality/policy.json ]]; then
+            sha256sum "$RUNNER_TEMP/verified/"*.nupkg > "$RUNNER_TEMP/before-quality.sha256"
+            python3 eng/dev.py check invariants-quality --feed "$RUNNER_TEMP/verified"
+            sha256sum --check "$RUNNER_TEMP/before-quality.sha256"
+            proof="Immutive.Invariants.${TAG#v}.quality.json"
+            cp "artifacts/quality/invariants/$proof" "$RUNNER_TEMP/verified/$proof"
+            echo "**Invariants quality SHA-256** \`$(sha256sum "$RUNNER_TEMP/verified/$proof" | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Attach to an existing draft without replacing assets or publishing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,6 +66,9 @@ jobs:
           git ls-remote --exit-code --refs origin "refs/tags/$TAG" | \
             grep -F "$(git rev-parse "refs/tags/$TAG")"
           files=("$RUNNER_TEMP/verified/"*.nupkg)
+          if [[ -f "$RUNNER_TEMP/source/eng/quality/policy.json" ]]; then
+            files+=("$RUNNER_TEMP/verified/Immutive.Invariants.${TAG#v}.quality.json")
+          fi
           gh release upload "$TAG" "${files[@]}"
-          gh release download "$TAG" --pattern '*.nupkg' --dir "$RUNNER_TEMP/download"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/download"
           diff -r "$RUNNER_TEMP/verified" "$RUNNER_TEMP/download"

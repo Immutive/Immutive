@@ -8,6 +8,8 @@ StructuralView は、不変の C# モデルの構造を一度定義し、値の�
 
 公式サイトでは v1.0 の公開まで開発版を案内します。点の一覧を使って、スキーマの定義から[ID による選択](https://immutive.github.io/StructuralView/ja/selection/)と[変更の比較](https://immutive.github.io/StructuralView/ja/comparison/)まで試せます。
 
+開発候補の [Invariants 品質報告](https://immutive.github.io/StructuralView/next/ja/invariants/#quality) には、生成コードのサイズ、ビルド時間と検査範囲を掲載します。
+
 ## 公開版を追加する
 
 .NET 10 または 11 の SDK を使い、プロジェクトのディレクトリで [NuGet.org の v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加します。

@@ -1,9 +1,24 @@
-name: Invariants quality trial
+name: Invariants quality
 on:
   pull_request:
     paths:
       - ".github/workflows/invariants-quality.yml"
       - "eng/quality/**"
+      - "eng/dev.py"
+      - "website/content/invariants*.md"
+      - "website/build.py"
+      - "website/publish.py"
+      - ".github/workflows/website.yml"
+      - "eng/verify_invariants.py"
+      - "eng/verify_matrix.py"
+      - "eng/package_set.py"
+      - "eng/verify_nuget.py"
+      - "tests/InvariantsContracts/**"
+      - "src/Immutive.Invariants*/**"
+      - "src/Inputs/**"
+      - "Directory.Build.*"
+      - "global.json"
+      - ".github/workflows/release-package.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,11 +27,12 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -24,9 +40,23 @@ jobs:
       - name: Test report generation and rejection cases
         run: python3 -m unittest discover -s eng/quality -v
       - name: Check the packaged factories and measure both consumers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 eng/dev.py check invariants-quality
-          cat artifacts/quality/invariants/quality.md >> "$GITHUB_STEP_SUMMARY"
+          python3 eng/dev.py check invariants-quality --base "$BASE"
+          cat artifacts/quality/invariants/{quality.md,site/comparison.md} >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check both guides against this measured site
+        run: |
+          python -m pip install -r website/requirements.txt
+          python website/build.py --invariants-quality artifacts/quality/invariants/site
+          python website/check.py --site artifacts/website
+          for guide in invariants ja/invariants; do
+            grep -F 'quality/invariants/report.html"' "artifacts/website/$guide/index.html"
+          done
+          cmp artifacts/website/quality/invariants/report.html artifacts/quality/invariants/site/index.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: invariants-quality-candidate
