@@ -44,6 +44,8 @@ python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HA
 
 `apps` では Editing 経由のアナライザーを含め、生成器の正常利用と誤用を検査し、行の抽出・単位変換・Blazor の描画を計測します。[Core の比較](../eng/paired/run.py)では同じ nupkg の生成・Reflection・選択を計測します。候補が固まったら `python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external` を手動で実行して外部 4 製品と比べます。時間と割り当ての比較は結果が一致する条件に限ります。入力、結果と除外理由は `artifacts/paired` で確認できます。[より広い競合比較](../benchmarks/Competitors/README.ja.md)は別途ソースからビルドします。
 
+Windows で実際の候補を試すには、その実行の `candidate-DesktopPlayground-win-x64-` で始まる ZIP をすべて展開します。`BUILD.txt` のコミットと一覧の SHA-256 を照合し、`DesktopPlayground.exe` を起動します。実行に必要な 6 個の Immutive DLL は各 nupkg とバイト単位で照合します。Blazor とコンパイル専用の生成器はこのアプリの実行には不要です。タイトルには両 UI の表示倍率と Windows のコントラスト設定を表示します。[自動検査](verification.ja.md)と実機での確認を区別してください。
+
 対象コミット、ワークフロー、ハッシュ、実機確認の残件を [#16](https://github.com/Immutive/StructuralView/issues/16) に記録します。公開前にはタグから作成した配布物を改めて確認します。
 
 ## インストールした版をデバッグする

@@ -44,6 +44,8 @@ python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HA
 
 The `apps` job checks generator usage and misuse, including the analyzer delivered through Editing. It measures row queries, conversion and Blazor rendering. The [Core comparison](../eng/paired/run.py) measures generated, reflection and selected views from the same nupkg. Once the candidate is ready, run `python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external` manually to compare it with four external libraries. Compare time and allocations only for matching results. See `artifacts/paired` for inputs, results and exclusions. The [broader benchmark](../benchmarks/Competitors/README.md) builds from source separately.
 
+To try the candidate on Windows, extract the entire ZIP whose name starts with `candidate-DesktopPlayground-win-x64-` from that run. Check the commit and list digest in `BUILD.txt`, then start `DesktopPlayground.exe`. All six Immutive runtime DLLs are compared byte for byte with the packages. The app needs neither Blazor nor the build-time generators at runtime. The title shows scaling for each UI and the Windows contrast setting. See [what the automated checks cover](verification.md).
+
 Record the commit, workflow, hashes and remaining manual checks in [#16](https://github.com/Immutive/StructuralView/issues/16). Recheck the actual tagged packages before publication.
 
 ## Debug the version you installed

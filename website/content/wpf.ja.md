@@ -57,7 +57,7 @@ dotnet run --project website/ui/Desktop -- --wpf
 - **状態の優先順**　未選択セルと項目ラベルにはエラー、警告、変更の順に一つの背景を適用します。指定がなければ MistyRose、PeachPuff、LemonChiffon です。元値や診断はツールチップと自動化用ヘルプにも残ります。ハイコントラストでの生成時は強調色を適用しません。
 - **適用範囲**　親パネルの辞書は同じツリー内のフォーム、表、子表に届きます。別ウィンドウの詳細や標準メニューにも使う辞書は `grid.Resources.MergedDictionaries` に加えます。アプリ全体には `Application.Resources` を使えます。`Style` やリソースの変更に `session.Refresh()` は不要です。
 
-[Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs) の Price に `1e-` を入力し、System、Dark、Custom と **Text 150%** を切り替えます。Tab で入力欄に戻り、フォーカスが見え、ナレーターで項目名と入力エラーを確認できるか試してください。Windows の表示倍率やコントラストテーマを変えた場合は、アプリを再起動して同じ操作を試します。独自のテンプレートや第三者テーマは実際の背景と文字色の組み合わせ、フォーカス、読み上げを確認してください。
+[Windows Playground]({{github}}/examples/DesktopPlayground/Appearance.cs) のタイトルで DPI と Windows のコントラスト設定を確認します。Price に `1e-` を入力し、System、Dark、Custom と **Text 150%** を切り替えます。Tab で入力欄に戻り、フォーカスが見え、ナレーターで項目名と入力エラーを確認できるか試してください。Windows の表示倍率やコントラストテーマを変えた場合は、アプリを再起動して同じ操作を試します。独自のテンプレートや第三者テーマは実際の背景と文字色の組み合わせ、フォーカス、読み上げを確認してください。
 
 ## 行を絞り込む、グループ列を作る {#views}
 
