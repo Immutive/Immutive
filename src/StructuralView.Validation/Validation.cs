@@ -326,7 +326,7 @@ public static partial class StructureValidation
             foreach (var (test, code, rule, paths) in checks)
                 if (!test(row))
                     issues.Add(new(code, rule.ErrorMessage ?? code,
-                        Array.ConvertAll(paths, path.Append), rule.Warning) { Text = ValidationText.Rule(type, code) });
+                        Array.ConvertAll(paths, path.Append), rule.Warning) { Text = ValidationText.Rule(type, code, rule.Members) });
         };
     }
 
@@ -384,7 +384,7 @@ public static partial class StructureValidation
             {
                 var code = attr.Code ?? rule.Name;
                 issues.Add(new(code, attr.ErrorMessage ?? code,
-                    attr.Members.Select(name => values[name].Path).ToArray(), attr.Warning) { Text = ValidationText.Rule(type, code) });
+                    attr.Members.Select(name => values[name].Path).ToArray(), attr.Warning) { Text = ValidationText.Rule(type, code, attr.Members) });
             }
         }
     }

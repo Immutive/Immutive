@@ -261,7 +261,7 @@ The [payment service](../examples/#service) declares `[Range(1, 5)]` on `MaxAtte
 
 {{code:validate}}
 
-`validation.IsValid` is false. The single range error uses `Retry_MaxAttempts_Range` for translation.
+`validation.IsValid` is false. The single range error uses the [shared `Range` template](../validation/#messages). Add `Retry_MaxAttempts_Range` to override it for this field.
 
 | In a generated session | What to check |
 |---|---|

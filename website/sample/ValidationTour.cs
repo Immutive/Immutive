@@ -80,7 +80,10 @@ internal static class ValidationTour
         if (japanese != "開始時刻は終了時刻より前にしてください。" ||
             english != "Start must precede end." || missing.Count != 0 ||
             schema.Validate(new HourRange(-1, 9)).Issues.Single().GetMessage(ja) !=
-                "開始時刻は0〜23の範囲で指定してください。")
+                "開始時刻は0〜23の範囲で指定してください。" ||
+            schema.Validate(new HourRange(10, 25)).Issues.Single(i => !i.Warning).GetMessage(en) !=
+                "End must be an hour between 1 and 24." ||
+            errors[0].GetMessage(en) != "Points must be between 0 and 100.")
             throw new InvalidOperationException("Check the Japanese and default validation resources.");
         output?.WriteLine(japanese);
         output?.WriteLine(english);

@@ -6,11 +6,9 @@
   <data name="Policy_TimeoutMs_Range"><value>{0}は{1}〜{2} ms の範囲で指定してください。</value></data>
   <data name="Policy_Retry"><value>再試行</value></data>
   <data name="Retry_MaxAttempts"><value>最大試行回数</value></data>
-  <data name="Retry_MaxAttempts_Range"><value>{0}は{1}〜{2}の範囲で指定してください。</value></data>
+  <data name="Range"><value>{0}は{1}〜{2}の範囲で指定してください。</value></data>
   <data name="HourRange_Start"><value>開始時刻</value></data>
   <data name="HourRange_End"><value>終了時刻</value></data>
-  <data name="HourRange_Start_Range"><value>{0}は{1}〜{2}の範囲で指定してください。</value></data>
-  <data name="HourRange_End_Range"><value>{0}は{1}〜{2}の範囲で指定してください。</value></data>
   <data name="HourRange_Order"><value>開始時刻は終了時刻より前にしてください。</value></data>
   <data name="HourRange_RegularHours"><value>終了時刻が遅いため確認してください。</value></data>
 </root>

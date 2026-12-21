@@ -6,11 +6,10 @@
   <data name="Policy_TimeoutMs_Range"><value>{0} must be between {1} and {2} ms.</value></data>
   <data name="Policy_Retry"><value>Retry</value></data>
   <data name="Retry_MaxAttempts"><value>Max attempts</value></data>
-  <data name="Retry_MaxAttempts_Range"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="Range"><value>{0} must be between {1} and {2}.</value></data>
   <data name="HourRange_Start"><value>Start</value></data>
   <data name="HourRange_End"><value>End</value></data>
-  <data name="HourRange_Start_Range"><value>{0} must be between {1} and {2}.</value></data>
-  <data name="HourRange_End_Range"><value>{0} must be between {1} and {2}.</value></data>
+  <data name="HourRange_Range"><value>{0} must be an hour between {1} and {2}.</value></data>
   <data name="HourRange_Order"><value>Start must precede end.</value></data>
   <data name="HourRange_RegularHours"><value>Check the late finish.</value></data>
 </root>

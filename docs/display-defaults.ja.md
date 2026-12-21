@@ -116,7 +116,7 @@ Net 1200、Shipping 200、Tax 140
 
 **開発版で検証メッセージも調べる場合** は、`Immutive.StructuralView.Validation` を参照して `schema.GetMissingTranslations(ja, includeValidation: true)` を呼びます。[例 33](../site/Scenarios/Case33.cs) では送料の項目名に加え、`[Range]` のメッセージ `Delivery_Cost_Range` も不足しています。入力の取得や検証規則の実行は不要です。
 
-DataAnnotations と `StructureRule` のエラー・警告は、検証時と同じく型またはアセンブリの `StructureDisplayResource` を参照します。検証属性に `ErrorMessageResourceType` と `ErrorMessageResourceName` があれば、その指定を優先します。実行時に選ぶ文言のキーは第 3 引数以降に渡してください。トリミング時にはモデルのメンバー、検証属性、規則のメソッドを保持します。[検証メッセージの検査例](../tests/ValidationContracts/TranslationAudit.cs)
+DataAnnotations と `StructureRule` のエラー・警告は、検証時と同じく型またはアセンブリの `StructureDisplayResource` を参照します。検証属性に `ErrorMessageResourceType` と `ErrorMessageResourceName` があれば、その指定を優先します。項目の範囲制約なら `Delivery_Cost_Range`、`Delivery_Range`、`Range` のうち指定言語に一つあれば足ります。どれもなければ `Delivery_Cost_Range` を不足として返します。独自規則で不足時に返すキーは型名とコードの組です。実行時に選ぶ文言のキーは第 3 引数以降に渡してください。明示した各キーは個別に検査します。トリミング時にはモデルのメンバー、検証属性、規則のメソッドを保持します。[検証メッセージの検査例](../tests/ValidationContracts/TranslationAudit.cs)
 
 項目の一覧で出力と同じ見出しを使うには、開発版の `field.GetDisplayName(ja, labels)` に `StructureLabels` を渡します。モデルのメンバーに対応しないルート、辞書キー、要素に対して、`Root`、`Key`、`Item` の個別指定、`ResourceResolver` の `RenderLabels.*`、既定値の順に参照します。[例 41](../site/Scenarios/Case41.cs) は要素を `[]` と表示します。
 

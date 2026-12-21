@@ -84,14 +84,16 @@ The same [violation](../api/structureviolation/) yields “Start must precede en
 | Resource key | Content |
 |---|---|
 | `HourRange_Start` | Field label shared with [Display](../display/) |
-| `HourRange_Start_Range` | Attribute template without the `Attribute` suffix. `{0}` is the label, `{1}` and `{2}` the bounds. |
+| `Range` | Shared by all models. Drop the `Attribute` suffix. `{0}` is the label, `{1}` and `{2}` the bounds. |
+| `HourRange_Range` | English template for both hours in this model. |
+| `Policy_TimeoutMs_Range` | Include ms for this field alone. |
 | `HourRange_Order`, `HourRange_RegularHours` | Type name plus rule code. Supply the complete message. |
 
-<!-- editing -->
-If a model declares a resource type on its [factory attribute](../invariants/#messages), reuse those files directly. A custom label key does not change the CLR property name used in constraint keys. Use `Type_Member_Required` for required strings.
-<!-- /editing -->
+**Define a translation once, then override it where needed.** For the end time, lookup tries `HourRange_End_Range` → `HourRange_Range` → `Range`. An end time of 25 uses the model template in English. In Japanese the shared `Range` wins over the English override. Blank values are skipped. If all keys are missing, lookup continues through parent cultures to the default language.
 
-[`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) checks the exact language file without parent fallback, model construction or rule execution. Include declared messages with `includeValidation: true` and supply extra `StructureResourceKey` values for dynamic text. The sample finds no missing keys for `ja`.
+Reuse [the same templates as Invariants](../invariants/#shared). Use `Required` for required fields and `StringLength` for length limits. Field keys use CLR names. `StructureRule` uses its code, with only model and shared keys for multi-field rules. Rule text is literal, including braces, so keep rule codes distinct from attribute template keys.
+
+[`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) checks the exact language file without parent fallback, model construction or rule execution. Include declared messages with `includeValidation: true` and supply extra `StructureResourceKey` values for dynamic text. One matching key per rule is enough. An explicit `ErrorMessageResourceName` and any additional keys must each be present. The sample finds no missing keys for `ja`.
 
 ## Integrate existing checks {#integrate}
 

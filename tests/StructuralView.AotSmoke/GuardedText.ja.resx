@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="GuardedRange_Min" xml:space="preserve"><value>下限</value></data>
-  <data name="GuardedRange_Min_Range" xml:space="preserve"><value>{0}は{1}～{2}です。</value></data>
-  <data name="GuardedRange_Ordered" xml:space="preserve"><value>下限は上限以下にしてください。</value></data>
+  <data name="Range" xml:space="preserve"><value>{0}は{1}～{2}です。</value></data>
+  <data name="Ordered" xml:space="preserve"><value>下限は上限以下にしてください。</value></data>
 </root>

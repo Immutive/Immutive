@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
@@ -19,7 +20,7 @@ public static partial class StructureValidation
 
         // Walk the finite declaration graph, including recursive, shared and mounted definitions.
         // 共有・再帰する定義単位で検査する。入力、取得関数、検証規則は実行しない。
-        var required = new HashSet<StructureResourceKey>(additionalResources);
+        var missing = new HashSet<StructureResourceKey>(schema.GetMissingTranslations(uiCulture, additionalResources));
         foreach (var shape in schema.Catalog.ObjectShapes())
         {
             var type = shape.Type;
@@ -30,16 +31,20 @@ public static partial class StructureValidation
                     AddAttributes(member);
 
             foreach (var rule in RulesFor(type))
-                if (ValidationText.Rule(type, rule.Attribute.Code ?? rule.Method.Name) is { } message)
-                    required.Add(message.Template);
+                Check(ValidationText.Rule(type, rule.Attribute.Code ?? rule.Method.Name, rule.Attribute.Members));
         }
-        return schema.GetMissingTranslations(uiCulture, [.. required]);
+        return missing.ToImmutableArray();
+
+        void Check(ValidationText? text)
+        {
+            if (text?.Message is { } message && message.InLanguage(uiCulture) == null)
+                missing.Add(new(message.ResourceType, message.MissingKey));
+        }
 
         void AddAttributes(MemberInfo member)
         {
             foreach (var attribute in Attributes(member))
-                if (ValidationText.For(member, attribute) is { } message)
-                    required.Add(message.Template);
+                Check(ValidationText.For(member, attribute));
         }
     }
 }

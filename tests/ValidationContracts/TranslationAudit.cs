@@ -24,6 +24,30 @@ internal static class TranslationAudit
         Require(StructureSchema.From<Nickname>("nick").GetMissingTranslations(ja, true)
             .Contains(new(typeof(Common), "Nickname_Name_Required")));
 
+        var en = CultureInfo.GetCultureInfo("en-US");
+        var tracking = new StructureResourceKey(typeof(Times), "TrackingLimit");
+        var origin = new StructureResourceKey(typeof(Times), "Parcel_From_StringLength");
+        foreach (bool generated in new[] { true, false })
+        {
+            var parcel = generated ? Parcel.StructureSchema : StructureSchema.From<Parcel>("parcel");
+            var issues = parcel.Validate(new("Osaka", "Osaka", "12345"), useGeneratedRules: generated).Issues;
+            var from = issues.Single(i => i.Targets is ["$/From"]);
+            var to = issues.Single(i => i.Code == "StringLengthAttribute" && i.Targets is ["$/To"]);
+            var warning = issues.Single(i => i.Warning && i.Code == "Short");
+            var route = issues.Single(i => i.Code == "Route");
+            Require(from.GetMessage(en) == "Enter a 3-letter origin code" && to.GetMessage(en) == "Destination allows 3 letters");
+            Require(from.GetMessage(ja) == "発送地は3文字まで" && to.GetMessage(ja) == "配送先は3文字まで");
+            Require(warning.GetMessage(en) == "Use a destination code" && warning.GetMessage(ja) == "略称を使ってください");
+            Require(route.GetMessage(en) == "Choose different ports" && route.GetMessage(ja) == "発送地と配送先が同じです");
+            Require(issues.Single(i => i.Targets is ["$/Tracking"]).GetMessage(ja) == "Maximum 4 digits");
+
+            // Shared messages cover validation, but explicitly requested keys must exist in this language.
+            // 共通文言で検証用の翻訳を満たしても、明示されたキーはその言語に必要。
+            Require(parcel.GetMissingTranslations(ja, true).SequenceEqual([tracking]));
+            var required = parcel.GetMissingTranslations(ja, true, origin);
+            Require(required.Count == 2 && required.Contains(origin) && required.Contains(tracking));
+        }
+
         foreach (var schema in new[] { Order.StructureSchema, StructureSchema.From<Order>("order") })
         {
             var all = schema.GetMissingTranslations(ja, includeValidation: true);
@@ -48,6 +72,19 @@ internal static class TranslationAudit
             if (!condition) throw new InvalidOperationException($"Validation translation audit failed: {check}");
         }
     }
+}
+
+[GenerateStructureSchema("parcel"), StructureDisplayResource(typeof(Times))]
+internal sealed partial record Parcel(
+    [property: StringLength(3)] string From,
+    [property: StringLength(3)] string To,
+    [property: StringLength(4, ErrorMessageResourceType = typeof(Times), ErrorMessageResourceName = nameof(Times.TrackingLimit))] string Tracking)
+{
+    [StructureRule(nameof(To), Warning = true)]
+    private static bool Short(string to) => to.Length <= 3;
+
+    [StructureRule(nameof(From), nameof(To))]
+    private static bool Route(string from, string to) => from != to;
 }
 
 [CustomValidation(typeof(Branch), nameof(Branch.Check))]

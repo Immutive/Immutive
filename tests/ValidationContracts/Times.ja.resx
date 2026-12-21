@@ -4,4 +4,11 @@
   <data name="Window_End" xml:space="preserve"><value>終了</value></data>
   <data name="Window_InvalidRange" xml:space="preserve"><value>順序エラー</value></data>
   <data name="Window_Short" xml:space="preserve"><value>時間帯が長すぎます</value></data>
+  <data name="Parcel_From" xml:space="preserve"><value>発送地</value></data>
+  <data name="Parcel_To" xml:space="preserve"><value>配送先</value></data>
+  <data name="Parcel_Tracking" xml:space="preserve"><value>追跡番号</value></data>
+  <data name="StringLength" xml:space="preserve"><value>{0}は{1}文字まで</value></data>
+  <data name="Short" xml:space="preserve"><value>略称を使ってください</value></data>
+  <data name="Parcel_From_Route" xml:space="preserve"><value>発送地を確認してください</value></data>
+  <data name="Route" xml:space="preserve"><value>発送地と配送先が同じです</value></data>
 </root>

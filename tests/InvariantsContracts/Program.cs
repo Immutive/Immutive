@@ -88,10 +88,10 @@ catch (InvariantException error)
 {
     var order = error.Violations[0];
     Check(order.GetMessage(ja) == "終了は開始より後に指定してください。" &&
-        order.GetMessage(en) == "End must follow start." &&
+        order.GetMessage(en) == "End must follow {start}." &&
         order.GetMessage(ja) == "終了は開始より後に指定してください。" &&
         error.Violations[1].GetMessage(ja) == "NonNegative",
-        "Use the parent language, default resources or the code for a missing key");
+        "A multi-member rule ignores member keys, keeps braces literal and falls back to the code if missing");
     CheckViolations(error.Violations, ["InvalidRange:Start,End", "NonNegative:Start"]);
     Check(Checks.Order == 1 && Checks.Sign == 1, "Displaying a failure never runs the rules again");
 }
@@ -100,15 +100,23 @@ Check(!MeasurementRange.TryCreate(-1, 1001, out _, out var limits) &&
     limits[0].GetMessage(ja) == "下限は0～1000です。" &&
     limits[0].GetMessage(en) == "Minimum must be between 0 and 1000." &&
     limits[1].GetMessage(ja) == "RangeAttribute" &&
-    limits[1].GetMessage(en) == "Maximum must be between 0 and 1000.",
-    "Format each member and both bounds, falling back to the code for a malformed translation");
+    limits[1].GetMessage(en) == "Use 0 to 1000 for Maximum.",
+    "Prefer a local shared range over a neutral member template, then distinguish member and type defaults");
 CheckViolations(limits, ["RangeAttribute:Lower", "RangeAttribute:Upper"]);
+
+Check(!Limit.TryCreate(0, out _, out var outside) &&
+    outside.Single().GetMessage(ja) == "範囲は1～10です。",
+    "A field-specific message separates the label Limit_Range from its range constraint");
 
 Check(!Label.TryCreate(null!, null, out _, out var issues) &&
     issues is [{ Code: "RequiredAttribute", Members: ["Name"] }, { Code: "HasAlias", Members: ["Alias"] }],
     "Skip only rules whose non-null input is missing");
-Check(issues[0].GetMessage(ja) == "名称は必須です。" && issues[0].GetMessage(en) == "Label name is required.",
-    "Translate an implicit required check with the localized member name");
+Check(issues[0].GetMessage(en) == "Label name is required." &&
+    issues[0].GetMessage(ja) == "名称は必須です。" &&
+    issues[0].GetMessage(CultureInfo.GetCultureInfo("fr")) == "Le nom est obligatoire.",
+    "Resolve the implicit required template at member, shared and type level respectively");
+Check(issues[1].GetMessage(en) == "Enter {alias}." && issues[1].GetMessage(ja) == "別名 {alias} が必要です。",
+    "A single-member rule prefers its own key within a language. Keep braces literal even in shared messages.");
 Check(!Label.TryCreate("", "A", out _, out issues) && issues is [{ Code: "HasName", Members: ["Name"] }] &&
     Label.TryCreate("Box", "A", out _, out _), "Null, empty and valid inputs are distinct");
 var before = CultureInfo.CurrentUICulture;
@@ -258,6 +266,12 @@ internal sealed partial record DispatchOptions
     [Invariant(nameof(Channels))]
     private static bool KnownChannels(Channel? channels) =>
         channels == null || (channels.Value & ~(Channel.Email | Channel.Sms)) == Channel.None;
+}
+
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
+internal sealed partial class Limit
+{
+    [Range(1, 10)] public int Range { get; }
 }
 
 [GenerateInvariantFactory(ResourceType = typeof(Text))]

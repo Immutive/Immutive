@@ -1,6 +1,6 @@
 # Invariants · モデルの生成前に検証する
 
-配送時間帯の開始と終了は同時でも構いません。ただし、**終了が開始より早い時間帯は作れません**。モデルのプロジェクトで `Immutive.Invariants` を使うと、この条件を生成時に検証できます。.NET 10 で動作し、StructuralView のスキーマは不要です。
+出荷から配送開始・終了までの時間をそれぞれ 0～60 分の整数で表します。開始と終了は同時でも構いませんが、**終了が開始より早い時間帯は作れません**。モデルのプロジェクトで `Immutive.Invariants` を使うと、これらの条件を生成時に検証できます。.NET 10 で動作し、StructuralView のスキーマは不要です。
 
 ## モデルと規則を定義する {#model}
 
@@ -39,14 +39,27 @@
 
 [Text.resx]({{github}}/website/invariants/Text.resx) と [Text.ja.resx]({{github}}/website/invariants/Text.ja.resx) をプロジェクトの直下に置きます。この例ではルート名前空間とリソース名に合わせて、型の完全名を `Factories.Text` にしています。`ja-JP` では親言語の `ja`、`en-US` では既定の英語のファイルが使われます。
 
-| 既定のキー | 登録する内容 |
-|---|---|
-| `Type_Code` | 規則の文言全体。`DeliveryWindow_Order` の `Order` は規則のコードです。コードの既定値はメソッド名です。波括弧もそのまま表示します。 |
-| `Type_Member` | 項目の表示名。例として `DeliveryWindow_Start` に「開始時刻」を登録します。 |
-| `Type_Member_Required` | 必須の文字列が null のときの書式。`{0}` は項目の表示名です。 |
-| `Type_Member_Range` | 範囲外のときの書式。「{0}は{1}～{2}です。」の引数は順に表示名、下限、上限です。 |
+### 共通の文言を使い、特定の項目だけ変更する {#shared}
 
-文言が見つからない場合や書式に誤りがある場合は `GetMessage` が `Code` を返します。[単独利用のテスト]({{github}}/tests/InvariantsContracts/Program.cs)で両方の例を確認できます。
+`Text.ja.resx` では、`Range` に `{0}は{1}～{2}の範囲で指定してください。` と登録するだけで両方の項目に使えます。項目の表示名は `DeliveryWindow_Start` と `DeliveryWindow_End` から取得します。英語のファイルには、型全体の書式と、開始時刻専用の書式も登録しています。
+
+| 入力 | 英語のキーと表示結果 | 日本語の `Range` による表示結果 |
+|---|---|---|
+| **-1, 20** | `DeliveryWindow_Start_Range` · Choose a start time between 0 and 60 minutes. | 開始時刻は0～60の範囲で指定してください。 |
+| **10, 61** | `DeliveryWindow_Range` · End time must be between 0 and 60 minutes. | 終了時刻は0～60の範囲で指定してください。 |
+
+[サンプル](#run)で両方の結果を検査します。指定した言語のキーをすべて調べてから、親言語、既定のファイルへ進みます。そのため、英語の項目専用の文言より日本語の共通の文言を優先します。文言が未登録、空文字、空白だけのいずれかなら次のキーへ進みます。
+
+| 規則 | 各言語でキーを探す順序 | 文言の扱い |
+|---|---|---|
+| 範囲 | `Type_Member_Range` → `Type_Range` → `Range` | `{0}` は項目の表示名、`{1}` は下限、`{2}` は上限です。 |
+| 必須の文字列 | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` は項目の表示名です。 |
+| 1 項目の独自規則 | `Type_Member_Code` → `Type_Code` → `Code` | 波括弧も含めてそのまま表示します。 |
+| 複数項目の独自規則 | `Type_Code` → `Code` | そのまま表示します。例では `DeliveryWindow_Order` を使います。 |
+
+表示名と文言のキーは分けてください。例えば `Limit.Range` の表示名を `Limit_Range`（範囲）にした場合、そのキーはモデル別の範囲メッセージにも一致します。`Limit_Range_Range` に項目専用の文言を登録するか、`[Display]` で表示名に別のリソースを指定します。翻訳ファイルは最初の参照までに配置してください。
+
+`Type` はモデルの型名、`Member` はプロパティ名です。項目の表示名には既定で `Type_Member` を使います。独自規則の `Code` の既定値はメソッド名です。文言が見つからない場合や、選んだ書式に誤りがある場合は、`GetMessage` が `RangeAttribute` などの違反コードを返します。[単独利用のテスト]({{github}}/tests/InvariantsContracts/Program.cs)でも確認できます。
 
 <!-- validation -->
 スキーマを使う場合は、`ResourceType` を省いて、モデルまたはアセンブリの `[StructureDisplayResource(typeof(Text))]` で同じリソースを指定できます。モデル、アセンブリ、生成属性の順で参照します。生成属性にも指定する場合は同じ型を使い、異なる型なら [INV002](../api/generator/#INV002) で検出します。別のアセンブリからスキーマを生成する場合は、生成先からも参照できるリソース型にします。文言の書式は [Validation](../validation/#messages) と共通です。許容できる値に注意を促すときは Validation の[警告](../validation/#rules)を使います。不変条件に違反した場合は必ずモデルの生成を中止します。
