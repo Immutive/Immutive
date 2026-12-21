@@ -104,13 +104,14 @@ Check(!MeasurementRange.TryCreate(-1, 1001, out _, out var limits) &&
     "Bind member and model keys before lookup and reject malformed formats");
 // Compare warm rendering of an existing violation with the same two lookups and formatting.
 var resources = new System.Resources.ResourceManager(typeof(Text));
-var lower = limits[0];
+var lowerError = limits[0];
+object minimum = 0, maximum = 1000;
 foreach (var culture in new[] { CultureInfo.GetCultureInfo("ja"), ja, en })
 {
     string Standard() => string.Format(culture,
         resources.GetString("MeasurementRange_Lower_Range", culture)!,
-        resources.GetString("MeasurementRange_Lower", culture), 0, 1000);
-    string Render() => lower.GetMessage(culture);
+        resources.GetString("MeasurementRange_Lower", culture), minimum, maximum);
+    string Render() => lowerError.GetMessage(culture);
     Check(Standard() == Render(), "The standard and violation paths must render identical text");
     static (double Time, long Bytes) Sample(Func<string> read)
     {
