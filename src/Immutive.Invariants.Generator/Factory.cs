@@ -83,13 +83,13 @@ public sealed class Factory : IIncrementalGenerator
 
             foreach (var attribute in property.GetAttributes().Where(IsValidation))
             {
-                if (property.Type.SpecialType != SpecialType.System_Int32 ||
+                if (UnderlyingType(property.Type).SpecialType != SpecialType.System_Int32 ||
                     attribute.AttributeClass?.ToDisplayString() != "System.ComponentModel.DataAnnotations.RangeAttribute" ||
                     attribute.NamedArguments.Length != 0 || attribute.ConstructorArguments.Length != 2 ||
                     attribute.ConstructorArguments[0].Value is not int min ||
                     attribute.ConstructorArguments[1].Value is not int max || min > max)
                 {
-                    Reject(property, "Only inclusive Range(int, int) on int properties is supported.", Rule);
+                    Reject(property, "Only inclusive Range(int, int) on int or int? properties is supported.", Rule);
                     return;
                 }
                 source.AddCheck(FormattableString.Invariant($"@{property.Name} < {min} || @{property.Name} > {max}"),
@@ -156,13 +156,25 @@ public sealed class Factory : IIncrementalGenerator
         // partial の宣言側が get; でも、実装側で検証後の値を変えられる。
         !p.IsPartialDefinition && !p.IsExtern && !p.IsIndexer && !p.ReturnsByRef && !p.ReturnsByRefReadonly &&
         p.GetMethod?.DeclaredAccessibility == Accessibility.Public && p.SetMethod == null &&
-        p.Type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String or
-            SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or
-            SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or
-            SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal &&
+        IsScalar(UnderlyingType(p.Type)) &&
         p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax
             { Initializer: null, AccessorList: { } list } && list.Accessors.Count == 1 &&
         list.Accessors[0] is { Body: null, ExpressionBody: null };
+
+    private static ITypeSymbol UnderlyingType(ITypeSymbol type) =>
+        type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+            ? nullable.TypeArguments[0] : type;
+
+    private static bool IsScalar(ITypeSymbol type) =>
+        type.TypeKind == TypeKind.Enum ||
+        type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String or
+            SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or
+            SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or
+            SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal or SpecialType.System_DateTime ||
+        // Resolve against the assembly defining System.ValueType. A user-defined System.Guid can hold mutable state.
+        // 同名の独自構造体を受け入れないよう、System.ValueType の定義元と照合する。
+        type is { TypeKind: TypeKind.Struct, Name: "Guid" or "DateOnly" or "TimeOnly" or "DateTimeOffset" or "TimeSpan" } &&
+        SymbolEqualityComparer.Default.Equals(type, type.BaseType?.ContainingAssembly.GetTypeByMetadataName("System." + type.Name));
 
     internal static bool IsRequiredString(IPropertySymbol p) =>
         p.Type.SpecialType == SpecialType.System_String && p.NullableAnnotation != NullableAnnotation.Annotated;

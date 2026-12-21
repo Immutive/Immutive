@@ -9,8 +9,8 @@
 最上位に非ジェネリックな `sealed partial class` または位置パラメーターのない `sealed partial record` を 1 か所で宣言します。生成器が非公開のコンストラクターと 2 つの公開ファクトリを追加します。
 
 - `partial` は型にだけ付けます。状態は初期値のない公開の get 専用自動プロパティにします。検証した値を getter で変更できないように、手書きの getter や `partial` プロパティは [INV001](../api/generator/#INV001) で拒否されます。
-- 値には `bool`、`char`、8・16・32・64 ビットの符号付き・符号なし整数、`float`、`double`、`decimal`、`string`、`string?` を使えます。日付、列挙型、null 許容の値型、子モデル、コレクションは対象外です。
-- DataAnnotations では `int` に対する両端を含む `Range(int, int)` を使えます。ほかの属性による検証は [INV002](../api/generator/#INV002) で拒否されます。独自の条件は静的メソッドで定義します。
+- `bool`、`char`、8・16・32・64 ビットの符号付き・符号なし整数、`float`、`double`、`decimal`、`DateOnly`、`TimeOnly`、`DateTime`、`DateTimeOffset`、`TimeSpan`、`Guid`、列挙型と、これらの null 許容型を使えます。文字列は `string` と `string?` を選べます。独自の構造体、子モデル、コレクションは対象外です。
+- DataAnnotations では `int` と `int?` に両端を含む `Range(int, int)` を指定できます。`int?` の null は範囲検査を通ります。必須条件は静的メソッドで定義します。ほかの検証属性は [INV002](../api/generator/#INV002) で拒否されます。
 
 静的メソッドには [`Invariant`](../api/invariants-invariantattribute/) で指定した順に値が渡ります。範囲外の値でも例外を投げずに判定できる、副作用のない規則を定義します。違反した場合は両方のプロパティが報告されます。
 
@@ -26,6 +26,18 @@
 一部だけを変更するときも、変更しない項目と一緒にファクトリへ渡します。例えば終了時刻を維持するには `DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors)` を使います。開始が終了を超えると `updated` は null になり、元の `window` は変わりません。
 
 `string` に null が渡ると `RequiredAttribute` 違反が返ります。その値を必要とする不変条件は保留し、ほかの条件は引き続き評価します。`string?` は null も規則に渡します。
+
+## 速達のときだけ出荷日を必須にする {#dispatch}
+
+通常便では日付を後から決められます。出荷日と規則の引数をどちらも `DateOnly?` にすると、未入力の null も規則に渡ります。
+
+{{code:dispatchModel}}
+
+{{code:dispatchCreate}}
+
+最初の 2 件は成功します。日付のない速達では `accepted` が false になり、`CanShip` の違反が配送方法と出荷日を指します。ファクトリは日時を変換せず、`DateTime.Kind` や `DateTimeOffset.Offset` も保持します。
+
+列挙型の未定義値やフラグの組み合わせもそのまま規則に渡ります。この例では `_ => false` で未知の配送方法を拒否します。
 
 ## 手元で実行する {#run}
 

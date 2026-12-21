@@ -35,9 +35,9 @@ Arguments follow property declaration order. Use named arguments when a mix-up w
 ## Supported models / 対象モデル
 
 - **INV001** — One top-level, non-generic, sealed partial class or non-positional record. Use public get-only auto-properties without initializers. Only the type is `partial`. The generator owns the private constructor. 単一宣言の型が対象です。型にだけ `partial` を付け、プロパティは初期値のない get 専用の自動プロパティにします。継承、追加コンストラクタ、可変状態、init、set は使用できません。
-- **INV002** — Declare at least one uniquely named static bool rule or inclusive `Range(int, int)` on an int property. Each argument matches a distinct property by position and type. Other validation attributes are rejected. 静的規則の引数は属性に列挙したプロパティの順序・型に合わせます。対応しない検証属性は診断します。
+- **INV002** — Declare at least one uniquely named static bool rule or inclusive `Range(int, int)` on an `int` or `int?` property. Each argument matches a distinct property by position and type. Other validation attributes are rejected. 静的規則の引数は属性に列挙したプロパティの順序・型に合わせます。両端を含む `Range(int, int)` は `int` と `int?` で使えます。ほかの検証属性は診断します。
 - **INV003** — Call the factory even inside the type. 型の内部でもコンストラクタを直接呼び出せません。
 
-Supported values are bool, char, signed and unsigned 8/16/32/64-bit integers, float, double, decimal, string and string?. A null string requires string?. An unexpected null produces `RequiredAttribute` and defers rules that need that input. The checks assume ordinary C# with analyzers enabled. They cannot prevent reflection, unsafe code or suppressed diagnostics.
+Supported values are bool, char, signed and unsigned 8/16/32/64-bit integers, float, double, decimal, DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan, Guid, enums, their nullable forms, string and string?. The factory passes values directly to your rule, including null for optional inputs and unnamed enum values. Check allowed codes or flag combinations in the rule. Range accepts null on int?. A null for string produces `RequiredAttribute` and defers rules that need that input. The checks assume ordinary C# with analyzers enabled. They cannot prevent reflection, unsafe code or suppressed diagnostics.
 
-値には上記の組み込み型を使います。null を許可する文字列には string? を指定してください。非許容の null は `RequiredAttribute` 違反となり、その値を必要とする規則のみ保留します。Reflection、unsafe、診断の抑止による迂回は保証対象外です。
+上記の値型とその null 許容型、string、string? を使えます。省略した値の null や列挙型の未定義値もそのまま規則に渡すので、許可する値やフラグの組み合わせを規則で判定します。int? の Range は null を許可します。string に null を渡すと `RequiredAttribute` 違反となり、その値を必要とする規則のみ保留します。Reflection、unsafe、診断の抑止による迂回は保証対象外です。

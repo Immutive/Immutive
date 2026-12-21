@@ -73,6 +73,16 @@ def check_diagnostics(app, build, env, *, standalone):
             "Primary": ("INV001", "[GenerateInvariantFactory] public sealed partial record Sample(int Value);"),
             "Field": ("INV001", model("public int State;")),
             "Array": ("INV001", model(prop="public int[] Value { get; }")),
+            "Lookalike": ("INV001", model("public Guid Id { get; }") +
+                          " public struct Guid { public object? State; }"),
+            "NullableStruct": ("INV001", model("public Custom? Extra { get; }") +
+                              " public struct Custom { public object? State; }"),
+            "NullableRule": ("INV002", model("public DateOnly? Day { get; }"
+                            "[Invariant(nameof(Day))] static bool Valid(DateOnly day) => true;")),
+            "EnumRule": ("INV002", model("public Kind? Option { get; }"
+                        "[Invariant(nameof(Option))] static bool Valid(int? option) => true;") +
+                        " public enum Kind { One }"),
+            "NullableRange": ("INV002", model(prop="public decimal? Value { get; }")),
             "Overlap": ("INV001", "[System.Runtime.InteropServices.StructLayout("
                         "System.Runtime.InteropServices.LayoutKind.Explicit)]"
                         "[GenerateInvariantFactory] public sealed partial class Sample {"

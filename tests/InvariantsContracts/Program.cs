@@ -86,7 +86,40 @@ Check(names is { result: 1, errors: 2, violations: 3, @default: 4 } &&
     "Escaped identifiers and property names shared with generated locals");
 Check(@switch.Class.TryCreate(1, out _, out _) && !@switch.Class.TryCreate(0, out _, out _),
     "Case-sensitive factory type names and attribute-only validation");
-Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, nullable inputs)");
+
+// A local pickup just after midnight still falls on the previous UTC day.
+// 現地のうるう日の午前零時を 1 tick 過ぎた時刻は、UTC では前日。
+var id = new Guid("9e8216e6-43a5-474f-9bd1-009e2b41f562");
+var day = new DateOnly(2028, 2, 29);
+var time = new TimeOnly(1L);
+var pickup = new DateTimeOffset(day.ToDateTime(time), TimeSpan.FromMinutes(345));
+var lead = TimeSpan.FromTicks(1);
+var cutoff = pickup.UtcDateTime - lead;
+var booking = Pickup.Create(id, day, time, pickup, lead, cutoff);
+Check(booking.Id == id && booking.Day == day && booking.Time == time && booking.At.EqualsExact(pickup) &&
+    booking.Lead == lead && booking.ConfirmedUtc is { Kind: DateTimeKind.Utc } confirmed && confirmed == cutoff,
+    "Accept the exact cutoff and preserve ticks, local date, offset and UTC kind");
+Check(Pickup.Create(id, day, time, pickup, lead, null).ConfirmedUtc == null, "Unconfirmed pickup");
+Check(!Pickup.TryCreate(Guid.Empty, day.AddDays(-1), time, pickup, lead, cutoff.AddTicks(1), out var late, out issues)
+    && late == null, "Reject a missing ID, inconsistent local day and confirmation one tick late");
+CheckViolations(issues, ["HasId:Id", "LocalTime:Day,Time,At", "InTime:At,Lead,ConfirmedUtc"]);
+
+const Channel both = Channel.Email | Channel.Sms;
+var future = DispatchOptions.Create((Service)255, both, null);
+Check(future.Kind == (Service)255 && future.Channels == both && future.Retries == null,
+    "Preserve unknown service codes, combined flags and an omitted retry limit");
+Check(DispatchOptions.Create(Service.Standard, null, 0) is { Channels: null, Retries: 0 } &&
+    DispatchOptions.Create(Service.Express, both, 3).Retries == 3, "Both nullable range bounds are inclusive");
+Check(!DispatchOptions.TryCreate(Service.Express, both, null, out _, out issues),
+    "Range permits null but the express rule needs an explicit limit");
+CheckViolations(issues, ["ExpressLimit:Kind,Retries"]);
+foreach (int retries in new[] { -1, 4 })
+{
+    Check(!DispatchOptions.TryCreate(Service.Standard, (Channel)2, retries, out var options, out issues) &&
+        options == null, "Reject unknown channel bits and retry limits outside the range");
+    CheckViolations(issues, ["RangeAttribute:Retries", "KnownChannels:Channels"]);
+}
+Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, nullable inputs, pickups, dispatch options)");
 
 internal static class Checks
 {
@@ -141,6 +174,49 @@ public sealed partial class Label
 
     [Invariant(nameof(Alias))]
     private static bool HasAlias(string? alias) => alias != null;
+}
+
+[GenerateInvariantFactory]
+internal sealed partial class Pickup
+{
+    public Guid Id { get; }
+    public DateOnly Day { get; }
+    public TimeOnly Time { get; }
+    public DateTimeOffset At { get; }
+    public TimeSpan Lead { get; }
+    public DateTime? ConfirmedUtc { get; }
+
+    [Invariant(nameof(Id))]
+    private static bool HasId(Guid id) => id != Guid.Empty;
+
+    [Invariant(nameof(Day), nameof(Time), nameof(At))]
+    private static bool LocalTime(DateOnly day, TimeOnly time, DateTimeOffset at) =>
+        day == DateOnly.FromDateTime(at.DateTime) && time == TimeOnly.FromDateTime(at.DateTime);
+
+    [Invariant(nameof(At), nameof(Lead), nameof(ConfirmedUtc))]
+    private static bool InTime(DateTimeOffset at, TimeSpan lead, DateTime? confirmed) =>
+        lead >= TimeSpan.Zero && (confirmed == null ||
+            confirmed.Value.Kind == DateTimeKind.Utc && at.UtcDateTime - confirmed.Value >= lead);
+}
+
+internal enum Service : byte { Standard = 1, Express = 2 }
+
+[Flags]
+internal enum Channel : ulong { None = 0, Email = 1, Sms = 1UL << 63 }
+
+[GenerateInvariantFactory]
+internal sealed partial record DispatchOptions
+{
+    public Service Kind { get; }
+    public Channel? Channels { get; }
+    [Range(0, 3)] public int? Retries { get; }
+
+    [Invariant(nameof(Kind), nameof(Retries))]
+    private static bool ExpressLimit(Service kind, int? retries) => kind != Service.Express || retries != null;
+
+    [Invariant(nameof(Channels))]
+    private static bool KnownChannels(Channel? channels) =>
+        channels == null || (channels.Value & ~(Channel.Email | Channel.Sms)) == Channel.None;
 }
 
 namespace @switch

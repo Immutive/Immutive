@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Immutive.StructuralView;
 
@@ -37,7 +38,12 @@ internal sealed class RuleCache
             (double x, double y) => BitConverter.DoubleToInt64Bits(x) == BitConverter.DoubleToInt64Bits(y),
             (float x, float y) => BitConverter.SingleToInt32Bits(x) == BitConverter.SingleToInt32Bits(y),
             (decimal x, decimal y) => decimal.GetBits(x).AsSpan().SequenceEqual(decimal.GetBits(y)),
-            (bool or char or byte or sbyte or short or ushort or int or uint or long or ulong or Enum, _) => left.Equals(right),
+            // Include Kind and the ambiguous local-time flag when two clocks show the same ticks.
+            // ticks が同じ場合も Kind と夏時間の重複時刻を区別する。
+            (DateTime x, DateTime y) => Unsafe.BitCast<DateTime, ulong>(x) == Unsafe.BitCast<DateTime, ulong>(y),
+            (DateTimeOffset x, DateTimeOffset y) => x.EqualsExact(y),
+            (bool or char or byte or sbyte or short or ushort or int or uint or long or ulong or Enum or
+                DateOnly or TimeOnly or TimeSpan or Guid, _) => left.Equals(right),
             _ => false
         };
     }

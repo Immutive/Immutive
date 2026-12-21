@@ -46,6 +46,8 @@ dotnet run --project website/validation
 | インスタンスや検証コンテキストが必要な条件 | 独自の `ValidationAttribute` または [`IValidatableObject`](#integrate) | 返した項目にエラーが出ます。項目名がなければ属性の対象かオブジェクトに付きます。 |
 
 <!-- editing -->
+[生成時にも検証するモデル](../invariants/#dispatch)では、検証属性は `int` と `int?` の `Range(int, int)` に限られます。たとえば速達でだけ日付を必須にする場合は、`DateOnly?` の null を `Invariant` 規則で判定します。
+
 [Invariants](../invariants/) を使うモデルで、下書きに必須の `string` が欠けているときは、その項目に `RequiredAttribute` のエラーが出ます。この値を使う `StructureRule` は、引数を `string?` にすると null の場合も実行されます。`string` の場合は入力があるまで保留されます。空文字列はどちらでも評価します。
 <!-- /editing -->
 
