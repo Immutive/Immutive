@@ -30,6 +30,8 @@ python eng/dev.py check packages --output artifacts/packages
 
 確認するコミットで [Unpublished candidate](../.github/workflows/candidate.yml) を実行します。Linux で版を 1.0.0 に指定し、7 パッケージを一度だけ作成してデバッグ情報を検査します。検査用の成果物の保存期間は 14 日です。プロジェクトの版やタグは変更せず、NuGet・Releases・Pages に公開する操作も行いません。
 
+同じ実行の[パッケージ別候補検証記録](candidate-quality.ja.md)を確認できます。混在試験では同じソースから別の版として作成した Invariants でもビルド済みクライアントを実行します。公開版との互換性は別途検証します。
+
 手元で実行する場合は Linux x64 で変更のない作業ツリーから始め、新規のディレクトリを指定します。Windows でも**同じコミット**を取得し、同じパスに 7 ファイルすべてをコピーします。`HASH` は `pack` が表示した一覧全体の SHA-256 に置き換えます。各検査は利用前に 7 ファイルが一覧と一致することと、ビルド元のコミットを確認します。
 
 ```sh

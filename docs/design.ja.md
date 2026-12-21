@@ -273,7 +273,7 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 
 ## 時間範囲を検証する
 
-モデルを不正な状態で生成させたくない場合は、`Immutive.Invariants` をモデル側で使います。スキーマのないサービスやバッチでも同じ条件を強制できるように、生成器とアナライザーを単独の NuGet に含めます。Core はこのパッケージに依存しません。Validation はこのパッケージを参照し、規則をスキーマ上のパスと翻訳に対応付けます。
+モデルを不正な状態で生成させたくない場合は、`Immutive.Invariants` をモデル側で使います。スキーマのないサービスやバッチでも同じ条件を強制できるように、生成器とアナライザーを単独の NuGet に含めます。Core はこのパッケージに依存しません。Validation は Invariants の公開 API を使い、規則をスキーマ上のパスと翻訳に対応付けます。両製品を独立して更新できるよう、検証文言のキー選択と書式処理は同じソースをそれぞれにコンパイルします。[単体の検査](../tests/InvariantsContracts/Program.cs)で StructuralView に内部アクセス権を与えていないことを確認します。
 
 - [構築](../tests/InvariantsContracts/Program.cs)では、[`FactorySource`](../src/Immutive.Invariants.Generator/FactorySource.cs) が生成したコードが値の組を検証した後でだけ private コンストラクタを呼びます。`TryCreate` は成否、モデル、全違反を一度の評価で返します。`Create` は失敗時に同じ違反を例外で伝えます。部分更新も全値を渡します。単項目の範囲外でも他の規則を評価するので、規則は入力全域で安全に判定できる純粋関数にします。
 - [同じ違反を日英で表示する例](../tests/InvariantsEditingContracts/Program.cs)では、単体利用と Validation が [`RuleMessage`](../src/Immutive.Invariants/RuleMessage.cs) でキーと書式を共有します。表示リソースは宣言型、アセンブリ、生成属性の順で解決します。生成属性にも指定するときは同じ型に限定し、表示名のキー規則を保ちます。既定の .resx で項目、モデル、共通の順に最初の空白でない文言のキーを選びます。翻訳は同じキーで登録します。未訳なら ResourceManager が同じキーで親言語、既定言語を検索します。言語を切り替えても再判定しません。

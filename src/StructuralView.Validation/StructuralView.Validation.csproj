@@ -12,6 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="../StructuralView/StructuralView.csproj" PrivateAssets="contentfiles;build" />
     <ProjectReference Include="../Immutive.Invariants/Immutive.Invariants.csproj" PrivateAssets="contentfiles;build" />
+    <!-- Compile the internal formatter here against Core's ResourceText. Invariants can ship independently. -->
+    <Compile Include="../Immutive.Invariants/RuleMessage.cs" Link="Shared/RuleMessage.cs" />
     <InternalsVisibleTo Include="Immutive.StructuralView.Editing" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Update="README.md" Pack="true" PackagePath="/" />

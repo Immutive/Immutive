@@ -23,6 +23,9 @@ Check(type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Public | BindingF
     .Select(m => m.Name).Order().SequenceEqual(["Create", "TryCreate"]), "Two public factories");
 Check(!typeof(Violation).Assembly.GetReferencedAssemblies().Any(a => a.Name!.StartsWith("Immutive.", StringComparison.Ordinal)),
     "Standalone runtime");
+Check(!typeof(Violation).Assembly.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>()
+    .Any(friend => friend.AssemblyName.StartsWith("Immutive.StructuralView", StringComparison.Ordinal)),
+    "StructuralView must use only the public contract of the independently versioned Invariants package");
 
 int[] bounds = [int.MinValue, -1, 0, 1, 10, 20, 30, int.MaxValue];
 foreach (int start in bounds)
