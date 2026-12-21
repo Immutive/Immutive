@@ -34,6 +34,22 @@ Gitのオブジェクト形式はSHA-1とSHA-256に対応します。SHA-256で�
 
 復元設定を明示する環境では、`--nuget-config path/to/nuget.config`を指定します。依存パッケージは、その設定の配布元または既存のNuGetキャッシュから利用できる必要があります。独立した利用プロジェクトは、常にローカルの`artifacts`フィードから復元します。
 
+## 未公開候補の品質報告書
+
+PRの `verify` は、検証済みのnupkgを独立した利用側に復元し、整数4,096件のスナップショット構築を測定します。`release-preflight` は同じ実行のLinux・Windows検査記録、TRX、カバレッジ原本、パッケージを突き合わせます。ジョブの要約と `candidate-quality` 成果物（7日間）でMarkdown・JSONを確認できます。公開版と同じバージョンでも、検証対象はそのPRでビルドした候補です。配布用ファイルへの追加や公開は行いません。
+
+- `payload_floor` は非圧縮の新しい連続領域が必要な場合の要素分（4,096 × 4 B）です。ヘッダー等を含む総割当量の下限とは区別します。所有権の移管や既存領域の再利用は対象外です。
+- LinuxのReleaseビルドで階層型コンパイルを無効化し、1組のウォームアップ後、各64個を5組、順序を交互にして測定します。構築と事前確保した配列への格納を計測し、元の入力変更後の全要素を計測外で照合します。`paired_time_ratio` は各組のValueArray構築時間を同じ組のImmutableArray.CreateRangeで割った値の中央値です。測定ログには各組を残します。短時間の参考測定であり、最速値の保証や公開判定には使用しません。
+- 手元で再集計するには、同じPR実行で使ったコミットをチェックアウトし、`verification` を `artifacts/`、`legacy-verification` を `artifacts/legacy/`、`release-candidate` を `artifacts/release/` に展開して `python3 eng/quality_candidate.py` を実行します。収集、生成、照合を各5回繰り返します。共通検査は `python3 -m unittest discover -s eng/quality`、製品固有の検査は通常の `--check` で実行できます。
+- 保存済み報告書を再生成せずに検証する場合は、`candidate-quality` を `artifacts/` に展開して以下を実行します。未確認の組合せやカバレッジの適用範囲は報告書と[測定条件](#カバレッジ)で確認してください。
+
+```bash
+version=$(python3 -c 'import xml.etree.ElementTree as T; print(T.parse("Directory.Build.props").findtext("./PropertyGroup/Version"))')
+python3 eng/quality/report.py verify artifacts/quality-input.json \
+  "artifacts/release/Immutive.ValueCollections.$version.nupkg" artifacts/quality \
+  --id Immutive.ValueCollections --version "$version" --commit "$(git rev-parse HEAD)"
+```
+
 ## 互換性
 
 ランタイムパッケージは`netstandard2.0`と`net10.0`を対象にします。通常のCIでは現行.NET向けアセットを検証し、生成した同一のNuGetアーカイブをWindowsジョブへ渡して、Frameworkの共通契約テスト、利用コード、対応する最小のAnalyzerホストを検証します。4.7.2向けの利用コードは参照アセンブリに対してコンパイルし、net48の実行確認にはWindowsランナー搭載の4.8以降を使います。実行環境・利用側コンパイラー・このリポジトリをビルドするSDKの違いは[対応環境](compatibility.md)を参照してください。
