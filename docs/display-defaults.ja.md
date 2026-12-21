@@ -116,7 +116,14 @@ Net 1200、Shipping 200、Tax 140
 
 **開発版で検証メッセージも調べる場合** は、`Immutive.StructuralView.Validation` を参照して `schema.GetMissingTranslations(ja, includeValidation: true)` を呼びます。[例 33](../site/Scenarios/Case33.cs) では送料の項目名に加え、`[Range]` のメッセージ `Delivery_Cost_Range` も不足しています。入力の取得や検証規則の実行は不要です。
 
-DataAnnotations と `StructureRule` のエラー・警告は、検証時と同じく型またはアセンブリの `StructureDisplayResource` を参照します。検証属性に `ErrorMessageResourceType` と `ErrorMessageResourceName` があれば、その指定を優先します。項目の範囲制約なら `Delivery_Cost_Range`、`Delivery_Range`、`Range` のうち指定言語に一つあれば足ります。どれもなければ `Delivery_Cost_Range` を不足として返します。独自規則で不足時に返すキーは型名とコードの組です。実行時に選ぶ文言のキーは第 3 引数以降に渡してください。明示した各キーは個別に検査します。トリミング時にはモデルのメンバー、検証属性、規則のメソッドを保持します。[検証メッセージの検査例](../tests/ValidationContracts/TranslationAudit.cs)
+DataAnnotations と `StructureRule` のエラー・警告は、検証時と同じく型またはアセンブリの `StructureDisplayResource` を参照します。検証属性に `ErrorMessageResourceType` と `ErrorMessageResourceName` があれば、その指定を優先します。範囲制約の文言は、既定の `.resx` で `Delivery_Cost_Range`、`Delivery_Range`、`Range` の順に探し、最初の空白でない文言のキーを確定します。候補がすべて未定義か空白の場合、この例では `Delivery_Cost_Range`、独自規則ではモデル名とコードを組み合わせたキーを検査します。指定言語にそのキーの訳がなければ、別のキーの訳や親言語の訳があっても不足として報告します。実行時に選ぶ文言のキーは第 3 引数以降に渡してください。明示した各キーは個別に検査します。トリミング時にはモデルのメンバー、検証属性、規則のメソッドを保持します。[検証メッセージの検査例](../tests/ValidationContracts/TranslationAudit.cs)
+
+発送地の文字数違反を例にします。既定に `Parcel_From_StringLength` があり、日本語にはモデル共通の `Parcel_StringLength` と全体共通の `StringLength` だけがあるとします。表示では同じキーの既定文を使い、監査では日本語の固有訳の不足を報告します。次は上のテストで生成版と Reflection 版の両方に対して実行する検査です。
+
+```cs
+Require(from.GetMessage(ja) == "Enter a 3-letter origin code");
+Require(parcel.GetMissingTranslations(ja, true).Contains(origin));
+```
 
 項目の一覧で出力と同じ見出しを使うには、開発版の `field.GetDisplayName(ja, labels)` に `StructureLabels` を渡します。モデルのメンバーに対応しないルート、辞書キー、要素に対して、`Root`、`Key`、`Item` の個別指定、`ResourceResolver` の `RenderLabels.*`、既定値の順に参照します。[例 41](../site/Scenarios/Case41.cs) は要素を `[]` と表示します。
 
