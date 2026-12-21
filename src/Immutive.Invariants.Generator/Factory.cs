@@ -22,10 +22,18 @@ public sealed class Factory : IIncrementalGenerator
     {
         context.RegisterSourceOutput(context.SyntaxProvider.ForAttributeWithMetadataName(Marker,
             static (node, _) => node is TypeDeclarationSyntax,
-            static (ctx, _) => (INamedTypeSymbol)ctx.TargetSymbol), Generate);
+            static (ctx, _) => (Type: (INamedTypeSymbol)ctx.TargetSymbol, ctx.SemanticModel.Compilation)),
+            static (output, pair) =>
+            {
+                try { Generate(output, pair.Type, pair.Compilation); }
+                catch (ArgumentException error)
+                {
+                    output.ReportDiagnostic(Diagnostic.Create(Rule, pair.Type.Locations.FirstOrDefault(), error.Message));
+                }
+            });
     }
 
-    private static void Generate(SourceProductionContext output, INamedTypeSymbol type)
+    private static void Generate(SourceProductionContext output, INamedTypeSymbol type, Compilation compilation)
     {
         void Reject(ISymbol target, string reason, DiagnosticDescriptor diagnostic) =>
             output.ReportDiagnostic(Diagnostic.Create(diagnostic, target.Locations.FirstOrDefault(), reason));
@@ -74,12 +82,14 @@ public sealed class Factory : IIncrementalGenerator
             return;
         }
 
-        var source = new FactorySource(type, properties);
+        var resources = new FactoryResources(type, compilation);
+        var source = new FactorySource(type, properties, resources.Arguments());
         bool hasExplicitRule = false;
         foreach (var property in properties)
         {
             if (IsRequiredString(property))
-                source.AddCheck($"@{property.Name} is null", "RequiredAttribute", property.Name);
+                source.AddCheck($"@{property.Name} is null", "RequiredAttribute",
+                    resources.Constraint(property, "RequiredAttribute()"), property.Name);
 
             foreach (var attribute in property.GetAttributes().Where(IsValidation))
             {
@@ -93,7 +103,8 @@ public sealed class Factory : IIncrementalGenerator
                     return;
                 }
                 source.AddCheck(FormattableString.Invariant($"@{property.Name} < {min} || @{property.Name} > {max}"),
-                    "RangeAttribute", property.Name);
+                    "RangeAttribute", resources.Constraint(property,
+                        FormattableString.Invariant($"RangeAttribute({min}, {max})")), property.Name);
                 hasExplicitRule = true;
             }
         }
@@ -126,7 +137,7 @@ public sealed class Factory : IIncrementalGenerator
             // A null input already has its own violation. Do not pass it to a non-nullable rule.
             string guard = string.Concat(inputs.Where(p => IsRequiredString(p!)).Select(p => $"@{p!.Name} is not null && "));
             string call = $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{method.Name}({string.Join(", ", arguments.Select(n => "@" + n))})";
-            source.AddCheck($"{guard}!{call}", code, arguments);
+            source.AddCheck($"{guard}!{call}", code, "", arguments);
             hasExplicitRule = true;
         }
 

@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace Immutive.Invariants.Generator;
 
-internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties)
+internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, string modelArguments)
 {
     private const string Violation = "global::Immutive.Invariants.Violation";
     private const string Collections = "global::System.Collections.Generic";
@@ -15,12 +15,12 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
     private readonly string result = UniqueName(properties, "result");
     private readonly string violations = UniqueName(properties, "violations");
 
-    internal void AddCheck(string condition, string code, params string[] members)
+    internal void AddCheck(string condition, string code, string constraint, params string[] members)
     {
         string targets = string.Join(", ", members.Select(n => SymbolDisplay.FormatLiteral(n, true)));
         checks.AppendLine($"        if ({condition})");
         checks.AppendLine($"            ({errors} ??= new()).Add(new {Violation}({SymbolDisplay.FormatLiteral(code, true)},");
-        checks.AppendLine($"                global::System.Array.AsReadOnly(new string[] {{ {targets} }})));");
+        checks.AppendLine($"                [{targets}]{modelArguments}{constraint}));");
     }
 
     internal string Build()

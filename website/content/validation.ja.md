@@ -87,6 +87,10 @@ dotnet run --project website/validation
 | `HourRange_Start_Range` | 属性の文言。`{0}` は項目名、`{1}` と `{2}` は下限と上限です。キーの末尾の `Attribute` は省きます。 |
 | `HourRange_Order`、`HourRange_RegularHours` | 型名と規則のコードを組み合わせ、文全体を登録します。 |
 
+<!-- editing -->
+[Invariants の生成属性](../invariants/#messages)にリソース型を指定したモデルでは、同じファイルをそのまま使えます。項目名のキーを変更しても、制約のキーには CLR のプロパティ名を使います。必須の文字列には `Type_Member_Required` を用意します。
+<!-- /editing -->
+
 [`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) は親言語で補わず、指定言語のファイルを調べます。モデルの構築や規則の実行は不要です。`includeValidation: true` で宣言したメッセージも含め、動的な文言には `StructureResourceKey` を追加します。例の `ja` には不足がありません。
 
 ## 既存の検証処理と組み合わせる {#integrate}

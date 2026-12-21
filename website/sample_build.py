@@ -148,6 +148,8 @@ https://github.com/Immutive/StructuralView/tree/{sha}/website
         if invariants:
             folder = Path("website/invariants")
             put(folder / "Program.cs", (ROOT / folder / "Program.cs").read_bytes())
+            for resource in sorted((ROOT / folder).glob("Text*.resx")):
+                put(resource.relative_to(ROOT), resource.read_bytes())
             path = folder / "Factories.csproj"
             example = ET.parse(ROOT / path).getroot()
             if version != "next":
@@ -189,16 +191,20 @@ namespace Checkout { public static class Labels; }
                 names.append("StructuralView.Validation")
             if editing:
                 names.append("StructuralView.Editing")
-                for filename in ("ClipboardText.cs", "Scalar.cs"):
-                    source = Path("src/Inputs") / filename
-                    put(source, (ROOT / source).read_bytes())
+            shared = set()
             for name in names:
                 folder = ROOT / "src" / name
+                for item in ET.parse(folder / (name + ".csproj")).findall("ItemGroup/Compile[@Include]"):
+                    include = item.get("Include")
+                    if include.startswith("../Inputs/"):
+                        shared.add((folder / include).resolve().relative_to(ROOT))
                 for file in sorted(folder.rglob("*")):
                     if set(file.relative_to(folder).parts) & {"bin", "obj"}:
                         continue
                     if file.suffix in (".cs", ".csproj", ".resx", ".md"):
                         put(file.relative_to(ROOT), file.read_bytes())
+            for source in sorted(shared):
+                put(source, (ROOT / source).read_bytes())
 
 
 def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False):
@@ -245,8 +251,9 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
             output = folder / "bin/Release/net10.0"
             if list(output.glob(CORE + "*.dll")):
                 raise ValueError("Standalone invariants pulled in StructuralView")
-            result = subprocess.check_output(["dotnet", output / "Factories.dll"], cwd=ROOT, text=True)
-            if result.splitlines() != ["10–20", "Order: Start, End"]:
+            result = subprocess.check_output(["dotnet", output / "Factories.dll"], cwd=ROOT, encoding="utf-8")
+            if result.splitlines() != ["10–20", "Order: Start, End",
+                                       "End cannot be earlier than start.", "終了時刻を開始時刻以降にしてください。"]:
                 raise ValueError(f"Unexpected invariant factory results: {result}")
         dotnet("build", sample, *options)
         program = sample / "bin/Release/net10.0/Review.dll"

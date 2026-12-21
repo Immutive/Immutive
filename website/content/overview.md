@@ -6,7 +6,7 @@ StructuralView lets you **define the shape and identity of fields once** for imm
 
 - **Read, compare or export** → [Core](../core/). Generate a schema, compute fields, make typed selections, inspect changes and produce trees, tables and multilingual reports.
 <!-- invariants -->
-- **Prevent invalid instances** → [Invariants](../invariants/). Generate checked factories in the model project without defining a schema.
+- **Prevent invalid instances** → [Invariants](../invariants/). Generate checked factories and [translate failures](../invariants/#messages) in the model project without defining a schema.
 <!-- /invariants -->
 <!-- validation -->
 - **Check imported data** → [Validation](../validation/). Apply rules to individual fields or across fields and locate the affected values. No editing session is required.

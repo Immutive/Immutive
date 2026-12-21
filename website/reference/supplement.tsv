@@ -38,8 +38,6 @@ Blazor.StructureEditor`2.Culture	Culture for formatting and parsing values.	値�
 Blazor.StructureEditor`2.ProblemText	Provide a custom message for an editing problem.	編集時の問題を独自の文言で説明します。
 Blazor.StructureEditor`2.ExpectedError	Identify exceptions the editor should handle as expected failures.	エディターで想定内の失敗として扱う例外を指定します。
 Blazor.StructureEditor`2.WarnOnLeave	Warn before leaving a page with unsaved edits.	未保存の変更があるページを離れるときに警告します。
-Invariants.Violation.Code	The code identifying the failed rule.	違反した規則を識別するコードです。
-Invariants.Violation.Members	The names of the properties affected by this violation.	この違反に関係するプロパティの名前です。
 WinForms.EditorColors.Changed	Background of an edited field without a diagnostic.	診断のない変更済みの項目に使う背景色です。
 WinForms.EditorColors.Warning	Background when a warning is the most severe diagnostic.	警告だけがある場合に使う背景色です。
 WinForms.EditorColors.Error	Background for unconverted input or a validation error.	未変換の入力または検証エラーに使う背景色です。

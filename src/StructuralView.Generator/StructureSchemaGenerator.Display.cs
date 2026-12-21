@@ -29,13 +29,6 @@ public sealed partial class StructureSchemaGenerator
     {
         internal DisplayFiles Files { get; set; } = null!;
 
-        private static AttributeData? DefaultResource(ISymbol member)
-            => Attribute(member.ContainingType, "StructureDisplayResource")
-                ?? Attribute(member.ContainingAssembly, "StructureDisplayResource");
-
-        private static INamedTypeSymbol? ResourceType(AttributeData? resource)
-            => resource?.ConstructorArguments.FirstOrDefault().Value as INamedTypeSymbol;
-
         private void ConfigureDisplay(Member member)
         {
             var symbol = member.Symbol;
@@ -66,7 +59,7 @@ public sealed partial class StructureSchemaGenerator
             if (separator is not null) options.Add("FlattenSeparator = " + Literal(separator));
             if (key is not null)
             {
-                resource ??= ResourceType(DefaultResource(symbol));
+                resource ??= DisplayResources.ResourceType(DisplayResources.Default(symbol.ContainingType));
                 if (resource is null || !CanReference(resource) || string.IsNullOrWhiteSpace(key))
                 {
                     Error(InvalidContract, symbol, "区切りの翻訳には参照可能なリソース型と空白以外のキーが必要です。");
@@ -92,9 +85,9 @@ public sealed partial class StructureSchemaGenerator
                     Require(member, symbol, type, name);
                 return null;
             }
-            var defaults = DefaultResource(symbol);
+            var defaults = DisplayResources.Default(symbol.ContainingType);
             if (defaults is null && individual is null) return null;
-            var resource = Named(individual, "ResourceType") as INamedTypeSymbol ?? ResourceType(defaults);
+            var resource = Named(individual, "ResourceType") as INamedTypeSymbol ?? DisplayResources.ResourceType(defaults);
             if (resource is null || !CanReference(resource))
             {
                 Error(InvalidContract, symbol, "翻訳には生成コードから参照できるリソース型を指定してください。");

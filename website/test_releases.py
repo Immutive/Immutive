@@ -5,6 +5,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import os
+import posixpath
 from pathlib import Path
 import shutil
 import sys
@@ -46,24 +47,31 @@ def mounted(public, width):
 
 
 class SampleDownloads(unittest.TestCase):
-    def test_editing_sources_are_complete_only_in_the_development_download(self):
+    def test_download_includes_translations_and_only_the_sources_needed_by_its_projects(self):
         for version, editing in (("next", True), ("next", False), ("1.0.0", True)):
             with self.subTest(version=version, editing=editing):
                 data = BytesIO()
                 sample_build.download(data, version, SHA, editing, editing, editing)
                 with ZipFile(data) as archive:
                     sources = {path for path in archive.namelist() if path.startswith("src/")}
+                    self.assertEqual(len(archive.namelist()), len(set(archive.namelist())))
+                    for path in ("website/invariants/Text.resx", "website/invariants/Text.ja.resx"):
+                        self.assertEqual(path in archive.namelist(), editing)
+                        if editing:
+                            self.assertEqual(archive.read(path), (sample_build.ROOT / path).read_bytes())
                     if version != "next":
                         self.assertFalse(sources)
                         continue
                     self.assertIn("src/Directory.Build.props", sources)
                     inputs = {path for path in sources if path.startswith("src/Inputs/")}
-                    if not editing:
-                        self.assertFalse(inputs)
-                        continue
-                    project = "src/StructuralView.Editing/StructuralView.Editing.csproj"
-                    links = ET.fromstring(archive.read(project)).findall("ItemGroup/Compile[@Include]")
-                    expected = {item.get("Include").replace("../Inputs/", "src/Inputs/") for item in links}
+                    self.assertEqual("src/StructuralView.Editing/StructuralView.Editing.csproj" in sources, editing)
+                    expected = set()
+                    for project in (path for path in sources if path.endswith(".csproj")):
+                        for item in ET.fromstring(archive.read(project)).findall("ItemGroup/Compile[@Include]"):
+                            link = posixpath.normpath(posixpath.join(posixpath.dirname(project), item.get("Include")))
+                            self.assertIn(link, sources)
+                            if link.startswith("src/Inputs/"):
+                                expected.add(link)
                     self.assertEqual(inputs, expected)
                     for path in expected:
                         self.assertEqual(archive.read(path), (sample_build.ROOT / path).read_bytes())

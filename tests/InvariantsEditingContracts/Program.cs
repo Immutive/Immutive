@@ -6,6 +6,8 @@ using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 using InvariantsEditingContracts;
 
+[assembly: StructureDisplayResource(typeof(Text), KeyPattern = "{Type}_{Id}")]
+
 static void Check(bool ok, string message)
 {
     if (!ok) throw new Exception(message);
@@ -31,9 +33,12 @@ foreach (bool generated in new[] { true, false })
         "Run the invariant once on the valid snapshot");
     Check(current.Validate(DeliveryWindow.Create(10, 95), useGeneratedRules: generated).Issues is
         [{ Code: "Short", Warning: true }], "A warning does not prevent construction");
-    Check(current.GetMissingTranslations(CultureInfo.GetCultureInfo("ja"), includeValidation: true).Count == 0 &&
-        current.GetMissingTranslations(ja, includeValidation: true).Contains(new(typeof(Text), "DeliveryWindow_InvalidRange")),
-        "Audit invariant translations without fallback");
+    int beforeAudit = DeliveryWindow.Calls;
+    var missingKeys = current.GetMissingTranslations(ja, includeValidation: true);
+    Check(current.GetMissingTranslations(ja.Parent, includeValidation: true).Count == 0 &&
+        missingKeys.Contains(new(typeof(Text), "DeliveryWindow_InvalidRange")) &&
+        missingKeys.Contains(new(typeof(Text), "DeliveryWindow_Start_Range")) && DeliveryWindow.Calls == beforeAudit,
+        "Audit both templates without language fallback or running the rules");
 }
 
 int saves = 0;
@@ -73,8 +78,29 @@ Check(await edit.CommitAsync(Save) && saves == 1 && DeliveryWindow.Calls == 2 &&
 
 edit.Fields.Start.Set(-1);
 edit.Fields.End.Set(-2);
-Check(edit.Validation?.Issues is [{ Code: "RangeAttribute", Targets: ["$/startsAt"] }, { Code: "InvalidRange" }] &&
-    edit.Validation.Issues[0].GetMessage(ja) == "開始は0～100です。" &&
+var draft = edit.Validation!.Issues;
+DeliveryWindow.Calls = 0;
+Check(!DeliveryWindow.TryCreate(-1, -2, out _, out var violations) && DeliveryWindow.Calls == 1,
+    "Collect both failures in one factory check");
+try
+{
+    DeliveryWindow.Create(-1, -2);
+    throw new Exception("The invalid window must fail construction");
+}
+catch (InvariantException ex)
+{
+    foreach (var language in new[] { ja, en, ja })
+    {
+        string[] expected = language == ja
+            ? ["開始は0～100です。", "終了は開始より後に指定してください。"]
+            : ["Start must be between 0 and 100.", "End must follow start."];
+        Check(violations.Select(v => v.GetMessage(language)).SequenceEqual(expected) &&
+            ex.Violations.Select(v => v.GetMessage(language)).SequenceEqual(expected) &&
+            draft.Select(v => v.GetMessage(language)).SequenceEqual(expected) && DeliveryWindow.Calls == 2,
+            "Switch languages on factory, exception and draft diagnostics without repeating checks");
+    }
+}
+Check(draft is [{ Code: "RangeAttribute", Targets: ["$/startsAt"] }, { Code: "InvalidRange" }] &&
     !await edit.CommitConfirmedAsync(Save) && saves == 1, "Collect attribute and cross-member violations");
 edit.Fields.Start.SetInput("-", ParseMinutes);
 Check(edit.HasInvalidInput && edit.Validation!.Issues.Count == 0 &&
@@ -131,13 +157,42 @@ Check(endSeconds.Input("2400") && await converted.CommitAsync(Save) && saves == 
     converted.Original is { Start: 30, End: 40 }, "Save once after correction");
 
 var label = Label.StructureSchema.BeginEdit(Label.Create("Box"));
+var missingLabelKeys = Label.StructureSchema.GetMissingTranslations(ja, includeValidation: true);
+Check(Label.StructureSchema.GetMissingTranslations(ja.Parent, includeValidation: true).Count == 0 &&
+    missingLabelKeys.Contains(new(typeof(Text), "Label_Name")) &&
+    missingLabelKeys.Contains(new(typeof(Text), "Label_Name_Required")) &&
+    missingLabelKeys.Contains(new(typeof(Text), "Label_NotEmpty")),
+    "Include the factory's label, implicit requirement and rule in the translation audit");
 label.Fields.Name.Set(null!);
 Check(label.Validation?.Issues is [{ Code: "RequiredAttribute", Targets: ["$/Name"] }] &&
     !label.TryBuild(out _, out var missing) &&
-    missing is InvariantException { Violations: [{ Code: "RequiredAttribute", Members: ["Name"] }] },
-    "Skip dependent rules for missing non-null inputs");
+    missing is InvariantException { Violations: [{ Code: "RequiredAttribute", Members: ["Name"] } required] } &&
+    required.GetMessage(ja) == "荷札名は必須です。" && label.Problems.Single().GetMessage(ja) == required.GetMessage(ja) &&
+    required.GetMessage(en) == "Parcel name is required." && label.Problems.Single().GetMessage(en) == required.GetMessage(en),
+    "Use the factory's localized member name and skip dependent rules for a missing input");
 label.Fields.Name.Set("");
-Check(label.Validation?.Issues is [{ Code: "NotEmpty" }], "An empty string still runs the declared rule");
+Check(label.Validation?.Issues is [{ Code: "NotEmpty" } issue] && !Label.TryCreate("", out _, out var empty) &&
+    issue.GetMessage(ja) == "荷札名を入力してください。" && empty.Single().GetMessage(ja) == issue.GetMessage(ja) &&
+    issue.GetMessage(en) == "Enter a parcel name." && empty.Single().GetMessage(en) == issue.GetMessage(en),
+    "An empty string still runs the rule and uses the factory's rule template");
+
+Check(!ParcelSize.TryCreate(0, 0, out _, out var sizeErrors), "Both dimensions are out of range");
+var size = ParcelSize.StructureSchema.BeginEdit(ParcelSize.Create(1, 1));
+size.Fields.Width.Set(0);
+size.Fields.Height.Set(0);
+foreach (var language in new[] { ja, en })
+{
+    string[] expected = language == ja ? ["幅は1以上", "高さは1以上"] : ["Width ≥ 1", "Height ≥ 1"];
+    Check(sizeErrors.Select(v => v.GetMessage(language)).SequenceEqual(expected) &&
+        size.Validation!.Issues.Count == 2 &&
+        size.Validation.Issues.Single(v => v.Targets.Single() == "$/w").GetMessage(language) == expected[0] &&
+        size.Validation.Issues.Single(v => v.Targets.Single() == "$/Height").GetMessage(language) == expected[1],
+        "Apply custom label patterns and shared keys only to labels. Templates use CLR member names.");
+}
+foreach (var sizeSchema in new[] { ParcelSize.StructureSchema, StructureSchema.From<ParcelSize>("parcel-size") })
+    Check(sizeSchema.GetMissingTranslations(ja.Parent, true).Count == 0 &&
+        sizeSchema.GetMissingTranslations(ja, true).Contains(new(typeof(Text), "ParcelSize_w")),
+        "Keep the assembly label pattern when the factory names the same resource");
 
 var parcel = ParcelLabel.StructureSchema.BeginEdit(ParcelLabel.Create("Box", "B"));
 parcel.Fields.Name.Set(null!);
@@ -210,7 +265,7 @@ public sealed partial class DeliveryWindow
     private static bool Short(int end) => end < 90;
 }
 
-[GenerateInvariantFactory, GenerateStructureSchema("label"), GenerateStructureEdits]
+[GenerateInvariantFactory(ResourceType = typeof(Text)), GenerateStructureSchema("label"), GenerateStructureEdits]
 public sealed partial class Label
 {
     public string Name { get; }
@@ -234,6 +289,15 @@ public sealed partial class ParcelLabel
 
     [StructureRule(nameof(Name), Warning = true)]
     private static bool MissingName(string? name) => name != null;
+}
+
+[GenerateInvariantFactory(ResourceType = typeof(Text)), GenerateStructureSchema("parcel-size"), GenerateStructureEdits]
+public sealed partial class ParcelSize
+{
+    [StructureSchemaMemberId("w"), Range(1, 10)]
+    public int Width { get; }
+    [StructureDisplayResourceKey("SharedHeight"), Range(1, 10)]
+    public int Height { get; }
 }
 
 namespace InvariantsEditingContracts

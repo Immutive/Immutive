@@ -74,21 +74,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         if (nodes.Any(n => n.Members.Any(m => m.HasResource)))
         {
             // 引数を取らないリソースプロパティは呼び出し中だけ指定の言語で評価する。
-            b.AppendLine("""
-    private static string? ReadResource(global::System.Globalization.CultureInfo culture, global::System.Func<string?> read)
-    {
-        var previous = global::System.Globalization.CultureInfo.CurrentUICulture;
-        try
-        {
-            global::System.Globalization.CultureInfo.CurrentUICulture = culture;
-            return read();
-        }
-        finally
-        {
-            global::System.Globalization.CultureInfo.CurrentUICulture = previous;
-        }
-    }
-""");
+            b.AppendLine("    private " + DisplayResources.ReadHelper);
         }
         foreach (var node in nodes)
             b.Append("    private static readonly global::System.Lazy<Node").Append(node.Index)
@@ -474,22 +460,14 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                 return name is null ? null : Literal(name);
             if (resource is not INamedTypeSymbol type || !CanReference(type) ||
                 string.IsNullOrWhiteSpace(name) || !SyntaxFacts.IsValidIdentifier(name!) ||
-                !PublicProperty(type, name!, p => p.SpecialType == SpecialType.System_String))
+                !DisplayResources.IsStringProperty(type, name!))
             {
                 Error(InvalidContract, symbol,
                     "Display の ResourceType には生成コードから参照できる型、Name にはその public static string プロパティ名を指定してください。");
                 return null;
             }
             member.HasResource = true;
-            var owner = TypeName(type);
-            var read = "ReadResource(culture, static () => " + owner + ".@" + name + ")";
-            // 標準のリソース生成器が作った型ではカルチャを明示して検索できる。
-            // プロパティ名とキーが異なる場合は生成された getter に任せる。
-            if (type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.CodeDom.Compiler.GeneratedCodeAttribute" &&
-                    a.ConstructorArguments.FirstOrDefault().Value as string == "System.Resources.Tools.StronglyTypedResourceBuilder") &&
-                PublicProperty(type, "ResourceManager", p => p.ToDisplayString() == "System.Resources.ResourceManager"))
-                read = owner + ".ResourceManager.GetString(" + Literal(name!) + ", culture) ?? " + read;
-            return read;
+            return DisplayResources.ReadProperty(type, name!);
         }
 
         private bool CanReference(INamedTypeSymbol type)
@@ -498,12 +476,6 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
                 if (owner.IsFileLocal || owner.IsUnboundGenericType) return false;
             return compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
         }
-
-        private static bool PublicProperty(INamedTypeSymbol type, string name, Func<ITypeSymbol, bool> matches)
-            => type.GetMembers(name).OfType<IPropertySymbol>().Any(p =>
-                p is { IsStatic: true, IsAbstract: false, IsVirtual: false, IsIndexer: false,
-                    RefKind: RefKind.None, GetMethod.DeclaredAccessibility: Accessibility.Public }
-                && matches(p.Type));
 
         private string? Format(Member member)
         {

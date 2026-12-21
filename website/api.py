@@ -352,8 +352,8 @@ def generator(lang, packages):
         diagnostics += [
             ("INV001", "Use a sealed partial model with get-only auto-properties. Remove handwritten constructors and custom getters. Apply partial to the type only.",
              "sealed partial の型に get 専用の自動プロパティを宣言します。手書きのコンストラクターや getter を取り除き、partial は型だけに付けます。"),
-            ("INV002", "Check the static Boolean rule, parameter types, property names and supported attributes.",
-             "静的な bool メソッドの引数型、プロパティ名、検証属性の対応範囲を確認します。"),
+            ("INV002", "Check the static Boolean rule, parameter types, property names and supported attributes. Use one accessible resource type for both the factory and display.",
+             "静的な bool メソッドの引数型、プロパティ名、検証属性の対応範囲を確認します。ファクトリと表示には同じ参照可能なリソース型を指定します。"),
             ("INV003", "Call Create or TryCreate even from inside the declaring type.",
              "モデルの型の内部からも Create または TryCreate を呼びます。"),
         ]

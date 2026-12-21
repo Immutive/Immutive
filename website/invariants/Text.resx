@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="DeliveryWindow_Start"><value>Start time</value></data>
+  <data name="DeliveryWindow_End"><value>End time</value></data>
+  <data name="DeliveryWindow_Order"><value>End cannot be earlier than start.</value></data>
+</root>

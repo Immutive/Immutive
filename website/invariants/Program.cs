@@ -1,7 +1,12 @@
 // <snippet invariantModel>
+using System.Globalization;
 using Immutive.Invariants;
 
-[GenerateInvariantFactory]
+namespace Factories;
+
+internal sealed class Text;
+
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
 public sealed partial class DeliveryWindow
 {
     public int Start { get; }
@@ -36,6 +41,8 @@ internal static class Program
 {
     public static void Main()
     {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+
         // <snippet invariantCreate>
         var window = DeliveryWindow.Create(10, 20);
         Console.WriteLine($"{window.Start}–{window.End}");
@@ -52,6 +59,16 @@ internal static class Program
             instant.Start != instant.End || none.Count != 0)
             throw new InvalidOperationException("Check the inclusive boundary and the rejected result.");
 
+        // <snippet invariantMessages>
+        var en = CultureInfo.GetCultureInfo("en-US");
+        var ja = CultureInfo.GetCultureInfo("ja-JP");
+        foreach (var failure in failures)
+        {
+            Console.WriteLine(failure.GetMessage(en));
+            Console.WriteLine(failure.GetMessage(ja));
+        }
+        // </snippet>
+
         if (DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors) ||
             updated is not null || errors is not [{ Code: "Order" }] || window is not { Start: 10, End: 20 })
             throw new InvalidOperationException("An invalid update must leave the original untouched.");
@@ -61,7 +78,12 @@ internal static class Program
             DeliveryWindow.Create(30, 20);
             throw new InvalidOperationException("Expected Create to reject the reversed window.");
         }
-        catch (InvariantException e) when (e.Violations.Single().Code == "Order") { }
+        catch (InvariantException e)
+        {
+            var rejected = e.Violations.Single();
+            if (rejected.Code != "Order" || rejected.GetMessage(ja) != failures[0].GetMessage(ja))
+                throw new InvalidOperationException("Both factories must explain the same rejection.");
+        }
 
         // <snippet dispatchCreate>
         var standard = Dispatch.Create(Service.Standard, null);
@@ -71,6 +93,7 @@ internal static class Program
 
         if (standard.ShipDate != null || express.ShipDate != new DateOnly(2028, 2, 29) ||
             accepted || issues is not [{ Code: "CanShip", Members: ["Method", "ShipDate"] }] ||
+            issues[0].GetMessage(en) != "CanShip" ||
             Dispatch.TryCreate((Service)42, express.ShipDate, out _, out _))
             throw new InvalidOperationException("Express needs a date and every service must be known.");
     }
