@@ -56,7 +56,7 @@ def collect(directory, version, commit):
             "Unverified coverage.")
     raw, sha = select_report(list((directory / "test-results").rglob("coverage.cobertura.xml")))
     require(sha == coverage["report_sha256"], "Cobertura digest mismatch.")
-    measured = read_report(raw, ROOT, configuration(ROOT))
+    measured = read_report(raw, ROOT, configuration(ROOT) | {"dotnet_sdk": modern["dotnet_sdk"]})
     require(all(coverage[k] == v for k, v in measured.items()), "Coverage summary differs from Cobertura.")
     rows = []
     for name in COMPONENTS:

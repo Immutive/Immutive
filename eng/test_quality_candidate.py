@@ -37,7 +37,7 @@ class QualityCandidateTests(unittest.TestCase):
             path.mkdir(parents=True)
             (path / "Sample.cs").touch()
         self.settings = configuration(ROOT)
-        self.coverage = read_report(xml, self.root, self.settings)
+        self.coverage = read_report(xml, self.root, self.settings | {"dotnet_sdk": "10.0.405"})
         self.coverage.update(commit=self.sha, working_tree_dirty=False, report_sha256=sha256(xml),
                              test_run=dict(status="passed", exit_code=0, counters=counters))
         self.modern = dict(**identity, status="passed", mode="full", working_tree_dirty=False, source_link=self.sha,
@@ -87,4 +87,9 @@ class QualityCandidateTests(unittest.TestCase):
     def test_cannot_substitute_a_ratio_or_omit_metrics(self):
         self.probe["metrics"] = self.probe["metrics"][:1]
         with self.assertRaisesRegex(ValueError, "Probe summary"):
+            self.run_collect()
+
+    def test_cannot_use_coverage_from_another_sdk(self):
+        self.modern["dotnet_sdk"] = "10.0.999"
+        with self.assertRaisesRegex(ValueError, "Cobertura"):
             self.run_collect()
