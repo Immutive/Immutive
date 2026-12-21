@@ -32,7 +32,7 @@ At commit `5d423145fb45`, obtaining all 103 unit price changes among 1,024 lines
 
 For 1,024 calculated amounts with only the last amount changed, a specialized dictionary implementation assuming identical sets of IDs took about 12 µs. StructuralView took 128–159 µs. Compared with the previous run, StructuralView allocated 44,384 fewer bytes per operation in each of three scenarios (no changes, last only and all lines changed).
 
-### Counting price changes with the unpublished 1.0.0 package
+### Comparing change counts with the unpublished 1.0.0 package
 
 [Run started 2026-12-21 03:52:15 UTC](https://github.com/Immutive/StructuralView/actions/runs/50723641614/job/156521663734). The Core package came from the test merge of PR #262 (`e636999`) at `7f5a2bed2a81bb74930cd4ecfd1f738231a5359f46c6437aa58f43020f4a9b75`. This check covers price changes only. The full comparison above and measurements on main after integration are separate evaluations.
 

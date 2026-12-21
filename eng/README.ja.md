@@ -22,7 +22,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check handoff` | 完了報告の前に進捗と全件の検査をまとめて実行します。 |
 | `trace [--base REF] [--roslyn] [--proposal FILE]` | 目的とコードの関係、整理候補を HTML と JSON に出力します。 |
 | `context` | 変更内容、ファイル、Git 差分から設計と検証先を検索します。 |
-| `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 |
+| `check quick` | [verify.py](verify.py) のビルド前までの検査。Python のテスト、プロジェクト一覧、日英の原稿と実例、必須の準備へのリンク、節の対応を確認します。.NET のビルドは不要です。 旧サイトに載る見出し（ベンチマークを含む）を変えた場合は、[準備](../site/README.ja.md)後に `python -m unittest discover -s site` で目次の文言も検査します。 |
 | `check contracts` | 軽量検査に続いてビルドし、仕様、実行例と配布物を検査します。`--aot` を付けると Linux x64 の Native AOT を検査します。 |
 | `check bookmarks --base REF` | 旧ガイドのパス、見出し ID、明示したアンカーを作業中の原稿と照合します。サイト用の Markdown 処理パッケージを使います。 |
 | `check website` | [v1 サイトの準備](../website/operations.ja.md)後、日英のガイド、API、実行プロジェクト、ブラウザーと版切替を検査します。公開操作は行いません。 |

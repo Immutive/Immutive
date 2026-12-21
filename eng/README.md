@@ -22,7 +22,7 @@ python eng/dev.py check bookmarks --base origin/main
 | `check handoff` | Run progress and all tracking checks before handing off or reporting completion. |
 | `trace [--base REF] [--roslyn] [--proposal FILE]` | Write a trace graph and review findings as HTML and JSON. |
 | `context` | Find design decisions and checks by request, path or Git diff. |
-| `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. |
+| `check quick` | Run the pre-build part of [verify.py](verify.py), including the Python tests, project list, paired guides, examples, required setup links and section order. No .NET build. When changing headings rendered on the legacy site, including benchmarks, follow the [setup instructions](../site/README.md) and run `python -m unittest discover -s site` to check navigation wording. |
 | `check contracts` | Run quick checks, build and exercise the contracts, examples and package. Add `--aot` for the Linux x64 Native AOT path. |
 | `check bookmarks --base REF` | Check old guide paths, heading IDs and explicit anchors against the working tree. Uses the site packages for Markdown. |
 | `check website` | After [v1 website setup](../website/operations.md), check bilingual guides, API, runnable projects, browser interaction and version switching locally. |
