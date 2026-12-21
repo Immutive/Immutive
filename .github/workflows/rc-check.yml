@@ -28,3 +28,15 @@ jobs:
           set -euo pipefail
           version=$(python3 -c 'import xml.etree.ElementTree as E; v=E.parse("Directory.Build.props").findtext(".//Version").split("-")[0].split("."); print(".".join([*v[:2],str(int(v[2])+1)])+"-rc.1")')
           python3 eng/rc.py "$version" "$RUNNER_TEMP/vc"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Immutive/.github
+          ref: 50c4da9a5eabd7cf18cbc5d1019ba2b3e99bc6ec
+          persist-credentials: false
+          path: artifacts/rc-policy
+      - name: Check delivery inputs with the pinned policy, without a registry token
+        run: |
+          set -euo pipefail
+          file=$(basename "$RUNNER_TEMP/vc/"*.nupkg)
+          version=${file#Immutive.ValueCollections.}
+          PRODUCT=valuecollections VERSION="${version%.nupkg}" python3 -ES artifacts/rc-policy/tools/rc_delivery.py inspect "$RUNNER_TEMP/vc"

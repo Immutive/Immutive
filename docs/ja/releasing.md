@@ -93,3 +93,11 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 検証ジョブはNuGet.org V3サービスインデックスからパッケージ配布URL・検索URLを取得し、対象版が未公開であることを確認する。既存IDの場合は検索結果の所有者がImmutiveのみでなければ失敗する（初回IDの取得保証ではない）。公式仕様は[Package Content](https://learn.microsoft.com/nuget/api/package-base-address-resource)・[Search](https://learn.microsoft.com/en-us/nuget/api/search-query-service-resource)を参照。
 
 公開成功後はOIDC権限なしの独立ジョブで最大15分程度インデックス登録を待つ。公開検索で所有者と版、GitHub Releaseとの全ZIPエントリ内容（NuGet.orgが付与する署名のみ別扱い）、NuGet署名、埋め込みPDBとSource Link、公開フィードのみから隔離復元した実consumerとAnalyzerの誤用検出を検証する。復元したnupkgのハッシュも公開フィードから取得したものと照合する。公開後検証が失敗した場合は公開を再実行せず、公開状態と失敗ジョブを調べ、`verify-public-feed`ジョブのみを再実行する。
+
+## GitHub Packages で RC を検証する
+
+[GitHub Packages RC](../../.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
+
+公開済みの版より新しい候補を使います。同梱 Analyzer と本体は同じ版で検査します。Linux の RC 検査は Windows での検証や正式な品質評価とは区別します。
+
+非公開の GitHub Packages に登録する場合に限り、対象、依存版、容量・予算、アクセス権と[10世代の保持規則](https://github.com/Immutive/.github/blob/main/docs/releases.md)を確認します。承認後に `publish` を選び `PRIVATE-RC-10` と入力します。登録ジョブは同じ実行で検証した原本を使います。全件の再取得と SHA-256 照合後に、製品単位で最新10世代を残します。失敗時は反映を待ち、同じ実行の失敗ジョブだけを再実行します。NuGet.org への送信やタグの作成は行いません。
