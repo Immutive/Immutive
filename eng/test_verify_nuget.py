@@ -83,6 +83,31 @@ class NuGetTests(TestCase):
         release = dict(self.release, assets=assets[::-1], body=f"**SHA-256** `{digest}`")
         return release, packages, digest
 
+    def test_candidate_rejects_missing_replaced_extra_and_foreign_packages(self):
+        import candidate
+        self.version = candidate.VERSION
+        _, packages, digest = self.package_set()
+        with TemporaryDirectory() as temp:
+            feed = Path(temp)
+            for url, data in packages.items():
+                (feed / url.rsplit("/", 1)[1]).write_bytes(data)
+            hashes = candidate.inspect_feed(feed, digest, self.commit)
+            self.assertEqual(len(hashes), 7)
+            with self.assertRaisesRegex(ValueError, "ソース"):
+                candidate.inspect_feed(feed, digest, "b" * 40)
+            extra = feed / "other.nupkg"
+            extra.write_bytes(b"unexpected")
+            with self.assertRaisesRegex(ValueError, "構成"):
+                candidate.inspect_feed(feed, digest, self.commit)
+            extra.unlink()
+            item = feed / next(iter(hashes))
+            item.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                candidate.inspect_feed(feed, digest, self.commit)
+            item.unlink()
+            with self.assertRaisesRegex(ValueError, "構成"):
+                candidate.inspect_feed(feed, digest, self.commit)
+
     def test_set_requires_every_file_and_matching_dependency_versions(self):
         release, _, digest = self.package_set()
         for assets in (release["assets"][:-1], release["assets"][1:] * 2, [self.asset],

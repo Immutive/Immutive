@@ -74,12 +74,14 @@ def check_member(archive, name, version, commit):
         archive.getinfo(f"analyzers/dotnet/cs/{name}.Generator.dll")
 
 
-def pack_set(source, feed, *, release_version=None):
+def pack_set(source, feed, *, release_version=None, candidate_version=None):
+    if release_version and candidate_version:
+        raise ValueError("候補版とタグからの配布版は同時に指定できません。")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
     current = ET.parse(source / "Directory.Build.props").findtext("PropertyGroup/Version")
     # Keep local packages out of the published cache, even for different edits of the same commit.
     major, minor, _ = current.split(".")
-    version = release_version or f"{major}.{int(minor)+1}.0-dev.g{commit[:8]}.{time_ns()}"
+    version = release_version or candidate_version or f"{major}.{int(minor)+1}.0-dev.g{commit[:8]}.{time_ns()}"
     hashes = {}
     # Preserve the standard Release output for subsequent byte-for-byte Core rebuild checks.
     with TemporaryDirectory() as folder:
@@ -109,13 +111,16 @@ def verify_hashes(feed, hashes):
         raise ValueError("検証中に配布物が変わりました。")
 
 
-def ui_config(root):
+def ui_config(root, *, website=False):
     config = root / "NuGet.Config"
-    config.write_text("""<configuration>
+    # The site also builds third-party test and measurement tools. NuGet gives
+    # Immutive.* precedence over the public catch-all. Verify restored bytes too.
+    public = '<package pattern="*"/>' if website else '<package pattern="Microsoft.*"/><package pattern="System.*"/>'
+    config.write_text(f"""<configuration>
 <packageSources><clear/><add key="local" value="feed"/><add key="public" value="https://api.nuget.org/v3/index.json"/></packageSources>
 <packageSourceMapping>
   <packageSource key="local"><package pattern="Immutive.*"/></packageSource>
-  <packageSource key="public"><package pattern="Microsoft.*"/><package pattern="System.*"/></packageSource>
+  <packageSource key="public">{public}</packageSource>
 </packageSourceMapping></configuration>""", encoding="utf-8")
     return config
 

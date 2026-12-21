@@ -12,6 +12,15 @@ from verify_pr import REPO, verify
 
 
 class CommandTests(TestCase):
+    def test_candidate_requires_a_digest_for_every_consumer(self):
+        for stage in ("apps", "desktop", "website"):
+            with self.subTest(stage=stage), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+                dev.parser().parse_args(["check", "candidate", stage, "--feed", "somewhere"])
+            self.assertEqual(error.exception.code, 2)
+        with patch("candidate.check") as check:
+            dev.main(["check", "candidate", "website", "--feed", "somewhere", "--sha256", "b" * 64])
+            check.assert_called_once_with(dev.ROOT, "website", Path("somewhere").resolve(), "b" * 64)
+
     def test_release_requires_the_original_digest_and_matching_tag(self):
         with TemporaryDirectory() as folder, patch("dev.ROOT", Path(folder)), \
                 patch("subprocess.check_output", return_value="abc\nabc\n") as git, \

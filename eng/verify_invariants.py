@@ -89,6 +89,12 @@ def check_diagnostics(app, build, env, *, standalone):
             "Orphan": ("INV002", 'class Sample { [Invariant("X")] static bool Check(int x) => true; }'),
         })
     else:
+        # The Core analyzer must also reach a client referencing only Editing.
+        # TreatWarningsAsErrors turns its warning into an error in this client.
+        cases["PartialSchema"] = ("SVGEN006",
+            'using Immutive.StructuralView; '
+            'class Sample { void Check(StructureSchema<Sample> schema, StructureField<Sample, int> field) '
+            '{ schema.Select(field).Select(field); } }')
         cases["MixedRules"] = ("SVGEN005",
             '[Immutive.StructuralView.GenerateStructureSchema("mixed")] '
             '[GenerateInvariantFactory] public sealed partial class Sample {'
@@ -99,10 +105,11 @@ def check_diagnostics(app, build, env, *, standalone):
         (app / f"{name}.cs").write_text(
             "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
             f"namespace Rejected.{name};\n{source}\n", encoding="utf-8")
-    result = subprocess.run([*build, "-f", TARGETS[0]], cwd=app, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True)
-    errors = set(re.findall(r"([\w.]+)\.cs\(\d+,\d+\): error (\w+):", result.stdout))
-    missing = {(name, code) for name, (code, _) in cases.items()} - errors
-    if result.returncode == 0 or missing or "AD0001" in result.stdout or "CS8785" in result.stdout:
-        raise RuntimeError(f"Missing expected compiler diagnostics {missing}\n{result.stdout}")
-    print(f"{app.name}: rejected {len(cases)} invalid examples", flush=True)
+    for target in TARGETS:
+        result = subprocess.run([*build, "-f", target], cwd=app, env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        errors = set(re.findall(r"([\w.]+)\.cs\(\d+,\d+\): error (\w+):", result.stdout))
+        missing = {(name, code) for name, (code, _) in cases.items()} - errors
+        if result.returncode == 0 or missing or "AD0001" in result.stdout or "CS8785" in result.stdout:
+            raise RuntimeError(f"{target}: missing expected compiler diagnostics {missing}\n{result.stdout}")
+        print(f"{app.name} {target}: rejected {len(cases)} invalid examples", flush=True)

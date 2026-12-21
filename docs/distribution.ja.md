@@ -26,6 +26,26 @@ python eng/dev.py check packages --output artifacts/packages
 
 スキーマを使った検証には `Immutive.StructuralView.Validation`、編集には `Immutive.StructuralView.Editing` を直接参照します。UI には対応するアダプターを指定します。出力したディレクトリを NuGet の取得元に追加し、コマンドの最後に表示される版に統一してください。Validation は本体と Invariants に依存し、両方の生成器を利用できます。Blazor や Windows 向けの Microsoft 製パッケージは NuGet.org から取得できます。
 
+## 未公開の 1.0.0 候補を検査する
+
+確認するコミットで [Unpublished candidate](../.github/workflows/candidate.yml) を実行します。Linux で版を 1.0.0 に指定し、7 パッケージを一度だけ作成してデバッグ情報を検査します。検査用の成果物の保存期間は 14 日です。プロジェクトの版やタグは変更せず、NuGet・Releases・Pages に公開する操作も行いません。
+
+手元で実行する場合は Linux x64 で変更のない作業ツリーから始め、新規のディレクトリを指定します。Windows でも**同じコミット**を取得し、同じパスに 7 ファイルすべてをコピーします。`HASH` は `pack` が表示した一覧全体の SHA-256 に置き換えます。各検査は利用前に 7 ファイルが一覧と一致することと、ビルド元のコミットを確認します。
+
+```sh
+python eng/dev.py check candidate pack --feed artifacts/candidate
+python eng/dev.py check candidate apps --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate website --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HASH
+```
+
+- **Linux x64**。`apps` で SDK 10 の利用例、.NET 10・11 のガイド例、生成したファクトリ、編集、Blazor の描画、Core の Native AOT を検査します。`website` には [Chromium の準備](../website/operations.ja.md)が必要です。パッケージの版を固定して日英サイトを生成し、復元したファイル、API リファレンス、サンプル ZIP とブラウザーでの動作を照合します。
+- **Windows**。`desktop` で .NET 10・11 の WinForms、WPF とクリップボードを検査します。
+
+`apps` では Editing 経由のアナライザーを含め、生成器の正常利用と誤用を検査し、行の抽出・単位変換・Blazor の描画を計測します。[Core の比較](../eng/paired/run.py)には同じ nupkg と外部 4 製品を使います。時間と割り当ての比較は結果が一致する条件に限ります。入力、結果と除外理由は `artifacts/paired` で確認できます。[より広い競合比較](../benchmarks/Competitors/README.ja.md)は別途ソースからビルドします。
+
+対象コミット、ワークフロー、ハッシュ、実機確認の残件を [#16](https://github.com/Immutive/StructuralView/issues/16) に記録します。公開前にはタグから作成した配布物を改めて確認します。
+
 ## インストールした版をデバッグする
 
 v0.4.0 では本体とソース生成器のそれぞれにデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にしてください。IDE が外部コードをスキップする場合は、ライブラリ内にステップインできるように設定します。デバッガーはビルド時のコミットを指定して GitHub からソースを取得できます。生成ファイルは埋め込んだ PDB に含まれます。別途シンボルパッケージを用意する必要はありません。ソースのパスは `/_/src/` で始まるように正規化し、CodeView には PDB のファイル名だけを記録します。

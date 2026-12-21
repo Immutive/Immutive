@@ -64,6 +64,13 @@ def parser():
     pr.add_argument("number", type=int)
     packages = tests.add_parser("packages", help="開発版の全パッケージを作成し、導入を検査")
     packages.add_argument("--output", type=Path, required=True, help="新規作成する配布先")
+    candidate = tests.add_parser("candidate", help="未公開の v1 候補を一度だけ作り、同じ配布物を環境ごとに検査")
+    stages = candidate.add_subparsers(dest="stage", required=True)
+    for name in ("pack", "apps", "desktop", "website"):
+        stage = stages.add_parser(name)
+        stage.add_argument("--feed", type=Path, required=True, help="7 個の nupkg だけを置くディレクトリ")
+        if name != "pack":
+            stage.add_argument("--sha256", required=True, help="pack が出力した一覧全体の SHA-256")
     release = tests.add_parser("release", help="ダウンロードした配布物の SHA-256、タグ、Release ビルドと文書を照合")
     release.add_argument("package", type=Path, help="GitHub Releases から取得した nupkg")
     release.add_argument("--sha256", required=True, help="配布ワークフローが記録した SHA-256")
@@ -131,6 +138,9 @@ def execute(args):
     elif target == "packages":
         from package_set import check_packages
         check_packages(ROOT, args.output.resolve())
+    elif target == "candidate":
+        import candidate
+        candidate.check(ROOT, args.stage, args.feed.resolve(), getattr(args, "sha256", None))
     elif target == "release":
         from verify_distribution import verify_release
         verify_release(args.package.resolve(), ROOT, args.sha256)

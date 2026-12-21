@@ -26,6 +26,26 @@ To generate factories that enforce model invariants, reference `Immutive.Invaria
 
 Reference `Immutive.StructuralView.Validation` to validate a model against a schema or `Immutive.StructuralView.Editing` to edit it. In the UI project, reference the corresponding adapter. Add the output directory as a NuGet source and use the version printed at the end of the command throughout the application. Validation depends on Core and Invariants and brings in both generators. Microsoft packages for Blazor or Windows are available from NuGet.org.
 
+## Check the unpublished 1.0.0 candidate
+
+Run [Unpublished candidate](../.github/workflows/candidate.yml) on the commit under review. Linux builds seven packages once using version 1.0.0 and checks their symbols. The workflow keeps the packages as a temporary test artifact for 14 days. It leaves the project version and tags unchanged and does not publish to NuGet, Releases or Pages.
+
+For a local run, start in a clean checkout on Linux x64. Use a new directory. Copy all seven files to the same path in a Windows checkout of the **same commit**. Replace `HASH` with the SHA-256 of the entire list printed by `pack`. Each check compares the seven files with that list and verifies their source commit before use.
+
+```sh
+python eng/dev.py check candidate pack --feed artifacts/candidate
+python eng/dev.py check candidate apps --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate website --feed artifacts/candidate --sha256 HASH
+python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HASH
+```
+
+- **Linux x64**. `apps` runs the SDK 10 consumer, guide examples, generated factories, editing and Blazor rendering on .NET 10 and 11, and the Core Native AOT examples. Prepare [Chromium](../website/operations.md) for `website`. This builds both languages with exact package references and checks the restored files, API reference, sample ZIP and browser behavior.
+- **Windows**. `desktop` exercises WinForms, WPF and the clipboard on .NET 10 and 11.
+
+The `apps` job checks generator usage and misuse, including the analyzer delivered through Editing. It measures row queries, conversion and Blazor rendering. The [Core comparison](../eng/paired/run.py) uses the same nupkg and four external libraries. Compare time and allocations only for matching results. See `artifacts/paired` for inputs, results and exclusions. The [broader benchmark](../benchmarks/Competitors/README.md) builds from source separately.
+
+Record the commit, workflow, hashes and remaining manual checks in [#16](https://github.com/Immutive/StructuralView/issues/16). Recheck the actual tagged packages before publication.
+
 ## Debug the version you installed
 
 Version 0.4.0 embeds the debug symbols for both the library and the source generator. Enable Source Link in your debugger. If your IDE skips external code, allow stepping into library code. The debugger can fetch the source from GitHub at the recorded commit. Generated files are in the embedded PDB. You do not need a separate symbol package. Local paths are normalized to `/_/src/`, and the CodeView entry contains only the PDB file name.
