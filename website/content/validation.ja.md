@@ -85,15 +85,15 @@ dotnet run --project website/validation
 |---|---|
 | `HourRange_Start` | [表示](../display/)と共有できる項目名 |
 | `Range` | 全モデル共通。属性名の末尾の `Attribute` は省きます。`{0}` は項目名、`{1}` と `{2}` は下限と上限です。 |
-| `HourRange_Range` | 英語で開始・終了の両方に使う時間専用の文言です。 |
+| `HourRange_Range` | 開始と終了に共通の時間専用の文言です。 |
 | `Policy_TimeoutMs_Range` | この項目だけに単位 ms を付けます。 |
 | `HourRange_Order`、`HourRange_RegularHours` | 型名と規則のコードを組み合わせ、文全体を登録します。 |
 
-**共通の訳を一度登録し、必要な箇所だけ上書きできます。** 例えば終了時刻は `HourRange_End_Range` → `HourRange_Range` → `Range` の順に探します。終了が 25 なら英語はモデル専用の書式を使います。日本語は共通の `Range` があるので、英語の専用書式に切り替わりません。空白の文言は飛ばし、どのキーもなければ親言語、既定言語の順に探します。
+既定の .resx で項目、モデル、共通の順に最初の空白でない文言のキーを選びます。翻訳は同じキーで登録します。未訳なら ResourceManager が同じキーで親言語、既定言語を検索します。
 
 [Invariants のテンプレート](../invariants/#shared)をそのまま共用できます。必須条件なら `Required`、長さなら `StringLength` が共通キーです。項目のキーには CLR 名を使います。`StructureRule` は規則のコードを使い、複数項目ならモデルと共通の 2 段階です。文言は波括弧も含めそのまま表示するため、書式を持つ属性と独自規則には別々のキーを使います。
 
-[`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) は親言語で補わず、指定言語のファイルを調べます。モデルの構築や規則の実行は不要です。`includeValidation: true` で宣言したメッセージも含め、動的な文言には `StructureResourceKey` を追加します。各規則について候補のどれかがあれば十分です。`ErrorMessageResourceName` や追加のキーを指定した場合は、そのキー自体が必要です。例の `ja` には不足がありません。
+[`GetMissingTranslations`](../api/structurevalidation/#member-getmissingtranslations) は親言語で補わず、指定言語のファイルを調べます。モデルの構築や規則の実行は不要です。`includeValidation: true` で宣言したメッセージも含め、動的な文言には `StructureResourceKey` を追加します。確定したキーの不足を報告します。`ErrorMessageResourceName` や追加のキーを指定した場合は、そのキー自体が必要です。例の `ja` には不足がありません。
 
 ## 既存の検証処理と組み合わせる {#integrate}
 

@@ -21,4 +21,5 @@
   <data name="SharedHeight" xml:space="preserve"><value>Height</value></data>
   <data name="ParcelSize_Width_Range" xml:space="preserve"><value>{0} ≥ {1}</value></data>
   <data name="ParcelSize_Height_Range" xml:space="preserve"><value>{0} ≥ {1}</value></data>
+  <data name="ParcelLabel_Required" xml:space="preserve"><value>Enter {0}.</value></data>
 </root>

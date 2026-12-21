@@ -11,4 +11,7 @@
   <data name="Short" xml:space="preserve"><value>略称を使ってください</value></data>
   <data name="Parcel_From_Route" xml:space="preserve"><value>発送地を確認してください</value></data>
   <data name="Route" xml:space="preserve"><value>発送地と配送先が同じです</value></data>
+  <data name="Parcel_StringLength" xml:space="preserve"><value>{0}は{1}文字まで</value></data>
+  <data name="Parcel_To_Short" xml:space="preserve"><value>略称を使ってください</value></data>
+  <data name="Parcel_Route" xml:space="preserve"><value>発送地と配送先が同じです</value></data>
 </root>

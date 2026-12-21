@@ -72,8 +72,8 @@ internal static class Program
         }
         // </snippet>
 
-        // English overrides the shared range template for the model and then for Start.
-        // 日本語では両項目に共通の Range が英語の項目別・型別の書式より優先されます。
+        // Both languages use the same field and model keys.
+        // 日英で同じ項目別・型別キーを使います。
         CheckRange(-1, 20, "Start", "Choose a start time between 0 and 60 minutes.",
             "開始時刻は0～60の範囲で指定してください。");
         CheckRange(10, 61, "End", "End time must be between 0 and 60 minutes.",

@@ -42,7 +42,7 @@ foreach (bool generated in new[] { true, false })
         missingKeys.Contains(new(typeof(Text), "DeliveryWindow_Short")) &&
         missingKeys.Contains(new(typeof(Text), "DeliveryWindow_InvalidRange")) &&
         missingKeys.Contains(new(typeof(Text), "DeliveryWindow_Start_Range")) && DeliveryWindow.Calls == beforeAudit,
-        "Accept shared and member messages in ja, but report the original keys in ja-JP without rerunning rules");
+        "Accept the bound keys in ja, but report the original keys in ja-JP without rerunning rules");
 }
 
 int saves = 0;
@@ -216,7 +216,7 @@ Check(parcel.Validation?.Issues is [{ Code: "MissingAlias" } aliasMissing, { Cod
     alias.GetMessage(ja) == "別名 {alias} が必要です。" && alias.GetMessage(en) == "Enter {alias}." &&
     new[] { ja, en }.All(language => aliasMissing.GetMessage(language) == alias.GetMessage(language) &&
         absent[0].GetMessage(language) == alias.GetMessage(language)),
-    "Use the local shared rule before a neutral member key. Keep braces literal and resume the length warning.");
+    "Use the same member key for both languages. Keep braces literal and resume the length warning.");
 
 var (booked, shipped) = await Consignment.CheckEdit();
 foreach (bool generated in new[] { true, false })

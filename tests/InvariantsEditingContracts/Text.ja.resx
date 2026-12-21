@@ -16,4 +16,12 @@
   <data name="SharedHeight" xml:space="preserve"><value>高さ</value></data>
   <data name="ParcelSize_Width_Range" xml:space="preserve"><value>{0}は{1}以上</value></data>
   <data name="ParcelSize_Range" xml:space="preserve"><value>{0}は{2}以下、{1}以上</value></data>
+  <data name="DeliveryWindow_Start_Range" xml:space="preserve"><value>{0}は{1}～{2}です。</value></data>
+  <data name="DeliveryWindow_Range" xml:space="preserve"><value>{0}は{1}～{2}です。</value></data>
+  <data name="DeliveryWindow_InvalidRange" xml:space="preserve"><value>終了は開始より後に指定してください。</value></data>
+  <data name="DeliveryWindow_Short" xml:space="preserve"><value>時間帯が長すぎます。</value></data>
+  <data name="Label_Name_Required" xml:space="preserve"><value>{0}は必須です。</value></data>
+  <data name="Label_NotEmpty" xml:space="preserve"><value>荷札名を入力してください。</value></data>
+  <data name="ParcelLabel_Alias_MissingAlias" xml:space="preserve"><value>別名 {alias} が必要です。</value></data>
+  <data name="ParcelSize_Height_Range" xml:space="preserve"><value>{0}は{2}以下、{1}以上</value></data>
 </root>
