@@ -733,6 +733,47 @@ def check_editor_theme(page, form):
     expect(save).to_be_disabled()
 
 
+def check_column_accessibility(page, lang, tab_to):
+    # Chromium computes a header's name from all its descendants, including an open menu.
+    # 実際のアクセシビリティツリーで操作名や未確定の入力が列名に混ざらないことを確認する。
+    price = page.locator('#group-demo th[data-sv-column$=":Price"]')
+    sort, menu = price.locator(".sv-sort"), price.locator("summary")
+    press = page.keyboard.press
+    ascending, condition = (("単価 · 昇順 1", "絞り込み · 単価") if lang == "ja"
+                            else ("Price · Ascending 1", "Filter · Price"))
+    page.emulate_media(forced_colors="active")
+    tab_to(sort)
+    press("Enter")
+    expect(price).to_have_attribute("aria-sort", "ascending")
+    expect(sort).to_be_focused()
+    expect(sort).to_have_css("outline-style", "solid")
+    press("Tab")
+    expect(menu).to_be_focused()
+    press("Space")
+    press("Tab")
+    expect(price.locator(".sv-filter")).to_be_focused()
+    page.keyboard.type(">=15")
+    session = page.context.new_cdp_session(page)
+    try:
+        nodes = session.send("Accessibility.getFullAXTree")["nodes"]
+        names = {(n["role"]["value"], n["name"]["value"]) for n in nodes if "name" in n}
+        assert ("columnheader", ascending) in names, sorted(name for role, name in names if role == "columnheader")
+        assert ("button", ascending) in names and ("textbox", condition) in names
+    finally:
+        session.detach()
+    press("Control+a")
+    press("Backspace")
+    press("Shift+Tab")
+    press("Space")
+    press("Shift+Tab")
+    expect(sort).to_be_focused()
+    press("Space")
+    expect(price).to_have_attribute("aria-sort", "descending")
+    press("Space")
+    expect(price).not_to_have_attribute("aria-sort", re.compile(".+"))
+    page.emulate_media(forced_colors="none")
+
+
 def check_editor_keyboard(browser, base):
     # Exercise real focus order. Never focus the target directly or use a mouse.
     # フォーカスを直接指定せず、キー操作だけでエラーの発生から訂正・確認まで進める。
@@ -756,6 +797,7 @@ def check_editor_keyboard(browser, base):
             error = root.locator(".sv-error")
             expect(cell).to_be_visible(timeout=60000)
             root.evaluate("host => host.style.setProperty('--sv-input-background', '#d5f4ec')")
+            check_column_accessibility(page, lang, tab_to)
             tab_to(cell)
             press("Enter")
             expect(close).to_be_focused()
@@ -809,6 +851,12 @@ def check_editor_touch(browser, base):
         price = group.locator('th[data-sv-column$=":Price"]')
         price.locator(".sv-sort").tap()
         expect(price).to_have_attribute("aria-sort", "ascending")
+        quantity = group.locator('th[data-sv-column$=":Quantity"]')
+        quantity.locator("summary").tap()
+        quantity.locator(".sv-then-by").tap()
+        expect(quantity.locator(".sv-sort")).to_have_accessible_name("Quantity · Ascending 2")
+        expect(group.locator("thead [aria-sort]")).to_have_count(1)
+        quantity.locator("summary").tap()
         price.locator("summary").tap()
         price.locator(".sv-group-by").tap()
         price.locator("summary").tap()
@@ -1093,9 +1141,12 @@ def check_grid_headers(page, section, root):
     condition.press("Tab")
     expect(total).to_have_text("40")
     expect(rows).to_have_text("8")
+    applied = "Price · Descending 1 · Filter >=15"
+    expect(price).to_have_accessible_name(applied)
     condition.fill(">=x")
     condition.press("Tab")
     expect(condition).to_have_attribute("aria-invalid", "true")
+    expect(price).to_have_accessible_name(applied)
     expect(total).to_have_text("40")
     condition.fill(">30")
     condition.press("Tab")

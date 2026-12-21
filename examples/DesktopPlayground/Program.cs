@@ -16,6 +16,7 @@ internal static partial class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         var shipment = new Shipment(new(10, 20), [new(7, 5m, 2), new(8, 6m, 1)], 1m, "Box");
         var session = Shipment.StructureSchema.BeginEdit(shipment);
@@ -84,6 +85,9 @@ internal static partial class Program
             }
             Exercise(Check);
             Exercise(CheckAppearance);
+            Exercise(CheckVisualAccess);
+            Exercise(CheckAutomationClient);
+            Exercise(() => CheckOrderTransfer(args.Contains("--clipboard")));
             Exercise(CheckHeaders);
             Exercise(() => MeasureDesktop(50));
             Exercise(() => MeasureDesktop(10000));
@@ -96,7 +100,20 @@ internal static partial class Program
         }
 
         using var largeFont = new Font(forms.Font.FontFamily, forms.Font.SizeInPoints * 1.5f);
-        using var window = new Form { Text = "Shipment — WinForms / WPF", Width = 1140, Height = 740 };
+        using var window = new Form
+        {
+            AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi,
+            Width = 1140, Height = 740
+        };
+        void DisplaySettings()
+        {
+            var scale = System.Windows.Media.VisualTreeHelper.GetDpi(wpf);
+            window.Text = $"Shipment — WinForms {window.DeviceDpi} DPI / WPF {scale.DpiScaleX:P0} " +
+                $"· Windows high contrast: {SystemInformation.HighContrast}";
+        }
+        window.Shown += (_, _) => DisplaySettings();
+        window.DpiChanged += (_, _) => window.BeginInvoke(DisplaySettings);
+        window.SystemColorsChanged += (_, _) => DisplaySettings();
         var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
         forms.Dock = DockStyle.Fill;
         split.Panel1.Controls.Add(forms);

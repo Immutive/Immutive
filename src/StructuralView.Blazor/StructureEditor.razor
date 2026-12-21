@@ -453,7 +453,12 @@
                     var group = query.GroupPriority(id);
                     var condition = query.FilterText(id);
                     var filter = column.Converted ? Text.FilterOriginal : Text.Filter;
+                    @* Keep menu commands and unsubmitted filter text out of the header name. *@
+                    var order = priority == 0 ? header.Label : $"{header.Label} · {direction} {Math.Abs(priority)}";
+                    var heading = order + (condition.Length == 0 ? "" : $" · {filter} {condition}")
+                        + (group == 0 ? "" : $" · {Text.GroupBy} {group}");
                     <th @key="id" scope="col" data-sv-column="@id" rowspan="@header.Rows" aria-sort="@SortDirection(priority)"
+                        aria-label="@heading"
                         class="@(layout?.Pinned == id ? "sv-pinned" : null)" style="@(layout?.Style(id))"
                         draggable="@(move ? "true" : null)" @ondragstart="() => drag = (layout!, id)"
                         @ondragend="() => drag = null" @ondragover:preventDefault="@move" @ondrop:preventDefault="@move"
@@ -461,7 +466,7 @@
                         @if (sortable)
                         {
                             <button type="button" class="sv-sort" title="@Text.Sort"
-                                aria-label="@(header.Label + " · " + (priority == 0 ? Text.Sort : direction + " " + Math.Abs(priority)))"
+                                aria-label="@(priority == 0 ? order + " · " + Text.Sort : order)"
                                 @onclick="e => SortColumn(query, id, e.ShiftKey)">
                                 @header.Label @(priority == 0 ? "↕" : (priority > 0 ? "↑" : "↓") + Math.Abs(priority))
                             </button>

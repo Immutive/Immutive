@@ -75,7 +75,12 @@ public sealed partial class StructureEditor : UserControl
     {
         internal Entry Entry;
         internal readonly FlowLayoutPanel Panel = new() { AutoSize = true, WrapContents = false };
-        private readonly Label label = new() { Width = 116, AutoEllipsis = true, UseMnemonic = false };
+        // Wrap long names and state markers when the host increases its font.
+        // 拡大した項目名と状態記号は省略せずラベル内で折り返す。
+        private readonly Label label = new()
+        {
+            AutoSize = true, MinimumSize = new(116, 23), MaximumSize = new(116, 0), UseMnemonic = false
+        };
         private readonly Label detail = new() { AutoSize = true, UseMnemonic = false };
         private readonly Button undo = new() { AutoSize = true };
         private readonly TextBox? text;

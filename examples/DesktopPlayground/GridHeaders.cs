@@ -152,7 +152,7 @@ internal static partial class Program
         city.HeaderText = "City";
         managed.Columns[city.Index].Header = "City";
         places.Sort(deliveries.FieldId(orders.All().ShipTo.City), false);
-        Assert(city.HeaderText == "City ↑1" && Equals(managed.Columns[city.Index].Header, city.HeaderText),
+        Assert(city.HeaderText == "City ↑1 Ascending" && Equals(managed.Columns[city.Index].Header, city.HeaderText),
             "Flatten the header without losing its sort indicator");
         native.ClearSelection();
         native.Rows[0].Cells[city.Index].Selected = true;

@@ -50,29 +50,55 @@ public enum PasteResult
 /// <summary>A short-lived binding to a specific draft cell, including access and conversion policies.</summary>
 public sealed class EditCell
 {
-    internal Draft Owner { get; }
     private readonly Func<EditAccess> access;
-    private readonly Func<string> display;
+    private readonly IValue value;
     private readonly Func<string, bool>? write;
-    private readonly Func<bool> changed;
-    private readonly Func<bool> invalid;
     internal bool IsText { get; }
     internal string? Unit { get; private init; }
-    internal string Address { get; }
+    internal Draft Owner => value.Owner;
+    internal string Address => value.Address;
 
-    private EditCell(Draft owner, string address, Func<EditAccess> access, Func<string> display,
-        Func<string, bool>? write, Func<bool> changed, Func<bool> invalid, bool text)
-        => (Owner, Address, this.access, this.display, this.write, this.changed, this.invalid, IsText) =
-            (owner, address, access, display, write, changed, invalid, text);
+    // Keep one typed field binding per cell. Read live state and build the address only for paste.
+    // セルごとに型付きの項目を一つ保持し、状態は都度読む。アドレスは貼り付け時だけ生成する。
+    private interface IValue
+    {
+        Draft Owner { get; }
+        string Address { get; }
+        bool Changed { get; }
+        bool Invalid { get; }
+        string Display();
+    }
+
+    private sealed class Value<T>(EditField<T> source, Func<T, string> format, string? unit) : IValue
+    {
+        public Draft Owner => source.Owner;
+        public string Address => source.Address;
+        public bool Changed => source.IsChanged;
+        public bool Invalid => source.InvalidText != null;
+        // A failed seconds input must never become editable as milliseconds.
+        public string Display() => source.Invalid is { } pending && pending.Unit == unit
+            ? pending.Text : format(source.Value);
+    }
+
+    private EditCell(Func<EditAccess> access, IValue value, Func<string, bool>? write, bool text)
+        => (this.access, this.value, this.write, IsText) = (access, value, write, text);
 
     /// <summary>Current access after applying binding restrictions.</summary>
-    public EditAccess Access => access();
+    public EditAccess Access
+    {
+        get
+        {
+            _ = value.Changed; // Check generation and row before evaluating the application policy.
+            var current = access();
+            return write is null ? current.Restrict(new(EditMode.ReadOnly)) : current;
+        }
+    }
     /// <summary>Visible input or formatted value. Hidden cells return null.</summary>
-    public string? Text => Access.Visible ? display() : null;
+    public string? Text => Access.Visible ? value.Display() : null;
     /// <summary>Whether this visible cell contains a changed value.</summary>
-    public bool IsChanged => Access.Visible && changed();
+    public bool IsChanged => Access.Visible && value.Changed;
     /// <summary>Whether this visible cell contains unconverted input.</summary>
-    public bool IsInvalid => Access.Visible && invalid();
+    public bool IsInvalid => Access.Visible && value.Invalid;
 
     // Direct entry preserves malformed text. A paste instead rolls the entire rectangle back.
     /// <summary>Attempt direct input. A failed conversion retains the invalid text for correction.</summary>
@@ -81,17 +107,6 @@ public sealed class EditCell
 
     internal static EditCell Bind<T>(EditField<T> field, Func<EditAccess> policy,
         Func<T, string> format, Func<string, bool>? write, string? unit = null, bool? text = null)
-    {
-        EditAccess Access()
-        {
-            _ = field.IsChanged; // Check generation and row before evaluating the application policy.
-            var current = policy();
-            return write is null ? current.Restrict(new(EditMode.ReadOnly)) : current;
-        }
-        // A failed seconds input must never become editable as milliseconds.
-        string Display() => field.Invalid is { } pending && pending.Unit == unit
-            ? pending.Text : format(field.Value);
-        return new(field.Owner, field.Address, Access, Display, write, () => field.IsChanged,
-            () => field.InvalidText != null, text ?? typeof(T) == typeof(string)) { Unit = unit };
-    }
+        => new(policy, new Value<T>(field, format, unit), write,
+            text ?? typeof(T) == typeof(string)) { Unit = unit };
 }

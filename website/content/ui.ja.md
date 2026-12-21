@@ -34,6 +34,10 @@
 | [WinForms](../winforms/#views) | 標準コントロール、子表はセル内。ページ分割なし | OS と `ContextMenuStrip` を使用。親フォームの破棄で子も破棄。取り外した部品は自分で破棄 |
 <!-- /winforms -->
 
+<!-- winforms -->
+[Windows Playground]({{github}}/examples/DesktopPlayground/Program.cs) の左下で、注文を **Price** の降順にします。左の **Quantity** に上から 3、4 の 2 行を貼り付けます。右の表は格納順のまま **ID 7 が 4、ID 8 が 3** になり、合計は 100 です。表示順を変えずに 2、1 を貼ると合計は 50 に戻ります。[貼り付けの検査]({{github}}/examples/DesktopPlayground/OrderTransfer.cs)では、列の移動後も同じ行を更新し、2 行目が編集禁止なら 1 行目も変更しないことを確認します。
+<!-- /winforms -->
+
 ## 画面間で何を共有するか {#shared}
 
 - **下書き**　独立して編集するならセッションを分けます。[確定](../editing/#commit)の前に各画面で入力を終え、[変換できない文字列](../editing/#input)と検証エラーを確認します。

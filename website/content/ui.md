@@ -34,6 +34,10 @@ Use a **form** to edit a whole object or a **grid** to compare rows and paste ra
 | [WinForms](../winforms/#views) | Native controls, child grids in cells, no built-in paging | OS clipboard and `ContextMenuStrip`. Disposing the form releases child controls. Dispose removed controls yourself. |
 <!-- /winforms -->
 
+<!-- winforms -->
+In the lower left orders grid of the [Windows Playground]({{github}}/examples/DesktopPlayground/Program.cs), sort **Price** in descending order. Paste 3 and 4 on separate lines into **Quantity** on the left. The right grid stays in storage order, with **4 for ID 7 and 3 for ID 8**. The total is 100. Paste 2 and 1 in the same display order to restore the total of 50. The [transfer check]({{github}}/examples/DesktopPlayground/OrderTransfer.cs) verifies the same targets after a column move and rejects both rows if the second is locked.
+<!-- /winforms -->
+
 ## Decide what to share {#shared}
 
 - **Draft** — Use separate sessions for independent edits. Before [committing](../editing/#commit), finish input in all connected views. Check [unparsed text](../editing/#input) as well as validation errors.
