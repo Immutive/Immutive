@@ -116,7 +116,14 @@ In the [quick start](quick-start.md#name-fields-with-resources), English is the 
 
 **To check validation messages in the development version**, reference `Immutive.StructuralView.Validation` and call `schema.GetMissingTranslations(ja, includeValidation: true)`. [Example 33](../site/Scenarios/Case33.cs) reports both the missing fee label and the missing `[Range]` message `Delivery_Cost_Range`. No model or rule execution is required.
 
-Errors and warnings declared with DataAnnotations and `StructureRule` use the same type or assembly `StructureDisplayResource` as validation. Explicit `ErrorMessageResourceType` and `ErrorMessageResourceName` take precedence. A range check accepts any of `Delivery_Cost_Range`, `Delivery_Range` or `Range` in the requested language. With none present, it reports `Delivery_Cost_Range`. A missing custom rule reports its model and code key. Pass keys chosen at runtime after the Boolean argument. Explicit keys are checked individually. When trimming, preserve model members, validation attributes and rule methods. See the [message checks](../tests/ValidationContracts/TranslationAudit.cs).
+Errors and warnings declared with DataAnnotations and `StructureRule` use the same type or assembly `StructureDisplayResource` as validation. Explicit `ErrorMessageResourceType` and `ErrorMessageResourceName` take precedence. For a range check, select the first nonblank message in the neutral `.resx` in this order: `Delivery_Cost_Range`, `Delivery_Range`, `Range`. If none is defined and nonblank, check `Delivery_Cost_Range` in this example or the model-and-code key for a custom rule. Report the selected key as missing if its translation is absent in the requested culture, even when a different key or a parent translation is available. Pass keys chosen at runtime after the Boolean argument. Explicit keys are checked individually. When trimming, preserve model members, validation attributes and rule methods. See the [message checks](../tests/ValidationContracts/TranslationAudit.cs).
+
+Consider an origin code that is too long. The neutral catalog defines `Parcel_From_StringLength`, while Japanese provides only the model template `Parcel_StringLength` and the shared `StringLength`. The display uses the neutral message for the same key. The audit reports the missing Japanese translation. The test above runs these assertions for both generated and reflection schemas.
+
+```cs
+Require(from.GetMessage(ja) == "Enter a 3-letter origin code");
+Require(parcel.GetMissingTranslations(ja, true).Contains(origin));
+```
 
 To reuse output headings in a field list, pass `StructureLabels` to `field.GetDisplayName(ja, labels)` in the development version. Roots, dictionary keys and items without a corresponding model member use explicit `Root`, `Key` and `Item` overrides first, then `RenderLabels.*` through `ResourceResolver`, then built-in names. [Example 41](../site/Scenarios/Case41.cs) shows items as `[]`.
 

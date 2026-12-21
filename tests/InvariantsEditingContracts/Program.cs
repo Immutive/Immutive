@@ -128,6 +128,21 @@ disabled.ValidateWithAsync((_, _) => throw new Exception("Invalid model reached 
 await disabled.ValidateAsync();
 Check(disabled.AsyncState == EditCheckState.Required, "No remote check for an invalid model");
 
+// Only the explicit edit factory advances the revision. It delegates construction to Create.
+// 版番号を進めるのは編集用ファクトリだけで、構築は生成された Create に委ねる。
+var order = OrderRevision.Create(7, 1);
+var revision = OrderRevision.StructureSchema.BeginEdit(order, validation: false);
+revision.Fields.Quantity.Set(0);
+Check(!revision.TryBuild(out var invalidOrder, out var orderError) && invalidOrder == null &&
+    orderError is InvariantException { Violations: [{ Code: "RangeAttribute", Members: ["Quantity"] }] } &&
+    !await revision.CommitConfirmedAsync((_, _) => throw new Exception("Saved an invalid quantity")) &&
+    ReferenceEquals(revision.Original, order) && revision.Fields.Quantity.Value == 0,
+    "Reject the invalid revision without saving or losing the draft");
+revision.Fields.Quantity.Set(2);
+Check(await revision.CommitAsync((value, _) => Task.FromResult<OrderRevision?>(value)) &&
+    revision.Original is { Revision: 8, Quantity: 2 } && order is { Revision: 7, Quantity: 1 },
+    "Use the explicit edit factory with the original order and the corrected quantity");
+
 var remote = schema.BeginEdit(original);
 remote.Fields.Start.Set(15);
 var reply = new TaskCompletionSource<IReadOnlyList<EditProblem>>();
@@ -245,6 +260,17 @@ timed.Fields.Local.Set(DateTime.SpecifyKind(stamp.DateTime, DateTimeKind.Utc));
 Check(timed.Validation!.Issues is [{ Code: "Matches" }], "Recheck a changed kind at the same ticks");
 
 Console.WriteLine("Invariants editing contracts passed (snapshots, drafts, translation, history, commits, asynchronous checks, consignments)");
+
+[GenerateInvariantFactory, GenerateStructureSchema("order-revision"), GenerateStructureEdits]
+public sealed partial class OrderRevision
+{
+    public int Revision { get; }
+    [Range(1, 100)] public int Quantity { get; }
+
+    [StructureFactory]
+    public static OrderRevision Revise(OrderRevision original, int quantity) =>
+        Create(checked(original.Revision + 1), quantity);
+}
 
 [GenerateInvariantFactory, GenerateStructureSchema("local-stamp"), GenerateStructureEdits]
 public sealed partial class LocalStamp

@@ -278,7 +278,7 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 - [構築](../tests/InvariantsContracts/Program.cs)では、[`FactorySource`](../src/Immutive.Invariants.Generator/FactorySource.cs) が生成したコードが値の組を検証した後でだけ private コンストラクタを呼びます。`TryCreate` は成否、モデル、全違反を一度の評価で返します。`Create` は失敗時に同じ違反を例外で伝えます。部分更新も全値を渡します。単項目の範囲外でも他の規則を評価するので、規則は入力全域で安全に判定できる純粋関数にします。
 - [同じ違反を日英で表示する例](../tests/InvariantsEditingContracts/Program.cs)では、単体利用と Validation が [`RuleMessage`](../src/Immutive.Invariants/RuleMessage.cs) でキーと書式を共有します。表示リソースは宣言型、アセンブリ、生成属性の順で解決します。生成属性にも指定するときは同じ型に限定し、表示名のキー規則を保ちます。既定の .resx で項目、モデル、共通の順に最初の空白でない文言のキーを選びます。翻訳は同じキーで登録します。未訳なら ResourceManager が同じキーで親言語、既定言語を検索します。言語を切り替えても再判定しません。
 - [配送方法と出荷日](../website/invariants/Program.cs)のように、列挙値や日時を規則とコンストラクタにそのまま渡します。フラグの組み合わせ、時差、未設定とゼロの区別を保つためです。対応型は生成器が不変と判断できる値に限定し、Nullable の中身も同じ基準で確認します。null を許す値型にも規則を適用します。`int?` の範囲検査は DataAnnotations と同様に null を許し、値の必須条件は規則で決めます。
-- [編集](../tests/InvariantsEditingContracts/Program.cs)では、入力が途中でも下書きに保持し、型変換後の値で同じ規則を評価します。項目の識別、除外、行キー、比較規則にはスキーマを使います。表示単位の変換は入力から保存値に戻す処理と組にします。生成エディターは [`TryBuild`](../src/StructuralView.Editing/EditSession.cs) を通して確定時に `Create` を呼び、下書き検証を無効にしても不変条件を再確認します。確認できる警告や非同期の問い合わせは構築条件から分けます。
+- [編集](../tests/InvariantsEditingContracts/Program.cs)では、入力が途中でも下書きに保持し、型変換後の値で同じ規則を評価します。項目の識別、除外、行キー、比較規則にはスキーマを使います。表示単位の変換は入力から保存値に戻す処理と組にします。明示的な `StructureFactory` がなければ、生成エディターは [`TryBuild`](../src/StructuralView.Editing/EditSession.cs) で変更したモデルを再構築するときに `Create` を呼びます。独自のファクトリを指定すると、そちらが優先されます。[版番号を進める例](../tests/InvariantsEditingContracts/Program.cs)では独自ファクトリから `Create` に委譲し、下書き検証が無効でも不正な数量の保存を防ぎます。確認できる警告や非同期の問い合わせは構築条件から分けます。
 - [`SameInput`](../src/StructuralView.Validation/RuleCache.cs) は、スキーマが編集として受け入れた値を規則から区別できるかを判定します。下書きと構築後で同じ日時の警告は保存先が拒否しても 1 件です。同じ瞬間でオフセットが変わった場合や同じ ticks で `Kind` が変わった場合は[再判定します](../tests/InvariantsEditingContracts/Program.cs)。
 - [配布物での検査](../eng/verify_invariants.py)では単独導入と Editing 経由の導入を分けて、型内の直接構築、書き換え、未対応の検証を拒否します。生成ファクトリは Reflection を使いません。スキーマ経由の検証には、規則、属性、文字列の null 許容情報が必要です。Native AOT では[整数の項目間規則](../tests/StructuralView.AotSmoke/GuardedRange.cs)と[配送の確定](../tests/InvariantsEditingContracts/Consignment.cs)を検査します。
 
@@ -318,13 +318,13 @@ edit.Batch(fields =>
 });
 ```
 
-対応する型は公開コンストラクタを持つ sealed クラスです。単一値、必須グループ、IReadOnlyList と ImmutableArray のキー付き行・キーなしの単一値を扱えます。キーは読み取り専用です。オーバーロードは StructureConstructor で選択します。非公開の状態は StructureFactory で元のインスタンスから引き継ぎます。非対応の構造は SVGEN002 で診断します。
+編集対象は sealed クラスです。再構築には、明示した `StructureFactory`、`GenerateInvariantFactory` による `Create`、適合する公開コンストラクタの順で選んだ方法を使います。単一値、必須グループ、IReadOnlyList と ImmutableArray のキー付き行・キーなしの単一値を扱えます。キーは読み取り専用です。オーバーロードは StructureConstructor で選択します。非公開の状態は StructureFactory で元のインスタンスから引き継ぎます。非対応の構造は SVGEN002 で診断します。
 
 [値リストの例](../website/sample/Lists.cs)の `[5, 5]` では、値そのものをキーにすると変更先が一意に決まりません。`ByIndex(1)` は下書きの現在の格納順から 2 番目を選びます。取得した項目は下書き内の行 ID で追跡するため、移動後も同じ値を編集できます。削除後の参照を新しい行に使い回しません。比較は引き続き位置で行い、行 ID を保存せず、別のスナップショットに持ち越しません。
 
 書き込みは直列に実行します。Batch は同期処理で、コールバックが例外を送出した場合は開始前に戻します。プログラムから更新した場合も、変更を含む一括処理の完了時に Changed が同じスレッドで一度発生します。保存の開始と終了も通知します。購読側で例外を処理し、画面の更新は InvokeAsync で実行します。破棄時には購読を解除します。
 
-Schema で同値と判定した変更は残りません。SetInput は変換できない文字列と直前の型付きの値を別々に保持します。TryBuild は変更された枝を再構築します。想定するドメイン例外は述語で指定できます。CommitAsync は保存中の変更を拒否します。保存先が返した承認済みモデルに基準が移ったら、項目を再取得してください。競合で null が返った場合や、キャンセル・失敗で例外が発生した場合は Draft が残ります。
+単一値の代入では、Schema が原本と同値と判定した値は変更として残りません。[キーなしリスト](../website/sample/Lists.cs)で同じ値の行を入れ替えると、位置ごとの比較で差分がなくても、下書きには移動が残ります。履歴を有効にすると移動を取り消せます。SetInput は変換できない文字列と直前の型付きの値を別々に保持します。TryBuild は変更された枝を再構築します。想定するドメイン例外は述語で指定できます。CommitAsync は保存中の変更を拒否します。保存先が返した承認済みモデルに基準が移ったら、項目を再取得してください。競合で null が返った場合や、キャンセル・失敗で例外が発生した場合は Draft が残ります。
 
 [編集と比較を並べる例](../site/Playground/ComparisonDemo.razor.cs)では、編集セッションを完全な Schema に結び付け、ByKey(7) で指定した行の項目を選びます。SaveSelection と RestoreSelection で復元した内容を、現在の定義、画面の許可リスト、権限と照合します。表示対象から外れた下書きの保存を禁止し、不正入力中は比較を保留します。比較用のスナップショットは入力と独立して切り替えます。ローカルファイルは番号、単価、数量、送料の順で 7,12,2,1 のような 1 行に限定し、ブラウザー内で読みます。出力には比較基準と対象項目を明記します。
 

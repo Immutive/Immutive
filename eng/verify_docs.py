@@ -135,6 +135,18 @@ def check_pair(page, suffix=".ja"):
     if blocks != examples:
         raise RuntimeError(f"日英の実行例、コマンドまたは期待値が異なります。{page} / {other}")
 
+    if page.name == "display-defaults.md" and suffix == ".ja":
+        # Both translations must quote the assertions exercised by ValidationContracts.
+        # 生成版と Reflection 版で実行する抜粋を旧仕様に戻さない。
+        contract = page.parent.parent / "tests/ValidationContracts/TranslationAudit.cs"
+        source = contract.read_text(encoding="utf-8")
+        excerpts = [s.strip() for lang, s in blocks if lang == "cs"]
+        lines = "\n" + "\n".join(line.strip() for line in source.splitlines()) + "\n"
+        if (len(excerpts) != 1 or "GetMessage(" not in excerpts[0]
+                or "GetMissingTranslations(" not in excerpts[0]
+                or f"\n{excerpts[0]}\n" not in lines):
+            raise RuntimeError(f"翻訳監査の抜粋を実行する検査と照合してください。{page} / {contract}")
+
     if page.name == "public-types.md":
         phases = {"定義": "Definition", "選択": "Selection", "評価": "Evaluation",
                   "比較": "Comparison", "表示": "Display", "出力": "Output"}
