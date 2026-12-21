@@ -59,7 +59,14 @@ internal static partial class Program
         {
             if (!SystemParametersInfo(set, size, ref enabled, notify)) throw new Win32Exception();
             using var child = System.Diagnostics.Process.Start(Environment.ProcessPath!, "check-colors")!;
-            Assert(child.WaitForExit(45000) && child.ExitCode == 0, "Windows contrast test failed");
+            if (!child.WaitForExit(45000))
+            {
+                // Stop outstanding input before restoring the session's settings.
+                child.Kill(entireProcessTree: true);
+                child.WaitForExit();
+                throw new TimeoutException("Windows contrast test timed out");
+            }
+            Assert(child.ExitCode == 0, "Windows contrast test failed");
         }
         finally
         {
