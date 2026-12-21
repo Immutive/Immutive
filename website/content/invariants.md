@@ -41,16 +41,16 @@ Put [Text.resx]({{github}}/website/invariants/Text.resx) and [Text.ja.resx]({{gi
 
 ### Share a message and override it for one field {#shared}
 
-In `Text.ja.resx`, one `Range` entry covers both fields. Its template is `{0}は{1}～{2}の範囲で指定してください。`. The labels come from `DeliveryWindow_Start` and `DeliveryWindow_End`. The English file also defines a template for the whole type and a more specific one for the start.
+Both languages use the field override for Start and the model override for End.
 
-| Input | English key and result | Japanese result from `Range` |
+| Input | Key and English result | Japanese result |
 |---|---|---|
 | **-1, 20** | `DeliveryWindow_Start_Range` · Choose a start time between 0 and 60 minutes. | 開始時刻は0～60の範囲で指定してください。 |
 | **10, 61** | `DeliveryWindow_Range` · End time must be between 0 and 60 minutes. | 終了時刻は0～60の範囲で指定してください。 |
 
-The [sample](#run) checks both cases. Lookup tries all keys for the requested culture, then each parent, then the default file. A shared Japanese message therefore wins over a field-specific English one. Missing and blank entries are skipped.
+Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only.
 
-| Rule | Keys in lookup order for each language | Message |
+| Rule | Priority in the neutral file | Message |
 |---|---|---|
 | Range | `Type_Member_Range` → `Type_Range` → `Range` | `{0}` is the field label, `{1}` the minimum and `{2}` the maximum. |
 | Required string | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` is the field label. |

@@ -37,8 +37,8 @@ public static partial class StructureValidation
 
         void Check(ValidationText? text)
         {
-            if (text?.Message is { } message && message.InLanguage(uiCulture) == null)
-                missing.Add(new(message.ResourceType, message.MissingKey));
+            if (text?.Message is { } message && !message.HasTranslation(uiCulture))
+                missing.Add(new(message.ResourceType, message.Key));
         }
 
         void AddAttributes(MemberInfo member)

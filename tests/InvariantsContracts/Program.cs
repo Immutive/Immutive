@@ -101,7 +101,7 @@ Check(!MeasurementRange.TryCreate(-1, 1001, out _, out var limits) &&
     limits[0].GetMessage(en) == "Minimum must be between 0 and 1000." &&
     limits[1].GetMessage(ja) == "RangeAttribute" &&
     limits[1].GetMessage(en) == "Use 0 to 1000 for Maximum.",
-    "Prefer a local shared range over a neutral member template, then distinguish member and type defaults");
+    "Bind member and model keys before lookup and reject malformed formats");
 CheckViolations(limits, ["RangeAttribute:Lower", "RangeAttribute:Upper"]);
 
 Check(!Limit.TryCreate(0, out _, out var outside) &&
@@ -114,9 +114,9 @@ Check(!Label.TryCreate(null!, null, out _, out var issues) &&
 Check(issues[0].GetMessage(en) == "Label name is required." &&
     issues[0].GetMessage(ja) == "名称は必須です。" &&
     issues[0].GetMessage(CultureInfo.GetCultureInfo("fr")) == "Le nom est obligatoire.",
-    "Resolve the implicit required template at member, shared and type level respectively");
+    "Resolve the implicit required template with the same member key in all languages");
 Check(issues[1].GetMessage(en) == "Enter {alias}." && issues[1].GetMessage(ja) == "別名 {alias} が必要です。",
-    "A single-member rule prefers its own key within a language. Keep braces literal even in shared messages.");
+    "A single-member rule prefers its own key across languages. Keep braces literal even in shared messages.");
 Check(!Label.TryCreate("", "A", out _, out issues) && issues is [{ Code: "HasName", Members: ["Name"] }] &&
     Label.TryCreate("Box", "A", out _, out _), "Null, empty and valid inputs are distinct");
 var before = CultureInfo.CurrentUICulture;

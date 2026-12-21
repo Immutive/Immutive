@@ -8,6 +8,6 @@ Immutive.Invariants is included. Use `[GenerateInvariantFactory]` and `[Invarian
 
 Immutive.Invariants も導入されます。生成前に必須の条件は `[GenerateInvariantFactory]` と `[Invariant]` で定義します。Validation は同じ規則をスキーマ上のパスと翻訳に対応付けます。警告などの追加検証には `[StructureRule]` を使います。
 
-In the same .resx, define `Range` once as `{0} must be between {1} and {2}.` Override it for a model with `Window_Range` or for one field with `Window_Start_Range`. Both packages try the field, model and shared keys in each language before consulting the parent language. Call `issue.GetMessage(culture)` to display the result.
+Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only. Call `issue.GetMessage(culture)` to display the result.
 
-同じ .resx の `Range` に `{0}は{1}～{2}です。` と書き、モデル別には `Window_Range`、項目別には `Window_Start_Range` で上書きします。両パッケージとも各言語で項目、モデル、共通の順に探してから親言語に進みます。`issue.GetMessage(culture)` で表示します。
+既定の .resx で項目、モデル、共通の順に最初の空白でない文言のキーを選びます。翻訳は同じキーで登録します。未訳なら ResourceManager が同じキーで親言語、既定言語を検索します。`issue.GetMessage(culture)` で表示します。

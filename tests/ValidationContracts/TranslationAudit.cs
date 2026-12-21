@@ -36,14 +36,15 @@ internal static class TranslationAudit
             var warning = issues.Single(i => i.Warning && i.Code == "Short");
             var route = issues.Single(i => i.Code == "Route");
             Require(from.GetMessage(en) == "Enter a 3-letter origin code" && to.GetMessage(en) == "Destination allows 3 letters");
-            Require(from.GetMessage(ja) == "発送地は3文字まで" && to.GetMessage(ja) == "配送先は3文字まで");
+            Require(from.GetMessage(ja) == "Enter a 3-letter origin code" && to.GetMessage(ja) == "配送先は3文字まで");
             Require(warning.GetMessage(en) == "Use a destination code" && warning.GetMessage(ja) == "略称を使ってください");
             Require(route.GetMessage(en) == "Choose different ports" && route.GetMessage(ja) == "発送地と配送先が同じです");
             Require(issues.Single(i => i.Targets is ["$/Tracking"]).GetMessage(ja) == "Maximum 4 digits");
 
-            // Shared messages cover validation, but explicitly requested keys must exist in this language.
-            // 共通文言で検証用の翻訳を満たしても、明示されたキーはその言語に必要。
-            Require(parcel.GetMissingTranslations(ja, true).SequenceEqual([tracking]));
+            // Neither a shared template nor a parent translation satisfies the exact-key audit.
+            // 表示後も共通訳や親言語で固有キーの不足を隠さない。
+            var missing = parcel.GetMissingTranslations(ja, true);
+            Require(missing.Count == 2 && missing.Contains(origin) && missing.Contains(tracking));
             var required = parcel.GetMissingTranslations(ja, true, origin);
             Require(required.Count == 2 && required.Contains(origin) && required.Contains(tracking));
         }

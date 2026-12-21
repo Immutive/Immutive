@@ -52,12 +52,12 @@ foreach (var error in errors)
 | `Window_Start` | Start time | 開始時刻 |
 | `Window_End` | End time | 終了時刻 |
 | `Range` | {0} must be between {1} and {2}. | {0}は{1}～{2}の範囲で指定してください。 |
-| `Window_Range` | {0} must be between {1} and {2} minutes. | |
-| `Window_Start_Range` | Choose a start time between {1} and {2} minutes. | |
+| `Window_Range` | {0} must be between {1} and {2} minutes. | {0}は{1}～{2}分で指定してください。 |
+| `Window_Start_Range` | Choose a start time between {1} and {2} minutes. | 開始時刻は{1}～{2}分で指定してください。 |
 
-For each language, lookup tries `Type_Member_Range`, `Type_Range`, then `Range`. Missing and blank entries are skipped. It checks the requested culture, then its parents, then the default file. For (-1, 20), English uses `Window_Start_Range`. For (10, 61), it uses `Window_Range`. Japanese uses `Range` for both.
+Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only.
 
-各言語で `Type_Member_Range`、`Type_Range`、`Range` の順に探します。未登録、空文字、空白だけの文言は飛ばします。指定した言語、親言語、既定のファイルの順で調べるため、英語では (-1, 20) に `Window_Start_Range`、(10, 61) に `Window_Range`、日本語では両方に `Range` を使います。
+既定の .resx で項目、モデル、共通の順に最初の空白でない文言のキーを選びます。翻訳は同じキーで登録します。未訳なら ResourceManager が同じキーで親言語、既定言語を検索します。
 
 `Required` follows the same order. Both templates take the field label `{0}`. `Range` also takes the lower and upper bounds `{1}` and `{2}`. A custom rule uses literal text from `Type_Member_Code` → `Type_Code` → `Code` for one member and `Type_Code` → `Code` for several. Missing messages and malformed templates fall back to the violation code. For `Create`, call `GetMessage` on each item in `InvariantException.Violations`.
 

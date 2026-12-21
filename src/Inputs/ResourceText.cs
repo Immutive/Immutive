@@ -8,10 +8,12 @@ namespace Immutive;
 internal sealed class ResourceText
 {
     private static readonly ConditionalWeakTable<Type, ResourceText> Sources = new();
+    // Keep display fallback out of the exact-language audit cache.
     private readonly ResourceManager manager;
+    private readonly ResourceManager display;
     private readonly ConditionalWeakTable<CultureInfo, ResourceSet?> files = new();
 
-    private ResourceText(Type type) => manager = new(type);
+    private ResourceText(Type type) => (manager, display) = (new(type), new(type));
 
     internal static ResourceText For(Type type) => Sources.GetValue(type, static t => new(t));
 
@@ -36,11 +38,9 @@ internal sealed class ResourceText
     internal static string? Read(Type resourceType, string key, CultureInfo language)
     {
         ArgumentNullException.ThrowIfNull(language);
-        var source = For(resourceType);
-        for (var current = language; ; current = current.Parent)
-        {
-            var text = GetString(source.Exact(current), key);
-            if (text != null || current.Name.Length == 0) return text;
-        }
+        try { return For(resourceType).display.GetString(key, language); }
+        catch (MissingManifestResourceException) { return null; }
+        catch (MissingSatelliteAssemblyException) { return null; }
+        catch (InvalidOperationException) { return null; } // Non-string resource
     }
 }
