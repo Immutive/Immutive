@@ -2,6 +2,12 @@
 
 [開発](development.md) · [パッケージの導入](package.md)
 
+## 採番と試用範囲
+
+`Immutive.ValueCollections` は Analyzer を同梱して独立採番します。`eng/products.json` は対象 ID とタグの接頭辞を定め、版は `Directory.Build.props` の `Version` だけで管理します。候補作成と再検証では、対象の追加、接頭辞の変更、版の二重指定を拒否します。
+
+通常の試用には、CI の `release-candidate` を取得してチェックサムを照合し、隔離したローカル NuGet ソースから復元します。GitHub Packages は複数の開発環境で RC を共有する必要があるときの任意の配布先です。利用前に配布の承認、閲覧権限、残容量と保持期限を確認します。現在の CI はこのレジストリへ送信しません。NuGet.org への配布には別途承認が必要です。
+
 ## リリースに使う情報
 
 リリースワークフローは[release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml)です。バージョンタグのpush、またはレビューしたリリース要求の`main`へのコミットで公開を開始します。タグは`Directory.Build.props`の`Version`に`v`を付けた名前と完全に一致する必要があります。安定版とプレリリース版で共通の検証を行い、安定版ではさらに最新の公開用測定データを確認します。プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。

@@ -20,6 +20,7 @@ REPOSITORY = "Immutive/ValueCollections"
 MANIFEST_NAME = "release-manifest.json"
 CHECKSUM_NAME = "SHA256SUMS"
 REQUEST_PATH = Path(".github/release-request.json")
+PRODUCTS = Path(__file__).with_name("products.json")
 FULL_STEPS = {
     "repository", "harness", "restore", "build", "test", "coverage", "pack",
     "package assets", "Source Link", "package consumer",
@@ -37,12 +38,30 @@ def git(*args: str) -> str:
     ).stdout.strip()
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "Duplicate release configuration field.")
+        result[key] = value
+    return result
+
+
+def product_tag(version: str) -> str:
+    """Use one version source. Changing the publication scope requires an explicit code review."""
+    require(PRODUCTS.is_file() and not PRODUCTS.is_symlink(), "Expected a regular eng/products.json.")
+    data = json.loads(PRODUCTS.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    require(isinstance(data, dict) and type(data.get("schema")) is int and data == {
+        "schema": 1, "products": {"valuecollections": {"tagPrefix": "v", "packages": [PACKAGE_ID]}}
+    }, "Expected the single ValueCollections product and its version tag prefix.")
+    return data["products"]["valuecollections"]["tagPrefix"] + version
+
+
 def validate_tag(tag: str, version: str) -> None:
     require(SEMVER.fullmatch(version) is not None, "Release version must be canonical SemVer.")
     require(all(not part.isdigit() or part == "0" or not part.startswith("0")
                 for part in version.partition("-")[2].split(".")),
             "Numeric prerelease identifiers must not have leading zeroes.")
-    require(tag == f"v{version}", "Release tag must equal v plus Directory.Build.props Version.")
+    require(tag == product_tag(version), "Release tag must equal v plus Directory.Build.props Version.")
 
 
 def validate_commit(commit: str) -> None:
@@ -152,7 +171,7 @@ def read_candidate(directory: Path, *, require_quality: bool = False) -> tuple[d
 
 def prepare(artifacts: Path, tag: str | None, require_tag: bool) -> None:
     version = check_repository()
-    tag = tag or f"v{version}"
+    tag = tag or product_tag(version)
     validate_tag(tag, version)
     commit = git("rev-parse", "--verify", "HEAD")
     require(not git("status", "--porcelain"), "Prepare a release from a clean checkout.")
@@ -318,14 +337,6 @@ def require_request_context(commit: str, environment: dict) -> None:
 
 def validate_request(path: Path, version: str) -> None:
     require(path.is_file() and not path.is_symlink(), "A committed regular release-request.json is required.")
-
-    def unique_object(pairs):
-        result = {}
-        for key, value in pairs:
-            require(key not in result, "Duplicate release request fields.")
-            result[key] = value
-        return result
-
     request = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
     require(isinstance(request, dict) and set(request) == {"schema", "version"}
             and type(request["schema"]) is int and request["schema"] == 1

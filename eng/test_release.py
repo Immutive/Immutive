@@ -226,6 +226,26 @@ class ReleaseTests(unittest.TestCase):
             release.attach_quality(self.output, site, samples)
         self.assertFalse((self.output / archive.NAME).exists())
 
+    def test_product_scope_cannot_expand_or_override_the_version(self):
+        self.assertEqual(self.tag, release.product_tag(self.version))
+        path = self.root / "products.json"
+        valid = json.dumps(json.loads(release.PRODUCTS.read_text(encoding="utf-8")))
+        with patch.object(release, "PRODUCTS", path):
+            for text in (None, "{}", valid.replace('"schema": 1', '"schema": true'),
+                         valid.replace('"products":', '"version": "1.0.0", "products":'),
+                         valid.replace('"tagPrefix": "v"', '"tagPrefix": "v", "tagPrefix": "v"'),
+                         valid.replace('"v"', '"other/v"'),
+                         valid.replace('"valuecollections"', '"other"'),
+                         valid.replace('["Immutive.ValueCollections"]', '[]'),
+                         valid.replace('["Immutive.ValueCollections"]', '["Immutive.ValueCollections", "Other"]')):
+                with self.subTest(text=text):
+                    if text is not None:
+                        self.assertNotEqual(text, valid)
+                        path.write_text(text, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        self.stage()
+                    self.assertFalse(self.output.exists())
+
     def test_tag_must_match_the_exact_canonical_package_version(self):
         for version in ("0.1.0-alpha.1", "1.0.0", "12.3.4-rc.0"):
             release.validate_tag(f"v{version}", version)
