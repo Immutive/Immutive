@@ -184,9 +184,6 @@ namespace Checkout { public static class Labels; }
         if version == "next":
             for props in (Path("Directory.Build.props"), Path("src/Directory.Build.props")):
                 put(props, (ROOT / props).read_bytes())
-            for filename in ("ResourceText.cs", "DisplayResources.cs"):
-                source = Path("src/Inputs") / filename
-                put(source, (ROOT / source).read_bytes())
             names = ["StructuralView", "StructuralView.Generator"]
             if invariants:
                 names.extend(["Immutive.Invariants", "Immutive.Invariants.Generator"])
@@ -194,16 +191,20 @@ namespace Checkout { public static class Labels; }
                 names.append("StructuralView.Validation")
             if editing:
                 names.append("StructuralView.Editing")
-                for filename in ("ClipboardText.cs", "Scalar.cs"):
-                    source = Path("src/Inputs") / filename
-                    put(source, (ROOT / source).read_bytes())
+            shared = set()
             for name in names:
                 folder = ROOT / "src" / name
+                for item in ET.parse(folder / (name + ".csproj")).findall("ItemGroup/Compile[@Include]"):
+                    include = item.get("Include")
+                    if include.startswith("../Inputs/"):
+                        shared.add((folder / include).resolve().relative_to(ROOT))
                 for file in sorted(folder.rglob("*")):
                     if set(file.relative_to(folder).parts) & {"bin", "obj"}:
                         continue
                     if file.suffix in (".cs", ".csproj", ".resx", ".md"):
                         put(file.relative_to(ROOT), file.read_bytes())
+            for source in sorted(shared):
+                put(source, (ROOT / source).read_bytes())
 
 
 def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False):
