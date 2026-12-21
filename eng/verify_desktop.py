@@ -6,15 +6,30 @@ import sys
 import subprocess
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
-from package_set import pack_set, ui_config, verify_hashes
+from package_set import BLAZOR, DEPENDENCIES, pack_set, runtime_path, ui_config, verify_hashes
 from verify_matrix import TARGETS, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples/DesktopPlayground"
 
 
-def verify(packages, version, *, clipboard=False):
+def check_published(app, packages, version):
+    for file in ("DesktopPlayground.exe", "coreclr.dll", "System.Windows.Forms.dll", "PresentationFramework.dll"):
+        if not (app / file).is_file():
+            raise ValueError(f"Windows Playground に {file} がありません。")
+    # Both native UIs and their dependencies, without the browser or build-time analyzers.
+    desktop = DEPENDENCIES.keys() - {BLAZOR}
+    if {file.stem for file in app.glob("Immutive.*.dll")} != desktop:
+        raise ValueError("Windows Playground の Immutive DLL の構成が候補版と一致しません。")
+    for name in desktop:
+        with ZipFile(packages / f"{name}.{version}.nupkg") as archive:
+            if (app / f"{name}.dll").read_bytes() != archive.read(runtime_path(name) + ".dll"):
+                raise ValueError(f"Windows Playground の {name}.dll が候補版と一致しません。")
+
+
+def verify(packages, version, *, clipboard=False, publish=None):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         feed = root / "feed"
@@ -45,12 +60,23 @@ def verify(packages, version, *, clipboard=False):
         subprocess.run(["dotnet", "build", "--no-restore", "--disable-build-servers",
                         "-c", "Release", "-warnaserror", "-m:1"],
                        cwd=root, env=env, check=True)
+        flags = ["--clipboard"] if clipboard else []
         for target in TARGETS:
             dll = root / "bin/Release" / (target + "-windows") / "Play.dll"
             command = launch(dll, target, shared_framework="Microsoft.WindowsDesktop.App")
             if os.name == "nt":
-                flags = ["--clipboard"] if clipboard else []
                 subprocess.run([*command, "--check", *flags], cwd=root, env=env, check=True, timeout=90)
+        if publish is not None:
+            # Resolve the Windows runtime in the same project, isolated feed and package cache.
+            app = root / "publish"
+            subprocess.run(["dotnet", "publish", "-c", "Release", "-f", "net10.0-windows",
+                            "-r", "win-x64", "--self-contained", "true", "-o", app,
+                            "-p:AssemblyName=DesktopPlayground", "-p:DebugType=None", "-p:DebugSymbols=false",
+                            "--disable-build-servers", "-warnaserror", "-m:1"], cwd=root, env=env, check=True)
+            check_published(app, packages, version)
+            subprocess.run([app / "DesktopPlayground.exe", "--check", *flags],
+                           cwd=app, env=env, check=True, timeout=120)
+            shutil.copytree(app, publish)
 
 
 if __name__ == "__main__":

@@ -108,6 +108,39 @@ class NuGetTests(TestCase):
             with self.assertRaisesRegex(ValueError, "構成"):
                 candidate.inspect_feed(feed, digest, self.commit)
 
+    def test_candidate_desktop_requires_the_runtime_and_exact_native_ui_dependencies(self):
+        import candidate
+        from verify_desktop import check_published
+        self.version = candidate.VERSION
+        _, packages, digest = self.package_set()
+        with TemporaryDirectory() as temp:
+            feed = Path(temp) / "feed"
+            feed.mkdir()
+            for url, data in packages.items():
+                (feed / url.rsplit("/", 1)[1]).write_bytes(data)
+            hashes = candidate.inspect_feed(feed, digest, self.commit)
+            manifest = candidate.manifest(self.commit, digest, hashes)
+            self.assertIn(self.commit, manifest)
+            self.assertIn(digest, manifest)
+            for name, checksum in hashes.items():
+                self.assertIn(f"{checksum}  {name}", manifest)
+            app = Path(temp) / "app"
+            app.mkdir()
+            for file in ("DesktopPlayground.exe", "System.Windows.Forms.dll", "PresentationFramework.dll"):
+                (app / file).touch()
+            for name in (NAME, INVARIANTS, VALIDATION, NAME + ".Editing", NAME + ".WinForms", NAME + ".Wpf"):
+                (app / (name + ".dll")).write_bytes(b"data")
+            with self.assertRaisesRegex(ValueError, "coreclr"):
+                check_published(app, feed, self.version)
+            (app / "coreclr.dll").touch()
+            check_published(app, feed, self.version)
+            (app / (NAME + ".Wpf.dll")).write_bytes(b"replaced")
+            with self.assertRaisesRegex(ValueError, "Wpf"):
+                check_published(app, feed, self.version)
+            (app / (NAME + ".Wpf.dll")).unlink()
+            with self.assertRaisesRegex(ValueError, "構成"):
+                check_published(app, feed, self.version)
+
     def test_set_requires_every_file_and_matching_dependency_versions(self):
         release, _, digest = self.package_set()
         for assets in (release["assets"][:-1], release["assets"][1:] * 2, [self.asset],

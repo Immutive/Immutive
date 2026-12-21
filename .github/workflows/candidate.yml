@@ -5,11 +5,15 @@ on:
     paths:
       - .github/workflows/candidate.yml
       - eng/candidate.py
+      - eng/verify_desktop.py
+      - examples/DesktopPlayground/**
   push:
     branches: [main]
     paths:
       - .github/workflows/candidate.yml
       - eng/candidate.py
+      - eng/verify_desktop.py
+      - examples/DesktopPlayground/**
 
 permissions:
   contents: read
@@ -75,6 +79,13 @@ jobs:
         env:
           DIGEST: ${{ needs.pack.outputs.digest }}
         run: python eng/dev.py check candidate ${{ matrix.stage }} --feed artifacts/candidate --sha256 "$DIGEST"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.stage == 'desktop'
+        with:
+          name: candidate-DesktopPlayground-win-x64-${{ github.sha }}
+          path: artifacts/candidate-desktop/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.stage == 'apps'
         with:

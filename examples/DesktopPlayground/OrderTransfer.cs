@@ -44,10 +44,17 @@ internal static partial class Program
             finally { menu.Close(); }
         }
         HeaderCommand(price, "Descending");
+        string? name = price.HeaderCell.AccessibilityObject.Name;
+        Assert(view.SortPriority(session.FieldId(orders.All().Price)) == -1,
+            $"Price did not sort descending, heading '{price.HeaderText}'");
+        Assert(name != null && name.Contains("Descending") && name.Contains('1'),
+            $"Price heading '{price.HeaderText}' has accessible name '{name}'");
+        int before = quantity.DisplayIndex;
         HeaderCommand(quantity, "MoveLeft");
-        Assert(quantity.DisplayIndex == 0 && id.DisplayIndex == 1 && !session.HasChanges && !session.CanUndo &&
-            price.HeaderCell.AccessibilityObject.Name is { } name && name.Contains("Descending") && name.Contains('1'),
-            "Expose the price direction and priority to accessibility clients without editing the orders");
+        Assert(quantity.DisplayIndex == before - 1,
+            $"Quantity moved from {before} to {quantity.DisplayIndex}, ID at {id.DisplayIndex}");
+        Assert(!session.HasChanges && !session.CanUndo,
+            $"View operations affected the draft, changes {session.HasChanges}, undo {session.CanUndo}");
 
         void SelectTarget()
         {

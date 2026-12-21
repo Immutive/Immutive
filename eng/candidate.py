@@ -13,6 +13,11 @@ from package_set import DEPENDENCIES, NAME, check_member, pack_set, release_dige
 VERSION = "1.0.0"
 
 
+def manifest(commit, digest, hashes):
+    lines = "".join(f"{checksum}  {file}\n" for file, checksum in hashes.items())
+    return f"Unpublished {VERSION} · {commit}\n\nSHA-256 {digest}\n\n```text\n{lines}```"
+
+
 def inspect_feed(feed, digest, commit):
     # Check the entire set before opening any archive or running a restore.
     files = {name: f"{name}.{VERSION}.nupkg" for name in DEPENDENCIES}
@@ -29,11 +34,10 @@ def inspect_feed(feed, digest, commit):
 
 def pack(root, feed, commit):
     feed.mkdir(parents=True, exist_ok=False)
-    version, hashes = pack_set(root, feed, candidate_version=VERSION)
+    _, hashes = pack_set(root, feed, candidate_version=VERSION)
     digest = release_digest(hashes)
     inspect_feed(feed, digest, commit)
-    lines = "".join(f"{checksum}  {file}\n" for file, checksum in hashes.items())
-    summary = f"Unpublished {version} · {commit}\n\nSHA-256 {digest}\n\n```text\n{lines}```"
+    summary = manifest(commit, digest, hashes)
     print(summary, flush=True)
     if path := os.getenv("GITHUB_STEP_SUMMARY"):
         with open(path, "a", encoding="utf-8") as output:
@@ -103,7 +107,10 @@ def check(root, stage, feed, digest):
         if os.name != "nt":
             raise ValueError("WinForms・WPF とクリップボードの検査には Windows が必要です。")
         from verify_desktop import verify
-        verify(feed, VERSION, clipboard=True)
+        app = root / "artifacts/candidate-desktop"
+        verify(feed, VERSION, clipboard=True, publish=app)
+        shutil.copy(root / "LICENSE", app / "LICENSE-StructuralView.txt")
+        (app / "BUILD.txt").write_text(manifest(commit, digest, hashes), encoding="utf-8", newline="\n")
     elif stage == "website":
         website(root, feed, hashes, commit)
     else:
