@@ -74,7 +74,7 @@ def product_packages(version, release, commit, quality_out):
         if (len(notes) != 1 or item["tag_name"] != f"{product}/v{number}"
                 or item["target_commitish"] != sha or item["draft"] or item["prerelease"]):
             raise ValueError(f"Invalid public release for {product} {number}")
-        nuget.check_nuget(ROOT, number, notes[0], True, product=product,
+        nuget.check_nuget(ROOT, number, notes[0], True, product=product, signatures_only=True,
                           quality_out=quality_out if product == "invariants" else None)
     if not (quality_out / "site/quality.json").is_file():
         raise ValueError("Missing verified Invariants evidence")

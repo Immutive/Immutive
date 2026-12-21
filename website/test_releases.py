@@ -17,6 +17,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+import api
 import publish
 import sample_build
 
@@ -48,6 +49,48 @@ def mounted(public, width):
 
 
 class SampleDownloads(unittest.TestCase):
+    def test_api_documents_use_the_same_commit_as_each_package(self):
+        def guide(key, selector):
+            return f"{key}\tinvariants/\tCheck\t判定\tWhen\t選択\tHow\t手順\t{selector}\n"
+
+        core = dict(package=CORE, id=f"T:{CORE}.Core", name="Core", summary="Model", members=[], details=[])
+        model = dict(package=api.INVARIANTS, id="T:Immutive.Invariants.Model", name="Model", summary="Model",
+                     members=[], details=[])
+        tagged = {
+            "translations.tsv": "Model\t公開モデル\n",
+            "supplement.tsv": "",
+            "guidance.tsv": guide("released", "Invariants.Model:+"),
+            "surface.json": json.dumps({CORE: "old", api.INVARIANTS: "released"}),
+        }
+
+        def read(args, **kwargs):
+            spec = args[2]
+            self.assertEqual(args[:2], ["git", "show"])
+            self.assertTrue(spec.startswith(OTHER + ":website/reference/"))
+            return tagged[spec.rsplit("/", 1)[1]]
+
+        with (TemporaryDirectory() as tmp, patch.object(api, "REFERENCE", Path(tmp)),
+              patch.object(api.subprocess, "check_output", side_effect=read) as git):
+            local = {
+                "translations.tsv": "Model\t現在のモデル\n",
+                "supplement.tsv": "",
+                "guidance.tsv": guide("current", "Core:+") + guide("new", "Invariants.Model:+,Added"),
+                "surface.json": json.dumps({CORE: "current", api.INVARIANTS: "new"}),
+            }
+            for file, data in local.items():
+                (Path(tmp) / file).write_text(data, encoding="utf-8")
+            for dependency in (None, {"version": "1.0.0", "sha": SHA}):
+                with self.assertRaisesRegex(ValueError, "obsolete .*Added"):
+                    api.document([core, model], SHA, dependency)
+            git.assert_not_called()
+            expected = api.document([core, model], SHA, {"version": "1.0.0", "sha": OTHER})
+            self.assertEqual(expected, {CORE: "current", api.INVARIANTS: "released"})
+            self.assertEqual((core["text"][1], model["text"][1]), ("現在のモデル", "公開モデル"))
+            self.assertEqual((core["guidance"]["id"], model["guidance"]["id"]), ("current", "released"))
+            tagged["guidance.tsv"] = guide("wrong", "Invariants.Model:+,Missing")
+            with self.assertRaisesRegex(ValueError, "obsolete .*Missing"):
+                api.document([core, model], SHA, {"version": "1.0.0", "sha": OTHER})
+
     def test_download_uses_the_declared_invariants_floor(self):
         data = BytesIO()
         sample_build.download(data, "2.1.0", SHA, True, True, True, "1.3.0")
@@ -232,6 +275,7 @@ class Releases(unittest.TestCase):
             self.assertEqual(select(), dict(version="1.2.3", sha=OTHER))
             self.assertEqual([(c.args[1], c.args[3], c.kwargs["product"]) for c in verify.call_args_list],
                              [("1.2.3", True, "invariants"), ("2.0.0", True, "structuralview")])
+            self.assertTrue(all(c.kwargs.get("signatures_only") for c in verify.call_args_list))
             dependency["target_commitish"] = SHA
             with self.assertRaisesRegex(ValueError, "Invalid public release"):
                 select()

@@ -108,7 +108,9 @@ For each product, point the tag and empty draft at the verified commit, using th
 
 Approve the GitHub Release and NuGet.org upload separately. Fix the product, version and original digest for each approval. After an interruption, wait for indexing and compare signatures, owners and contents before uploading only missing packages. Normally use 14-day Actions artifacts. Reserve GitHub Packages for an approved RC after checking access and storage.
 
-## Build a candidate from a historical tag
+## Build a candidate from a tag
+
+The following steps cover historical tags created before product versioning.
 
 The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.4.0`. The workflow rejects development suffixes such as `-alpha.1`. Set the draft’s `target_commitish` to the full commit SHA referenced by the tag.
 

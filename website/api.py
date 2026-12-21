@@ -104,8 +104,15 @@ def topic(entry):
     return "define"
 
 
-def read_table(name):
-    rows = (REFERENCE / name).read_text(encoding="utf-8").splitlines()
+def reference_text(name, commit=None):
+    if commit is None:
+        return (REFERENCE / name).read_text(encoding="utf-8")
+    return subprocess.check_output(["git", "show", f"{commit}:website/reference/{name}"],
+                                   cwd=ROOT, encoding="utf-8")
+
+
+def read_table(name, *, commit=None):
+    rows = reference_text(name, commit).splitlines()
     table = {}
     for line in rows:
         key, *values = line.split("\t")
@@ -126,9 +133,9 @@ def local_id(xml_id):
     return xml_id.split(":", 1)[1].removeprefix(CORE + ".").removeprefix("Immutive.")
 
 
-def descriptions(types):
-    translations = read_table("translations.tsv")
-    extras = read_table("supplement.tsv")
+def descriptions(types, *, commit=None):
+    translations = read_table("translations.tsv", commit=commit)
+    extras = read_table("supplement.tsv", commit=commit)
 
     def translate(source):
         if source not in translations:
@@ -166,10 +173,10 @@ def path(entry, item):
     return "api/" + slug(entry) + "/" + ("" if entry["id"] == item["id"] else "#" + token(item))
 
 
-def annotate(types, strict=True):
+def annotate(types, strict=True, *, commit=None):
     """Bind authored decisions to declared symbol families, never to words found in prose."""
     expected = {}
-    for key, fields in read_table("guidance.tsv").items():
+    for key, fields in read_table("guidance.tsv", commit=commit).items():
         guide, *localized, selectors = fields
         if (len(localized) != 6 or not re.fullmatch(r"[a-z0-9-]+", key)
                 or not re.fullmatch(r"[a-z0-9-]+/(#[a-z0-9-]+)?", guide)):
@@ -452,16 +459,30 @@ def type_page(entry, lang, sha):
     return "api/" + slug(entry), lang, name, "".join(body), search
 
 
+def document(types, sha, invariants):
+    """Check the shipped APIs against the text and reviewed signatures of their own releases."""
+    expected = json.loads(reference_text("surface.json"))
+    if invariants and invariants["sha"] != sha:
+        commit = invariants["sha"]
+        dependency = [entry for entry in types if entry["package"] == INVARIANTS]
+        types = [entry for entry in types if entry["package"] != INVARIANTS]
+        descriptions(dependency, commit=commit)
+        annotate(dependency, commit=commit)
+        expected[INVARIANTS] = json.loads(reference_text("surface.json", commit))[INVARIANTS]
+    # Use the checked-out text, including approved errata, for the StructuralView release.
+    descriptions(types)
+    annotate(types)
+    return expected
+
+
 def prepare(version, sha, packages, invariants=None):
     types = sorted(extract(version, packages, invariants), key=lambda t: t["name"])
     if not types or len({slug(item) for item in types}) != len(types):
         raise ValueError("Expected a unique page for each public type")
     if unknown := {topic(entry) for entry in types} - TOPICS.keys():
         raise ValueError(f"Missing API groups: {unknown}")
-    descriptions(types)
-    annotate(types)
     import coverage_report
-    coverage_report.verify_surface(types, json.loads(coverage_report.SURFACE.read_text("utf-8")))
+    coverage_report.verify_surface(types, document(types, sha, invariants))
     import symbols
     symbols.attach(types, version, sha, packages, invariants)
     return types

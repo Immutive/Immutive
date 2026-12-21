@@ -153,7 +153,9 @@ def released_floor(root, version, directory):
     return package
 
 
-def check_nuget(root, version, digest, published, pending=None, product=None, quality_out=None):
+def check_nuget(root, version, digest, published, pending=None, product=None, quality_out=None, *, signatures_only=False):
+    if signatures_only and (not published or pending is not None):
+        raise ValueError("Signature-only verification requires an already published release")
     if not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", version):
         raise ValueError("正式版の版番号を指定してください。")
     if not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
@@ -207,7 +209,10 @@ def check_nuget(root, version, digest, published, pending=None, product=None, qu
                 with TemporaryDirectory() as tmp:
                     publication.from_tag(root, quality_out or Path(tmp), data, version, commit, proof)
             print(f"{name} {version}  Git {commit}  SHA-256 {checksum}", flush=True)
-            if published:
+            if signatures_only:
+                if not check_published(root, version, expected, name, preflight=True):
+                    raise ValueError("Required package missing from NuGet.org")
+            elif published:
                 check_published(root, version, expected, name, commit=commit)
             elif pending is not None and not check_published(root, version, expected, name, preflight=True):
                 queue.append(f"{name} {checksum}\n")

@@ -101,3 +101,9 @@ class Products(TestCase):
             with self.assertRaisesRegex(ValueError, "divergent"):
                 nuget.check_nuget(ROOT, v, digest, False, pending, product=p.SV)
             self.assertFalse(pending.exists())
+            status.side_effect = [False]
+            with self.assertRaisesRegex(ValueError, "missing from NuGet"):
+                nuget.check_nuget(ROOT, v, digest, True, product=p.SV, signatures_only=True)
+            self.assertTrue(status.call_args.kwargs["preflight"])
+            status.side_effect = [True] * 6
+            nuget.check_nuget(ROOT, v, digest, True, product=p.SV, signatures_only=True)
