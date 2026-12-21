@@ -12,7 +12,7 @@ Choose the [GitHub Release](https://github.com/Immutive/ValueCollections/release
 
 The probe copies 4,096 integers into an independent snapshot on Linux x64 in Release mode. The 16,384-byte payload excludes allocation overhead. The paired time ratio is the median of ValueArray time divided by ImmutableArray.CreateRange time for each pair. Lower is faster. The result covers one operation and input size.
 
-The [comparison policy](../../eng/quality/policy.json) selects the latest [reviewed entry](../../eng/quality/history.json) with matching profile and environment. Any increase in allocation or an increase in the paired ratio over 15% calls for remeasurement. The timing threshold is advisory. No matching baseline means no comparison. Missing required measurements, identity mismatches and violations of approved limits fail verification.
+In `quality.zip`, `policy.json` defines the measurement profile and thresholds. The comparison uses the latest reviewed entry in `baseline.json` with a matching profile and environment. Any increase in allocation or an increase in the paired ratio over 15% calls for remeasurement. The timing threshold is advisory. No matching baseline means no comparison. Missing required measurements, identity mismatches and violations of approved limits fail verification.
 
 ## Verifying a download
 
