@@ -1,0 +1,48 @@
+name: Preserve both upstream histories once
+on:
+  push:
+    branches: [migration/history-import]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'Immutive/Immutive' && github.actor == 'P-tan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Import fixed public commits as data without executing their files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f
+          git fetch --no-tags https://github.com/Immutive/StructuralView.git 5a9c80ac747e6074eaf8fb73b40663b8b6047cd623a248820c3e9eb9a1fb6384
+          git fetch --no-tags https://github.com/Immutive/ValueCollections.git e7c9f16eea8d0a54ef2c1923a71186b09078300b55e825a4c9827672d2ee0abf
+          set -euo pipefail
+          base=16495c813d0995781a3cd71cdd979c1a0736e19f3af87a929ec8e5888167372c
+          sv=5a9c80ac747e6074eaf8fb73b40663b8b6047cd623a248820c3e9eb9a1fb6384
+          vc=e7c9f16eea8d0a54ef2c1923a71186b09078300b55e825a4c9827672d2ee0abf
+          pilot=612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f
+          original=60a434402846e2dced4edfdb6a771ee4279b313cfb6716a38c7ceb0148c541f8
+          git read-tree "$pilot"
+          for name in StructuralView ValueCollections; do
+              sha=$sv
+              if test "$name" = ValueCollections; then sha=$vc; fi
+              git ls-files -z "products/$name/" | git update-index --force-remove -z --stdin
+              git read-tree --prefix="products/$name/" "$sha^{tree}"
+              test "$(git rev-parse "$(git write-tree):products/$name")" = "$(git rev-parse "$sha^{tree}")"
+              while read -r path; do
+                  rel=${path#products/$name/}
+                  test "$(git rev-parse "$original:$path")" = "$(git rev-parse "$sha:$rel")"
+                  git update-index --add --cacheinfo "100644,$(git rev-parse "$pilot:$path"),$path"
+              done < <(git diff --name-only "$original" "$pilot" -- "products/$name/")
+          done
+          tree=$(git write-tree)
+          echo "$tree"
+          test "$tree" = 8b3df905931c5422fc5d7f474bdc14c7a5f11cd00d89b4fb4eef5ff10030c90d
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          commit=$(git commit-tree "$tree" -p "$pilot" -p "$sv" -p "$vc" -m "両製品のコミット履歴と最新ツリーを移行し、パッケージのパス補正を維持する（#3 P6）")
+          git push origin "$commit:refs/heads/migration/products"
