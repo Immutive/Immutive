@@ -2,7 +2,7 @@
 
 [実施判定と事前検査](transition.md) ・ [進捗 #3](https://github.com/Immutive/Immutive/issues/3) ・ [引継ぎ一覧](backlog.md) ・ [履歴](provenance.md)
 
-現在の正本は [StructuralView](https://github.com/Immutive/StructuralView)、[ValueCollections](https://github.com/Immutive/ValueCollections)、[組織の共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md)。新規 Immutability の実装はこのリポジトリで進める。製品を一つずつ切り替えられる。以下は正式移行前の確認事項で、実行許可を与えるものではない。
+開発の正本は [Immutive/Immutive](https://github.com/Immutive/Immutive)、組織の方針は [Immutive/.github](https://github.com/Immutive/.github/blob/main/policy/development.md)。[移行後の運用](transition.md) を参照。以下は移行時に用いた判定表と復帰手順で、配布・公開を許可するものではない。
 
 | 順番 | 条件 | 満たせない場合 |
 |---|---|---|

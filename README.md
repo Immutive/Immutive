@@ -2,7 +2,7 @@
 
 .NET のイミュータブルなデータを作り、比較し、編集するためのライブラリ群です。
 
-**移行検証中**　モノレポで開発し、検査・バージョン・配布は製品ごとに管理します。既存の製品とサイトは、正式切替まで現在のリポジトリで運用します。[移行の進捗](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
+**4製品の開発先はこのリポジトリです。** [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。既存サイト、配布済みパッケージ、旧リポジトリは維持しています。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 
 | 製品 | できること | 開発と利用 |
 |---|---|---|

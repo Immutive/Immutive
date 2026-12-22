@@ -1,7 +1,7 @@
-name: Migration audit and decisions
+name: Product history and decisions
 on:
   push:
-    branches: [migration/products, main]
+    branches: [main]
     paths: ['docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
@@ -41,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Check the original repositories for drift
+      - name: Check both legacy product branches and reconcile open work
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

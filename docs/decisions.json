@@ -21,17 +21,12 @@
     },
     {
       "id": "cutover",
-      "state": "hold",
+      "state": "adopted",
       "scope": "旧2製品の正式切替",
-      "effect": "両製品の運用は現状維持。移行先で並行検査。",
-      "example": "旧 URL から旧版のガイドと実行例に到達できること。",
-      "revisit": "最新差分、必須検査、復旧、公開権限の照合を終えた時点。",
-      "proof": "docs/cutover.md",
-      "blocked": [
-        "正本の切替",
-        "旧CIの停止",
-        "公開元の変更"
-      ]
+      "effect": "既存2製品の開発先と共通方針の反映先を Immutive/Immutive に統一。",
+      "example": "旧 Issue の要件を引き継ぎ、モノレポで実装と検査を行う。",
+      "revisit": "方針の反映漏れ、旧製品の差分や製品別検査の欠落が生じた場合。",
+      "proof": "docs/transition.md"
     },
     {
       "id": "distribution",
@@ -44,6 +39,20 @@
       "blocked": [
         "外部への配布",
         "既存版の削除"
+      ]
+    },
+    {
+      "id": "legacy",
+      "state": "hold",
+      "scope": "旧経路の停止とサイト公開",
+      "effect": "旧 CI、履歴と既存の Pages を維持する。",
+      "example": "旧 URL と公開済みのガイドを引き続き利用できる。",
+      "revisit": "公開先、実ホストでの復帰条件と個別の承認が揃った時点。",
+      "proof": "docs/transition.md",
+      "blocked": [
+        "旧CIの停止",
+        "旧リポジトリのアーカイブ",
+        "Pages公開元の変更"
       ]
     }
   ]
