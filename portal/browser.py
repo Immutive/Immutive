@@ -87,11 +87,14 @@ def check_aliases(page, base, root):
             parser.feed((root / alias / "index.html").read_text(encoding="utf-8"))
             target, = parser.targets
             # The demo normalizes unrecognized query parameters after the redirect.
-            suffix = "?scope=time&file=compare#demo" if not route else "?scope=time#model"
+            # The landing page uses example a/b, the Playground uses time/all.
+            suffix = "?scope=a&file=compare#demo" if not route else "?scope=time#model"
             page.goto(base + alias + suffix, wait_until="commit")
             expect(page).to_have_url(urljoin(base + alias, target) + suffix)
             expect(page.locator("html")).to_have_attribute("lang", "ja" if locale else "en")
             expect(page.locator("h1").first).to_be_visible()
+            if not route:
+                expect(page.locator('[name="scope"][value="a"]')).to_be_checked()
             if route == "playground/":
                 expect(page.locator("#result")).to_have_attribute("data-state", "ready", timeout=30_000)
                 expect(page.locator('[name="scope"][value="time"]')).to_be_checked()

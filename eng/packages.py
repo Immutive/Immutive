@@ -148,10 +148,12 @@ def consume(folder, feed, versions):
         "--no-http-cache")
     assets = json.loads((client / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
     required = {key + "/" + versions[key] for key in (CORE, INV, COLL, IMM_ID)}
-    assert {k for k in assets["libraries"] if k.startswith("Immutive.")} == required
+    if {k for k in assets["libraries"] if k.startswith("Immutive.")} != required:
+        raise ValueError("The offline consumer restored a different package set")
     run(client, "run", "--no-restore", "-c", "Release")
     for name, field in [("IMM001", "int[]"), ("IMM002", "IReadOnlyList<int>"),
-                        ("IMM002", "Immutive.ValueCollections.ValueList<int>")]:
+                        ("IMM002", "Immutive.ValueCollections.ValueList<int>"),
+                        ("IMM002", "Immutive.ValueCollections.ValueList<int[]>")]:
         (client / "Bad.cs").write_text(f"[Immutable] sealed record Bad({field} Data);\n", encoding="utf-8")
         result = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release"], cwd=client,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
