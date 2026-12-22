@@ -36,18 +36,19 @@ python3 -B portal/live.py
 
 ## 公開当日
 
-初回は [#20](https://github.com/Immutive/Immutive/pull/20) の統合直後の main を基点に、専用 PR のマージで1回だけ公開を試みる。基点と差分、配信台帳 `portal.json` の SHA-256（`787b27483d2594381cffef5be1b6e6d818cc746c6ece1e6a67594e30c010751b`）を照合する。公開先が未開設（HTTP 404）で、Pages の URL と配信方式が一致し、同じコミットに対する他の main 検査が成功した場合に限る。初回だけの条件は検証後に取り除く。
+[初回公開 #21](https://github.com/Immutive/Immutive/pull/21) の [配信と検査](https://github.com/Immutive/Immutive/actions/runs/51110377457) は成功。復帰用の [公開コミット](https://github.com/Immutive/Immutive/commit/fc9eca2c3783f2f96f1f28548cf1bb8387f9ae7385368a4f99ce2157156934ac) と、配信台帳 `portal.json` の SHA-256（`787b27483d2594381cffef5be1b6e6d818cc746c6ece1e6a67594e30c010751b`）を保存した。初回専用の配信条件は終了。以降は手動実行のみ。
 
-1. 以降は公開先と対象の承認後にのみ、上記のワークフローで main を選び、対象コミットの完全な SHA を `publish_sha` に指定する。入力値だけでは承認記録の代わりにならない。再実行による再配信は行わない。
+1. 公開先と対象の承認後にのみ、上記のワークフローで main を選び、対象コミットの完全な SHA を `publish_sha` に指定する。入力値だけでは承認記録の代わりにならない。再実行による再配信は行わない。
 2. 読み取り専用ジョブが検査した同一ディレクトリだけを Pages に渡す。既存の8経路を照合し、環境承認の待機後に公開先 URL、最新の main と統合 CI の成功を再確認する。デプロイ権限を持つジョブでは製品コードを実行しない。
 3. 公開後は自動で配信中の8ファイルを照合し、存在しない深い URL が実際に HTTP 404 と正しい復帰ページを返すことを確認する。日英検索、旧 URL も再検査する。同じコミットから作った検証用出力で次の読み取り専用検査を再実行できる。
 
 ```sh
 python3 -B portal/live.py --project artifacts/project
 python3 -B portal/browser.py artifacts/project --published
+python3 -B portal/hosted_sv.py
 ```
 
-4. 実ホストの [日本語 Playground](https://immutive.github.io/StructuralView/ja/playground/) と [英語 Playground](https://immutive.github.io/StructuralView/playground/) で C# の実行、旧 URL のクエリとフラグメント、旧版の切替を確認する。実行 URL、SHA、結果を移行記録に残す。
+4. 最後の検査は実ホストの [日本語 Playground](https://immutive.github.io/StructuralView/ja/playground/) と [英語 Playground](https://immutive.github.io/StructuralView/playground/) で C# の再計算、旧 URL のクエリとフラグメント、版選択を確認する。初回時点の公開版は next のみで、版選択が無効になることを確認した。安定版追加後は next との往復を検査する。実行 URL、SHA、結果を移行記録に残す。
 
 ## 障害時とアーカイブ条件
 

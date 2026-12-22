@@ -2,6 +2,8 @@
 
 .NET のイミュータブルなデータを作り、比較し、編集するためのライブラリ群です。
 
+[製品ガイド（日本語）](https://immutive.github.io/Immutive/ja/) ・ [English](https://immutive.github.io/Immutive/)
+
 **4製品の開発先はこのリポジトリです。** [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。既存サイト、配布済みパッケージ、旧リポジトリは維持しています。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 
 | 製品 | できること | 開発と利用 |
