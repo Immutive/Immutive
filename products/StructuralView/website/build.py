@@ -16,6 +16,7 @@ from markupsafe import Markup, escape
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import CSharpLexer
+from branding import brand, dress_report, products
 from sample_build import TESTED_CORE
 from releases import COMMIT, VERSION
 
@@ -30,6 +31,7 @@ import search_index  # noqa: E402
 
 ENV = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True,
                   undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True)
+ENV.globals["icon"] = lambda name, size=18: Markup(brand.icon(name, size))
 
 
 def dump(file, data):
@@ -164,11 +166,19 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
     snippets.update(ui_snippets(packages))
     scripts = ("site.js", "styles.css", "versions.js", "demo.js", "sample.zip")
     shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True)
-    for name in scripts[:-1]:
+    shutil.copytree(brand.FONTS, out / "assets", dirs_exist_ok=True)
+    for name in ("versions.js", "demo.js"):
         shutil.copyfile(HERE / name, out / name)
-    with (out / "styles.css").open("a", encoding="utf-8") as css:
-        css.write((HERE / "reference/api.css").read_text("utf-8"))
+    report = out / "quality/invariants/report.html"
+    css = (brand.stylesheet(fonts="assets") + brand.css("product-tokens.css")
+           + brand.css(HERE / "styles.css") + brand.css(HERE / "reference/api.css"))
+    if report.is_file():
+        css += brand.css("reports.css")
+    (out / "styles.css").write_text(css, encoding="utf-8")
+    (out / "site.js").write_text(brand.script() + (HERE / "site.js").read_text("utf-8"), encoding="utf-8")
     hashes = {key: fingerprint(out / key) for key in scripts}
+    if report.is_file():
+        dress_report(report, hashes["styles.css"])
     prepared = {key: str(csharp(code)) for key, code in snippets.items() if key != "starter"}
     basic = {key: code for key, code in prepared.items() if key in {
         "basicModel", "basicBefore", "basicAfter", "basicKeep", "basicBoth", "basicA", "basicB"}}
@@ -199,13 +209,14 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
             dest.mkdir(parents=True, exist_ok=True)
             position = path_order.index(route) if route in chapters else None
             ctx = dict(lang=lang, t=t, chapters=chapters, groups=groups, route=route, base=base, local=local,
+                       brand=brand, products=products(lang, local, INVARIANTS in packages),
                        previous=path_order[position-1] if position else None,
                        following=path_order[position+1] if position is not None and position+1 < len(path_order) else None,
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
                        version=version, packages=packages, sha=sha, editing=editing,
                        overview=overview(packages, t), hashes=hashes,
                        invariants_release=invariants, invariants_version=invariants["version"] if invariants else version,
-                       invariants_quality=(out / "quality/invariants/report.html").is_file(),
+                       invariants_quality=report.is_file(),
                        repo=REPO, github=f"{REPO}/blob/{sha}", snippets=snippets, runtime=runtime,
                        initial=initial if route else simple_result, prepared=review if route else basic,
                        home=not route, demo=route in ("", "playground"))

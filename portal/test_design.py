@@ -1,0 +1,78 @@
+"""Check what every generation path consumes, independently of browser screenshots."""
+from pathlib import Path
+import re
+import tempfile
+import unittest
+
+import assemble
+from shell import brand
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGN = ROOT / "design"
+SV = ROOT / "products/StructuralView/website"
+
+
+def overrides(source):
+    # CSS selectors such as #abc and SVG fragments are not declarations.
+    return re.findall(r"(?:[:\s,(])(?:#[a-f\d]{3,8}\b|(?:rgb|hsl|oklch|color)a?\(|(?:white|black)\b(?!-))",
+                      re.sub(r"/\*.*?\*/", "", source, flags=re.S), re.I)
+
+
+class DesignTests(unittest.TestCase):
+    def test_local_styles_use_semantic_tokens(self):
+        self.assertEqual(3, len(overrides("p{color:#fff;background: rgb(1 2 3);border:1px solid black}")))
+        self.assertFalse(overrides("#abc{color:var(--ink);fill:url(#shape); white-space:pre-wrap}"))
+        for folder in (DESIGN, ROOT / "portal", SV):
+            for path in folder.rglob("*.css"):
+                if path.parent == DESIGN and path.name in ("tokens.css", "product-tokens.css"):
+                    continue
+                with self.subTest(path=path):
+                    self.assertEqual([], overrides(path.read_text(encoding="utf-8")))
+
+    def test_shared_output(self):
+        with tempfile.TemporaryDirectory() as name:
+            for mode in ("project", "companion", "preview"):
+                site = Path(name) / mode
+                assemble.build(site, project=mode == "project", companion=mode == "companion")
+                css = (site / "portal.css").read_text(encoding="utf-8")
+                self.assertIn("--blue:#2156df", css)
+                self.assertIn("data:font/woff2;base64,", css)
+                self.assertNotIn("@media (--", css)
+                self.assertFalse(set(re.findall(r"var\((--[\w-]+)", css)) - set(re.findall(r"(--[\w-]+):", css)))
+                for page in site.rglob("*.html"):
+                    html = page.read_text(encoding="utf-8")
+                    self.assertNotRegex(html, r'(?i)<style\b|\sstyle\s*=')
+                    if page.name != "404.html":
+                        self.assertIn('id="locale-switch"', html)
+                        self.assertIn('id="main"', html)
+
+    def test_contrast(self):
+        # WCAG 2.2 relative luminance for the normal text and status pairs we own.
+        values = dict(re.findall(r"(--[\w-]+):#([\da-f]{3,6});", brand.css("tokens.css")))
+
+        def luminance(name):
+            value = values["--" + name]
+            if len(value) == 3:
+                value = "".join(c * 2 for c in value)
+            channels = [int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels]
+            return sum(a * b for a, b in zip(linear, (.2126, .7152, .0722)))
+
+        for background, foregrounds in {
+            "paper": ["ink", "body", "muted", "blue"],
+            "dark": ["code", "code-label", "syntax-comment", "syntax-string",
+                     "syntax-keyword", "syntax-number", "syntax-function", "syntax-name"],
+            "soft": ["muted", "blue"], "hover": ["blue", "pressed", "muted"],
+            "warning-bg": ["warning", "body"], "success-bg": ["success"],
+            "danger-bg": ["danger", "body"],
+        }.items():
+            for foreground in foregrounds:
+                lo, hi = sorted(map(luminance, [foreground, background]))
+                self.assertGreaterEqual((hi + .05) / (lo + .05), 4.5, (foreground, background))
+
+    def test_sv_components_resolve_in_a_product_build(self):
+        styles = (brand.stylesheet(fonts="assets") + brand.css("product-tokens.css")
+                  + brand.css(SV / "styles.css") + brand.css(SV / "reference/api.css"))
+        self.assertNotIn("--at-", styles + brand.script())
+        self.assertNotRegex(styles, r"var\(--[\w-]+\)[\da-f]")
+        self.assertFalse(set(re.findall(r"var\((--[\w-]+)", styles)) - set(re.findall(r"(--[\w-]+):", styles)))

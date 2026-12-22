@@ -163,7 +163,7 @@ def introduction(page, base, snippets, lang, packages):
         present = "Immutive.StructuralView." + feature in packages
         if (term in hero.inner_text()) != present:
             raise AssertionError(f"Landing page does not match release for {feature}")
-    expect(page.locator("#primary a")).to_have_count(3)
+    expect(page.locator("#primary > a")).to_have_count(3)
     expect(page.locator(".try-next a[href$='playground/?scope=time']")).to_be_visible()
     expect(page.locator(".try-next a[href$='examples/']")).to_be_visible()
     expect(page.locator(".prerequisite a[href$='adoption/#manual']")).to_be_visible()
@@ -623,6 +623,38 @@ def history(page, base, alternate):
     diff_row(page, "MaxAttempts", 3, 2)
 
 
+def navigation(page, base, lang, packages):
+    """Reflow a real page across the menu and sidebar breakpoints in both languages."""
+    portal = "https://immutive.github.io/Immutive/" + ("ja/" if lang == "ja" else "")
+    page.goto(base + "guide/")
+    menu = page.locator("#menu")
+    toggle = page.locator(".switcher summary")
+    home = page.locator(f'.switcher a[href="{portal}"]')
+    expect(page.locator(f'footer a[href="{portal}"]')).to_have_count(1)
+    for width in (1920, 1280, 768, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.evaluate("document.fonts.ready")
+        fits(page)
+        mobile = width <= 768
+        expect(page.locator(".sidebar details")).to_have_js_property("open", not mobile)
+        if mobile:
+            menu.press("Enter")
+            expect(page.locator("#primary > a").first).to_be_focused()
+        toggle.press("Enter")
+        expect(home).to_be_visible()
+        page.keyboard.press("Tab")
+        expect(home).to_be_focused()
+        expect(page.locator(".switcher a[href$='/invariants/']")).to_have_count(
+            int("Immutive.Invariants" in packages))
+        page.keyboard.press("Escape")
+        expect(toggle).to_be_focused()
+        expect(home).to_be_hidden()
+        if mobile:
+            page.keyboard.press("Escape")
+            expect(menu).to_be_focused()
+            expect(page.locator("#primary")).to_be_hidden()
+
+
 def visit(browser, root, site, screens, lang, width, height):
     meta = json.loads((site / "site.json").read_bytes())
     snippets = json.loads((site / "snippets.json").read_bytes())
@@ -634,6 +666,8 @@ def visit(browser, root, site, screens, lang, width, height):
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+        navigation(page, base, lang, meta["packages"])
+        page.set_viewport_size({"width": width, "height": height})
         page.goto(base)
         fits(page)
         capture(page, screens, lang + "-home")

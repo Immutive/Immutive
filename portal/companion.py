@@ -1,5 +1,6 @@
 """Build entry points for the organization or the project. The existing project owns /StructuralView/."""
-from html import escape
+from landing import start
+from shell import footer, link
 import json
 
 import catalog
@@ -48,14 +49,13 @@ def render(site, info, lang):
     other = "../" if ja else "ja/"
     sv, inv, release, demo, api, report = approved(lang)
     rows = []
-    cards = []
+    products = {}
     for name, url, kind in (("StructuralView", sv, "guide"), ("Invariants", inv, "guide"),
                             ("ValueCollections", release, "stable")):
         purpose, detail = info[name]
         label = name + (" 1.0.2" if kind == "stable" else "")
         rows.append([label, purpose, kind, url, detail + " " + catalog.NAMES[name]])
-        cards.append(f'<article><h2><a href="{url}">{label}</a></h2>'
-                     f'<strong>{escape(purpose)}</strong><p>{escape(detail)}</p></article>')
+        products[name] = url
     rows.extend([
         ["Playground", "StructuralView", "guide", demo, "C# 実行 ブラウザー demo"],
         ["ValueCollections 1.0.2 API", "ValueCollections", "stable", api, "IValueList"],
@@ -67,14 +67,11 @@ def render(site, info, lang):
     page = f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Immutive</title><link rel="stylesheet" href="{rel}portal.css"></head>
-<body><header><nav><a href="./">Immutive</a><a href="#quality">{t("品質報告","Quality report")}</a>
-<a href="{other}">{t("English","日本語")}</a></nav></header><main>
-<p class="eyebrow">Immutive · .NET</p>
-<h1>{t("不変なモデルを扱う .NET ライブラリ", ".NET libraries for immutable models")}</h1>
-{catalog.form(rel, lang, companion=True)}
-<section class="products">{''.join(cards)}</section>
-<aside><a href="{demo}">{t("ブラウザーで C# を実行する", "Run C# in the playground")}</a></aside>
-<h2 id="quality">Immutive.ValueCollections 1.0.2</h2>
-<nav><a href="{api}">API</a><a href="{report}">{t("配布時の品質報告", "Release quality report")}</a></nav>
-</main></body></html>"""
+<body>
+{start(lang, "./", other, info, products, demo, companion=True)}
+<section class="resources"><h2 id="quality">{t("API と品質報告","API and quality report")}</h2>
+<div><h3>Immutive.ValueCollections <span class="badge stable">1.0.2</span></h3>
+<nav aria-label="ValueCollections">{link(release, t("公開版", "Release"), True)}
+{link(api, "API", True)} {link(report, t("品質評価報告書", "Quality report"), True)}</nav></div></section>
+</main>{footer(lang,"./",companion=True)}</body></html>"""
     (destination / "index.html").write_text(page, encoding="utf-8")

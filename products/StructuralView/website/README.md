@@ -51,6 +51,12 @@ Keep `basicModel`, `basicBefore` and `basicAfter` in the schema chapter, and `ba
 3. After [setup](operations.md), run `python eng/dev.py check quick` and `python eng/dev.py check website`. Check all six home page results against C#, including the case where B stays unchanged and B alone is selected. Verify keyboard navigation, mobile layout and boundaries between packages. Test corrections and recovery when changing version handling.
 4. Separate development behavior from the release decision in [#16](https://github.com/Immutive/StructuralView/issues/16). Editing and device acceptance are tracked in [#171](https://github.com/Immutive/StructuralView/issues/171) and [#191](https://github.com/Immutive/StructuralView/issues/191).
 
+## Shared interface and standalone builds
+
+The checkout contains the [shared design](https://github.com/Immutive/Immutive/tree/main/design) at the repository root. The product source ZIP includes it under `design/`. Run the same product commands in either layout. No portal build or external font request is needed.
+
+Change navigation, color tokens, type, reading layouts and responsive rules in the shared sources. Keep this product’s mark, tagline, demo and API-specific rules in `website/`. Build the new version to apply changes. The build combines the shared and product assets before fingerprinting them. Archived versions keep their own CSS, scripts and fonts. Quality evidence stays intact when styling the site's copy of an Invariants report.
+
 ## Search, state and reader regressions
 
 - Record each search task, package and expected destination in [search_queries.tsv](search_queries.tsv) before tuning. Use [search_index.py](search_index.py) to associate primary and related terms with existing sections and API names. Keep actions such as undo and discard distinct. [search_test.py](search_test.py) checks the lazy index request and matches the URL and fragment, allowing variable signature hashes. Require exact API queries to rank first and tasks to reach a relevant result in the first three. Check ranking and size in each language.

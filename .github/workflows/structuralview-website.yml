@@ -2,10 +2,10 @@ name: StructuralView website
 on:
   push:
     branches: [migration/products, main]
-    paths: ['products/StructuralView/**', 'eng/website_ci.py', '.github/workflows/structuralview-website.yml']
+    paths: ['design/**', 'products/StructuralView/**', 'eng/website_ci.py', '.github/workflows/structuralview-website.yml']
   pull_request:
     branches: [main]
-    paths: ['products/StructuralView/**', 'eng/website_ci.py', '.github/workflows/structuralview-website.yml']
+    paths: ['design/**', 'products/StructuralView/**', 'eng/website_ci.py', '.github/workflows/structuralview-website.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -29,6 +29,15 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attr = dict(attrs)
+        require(tag != "style", f"{self.path}: inline CSS")
+        if "style" in attr:
+            # Only the package graph layout and Markdown alignment are data-dependent.
+            value = attr["style"] or ""
+            allowed = ((tag in ("th", "td") and re.fullmatch(r"text-align: (left|right|center);", value))
+                       or (tag == "div" and attr.get("class") == "package-map"
+                           and re.fullmatch(r"height:[0-9.]+rem", value))
+                       or (tag == "a" and re.fullmatch(r"left:[0-9.]+%;width:[0-9.]+%;top:[0-9.]+rem", value)))
+            require(allowed, f"{self.path}: inline style {value}")
         if "id" in attr:
             name = attr["id"]
             require(name and name not in self.ids, f"{self.path}: missing or duplicate ID {name}")

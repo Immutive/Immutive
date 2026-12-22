@@ -1,5 +1,6 @@
 """Rehearse isolated product updates and recovery against a complete local preview."""
 import argparse
+from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -18,13 +19,35 @@ def compare(before, after, *products):
     print(f"Changed {sorted(actual)}, unchanged {len(before) - len(actual)} files")
 
 
+class Example(HTMLParser):
+    """Read the displayed example across syntax highlighting spans."""
+    def __init__(self):
+        super().__init__()
+        self.source = ""
+        self.in_pre = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "pre":
+            self.in_pre = True
+
+    def handle_endtag(self, tag):
+        if tag == "pre":
+            self.in_pre = False
+
+    def handle_data(self, text):
+        if self.in_pre:
+            self.source += text
+
+
 def update(previous, destination, product, line):
     # Inject a visible example in memory. The input site and repository stay unchanged.
     with patch.dict(EXAMPLES, {product: EXAMPLES[product] + "\n" + line}):
         build(destination, previous=previous, product=product)
     for locale in ("", "ja"):
         page = destination / product / locale / "index.html"
-        require(line in page.read_text(encoding="utf-8"), f"Missing example in {page}")
+        example = Example()
+        example.feed(page.read_text(encoding="utf-8"))
+        require(line in example.source, f"Missing example in {page}")
     return inventory(destination)
 
 
