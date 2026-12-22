@@ -4,11 +4,11 @@
 
 ## 公開範囲
 
-**初回の推奨先は `https://immutive.github.io/Immutive/`。** 所有者は Immutive/Immutive。新しい組織サイト用リポジトリは不要。公開先は承認後に確定する。マージと公開は別の操作に分ける。
+**初回の公開先は [日英の製品案内](https://immutive.github.io/Immutive/ja/)**（Immutive/Immutive の `/Immutive/`）。2026-12-23 JST に初回分のみ承認。[作業記録 #7](https://github.com/Immutive/Immutive/issues/7) で対象と結果を追跡する。通常のマージでは配信しない。
 
 | 対象 | 生成内容 | 公開の扱い |
 |---|---|---|
-| `--project` | モノレポの案内。日英トップ、検索、404、CSS、検証用台帳の計8ファイル | 今回の手動公開対象。初期は検索エンジン向けの `noindex` を維持 |
+| `--project` | モノレポの案内。日英トップ、検索、404、CSS、検証用台帳の計8ファイル | 初回公開対象。初期は検索エンジン向けの `noindex` を維持 |
 | `--companion` | 組織ルート用。404 から `/` と `/ja/` に戻る | 検証用。プロジェクト用の検査で拒否 |
 | 統合プレビュー | 開発候補、品質記録、旧サイトを含む検証用出力 | Pages に送信しない |
 | [旧 StructuralView](https://immutive.github.io/StructuralView/) | 製品の版、旧リンク、Invariants、Playground | 旧プロジェクトが引き続き所有。新しい案内からリンクする |
@@ -20,7 +20,7 @@
 1. 旧サイトと新しい公開先の所有者、現在の公開物、設定、稼働中のデプロイと復帰先を照合する。既存の別サイトや独自ドメインと競合する場合は停止する。既に公開している場合は直前の正常なコミット、`portal.json` の SHA-256 と実行 URL を控える。
 2. モノレポの Pages の Source が GitHub Actions で、`github-pages` 環境が main に限定され、承認運用に合うことを確認する。設定や権限の変更は別途判断する。ワークフロー自体は設定を作成・変更しない。
 3. main への対象変更の push と手動リハーサルでは、`inspect` が Pages API と公開 URL を読み取る。設定照合の `matched` と HTTP の状態は別項目。`unverified` は未確認、`mismatch` は公開元か URL が異なる。
-4. 対象 main の統合 CI、製品別検査、[Immutive project Pages](https://github.com/Immutive/Immutive/actions/workflows/pages-route.yml) の結果を確認する。PR、push、手動実行の `publish_sha` 空欄はいずれも公開せず、日英・検索・幅390/1280 px・404の復帰を Chromium で検査する。
+4. 対象 main の統合 CI、製品別検査、[Immutive project Pages](https://github.com/Immutive/Immutive/actions/workflows/pages-route.yml) の結果を確認する。PR、通常の push、手動実行の `publish_sha` 空欄はいずれも公開せず、日英・検索・幅390/1280 px・404の復帰を Chromium で検査する。
 
 ローカルで再現する場合は、[ブラウザー試験の依存](../portal/README.md) を導入してから次を実行する。生成先には存在しないディレクトリを選ぶ。
 
@@ -36,7 +36,9 @@ python3 -B portal/live.py
 
 ## 公開当日
 
-1. 公開先と対象の承認後にのみ、上記のワークフローで main を選び、対象コミットの完全な SHA を `publish_sha` に指定する。入力値だけでは承認記録の代わりにならない。再実行による再配信は行わない。
+初回は [#20](https://github.com/Immutive/Immutive/pull/20) の統合直後の main を基点に、専用 PR のマージで1回だけ公開を試みる。基点と差分、配信台帳 `portal.json` の SHA-256（`787b27483d2594381cffef5be1b6e6d818cc746c6ece1e6a67594e30c010751b`）を照合する。公開先が未開設（HTTP 404）で、Pages の URL と配信方式が一致し、同じコミットに対する他の main 検査が成功した場合に限る。初回だけの条件は検証後に取り除く。
+
+1. 以降は公開先と対象の承認後にのみ、上記のワークフローで main を選び、対象コミットの完全な SHA を `publish_sha` に指定する。入力値だけでは承認記録の代わりにならない。再実行による再配信は行わない。
 2. 読み取り専用ジョブが検査した同一ディレクトリだけを Pages に渡す。既存の8経路を照合し、環境承認の待機後に公開先 URL、最新の main と統合 CI の成功を再確認する。デプロイ権限を持つジョブでは製品コードを実行しない。
 3. 公開後は自動で配信中の8ファイルを照合し、存在しない深い URL が実際に HTTP 404 と正しい復帰ページを返すことを確認する。日英検索、旧 URL も再検査する。同じコミットから作った検証用出力で次の読み取り専用検査を再実行できる。
 

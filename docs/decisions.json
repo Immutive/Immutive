@@ -42,9 +42,18 @@
       ]
     },
     {
+      "id": "project-guide",
+      "state": "adopted",
+      "scope": "公開済み製品の日英案内の初回公開",
+      "effect": "最終 CI と設定の照合を条件に、Immutive/Immutive から /Immutive/ に案内8ファイルを公開する。",
+      "example": "旧 /StructuralView/ は従来のまま参照できる。開発候補、品質プレビューと組織ルートは対象外。",
+      "revisit": "ホスト、公開範囲、対象ファイルの内容を変更する場合。",
+      "proof": "docs/pages-route.md"
+    },
+    {
       "id": "legacy",
       "state": "hold",
-      "scope": "旧経路の停止とサイト公開",
+      "scope": "旧経路の停止と既存サイトの移管",
       "effect": "旧 CI、履歴と既存の Pages を維持する。",
       "example": "旧 URL と公開済みのガイドを引き続き利用できる。",
       "revisit": "公開先、実ホストでの復帰条件と個別の承認が揃った時点。",

@@ -20,6 +20,8 @@ jobs:
   project:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      publish_sha: ${{ steps.request.outputs.publish_sha }}
     steps:
       - name: Reject a stale or unapproved destination
         if: github.event_name == 'workflow_dispatch' && inputs.publish_sha != ''
@@ -34,6 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Build only the eight project files and test both languages on the project path
         run: |
           set -euo pipefail
@@ -42,26 +45,55 @@ jobs:
           python3 -m pip install -r products/StructuralView/website/requirements.txt
           python3 -m playwright install --with-deps chromium
           python3 portal/browser.py artifacts/project
+          python3 portal/hosted_sv.py
           python3 portal/site.py verify --project artifacts/project
           sha256sum artifacts/project/portal.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Match the approved first guide or an explicit manual request
+        id: request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          APPROVED_BASE: b74a42364cb1e2508cb3862fb85333caeb997f117062533e40ad42bd6db07d86
+          MANIFEST: 787b27483d2594381cffef5be1b6e6d818cc746c6ece1e6a67594e30c010751b
+          MANUAL: ${{ inputs.publish_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test -n "$MANUAL" || exit 0
+            test "$MANUAL" = "$GITHUB_SHA"
+          else
+            # First deployment only. A later main commit cannot reuse this approval.
+            [[ "$BASE" == "$APPROVED_BASE" ]] || exit 0
+            test "$(git rev-parse HEAD^1)" = "$BASE"
+            changed=$(git diff --no-renames --name-only "$BASE" HEAD | LC_ALL=C sort)
+            test "$changed" = "$(printf '%s\n' .github/workflows/pages-route.yml docs/decisions.json docs/pages-route.md portal/hosted_sv.py)"
+            echo "$MANIFEST  artifacts/project/portal.json" | sha256sum -c -
+            [[ "$GITHUB_EVENT_NAME" == push ]] || exit 0
+          fi
+          test "$GITHUB_REPOSITORY" = Immutive/Immutive
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          echo "publish_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - name: Recheck the existing site before staging the project
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
+        if: steps.request.outputs.publish_sha == github.sha
         run: python3 portal/live.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
+        if: steps.request.outputs.publish_sha == github.sha
         with:
           path: artifacts/project
           retention-days: 1
   inspect:
     if: >-
       github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_sha == ''))
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    outputs:
+      result: ${{ steps.probe.outputs.result }}
     permissions:
       pages: read
     steps:
       - name: Observe project routing without creating or changing a site
+        id: probe
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -77,12 +109,47 @@ jobs:
             state=unverified
           fi
           site=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://immutive.github.io/Immutive/)
-          echo "Pages API HTTP $api, source and URL $state, /Immutive/ HTTP $site. No deployment." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Pages API HTTP $api, source and URL $state, /Immutive/ HTTP $site." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "result=$state-$site" >> "$GITHUB_OUTPUT"
+  gate:
+    needs: [project, inspect]
+    if: needs.project.outputs.publish_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+    steps:
+      - name: Require the exact destination and successful main checks for the same commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.inspect.outputs.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$RESULT" = matched-404
+          else
+            [[ "$RESULT" == matched-200 || "$RESULT" == matched-404 ]]
+          fi
+          for attempt in {1..90}; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" > runs.json
+            state=$(jq -r --arg sha "$GITHUB_SHA" --arg self "$GITHUB_RUN_ID" --arg event "$GITHUB_EVENT_NAME" '
+              [.workflow_runs[] | select((.id | tostring) != $self)] as $runs |
+              if .total_count > 100 or any($runs[]; .head_sha != $sha or .event != "push" or
+                (.status == "completed" and .conclusion != "success")) then "failed"
+              elif any($runs[]; .status != "completed") or
+                (any($runs[]; .path == ".github/workflows/integration.yml") | not) or
+                ($event == "push" and (any($runs[]; .path == ".github/workflows/governance.yml") | not))
+              then "waiting" else "passed" end' runs.json)
+            echo "main CI $state"
+            case "$state" in passed) exit 0 ;; failed) exit 1 ;; esac
+            sleep 15
+          done
+          exit 1
   deploy:
-    needs: project
+    needs: [project, gate]
     if: >-
-      github.event_name == 'workflow_dispatch' && github.repository == 'Immutive/Immutive' &&
-      github.ref == 'refs/heads/main' && inputs.publish_sha == github.sha && github.run_attempt == '1'
+      needs.project.outputs.publish_sha == github.sha && github.repository == 'Immutive/Immutive' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1'
     concurrency:
       group: github-pages
       cancel-in-progress: false
@@ -113,6 +180,9 @@ jobs:
               .event == "push" and .head_branch == "main" and .path == ".github/workflows/integration.yml" and
               .status == "completed" and .conclusion == "success"'
           test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://immutive.github.io/Immutive/)" = 404
+          fi
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
   hosted:
@@ -131,5 +201,12 @@ jobs:
           python3 portal/site.py build --project --output artifacts/expected
           python3 -m pip install -r products/StructuralView/website/requirements.txt
           python3 -m playwright install --with-deps chromium
-          python3 portal/live.py --project artifacts/expected
-          python3 portal/browser.py artifacts/expected --published
+          for delay in 0 10 20 40 60; do
+            sleep "$delay"
+            if python3 portal/live.py --project artifacts/expected &&
+               python3 portal/browser.py artifacts/expected --published &&
+               python3 portal/hosted_sv.py; then
+              exit 0
+            fi
+          done
+          exit 1
