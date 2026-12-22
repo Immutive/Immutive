@@ -1,11 +1,9 @@
 name: Candidate evidence and Pages preview
 on:
   push:
-    branches: [migration/products, main]
-    paths: ['eng/integrate.py', 'assurance/**', 'portal/**', '.github/workflows/integration.yml']
+    branches: [main]
   pull_request:
     branches: [main]
-    paths: ['eng/integrate.py', 'eng/packages.py', 'eng/products.json', 'eng/route.py', 'assurance/**', 'portal/**', '.github/workflows/integration.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +12,27 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 jobs:
+  # Product verification is selected separately. Rebuild the combined feed when
+  # a package input changes, not for a standalone edit to the governance guide.
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      rebuild: ${{ steps.detect.outputs.rebuild }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: detect
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 -B -m unittest discover -s eng -p test_integration_inputs.py
+          python3 -B eng/integration_inputs.py >> "$GITHUB_OUTPUT"
   local-feed:
+    needs: inputs
+    if: needs.inputs.outputs.rebuild == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -52,10 +70,7 @@ jobs:
           mkdir "$RUNNER_TEMP/site"
           git archive "$ARCHIVE" | tar -x -C "$RUNNER_TEMP/site"
           python3 portal/site.py build --sv-archive "$RUNNER_TEMP/site" --quality artifacts/quality --output artifacts/portal
-          python3 portal/site.py build --previous artifacts/portal --product ValueCollections --output artifacts/update
-          python3 portal/site.py build --previous artifacts/update --product ValueCollections --restore artifacts/portal --output artifacts/restore
-          python3 portal/site.py verify artifacts/restore
-          diff -qr artifacts/portal artifacts/restore
+          python3 portal/rollback.py artifacts/portal
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: portal-preview

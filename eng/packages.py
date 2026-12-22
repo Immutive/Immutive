@@ -90,7 +90,7 @@ def sources(folder, feed):
     print("PASS Source Link", len(modules), "modules", sum(counts.values()), "source documents")
 
 
-def pack(feed):
+def pack(feed, *, reviewed_floor=None):
     versions = {}
     for name, dependencies in EXPECTED.items():
         root = {COLL: VC, IMM_ID: IMM}.get(name, SV)
@@ -99,6 +99,8 @@ def pack(feed):
         if name == IMM_ID:
             stamp = subprocess.check_output(["git", "log", "-1", "--pretty=%ct"], cwd=root, text=True)
             flags.append("-p:DeterministicTimestamp=" + stamp.strip())
+        if name == VAL and reviewed_floor:
+            flags.extend(reviewed_floor(versions[INV]))
         run(root, "pack", "src/" + project, "-c", "Release", "-o", feed, *flags)
         added = set(feed.glob("*.nupkg")) - set(versions.values())
         if len(added) != 1:

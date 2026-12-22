@@ -1,7 +1,7 @@
 name: Product checks
 on:
   push:
-    branches: [migration/products, main]
+    branches: [main]
     paths: ['products/**', 'checks/**', 'eng/route.py', 'eng/products.json', 'eng/test_route.py', 'eng/candidate.py', 'eng/packages.py', 'eng/product_ci.py', '.github/workflows/products.yml']
   pull_request:
     branches: [main]

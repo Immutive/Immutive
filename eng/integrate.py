@@ -5,11 +5,12 @@ import json
 from tempfile import TemporaryDirectory
 import shutil
 
+import floor
 import packages
 import route
 
 
-def stage(feed):
+def stage(feed, minimum_file=None, minimum_hash=None):
     if feed.exists() or feed.is_symlink():
         raise ValueError("Start with a new package directory")
     feed.mkdir(parents=True)
@@ -17,7 +18,16 @@ def stage(feed):
         root = Path(tmp)
         local = root / "feed"
         local.mkdir()
-        versions = packages.pack(local)
+        minimum = floor.read_minimum(packages.SV)
+        selected = None
+
+        def dependency(current):
+            nonlocal selected
+            flags, selected = floor.prepare(root / "minimum", minimum, current, minimum_file, minimum_hash)
+            return flags
+
+        versions = packages.pack(local, reviewed_floor=dependency)
+        floor.verify(root / "minimum", minimum, selected)
         head = packages.head()
         products = route.manifest()
         for key, product in products.items():
@@ -37,4 +47,7 @@ def stage(feed):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--feed", required=True, type=Path)
-    stage(parser.parse_args().feed.absolute())
+    parser.add_argument("--minimum-file", type=Path)
+    parser.add_argument("--minimum-sha256")
+    args = parser.parse_args()
+    stage(args.feed.absolute(), args.minimum_file, args.minimum_sha256)

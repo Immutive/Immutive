@@ -2,11 +2,18 @@
 import json
 import os
 from pathlib import Path
+import re
+import subprocess
 import sys
 from urllib.request import Request, urlopen
 
+if __package__:
+    from . import provenance
+else:
+    import provenance
+
 HERE = Path(__file__).resolve().parent
-REPOS = ("StructuralView", "ValueCollections", ".github")
+REPOS = (*provenance.SOURCES, ".github")
 
 
 def get(repo, path):
@@ -41,15 +48,30 @@ def compare(repo, expected, fetch=get):
     return delta
 
 
-def main():
-    data = json.loads((HERE / "upstream.json").read_bytes())
-    source = json.loads((HERE / "provenance.json").read_bytes())
+def verify_imports(data, source, root=HERE.parent):
+    """The migration parents stay fixed. Each later adoption must be present in HEAD."""
     if set(data) != set(REPOS):
         raise ValueError("Missing source")
+    if provenance.git("rev-parse", "--is-shallow-repository", root=root) != "false":
+        raise ValueError("Upstream audit requires fetch-depth 0")
+    for repo in provenance.SOURCES:
+        parent = source["imports"][repo]["head"]
+        adopted = data[repo]["main"]
+        for commit in (parent, adopted):
+            if not isinstance(commit, str) or not re.fullmatch("[0-9a-f]{64}", commit):
+                raise ValueError(f"Expected full commit ID for {repo}")
+        for ancestor, descendant in ((parent, adopted), (adopted, "HEAD")):
+            try:
+                provenance.git("merge-base", "--is-ancestor", ancestor, descendant, root=root)
+            except subprocess.CalledProcessError as error:
+                raise ValueError(f"{repo}: cannot verify {ancestor} as ancestor of {descendant}") from error
+
+
+def main():
+    data = json.loads((HERE / "upstream.json").read_bytes(), object_pairs_hook=provenance.unique)
+    verify_imports(data, provenance.manifest())
     changes = 0
     for repo in REPOS:
-        if repo in source["imports"] and data[repo]["main"] != source["imports"][repo]["head"]:
-            raise ValueError(f"Reconcile the new import first: {repo}")
         delta = compare(repo, data[repo])
         print(repo, json.dumps(delta) if delta else "PASS")
         changes += bool(delta)

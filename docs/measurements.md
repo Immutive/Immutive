@@ -23,9 +23,9 @@
 
 - StructuralView は Windows と Linux の .NET 10 と 11 で各18本、49利用場面。Linux で両ターゲットのプロジェクト参照 Native AOT、追加でカバレッジ、ミューテーション試験、形式検証、性能を確認。新サイトで日英各50例、コードへのリンク322パス、デスクトップとモバイルを検証。
 - ValueCollections の .NET 10 は両 OS で各795件、別の Windows ビルドでは .NET Framework 4.8 の512件に成功。4.7.2 はコンパイルのみ。Linux と Windows の nupkg が同一バイトとは認定していない。
-- Immutability は各構成124判定の試験で偽陽性・偽陰性・ルール誤りが各0件。この例集合の外への保証は含まない。Invariants の生成と編集の検査は両 SDK・OS で成功。
+- Immutability は各構成124判定の試験で偽陽性・偽陰性・ルール誤りが各0件。この例集合の外への保証は含まない。Invariants の生成と編集の検査はnet10.0 と net11.0、両 OS で成功。
 - 9候補を個別の製品単位に分割して内容を検査し、4製品の利用例を外部ソースなしの利用側で実行。Source Link は13モジュール・276文書を Git と照合。候補の報告は20ファイル。既存公開版と再ビルドした同じ版番号の候補を分離した。未確認の品質項目は残る。[品質情報の意味](../assurance/README.md)
-- 旧アーカイブと品質情報を含む統合プレビューは HTML 638件、内部参照22,209件、721ファイル、18,193,531バイト。単一製品の更新と復元後の差分は0。日英の幅390px・1,280px、旧URL 8件と Playground の起動を Chromium で確認。
+- 旧アーカイブと品質情報を含む統合プレビューは HTML 638件、内部参照22,209件、721ファイル、18,193,531バイト。この実行での再生成・復元は同じ入力で差分0。後続の検証では一時コピーで異なる変更を2製品に加え、片方だけを戻す[復帰試験](../portal/rollback.py)を追加。日英の幅390px・1,280px、旧URL 8件と Playground の起動を Chromium で確認。
 - [初回失敗](https://github.com/Immutive/Immutive/actions/runs/50965425353) では未対応のクエリがデモ初期化後も残ると仮定し、[再試験](https://github.com/Immutive/Immutive/actions/runs/50965896481) ではトップと Playground の選択肢を混同した。転送リクエストと表示状態を分け、実際の選択値を使って [再確認](https://github.com/Immutive/Immutive/actions/runs/50966388360) した。製品の実装や公開サイトは変更していない。
 
 ## リリースと保持
