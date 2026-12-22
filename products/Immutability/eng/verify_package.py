@@ -96,7 +96,7 @@ def inspect_package(feed, commit):
         for name in names:
             check(name in (DLL, spec, "_rels/.rels", "[Content_Types].xml", "LICENSE", "LICENSE.txt",
                            "README.md", "README.ja.md", "icon.png")
-                  or re.fullmatch(r"package/services/metadata/core-properties/[a-fA-F0-9]+\.psmdcp", name),
+                  or re.fullmatch(r"package/services/metadata/core-properties/(?:nuget|[a-fA-F0-9]+)\.psmdcp", name),
                   f"Unexpected asset {name}")
         check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
         root = ET.fromstring(archive.read(spec))
@@ -163,6 +163,8 @@ def self_tests():
             inspect_package(feed, sha)
 
         fixture()
+        fixture(extra="package/services/metadata/core-properties/nuget.psmdcp")
+        reject(lambda: fixture(extra="package/services/metadata/core-properties/surprise.psmdcp"))
         reject(lambda: inspect_package(feed, "2" * 40))
         (feed / "extra.nupkg").touch()
         reject(fixture)
@@ -182,7 +184,7 @@ def self_tests():
     reject(lambda: parse_log(sample + "\nCSC : warning AD0001: exception"))
     reject(lambda: parse_log(sample.replace("OptedIn", "Unmarked")))
     check(counts(parse_log(""))["false_negatives"] > 0, "Missing analyzer went undetected")
-    return rejected + 2
+    return rejected + 3
 
 
 def consume(feed, sha256, sdk, tfm):
