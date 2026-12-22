@@ -1,9 +1,11 @@
-name: Local NuGet integration
+name: Four product local NuGet integration
 on:
   push:
-    branches: [poc/monorepo]
+    branches: [pilot/immutability]
     paths:
-      - products/**
+      - products/*/src/**
+      - products/*/Directory.Build.*
+      - products/*/global.json
       - eng/packages.py
       - .github/workflows/package-trial.yml
 permissions:

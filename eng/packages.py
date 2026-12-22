@@ -14,14 +14,16 @@ from zipfile import ZipFile
 PRODUCTS = Path(__file__).resolve().parents[1] / "products"
 SV, VC, IMM = (PRODUCTS / p for p in ("StructuralView", "ValueCollections", "Immutability"))
 CORE, INV, COLL = "Immutive.StructuralView", "Immutive.Invariants", "Immutive.ValueCollections"
+IMM_ID = "Immutive.Immutability"
 VAL, EDIT = CORE + ".Validation", CORE + ".Editing"
 EXPECTED = {
     CORE: set(), INV: set(), VAL: {CORE, INV}, EDIT: {CORE, VAL},
     CORE + ".Blazor": {EDIT}, CORE + ".WinForms": {EDIT}, CORE + ".Wpf": {EDIT},
-    COLL: set(),
+    COLL: set(), IMM_ID: set(),
 }
 
 SMOKE = """
+global using Immutive.Immutability;
 using Immutive.Invariants;
 using Immutive.StructuralView;
 using Immutive.ValueCollections;
@@ -47,7 +49,7 @@ public sealed partial class Window
     private static bool Ordered(int start, int end) => start <= end;
 }
 
-sealed class ImmutableAttribute : Attribute {}
+
 [Immutable] sealed record Good(int Id, string Name);
 """
 
@@ -91,7 +93,7 @@ def sources(folder, feed):
 def pack(feed):
     versions = {}
     for name, dependencies in EXPECTED.items():
-        root = VC if name == COLL else SV
+        root = {COLL: VC, IMM_ID: IMM}.get(name, SV)
         project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
         run(root, "pack", "src/" + project, "-c", "Release", "-o", feed,
             "-p:RepositoryUrl=https://github.com/Immutive/Immutive")
@@ -124,19 +126,16 @@ def pack(feed):
 
 
 def consume(folder, feed, versions):
-    run(IMM, "build", "eng/poc-imm/Analyzer", "-c", "Release")
-    analyzer = IMM / "eng/poc-imm/Analyzer/bin/Release/netstandard2.0/Immutive.Immutability.Analyzers.dll"
     client = folder / "client"
     client.mkdir()
     shutil.copyfile(VC / "global.json", client / "global.json")
-    shutil.copyfile(analyzer, client / analyzer.name)
     refs = "".join(f'<PackageReference Include="{name}" Version="[{versions[name]}]" />'
-                   for name in (CORE, INV, COLL))
+                   for name in (CORE, INV, COLL, IMM_ID))
     (client / "Client.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
       <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
-      <ItemGroup>{refs}<Analyzer Include="{analyzer.name}" /></ItemGroup>
+      <ItemGroup>{refs}</ItemGroup>
     </Project>""", encoding="utf-8")
     (client / "Program.cs").write_text(SMOKE, encoding="utf-8")
     (client / "NuGet.Config").write_text(
@@ -145,10 +144,11 @@ def consume(folder, feed, versions):
     run(client, "restore", "--configfile", "NuGet.Config", "--packages", folder / "empty-cache",
         "--no-http-cache")
     assets = json.loads((client / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
-    required = {key + "/" + versions[key] for key in (CORE, INV, COLL)}
+    required = {key + "/" + versions[key] for key in (CORE, INV, COLL, IMM_ID)}
     assert {k for k in assets["libraries"] if k.startswith("Immutive.")} == required
     run(client, "run", "--no-restore", "-c", "Release")
-    for name, field in [("IMM001", "int[]"), ("IMM002", "IReadOnlyList<int>")]:
+    for name, field in [("IMM001", "int[]"), ("IMM002", "IReadOnlyList<int>"),
+                        ("IMM002", "Immutive.ValueCollections.ValueList<int>")]:
         (client / "Bad.cs").write_text(f"[Immutable] sealed record Bad({field} Data);\n", encoding="utf-8")
         result = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release"], cwd=client,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
