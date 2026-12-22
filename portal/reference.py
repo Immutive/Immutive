@@ -1,0 +1,144 @@
+"""Read the checked-in ValueCollections contracts and release evidence in the preview only."""
+from html import escape
+from pathlib import Path
+import re
+from urllib.parse import urljoin
+
+from companion import REPORT
+from shell import brand, footer, header, preview_products
+
+DOCS = Path(__file__).resolve().parents[1] / "products/ValueCollections/docs"
+SOURCE = "https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/docs/"
+# The two guides use a small subset of Markdown. Never pass through raw HTML or arbitrary URLs.
+TOKEN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)")
+
+
+def inline(text, source):
+    parts, end = [], 0
+    for token in TOKEN.finditer(text):
+        parts.append(escape(text[end:token.start()]))
+        code, strong, label, href = token.groups()
+        if href:
+            url = urljoin(source, href)
+            if not url.startswith("https://"):
+                raise ValueError(f"Invalid reference in {source}")
+            parts.append(f'<a href="{escape(url)}">{inline(label, source)}</a>')
+        elif strong:
+            parts.append(f"<strong>{escape(strong)}</strong>")
+        else:
+            value = escape(code).replace("&lt;", "<wbr>&lt;")
+            parts.append(f"<code>{value}</code>")
+        end = token.end()
+    parts.append(escape(text[end:]))
+    return "".join(parts)
+
+
+def table(block, source, heading):
+    head, align, *rows = [[inline(cell.strip(), source) for cell in line.strip("|").split("|")]
+                          for line in block.splitlines()]
+    if (not rows or any(len(row) != len(head) for row in [align, *rows])
+            or any(not re.fullmatch(r":?-{3,}:?", cell) for cell in align)):
+        raise ValueError(f"Malformed table in {source}")
+    columns = "".join(f'<th scope="col">{name}</th>' for name in head)
+    kind = "metrics" if align[-1].endswith(":") else "contracts" if len(head) == 3 else "facts"
+    body = ""
+    for name, *cells in rows:
+        body += f'<tr><th scope="row">{name}</th>'
+        for label, cell in zip(head[1:], cells):
+            hint = f'<span class="cell-label" aria-hidden="true">{label}</span>' if kind == "contracts" else ""
+            body += f"<td>{hint}<span>{cell}</span></td>"
+        body += "</tr>"
+    return (f'<div class="table-scroll" role="region" aria-labelledby="{heading}" tabindex="0">'
+            f'<table class="{kind}"><thead><tr>{columns}</tr></thead><tbody>{body}</tbody></table></div>')
+
+
+def article(blocks, source):
+    content, toc = [], []
+    anchor = "title"
+    for block in blocks:
+        if block.startswith(("## ", "### ")):
+            level, title = block.split(" ", 1)
+            tag = "h" + str(len(level))
+            anchor = re.sub(r"[^\w]+", "-", title.lower()).strip("-")
+            toc.append(f'<a href="#{anchor}">{escape(title)}</a>')
+            content.append(f'<{tag} id="{anchor}">{escape(title)}</{tag}>')
+        elif block.startswith("|"):
+            content.append(table(block, source, anchor))
+        elif block.startswith("- "):
+            content.append("<ul>" + "".join(f"<li>{inline(line[2:], source)}</li>"
+                                             for line in block.splitlines()) + "</ul>")
+        elif block.startswith("**"):
+            content.append(f'<div class="notice warning" role="note">{inline(block, source)}</div>')
+        else:
+            content.append(f"<p>{inline(block, source)}</p>")
+    return "\n".join(content), "".join(toc)
+
+
+def release(ja):
+    # A fixed release record has bilingual paragraphs and two tables. A structural change
+    # must be reviewed before we can still claim the summary matches this release.
+    source = (DOCS / "quality/1.0.2.md").read_text(encoding="utf-8")
+    title, links, intro_ja, intro_en, checks, coverage, counts, limits_ja, limits_en, identity, assets, note = (
+        source.strip().split("\n\n"))
+    if title != "# Immutive.ValueCollections 1.0.2":
+        raise ValueError("Unexpected release evidence")
+    # Localize paired labels, keeping numeric ratios (e.g. 302 / 312) intact.
+    checks, feed, end = checks.rsplit("|", 2)
+    feed_ja, feed_en = feed.split("。")
+    note_ja, note_en = note.split("。")
+    checks += "|" + (feed_ja + "。" if ja else feed_en) + "|" + end
+    note = note_ja + "。" if ja else note_en
+    sections = links.split(" · ")
+    links = " · ".join([sections[0 if ja else 1], *sections[2:]])
+    blocks = [intro_ja if ja else intro_en, "## 検証結果" if ja else "## Checks", checks, coverage,
+              counts, "**制約と未測定項目** " + limits_ja if ja else "**Measurement limits** " + limits_en,
+              identity, assets, note, links]
+    labels = re.compile(r"([ぁ-んァ-ヶー一-龯]+) / ([A-Za-z]+(?: [A-Za-z]+)*)")
+    return title[2:], [labels.sub(r"\1" if ja else r"\2", block) for block in blocks], REPORT
+
+
+def render(site, lang):
+    ja = lang == "ja"
+    locale = "ja/" if ja else ""
+    rel = "../../../" if ja else "../../"
+    home = rel + locale
+    labels = {"api": "API 契約" if ja else "API contracts", "report": "品質評価報告書" if ja else "Quality report"}
+    for route, label in labels.items():
+        other = rel + "ValueCollections/" + ("" if ja else "ja/") + route + "/"
+        if route == "api":
+            path = f"{lang}/api.md"
+            heading, links, *blocks = (DOCS / path).read_text(encoding="utf-8").strip().split("\n\n")
+            title, source = heading[2:], SOURCE + path
+            # The page header handles language switching locally.
+            blocks.insert(0, links.split(" · ", 1)[1])
+            badge = '<span class="badge">' + ("開発版" if ja else "Development") + "</span>"
+        else:
+            title, blocks, source = release(ja)
+            badge = '<span class="badge stable">' + ("公開版" if ja else "Release") + "</span>"
+        body, toc = article(blocks, source)
+        links = []
+        for name, text in labels.items():
+            current = ' aria-current="page"' if name == route else ""
+            links.append(f'<a href="../{name}/"{current}>{text}</a>')
+        page = f"""<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>{label} · ValueCollections · Immutive</title>
+<link rel="stylesheet" href="{rel}portal.css"></head><body class="docs">
+{header(lang, home, other, "ValueCollections", products=preview_products(site, rel, locale))}
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="ValueCollections">
+<details open><summary>ValueCollections</summary>
+<a href="../">{"概要" if ja else "Overview"}</a>{"".join(links)}
+<a class="download" href="{source}">{"原文" if ja else "View source"} {brand.icon("external", 14)}</a></details></nav>
+<article class="prose reference">
+<div class="report-heading">{badge} {"ValueCollections" if route == "api" else label}</div>
+<h1 id="title">{escape(title)}</h1>
+{body}
+</article>
+<nav class="toc" aria-label="{"目次" if ja else "Contents"}"><strong>{"このページの内容" if ja else "On this page"}</strong>
+{toc}</nav></main>
+{footer(lang, home, "ValueCollections")}</body></html>
+"""
+        folder = site / "ValueCollections" / locale / route
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(page, encoding="utf-8")

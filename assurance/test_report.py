@@ -75,6 +75,17 @@ class Quality(unittest.TestCase):
                 if not link.startswith("https://"):
                     self.assertTrue((path.parent / link).is_file(), link)
 
+    def test_standalone_report_separates_check_results(self):
+        self.build()
+        detail = next(self.out.rglob("report.json"))
+        page = detail.with_name("index.html").read_text(encoding="utf-8")
+        for key in ("--ink:", "--blue:", 'scope="row"', "Checked", "Unverified", "Not applicable",
+                    json.loads(detail.read_bytes())["sha256"]):
+            self.assertIn(key, page)
+        self.assertNotIn('rel="stylesheet"', page)
+        self.assertNotIn("<script", page)
+        self.assertIn('scope="col"', (self.out / "index.html").read_text(encoding="utf-8"))
+
     def test_missing_history_or_profile(self):
         for name in ("history.json", "profiles.json"):
             data = {path: report.read(path) for path in ("history.json", "profiles.json")}

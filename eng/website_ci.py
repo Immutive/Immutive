@@ -26,9 +26,17 @@ def adapt(site, commit):
     source = site / "source.zip"
     subprocess.run(["git", "archive", "--format=zip", "--output", source, f"{commit}:{PRODUCT}"],
                    cwd=ROOT, check=True)
+    # Keep the independent product layout and include its design inputs at this exact revision.
+    design = site / "design.zip"
+    subprocess.run(["git", "archive", "--format=zip", "--output", design, commit, "design"],
+                   cwd=ROOT, check=True)
+    with ZipFile(design) as shared, ZipFile(source, "a") as target:
+        for entry in shared.infolist():
+            target.writestr(entry, shared.read(entry))
+    design.unlink()
     with ZipFile(source) as archive:
         members = set(archive.namelist())
-        if not {"LICENSE", "global.json", "StructuralView.slnx"} <= members or archive.testzip():
+        if not {"LICENSE", "global.json", "StructuralView.slnx", "design/brand.py", "design/components.css"} <= members or archive.testzip():
             raise ValueError("Incomplete source download")
 
     def rebase(text):

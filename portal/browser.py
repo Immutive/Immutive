@@ -1,5 +1,6 @@
 """Check a verified site over loopback, or opt into the fixed project URL after deployment."""
 import argparse
+import os
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -54,12 +55,57 @@ def serve(site, project=False, published=False):
 def check_page(page, lang, screens, name):
     expect(page.locator("html")).to_have_attribute("lang", lang)
     expect(page.locator("h1")).to_be_visible()
+    page.evaluate("document.fonts.ready")
+    expect(page.locator("h1")).to_have_css("color", "rgb(16, 26, 50)")
+    expect(page.locator("header")).to_have_css("position", "sticky")
+    if not page.evaluate("document.fonts.check('16px Inter')"):
+        raise AssertionError("Brand font failed to load")
     extra = page.evaluate("document.documentElement.scrollWidth - innerWidth")
     if extra > 1:
         raise AssertionError(f"{page.url} overflows viewport by {extra}px")
     if screens:
         page.screenshot(path=screens / f"{name}-{lang}-{page.viewport_size['width']}.png",
-                        full_page=True, animations="disabled")
+                        full_page=name != "api", animations="disabled")
+
+
+def check_navigation(page):
+    """Exercise the disclosure, focus return, code example and deep link without a mouse."""
+    expect(page.locator(".hero p")).to_have_css("color", "rgb(52, 66, 91)")
+    expect(page.locator(".hero .primary")).to_have_css("background-color", "rgb(33, 86, 223)")
+    expect(page.locator(".hero pre")).to_have_css("background-color", "rgb(17, 29, 53)")
+    expect(page.locator(".output code")).to_have_text("True")
+    if not page.evaluate("""() => {
+        const h = document.querySelector('.hero h1'), style = getComputedStyle(h);
+        return h.offsetHeight <= 2.1 * parseFloat(style.lineHeight) &&
+          [...document.fonts].filter(f => f.status === 'loaded').length >= 2;
+    }"""):
+        raise AssertionError("Unexpected heading wrap or unloaded fonts")
+    menu = page.locator("#menu")
+    switch = page.locator(".switcher summary")
+    mobile = page.viewport_size["width"] in (390, 768)
+    if not mobile:
+        expect(menu).to_be_hidden()
+    if mobile:
+        menu.press("Enter")
+        expect(switch).to_be_focused()
+    switch.press("Enter")
+    page.keyboard.press("Tab")
+    first = page.locator(".switcher a").first
+    expect(first).to_be_focused()
+    expect(first).to_have_text("StructuralView")
+    expect(first).to_have_css("outline-style", "solid")
+    page.keyboard.press("Escape")
+    expect(switch).to_be_focused()
+    expect(first).to_be_hidden()
+    if mobile:
+        page.keyboard.press("Escape")
+        expect(menu).to_be_focused()
+    page.locator(".hero .primary").press("Enter")
+    expect(page.locator("#libraries")).to_be_in_viewport()
+    page.keyboard.press("/")
+    expect(page.locator("#query")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#search")).to_be_hidden()
 
 
 def check_portal(page, base, root, lang, screens):
@@ -68,20 +114,35 @@ def check_portal(page, base, root, lang, screens):
     home = base + locale
     page.goto(home)
     check_page(page, lang, screens, "home")
-    cards = page.locator("article h2 a")
-    expect(cards).to_have_count(len(PRODUCTS))
+    check_navigation(page)
+    destinations = page.locator(".destination a")
+    expect(destinations).to_have_count(len(PRODUCTS))
     sv = base if (root / "StructuralView").is_dir() else "https://immutive.github.io/"
-    if urljoin(home, cards.first.get_attribute("href")) != sv + "StructuralView/" + locale:
+    if urljoin(home, destinations.first.get_attribute("href")) != sv + "StructuralView/" + locale:
         raise AssertionError("Incorrect StructuralView URL")
     for product in PRODUCTS[1:]:
-        cards.filter(has_text=product).click()
+        destinations.filter(has_text=product).click()
         expect(page).to_have_url(base + product + "/" + locale)
         check_page(page, lang, screens, product)
         expect(page.locator("pre code")).to_be_visible()
-        page.locator("header a").last.click()
+        switcher = page.locator(".switcher a").first
+        if urljoin(page.url, switcher.get_attribute("href")) != sv + "StructuralView/" + locale:
+            raise AssertionError(f"{product} changed the StructuralView destination")
+        page.locator("#locale-switch").click()
         expect(page.locator("html")).to_have_attribute("lang", other)
-        page.locator("header a").last.click()
-        page.locator("header a").nth(1).click()
+        page.locator("#locale-switch").click()
+        if product == "ValueCollections" and (root / product / "api").exists():
+            for name in ("api", "report"):
+                page.locator(f'.start-links a[href="{name}/"]').click()
+                check_page(page, lang, screens, name)
+                expect(page.locator(".prose table").first).to_be_visible()
+                expect(page.locator(".sidebar [aria-current]")).to_have_count(1)
+                page.go_back()
+        expect(page.locator("html")).to_have_attribute("lang", lang)
+        # A new document can be visible before its stylesheet hides the menu.
+        if page.viewport_size["width"] in (390, 768):
+            page.locator("#menu").click()
+        page.locator('#primary > a[href$="#quality"]').click()
         expect(page).to_have_url(home + "#quality")
         expect(page.locator("#quality")).to_be_in_viewport()
         page.locator("header a").first.click()
@@ -96,6 +157,7 @@ def check_search(page, base, root, lang, screens):
     locale = "ja/" if lang == "ja" else ""
     home = base + locale
     page.goto(home)
+    page.locator("#search-open").click()
     query, stage, hits = page.locator("#query"), page.locator("#stage"), page.locator("#hits a")
     query.fill("ＩＭＭ００２")
     expect(hits.first).to_have_attribute("href", base + "Immutability/" + locale)
@@ -126,6 +188,8 @@ def check_search(page, base, root, lang, screens):
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(page.locator("h1").first).to_be_visible()
         page.goto(home)
+    if page.locator("#search").is_visible():
+        page.keyboard.press("Escape")
     page.locator("#versions summary").click()
     expect(page.locator("#versions dd").first).to_be_visible()
     missing = page.goto(base + "absent/old/entry.html")
@@ -141,9 +205,11 @@ def check_companion(page, base, lang, screens):
     home = base + locale
     page.goto(home)
     check_page(page, lang, screens, "organization")
-    expect(page.locator("article h2 a")).to_have_count(3)
-    expect(page.locator("article h2 a").first).to_have_attribute(
+    expect(page.locator(".destination a")).to_have_count(3)
+    expect(page.locator(".destination a").first).to_have_attribute(
         "href", "https://immutive.github.io/StructuralView/" + locale)
+    check_navigation(page)
+    page.locator("#search-open").click()
     expect(page.locator("#stage option")).to_have_count(3)
     query, hits = page.locator("#query"), page.locator("#hits a")
     query.fill("TryCreate")
@@ -154,7 +220,9 @@ def check_companion(page, base, lang, screens):
     page.locator("#stage").select_option("stable")
     expect(hits).to_have_count(3)
     expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
-    page.locator("header a").last.click()
+    page.keyboard.press("Escape")
+    expect(page.locator("#search-open")).to_be_focused()
+    page.locator("#locale-switch").click()
     expect(page.locator("html")).to_have_attribute("lang", "en" if locale else "ja")
     missing = page.goto(base + "absent/previous/")
     if missing.status != 404:
@@ -202,10 +270,12 @@ def run(root, screens, published=False):
             raise ValueError("Keep screenshots outside the site")
         screens.mkdir(parents=True, exist_ok=True)
     with serve(root, mode == "project", published) as base, sync_playwright() as driver:
-        browser = driver.chromium.launch()
+        browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH"))
         try:
-            for width in (390, 1280):
-                page = browser.new_page(viewport={"width": width, "height": 900}, service_workers="block")
+            for width, height in ((390, 844), (768, 1024), (1280, 900), (1920, 1080)):
+                page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base)
                            else route.abort())
                 for lang in ("ja", "en"):
@@ -217,6 +287,8 @@ def run(root, screens, published=False):
                 print(f"Verified both languages at {width}px")
                 if width == 1280 and (root / "StructuralView").is_dir():
                     check_aliases(page, base, root)
+                if errors:
+                    raise AssertionError(errors)
                 page.close()
         finally:
             browser.close()

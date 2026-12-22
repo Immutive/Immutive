@@ -1,0 +1,14 @@
+/* Interactive code, comparison and result panes. */
+:root{
+  --workspace-shadow:0 6px 22px #152c5d0b,0 1px 3px #152c5d08;
+  --editor-text:#cfd9ed;
+  --editor-muted:#afbeda;
+  --editor-number:#96a9c9;
+  --editor-accent:#9dbbff;
+  --editor-divider:#ffffff22;
+  --editor-hover:#ffffff18;
+  --editor-selected:#314668;
+  --editor-selected-line:#7792be;
+  --editor-change:#203a66;
+  --editor-link:#3967ac;
+}

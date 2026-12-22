@@ -13,6 +13,7 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
+from design import brand
 from eng import route
 
 require = route.require
@@ -63,18 +64,49 @@ def encode(data):
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
 
 
-def html(title, content):
-    return (f"""<!doctype html><html lang="ja"><meta charset="utf-8">
+def html(title, content, styles):
+    # Candidate reports can be opened from a standalone archive or a portal snapshot.
+    # Embed the same rules at build time so an old report never picks up a later theme.
+    heading = re.sub(r"\.(?=[A-Z])", ".<wbr>", escape(title))
+    return f"""<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{escape(title)} · Immutive</title>
-<style>
-body{{max-width:56rem;margin:auto;padding:1.2rem;color:#203448;font:1rem/1.6 system-ui;overflow-wrap:anywhere}}
-h1{{font-size:clamp(1.3rem,4vw,2rem)}} h2{{font-size:1.2rem;margin-top:1.7rem}}
-a{{color:#006b68}} article{{border-top:1px solid #ccdadd;padding:.7rem 0}}
-strong{{color:#794500}} code{{font-size:.9rem}}
-</style><main><small>IMMUTIVE · QUALITY</small><h1>{escape(title)}</h1>""" +
-            content + "</main></html>\n").encode()
+<title>{escape(title)} · Immutive</title><style>{styles}</style></head>
+<body><header><div class="wrap bar">{brand.logo("https://immutive.github.io/Immutive/ja/")}</div></header>
+<main class="wrap prose report">
+<div class="report-heading"><span class="badge">開発候補 / Candidate</span> 公開判定なし / No release approval</div>
+<h1>{heading}</h1>
+{content}</main></body></html>
+""".encode()
+
+
+CHECKS = {
+    "package_identity": "ID・版・ソース / Package identity and source",
+    "assemblies_present": "同梱 DLL / Assemblies",
+    "dependency_scope": "製品依存 / Dependencies",
+    "contracts": "契約 / Contracts",
+    "coverage": "カバレッジ / Coverage",
+    "performance": "性能 / Performance",
+    "compatibility": "互換性 / Compatibility",
+    "adoption_cost": "導入負担 / Adoption cost",
+    "published_signature": "公開後の署名 / Post-release signature",
+}
+STATES = {
+    "pass": "確認済み / Checked",
+    "unverified": "未確認 / Unverified",
+    "not-applicable": "対象外 / Not applicable",
+}
+
+
+def results(checks):
+    require(set(checks) == set(CHECKS) and set(checks.values()) <= STATES.keys(), "Unknown check or state")
+    rows = []
+    for state, label in STATES.items():
+        items = [name for key, name in CHECKS.items() if checks[key] == state]
+        if items:
+            rows.append(f'<tr><th scope="row" class="{state}">{label}</th><td>{" · ".join(items)}</td></tr>')
+    return ('<table><thead><tr><th scope="col">結果 / Status</th><th scope="col">項目 / Scope</th>'
+            '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>')
 
 
 def reference(r):
@@ -103,9 +135,13 @@ def render(feed, commit):
                 and old["source"].startswith("https://github.com/Immutive/"), "Invalid comparison record")
     index = dict(schema=1, commit=commit, packages=[], history=history, publication=False)
     files = {}
-    nav = ["<p><strong>開発候補 / Development candidates</strong> · 公開判定なし / No release approval</p>",
-           "<p>同じ版番号の過去記録は別欄を参照。Earlier builds are listed separately.</p>",
-           '<a href="index.json">JSON</a>']
+    styles = brand.stylesheet() + brand.css("reports.css")
+    nav = ['<p>同じ版番号の過去記録は別欄を参照。Earlier builds are listed separately. '
+           '<a href="index.json">JSON</a></p>',
+           '<div class="table-scroll" role="region" tabindex="0" aria-label="パッケージ / Packages">'
+           '<table class="packages"><thead><tr><th scope="col">パッケージ / Package</th>'
+           '<th scope="col">版 / Version</th><th scope="col">対象 / Scope</th>'
+           '<th scope="col">容量 / Bytes</th></tr></thead><tbody>']
     for row in packed(products, feed, commit):
         package, version = row["id"], row["version"]
         tests, scope, limits = profiles[package]
@@ -126,30 +162,28 @@ def render(feed, commit):
                               "published_signature": "not-applicable"},
                       scope=scope, pending=limits)
         files[path + "report.json"] = encode(report)
-        data = (f'<a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
-                f' · <a href="{method}">再現手順 / Reproduce</a>'
-                '<p><strong>開発候補 / Candidate</strong> · ローカルのファイルを照合。'
-                'Local package inspection only.</p>'
+        data = (f'<p><a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
+                f' · <a href="{method}">再現手順 / Reproduce</a></p>'
+                '<h2>パッケージの照合 / Package checks</h2>'
+                + results(report["checks"])
+                + '<div class="notice warning" role="note"><strong>未確認 / Unverified</strong> · '
+                f'<a href="{escape(source)}">{escape(scope)}</a> · {escape(limits)}</div>'
+                + '<h2>対象 / Identity</h2>'
                 f'<p>Commit <code>{commit}</code><br>SHA-256 <code>{row["sha256"]}</code><br>'
                 f'{row["bytes"]:,} B · {escape(row["license"])}</p>'
-                '<h2>確認済み / Checked</h2><p>ID、版、リポジトリ、コミット、製品依存、同梱 DLL。'
-                'Identity, source, internal dependencies and DLL inventory.</p>'
+                '<h3>同梱 DLL / Assemblies</h3>'
                 + "".join(f'<div><code>{escape(n)}</code></div>' for n in row["assets"])
-                + '<p>依存 / Dependencies</p>'
+                + '<h3>依存 / Dependencies</h3>'
                 + ("".join(f'<div><code>{escape(n)} {escape(v)}</code></div>'
                            for n, v in row["dependencies"]) or "なし / None")
-                + '<h2>この報告での未確認事項 / Not verified here</h2>'
-                f'<p><a href="{escape(source)}">{escape(scope)}</a> · {escape(limits)} · '
-                'カバレッジ・性能・互換性・導入負担 / Coverage, performance, compatibility, adoption cost.</p><p>配布前のため公開後の署名照合は対象外。'
-                'Post-release signature checks do not apply.</p>'
-                '<h2>過去の別ビルド / Other builds</h2>'
+                + '<h2>過去の別ビルド / Other builds</h2>'
                 + ("".join(reference(item) for item in evidence) or "記録なし / No linked record"))
-        files[path + "index.html"] = html(package + " " + version, data)
-        nav.append(f'<article><a href="{summary["report"]}">{package} {version}</a>'
-                   f'<br>{escape(scope)} · {row["bytes"]:,} B</article>')
-    nav.append("<h2>過去の別ビルド / Other builds</h2>")
+        files[path + "index.html"] = html(package + " " + version, data, styles)
+        nav.append(f'<tr><th scope="row"><a href="{summary["report"]}">{package}</a></th>'
+                   f'<td>{version}</td><td>{escape(scope)}</td><td>{row["bytes"]:,}</td></tr>')
+    nav.append("</tbody></table></div><h2>過去の別ビルド / Other builds</h2>")
     nav.extend(reference(ref) for ref in history)
-    files["index.html"] = html("品質報告 / Quality", "".join(nav))
+    files["index.html"] = html("品質評価報告書 / Quality reports", "".join(nav), styles)
     files["index.json"] = encode(index)
     return files
 

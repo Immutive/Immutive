@@ -10,6 +10,8 @@ import shutil
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, urlsplit
 
+from branding import brand
+
 DEFAULT_URL = "https://immutive.github.io/StructuralView/"
 VERSION = re.compile(r"[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2}")
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
@@ -170,17 +172,17 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
                 target = "concepts/" if (root / lang / "concepts/index.html").exists() else ""
                 redirect(alias, "../" * (1 + lang.count("/")) + prefix(latest or "next") + "/" + lang + target)
         # GitHub serves the same error document from any depth. Use the project's base path.
-        start = escape(base.path.rstrip("/") + "/")
+        start = base.path.rstrip("/") + "/"
+        # This page is assembled outside the archive. The default version may predate the shared CSS.
+        page = brand.not_found(start, start + "ja/", title="StructuralView",
+                               extra_html='<a href="https://github.com/Immutive/StructuralView/tags">v0 · GitHub tags</a>')
+        (root / "404.css").write_text(brand.stylesheet(fonts="next/assets"), encoding="utf-8")
         (root / "404.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{escape(start)}404.css">
 <title>Page unavailable · StructuralView</title></head>
-<body style="font:1rem/1.65 system-ui;max-width:38rem;padding:3rem 6%;margin:auto;color:#101a32">
-<main><h1>StructuralView · 404</h1>
-<p>This link may refer to an earlier version. <a href="{start}">Open the current documentation</a></p>
-<p lang="ja">このページは移動したか、旧版の資料です。<a href="{start}ja/">現在のドキュメントへ</a></p>
-<a href="https://github.com/Immutive/StructuralView/tags">v0 · GitHub tags</a></main></body></html>""",
-                                       encoding="utf-8")
+<body>{page}</body></html>""", encoding="utf-8")
         write_json(root / "versions.json", {"latest": latest, "versions": versions})
         size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
         print(f"{len(versions)} builds, {size:,} / {budget:,} bytes. Default {latest or 'next'}")

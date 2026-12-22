@@ -41,6 +41,10 @@ def write_catalog(site, lang, info):
     add("ValueCollections 1.0.2", "品質報告" if ja else "Quality report", "stable",
         "https://github.com/Immutive/ValueCollections/blob/main/docs/quality/1.0.2.md",
         "release quality 品質 成績")
+    for section, kind, label in (("api", "dev", "API"), ("report", "stable", "1.0.2 · " + ("品質報告" if ja else "Quality report"))):
+        target = f"ValueCollections/{locale}{section}/"
+        if (site / target / "index.html").is_file():
+            add("ValueCollections " + label, "Immutive.ValueCollections", kind, target, NAMES["ValueCollections"])
     versions = json.loads((sv / "versions.json").read_bytes())["versions"] if sv.exists() else ["next"]
     links = []
     for version in versions:
@@ -80,25 +84,26 @@ def form(rel, lang, companion=False):
                f'<option value="dev">{t("開発版", "Development")}</option>'
                f'<option value="candidate">{t("品質評価の候補", "Quality candidates")}</option>')
     sample = t("例　差分、TryCreate、ValueList","Try diff, TryCreate or ValueList")
-    return f"""<form role="search" id="lookup" data-root="{rel or './'}" hidden>
-<label for="query">{t("製品・ガイド・品質報告を検索", "Search products, guides and quality reports")}</label>
-<div class="fields"><input type="search" id="query" placeholder="{sample}" maxlength="100">
+    from brand import icon
+    return f"""<dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="{rel or './'}" hidden>
+<div class="search-heading"><label id="search-title" for="query">{t("製品・ガイド・品質報告を検索", "Search products, guides and quality reports")}</label>
+<button type="button" aria-label="{t('閉じる','Close')}" id="close-search">{icon('close')}</button></div>
+<div class="fields">{icon('search',22)}<input type="search" id="query" placeholder="{sample}" maxlength="100">
 <select id="stage" aria-label="{t("対象の版", "Version scope")}">
 <option value="all">{t("すべての版", "All versions")}</option>
 <option value="stable">{t("公開版", "Released")}</option>
 {options}</select></div>
 <p role="status" id="found"></p><ul id="hits"></ul>
-<button type="button" id="more" hidden>{t("さらに表示", "Show more")}</button></form>
+<button type="button" id="more" hidden>{t("さらに表示", "Show more")}</button></form></dialog>
 <script defer src="{rel}lookup.js"></script>"""
 
 
 def not_found(site, base="/"):
+    from brand import not_found
     # A missing URL can be several directories deep. Always return to the host-specific entry point.
     (site / "404.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>404 · Immutive</title>
-<link rel="stylesheet" href="{base}portal.css"></head><body><main>
-<p class="eyebrow">Immutive · 404</p><h1>Page not found</h1>
-<p><a href="{base}">Search the documentation</a></p>
-<p lang="ja">ページが見つかりません。<a href="{base}ja/">日本語で検索する</a></p>
-</main></body></html>""", encoding="utf-8")
+<link rel="stylesheet" href="{base}portal.css"></head><body>
+{not_found(base, base+"ja/")}</body></html>""", encoding="utf-8")

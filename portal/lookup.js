@@ -1,6 +1,7 @@
 (() => {
   const el = id => document.getElementById(id);
   const form = el("lookup");
+  const dialog = el("search");
   const query = el("query");
   const stage = el("stage");
   const lang = document.documentElement.lang;
@@ -35,6 +36,29 @@
     el("more").hidden = rows.length <= limit;
   }
   form.hidden = false;
+  const open = () => {
+    dialog.showModal();
+    (query.disabled ? el("close-search") : query).focus();
+  };
+  el("search-open").addEventListener("click", open);
+  el("close-search").addEventListener("click", () => dialog.close());
+  document.addEventListener("keydown", e => {
+    if (e.key === "/" && !dialog.open && !e.altKey && !e.ctrlKey && !e.metaKey &&
+        !e.target.closest("input, textarea, select, [contenteditable]")) {
+      e.preventDefault();
+      open();
+    }
+  });
+  dialog.addEventListener("keydown", e => {
+    // On search inputs Chromium otherwise consumes the first Escape to clear the text.
+    if (e.key === "Escape" && !e.isComposing) {
+      e.preventDefault();
+      dialog.close();
+    }
+  });
+  dialog.addEventListener("click", e => {
+    if (e.target === dialog || e.target.closest("#hits a")) dialog.close();
+  });
   form.addEventListener("submit", e => e.preventDefault());
   fetch(new URL("catalog." + lang + ".json", root)).then(r => {
     if (!r.ok) throw Error("Unavailable");
@@ -47,7 +71,7 @@
     refresh();
   }).catch(() => {
     query.disabled = stage.disabled = true;
-    el("found").textContent = ja ? "検索を読み込めません。下の製品一覧から開いてください。" :
-                                   "Search unavailable. Browse the product links below.";
+    el("found").textContent = ja ? "検索を読み込めません。製品一覧から開いてください。" :
+                                   "Search unavailable. Browse the product links.";
   });
 })();

@@ -1,7 +1,9 @@
 """Static Japanese and English product entry points for the migration preview."""
 from html import escape
 from pathlib import Path
-import shutil
+import landing
+import reference
+from shell import brand, header, footer, link, preview_products
 
 import catalog
 from companion import render as render_companion
@@ -12,6 +14,9 @@ IMM = "https://github.com/Immutive/Immutive/"
 EXAMPLES = {
     "Invariants": """using Immutive.Invariants;
 
+var valid = Window.TryCreate(20, 10, out _, out _);
+System.Console.WriteLine(valid);
+
 [GenerateInvariantFactory]
 public sealed partial class Window
 {
@@ -20,9 +25,7 @@ public sealed partial class Window
 
     [Invariant(nameof(Start), nameof(End), Code = "Order")]
     private static bool Ordered(int start, int end) => start <= end;
-}
-
-// Window.TryCreate(20, 10, out _, out _) → false""",
+}""",
     "ValueCollections": """using System;
 using Immutive.ValueCollections;
 
@@ -38,13 +41,13 @@ using Immutive.Immutability;
 }
 
 
-def link(url, label):
-    return f'<a href="{escape(url, quote=True)}">{escape(label)}</a>'
-
-
 def render(site, refresh, companion=False, base="/"):
-    shutil.copyfile(Path(__file__).with_name("portal.css"), site / "portal.css")
-    shutil.copyfile(Path(__file__).with_name("lookup.js"), site / "lookup.js")
+    folder = Path(__file__).parent
+    styles = brand.stylesheet() + brand.css(folder / "portal.css")
+    if not companion:
+        styles += brand.css("reports.css")
+    (site / "portal.css").write_text(styles, encoding="utf-8")
+    (site / "lookup.js").write_text(brand.script() + (folder / "lookup.js").read_text(encoding="utf-8"), encoding="utf-8")
     catalog.not_found(site, base)
     for ja in (False, True):
         lang = "ja" if ja else "en"
@@ -54,12 +57,12 @@ def render(site, refresh, companion=False, base="/"):
             return japanese if ja else english
 
         info = {
-            PRODUCTS[0]: (t("構造を比較・編集する", "Compare and edit structured data"),
+            PRODUCTS[0]: (t("モデルの差分を表示・編集する", "Compare and edit structured data"),
                           t("一度定義したスキーマで、ツリーや表の表示、差分の比較、下書きの編集ができます。", "Use one schema for trees, tables, change tracking and draft editing.")),
-            PRODUCTS[1]: (t("生成時に条件を検証する", "Validate at construction"),
-                          t("開始≦終了のように複数の値にまたがる規則を定義し、条件を満たすときだけモデルを生成します。", "Enforce rules across fields, such as start ≤ end. Only valid input produces a model.")),
+            PRODUCTS[1]: (t("不正な値での生成を防ぐ", "Validate at construction"),
+                          t("開始日が終了日を超えていないかなど、複数の項目にまたがる条件を検証します。", "Enforce rules across fields, such as start ≤ end. Only valid input produces a model.")),
             PRODUCTS[2]: (t("コレクションを値で比較する", "Compare collections by value"),
-                          t("配列とツリーなど、内部表現が異なるリストも同じ内容と比較規則で比較できます。", "Compare lists across storage types using their contents and equality policies.")),
+                          t("内部のデータ構造が違うリストでも、要素の並びと比較規則が同じなら等しいと判定します。", "Compare lists across storage types using their contents and equality policies.")),
             PRODUCTS[3]: (t("可変状態をビルド時に検出する", "Detect mutable state during builds"),
                           t("属性を付けた型を解析し、書き換え可能な状態と、不変性が未確認の状態を区別します。", "Opt in with an attribute to distinguish writable state from unverified state.")),
         }
@@ -71,15 +74,17 @@ def render(site, refresh, companion=False, base="/"):
             "ValueCollections": t("インターフェース型の比較には Equals を使います。要素自体の不変性は別途確認してください。", "Use Equals on interface values. Verify the immutability of elements separately."),
             "Immutability": t("開発候補 0.1.0-dev.1。IMM001 は可変、IMM002 は未確認です。警告なしでも所有権やスレッド安全性は保証しません。", "Development candidate 0.1.0-dev.1. IMM001 means mutable, IMM002 means unverified. A clean build does not establish ownership or thread safety."),
         }
+        if "ValueCollections" in refresh:
+            reference.render(site, lang)
         versions = catalog.write_catalog(site, lang, info)
         for product in ["", *refresh]:
             if product == PRODUCTS[0]:
                 continue
             section = product + "/" if product else ""
             rel = "../" * (bool(product) + ja)
-            sv = (rel + "StructuralView/" if (site / "StructuralView").exists()
-                  else "https://immutive.github.io/StructuralView/")
             home = rel + locale or "./"
+            products = preview_products(site, rel, locale)
+            sv = products["StructuralView"].removesuffix(locale)
             report = t("品質報告", "Quality reports")
             sample = t("使用例", "Example")
             heading = product or t("不変なモデルを扱う .NET ライブラリ", ".NET libraries for immutable models")
@@ -87,27 +92,30 @@ def render(site, refresh, companion=False, base="/"):
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{escape(heading)} · Immutive</title>
 <link rel="stylesheet" href="{rel}portal.css"></head><body>
-<header><nav>{link(home, "Immutive")}{link(home+"#quality", report)}
-{link(rel+section+other or "./", t("English", "日本語"))}</nav></header><main>
-<p class="eyebrow">.NET &nbsp; / &nbsp; {t("ドキュメントのプレビュー", "Documentation preview")}</p>
-<h1>{escape(heading)}</h1>"""
+"""
             if product:
+                page += header(lang, home, rel + section + other, product, products=products)
                 label, desc = info[product]
-                page += f'<h2>{label}</h2><p>{desc}</p><h2>{sample}</h2><pre><code>{escape(EXAMPLES[product])}</code></pre><p>{notes[product]}</p>'
+                result = {
+                    "Invariants": "False",
+                    "ValueCollections": "True",
+                    "Immutability": "IMM001 · IMM002",
+                }[product]
+                page += f"""<main class="wrap portal product" id="main" tabindex="-1">
+<span class="badge">{t("ドキュメントのプレビュー", "Documentation preview")}</span>
+<h1>{escape(heading)}</h1><h2>{label}</h2><p>{desc}</p>
+<figure class="preview"><figcaption>C# · {sample}</figcaption>{landing.code(EXAMPLES[product])}
+<div class="output">{t("結果","Result")}<code>{result}</code></div></figure>
+<div role="note" class="notice">{notes[product]}</div>"""
                 guides = {
                     "Invariants": link(sv + "next/" + locale + "invariants/", t("生成と検証のガイド", "Construction guide")),
-                    "ValueCollections": link(VC + "blob/main/docs/" + lang + "/api.md", "API") + " · " +
+                    "ValueCollections": link("api/", "API") + link("report/", t("公開版の品質報告", "Release report")) + link(VC + "blob/main/docs/" + lang + "/api.md", t("API 原文", "API source")) +
                                         link(VC + "blob/main/docs/" + lang + "/quality.md", t("過去版と ZIP の読み方", "Archives and ZIP reports")),
                     "Immutability": link(IMM + "blob/51fdba6f681d9ca3dfebe69e28ce61353aa1b4c6f3c44d9ebab9a0cee27e94b3/products/Immutability/README.md", t("試作の仕様と制限", "Pilot scope and limitations")),
                 }
-                page += f'<nav>{guides[product]} {link(home + "#quality", report)}</nav>'
+                page += f'<nav class="start-links">{guides[product]} {link(home + "#quality", report)}</nav>'
             else:
-                page += catalog.form(rel, lang)
-                page += '<section class="products">'
-                for name, (purpose, desc) in info.items():
-                    href = sv + locale if name == PRODUCTS[0] else rel + name + "/" + locale
-                    page += f'<article><h2>{link(href, name)}</h2><strong>{purpose}</strong><p>{desc}</p></article>'
-                page += f'</section><aside>{link(sv + "next/" + locale + "playground/", t("ブラウザーで C# を実行する", "Run C# in the playground"))}</aside>'
+                page += landing.start(lang, home, rel + other or "./", info, products, sv + "next/" + locale + "playground/")
                 page += '<details id="versions"><summary>' + t("製品と版を選ぶ", "Browse by product and version") + '</summary><dl>'
                 versions_for = {
                     "StructuralView": [(url if url.startswith("https:") else rel + url,
@@ -121,10 +129,10 @@ def render(site, refresh, companion=False, base="/"):
                 for name, choices in versions_for.items():
                     page += '<div><dt>' + name + '</dt><dd>' + " · ".join(link(url, label) for url, label in choices) + '</dd></div>'
                 page += '</dl></details>'
-                page += f'<h2 id="quality">{report}</h2>'
+                page += f'<section class="resources"><h2 id="quality">{report}</h2>'
                 page += '<p>' + t("採用した ID と版を照合してください。候補の検証結果は正式版の保証には使えません。", "Match both package ID and version. Candidate results do not certify a release.") + '</p>'
                 if (site / "quality/index.html").is_file():
-                    page += '<aside>' + link(rel + "quality/", t("今回のパッケージ別候補報告を開く", "Browse current package candidates")) + '</aside>'
+                    page += '<p>' + link(rel + "quality/", t("今回のパッケージ別候補報告を開く", "Browse current package candidates")) + '</p>'
                     page += '<details><summary>' + t("コミット別の候補報告", "Candidates by commit") + '</summary><ul>'
                     for path in sorted((site / "quality").glob("*/*/candidate/*/index.html")):
                         package, version, _, commit, _ = path.relative_to(site / "quality").parts
@@ -132,14 +140,19 @@ def render(site, refresh, companion=False, base="/"):
                     page += "</ul></details>"
                 qa_path = "next/quality/invariants/report.html"
                 qa_base = sv if (site / "StructuralView" / qa_path).is_file() else catalog.EXTERNAL
+                vc_report = f"ValueCollections/{locale}report/"
+                local_report = (site / vc_report / "index.html").is_file()
                 rows = [
-                    ("ValueCollections", t("公開版 1.0.2", "Release 1.0.2"), VC + "blob/main/docs/quality/1.0.2.md"),
+                    ("ValueCollections", t("公開版 1.0.2", "Release 1.0.2"), rel + vc_report if local_report else VC + "blob/main/docs/quality/1.0.2.md"),
                     ("Invariants", t("開発候補", "Development candidate"), qa_base + qa_path),
                     ("Immutability", t("候補 0.1.0-dev.1 · JSON", "Candidate 0.1.0-dev.1 · JSON"), rel + "Immutability/candidate.json"),
                     ("StructuralView", t("配布履歴とリリースノート", "Release history and notes"), "https://github.com/Immutive/StructuralView/releases"),
                 ]
                 page += '<dl>' + ''.join(f'<div><dt>{name}</dt><dd>{link(url, label)}</dd></div>' for name, label, url in rows) + '</dl>'
-            page += f'</main><footer>{link("https://github.com/Immutive", "GitHub")} · {link("https://github.com/Immutive/.github/blob/main/docs/quality.md", t("品質保証方針", "Quality policy"))}</footer></body></html>\n'
+                if local_report:
+                    page += link(VC + "blob/main/docs/quality/1.0.2.md", t("ValueCollections 報告原文", "ValueCollections source report"))
+                page += '</section>'
+            page += '</main>' + footer(lang, home, product) + '</body></html>\n'
             dest = site / section / locale
             dest.mkdir(parents=True, exist_ok=True)
             (dest / "index.html").write_text(page, encoding="utf-8")

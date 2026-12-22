@@ -15,3 +15,9 @@
 3. 検査範囲は [変更判定](docs/routing.md) に従う。製品の変更後に `python3 eng/route.py --audit` を実行。共通変更は `python3 -B -m unittest discover -s eng` と関連する統合試験を行い、証拠と残作業を同じ Issue にまとめる。
 4. 方針改訂は変更の影響を4製品ごとに確認し、同一 PR で採用版、製品ガイド、テンプレート、[適用記録](eng/provenance.json) と必要な検査を更新する。週次の差分と `eng/upstream.py` の未解決事項は #3 に集約。共通側の対象は [反映先の設定](https://github.com/Immutive/.github/blob/main/policy/target.txt) で確認する。旧2製品への新規同期は行わない。
 5. 配布・権限変更・削除・本番切替は承認の範囲を個別に照合する。未回答で実行しない。技術的に検証できる作業は継続する。
+
+## Web サイトの変更
+
+- [ブランドと部品の一覧](design/README.md)を先に確認し、共通の色・書体・余白・操作を `design/` から生成する。製品別の CSS 複製を作らない。生成物、保管済みの版、配布済みの検証記録は編集しない。
+- `python3 -B -m unittest discover -s portal` と[日英の Chromium 検査](portal/README.md)を実行する。390、768、1280、1920 px で変更前後を並べ、見出し、コード、表、フォーカス、製品の見分けやすさを確認する。製品サイトを変えたら製品側の検査も行う。
+- [公開範囲と復旧](docs/pages-route.md)を保つ。新製品は統合プレビューで検証し、配信対象の追加と本番公開はそれぞれ承認を確認する。

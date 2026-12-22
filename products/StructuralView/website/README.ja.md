@@ -81,6 +81,12 @@
 3. [API 更新手順](reference/README.ja.md)と [生成と版管理](operations.ja.md)に従って `python eng/dev.py check quick` と `python eng/dev.py check website` を実行する。トップは「B のみ」で「B は変更しない」を選んだ場合も含め、全 6 通りの結果を C# と照合する。Playground は WASM とコンソールの結果を照合する。リンク、言語、検索、実際の表示を確認する。版をまたぐ変更は訂正・復旧を試す。
 4. 採用範囲は [#16](https://github.com/Immutive/StructuralView/issues/16)、編集は [#171](https://github.com/Immutive/StructuralView/issues/171)、実機は [#191](https://github.com/Immutive/StructuralView/issues/191) で確認する。開発版での検証だけでは安定化の根拠にしない。
 
+### 共通デザインと単独ビルド
+
+[共通デザイン](https://github.com/Immutive/Immutive/tree/main/design) はリポジトリ直下、製品のソース ZIP では展開先の `design/` にある。いずれも製品単位のコマンドで生成でき、ポータルのビルドや外部フォントの取得は不要。
+
+ナビゲーション、色、書体、文書レイアウト、画面幅の規則は共通側を更新する。製品ロゴ、キャッチコピー、実行例と API 特有の表示は `website/` で管理する。新しい版を生成するときに共通の CSS とスクリプトを製品用と連結してからハッシュを計算する。保管済みの版は当時の CSS、スクリプト、フォントを維持する。Invariants の品質報告はサイト用の複製にだけ共通の表示を適用し、元の検証記録を維持する。
+
 ### 検索・状態・読者課題の回帰検査
 
 - 追加する検索語の目的、該当パッケージと期待する節を先に [search_queries.tsv](search_queries.tsv) に記す。API の完全一致は先頭、目的は 3 位以内を [search_test.py](search_test.py) で確認する。結果の URL とフラグメントを比較し、オーバーロードの署名ハッシュだけを可変にする。版・言語ごとに検索を開いたときだけ索引を取得する。

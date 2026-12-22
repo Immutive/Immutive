@@ -2,24 +2,9 @@
   const $ = selector => document.querySelector(selector);
   const {lang, dataset: {base, search}} = document.documentElement;
   const t = (en, ja) => lang === 'ja' ? ja : en;
-  const menu = $('#menu');
-  function toggleMenu(open) {
-    menu.setAttribute('aria-expanded', open);
-    $('#primary').classList.toggle('open', open);
-    if (open) $('#primary a').focus();
-  }
-  document.addEventListener('focusin', event => {
-    if (!event.target.closest('#primary, #menu')) toggleMenu(false);
-  });
-  document.addEventListener('click', event => {
-    if (!event.target.closest('#primary, #menu')) toggleMenu(false);
-  });
   window.addEventListener('hashchange', () => {
     $('#locale-switch').hash = location.hash;
   });
-  menu.onclick = () => toggleMenu(menu.getAttribute('aria-expanded') !== 'true');
-  const sidebar = $('.sidebar details');
-  if (sidebar && matchMedia('(max-width: 820px)').matches) sidebar.open = false;
   $('#locale-switch').href += location.search + location.hash;
   document.querySelectorAll('.prose pre, .model pre').forEach(pre => {
     const wrapper = document.createElement('div');
@@ -58,7 +43,7 @@
   let index, loading;
   async function openSearch() {
     if (dialog.open) return;
-    toggleMenu(false);
+    $('#menu[aria-expanded=true]')?.click();
     dialog.showModal();
     input.focus();
     input.select();
@@ -162,8 +147,6 @@
   input.oninput = showMatches;
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
-      if (menu.getAttribute('aria-expanded') === 'true') menu.focus();
-      toggleMenu(false);
       if (dialog.open) { event.preventDefault(); dialog.close(); }
       return;
     }

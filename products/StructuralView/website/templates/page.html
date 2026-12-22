@@ -1,4 +1,3 @@
-{% from "icons.html" import icon %}
 <!doctype html>
 <html lang="{{ lang }}" data-version="{{ version }}" data-base="{{ base }}" data-search="{{ search }}">
 <head>
@@ -14,24 +13,19 @@
 {% if demo %}<script defer src="{{ base }}demo.js?rev={{ hashes['demo.js'] }}"></script>{% endif %}
 </head>
 <body class="{{ 'home' if home else 'lab' if demo else 'docs' }}">
-<a class="skip" href="#main">{{ t('Skip to content','本文へ移動') }}</a>
-<header>
-  <div class="wrap bar">
-    <a class="brand" href="{{ local }}"><img width="31" height="31" src="{{ base }}assets/mark.svg" alt="">StructuralView</a>
-    <nav id="primary" aria-label="{{ t('Main','メイン') }}">
-      <a href="{{ local }}#demo" {% if home %}aria-current="page"{% endif %}>{{ t('Tutorial','チュートリアル') }}</a>
-      <a href="{{ local }}overview/" {% if not api and not home %}aria-current="page"{% endif %}>{{ t('Guide','ガイド') }}</a>
-      <a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>API</a>
-    </nav>
-    <div class="tools">
-      <button id="search-open" aria-label="{{ t('Search','検索') }}">{{ icon('search') }}<span>{{ t('Search','検索') }}</span><kbd>/</kbd></button>
-      <select id="version" aria-label="{{ t('Version','バージョン') }}" disabled><option>{{ t('Development','開発版') if version=='next' else 'v'+version }}</option></select>
-      <a id="locale-switch" href="{{ alternate }}" hreflang="{{ t('ja','en') }}" lang="{{ t('ja','en') }}">{{ icon('globe') }}{{ t('日本語','EN') }}</a>
-      <a class="git" href="{{ repo }}" aria-label="GitHub">{{ icon('git',21) }}</a>
-      <button id="menu" aria-controls="primary" aria-expanded="false" aria-label="{{ t('Menu','メニュー') }}">{{ icon('menu',21) }}</button>
-    </div>
-  </div>
-</header>
+{% set identity %}
+<a class="brand" href="{{ local }}"><img width="31" height="31" src="{{ base }}assets/mark.svg" alt="">StructuralView</a>
+{% endset %}
+{% set navigation %}
+<a href="{{ local }}#demo" {% if home %}aria-current="page"{% endif %}>{{ t('Tutorial','チュートリアル') }}</a>
+<a href="{{ local }}overview/" {% if not api and not home %}aria-current="page"{% endif %}>{{ t('Guide','ガイド') }}</a>
+<a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>API</a>
+{{ brand.switcher(lang, products)|safe }}
+{% endset %}
+{% set chooser %}
+<select id="version" aria-label="{{ t('Version','バージョン') }}" disabled><option>{{ t('Development','開発版') if version=='next' else 'v'+version }}</option></select>
+{% endset %}
+{{ brand.header(lang, identity, navigation, alternate, chooser, repo)|safe }}
 <aside id="version-note" hidden></aside>
 <main id="main" class="wrap" tabindex="-1">
 {% if home %}
@@ -60,11 +54,11 @@
 </section>
 <div class="prerequisite">
   <span>{{ t('You supply the model, C# attributes and input lists. Core generates Data.StructureSchema for comparison and Data.StructureFields for selection.',
-             '用意するのは属性を付けた C# モデルと変更前後の一覧です。Core が比較用の Data.StructureSchema と項目選択用の Data.StructureFields を生成します。') }}</span>
+             '属性付きの C# モデルと変更前後の一覧を用意します。Core が比較用の Data.StructureSchema と項目選択用の Data.StructureFields を生成します。') }}</span>
   <a href="{{ local }}adoption/#manual">{{ t('Compare with handwritten C#','自前の C# と比べる') }} {{ icon('arrow',15) }}</a>
 </div>
 <nav class="package-links" aria-label="{{ t('Package guides','パッケージ別ガイド') }}">
-  {% for key,label in [('core',t('Core · Read and compare','Core · 読み取りと比較')),('invariants',t('Invariants · Check before creation','Invariants · 生成前に検証')),('validation',t('Validation · Check a model','Validation · 単独検証')),('editing',t('Editing · Edit a draft','Editing · 下書き')),('ui',t('UI · Forms and grids','UI · フォームと表'))] if key in chapters %}
+  {% for key,label in [('core',t('Core · Read and compare','Core · 読み取りと比較')),('invariants',t('Invariants · Guard creation','Invariants · 生成前に検証')),('validation',t('Validation · Check data','Validation · 単独検証')),('editing',t('Editing · Edit a draft','Editing · 下書き')),('ui',t('UI · Forms and grids','UI · フォームと表'))] if key in chapters %}
   <a href="{{ local }}{{ key }}/">{{ label }}</a>
   {% endfor %}
 </nav>
@@ -117,7 +111,7 @@
 {% endif %}
 </main>
 <footer class="wrap">
-  <span>Immutive / StructuralView</span>
+  {{ brand.footer_brand(products['Immutive'], 'StructuralView')|safe }}
   <a href="{{ repo }}/tree/{{ sha }}">{{ t('Build','ビルド') }} {{ sha[:8] }}</a>
   <a href="{{ repo }}/tags">{{ t('Releases & tags','リリースとタグ') }}</a>
   <a href="{{ repo }}">GitHub</a>

@@ -88,8 +88,8 @@ def diagram(ctx):
     return (f'<div class="package-map" style="height:{height*2.75}rem">'
             f'<svg aria-hidden="true" viewBox="0 0 600 {height*44}" preserveAspectRatio="none">'
             '<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
-            '<path fill="#4265ab" d="M0 0L6 3L0 6Z"/></marker></defs>'
-            '<g stroke="#4265ab" stroke-width="2" fill="none" marker-end="url(#arrow)">'
+            '<path fill="currentColor" d="M0 0L6 3L0 6Z"/></marker></defs>'
+            '<g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#arrow)">'
             + "".join(edges) + "</g></svg>" + "".join(nodes) + "</div>")
 
 
