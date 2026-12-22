@@ -121,16 +121,21 @@ def counts(actual):
     }
 
 
-def parse_log(log):
+def parse_sarif(report):
+    # Console loggers can repeat warnings in the final build summary. Use compiler events.
     actual = dict.fromkeys(CASES)
-    for line in log.splitlines():
-        if not re.search(r"\b(?:warning|error)\b", line, re.I):
+    run, = report["runs"]
+    for item in run["results"]:
+        if item.get("level") in ("note", "none"):
             continue
-        match = re.search(r"(?:^|[/\\])Models\.cs\((\d+),\d+\): warning (IMM00[12]): (\w+) (.*)", line)
-        check(match, f"Unexpected diagnostic: {line}")
-        row, code, name, message = match.groups()
-        check(LINES.get(int(row)) == name and message.startswith(MESSAGES[code]), line)
-        check(actual[name] is None, f"Duplicate diagnostic: {line}")
+        code = item["ruleId"]
+        check(code in MESSAGES and item.get("level") == "warning", f"Unexpected diagnostic: {item}")
+        loc, = item["locations"]
+        location = loc["physicalLocation"]
+        check(location["artifactLocation"]["uri"].split("/")[-1] == "Models.cs", str(item))
+        name = LINES.get(location["region"]["startLine"])
+        check(name and item["message"]["text"] == name + " " + MESSAGES[code], str(item))
+        check(actual[name] is None, f"Duplicate compiler event: {item}")
         actual[name] = code
     return actual
 
@@ -177,13 +182,20 @@ def self_tests():
         reject(lambda: fixture(extra="lib/net10.0/runtime.dll"))
         reject(lambda: fixture(extra="analyzers/dotnet/cs/Unexpected.dll"))
 
-    sample = "\n".join(f"Models.cs({row},1): warning {code}: {name} {MESSAGES[code]}"
-                       for row, name in LINES.items() if (code := EXPECTED[name]))
-    check(parse_log(sample) == EXPECTED, "Log parser failed")
-    reject(lambda: parse_log(sample + "\n" + sample))
-    reject(lambda: parse_log(sample + "\nCSC : warning AD0001: exception"))
-    reject(lambda: parse_log(sample.replace("OptedIn", "Unmarked")))
-    check(counts(parse_log(""))["false_negatives"] > 0, "Missing analyzer went undetected")
+    def event(row, name, code):
+        return {"level": "warning", "ruleId": code, "message": {"text": name + " " + MESSAGES[code]},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": "Models.cs"},
+                                                     "region": {"startLine": row}}}]}
+
+    def parse(items):
+        return parse_sarif({"runs": [{"results": items}]})
+
+    sample = [event(row, name, EXPECTED[name]) for row, name in LINES.items() if EXPECTED[name]]
+    check(parse(sample) == EXPECTED, "Compiler report parser failed")
+    reject(lambda: parse(sample + sample))
+    reject(lambda: parse([{"level": "warning", "ruleId": "AD0001"}]))
+    reject(lambda: parse([event(min(LINES), "OptedIn", MUTABLE)]))
+    check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
     return rejected + 3
 
 
@@ -209,6 +221,7 @@ def consume(feed, sha256, sdk, tfm):
     <NuGetAudit>false</NuGetAudit>
     <DisableImplicitNuGetFallbackFolder>true</DisableImplicitNuGetFallbackFolder>
     <UseSharedCompilation>false</UseSharedCompilation>
+    <ErrorLog>$(MSBuildProjectDirectory)/compiler.sarif,version=2.1</ErrorLog>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="{ID}" Version="[{VERSION}]" PrivateAssets="all" />
@@ -227,7 +240,8 @@ def consume(feed, sha256, sdk, tfm):
         check(not re.search(r"\b(?:warning|error)\b", restore, re.I), restore)
         cached = cache / ID.lower() / VERSION / PACKAGE.lower()
         check(hashlib.sha256(cached.read_bytes()).hexdigest() == sha256, "Restored package differs")
-        actual = parse_log(run("build", "--no-restore", "-c", "Release", "-tl:off", "-clp:NoSummary", "-v:minimal"))
+        run("build", "--no-restore", "-c", "Release", "-tl:off", "-v:minimal")
+        actual = parse_sarif(json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig")))
         return dict(sdk=sdk, tfm=tfm, expected=EXPECTED, actual=actual, counts=counts(actual))
 
 
