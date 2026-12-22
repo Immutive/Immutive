@@ -36,8 +36,12 @@ def checkout(directory, tree=None):
     git(ROOT, "clone", "--local", "--no-checkout", str(ROOT), str(directory))
     sha = git(ROOT, "rev-parse", "HEAD")
     if tree is not None:
-        sha = git(directory, "-c", "user.name=Trial", "-c", "user.email=trial@example.invalid",
-                  "commit-tree", tree, "-m", "Synthetic standalone product for layout measurement")
+        date = git(ROOT, "log", "-1", "--pretty=%cI")
+        sha = subprocess.check_output(
+            ["git", "-c", "user.name=Trial", "-c", "user.email=trial@example.invalid",
+             "commit-tree", tree, "-m", "Synthetic standalone product for layout measurement"],
+            env=dict(os.environ, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date),
+            cwd=directory, text=True).strip()
     git(directory, "remote", "set-url", "origin", "https://github.com/Immutive/Immutive.git")
     git(directory, "checkout", "-q", "--detach", sha)
     if tree is None:
@@ -57,7 +61,9 @@ def contracts(root, framework):
 
 
 def pack(root, folder):
-    run(root, "dotnet", "pack", PROJECT, "-c", "Release", "--no-restore", "-o", str(folder))
+    stamp = git(root, "log", "-1", "--pretty=%ct")
+    run(root, "dotnet", "pack", PROJECT, "-c", "Release", "--no-restore", "-o", str(folder),
+        "-p:DeterministicTimestamp=" + stamp)
 
 
 def candidate(layout, root, work, tree):
@@ -73,7 +79,7 @@ def candidate(layout, root, work, tree):
     data = json.loads(report.read_text())
     if not data["passed"] or data["id"] != PACKAGE or data["version"] != VERSION:
         raise RuntimeError(result)
-    data.update(stage="candidate", layout=layout, first=FIRST, synthetic_commit=layout == "split",
+    data.update(timestamp=git(root, "log", "-1", "--pretty=%ct"), stage="candidate", layout=layout, first=FIRST, synthetic_commit=layout == "split",
                 source_commit=git(ROOT, "rev-parse", "HEAD"), product_tree=tree,
                 package_bytes=next(feed.glob("*.nupkg")).stat().st_size,
                 os=platform.system(), contract_runtimes=runtimes, contracts_per_runtime=31,

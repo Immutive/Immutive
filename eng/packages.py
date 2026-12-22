@@ -95,8 +95,11 @@ def pack(feed):
     for name, dependencies in EXPECTED.items():
         root = {COLL: VC, IMM_ID: IMM}.get(name, SV)
         project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
-        run(root, "pack", "src/" + project, "-c", "Release", "-o", feed,
-            "-p:RepositoryUrl=https://github.com/Immutive/Immutive")
+        flags = ["-p:RepositoryUrl=https://github.com/Immutive/Immutive"]
+        if name == IMM_ID:
+            stamp = subprocess.check_output(["git", "log", "-1", "--pretty=%ct"], cwd=root, text=True)
+            flags.append("-p:DeterministicTimestamp=" + stamp.strip())
+        run(root, "pack", "src/" + project, "-c", "Release", "-o", feed, *flags)
         added = set(feed.glob("*.nupkg")) - set(versions.values())
         if len(added) != 1:
             raise ValueError(f"Expected one new nupkg for {name}: {added}")

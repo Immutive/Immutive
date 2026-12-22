@@ -4,6 +4,7 @@ on:
     branches: [pilot/immutability]
     paths:
       - 'eng/repro.py'
+      - 'eng/candidate.py'
       - 'products/Immutability/src/**'
       - 'products/Immutability/Directory.Build.*'
       - '.github/workflows/repro.yml'

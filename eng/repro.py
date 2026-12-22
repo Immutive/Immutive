@@ -1,5 +1,5 @@
 """Check independent local packs of the same HEAD, down to the archive members."""
-from candidate import checkout, git, ROOT, PROJECT, run
+from candidate import checkout, git, ROOT, pack, run
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -21,7 +21,7 @@ def main():
             run(root, "dotnet", "restore", "tests/Contracts")
             run(root, "dotnet", "build", "tests/Contracts", "--no-restore", "-c", "Release")
             feed = work / ("f-" + key)
-            run(root, "dotnet", "pack", PROJECT, "-c", "Release", "--no-restore", "-o", str(feed))
+            pack(root, feed)
             package, = feed.glob("*.nupkg")
             report = snapshot(package)
             print("ARCHIVE", json.dumps(report), flush=True)
