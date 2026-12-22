@@ -121,10 +121,14 @@ def retained(fetch=upstream.get, hash_asset=digest):
     record = read("provenance.json")
     frozen = read("cutover.json")
     upstream.verify_imports(data, record)
+    data = upstream.reviewed_notices(data, fetch)
     check(not upstream.monitor(data, fetch), "Review legacy product changes")
     for repo in SOURCES:
         check(rules(repo, fetch) == data[repo]["main"], f"{repo} head changed")
         releases(repo, record["imports"][repo]["tags"], frozen["assets"][repo], fetch, hash_asset)
+    archive = fetch("StructuralView", "branches/sv-pages-archive")["commit"]["sha"]
+    check(archive == "8c78cbcb2a141e0f4ad2e3cabb6bcfa68e84597dc258b6f2ee0d55b393e679b7",
+          "Repeat Pages recovery on the current archive before retirement")
     rules("Immutive", fetch)
     old_names = {"refs/tags/" + tag for tags in frozen["assets"].values() for tag in tags}
     check(not old_names.intersection(item["ref"] for item in fetch("Immutive", "git/matching-refs/tags/")),

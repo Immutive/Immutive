@@ -1,0 +1,64 @@
+# モノレポで配布候補を準備する
+
+[Product release preparation](../.github/workflows/release-route.yml) の担当範囲は、検証したファイルを製品別に分けて引き継ぐところまで。タグの作成、GitHub Release・GitHub Packages・NuGet.org への送信や削除、公開権限の変更は行わない。[組織の公開方針](https://github.com/Immutive/.github/blob/main/docs/releases.md) と [4製品の台帳](../eng/products.json) を参照する。旧 ValueCollections の `v` は履歴用。モノレポでは `valuecollections/v` を使う。
+
+## 製品を一つ選ぶ
+
+main の手動実行で、製品キー、開発ツリーに設定済みの版、想定する配布先を指定する。新しい版を作るときは、先に製品の設定と変更理由を PR でレビューする。既存パッケージの版を上書きする入力はない。
+
+| 想定先 | 照合する範囲 |
+|---|---|
+| `rehearsal`（既定） | 全製品の現行版を試せる。同じ版番号の移行ビルドはここに限定し、外部用に流用しない |
+| `github-release` / `nuget.org` | 製品別の正式タグ案と1.x以上の安定版。StructuralView は6 ID 全てを同じ版で扱い、Invariants の安定版下限を要求する |
+| `github-packages` | 1.x以上の `X.Y.Z-rc.N` だけ。非公開を前提に原本をここから共有しない。安定版に転用しない |
+
+開発段階の Immutability はリハーサルに限る。旧 [StructuralView 0.4.0](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) と [ValueCollections 1.0.2](https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2) を含む旧版は [移行時の記録](../eng/cutover.json) で照合する。モノレポの製品別タグと合わせ、同版以下の安定版・その RC を外部用候補から除外する。
+
+PR と main でこの経路を変更すると、9パッケージを一度作り、Source Link、利用側、最低依存版と上位版を検査する。4製品の各候補を分離して再照合し、原本は残さない。手動実行で外部用候補を選んだ場合は、main 先端の製品別 CI で対象の Ubuntu と Windows が成功したことも照合する。Invariants では StructuralView の成功も必要。対象検査が省略されたコミットは受け付けない。
+
+手動実行でもファイル共有は既定で無効。安定版原本の外部閲覧が明示的に承認された場合だけ `share_candidate` で7日間保持できる。公開リポジトリの Actions 成果物は第三者がダウンロードできる。非公開 RC とリハーサルは共有不可。保管が必要ならアクセスを管理した検証環境で下記の原本を保持する。
+
+## 引き継いだ原本を照合する
+
+作成元のコミットを全履歴・タグ付きでチェックアウトし、クリーンな作業ツリーで実行する。以下は公開していない Immutability の例。
+
+```sh
+work=$(mktemp -d)
+commit=$(git rev-parse HEAD)
+python3 eng/integrate.py --feed "$work/feed"
+python3 eng/mixed_trial.py --feed "$work/feed"
+python3 eng/release_route.py prepare --feed "$work/feed" --out "$work/review" \
+  --commit "$commit" --product immutability --version 0.1.0-dev.1 --destination rehearsal
+```
+
+受け手は再 pack しない。引き継いだディレクトリを `review` に、成功した実行のサマリーから別途取得した release.json の SHA-256 を `digest` に設定する。製品・版・想定先も承認対象と照合する。外部用の準備を手元で再現するときは作成時に `--check-main` を付ける。
+
+```sh
+python3 eng/release_route.py verify --out "$review" --digest "$digest" \
+  --commit "$commit" --product immutability --version 0.1.0-dev.1 --destination rehearsal
+```
+
+`release.json` は製品、コミット、版、想定先、タグ案、各 nupkg と [候補品質記録](../assurance/README.md) のハッシュを固定する。品質記録の未確認項目を合格にしない。原本の紛失・期限切れ・不一致時は保留し、新しい候補を改めて検査する。
+
+## 公開元を切り替える前の残件
+
+1. [旧経路の検査](transition.md)で旧タグと配布物を再取得する。対象版の既発行・未反映・予約状況と全 ID の所有権を実レジストリで同期直前にも確認する。手元のタグだけで配布可否は決まらない。
+2. 製品別の品質・互換性・対応環境・依存下限の実配布を確認し、公開元、保護環境、署名、権限、製品、版、検証済みハッシュを配布先ごとに承認する。GitHub Release と NuGet.org は別承認。NuGet.org の Trusted Publishing で対象リポジトリとワークフローを照合する。GitHub Release 後の NuGet.org 送信は既存原本を再取得して比較し、二度目の候補作成をしない。
+3. GitHub Packages は[共通側の許可先](https://github.com/Immutive/.github/blob/main/tools/rc_delivery.py)、関連先、アクセス範囲と容量、直近10世代保持・依存下限を確認する。Invariants の混合版検査は現在、安定版形式だけに対応する。RC に未対応の検査がある場合は保留する。
+4. 承認された送信経路を製品ごとに有効化してから切り替える。旧経路との二重送信を防ぐ。配布後の再取得、署名・内容・復元・品質報告の照合まで旧配布資産と復帰手段を維持する。失敗時は追加送信を止め、既発行分を上書きせず、原本と配布状況を確認する。
+
+## GitHub Release のドラフトへの引継ぎを照合する
+
+[読取専用の照合](../eng/release_handoff.py)は、安定版の配布先を `github-release` として準備した後に使う。対象は明示的に共有を承認した Actions 成果物と、別途承認・作成されたタグおよび非公開ドラフト。ドラフトの対象はブランチ名でなくコミットの完全な SHA を指定する。準備段階では実タグ・ドラフトを作成しない。PR のテストは模擬応答だけで検査する。
+
+信頼できる検証環境で対象コミットをチェックアウトする。原本 ZIP を再圧縮せず、GitHub の準備実行 ID・試行番号・成果物 ID・リリース ID と、別経路で確認した製品キー・版・コミット・実行サマリーの `release.json` の SHA-256 を指定する。GitHub CLI はリポジトリ・Actions・対象ドラフトの読み取りに使う。
+
+```sh
+python3 -B eng/release_handoff.py --archive "$zip" --run "$run" --attempt "$attempt" \
+  --artifact "$artifact" --draft "$draft" --product "$product" --version "$version" \
+  --commit "$commit" --digest "$digest"
+```
+
+手動実行の成功、main、ソース、成果物の有効期限・ZIP ハッシュ、展開経路、全ファイル、実タグの参照先を照合する。照合時に許す同版タグは承認 SHA に解決できる対象タグだけ。ZIP とパッケージの検査上限は各128 MiB。想定外の添付、重複、サイズ・ダイジェストの相違、不明な状態では停止する。
+
+照合対象の添付名は `release.json`、各 nupkg、各 `quality/<ID>.json` のファイル名部分。空・部分添付のドラフトでは `missing` が不足名、`matched` が一致数となる。全件一致の `complete=true` でも `publication=false`。照合時点の一覧であり、送信・公開の許可や品質の最終判定は含まない。承認後も添付直前と直後に再照合し、原本の置換を禁止する。送信・再取得・公開の実行経路は別に扱う。

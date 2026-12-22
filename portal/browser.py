@@ -1,18 +1,25 @@
-"""Check a verified site with Chromium over loopback. Never follow external links."""
+"""Check a verified site over loopback, or opt into the fixed project URL after deployment."""
 import argparse
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
 from assemble import Links, PRODUCTS, verify
+from companion import PROJECT
+from live import PROJECT_URL
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        if not path.startswith(self.server.base_path):
+            return str(Path(self.directory) / ".outside-site")
+        return super().translate_path("/" + path[len(self.server.base_path):])
+
     def send_error(self, code, message=None, explain=None):
         if code != 404:
             return super().send_error(code, message, explain)
@@ -29,12 +36,16 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve(site):
+def serve(site, project=False, published=False):
+    if published:
+        yield PROJECT_URL
+        return
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
+        server.base_path = PROJECT if project else "/"
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            yield f"http://127.0.0.1:{server.server_port}/"
+            yield f"http://127.0.0.1:{server.server_port}{server.base_path}"
         finally:
             server.shutdown()
             worker.join()
@@ -120,7 +131,7 @@ def check_search(page, base, root, lang, screens):
     missing = page.goto(base + "absent/old/entry.html")
     if missing.status != 404:
         raise AssertionError("Expected a real 404")
-    page.locator('a[href="/' + locale + '"]').click()
+    page.locator('a[href="' + urlsplit(base).path + locale + '"]').click()
     expect(page).to_have_url(home)
     print(f"Verified localized catalog, version isolation and 404 for {lang}")
 
@@ -148,7 +159,7 @@ def check_companion(page, base, lang, screens):
     missing = page.goto(base + "absent/previous/")
     if missing.status != 404:
         raise AssertionError("Expected HTTP 404")
-    page.locator('a[href="/' + locale + '"]').click()
+    page.locator('a[href="' + urlsplit(base).path + locale + '"]').click()
     expect(page).to_have_url(home)
 
 
@@ -184,13 +195,13 @@ def check_aliases(page, base, root):
     print(f"Verified {count} StructuralView redirects with query and fragment")
 
 
-def run(root, screens):
-    companion = verify(root).get("mode") == "companion"
+def run(root, screens, published=False):
+    mode = verify(root, project=published).get("mode")
     if screens:
         if screens.resolve().is_relative_to(root.resolve()):
             raise ValueError("Keep screenshots outside the site")
         screens.mkdir(parents=True, exist_ok=True)
-    with serve(root) as base, sync_playwright() as driver:
+    with serve(root, mode == "project", published) as base, sync_playwright() as driver:
         browser = driver.chromium.launch()
         try:
             for width in (390, 1280):
@@ -198,7 +209,7 @@ def run(root, screens):
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base)
                            else route.abort())
                 for lang in ("ja", "en"):
-                    if companion:
+                    if mode in ("companion", "project"):
                         check_companion(page, base, lang, screens)
                     else:
                         check_portal(page, base, root, lang, screens)
@@ -215,5 +226,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--screens", type=Path)
+    parser.add_argument("--published", action="store_true", help="Test only the hosted /Immutive/ project")
     args = parser.parse_args()
-    run(args.root, args.screens)
+    run(args.root, args.screens, args.published)
