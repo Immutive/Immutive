@@ -41,7 +41,7 @@ using Immutive.Immutability;
 }
 
 
-def render(site, refresh, companion=False, base="/"):
+def render(site, refresh, companion=False, base="/", *, with_product=False):
     folder = Path(__file__).parent
     styles = brand.stylesheet() + brand.css(folder / "portal.css")
     if not companion:
@@ -67,7 +67,7 @@ def render(site, refresh, companion=False, base="/"):
                           t("属性を付けた型を解析し、書き換え可能な状態と、不変性が未確認の状態を区別します。", "Opt in with an attribute to distinguish writable state from unverified state.")),
         }
         if companion:
-            render_companion(site, info, lang)
+            render_companion(site, info, lang, product=with_product)
             continue
         notes = {
             "Invariants": t("TryCreate は失敗時に違反を返します。モデルの条件は表示用のスキーマから独立しています。", "TryCreate returns violations on failure. Rules are independent of the presentation schema."),

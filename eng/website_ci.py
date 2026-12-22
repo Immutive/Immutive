@@ -1,4 +1,5 @@
-"""Build the StructuralView v1 preview from this checkout without publishing anything."""
+"""Build and check StructuralView for local review or project Pages. Never deploy."""
+import argparse
 from hashlib import sha256
 import json
 import os
@@ -15,6 +16,7 @@ PRODUCT = "products/StructuralView"
 SV = ROOT / PRODUCT
 UPSTREAM = "https://github.com/Immutive/StructuralView"
 REPO = "https://github.com/Immutive/Immutive"
+PROJECT_URL = "https://immutive.github.io/Immutive/StructuralView/"
 
 
 def adapt(site, commit):
@@ -48,7 +50,8 @@ def adapt(site, commit):
         return sha256(path.read_bytes()).hexdigest()[:16]
 
     sample = site / "sample.zip"
-    original = revision(sample)
+    coverage = site / "api-coverage.json"
+    original = {path: revision(path) for path in (sample, coverage)}
     staged = sample.with_suffix(".tmp")
     with ZipFile(sample) as src, ZipFile(staged, "w") as dst:
         for entry in src.infolist():
@@ -57,17 +60,26 @@ def adapt(site, commit):
                 data = rebase(data.decode("utf-8")).encode("utf-8")
             dst.writestr(entry, data)
     staged.replace(sample)
-    changed = revision(sample)
+    coverage_text = rebase(coverage.read_text(encoding="utf-8"))
+    coverage.write_text(coverage_text, encoding="utf-8")
+    # Content changed after the product build, so its original cache keys are stale.
+    downloads = {path: f"{path.name}?rev={revision(path)}" for path in (sample, coverage, source)}
     pattern = re.compile(re.escape(f"{REPO}/") + r"(?:tree|blob)/" +
                          re.escape(f"{commit}/{PRODUCT}") + r'/([^"#?<>\s]*)')
-    targets = set()
-    for path in [site / "api-coverage.json", *site.rglob("index.html")]:
+    targets = {unquote(name) for name in pattern.findall(coverage_text)}
+    for path in site.rglob("index.html"):
         text = rebase(path.read_text(encoding="utf-8"))
-        text = text.replace("sample.zip?rev=" + original, "sample.zip?rev=" + changed)
+        for file, digest in original.items():
+            text = text.replace(f"{file.name}?rev={digest}", downloads[file])
         prefix = "../" * (len(path.relative_to(site).parts) - 1)
-        text = text.replace(f"{UPSTREAM}/archive/{commit}.zip", prefix + "source.zip")
+        text = text.replace(f"{UPSTREAM}/archive/{commit}.zip", prefix + downloads[source])
         targets.update(unquote(name) for name in pattern.findall(text))
         path.write_text(text, encoding="utf-8")
+    for lang in ("", "ja"):
+        for file, route in ((sample, "guide"), (source, "guide"), (coverage, "api/coverage")):
+            html = (site / lang / route / "index.html").read_text(encoding="utf-8")
+            if downloads[file] not in html:
+                raise ValueError(f"Missing current {file.name} download in {lang}/{route}")
     missing = {name for name in targets if name not in members and name + "/" not in members}
     if not targets or missing:
         raise ValueError(f"Check links against the source archive: {sorted(missing)[:10]}")
@@ -75,9 +87,16 @@ def adapt(site, commit):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", action="store_true",
+                        help="Stage the Immutive project site after separate product CI")
+    parser.add_argument("--output", type=Path, help="New or empty folder for the assembled product")
+    parser.add_argument("--archive", type=Path, help="Read-only snapshot of previously checked versions")
+    args = parser.parse_args()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     output = ROOT / "artifacts"
     output.mkdir(exist_ok=True)
+    destination = args.output.absolute() if args.output else output / "website"
     # Coverlet needs absolute paths for symbols.py to relativize to the product root.
     # The package CI keeps its normal source mapping and is independent of this docs job.
     env = dict(os.environ, DeterministicSourcePaths="false", PYTHONDONTWRITEBYTECODE="1")
@@ -89,18 +108,27 @@ def main():
     with TemporaryDirectory(dir=output) as directory:
         site = Path(directory) / "site"
         archive = Path(directory) / "archive"
-        # Keep the upstream website suite, adapting the downloads before site and browser checks.
-        run("website/test_releases.py", "-v")
-        run("-m", "unittest", "discover", "-s", "website/reference", "-v")
-        run("website/sample_build.py", "--verify-core")
+        # The full product job covers browser behavior, fake versions and the released sample.
+        # Project staging builds the same inputs and checks the exact tree being handed off.
+        if not args.project:
+            run("website/test_releases.py", "-v")
+            run("-m", "unittest", "discover", "-s", "website/reference", "-v")
+            run("website/sample_build.py", "--verify-core")
         run("website/build.py", "--sha", commit, "--output", site)
         adapt(site, commit)
         run("website/check.py", "--site", site)
-        run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
-        run("website/test_releases.py", "--site", site)
+        if not args.project:
+            run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
+            run("website/test_releases.py", "--site", site)
+        if args.archive:
+            # Recover verifies each version and its digest before copying into the disposable stage.
+            for version in json.loads((args.archive / "catalog.json").read_bytes()):
+                run("website/releases.py", "recover", "--archive", archive,
+                    "--source", args.archive.absolute(), "--version", version)
         run("website/releases.py", "put", "--archive", archive, "--site", site,
             "--version", "next", "--sha", commit)
-        run("website/releases.py", "assemble", "--archive", archive, "--output", output / "website")
+        run("website/releases.py", "assemble", "--archive", archive, "--output", destination,
+            *(["--url", PROJECT_URL] if args.project else []))
 
 
 if __name__ == "__main__":

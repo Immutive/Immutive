@@ -2,6 +2,8 @@
 import json
 from urllib.parse import urlsplit, unquote
 
+PROJECT = "/Immutive/"
+PROJECT_SV = "https://immutive.github.io" + PROJECT + "StructuralView/"
 EXTERNAL = "https://immutive.github.io/StructuralView/"
 VC_RELEASE = "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2"
 NAMES = {

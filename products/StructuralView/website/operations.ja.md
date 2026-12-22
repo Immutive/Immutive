@@ -2,7 +2,20 @@
 
 [English](operations.md) · [生成と復旧](releases.py) · [配布物との照合](publish.py) · [Versioned Pages](../.github/workflows/website.yml)
 
-## 公開前の確認
+## Immutive のプロジェクトサイト
+
+`Immutive/Immutive` のルートで Python 3.12 と .NET 10・11 SDK を使う。製品 CI の `python3 -B eng/website_ci.py` がブラウザー・複数版の試験を実行する。[プロジェクトの公開手順](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md) に渡す `/Immutive/StructuralView/` の出力には新しいディレクトリを指定する。
+
+```sh
+python3 -m pip install -r products/StructuralView/website/requirements.txt
+python3 -B eng/website_ci.py --project --output artifacts/structuralview
+```
+
+現在のコミットから `next` を作り、ダウンロード、ソースへの参照、WebAssembly の実行資産を含めて検査する。公開はプロジェクトのワークフローが担当する。安定版を引き継ぐ場合は `--archive PATH` で信頼できる保管版の `catalog.json` と各版が入ったディレクトリを指定する。保管版は読み取り専用で扱い、検査した各版を一時領域に複製してから `next` を更新する。省略時は `next` だけを出力する。
+
+版の組み立て時に `--url https://immutive.github.io/Immutive/StructuralView/` を指定すると、正規 URL と製品用 404 の復帰先に反映される。実ホストの存在しないパスにはプロジェクト直下の 404 が返る。`sitemap.xml` は最新安定版だけを掲載し、開発版しかない間は生成しない。WebAssembly は再ビルド時にハッシュが変わり得るので、配信と照合には検査した同じ成果物を使う。
+
+## 独立したサイトの検査
 
 リポジトリのルートで Python 3.12、`global.json` の SDK、.NET 10 SDK を使う。出力先は空のディレクトリを指定する。
 
@@ -31,7 +44,7 @@ python -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 `sv-pages-archive` はソースから独立した静的成果物のブランチ。各ディレクトリには言語別ガイド、移行情報、API、Examples、Playground、検索索引、実行資産、サンプル、製品 SHA とパッケージ一覧がある。`catalog.json` は製品 SHA、説明の改訂 SHA、パッケージ、容量、内容のダイジェストを保持する。配備時にハッシュを照合し、各版のページ一覧と共通の `versions.json` を生成する。過去版の原稿コピーや一括再コンパイルは不要。更新していない版からも新しい版を選べる。
 
-## 公開と切り戻し
+## 旧リポジトリでの公開と切り戻し
 
 1. Pages の公開元を GitHub Actions とし、`github-pages` 環境を main に限定する。Actions に `sv-pages-archive` の追記を許可し、このブランチの強制更新と削除を GitHub のルールで禁止する。
 2. リポジトリ変数 `SV_VERSIONED_PAGES` が未設定または `true` なら Versioned Pages が公開する。`false` の場合のみ、切り戻し用の [Publish Pages](../.github/workflows/pages.yml) が有効になる。その他の値ではどちらも配備しない。切替前に両方の実行と承認待ちが終了したことを確認する。旧サイトに戻すときは最新の main で成功した Verify のサイト成果物が残っていることを確認し、`false` に変更して Publish Pages を main で実行する。

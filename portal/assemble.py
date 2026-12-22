@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 from views import PRODUCTS, render
-from companion import PROJECT, audit as audit_companion
+from companion import PROJECT, PROJECT_SV, audit as audit_companion
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 850 * 1024**2
@@ -60,7 +60,7 @@ class Links(HTMLParser):
                 self.ids.add(value)
 
 
-def check_links(root, files, base="/"):
+def check_links(root, files, base="/", *, with_product=False):
     pages = {}
     for name in files:
         if name.endswith(".html"):
@@ -69,6 +69,7 @@ def check_links(root, files, base="/"):
             parser.close()
             pages[name] = parser
     if "lookup.js" in files:
+        guides = PROJECT_SV if with_product else "https://immutive.github.io/StructuralView/"
         for lang in ("en", "ja"):
             key = f"catalog.{lang}.json"
             require(key in files, f"Missing {key}")
@@ -79,8 +80,7 @@ def check_links(root, files, base="/"):
                         "Invalid search entry")
                 title, group, channel, target, _ = row
                 require(title and group and channel in ("stable", "dev", "candidate", "guide"), "Invalid result")
-                require(target and (target.startswith(("https://github.com/Immutive/",
-                        "https://immutive.github.io/StructuralView/")) or
+                require(target and (target.startswith(("https://github.com/Immutive/", guides)) or
                         not urlsplit(target).scheme and not target.startswith(("/", "."))), "Invalid search target")
                 require(target.startswith("quality/") == (channel == "candidate"), "Mixed quality channel")
                 pages["index.html"].targets.append(target)
@@ -88,6 +88,8 @@ def check_links(root, files, base="/"):
     for name, page in pages.items():
         for target in page.targets:
             url = urlsplit(target)
+            if with_product and target.startswith(PROJECT_SV):
+                url = url._replace(scheme="", netloc="")
             if url.scheme == "https" and url.netloc:
                 continue
             require(not url.scheme and not url.netloc, f"{name}: unsupported URL {target}")

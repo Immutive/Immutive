@@ -1,21 +1,25 @@
-"""Smoke-test the existing StructuralView Pages host without modifying its data."""
+"""Smoke-test the old or new StructuralView Pages host without modifying its data."""
+import argparse
 import os
 from pathlib import Path
 import sys
 
 from playwright.sync_api import expect, sync_playwright
 
+from catalog import EXTERNAL
+from companion import PROJECT_SV
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "products/StructuralView/website"))
 from browser_test import choose, compared, diff_row
-from releases import DEFAULT_URL, prefix
+from releases import prefix
 
 
-def check(browser, versions, lang, locale):
+def check(browser, versions, lang, locale, base=EXTERNAL):
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    root = DEFAULT_URL + locale
-    default = DEFAULT_URL + prefix(versions[0]) + "/" + locale
+    root = base + locale
+    default = base + prefix(versions[0]) + "/" + locale
     page.goto(root + "docs/?scope=time#main", wait_until="commit")
     expect(page).to_have_url(default + "concepts/?scope=time#main", timeout=30_000)
     expect(page.locator("html")).to_have_attribute("lang", lang)
@@ -26,7 +30,7 @@ def check(browser, versions, lang, locale):
     select = page.locator("#version")
 
     def landed(version):
-        url = DEFAULT_URL + prefix(version) + "/" + locale + route
+        url = base + prefix(version) + "/" + locale + route
         expect(page).to_have_url(url, timeout=30_000)
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(select).to_have_value(version, timeout=20_000)
@@ -55,15 +59,18 @@ def check(browser, versions, lang, locale):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--with-product", action="store_true", help="Check /Immutive/StructuralView/")
+    base = PROJECT_SV if parser.parse_args().with_product else EXTERNAL
     with sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH")) as browser:
-        response = browser.new_context().request.get(DEFAULT_URL + "versions.json", fail_on_status_code=True)
+        response = browser.new_context().request.get(base + "versions.json", fail_on_status_code=True)
         index = response.json()
         versions = index["versions"]
         if versions[0] != (index["latest"] or "next") or versions[-1] != "next" or len(set(versions)) != len(versions):
             raise ValueError(index)
-        print(f"StructuralView published versions: {versions}", flush=True)
+        print(f"StructuralView published versions at {base}: {versions}", flush=True)
         for lang, locale in [("en", ""), ("ja", "ja/")]:
-            check(browser, versions, lang, locale)
+            check(browser, versions, lang, locale, base)
 
 
 if __name__ == "__main__":

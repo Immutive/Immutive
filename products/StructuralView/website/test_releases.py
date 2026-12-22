@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -25,6 +26,7 @@ from releases import CORE, assemble, catalog, prefix, put, read_json, recover, w
 
 SHA = "a" * 64
 OTHER = "b" * 40
+PROJECT = "https://immutive.github.io/Immutive/StructuralView/"
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -33,7 +35,7 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def mounted(public, width):
+def mounted(public, width, mount="/StructuralView/"):
     from playwright.sync_api import sync_playwright
 
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=public)) as server:
@@ -42,7 +44,7 @@ def mounted(public, width):
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH"))
                 page = browser.new_page(viewport={"width": width, "height": 844})
-                yield f"http://127.0.0.1:{server.server_port}/StructuralView/", page
+                yield f"http://127.0.0.1:{server.server_port}{mount}", page
                 browser.close()
         finally:
             server.shutdown()
@@ -186,6 +188,30 @@ class Releases(unittest.TestCase):
         self.assertIn('href="/StructuralView/ja/"', missing)
         self.assertIn('href="/StructuralView/"', missing)
         self.assertIn("https://github.com/Immutive/StructuralView/tags", missing)
+        self.assertFalse((self.site / "sitemap.xml").exists())
+
+    def test_project_mount_rebases_metadata_and_keeps_the_archive_intact(self):
+        self.add("1.0.0")
+        self.add("1.0.1")
+        assemble(self.archive, self.site, url=PROJECT)
+        missing = (self.site / "404.html").read_text(encoding="utf-8")
+        for route in ("", "ja/", "404.css"):
+            self.assertIn(f'href="/Immutive/StructuralView/{route}"', missing)
+        sitemap = ET.parse(self.site / "sitemap.xml")
+        expected = set()
+        for version in ("next", "1.0.0", "1.0.1"):
+            directory = prefix(version)
+            for route in read_json(self.site / directory / "route-map.json"):
+                path = directory + "/" + route + "index.html"
+                source = (self.archive / path).read_text(encoding="utf-8")
+                self.assertNotIn('rel="canonical"', source)
+                built = (self.site / path).read_text(encoding="utf-8")
+                url = PROJECT + directory + "/" + route
+                self.assertIn(f'<link rel="canonical" href="{url}">', built)
+                if version == "1.0.1":
+                    expected.add(url)
+        self.assertEqual({el.text for el in sitemap.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")},
+                         expected)
 
     def test_correct_recover_and_preserve_newer(self):
         self.add("1.0.0")
@@ -347,8 +373,9 @@ def check_mounted_runtime(site):
                 page.write_text(text, encoding="utf-8")
             put(archive, source, version, info["sha"])
         public = root / "public"
-        assemble(archive, public / "StructuralView")
-        with mounted(public, 390) as (base, page):
+        mount = urlsplit(PROJECT).path
+        assemble(archive, public / mount.lstrip("/"), url=PROJECT)
+        with mounted(public, 390, mount) as (base, page):
             urls, errors = [], []
             page.on("response", lambda response: urls.append(response.url))
             page.on("pageerror", lambda error: errors.append(str(error)))

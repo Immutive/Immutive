@@ -9,7 +9,8 @@ import catalog
 
 
 def link(url, label, arrow=False):
-    icon = brand.icon("external" if url.startswith("https:") else "arrow", 15) if arrow else ""
+    external = url.startswith("https:") and not url.startswith(catalog.PROJECT_SV)
+    icon = brand.icon("external" if external else "arrow", 15) if arrow else ""
     return f'<a href="{escape(url)}">{escape(label)}{icon}</a>'
 
 

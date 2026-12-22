@@ -2,10 +2,10 @@ name: Immutive project Pages
 on:
   pull_request:
     branches: [main]
-    paths: ['design/**', 'portal/**', '.github/workflows/pages-route.yml', 'products/StructuralView/website/requirements.txt']
+    paths: ['design/**', 'portal/**', '.github/workflows/pages-route.yml', 'eng/website_ci.py', 'products/StructuralView/**']
   push:
     branches: [main]
-    paths: ['design/**', 'portal/**', '.github/workflows/pages-route.yml', 'products/StructuralView/website/requirements.txt']
+    paths: ['design/**', 'portal/**', '.github/workflows/pages-route.yml', 'eng/website_ci.py', 'products/StructuralView/**']
   workflow_dispatch:
     inputs:
       publish_sha:
@@ -19,7 +19,7 @@ env:
 jobs:
   project:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: Reject a stale or unapproved destination
         if: github.event_name == 'workflow_dispatch' && inputs.publish_sha != ''
@@ -34,21 +34,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build only the eight project files and test both languages on the project path
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Assemble the approved entry points and standalone product for this revision
         run: |
           set -euo pipefail
-          python3 -m unittest discover -s portal -p test_project.py -v
-          python3 portal/site.py build --project --output artifacts/project
+          python3 -m unittest discover -s portal -p 'test_project*.py' -v
+          python3 -m unittest discover -s portal -p test_production.py -v
           python3 -m pip install -r products/StructuralView/website/requirements.txt
           python3 -m playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk
-          python3 portal/browser.py artifacts/project
-          python3 portal/hosted_sv.py
-          python3 portal/site.py verify --project artifacts/project
+          python3 eng/website_ci.py --project --output artifacts/structuralview
+          python3 portal/production.py build artifacts/project --product artifacts/structuralview --commit "$GITHUB_SHA"
+          python3 portal/browser.py artifacts/project --with-product
+          python3 portal/production.py verify artifacts/project --commit "$GITHUB_SHA"
           sha256sum artifacts/project/portal.json >> "$GITHUB_STEP_SUMMARY"
-      - name: Recheck the existing site before staging the project
+      - name: Refuse to replace an unknown site or discard a released version
         if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
-        run: python3 portal/live.py
+        run: python3 portal/production.py preflight artifacts/project --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
+        with:
+          name: verified-project
+          path: artifacts/project
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
         with:
@@ -152,17 +168,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check exact hosted bytes, HTTP 404, search and the existing eight URLs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-project
+          path: artifacts/expected
+      - name: Check the deployed manifest, downloads, bilingual navigation, deep 404 and C# runtime
         run: |
           set -euo pipefail
-          python3 portal/site.py build --project --output artifacts/expected
           python3 -m pip install -r products/StructuralView/website/requirements.txt
           python3 -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
           for delay in 0 10 20 40 60; do
             sleep "$delay"
-            if python3 portal/live.py --project artifacts/expected &&
-               python3 portal/browser.py artifacts/expected --published &&
-               python3 portal/hosted_sv.py; then
+            if python3 portal/production.py hosted artifacts/expected --commit "$GITHUB_SHA" &&
+               python3 portal/browser.py artifacts/expected --with-product --published &&
+               python3 portal/hosted_sv.py --with-product; then
               exit 0
             fi
           done
