@@ -1,92 +1,21 @@
-# Immutability の開発とリポジトリ構成の比較
+# Immutive
 
-2026-12-22 JST ・ [計画 #1](https://github.com/Immutive/Immutive/issues/1) ・ [利用方法](products/Immutability/README.md) ・ [P0 の結果](https://github.com/Immutive/Immutive/blob/da136684607cbe5cf29732c1bb9833336d758717c31f2590edaac6a4cd4a0806/README.md)
+.NET のイミュータブルなデータを作り、比較し、編集するためのライブラリ群です。
 
-**判断案は、既存製品を現在の配置に残し、Immutability の独立パッケージ開発をこの試験ブランチで継続すること。** 今回の小規模課題では AI の初回合格率は両方とも 6/6。所要時間の合計差は 1.51 秒で、反復ごとに優劣が変わった。横断変更を1回で反映できる利点はある。既存製品の正式移行、公開、タグ作成は行っていない。
+**移行検証中**　モノレポで開発し、検査・バージョン・配布は製品ごとに管理します。既存の製品とサイトは、正式切替まで現在のリポジトリで運用します。[移行の進捗](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 
-このブランチの StructuralView と ValueCollections は [P0 の固定入力](https://github.com/Immutive/Immutive/tree/da136684607cbe5cf29732c1bb9833336d758717c31f2590edaac6a4cd4a0806/products)。各製品のライセンスと NOTICE を維持した。これらの正式な開発先は [StructuralView](https://github.com/Immutive/StructuralView) と [ValueCollections](https://github.com/Immutive/ValueCollections)。Immutability の本試験の実装は [src](products/Immutability/src/Immutive.Immutability)、比較用の旧実装は [eng/poc-imm](products/Immutability/eng/poc-imm)。
+| 製品 | できること | 開発と利用 |
+|---|---|---|
+| StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/StructuralView/ja/) |
+| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/StructuralView/ja/invariants/) |
+| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [公開版](https://github.com/Immutive/ValueCollections/releases) |
+| Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
 
-## AI 開発の実測（P3）
+## 開発者向け
 
-同じ3課題を各構成2回ずつ、先行順を反転して別々の AI に渡した。[12件の初回差分](evidence/ai/) は提出時の内容を固定し、[共通テスト](eng/experiment.py) で判定した。製品実装は別途統合・レビューした。表の秒数は独立作業の経過時間を合計した値で、並列実行全体の経過時間とは異なる。
+- [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
+- [品質をパッケージごとに確認する](assurance/README.md) ・ [統合サイトをプレビューする](portal/README.md)
+- [移行元の履歴](docs/provenance.md) ・ [既存 Issue と PR](docs/backlog.md) ・ [切替と復帰](docs/cutover.md)
+- [Immutability の開発を使った比較実験](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) ・ [CI と運用の比較](docs/measurements.md)
 
-| 課題 | モノレポ 1回目 / 2回目（秒） | マルチレポ 1回目 / 2回目（秒） | 1提出あたりの確認 |
-|---|---:|---:|---|
-| スカラー7型、Nullable、同名の別型 | 20.64 / 22.67 | 25.78 / 20.28 | 既存31＋追加30 |
-| Queue・Stack・ImmutableList の再帰判定 | 34.32 / 35.46 | 25.89 / 37.47 | 既存31＋追加12 |
-| ValueList を使う利用例と期待診断を両製品に追加 | 17.97 / 20.18 | 18.29 / 22.01 | 既存31＋追加4 |
-
-| 実測指標 | モノレポ | マルチレポ |
-|---|---:|---:|
-| 6実装の合計 / 中央値（秒） | 151.23 / 21.65 | 149.72 / 23.89 |
-| 単独4実装 / 横断2実装の合計（秒） | 113.08 / 38.15 | 109.43 / 40.29 |
-| シェル呼び出し / 非ゼロ終了 | 38 / 1 | 35 / 1 |
-| 標準出力・エラー出力の合計（バイト） | 98,209 | 106,535 |
-| 追加・削除行の合計 | 102 | 97 |
-| 変更した Git ルートの延べ数 | 6 | 8 |
-| 初回合格 / 不合格による再提出 | 6件 / 0件 | 6件 / 0件 |
-| テスト実行件数（同じケースの反復を含む） | 278 | 278 |
-
-[計測値](evidence/ai/metrics.json) ・ [呼び出し別の相対時刻と出力量](evidence/measurements.json) ・ [検査結果](evidence/submissions.json) ・ [GitHub Actions](https://github.com/Immutive/Immutive/actions/runs/50933444938)
-
-- 課題ごとに同一の指示を用いた。作業先は一つの Git ルートに製品ディレクトリを3つ置く構成と、同一マシンで各製品を別々の Git ルートに置く構成。試験前にチェックアウト済み。新規の GitHub リポジトリは作成していない。
-- エージェントごとに最初の pwd から最終の差分確認までを単調時計で測定。1回の呼び出しには複数のコマンドを含み得る。非ゼロ終了は検索結果なしを含み得るため、手戻りとは区別した。出力量はトークン換算していない。
-- 比較対象は初回パッチの作成。共通の判定器は提出後に同じ P0 へ差分を適用し、Roslyn と実プロジェクトで検証する。単独の2課題は Analyzer のみ、横断課題は利用例と期待値の2ファイルに限定した。パッケージ統合、テスト作成、レビューや CI 修正は共通作業で、両群の AI 時間に含めない。
-- 当初の計画は各3件。初回の差が小さいため再実施した。各6件でも異なる課題は3つ。時間の短い方はモノレポが4/6、単独課題2種類は再試行で順位が逆転した。AI のトークン、料金、担当者の作業時間、外部レビュー待ちと実際のクロスリポジトリ権限は未計測。今後の性能優位や一般的な不具合検出率は推定しない。
-
-## 品質と独立リリースの試験（P1・P2）
-
-`Immutive.Immutability 0.1.0-dev.1` を Analyzer とソース生成器だけの開発版として作成した。利用側で自作していた属性を生成し、対象型の可変状態を IMM001、未確認の状態を IMM002 として報告する。製品側で ref フィールドの見逃しと、共通部分を持つ型を何度も探索する問題も修正した。
-
-- [製品別 CI](https://github.com/Immutive/Immutive/actions/runs/50933781111) で、他製品を含まないフィードに1パッケージだけ作成。ID、版、リポジトリ、コミット、SHA-256、ファイル構成、依存関係を検査し、空のキャッシュから復元した内容と照合。合成した誤入力の拒否など16件の自己テストも実施した。
-- 両配置で .NET 10 と11の各ランタイムで既存31例を照合。さらに実際の SDK 10.0.405 と11.0.101 でパッケージ利用側の62例を検査した。各配置・各ジョブとも延べ124例中、警告50件、誤検出・見逃し・診断 ID 違いは各0件。62例のうち26例は共有部分を持つ型の連鎖。実モデル由来の例や反復を含むため、未知の事例に対する性能は表さない。
-- [統合試験](https://github.com/Immutive/Immutive/actions/runs/50933675257) では9パッケージをローカルで作成。Core・Invariants・ValueCollections・Immutability の4件をアプリで同時復元した。生成・比較・値等価性と、配列の IMM001、IReadOnlyList と ValueList の IMM002 を検証。値等価性があることだけで深い不変性を仮定しない。13モジュールの Source Link と延べ275文書を Git の内容に照合した。すべてのリモート取得までは調べていない。
-- [第1回](https://github.com/Immutive/Immutive/actions/runs/50932659055) は SDK の nuget.psmdcp を検査器が拒否。[第2回](https://github.com/Immutive/Immutive/actions/runs/50932977459) はコンソール上の同じ警告を重複と判定した。既知のメタデータを追加し、結果はコンパイラの SARIF を検査するよう修正した。この2回は共通検査の手戻りであり、AI 比較の初回不合格には算入していない。
-
-[版別の品質報告と計測値](evidence/quality/0.1.0-dev.1/runs.json) は GitHub Actions の CANDIDATE と PAIRS の出力を再構成したもの。1構成1ジョブずつの報告を実行順別に収録した。split のコミットは一時生成したもので、GitHub から辿る場合は source_commit と product_tree を使う。[共通スキーマ v1](https://github.com/Immutive/.github/blob/e4a216004a6e5ec81acdafd1b7f1d62b0cfd08d2/quality/schema.json) は ValueCollections と Invariants を対象とするため、これは試験用の候補報告。公開版の認定、レジストリへの送信、実機の IDE、Windows、AOT、互換性、行・分岐カバレッジは対象外。
-
-## 運用コストと判断（P4）
-
-同じ製品ツリーからモノレポと単独 Git ルートを作成し、各ランナーで実行順を交互に変えた。表はウォームアップ後に実装末尾にコメントを加えたときの pack と .NET 10 の31例の合計。各ランナー4対ずつ。復元、ジョブ待ち、リポジトリの取得は含まない。
-
-| 計測条件 | モノレポ | マルチレポの単独製品 |
-|---|---:|---:|
-| モノレポ先行ランナーの中央値 | 3.252秒 | 3.365秒 |
-| 単独製品先行ランナーの中央値 | 2.689秒 | 2.679秒 |
-| 全8回の中央値 | 2.990秒 | 2.941秒 |
-| 最短〜最長 | 2.647〜3.659秒 | 2.578〜3.544秒 |
-
-同じ順番・同じランナーの対の時間差（モノレポから単独製品を引いた値）の中央値は +0.059秒。モノレポが速い対は3/8。別に行った候補の一括検査（2ランタイムの契約・pack・隔離復元・利用側検査、事前の restore と build を除く）は、モノレポ先行時に26.71秒対10.07秒、マルチレポ先行時には8.38秒対19.91秒だった。先行する構成で所要時間が大きくなり、リポジトリ構成の効果とは区別できない。
-
-[過去の40 PR](evidence/changes.json) のうち、[共通更新7組](evidence/policy-pairs.json) のマージ時刻の差は中央値94秒、範囲45〜160秒。これは異なる版が並存した時間で、開発者の作業時間や障害時間を意味しない。同時反映なら製品側40 PRを33 PRに集約できる試算。7組すべてが共通更新であり、既存製品の機能変更が常に結合している証拠はない。
-
-| 過去の運用と仮定 | PR | ジョブ | 延べランナー秒 |
-|---|---:|---:|---:|
-| 実績 | 40 | 280 | 46,374 |
-| 7組を統合して検査量を維持 | 33 | 280 | 46,374 |
-| 毎回両製品を検査する試算 | 33 | 462 | 76,517 |
-
-後二者はモデル。全件実行は各製品の主 CI 20件の平均を33件に適用。共通基盤を導入した時期の標本で、恒常的な削減率や料金は推計しない。
-
-## 再現性と候補の扱い
-
-[最初の順序反転試験](https://github.com/Immutive/Immutive/actions/runs/50933781111) で同じコミットのモノレポの nupkg が一致しなかった。元の2ファイルの差分は保存していない。[独立した再現試験](https://github.com/Immutive/Immutive/actions/runs/50934191791) では DLL を含む7エントリすべての内容が一致し、7件とも ZIP の更新日時が異なった。これを受けて [NuGet の公式手順](https://learn.microsoft.com/en-us/nuget/create-packages/deterministic-packages) に沿い、試験用の pack では Git のコミット時刻を DeterministicTimestamp に指定した。単独側は製品ツリーから作成する一時コミットにも同じ時刻を使う。
-
-修正後の[候補の再検査](https://github.com/Immutive/Immutive/actions/runs/50934495158) では両配置とも、それぞれ2ランナー間でハッシュが一致した。モノレポ側はさらに[別の2作業ディレクトリ](https://github.com/Immutive/Immutive/actions/runs/50934495011) とも一致した。両配置のコミットは異なるため、配置間のファイル一致は要求しない。利用者向けパッケージは外部に送信していない。正式な公開時は検証された原本を保管し、再ビルドで代用しない。
-
-- [最終版の品質報告](evidence/quality/0.1.0-dev.1/final.json) と [再現試験の各エントリ](evidence/quality/0.1.0-dev.1/reproduction.json)。[対象コミット](https://github.com/Immutive/Immutive/commit/a285be757a42b7f54dfe5475c85daed44408f4909daee396602d06743bf44a9b) で温まった状態の pack と31例を8対再測定した。中央値はモノレポ 3.771 秒、単独 3.617 秒。各対の差の中央値はモノレポが +0.006秒で、それぞれ4対ずつ速かった。上記の初回計測とは別に集計した。
-- モノレポの SHA-256 は `01633c7f82dc8b97f41cfb4730269bc3bf8c9d181153b0ad32c275e4efc979c9`。一時的な単独製品の SHA-256 は `743fd15bf6c3aaf69459c9ab095d5ff18f96b7ba65eb0cf3454c86c8866dba5b`。
-- [最終版の4製品統合試験](https://github.com/Immutive/Immutive/actions/runs/50934495115) でも同じ検査を実施した。公開用のタグ、GitHub Packages、NuGet.org は操作していない。
-
-## 移行判断と再評価条件
-
-1. 現段階では既存製品を移行しない。独立採番した Immutability の開発候補を保持する。実際の配布は未承認。正式運用前に共通品質スキーマ、製品登録、独立タグ、公開権限、RC 保持規則を別途検証する。
-2. 横断機能の実装、共通方針の反映、単独変更を別々に記録する。同じ一つの要求から最後の製品の検証が終わるまでを単位に、CI 待ち、人の介入、手戻りや同期漏れを測る。ペア課題の結果だけから開発時間短縮を前提にしない。
-3. 横断作業が継続し、現在の調整コストが移行費を上回ると判断できた段階で再評価する。既存の公開・品質保証・Pages・履歴・権限の同等性を実証後に移行の可否を判断する。移行先を採用しなくても既存製品の開発は継続可能。
-
-## 再集計と再検査
-
-- Python 3.12 以降で `python3 eng/assessment.py` と `python3 eng/replay.py` を実行する。保存データだけで比較表を再集計できる。
-- すべての対象コミットを含む Git clone と .NET SDK 10.0.405 / 11.0.101 を用意する。Ubuntu で `python3 eng/experiment.py` は P0 の内容を一時展開し、提出された12差分を同じ判定器で再検査する。AI の再呼び出しや作業時間の再測定は行わない。
-- `FIRST_LAYOUT=mono python3 eng/candidate.py` と `FIRST_LAYOUT=split python3 eng/candidate.py` でそれぞれ先行順を変えて実行する。ログと artifacts 配下の品質 JSON を実行ごとに保存する。版が同じでもコミットとパッケージハッシュを区別する。
-- `python3 eng/repro.py` は2回のビルドを照合する。`python3 eng/packages.py` はローカルフィードで4製品の統合試験を実行する。開発依存の復元には NuGet へのアクセスが必要。利用側のインストールはローカルフィードに限定する。
+各製品のライセンスおよび NOTICE は製品ディレクトリに保持しています。

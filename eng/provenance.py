@@ -112,12 +112,14 @@ def policy(data, root=ROOT):
           and re.fullmatch("[0-9a-f]{40}", quality["commit"]), "Invalid quality origin")
     pin = (f'[Immutive 共通開発方針 第{rule["edition"]}版]'
            f'(https://github.com/Immutive/.github/blob/{rule["commit"]}/policy/development.md)')
-    for name in SOURCES:
-        product = root / "products" / name
+    for product in [root, *(root / "products" / name for name in SOURCES)]:
+        name = product.relative_to(root).as_posix()
         for rel in ("AGENTS.md", ".github/pull_request_template.md"):
             text = read(product / rel).decode()
             check(text.count(pin) == 1 and text.count("[Immutive 共通開発方針 第") == 1,
                   f"Expected one reviewed policy pin at {name}/{rel}")
+        if product == root:
+            continue
         directory = product / "eng/quality"
         check(not directory.is_symlink(), f"Unexpected symlink at {directory}")
         origin = json.loads(read(directory / "origin.json"), object_pairs_hook=unique)
@@ -126,7 +128,7 @@ def policy(data, root=ROOT):
             check(sha256(read(directory / filename)).hexdigest() == digest,
                   f"Unexpected shared file {name}/{filename}")
     return dict(edition=rule["edition"], policy=rule["commit"], quality=quality["commit"],
-                references=len(SOURCES) * 2, files=len(SOURCES) * len(QUALITY))
+                references=(len(SOURCES) + 1) * 2, files=len(SOURCES) * len(QUALITY))
 
 
 def main():

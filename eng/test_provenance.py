@@ -52,6 +52,9 @@ class Policy(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+        for file in ("AGENTS.md", ".github/pull_request_template.md"):
+            (self.root / file).parent.mkdir(exist_ok=True)
+            (self.root / file).write_bytes(p.read(p.ROOT / file))
         for name in p.SOURCES:
             product = Path("products") / name
             for file in ["AGENTS.md", ".github/pull_request_template.md"] + [
@@ -67,6 +70,11 @@ class Policy(unittest.TestCase):
         self.assertEqual(p.policy(self.data, self.root)["files"], 8)
         template = product / ".github/pull_request_template.md"
         template.write_bytes(template.read_bytes().replace(self.data["policy"]["commit"].encode(), b"main"))
+        with self.assertRaisesRegex(ValueError, "pin"):
+            p.policy(self.data, self.root)
+
+    def test_root_policy_must_match(self):
+        (self.root / "AGENTS.md").write_text("No policy")
         with self.assertRaisesRegex(ValueError, "pin"):
             p.policy(self.data, self.root)
 
