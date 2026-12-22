@@ -1,0 +1,11 @@
+{
+  "Immutive.StructuralView": ["StructuralView/tests/StructuralView.Acceptance", "Schema・比較・生成器 / Schema, comparison, generator", "AOT・生成コード・速度 / AOT, generated code, timing"],
+  "Immutive.StructuralView.Validation": ["StructuralView/tests/ValidationContracts", "検証規則 / Rules", "Invariants 最小依存版・多言語 / Dependency floor, localization"],
+  "Immutive.StructuralView.Editing": ["StructuralView/tests/EditingContracts", "編集・保存 / Editing and commit", "取消・再適用・連携 / Undo, redo, integration"],
+  "Immutive.StructuralView.Blazor": ["StructuralView/tests/RenderContracts", "レンダリング / Rendering", "ブラウザー・実操作・速度 / Browser, interaction, latency"],
+  "Immutive.StructuralView.WinForms": ["StructuralView/examples/DesktopPlayground", "WinForms 表示 / WinForms rendering", "Windows 実機・操作・速度 / Windows device, interaction, latency"],
+  "Immutive.StructuralView.Wpf": ["StructuralView/examples/DesktopPlayground", "WPF 表示 / WPF rendering", "Windows 実機・操作・速度 / Windows device, interaction, latency"],
+  "Immutive.Invariants": ["StructuralView/tests/InvariantsContracts", "不変条件・生成 / Contracts and generation", "診断・増分処理 / Diagnostics, incremental builds"],
+  "Immutive.ValueCollections": ["ValueCollections/tests/Immutive.ValueCollections.Tests", "等価性・コレクション / Equality and collections", ".NET Framework・互換性・速度 / .NET Framework, compatibility, timing"],
+  "Immutive.Immutability": ["Immutability/tests/Contracts", "IMM001・IMM002 / Analyzer diagnostics", "IDE・増分処理 / IDE, incremental builds"]
+}

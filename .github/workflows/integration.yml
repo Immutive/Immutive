@@ -1,0 +1,77 @@
+name: Candidate evidence and Pages preview
+on:
+  push:
+    branches: [migration/products, main]
+    paths: ['eng/integrate.py', 'assurance/**', 'portal/**', '.github/workflows/integration.yml']
+  pull_request:
+    branches: [main]
+    paths: ['eng/integrate.py', 'eng/packages.py', 'eng/products.json', 'eng/route.py', 'assurance/**', 'portal/**', '.github/workflows/integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+jobs:
+  local-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
+      - name: Test rejection, rebuild all nine packages and verify offline consumers
+        run: |
+          python3 -m unittest discover -s assurance -v
+          python3 -u eng/integrate.py --feed "$RUNNER_TEMP/feed"
+      - name: Verify package-specific evidence
+        run: |
+          set -euo pipefail
+          for command in build verify; do
+            python3 assurance/report.py "$command" --feed "$RUNNER_TEMP/feed" --out artifacts/quality --commit "$GITHUB_SHA"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate-reports
+          path: artifacts/quality
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify the retained site snapshot and isolated restore
+        env:
+          ARCHIVE: 8c78cbcb2a141e0f4ad2e3cabb6bcfa68e84597dc258b6f2ee0d55b393e679b7
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s portal -v
+          git fetch --no-tags --depth=1 https://github.com/Immutive/StructuralView.git "$ARCHIVE"
+          mkdir "$RUNNER_TEMP/site"
+          git archive "$ARCHIVE" | tar -x -C "$RUNNER_TEMP/site"
+          python3 portal/site.py build --sv-archive "$RUNNER_TEMP/site" --quality artifacts/quality --output artifacts/portal
+          python3 portal/site.py build --previous artifacts/portal --product ValueCollections --output artifacts/update
+          python3 portal/site.py build --previous artifacts/update --product ValueCollections --restore artifacts/portal --output artifacts/restore
+          python3 portal/site.py verify artifacts/restore
+          diff -qr artifacts/portal artifacts/restore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: portal-preview
+          path: artifacts/portal
+          retention-days: 7
+          if-no-files-found: error
+      - name: Check desktop, mobile and legacy links in Chromium
+        run: |
+          python3 -m pip install -r products/StructuralView/website/requirements.txt
+          python3 -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+          python3 portal/browser.py artifacts/portal --screens artifacts/screens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: portal-screens
+          path: artifacts/screens
+          retention-days: 7
+          if-no-files-found: warn

@@ -1,0 +1,118 @@
+"""Check a verified site with Chromium over loopback. Never follow external links."""
+import argparse
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urljoin
+
+from playwright.sync_api import expect, sync_playwright
+
+from assemble import Links, PRODUCTS, verify
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@contextmanager
+def serve(site):
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def check_page(page, lang, screens, name):
+    expect(page.locator("html")).to_have_attribute("lang", lang)
+    expect(page.locator("h1")).to_be_visible()
+    extra = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+    if extra > 1:
+        raise AssertionError(f"{page.url} overflows viewport by {extra}px")
+    if screens:
+        page.screenshot(path=screens / f"{name}-{lang}-{page.viewport_size['width']}.png",
+                        full_page=True, animations="disabled")
+
+
+def check_portal(page, base, root, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    other = "en" if lang == "ja" else "ja"
+    home = base + locale
+    page.goto(home)
+    check_page(page, lang, screens, "home")
+    cards = page.locator("article h2 a")
+    expect(cards).to_have_count(len(PRODUCTS))
+    sv = base if (root / "StructuralView").is_dir() else "https://immutive.github.io/"
+    if urljoin(home, cards.first.get_attribute("href")) != sv + "StructuralView/" + locale:
+        raise AssertionError("Incorrect StructuralView URL")
+    for product in PRODUCTS[1:]:
+        cards.filter(has_text=product).click()
+        expect(page).to_have_url(base + product + "/" + locale)
+        check_page(page, lang, screens, product)
+        expect(page.locator("pre code")).to_be_visible()
+        page.locator("header a").last.click()
+        expect(page.locator("html")).to_have_attribute("lang", other)
+        page.locator("header a").last.click()
+        page.locator("header a").nth(1).click()
+        expect(page).to_have_url(home + "#quality")
+        expect(page.locator("#quality")).to_be_in_viewport()
+        page.locator("header a").first.click()
+        expect(page).to_have_url(home)
+    if (root / "quality/index.html").is_file():
+        page.locator('a[href$="quality/"]').first.click()
+        expect(page).to_have_url(base + "quality/")
+        expect(page.locator("body")).to_be_visible()
+
+
+def check_aliases(page, base, root):
+    count = 0
+    for locale in ("", "ja/"):
+        for route in ("", "docs/", "playground/", "invariants/"):
+            alias = "StructuralView/" + locale + route
+            parser = Links()
+            parser.feed((root / alias / "index.html").read_text(encoding="utf-8"))
+            target, = parser.targets
+            suffix = "?preview=1#model"
+            page.goto(base + alias + suffix, wait_until="commit")
+            expect(page).to_have_url(urljoin(base + alias, target) + suffix)
+            expect(page.locator("html")).to_have_attribute("lang", "ja" if locale else "en")
+            expect(page.locator("h1").first).to_be_visible()
+            count += 1
+    print(f"Verified {count} StructuralView redirects with query and fragment")
+
+
+def run(root, screens):
+    verify(root)
+    if screens:
+        if screens.resolve().is_relative_to(root.resolve()):
+            raise ValueError("Keep screenshots outside the site")
+        screens.mkdir(parents=True, exist_ok=True)
+    with serve(root) as base, sync_playwright() as driver:
+        browser = driver.chromium.launch()
+        try:
+            for width in (390, 1280):
+                page = browser.new_page(viewport={"width": width, "height": 900}, service_workers="block")
+                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base)
+                           else route.abort())
+                for lang in ("ja", "en"):
+                    check_portal(page, base, root, lang, screens)
+                print(f"Verified both languages at {width}px")
+                if width == 1280 and (root / "StructuralView").is_dir():
+                    check_aliases(page, base, root)
+                page.close()
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--screens", type=Path)
+    args = parser.parse_args()
+    run(args.root, args.screens)
