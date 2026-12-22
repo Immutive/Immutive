@@ -11,6 +11,9 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+FIRST = os.environ.get("FIRST_LAYOUT", "mono")
+if FIRST not in ("mono", "split"):
+    raise ValueError("Unknown first layout")
 PRODUCT = "products/Immutability"
 PROJECT = "src/Immutive.Immutability"
 PACKAGE = "Immutive.Immutability"
@@ -70,7 +73,7 @@ def candidate(layout, root, work, tree):
     data = json.loads(report.read_text())
     if not data["passed"] or data["id"] != PACKAGE or data["version"] != VERSION:
         raise RuntimeError(result)
-    data.update(stage="candidate", layout=layout, synthetic_commit=layout == "split",
+    data.update(stage="candidate", layout=layout, first=FIRST, synthetic_commit=layout == "split",
                 source_commit=git(ROOT, "rev-parse", "HEAD"), product_tree=tree,
                 package_bytes=next(feed.glob("*.nupkg")).stat().st_size,
                 os=platform.system(), contract_runtimes=runtimes, contracts_per_runtime=31,
@@ -84,8 +87,9 @@ def candidate(layout, root, work, tree):
 def benchmark(roots, work):
     # Alternate order and trigger a real incremental compiler invocation without changing semantics.
     samples = {key: [] for key in roots}
+    order = list(roots)
     for n in range(4):
-        for key in (("mono", "split") if n % 2 == 0 else ("split", "mono")):
+        for key in (order if n % 2 == 0 else reversed(order)):
             root = roots[key]
             source = root / PROJECT / "ImmutabilityAnalyzer.cs"
             original = source.read_bytes()
@@ -107,6 +111,8 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         roots = {"mono": checkout(work / "mono"), "split": checkout(work / "solo", tree)}
+        if FIRST == "split":
+            roots = dict(reversed(list(roots.items())))
         for root in roots.values():
             if git(root, "status", "--porcelain", "--untracked-files=no"):
                 raise ValueError("Only a clean checkout is supported")
