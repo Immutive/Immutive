@@ -8,8 +8,8 @@
 
 | 製品 | できること | 開発と利用 |
 |---|---|---|
-| StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/StructuralView/ja/) |
-| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/StructuralView/ja/invariants/) |
+| StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |
+| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/invariants/) |
 | ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [公開版](https://github.com/Immutive/ValueCollections/releases) |
 | Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
 

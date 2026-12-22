@@ -41,7 +41,7 @@
 
 1. [製品計画](https://github.com/Immutive/Immutive/blob/main/docs/roadmap.md)と既存の公開範囲を照合する。プレビューの `portal/views.py` に製品、日英の課題、説明、C# 例と確認した出力を、`portal/catalog.py` に検索語を、`portal/landing.py` に課題のアイコンを追加する。製品別のリンクと版・品質の根拠を指定し、案内と検索が同じ版を指すことを検査する。製品の登録だけでは公開を許可しない。
 2. 製品単独の生成器からも同じ入力を読む。下の例はリポジトリ直下を import の起点とする。内容をエスケープし、組み立て後の CSS と JS に対して検証用ハッシュを作る。ビルド済みの他製品への参照は不要。
-3. `--project` と `--companion` は現行の8経路と許可 URL のみを保つ。`brand.stylesheet()` はフォント・ライセンス・ロゴを同梱する。版別の生成器は `fonts="assets"` とし、`brand.FONTS` を生成先に複製する。ソース ZIP にも同じリビジョンの `design/` を含める。共通変更は次のビルドで反映し、保管済みの版と報告書は当時の表示を保つ。
+3. 本番は `portal/production.py` が案内の8経路と承認された製品サイトを組み立てる。案内単体の `--project` と `--companion` は8経路と許可 URL のみを保つ。`brand.stylesheet()` はフォント・ライセンス・ロゴを同梱する。版別の生成器は `fonts="assets"` とし、`brand.FONTS` を生成先に複製する。ソース ZIP にも同じリビジョンの `design/` を含める。共通変更は次のビルドで反映し、保管済みの版と報告書は当時の表示を保つ。
 
 ```python
 from design import brand

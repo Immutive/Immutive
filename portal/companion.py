@@ -1,24 +1,26 @@
-"""Build entry points for the organization or the project. The existing project owns /StructuralView/."""
+"""Build restricted entry points for the organization or the project."""
 from landing import start
 from shell import footer, link
 import json
 
 import catalog
+from catalog import PROJECT, PROJECT_SV
 
-PROJECT = "/Immutive/"
 VC = "https://github.com/Immutive/ValueCollections/blob/"
 REPORT = VC + "e7c9f16eea8d0a54ef2c1923a71186b09078300b55e825a4c9827672d2ee0abf/docs/quality/1.0.2.md"
 FILES = {"index.html", "ja/index.html", "portal.css", "404.html", "catalog.en.json",
          "catalog.ja.json", "lookup.js"}
 
 
-def approved(lang):
-    prefix = catalog.EXTERNAL + ("ja/" if lang == "ja" else "")
+def approved(lang, product=False):
+    prefix = (PROJECT_SV if product else catalog.EXTERNAL) + ("ja/" if lang == "ja" else "")
     return (prefix, prefix + "invariants/", catalog.VC_RELEASE,
             prefix + "playground/", VC + f"v1.0.2/docs/{lang}/api.md", REPORT)
 
 
-def audit(site, files, links, base="/"):
+def audit(site, files, links, base="/", product=False):
+    if product and base != PROJECT:
+        raise ValueError("StructuralView requires the project site")
     if set(files) != FILES:
         raise ValueError("Unexpected companion files")
     error = links()
@@ -31,7 +33,7 @@ def audit(site, files, links, base="/"):
         parser.feed((folder / "index.html").read_text(encoding="utf-8"))
         destinations = {url for url in parser.targets if url.startswith("https:")}
         rows = json.loads((site / f"catalog.{lang}.json").read_bytes())
-        if (destinations != set(approved(lang)) or {row[3] for row in rows} != destinations
+        if (destinations != set(approved(lang, product)) or {row[3] for row in rows} != destinations
                 or any(row[2] not in ("stable", "guide") for row in rows)):
             raise ValueError("Unexpected companion destinations")
     for name in files:
@@ -40,14 +42,14 @@ def audit(site, files, links, base="/"):
             raise ValueError("Preview data in companion")
 
 
-def render(site, info, lang):
+def render(site, info, lang, *, product=False):
     ja = lang == "ja"
     def t(japanese, english):
         return japanese if ja else english
 
     rel = "../" if ja else ""
     other = "../" if ja else "ja/"
-    sv, inv, release, demo, api, report = approved(lang)
+    sv, inv, release, demo, api, report = approved(lang, product)
     rows = []
     products = {}
     for name, url, kind in (("StructuralView", sv, "guide"), ("Invariants", inv, "guide"),

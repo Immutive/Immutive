@@ -9,6 +9,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, urlsplit
+from xml.etree import ElementTree as ET
 
 from branding import brand
 
@@ -144,19 +145,22 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         root = Path(tmp) / "pages"
+        sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
         for version in versions:
             folder = prefix(version)
             source, dest = archive / folder, root / folder
             paths = verify(source, version, entries[version])
             shutil.copytree(source, dest)
             write_json(dest / "route-map.json", paths)
-            for index in dest.rglob("index.html"):
+            for index in sorted(dest.rglob("index.html")):
                 route = index.relative_to(dest).as_posix().removesuffix("index.html")
                 canonical = f"{url.rstrip('/')}/{folder}/{quote(route)}"
                 meta = f'<link rel="canonical" href="{escape(canonical)}">'
                 meta += f'<meta name="sv-revision" content="{entries[version]["revision"]}">'
                 if version != latest:
                     meta += '<meta name="robots" content="noindex,follow">'
+                else:
+                    ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = canonical
                 page = index.read_text(encoding="utf-8")
                 if "</head>" not in page or 'rel="canonical"' in page:
                     raise ValueError(f"Invalid canonical insertion point {index}")
@@ -165,6 +169,9 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
                     if route.split("/")[0] in {"v", "next"}:
                         raise ValueError(f"Reserved route {route}")
                     redirect(root / route, "../" * route.count("/") + folder + "/" + quote(route))
+        # Redirects, development and historical builds are noindex.
+        if latest:
+            ET.ElementTree(sitemap).write(root / "sitemap.xml", encoding="utf-8", xml_declaration=True)
         # Keep the two entry points embedded in already published NuGet readmes.
         for lang in ("", "ja/"):
             alias = root / lang / "docs"

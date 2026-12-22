@@ -10,8 +10,8 @@ from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from assemble import Links, PRODUCTS, verify
-from companion import PROJECT
+from assemble import Links, PRODUCTS, read, verify
+from companion import PROJECT, PROJECT_SV
 from live import PROJECT_URL
 
 
@@ -200,20 +200,22 @@ def check_search(page, base, root, lang, screens):
     print(f"Verified localized catalog, version isolation and 404 for {lang}")
 
 
-def check_companion(page, base, lang, screens):
+def check_companion(page, base, lang, screens, product=False):
     locale = "ja/" if lang == "ja" else ""
     home = base + locale
+    sv = (PROJECT_SV if product else "https://immutive.github.io/StructuralView/") + locale
     page.goto(home)
     check_page(page, lang, screens, "organization")
     expect(page.locator(".destination a")).to_have_count(3)
-    expect(page.locator(".destination a").first).to_have_attribute(
-        "href", "https://immutive.github.io/StructuralView/" + locale)
+    expect(page.locator("#StructuralView .destination a")).to_have_attribute("href", sv)
+    expect(page.locator("#Invariants .destination a")).to_have_attribute("href", sv + "invariants/")
+    expect(page.locator(".hero .button:not(.primary)")).to_have_attribute("href", sv + "playground/")
     check_navigation(page)
     page.locator("#search-open").click()
     expect(page.locator("#stage option")).to_have_count(3)
     query, hits = page.locator("#query"), page.locator("#hits a")
     query.fill("TryCreate")
-    expect(hits.first).to_have_attribute("href", "https://immutive.github.io/StructuralView/" + locale + "invariants/")
+    expect(hits.first).to_have_attribute("href", sv + "invariants/")
     query.fill("IMM002")
     expect(hits).to_have_count(0)
     query.fill("valuecollections")
@@ -229,6 +231,27 @@ def check_companion(page, base, lang, screens):
         raise AssertionError("Expected HTTP 404")
     page.locator('a[href="' + urlsplit(base).path + locale + '"]').click()
     expect(page).to_have_url(home)
+
+
+def check_round_trip(page, base, root, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    version = read(root / "StructuralView/versions.json")["versions"][0]
+    prefix = "next/" if version == "next" else f"v/{version}/"
+    path = "StructuralView/" + prefix + locale
+    page.locator("#StructuralView .destination a").click()
+    expect(page).to_have_url(base + path)
+    expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PROJECT_URL + path)
+    expect(page.locator("#version")).to_have_value(version)
+    check_page(page, lang, screens, "StructuralView")
+    if page.viewport_size["width"] in (390, 768):
+        page.locator("#menu").click()
+    page.locator(".switcher summary").click()
+    back = page.locator(".switcher").get_by_text("Immutive", exact=True)
+    expect(back).to_have_attribute("href", PROJECT_URL + locale)
+    back.click()
+    expect(page).to_have_url(base + locale)
+    expect(page.locator("html")).to_have_attribute("lang", lang)
+    expect(page.locator("#libraries")).to_be_visible()
 
 
 def check_aliases(page, base, root):
@@ -263,24 +286,40 @@ def check_aliases(page, base, root):
     print(f"Verified {count} StructuralView redirects with query and fragment")
 
 
-def run(root, screens, published=False):
-    mode = verify(root, project=published).get("mode")
+def run(root, screens, published=False, with_product=False):
+    if with_product:
+        import production
+        production.verify(root)
+        mode = "project"
+    else:
+        mode = verify(root, project=published).get("mode")
     if screens:
         if screens.resolve().is_relative_to(root.resolve()):
             raise ValueError("Keep screenshots outside the site")
         screens.mkdir(parents=True, exist_ok=True)
     with serve(root, mode == "project", published) as base, sync_playwright() as driver:
+        def restrict(route):
+            url = route.request.url
+            if url.startswith(base):
+                route.continue_()
+            elif with_product and not published and route.request.is_navigation_request() and url.startswith(PROJECT_URL):
+                # Follow the real, absolute project links while keeping the test on loopback.
+                route.fulfill(status=302, headers={"Location": base + url.removeprefix(PROJECT_URL)})
+            else:
+                route.abort()
+
         browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH"))
         try:
             for width, height in ((390, 844), (768, 1024), (1280, 900), (1920, 1080)):
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
-                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base)
-                           else route.abort())
+                page.route("**/*", restrict)
                 for lang in ("ja", "en"):
                     if mode in ("companion", "project"):
-                        check_companion(page, base, lang, screens)
+                        check_companion(page, base, lang, screens, with_product)
+                        if with_product:
+                            check_round_trip(page, base, root, lang, screens)
                     else:
                         check_portal(page, base, root, lang, screens)
                         check_search(page, base, root, lang, screens)
@@ -299,5 +338,6 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--screens", type=Path)
     parser.add_argument("--published", action="store_true", help="Test only the hosted /Immutive/ project")
+    parser.add_argument("--with-product", action="store_true", help="Verify the project including StructuralView")
     args = parser.parse_args()
-    run(args.root, args.screens, args.published)
+    run(args.root, args.screens, args.published, args.with_product)

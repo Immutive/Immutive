@@ -2,7 +2,33 @@
 
 [ブランドと共通部品](../design/README.md) ・ [生成と公開の境界](../docs/pages-route.md)
 
-新しいプロジェクト向け入口は [Pages の切替と復旧](../docs/pages-route.md) の `--project` を使う。以下は組織ルートを想定した P10 のプレビュー。ローカル検証は公開元、ドメイン、Pages の設定を変更しない。Python 3.11 以降の標準ライブラリを使用し、リポジトリ直下から実行する。生成物は毎回新しいディレクトリに作成する。
+## /Immutive/ の本番構成
+
+[Pages の切替と復旧](../docs/pages-route.md) に従う。日英の製品案内と StructuralView だけを同じディレクトリに組み立てる。製品単体の生成には .NET 10・11 SDK、Python 3.12 と [製品の依存](../products/StructuralView/website/requirements.txt) を使う。作業ツリーを対象のコミットと一致させ、次をリポジトリ直下で実行する。
+
+```sh
+sha=$(git rev-parse HEAD)
+python3 -m pip install -r products/StructuralView/website/requirements.txt
+python3 -m playwright install chromium
+python3 -B eng/website_ci.py --project --output artifacts/structuralview
+python3 -B portal/production.py build artifacts/project --product artifacts/structuralview --commit "$sha"
+python3 -B portal/browser.py artifacts/project --with-product
+python3 -B portal/production.py verify artifacts/project --commit "$sha"
+```
+
+最初の生成器はサンプル、API、ソース ZIP、版別の HTML と WebAssembly を検査する。次の生成器は、その出力と制限された案内の8ファイルだけを受け入れ、全ファイルのサイズと SHA-256 を台帳に記録する。正式版は公開時に保管方法を確定し、現行の `next` 限定検査を拡張する。既存の正式版を失う配信は事前検査で拒否する。`portal/site.py build --project` は旧 URL にリンクする案内だけの復帰試験用に残す。
+
+公開後は配信した実行の `verified-project` を取得し（保存期間30日）、そのディレクトリを `artifacts/expected`、配信コミットを `sha` として照合する。WASM のハッシュが再ビルドで変わり得るため、比較元には配信した成果物を使う。
+
+```sh
+python3 -B portal/production.py hosted artifacts/expected --commit "$sha"
+python3 -B portal/browser.py artifacts/expected --with-product --published
+python3 -B portal/hosted_sv.py --with-product
+```
+
+## 組織ルート向けの統合プレビュー
+
+以下は組織ルートを想定した P10 のプレビュー。ローカル検証は公開元、ドメイン、Pages の設定を変更しない。Python 3.11 以降の標準ライブラリを使用し、リポジトリ直下から実行する。生成物は毎回新しいディレクトリに作成する。
 
 | パス | 内容と責任範囲 |
 |---|---|

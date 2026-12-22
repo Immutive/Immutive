@@ -2,7 +2,20 @@
 
 [日本語](operations.ja.md) · [Assembly and recovery](releases.py) · [Package checks](publish.py) · [Versioned Pages](../.github/workflows/website.yml)
 
-## Check before launch
+## Immutive project Pages
+
+Run from the root of `Immutive/Immutive` with Python 3.12 and the .NET 10 and 11 SDKs. The product CI runs the full browser and multi-version suite with `python3 -B eng/website_ci.py`. To stage the product under `/Immutive/StructuralView/` for the [project workflow](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md), use a new output directory.
+
+```sh
+python3 -m pip install -r products/StructuralView/website/requirements.txt
+python3 -B eng/website_ci.py --project --output artifacts/structuralview
+```
+
+This builds and checks `next` for the checkout, including downloads, source links and the WebAssembly runtime. It leaves publication to the project workflow. To preserve stable releases, pass `--archive PATH` pointing at a trusted snapshot containing `catalog.json` and the corresponding version directories. Each version is verified and copied into temporary storage before replacing `next`. Omitting this input produces only `next`. The input snapshot is never changed.
+
+The version assembler accepts `--url https://immutive.github.io/Immutive/StructuralView/` for canonical links and product 404 navigation. GitHub Pages serves the project’s root 404 for missing paths. Only the latest stable version is included in `sitemap.xml`, so a development-only build has no sitemap. Preserve the tested output for deployment and comparison because independent WebAssembly builds can have different fingerprints.
+
+## Check the standalone site
 
 Run these commands from the repository root with Python 3.12, the SDK in `global.json` and the .NET 10 SDK. Use an empty output directory.
 
@@ -31,7 +44,7 @@ Share the address after redirection. Switching languages keeps the version. Swit
 
 The independent `sv-pages-archive` branch holds static outputs. Each directory contains bilingual guides, migration notes, API, Examples, Playground, search, runtime assets, samples, product SHA and package list. The generated `catalog.json` stores product and documentation SHAs separately alongside packages, size and content digest. Assembly verifies each digest and generates per-version route maps and a shared `versions.json`. Existing releases can discover new ones without source duplication or rebuilding.
 
-## Deployment and rollback
+## Legacy repository deployment and rollback
 
 1. Use GitHub Actions as the Pages source and restrict the `github-pages` environment to main. Let Actions append to `sv-pages-archive` and protect this branch against deletion and force pushes with GitHub rules.
 2. Versioned Pages publishes when the repository variable `SV_VERSIONED_PAGES` is unset or `true`. Only `false` enables the legacy [Publish Pages](../.github/workflows/pages.yml) workflow. Other values disable both. Wait for all runs and pending approvals to finish before switching. For rollback, check that the latest successful main Verify still has its site artifact, set the variable to `false` and run Publish Pages on main.
