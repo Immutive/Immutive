@@ -41,14 +41,15 @@ class Transfer(unittest.TestCase):
         row = dict(source="StructuralView", number=16, to=8, openChecks=1,
                    body=h.digest("- [ ] Verify"), comments=[dict(id=123, hash=h.digest(comment['body']))])
         target = dict(html_url=h.MONO + "8", body=url + " " + comment['html_url'])
-        src = dict(html_url=url, comments=1, body="> **移管先**　[Immutive/Immutive #8](" + target['html_url']
+        src = dict(html_url=url, state="closed", comments=1, body="> **移管先**　[Immutive/Immutive #8](" + target['html_url']
                    + ")。以後の作業と判定はこちらに記録します。以下は移行時の原記録です。\n\n- [ ] Verify")
 
         def fetch(repo, path):
             return [comment] if "comments" in path else src
 
         h.verify(row, fetch, target)
-        for obj, key, value in [(target, 'body', url), (src, 'comments', 0), (comment, 'body', 'rewritten'),
+        for obj, key, value in [(src, 'state', 'open'), (target, 'body', url),
+                                (src, 'comments', 0), (comment, 'body', 'rewritten'),
                                 (src, 'body', '- [ ] Verify'), (src, 'body', src['body']+'!')]:
             old = obj[key]
             obj[key] = value

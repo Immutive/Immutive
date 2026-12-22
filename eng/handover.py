@@ -54,7 +54,7 @@ def mapping(rows):
     return links
 
 
-def verify(row, fetch, target, require_backlink=True):
+def verify(row, fetch, target):
     repo, number, to = row['source'], row['number'], row['to']
     pr = 'head' in row
     source_url = f"{ORG}{repo}/{'pull' if pr else 'issues'}/{number}"
@@ -63,11 +63,12 @@ def verify(row, fetch, target, require_backlink=True):
     require(src["html_url"] == source_url and ('pull_request' in src) == pr, 'Source moved')
     require(target["html_url"] == target_url and "pull_request" not in target and source_url in target["body"],
             f"Missing reference to {source_url} on {target_url}")
+    require(src['state'] == 'closed', f'Reconcile reopened work on {source_url}')
     text = src["body"]
     prefix = "> **移管先**　[Immutive/Immutive #" + str(to) + "](" + target_url + ")。以後の作業と判定はこちらに記録します。以下は移行時の原記録です。\n\n"
     if pr:
         prefix += "Decision 試作は未統合のまま保存。続きは " + target_url + " で評価します。\n\n"
-    require(not require_backlink or text.startswith(prefix), f"Missing backlink on {source_url}")
+    require(text.startswith(prefix), f"Missing backlink on {source_url}")
     original = text.removeprefix(prefix)
     require(digest(original) == row["body"], f"Original text changed on {source_url}")
     require(len(re.findall(r"^- \[ \] ", original, re.M)) == row["openChecks"], "Checklist changed")
@@ -83,12 +84,12 @@ def verify(row, fetch, target, require_backlink=True):
                 f"Review prototype changes on {source_url}")
 
 
-def check(fetch=upstream.get, require_backlink=True):
+def check(fetch=upstream.get):
     rows = read("handover.json")
     links = mapping(rows)
     targets = {to: fetch('Immutive', f'issues/{to}') for to in sorted(set(links.values()))}
     for row in rows:
-        verify(row, fetch, targets[row['to']], require_backlink)
+        verify(row, fetch, targets[row['to']])
     print(f"PASS {len(rows)} sources, {len(targets)} targets, 50 comments, 3 prototype heads. No writes.")
 
 
