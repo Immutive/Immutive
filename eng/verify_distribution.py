@@ -23,7 +23,7 @@ def verify_release(package, source, expected):
     digest = sha256(package.read_bytes()).hexdigest()
     if digest != expected.lower():
         raise ValueError("配布物の SHA-256 が一致しません。")
-    tag = f"v{version}"
+    tag = ("structuralview/" if (source / "eng/products.json").is_file() else "") + f"v{version}"
     commit, head = subprocess.check_output(
         ["git", "rev-parse", f"refs/tags/{tag}^{{commit}}", "HEAD"], cwd=source, text=True).splitlines()
     if commit != head:

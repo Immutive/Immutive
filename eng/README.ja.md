@@ -33,6 +33,8 @@ python eng/dev.py check bookmarks --base origin/main
 | `check packages --output artifacts/packages` | 開発版の全 7 パッケージを同じ版で新規ディレクトリに作成し、単独参照と導入を検査する。 |
 | `check candidate pack --feed artifacts/candidate` | [未公開の 1.0.0 候補](../docs/distribution.ja.md)を一度だけ作り、一覧の SHA-256 を `apps`、`desktop`、`website` の検査に渡す。 |
 | `check release PACKAGE --sha256 HASH` | ダウンロードした配布物を配布用ワークフローの SHA-256、手元のタグと Release ビルドに照合する。[手順](../docs/distribution.ja.md) |
+| `check products` | 配布対象、タグ、依存下限を表示する。0.x は開発専用。 |
+| `check rehearse --feed DIR --sha256 HASH` | 既存の候補で 6 件と下限の復元を試す。公開しない。 |
 | `check nuget VERSION --sha256 HASH` | GitHub の公開版、タグと配布物を照合する。`--published` を付けると NuGet.org の署名と両 SDK での導入も検査する。[手順](#github-の配布物を-nugetorg-で公開する) |
 | `check published` | [版別サイト](../website/operations.ja.md)の既定版と NuGet の旧入口を HTTPS で開き、開発版を HEAD と照合します。ZIP、日英の検索、入門、C# の動作を検査します。公開処理は行いません。 |
 | `check pr NUMBER` | Issue と受入条件の不備は警告します。認証済み GitHub CLI で、作業ツリー、同一リポジトリの main 宛て PR、早送りの可否、競合、最新の Verify を照合します。統合前にレビュー内容と最新のコミットを確認してください。 |
@@ -106,6 +108,8 @@ python eng/dev.py trace --proposal ../issue.md
 
 ## GitHub の配布物を NuGet.org で公開する
 
+新しいタグでは `check nuget` に `--product structuralview` または `--product invariants` を追加し、ワークフローでも同じ製品を選びます。以下の旧タグではオプションを省略し、ワークフローでは `legacy` を選びます。
+
 まず [GitHub Releases で配布](../docs/distribution.ja.md)します。配布に成功した実行で記録した SHA-256 と添付したファイルを使います。次の例は v0.4.0 の照合だけを行います。事前にタグとその履歴を取得してください。
 
 ```sh
@@ -134,3 +138,11 @@ python eng/dev.py commit -m "Check old guide links"
 ## 検査を追加する
 
 既存の動詞と対象を優先します。入力を再現できるようにし、失敗理由を示して、隣接する正常例と区別するテストを加えます。[旧リンクのテスト](../site/test_bookmarks.py)では、見出しが消えた場合と、ID を残した場合を確かめます。互換性、期待値の採否、配布の判断はレビューに残します。
+
+## GitHub Packages で RC を検証する
+
+[GitHub Packages RC](../.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
+
+最初に `invariants` を1件検査します。続いて `structuralview` の6件を一緒に検査します。正式な下限版がない場合は、登録済みの依存版を `invariants_rc`、検証時の SHA-256 を `invariants_sha256` に指定します。保持中の Validation が必要とする版を削除する場合は処理を停止します。
+
+非公開の GitHub Packages に登録する場合に限り、対象、依存版、容量・予算、アクセス権と[10世代の保持規則](https://github.com/Immutive/.github/blob/main/docs/releases.md)を確認します。承認後に `publish` を選び `PRIVATE-RC-10` と入力します。登録ジョブは同じ実行で検証した原本を使います。全件の再取得と SHA-256 照合後に、製品単位で最新10世代を残します。失敗時は反映を待ち、同じ実行の失敗ジョブだけを再実行します。NuGet.org への送信やタグの作成は行いません。

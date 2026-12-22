@@ -30,6 +30,8 @@ python eng/dev.py check packages --output artifacts/packages
 
 確認するコミットで [Unpublished candidate](../.github/workflows/candidate.yml) を実行します。Linux で版を 1.0.0 に指定し、7 パッケージを一度だけ作成してデバッグ情報を検査します。検査用の成果物の保存期間は 14 日です。プロジェクトの版やタグは変更せず、NuGet・Releases・Pages に公開する操作も行いません。
 
+同じ実行の[パッケージ別候補検証記録](../eng/candidate-quality.ja.md)を確認できます。混在試験では同じソースから別の版として作成した Invariants でもビルド済みクライアントを実行します。公開版との互換性は別途検証します。
+
 手元で実行する場合は Linux x64 で変更のない作業ツリーから始め、新規のディレクトリを指定します。Windows でも**同じコミット**を取得し、同じパスに 7 ファイルすべてをコピーします。`HASH` は `pack` が表示した一覧全体の SHA-256 に置き換えます。各検査は利用前に 7 ファイルが一覧と一致することと、ビルド元のコミットを確認します。
 
 ```sh
@@ -96,7 +98,19 @@ README と XML、サンプルの識別子に個人情報が含まれていない
 
 配布候補が固まったら、[競合比較の記録](../benchmarks/README.ja.md#他の実装との比較)と候補の間に測定対象の変更があるか確認します。新しい測定が必要なときは[手動の実行手順](../benchmarks/Competitors/README.ja.md)に従い、リリースの作業記録から結果をたどれるようにします。配布用ワークフローは競合比較を実行しません。
 
+## 製品ごとに配布する
+
+最初に `python eng/dev.py check products` で [製品定義](../eng/products.json)を確認します。開発中の 0.x は未公開の検査専用です。製品別の配布は v1 から始めます。初回は `InvariantsVersion` を決め、単独の `invariants/vX.Y.Z` を検証します。StructuralView は `Version` を使い、`structuralview/vX.Y.Z` で本体、Validation、Editing、Blazor、WinForms、Wpf の 6 件を同時に配布します。既存のタグは変更しません。
+
+Validation が必要とする最小の公開済み Invariants を `invariantsMinimum` に指定します。新しい Invariants が出ても自動で引き上げません。正式版では下限のタグ、品質記録、NuGet.org の署名と配布内容を確認し、その版の原本でコンパイルします。未公開のリハーサルでは、代わりに隔離した 1.0.0 を使って 1.1.0 の 6 件を作り、利用側から復元します。混在版の検査は 1.0.1 への更新も試します。どちらも今回のソースを使うため、過去の公開版との互換性を保証しません。
+
+製品ごとに、検査済みのコミットを指すタグと空の下書きを用意し、[配布用ワークフロー](../.github/workflows/release-package.yml)を実行します。下書きの対象には完全なコミット SHA を指定します。承認時に実行結果の `**SHA-256**` と `**StructuralView quality SHA-256**` または `**Invariants quality SHA-256**` を添付物と照合し、リリースノートに転記します。各 ID の `.quality.json` には対象版と検査範囲があります。Windows 実行や性能を含まない検査を、それらの合格として扱いません。
+
+GitHub Release と NuGet.org の公開は個別に承認します。公開対象の製品と版、原本のハッシュを固定します。一部の送信に失敗した場合は反映を待ち、公開済みの署名、所有者、内容を再照合してから不足分だけを送信します。通常は 14 日間の Actions 成果物を使います。GitHub Packages の利用は権限と容量を確認した承認済みの RC に限ります。
+
 ## タグから配布候補を作る
+
+以下は製品別採番を導入する前のタグでの手順です。
 
 [配布用ワークフロー](../.github/workflows/release-package.yml) は、検証済みのコミットを指す既存のタグと、同じタグの添付物がない下書きを対象にします。実行には配布に関する判断が必要です。タグ名は `v0.4.0` のように `v` と ドットで区切った 3 個の整数を使います。開発版の `-alpha.1` などの接尾辞は受け付けません。下書きの `target_commitish` には、タグが指すコミットの完全な SHA を指定します。
 

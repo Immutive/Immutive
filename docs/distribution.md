@@ -30,6 +30,8 @@ Reference `Immutive.StructuralView.Validation` to validate a model against a sch
 
 Run [Unpublished candidate](../.github/workflows/candidate.yml) on the commit under review. Linux builds seven packages once using version 1.0.0 and checks their symbols. The workflow keeps the packages as a temporary test artifact for 14 days. It leaves the project version and tags unchanged and does not publish to NuGet, Releases or Pages.
 
+Read the [per-package candidate checks](../eng/candidate-quality.md) from the same run. The mixed-version check also exercises an unchanged client with a newer Invariants runtime built from the same source. This rehearsal does not establish compatibility with a published version.
+
 For a local run, start in a clean checkout on Linux x64. Use a new directory. Copy all seven files to the same path in a Windows checkout of the **same commit**. Replace `HASH` with the SHA-256 of the entire list printed by `pack`. Each check compares the seven files with that list and verifies their source commit before use.
 
 ```sh
@@ -96,7 +98,19 @@ Check the README, XML and sample identifiers for personal information.
 
 Once the candidate is ready, compare it with the [latest benchmark record](../benchmarks/README.md#comparisons-with-other-implementations) to see whether the measured behavior has changed. When you need new measurements, follow the [manual procedure](../benchmarks/Competitors/README.md) and link the results from the release record. The distribution workflow skips competitor benchmarks.
 
+## Release StructuralView and Invariants separately
+
+Run `python eng/dev.py check products` to inspect the [product definition](../eng/products.json). Use unpublished tests for 0.x development. Product releases start at v1. First set `InvariantsVersion` and verify the independent `invariants/vX.Y.Z` release. StructuralView uses `Version` and ships Core, Validation, Editing, Blazor, WinForms and Wpf together under `structuralview/vX.Y.Z`. Keep existing tags intact.
+
+Set `invariantsMinimum` to the lowest published Invariants version Validation requires. A new release alone does not raise that floor. For a stable release, verify its tag, quality record, NuGet.org signature and contents, then compile against the verified original. The unpublished rehearsal instead uses isolated 1.0.0 to build the six 1.1.0 packages and restore them from a consumer. The mixed-version test also tries upgrading to 1.0.1. Both use current sources and cannot establish compatibility with past public releases.
+
+For each product, point the tag and empty draft at the verified commit, using the full commit SHA for the draft. Run the [distribution workflow](../.github/workflows/release-package.yml). At approval, compare the run summary's `**SHA-256**` and `**StructuralView quality SHA-256**` or `**Invariants quality SHA-256**` with the attachments and copy them to the release notes. Inspect the version and scope in each ID's `.quality.json`. A check that omits Windows execution or performance provides no evidence for those results.
+
+Approve the GitHub Release and NuGet.org upload separately. Fix the product, version and original digest for each approval. After an interruption, wait for indexing and compare signatures, owners and contents before uploading only missing packages. Normally use 14-day Actions artifacts. Reserve GitHub Packages for an approved RC after checking access and storage.
+
 ## Build a candidate from a tag
+
+The following steps cover historical tags created before product versioning.
 
 The [distribution workflow](../.github/workflows/release-package.yml) requires release approval, an existing tag pointing at a verified commit and an empty draft release with the same tag. Tags follow the form `v` plus three dot-separated integers, such as `v0.4.0`. The workflow rejects development suffixes such as `-alpha.1`. Set the draft’s `target_commitish` to the full commit SHA referenced by the tag.
 

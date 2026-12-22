@@ -79,7 +79,7 @@ def check_target(site, pages, source, url):
     return path
 
 
-def check_pages(site, pages, version, packages):
+def check_pages(site, pages, version, packages, invariants=None):
     editing = "Immutive.StructuralView.Editing" in packages
     navigation = {}
     for path, page in pages.items():
@@ -147,7 +147,17 @@ def check_pages(site, pages, version, packages):
             "Missing runnable Core example from the download")
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
     installs = [line for line in guide if line.startswith("dotnet package add Immutive.")]
-    expected = [] if version == "next" else [f"dotnet package add {name} --version {version}" for name in packages]
+    inv_version = invariants["version"] if invariants else version
+    expected = [] if version == "next" else [
+        f"dotnet package add {name} --version {inv_version if name == 'Immutive.Invariants' else version}"
+        for name in packages]
+    if invariants:
+        report = json.loads((site / "quality/invariants/quality.json").read_bytes())
+        require(report["package"] == "Immutive.Invariants" and report["version"] == inv_version
+                and report["commit"] == invariants["sha"], "Invariants quality evidence mismatch")
+        for lang in ("", "ja/"):
+            url = f"https://github.com/Immutive/StructuralView/releases/tag/invariants/v{inv_version}"
+            require(("a", url) in pages[lang + "invariants/index.html"].links, "Incorrect Invariants release link")
     require(installs == expected, f"{version}: check package installation commands {installs}")
 
     for start in ["index.html", "ja/index.html"]:
@@ -228,7 +238,9 @@ def check_coverage(site, pages, meta):
         require(row["source"] and all(row[key] for key in ("L1", "L2", "L3")), "Incomplete " + row["id"])
         for kind in ["source", "sample", "test", "executed"]:
             for url in row[kind]:
-                require("/blob/" + meta["sha"] + "/" in url and "#L" in url, "Unpinned evidence " + url)
+                dependency = kind == "source" and row["package"] == "Immutive.Invariants"
+                commit = meta["invariants"]["sha"] if dependency and "invariants" in meta else meta["sha"]
+                require("/blob/" + commit + "/" in url and "#L" in url, "Unpinned evidence " + url)
     require(any(r["executed"] for r in rows), "No sample execution evidence")
     for key in ("L1", "L2", "L3", "sample", "test", "executed"):
         require(data["total"][key] == sum(bool(r[key]) for r in rows), f"Coverage mismatch for {key}")
@@ -249,7 +261,7 @@ def check(site):
         require(not re.search(r"\{\{(code:|github|base|install|packages)", html), f"{path}: unexpanded template")
         page.feed(html)
         page.close()
-    check_pages(site, pages, meta["version"], meta["packages"])
+    check_pages(site, pages, meta["version"], meta["packages"], meta.get("invariants"))
     check_coverage(site, pages, meta)
     size = sum(check_search(site, pages, lang) for lang in ("en", "ja"))
     check_sample(site, editing)

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "products": {
+    "structuralview": {
+      "tagPrefix": "structuralview/v",
+      "packages": [
+        "Immutive.StructuralView",
+        "Immutive.StructuralView.Validation",
+        "Immutive.StructuralView.Editing",
+        "Immutive.StructuralView.Blazor",
+        "Immutive.StructuralView.WinForms",
+        "Immutive.StructuralView.Wpf"
+      ],
+      "invariantsMinimum": "0.4.0"
+    },
+    "invariants": {
+      "tagPrefix": "invariants/v",
+      "packages": ["Immutive.Invariants"]
+    }
+  }
+}

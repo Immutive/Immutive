@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+import json
 import os
 import posixpath
 from pathlib import Path
@@ -16,6 +17,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+import api
 import publish
 import sample_build
 
@@ -47,6 +49,59 @@ def mounted(public, width):
 
 
 class SampleDownloads(unittest.TestCase):
+    def test_api_documents_use_the_same_commit_as_each_package(self):
+        def guide(key, selector):
+            return f"{key}\tinvariants/\tCheck\t判定\tWhen\t選択\tHow\t手順\t{selector}\n"
+
+        core = dict(package=CORE, id=f"T:{CORE}.Core", name="Core", summary="Model", members=[], details=[])
+        model = dict(package=api.INVARIANTS, id="T:Immutive.Invariants.Model", name="Model", summary="Model",
+                     members=[], details=[])
+        tagged = {
+            "translations.tsv": "Model\t公開モデル\n",
+            "supplement.tsv": "",
+            "guidance.tsv": guide("released", "Invariants.Model:+"),
+            "surface.json": json.dumps({CORE: "old", api.INVARIANTS: "released"}),
+        }
+
+        def read(args, **kwargs):
+            spec = args[2]
+            self.assertEqual(args[:2], ["git", "show"])
+            self.assertTrue(spec.startswith(OTHER + ":website/reference/"))
+            return tagged[spec.rsplit("/", 1)[1]]
+
+        with (TemporaryDirectory() as tmp, patch.object(api, "REFERENCE", Path(tmp)),
+              patch.object(api.subprocess, "check_output", side_effect=read) as git):
+            local = {
+                "translations.tsv": "Model\t現在のモデル\n",
+                "supplement.tsv": "",
+                "guidance.tsv": guide("current", "Core:+") + guide("new", "Invariants.Model:+,Added"),
+                "surface.json": json.dumps({CORE: "current", api.INVARIANTS: "new"}),
+            }
+            for file, data in local.items():
+                (Path(tmp) / file).write_text(data, encoding="utf-8")
+            for dependency in (None, {"version": "1.0.0", "sha": SHA}):
+                with self.assertRaisesRegex(ValueError, "obsolete .*Added"):
+                    api.document([core, model], SHA, dependency)
+            git.assert_not_called()
+            expected = api.document([core, model], SHA, {"version": "1.0.0", "sha": OTHER})
+            self.assertEqual(expected, {CORE: "current", api.INVARIANTS: "released"})
+            self.assertEqual((core["text"][1], model["text"][1]), ("現在のモデル", "公開モデル"))
+            self.assertEqual((core["guidance"]["id"], model["guidance"]["id"]), ("current", "released"))
+            tagged["guidance.tsv"] = guide("wrong", "Invariants.Model:+,Missing")
+            with self.assertRaisesRegex(ValueError, "obsolete .*Missing"):
+                api.document([core, model], SHA, {"version": "1.0.0", "sha": OTHER})
+
+    def test_download_uses_the_declared_invariants_floor(self):
+        data = BytesIO()
+        sample_build.download(data, "2.1.0", SHA, True, True, True, "1.3.0")
+        with ZipFile(data) as archive:
+            for project in ("invariants/Factories.csproj", "sample/Sample.props", "validation/Sample.props"):
+                root = ET.fromstring(archive.read("website/" + project))
+                dependencies = {item.get("Include"): item.get("Version") for item in root.iter("PackageReference")}
+                self.assertEqual(dependencies.pop("Immutive.Invariants"), "[1.3.0]")
+                self.assertTrue(all(version == "[2.1.0]" for version in dependencies.values()))
+            self.assertNotIn(b"Immutive.Invariants", archive.read("website/quickstart/Sample.props"))
+
     def test_download_includes_translations_and_only_the_sources_needed_by_its_projects(self):
         for version, editing in (("next", True), ("next", False), ("1.0.0", True)):
             with self.subTest(version=version, editing=editing):
@@ -189,6 +244,41 @@ class Releases(unittest.TestCase):
         assets = [{"name": f"{name}.1.0.0.nupkg"} for name in (CORE, CORE + ".Validation")]
         with self.assertRaisesRegex(ValueError, "dependency"):
             publish.release_packages("1.0.0", {"assets": assets}, SHA)
+
+    def test_selector_excludes_standalone_invariants_and_rejects_duplicate_sites(self):
+        tags = ["structuralview/v2.0.0", "invariants/v1.3.4", "v1.0.1", "v0.4.0", "other/v2.0.0"]
+        lines = [json.dumps(dict(tag_name=tag, draft=False, prerelease=False)) for tag in tags]
+        with patch.object(publish, "output", return_value="\n".join(lines)):
+            self.assertEqual([v for v, _ in publish.stable_releases()], ["2.0.0", "1.0.1"])
+        lines.append(json.dumps(dict(tag_name="v2.0.0", draft=False, prerelease=False)))
+        with patch.object(publish, "output", return_value="\n".join(lines)), self.assertRaisesRegex(ValueError, "Multiple"):
+            list(publish.stable_releases())
+
+    def test_independent_releases_require_both_verified_tags_and_the_report(self):
+        manifest = json.dumps({"schema": 1, "products": {"structuralview": {"invariantsMinimum": "1.2.3"}}})
+        base = dict(draft=False, prerelease=False, body=f"**SHA-256** `{SHA}`")
+        release = dict(base, tag_name="structuralview/v2.0.0", target_commitish=SHA)
+        dependency = dict(base, tag_name="invariants/v1.2.3", target_commitish=OTHER)
+        evidence = self.root / "quality"
+
+        def select():
+            with (patch.object(publish, "output", side_effect=[manifest, OTHER, "", json.dumps(dependency)]),
+                  patch.object(publish, "verified_main")):
+                return publish.product_packages("2.0.0", release, SHA, evidence)
+
+        with patch.object(publish.nuget, "check_nuget") as verify:
+            with self.assertRaisesRegex(ValueError, "Missing verified"):
+                select()
+            (evidence / "site").mkdir(parents=True)
+            (evidence / "site/quality.json").touch()
+            verify.reset_mock()
+            self.assertEqual(select(), dict(version="1.2.3", sha=OTHER))
+            self.assertEqual([(c.args[1], c.args[3], c.kwargs["product"]) for c in verify.call_args_list],
+                             [("1.2.3", True, "invariants"), ("2.0.0", True, "structuralview")])
+            self.assertTrue(all(c.kwargs.get("signatures_only") for c in verify.call_args_list))
+            dependency["target_commitish"] = SHA
+            with self.assertRaisesRegex(ValueError, "Invalid public release"):
+                select()
 
     def test_reconcile_skips_history_and_catches_up_missing_releases(self):
         self.add("1.0.0")
