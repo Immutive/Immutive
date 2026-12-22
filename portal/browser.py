@@ -82,7 +82,9 @@ def check_navigation(page):
         raise AssertionError("Unexpected heading wrap or unloaded fonts")
     menu = page.locator("#menu")
     switch = page.locator(".switcher summary")
-    mobile = menu.is_visible()
+    mobile = page.viewport_size["width"] in (390, 768)
+    if not mobile:
+        expect(menu).to_be_hidden()
     if mobile:
         menu.press("Enter")
         expect(switch).to_be_focused()
@@ -123,6 +125,9 @@ def check_portal(page, base, root, lang, screens):
         expect(page).to_have_url(base + product + "/" + locale)
         check_page(page, lang, screens, product)
         expect(page.locator("pre code")).to_be_visible()
+        switcher = page.locator(".switcher a").first
+        if urljoin(page.url, switcher.get_attribute("href")) != sv + "StructuralView/" + locale:
+            raise AssertionError(f"{product} changed the StructuralView destination")
         page.locator("#locale-switch").click()
         expect(page.locator("html")).to_have_attribute("lang", other)
         page.locator("#locale-switch").click()
@@ -133,7 +138,9 @@ def check_portal(page, base, root, lang, screens):
                 expect(page.locator(".prose table").first).to_be_visible()
                 expect(page.locator(".sidebar [aria-current]")).to_have_count(1)
                 page.go_back()
-        if page.locator("#menu").is_visible():
+        expect(page.locator("html")).to_have_attribute("lang", lang)
+        # A new document can be visible before its stylesheet hides the menu.
+        if page.viewport_size["width"] in (390, 768):
             page.locator("#menu").click()
         page.locator('#primary > a[href$="#quality"]').click()
         expect(page).to_have_url(home + "#quality")

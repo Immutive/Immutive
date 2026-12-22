@@ -13,13 +13,15 @@ def link(url, label, arrow=False):
     return f'<a href="{escape(url)}">{escape(label)}{icon}</a>'
 
 
-def header(lang, home, other, product="", *, products=None, companion=False):
+def preview_products(site, rel, locale):
+    sv = rel + "StructuralView/" if (site / "StructuralView").is_dir() else catalog.EXTERNAL
+    return {name: (sv if name == "StructuralView" else rel + name + "/") + locale
+            for name in catalog.NAMES}
+
+
+def header(lang, home, other, product="", *, products, companion=False):
     ja = lang == "ja"
     rel = ("../" if ja else "./") if home == "./" else (home.removesuffix("ja/") if ja else home)
-    if products is None:
-        locale = "ja/" if ja else ""
-        products = {name: (catalog.EXTERNAL if name == "StructuralView" else rel + name + "/") + locale
-                    for name in catalog.NAMES}
     nav = brand.switcher(lang, products)
     if product:
         nav += link(home + "#libraries", "製品を比較" if ja else "Compare libraries")

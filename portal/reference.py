@@ -5,7 +5,7 @@ import re
 from urllib.parse import urljoin
 
 from companion import REPORT
-from shell import brand, footer, header
+from shell import brand, footer, header, preview_products
 
 DOCS = Path(__file__).resolve().parents[1] / "products/ValueCollections/docs"
 SOURCE = "https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/docs/"
@@ -124,7 +124,7 @@ def render(site, lang):
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{label} · ValueCollections · Immutive</title>
 <link rel="stylesheet" href="{rel}portal.css"></head><body class="docs">
-{header(lang, home, other, "ValueCollections")}
+{header(lang, home, other, "ValueCollections", products=preview_products(site, rel, locale))}
 <main class="wrap reading" id="main" tabindex="-1">
 <nav class="sidebar" aria-label="ValueCollections">
 <details open><summary>ValueCollections</summary>

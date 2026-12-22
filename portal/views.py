@@ -3,7 +3,7 @@ from html import escape
 from pathlib import Path
 import landing
 import reference
-from shell import brand, header, footer, link
+from shell import brand, header, footer, link, preview_products
 
 import catalog
 from companion import render as render_companion
@@ -14,6 +14,9 @@ IMM = "https://github.com/Immutive/Immutive/"
 EXAMPLES = {
     "Invariants": """using Immutive.Invariants;
 
+var valid = Window.TryCreate(20, 10, out _, out _);
+System.Console.WriteLine(valid);
+
 [GenerateInvariantFactory]
 public sealed partial class Window
 {
@@ -22,9 +25,7 @@ public sealed partial class Window
 
     [Invariant(nameof(Start), nameof(End), Code = "Order")]
     private static bool Ordered(int start, int end) => start <= end;
-}
-
-// Window.TryCreate(20, 10, out _, out _) → false""",
+}""",
     "ValueCollections": """using System;
 using Immutive.ValueCollections;
 
@@ -81,9 +82,9 @@ def render(site, refresh, companion=False, base="/"):
                 continue
             section = product + "/" if product else ""
             rel = "../" * (bool(product) + ja)
-            sv = (rel + "StructuralView/" if (site / "StructuralView").exists()
-                  else "https://immutive.github.io/StructuralView/")
             home = rel + locale or "./"
+            products = preview_products(site, rel, locale)
+            sv = products["StructuralView"].removesuffix(locale)
             report = t("品質報告", "Quality reports")
             sample = t("使用例", "Example")
             heading = product or t("不変なモデルを扱う .NET ライブラリ", ".NET libraries for immutable models")
@@ -93,7 +94,7 @@ def render(site, refresh, companion=False, base="/"):
 <link rel="stylesheet" href="{rel}portal.css"></head><body>
 """
             if product:
-                page += header(lang, home, rel + section + other, product)
+                page += header(lang, home, rel + section + other, product, products=products)
                 label, desc = info[product]
                 result = {
                     "Invariants": "False",
@@ -114,7 +115,6 @@ def render(site, refresh, companion=False, base="/"):
                 }
                 page += f'<nav class="start-links">{guides[product]} {link(home + "#quality", report)}</nav>'
             else:
-                products = {name: sv + locale if name == PRODUCTS[0] else rel + name + "/" + locale for name in info}
                 page += landing.start(lang, home, rel + other or "./", info, products, sv + "next/" + locale + "playground/")
                 page += '<details id="versions"><summary>' + t("製品と版を選ぶ", "Browse by product and version") + '</summary><dl>'
                 versions_for = {
