@@ -161,3 +161,50 @@ class SiteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Non-regular"):
             assemble.build(self.initial, quality=source)
         self.assertFalse(self.initial.exists())
+
+    def test_version_links_and_candidate_segmentation(self):
+        archive = self.archive()
+        self.archive("1.0.0")
+        quality, report = self.quality()
+        assemble.build(self.initial, sv_archive=archive, quality=quality)
+        for lang, locale in [("ja", "ja/"), ("en", "")]:
+            index = assemble.read(self.initial / f"catalog.{lang}.json")
+            stages = {name: {row[3] for row in index if row[2] == name}
+                      for name in ("stable", "dev", "candidate")}
+            self.assertEqual(stages["candidate"], {"quality/" + report})
+            self.assertFalse(stages["dev"] & stages["stable"])
+            home = (self.initial / locale / "index.html").read_text()
+            self.assertIn("StructuralView/v/1.0.0/" + locale, home)
+            self.assertIn("StructuralView/next/" + locale, home)
+
+    def test_catalog_invalid_target_and_missing_file(self):
+        assemble.build(self.initial)
+        file = self.initial / "catalog.en.json"
+        rows = assemble.read(file)
+        file.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing catalog"):
+            assemble.check_links(self.initial, assemble.inventory(self.initial))
+        for bad in ["javascript:void(0)", "//arbitrary.example/", "https://arbitrary.example/",
+                    "missing/", "quality/not-a-release"]:
+            rows[0][3] = bad
+            write(file, json.dumps(rows))
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                assemble.check_links(self.initial, assemble.inventory(self.initial))
+
+    def test_guides_cannot_escape_version_or_language(self):
+        import catalog
+        self.assertEqual(catalog.localized("ja/core/#start", True), "ja/core/#start")
+        for bad in ("../other", "ja/%2e%2e/path", "ja\\other", "https://example.org", "/",
+                    "//external", "ja/wpf/"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                catalog.localized(bad, False)
+
+    def test_catalog_does_not_require_embedded_sv(self):
+        assemble.build(self.initial)
+        self.assertTrue((self.initial / "404.html").is_file())
+        for lang in ("ja", "en"):
+            rows = assemble.read(self.initial / f"catalog.{lang}.json")
+            self.assertTrue(any("IMM001" in row[4] for row in rows))
+            self.assertTrue(any("ValueList" in row[4] for row in rows))
+            self.assertTrue(any(row[3].startswith("https://immutive.github.io/StructuralView/") for row in rows))
+            self.assertFalse(any(row[2] == "candidate" for row in rows))

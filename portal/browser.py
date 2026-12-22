@@ -13,6 +13,17 @@ from assemble import Links, PRODUCTS, verify
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def send_error(self, code, message=None, explain=None):
+        if code != 404:
+            return super().send_error(code, message, explain)
+        data = (Path(self.directory) / "404.html").read_bytes()
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
     def log_message(self, *args):
         pass
 
@@ -70,6 +81,50 @@ def check_portal(page, base, root, lang, screens):
         expect(page.locator("body")).to_be_visible()
 
 
+def check_search(page, base, root, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    home = base + locale
+    page.goto(home)
+    query, stage, hits = page.locator("#query"), page.locator("#stage"), page.locator("#hits a")
+    query.fill("ＩＭＭ００２")
+    expect(hits.first).to_have_attribute("href", base + "Immutability/" + locale)
+    stage.select_option("stable")
+    expect(hits).to_have_count(0)
+    query.fill("valuecollections")
+    expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
+    if (root / "quality/index.json").exists():
+        stage.select_option("candidate")
+        query.fill("Immutive.StructuralView.Wpf")
+        expect(hits.first).to_be_visible()
+        if not hits.first.get_attribute("href").startswith(base + "quality/Immutive.StructuralView.Wpf/"):
+            raise AssertionError("Expected the WPF candidate, not a release")
+    stage.select_option("dev")
+    query.fill("TryCreate")
+    expect(page.locator('#hits a[href="' + base + 'Invariants/' + locale + '"]')).to_be_visible()
+    check_page(page, lang, screens, "search")
+    query.fill("does-not-exist-7392 <hr>")
+    expect(hits).to_have_count(0)
+    query.fill("")
+    expect(hits).to_have_count(8)
+    page.locator("#more").click()
+    if (root / "StructuralView/next").exists():
+        expect(hits).to_have_count(16)
+        query.fill("Immutive.StructuralView.Wpf")
+        expect(hits.first).to_have_attribute("href", base + "StructuralView/next/" + locale + "wpf/")
+        hits.first.click()
+        expect(page.locator("html")).to_have_attribute("lang", lang)
+        expect(page.locator("h1").first).to_be_visible()
+        page.goto(home)
+    page.locator("#versions summary").click()
+    expect(page.locator("#versions dd").first).to_be_visible()
+    missing = page.goto(base + "absent/old/entry.html")
+    if missing.status != 404:
+        raise AssertionError("Expected a real 404")
+    page.locator('a[href="/' + locale + '"]').click()
+    expect(page).to_have_url(home)
+    print(f"Verified localized catalog, version isolation and 404 for {lang}")
+
+
 def check_aliases(page, base, root):
     count = 0
     # Even unrecognized parameters must arrive at the target before the demo
@@ -117,6 +172,7 @@ def run(root, screens):
                            else route.abort())
                 for lang in ("ja", "en"):
                     check_portal(page, base, root, lang, screens)
+                    check_search(page, base, root, lang, screens)
                 print(f"Verified both languages at {width}px")
                 if width == 1280 and (root / "StructuralView").is_dir():
                     check_aliases(page, base, root)

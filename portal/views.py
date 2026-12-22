@@ -3,6 +3,8 @@ from html import escape
 from pathlib import Path
 import shutil
 
+import catalog
+
 PRODUCTS = ("StructuralView", "Invariants", "ValueCollections", "Immutability")
 VC = "https://github.com/Immutive/ValueCollections/"
 IMM = "https://github.com/Immutive/Immutive/"
@@ -41,6 +43,8 @@ def link(url, label):
 
 def render(site, refresh):
     shutil.copyfile(Path(__file__).with_name("portal.css"), site / "portal.css")
+    shutil.copyfile(Path(__file__).with_name("lookup.js"), site / "lookup.js")
+    catalog.not_found(site)
     for ja in (False, True):
         lang = "ja" if ja else "en"
         locale = "ja/" if ja else ""
@@ -63,6 +67,7 @@ def render(site, refresh):
             "ValueCollections": t("インターフェース型の比較には Equals を使います。要素自体の不変性は別途確認してください。", "Use Equals on interface values. Verify the immutability of elements separately."),
             "Immutability": t("開発候補 0.1.0-dev.1。IMM001 は可変、IMM002 は未確認です。警告なしでも所有権やスレッド安全性は保証しません。", "Development candidate 0.1.0-dev.1. IMM001 means mutable, IMM002 means unverified. A clean build does not establish ownership or thread safety."),
         }
+        versions = catalog.write_catalog(site, lang, info)
         for product in ["", *refresh]:
             if product == PRODUCTS[0]:
                 continue
@@ -93,11 +98,25 @@ def render(site, refresh):
                 }
                 page += f'<nav>{guides[product]} {link(home + "#quality", report)}</nav>'
             else:
+                page += catalog.form(rel, lang)
                 page += '<section class="products">'
                 for name, (purpose, desc) in info.items():
                     href = sv + locale if name == PRODUCTS[0] else rel + name + "/" + locale
                     page += f'<article><h2>{link(href, name)}</h2><strong>{purpose}</strong><p>{desc}</p></article>'
                 page += f'</section><aside>{link(sv + "next/" + locale + "playground/", t("ブラウザーで C# を実行する", "Run C# in the playground"))}</aside>'
+                page += '<details id="versions"><summary>' + t("製品と版を選ぶ", "Browse by product and version") + '</summary><dl>'
+                versions_for = {
+                    "StructuralView": [(url if url.startswith("https:") else rel + url,
+                                        t("開発版 next", "Development · next") if v == "next" else v)
+                                       for url, v in versions],
+                    "ValueCollections": [(catalog.VC_RELEASE, t("公開版 1.0.2", "Release 1.0.2")),
+                                         (rel + "ValueCollections/" + locale, t("開発ガイド", "Development guide"))],
+                    "Invariants": [(sv + "next/" + locale + "invariants/", t("開発版 next", "Development · next"))],
+                    "Immutability": [(rel + "Immutability/" + locale, t("開発候補 0.1.0-dev.1", "Candidate 0.1.0-dev.1"))],
+                }
+                for name, choices in versions_for.items():
+                    page += '<div><dt>' + name + '</dt><dd>' + " · ".join(link(url, label) for url, label in choices) + '</dd></div>'
+                page += '</dl></details>'
                 page += f'<h2 id="quality">{report}</h2>'
                 page += '<p>' + t("採用した ID と版を照合してください。候補の検証結果は正式版の保証には使えません。", "Match both package ID and version. Candidate results do not certify a release.") + '</p>'
                 if (site / "quality/index.html").is_file():
@@ -107,9 +126,11 @@ def render(site, refresh):
                         package, version, _, commit, _ = path.relative_to(site / "quality").parts
                         page += "<li>" + link(rel + path.relative_to(site).as_posix(), f"{package} {version} · {commit[:12]}") + "</li>"
                     page += "</ul></details>"
+                qa_path = "next/quality/invariants/report.html"
+                qa_base = sv if (site / "StructuralView" / qa_path).is_file() else catalog.EXTERNAL
                 rows = [
                     ("ValueCollections", t("公開版 1.0.2", "Release 1.0.2"), VC + "blob/main/docs/quality/1.0.2.md"),
-                    ("Invariants", t("開発候補", "Development candidate"), sv + "next/quality/invariants/report.html"),
+                    ("Invariants", t("開発候補", "Development candidate"), qa_base + qa_path),
                     ("Immutability", t("候補 0.1.0-dev.1 · JSON", "Candidate 0.1.0-dev.1 · JSON"), rel + "Immutability/candidate.json"),
                     ("StructuralView", t("配布履歴とリリースノート", "Release history and notes"), "https://github.com/Immutive/StructuralView/releases"),
                 ]
