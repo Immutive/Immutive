@@ -1,0 +1,88 @@
+"""Negative checks for the migration and policy contracts using local fixtures."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+if __package__:
+    from . import provenance as p
+else:
+    import provenance as p
+
+
+class Migration(unittest.TestCase):
+    def test_original_and_pilot_are_distinct(self):
+        source = {"common": "same", "project": "original"}
+        imported = {"common": "same", "project": "fixed"}
+        self.assertEqual(p.compare(source, imported, imported, source, ["project"]), 1)
+        for changed in ({**imported, "extra": "x"}, {"project": "fixed"},
+                        {**imported, "project": "unknown"}, {**imported, "common": "changed"}):
+            with self.assertRaises(ValueError):
+                p.compare(source, changed, imported, source, ["project"])
+        with self.assertRaises(ValueError):
+            p.compare(source, imported, imported, {"project": "stale"}, ["project"])
+
+    def test_migration_and_tags(self):
+        result = p.history(p.manifest())
+        self.assertEqual(result["parents"], 3)
+        self.assertEqual(sum(v["tagTargets"] for v in result["imports"].values()), 9)
+        self.assertEqual(sum(v["overlays"] for v in result["imports"].values()), 3)
+
+    def test_wrong_parent(self):
+        data = p.manifest()
+        data["pilot"] = data["baseline"]
+        with self.assertRaisesRegex(ValueError, "parents"):
+            p.history(data)
+
+    def test_cross_repo_tag_and_missing_overlay(self):
+        for key in ("tags", "overlays"):
+            data = p.manifest()
+            source = data["imports"]["StructuralView"]
+            if key == "tags":
+                source[key]["v0.4.0"]["target"] = data["imports"]["ValueCollections"]["head"]
+            else:
+                source[key] = []
+            with self.assertRaises(ValueError):
+                p.history(data)
+
+
+class Policy(unittest.TestCase):
+    def setUp(self):
+        self.data = p.manifest()
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        for name in p.SOURCES:
+            product = Path("products") / name
+            for file in ["AGENTS.md", ".github/pull_request_template.md"] + [
+                    "eng/quality/" + file for file in p.QUALITY | {"origin.json"}]:
+                target = self.root / product / file
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(p.read(p.ROOT / product / file).replace(b"\n", b"\r\n"))
+
+    def test_policy_and_product_edits(self):
+        product = self.root / "products/StructuralView"
+        with (product / "AGENTS.md").open("a") as stream:
+            stream.write("\nLocal product guidance\n")
+        self.assertEqual(p.policy(self.data, self.root)["files"], 8)
+        template = product / ".github/pull_request_template.md"
+        template.write_bytes(template.read_bytes().replace(self.data["policy"]["commit"].encode(), b"main"))
+        with self.assertRaisesRegex(ValueError, "pin"):
+            p.policy(self.data, self.root)
+
+    def test_quality_changes_even_when_origin_updated(self):
+        folder = self.root / "products/ValueCollections/eng/quality"
+        report = folder / "report.py"
+        report.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "shared file"):
+            p.policy(self.data, self.root)
+        origin = folder / "origin.json"
+        record = json.loads(origin.read_bytes())
+        record["files"]["report.py"] = p.sha256(report.read_bytes()).hexdigest()
+        origin.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "origin"):
+            p.policy(self.data, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
