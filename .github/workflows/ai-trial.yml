@@ -1,4 +1,4 @@
-name: Replay six AI submissions
+name: Replay twelve AI submissions
 on:
   push:
     branches: [pilot/immutability]

@@ -106,6 +106,112 @@
           "products/ValueCollections/examples/Immutability/Models.cs"
         ]
       ]
+    },
+    {
+      "trial": "b1m",
+      "layout": "mono",
+      "elapsed_seconds": 22.667562,
+      "calls": 5,
+      "output_bytes": 8017,
+      "failed_commands": 0,
+      "git_roots_touched": 1,
+      "numstat": [
+        [
+          12,
+          3,
+          "products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs"
+        ]
+      ]
+    },
+    {
+      "trial": "b1s",
+      "layout": "split",
+      "elapsed_seconds": 20.283408,
+      "calls": 5,
+      "output_bytes": 8582,
+      "failed_commands": 0,
+      "git_roots_touched": 1,
+      "numstat": [
+        [
+          7,
+          3,
+          "products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs"
+        ]
+      ]
+    },
+    {
+      "trial": "b2m",
+      "layout": "mono",
+      "elapsed_seconds": 35.461264,
+      "calls": 9,
+      "output_bytes": 15783,
+      "failed_commands": 0,
+      "git_roots_touched": 1,
+      "numstat": [
+        [
+          19,
+          2,
+          "products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs"
+        ]
+      ]
+    },
+    {
+      "trial": "b2s",
+      "layout": "split",
+      "elapsed_seconds": 37.468705,
+      "calls": 7,
+      "output_bytes": 16288,
+      "failed_commands": 0,
+      "git_roots_touched": 1,
+      "numstat": [
+        [
+          18,
+          2,
+          "products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs"
+        ]
+      ]
+    },
+    {
+      "trial": "b3m",
+      "layout": "mono",
+      "elapsed_seconds": 20.176122,
+      "calls": 6,
+      "output_bytes": 27766,
+      "failed_commands": 1,
+      "git_roots_touched": 1,
+      "numstat": [
+        [
+          6,
+          0,
+          "products/Immutability/tests/Integration/Expected.json"
+        ],
+        [
+          12,
+          0,
+          "products/ValueCollections/examples/Immutability/Models.cs"
+        ]
+      ]
+    },
+    {
+      "trial": "b3s",
+      "layout": "split",
+      "elapsed_seconds": 22.006136,
+      "calls": 6,
+      "output_bytes": 25546,
+      "failed_commands": 0,
+      "git_roots_touched": 2,
+      "numstat": [
+        [
+          6,
+          0,
+          "products/Immutability/tests/Integration/Expected.json"
+        ],
+        [
+          12,
+          0,
+          "products/ValueCollections/examples/Immutability/Models.cs"
+        ]
+      ]
     }
   ]
 }

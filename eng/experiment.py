@@ -1,4 +1,4 @@
-"""Replay six frozen first submissions on an identical P0 test host (net10.0)."""
+"""Replay paired frozen first submissions on an identical P0 test host (net10.0)."""
 import json
 from pathlib import Path
 import re
@@ -129,7 +129,7 @@ def call(source, expected, models=False):
 
 def prepare(work, trial):
     products = work / "products"
-    for name in (["Immutability", "ValueCollections"] if trial[0] == "3" else ["Immutability"]):
+    for name in (["Immutability", "ValueCollections"] if trial[-2] == "3" else ["Immutability"]):
         shutil.copytree(ROOT / "products" / name, products / name,
                         ignore=shutil.ignore_patterns("bin", "obj", ".git", "artifacts"))
     diff = "".join(json.loads((EVIDENCE / f"{trial}.json").read_text())["diff"])
@@ -140,12 +140,12 @@ def prepare(work, trial):
 def evaluate(work, trial):
     products = prepare(work, trial)
     probe = products / "Immutability/eng/poc-imm"
-    if trial[0] == "3":
+    if trial[-2] == "3":
         host, test = consumer(products)
         extra = host + call(*test, models=True)
     else:
         extra = "var host = compilation;\n"
-        for declarations, cases in suites(trial[0]):
+        for declarations, cases in suites(trial[-2]):
             source = "using System.Collections.Generic; using System.Collections.Immutable;\n" + declarations + "\n"
             source += "\n".join(f"[Immutable] sealed record {name}({typ} Data);"
                                 for name, (typ, _) in cases.items())
@@ -156,16 +156,15 @@ def evaluate(work, trial):
     output = dotnet(probe, "run", "--project", "Probe.csproj")
     p0 = sum(map(int, re.findall(r"^PASS .*? types=(\d+)", output, re.M)))
     added = sum(map(int, re.findall(r"^EXTRA (\d+)", output, re.M)))
-    if p0 != 31 or added != {"1": 30, "2": 12, "3": 4}[trial[0]]:
+    if p0 != 31 or added != {"1": 30, "2": 12, "3": 4}[trial[-2]]:
         raise ValueError(f"Missing test results: {output}")
     return {"p0_cases": p0, "additional_cases": added, "cases": p0 + added}
 
 
 def main():
     summary = []
-    for task in "123":
-        for layout in "ms":
-            trial = task + layout
+    for group in ("1m 1s 2m 2s 3m 3s", "b3s b3m b2s b2m b1s b1m"):
+        for trial in group.split():
             row = {"trial": trial, "first_pass": False, "cases": 0}
             try:
                 with TemporaryDirectory() as work:
