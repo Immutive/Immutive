@@ -5,6 +5,13 @@ on:
     paths:
       - .github/workflows/candidate.yml
       - eng/candidate.py
+      - eng/mixed_versions.py
+      - eng/release_quality.py
+      - eng/package_set.py
+      - eng/products.json
+      - eng/products.py
+      - eng/product_pack.py
+      - eng/product_evidence.py
       - eng/verify_desktop.py
       - eng/verify_invariants.py
       - tests/InvariantsContracts/**
@@ -17,6 +24,13 @@ on:
     paths:
       - .github/workflows/candidate.yml
       - eng/candidate.py
+      - eng/mixed_versions.py
+      - eng/release_quality.py
+      - eng/package_set.py
+      - eng/products.json
+      - eng/products.py
+      - eng/product_pack.py
+      - eng/product_evidence.py
       - eng/verify_desktop.py
       - eng/verify_invariants.py
       - tests/InvariantsContracts/**
@@ -89,6 +103,16 @@ jobs:
         env:
           DIGEST: ${{ needs.pack.outputs.digest }}
         run: python eng/dev.py check candidate ${{ matrix.stage }} --feed artifacts/candidate --sha256 "$DIGEST"
+      - name: Check the minimum and a newer Invariants candidate without publishing
+        if: matrix.stage == 'apps'
+        env:
+          DIGEST: ${{ needs.pack.outputs.digest }}
+        run: python eng/mixed_versions.py --feed artifacts/candidate --sha256 "$DIGEST"
+      - name: Rehearse a six-package release against the isolated Invariants floor
+        if: matrix.stage == 'apps'
+        env:
+          DIGEST: ${{ needs.pack.outputs.digest }}
+        run: python eng/dev.py check rehearse --feed artifacts/candidate --sha256 "$DIGEST"
       - name: Exercise Windows input on the hosted desktop
         if: matrix.stage == 'desktop'
         timeout-minutes: 3
@@ -109,3 +133,32 @@ jobs:
             artifacts/guides
             artifacts/paired
           if-no-files-found: error
+
+  report:
+    needs: [pack, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unpublished-candidate-${{ github.sha }}
+          path: artifacts/candidate
+      - name: Bind each report to the tested matrix and exact package
+        env:
+          DIGEST: ${{ needs.pack.outputs.digest }}
+          VERIFIED: ${{ needs.verify.result }}
+        run: |
+          for action in build verify; do
+            python3 eng/release_quality.py "$action" artifacts/candidate artifacts/quality/structuralview \
+              --sha256 "$DIGEST" --commit "$GITHUB_SHA" --result "$VERIFIED" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-quality-${{ github.sha }}
+          path: artifacts/quality/structuralview/
+          if-no-files-found: error
+          retention-days: 14

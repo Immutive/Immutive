@@ -170,7 +170,7 @@ def run(release_feed=None):
     from verify_matrix import TARGETS
 
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    current = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
+    current = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/InvariantsVersion")
     version = current if release_feed else f"{current}-qa.g{commit[:12]}"
     costs = {}
     with TemporaryDirectory() as folder:

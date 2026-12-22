@@ -188,7 +188,8 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"](overview{locale}.md)", index)
                 overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
                 version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", intro)
-                prefix = f"https://github.com/Immutive/StructuralView/blob/v{version}/docs/overview{locale}.md#"
+                group = "" if version.startswith("0.") else "structuralview/"
+                prefix = f"https://github.com/Immutive/StructuralView/blob/{group}v{version}/docs/overview{locale}.md#"
                 targets = set(re.findall(re.escape(prefix) + r"([^)]+)\)", intro))
                 required = ({"公開版を追加する", "ソースからパッケージを作る"} if locale else
                             {"install-the-published-version", "build-the-package-from-source"})

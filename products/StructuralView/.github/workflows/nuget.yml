@@ -12,6 +12,12 @@ on:
           - check
           - verify-published
           - publish
+      product:
+        description: Select the reviewed release group. Historical tags only for legacy.
+        type: choice
+        required: true
+        default: structuralview
+        options: [structuralview, invariants, legacy]
       version:
         description: Stable version without v
         required: true
@@ -27,7 +33,7 @@ on:
 
 permissions: {}
 concurrency:
-  group: nuget-${{ inputs.version }}
+  group: nuget-${{ inputs.product }}-${{ inputs.version }}
   cancel-in-progress: false
 
 jobs:
@@ -67,10 +73,16 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           SHA256: ${{ inputs.sha256 }}
+          PRODUCT: ${{ inputs.product }}
           OPERATION: ${{ inputs.operation }}
         run: |
           set -euo pipefail
           options=()
+          case "$PRODUCT" in
+            structuralview|invariants) options+=(--product "$PRODUCT") ;;
+            legacy) ;;
+            *) exit 1 ;;
+          esac
           case "$OPERATION" in
             check) ;;
             publish) options+=(--pending "$RUNNER_TEMP/pending") ;;
@@ -94,6 +106,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       SHA256: ${{ inputs.sha256 }}
+      PRODUCT: ${{ inputs.product }}
       PENDING: ${{ needs.check.outputs.pending }}
     steps:
       # This job has no checkout. It never builds or executes the package.
@@ -106,12 +119,21 @@ jobs:
           [[ "$NUGET_USER" =~ ^[a-zA-Z0-9_.-]+$ ]]
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          case "$PRODUCT" in
+            structuralview|invariants) tag="$PRODUCT%2Fv$VERSION" ;;
+            legacy) tag="v$VERSION" ;;
+            *) exit 1 ;;
+          esac
           printf '%s' "$PENDING" | base64 -d > "$RUNNER_TEMP/pending"
           while read -r id digest; do
             [[ "$id" =~ ^Immutive\.(Invariants|StructuralView(\.(Validation|Editing|Blazor|WinForms|Wpf))?)$ ]]
+            case "$PRODUCT:$id" in
+              structuralview:Immutive.StructuralView|structuralview:Immutive.StructuralView.*|invariants:Immutive.Invariants|legacy:*) ;;
+              *) exit 1 ;;
+            esac
             [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
             file="$id.$VERSION.nupkg"
-            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$file" -o "$file"
+            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o "$file"
             echo "$digest  $file" | sha256sum --check
             status=$(curl -sS -o /dev/null -w '%{http_code}' \
               "https://api.nuget.org/v3-flatcontainer/${id,,}/$VERSION/${file,,}")

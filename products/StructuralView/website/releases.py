@@ -64,7 +64,8 @@ def verify(site, version, entry):
     info = read_json(site / "site.json")
     if (info["version"] != version or info["sha"] != entry["sha"]
             or not COMMIT.fullmatch(info["sha"]) or not COMMIT.fullmatch(entry["revision"])
-            or info["packages"] != entry["packages"] or CORE not in info["packages"]):
+            or info["packages"] != entry["packages"] or CORE not in info["packages"]
+            or info.get("invariants") != entry.get("invariants")):
         raise ValueError(f"Inconsistent build metadata for {version}")
     actual, paths = inspect(site)
     if any(actual[k] != entry[k] for k in actual):
@@ -77,14 +78,18 @@ def put(archive, site, version, sha, revision=None, *, replace=False):
     dest = archive / prefix(version)
     entries = catalog(archive)
     fingerprints, _ = inspect(site)
-    entry = dict(fingerprints, sha=sha, revision=revision or sha, packages=read_json(site / "site.json")["packages"])
+    info = read_json(site / "site.json")
+    entry = dict(fingerprints, sha=sha, revision=revision or sha, packages=info["packages"])
+    if "invariants" in info:
+        entry["invariants"] = info["invariants"]
     verify(site, version, entry)
     if entries.get(version) == entry:
         verify(dest, version, entry)
         return
     if version != "next" and version in entries:
         old = entries[version]
-        if not replace or sha != old["sha"] or entry["packages"] != old["packages"]:
+        if (not replace or sha != old["sha"] or entry["packages"] != old["packages"]
+                or entry.get("invariants") != old.get("invariants")):
             raise ValueError("Official product SHA and package set are immutable. Use a documentation revision.")
     if dest.exists() and version not in entries:
         raise ValueError(f"Untracked destination {dest}")

@@ -43,6 +43,25 @@ class SymbolTests(unittest.TestCase):
             self.assertEqual([symbols.SOURCE + "456/src/X.cs#L11"], item["members"][0]["evidence"]["source"])
             self.assertFalse(item["members"][0]["evidence"]["sample"])
 
+    def test_dependency_declarations_and_website_examples_keep_their_own_revisions(self):
+        file = "src/Model.cs"
+        model = dict(package=symbols.INVARIANTS, id="T:Model", members=[])
+        links = dict(source=[(file, 1)], sample=[("website/example.cs", 2)])
+        records = [dict(package=symbols.INVARIANTS, id="T:Model", links=links)]
+        inv = dict(version="1.0.1", sha="a" * 64)
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(symbols, "ROOT", Path(tmp)),
+              patch.object(symbols, "analyze", return_value=records),
+              patch.object(symbols.subprocess, "check_output", return_value=b"// notice\nclass Model {}\n")):
+            local = Path(tmp) / file
+            local.parent.mkdir()
+            local.write_bytes(b"class Model {}\n")
+            symbols.attach([model], "2.0.0", "b" * 64, [symbols.INVARIANTS], inv)
+            self.assertEqual([symbols.SOURCE + inv["sha"] + "/" + file + "#L2"], model["evidence"]["source"])
+            self.assertEqual([symbols.SOURCE + "b" * 64 + "/website/example.cs#L2"], model["evidence"]["sample"])
+            local.write_bytes(b"class Other {}\n")
+            with self.assertRaisesRegex(ValueError, "Invariants declaration"):
+                symbols.attach([model], "2.0.0", "b" * 64, [symbols.INVARIANTS], inv)
+
     def test_core_only_excludes_consumers_requiring_other_packages(self):
         with tempfile.TemporaryDirectory() as tmp:
             projects = {p.stem for p in symbols.consumers(Path(tmp), [symbols.CORE])}

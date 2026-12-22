@@ -17,11 +17,12 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import CSharpLexer
 from sample_build import TESTED_CORE
+from releases import COMMIT, VERSION
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.append(str(ROOT / "eng"))
-from package_set import DEPENDENCIES, NAME, EDITING, VALIDATION, project_name  # noqa: E402
+from package_set import DEPENDENCIES, INVARIANTS, NAME, EDITING, VALIDATION, project_name  # noqa: E402
 
 REPO = "https://github.com/Immutive/StructuralView"
 from package_guides import LABEL, UI, navigation, diagram, package_table, ui_snippets  # noqa: E402
@@ -85,8 +86,11 @@ def guide(ctx):
             label = ctx["t"]("Run only the command for the chosen package.",
                              "選んだパッケージのコマンドを 1 つだけ実行します。")
             result = label + "\n\n" + "\n\n".join(
-                code_block(f"dotnet package add {name} --version {version}", "sh") for name in ctx["packages"])
+                code_block(f"dotnet package add {name} --version {ctx['invariants_version'] if name == INVARIANTS else version}", "sh")
+                for name in ctx["packages"])
         text = text.replace("{{references}}", result)
+    if route == "invariants" and ctx["invariants_release"]:
+        text = text.replace("/releases/tag/v{{version}}", "/releases/tag/invariants/v" + ctx["invariants_version"])
     if route == "invariants" and ctx["invariants_quality"]:
         text = text.replace("({{github}}/eng/quality/README.md)",
                             "(" + ctx["base"] + "quality/invariants/report.html)")
@@ -154,7 +158,7 @@ def article(body, title, is_api):
     return Markup(str(soup)), toc, [(name, anchor, " ".join(parts)) for name, anchor, parts in sections]
 
 
-def render(out, version, sha, packages, runtime, references, coverage):
+def render(out, version, sha, packages, runtime, references, coverage, invariants=None):
     editing = EDITING in packages
     snippets = json.loads((out / "snippets.json").read_text("utf-8"))
     snippets.update(ui_snippets(packages))
@@ -200,6 +204,7 @@ def render(out, version, sha, packages, runtime, references, coverage):
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
                        version=version, packages=packages, sha=sha, editing=editing,
                        overview=overview(packages, t), hashes=hashes,
+                       invariants_release=invariants, invariants_version=invariants["version"] if invariants else version,
                        invariants_quality=(out / "quality/invariants/report.html").is_file(),
                        repo=REPO, github=f"{REPO}/blob/{sha}", snippets=snippets, runtime=runtime,
                        initial=initial if route else simple_result, prepared=review if route else basic,
@@ -230,17 +235,18 @@ def render(out, version, sha, packages, runtime, references, coverage):
         print(lang, len(pages), "pages,", len(index), "search entries")
 
 
-def build(out, version, sha, packages, quality=None):
+def build(out, version, sha, packages, quality=None, invariants=None):
     import api
     import coverage_report
     import sample_build
     with TemporaryDirectory(dir=out.parent) as temp:
         stage = Path(temp)
+        inv_version, inv_sha = (invariants["version"], invariants["sha"]) if invariants else (version, sha)
         if quality:
             from quality.publication import install_site
-            install_site(quality, stage, version, sha, packages)
-        types = api.prepare(version, sha, packages)
-        sample_build.build(stage, version, sha, packages)
+            install_site(quality, stage, inv_version, inv_sha, packages)
+        types = api.prepare(version, sha, packages, invariants)
+        sample_build.build(stage, version, sha, packages, invariants_version=inv_version)
         runtime = stage / "runtime"
         digest = hashlib.sha256()
         for path in sorted(runtime.rglob("*")):
@@ -249,10 +255,13 @@ def build(out, version, sha, packages, quality=None):
                 digest.update(path.read_bytes())
         name = "runtime-" + digest.hexdigest()[:16]
         runtime.rename(stage / name)
-        references = list(api.pages(version, sha, packages, types=types))
+        references = list(api.pages(version, sha, packages, types=types, invariants=invariants))
         coverage = coverage_report.generate(stage, types, references, version, sha)
-        render(stage, version, sha, packages, name, references, coverage)
-        dump(stage / "site.json", dict(version=version, sha=sha, packages=packages, runtime=name))
+        render(stage, version, sha, packages, name, references, coverage, invariants)
+        info = dict(version=version, sha=sha, packages=packages, runtime=name)
+        if invariants:
+            info["invariants"] = invariants
+        dump(stage / "site.json", info)
         if out.exists():
             if any(out.iterdir()) and not (out / "site.json").is_file():
                 raise ValueError(f"Refusing to replace unrelated directory: {out}")
@@ -268,6 +277,7 @@ if __name__ == "__main__":
     parser.add_argument("--sha", default=subprocess.check_output(
         ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip())
     parser.add_argument("--invariants-quality", type=Path)
+    parser.add_argument("--invariants-release", nargs=2, metavar=("VERSION", "SHA"))
     parser.add_argument("--packages", nargs="+", choices=list(DEPENDENCIES))
     args = parser.parse_args()
     if args.version != "next" and (not args.packages or not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", args.version)):
@@ -277,5 +287,12 @@ if __name__ == "__main__":
     names = args.packages or list(DEPENDENCIES)
     if NAME not in names or any(dep in DEPENDENCIES and dep not in names for n in names for dep in DEPENDENCIES[n]):
         parser.error("Incomplete package set")
+    invariants = None
+    if args.invariants_release:
+        number, commit = args.invariants_release
+        if (not VERSION.fullmatch(number) or not COMMIT.fullmatch(commit) or INVARIANTS not in names
+                or args.version == "next" or not args.invariants_quality):
+            parser.error("Expected a published Invariants version, commit and verified quality report")
+        invariants = {"version": number, "sha": commit}
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    build(args.output.absolute(), args.version, args.sha, names, args.invariants_quality)
+    build(args.output.absolute(), args.version, args.sha, names, args.invariants_quality, invariants)

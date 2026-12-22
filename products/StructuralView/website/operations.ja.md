@@ -40,6 +40,8 @@ python -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 以後は main の Verify または NuGet.org ワークフロー成功時に同期する。GitHub の公開済み v1 以降の正式タグを列挙し、未保管版だけを追加する。タグの main への統合、Verify、リリースのハッシュ、製品 SHA、既知の依存関係、NuGet.org の署名と所有者、署名を除く配布物の一致を確認する。該当タグの生成コードを使い、明示した公開パッケージでビルドしてブラウザーでも検査する。公開セットは配布済みファイルで決まり、開発ツリーにある候補は自動追加しない。インデックス反映待ちなら反映後に `verify-published` または `refresh` を再実行する。
 
+独立採番後は `structuralview/vX.Y.Z` を版切替の単位とします。タグの `eng/products.json` にある Invariants の最小依存版から `invariants/vA.B.C` を特定し、公開物を照合します。導入コマンド、サンプル ZIP、API と品質報告はこの依存版を使用し、版と SHA を StructuralView の版とともに保管します。Invariants 単独の公開では過去のサイトを更新しません。既存の `vX.Y.Z` タグは従来の手順で検証します。
+
 ## 訂正と障害対応
 
 - **訂正**　該当タグの作業ツリーで `website/content/` の日英原稿または API 説明の `website/reference/translations.tsv`、`website/reference/supplement.tsv`、`website/reference/guidance.tsv` を修正する。公開宣言の照合値 `website/reference/surface.json` はタグの内容に固定する。タグからの差分を `git diff -- website/content website/reference` で作る。main の `website/errata/<製品版>.patch` に累積差分を置いてレビューする。共通する訂正は main の原稿にも反映する。統合後、Versioned Pages の `correct` で `version` に v を除いた製品版を指定する。対象版だけタグにパッチを適用して再検査する。製品 SHA とパッケージを固定し、説明の改訂 SHA を main に更新する。実行コード変更はこの操作の対象外。

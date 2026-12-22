@@ -9,11 +9,12 @@ from verify_matrix import TARGETS, launch
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def verify(root, feed, version, env, *, standalone_only=False):
+def verify(root, feed, version, env, *, standalone_only=False, invariants_version=None):
     for name, package in (("InvariantsContracts", "Immutive.Invariants"),
                           ("InvariantsEditingContracts", "Immutive.StructuralView.Editing")):
         if standalone_only and package != "Immutive.Invariants":
             continue
+        requested = invariants_version if invariants_version and package == "Immutive.Invariants" else version
         app = root / name
         app.mkdir()
         for file in (ROOT / "tests" / name).iterdir():
@@ -27,7 +28,7 @@ def verify(root, feed, version, env, *, standalone_only=False):
   <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
 </PropertyGroup>
-<ItemGroup><PackageReference Include="{package}" Version="[{version}]" /></ItemGroup>
+<ItemGroup><PackageReference Include="{package}" Version="[{requested}]" /></ItemGroup>
 </Project>""", encoding="utf-8")
         subprocess.run(["dotnet", "restore", "--source", feed], cwd=app, env=env, check=True)
         build = ["dotnet", "build", "--no-restore", "--disable-build-servers", "-c", "Release", "-m:1"]

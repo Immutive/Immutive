@@ -65,9 +65,13 @@ def parser():
     tests.add_parser("handoff", help="未完了項目・次の確認を表示し、引き継ぎ前に全体を検査")
     pr = tests.add_parser("pr", help="現在の HEAD と PR、main、最新の Verify の状態を照合")
     pr.add_argument("number", type=int)
+    tests.add_parser("products", help="製品別のタグ、配布順、依存下限を表示。公開しない")
     packages = tests.add_parser("packages", help="開発版の全パッケージを作成し、導入を検査")
     packages.add_argument("--output", type=Path, required=True, help="新規作成する配布先")
     candidate = tests.add_parser("candidate", help="未公開の v1 候補を一度だけ作り、同じ配布物を環境ごとに検査")
+    rehearsal = tests.add_parser("rehearse", help="未公開の実候補から別採番の6件を作成し、下限版と組み合わせて検査")
+    rehearsal.add_argument("--feed", type=Path, required=True)
+    rehearsal.add_argument("--sha256", required=True)
     stages = candidate.add_subparsers(dest="stage", required=True)
     for name in ("pack", "apps", "desktop", "website"):
         stage = stages.add_parser(name)
@@ -78,6 +82,7 @@ def parser():
     release.add_argument("package", type=Path, help="GitHub Releases から取得した nupkg")
     release.add_argument("--sha256", required=True, help="配布ワークフローが記録した SHA-256")
     nuget = tests.add_parser("nuget", help="GitHub の公開パッケージを取得して照合。投稿は行わない")
+    nuget.add_argument("--product", choices=("structuralview", "invariants"), help="製品別タグ。省略は従来のタグのみ")
     nuget.add_argument("version", help="先頭の v を除いた正式版の版番号")
     nuget.add_argument("--sha256", required=True, help="配布ワークフローが記録した SHA-256")
     operation = nuget.add_mutually_exclusive_group()
@@ -143,9 +148,15 @@ def execute(args):
         from quality.publication import check_history
         check_history(args.base)
         run_quality(args.feed.resolve() if args.feed else None)
+    elif target == "products":
+        from products import plan
+        plan(ROOT)
     elif target == "packages":
         from package_set import check_packages
         check_packages(ROOT, args.output.resolve())
+    elif target == "rehearse":
+        from product_pack import rehearse
+        rehearse(ROOT, args.feed.resolve(), args.sha256)
     elif target == "candidate":
         import candidate
         candidate.check(ROOT, args.stage, args.feed.resolve(), getattr(args, "sha256", None))
@@ -154,7 +165,7 @@ def execute(args):
         verify_release(args.package.resolve(), ROOT, args.sha256)
     elif target == "nuget":
         from verify_nuget import check_nuget
-        check_nuget(ROOT, args.version, args.sha256, args.published, args.pending)
+        check_nuget(ROOT, args.version, args.sha256, args.published, args.pending, product=args.product)
     elif target == "quick":
         from verify import preflight
         preflight()

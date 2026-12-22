@@ -51,7 +51,7 @@ def release_digest(hashes):
     return sha256(lines.encode("ascii")).hexdigest()
 
 
-def check_member(archive, name, version, commit):
+def check_member(archive, name, version, commit, *, invariants_minimum=None):
     metadata = ET.fromstring(archive.read(name + ".nuspec"))
     verify_terms(metadata)
     repo = metadata.find(".//{*}repository")
@@ -61,7 +61,8 @@ def check_member(archive, name, version, commit):
         raise ValueError(f"{name} の ID、版、作成者またはソースが一致しません。")
     dependencies = metadata.findall(".//{*}dependency")
     if (sorted(d.get("id") for d in dependencies) != sorted(DEPENDENCIES[name])
-            or any(d.get("version") != version or "Analyzers" in d.get("exclude", "")
+            or any(d.get("version") != (invariants_minimum if invariants_minimum and d.get("id") == INVARIANTS else version)
+                   or "analyzers" in d.get("exclude", "").lower()
                    for d in dependencies if d.get("id") in DEPENDENCIES)):
         raise ValueError(f"{name} の依存関係が一致しません。")
     prefix = runtime_path(name)
