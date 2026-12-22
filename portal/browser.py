@@ -1,0 +1,219 @@
+"""Check a verified site with Chromium over loopback. Never follow external links."""
+import argparse
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urljoin
+
+from playwright.sync_api import expect, sync_playwright
+
+from assemble import Links, PRODUCTS, verify
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def send_error(self, code, message=None, explain=None):
+        if code != 404:
+            return super().send_error(code, message, explain)
+        data = (Path(self.directory) / "404.html").read_bytes()
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+@contextmanager
+def serve(site):
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def check_page(page, lang, screens, name):
+    expect(page.locator("html")).to_have_attribute("lang", lang)
+    expect(page.locator("h1")).to_be_visible()
+    extra = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+    if extra > 1:
+        raise AssertionError(f"{page.url} overflows viewport by {extra}px")
+    if screens:
+        page.screenshot(path=screens / f"{name}-{lang}-{page.viewport_size['width']}.png",
+                        full_page=True, animations="disabled")
+
+
+def check_portal(page, base, root, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    other = "en" if lang == "ja" else "ja"
+    home = base + locale
+    page.goto(home)
+    check_page(page, lang, screens, "home")
+    cards = page.locator("article h2 a")
+    expect(cards).to_have_count(len(PRODUCTS))
+    sv = base if (root / "StructuralView").is_dir() else "https://immutive.github.io/"
+    if urljoin(home, cards.first.get_attribute("href")) != sv + "StructuralView/" + locale:
+        raise AssertionError("Incorrect StructuralView URL")
+    for product in PRODUCTS[1:]:
+        cards.filter(has_text=product).click()
+        expect(page).to_have_url(base + product + "/" + locale)
+        check_page(page, lang, screens, product)
+        expect(page.locator("pre code")).to_be_visible()
+        page.locator("header a").last.click()
+        expect(page.locator("html")).to_have_attribute("lang", other)
+        page.locator("header a").last.click()
+        page.locator("header a").nth(1).click()
+        expect(page).to_have_url(home + "#quality")
+        expect(page.locator("#quality")).to_be_in_viewport()
+        page.locator("header a").first.click()
+        expect(page).to_have_url(home)
+    if (root / "quality/index.html").is_file():
+        page.locator('a[href$="quality/"]').first.click()
+        expect(page).to_have_url(base + "quality/")
+        expect(page.locator("body")).to_be_visible()
+
+
+def check_search(page, base, root, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    home = base + locale
+    page.goto(home)
+    query, stage, hits = page.locator("#query"), page.locator("#stage"), page.locator("#hits a")
+    query.fill("ＩＭＭ００２")
+    expect(hits.first).to_have_attribute("href", base + "Immutability/" + locale)
+    stage.select_option("stable")
+    expect(hits).to_have_count(0)
+    query.fill("valuecollections")
+    expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
+    if (root / "quality/index.json").exists():
+        stage.select_option("candidate")
+        query.fill("Immutive.StructuralView.Wpf")
+        expect(hits.first).to_be_visible()
+        if not hits.first.get_attribute("href").startswith(base + "quality/Immutive.StructuralView.Wpf/"):
+            raise AssertionError("Expected the WPF candidate, not a release")
+    stage.select_option("dev")
+    query.fill("TryCreate")
+    expect(page.locator('#hits a[href="' + base + 'Invariants/' + locale + '"]')).to_be_visible()
+    check_page(page, lang, screens, "search")
+    query.fill("does-not-exist-7392 <hr>")
+    expect(hits).to_have_count(0)
+    query.fill("")
+    expect(hits).to_have_count(8)
+    page.locator("#more").click()
+    if (root / "StructuralView/next").exists():
+        expect(hits).to_have_count(16)
+        query.fill("Immutive.StructuralView.Wpf")
+        expect(hits.first).to_have_attribute("href", base + "StructuralView/next/" + locale + "wpf/")
+        hits.first.click()
+        expect(page.locator("html")).to_have_attribute("lang", lang)
+        expect(page.locator("h1").first).to_be_visible()
+        page.goto(home)
+    page.locator("#versions summary").click()
+    expect(page.locator("#versions dd").first).to_be_visible()
+    missing = page.goto(base + "absent/old/entry.html")
+    if missing.status != 404:
+        raise AssertionError("Expected a real 404")
+    page.locator('a[href="/' + locale + '"]').click()
+    expect(page).to_have_url(home)
+    print(f"Verified localized catalog, version isolation and 404 for {lang}")
+
+
+def check_companion(page, base, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    home = base + locale
+    page.goto(home)
+    check_page(page, lang, screens, "organization")
+    expect(page.locator("article h2 a")).to_have_count(3)
+    expect(page.locator("article h2 a").first).to_have_attribute(
+        "href", "https://immutive.github.io/StructuralView/" + locale)
+    expect(page.locator("#stage option")).to_have_count(3)
+    query, hits = page.locator("#query"), page.locator("#hits a")
+    query.fill("TryCreate")
+    expect(hits.first).to_have_attribute("href", "https://immutive.github.io/StructuralView/" + locale + "invariants/")
+    query.fill("IMM002")
+    expect(hits).to_have_count(0)
+    query.fill("valuecollections")
+    page.locator("#stage").select_option("stable")
+    expect(hits).to_have_count(3)
+    expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
+    page.locator("header a").last.click()
+    expect(page.locator("html")).to_have_attribute("lang", "en" if locale else "ja")
+    missing = page.goto(base + "absent/previous/")
+    if missing.status != 404:
+        raise AssertionError("Expected HTTP 404")
+    page.locator('a[href="/' + locale + '"]').click()
+    expect(page).to_have_url(home)
+
+
+def check_aliases(page, base, root):
+    count = 0
+    # Even unrecognized parameters must arrive at the target before the demo
+    # replaces its address bar with its own canonical state.
+    first = Links()
+    first.feed((root / "StructuralView/index.html").read_text(encoding="utf-8"))
+    destination, = first.targets
+    landing = urljoin(base + "StructuralView/", destination) + "?preview=1"
+    with page.expect_request(lambda req: req.is_navigation_request() and req.url.split("#")[0] == landing):
+        page.goto(base + "StructuralView/?preview=1#model", wait_until="commit")
+    for locale in ("", "ja/"):
+        for route in ("", "docs/", "playground/", "invariants/"):
+            alias = "StructuralView/" + locale + route
+            parser = Links()
+            parser.feed((root / alias / "index.html").read_text(encoding="utf-8"))
+            target, = parser.targets
+            # The demo normalizes unrecognized query parameters after the redirect.
+            # The landing page uses example a/b, the Playground uses time/all.
+            suffix = "?scope=a&file=compare#demo" if not route else "?scope=time#model"
+            page.goto(base + alias + suffix, wait_until="commit")
+            expect(page).to_have_url(urljoin(base + alias, target) + suffix)
+            expect(page.locator("html")).to_have_attribute("lang", "ja" if locale else "en")
+            expect(page.locator("h1").first).to_be_visible()
+            if not route:
+                expect(page.locator('[name="scope"][value="a"]')).to_be_checked()
+            if route == "playground/":
+                expect(page.locator("#result")).to_have_attribute("data-state", "ready", timeout=30_000)
+                expect(page.locator('[name="scope"][value="time"]')).to_be_checked()
+            count += 1
+    print(f"Verified {count} StructuralView redirects with query and fragment")
+
+
+def run(root, screens):
+    companion = verify(root).get("mode") == "companion"
+    if screens:
+        if screens.resolve().is_relative_to(root.resolve()):
+            raise ValueError("Keep screenshots outside the site")
+        screens.mkdir(parents=True, exist_ok=True)
+    with serve(root) as base, sync_playwright() as driver:
+        browser = driver.chromium.launch()
+        try:
+            for width in (390, 1280):
+                page = browser.new_page(viewport={"width": width, "height": 900}, service_workers="block")
+                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base)
+                           else route.abort())
+                for lang in ("ja", "en"):
+                    if companion:
+                        check_companion(page, base, lang, screens)
+                    else:
+                        check_portal(page, base, root, lang, screens)
+                        check_search(page, base, root, lang, screens)
+                print(f"Verified both languages at {width}px")
+                if width == 1280 and (root / "StructuralView").is_dir():
+                    check_aliases(page, base, root)
+                page.close()
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--screens", type=Path)
+    args = parser.parse_args()
+    run(args.root, args.screens)

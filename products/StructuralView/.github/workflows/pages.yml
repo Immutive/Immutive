@@ -1,0 +1,163 @@
+name: Publish Pages
+on:
+  workflow_run:
+    workflows: [Verify]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: >-
+      vars.SV_VERSIONED_PAGES == 'false' &&
+      github.repository == 'Immutive/StructuralView' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.path == '.github/workflows/verify.yml'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pages: read
+    outputs:
+      run_id: ${{ steps.source.outputs.run_id }}
+      attempt: ${{ steps.source.outputs.attempt }}
+    steps:
+      - name: Require GitHub Actions as the Pages source and a successful Verify push on current main
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_ID: ${{ github.event.workflow_run.id }}
+          TRIGGER_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          status=$(curl --silent --show-error --output "$RUNNER_TEMP/pages.json" --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/$repo/pages")
+          case "$status" in
+            200) source=$(jq -r .build_type "$RUNNER_TEMP/pages.json") ;;
+            404) source=disabled ;;
+            *) echo "::error::Cannot read Pages settings (HTTP $status)"; exit 1 ;;
+          esac
+          if [[ "$source" != workflow ]]; then
+            echo "::notice::Set the Pages source to GitHub Actions, then run Publish Pages on main."
+            exit 0
+          fi
+          head=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping an older commit."
+            exit 0
+          fi
+          # Select the latest push first. Never fall back to an earlier successful run.
+          latest=$(gh api "$repo/actions/workflows/verify.yml/runs?branch=main&event=push&per_page=1" \
+            --jq '.workflow_runs[0]')
+          jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/verify.yml" and .head_repository.full_name == $repo and
+            .event == "push" and .head_branch == "main" and .head_sha == $sha and
+            .status == "completed" and .conclusion == "success"' <<< "$latest"
+          id=$(jq -er .id <<< "$latest")
+          attempt=$(jq -er .run_attempt <<< "$latest")
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            test "$TRIGGER_ID" = "$id"
+            test "$TRIGGER_ATTEMPT" = "$attempt"
+          fi
+          # A release commit passes Verify before its package can be published.
+          guide=$(gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/docs/quick-start.md?ref=$GITHUB_SHA")
+          version=$(sed -nE 's/^dotnet package add Immutive\.StructuralView .*--version ([0-9]+\.[0-9]+\.[0-9]+) --source .*/\1/p' <<< "$guide")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
+          grep -Fq "]($base/Immutive.StructuralView.$version.nupkg)" <<< "$guide"
+          assets=$(gh api "$repo/releases?per_page=100" --paginate --jq \
+            '.[] | select(.draft == false and .prerelease == false) | .assets[] | select(.state == "uploaded") | .browser_download_url')
+          # The guide can still target a historical Core-only release.
+          names=(Immutive.StructuralView)
+          if grep -Fxq "$base/Immutive.StructuralView.$version.nupkg" <<< "$assets"; then
+            set_release=$(gh api "$repo/contents/eng?ref=v$version" --jq 'any(.[]; .name == "package_set.py")')
+            if [[ "$set_release" == true ]]; then
+              names+=(Immutive.Invariants Immutive.StructuralView.{Validation,Editing,Blazor,WinForms,Wpf})
+            fi
+          fi
+          # GitHub Releases can be ahead of the NuGet.org index.
+          index="$RUNNER_TEMP/structuralview-versions.json"
+          for name in "${names[@]}"; do
+            if ! grep -Fxq "$base/$name.$version.nupkg" <<< "$assets"; then
+              echo "::notice::Run Publish Pages once GitHub serves $name v$version."
+              exit 0
+            fi
+            status=$(curl -sS --retry 2 --max-time 30 --output "$index" --write-out '%{http_code}' \
+              "https://api.nuget.org/v3-flatcontainer/${name,,}/index.json")
+            case "$status" in
+              200) jq -e '.versions | type == "array"' "$index" > /dev/null ;;
+              404) ;;
+              *) echo "::error::Cannot read the NuGet.org index (HTTP $status)"; exit 1 ;;
+            esac
+            if [[ "$status" == 404 ]] || ! jq -e --arg v "$version" '.versions | index($v) != null' "$index" > /dev/null; then
+              echo "::notice::Run Publish Pages once NuGet.org serves $name v$version."
+              exit 0
+            fi
+          done
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+      - name: Download only the tested site from the verified run
+        if: steps.source.outputs.run_id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          name: site-${{ github.sha }}
+          path: ${{ runner.temp }}/site
+          digest-mismatch: error
+      # deploy-pages reads this workflow's artifacts. Pass through the tar without unpacking it.
+      - name: Stage the checked archive for deployment
+        if: steps.source.outputs.run_id
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/site/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  deploy:
+    needs: prepare
+    if: needs.prepare.outputs.run_id && vars.SV_VERSIONED_PAGES == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Recheck the run and main after waiting for the deployment slot
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_ID: ${{ needs.prepare.outputs.run_id }}
+          ATTEMPT: ${{ needs.prepare.outputs.attempt }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/$VERIFY_ID" | jq -e --argjson attempt "$ATTEMPT" '
+            .run_attempt == $attempt and .status == "completed" and .conclusion == "success"'
+          head=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::A newer commit has reached main."
+          fi
+      - name: Deploy the tested site
+        if: steps.current.outputs.deploy == 'true'
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

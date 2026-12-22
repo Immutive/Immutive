@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Immutive.StructuralView</RootNamespace>
+    <AssemblyName>Immutive.StructuralView</AssemblyName>
+    <Description>Define once. View anywhere. Select, read, compare and display fields in immutable .NET objects using a typed schema. 型付きスキーマを使い、不変の .NET オブジェクトから項目を選んで取得・比較・表示します。</Description>
+    <PackageId>Immutive.StructuralView</PackageId>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);IncludeStructureGenerator</TargetsForTfmSpecificContentInPackage>
+    <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Inputs/ResourceText.cs" Link="ResourceText.cs" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <ProjectReference Include="../StructuralView.Generator/StructuralView.Generator.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="PreparePackageReadme" BeforeTargets="_GetPackageFiles" DependsOnTargets="InitializeSourceControlInformation">
+    <PropertyGroup>
+      <_DocsRevision>$(RepositoryCommit)</_DocsRevision>
+      <_DocsRevision Condition="'$(_DocsRevision)' == ''">$(SourceRevisionId)</_DocsRevision>
+      <_DocsRevision Condition="'$(_DocsRevision)' == ''">main</_DocsRevision>
+      <_Readme>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/README.md'))</_Readme>
+      <_Readme Condition="'$(PackageReadmeVersion)' != ''">$(_Readme.Replace('# Immutive.StructuralView $(PackageReadmeVersion)', '# Immutive.StructuralView $(Version)'))</_Readme>
+      <_Readme>$(_Readme.Replace('/blob/main/', '/blob/$(_DocsRevision)/').Replace('/tree/main/', '/tree/$(_DocsRevision)/'))</_Readme>
+      <_Readme Condition="Exists('$(MSBuildProjectDirectory)/../../../../eng/packages.py')">$(_Readme.Replace('/Immutive/StructuralView/blob/$(_DocsRevision)/', '/Immutive/Immutive/blob/$(_DocsRevision)/products/StructuralView/').Replace('/Immutive/StructuralView/tree/$(_DocsRevision)/', '/Immutive/Immutive/tree/$(_DocsRevision)/products/StructuralView/'))</_Readme>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)README.md" Lines="$([MSBuild]::Escape($(_Readme)))" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+  </Target>
+  <Target Name="IncludeStructureGenerator" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Immutive.StructuralView.Generator'">
+        <PackagePath>analyzers/dotnet/cs</PackagePath>
+      </TfmSpecificPackageFile>
+    </ItemGroup>
+  </Target>
+</Project>

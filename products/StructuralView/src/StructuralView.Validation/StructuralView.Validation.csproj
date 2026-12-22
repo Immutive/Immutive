@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Immutive.StructuralView.Validation</AssemblyName>
+    <RootNamespace>Immutive.StructuralView.Validation</RootNamespace>
+    <Description>Schema-based validation for immutable models.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../StructuralView/StructuralView.csproj" PrivateAssets="contentfiles;build" />
+    <ProjectReference Condition="'$(VerifiedInvariantsVersion)' == ''" Include="../Immutive.Invariants/Immutive.Invariants.csproj" PrivateAssets="contentfiles;build" />
+    <PackageReference Condition="'$(VerifiedInvariantsVersion)' != ''" Include="Immutive.Invariants" Version="$(VerifiedInvariantsVersion)" PrivateAssets="contentfiles;build" />
+    <!-- Compile the internal formatter here against Core's ResourceText. Invariants can ship independently. -->
+    <Compile Include="../Immutive.Invariants/RuleMessage.cs" Link="Shared/RuleMessage.cs" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.Editing" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

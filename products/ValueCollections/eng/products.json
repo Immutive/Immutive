@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "products": {
+    "valuecollections": {
+      "tagPrefix": "v",
+      "packages": ["Immutive.ValueCollections"]
+    }
+  }
+}

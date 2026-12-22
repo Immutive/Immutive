@@ -1,0 +1,15 @@
+<Project>
+  <Target Name="InitializeRepositorySha256SourceLink" BeforeTargets="_InitializeGitHubSourceLinkUrl">
+    <PropertyGroup>
+      <_TrialRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</_TrialRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <SourceRoot Update="@(SourceRoot)"
+                  Condition="'%(SourceRoot.Identity)' == '$(_TrialRoot)' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(SourceRoot.RevisionId)', '^[0-9a-fA-F]{64}$'))"
+                  SourceLinkUrl="https://raw.githubusercontent.com/Immutive/Immutive/%(SourceRoot.RevisionId)/*" />
+      <SourceRoot Update="@(SourceRoot)"
+                  Condition="'%(SourceRoot.Identity)' == '$(MSBuildThisFileDirectory)' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(SourceRoot.RevisionId)', '^[0-9a-fA-F]{64}$'))"
+                  SourceLinkUrl="https://raw.githubusercontent.com/Immutive/ValueCollections/%(SourceRoot.RevisionId)/*" />
+    </ItemGroup>
+  </Target>
+</Project>

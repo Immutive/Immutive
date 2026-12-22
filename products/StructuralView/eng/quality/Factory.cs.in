@@ -1,0 +1,47 @@
+#if GENERATED
+[GenerateInvariantFactory]
+#endif
+public sealed partial class WindowNN
+{
+    public int Start { get; }
+    public int End { get; }
+    public int Count { get; }
+
+#if GENERATED
+    [Invariant(nameof(Start), nameof(End))]
+#endif
+    private static bool Ordered(int start, int end) => start <= end;
+
+#if !GENERATED
+    private WindowNN(int start, int end, int count) => (Start, End, Count) = (start, end, count);
+
+    public static WindowNN Create(int start, int end, int count) =>
+        TryCreate(start, end, count, out var result, out var errors)
+            ? result : throw new InvariantException(errors);
+
+    public static bool TryCreate(int start, int end, int count,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out WindowNN? result,
+        out IReadOnlyList<Violation> errors)
+    {
+        if (!Ordered(start, end))
+        {
+            result = null;
+            errors = Array.AsReadOnly(new[] { new Violation("Ordered", ["Start", "End"], typeof(WindowNN)) });
+            return false;
+        }
+        result = new WindowNN(start, end, count);
+        errors = Array.Empty<Violation>();
+        return true;
+    }
+#endif
+
+    internal static void Check()
+    {
+        var value = Create(-1, 3, 5);
+        if (value.Start != -1 || value.End != 3 || value.Count != 5 ||
+            !TryCreate(0, 0, 1, out var equal, out var ok) || equal.Count != 1 || ok.Count != 0 ||
+            TryCreate(3, -1, 0, out var invalid, out var bad) || invalid != null ||
+            bad.Count != 1 || bad[0].Code != "Ordered" || !bad[0].Members.SequenceEqual(["Start", "End"]))
+            throw new InvalidOperationException(nameof(WindowNN));
+    }
+}

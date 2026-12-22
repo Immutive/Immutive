@@ -1,0 +1,17 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using Immutive.Invariants;
+
+// Run identical assertions in both variants. The harness itself is included in both sizes.
+CHECK_MODELS
+using var file = File.OpenRead(typeof(Window00).Assembly.Location);
+using var pe = new PEReader(file);
+var reader = pe.GetMetadataReader();
+var il = 0;
+foreach (var handle in reader.MethodDefinitions)
+{
+    var address = reader.GetMethodDefinition(handle).RelativeVirtualAddress;
+    if (address != 0)
+        il += pe.GetMethodBody(address).GetILReader().Length;
+}
+Console.WriteLine(il);

@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Windowsランナーでも日本語の検証ログを確実に出力する。
+env:
+  PYTHONUTF8: '1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Verify source, tests, documentation, and package consumer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # 1.xの固定基準。取得や照合に失敗したら検証を中止する。
+          baseline="$RUNNER_TEMP/stable-baseline"
+          gh release download v1.0.0 --repo Immutive/ValueCollections --dir "$baseline"
+          (cd "$baseline" && sha256sum --check SHA256SUMS)
+          package="$baseline/Immutive.ValueCollections.1.0.0.nupkg"
+          printf '%s  %s\n' '345d801cd019ea0f0f3cfb39027eeb8f89fc8e66adac62e1281032a54bcf62e7' "$package" | sha256sum --check
+          python3 eng/publish_nuget.py --tag v1.0.0 --directory "$baseline"
+          unset GH_TOKEN
+          python3 eng/validate.py --baseline "$package"
+      - name: Verify the current packed candidate with trimming and Native AOT (Linux x64)
+        run: |
+          clang --version
+          python3 eng/check_aot.py artifacts --candidate-report artifacts/verification.json
+      - name: Measure array snapshots in the verified development package
+        run: time python3 eng/quality/probe.py
+      - name: Publish measured coverage and uncovered areas
+        if: always()
+        run: |
+          if [ -f artifacts/coverage-summary.md ]; then
+            cat artifacts/coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep verification results and development package
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: verification
+          retention-days: 7
+          path: |
+            artifacts/verification.json
+            artifacts/quality-probe.json
+            artifacts/coverage-summary.json
+            artifacts/coverage-summary.md
+            artifacts/test-results/**
+            artifacts/*.nupkg
+          if-no-files-found: warn
+
+  legacy:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.100'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: verification
+          path: artifacts
+      - name: Verify .NET Framework, minimum compiler host, trimming and Native AOT (Windows x64)
+        run: python eng/windows_ci.py
+      - name: Keep Framework execution and compiler compatibility evidence
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: legacy-verification
+          retention-days: 7
+          path: |
+            artifacts/legacy-verification.json
+            artifacts/legacy-test-results/**
+          if-no-files-found: error
+
+  release-preflight:
+    needs: [verify, legacy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: verification
+          path: artifacts
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: legacy-verification
+          path: artifacts/legacy
+      - name: Require fresh measurements for updated publication evidence or stable versions
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if grep -Eq '<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>' Directory.Build.props ||
+             [[ -n "$PR_BASE_SHA" && -n "$(git diff --name-only "$PR_BASE_SHA" HEAD -- docs/publication-evidence.json)" ]]; then
+            python3 eng/check_publication_evidence.py --release
+          fi
+      - name: Prepare verified release assets without publishing
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            python3 eng/release.py prepare --tag "$GITHUB_REF_NAME" --require-tag
+          else
+            python3 eng/release.py prepare
+          fi
+      - name: Verify the versioned report and compare the paired measurements
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          time python3 -m unittest discover -s eng/quality
+          time python3 eng/quality_candidate.py --attach \
+            --run-url "https://github.com/Immutive/ValueCollections/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          cat artifacts/quality/quality.md artifacts/quality/site/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-candidate
+          retention-days: 7
+          path: artifacts/release/
+          if-no-files-found: error
+      - name: Keep the expanded quality report and reproducible inputs
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: candidate-quality
+          retention-days: 7
+          path: |
+            artifacts/quality-input.json
+            artifacts/quality/
+          if-no-files-found: error

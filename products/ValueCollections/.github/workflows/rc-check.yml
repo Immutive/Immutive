@@ -1,0 +1,42 @@
+name: Local RC rehearsal
+on:
+  pull_request:
+    paths: ['eng/rc.py', 'eng/test_rc.py', '.github/workflows/rc-check.yml', '.github/workflows/github-packages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Get the signed-off compatibility baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.0.0 --repo Immutive/ValueCollections --dir artifacts/stable-baseline
+      - name: Build and consume the next patch candidate locally
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import xml.etree.ElementTree as E; v=E.parse("Directory.Build.props").findtext(".//Version").split("-")[0].split("."); print(".".join([*v[:2],str(int(v[2])+1)])+"-rc.1")')
+          python3 eng/rc.py "$version" "$RUNNER_TEMP/vc"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Immutive/.github
+          ref: e4a216004a6e5ec81acdafd1b7f1d62b0cfd08d2
+          persist-credentials: false
+          path: artifacts/rc-policy
+      - name: Check delivery inputs with the pinned policy, without a registry token
+        run: |
+          set -euo pipefail
+          file=$(basename "$RUNNER_TEMP/vc/"*.nupkg)
+          version=${file#Immutive.ValueCollections.}
+          PRODUCT=valuecollections VERSION="${version%.nupkg}" python3 -ES artifacts/rc-policy/tools/rc_delivery.py inspect "$RUNNER_TEMP/vc"

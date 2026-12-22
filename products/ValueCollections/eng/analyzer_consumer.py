@@ -1,0 +1,178 @@
+"""Shared C# 7.3-compatible analyzer probes for actual package consumers."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+
+
+VALID_CASES = """using System;
+using System.Collections;
+using System.Collections.Generic;
+using Immutive.ValueCollections;
+
+internal readonly struct ExternalNumberCollection : IValueCollection<int>
+{
+    public ExternalNumberCollection(int item) { Item = item; }
+    public int Item { get; }
+    public int Count { get { return 1; } }
+    public IEnumerator<int> GetEnumerator()
+        => ((IEnumerable<int>)new[] { Item }).GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+internal static class AnalyzerValidCases
+{
+    internal static void ValidUpdates(IValueList<int> value, ValueListBuilder<int> builder)
+    {
+        value = value.Add(1);
+        _ = value.Add(2);
+        builder.Add(1);
+        _ = builder.Build();
+        var snapshot = builder.Build();
+        _ = snapshot.ToValueArray();
+        var copyBuilder = snapshot.ToBuilder();
+        copyBuilder.Add(2);
+    }
+    internal static bool ExplicitEquality(IValueList<int> left, IValueList<int> right)
+        => object.Equals(left, right) || object.ReferenceEquals(left, right);
+    internal static bool NullComparison(IValueList<int> value) => value == null;
+    internal static bool ConcreteOperator(ValueArray<int> left, ValueArray<int> right) => left == right;
+    internal static bool OrdinaryBoxing(int left, int right) => (object)left == (object)right;
+    internal static bool TupleValueEquality((IValueList<int> Values, int Id) left,
+                                           (IValueList<int> Values, int Id) right)
+        => object.Equals(left, right);
+    internal static bool TupleConcreteOperator((ValueArray<int> Values, int Id) left,
+                                              (ValueArray<int> Values, int Id) right)
+        => left == right;
+    internal static bool ConstructedTupleNullComparison(IValueList<int> value)
+        => new ValueTuple<IValueList<int>, int> { Item2 = 1 } == (value, 1);
+    // C# 7.3 cannot annotate object?; boxing default(Nullable<T>) intentionally yields null.
+#pragma warning disable CS8600
+    internal static bool NullableNullComparison(ExternalNumberCollection? value)
+        => (object)value == (object)default(ExternalNumberCollection?);
+#pragma warning restore CS8600
+    // Nullable numeric conversion preserves null before boxing. Keep C# 7.3 object syntax.
+#pragma warning disable CS8600, CS8619
+    internal static bool ConvertedNullableNullComparison(IValueList<int> value)
+        => (object)value == (object)(long?)default(int?);
+    internal static bool TupleConvertedNullableNullComparison((IValueList<int> Values, int Id) value)
+        => ((object, int))value == ((object, int))((long?, int))default((int?, int));
+#pragma warning restore CS8600, CS8619
+}
+"""
+
+MISUSES = {
+    "IgnoredCreationBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationBuilder
+{
+    internal static void Create(ValueListBuilder<int> value) { value.Build(); }
+}
+""",
+    "IgnoredCreationConversion.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationConversion
+{
+    internal static void Create(int[] value) { value.ToValueArray(); }
+}
+""",
+    "IgnoredCreationToBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationToBuilder
+{
+    internal static void Create(IValueList<int> value) { value.ToBuilder(); }
+}
+""",
+    "IgnoredCreationFactory.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationFactory
+{
+    internal static void Create(int[] value) { ValueCollectionFactories.CreateValueArray<int>(value); }
+}
+""",
+    "IgnoredCreationConditional.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationConditional
+{
+    internal static void Create(ValueListBuilder<int> value) { value?.Build(); }
+}
+""",
+    "IgnoredUpdateExtension.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateExtension
+{
+    internal static void Update(IValueList<int> value) { value.Remove(1); }
+}
+""",
+    "IgnoredUpdateConditional.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateConditional
+{
+    internal static void Update(IValueList<int> value) { value?.Add(1); }
+}
+""",
+    "IgnoredUpdate.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdate
+{
+    internal static void Update(IValueList<int> value) { value.Add(1); }
+}
+""",
+    "InterfaceComparison.cs": """using Immutive.ValueCollections;
+internal static class InterfaceComparison
+{
+    internal static bool Compare(IValueList<int> left, IValueList<int> right) => left == right;
+}
+""",
+    "BoxedComparison.cs": """internal static class BoxedComparison
+{
+    internal static bool Compare(ExternalNumberCollection left, ExternalNumberCollection right)
+        => (object)left == (object)right;
+}
+""",
+    "TupleComparison.cs": """using Immutive.ValueCollections;
+internal static class TupleComparison
+{
+    internal static bool Compare((IValueList<int> Values, int Id) left,
+                                 (IValueList<int> Values, int Id) right)
+        => left == right;
+}
+""",
+    "NullableBoxingComparison.cs": """// C# 7.3-compatible boxing syntax; either boxed operand may be null.
+#pragma warning disable CS8600
+internal static class NullableBoxingComparison
+{
+    internal static bool Compare(ExternalNumberCollection? left, ExternalNumberCollection? right)
+        => (object)left == (object)right;
+}
+#pragma warning restore CS8600
+""",
+    "TupleConversionComparison.cs": """using Immutive.ValueCollections;
+internal static class TupleConversionComparison
+{
+    internal static bool Compare((IValueList<int> Values, int Id) left,
+                                 (IValueList<int> Values, int Id) right)
+        => ((object, int))left == ((object, int))right;
+}
+""",
+}
+
+
+def write_valid_cases(work: Path) -> None:
+    (work / "AnalyzerValidCases.cs").write_text(VALID_CASES, encoding="utf-8")
+    (work / ".editorconfig").write_text("root = true\n", encoding="utf-8")
+
+
+def write_misuses(work: Path) -> set[str]:
+    for name, source in MISUSES.items():
+        (work / name).write_text(source, encoding="utf-8")
+    return set(MISUSES)
+
+
+def verify_rejected_misuses(output: str, returncode: int, expected_files: set[str]) -> None:
+    """Require exactly the expected diagnostic in every probe and no unrelated errors."""
+    expected = {(name, "VC003" if name.startswith("IgnoredCreation") else "VC002" if name.startswith("IgnoredUpdate") else "VC001") for name in expected_files}
+    errors = set(re.findall(r"\berror ([A-Z]+\d+)\b", output))
+    locations = {
+        (location.strip().replace("\\", "/").rsplit("/", 1)[-1], rule)
+        for location, rule in re.findall(r"(?m)^(.+?)\(\d+,\d+\):\s*error (VC00[123])\b", output)
+    }
+    if returncode == 0 or errors != {rule for _, rule in expected} or locations != expected:
+        raise ValueError(
+            "Packed analyzer must reject every misuse with its expected diagnostic only; "
+            f"exit={returncode}, errors={sorted(errors)}, "
+            f"files={sorted(locations)}, expected={sorted(expected)}."
+        )

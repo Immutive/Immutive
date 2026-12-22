@@ -1,0 +1,114 @@
+# Invariants · Check values before creating a model
+
+A delivery window starts and ends between 0 and 60 minutes after dispatch. The times can be equal. **The end must never precede the start.** Use `Immutive.Invariants` in the model project to enforce these rules at construction. The package works on .NET 10 without a StructuralView schema.
+
+## Define the model and the rule {#model}
+
+{{code:invariantModel}}
+
+Declare a top-level, non-generic `sealed partial class` or a non-positional `sealed partial record` in one place. The generator adds a private constructor and two public factories.
+
+The sample uses `Text` to [translate violations](#messages). If you only need codes and member names, omit the `Text` class and use `[GenerateInvariantFactory]`.
+
+- Apply `partial` to the type only. Use public get-only auto-properties without initializers. [INV001](../api/generator/#INV001) rejects custom getters and partial properties because they could return a different value from the one the factory checked.
+- Use `bool`, `char`, signed and unsigned 8-, 16-, 32- and 64-bit integers, `float`, `double`, `decimal`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid`, enums or their nullable forms. For text, choose `string` or `string?`. Custom structs, nested models and collections are unsupported.
+- For DataAnnotations, use inclusive `Range(int, int)` on an `int` or `int?` property. A null `int?` passes the range check. Use a static rule to require a value. [INV002](../api/generator/#INV002) rejects other validation attributes.
+
+The static method receives values in the order specified by [`Invariant`](../api/invariants-invariantattribute/). Keep it free of side effects and safe to call even when an input falls outside its range. Both properties are reported together if the check fails.
+
+## Choose a factory {#create}
+
+{{code:invariantCreate}}
+
+Use [`Create`](../api/generator/#Create) when a violation is exceptional. It throws [`InvariantException`](../api/invariants-invariantexception/) on failure. For user input, [`TryCreate`](../api/generator/#TryCreate) gives you the result and the [violations](../api/invariants-violation/) in one call.
+
+- **10, 20** creates a window. **20, 20** also succeeds. On success `TryCreate` supplies a non-null model and an empty list.
+- **30, 20** returns `false`. The model is `null`. The list contains one violation with code `Order` and members `Start` and `End`. Show that message next to both controls.
+
+To change just the start time, pass the existing end time back to the factory with `DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors)`. If the new start is later than the end, `updated` is null and the original `window` stays unchanged.
+
+A null value for a `string` produces a `RequiredAttribute` violation. Only the invariants that need that value are deferred. For `string?`, the rule receives null.
+
+## Show one violation in two languages {#messages}
+
+The factory checks the input once. Call [`GetMessage`](../api/invariants-violation/#member-getmessage) on the same violation when the user switches languages. If you used `Create`, read the violations from `InvariantException.Violations`.
+
+{{code:invariantMessages}}
+
+For **30, 20** the two lines read “End cannot be earlier than start.” and “終了時刻を開始時刻以降にしてください。” Both refer to `Order` on `Start` and `End`.
+
+Put [Text.resx]({{github}}/website/invariants/Text.resx) and [Text.ja.resx]({{github}}/website/invariants/Text.ja.resx) at the project root. Here `Factories.Text` matches the project's root namespace and the resource name. The lookup for `ja-JP` finds the parent language `ja`. The lookup for `en-US` falls back to the default English file.
+
+### Share a message and override it for one field {#shared}
+
+Both languages use the field override for Start and the model override for End.
+
+| Input | Key and English result | Japanese result |
+|---|---|---|
+| **-1, 20** | `DeliveryWindow_Start_Range` · Choose a start time between 0 and 60 minutes. | 開始時刻は0～60の範囲で指定してください。 |
+| **10, 61** | `DeliveryWindow_Range` · End time must be between 0 and 60 minutes. | 終了時刻は0～60の範囲で指定してください。 |
+
+Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only.
+
+| Rule | Priority in the neutral file | Message |
+|---|---|---|
+| Range | `Type_Member_Range` → `Type_Range` → `Range` | `{0}` is the field label, `{1}` the minimum and `{2}` the maximum. |
+| Required string | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` is the field label. |
+| Custom rule on one member | `Type_Member_Code` → `Type_Code` → `Code` | Literal text, including braces. |
+| Custom rule on several members | `Type_Code` → `Code` | Literal text. The example uses `DeliveryWindow_Order`. |
+
+Give labels and messages distinct keys. For example, `Limit_Range` can be both the label for `Limit.Range` and a model-wide range message. Supply a field message under `Limit_Range_Range`, or use `[Display]` to point the label to a different resource. Deploy translations before the first lookup.
+
+Replace `Type` and `Member` with the model and property names. The default label key is `Type_Member`. For custom rules, `Code` defaults to the method name. If no message is found or the selected template is malformed, `GetMessage` returns the violation code, such as `RangeAttribute`. See the [standalone checks]({{github}}/tests/InvariantsContracts/Program.cs).
+
+<!-- validation -->
+For a model with a schema, you can omit `ResourceType` and use `[StructureDisplayResource(typeof(Text))]` on the model or assembly. Lookup checks the model, then the assembly, then the factory attribute. If the factory also names a resource, a different type triggers [INV002](../api/generator/#INV002). When generating a schema in another assembly, make the resource type accessible there too. [Validation](../validation/#messages) shares the message format. Use a [warning](../validation/#rules) there when the value is acceptable but deserves attention. A failed invariant always prevents construction.
+<!-- /validation -->
+<!-- editing -->
+
+[Editing](../editing/#input) uses the same templates for typed draft values, so you can reuse the translations before saving.
+<!-- /editing -->
+
+## Require a shipping date only for express delivery {#dispatch}
+
+Standard delivery lets you pick a date later. Use `DateOnly?` for both the property and the rule parameter so the rule receives null when the date is missing.
+
+{{code:dispatchModel}}
+
+{{code:dispatchCreate}}
+
+The first two calls succeed. For express delivery without a date, `accepted` is false and the `CanShip` violation identifies both the method and the date. The factory stores dates and times as supplied, preserving `DateTime.Kind` and `DateTimeOffset.Offset`.
+
+Rules receive unnamed enum values and flag combinations unchanged. This example rejects unknown services with `_ => false`.
+
+## Run the example {#run}
+
+Unzip the [sample]({{base}}sample.zip) and run it from the extracted folder.
+
+```sh
+dotnet run --project website/invariants
+```
+
+<!-- next -->
+This example uses the development source. See `website/invariants/Factories.csproj` for the library and analyzer references. The released Core package alone does not supply these factories.
+<!-- /next -->
+<!-- stable -->
+Add [`Immutive.Invariants`](../guide/#packages) to the project declaring the model. The package includes its generator and analyzer.
+<!-- /stable -->
+
+The [build diagnostics](../api/generator/#INV001) flag unsupported model shapes, invalid rules and direct calls to the private constructor from model code. Reflection, unsafe code and suppressed diagnostics are outside this safeguard.
+
+<!-- validation -->
+Use [Validation](../validation/) to locate issues in a model that already exists. Its `schema.Validate(model)` operates on the complete schema. The factory generator adds no public `Validate` method.
+<!-- /validation -->
+
+## Quality for this version {#quality}
+
+[Measurements and reproduction steps]({{github}}/eng/quality/README.md) cover runtime lines and branches on .NET 10 and 11, generated bytes for 40 models, consumer DLL size (including IL), and build times relative to a handwritten control. The ratios apply to the measured environment.
+
+<!-- next -->
+This page describes a development candidate. Select a released version to check its evidence.
+<!-- /next -->
+<!-- stable -->
+[Find the exact package and evidence on GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v{{version}}). Measurements were taken before distribution. NuGet repository signing changes the file hash.
+<!-- /stable -->

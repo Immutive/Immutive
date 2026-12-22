@@ -1,0 +1,132 @@
+"""Synthetic archives exercise bookkeeping only. These are not .NET build results."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+from xml.etree import ElementTree as ET
+
+if __package__:
+    from . import report
+else:
+    import report
+
+r = report.route
+COMMIT = "a" * 64
+
+
+def sample(feed, commit=COMMIT):
+    feed.mkdir(exist_ok=True)
+    floor = r.read(r.ROOT / r.SV_ROOT / "eng/products.json")[r.SV]["invariantsMinimum"]
+    for key, product in r.manifest().items():
+        props = ET.parse(r.ROOT / product["root"] / "Directory.Build.props")
+        ver = props.findtext("PropertyGroup/" + ("InvariantsVersion" if key == r.INV else "Version"))
+        for name in product["packages"]:
+            tfm = "net10.0-windows7.0" if name.endswith((".Wpf", ".WinForms")) else "net10.0"
+            path = (f"analyzers/dotnet/cs/{name}.Analyzers" if key == r.IMM else f"lib/{tfm}/{name}")
+            deps = "".join(f'<dependency id="{d}" version="{floor if d == r.INV_ID else ver}"/>'
+                           for d in sorted(r.EXPECTED[name]))
+            with ZipFile(feed / f"{name}.{ver}.nupkg", "w") as z:
+                z.writestr(path + ".dll", b"MZsample")
+                z.writestr(name + ".nuspec", f"""<package xmlns="urn:test"><metadata>
+                  <id>{name}</id><version>{ver}</version>
+                  <license type="expression">MIT</license>
+                  <repository url="{r.REPOSITORY}" commit="{commit}"/>{deps}
+                </metadata></package>""")
+
+
+class Quality(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.feed, self.out = (Path(temp.name) / n for n in ("feed", "site"))
+        sample(self.feed)
+
+    def build(self):
+        report.execute("build", self.feed, self.out, COMMIT)
+
+    def verify(self):
+        report.execute("verify", self.feed, self.out, COMMIT)
+
+    def test_inventory(self):
+        self.build()
+        self.verify()
+        index = json.loads((self.out / "index.json").read_bytes())
+        self.assertFalse(index["publication"])
+        self.assertEqual(set(r.EXPECTED), {p["id"] for p in index["packages"]})
+        self.assertEqual(3, len(index["history"]))
+        for row in index["packages"]:
+            self.assertEqual("candidate", row["stage"])
+            detail = json.loads((self.out / row["json"]).read_bytes())
+            self.assertEqual(detail["checks"]["coverage"], "unverified")
+            self.assertEqual(detail["checks"]["contracts"], "unverified")
+            data = self.feed / f"{row['id']}.{row['version']}.nupkg"
+            self.assertEqual(sha256(data.read_bytes()).hexdigest(), detail["sha256"])
+            self.assertTrue((self.out / row["report"]).is_file())
+            if row["id"] == r.COLL:
+                published, = detail["history"]
+                self.assertEqual(published["stage"], "published-record")
+                self.assertNotEqual(published["sha256"], detail["sha256"])
+        for path in self.out.rglob("*.html"):
+            for link in re.findall('href="([^"]+)"', path.read_text(encoding="utf-8")):
+                if not link.startswith("https://"):
+                    self.assertTrue((path.parent / link).is_file(), link)
+
+    def test_missing_history_or_profile(self):
+        for name in ("history.json", "profiles.json"):
+            data = {path: report.read(path) for path in ("history.json", "profiles.json")}
+            if name == "profiles.json":
+                del data[name][r.COLL]
+            else:
+                data[name].pop()
+            with patch.object(report, "read", data.__getitem__), self.assertRaises(ValueError):
+                self.build()
+
+    def test_missing_package(self):
+        next(self.feed.iterdir()).unlink()
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            self.build()
+
+    def test_foreign_version(self):
+        (self.feed / "Immutive.Immutability.9.9.9.nupkg").touch()
+        with self.assertRaisesRegex(ValueError, "Unexpected feed"):
+            self.build()
+
+    def test_wrong_commit(self):
+        with self.assertRaisesRegex(ValueError, "source"):
+            report.render(self.feed, "b" * 64)
+
+    def test_mutated_package_bytes(self):
+        self.build()
+        with ZipFile(next(self.feed.iterdir()), "a") as z:
+            z.writestr("sample.txt", "Different bytes")
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_missing_html(self):
+        self.build()
+        next(self.out.rglob("*.html")).unlink()
+        with self.assertRaisesRegex(ValueError, "Missing report"):
+            self.verify()
+
+    def test_no_promotion(self):
+        self.build()
+        path = self.out / "index.json"
+        path.write_bytes(path.read_bytes().replace(b'"publication": false', b'"publication": true'))
+        with self.assertRaises(ValueError):
+            self.verify()
+        with self.assertRaisesRegex(ValueError, "empty output"):
+            self.build()
+
+    def test_duplicate_assembly(self):
+        with ZipFile(next(self.feed.iterdir()), "a") as z:
+            z.writestr(z.namelist()[0].upper(), b"MZ")
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            self.build()
+
+
+if __name__ == "__main__":
+    unittest.main()

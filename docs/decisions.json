@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "decisions": [
+    {
+      "id": "layout",
+      "state": "adopted",
+      "scope": "4製品の開発場所",
+      "effect": "開発先をモノレポに集約。検査と採番は製品単位で維持。",
+      "example": "Invariants の変更では StructuralView も検査。StructuralView のタグは増やさない。",
+      "revisit": "独立リリースを維持できない場合。",
+      "proof": "docs/routing.md"
+    },
+    {
+      "id": "understanding",
+      "state": "trial",
+      "scope": "人への設計相談",
+      "effect": "同時に提示する通常の判断は1件。既決・検証可能な事項はAIが処理。",
+      "example": "旧試作と開発版を比較し、重複の有無は差分で解決。",
+      "revisit": "重要な判断漏れ、再判断増加、または待ち時間の悪化。",
+      "proof": "docs/immutability-gap.md"
+    },
+    {
+      "id": "cutover",
+      "state": "hold",
+      "scope": "旧2製品の正式切替",
+      "effect": "両製品の運用は現状維持。移行先で並行検査。",
+      "example": "旧 URL から旧版のガイドと実行例に到達できること。",
+      "revisit": "最新差分、必須検査、復旧、公開権限の照合を終えた時点。",
+      "proof": "docs/cutover.md",
+      "blocked": [
+        "正本の切替",
+        "旧CIの停止",
+        "公開元の変更"
+      ]
+    },
+    {
+      "id": "distribution",
+      "state": "hold",
+      "scope": "配布権限とレジストリ",
+      "effect": "候補を検査し、配布は保留。",
+      "example": "ValueCollections 1.0.2 の移行ビルドで公開済み版を上書きしない。",
+      "revisit": "候補の同一性、権限、RC保持の検証と明示承認が揃うとき。",
+      "proof": "docs/cutover.md",
+      "blocked": [
+        "外部への配布",
+        "既存版の削除"
+      ]
+    }
+  ]
+}

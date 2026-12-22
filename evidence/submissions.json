@@ -1,0 +1,92 @@
+{
+  "workflow": 50933444938,
+  "job": 157231330654,
+  "commit": "51fdba6f681d9ca3dfebe69e28ce61353aa1b4c6f3c44d9ebab9a0cee27e94b3",
+  "first_pass_count": 12,
+  "trials": [
+    {
+      "trial": "1m",
+      "first_pass": true,
+      "cases": 61,
+      "p0_cases": 31,
+      "additional_cases": 30
+    },
+    {
+      "trial": "1s",
+      "first_pass": true,
+      "cases": 61,
+      "p0_cases": 31,
+      "additional_cases": 30
+    },
+    {
+      "trial": "2m",
+      "first_pass": true,
+      "cases": 43,
+      "p0_cases": 31,
+      "additional_cases": 12
+    },
+    {
+      "trial": "2s",
+      "first_pass": true,
+      "cases": 43,
+      "p0_cases": 31,
+      "additional_cases": 12
+    },
+    {
+      "trial": "3m",
+      "first_pass": true,
+      "cases": 35,
+      "p0_cases": 31,
+      "additional_cases": 4
+    },
+    {
+      "trial": "3s",
+      "first_pass": true,
+      "cases": 35,
+      "p0_cases": 31,
+      "additional_cases": 4
+    },
+    {
+      "trial": "b3s",
+      "first_pass": true,
+      "cases": 35,
+      "p0_cases": 31,
+      "additional_cases": 4
+    },
+    {
+      "trial": "b3m",
+      "first_pass": true,
+      "cases": 35,
+      "p0_cases": 31,
+      "additional_cases": 4
+    },
+    {
+      "trial": "b2s",
+      "first_pass": true,
+      "cases": 43,
+      "p0_cases": 31,
+      "additional_cases": 12
+    },
+    {
+      "trial": "b2m",
+      "first_pass": true,
+      "cases": 43,
+      "p0_cases": 31,
+      "additional_cases": 12
+    },
+    {
+      "trial": "b1s",
+      "first_pass": true,
+      "cases": 61,
+      "p0_cases": 31,
+      "additional_cases": 30
+    },
+    {
+      "trial": "b1m",
+      "first_pass": true,
+      "cases": 61,
+      "p0_cases": 31,
+      "additional_cases": 30
+    }
+  ]
+}

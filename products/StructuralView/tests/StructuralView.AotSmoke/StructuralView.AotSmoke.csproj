@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../InvariantsEditingContracts/Consignment.cs" Link="Consignment.cs" />
+    <Compile Include="../ExtensionScopes/BulkPricing.cs" Link="BulkPricing.cs" />
+    <Compile Include="../SelectionContracts/StoredDocuments.cs" Link="StoredDocuments.cs" />
+    <Compile Include="../SelectionContracts/CombinationCases.cs" Link="CombinationCases.cs" />
+    <Compile Include="../SelectionContracts/CombinationLifetime.cs" Link="CombinationLifetime.cs" />
+    <Compile Include="../StructuralView.ViewKeys/OrderFlow.cs" Link="OrderFlow.cs" />
+    <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Editing/StructuralView.Editing.csproj" />
+    <ProjectReference Include="../../src/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

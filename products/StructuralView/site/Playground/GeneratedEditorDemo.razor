@@ -1,0 +1,307 @@
+@implements IDisposable
+@using System.Globalization
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using EditingDomain
+@using Immutive.StructuralView.Editing
+@using Immutive.StructuralView.Blazor
+
+<section id="generated-editor" class="panel">
+    <div class="lab-locale">
+        <label><input id="auto-ja" type="checkbox" @bind="ja" /> @L("Japanese labels", "日本語で表示")</label>
+        <label>@L("Theme", "外観")
+            <select id="auto-theme">
+                <option value="default">@L("Default", "標準")</option>
+                <option value="dark">@L("Dark", "ダーク")</option>
+                <option value="compact">@L("Compact", "コンパクト")</option>
+            </select>
+        </label>
+    </div>
+    <div id="form-demo" hidden="@(Scene != "form")">
+    <div class="sv-actions">
+        <label><input id="auto-de" type="checkbox" @bind="comma" /> 1,25 (de-DE)</label>
+        <label><input id="auto-layout" type="checkbox" @bind="custom" /> @L("Regroup", "再配置")</label>
+        <label><input id="auto-template" type="checkbox" @bind="customInput" /> @L("Custom price", "単価の独自入力")</label>
+        <label><input id="auto-units" type="checkbox" @bind="cents" /> @L("Cents", "セント表示")</label>
+        <label><input id="auto-round" type="checkbox" @bind="round" /> @L("Round fee display", "送料を丸めて表示")</label>
+        <label><input id="auto-accent" type="checkbox" @bind="accent" /> @L("Outline changes", "枠で強調")</label>
+        <select id="auto-access" aria-label="@L("Price access", "単価の操作権限")" @bind="mode">
+            <option value="Editable">@L("Editable", "編集可能")</option>
+            <option value="Disabled">@L("Disabled", "無効")</option>
+            <option value="ReadOnly">@L("Read only", "読み取り専用")</option>
+            <option value="Hidden">@L("Hidden", "非表示")</option>
+        </select>
+        <button id="auto-batch" disabled="@(mode != EditMode.Editable)" @onclick="Update">@L("Update both prices", "単価を一括変更")</button>
+    </div>
+    <StructureEditor Session="@session" Layout="@Layout()" OnCommit="@Accept" Language="@Language" Culture="@Numbers" Labels="@labels" />
+    </div>
+    <section id="auto-minimal" hidden="@(Scene != "options")">
+        <StructureEditor Schema="@DeliveryOptions.StructureSchema.Editor()" Value="@initial" OnCommit="@AcceptOptions"
+                         Language="@Language" Culture="@Numbers" Layout="@DeliveryLayout()" />
+    </section>
+    <section id="group-demo" hidden="@(Scene != "address")">
+        <p>@L("Select a column header to sort. Use its menu to filter or group orders. Try >=15 on Price and compare the total across pages.",
+              "列名を選ぶと並べ替え、列メニューで絞り込み・グループ化ができます。単価に >=15 を指定し、全ページの合計を確認します。")</p>
+        <details class="lab-options" id="address-tools">
+            <summary>@L("Access, filters and row actions", "権限・絞り込み・行の操作")</summary>
+        <div class="sv-actions">
+            <select id="group-mode" aria-label="@L("Address access", "配送先の権限")" @bind="addressMode" @bind:after="orders.Clear">
+                <option value="Editable">@L("Editable", "編集可能")</option>
+                <option value="ReadOnly">@L("Read only", "参照のみ")</option>
+                <option value="Disabled">@L("Disabled", "無効")</option>
+                <option value="Hidden">@L("Hidden", "非表示")</option>
+            </select>
+            <label>@L("Minimum price", "最低単価") <input type="number" id="order-min" @bind="minimumPrice" /></label>
+            <label>@L("Minimum quantity", "最小数量") <input type="number" id="order-quantity" @bind="minimumQuantity" /></label>
+            <label><input id="order-sort" type="checkbox" @bind="descending" /> @L("Highest price first", "単価の高い順")</label>
+            <label><input id="order-group" type="checkbox" @bind="groupOrders" /> @L("Group by quantity", "数量別")</label>
+            <label><input id="group-band" type="checkbox" @bind="addressColumns" @bind:after="orders.Clear" /> @L("Show address columns", "配送先を階層列で表示")</label>
+            <label><input id="group-lock-columns" type="checkbox" @bind="fixedColumns" /> @L("Lock column layout", "列配置を固定")</label>
+            <label><input id="group-pages" type="checkbox" @bind="pageOrders" /> @L("One order per page", "1 ページに 1 注文")</label>
+            <label><input id="group-redact" type="checkbox" @bind="hideSite" @bind:after="orders.Clear" /> @L("Hide site", "拠点を隠す")</label>
+            <label><input id="group-no-copy" type="checkbox" @bind="restrictSite" @bind:after="orders.Clear" /> @L("Block site copying", "拠点のコピー禁止")</label>
+            <label><input id="group-hide-id" type="checkbox" @bind="hideOrderId" @bind:after="orders.Clear" /> @L("Hide order IDs", "注文番号を隠す")</label>
+            @if (!hideOrderId)
+            {
+                <button id="group-add" disabled="@(!CanAdd)" @onclick="AddOrder">@L("Add order 9", "注文 9 を追加")</button>
+                <button id="group-remove" disabled="@(!CanEditSeven)" @onclick="RemoveOrder">@L("Remove order 7", "注文 7 を削除")</button>
+                <button id="group-move" disabled="@(!CanMove)" @onclick="MoveOrder">@L("Move order 7", "注文 7 を末尾へ")</button>
+                <button id="group-update" disabled="@(!CanEditSeven)"
+                        @onclick="UpdateCity">@L("Update city for order 7", "注文 7 の市区を変更")</button>
+            }
+        </div>
+        </details>
+        @{
+            var matches = orders.Rows();
+        }
+        <div class="sv-actions">
+            <strong>@L("All matching pages", "全ページの抽出結果") · <output id="order-total">@matches.Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value)</output></strong>
+            @if (!hideOrderId)
+            {
+                @foreach (var row in matches)
+                {
+                    <button type="button" @key="row.Key" class="order-add" disabled="@deliveries.IsSaving"
+                            @onclick="() => row.Fields.Quantity.Set(row.Fields.Quantity.Value + 1)">@L("Add one to order", "数量を 1 増やす注文") @row.Key</button>
+                }
+            }
+        </div>
+        <StructureEditor Session="@deliveries" Layout="@Addresses(orders)" Language="@Language" Culture="@Numbers"
+                         OnCommit="@SaveDeliveries" />
+    </section>
+    <section id="auto-large" hidden="@(Scene != "large")">
+        @if (large == null)
+        {
+            <button type="button" @onclick="Load">@L("Load parcels", "荷物を読み込む")</button>
+        }
+        else
+        {
+            var tracked = large.Fields.Parcels.ByKey(trackedId);
+            <label><input id="large-headers" type="checkbox" @bind="headers" /> @L("Use column headers on all 10,000 parcels", "荷物 1 万件を列見出しで操作")</label>
+            <label><input id="large-query" type="checkbox" @bind="highest" /> @L("Prices from 5001, highest first", "単価 5001 以上を降順で表示")</label>
+            <div class="sv-actions">
+                <label>@L("Track parcel", "追跡する荷物")
+                    <input type="number" min="1" max="10000" id="parcel-id" @bind:get="trackedId" @bind:set="(int id) => trackedId = Math.Clamp(id, 1, 10000)" />
+                </label>
+                <span>@L("Last valid subtotal", "有効な入力での小計")
+                    <output id="parcel-total">@(tracked.Price.Value * tracked.Quantity.Value)</output>
+                </span>
+                <button id="parcel-add" disabled="@(locked || large.IsSaving || tracked.Quantity.InvalidText != null || tracked.Quantity.Value >= 999)"
+                        @onclick="AddOne">@L("Add one unit", "数量を 1 増やす")</button>
+                <label><input id="parcel-lock" type="checkbox" @bind="locked" />
+                    @L("Read-only shipment", "出荷データを読み取り専用にする")</label>
+            </div>
+            <StructureEditor Session="@large" Layout="@LargeLayout()" OnCommit="@SavePage"
+                             Language="@Language" Culture="@Numbers" />
+            <label><input id="auto-reject" type="checkbox" @bind="reject" /> @L("Simulate a failed save", "保存失敗を再現")</label>
+        }
+    </section>
+</section>
+
+@code {
+    // Use the same resources for the editor's Save button and model labels.
+    // 保存ボタンの文言とモデルの項目名を同じリソースで管理する。
+    private static readonly Immutive.StructuralView.StructureLabels labels = new()
+    {
+        ResourceResolver = (key, language) =>
+            Immutive.StructuralView.StructureResourceKey.GetString(typeof(ShipmentText), key, language)
+    };
+
+    [Parameter] public string Scene { get; set; } = "form";
+    [Parameter] public bool Japanese { get; set; }
+    private bool ja, comma, custom, customInput, accent, cents, round;
+    private bool pageOrders, descending, groupOrders, addressColumns, fixedColumns;
+    private EditRowView<int, DeliveriesStructureEditing.Fields1> orders = null!;
+    private int minimumQuantity;
+    private decimal minimumPrice;
+    private void OrdersChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+    public void Dispose()
+    {
+        deliveries.Changed -= OrdersChanged;
+        orders.Changed -= OrdersChanged;
+        if (large != null) large.Changed -= OrdersChanged;
+    }
+    private EditMode addressMode = EditMode.Editable;
+    private bool hideSite, restrictSite, hideOrderId;
+    private readonly DeliveriesEditSession deliveries =
+        Deliveries.StructureSchema.BeginEdit(new Deliveries([new(7, 1, new("Tokyo", "HQ", 2), 10m),
+            new(8, 2, new("Osaka", "West", 3), 20m)]));
+    private bool CanEditAddress => !deliveries.IsSaving && addressMode == EditMode.Editable;
+    private bool HasSeven => deliveries.Fields.Orders.Keys().Contains(7);
+    private bool CanEditSeven => CanEditAddress && HasSeven;
+    private bool CanAdd => CanEditAddress && !deliveries.Fields.Orders.Keys().Contains(9);
+    private bool CanMove => !deliveries.IsSaving && HasSeven && deliveries.Fields.Orders.Count > 1;
+    private void AddOrder()
+    {
+        if (CanAdd) deliveries.Fields.Orders.Add(new(9, 1, new("Otsu", "East", 1), 15m));
+    }
+    private void RemoveOrder()
+    {
+        if (CanEditSeven) deliveries.Fields.Orders.Remove(7);
+    }
+    private void MoveOrder()
+    {
+        if (CanMove) deliveries.Fields.Orders.Move(7, deliveries.Fields.Orders.Count - 1);
+    }
+    private void UpdateCity()
+    {
+        if (CanEditSeven) deliveries.Fields.Orders.ByKey(7).ShipTo.City.Set("Kyoto");
+    }
+    private static Task<Deliveries?> SaveDeliveries(Deliveries value, CancellationToken token) =>
+        Task.FromResult<Deliveries?>(value);
+    private EditorLayout<Deliveries> Addresses(EditRowView view)
+    {
+        var address = Deliveries.StructureFields.Orders.All().ShipTo;
+        var column = deliveries.GroupColumn(address.Source,
+            text => text(address.City) + (text(address.Site) is { } site ? " · " + site : ""));
+        var siteId = deliveries.FieldId(address.Site);
+        var orderId = deliveries.FieldId(Deliveries.StructureFields.Orders.All().Id);
+        var layout = new EditorLayout<Deliveries>
+        {
+            RowViews = [view],
+            GroupColumns = addressColumns ? [] : [column],
+            AllowColumnLayout = !fixedColumns,
+            PageSize = pageOrders ? 1 : 0,
+            Columns = 2,
+            Access = m => new(m.Id == column.Id ? addressMode :
+                (m.Id == siteId && hideSite) || (m.Id == orderId && hideOrderId) ? EditMode.Hidden : EditMode.Editable,
+                m.Id != siteId || !restrictSite),
+            Translate = (_, name) => ja ? name switch
+            {
+                "ShipTo" => "配送先", "City" => "市区", "Site" => "拠点", "Floor" => "階",
+                "Orders" => "注文", "Price" => "単価", "Quantity" => "数量", _ => name
+            } : name
+        };
+        return addressColumns ? layout : layout.Field(address.Site, new(Order: -1))
+            .Field(address.Floor, new(Group: L("Building", "建物")));
+    }
+    private bool highest, locked, headers;
+    private int trackedId = 10000;
+    private void AddOne()
+    {
+        if (large == null || locked || large.IsSaving) return;
+        var quantity = large.Fields.Parcels.ByKey(trackedId).Quantity;
+        if (quantity.InvalidText == null && quantity.Value < 999) quantity.Set(quantity.Value + 1);
+    }
+    private EditorLayout<Shipment> LargeLayout() => new()
+    {
+        Tabs = false, PageSize = 50,
+        Access = locked ? _ => new(EditMode.ReadOnly) : null,
+        RowViews = highest ? [highPrices!] : headers ? [allParcels!] : []
+    };
+    private EditRowView? highPrices, allParcels;
+    private ShipmentEditSession? large;
+    private bool reject;
+    private void Load()
+    {
+        large = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20),
+            [.. Enumerable.Range(1, 10000).Select(i => new Parcel(i, i, 1))], 0m, "Box"));
+        allParcels = large.RowView(f => f.Parcels);
+        highPrices = large.RowView(f => f.Parcels, r => r.Price.Value, descending: true,
+            filter: r => r.Price.Value >= 5001);
+        large.Changed += OrdersChanged;
+    }
+    private Task<Shipment?> SavePage(Shipment value, CancellationToken token) =>
+        Task.FromResult<Shipment?>(reject || locked ? null : value);
+    private EditMode mode = EditMode.Editable;
+    private readonly DeliveryOptions initial = new(false, Service.Economy, new(2026, 12, 20), null, Handling.Fragile);
+    private readonly ShipmentEditSession session =
+        Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 6m, 2)], 1.23456789m, "Box"));
+    private CultureInfo Language => CultureInfo.GetCultureInfo(ja ? "ja-JP" : "en-US");
+    private CultureInfo Numbers => CultureInfo.GetCultureInfo(comma ? "de-DE" : "en-US");
+    private string L(string en, string jp) => ja ? jp : en;
+    protected override void OnInitialized()
+    {
+        ja = Japanese;
+        session.ValidateWith(fields => fields.Fee.Value == 0m
+            ? [fields.Fee.Problem(L("Confirm free delivery.", "送料無料でよいか確認してください。"), warning: true)]
+            : []);
+        orders = deliveries.RowView(f => f.Orders,
+            filter: r => r.Price.Value >= minimumPrice && r.Quantity.Value >= minimumQuantity,
+            orderBy: r => descending ? r.Price.Value : 0m, descending: true,
+            group: r => !groupOrders ? null : r.Quantity.Value == 1 ? L("Single", "単品") : L("Multiple", "複数"));
+        orders.Changed += OrdersChanged;
+        deliveries.Changed += OrdersChanged;
+    }
+    private static Task<Shipment?> Accept(Shipment value, CancellationToken token) => Task.FromResult<Shipment?>(value);
+    private static Task<DeliveryOptions?> AcceptOptions(DeliveryOptions value, CancellationToken token) =>
+        Task.FromResult<DeliveryOptions?>(value);
+    private void Update() => session.Batch(f =>
+    {
+        foreach (var id in f.Parcels.Keys()) f.Parcels.ByKey(id).Price.Set(7m);
+    });
+    private RenderFragment<EditorInput> Price => input => @<div class="sv-price">
+        <span>@(cents ? "¢" : "$")</span>
+        <input @ref="input.Element" id="@input.Id" aria-label="@input.Label"
+               aria-describedby="@(input.Invalid ? input.Id + "-error" : null)" aria-invalid="@(input.Invalid ? "true" : "false")"
+               value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
+    </div>;
+    private EditorLayout<DeliveryOptions> DeliveryLayout() => new()
+    {
+        Translate = (_, name) => ja ? name switch
+        {
+            "Days" => "日数", "Handling" => "取扱指定", "Fragile" => "割れ物", "Upright" => "天地無用",
+            "Insured" => "保険", "Service" => "配送種別", "Economy" => "通常", "Priority" => "優先",
+            "ShipDate" => "出荷日", _ => name
+        } : name
+    };
+    private EditorLayout<Shipment> Layout()
+    {
+        var fields = Shipment.StructureFields;
+        var price = fields.Parcels.All().Price;
+        string priceId = session.FieldId(price);
+        string totalId = session.FieldId(fields.Parcels.All().Total);
+        var options = new EditorLayout<Shipment>
+        {
+            Columns = custom ? 2 : 1,
+            Flatten = custom,
+            ChangedClass = accent ? "sv-outline" : "sv-changed",
+            ChangedMark = accent ? "◆" : "✎",
+            Translate = (_, name) => ja ? name switch
+            {
+                "Window" => "配送時間帯", "Start" => "開始", "End" => "終了", "Parcels" => "荷物",
+                "Price" => "単価", "Quantity" => "数量", "Total" => "金額", "Note" => "備考",
+                "Fee" => "送料", "Id" => "番号", _ => name
+            } : name,
+            Access = m => new(m.Id == priceId || m.Id == totalId ? mode : EditMode.Editable),
+            Error = m => m.Id == session.Fields.Fee.Id && session.Fields.Fee.Value < 0
+                ? L("Fee cannot be negative", "送料は 0 以上で指定してください") : null
+        };
+        options.Field(price, new(Order: -2, Label: cents ? L("Price (¢)", "単価（セント）") : null,
+            Template: customInput ? Price : null));
+        if (custom)
+        {
+            string tab = L("Delivery", "配送");
+            string panel = L("Time and notes", "時間と備考");
+            options.Field(fields.Window.Start, new(tab, panel, -2))
+                .Field(fields.Window.End, new(tab, panel, -1))
+                .Field(fields.Note, new(tab, panel, Hint: L("Optional", "任意"), Placeholder: L("Note", "備考")));
+        }
+        if (round)
+            options.Conversions.Add(session.Fields.Fee, "USD", v => v, v => v,
+                (v, c) => v.ToString("F3", c));
+        if (cents)
+            options.Conversions.Add(session.Fields.Parcels.ByKey(7).Price, "¢", v => v * 100m, v => v / 100m,
+                (v, c) => v.ToString("G29", c));
+        return options;
+    }
+}

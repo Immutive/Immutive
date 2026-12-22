@@ -1,0 +1,646 @@
+{
+  "en-US": {
+    "01": {
+      "33": "Stock[0,1] = 33   Delivery = Express   Kits = 16",
+      "7": "Stock[0,1] = 7   Delivery = Express   Kits = 3",
+      "sha256": "ecd3e6364d0d2d319fc587598d93ea196067ce166de4170bf779680b8152e889"
+    },
+    "02": {
+      "33": "$.Lots[B].Units   0 → 33",
+      "7": "$.Lots[B].Units   0 → 7",
+      "sha256": "bbe4753209fd1f3e97c032c492da84403353df5c6888bad5e45f4c6b854021e2"
+    },
+    "03": {
+      "33": "Quantity = 10 → 33   HasChanges = True   Save",
+      "7": "Quantity = 10 → 7   HasChanges = True   Save",
+      "sha256": "73176c18f357430f815252c7209a9c2e4fd5b30e59f54be5bc5331c19cf504f8"
+    },
+    "04": {
+      "33": "Values = 33/100   Changes = 33/100   Units = 561",
+      "7": "Values = 7/100   Changes = 7/100   Units = 28",
+      "sha256": "ec14fd27636303efee107a924fa632160ccce0bcac6ae14d705a113e68dd9a80"
+    },
+    "05": {
+      "33": "Price = 100 → 67   Audits = 2   Reads = 2",
+      "7": "Price = 100 → 93   Audits = 2   Reads = 2",
+      "sha256": "a5d5a5efb92cd0fb1df15bc4dde7b7d250c80a47653cb683d66073d343972e7e"
+    },
+    "06": {
+      "33": "$.Retail = Price(133)   $.Wholesale.Amount = 113",
+      "7": "$.Retail = Price(107)   $.Wholesale.Amount = 87",
+      "sha256": "edf9d1ffb51f40eee070a336035567c665d053ab021c0fcde3902b1ec5d8c9f5"
+    },
+    "07": {
+      "33": "Standard = 0   Audit = $.Seal  s33 → S33",
+      "7": "Standard = 0   Audit = $.Seal  s7 → S7",
+      "sha256": "a484fad550d120b5eeab09776720718913fd4cbc41293854e8f9ef70604d16e0"
+    },
+    "08": {
+      "33": "UnitPrice = 25   Quantity = 33   Subtotal = 825",
+      "7": "UnitPrice = 25   Quantity = 7   Subtotal = 175",
+      "sha256": "abacb0af6f0ff8449fe0547d8345872f682781c52d798871b59113a5d411303e"
+    },
+    "09": {
+      "33": "Order [33, 100] → [100, 33]   ID 33 index 1 → 2",
+      "7": "Order [7, 100] → [100, 7]   ID 7 index 1 → 2",
+      "sha256": "390baa7e26c0c8b52f116e4c355fa501a2fdcb9b058b4a66463b2a82d34a614e"
+    },
+    "10": {
+      "33": "$[B].Units → $.Bins[b].Units = 33",
+      "7": "$[B].Units → $.Bins[b].Units = 7",
+      "sha256": "d760ce10b96031b210bebb3a50f5e470aff71e41670c5ca5c8eb7e91aa799690"
+    },
+    "11": {
+      "33": "明細・Tea・単価 → $.Lines[33].Price = 25",
+      "7": "明細・Tea・単価 → $.Lines[7].Price = 25",
+      "sha256": "b91789d8254d698611a99ee9002b0e8d869bb010810177e8d0c03a08c32056cd"
+    },
+    "12": {
+      "33": "Delivery.Fee → $.Charges.Shipping = 33   Duplicate ID rejected",
+      "7": "Delivery.Fee → $.Charges.Shipping = 7   Duplicate ID rejected",
+      "sha256": "32d0c196ddeb7c9ff50418fbf2af969626a81fb628df839d12cffd9bf2e3433c"
+    },
+    "13": {
+      "33": "All [33, 66, 99]   Shared [33, 66]   Shipping [33]",
+      "7": "All [7, 14, 21]   Shared [7, 14]   Shipping [7]",
+      "sha256": "368ba6cec4103d69dec9160c56718ac1a6e7b9c0f6410e76ff844787b84c4952"
+    },
+    "14": {
+      "33": "Parts = 3300 → 3630   Labor = 550   Calculations = 2",
+      "7": "Parts = 700 → 770   Labor = 550   Calculations = 2",
+      "sha256": "3820d1141e68e2514d7a11f3dc63f655d7edf36e7886a5a8b585fad62ef43853"
+    },
+    "15": {
+      "33": "Delivery = 25   Line 7 = 1650   Total = 1675",
+      "7": "Delivery = 25   Line 7 = 350   Total = 375",
+      "sha256": "5f43abde5be76fee9caf28cb7d3e847a0a6392d803148a18d9e5f732ed94c457"
+    },
+    "16": {
+      "33": "Subtotal = 33 × 2\nGetSelection → 66\nTyped field → 66",
+      "7": "Subtotal = 7 × 2\nGetSelection → 14\nTyped field → 14",
+      "sha256": "c12a6c6bae7849e91b886e8e5b68a48ae763d5eee3131b1f1095df792374eac1"
+    },
+    "17": {
+      "33": "#10 UnitPrice → Missing\n#7 UnitPrice → 33\n#9 UnitPrice → Missing",
+      "7": "#10 UnitPrice → Missing\n#7 UnitPrice → 7\n#9 UnitPrice → Missing",
+      "sha256": "d69ffa929b8d05f2b49df7ab7ff1dcf4b1992cb32b009d8af8096f2c6cff0fa4"
+    },
+    "18": {
+      "33": "Where → 33\nWhereDisplayValue(\"33\") → 32.6, 33, 33.4",
+      "7": "Where → 7\nWhereDisplayValue(\"7\") → 6.6, 7, 7.4",
+      "sha256": "ab1e6a6145c2d492fde6544e58860fbd46f774678125491cf11a7c51605122c9"
+    },
+    "19": {
+      "33": "Bins key → A\nBins[A] → 33\nPlan[0,1] → 33",
+      "7": "Bins key → A\nBins[A] → 7\nPlan[0,1] → 7",
+      "sha256": "f8fbe10a4d606051d100e03ef6a977c65108b7bce30751b775606872e51503e8"
+    },
+    "20": {
+      "33": "Quantity 33 → Present\nQuantity null → Present\nLines null → NullAncestor\nLines [] → Missing",
+      "7": "Quantity 7 → Present\nQuantity null → Present\nLines null → NullAncestor\nLines [] → Missing",
+      "sha256": "16bdb9e96962641a7bbd44d739bc4a6da1f39daf8e4c0cfc7e3428740d00abee"
+    },
+    "21": {
+      "33": "Amount → 33.00\nText → 33.00\nUnavailable → Pending\nError → Import failed\nAmount → Text = Modified",
+      "7": "Amount → 7.00\nText → 7.00\nUnavailable → Pending\nError → Import failed\nAmount → Text = Modified",
+      "sha256": "c82788c68ebf2b4ca06c4955d6cb174f9ea3f515c8b3c9849a31584cbd45540a"
+    },
+    "22": {
+      "33": "“Import failed” → 2 matches\nRecovered → #7, price 33",
+      "7": "“Import failed” → 2 matches\nRecovered → #7, price 7",
+      "sha256": "177e3e371cef915a27be7a5be65c217e7791d238c9c32637ad05d0c1ac0ee0ee"
+    },
+    "23": {
+      "33": "#33 UnitPrice → 330\nShipping → 5\nWithout Shipping → request 2 rejected",
+      "7": "#7 UnitPrice → 70\nShipping → 5\nWithout Shipping → request 2 rejected",
+      "sha256": "40b1c588bce715aa5c22c26c1b9dd848997c92892406304b13f75401a1147b8d"
+    },
+    "24": {
+      "33": "ByKey(33) → ByIndex(1) → 66\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "7": "ByKey(7) → ByIndex(1) → 14\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "sha256": "a8efc180736739ae28c3e7657f0cd6347639c62bb6476fc890da8c7b93e28ab2"
+    },
+    "25": {
+      "33": "34 errors\n#1 Shipping → removed\n#2 Quantity → OK\n#3–#35 UnitPrice → removed",
+      "7": "8 errors\n#1 Shipping → removed\n#2 Quantity → OK\n#3–#9 UnitPrice → removed",
+      "sha256": "c685248610b418bdc2c49aa1b1b46146de296f31404b29d4e59346960bce1382"
+    },
+    "26": {
+      "33": "shipping-fee → Modified\nauto:m:Delivery → auto:m:Charges\n$.Charges.ShippingFee = 33",
+      "7": "shipping-fee → Modified\nauto:m:Delivery → auto:m:Charges\n$.Charges.ShippingFee = 7",
+      "sha256": "58f42b337ecf02e6c19cdf69bcad087cd7938782afb3c2a128b6fbbf6dfa610d"
+    },
+    "27": {
+      "33": "price/v1 → price/v2\n$.Children[2].Children[3].Cost = 3300 → 3960 JPY",
+      "7": "price/v1 → price/v2\n$.Children[2].Children[3].Cost = 700 → 840 JPY",
+      "sha256": "47045946aaddd897895b4b634a4d360de2b2337a35a7e9368dfecaaffbc6d66c"
+    },
+    "28": {
+      "33": "Default → Tax 10, Amount 100\nStaff → Tax 10, Amount 100, Shipping 33",
+      "7": "Default → Tax 10, Amount 100\nStaff → Tax 10, Amount 100, Shipping 7",
+      "sha256": "f06aef3557c8d5c1e2a872d8f877c63838e8a7b3f0e111230157765c35def586"
+    },
+    "29": {
+      "33": "Shipping / Fee = 100.00\nShipping - Fee = 33,00\nModified × 1",
+      "7": "Shipping / Fee = 100.00\nShipping - Fee = 7,00\nModified × 1",
+      "sha256": "40594a991a5e2a3b34d3669f6df97ac0dc862e63634ce870ad4e898abf37713f"
+    },
+    "30": {
+      "33": "Lines / #7 / UnitPrice → $.Lines[7].UnitPrice = 33\nUnitPrice.DirectChange = null\nLines / #7 → Added",
+      "7": "Lines / #7 / UnitPrice → $.Lines[7].UnitPrice = 7\nUnitPrice.DirectChange = null\nLines / #7 → Added",
+      "sha256": "414681a7e0bb46d5d94ef55a210f7ca5e329d158e7674b10d35f45fddb801516"
+    },
+    "31": {
+      "33": "Quantity → 1 to 2\nUnitPrice → 100 to hidden (source 33)\nChanges 3 · partial 1 · hidden 1",
+      "7": "Quantity → 1 to 2\nUnitPrice → 100 to hidden (source 7)\nChanges 3 · partial 1 · hidden 1",
+      "sha256": "be94e3a19697e42f5340bcc6e918a558d35b8787af9bb7eaa74eb3003eaa7ac2"
+    },
+    "32": {
+      "33": "en-US / en-US   Shipping fee   1,200.00 → 1,233.00\nja-JP / en-US   送料   1,200.00 → 1,233.00\nja-JP / de-DE   送料   1.200,00 → 1.233,00",
+      "7": "en-US / en-US   Shipping fee   1,200.00 → 1,207.00\nja-JP / en-US   送料   1,200.00 → 1,207.00\nja-JP / de-DE   送料   1.200,00 → 1.207,00",
+      "sha256": "41d62c092dca898c695f3151e25435abff79b85db01592e753265955d3137d1a"
+    },
+    "33": {
+      "33": "Missing (ja)   Zone33_Fee, Delivery_Cost_Range\nFallback   Cost = 1200",
+      "7": "Missing (ja)   Zone7_Fee, Delivery_Cost_Range\nFallback   Cost = 1200",
+      "sha256": "5cd9d321e85a878446b21e8ea653cb36ee657daaee38ff1febdeb2e791f7bce9"
+    },
+    "34": {
+      "33": "Invoice   Price = 33.00   (reads = 1)\nSummary   Price = 33   (reads = 1)",
+      "7": "Invoice   Price = 7.00   (reads = 1)\nSummary   Price = 7   (reads = 1)",
+      "sha256": "52a1b428edb3eb47d87dba57912332e60292ade7098ae7124328995a66a8d94d"
+    },
+    "35": {
+      "33": "JSON\n{\"blocks\":[{\"type\":\"table\",\"columns\":[\"Item\",\"Value\"],\"rows\":[[\"Note\",\"Batch 33 | A \\u003C B\"]]}]}\nXML\n<report><table><columns><column>Item</column><column>Value</column></columns><row><cell>Note</cell><cell>Batch 33 | A &lt; B</cell></row></table></report>\nMarkdown\n| Item | Value |\n| --- | --- |\n| Note | Batch 33 &#124; A &#60; B |\n\nHTML\n<table><thead><tr><th scope=\"col\">Item</th><th scope=\"col\">Value</th></tr></thead><tbody>\n<tr><th scope=\"row\">Note</th><td>Batch 33 | A &lt; B</td></tr>\n</tbody></table>\n",
+      "7": "JSON\n{\"blocks\":[{\"type\":\"table\",\"columns\":[\"Item\",\"Value\"],\"rows\":[[\"Note\",\"Batch 7 | A \\u003C B\"]]}]}\nXML\n<report><table><columns><column>Item</column><column>Value</column></columns><row><cell>Note</cell><cell>Batch 7 | A &lt; B</cell></row></table></report>\nMarkdown\n| Item | Value |\n| --- | --- |\n| Note | Batch 7 &#124; A &#60; B |\n\nHTML\n<table><thead><tr><th scope=\"col\">Item</th><th scope=\"col\">Value</th></tr></thead><tbody>\n<tr><th scope=\"row\">Note</th><td>Batch 7 | A &lt; B</td></tr>\n</tbody></table>\n",
+      "sha256": "799335308ee3480b6f96a951ff32059192fda0219b422c7a3018cb0fced69aa9"
+    },
+    "36": {
+      "33": "Before order\n| Item | Value | Change |\n| --- | --- | --- |\n| Lines | *Group* → *Group* | Reordered |\n| Lines / 1 | *Group* → *Group* | Unchanged |\n| Lines / 1 / Quantity | 10 → 11 | Modified |\n| Lines / 2 | *Group* → *Group* | Unchanged |\n| Lines / 2 / Quantity | 20 → 21 | Modified |\n| Lines / 3 | *Missing* → *Group* | Added (collapsed) |\n\nAfter order\n| Item | Value | Change |\n| --- | --- | --- |\n| Lines | *Group* → *Group* | Reordered |\n| Lines / 2 | *Group* → *Group* | Unchanged |\n| Lines / 2 / Quantity | 20 → 21 | Modified |\n| Lines / 1 | *Group* → *Group* | Unchanged |\n| Lines / 1 / Quantity | 10 → 11 | Modified |\n| Lines / 3 | *Missing* → *Group* | Added |\n| Lines / 3 / Quantity | *Missing* → 33 |  |\n",
+      "7": "Before order\n| Item | Value | Change |\n| --- | --- | --- |\n| Lines | *Group* → *Group* | Reordered |\n| Lines / 1 | *Group* → *Group* | Unchanged |\n| Lines / 1 / Quantity | 10 → 11 | Modified |\n| Lines / 2 | *Group* → *Group* | Unchanged |\n| Lines / 2 / Quantity | 20 → 21 | Modified |\n| Lines / 3 | *Missing* → *Group* | Added (collapsed) |\n\nAfter order\n| Item | Value | Change |\n| --- | --- | --- |\n| Lines | *Group* → *Group* | Reordered |\n| Lines / 2 | *Group* → *Group* | Unchanged |\n| Lines / 2 / Quantity | 20 → 21 | Modified |\n| Lines / 1 | *Group* → *Group* | Unchanged |\n| Lines / 1 / Quantity | 10 → 11 | Modified |\n| Lines / 3 | *Missing* → *Group* | Added |\n| Lines / 3 / Quantity | *Missing* → 7 |  |\n",
+      "sha256": "8d99c871dce18d88e2059bf726f9ad46db7f75c8fbb3ab645f1287c9ae080b5e"
+    },
+    "37": {
+      "33": "Price   33.10 → 33.20\n| Item | Quote | Invoice | Change |\n| --- | --- | --- | --- |\n| Quote Estimate → Invoice Final price | 33 | 33 | Modified (Same rounded price) |\n",
+      "7": "Price   7.10 → 7.20\n| Item | Quote | Invoice | Change |\n| --- | --- | --- | --- |\n| Quote Estimate → Invoice Final price | 7 | 7 | Modified (Same rounded price) |\n",
+      "sha256": "cd7e2757670a0c303b40eab087b2f812670b5e562665277a01a24e7cea7007ed"
+    },
+    "38": {
+      "33": "All\nValues   $.Quantities[0] = 33, $.Quantities[1] = 4, $.Quantities[2] = 8\nChanges  $.Quantities[0] 0 → 33, $.Quantities[2] 6 → 8\nFirst only\nValues   $.Quantities[0] = 33\nChanges  $.Quantities[0] 0 → 33",
+      "7": "All\nValues   $.Quantities[0] = 7, $.Quantities[1] = 4, $.Quantities[2] = 8\nChanges  $.Quantities[0] 0 → 7, $.Quantities[2] 6 → 8\nFirst only\nValues   $.Quantities[0] = 7\nChanges  $.Quantities[0] 0 → 7",
+      "sha256": "e3de08f51a38fa0e0ad482f69926d48823a53feb6bc0e5e470ccb7b2fabc60e7"
+    },
+    "39": {
+      "33": "Model   Playground.Core\nApp   Scenarios\n$.Lines[7].UnitPrice   100 → 33",
+      "7": "Model   Playground.Core\nApp   Scenarios\n$.Lines[7].UnitPrice   100 → 7",
+      "sha256": "dd0522ed1214f77f416723219026f159176419819d465cd8d828ce3d4bb2c399"
+    },
+    "40": {
+      "33": "Billing   Kyoto → Kyoto\n$.Lines[7].Price   100 → 33\n$.Shipping.City   Kyoto → Nara",
+      "7": "Billing   Kyoto → Kyoto\n$.Lines[7].Price   100 → 7\n$.Shipping.City   Kyoto → Nara",
+      "sha256": "186a58c5102e721f8c7e10ba6c1f3d586f5084eb9bc2698b3eeb4a95a7af984b"
+    },
+    "41": {
+      "33": "Definition   Shipments / [] / Quantities / []\nInput   $.Shipments[7].Quantities[1] = 33",
+      "7": "Definition   Shipments / [] / Quantities / []\nInput   $.Shipments[7].Quantities[1] = 7",
+      "sha256": "9490ba3b232708b971461980905c2c2a7f9e76937fbe247e2d7055fe31f80ee7"
+    },
+    "42": {
+      "33": "Forward   $.Products[A].Price   Modified   100 → 33\nReverse   $.Products[a].Price   Modified   33 → 100\nTrees     $.Products[A].Price   Modified   100 → 33",
+      "7": "Forward   $.Products[A].Price   Modified   100 → 7\nReverse   $.Products[a].Price   Modified   7 → 100\nTrees     $.Products[A].Price   Modified   100 → 7",
+      "sha256": "b57912a6d624cd7397e107a4e744bbf64857bbfe85fd95230a1936cf0c2f69fa"
+    },
+    "43": {
+      "33": "33, 100, 101 → 101, 100, 33   Reordered (Visible)\n33, 101 → 101, 33   Reordered (PartiallyVisible)\n33 → 33   Reordered (Hidden)",
+      "7": "7, 100, 101 → 101, 100, 7   Reordered (Visible)\n7, 101 → 101, 7   Reordered (PartiallyVisible)\n7 → 7   Reordered (Hidden)",
+      "sha256": "10c6f8d3c47bf274fd1bb5bc0a22dedc2b103a65c4d6fa918a91da9220dbdce4"
+    },
+    "44": {
+      "33": "Path\nItem | Before | After | Change\nPrices / A&B | 100 | 33 | Modified\nEntries\nPrices | Key (Before) | Key (After) | Key (Change) | Value (Before) | Value (After) | Value (Change)\n0 | A&B | A&B |  | 100 | 33 | Modified",
+      "7": "Path\nItem | Before | After | Change\nPrices / A&B | 100 | 7 | Modified\nEntries\nPrices | Key (Before) | Key (After) | Key (Change) | Value (Before) | Value (After) | Value (Change)\n0 | A&B | A&B |  | 100 | 7 | Modified",
+      "sha256": "d2e82388ecb7ac180abc988c72d66b4501cee5e252be1682219d21b18eb0a292"
+    },
+    "45": {
+      "33": "| Lines | Value | Amount | Note |\n| --- | --- | --- | --- |\n| 1 | *Not projected* | *Not projected* → 33 (Modified) | (null) (*Null*) → *Empty string* (Modified) |\n| 2 | *Not projected* | *Hidden* | ok → ok |\n| 3 | *Group* → *Missing* (Removed) | 40 → *Missing* | end → *Missing* |\n\nPartially visible changes: 1\n",
+      "7": "| Lines | Value | Amount | Note |\n| --- | --- | --- | --- |\n| 1 | *Not projected* | *Not projected* → 7 (Modified) | (null) (*Null*) → *Empty string* (Modified) |\n| 2 | *Not projected* | *Hidden* | ok → ok |\n| 3 | *Group* → *Missing* (Removed) | 40 → *Missing* | end → *Missing* |\n\nPartially visible changes: 1\n",
+      "sha256": "422b33a3198b8c1b6cf99c328f523c4ec44b00d005f55876addc38b9ac5ef34e"
+    },
+    "46": {
+      "33": "$.Zone = Remote\n$.Services[Tracking] = Tracking\n$.Services[32] = 32\n$.Services[Signature] = Signature\nRestored Track   Present",
+      "7": "$.Zone = Remote\n$.Services[Tracking] = Tracking\n$.Services[Cool] = Cool\n$.Services[4] = 4\n$.Services[Signature] = Signature\nRestored Track   Present",
+      "sha256": "ced11f6ab8c9b9c1c9724577714ed3f774363723d1808cb7bf8a7976eac67e94"
+    },
+    "47": {
+      "33": "Product 7 → line 8\nText 33.00 → Value 33.00   (same display = True)\n$.Lines[8].Kilograms   33.00 → 33.25 kg",
+      "7": "Product 7 → line 8\nText 7.00 → Value 7.00   (same display = True)\n$.Lines[8].Kilograms   7.00 → 7.25 kg",
+      "sha256": "d6a36d233828e47cbc839993f6b3231a7256db311a70789cec17b6dbe799e7b0"
+    },
+    "48": {
+      "33": "ByKey(7) · ID 7 → 7 · 100 → 33\nByIndex(0) · ID 7 → 8 · 100 → 20",
+      "7": "ByKey(7) · ID 7 → 7 · 100 → 7\nByIndex(0) · ID 7 → 8 · 100 → 20",
+      "sha256": "72fa6af849cc29361e90d099a36ccff15ed7d237d889ec34c59534d811491eb1"
+    },
+    "49": {
+      "33": "Unit price · 100 → 33\nSelect · 1 change · 0 hidden\nForDisplay · 2 changes · 1 hidden",
+      "7": "Unit price · 100 → 7\nSelect · 1 change · 0 hidden\nForDisplay · 2 changes · 1 hidden",
+      "sha256": "8942db5d7f567d6105571e34de9ebd655696472fa584644044e02a06421180c4"
+    },
+    "50": {
+      "33": "33 ≥ 20 · Start must precede end\nInvalidRange · $/Start, $/End",
+      "7": "7 < 20 · OK",
+      "sha256": "288bf9553f6d210a96e818774ec660c191c528015e3f61b438ff00155b71a149"
+    },
+    "audit": {
+      "33": "$.Shelves.Cells[0,1].Units → $.Bins[b].Units = 34 → 36 pieces\n$.Bins[b].Boxes[1] = 1 → 3 · $.Labels KeyEquality\nRemoved $.Bins[A] at [0] · added $.Bins[C] at [1]",
+      "7": "$.Shelves.Cells[0,1].Units → $.Bins[b].Units = 8 → 10 pieces\n$.Bins[b].Boxes[1] = 1 → 3 · $.Labels KeyEquality\nRemoved $.Bins[A] at [0] · added $.Bins[C] at [1]",
+      "sha256": "01a4f26964249e9e02fffe02509441269143cace4edd4301f0c65c8f13e23a87"
+    },
+    "catalog": {
+      "33": "#2 Select the category and product by code.\nMissing code DRILL → DR-10\n$.Children[TOOLS].Children[DR-10].Price = 100 → 33",
+      "7": "#2 Select the category and product by code.\nMissing code DRILL → DR-10\n$.Children[TOOLS].Children[DR-10].Price = 100 → 7",
+      "sha256": "131bbce78275281c4470447311baff5be7d314aa0a202e8946e054ee223fc33c"
+    },
+    "changes": {
+      "33": "West → East · 37 cases\n| Stops | Item | Before | After | Change |\n| --- | --- | --- | --- | --- |\n| 0 | Cases | 100 cases | 33 cases | Modified |\n| 1 | Value | *Missing* | *Group* | Added |\n| 1 | Cases | *Missing* | 4 cases |  |\n| 1 | Gate | *Missing* | E |  |\n\nHidden changes: 1\n\nPartially visible changes: 1\n\nOffice · confirm notes for W and E.\nHold sign import · a reprint would flag both row order and West → WEST.",
+      "7": "West → East · 11 cases\n| Stops | Item | Before | After | Change |\n| --- | --- | --- | --- | --- |\n| 0 | Cases | 100 cases | 7 cases | Modified |\n| 1 | Value | *Missing* | *Group* | Added |\n| 1 | Cases | *Missing* | 4 cases |  |\n| 1 | Gate | *Missing* | E |  |\n\nHidden changes: 1\n\nPartially visible changes: 1\n\nOffice · confirm notes for W and E.\nHold sign import · a reprint would flag both row order and West → WEST.",
+      "sha256": "c0784cf1b76051bbe5f3d2900b844cd2e5e1631ae2328f5eebb09cea7159b406"
+    },
+    "explore": {
+      "33": "North · On hand 32.6 kg + 0.1 kg inbound + 0.3 kg from R2/C1 = 33 kg",
+      "7": "North · On hand 6.6 kg + 0.1 kg inbound + 0.3 kg from R2/C1 = 7 kg",
+      "sha256": "77123d3d3f89176bfd254a7cdcfdf46eac9ef47749032941b1860c25178d4fda"
+    },
+    "export": {
+      "33": "Tea × 33, import row 1 → 3, packing row 2",
+      "7": "Tea × 7, import row 1 → 3, packing row 2",
+      "sha256": "842957e20e7d50f6c2bd98c37ca93e26f9b837c63a7cd812f67887e4975fbb90"
+    },
+    "import": {
+      "33": "Revision 8, US price 33 USD, slot 2 B → A",
+      "7": "Revision 8, US price 7 USD, slot 2 B → A",
+      "sha256": "deab6f8d47bba0bf994a6aba0edcb8fcd2157c4700e972d5209dabcfa1241e7e"
+    },
+    "inventory": {
+      "33": "A[0,1] 33/100, accept 5 of 5 | SKU A counted 35, adjustment +25 | Keypads × 33 need 330 parts | Seal S7 verified for 35 units | Carrier confirmed Upright, Fragile",
+      "7": "A[0,1] 7/100, accept 5 of 5 | SKU A counted 9, adjustment -1 | Keypads × 7 need 70 parts | Seal S7 verified for 9 units | Carrier confirmed Upright, Fragile",
+      "sha256": "003a9995089d0f18044f77c90c2e0f5606629b22e06e4af6ad340b5925e88e14"
+    },
+    "localization": {
+      "33": "| 棚卸項目 | 初回 | 再集計 | 判定 |\n| --- | --- | --- | --- |\n| 棚 | *内訳* | *内訳* | 同じ |\n| 棚・北 | 100 | 33 | 更新 |\n| 棚・東 | 未計数 | 3 | 更新 |\n| 棚・南 | 読取失敗 | 4 | 更新 |\n| 状態 | 集計中 | 確定 | 更新 |\n| 在庫の数量 | 100 | 40 | 更新 |\n\n監査用のみの変更 1 件\n\n| Audit field | Initial ⇒ Recount | Result |\n| --- | --- | --- |\n| 〈Bin〉 | *Breakdown* ⇒ *Breakdown* | Same |\n| 〈Bin〉 / 〈N〉 | 100 ⇒ 33 | Updated |\n| 〈Bin〉 / 〈E〉 | PENDING ⇒ 3 | Updated |\n| 〈Bin〉 / 〈S〉 | SCAN (Reader 3 offline) ⇒ 4 | Updated |\n| 〈Status〉 | Open ⇒ Closed | Updated |\n| 〈Ticket〉 | 42 ⇒ 42 | Same |\n| 〈Stock unit cost〉 | 12.00 ⇒ 13.00 | Updated |\n| 〈Stock units〉 | 100 ⇒ 40 | Updated |\n",
+      "7": "| 棚卸項目 | 初回 | 再集計 | 判定 |\n| --- | --- | --- | --- |\n| 棚 | *内訳* | *内訳* | 同じ |\n| 棚・北 | 100 | 7 | 更新 |\n| 棚・東 | 未計数 | 3 | 更新 |\n| 棚・南 | 読取失敗 | 4 | 更新 |\n| 状態 | 集計中 | 確定 | 更新 |\n| 在庫の数量 | 100 | 14 | 更新 |\n\n監査用のみの変更 1 件\n\n| Audit field | Initial ⇒ Recount | Result |\n| --- | --- | --- |\n| 〈Bin〉 | *Breakdown* ⇒ *Breakdown* | Same |\n| 〈Bin〉 / 〈N〉 | 100 ⇒ 7 | Updated |\n| 〈Bin〉 / 〈E〉 | PENDING ⇒ 3 | Updated |\n| 〈Bin〉 / 〈S〉 | SCAN (Reader 3 offline) ⇒ 4 | Updated |\n| 〈Status〉 | Open ⇒ Closed | Updated |\n| 〈Ticket〉 | 42 ⇒ 42 | Same |\n| 〈Stock unit cost〉 | 12.00 ⇒ 13.00 | Updated |\n| 〈Stock units〉 | 100 ⇒ 14 | Updated |\n",
+      "sha256": "6239d0f8b4f47b5e53259410059e08879aceb0b8c14b90f97969109e1ed1df6c"
+    },
+    "metadata": {
+      "33": "price-card · Title, Net, Extra.Shipping\nExcluded · Cost (hidden), InternalNote (ignored), SupplierQuotes (supplier keys)\n| 項目 | 値 |\n| --- | --- |\n| 商品名 | Tea |\n| 商品代 | 33 |\n| 追加送料 | 5 |\n",
+      "7": "price-card · Title, Net, Extra.Shipping\nExcluded · Cost (hidden), InternalNote (ignored), SupplierQuotes (supplier keys)\n| 項目 | 値 |\n| --- | --- |\n| 商品名 | Tea |\n| 商品代 | 7 |\n| 追加送料 | 5 |\n",
+      "sha256": "abc68e065707828af81e46c856b863774b979e3ee65c27da768396cd0474e81d"
+    },
+    "preview": {
+      "33": "〈Sections〉 / 〈Balcony〉 / 〈Seats Available〉 | 100 → 33 | Modified",
+      "7": "〈Sections〉 / 〈Balcony〉 / 〈Seats Available〉 | 100 → 7 | Modified",
+      "sha256": "df86f6333020995113df922c9d2dbd32ecd664bb5cfdacbc5ee2abcc0303fc16"
+    },
+    "pricing": {
+      "33": "subscriptions · 40.00 EUR + 33 × 5 EUR = 205 EUR + 8 / 33 EUR tax",
+      "7": "subscriptions · 40.00 EUR + 7 × 5 EUR = 75 EUR + 8 / 7 EUR tax",
+      "sha256": "781b64d03d603448a8913629152c61b02a9ca5c795835815f533a5d6531deebd"
+    },
+    "restock": {
+      "33": "Picking shelf · Tea · On hand 0 → 33, case ready | Today +39 units, SKUs ready 2",
+      "7": "Picking shelf · Tea · On hand 0 → 7, case ready | Today +13 units, SKUs ready 2",
+      "sha256": "fc4960c246d5478d548a6feb2b2fed266aa4dc6304bdab43b18124e4d58f72fa"
+    },
+    "rules": {
+      "33": "Blue, JP-33 Kato → Katoh, captain and starter 2 GB-33",
+      "7": "Blue, JP-7 Kato → Katoh, captain and starter 2 GB-7",
+      "sha256": "d68b5d6d07c0e54577b56dcc528733cf8d61b53a4b897582c6b8c6d8416120f6"
+    },
+    "translation": {
+      "33": "fr · EstimateLabels.Freight (Shipping → Livraison) · RenderLabels.Modified (Modified → Modifié)\n| Lignes | Avant | Après | État |\n| --- | --- | --- | --- |\n| Montant | 100 | 133 | Modifié |\n| Livraison | 0 | 33 | Modifié |\n",
+      "7": "fr · EstimateLabels.Freight (Shipping → Livraison) · RenderLabels.Modified (Modified → Modifié)\n| Lignes | Avant | Après | État |\n| --- | --- | --- | --- |\n| Montant | 100 | 107 | Modifié |\n| Livraison | 0 | 7 | Modifié |\n",
+      "sha256": "603bddd5498eb9999be3e820c214cfdfbd374d88363ec64222928b7db0d40d6c"
+    }
+  },
+  "ja-JP": {
+    "01": {
+      "33": "Stock[0,1] = 33   Delivery = Express   Kits = 16",
+      "7": "Stock[0,1] = 7   Delivery = Express   Kits = 3",
+      "sha256": "ecd3e6364d0d2d319fc587598d93ea196067ce166de4170bf779680b8152e889"
+    },
+    "02": {
+      "33": "$.Lots[B].Units   0 → 33",
+      "7": "$.Lots[B].Units   0 → 7",
+      "sha256": "bbe4753209fd1f3e97c032c492da84403353df5c6888bad5e45f4c6b854021e2"
+    },
+    "03": {
+      "33": "Quantity = 10 → 33   HasChanges = True   Save",
+      "7": "Quantity = 10 → 7   HasChanges = True   Save",
+      "sha256": "73176c18f357430f815252c7209a9c2e4fd5b30e59f54be5bc5331c19cf504f8"
+    },
+    "04": {
+      "33": "Values = 33/100   Changes = 33/100   Units = 561",
+      "7": "Values = 7/100   Changes = 7/100   Units = 28",
+      "sha256": "ec14fd27636303efee107a924fa632160ccce0bcac6ae14d705a113e68dd9a80"
+    },
+    "05": {
+      "33": "Price = 100 → 67   Audits = 2   Reads = 2",
+      "7": "Price = 100 → 93   Audits = 2   Reads = 2",
+      "sha256": "a5d5a5efb92cd0fb1df15bc4dde7b7d250c80a47653cb683d66073d343972e7e"
+    },
+    "06": {
+      "33": "$.Retail = Price(133)   $.Wholesale.Amount = 113",
+      "7": "$.Retail = Price(107)   $.Wholesale.Amount = 87",
+      "sha256": "edf9d1ffb51f40eee070a336035567c665d053ab021c0fcde3902b1ec5d8c9f5"
+    },
+    "07": {
+      "33": "Standard = 0   Audit = $.Seal  s33 → S33",
+      "7": "Standard = 0   Audit = $.Seal  s7 → S7",
+      "sha256": "a484fad550d120b5eeab09776720718913fd4cbc41293854e8f9ef70604d16e0"
+    },
+    "08": {
+      "33": "UnitPrice = 25   Quantity = 33   Subtotal = 825",
+      "7": "UnitPrice = 25   Quantity = 7   Subtotal = 175",
+      "sha256": "abacb0af6f0ff8449fe0547d8345872f682781c52d798871b59113a5d411303e"
+    },
+    "09": {
+      "33": "Order [33, 100] → [100, 33]   ID 33 index 1 → 2",
+      "7": "Order [7, 100] → [100, 7]   ID 7 index 1 → 2",
+      "sha256": "390baa7e26c0c8b52f116e4c355fa501a2fdcb9b058b4a66463b2a82d34a614e"
+    },
+    "10": {
+      "33": "$[B].Units → $.Bins[b].Units = 33",
+      "7": "$[B].Units → $.Bins[b].Units = 7",
+      "sha256": "d760ce10b96031b210bebb3a50f5e470aff71e41670c5ca5c8eb7e91aa799690"
+    },
+    "11": {
+      "33": "明細・Tea・単価 → $.Lines[33].Price = 25",
+      "7": "明細・Tea・単価 → $.Lines[7].Price = 25",
+      "sha256": "b91789d8254d698611a99ee9002b0e8d869bb010810177e8d0c03a08c32056cd"
+    },
+    "12": {
+      "33": "Delivery.Fee → $.Charges.Shipping = 33   Duplicate ID rejected",
+      "7": "Delivery.Fee → $.Charges.Shipping = 7   Duplicate ID rejected",
+      "sha256": "32d0c196ddeb7c9ff50418fbf2af969626a81fb628df839d12cffd9bf2e3433c"
+    },
+    "13": {
+      "33": "All [33, 66, 99]   Shared [33, 66]   Shipping [33]",
+      "7": "All [7, 14, 21]   Shared [7, 14]   Shipping [7]",
+      "sha256": "368ba6cec4103d69dec9160c56718ac1a6e7b9c0f6410e76ff844787b84c4952"
+    },
+    "14": {
+      "33": "Parts = 3300 → 3630   Labor = 550   Calculations = 2",
+      "7": "Parts = 700 → 770   Labor = 550   Calculations = 2",
+      "sha256": "3820d1141e68e2514d7a11f3dc63f655d7edf36e7886a5a8b585fad62ef43853"
+    },
+    "15": {
+      "33": "Delivery = 25   Line 7 = 1650   Total = 1675",
+      "7": "Delivery = 25   Line 7 = 350   Total = 375",
+      "sha256": "5f43abde5be76fee9caf28cb7d3e847a0a6392d803148a18d9e5f732ed94c457"
+    },
+    "16": {
+      "33": "Subtotal = 33 × 2\nGetSelection → 66\nTyped field → 66",
+      "7": "Subtotal = 7 × 2\nGetSelection → 14\nTyped field → 14",
+      "sha256": "c12a6c6bae7849e91b886e8e5b68a48ae763d5eee3131b1f1095df792374eac1"
+    },
+    "17": {
+      "33": "#10 UnitPrice → Missing\n#7 UnitPrice → 33\n#9 UnitPrice → Missing",
+      "7": "#10 UnitPrice → Missing\n#7 UnitPrice → 7\n#9 UnitPrice → Missing",
+      "sha256": "d69ffa929b8d05f2b49df7ab7ff1dcf4b1992cb32b009d8af8096f2c6cff0fa4"
+    },
+    "18": {
+      "33": "Where → 33\nWhereDisplayValue(\"33\") → 32.6, 33, 33.4",
+      "7": "Where → 7\nWhereDisplayValue(\"7\") → 6.6, 7, 7.4",
+      "sha256": "ab1e6a6145c2d492fde6544e58860fbd46f774678125491cf11a7c51605122c9"
+    },
+    "19": {
+      "33": "Bins key → A\nBins[A] → 33\nPlan[0,1] → 33",
+      "7": "Bins key → A\nBins[A] → 7\nPlan[0,1] → 7",
+      "sha256": "f8fbe10a4d606051d100e03ef6a977c65108b7bce30751b775606872e51503e8"
+    },
+    "20": {
+      "33": "Quantity 33 → Present\nQuantity null → Present\nLines null → NullAncestor\nLines [] → Missing",
+      "7": "Quantity 7 → Present\nQuantity null → Present\nLines null → NullAncestor\nLines [] → Missing",
+      "sha256": "16bdb9e96962641a7bbd44d739bc4a6da1f39daf8e4c0cfc7e3428740d00abee"
+    },
+    "21": {
+      "33": "Amount → 33.00\nText → 33.00\nUnavailable → Pending\nError → Import failed\nAmount → Text = Modified",
+      "7": "Amount → 7.00\nText → 7.00\nUnavailable → Pending\nError → Import failed\nAmount → Text = Modified",
+      "sha256": "c82788c68ebf2b4ca06c4955d6cb174f9ea3f515c8b3c9849a31584cbd45540a"
+    },
+    "22": {
+      "33": "“Import failed” → 2 matches\nRecovered → #7, price 33",
+      "7": "“Import failed” → 2 matches\nRecovered → #7, price 7",
+      "sha256": "177e3e371cef915a27be7a5be65c217e7791d238c9c32637ad05d0c1ac0ee0ee"
+    },
+    "23": {
+      "33": "#33 UnitPrice → 330\nShipping → 5\nWithout Shipping → request 2 rejected",
+      "7": "#7 UnitPrice → 70\nShipping → 5\nWithout Shipping → request 2 rejected",
+      "sha256": "40b1c588bce715aa5c22c26c1b9dd848997c92892406304b13f75401a1147b8d"
+    },
+    "24": {
+      "33": "ByKey(33) → ByIndex(1) → 66\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "7": "ByKey(7) → ByIndex(1) → 14\nByKey(100) → All → 10, 20\nInvalid key version or type → requests #1, #2",
+      "sha256": "a8efc180736739ae28c3e7657f0cd6347639c62bb6476fc890da8c7b93e28ab2"
+    },
+    "25": {
+      "33": "34 errors\n#1 Shipping → removed\n#2 Quantity → OK\n#3–#35 UnitPrice → removed",
+      "7": "8 errors\n#1 Shipping → removed\n#2 Quantity → OK\n#3–#9 UnitPrice → removed",
+      "sha256": "c685248610b418bdc2c49aa1b1b46146de296f31404b29d4e59346960bce1382"
+    },
+    "26": {
+      "33": "shipping-fee → Modified\nauto:m:Delivery → auto:m:Charges\n$.Charges.ShippingFee = 33",
+      "7": "shipping-fee → Modified\nauto:m:Delivery → auto:m:Charges\n$.Charges.ShippingFee = 7",
+      "sha256": "58f42b337ecf02e6c19cdf69bcad087cd7938782afb3c2a128b6fbbf6dfa610d"
+    },
+    "27": {
+      "33": "price/v1 → price/v2\n$.Children[2].Children[3].Cost = 3300 → 3960 JPY",
+      "7": "price/v1 → price/v2\n$.Children[2].Children[3].Cost = 700 → 840 JPY",
+      "sha256": "47045946aaddd897895b4b634a4d360de2b2337a35a7e9368dfecaaffbc6d66c"
+    },
+    "28": {
+      "33": "Default → Tax 10, Amount 100\nStaff → Tax 10, Amount 100, Shipping 33",
+      "7": "Default → Tax 10, Amount 100\nStaff → Tax 10, Amount 100, Shipping 7",
+      "sha256": "f06aef3557c8d5c1e2a872d8f877c63838e8a7b3f0e111230157765c35def586"
+    },
+    "29": {
+      "33": "Shipping / Fee = 100.00\nShipping - Fee = 33,00\nModified × 1",
+      "7": "Shipping / Fee = 100.00\nShipping - Fee = 7,00\nModified × 1",
+      "sha256": "40594a991a5e2a3b34d3669f6df97ac0dc862e63634ce870ad4e898abf37713f"
+    },
+    "30": {
+      "33": "Lines / #7 / UnitPrice → $.Lines[7].UnitPrice = 33\nUnitPrice.DirectChange = null\nLines / #7 → Added",
+      "7": "Lines / #7 / UnitPrice → $.Lines[7].UnitPrice = 7\nUnitPrice.DirectChange = null\nLines / #7 → Added",
+      "sha256": "414681a7e0bb46d5d94ef55a210f7ca5e329d158e7674b10d35f45fddb801516"
+    },
+    "31": {
+      "33": "Quantity → 1 to 2\nUnitPrice → 100 to hidden (source 33)\nChanges 3 · partial 1 · hidden 1",
+      "7": "Quantity → 1 to 2\nUnitPrice → 100 to hidden (source 7)\nChanges 3 · partial 1 · hidden 1",
+      "sha256": "be94e3a19697e42f5340bcc6e918a558d35b8787af9bb7eaa74eb3003eaa7ac2"
+    },
+    "32": {
+      "33": "en-US / en-US   Shipping fee   1,200.00 → 1,233.00\nja-JP / en-US   送料   1,200.00 → 1,233.00\nja-JP / de-DE   送料   1.200,00 → 1.233,00",
+      "7": "en-US / en-US   Shipping fee   1,200.00 → 1,207.00\nja-JP / en-US   送料   1,200.00 → 1,207.00\nja-JP / de-DE   送料   1.200,00 → 1.207,00",
+      "sha256": "41d62c092dca898c695f3151e25435abff79b85db01592e753265955d3137d1a"
+    },
+    "33": {
+      "33": "Missing (ja)   Zone33_Fee, Delivery_Cost_Range\nFallback   Cost = 1200",
+      "7": "Missing (ja)   Zone7_Fee, Delivery_Cost_Range\nFallback   Cost = 1200",
+      "sha256": "5cd9d321e85a878446b21e8ea653cb36ee657daaee38ff1febdeb2e791f7bce9"
+    },
+    "34": {
+      "33": "Invoice   Price = 33.00   (reads = 1)\nSummary   Price = 33   (reads = 1)",
+      "7": "Invoice   Price = 7.00   (reads = 1)\nSummary   Price = 7   (reads = 1)",
+      "sha256": "52a1b428edb3eb47d87dba57912332e60292ade7098ae7124328995a66a8d94d"
+    },
+    "35": {
+      "33": "JSON\n{\"blocks\":[{\"type\":\"table\",\"columns\":[\"項目\",\"値\"],\"rows\":[[\"Note\",\"Batch 33 | A \\u003C B\"]]}]}\nXML\n<report><table><columns><column>項目</column><column>値</column></columns><row><cell>Note</cell><cell>Batch 33 | A &lt; B</cell></row></table></report>\nMarkdown\n| 項目 | 値 |\n| --- | --- |\n| Note | Batch 33 &#124; A &#60; B |\n\nHTML\n<table><thead><tr><th scope=\"col\">項目</th><th scope=\"col\">値</th></tr></thead><tbody>\n<tr><th scope=\"row\">Note</th><td>Batch 33 | A &lt; B</td></tr>\n</tbody></table>\n",
+      "7": "JSON\n{\"blocks\":[{\"type\":\"table\",\"columns\":[\"項目\",\"値\"],\"rows\":[[\"Note\",\"Batch 7 | A \\u003C B\"]]}]}\nXML\n<report><table><columns><column>項目</column><column>値</column></columns><row><cell>Note</cell><cell>Batch 7 | A &lt; B</cell></row></table></report>\nMarkdown\n| 項目 | 値 |\n| --- | --- |\n| Note | Batch 7 &#124; A &#60; B |\n\nHTML\n<table><thead><tr><th scope=\"col\">項目</th><th scope=\"col\">値</th></tr></thead><tbody>\n<tr><th scope=\"row\">Note</th><td>Batch 7 | A &lt; B</td></tr>\n</tbody></table>\n",
+      "sha256": "0b7565634584dca174c9018e35df4aec6b3130933bab6d8d549a82f726c82399"
+    },
+    "36": {
+      "33": "Before order\n| 項目 | 値 | 差分 |\n| --- | --- | --- |\n| Lines | *グループ* → *グループ* | 順序変更 |\n| Lines / 1 | *グループ* → *グループ* | 変更なし |\n| Lines / 1 / Quantity | 10 → 11 | 変更 |\n| Lines / 2 | *グループ* → *グループ* | 変更なし |\n| Lines / 2 / Quantity | 20 → 21 | 変更 |\n| Lines / 3 | *欠損* → *グループ* | 追加 (省略) |\n\nAfter order\n| 項目 | 値 | 差分 |\n| --- | --- | --- |\n| Lines | *グループ* → *グループ* | 順序変更 |\n| Lines / 2 | *グループ* → *グループ* | 変更なし |\n| Lines / 2 / Quantity | 20 → 21 | 変更 |\n| Lines / 1 | *グループ* → *グループ* | 変更なし |\n| Lines / 1 / Quantity | 10 → 11 | 変更 |\n| Lines / 3 | *欠損* → *グループ* | 追加 |\n| Lines / 3 / Quantity | *欠損* → 33 |  |\n",
+      "7": "Before order\n| 項目 | 値 | 差分 |\n| --- | --- | --- |\n| Lines | *グループ* → *グループ* | 順序変更 |\n| Lines / 1 | *グループ* → *グループ* | 変更なし |\n| Lines / 1 / Quantity | 10 → 11 | 変更 |\n| Lines / 2 | *グループ* → *グループ* | 変更なし |\n| Lines / 2 / Quantity | 20 → 21 | 変更 |\n| Lines / 3 | *欠損* → *グループ* | 追加 (省略) |\n\nAfter order\n| 項目 | 値 | 差分 |\n| --- | --- | --- |\n| Lines | *グループ* → *グループ* | 順序変更 |\n| Lines / 2 | *グループ* → *グループ* | 変更なし |\n| Lines / 2 / Quantity | 20 → 21 | 変更 |\n| Lines / 1 | *グループ* → *グループ* | 変更なし |\n| Lines / 1 / Quantity | 10 → 11 | 変更 |\n| Lines / 3 | *欠損* → *グループ* | 追加 |\n| Lines / 3 / Quantity | *欠損* → 7 |  |\n",
+      "sha256": "1da533755f019820e981fbd46cd6d30615ac044b4a082cb780014167fb426338"
+    },
+    "37": {
+      "33": "Price   33.10 → 33.20\n| Item | Quote | Invoice | Change |\n| --- | --- | --- | --- |\n| Quote Estimate → Invoice Final price | 33 | 33 | Modified (Same rounded price) |\n",
+      "7": "Price   7.10 → 7.20\n| Item | Quote | Invoice | Change |\n| --- | --- | --- | --- |\n| Quote Estimate → Invoice Final price | 7 | 7 | Modified (Same rounded price) |\n",
+      "sha256": "cd7e2757670a0c303b40eab087b2f812670b5e562665277a01a24e7cea7007ed"
+    },
+    "38": {
+      "33": "All\nValues   $.Quantities[0] = 33, $.Quantities[1] = 4, $.Quantities[2] = 8\nChanges  $.Quantities[0] 0 → 33, $.Quantities[2] 6 → 8\nFirst only\nValues   $.Quantities[0] = 33\nChanges  $.Quantities[0] 0 → 33",
+      "7": "All\nValues   $.Quantities[0] = 7, $.Quantities[1] = 4, $.Quantities[2] = 8\nChanges  $.Quantities[0] 0 → 7, $.Quantities[2] 6 → 8\nFirst only\nValues   $.Quantities[0] = 7\nChanges  $.Quantities[0] 0 → 7",
+      "sha256": "e3de08f51a38fa0e0ad482f69926d48823a53feb6bc0e5e470ccb7b2fabc60e7"
+    },
+    "39": {
+      "33": "Model   Playground.Core\nApp   Scenarios\n$.Lines[7].UnitPrice   100 → 33",
+      "7": "Model   Playground.Core\nApp   Scenarios\n$.Lines[7].UnitPrice   100 → 7",
+      "sha256": "dd0522ed1214f77f416723219026f159176419819d465cd8d828ce3d4bb2c399"
+    },
+    "40": {
+      "33": "Billing   Kyoto → Kyoto\n$.Lines[7].Price   100 → 33\n$.Shipping.City   Kyoto → Nara",
+      "7": "Billing   Kyoto → Kyoto\n$.Lines[7].Price   100 → 7\n$.Shipping.City   Kyoto → Nara",
+      "sha256": "186a58c5102e721f8c7e10ba6c1f3d586f5084eb9bc2698b3eeb4a95a7af984b"
+    },
+    "41": {
+      "33": "Definition   Shipments / [] / Quantities / []\nInput   $.Shipments[7].Quantities[1] = 33",
+      "7": "Definition   Shipments / [] / Quantities / []\nInput   $.Shipments[7].Quantities[1] = 7",
+      "sha256": "9490ba3b232708b971461980905c2c2a7f9e76937fbe247e2d7055fe31f80ee7"
+    },
+    "42": {
+      "33": "Forward   $.Products[A].Price   Modified   100 → 33\nReverse   $.Products[a].Price   Modified   33 → 100\nTrees     $.Products[A].Price   Modified   100 → 33",
+      "7": "Forward   $.Products[A].Price   Modified   100 → 7\nReverse   $.Products[a].Price   Modified   7 → 100\nTrees     $.Products[A].Price   Modified   100 → 7",
+      "sha256": "b57912a6d624cd7397e107a4e744bbf64857bbfe85fd95230a1936cf0c2f69fa"
+    },
+    "43": {
+      "33": "33, 100, 101 → 101, 100, 33   Reordered (Visible)\n33, 101 → 101, 33   Reordered (PartiallyVisible)\n33 → 33   Reordered (Hidden)",
+      "7": "7, 100, 101 → 101, 100, 7   Reordered (Visible)\n7, 101 → 101, 7   Reordered (PartiallyVisible)\n7 → 7   Reordered (Hidden)",
+      "sha256": "10c6f8d3c47bf274fd1bb5bc0a22dedc2b103a65c4d6fa918a91da9220dbdce4"
+    },
+    "44": {
+      "33": "Path\nItem | Before | After | Change\nPrices / A&B | 100 | 33 | Modified\nEntries\nPrices | Key (Before) | Key (After) | Key (Change) | Value (Before) | Value (After) | Value (Change)\n0 | A&B | A&B |  | 100 | 33 | Modified",
+      "7": "Path\nItem | Before | After | Change\nPrices / A&B | 100 | 7 | Modified\nEntries\nPrices | Key (Before) | Key (After) | Key (Change) | Value (Before) | Value (After) | Value (Change)\n0 | A&B | A&B |  | 100 | 7 | Modified",
+      "sha256": "d2e82388ecb7ac180abc988c72d66b4501cee5e252be1682219d21b18eb0a292"
+    },
+    "45": {
+      "33": "| Lines | 値 | Amount | Note |\n| --- | --- | --- | --- |\n| 1 | *未投影* | *未投影* → 33 (変更) | (null) (*null*) → *空文字列* (変更) |\n| 2 | *未投影* | *非表示* | ok → ok |\n| 3 | *グループ* → *欠損* (削除) | 40 → *欠損* | end → *欠損* |\n\n一部表示の差分は1件です。\n",
+      "7": "| Lines | 値 | Amount | Note |\n| --- | --- | --- | --- |\n| 1 | *未投影* | *未投影* → 7 (変更) | (null) (*null*) → *空文字列* (変更) |\n| 2 | *未投影* | *非表示* | ok → ok |\n| 3 | *グループ* → *欠損* (削除) | 40 → *欠損* | end → *欠損* |\n\n一部表示の差分は1件です。\n",
+      "sha256": "e83a5128b0dc5591ac1bc59e117d76687e675704f21187729d45796818470856"
+    },
+    "46": {
+      "33": "$.Zone = Remote\n$.Services[Tracking] = Tracking\n$.Services[32] = 32\n$.Services[Signature] = Signature\nRestored Track   Present",
+      "7": "$.Zone = Remote\n$.Services[Tracking] = Tracking\n$.Services[Cool] = Cool\n$.Services[4] = 4\n$.Services[Signature] = Signature\nRestored Track   Present",
+      "sha256": "ced11f6ab8c9b9c1c9724577714ed3f774363723d1808cb7bf8a7976eac67e94"
+    },
+    "47": {
+      "33": "Product 7 → line 8\nText 33.00 → Value 33.00   (same display = True)\n$.Lines[8].Kilograms   33.00 → 33.25 kg",
+      "7": "Product 7 → line 8\nText 7.00 → Value 7.00   (same display = True)\n$.Lines[8].Kilograms   7.00 → 7.25 kg",
+      "sha256": "d6a36d233828e47cbc839993f6b3231a7256db311a70789cec17b6dbe799e7b0"
+    },
+    "48": {
+      "33": "ByKey(7) · ID 7 → 7 · 100 → 33\nByIndex(0) · ID 7 → 8 · 100 → 20",
+      "7": "ByKey(7) · ID 7 → 7 · 100 → 7\nByIndex(0) · ID 7 → 8 · 100 → 20",
+      "sha256": "72fa6af849cc29361e90d099a36ccff15ed7d237d889ec34c59534d811491eb1"
+    },
+    "49": {
+      "33": "Unit price · 100 → 33\nSelect · 1 change · 0 hidden\nForDisplay · 2 changes · 1 hidden",
+      "7": "Unit price · 100 → 7\nSelect · 1 change · 0 hidden\nForDisplay · 2 changes · 1 hidden",
+      "sha256": "8942db5d7f567d6105571e34de9ebd655696472fa584644044e02a06421180c4"
+    },
+    "50": {
+      "33": "33 ≥ 20 · 終了は開始より後に指定してください\nInvalidRange · $/Start, $/End",
+      "7": "7 < 20 · OK",
+      "sha256": "b969a6878d5315c0ca00b6edc3b918a0a896b56059afb0fdb5956846c3835782"
+    },
+    "audit": {
+      "33": "$.Shelves.Cells[0,1].Units → $.Bins[b].Units = 34 → 36 pieces\n$.Bins[b].Boxes[1] = 1 → 3 · $.Labels KeyEquality\nRemoved $.Bins[A] at [0] · added $.Bins[C] at [1]",
+      "7": "$.Shelves.Cells[0,1].Units → $.Bins[b].Units = 8 → 10 pieces\n$.Bins[b].Boxes[1] = 1 → 3 · $.Labels KeyEquality\nRemoved $.Bins[A] at [0] · added $.Bins[C] at [1]",
+      "sha256": "01a4f26964249e9e02fffe02509441269143cace4edd4301f0c65c8f13e23a87"
+    },
+    "catalog": {
+      "33": "#2 Select the category and product by code.\nMissing code DRILL → DR-10\n$.Children[TOOLS].Children[DR-10].Price = 100 → 33",
+      "7": "#2 Select the category and product by code.\nMissing code DRILL → DR-10\n$.Children[TOOLS].Children[DR-10].Price = 100 → 7",
+      "sha256": "131bbce78275281c4470447311baff5be7d314aa0a202e8946e054ee223fc33c"
+    },
+    "changes": {
+      "33": "West → East · 37 cases\n| Stops | Item | Before | After | Change |\n| --- | --- | --- | --- | --- |\n| 0 | Cases | 100 cases | 33 cases | Modified |\n| 1 | Value | *Missing* | *Group* | Added |\n| 1 | Cases | *Missing* | 4 cases |  |\n| 1 | Gate | *Missing* | E |  |\n\nHidden changes: 1\n\nPartially visible changes: 1\n\nOffice · confirm notes for W and E.\nHold sign import · a reprint would flag both row order and West → WEST.",
+      "7": "West → East · 11 cases\n| Stops | Item | Before | After | Change |\n| --- | --- | --- | --- | --- |\n| 0 | Cases | 100 cases | 7 cases | Modified |\n| 1 | Value | *Missing* | *Group* | Added |\n| 1 | Cases | *Missing* | 4 cases |  |\n| 1 | Gate | *Missing* | E |  |\n\nHidden changes: 1\n\nPartially visible changes: 1\n\nOffice · confirm notes for W and E.\nHold sign import · a reprint would flag both row order and West → WEST.",
+      "sha256": "c0784cf1b76051bbe5f3d2900b844cd2e5e1631ae2328f5eebb09cea7159b406"
+    },
+    "explore": {
+      "33": "North · On hand 32.6 kg + 0.1 kg inbound + 0.3 kg from R2/C1 = 33 kg",
+      "7": "North · On hand 6.6 kg + 0.1 kg inbound + 0.3 kg from R2/C1 = 7 kg",
+      "sha256": "77123d3d3f89176bfd254a7cdcfdf46eac9ef47749032941b1860c25178d4fda"
+    },
+    "export": {
+      "33": "Tea × 33, import row 1 → 3, packing row 2",
+      "7": "Tea × 7, import row 1 → 3, packing row 2",
+      "sha256": "842957e20e7d50f6c2bd98c37ca93e26f9b837c63a7cd812f67887e4975fbb90"
+    },
+    "import": {
+      "33": "Revision 8, US price 33 USD, slot 2 B → A",
+      "7": "Revision 8, US price 7 USD, slot 2 B → A",
+      "sha256": "deab6f8d47bba0bf994a6aba0edcb8fcd2157c4700e972d5209dabcfa1241e7e"
+    },
+    "inventory": {
+      "33": "A[0,1] 33/100, accept 5 of 5 | SKU A counted 35, adjustment +25 | Keypads × 33 need 330 parts | Seal S7 verified for 35 units | Carrier confirmed Upright, Fragile",
+      "7": "A[0,1] 7/100, accept 5 of 5 | SKU A counted 9, adjustment -1 | Keypads × 7 need 70 parts | Seal S7 verified for 9 units | Carrier confirmed Upright, Fragile",
+      "sha256": "003a9995089d0f18044f77c90c2e0f5606629b22e06e4af6ad340b5925e88e14"
+    },
+    "localization": {
+      "33": "| 棚卸項目 | 初回 | 再集計 | 判定 |\n| --- | --- | --- | --- |\n| 棚 | *内訳* | *内訳* | 同じ |\n| 棚・北 | 100 | 33 | 更新 |\n| 棚・東 | 未計数 | 3 | 更新 |\n| 棚・南 | 読取失敗 | 4 | 更新 |\n| 状態 | 集計中 | 確定 | 更新 |\n| 在庫の数量 | 100 | 40 | 更新 |\n\n監査用のみの変更 1 件\n\n| Audit field | Initial ⇒ Recount | Result |\n| --- | --- | --- |\n| 〈Bin〉 | *Breakdown* ⇒ *Breakdown* | Same |\n| 〈Bin〉 / 〈N〉 | 100 ⇒ 33 | Updated |\n| 〈Bin〉 / 〈E〉 | PENDING ⇒ 3 | Updated |\n| 〈Bin〉 / 〈S〉 | SCAN (Reader 3 offline) ⇒ 4 | Updated |\n| 〈Status〉 | Open ⇒ Closed | Updated |\n| 〈Ticket〉 | 42 ⇒ 42 | Same |\n| 〈Stock unit cost〉 | 12.00 ⇒ 13.00 | Updated |\n| 〈Stock units〉 | 100 ⇒ 40 | Updated |\n",
+      "7": "| 棚卸項目 | 初回 | 再集計 | 判定 |\n| --- | --- | --- | --- |\n| 棚 | *内訳* | *内訳* | 同じ |\n| 棚・北 | 100 | 7 | 更新 |\n| 棚・東 | 未計数 | 3 | 更新 |\n| 棚・南 | 読取失敗 | 4 | 更新 |\n| 状態 | 集計中 | 確定 | 更新 |\n| 在庫の数量 | 100 | 14 | 更新 |\n\n監査用のみの変更 1 件\n\n| Audit field | Initial ⇒ Recount | Result |\n| --- | --- | --- |\n| 〈Bin〉 | *Breakdown* ⇒ *Breakdown* | Same |\n| 〈Bin〉 / 〈N〉 | 100 ⇒ 7 | Updated |\n| 〈Bin〉 / 〈E〉 | PENDING ⇒ 3 | Updated |\n| 〈Bin〉 / 〈S〉 | SCAN (Reader 3 offline) ⇒ 4 | Updated |\n| 〈Status〉 | Open ⇒ Closed | Updated |\n| 〈Ticket〉 | 42 ⇒ 42 | Same |\n| 〈Stock unit cost〉 | 12.00 ⇒ 13.00 | Updated |\n| 〈Stock units〉 | 100 ⇒ 14 | Updated |\n",
+      "sha256": "6239d0f8b4f47b5e53259410059e08879aceb0b8c14b90f97969109e1ed1df6c"
+    },
+    "metadata": {
+      "33": "price-card · Title, Net, Extra.Shipping\nExcluded · Cost (hidden), InternalNote (ignored), SupplierQuotes (supplier keys)\n| 項目 | 値 |\n| --- | --- |\n| 商品名 | Tea |\n| 商品代 | 33 |\n| 追加送料 | 5 |\n",
+      "7": "price-card · Title, Net, Extra.Shipping\nExcluded · Cost (hidden), InternalNote (ignored), SupplierQuotes (supplier keys)\n| 項目 | 値 |\n| --- | --- |\n| 商品名 | Tea |\n| 商品代 | 7 |\n| 追加送料 | 5 |\n",
+      "sha256": "abc68e065707828af81e46c856b863774b979e3ee65c27da768396cd0474e81d"
+    },
+    "preview": {
+      "33": "〈Sections〉 / 〈Balcony〉 / 〈Seats Available〉 | 100 → 33 | Modified",
+      "7": "〈Sections〉 / 〈Balcony〉 / 〈Seats Available〉 | 100 → 7 | Modified",
+      "sha256": "df86f6333020995113df922c9d2dbd32ecd664bb5cfdacbc5ee2abcc0303fc16"
+    },
+    "pricing": {
+      "33": "subscriptions · 40.00 EUR + 33 × 5 EUR = 205 EUR + 8 / 33 EUR tax",
+      "7": "subscriptions · 40.00 EUR + 7 × 5 EUR = 75 EUR + 8 / 7 EUR tax",
+      "sha256": "781b64d03d603448a8913629152c61b02a9ca5c795835815f533a5d6531deebd"
+    },
+    "restock": {
+      "33": "Picking shelf · Tea · On hand 0 → 33, case ready | Today +39 units, SKUs ready 2",
+      "7": "Picking shelf · Tea · On hand 0 → 7, case ready | Today +13 units, SKUs ready 2",
+      "sha256": "fc4960c246d5478d548a6feb2b2fed266aa4dc6304bdab43b18124e4d58f72fa"
+    },
+    "rules": {
+      "33": "Blue, JP-33 Kato → Katoh, captain and starter 2 GB-33",
+      "7": "Blue, JP-7 Kato → Katoh, captain and starter 2 GB-7",
+      "sha256": "d68b5d6d07c0e54577b56dcc528733cf8d61b53a4b897582c6b8c6d8416120f6"
+    },
+    "translation": {
+      "33": "fr · EstimateLabels.Freight (Shipping → Livraison) · RenderLabels.Modified (Modified → Modifié)\n| Lignes | Avant | Après | État |\n| --- | --- | --- | --- |\n| Montant | 100 | 133 | Modifié |\n| Livraison | 0 | 33 | Modifié |\n",
+      "7": "fr · EstimateLabels.Freight (Shipping → Livraison) · RenderLabels.Modified (Modified → Modifié)\n| Lignes | Avant | Après | État |\n| --- | --- | --- | --- |\n| Montant | 100 | 107 | Modifié |\n| Livraison | 0 | 7 | Modifié |\n",
+      "sha256": "603bddd5498eb9999be3e820c214cfdfbd374d88363ec64222928b7db0d40d6c"
+    }
+  }
+}

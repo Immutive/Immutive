@@ -1,1 +1,21 @@
 # Immutive
+
+.NET のイミュータブルなデータを作り、比較し、編集するためのライブラリ群です。
+
+**移行検証中**　モノレポで開発し、検査・バージョン・配布は製品ごとに管理します。既存の製品とサイトは、正式切替まで現在のリポジトリで運用します。[移行の進捗](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
+
+| 製品 | できること | 開発と利用 |
+|---|---|---|
+| StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/StructuralView/ja/) |
+| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/StructuralView/ja/invariants/) |
+| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [公開版](https://github.com/Immutive/ValueCollections/releases) |
+| Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
+
+## 開発者向け
+
+- [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
+- [品質をパッケージごとに確認する](assurance/README.md) ・ [統合サイトをプレビューする](portal/README.md)
+- [移行元の履歴](docs/provenance.md) ・ [既存 Issue と PR](docs/backlog.md) ・ [正式移行の条件と復帰](docs/transition.md)
+- [Immutability の開発を使った比較実験](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) ・ [CI と運用の比較](docs/measurements.md)
+
+各製品のライセンスおよび NOTICE は製品ディレクトリに保持しています。

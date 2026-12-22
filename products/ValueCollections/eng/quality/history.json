@@ -1,0 +1,239 @@
+{
+  "entries": [
+    {
+      "profile": "vc-copy-4096-v1",
+      "report": {
+        "checks": [
+          {
+            "evidence": "eng/validate.py の隔離したパッケージ利用例と Windows の最小ホストで診断を検査",
+            "id": "consumer",
+            "status": "pass"
+          },
+          {
+            "evidence": "eng/check_debug_symbols.cs で配布 DLL と検証コミットを照合",
+            "id": "source-link",
+            "status": "pass"
+          },
+          {
+            "evidence": "net10.0 は 790 件、net48 は 507 件。各 TRX の全件が成功",
+            "id": "tests",
+            "status": "pass"
+          },
+          {
+            "evidence": "ApiCompat で公開済み 1.0.0 と API を比較",
+            "id": "api",
+            "status": "pass"
+          }
+        ],
+        "commit": "029695681d7e8ea1579f1de6da0010616401abeefa948531fca034d16d16c6b3",
+        "coverage": [
+          {
+            "branches": [
+              1589,
+              1604
+            ],
+            "component": "runtime",
+            "lines": [
+              2059,
+              2066
+            ]
+          },
+          {
+            "branches": [
+              515,
+              570
+            ],
+            "component": "analyzer",
+            "lines": [
+              302,
+              312
+            ]
+          }
+        ],
+        "environment": {
+          "os": "Linux / Windows",
+          "sdk": "10.0.405",
+          "target": "net10.0 / net48"
+        },
+        "limitations": [
+          "開発用候補。公開済みの同じ版番号の配布物とは区別する。",
+          "行・分岐は net10.0 の手書き部分のみ。生成部分は除外。net472 はコンパイルのみ。",
+          "Linux で int 4096 件を新規配列に非圧縮でコピー。要素領域 16384 B は総割当量の最適値ではない。",
+          "paired_time_ratio は各ペアの ValueArray / ImmutableArray.CreateRange の時間比の中央値。理論限界は未算出。"
+        ],
+        "metrics": [
+          {
+            "name": "payload_floor",
+            "unit": "B/op",
+            "value": 16384
+          },
+          {
+            "name": "value_array_allocated",
+            "unit": "B/op",
+            "value": 16448
+          },
+          {
+            "name": "immutable_array_allocated",
+            "unit": "B/op",
+            "value": 16408
+          },
+          {
+            "name": "value_array_extra",
+            "unit": "B/op",
+            "value": 64
+          },
+          {
+            "name": "value_array_time",
+            "unit": "ns/op",
+            "value": 8843.75
+          },
+          {
+            "name": "immutable_array_time",
+            "unit": "ns/op",
+            "value": 8618.75
+          },
+          {
+            "name": "paired_time_ratio",
+            "unit": "x",
+            "value": 1.013959390862944
+          },
+          {
+            "name": "paired_time_ratio_min",
+            "unit": "x",
+            "value": 1.004170837504171
+          },
+          {
+            "name": "paired_time_ratio_max",
+            "unit": "x",
+            "value": 1.0655120481927711
+          }
+        ],
+        "package": "Immutive.ValueCollections",
+        "package_bytes": 343661,
+        "package_sha256": "ca3a3d6f9ca09ef3f4368b10f954f368db5084bd8462f3085186cb4e5b8f0f18",
+        "schema": 1,
+        "stage": "candidate",
+        "version": "1.0.2"
+      },
+      "run": "https://github.com/Immutive/ValueCollections/actions/runs/50813908211"
+    },
+    {
+      "profile": "vc-copy-4096-v1",
+      "report": {
+        "checks": [
+          {
+            "evidence": "eng/validate.py の隔離したパッケージ利用例と Windows の最小ホストで診断を検査",
+            "id": "consumer",
+            "status": "pass"
+          },
+          {
+            "evidence": "eng/check_debug_symbols.cs で配布 DLL と検証コミットを照合",
+            "id": "source-link",
+            "status": "pass"
+          },
+          {
+            "evidence": "net10.0 は 790 件、net48 は 507 件。各 TRX の全件が成功",
+            "id": "tests",
+            "status": "pass"
+          },
+          {
+            "evidence": "ApiCompat で公開済み 1.0.0 と API を比較",
+            "id": "api",
+            "status": "pass"
+          }
+        ],
+        "commit": "fedcf43a3ca1dd7df837dc1594b1f8f42c349419a367dcd2975091dabe653711",
+        "coverage": [
+          {
+            "branches": [
+              1589,
+              1604
+            ],
+            "component": "runtime",
+            "lines": [
+              2059,
+              2066
+            ]
+          },
+          {
+            "branches": [
+              515,
+              570
+            ],
+            "component": "analyzer",
+            "lines": [
+              302,
+              312
+            ]
+          }
+        ],
+        "environment": {
+          "os": "Linux / Windows",
+          "sdk": "10.0.405",
+          "target": "net10.0 / net48"
+        },
+        "limitations": [
+          "開発用候補。公開済みの同じ版番号の配布物とは区別する。",
+          "行・分岐は net10.0 の手書き部分のみ。生成部分は除外。net472 はコンパイルのみ。",
+          "Linux で int 4096 件を新規配列に非圧縮でコピー。要素領域 16384 B は総割当量の最適値ではない。",
+          "paired_time_ratio は各ペアの ValueArray / ImmutableArray.CreateRange の時間比の中央値。理論限界は未算出。"
+        ],
+        "metrics": [
+          {
+            "name": "payload_floor",
+            "unit": "B/op",
+            "value": 16384
+          },
+          {
+            "name": "value_array_allocated",
+            "unit": "B/op",
+            "value": 16448
+          },
+          {
+            "name": "immutable_array_allocated",
+            "unit": "B/op",
+            "value": 16408
+          },
+          {
+            "name": "value_array_extra",
+            "unit": "B/op",
+            "value": 64
+          },
+          {
+            "name": "value_array_time",
+            "unit": "ns/op",
+            "value": 9504.6875
+          },
+          {
+            "name": "immutable_array_time",
+            "unit": "ns/op",
+            "value": 8701.5625
+          },
+          {
+            "name": "paired_time_ratio",
+            "unit": "x",
+            "value": 1.0699133001291274
+          },
+          {
+            "name": "paired_time_ratio_min",
+            "unit": "x",
+            "value": 0.9099555146494861
+          },
+          {
+            "name": "paired_time_ratio_max",
+            "unit": "x",
+            "value": 1.3189082420542289
+          }
+        ],
+        "package": "Immutive.ValueCollections",
+        "package_bytes": 343622,
+        "package_sha256": "ba7d6c29db560e1205f84684771d7b55a1a508e77fa8060f5343d6890fe9ac76",
+        "schema": 1,
+        "stage": "candidate",
+        "version": "1.0.2"
+      },
+      "run": "https://github.com/Immutive/ValueCollections/actions/runs/50818105736"
+    }
+  ],
+  "schema": 1
+}

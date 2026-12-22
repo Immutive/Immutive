@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(BenchmarkFramework)' == 'net11.0'">net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <TieredCompilation>false</TieredCompilation>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AssemblyMetadata Include="SDK" Value="$(NETCoreSdkVersion)" />
+  </ItemGroup>
+  <Target Name="CopyGeneratedSchema" AfterTargets="Build">
+    <!-- Ignore files left in obj by a generator with a different namespace. -->
+    <PropertyGroup>
+      <GeneratedSchema>$(CompilerGeneratedFilesOutputPath)/Immutive.StructuralView.Generator/Immutive.StructuralView.Generator.StructureSchemaGenerator/Order.StructureSchema.g.cs</GeneratedSchema>
+      <ArraySchema>$(CompilerGeneratedFilesOutputPath)/Immutive.StructuralView.Generator/Immutive.StructuralView.Generator.StructureSchemaGenerator/OrderBatch.StructureSchema.g.cs</ArraySchema>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(GeneratedSchema)')" Text="注文モデルの生成コードが見つかりません。" />
+    <Copy SourceFiles="$(GeneratedSchema)" DestinationFolder="$(TargetDir)" />
+    <Copy SourceFiles="$(ArraySchema)" DestinationFolder="$(TargetDir)" />
+  </Target>
+</Project>

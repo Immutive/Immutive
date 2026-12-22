@@ -1,0 +1,154 @@
+name: Benchmarks
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'benchmarks/**'
+      - 'Directory.Build.*'
+      - 'global.json'
+      - '.github/workflows/benchmarks.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Focused workload family
+        type: choice
+        options: [publication, analysis, core, construction, read, update, equality, first-use, specialized, ordered, competitive-dictionary, competitive-sequence, competitive-set, equality-paths, ownership]
+        default: core
+      job:
+        description: ShortRun observation or adaptive default measurement
+        type: choice
+        options: [short, default]
+        default: short
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      profiles: ${{ steps.profiles.outputs.profiles }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select relevant bounded workload families
+        id: profiles
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REQUESTED_PROFILE: ${{ inputs.profile }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          requested = os.environ["REQUESTED_PROFILE"]
+          changed = set() if requested else set(subprocess.check_output(
+              ["git", "diff", "--name-only", os.environ["PR_BASE_SHA"], os.environ["PR_HEAD_SHA"]], text=True,
+          ).splitlines())
+          ordered_files = {
+              "src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OrderedSnapshotBenchmarks.cs",
+              "src/Immutive.ValueCollections/OrderedMap.cs",
+              "src/Immutive.ValueCollections/ValueOrderedDictionary.cs",
+              "src/Immutive.ValueCollections/Builders.cs",
+              "benchmarks/Shared/OrderedDictionaryWorkload.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OrderedDictionaryBenchmarks.cs",
+          }
+          competitive_shared = {
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Immutive.ValueCollections.BenchmarkDotNet.csproj",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Program.cs",
+              "benchmarks/Shared/Inputs.cs",
+              "benchmarks/run.py",
+              ".github/workflows/benchmarks.yml",
+              # 製品のビルド設定変更は全公開プロファイルで再評価する。
+              "src/Immutive.ValueCollections/Immutive.ValueCollections.csproj",
+              "src/Immutive.ValueCollections.Analyzers/Immutive.ValueCollections.Analyzers.csproj",
+          }
+          competition_changed = competitive_shared.intersection(changed) or any(
+              path.startswith("benchmarks/Immutive.ValueCollections.BenchmarkDotNet/Competitive") for path in changed)
+          families = {
+              "competitive-dictionary": {"ValueDictionary.cs", "ValueHashDictionary.cs"},
+              "competitive-sequence": {"ValueArray.cs", "ValueList.cs"},
+              "competitive-set": {"ValueSet.cs", "ValueHashSet.cs"},
+          }
+          equality_paths = {
+              "src/Immutive.ValueCollections/ValueArray.cs",
+              "src/Immutive.ValueCollections/ValueEquality.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/ArrayEqualityPathBenchmarks.cs",
+          }
+          ownership_paths = {
+              "src/Immutive.ValueCollections/ValueArray.cs",
+              "src/Immutive.ValueCollections/ValueHashSet.cs",
+              "src/Immutive.ValueCollections/ValueHashDictionary.cs",
+              "src/Immutive.ValueCollections/Builders.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipBenchmarks.cs",
+              "benchmarks/Immutive.ValueCollections.BenchmarkDotNet/OwnershipAllocationProbe.cs",
+          }
+          if requested == "publication":
+              profiles = [*families, "ordered", "equality-paths", "ownership", "analysis"]
+          elif requested:
+              profiles = [requested]
+          else:
+              profiles = [name for name, sources in families.items() if competition_changed or
+                  "src/Immutive.ValueCollections/ValueEquality.cs" in changed or
+                  any(f"src/Immutive.ValueCollections/{source}" in changed for source in sources)]
+              if competition_changed or ordered_files.intersection(changed):
+                  profiles.append("ordered")
+              if competition_changed or any(path.endswith("/AnalysisSnapshotBenchmarks.cs") or path.endswith("/ValueDictionary.cs") or path.endswith("/ValueHashDictionary.cs") or path.endswith("/Builders.cs") for path in changed):
+                  profiles.append("analysis")
+              if not profiles:
+                  profiles = ["core"]
+              if competition_changed or equality_paths.intersection(changed):
+                  profiles.append("equality-paths")
+              if competition_changed or ownership_paths.intersection(changed):
+                  profiles.append("ownership")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+              output.write(f"profiles={json.dumps(profiles)}\n")
+          print(f"Selected bounded profiles: {profiles}")
+          PY
+
+  benchmark:
+    needs: select
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        profile: ${{ fromJSON(needs.select.outputs.profiles) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || 40 }}
+    env:
+      BENCHMARK_PROFILE: ${{ matrix.profile }}
+      BENCHMARK_JOB: ${{ inputs.job || 'short' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Validate workloads and BenchmarkDotNet process pipeline
+        run: python3 benchmarks/run.py smoke
+      - name: Measure a bounded workload family
+        run: python3 benchmarks/run.py measure --profile "$BENCHMARK_PROFILE" --job "$BENCHMARK_JOB"
+      - name: Estimate retained snapshot memory in isolated processes
+        if: matrix.profile != 'competitive-sequence' && matrix.profile != 'competitive-set' && matrix.profile != 'equality-paths' && matrix.profile != 'ownership'
+        run: python3 benchmarks/run.py retained --profile "$BENCHMARK_PROFILE"
+      - name: Keep runtime, measurements, and retained-memory samples
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: benchmarks-${{ matrix.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+          path: artifacts/benchmarks/**
+          if-no-files-found: warn

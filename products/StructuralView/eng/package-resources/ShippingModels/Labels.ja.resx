@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Shipment_Quantity" xml:space="preserve"><value>個口数</value></data>
+  <data name="Service_Standard" xml:space="preserve"><value>通常配送</value></data>
+</root>

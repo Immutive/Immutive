@@ -1,0 +1,43 @@
+StructurePath.Equals(Immutive.StructuralView.StructurePath)	Compare logical paths using the keys' matching rules.	キーの照合規則に従い論理位置を比較します。
+StructurePath.Equals(System.Object)	Test whether the object is an equivalent StructurePath.	同一の論理位置を表す StructurePath か調べます。
+StructurePath.GetHashCode	Get a hash code consistent with path equality.	論理位置の等価性に対応するハッシュ値を返します。
+StructurePath.GetEnumerator	Enumerate segments starting at the root.	ルート側から経路要素を列挙します。
+StructureViolation.Code	Stable rule code.	規則を識別するコードです。
+StructureViolation.Message	Default diagnostic message.	既定の診断文言です。
+StructureViolation.Targets	Text labels for diagnostics. Use Paths to match fields.	診断表示用の位置です。項目の照合には Paths を使います。
+StructureViolation.Warning	Whether this violation is a warning.	警告の場合に true です。
+Editing.EditAccess.Mode	How this view lets the user interact with the field.	このビューが許可する項目の操作方法です。
+Editing.EditAccess.AllowCopy	Whether copying is allowed when the field is focusable.	フォーカス可能な項目のコピーを許可するかどうかです。
+Editing.EditProblem.Target	The affected target.	問題の対象です。
+Editing.EditProblem.Message	The default message about this problem.	問題を説明する既定の文言です。
+Editing.EditProblem.Warning	Whether this is a warning.	警告の場合に true です。
+Editing.EditDefinition`2.Schema	The schema for the model being edited.	編集するモデルのスキーマです。
+Editing.EditDefinition`2.Begin	Start a session for an original snapshot.	原本を指定して編集を開始します。
+Editing.EditMember.Id	Schema placement identifier.	スキーマ上の配置 ID です。
+Editing.EditMember.Address	Session address including row identities.	行の識別情報を含むセッション内の位置です。
+Editing.EditMember.Label	Resolve the label for a UI culture.	UI カルチャに対応する名前を取得します。
+Editing.RowChange`1.Key	The model key or, for an unkeyed value, its draft-local row ID.	モデルのキーです。キーのない値では下書き内の行 ID です。
+Editing.RowChange`1.Operation	The structural operation on the row.	行の構造に対する操作です。
+Editing.RowChange`1.Before	Original row position, if present.	元の行があればその位置です。
+Editing.RowChange`1.After	Updated row position, if present.	更新後の行があればその位置です。
+Blazor.FieldStyle.Tab	Tab containing this field.	項目を配置するタブです。
+Blazor.FieldStyle.Group	Group containing this field.	項目を配置するグループです。
+Blazor.FieldStyle.Order	Display order within the layout.	レイアウト上の表示順です。
+Blazor.FieldStyle.Label	Override the field's label.	項目名を上書きします。
+Blazor.FieldStyle.Hint	Help text for the input.	入力の補足説明です。
+Blazor.FieldStyle.Placeholder	Text for an empty input.	未入力時に表示する文字列です。
+Blazor.FieldStyle.Template	Render a custom control using EditorInput.	EditorInput を使って独自の入力欄を描画します。
+Blazor.StructureEditor`2.Dispose	Detach the component from its editing session.	編集セッションからコンポーネントを切り離します。
+Blazor.StructureEditor`2.Schema	The edit definition used with Value to start a session.	Value と組み合わせてセッションを作る編集定義です。
+Blazor.StructureEditor`2.Value	Original model for a new session.	新しいセッションの原本です。
+Blazor.StructureEditor`2.Session	Share an existing draft across views.	既存の下書きを複数の画面で共有します。
+Blazor.StructureEditor`2.OnCommit	The application's save callback.	アプリ側が指定する保存処理です。
+Blazor.StructureEditor`2.Layout	Field layout and interaction rules.	入力欄の配置と操作規則です。
+Blazor.StructureEditor`2.Language	UI language for labels and messages.	項目名やメッセージの言語です。
+Blazor.StructureEditor`2.Culture	Culture for formatting and parsing values.	値の書式と解釈に使うカルチャです。
+Blazor.StructureEditor`2.ProblemText	Provide a custom message for an editing problem.	編集時の問題を独自の文言で説明します。
+Blazor.StructureEditor`2.ExpectedError	Identify exceptions the editor should handle as expected failures.	エディターで想定内の失敗として扱う例外を指定します。
+Blazor.StructureEditor`2.WarnOnLeave	Warn before leaving a page with unsaved edits.	未保存の変更があるページを離れるときに警告します。
+WinForms.EditorColors.Changed	Background of an edited field without a diagnostic.	診断のない変更済みの項目に使う背景色です。
+WinForms.EditorColors.Warning	Background when a warning is the most severe diagnostic.	警告だけがある場合に使う背景色です。
+WinForms.EditorColors.Error	Background for unconverted input or a validation error.	未変換の入力または検証エラーに使う背景色です。

@@ -1,0 +1,64 @@
+name: StructuralView quality
+on:
+  push:
+    branches: [migration/products, main]
+    paths: ['products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
+  pull_request:
+    branches: [main]
+    paths: ['products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+defaults:
+  run:
+    working-directory: products/StructuralView
+jobs:
+  quality:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, check: coverage }
+          - { os: windows-latest, check: coverage }
+          - { os: ubuntu-latest, check: formal }
+          - { os: ubuntu-latest, check: console }
+          - { os: ubuntu-latest, check: mutation }
+          - { os: ubuntu-latest, check: performance }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        if: matrix.check == 'formal'
+        with:
+          dotnet-version: 8.0.x
+      - name: Verify performance and allocations
+        if: matrix.check == 'performance'
+        shell: bash
+        run: |
+          mkdir -p artifacts/qa/performance
+          dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify | tee artifacts/qa/performance/results.tsv
+      - name: Collect console coverage
+        if: matrix.check == 'console'
+        run: python eng/qa/console_coverage.py
+      - name: Verify quality
+        if: matrix.check != 'console' && matrix.check != 'performance'
+        run: python eng/qa/check.py ${{ matrix.check }}
+      - name: Keep evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: structuralview-${{ matrix.check }}-${{ matrix.os }}
+          path: products/StructuralView/artifacts/qa/${{ matrix.check }}
+          retention-days: 7
+          if-no-files-found: error

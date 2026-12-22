@@ -1,0 +1,102 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Reflection;
+using System.Resources;
+using System.Runtime.CompilerServices;
+
+namespace Immutive.StructuralView.Engine;
+
+// 定義時に契約を検査し、表示時に翻訳と書式化を行う。
+internal static partial class ReflectionPresentation
+{
+    internal static Func<object?, CultureInfo, string?>? Formatter(MemberInfo? member)
+    {
+        if (member?.GetCustomAttribute<DisplayFormatAttribute>() is not { } display) return null;
+        var composite = display.DataFormatString;
+        var nullText = display.NullDisplayText;
+        if (!string.IsNullOrEmpty(composite))
+        {
+            _ = string.Format(CultureInfo.InvariantCulture, composite, new object());
+            return (value, culture) => value is null ? nullText : string.Format(culture, composite, value);
+        }
+        return (value, _) => value is null ? nullText : null;
+    }
+
+    private static Func<CultureInfo,string?>? ExplicitLabel(MemberInfo member,
+        StructureDisplayNameAttribute? current, DisplayAttribute? display)
+    {
+        if (current is not null)
+        {
+            if (current.Provider is null) return _ => current.Text;
+            var method = current.Provider.GetMethod(current.Method!, BindingFlags.Public | BindingFlags.Static,
+                null, [typeof(CultureInfo)], null);
+            if (method is null || method.ContainsGenericParameters || method.ReturnType != typeof(string))
+                throw new InvalidOperationException($"Invalid structure label provider on {member.Name}.");
+            return (Func<CultureInfo, string?>)method.CreateDelegate(typeof(Func<CultureInfo, string?>));
+        }
+        var name = display?.Name;
+        var resource = display?.ResourceType;
+        if (resource is null) return name is null ? null : _ => name;
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static;
+        if (string.IsNullOrWhiteSpace(name) || resource.ContainsGenericParameters ||
+            resource.GetProperty(name, flags) is not { PropertyType: var type, GetMethod: { IsPublic: true, IsAbstract: false } getter }
+            || type != typeof(string))
+            throw new InvalidOperationException($"Invalid display resource on {member.Name}.");
+        var read = getter.CreateDelegate<Func<string?>>();
+        if (resource.GetCustomAttribute<System.CodeDom.Compiler.GeneratedCodeAttribute>()?.Tool ==
+                "System.Resources.Tools.StronglyTypedResourceBuilder" &&
+            resource.GetProperty("ResourceManager", flags) is { PropertyType: var managerType, GetMethod: { IsPublic: true } manager }
+            && managerType == typeof(ResourceManager))
+        {
+            var getManager = manager.CreateDelegate<Func<ResourceManager>>();
+            return culture => getManager().GetString(name, culture) ?? ReadResource(culture, read);
+        }
+        return culture => ReadResource(culture, read);
+    }
+
+    private static string? ReadResource(CultureInfo culture, Func<string?> read)
+    {
+        // Display の getter は任意の処理を持てる。リソース名からキーを推測しない。
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = culture;
+            return read();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    private sealed record EnumLabels(Func<object?,CultureInfo,string?>? Format);
+    private static readonly ConditionalWeakTable<Type,EnumLabels> enumLabels=new();
+    internal static Func<object?,CultureInfo,string?>? EnumFormatter(Type type)
+    {
+        type=Nullable.GetUnderlyingType(type)??type;
+        if(!type.IsEnum)return null;
+        return enumLabels.GetValue(type,BuildEnum).Format;
+    }
+
+    private static EnumLabels BuildEnum(Type type)
+    {
+        var labels=new Dictionary<object,Func<CultureInfo,string?>>();
+        foreach(var field in type.GetFields(BindingFlags.Public|BindingFlags.Static).OrderBy(f=>f.MetadataToken))
+        {
+            var label=Label(field);
+            if(label is not null)labels.TryAdd(field.GetValue(null)!,label);
+        }
+        Func<object?,CultureInfo,string?> exact=(value,culture)=>
+            value is not null&&labels.TryGetValue(value,out var label)?label(culture):null;
+        if(!type.IsDefined(typeof(FlagsAttribute),false))
+            return new(labels.Count==0?null:exact);
+        return (EnumLabels)typeof(ReflectionPresentation).GetMethod(nameof(BuildFlags),BindingFlags.NonPublic|BindingFlags.Static)!
+            .MakeGenericMethod(type).Invoke(null,[exact])!;
+    }
+
+    private static EnumLabels BuildFlags<T>(Func<object?,CultureInfo,string?> exact) where T:struct,Enum
+    {
+        Func<T, CultureInfo, string?> label = (value, culture) => exact(value, culture);
+        return new((value, culture) => value is T flag ? StructureFlags.Format(flag, culture, label) : null);
+    }
+}

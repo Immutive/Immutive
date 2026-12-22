@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+  <Project Path="src/Immutive.ValueCollections.Analyzers/Immutive.ValueCollections.Analyzers.csproj" />
+  <Project Path="tests/Immutive.ValueCollections.Tests/Immutive.ValueCollections.Tests.csproj" />
+  <Project Path="examples/QuickStart/QuickStart.csproj" />
+  <Project Path="benchmarks/Immutive.ValueCollections.Benchmarks/Immutive.ValueCollections.Benchmarks.csproj" />
+</Solution>

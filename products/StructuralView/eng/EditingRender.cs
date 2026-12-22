@@ -1,0 +1,471 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using EditingDomain;
+using Immutive.StructuralView;
+using Immutive.StructuralView.Blazor;
+using Immutive.StructuralView.Editing;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using Editor = Immutive.StructuralView.Blazor.StructureEditor<EditingDomain.Shipment, EditingDomain.ShipmentStructureEditing.Fields0>;
+
+using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new NoJs()).BuildServiceProvider();
+await CheckDiagnostics();
+await CheckValueList();
+await CheckGrid();
+await CheckBindingParity();
+foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
+{
+    var original = new Shipment(new(1, 2), [.. Enumerable.Range(1, count).Select(i => new Parcel(i, 5, 1))], 0m, "Box");
+    if (!args.Contains("--validation") || args.Contains("--views")) await CompareViews(original);
+    if (args.Contains("--views")) continue;
+    var optimized = await Render(original, false);
+    var baseline = await Render(original, true);
+    var page = await Render(original, false, count == 50 ? 5 : 50);
+    var reference = await Render(original, true, count == 50 ? 5 : 50);
+    if (!page.SequenceEqual(reference)) throw new Exception("Visible table differs from full evaluation.");
+    if (!optimized.SequenceEqual(baseline)) throw new Exception("Hidden table changed the rendered form.");
+}
+
+async Task<List<string>> Render(Shipment original, bool full, int size = 0)
+{
+    var session = Shipment.StructureSchema.BeginEdit(original, validation: args.Contains("--validation"));
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    // A custom policy must see every row. Use an unrestricted one as a reference implementation.
+    // 常に許可する独自ポリシーで全行を評価し、非表示タブの省略時と表示を照合する。
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = session, ["WarnOnLeave"] = false,
+        ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Shipment>
+        {
+            Tabs = size == 0, PageSize = size, Access = full ? _ => new(EditMode.Editable) : null
+        }
+    });
+    var root = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<Editor>(parameters));
+    List<string> output = [];
+    void Capture()
+    {
+        var html = Regex.Replace(root.ToHtmlString(), "sv-[0-9a-f]{32}-", "sv-id-");
+        if ((size == 0 ? html.Contains("sv-table") :
+            Regex.Matches(html, "scope=\"row\"").Count != size) || !html.Contains("Parcels")) throw new Exception("Wrong tab.");
+        output.Add(html);
+    }
+    var price = session.Fields.Parcels.ByKey(size == 0 ? 7 : original.Parcels.Length).Price;
+    var fields = new List<EditField<decimal>> { session.Fields.Fee };
+    if (size > 0) fields.Add(session.Fields.Parcels.ByKey(1).Price);
+    fields.Add(price);
+    foreach (var field in fields)
+    {
+        var times = new List<double>();
+        var bytes = new List<long>();
+        for (int i = 0; i < 9; i++)
+        {
+            await renderer.Dispatcher.InvokeAsync(() =>
+            {
+                long start = Stopwatch.GetTimestamp(), before = GC.GetAllocatedBytesForCurrentThread();
+                field.Set(i % 2 + 6m);
+                bytes.Add(GC.GetAllocatedBytesForCurrentThread() - before);
+                times.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                Capture();
+            });
+        }
+        Console.WriteLine($"rows={original.Parcels.Length} size={size} full={full} field={fields.IndexOf(field)} {field.Id} " +
+            $"{times.Skip(2).Order().ElementAt(3):F3} ms {bytes.Skip(2).Order().ElementAt(3)} B");
+    }
+    await renderer.Dispatcher.InvokeAsync(() =>
+    {
+        price.SetInput("1e-", _ => (false, 0m));
+        Capture();
+        if (!output[^1].Contains("1 error")) throw new Exception("Missing off-screen input error.");
+        session.Revert();
+        Capture();
+        if (output[^1].Contains("1 error")) throw new Exception("Stale error.");
+    });
+    return output;
+}
+
+async Task CompareViews(Shipment original)
+{
+    var queryRows = new List<string>();
+    foreach (string mode in new[] { "table", "linked", "template", "query", "headers" })
+    {
+        var session = Shipment.StructureSchema.BeginEdit(original);
+        var parcel = session.Fields.Parcels.ByKey(1);
+        var price = parcel.Price;
+        var headers = session.RowView(f => f.Parcels);
+        if (mode == "headers")
+        {
+            if (!headers.Filter(price.Id, ">=5") || !headers.Filter(parcel.Quantity.Id, ">0"))
+                throw new Exception("Header filter was not applied.");
+            headers.Sort(price.Id, true);
+            headers.GroupBy(parcel.Quantity.Id, true);
+        }
+        var layout = new EditorLayout<Shipment>
+        {
+            Tabs = false, PageSize = 50,
+            RowViews = mode == "query" ? [session.RowView(f => f.Parcels, r => r.Price.Value,
+                descending: true, filter: r => r.Price.Value >= 5 && r.Quantity.Value > 0,
+                group: r => r.Quantity.Value == 1 ? "Single" : "Multiple")] : mode == "headers" ? [headers] : []
+        };
+        // Render only. Input conversion and focus are checked in the browser.
+        // 描画を測定し、入力変換とフォーカスはブラウザーで確認する。
+        if (mode == "template")
+            layout.Field(Shipment.StructureFields.Parcels.All().Price, new(Template: input => builder =>
+            {
+                builder.OpenElement(0, "input");
+                builder.AddAttribute(1, "class", "unit-price");
+                builder.AddAttribute(2, "value", input.Text);
+                builder.AddAttribute(3, "onchange", (ChangeEventArgs e) => { input.Input(e.Value?.ToString() ?? ""); });
+                builder.CloseElement();
+            }));
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = session, ["WarnOnLeave"] = false, ["Layout"] = layout,
+            ["Language"] = System.Globalization.CultureInfo.InvariantCulture
+        });
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var roots = new List<Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent>();
+            for (int view = 0; view < (mode == "linked" ? 2 : 1); view++)
+                roots.Add(await renderer.RenderComponentAsync<Editor>(parameters));
+            long[] bytes = new long[7];
+            double[] times = new double[7];
+            for (int i = -2; i < times.Length; i++)
+            {
+                int value = 11001 + (i & 1);
+                long before = GC.GetAllocatedBytesForCurrentThread(), start = Stopwatch.GetTimestamp();
+                price.Set(value);
+                var elapsed = Stopwatch.GetElapsedTime(start);
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                if (i >= 0) { times[i] = elapsed.TotalMilliseconds; bytes[i] = allocated; }
+                foreach (var root in roots)
+                {
+                    var html = root.ToHtmlString();
+                    if (Regex.Matches(html, "scope=\"row\"").Count != 50 ||
+                        !html.Contains($"value=\"{value}\"") || !html.Contains("1 changed") ||
+                        (mode == "template" && Regex.Matches(html, "unit-price").Count != 50) ||
+                        (mode == "query" && (!html.Contains("Single") || !html.Contains("sv-sort"))))
+                        throw new Exception($"Stale or incomplete {mode} view");
+                    // Compare all visible row identities and rendered values outside the timed region.
+                    if (mode is "query" or "headers")
+                    {
+                        var startRow = html.IndexOf("<th scope=\"row\"", StringComparison.Ordinal);
+                        var rows = Regex.Replace(html[startRow..html.IndexOf("</tbody>", startRow, StringComparison.Ordinal)],
+                            "sv-[0-9a-f]{32}-", "sv-id-");
+                        if (mode == "query") queryRows.Add(rows);
+                        else if (rows != queryRows[i + 2] || !html.Contains("sv-toggle-group") ||
+                            !html.Contains($"({original.Parcels.Length})"))
+                            throw new Exception("Header query changed the page or the group count.");
+                    }
+                }
+            }
+            Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");
+        });
+    }
+}
+
+async Task CheckGrid()
+{
+    var deliveries = new Deliveries([new(7, 1, new("Tokyo", "HQ", 1), 9),
+        new(8, 1, new("Osaka", "West", 2), 10), new(9, 2, new("Tokyo", "East", 3), 15)]);
+    var edit = Deliveries.StructureSchema.BeginEdit(deliveries);
+    var query = edit.RowView(f => f.Orders);
+    var first = edit.Fields.Orders.ByKey(7);
+    string price = first.Price.Id, quantity = first.Quantity.Id, city = first.ShipTo.City.Id;
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false,
+        ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Deliveries>
+        {
+            RowViews = [query], PageSize = 2,
+            Conversions = new EditConversions().Add(first.Price, "¢", value => value * 100m, cents => cents / 100m)
+        }
+    });
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = await renderer.RenderComponentAsync<StructureEditor<Deliveries, DeliveriesStructureEditing.Fields0>>(parameters);
+        string Html() => root.ToHtmlString();
+        void ExpectKeys(params string[] keys)
+        {
+            var rows = Regex.Matches(Html(), @"<th scope=""row"">(\d+)");
+            if (!rows.Select(r => r.Groups[1].Value).SequenceEqual(keys))
+                throw new Exception($"Unexpected page after header action: {string.Join(",", keys)}");
+        }
+        ExpectKeys("7", "8");
+        if (!Html().Contains("Filter in stored units") || !Html().Contains("value=\"900\""))
+            throw new Exception("Converted prices must identify the stored units used by the filter.");
+        if (!Html().Contains("scope=\"colgroup\" colspan=\"3\"") || !Html().Contains("sv-sort"))
+            throw new Exception("Missing address band or sort buttons.");
+        query.Sort(quantity, false);
+        query.Sort(price, true, append: true);
+        ExpectKeys("8", "7");
+        if (!query.Filter(price, ">=10")) throw new Exception("Numeric filter rejected.");
+        ExpectKeys("8", "9");
+        if (query.Filter(price, ">=bad")) throw new Exception("Invalid filter accepted.");
+        ExpectKeys("8", "9");
+        query.GroupBy(city, true);
+        query.GroupBy(quantity, true);
+        if (Regex.Matches(Html(), "sv-toggle-group").Count != 4) throw new Exception("Missing nested group heading.");
+        query.ToggleGroup(8, 0);
+        ExpectKeys("9");
+        if (query.Rows().Count != 2 || edit.HasChanges) throw new Exception("Collapsing changed the result or draft.");
+        query.Clear();
+        query.Filter(price, ">99");
+        ExpectKeys();
+        if (!Html().Contains("sv-clear-grid")) throw new Exception("Cannot leave an empty filter result.");
+        query.Clear();
+        query.Sort(price, true);
+        first.Price.Set(22);
+        ExpectKeys("7", "9");
+        if (edit.Original.Orders[0].Price != 9 || first.Price.Value != 22 || edit.Fields.Orders.ByKey(9).Price.Value != 15)
+            throw new Exception("Changed the original or an adjacent row.");
+        edit.Revert();
+        ExpectKeys("9", "8");
+        var dispatch = Dispatch.StructureSchema.BeginEdit(new Dispatch([new(987654321, [new(7, "Pen", 5m, 1)])]));
+        var id = dispatch.FieldId(Dispatch.StructureFields.Depots.All().Id);
+        var hidden = true;
+        var nested = await renderer.RenderComponentAsync<StructureEditor<Dispatch, DispatchStructureEditing.Fields0>>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Session"] = dispatch, ["WarnOnLeave"] = false,
+                ["Layout"] = new EditorLayout<Dispatch>
+                {
+                    Tabs = false, RowViews = [dispatch.RowView(f => f.Depots.ByKey(987654321).Products)],
+                    Access = member => new(hidden && member.Id == id ? EditMode.Hidden : EditMode.Editable)
+                }
+            }));
+        var product = dispatch.Fields.Depots.ByKey(987654321).Products.ByKey(7);
+        product.Price.SetInput("-", _ => (false, 0m));
+        var html = nested.ToHtmlString();
+        if (html.Contains("987654321") || !html.Contains("Depots [#1] / Products [7] / Price"))
+            throw new Exception("A private key escaped into a nested heading, attribute or diagnostic.");
+        hidden = false;
+        product.Price.Set(8m);
+        if (!nested.ToHtmlString().Contains("Depots [987654321] / Products"))
+            throw new Exception("The authorized key did not return after permissions changed.");
+        var depots = Dispatch.StructureFields.Depots;
+        var reduced = Dispatch.StructureSchema.Transform(depots, d => d.Without(depots.Id))
+            .BeginEdit(dispatch.Original);
+        var excluded = await renderer.RenderComponentAsync<StructureEditor<Dispatch, DispatchStructureEditing.Fields0>>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Session"] = reduced, ["WarnOnLeave"] = false,
+                ["Layout"] = new EditorLayout<Dispatch> { Tabs = false }
+            }));
+        if (excluded.ToHtmlString().Contains("987654321") ||
+            !excluded.ToHtmlString().Contains("Depots [#1] / Products") ||
+            reduced.Fields.Depots.ByKey(987654321).Products.ByKey(7).Price.Value != 5m)
+            throw new Exception("An excluded key must remain usable for identity only.");
+    });
+    Console.WriteLine("Blazor grid header spans, multi-sort, typed filters, grouping and draft identity passed.");
+}
+
+async Task CheckBindingParity()
+{
+    var original = new Shipment(new(10, 20), [new(7, 5, 2), new(8, 6, 1)], 1, "Box");
+    var manual = ManualShipment.Begin(original);
+    var generated = Shipment.StructureSchema.BeginEdit(original);
+    var expected = await Exercise(manual, f => f.Parcels.ByKey(7).Price, f => f.Window.End, f => f.Note);
+    var actual = await Exercise(generated, f => f.Parcels.ByKey(7).Price, f => f.Window.End, f => f.Note);
+    if (!actual.SequenceEqual(expected)) throw new Exception("Manual and generated Shipment editors differ.");
+    Console.WriteLine($"Shipment bindings: {actual.Count} identical renders, validation, revert, commit OK");
+
+    async Task<List<string>> Exercise<F>(EditSession<Shipment, F> session, Func<F, EditField<decimal>> price,
+        Func<F, EditField<int>> end, Func<F, EditField<string?>> note) where F : IEditFields
+    {
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = session, ["WarnOnLeave"] = false,
+            ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+            ["Layout"] = new EditorLayout<Shipment> { Tabs = false }
+        });
+        var root = await renderer.Dispatcher.InvokeAsync(() =>
+            renderer.RenderComponentAsync<StructureEditor<Shipment, F>>(parameters));
+        var captures = new List<string>();
+        void Capture()
+        {
+            var html = Regex.Replace(root.ToHtmlString(), "sv-[0-9a-f]{32}-", "sv-id-");
+            if (!html.Contains("Box") || Regex.Matches(html, "scope=\"row\"").Count != 2)
+                throw new Exception("Incomplete Shipment form.");
+            captures.Add(html);
+        }
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            Capture();
+            price(session.Fields).Set(12m);
+            end(session.Fields).Set(5);
+            Capture();
+            if (session.Problems.Count == 0 || !captures[^1].Contains("sv-changed") ||
+                await session.CommitAsync((_, _) => throw new Exception("Invalid window reached storage.")))
+                throw new Exception("Missing changes or validation.");
+            session.Revert();
+            Capture();
+            if (session.HasChanges || session.Problems.Count != 0) throw new Exception("Revert failed.");
+            session.Batch(f => { price(f).Set(12m); end(f).Set(21); note(f).Set("Box 2"); });
+            Capture();
+            if (!await session.CommitAsync((value, _) => Task.FromResult<Shipment?>(value)) ||
+                session.HasChanges || session.Original is not { Window.End: 21, Note: "Box 2" } ||
+                session.Original.Parcels[0].Total != 24 || session.Original.Parcels[1] != original.Parcels[1])
+                throw new Exception("Wrong baseline.");
+            Capture();
+        });
+        return captures;
+    }
+}
+
+async Task CheckDiagnostics()
+{
+    var edit = Bill.StructureSchema.BeginEdit(new Bill(1, 1));
+    edit.Fields.Price.Set(11);
+    if (await edit.CommitAsync((_, _) => throw new Exception("Invalid bill reached storage.")))
+        throw new Exception("Accepted an invalid computed value.");
+    var fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+    async Task<string> RenderBill(EditMode mode = EditMode.Editable)
+    {
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = edit, ["WarnOnLeave"] = false,
+            ["ProblemText"] = (Func<EditProblem, string>)(p => mode == EditMode.Hidden
+                ? throw new Exception("Resolved a hidden diagnostic.") : p.Message),
+            ["Language"] = fr, ["Culture"] = System.Globalization.CultureInfo.InvariantCulture,
+            ["Labels"] = new StructureLabels
+            {
+                ResourceResolver = (key, culture) => (key, culture.Name) switch
+                {
+                    ("EditorLabels.Save", "fr-FR") => "Enregistrer",
+                    ("EditorLabels.CountOne", "fr-FR") => "{0} modification, {1} erreur",
+                    ("EditorLabels.Restricted", "fr-FR") => "Non visible",
+                    _ => null
+                }
+            },
+            ["Layout"] = new EditorLayout<Bill>
+            {
+                Access = m => new(m.Id == Bill.StructureFields.Total.Id ? mode : EditMode.Editable)
+            }
+        });
+        var root = await renderer.Dispatcher.InvokeAsync(() =>
+            renderer.RenderComponentAsync<StructureEditor<Bill, BillStructureEditing.Fields0>>(parameters));
+        return await renderer.Dispatcher.InvokeAsync(() => root.ToHtmlString());
+    }
+    var visible = await RenderBill();
+    if (!visible.Contains("TotalExceedsLimit") || !visible.Contains("1 modification, 1 erreur") ||
+        !visible.Contains("Enregistrer") || !visible.Contains("General") ||
+        !visible.Contains("aria-invalid=\"true\" tabindex=\"-1\""))
+        throw new Exception("Computed error, French labels or fallback missing.");
+    var disabled = await RenderBill(EditMode.Disabled);
+    if (!disabled.Contains("TotalExceedsLimit") || disabled.Contains("class=\"sv-error\""))
+        throw new Exception("Disabled field should explain the problem without offering focus.");
+    var hidden = await RenderBill(EditMode.Hidden);
+    if (hidden.Contains("TotalExceedsLimit") || !hidden.Contains("Non visible"))
+        throw new Exception("Restricted diagnostic not redacted.");
+    edit.Fields.Price.Set(2);
+    edit.ValidateWith(f => [f.Price.Problem("Review price", warning: true),
+        f.Price.Problem("Price error one"), f.Price.Problem("Price error two")]);
+    var multiple = await RenderBill();
+    if (!multiple.Contains("Review price") || !multiple.Contains("Price error one") ||
+        !multiple.Contains("Price error two") || multiple.Contains("TotalExceedsLimit"))
+        throw new Exception("Lost or stale diagnostics.");
+    Console.WriteLine("Computed, restricted and simultaneous diagnostics, custom UI language and fallback passed.");
+}
+
+async Task CheckValueList()
+{
+    var edit = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false, ["Layout"] = new EditorLayout<Scores> { Tabs = false }
+    });
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = await renderer.RenderComponentAsync<StructureEditor<Scores, ScoresStructureEditing.Fields0>>(parameters);
+        void Expect(params string[] expected)
+        {
+            var html = root.ToHtmlString();
+            var table = html[html.IndexOf("<tbody>", StringComparison.Ordinal)..html.IndexOf("</tbody>", StringComparison.Ordinal)];
+            var inputs = Regex.Matches(table, @"<input [^>]*value=""([^""]*)""");
+            var labels = Regex.Matches(table, @"<th scope=""row"">(-?\d+)");
+            if (!labels.Select(m => int.Parse(m.Groups[1].Value)).SequenceEqual(Enumerable.Range(0, expected.Length)) ||
+                !inputs.Select(m => m.Groups[1].Value).SequenceEqual(expected))
+                throw new Exception("Wrong scalar row order or value: " + table);
+        }
+        var rows = edit.Fields.Values;
+        Expect("5", "5");
+        var second = rows.ByIndex(1);
+        second.Set(6);
+        Expect("5", "6");
+        rows.Move(1, 0);
+        Expect("6", "5");
+        rows.Add(7);
+        Expect("6", "5", "7");
+        rows.RemoveAt(1);
+        Expect("6", "7");
+        second.SetInput("-", _ => (false, 0));
+        Expect("-", "7");
+        if (!root.ToHtmlString().Contains("class=\"sv-error\""))
+            throw new Exception("Missing conversion error after row move.");
+        rows.RevertAll();
+        Expect("5", "5");
+    });
+
+    // Collection validation can include any value, even one on another page.
+    var invalid = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+    var secondScore = invalid.Fields.Values.ByIndex(1);
+    secondScore.Set(-1);
+    if (await invalid.CommitAsync((_, _) => throw new Exception("Invalid scores reached storage.")))
+        throw new Exception("Accepted a negative score.");
+    var problem = invalid.Problems.Single();
+    var cell = secondScore.Problem("test").Target;
+    async Task CheckMessage(EditorLayout<Scores> layout, string message, bool visible = false)
+    {
+        var view = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = invalid, ["WarnOnLeave"] = false, ["Layout"] = layout,
+            ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+            ["ProblemText"] = (Func<EditProblem, string>)(p => visible
+                ? p.Message : throw new Exception("Resolved a partial list diagnostic."))
+        });
+        await using var app = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        await app.Dispatcher.InvokeAsync(async () =>
+        {
+            var ui = await app.RenderComponentAsync<StructureEditor<Scores, ScoresStructureEditing.Fields0>>(view);
+            var html = ui.ToHtmlString();
+            if (Regex.Matches(html, Regex.Escape(message)).Count != (visible ? 1 : 0) ||
+                html.Contains("A restricted or unavailable field needs attention.") == visible)
+                throw new Exception("Scalar list diagnostic or fallback missing or repeated: " + html);
+        });
+    }
+    const string message = "Scores must be non-negative.";
+    await CheckMessage(new() { Tabs = false }, message, visible: true);
+    await CheckMessage(new() { Tabs = false, PageSize = 1 }, message);
+    await CheckMessage(new() { Tabs = false, ShowRow = (_, key) => key != "1" }, message);
+    await CheckMessage(new() { Tabs = false, Access = m =>
+        new(m.Address == problem.Target || m.Address == cell ? EditMode.Hidden : EditMode.Editable) }, message);
+    await CheckMessage(new() { Tabs = false, Access = m => new(EditMode.Editable, m.Address != cell) }, message);
+    secondScore.Set(10);
+    invalid.ValidateWith(_ => [new EditProblem(problem.Target, "Check scores", Warning: true)]);
+    await CheckMessage(new() { Tabs = false }, "Check scores", visible: true);
+    await CheckMessage(new() { Tabs = false, PageSize = 1 }, "Check scores");
+    Console.WriteLine("Blazor scalar list order, errors and restricted collection messages passed.");
+}
+
+[GenerateStructureSchema("bill"), GenerateStructureEdits]
+public sealed record Bill(int Quantity, int Price)
+{
+    [System.ComponentModel.DataAnnotations.Range(1, 10, ErrorMessage = "TotalExceedsLimit")]
+    public int Total => Quantity * Price;
+}
+
+sealed class NoJs : IJSRuntime
+{
+    public ValueTask<T> InvokeAsync<T>(string id, object?[]? args) => throw new NotSupportedException();
+    public ValueTask<T> InvokeAsync<T>(string id, CancellationToken token, object?[]? args) => throw new NotSupportedException();
+}

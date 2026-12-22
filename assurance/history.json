@@ -1,0 +1,29 @@
+[
+  {
+    "id": "Immutive.ValueCollections",
+    "version": "1.0.2",
+    "stage": "published-record",
+    "commit": "2c6d8df402c945f00ce9177dc5400ac8cce871be2f529ff42533ed992c83a4b6",
+    "sha256": "874985af79d5e1d1478ba3b46e34fd2c6e02c0a40874ef5e66fd1f3c81866fa6",
+    "summary": "GitHub Release · Linux .NET 10 784/784 · Windows .NET Framework 4.8 501/501",
+    "source": "https://github.com/Immutive/ValueCollections/blob/e7c9f16eea8d0a54ef2c1923a71186b09078300b55e825a4c9827672d2ee0abf/docs/quality/1.0.2.md"
+  },
+  {
+    "id": "Immutive.Invariants",
+    "version": "0.4.0-qa.g5a9c80ac747e",
+    "stage": "candidate-record",
+    "commit": "5a9c80ac747e6074eaf8fb73b40663b8b6047cd623a248820c3e9eb9a1fb6384",
+    "sha256": "63f8a48187da2d097e1d6026ac84dd44c2342d26eb4f5c9a88773d7a81645bfb",
+    "summary": "Linux · .NET 10/11 · Runtime lines 63/80 · branches 53/70 per target",
+    "source": "https://github.com/Immutive/StructuralView/blob/8c78cbcb2a141e0f4ad2e3cabb6bcfa68e84597dc258b6f2ee0d55b393e679b7/next/quality/invariants/quality.json"
+  },
+  {
+    "id": "Immutive.Immutability",
+    "version": "0.1.0-dev.1",
+    "stage": "candidate-record",
+    "commit": "a285be757a42b7f54dfe5475c85daed44408f4909daee396602d06743bf44a9b",
+    "sha256": "01633c7f82dc8b97f41cfb4730269bc3bf8c9d181153b0ad32c275e4efc979c9",
+    "summary": "Linux · SDK 10/11 · 62 cases × 2 · 0 mismatches",
+    "source": "https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/evidence/quality/0.1.0-dev.1/final.json"
+  }
+]

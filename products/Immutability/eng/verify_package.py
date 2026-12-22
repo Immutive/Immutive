@@ -1,0 +1,275 @@
+"""Verify the packed analyzer in clean, offline SDK consumers (standard library only)."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+ID = "Immutive.Immutability"
+VERSION = "0.1.0-dev.1"
+PACKAGE = f"{ID}.{VERSION}.nupkg"
+DLL = f"analyzers/dotnet/cs/{ID}.Analyzers.dll"
+REPOSITORY = "https://github.com/Immutive/Immutive"
+SDKS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
+MUTABLE, UNKNOWN = "IMM001", "IMM002"
+MESSAGES = {
+    MUTABLE: "contains mutable state",
+    UNKNOWN: "contains state whose immutability is unknown",
+}
+
+# One declaration per line so that both diagnostic name and source location are checked.
+HEADER = """using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Immutive.Immutability;
+namespace Other {
+    sealed class ImmutableAttribute : Attribute {}
+    sealed class List<T> {}
+    sealed class ImmutableArray<T> {}
+    sealed class Guid {}
+}
+enum Color { Blue }
+class Parent {}
+"""
+CASES = {
+    "Unmarked": (None, "sealed record Unmarked(int[] Items);"),
+    "OtherMarker": (None, "[Other.Immutable] sealed record OtherMarker(int[] Items);"),
+    "OptedIn": (MUTABLE, "[Immutable] sealed record OptedIn(int[] Items);"),
+    "Empty": (None, "[Immutable] sealed class Empty {}"),
+    "Scalars": (None, "[Immutable] sealed record Scalars(int Id, long N, double X, string Name, bool B, decimal Price, Color C);"),
+    "Dates": (None, "[Immutable] sealed record Dates(Guid Id, DateOnly D, TimeOnly T, DateTime U, DateTimeOffset V, TimeSpan S);"),
+    "NullableCase": (None, "[Immutable] sealed record NullableCase(int? Id, DateOnly? D, Guid? Key);"),
+    "QueueCase": (MUTABLE, "[Immutable] sealed record QueueCase(Queue<int> Items);"),
+    "StackCase": (MUTABLE, "[Immutable] sealed record StackCase(Stack<int> Items);"),
+    "ListCase": (MUTABLE, "[Immutable] sealed record ListCase(List<int> Items);"),
+    "MapCase": (MUTABLE, "[Immutable] sealed record MapCase(Dictionary<string, int> Items);"),
+    "SetCase": (MUTABLE, "[Immutable] sealed record SetCase(HashSet<int> Items);"),
+    "View": (UNKNOWN, "[Immutable] sealed record View(IReadOnlyList<int> Items);"),
+    "SafeArray": (None, "[Immutable] sealed record SafeArray(ImmutableArray<Scalars> Items);"),
+    "SafeList": (None, "[Immutable] sealed record SafeList(ImmutableList<Dates> Items);"),
+    "ArrayOfLists": (MUTABLE, "[Immutable] sealed record ArrayOfLists(ImmutableArray<List<int>> Items);"),
+    "ListOfArrays": (MUTABLE, "[Immutable] sealed record ListOfArrays(ImmutableList<int[]> Items);"),
+    "NestedView": (UNKNOWN, "[Immutable] sealed record NestedView(ImmutableList<ImmutableArray<View>> Items);"),
+    "Transit": (MUTABLE, "[Immutable] sealed record Transit(ListCase Value);"),
+    "ValueLike": (None, "sealed record ValueLike(int Id);"),
+    "Unverified": (UNKNOWN, "[Immutable] sealed record Unverified(ValueLike Value);"),
+    "Setter": (MUTABLE, "[Immutable] sealed class Setter { public int X { get; set; } }"),
+    "Cache": (MUTABLE, "[Immutable] sealed class Cache { private int n; public int Next() => ++n; }"),
+    "Mixed": (MUTABLE, "[Immutable] sealed record Mixed(ValueLike Unverified, List<int> Items);"),
+    "Point": (None, "[Immutable] readonly struct Point { public readonly int X; public Point(int x) => X = x; }"),
+    "Alias": (MUTABLE, "[Immutable] readonly ref struct Alias { public readonly ref int Value; public Alias(ref int x) { Value = ref x; } }"),
+    "ReadAlias": (UNKNOWN, "[Immutable] readonly ref struct ReadAlias { public readonly ref readonly int Value; public ReadAlias(ref int x) { Value = ref x; } }"),
+    "Counter": (MUTABLE, "[Immutable] struct Counter { public int N; public Counter(int n) => N = n; }"),
+    "Open": (UNKNOWN, "[Immutable] class Open {}"),
+    "Derived": (UNKNOWN, "[Immutable] sealed class Derived : Parent {}"),
+    "FakeGuid": (UNKNOWN, "[Immutable] sealed record FakeGuid(Other.Guid Id);"),
+    "FakeArray": (UNKNOWN, "[Immutable] sealed record FakeArray(Other.ImmutableArray<int> Items);"),
+    "FakeList": (UNKNOWN, "[Immutable] sealed record FakeList(Other.List<int> Items);"),
+    "Generic": (UNKNOWN, "[Immutable] sealed record Generic<T>(T Value);"),
+    "Link": (None, "[Immutable] sealed record Link(Link? Next, int Id);"),
+    "BadLink": (MUTABLE, "[Immutable] sealed record BadLink(BadLink? Next, int[] Items);"),
+}
+# Shared subgraphs would take exponential time if every incoming edge were expanded.
+for n in range(26):
+    child = f"Layer{n - 1}" if n else "int"
+    CASES[f"Layer{n}"] = (None, f"[Immutable] sealed record Layer{n}({child} Left, {child} Right);")
+SOURCE = HEADER + "".join(line + "\n" for _, line in CASES.values())
+LINES = dict(enumerate(CASES, len(HEADER.splitlines()) + 1))
+EXPECTED = {name: code for name, (code, _) in CASES.items()}
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def inspect_package(feed, commit):
+    check(re.fullmatch("[0-9a-f]{40}(?:[0-9a-f]{24})?", commit), "Expected a full Git commit SHA")
+    package = feed / PACKAGE
+    check(list(feed.iterdir()) == [package] and package.is_file() and not package.is_symlink(),
+          f"Feed must contain only {PACKAGE}")
+    with ZipFile(package) as archive:
+        names = archive.namelist()
+        check(len(names) == len(set(n.casefold() for n in names)), "Duplicate package entries")
+        spec = ID + ".nuspec"
+        check(DLL in names and spec in names, "Missing analyzer or nuspec")
+        for name in names:
+            check(name in (DLL, spec, "_rels/.rels", "[Content_Types].xml", "LICENSE", "LICENSE.txt",
+                           "README.md", "README.ja.md", "icon.png")
+                  or re.fullmatch(r"package/services/metadata/core-properties/(?:nuget|[a-fA-F0-9]+)\.psmdcp", name),
+                  f"Unexpected asset {name}")
+        check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
+        root = ET.fromstring(archive.read(spec))
+        metadata, = root.findall("{*}metadata")
+        for field, expected in (("id", ID), ("version", VERSION)):
+            value, = metadata.findall("{*}" + field)
+            check(value.text == expected, f"Unexpected {field}")
+        repo, = metadata.findall("{*}repository")
+        check(repo.get("url") == REPOSITORY and repo.get("commit") == commit, "Repository mismatch")
+        check(not root.findall(".//{*}dependency"), "Analyzer must have no package dependencies")
+    return hashlib.sha256(package.read_bytes()).hexdigest()
+
+
+def counts(actual):
+    return {
+        "cases": len(EXPECTED),
+        "expected": sum(bool(x) for x in EXPECTED.values()),
+        "actual": sum(bool(x) for x in actual.values()),
+        "false_positives": sum(not x and bool(actual[k]) for k, x in EXPECTED.items()),
+        "false_negatives": sum(bool(x) and not actual[k] for k, x in EXPECTED.items()),
+        "wrong_rule": sum(bool(x and actual[k] and actual[k] != x) for k, x in EXPECTED.items()),
+    }
+
+
+def parse_sarif(report):
+    # Console loggers can repeat warnings in the final build summary. Use compiler events.
+    actual = dict.fromkeys(CASES)
+    run, = report["runs"]
+    for item in run["results"]:
+        if item.get("level") in ("note", "none"):
+            continue
+        code = item["ruleId"]
+        check(code in MESSAGES and item.get("level") == "warning", f"Unexpected diagnostic: {item}")
+        loc, = item["locations"]
+        location = loc["physicalLocation"]
+        check(location["artifactLocation"]["uri"].split("/")[-1] == "Models.cs", str(item))
+        name = LINES.get(location["region"]["startLine"])
+        check(name and item["message"]["text"] == name + " " + MESSAGES[code], str(item))
+        check(actual[name] is None, f"Duplicate compiler event: {item}")
+        actual[name] = code
+    return actual
+
+
+def self_tests():
+    """Mutate synthetic packages and logs. Never change the supplied feed."""
+    sha = "1" * 40
+    xml = (f'<package><metadata><id>{ID}</id><version>{VERSION}</version>'
+           f'<repository url="{REPOSITORY}" commit="{sha}"/></metadata></package>')
+    rejected = 0
+
+    def reject(fn):
+        nonlocal rejected
+        try:
+            fn()
+        except ValueError:
+            rejected += 1
+        else:
+            raise AssertionError("Invalid fixture passed verification")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        feed = Path(tmp)
+
+        def fixture(spec=xml, dll=DLL, extra=None):
+            with ZipFile(feed / PACKAGE, "w") as archive:
+                archive.writestr(ID + ".nuspec", spec)
+                archive.writestr(dll, b"MZ")
+                if extra:
+                    archive.writestr(extra, b"MZ")
+            inspect_package(feed, sha)
+
+        fixture()
+        fixture(extra="package/services/metadata/core-properties/nuget.psmdcp")
+        reject(lambda: fixture(extra="package/services/metadata/core-properties/surprise.psmdcp"))
+        reject(lambda: inspect_package(feed, "2" * 40))
+        (feed / "extra.nupkg").touch()
+        reject(fixture)
+        (feed / "extra.nupkg").unlink()
+        reject(lambda: fixture(xml.replace(ID, "Other")))
+        reject(lambda: fixture(xml.replace(VERSION, "1.0.0")))
+        reject(lambda: fixture(xml.replace(REPOSITORY, "https://example.invalid")))
+        reject(lambda: fixture(xml.replace("</metadata>", '<dependencies><dependency id="X"/></dependencies></metadata>')))
+        reject(lambda: fixture(dll="other.dll"))
+        reject(lambda: fixture(extra="lib/net10.0/runtime.dll"))
+        reject(lambda: fixture(extra="analyzers/dotnet/cs/Unexpected.dll"))
+
+    def event(row, name, code):
+        return {"level": "warning", "ruleId": code, "message": {"text": name + " " + MESSAGES[code]},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": "Models.cs"},
+                                                     "region": {"startLine": row}}}]}
+
+    def parse(items):
+        return parse_sarif({"runs": [{"results": items}]})
+
+    sample = [event(row, name, EXPECTED[name]) for row, name in LINES.items() if EXPECTED[name]]
+    check(parse(sample) == EXPECTED, "Compiler report parser failed")
+    reject(lambda: parse(sample + sample))
+    reject(lambda: parse([{"level": "warning", "ruleId": "AD0001"}]))
+    reject(lambda: parse([event(min(LINES), "OptedIn", MUTABLE)]))
+    check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
+    return rejected + 3
+
+
+def consume(feed, sha256, sdk, tfm):
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        cache = root / "packages"
+        env = dict(os.environ, DOTNET_CLI_HOME=tmp, NUGET_PACKAGES=str(cache),
+                   NUGET_HTTP_CACHE_PATH=str(root / "http"), DOTNET_CLI_UI_LANGUAGE="en-US",
+                   DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1")
+        (root / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "disable"}}))
+        config = ET.Element("configuration")
+        sources = ET.SubElement(config, "packageSources")
+        ET.SubElement(sources, "clear")
+        ET.SubElement(sources, "add", key="local", value=str(feed))
+        ET.ElementTree(config).write(root / "NuGet.Config")
+        (root / "Models.cs").write_text(SOURCE)
+        (root / "Consumer.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>{tfm}</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <DisableImplicitNuGetFallbackFolder>true</DisableImplicitNuGetFallbackFolder>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <ErrorLog>$(MSBuildProjectDirectory)/compiler.sarif,version=2.1</ErrorLog>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="{ID}" Version="[{VERSION}]" PrivateAssets="all" />
+  </ItemGroup>
+</Project>""")
+
+        def run(*args):
+            proc = subprocess.run(["dotnet", *args], cwd=root, env=env, timeout=120, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            check(proc.returncode == 0, proc.stdout)
+            return proc.stdout
+
+        check(run("--version").strip() == sdk, f"Wrong SDK for {tfm}")
+        restore = run("restore", "--configfile", "NuGet.Config", "--no-http-cache", "--source", str(feed),
+                      "-tl:off", "-clp:NoSummary", "-v:minimal")
+        check(not re.search(r"\b(?:warning|error)\b", restore, re.I), restore)
+        cached = cache / ID.lower() / VERSION / PACKAGE.lower()
+        check(hashlib.sha256(cached.read_bytes()).hexdigest() == sha256, "Restored package differs")
+        run("build", "--no-restore", "-c", "Release", "-tl:off", "-v:minimal")
+        actual = parse_sarif(json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig")))
+        return dict(sdk=sdk, tfm=tfm, expected=EXPECTED, actual=actual, counts=counts(actual))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("feed", type=Path)
+    parser.add_argument("commit")
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    check(args.feed.is_absolute(), "Expected absolute feed path")
+    tests = self_tests()
+    digest = inspect_package(args.feed, args.commit)
+    sdks = [consume(args.feed, digest, *target) for target in SDKS]
+    totals = {key: sum(run["counts"][key] for run in sdks) for key in sdks[0]["counts"]}
+    passed = all(run["expected"] == run["actual"] for run in sdks)
+    result = dict(id=ID, version=VERSION, sha256=digest, repository=REPOSITORY, commit=args.commit,
+                  self_tests=tests, sdks=sdks, totals=totals, passed=passed)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps(totals))
+    check(passed, f"Unexpected diagnostics: {result}")
+
+
+if __name__ == "__main__":
+    main()

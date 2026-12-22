@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Estimate_Net" xml:space="preserve"><value>商品代</value></data>
+  <data name="Freight" xml:space="preserve"><value>送料</value></data>
+  <data name="Estimate_Tax" xml:space="preserve"><value>税額</value></data>
+  <data name="Offer_Total" xml:space="preserve"><value>合計</value></data>
+  <data name="Offer_Lines" xml:space="preserve"><value>明細</value></data>
+  <data name="Offer_Rates" xml:space="preserve"><value>料率</value></data>
+  <data name="ChargeKind_Standard" xml:space="preserve"><value>通常</value></data>
+  <data name="ChargeKind_Special" xml:space="preserve"><value>特別</value></data>
+  <data name="OrderExample_Charge_Id" xml:space="preserve"><value>番号</value></data>
+  <data name="OrderExample_Charge_Kind" xml:space="preserve"><value>種類</value></data>
+  <data name="Join" xml:space="preserve"><value></value></data>
+</root>

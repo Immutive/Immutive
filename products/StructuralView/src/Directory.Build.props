@@ -1,0 +1,12 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Immutive.Invariants' or '$(MSBuildProjectName)' == 'Immutive.Invariants.Generator'">
+    <Version>$(InvariantsVersion)</Version>
+    <FileVersion>$(Version.Split('-')[0]).0</FileVersion>
+    <AssemblyVersion>$([System.Version]::Parse('$(Version.Split('-')[0])').Major).0.0.0</AssemblyVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>embedded</DebugType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+</Project>

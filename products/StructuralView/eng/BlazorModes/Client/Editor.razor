@@ -1,0 +1,146 @@
+@using System.Globalization
+@using EditingDomain
+@using Immutive.StructuralView.Blazor
+@using Immutive.StructuralView.Editing
+@using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+
+<main lang="@Language.Name" data-renderer="@RendererInfo.Name" data-interactive="@RendererInfo.IsInteractive.ToString()">
+    @* <snippet blazorEditor> *@
+    <label><input type="checkbox" @bind="japanese" /> Japanese</label>
+    <StructureEditor Session="@edit" OnCommit="@Accept"
+                     Language="@Language" Culture="@Language" />
+    @* </snippet> *@
+    <button disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">Undo</button>
+    <button disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">Redo</button>
+    <label>Saved quantity <output id="saved">@edit.Original.Parcels[0].Quantity</output></label>
+    <label><input type="checkbox" @bind="custom" /> Customize</label>
+    @if (custom)
+    {
+        <section aria-label="Second view">
+            @* <snippet blazorSecond> *@
+            <StructureEditor Session="@edit" Layout="@Customize()"
+                             Language="@Language" Culture="@Language" WarnOnLeave="false" />
+            @* </snippet> *@
+        </section>
+    }
+
+    @if (scores is null)
+    {
+        <button @onclick="OpenScores">Edit scores</button>
+    }
+    else
+    {
+        <section aria-labelledby="scores-heading">
+            <h2 id="scores-heading">Scores</h2>
+            <StructureEditor Session="@scores" Layout="@scoreLayout" OnCommit="@AcceptScores"
+                             Language="@Language" Culture="@Language" />
+            <button @onclick="() => scores.Fields.Values.Move(1, 0)">Move second score up</button>
+            <button disabled="@(!scores.CanUndo)" @onclick="() => scores.Undo()">Undo</button>
+            <p>Saved scores <output aria-label="Saved scores">[@string.Join(", ", scores.Original.Values)]</output></p>
+        </section>
+    }
+    @if (timing is null)
+    {
+        <button @onclick="OpenTiming">Edit seconds</button>
+    }
+    else
+    {
+        <section aria-label="Timing">
+            <label><input type="checkbox" @bind="seconds" /> Seconds</label>
+            <StructureEditor Session="@timing" Layout="@(seconds ? asSeconds : asMilliseconds)"
+                             Culture="@CultureInfo.InvariantCulture" Language="@Language" OnCommit="@SaveTiming" />
+            <output id="milliseconds">@timing.Original.Samples[0].Milliseconds</output>
+        </section>
+    }
+</main>
+
+@code {
+    // <snippet blazorSession>
+    private bool japanese;
+    private CultureInfo Language => CultureInfo.GetCultureInfo(japanese ? "ja-JP" : "en-US");
+
+    private readonly ShipmentEditSession edit = Shipment.StructureSchema.BeginEdit(
+        new Shipment(new(10, 20), [new(7, 5m, 2), new(8, 9m, 3)], 1m, "Box"));
+
+    private static Task<Shipment?> Accept(Shipment value, CancellationToken token) =>
+        Task.FromResult<Shipment?>(value);
+    // </snippet>
+
+    private bool custom;
+
+    // <snippet blazorLayout>
+    private EditRowView? rows;
+    private EditorLayout<Shipment> Customize()
+    {
+        var fields = Shipment.StructureFields;
+        rows ??= edit.RowView(f => f.Parcels,
+            orderBy: r => r.Price.Value, descending: true,
+            filter: r => r.Price.Value >= 5m,
+            group: r => r.Quantity.Value >= 3 ? "3+" : "≤ 2");
+        return new EditorLayout<Shipment>
+        {
+            Tabs = false, Columns = 2, PageSize = 1, RowViews = [rows],
+            Access = m => new(m.Id == edit.Fields.Fee.Id
+                ? EditMode.ReadOnly : EditMode.Editable)
+        }.Field(fields.Window.Start, new FieldStyle(Order: -1))
+         .Field(fields.Fee, new FieldStyle(Label: japanese ? "送料（参照のみ）" : "Fee (read only)"))
+         .Field(fields.Note, new FieldStyle(Label: japanese ? "備考" : "Note", Template: NoteBox));
+    }
+    // </snippet>
+
+    // <snippet blazorNote>
+    private RenderFragment<EditorInput> NoteBox => input =>
+        @<textarea @ref="input.Element" id="@input.Id" aria-label="@input.Label"
+            aria-invalid="@(input.Invalid ? "true" : "false")"
+            aria-describedby="@(input.Invalid ? input.Id + "-error" : null)"
+            value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />;
+    // </snippet>
+
+    private readonly EditorLayout<Scores> scoreLayout = new() { Tabs = false };
+    private ScoresEditSession? scores;
+
+    private TimingLogEditSession? timing;
+    private bool seconds = true;
+    private EditorLayout<TimingLog>? asSeconds;
+    private readonly EditorLayout<TimingLog> asMilliseconds = new() { Tabs = false };
+
+    private void OpenTiming()
+    {
+        timing = TimingLog.StructureSchema.BeginEdit(new TimingLog([new(7, 1500), new(8, 1501)], "A"));
+        asSeconds = new()
+        {
+            Tabs = false,
+            Conversions = TimingLog.Seconds(timing.Fields.Samples.ByKey(7).Milliseconds)
+        };
+        asSeconds.Field(TimingLog.StructureFields.Samples.All().Milliseconds, new(Label: "Seconds"));
+        timing.Changed += Refresh;
+    }
+
+    private static Task<TimingLog?> SaveTiming(TimingLog value, CancellationToken token) =>
+        Task.FromResult<TimingLog?>(value);
+
+    private void OpenScores()
+    {
+        scores = Scores.StructureSchema.BeginEdit(new Scores([5, 5]));
+        scores.EnableHistory(8);
+        scores.Changed += Refresh;
+    }
+
+    protected override void OnInitialized()
+    {
+        edit.EnableHistory(8);
+        edit.Changed += Refresh;
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+    public void Dispose()
+    {
+        edit.Changed -= Refresh;
+        if (scores is not null) scores.Changed -= Refresh;
+        if (timing is not null) timing.Changed -= Refresh;
+    }
+
+    private static Task<Scores?> AcceptScores(Scores value, CancellationToken token) =>
+        Task.FromResult<Scores?>(value);
+}

@@ -1,0 +1,33 @@
+{
+  "diff": [
+    "diff --git a/products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs b/products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs\n",
+    "index 1851782..2f7a499 100644\n",
+    "--- a/products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs\n",
+    "+++ b/products/Immutability/eng/poc-imm/Analyzer/SnapshotAnalyzer.cs\n",
+    "@@ -20,7 +20,11 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer\n",
+    "             var list=compilation.GetTypeByMetadataName(\"System.Collections.Generic.List`1\");\n",
+    "             var dictionary=compilation.GetTypeByMetadataName(\"System.Collections.Generic.Dictionary`2\");\n",
+    "             var set=compilation.GetTypeByMetadataName(\"System.Collections.Generic.HashSet`1\");\n",
+    "-            var date=compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName(\"System.DateOnly\");\n",
+    "+            // Resolve only in the core library so a source type cannot shadow a trusted scalar.\n",
+    "+            var core=compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly;\n",
+    "+            var scalars=new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);\n",
+    "+            foreach(var name in new[]{\"System.DateOnly\",\"System.Guid\",\"System.DateTimeOffset\",\"System.TimeSpan\",\"System.TimeOnly\"})\n",
+    "+                if(core.GetTypeByMetadataName(name) is { } scalar) scalars.Add(scalar);\n",
+    "             var array=compilation.GetTypeByMetadataName(\"System.Collections.Immutable.ImmutableArray`1\");\n",
+    "             bool Marked(INamedTypeSymbol t)=> t.GetAttributes().Any(a=>marker!=null && SymbolEqualityComparer.Default.Equals(a.AttributeClass,marker));\n",
+    "             start.RegisterSymbolAction(ctx=>{\n",
+    "@@ -32,8 +36,9 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer\n",
+    "             // 0 verified within this field model, 1 unknown, 2 mutable\n",
+    "             int Inspect(ITypeSymbol symbol,HashSet<ITypeSymbol> path)\n",
+    "             {\n",
+    "-                if(symbol.TypeKind==TypeKind.Enum || SymbolEqualityComparer.Default.Equals(symbol,date)) return 0;\n",
+    "-                if(symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal or SpecialType.System_Int32 or SpecialType.System_String) return 0;\n",
+    "+                if(symbol.TypeKind==TypeKind.Enum || scalars.Contains(symbol)) return 0;\n",
+    "+                if(symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal or SpecialType.System_Int32\n",
+    "+                    or SpecialType.System_Int64 or SpecialType.System_Double or SpecialType.System_DateTime or SpecialType.System_String) return 0;\n",
+    "                 if(symbol is IArrayTypeSymbol) return 2;\n",
+    "                 if(symbol is not INamedTypeSymbol t) return 1;\n",
+    "                 if(SymbolEqualityComparer.Default.Equals(t.OriginalDefinition,list) || SymbolEqualityComparer.Default.Equals(t.OriginalDefinition,dictionary) || SymbolEqualityComparer.Default.Equals(t.OriginalDefinition,set)) return 2;\n"
+  ]
+}

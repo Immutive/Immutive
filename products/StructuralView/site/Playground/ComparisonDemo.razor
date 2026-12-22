@@ -1,0 +1,64 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+
+<section class="panel" id="compare-edit">
+
+    <p>@T("Parcel 7. The comparison uses the selected fields only. Saving and resetting use the last accepted shipment.",
+          "荷物 7 の選択項目だけを比較します。保存と取消の基準は最後に保存した出荷データです。")</p>
+    <div class="sv-actions">
+        <label>@T("View", "画面")
+            <select id="ce-view" @bind="view" @bind:after="ClearNotice">
+                @foreach (var item in Views) { <option value="@item.Mask">@item.Label</option> }
+            </select>
+        </label>
+        <button id="ce-store" @onclick="Store" disabled="@(Active != view)">@T("Save favorite", "お気に入りに保存")</button>
+        <button id="ce-load" @onclick="Restore">@T("Restore favorite", "お気に入りを復元")</button>
+        <label><input id="ce-deny" type="checkbox" @bind="deny" @bind:after="ClearNotice" /> @T("Restrict price", "単価の閲覧を禁止")</label>
+        <label><input id="ce-remove" type="checkbox" @bind="removed" @bind:after="ClearNotice" /> @T("Remove fee from schema", "定義から送料を削除")</label>
+    </div>
+    @if (notice.Length != 0) { <p role="status">@notice</p> }
+    @if (Active != view) { <p role="alert">@T("Some fields are unavailable.", "利用できない項目があります。")</p> }
+    <div class="sv-actions">
+        @foreach (var field in Fields())
+        {
+            <label @key="field.Bit">@field.Label
+                <input id="@($"ce-{field.Bit}")" value="@field.Cell.Text" aria-invalid="@(field.Cell.IsInvalid ? "true" : "false")"
+                       @onchange="e => field.Cell.Input(e.Value?.ToString() ?? string.Empty)" />
+            </label>
+        }
+        <button id="ce-reset" @onclick="session.Revert">@T("Reset all", "すべて取り消す")</button>
+        <button id="ce-save" disabled="@(!CanSave)" @onclick="Save">@T("Save shipment", "出荷データを保存")</button>
+    </div>
+    @if (HiddenChanges) { <p role="alert">@T("Show or reset hidden edits before saving.", "変更した項目を表示するか、すべて取り消してください。")</p> }
+    <div class="sv-actions">
+        <label>@T("Compare with", "比較基準")
+            <select id="ce-base" @bind="basis">
+                @foreach (var item in Sources) { <option value="@item.Id">@item.Label</option> }
+            </select>
+        </label>
+        <label>@T("Local file, one line of id,price,quantity,fee (7,5,2,1)", "ローカルファイル 1 行。番号,単価,数量,送料（7,5,2,1）")
+            <InputFile id="ce-file" OnChange="ReadFile" accept=".csv,.txt" />
+        </label>
+    </div>
+    @{ var report = Compare(); }
+    @if (report == null)
+    {
+        <p id="ce-invalid">@T("Check the input and selection.", "入力と選択項目を確認してください。")</p>
+    }
+    else
+    {
+        <div class="sv-scroll">
+            <table class="sv-diff" id="ce-table">
+                <caption>@report.Title</caption>
+                <thead><tr>@foreach (var name in Headers) { <th>@name</th> }</tr></thead>
+                <tbody>
+                    @foreach (var row in report.Rows)
+                    {
+                        <tr><th scope="row">@row[0]</th><td>@row[1]</td><td>@row[2]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <button id="ce-download" @onclick="Download">@T("Download comparison", "比較結果をダウンロード")</button>
+    }
+</section>

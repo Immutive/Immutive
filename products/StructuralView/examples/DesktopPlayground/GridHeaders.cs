@@ -1,0 +1,212 @@
+using System.Globalization;
+using EditingDomain;
+using Immutive.StructuralView.Editing;
+using FormsGrid = Immutive.StructuralView.WinForms.StructureGrid;
+using WpfGrid = Immutive.StructuralView.Wpf.StructureGrid;
+using W = System.Windows.Controls;
+
+internal static partial class Program
+{
+    private static void CheckHeaders()
+    {
+        var session = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20),
+            [new(7, 5m, 2), new(8, 6m, 1), new(9, 6m, 1)], 1m, "Box"));
+        session.EnableHistory(10);
+        var source = Shipment.StructureFields.Parcels;
+        string price = session.FieldId(source.All().Price);
+        string quantity = session.FieldId(source.All().Quantity);
+        var access = new EditAccess(EditMode.Editable);
+        EditAccess Policy(EditMember member) => member.Id == price ? access : new(EditMode.Editable);
+        var view = session.RowView(f => f.Parcels);
+        using var left = FormsGrid.CreateView(session, source.Source, [], view, Policy, CultureInfo.InvariantCulture);
+        using var right = WpfGrid.CreateView(session, source.Source, [], view, Policy, CultureInfo.InvariantCulture);
+        void Arrange()
+        {
+            right.Measure(new System.Windows.Size(700, 220));
+            right.Arrange(new System.Windows.Rect(0, 0, 700, 220));
+            right.UpdateLayout();
+        }
+        void Select(int row, params int[] columns)
+        {
+            Arrange();
+            left.ClearSelection();
+            right.SelectedCells.Clear();
+            foreach (int index in columns)
+            {
+                left.Rows[row].Cells[index].Selected = true;
+                right.SelectedCells.Add(new W.DataGridCellInfo(right.Items[row], right.Columns[index]));
+            }
+        }
+
+        void Command(int index, string name, string? expression = null)
+        {
+            var menu = left.Columns[index].HeaderCell.ContextMenuStrip!;
+            menu.Show(new System.Drawing.Point(2, 2));
+            try
+            {
+                if (expression != null) ((ToolStripTextBox)menu.Items["Filter"]!).Text = expression;
+                menu.Items[name]!.PerformClick();
+            }
+            finally { menu.Close(); }
+        }
+
+        // Selecting price before the sort must keep selecting parcel 7 afterwards.
+        Select(0, 1);
+        Command(1, "Descending");
+        Command(2, "ThenAscending");
+        Assert(view.SortPriority(price) == -1 && view.SortPriority(quantity) == 2 &&
+            left.Rows[0].Cells[0].Value?.ToString() == "8" && left.CopySelection() == "5" &&
+            right.CopySelection() == "5" && right.Columns[1].Header is string heading && heading.Contains("↓1") &&
+            !session.HasChanges, "Header order, ties and retained selection");
+        Command(1, "ApplyFilter", ">=6");
+        Assert(view.FilterText(price) == ">=6" && !view.Filter(price, "bad") && left.RowCount == 2 && right.Items.Count == 2 &&
+            view.Rows().Count == 2 && left.CopySelection() == null && right.CopySelection() == null,
+            "Filtered target is no longer selectable");
+        Command(2, "Group");
+        Command(1, "Group");
+        Assert(left.Rows[0].HeaderCell.Value?.ToString() == "1 (2) / 6 (2)" &&
+            right.HeadersVisibility == W.DataGridHeadersVisibility.All, "Two grouping levels and counts");
+        left.CurrentCell = left.Rows[0].Cells[2];
+        Command(2, "ToggleGroup");
+        Assert(left.RowCount == 1 && right.Items.Count == 1 && view.Rows().Count == 2, "Collapse affects display only");
+        view.ToggleGroup(8);
+        Assert(view.Filter(price, ">100") && left.RowCount == 0 && right.Items.Count == 0 &&
+            left.Columns[1].HeaderText.Contains(">100"), "No-match filter remains accessible");
+        Command(1, "ClearGrid");
+        Assert(left.RowCount == 3 && right.Items.Count == 3 && !session.HasChanges, "Reset header operations");
+
+        // Native drag changes DisplayIndex, not the collection index used by a binding.
+        left.Columns[2].DisplayIndex = right.Columns[2].DisplayIndex = 1;
+        right.Columns[2].Width = new W.DataGridLength(120);
+        Select(0, 1, 2);
+        Assert(left.CopySelection() == "2\t5" && right.CopySelection() == "2\t5", "Copy in visual order");
+        Assert(right.PasteSelection("3\t13") == PasteResult.Applied &&
+            session.Fields.Parcels.ByKey(7).Quantity.Value == 3 && session.Fields.Parcels.ByKey(7).Price.Value == 13m,
+            "Paste by visual order into bound cells");
+        session.Undo();
+        Assert(!session.HasChanges && left.CopySelection() == "2\t5", "Undo the whole pasted rectangle");
+        session.Redo();
+        Assert(right.CopySelection() == "3\t13", "Redo the whole pasted rectangle");
+        session.Revert();
+
+        Command(1, "HideColumn");
+        right.Columns[1].Visibility = System.Windows.Visibility.Collapsed;
+        Select(0, 2);
+        Assert(left.PasteSelection("4\t21") == PasteResult.Denied && right.PasteSelection("4\t21") == PasteResult.Denied &&
+            !session.HasChanges, "Skip the hidden price, protect the computed amount and avoid partial updates");
+        Command(2, "ShowColumn1");
+        right.Columns[1].Visibility = System.Windows.Visibility.Visible;
+        view.GroupBy(price, true);
+        Assert(Equals(left.Rows[0].HeaderCell.Value, "5 (1)"), "The first price group starts in model order");
+        access = new(EditMode.Editable, AllowCopy: false);
+        session.Refresh();
+        Assert(left.Rows[0].HeaderCell.Value == null && !left.RowHeadersVisible &&
+            right.HeadersVisibility == W.DataGridHeadersVisibility.Column, "Clear restricted native row headers in place");
+        access = new(EditMode.Editable);
+        session.Refresh();
+        view.Sort(price, true);
+        _ = left.Handle;
+        var sortAction = left.Columns[1].HeaderCell.AccessibilityObject;
+        Assert(!string.IsNullOrEmpty(sortAction.DefaultAction), "Offer a sort action on an allowed column");
+        access = new(EditMode.Editable, AllowCopy: false);
+        session.Refresh();
+        Assert(!view.CanQuery(price) && view.SortPriority(price) == 0 && !left.Columns[1].HeaderText.Contains("↓"),
+            "Copy restriction clears the header query");
+        sortAction.DoDefaultAction();
+        Assert(string.IsNullOrEmpty(sortAction.DefaultAction) && view.SortPriority(price) == 0,
+            "The previous accessibility action must respect a revoked permission");
+        left.Columns[1].DefaultCellStyle.BackColor = Color.Beige;
+        access = new(EditMode.Hidden);
+        session.Refresh();
+        Assert(left.ColumnCount == 3 && right.Columns.Count == 3, "Permission change removes a column");
+        access = new(EditMode.Editable);
+        session.Refresh();
+        Assert(left.Columns[2].DisplayIndex == 1 && right.Columns[2].DisplayIndex == 1 &&
+            right.Columns[2].Width.Value == 120 && left[1, 0].InheritedStyle.BackColor == Color.Beige,
+            "Restore order, width and column style by field after regeneration");
+        sortAction.DoDefaultAction();
+        Assert(view.SortPriority(price) == 0 && view.SortPriority(quantity) == 0,
+            "An old accessible header must not act on a replacement column");
+
+        // Hiding or copy-protecting an identity must also redact the generated form's group heading.
+        string identity = session.FieldId(source.All().Id);
+        EditAccess keyAccess = new(EditMode.Hidden);
+        EditAccess KeyPolicy(EditMember member) => member.Id == identity ? keyAccess : new(EditMode.Editable);
+        using var form = Immutive.StructuralView.WinForms.StructureEditor.Create(session, KeyPolicy, CultureInfo.InvariantCulture);
+        using var panel = Immutive.StructuralView.Wpf.StructureEditor.Create(session, KeyPolicy, CultureInfo.InvariantCulture);
+        void Captions(bool visible)
+        {
+            var captions = ((FlowLayoutPanel)form.Controls[0]).Controls.OfType<System.Windows.Forms.Label>().Select(l => l.Text);
+            var labels = ((W.StackPanel)((W.ScrollViewer)panel.Content).Content).Children.OfType<W.TextBlock>().Select(t => t.Text);
+            foreach (var items in new[] { captions, labels })
+                Assert(items.Any(t => t.EndsWith("[7]", StringComparison.Ordinal)) == visible &&
+                    items.Any(t => t.EndsWith("[Row 1]", StringComparison.Ordinal)) == !visible, "Respect key access in captions");
+        }
+        Captions(false);
+        keyAccess = new(EditMode.ReadOnly, false);
+        session.Refresh();
+        Captions(false);
+        keyAccess = new(EditMode.ReadOnly);
+        session.Refresh();
+        Captions(true);
+
+        var orders = Deliveries.StructureFields.Orders;
+        var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries(
+            [new(7, 1, new("Tokyo", "HQ", 2), 10m), new(8, 2, new("Osaka", "West", 3), 20m)]));
+        var places = deliveries.RowView(f => f.Orders);
+        using var native = FormsGrid.CreateView(deliveries, orders.Source, [], places, culture: CultureInfo.InvariantCulture);
+        using var managed = WpfGrid.CreateView(deliveries, orders.Source, [], places, culture: CultureInfo.InvariantCulture);
+        var city = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText.EndsWith("\nCity", StringComparison.Ordinal));
+        Assert(Equals(managed.Columns[city.Index].Header, city.HeaderText), "Nested column heading");
+        city.HeaderText = "City";
+        managed.Columns[city.Index].Header = "City";
+        places.Sort(deliveries.FieldId(orders.All().ShipTo.City), false);
+        Assert(city.HeaderText == "City ↑1 Ascending" && Equals(managed.Columns[city.Index].Header, city.HeaderText),
+            "Flatten the header without losing its sort indicator");
+        native.ClearSelection();
+        native.Rows[0].Cells[city.Index].Selected = true;
+        Assert(native.PasteSelection("Kobe") == PasteResult.Applied &&
+            deliveries.Fields.Orders.ByKey(8).ShipTo.City.Value == "Kobe" &&
+            deliveries.Fields.Orders.ByKey(7).ShipTo.City.Value == "Tokyo", "Sort a nested leaf, then edit the right row");
+        Console.WriteLine("Windows grid headers: sort, filter, groups, selection, layout, nested fields and protected paste");
+    }
+
+    private static void CheckGridOperations(int count, FormsGrid native, WpfGrid managed, EditRowView view,
+        string price, string quantity, Action<string, Action> measure)
+    {
+        void Rows(int expected, int first)
+        {
+            Assert(native.RowCount == expected && managed.Items.Count == expected &&
+                native.Rows[0].Cells[0].Value?.ToString() == first.ToString(CultureInfo.InvariantCulture),
+                "Both grids show the expected count and first parcel");
+        }
+
+        measure("sort", () => view.Sort(price, true));
+        Rows(count, count);
+        measure("filter", () => Assert(view.Filter(price, ">" + (count / 2).ToString(CultureInfo.InvariantCulture)), "Filter prices"));
+        Rows(count / 2, count);
+        var hostRows = new System.Windows.Style(typeof(W.DataGridRow));
+        managed.RowStyle = hostRows;
+        measure("group", () => view.GroupBy(quantity, true));
+        Rows(count / 2, count);
+        managed.ScrollIntoView(managed.Items[0]);
+        managed.UpdateLayout();
+        var expectedGroup = $"1 ({count / 2})";
+        Assert(Equals(native.Rows[0].HeaderCell.Value, expectedGroup) && managed.RowStyle == hostRows &&
+            managed.ItemContainerGenerator.ContainerFromIndex(0) is W.DataGridRow row && Equals(row.Header, expectedGroup),
+            "Count the filtered group using the host row style");
+        string expected = string.Join("\r\n", Enumerable.Range(count / 2 + 1, count / 2).Reverse()
+            .Select(i => FormattableString.Invariant($"{i}\t{i}\t1\t{i}")));
+        string? copied = null, other = null;
+        measure("copy", () =>
+        {
+            native.SelectAll();
+            managed.SelectAllCells();
+            copied = native.CopySelection();
+            other = managed.CopySelection();
+        });
+        Assert(copied == expected && other == expected, "All selected rows agree with the independent parcel list");
+        measure("collapse", () => view.ToggleGroup(count));
+        Rows(1, count);
+    }
+}

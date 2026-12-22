@@ -1,0 +1,85 @@
+@using EditingDomain
+@using System.Globalization
+@using Immutive.StructuralView.Blazor
+@using Immutive.StructuralView.Editing
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+
+<details class="lab-options" id="nested-grid">
+    <summary>@L("Edit a table inside a depot row", "倉庫の行で商品表を編集する")</summary>
+    <p>@L("Open Products in each depot. Change the price of product 7 in depot 2, then move its parent. Escape closes the table.",
+          "各倉庫の商品表を開き、倉庫 2 の商品 7 の単価を変更して倉庫を移動します。Esc で商品表を閉じます。")</p>
+    <div class="sv-actions">
+        <button type="button" id="nested-move" disabled="@(session.IsSaving || readOnly || hidden)"
+                @onclick="() => session.Fields.Depots.Move(2, 0)">@L("Move depot 2 to the top", "倉庫 2 を先頭へ")</button>
+        <button type="button" id="nested-reload" disabled="@(session.HasChanges || session.HasInvalidInput || session.IsSaving || hidden)"
+                @onclick="Reload">@L("Reload in reverse order", "逆順のデータを読み直す")</button>
+        <label><input type="checkbox" id="nested-hide" @bind="hidden" /> @L("Hide depots", "倉庫を非表示にする")</label>
+        <label><input type="checkbox" id="nested-lock" @bind="readOnly" /> @L("Read-only depots", "倉庫を参照専用にする")</label>
+        <label><input type="checkbox" id="nested-copy" @bind="noCopy" /> @L("Prevent depot copies", "倉庫のコピー禁止")</label>
+        <label><input type="checkbox" id="nested-fee" @bind="lockFee" /> @L("Read-only fees", "手数料を参照専用にする")</label>
+        <label><input type="checkbox" id="nested-page" @bind="paged" /> @L("One row per page", "1 ページに 1 行")</label>
+        <label><input type="checkbox" id="nested-headers" @bind="headers" /> @L("Show depot and product headers", "倉庫と商品の階層見出し")</label>
+    </div>
+    @if (!hidden)
+    {
+        decimal sum = 0;
+        @foreach (int depot in session.Fields.Depots.Keys())
+        {
+            var products = session.Fields.Depots.ByKey(depot).Products;
+            var product = products.ByKey(7);
+            sum += products.Keys().Sum(key => products.ByKey(key).Price.Value);
+            <p @oncopy:preventDefault="@noCopy">@L("Depot", "倉庫") @depot · @product.Name.Value
+                <output id="nested-price-@depot">@product.Price.Value</output>
+                <button type="button" id="nested-revert-@depot" disabled="@(session.IsSaving || readOnly || lockFee)"
+                        @onclick="() => products.Revert(7)">
+                    @L("Restore product 7", "商品 7 を戻す")
+                </button>
+            </p>
+        }
+        <p @oncopy:preventDefault="@noCopy">@L("Total price", "単価の合計") <output id="nested-sum">@sum</output></p>
+    }
+    <StructureEditor Session="@session" Language="@CultureInfo.GetCultureInfo(Japanese ? "ja-JP" : "en-US")"
+                     Layout="@Layout()" OnCommit="@Save" />
+</details>
+
+@code {
+    [Parameter] public bool Japanese { get; set; }
+    private string L(string en, string ja) => Japanese ? ja : en;
+    private bool hidden, readOnly, noCopy, lockFee, paged, headers;
+    private readonly DispatchEditSession session = Dispatch.StructureSchema.BeginEdit(new Dispatch([
+        new(1, [new(7, "Pen", 5m, 1), new(8, "Paper", 4m, 2)]),
+        new(2, [new(7, "Bag", 3m, 1)])]));
+    private EditRowView[] products = [];
+    private EditorLayout<Dispatch> Layout()
+    {
+        var depots = session.RepeatId(Dispatch.StructureFields.Depots.Source);
+        var fee = session.Fields.Depots.ByKey(1).Products.ByKey(7).Fee.Id;
+        return new()
+        {
+            Tabs = false, PageSize = paged ? 1 : 0,
+            RowViews = headers ? products : [],
+            Access = m => m.Id == depots ? new(hidden ? EditMode.Hidden : readOnly ? EditMode.ReadOnly : EditMode.Editable, !noCopy) :
+                new(lockFee && m.Id == fee ? EditMode.ReadOnly : EditMode.Editable),
+            Translate = (_, name) => Japanese ? name switch
+            {
+                "Depots" => "倉庫", "Products" => "商品", "Id" => "番号", "Name" => "商品名", "Price" => "単価",
+                "Fee" => "手数料", "Express" => "速達", "Carrier" => "配送方法", _ => name
+            } : name
+        };
+    }
+    private void Reload()
+    {
+        session.ObserveExternal(session.Original with { Depots = [.. session.Original.Depots.Reverse()] });
+        session.ReloadExternal();
+    }
+    private static Task<Dispatch?> Save(Dispatch value, CancellationToken token) => Task.FromResult<Dispatch?>(value);
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+    protected override void OnInitialized()
+    {
+        products = [.. session.Fields.Depots.Keys().Select(id => session.RowView(f => f.Depots.ByKey(id).Products))];
+        session.Changed += Refresh;
+    }
+    public void Dispose() => session.Changed -= Refresh;
+}

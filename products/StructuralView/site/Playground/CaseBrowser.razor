@@ -1,0 +1,93 @@
+@using Microsoft.AspNetCore.Components.Web
+
+@if (catalog is null)
+{
+    <p class="panel" role="status">@(failed
+        ? T("Could not load the examples. Reload to retry.", "利用例を読み込めません。再読み込みしてください。")
+        : T("Loading examples…", "利用例を読み込んでいます…"))</p>
+}
+else
+{
+    var selected = catalog[number - 1];
+    var label = number.ToString("D2");
+    var file = Workflows ? System.IO.Path.GetFileName(selected.Source) : $"Case{label}.cs";
+    var entry = Workflows ? System.IO.Path.GetFileNameWithoutExtension(file) : "Example";
+    var project = Workflows ? "examples/Workflows" : "site/RunExamples";
+    var matches = Enumerable.Range(1, catalog.Length).Where(Matches).ToArray();
+    <div class="cases">
+        <nav class="case-index panel" aria-label="@T("Choose an example", "利用例を選ぶ")">
+            <input type="search" id="case-filter" @bind="filter" @bind:event="oninput"
+                placeholder="@T("Filter by name, number or API", "名前・番号・API で絞り込み")"
+                aria-label="@T("Filter examples", "利用例の絞り込み")">
+            @if (matches.Length == 0)
+            {
+                <p role="status" class="hint">@T("No matching examples.", "一致する例がありません。")</p>
+            }
+            else
+            {
+                <div class="case-list">
+                    @foreach (var id in matches)
+                    {
+                        <button id="@(Workflows ? $"workflow-{Key(id)}" : $"case-{id}")" aria-current="@(id == number ? "true" : null)" @onclick="() => Choose(id)">
+                            <span>@id.ToString("D2")</span>@catalog[id - 1].Title
+                        </button>
+                    }
+                </div>
+            }
+        </nav>
+        <div class="case-detail">
+            <section class="panel">
+                <div class="panel-title">
+                    <div>
+                        <div class="eyebrow">@(Workflows ? T("Workflow", "実務例") : T("Example", "利用例")) @label / @catalog.Length</div>
+                        <h2 id="example-title">@selected.Title</h2>
+                    </div>
+                    <div class="pager">
+                        <button id="previous-case" aria-label="@T("Previous example", "前の例")" disabled="@(number <= 1)" @onclick="() => Choose(number - 1)">←</button>
+                        <button id="next-case" aria-label="@T("Next example", "次の例")" disabled="@(number >= catalog.Length)" @onclick="() => Choose(number + 1)">→</button>
+                    </div>
+                </div>
+                <p>@selected.Hint</p>
+                <div class="case-control">
+                    <label for="case-value">@selected.Input</label>
+                    <input type="range" id="case-slider" min="1" max="99" value="@value" aria-label="@selected.Input" @oninput="Edit">
+                    <input type="number" id="case-value" @key="revision" min="1" max="99" value="@value" @onchange="Edit">
+                    <button class="btn small" @onclick="() => SetValue(7)">@T("Reset", "初期値")</button>
+                </div>
+                @if (invalid)
+                {
+                    <p role="alert">@T("Use a whole number from 1 to 99.", "1～99 の整数を入力してください。")</p>
+                }
+                <h3>@(Workflows ? T("Recorded result", "記録した実行結果") : T("Result", "実行結果"))</h3>
+                <pre id="case-result" role="status">@result</pre>
+                <div class="controls">
+                    @if (selected.Guide is not null)
+                    {
+                        <a href="@selected.Guide" id="case-guide">@selected.GuideTitle ↗</a>
+                    }
+                    @if (selected.Test is not null)
+                    {
+                        <a href="@selected.Test" id="case-test">@T("Full regression test", "詳細な検証コード") ↗</a>
+                    }
+                    <a href="@selected.Source" id="case-source">@T("C# source", "C# のソース") ↗</a>
+                </div>
+            </section>
+            <section class="code-sample panel">
+                <div class="panel-title">
+                    <h2>@file</h2><code>@(entry).Run(@value)</code>
+                </div>
+                <div class="copy-box">
+                    <pre tabindex="0"><code id="case-code">@((MarkupString)selected.Code)</code></pre>
+                    <button class="copy">@T("Copy", "コピー")</button>
+                </div>
+            </section>
+            <section class="panel local-run">
+                <h3>@T("Run from the repository root", "リポジトリのルートで実行")</h3>
+                <div class="copy-box">
+                    <pre><code>dotnet run --project @project -c Release -f net10.0 -- @Key(number) @value @T("en-US", "ja-JP")</code></pre>
+                    <button class="copy">@T("Copy", "コピー")</button>
+                </div>
+            </section>
+        </div>
+    </div>
+}

@@ -1,0 +1,40 @@
+@page "/server"
+@page "/wasm"
+@page "/auto"
+@using Microsoft.AspNetCore.Components.Web
+@using Client
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <base href="/" />
+    <link rel="icon" href="data:," />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="@Assets["_content/Immutive.StructuralView.Blazor/editor.css"]" />
+    <style>
+        body { font-family: system-ui, sans-serif; color: #223c56; margin: 1rem; }
+        textarea { font: inherit; color: inherit; max-width: 100%; border: 1px solid #b8c8d8; border-radius: .4rem; padding: .4rem; }
+    </style>
+    <title>Editing</title>
+    <ImportMap />
+</head>
+<body>
+    <Editor @rendermode="Render" />
+    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+    @* Load the Japanese satellite even with an English browser. The model's base resources are English. *@
+    <script>Blazor.start({ webAssembly: { applicationCulture: "ja-JP" } })</script>
+</body>
+</html>
+
+@code {
+    [CascadingParameter] private HttpContext Context { get; set; } = null!;
+
+    private IComponentRenderMode Render => Context.Request.Path.Value switch
+    {
+        "/server" => RenderMode.InteractiveServer,
+        "/wasm" => RenderMode.InteractiveWebAssembly,
+        "/auto" => RenderMode.InteractiveAuto,
+        _ => throw new InvalidOperationException()
+    };
+}

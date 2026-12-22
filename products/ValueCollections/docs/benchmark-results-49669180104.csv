@@ -1,0 +1,143 @@
+profile,suite,method,parameters,cpu,runtime,mean_ns,ci999_half_width_ns,allocated_bytes_per_operation
+competitive-sequence,CompetitiveSequenceBenchmarks,BclArrayBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",875.5628153483073,38.31162572700662,16440
+competitive-sequence,CompetitiveSequenceBenchmarks,BclListBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",930.4547618230184,65.80344720967074,1176
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueArrayBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1910.7199052174885,1526.1562144522027,32888
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueListBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1000.0236066182455,78.34574093103711,1264
+competitive-sequence,CompetitiveSequenceBenchmarks,BadeendBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",922.2175645828247,218.6732625447199,16456
+competitive-sequence,CompetitiveSequenceBenchmarks,TreeBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1849.4724292755127,146.47202804189055,520
+competitive-sequence,CompetitiveSequenceBenchmarks,BclArrayConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",796.7251094182333,141.7443855165969,16408
+competitive-sequence,CompetitiveSequenceBenchmarks,BclListConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",54005.16067504883,19102.55838425934,196632
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueArrayConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",881.3788560231527,272.02722862188017,16448
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueListConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",52640.62251790365,4468.34527946431,196672
+competitive-sequence,CompetitiveSequenceBenchmarks,BadeendConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",868.9314158757528,61.25567087930047,16456
+competitive-sequence,CompetitiveSequenceBenchmarks,TreeConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",116214.57759602864,17666.00377504324,45776
+competitive-sequence,CompetitiveSequenceBenchmarks,BclArrayEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1909.2380816141765,129.77170243519285,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BclListEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",30227.7934366862,1292.6770568204086,0
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueArrayEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1911.5684140523274,19.315111427394857,0
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueListEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",30524.971791585285,199.49935934339396,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BadeendEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2218.922292073568,129.07375078245113,0
+competitive-sequence,CompetitiveSequenceBenchmarks,TreeEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",54195.08740234375,3141.546385869516,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BclArrayEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",219.67470026016235,15.026510034039143,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BclListEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",349342.80875651044,172498.6628395948,0
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueArrayEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",222.95576028029123,8.16897083869094,0
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueListEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",88559.39200846355,3316.53325454005,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BadeendEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",196.10878920555115,14.96640192852042,0
+competitive-sequence,CompetitiveSequenceBenchmarks,TreeEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",757107.6354166666,123501.42296935218,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BclArrayIndex,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",0.3869291367009282,0.03464601674539007,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BclListIndex,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",9.620656783382097,1.4125198962344865,0
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueArrayIndex,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",0.502342759942015,0.05511531478504571,0
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueListIndex,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",10.902753422657648,0.4244283650185795,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BadeendIndex,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",0.6994026930381855,0.04802391515405121,0
+competitive-sequence,CompetitiveSequenceBenchmarks,TreeIndex,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",70.82010225454967,3.9948978881849957,0
+competitive-sequence,CompetitiveSequenceBenchmarks,BclArraySnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",801.5938386917114,57.00830856880911,16408
+competitive-sequence,CompetitiveSequenceBenchmarks,BclListSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",25.546820441881817,4.140144248714677,72
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueArraySnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",871.1234064102173,232.78038465406797,16448
+competitive-sequence,CompetitiveSequenceBenchmarks,ValueListSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",36.23894886175791,3.0191642755907857,112
+competitive-sequence,CompetitiveSequenceBenchmarks,BadeendSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",903.5520550409952,84.3865670697696,16456
+competitive-sequence,CompetitiveSequenceBenchmarks,TreeSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",713.4973665873209,22.036038564039103,464
+competitive-set,CompetitiveSetBenchmarks,BclSetBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3458.237486521403,16.000112157512465,5704
+competitive-set,CompetitiveSetBenchmarks,FrozenBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",70093.89701334636,354.674048615949,175304
+competitive-set,CompetitiveSetBenchmarks,ValueSetBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3597.728931427002,15.627951537284188,5784
+competitive-set,CompetitiveSetBenchmarks,ValueHashSetBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",12919.926930745443,6516.81424252433,155880
+competitive-set,CompetitiveSetBenchmarks,BadeendBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",21098.00163777669,2291.0331823700926,77896
+competitive-set,CompetitiveSetBenchmarks,TreeBatch,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",16042.092020670572,428.766941035161,4776
+competitive-set,CompetitiveSetBenchmarks,BclSetConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",955691.8528645834,104075.9590943727,229456
+competitive-set,CompetitiveSetBenchmarks,FrozenConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",67019.88551839192,5399.706885708302,175208
+competitive-set,CompetitiveSetBenchmarks,ValueSetConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",980222.5475260416,213725.93880349793,229488
+competitive-set,CompetitiveSetBenchmarks,ValueHashSetConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",21841.408620198566,602.2541939376066,77936
+competitive-set,CompetitiveSetBenchmarks,BadeendConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",17704.484670003254,1455.8684002968714,77896
+competitive-set,CompetitiveSetBenchmarks,TreeConstruct,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3974706.1770833335,333814.93777982483,344240
+competitive-set,CompetitiveSetBenchmarks,BclSetEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",69317.06681315105,1365.941549932947,0
+competitive-set,CompetitiveSetBenchmarks,FrozenEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1849.3130512237549,38.87542457664667,0
+competitive-set,CompetitiveSetBenchmarks,ValueSetEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",67735.9429321289,2521.3267532479335,0
+competitive-set,CompetitiveSetBenchmarks,ValueHashSetEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3524.0039151509604,63.06548409014332,0
+competitive-set,CompetitiveSetBenchmarks,BadeendEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3745.8329569498696,110.54613498482074,0
+competitive-set,CompetitiveSetBenchmarks,TreeEnumerate,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",90141.78454589844,29634.06632482546,0
+competitive-set,CompetitiveSetBenchmarks,BclSetEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",997956.509765625,27972.76771833252,78040
+competitive-set,CompetitiveSetBenchmarks,FrozenEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",8472.462051391602,434.98165709876673,0
+competitive-set,CompetitiveSetBenchmarks,ValueSetEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",982884.9934895834,67979.2758460032,0
+competitive-set,CompetitiveSetBenchmarks,ValueHashSetEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",15289.383000691732,1112.0778277480433,0
+competitive-set,CompetitiveSetBenchmarks,BadeendEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",11017.576309204102,1732.9536689004651,0
+competitive-set,CompetitiveSetBenchmarks,TreeEquality,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1956521.9986979167,107674.80391177753,131752
+competitive-set,CompetitiveSetBenchmarks,BclSetLookup,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",12.79003900786241,0.2450238064907121,0
+competitive-set,CompetitiveSetBenchmarks,FrozenLookup,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2.1467675988872847,0.17415495060490413,0
+competitive-set,CompetitiveSetBenchmarks,ValueSetLookup,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",17.506590882937115,1.5892024546707992,0
+competitive-set,CompetitiveSetBenchmarks,ValueHashSetLookup,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2.482053772856792,0.08742618461281278,0
+competitive-set,CompetitiveSetBenchmarks,BadeendLookup,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2.070591125637293,0.04000049403906677,0
+competitive-set,CompetitiveSetBenchmarks,TreeLookup,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",376.100634098053,27.34390100784992,136
+competitive-set,CompetitiveSetBenchmarks,BclSetSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",317.4286141395569,2.7151473473553387,832
+competitive-set,CompetitiveSetBenchmarks,FrozenSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",70805.15087890625,5361.978498672583,175248
+competitive-set,CompetitiveSetBenchmarks,ValueSetSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",326.3618520100911,6.890613890839033,864
+competitive-set,CompetitiveSetBenchmarks,ValueHashSetSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",6315.5108642578125,1458.3284713321118,77936
+competitive-set,CompetitiveSetBenchmarks,BadeendSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",20945.913045247395,427.2215608953179,77896
+competitive-set,CompetitiveSetBenchmarks,TreeSnapshot,,INTEL XEON PLATINUM 8573C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1268.717103322347,5.490471811798082,824
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclImmutableBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1390.0241349538167,227.0330246290557,3176
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclFrozenBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",66931.50386555989,23520.708801126893,243904
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValuePersistentBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1424.6045888264973,188.2424698420185,3320
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValueHashBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",20793.851338704426,1068.302311674445,194833
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BadeendBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",15934.02466837565,2675.255959905919,97336
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ImToolsBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1735.1787287394206,537.4245681847882,5080
+competitive-dictionary,CompetitiveDictionaryBenchmarks,TreesBatch,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",23604.355387369793,1012.5895392141756,11552
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclImmutableConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",767225.7975260416,30812.08207089874,229448
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclFrozenConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",130923.57861328125,7452.205091769308,469186
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValuePersistentConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",753224.6412760416,51988.498514257706,229480
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValueHashConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",34459.960917154945,6405.190401493968,97432
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BadeendConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",16234.442850748697,7576.008304124382,97336
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ImToolsConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",935429.4676106771,50592.71632402438,1359120
+competitive-dictionary,CompetitiveDictionaryBenchmarks,TreesConstruct,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2981125.4973958335,160065.4261643323,390232
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclImmutableEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",56776.99013264974,1858.4297995420154,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclFrozenEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3212.8242530822754,58.69580466718747,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValuePersistentEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",58267.519205729164,2766.5999646268547,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValueHashEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2858.3203938802085,79.19754991570447,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BadeendEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",3249.99000676473,43.90237370324018,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ImToolsEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",45339.86153157552,3277.7509930738497,176
+competitive-dictionary,CompetitiveDictionaryBenchmarks,TreesEnumerate,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",63864.93290201823,2030.239003687543,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclImmutableMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",8.161206622918447,0.2630136931686407,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclFrozenMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2.0275973131259284,0.08895082638125681,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValuePersistentMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",8.95463032523791,0.12804761638914175,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValueHashMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2.272944608082374,0.061528369400155845,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BadeendMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2.922578760733207,0.2081497465226351,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ImToolsMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",15.744171430667242,0.3069046375377879,0
+competitive-dictionary,CompetitiveDictionaryBenchmarks,TreesMixedLookup,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",259.65970547993976,4.279817964010871,136
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclImmutableSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",143.01794306437174,10.066672876588758,432
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BclFrozenSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",68710.47403971355,7287.735652865679,243904
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValuePersistentSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",143.38457119464874,8.701383885702873,464
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ValueHashSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",10607.408187866211,4763.18616021795,97400
+competitive-dictionary,CompetitiveDictionaryBenchmarks,BadeendSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",17545.873443603516,3225.5243726534127,97336
+competitive-dictionary,CompetitiveDictionaryBenchmarks,ImToolsSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",59.170379638671875,9.978626501543129,200
+competitive-dictionary,CompetitiveDictionaryBenchmarks,TreesSnapshot,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2102.6515172322593,85.82315948508085,1824
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,BclImmutableContentEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",238493.90852864584,5529.0638824688585,0
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,BclFrozenContentEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",9110.66626993815,280.66091075327154,0
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,ValuePersistentNativeEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",235694.4002278646,16042.284663226688,0
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,ValueHashNativeEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",12612.15518697103,190.43793492492932,0
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,BadeendNativeEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",11769.18391418457,384.42200491729903,0
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,ImToolsContentEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",281401.49853515625,2678.6708755066056,176
+competitive-dictionary,CompetitiveDictionaryEqualityBenchmarks,TreesContentEquals,,Intel Xeon 6975P-C,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1407006.76171875,57491.34169487523,557056
+ownership,OwnershipBuilderBenchmarks,ArrayBuild,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1634.239351272583,667.6890168294126,32888
+ownership,OwnershipBuilderBenchmarks,ArrayMove,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",853.9570929209391,497.2465186486694,16520
+ownership,OwnershipBuilderBenchmarks,DictionaryBuild,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",29618.981699625652,12353.589842755631,194837
+ownership,OwnershipBuilderBenchmarks,DictionaryMove,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",21863.157638549805,16178.71428454712,97562
+ownership,OwnershipBuilderBenchmarks,HashSetBuild,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",5950.240074157715,2113.3927072627375,155880
+ownership,OwnershipBuilderBenchmarks,HashSetMove,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",2975.4544982910156,1235.9898727268678,78048
+ownership,OwnershipConstructionBenchmarks,ArrayCopy,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",1463.5872325897217,1190.7099775330971,32856
+ownership,OwnershipConstructionBenchmarks,ArrayMove,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",724.7680848439535,350.03109307130825,16448
+ownership,OwnershipConstructionBenchmarks,DictionaryCopy,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",64033.648681640625,1978.8411434849754,194800
+ownership,OwnershipConstructionBenchmarks,DictionaryMove,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",22043.224151611328,3422.8010345537905,97480
+ownership,OwnershipConstructionBenchmarks,HashSetCopy,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",25656.94022623698,5330.382477298375,155832
+ownership,OwnershipConstructionBenchmarks,HashSetMove,,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",24912.25067647298,6254.168133009665,78000
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=32&Policy=Default&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",4.17400133361419,0.07704523814372152,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=32&Policy=Default&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",5.313227521876494,0.4172711777390237,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=32&Policy=Default&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",4.070538523296515,0.09137355479290843,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=32&Policy=Default&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",4.47656353811423,0.46944784529346106,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=32&Policy=Modulo17&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",61.9325709939003,1.486815914158795,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=32&Policy=Modulo17&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",62.943082650502525,1.7535674381948454,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=32&Policy=Modulo17&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",62.49804280201594,21.409306401140245,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=32&Policy=Modulo17&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",63.75174786647161,21.06595732549064,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=4096&Policy=Default&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",332.1361336708069,94.97317744124322,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=4096&Policy=Default&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",343.04002475738525,28.641450608169468,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=4096&Policy=Default&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",330.4192369778951,19.428353360760422,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=4096&Policy=Default&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",333.7984193166097,28.314583820045904,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=4096&Policy=Modulo17&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",7821.541081746419,522.376322018851,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=4096&Policy=Modulo17&Input=Equal,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",8712.133987426758,211.37035872924875,0
+equality-paths,ArrayEqualityPathBenchmarks,BclSpanEquals,N=4096&Policy=Modulo17&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",7793.041402180989,1261.056927268815,0
+equality-paths,ArrayEqualityPathBenchmarks,ValueEquals,N=4096&Policy=Modulo17&Input=LastDifferent,AMD EPYC 7763,".NET 10.0.16 (10.0.16, 10.0.1626.57010)",7839.308654785156,793.8739691449176,0

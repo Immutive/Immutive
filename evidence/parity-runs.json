@@ -1,0 +1,242 @@
+{
+  "head": "a1f765b0ad1b45d15ab4f731164fca4045ef7e5d35b03455bef06ad43a28f5ab",
+  "event": "pull_request",
+  "span_seconds": 394,
+  "total_job_seconds": 3286,
+  "runs": [
+    {
+      "id": 51069381053,
+      "name": "ValueCollections Linux and released packages",
+      "jobs": [
+        {
+          "id": 157685738071,
+          "name": "verify (1.0.0)",
+          "result": "success",
+          "seconds": 98
+        },
+        {
+          "id": 157685738698,
+          "name": "verify (1.0.2)",
+          "result": "success",
+          "seconds": 35
+        },
+        {
+          "id": 157685739249,
+          "name": "framework / windows",
+          "result": "success",
+          "seconds": 204
+        },
+        {
+          "id": 157688321107,
+          "name": "compare",
+          "result": "success",
+          "seconds": 9
+        }
+      ]
+    },
+    {
+      "id": 51069380622,
+      "name": "Migration audit and decisions",
+      "jobs": [
+        {
+          "id": 157685736678,
+          "name": "evidence",
+          "result": "success",
+          "seconds": 4
+        }
+      ]
+    },
+    {
+      "id": 51069380408,
+      "name": "Cutover rehearsal",
+      "jobs": [
+        {
+          "id": 157685736231,
+          "name": "live",
+          "result": "success",
+          "seconds": 5
+        }
+      ]
+    },
+    {
+      "id": 51069380378,
+      "name": "StructuralView package and UI parity",
+      "jobs": [
+        {
+          "id": 157685736359,
+          "name": "consumer (windows-latest, desktop)",
+          "result": "success",
+          "seconds": 145
+        },
+        {
+          "id": 157685736741,
+          "name": "consumer (windows-latest, managed)",
+          "result": "success",
+          "seconds": 177
+        },
+        {
+          "id": 157685736906,
+          "name": "consumer (ubuntu-latest, rebuild)",
+          "result": "success",
+          "seconds": 51
+        },
+        {
+          "id": 157685736977,
+          "name": "consumer (ubuntu-latest, editing)",
+          "result": "success",
+          "seconds": 97
+        },
+        {
+          "id": 157685736983,
+          "name": "consumer (ubuntu-latest, site)",
+          "result": "success",
+          "seconds": 384
+        },
+        {
+          "id": 157685737118,
+          "name": "consumer (ubuntu-latest, managed)",
+          "result": "success",
+          "seconds": 147
+        },
+        {
+          "id": 157685737154,
+          "name": "consumer (ubuntu-latest, native)",
+          "result": "success",
+          "seconds": 84
+        }
+      ]
+    },
+    {
+      "id": 51069380371,
+      "name": "StructuralView quality",
+      "jobs": [
+        {
+          "id": 157685736301,
+          "name": "quality (ubuntu-latest, mutation)",
+          "result": "success",
+          "seconds": 139
+        },
+        {
+          "id": 157685736729,
+          "name": "quality (ubuntu-latest, coverage)",
+          "result": "success",
+          "seconds": 71
+        },
+        {
+          "id": 157685736733,
+          "name": "quality (ubuntu-latest, console)",
+          "result": "success",
+          "seconds": 205
+        },
+        {
+          "id": 157685736819,
+          "name": "quality (ubuntu-latest, performance)",
+          "result": "success",
+          "seconds": 29
+        },
+        {
+          "id": 157685736825,
+          "name": "quality (ubuntu-latest, formal)",
+          "result": "success",
+          "seconds": 57
+        },
+        {
+          "id": 157685736829,
+          "name": "quality (windows-latest, coverage)",
+          "result": "success",
+          "seconds": 109
+        }
+      ]
+    },
+    {
+      "id": 51069380359,
+      "name": "Product checks",
+      "jobs": [
+        {
+          "id": 157685738426,
+          "name": "route",
+          "result": "success",
+          "seconds": 6
+        },
+        {
+          "id": 157685894784,
+          "name": "verify (valuecollections, windows-latest)",
+          "result": "success",
+          "seconds": 106
+        },
+        {
+          "id": 157685894808,
+          "name": "verify (invariants, windows-latest)",
+          "result": "success",
+          "seconds": 76
+        },
+        {
+          "id": 157685894834,
+          "name": "verify (invariants, ubuntu-latest)",
+          "result": "success",
+          "seconds": 31
+        },
+        {
+          "id": 157685894838,
+          "name": "verify (structuralview, ubuntu-latest)",
+          "result": "success",
+          "seconds": 178
+        },
+        {
+          "id": 157685894887,
+          "name": "verify (immutability, ubuntu-latest)",
+          "result": "success",
+          "seconds": 71
+        },
+        {
+          "id": 157685894895,
+          "name": "verify (valuecollections, ubuntu-latest)",
+          "result": "success",
+          "seconds": 44
+        },
+        {
+          "id": 157685894940,
+          "name": "verify (immutability, windows-latest)",
+          "result": "success",
+          "seconds": 62
+        },
+        {
+          "id": 157685895065,
+          "name": "verify (structuralview, windows-latest)",
+          "result": "success",
+          "seconds": 196
+        }
+      ]
+    },
+    {
+      "id": 51069380257,
+      "name": "Candidate evidence and Pages preview",
+      "jobs": [
+        {
+          "id": 157685735537,
+          "name": "inputs",
+          "result": "success",
+          "seconds": 4
+        },
+        {
+          "id": 157685880054,
+          "name": "local-feed",
+          "result": "success",
+          "seconds": 160
+        }
+      ]
+    },
+    {
+      "id": 51069380224,
+      "name": "StructuralView website",
+      "jobs": [
+        {
+          "id": 157685735294,
+          "name": "website",
+          "result": "success",
+          "seconds": 302
+        }
+      ]
+    }
+  ]
+}

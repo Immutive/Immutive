@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "products": {
+    "structuralview": {
+      "root": "products/StructuralView",
+      "tagPrefix": "structuralview/v",
+      "packages": [
+        "Immutive.StructuralView",
+        "Immutive.StructuralView.Validation",
+        "Immutive.StructuralView.Editing",
+        "Immutive.StructuralView.Blazor",
+        "Immutive.StructuralView.WinForms",
+        "Immutive.StructuralView.Wpf"
+      ],
+      "dependsOn": ["invariants"]
+    },
+    "invariants": {
+      "root": "products/StructuralView",
+      "tagPrefix": "invariants/v",
+      "packages": ["Immutive.Invariants"],
+      "dependsOn": []
+    },
+    "valuecollections": {
+      "root": "products/ValueCollections",
+      "tagPrefix": "valuecollections/v",
+      "packages": ["Immutive.ValueCollections"],
+      "dependsOn": []
+    },
+    "immutability": {
+      "root": "products/Immutability",
+      "tagPrefix": "immutability/v",
+      "packages": ["Immutive.Immutability"],
+      "dependsOn": []
+    }
+  }
+}

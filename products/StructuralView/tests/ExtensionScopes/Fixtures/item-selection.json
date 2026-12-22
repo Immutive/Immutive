@@ -1,0 +1,1 @@
+{"format":"StructuralView.Selection","version":2,"viewId":"item","selection":{"version":2,"selections":[{"reference":{"catalogId":{"value":"item"},"fieldId":{"value":"auto:m:Children/e/m:Name"}},"elementSelectors":[{"scope":{"catalogId":{"value":"item"},"fieldId":{"value":"auto:m:Children"}},"kind":1,"match":{"kind":2,"keyPolicyId":null},"index":null,"key":null}]}]}}

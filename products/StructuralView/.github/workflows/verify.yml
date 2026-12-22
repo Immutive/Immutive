@@ -1,0 +1,254 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  versioned-site:
+    name: v1 website and version switcher (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build, check the reference and run both languages in Chromium
+        run: |
+          set -euo pipefail
+          python -m pip install -r website/requirements.txt
+          python -m playwright install --with-deps chromium
+          python eng/dev.py check website
+          python website/releases.py put --archive artifacts/archive --site artifacts/website --version next --sha "$GITHUB_SHA"
+          python website/releases.py assemble --archive artifacts/archive --output artifacts/versioned
+
+  site:
+    name: site (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # PR base and the previous main may be several commits behind.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install site and browser dependencies
+        run: |
+          python -m pip install -r site/requirements.txt
+          python -m pip install -r site/browser-requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Exercise Blazor Server, WebAssembly and Auto in Chromium
+        run: python eng/dev.py check blazor
+      - name: Check old guide URLs, public API examples, the site and the Playground in Chromium
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^1' }}
+        run: python eng/dev.py check site --base "$BASE"
+      - name: Check optional trace bindings when the analysis changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE" HEAD -- eng/trace_roslyn.py eng/trace_graph.py eng/trace_view.html eng/product_review.py eng/PlaygroundApi &&
+             git diff --quiet -GInternalsVisibleTo "$BASE" HEAD -- src Directory.Build.*; then exit 0; fi
+          python eng/dev.py trace --roslyn
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          artifacts = Path("artifacts")
+          from playwright.sync_api import sync_playwright, expect
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              page = browser.new_page()
+              page.goto((artifacts / "trace/index.html").resolve().as_uri())
+              page.locator("#view details", has_text="提供価値から").locator("summary").click(timeout=5000)
+              for kind in ("value", "concept", "goal", "case", "requirement", "test",
+                           "requirement", "case", "goal", "concept", "value"):
+                  button = page.locator(f'#view button[data-key^="{kind}:"]').first
+                  button.click(timeout=5000)
+                  expect(page.locator(".focus .pill")).to_have_text(
+                      page.locator(f'#kind option[value="{kind}"]').text_content(timeout=5000))
+              browser.close()
+          trace = json.loads((artifacts / "trace/roslyn.json").read_bytes())
+          site = json.loads((artifacts / "playground-api/members.json").read_bytes())
+          if trace["members"] != site:
+              raise SystemExit("Trace and site bindings differ")
+          for project in ("examples/EditingDomain", "tests/EditingContracts", "tests/ValidationContracts"):
+              if not any(item["Site"]["File"].startswith(project + "/") for item in trace["features"]):
+                  raise SystemExit(f"Missing Editing/Validation trace for {project}")
+          PY
+      - name: Keep the tested site for GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Immutive/StructuralView'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: site-${{ github.sha }}
+          path: artifacts/pages
+          retention-days: 30
+
+  verify:
+    env:
+      PYTHONUTF8: "1"
+    name: ${{ matrix.suite }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, suite: contracts }
+          - { os: windows-latest, suite: contracts }
+          - { os: ubuntu-latest, suite: native-aot }
+          - { os: ubuntu-latest, suite: performance }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Check examples, contracts and package
+        if: matrix.suite == 'contracts'
+        run: python eng/dev.py check contracts
+      - name: Exercise WinForms and WPF controls from a clean local package feed
+        if: matrix.suite == 'contracts' && runner.os == 'Windows'
+        run: python eng/verify_desktop.py --clipboard
+      - name: Exercise the desktop documentation on native controls
+        if: matrix.suite == 'contracts' && runner.os == 'Windows'
+        run: dotnet run -c Release --project website/ui/Desktop -- --capture "$env:GITHUB_WORKSPACE/artifacts/screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.suite == 'contracts' && runner.os == 'Windows'
+        with:
+          name: desktop-screens
+          path: artifacts/screens/*.png
+          if-no-files-found: error
+          retention-days: 14
+      - name: Exercise Editing and Blazor packages from a separate model and application
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        run: python eng/verify_editing.py --measure
+      - name: Compare the packaged binaries, XML documentation, manifest, README and license across two worktrees
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet pack src/StructuralView -c Release --no-build -warnaserror -o "$RUNNER_TEMP/feed"
+          python eng/check_rebuild.py "$RUNNER_TEMP"/feed/*.nupkg
+      - name: Check first-use examples and measure the candidate package
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python eng/first-use/score.py "$RUNNER_TEMP"/feed/*.nupkg
+          options=(--quick)
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then options=(); fi
+          python eng/paired/run.py "$RUNNER_TEMP"/feed/*.nupkg "${options[@]}"
+      - name: Keep checked examples and candidate measurements
+        if: matrix.suite == 'contracts' && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage
+          path: |
+            artifacts/guides
+            artifacts/paired
+          if-no-files-found: error
+      - name: Run Native AOT with project and package references
+        if: matrix.suite == 'native-aot'
+        run: python eng/dev.py check contracts --aot
+      - name: Verify results, allocations and relative timings
+        if: matrix.suite == 'performance'
+        shell: bash
+        run: |
+          dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify | tee "$RUNNER_TEMP/performance.tsv"
+          {
+            echo '## 512 行の注文の処理時間とメモリ'
+            echo 'キー付き明細の単価を選び、8 件を変更した場合。表示は日本語、数値書式はドイツ語です。'
+            echo '比率の基準は各組の先頭です。保持量は GC 後の推定値で、計測しない箇所は - で示します。'
+            echo
+            echo '| 処理 | 中央値 µs | 時間比 | 割当 B | 割当比 | 保持 B | キー取得 | 単価取得 | 値比較 |'
+            echo '|---|---:|---:|---:|---:|---:|---:|---:|---:|'
+            awk -F '\t' 'BEGIN { OFS=" | " } $1=="key/price/Sparse" || $1=="key/price/Sparse/ja-JP/de-DE" {
+              print "| " $2, $4, $7, $8, $9, $10, $11, $12, $14 " |"
+            }' "$RUNNER_TEMP/performance.tsv"
+            echo
+            echo '<details><summary>全条件と実行環境</summary>'
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/performance.tsv"
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save performance samples
+        if: always() && matrix.suite == 'performance'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance
+          path: ${{ runner.temp }}/performance.tsv
+
+  quality:
+    name: ${{ matrix.check }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, check: coverage }
+          - { os: windows-latest, check: coverage }
+          - { os: ubuntu-latest, check: formal }
+          - { os: ubuntu-latest, check: console }
+          - { os: ubuntu-latest, check: mutation }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Set up the runtime used by the proof tool
+        if: matrix.check == 'formal'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Collect console coverage
+        if: matrix.check == 'console'
+        run: python eng/qa/console_coverage.py
+      - name: Run checks
+        if: matrix.check != 'console'
+        run: python eng/qa/check.py ${{ matrix.check }}
+      - name: Summarize the run
+        if: always()
+        shell: bash
+        run: |
+          for report in artifacts/qa/${{ matrix.check }}/*/summary.md; do
+            if test -f "$report"; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - name: Keep proof, test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.check }}-${{ matrix.os }}
+          path: artifacts/qa/${{ matrix.check }}
+          if-no-files-found: error

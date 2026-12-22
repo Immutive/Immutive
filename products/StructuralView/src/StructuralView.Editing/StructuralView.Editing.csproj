@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Immutive.StructuralView.Editing</AssemblyName>
+    <RootNamespace>Immutive.StructuralView.Editing</RootNamespace>
+    <Description>Typed, observable editing sessions for immutable StructuralView models.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../StructuralView/StructuralView.csproj" PrivateAssets="contentfiles;build" />
+    <ProjectReference Include="../StructuralView.Validation/StructuralView.Validation.csproj" PrivateAssets="contentfiles;build" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.Blazor" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.WinForms" />
+    <InternalsVisibleTo Include="Immutive.StructuralView.Wpf" />
+    <Compile Include="../Inputs/ClipboardText.cs" Link="Shared/ClipboardText.cs" />
+    <Compile Include="../Inputs/Scalar.cs" Link="Shared/Scalar.cs" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

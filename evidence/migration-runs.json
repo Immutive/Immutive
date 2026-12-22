@@ -1,0 +1,268 @@
+[
+  {
+    "repo": "StructuralView",
+    "id": 50932236311,
+    "head": "5a9c80ac747e6074eaf8fb73b40663b8b6047cd623a248820c3e9eb9a1fb6384",
+    "start": "2026-12-22T00:09:46Z",
+    "end": "2026-12-22T00:16:17Z",
+    "result": "success",
+    "wall": 391,
+    "runner": 2089,
+    "jobs": [
+      [
+        "site (ubuntu-latest)",
+        "success",
+        370
+      ],
+      [
+        "contracts (windows-latest)",
+        "success",
+        386
+      ],
+      [
+        "performance (ubuntu-latest)",
+        "success",
+        36
+      ],
+      [
+        "mutation (ubuntu-latest)",
+        "success",
+        148
+      ],
+      [
+        "coverage (ubuntu-latest)",
+        "success",
+        58
+      ],
+      [
+        "v1 website and version switcher (ubuntu-latest)",
+        "success",
+        202
+      ],
+      [
+        "formal (ubuntu-latest)",
+        "success",
+        63
+      ],
+      [
+        "coverage (windows-latest)",
+        "success",
+        114
+      ],
+      [
+        "native-aot (ubuntu-latest)",
+        "success",
+        210
+      ],
+      [
+        "console (ubuntu-latest)",
+        "success",
+        235
+      ],
+      [
+        "contracts (ubuntu-latest)",
+        "success",
+        267
+      ]
+    ]
+  },
+  {
+    "repo": "ValueCollections",
+    "id": 50930002521,
+    "head": "e7c9f16eea8d0a54ef2c1923a71186b09078300b55e825a4c9827672d2ee0abf",
+    "start": "2026-12-21T23:56:04Z",
+    "end": "2026-12-22T00:00:27Z",
+    "result": "success",
+    "wall": 263,
+    "runner": 233,
+    "jobs": [
+      [
+        "verify",
+        "success",
+        86
+      ],
+      [
+        "legacy",
+        "success",
+        135
+      ],
+      [
+        "release-preflight",
+        "success",
+        12
+      ]
+    ]
+  },
+  {
+    "repo": "Immutive",
+    "id": 50965044389,
+    "head": "e215e5be54d9ff0211922d2abaec81b03451c14e0905b0dc8d07ce2e29ec3583",
+    "start": "2026-12-22T03:39:35Z",
+    "end": "2026-12-22T03:43:12Z",
+    "result": "success",
+    "wall": 217,
+    "runner": 713,
+    "jobs": [
+      [
+        "route",
+        "success",
+        7
+      ],
+      [
+        "verify (invariants, windows-latest)",
+        "success",
+        66
+      ],
+      [
+        "verify (invariants, ubuntu-latest)",
+        "success",
+        34
+      ],
+      [
+        "verify (immutability, ubuntu-latest)",
+        "success",
+        70
+      ],
+      [
+        "verify (structuralview, windows-latest)",
+        "success",
+        148
+      ],
+      [
+        "verify (structuralview, ubuntu-latest)",
+        "success",
+        195
+      ],
+      [
+        "verify (valuecollections, windows-latest)",
+        "success",
+        84
+      ],
+      [
+        "verify (valuecollections, ubuntu-latest)",
+        "success",
+        48
+      ],
+      [
+        "verify (immutability, windows-latest)",
+        "success",
+        61
+      ]
+    ]
+  },
+  {
+    "repo": "Immutive",
+    "id": 50965764880,
+    "head": "06694ddb5c7b972aa1d1edfc1606c9a0f2e53efd72727f7e90f5f67b1ea93ccc",
+    "start": "2026-12-22T03:44:28Z",
+    "end": "2026-12-22T03:47:18Z",
+    "result": "success",
+    "wall": 170,
+    "runner": 581,
+    "jobs": [
+      [
+        "quality (ubuntu-latest, performance)",
+        "success",
+        30
+      ],
+      [
+        "quality (ubuntu-latest, coverage)",
+        "success",
+        72
+      ],
+      [
+        "quality (ubuntu-latest, mutation)",
+        "success",
+        149
+      ],
+      [
+        "quality (windows-latest, coverage)",
+        "success",
+        108
+      ],
+      [
+        "quality (ubuntu-latest, console)",
+        "success",
+        162
+      ],
+      [
+        "quality (ubuntu-latest, formal)",
+        "success",
+        60
+      ]
+    ]
+  },
+  {
+    "repo": "Immutive",
+    "id": 50965896661,
+    "head": "6e71ea4a138a57e61bf9ecf05be979f20464925895586bcd6e2ce4f0fe7e3e90",
+    "start": "2026-12-22T03:45:21Z",
+    "end": "2026-12-22T03:47:28Z",
+    "result": "success",
+    "wall": 127,
+    "runner": 125,
+    "jobs": [
+      [
+        "windows",
+        "success",
+        125
+      ]
+    ]
+  },
+  {
+    "repo": "Immutive",
+    "id": 50966088256,
+    "head": "646f47d85852671d90f8f153aa73f5e19c8a947b2205ceb2cd2154379a535278",
+    "start": "2026-12-22T03:46:37Z",
+    "end": "2026-12-22T03:51:04Z",
+    "result": "success",
+    "wall": 267,
+    "runner": 243,
+    "jobs": [
+      [
+        "website",
+        "success",
+        243
+      ]
+    ]
+  },
+  {
+    "repo": "Immutive",
+    "id": 50966388360,
+    "head": "0156caddb0670ed3d008fe1539162f059ff3a1cc94abdfafc1c386fdae139a6c",
+    "start": "2026-12-22T03:48:43Z",
+    "end": "2026-12-22T03:51:00Z",
+    "result": "success",
+    "wall": 137,
+    "runner": 118,
+    "jobs": [
+      [
+        "local-feed",
+        "success",
+        118
+      ]
+    ]
+  },
+  {
+    "repo": "Immutive",
+    "id": 50966088342,
+    "head": "646f47d85852671d90f8f153aa73f5e19c8a947b2205ceb2cd2154379a535278",
+    "start": "2026-12-22T03:46:37Z",
+    "end": "2026-12-22T03:47:09Z",
+    "result": "success",
+    "wall": 32,
+    "runner": 17,
+    "jobs": [
+      [
+        "upstream",
+        "success",
+        9
+      ],
+      [
+        "evidence",
+        "success",
+        8
+      ]
+    ]
+  }
+]

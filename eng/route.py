@@ -1,0 +1,293 @@
+"""Select verification scope and check product boundaries. No deployment or tag writes."""
+import argparse
+from collections import Counter
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+if __package__:
+    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID
+else:
+    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID
+
+ROOT = Path(__file__).resolve().parents[1]
+SV, INV, VC, IMM = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability")
+SV_ROOT = "products/StructuralView"
+ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability"}
+SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
+VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
+CANDIDATE = VERSION + r"(?:-(?:rc|dev)\.[1-9][0-9]*)?"
+REPOSITORY = "https://github.com/Immutive/Immutive"
+# These sources are compiled by a project belonging to a different release unit.
+CROSS_LINKS = {
+    ("Immutive.Invariants.Generator", "StructuralView/Engine/DisplayResourcePattern.cs"),
+    ("StructuralView.Validation", "Immutive.Invariants/RuleMessage.cs"),
+}
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def unique(items):
+    result = {}
+    for key, value in items:
+        require(key not in result, f"Duplicate JSON key {key}")
+        result[key] = value
+    return result
+
+
+def read(path):
+    obj = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    require(set(obj) == {"schema", "products"} and type(obj["schema"]) is int and obj["schema"] == 1,
+            f"Unexpected schema in {path}")
+    return obj["products"]
+
+
+def manifest(root=ROOT):
+    products = read(root / "eng/products.json")
+    require(set(products) == set(PRODUCTS), "Unexpected product set")
+    expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
+                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID]}
+    for name, product in products.items():
+        require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
+                and product["tagPrefix"] == name + "/v" and product["root"] == ROOTS[name]
+                and product["dependsOn"] == ([INV] if name == SV else []), f"Invalid rule for {name}")
+        require(product["packages"] == expected[name], f"Unexpected package group for {name}")
+    return products
+
+
+def ordered(items):
+    return [name for name in PRODUCTS if name in items]
+
+
+def scope(path):
+    """Known product paths retain their product boundary. Unknown roots run everything."""
+    parts = path.split("/")
+    if len(parts) < 3 or parts[0] not in ("products", "checks") or any(
+            part in ("", ".", "..") or "\\" in part for part in parts):
+        return set(PRODUCTS)
+    if parts[1] == "ValueCollections":
+        return {VC}
+    if parts[1] == "Immutability":
+        return {IMM}
+    if parts[1] != "StructuralView":
+        return set(PRODUCTS)
+    if parts[2] == "src" and len(parts) >= 5:
+        if parts[3] in ("Immutive.Invariants", "Immutive.Invariants.Generator"):
+            return {INV}
+        if parts[3] == "StructuralView" or parts[3].startswith("StructuralView."):
+            if "/".join(parts[3:]) != "StructuralView/Engine/DisplayResourcePattern.cs":
+                return {SV}
+    # The two units share build inputs, documentation, tests and product-level tooling.
+    return {SV, INV}
+
+
+def select(paths, products, fallback=None):
+    direct = set()
+    for path in paths:
+        direct.update(scope(path))
+    if not direct or fallback:
+        direct = set(PRODUCTS)
+        fallback = fallback or "empty"
+    affected = direct.copy()
+    # Downstream consumers are verified, never automatically re-released.
+    while True:
+        extra = {k for k, p in products.items() if affected.intersection(p["dependsOn"])} - affected
+        if not extra:
+            break
+        affected.update(extra)
+    return dict(products=ordered(affected), direct=ordered(direct),
+                dependents=ordered(affected-direct), fallback=fallback)
+
+
+def route(base, head, products, root=ROOT):
+    if not all(s and re.fullmatch(SHA, s) and s.strip("0") for s in (base, head)):
+        return select([], products, "unknown-revision")
+    # Disable rename inference. A moved path then includes a deletion.
+    result = subprocess.run(["git", "diff", "--no-ext-diff", "--no-renames",
+                             "--name-status", "-z", base, head, "--"], cwd=root,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        return select([], products, "diff-unavailable")
+    pairs = result.stdout.split(b"\0")[:-1]
+    if len(pairs) % 2 or any(status not in (b"A", b"M") for status in pairs[::2]):
+        return select([], products, "deletion-or-type-change")
+    return select([os.fsdecode(s) for s in pairs[1::2]], products)
+
+
+def source_owner(root, relative):
+    """Assign each production csproj to a release unit."""
+    first = relative.parts[0]
+    if root != SV_ROOT:
+        return VC if root == ROOTS[VC] else IMM
+    if first in ("Immutive.Invariants", "Immutive.Invariants.Generator"):
+        return INV
+    require(first == "StructuralView" or first.startswith("StructuralView."), f"Unexpected project {relative}")
+    return SV
+
+
+def audit(products, root=ROOT):
+    """Compare nested manifests and literal project edges to the checked-in contract."""
+    for path, keys in [(SV_ROOT, {SV, INV}), (ROOTS[VC], {VC})]:
+        source = read(root / path / "eng/products.json")
+        require(set(source) == keys, f"Unexpected product set in {path}")
+        for key in keys:
+            require(source[key]["packages"] == products[key]["packages"], f"Product mismatch {key}")
+            expected = "v" if key == VC else products[key]["tagPrefix"]
+            require(source[key]["tagPrefix"] == expected, f"Unexpected source tag prefix for {key}")
+    owners = {p.casefold(): k for k, d in products.items() for p in d["packages"]}
+    projects = {}
+    for path in sorted(set(ROOTS.values())):
+        src = (root / path / "src").resolve()
+        for project in src.rglob("*.csproj"):
+            relative = project.relative_to(src)
+            if not {"bin", "obj"}.intersection(relative.parts):
+                projects[project.resolve()] = (source_owner(path, relative), src)
+    found, links = set(), set()
+    incoming = set()
+    refs = 0
+    for project, (key, src) in projects.items():
+        xml = ET.parse(project)
+        package = xml.findtext("PropertyGroup/PackageId") or xml.findtext("PropertyGroup/AssemblyName") or project.stem
+        if package in products[key]["packages"]:
+            require(xml.findtext("PropertyGroup/IsPackable") != "false", f"Disabled package {package}")
+            require(package not in found, f"Duplicate package project {project}")
+            found.add(package)
+        else:
+            require(project.stem in {"StructuralView.Generator", "Immutive.Invariants.Generator",
+                                     "Immutive.ValueCollections.Analyzers"}
+                    and xml.findtext("PropertyGroup/IsPackable") != "true", f"Unregistered project {project}")
+        for item in xml.iter():
+            if item.tag not in ("ProjectReference", "PackageReference", "Compile") or "Include" not in item.attrib:
+                continue
+            name = item.get("Include").replace("\\", "/")
+            if item.tag == "PackageReference":
+                if not name.casefold().startswith("immutive."):
+                    continue
+                target = owners.get(name.casefold())
+            else:
+                source = (project.parent / name).resolve()
+                require(source.is_relative_to(src), f"Out-of-root reference {name}")
+                if item.tag == "Compile":
+                    relative = source.relative_to(src)
+                    if relative.parts[0] not in ("Desktop", "Inputs") and source_owner(ROOTS[key], relative) != key:
+                        links.add((project.stem, relative.as_posix()))
+                    continue
+                require(source in projects, f"Missing project reference {name}")
+                target = projects[source][0]
+                refs += 1
+            if key != target:
+                require(key == SV and target in products[key]["dependsOn"] and
+                        project.stem == "StructuralView.Validation" and
+                        name in ("Immutive.Invariants", "../Immutive.Invariants/Immutive.Invariants.csproj"),
+                        f"Disallowed edge {key} -> {name}")
+                incoming.add((key, target, item.tag))
+    require(incoming == {(SV, INV, "ProjectReference"), (SV, INV, "PackageReference")},
+            "Expected both workspace and package Validation references to Invariants")
+    require(links == CROSS_LINKS, f"Review linked sources {links}")
+    require({p.casefold() for p in found} == set(owners), "Missing package project")
+    return dict(products=list(PRODUCTS), packages=len(found), projects=len(projects),
+                references=refs, linkedSources=sorted(links))
+
+
+def replay(products, root=ROOT):
+    rows = json.loads((root / "evidence/changes.json").read_text())
+    counts = Counter()
+    require(len({(row["repo"], row["num"]) for row in rows}) == len(rows), "Duplicate PR in replay")
+    for row in rows:
+        repo = row["repo"]
+        require(repo in ("StructuralView", "ValueCollections") and row["paths"], "Invalid replay row")
+        result = select([f"products/{repo}/{p}" for p in row["paths"]], products)
+        expected = {VC} if repo == "ValueCollections" else {SV, INV}
+        require(expected == set(result["products"]), f"Unexpected scope for {repo} #{row['num']}")
+        counts[repo] += 1
+    require(counts == {"StructuralView": 20, "ValueCollections": 20}, "Incomplete replay")
+    return dict(pullRequests=len(rows), paths=sum(len(row["paths"]) for row in rows), byRepository=counts)
+
+
+def candidate(products, key, version, feed, head, tag=None):
+    """Verify the single product's local package scope. Never authorize publication."""
+    require(key in products and re.fullmatch(CANDIDATE, version or ""), "Invalid candidate product or version")
+    require(re.fullmatch(SHA, head or "") and head.strip("0"), "Expected a full candidate commit")
+    product = products[key]
+    if tag is not None:
+        require(re.fullmatch(VERSION, version) and not version.startswith("0.") and
+                tag == product["tagPrefix"] + version, "Unexpected stable tag")
+    minimum = None
+    if key == SV:
+        minimum = read(ROOT / SV_ROOT / "eng/products.json")[SV]["invariantsMinimum"]
+        require(re.fullmatch(VERSION, minimum), "Invalid Invariants dependency floor")
+        if tag is not None:
+            require(not minimum.startswith("0."), "Stable StructuralView needs stable Invariants")
+    expected = {f"{p}.{version}.nupkg": p for p in product["packages"]}
+    require(feed and not feed.is_symlink() and feed.is_dir() and
+            {p.name for p in feed.iterdir()} == set(expected), "Unexpected candidate files")
+    hashes = {}
+    for filename, package in expected.items():
+        path = feed / filename
+        require(path.is_file() and not path.is_symlink(), f"Unexpected file {path}")
+        data = path.read_bytes()
+        with ZipFile(BytesIO(data)) as archive:
+            names = archive.namelist()
+            require(len({n.casefold() for n in names}) == len(names), "Duplicate archive entry")
+            assembly = (f"analyzers/dotnet/cs/{package}.Analyzers.dll" if key == IMM
+                        else f"lib/{'net10.0-windows7.0' if package.endswith(('.Wpf', '.WinForms')) else 'net10.0'}/{package}.dll")
+            require(assembly in names and archive.read(assembly).startswith(b"MZ"), f"Missing {assembly}")
+            specs = [n for n in archive.namelist() if n.casefold().endswith(".nuspec")]
+            require(specs == [package + ".nuspec"], f"Unexpected nuspec for {package}")
+            meta, = ET.fromstring(archive.read(specs[0])).findall("{*}metadata")
+            for field, value in (("id", package), ("version", version)):
+                node, = meta.findall("{*}" + field)
+                require(node.text == value, f"Unexpected {field} in {package}")
+            repo, = meta.findall("{*}repository")
+            require(repo.get("commit") == head and repo.get("url") == REPOSITORY, "Unexpected candidate source")
+            internal = [d for d in meta.findall(".//{*}dependency")
+                        if d.get("id", "").casefold().startswith("immutive.")]
+            require(sorted(d.get("id") for d in internal) == sorted(EXPECTED[package]),
+                    f"Unexpected dependencies in {package}")
+            for dep in internal:
+                expected_version = minimum if dep.get("id") == "Immutive.Invariants" else version
+                require(dep.get("version") == expected_version, "Inconsistent product dependency version")
+        hashes[filename] = sha256(data).hexdigest()
+    return dict(product=key, version=version, commit=head, tag=tag, sha256=hashes, publication=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--base")
+    mode.add_argument("--all", action="store_true")
+    mode.add_argument("--audit", action="store_true")
+    mode.add_argument("--replay", action="store_true")
+    mode.add_argument("--candidate", choices=PRODUCTS)
+    parser.add_argument("--head")
+    parser.add_argument("--version")
+    parser.add_argument("--feed", type=Path)
+    parser.add_argument("--tag")
+    args = parser.parse_args()
+    products = manifest()
+    if args.candidate:
+        result = candidate(products, args.candidate, args.version, args.feed, args.head, args.tag)
+    elif any(x is not None for x in (args.feed, args.tag, args.version)):
+        parser.error("Candidate arguments require --candidate")
+    elif args.audit:
+        result = audit(products)
+    elif args.replay:
+        result = replay(products)
+    elif args.all:
+        result = select([], products, "requested")
+    else:
+        result = route(args.base, args.head, products)
+    print(json.dumps(result, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

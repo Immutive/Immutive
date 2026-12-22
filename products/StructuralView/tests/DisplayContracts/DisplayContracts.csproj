@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>OrderExample</RootNamespace>
+    <DefineConstants>$(DefineConstants);STRUCTURAL_VIEW</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/StructuralView/StructuralView.csproj" />
+    <ProjectReference Include="../../src/StructuralView.Generator/StructuralView.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../../examples/OrderReview/ShippingNotice.cs" Link="ShippingNotice.cs" />
+    <Compile Include="../OrderExample/Order.cs" Link="Order.cs" />
+    <Compile Include="../../site/Scenarios/Case48.cs" Link="Case48.cs" />
+    <Compile Include="../../site/Scenarios/Case49.cs" Link="Case49.cs" />
+    <EmbeddedResource Include="../OrderExample/Labels*.resx" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

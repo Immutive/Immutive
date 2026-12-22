@@ -1,0 +1,101 @@
+using Immutive.StructuralView.Editing;
+
+namespace Immutive.StructuralView.Blazor;
+
+public partial class StructureEditor<T, TFields>
+{
+    private readonly Dictionary<string, GridColumns> columnLayouts = new();
+    private readonly Dictionary<(EditRowView View, string Id), string> rejectedFilters = new();
+    private (GridColumns Layout, string Id)? drag;
+    private readonly HashSet<EditRowView> listening = [];
+
+    private void ObserveViews(IReadOnlyList<EditRowView> views)
+    {
+        foreach (var removed in listening.Where(v => !views.Contains(v)).ToArray())
+        {
+            removed.Changed -= QueryChanged;
+            listening.Remove(removed);
+            ClearRejected(removed);
+        }
+        foreach (var query in views)
+            if (listening.Add(query)) query.Changed += QueryChanged;
+    }
+
+    private void QueryChanged(object? sender, EventArgs e) => _ = InvokeAsync(() =>
+    {
+        if (sender is not EditRowView query || !listening.Contains(query)) return;
+        ResetRange();
+        ClearRejected(query);
+        StateHasChanged();
+    });
+
+    private void ClearRejected(EditRowView query)
+    {
+        foreach (var key in rejectedFilters.Keys.Where(k => k.View == query).ToArray())
+            rejectedFilters.Remove(key);
+    }
+
+    private string Summary(EditRowView query, Item column)
+    {
+        string id = column.Member.Id;
+        int priority = query.SortPriority(id);
+        string state = priority == 0 ? "" : (priority > 0 ? "↑" : "↓") + Math.Abs(priority);
+        if (query.GroupPriority(id) is > 0 and var level) state += $" · {Text.GroupBy} {level}";
+        if (query.FilterText(id) is { Length: > 0 } filter)
+            state += $" · {(column.Converted ? Text.FilterOriginal : Text.Filter)} {filter}";
+        return state;
+    }
+
+    private GridColumns? ColumnsFor(string address)
+    {
+        if (!Options.AllowColumnLayout) return null;
+        if (!columnLayouts.TryGetValue(address, out var layout))
+            columnLayouts[address] = layout = new();
+        return layout;
+    }
+
+    private void Drop(GridColumns? layout, Item[] columns, string destination)
+    {
+        if (layout != null && drag is { } from && from.Layout == layout)
+        {
+            layout.Move(columns, from.Id, destination);
+            ResetRange();
+        }
+        drag = null;
+    }
+
+    private void SetFilter(EditRowView query, string id, string value)
+    {
+        if (!query.Filter(id, value)) rejectedFilters[(query, id)] = value;
+        else rejectedFilters.Remove((query, id));
+    }
+
+    private void ResetGrid(EditRowView query, string address)
+    {
+        columnLayouts.Remove(address);
+        ClearRejected(query);
+        query.Clear();
+        ResetRange();
+    }
+
+    private static bool Collapsed(EditRowView? query, object key) =>
+        query != null && query.Groups(key).Any(g => g.Collapsed);
+
+    private static string? SortDirection(int priority) => priority switch
+    {
+        1 => "ascending", -1 => "descending", _ => null
+    };
+
+    private static void ToggleGroup(EditRowView query, object key, int level, object id)
+    {
+        var current = query.Groups(key);
+        if (level < current.Count && Equals(current[level].Id, id)) query.ToggleGroup(key, level);
+    }
+
+    private void SortColumn(EditRowView query, string id, bool append)
+    {
+        if (!query.CanQuery(id)) return;
+        int priority = query.SortPriority(id);
+        query.Sort(id, priority switch { 0 => false, > 0 => true, _ => null }, append);
+    }
+}
