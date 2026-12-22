@@ -16,6 +16,22 @@ class Parity(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     sv.adapt(name, source.replace(old, "changed", 1))
 
+    def test_windows_git_does_not_transcode_pdb_sources(self):
+        import hashlib
+        import os
+        import subprocess
+        from unittest.mock import patch
+        filename = "src/StructuralView.Generator/StructureAttributeTargetAnalyzer.cs"
+        script = sv.ROOT / sv.SV / "eng/verify_source_link.py"
+        scope = {"__file__": str(script), "__name__": "source_check"}
+        exec(sv.adapt(script.name, script.read_text(encoding="utf-8")), scope)
+        raw = subprocess.check_output(["git", "show", "HEAD:" + sv.SV.as_posix() + "/" + filename],
+                                      cwd=sv.ROOT)
+        with patch.dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf",
+                        GIT_CONFIG_VALUE_0="true"):
+            hashes = scope["git_sources"](sv.ROOT / sv.SV, "HEAD")
+        self.assertEqual(hashes[filename], hashlib.sha256(raw).hexdigest())
+
     def test_site_baseline(self):
         import json
         import subprocess

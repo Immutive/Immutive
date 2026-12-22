@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 
 import catalog
+from companion import render as render_companion
 
 PRODUCTS = ("StructuralView", "Invariants", "ValueCollections", "Immutability")
 VC = "https://github.com/Immutive/ValueCollections/"
@@ -41,7 +42,7 @@ def link(url, label):
     return f'<a href="{escape(url, quote=True)}">{escape(label)}</a>'
 
 
-def render(site, refresh):
+def render(site, refresh, companion=False):
     shutil.copyfile(Path(__file__).with_name("portal.css"), site / "portal.css")
     shutil.copyfile(Path(__file__).with_name("lookup.js"), site / "lookup.js")
     catalog.not_found(site)
@@ -62,6 +63,9 @@ def render(site, refresh):
             PRODUCTS[3]: (t("可変状態をビルド時に検出する", "Detect mutable state during builds"),
                           t("属性を付けた型を解析し、書き換え可能な状態と、不変性が未確認の状態を区別します。", "Opt in with an attribute to distinguish writable state from unverified state.")),
         }
+        if companion:
+            render_companion(site, info, lang)
+            continue
         notes = {
             "Invariants": t("TryCreate は失敗時に違反を返します。モデルの条件は表示用のスキーマから独立しています。", "TryCreate returns violations on failure. Rules are independent of the presentation schema."),
             "ValueCollections": t("インターフェース型の比較には Equals を使います。要素自体の不変性は別途確認してください。", "Use Equals on interface values. Verify the immutability of elements separately."),

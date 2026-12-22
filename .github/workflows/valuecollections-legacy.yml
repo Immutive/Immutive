@@ -1,11 +1,6 @@
 name: ValueCollections compatibility
 on:
-  push:
-    branches: [migration/products, main]
-    paths: ['products/ValueCollections/**', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml']
-  pull_request:
-    branches: [main]
-    paths: ['products/ValueCollections/**', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml']
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +27,7 @@ jobs:
           name: windows-compatibility
           retention-days: 7
           path: |
+            products/ValueCollections/artifacts/vc-hashes-windows.json
             products/ValueCollections/artifacts/legacy-verification.json
             products/ValueCollections/artifacts/legacy-test-results/**
           if-no-files-found: error

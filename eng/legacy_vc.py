@@ -79,6 +79,8 @@ def exercise(folder, record):
     record["step"] = "Windows trimming and Native AOT"
     check_aot.verify(feed, evidence, "win-x64")
     record["win_x64_trim_and_aot"] = "passed"
+    from vc_hashes import write
+    write(feed, OUT / "vc-hashes-windows.json", "windows", commit)
     record["status"] = "passed"
     record.pop("step")
 

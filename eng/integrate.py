@@ -23,7 +23,8 @@ def stage(feed, minimum_file=None, minimum_hash=None):
 
         def dependency(current):
             nonlocal selected
-            flags, selected = floor.prepare(root / "minimum", minimum, current, minimum_file, minimum_hash)
+            source, digest = floor.minimum_package(root, minimum, current, minimum_file, minimum_hash)
+            flags, selected = floor.prepare(root / "minimum", minimum, current, source, digest)
             return flags
 
         versions = packages.pack(local, reviewed_floor=dependency)

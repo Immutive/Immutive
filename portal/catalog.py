@@ -48,6 +48,9 @@ def write_catalog(site, lang, info):
         prefix = "next/" if version == "next" else f"v/{version}/"
         root = "StructuralView/" if sv.exists() else EXTERNAL
         links.append((root + prefix + locale, version))
+        if kind == "stable":
+            add("StructuralView " + version, "公開版" if ja else "Released", kind,
+                root + prefix + locale, NAMES["StructuralView"])
         path = sv / prefix / f"search.{lang}.json"
         source = json.loads(path.read_bytes()) if path.exists() else []
         for row in source:
@@ -70,17 +73,20 @@ def write_catalog(site, lang, info):
     return links
 
 
-def form(rel, lang):
+def form(rel, lang, companion=False):
     def t(ja, en):
         return ja if lang == "ja" else en
+    options = (f'<option value="guide">{t("ガイド", "Guide")}</option>' if companion else
+               f'<option value="dev">{t("開発版", "Development")}</option>'
+               f'<option value="candidate">{t("品質評価の候補", "Quality candidates")}</option>')
+    sample = t("例　差分、TryCreate、ValueList","Try diff, TryCreate or ValueList")
     return f"""<form role="search" id="lookup" data-root="{rel or './'}" hidden>
 <label for="query">{t("製品・ガイド・品質報告を検索", "Search products, guides and quality reports")}</label>
-<div class="fields"><input type="search" id="query" placeholder="{t("例　差分、TryCreate、IMM002", "Try diff, TryCreate or IMM002")}" maxlength="100">
+<div class="fields"><input type="search" id="query" placeholder="{sample}" maxlength="100">
 <select id="stage" aria-label="{t("対象の版", "Version scope")}">
 <option value="all">{t("すべての版", "All versions")}</option>
 <option value="stable">{t("公開版", "Released")}</option>
-<option value="dev">{t("開発版", "Development")}</option>
-<option value="candidate">{t("品質評価の候補", "Quality candidates")}</option></select></div>
+{options}</select></div>
 <p role="status" id="found"></p><ul id="hits"></ul>
 <button type="button" id="more" hidden>{t("さらに表示", "Show more")}</button></form>
 <script defer src="{rel}lookup.js"></script>"""

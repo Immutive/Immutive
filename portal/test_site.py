@@ -173,6 +173,8 @@ class SiteTests(unittest.TestCase):
                       for name in ("stable", "dev", "candidate")}
             self.assertEqual(stages["candidate"], {"quality/" + report})
             self.assertFalse(stages["dev"] & stages["stable"])
+            self.assertIn("StructuralView/v/1.0.0/" + locale, stages["stable"])
+            self.assertIn("StructuralView/next/" + locale, stages["dev"])
             home = (self.initial / locale / "index.html").read_text()
             self.assertIn("StructuralView/v/1.0.0/" + locale, home)
             self.assertIn("StructuralView/next/" + locale, home)
@@ -208,3 +210,35 @@ class SiteTests(unittest.TestCase):
             self.assertTrue(any("ValueList" in row[4] for row in rows))
             self.assertTrue(any(row[3].startswith("https://immutive.github.io/StructuralView/") for row in rows))
             self.assertFalse(any(row[2] == "candidate" for row in rows))
+
+    def test_companion_omits_candidates_and_uses_existing_site(self):
+        assemble.build(self.initial, companion=True)
+        assemble.verify(self.initial, companion=True)
+        for name in ("quality", "Immutability", "StructuralView"):
+            self.assertFalse((self.initial / name).exists())
+        for lang, locale in [("ja", "ja/"), ("en", "")]:
+            rows = assemble.read(self.initial / f"catalog.{lang}.json")
+            self.assertEqual({r[2] for r in rows}, {"stable", "guide"})
+            self.assertIn("https://immutive.github.io/StructuralView/" + locale, {r[3] for r in rows})
+        with self.assertRaisesRegex(ValueError, "Never extend"):
+            assemble.build(self.update, previous=self.initial, product="ValueCollections")
+
+    def test_companion_rejects_unapproved_inputs_and_preview(self):
+        with self.assertRaisesRegex(ValueError, "fresh companion"):
+            assemble.build(self.initial, companion=True, quality=self.quality()[0])
+        with self.assertRaisesRegex(ValueError, "fresh companion"):
+            assemble.build(self.initial, companion=True, sv_archive=self.archive())
+        assemble.build(self.initial)
+        with self.assertRaisesRegex(ValueError, "preview"):
+            assemble.verify(self.initial, companion=True)
+
+    def test_companion_allowlist_rejects_reindexed_leak(self):
+        assemble.build(self.initial, companion=True)
+        page = self.initial / "ja/index.html"
+        write(page, page.read_text() + '<a href="https://github.com/Immutive/Immutive">private</a>')
+        index = self.initial / "portal.json"
+        info = assemble.read(index)
+        info["files"]["ja/index.html"] = assemble.inventory(self.initial)["ja/index.html"]
+        write(index, json.dumps(info))
+        with self.assertRaisesRegex(ValueError, "destinations"):
+            assemble.verify(self.initial, companion=True)

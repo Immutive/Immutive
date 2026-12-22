@@ -125,6 +125,33 @@ def check_search(page, base, root, lang, screens):
     print(f"Verified localized catalog, version isolation and 404 for {lang}")
 
 
+def check_companion(page, base, lang, screens):
+    locale = "ja/" if lang == "ja" else ""
+    home = base + locale
+    page.goto(home)
+    check_page(page, lang, screens, "organization")
+    expect(page.locator("article h2 a")).to_have_count(3)
+    expect(page.locator("article h2 a").first).to_have_attribute(
+        "href", "https://immutive.github.io/StructuralView/" + locale)
+    expect(page.locator("#stage option")).to_have_count(3)
+    query, hits = page.locator("#query"), page.locator("#hits a")
+    query.fill("TryCreate")
+    expect(hits.first).to_have_attribute("href", "https://immutive.github.io/StructuralView/" + locale + "invariants/")
+    query.fill("IMM002")
+    expect(hits).to_have_count(0)
+    query.fill("valuecollections")
+    page.locator("#stage").select_option("stable")
+    expect(hits).to_have_count(3)
+    expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
+    page.locator("header a").last.click()
+    expect(page.locator("html")).to_have_attribute("lang", "en" if locale else "ja")
+    missing = page.goto(base + "absent/previous/")
+    if missing.status != 404:
+        raise AssertionError("Expected HTTP 404")
+    page.locator('a[href="/' + locale + '"]').click()
+    expect(page).to_have_url(home)
+
+
 def check_aliases(page, base, root):
     count = 0
     # Even unrecognized parameters must arrive at the target before the demo
@@ -158,7 +185,7 @@ def check_aliases(page, base, root):
 
 
 def run(root, screens):
-    verify(root)
+    companion = verify(root).get("mode") == "companion"
     if screens:
         if screens.resolve().is_relative_to(root.resolve()):
             raise ValueError("Keep screenshots outside the site")
@@ -171,8 +198,11 @@ def run(root, screens):
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base)
                            else route.abort())
                 for lang in ("ja", "en"):
-                    check_portal(page, base, root, lang, screens)
-                    check_search(page, base, root, lang, screens)
+                    if companion:
+                        check_companion(page, base, lang, screens)
+                    else:
+                        check_portal(page, base, root, lang, screens)
+                        check_search(page, base, root, lang, screens)
                 print(f"Verified both languages at {width}px")
                 if width == 1280 and (root / "StructuralView").is_dir():
                     check_aliases(page, base, root)

@@ -58,4 +58,33 @@ python3 -m playwright install --with-deps chromium
 python3 -B portal/browser.py artifacts/portal --screens artifacts/screens
 ```
 
-外部リクエストを遮断し、ローカル HTTP サーバーで幅 390 px と 1280 px の日英トップと各製品の案内を確認する。品質報告の導線、言語切替、横方向のはみ出しを検査し、計16枚の PNG をサイト外に保存する。`--sv-archive` を使った出力では日英計8つの旧 URL からクエリとフラグメントが維持されることも確認する。
+外部リクエストを遮断し、ローカル HTTP サーバーで幅 390 px と 1280 px の日英トップと各製品の案内を確認する。品質報告の導線、言語切替、横方向のはみ出しを検査し、計20枚の PNG をサイト外に保存する。`--sv-archive` を使った出力では日英計8つの旧 URL からクエリとフラグメントが維持されることも確認する。
+
+## 製品を横断して探す
+
+トップの検索欄で「差分」「TryCreate」「IMM002」やパッケージ名を入力する。複数語は空白で区切って絞り込む。英語は `/`、日本語は `/ja/` を使う。検索は NFKC 正規化と大文字小文字の統一を行い、タイトルに一致する項目を先に表示する。検索語や閲覧履歴は送信・保存しない。JavaScript や検索索引の読み込みに失敗したときも製品カードと版一覧を使える。
+
+- 「公開版」は ValueCollections の既存 GitHub Release と品質報告、アーカイブに存在する StructuralView 正式版だけを表示する。StructuralView の版は `/StructuralView/v/{版}/` で指定。正式版が存在しない製品に既存版を仮定しない。
+- 「開発版」は開発中のガイドと API。StructuralView は `/StructuralView/next/` に固定して、既定版の更新に依存しない。アーカイブがない場合は既存の製品サイトにリンクする。
+- 「品質評価の候補」は P9 の候補だけが対象。パッケージ・版・コミットの3点で行き先を特定する。既存の公開版と同じ版番号でも公開版の検索結果には含めない。
+- サイトをローカル HTTP サーバーで開く。検索索引はブラウザーで同一ホストから取得する。GitHub Pages の組織ルートに置く `404.html` には日英トップへのリンクを置く。実ホストの 404、独自ドメイン、旧プロジェクトのルーティングは別途確認する。
+
+`python3 -B -m unittest discover -s portal -v` で版の混入、検索対象の欠損、URL の逸脱を検査する。アーカイブの検索索引からガイドと API の URL とフラグメントを取り込み、各ビルドで実ファイルと照合する。`portal/browser.py` では幅ごとに全角検索、絞り込み、候補と公開版の分離、ガイド遷移、検索結果の追加表示、404 応答からの復帰を確認する。
+
+## 現行サイトと併用する場合
+
+現行の StructuralView が URL と履歴を管理している間、組織ルート側に置くのは次の別出力に限る。これは公開前の検証用で、公開操作は行わない。
+
+```sh
+python3 -B portal/site.py build --companion --output artifacts/companion
+python3 -B portal/site.py verify --companion artifacts/companion
+python3 -B portal/browser.py artifacts/companion --screens artifacts/companion-screens
+```
+
+日英トップ、検索、404 の8ファイルだけを生成する。各言語から既存の StructuralView、Invariants、Playground、配布済み ValueCollections 1.0.2 とその API・品質報告に案内する。公開版とガイドを分け、既存リポジトリの公開先だけを許可する。このモードの検索は案内と公開版の情報に限る。未承認の候補版、統合プレビューの品質情報、開発用の参照先、StructuralView 本体は出力しない。ブラウザーでは外部サイトへの通信をブロックし、既存サイトの URL、日英切替、検索、404 を検査する。
+
+`verify --companion` は通常の統合プレビュー、出力先の混入、承認対象外 URL を拒否する。直前の出力、製品別の差し替え、アーカイブ、品質情報との混在を禁止し、毎回新しい出力で確認する。本番の URL 所有権、実ホストの 404、CDN キャッシュ、検索エンジンへの許可設定は切替承認時に別途確認する。
+
+### 公開中の URL の疎通確認
+
+`python3 -B portal/live.py` だけが公開中の Pages に GET する。資格情報の指定は不要。日英8つの旧 URL と案内先のステータス、言語、見出しを照合する。組織ルートと `/Immutive/` の HTTP ステータスは別に記録し、そこでの 404 は既存製品の障害に含めない。通信失敗は未確認として終了コード1。ローカルのブラウザー試験で JavaScript の転送、クエリとフラグメント、Playground 動作を補う。

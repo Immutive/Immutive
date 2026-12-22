@@ -2,6 +2,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 if __package__:
@@ -41,6 +42,45 @@ class Dependency(unittest.TestCase):
                                   [self.low, self.low, self.digest]]):
             with self.subTest(n=n), self.assertRaises(ValueError):
                 floor.prepare(self.root / str(n), "1.0.0", *args)
+
+    def test_no_remote_lookup_when_current_is_minimum(self):
+        with patch.object(floor, "build_opener") as create:
+            self.assertEqual(floor.minimum_package(self.root, "1.0.0", self.low), (None, None))
+            self.assertEqual(floor.minimum_package(self.root, "1.0.0", self.new, self.low, self.digest),
+                             (self.low, self.digest))
+            create.assert_not_called()
+
+    def test_download_is_pinned_to_the_reviewed_package(self):
+        with patch.object(floor, "build_opener") as create:
+            url = ("https://api.nuget.org/v3-flatcontainer/immutive.invariants/"
+                   "1.0.0/immutive.invariants.1.0.0.nupkg")
+            response = create.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.geturl.return_value = url
+            response.read.return_value = self.low.read_bytes()
+            with patch.dict(floor.os.environ, {"IMMUTIVE_INVARIANTS_MINIMUM_SHA256": self.digest}):
+                source, pin = floor.minimum_package(self.root, "1.0.0", self.new)
+            self.assertEqual(source.read_bytes(), self.low.read_bytes())
+            self.assertEqual(pin, self.digest)
+            create.return_value.open.assert_called_once_with(url, timeout=30)
+            floor.prepare(self.root / "trial", "1.0.0", self.new, source, pin)
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                floor.fetch("1.0.0", "b"*64)
+            response.geturl.return_value = "https://unexpected.invalid"
+            with self.assertRaisesRegex(ValueError, "source"):
+                floor.fetch("1.0.0", self.digest)
+
+    def test_missing_or_invalid_pin_stops_before_network(self):
+        with patch.object(floor, "build_opener") as create, patch.dict(floor.os.environ, {}, clear=True):
+            for version, pin in [("1.0.0", None), ("1.0.0", "0"*64), ("1.0.0", "abc"),
+                                 ("../1.0.0", self.digest), ("1.0.0-rc.1", self.digest)]:
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    floor.minimum_package(self.root, version, self.new, digest=pin)
+            create.assert_not_called()
+
+    def test_redirect_fails(self):
+        with self.assertRaises(ValueError):
+            floor.NoRedirect().redirect_request(None, None, 301, "moved", {}, "https://other.invalid")
 
 
 if __name__ == "__main__":

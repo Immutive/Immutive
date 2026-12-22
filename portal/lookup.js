@@ -5,8 +5,7 @@
   const stage = el("stage");
   const lang = document.documentElement.lang;
   const ja = lang === "ja";
-  const labels = ja ? {stable:"公開版", dev:"開発版", candidate:"品質候補"} :
-                      {stable:"Released", dev:"Development", candidate:"Quality candidate"};
+  const labels = Object.fromEntries(Array.from(stage.options, o => [o.value, o.text]));
   const root = new URL(form.dataset.root, location.href);
   const normalize = text => text.normalize("NFKC").toLowerCase();
   let entries;

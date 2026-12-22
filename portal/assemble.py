@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 from views import PRODUCTS, render
+from companion import audit as audit_companion
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 850 * 1024**2
@@ -77,7 +78,7 @@ def check_links(root, files):
                 require(isinstance(row, list) and len(row) == 5 and all(isinstance(v, str) for v in row),
                         "Invalid search entry")
                 title, group, channel, target, _ = row
-                require(title and group and channel in ("stable", "dev", "candidate"), "Invalid result")
+                require(title and group and channel in ("stable", "dev", "candidate", "guide"), "Invalid result")
                 require(target and (target.startswith(("https://github.com/Immutive/",
                         "https://immutive.github.io/StructuralView/")) or
                         not urlsplit(target).scheme and not target.startswith(("/", "."))), "Invalid search target")
@@ -103,14 +104,20 @@ def check_links(root, files):
     return len(pages), total
 
 
-def verify(root, limit=LIMIT):
+def verify(root, limit=LIMIT, companion=False):
     files = inventory(root)
     size = sum(x[0] for x in files.values())
     require(0 < size <= min(limit, LIMIT), f"Size {size} exceeds budget")
     metadata = read(root / "portal.json")
     files.pop("portal.json")
-    require(metadata == {"schema": 1, "files": files}, "Portal content mismatch")
-    expected = ["", *PRODUCTS[1:]]
+    restricted = metadata.get("mode") == "companion"
+    require(not companion or restricted, "A preview cannot be used as the organization entry point")
+    expected_meta = {"schema": 1, "files": files}
+    if restricted:
+        audit_companion(root, files, Links)
+        expected_meta["mode"] = "companion"
+    require(metadata == expected_meta, "Portal content mismatch")
+    expected = [""] if restricted else ["", *PRODUCTS[1:]]
     if (root / SV).exists():
         expected.append(SV)
         for route in ("next/", "next/ja/", "docs/", "ja/docs/", "next/playground/", "next/ja/playground/"):
@@ -173,7 +180,9 @@ def assemble_sv(site, archive):
     require(result.returncode == 0, f"StructuralView archive rejected: {result.stderr}")
 
 
-def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None, limit=LIMIT):
+def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None, limit=LIMIT, companion=False):
+    require(not companion or not any((previous, product, restore, sv_archive, quality)),
+            "Build a fresh companion without local archives or candidates")
     require(not output.exists() and not output.is_symlink(), "Choose a new output path")
     require(not product or product in PRODUCTS, "Invalid product")
     require(not restore or previous and product and not (quality or sv_archive), "Restore exactly one product")
@@ -185,9 +194,9 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
         if source:
             require(not output.resolve().is_relative_to(source.resolve()), "Output inside input")
     if previous:
-        verify(previous, limit)
+        require(not verify(previous, limit).get("mode"), "Never extend a companion")
     if restore:
-        verify(restore, limit)
+        require(not verify(restore, limit).get("mode"), "Cannot restore from a companion")
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         site = Path(tmp) / "site"
@@ -214,14 +223,17 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                     require(original.get(field) == updated.get(field), f"Changed release {version} {field}")
         if quality:
             add_quality(site, quality)
-        if not previous or product == "Immutability" and not restore:
+        if not companion and (not previous or product == "Immutability" and not restore):
             folder = site / "Immutability"
             folder.mkdir(exist_ok=True)
             shutil.copyfile(ROOT / "evidence/quality/0.1.0-dev.1/final.json", folder / "candidate.json")
         refresh = [] if restore or previous and not product else [product] if product else PRODUCTS[1:]
-        render(site, refresh)
+        render(site, refresh, companion=companion)
         files = inventory(site)
-        (site / "portal.json").write_text(json.dumps({"schema": 1, "files": files}, indent=2) + "\n", encoding="utf-8")
+        metadata = {"schema": 1, "files": files}
+        if companion:
+            metadata["mode"] = "companion"
+        (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
         verify(site, limit)
         site.rename(output)
 
@@ -231,12 +243,14 @@ def main():
     actions = cli.add_subparsers(required=True)
     generate = actions.add_parser("build")
     generate.set_defaults(action=build)
+    generate.add_argument("--companion", action="store_true")
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--product", choices=PRODUCTS)
     for flag in ("previous", "restore", "sv-archive", "quality"):
         generate.add_argument("--" + flag, type=Path)
     check = actions.add_parser("verify")
     check.set_defaults(action=verify)
+    check.add_argument("--companion", action="store_true")
     check.add_argument("root", type=Path)
     args = vars(cli.parse_args())
     args.pop("action")(**args)

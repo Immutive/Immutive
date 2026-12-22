@@ -24,6 +24,9 @@ RULES = {
          '"/Immutive/StructuralView/tree/" + commit + "/", '
          '"/Immutive/Immutive/tree/" + commit + "/products/StructuralView/").strip()', 1)],
     "verify_source_link.py": [
+        # Running git archive in this subdirectory loses its .gitattributes
+        # context. Windows Git would convert LF blobs to CRLF before hashing.
+        ('["git", "archive", "--format=tar"', '["git", "-c", "core.autocrlf=false", "archive", "--format=tar"', 1),
         ("raw.githubusercontent.com/Immutive/StructuralView/", "raw.githubusercontent.com/Immutive/Immutive/", 1),
         ('removeprefix("/_/")', 'removeprefix("/_/products/StructuralView/")', 2),
         ('"/_/src/"', '"/_/products/StructuralView/src/"', 1),
