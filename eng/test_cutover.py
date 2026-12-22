@@ -58,3 +58,25 @@ class Preflight(unittest.TestCase):
             self.assertEqual(set(cutover.read("provenance.json")["imports"][repo]["tags"]),
                              set(frozen["assets"][repo]))
         self.assertEqual(set(upstream["StructuralView"]["pulls"]), set(map(int, frozen["drafts"])))
+
+    def test_retained_allows_new_product_tags_but_not_legacy_copies(self):
+        from unittest.mock import patch
+        original = cutover.read("upstream.json")
+        refs = [{"ref": "refs/tags/valuecollections/v1.0.3"}]
+
+        def fetch(repo, path):
+            self.assertEqual((repo, path), ("Immutive", "git/matching-refs/tags/"))
+            return refs
+
+        with (patch.object(cutover.upstream, "verify_imports"),
+              patch.object(cutover.upstream, "monitor", return_value=0) as watch,
+              patch.object(cutover, "rules", side_effect=lambda r, _: original.get(r, {}).get("main", "new")),
+              patch.object(cutover, "releases") as releases, contextlib.redirect_stdout(io.StringIO())):
+            cutover.retained(fetch)
+            self.assertEqual(releases.call_count, 2)
+            refs.append({"ref": "refs/tags/v1.0.2"})
+            with self.assertRaisesRegex(ValueError, "unprefixed"):
+                cutover.retained(fetch)
+            watch.return_value = 1
+            with self.assertRaisesRegex(ValueError, "legacy product changes"):
+                cutover.retained(fetch)

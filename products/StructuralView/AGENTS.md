@@ -14,20 +14,20 @@ StructuralView と独立パッケージ Immutive.Invariants に適用する。`D
 
 ## 開始時と再開時
 
-会話が要約・圧縮された直後や担当交代のときも、まず `python eng/dev.py resume --github` で最新の進捗を取得し、次の順序で確認してから実装を再開する。接続できないときは GitHub を未確認として記録する。`python eng/dev.py resume` で正本の要点、開発版、Git の状態と参照先を表示できる。
+[モノレポの Issue と PR](https://github.com/Immutive/Immutive/issues) と [引継ぎ一覧](../../docs/backlog.md) で進捗を取得し、次の順序で確認してから実装を再開する。接続できないときは GitHub を未確認として記録する。`python eng/dev.py resume` で正本の要点、開発版、Git の状態と参照先を表示できる。
 
 1. [概念設計](docs/design.ja.md)を読み直す。**論理スキーマはツリー。行・列は表の出力時に決める。入力全体は不変かつ非循環。** 定義・選択・評価・比較・編集・検証・表示・出力のどこを変更するかを特定する。
-2. `git status -sb`、`git log -1`、未統合の差分と[進捗表](https://github.com/Immutive/StructuralView/issues/16)、該当 Issue・PR を照合する。配布版、統合済みの実装、採用済みの設計、試作、保留事項を区別する。
+2. `git status -sb`、`git log -1`、未統合の差分と[旧ロードマップ](https://github.com/Immutive/StructuralView/issues/16)、該当 Issue・PR を照合する。配布版、統合済みの実装、採用済みの設計、試作、保留事項を区別する。
 3. [利用場面](docs/use-cases.ja.md)から関係する実行例と[互換性](docs/compatibility.ja.md)を確認する。既存の制約に疑問があれば、該当版の設計・公開 API・実装・テストに戻って再現する。
 4. v1 の公式サイトは [設計と執筆方針](website/README.ja.md)、[版別の運用](website/operations.ja.md)を確認する。正式版の配布は別判断。切り戻しと回帰検査に残す v0 専用資産は [旧運用](site/EDITORIAL.ja.md)に従う。旧サイトの分類、例数、URL、目次は新サイトの要件に含めない。
 
 ## GitHub の運用と完了条件
 
-[運用規則](eng/github-operations.ja.md)を参照する。Git には規則と検査、GitHub には現在の作業と判断を記録する。重複する進捗表は作らない。
+[ルートの開発手順](../../AGENTS.md) に従い、新規作業は Immutive/Immutive で管理する。[旧運用規則](eng/github-operations.ja.md) と旧リポジトリ向けの GitHub 検査は移行前の記録をたどるときに使う。Git には規則と検査、GitHub には現在の作業と判断を記録する。重複する進捗表は作らない。
 
-1. 担当する Issue の親、分類ラベル、マイルストーン、受入条件 ID、次の操作を確認する。直下の課題は #16 の現行一覧に反映する。新たな要件や保留理由をコメントだけに残さない。
+1. 担当する Issue の親、分類ラベル、マイルストーン、受入条件 ID、次の操作を確認する。既存の親課題は Immutive/StructuralView#16 からたどり、担当する要件とモノレポの PR を相互参照する。新たな要件や保留理由をコメントだけに残さない。
 2. PR に対象 Issue と受入条件、実行結果、残件を記す。継続する親課題は Refs を使う。統合後は対象 Issue に結果を逆引きできるリンクを残す。移管先の同じ ID を照合してから元の Issue を閉じる。実機・採否・公開の未確認を区別する。
-3. 完了報告・引き継ぎ前に `python eng/dev.py check handoff` を実行し、今回の漏れを解消する。GitHub で変更した内容を再取得する。未確認や並行作業の指摘は原因・追跡先を示す。CI 成功で採否や配布を決めない。
+3. 引継ぎ前に関連 Issue の対象と残件を [引継ぎ一覧](../../docs/backlog.md) と照合する。GitHub で変更した内容を再取得する。未確認や並行作業の指摘は原因・追跡先を示す。CI 成功で採否や配布を決めない。
 
 ## 人と AI の役割
 

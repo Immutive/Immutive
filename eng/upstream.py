@@ -1,4 +1,4 @@
-"""Read-only migration drift audit. Do not run with a credential that can publish."""
+"""Read-only audit of legacy product repositories after development moves to the monorepo."""
 import json
 import os
 from pathlib import Path
@@ -67,15 +67,34 @@ def verify_imports(data, source, root=HERE.parent):
                 raise ValueError(f"{repo}: cannot verify {ancestor} as ancestor of {descendant}") from error
 
 
+def monitor(data, fetch=get):
+    # The frozen .github entry is only for cutover.py. The organization audits
+    # the adopted policy on its own schedule, independently of product history.
+    blocked = False
+    for repo in provenance.SOURCES:
+        delta = compare(repo, data[repo], fetch)
+        attention = "main" in delta
+        for kind in ("issues", "pulls"):
+            if kind not in delta:
+                continue
+            attention |= bool(delta[kind]["new"])
+            # The open list alone cannot distinguish a closure from a transfer,
+            # a truncated response or a lost reference. Confirm the original ID.
+            for number in delta[kind]["closed"]:
+                row = fetch(repo, f"issues/{number}")
+                if (row["number"] != number or row["state"] != "closed"
+                        or row["repository_url"] != f"https://api.github.com/repos/Immutive/{repo}"
+                        or ("pull_request" in row) != (kind == "pulls")):
+                    raise ValueError(f"Unverified closure: {repo}#{number}")
+        print(repo, "REVIEW" if attention else "PASS", json.dumps(delta) if delta else "")
+        blocked |= attention
+    return int(blocked)
+
+
 def main():
     data = json.loads((HERE / "upstream.json").read_bytes(), object_pairs_hook=provenance.unique)
     verify_imports(data, provenance.manifest())
-    changes = 0
-    for repo in REPOS:
-        delta = compare(repo, data[repo])
-        print(repo, json.dumps(delta) if delta else "PASS")
-        changes += bool(delta)
-    return int(changes > 0)
+    return monitor(data)
 
 
 if __name__ == "__main__":

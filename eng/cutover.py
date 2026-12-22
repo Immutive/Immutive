@@ -1,4 +1,5 @@
 """Read-only checks for the proposed cutover. A clean snapshot does not grant approval."""
+import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -114,6 +115,29 @@ def observe(fetch=upstream.get):
             print(f"INFO {path} {field}={value}. Ownership and approval still require review.")
 
 
+def retained(fetch=upstream.get, hash_asset=digest):
+    """Recheck historical releases without freezing new development at its pre-merge SHA."""
+    data = read("upstream.json")
+    record = read("provenance.json")
+    frozen = read("cutover.json")
+    upstream.verify_imports(data, record)
+    check(not upstream.monitor(data, fetch), "Review legacy product changes")
+    for repo in SOURCES:
+        check(rules(repo, fetch) == data[repo]["main"], f"{repo} head changed")
+        releases(repo, record["imports"][repo]["tags"], frozen["assets"][repo], fetch, hash_asset)
+    rules("Immutive", fetch)
+    old_names = {"refs/tags/" + tag for tags in frozen["assets"].values() for tag in tags}
+    check(not old_names.intersection(item["ref"] for item in fetch("Immutive", "git/matching-refs/tags/")),
+          "Historical unprefixed tags must remain on their original repositories")
+    print("PASS legacy assets and tag targets. No release or publication requested.")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--before-cutover", action="store_true", help="Compare the frozen pre-migration state")
+    args = parser.parse_args()
     observe()
-    inspect()
+    if args.before_cutover:
+        inspect()
+    else:
+        retained()
