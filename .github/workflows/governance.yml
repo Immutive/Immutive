@@ -1,0 +1,46 @@
+name: Migration audit and decisions
+on:
+  push:
+    branches: [migration/products, main]
+    paths: ['docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '20 22 * * 0'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check history, policy pins, dependencies and escalation rules
+        run: |
+          python3 -B -m unittest discover -s eng -v
+          python3 -B eng/provenance.py
+          python3 -B eng/route.py --audit
+      - name: Show pending decisions without requesting approval
+        shell: bash
+        run: python3 -B eng/decisions.py | tee -a "$GITHUB_STEP_SUMMARY"
+  upstream:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the original repositories for drift
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B eng/upstream.py | tee -a "$GITHUB_STEP_SUMMARY"
