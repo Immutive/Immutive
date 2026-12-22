@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
@@ -73,6 +74,16 @@ class Quality(unittest.TestCase):
             for link in re.findall('href="([^"]+)"', path.read_text(encoding="utf-8")):
                 if not link.startswith("https://"):
                     self.assertTrue((path.parent / link).is_file(), link)
+
+    def test_missing_history_or_profile(self):
+        for name in ("history.json", "profiles.json"):
+            data = {path: report.read(path) for path in ("history.json", "profiles.json")}
+            if name == "profiles.json":
+                del data[name][r.COLL]
+            else:
+                data[name].pop()
+            with patch.object(report, "read", data.__getitem__), self.assertRaises(ValueError):
+                self.build()
 
     def test_missing_package(self):
         next(self.feed.iterdir()).unlink()

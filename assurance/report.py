@@ -91,6 +91,12 @@ def render(feed, commit):
     ids = {p for spec in products.values() for p in spec["packages"]}
     require(set(profiles) == ids, "Quality profile coverage mismatch")
     history = read("history.json")
+    require(len({(row["id"], row["stage"], row["commit"]) for row in history}) == len(history),
+            "Duplicate comparison record")
+    require({("Immutive.ValueCollections", "published-record"),
+             ("Immutive.Invariants", "candidate-record"),
+             ("Immutive.Immutability", "candidate-record")} <= {(r["id"], r["stage"]) for r in history},
+            "Missing previously captured evidence")
     for old in history:
         require(old["id"] in ids and old["stage"] in ("published-record", "candidate-record")
                 and re.fullmatch(route.SHA, old["commit"]) and re.fullmatch("[a-f0-9]{64}", old["sha256"])
@@ -103,20 +109,25 @@ def render(feed, commit):
     for row in packed(products, feed, commit):
         package, version = row["id"], row["version"]
         tests, scope, limits = profiles[package]
+        require(all(v.strip() for v in (tests, scope, limits)), f"Incomplete profile {package}")
         require((ROOT / "products" / tests).is_dir(), f"Missing reference {tests}")
         path = f"{package}/{version}/candidate/{commit}/"
         evidence = [ref for ref in history if ref["id"] == package]
         summary = dict(row, report=path + "index.html", json=path + "report.json")
         index["packages"].append(summary)
         source = f"{route.REPOSITORY}/tree/{commit}/products/{tests}"
+        method = f"{route.REPOSITORY}/blob/{commit}/assurance/README.md"
         report = dict(summary, schema=1, publication=False, reference_source=source, history=evidence,
+                      reproduction=method,
                       checks={"package_identity": "pass", "assemblies_present": "pass",
                               "dependency_scope": "pass", "contracts": "unverified",
                               "coverage": "unverified", "performance": "unverified",
+                              "compatibility": "unverified", "adoption_cost": "unverified",
                               "published_signature": "not-applicable"},
                       scope=scope, pending=limits)
         files[path + "report.json"] = encode(report)
         data = (f'<a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
+                f' · <a href="{method}">再現手順 / Reproduce</a>'
                 '<p><strong>開発候補 / Candidate</strong> · ローカルのファイルを照合。'
                 'Local package inspection only.</p>'
                 f'<p>Commit <code>{commit}</code><br>SHA-256 <code>{row["sha256"]}</code><br>'
@@ -124,9 +135,12 @@ def render(feed, commit):
                 '<h2>確認済み / Checked</h2><p>ID、版、リポジトリ、コミット、製品依存、同梱 DLL。'
                 'Identity, source, internal dependencies and DLL inventory.</p>'
                 + "".join(f'<div><code>{escape(n)}</code></div>' for n in row["assets"])
+                + '<p>依存 / Dependencies</p>'
+                + ("".join(f'<div><code>{escape(n)} {escape(v)}</code></div>'
+                           for n, v in row["dependencies"]) or "なし / None")
                 + '<h2>この報告での未確認事項 / Not verified here</h2>'
                 f'<p><a href="{escape(source)}">{escape(scope)}</a> · {escape(limits)} · '
-                'カバレッジ / Coverage</p><p>配布前のため公開後の署名照合は対象外。'
+                'カバレッジ・性能・互換性・導入負担 / Coverage, performance, compatibility, adoption cost.</p><p>配布前のため公開後の署名照合は対象外。'
                 'Post-release signature checks do not apply.</p>'
                 '<h2>過去の別ビルド / Other builds</h2>'
                 + ("".join(reference(item) for item in evidence) or "記録なし / No linked record"))
