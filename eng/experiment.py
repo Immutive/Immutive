@@ -2,12 +2,14 @@
 import json
 from pathlib import Path
 import re
-import shutil
+import io
+import tarfile
 import subprocess
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence/ai"
+BASE = "da136684607cbe5cf29732c1bb9833336d758717c31f2590edaac6a4cd4a0806"
 MODEL = "ValueCollections/examples/Immutability"
 EXPECTED = {"Safe": "", "Unverified": "IMM002", "Mutable": "IMM001", "Ignored": ""}
 MARKER = "sealed class ImmutableAttribute : System.Attribute {}"
@@ -129,9 +131,12 @@ def call(source, expected, models=False):
 
 def prepare(work, trial):
     products = work / "products"
-    for name in (["Immutability", "ValueCollections"] if trial[-2] == "3" else ["Immutability"]):
-        shutil.copytree(ROOT / "products" / name, products / name,
-                        ignore=shutil.ignore_patterns("bin", "obj", ".git", "artifacts"))
+    paths = ["products/Immutability"]
+    if trial[-2] == "3":
+        paths.append("products/ValueCollections")
+    archive = subprocess.check_output(["git", "archive", BASE, *paths], cwd=ROOT)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+        files.extractall(work, filter="data")
     diff = "".join(json.loads((EVIDENCE / f"{trial}.json").read_text())["diff"])
     subprocess.run(["git", "apply", "--whitespace=error", "-"], cwd=work, text=True, input=diff, check=True)
     return products

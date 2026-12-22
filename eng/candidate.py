@@ -29,12 +29,16 @@ def git(root, *cmd):
     return run(root, "git", *cmd)
 
 
-def split(directory, tree):
+def checkout(directory, tree=None):
     git(ROOT, "clone", "--local", "--no-checkout", str(ROOT), str(directory))
-    sha = git(directory, "-c", "user.name=Trial", "-c", "user.email=trial@example.invalid",
-              "commit-tree", tree, "-m", "Synthetic standalone product for layout measurement")
+    sha = git(ROOT, "rev-parse", "HEAD")
+    if tree is not None:
+        sha = git(directory, "-c", "user.name=Trial", "-c", "user.email=trial@example.invalid",
+                  "commit-tree", tree, "-m", "Synthetic standalone product for layout measurement")
     git(directory, "remote", "set-url", "origin", "https://github.com/Immutive/Immutive.git")
     git(directory, "checkout", "-q", "--detach", sha)
+    if tree is None:
+        return directory / PRODUCT
     if git(directory, "rev-parse", "HEAD^{tree}") != tree:
         raise RuntimeError("Mismatched product tree")
     return directory
@@ -102,7 +106,7 @@ def main():
     tree = git(ROOT, "rev-parse", "HEAD:" + PRODUCT)
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        roots = {"mono": ROOT / PRODUCT, "split": split(work / "solo", tree)}
+        roots = {"mono": checkout(work / "mono"), "split": checkout(work / "solo", tree)}
         for root in roots.values():
             if git(root, "status", "--porcelain", "--untracked-files=no"):
                 raise ValueError("Only a clean checkout is supported")

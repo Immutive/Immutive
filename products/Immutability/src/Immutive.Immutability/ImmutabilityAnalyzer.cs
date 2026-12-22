@@ -34,7 +34,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         });
     }
 
-    // Shared, read-only after construction. The recursion path belongs to one symbol analysis.
+    // Shared, read-only after construction. Traversal state belongs to one root symbol.
     private sealed class Rules
     {
         private readonly INamedTypeSymbol marker;
@@ -77,7 +77,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     type.Locations.First(location => location.IsInSource), type.Name));
         }
 
-        private State Inspect(ITypeSymbol symbol, HashSet<ITypeSymbol> path, int depth, CancellationToken token)
+        private State Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             if (depth >= 64) return State.Unknown;
@@ -91,9 +91,13 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             var definition = type.OriginalDefinition;
             if (mutable.Contains(definition)) return State.Mutable;
             if (definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition))
-                return Inspect(type.TypeArguments[0], path, depth + 1, token);
+                return Inspect(type.TypeArguments[0], depths, depth + 1, token);
             if (!Marked(type)) return State.Unknown;
-            if (!path.Add(type)) return State.Verified;
+            // A prior visit at a shallower depth already contributes its findings to this root.
+            // Avoid exponential work for repeated fields and stop with Unknown on expansion.
+            if (depths.TryGetValue(type, out var prior) && prior <= depth) return State.Verified;
+            if (depths.Count >= 4096) return State.Unknown;
+            depths[type] = depth;
             var state = type.TypeKind switch
             {
                 TypeKind.Struct => State.Verified,
@@ -104,9 +108,12 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             foreach (var member in type.GetMembers())
             {
                 if (member is not IFieldSymbol { IsStatic: false } field) continue;
-                var child = field.IsReadOnly
-                    ? Inspect(field.Type, path, depth + 1, token)
-                    : State.Mutable;
+                var child = field switch
+                {
+                    { IsReadOnly: false } or { RefKind: RefKind.Ref } => State.Mutable,
+                    { RefKind: not RefKind.None } => State.Unknown,
+                    _ => Inspect(field.Type, depths, depth + 1, token)
+                };
                 if (child == State.Mutable)
                 {
                     state = State.Mutable;
@@ -114,7 +121,6 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 }
                 if (child == State.Unknown) state = State.Unknown;
             }
-            path.Remove(type);
             return state;
         }
     }

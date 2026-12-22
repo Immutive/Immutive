@@ -63,6 +63,8 @@ CASES = {
     "Cache": (MUTABLE, "[Immutable] sealed class Cache { private int n; public int Next() => ++n; }"),
     "Mixed": (MUTABLE, "[Immutable] sealed record Mixed(ValueLike Unverified, List<int> Items);"),
     "Point": (None, "[Immutable] readonly struct Point { public readonly int X; public Point(int x) => X = x; }"),
+    "Alias": (MUTABLE, "[Immutable] readonly ref struct Alias { public readonly ref int Value; public Alias(ref int x) { Value = ref x; } }"),
+    "ReadAlias": (UNKNOWN, "[Immutable] readonly ref struct ReadAlias { public readonly ref readonly int Value; public ReadAlias(ref int x) { Value = ref x; } }"),
     "Counter": (MUTABLE, "[Immutable] struct Counter { public int N; public Counter(int n) => N = n; }"),
     "Open": (UNKNOWN, "[Immutable] class Open {}"),
     "Derived": (UNKNOWN, "[Immutable] sealed class Derived : Parent {}"),
@@ -73,6 +75,10 @@ CASES = {
     "Link": (None, "[Immutable] sealed record Link(Link? Next, int Id);"),
     "BadLink": (MUTABLE, "[Immutable] sealed record BadLink(BadLink? Next, int[] Items);"),
 }
+# Shared subgraphs would take exponential time if every incoming edge were expanded.
+for n in range(26):
+    child = f"Layer{n - 1}" if n else "int"
+    CASES[f"Layer{n}"] = (None, f"[Immutable] sealed record Layer{n}({child} Left, {child} Right);")
 SOURCE = HEADER + "".join(line + "\n" for _, line in CASES.values())
 LINES = dict(enumerate(CASES, len(HEADER.splitlines()) + 1))
 EXPECTED = {name: code for name, (code, _) in CASES.items()}
