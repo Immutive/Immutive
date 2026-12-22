@@ -1,0 +1,182 @@
+"""Offline unit and boundary tests. No package is sent to a network service."""
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+if __package__:
+    from . import route as r
+else:
+    import route as r
+
+
+class Selection(unittest.TestCase):
+    def setUp(self):
+        self.rules = r.manifest()
+
+    def test_paths(self):
+        both = [r.SV, r.INV]
+        all_products = list(r.PRODUCTS)
+        for path, expected in (
+            ("products/StructuralView/src/StructuralView.Blazor/Editor.cs", [r.SV]),
+            ("products/StructuralView/src/StructuralView/Engine/Schema.cs", [r.SV]),
+            ("products/StructuralView/src/StructuralView/Engine/DisplayResourcePattern.cs", both),
+            ("products/StructuralView/src/Immutive.Invariants/RuleMessage.cs", both),
+            ("products/StructuralView/src/Inputs/ResourceText.cs", both),
+            ("products/StructuralView/eng/products.json", both),
+            ("products/ValueCollections/AGENTS.md", [r.VC]),
+            ("products/Immutability/src/Immutive.Immutability/MarkerGenerator.cs", [r.IMM]),
+            ("checks/Immutability/consumer.py", [r.IMM]),
+            ("eng/products.json", all_products),
+            ("products/Unknown/src/X.cs", all_products),
+            ("products/ValueCollections/../x", all_products),
+            ("StructuralView/src/Engine.cs", all_products),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(r.select([path], self.rules)["products"], expected)
+
+    def test_downstream_not_direct(self):
+        result = r.select(["products/StructuralView/src/Immutive.Invariants/Invariants.cs",
+                           "products/ValueCollections/docs/a.md"], self.rules)
+        self.assertEqual(result["direct"], [r.INV, r.VC])
+        self.assertEqual(result["dependents"], [r.SV])
+
+    def test_unknown_revisions(self):
+        for base in ("", "0"*40, "nonsense", "f"*64):
+            self.assertEqual(r.route(base, "a"*40, self.rules)["products"], list(r.PRODUCTS))
+
+    def test_git_add_rename_delete_and_empty(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Trial", "-c",
+                    "user.email=trial@example.invalid", *args], cwd=root, text=True).strip()
+
+            def commit():
+                git("add", "-A")
+                git("commit", "--allow-empty", "-q", "-m", "test")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            first = commit()
+            old = root / "products/Immutability/src/a b.cs"
+            new = root / "products/ValueCollections/src/another.cs"
+            old.parent.mkdir(parents=True)
+            new.parent.mkdir(parents=True)
+            old.write_text("sample")
+            added = commit()
+            self.assertEqual(r.route(first, added, self.rules, root)["products"], [r.IMM])
+            old.rename(new)
+            moved = commit()
+            new.unlink()
+            removed = commit()
+            for a, b in ((added, moved), (moved, removed), (added, added)):
+                self.assertEqual(r.route(a, b, self.rules, root)["products"], list(r.PRODUCTS))
+
+    def test_history(self):
+        result = r.replay(self.rules)
+        self.assertEqual((result["pullRequests"], result["paths"]), (40, 515))
+
+
+class Boundaries(unittest.TestCase):
+    def setUp(self):
+        self.rules = r.manifest()
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_duplicate_key_and_product_mix(self):
+        with self.assertRaises(ValueError):
+            json.loads('{"schema":1,"schema":1}', object_pairs_hook=r.unique)
+        folder = self.root / "eng"
+        folder.mkdir()
+        self.rules[r.IMM]["packages"] = self.rules[r.VC]["packages"]
+        (folder / "products.json").write_text(json.dumps({"schema": 1, "products": self.rules}))
+        with self.assertRaises(ValueError):
+            r.manifest(self.root)
+
+    def test_reference_rejected(self):
+        # Mirror project declarations only. Output paths and external tools are not required.
+        for name in set(r.ROOTS.values()):
+            src = r.ROOT / name
+            files = list((src / "src").glob("*/*.csproj"))
+            if name != r.ROOTS[r.IMM]:
+                files.append(src / "eng/products.json")
+            for source in files:
+                file = self.root / source.relative_to(r.ROOT)
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(source.read_bytes())
+        self.assertEqual(r.audit(self.rules, self.root)["packages"], 9)
+        target = next((self.root / r.ROOTS[r.IMM] / "src").glob("*/*.csproj"))
+        initial = target.read_text()
+        for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
+                     '<ProjectReference Include="../../../other.csproj" />',
+                     '<Compile Include="../../../Other/secret.cs" />'):
+            target.write_text(initial.replace("</Project>", f"<ItemGroup>{edge}</ItemGroup></Project>"))
+            with self.assertRaises(ValueError):
+                r.audit(self.rules, self.root)
+
+    def create_feed(self, key, version, commit, dependency=""):
+        feed = self.root / (key + version)
+        feed.mkdir(exist_ok=True)
+        for package in self.rules[key]["packages"]:
+            with ZipFile(feed / f"{package}.{version}.nupkg", "w") as archive:
+                tfm = "net10.0-windows7.0" if package.endswith((".Wpf", ".WinForms")) else "net10.0"
+                folder = "analyzers/dotnet/cs" if key == r.IMM else f"lib/{tfm}"
+                suffix = ".Analyzers" if key == r.IMM else ""
+                archive.writestr(f"{folder}/{package}{suffix}.dll", b"MZ")
+                metadata = dependency
+                for name in r.EXPECTED[package]:
+                    floor = r.read(r.ROOT / r.SV_ROOT / "eng/products.json")[r.SV]["invariantsMinimum"]
+                    required = floor if name == "Immutive.Invariants" else version
+                    metadata += f'<dependency id="{name}" version="{required}"/>'
+                archive.writestr(package + ".nuspec", f"""<package xmlns="urn:test"><metadata>
+                  <id>{package}</id><version>{version}</version>
+                  <repository url="{r.REPOSITORY}" commit="{commit}"/>{metadata}
+                  </metadata></package>""")
+        return feed
+
+    def test_four_release_groups(self):
+        for key in self.rules:
+            feed = self.create_feed(key, "1.2.3", "a"*64)
+            tag = key + "/v1.2.3"
+            floor = r.read(r.ROOT / r.SV_ROOT / "eng/products.json")[r.SV]["invariantsMinimum"]
+            if key == r.SV and floor.startswith("0."):
+                with self.assertRaises(ValueError):
+                    r.candidate(self.rules, key, "1.2.3", feed, "a"*64, tag)
+                tag = None
+            result = r.candidate(self.rules, key, "1.2.3", feed, "a"*64, tag)
+            self.assertFalse(result["publication"])
+            self.assertEqual(len(result["sha256"]), 6 if key == r.SV else 1)
+            for other in ["v1.2.3", "unknown/v1.2.3", key + "/v1.2.4"]:
+                with self.assertRaises(ValueError):
+                    r.candidate(self.rules, key, "1.2.3", feed, "a"*64, other)
+            next(feed.iterdir()).unlink()
+            with self.assertRaises(ValueError):
+                r.candidate(self.rules, key, "1.2.3", feed, "a"*64)
+
+    def test_scope_checks(self):
+        version = "0.1.0-dev.1"
+        feed = self.create_feed(r.IMM, version, "a"*40)
+        r.candidate(self.rules, r.IMM, version, feed, "a"*40)
+        for name, v, sha, tag in [(r.IMM, version, "b"*40, None),
+                                  (r.VC, version, "a"*40, None),
+                                  (r.IMM, "0.1.0-dev.2", "a"*40, None),
+                                  (r.IMM, version, "a"*40, "immutability/v"+version)]:
+            with self.assertRaises(ValueError):
+                r.candidate(self.rules, name, v, feed, sha, tag)
+        (feed / "unexpected").touch()
+        with self.assertRaises(ValueError):
+            r.candidate(self.rules, r.IMM, version, feed, "a"*40)
+
+    def test_unexpected_dependency(self):
+        feed = self.create_feed(r.VC, "1.2.3-rc.1", "b"*64,
+                                '<dependencies><dependency id="Immutive.Invariants" /></dependencies>')
+        with self.assertRaises(ValueError):
+            r.candidate(self.rules, r.VC, "1.2.3-rc.1", feed, "b"*64)
+
+
+if __name__ == "__main__":
+    unittest.main()
