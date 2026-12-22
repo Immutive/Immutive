@@ -1,0 +1,336 @@
+{
+  "before_run": 50934191791,
+  "after_run": 50934495011,
+  "before": [
+    {
+      "package": "77821bc88e28ffd3cfe4c9a1a54db8b0b5fa52e93b4c6c9ce853bd7bfa553f8f",
+      "entries": {
+        "_rels/.rels": [
+          "fda19222bca8cc357658c9f50baeb31b7d7e337b8a6f6cecaafd2d26e1c5f38a",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            10
+          ]
+        ],
+        "Immutive.Immutability.nuspec": [
+          "82b40f7cda03d6c13758ea338b75f32df1367dd076fb857161b53feb62569f28",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            10
+          ]
+        ],
+        "LICENSE": [
+          "fa041e6b41a389f2f8ea1c51031a75259b35a6deff8cc6a877fb92fe532cc5c2",
+          [
+            2026,
+            12,
+            22,
+            0,
+            21,
+            52
+          ]
+        ],
+        "README.md": [
+          "0243805d4776f9e3637e8afeca7fc99b9012e20afe502d64db4bbf7c3dd45c43",
+          [
+            2026,
+            12,
+            22,
+            0,
+            21,
+            52
+          ]
+        ],
+        "analyzers/dotnet/cs/Immutive.Immutability.Analyzers.dll": [
+          "c3e1b2d64d780762d4e4e0a4c50185800af9f5d5d5c3f691151b79892e9745d7",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            2
+          ]
+        ],
+        "[Content_Types].xml": [
+          "f6963a1ca4a1f5814447c2259f7420d13f80c2b549c56974d626c923a1de6ad8",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            10
+          ]
+        ],
+        "package/services/metadata/core-properties/nuget.psmdcp": [
+          "4dea63c594ebd24ea8ee8d1f9678f8160ebca69b3b50bc57dbd8be1cc2f9c5b0",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            10
+          ]
+        ]
+      }
+    },
+    {
+      "package": "c8e583f546ccec168d45feb4dc8681341a7e5d25cc6a70c23002bc898b764b31",
+      "entries": {
+        "_rels/.rels": [
+          "fda19222bca8cc357658c9f50baeb31b7d7e337b8a6f6cecaafd2d26e1c5f38a",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            14
+          ]
+        ],
+        "Immutive.Immutability.nuspec": [
+          "82b40f7cda03d6c13758ea338b75f32df1367dd076fb857161b53feb62569f28",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            14
+          ]
+        ],
+        "LICENSE": [
+          "fa041e6b41a389f2f8ea1c51031a75259b35a6deff8cc6a877fb92fe532cc5c2",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            12
+          ]
+        ],
+        "README.md": [
+          "0243805d4776f9e3637e8afeca7fc99b9012e20afe502d64db4bbf7c3dd45c43",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            12
+          ]
+        ],
+        "analyzers/dotnet/cs/Immutive.Immutability.Analyzers.dll": [
+          "c3e1b2d64d780762d4e4e0a4c50185800af9f5d5d5c3f691151b79892e9745d7",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            12
+          ]
+        ],
+        "[Content_Types].xml": [
+          "f6963a1ca4a1f5814447c2259f7420d13f80c2b549c56974d626c923a1de6ad8",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            14
+          ]
+        ],
+        "package/services/metadata/core-properties/nuget.psmdcp": [
+          "4dea63c594ebd24ea8ee8d1f9678f8160ebca69b3b50bc57dbd8be1cc2f9c5b0",
+          [
+            2026,
+            12,
+            22,
+            0,
+            22,
+            14
+          ]
+        ]
+      }
+    }
+  ],
+  "after": [
+    {
+      "package": "01633c7f82dc8b97f41cfb4730269bc3bf8c9d181153b0ad32c275e4efc979c9",
+      "entries": {
+        "_rels/.rels": [
+          "fda19222bca8cc357658c9f50baeb31b7d7e337b8a6f6cecaafd2d26e1c5f38a",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "Immutive.Immutability.nuspec": [
+          "5d2c0570f9ed4de5ffac07ac5a33e7a26b0cb5edd33048b1e627e62f35b78c58",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "LICENSE": [
+          "fa041e6b41a389f2f8ea1c51031a75259b35a6deff8cc6a877fb92fe532cc5c2",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "README.md": [
+          "0243805d4776f9e3637e8afeca7fc99b9012e20afe502d64db4bbf7c3dd45c43",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "analyzers/dotnet/cs/Immutive.Immutability.Analyzers.dll": [
+          "5acddf7a5501e33fc9289394986921d049bfcd41e3f1ff3f2de57418efb06af2",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "[Content_Types].xml": [
+          "f6963a1ca4a1f5814447c2259f7420d13f80c2b549c56974d626c923a1de6ad8",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "package/services/metadata/core-properties/nuget.psmdcp": [
+          "4dea63c594ebd24ea8ee8d1f9678f8160ebca69b3b50bc57dbd8be1cc2f9c5b0",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ]
+      }
+    },
+    {
+      "package": "01633c7f82dc8b97f41cfb4730269bc3bf8c9d181153b0ad32c275e4efc979c9",
+      "entries": {
+        "_rels/.rels": [
+          "fda19222bca8cc357658c9f50baeb31b7d7e337b8a6f6cecaafd2d26e1c5f38a",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "Immutive.Immutability.nuspec": [
+          "5d2c0570f9ed4de5ffac07ac5a33e7a26b0cb5edd33048b1e627e62f35b78c58",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "LICENSE": [
+          "fa041e6b41a389f2f8ea1c51031a75259b35a6deff8cc6a877fb92fe532cc5c2",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "README.md": [
+          "0243805d4776f9e3637e8afeca7fc99b9012e20afe502d64db4bbf7c3dd45c43",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "analyzers/dotnet/cs/Immutive.Immutability.Analyzers.dll": [
+          "5acddf7a5501e33fc9289394986921d049bfcd41e3f1ff3f2de57418efb06af2",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "[Content_Types].xml": [
+          "f6963a1ca4a1f5814447c2259f7420d13f80c2b549c56974d626c923a1de6ad8",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ],
+        "package/services/metadata/core-properties/nuget.psmdcp": [
+          "4dea63c594ebd24ea8ee8d1f9678f8160ebca69b3b50bc57dbd8be1cc2f9c5b0",
+          [
+            2026,
+            12,
+            22,
+            0,
+            23,
+            26
+          ]
+        ]
+      }
+    }
+  ]
+}

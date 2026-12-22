@@ -1,61 +1,92 @@
-# Immutive モノレポ検証
+# Immutability の開発とリポジトリ構成の比較
 
-2026-12-22 JST ・ [単独構成との比較](https://github.com/Immutive/Immutive/actions/runs/50927520491) ・ [NuGet 連携](https://github.com/Immutive/Immutive/actions/runs/50927520532) ・ [再集計](eng/replay.py)
+2026-12-22 JST ・ [計画 #1](https://github.com/Immutive/Immutive/issues/1) ・ [利用方法](products/Immutability/README.md) ・ [P0 の結果](https://github.com/Immutive/Immutive/blob/da136684607cbe5cf29732c1bb9833336d758717c31f2590edaac6a4cd4a0806/README.md)
 
-**提案は、既存製品の配置を当面維持し、Immutability は独立したパッケージとして試作を続けること。** この試験では、単一リポジトリでも製品を分けて開発できた。ビルド時間に一貫した優位はなく、統合の主な利点は共通更新を一つの PR で反映できる点にある。独立したリポジトリで製品別検査を実施する構成にも同じ検査の絞り込みが適用できる。
+**判断案は、既存製品を現在の配置に残し、Immutability の独立パッケージ開発をこの試験ブランチで継続すること。** 今回の小規模課題では AI の初回合格率は両方とも 6/6。所要時間の合計差は 1.51 秒で、反復ごとに優劣が変わった。横断変更を1回で反映できる利点はある。既存製品の正式移行、公開、タグ作成は行っていない。
 
-このブランチは比較用の固定スナップショット。製品の正式な開発先、公開元、利用案内は下表のリンク先を参照。既存の main、タグ、公開物、サイトを移さず、履歴は出典コミットで追跡する。ブランチの内容をそのままリリースしない。
+このブランチの StructuralView と ValueCollections は [P0 の固定入力](https://github.com/Immutive/Immutive/tree/da136684607cbe5cf29732c1bb9833336d758717c31f2590edaac6a4cd4a0806/products)。各製品のライセンスと NOTICE を維持した。これらの正式な開発先は [StructuralView](https://github.com/Immutive/StructuralView) と [ValueCollections](https://github.com/Immutive/ValueCollections)。Immutability の本試験の実装は [src](products/Immutability/src/Immutive.Immutability)、比較用の旧実装は [eng/poc-imm](products/Immutability/eng/poc-imm)。
 
-## 構成と範囲
+## AI 開発の実測（P3）
 
-| ディレクトリ | 元のコミット | 試験範囲 |
-|---|---|---|
-| [StructuralView](products/StructuralView) | [84f3be38](https://github.com/Immutive/StructuralView/tree/84f3be3814fb08c4920fc485d2a69b3fb6526dbccc3b16169d0a75a86c836fbd) | Invariants と StructuralView 6 パッケージ。MIT。SDK 11.0.101 |
-| [ValueCollections](products/ValueCollections) | [618f027e](https://github.com/Immutive/ValueCollections/tree/618f027ec77d5ce8a88940b36ef848ae9db4e287cd92b9a723b9ac2cf6c99187) | ランタイムと同梱 Analyzer。Apache-2.0、NOTICE を維持。SDK 10.0.405 |
-| [Immutability](products/Immutability/eng/poc-imm) | [PR 274 の 2c356178](https://github.com/Immutive/StructuralView/tree/2c35617813f6a3bf68963600d67053f5b830326ad861384c001fc4e418889358/eng/poc-imm) | 独立導入を想定した Analyzer 試作。元のテスト用ソース 5 件と SDK 設定、MIT ライセンスを同梱。正式 NuGet は未作成 |
+同じ3課題を各構成2回ずつ、先行順を反転して別々の AI に渡した。[12件の初回差分](evidence/ai/) は提出時の内容を固定し、[共通テスト](eng/experiment.py) で判定した。製品実装は別途統合・レビューした。表の秒数は独立作業の経過時間を合計した値で、並列実行全体の経過時間とは異なる。
 
-[取込時点](https://github.com/Immutive/Immutive/commit/60a434402846e2dced4edfdb6a771ee4279b313cfb6716a38c7ceb0148c541f8)で元の Git ツリーと照合。順に 1,015、221、14 ファイル。元の製品間で相対パスが一致する 20 件中 14 件は内容が異なるため、ルートに平置きせず製品単位で SDK とビルド設定を選択した。製品内の .github/workflows は保存用で、試験の実行定義は[ルート](.github/workflows)だけに置いた。共通方針の正本は [Immutive/.github](https://github.com/Immutive/.github/tree/c79bf3e779ea18300bc02507397658e4edde62a6) に残した。
+| 課題 | モノレポ 1回目 / 2回目（秒） | マルチレポ 1回目 / 2回目（秒） | 1提出あたりの確認 |
+|---|---:|---:|---|
+| スカラー7型、Nullable、同名の別型 | 20.64 / 22.67 | 25.78 / 20.28 | 既存31＋追加30 |
+| Queue・Stack・ImmutableList の再帰判定 | 34.32 / 35.46 | 25.89 / 37.47 | 既存31＋追加12 |
+| ValueList を使う利用例と期待診断を両製品に追加 | 17.97 / 20.18 | 18.29 / 22.01 | 既存31＋追加4 |
 
-試験中に ValueCollections の [#106](https://github.com/Immutive/ValueCollections/pull/106) がマージされた。差分は AGENTS.md と PR テンプレートで、測定用ツリーは固定した。
+| 実測指標 | モノレポ | マルチレポ |
+|---|---:|---:|
+| 6実装の合計 / 中央値（秒） | 151.23 / 21.65 | 149.72 / 23.89 |
+| 単独4実装 / 横断2実装の合計（秒） | 113.08 / 38.15 | 109.43 / 40.29 |
+| シェル呼び出し / 非ゼロ終了 | 38 / 1 | 35 / 1 |
+| 標準出力・エラー出力の合計（バイト） | 98,209 | 106,535 |
+| 追加・削除行の合計 | 102 | 97 |
+| 変更した Git ルートの延べ数 | 6 | 8 |
+| 初回合格 / 不合格による再提出 | 6件 / 0件 | 6件 / 0件 |
+| テスト実行件数（同じケースの反復を含む） | 278 | 278 |
 
-## 製品境界と移行時の制約
+[計測値](evidence/ai/metrics.json) ・ [呼び出し別の相対時刻と出力量](evidence/measurements.json) ・ [検査結果](evidence/submissions.json) ・ [GitHub Actions](https://github.com/Immutive/Immutive/actions/runs/50933444938)
 
-- 2 製品の src と Immutability の Analyzer の計 12 csproj に明記された ProjectReference 10 件のうち、上の 3 ディレクトリをまたぐ参照は 0 件。StructuralView 配下では Validation が Invariants を参照する。試作 Analyzer の直接パッケージ参照は Microsoft.CodeAnalysis.CSharp だけで、独立して配布できる候補。テスト用のモデルは明示的にコピーしたため、元製品の更新に自動追従しない。
-- [製品別の公開規則](https://github.com/Immutive/.github/blob/50c4da9a5eabd7cf18cbc5d1019ba2b3e99bc6ec/docs/releases.md) は 8 ID を 6 + 1 + 1 の 3 単位で扱う。リポジトリをまとめても採番と承認は分ける。既存のタグは移動しない。将来の Immutability の配布単位とタグは未決定。
-- 取り込んだ製品側の workflow 16 ファイル中 7 ファイルに、元リポジトリ名との一致を求める条件が計 10 行ある。[共通の RC 配布処理](https://github.com/Immutive/.github/blob/50c4da9a5eabd7cf18cbc5d1019ba2b3e99bc6ec/tools/rc_delivery.py#L27-L28) も元の 2 リポジトリを許可している。試験用リポジトリへの公開権限の追加は行っていない。移行時は製品別の承認、対象外の混入防止、製品ごとの RC 保持を隔離環境で先に検証する。
+- 課題ごとに同一の指示を用いた。作業先は一つの Git ルートに製品ディレクトリを3つ置く構成と、同一マシンで各製品を別々の Git ルートに置く構成。試験前にチェックアウト済み。新規の GitHub リポジトリは作成していない。
+- エージェントごとに最初の pwd から最終の差分確認までを単調時計で測定。1回の呼び出しには複数のコマンドを含み得る。非ゼロ終了は検索結果なしを含み得るため、手戻りとは区別した。出力量はトークン換算していない。
+- 比較対象は初回パッチの作成。共通の判定器は提出後に同じ P0 へ差分を適用し、Roslyn と実プロジェクトで検証する。単独の2課題は Analyzer のみ、横断課題は利用例と期待値の2ファイルに限定した。パッケージ統合、テスト作成、レビューや CI 修正は共通作業で、両群の AI 時間に含めない。
+- 当初の計画は各3件。初回の差が小さいため再実施した。各6件でも異なる課題は3つ。時間の短い方はモノレポが4/6、単独課題2種類は再試行で順位が逆転した。AI のトークン、料金、担当者の作業時間、外部レビュー待ちと実際のクロスリポジトリ権限は未計測。今後の性能優位や一般的な不具合検出率は推定しない。
 
-## ビルドと検査の実測
+## 品質と独立リリースの試験（P1・P2）
 
-[比較実行](https://github.com/Immutive/Immutive/actions/runs/50927520491)の製品別ジョブで、修正後の同一 Git ツリーから単独構成を一時生成した。各製品内では同じ Ubuntu ランナーで順序を交互にし、復元とウォームアップ後に 4 対ずつ測定。各回、実装の C# にコメントを追加し、利用側を Release / net10.0 で増分ビルドし、直後に再ビルドした。表は各列の中央値（秒）。独立構成は製品だけをルートとする一時 Git 作業ツリーで、履歴取得、ネットワーク、別リポジトリの調整時間は測っていない。
+`Immutive.Immutability 0.1.0-dev.1` を Analyzer とソース生成器だけの開発版として作成した。利用側で自作していた属性を生成し、対象型の可変状態を IMM001、未確認の状態を IMM002 として報告する。製品側で ref フィールドの見逃しと、共通部分を持つ型を何度も探索する問題も修正した。
 
-| 対象 | 単独・編集後 | モノレポ・編集後 | 単独・無変更 | モノレポ・無変更 |
-|---|---:|---:|---:|---:|
-| Immutability の Probe | 0.747 | 0.761 | 0.670 | 0.642 |
-| Invariants と Editing の統合テスト | 1.373 | 1.322 | 1.326 | 1.408 |
-| ValueCollections のテスト | 1.510 | 1.600 | 0.995 | 1.053 |
+- [製品別 CI](https://github.com/Immutive/Immutive/actions/runs/50933781111) で、他製品を含まないフィードに1パッケージだけ作成。ID、版、リポジトリ、コミット、SHA-256、ファイル構成、依存関係を検査し、空のキャッシュから復元した内容と照合。合成した誤入力の拒否など16件の自己テストも実施した。
+- 両配置で .NET 10 と11の各ランタイムで既存31例を照合。さらに実際の SDK 10.0.405 と11.0.101 でパッケージ利用側の62例を検査した。各配置・各ジョブとも延べ124例中、警告50件、誤検出・見逃し・診断 ID 違いは各0件。62例のうち26例は共有部分を持つ型の連鎖。実モデル由来の例や反復を含むため、未知の事例に対する性能は表さない。
+- [統合試験](https://github.com/Immutive/Immutive/actions/runs/50933675257) では9パッケージをローカルで作成。Core・Invariants・ValueCollections・Immutability の4件をアプリで同時復元した。生成・比較・値等価性と、配列の IMM001、IReadOnlyList と ValueList の IMM002 を検証。値等価性があることだけで深い不変性を仮定しない。13モジュールの Source Link と延べ275文書を Git の内容に照合した。すべてのリモート取得までは調べていない。
+- [第1回](https://github.com/Immutive/Immutive/actions/runs/50932659055) は SDK の nuget.psmdcp を検査器が拒否。[第2回](https://github.com/Immutive/Immutive/actions/runs/50932977459) はコンソール上の同じ警告を重複と判定した。既知のメタデータを追加し、結果はコンパイラの SARIF を検査するよう修正した。この2回は共通検査の手戻りであり、AI 比較の初回不合格には算入していない。
 
-- 両構成とも ValueCollections は net10.0 で 795 件成功、スキップ 0 件。Invariants の境界 100 組と編集連携、Immutability の合成 15 型と実モデル由来 16 型を .NET 10 / 11 で確認。一般的な不具合検出率や性能同等性の証明には使わない。
-- [最初の比較](https://github.com/Immutive/Immutive/actions/runs/50927157331)では ValueCollections の単独ビルドが成功し、モノレポでは SDK 10 の Source Link が 64 桁のコミット ID を処理できず停止。Git ルートが移動して従来の補正が効かなかった。[最初の pack](https://github.com/Immutive/Immutive/actions/runs/50927253707)では Core の README に旧リポジトリ宛てのコミットリンクが 22 件残った。
-- [試験用修正](https://github.com/Immutive/Immutive/commit/df8136b85b5656784307c1e93bcd95c9dc7db493b11bb598c84610e0ecefb1b5)は製品側 3 ファイルと検査スクリプト。パッケージ作成時に RepositoryUrl を指定し、[8 パッケージ](https://github.com/Immutive/Immutive/actions/runs/50927520532)の ID、リポジトリ、コミット、製品依存を照合。12 モジュールの Source Link マップを確認し、対象のソース文書延べ 273 件を Git の内容と照合。リモートから全ソースを取得する検査は対象外。
-- キャッシュを分けたローカルフィードで Core・Invariants・ValueCollections の 3 件を同時復元し、生成、違反、比較、値等価性を検査した。Immutability は DLL を Analyzer として追加し、配列の IMM001 と未確認の IReadOnlyList の IMM002 を区別。配布、Windows UI、Native AOT、旧公開版互換性、全パッケージの版別品質報告、全既存 CI の移植は未検証。
+[版別の品質報告と計測値](evidence/quality/0.1.0-dev.1/runs.json) は GitHub Actions の CANDIDATE と PAIRS の出力を再構成したもの。1構成1ジョブずつの報告を実行順別に収録した。split のコミットは一時生成したもので、GitHub から辿る場合は source_commit と product_tree を使う。[共通スキーマ v1](https://github.com/Immutive/.github/blob/e4a216004a6e5ec81acdafd1b7f1d62b0cfd08d2/quality/schema.json) は ValueCollections と Invariants を対象とするため、これは試験用の候補報告。公開版の認定、レジストリへの送信、実機の IDE、Windows、AOT、互換性、行・分岐カバレッジは対象外。
 
-## CI と管理作業
+## 運用コストと判断（P4）
 
-[共通スクリプトの変更](https://github.com/Immutive/Immutive/actions/runs/50927717154)では 3 製品のスモークテストが 77 ジョブ秒、[Immutability の検査だけを追加](https://github.com/Immutive/Immutive/actions/runs/50927816148)すると 1 製品で 23 ジョブ秒。後者は実コンパイラで追加 5 型・期待診断 3 件も照合した。異なる入力・ランナーで各 1 回。実行時間の純粋な短縮率は推定しない。比較専用ブランチでは products 配下を変更すると比較実験・パッケージ統合も起動する。試行用の poc/try-* では対象を選ぶスモーク検査だけを実行する。標準の PR 品質ゲートを置き換えるものではない。
+同じ製品ツリーからモノレポと単独 Git ルートを作成し、各ランナーで実行順を交互に変えた。表はウォームアップ後に実装末尾にコメントを加えたときの pack と .NET 10 の31例の合計。各ランナー4対ずつ。復元、ジョブ待ち、リポジトリの取得は含まない。
 
-[過去の固定標本](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/docs/cycle/history.md)の各 20 PR の変更ファイル延べ 515 件を製品別パスに割り当てた。同じ共通版・同じ変更パスの組だけをまとめた場合の試算。StructuralView / ValueCollections の順に 258/90、259/91、260/92、261/93、277/96、279/98、284/101。例は [#279](https://github.com/Immutive/StructuralView/pull/279) と [#98](https://github.com/Immutive/ValueCollections/pull/98)。製品ごとの機能実装を同じ PR にする仮定は置かない。
+| 計測条件 | モノレポ | マルチレポの単独製品 |
+|---|---:|---:|
+| モノレポ先行ランナーの中央値 | 3.252秒 | 3.365秒 |
+| 単独製品先行ランナーの中央値 | 2.689秒 | 2.679秒 |
+| 全8回の中央値 | 2.990秒 | 2.941秒 |
+| 最短〜最長 | 2.647〜3.659秒 | 2.578〜3.544秒 |
 
-| 構成 | PR | 主 CI ジョブ | 延べランナー秒 |
+同じ順番・同じランナーの対の時間差（モノレポから単独製品を引いた値）の中央値は +0.059秒。モノレポが速い対は3/8。別に行った候補の一括検査（2ランタイムの契約・pack・隔離復元・利用側検査、事前の restore と build を除く）は、モノレポ先行時に26.71秒対10.07秒、マルチレポ先行時には8.38秒対19.91秒だった。先行する構成で所要時間が大きくなり、リポジトリ構成の効果とは区別できない。
+
+[過去の40 PR](evidence/changes.json) のうち、[共通更新7組](evidence/policy-pairs.json) のマージ時刻の差は中央値94秒、範囲45〜160秒。これは異なる版が並存した時間で、開発者の作業時間や障害時間を意味しない。同時反映なら製品側40 PRを33 PRに集約できる試算。7組すべてが共通更新であり、既存製品の機能変更が常に結合している証拠はない。
+
+| 過去の運用と仮定 | PR | ジョブ | 延べランナー秒 |
 |---|---:|---:|---:|
-| 現行 2 リポジトリの記録 | 40 | 280 | 46,374 |
-| 7 組をまとめて対象製品のみ検査する試算 | 33 | 280 | 46,374 |
-| 毎回両製品の主 CI を実行する試算 | 33 | 462 | 76,517 |
+| 実績 | 40 | 280 | 46,374 |
+| 7組を統合して検査量を維持 | 33 | 280 | 46,374 |
+| 毎回両製品を検査する試算 | 33 | 462 | 76,517 |
 
-対象別の試算では、元の実行時間と検査数が変わらないと仮定した。全件実行の試算は製品ごとの 20 件の平均を全 33 件に適用した。共通基盤の導入期間に集中した標本で、今後の削減率、待ち時間、課金額、AI の作業時間は別途観測が必要。Immutability の製品開発履歴は含まない。
+後二者はモデル。全件実行は各製品の主 CI 20件の平均を33件に適用。共通基盤を導入した時期の標本で、恒常的な削減率や料金は推計しない。
 
-## 再現と次の判断
+## 再現性と候補の扱い
 
-- ルートで `python3 eng/replay.py` を実行すると [測定値](evidence/builds.json) と [変更ファイル](evidence/changes.json) から表を再計算できる。`python3 eng/focus.py --self-test` は対象選択を検査する。
-- SDK を揃えたクリーンな試験用 clone で `python3 eng/compare.py Immutability` を実行する。StructuralView、ValueCollections も同じ形式。計測は対象ソースを一時的に編集して復元するため、未コミットの作業を含む環境で実行しない。
-- `python3 eng/packages.py` で未公開のローカルフィードを検査する。版番号は試験時の開発版。公開済み同番号の成果物とは区別する。
-- 正式移行を再検討する条件は、継続的な製品横断の実装変更と、リポジトリ間の調整による待ちや手戻りの実績。移行前に製品別タグ、公開権限、Source Link、Pages、履歴、Issue、共通監査、Windows・AOT を既存基準で再検証する。採用しない場合は既存の製品リポジトリで開発を続けられる。
+[最初の順序反転試験](https://github.com/Immutive/Immutive/actions/runs/50933781111) で同じコミットのモノレポの nupkg が一致しなかった。元の2ファイルの差分は保存していない。[独立した再現試験](https://github.com/Immutive/Immutive/actions/runs/50934191791) では DLL を含む7エントリすべての内容が一致し、7件とも ZIP の更新日時が異なった。これを受けて [NuGet の公式手順](https://learn.microsoft.com/en-us/nuget/create-packages/deterministic-packages) に沿い、試験用の pack では Git のコミット時刻を DeterministicTimestamp に指定した。単独側は製品ツリーから作成する一時コミットにも同じ時刻を使う。
+
+修正後の[候補の再検査](https://github.com/Immutive/Immutive/actions/runs/50934495158) では両配置とも、それぞれ2ランナー間でハッシュが一致した。モノレポ側はさらに[別の2作業ディレクトリ](https://github.com/Immutive/Immutive/actions/runs/50934495011) とも一致した。両配置のコミットは異なるため、配置間のファイル一致は要求しない。利用者向けパッケージは外部に送信していない。正式な公開時は検証された原本を保管し、再ビルドで代用しない。
+
+- [最終版の品質報告](evidence/quality/0.1.0-dev.1/final.json) と [再現試験の各エントリ](evidence/quality/0.1.0-dev.1/reproduction.json)。[対象コミット](https://github.com/Immutive/Immutive/commit/a285be757a42b7f54dfe5475c85daed44408f4909daee396602d06743bf44a9b) で温まった状態の pack と31例を8対再測定した。中央値はモノレポ 3.771 秒、単独 3.617 秒。各対の差の中央値はモノレポが +0.006秒で、それぞれ4対ずつ速かった。上記の初回計測とは別に集計した。
+- モノレポの SHA-256 は `01633c7f82dc8b97f41cfb4730269bc3bf8c9d181153b0ad32c275e4efc979c9`。一時的な単独製品の SHA-256 は `743fd15bf6c3aaf69459c9ab095d5ff18f96b7ba65eb0cf3454c86c8866dba5b`。
+- [最終版の4製品統合試験](https://github.com/Immutive/Immutive/actions/runs/50934495115) でも同じ検査を実施した。公開用のタグ、GitHub Packages、NuGet.org は操作していない。
+
+## 移行判断と再評価条件
+
+1. 現段階では既存製品を移行しない。独立採番した Immutability の開発候補を保持する。実際の配布は未承認。正式運用前に共通品質スキーマ、製品登録、独立タグ、公開権限、RC 保持規則を別途検証する。
+2. 横断機能の実装、共通方針の反映、単独変更を別々に記録する。同じ一つの要求から最後の製品の検証が終わるまでを単位に、CI 待ち、人の介入、手戻りや同期漏れを測る。ペア課題の結果だけから開発時間短縮を前提にしない。
+3. 横断作業が継続し、現在の調整コストが移行費を上回ると判断できた段階で再評価する。既存の公開・品質保証・Pages・履歴・権限の同等性を実証後に移行の可否を判断する。移行先を採用しなくても既存製品の開発は継続可能。
+
+## 再集計と再検査
+
+- Python 3.12 以降で `python3 eng/assessment.py` と `python3 eng/replay.py` を実行する。保存データだけで比較表を再集計できる。
+- すべての対象コミットを含む Git clone と .NET SDK 10.0.405 / 11.0.101 を用意する。Ubuntu で `python3 eng/experiment.py` は P0 の内容を一時展開し、提出された12差分を同じ判定器で再検査する。AI の再呼び出しや作業時間の再測定は行わない。
+- `FIRST_LAYOUT=mono python3 eng/candidate.py` と `FIRST_LAYOUT=split python3 eng/candidate.py` でそれぞれ先行順を変えて実行する。ログと artifacts 配下の品質 JSON を実行ごとに保存する。版が同じでもコミットとパッケージハッシュを区別する。
+- `python3 eng/repro.py` は2回のビルドを照合する。`python3 eng/packages.py` はローカルフィードで4製品の統合試験を実行する。開発依存の復元には NuGet へのアクセスが必要。利用側のインストールはローカルフィードに限定する。

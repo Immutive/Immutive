@@ -1,0 +1,114 @@
+[
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/258",
+      "opened": "2026-12-20T22:07:09Z",
+      "merged": "2026-12-20T22:14:08Z",
+      "run": 50686368803,
+      "runnerMs": 2045442
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/90",
+      "opened": "2026-12-20T22:07:07Z",
+      "merged": "2026-12-20T22:12:34Z",
+      "run": 50686368257,
+      "runnerMs": 272317
+    }
+  ],
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/259",
+      "opened": "2026-12-20T22:45:46Z",
+      "merged": "2026-12-20T22:52:58Z",
+      "run": 50690455144,
+      "runnerMs": 1905007
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/91",
+      "opened": "2026-12-20T22:45:21Z",
+      "merged": "2026-12-20T22:50:27Z",
+      "run": 50690421477,
+      "runnerMs": 249930
+    }
+  ],
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/260",
+      "opened": "2026-12-20T23:03:42Z",
+      "merged": "2026-12-20T23:09:56Z",
+      "run": 50692267217,
+      "runnerMs": 1886607
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/92",
+      "opened": "2026-12-20T23:03:40Z",
+      "merged": "2026-12-20T23:08:58Z",
+      "run": 50692263611,
+      "runnerMs": 265570
+    }
+  ],
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/261",
+      "opened": "2026-12-20T23:11:52Z",
+      "merged": "2026-12-20T23:18:40Z",
+      "run": 50693114548,
+      "runnerMs": 2015630
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/93",
+      "opened": "2026-12-20T23:11:48Z",
+      "merged": "2026-12-20T23:17:21Z",
+      "run": 50693109207,
+      "runnerMs": 264274
+    }
+  ],
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/277",
+      "opened": "2026-12-21T14:06:21Z",
+      "merged": "2026-12-21T14:14:09Z",
+      "run": 50818103105,
+      "runnerMs": 2258253
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/96",
+      "opened": "2026-12-21T14:06:23Z",
+      "merged": "2026-12-21T14:11:29Z",
+      "run": 50818105736,
+      "runnerMs": 267872
+    }
+  ],
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/279",
+      "opened": "2026-12-21T21:05:44Z",
+      "merged": "2026-12-21T21:15:01Z",
+      "run": 50898982837,
+      "runnerMs": 2218409
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/98",
+      "opened": "2026-12-21T21:05:46Z",
+      "merged": "2026-12-21T21:12:55Z",
+      "run": 50898987787,
+      "runnerMs": 272939
+    }
+  ],
+  [
+    {
+      "url": "https://github.com/Immutive/StructuralView/pull/284",
+      "opened": "2026-12-21T22:07:02Z",
+      "merged": "2026-12-21T22:14:52Z",
+      "run": 50910630449,
+      "runnerMs": 1992402
+    },
+    {
+      "url": "https://github.com/Immutive/ValueCollections/pull/101",
+      "opened": "2026-12-21T22:07:06Z",
+      "merged": "2026-12-21T22:14:07Z",
+      "run": 50910640546,
+      "runnerMs": 291630
+    }
+  ]
+]
