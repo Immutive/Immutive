@@ -1,5 +1,7 @@
 """Read public Pages paths without credentials. This command never publishes a site."""
+import argparse
 from html.parser import HTMLParser
+from pathlib import Path
 import re
 import sys
 from time import sleep
@@ -7,8 +9,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from assemble import verify
+from companion import PROJECT
+
 ROOT = "https://immutive.github.io/"
 SV = ROOT + "StructuralView/"
+PROJECT_URL = urljoin(ROOT, PROJECT)
 
 
 class Direct(HTTPRedirectHandler):
@@ -21,10 +27,12 @@ def get(url):
     opener = build_opener(Direct)
     for attempt in range(3):
         try:
-            with opener.open(Request(url, headers={"Accept": "text/html"}), timeout=12) as response:
+            with opener.open(Request(url, headers={"Accept": "*/*"}), timeout=12) as response:
                 return response.status, response.read(512 * 1024).decode("utf-8", errors="replace")
         except HTTPError as error:
-            error.close()
+            with error:
+                if error.code == 404:
+                    return error.code, error.read(512 * 1024).decode("utf-8", errors="replace")
             if attempt == 2 or error.code < 500 and error.code != 429:
                 return error.code, ""
         except (TimeoutError, URLError):
@@ -88,5 +96,30 @@ def check(fetch=get):
     return int(bool(failures))
 
 
+def check_project(site, fetch=get):
+    metadata = verify(site, project=True)
+    routes = {key.removesuffix("index.html"): (200, key) for key in metadata["files"]}
+    routes["portal.json"] = (200, "portal.json")
+    routes["absent/previous/"] = (404, "404.html")
+    failures = 0
+    for route, (expected, name) in routes.items():
+        url = PROJECT_URL + route
+        try:
+            status, body = fetch(url)
+            if status != expected or body.encode("utf-8") != (site / name).read_bytes():
+                raise ValueError(f"unexpected status or content, HTTP {status}")
+            print(f"PASS {status} {url}")
+        except (OSError, ValueError) as error:
+            print(f"FAIL {url} ({error})")
+            failures += 1
+    return int(bool(failures))
+
+
 if __name__ == "__main__":
-    sys.exit(check())
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--project", type=Path, help="Compare hosted project to a checked local project directory")
+    args = cli.parse_args()
+    result = check()
+    if args.project:
+        result |= check_project(args.project)
+    sys.exit(result)

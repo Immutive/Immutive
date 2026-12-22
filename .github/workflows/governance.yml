@@ -2,7 +2,7 @@ name: Product history and decisions
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
+    paths: ['docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -28,6 +28,22 @@ jobs:
         if: always()
         shell: bash
         run: python3 -B eng/decisions.py | tee -a "$GITHUB_STEP_SUMMARY"
+  transfers:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify preserved requirements, comments, links and prototypes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B eng/handover.py
   upstream:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

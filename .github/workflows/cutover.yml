@@ -2,7 +2,7 @@ name: Published URLs and retained releases
 on:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/cutover.yml', 'eng/cutover.*', 'eng/test_cutover.py', 'eng/upstream.*', 'eng/provenance.*', 'portal/live.py']
+    paths: ['.github/workflows/cutover.yml', 'eng/cutover.*', 'eng/test_cutover.py', 'eng/upstream.*', 'eng/notices.json', 'eng/provenance.*', 'portal/live.py']
   workflow_dispatch:
 permissions:
   contents: read

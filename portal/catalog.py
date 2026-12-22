@@ -92,13 +92,13 @@ def form(rel, lang, companion=False):
 <script defer src="{rel}lookup.js"></script>"""
 
 
-def not_found(site):
-    # A missing URL can be several directories deep. Always return to the organization root.
-    (site / "404.html").write_text("""<!doctype html><html lang="en"><head><meta charset="utf-8">
+def not_found(site, base="/"):
+    # A missing URL can be several directories deep. Always return to the host-specific entry point.
+    (site / "404.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>404 · Immutive</title>
-<link rel="stylesheet" href="/portal.css"></head><body><main>
+<link rel="stylesheet" href="{base}portal.css"></head><body><main>
 <p class="eyebrow">Immutive · 404</p><h1>Page not found</h1>
-<p><a href="/">Search the documentation</a></p>
-<p lang="ja">ページが見つかりません。<a href="/ja/">日本語で検索する</a></p>
+<p><a href="{base}">Search the documentation</a></p>
+<p lang="ja">ページが見つかりません。<a href="{base}ja/">日本語で検索する</a></p>
 </main></body></html>""", encoding="utf-8")

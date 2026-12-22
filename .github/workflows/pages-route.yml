@@ -1,0 +1,135 @@
+name: Immutive project Pages
+on:
+  pull_request:
+    branches: [main]
+    paths: ['portal/**', '.github/workflows/pages-route.yml', 'products/StructuralView/website/requirements.txt']
+  push:
+    branches: [main]
+    paths: ['portal/**', '.github/workflows/pages-route.yml', 'products/StructuralView/website/requirements.txt']
+  workflow_dispatch:
+    inputs:
+      publish_sha:
+        description: Leave empty for rehearsal. Only the approved full main SHA publishes /Immutive/.
+        type: string
+        required: false
+permissions:
+  contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Reject a stale or unapproved destination
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_sha != ''
+        env:
+          APPROVED_SHA: ${{ inputs.publish_sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Immutive/Immutive
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build only the eight project files and test both languages on the project path
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s portal -p test_project.py -v
+          python3 portal/site.py build --project --output artifacts/project
+          python3 -m pip install -r products/StructuralView/website/requirements.txt
+          python3 -m playwright install --with-deps chromium
+          python3 portal/browser.py artifacts/project
+          python3 portal/site.py verify --project artifacts/project
+          sha256sum artifacts/project/portal.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Recheck the existing site before staging the project
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
+        run: python3 portal/live.py
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_sha == github.sha
+        with:
+          path: artifacts/project
+          retention-days: 1
+  inspect:
+    if: >-
+      github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_sha == ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pages: read
+    steps:
+      - name: Observe project routing without creating or changing a site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api=$(curl -sS --max-time 20 -o "$RUNNER_TEMP/pages.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages")
+          if [[ $api == 200 ]] && jq -e '.build_type == "workflow" and .cname == null and
+               .html_url == "https://immutive.github.io/Immutive/"' "$RUNNER_TEMP/pages.json" >/dev/null; then
+            state=matched
+          elif [[ $api == 200 ]]; then
+            state=mismatch
+          else
+            state=unverified
+          fi
+          site=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://immutive.github.io/Immutive/)
+          echo "Pages API HTTP $api, source and URL $state, /Immutive/ HTTP $site. No deployment." | tee -a "$GITHUB_STEP_SUMMARY"
+  deploy:
+    needs: project
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'Immutive/Immutive' &&
+      github.ref == 'refs/heads/main' && inputs.publish_sha == github.sha && github.run_attempt == '1'
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # No checkout or repository code runs in the publishing job.
+      - name: Confirm current main, successful integration and exact Pages owner after approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/pages" | jq -e '
+            .build_type == "workflow" and .cname == null and
+            .html_url == "https://immutive.github.io/Immutive/"'
+          gh api "$repo/actions/workflows/integration.yml/runs?branch=main&event=push&per_page=1" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .workflow_runs[0] | .head_sha == $sha and .head_repository.full_name == $repo and
+              .event == "push" and .head_branch == "main" and .path == ".github/workflows/integration.yml" and
+              .status == "completed" and .conclusion == "success"'
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+  hosted:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check exact hosted bytes, HTTP 404, search and the existing eight URLs
+        run: |
+          set -euo pipefail
+          python3 portal/site.py build --project --output artifacts/expected
+          python3 -m pip install -r products/StructuralView/website/requirements.txt
+          python3 -m playwright install --with-deps chromium
+          python3 portal/live.py --project artifacts/expected
+          python3 portal/browser.py artifacts/expected --published

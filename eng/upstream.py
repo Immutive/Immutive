@@ -91,10 +91,29 @@ def monitor(data, fetch=get):
     return int(blocked)
 
 
+def reviewed_notices(data, fetch=get):
+    """Keep imported history immutable. Accept only the reviewed legacy notices on top."""
+    pins = json.loads((HERE / "notices.json").read_bytes(), object_pairs_hook=provenance.unique)
+    if set(pins) != set(provenance.SOURCES):
+        raise ValueError("Missing legacy notice")
+    result = data.copy()
+    for repo, pin in pins.items():
+        pr = fetch(repo, f"pulls/{pin['pull']}")
+        if not (pr["merged"] and pr["base"]["ref"] == "main"
+                and pr["head"]["sha"] == pin["head"] and re.fullmatch("[0-9a-f]{64}", pr["merge_commit_sha"])):
+            raise ValueError(f"{repo}: legacy notice not merged as reviewed")
+        merge = fetch(repo, "git/commits/" + pr["merge_commit_sha"])
+        if not (merge["sha"] == pr["merge_commit_sha"] and merge["tree"]["sha"] == pin["tree"]
+                and [p["sha"] for p in merge["parents"]] == [data[repo]["main"], pin["head"]]):
+            raise ValueError(f"{repo}: unexpected legacy notice tree or history")
+        result[repo] = dict(data[repo], main=merge["sha"])
+    return result
+
+
 def main():
     data = json.loads((HERE / "upstream.json").read_bytes(), object_pairs_hook=provenance.unique)
     verify_imports(data, provenance.manifest())
-    return monitor(data)
+    return monitor(reviewed_notices(data))
 
 
 if __name__ == "__main__":

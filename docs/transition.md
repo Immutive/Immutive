@@ -20,6 +20,7 @@
 ```sh
 python3 -B eng/provenance.py
 python3 -B eng/upstream.py
+python3 -B eng/handover.py
 python3 -B eng/cutover.py
 python3 -B eng/route.py --audit
 python3 -B eng/route.py --replay
@@ -32,9 +33,11 @@ python3 -B portal/live.py
 
 ## 公開・配布の独立した確認事項
 
-- 初期の Pages は組織ルート向けの `companion-preview` のみ。既存の /StructuralView/ は旧プロジェクトが管理する。候補品質を含む `portal-preview` を公開しない。ルートが未開設の場合は所有者・ホスト作成を先に承認する。/Immutive/ への流用にはベースパスを変えて再検証する。公開後は実ホストの日英検索・404・旧版・Playground を再確認する。
+- [Pages の初回切替案](pages-route.md) は /Immutive/ 専用の公開版案内。旧 /StructuralView/ は旧プロジェクトが管理する。組織ルート用・候補品質用のプレビューは公開しない。公開後に実ホストの日英検索・404・旧版・Playground を確認する。
 - [タグ接頭辞](routing.md) と対象 ID ごとに、保護環境、権限を持つ配布元、資格情報の対象、既発行版との非衝突を確認する。GitHub Packages は RC のみ直近10世代。最低依存版を巻き込む場合は削除を保留し、依存側の復元を確認する。現在の共通許可先は旧リポジトリに限定。モノレポへの許可追加や NuGet.org への送信をこの移行に含めない。
 - 検査済みファイルを再 pack しない。版・ハッシュ・ソース・対象環境・品質の不足項目を固定し、配布後は取得し直して署名と内容を照合する。公開済み ValueCollections 1.0.2 と同番号の今回の移行候補は配布しない。
+
+[配布候補の検査](release-route.md) と [アーカイブの判定](retirement.md) に移行後の確認手順を記載した。
 
 ## 復帰の判定
 

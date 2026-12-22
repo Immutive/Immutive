@@ -1,9 +1,10 @@
-"""Build only organization entry points. The existing project owns /StructuralView/."""
+"""Build entry points for the organization or the project. The existing project owns /StructuralView/."""
 from html import escape
 import json
 
 import catalog
 
+PROJECT = "/Immutive/"
 VC = "https://github.com/Immutive/ValueCollections/blob/"
 REPORT = VC + "e7c9f16eea8d0a54ef2c1923a71186b09078300b55e825a4c9827672d2ee0abf/docs/quality/1.0.2.md"
 FILES = {"index.html", "ja/index.html", "portal.css", "404.html", "catalog.en.json",
@@ -16,9 +17,13 @@ def approved(lang):
             prefix + "playground/", VC + f"v1.0.2/docs/{lang}/api.md", REPORT)
 
 
-def audit(site, files, links):
+def audit(site, files, links, base="/"):
     if set(files) != FILES:
         raise ValueError("Unexpected companion files")
+    error = links()
+    error.feed((site / "404.html").read_text(encoding="utf-8"))
+    if error.targets != [base + "portal.css", base, base + "ja/"]:
+        raise ValueError("404 recovery outside site")
     for lang in ("ja", "en"):
         folder = site / ("ja" if lang == "ja" else "")
         parser = links()

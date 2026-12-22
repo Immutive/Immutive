@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 from views import PRODUCTS, render
-from companion import audit as audit_companion
+from companion import PROJECT, audit as audit_companion
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 850 * 1024**2
@@ -60,7 +60,7 @@ class Links(HTMLParser):
                 self.ids.add(value)
 
 
-def check_links(root, files):
+def check_links(root, files, base="/"):
     pages = {}
     for name in files:
         if name.endswith(".html"):
@@ -93,6 +93,10 @@ def check_links(root, files):
             require(not url.scheme and not url.netloc, f"{name}: unsupported URL {target}")
             path = unquote(url.path)
             require("\\" not in path, f"Unsafe link {target}")
+            if path.startswith("/"):
+                require(path.startswith(base), f"Outside site {target}")
+                path = "/" + path[len(base):]
+                require(".." not in path.split("/"), f"Escapes site {target}")
             key = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
             key = "" if key == "." else key.lstrip("/")
             if key not in files:
@@ -104,18 +108,21 @@ def check_links(root, files):
     return len(pages), total
 
 
-def verify(root, limit=LIMIT, companion=False):
+def verify(root, limit=LIMIT, companion=False, project=False):
     files = inventory(root)
     size = sum(x[0] for x in files.values())
     require(0 < size <= min(limit, LIMIT), f"Size {size} exceeds budget")
     metadata = read(root / "portal.json")
     files.pop("portal.json")
-    restricted = metadata.get("mode") == "companion"
-    require(not companion or restricted, "A preview cannot be used as the organization entry point")
+    mode = metadata.get("mode")
+    restricted = mode in ("companion", "project")
+    base = PROJECT if mode == "project" else "/"
+    require(not companion or mode == "companion", "Expected organization entry point, not project or preview")
+    require(not project or mode == "project", "Expected project site, not organization entry point or preview")
     expected_meta = {"schema": 1, "files": files}
     if restricted:
-        audit_companion(root, files, Links)
-        expected_meta["mode"] = "companion"
+        audit_companion(root, files, Links, base)
+        expected_meta["mode"] = mode
     require(metadata == expected_meta, "Portal content mismatch")
     expected = [""] if restricted else ["", *PRODUCTS[1:]]
     if (root / SV).exists():
@@ -125,7 +132,7 @@ def verify(root, limit=LIMIT, companion=False):
     for product in expected:
         for lang in ("", "ja"):
             require((Path(product) / lang / "index.html").as_posix() in files, "Missing localized page")
-    pages, links = check_links(root, files)
+    pages, links = check_links(root, files, base)
     print(f"Verified {pages} HTML, {links} local references, {len(files)+1} files, {size:,} bytes")
     return metadata
 
@@ -180,8 +187,11 @@ def assemble_sv(site, archive):
     require(result.returncode == 0, f"StructuralView archive rejected: {result.stderr}")
 
 
-def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None, limit=LIMIT, companion=False):
-    require(not companion or not any((previous, product, restore, sv_archive, quality)),
+def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None,
+          limit=LIMIT, companion=False, project=False):
+    require(not (project and companion), "Choose exactly one site")
+    restricted = project or companion
+    require(not restricted or not any((previous, product, restore, sv_archive, quality)),
             "Build a fresh companion without local archives or candidates")
     require(not output.exists() and not output.is_symlink(), "Choose a new output path")
     require(not product or product in PRODUCTS, "Invalid product")
@@ -223,18 +233,18 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                     require(original.get(field) == updated.get(field), f"Changed release {version} {field}")
         if quality:
             add_quality(site, quality)
-        if not companion and (not previous or product == "Immutability" and not restore):
+        if not restricted and (not previous or product == "Immutability" and not restore):
             folder = site / "Immutability"
             folder.mkdir(exist_ok=True)
             shutil.copyfile(ROOT / "evidence/quality/0.1.0-dev.1/final.json", folder / "candidate.json")
         refresh = [] if restore or previous and not product else [product] if product else PRODUCTS[1:]
-        render(site, refresh, companion=companion)
+        render(site, refresh, companion=restricted, base=PROJECT if project else "/")
         files = inventory(site)
         metadata = {"schema": 1, "files": files}
-        if companion:
-            metadata["mode"] = "companion"
+        if restricted:
+            metadata["mode"] = "project" if project else "companion"
         (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-        verify(site, limit)
+        verify(site, limit, companion, project)
         site.rename(output)
 
 
@@ -243,14 +253,16 @@ def main():
     actions = cli.add_subparsers(required=True)
     generate = actions.add_parser("build")
     generate.set_defaults(action=build)
-    generate.add_argument("--companion", action="store_true")
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--product", choices=PRODUCTS)
     for flag in ("previous", "restore", "sv-archive", "quality"):
         generate.add_argument("--" + flag, type=Path)
     check = actions.add_parser("verify")
     check.set_defaults(action=verify)
-    check.add_argument("--companion", action="store_true")
+    for command in (generate, check):
+        mode = command.add_mutually_exclusive_group()
+        mode.add_argument("--companion", action="store_true")
+        mode.add_argument("--project", action="store_true")
     check.add_argument("root", type=Path)
     args = vars(cli.parse_args())
     args.pop("action")(**args)

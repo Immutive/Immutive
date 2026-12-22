@@ -42,10 +42,10 @@ def link(url, label):
     return f'<a href="{escape(url, quote=True)}">{escape(label)}</a>'
 
 
-def render(site, refresh, companion=False):
+def render(site, refresh, companion=False, base="/"):
     shutil.copyfile(Path(__file__).with_name("portal.css"), site / "portal.css")
     shutil.copyfile(Path(__file__).with_name("lookup.js"), site / "lookup.js")
-    catalog.not_found(site)
+    catalog.not_found(site, base)
     for ja in (False, True):
         lang = "ja" if ja else "en"
         locale = "ja/" if ja else ""

@@ -25,7 +25,7 @@ StructuralView と独立パッケージ Immutive.Invariants に適用する。`D
 
 [ルートの開発手順](https://github.com/Immutive/Immutive/blob/main/AGENTS.md) に従い、新規作業は Immutive/Immutive で管理する。[旧運用規則](eng/github-operations.ja.md) と旧リポジトリ向けの GitHub 検査は移行前の記録をたどるときに使う。Git には規則と検査、GitHub には現在の作業と判断を記録する。重複する進捗表は作らない。
 
-1. 担当する Issue の親、分類ラベル、マイルストーン、受入条件 ID、次の操作を確認する。既存の親課題は Immutive/StructuralView#16 からたどり、担当する要件とモノレポの PR を相互参照する。新たな要件や保留理由をコメントだけに残さない。
+1. 担当する Issue の親、分類ラベル、マイルストーン、受入条件 ID、次の操作を確認する。現在の親課題は [Immutive/Immutive#8](https://github.com/Immutive/Immutive/issues/8) からたどり、担当する要件とモノレポの PR を相互参照する。新たな要件や保留理由をコメントだけに残さない。
 2. PR に対象 Issue と受入条件、実行結果、残件を記す。継続する親課題は Refs を使う。統合後は対象 Issue に結果を逆引きできるリンクを残す。移管先の同じ ID を照合してから元の Issue を閉じる。実機・採否・公開の未確認を区別する。
 3. 引継ぎ前に関連 Issue の対象と残件を [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) と照合する。GitHub で変更した内容を再取得する。未確認や並行作業の指摘は原因・追跡先を示す。CI 成功で採否や配布を決めない。
 

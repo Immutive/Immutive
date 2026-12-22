@@ -65,10 +65,13 @@ class Preflight(unittest.TestCase):
         refs = [{"ref": "refs/tags/valuecollections/v1.0.3"}]
 
         def fetch(repo, path):
+            if (repo, path) == ("StructuralView", "branches/sv-pages-archive"):
+                return {"commit": {"sha": "8c78cbcb2a141e0f4ad2e3cabb6bcfa68e84597dc258b6f2ee0d55b393e679b7"}}
             self.assertEqual((repo, path), ("Immutive", "git/matching-refs/tags/"))
             return refs
 
         with (patch.object(cutover.upstream, "verify_imports"),
+              patch.object(cutover.upstream, "reviewed_notices", return_value=original),
               patch.object(cutover.upstream, "monitor", return_value=0) as watch,
               patch.object(cutover, "rules", side_effect=lambda r, _: original.get(r, {}).get("main", "new")),
               patch.object(cutover, "releases") as releases, contextlib.redirect_stdout(io.StringIO())):

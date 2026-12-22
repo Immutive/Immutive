@@ -11,6 +11,10 @@
 | ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [公開版](https://github.com/Immutive/ValueCollections/releases) |
 | Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
 
+## 製品計画と移行
+
+[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.md) ・ [配布候補の検証](docs/release-route.md) ・ [アーカイブの条件](docs/retirement.md)
+
 ## 開発者向け
 
 - [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
