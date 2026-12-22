@@ -21,9 +21,11 @@ jobs:
           dotnet-version: |
             10.0.405
             11.0.101
-      - name: Build and run baseline contracts
-        working-directory: products/Immutability
-        run: |
-          dotnet pack src/Immutive.Immutability -c Release -o "$RUNNER_TEMP/feed"
-          dotnet run --project tests/Contracts -c Release -f net10.0
-          dotnet run --project tests/Contracts -c Release -f net11.0
+      - name: Verify the product, local package and both layouts
+        run: python3 -u eng/candidate.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Immutive.Immutability-0.1.0-dev.1-quality
+          path: artifacts/Immutive.Immutability/0.1.0-dev.1/*.quality.json
+          if-no-files-found: error
+          retention-days: 7
