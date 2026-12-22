@@ -41,7 +41,7 @@
 
 ## 完了条件
 
-- 新規作業は [Immutive/Immutive](https://github.com/Immutive/Immutive/issues) に起票し、[ルートの手順](../../AGENTS.md) に従う。旧課題は [引継ぎ一覧](../../docs/backlog.md) から参照する。対象版を決めた場合のみマイルストーンを設定する。
+- 新規作業は [Immutive/Immutive](https://github.com/Immutive/Immutive/issues) に起票し、[ルートの手順](https://github.com/Immutive/Immutive/blob/main/AGENTS.md) に従う。旧課題は [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) から参照する。対象版を決めた場合のみマイルストーンを設定する。
 - 各 Issue に受入条件と `Next work 次の作業` を記載する。保留時は `Next hold 理由` に変更し、別の行に `Revisit 再開条件` を記載する。各項目は行頭から書く。
 - PR に追跡先、検証根拠、残件を記載する。統合後は対象 Issue に `Result #PR番号 結果と残件` を追記し、旧課題を終了する場合は Immutive/ValueCollections#7 との参照関係を維持する。
 
