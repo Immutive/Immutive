@@ -1,4 +1,4 @@
-"""Exercise a separate Windows-built ValueCollections candidate. Nothing is published."""
+"""Verify the Linux candidate on Windows or exercise a separate local build. Nothing is published."""
 import argparse
 from hashlib import sha256
 import json
@@ -41,14 +41,22 @@ def inspect(feed, version, commit):
     return package, result["sha256"][filename]
 
 
-def exercise(folder, record):
+def exercise(folder, record, shared):
     version = validate.check_repository()
     commit = packages.head()
     feed = folder / "feed"
     feed.mkdir()
-    validate.run("dotnet", "pack", str(validate.RUNTIME_PROJECT), "-c", "Release", "-o", str(feed),
-                 "-warnaserror", f"-p:RepositoryUrl={route.REPOSITORY}", f"-p:PackageReadmePython={sys.executable}")
+    if shared:
+        from vc_hashes import verify_input
+        source = verify_input(shared, commit, version)
+        shutil.copyfile(source, feed / source.name)
+    else:
+        validate.run("dotnet", "pack", str(validate.RUNTIME_PROJECT), "-c", "Release", "-o", str(feed),
+                     "-warnaserror", f"-p:RepositoryUrl={route.REPOSITORY}", f"-p:PackageReadmePython={sys.executable}")
     package, digest = inspect(feed, version, commit)
+    if shared:
+        require(digest == sha256(source.read_bytes()).hexdigest(), "Transfer changed package")
+        print("PASS Linux candidate on Windows, input SHA-256", digest)
     record.update(version=version, commit=commit, package_sha256=digest)
     print("Windows candidate", ID, version, commit, digest, flush=True)
     # The upstream Framework verifier maps only this ID to its fixed local artifacts directory.
@@ -80,6 +88,7 @@ def exercise(folder, record):
     check_aot.verify(feed, evidence, "win-x64")
     record["win_x64_trim_and_aot"] = "passed"
     from vc_hashes import write
+    require(sha256(package.read_bytes()).hexdigest() == digest, "Package changed during tests")
     write(feed, OUT / "vc-hashes-windows.json", "windows", commit)
     record["status"] = "passed"
     record.pop("step")
@@ -87,16 +96,18 @@ def exercise(folder, record):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build", action="store_true", required=True, help="Pack and check on this Windows runner")
-    parser.parse_args()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--shared", type=Path)
+    mode.add_argument("--build", action="store_true", help="Pack and check on this Windows runner")
+    args = parser.parse_args()
     require(os.name == "nt", "Requires Windows, .NET Framework 4.8+, SDK 8.0.100 and SDK 10.0.405")
     OUT.mkdir(exist_ok=True)
-    record = dict(package=ID, mode="windows-independent-build", publication=False,
+    record = dict(package=ID, mode="shared-input" if args.shared else "windows-independent-build", publication=False,
                   status="failed", step="pack and inspect")
     start = monotonic()
     try:
         with TemporaryDirectory() as folder:
-            exercise(Path(folder), record)
+            exercise(Path(folder), record, args.shared)
     finally:
         record["elapsed_seconds"] = round(monotonic() - start, 3)
         (OUT / "legacy-verification.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

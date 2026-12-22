@@ -43,6 +43,8 @@ python3 eng/route.py --candidate immutability --version 0.1.0-dev.1 \
 
 ## 最小依存版と併用試験
 
-`eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。当面は両方とも 0.4.0。版が分かれるときは、既存の検証済み最低版を `--minimum-file`、確認済み SHA-256 を `--minimum-sha256` で指定する。不一致や不足では停止する。最低版の自動取得は未接続。別版での利用側の実行試験と合わせて最初の単独更新までに接続する。現在の CI は未確認の配布元から最低版を取得しない。
+`eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。当面は両方とも 0.4.0。版が分かれるときは、既存の検証済み最低版を `--minimum-file`、確認済み SHA-256 を `--minimum-sha256` で指定する。不一致や不足では停止する。ファイル指定がない場合は、版が分かれた時だけ `IMMUTIVE_INVARIANTS_MINIMUM_SHA256` を検証して NuGet.org の固定 URL から取得する。ハッシュの欠落・不一致、リダイレクトや過大な入力は停止する。未公開の版は明示した検証済みローカルファイルを使う。
+
+[混合版の利用試験](../eng/mixed_trial.py)では最低版・直接参照での上位版・再コンパイルなしでの上位版を net10.0 と net11.0 で検証する。最低版と現行版が同じ間は隔離した一時領域で同一ソースのパッチ版を作る。実装の異なる将来版の適合性はその都度検証する。
 
 個別の契約テストは製品ごとに選択し、パッケージに影響し得る変更では統合フィードと利用側を別途検証する。共通の運用資料の変更だけなら統合ビルドを省略する。履歴取得失敗や削除では省略しない。統合サイトは Actions の成果物に限定し、旧アーカイブを含めた2製品の個別復元も確認する。

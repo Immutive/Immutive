@@ -1,6 +1,6 @@
 # 移行の判定と復帰手順
 
-[進捗 #3](https://github.com/Immutive/Immutive/issues/3) ・ [引継ぎ一覧](backlog.md) ・ [履歴](provenance.md)
+[実施判定と事前検査](transition.md) ・ [進捗 #3](https://github.com/Immutive/Immutive/issues/3) ・ [引継ぎ一覧](backlog.md) ・ [履歴](provenance.md)
 
 現在の正本は [StructuralView](https://github.com/Immutive/StructuralView)、[ValueCollections](https://github.com/Immutive/ValueCollections)、[組織の共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md)。新規 Immutability の実装はこのリポジトリで進める。製品を一つずつ切り替えられる。以下は正式移行前の確認事項で、実行許可を与えるものではない。
 
@@ -15,7 +15,7 @@
 
 ## 段階移行する場合
 
-- 最初は単体の ValueCollections が候補。1.x の互換性と既発行パッケージの照合が前提。Invariants と StructuralView は依存する範囲をまとめて検証し、採番と配布は独立させる。
+- 製品別に切り替える案では最初に単体の ValueCollections が候補。1.x の互換性と既発行パッケージの照合が前提。Invariants と StructuralView は依存する範囲をまとめて検証し、採番と配布は独立させる。
 - 対象の旧リポジトリで新規変更を調整し、最終差分を確認。保護ブランチでのマージ後に全必須検査を再実行する。Issue と PR には対応先リンクを追加し、履歴や既存成果物の参照先を維持する。切替時に二つの経路から配布しない。
 - GitHub Pages は組織ルートの `Immutive/immutive.github.io` を想定。初期はポータルから現行の [StructuralView](https://immutive.github.io/StructuralView/) にリンクし、同じパスを二重管理しない。製品のビルドと版管理を分離し、公開は検証済みの組み合わせを1回ずつ直列で反映。切替前に組織ルート、旧プロジェクト側、旧バージョン、検索、404を実ホストで検証する。未公開の品質情報を自動で本番に混ぜない。
 - 障害時は新しい書き込みと配布を止め、新旧の差分を確認。旧 CI の実行と旧リポジトリの開発を復帰し、未反映の修正はレビュー付きで取り込む。Pages は[製品単位で復元](../portal/README.md)し、旧 URL を再確認。配布済みパッケージを上書きせず、必要なら別の修正版を判断する。

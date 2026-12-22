@@ -15,7 +15,10 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 jobs:
   framework:
+    needs: verify
     uses: ./.github/workflows/valuecollections-legacy.yml
+    with:
+      shared: true
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 22
@@ -73,6 +76,16 @@ jobs:
             products/ValueCollections/artifacts/coverage-summary.*
             products/ValueCollections/artifacts/test-results/**
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success() && matrix.version == '1.0.0'
+        with:
+          name: verified-linux-input
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            products/ValueCollections/artifacts/vc-hashes-linux.json
+            products/ValueCollections/artifacts/*.nupkg
+
   compare:
     needs: [framework, verify]
     runs-on: ubuntu-latest
@@ -89,7 +102,7 @@ jobs:
         with:
           name: windows-compatibility
           path: artifacts/windows
-      - name: Compare hashes of the same candidate without transferring packages
+      - name: Require the same package and all assembly and debug hashes
         run: |
-          python3 eng/vc_hashes.py compare artifacts/linux/vc-hashes-linux.json artifacts/windows/vc-hashes-windows.json artifacts/comparison.json
+          python3 eng/vc_hashes.py compare artifacts/linux/vc-hashes-linux.json artifacts/windows/vc-hashes-windows.json artifacts/comparison.json --require-identical
           cat artifacts/comparison.json >> "$GITHUB_STEP_SUMMARY"

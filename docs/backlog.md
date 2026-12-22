@@ -1,6 +1,6 @@
 # 未完了項目を引き継ぐ
 
-2026-12-22 JST 時点の [取得範囲](../eng/upstream.json)。既存製品には未完了の Issue 12件とドラフト PR 3件がある。組織側には Issue 4件がある。変更・移管や自動終了はしていない。旧 URL と会話を保持し、正式移行時に対応先を旧 Issue からもたどれるようにする。新しい開発は同じ受入条件を二重に管理しない。
+2026-12-22 JST 時点の [取得範囲](../eng/upstream.json)。既存製品には未完了の Issue 12件とドラフト PR 3件がある。組織側には Issue 4件と[反映先変更のドラフト #21](https://github.com/Immutive/.github/pull/21) がある。変更・移管や自動終了はしていない。旧 URL と会話を保持し、正式移行時に対応先を旧 Issue からもたどれるようにする。新しい開発は同じ受入条件を二重に管理しない。
 
 | 旧番号 | 種別 | 件名 | 移行時の扱い |
 |---|---|---|---|
@@ -23,6 +23,10 @@
 | [.github#7](https://github.com/Immutive/.github/issues/7) | Issue | [製品戦略] Immutive の製品ポートフォリオと新規ライブラリ構想 | 共通基盤で継続 |
 | [.github#5](https://github.com/Immutive/.github/issues/5) | Issue | AI 自律開発の共通基盤を整備し、製品で引継ぎと検証の効果を確かめる | 共通基盤で継続 |
 | [.github#1](https://github.com/Immutive/.github/issues/1) | Issue | 共通開発方針の反映と開発プロセスの監査 | 共通基盤で継続 |
+
+## 対応先と保留理由
+
+[マイルストーンと PR 先端の記録](../eng/cutover.json)で差分を検出する。StructuralView の #16 は v1.0、#171・#248・#249 は編集機能の統合受入、残り5件は開発基盤と保守を引き継ぐ。#269 と #271 はそれぞれ #270 と #273 の試作が未統合。#272 と #274 の重複判定は [Immutability の差分](immutability-gap.md) を利用する。ValueCollections の3件はマイルストーン未指定のまま保持する。組織の #21 は方針の切替手段を準備する PR で、製品の未完了件数に含めない。
 
 ## 再照合
 

@@ -59,3 +59,17 @@ class Digest(unittest.TestCase):
             for bad in [dict(platform="linux"), dict(hashes={}), dict(commit="1"*64), dict(version="1.3.0")]:
                 with self.assertRaises(ValueError):
                     vc.compare(linux, changed | bad)
+
+    def test_single_candidate(self):
+        import json
+        with TemporaryDirectory() as root:
+            feed = Path(root) / "source"
+            linux = self.build(feed, "linux", b"content")
+            (feed / "vc-hashes-linux.json").write_text(json.dumps(linux))
+            source = vc.verify_input(feed, linux["commit"], linux["version"])
+            self.assertFalse(vc.compare(linux, vc.collect(feed, "windows", linux["commit"]))["different"])
+            with self.assertRaisesRegex(ValueError, "Stale"):
+                vc.verify_input(feed, "0"*64, linux["version"])
+            source.write_bytes(source.read_bytes() + b"extra")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                vc.verify_input(feed, linux["commit"], linux["version"])

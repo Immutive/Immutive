@@ -1,4 +1,4 @@
-"""Compare two verified ValueCollections builds by digest. Never export binaries."""
+"""Compare two verified ValueCollections builds by digest. Compare only digests after the Windows checks."""
 import argparse
 from hashlib import sha256
 import json
@@ -96,6 +96,14 @@ def validate(row, platform):
             for value in row["hashes"].values()), "Invalid digest set")
 
 
+def verify_input(feed, commit, version):
+    record = json.loads((feed / "vc-hashes-linux.json").read_bytes())
+    validate(record, "linux")
+    require(record["commit"] == commit and record["version"] == version, "Stale candidate")
+    require(collect(feed, "linux", commit) == record, "Candidate differs from verified Linux input")
+    return feed / f"{PACKAGE}.{version}.nupkg"
+
+
 def compare(linux, windows):
     validate(linux, "linux")
     validate(windows, "windows")
@@ -128,8 +136,11 @@ if __name__ == "__main__":
     diff = mode.add_parser("compare")
     for arg in ("linux", "windows", "out"):
         diff.add_argument(arg, type=Path)
+    diff.add_argument("--require-identical", action="store_true")
     args = parser.parse_args()
     if args.mode == "collect":
         write(args.feed, args.out, args.platform, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
     else:
-        save(args.out, compare(json.loads(args.linux.read_bytes()), json.loads(args.windows.read_bytes())))
+        result = compare(json.loads(args.linux.read_bytes()), json.loads(args.windows.read_bytes()))
+        save(args.out, result)
+        require(not args.require_identical or not result["different"], "Candidate changed between platforms")

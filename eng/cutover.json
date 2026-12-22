@@ -1,0 +1,69 @@
+{
+  "assets": {
+    "StructuralView": {
+      "v0.4.0": {
+        "Immutive.StructuralView.0.4.0.nupkg": "d6cb7f4b990ee6bccf09df3f6d85e8f336feaba98b1bd2853223fc84dec1a067"
+      },
+      "v0.3.0": {
+        "Immutive.StructuralView.0.3.0.nupkg": "107698e479ab68c46fb9d5afe86185942229d48bbf5e8271ec8d4970a1b54ef5"
+      },
+      "v0.2.0": {
+        "Immutive.StructuralView.0.2.0.nupkg": "96a6d5c433bd4abaaf5b0a4dd6de838d0f48762baecba1fa4885612547c59dae"
+      },
+      "v0.1.0": {
+        "Immutive.StructuralView.0.1.0.nupkg": "28fcd809bce119e39887f79d9dba66975fdd387782b07774603df732898443c2"
+      }
+    },
+    "ValueCollections": {
+      "v1.0.2": {
+        "Immutive.ValueCollections.1.0.2.nupkg": "874985af79d5e1d1478ba3b46e34fd2c6e02c0a40874ef5e66fd1f3c81866fa6",
+        "release-manifest.json": "a87826a79116305da93be21cf55e5877d1bb496987f5a2d1739233f9b361736d",
+        "SHA256SUMS": "9e65f950b312320c648cd8c9b8af6e1730968e44d2907a85bd8c56c06e2b637d"
+      },
+      "v1.0.1": {
+        "Immutive.ValueCollections.1.0.1.nupkg": "51c655f7a09ec3697fb311463fe0c897ba030d19d2b9bc8fc51952354af6eeec",
+        "release-manifest.json": "da401efeb2fef1fa32d262f80e1e0854529c2076406e1e150cbb8c9a4d08082b",
+        "SHA256SUMS": "10e6cc829b58da9c417901872f65c64167465e9f1acc9c62e5a4c37f4f3f6659"
+      },
+      "v1.0.0": {
+        "Immutive.ValueCollections.1.0.0.nupkg": "345d801cd019ea0f0f3cfb39027eeb8f89fc8e66adac62e1281032a54bcf62e7",
+        "release-manifest.json": "47a66f03d47dc32dcb96e8d42e00027317ab9452acdcfbe56a2590ef2b9ae429",
+        "SHA256SUMS": "1bbb0156c251216bdc208b04e1b814670cd4920a6ea5821b2ba0a8782258caab"
+      },
+      "v1.0.0-rc.1": {
+        "Immutive.ValueCollections.1.0.0-rc.1.nupkg": "72586337601a43c69c1a8800d8fba741a5a353b8d9f4d607c064b96f8a6607e9",
+        "release-manifest.json": "8e189aff5e6e15cc3d1302e6eee3bc55280738af0337e3f444fe2258d18d52df",
+        "SHA256SUMS": "ddcf90bb300c1b24729162470769713453ed34a956812949a8071295c5ca98fd"
+      },
+      "v0.1.0-alpha.1": {
+        "Immutive.ValueCollections.0.1.0-alpha.1.nupkg": "4ae81ffcb749b275b19e4c23396bafa8b15a28a99f9bcd9cf522167186dd798e",
+        "release-manifest.json": "28bc6ddac3edfb54692437d60073b672bdec6dd124e4591011a54daf07101a8e",
+        "SHA256SUMS": "ae945757a700cc81c5d8f2e8adad5bfc81acb7f6de35dc9cf964a43e32a30140"
+      }
+    }
+  },
+  "milestones": {
+    "StructuralView": {
+      "16": "v1.0",
+      "166": "開発基盤と保守",
+      "171": "編集機能の統合受入",
+      "206": "開発基盤と保守",
+      "248": "編集機能の統合受入",
+      "249": "編集機能の統合受入",
+      "269": "開発基盤と保守",
+      "271": "開発基盤と保守",
+      "272": "開発基盤と保守"
+    },
+    "ValueCollections": {
+      "7": null,
+      "13": null,
+      "18": null
+    }
+  },
+  "drafts": {
+    "270": "dc9350e14b0e978d853decb72d0be62e6b051a620d4279bd422fdaec9acee0d1",
+    "273": "291c91bea4a2b2563e8ff1bc44d8a46dc8bd945a2267b919ac3678291a41dc63",
+    "274": "2c35617813f6a3bf68963600d67053f5b830326ad861384c001fc4e418889358"
+  },
+  "main": "16495c813d0995781a3cd71cdd979c1a0736e19f3af87a929ec8e5888167372c"
+}
