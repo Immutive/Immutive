@@ -21,6 +21,7 @@ The [integration workflow](../.github/workflows/integration.yml) builds the site
 | Pull request | Validate the change without deploying. |
 | Push to main | Verify the current tip and deploy when checks pass. |
 | `workflow_dispatch` on main | Rebuild from current main and the live release list after recovery or a missed event. |
+| Successful [product tag workflow](../.github/workflows/release-route.yml) | Rebuild from main after publication and asset readback. Releases created with the workflow token do not trigger a separate release event. |
 | GitHub Release `published` | After the notification workflow completes, rebuild from main. The release tag supplies only its own version’s sources. |
 
 ## Checks

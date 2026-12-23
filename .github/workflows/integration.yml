@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: [Published documentation release]
+    workflows: [Published documentation release, Product tag release]
     types: [completed]
 permissions:
   contents: read
@@ -20,7 +20,9 @@ jobs:
   snapshot:
     if: &trusted >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'release' && github.event.workflow_run.conclusion == 'success' &&
+      (((github.event.workflow_run.event == 'release' && github.event.workflow_run.path == '.github/workflows/pages-release.yml') ||
+        (github.event.workflow_run.event == 'push' && github.event.workflow_run.path == '.github/workflows/release-route.yml')) &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -100,6 +102,14 @@ jobs:
           done
           digest=$(cd artifacts/quality && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
           echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+      - name: Rehearse release packaging on the same tested feed
+        if: steps.detect.outputs.rebuild == 'true' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git diff --quiet "$BASE" "$GITHUB_SHA" -- .github/workflows/release-route.yml 'eng/*release*.py' releases/; then
+            python3 eng/release_route.py rehearse --commit "$GITHUB_SHA" --feed "$RUNNER_TEMP/feed"
+          fi
       - id: reports
         if: steps.detect.outputs.rebuild == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

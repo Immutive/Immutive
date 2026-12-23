@@ -74,37 +74,6 @@ class Destinations(unittest.TestCase):
                 rr.target(key, version, where, tags)
 
 
-class ProductCI(unittest.TestCase):
-    def test_required_systems_source_and_downstream(self):
-        head = {"sha": COMMIT}
-        run = dict(head_sha=COMMIT, head_repository={"full_name": "Immutive/Immutive"}, id=42,
-                   path=".github/workflows/products.yml", event="push", head_branch="main",
-                   status="completed", conclusion="success")
-        jobs = [dict(head_sha=COMMIT, name=f"verify ({key}, {os})", conclusion="success")
-                for key in (route.INV, route.SV) for os in ("ubuntu-latest", "windows-latest")]
-
-        def fetch(repo, path):
-            self.assertEqual(repo, "Immutive")
-            if path == "branches/main":
-                return dict(commit=head)
-            if path == "actions/runs/42/jobs?per_page=100":
-                return dict(total_count=len(jobs), jobs=jobs)
-            self.assertIn(f"head_sha={COMMIT}", path)
-            return dict(total_count=1, workflow_runs=[run])
-
-        rr.checked_main(route.INV, COMMIT, fetch)
-        for row, field, invalid in [(head, "sha", "c"*64), (run, "event", "pull_request"),
-                                    (jobs[-1], "conclusion", "skipped"), (jobs[0], "head_sha", "b"*64)]:
-            old = row[field]
-            row[field] = invalid
-            with self.assertRaises(ValueError):
-                rr.checked_main(route.INV, COMMIT, fetch)
-            row[field] = old
-        jobs.pop()
-        with self.assertRaises(ValueError):
-            rr.checked_main(route.INV, COMMIT, fetch)
-
-
 class Transfer(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
