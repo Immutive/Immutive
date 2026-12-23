@@ -4,6 +4,7 @@ from collections import Counter
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
 import json
+import re
 from math import ceil
 from statistics import median
 import subprocess
@@ -29,14 +30,20 @@ def elapsed(start, end):
     return delta if delta >= 0 else None
 
 
+# PR #40 is the transition itself. Exclude work that started before the merge.
+CUTOVER = "2026-12-23T21:07:46Z"
+
+
 def category(pr, clock):
     ref = pr["head"]["ref"]
-    if ref.startswith("automation/policy-"):
+    if ref.startswith(("automation/policy-", "automation/adopt-")):
         return "policy"
     if ref.startswith("automation/quality-"):
         return "quality"
     if clock:
         return clock["kind"]
+    if re.search(r"^AI-Design[ \t　]", cycle_clock.prose(pr.get("body")), re.M):
+        return "policy"
     # 同じ語を含む旧 PR は表示用の分類に限定する。
     title = pr.get("title") or ""
     if "共通開発方針" in title:
@@ -147,6 +154,7 @@ def collect(get, repo, workflow):
     for i, p in enumerate(merged):
         info = cycle_clock.parse(p.get("body") or "", p["created_at"])
         row = dict(pr=int(p["number"]), kind=category(p, info), clock=info,
+                   after_cutover=repo == "Immutive" and p["created_at"] > CUTOVER,
                    merge=elapsed(p["created_at"], p["merged_at"]))
         for event, indexed in runs.items():
             run = match(indexed, p, event)
@@ -205,6 +213,15 @@ def display(xs, fn=median):
     return f"{fn(xs):g}秒" if xs else "未測定"
 
 
+def cohort(rows):
+    """Flag candidates for a matched review, never infer comparable work from a PR title."""
+    counts = Counter(r["kind"] for r in rows if r.get("after_cutover") and r["kind"] != "other")
+    kinds = "、".join(f"{k} {n}件" for k, n in sorted(counts.items())) or "分類済みなし"
+    review = "、".join(k for k, n in sorted(counts.items()) if n >= 10)
+    condition = f"{review} の製品・検査範囲を照合" if review else "同種10件の標本不足"
+    return f"- [#13](https://github.com/Immutive/Immutive/issues/13)　#40 統合後に作成した評価候補（取得範囲内）　{kinds} ／ {condition}"
+
+
 def summary(repo, rows):
     sample = rows[:20]
     lead, end = numbers(sample, "merge"), numbers(sample, "end")
@@ -257,6 +274,8 @@ def weekly(api, products):
             print(json.dumps({repo: rows}, separators=(",", ":")))
             table.append(row)
             notes.extend(details)
+            if repo == "Immutive":
+                notes.append(cohort(rows))
         except READ_ERRORS as exc:
             print(f"::warning::{repo} 時間集計を保留 ({type(exc).__name__})")
             notes.append(f"- {repo}　集計未確認。取得状況を確認してください。")

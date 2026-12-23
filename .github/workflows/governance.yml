@@ -5,6 +5,7 @@ on:
     paths: ['assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
   schedule:
     - cron: '20 22 * * 0'
@@ -28,9 +29,20 @@ jobs:
       - name: Check the impact assessment for shared changes
         if: github.event_name == 'pull_request'
         run: python3 -B eng/impact.py "$GITHUB_EVENT_PATH"
-      - name: Report weekly development cycle metrics
-        if: always() && github.event_name == 'schedule'
-        run: python3 -B eng/cycle.py --public --summary >> "$GITHUB_STEP_SUMMARY"
+      - name: Report development cycle metrics
+        if: >-
+          success() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.event.action != 'edited' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet "$BASE...$HEAD" -- eng/cycle.py eng/cycle_clock.py; then
+            exit 0
+          fi
+          python3 -B eng/cycle.py --public --summary >> "$GITHUB_STEP_SUMMARY"
       - name: Show pending decisions without requesting approval
         if: always()
         shell: bash

@@ -63,6 +63,17 @@ class Policy(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(p.read(p.ROOT / file).replace(b"\n", b"\r\n"))
 
+    def test_next_edition_needs_no_external_pin_or_code_change(self):
+        document = self.root / "policy/development.md"
+        original = document.read_bytes()
+        version = p.policy(self.data, self.root)["edition"]
+        marker = f"第{version}版".encode()
+        document.write_bytes(original.replace(marker, f"第{version + 1}版".encode(), 1))
+        self.assertEqual(p.policy(self.data, self.root)["edition"], version + 1)
+        document.write_bytes(original.replace(marker, "第7版".encode(), 1))
+        with self.assertRaisesRegex(ValueError, "edition"):
+            p.policy(self.data, self.root)
+
     def test_stale_product_copy_or_missing_bridge(self):
         folder = self.root / "products/ValueCollections/eng/quality"
         stale = folder / "schema.json"

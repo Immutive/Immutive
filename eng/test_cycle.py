@@ -48,6 +48,24 @@ class Cycle(unittest.TestCase):
                 self.assertTrue(0 < call.kwargs["timeout"] <= 8)
             gh.assert_not_called()
 
+    def test_cohort_excludes_unknown_and_earlier_work(self):
+        valid = dict(kind="policy", after_cutover=True)
+        mixed = [valid] * 9 + [dict(valid, kind="other"), dict(valid, after_cutover=False)]
+        self.assertIn("標本不足", cycle.cohort(mixed))
+        self.assertIn("policy の製品・検査範囲を照合", cycle.cohort(mixed + [valid]))
+        self.assertEqual("policy", cycle.category(dict(PR, body="AI-Design 仕様への影響"), None))
+        self.assertEqual("other", cycle.category(dict(PR, body="<!-- AI-Design 見本 -->"), None))
+
+    def test_cutover_uses_creation_time_and_excludes_transition(self):
+        def fetch(path):
+            if "pulls?" in path:
+                return [dict(PR, number=i, created_at=when, merged_at=END)
+                        for i, when in enumerate((OPEN, MID, END), 1)]
+            return dict(workflow_runs=[])
+        with patch.object(cycle, "CUTOVER", MID):
+            rows = cycle.collect(fetch, "Immutive", "products.yml")
+        self.assertEqual([r["after_cutover"] for r in rows], [False, False, True])
+
     def test_monorepo_reader_restricts_scope(self):
         with patch.object(cycle.subprocess, "check_output", return_value=b"[]") as call:
             self.assertEqual(cycle.read_monorepo("repos/Immutive/Immutive/pulls", timeout=2), [])
