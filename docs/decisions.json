@@ -29,6 +29,15 @@
       "proof": "docs/transition.md"
     },
     {
+      "id": "immutable-contracts",
+      "state": "adopted",
+      "scope": "Immutability の判定と利用者の宣言",
+      "effect": "構築後の論理値の不変性を定義し、宣言型と全型引数を検査する。AssumeImmutable は当該コンパイルでのみ内部の検査を省く。",
+      "example": "IImmutableList<int> は無警告。ValueList<int[]> は IMM001。IReadOnlyList<int> は既定で IMM002。",
+      "revisit": "新しい信頼対象、ValueCollections の次のメジャー版、検査規則や前提の変更時。",
+      "proof": "products/Immutability/README.ja.md"
+    },
+    {
       "id": "immutability-delivery",
       "state": "hold",
       "scope": "Immutive.Immutability の初回配布",

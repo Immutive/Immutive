@@ -107,7 +107,9 @@ def example(product, t):
 <h2>{t("両方の型を修正する", "Fix both types")}</h2>
 <p>{t("上の定義を ImmutableArray&lt;int&gt; を使う形に置き換えると、両方の診断が消えます。",
       "Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.")}</p>
-<figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>"""
+<figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>
+<p>{t("リストの要素も検査します。<code>IImmutableList&lt;int&gt;</code> は無警告ですが、<code>IImmutableList&lt;int[]&gt;</code> は中の配列を書き換えられるため IMM001 になります。",
+      "The analyzer also checks the elements. <code>IImmutableList&lt;int&gt;</code> passes. <code>IImmutableList&lt;int[]&gt;</code> triggers IMM001 because each array can still change.")}</p>"""
     return body
 
 
@@ -229,9 +231,9 @@ def quality(site, name, lang, version, commit, rel):
     else:
         scope = t("書き換え可能な状態は IMM001、不変性を確認できない型は IMM002 として区別します。",
                   "The analyzer distinguishes writable state (IMM001) from types it cannot verify (IMM002).")
-        limit = t("警告がなくても、所有権やスレッド安全性は保証されません。",
-                  "A clean build does not establish ownership or thread safety.")
-        evidence = [(source + "Immutability/" + readme + t("#検査範囲", "#diagnostic-scope"),
+        limit = t("[AssumeImmutable] を使うと、指定した型の内部は利用者が不変と判断したものとして扱います。型引数の検査は続きます。警告がなくても、所有権やスレッド安全性は保証されません。",
+                  "[AssumeImmutable] asks the analyzer to trust the internals of a type. It still checks type arguments. A clean build does not establish ownership or thread safety.")
+        evidence = [(source + "Immutability/" + readme + t("#静的な判定基準", "#static-decision-rules"),
                      t("判定基準と検査対象外の操作", "Diagnostic rules and exclusions")),
                     (source + "Immutability/tests/Contracts/Program.cs", t("診断のテストケース", "Diagnostic test cases"))]
     return brand.quality(lang, scope, limit, evidence)

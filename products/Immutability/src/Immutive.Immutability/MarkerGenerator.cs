@@ -17,6 +17,18 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                     [global::System.AttributeUsage(global::System.AttributeTargets.Class |
                         global::System.AttributeTargets.Struct, Inherited = false)]
                     internal sealed class ImmutableAttribute : global::System.Attribute { }
+
+                    /// <summary>Trust a type's internals in this compilation. Generic arguments remain checked.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Class |
+                        global::System.AttributeTargets.Struct | global::System.AttributeTargets.Interface |
+                        global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+                    internal sealed class AssumeImmutableAttribute : global::System.Attribute
+                    {
+                        /// <summary>Apply directly to the trusted type.</summary>
+                        public AssumeImmutableAttribute() { }
+                        /// <summary>Apply at assembly scope to trust a closed type or a generic definition.</summary>
+                        public AssumeImmutableAttribute(global::System.Type type) { }
+                    }
                 }
                 """, Encoding.UTF8)));
     }

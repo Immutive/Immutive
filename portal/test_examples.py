@@ -39,6 +39,16 @@ class ExampleTests(unittest.TestCase):
                     self.assertIn("IMM001", blocks[0])
                     self.assertIn("IMM002", blocks[0])
                     self.assertIn("ImmutableArray<int>", blocks[1])
+                    for locale, readme in [("", "README.md"), ("ja", "README.ja.md")]:
+                        html = unescape((path / locale / "index.html").read_text(encoding="utf-8"))
+                        self.assertIn("IImmutableList<int[]>", html)
+                        self.assertIn("AssumeImmutable", html)
+                        # The static link checker cannot follow GitHub links to Markdown headings.
+                        source = Path(__file__).resolve().parents[1] / "products" / folder / readme
+                        headings = re.findall(r"^## (.+)$", source.read_text(encoding="utf-8"), re.M)
+                        anchors = {title.lower().replace(" ", "-") for title in headings}
+                        target, = re.findall(rf'Immutability/{re.escape(readme)}#([^"]+)"', html)
+                        self.assertIn(target, anchors)
                 else:
                     self.assertIn("a.Equals(b)", blocks[0])
 

@@ -25,6 +25,14 @@ MARKER = """namespace Immutive.Immutability {
     [global::System.AttributeUsage(global::System.AttributeTargets.Class |
         global::System.AttributeTargets.Struct, Inherited = false)]
     internal sealed class ImmutableAttribute : global::System.Attribute { }
+    [global::System.AttributeUsage(global::System.AttributeTargets.Class |
+        global::System.AttributeTargets.Struct | global::System.AttributeTargets.Interface |
+        global::System.AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+    internal sealed class AssumeImmutableAttribute : global::System.Attribute
+    {
+        public AssumeImmutableAttribute() { }
+        public AssumeImmutableAttribute(global::System.Type type) { }
+    }
 }
 """
 PROBE = """using Immutive.Immutability;
@@ -116,6 +124,10 @@ def setup(root, version, digest):
     files = list((root / "obj").rglob("Immutive.ImmutableAttribute.g.cs"))
     if len(files) != int(package):
         raise ValueError("Unexpected generated marker count")
+    if package:
+        source = files[0].read_text(encoding="utf-8-sig")
+        if re.sub(r"//.*", "", source).split() != MARKER.split():
+            raise ValueError("Control differs from generated marker declarations")
     generated_bytes = sum(path.stat().st_size for path in files)
     run(root, *BUILD, "-t:Rebuild")
     return dict(result(root, 0, 0), generated_bytes=generated_bytes)
