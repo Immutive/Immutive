@@ -63,7 +63,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   preview:
-    needs: local-feed
+    needs: [local-feed, historical-import]
     if: >-
       !cancelled() &&
       ((github.event_name == 'schedule' && needs.local-feed.result == 'success') ||
@@ -143,7 +143,8 @@ jobs:
         if: steps.plan.outputs.site == 'true'
         run: |
           python3 -m playwright install --with-deps --only-shell chromium
-          sudo apt-get install -y fonts-noto-cjk
+          # Playwright installs Japanese fonts on the runner. Verify coverage before layout tests.
+          test -n "$(fc-list :lang=ja family)"
           python3 portal/browser.py artifacts/project --screens artifacts/screens
       - name: Run the full StructuralView browser suite against the same files
         if: steps.plan.outputs.sv == 'true' && (github.event_name == 'schedule' || github.event_name == 'pull_request')
@@ -216,10 +217,9 @@ jobs:
       pages: write
       id-token: write
   historical-import:
-    needs: publish
     concurrency: original-releases-42
     if: >-
-      !cancelled() && needs.publish.result == 'success' && github.event_name == 'push' &&
+      !cancelled() && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && github.repository == 'Immutive/Immutive'
     runs-on: ubuntu-latest
     timeout-minutes: 15
