@@ -86,6 +86,7 @@ CASES = {
     "Mixed": (MUTABLE, "[Immutable] sealed record Mixed(ValueLike Unverified, List<int> Items);"),
     "Point": (None, "[Immutable] readonly struct Point { public readonly int X; public Point(int x) => X = x; }"),
     "Alias": (MUTABLE, "[Immutable] readonly ref struct Alias { public readonly ref int Value; public Alias(ref int x) { Value = ref x; } }"),
+    "Rebindable": (MUTABLE, "[Immutable] ref struct Rebindable { public ref readonly int Value; public Rebindable(ref int x) { Value = ref x; } }"),
     "ReadAlias": (UNKNOWN, "[Immutable] readonly ref struct ReadAlias { public readonly ref readonly int Value; public ReadAlias(ref int x) { Value = ref x; } }"),
     "Counter": (MUTABLE, "[Immutable] struct Counter { public int N; public Counter(int n) => N = n; }"),
     "Open": (UNKNOWN, "[Immutable] class Open {}"),

@@ -65,6 +65,10 @@ public sealed partial class Window
 MODELS = """using Immutive.ValueCollections;
 using System.Collections.Immutable;
 
+// An assertion cannot hide a known builder.
+[assembly: AssumeImmutable(typeof(ValueListBuilder<>))]
+[assembly: AssumeImmutable(typeof(ImmutableList<int>.Builder))]
+
 // The declared snapshot interface has a contract. Its implementers need their own proof.
 sealed class External<T> : IValueCollection<T>
 {

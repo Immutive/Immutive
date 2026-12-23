@@ -77,13 +77,13 @@ First fix what counts as a value under the contract of type `T`. A list represen
 
 | 記号 / Symbol | 意味 / Meaning |
 |---|---|
-| `Init(T)` | 正しく構築を終えた直後のインスタンスと状態の組すべて。All pairs of an instance and the state immediately after valid construction. |
+| `Init(T)` | 正しく構築を終えた直後のインスタンスと状態の組すべて。インターフェイスでは契約に従うすべての実装を含みます。All pairs of an instance and the state immediately after valid construction, covering all conforming implementations for an interface. |
 | `Reach(x, s₀)` | 同じ `x` が生存する間に、`s₀` から許された操作を有限回行って到達できる全状態。別の参照や別スレッドからの契約内の操作も含みます。All states reachable from `s₀` by any finite sequence of permitted operations while the same `x` remains live, including operations through aliases and on other threads. |
 | `V_T(x, s)` | 状態 `s` において `x` が表す論理値。等号はこの値の同一性を表します。The abstract value of `x` in state `s`. Equality compares these values independently of how `Equals` is implemented. |
 
-型の不変性を次のように定めます。これは各インスタンスの生成時から、すべての到達可能な状態で成り立つ条件です。
+型の不変性を次のように定めます。これは各インスタンスの生成時から、すべての到達可能な状態で成り立つ条件です。変数に別の値を再代入しても、元の `x` 自体を変更したことにはなりません。
 
-A type is immutable exactly when the following invariant holds for every instance in every reachable state.
+A type is immutable exactly when the following invariant holds for every instance in every reachable state. Assigning another value to a variable does not itself mutate the original `x`.
 
 ```text
 Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
@@ -107,12 +107,16 @@ For each type marked `[Immutable]`, the first applicable row wins. A warning poi
 | 判定 / Result | 条件 / Condition |
 |---|---|
 | **IMM001** 可変 / Mutable | 書き換え可能なフィールド、`set` 付き自動プロパティ、フィールド形式のインスタンスイベント、書き込み可能な `ref`、配列、既知の可変コレクション。<br>Writable fields, auto-properties with a setter, field-like instance events, writable references, arrays or known mutable collections. |
-| **IMM002** 未確認 / Unknown | 未認識の型、未確定の型引数、継承可能なクラス、`object` 以外を継承するクラス、`ref readonly`、探索上限。<br>Unrecognized types, unresolved type arguments, unsealed classes, classes with a base other than `object`, read-only references or traversal limits. |
+| **IMM002** 未確認 / Unknown | 未認識の型、未確定の型引数、継承可能なクラス、`object` 以外を継承するクラス、`readonly ref readonly` フィールド、探索上限。<br>Unrecognized types, unresolved type arguments, unsealed classes, classes with a base other than `object`, `readonly ref readonly` fields or traversal limits. |
 | 無警告 / No warning | 検査対象がすべて規則または明示した前提を満たした場合。<br>All inspected state passes under the rules and any explicit assumptions. |
 
-結果を `OK < IMM002 < IMM001` の順に並べます。検査する各フィールドの結果を最大値で合成し、対象が空なら `OK` とします。認識したコンテナーや明示的に信頼した型では、内部フィールドの代わりに、外側の型を含むすべての型引数を同じ規則で合成します。
+結果を `OK < IMM002 < IMM001` の順に並べます。`[Immutable]` では**型自身の判定**と各インスタンスフィールドの判定の最大値を取ります。型自身は構造体か、`object` を直接継承する `sealed` クラスなら `OK`、それ以外は `IMM002` です。フィールドがなくても継承可能なクラスは未確認です。再束縛できる `ref readonly` フィールドは書き換え可能なので `IMM001` になります。
 
-Order the outcomes as `OK < IMM002 < IMM001`. Combine the results of inspected fields by taking the maximum, with `OK` for an empty set. For recognized containers and explicitly trusted types, combine all type arguments, including those on enclosing types, in place of the internal fields.
+Order the outcomes as `OK < IMM002 < IMM001`. For `[Immutable]`, take the maximum of the **type’s own result** and those of its instance fields. Structs and sealed classes deriving directly from `object` start at `OK`. Other types start at `IMM002`, including unsealed classes with no fields. A reassignable `ref readonly` field triggers `IMM001`.
+
+認識したコンテナーや明示的に信頼した型では、内部フィールドを調べずに、外側の型を含むすべての型引数の判定の最大値を取ります。型引数がなければ `OK` です。
+
+For recognized containers and explicitly trusted types, take the maximum over all type arguments, including those on enclosing types, in place of checking internal fields. With no type arguments the result is `OK`.
 
 探索上限内での型 `T` の判定を `D(T)` と書きます。Let `D(T)` denote the result for type `T` within the traversal limits.
 
