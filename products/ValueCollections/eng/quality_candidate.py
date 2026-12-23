@@ -11,7 +11,6 @@ from xml.etree import ElementTree
 
 from coverage_summary import COMPONENTS, configuration, read_report, select_report
 from quality.probe import summarize
-from quality import report
 from release import attach_quality, git, read_candidate, validate_evidence
 from validate import ARTIFACTS, PACKAGE_ID, ROOT, property_value, require
 
@@ -87,15 +86,19 @@ def collect(directory, version, commit):
 
 
 def check_history(base):
+    from quality import report
+
     relative = "eng/quality/history.json"
     # Only the initial adoption can have no committed history in the PR base.
     previous = None
     if base and git("ls-tree", base, "--", relative):
-        previous = json.loads(git("show", f"{base}:{relative}"), object_pairs_hook=report.unique)
+        previous = json.loads(git("show", f"{base}:./{relative}"), object_pairs_hook=report.unique)
     report.check_history(report.read_json(ROOT / relative), PACKAGE_ID, previous)
 
 
 def main():
+    from quality import report
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--attach", action="store_true", help="Bind the report to a freshly prepared candidate.")
     parser.add_argument("--run-url", default="local")

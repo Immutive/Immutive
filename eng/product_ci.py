@@ -2,10 +2,14 @@
 import os
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
+from pathlib import Path
 
 if __package__:
+    from . import packages
     from .route import manifest, INV, IMM, ROOT
 else:
+    import packages
     from route import manifest, INV, IMM, ROOT
 
 
@@ -22,5 +26,14 @@ def check(key, release_packages=None):
     subprocess.run(command, cwd=directory(key), check=True)
 
 
+def verify_package(key):
+    if key != IMM:  # Immutability already packs and consumes its analyzer in both jobs.
+        with TemporaryDirectory() as directory:
+            packages.pack(Path(directory), only=manifest()[key]["packages"])
+
+
 if __name__ == "__main__":
-    check(os.environ["PRODUCT"])
+    product = os.environ["PRODUCT"]
+    check(product)
+    if sys.platform == "linux":
+        verify_package(product)

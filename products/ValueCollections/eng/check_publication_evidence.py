@@ -123,16 +123,41 @@ def normalize_props(data):
     return re.sub(rb"<Version>[^<]+</Version>", b"<Version>VERSION</Version>", data)
 
 
-def check_freshness(root, reference, head="HEAD"):
-    # Compare committed inputs, not generated/untracked build outputs. A stable
-    # version bump alone does not change benchmark behavior.
-    paths = git(root, "diff", "--name-only", "-z", reference, head, "--", *INPUT_PATHS).decode().split("\0")
-    changed = [p for p in paths if p]
-    if "Directory.Build.props" in changed:
-        a = git(root, "show", f"{reference}:Directory.Build.props")
-        b = git(root, "show", f"{head}:Directory.Build.props")
-        if normalize_props(a) == normalize_props(b):
-            changed.remove("Directory.Build.props")
+# Audit point 3325ed76. These are the reviewed monorepo benchmark inputs,
+# including Directory.Build.targets with the repository Source Link mapping.
+# Preserve the published run and input_reference as provenance, not a Git dependency.
+REVIEWED_INPUTS = {
+    ".config": "d7cfe65f8ca3d848ea9c8b58f98219946657b4dcb6b7bbef74fdee0540c74c42",
+    "Directory.Build.props": "4cfbebaf48fb8073fef887803edf2e088d22320eeb2b76a469b86b2841ede4ef",
+    "Directory.Build.targets": "3354a7dd6add5316bb6e14340e5833a4b6bb854e67c2dfdad54e6a0c73c4341a",
+    "benchmarks": "90522c6b48c79db53c7b46a89d84502b23b7158ddb1a117484feb5becee5019f",
+    "global.json": "56e13cab5fc8bfcb4b5622bd54cbe1be3c0ec095b4b6e562ee0b4ae66f0f1056",
+    "src": "68efd05033a0383725b3a0c6c84437233dd6556c52b89152521821e805235558"
+}
+
+
+def committed_inputs(root, head="HEAD"):
+    # Use Git bytes, including paths and modes, independent of checkout and Git object format.
+    hashes = {}
+    for entry in git(root, "ls-tree", "-rz", head, "--", *INPUT_PATHS).split(b"\0"):
+        if not entry:
+            continue
+        metadata, path = entry.split(b"\t", 1)
+        mode, kind, oid = metadata.split()
+        if kind != b"blob":
+            raise ValueError(f"Unexpected publication input: {path!r}")
+        data = git(root, "cat-file", "blob", oid.decode())
+        if path == b"Directory.Build.props":
+            data = normalize_props(data)
+        group = path.split(b"/", 1)[0].decode()
+        digest = hashes.setdefault(group, hashlib.sha256())
+        digest.update(mode + b" " + path + b"\0" + hashlib.sha256(data).digest())
+    return {group: digest.hexdigest() for group, digest in hashes.items()}
+
+
+def check_freshness(root, reference=REVIEWED_INPUTS):
+    actual = committed_inputs(root)
+    changed = sorted(name for name in reference.keys() | actual.keys() if reference.get(name) != actual.get(name))
     if changed:
         raise ValueError("Publication evidence is stale: " + ", ".join(changed))
 
@@ -161,7 +186,7 @@ def check(write=False, release=False):
         if fingerprint(DOCS / name) != expected:
             raise ValueError(f"Publication evidence changed without review: {name}")
     if release:
-        check_freshness(ROOT, manifest["input_reference"])
+        check_freshness(ROOT)
     print(f"Verified {len(rows)} measurements, bilingual tables and publication fingerprints.")
 
 

@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 from zipfile import ZipFile
 
-from verify_distribution import verify_distribution
+from verify_distribution import repository_for, verify_distribution
+from verify_source_link import PRODUCT, is_monorepo
 
 
 def contents(package):
@@ -35,17 +36,18 @@ def main():
     root = Path(__file__).resolve().parents[1]
     verify_distribution(args.package, root)
     with tempfile.TemporaryDirectory() as folder:
-        source = Path(folder) / "rebuild"
+        checkout = Path(folder) / "rebuild"
+        source = checkout / PRODUCT if is_monorepo(root) else checkout
         feed = Path(folder) / "feed"
-        subprocess.run(["git", "worktree", "add", "--detach", source, "HEAD"], cwd=root, check=True)
+        subprocess.run(["git", "worktree", "add", "--detach", checkout, "HEAD"], cwd=root, check=True)
         try:
             subprocess.run(["dotnet", "pack", "src/StructuralView", "-c", "Release",
-                            "-warnaserror", "-o", feed], cwd=source, check=True)
+                            "-warnaserror", "-p:RepositoryUrl=" + repository_for(source), "-o", feed], cwd=source, check=True)
             other, = feed.glob("*.nupkg")
             verify_distribution(other, source)
             compare(args.package, other)
         finally:
-            subprocess.run(["git", "worktree", "remove", source], cwd=root, check=True)
+            subprocess.run(["git", "worktree", "remove", checkout], cwd=root, check=True)
 
 
 if __name__ == "__main__":

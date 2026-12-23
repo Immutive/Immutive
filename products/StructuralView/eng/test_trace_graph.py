@@ -1,9 +1,11 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import subprocess
 import unittest
 
-from trace_graph import CASES, DESIGN, GOALS, SCOPE, build, references, render
+from design_context import changed_paths
+from trace_graph import CASES, DESIGN, GOALS, SCOPE, build, generate, references, render
 
 
 class TraceTests(unittest.TestCase):
@@ -75,6 +77,25 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(2, sum(e["target"] == "test:tests/A/Test.cs" for e in edges))
         self.assertEqual(1, sum(n["kind"] == "design" for n in result["nodes"].values()))
         self.assertEqual(["api:Read"], [e["source"] for e in edges if e["evidence"] == "name"])
+
+    def test_nested_product_uses_product_relative_paths_at_base(self):
+        repo = self.root
+        self.root = repo / "products/StructuralView"
+        self.root.mkdir(parents=True)
+        for folder in ("docs", "site", "src", "tests"):
+            (repo / folder).rename(self.root / folder)
+        sibling = repo / "products/Other.cs"
+        sibling.write_text("old")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=Test", "-c", "user.email=a@example.org",
+                                                    "commit", "-qm", "base"]):
+            subprocess.run(["git", *args], cwd=repo, check=True)
+        sibling.write_text("new")
+        self.write(DESIGN, self.design.replace("01, 02", "02"))
+        self.assertEqual([DESIGN], changed_paths(self.root, "HEAD"))
+        generate(self.root, "HEAD")
+        graph = json.loads((self.root / "artifacts/trace/graph.json").read_text(encoding="utf-8"))
+        self.assertEqual([["目的", "Review", "01"]], graph["removed"])
+        self.assertEqual("Immutive/Immutive", graph["repo"])
 
     def test_shifted_paragraphs_and_removed_goal(self):
         old = references(self.design.splitlines(), self.rows.splitlines())

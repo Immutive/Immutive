@@ -14,6 +14,7 @@ from zipfile import ZipFile
 
 from schema_sample import blocks, compose
 from verify_distribution import readme_base
+from verify_source_link import is_monorepo
 from verify_docs import check_pair
 from verify_matrix import TARGETS, check_runtime
 
@@ -75,12 +76,12 @@ def check_links(package, source):
     if (not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit)
             or any(text.partition("\n")[0].rstrip("\r") != f"# {PACKAGE} {version}" for text in readmes)):
         raise RuntimeError("README の版とパッケージのコミットを確認してください。")
-    if (source / ".git").exists():
+    if is_monorepo(source) or (source / ".git").exists():
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
         if head != commit:
             raise RuntimeError("配布物と照合する資料のコミットが一致しません。")
     prefix = f"https://github.com/Immutive/StructuralView/blob/{commit}/"
-    if len(readmes) == 2:
+    if len(readmes) == 2 or is_monorepo(source):
         prefix = readme_base(commit)
     expected = {GUIDE, SKILL, "docs/views.md", "docs/order-view.svg", "docs/restart.md",
                 "docs/upgrade-0.2.md", "examples/OrderReview/order.md", "examples/OrderReview/order.html"}

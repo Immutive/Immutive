@@ -16,7 +16,7 @@ from verify_cases import PACKAGE_CASE, check_report, index
 from verify_docs import verify_docs
 from verify_matrix import TARGETS, check_targets, launch
 from verify_sdk10 import verify_sdk10
-from verify_distribution import verify_distribution
+from verify_distribution import repository_for, verify_distribution
 from check_repository import check_project_list, check_repository
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +63,7 @@ def contracts(cases, *, parallel=False):
 
 def verify_package(feed, source=ROOT, *, online=False):
     run("dotnet", "pack", "src/StructuralView", "-c", "Release", "--no-build",
-        "-warnaserror", "-o", feed, cwd=source)
+        "-warnaserror", "-p:RepositoryUrl=" + repository_for(source), "-o", feed, cwd=source)
     if (source / "eng/verify_distribution.py").is_file():
         verify_distribution(next(feed.glob("*.nupkg")), source, online=online)
     return check_package(feed, source)

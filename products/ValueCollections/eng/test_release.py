@@ -11,7 +11,8 @@ import zipfile
 
 import publish_nuget
 import release
-from quality import archive, probe, report
+from quality import archive, probe
+from validate import product_only
 
 
 class FakeGitHub(release.GitHub):
@@ -142,6 +143,8 @@ class ReleaseTests(unittest.TestCase):
                 "html_url": f"https://github.com/{release.REPOSITORY}/releases/tag/{self.tag}"}
 
     def quality_site(self):
+        from quality import report
+
         self.version, self.tag = "1.1.0", "v1.1.0"
         self.package = self.root / f"{release.PACKAGE_ID}.{self.version}.nupkg"
         with zipfile.ZipFile(self.package, "w") as package:
@@ -168,6 +171,7 @@ class ReleaseTests(unittest.TestCase):
                       f"https://github.com/{release.REPOSITORY}/actions/runs/1")
         return self.root / "site", samples
 
+    @unittest.skipIf(product_only(), "requires assurance/v1")
     def test_quality_archive_survives_tag_request_and_nuget_verification(self):
         site, samples = self.quality_site()
         release.attach_quality(self.output, site, samples)
@@ -184,7 +188,10 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "archive digest"):
             publish_nuget.verify(client, self.tag, self.output)
 
+    @unittest.skipIf(product_only(), "requires assurance/v1")
     def test_cannot_substitute_a_consistent_but_unapproved_comparison_policy(self):
+        from quality import report
+
         site, samples = self.quality_site()
         policy = report.read_json(site / "policy.json")
         policy["metrics"]["paired_time_ratio"]["review_percent"] = 1000
@@ -196,7 +203,10 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mismatch"):
             release.attach_quality(self.output, site, samples)
 
+    @unittest.skipIf(product_only(), "requires assurance/v1")
     def test_quality_manifest_cannot_omit_files_or_accept_changed_results(self):
+        from quality import report
+
         site, samples = self.quality_site()
         with self.assertRaisesRegex(ValueError, "requires a quality archive"):
             release.read_candidate(self.output, require_quality=True)

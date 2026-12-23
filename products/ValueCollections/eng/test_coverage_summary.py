@@ -159,6 +159,7 @@ class CoverageSummaryTests(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, stdout=output)
 
         with mock.patch.object(validate, "ROOT", self.root), mock.patch.object(validate, "ARTIFACTS", artifacts), \
+             mock.patch.object(validate, "product_only", return_value=False), \
              mock.patch.object(validate, "check_repository", return_value="0.1.0-alpha.1"), \
              mock.patch.object(validate, "coverage_configuration", return_value={"collector_version": "10.1.1"}), \
              mock.patch.object(validate, "run", side_effect=fake_run), mock.patch("sys.argv", ["validate.py"]), \

@@ -1,4 +1,4 @@
-"""Run the upstream StructuralView consumer tests against a monorepo candidate."""
+"""Run the StructuralView consumer tests against a monorepo candidate."""
 import argparse
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,40 +10,6 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 SV = Path("products/StructuralView")
 REPO = "https://github.com/Immutive/Immutive"
-OLD = "https://github.com/Immutive/StructuralView"
-# Change checkout-dependent paths in disposable copies of the verification scripts.
-# Keep all the checks on IDs, bytes, commit, source coverage and dependency metadata.
-RULES = {
-    "verify_distribution.py": [
-        (f'REPOSITORY = "{OLD}"', f'REPOSITORY = "{REPO}"', 1),
-        ('template.replace("/main/", "/" + commit + "/").strip()',
-         'template.replace("/main/", "/" + commit + "/").replace('
-         '"/Immutive/StructuralView/blob/" + commit + "/", '
-         '"/Immutive/Immutive/blob/" + commit + "/products/StructuralView/").replace('
-         '"/Immutive/StructuralView/tree/" + commit + "/", '
-         '"/Immutive/Immutive/tree/" + commit + "/products/StructuralView/").strip()', 1)],
-    "verify_source_link.py": [
-        # Running git archive in this subdirectory loses its .gitattributes
-        # context. Windows Git would convert LF blobs to CRLF before hashing.
-        ('["git", "archive", "--format=tar"', '["git", "-c", "core.autocrlf=false", "archive", "--format=tar"', 1),
-        ("raw.githubusercontent.com/Immutive/StructuralView/", "raw.githubusercontent.com/Immutive/Immutive/", 1),
-        ('removeprefix("/_/")', 'removeprefix("/_/products/StructuralView/")', 2),
-        ('"/_/src/"', '"/_/products/StructuralView/src/"', 1),
-        ('"/_/{project}obj/Release/"', '"/_/products/StructuralView/{project}obj/Release/"', 1)],
-    "verify_usage.py": [
-        (OLD + "/blob/{commit}/", REPO + "/blob/{commit}/products/StructuralView/", 1)],
-    "package_set.py": [
-        ('*paths, *isolated, "-warnaserror"', f'*paths, *isolated, "-p:RepositoryUrl={REPO}", "-warnaserror"', 1)],
-}
-
-
-def adapt(name, body):
-    for old, new, count in RULES[name]:
-        if body.count(old) != count:
-            raise ValueError(f"Review the monorepo adapter for {name}: {old}")
-        body = body.replace(old, new)
-    compile(body, name, "exec")
-    return body
 
 
 def run(root, *command):
@@ -55,11 +21,6 @@ def run(root, *command):
 def checkout(path):
     run(ROOT, "git", "worktree", "add", "--quiet", "--detach", path, "HEAD")
     try:
-        for name in RULES:
-            script = path / SV / "eng" / name
-            if not script.is_file() or script.is_symlink() or not script.resolve().is_relative_to(path.resolve()):
-                raise ValueError(f"Unexpected validator location {script}")
-            script.write_text(adapt(name, script.read_text(encoding="utf-8")), encoding="utf-8")
         yield path / SV
     finally:
         # Only unregister the worktree created for this run.

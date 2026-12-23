@@ -5,6 +5,8 @@ import subprocess
 import sys
 from xml.etree import ElementTree as ET
 
+from verify_pr import REPO
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -20,7 +22,7 @@ def resume():
     print("docs/design.ja.md ・ docs/use-cases.ja.md ・ docs/compatibility.ja.md")
     print("公式サイトは website/README.ja.md、v0 の検証資産は site/EDITORIAL.ja.md")
     print("配布版・未統合の変更・保留事項は関連する Issue と PR を照合してください。")
-    print("https://github.com/Immutive/StructuralView/issues/16")
+    print(f"https://github.com/{REPO}/issues/8")
 
 
 def run(script, *args):
@@ -32,7 +34,7 @@ def parser():
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     verbs = cli.add_subparsers(dest="verb", required=True)
     start = verbs.add_parser("resume", help="作業ツリーの状態と設計の参照先を確認")
-    start.add_argument("--github", action="store_true", help="GitHub から未完了の課題と追跡先も取得")
+    start.add_argument("--github", action="store_true", help="GitHub から製品計画と追跡先も取得")
     reports = verbs.add_parser("report", help="進捗を読み取る")
     reports.add_argument("subject", choices=["progress"])
     trace = verbs.add_parser("trace", help="作業ツリーから目的・設計・検証のグラフと整理候補を生成")
@@ -42,7 +44,7 @@ def parser():
     context = verbs.add_parser("context", help="変更に関係する設計・実装・利用例を出典付きで抽出")
     context.add_argument("--change", default="", help="変更内容または API 名")
     context.add_argument("--base", help="指定した Git 基準版からの追跡ファイルの変更も検索")
-    context.add_argument("--path", action="append", default=[], help="リポジトリ相対パス。複数回指定可能")
+    context.add_argument("--path", action="append", default=[], help="製品ディレクトリ相対パス。複数回指定可能")
     context.add_argument("--roslyn", action="store_true", help="直近のサイト検査で生成した API 参照も検索")
     context.add_argument("--budget", type=int, help="o200k_base の上限（要 tiktoken、未指定時は1800文字）")
     commit = verbs.add_parser("commit", help="前後の名義を照合し、ステージ済みの差分をコミット")
@@ -63,7 +65,7 @@ def parser():
     issue.add_argument("number", type=int)
     tests.add_parser("roadmap", help="ロードマップと親子関係を検査")
     tests.add_parser("handoff", help="未完了項目・次の確認を表示し、引き継ぎ前に全体を検査")
-    pr = tests.add_parser("pr", help="現在の HEAD と PR、main、最新の Verify の状態を照合")
+    pr = tests.add_parser("pr", help="現在の HEAD と PR、main、最新の Product checks の状態を照合")
     pr.add_argument("number", type=int)
     tests.add_parser("products", help="製品別のタグ、配布順、依存下限を表示。公開しない")
     packages = tests.add_parser("packages", help="開発版の全パッケージを作成し、導入を検査")
@@ -112,8 +114,7 @@ def execute(args):
         if not args.github:
             return
     if args.verb in ("resume", "report"):
-        import github_audit
-        return github_audit.run("progress", warn_only=True)
+        return subprocess.run(["gh", "issue", "view", "8", "--repo", REPO], cwd=ROOT, check=True)
     if args.verb == "trace":
         from trace_graph import generate
         return generate(ROOT, args.base, args.roslyn, args.proposal)
@@ -137,8 +138,6 @@ def execute(args):
     elif target == "pr":
         from verify_pr import check_pr
         check_pr(ROOT, args.number)
-        import github_audit
-        github_audit.run("pr", args.number, warn_only=True)
     elif target in ("github", "issue", "roadmap", "handoff"):
         import github_audit
         github_audit.run(target, getattr(args, "number", None), warn_only=getattr(args, "warn_only", False),

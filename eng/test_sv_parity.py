@@ -1,3 +1,4 @@
+from runpy import run_path
 import unittest
 from unittest.mock import patch
 
@@ -8,14 +9,23 @@ else:
 
 
 class Parity(unittest.TestCase):
-    def test_layout(self):
-        for name, changes in sv.RULES.items():
-            source = (sv.ROOT / sv.SV / "eng" / name).read_text(encoding="utf-8")
-            result = sv.adapt(name, source)
-            for old, new, count in changes:
-                self.assertEqual(result.count(new), count)
-                with self.assertRaises(ValueError):
-                    sv.adapt(name, source.replace(old, "changed", 1))
+    def test_monorepo_source_boundaries(self):
+        checker = run_path(str(sv.ROOT / sv.SV / "eng/verify_source_link.py"))
+        self.assertTrue(checker["is_monorepo"](sv.ROOT / sv.SV))
+        self.assertFalse(checker["is_monorepo"](sv.ROOT / "archive/StructuralView"))
+        path = "src/Core/A.cs"
+        module = {"name": "Core.dll", "map": {"documents": {"/_/*":
+                  "https://raw.githubusercontent.com/Immutive/Immutive/abc/*"}},
+                  "documents": [{"path": "/_/products/StructuralView/" + path, "hash": "digest"}]}
+        args = ([module], {path: "digest"}, "abc", {"Core.dll": "src/Core/"})
+        self.assertEqual(0, checker["check_documents"](*args, monorepo=True))
+        for prefix in ("/_/", "/_/products/Other/"):
+            module["documents"][0]["path"] = prefix + path
+            with self.assertRaisesRegex(RuntimeError, "パス"):
+                checker["check_documents"](*args, monorepo=True)
+        module["map"]["documents"]["/_/*"] = "https://raw.githubusercontent.com/Immutive/StructuralView/abc/*"
+        with self.assertRaisesRegex(RuntimeError, "コミット"):
+            checker["check_documents"](*args, monorepo=True)
 
     def test_windows_git_does_not_transcode_pdb_sources(self):
         import hashlib
@@ -23,8 +33,7 @@ class Parity(unittest.TestCase):
         import subprocess
         filename = "src/StructuralView.Generator/StructureAttributeTargetAnalyzer.cs"
         script = sv.ROOT / sv.SV / "eng/verify_source_link.py"
-        scope = {"__file__": str(script), "__name__": "source_check"}
-        exec(sv.adapt(script.name, script.read_text(encoding="utf-8")), scope)
+        scope = run_path(str(script))
         raw = subprocess.check_output(["git", "show", "HEAD:" + sv.SV.as_posix() + "/" + filename],
                                       cwd=sv.ROOT)
         with patch.dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.autocrlf",

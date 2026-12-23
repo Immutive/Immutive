@@ -40,7 +40,8 @@ class StructuralViewChecks(unittest.TestCase):
     def setUp(self):
         self.product = ci.directory("structuralview")
         self.check = runpy.run_path(str(self.product / "eng/ci.py"))["check"]
-    def test_solution_before_managed_checks_then_linux_aot(self):
+
+    def test_solution_before_managed_checks_without_native_builds(self):
         for platform in ("linux", "win32"):
             with self.subTest(platform=platform), patch.object(sys, "platform", platform), \
                     patch.object(ci.subprocess, "run") as run:
@@ -52,19 +53,34 @@ class StructuralViewChecks(unittest.TestCase):
                 self.assertEqual(build[:5], ("dotnet", "build", "StructuralView.slnx", "-c", "Release"))
                 self.assertIn("-warnaserror", build)
                 self.assertIn("verify.contracts(verify.index(verify.ROOT), parallel=True)", managed[-1])
-                if platform == "win32":
-                    self.assertEqual(native, [])
-                    continue
-                self.assertEqual(len(native), 4)
-                for i, target in enumerate(("net10.0", "net11.0")):
-                    publish, smoke = native[2*i:2*i+2]
-                    self.assertEqual(publish[:3], ("dotnet", "publish", "tests/StructuralView.AotSmoke"))
-                    self.assertIn("-warnaserror", publish)
-                    self.assertEqual(publish[publish.index("-f")+1], target)
-                    self.assertEqual(smoke, (publish[publish.index("-o")+1] / "StructuralView.AotSmoke",))
+                self.assertEqual(native, [])
+
+    def test_aot_runs_separately(self):
+        aot = runpy.run_path(str(self.product / "eng/ci.py"))["aot"]
+        with patch.object(ci.subprocess, "run") as run:
+            aot()
+            native = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(len(native), 4)
+            for i, target in enumerate(("net10.0", "net11.0")):
+                publish, smoke = native[2*i:2*i+2]
+                self.assertEqual(publish[:3], ("dotnet", "publish", "tests/StructuralView.AotSmoke"))
+                self.assertIn("-warnaserror", publish)
+                self.assertEqual(publish[publish.index("-f")+1], target)
+                self.assertEqual(smoke, (publish[publish.index("-o")+1] / "StructuralView.AotSmoke",))
 
     def test_failed_build_never_executes_stale_contracts(self):
         with patch.object(ci.subprocess, "run", side_effect=[None, RuntimeError("build")]) as run:
             with self.assertRaisesRegex(RuntimeError, "build"):
                 self.check()
         self.assertEqual(run.call_count, 2)
+
+
+class ProductPackages(unittest.TestCase):
+    def test_only_the_requested_release_unit(self):
+        for key, product in ci.manifest().items():
+            with self.subTest(key=key), patch.object(ci.packages, "pack") as pack:
+                ci.verify_package(key)
+                if key == ci.IMM:
+                    pack.assert_not_called()  # Analyzer already consumes its own package.
+                else:
+                    self.assertEqual(pack.call_args.kwargs["only"], product["packages"])

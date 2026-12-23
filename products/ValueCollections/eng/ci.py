@@ -1,11 +1,11 @@
-"""Execute the managed product suite with the same reports locally and on Actions."""
+"""Execute the managed product suite."""
 from pathlib import Path
 import subprocess
 
 
 def check():
     subprocess.run(["dotnet", "test", "tests/Immutive.ValueCollections.Tests", "-c", "Release",
-                    "--logger", "trx", "--collect", "XPlat Code Coverage"],
+                    "--logger", "trx"],
                    cwd=Path(__file__).resolve().parents[1], check=True)
 
 

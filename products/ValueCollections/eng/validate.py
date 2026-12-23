@@ -26,7 +26,9 @@ from package_readme import verify_readmes
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ID = "Immutive.ValueCollections"
+# Project metadata stays fixed for the comparison package. Git metadata identifies its actual source.
 REPOSITORY_URL = "https://github.com/Immutive/ValueCollections"
+SOURCE_URL = "https://github.com/Immutive/Immutive"
 SOLUTION = ROOT / "Immutive.ValueCollections.slnx"
 RUNTIME_PROJECT = ROOT / "src/Immutive.ValueCollections/Immutive.ValueCollections.csproj"
 TEST_PROJECT = ROOT / "tests/Immutive.ValueCollections.Tests/Immutive.ValueCollections.Tests.csproj"
@@ -39,6 +41,12 @@ SEMVER = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
+
+
+def product_only(root=ROOT):
+    # A partial or broken monorepo checkout must fail instead of silently dropping tests.
+    shared = root.parent.parent
+    return not (shared / "eng/products.json").exists() and not (shared / "assurance/v1").exists()
 
 
 def files():
@@ -149,7 +157,7 @@ def inspect_package(path: Path, version: str) -> str | None:
         require(archive.read("LICENSE") == (ROOT / "LICENSE").read_bytes(), "Packed license differs from the repository.")
         require(archive.read("NOTICE") == (ROOT / "NOTICE").read_bytes(), "Packed notice differs from the repository.")
         repository = spec.find("./metadata/repository")
-        require(repository is not None and repository.get("url") == REPOSITORY_URL,
+        require(repository is not None and repository.get("url") == SOURCE_URL,
                 "Packed repository metadata is missing or incorrect.")
         commit = repository.get("commit")
         require(spec.findtext("./metadata/projectUrl") == REPOSITORY_URL, "Packed project URL is incorrect.")
@@ -183,7 +191,7 @@ def check_source_link(package_commit: str | None) -> str:
         return "not verified: no Git commit"
     commit = head.stdout.strip()
     require(package_commit == commit, "Packed repository commit must match the current Git commit.")
-    prefix = f"https://raw.githubusercontent.com/Immutive/ValueCollections/{commit}/"
+    prefix = f"https://raw.githubusercontent.com/Immutive/Immutive/{commit}/"
     for project in (RUNTIME_PROJECT, ROOT / "src/Immutive.ValueCollections.Analyzers/Immutive.ValueCollections.Analyzers.csproj"):
         mappings = list((project.parent / "obj" / "Release").glob(f"*/{project.stem}.sourcelink.json"))
         require(mappings, f"Source Link mapping not found for {project.stem}. Run a Release build from the Git checkout.")
@@ -344,7 +352,12 @@ def main() -> int:
             require(not args.check and not args.package_only, "--coverage-baseline requires full validation.")
             previous = json.loads(coverage_baseline.read_text(encoding="utf-8"))
         phase = "harness"
-        run(sys.executable, "-m", "unittest", "discover", "-s", "eng", "-p", "test_*.py")
+        if product_only():
+            require(args.check, "Full package validation requires the shared assurance/v1 engine.")
+            report.update(mode="check-product", shared_assurance="not run: requires assurance/v1")
+            print("Product-only check. Tests requiring assurance/v1 are listed as skipped.", flush=True)
+        run(sys.executable, "-m", "unittest", "discover", "-s", "eng", "-p", "test_*.py",
+            *(["-v"] if product_only() else []))
         report["steps"].append(phase)
         if not args.check:
             if not args.package_only:
@@ -429,7 +442,8 @@ def main() -> int:
                 report["steps"].append(phase)
                 phase = "pack"
                 run("dotnet", "pack", str(RUNTIME_PROJECT), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",
-                    "-o", str(ARTIFACTS), "-warnaserror", f"-p:PackageReadmePython={sys.executable}")
+                    "-o", str(ARTIFACTS), "-warnaserror", f"-p:RepositoryUrl={SOURCE_URL}",
+                    f"-p:PackageReadmePython={sys.executable}")
                 report["steps"].append(phase)
             phase = "package assets"
             package = ARTIFACTS / f"{PACKAGE_ID}.{current}.nupkg"
@@ -442,9 +456,10 @@ def main() -> int:
             if not report["source_link"].startswith("not verified"):
                 # objの生成物だけでなく、配布されるDLL自身のPDB・Source Linkを確認する。
                 checker = ROOT / "eng/check_debug_symbols.cs"
-                run("dotnet", "run", "--file", str(checker), "--", str(package), report["source_link"])
+                run("dotnet", "run", "--file", str(checker), "--", str(package), report["source_link"], "--monorepo")
                 wrong_commit = "0" * len(report["source_link"])
-                negative = run("dotnet", "run", "--file", str(checker), "--", str(package), wrong_commit, capture=True)
+                negative = run("dotnet", "run", "--file", str(checker), "--", str(package), wrong_commit,
+                               "--monorepo", capture=True)
                 require(negative.returncode != 0 and "Source Link does not point to the verified commit" in negative.stdout,
                         "Embedded PDB checker must reject an incorrect Source Link commit.")
                 report["steps"].append(phase)

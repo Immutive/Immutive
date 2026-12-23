@@ -50,6 +50,12 @@ class Selection(unittest.TestCase):
         self.assertEqual(result["direct"], [r.INV, r.VC])
         self.assertEqual(result["dependents"], [r.SV])
 
+    def test_site_and_docs_do_not_expand_product_checks(self):
+        docs = ["portal/views.py", "design/brand.py", "docs/routing.md", "README.md"]
+        self.assertEqual(r.select(docs, self.rules)["direct"], [])
+        self.assertEqual(r.select(docs + ["products/ValueCollections/tests/X.cs"], self.rules)["direct"], [r.VC])
+        self.assertEqual(r.select(docs, self.rules, "deleted")["direct"], list(r.PRODUCTS))
+
     def test_unknown_revisions(self):
         for base in ("", "0"*40, "nonsense", "f"*64):
             self.assertEqual(r.route(base, "a"*40, self.rules)["products"], list(r.PRODUCTS))

@@ -78,7 +78,7 @@ for(const [key,name] of Object.entries(kinds))$('kind').add(new Option(name,key)
 function source(n,line=n.line){
  if(!n.path)return '';
  const path=n.path.split('/').map(encodeURIComponent).join('/');
- return '<a target="_blank" rel="noopener" href="https://github.com/'+G.repo+'/blob/'+G.revision+'/'+path+(line?'#L'+line:'')+'">'+esc(n.path)+(line?' · L'+line:'')+'</a>';
+ return '<a target="_blank" rel="noopener" href="https://github.com/'+G.repo+'/blob/'+G.revision+'/products/StructuralView/'+path+(line?'#L'+line:'')+'">'+esc(n.path)+(line?' · L'+line:'')+'</a>';
 }
 function btn(id,subtitle='',mode='graph'){
  const n=N[id];

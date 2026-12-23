@@ -119,7 +119,7 @@ class GovernanceTests(TestCase):
     @patch("github_audit.versions", return_value=("v1.0", "deadbeef"))
     def test_commands_and_advisory_mode(self, versions):
         with patch("github_audit.load", return_value=(self.items, MILESTONES)), redirect_stdout(StringIO()) as out:
-            for cmd in ("check github", "check issue 190", "check roadmap", "check handoff", "report progress"):
+            for cmd in ("check github", "check issue 190", "check roadmap", "check handoff"):
                 dev.main(cmd.split())
             self.assertIn("E17", out.getvalue())
             self.items[190]["body"] = task("E17")
@@ -188,15 +188,20 @@ class GovernanceTests(TestCase):
         self.items[16]["body"] = ROOT.replace("<!-- /sv:roadmap -->", "")
         self.assertIn("#16", self.results())
 
-    def test_github_resume_and_pr_keep_the_original_checks(self):
+    def test_resume_and_pr_use_current_monorepo_without_the_archived_roadmap(self):
         with patch("dev.resume") as resume, patch("verify_pr.check_pr") as check, \
-                patch("github_audit.run") as run:
+                patch("github_audit.run") as audit_run, patch("subprocess.run") as run, patch("version_policy.review"):
             dev.main(["resume", "--github"])
             resume.assert_called_once_with()
-            run.assert_called_once_with("progress", warn_only=True)
+            run.assert_called_once_with(["gh", "issue", "view", "8", "--repo", "Immutive/Immutive"],
+                                        cwd=dev.ROOT, check=True)
+            run.reset_mock()
+            dev.main(["report", "progress"])
+            run.assert_called_once_with(["gh", "issue", "view", "8", "--repo", "Immutive/Immutive"],
+                                        cwd=dev.ROOT, check=True)
             dev.main(["check", "pr", "241"])
             check.assert_called_once_with(dev.ROOT, 241)
-            run.assert_called_with("pr", 241, warn_only=True)
+            audit_run.assert_not_called()
 
     def test_no_success_on_unavailable_pages_even_in_advisory_mode(self):
         with patch("github_audit.pages", side_effect=OSError("unavailable")), \
@@ -207,7 +212,7 @@ class GovernanceTests(TestCase):
         with patch("subprocess.check_output", return_value="[]") as cmd:
             self.assertEqual(audit.get("issues"), [])
         self.assertEqual(cmd.call_args.args[0],
-                         ["gh", "api", "--method", "GET", "repos/Immutive/StructuralView/issues"])
+                         ["gh", "api", "--method", "GET", "repos/Immutive/Immutive/issues"])
 
     def test_current_templates_and_workflow(self):
         files = dev.ROOT / ".github"

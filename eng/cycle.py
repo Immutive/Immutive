@@ -146,10 +146,11 @@ def collect(get, repo, workflow):
     merged = [p for p in pulls if p["merged_at"] and p["base"]["ref"] == "main"][:40]
     runs = {}
     for event in ("pull_request", "push"):
-        query = f"actions/workflows/{workflow}/runs?event={event}&per_page=100"
+        selected = "integration.yml" if repo == "Immutive" and event == "push" else workflow
+        query = f"actions/workflows/{selected}/runs?event={event}&per_page=100"
         if event == "push":
             query += "&branch=main"
-        runs[event] = index(get(root + query)["workflow_runs"], repo, workflow, event)
+        runs[event] = index(get(root + query)["workflow_runs"], repo, selected, event)
     rows = []
     for i, p in enumerate(merged):
         info = cycle_clock.parse(p.get("body") or "", p["created_at"])

@@ -95,11 +95,17 @@ def scope(path):
     return {SV, INV}
 
 
+def documentation(path):
+    return path in {"README.md", "README.ja.md", "AGENTS.md", ".github/pull_request_template.md"} or bool(
+        re.fullmatch(r"docs/[a-zA-Z0-9_-]+(?:\.ja)?\.md", path))
+
+
 def select(paths, products, fallback=None):
     direct = set()
     for path in paths:
-        direct.update(scope(path))
-    if not direct or fallback:
+        if not documentation(path) and not path.startswith(("design/", "portal/")) and path != "eng/website_ci.py":
+            direct.update(scope(path))
+    if not paths or fallback:
         direct = set(PRODUCTS)
         fallback = fallback or "empty"
     affected = direct.copy()

@@ -7,10 +7,12 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 
-if (args.Length != 2)
-    throw new ArgumentException("Usage: check_debug_symbols.cs <package> <commit>");
+if (args.Length != 2 && !(args.Length == 3 && args[2] == "--monorepo"))
+    throw new ArgumentException("Usage: check_debug_symbols.cs <package> <commit> [--monorepo]");
 
-string prefix = $"https://raw.githubusercontent.com/Immutive/ValueCollections/{args[1]}/";
+// The two-argument command verifies the published baseline under its original provenance.
+string repository = args.Length == 3 ? "Immutive" : "ValueCollections";
+string prefix = $"https://raw.githubusercontent.com/Immutive/{repository}/{args[1]}/";
 string[] assemblies =
 [
     "lib/netstandard2.0/Immutive.ValueCollections.dll",

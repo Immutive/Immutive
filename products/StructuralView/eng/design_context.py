@@ -24,7 +24,7 @@ def changed_paths(root, base):
         return subprocess.check_output(["git", *args], cwd=root, encoding="utf-8")
 
     commit = git("rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip()
-    return git("diff", "--name-only", "--no-renames", "-z", commit, "--").split("\0")[:-1]
+    return git("diff", "--relative", "--name-only", "--no-renames", "-z", commit, "--").split("\0")[:-1]
 
 
 def evidence(root, guide, cases):
