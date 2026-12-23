@@ -122,7 +122,8 @@ def main():
             run("website/test_releases.py", "-v")
             run("-m", "unittest", "discover", "-s", "website/reference", "-v")
             run("website/sample_build.py", "--verify-core")
-        run("website/build.py", "--sha", commit, "--output", site)
+        run("website/build.py", "--sha", commit, "--output", site,
+            *(["--parallel-preview"] if args.preview_archive else []))
         adapt(site, commit)
         run("website/check.py", "--site", site)
         if full:
