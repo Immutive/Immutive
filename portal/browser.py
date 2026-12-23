@@ -188,17 +188,28 @@ def check_portal(page, base, root, lang, screens):
         expect(page).to_have_url(home)
 
 
-def check_quality(page, overview, lang):
+def open_navigation(page):
+    # The header can paint before the deferred navigation script installs its handlers.
+    page.wait_for_load_state("domcontentloaded")
     if page.viewport_size["width"] in (390, 768):
-        page.locator("#menu").click()
+        menu = page.locator("#menu")
+        menu.click()
+        expect(menu).to_have_attribute("aria-expanded", "true")
+
+
+def check_quality(page, overview, lang):
+    open_navigation(page)
     page.locator('#primary > a[href$="#quality"]').click()
     expect(page).to_have_url(overview + "#quality")
     expect(page.locator("#quality")).to_be_in_viewport()
     expect(page.locator(".product-quality a").first).to_be_visible()
     alternate = overview.removesuffix("ja/") if lang == "ja" else overview + "ja/"
     other = "en" if lang == "ja" else "ja"
+    switch = page.locator("#locale-switch")
     for target, language in ((alternate, other), (overview, lang)):
-        page.locator("#locale-switch").click()
+        # The deferred script also copies the current fragment on load and hashchange.
+        expect(switch).to_have_js_property("href", target + "#quality")
+        switch.click()
         expect(page).to_have_url(target + "#quality")
         expect(page.locator("html")).to_have_attribute("lang", language)
         expect(page.locator("#quality")).to_be_in_viewport()
@@ -292,8 +303,7 @@ def check_round_trip(page, base, root, lang, screens):
     expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PROJECT_URL + path)
     check_page(page, lang, screens, "StructuralView")
     check_quality(page, base + path, lang)
-    if page.viewport_size["width"] in (390, 768):
-        page.locator("#menu").click()
+    open_navigation(page)
     page.locator(".switcher summary").click()
     back = page.locator(".switcher").get_by_text("Immutive", exact=True)
     expect(back).to_have_attribute("href", PROJECT_URL + locale)
