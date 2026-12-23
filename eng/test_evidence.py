@@ -18,7 +18,7 @@ CI = dict(path=".github/workflows/products.yml", id=12, run_attempt=2, head_sha=
           head_branch="topic", event="pull_request", head_repository=dict(full_name=REPO),
           pull_requests=[], status="completed", conclusion="success",
           created_at=START, run_started_at=START, updated_at=MID)
-PUSH = dict(CI, event="push", head_sha=MERGE, head_branch="main", id=14,
+PUSH = dict(CI, path=".github/workflows/integration.yml", event="push", head_sha=MERGE, head_branch="main", id=14,
             created_at=MID, run_started_at=MID, updated_at=END)
 
 
@@ -51,6 +51,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(result["pull_request"]["number_confirmed"])
         self.assertEqual(result["pull_request"]["number_source"], "commit")
         self.assertTrue(result["pull_request"]["linked"])
+        self.assertEqual(result["push_workflow"], "integration.yml")
         self.assertEqual(result["push"]["elapsed_seconds"], 60)
         self.assertTrue(result["push"]["url"].endswith("/14"))
 

@@ -22,10 +22,19 @@ class Integration(unittest.TestCase):
         self.assertEqual(affected(["M", "products/ValueCollections/src/X.cs"]), {VC})
         self.assertEqual(affected(["M", "products/Immutability/README.md"]), {IMM})
         self.assertEqual(affected(["M", "products/ValueCollections/eng/test_release.py"]), set())
+        self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
         self.assertEqual(affected(["M", "products/StructuralView/src/Inputs/X.cs"]), {SV, INV})
         self.assertEqual(affected(["M", "products/StructuralView/src/StructuralView/X.cs"]), {SV})
         self.assertEqual(affected(["M", "products/Unknown/src/X.cs"]), ALL)
         self.assertEqual(affected(["M", "products/Immutability/../X.cs"]), ALL)
+
+    def test_deletions_and_moves_follow_the_paths(self):
+        removed = ["D", "products/ValueCollections/docs/intro.md"]
+        self.assertEqual(affected(removed), {VC})
+        self.assertEqual(affected(removed + ["A", "products/Immutability/docs/intro.md"]), {VC, IMM})
+        self.assertEqual(affected(removed + ["A", "products/ValueCollections/docs/next.md"]), {VC})
+        self.assertEqual(affected(["D", "products/StructuralView/src/Inputs/RuleMessage.cs"]), {SV, INV})
+        self.assertEqual(affected(["D", "portal/site.py"]), ALL)
 
     def test_live_and_history_must_agree(self):
         origin, source, head = "a" * 64, "b" * 64, "c" * 64
@@ -53,7 +62,7 @@ class Integration(unittest.TestCase):
     def test_fallback(self):
         self.assertTrue(diff(None, "a" * 64))
         self.assertTrue(diff("0" * 64, "a" * 64))
-        for pairs in [[], ["A"], ["D", "README.md"], ["T", "docs/routing.md"]]:
+        for pairs in [[], ["A"], ["R", "README.md"], ["T", "docs/routing.md"]]:
             self.assertTrue(affected(pairs))
 
 

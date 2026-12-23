@@ -39,6 +39,16 @@ class Selection(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(r.select([path], self.rules)["products"], expected)
 
+    def test_shared_workspace_is_not_a_shared_build_for_every_edit(self):
+        for path, expected in [
+                ("website/check.py", [r.SV]), ("eng/ci.py", [r.SV]),
+                ("tests/InvariantsContracts/Example.cs", [r.INV]),
+                ("tests/ValidationContracts/Example.cs", [r.SV]),
+                ("tests/InvariantsEditingContracts/Example.cs", [r.SV, r.INV]),
+                ("tests/UseCase.cs", [r.SV, r.INV]), ("src/Inputs/ResourceText.cs", [r.SV, r.INV])]:
+            with self.subTest(path=path):
+                self.assertEqual(r.select(["products/StructuralView/" + path], self.rules)["direct"], expected)
+
     def test_invariants_entry_point(self):
         chosen = r.select(["products/Invariants/eng/ci.py"], self.rules)
         self.assertEqual(chosen["direct"], [r.INV])
@@ -51,7 +61,10 @@ class Selection(unittest.TestCase):
         self.assertEqual(result["dependents"], [r.SV])
 
     def test_site_and_docs_do_not_expand_product_checks(self):
-        docs = ["portal/views.py", "design/brand.py", "docs/routing.md", "README.md"]
+        docs = ["portal/views.py", "design/brand.py", "docs/routing.md", "README.md",
+                ".github/workflows/pages-route.yml", ".github/workflows/integration.yml",
+                ".github/workflows/pages-release.yml", "eng/integration_inputs.py", "eng/website_ci.py"]
+        self.assertEqual(r.select([".github/workflows/products.yml"], self.rules)["direct"], list(r.PRODUCTS))
         self.assertEqual(r.select(docs, self.rules)["direct"], [])
         self.assertEqual(r.select(docs + ["products/ValueCollections/tests/X.cs"], self.rules)["direct"], [r.VC])
         self.assertEqual(r.select(docs, self.rules, "deleted")["direct"], list(r.PRODUCTS))
@@ -85,12 +98,19 @@ class Selection(unittest.TestCase):
             moved = commit()
             new.unlink()
             removed = commit()
-            for a, b in ((added, moved), (moved, removed), (added, added)):
-                self.assertEqual(r.route(a, b, self.rules, root)["products"], list(r.PRODUCTS))
+            self.assertEqual(r.route(added, moved, self.rules, root)["direct"], [r.VC, r.IMM])
+            self.assertEqual(r.route(moved, removed, self.rules, root)["direct"], [r.VC])
+            self.assertEqual(r.route(added, added, self.rules, root)["direct"], list(r.PRODUCTS))
 
     def test_history(self):
         result = r.replay(self.rules)
         self.assertEqual((result["pullRequests"], result["paths"]), (40, 515))
+        rows = json.loads((r.ROOT / "evidence/changes.json").read_text())
+        direct = [r.select([f"products/{row['repo']}/{p}" for p in row["paths"]], self.rules)["direct"]
+                  for row in rows]
+        self.assertEqual(direct.count([r.VC]), 20)
+        self.assertEqual(direct.count([r.SV]), 2)
+        self.assertEqual(direct.count([r.SV, r.INV]), 18)
 
 
 class Boundaries(unittest.TestCase):

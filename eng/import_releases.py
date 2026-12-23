@@ -21,13 +21,38 @@ def originals():
             {(r["repo"], r["tag"]) for r in rows} == pairs, "Unknown release inventory")
     for row in rows:
         repo, old = row["repo"], row["tag"]
-        target = tags[repo]["tags"][old]["target"]
+        record = tags[repo]["tags"][old]
+        source, target = record["target"], record["archive"]
+        note = (f"\n\n---\n\nOriginal source / 当時のソース: [{source}](https://github.com/Immutive/Immutive/tree/{source})"
+                f"  \nOriginally published / 初回公開: {row['published']}  \n"
+                "Original attachments. Only retired CI workflows are omitted from the source archive.  \n"
+                "添付の配布物は当時の原本です。ソースアーカイブでは旧 CI の定義だけを除外しています。")
         require(row["prerelease"] is ("-" in old), "Invalid channel")
-        fields = dict(tag_name=repo.lower() + "/" + old, name=row["name"], body=row["body"],
+        fields = dict(tag_name=repo.lower() + "/" + old, name=row["name"], body=row["body"] + note,
                       prerelease=row["prerelease"], target_commitish=target)
         files = {n: assets[f"{repo}/{old}/{n}"] for n in expected[repo][old]}
         require(all(Path(n).name == n and n not in ("", ".", "..") for n in files), "Unsafe filename")
         yield fields, files
+
+
+def check_source(api, fields):
+    repo, tag = fields["tag_name"].split("/")
+    origins = provenance.manifest()["imports"]
+    source = next(v for k, v in origins.items() if k.lower() == repo)["tags"][tag]["target"]
+    provenance.git("merge-base", "--is-ancestor", source, "HEAD")
+    archive = fields["target_commitish"]
+    commit = api.request("git/commits/" + archive)
+    require([p["sha"] for p in commit["parents"]] == [source], "Expected the original as the only parent")
+    tree = api.request("git/trees/" + commit["tree"]["sha"] + "?recursive=1")
+    require(tree["truncated"] is False, "Incomplete source archive")
+    actual = {f["path"]: (f["mode"], f["type"], f["sha"]) for f in tree["tree"] if f["type"] != "tree"}
+    original = {}
+    for item in provenance.git("ls-tree", "-rz", source).split("\0")[:-1]:
+        attributes, path = item.split("\t", 1)
+        if not path.startswith(".github/workflows/"):
+            original[path] = tuple(attributes.split())
+    require(actual == original and original, "Archive differs outside retired workflows")
+    print("SOURCE", fields["tag_name"], source, archive, len(original))
 
 
 def run(api, plan, write):
@@ -38,8 +63,7 @@ def run(api, plan, write):
     staged = []
     for fields, assets in plan:
         tag, target = fields["tag_name"], fields["target_commitish"]
-        if write:
-            provenance.git("merge-base", "--is-ancestor", target, "HEAD")
+        check_source(api, fields)
         ref = existing.get("refs/tags/" + tag)
         matches = [r for r in rows if r["tag_name"] == tag]
         require(len(matches) <= 1 and (ref is None or (matches and ref["type"] == "commit"
