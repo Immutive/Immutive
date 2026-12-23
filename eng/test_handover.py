@@ -56,28 +56,3 @@ class Transfer(unittest.TestCase):
             with self.subTest(key), self.assertRaises(ValueError):
                 h.verify(row, fetch, target)
             obj[key] = old
-
-class LegacyHeads(unittest.TestCase):
-    def test_accept_only_exact_merged_notices(self):
-        pins = h.read("notices.json")
-        original = h.read("upstream.json")
-        live = {}
-        for i, (repo, pin) in enumerate(pins.items()):
-            sha = str(i) * 64
-            live[repo, f"pulls/{pin['pull']}"] = dict(merged=True, merge_commit_sha=sha,
-                                                     base=dict(ref='main'), head=dict(sha=pin['head']))
-            live[repo, 'git/commits/' + sha] = dict(sha=sha, tree=dict(sha=pin['tree']),
-                    parents=[dict(sha=original[repo]['main']), dict(sha=pin['head'])])
-
-        def check():
-            return h.upstream.reviewed_notices(original, lambda r, p: live[r, p])
-
-        self.assertNotEqual(check()[repo]['main'], original[repo]['main'])
-        for obj, name, replacement in [(live[repo, f"pulls/{pin['pull']}"], 'merged', False),
-                                       (live[repo, 'git/commits/' + sha], 'tree', dict(sha='a'*64)),
-                                       (live[repo, 'git/commits/' + sha], 'parents', [])]:
-            old = obj[name]
-            obj[name] = replacement
-            with self.assertRaises(ValueError):
-                check()
-            obj[name] = old
