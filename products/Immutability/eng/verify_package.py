@@ -30,8 +30,16 @@ HEADER = """using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Immutive.Immutability;
+[assembly: AssumeImmutable(typeof(Version))]
+[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]
+[assembly: AssumeImmutable(typeof(Other.Box<string>))]
+[assembly: AssumeImmutable(typeof(List<>))]
+[assembly: AssumeImmutable(typeof(byte[]))]
 namespace Other {
     sealed class ImmutableAttribute : Attribute {}
+    sealed class AssumeImmutableAttribute : Attribute {}
+    sealed class Box<T> {}
+    interface IImmutableList<T> {}
     sealed class List<T> {}
     sealed class ImmutableArray<T> {}
     sealed class Guid {}
@@ -88,7 +96,40 @@ CASES = {
     "Generic": (UNKNOWN, "[Immutable] sealed record Generic<T>(T Value);"),
     "Link": (None, "[Immutable] sealed record Link(Link? Next, int Id);"),
     "BadLink": (MUTABLE, "[Immutable] sealed record BadLink(BadLink? Next, int[] Items);"),
+    "PartId": (None, "[AssumeImmutable] sealed record PartId(string Text);"),
+    "Catalog": (None, "[Immutable] sealed record Catalog(IImmutableList<PartId> Parts, Version Revision);"),
+    "Entry": (None, "[Immutable] sealed record Entry(KeyValuePair<PartId, int> Pair);"),
+    "BufferEntry": (MUTABLE, "[Immutable] sealed record BufferEntry(KeyValuePair<PartId, byte[]> Pair);"),
+    "OpenCatalog": (UNKNOWN, "[Immutable] sealed record OpenCatalog(IReadOnlyList<PartId> Parts);"),
+    "Draft": (MUTABLE, "[Immutable] sealed record Draft(ImmutableList<PartId>.Builder Parts);"),
+    "ClosedMatch": (None, "[Immutable] sealed record ClosedMatch(Other.Box<string> Item);"),
+    "ClosedMismatch": (UNKNOWN, "[Immutable] sealed record ClosedMismatch(Other.Box<int> Item);"),
+    "InterfaceContract": (None, "[AssumeImmutable] interface InterfaceContract { int Id { get; } }"),
+    "TrustedView": (None, "[Immutable] sealed record TrustedView(InterfaceContract Value);"),
+    "Foreign": (None, "[Other.AssumeImmutable] sealed record Foreign(int Id);"),
+    "ForeignOwner": (UNKNOWN, "[Immutable] sealed record ForeignOwner(Foreign Value);"),
+    "Pretender": (UNKNOWN, "[Immutable] sealed record Pretender(Other.IImmutableList<int> Items);"),
+    "Conflict": (MUTABLE, "[Immutable, AssumeImmutable] sealed record Conflict(byte[] Data);"),
+    "ConflictOwner": (MUTABLE, "[Immutable] sealed record ConflictOwner(Conflict Value);"),
+    "TrustedBox": (None, "[AssumeImmutable] sealed record TrustedBox<T>(T Item);"),
+    "TrustedOwner": (MUTABLE, "[Immutable] sealed record TrustedOwner(TrustedBox<ImmutableList<int[]>> Value);"),
+    "UnverifiedOwner": (UNKNOWN, "[Immutable] sealed record UnverifiedOwner(TrustedBox<Other.Guid> Value);"),
+    "DictionaryKey": (MUTABLE, "[Immutable] sealed record DictionaryKey(IImmutableDictionary<byte[], int> Map);"),
+    "DictionaryValue": (MUTABLE, "[Immutable] sealed record DictionaryValue(ImmutableDictionary<Other.Guid, byte[]> Map);"),
+    "DictionaryUnknown": (UNKNOWN, "[Immutable] sealed record DictionaryUnknown(ImmutableSortedDictionary<int, Other.Guid> Map);"),
+    "RecursiveMap": (MUTABLE, "[Immutable] sealed record RecursiveMap(IImmutableDictionary<int, RecursiveMap> Next, int[] State);"),
+    "ReadmeDictionary": (MUTABLE, "[Immutable] sealed record ReadmeDictionary(IImmutableDictionary<int, byte[]> Map);"),
 }
+# The standalone package has no dependency on Immutive.ValueCollections.
+# eng/packages.py additionally verifies both real packages in one consumer.
+for collection in ("IImmutableList", "IImmutableSet", "IImmutableQueue", "IImmutableStack",
+                   "ImmutableQueue", "ImmutableStack", "ImmutableHashSet", "ImmutableSortedSet",
+                   "IImmutableDictionary", "ImmutableDictionary", "ImmutableSortedDictionary"):
+    for suffix, argument, expected in (("Good", "int", None), ("Bad", "byte[]", MUTABLE),
+                                       ("Unknown", "Other.Guid", UNKNOWN)):
+        args = ("string, " if collection.endswith("Dictionary") else "") + argument
+        name = collection + suffix
+        CASES[name] = (expected, f"[Immutable] sealed record {name}({collection}<{args}> Items);")
 # Shared subgraphs would take exponential time if every incoming edge were expanded.
 for n in range(26):
     child = f"Layer{n - 1}" if n else "int"
@@ -171,11 +212,18 @@ def readme_example(markdown):
     """Keep the advertised diagnostics tied to the compiled cases and their source order."""
     check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in markdown,
           "README must reference this exact analyzer package")
-    snippet = markdown.split("```csharp\n", 1)[1].split("```", 1)[0]
-    rows = [line.split("//") for line in snippet.splitlines() if line.startswith("[Immutable]")]
-    actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
-    expected = [(CASES[name][1], CASES[name][0] or "OK") for name in ("OptedIn", "View", "Snapshot")]
-    check(actual == expected, "README must show the compiled violations before their correction")
+    examples = markdown.split("```csharp\n")[1:]
+    groups = (("OptedIn", "View", "Snapshot"), ("Catalog", "Entry", "BufferEntry", "OpenCatalog", "Draft"))
+    check(len(examples) == len(groups), "Expected both README examples")
+    for snippet, names in zip(examples, groups, strict=True):
+        code = snippet.split("```", 1)[0]
+        rows = [line.split("//") for line in code.splitlines() if line.startswith("[Immutable]")]
+        actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
+        expected = [(CASES[name][1], CASES[name][0] or "OK") for name in names]
+        check(actual == expected, "README must show the compiled declarations and their diagnostics")
+    for declaration in (CASES["PartId"][1], "[assembly: AssumeImmutable(typeof(Version))]",
+                        "[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]"):
+        check(declaration in examples[1].split("```", 1)[0], "Missing trust declaration in README")
 
 
 def self_tests():
@@ -243,6 +291,10 @@ def self_tests():
     sample[0]["locations"][0]["physicalLocation"]["region"]["startColumn"] = 1
     reject(lambda: parse(sample))
     check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
+    guide = (PRODUCT / "README.md").read_text(encoding="utf-8")
+    reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
+    reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
+    reject(lambda: readme_example(guide.replace("IImmutableList<PartId>", "IReadOnlyList<PartId>")))
     return rejected + 3
 
 

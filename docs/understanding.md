@@ -4,19 +4,23 @@
 
 ## 今回、覚えておくこと
 
-**検査対象とリリース対象は独立して決める。** Invariants を変更すると、依存している StructuralView.Validation も検査する。検査が成功しても、StructuralView の新バージョンやタグは作られない。ValueCollections の単独変更は同製品の検査で完結する。製品共通のビルド設定や不明な変更では全製品を検査する。依存の追加時は[台帳](../eng/products.json)と[判定テスト](../eng/test_route.py)を対で更新する。
+**検査対象とリリース対象は独立して決める。** Invariants を変更すると、依存している StructuralView.Validation も検査する。検査が成功しても、StructuralView の新バージョンやタグは作られない。ValueCollections と Immutability の組み合わせは統合試験で実パッケージを使って検査する。両製品は単独で導入できる。製品共通のビルド設定や不明な変更では全製品を検査する。依存の追加時は[台帳](../eng/products.json)と[判定テスト](../eng/test_route.py)を対で更新する。
 
 ## 判断を必要とする反例を先に用意する
 
-たとえば「ValueList を不変と認めるか」だけでは、何を決めるか曖昧になる。
+たとえば、ValueCollections 1.x の一覧を作成後に変更できなくても、要素が配列なら呼び出し側はその配列を書き換えられる。そこで Immutability の開発版は、宣言されたコレクションの契約を確認し、認識した型のすべての型引数を再帰的に検査する。
 
-| [Immutable] 付きレコードのメンバー | 現在の期待値 | 結果が変わる設計 |
+| [Immutable] を付けた型のフィールド | 開発版の期待値 | 判断の根拠 |
 |---|---|---|
-| `int[]` | IMM001。内容を後から変更できる | 可変と分かるので仕様変更の相談は不要 |
-| `ValueList<int>` | IMM002。不変性を確認できない外部型 | 対象の型を明示的に認識し、要素まで検証できれば診断を抑制できる |
-| `ValueList<int[]>` | IMM002。外部型を認識するまで要素を断定しない | 型名だけで許可すると配列の書き換えを見落とす。要素の検査が必要 |
+| `int[]` | IMM001 | 配列の要素を書き換えられる |
+| `ValueList<int>`、`IValueList<int>` | 警告なし | 一覧の契約と要素の両方を確認できる |
+| `ValueList<int[]>` | IMM001 | 一覧の要素をたどると配列に到達する |
+| `ValueListBuilder<int>` | IMM001 | 要素が整数でも Builder 自体を変更できる |
+| `IReadOnlyList<int>` | IMM002 | 読み取り専用の参照からは元の一覧が変更され得るか判断できない |
+| `External<int>` | IMM002 | 外部の実装クラスが `IValueCollection<int>` を実装するだけでは、クラス固有の状態を確認できない |
+| `IValuePriorityQueue<External<int>, ValueList<int[]>>` | IMM001 | 要素が未確認でも、優先度に含まれる配列は変更できる。既知の可変状態を優先する |
 
-3例とも[隔離した利用側のテスト](../eng/packages.py)で実行する。最後の例は、外部型の認識を追加するときに期待値を見直す。今回の作業で診断仕様を変更していない。
+上の例は、[隔離した利用側のテスト](../eng/packages.py)で .NET 10 と 11 のコンパイラーが出力する SARIF と照合する。辞書のキーと値、標準の不変コレクションや Builder も同じ基準で確認する。変更前の [Immutability の初回候補](immutability-release.md)では `ValueList<int>` と `ValueList<int[]>` はどちらも IMM002 だった。認識する型や版を広げるときは、診断が変わる例と外部実装への影響を再確認する。
 
 ## 相談の前に AI が行うこと
 

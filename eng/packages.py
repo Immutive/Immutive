@@ -1,10 +1,8 @@
 """Local-feed experiment only. No upload, release or Source Link certification."""
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -25,6 +23,7 @@ EXPECTED = {
 
 SMOKE = """
 global using Immutive.Immutability;
+using System.Collections.Immutable;
 using Immutive.Invariants;
 using Immutive.StructuralView;
 using Immutive.ValueCollections;
@@ -39,7 +38,17 @@ if (projection.Compare(first, second).Changes.Count() != 1 ||
     !snapshot.Equals(equivalent) || Window.TryCreate(30, 20, out _, out var errors) ||
     errors.Count != 1 || errors[0].Code != "Order")
     throw new Exception("Cross-product contract failed");
-Console.WriteLine("PASS net10.0 isolated package consumer");
+
+// The counterexample in the guide concerns the value of the same list after an alias write.
+int[] a = [1];
+IImmutableList<int[]> shallow = ImmutableList.Create<int[]>(a);
+IValueList<int[]> values = [a];
+IImmutableList<int> original = ImmutableList.Create(a[0]);
+var extended = original.Add(2);
+a[0] = 2;
+if (shallow[0][0] != 2 || values[0][0] != 2 || original is not [1] || extended is not [1, 2])
+    throw new Exception("Unexpected snapshot or element semantics");
+Console.WriteLine("PASS isolated package consumer");
 
 [GenerateInvariantFactory]
 public sealed partial class Window
@@ -50,9 +59,91 @@ public sealed partial class Window
     private static bool Ordered(int start, int end) => start <= end;
 }
 
-
 [Immutable] sealed record Good(int Id, string Name);
 """
+
+MODELS = """using Immutive.ValueCollections;
+using System.Collections.Immutable;
+
+// The declared snapshot interface has a contract. Its implementers need their own proof.
+sealed class External<T> : IValueCollection<T>
+{
+    public int Count => 0;
+    public IEnumerator<T> GetEnumerator() => Enumerable.Empty<T>().GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+namespace Other { sealed class ValueList<T> {} }
+"""
+
+
+def collection_cases():
+    """Consumer expectations independent of the analyzer's symbol list."""
+    mutable, unknown = "IMM001", "IMM002"
+    yield "int[]", mutable
+    yield "IReadOnlyList<int>", unknown
+    yield "External<int>", unknown
+    yield "Other.ValueList<int>", unknown
+
+    for name in (
+        "IValueCollection", "IValueSequence", "IValueList", "IValueDeque", "IValueQueue", "IValueStack",
+        "IValueSet", "IValueSortedSet", "ValueArray", "ValueList", "ValueDeque", "ValueQueue", "ValueStack",
+        "ValueSet", "ValueSortedSet", "ValueHashSet", "ValueFrozenSet",
+        "IImmutableList", "IImmutableQueue", "IImmutableStack", "IImmutableSet", "ImmutableArray",
+        "ImmutableList", "ImmutableQueue", "ImmutableStack", "ImmutableHashSet", "ImmutableSortedSet",
+    ):
+        yield f"{name}<int>", None
+        yield f"{name}<int[]>", mutable
+        yield f"{name}<External<int>>", unknown
+
+    # Check both key/value and element/priority, including an unknown before a mutable argument.
+    for name in (
+        "IValueDictionary", "IValueOrderedDictionary", "IValueSortedDictionary", "IValueMultiMap",
+        "IValuePriorityQueue", "ValueDictionary", "ValueOrderedDictionary", "ValueSortedDictionary",
+        "ValueSortedArrayDictionary", "ValueHashDictionary", "ValueFrozenDictionary", "ValueMultiMap",
+        "ValuePriorityQueue", "IImmutableDictionary", "ImmutableDictionary", "ImmutableSortedDictionary",
+    ):
+        yield f"{name}<string, Good>", None
+        yield f"{name}<int[], int>", mutable
+        yield f"{name}<int, int[]>", mutable
+        yield f"{name}<External<int>, int>", unknown
+        yield f"{name}<int, External<int>>", unknown
+        yield f"{name}<External<int>, ValueList<int[]>>", mutable
+
+    for builder in (
+        "ValueListBuilder<int>", "ValueSetBuilder<int>", "ValueQueueBuilder<int>", "ValueStackBuilder<int>",
+        "ValueDequeBuilder<int>", "ValueDictionaryBuilder<int, int>", "ValueOrderedDictionaryBuilder<int, int>",
+        "ValueMultiMapBuilder<int, int>", "ValuePriorityQueueBuilder<int, int>",
+        "ImmutableArray<int>.Builder", "ImmutableList<int>.Builder", "ImmutableHashSet<int>.Builder",
+        "ImmutableSortedSet<int>.Builder", "ImmutableDictionary<int, int>.Builder",
+        "ImmutableSortedDictionary<int, int>.Builder",
+    ):
+        yield builder, mutable
+
+    yield "ValueArray<IImmutableDictionary<int, IValueList<Good>>>", None
+    yield "IValuePriorityQueue<int, ImmutableList<IReadOnlyList<int>>>", unknown
+    yield "ImmutableQueue<ValueDictionary<ImmutableArray<int[]>, string>>", mutable
+    yield "IValueList<ImmutableList<int>.Builder>", mutable
+
+
+def check_diagnostics(path, cases):
+    run, = json.loads(path.read_text(encoding="utf-8-sig"))["runs"]
+    found = {}
+    for event in run["results"]:
+        if event["level"] in ("note", "none"):
+            continue
+        location, = event["locations"]
+        source = location["physicalLocation"]
+        line = source["region"]["startLine"]
+        if (source["artifactLocation"]["uri"].split("/")[-1] != "Models.cs" or line not in cases
+                or event["level"] != "warning" or line in found):
+            raise ValueError(f"Unexpected or duplicate diagnostic: {event}")
+        found[line] = event["ruleId"]
+    errors = [f"{field}: expected {expected}, got {found.get(line)}"
+              for line, (field, expected) in cases.items() if found.get(line) != expected]
+    if errors:
+        raise ValueError("Unexpected collection diagnostics:\n" + "\n".join(errors))
+    print(f"PASS {len(cases)} consumer cases, {len(found)} expected warnings", flush=True)
 
 
 def run(cwd, *args):
@@ -136,39 +227,49 @@ def pack(feed, *, reviewed_floor=None):
 
 
 def consume(folder, feed, versions):
-    client = folder / "client"
-    client.mkdir()
-    shutil.copyfile(VC / "global.json", client / "global.json")
-    refs = "".join(f'<PackageReference Include="{name}" Version="[{versions[name]}]" />'
-                   for name in (CORE, INV, COLL, IMM_ID))
-    (client / "Client.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
-      <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
-        <TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
-      <ItemGroup>{refs}</ItemGroup>
-    </Project>""", encoding="utf-8")
-    (client / "Program.cs").write_text(SMOKE, encoding="utf-8")
-    (client / "NuGet.Config").write_text(
-        '<configuration><packageSources><clear/><add key="local" value="../feed"/></packageSources>'
-        '<fallbackPackageFolders><clear/></fallbackPackageFolders></configuration>', encoding="utf-8")
-    run(client, "restore", "--configfile", "NuGet.Config", "--packages", folder / "empty-cache",
-        "--no-http-cache")
-    assets = json.loads((client / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
-    required = {key + "/" + versions[key] for key in (CORE, INV, COLL, IMM_ID)}
-    if {k for k in assets["libraries"] if k.startswith("Immutive.")} != required:
-        raise ValueError("The offline consumer restored a different package set")
-    run(client, "run", "--no-restore", "-c", "Release")
-    for name, field in [("IMM001", "int[]"), ("IMM002", "IReadOnlyList<int>"),
-                        ("IMM002", "Immutive.ValueCollections.ValueList<int>"),
-                        ("IMM002", "Immutive.ValueCollections.ValueList<int[]>")]:
-        (client / "Bad.cs").write_text(f"[Immutable] sealed record Bad({field} Data);\n", encoding="utf-8")
-        result = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release"], cwd=client,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                env={**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en"})
-        errors = set(re.findall(r"error (\w+)\s*:", result.stdout))
-        if result.returncode == 0 or errors != {name} or f"{name}: Bad " not in result.stdout:
-            raise RuntimeError(f"Expected only {name} on Bad\n{result.stdout}")
-        print(f"PASS rejected {field} with {name}", flush=True)
+    # One annotated type per source line lets us check all diagnostics in the same build as the smoke test.
+    cases = dict(enumerate(collection_cases(), len(MODELS.splitlines()) + 1))
+    models = MODELS + "".join(
+        f"[Immutable] sealed class Case{line} {{ public readonly {field} Data = default!; }}\n"
+        for line, (field, _) in cases.items())
+    names = (CORE, INV, COLL, IMM_ID)
+    refs = "".join(f'<PackageReference Include="{name}" Version="[{versions[name]}]" />' for name in names)
+    for sdk, tfm in (("10.0.405", "net10.0"), ("11.0.101", "net11.0")):
+        client = folder / tfm
+        cache = folder / ("cache-" + tfm)
+        client.mkdir()
+        cache.mkdir()
+        (client / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "disable"}}))
+        (client / "Client.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>{tfm}</TargetFramework>
+            <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><LangVersion>14.0</LangVersion>
+            <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            <WarningsNotAsErrors>IMM001;IMM002</WarningsNotAsErrors>
+            <ErrorLog>$(MSBuildProjectDirectory)/compiler.sarif,version=2.1</ErrorLog>
+            <NuGetAudit>false</NuGetAudit>
+          </PropertyGroup>
+          <ItemGroup>{refs}</ItemGroup>
+        </Project>""", encoding="utf-8")
+        (client / "Program.cs").write_text(SMOKE, encoding="utf-8")
+        (client / "Models.cs").write_text(models, encoding="utf-8")
+        (client / "NuGet.Config").write_text(
+            '<configuration><packageSources><clear/></packageSources>'
+            '<fallbackPackageFolders><clear/></fallbackPackageFolders></configuration>', encoding="utf-8")
+        run(client, "restore", "--configfile", "NuGet.Config", "--packages", cache, "--source", feed,
+            "--no-http-cache")
+        assets = json.loads((client / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
+        required = {name + "/" + versions[name] for name in names}
+        if {k for k in assets["libraries"] if k.startswith("Immutive.")} != required:
+            raise ValueError("The offline consumer restored a different package set")
+        for name in names:
+            version = versions[name]
+            original = feed / f"{name}.{version}.nupkg"
+            restored = cache / name.lower() / version / original.name.lower()
+            if restored.read_bytes() != original.read_bytes():
+                raise ValueError(f"Restored package differs from {original}")
+        run(client, "build", "--no-restore", "-c", "Release", "-tl:off", "-clp:ErrorsOnly")
+        check_diagnostics(client / "compiler.sarif", cases)
+        run(client, "bin/Release/" + tfm + "/Client.dll")
 
 
 if __name__ == "__main__":

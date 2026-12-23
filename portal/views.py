@@ -107,6 +107,8 @@ def example(product, t):
 <p>{t("上の定義を ImmutableArray&lt;int&gt; を使う形に置き換えると、両方の診断が消えます。",
       "Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.")}</p>
 <figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>
+<p>{t("リストの要素も検査します。<code>IImmutableList&lt;int&gt;</code> は無警告ですが、<code>IImmutableList&lt;int[]&gt;</code> は中の配列を書き換えられるため IMM001 になります。",
+      "The analyzer also checks the elements. <code>IImmutableList&lt;int&gt;</code> passes. <code>IImmutableList&lt;int[]&gt;</code> triggers IMM001 because each array can still change.")}</p>
 <div class="notice" role="note">{t("開発候補（未公開）。警告がなくても所有権やスレッド安全性は保証しません。",
                                   "Unpublished candidate. A clean build does not establish ownership or thread safety.")}</div>"""
     return body
