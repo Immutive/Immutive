@@ -1,8 +1,8 @@
-# 旧2リポジトリの廃止に向けた検証
+# 旧2リポジトリの凍結と移行記録の照合
 
 [作業状況 #7](https://github.com/Immutive/Immutive/issues/7) ・ [製品計画](roadmap.md) ・ [引継ぎ一覧](backlog.md) ・ [移行記録](transition.md)
 
-対象は Immutive/StructuralView と Immutive/ValueCollections。4製品の開発と配布の準備は Immutive/Immutive で続ける。組織の方針と共通実装を管理する Immutive/.github は対象外。以下の検査は旧リポジトリの停止・削除や新しい版の発行を実行しない。
+[StructuralView](https://github.com/Immutive/StructuralView) と [ValueCollections](https://github.com/Immutive/ValueCollections) は、GitHub のアーカイブ機能で公開のまま読み取り専用にする。過去の削除方針は撤回し、履歴、タグ、リリース、Issue と PR を残す。開発・新しい課題・変更提案は [Immutive/Immutive](https://github.com/Immutive/Immutive) に統合した。組織の方針を管理する Immutive/.github は対象外。実施状況は [#7](https://github.com/Immutive/Immutive/issues/7) に記録する。
 
 ## モノレポだけで照合できるもの
 
@@ -28,9 +28,22 @@ python3 -B eng/vc_baseline.py 1.0.0 "$(mktemp -d)/release"
 - `python3 -B eng/cutover.py` は旧19資産の照合に加え、モノレポの保護ルールとタグ名を確認する。`python3 -B portal/live.py` は [新サイト](https://immutive.github.io/Immutive/StructuralView/) の日英8経路を確認する。
 - `python3 -B eng/vc_baseline.py 1.0.2 "$(mktemp -d)/release"` は非表示の旧版を NuGet.org の版別 URL から取得する。現所有者が Immutive のみであること、署名付きファイルの SHA-256、署名以外の全エントリと旧原本の一致、署名、埋め込み PDB、Source Link 記録、隔離した利用側の復元と診断を検査する。検索一覧に依存しない。所有者欄の形式が変わった場合は照合を停止する。
 
-## 停止・削除の前に
+## 凍結の手順
 
-1. 旧側が読めるうちに `eng/upstream.py`、`eng/handover.py`、`eng/cutover.py`、`portal/live.py` をそれぞれ `python3 -B` と `--legacy` で実行する。最終の案内、旧タグの注釈・参照先、配布物、試作、旧サイト保管ブランチ、コメント、未移管の変更を照合する。差異は #7 で処理する。
-2. この検査用の保管物はリポジトリ全体のバックアップを兼ねない。旧タグのオブジェクト、未統合のブランチ・試作の内容、旧サイト保管ブランチ、移管一覧外の会話や必要な配布記録の退避先と復元結果を、削除前に個別に確認する。
-3. 旧側にアクセスできない条件で Linux・Windows の製品検査、配布候補の照合、サイト生成と復旧を確認する。新しいタグ、公開権限と実配布は[配布手順](release-route.md)で別に判定する。既存のパッケージや検証記録を上書きしない。
-4. 旧 URL からの転送は設けない。旧サイト、過去の案内リンクと配布済み DLL の旧 Source Link は削除後に取得不能になり得る。Source Link の検査が保証するのは埋め込み記録の一致まで。旧側の停止対象、未解決事項、削除の承認範囲と復元手順を #7 へ記録する。停止と削除はそれぞれ承認範囲を確認して行う。
+1. 旧側の main、移管先、試作、タグ、配布物と旧サイトを確認する。以下の4コマンドは読み取り専用。差異があれば #7 で内容を確認する。
+
+   ```sh
+   python3 -B eng/upstream.py --legacy
+   python3 -B eng/handover.py --legacy
+   python3 -B eng/cutover.py --legacy
+   python3 -B portal/live.py --legacy
+   ```
+
+2. [StructuralView #290](https://github.com/Immutive/StructuralView/pull/290) と [ValueCollections #108](https://github.com/Immutive/ValueCollections/pull/108) で追加した日英 README の統合案内を確認する。移行済みのコミットを保持し、概要欄の移管先やリンクはアーカイブ前に設定する。未処理の Issue・PR、進行中の配布と未移管の変更がないことを確認する。
+3. 管理者が各リポジトリの Settings → General → Danger Zone で **Archive this repository** を選ぶ。旧リポジトリとその内容は削除しない。旧 Pages の停止や転送の設定、パッケージ配布はこの操作に含めない。
+4. 各リポジトリの読み取り専用表示、統合案内、旧リリースへのアクセスを確認する。次の結果が両方とも `true` であることを確認し、実施日と先端コミットを #7 に記録する。
+
+   ```sh
+   gh api repos/Immutive/StructuralView --jq .archived
+   gh api repos/Immutive/ValueCollections --jq .archived
+   ```

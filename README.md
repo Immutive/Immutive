@@ -15,7 +15,7 @@
 
 ## 製品計画と移行
 
-[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの廃止条件](docs/retirement.md)
+[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの凍結手順](docs/retirement.md)
 
 ## 開発者向け
 

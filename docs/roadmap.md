@@ -2,7 +2,7 @@
 
 **次に検証するのは Immutability の診断範囲と利用者側のビルド負荷。** 並行して StructuralView の実機確認と ValueCollections の安定版保守を続ける。新製品の検討で既存製品の出荷を止めない。
 
-[計画の進捗 #6](https://github.com/Immutive/Immutive/issues/6) ・ [旧リポジトリ廃止 #7](https://github.com/Immutive/Immutive/issues/7)
+[計画の進捗 #6](https://github.com/Immutive/Immutive/issues/6) ・ [旧リポジトリ凍結 #7](https://github.com/Immutive/Immutive/issues/7)
 
 2026-12-23 JST からこのページを開発計画の正本とする。[旧製品構想 .github#7](https://github.com/Immutive/.github/issues/7) の比較調査・API 案・評価 ID は判断の根拠として保存する。MONO-01〜03 の[構成比較](measurements.md)を経て、[モノレポへの移行](transition.md)を決定した。個別の進捗・検証結果は[引継ぎ一覧](backlog.md)からたどる。
 

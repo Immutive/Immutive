@@ -4,7 +4,7 @@
 
 ## 現在の運用
 
-2026-12-22 JST、4製品の開発先を Immutive/Immutive に統一した。新規の Issue と PR はここで受け付け、[旧課題](backlog.md) の要件と会話は[原文](../evidence/legacy-transfers.json)と移管先の Issue から確認する。製品ごとの検査と版管理を続ける。通常の CI は旧2リポジトリの通信や存続に依存しない。[旧側の廃止手順](retirement.md)で退避と最終照合を扱う。
+2026-12-22 JST、4製品の開発先を Immutive/Immutive に統一した。新規の Issue と PR はここで受け付け、[旧課題](backlog.md) の要件と会話は[原文](../evidence/legacy-transfers.json)と移管先の Issue から確認する。製品ごとの検査と版管理を続ける。通常の CI は旧2リポジトリの通信や存続に依存しない。[旧リポジトリの凍結手順](retirement.md)で退避と最終照合を扱う。
 
 | 対象 | 記録と確認 |
 |---|---|
