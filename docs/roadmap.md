@@ -8,14 +8,14 @@
 
 ## 4製品の現在地
 
-[製品台帳](../eng/products.json)の9パッケージ ID には未公開の候補も含む。StructuralView.Validation が Invariants を参照するため、Invariants の変更時には両製品を検査する。[版とリリース](routing.md)は製品ごとに決める。
+[製品台帳](../eng/products.json)の9パッケージ ID には未公開の候補も含む。StructuralView.Validation が Invariants を参照するため、Invariants の変更時には両製品を検査する。[検査範囲](routing.md)と[公開対象](release-route.md)は別に決める。現在の main 先端に製品タグを push すると、その製品・版だけを CI の検査と添付照合の成功後に GitHub Release で公開する。
 
 | 製品と目的 | 確認済みの範囲 | 次の判断に必要なこと |
 |---|---|---|
 | [StructuralView](https://github.com/Immutive/Immutive/issues/8) ・同じスキーマで取得、比較、編集、検証、表示 | Core v0.4.0 は一覧非表示・非推奨。開発版は Core、Validation、Editing、Blazor、WPF、WinForms の6件 | 下記の実機結果から v1 の保証範囲を選び、候補版で再検証する |
 | [Invariants](../products/StructuralView/src/Immutive.Invariants/) ・不変条件を満たすモデルの生成 | 独立パッケージ。生成した `Create` / `TryCreate` と診断を利用可能 | 単独導入と Validation 連携の両方を確認。部分更新の採否は別に決める |
 | [ValueCollections](https://github.com/Immutive/Immutive/issues/17) ・値等価性を持つ不変コレクション | v1.0.1 と v1.0.2 は一覧非表示・非推奨。1.x の契約を維持 | [公開契約と Analyzer](https://github.com/Immutive/Immutive/issues/18)の変更時に等価性、所有権移管、診断を再検査し、1.0.0 実パッケージと API を照合する |
-| [Immutability](../products/Immutability/README.md) ・到達可能な可変状態の静的診断 | `0.1.0-dev.1` は未公開の開発候補。可変を IMM001、未確認を IMM002 として区別 | 外部型を信頼する条件、対応環境、診断契約を確定する。無警告でもスレッド安全性は保証しない |
+| [Immutability](../products/Immutability/README.ja.md) ・到達可能な可変状態の静的診断 | `1.0.0-preview.1` は一般試用向けの候補。標準と ValueCollections の型引数を検査し、利用者の明示的な前提を扱う | [初回タグ](immutability-release.md)はユーザーの作成待ち。タグの CI で検査・公開後に利用側の復元を確認する。NuGet.org は安定後に判断する |
 
 ### StructuralView の受入順
 
@@ -53,5 +53,5 @@
 ## 進捗を更新する場所
 
 - 着手時は[モノレポの Issue](https://github.com/Immutive/Immutive/issues)で既存の受入 ID を引き継ぎ、期待する動作、試験名、対象コミット、測定条件、結果と未確認範囲を対応付ける。採否・優先順・再開条件が変わったらこのページを更新する。
-- [品質台帳](../assurance/README.md)の候補と配布済みの記録を区別する。版別報告の拡充は[組織の品質計画 E0〜E7](https://github.com/Immutive/.github/issues/8)と照合する。運用の切替・復帰は[移行手順](transition.md)で管理する。
+- [品質台帳](../assurance/README.ja.md)の候補と配布済みの記録を区別する。版別報告の拡充は[組織の品質計画 E0〜E7](https://github.com/Immutive/.github/issues/8)と照合する。運用の切替・復帰は[移行手順](transition.md)で管理する。
 - 実例で結論が分かれる判断は[判断手順](understanding.md)に従い、通常は一度に1件に絞る。採用判断、公開承認、旧経路の停止を個別に記録する。

@@ -28,7 +28,7 @@ In `website/quickstart/Program.cs`, change the second X coordinate of B from 25 
 ## Add references to your app {#packages}
 
 <!-- next -->
-Use source references for this development build. The earlier NuGet packages are unlisted. Adapt the `ProjectReference` paths in the extracted `website/quickstart/Sample.props` to your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
+This example uses source references. The earlier NuGet packages are unlisted. Adapt the `ProjectReference` paths in the extracted `website/quickstart/Sample.props` to your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
 <!-- /next -->
 <!-- stable -->
 The sample pins its NuGet dependencies to this release. Use the same versions in your projects.

@@ -7,7 +7,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Immutive.Immutability.Analyzers</AssemblyName>
     <PackageId>Immutive.Immutability</PackageId>
-    <Description>Opt-in C# diagnostics for mutable and unverified instance state. Development candidate.</Description>
+    <Description>Enforce immutability at build time. Treat IMM001 and IMM002 as errors to reject mutable or unverified state in C# types marked with [Immutable].</Description>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/Immutability</PackageProjectUrl>
+    <PackageTags>roslyn;analyzer;immutability;immutable;csharp;source-generator</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
@@ -21,6 +23,7 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../README.ja.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

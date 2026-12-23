@@ -15,13 +15,10 @@ def product_source(commit, view="blob"):
     return f"{REPO}/{view}/{commit}/products/StructuralView"
 
 
-def products(lang, local, invariants):
-    links = {"Immutive": PORTAL + ("ja/" if lang == "ja" else ""), "StructuralView": local}
-    if invariants:
-        links["Invariants"] = local + "invariants/"
-    readme = "README.ja.md" if lang == "ja" else "README.md"
-    links["ValueCollections"] = f"{REPO}/blob/main/products/ValueCollections/{readme}"
-    return links
+def products(lang):
+    locale = "ja/" if lang == "ja" else ""
+    return {"Immutive": PORTAL + locale, **{name: PORTAL + name + "/" + locale
+            for name in ("StructuralView", "Invariants", "ValueCollections", "Immutability")}}
 
 
 def dress_report(path, revision):

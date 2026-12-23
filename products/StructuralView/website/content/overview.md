@@ -62,7 +62,7 @@ For example, add Editing to a model library with rules and drafts, and Blazor to
 In one project, choose the smallest reference that covers your use case. If you cannot use the generator, consider [explicit definitions or reflection](../concepts/#sources).
 
 <!-- next -->
-**Trying development code?** This graph corresponds to the displayed commit. See [Install and run](../guide/#packages) for published Core support, development project references and generator setup.
+**Building from source?** This graph corresponds to the displayed commit. See [Install and run](../guide/#packages) for Core support, project references and generator setup.
 <!-- /next -->
 <!-- stable -->
 Use the commands in [Install and run](../guide/#packages) to add packages at this version.

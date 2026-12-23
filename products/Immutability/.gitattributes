@@ -1,0 +1,4 @@
+# Compare the same package bytes on Windows and Linux.
+README.md text eol=lf
+README.ja.md text eol=lf
+LICENSE text eol=lf

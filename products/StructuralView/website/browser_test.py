@@ -177,7 +177,16 @@ def introduction(page, base, snippets, lang, packages):
         present = "Immutive.StructuralView." + feature in packages
         if (term in hero.inner_text()) != present:
             raise AssertionError(f"Landing page does not match release for {feature}")
-    expect(page.locator("#primary > a")).to_have_count(3)
+    expect(page.locator("#primary > a")).to_have_text(
+        ["チュートリアル", "ガイド", "API", "品質評価"] if lang == "ja"
+        else ["Tutorial", "Guide", "API", "Quality"])
+    if page.locator("#menu").is_visible():
+        page.locator("#menu").press("Enter")
+    page.locator('#primary > a[href$="#quality"]').press("Enter")
+    expect(page).to_have_url(base + "#quality")
+    expect(page.locator("#quality")).to_be_in_viewport()
+    expect(page.locator('.product-quality a[href$="api/coverage/"]')).to_be_visible()
+    page.goto(base)
     expect(page.locator(".try-next a[href$='playground/?scope=time']")).to_be_visible()
     expect(page.locator(".try-next a[href$='examples/']")).to_be_visible()
     expect(page.locator(".prerequisite a[href$='adoption/#manual']")).to_be_visible()
@@ -656,8 +665,11 @@ def navigation(page, base, lang, packages):
         expect(home).to_be_visible()
         page.keyboard.press("Tab")
         expect(home).to_be_focused()
-        expect(page.locator(".switcher a[href$='/invariants/']")).to_have_count(
-            int("Immutive.Invariants" in packages))
+        for product in ("StructuralView", "Invariants", "ValueCollections", "Immutability"):
+            target = f"https://immutive.github.io/Immutive/{product}/" + ("ja/" if lang == "ja" else "")
+            expect(page.locator(f'.switcher a[href="{target}"]')).to_have_text(product)
+        if "Immutive.Invariants" in packages:
+            expect(page.locator(".sidebar a[href$='/invariants/']").first).to_have_count(1)
         page.keyboard.press("Escape")
         expect(toggle).to_be_focused()
         expect(home).to_be_hidden()

@@ -4,11 +4,13 @@
 
 [日本語](README.ja.md) · [Tutorial](https://immutive.github.io/Immutive/StructuralView/) · [Guides](https://immutive.github.io/Immutive/StructuralView/concepts/) · [API](https://immutive.github.io/Immutive/StructuralView/api/)
 
-StructuralView uses one type-safe schema to read immutable C# models, compare snapshots, display trees and tables, and [generate multilingual reports](https://immutive.github.io/Immutive/StructuralView/display/#language). In the development preview, you can [edit a draft](https://immutive.github.io/Immutive/StructuralView/next/editing/) and [validate input](https://immutive.github.io/Immutive/StructuralView/next/editing/#validate) while keeping the original intact.
+See exactly what changed in your model.
+
+Use one schema to compare immutable C# models, show changes in trees and tables, and [generate multilingual reports](https://immutive.github.io/Immutive/StructuralView/display/#language). In the development build, use the same schema to [edit a draft](https://immutive.github.io/Immutive/StructuralView/next/editing/) and [validate input](https://immutive.github.io/Immutive/StructuralView/next/editing/#validate) without changing the original.
 
 Until v1.0 ships, the site covers the development build. Use a list of points to define a schema, [select a point by ID](https://immutive.github.io/Immutive/StructuralView/selection/) and [compare snapshots](https://immutive.github.io/Immutive/StructuralView/comparison/).
 
-[Invariants quality evidence](https://immutive.github.io/Immutive/StructuralView/next/invariants/#quality) covers generated size, build cost and test scope for the development candidate.
+[Invariants quality evidence](https://immutive.github.io/Immutive/Invariants/next/#quality) covers generated size, build cost and test scope for the development candidate.
 
 ## Try the development build
 

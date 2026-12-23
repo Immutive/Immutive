@@ -1,0 +1,197 @@
+# Immutive.Immutability
+
+[English](README.md)
+
+**データ構造の不変性をビルドの合格条件にできます。**
+
+`[Immutable]` を付けた型に配列を追加すると、既定では警告が出ます。[警告をエラーに設定](#不変性のルールをビルドで強制する)すれば、可変な状態がある場合も、不変性を確認できない場合もビルドが失敗します。
+
+## 新しいプロジェクトで試す
+
+`1.0.0-preview.1` は診断規則や対応環境が変わる可能性のあるプレビューです。[GitHub Releases](https://github.com/Immutive/Immutive/releases) で公開後は添付のパッケージを、公開前はこの README と同じコミットからビルドしたものを使ってください。実行時 DLL は追加されません。
+
+空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-preview.1.nupkg` を保存します。
+
+`local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
+
+**Demo.csproj**
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0-preview.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
+```
+
+**Models.cs**
+
+配列はレコード生成後も変更できます。読み取り専用のインターフェイスからは、背後の実装が不変か判断できません。最後の例では要素も配列も不変です。
+
+```csharp
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Immutive.Immutability;
+
+[Immutable] sealed record OptedIn(int[] Items);           // IMM001
+[Immutable] sealed record View(IReadOnlyList<int> Items); // IMM002
+[Immutable] sealed record Snapshot(ImmutableArray<int> Items); // OK
+```
+
+```sh
+dotnet restore Demo.csproj --source ./local-feed
+dotnet build Demo.csproj --no-restore
+```
+
+| 型 | ビルド結果 |
+|---|---|
+| `OptedIn` | **IMM001** 配列の要素を書き換えられます。 |
+| `View` | **IMM002** 実装の不変性を確認できません。 |
+| `Snapshot` | どちらの警告も出ません。 |
+
+`OptedIn` と `View` のメンバーを `ImmutableArray<int>` に変更し、もう一度ビルドすると両方の警告が消えます。要素も検査するため、`ImmutableArray<byte>` は無警告ですが、`ImmutableArray<byte[]>` には IMM001 が出ます。
+
+既存のプロジェクトでは上記の `PackageReference` を追加し、既存の復元元にローカルフォルダーを追加してください。例の `--source` は、このプロジェクトの復元元を1か所に限定します。
+
+### 不変性のルールをビルドで強制する
+
+`Models.cs` を最初の例に戻し、`Demo.csproj` と同じフォルダーの `.editorconfig` に次の設定を追加します。
+
+```ini
+[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error
+```
+
+元の例では `OptedIn` と `View` がエラーになり、ビルドが失敗します。両方の `Items` を `ImmutableArray<int>` に直すと成功します。
+
+検査の範囲は[静的な判定基準](#静的な判定基準)に従います。`[AssumeImmutable]` で信頼した型の内部は検査しません。
+
+## 不変性の定義
+
+**不変**とは、構築後にインスタンスが表す値が変わらないことです。`readonly` でフィールドの再代入を防いでも、参照先の配列は書き換えられます。こうした浅い保護を超えて、要素や参照先まで含めた深い不変性を検査します。
+
+### 形式的な定義
+
+型 `T` の契約に基づき、何を値として観測するかを先に固定します。例えばリストの値は、順序を含む要素の値の列です。各要素が配列なら、その内容も含みます。内部キャッシュのように値に影響しない実装の詳細は含めません。
+
+| 記号 | 意味 |
+|---|---|
+| `Init(T)` | 正しく構築を終えた直後のインスタンスと状態の組すべて。インターフェイスでは契約に従うすべての実装を含みます。 |
+| `Reach(x, s₀)` | 同じ `x` が生存する間に、`s₀` から許された操作を有限回行って到達できる全状態。別の参照や別スレッドからの契約内の操作も含みます。 |
+| `V_T(x, s)` | 状態 `s` において `x` が表す論理値。等号は `Equals` の実装にかかわらず、この値の同一性を表します。 |
+
+型の不変性を次のように定めます。これは各インスタンスの生成時から、すべての到達可能な状態で成り立つ条件です。変数に別の値を再代入しても、元の `x` 自体を変更したことにはなりません。
+
+```text
+Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
+                 V_T(x, s) = V_T(x, s₀)
+```
+
+**反例**　リストに配列 `a = [1]` を格納してから、呼び出し側が `a[0] = 2` を実行すると、同じリストの論理値が `[[1]]` から `[[2]]` に変わります。一方、`IImmutableList<int>.Add(2)` が新しいリストを返しても、元のリストの値は変わりません。
+
+## 静的な判定基準
+
+解析器はすべての実行経路を証明できません。代わりに宣言型とフィールドから、以下の規則で判定します。無警告は契約と前提のもとでの検査結果であり、上の式の証明ではありません。
+
+`[Immutable]` を付けた型ごとに、次の表の上から順に判定します。警告はその型名に付きます。可変と未確認が混在すれば IMM001 を優先します。
+
+| 判定 | 条件 |
+|---|---|
+| **IMM001** 可変 | 書き換え可能なインスタンスフィールド、`set` 付き自動プロパティ、フィールド形式のインスタンスイベント、書き込み可能な `ref`、配列、既知の可変コレクション。 |
+| **IMM002** 未確認 | 未認識の型、未確定の型引数、継承可能なクラス、`object` 以外を継承するクラス、`readonly ref readonly` フィールド、探索上限。 |
+| 無警告 | 検査対象がすべて規則または明示した前提を満たした場合。 |
+
+結果を `OK < IMM002 < IMM001` の順に並べます。`[Immutable]` では**型自身の判定**と各インスタンスフィールドの判定の最大値を取ります。型自身は構造体か、`object` を直接継承する `sealed` クラスなら `OK`、それ以外は `IMM002` です。フィールドがなくても継承可能なクラスは未確認です。再束縛できる `ref readonly` フィールドは書き換え可能なので `IMM001` になります。
+
+認識したコンテナーや明示的に信頼した型では、内部フィールドを調べずに、外側の型を含むすべての型引数の判定の最大値を取ります。型引数がなければ `OK` です。
+
+探索上限内での型 `T` の判定を `D(T)` と書きます。
+
+```text
+D(IImmutableDictionary<K, V>) = max(D(K), D(V))
+D(IImmutableDictionary<int, byte[]>) = max(OK, IMM001) = IMM001
+```
+
+`[Immutable]` を付けた構造体とクラスでは、非公開のインスタンスフィールドもたどります。判定は保守的で、インスタンスが表す値に影響しないキャッシュも、書き換え可能なら警告します。深さ64に達した経路や、起点・コンテナー・明示的に信頼した型を含む異なる検査対象4,096件の上限を超える探索は未確認になります。
+
+同じ検査で同じ型を同じ深さ以下ですでに訪れていれば、その結果を共有し、再帰を止めます。静的状態、任意の getter の動作、所有権、危険な操作、スレッド安全性、参照の循環の有無は検査しません。
+
+## 認識する型
+
+次のスカラー型と列挙型を認識します。`Nullable<T>` は `T` を検査します。
+
+`bool`, `char`, `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `float`, `double`, `decimal`, `string`, `Guid`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `TimeSpan`
+
+### スナップショット
+
+下表の型ではコレクション自体の不変性を契約として受け入れ、**すべての型引数**を再帰的に検査します。要素だけでなく、辞書のキーと値、優先度付きキューの優先度も含みます。例えば `IImmutableList<int>` は無警告、`IImmutableList<int[]>` は IMM001 です。
+
+| System.Collections.Immutable | 型 |
+|---|---|
+| 具象型 | `ImmutableArray<T>`, `ImmutableList<T>`, `ImmutableStack<T>`, `ImmutableQueue<T>`, `ImmutableHashSet<T>`, `ImmutableSortedSet<T>`, `ImmutableDictionary<TKey, TValue>`, `ImmutableSortedDictionary<TKey, TValue>` |
+| インターフェイス | `IImmutableList<T>`, `IImmutableStack<T>`, `IImmutableQueue<T>`, `IImmutableSet<T>`, `IImmutableDictionary<TKey, TValue>` |
+
+| Immutive.ValueCollections 1.x | 具象型 | インターフェイス |
+|---|---|---|
+| 共通 | — | `IValueCollection<T>`, `IValueSequence<T>` |
+| リスト | `ValueArray<T>`, `ValueList<T>` | `IValueList<T>` |
+| スタックとキュー | `ValueStack<T>`, `ValueQueue<T>`, `ValueDeque<T>` | `IValueStack<T>`, `IValueQueue<T>`, `IValueDeque<T>` |
+| 集合 | `ValueSet<T>`, `ValueHashSet<T>`, `ValueFrozenSet<T>`, `ValueSortedSet<T>` | `IValueSet<T>`, `IValueSortedSet<T>` |
+| 辞書 | `ValueDictionary<TKey, TValue>`, `ValueHashDictionary<TKey, TValue>`, `ValueFrozenDictionary<TKey, TValue>`, `ValueSortedDictionary<TKey, TValue>`, `ValueSortedArrayDictionary<TKey, TValue>`, `ValueOrderedDictionary<TKey, TValue>` | `IValueDictionary<TKey, TValue>`, `IValueSortedDictionary<TKey, TValue>`, `IValueOrderedDictionary<TKey, TValue>` |
+| 複数値 | `ValueMultiMap<TKey, TValue>` | `IValueMultiMap<TKey, TValue>` |
+| 優先度付きキュー | `ValuePriorityQueue<TElement, TPriority>` | `IValuePriorityQueue<TElement, TPriority>` |
+
+判定には宣言型を使います。たとえば `IImmutableList<T>` として受け取る場合は、実装が契約を守り、比較器の結果も安定していることが前提です。独自の実装型を直接宣言した場合は、インターフェイスを実装していても自動的に信頼しません。型名に `Immutable` が含まれるだけでも同様です。
+
+### 可変コレクション
+
+次の型は型引数にかかわらず IMM001 になります。ビルダーを保持する代わりに、構築後のスナップショットを保存してください。
+
+| 名前空間 | 型 |
+|---|---|
+| `System.Collections.Generic` | `List<T>`, `Dictionary<TKey, TValue>`, `HashSet<T>`, `Queue<T>`, `Stack<T>` |
+| `System.Collections.Immutable` | `ImmutableArray<T>.Builder`, `ImmutableList<T>.Builder`, `ImmutableHashSet<T>.Builder`, `ImmutableSortedSet<T>.Builder`, `ImmutableDictionary<TKey, TValue>.Builder`, `ImmutableSortedDictionary<TKey, TValue>.Builder` |
+| `Immutive.ValueCollections` 1.x | `ValueListBuilder<T>`, `ValueSetBuilder<T>`, `ValueDictionaryBuilder<TKey, TValue>`, `ValueOrderedDictionaryBuilder<TKey, TValue>`, `ValueStackBuilder<T>`, `ValueQueueBuilder<T>`, `ValueDequeBuilder<T>`, `ValueMultiMapBuilder<TKey, TValue>`, `ValuePriorityQueueBuilder<TElement, TPriority>` |
+
+## 自分で確認した型を指定する
+
+**誤った宣言は可変状態を見逃す原因になります。** `[AssumeImmutable]` は型の内部の検査を省きます。値を凍結したり、実行時に検証したりする機能はありません。自分で実装を検査できる型には、まず `[Immutable]` を使ってください。
+
+- クラス・構造体・インターフェイスの宣言に `[AssumeImmutable]` を付けます。インターフェイスなら、渡されるすべての実装が契約を守ることを引き受けます。
+- 外部型には利用側で `[assembly: AssumeImmutable(typeof(ExternalType))]` を指定します。`typeof(Box<int>)` はその型だけ、`typeof(Box<>)` はすべての型引数の組み合わせに適用されます。
+
+前提は現在のコンパイルに限られ、派生型や実装型には継承されません。`[Immutable]` があればそちらが優先されます。型引数は引き続き検査し、配列や既知の可変型の判定は上書きできません。
+
+### 型引数の違いを試す
+
+上の `Models.cs` を次の内容に置き換えて再ビルドします。`Version` と `PartId`、および `KeyValuePair` 自体を信頼した場合でも、値が配列なら警告が出ます。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Immutive.Immutability;
+
+[assembly: AssumeImmutable(typeof(Version))]
+[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]
+
+[AssumeImmutable] sealed record PartId(string Text);
+
+[Immutable] sealed record Catalog(IImmutableList<PartId> Parts, Version Revision); // OK
+[Immutable] sealed record Entry(KeyValuePair<PartId, int> Pair); // OK
+[Immutable] sealed record BufferEntry(KeyValuePair<PartId, byte[]> Pair); // IMM001
+[Immutable] sealed record OpenCatalog(IReadOnlyList<PartId> Parts); // IMM002
+[Immutable] sealed record Draft(ImmutableList<PartId>.Builder Parts); // IMM001
+```
+
+`Catalog` と `Entry` は無警告です。`BufferEntry` の配列と `Draft` のビルダーは書き換えられるため IMM001 になります。`OpenCatalog` はリスト自体が後から変わらないかを確認できないため IMM002 になります。
+
+## 導入時の注意
+
+- 生成器は利用側の `Immutive.Immutability` 名前空間に `ImmutableAttribute` と `AssumeImmutableAttribute` を `internal` で定義します。旧試作のグローバル属性は削除し、新しい属性を使ってください。上の `OptedIn` で IMM001 が出ることを確認します。
+- 対象は C# 14 のコマンドラインビルドです。確認する組み合わせは Linux と Windows 上の .NET SDK 10.0.405（net10.0）と 11.0.101（net11.0）です。IDE のライブ診断、これより古いホスト、配布済み版との互換性は未確認です。

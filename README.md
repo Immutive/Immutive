@@ -1,27 +1,27 @@
 # Immutive
 
-.NET のイミュータブルなデータを作り、比較し、編集するためのライブラリ群です。
+Edit data without losing the original and see exactly what changed. Immutive is a family of .NET libraries for immutable models.
 
-[製品ガイド（日本語）](https://immutive.github.io/Immutive/ja/) ・ [English](https://immutive.github.io/Immutive/)
+[日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
 
-**4製品の開発先はこのリポジトリです。** [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
-
-| 製品 | できること | 開発と利用 |
+| Product | What it does | Resources |
 |---|---|---|
-| StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |
-| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/invariants/) |
-| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [実行例](products/ValueCollections/examples/QuickStart/) |
-| Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
+| StructuralView | See exactly what changed in a model. | [Guide](https://immutive.github.io/Immutive/StructuralView/) · [Source](products/StructuralView/) |
+| Invariants | Create only valid models. | [Guide](https://immutive.github.io/Immutive/Invariants/) · [Source](products/StructuralView/src/Immutive.Invariants/) |
+| ValueCollections | Compare immutable collections by content. | [Guide](https://immutive.github.io/Immutive/ValueCollections/) · [API](https://immutive.github.io/Immutive/ValueCollections/api/) · [Example](products/ValueCollections/examples/QuickStart/) |
+| Immutability | Enforce immutability at build time. | [Guide](https://immutive.github.io/Immutive/Immutability/) · [Diagnostic rules](products/Immutability/README.md) · [Prototype comparison](docs/immutability-gap.md) |
 
-## 製品計画と移行
+All four libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks, versions and [GitHub Releases](https://github.com/Immutive/Immutive/releases). StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
-[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの凍結手順](docs/retirement.md)
+## Roadmap and migration
 
-## 開発者向け
+[Product plans](docs/roadmap.md) · [Issue mapping](docs/backlog.md) · [Pages](docs/pages-route.md) · [Release checks](docs/release-route.md) · [Archived repositories](docs/retirement.md) · [Migration record](https://github.com/Immutive/Immutive/issues/3)
 
-- [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
-- [品質をパッケージごとに確認する](assurance/README.md) ・ [統合サイトをプレビューする](portal/README.md)
-- [移行元の履歴](docs/provenance.md) ・ [既存 Issue と PR](docs/backlog.md) ・ [正式移行の条件と復帰](docs/transition.md)
-- [Immutability の開発を使った比較実験](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) ・ [CI と運用の比較](docs/measurements.md)
+## Development
 
-各製品のライセンスおよび NOTICE は製品ディレクトリに保持しています。
+- [Organization policy](https://github.com/Immutive/.github/blob/main/policy/development.md) · [Contributor instructions](AGENTS.md) · [Product CI](docs/routing.md)
+- [Check package quality](assurance/README.md) · [Preview the site](portal/README.md)
+- [Repository history](docs/provenance.md) · [Migration and recovery](docs/transition.md)
+- [Immutability development trial](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) · [CI measurements](docs/measurements.md) · [Design example](docs/understanding.md)
+
+Some internal project records are in Japanese. Each product directory contains the applicable license and notices.

@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Immutive.StructuralView.Validation</AssemblyName>
     <RootNamespace>Immutive.StructuralView.Validation</RootNamespace>
-    <Description>Schema-based validation for immutable models.</Description>
+    <Description>Check individual fields and cross-field rules before accepting a model.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -17,6 +17,5 @@
     <Compile Include="../Immutive.Invariants/RuleMessage.cs" Link="Shared/RuleMessage.cs" />
     <InternalsVisibleTo Include="Immutive.StructuralView.Editing" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

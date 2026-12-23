@@ -1,37 +1,197 @@
 # Immutive.Immutability
 
-C# の型に [Immutable] を付けて、インスタンスフィールドに到達可能な可変状態と未確認の型をビルド時に区別します。開発候補です。NuGet.org では公開していません。
+[日本語](README.ja.md)
 
-## 明細を外から書き換えられるか
+**Enforce immutability at build time.**
 
-ローカルの検証用フィードに開発候補を用意したプロジェクトで、次の参照を追加します。配列の要素は、レコードを生成した後でも変更できます。読み取り専用のインターフェイスでも、背後の実装が不変かは判断できません。
+Adding an array to a type marked with `[Immutable]` triggers a warning by default. [Treat warnings as errors](#enforce-the-rules-in-your-build) to fail the build when a type breaks the immutability rules or the analyzer cannot verify it.
+
+## Try it in a new project
+
+Diagnostic rules and supported hosts may change during the preview. Use the package attached to `1.0.0-preview.1` on [GitHub Releases](https://github.com/Immutive/Immutive/releases) once published. Until then, build it from the same commit as this README. It adds no runtime DLL.
+
+Start with an empty working directory. Save `Immutive.Immutability.1.0.0-preview.1.nupkg` in a subdirectory named `local-feed/`.
+
+Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
+
+**Demo.csproj**
 
 ```xml
-<PackageReference Include="Immutive.Immutability" Version="0.1.0-dev.1" PrivateAssets="all" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0-preview.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
 ```
+
+**Models.cs**
+
+An array allows writes after construction. A read-only interface hides the implementation. The last example uses an immutable array of immutable elements.
 
 ```csharp
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Immutive.Immutability;
 
-[Immutable] sealed record OptedIn(int[] Items);        // IMM001
+[Immutable] sealed record OptedIn(int[] Items);           // IMM001
 [Immutable] sealed record View(IReadOnlyList<int> Items); // IMM002
 [Immutable] sealed record Snapshot(ImmutableArray<int> Items); // OK
 ```
 
-`OptedIn` は書き換えられるため IMM001、`View` は確かめられないため IMM002 です。`Snapshot` のように不変の配列と検査可能な要素型を組み合わせると、この2つの診断は出ません。
+```sh
+dotnet restore Demo.csproj --source ./local-feed
+dotnet build Demo.csproj --no-restore
+```
 
-## Can a caller modify the items?
+| Type | Build result |
+|---|---|
+| `OptedIn` | **IMM001** The array can be modified. |
+| `View` | **IMM002** The implementation’s immutability is unknown. |
+| `Snapshot` | Neither warning is expected. |
 
-Use the local development package shown above. An array allows writes after construction (IMM001). A read-only interface hides the implementation, so the analyzer cannot establish immutability (IMM002). The last record uses an immutable array of integers. Neither diagnostic is expected.
+Change the member types in `OptedIn` and `View` to `ImmutableArray<int>` and rebuild to clear both warnings. The analyzer checks elements too. An `ImmutableArray<byte>` passes, while an `ImmutableArray<byte[]>` triggers IMM001.
 
-## 検査範囲
+For an existing project, add the `PackageReference` above and keep your current sources when adding the local folder. The sample’s `--source` restricts that restore to one directory.
 
-Analyzer とソース生成器を同梱します。属性は利用側のアセンブリ内に internal で生成されます。属性の定義は不要です。従来の試作のグローバル属性とは別の型です。意図的に検査対象にしたい型にのみ属性を付けてください。ランタイム DLL は追加しません。
+### Enforce the rules in your build
 
-- IMM001 は書き換え可能なフィールド（非公開キャッシュ、set 付き自動プロパティを含む）、配列、List、Dictionary、HashSet、Queue、Stack を検出します。
-- IMM002 は未確認の外部型、型引数、継承可能なクラス、object 以外を継承するクラス、探索の上限（深さ64、対象の型4,096件）などを示します。確認できた可変状態が同時にあれば IMM001 を優先します。
-- bool、int、long、decimal、double、string、enum、Guid、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan を認識します。Nullable、ImmutableArray、ImmutableList は要素を検査します。属性付き構造体と sealed クラスは静的フィールドを除いて検査します。同じ型が再び現れた場合は既に同じ深さか浅い位置で検査した結果を使います。書き込み可能な ref フィールドは IMM001、読み取り専用の参照先は IMM002 とします。
-- 静的状態、任意の getter、参照先の所有権、危険な操作、スレッド安全性、インスタンスの非循環性は保証しません。無警告は検査範囲内の結果です。
-- 試験環境は Linux、.NET SDK 10.0.405 / 11.0.101。最小ホスト、IDE、Windows、公開版互換性と外部配布は未検証です。
+Restore the original `Models.cs` and add these settings to a file named `.editorconfig` next to `Demo.csproj`.
+
+```ini
+[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error
+```
+
+The original example now fails to build with errors on `OptedIn` and `View`. Change both `Items` members to `ImmutableArray<int>` and the build succeeds.
+
+The build enforces the [static decision rules](#static-decision-rules). It trusts the internals of types you mark with `[AssumeImmutable]`.
+
+## Definition of immutability
+
+**Immutable** means that the logical value of an instance stays the same after construction. A `readonly` field provides shallow protection against reassignment. Someone holding the same array can still change its contents. The analyzer checks for deep immutability by following elements and referenced objects.
+
+### Formal definition
+
+First fix what counts as a value under the contract of type `T`. A list represents the ordered sequence of its elements’ values, including the contents of any arrays they contain. Implementation details such as a cache that cannot affect the value are excluded.
+
+| Symbol | Meaning |
+|---|---|
+| `Init(T)` | All pairs of an instance and its state immediately after valid construction. For an interface, this includes every conforming implementation. |
+| `Reach(x, s₀)` | All states reachable from `s₀` by a finite sequence of permitted operations while the same `x` remains live. This includes operations through aliases and on other threads. |
+| `V_T(x, s)` | The logical value of `x` in state `s`. Equality compares these values independently of how `Equals` is implemented. |
+
+A type is immutable exactly when the following invariant holds for every instance in every reachable state. Assigning another value to a variable does not itself mutate the original `x`.
+
+```text
+Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
+                 V_T(x, s) = V_T(x, s₀)
+```
+
+**Counterexample.** Store an array `a = [1]` in a list. A caller can write `a[0] = 2` through the original reference. The same list’s logical value changes from `[[1]]` to `[[2]]`. Calling `IImmutableList<int>.Add(2)` returns a new list and preserves the original list’s value.
+
+## Static decision rules
+
+The analyzer approximates the invariant using declared types and fields. A clean result is conditional on the contracts and assumptions below. It does not prove the formula for all executions.
+
+For each type marked `[Immutable]`, use the first applicable row. A warning points to the type name. When mutable and unknown state coexist, IMM001 takes precedence.
+
+| Result | Condition |
+|---|---|
+| **IMM001** Mutable | Writable instance fields, auto-properties with a `set` accessor, field-like instance events, writable `ref` fields, arrays or known mutable collections. |
+| **IMM002** Unknown | Unrecognized types, unresolved type arguments, unsealed classes, classes with a base other than `object`, `readonly ref readonly` fields or traversal limits. |
+| No warning | All inspected state passes under the rules and any explicit assumptions. |
+
+Order the outcomes as `OK < IMM002 < IMM001`. For `[Immutable]`, take the maximum of the **type’s own result** and those of its instance fields. A struct or a `sealed` class deriving directly from `object` starts at `OK`. Other types start at `IMM002`, including unsealed classes with no fields. A reassignable `ref readonly` field triggers `IMM001`.
+
+For recognized containers and explicitly trusted types, take the maximum over all type arguments, including those on enclosing types, in place of checking internal fields. With no type arguments the result is `OK`.
+
+Let `D(T)` denote the result for type `T` within the traversal limits.
+
+```text
+D(IImmutableDictionary<K, V>) = max(D(K), D(V))
+D(IImmutableDictionary<int, byte[]>) = max(OK, IMM001) = IMM001
+```
+
+For structs and classes marked `[Immutable]`, the analyzer inspects private instance fields too. It conservatively flags a writable cache even if the cache never changes the logical value. A path reaching depth 64 or a traversal exceeding 4,096 distinct inspected types, including the root, containers and explicitly trusted types, yields an unknown result.
+
+Within one check, a type already visited at the same or a shallower depth contributes only once, stopping recursion. Static state, arbitrary getter behavior, ownership, unsafe operations, thread safety and the absence of reference cycles are outside the check.
+
+## Recognized types
+
+The analyzer accepts enums and the following scalar types. For `Nullable<T>`, it checks `T`.
+
+`bool`, `char`, `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `float`, `double`, `decimal`, `string`, `Guid`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `TimeSpan`
+
+### Snapshots
+
+For the declared types below, the analyzer accepts the collection’s snapshot contract and recursively checks **every type argument**. This includes dictionary keys and values and queue priorities as well as elements. For example, `IImmutableList<int>` passes and `IImmutableList<int[]>` triggers IMM001.
+
+| System.Collections.Immutable | Types |
+|---|---|
+| Concrete | `ImmutableArray<T>`, `ImmutableList<T>`, `ImmutableStack<T>`, `ImmutableQueue<T>`, `ImmutableHashSet<T>`, `ImmutableSortedSet<T>`, `ImmutableDictionary<TKey, TValue>`, `ImmutableSortedDictionary<TKey, TValue>` |
+| Interfaces | `IImmutableList<T>`, `IImmutableStack<T>`, `IImmutableQueue<T>`, `IImmutableSet<T>`, `IImmutableDictionary<TKey, TValue>` |
+
+| Immutive.ValueCollections 1.x | Concrete | Interfaces |
+|---|---|---|
+| Shared | — | `IValueCollection<T>`, `IValueSequence<T>` |
+| Lists | `ValueArray<T>`, `ValueList<T>` | `IValueList<T>` |
+| Stacks and queues | `ValueStack<T>`, `ValueQueue<T>`, `ValueDeque<T>` | `IValueStack<T>`, `IValueQueue<T>`, `IValueDeque<T>` |
+| Sets | `ValueSet<T>`, `ValueHashSet<T>`, `ValueFrozenSet<T>`, `ValueSortedSet<T>` | `IValueSet<T>`, `IValueSortedSet<T>` |
+| Dictionaries | `ValueDictionary<TKey, TValue>`, `ValueHashDictionary<TKey, TValue>`, `ValueFrozenDictionary<TKey, TValue>`, `ValueSortedDictionary<TKey, TValue>`, `ValueSortedArrayDictionary<TKey, TValue>`, `ValueOrderedDictionary<TKey, TValue>` | `IValueDictionary<TKey, TValue>`, `IValueSortedDictionary<TKey, TValue>`, `IValueOrderedDictionary<TKey, TValue>` |
+| Multimaps | `ValueMultiMap<TKey, TValue>` | `IValueMultiMap<TKey, TValue>` |
+| Priority queues | `ValuePriorityQueue<TElement, TPriority>` | `IValuePriorityQueue<TElement, TPriority>` |
+
+The declared type matters. For a field of type `IImmutableList<T>`, the analyzer assumes the implementation honors that contract and comparers remain stable. A custom class used as the declared type gains no automatic trust from implementing the interface or having `Immutable` in its name.
+
+### Mutable collections
+
+The following types trigger IMM001 regardless of their type arguments. Store the snapshot after building it.
+
+| Namespace | Types |
+|---|---|
+| `System.Collections.Generic` | `List<T>`, `Dictionary<TKey, TValue>`, `HashSet<T>`, `Queue<T>`, `Stack<T>` |
+| `System.Collections.Immutable` | `ImmutableArray<T>.Builder`, `ImmutableList<T>.Builder`, `ImmutableHashSet<T>.Builder`, `ImmutableSortedSet<T>.Builder`, `ImmutableDictionary<TKey, TValue>.Builder`, `ImmutableSortedDictionary<TKey, TValue>.Builder` |
+| `Immutive.ValueCollections` 1.x | `ValueListBuilder<T>`, `ValueSetBuilder<T>`, `ValueDictionaryBuilder<TKey, TValue>`, `ValueOrderedDictionaryBuilder<TKey, TValue>`, `ValueStackBuilder<T>`, `ValueQueueBuilder<T>`, `ValueDequeBuilder<T>`, `ValueMultiMapBuilder<TKey, TValue>`, `ValuePriorityQueueBuilder<TElement, TPriority>` |
+
+## Declaring an assumption
+
+**An incorrect assertion can hide mutable state.** `[AssumeImmutable]` skips inspection of a type’s internals. It never freezes or validates objects at runtime. Prefer `[Immutable]` when the analyzer can inspect your implementation.
+
+- Apply `[AssumeImmutable]` to a class, struct or interface. For an interface, you vouch for every implementation supplied through it.
+- For external types, add `[assembly: AssumeImmutable(typeof(ExternalType))]` in the consumer. Use `typeof(Box<int>)` for that exact type or `typeof(Box<>)` for every construction of the generic type.
+
+Assumptions apply only in the current compilation. Derived types and implementing classes do not inherit them. `[Immutable]` takes precedence. Type arguments still undergo inspection, and assumptions cannot override arrays or recognized mutable types.
+
+### Try a different type argument
+
+Replace `Models.cs` with this file and rebuild. Even when you trust `Version`, `PartId` and `KeyValuePair` itself, the analyzer still catches an array in the value slot.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Immutive.Immutability;
+
+[assembly: AssumeImmutable(typeof(Version))]
+[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]
+
+[AssumeImmutable] sealed record PartId(string Text);
+
+[Immutable] sealed record Catalog(IImmutableList<PartId> Parts, Version Revision); // OK
+[Immutable] sealed record Entry(KeyValuePair<PartId, int> Pair); // OK
+[Immutable] sealed record BufferEntry(KeyValuePair<PartId, byte[]> Pair); // IMM001
+[Immutable] sealed record OpenCatalog(IReadOnlyList<PartId> Parts); // IMM002
+[Immutable] sealed record Draft(ImmutableList<PartId>.Builder Parts); // IMM001
+```
+
+`Catalog` and `Entry` produce no warnings. The array in `BufferEntry` and the builder in `Draft` are mutable, so both trigger IMM001. `OpenCatalog` triggers IMM002 because the analyzer cannot verify that the list itself stays unchanged.
+
+## Adoption
+
+- The generator defines `ImmutableAttribute` and `AssumeImmutableAttribute` as `internal` types in the `Immutive.Immutability` namespace of each consuming assembly. Remove the prototype's global attribute, import the new namespace and check that `OptedIn` produces IMM001.
+- The evaluation targets C# 14 command-line builds on Linux and Windows with SDK 10.0.405 (net10.0) and 11.0.101 (net11.0). Live IDE diagnostics, earlier hosts and compatibility with published releases are unverified.

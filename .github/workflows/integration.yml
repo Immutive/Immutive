@@ -1,10 +1,13 @@
-name: Candidate evidence and Pages preview
+name: Candidate evidence and Pages
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Published documentation release, Product tag release]
+    types: [completed]
 permissions:
   contents: read
 env:
@@ -15,6 +18,12 @@ jobs:
   # Both producers start on the event. Select the same inputs on each runner
   # before SDK setup and keep their MSBuild outputs in separate checkouts.
   snapshot:
+    if: &trusted >-
+      github.event_name != 'workflow_run' ||
+      (((github.event.workflow_run.event == 'release' && github.event.workflow_run.path == '.github/workflows/pages-release.yml') ||
+        (github.event.workflow_run.event == 'push' && github.event.workflow_run.path == '.github/workflows/release-route.yml')) &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -33,7 +42,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           python3 -B -m unittest discover -s eng -p test_integration_inputs.py
-          result=$(python3 -B eng/integration_inputs.py)
+          result=rebuild=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            result=$(python3 -B eng/integration_inputs.py)
+          fi
           [[ "$result" == rebuild=true || "$result" == rebuild=false ]]
           echo "$result" >> "$GITHUB_OUTPUT"
       - &sdk
@@ -59,6 +71,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   local-feed:
+    if: *trusted
     outputs:
       rebuild: ${{ steps.detect.outputs.rebuild }}
       artifact: ${{ steps.reports.outputs.artifact-id }}
@@ -89,6 +102,14 @@ jobs:
           done
           digest=$(cd artifacts/quality && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
           echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+      - name: Rehearse release packaging on the same tested feed
+        if: steps.detect.outputs.rebuild == 'true' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git diff --quiet "$BASE" "$GITHUB_SHA" -- .github/workflows/release-route.yml 'eng/*release*.py' releases/; then
+            python3 eng/release_route.py rehearse --commit "$GITHUB_SHA" --feed "$RUNNER_TEMP/feed"
+          fi
       - id: reports
         if: steps.detect.outputs.rebuild == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -97,16 +118,46 @@ jobs:
           path: artifacts/quality
           retention-days: 7
           if-no-files-found: error
+  website:
+    needs: snapshot
+    if: needs.snapshot.outputs.rebuild == 'true'
+    uses: ./.github/workflows/structuralview-website.yml
+    with:
+      snapshot: ${{ needs.snapshot.outputs.artifact }}
+      digest: ${{ needs.snapshot.outputs.digest }}
   preview:
     needs: [snapshot, local-feed]
     # Skip only on two explicit docs-only decisions. Missing outputs must fail.
     if: needs.snapshot.outputs.rebuild != 'false' || needs.local-feed.outputs.rebuild != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 35
+    outputs:
+      artifact: ${{ steps.project.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - *checkout
+      - name: Read published versions and verify their tags on main
+        id: index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          mkdir -p artifacts
+          python3 -B portal/releases_index.py --main "$MAIN" > artifacts/releases.json
+          echo "has_versions=$(jq 'any(.[]; length > 0)' artifacts/releases.json)" >> "$GITHUB_OUTPUT"
+          echo "has_sv=$(jq '.StructuralView | length > 0' artifacts/releases.json)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        if: steps.index.outputs.has_versions == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          persist-credentials: false
+          path: artifacts/released
+          key: pages-releases-v1-${{ hashFiles('artifacts/releases.json') }}
+          restore-keys: pages-releases-v1-
+      - if: steps.index.outputs.has_sv == 'true' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
       - name: Require both artifact IDs before downloading
         env:
           SITE_ID: ${{ needs.snapshot.outputs.artifact }}
@@ -143,43 +194,63 @@ jobs:
           browser_setup=$!
           (
             python3 -m unittest discover -s portal -v
-            python3 portal/site.py build --sv-archive artifacts/snapshot --quality artifacts/quality --output artifacts/portal
-            python3 portal/rollback.py artifacts/portal
-            python3 portal/site.py build --companion --output artifacts/companion
-            python3 portal/site.py verify --companion artifacts/companion
+            python3 portal/site.py build --sv-archive artifacts/snapshot --releases artifacts/releases.json \
+              --cache artifacts/released --output artifacts/project
+            python3 portal/site.py build --previous artifacts/project --quality artifacts/quality --output artifacts/preview
+            python3 portal/rollback.py artifacts/preview
           ) &
           assembly=$!
           status=0
           wait "$browser_setup" || status=$?
           wait "$assembly" || status=$?
           exit "$status"
-      - name: Check both sites in desktop and mobile Chromium
+      - name: Test public navigation and candidate reports in Chromium
         run: |
           set -euo pipefail
-          python3 portal/browser.py artifacts/portal --screens artifacts/screens &
+          python3 portal/browser.py artifacts/project --screens artifacts/screens &
           portal=$!
-          python3 portal/browser.py artifacts/companion --screens artifacts/screens/companion &
-          companion=$!
+          python3 portal/browser.py artifacts/preview --candidates &
+          candidates=$!
           status=0
           wait "$portal" || status=$?
-          wait "$companion" || status=$?
+          wait "$candidates" || status=$?
           exit "$status"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - if: >-
+          github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+          steps.index.outputs.has_versions == 'true' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          name: portal-preview
-          path: artifacts/portal
-          retention-days: 7
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          path: artifacts/released
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - id: project
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: companion-preview
-          path: artifacts/companion
-          retention-days: 7
+          name: verified-project-${{ github.run_attempt }}
+          path: artifacts/project
+          retention-days: 30
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: portal-screens
+          name: portal-screens-${{ github.run_attempt }}
           path: artifacts/screens
           retention-days: 7
           if-no-files-found: warn
+  publish:
+    needs: [preview, website]
+    # Serialize the live Release comparison, deployment and hosted checks together.
+    # A push and a Release notification can have the same main SHA but different catalogs.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    if: >-
+      github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' && needs.preview.result == 'success' && needs.website.result == 'success'
+    uses: ./.github/workflows/pages-route.yml
+    with:
+      artifact: ${{ needs.preview.outputs.artifact }}
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write

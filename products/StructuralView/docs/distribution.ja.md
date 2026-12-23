@@ -8,7 +8,7 @@ Git で取得したソースから [検証手順](verification.ja.md) を実行�
 
 - ファイル一覧と重複、パッケージ名、版、作成者、リポジトリとコミット、依存関係を確認します。両 DLL と XML のバイト列をビルド結果と照合します。
 - 両方の DLL に Portable PDB を埋め込みます。[デバッグ情報の検査](../eng/SourceLink/Program.cs)で PDB の識別子を CodeView と照合し、埋め込んだ生成ファイルのチェックサムを確認します。
-- 同梱する README を[元のファイル](../src/StructuralView/README.md)と照合します。
+- 同梱する日英両方の README をそれぞれの原稿（[日本語版](../src/StructuralView/README.ja.md)）と照合します。
 
 ## 開発版をローカルで試す
 
@@ -64,7 +64,7 @@ python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.4.0.nupkg -
 
 ## パッケージからガイドを開く
 
-NuGet のクライアントでは、手元にリポジトリがなくても README を読めます。そこで、英語版と日本語版のどちらにも HTTPS の絶対 URL を使います。[パッケージの作成時](../src/StructuralView/StructuralView.csproj)に、元のファイルにある `/blob/main/` の `main` をパッケージに記録するコミットに置き換えます。英語の一覧は `docs/README.md`、日本語の一覧は `docs/README.ja.md` です。開発が進んでも、そのパッケージを作った時点のガイドが開きます。
+NuGet のクライアントでは、手元にリポジトリがなくても README を読めます。そこで、英語版と日本語版のどちらにも HTTPS の絶対 URL を使います。[パッケージの作成時](../src/Directory.Build.props)に、言語の切り替えと GitHub の資料へのリンクをパッケージのコミットに固定します。NuGet には `README.md` が表示され、パッケージには `README.ja.md` も含まれます。英語の一覧は `docs/README.md`、日本語の一覧は `docs/README.ja.md` です。開発が進んでも、そのパッケージを作った時点のガイドが開きます。
 
 GitHub Pages は `main` で検証を通過した変更を反映します。現在の入門は**配布版 v0.4.0** が対象です。ページに記載した版を確認してください。開発が先に進んだ場合も、パッケージの版固定リンクから配布時点の説明を読めます。
 
@@ -119,7 +119,7 @@ GitHub Release と NuGet.org の公開は個別に承認します。公開対象
 3. リモートのタグと下書きを再確認し、検査済みの全ファイルを下書きに添付して、再ダウンロードした内容と比較します。既存の添付物を上書きしません。SHA-256 は実行結果の概要で参照できます。
 4. 公開の判断は別に行います。公開後はダウンロードしたファイルの SHA-256 と記録を照合します。
 
-タグに `eng/quality/policy.json` がある場合は [Invariants の品質記録](../eng/quality/README.md)も下書きに添付します。概要から `**Invariants quality SHA-256**` の行もリリースノートに転記し、添付の JSON と照合してください。7 個の nupkg の一覧と NuGet への送信対象には JSON を含めません。再計測で同じ版番号のファイルを作り直しても、検証したファイルの代替には使えません。
+タグに `eng/quality/policy.json` がある場合は [Invariants の品質記録](../eng/quality/README.ja.md)も下書きに添付します。概要から `**Invariants quality SHA-256**` の行もリリースノートに転記し、添付の JSON と照合してください。7 個の nupkg の一覧と NuGet への送信対象には JSON を含めません。再計測で同じ版番号のファイルを作り直しても、検証したファイルの代替には使えません。
 
 7 個を配布するタグでは、開発版と同じ導入検査も実行します。リリースノートには、実行結果の概要にある `**SHA-256**` の行を転記します。これは上記の依存順で、各行を「小文字の SHA-256、空白 2 個、ファイル名、LF」とした一覧全体の SHA-256 です。v0.4.0 など従来のタグには本体ファイルの SHA-256 を使います。一部の添付に失敗した場合は下書きを確認し、添付物がない状態で再実行します。
 

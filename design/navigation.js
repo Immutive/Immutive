@@ -1,4 +1,10 @@
 (() => {
+  const locale = document.querySelector('#locale-switch');
+  if (locale) {
+    const syncSection = () => { locale.hash = location.hash; };
+    syncSection();
+    window.addEventListener('hashchange', syncSection);
+  }
   const nav = document.querySelector('#primary');
   const menu = document.querySelector('#menu');
   const switcher = document.querySelector('.switcher');

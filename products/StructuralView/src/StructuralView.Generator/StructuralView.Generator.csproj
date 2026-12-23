@@ -10,7 +10,7 @@
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <DevelopmentDependency>true</DevelopmentDependency>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>StructuralView の公開 Builder を使う型付きスキーマ生成器。</Description>
+    <Description>モデルの宣言から型付きスキーマを自動生成し、手書きの定義を省けます。</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Inputs/DisplayResources.cs" Link="DisplayResources.cs" />

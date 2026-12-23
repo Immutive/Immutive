@@ -1,6 +1,8 @@
 # Invariants · モデルの生成前に検証する
 
-出荷から配送開始・終了までの時間をそれぞれ 0～60 分の整数で表します。開始と終了は同時でも構いませんが、**終了が開始より早い時間帯は作れません**。モデルのプロジェクトで `Immutive.Invariants` を使うと、これらの条件を生成時に検証できます。.NET 10 で動作し、StructuralView のスキーマは不要です。
+**終了が開始より早い配送時間帯は作れません。** `Immutive.Invariants` でモデルを作るときに、開始と終了の両方を検証します。どちらも出荷から 0～60 分の整数で表し、開始と終了は同時でも構いません。
+
+.NET 10 で動作し、StructuralView のスキーマは不要です。
 
 ## モデルと規則を定義する {#model}
 
@@ -99,7 +101,7 @@ dotnet run --project website/invariants
 ```
 
 <!-- next -->
-この例は開発版のソースを使います。ライブラリと生成器の参照方法は `website/invariants/Factories.csproj` で確認できます。ファクトリは Invariants の生成器が作ります。
+この例では表示中のコミットのソースを使います。ライブラリと生成器の参照方法は `website/invariants/Factories.csproj` で確認できます。ファクトリは Invariants の生成器が作ります。
 <!-- /next -->
 <!-- stable -->
 モデルを宣言するプロジェクトに [`Immutive.Invariants`](../guide/#packages) を追加します。生成器とアナライザーが同梱されています。
@@ -113,10 +115,10 @@ dotnet run --project website/invariants
 
 ## この版の品質報告 {#quality}
 
-[計測結果と再現手順]({{github}}/eng/quality/README.md)では、.NET 10 と 11 で検査したランタイムの行・分岐、40 型の生成量、利用側の DLL と IL、手書き版に対するビルド時間を確認できます。IL は DLL の内数です。時間比は計測環境での比較値です。
+[計測結果と再現手順]({{github}}/eng/quality/README.ja.md)では、.NET 10 と 11 で検査したランタイムの行・分岐、40 型の生成量、利用側の DLL と IL、手書き版に対するビルド時間を確認できます。IL は DLL の内数です。時間比は計測環境での比較値です。
 
 <!-- next -->
-このページの検査対象は開発候補です。公開版の保証範囲には含まれません。
+このページの検査対象は表示中のコミットのソースに限ります。
 <!-- /next -->
 <!-- stable -->
 [GitHub Release の対象パッケージと検証記録](https://github.com/Immutive/Immutive/releases/tag/invariants/v{{invariantsVersion}})を確認してください。配布前の計測結果をそのまま示します。NuGet のリポジトリ署名付きファイルとはハッシュが異なります。

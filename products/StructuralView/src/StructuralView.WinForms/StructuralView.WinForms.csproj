@@ -6,7 +6,7 @@
     <DefineConstants>$(DefineConstants);WINFORMS</DefineConstants>
     <AssemblyName>Immutive.StructuralView.WinForms</AssemblyName>
     <RootNamespace>Immutive.StructuralView.WinForms</RootNamespace>
-    <Description>Native WinForms editors for immutable StructuralView models.</Description>
+    <Description>Edit immutable models in WinForms without building a form for each model.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -18,6 +18,5 @@
     <Compile Include="../Inputs/EditorText.cs" Link="Shared/EditorText.cs" />
     <Compile Include="../Inputs/DetailBaseline.cs" Link="Shared/DetailBaseline.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

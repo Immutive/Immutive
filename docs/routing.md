@@ -34,8 +34,10 @@ python3 eng/test_route.py
 
 ## 単一製品の候補を照合する
 
+Immutability の通常の製品検査は両 OS で実際の製品の契約を両 SDK で照合し、1回の pack で作ったパッケージを利用側で検査する。リリース時はタグの CI が作った同一ファイルを両 OS で使用する。リポジトリ構成を再検討するときは `python3 eng/candidate.py` でモノレポと仮の分割リポジトリの比較を再現できる。
+
 ```sh
-python3 eng/route.py --candidate immutability --version 0.1.0-dev.1 \
+python3 eng/route.py --candidate immutability --version 1.0.0-preview.1 \
   --head "$(git rev-parse HEAD)" --feed "$CANDIDATE_DIR"
 ```
 
@@ -51,4 +53,4 @@ python3 eng/route.py --candidate immutability --version 0.1.0-dev.1 \
 
 [混合版の利用試験](../eng/mixed_trial.py)では最低版・直接参照での上位版・再コンパイルなしでの上位版を net10.0 と net11.0 で検証する。最低版と現行版が同じ間は隔離した一時領域で同一ソースのパッチ版を作る。実装の異なる将来版の適合性はその都度検証する。
 
-個別の契約テストは製品ごとに選択し、パッケージに影響し得る変更では統合フィードと利用側を別途検証する。共通の運用資料の変更だけなら統合ビルドを省略する。履歴取得失敗や削除では省略しない。統合サイトは Actions の成果物に限定し、旧アーカイブを含めた2製品の個別復元も確認する。
+製品ごとに選んだ契約テストに加え、パッケージに影響し得る変更では統合フィードと利用側を検査する。共通の運用資料だけを追加・修正する PR は統合ビルドを省略する。履歴取得失敗や削除では省略しない。main は毎回、[配信用サイト](pages-route.ja.md)を生成し、品質候補を含むプレビューと製品単位の復元も確認する。

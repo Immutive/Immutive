@@ -9,4 +9,25 @@
     <DebugType>embedded</DebugType>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
   </PropertyGroup>
+  <!-- NuGet renders the English entry point outside the checkout. Pin both language links to this build. -->
+  <Target Name="PreparePackageReadme" BeforeTargets="_GetPackageFiles" DependsOnTargets="InitializeSourceControlInformation"
+          Condition="'$(IsPackable)' == 'true' and '$(PackageReadmeFile)' == 'README.md'">
+    <PropertyGroup>
+      <_DocsRevision>$(RepositoryCommit)</_DocsRevision>
+      <_DocsRevision Condition="'$(_DocsRevision)' == ''">$(SourceRevisionId)</_DocsRevision>
+      <_DocsRevision Condition="'$(_DocsRevision)' == ''">main</_DocsRevision>
+      <_ReadmeBase>https://github.com/Immutive/Immutive/blob/$(_DocsRevision)/products/StructuralView/src/$(MSBuildProjectName)</_ReadmeBase>
+      <_Readme>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/README.md'))</_Readme>
+      <_ReadmeJa>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/README.ja.md'))</_ReadmeJa>
+      <_Readme Condition="'$(PackageReadmeVersion)' != ''">$(_Readme.Replace('# Immutive.StructuralView $(PackageReadmeVersion)', '# Immutive.StructuralView $(Version)'))</_Readme>
+      <_ReadmeJa Condition="'$(PackageReadmeVersion)' != ''">$(_ReadmeJa.Replace('# Immutive.StructuralView $(PackageReadmeVersion)', '# Immutive.StructuralView $(Version)'))</_ReadmeJa>
+      <_Readme>$(_Readme.Replace('](README.ja.md)', ']($(_ReadmeBase)/README.ja.md)').Replace('/blob/main/', '/blob/$(_DocsRevision)/').Replace('/tree/main/', '/tree/$(_DocsRevision)/'))</_Readme>
+      <_ReadmeJa>$(_ReadmeJa.Replace('](README.md)', ']($(_ReadmeBase)/README.md)').Replace('/blob/main/', '/blob/$(_DocsRevision)/').Replace('/tree/main/', '/tree/$(_DocsRevision)/'))</_ReadmeJa>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)README.md" Lines="$([MSBuild]::Escape($(_Readme)))" Overwrite="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)README.ja.md" Lines="$([MSBuild]::Escape($(_ReadmeJa)))" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)README.md;$(IntermediateOutputPath)README.ja.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+  </Target>
 </Project>

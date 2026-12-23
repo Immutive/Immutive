@@ -2,21 +2,55 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from assurance.test_report import COMMIT, sample
 from eng import release_route as rr, route
+from products.Immutability.eng import verify_package as analyzer
+
+
+def passed_diagnostics(row):
+    cases = analyzer.EXPECTED
+    runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=analyzer.counts(cases))
+            for sdk, tfm in analyzer.SDKS]
+    totals = {k: sum(run["counts"][k] for run in runs) for k in runs[0]["counts"]}
+    return dict(id=row["id"], version=row["version"], commit=row["commit"], repository=route.REPOSITORY,
+                sha256=row["sha256"], passed=True, sdks=runs, totals=totals)
 
 
 class Destinations(unittest.TestCase):
+    def test_only_the_reviewed_immutability_preview_goes_to_github_releases(self):
+        version = "1.0.0-preview.1"
+        tag = "immutability/v" + version
+        self.assertEqual(rr.target(route.IMM, version, "github-release", ["valuecollections/v1.0.3"]), tag)
+        self.assertIsNone(rr.target(route.IMM, version, "rehearsal", []))
+        for key, number, destination, tags in [
+            (route.IMM, version, "nuget.org", []),
+            (route.IMM, version, "github-packages", []),
+            (route.IMM, version, "github-release", [tag]),
+            (route.IMM, version, "github-release", ["immutability/v1.0.0"]),
+            (route.IMM, version, "github-release", ["immutability/v1.0.0-preview.2"]),
+            (route.IMM, "1.0.0-preview.2", "github-release", []),
+            (route.IMM, "1.0.0-rc.1", "github-release", []),
+            (route.VC, version, "rehearsal", []),
+            (route.VC, version, "github-release", []),
+            (route.INV, version, "github-release", []),
+            (route.SV, version, "github-release", []),
+        ]:
+            with self.subTest(key=key, version=number, destination=destination, tags=tags), self.assertRaises(ValueError):
+                rr.target(key, number, destination, tags)
+
     def test_new_stable_and_rc(self):
         for destination in ("github-release", "nuget.org"):
             self.assertEqual(rr.target(route.VC, "1.0.10", destination, ["valuecollections/v1.0.9"]),
                              "valuecollections/v1.0.10")
         self.assertIsNone(rr.target(route.VC, "1.0.3-rc.2", "github-packages", []))
+        self.assertIsNone(rr.target(route.IMM, "1.0.0-rc.1", "rehearsal", []))
 
     def test_old_duplicate_and_cross_channel(self):
         for key, version, where, tags in [
@@ -29,42 +63,15 @@ class Destinations(unittest.TestCase):
             (route.VC, "1.0.4", "github-packages", []),
             (route.VC, "1.0.4-rc.1", "nuget.org", []),
             (route.IMM, "1.0.0", "nuget.org", []),
+            (route.IMM, "1.0.0", "github-release", []),
+            (route.IMM, "1.0.0-rc.1", "nuget.org", []),
+            (route.IMM, "1.0.0", "github-packages", []),
+            (route.IMM, "1.0.0-rc.1", "github-packages", []),
             (route.INV, "0.4.0", "github-release", []),
             (route.VC, "1.0.3", "local-copy", []),
         ]:
             with self.subTest(version=version, where=where, tags=tags), self.assertRaises(ValueError):
                 rr.target(key, version, where, tags)
-
-
-class ProductCI(unittest.TestCase):
-    def test_required_systems_source_and_downstream(self):
-        head = {"sha": COMMIT}
-        run = dict(head_sha=COMMIT, head_repository={"full_name": "Immutive/Immutive"}, id=42,
-                   path=".github/workflows/products.yml", event="push", head_branch="main",
-                   status="completed", conclusion="success")
-        jobs = [dict(head_sha=COMMIT, name=f"verify ({key}, {os})", conclusion="success")
-                for key in (route.INV, route.SV) for os in ("ubuntu-latest", "windows-latest")]
-
-        def fetch(repo, path):
-            self.assertEqual(repo, "Immutive")
-            if path == "branches/main":
-                return dict(commit=head)
-            if path == "actions/runs/42/jobs?per_page=100":
-                return dict(total_count=len(jobs), jobs=jobs)
-            self.assertIn(f"head_sha={COMMIT}", path)
-            return dict(total_count=1, workflow_runs=[run])
-
-        rr.checked_main(route.INV, COMMIT, fetch)
-        for row, field, invalid in [(head, "sha", "c"*64), (run, "event", "pull_request"),
-                                    (jobs[-1], "conclusion", "skipped"), (jobs[0], "head_sha", "b"*64)]:
-            old = row[field]
-            row[field] = invalid
-            with self.assertRaises(ValueError):
-                rr.checked_main(route.INV, COMMIT, fetch)
-            row[field] = old
-        jobs.pop()
-        with self.assertRaises(ValueError):
-            rr.checked_main(route.INV, COMMIT, fetch)
 
 
 class Transfer(unittest.TestCase):
@@ -85,7 +92,28 @@ class Transfer(unittest.TestCase):
     def check(self, digest, key=route.VC, version=None, destination="rehearsal", commit=COMMIT):
         rr.verify(self.out, digest, key, version or self.version, destination, commit, [])
 
-    def test_isolated_groups(self):
+    def run_verifier(self, command, *, cwd, check, env):
+        self.assertTrue(check)
+        self.assertEqual(cwd, route.ROOT / route.ROOTS[route.IMM])
+        self.assertNotIn("GH_TOKEN", env)
+        self.assertNotIn("GITHUB_TOKEN", env)
+        self.assertEqual(command[:3], [sys.executable, "-B", "eng/verify_package.py"])
+        packages, commit, output = command[3:]
+        self.assertEqual(commit, COMMIT)
+        self.assertTrue(packages.is_absolute())
+        self.assertNotEqual(packages, self.feed)
+        package, = packages.iterdir()
+        row, = self.entries[route.IMM]
+        self.assertEqual(package.name, f"{route.IMM_ID}.{row['version']}.nupkg")
+        self.assertEqual(package.read_bytes(), (self.feed / package.name).read_bytes())
+        self.assertEqual(sha256(package.read_bytes()).hexdigest(), row["sha256"])
+        result = passed_diagnostics(row)
+        output.write_bytes(rr.report.encode(result | getattr(self, "invalid", {})))
+
+    @patch.dict("os.environ", GH_TOKEN="test", GITHUB_TOKEN="test")
+    @patch.object(rr.subprocess, "run")
+    def test_isolated_groups(self, run):
+        run.side_effect = self.run_verifier
         for key, entries in self.entries.items():
             self.out = self.root / key
             version = entries[0]["version"]
@@ -95,6 +123,51 @@ class Transfer(unittest.TestCase):
             self.assertIs(data["publication"], False)
             self.assertEqual(len(data["sha256"]), 6 if key == route.SV else 1)
             self.assertEqual(len(data["quality"]), len(data["sha256"]))
+        run.assert_called_once()
+        path = self.root / route.IMM / "quality" / f"{route.IMM_ID}.json"
+        row = json.loads(path.read_bytes())
+        self.assertEqual(row["checks"]["package_diagnostics"], "pass")
+        self.assertEqual(row["checks"]["contracts"], "unverified")
+        self.assertEqual(row["package_diagnostics"]["sha256"], row["sha256"])
+        self.assertEqual(len(row["package_diagnostics"]["sdks"]), len(analyzer.SDKS))
+        self.assertEqual(row["package_diagnostics"]["sdks"][0]["actual"]["View"], "IMM002")
+
+    def test_mismatched_or_failed_diagnostics_stop_rehearsal(self):
+        version = self.entries[route.IMM][0]["version"]
+        with patch.object(rr.subprocess, "run", side_effect=self.run_verifier):
+            for change in ({"passed": False}, {"sha256": "0"*64}, {"commit": "b"*64},
+                           {"id": route.COLL}, {"version": "99.0.0"}, {"sdks": []}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    self.invalid = change
+                    self.prepare(route.IMM, version)
+                self.assertFalse(self.out.exists())
+        with patch.object(rr.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "verify")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.prepare(route.IMM, version)
+        self.assertFalse(self.out.exists())
+
+    def test_verify_requires_bound_diagnostics_even_with_a_rewritten_digest(self):
+        version = self.entries[route.IMM][0]["version"]
+        with patch.object(rr.subprocess, "run", side_effect=self.run_verifier):
+            self.prepare(route.IMM, version)
+        path = self.out / "quality" / f"{route.IMM_ID}.json"
+        original = path.read_bytes()
+        manifest = self.out / "release.json"
+        data = json.loads(manifest.read_bytes())
+        for change in ("missing", "partial", "changed"):
+            row = json.loads(original)
+            runs = row["package_diagnostics"]["sdks"]
+            if change == "missing":
+                row.pop("package_diagnostics")
+            elif change == "partial":
+                runs.pop()
+            else:
+                runs[0]["expected"]["View"] = runs[0]["actual"]["View"] = "IMM001"
+            path.write_bytes(rr.report.encode(row))
+            data["quality"][path.name] = sha256(path.read_bytes()).hexdigest()
+            manifest.write_bytes(rr.report.encode(data))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.check(sha256(manifest.read_bytes()).hexdigest(), route.IMM, version)
 
     def test_mismatched_request_or_identity(self):
         with self.assertRaises(ValueError):

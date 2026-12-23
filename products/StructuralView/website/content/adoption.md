@@ -31,9 +31,9 @@ These approaches can coexist. For example, use a mapper to capture immutable set
 - **Maintenance.** Version saved choices and business rules. Test a [migration](../migration/) against real selections and known inputs before updating the stored copy.
 
 <!-- next -->
-## What to check before adopting v1.0 {#candidates}
+## What to check before deploying {#candidates}
 
-The [roadmap](https://github.com/Immutive/Immutive/issues/8) and the [development package list](../overview/#dependencies) describe the current scope. Release decisions are separate. Check the combination you intend to ship.
+The [roadmap](https://github.com/Immutive/Immutive/issues/8) and the [package list](../overview/#dependencies) describe the current scope. Check the combination you intend to ship.
 
 - **Model**  Decide when to [edit by position](../editing/#values) and when to follow a row by both parent and child keys. See the [editing requirements](https://github.com/Immutive/Immutive/issues/9) for supported shapes.
 - **Deployment**  Keep references aligned on .NET 10 and 11. With trimming or Native AOT, exercise generated code, validation attributes and labels under your actual publish settings. Check what metadata reflection and custom rules require.

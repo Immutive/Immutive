@@ -31,14 +31,28 @@ var refs=((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path
 var compilation=CSharpCompilation.Create("Examples",[CSharpSyntaxTree.ParseText(source)],refs,
     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 compilation=Generate(compilation);
-foreach(var error in compilation.GetDiagnostics().Where(d=>d.Severity==DiagnosticSeverity.Error))
-    throw new Exception(error.ToString());
 var analyzer = new ImmutabilityAnalyzer();
 var cases = new Dictionary<string,int>{
     ["Good"]=0,["Nested"]=0,["ArrayCase"]=2,["ListCase"]=2,["View"]=1,
     ["Safe"]=0,["Unsafe"]=2,["Setter"]=2,["Cache"]=2,["Unknown"]=1,
     ["External"]=1,["Link"]=0,["Open"]=1,["Child"]=1,["Transit"]=2};
 await Verify(compilation,cases);
+
+var packets = Generate(compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText("""
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Immutive.Immutability;
+[Immutable] sealed record Scalars(byte B, sbyte S, short I16, ushort U16, uint U32, ulong U64, char Symbol, float Ratio);
+[Immutable] sealed record Packet(ImmutableArray<byte> Payload);
+[Immutable] sealed record WritablePacket(byte[] Payload);
+[Immutable] sealed record Segments(ImmutableArray<byte[]> Payload);
+[Immutable] sealed record ExternalPacket(ImmutableArray<IReadOnlyList<byte>> Payload);
+""")));
+await Verify(packets, new()
+{
+    ["Scalars"] = 0, ["Packet"] = 0, ["WritablePacket"] = 2, ["Segments"] = 2, ["ExternalPacket"] = 1
+});
+
 foreach(var file in new[]{"Legacy","Orders","Shipment","Stock","ShippingNotice"})
 {
     var text=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,file+".txt"));
@@ -54,7 +68,6 @@ foreach(var file in new[]{"Legacy","Orders","Shipment","Stock","ShippingNotice"}
     var real=compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText(
         "global using System; global using System.Collections.Generic;\n"+text.Replace("public sealed ", "[global::Immutive.Immutability.Immutable] public sealed ")));
     real=Generate(real);
-    foreach(var d in real.GetDiagnostics().Where(x=>x.Severity==DiagnosticSeverity.Error)) throw new Exception(d.ToString());
     await Verify(real,file switch {
         "Legacy"=>new(){["Order"]=0,["Line"]=0},
         "Shipment"=>new(){["Shipment"]=0,["Parcel"]=0,["DeliveryWindow"]=0,["Label"]=0,["Dispatch"]=0,["Depot"]=0,["Product"]=0,["DeliveryOptions"]=0},
@@ -63,14 +76,22 @@ foreach(var file in new[]{"Legacy","Orders","Shipment","Stock","ShippingNotice"}
         _=>new(){["Order"]=1,["Line"]=0,["ShippingOptions"]=0}
     });
 }
+
+foreach (var (input, expected) in CollectionContracts.Groups(compilation.RemoveAllSyntaxTrees()))
+    await Verify(Generate(input), expected);
+
 async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
 {
+    foreach (var error in c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
+        throw new Exception(error.ToString());
     var start=Stopwatch.GetTimestamp();
     var diagnostics=await c.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(analyzer)).GetAnalyzerDiagnosticsAsync();
     foreach(var d in diagnostics)
     {
         Console.WriteLine(d);
         if(d.Id is not ("IMM001" or "IMM002") || !d.Location.IsInSource) throw new Exception(d.ToString());
+        var identifier = d.Location.SourceTree!.GetText().ToString(d.Location.SourceSpan);
+        if (!d.GetMessage().StartsWith(identifier + " ", StringComparison.Ordinal)) throw new Exception(d.ToString());
     }
     var names=c.SyntaxTrees.First().GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax>()
         .Select(t=>t.Identifier.ValueText).ToHashSet();
@@ -78,7 +99,9 @@ async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
     {
         if(!names.Contains(name)) throw new Exception(name);
         var actual=diagnostics.SingleOrDefault(d=>d.GetMessage().StartsWith(name+" ", StringComparison.Ordinal));
-        if((actual==null?0:actual.Id=="IMM001"?2:1)!=state) throw new Exception(name);
+        var expectedId = state switch { 0 => null, 1 => "IMM002", 2 => "IMM001", _ => throw new Exception(name) };
+        if (actual?.Id != expectedId)
+            throw new Exception($"{name}: expected {expectedId ?? "no warning"}, got {actual?.Id ?? "no warning"}");
     }
     if(diagnostics.Length!=expected.Values.Count(x=>x!=0)) throw new Exception();
     Console.WriteLine($"PASS {Environment.Version} types={expected.Count} diagnostics={diagnostics.Length} elapsed={Stopwatch.GetElapsedTime(start)}");
@@ -89,8 +112,11 @@ static CSharpCompilation Generate(CSharpCompilation input)
 {
     var driver = CSharpGeneratorDriver.Create(new MarkerGenerator());
     driver.RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics);
-    if (diagnostics.Length > 0 ||
-        output.Assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute") is null)
+    if (diagnostics.Length > 0)
         throw new Exception("Marker generation failed: " + string.Join(", ", diagnostics));
+    foreach (var name in new[] { "ImmutableAttribute", "AssumeImmutableAttribute" })
+        if (output.Assembly.GetTypeByMetadataName("Immutive.Immutability." + name) is not
+            { DeclaredAccessibility: Accessibility.Internal, IsSealed: true })
+            throw new Exception($"Expected an internal sealed {name} in the consuming assembly");
     return (CSharpCompilation)output;
 }

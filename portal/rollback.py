@@ -12,7 +12,7 @@ from views import EXAMPLES
 def compare(before, after, *products):
     require(before.keys() == after.keys(), "Snapshot paths changed")
     actual = {name for name in before if before[name] != after[name]}
-    expected = {f"{product}/{locale}index.html" for product in products for locale in ("", "ja/")}
+    expected = {f"{product}/next/{locale}index.html" for product in products for locale in ("", "ja/")}
     if products:
         expected.add("portal.json")
     require(actual == expected, f"Unexpected difference: {sorted(actual ^ expected)}")
@@ -44,7 +44,7 @@ def update(previous, destination, product, line):
     with patch.dict(EXAMPLES, {product: EXAMPLES[product] + "\n" + line}):
         build(destination, previous=previous, product=product)
     for locale in ("", "ja"):
-        page = destination / product / locale / "index.html"
+        page = destination / product / "next" / locale / "index.html"
         example = Example()
         example.feed(page.read_text(encoding="utf-8"))
         require(line in example.source, f"Missing example in {page}")

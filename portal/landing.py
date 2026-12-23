@@ -1,4 +1,4 @@
-"""Task-oriented entry shared by Pages and the four-product preview."""
+"""Task-oriented entry for all four libraries."""
 from html import escape
 import re
 
@@ -36,12 +36,6 @@ def code_file(filename, source):
     return f'<div class="source-file"><div>{escape(filename)}</div>{code(source)}</div>'
 
 
-def retired_packages(lang):
-    return ("NuGet.org では Immutive.ValueCollections 1.0.1・1.0.2 と Immutive.StructuralView 0.4.0 は一覧非表示・非推奨です。"
-            if lang == "ja" else
-            "Immutive.ValueCollections (1.0.1, 1.0.2) and Immutive.StructuralView (0.4.0) are unlisted and deprecated on NuGet.org.")
-
-
 def task_icon(name):
     drawings = {
         "StructuralView": '<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/><path d="M6 8h1m-1 4h1m10-4h1m-1 8h1"/>',
@@ -54,26 +48,24 @@ def task_icon(name):
             f'stroke-linejoin="round">{drawings[name]}</svg>')
 
 
-def start(lang, home, other, info, products, demo, companion=False):
+def start(lang, home, other, info, products, demo, badges):
     def t(ja, en):
         return ja if lang == "ja" else en
 
     heading = t("不変モデルを扱う <span>.NET ライブラリ</span>",
                 "Immutable models <span>for .NET</span>")
-    intro = t("モデルの生成時に値を検証し、リストの内容を比較。変更点を表やツリーで確認できます。",
-              "Check rules when you create a model, compare collections by value, and see exactly what changed in a table or tree.")
+    intro = t("元の値を残したままデータを編集し、どこが変わったかを確認できます。",
+              "Edit data without losing the original, then see exactly what changed.")
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
-        badge = ""
-        if name == "Immutability":
-            badge = '<span class="badge">' + t("開発中", "Preview") + '</span>'
+        badge = badges[name]
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
 <div class="destination">{badge}{link(href, name, True)}</div></div>""")
-    combine = t("注文管理なら、Invariants で数量を検証し、ValueCollections で明細を保持し、StructuralView で変更箇所を表示できます。各製品は単独でも使えます。",
-                "For an order, use Invariants to validate quantities, ValueCollections to store line items, and StructuralView to show changes. You can adopt each library independently.")
-    return f"""{header(lang, home, other, products=products, companion=companion)}
+    combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。",
+                "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed.")
+    return f"""{header(lang, home, other, products=products, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">
 <div><h1>{heading}</h1><p>{intro}</p>
@@ -83,7 +75,7 @@ def start(lang, home, other, info, products, demo, companion=False):
 </div></div>
 <figure class="preview">
 <figcaption><span>{t("同じ明細の注文は等しい？","Are orders with matching items equal?")}</span>
-<br>{t("IValueList が注文の明細 ID を順に比較します。","IValueList compares each order’s item IDs in order.")}</figcaption>
+<br>{t("明細 ID の並びが同じなら、注文は等しくなります。","Orders compare equal when their item IDs match in order.")}</figcaption>
 {code_file("Order.cs", ORDER)}
 {code_file("Program.cs", COMPARE)}
 <div class="output"><span><code>True</code> {t("同じ並び","Same sequence")}</span>

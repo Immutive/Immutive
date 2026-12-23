@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from schema_sample import blocks, compose
+from verify_distribution import readme_base
 from verify_docs import check_pair
 from verify_matrix import TARGETS, check_runtime
 
@@ -66,13 +67,21 @@ def check_links(package, source):
         version = metadata.findtext(".//{*}version")
         commit = metadata.find(".//{*}repository").get("commit", "")
         readme = archive.read(metadata.findtext(".//{*}readme")).decode("utf-8-sig")
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) or readme.splitlines()[0] != f"# {PACKAGE} {version}":
+        readmes = [readme]
+        if (source / "src/StructuralView/README.ja.md").is_file():
+            if any(archive.namelist().count(name) != 1 for name in ("README.md", "README.ja.md")):
+                raise RuntimeError("パッケージの日英 README を確認してください。")
+            readmes.append(archive.read("README.ja.md").decode("utf-8-sig"))
+    if (not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit)
+            or any(text.partition("\n")[0].rstrip("\r") != f"# {PACKAGE} {version}" for text in readmes)):
         raise RuntimeError("README の版とパッケージのコミットを確認してください。")
     if (source / ".git").exists():
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
         if head != commit:
             raise RuntimeError("配布物と照合する資料のコミットが一致しません。")
     prefix = f"https://github.com/Immutive/StructuralView/blob/{commit}/"
+    if len(readmes) == 2:
+        prefix = readme_base(commit)
     expected = {GUIDE, SKILL, "docs/views.md", "docs/order-view.svg", "docs/restart.md",
                 "docs/upgrade-0.2.md", "examples/OrderReview/order.md", "examples/OrderReview/order.html"}
     if (source / QUICK).is_file():
@@ -90,13 +99,31 @@ def check_links(package, source):
         expected.update({"LICENSE", "examples/OrderReview/Program.cs"})
     # Pages の概要ガイドを導入する前の版では、同じコミットのファイルへのリンクだけを許可する。
     online = ONLINE_GUIDES if source == ROOT or (source / "docs/overview.md").is_file() else {}
-    paths = set(readme_paths(readme, prefix, source, online))
-    if suffix:
-        guides = {path for path in expected if path.startswith(("docs/", "skills/"))}
-        check_languages(readme, prefix, suffix, guides, online)
-    expected -= paths
-    if expected:
-        raise RuntimeError(f"パッケージからたどれない資料があります。{sorted(expected)}")
+    if len(readmes) == 2:
+        for text, locale, label, peer in ((readme, "", "日本語", "README.ja.md"),
+                                          (readmes[1], ".ja", "English", "README.md")):
+            paths = set(readme_paths(text, prefix, source, online))
+            localized = {p.replace(".md", locale + ".md").replace(".svg", locale + ".svg")
+                         if p.startswith(("skills/", "docs/")) else p for p in expected}
+            localized.update({f"docs/README{locale}.md", f"src/StructuralView/{peer}"})
+            if paths != localized or f"[{label}]({prefix}src/StructuralView/{peer})" not in text:
+                raise RuntimeError(f"README{locale}.md のリンクの言語が一致しません。")
+            if any(text.count(f"]({link})") != int(key == locale) for key, link in online.items()):
+                raise RuntimeError(f"README{locale}.md のオンラインガイドのリンク数または言語が一致しません。")
+    else:
+        # 配布済みの単一 README は当時の言語別セクションを検査する。
+        original = source / "src/StructuralView/README.md"
+        if (online and original.is_file()
+                and "](https://immutive.github.io/StructuralView/docs/)" in original.read_text(encoding="utf-8")):
+            online = {key: url.replace("/Immutive/StructuralView/", "/StructuralView/")
+                      for key, url in online.items()}
+        paths = set(readme_paths(readme, prefix, source, online))
+        if suffix:
+            guides = {path for path in expected if path.startswith(("docs/", "skills/"))}
+            check_languages(readme, prefix, suffix, guides, online)
+        expected -= paths
+        if expected:
+            raise RuntimeError(f"パッケージからたどれない資料があります。{sorted(expected)}")
 
     # 図で使う選択と値が導入例に対応することを確認する。
     for locale in ("", suffix) if suffix else ("",):

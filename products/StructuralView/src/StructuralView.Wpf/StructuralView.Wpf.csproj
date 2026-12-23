@@ -6,7 +6,7 @@
     <DefineConstants>$(DefineConstants);WPF</DefineConstants>
     <AssemblyName>Immutive.StructuralView.Wpf</AssemblyName>
     <RootNamespace>Immutive.StructuralView.Wpf</RootNamespace>
-    <Description>Native WPF editors for immutable StructuralView models.</Description>
+    <Description>Edit immutable models in WPF without building a form for each model.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -18,6 +18,5 @@
     <Compile Include="../Inputs/EditorText.cs" Link="Shared/EditorText.cs" />
     <Compile Include="../Inputs/DetailBaseline.cs" Link="Shared/DetailBaseline.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

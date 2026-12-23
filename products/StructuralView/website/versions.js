@@ -13,7 +13,8 @@
   const root = new URL(version === 'next' ? '../' : '../../', local);
   const current = location.pathname.slice(local.pathname.length).replace(/index\.html$/, '');
   const query = new URLSearchParams(location.search);
-  const messages = [];
+  const messages = note.hidden ? [] : [note.textContent];
+  const preview = id => id.includes('-preview.');
 
   function show(message) {
     messages.push(message);
@@ -22,8 +23,9 @@
   }
 
   function describe(channel) {
+    if (preview(channel)) return t('Public preview. Features may change.', '公開プレビュー版です。機能は変更される場合があります。');
     return channel === 'next'
-      ? t('Development build. Features may change.', '開発版です。機能は変更される場合があります。')
+      ? t('Development build (main). Features may change.', '開発版（main）です。機能は変更される場合があります。')
       : t('You are viewing an older release.', '過去のリリースを表示しています。');
   }
 
@@ -70,7 +72,7 @@
     show(t('The requested section or option is unavailable in this version.',
            '指定された節または操作は、この版にはありません。'));
   }
-  if (version === 'next') show(describe(version));
+  if (!messages.length && (version === 'next' || preview(version))) show(describe(version));
   if (standalone || location.protocol === 'file:') return;
 
   const unavailable = () =>
@@ -83,13 +85,12 @@
     select.replaceChildren();
     let group;
     for (const id of versions) {
-      const label = id === 'next' ? t('Development', '開発版') :
-        'v' + id + (id === latest ? t(' (latest)', '（最新）') : '');
-      const option = new Option(label, id, false, id === version);
+      const option = new Option(id, id, false, id === version);
+      if (id === latest) option.setAttribute('aria-label', id + t(' (latest stable)', '（最新安定版）'));
       if (id === 'next' || versions.length <= 6) {
         select.add(option);
       } else {
-        const minor = 'v' + id.replace(/\.\d+$/, '.x');
+        const minor = preview(id) ? t('Public previews', '公開プレビュー') : 'v' + id.replace(/\.\d+$/, '.x');
         if (group?.label !== minor) {
           group = document.createElement('optgroup');
           group.label = minor;
@@ -108,13 +109,13 @@
         unavailable();
       }
     });
-    if (latest && latest !== version) {
-      if (version !== 'next') show(describe(version));
+    const preferred = versions[0];
+    if (preferred !== version) {
+      if (version !== 'next' && !preview(version)) show(describe(version));
       const link = document.createElement('a');
-      link.textContent = t('Latest stable', '最新安定版') + ' v' + latest;
-      link.href = new URL(prefix(latest) + (ja ? 'ja/' : ''), root);
+      link.textContent = (latest ? t('Latest stable', '最新安定版') : t('Latest preview', '最新プレビュー版')) + ' v' + preferred;
+      link.href = await equivalent(preferred);
       show(link);
-      link.href = await equivalent(latest);
     }
   }
   load().catch(unavailable);

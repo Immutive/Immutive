@@ -162,7 +162,7 @@ class GuideEntryTests(unittest.TestCase):
             self.assertTrue(description.startswith(self.tagline + " "))
         pages = [folder / name for folder in (self.root, self.root / "docs")
                  for name in ("README.md", "README.ja.md")]
-        for page in [*pages, project / "README.md"]:
+        for page in [*pages, project / "README.md", project / "README.ja.md"]:
             with self.subTest(page=page):
                 title, lead, *_ = page.read_text(encoding="utf-8").split("\n\n")
                 self.assertTrue(title.startswith("# "))

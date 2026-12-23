@@ -1,0 +1,11 @@
+name: Published documentation release
+on:
+  release:
+    types: [published]
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      # The follow-up runs on main. No checkout, token or artifact crosses this boundary.
+      - run: echo "Refresh the Pages catalog on main"

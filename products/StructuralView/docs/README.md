@@ -4,6 +4,8 @@
 
 [日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
 
+See exactly what changed in your model. Compare two versions of an order once and generate reports in English and Japanese.
+
 - [Quick start · v0.4.0](quick-start.md)
 - [Validate an existing model · preview](editing.md#validate-an-existing-model)
 - [Edit and validate a draft · preview](editing.md)

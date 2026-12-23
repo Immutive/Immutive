@@ -34,7 +34,7 @@ class Live(unittest.TestCase):
         self.assertEqual(text.count("not published"), 2)
         self.assertEqual(text.count("PASS 200"), 8)
         self.assertEqual(len(requests), 18)
-        self.assertFalse(any(url.startswith(live.LEGACY) for url in requests))
+        self.assertFalse(any(url.startswith(live.ROOT + "StructuralView/") for url in requests))
 
     def test_reject_alias_failure_and_unexpected_redirect(self):
         for bad in [(404, ""), (200, '<a href="/StructuralView/next/ja/concepts/">old project</a>'), (200, '<a href="https://example.org/">go</a>'),

@@ -1,6 +1,8 @@
 # Immutive.ValueCollections
 
-値の等価性を持ち、用途に応じて内部表現を選べる.NETのイミュータブルコレクションです。
+**不変コレクションを中身で比較できます。**
+
+たとえば、別々に作ったリストでも、要素の並びと比較規則が同じなら等しくなります。更新しても、元のリストはそのまま残ります。
 
 [English](README.md) · [API契約](docs/ja/api.md) · [計算量とメモリ](docs/ja/complexity.md) · [ベンチマーク・競合比較](docs/ja/benchmarks.md) · [版別の品質報告](docs/ja/quality.md) · [開発](docs/ja/development.md)
 

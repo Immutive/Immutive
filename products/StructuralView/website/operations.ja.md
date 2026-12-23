@@ -1,6 +1,6 @@
 # 版別サイトを検査・運用する
 
-[English](operations.md) · [生成と復旧](releases.py) · [プロジェクトの検査](https://github.com/Immutive/Immutive/blob/main/portal/README.md) · [公開と復旧](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md)
+[English](operations.md) · [生成と復旧](releases.py) · [プロジェクトの検査](https://github.com/Immutive/Immutive/blob/main/portal/README.ja.md) · [公開と復旧](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.ja.md)
 
 ## 現在のビルドを検査する
 
@@ -12,7 +12,9 @@ python3 -m playwright install --with-deps chromium
 python3 -B eng/website_ci.py
 ```
 
-CI では `python3 -B eng/website_ci.py --install-browser` を使い、サイトの生成中に Chromium を準備する。API の生成と並行して、配布サンプル全体と隔離した Core 単体例を順番に検査する。検査済みサイトと仮想版用のコピーを別々のブラウザーで検証し、日英の確認も独立した Chromium で並行する。すべての検査に合格してから組み立てる。本番用の Pages は独立してビルドする。
+統合 CI は生成物の ID でサイトを取得し、台帳のハッシュと対象コミットを確認する。`--check-snapshot artifacts/snapshot/next` で同じサイトを再利用し、Core 単体の使用例を検査する。手動の単体実行ではソースからサイトを作る。API の生成と並行して配布サンプル全体、Core 単体の順に検査する。
+
+どちらの CI も `--install-browser` で Chromium の準備を並行して進める。準備が済んだら模擬リリースを検査し、前提の検査がすべて通ってから日英のページと仮想版のコピーを別々のブラウザーで並行して検証する。
 
 Core 単体の使用例だけを検査する場合は、同じディレクトリで次のコマンドを実行する。`next` の配布用 ZIP を一時ディレクトリに展開し、作業ツリーの Core とそのジェネレーターだけを使って入門例と比較例をビルドする。2 点の座標の変化、入力と比較範囲の全 6 通り、コンソールの実行結果を照合する。正式版の ZIP は引き続き指定したパッケージ版に固定する。
 
@@ -31,7 +33,7 @@ python3 -B eng/website_ci.py --project --output artifacts/public/Immutive/Struct
 python3 -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 ```
 
-[ローカルのガイド](http://127.0.0.1:3000/Immutive/StructuralView/ja/) を開く。現在の既定版は `next/ja/`。製品間の移動、プロジェクト共通の 404、日英の案内は[統合プレビュー](https://github.com/Immutive/Immutive/blob/main/portal/README.md)で確認する。
+[ローカルのガイド](http://127.0.0.1:3000/Immutive/StructuralView/ja/) を開く。現在の既定版は `next/ja/`。製品間の移動、プロジェクト共通の 404、日英の案内は[統合プレビュー](https://github.com/Immutive/Immutive/blob/main/portal/README.ja.md)で確認する。
 
 版の組み立て処理は単独実行時に仮の URL `https://preview.invalid/StructuralView/` を使う。`--project` は組み立て時に `--url https://immutive.github.io/Immutive/StructuralView/` を指定し、正規 URL と製品用 404 の復帰先に反映する。
 
@@ -39,7 +41,7 @@ python3 -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 | URL の末尾 | 表示 |
 |---|---|
-| `/`、`/ja/` | 英語、日本語の入口。短い URL は最新安定版、正式版がなければ開発版を開く |
+| `/`、`/ja/` | 英語、日本語の入口。最新の安定版、最新の公開プレビュー、開発版の順で選ぶ |
 | `/next/`、`/next/ja/` | 現在の作業ツリーで生成した開発版 |
 | `/v/1.2.3/guide/`、`/v/1.2.3/ja/guide/` | 安定版を指定した入門ガイドの例 |
 
@@ -49,7 +51,7 @@ python3 -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 ## 公開・訂正・復旧
 
-- [Immutive の公開ワークフロー](https://github.com/Immutive/Immutive/blob/main/.github/workflows/pages-route.yml)は、対象の main コミットの承認後に日英の製品案内と StructuralView を一緒に公開する。現在の本番検査は `next` だけを受け入れる。安定版を追加する前に保管元を確定し、本番検査を拡張する。統合プレビューと配布候補の品質記録は Pages に送信しない。
+- [統合 CI](https://github.com/Immutive/Immutive/blob/main/.github/workflows/integration.yml) は main 更新時と GitHub Release 公開時に4製品を検査し、成功後に自動配信する。開発版は main、版別ページは対応するタグのコミットから生成する。下書き、非公開 RC、検証中の品質報告は含めない。
 - 安定版を追加するときは検証済みの `structuralview/vX.Y.Z` と、依存先の最小版 `invariants/vA.B.C` を使用する。各パッケージの版とコミットを記録し、導入例、サンプル、API、品質報告で同じ依存版を使う。Invariants 単独の公開では保管済みサイトを変更しない。
 - 説明を訂正するときは `website/content/` の日英原稿と `website/reference/` の翻訳、補足、案内の表を確認する。公開時のソース、パッケージ、`surface.json` は固定し、文書の改訂コミットを別に記録する。訂正版を検査し、それより新しい版の保持を確認する。一版だけの復旧試験には作業用アーカイブと検証済みのスナップショットを使い、`releases.py recover` を実行する。
-- 公開後は同じ配信で使った `verified-project` 成果物と照合する。WebAssembly のハッシュは再ビルドで変わる場合がある。検査に失敗したら追加配信を止め、[プロジェクトの復旧手順](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md)に従う。最後に正常だった内容を PR で復元し、新しい main コミットを再承認して公開する。[過去の記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)は配信用の入力から分離する。
+- 公開後は同じ配信で使った `verified-project-{attempt}` 成果物と照合する。WebAssembly のハッシュは再ビルドで変わる場合がある。検査に失敗したら追加配信を止め、[プロジェクトの復旧手順](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.ja.md)に従う。最後に正常だった内容を PR で復元し、新しい main コミットの検査と自動配信を確認する。[過去の記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)は配信用の入力から分離する。

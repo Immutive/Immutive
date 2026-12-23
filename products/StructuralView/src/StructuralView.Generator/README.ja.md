@@ -2,7 +2,9 @@
 
 [English](README.md) · [ガイド一覧](../../docs/README.ja.md)
 
-`Immutive.StructuralView` パッケージに同梱するソース生成器です。[注文の実行例](../../docs/package-usage.ja.md)では、モデルの宣言から、並べ替え後の明細を比較するところまで試せます。
+C# のモデルからスキーマを生成し、型を保ったまま項目を選べます。
+
+ソース生成器は `Immutive.StructuralView` パッケージに含まれます。[注文の実行例](../../docs/package-usage.ja.md)では、モデルの宣言から、並べ替え後の明細を比較するところまで試せます。
 
 | 症状 | 調べる順序 |
 |---|---|

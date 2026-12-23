@@ -32,7 +32,7 @@ def packed(products, feed, commit):
         xml = ET.parse(ROOT / product["root"] / "Directory.Build.props")
         field = "InvariantsVersion" if group == "invariants" else "Version"
         version = xml.findtext("PropertyGroup/" + field)
-        require(re.fullmatch(route.CANDIDATE, version or ""), f"Invalid version for {group}")
+        require(route.candidate_version(group, version), f"Invalid version for {group}")
         with TemporaryDirectory() as directory:
             target = Path(directory)
             files = {}
@@ -163,7 +163,7 @@ def render(feed, commit):
                       scope=scope, pending=limits)
         files[path + "report.json"] = encode(report)
         data = (f'<p><a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
-                f' · <a href="{method}">再現手順 / Reproduce</a></p>'
+                f' · <a href="{method.removesuffix(".md")}.ja.md">再現手順</a> · <a href="{method}">Reproduce</a></p>'
                 '<h2>パッケージの照合 / Package checks</h2>'
                 + results(report["checks"])
                 + '<div class="notice warning" role="note"><strong>未確認 / Unverified</strong> · '

@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Immutive.StructuralView.Editing</AssemblyName>
     <RootNamespace>Immutive.StructuralView.Editing</RootNamespace>
-    <Description>Typed, observable editing sessions for immutable StructuralView models.</Description>
+    <Description>Edit a draft and save a new model without changing the original.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -18,6 +18,5 @@
     <Compile Include="../Inputs/ClipboardText.cs" Link="Shared/ClipboardText.cs" />
     <Compile Include="../Inputs/Scalar.cs" Link="Shared/Scalar.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

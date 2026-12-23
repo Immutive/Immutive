@@ -1,160 +1,200 @@
-"""No GitHub writes or network calls. Synthetic stable package and draft only."""
-from argparse import Namespace
+"""Exercise a tag push and GitHub asset exchange entirely offline."""
 from hashlib import sha256
-from io import BytesIO
+import os
 from pathlib import Path
-import stat
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-import warnings
-from zipfile import ZipFile, ZipInfo
+from unittest.mock import patch
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import release_handoff as h, release_route as rr, route
+from eng.test_release_route import passed_diagnostics
+
+TAG = "immutability/v1.0.0-preview.1"
+SHA = "a"*64
 
 
-class Handoff(unittest.TestCase):
+class GitHub:
+    def __init__(self):
+        self.refs = [{"ref": "refs/tags/" + TAG, "object": dict(type="commit", sha=SHA)}]
+        self.rows, self.writes, self.reads, self.data = [], [], [], {}
+
+    def request(self, path, method="GET", **fields):
+        if path.startswith("git/matching-refs/"):
+            return self.refs
+        if path.startswith("releases?"):
+            return self.rows + getattr(self, "history", [])
+        if method != "GET":
+            self.writes.append((method, path, fields))
+            if method == "POST":
+                self.rows.append(dict(fields, id=1, published_at=None, assets=[]))
+            else:
+                self.rows[0].update(fields)
+                if not self.rows[0]["draft"]:
+                    self.rows[0]["published_at"] = "now"
+        return self.rows[0]
+
+    def upload(self, release_id, path):
+        asset = len(self.data) + 1
+        data = self.data[asset] = path.read_bytes()
+        self.rows[0]["assets"].append(dict(id=asset, name=path.name, size=len(data), state="uploaded",
+                                            digest="sha256:" + sha256(data).hexdigest()))
+
+    def download(self, asset):
+        self.reads.append((self.rows[0]["draft"], asset))
+        return self.data[asset]
+
+
+class TagRelease(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        key, version, sha = route.VC, "1.0.3", "a"*64
-        feed, folder = self.root / "feed", self.root / "bundle"
+        feed, self.folder = self.root / "feed", self.root / "release"
         feed.mkdir()
-        pkg = route.COLL
-        path = feed / f"{pkg}.{version}.nupkg"
+        name, version = route.IMM_ID, route.IMM_PREVIEW
+        path = feed / f"{name}.{version}.nupkg"
         with ZipFile(path, "w") as z:
-            z.writestr("lib/net10.0/" + pkg + ".dll", b"MZsample")
-            z.writestr(pkg + ".nuspec", f"""<package><metadata>
-                       <id>{pkg}</id><version>{version}</version>
-                       <projectUrl>{route.VC_PROJECT_URL}</projectUrl>
-                       <repository url="{route.REPOSITORY}" commit="{sha}"/>
+            z.writestr(f"analyzers/dotnet/cs/{name}.Analyzers.dll", b"MZsample")
+            z.writestr(name + ".nuspec", f"""<package><metadata>
+                       <id>{name}</id><version>{version}</version>
+                       <repository url="{route.REPOSITORY}" commit="{SHA}"/>
                        </metadata></package>""")
-        row = dict(product=key, version=version, id=pkg, sha256=sha256(path.read_bytes()).hexdigest(),
-                   commit=sha, publication=False, stage="candidate")
-        digest = rr.prepare(feed, folder, [row], key, version, "github-release", sha, [])
-        self.args = Namespace(product=key, version=version, commit=sha, run=1, attempt=2,
-                              artifact=3, draft=4, digest=digest, archive=self.root / "artifact.zip")
-        self.files = {f.relative_to(folder).as_posix(): f.read_bytes()
-                      for f in folder.rglob("*") if f.is_file()}
-        self.tag = tag = f"{key}/v{version}"
-        self.assets = [dict(id=n, name=Path(file).name, size=len(data), state="uploaded",
-                            digest="sha256:" + sha256(data).hexdigest())
-                       for n, (file, data) in enumerate(self.files.items(), start=1)]
-        origin = dict(id=1, head_branch="main", head_sha=sha)
-        self.run = dict(**origin, run_attempt=2, event="workflow_dispatch", status="completed",
-                        conclusion="success", head_repository={"full_name": "Immutive/Immutive"},
-                        path=".github/workflows/release-route.yml")
-        self.art = dict(id=3, expired=False, workflow_run=origin, name=f"review-{key}-{sha}-2")
-        self.draft = dict(id=4, tag_name=tag, target_commitish=sha, draft=True, prerelease=False, assets=[])
-        self.ref = {"ref": "refs/tags/" + tag, "object": {"type": "commit", "sha": sha}}
-        self.responses = {"actions/runs/1": self.run, "actions/artifacts/3": self.art,
-                          "releases/4": self.draft, "git/matching-refs/tags/valuecollections/v": [self.ref]}
-        self.archive(list(self.files.items()))
+        row = dict(product=route.IMM, version=version, id=name, sha256=sha256(path.read_bytes()).hexdigest(),
+                   commit=SHA, publication=False, stage="candidate", checks={})
+        with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)):
+            digest = rr.prepare(feed, self.folder, [row], route.IMM, version, "github-release", SHA, [])
+        self.env = dict(RUNNER_TEMP=str(self.root), GITHUB_REPOSITORY="Immutive/Immutive",
+                        GITHUB_REF_TYPE="tag", GITHUB_REF_NAME=TAG, GITHUB_SHA=SHA, GITHUB_EVENT_NAME="push",
+                        GITHUB_RUN_ID="42", DIGEST=digest)
+        self.api = GitHub()
 
-    def archive(self, entries):
-        with warnings.catch_warnings(), ZipFile(self.args.archive, "w") as z:
-            warnings.simplefilter("ignore", UserWarning)
-            for name, data in entries:
-                z.writestr(name, data)
-        self.art["digest"] = "sha256:" + sha256(self.args.archive.read_bytes()).hexdigest()
+    def publish(self):
+        with patch.dict(os.environ, self.env), patch.object(sys, "argv", ["tag", "publish"]), \
+                patch.object(h, "git", side_effect=[SHA, SHA, TAG]), patch.object(h, "GitHub", return_value=self.api):
+            h.main()
 
-    def check(self):
-        return h.check(self.args, self.responses.__getitem__)
-
-    def notes(self, tags):
-        return rr.release_notes(self.root / "bundle", self.args.digest, self.args.product,
-                                self.args.version, self.args.commit, tags)
-
-    def test_notes_only_describe_the_verified_product(self):
-        self.assertNotIn("/compare/", self.notes(["invariants/v1.0.0", "v1.0.2"]))
-        notes = self.notes(["valuecollections/v1.0.2", "valuecollections/v1.0.1", "invariants/v5.0.0"])
-        self.assertIn("# ValueCollections 1.0.3", notes)
-        self.assertIn("Draft", notes)
-        self.assertIn("/compare/valuecollections/v1.0.2..." + self.args.commit, notes)
-        self.assertIn(self.args.digest, notes)
-        for name in self.files:
-            self.assertIn(Path(name).name, notes)
-        self.assertNotIn("invariants", notes)
-        self.assertNotIn("releases/latest", notes)
-        self.assertEqual(self.files, {name: (self.root / "bundle" / name).read_bytes() for name in self.files})
-
-    def test_notes_reject_reuse_tampering_and_other_destinations(self):
+    def test_tags_and_history(self):
+        self.assertEqual(h.selection(TAG, []), (route.IMM, route.IMM_PREVIEW))
+        self.assertEqual(h.selection("valuecollections/v1.0.3", []), (route.VC, "1.0.3"))
+        self.assertEqual(h.selection("invariants/v1.0.0", []), (route.INV, "1.0.0"))
+        for tag in ["valuecollections/v1.0.2", "invariants/v1.0.0-rc.1", "unknown/v1.0.0", TAG + "/../x",
+                    "immutability/v1.0.0", "immutability/v1.0.0-preview.2", "v1.0.0", "immutability"]:
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                h.selection(tag, [])
         with self.assertRaises(ValueError):
-            self.notes([self.tag])
-        package, = (self.root / "bundle" / "packages").glob("*.nupkg")
-        package.write_bytes(package.read_bytes() + b"changed")
-        with self.assertRaises(ValueError):
-            self.notes([])
-        with self.assertRaises(ValueError):
-            rr.release_notes(self.root / "bundle", self.args.digest, route.IMM,
-                             "0.1.0-dev.1", self.args.commit, [])
+            h.selection("invariants/v1.0.0", ["invariants/v1.0.1"])
 
-    def test_empty_partial_and_complete(self):
-        for n in range(4):
-            self.draft["assets"] = self.assets[:n]
-            result = self.check()
-            self.assertEqual(result["matched"], n)
-            self.assertEqual(len(result["missing"]), 3-n)
-            self.assertFalse(result["publication"])
-            self.assertEqual(result["complete"], n == len(self.assets))
+    def test_preview_published_only_after_readback_and_retry_is_read_only(self):
+        self.publish()
+        draft, publish = self.api.writes
+        self.assertEqual(draft[:2], ("POST", "releases"))
+        self.assertTrue(draft[2]["draft"] and draft[2]["prerelease"])
+        self.assertEqual(publish, ("PATCH", "releases/1", dict(draft=False, make_latest="false")))
+        self.assertEqual(self.api.reads, [(draft, i) for draft in (True, False) for i in (1, 2, 3)])
+        body = self.api.rows[0]["body"]
+        for phrase in ("## English", "## 日本語", SHA, "/actions/runs/42", self.env["DIGEST"]):
+            self.assertIn(phrase, body)
+        self.assertNotIn("__CI_URL__", body)
+        self.publish()
+        self.assertEqual(len(self.api.writes), 2)
+        self.assertEqual(len(self.api.data), 3)
 
-    def test_run_origin_and_approval(self):
-        for source, field, changed in [
-                (self.run, "event", "push"), (self.run, "run_attempt", 1), (self.run, "path", "fake.yml"),
-                (self.run, "conclusion", "failure"), (self.run, "head_branch", "other"),
-                (self.run["head_repository"], "full_name", "other/other"),
-                (self.art, "expired", True), (self.art, "digest", "sha256:" + "0"*64),
-                (self.art["workflow_run"], "id", 999), (self.art, "name", "review-other"),
-                (vars(self.args), "digest", "b"*64), (vars(self.args), "commit", "b"*64),
-                (self.ref["object"], "sha", "c"*64), (self.draft, "tag_name", "v1.0.3"),
-                (self.draft, "target_commitish", "main"), (self.draft, "draft", False),
-                (self.draft, "prerelease", True)]:
-            with self.subTest(field=field):
-                original = source[field]
-                source[field] = changed
-                with self.assertRaises(ValueError):
-                    self.check()
-                source[field] = original
+    def test_stable_release_notes_compare_the_previous_product_version(self):
+        tag = "invariants/v2.0.0"
+        with patch.object(Path, "read_text", return_value="## English\n2.0.0\n## 日本語\n2.0.0"):
+            self.api.refs[0]["ref"] = "refs/tags/" + tag
+            self.api.refs.extend([dict(ref="refs/tags/invariants/v1.0." + n) for n in ("11", "10", "2")])
+            self.api.history = [dict(tag_name="invariants/v1.0." + n, draft=n == "11", prerelease=False)
+                                for n in ("11", "10", "2")]
+            h.publish(self.api, tag, SHA, 42, {"release.json": self.folder / "release.json"})
+        self.assertFalse(self.api.rows[0]["prerelease"])
+        self.assertIn("compare/invariants/v1.0.10..." + tag, self.api.rows[0]["body"])
 
-    def test_annotated_tag_and_newer_release(self):
-        self.responses["git/tags/" + "d"*64] = dict(tag=self.tag, object=self.ref["object"])
-        self.ref["object"] = dict(type="tag", sha="d"*64)
-        self.check()
-        self.responses["git/matching-refs/tags/valuecollections/v"].append(
-            {"ref": "refs/tags/valuecollections/v1.0.4"})
-        with self.assertRaises(ValueError):
-            self.check()
-
-    def test_unexpected_mismatched_or_duplicate_assets(self):
-        first = self.assets[0]
-        for assets in [[first, first], [dict(first, state="new")], [dict(first, name="surprise")],
-                       [dict(first, digest="sha256:" + "b"*64)], [dict(first, size=0)]]:
-            self.draft["assets"] = assets
+    def test_release_requires_a_new_tag_on_the_checked_out_source(self):
+        ref = self.api.refs[0]
+        for refs in ([], [ref, ref], [dict(ref, object=dict(type="commit", sha="b"*64))],
+                     [ref, dict(ref="refs/tags/immutability/v1.0.0")]):
+            self.api.refs = refs
             with self.assertRaises(ValueError):
-                self.check()
+                self.publish()
+        self.assertEqual(self.api.writes, [])
 
-    def test_nested_path_rejected_before_package_checks(self):
-        entry = next(k for k in self.files if k.endswith(".nupkg"))
+    def test_annotated_tag(self):
+        obj = dict(type="tag", sha="d"*40)
+        responses = {"git/matching-refs/tags/immutability/v": [dict(ref="refs/tags/" + TAG, object=obj)],
+                     "git/tags/" + obj["sha"]: dict(tag=TAG, object=dict(type="commit", sha=SHA))}
+        self.assertEqual(h.prior_tags("immutability/v", TAG, SHA, responses.__getitem__), [])
+
+    def test_untrusted_event_and_missing_or_tampered_artifact(self):
+        for field, bad in (("GITHUB_REF_TYPE", "branch"), ("GITHUB_EVENT_NAME", "pull_request"),
+                           ("GITHUB_REPOSITORY", "other/fork"), ("GITHUB_SHA", "c"*64), ("DIGEST", "")):
+            with self.subTest(field=field), patch.dict(self.env, {field: bad}), self.assertRaises(ValueError):
+                self.publish()
+        (self.folder / "release.json").write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(self.api.writes, [])
+
+    def test_reject_unsafe_package_entries(self):
+        package, = (self.folder / "packages").glob("*")
         for invalid in ("../escape", "%2e%2e/bad", "C:/member", "folder\\file"):
-            package = BytesIO(self.files[entry])
-            with ZipFile(package, "a") as archive:
-                archive.writestr(invalid, b"not allowed")
-            self.archive([(n, package.getvalue() if n == entry else d) for n, d in self.files.items()])
+            with ZipFile(package, "w") as archive:
+                archive.writestr(invalid, b"x")
             with self.assertRaisesRegex(ValueError, "Unsafe ZIP"):
-                self.check()
+                self.publish()
 
-    def test_bad_archive_even_with_matching_transport_digest(self):
-        entries = list(self.files.items())
-        link = ZipInfo("release.json")
-        link.external_attr = (stat.S_IFLNK | 0o777) << 16
-        for changes in [entries[1:], entries + entries[:1], entries + [("../escape", b"x")],
-                        entries + [("/tmp/out", b"")], [(link if n == "release.json" else n, d)
-                        for n, d in entries], [(n, d+b"x" if n.endswith(".nupkg") else d) for n, d in entries]]:
-            self.archive(changes)
-            with self.assertRaises(ValueError):
-                self.check()
+    def test_changed_tag_or_readback_failure_cannot_publish(self):
+        with patch.object(self.api, "download", return_value=b"wrong"), self.assertRaises(ValueError):
+            self.publish()
+        self.assertTrue(self.api.rows[0]["draft"])
+        with patch.object(h, "prior_tags", side_effect=[[], ValueError("moved")]), self.assertRaises(ValueError):
+            self.publish()
+        self.assertTrue(self.api.rows[0]["draft"])
+        self.publish()
+        self.assertFalse(self.api.rows[0]["draft"])
+        self.assertEqual(len(self.api.data), 3)
+
+    def test_do_not_overwrite_other_drafts_or_assets(self):
+        self.publish()
+        row = self.api.rows[0]
+        row.update(draft=True, published_at=None)
+        before = list(self.api.writes)
+        for field, value in (("id", 494327783), ("name", "other"), ("prerelease", False),
+                             ("body", "edited"), ("assets", row["assets"]*2)):
+            with self.subTest(field=field), patch.dict(row, {field: value}):
+                if field == "id":
+                    self.assertFalse(h.old_preview(row))
+                else:
+                    with self.assertRaises(ValueError):
+                        self.publish()
+        for change in (dict(state="new"), dict(name="other"), dict(size=0), dict(digest="wrong")):
+            with patch.dict(row["assets"][0], change), self.assertRaises(ValueError):
+                self.publish()
+        self.assertEqual(self.api.writes, before)
+
+    def test_known_empty_preview_draft_only(self):
+        row = dict(id=494327783, name="Immutability 1.0.0-preview.1", tag_name=TAG, assets=[],
+                   target_commitish="af07c56def877e44759dd5e735b65621c6f892f462f96b721dcfb9e46d64ce7d",
+                   draft=True, prerelease=True, published_at=None, body="edited")
+        self.api.rows.append(row)
+        with self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(self.api.writes, [])
+        with patch.object(h, "old_preview", return_value=True):
+            self.publish()
+        self.assertEqual(self.api.writes[0][:2], ("PATCH", "releases/494327783"))
+        self.assertEqual(row["target_commitish"], SHA)
+        self.assertFalse(row["draft"])
+
+    def test_post_publication_mismatch_fails_without_overwriting(self):
+        with patch.object(self.api, "download", side_effect=lambda i: self.api.data[i] if
+                          self.api.rows[0]["draft"] else b"wrong"), self.assertRaises(ValueError):
+            self.publish()
+        self.assertFalse(self.api.rows[0]["draft"])
+        self.assertEqual(len(self.api.writes), 2)
 
 
 if __name__ == "__main__":

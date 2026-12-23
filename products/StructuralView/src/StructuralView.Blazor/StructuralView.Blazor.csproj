@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Immutive.StructuralView.Blazor</AssemblyName>
     <RootNamespace>Immutive.StructuralView.Blazor</RootNamespace>
-    <Description>Blazor editors for generated StructuralView schemas.</Description>
+    <Description>Edit immutable models in Blazor without building a form for each model.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -16,6 +16,5 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <ProjectReference Include="../StructuralView.Editing/StructuralView.Editing.csproj" PrivateAssets="contentfiles;build" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

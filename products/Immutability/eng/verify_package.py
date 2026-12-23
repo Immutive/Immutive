@@ -12,10 +12,13 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 ID = "Immutive.Immutability"
-VERSION = "0.1.0-dev.1"
+PRODUCT = Path(__file__).resolve().parents[1]
+VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 PACKAGE = f"{ID}.{VERSION}.nupkg"
+READMES = ("README.md", "README.ja.md")
 DLL = f"analyzers/dotnet/cs/{ID}.Analyzers.dll"
 REPOSITORY = "https://github.com/Immutive/Immutive"
+PROJECT_URL = REPOSITORY + "/tree/main/products/Immutability"
 SDKS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
 MUTABLE, UNKNOWN = "IMM001", "IMM002"
 MESSAGES = {
@@ -28,8 +31,16 @@ HEADER = """using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Immutive.Immutability;
+[assembly: AssumeImmutable(typeof(Version))]
+[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]
+[assembly: AssumeImmutable(typeof(Other.Box<string>))]
+[assembly: AssumeImmutable(typeof(List<>))]
+[assembly: AssumeImmutable(typeof(byte[]))]
 namespace Other {
     sealed class ImmutableAttribute : Attribute {}
+    sealed class AssumeImmutableAttribute : Attribute {}
+    sealed class Box<T> {}
+    interface IImmutableList<T> {}
     sealed class List<T> {}
     sealed class ImmutableArray<T> {}
     sealed class Guid {}
@@ -43,6 +54,11 @@ CASES = {
     "OptedIn": (MUTABLE, "[Immutable] sealed record OptedIn(int[] Items);"),
     "Empty": (None, "[Immutable] sealed class Empty {}"),
     "Scalars": (None, "[Immutable] sealed record Scalars(int Id, long N, double X, string Name, bool B, decimal Price, Color C);"),
+    "MoreScalars": (None, "[Immutable] sealed record MoreScalars(sbyte A, byte B, short C, ushort D, uint E, ulong F, char G, float H);"),
+    "Payload": (MUTABLE, "[Immutable] sealed record Payload(byte[] Data);"),
+    "FrozenPayload": (None, "[Immutable] sealed record FrozenPayload(ImmutableArray<byte> Data);"),
+    "Payloads": (MUTABLE, "[Immutable] sealed record Payloads(ImmutableArray<byte[]> Data);"),
+    "PayloadViews": (UNKNOWN, "[Immutable] sealed record PayloadViews(ImmutableArray<IReadOnlyList<byte>> Data);"),
     "Dates": (None, "[Immutable] sealed record Dates(Guid Id, DateOnly D, TimeOnly T, DateTime U, DateTimeOffset V, TimeSpan S);"),
     "NullableCase": (None, "[Immutable] sealed record NullableCase(int? Id, DateOnly? D, Guid? Key);"),
     "QueueCase": (MUTABLE, "[Immutable] sealed record QueueCase(Queue<int> Items);"),
@@ -62,9 +78,16 @@ CASES = {
     "Unverified": (UNKNOWN, "[Immutable] sealed record Unverified(ValueLike Value);"),
     "Setter": (MUTABLE, "[Immutable] sealed class Setter { public int X { get; set; } }"),
     "Cache": (MUTABLE, "[Immutable] sealed class Cache { private int n; public int Next() => ++n; }"),
+    "Signal": (MUTABLE, "[Immutable] sealed class Signal { public event Action? Changed; public void Notify() => Changed?.Invoke(); }"),
+    "SignalOwner": (MUTABLE, "[Immutable] sealed record SignalOwner(Signal Value);"),
+    "StaticSignal": (None, "[Immutable] sealed class StaticSignal { public static event Action? Changed; public static void Notify() => Changed?.Invoke(); }"),
+    "CustomSignal": (None, "[Immutable] sealed class CustomSignal { public event Action Changed { add {} remove {} } }"),
+    "PartialSignal": (None, "[Immutable] sealed partial class PartialSignal { public partial event Action Changed; public partial event Action Changed { add {} remove {} } }"),
+    "PartialState": (MUTABLE, "[Immutable] sealed partial class PartialState { public int[] Items { get; } = []; }"),
     "Mixed": (MUTABLE, "[Immutable] sealed record Mixed(ValueLike Unverified, List<int> Items);"),
     "Point": (None, "[Immutable] readonly struct Point { public readonly int X; public Point(int x) => X = x; }"),
     "Alias": (MUTABLE, "[Immutable] readonly ref struct Alias { public readonly ref int Value; public Alias(ref int x) { Value = ref x; } }"),
+    "Rebindable": (MUTABLE, "[Immutable] ref struct Rebindable { public ref readonly int Value; public Rebindable(ref int x) { Value = ref x; } }"),
     "ReadAlias": (UNKNOWN, "[Immutable] readonly ref struct ReadAlias { public readonly ref readonly int Value; public ReadAlias(ref int x) { Value = ref x; } }"),
     "Counter": (MUTABLE, "[Immutable] struct Counter { public int N; public Counter(int n) => N = n; }"),
     "Open": (UNKNOWN, "[Immutable] class Open {}"),
@@ -75,7 +98,40 @@ CASES = {
     "Generic": (UNKNOWN, "[Immutable] sealed record Generic<T>(T Value);"),
     "Link": (None, "[Immutable] sealed record Link(Link? Next, int Id);"),
     "BadLink": (MUTABLE, "[Immutable] sealed record BadLink(BadLink? Next, int[] Items);"),
+    "PartId": (None, "[AssumeImmutable] sealed record PartId(string Text);"),
+    "Catalog": (None, "[Immutable] sealed record Catalog(IImmutableList<PartId> Parts, Version Revision);"),
+    "Entry": (None, "[Immutable] sealed record Entry(KeyValuePair<PartId, int> Pair);"),
+    "BufferEntry": (MUTABLE, "[Immutable] sealed record BufferEntry(KeyValuePair<PartId, byte[]> Pair);"),
+    "OpenCatalog": (UNKNOWN, "[Immutable] sealed record OpenCatalog(IReadOnlyList<PartId> Parts);"),
+    "Draft": (MUTABLE, "[Immutable] sealed record Draft(ImmutableList<PartId>.Builder Parts);"),
+    "ClosedMatch": (None, "[Immutable] sealed record ClosedMatch(Other.Box<string> Item);"),
+    "ClosedMismatch": (UNKNOWN, "[Immutable] sealed record ClosedMismatch(Other.Box<int> Item);"),
+    "InterfaceContract": (None, "[AssumeImmutable] interface InterfaceContract { int Id { get; } }"),
+    "TrustedView": (None, "[Immutable] sealed record TrustedView(InterfaceContract Value);"),
+    "Foreign": (None, "[Other.AssumeImmutable] sealed record Foreign(int Id);"),
+    "ForeignOwner": (UNKNOWN, "[Immutable] sealed record ForeignOwner(Foreign Value);"),
+    "Pretender": (UNKNOWN, "[Immutable] sealed record Pretender(Other.IImmutableList<int> Items);"),
+    "Conflict": (MUTABLE, "[Immutable, AssumeImmutable] sealed record Conflict(byte[] Data);"),
+    "ConflictOwner": (MUTABLE, "[Immutable] sealed record ConflictOwner(Conflict Value);"),
+    "TrustedBox": (None, "[AssumeImmutable] sealed record TrustedBox<T>(T Item);"),
+    "TrustedOwner": (MUTABLE, "[Immutable] sealed record TrustedOwner(TrustedBox<ImmutableList<int[]>> Value);"),
+    "UnverifiedOwner": (UNKNOWN, "[Immutable] sealed record UnverifiedOwner(TrustedBox<Other.Guid> Value);"),
+    "DictionaryKey": (MUTABLE, "[Immutable] sealed record DictionaryKey(IImmutableDictionary<byte[], int> Map);"),
+    "DictionaryValue": (MUTABLE, "[Immutable] sealed record DictionaryValue(ImmutableDictionary<Other.Guid, byte[]> Map);"),
+    "DictionaryUnknown": (UNKNOWN, "[Immutable] sealed record DictionaryUnknown(ImmutableSortedDictionary<int, Other.Guid> Map);"),
+    "RecursiveMap": (MUTABLE, "[Immutable] sealed record RecursiveMap(IImmutableDictionary<int, RecursiveMap> Next, int[] State);"),
+    "ReadmeDictionary": (MUTABLE, "[Immutable] sealed record ReadmeDictionary(IImmutableDictionary<int, byte[]> Map);"),
 }
+# The standalone package has no dependency on Immutive.ValueCollections.
+# eng/packages.py additionally verifies both real packages in one consumer.
+for collection in ("IImmutableList", "IImmutableSet", "IImmutableQueue", "IImmutableStack",
+                   "ImmutableQueue", "ImmutableStack", "ImmutableHashSet", "ImmutableSortedSet",
+                   "IImmutableDictionary", "ImmutableDictionary", "ImmutableSortedDictionary"):
+    for suffix, argument, expected in (("Good", "int", None), ("Bad", "byte[]", MUTABLE),
+                                       ("Unknown", "Other.Guid", UNKNOWN)):
+        args = ("string, " if collection.endswith("Dictionary") else "") + argument
+        name = collection + suffix
+        CASES[name] = (expected, f"[Immutable] sealed record {name}({collection}<{args}> Items);")
 # Shared subgraphs would take exponential time if every incoming edge were expanded.
 for n in range(26):
     child = f"Layer{n - 1}" if n else "int"
@@ -102,15 +158,18 @@ def inspect_package(feed, commit):
         check(DLL in names and spec in names, "Missing analyzer or nuspec")
         for name in names:
             check(name in (DLL, spec, "_rels/.rels", "[Content_Types].xml", "LICENSE", "LICENSE.txt",
-                           "README.md", "README.ja.md", "icon.png")
+                           *READMES, "icon.png")
                   or re.fullmatch(r"package/services/metadata/core-properties/(?:nuget|[a-fA-F0-9]+)\.psmdcp", name),
                   f"Unexpected asset {name}")
         check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
         root = ET.fromstring(archive.read(spec))
         metadata, = root.findall("{*}metadata")
-        for field, expected in (("id", ID), ("version", VERSION)):
+        for field, expected in (("id", ID), ("version", VERSION), ("projectUrl", PROJECT_URL),
+                                ("license", "MIT"), ("readme", "README.md"), ("developmentDependency", "true")):
             value, = metadata.findall("{*}" + field)
             check(value.text == expected, f"Unexpected {field}")
+        for name in (*READMES, "LICENSE"):
+            check(name in names and archive.read(name) == (PRODUCT / name).read_bytes(), f"Wrong {name}")
         repo, = metadata.findall("{*}repository")
         check(repo.get("url") == REPOSITORY and repo.get("commit") == commit, "Repository mismatch")
         check(not root.findall(".//{*}dependency"), "Analyzer must have no package dependencies")
@@ -140,8 +199,12 @@ def parse_sarif(report):
         loc, = item["locations"]
         location = loc["physicalLocation"]
         check(location["artifactLocation"]["uri"].split("/")[-1] == "Models.cs", str(item))
-        name = LINES.get(location["region"]["startLine"])
+        region = location["region"]
+        name = LINES.get(region["startLine"])
         check(name and item["message"]["text"] == name + " " + MESSAGES[code], str(item))
+        start = re.search(r"\b" + name + r"\b", CASES[name][1]).start() + 1
+        check(region["startColumn"] == start and region["endColumn"] == start + len(name)
+              and region["endLine"] == region["startLine"], f"Expected the identifier of {name}: {region}")
         check(actual[name] is None, f"Duplicate compiler event: {item}")
         actual[name] = code
     return actual
@@ -149,17 +212,37 @@ def parse_sarif(report):
 
 def readme_example(markdown):
     """Keep the advertised diagnostics tied to the compiled cases and their source order."""
-    snippet = markdown.split("```csharp\n", 1)[1].split("```", 1)[0]
-    rows = [line.split("//") for line in snippet.splitlines() if line.startswith("[Immutable]")]
-    actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
-    expected = [(CASES[name][1], CASES[name][0] or "OK") for name in ("OptedIn", "View", "Snapshot")]
-    check(actual == expected, "README must show the compiled violations before their correction")
+    # Compare every fenced block, including commands, formulas and unlabelled output.
+    fenced = re.findall(r"^ {0,3}(```+|~~~+)([^\n]*)\n(.*?)^ {0,3}\1[ \t]*$", markdown, re.M | re.S)
+    check(len(fenced) * 2 == len(re.findall(r"^ {0,3}(?:```|~~~)", markdown, re.M)), "Unpaired README fence")
+    blocks = [(lang, body) for _, lang, body in fenced]
+    check([lang for lang, _ in blocks[:3]] == ["xml", "csharp", "sh"], "Missing README setup or build steps")
+    check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in blocks[0][1],
+          "README must reference this exact analyzer package")
+    examples = [code for lang, code in blocks if lang == "csharp"]
+    groups = (("OptedIn", "View", "Snapshot"), ("Catalog", "Entry", "BufferEntry", "OpenCatalog", "Draft"))
+    check(len(examples) == len(groups), "Expected both README examples")
+    for code, names in zip(examples, groups, strict=True):
+        rows = [line.split("//") for line in code.splitlines() if line.startswith("[Immutable]")]
+        actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
+        expected = [(CASES[name][1], CASES[name][0] or "OK") for name in names]
+        check(actual == expected, "README must show the compiled declarations and their diagnostics")
+    for declaration in (CASES["PartId"][1], "[assembly: AssumeImmutable(typeof(Version))]",
+                        "[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]"):
+        check(declaration in examples[1].splitlines(), "Missing trust declaration in README")
+    return blocks
+
+
+def check_readmes(english, japanese):
+    check(readme_example(english) == readme_example(japanese), "English and Japanese README examples differ")
 
 
 def self_tests():
     """Mutate synthetic packages and logs. Never change the supplied feed."""
     sha = "1" * 40
     xml = (f'<package><metadata><id>{ID}</id><version>{VERSION}</version>'
+           f'<projectUrl>{PROJECT_URL}</projectUrl><license>MIT</license>'
+           '<readme>README.md</readme><developmentDependency>true</developmentDependency>'
            f'<repository url="{REPOSITORY}" commit="{sha}"/></metadata></package>')
     rejected = 0
 
@@ -175,15 +258,19 @@ def self_tests():
     with tempfile.TemporaryDirectory() as tmp:
         feed = Path(tmp)
 
-        def fixture(spec=xml, dll=DLL, extra=None):
+        def fixture(spec=xml, dll=DLL, extra=None, omit=None):
             with ZipFile(feed / PACKAGE, "w") as archive:
                 archive.writestr(ID + ".nuspec", spec)
                 archive.writestr(dll, b"MZ")
+                for name in (*READMES, "LICENSE"):
+                    if name != omit:
+                        archive.write(PRODUCT / name, name)
                 if extra:
                     archive.writestr(extra, b"MZ")
             inspect_package(feed, sha)
 
         fixture()
+        reject(lambda: fixture(omit="README.ja.md"))
         fixture(extra="package/services/metadata/core-properties/nuget.psmdcp")
         reject(lambda: fixture(extra="package/services/metadata/core-properties/surprise.psmdcp"))
         reject(lambda: inspect_package(feed, "2" * 40))
@@ -191,7 +278,8 @@ def self_tests():
         reject(fixture)
         (feed / "extra.nupkg").unlink()
         reject(lambda: fixture(xml.replace(ID, "Other")))
-        reject(lambda: fixture(xml.replace(VERSION, "1.0.0")))
+        reject(lambda: fixture(xml.replace(VERSION, "0.0.0-invalid")))
+        reject(lambda: fixture(xml.replace(PROJECT_URL, REPOSITORY)))
         reject(lambda: fixture(xml.replace(REPOSITORY, "https://example.invalid")))
         reject(lambda: fixture(xml.replace("</metadata>", '<dependencies><dependency id="X"/></dependencies></metadata>')))
         reject(lambda: fixture(dll="other.dll"))
@@ -199,9 +287,11 @@ def self_tests():
         reject(lambda: fixture(extra="analyzers/dotnet/cs/Unexpected.dll"))
 
     def event(row, name, code):
+        start = re.search(r"\b" + name + r"\b", CASES[name][1]).start() + 1
         return {"level": "warning", "ruleId": code, "message": {"text": name + " " + MESSAGES[code]},
                 "locations": [{"physicalLocation": {"artifactLocation": {"uri": "Models.cs"},
-                                                     "region": {"startLine": row}}}]}
+                    "region": {"startLine": row, "endLine": row,
+                               "startColumn": start, "endColumn": start + len(name)}}}]}
 
     def parse(items):
         return parse_sarif({"runs": [{"results": items}]})
@@ -211,7 +301,15 @@ def self_tests():
     reject(lambda: parse(sample + sample))
     reject(lambda: parse([{"level": "warning", "ruleId": "AD0001"}]))
     reject(lambda: parse([event(min(LINES), "OptedIn", MUTABLE)]))
+    sample[0]["locations"][0]["physicalLocation"]["region"]["startColumn"] = 1
+    reject(lambda: parse(sample))
     check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
+    guide = (PRODUCT / "README.md").read_text(encoding="utf-8")
+    reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
+    reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
+    reject(lambda: readme_example(guide.replace("IImmutableList<PartId>", "IReadOnlyList<PartId>")))
+    reject(lambda: check_readmes(guide, guide.replace("```sh\n", "```sh\n# changed\n")))
+    reject(lambda: check_readmes(guide, guide + "\n```\nextra output\n```\n"))
     return rejected + 3
 
 
@@ -228,6 +326,8 @@ def consume(feed, sha256, sdk, tfm):
         ET.SubElement(sources, "clear")
         ET.SubElement(sources, "add", key="local", value=str(feed))
         ET.ElementTree(config).write(root / "NuGet.Config")
+        # Generated declarations can precede the annotated declaration in the user's file.
+        (root / "A.Generated.cs").write_text("// <auto-generated/>\nsealed partial class PartialState {}\n")
         (root / "Models.cs").write_text(SOURCE)
         (root / "Consumer.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -268,7 +368,7 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     check(args.feed.is_absolute(), "Expected absolute feed path")
-    readme_example((Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8"))
+    check_readmes(*((PRODUCT / name).read_text(encoding="utf-8") for name in READMES))
     tests = self_tests()
     digest = inspect_package(args.feed, args.commit)
     sdks = [consume(args.feed, digest, *target) for target in SDKS]

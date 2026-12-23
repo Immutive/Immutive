@@ -18,7 +18,8 @@ PRODUCT = "products/StructuralView"
 SV = ROOT / PRODUCT
 UPSTREAM = "https://github.com/Immutive/StructuralView"
 REPO = "https://github.com/Immutive/Immutive"
-PROJECT_URL = "https://immutive.github.io/Immutive/StructuralView/"
+PORTAL = "https://immutive.github.io/Immutive/"
+PROJECT_URL = PORTAL + "StructuralView/"
 
 
 def adapt(site, commit):
@@ -58,7 +59,7 @@ def adapt(site, commit):
     with ZipFile(sample) as src, ZipFile(staged, "w") as dst:
         for entry in src.infolist():
             data = src.read(entry)
-            if entry.filename == "README.md":
+            if entry.filename in ("README.md", "README.ja.md"):
                 data = rebase(data.decode("utf-8")).encode("utf-8")
             dst.writestr(entry, data)
     staged.replace(sample)
@@ -79,6 +80,11 @@ def adapt(site, commit):
         targets.update(unquote(name) for name in pattern.findall(text))
         path.write_text(text, encoding="utf-8")
     for lang in ("", "ja"):
+        home = (site / lang / "index.html").read_text(encoding="utf-8")
+        for folder in ("", "StructuralView/", "Invariants/", "ValueCollections/", "Immutability/"):
+            url = PORTAL + folder + ("ja/" if lang else "")
+            if f'href="{url}"' not in home:
+                raise ValueError(f"Missing project navigation to {url}")
         for file, route in ((sample, "guide"), (source, "guide"), (coverage, "api/coverage")):
             html = (site / lang / route / "index.html").read_text(encoding="utf-8")
             if downloads[file] not in html:
@@ -92,10 +98,12 @@ def adapt(site, commit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--install-browser", action="store_true",
-                       help="Prepare Chromium while building the full standalone website")
+    parser.add_argument("--install-browser", action="store_true",
+                        help="Prepare Chromium alongside the build or Core check and check both languages in parallel")
+    modes.add_argument("--check-snapshot", type=Path, metavar="SITE",
+                       help="Run standalone checks on the verified next directory without rebuilding it")
     modes.add_argument("--preview-archive", action="store_true",
-                       help="Output a checked archive for the isolated integration preview")
+                       help="Write a checked source archive for project assembly or a release snapshot")
     modes.add_argument("--project", action="store_true",
                         help="Stage the Immutive project site after separate product CI")
     parser.add_argument("--output", type=Path, help="New or empty folder for the assembled product")
@@ -104,6 +112,10 @@ def main():
     if args.preview_archive and (not args.output or args.archive or args.output.exists() or args.output.is_symlink()):
         parser.error("--preview-archive needs a new --output and no previous --archive")
     full = not (args.project or args.preview_archive)
+    if args.install_browser and not full:
+        parser.error("--install-browser requires standalone checks")
+    if args.check_snapshot and (args.archive or args.output):
+        parser.error("--check-snapshot does not assemble a site")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     output = ROOT / "artifacts"
     output.mkdir(exist_ok=True)
@@ -116,6 +128,30 @@ def main():
         print("+", *args, flush=True)
         subprocess.run([sys.executable, *args], check=True, cwd=SV, env=env)
 
+    def prepare(*command):
+        # The release tests need Chromium, but the build and Core sample do not.
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            prepared = worker.submit(run, *command)
+            if args.install_browser:
+                run("-m", "playwright", "install", "--with-deps", "--only-shell", "chromium")
+            run("website/test_releases.py", "-v")
+            run("-m", "unittest", "discover", "-s", "website/reference", "-v")
+            prepared.result()
+
+    def check_browsers(site):
+        # Version fixtures mutate only a temporary copy. Each browser has its own loopback port.
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            versions = worker.submit(run, "website/test_releases.py", "--site", site)
+            run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens",
+                *(["--parallel"] if args.install_browser else []))
+            versions.result()
+
+    if args.check_snapshot:
+        # The calling workflow checks the catalog digest and the revision before invoking us.
+        prepare("website/sample_build.py", "--verify-core")
+        check_browsers(args.check_snapshot.absolute())
+        return
+
     with TemporaryDirectory(dir=output) as directory:
         site = Path(directory) / "site"
         archive = Path(directory) / "archive"
@@ -123,26 +159,14 @@ def main():
         if not args.project:
             build.append("--parallel-preview")
         if full:
-            # The standalone build checks Core in the sample worker after its regular ZIP.
-            # Chromium and the synthetic release tests need no files from the generated site.
-            with ThreadPoolExecutor(max_workers=1) as worker:
-                generated = worker.submit(run, *build, "--verify-core")
-                if args.install_browser:
-                    run("-m", "playwright", "install", "--with-deps", "chromium")
-                run("website/test_releases.py", "-v")
-                run("-m", "unittest", "discover", "-s", "website/reference", "-v")
-                generated.result()
+            # Run Core in the sample worker after the full ZIP to avoid competing .NET builds.
+            prepare(*build, "--verify-core")
         else:
             run(*build)
         adapt(site, commit)
         run("website/check.py", "--site", site)
         if full:
-            # Version fixtures mutate only a temporary copy. Each browser has its own loopback port.
-            with ThreadPoolExecutor(max_workers=1) as worker:
-                versions = worker.submit(run, "website/test_releases.py", "--site", site)
-                run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens",
-                    *(["--parallel"] if args.install_browser else []))
-                versions.result()
+            check_browsers(site)
         if args.archive:
             # Recover verifies each version and its digest before copying into the disposable stage.
             for version in json.loads((args.archive / "catalog.json").read_bytes()):
@@ -151,7 +175,7 @@ def main():
         run("website/releases.py", "put", "--archive", archive, "--site", site,
             "--version", "next", "--sha", commit)
         if args.preview_archive:
-            # The portal assembles and revalidates this exact tree with its own route base.
+            # Reuse these exact bytes. Canonicals and redirects belong to releases.py assemble --url.
             shutil.copytree(archive, destination)
             return
         run("website/releases.py", "assemble", "--archive", archive, "--output", destination,

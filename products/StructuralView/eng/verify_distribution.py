@@ -12,6 +12,10 @@ NAME = "Immutive.StructuralView"
 COPYRIGHT = "Copyright (c) 2026 Immutive"
 
 
+def readme_base(commit):
+    return f"https://github.com/Immutive/Immutive/blob/{commit}/products/StructuralView/"
+
+
 def verify_release(package, source, expected):
     """配布ワークフローの照合値と、タグの作業ツリーで再ビルドした内容を使う。"""
     from hashlib import sha256
@@ -61,7 +65,11 @@ def verify_distribution(package: Path, source: Path, *, online=False):
                "lib/net10.0/Immutive.StructuralView.dll": runtime / "Immutive.StructuralView.dll",
                "lib/net10.0/Immutive.StructuralView.xml": runtime / "Immutive.StructuralView.xml",
                "analyzers/dotnet/cs/Immutive.StructuralView.Generator.dll": generator / "Immutive.StructuralView.Generator.dll"}
-    expected = set(payload) | {NAME + ".nuspec", "README.md",
+    project = source / "src/StructuralView"
+    readmes = {"README.md"}
+    if (project / "README.ja.md").is_file():
+        readmes.add("README.ja.md")
+    expected = set(payload) | readmes | {NAME + ".nuspec",
                        "[Content_Types].xml", "_rels/.rels"}
     with ZipFile(package) as archive:
         paths = archive.namelist()
@@ -96,9 +104,13 @@ def verify_distribution(package: Path, source: Path, *, online=False):
             paths = re.findall(rb"RSDS.{20}([^\0]+\.pdb)\0", data, re.S)
             if len(paths) != 1 or not paths[0].replace(b"\\", b"/").startswith(b"/_/src/"):
                 raise RuntimeError("デバッグ情報のパスが正規化されていません。 " + name)
-        text = archive.read("README.md").decode("utf-8-sig").replace("\r\n", "\n")
-        template = (source / "src/StructuralView/README.md").read_text(encoding="utf-8-sig")
-        if text.strip() != template.replace("/main/", "/" + commit + "/").strip():
-            raise RuntimeError("同梱 README とソースまたは参照先のコミットが一致しません。")
+        for name in readmes:
+            text = archive.read(name).decode("utf-8-sig").replace("\r\n", "\n")
+            template = (project / name).read_text(encoding="utf-8-sig")
+            for other in readmes - {name}:
+                base = readme_base(commit) + "src/StructuralView/"
+                template = template.replace(f"]({other})", f"]({base}{other})")
+            if text.strip() != template.replace("/main/", "/" + commit + "/").strip():
+                raise RuntimeError(f"同梱 {name} とソースまたは参照先のコミットが一致しません。")
     if not legacy:
         verify_source_link(package, source, commit, online=online)

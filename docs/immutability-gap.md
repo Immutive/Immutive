@@ -17,7 +17,7 @@
 ## 仕様差と未確認事項
 
 - 試作のグローバル属性から、[生成器](../products/Immutability/src/Immutive.Immutability/MarkerGenerator.cs)が利用側に定義する `Immutive.Immutability.ImmutableAttribute` に変わった。旧属性のままでは検査対象にならない。試作を使ったコードの移行時は自作属性を外し、新しい属性を明示したうえで可変型が IMM001 になることを確認する。
-- 製品版では既知スカラー、Queue、Stack、ImmutableList、ref フィールドの扱いと、共有部分を持つ型の探索処理が追加された。[製品の適用範囲](../products/Immutability/README.md)と[パッケージ利用側の検査](../products/Immutability/eng/verify_package.py)を参照する。
+- 製品版では既知スカラー、Queue、Stack、ImmutableList、ref フィールドの扱いと、共有部分を持つ型の探索処理が追加された。[製品の適用範囲](../products/Immutability/README.ja.md)と[パッケージ利用側の検査](../products/Immutability/eng/verify_package.py)を参照する。
 - [旧計測](https://github.com/Immutive/StructuralView/actions/runs/50806169720)は構築済み Compilation を使った。製品版の IDE 上の診断位置、通常ビルド時の追加時間とメモリ、外部型の信頼規則は残課題。モノレポと単独構成での pack 時間の差から Analyzer 自体の負荷は判断できない。
 
 ## 次の判断

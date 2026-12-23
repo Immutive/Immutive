@@ -1,11 +1,13 @@
 name: StructuralView website
 on:
-  push:
-    branches: [migration/products, main]
-    paths: ['design/**', 'products/StructuralView/**', 'eng/website_ci.py', '.github/workflows/structuralview-website.yml']
-  pull_request:
-    branches: [main]
-    paths: ['design/**', 'products/StructuralView/**', 'eng/website_ci.py', '.github/workflows/structuralview-website.yml']
+  workflow_call:
+    inputs:
+      snapshot:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,9 +27,27 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
+      - if: inputs.snapshot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.snapshot }}
+          path: artifacts/snapshot
+          merge-multiple: true
       - run: |
           python3 -m pip install -r products/StructuralView/website/requirements.txt
-          python3 -B eng/website_ci.py --install-browser
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+      - if: github.event_name == 'workflow_dispatch' && !inputs.snapshot
+        run: python3 -B eng/website_ci.py --install-browser
+      - if: inputs.snapshot
+        name: Run standalone checks against the shared snapshot
+        env:
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -euo pipefail
+          printf '%s  artifacts/snapshot/catalog.json\n' "$DIGEST" | sha256sum -c -
+          jq -e --arg sha "$GITHUB_SHA" '.next.sha == $sha and .next.revision == $sha' artifacts/snapshot/catalog.json
+          python3 -B eng/website_ci.py --check-snapshot artifacts/snapshot/next --install-browser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

@@ -22,6 +22,7 @@ SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
+IMM_PREVIEW = "1.0.0-preview.1"
 CANDIDATE = VERSION + r"(?:-(?:rc|dev)\.[1-9][0-9]*)?"
 REPOSITORY = "https://github.com/Immutive/Immutive"
 # These sources are compiled by a project belonging to a different release unit.
@@ -213,14 +214,19 @@ def replay(products, root=ROOT):
     return dict(pullRequests=len(rows), paths=sum(len(row["paths"]) for row in rows), byRepository=counts)
 
 
+def candidate_version(key, version):
+    return (key == IMM and version == IMM_PREVIEW) or bool(re.fullmatch(CANDIDATE, version or ""))
+
+
 def candidate(products, key, version, feed, head, tag=None):
     """Verify the single product's local package scope. Never authorize publication."""
-    require(key in products and re.fullmatch(CANDIDATE, version or ""), "Invalid candidate product or version")
+    require(key in products and candidate_version(key, version), "Invalid candidate product or version")
     require(re.fullmatch(SHA, head or "") and head.strip("0"), "Expected a full candidate commit")
     product = products[key]
     if tag is not None:
-        require(re.fullmatch(VERSION, version) and not version.startswith("0.") and
-                tag == product["tagPrefix"] + version, "Unexpected stable tag")
+        stable = re.fullmatch(VERSION, version) and not version.startswith("0.")
+        require((stable or version == IMM_PREVIEW) and tag == product["tagPrefix"] + version,
+                "Unexpected release tag")
     minimum = None
     if key == SV:
         minimum = read(ROOT / SV_ROOT / "eng/products.json")[SV]["invariantsMinimum"]

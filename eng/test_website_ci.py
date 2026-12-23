@@ -16,7 +16,9 @@ class WebsiteModes(unittest.TestCase):
     def invoke(self, mode, execute=None):
         with TemporaryDirectory() as folder:
             root = Path(folder)
-            args = ["website_ci.py", *mode, "--output", str(root / "output")]
+            args = ["website_ci.py", *mode]
+            if "--check-snapshot" not in mode:
+                args.extend(["--output", str(root / "output")])
             with (patch.object(sys, "argv", args), patch.object(website, "ROOT", root),
                   patch.object(website.subprocess, "check_output", return_value="a" * 64),
                   patch.object(website.subprocess, "run", side_effect=execute) as run,
@@ -46,6 +48,31 @@ class WebsiteModes(unittest.TestCase):
                     self.assertEqual(sum(token in cmd for cmd in commands), int(full), token)
                 releases = [cmd for cmd in commands if cmd[0] == "website/test_releases.py"]
                 self.assertEqual([cmd[1] for cmd in releases], ["-v", "--site"] if full else [])
+
+    def test_snapshot_checks_the_shared_site_without_generating_or_archiving(self):
+        site = Path("snapshot/next").absolute()
+        mode = ["--check-snapshot", str(site), "--install-browser"]
+        commands = self.invoke(mode)
+        for script in ("website/build.py", "website/check.py", "website/releases.py"):
+            self.assertFalse(any(script in cmd for cmd in commands))
+        self.assertEqual(commands.count(["website/sample_build.py", "--verify-core"]), 1)
+        self.assertEqual(sum("website/reference" in cmd for cmd in commands), 1)
+        install, = [cmd for cmd in commands if "playwright" in cmd]
+        self.assertIn("--only-shell", install)
+        self.assertLess(commands.index(install), commands.index(["website/test_releases.py", "-v"]))
+        for script in ("website/test_releases.py", "website/browser_test.py"):
+            check, = [cmd for cmd in commands if cmd[0] == script and "--site" in cmd]
+            self.assertEqual(check[2], site)
+            if script == "website/browser_test.py":
+                self.assertIn("--parallel", check)
+
+        def fail_core(command, **kwargs):
+            self.assertNotIn("--site", command)
+            if "--verify-core" in command:
+                raise RuntimeError("Core sample failed")
+
+        with self.assertRaisesRegex(RuntimeError, "Core sample failed"):
+            self.invoke(mode, fail_core)
 
     def test_concurrent_checks_join_before_site_validation_and_before_archive(self):
         for failure in (None, "generate", "install", "browser", "versions"):
