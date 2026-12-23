@@ -12,48 +12,46 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 jobs:
-  # Product verification is selected separately. Rebuild the combined feed when
-  # a package input changes, not for a standalone edit to the governance guide.
-  inputs:
+  # Both producers start on the event. Select the same inputs on each runner
+  # before SDK setup and keep their MSBuild outputs in separate checkouts.
+  snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 25
     outputs:
       rebuild: ${{ steps.detect.outputs.rebuild }}
+      artifact: ${{ steps.snapshot.outputs.artifact-id }}
+      digest: ${{ steps.generate.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: detect
+      - &detect
+        id: detect
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           python3 -B -m unittest discover -s eng -p test_integration_inputs.py
-          python3 -B eng/integration_inputs.py >> "$GITHUB_OUTPUT"
-  # Build the site in an independent checkout. Do not share MSBuild output with the package tests.
-  snapshot:
-    needs: inputs
-    if: needs.inputs.outputs.rebuild == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    outputs:
-      artifact: ${{ steps.snapshot.outputs.artifact-id }}
-      digest: ${{ steps.generate.outputs.digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+          result=$(python3 -B eng/integration_inputs.py)
+          [[ "$result" == rebuild=true || "$result" == rebuild=false ]]
+          echo "$result" >> "$GITHUB_OUTPUT"
+      - &sdk
+        if: steps.detect.outputs.rebuild == 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: |
             10.0.405
             11.0.101
       - id: generate
+        if: steps.detect.outputs.rebuild == 'true'
         run: |
           python3 -m pip install -r products/StructuralView/website/requirements.txt
           python3 eng/website_ci.py --preview-archive --output artifacts/snapshot
-          echo "digest=$(sha256sum artifacts/snapshot/catalog.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          digest=$(sha256sum artifacts/snapshot/catalog.json)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
       - id: snapshot
+        if: steps.detect.outputs.rebuild == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
@@ -62,30 +60,27 @@ jobs:
           if-no-files-found: error
   local-feed:
     outputs:
+      rebuild: ${{ steps.detect.outputs.rebuild }}
       artifact: ${{ steps.reports.outputs.artifact-id }}
       digest: ${{ steps.evidence.outputs.digest }}
     env:
       IMMUTIVE_INVARIANTS_MINIMUM_SHA256: ${{ vars.IMMUTIVE_INVARIANTS_MINIMUM_SHA256 }}
-    needs: inputs
-    if: needs.inputs.outputs.rebuild == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
-        with:
-          dotnet-version: |
-            10.0.405
-            11.0.101
+      - *checkout
+      - *detect
+      - *sdk
       - name: Test rejection, rebuild all nine packages and verify offline consumers
+        if: steps.detect.outputs.rebuild == 'true'
         run: |
           python3 -m unittest discover -s assurance -v
           python3 -u eng/integrate.py --feed "$RUNNER_TEMP/feed"
       - name: Verify the minimum and a separately versioned Invariants package
+        if: steps.detect.outputs.rebuild == 'true'
         run: python3 -u eng/mixed_trial.py --feed "$RUNNER_TEMP/feed"
       - name: Verify package-specific evidence
+        if: steps.detect.outputs.rebuild == 'true'
         id: evidence
         run: |
           set -euo pipefail
@@ -95,6 +90,7 @@ jobs:
           digest=$(cd artifacts/quality && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
           echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
       - id: reports
+        if: steps.detect.outputs.rebuild == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: candidate-reports-${{ github.run_id }}-${{ github.run_attempt }}
@@ -103,12 +99,20 @@ jobs:
           if-no-files-found: error
   preview:
     needs: [snapshot, local-feed]
+    # Skip only on two explicit docs-only decisions. Missing outputs must fail.
+    if: needs.snapshot.outputs.rebuild != 'false' || needs.local-feed.outputs.rebuild != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Require both artifact IDs before downloading
+        env:
+          SITE_ID: ${{ needs.snapshot.outputs.artifact }}
+          REPORT_ID: ${{ needs.local-feed.outputs.artifact }}
+        run: |
+          [[ "$SITE_ID" =~ ^[0-9]+$ && "$REPORT_ID" =~ ^[0-9]+$ ]]
       # Exact immutable IDs from this run. No cross-workflow token or latest-by-name lookup.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -120,7 +124,7 @@ jobs:
           artifact-ids: ${{ needs.local-feed.outputs.artifact }}
           path: artifacts/quality
           merge-multiple: true
-      - name: Verify the current product snapshot and isolated restore
+      - name: Verify both inputs, assemble the sites and prepare Chromium
         env:
           SNAPSHOT: ${{ needs.snapshot.outputs.digest }}
           REPORTS: ${{ needs.local-feed.outputs.digest }}
@@ -131,24 +135,41 @@ jobs:
           test "${digest%% *}" = "$REPORTS"
           jq -e --arg sha "$GITHUB_SHA" '.next.sha == $sha and .next.revision == $sha' artifacts/snapshot/catalog.json
           jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' artifacts/quality/index.json
-          python3 -m unittest discover -s portal -v
-          python3 portal/site.py build --sv-archive artifacts/snapshot --quality artifacts/quality --output artifacts/portal
-          python3 portal/rollback.py artifacts/portal
-          python3 portal/site.py build --companion --output artifacts/companion
-          python3 portal/site.py verify --companion artifacts/companion
+          python3 -m pip install -r products/StructuralView/website/requirements.txt
+          (
+            python3 -m playwright install --with-deps --only-shell chromium
+            sudo apt-get install -y fonts-noto-cjk
+          ) &
+          browser_setup=$!
+          (
+            python3 -m unittest discover -s portal -v
+            python3 portal/site.py build --sv-archive artifacts/snapshot --quality artifacts/quality --output artifacts/portal
+            python3 portal/rollback.py artifacts/portal
+            python3 portal/site.py build --companion --output artifacts/companion
+            python3 portal/site.py verify --companion artifacts/companion
+          ) &
+          assembly=$!
+          status=0
+          wait "$browser_setup" || status=$?
+          wait "$assembly" || status=$?
+          exit "$status"
+      - name: Check both sites in desktop and mobile Chromium
+        run: |
+          set -euo pipefail
+          python3 portal/browser.py artifacts/portal --screens artifacts/screens &
+          portal=$!
+          python3 portal/browser.py artifacts/companion --screens artifacts/screens/companion &
+          companion=$!
+          status=0
+          wait "$portal" || status=$?
+          wait "$companion" || status=$?
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: portal-preview
           path: artifacts/portal
           retention-days: 7
           if-no-files-found: error
-      - name: Check desktop, mobile and legacy links in Chromium
-        run: |
-          python3 -m pip install -r products/StructuralView/website/requirements.txt
-          python3 -m playwright install --with-deps chromium
-          sudo apt-get install -y fonts-noto-cjk
-          python3 portal/browser.py artifacts/portal --screens artifacts/screens
-          python3 portal/browser.py artifacts/companion --screens artifacts/screens/companion
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: companion-preview
