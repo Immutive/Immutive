@@ -4,7 +4,7 @@
 
 Use the package on its own to keep invalid data out of immutable models. The .NET 10 library includes a C# source generator and analyzer. No schema, UI or runtime package dependency is required.
 
-[Quality reports](https://immutive.github.io/Immutive/StructuralView/invariants/#quality)
+[Quality reports](https://immutive.github.io/Immutive/Invariants/#quality)
 
 Select the exact package version to check tested scenarios and build cost. The development page covers candidates only.
 

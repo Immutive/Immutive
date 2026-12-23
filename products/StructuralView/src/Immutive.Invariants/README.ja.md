@@ -4,7 +4,7 @@
 
 不変条件を満たす場合だけモデルを生成します。.NET 10 以降のモデル側でこのパッケージを参照してください。C# のソース生成器とアナライザーを同梱し、スキーマや UI に依存しません。
 
-[品質報告](https://immutive.github.io/Immutive/StructuralView/ja/invariants/#quality)
+[品質報告](https://immutive.github.io/Immutive/Invariants/ja/#quality)
 
 対象の版を選ぶと検査範囲とビルド負担を確認できます。開発版の結果は配布版に適用しません。
 

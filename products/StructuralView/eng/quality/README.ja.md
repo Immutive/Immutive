@@ -1,23 +1,23 @@
 # Invariants の品質報告
 
-[English](README.md) · [開発版](https://immutive.github.io/Immutive/StructuralView/next/ja/invariants/#quality) · [配布手順](../../docs/distribution.ja.md)
+[English](README.md) · [開発版](https://immutive.github.io/Immutive/Invariants/next/ja/#quality) · [配布手順](../../docs/distribution.ja.md)
 
-対象の版を選んでください。報告書の SHA-256 は署名前の検査パッケージの値です。開発版の結果で公開版を保証しません。正式版のページは GitHub の添付物、NuGet の署名、所有者と署名以外の内容を照合後に生成します。公開には別途承認が必要です。
+パッケージの生成量、ビルド時間、テスト範囲を確認できます。報告書の SHA-256 は検査した署名前のパッケージを識別します。開発版の測定値で公開版を保証することはできません。
 
-## 再現
+## 測定を再現する
 
-クリーンな対象コミットで Python 3.10 以上、global.json の SDK と .NET 10 SDK を使います。PR は検証したマージ候補を使います。カバレッジ収集時に coverlet.console 6.0.4 を別フォルダーへ復元します。PR の成功時には `artifacts/quality/invariants` に入力、サンプル、パッケージ、報告書、静的サイトを7日間保存します。
-
-開発版の元ファイルは報告書から Versioned Pages の実行に移動し、`invariants-quality-next` を取得してください。保持期間は7日です。その後はページの記録のみ残ります。配布版の記録には全24対の測定値も保存し、公開前に集計を再検査します。
+対象のコミットをクリーンな状態で取得し、`products/StructuralView/` で実行してください。Python 3.10 以上、global.json の SDK と .NET 10 SDK を使います。カバレッジ収集時に coverlet.console 6.0.4 を一時フォルダーへ復元します。
 
 ```sh
 python3 -m unittest discover -s eng/quality -v
 python3 eng/dev.py check invariants-quality
 ```
 
-配布時はタグのソースで2行目に `--feed DIR` を指定し、検証済みの実パッケージをそのまま使います。下書きに追加する `Immutive.Invariants.VERSION.quality.json` には実行先、報告、比較、再現手順を記録します。リリースノートに2種類のハッシュを残します。NuGet への送信前に、タグの条件と履歴、元のパッケージから記録を再生成して相違を検出します。
+実行後に `artifacts/quality/invariants/` の `quality.md` と `timing.json` を開きます。測定対象のパッケージと、実行順を入れ替えた全24組の記録も同じ場所に保存します。
 
-照合だけを行う場合は、ページの同じディレクトリから `quality.json`、`quality.md`、`source.json` を保存し、元の GitHub パッケージを同じ場所に置きます。VERSION と SHA は独立に確認した実行またはタグの値、ROOT はチェックアウトしたソースの場所です。再ビルドしたパッケージや署名後の NuGet ファイルは使いません。再計測は不要です。
+特定の配布候補を測る場合はタグのソースを使い、2行目に `--feed DIR` を追加して検証済みのパッケージを指定します。ローカルの評価記録 `Immutive.Invariants.VERSION.quality.json` は公開承認を意味しません。[配布候補の照合手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)で原本とハッシュを確認します。
+
+既存の記録を再計測せず照合するには、`quality.json`、`quality.md`、`source.json` と検査時の nupkg を同じ場所に置き、そこで次を実行します。VERSION と SHA は元の実行またはタグから独立に確認し、ROOT は `products/StructuralView` の絶対パスに設定します。
 
 ```sh
 python3 "$ROOT/eng/quality/report.py" verify source.json "Immutive.Invariants.$VERSION.nupkg" . \

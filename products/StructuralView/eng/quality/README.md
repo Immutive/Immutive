@@ -1,23 +1,23 @@
 # Invariants quality reports
 
-[日本語](README.ja.md) · [Development version](https://immutive.github.io/Immutive/StructuralView/next/invariants/#quality) · [Distribution](../../docs/distribution.md)
+[日本語](README.ja.md) · [Development version](https://immutive.github.io/Immutive/Invariants/next/#quality) · [Distribution](../../docs/distribution.md)
 
-Select the exact version on the site. The report measures the package before signing. A development build never supplies evidence for a release. Versioned Pages checks the release digest and NuGet signature, owner and contents before rendering a release record. Release approval remains separate.
+Review generated code size, build time and test scope. The SHA-256 identifies the exact unsigned package measured. Development results do not certify a release.
 
-## Repeat
+## Reproduce the measurements
 
-From a clean checkout with Python 3.10+, the SDK in global.json and the .NET 10 SDK, run these commands. On a PR use the checked-out merge commit. The isolated coverage run restores coverlet.console 6.0.4 from nuget.org. A successful PR retains the input, samples, package, reports and static site in `artifacts/quality/invariants` for seven days.
-
-For next, follow the report’s CI link to the `invariants-quality-next` artifact in Versioned Pages. The original package stays available for seven days. After that, only the static evidence remains. The release record includes all 24 pairs, whose summaries are rechecked before publication.
+Start from a clean checkout of the relevant commit and run these commands in `products/StructuralView/`. Use Python 3.10 or later, the SDK in global.json and the .NET 10 SDK. Coverage collection restores coverlet.console 6.0.4 to a temporary directory.
 
 ```sh
 python3 -m unittest discover -s eng/quality -v
 python3 eng/dev.py check invariants-quality
 ```
 
-For release packaging, use the tag checkout and add `--feed DIR` to the second command. DIR must contain the verified nupkg with the exact tag version. The workflow attaches `Immutive.Invariants.VERSION.quality.json` with the report, comparison, run and reproduction guide. Record both checksum lines in the release notes. The NuGet preflight rebuilds the record from the tagged policy, history and original package and rejects any mismatch.
+Open `quality.md` and `timing.json` in `artifacts/quality/invariants/` after the run. The directory also contains the tested package and all 24 pairs of measurements with alternating execution order.
 
-To verify a downloaded report, save the files from its directory, including `quality.json`, `quality.md` and `source.json`, and set VERSION and SHA independently from the run or tag. Use the exact GitHub package, never a new pack or the signed NuGet file. No measurements are rerun. Set ROOT to the checkout directory.
+To measure a specific candidate, check out its tag and add `--feed DIR` to the second command. Use the verified package. The local `Immutive.Invariants.VERSION.quality.json` record does not confer release approval. Check the original and its digest using the [release procedure](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
+
+To check an existing report without measuring again, run the following command in the directory containing `quality.json`, `quality.md`, `source.json` and the exact nupkg tested. Verify VERSION and SHA independently from the run or tag. Set ROOT to the absolute path of `products/StructuralView`.
 
 ```sh
 python3 "$ROOT/eng/quality/report.py" verify source.json "Immutive.Invariants.$VERSION.nupkg" . \
