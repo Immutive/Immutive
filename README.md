@@ -1,17 +1,17 @@
 # Immutive
 
-.NET libraries for creating, comparing and editing immutable data.
+Edit data without losing the original and see exactly what changed. Immutive is a family of .NET libraries for immutable models.
 
 [日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
 
-All four libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks, versions and [GitHub Releases](https://github.com/Immutive/Immutive/releases). StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
-
 | Product | What it does | Resources |
 |---|---|---|
-| StructuralView | Use one schema to display, compare and edit models across six packages. | [Guide](https://immutive.github.io/Immutive/StructuralView/) · [Source](products/StructuralView/) |
-| Invariants | Construct a model only when its values satisfy the rules you define. | [Guide](https://immutive.github.io/Immutive/Invariants/) · [Source](products/StructuralView/src/Immutive.Invariants/) |
-| ValueCollections | Compare immutable collections by value. | [Guide](https://immutive.github.io/Immutive/ValueCollections/) · [API](https://immutive.github.io/Immutive/ValueCollections/api/) · [Example](products/ValueCollections/examples/QuickStart/) |
-| Immutability | Check for mutable state and identify external types the analyzer cannot verify. | [Guide](https://immutive.github.io/Immutive/Immutability/) · [Diagnostic rules](products/Immutability/README.md) · [Prototype comparison](docs/immutability-gap.md) |
+| StructuralView | See exactly what changed in a model. | [Guide](https://immutive.github.io/Immutive/StructuralView/) · [Source](products/StructuralView/) |
+| Invariants | Create only valid models. | [Guide](https://immutive.github.io/Immutive/Invariants/) · [Source](products/StructuralView/src/Immutive.Invariants/) |
+| ValueCollections | Compare immutable collections by content. | [Guide](https://immutive.github.io/Immutive/ValueCollections/) · [API](https://immutive.github.io/Immutive/ValueCollections/api/) · [Example](products/ValueCollections/examples/QuickStart/) |
+| Immutability | Enforce immutability at build time. | [Guide](https://immutive.github.io/Immutive/Immutability/) · [Diagnostic rules](products/Immutability/README.md) · [Prototype comparison](docs/immutability-gap.md) |
+
+All four libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks, versions and [GitHub Releases](https://github.com/Immutive/Immutive/releases). StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
 ## Roadmap and migration
 

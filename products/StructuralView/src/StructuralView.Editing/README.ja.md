@@ -2,7 +2,11 @@
 
 [English](README.md)
 
-モデル側で Immutive.StructuralView.Editing を参照します。本体、生成器、検証機能も導入されます。GenerateStructureSchema と GenerateStructureEdits を併記し、Model.StructureSchema.BeginEdit(original) で編集を始めます。Changed を購読して生成された Fields を操作します。更新は直列化し、保存成功時に新しい不変モデルを返します。生成版では宣言した検証規則が既定で有効です。ValidateWith の手動ルールも併用できます。検証を無効にする場合は BeginEdit(original, validation: false) を使います。確定前に HasInvalidInput と Problems を確認します。カスタム属性は候補の構築後に評価します。
+元のモデルを変えずに下書きを編集できます。保存に成功すると、新しい不変モデルが得られます。
+
+モデル側で `Immutive.StructuralView.Editing` を参照すると、本体、生成器、検証機能も導入されます。`[GenerateStructureSchema]` と `[GenerateStructureEdits]` を併記し、`Model.StructureSchema.BeginEdit(original)` で編集を始めます。`Changed` を購読し、生成された `Fields` で項目を編集します。同じセッションへの書き込みは順に行います。
+
+生成されたエディターでは、宣言した検証規則が既定で有効です。`ValidateWith` で独自の規則を追加できます。下書きの検証を無効にするには `BeginEdit(original, validation: false)` を使います。確定前に `HasInvalidInput` と `Problems` を確認します。カスタム属性は候補の構築後に評価します。
 
 キー付き行は `edit.Fields.Items.ByKey("A")`、スカラーの一覧は `edit.Fields.Values.ByIndex(1)` で選びます。位置は下書きの格納順で 0 から数えます。
 

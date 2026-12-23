@@ -11,10 +11,10 @@ SOURCES = REPO + "/blob/main/products/"
 VC = SOURCES + "ValueCollections/"
 REPORT = VC + "docs/quality/1.0.2.md"
 NAMES = {
-    "StructuralView": "StructureSchema 表示 差分 構造 comparison tree diff",
-    "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 construction",
-    "ValueCollections": "IValueList ValueList 値等価性 比較 Equals collections equality",
-    "Immutability": "Immutable IMM001 IMM002 可変性 不変性 診断 analyzer mutable state",
+    "StructuralView": "StructureSchema 表示 差分 構造 変更点 編集 comparison tree diff edit",
+    "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 不正な値 検証 construction validation",
+    "ValueCollections": "IValueList ValueList 値等価性 比較 リスト 一致 Equals collections equality record",
+    "Immutability": "Immutable IMM001 IMM002 可変性 可変状態 不変性 診断 ビルド 警告 エラー analyzer mutable state build error",
 }
 
 

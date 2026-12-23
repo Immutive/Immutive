@@ -6,7 +6,7 @@
     <DefineConstants>$(DefineConstants);WINFORMS</DefineConstants>
     <AssemblyName>Immutive.StructuralView.WinForms</AssemblyName>
     <RootNamespace>Immutive.StructuralView.WinForms</RootNamespace>
-    <Description>Native WinForms editors for immutable StructuralView models.</Description>
+    <Description>Edit immutable models in WinForms without building a form for each model.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

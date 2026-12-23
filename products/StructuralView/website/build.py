@@ -57,11 +57,12 @@ def code_block(code, language="csharp"):
 def overview(packages, t):
     extra = ""
     if EDITING in packages:
-        extra = t(" You can also edit drafts and validate input.", "原本を変えずに下書きを編集し、入力を検証できます。")
+        extra = t(" You can edit drafts and validate input without changing the original.",
+                  "元のモデルを変えずに下書きを編集・検証できます。")
     elif VALIDATION in packages:
         extra = t(" You can also validate input.", "入力の検証にも使えます。")
-    return t("Compare immutable .NET models by key. Reuse the same changes in trees, tables and multilingual reports.",
-             "不変の .NET モデルをキーで比較し、同じ差分をツリー、表、多言語レポートで共有できます。") + extra
+    return t("See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports.",
+             "モデルのどこが変わったか、一目でわかる。同じ差分をツリーや表、多言語レポートで確認できます。") + extra
 
 
 def guide(ctx):

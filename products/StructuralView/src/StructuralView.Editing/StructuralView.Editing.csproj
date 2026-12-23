@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Immutive.StructuralView.Editing</AssemblyName>
     <RootNamespace>Immutive.StructuralView.Editing</RootNamespace>
-    <Description>Typed, observable editing sessions for immutable StructuralView models.</Description>
+    <Description>Edit a draft and save a new model without changing the original.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

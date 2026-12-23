@@ -2,14 +2,13 @@
 
 [English](README.md)
 
-`[Immutable]` を付けた C# の型に、生成後も変更できる状態が残っていないかをビルド時に調べます。**一般試用向けプレビュー**です。診断規則や対応環境は今後変わる可能性があります。
+**データ構造の不変性をビルドの合格条件にできます。**
+
+`[Immutable]` を付けた型に配列を追加すると、既定では警告が出ます。[警告をエラーに設定](#不変性のルールをビルドで強制する)すれば、可変な状態がある場合も、不変性を確認できない場合もビルドが失敗します。
 
 ## 新しいプロジェクトで試す
 
-[GitHub Releases](https://github.com/Immutive/Immutive/releases) で `1.0.0-preview.1` の公開状況を確認してください。アナライザーと属性生成器はビルド時に動き、実行時 DLL は追加されません。
-
-- **公開前**は、この README と同じコミットからビルドした検証用パッケージを使います。版番号が同じでも、以前のビルドでは診断規則が異なる場合があります。GitHub Releases からはまだダウンロードできません。
-- **公開後**は、該当するリリースに添付されたパッケージをダウンロードします。GitHub Packages への認証は不要です。
+`1.0.0-preview.1` は診断規則や対応環境が変わる可能性のあるプレビューです。[GitHub Releases](https://github.com/Immutive/Immutive/releases) で公開後は添付のパッケージを、公開前はこの README と同じコミットからビルドしたものを使ってください。実行時 DLL は追加されません。
 
 空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-preview.1.nupkg` を保存します。
 
@@ -57,6 +56,20 @@ dotnet build Demo.csproj --no-restore
 `OptedIn` と `View` のメンバーを `ImmutableArray<int>` に変更し、もう一度ビルドすると両方の警告が消えます。要素も検査するため、`ImmutableArray<byte>` は無警告ですが、`ImmutableArray<byte[]>` には IMM001 が出ます。
 
 既存のプロジェクトでは上記の `PackageReference` を追加し、既存の復元元にローカルフォルダーを追加してください。例の `--source` は、このプロジェクトの復元元を1か所に限定します。
+
+### 不変性のルールをビルドで強制する
+
+`Models.cs` を最初の例に戻し、`Demo.csproj` と同じフォルダーの `.editorconfig` に次の設定を追加します。
+
+```ini
+[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error
+```
+
+元の例では `OptedIn` と `View` がエラーになり、ビルドが失敗します。両方の `Items` を `ImmutableArray<int>` に直すと成功します。
+
+検査の範囲は[静的な判定基準](#静的な判定基準)に従います。`[AssumeImmutable]` で信頼した型の内部は検査しません。
 
 ## 不変性の定義
 

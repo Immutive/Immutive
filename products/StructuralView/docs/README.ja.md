@@ -4,6 +4,8 @@
 
 [English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)
 
+モデルのどこが変わったか、一目でわかる。注文の変更前後を一度比較するだけで、日英のレポートを作れます。
+
 - [属性で試す · v0.4.0](quick-start.ja.md)
 - [構築済みのモデルを検証する · 開発版](editing.ja.md#構築済みのモデルを検証する)
 - [下書きを編集・検証する · 開発版](editing.ja.md)

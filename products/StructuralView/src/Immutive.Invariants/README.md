@@ -2,7 +2,11 @@
 
 [日本語](README.ja.md)
 
-Use the package on its own to keep invalid data out of immutable models. The .NET 10 library includes a C# source generator and analyzer. No schema, UI or runtime package dependency is required.
+Create models only when the data meets your rules.
+
+For example, require a booking to end on or after its start date. A booking that starts on June 10 and ends on June 9 is rejected.
+
+The .NET 10 package includes a C# source generator and analyzer. It works without a StructuralView schema, UI or runtime package dependency.
 
 [Quality reports](https://immutive.github.io/Immutive/Invariants/#quality)
 

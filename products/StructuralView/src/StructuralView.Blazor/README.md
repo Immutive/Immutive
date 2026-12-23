@@ -2,7 +2,9 @@
 
 [日本語](README.ja.md)
 
-Reference Immutive.StructuralView.Editing in the model project and opt into GenerateStructureSchema and GenerateStructureEdits. Reference Immutive.StructuralView.Blazor in the UI. Pass a generated session to StructureEditor or use Schema, Value and OnCommit. Return the accepted immutable snapshot, or null to preserve the draft.
+Edit a model in Blazor and keep the draft if the app rejects a save.
+
+Reference `Immutive.StructuralView.Editing` in the model project and enable `[GenerateStructureSchema]` and `[GenerateStructureEdits]`. Reference `Immutive.StructuralView.Blazor` in the UI. Pass a generated session to `StructureEditor` or supply `Schema`, `Value` and `OnCommit`. Return the accepted immutable snapshot on success or `null` to reject the save.
 
 ## Child tables
 

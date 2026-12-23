@@ -1,6 +1,8 @@
 # Immutive.ValueCollections
 
-Immutable .NET collections with explicit value equality and selectable storage.
+**Compare immutable collections by content.**
+
+Two lists can be equal even if they use different storage. They need the same elements in the same order and the same equality rules. Updates leave the original list intact.
 
 [日本語](README.ja.md) · [API contracts](docs/en/api.md) · [Complexity and memory](docs/en/complexity.md) · [Benchmarks](docs/en/benchmarks.md) · [Quality by version](docs/en/quality.md) · [Development](docs/en/development.md)
 

@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Immutive.StructuralView</RootNamespace>
     <AssemblyName>Immutive.StructuralView</AssemblyName>
-    <Description>Define once. View anywhere. Select, read, compare and display fields in immutable .NET objects using a typed schema. 型付きスキーマを使い、不変の .NET オブジェクトから項目を選んで取得・比較・表示します。</Description>
+    <Description>Define once. View anywhere. See exactly what changed in your .NET model across trees, tables and reports. モデルのどこが変わったか、ツリーや表で一目でわかります。</Description>
     <PackageId>Immutive.StructuralView</PackageId>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <IsPackable>true</IsPackable>

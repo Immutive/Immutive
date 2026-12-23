@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-モデル側で Immutive.StructuralView.Editing を参照し、スキーマと編集の生成を指定します。UI 側で本パッケージを参照し、StructureEditor に既存のセッション、または Schema・Value・OnCommit を渡します。保存成功時は承認済みモデル、拒否時は null を返します。
+Blazor でモデルを編集し、保存を拒否されたときも下書きを残せます。
+
+モデル側で `Immutive.StructuralView.Editing` を参照し、`[GenerateStructureSchema]` と `[GenerateStructureEdits]` を指定します。UI 側で `Immutive.StructuralView.Blazor` を参照し、`StructureEditor` に生成したセッション、または `Schema`・`Value`・`OnCommit` を渡します。保存成功時は承認済みの不変モデルを、拒否時は `null` を返します。
 
 ## 子表
 

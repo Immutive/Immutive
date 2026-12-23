@@ -2,14 +2,13 @@
 
 [日本語](README.ja.md)
 
-This **preview** checks C# types marked with `[Immutable]` at build time for state that can change after construction. Diagnostic rules and supported hosts may change before the first stable version.
+**Enforce immutability at build time.**
+
+Adding an array to a type marked with `[Immutable]` triggers a warning by default. [Treat warnings as errors](#enforce-the-rules-in-your-build) to fail the build when a type breaks the immutability rules or the analyzer cannot verify it.
 
 ## Try it in a new project
 
-Check [GitHub Releases](https://github.com/Immutive/Immutive/releases) for `1.0.0-preview.1`. The analyzer and attribute generator run at build time without adding a runtime DLL.
-
-- **Before publication**, use a test package built from the same commit as this README. Earlier builds with the same version number may have different diagnostic rules. No download is available on GitHub Releases yet.
-- **After publication**, download the package attached to the matching release. No GitHub Packages token is required.
+Diagnostic rules and supported hosts may change during the preview. Use the package attached to `1.0.0-preview.1` on [GitHub Releases](https://github.com/Immutive/Immutive/releases) once published. Until then, build it from the same commit as this README. It adds no runtime DLL.
 
 Start with an empty working directory. Save `Immutive.Immutability.1.0.0-preview.1.nupkg` in a subdirectory named `local-feed/`.
 
@@ -57,6 +56,20 @@ dotnet build Demo.csproj --no-restore
 Change the member types in `OptedIn` and `View` to `ImmutableArray<int>` and rebuild to clear both warnings. The analyzer checks elements too. An `ImmutableArray<byte>` passes, while an `ImmutableArray<byte[]>` triggers IMM001.
 
 For an existing project, add the `PackageReference` above and keep your current sources when adding the local folder. The sample’s `--source` restricts that restore to one directory.
+
+### Enforce the rules in your build
+
+Restore the original `Models.cs` and add these settings to a file named `.editorconfig` next to `Demo.csproj`.
+
+```ini
+[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error
+```
+
+The original example now fails to build with errors on `OptedIn` and `View`. Change both `Items` members to `ImmutableArray<int>` and the build succeeds.
+
+The build enforces the [static decision rules](#static-decision-rules). It trusts the internals of types you mark with `[AssumeImmutable]`.
 
 ## Definition of immutability
 
