@@ -6,8 +6,10 @@ import subprocess
 import sys
 
 if __package__:
+    from .cycle_clock import prose
     from .route import manifest, SHA
 else:
+    from cycle_clock import prose
     from route import manifest, SHA
 
 FIELDS = ("AI-Design", "AI-Implementation", "AI-Tests", "Evidence", "Remaining")
@@ -22,9 +24,9 @@ def validate(paths, body):
         return False
     if {name.lower() for name in PRODUCTS} != set(manifest()):
         raise ValueError("Review the product list")
-    prose = re.sub(r"<!--.*?(?:-->|$)", "", body or "", flags=re.S)
+    lines = prose(body).splitlines()
     for field in (*FIELDS, *("- " + name for name in PRODUCTS)):
-        entries = [s[len(field):].strip() for s in prose.splitlines()
+        entries = [s[len(field):].strip() for s in lines
                    if s.startswith(field) and s[len(field):][:1].isspace()]
         if (len(entries) != 1 or len(entries[0]) < (1 if field == "Remaining" else 10)
                 or not re.search(r"[ぁ-んァ-ヶ一-龯]", entries[0]) or PLACEHOLDER.search(entries[0])):

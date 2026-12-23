@@ -111,7 +111,9 @@ def policy(data, root=ROOT):
     check(set(quality) == {"commit", "files"} and set(quality["files"]) == QUALITY
           and re.fullmatch("[0-9a-f]{40}", quality["commit"]), "Invalid quality origin")
     document = read(root / "policy/development.md").decode()
-    check(document.startswith("# Immutive 共通開発方針\n") and "第8版" in document, "Invalid development policy")
+    check(document.startswith("# Immutive 共通開発方針\n"), "Invalid development policy")
+    edition = re.search(r"^第([1-9][0-9]*)版(?:\s|$)", document, re.M)
+    check(edition and int(edition[1]) >= rule["edition"], "Invalid development policy edition")
     skill = ".agents/skills/immutive-development/SKILL.md"
     check(read(root / skill).startswith(b"---\nname: immutive-development\n"), "Missing common skill")
     link = "https://github.com/Immutive/Immutive/blob/main/"
@@ -138,7 +140,7 @@ def policy(data, root=ROOT):
     check(origin == quality, "Different quality origin")
     for filename, digest in quality["files"].items():
         check(sha256(read(directory / filename)).hexdigest() == digest, f"Unexpected shared file {filename}")
-    return dict(policy="policy/development.md", skill=skill, quality=quality["commit"],
+    return dict(edition=int(edition[1]), policy="policy/development.md", skill=skill, quality=quality["commit"],
                 references=(len(SOURCES) + 1) * 2, files=len(QUALITY))
 
 
