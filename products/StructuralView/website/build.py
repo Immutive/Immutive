@@ -245,26 +245,37 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
         print(lang, len(pages), "pages,", len(index), "search entries")
 
 
-def build(out, version, sha, packages, quality=None, invariants=None, *, parallel_preview=False):
+def build(out, version, sha, packages, quality=None, invariants=None, *, parallel_preview=False, verify_core=False):
     import api
     import coverage_report
     import sample_build
+    if verify_core and version != "next":
+        raise ValueError("--verify-core requires --version next")
     with TemporaryDirectory(dir=out.parent) as temp:
         stage = Path(temp)
         inv_version, inv_sha = (invariants["version"], invariants["sha"]) if invariants else (version, sha)
         if quality:
             from quality.publication import install_site
             install_site(quality, stage, inv_version, inv_sha, packages)
+
+        def samples():
+            # Each sample builds from its own extracted ZIP. Keep the two .NET builds sequential.
+            sample_build.build(stage, version, sha, packages, invariants_version=inv_version)
+            if verify_core:
+                print("Checking the Core-only ZIP after the full sample", flush=True)
+                sample_build.verify_core()
+                print("Core-only ZIP passed", flush=True)
+
         if parallel_preview and version == "next":
-            # The sample builds from its extracted ZIP. Only the API uses checkout build outputs.
+            # Only the API uses checkout build outputs.
             # Join the worker before rendering or cleaning up the stage, even if the API fails.
             with ThreadPoolExecutor(max_workers=1) as worker:
-                sample = worker.submit(sample_build.build, stage, version, sha, packages, invariants_version=inv_version)
+                sample = worker.submit(samples)
                 types = api.prepare(version, sha, packages, invariants)
                 sample.result()
         else:
             types = api.prepare(version, sha, packages, invariants)
-            sample_build.build(stage, version, sha, packages, invariants_version=inv_version)
+            samples()
         runtime = stage / "runtime"
         digest = hashlib.sha256()
         for path in sorted(runtime.rglob("*")):
@@ -294,6 +305,8 @@ if __name__ == "__main__":
     parser.add_argument("--version", default="next")
     parser.add_argument("--parallel-preview", action="store_true",
                         help="Build the next preview's sample and API in parallel")
+    parser.add_argument("--verify-core", action="store_true",
+                        help="Also check the Core-only download for next after the full sample")
     parser.add_argument("--sha", default=subprocess.check_output(
         ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip())
     parser.add_argument("--invariants-quality", type=Path)
@@ -302,6 +315,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.parallel_preview and args.version != "next":
         parser.error("--parallel-preview requires --version next")
+    if args.verify_core and args.version != "next":
+        parser.error("--verify-core requires --version next")
     if args.version != "next" and (not args.packages or not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", args.version)):
         parser.error("A release needs a v1+ version number and explicit --packages from NuGet")
     if not re.fullmatch("[a-f0-9]{40}(?:[a-f0-9]{24})?", args.sha):
@@ -318,4 +333,4 @@ if __name__ == "__main__":
         invariants = {"version": number, "sha": commit}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     build(args.output.absolute(), args.version, args.sha, names, args.invariants_quality, invariants,
-          parallel_preview=args.parallel_preview)
+          parallel_preview=args.parallel_preview, verify_core=args.verify_core)

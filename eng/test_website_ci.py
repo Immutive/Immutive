@@ -37,27 +37,31 @@ class WebsiteModes(unittest.TestCase):
                                  ["website/build.py", "website/check.py", "website/releases.py"])
                 self.assertEqual(sum("playwright" in cmd for cmd in commands), int(mode == ["--install-browser"]))
                 full = mode in ([], ["--install-browser"])
-                for token in ("--verify-core", "website/reference", "website/browser_test.py"):
+                self.assertEqual("--verify-core" in build, full)
+                self.assertFalse(any(cmd[0] == "website/sample_build.py" for cmd in commands))
+                for token in ("website/reference", "website/browser_test.py"):
                     self.assertEqual(sum(token in cmd for cmd in commands), int(full), token)
                 releases = [cmd for cmd in commands if cmd[0] == "website/test_releases.py"]
                 self.assertEqual([cmd[1] for cmd in releases], ["-v", "--site"] if full else [])
 
-    def test_concurrent_checks_join_before_build_and_before_archive(self):
-        for failure in (None, "core", "install", "browser", "versions"):
+    def test_concurrent_checks_join_before_site_validation_and_before_archive(self):
+        for failure in (None, "generate", "install", "browser", "versions"):
             with self.subTest(failure=failure):
                 start, mounted = Barrier(2, timeout=5), Barrier(2, timeout=5)
                 done = set()
 
                 def execute(command, **kwargs):
                     step = command[1]
-                    if "--verify-core" in command:
-                        step = "core"
+                    if step == "website/build.py":
+                        step = "generate"
                         start.wait()
                     elif "playwright" in command:
                         step = "install"
                         start.wait()
-                    elif step == "website/build.py":
-                        self.assertTrue({"core", "install"} <= done)
+                    elif "website/reference" in command:
+                        step = "references"
+                    elif step == "website/check.py":
+                        self.assertTrue({"generate", "install", "website/test_releases.py", "references"} <= done)
                     elif step in ("website/browser_test.py", "website/test_releases.py") and "--site" in command:
                         self.assertIn("website/check.py", done)
                         step = "browser" if step.endswith("browser_test.py") else "versions"
@@ -75,8 +79,8 @@ class WebsiteModes(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, failure):
                         self.invoke(["--install-browser"], execute)
                     self.assertNotIn("website/releases.py", done)
-                    if failure in ("core", "install"):
-                        self.assertTrue({"core", "install"} <= done)
-                        self.assertNotIn("website/build.py", done)
+                    if failure in ("generate", "install"):
+                        self.assertTrue({"generate", "install"} <= done)
+                        self.assertNotIn("website/check.py", done)
                     else:
                         self.assertTrue({"browser", "versions"} <= done)

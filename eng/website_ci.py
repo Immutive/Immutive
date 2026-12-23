@@ -93,7 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--install-browser", action="store_true",
-                       help="Prepare Chromium during the Core sample check in the full website job")
+                       help="Prepare Chromium while building the full standalone website")
     modes.add_argument("--preview-archive", action="store_true",
                        help="Output a checked archive for the isolated integration preview")
     modes.add_argument("--project", action="store_true",
@@ -119,19 +119,21 @@ def main():
     with TemporaryDirectory(dir=output) as directory:
         site = Path(directory) / "site"
         archive = Path(directory) / "archive"
-        # The full product job covers browser behavior, fake versions and the Core-only sample.
-        # Project staging builds the same inputs and checks the exact tree being handed off.
+        build = ["website/build.py", "--sha", commit, "--output", site]
+        if not args.project:
+            build.append("--parallel-preview")
         if full:
-            # Core builds its own extracted ZIP. Finish it before starting the two .NET builds below.
+            # The standalone build checks Core in the sample worker after its regular ZIP.
+            # Chromium and the synthetic release tests need no files from the generated site.
             with ThreadPoolExecutor(max_workers=1) as worker:
-                core = worker.submit(run, "website/sample_build.py", "--verify-core")
+                generated = worker.submit(run, *build, "--verify-core")
                 if args.install_browser:
                     run("-m", "playwright", "install", "--with-deps", "chromium")
                 run("website/test_releases.py", "-v")
                 run("-m", "unittest", "discover", "-s", "website/reference", "-v")
-                core.result()
-        run("website/build.py", "--sha", commit, "--output", site,
-            *([] if args.project else ["--parallel-preview"]))
+                generated.result()
+        else:
+            run(*build)
         adapt(site, commit)
         run("website/check.py", "--site", site)
         if full:

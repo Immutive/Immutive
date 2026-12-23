@@ -12,7 +12,7 @@ python3 -m playwright install --with-deps chromium
 python3 -B eng/website_ci.py
 ```
 
-CI では `python3 -B eng/website_ci.py --install-browser` を使い、隔離した Core 単体例の実行中に Chromium を準備する。続いて API と配布サンプルを並行して生成する。検査済みのサイトと仮想版用のコピーを別々のブラウザーで検証し、両方の成功後に組み立てる。本番用の Pages は独立してビルドする。
+CI では `python3 -B eng/website_ci.py --install-browser` を使い、サイトの生成中に Chromium を準備する。API の生成と並行して、配布サンプル全体と隔離した Core 単体例を順番に検査する。検査済みサイトと仮想版用のコピーを別々のブラウザーで検証し、両方の成功後に組み立てる。本番用の Pages は独立してビルドする。
 
 Core 単体の使用例だけを検査する場合は、同じディレクトリで次のコマンドを実行する。`next` の配布用 ZIP を一時ディレクトリに展開し、作業ツリーの Core とそのジェネレーターだけを使って入門例と比較例をビルドする。2 点の座標の変化、入力と比較範囲の全 6 通り、コンソールの実行結果を照合する。正式版の ZIP は引き続き指定したパッケージ版に固定する。
 

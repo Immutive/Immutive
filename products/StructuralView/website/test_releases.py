@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Barrier, Thread
+from threading import Barrier, Thread, get_ident
 import unittest
 from unittest.mock import ANY, patch
 from urllib.parse import urlsplit
@@ -66,37 +66,69 @@ class PreviewBuild(unittest.TestCase):
             return ["type"]
 
         with (TemporaryDirectory() as tmp, patch.object(sample_build, "build", samples),
+              patch.object(sample_build, "verify_core") as core,
               patch.object(api, "prepare", prepare), patch.object(api, "pages", return_value=[]) as pages,
               patch("coverage_report.generate"), patch.object(build, "render") as render):
             out = Path(tmp) / "preview"
             build.build(out, "next", SHA, [CORE], parallel_preview=True)
+            core.assert_not_called()
             pages.assert_called_once_with("next", SHA, [CORE], types=["type"], invariants=None)
             render.assert_called_once()
             runtime = read_json(out / "site.json")["runtime"]
             self.assertEqual((out / runtime / "run.js").read_bytes(), b"sample")
 
+    def test_core_follows_samples_on_the_same_worker_while_api_is_running(self):
+        overlap = Barrier(2, timeout=5)
+        order = []
+
+        def samples(stage, *args, **kwargs):
+            (stage / "runtime").mkdir()
+            order.append(("sample", get_ident()))
+
+        def core():
+            order.append(("core", get_ident()))
+            overlap.wait()
+
+        def prepare(*args):
+            overlap.wait()
+            return []
+
+        with (TemporaryDirectory() as tmp, patch.object(sample_build, "build", samples),
+              patch.object(sample_build, "verify_core", core), patch.object(api, "prepare", prepare),
+              patch.object(api, "pages", return_value=[]), patch("coverage_report.generate"),
+              patch.object(build, "render") as render):
+            build.build(Path(tmp) / "preview", "next", SHA, [CORE], parallel_preview=True, verify_core=True)
+            self.assertEqual([step for step, _ in order], ["sample", "core"])
+            self.assertEqual(order[0][1], order[1][1])
+            render.assert_called_once()
+
     def test_failed_preview_never_replaces_the_previous_output(self):
-        for failure in ("sample", "api"):
-            with (self.subTest(failure=failure), TemporaryDirectory() as tmp,
+        for failure, parallel in (("sample", True), ("api", True), ("core", True), ("core", False)):
+            with (self.subTest(failure=failure, parallel=parallel), TemporaryDirectory() as tmp,
                   patch.object(sample_build, "build") as samples, patch.object(api, "prepare") as prepare,
+                  patch.object(sample_build, "verify_core") as core,
                   patch.object(build, "render") as render):
                 out = Path(tmp) / "preview"
                 out.mkdir()
                 write_json(out / "site.json", {"sha": OTHER})
-                (samples if failure == "sample" else prepare).side_effect = RuntimeError(failure)
+                checks = {"sample": samples, "api": prepare, "core": core}
+                checks[failure].side_effect = RuntimeError(failure)
                 with self.assertRaisesRegex(RuntimeError, failure):
-                    build.build(out, "next", SHA, [CORE], parallel_preview=True)
+                    build.build(out, "next", SHA, [CORE], parallel_preview=parallel, verify_core=True)
                 samples.assert_called_once()
                 prepare.assert_called_once()
+                self.assertEqual(core.call_count, 0 if failure == "sample" else 1)
                 render.assert_not_called()
                 self.assertEqual(read_json(out / "site.json"), {"sha": OTHER})
                 self.assertEqual(list(out.parent.iterdir()), [out])
 
-    def test_parallel_preview_rejects_a_release(self):
-        result = subprocess.run([sys.executable, build.__file__, "--version", "1.0.0", "--parallel-preview"],
-                                text=True, capture_output=True)
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("--parallel-preview requires --version next", result.stderr)
+    def test_preview_options_reject_a_release(self):
+        for flag in ("--parallel-preview", "--verify-core"):
+            with self.subTest(flag=flag):
+                result = subprocess.run([sys.executable, build.__file__, "--version", "1.0.0", flag],
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(f"{flag} requires --version next", result.stderr)
 
 
 class SampleDownloads(unittest.TestCase):
