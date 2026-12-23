@@ -37,6 +37,9 @@ class WebsiteModes(unittest.TestCase):
                                  ["website/build.py", "website/check.py", "website/releases.py"])
                 self.assertEqual(sum("playwright" in cmd for cmd in commands), int(mode == ["--install-browser"]))
                 full = mode in ([], ["--install-browser"])
+                if full:
+                    browser, = [cmd for cmd in commands if cmd[0] == "website/browser_test.py"]
+                    self.assertEqual("--parallel" in browser, mode == ["--install-browser"])
                 self.assertEqual("--verify-core" in build, full)
                 self.assertFalse(any(cmd[0] == "website/sample_build.py" for cmd in commands))
                 for token in ("website/reference", "website/browser_test.py"):

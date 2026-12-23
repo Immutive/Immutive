@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -718,13 +719,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=Path, required=True)
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--parallel", action="store_true", help="Run English and Japanese in separate browsers")
     args = parser.parse_args()
-    with serve(args.site) as root, sync_playwright() as pw:
-        executable = None if Path(pw.chromium.executable_path).exists() else shutil.which("chromium")
-        with pw.chromium.launch(executable_path=executable) as browser:
-            print(f"Chromium {browser.version}")
-            visit(browser, root, args.site, args.screenshots, "en", 1366, 850)
-            visit(browser, root, args.site, args.screenshots, "ja", 390, 844)
+    visits = (("en", 1366, 850), ("ja", 390, 844))
+
+    def check(*locales):
+        # Keep every Playwright object on its creating thread. Captures already include the language.
+        with serve(args.site) as root, sync_playwright() as pw:
+            executable = None if Path(pw.chromium.executable_path).exists() else shutil.which("chromium")
+            with pw.chromium.launch(executable_path=executable) as browser:
+                print(f"Chromium {browser.version}")
+                for locale in locales:
+                    visit(browser, root, args.site, args.screenshots, *locale)
+
+    if args.parallel:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(check, visits))
+    else:
+        check(*visits)
 
 
 if __name__ == "__main__":

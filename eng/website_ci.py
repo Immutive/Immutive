@@ -140,7 +140,8 @@ def main():
             # Version fixtures mutate only a temporary copy. Each browser has its own loopback port.
             with ThreadPoolExecutor(max_workers=1) as worker:
                 versions = worker.submit(run, "website/test_releases.py", "--site", site)
-                run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
+                run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens",
+                    *(["--parallel"] if args.install_browser else []))
                 versions.result()
         if args.archive:
             # Recover verifies each version and its digest before copying into the disposable stage.

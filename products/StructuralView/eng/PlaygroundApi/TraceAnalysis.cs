@@ -10,7 +10,7 @@ internal static class TraceAnalysis
     private sealed record Location(string File, int Line);
     private sealed record Member(string Signature, Location Declaration);
 
-    internal static CSharpCompilation Load(string path)
+    internal static CSharpCompilation Load(string path, Func<string, MetadataReference>? resolve = null)
     {
         using var input = JsonDocument.Parse(File.ReadAllBytes(path));
         var props = input.RootElement.GetProperty("Properties");
@@ -27,7 +27,7 @@ internal static class TraceAnalysis
             Path.GetRelativePath(Environment.CurrentDirectory, f).Replace('\\', '/')));
         var output = Get("OutputType") == "Library" ? OutputKind.DynamicallyLinkedLibrary : OutputKind.ConsoleApplication;
         var compilation = CSharpCompilation.Create(Get("AssemblyName"), trees,
-            Files("ReferencePath").Select(f => MetadataReference.CreateFromFile(f)),
+            Files("ReferencePath").Select(f => resolve?.Invoke(f) ?? MetadataReference.CreateFromFile(f)),
             new CSharpCompilationOptions(output, nullableContextOptions: NullableContextOptions.Enable));
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
         if (errors.Length != 0) throw new InvalidDataException(string.Join("\n", errors.Select(d => d.ToString())));

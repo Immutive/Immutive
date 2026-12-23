@@ -12,7 +12,7 @@ python3 -m playwright install --with-deps chromium
 python3 -B eng/website_ci.py
 ```
 
-The CI workflow uses `python3 -B eng/website_ci.py --install-browser` to prepare Chromium during site generation. While the API reference builds, one worker checks the full sample ZIP and then the isolated Core example. The browser tests use the checked site and a separate copy for temporary versions. Both must pass before assembly. Project Pages staging uses its own build.
+The CI workflow uses `python3 -B eng/website_ci.py --install-browser` to prepare Chromium during site generation. While the API reference builds, one worker checks the full sample ZIP and then the isolated Core example. The browser tests use the checked site and a separate copy for temporary versions. CI uses separate Chromium processes for English and Japanese. All checks must pass before assembly. Project Pages staging uses its own build.
 
 To check just the Core example, run the following command from the same directory. It builds the Quickstart and comparison console apps from a temporary copy of the downloadable `next` ZIP. Both use Core and its generator from this checkout. The test checks both changed coordinates, six combinations of inputs and scope, and the console results. Release downloads still pin their package versions.
 

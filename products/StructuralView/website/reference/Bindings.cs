@@ -13,10 +13,24 @@ internal static class Bindings
     {
         InventoryChecks.Run();
         var packages = File.ReadAllLines(Path.Combine(directory, "packages.txt")).ToHashSet(StringComparer.Ordinal);
+        // MSBuild has finished this graph. Share immutable metadata only until this scan ends.
+        var references = new Dictionary<string, MetadataReference>(StringComparer.Ordinal);
+        int requests = 0;
+        MetadataReference Resolve(string fullPath)
+        {
+            requests++;
+            if (!references.TryGetValue(fullPath, out var reference))
+            {
+                reference = MetadataReference.CreateFromFile(fullPath);
+                references.Add(fullPath, reference);
+            }
+            return reference;
+        }
+
         var hits = new HashSet<Hit>();
         foreach (var path in Directory.GetFiles(directory, "*.inputs.json").Order(StringComparer.Ordinal))
         {
-            var compilation = TraceAnalysis.Load(path);
+            var compilation = TraceAnalysis.Load(path, Resolve);
             var project = compilation.Assembly.Name;
             void Add(ISymbol symbol, Location location, string kind)
             {
@@ -73,6 +87,7 @@ internal static class Bindings
                     UsingDeclarations(model, Usage);
             }
         }
+        Console.WriteLine($"API metadata: {requests} references, {references.Count} distinct paths read.");
         File.WriteAllText(Path.Combine(directory, "bindings.json"), JsonSerializer.Serialize(hits));
     }
 
