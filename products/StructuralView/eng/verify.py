@@ -1,5 +1,6 @@
 """実行形式のテストを明示的に起動し、別の作業場所で実パッケージを検証する。"""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -34,20 +35,26 @@ def run(*command, cwd=ROOT, env=None):
     subprocess.run(command, check=True, cwd=cwd, env=env)
 
 
-def contracts(cases):
+def contracts(cases, *, parallel=False):
     projects = [p for p in PROJECTS if p.parent.parent.name == "tests" and p.stem != AOT_PROJECT]
     for project in projects:
         check_targets(project)
     for target in TARGETS:
-        executed = set()
-        for project in projects:
-            args = ORDER_GUIDES if project.stem == "OrderExample" else ()
+        def check(project):
+            args = [ROOT / path for path in ORDER_GUIDES] if project.stem == "OrderExample" else ()
             with tempfile.TemporaryDirectory() as folder:
                 report = Path(folder) / "cases.tsv"
                 dll = project.parent / "bin/Release" / target / (project.stem + ".dll")
-                run(*launch(dll, target), *args,
+                run(*launch(dll, target), *args, cwd=folder if parallel else ROOT,
                     env=dict(os.environ, STRUCTURALVIEW_TEST_REPORT=str(report)))
-                executed.update(check_report(cases, project.parent, target, report))
+                return check_report(cases, project.parent, target, report)
+
+        # CI ではビルド済みの DLL だけを並行実行し、対象ごとに全件の結果を照合する。
+        if parallel:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                executed = set().union(*pool.map(check, projects))
+        else:
+            executed = set().union(*map(check, projects))
         missing = set(cases) - executed - {PACKAGE_CASE}
         if missing:
             raise RuntimeError(f"{target} 実行プロジェクトのない利用場面 {sorted(missing)}")

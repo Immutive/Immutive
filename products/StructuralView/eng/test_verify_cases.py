@@ -2,8 +2,11 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
+from unittest.mock import patch
 
+import verify
 from verify_docs import check_navigation
 from verify_matrix import TARGETS, check_targets, launch
 from verify_cases import MIN_CASES, PACKAGE_CASE, check_report, check_types, index
@@ -43,6 +46,43 @@ class CoverageTests(unittest.TestCase):
                 check_report(cases, self.project, "net10.0", self.report)
         self.report.write_text("1\tCheck.cs\n1\tCheck.cs", encoding="utf-8")
         self.assertEqual(check_report(cases, self.project, "net10.0", self.report), {1})
+
+    def test_parallel_contracts_isolate_reports_and_verify_each_framework(self):
+        projects = [self.root / "tests" / name / (name + ".csproj")
+                    for name in ("Example", "OrderExample")]
+        cases = {i: p.parent / "Check.cs" for i, p in enumerate(projects, 1)}
+        both = Barrier(2, timeout=10)
+        seen = []
+
+        def run(dotnet, dll, *args, cwd, env):
+            report = Path(env["STRUCTURALVIEW_TEST_REPORT"])
+            self.assertEqual(report.parent, Path(cwd))
+            self.assertEqual(args, tuple(verify.ROOT / path for path in verify.ORDER_GUIDES)
+                             if dll.stem == "OrderExample" else ())
+            seen.append((dll.stem, dll.parent.name, report))
+            both.wait()
+            number = 1 if dll.stem == "Example" else 2
+            if (dll.stem, dll.parent.name) != omit:
+                report.write_text(f"{number}\tCheck.cs\n", encoding="utf-8")
+
+        with patch.object(verify, "PROJECTS", projects), patch.object(verify, "check_targets"), \
+                patch.object(verify, "launch", lambda dll, target: ("dotnet", dll)), \
+                patch.object(verify, "run", run):
+            omit = None
+            verify.contracts(cases, parallel=True)
+            self.assertCountEqual([(name, tfm) for name, tfm, _ in seen],
+                                  [(p.stem, t) for p in projects for t in TARGETS])
+            self.assertEqual(len({report for _, _, report in seen}), len(seen))
+            omit = ("OrderExample", TARGETS[-1])
+            with self.assertRaisesRegex(RuntimeError, "OrderExample " + TARGETS[-1]):
+                verify.contracts(cases, parallel=True)
+
+    def test_parallel_contract_failure_reaches_caller(self):
+        with patch.object(verify, "PROJECTS", [self.project / "Example.csproj"]), \
+                patch.object(verify, "check_targets"), \
+                patch.object(verify, "launch", side_effect=RuntimeError("runtime")):
+            with self.assertRaisesRegex(RuntimeError, "runtime"):
+                verify.contracts({}, parallel=True)
 
     def test_types(self):
         mapping = self.root / "docs/public-types.md"
