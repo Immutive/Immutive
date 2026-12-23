@@ -10,7 +10,7 @@
     <Copyright>Copyright 2026 Immutive</Copyright>
     <Authors>Immutive</Authors>
     <Company>Immutive</Company>
-    <RepositoryUrl>https://github.com/Immutive/ValueCollections</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 </Project>

@@ -11,7 +11,7 @@
     <PackageReadmeDirectory>$(MSBuildProjectDirectory)/obj/package-readme/$(Configuration)</PackageReadmeDirectory>
     <PackageReadmePython Condition="'$(PackageReadmePython)' == '' and '$(OS)' == 'Windows_NT'">python</PackageReadmePython>
     <PackageReadmePython Condition="'$(PackageReadmePython)' == '' and '$(OS)' != 'Windows_NT'">python3</PackageReadmePython>
-    <PackageProjectUrl>https://github.com/Immutive/ValueCollections</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/ValueCollections</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <DebugType>embedded</DebugType>
     <Description>Immutable collections with explicit structural value equality.</Description>
