@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Immutive quality candidate v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "stage", "package", "version", "commit", "package_bytes", "package_sha256", "environment", "checks", "coverage", "metrics", "limitations"],
+  "properties": {
+    "schema": {"const": 1},
+    "stage": {"const": "candidate"},
+    "package": {"enum": ["Immutive.ValueCollections", "Immutive.Invariants"]},
+    "version": {"$ref": "#/$defs/text"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"},
+    "package_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "package_bytes": {"type": "integer", "minimum": 1},
+    "environment": {
+      "type": "object", "additionalProperties": false, "required": ["os", "sdk", "target"],
+      "properties": {
+        "os": {"$ref": "#/$defs/text"}, "sdk": {"$ref": "#/$defs/text"}, "target": {"$ref": "#/$defs/text"}
+      }
+    },
+    "checks": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "status", "evidence"],
+        "properties": {
+          "id": {"$ref": "#/$defs/text"}, "status": {"const": "pass"}, "evidence": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["component", "lines", "branches"],
+        "properties": {
+          "component": {"$ref": "#/$defs/text"}, "lines": {"$ref": "#/$defs/counts"}, "branches": {"$ref": "#/$defs/counts"}
+        }
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "value", "unit"],
+        "properties": {
+          "name": {"$ref": "#/$defs/text"}, "value": {"type": "number", "minimum": 0}, "unit": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^<>|\\x00-\\x1f]+$"},
+    "counts": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}}
+  }
+}
