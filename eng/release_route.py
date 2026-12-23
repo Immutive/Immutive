@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -19,10 +20,16 @@ DESTINATIONS = ("rehearsal", "github-release", "nuget.org", "github-packages")
 def target(key, version, destination, tags):
     """Reserve no name. Reject reuse of any stable version in the known history."""
     product = route.manifest()[key]
-    require(destination in DESTINATIONS and re.fullmatch(route.CANDIDATE, version), "Invalid request")
+    require(destination in DESTINATIONS and route.candidate_version(key, version), "Invalid request")
     if destination == "rehearsal":
         return None
-    require(key != route.IMM and not version.startswith("0."), "Development only")
+    prefix = product["tagPrefix"]
+    if key == route.IMM:
+        require(version == route.IMM_PREVIEW and destination == "github-release",
+                "Immutability permits only its first GitHub pre-release")
+        require(not any(t.startswith(prefix) for t in tags), "Review existing Immutability tags")
+        return prefix + version
+    require(not version.startswith("0."), "Development only")
     is_rc = destination == "github-packages"
     pattern = route.VERSION + (r"-rc\.[1-9][0-9]*" if is_rc else "")
     require(re.fullmatch(pattern, version), "Unexpected channel for this version")
@@ -30,7 +37,6 @@ def target(key, version, destination, tags):
         minimum = route.read(route.ROOT / route.SV_ROOT / "eng/products.json")[key]["invariantsMinimum"]
         require(re.fullmatch(route.VERSION, minimum) and not minimum.startswith("0."),
                 "Check the released Invariants floor")
-    prefix = product["tagPrefix"]
     known = [name[len(prefix):] for name in tags if name.startswith(prefix)]
     legacy = {route.SV: "StructuralView", route.VC: "ValueCollections"}
     if key in legacy:
@@ -64,7 +70,7 @@ def checked_main(key, commit, fetch=upstream.get):
             label = f"verify ({product}, {system})"
             job, = [j for j in jobs["jobs"] if j["name"] == label]
             require(job["conclusion"] == "success" and job["head_sha"] == commit, "Missing " + label)
-    print(f"PASS main {route.REPOSITORY}/actions/runs/{run['id']}")
+    return f"{route.REPOSITORY}/actions/runs/{run['id']}"
 
 
 def inventory(feed, commit):
@@ -74,6 +80,35 @@ def inventory(feed, commit):
     for row in json.loads(files["index.json"])["packages"]:
         entries[row["product"]].append(json.loads(files[row["json"]]))
     return entries
+
+
+def package_diagnostics(packages, commit, output):
+    """Run the product's offline SDK consumers on the exact staged analyzer."""
+    # The workflow token is only needed for main CI checks, never by a consumer build.
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    subprocess.run([sys.executable, "-B", "eng/verify_package.py", packages.resolve(), commit, output.resolve()],
+                   cwd=route.ROOT / route.ROOTS[route.IMM], check=True, env=env)
+    return json.loads(output.read_bytes(), object_pairs_hook=route.unique)
+
+
+def check_diagnostics(row):
+    """Verify the recorded results without running code from a received bundle."""
+    from products.Immutability.eng import verify_package as analyzer
+
+    result = row.get("package_diagnostics")
+    require(isinstance(result, dict) and result.get("passed") is True
+            and row.get("checks", {}).get("package_diagnostics") == "pass"
+            and result.get("repository") == route.REPOSITORY
+            and all(result.get(k) == row[k] for k in ("id", "version", "commit", "sha256")),
+            "Missing or stale package diagnostics")
+    # Use the checked-out product's case matrix, not the bundle's own definition of success.
+    cases = analyzer.EXPECTED
+    counts = analyzer.counts(cases)
+    runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=counts)
+            for sdk, tfm in analyzer.SDKS]
+    require(runs and cases and result.get("sdks") == runs
+            and result.get("totals") == {k: n * len(runs) for k, n in counts.items()},
+            "Incomplete or failed SDK diagnostics")
 
 
 def describe(folder, key, version, destination, commit, tags):
@@ -94,6 +129,8 @@ def describe(folder, key, version, destination, commit, tags):
         require(row["product"] == key and row["id"] == name and row["version"] == version
                 and row["commit"] == commit and row["stage"] == "candidate"
                 and row["publication"] is False and row["sha256"] == digest, "Stale package evidence")
+        if key == route.IMM:
+            check_diagnostics(row)
         hashes[path.name] = sha256(data).hexdigest()
     return report.encode(dict(metadata, schema=1, destination=destination, quality=hashes,
                               repository=route.REPOSITORY, status="review-required"))
@@ -128,6 +165,10 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
             data = path.read_bytes()
             require(sha256(data).hexdigest() == row["sha256"], "Feed changed after testing")
             (folder / "packages" / path.name).write_bytes(data)
+            if key == route.IMM:
+                target(key, version, destination, tags)
+                result = package_diagnostics(folder / "packages", commit, Path(work) / "diagnostics.json")
+                row = dict(row, package_diagnostics=result, checks=dict(row["checks"], package_diagnostics="pass"))
             (folder / "quality" / (name + ".json")).write_bytes(report.encode(row))
         manifest = describe(folder, key, version, destination, commit, tags)
         (folder / "release.json").write_bytes(manifest)
@@ -143,7 +184,7 @@ def release_notes(folder, expected, key, version, commit, tags):
     product = route.manifest()[key]
     title = product["packages"][0].removeprefix("Immutive.")
     prefix = product["tagPrefix"]
-    prior = [t for t in tags if t.startswith(prefix)]
+    prior = [t for t in tags if t.startswith(prefix) and re.fullmatch(route.VERSION, t[len(prefix):])]
     previous = max(prior, key=lambda t: tuple(map(int, t[len(prefix):].split("."))), default=None)
     lines = [
         f"# {title} {version}", "",
@@ -158,6 +199,9 @@ def release_notes(folder, expected, key, version, commit, tags):
         f"- Tag: `{prefix}{version}`",
         f"- [Source]({route.REPOSITORY}/tree/{commit}/{product['root']}) · `{commit}`",
     ]
+    if version == route.IMM_PREVIEW:
+        lines[2] = ("**下書き・プレリリース / Draft · Pre-release** · GitHub Releases の添付ファイルのみ。"
+                    " GitHub Release assets only. No GitHub Packages or NuGet.org distribution.")
     if previous:
         lines.append(f"- [Compare from {previous}]({route.REPOSITORY}/compare/{previous}...{commit})")
     lines += [
@@ -188,7 +232,7 @@ def main():
     tags = git("tag", "--list").splitlines()
     if args.check_main:
         require(args.action == "prepare" and args.product, "Expected a single product")
-        checked_main(args.product, args.commit)
+        print("PASS main", checked_main(args.product, args.commit))
     if args.action == "rehearse":
         require(args.feed and not any((args.out, args.product, args.destination, args.digest, args.version)),
                 "Rehearsal takes only the commit and feed")

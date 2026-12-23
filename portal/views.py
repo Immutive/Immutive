@@ -107,8 +107,8 @@ def example(product, t):
 <p>{t("上の定義を ImmutableArray&lt;int&gt; を使う形に置き換えると、両方の診断が消えます。",
       "Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.")}</p>
 <figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>
-<div class="notice" role="note">{t("開発候補 0.1.0-dev.1。警告がなくても所有権やスレッド安全性は保証しません。",
-                                  "Development candidate 0.1.0-dev.1. A clean build does not establish ownership or thread safety.")}</div>"""
+<div class="notice" role="note">{t("開発候補（未公開）。警告がなくても所有権やスレッド安全性は保証しません。",
+                                  "Unpublished candidate. A clean build does not establish ownership or thread safety.")}</div>"""
     return body
 
 
@@ -169,7 +169,7 @@ def render(site, refresh, companion=False, base="/"):
                     "Invariants": link(sv + "next/" + locale + "invariants/", t("生成と検証のガイド", "Construction guide")),
                     "ValueCollections": link("api/", "API") + link("report/", t("旧版 1.0.2 の品質報告", "1.0.2 report (deprecated)")) + link(VC + "docs/" + lang + "/api.md", t("API 原文", "API source")) +
                                         link(VC + "docs/" + lang + "/quality.md", t("過去版と ZIP の読み方", "Archives and ZIP reports")),
-                    "Immutability": link(SOURCES + "Immutability/README.md", t("試作の仕様と制限", "Pilot scope and limitations")),
+                    "Immutability": link(SOURCES + "Immutability/README.md", t("診断の仕様と制限", "Diagnostic scope and limitations")),
                 }
                 page += f'<nav class="start-links">{guides[product]} {link(home + "#quality", report)}</nav>'
             else:
@@ -182,7 +182,7 @@ def render(site, refresh, companion=False, base="/"):
                     "ValueCollections": [(rel + "ValueCollections/" + locale, t("開発ガイド", "Development guide")),
                                          (REPORT, t("旧版 1.0.2（非推奨）", "1.0.2 (deprecated)"))],
                     "Invariants": [(sv + "next/" + locale + "invariants/", t("開発版 next", "Development · next"))],
-                    "Immutability": [(rel + "Immutability/" + locale, t("開発候補 0.1.0-dev.1", "Candidate 0.1.0-dev.1"))],
+                    "Immutability": [(rel + "Immutability/" + locale, t("開発候補（未公開）", "Unpublished candidate"))],
                 }
                 for name, choices in versions_for.items():
                     page += '<div><dt>' + name + '</dt><dd>' + " · ".join(link(url, label) for url, label in choices) + '</dd></div>'
@@ -205,7 +205,7 @@ def render(site, refresh, companion=False, base="/"):
                 rows = [
                     ("ValueCollections", t("旧版 1.0.2（非推奨）", "1.0.2 (deprecated)"), rel + vc_report if local_report else REPORT),
                     ("Invariants", t("開発候補の検証", "Candidate checks"), qa),
-                    ("Immutability", t("候補 0.1.0-dev.1 · JSON", "Candidate 0.1.0-dev.1 · JSON"), rel + "Immutability/candidate.json"),
+                    ("Immutability", t("過去の候補 0.1.0-dev.1 · JSON", "Past candidate 0.1.0-dev.1 · JSON"), rel + "Immutability/candidate.json"),
                     ("StructuralView", t("比較と表示の検証", "Comparison and display checks"),
                      SOURCES + "StructuralView/docs/" + t("quality.ja.md", "quality.md")),
                 ]

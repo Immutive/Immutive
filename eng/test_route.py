@@ -179,6 +179,19 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.candidate(self.rules, r.IMM, version, feed, "a"*40)
 
+    def test_preview_version_and_tag_only_apply_to_immutability(self):
+        version = "1.0.0-preview.1"
+        tag = "immutability/v" + version
+        for key in (r.IMM, r.VC):
+            feed = self.create_feed(key, version, "b"*64)
+            if key == r.IMM:
+                self.assertEqual(r.candidate(self.rules, key, version, feed, "b"*64, tag)["tag"], tag)
+            else:
+                with self.assertRaises(ValueError):
+                    r.candidate(self.rules, key, version, feed, "b"*64)
+            with self.assertRaises(ValueError):
+                r.candidate(self.rules, key, version, feed, "b"*64, "valuecollections/v" + version)
+
     def test_unexpected_dependency(self):
         feed = self.create_feed(r.VC, "1.2.3-rc.1", "b"*64,
                                 '<dependencies><dependency id="Immutive.Invariants" /></dependencies>')

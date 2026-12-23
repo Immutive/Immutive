@@ -15,7 +15,7 @@
 | [StructuralView](https://github.com/Immutive/Immutive/issues/8) ・同じスキーマで取得、比較、編集、検証、表示 | Core v0.4.0 は一覧非表示・非推奨。開発版は Core、Validation、Editing、Blazor、WPF、WinForms の6件 | 下記の実機結果から v1 の保証範囲を選び、候補版で再検証する |
 | [Invariants](../products/StructuralView/src/Immutive.Invariants/) ・不変条件を満たすモデルの生成 | 独立パッケージ。生成した `Create` / `TryCreate` と診断を利用可能 | 単独導入と Validation 連携の両方を確認。部分更新の採否は別に決める |
 | [ValueCollections](https://github.com/Immutive/Immutive/issues/17) ・値等価性を持つ不変コレクション | v1.0.1 と v1.0.2 は一覧非表示・非推奨。1.x の契約を維持 | [公開契約と Analyzer](https://github.com/Immutive/Immutive/issues/18)の変更時に等価性、所有権移管、診断を再検査し、1.0.0 実パッケージと API を照合する |
-| [Immutability](../products/Immutability/README.md) ・到達可能な可変状態の静的診断 | `0.1.0-dev.1` は未公開の開発候補。可変を IMM001、未確認を IMM002 として区別 | 外部型を信頼する条件、対応環境、診断契約を確定する。無警告でもスレッド安全性は保証しない |
+| [Immutability](../products/Immutability/README.md) ・到達可能な可変状態の静的診断 | `1.0.0-preview.1` は一般試用向けの候補。可変を IMM001、未確認を IMM002 として区別 | [GitHub Release の添付原本](immutability-release.md)を照合後、公開を判断する。NuGet.org は安定後に判断する |
 
 ### StructuralView の受入順
 

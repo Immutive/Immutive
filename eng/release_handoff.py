@@ -1,4 +1,4 @@
-"""Read-only reconciliation of an approved stable bundle and an existing GitHub draft."""
+"""Read-only reconciliation of a release candidate and an existing GitHub draft."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -55,9 +55,7 @@ def safe_file(item):
             and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG), "Unsafe ZIP entry")
 
 
-def unpack(data, folder, names, version):
-    allowed = {"release.json"} | {f"packages/{name}.{version}.nupkg" for name in names}
-    allowed.update(f"quality/{name}.json" for name in names)
+def unpack(data, folder, allowed):
     with ZipFile(BytesIO(data)) as archive:
         items = archive.infolist()
         require(len(items) == len(allowed) and {i.orig_filename for i in items} == allowed
@@ -68,19 +66,30 @@ def unpack(data, folder, names, version):
             path.parent.mkdir(exist_ok=True)
             with path.open("xb") as output:
                 output.write(archive.read(item))
-    for package in (folder / "packages").glob("*.nupkg"):
+
+
+def checked_files(folder, allowed):
+    files = {Path(name).name: folder / name for name in allowed}
+    require(not folder.is_symlink() and all(not p.parent.is_symlink() and not p.is_symlink() and p.is_file()
+                                             for p in files.values())
+            and sum(p.stat().st_size for p in files.values()) <= LIMIT, "Invalid release files")
+    for package in (p for p in files.values() if p.suffix == ".nupkg"):
         with ZipFile(package) as nested:
             require(sum(i.file_size for i in nested.infolist()) <= LIMIT, "Package exceeds review limit")
             for item in nested.infolist():
                 safe_file(item)
-    return {Path(name).name: folder / name for name in allowed}
+    return files
 
 
-def prior_tags(prefix, tag, commit, fetch):
+def prior_tags(prefix, tag, commit, fetch, *, preview):
     refs = fetch("git/matching-refs/tags/" + prefix)
+    require(isinstance(refs, list) and all(r["ref"].startswith("refs/tags/" + prefix) for r in refs),
+            "Invalid release tag list")
+    # Only the first preview can have a draft before any public tag exists.
+    if preview and not refs:
+        return [], False
     names = [r["ref"].removeprefix("refs/tags/") for r in refs]
-    require(len(names) == len(set(names)) and all(n.startswith(prefix) for n in names)
-            and tag in names, "Missing or ambiguous release tag")
+    require(len(names) == len(set(names)) and tag in names, "Missing or ambiguous release tag")
     obj = refs[names.index(tag)]["object"]
     if obj["type"] == "tag":
         require(re.fullmatch(route.SHA, obj["sha"]), "Invalid annotated tag reference")
@@ -88,26 +97,37 @@ def prior_tags(prefix, tag, commit, fetch):
         require(note["tag"] == tag, "Wrong annotated tag")
         obj = note["object"]
     require(obj["type"] == "commit" and obj["sha"] == commit, "Remote tag differs from approved SHA")
-    return [name for name in names if name != tag]
+    return [name for name in names if name != tag], True
 
 
 def check(args, fetch=get):
     require(re.fullmatch(route.SHA, args.commit) and re.fullmatch("[a-f0-9]{64}", args.digest)
-            and all(i > 0 for i in (args.run, args.attempt, args.artifact, args.draft)),
-            "Expected full source and approval digests and positive GitHub identifiers")
+            and args.draft > 0, "Expected full source and approval digests and a draft ID")
     spec = route.manifest()[args.product]
     tag = release_route.target(args.product, args.version, "github-release", [])
-    data = original(args, fetch)
-    tags = prior_tags(spec["tagPrefix"], tag, args.commit, fetch)
+    preview = args.product == route.IMM and args.version == route.IMM_PREVIEW
+    ids = (args.run, args.attempt, args.artifact)
+    if args.review is not None:
+        require(preview and args.archive is None and all(i is None for i in ids),
+                "Local review is only for the Immutability preview without an Actions artifact")
+        release_route.checked_main(args.product, args.commit, fetch=lambda repo, path: fetch(path))
+    else:
+        require(args.archive is not None and all(i is not None and i > 0 for i in ids),
+                "Expected an archive, run, attempt and artifact ID")
+    tags, tag_verified = prior_tags(spec["tagPrefix"], tag, args.commit, fetch, preview=preview)
+    allowed = {"release.json"} | {f"packages/{name}.{args.version}.nupkg" for name in spec["packages"]}
+    allowed.update(f"quality/{name}.json" for name in spec["packages"])
     with TemporaryDirectory() as temp:
-        folder = Path(temp)
-        files = unpack(data, folder, spec["packages"], args.version)
+        folder = args.review or Path(temp)
+        if args.archive is not None:
+            unpack(original(args, fetch), folder, allowed)
+        files = checked_files(folder, allowed)
         release_route.verify(folder, args.digest, args.product, args.version, "github-release",
                              args.commit, tags)
         draft = fetch(f"releases/{args.draft}")
         require(draft["id"] == args.draft and draft["tag_name"] == tag
                 and draft["target_commitish"] == args.commit and draft["draft"] is True
-                and draft["prerelease"] is False, "Unexpected GitHub draft")
+                and draft["prerelease"] is preview, "Unexpected GitHub draft")
         missing = set(files)
         seen = set()
         for asset in draft["assets"]:
@@ -119,7 +139,7 @@ def check(args, fetch=get):
             require(asset["state"] == "uploaded" and asset["size"] == path.stat().st_size
                     and asset["digest"] == "sha256:" + sha256(path.read_bytes()).hexdigest(),
                     "Mismatched attachment " + name)
-        return dict(product=args.product, tag=tag, commit=args.commit, draft=args.draft,
+        return dict(product=args.product, tag=tag, tag_verified=tag_verified, commit=args.commit, draft=args.draft,
                     run=args.run, attempt=args.attempt, artifact=args.artifact, digest=args.digest,
                     expected=len(files), matched=len(seen), missing=sorted(missing),
                     complete=not missing, publication=False)
@@ -127,12 +147,15 @@ def check(args, fetch=get):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--archive", type=Path, help="Original Actions ZIP, with --run, --attempt and --artifact")
+    source.add_argument("--review", type=Path, help="Local verified Immutability preview directory")
     parser.add_argument("--product", choices=route.PRODUCTS, required=True)
     for arg in ("version", "commit", "digest"):
         parser.add_argument("--" + arg, required=True)
-    for arg in ("run", "attempt", "artifact", "draft"):
-        parser.add_argument("--" + arg, type=int, required=True)
+    parser.add_argument("--draft", type=int, required=True)
+    for arg in ("run", "attempt", "artifact"):
+        parser.add_argument("--" + arg, type=int)
     args = parser.parse_args()
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=route.ROOT, text=True).strip()
     require(args.commit == head, "Use the reviewed source commit")

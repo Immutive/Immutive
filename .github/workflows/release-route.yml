@@ -71,8 +71,8 @@ jobs:
           SHARE: ${{ inputs.share_candidate }}
         run: |
           set -euo pipefail
-          if [[ "$SHARE" == true && "$DESTINATION" != github-release && "$DESTINATION" != nuget.org ]]; then
-            echo 'Never upload a development or private RC package as an Actions artifact.'
+          if [[ "$SHARE" == true && ( "$PRODUCT" == immutability || ( "$DESTINATION" != github-release && "$DESTINATION" != nuget.org ) ) ]]; then
+            echo 'Never upload a preview, development build or private RC as an Actions artifact.'
             exit 1
           fi
           checks=()
@@ -89,7 +89,7 @@ jobs:
               --out "$RUNNER_TEMP/review" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Retain only the explicitly shareable stable candidate
-        if: github.event_name == 'workflow_dispatch' && inputs.share_candidate && (inputs.destination == 'github-release' || inputs.destination == 'nuget.org')
+        if: github.event_name == 'workflow_dispatch' && inputs.share_candidate && inputs.product != 'immutability' && (inputs.destination == 'github-release' || inputs.destination == 'nuget.org')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-${{ inputs.product }}-${{ github.sha }}-${{ github.run_attempt }}

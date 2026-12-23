@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -64,17 +65,20 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     containers.Add(type);
         }
 
-        private bool Marked(INamedTypeSymbol type) => type.GetAttributes().Any(attribute =>
+        private AttributeData? FindMarker(INamedTypeSymbol type) => type.GetAttributes().FirstOrDefault(attribute =>
             SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker));
 
         public void Analyze(SymbolAnalysisContext context)
         {
             var type = (INamedTypeSymbol)context.Symbol;
-            if (!Marked(type)) return;
+            if (FindMarker(type) is not { } attribute) return;
             var state = Inspect(type, new(SymbolEqualityComparer.Default), 0, context.CancellationToken);
-            if (state != State.Verified)
-                context.ReportDiagnostic(Diagnostic.Create(state == State.Mutable ? Mutable : Unknown,
-                    type.Locations.First(location => location.IsInSource), type.Name));
+            if (state == State.Verified) return;
+            // The first partial declaration may be generated, which would suppress the diagnostic.
+            var declaration = attribute.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken)
+                .FirstAncestorOrSelf<TypeDeclarationSyntax>();
+            var location = declaration?.Identifier.GetLocation() ?? type.Locations.First(l => l.IsInSource);
+            context.ReportDiagnostic(Diagnostic.Create(state == State.Mutable ? Mutable : Unknown, location, type.Name));
         }
 
         private State Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth, CancellationToken token)
@@ -82,9 +86,13 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             token.ThrowIfCancellationRequested();
             if (depth >= 64) return State.Unknown;
             if (symbol.TypeKind == TypeKind.Enum || scalars.Contains(symbol) ||
-                symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal
-                or SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_Double
-                or SpecialType.System_String)
+                symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char
+                or SpecialType.System_Byte or SpecialType.System_SByte
+                or SpecialType.System_Int16 or SpecialType.System_UInt16
+                or SpecialType.System_Int32 or SpecialType.System_UInt32
+                or SpecialType.System_Int64 or SpecialType.System_UInt64
+                or SpecialType.System_Single or SpecialType.System_Double
+                or SpecialType.System_Decimal or SpecialType.System_String)
                 return State.Verified;
             if (symbol is IArrayTypeSymbol) return State.Mutable;
             if (symbol is not INamedTypeSymbol type) return State.Unknown;
@@ -92,7 +100,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             if (mutable.Contains(definition)) return State.Mutable;
             if (definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition))
                 return Inspect(type.TypeArguments[0], depths, depth + 1, token);
-            if (!Marked(type)) return State.Unknown;
+            if (FindMarker(type) is null) return State.Unknown;
             // A prior visit at a shallower depth already contributes its findings to this root.
             // Avoid exponential work for repeated fields and stop with Unknown on expansion.
             if (depths.TryGetValue(type, out var prior) && prior <= depth) return State.Verified;
@@ -107,6 +115,10 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             };
             foreach (var member in type.GetMembers())
             {
+                // Roslyn omits the backing field of a field-like event from GetMembers().
+                if (member is IEventSymbol { IsStatic: false, IsAbstract: false, IsExtern: false,
+                        IsPartialDefinition: false, AddMethod.IsImplicitlyDeclared: true })
+                    return State.Mutable;
                 if (member is not IFieldSymbol { IsStatic: false } field) continue;
                 var child = field switch
                 {

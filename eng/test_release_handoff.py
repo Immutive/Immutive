@@ -1,4 +1,4 @@
-"""No GitHub writes or network calls. Synthetic stable package and draft only."""
+"""No GitHub writes or network calls. Synthetic candidate packages and drafts only."""
 from argparse import Namespace
 from hashlib import sha256
 from io import BytesIO
@@ -7,11 +7,13 @@ import stat
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import warnings
 from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import release_handoff as h, release_route as rr, route
+from eng.test_release_route import passed_diagnostics
 
 
 class Handoff(unittest.TestCase):
@@ -35,7 +37,7 @@ class Handoff(unittest.TestCase):
                    commit=sha, publication=False, stage="candidate")
         digest = rr.prepare(feed, folder, [row], key, version, "github-release", sha, [])
         self.args = Namespace(product=key, version=version, commit=sha, run=1, attempt=2,
-                              artifact=3, draft=4, digest=digest, archive=self.root / "artifact.zip")
+                              artifact=3, draft=4, digest=digest, archive=self.root / "artifact.zip", review=None)
         self.files = {f.relative_to(folder).as_posix(): f.read_bytes()
                       for f in folder.rglob("*") if f.is_file()}
         self.tag = tag = f"{key}/v{version}"
@@ -127,6 +129,16 @@ class Handoff(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_stable_still_requires_an_existing_tag_and_workflow_archive(self):
+        self.responses["git/matching-refs/tags/valuecollections/v"] = []
+        with self.assertRaises(ValueError):
+            self.check()
+        self.responses["git/matching-refs/tags/valuecollections/v"] = [self.ref]
+        self.args.review = self.root / "bundle"
+        self.args.archive = self.args.run = self.args.attempt = self.args.artifact = None
+        with self.assertRaises(ValueError):
+            self.check()
+
     def test_unexpected_mismatched_or_duplicate_assets(self):
         first = self.assets[0]
         for assets in [[first, first], [dict(first, state="new")], [dict(first, name="surprise")],
@@ -155,6 +167,85 @@ class Handoff(unittest.TestCase):
             self.archive(changes)
             with self.assertRaises(ValueError):
                 self.check()
+
+
+class PreviewHandoff(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        feed, review = root / "feed", root / "review"
+        feed.mkdir()
+        pkg, version, sha = route.IMM_ID, "1.0.0-preview.1", "a"*64
+        path = feed / f"{pkg}.{version}.nupkg"
+        with ZipFile(path, "w") as z:
+            z.writestr(f"analyzers/dotnet/cs/{pkg}.Analyzers.dll", b"MZsample")
+            z.writestr(pkg + ".nuspec", f"""<package><metadata>
+                       <id>{pkg}</id><version>{version}</version>
+                       <repository url="{route.REPOSITORY}" commit="{sha}"/>
+                       </metadata></package>""")
+        row = dict(product=route.IMM, version=version, id=pkg, sha256=sha256(path.read_bytes()).hexdigest(),
+                   commit=sha, publication=False, stage="candidate", checks={})
+        with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)):
+            digest = rr.prepare(feed, review, [row], route.IMM, version, "github-release", sha, [])
+        self.args = Namespace(product=route.IMM, version=version, commit=sha, draft=4, digest=digest,
+                              review=review, archive=None, run=None, attempt=None, artifact=None)
+        self.tag = "immutability/v" + version
+        self.refs = []
+        self.assets = [dict(id=i, name=p.name, size=p.stat().st_size, state="uploaded",
+                            digest="sha256:" + sha256(p.read_bytes()).hexdigest())
+                       for i, p in enumerate((p for p in review.rglob("*") if p.is_file()), 1)]
+        self.draft = dict(id=4, tag_name=self.tag, target_commitish=sha, draft=True, prerelease=True, assets=[])
+        self.main = {"sha": sha}
+        run = dict(head_sha=sha, head_repository={"full_name": "Immutive/Immutive"}, id=42,
+                   path=".github/workflows/products.yml", event="push", head_branch="main",
+                   status="completed", conclusion="success")
+        self.jobs = [dict(head_sha=sha, name=f"verify (immutability, {os})", conclusion="success")
+                     for os in ("ubuntu-latest", "windows-latest")]
+        self.responses = {
+            "branches/main": dict(commit=self.main),
+            f"actions/runs?event=push&branch=main&head_sha={sha}&per_page=100":
+                dict(total_count=1, workflow_runs=[run]),
+            "actions/runs/42/jobs?per_page=100": dict(total_count=2, jobs=self.jobs),
+            "git/matching-refs/tags/immutability/v": self.refs, "releases/4": self.draft,
+        }
+
+    def check(self):
+        return h.check(self.args, self.responses.__getitem__)
+
+    def test_preview_attachments_before_and_after_tag_creation(self):
+        args = self.args
+        notes = rr.release_notes(args.review, args.digest, args.product, args.version, args.commit, [])
+        self.assertIn("Pre-release", notes)
+        self.assertNotIn("/compare/", notes)
+        self.assertEqual(len(self.assets), 3)
+        for n in range(4):
+            self.draft["assets"] = self.assets[:n]
+            result = self.check()
+            self.assertEqual(result["matched"], n)
+            self.assertEqual(result["complete"], n == 3)
+            self.assertFalse(result["publication"])
+            self.assertFalse(result["tag_verified"])
+        self.refs.append(dict(ref="refs/tags/" + self.tag, object=dict(type="commit", sha=args.commit)))
+        self.assertTrue(self.check()["tag_verified"])
+        self.refs[0]["object"]["sha"] = "b"*64
+        with self.assertRaises(ValueError):
+            self.check()
+
+    def test_preview_rejects_other_targets_and_missing_evidence(self):
+        self.draft["assets"] = self.assets
+        for obj, field, changed in [
+                (self.draft, "prerelease", False), (self.draft, "draft", False),
+                (self.draft, "tag_name", "immutability/v1.0.0"), (self.draft, "target_commitish", "main"),
+                (self.main, "sha", "b"*64), (self.jobs[1], "conclusion", "skipped"),
+                (vars(self.args), "run", 1), (vars(self.args), "digest", "c"*64),
+                (self.assets[0], "digest", "sha256:" + "0"*64)]:
+            with self.subTest(field=field):
+                old = obj[field]
+                obj[field] = changed
+                with self.assertRaises(ValueError):
+                    self.check()
+                obj[field] = old
 
 
 if __name__ == "__main__":

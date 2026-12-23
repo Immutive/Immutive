@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 from route import manifest, SV, VC, INV, IMM, ROOT
 
@@ -29,6 +30,12 @@ def check(key):
             run(sys.executable, "-u", "eng/candidate.py", cwd=ROOT)
         else:
             contracts("Contracts")
+            # Check the real analyzer in clean Windows SDK consumers as well.
+            with TemporaryDirectory() as directory:
+                feed = Path(directory) / "feed"
+                commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=product, text=True).strip()
+                run("dotnet", "pack", "src/Immutive.Immutability", "--no-restore", "-c", "Release", "-o", feed)
+                run(sys.executable, "eng/verify_package.py", feed, commit, Path(directory) / "quality.json")
     elif key == SV:
         # Run the upstream preflight and case verifier. Package consumers use the
         # monorepo repository URL and are checked separately in the integration job.
