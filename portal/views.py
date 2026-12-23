@@ -76,24 +76,24 @@ def example(product, t):
     source = EXAMPLES[product]
     if product == "Invariants":
         title = t("開始と終了が同じ区間を作れる？", "Can a window start and end at the same time?")
-        intro = t("Window は開始が終了以下の区間です。TryCreate で逆順と同じ値を試します。",
-                  "Window requires Start ≤ End. TryCreate checks a reversed interval, then equal endpoints.")
+        intro = t("開始が終了を超える区間は作れません。開始と終了が同じなら作れます。",
+                  "A window can start and end at the same time, but it cannot end before it starts.")
         snippet = landing.code_file("Window.cs", source) + landing.code_file("Program.cs", CHECK_WINDOW)
         result = "False → True"
         note = t("20 は 10 を超えるため生成できません。10 と 10 は条件の等号を満たすので生成できます。",
                  "20 is greater than 10, so creation fails. Both endpoints can be 10 because the rule allows equality.")
     elif product == "ValueCollections":
         title = t("作り方の違うリストは等しい？", "Can lists built in different ways compare equal?")
-        intro = t("同じ整数を同じ順序で入れた 2 つの値リストを、IValueList の Equals で比較します。",
-                  "Compare two value lists with the same integers in the same order using IValueList.Equals.")
+        intro = t("別々に作ったリストでも、要素の並びと比較規則が同じなら等しくなります。",
+                  "Two lists compare equal when they have the same elements in the same order and use the same equality rules.")
         snippet = landing.code(source)
         result = "True"
         note = t("どちらも 1、2、3 の順で、比較規則も同じです。要素自体の不変性は別途確認してください。",
                  "Both lists contain 1, 2, 3 in order and use the same equality policy. Check element immutability separately.")
     else:
         title = t("読み取り専用なら不変？", "Does read-only imply immutable?")
-        intro = t("ID の並びを後から変更できないようにします。[Immutable] を付けて、配列と読み取り専用のインターフェースを検査します。",
-                  "The IDs must stay fixed. Use [Immutable] to check an array and a read-only interface.")
+        intro = t("ID の並びを固定するには、配列や読み取り専用リストで十分でしょうか。",
+                  "The IDs must stay fixed. Mark both types with [Immutable] to compare an array with a read-only list.")
         snippet = landing.code(source)
         result = "IMM001 · IMM002"
         note = t("配列は要素を書き換えられます（IMM001）。IReadOnlyList だけでは実装の不変性を確認できません（IMM002）。",
@@ -109,7 +109,15 @@ def example(product, t):
       "Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.")}</p>
 <figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>
 <p>{t("リストの要素も検査します。<code>IImmutableList&lt;int&gt;</code> は無警告ですが、<code>IImmutableList&lt;int[]&gt;</code> は中の配列を書き換えられるため IMM001 になります。",
-      "The analyzer also checks the elements. <code>IImmutableList&lt;int&gt;</code> passes. <code>IImmutableList&lt;int[]&gt;</code> triggers IMM001 because each array can still change.")}</p>"""
+      "The analyzer also checks the elements. <code>IImmutableList&lt;int&gt;</code> passes. <code>IImmutableList&lt;int[]&gt;</code> triggers IMM001 because each array can still change.")}</p>
+<h2>{t("警告をエラーにする", "Treat warnings as errors")}</h2>
+<p>{t("プロジェクトの <code>.editorconfig</code> に次の設定を追加します。",
+      "Add these settings to your project’s <code>.editorconfig</code>.")}</p>
+<figure class="preview"><figcaption>.editorconfig</figcaption><pre tabindex="0"><code>[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error</code></pre></figure>
+<p>{t("最初の例はビルドに失敗し、修正後の例は成功します。判定は宣言された型とフィールドに基づきます。",
+      "The first example now fails to build. The revised one passes. The rules apply to declared types and fields.")}</p>"""
     return body
 
 
@@ -117,18 +125,18 @@ def product_info(lang):
     def t(ja, en):
         return ja if lang == "ja" else en
     return {
-        "StructuralView": (t("モデルの差分を表示・編集する", "Compare and edit structured data"),
-                           t("一度定義したスキーマで、ツリーや表の表示、差分の比較、下書きの編集ができます。",
-                             "Use one schema for trees, tables, change tracking and draft editing.")),
-        "Invariants": (t("不正な値での生成を防ぐ", "Validate at construction"),
-                       t("開始日が終了日を超えていないかなど、複数の項目にまたがる条件を検証します。",
-                         "Enforce rules across fields, such as start ≤ end. Only valid input produces a model.")),
-        "ValueCollections": (t("コレクションを値で比較する", "Compare collections by value"),
-                             t("内部のデータ構造が違うリストでも、要素の並びと比較規則が同じなら等しいと判定します。",
-                               "Compare lists across storage types using their contents and equality policies.")),
-        "Immutability": (t("可変状態をビルド時に検出する", "Detect mutable state during builds"),
-                         t("属性を付けた型を解析し、書き換え可能な状態と、不変性が未確認の状態を区別します。",
-                           "Opt in with an attribute to distinguish writable state from unverified state.")),
+        "StructuralView": (t("モデルの変更点がひと目でわかる", "See exactly what changed in a model"),
+                           t("表やツリーで差分を確認し、元の値を残したまま下書きを編集できます。",
+                             "Review differences in a table or tree and edit a draft while preserving the original.")),
+        "Invariants": (t("条件を満たすモデルだけを作る", "Create only valid models"),
+                       t("たとえば、終了日が開始日より早い予約は作れません。",
+                         "For example, prevent a booking from ending before it starts.")),
+        "ValueCollections": (t("不変コレクションを中身で比べる", "Compare immutable collections by content"),
+                             t("別々に作った注文でも、明細を含めて同じ値なら等しいと判定できます。",
+                               "Two orders can compare equal even when their item lists were created separately.")),
+        "Immutability": (t("不変性をビルドの合格条件にする", "Enforce immutability at build time"),
+                         t("[Immutable] を付けた型に配列を追加すると、既定では警告が出ます。エラーに設定すれば、ビルドを止められます。",
+                           "Adding an array to a type marked [Immutable] triggers a warning by default. Treat it as an error to stop the build.")),
     }
 
 

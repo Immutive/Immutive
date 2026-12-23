@@ -14,7 +14,7 @@
     <PackageProjectUrl>https://github.com/Immutive/ValueCollections</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <DebugType>embedded</DebugType>
-    <Description>Immutable collections with explicit structural value equality.</Description>
+    <Description>Compare immutable collections by content and keep the original values when updating them.</Description>
   </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="System.Collections.Immutable" Version="10.0.0" />

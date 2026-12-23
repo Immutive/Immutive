@@ -4,9 +4,11 @@
 
 [日本語](README.ja.md) · [English guides](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/README.md)
 
-The GitHub links below match the source of this package. The [online guides](https://immutive.github.io/Immutive/StructuralView/docs/) follow the latest verified site.
+See exactly what changed in your model.
 
-Select fields on immutable, acyclic .NET objects and compare two snapshots. Follow order line 7 by ID after a reorder. Reuse the same comparison in Markdown, HTML, JSON and XML reports. This package includes the .NET 10 library and the C# 14 source generator.
+Compare selected fields on immutable, acyclic .NET objects. Track order line 7 by ID even when the lines move, then export the same changes as Markdown, HTML, JSON or XML.
+
+The package includes the .NET 10 library and the C# 14 source generator. GitHub links point to this package’s source. The [online guides](https://immutive.github.io/Immutive/StructuralView/docs/) cover the latest verified build.
 
 Both DLLs embed debug symbols for Source Link. When upgrading from v0.3.0, review comparison IDs and duplicate enum keys. Update all readers before saving individual enum keys. For v0.2.0, rebuild the model and its consumers together.
 

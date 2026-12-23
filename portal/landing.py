@@ -54,8 +54,8 @@ def start(lang, home, other, info, products, demo, badges):
 
     heading = t("不変モデルを扱う <span>.NET ライブラリ</span>",
                 "Immutable models <span>for .NET</span>")
-    intro = t("モデルの生成時に値を検証し、リストの内容を比較。変更点を表やツリーで確認できます。",
-              "Check rules when you create a model, compare collections by value, and see exactly what changed in a table or tree.")
+    intro = t("元の値を残したままデータを編集し、どこが変わったかを確認できます。",
+              "Edit data without losing the original, then see exactly what changed.")
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
@@ -63,8 +63,8 @@ def start(lang, home, other, info, products, demo, badges):
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
 <div class="destination">{badge}{link(href, name, True)}</div></div>""")
-    combine = t("注文管理なら、Invariants で数量を検証し、ValueCollections で明細を保持し、StructuralView で変更箇所を表示できます。各製品は単独でも使えます。",
-                "For an order, use Invariants to validate quantities, ValueCollections to store line items, and StructuralView to show changes. You can adopt each library independently.")
+    combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。",
+                "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed.")
     return f"""{header(lang, home, other, products=products, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">
@@ -75,7 +75,7 @@ def start(lang, home, other, info, products, demo, badges):
 </div></div>
 <figure class="preview">
 <figcaption><span>{t("同じ明細の注文は等しい？","Are orders with matching items equal?")}</span>
-<br>{t("IValueList が注文の明細 ID を順に比較します。","IValueList compares each order’s item IDs in order.")}</figcaption>
+<br>{t("明細 ID の並びが同じなら、注文は等しくなります。","Orders compare equal when their item IDs match in order.")}</figcaption>
 {code_file("Order.cs", ORDER)}
 {code_file("Program.cs", COMPARE)}
 <div class="output"><span><code>True</code> {t("同じ並び","Same sequence")}</span>

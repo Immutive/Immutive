@@ -2,7 +2,11 @@
 
 [日本語](README.ja.md)
 
-Reference Immutive.StructuralView.Validation in the model project to get Core and the generator. Validate an immutable snapshot with schema.Validate(model). Use DataAnnotations for individual values and StructureRule on static bool methods for related fields. The schema must expose the public members it validates. Metadata lookup uses reflection even with generated rule calls. Keep member metadata when trimming.
+Find invalid values and conflicts between fields in an immutable model.
+
+Reference `Immutive.StructuralView.Validation` in the model project to get Core and the generator. Call `schema.Validate(model)` to check the model. Use DataAnnotations for individual values and `[StructureRule]` on `static bool` methods for related fields.
+
+Include the public members you validate in the schema. Metadata lookup uses reflection even with generated rule calls. Keep member metadata when trimming.
 
 Immutive.Invariants is included. Use `[GenerateInvariantFactory]` and `[Invariant]` for conditions that must hold before construction. Validation maps these rules to schema paths and translated messages. Use `[StructureRule]` for additional validation such as warnings.
 

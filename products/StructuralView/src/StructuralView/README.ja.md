@@ -4,9 +4,11 @@
 
 [English](README.md) · [日本語ガイド](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/README.ja.md)
 
-以下の GitHub リンクはこのパッケージのソースに対応します。[オンラインガイド](https://immutive.github.io/Immutive/StructuralView/ja/docs/)は最新の検証済みサイトを参照します。
+モデルのどこが変わったか、一目でわかる。
 
-不変かつ非循環のデータから項目を選び、変更前後の値を比較します。並べ替えた明細 7 を ID で追い、同じ比較結果を Markdown・HTML・JSON・XML で出力できます。.NET 10 用の本体と C# 14 用のソース生成器を同梱しています。
+不変かつ非循環の .NET モデルから項目を選んで比較します。たとえば、注文の明細を並べ替えても ID で明細 7 を追跡し、同じ差分を Markdown・HTML・JSON・XML で出力できます。
+
+.NET 10 用の本体と C# 14 用のソース生成器を同梱しています。GitHub のリンクはこのパッケージのソースを、[オンラインガイド](https://immutive.github.io/Immutive/StructuralView/ja/docs/)は最新の検証済みサイトを参照します。
 
 両方の DLL に Source Link 用のデバッグ情報を埋め込んでいます。v0.3.0 から更新するときは、比較 ID と列挙キーの重複を確認します。個別の列挙キーは読み手をすべて更新してから保存します。v0.2.0 からの更新ではモデルと利用側を一緒に再ビルドしてください。
 

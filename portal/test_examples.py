@@ -45,7 +45,13 @@ class ExampleTests(unittest.TestCase):
                         self.assertIn("AssumeImmutable", html)
                         # The static link checker cannot follow GitHub links to Markdown headings.
                         source = Path(__file__).resolve().parents[1] / "products" / folder / readme
-                        headings = re.findall(r"^## (.+)$", source.read_text(encoding="utf-8"), re.M)
+                        guide = source.read_text(encoding="utf-8")
+                        settings, = re.findall(r"^```ini\n(.*?)\n```$", guide, re.M | re.S)
+                        self.assertEqual(blocks[2], settings)
+                        self.assertEqual(settings.splitlines(), [
+                            "[*.cs]", "dotnet_diagnostic.IMM001.severity = error",
+                            "dotnet_diagnostic.IMM002.severity = error"])
+                        headings = re.findall(r"^## (.+)$", guide, re.M)
                         anchors = {title.lower().replace(" ", "-") for title in headings}
                         target, = re.findall(rf'Immutability/{re.escape(readme)}#([^"]+)"', html)
                         self.assertIn(target, anchors)

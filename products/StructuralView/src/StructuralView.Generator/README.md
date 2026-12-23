@@ -2,7 +2,9 @@
 
 [日本語](README.ja.md) · [All guides](../../docs/README.md)
 
-The `Immutive.StructuralView` package includes this C# source generator. Follow the [runnable order example](../../docs/package-usage.md) from declaring a model to comparing lines after reordering.
+Generate a schema and strongly typed field selectors from your C# model.
+
+The `Immutive.StructuralView` package includes the source generator. The [runnable order example](../../docs/package-usage.md) shows how to declare a model and compare order lines after reordering.
 
 | Symptom | Check in this order |
 |---|---|

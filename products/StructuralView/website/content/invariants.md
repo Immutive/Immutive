@@ -1,6 +1,8 @@
 # Invariants · Check values before creating a model
 
-A delivery window starts and ends between 0 and 60 minutes after dispatch. The times can be equal. **The end must never precede the start.** Use `Immutive.Invariants` in the model project to enforce these rules at construction. The package works on .NET 10 without a StructuralView schema.
+**Reject delivery windows that end before they start.** Use `Immutive.Invariants` to check both times when you create the model. Each must fall between 0 and 60 minutes after dispatch. The times can be equal.
+
+The package works on .NET 10 without a StructuralView schema.
 
 ## Define the model and the rule {#model}
 
