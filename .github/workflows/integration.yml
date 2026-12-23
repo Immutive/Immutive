@@ -217,6 +217,7 @@ jobs:
       id-token: write
   historical-import:
     needs: publish
+    concurrency: original-releases-42
     if: >-
       !cancelled() && needs.publish.result == 'success' && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && github.repository == 'Immutive/Immutive'
@@ -229,8 +230,6 @@ jobs:
       - name: Import only the reviewed nine originals and verify every download
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- eng/import_releases.py eng/import_releases.json; then exit 0; fi
           python3 -Bu eng/import_releases.py --publish | tee -a "$GITHUB_STEP_SUMMARY"

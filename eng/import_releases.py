@@ -45,7 +45,14 @@ def run(api, plan, write):
         require(len(matches) <= 1 and (ref is None or (matches and ref["type"] == "commit"
                 and ref["sha"] == target)), "Conflicting tag " + tag)
         if matches:
-            require(all(matches[0][k] == v for k, v in fields.items()), "Conflicting release " + tag)
+            existing_row = matches[0]
+            require(all(existing_row[k] == v for k, v in fields.items()), "Conflicting release " + tag)
+            with TemporaryDirectory() as folder:
+                paths = {n: Path(folder) / n for n in assets}
+                for name, path in paths.items():
+                    path.write_bytes(assets[name])
+                missing = compare_assets(existing_row, paths, api.download)
+                require(existing_row["draft"] or (not missing and ref), "Incomplete published release " + tag)
         staged.append((fields, assets, matches[0] if matches else None))
     if not write:
         print("Verified all source assets, metadata and destination names")
@@ -70,6 +77,13 @@ def run(api, plan, write):
                 for name in sorted(verify(True)):
                     api.upload(row["id"], paths[name])
                 require(not verify(True), "Incomplete draft " + tag)
+                # Claim a missing tag by creation only. A concurrent creation cannot be overwritten.
+                refs = api.request("git/matching-refs/tags/")
+                remote = next((r for r in refs if r["ref"] == "refs/tags/" + tag), None)
+                if remote is None:
+                    remote = api.request("git/refs", "POST", ref="refs/tags/" + tag, sha=target)
+                require(remote["object"]["type"] == "commit" and remote["object"]["sha"] == target,
+                        "Conflicting tag before publication " + tag)
                 api.request(endpoint, "PATCH", draft=False, make_latest="false")
             require(not verify(False), "Incomplete published release " + tag)
             ref = api.request("git/ref/tags/" + tag)
