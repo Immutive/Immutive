@@ -13,7 +13,8 @@ from xml.etree import ElementTree as ET
 
 from branding import brand
 
-DEFAULT_URL = "https://immutive.github.io/StructuralView/"
+# Independent local previews mount at /StructuralView/. Production passes --url explicitly.
+DEFAULT_URL = "https://preview.invalid/StructuralView/"
 VERSION = re.compile(r"[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2}")
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 CORE = "Immutive.StructuralView"

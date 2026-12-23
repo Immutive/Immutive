@@ -15,12 +15,12 @@
 
 | ID | 開始位置 | 課題文 |
 |---|---|---|
-| A | [トップ](https://immutive.github.io/StructuralView/next/ja/) | 点 A だけが動いた場合を作ってください。点 B の X 座標を調べた人と、一覧全体を調べた人には、それぞれ何が分かりますか。 |
-| B | [比較の途中](https://immutive.github.io/StructuralView/next/ja/comparison/#compare) | この比較を手元で再現してください。二つの入力はどこで作りますか。自分のプロジェクトで同じ結果を得るには何が必要ですか。 |
-| C | [共有された変更案](https://immutive.github.io/StructuralView/next/ja/playground/?compact=1) | 決済の待ち時間を延ばす申請です。申請前と何が違いますか。待ち時間を 1,000 ms に戻した場合も調べてください。待ち時間だけ閲覧できる人に元の比較結果を渡せますか。 |
-| D | [編集ガイド](https://immutive.github.io/StructuralView/next/ja/editing/) | 5 が二つ並んだ一覧で、後ろの値だけを 6 にします。変更を取り消し、やり直してください。元の一覧と作業中の一覧はそれぞれどうなりますか。 |
-| E | [編集ガイド](https://immutive.github.io/StructuralView/next/ja/editing/) | 前面と背面のレイヤーに点 A があります。背面だけ X を 25 にしてください。レイヤーの順番が変わっても訂正先が分かる理由を示してください。 |
-| G | [訂正する申請案](https://immutive.github.io/StructuralView/next/ja/playground/?tab=edit) | 決済の最大試行回数を 0 にして保存を試し、次に 2 に直してください。保存先が一度だけ断ったとき、どう対応しますか。最後に本番の設定と比べてください。 |
+| A | [トップ](https://immutive.github.io/Immutive/StructuralView/next/ja/) | 点 A だけが動いた場合を作ってください。点 B の X 座標を調べた人と、一覧全体を調べた人には、それぞれ何が分かりますか。 |
+| B | [比較の途中](https://immutive.github.io/Immutive/StructuralView/next/ja/comparison/#compare) | この比較を手元で再現してください。二つの入力はどこで作りますか。自分のプロジェクトで同じ結果を得るには何が必要ですか。 |
+| C | [共有された変更案](https://immutive.github.io/Immutive/StructuralView/next/ja/playground/?compact=1) | 決済の待ち時間を延ばす申請です。申請前と何が違いますか。待ち時間を 1,000 ms に戻した場合も調べてください。待ち時間だけ閲覧できる人に元の比較結果を渡せますか。 |
+| D | [編集ガイド](https://immutive.github.io/Immutive/StructuralView/next/ja/editing/) | 5 が二つ並んだ一覧で、後ろの値だけを 6 にします。変更を取り消し、やり直してください。元の一覧と作業中の一覧はそれぞれどうなりますか。 |
+| E | [編集ガイド](https://immutive.github.io/Immutive/StructuralView/next/ja/editing/) | 前面と背面のレイヤーに点 A があります。背面だけ X を 25 にしてください。レイヤーの順番が変わっても訂正先が分かる理由を示してください。 |
+| G | [訂正する申請案](https://immutive.github.io/Immutive/StructuralView/next/ja/playground/?tab=edit) | 決済の最大試行回数を 0 にして保存を試し、次に 2 に直してください。保存先が一度だけ断ったとき、どう対応しますか。最後に本番の設定と比べてください。 |
 
 D と E はサンプルに `website/sample/Lists.cs` を含む版で行います。コードの理解と各 UI の[実機確認](https://github.com/Immutive/Immutive/issues/10)を分けます。
 
@@ -37,7 +37,7 @@ D と E はサンプルに `website/sample/Lists.cs` を含む版で行います
 
 ## 1 回分の記録
 
-次の項目を [#168](https://github.com/Immutive/StructuralView/issues/168) に記録し、C と G は [#239 の R5](https://github.com/Immutive/StructuralView/issues/239) からもたどれるようにします。実際の読者、AI による点検、ブラウザー自動検査は別々に記録します。実際に観察できなかった項目は未確認のままにします。
+次の項目を [Immutive の該当 Issue](https://github.com/Immutive/Immutive/issues) に記録し、C と G は R5 も記入します。実際の読者、AI による点検、ブラウザー自動検査は別々に記録します。実際に観察できなかった項目は未確認のままにします。
 
 ```text
 課題 ID・日付・言語・開始 URL・製品版・ビルド SHA

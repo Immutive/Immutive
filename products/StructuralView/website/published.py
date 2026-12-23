@@ -10,7 +10,8 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 from browser_test import fits, home, independent_tabs, packages_and_api, search
-from releases import DEFAULT_URL, prefix
+from branding import PORTAL
+from releases import prefix
 
 
 def check(root, head):
@@ -57,5 +58,5 @@ def check(root, head):
 
 
 if __name__ == "__main__":
-    check(DEFAULT_URL, subprocess.check_output(
+    check(PORTAL + "StructuralView/", subprocess.check_output(
         ["git", "rev-parse", "HEAD"], text=True, cwd=Path(__file__).resolve().parent).strip())

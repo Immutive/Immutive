@@ -2,7 +2,6 @@
 import argparse
 from contextlib import contextmanager
 from pathlib import Path
-import json
 import os
 import subprocess
 import sys
@@ -78,14 +77,14 @@ def pack(source, feed):
 
 
 def execute(suite):
-    if suite == "site":
-        source = ROOT / SV
-        base = json.loads((ROOT / "eng/provenance.json").read_bytes())["imports"]["StructuralView"]["head"]
-        run(source, sys.executable, "eng/dev.py", "check", "blazor")
-        # Old coverage and API readers resolve absolute paths against the product directory.
-        env = dict(os.environ, DeterministicSourcePaths="false")
-        subprocess.run([sys.executable, "eng/dev.py", "check", "site", "--base", base],
-                       env=env, cwd=source, check=True)
+    if suite == "blazor":
+        run(ROOT / SV, sys.executable, "eng/dev.py", "check", "blazor")
+        return
+    if suite == "components":
+        # Coverage paths for consumer examples are relative to the product checkout.
+        subprocess.run([sys.executable, "site/build.py", "--components"], cwd=ROOT / SV,
+                       env=dict(os.environ, DeterministicSourcePaths="false"), check=True)
+        run(ROOT / SV, sys.executable, "site/smoke.py", "--components")
         return
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
@@ -117,5 +116,5 @@ def execute(suite):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("suite", choices=["site", "desktop", "editing", "rebuild", "managed", "native"])
+    cli.add_argument("suite", choices=["blazor", "components", "desktop", "editing", "rebuild", "managed", "native"])
     execute(cli.parse_args().suite)

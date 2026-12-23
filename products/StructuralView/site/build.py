@@ -1,4 +1,5 @@
 """Build artifacts/pages from checked-in guides and compiled C# examples."""
+import argparse
 import json
 from pathlib import Path
 import shutil
@@ -52,15 +53,19 @@ def write(path, html):
     path.write_text(html, encoding="utf-8")
 
 
-def generate():
+def generate(*, components=False):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     version = ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
-    sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
     app = PUBLISH / "wwwroot"
     shell = (app / "index.html").read_text(encoding="utf-8")
     clean(PUBLIC)
     shutil.copytree(app / "_framework", PUBLIC / "_framework")
-    shutil.copytree(SITE / "assets", PUBLIC / "assets")
+    if components:
+        (PUBLIC / "assets").mkdir()
+        for name in ("site.css", "site.js", "inter.woff2", "inter-LICENSE.txt", "mark.svg"):
+            shutil.copy2(SITE / "assets" / name, PUBLIC / "assets")
+    else:
+        shutil.copytree(SITE / "assets", PUBLIC / "assets")
     # Keep the Razor library URLs on both language routes.
     # 日英いずれも Razor クラスライブラリと同じ URL で読み込む。
     modules = Path("_content/Immutive.StructuralView.Blazor")
@@ -69,15 +74,31 @@ def generate():
         shutil.copy2(app / modules / script, PUBLIC / modules / script)
     with (PUBLIC / "assets/site.css").open("a", encoding="utf-8") as css:
         css.write((ROOT / "src/StructuralView.Blazor/wwwroot/editor.css").read_text(encoding="utf-8"))
+    matrix = verify.results()
+    verify.verify_results(matrix, verify.read(SITE / "expected.json"))
+    members, hits = verify.read(verify.REPORT / "members.json"), verify.coverage()
+    catalogs = {}
+    for ja in (False, True):
+        playground = Page(ja, "playground/", revision, version)
+        outputs = matrix["ja-JP" if ja else "en-US"]
+        write(PUBLIC / playground.path / "index.html", playground.app(shell, outputs))
+        # Both modes bind every declaration to an executed example in each language.
+        examples = entries(ROOT, revision, ja)
+        tasks = workflows(ROOT, revision, ja, {k: v for k, v in outputs.items() if not k.isdigit()})
+        pages = verify.published(examples, tasks, revision, outputs)
+        signatures = verify.verify_api(members, hits, pages)
+        print(f"Verified {playground.lang}: {len(signatures)} public declarations in {len(pages)} Playground examples.")
+        catalogs[ja] = examples, tasks, signatures
+    if components:
+        return
+
+    sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
     media = PUBLIC / "assets/media"
     media.mkdir(exist_ok=True)
     for image in (ROOT / "docs").glob("*.svg"):
         shutil.copy2(image, media)
     (PUBLIC / ".nojekyll").touch()
 
-    matrix = verify.results()
-    verify.verify_results(matrix, verify.read(SITE / "expected.json"))
-    members, hits = verify.read(verify.REPORT / "members.json"), verify.coverage()
     routes = sources(ROOT)
     source_of = {route: source for source, route in routes.items()}
     starter = localized.files((ROOT / source_of["docs/quick-start/"]).read_text(encoding="utf-8"))
@@ -93,17 +114,11 @@ def generate():
     built = set()
     for ja in (False, True):
         home = Page(ja, "", revision, version)
-        playground = Page(ja, "playground/", revision, version)
+        examples, tasks, signatures = catalogs[ja]
         outputs = matrix["ja-JP" if ja else "en-US"]
         intro = (ROOT / source_of[home.path + "docs/first-schema/"]).read_text(encoding="utf-8")
         write(PUBLIC / home.path / "index.html", home.home(sample, outputs, intro, localized.preview(*starter, home)))
-        write(PUBLIC / playground.path / "index.html", playground.app(shell, outputs))
-        examples = entries(ROOT, revision, ja)
         write(PUBLIC / home.path / "examples.json", json.dumps(examples, ensure_ascii=False))
-        tasks = workflows(ROOT, revision, ja, {k: v for k, v in outputs.items() if not k.isdigit()})
-        pages = verify.published(examples, tasks, revision, outputs)
-        signatures = verify.verify_api(members, hits, pages)
-        print(f"Verified {home.lang}: {len(signatures)} public declarations in {len(pages)} Playground examples.")
         write(PUBLIC / home.path / "workflows.json", json.dumps(tasks, ensure_ascii=False))
         index = []
         for route, label, category in guides(ja):
@@ -133,7 +148,15 @@ def generate():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--components", action="store_true",
+                        help="Verify the consumers and build only the local Blazor test pages")
+    args = parser.parse_args()
     OUTPUT.mkdir(exist_ok=True)
-    run(sys.executable, "-m", "unittest", "discover", "-s", "site")
+    if args.components:
+        subprocess.run([sys.executable, "-m", "unittest", "test_catalog", "test_verify_examples"],
+                       cwd=SITE, check=True)
+    else:
+        run(sys.executable, "-m", "unittest", "discover", "-s", "site")
     compile_examples()
-    generate()
+    generate(components=args.components)

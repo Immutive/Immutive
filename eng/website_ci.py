@@ -116,7 +116,7 @@ def main():
     with TemporaryDirectory(dir=output) as directory:
         site = Path(directory) / "site"
         archive = Path(directory) / "archive"
-        # The full product job covers browser behavior, fake versions and the released sample.
+        # The full product job covers browser behavior, fake versions and the Core-only sample.
         # Project staging builds the same inputs and checks the exact tree being handed off.
         if full:
             run("website/test_releases.py", "-v")

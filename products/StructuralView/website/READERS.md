@@ -15,12 +15,12 @@ This sheet is for the facilitator. Share **one starting URL and one prompt** wit
 
 | ID | Start | Prompt |
 |---|---|---|
-| A | [Home](https://immutive.github.io/StructuralView/next/) | Show a case where only point A moves. What would a developer checking the X coordinate of B learn? What would someone checking the full list learn? |
-| B | [Inside the comparison chapter](https://immutive.github.io/StructuralView/next/comparison/#compare) | Reproduce this comparison on your machine. Where are the two inputs created? What would you need to get the same result in your project? |
-| C | [Shared proposal](https://immutive.github.io/StructuralView/next/playground/?compact=1) | A colleague requested a longer payment timeout. What differs from production? Check again with the timeout back at 1,000 ms. Can you send the original comparison result to someone allowed to see only the timeout? |
-| D | [Editing guide](https://immutive.github.io/StructuralView/next/editing/) | In a list with two fives, change just the second value to six. Undo and redo the change. What happens to the original and the working list at each step? |
-| E | [Editing guide](https://immutive.github.io/StructuralView/next/editing/) | The front and back layers both have a point named A. Change X to 25 on the back layer only. Show how to identify the intended point if the layers change order. |
-| G | [Proposal to revise](https://immutive.github.io/StructuralView/next/playground/?tab=edit) | Try saving a maximum of zero payment attempts, then change it to two. How would you handle a save that the storage service rejects once? Compare the result with production. |
+| A | [Home](https://immutive.github.io/Immutive/StructuralView/next/) | Show a case where only point A moves. What would a developer checking the X coordinate of B learn? What would someone checking the full list learn? |
+| B | [Inside the comparison chapter](https://immutive.github.io/Immutive/StructuralView/next/comparison/#compare) | Reproduce this comparison on your machine. Where are the two inputs created? What would you need to get the same result in your project? |
+| C | [Shared proposal](https://immutive.github.io/Immutive/StructuralView/next/playground/?compact=1) | A colleague requested a longer payment timeout. What differs from production? Check again with the timeout back at 1,000 ms. Can you send the original comparison result to someone allowed to see only the timeout? |
+| D | [Editing guide](https://immutive.github.io/Immutive/StructuralView/next/editing/) | In a list with two fives, change just the second value to six. Undo and redo the change. What happens to the original and the working list at each step? |
+| E | [Editing guide](https://immutive.github.io/Immutive/StructuralView/next/editing/) | The front and back layers both have a point named A. Change X to 25 on the back layer only. Show how to identify the intended point if the layers change order. |
+| G | [Proposal to revise](https://immutive.github.io/Immutive/StructuralView/next/playground/?tab=edit) | Try saving a maximum of zero payment attempts, then change it to two. How would you handle a save that the storage service rejects once? Compare the result with production. |
 
 Run D and E on builds whose download includes `website/sample/Lists.cs`. Keep code comprehension separate from [device checks](https://github.com/Immutive/Immutive/issues/10) for each UI.
 
@@ -37,7 +37,7 @@ To investigate whether readers can find the right page, give the same prompt to 
 
 ## Record one session
 
-Use [#168](https://github.com/Immutive/StructuralView/issues/168) for observations. Link the C and G results from [#239 R5](https://github.com/Immutive/StructuralView/issues/239). Keep human sessions, AI walkthroughs and automated browser tests separate. Leave anything unobserved open.
+Record observations on the relevant [Immutive issue](https://github.com/Immutive/Immutive/issues). Include R5 for C and G. Keep human sessions, AI walkthroughs and automated browser tests separate. Leave anything unobserved open.
 
 ```text
 Task ID, date, language, starting URL, product version, build SHA

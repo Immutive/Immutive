@@ -13,7 +13,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -51,6 +51,29 @@ def mounted(public, width, mount="/StructuralView/"):
 
 
 class SampleDownloads(unittest.TestCase):
+    def test_core_check_runs_only_the_current_checkout(self):
+        with (patch.object(sample_build.subprocess, "check_output", return_value=SHA + "\n"),
+              patch.object(sample_build, "build") as build):
+            sample_build.verify_core()
+        build.assert_called_once_with(ANY, "next", SHA, [CORE], console_only=True)
+
+    def test_core_only_download_keeps_current_sources_and_pins_releases(self):
+        for version in ("next", "1.0.0"):
+            with self.subTest(version=version):
+                data = BytesIO()
+                sample_build.download(data, version, SHA, False, False, False)
+                with ZipFile(data) as archive:
+                    for folder in ("quickstart", "sample"):
+                        props = ET.fromstring(archive.read(f"website/{folder}/Sample.props"))
+                        projects = {Path(p.get("Include")).stem for p in props.iter("ProjectReference")}
+                        packages = [(p.get("Include"), p.get("Version")) for p in props.iter("PackageReference")]
+                        if version == "next":
+                            self.assertEqual(projects, {"StructuralView", "StructuralView.Generator"})
+                            self.assertEqual(packages, [])
+                        else:
+                            self.assertEqual(projects, set())
+                            self.assertEqual(packages, [(CORE, f"[{version}]")])
+
     def test_examples_define_types_then_run_the_same_steps_readers_see(self):
         data = sample_build.snippets(sample_build.HERE / "sample")
         for program in (sample_build.starter(data), sample_build.walkthrough(data)):
@@ -245,7 +268,7 @@ class Releases(unittest.TestCase):
                 self.assertEqual((site / file).read_text(), version)
             guide = (site / "ja/guide/index.html").read_text()
             self.assertEqual("noindex" in guide, version != index["latest"])
-            self.assertIn("https://immutive.github.io/StructuralView/" + prefix(version) + "/ja/guide/", guide)
+            self.assertIn("https://preview.invalid/StructuralView/" + prefix(version) + "/ja/guide/", guide)
 
     def test_immutable_product(self):
         self.add("1.0.0")

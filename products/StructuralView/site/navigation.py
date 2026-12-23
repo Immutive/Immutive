@@ -128,10 +128,6 @@ def guide_routes(documents, exists):
 # Register only setup that a reader must perform elsewhere to run a snippet.
 # 自分のページ内で完結する手順や補足は、必須の準備として登録しない。
 PREPARATION = {"first-schema": "quick-start", "selection-parts": "quick-start"}
-# Keep these outbound links in the introductory guides. The two indexes own the return links.
-# 入門から試せる例。戻り先は利用例と実務例の表で指定する。
-EXAMPLE_GUIDES = {14: "extensions", 16: "first-schema", 24: "selection-parts",
-                  35: "rendering", 48: "keys", 49: "display"}
 
 
 def validate_paths(keys, preparation):
@@ -165,12 +161,6 @@ def check_guides(root):
     expected = {prefix + route for prefix in ("", "ja/") for route, _, _ in guides(False)}
     if paths.keys() != expected:
         raise ValueError(f"Check guide registration: {sorted(paths.keys() ^ expected)}")
-    for number, key in EXAMPLE_GUIDES.items():
-        for prefix in ("", "ja/"):
-            guide = root / paths[f"{prefix}docs/{key}/"]
-            link = f"https://immutive.github.io/StructuralView/{prefix}playground/?case={number}"
-            if not re.search(re.escape(link) + r"[&)]", guide.read_text(encoding="utf-8")):
-                raise ValueError(f"Missing link to case {number} in {guide}.")
     for key, (route, _, _) in zip(keys, guides(False), strict=True):
         files = [root / paths[prefix + route] for prefix in ("", "ja/")]
         a, b = (file.read_text(encoding="utf-8") for file in files)
