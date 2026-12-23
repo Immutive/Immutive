@@ -27,8 +27,7 @@ jobs:
           python-version: '3.12'
       - run: |
           python3 -m pip install -r products/StructuralView/website/requirements.txt
-          python3 -m playwright install --with-deps chromium
-          python3 -B eng/website_ci.py
+          python3 -B eng/website_ci.py --install-browser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

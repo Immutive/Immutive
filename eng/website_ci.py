@@ -1,5 +1,6 @@
 """Build and check StructuralView for local review or project Pages. Never deploy."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 import os
@@ -91,6 +92,8 @@ def adapt(site, commit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--install-browser", action="store_true",
+                       help="Prepare Chromium during the Core sample check in the full website job")
     modes.add_argument("--preview-archive", action="store_true",
                        help="Output a checked archive for the isolated integration preview")
     modes.add_argument("--project", action="store_true",
@@ -119,16 +122,24 @@ def main():
         # The full product job covers browser behavior, fake versions and the Core-only sample.
         # Project staging builds the same inputs and checks the exact tree being handed off.
         if full:
-            run("website/test_releases.py", "-v")
-            run("-m", "unittest", "discover", "-s", "website/reference", "-v")
-            run("website/sample_build.py", "--verify-core")
+            # Core builds its own extracted ZIP. Finish it before starting the two .NET builds below.
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                core = worker.submit(run, "website/sample_build.py", "--verify-core")
+                if args.install_browser:
+                    run("-m", "playwright", "install", "--with-deps", "chromium")
+                run("website/test_releases.py", "-v")
+                run("-m", "unittest", "discover", "-s", "website/reference", "-v")
+                core.result()
         run("website/build.py", "--sha", commit, "--output", site,
-            *(["--parallel-preview"] if args.preview_archive else []))
+            *([] if args.project else ["--parallel-preview"]))
         adapt(site, commit)
         run("website/check.py", "--site", site)
         if full:
-            run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
-            run("website/test_releases.py", "--site", site)
+            # Version fixtures mutate only a temporary copy. Each browser has its own loopback port.
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                versions = worker.submit(run, "website/test_releases.py", "--site", site)
+                run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
+                versions.result()
         if args.archive:
             # Recover verifies each version and its digest before copying into the disposable stage.
             for version in json.loads((args.archive / "catalog.json").read_bytes()):
