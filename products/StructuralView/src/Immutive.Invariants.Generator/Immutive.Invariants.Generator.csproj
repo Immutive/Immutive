@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Inputs/DisplayResources.cs" Link="DisplayResources.cs" />
-    <Compile Include="../StructuralView/Engine/DisplayResourcePattern.cs" Link="DisplayResourcePattern.cs" />
+    <Compile Include="../Inputs/DisplayResourcePattern.cs" Link="DisplayResourcePattern.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
   </ItemGroup>

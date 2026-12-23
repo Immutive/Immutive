@@ -22,7 +22,9 @@ class Selection(unittest.TestCase):
         for path, expected in (
             ("products/StructuralView/src/StructuralView.Blazor/Editor.cs", [r.SV]),
             ("products/StructuralView/src/StructuralView/Engine/Schema.cs", [r.SV]),
-            ("products/StructuralView/src/StructuralView/Engine/DisplayResourcePattern.cs", both),
+            ("products/Invariants/eng/ci.py", both),
+            ("products/StructuralView/src/Inputs/DisplayResourcePattern.cs", both),
+            ("products/StructuralView/src/Inputs/RuleMessage.cs", both),
             ("products/StructuralView/src/Immutive.Invariants/RuleMessage.cs", both),
             ("products/StructuralView/src/Inputs/ResourceText.cs", both),
             ("products/StructuralView/eng/products.json", both),
@@ -36,6 +38,11 @@ class Selection(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(r.select([path], self.rules)["products"], expected)
+
+    def test_invariants_entry_point(self):
+        chosen = r.select(["products/Invariants/eng/ci.py"], self.rules)
+        self.assertEqual(chosen["direct"], [r.INV])
+        self.assertEqual(chosen["dependents"], [r.SV])
 
     def test_downstream_not_direct(self):
         result = r.select(["products/StructuralView/src/Immutive.Invariants/Invariants.cs",
@@ -102,13 +109,35 @@ class Boundaries(unittest.TestCase):
         for name in set(r.ROOTS.values()):
             src = r.ROOT / name
             files = list((src / "src").glob("*/*.csproj"))
+            if name == r.SV_ROOT:
+                files.extend(src / "src/Inputs" / file for file in r.SHARED_INPUTS)
             if name != r.ROOTS[r.IMM]:
                 files.append(src / "eng/products.json")
             for source in files:
                 file = self.root / source.relative_to(r.ROOT)
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(source.read_bytes())
-        self.assertEqual(r.audit(self.rules, self.root)["packages"], 9)
+        audit = r.audit(self.rules, self.root)
+        self.assertEqual(audit["packages"], 9)
+        self.assertEqual(audit["linkedSources"], [])
+        self.assertEqual(len(audit["sharedInputs"]), 4)
+        src = self.root / r.SV_ROOT / "src"
+        for project, effect in (
+            ("Immutive.Invariants", ("../Inputs/RuleMessage.cs", "../StructuralView/RuleMessage.cs")),
+            ("StructuralView.Validation", ("../Inputs/RuleMessage.cs", "../Immutive.Invariants/RuleMessage.cs")),
+            ("Immutive.Invariants.Generator", ("../Inputs/DisplayResourcePattern.cs", "../Inputs/Other.cs")),
+            ("StructuralView", ("Compile Include=", "None Include=")),
+            ("StructuralView.Editing", ("../Inputs/Scalar.cs", "../Inputs/RuleMessage.cs")),
+            ("StructuralView.Editing", ("../Inputs/Scalar.cs", "../Inputs/*.cs")),
+        ):
+            with self.subTest(project=project):
+                path = src / project / (project + ".csproj")
+                original = path.read_text()
+                self.assertIn(effect[0], original)
+                path.write_text(original.replace(*effect))
+                with self.assertRaises(ValueError):
+                    r.audit(self.rules, self.root)
+                path.write_text(original)
         target = next((self.root / r.ROOTS[r.IMM] / "src").glob("*/*.csproj"))
         initial = target.read_text()
         for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
