@@ -48,7 +48,7 @@ def published(main: str) -> dict[str, dict[str, str]]:
     result = {name: {} for name in names.values()}
     refs = git("for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/tags/")
     tags = dict(line.split() for line in refs.splitlines())
-    historical = {name.lower() + "/" + tag: record["target"]
+    historical = {name.lower() + "/" + tag: record["archive"]
                   for name, product in provenance.manifest()["imports"].items()
                   for tag, record in product["tags"].items()}
     require(len(historical) == 9, "Incomplete historical release inventory")

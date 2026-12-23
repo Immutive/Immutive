@@ -16,14 +16,14 @@ ALL = frozenset(SITES)
 
 
 def affected(pairs):
-    """A deletion, rename, invalid path or unknown scope rebuilds the whole site."""
+    """With --no-renames, a move affects both paths. Unknown changes rebuild all sites."""
     if not pairs or len(pairs) % 2:
         return ALL
     sites = set()
     for status, path in zip(pairs[::2], pairs[1::2]):
-        if status not in ("A", "M") or "\\" in path or any(p in ("", ".", "..") for p in path.split("/")):
+        if status not in ("A", "M", "D") or "\\" in path or any(p in ("", ".", "..") for p in path.split("/")):
             return ALL
-        if documentation(path):
+        if documentation(path) or path.startswith("checks/Immutability/"):
             continue
         root, _, sub = path.partition("/")
         name, _, item = sub.partition("/")
@@ -98,7 +98,10 @@ def outputs(event, base, head):
     lease, source = previous()
     # Catch up if a preceding main build lost a race or failed before publishing.
     if event == "push":
-        current = current | diff(source, head) if source and source != head else current if source else ALL
+        if source is None:
+            current = ALL
+        elif source != head:
+            current = current | diff(source, head)
     reuse = set()
     if source and current and current != ALL:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "portal"))
@@ -122,7 +125,7 @@ def extract(lease, target):
                 any(not p or p.startswith(".") for p in name.split("/"))):
             raise ValueError("Unsafe Pages tree")
     target.mkdir(parents=True)
-    with subprocess.Popen(["git", "archive", "--format=tar", lease], stdout=subprocess.PIPE) as archive:
+    with subprocess.Popen(["git", "-c", "core.autocrlf=false", "archive", "--format=tar", lease], stdout=subprocess.PIPE) as archive:
         subprocess.run(["tar", "-xf", "-", "-C", str(target)], stdin=archive.stdout, check=True)
         if archive.wait():
             raise ValueError("Could not read the selected Pages tree")

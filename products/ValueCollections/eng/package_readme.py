@@ -10,8 +10,9 @@ import subprocess
 from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "https://github.com/Immutive/ValueCollections"
-RAW = "https://raw.githubusercontent.com/Immutive/ValueCollections"
+REPOSITORY = "https://github.com/Immutive/Immutive"
+RAW = "https://raw.githubusercontent.com/Immutive/Immutive"
+PRODUCT = "products/ValueCollections"
 READMES = ("README.md", "README.ja.md")
 # Support the repository's inline-link format and code spans. Fail closed on
 # other link syntax rather than silently publishing unresolved relative URLs.
@@ -35,7 +36,7 @@ def tracked_files(commit: str, root: Path = ROOT) -> set[str]:
 def resolve(url: str, image: bool, name: str, commit: str, files: set[str]) -> str:
     # Existing branch-specific file links are also versioned. The repository,
     # issue tracker, release list and other external sites remain live links.
-    for prefix in (f"{REPOSITORY}/blob/main/", f"{REPOSITORY}/tree/main/", f"{RAW}/main/"):
+    for prefix in (f"{REPOSITORY}/blob/main/{PRODUCT}/", f"{REPOSITORY}/tree/main/{PRODUCT}/", f"{RAW}/main/{PRODUCT}/"):
         if url.startswith(prefix):
             url = url[len(prefix):]
             break
@@ -57,7 +58,7 @@ def resolve(url: str, image: bool, name: str, commit: str, files: set[str]) -> s
     base = RAW if image else f"{REPOSITORY}/{'tree' if directory else 'blob'}"
     suffix = "" if path == "." else "/" + quote(path, safe="/")
     fragment = "#" + quote(unquote(parsed.fragment), safe="-._~") if parsed.fragment else ""
-    return f"{base}/{commit}{suffix}{fragment}"
+    return f"{base}/{commit}/{PRODUCT}{suffix}{fragment}"
 
 
 def render(text: str, name: str, commit: str, files: set[str]) -> str:
@@ -102,18 +103,8 @@ def render(text: str, name: str, commit: str, files: set[str]) -> str:
 
 def expected_readmes(commit: str, root: Path = ROOT) -> dict[str, bytes]:
     files = tracked_files(commit, root)
-    subdir = git("rev-parse", "--show-prefix", root=root).strip()
-    output = {}
-    for name in READMES:
-        text = render((root / name).read_text(encoding="utf-8"), name, commit, files)
-        if subdir == "products/ValueCollections/":
-            for kind in ("blob", "tree"):
-                text = text.replace(f"{REPOSITORY}/{kind}/{commit}/",
-                                    f"https://github.com/Immutive/Immutive/{kind}/{commit}/{subdir}")
-            text = text.replace(f"{RAW}/{commit}/",
-                                f"https://raw.githubusercontent.com/Immutive/Immutive/{commit}/{subdir}")
-        output[name] = text.encode("utf-8")
-    return output
+    return {name: render((root / name).read_text(encoding="utf-8"), name, commit, files).encode("utf-8")
+            for name in READMES}
 
 
 def verify_readmes(archive, readme: str | None, commit: str, root: Path = ROOT) -> None:

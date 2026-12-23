@@ -108,7 +108,10 @@ def inspect(number, workflow=WORKFLOWS[0]):
     result = dict(repo=repo, pr=number, workflow=workflow, refs=sorted(set(map(int, refs))), lead_seconds=None,
                   pull_request=run(repo, pr, "pull_request", workflow), push=None)
     if pr["merged_at"]:
-        result.update(lead_seconds=seconds(pr["created_at"], pr["merged_at"]), push=run(repo, pr, "push", workflow))
+        # The main workflow now measures publication, while PR builds are per product.
+        main = "integration.yml" if workflow == "products.yml" else workflow
+        result.update(lead_seconds=seconds(pr["created_at"], pr["merged_at"]),
+                      push_workflow=main, push=run(repo, pr, "push", main))
     current = api(path)
     if any(current[k] != pr[k] for k in ("body", "closed_at", "merged_at", "merge_commit_sha")) or any(
             current[k][f] != pr[k][f] for k in ("head", "base") for f in ("ref", "sha")):

@@ -19,28 +19,30 @@ class PackageReadmeTests(unittest.TestCase):
         source = ("[日本語](README.ja.md) [契約](docs/ja/api.md#契約) "
                   "[docs](docs) [space](docs/a%20b.md) ![logo](assets/logo.png) [here](#section)")
         output = self.convert(source)
-        base = f"{REPOSITORY}/blob/{self.commit}"
+        base = f"{REPOSITORY}/blob/{self.commit}/products/ValueCollections"
         self.assertEqual(output, f"[日本語]({base}/README.ja.md) "
                          f"[契約]({base}/docs/ja/api.md#%E5%A5%91%E7%B4%84) "
-                         f"[docs]({REPOSITORY}/tree/{self.commit}/docs) "
-                         f"[space]({base}/docs/a%20b.md) ![logo]({RAW}/{self.commit}/assets/logo.png) "
+                         f"[docs]({REPOSITORY}/tree/{self.commit}/products/ValueCollections/docs) "
+                         f"[space]({base}/docs/a%20b.md) ![logo]({RAW}/{self.commit}/products/ValueCollections/assets/logo.png) "
                          f"[here]({base}/README.md#section)")
         self.assertIn("/blob/" + "b" * 40 + "/", self.convert("[license](LICENSE)", "b" * 40))
 
     def test_branch_file_links_change_but_live_and_external_links_do_not(self):
+        self.assertEqual(REPOSITORY, "https://github.com/Immutive/Immutive")
+        self.assertEqual(RAW, "https://raw.githubusercontent.com/Immutive/Immutive")
         original = f"[issue]({REPOSITORY}/issues/7) [web](https://example.org/a#b)"
         self.assertEqual(self.convert(original), original)
-        self.assertEqual(self.convert(f"[file]({REPOSITORY}/blob/main/LICENSE)"),
-                         f"[file]({REPOSITORY}/blob/{self.commit}/LICENSE)")
-        self.assertEqual(self.convert(f"[dir]({REPOSITORY}/tree/main/docs)"),
-                         f"[dir]({REPOSITORY}/tree/{self.commit}/docs)")
-        self.assertEqual(self.convert(f"![logo]({RAW}/main/assets/logo.png)"),
-                         f"![logo]({RAW}/{self.commit}/assets/logo.png)")
+        self.assertEqual(self.convert(f"[file]({REPOSITORY}/blob/main/products/ValueCollections/LICENSE)"),
+                         f"[file]({REPOSITORY}/blob/{self.commit}/products/ValueCollections/LICENSE)")
+        self.assertEqual(self.convert(f"[dir]({REPOSITORY}/tree/main/products/ValueCollections/docs)"),
+                         f"[dir]({REPOSITORY}/tree/{self.commit}/products/ValueCollections/docs)")
+        self.assertEqual(self.convert(f"![logo]({RAW}/main/products/ValueCollections/assets/logo.png)"),
+                         f"![logo]({RAW}/{self.commit}/products/ValueCollections/assets/logo.png)")
 
     def test_code_spans_and_fences_are_not_rewritten(self):
         code = "`[example](missing)` \n````markdown\n```\n[example](missing)\n````\n~~~\n[x](missing)\n~~~\n"
         self.assertEqual(self.convert(code), code)
-        self.assertTrue(self.convert(code + "[license](LICENSE)").endswith(f"/{self.commit}/LICENSE)"))
+        self.assertTrue(self.convert(code + "[license](LICENSE)").endswith(f"/{self.commit}/products/ValueCollections/LICENSE)"))
 
     def test_missing_or_unsupported_links_fail(self):
         for source in ("[bad](missing.md)", "[escape](../LICENSE)", "[bad](/docs/a)",
@@ -65,6 +67,8 @@ class PackageReadmeTests(unittest.TestCase):
                             "commit", "-qm", "fixture"], check=True)
             commit = subprocess.check_output(["git", "-C", temp, "rev-parse", "HEAD"], text=True).strip()
             expected = expected_readmes(commit, root)
+            self.assertEqual(expected["README.md"],
+                             f"[license]({REPOSITORY}/blob/{commit}/products/ValueCollections/LICENSE)".encode())
             for changed, metadata, valid in (
                 ({}, "README.md", True),
                 ({}, "README.ja.md", False),

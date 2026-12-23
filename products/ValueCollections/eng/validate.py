@@ -26,9 +26,8 @@ from package_readme import verify_readmes
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ID = "Immutive.ValueCollections"
-# Project metadata stays fixed for the comparison package. Git metadata identifies its actual source.
-REPOSITORY_URL = "https://github.com/Immutive/ValueCollections"
-SOURCE_URL = "https://github.com/Immutive/Immutive"
+REPOSITORY_URL = "https://github.com/Immutive/Immutive"
+PROJECT_URL = REPOSITORY_URL + "/tree/main/products/ValueCollections"
 SOLUTION = ROOT / "Immutive.ValueCollections.slnx"
 RUNTIME_PROJECT = ROOT / "src/Immutive.ValueCollections/Immutive.ValueCollections.csproj"
 TEST_PROJECT = ROOT / "tests/Immutive.ValueCollections.Tests/Immutive.ValueCollections.Tests.csproj"
@@ -79,7 +78,7 @@ def check_repository() -> str:
     require(property_value(props, "RepositoryUrl") == REPOSITORY_URL, "RepositoryUrl must identify this repository.")
     for name in ("PackageId", "RootNamespace", "AssemblyName"):
         require(property_value(RUNTIME_PROJECT, name) == PACKAGE_ID, f"Unexpected runtime {name}.")
-    require(property_value(RUNTIME_PROJECT, "PackageProjectUrl") == REPOSITORY_URL,
+    require(property_value(RUNTIME_PROJECT, "PackageProjectUrl") == PROJECT_URL,
             "PackageProjectUrl must identify this repository.")
 
     for path in files():
@@ -157,10 +156,10 @@ def inspect_package(path: Path, version: str) -> str | None:
         require(archive.read("LICENSE") == (ROOT / "LICENSE").read_bytes(), "Packed license differs from the repository.")
         require(archive.read("NOTICE") == (ROOT / "NOTICE").read_bytes(), "Packed notice differs from the repository.")
         repository = spec.find("./metadata/repository")
-        require(repository is not None and repository.get("url") == SOURCE_URL,
+        require(repository is not None and repository.get("url") == REPOSITORY_URL,
                 "Packed repository metadata is missing or incorrect.")
         commit = repository.get("commit")
-        require(spec.findtext("./metadata/projectUrl") == REPOSITORY_URL, "Packed project URL is incorrect.")
+        require(spec.findtext("./metadata/projectUrl") == PROJECT_URL, "Packed project URL is incorrect.")
         for name in names:
             require(not name.startswith("/") and ".." not in Path(name).parts, f"Unsafe package path: {name}.")
             if Path(name).suffix in {".md", ".json", ".xml", ".nuspec"}:
@@ -442,7 +441,7 @@ def main() -> int:
                 report["steps"].append(phase)
                 phase = "pack"
                 run("dotnet", "pack", str(RUNTIME_PROJECT), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",
-                    "-o", str(ARTIFACTS), "-warnaserror", f"-p:RepositoryUrl={SOURCE_URL}",
+                    "-o", str(ARTIFACTS), "-warnaserror",
                     f"-p:PackageReadmePython={sys.executable}")
                 report["steps"].append(phase)
             phase = "package assets"

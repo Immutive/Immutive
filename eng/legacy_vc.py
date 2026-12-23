@@ -52,7 +52,7 @@ def exercise(folder, record, shared):
         shutil.copyfile(source, feed / source.name)
     else:
         validate.run("dotnet", "pack", str(validate.RUNTIME_PROJECT), "-c", "Release", "-o", str(feed),
-                     "-warnaserror", f"-p:RepositoryUrl={route.REPOSITORY}", f"-p:PackageReadmePython={sys.executable}")
+                     "-warnaserror", f"-p:PackageReadmePython={sys.executable}")
     package, digest = inspect(feed, version, commit)
     if shared:
         require(digest == sha256(source.read_bytes()).hexdigest(), "Transfer changed package")

@@ -71,7 +71,7 @@ class Discovery(unittest.TestCase):
             for version, record in product["tags"].items():
                 tag = name.lower() + "/" + version
                 self.git("tag", "-a", tag, "-m", "historical")
-                record["target"] = self.main
+                record["archive"] = self.main
                 rows.append(release(tag, preview=True))
         self.assertEqual(len(rows), 9)
         self.fetch.return_value = json.dumps(rows)

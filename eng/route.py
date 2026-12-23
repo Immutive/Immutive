@@ -91,7 +91,15 @@ def scope(path):
             return {INV}
         if parts[3] == "StructuralView" or parts[3].startswith("StructuralView."):
             return {SV}
-    # The two units share build inputs, documentation, tests and product-level tooling.
+    if parts[2] == "tests" and len(parts) >= 5:
+        if parts[3] == "InvariantsContracts":
+            return {INV}
+        if parts[3] != "InvariantsEditingContracts":
+            return {SV}
+    if parts[2] in ("docs", "benchmarks", "examples", "website", "site", "skills") or (
+            parts[2] == "eng" and parts[3:] != ["products.json"]):
+        return {SV}
+    # Both consume Directory.Build.*, src/Inputs and the common contract runner.
     return {SV, INV}
 
 
@@ -100,10 +108,15 @@ def documentation(path):
         re.fullmatch(r"docs/[a-zA-Z0-9_-]+(?:\.ja)?\.md", path))
 
 
+# Changes to the site pipeline have their own preview and browser checks.
+SITE_TOOLS = {"eng/website_ci.py", "eng/integration_inputs.py", ".github/workflows/integration.yml",
+              ".github/workflows/pages-route.yml", ".github/workflows/pages-release.yml"}
+
+
 def select(paths, products, fallback=None):
     direct = set()
     for path in paths:
-        if not documentation(path) and not path.startswith(("design/", "portal/")) and path != "eng/website_ci.py":
+        if not documentation(path) and not path.startswith(("design/", "portal/")) and path not in SITE_TOOLS:
             direct.update(scope(path))
     if not paths or fallback:
         direct = set(PRODUCTS)
@@ -122,15 +135,15 @@ def select(paths, products, fallback=None):
 def route(base, head, products, root=ROOT):
     if not all(s and re.fullmatch(SHA, s) and s.strip("0") for s in (base, head)):
         return select([], products, "unknown-revision")
-    # Disable rename inference. A moved path then includes a deletion.
+    # Disable rename inference. Git reports both paths of a move as a deletion and an addition.
     result = subprocess.run(["git", "diff", "--no-ext-diff", "--no-renames",
                              "--name-status", "-z", base, head, "--"], cwd=root,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode:
         return select([], products, "diff-unavailable")
     pairs = result.stdout.split(b"\0")[:-1]
-    if len(pairs) % 2 or any(status not in (b"A", b"M") for status in pairs[::2]):
-        return select([], products, "deletion-or-type-change")
+    if not result.stdout.endswith(b"\0") or len(pairs) % 2 or any(status not in (b"A", b"M", b"D") for status in pairs[::2]):
+        return select([], products, "unknown-or-type-change")
     return select([os.fsdecode(s) for s in pairs[1::2]], products)
 
 
@@ -229,8 +242,9 @@ def replay(products, root=ROOT):
         repo = row["repo"]
         require(repo in ("StructuralView", "ValueCollections") and row["paths"], "Invalid replay row")
         result = select([f"products/{repo}/{p}" for p in row["paths"]], products)
-        expected = {VC} if repo == "ValueCollections" else {SV, INV}
-        require(expected == set(result["products"]), f"Unexpected scope for {repo} #{row['num']}")
+        chosen = set(result["products"])
+        require(chosen == {VC} if repo == "ValueCollections" else SV in chosen and chosen <= {SV, INV},
+                f"Unexpected scope for {repo} #{row['num']}")
         counts[repo] += 1
     require(counts == {"StructuralView": 20, "ValueCollections": 20}, "Incomplete replay")
     return dict(pullRequests=len(rows), paths=sum(len(row["paths"]) for row in rows), byRepository=counts)

@@ -9,7 +9,7 @@
                   SourceLinkUrl="https://raw.githubusercontent.com/Immutive/Immutive/%(SourceRoot.RevisionId)/*" />
       <SourceRoot Update="@(SourceRoot)"
                   Condition="'%(SourceRoot.Identity)' == '$(MSBuildThisFileDirectory)' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(SourceRoot.RevisionId)', '^[0-9a-fA-F]{64}$'))"
-                  SourceLinkUrl="https://raw.githubusercontent.com/Immutive/ValueCollections/%(SourceRoot.RevisionId)/*" />
+                  SourceLinkUrl="https://raw.githubusercontent.com/Immutive/Immutive/%(SourceRoot.RevisionId)/products/ValueCollections/*" />
     </ItemGroup>
   </Target>
 </Project>
