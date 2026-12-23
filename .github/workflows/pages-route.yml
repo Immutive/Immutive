@@ -2,6 +2,9 @@ name: Publish checked project
 on:
   workflow_call:
     inputs:
+      lease:
+        required: true
+        type: string
       artifact:
         required: true
         type: string
@@ -28,7 +31,7 @@ jobs:
               .total_count > 0 and .total_count == (.workflow_runs | length) and
               any(.workflow_runs[]; .path == ".github/workflows/integration.yml") and
               all(.workflow_runs[]; .head_sha == $sha and .event == "push" and .head_branch == "main")' runs.json
-            # This workflow has already required both build jobs. Exclude it to avoid
+            # The caller already required the selected builds. Exclude it to avoid
             # waiting for our own deployment, including on a manual recovery run.
             jq '[.workflow_runs[] | select(.path != ".github/workflows/integration.yml")]' runs.json > checks.json
             jq -e 'all(.[]; .status != "completed" or .conclusion == "success")' checks.json
@@ -109,3 +112,18 @@ jobs:
             fi
           done
           exit 1
+
+  store:
+    needs: hosted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - *download
+      - name: Replace the single gh-pages commit only if no writer intervened
+        env:
+          LEASE: ${{ inputs.lease }}
+        run: python3 -B portal/store.py artifacts/project --commit "$GITHUB_SHA" --lease "$LEASE"

@@ -41,16 +41,26 @@ def generate(target, name, version, commit):
                             target, name, version, commit], cwd=source / "portal", check=True)
 
 
-def stage(site, snapshot, cache, releases):
+def stage(site, snapshot, cache, releases, published=None):
     """Only copy entries named by the fresh Release index, never the cache as a whole."""
     require(set(releases) == set(PRODUCTS), "Incomplete Release index")
-    require(set(read(snapshot / "catalog.json")) == {"next"}, "Expected only the development snapshot")
+    if snapshot is None:
+        require(published and (site / SV / "next/site.json").is_file(), "Missing StructuralView")
+    else:
+        require(set(read(snapshot / "catalog.json")) == {"next"}, "Expected only the development snapshot")
     cache.mkdir(parents=True, exist_ok=True)
     inventory(cache)
     for name, versions in releases.items():
         catalog(versions)  # Validate before constructing paths.
         for version, commit in versions.items():
             require(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit), "Invalid release commit")
+            if name == SV and snapshot is None:
+                continue  # assemble.reuse checked and copied this entire product.
+            path = Path(name) / "v" / version
+            if name != SV and published and (published / path).is_dir():
+                require(read(published / path / "site.json")["sha"] == commit, "Released SHA changed")
+                shutil.copytree(published / path, site / path)
+                continue
             entry = cache.resolve() / name / version / commit
             if not entry.exists():
                 entry.parent.mkdir(exist_ok=True, parents=True)
@@ -67,6 +77,5 @@ def stage(site, snapshot, cache, releases):
                 subprocess.run([sys.executable, RELEASES, "recover", "--source", entry,
                                 "--archive", snapshot, "--version", version], cwd=ROOT, check=True)
             else:
-                path = Path(name) / "v" / version
                 shutil.copytree(entry / path, site / path)
                 (site / path / "site.json").write_text(json.dumps(dict(version=version, sha=commit)))

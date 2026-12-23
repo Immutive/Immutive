@@ -1,9 +1,11 @@
-name: Candidate evidence and Pages
+name: Product sites and weekly integration
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '40 19 * * 6'
   workflow_dispatch:
   workflow_run:
     workflows: [Published documentation release, Product tag release]
@@ -15,85 +17,34 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 jobs:
-  # Both producers start on the event. Select the same inputs on each runner
-  # before SDK setup and keep their MSBuild outputs in separate checkouts.
-  snapshot:
-    if: &trusted >-
-      github.event_name != 'workflow_run' ||
-      (((github.event.workflow_run.event == 'release' && github.event.workflow_run.path == '.github/workflows/pages-release.yml') ||
-        (github.event.workflow_run.event == 'push' && github.event.workflow_run.path == '.github/workflows/release-route.yml')) &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+  local-feed:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      IMMUTIVE_INVARIANTS_MINIMUM_SHA256: ${{ vars.IMMUTIVE_INVARIANTS_MINIMUM_SHA256 }}
     outputs:
-      rebuild: ${{ steps.detect.outputs.rebuild }}
-      artifact: ${{ steps.snapshot.outputs.artifact-id }}
-      digest: ${{ steps.generate.outputs.digest }}
+      artifact: ${{ steps.reports.outputs.artifact-id }}
+      digest: ${{ steps.evidence.outputs.digest }}
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - &detect
-        id: detect
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          python3 -B -m unittest discover -s eng -p test_integration_inputs.py
-          result=rebuild=true
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            result=$(python3 -B eng/integration_inputs.py)
-          fi
-          [[ "$result" == rebuild=true || "$result" == rebuild=false ]]
-          echo "$result" >> "$GITHUB_OUTPUT"
       - &sdk
-        if: steps.detect.outputs.rebuild == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: |
             10.0.405
             11.0.101
-      - id: generate
-        if: steps.detect.outputs.rebuild == 'true'
-        run: |
-          python3 -m pip install -r products/StructuralView/website/requirements.txt
-          python3 eng/website_ci.py --preview-archive --output artifacts/snapshot
-          digest=$(sha256sum artifacts/snapshot/catalog.json)
-          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
-      - id: snapshot
-        if: steps.detect.outputs.rebuild == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: preview-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/snapshot
-          retention-days: 1
-          if-no-files-found: error
-  local-feed:
-    if: *trusted
-    outputs:
-      rebuild: ${{ steps.detect.outputs.rebuild }}
-      artifact: ${{ steps.reports.outputs.artifact-id }}
-      digest: ${{ steps.evidence.outputs.digest }}
-    env:
-      IMMUTIVE_INVARIANTS_MINIMUM_SHA256: ${{ vars.IMMUTIVE_INVARIANTS_MINIMUM_SHA256 }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
-    steps:
-      - *checkout
-      - *detect
-      - *sdk
       - name: Test rejection, rebuild all nine packages and verify offline consumers
-        if: steps.detect.outputs.rebuild == 'true'
         run: |
           python3 -m unittest discover -s assurance -v
           python3 -u eng/integrate.py --feed "$RUNNER_TEMP/feed"
       - name: Verify the minimum and a separately versioned Invariants package
-        if: steps.detect.outputs.rebuild == 'true'
         run: python3 -u eng/mixed_trial.py --feed "$RUNNER_TEMP/feed"
       - name: Verify package-specific evidence
-        if: steps.detect.outputs.rebuild == 'true'
         id: evidence
         run: |
           set -euo pipefail
@@ -102,40 +53,47 @@ jobs:
           done
           digest=$(cd artifacts/quality && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
           echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
-      - name: Rehearse release packaging on the same tested feed
-        if: steps.detect.outputs.rebuild == 'true' && github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if ! git diff --quiet "$BASE" "$GITHUB_SHA" -- .github/workflows/release-route.yml 'eng/*release*.py' releases/; then
-            python3 eng/release_route.py rehearse --commit "$GITHUB_SHA" --feed "$RUNNER_TEMP/feed"
-          fi
+      - name: Rehearse release packaging without publishing
+        run: python3 eng/release_route.py rehearse --commit "$GITHUB_SHA" --feed "$RUNNER_TEMP/feed"
       - id: reports
-        if: steps.detect.outputs.rebuild == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: candidate-reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/quality
           retention-days: 7
           if-no-files-found: error
-  website:
-    needs: snapshot
-    if: needs.snapshot.outputs.rebuild == 'true'
-    uses: ./.github/workflows/structuralview-website.yml
-    with:
-      snapshot: ${{ needs.snapshot.outputs.artifact }}
-      digest: ${{ needs.snapshot.outputs.digest }}
   preview:
-    needs: [snapshot, local-feed]
-    # Skip only on two explicit docs-only decisions. Missing outputs must fail.
-    if: needs.snapshot.outputs.rebuild != 'false' || needs.local-feed.outputs.rebuild != 'false'
+    needs: local-feed
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'schedule' && needs.local-feed.result == 'success') ||
+       (github.event_name != 'schedule' && needs.local-feed.result == 'skipped')) &&
+      (github.event_name != 'workflow_run' ||
+       (((github.event.workflow_run.event == 'release' && github.event.workflow_run.path == '.github/workflows/pages-release.yml') ||
+         (github.event.workflow_run.event == 'push' && github.event.workflow_run.path == '.github/workflows/release-route.yml')) &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     outputs:
       artifact: ${{ steps.project.outputs.artifact-id }}
+      lease: ${{ steps.plan.outputs.lease }}
+      site: ${{ steps.plan.outputs.site }}
     steps:
       - *checkout
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 -B eng/integration_inputs.py | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - name: Check the historical import without writing
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B eng/import_releases.py
       - name: Read published versions and verify their tags on main
+        if: steps.plan.outputs.site == 'true'
         id: index
         env:
           GH_TOKEN: ${{ github.token }}
@@ -152,69 +110,67 @@ jobs:
           path: artifacts/released
           key: pages-releases-v1-${{ hashFiles('artifacts/releases.json') }}
           restore-keys: pages-releases-v1-
-      - if: steps.index.outputs.has_sv == 'true' && steps.cache.outputs.cache-hit != 'true'
+      - if: steps.plan.outputs.sv == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: |
             10.0.405
             11.0.101
-      - name: Require both artifact IDs before downloading
+      - name: Assemble changed products with the verified Pages tree
+        if: steps.plan.outputs.site == 'true'
         env:
-          SITE_ID: ${{ needs.snapshot.outputs.artifact }}
-          REPORT_ID: ${{ needs.local-feed.outputs.artifact }}
+          LEASE: ${{ steps.plan.outputs.lease }}
+          REUSE: ${{ steps.plan.outputs.reuse }}
+          SV: ${{ steps.plan.outputs.sv }}
         run: |
-          [[ "$SITE_ID" =~ ^[0-9]+$ && "$REPORT_ID" =~ ^[0-9]+$ ]]
-      # Exact immutable IDs from this run. No cross-workflow token or latest-by-name lookup.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          artifact-ids: ${{ needs.snapshot.outputs.artifact }}
-          path: artifacts/snapshot
-          merge-multiple: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+          set -euo pipefail
+          python3 -m pip install -r products/StructuralView/website/requirements.txt
+          python3 -m unittest discover -s portal
+          args=()
+          if [[ -n "$REUSE" ]]; then
+            python3 -B eng/integration_inputs.py --extract
+            args+=(--reuse-site artifacts/reused)
+            for name in $REUSE; do args+=(--reuse-product "$name"); done
+          fi
+          if [[ "$SV" == true ]]; then
+            python3 eng/website_ci.py --preview-archive --output artifacts/snapshot
+            jq -e --arg sha "$GITHUB_SHA" '.next.sha == $sha and .next.revision == $sha' artifacts/snapshot/catalog.json
+            args+=(--sv-archive artifacts/snapshot)
+          fi
+          python3 portal/site.py build "${args[@]}" --releases artifacts/releases.json --cache artifacts/released --output artifacts/project
+          python3 portal/production.py verify artifacts/project --commit "$GITHUB_SHA"
+      - name: Verify navigation in Chromium
+        if: steps.plan.outputs.site == 'true'
+        run: |
+          python3 -m playwright install --with-deps --only-shell chromium
+          sudo apt-get install -y fonts-noto-cjk
+          python3 portal/browser.py artifacts/project --screens artifacts/screens
+      - name: Run the full StructuralView browser suite against the same files
+        if: steps.plan.outputs.sv == 'true' && (github.event_name == 'schedule' || github.event_name == 'pull_request')
+        run: python3 -B eng/website_ci.py --check-snapshot artifacts/snapshot/next
+      - name: Require this week's exact report artifact
+        if: github.event_name == 'schedule'
+        env:
+          REPORT_ID: ${{ needs.local-feed.outputs.artifact }}
+        run: '[[ "$REPORT_ID" =~ ^[0-9]+$ ]]'
+      - if: github.event_name == 'schedule'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.local-feed.outputs.artifact }}
           path: artifacts/quality
           merge-multiple: true
-      - name: Verify both inputs, assemble the sites and prepare Chromium
+      - name: Verify candidate reports and rehearse isolated recovery
+        if: github.event_name == 'schedule'
         env:
-          SNAPSHOT: ${{ needs.snapshot.outputs.digest }}
           REPORTS: ${{ needs.local-feed.outputs.digest }}
         run: |
           set -euo pipefail
-          printf '%s  artifacts/snapshot/catalog.json\n' "$SNAPSHOT" | sha256sum -c -
           digest=$(cd artifacts/quality && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
           test "${digest%% *}" = "$REPORTS"
-          jq -e --arg sha "$GITHUB_SHA" '.next.sha == $sha and .next.revision == $sha' artifacts/snapshot/catalog.json
           jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' artifacts/quality/index.json
-          python3 -m pip install -r products/StructuralView/website/requirements.txt
-          (
-            python3 -m playwright install --with-deps --only-shell chromium
-            sudo apt-get install -y fonts-noto-cjk
-          ) &
-          browser_setup=$!
-          (
-            python3 -m unittest discover -s portal -v
-            python3 portal/site.py build --sv-archive artifacts/snapshot --releases artifacts/releases.json \
-              --cache artifacts/released --output artifacts/project
-            python3 portal/site.py build --previous artifacts/project --quality artifacts/quality --output artifacts/preview
-            python3 portal/rollback.py artifacts/preview
-          ) &
-          assembly=$!
-          status=0
-          wait "$browser_setup" || status=$?
-          wait "$assembly" || status=$?
-          exit "$status"
-      - name: Test public navigation and candidate reports in Chromium
-        run: |
-          set -euo pipefail
-          python3 portal/browser.py artifacts/project --screens artifacts/screens &
-          portal=$!
-          python3 portal/browser.py artifacts/preview --candidates &
-          candidates=$!
-          status=0
-          wait "$portal" || status=$?
-          wait "$candidates" || status=$?
-          exit "$status"
+          python3 portal/site.py build --previous artifacts/project --quality artifacts/quality --output artifacts/preview
+          python3 portal/browser.py artifacts/preview --candidates
+          python3 portal/rollback.py artifacts/preview
       - if: >-
           github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
           steps.index.outputs.has_versions == 'true' && steps.cache.outputs.cache-hit != 'true'
@@ -223,6 +179,7 @@ jobs:
           path: artifacts/released
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - id: project
+        if: steps.plan.outputs.site == 'true' && github.event_name != 'pull_request' && github.event_name != 'schedule'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: verified-project-${{ github.run_attempt }}
@@ -230,14 +187,16 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
+        if: always() && steps.plan.outputs.site == 'true'
         with:
           name: portal-screens-${{ github.run_attempt }}
-          path: artifacts/screens
+          path: |
+            artifacts/screens
+            artifacts/website-screens
           retention-days: 7
           if-no-files-found: warn
   publish:
-    needs: [preview, website]
+    needs: preview
     # Serialize the live Release comparison, deployment and hosted checks together.
     # A push and a Release notification can have the same main SHA but different catalogs.
     concurrency:
@@ -245,12 +204,33 @@ jobs:
       cancel-in-progress: false
     if: >-
       github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' &&
-      github.event_name != 'pull_request' && needs.preview.result == 'success' && needs.website.result == 'success'
+      !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') &&
+      needs.preview.result == 'success' && needs.preview.outputs.site == 'true' && needs.preview.outputs.artifact != ''
     uses: ./.github/workflows/pages-route.yml
     with:
       artifact: ${{ needs.preview.outputs.artifact }}
+      lease: ${{ needs.preview.outputs.lease }}
     permissions:
       actions: read
-      contents: read
+      contents: write
       pages: write
       id-token: write
+  historical-import:
+    needs: publish
+    if: >-
+      !cancelled() && needs.publish.result == 'success' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' && github.repository == 'Immutive/Immutive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - name: Import only the reviewed nine originals and verify every download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- eng/import_releases.py eng/import_releases.json; then exit 0; fi
+          python3 -Bu eng/import_releases.py --publish | tee -a "$GITHUB_STEP_SUMMARY"

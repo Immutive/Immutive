@@ -30,11 +30,35 @@ python3 -B portal/production.py verify artifacts/project --commit "$sha"
 python3 -B portal/browser.py artifacts/project --screens artifacts/screens
 ```
 
-[版の検出](releases_index.py) は GitHub の公開 Release を全ページ読みます。`GH_TOKEN` は任意です。読み取りにだけ使い、過去のコミットを実行する生成処理には渡しません。`--main` には main の完全なコミット SHA を渡します。PR をローカルで確認する場合はこの引数だけを対象の main の SHA に置き換え、`--commit` は検査対象の HEAD のままにします。
+[版の検出](releases_index.py) は `gh api` でモノレポの公開 Release を全ページ読みます。認証済みの GitHub CLI か、読み取り専用の `GH_TOKEN` を使います。過去のコミットを実行する生成処理には認証情報を渡しません。`--main` には main の完全なコミット SHA を渡します。PR をローカルで確認する場合はこの引数だけを対象の main の SHA に置き換え、`--commit` は検査対象の HEAD のままにします。
+
+モノレポ移行前の9件は、[GitHub Releases](https://github.com/Immutive/Immutive/releases) で `structuralview/v0.1.0` や `valuecollections/v1.0.0` などの製品別タグを探すと、当時の説明と添付ファイルを確認できます。当時はモノレポのサイト生成処理がなかったため、タグが指すコミットを[移管記録](../eng/provenance.json)と照合し、一致した版をサイト生成と安定版への転送の対象から除外します。不一致の場合は生成を停止します。
 
 - [製品台帳](../eng/products.json) の接頭辞に続く `x.y.z` と `x.y.z-preview.N`（N は1以上）を対象にします。0.x も対象です。下書き、タグだけの版、製品外のタグは掲載しません。既知の製品で rc・dev、不正な版、プレリリース指定の不一致、タグ欠落、main の履歴外を検出したら停止します。
 - [history.py](history.py) は製品・版・タグが指すコミットごとにキャッシュの内容を `inventory.json` と照合します。未保存の版は一時的な Git 作業ツリーで当時の生成コードから再構築します。StructuralView は当時の製品アーカイブと [版管理ツール](../products/StructuralView/website/releases.py)、他の製品は当時の `views.render_product` を使います。生成できなければ対象のコミットとツールを調べます。現行のサンプルで過去版を置き換えません。
 - [生成物の検査](assemble.py) は 850 MiB の上限、通常ファイル、サイズと SHA-256、版とコミット、ローカルリンクとページ内 ID を照合します。[配信用の検査](production.py) は公開を許可したファイル、転送先、正規 URL と 404 も確認します。台帳だけでは生成元は証明できないため、信頼できる実行の成果物とキャッシュを使います。
+
+## 変更がない製品を再利用する
+
+配信後の検査に合格すると、[store.py](store.py) が公開サイト一式を `gh-pages` に親のない1コミットとして保存します。直前に main の先端を確認し、`--force-with-lease` で同時更新の上書きを防ぎます。`portal.json` の `commit` は組み立て時のコミット、`nextCommits` は各製品の `next/` の生成元、`releases` は版番号とタグが指すコミットの対応です。開発側のソース履歴とリリースタグは保持します。
+
+例として Immutability だけを更新する場合、先に上記の手順で最新の `artifacts/releases.json` を取得します。前回の配信物を再利用できるのは、記録したコミットが HEAD の履歴にあり、他の3製品の生成に使うソースや共通の生成処理に変更がない場合です。CI はこの条件を確認して対象を選びます。初回や共通部分を変更した場合は上記の全体ビルドを使います。
+
+```sh
+set -eu
+mkdir artifacts/previous
+git archive --format=tar --output=artifacts/previous.tar origin/gh-pages
+tar -xf artifacts/previous.tar -C artifacts/previous
+env -u GH_TOKEN -u GITHUB_TOKEN python3 -B portal/site.py build \
+  --reuse-site artifacts/previous --reuse-product StructuralView \
+  --reuse-product Invariants --reuse-product ValueCollections \
+  --cache artifacts/released --releases artifacts/releases.json --output artifacts/partial
+python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-parse HEAD)"
+```
+
+前回の配信物全体を検査し、公開済みの版の欠落やタグの移動を検出したら停止します。共通のトップ、検索、転送先は新しい出力先で再生成します。StructuralView の変更や同製品の新版公開時は `--reuse-product StructuralView` を、全体ビルドの手順で用意した `--sv-archive artifacts/snapshot` に置き換えます。`--previous` はローカルのプレビューと復旧演習に限ります。
+
+各製品の `v/1.2.3/` は版を固定した URL です。`v1.2/` は 1.2 系の最新の安定パッチ版へ、`latest/` は最新安定版へ転送します。どちらも言語、ページのパス、クエリ、フラグメントを維持し、ダウンロード用のファイルや WebAssembly は複製しません。安定版がまだない製品では両方の転送先を作らず、製品トップからは従来通り最新の公開プレビューか `next/` を開きます。
 
 ## 候補を含む統合プレビュー
 

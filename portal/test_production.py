@@ -140,3 +140,134 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cache mismatch"):
             self.build("tampered")
         self.assertFalse((self.root / "tampered").exists())
+
+    def test_reuse_across_commits_rebuilds_only_changed_products(self):
+        import rollback
+        first = self.build()
+        new = "a" * 64
+        other = self.root / "other"
+        reused = ["StructuralView", "Invariants", "ValueCollections"]
+        with patch.object(assemble.subprocess, "check_output", return_value=new), \
+                patch.object(views, "render_product", wraps=views.render_product) as render, \
+                patch.object(views, "EXAMPLES", {**views.EXAMPLES, "Immutability": "Changed example"}):
+            assemble.build(other, releases=self.index, cache=self.cache, reuse_site=first, reuse_product=reused)
+        self.assertEqual([call.args[1] for call in render.call_args_list], ["Immutability"])
+        metadata = production.verify(other, new)
+        self.assertEqual(metadata["nextCommits"], {**dict.fromkeys(reused, self.commit), "Immutability": new})
+        example = rollback.Example()
+        example.feed((other / "Immutability/next/index.html").read_text())
+        self.assertIn("Changed example", example.source)
+        for name in reused:
+            self.assertEqual(assemble.inventory(first / name), assemble.inventory(other / name))
+        # Chain a second partial build and a rollback. Every product keeps its own generator revision.
+        chained = self.root / "chained"
+        with patch.object(assemble.subprocess, "check_output", return_value="b" * 64):
+            assemble.build(chained, releases=self.index, cache=self.cache, reuse_site=other,
+                           reuse_product=["StructuralView", "Invariants", "Immutability"])
+        origins = production.verify(chained, "b" * 64)["nextCommits"]
+        self.assertEqual(origins, {**metadata["nextCommits"], "ValueCollections": "b" * 64})
+        overlay = self.root / "overlay"
+        assemble.build(overlay, previous=chained, product="ValueCollections")
+        rollback.rehearse(overlay)
+        self.assertEqual(assemble.read(overlay / "portal.json")["nextCommits"], origins)
+        production.verify(first, self.commit)
+
+    def test_reuse_rejects_invalid_source_and_ambiguous_inputs(self):
+        first = self.build()
+        tmp = self.root / "bad"
+        kwargs = dict(cache=self.cache, releases=self.index, reuse_site=first, reuse_product=["StructuralView"])
+        preview = self.root / "preview"
+        assemble.build(preview, sv_archive=self.snapshot)
+        for change in [dict(reuse_site=None), dict(reuse_site=preview), dict(reuse_product=[]),
+                       dict(sv_archive=self.snapshot), dict(reuse_product=["Other"]),
+                       dict(reuse_product=["StructuralView"] * 2), dict(releases=None)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                assemble.build(tmp, **{**kwargs, **change})
+        self.versions["StructuralView"]["1.0.0"] = "b" * 40
+        self.index.write_text(json.dumps(self.versions))
+        with self.assertRaisesRegex(ValueError, "StructuralView releases"):
+            assemble.build(tmp, **kwargs)
+        self.versions["StructuralView"].clear()
+        self.index.write_text(json.dumps(self.versions))
+        (first / "StructuralView/next/source.zip").write_bytes(b"tampered")
+        with self.assertRaisesRegex(ValueError, "content mismatch"):
+            assemble.build(tmp, **kwargs)
+        self.assertFalse(tmp.exists())
+
+    def test_minor_aliases_follow_highest_stable_patch_and_preserve_history(self):
+        self.versions["ValueCollections"] = {
+            "1.2.1": "a" * 40, "1.2.10": "b" * 40, "1.2.9": "c" * 40, "1.3.0-preview.1": "d" * 40,
+            "1.1.0": "e" * 40}
+        self.versions["Invariants"] = {"1.0.0-preview.1": "a" * 40}
+        with patch.object(history, "generate", side_effect=views.render_product):
+            first = self.build()
+        vc = first / "ValueCollections"
+        for channel, version in [("latest", "1.2.10"), ("v1.2", "1.2.10"), ("v1.1", "1.1.0")]:
+            page = (vc / channel / "ja/api/index.html").read_text()
+            self.assertIn(f'location.replace("../../../v/{version}/ja/api/" + location.search + location.hash)', page)
+        self.assertFalse((vc / "v1.3").exists())
+        self.assertFalse((first / "Invariants/latest").exists())
+        self.assertFalse((first / "Invariants/v1.0").exists())
+        self.versions["ValueCollections"]["1.3.0"] = "f" * 40
+        self.index.write_text(json.dumps(self.versions))
+        second = self.root / "second"
+        with patch.object(history, "generate", side_effect=views.render_product) as generate:
+            assemble.build(second, cache=self.root / "empty", releases=self.index,
+                           reuse_site=first, reuse_product=["StructuralView", "Invariants"])
+            self.assertEqual(generate.call_count, 1)
+        production.verify(second)
+        self.assertEqual(assemble.inventory(vc / "v/1.2.10"),
+                         assemble.inventory(second / "ValueCollections/v/1.2.10"))
+        self.assertIn("../v/1.3.0/", (second / "ValueCollections/latest/index.html").read_text())
+        self.versions["ValueCollections"].pop("1.2.1")
+        self.index.write_text(json.dumps(self.versions))
+        with self.assertRaisesRegex(ValueError, "Preserve"):
+            assemble.build(self.root / "missing", cache=self.cache, releases=self.index,
+                           reuse_site=first, reuse_product=["StructuralView"])
+        alias = vc / "latest/index.html"
+        self.reindex(alias, alias.read_text().replace("1.2.10", "1.2.1"))
+        with self.assertRaisesRegex(ValueError, "alias"):
+            production.verify(first)
+
+    def test_reuse_verified_structuralview_with_release_routes_and_wasm(self):
+        first = self.build()
+        version = "0.9.12"
+        sha = "b" * 40
+        self.versions["StructuralView"][version] = sha
+        self.index.write_text(json.dumps(self.versions))
+        # Simulate a release from another commit. Use the actual SV archive, recovery and assembly.
+        source = self.root / "source"
+        manifest = source / "site.json"
+        manifest.write_text(json.dumps(dict(assemble.read(manifest), version=version, sha=sha)))
+
+        def generate(target, name, release, commit):
+            self.assertEqual((name, release, commit), ("StructuralView", version, sha))
+            subprocess.run([sys.executable, history.RELEASES, "put", "--site", source, "--archive", target,
+                            "--version", release, "--sha", commit], check=True)
+
+        second = self.root / "second"
+        with patch.object(history, "generate", side_effect=generate):
+            assemble.build(second, cache=self.cache, releases=self.index, sv_archive=self.snapshot,
+                           reuse_site=first, reuse_product=["Invariants", "Immutability"])
+        production.verify(second)
+        sv = second / "StructuralView"
+        for channel in ("latest", "v0.9"):
+            for route in ("playground/", "ja/guide/"):
+                alias = sv / channel / route / "index.html"
+                target = "../" * (1 + route.count("/")) + f"v/{version}/{route}"
+                self.assertIn(f'location.replace("{target}" + location.search + location.hash)', alias.read_text())
+        third = self.root / "third"
+        with patch.object(history, "generate", side_effect=AssertionError("rebuilding a verified release")):
+            assemble.build(third, cache=self.root / "empty", releases=self.index,
+                           reuse_site=second, reuse_product=["StructuralView"])
+        production.verify(third)
+        self.assertEqual(assemble.inventory(sv), assemble.inventory(third / "StructuralView"))
+
+    def test_source_commit_cannot_be_changed_independently(self):
+        first = self.build()
+        manifest = first / "portal.json"
+        metadata = assemble.read(manifest)
+        metadata["nextCommits"]["StructuralView"] = "a" * 64
+        manifest.write_text(json.dumps(metadata))
+        with self.assertRaisesRegex(ValueError, "product revision"):
+            production.verify(first)

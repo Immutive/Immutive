@@ -18,9 +18,18 @@ COMMON = {"404.html", "portal.css", "index.html", "ja/index.html", "versions.js"
           "ValueCollections/ja/report/index.html"}
 
 
+def check_aliases(site, name, versions):
+    allowed = set()
+    for path, body in assemble.stable_aliases(site, name, versions):
+        require((site / path).read_text(encoding="utf-8") == body, f"Unexpected version alias {name}/{path}")
+        allowed.add(path)
+    return allowed
+
+
 def check_product(site, files, versions):
     """Require all documented resources. Only SDK runtime and font filenames vary."""
     allowed = {"404.css", "404.html", "versions.json", "docs/index.html", "ja/docs/index.html"}
+    allowed.update(check_aliases(site, SV, versions))
     if versions["latest"]:
         allowed.add("sitemap.xml")
     for version in versions["versions"]:
@@ -35,7 +44,8 @@ def check_product(site, files, versions):
             "versions.js", "demo.js", "api-coverage.json", "sample.zip", "source.zip", "initial.json",
             "initial.ja.json", "basic.json", "snippets.json", runtime + "/run.js"))
         for route in routes:
-            require(re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*", route) and not route.startswith(("quality/", "v/", "next/")),
+            require(re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*", route)
+                    and not route.startswith(("quality/", "v/", "next/", "latest/")),
                     f"Invalid product route {route}")
             name = route + "index.html"
             allowed.add(folder + name)
@@ -63,7 +73,9 @@ def verify(root, commit=None):
     sv_files = {file.removeprefix(SV + "/") for file in files if file.startswith(SV + "/")}
     check_product(root / SV, sv_files, catalog(metadata["releases"][SV]))
     for name in PRODUCTS[1:]:
-        versions = catalog(metadata["releases"][name])["versions"]
+        listing = catalog(metadata["releases"][name])
+        allowed.update(name + "/" + route for route in check_aliases(root / name, name, listing))
+        versions = listing["versions"]
         allowed.add(name + "/versions.json")
         for route in entry_routes(name):
             alias = f"{name}/{route}index.html"
@@ -109,7 +121,11 @@ def hosted(root, commit):
     checks = COMMON | {"portal.json", "StructuralView/next/source.zip", "StructuralView/next/sample.zip"}
     for name in PRODUCTS:
         checks.add(name + "/versions.json")
-        for version in catalog(metadata["releases"][name])["versions"]:
+        listing = catalog(metadata["releases"][name])
+        for path, _ in assemble.stable_aliases(root / name, name, listing):
+            if path.split("/", 1)[1] in ("index.html", "ja/index.html"):
+                checks.add(name + "/" + path)
+        for version in listing["versions"]:
             folder = name + "/" + prefix(version)
             checks.update(folder + slug for slug in ("site.json", "index.html", "ja/index.html"))
         for route in entry_routes(name):

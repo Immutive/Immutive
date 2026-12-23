@@ -1,30 +1,136 @@
-"""Determine integration requirements without GitHub's path-list truncation."""
+"""Select changed sites and read the last verified Pages tree. No Git writes."""
+import json
 import os
+from pathlib import Path
 import re
 import subprocess
+import sys
 
-DOCS = {"README.md", "README.ja.md", "AGENTS.md", ".github/pull_request_template.md"}
+if __package__:
+    from .route import SHA, documentation
+else:
+    from route import SHA, documentation
+
+SV, INV, VC, IMM = SITES = ("StructuralView", "Invariants", "ValueCollections", "Immutability")
+ALL = frozenset(SITES)
 
 
-def required(pairs):
+def affected(pairs):
+    """A deletion, rename, invalid path or unknown scope rebuilds the whole site."""
     if not pairs or len(pairs) % 2:
-        return True
+        return ALL
+    sites = set()
     for status, path in zip(pairs[::2], pairs[1::2]):
-        if status not in ("A", "M"):
-            return True
-        if path in DOCS or re.fullmatch(r"docs/[a-zA-Z0-9_-]+(?:\.ja)?\.md", path):
+        if status not in ("A", "M") or "\\" in path or any(p in ("", ".", "..") for p in path.split("/")):
+            return ALL
+        if documentation(path):
             continue
-        return True
-    return False
+        root, _, sub = path.partition("/")
+        name, _, item = sub.partition("/")
+        if root != "products" or name not in ALL or not item:
+            return ALL
+        if name == SV:
+            # The downloadable source.zip includes all of StructuralView, including Invariants.
+            sites.add(SV)
+            if item.startswith(("src/Immutive.Invariants", "src/Inputs/", "Directory.")):
+                sites.add(INV)
+        elif not item.startswith(("tests/", "benchmarks/", "eng/")) and item != "AGENTS.md":
+            sites.add(name)
+    return sites
 
 
-def changed(base, head):
-    if not all(s and re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", s) and s.strip("0") for s in (base, head)):
-        return True
+def valid(value):
+    return isinstance(value, str) and re.fullmatch(SHA, value) and value.strip("0")
+
+
+def diff(base, head):
+    if not valid(base) or not valid(head):
+        return ALL
     result = subprocess.run(["git", "diff", "--no-ext-diff", "--no-renames", "--name-status",
                              "-z", base, head, "--"], stdout=subprocess.PIPE)
-    return result.returncode != 0 or required([os.fsdecode(x) for x in result.stdout.split(b"\0")[:-1]])
+    if result.returncode or not result.stdout.endswith(b"\0"):
+        return ALL
+    return affected([os.fsdecode(x) for x in result.stdout.split(b"\0")[:-1]])
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode("utf-8").strip()
+
+
+def previous():
+    ref = "refs/remotes/origin/gh-pages"
+    lease = git("for-each-ref", "--format=%(objectname)", ref)
+    if not lease:
+        return "", None
+    # Never overwrite an unrelated branch, including on a manual recovery run.
+    if not valid(lease) or git("rev-list", "--parents", "-1", lease) != lease:
+        raise ValueError("Expected one parentless gh-pages commit")
+    marker = re.fullmatch(f"Immutive Pages ({SHA})", git("show", "-s", "--format=%s", lease))
+    if not marker:
+        raise ValueError("Unrecognized gh-pages owner")
+    return lease, marker[1]
+
+
+def reusable(lease, source, head, fetch):
+    """Trust the live manifest. A later build may include several main pushes."""
+    raw = git("show", lease + ":portal.json")
+    status, live = fetch()
+    if status != 200 or raw != live.strip():
+        return set()
+    data = json.loads(raw)
+    if data["mode"] != "pages" or data["commit"] != source or set(data["nextCommits"]) != ALL:
+        return set()
+    def ancestor(old, new):
+        return valid(old) and subprocess.run(["git", "merge-base", "--is-ancestor", old, new]).returncode == 0
+    if not ancestor(source, head):
+        return set()
+    clean = set()
+    for name, origin in data["nextCommits"].items():
+        if ancestor(origin, source) and (origin == head or name not in diff(origin, head)):
+            clean.add(name)
+    return clean
+
+
+def outputs(event, base, head):
+    current = diff(base, head) if event in ("push", "pull_request") else ALL
+    if not current and event == "pull_request":
+        return dict(site=False, sv=False, lease="", reuse="")
+    lease, source = previous()
+    # Catch up if a preceding main build lost a race or failed before publishing.
+    if event == "push":
+        current = current | diff(source, head) if source and source != head else current if source else ALL
+    reuse = set()
+    if source and current and current != ALL:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "portal"))
+        from live import get, PROJECT_URL
+        try:
+            reuse = reusable(lease, source, head, lambda: get(PROJECT_URL + "portal.json")) - current
+        except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"Rebuilding after unavailable Pages state ({type(error).__name__})", file=sys.stderr)
+    return dict(site=bool(current),
+                sv=bool(current) and SV not in reuse, lease=lease, reuse=" ".join(sorted(reuse)))
+
+
+def extract(lease, target):
+    """Export only regular, non-hidden blobs from the pinned commit. Never check out its code."""
+    if not valid(lease) or target.exists():
+        raise ValueError("Invalid snapshot or existing target")
+    rows = git("ls-tree", "-rz", lease).split("\0")[:-1]
+    for row in rows:
+        mode, _, name = row.partition("\t")
+        if (not mode.startswith("100644 blob ") or "\\" in name or
+                any(not p or p.startswith(".") for p in name.split("/"))):
+            raise ValueError("Unsafe Pages tree")
+    target.mkdir(parents=True)
+    with subprocess.Popen(["git", "archive", "--format=tar", lease], stdout=subprocess.PIPE) as archive:
+        subprocess.run(["tar", "-xf", "-", "-C", str(target)], stdin=archive.stdout, check=True)
+        if archive.wait():
+            raise ValueError("Could not read the selected Pages tree")
 
 
 if __name__ == "__main__":
-    print("rebuild=" + str(changed(os.getenv("BASE"), os.getenv("GITHUB_SHA"))).lower())
+    if sys.argv[1:] == ["--extract"]:
+        extract(os.environ["LEASE"], Path("artifacts/reused"))
+    else:
+        for key, value in outputs(os.environ["GITHUB_EVENT_NAME"], os.getenv("BASE"), os.environ["GITHUB_SHA"]).items():
+            print(f"{key}={str(value).lower() if isinstance(value, bool) else value}")
