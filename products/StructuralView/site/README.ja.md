@@ -24,7 +24,7 @@ Playground の初期画面、記録と同じ入力、JavaScript 無効時は、�
 
 [スキーマの作り方](../docs/schema-sources.ja.md)は、[入門](../docs/quick-start.ja.md)の例を使って 3 通りの定義を試せるようにします。[原稿の組み立て処理](../eng/schema_sample.py)でレポート処理の一致を確認し、コピー用の全文、`SchemaSources.zip`、[.NET 10 と 11 の実行検査](../eng/verify_usage.py)に同じ `Program.cs` を渡します。両方の ZIP はプロジェクト、入力、リソースを共有します。定義、キー、パス、要素の欠損、取得値、選択の相互復元は[別の期待値](../eng/SchemaSampleChecks.cs)で検査します。図には実行記録を使い、GitHub でも読める表を残します。
 
-`python eng/dev.py check quick` で、対訳の節の欠落、コード例の位置のずれ、目次の登録漏れ、準備手順の循環を検出します。別ページの準備が必要なら、該当する節に直接リンクし、[PREPARATION](navigation.py) に登録します。入門から直接試す例は [EXAMPLE_GUIDES](navigation.py) で管理します。[利用場面](../docs/use-cases.ja.md)と[実務例](../docs/workflows.ja.md)の表では、結果欄の末尾に ` · ` と API 名のリンクを付け、該当する解説の節を指定します。英語版では対応する節にリンクします。Playground はこの欄から解説への戻り先を取得します。ブラウザー検査で往復と、コピーした全文と ZIP 内のコードの一致を確かめます。
+`python eng/dev.py check quick` で、対訳の節の欠落、コード例の位置のずれ、目次の登録漏れ、準備手順の循環を検出します。別ページの準備が必要なら、該当する節に直接リンクし、[PREPARATION](navigation.py) に登録します。[利用場面](../docs/use-cases.ja.md)と[実務例](../docs/workflows.ja.md)の表では、結果欄の末尾に ` · ` と API 名のリンクを付け、該当する解説の節を指定します。英語版では対応する節にリンクします。Playground はこの欄から解説への戻り先を取得します。ブラウザー検査で往復と、コピーした全文と ZIP 内のコードの一致を確かめます。
 
 初見の読者にはリンクや API を教えず、既存の型で帳票を再利用する、並べ替えた要素を追う、変更を一つ隠して履歴に残す、といった課題を一つ渡します。版、言語、開始 URL、最初の選択、迷った箇所、本人が結果をどう説明したかを [#168](https://github.com/Immutive/StructuralView/issues/168) に記録します。[課題文と記録用紙](READERS.ja.md)を使います。入口の違いを比べるときは、別の初見の人に同じ課題を渡します。観察していない課題は未確認とします。
 
