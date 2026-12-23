@@ -19,7 +19,7 @@ Immutive は、元の値を残したままデータを編集し、変更点を�
 
 ## 開発者向け
 
-- [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
+- [共通開発方針](policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
 - [品質をパッケージごとに確認する](assurance/README.ja.md) ・ [統合サイトをプレビューする](portal/README.ja.md)
 - [移行元の履歴](docs/provenance.md) ・ [既存 Issue と PR](docs/backlog.md) ・ [正式移行の条件と復帰](docs/transition.md)
 - [Immutability の開発を使った比較実験](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) ・ [CI と運用の比較](docs/measurements.md)

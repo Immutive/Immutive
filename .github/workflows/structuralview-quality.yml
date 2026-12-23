@@ -2,10 +2,10 @@ name: StructuralView quality
 on:
   push:
     branches: [migration/products, main]
-    paths: ['products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
+    paths: ['assurance/v1/**', 'products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
   pull_request:
     branches: [main]
-    paths: ['products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
+    paths: ['assurance/v1/**', 'products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
   workflow_dispatch:
 permissions:
   contents: read

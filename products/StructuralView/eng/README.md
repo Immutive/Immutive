@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Agent instructions](../AGENTS.md) · [Verification](../docs/verification.md)
 
-Run [dev.py](dev.py) from the repository root with Python 3.12 and Git. Commands return a nonzero status on failure. A failed step stops the sequence. Use `python eng/dev.py check --help` to list checks.
+Run [dev.py](dev.py) from `products/StructuralView/` with Python 3.12 and Git. Commands return a nonzero status on failure. A failed step stops the sequence. Use `python eng/dev.py check --help` to list checks.
 
 ```sh
 python eng/dev.py resume
@@ -105,6 +105,8 @@ When linking implementation code from the [design guide](../docs/design.md), use
 
 ## Publish an existing release to NuGet.org
 
+> Follow the [monorepo release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md). The product workflows in this section document the former repository. Do not run them from the monorepo.
+
 For product tags add `--product structuralview` or `--product invariants` to `check nuget` and select the same product in the workflow. Omit the flag and select `legacy` in the workflow for the historical example below.
 
 Start with [GitHub Releases](../docs/distribution.md). Use the original package and the SHA-256 from the successful packaging run. This read-only example checks v0.4.0. Fetch the tag and its history first.
@@ -136,10 +138,8 @@ The commit command checks whitespace and both identities, runs Git with hooks en
 
 Reuse an existing verb and target when possible. Give new behavior a reproducible input, a clear failure and a test that distinguishes it from nearby valid behavior. For example, [the bookmark tests](../site/test_bookmarks.py) remove a heading and then retain its ID. Keep decisions about compatibility, expected results and publication with the reviewer.
 
-## Verify an RC using GitHub Packages
+## Check private RC retention
 
-Run [GitHub Packages RC](../.github/workflows/github-packages.yml) manually on main. The default `check` builds `X.Y.Z-rc.N` (positive X and N), exercises consumers and keeps verified nupkg files as Actions artifacts for 14 days. It neither registers nor removes packages. Artifacts in public repositories have different access controls from private packages. Keep confidential data out of them.
+Run `python3 -B eng/rehearse_retention.py` from the monorepo root. The [retention check](https://github.com/Immutive/Immutive/blob/main/eng/rehearse_retention.py) uses synthetic data to verify that each product keeps its ten newest complete generations. It does not contact a registry, upload packages or delete versions.
 
-Check `invariants` first, then the six `structuralview` packages together. Before a stable floor exists, specify a registered `invariants_rc` and its independently verified `invariants_sha256`. Cleanup stops if a retained Validation RC needs that version.
-
-Before registering a private GitHub Packages RC, review the target, dependencies, storage budget, permissions and [ten-generation policy](https://github.com/Immutive/.github/blob/main/docs/releases.md). After approval select `publish` and enter `PRIVATE-RC-10`. The registration job takes the verified originals from the same run. Only after downloading every file and comparing SHA-256 does it retain the ten newest complete generations per group. On failure, wait for indexing and rerun only failed jobs in that run. This workflow creates no tag and never pushes to NuGet.org.
+All six StructuralView packages form one generation. Invariants has its own sequence. Protect any Invariants version that a retained Validation RC requires. [Private distribution remains on hold](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md) until mixed-version checks support RCs. Synthetic data alone cannot verify dependency floors, registry usage or access rights.

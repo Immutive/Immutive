@@ -2,7 +2,7 @@ name: Product history and decisions
 on:
   push:
     branches: [main]
-    paths: ['evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
+    paths: ['assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,12 +19,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Check history, policy pins, dependencies and escalation rules
+      - name: Check history, local policy, dependencies and escalation rules
         run: |
           python3 -B -m unittest discover -s eng -v
           python3 -B eng/provenance.py
           python3 -B eng/upstream.py
           python3 -B eng/route.py --audit
+      - name: Check the impact assessment for shared changes
+        if: github.event_name == 'pull_request'
+        run: python3 -B eng/impact.py "$GITHUB_EVENT_PATH"
+      - name: Report weekly development cycle metrics
+        if: always() && github.event_name == 'schedule'
+        run: python3 -B eng/cycle.py --public --summary >> "$GITHUB_STEP_SUMMARY"
       - name: Show pending decisions without requesting approval
         if: always()
         shell: bash

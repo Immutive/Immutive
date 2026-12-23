@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-[組織の品質方針と展開計画](https://github.com/Immutive/.github/issues/8) の E0・E4・E6 に関する試行。既存8パッケージと Immutability の開発候補を扱う。製品ごとの既存検査、公開済みレポート、配布承認の条件は維持する。
+[組織の品質方針と展開計画](https://github.com/Immutive/Immutive/issues/39) の E0・E4・E6 に関する試行。既存8パッケージと Immutability の開発候補を扱う。製品ごとの既存検査、公開済みレポート、配布承認の条件は維持する。
 
 ## 再現手順
 

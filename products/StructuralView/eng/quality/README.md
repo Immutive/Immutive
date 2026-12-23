@@ -6,7 +6,9 @@ Review generated code size, build time and test scope. The SHA-256 identifies th
 
 ## Reproduce the measurements
 
-Start from a clean checkout of the relevant commit and run these commands in `products/StructuralView/`. Use Python 3.10 or later, the SDK in global.json and the .NET 10 SDK. Coverage collection restores coverlet.console 6.0.4 to a temporary directory.
+Check out the monorepo including `assurance/v1/` at the target commit. The product CLI `eng/quality/report.py` uses this shared engine. Version 1 accepts run URLs from the original StructuralView repository only. Reproduce locally without GitHub Actions environment variables. Never assign a legacy URL to a monorepo run.
+
+Run these commands in `products/StructuralView/`. Use Python 3.10 or later, the SDK in global.json and the .NET 10 SDK. Coverage collection restores coverlet.console 6.0.4 to a temporary directory.
 
 ```sh
 python3 -m unittest discover -s eng/quality -v

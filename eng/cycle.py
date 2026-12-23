@@ -1,12 +1,15 @@
 """統合済み PR と主 CI を読み取り、開発時間の変化を調べる。書き込みと合否判定はしない。"""
 import argparse
 from collections import Counter
+from contextlib import redirect_stdout
 from datetime import datetime, timezone
 import json
 from math import ceil
 from statistics import median
 import subprocess
 import time
+import sys
+from urllib.request import urlopen
 
 if __package__:
     from . import cycle_clock
@@ -275,7 +278,23 @@ def read_monorepo(path, timeout=8):
         ["gh", "api", "--method", "GET", path], timeout=timeout))
 
 
-if __name__ == "__main__":
+def read_public(path, timeout=8):
+    """週次計測は公開メタデータだけを読む。認証情報の取得や権限の追加は不要。"""
+    if not path.startswith("repos/Immutive/Immutive/") or ".." in path or "%" in path:
+        raise ValueError("Unexpected repository")
+    with urlopen("https://api.github.com/" + path, timeout=timeout) as response:
+        return json.load(response)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    print(weekly(read_monorepo, {"Immutive": (3, "products.yml")}))
+    parser.add_argument("--public", action="store_true", help="認証せずに公開 API のみを使う")
+    parser.add_argument("--summary", action="store_true", help="集計表を標準出力、明細を標準エラーに分ける")
+    args = parser.parse_args(argv)
+    with redirect_stdout(sys.stderr if args.summary else sys.stdout):
+        report = weekly(read_public if args.public else read_monorepo, {"Immutive": (3, "products.yml")})
+    print(report)
+
+
+if __name__ == "__main__":
+    main()

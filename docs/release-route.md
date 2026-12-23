@@ -4,7 +4,7 @@
 
 タグを push すると、CI は同じファイルを両 OS で検査するために Actions 成果物として1日間保持する。公開リポジトリの成果物は Release 公開前や後続検査の失敗時にも第三者が取得できる。公開可能なファイルだけを対象にする。
 
-[組織の公開方針](https://github.com/Immutive/.github/blob/main/docs/releases.md) ・ [製品台帳](../eng/products.json) ・ [初回プレビューの確認](immutability-release.md)
+[共通方針](../policy/development.md) ・ [品質報告](quality.md) ・ [公開方式と容量の評価](release-evaluation.md) ・ [製品台帳](../eng/products.json) ・ [初回プレビューの確認](immutability-release.md)
 
 ## タグを付ける前に
 
@@ -46,4 +46,20 @@ python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed
 検査失敗、証拠の欠測、想定外の下書き、添付の過不足・不一致があれば、追加の送信を止める。実行 URL、タグの参照先、Release の公開状態、添付とハッシュを照合する。既存のタグや原本を削除・上書きしない。公開後の不具合は新しい版で訂正する。Pages だけが失敗した場合は[サイトの復旧手順](pages-route.ja.md)を使う。
 
 - **NuGet.org** は製品・版・検証済みハッシュ・送信先を別途承認する。所有権、既発行版、Trusted Publishing の設定を確認し、GitHub Release の配布ファイルを再取得して照合する。送信後に署名、内容と実アプリの復元を確認するまで導入先として案内しない。
-- **非公開 RC** は GitHub Packages の[別経路](https://github.com/Immutive/.github/blob/main/tools/rc_delivery.py)で扱う。採番履歴の安定版を上回る 1.x 以降の `X.Y.Z-rc.N` に限り、対象、権限、容量、直近10世代の保持、依存下限と検査対応を確認する。Invariants の混合版試験は安定版形式に限る。必要な試験が RC に対応するまで配布を保留する。公開タグを使わず、公開版への転用や公開 Actions 成果物での共有をしない。
+- **非公開 RC** は GitHub Packages 向けの保持候補をオフラインで検証する。採番履歴の安定版を上回る 1.x 以降の `X.Y.Z-rc.N` に限り、対象、権限、容量、直近10世代の保持、依存下限と検査対応を確認する。Invariants の混合版試験は安定版形式に限る。必要な試験が RC に対応するまで配布を保留する。公開タグを使わず、公開版への転用や公開 Actions 成果物での共有をしない。
+
+## 採番と依存の変更
+
+初回安定版までは [共通方針](../policy/development.md)を適用する。安定版以降は製品内で最大の影響に合わせ、互換修正は PATCH、互換機能追加は MINOR、保証する API・動作・診断・対応環境の破壊的変更は MAJOR とし、移行手順を示す。採番だけの変更を次回の採番理由にしない。文書や CI だけの変更では自動配布しない。
+
+同梱の生成器と Analyzer は親と同じ版にする。共有ソースは全コンパイル先を検査する。依存下限と製品の開発版は別に管理する。Validation が新しい Invariants API を必要とする場合、Invariants の承認・公開後に下限を更新し、StructuralView も独立に検査・承認する。下限と上位の保証対象を復元し、生成、再ビルド、既存バイナリの動作を確認する。候補同士の動作は公開済み版との互換性実績に含めない。
+
+## RC 保持の予行
+
+リポジトリのルートから `python3 -B eng/rehearse_retention.py` を実行する。4製品9 ID の合成入力で、各製品9・10・11・12世代の[保持候補](../eng/rc_retention.py)だけを計算する。通信、登録、削除は行わない。対象の拡大や非公開 RC の登録を許可するものではない。
+
+保持数は製品単位で直近10世代。StructuralView は6件が揃った時刻で1世代とする。正規 RC だけを対象にし、構成不足、判断できない同時刻、一覧の変動、保持する Validation が参照する Invariants の欠落では停止する。入力一覧の完全性、非公開設定・所有者・関連先、容量・予算、依存の逆引き、原本の再取得とハッシュ照合は候補計算だけでは確認できない。
+
+[旧登録・照合実装](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/tools/rc_delivery.py)、[旧レジストリ接続](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/tools/rc_registry.py)、[旧運用条件](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/releases.md)、[採否の記録](https://github.com/Immutive/.github/issues/17)は再現用。旧ワークフローを起動しない。書込み経路の再開には対象製品・版・環境と権限の確認、個別承認が必要。
+
+登録手順は [rc_delivery.py](../eng/rc_delivery.py)、プロトコルの検査は [rc_registry.py](../eng/rc_registry.py) に移管した。旧許可先を変更せず、HTTP とプロセス実行を無効化している。実レジストリへ接続するワークフローはない。再現は `python3 -B -m unittest discover -s eng -p 'test_rc_*.py'` で行う。運用を始める場合は送信先、権限、非公開設定、依存解決と容量を改めて確認する。

@@ -19,7 +19,7 @@ All four libraries are developed here. [Open an issue](https://github.com/Immuti
 
 ## Development
 
-- [Organization policy](https://github.com/Immutive/.github/blob/main/policy/development.md) · [Contributor instructions](AGENTS.md) · [Product CI](docs/routing.md)
+- [Organization policy](policy/development.md) · [Contributor instructions](AGENTS.md) · [Product CI](docs/routing.md)
 - [Check package quality](assurance/README.md) · [Preview the site](portal/README.md)
 - [Repository history](docs/provenance.md) · [Migration and recovery](docs/transition.md)
 - [Immutability development trial](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) · [CI measurements](docs/measurements.md) · [Design example](docs/understanding.md)

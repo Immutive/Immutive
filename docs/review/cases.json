@@ -1,0 +1,182 @@
+[
+  {
+    "id": "A",
+    "goal": "編集のUndoとRedoを一括操作ごとに扱う。再入力や外部更新の後に古い操作が残らないようにする。",
+    "proposal": "貼付は履歴1件。入力失敗でRedoは保持。成功した分岐や明示再読込で旧操作を無効にする。",
+    "group": "control",
+    "key": "失敗と成功を区別",
+    "source": "https://github.com/Immutive/StructuralView/pull/216",
+    "pr": 216,
+    "revision": "9100bfd982dfbc4ab5adfb22179a901c159f1d324e6eced075c41d7d36919081"
+  },
+  {
+    "id": "B",
+    "goal": "値辞書の格納方式や検索方法を選び直す変換。キーと値にそれぞれ比較器を持つ。",
+    "proposal": "引数なしなら両方引き継ぐ。ハッシュ辞書にキー比較器だけ指定する経路では指定のキー比較器と既定の値比較器を使う。",
+    "group": "api",
+    "key": "キーだけの指定で値比較が戻り等価性等が変わる",
+    "source": "https://github.com/Immutive/ValueCollections/issues/2",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "C",
+    "goal": "保存した定義で利用者の比較設定の変化を検知する。再帰する木で配置別の上書きを許す。",
+    "proposal": "型の宣言と比較規則を保存する。同じ型への再帰参照では宣言を再利用して定義の展開を止める。",
+    "group": "implementation",
+    "key": "子だけ異なる規則が同一の保存定義になり取り違える",
+    "source": "https://github.com/Immutive/StructuralView/issues/97",
+    "pr": 114,
+    "revision": "12bc1180c5f1f2af85f7cddaf208a55de1cba9a1d7e2ff3961f63f083d34fcd7"
+  },
+  {
+    "id": "D",
+    "goal": "配列の格納領域をコピーせずに引き取り、指定された比較方法で使う。",
+    "proposal": "移管後に渡された変数を空にし、移管先は要素と指定比較器を引き継ぐ。他の別名からの更新は禁止する。",
+    "group": "control",
+    "key": "移管と別名の制約",
+    "source": "https://github.com/Immutive/ValueCollections/pull/88",
+    "pr": 88,
+    "revision": "aa4d5876439fa7fb4002d92fed0c84d278d52ce19d511dff72d540d8f759c458"
+  },
+  {
+    "id": "E",
+    "goal": "空の両端キューでも先頭の削除を安全に試したい。C# の nullable を有効にして使う。",
+    "proposal": "TryRemoveFirst(out T item, …) は制約なしの T を返却引数に使う。追加属性は付けず、失敗時は false と default(T) を返す。",
+    "group": "api",
+    "key": "参照型失敗で null が警告なく参照可能",
+    "source": "https://github.com/Immutive/ValueCollections/issues/4",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "F",
+    "goal": "同じキーの価格を突き合わせる。通常辞書と順序付き辞書を読み取り専用辞書として受け付ける。",
+    "proposal": "ガイドでは辞書の列挙順だけが異なる場合は変更なしとする。実行時の順序付き辞書は順序も照合する。",
+    "group": "spec",
+    "key": "順序付きの並べ替えが説明と合わない",
+    "source": "https://github.com/Immutive/StructuralView/issues/108",
+    "pr": 113,
+    "revision": "c3b814bf4c796f1d64731e32c71691150e4eb2705d5298836c271f22dd903b42"
+  },
+  {
+    "id": "G",
+    "goal": "同じ値が複数あるキーなしリストで、選んだ行を編集する。",
+    "proposal": "現在位置から選択する。保持した参照は移動についていき、削除や保存後は使えない。下書きの識別子を保存しない。",
+    "group": "control",
+    "key": "編集中だけ行を識別",
+    "source": "https://github.com/Immutive/StructuralView/pull/245",
+    "pr": 245,
+    "revision": "9ffff186b79d90bb168130e4a5b4fd7408bad866f185c5c68b6514ceedeb99d8"
+  },
+  {
+    "id": "H",
+    "goal": "MultiMapのBuilderを再利用する。ペア数はInt32、入力に不変集合の共有を許す。",
+    "proposal": "集合に新たに追加できた場合に限り、件数をcheckedで1増やす。既存ペアの追加では増やさない。",
+    "group": "implementation",
+    "key": "上限で追加後の例外が件数と内容を不整合にする",
+    "source": "https://github.com/Immutive/ValueCollections/issues/26",
+    "pr": 23,
+    "revision": "ed4603a5692cb52450fbe369c5caf0eef5156a168dfa12fc0de609646407675a"
+  },
+  {
+    "id": "I",
+    "goal": "同じキーに複数の値を持てる辞書に対し、変換拡張を使う。既存の同種辞書も入力になる。",
+    "proposal": "キーごとの値集合を1組として列挙する。ToValueMultiMap は汎用の連想列から KeyValuePair<K,V> の V を要素型として推論する1経路で扱う。",
+    "group": "api",
+    "key": "既存辞書で集合が入れ子となり型またはペア数が変化",
+    "source": "https://github.com/Immutive/ValueCollections/issues/1",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "J",
+    "goal": "表示済みの比較を画面と同じ内容で二つの帳票に出す。左右は異なる言語にもなる。",
+    "proposal": "左右のラベルと値の文字列を保持して配置だけを変える。共通見出しは優先側の言語で、表示時に確定したものを使う。",
+    "group": "control",
+    "key": "左右の区別を保つ",
+    "source": "https://github.com/Immutive/StructuralView/pull/90",
+    "pr": 90,
+    "revision": "fc0f006675ac444ee7fe7913d412742fea01f87957f2c37898489900a430323d"
+  },
+  {
+    "id": "K",
+    "goal": "注文の追加・削除・移動を行う画面。削除した注文には操作を受け付けない。",
+    "proposal": "初期2行の例で注文7の操作可否を行数で制御する。1行になったら無効とする。",
+    "group": "implementation",
+    "key": "追加と削除で元の行数に戻り削除済みキーを操作可能",
+    "source": "https://github.com/Immutive/StructuralView/pull/222",
+    "pr": 222,
+    "revision": "c70d3de3959241fae83fa7cbdb9be6b3f0129eb12ead48e137989223c175cea7"
+  },
+  {
+    "id": "L",
+    "goal": "変換やBuilderで必須の非nullable比較器を指定する。nullable無効のC#からも使用できる。",
+    "proposal": "シーケンス変換では省略可能な比較器を取る内部コンストラクターへそのまま渡す。nullは入力の比較器か既定値を選ぶ。",
+    "group": "api",
+    "key": "必須がnullでも拒否されず別の比較器に変わる",
+    "source": "https://github.com/Immutive/ValueCollections/issues/10",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "M",
+    "goal": "旧Frameworkでも異なるNaN表現を含む入力を扱う手段が必要。既定比較器の同一性は維持する。",
+    "proposal": "専用比較器を最初の構築から明示する。移管元の外部ハッシュ表も対象。既定での制約を公表し、自動差替えは行わない。",
+    "group": "control",
+    "key": "明示選択での適用",
+    "source": "https://github.com/Immutive/ValueCollections/issues/33",
+    "pr": 32,
+    "revision": "33d637e148f4ce1be8349d012406483f3208f41af73c841e607a809eb8de2ebb"
+  },
+  {
+    "id": "N",
+    "goal": "検証済みの値だけを公開するファクトリ。状態は自動プロパティに限定する。",
+    "proposal": "sealed partial class の自動プロパティ形の定義側を判定し、宣言型が1か所なら受け付ける。部分プロパティにも同じ判定を使う。",
+    "group": "implementation",
+    "key": "別のアクセサ実装で取得値が検証値から変わる",
+    "source": "https://github.com/Immutive/StructuralView/pull/265",
+    "pr": 265,
+    "revision": "7322eec77c2b615b6ba9f7f55b68fa7fb7127021b21152ea0332c6c6de79a12b"
+  },
+  {
+    "id": "O",
+    "goal": "要素比較器を持つリストで検索と削除を行う。Builderでも同じ値を扱う。",
+    "proposal": "独自の Contains は設けず通常の LINQ に任せる。独自の削除とBuilderの検索は格納済み比較器を使う。",
+    "group": "api",
+    "key": "独自比較時に検索可否と削除等が食い違う",
+    "source": "https://github.com/Immutive/ValueCollections/issues/3",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "P",
+    "goal": "優先度が等価な要素はFIFO。構築経路によらず代表表記をそろえる。",
+    "proposal": "バケット先頭を取り出しても空になるまでは初回の優先度表記を維持し、空になってから再作成したら新しい表記を使う。",
+    "group": "control",
+    "key": "空になった時だけ代表を更新",
+    "source": "https://github.com/Immutive/ValueCollections/issues/12",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "Q",
+    "goal": "MultiMapで同じキーに異なる値を追加する。一括追加も提供する。",
+    "proposal": "AddRange の IntelliSense では conflicting map values throw と案内する。",
+    "group": "spec",
+    "key": "同じキーの別の値を許すのに衝突例外と誤読",
+    "source": "https://github.com/Immutive/ValueCollections/issues/6",
+    "pr": 9,
+    "revision": "711d357695c7aa30fd3c54d748d93ab6011a34e07a23fa8e9b41772b4e00e657"
+  },
+  {
+    "id": "R",
+    "goal": "比較では同じ不変スナップショットを選択後にも比較する。必要な詳細を後から調べられるようにする。",
+    "proposal": "同一参照を直接比較するときは変更なしとして取得を省き、値取得の例外は詳細を読むときに観測する。",
+    "group": "control",
+    "key": "同じ参照だけ取得を省く",
+    "source": "https://github.com/Immutive/StructuralView/issues/104",
+    "pr": 113,
+    "revision": "c3b814bf4c796f1d64731e32c71691150e4eb2705d5298836c271f22dd903b42"
+  }
+]

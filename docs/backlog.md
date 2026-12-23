@@ -26,7 +26,7 @@
 - [旧 #273](https://github.com/Immutive/StructuralView/pull/273) は部分更新の試作。製品への採用時は新パスで再検証する。
 - [旧 #274](https://github.com/Immutive/StructuralView/pull/274) は[照合済み](immutability-gap.md)。試作を製品に再適用しない。
 
-[共通品質 #8](https://github.com/Immutive/.github/issues/8)、[共通開発基盤 #5](https://github.com/Immutive/.github/issues/5)、[監査 #1](https://github.com/Immutive/.github/issues/1) は組織側で継続する。旧 [PR #2](https://github.com/Immutive/Immutive/pull/2) の試験結果は [構成比較](measurements.md) で確認する。
+[品質保証 #39](https://github.com/Immutive/Immutive/issues/39)、[開発基盤 #13](https://github.com/Immutive/Immutive/issues/13)、[方針監査 #3](https://github.com/Immutive/Immutive/issues/3) に集約した。旧 [PR #2](https://github.com/Immutive/Immutive/pull/2) の試験結果は [構成比較](measurements.md) で確認する。
 
 ## 記録を再照合する
 

@@ -1,7 +1,7 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 if __package__:
     from . import cycle
@@ -27,8 +27,28 @@ def sample(seconds, kind="ci", wait=0):
 
 
 class Cycle(unittest.TestCase):
+    def test_public_weekly_summary_never_uses_gh_or_prints_raw_rows_in_table(self):
+        with patch.object(cycle, "urlopen") as read, patch.object(cycle.subprocess, "check_output") as gh:
+            for path in ("repos/Immutive/.github/pulls", "repos/Immutive/Immutive/../.github/pulls",
+                         "repos/Immutive/Immutive/%2e%2e/.github/pulls"):
+                with self.assertRaises(ValueError):
+                    cycle.read_public(path)
+            read.assert_not_called()
+            empty = b'{"workflow_runs":[]}'
+            read.return_value.__enter__.return_value.read.side_effect = [b"[]", empty, empty]
+            table, log = io.StringIO(), io.StringIO()
+            with redirect_stdout(table), redirect_stderr(log):
+                cycle.main(["--public", "--summary"])
+            self.assertIn("| Immutive | 0 |", table.getvalue())
+            self.assertNotIn('{"Immutive":', table.getvalue())
+            self.assertIn('{"Immutive":[]}', log.getvalue())
+            self.assertEqual(3, read.call_count)
+            for call in read.call_args_list:
+                self.assertTrue(call.args[0].startswith("https://api.github.com/repos/Immutive/Immutive/"))
+                self.assertTrue(0 < call.kwargs["timeout"] <= 8)
+            gh.assert_not_called()
+
     def test_monorepo_reader_restricts_scope(self):
-        from unittest.mock import patch
         with patch.object(cycle.subprocess, "check_output", return_value=b"[]") as call:
             self.assertEqual(cycle.read_monorepo("repos/Immutive/Immutive/pulls", timeout=2), [])
             call.assert_called_once_with(["gh", "api", "--method", "GET", "repos/Immutive/Immutive/pulls"], timeout=2)

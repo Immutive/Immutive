@@ -2,7 +2,7 @@ name: StructuralView package and UI parity
 on:
   pull_request:
     branches: [main]
-    paths: ['products/StructuralView/**', 'eng/sv_parity.py', 'eng/test_sv_parity.py', '.github/workflows/sv-parity.yml']
+    paths: ['assurance/v1/**', 'products/StructuralView/**', 'eng/sv_parity.py', 'eng/test_sv_parity.py', '.github/workflows/sv-parity.yml']
   workflow_dispatch:
 permissions:
   contents: read
