@@ -1,6 +1,6 @@
 # Invariants quality reports / Invariants の品質報告
 
-[Development version](https://immutive.github.io/StructuralView/next/invariants/#quality) · [開発版](https://immutive.github.io/StructuralView/next/ja/invariants/#quality) · [Distribution](../../docs/distribution.md) · [配布手順](../../docs/distribution.ja.md)
+[Development version](https://immutive.github.io/Immutive/StructuralView/next/invariants/#quality) · [開発版](https://immutive.github.io/Immutive/StructuralView/next/ja/invariants/#quality) · [Distribution](../../docs/distribution.md) · [配布手順](../../docs/distribution.ja.md)
 
 Select the exact version on the site. The report measures the package before signing. A development build never supplies evidence for a release. Versioned Pages checks the release digest and NuGet signature, owner and contents before rendering a release record. Release approval remains separate.
 

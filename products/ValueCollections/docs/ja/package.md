@@ -6,32 +6,13 @@
 
 PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002・VC003 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
-## リリース版の導入
+## 開発版を試す
 
-### NuGet.org（推奨）
+1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。モノレポの `products/ValueCollections` から `dotnet run --project examples/QuickStart` を実行すると、リストの値比較と辞書の編集前後の振る舞いを確認できます。
 
-[Immutive.ValueCollections](https://www.nuget.org/packages/Immutive.ValueCollections)の正式版を追加します。例えば次のように版を指定します。
+次の安定版は [GitHub Releases](https://github.com/Immutive/Immutive/releases) の製品タグ `valuecollections/vX.Y.Z` で識別します。パッケージと `release.json`、同じ版の品質記録を照合してください。NuGet.org での公開は別に確認します。[配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
 
-```bash
-dotnet add package Immutive.ValueCollections --version 1.0.1
-```
-
-通常のNuGet.orgパッケージソースを使用します。Visual StudioではNuGetパッケージマネージャーでnuget.orgを選択し、`Immutive.ValueCollections`を検索して使用する正式版を選びます。NuGet.org上のパッケージ所有者は`Immutive`です。
-
-### GitHub Releaseからの導入
-
-利用する[GitHub Release](https://github.com/Immutive/ValueCollections/releases)から`.nupkg`と`SHA256SUMS`をダウンロードします。チェックサムを確認し、パッケージをローカルのディレクトリに置きます。そのディレクトリをNuGetのパッケージソースとして登録し、取得した版を指定します。
-
-```bash
-dotnet nuget add source /absolute/path/to/packages --name ImmutiveReleases
-dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
-```
-
-ディレクトリと`RELEASE_VERSION`を実際の値に置き換えてください。依存パッケージを復元するため、nuget.orgなどのソースも有効にします。GitHub ReleaseのダウンロードURL自体はNuGetフィードではありません。Visual StudioではNuGetパッケージマネージャーの「パッケージソース」に同じローカルディレクトリを登録できます。
-
-[リリースワークフロー](releasing.md)は、現行.NETとWindowsの.NET Frameworkでパッケージを検証してから、バージョン付きのGitHub Releaseへ添付します。NuGet.orgの正式版はこのアーカイブを再ビルドせず公開し、公開フィードで所有者・署名・内容一致・Source Link・隔離consumerの実行を検証します。NuGet.orgでリポジトリ署名が付与されるため、GitHub Releaseのアーカイブのチェックサムは公開フィードの署名付きパッケージとは異なります。開発用パッケージは`python3 eng/validate.py`で生成し、CIのartifactとして保持します。
-
-ソースとパッケージにはApache-2.0を適用します。アーカイブに`LICENSE`と`NOTICE`を含め、NuGetのライセンス式は`Apache-2.0`です。
+ソースとパッケージには Apache-2.0 を適用し、アーカイブに `LICENSE` と `NOTICE` を含めます。
 
 ## ライブラリのソースコードをデバッグする
 

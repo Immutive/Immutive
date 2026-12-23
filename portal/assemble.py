@@ -69,7 +69,6 @@ def check_links(root, files, base="/", *, with_product=False):
             parser.close()
             pages[name] = parser
     if "lookup.js" in files:
-        guides = PROJECT_SV if with_product else "https://immutive.github.io/StructuralView/"
         for lang in ("en", "ja"):
             key = f"catalog.{lang}.json"
             require(key in files, f"Missing {key}")
@@ -79,8 +78,8 @@ def check_links(root, files, base="/", *, with_product=False):
                 require(isinstance(row, list) and len(row) == 5 and all(isinstance(v, str) for v in row),
                         "Invalid search entry")
                 title, group, channel, target, _ = row
-                require(title and group and channel in ("stable", "dev", "candidate", "guide"), "Invalid result")
-                require(target and (target.startswith(("https://github.com/Immutive/", guides)) or
+                require(title and group and channel in ("stable", "dev", "candidate", "guide", "archive"), "Invalid result")
+                require(target and (target.startswith(("https://github.com/Immutive/Immutive/", PROJECT_SV)) or
                         not urlsplit(target).scheme and not target.startswith(("/", "."))), "Invalid search target")
                 require(target.startswith("quality/") == (channel == "candidate"), "Mixed quality channel")
                 pages["index.html"].targets.append(target)

@@ -128,6 +128,8 @@ class Boundaries(unittest.TestCase):
                 suffix = ".Analyzers" if key == r.IMM else ""
                 archive.writestr(f"{folder}/{package}{suffix}.dll", b"MZ")
                 metadata = dependency
+                if key == r.VC and "projectUrl" not in metadata:
+                    metadata += f"<projectUrl>{r.VC_PROJECT_URL}</projectUrl>"
                 for name in r.EXPECTED[package]:
                     floor = r.read(r.ROOT / r.SV_ROOT / "eng/products.json")[r.SV]["invariantsMinimum"]
                     required = floor if name == "Immutive.Invariants" else version
@@ -137,6 +139,12 @@ class Boundaries(unittest.TestCase):
                   <repository url="{r.REPOSITORY}" commit="{commit}"/>{metadata}
                   </metadata></package>""")
         return feed
+
+    def test_retired_project_page_is_not_a_release_target(self):
+        feed = self.create_feed(r.VC, "1.2.3", "a"*64,
+                                "<projectUrl>https://github.com/Immutive/ValueCollections</projectUrl>")
+        with self.assertRaisesRegex(ValueError, "project URL"):
+            r.candidate(self.rules, r.VC, "1.2.3", feed, "a"*64, "valuecollections/v1.2.3")
 
     def test_four_release_groups(self):
         for key in self.rules:

@@ -25,7 +25,7 @@
 {% set chooser %}
 <select id="version" aria-label="{{ t('Version','バージョン') }}" disabled><option>{{ t('Development','開発版') if version=='next' else 'v'+version }}</option></select>
 {% endset %}
-{{ brand.header(lang, identity, navigation, alternate, chooser, repo)|safe }}
+{{ brand.header(lang, identity, navigation, alternate, chooser, tree)|safe }}
 <aside id="version-note" hidden></aside>
 <main id="main" class="wrap" tabindex="-1">
 {% if home %}
@@ -40,7 +40,7 @@
     </nav>
   </div>
   <figure class="preview">
-    <figcaption>{{ t('Core example · Compare two lists of points by ID', 'Core の実行例 · 点を ID で照合して比較') }}</figcaption>
+    <figcaption>{{ t('Core excerpt · Compare two Data snapshots by point ID', 'Core の抜粋 · 前後の Data を点の ID で照合') }}</figcaption>
     <pre tabindex="0"><code>{{ prepared.basicBoth|safe }}</code></pre>
     <table aria-label="{{ t('Changes to the X coordinates in the original example','最初の例で変わった X 座標') }}">
       <thead><tr><th scope="col">Id</th><th scope="col">{{ t('Field','項目') }}</th><th scope="col">{{ t('Before','変更前') }}</th><th scope="col">{{ t('After','変更後') }}</th></tr></thead>
@@ -66,7 +66,7 @@
 {% elif demo %}
 <div class="intro">
   <div><h1>{{ t('Review service settings','サービス設定を操作する') }}</h1>
-  <p>{{ t('The payment API needs a longer timeout on /pay. What else differs from production?', '決済 API の /pay で待ち時間を延ばす変更案です。本番と比べて、ほかに何が変わりましたか？') }}</p></div>
+  <p>{{ t('Each Service contains routes. Compare the before and after settings by route ID. What changed on /pay besides the timeout?', 'Service はルートの一覧を持ちます。変更前後をルート ID で照合し、/pay の待ち時間以外の変更を探します。') }}</p></div>
   <div class="actions"><button id="reset" aria-label="{{ t('Reset','リセット') }}">{{ icon('reset',16) }} {{ t('Reset','リセット') }}</button>
   <a class="button" aria-label="{{ t('Sample project','プロジェクト') }}" href="{{ base }}sample.zip?rev={{ hashes['sample.zip'] }}" download>{{ icon('download') }} {{ t('Sample project','プロジェクト') }}</a></div>
 </div>
@@ -101,7 +101,7 @@
         <a rel="next" href="{{ local }}{{ (following or 'api') + '/' }}">{{ chapters[following] if following else t('API reference','API リファレンス') }} →</a>
       </nav>
       {% endif %}
-      <div class="article-source"><a href="{{ repo+'/tree/'+sha+'/src' if api else github+'/website/content/'+route+('.ja' if lang=='ja' else '')+'.md' }}">{{ t('View source','原稿・ソース') }} ↗</a></div>
+      <div class="article-source"><a href="{{ tree+'/src' if api else github+'/website/content/'+route+('.ja' if lang=='ja' else '')+'.md' }}">{{ t('View source','原稿・ソース') }} ↗</a></div>
     </article>
     {% if toc %}<nav class="toc" aria-label="{{ t('On this page','このページの内容') }}">
       <strong>{{ t('On this page','このページの内容') }}</strong>
@@ -112,9 +112,9 @@
 </main>
 <footer class="wrap">
   {{ brand.footer_brand(products['Immutive'], 'StructuralView')|safe }}
-  <a href="{{ repo }}/tree/{{ sha }}">{{ t('Build','ビルド') }} {{ sha[:8] }}</a>
-  <a href="{{ repo }}/tags">{{ t('Releases & tags','リリースとタグ') }}</a>
-  <a href="{{ repo }}">GitHub</a>
+  <a href="{{ tree }}">{{ t('Build','ビルド') }} {{ sha[:8] }}</a>
+  <a href="{{ repo }}/releases">{{ t('Releases','リリース') }}</a>
+  <a href="{{ tree }}">GitHub</a>
   <a href="{{ github }}/LICENSE">MIT</a>
 </footer>
 <dialog id="search" aria-label="{{ t('Search this version','この版を検索') }}">

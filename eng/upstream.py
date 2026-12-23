@@ -1,4 +1,5 @@
 """Read-only audit of legacy product repositories after development moves to the monorepo."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -111,9 +112,15 @@ def reviewed_notices(data, fetch=get):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--legacy", action="store_true", help="Also reconcile live branches before retirement")
+    args = parser.parse_args()
     data = json.loads((HERE / "upstream.json").read_bytes(), object_pairs_hook=provenance.unique)
     verify_imports(data, provenance.manifest())
-    return monitor(reviewed_notices(data))
+    if args.legacy:
+        return monitor(reviewed_notices(data))
+    print("PASS import ancestry for both legacy repositories (local Git objects)")
+    return 0
 
 
 if __name__ == "__main__":

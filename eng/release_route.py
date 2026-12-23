@@ -137,9 +137,42 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
     return digest
 
 
+def release_notes(folder, expected, key, version, commit, tags):
+    """Render a review copy only. The release manifest and assets stay byte-for-byte intact."""
+    verify(folder, expected, key, version, "github-release", commit, tags)
+    product = route.manifest()[key]
+    title = product["packages"][0].removeprefix("Immutive.")
+    prefix = product["tagPrefix"]
+    prior = [t for t in tags if t.startswith(prefix)]
+    previous = max(prior, key=lambda t: tuple(map(int, t[len(prefix):].split("."))), default=None)
+    lines = [
+        f"# {title} {version}", "",
+        "**下書き / Draft** · GitHub Release と NuGet.org の公開は未確認です。"
+        " Publication on each channel must be verified separately.", "",
+        "## 更新の判断 / Upgrade guide", "",
+        "- 対象者と変更点 / Who benefits and what changed — …",
+        "- 互換性・移行例 / Compatibility and migration example — …",
+        "- 必要な依存版 / Minimum dependencies — …",
+        "- 制約・未確認事項 / Limitations and unverified scenarios — …", "",
+        "## 検証した候補 / Tested candidate", "",
+        f"- Tag: `{prefix}{version}`",
+        f"- [Source]({route.REPOSITORY}/tree/{commit}/{product['root']}) · `{commit}`",
+    ]
+    if previous:
+        lines.append(f"- [Compare from {previous}]({route.REPOSITORY}/compare/{previous}...{commit})")
+    lines += [
+        f"- `release.json` SHA-256: `{expected}`", "",
+        "| Package | 候補の品質記録 / Candidate evidence |",
+        "| --- | --- |",
+    ]
+    for name in product["packages"]:
+        lines.append(f"| `{name}.{version}.nupkg` | `{name}.json` |")
+    return "\n".join(lines)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=("rehearse", "prepare", "verify"))
+    p.add_argument("action", choices=("rehearse", "prepare", "verify", "notes"))
     p.add_argument("--commit", required=True)
     p.add_argument("--feed", type=Path)
     p.add_argument("--out", type=Path)
@@ -167,6 +200,11 @@ def main():
         return
     require(args.product and args.version and args.destination and args.out, "Incomplete request")
     request = (args.product, args.version, args.destination, args.commit, tags)
+    if args.action == "notes":
+        require(args.destination == "github-release" and args.digest and not args.feed,
+                "Notes require the digest of a GitHub Release candidate")
+        print(release_notes(args.out, args.digest, args.product, args.version, args.commit, tags))
+        return
     if args.action == "prepare":
         require(args.feed and not args.digest, "Provide the tested feed")
         rows = inventory(args.feed, args.commit)[args.product]

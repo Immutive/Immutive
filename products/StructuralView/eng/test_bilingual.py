@@ -189,9 +189,9 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"](docs/{name})", intro)
                 self.assertIn(f"](overview{locale}.md)", index)
                 overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
-                version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", intro)
-                group = "" if version.startswith("0.") else "structuralview/"
-                prefix = f"https://github.com/Immutive/StructuralView/blob/{group}v{version}/docs/overview{locale}.md#"
+                version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", overview)
+                revision = "3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03" if version == "0.4.0" else f"structuralview/v{version}"
+                prefix = f"https://github.com/Immutive/Immutive/blob/{revision}/docs/overview{locale}.md#"
                 targets = set(re.findall(re.escape(prefix) + r"([^)]+)\)", intro))
                 required = ({"公開版を追加する", "ソースからパッケージを作る"} if locale else
                             {"install-the-published-version", "build-the-package-from-source"})
@@ -200,8 +200,11 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertNotIn("```csharp", intro)
                 self.assertIn("```csharp", overview)
                 install, = re.findall(r"^```sh\n(.*?)^```", intro, re.M | re.S)
-                self.assertIn("dotnet package add Immutive.StructuralView ", install)
-                self.assertIn(f"```sh\n{install}```", overview)
+                self.assertEqual(install, "dotnet run --project website/quickstart\n")
+                self.assertNotIn("dotnet package add", intro)
+                guide = (self.root / f"website/content/guide{locale}.md").read_text(encoding="utf-8")
+                self.assertIn(f"```sh\n{install}```", guide)
+                self.assertIn("https://immutive.github.io/Immutive/StructuralView/next/sample.zip", intro)
 
     def test_release_installation_uses_the_same_published_version_in_both_languages(self):
         for suffix in (".md", ".ja.md"):
@@ -212,7 +215,10 @@ class GuideEntryTests(unittest.TestCase):
                 with self.subTest(page=name + suffix):
                     page = (self.root / (name + suffix)).read_text(encoding="utf-8")
                     self.assertIn(f"](https://www.nuget.org/packages/{package}/{version})", page)
-                    if name == "docs/quick-start":
+                    if name == "README":
+                        self.assertIn("非掲載" if suffix == ".ja.md" else "unlisted", page)
+                        self.assertIn("/Immutive/Immutive/blob/", page)
+                    elif name == "docs/quick-start":
                         self.assertIn(f"--version {version} --source https://api.nuget.org/v3/index.json\n", page)
                     else:
                         self.assertIn(f"\ndotnet package add {package} --version {version}\n", page)

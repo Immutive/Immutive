@@ -22,7 +22,7 @@ This sheet is for the facilitator. Share **one starting URL and one prompt** wit
 | E | [Editing guide](https://immutive.github.io/StructuralView/next/editing/) | The front and back layers both have a point named A. Change X to 25 on the back layer only. Show how to identify the intended point if the layers change order. |
 | G | [Proposal to revise](https://immutive.github.io/StructuralView/next/playground/?tab=edit) | Try saving a maximum of zero payment attempts, then change it to two. How would you handle a save that the storage service rejects once? Compare the result with production. |
 
-Run D and E on builds whose download includes `website/sample/Lists.cs`. Keep code comprehension separate from [device checks](https://github.com/Immutive/StructuralView/issues/191) for each UI.
+Run D and E on builds whose download includes `website/sample/Lists.cs`. Keep code comprehension separate from [device checks](https://github.com/Immutive/Immutive/issues/10) for each UI.
 
 To investigate whether readers can find the right page, give the same prompt to another first-time visitor starting from the home page. Record this attempt separately from sessions that started on the relevant page.
 

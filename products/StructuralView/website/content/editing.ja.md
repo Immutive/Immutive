@@ -4,10 +4,10 @@
 
 ## UI を使わずに座標を 1 つ変える {#point}
 
-モデルのプロジェクトで [`Immutive.StructuralView.Editing`](../guide/#packages) を参照します。NuGet では [Core](../core/) と生成器、[Validation](../validation/)、さらに Validation の依存先の [Invariants](../invariants/) も入ります。
+モデルのプロジェクトで [`Immutive.StructuralView.Editing`](../guide/#packages) を参照します。[Core](../core/) と生成器、[Validation](../validation/)、さらに Validation の依存先の [Invariants](../invariants/) を使います。
 
 <!-- next -->
-Editing は v1.0 に向けて[検証中](https://github.com/Immutive/StructuralView/issues/171)です。[同じ版の開発ソース](../guide/#packages)を使ってください。
+Editing は v1.0 に向けて[検証中](https://github.com/Immutive/Immutive/issues/9)です。[同じ版の開発ソース](../guide/#packages)を使ってください。
 <!-- /next -->
 
 [`Data`](../concepts/#model) の `[GenerateStructureSchema("data")]` に [`GenerateStructureEdits`](../api/generatestructureeditsattribute/) を併記します。[入力](../concepts/#inputs) `before` には点 A (10, 1) と B (20, 2) が入っています。

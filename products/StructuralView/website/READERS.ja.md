@@ -22,7 +22,7 @@
 | E | [編集ガイド](https://immutive.github.io/StructuralView/next/ja/editing/) | 前面と背面のレイヤーに点 A があります。背面だけ X を 25 にしてください。レイヤーの順番が変わっても訂正先が分かる理由を示してください。 |
 | G | [訂正する申請案](https://immutive.github.io/StructuralView/next/ja/playground/?tab=edit) | 決済の最大試行回数を 0 にして保存を試し、次に 2 に直してください。保存先が一度だけ断ったとき、どう対応しますか。最後に本番の設定と比べてください。 |
 
-D と E はサンプルに `website/sample/Lists.cs` を含む版で行います。コードの理解と各 UI の[実機確認](https://github.com/Immutive/StructuralView/issues/191)を分けます。
+D と E はサンプルに `website/sample/Lists.cs` を含む版で行います。コードの理解と各 UI の[実機確認](https://github.com/Immutive/Immutive/issues/10)を分けます。
 
 目的のページを発見できるかも調べる場合は、別の初見の人に同じ課題をトップから渡します。自分で探す場合と、該当ページから始めた場合を別に記録します。
 

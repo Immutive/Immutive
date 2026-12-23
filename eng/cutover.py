@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 from urllib.error import HTTPError
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 if __package__:
     from . import provenance, upstream
@@ -20,6 +21,27 @@ check = provenance.check
 
 def read(name):
     return json.loads((HERE / name).read_bytes(), object_pairs_hook=provenance.unique)
+
+
+def assets(path=HERE.parent / "evidence/legacy-assets.zip"):
+    frozen = read("cutover.json")["assets"]
+    tags = read("provenance.json")["imports"]
+    check(set(frozen) == set(SOURCES), "Missing historical product")
+    for repo in frozen:
+        check(set(frozen[repo]) == set(tags[repo]["tags"]), f"Missing historical tag for {repo}")
+    expected = {f"{repo}/{tag}/{name}": digest for repo, versions in frozen.items()
+                for tag, files in versions.items() for name, digest in files.items()}
+    check(path.is_file() and not path.is_symlink(), "Missing release archive")
+    with ZipFile(path) as archive:
+        check(len(archive.namelist()) == len(expected) == 19 and set(archive.namelist()) == expected.keys(),
+                "Unexpected release inventory")
+        check(sum(row.file_size for row in archive.infolist()) <= 16 * 1024**2, "Oversized archive")
+        result = {}
+        for name, digest in expected.items():
+            data = archive.read(name)
+            check(sha256(data).hexdigest() == digest, f"Historical asset mismatch: {name}")
+            result[name] = data
+    return result
 
 
 def digest(repo, tag, name):
@@ -129,19 +151,31 @@ def retained(fetch=upstream.get, hash_asset=digest):
     archive = fetch("StructuralView", "branches/sv-pages-archive")["commit"]["sha"]
     check(archive == "8c78cbcb2a141e0f4ad2e3cabb6bcfa68e84597dc258b6f2ee0d55b393e679b7",
           "Repeat Pages recovery on the current archive before retirement")
+    destination(fetch)
+
+
+def destination(fetch=upstream.get):
+    frozen = read("cutover.json")
     rules("Immutive", fetch)
     old_names = {"refs/tags/" + tag for tags in frozen["assets"].values() for tag in tags}
     check(not old_names.intersection(item["ref"] for item in fetch("Immutive", "git/matching-refs/tags/")),
-          "Historical unprefixed tags must remain on their original repositories")
-    print("PASS legacy assets and tag targets. No release or publication requested.")
+          "Do not recreate historical unprefixed tags on the destination")
+    print("PASS destination protections and tag namespace")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--before-cutover", action="store_true", help="Compare the frozen pre-migration state")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--legacy", action="store_true", help="Also inspect the old repositories before removal")
+    mode.add_argument("--before-cutover", action="store_true", help="Compare the frozen pre-migration state")
     args = parser.parse_args()
     observe()
     if args.before_cutover:
         inspect()
-    else:
+    elif args.legacy:
         retained()
+    else:
+        provenance.history(provenance.manifest())
+        upstream.verify_imports(read("upstream.json"), provenance.manifest())
+        print(f"PASS {len(assets())} historical release assets and all tag targets")
+        destination()

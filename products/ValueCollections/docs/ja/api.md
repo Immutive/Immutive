@@ -87,7 +87,7 @@ Sorted系では安定した全順序が必要で、`Compare(x,y) == 0` と等価
 
 .NET Frameworkの標準ハッシュでは、数値の等価性が同じとみなすNaNのpayloadから異なるハッシュ値が得られる場合があります。このデータを扱う場合は、最初の構築時から専用Comparerを選択します。不整合な比較方針で構築済みのハッシュテーブルは、適合するComparerで再構築してから所有権を移管してください。
 
-実行可能な[浮動小数点のサンプル](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)を参照してください。
+実行可能な[浮動小数点のサンプル](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/examples/Recipes/Recipes.cs)を参照してください。
 
 所有権移管の前提条件も適用されます。実行環境の検証範囲は[対応環境](compatibility.md)を参照してください。
 
@@ -175,6 +175,6 @@ HashストレージはBuilderが所有するテーブルをコピーせずに移
 
 成功すると入力変数は空のインスタンスへ置き換わります。HashSet／Dictionaryの空インスタンスも元のComparerを保持します。入力がnullの場合は、引数名`source`の`ArgumentNullException`を送出します。移管先は元のテーブル容量も保持し、要素のディープコピーはしません。`List<T>`を直接移管するファクトリーはなく、通常の変換で独立したスナップショットを構築します。
 
-実行可能な[外部ストレージ移管のサンプル](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)を参照してください。
+実行可能な[外部ストレージ移管のサンプル](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/examples/Recipes/Recipes.cs)を参照してください。
 
 **移管するストレージを、呼び出し側が独占して所有していることが前提です。** 移管後は、同じストレージを変更できる別の参照・Span・Memoryビューを使用せず、移管した配列をプールに返却しないでください。外部から変更するとスナップショットの不変性が壊れ、キャッシュ済みのハッシュや、他のコレクションのキーとしての利用も不整合になります。`ref`で1変数を空にしても、別の参照が存在しないことは保証されず、C#やVC001もすべての参照を検証しません。この前提を保証できない場合は、コピーするコンストラクターを使用します。ライブラリのBuilderの`MoveToImmutable()`では、この所有権を内部で管理します。

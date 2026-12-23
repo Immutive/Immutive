@@ -3,18 +3,20 @@ using Immutive.StructuralView;
 
 namespace Basics;
 
-#if EDITING
-[GenerateStructureEdits]
-#endif
 // <snippet basicModel>
-[GenerateStructureSchema("data")]
-public sealed record Data(
-    ImmutableArray<Item> Items);
+public sealed record Point(int X, int Y);
 public sealed record Item(
     [property: StructureSchemaKey] string Id,
     Point Position);
-public sealed record Point(int X, int Y);
+[GenerateStructureSchema("data")]
+public sealed partial record Data(
+    ImmutableArray<Item> Items);
 // </snippet>
+
+#if EDITING
+[GenerateStructureEdits]
+public sealed partial record Data;
+#endif
 
 internal sealed record BasicChange(string Id, int Before, int After);
 internal sealed record BasicResult(

@@ -16,8 +16,7 @@ from markupsafe import Markup, escape
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import CSharpLexer
-from branding import brand, dress_report, products
-from sample_build import TESTED_CORE
+from branding import REPO, brand, dress_report, product_source, products
 from releases import COMMIT, VERSION
 
 HERE = Path(__file__).resolve().parent
@@ -25,7 +24,6 @@ ROOT = HERE.parent
 sys.path.append(str(ROOT / "eng"))
 from package_set import DEPENDENCIES, INVARIANTS, NAME, EDITING, VALIDATION, project_name  # noqa: E402
 
-REPO = "https://github.com/Immutive/StructuralView"
 from package_guides import LABEL, UI, navigation, diagram, package_table, ui_snippets  # noqa: E402
 import search_index  # noqa: E402
 
@@ -91,8 +89,6 @@ def guide(ctx):
                 code_block(f"dotnet package add {name} --version {ctx['invariants_version'] if name == INVARIANTS else version}", "sh")
                 for name in ctx["packages"])
         text = text.replace("{{references}}", result)
-    if route == "invariants" and ctx["invariants_release"]:
-        text = text.replace("/releases/tag/v{{version}}", "/releases/tag/invariants/v" + ctx["invariants_version"])
     if route == "invariants" and ctx["invariants_quality"]:
         text = text.replace("({{github}}/eng/quality/README.md)",
                             "(" + ctx["base"] + "quality/invariants/report.html)")
@@ -100,9 +96,10 @@ def guide(ctx):
         text = text.replace("{{diagram}}", diagram(ctx))
     if "{{packages}}" in text:
         text = text.replace("{{packages}}", package_table(ctx))
-    for key, value in {"base": ctx["base"], "github": ctx["github"], "version": version, "testedCore": TESTED_CORE,
+    for key, value in {"base": ctx["base"], "github": ctx["github"], "version": version,
+                       "invariantsVersion": ctx["invariants_version"],
                        "repozip": ctx["repo"] + "/archive/" + ctx["sha"] + ".zip",
-                       "tree": ctx["repo"] + "/tree/" + ctx["sha"], "install": code_block("dotnet run --project website/sample", "sh")}.items():
+                       "tree": ctx["tree"], "install": code_block("dotnet run --project website/sample", "sh")}.items():
         text = text.replace("{{" + key + "}}", value)
     if re.search(r"{{|<!-- /?(?:next|stable|ui|core|invariants|editing|validation|blazor|winforms|wpf) -->", text):
         raise ValueError(f"{route}: unexpanded template")
@@ -215,9 +212,10 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
                        version=version, packages=packages, sha=sha, editing=editing,
                        overview=overview(packages, t), hashes=hashes,
-                       invariants_release=invariants, invariants_version=invariants["version"] if invariants else version,
+                       invariants_version=invariants["version"] if invariants else version,
                        invariants_quality=report.is_file(),
-                       repo=REPO, github=f"{REPO}/blob/{sha}", snippets=snippets, runtime=runtime,
+                       repo=REPO, github=product_source(sha), tree=product_source(sha, "tree"),
+                       snippets=snippets, runtime=runtime,
                        initial=initial if route else simple_result, prepared=review if route else basic,
                        home=not route, demo=route in ("", "playground"))
             toc = []

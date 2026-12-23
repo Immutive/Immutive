@@ -4,6 +4,8 @@
 
 ## モデルと規則を定義する {#model}
 
+以下は [Program.cs]({{github}}/website/invariants/Program.cs) の抜粋です。`DeliveryWindow` が時間帯を、`Text` が翻訳リソースを表します。開始を `Start`、終了を `End` として、`InOrder` で前後関係を調べます。
+
 {{code:invariantModel}}
 
 最上位に非ジェネリックな `sealed partial class` または位置パラメーターのない `sealed partial record` を 1 か所で宣言します。生成器が非公開のコンストラクターと 2 つの公開ファクトリを追加します。
@@ -18,7 +20,14 @@
 
 ## ファクトリを選ぶ {#create}
 
+次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。
+
 {{code:invariantCreate}}
+
+```text
+10–20
+Order: Start, End
+```
 
 違反を例外として扱うなら [`Create`](../api/generator/#Create) を使います。失敗時は [`InvariantException`](../api/invariants-invariantexception/) が発生します。画面から入力を受け取るなら、[`TryCreate`](../api/generator/#TryCreate) で成否と[違反一覧](../api/invariants-violation/)を一度に取得できます。
 
@@ -90,7 +99,7 @@ dotnet run --project website/invariants
 ```
 
 <!-- next -->
-この例は開発版のソースを使います。ライブラリと生成器の参照方法は `website/invariants/Factories.csproj` で確認できます。公開済みの Core 単体には、このファクトリを生成する機能はありません。
+この例は開発版のソースを使います。ライブラリと生成器の参照方法は `website/invariants/Factories.csproj` で確認できます。ファクトリは Invariants の生成器が作ります。
 <!-- /next -->
 <!-- stable -->
 モデルを宣言するプロジェクトに [`Immutive.Invariants`](../guide/#packages) を追加します。生成器とアナライザーが同梱されています。
@@ -107,8 +116,8 @@ dotnet run --project website/invariants
 [計測結果と再現手順]({{github}}/eng/quality/README.md)では、.NET 10 と 11 で検査したランタイムの行・分岐、40 型の生成量、利用側の DLL と IL、手書き版に対するビルド時間を確認できます。IL は DLL の内数です。時間比は計測環境での比較値です。
 
 <!-- next -->
-このページは開発候補を対象とします。公開版の保証範囲は、版を選び直して確認してください。
+このページの検査対象は開発候補です。公開版の保証範囲には含まれません。
 <!-- /next -->
 <!-- stable -->
-[GitHub Release の対象パッケージと検証記録](https://github.com/Immutive/StructuralView/releases/tag/v{{version}})を確認してください。配布前の計測結果をそのまま示します。NuGet のリポジトリ署名付きファイルとはハッシュが異なります。
+[GitHub Release の対象パッケージと検証記録](https://github.com/Immutive/Immutive/releases/tag/invariants/v{{invariantsVersion}})を確認してください。配布前の計測結果をそのまま示します。NuGet のリポジトリ署名付きファイルとはハッシュが異なります。
 <!-- /stable -->

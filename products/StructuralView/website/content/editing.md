@@ -4,10 +4,10 @@ Keep unfinished input, [undo changes](#history) and [retry a rejected save](#com
 
 ## Change one coordinate without a UI {#point}
 
-Reference [`Immutive.StructuralView.Editing`](../guide/#packages) in the model project. NuGet brings in [Core](../core/), its generator, [Validation](../validation/) and, through Validation, [Invariants](../invariants/).
+Reference [`Immutive.StructuralView.Editing`](../guide/#packages) in the model project. This depends on [Core](../core/), its generator, [Validation](../validation/) and, through Validation, [Invariants](../invariants/).
 
 <!-- next -->
-Editing is [under evaluation for v1.0](https://github.com/Immutive/StructuralView/issues/171). Use [matching development sources](../guide/#packages).
+Editing is [under evaluation for v1.0](https://github.com/Immutive/Immutive/issues/9). Use [matching development sources](../guide/#packages).
 <!-- /next -->
 
 Add [`GenerateStructureEdits`](../api/generatestructureeditsattribute/) alongside `[GenerateStructureSchema("data")]` on [`Data`](../concepts/#model). The [input](../concepts/#inputs) `before` contains A (10, 1) and B (20, 2).

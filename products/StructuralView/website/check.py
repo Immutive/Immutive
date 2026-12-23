@@ -105,7 +105,7 @@ def check_pages(site, pages, version, packages, invariants=None):
         for tag, url in page.links:
             if url and urlsplit(url).scheme in ("https", "http", "mailto", "data"):
                 if version != "next":
-                    require("/Immutive/StructuralView/blob/main/" not in url, f"{path}: {url} tracks main")
+                    require("/Immutive/Immutive/blob/main/products/StructuralView/" not in url, f"{path}: {url} tracks main")
                 continue
             target = check_target(site, pages, path, url)
             if tag == "a" and target in pages and language(target) == lang:
@@ -140,12 +140,17 @@ def check_pages(site, pages, version, packages, invariants=None):
     if editing:
         first["editing"] = ["basicEdit", "listModel", "listEdit", "layers", "nestedEdit"]
     for chapter, keys in first.items():
-        actual = pages[chapter + "/index.html"].blocks[:len(keys)]
+        blocks = pages[chapter + "/index.html"].blocks
+        if chapter == "invariants":
+            require(blocks[2].strip() == "10–20\nOrder: Start, End", "Unexpected factory output")
+            blocks = blocks[:2] + blocks[3:]
+        actual = blocks[:len(keys)]
         require([line.strip() for line in actual] == [snippets[key] for key in keys],
                 f"{chapter}: introductory examples do not match the executable snippets")
-    require(snippets["basicModel"].startswith('[GenerateStructureSchema(')
-            and 'StructureSchemaKey' in snippets["basicModel"],
-            "Introduce schema generation and key selection before optional editing")
+    model = snippets["basicModel"]
+    require(model.startswith("public sealed record Point(") and "StructureSchemaKey" in model
+            and '[GenerateStructureSchema("data")]' in model and "GenerateStructureEdits" not in model,
+            "Introduce the point, key and generated schema before optional editing")
     examples = [line.strip() for line in pages["examples/index.html"].blocks]
     require(examples[:3] == [snippets[key] for key in ("model", "inputs", "both")],
             "Introduce the application model before comparing service configurations")
@@ -154,6 +159,8 @@ def check_pages(site, pages, version, packages, invariants=None):
             "Show the concrete return type for every comparison scope")
     require("dotnet run --project website/quickstart" in guide and snippets["starter"] in guide,
             "Missing runnable Core example from the download")
+    require(guide.index(snippets["starter"]) < guide.index("dotnet run --project website/quickstart")
+            < guide.index("A: 10 -> 15\nB: 20 -> 25"), "Explain the example before running it and showing output")
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
     installs = [line for line in guide if line.startswith("dotnet package add Immutive.")]
     inv_version = invariants["version"] if invariants else version
@@ -165,7 +172,7 @@ def check_pages(site, pages, version, packages, invariants=None):
         require(report["package"] == "Immutive.Invariants" and report["version"] == inv_version
                 and report["commit"] == invariants["sha"], "Invariants quality evidence mismatch")
         for lang in ("", "ja/"):
-            url = f"https://github.com/Immutive/StructuralView/releases/tag/invariants/v{inv_version}"
+            url = f"https://github.com/Immutive/Immutive/releases/tag/invariants/v{inv_version}"
             require(("a", url) in pages[lang + "invariants/index.html"].links, "Incorrect Invariants release link")
     require(installs == expected, f"{version}: check package installation commands {installs}")
 

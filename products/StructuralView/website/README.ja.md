@@ -2,6 +2,10 @@
 
 [English](README.md) · [運用と復旧](operations.ja.md) · [外部サイトでの調査](research.ja.md) · [API 生成](reference/README.ja.md) · [設計課題 #242](https://github.com/Immutive/StructuralView/issues/242)
 
+## 使用例の順序
+
+まず目的と型を示し、明示した `Main` に入力、操作、出力を順に置きます。抜粋には必要な前提と実行例へのリンクを添えます。日英のガイドとダウンロードには同じ `website/quickstart/Program.cs` を載せ、表示順のままビルドして結果を照合します。
+
 ## 読者の問いから設計する
 
 最初に ID と座標だけの一覧を使う。スカラー（`Id`、`X`、`Y`）、グループ（`Position`）、繰り返し（`Items`）の 3 種類を、C# の宣言とツリーで対応させる。選択、読み取り、比較にも同じ点の一覧を使う。
@@ -79,7 +83,7 @@
 1. 読者の問いと誤解しやすい反例を決める。機能を増やすたびに項目や分類を追加せず、既存の例で表せるか判断する。モデルや操作は [sample](sample/) に書き、`Program.cs` で期待値を検査する。C# の抜粋は `// <snippet name>` と `// </snippet>` で囲む。
 2. [原稿](content/)の同名の日英ペアに `{{code:name}}` を置く。見出し末尾は同じ `{#id}`。パッケージへの依存があれば `<!-- editing -->` と `<!-- /editing -->` 等で囲む。導入情報は `{{install}}` と `{{diagram}}`, `{{packages}}`, `{{references}}` を使い、最新版を本文に転記しない。生成時に必要なパッケージは配布物に合わせる。
 3. [API 更新手順](reference/README.ja.md)と [生成と版管理](operations.ja.md)に従って `python eng/dev.py check quick` と `python eng/dev.py check website` を実行する。トップは「B のみ」で「B は変更しない」を選んだ場合も含め、全 6 通りの結果を C# と照合する。Playground は WASM とコンソールの結果を照合する。リンク、言語、検索、実際の表示を確認する。版をまたぐ変更は訂正・復旧を試す。
-4. 採用範囲は [#16](https://github.com/Immutive/StructuralView/issues/16)、編集は [#171](https://github.com/Immutive/StructuralView/issues/171)、実機は [#191](https://github.com/Immutive/StructuralView/issues/191) で確認する。開発版での検証だけでは安定化の根拠にしない。
+4. 採用範囲は [#8](https://github.com/Immutive/Immutive/issues/8)、編集は [#9](https://github.com/Immutive/Immutive/issues/9)、実機は [#10](https://github.com/Immutive/Immutive/issues/10) で確認する。開発版での検証だけでは安定化の根拠にしない。
 
 ### 共通デザインと単独ビルド
 

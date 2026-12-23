@@ -12,9 +12,9 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 if __package__:
-    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID
+    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, VC_PROJECT_URL
 else:
-    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID
+    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, VC_PROJECT_URL
 
 ROOT = Path(__file__).resolve().parents[1]
 SV, INV, VC, IMM = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability")
@@ -249,6 +249,9 @@ def candidate(products, key, version, feed, head, tag=None):
                 require(node.text == value, f"Unexpected {field} in {package}")
             repo, = meta.findall("{*}repository")
             require(repo.get("commit") == head and repo.get("url") == REPOSITORY, "Unexpected candidate source")
+            if key == VC and tag is not None:
+                require([x.text for x in meta.findall("{*}projectUrl")] == [VC_PROJECT_URL],
+                        "Unexpected ValueCollections project URL")
             internal = [d for d in meta.findall(".//{*}dependency")
                         if d.get("id", "").casefold().startswith("immutive.")]
             require(sorted(d.get("id") for d in internal) == sorted(EXPECTED[package]),

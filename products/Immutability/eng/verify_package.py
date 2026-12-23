@@ -51,6 +51,7 @@ CASES = {
     "MapCase": (MUTABLE, "[Immutable] sealed record MapCase(Dictionary<string, int> Items);"),
     "SetCase": (MUTABLE, "[Immutable] sealed record SetCase(HashSet<int> Items);"),
     "View": (UNKNOWN, "[Immutable] sealed record View(IReadOnlyList<int> Items);"),
+    "Snapshot": (None, "[Immutable] sealed record Snapshot(ImmutableArray<int> Items);"),
     "SafeArray": (None, "[Immutable] sealed record SafeArray(ImmutableArray<Scalars> Items);"),
     "SafeList": (None, "[Immutable] sealed record SafeList(ImmutableList<Dates> Items);"),
     "ArrayOfLists": (MUTABLE, "[Immutable] sealed record ArrayOfLists(ImmutableArray<List<int>> Items);"),
@@ -144,6 +145,15 @@ def parse_sarif(report):
         check(actual[name] is None, f"Duplicate compiler event: {item}")
         actual[name] = code
     return actual
+
+
+def readme_example(markdown):
+    """Keep the advertised diagnostics tied to the compiled cases and their source order."""
+    snippet = markdown.split("```csharp\n", 1)[1].split("```", 1)[0]
+    rows = [line.split("//") for line in snippet.splitlines() if line.startswith("[Immutable]")]
+    actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
+    expected = [(CASES[name][1], CASES[name][0] or "OK") for name in ("OptedIn", "View", "Snapshot")]
+    check(actual == expected, "README must show the compiled violations before their correction")
 
 
 def self_tests():
@@ -258,6 +268,7 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     check(args.feed.is_absolute(), "Expected absolute feed path")
+    readme_example((Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8"))
     tests = self_tests()
     digest = inspect_package(args.feed, args.commit)
     sdks = [consume(args.feed, digest, *target) for target in SDKS]

@@ -182,7 +182,7 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
         start = base.path.rstrip("/") + "/"
         # This page is assembled outside the archive. The default version may predate the shared CSS.
         page = brand.not_found(start, start + "ja/", title="StructuralView",
-                               extra_html='<a href="https://github.com/Immutive/StructuralView/tags">v0 · GitHub tags</a>')
+                               extra_html='<a href="https://github.com/Immutive/Immutive/blob/main/docs/retirement.md">v0 · Archive</a>')
         (root / "404.css").write_text(brand.stylesheet(fonts="next/assets"), encoding="utf-8")
         (root / "404.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">

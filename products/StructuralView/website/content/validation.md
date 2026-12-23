@@ -4,7 +4,7 @@ Check an import or a saved snapshot in one call. **Validation** finds errors and
 
 ## Check a score before importing it {#standalone}
 
-Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. NuGet brings in [Core](../core/) for the schema and generator, and [Invariants](../invariants/) for checked construction.
+Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. This depends on [Core](../core/) for the schema and generator, and [Invariants](../invariants/) for checked construction.
 
 <!-- next -->
 For this development build use the [matching source projects](../guide/#packages). Released Core alone cannot run this example.

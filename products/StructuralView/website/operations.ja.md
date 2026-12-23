@@ -30,7 +30,7 @@ python -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 
 `http://127.0.0.1:3000/StructuralView/ja/` を開く。最初は `next/ja/` に移動する。例外的にシステムの Chromium を使うときは、版切替試験の環境変数 `CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定する。
 
-[Verify](../.github/workflows/verify.yml) は PR と main で日英の単一ビルドと複数版の試験を行う。仮想版は一時ディレクトリにだけ作る。同じ開発版を 3 つのパスに配置し、実際に C# を実行して版ごとの WebAssembly の取得先と、選択・言語の引き継ぎも確認する。ブラウザーで英語のガイドから旧版、日本語、最新版、開発版へ移動し、移動先にない編集ページの案内を確かめる。版順、訂正・復旧、新版の保持、破損、容量超過、配布物の不足を別途検査する。`--verify-core` は公開済み 0.4.0 の比較コードを検査する。v0 のページは作らない。旧 `?case=` と `?workflow=` から開くと新旧の題材の違いを明記する。移植しないパスには Pages の日英 404 画面で入口を案内する。過去資料は [タグ](https://github.com/Immutive/StructuralView/tags) に残る。
+[Verify](../.github/workflows/verify.yml) は PR と main で日英の単一ビルドと複数版の試験を行う。仮想版は一時ディレクトリにだけ作る。同じ開発版を 3 つのパスに配置し、実際に C# を実行して版ごとの WebAssembly の取得先と、選択・言語の引き継ぎも確認する。ブラウザーで英語のガイドから旧版、日本語、最新版、開発版へ移動し、移動先にない編集ページの案内を確かめる。版順、訂正・復旧、新版の保持、破損、容量超過、配布物の不足を別途検査する。`--verify-core` は公開済み 0.4.0 の比較コードを検査する。v0 のページは作らない。旧 `?case=` と `?workflow=` から開くと新旧の題材の違いを明記する。移植しないパスには Pages の日英 404 画面で入口を案内する。過去資料は [保管記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md) に残る。
 
 ## 入口と保管場所
 

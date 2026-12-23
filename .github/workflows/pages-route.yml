@@ -48,10 +48,22 @@ jobs:
           python3 -m unittest discover -s portal -p 'test_project*.py' -v
           python3 -m unittest discover -s portal -p test_production.py -v
           python3 -m pip install -r products/StructuralView/website/requirements.txt
-          python3 -m playwright install --with-deps chromium
-          sudo apt-get install -y fonts-noto-cjk
-          python3 eng/website_ci.py --project --output artifacts/structuralview
-          python3 portal/production.py build artifacts/project --product artifacts/structuralview --commit "$GITHUB_SHA"
+          # Project generation needs the Python packages above. Only the browser check needs Chromium.
+          (
+            python3 -m playwright install --with-deps chromium
+            sudo apt-get install -y fonts-noto-cjk
+          ) &
+          browser_setup=$!
+          (
+            python3 eng/website_ci.py --project --output artifacts/structuralview
+            python3 portal/production.py build artifacts/project --product artifacts/structuralview --commit "$GITHUB_SHA"
+          ) &
+          site_build=$!
+          # Join both processes even on failure. A bare wait would lose their exit codes.
+          status=0
+          wait "$browser_setup" || status=$?
+          wait "$site_build" || status=$?
+          if (( status != 0 )); then exit "$status"; fi
           python3 portal/browser.py artifacts/project --with-product
           python3 portal/production.py verify artifacts/project --commit "$GITHUB_SHA"
           sha256sum artifacts/project/portal.json >> "$GITHUB_STEP_SUMMARY"

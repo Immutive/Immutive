@@ -24,7 +24,7 @@
 ## 元に戻せるように準備する {#rollback}
 
 1. 旧版のパッケージ一覧、利用者の選択、スキーマ定義、業務規則の版、入力例と期待結果を別に残します。
-2. ヘッダーで移行先の版を選び、[パッケージ一覧](../guide/#packages)と[リリースノート](https://github.com/Immutive/StructuralView/releases)を確認します。各プロジェクトの版をそろえ、モデルとそれを使うすべてのプロジェクトを再ビルドします。
+2. ヘッダーで移行先の版を選び、[パッケージ一覧](../guide/#packages)と[リリースノート](https://github.com/Immutive/Immutive/releases)を確認します。各プロジェクトの版をそろえ、モデルとそれを使うすべてのプロジェクトを再ビルドします。
 3. 新旧両方のコードに同じ入力を渡し、キー、値の状態、変更、表示範囲を照合します。一覧を並べ替えた場合や点 A がない場合も試します。
 4. 確認を終えてから移行後の設定を別名で保存します。古いクライアントが残る間は、その版で読めるデータも保持してください。
 
@@ -59,4 +59,4 @@ v1.0 以降はサポート対象の公開範囲に [SemVer](https://semver.org/l
 ホストのテーマを適用するときは、ガイドに明記した設定を使います。内部の HTML 構造、厳密な色やピクセル位置、標準テンプレートの配置は変わることがあります。
 <!-- /ui -->
 
-[この版の互換性情報]({{github}}/docs/compatibility.ja.md) · [移行の検査]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [v1 以前のタグ](https://github.com/Immutive/StructuralView/tags)
+[この版の互換性情報]({{github}}/docs/compatibility.ja.md) · [移行の検査]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [v1 以前の保管記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)

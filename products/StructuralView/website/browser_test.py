@@ -41,6 +41,19 @@ def serve(site):
             worker.join()
 
 
+def copy_and_check(page, selector, source):
+    button = page.locator(selector)
+    button.click()
+    expect(button).to_be_disabled()
+    # The short-lived copy confirmation must stay legible when the pointer moves away.
+    colors = """b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]"""
+    hovered = button.evaluate(colors)
+    page.mouse.move(0, 0)
+    if button.evaluate(colors) != hovered:
+        raise AssertionError("Disabled copy feedback changes contrast on hover")
+    page.wait_for_function("async code => (await navigator.clipboard.readText()) === code", arg=source)
+
+
 def fits(page):
     overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
     if overflow > 1:
@@ -212,8 +225,7 @@ def introduction(page, base, snippets, lang, packages):
     expect(page).to_have_url(base + "api/")
     page.goto(base + "guide/")
     page.locator("article details:has(.copyable) summary").click()
-    page.locator("article details .copyable button").click()
-    page.wait_for_function("async code => (await navigator.clipboard.readText()) === code", arg=snippets["starter"])
+    copy_and_check(page, "article details .copyable button", snippets["starter"])
     page.goto(base + "concepts/")
     page.locator("article a[href*='keepB=1']").click()
     expect(page.locator("#keep-b")).to_be_checked()
@@ -423,8 +435,7 @@ def compare(page, base, screens, lang, snapshot, snippets):
     expect(page.locator("#explain")).to_contain_text("$.Routes[pay].Policy.Retry.MaxAttempts")
     code.locator("[data-field=TimeoutMs]").click()
     expect(page.locator("tr[data-field=TimeoutMs].linked")).to_be_visible()
-    page.locator("#copy").click()
-    page.wait_for_function("async code => (await navigator.clipboard.readText()) === code", arg=snippets["both"])
+    copy_and_check(page, "#copy", snippets["both"])
     for tab in ["model", "manual", "inputs"]:
         page.locator(f"[data-file={tab}]").click()
         expect(code).to_have_text(snippets[tab])
@@ -697,7 +708,7 @@ def visit(browser, root, site, screens, lang, width, height):
         compared(page, 2)
         expect(page.locator("#version-note")).to_contain_text("v0")
         expect(page.locator("#version-note a")).to_have_attribute(
-            "href", "https://github.com/Immutive/StructuralView/tags")
+            "href", "https://github.com/Immutive/Immutive/blob/main/docs/retirement.md")
     if errors:
         raise AssertionError(errors)
     print(f"{lang} {width}×{height}: navigation, search and review passed ({meta['version']})")

@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from assemble import Links, PRODUCTS, read, verify
-from companion import PROJECT, PROJECT_SV
+from companion import PROJECT, PROJECT_SV, REPORT, approved
 from live import PROJECT_URL
 
 
@@ -72,8 +72,12 @@ def check_navigation(page):
     """Exercise the disclosure, focus return, code example and deep link without a mouse."""
     expect(page.locator(".hero p")).to_have_css("color", "rgb(52, 66, 91)")
     expect(page.locator(".hero .primary")).to_have_css("background-color", "rgb(33, 86, 223)")
-    expect(page.locator(".hero pre")).to_have_css("background-color", "rgb(17, 29, 53)")
-    expect(page.locator(".output code")).to_have_text("True")
+    expect(page.locator(".hero pre")).to_have_count(2)
+    expect(page.locator(".hero pre").first).to_have_css("background-color", "rgb(17, 29, 53)")
+    expect(page.locator(".hero .source-file > div")).to_have_text(["Order.cs", "Program.cs"])
+    expect(page.locator(".output code")).to_have_text(["True", "False"])
+    if page.locator(".hero pre").evaluate_all("blocks => blocks.some(b => b.scrollWidth > b.clientWidth)"):
+        raise AssertionError("Order example requires horizontal scrolling")
     if not page.evaluate("""() => {
         const h = document.querySelector('.hero h1'), style = getComputedStyle(h);
         return h.offsetHeight <= 2.1 * parseFloat(style.lineHeight) &&
@@ -117,14 +121,14 @@ def check_portal(page, base, root, lang, screens):
     check_navigation(page)
     destinations = page.locator(".destination a")
     expect(destinations).to_have_count(len(PRODUCTS))
-    sv = base if (root / "StructuralView").is_dir() else "https://immutive.github.io/"
+    sv = base if (root / "StructuralView").is_dir() else PROJECT_URL
     if urljoin(home, destinations.first.get_attribute("href")) != sv + "StructuralView/" + locale:
         raise AssertionError("Incorrect StructuralView URL")
     for product in PRODUCTS[1:]:
         destinations.filter(has_text=product).click()
         expect(page).to_have_url(base + product + "/" + locale)
         check_page(page, lang, screens, product)
-        expect(page.locator("pre code")).to_be_visible()
+        expect(page.locator("pre code").first).to_be_visible()
         switcher = page.locator(".switcher a").first
         if urljoin(page.url, switcher.get_attribute("href")) != sv + "StructuralView/" + locale:
             raise AssertionError(f"{product} changed the StructuralView destination")
@@ -163,8 +167,10 @@ def check_search(page, base, root, lang, screens):
     expect(hits.first).to_have_attribute("href", base + "Immutability/" + locale)
     stage.select_option("stable")
     expect(hits).to_have_count(0)
+    stage.select_option("archive")
     query.fill("valuecollections")
-    expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
+    expect(hits).to_have_count(1)
+    expect(hits.first).to_have_attribute("href", base + "ValueCollections/" + locale + "report/")
     if (root / "quality/index.json").exists():
         stage.select_option("candidate")
         query.fill("Immutive.StructuralView.Wpf")
@@ -200,10 +206,10 @@ def check_search(page, base, root, lang, screens):
     print(f"Verified localized catalog, version isolation and 404 for {lang}")
 
 
-def check_companion(page, base, lang, screens, product=False):
+def check_companion(page, base, lang, screens):
     locale = "ja/" if lang == "ja" else ""
     home = base + locale
-    sv = (PROJECT_SV if product else "https://immutive.github.io/StructuralView/") + locale
+    sv = PROJECT_SV + locale
     page.goto(home)
     check_page(page, lang, screens, "organization")
     expect(page.locator(".destination a")).to_have_count(3)
@@ -219,9 +225,12 @@ def check_companion(page, base, lang, screens, product=False):
     query.fill("IMM002")
     expect(hits).to_have_count(0)
     query.fill("valuecollections")
-    page.locator("#stage").select_option("stable")
-    expect(hits).to_have_count(3)
-    expect(hits.first).to_have_attribute("href", "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2")
+    page.locator("#stage").select_option("guide")
+    expect(hits).to_have_count(2)
+    expect(hits.first).to_have_attribute("href", approved(lang)[2])
+    page.locator("#stage").select_option("archive")
+    expect(hits).to_have_count(1)
+    expect(hits.first).to_have_attribute("href", REPORT)
     page.keyboard.press("Escape")
     expect(page.locator("#search-open")).to_be_focused()
     page.locator("#locale-switch").click()
@@ -317,7 +326,7 @@ def run(root, screens, published=False, with_product=False):
                 page.route("**/*", restrict)
                 for lang in ("ja", "en"):
                     if mode in ("companion", "project"):
-                        check_companion(page, base, lang, screens, with_product)
+                        check_companion(page, base, lang, screens)
                         if with_product:
                             check_round_trip(page, base, root, lang, screens)
                     else:

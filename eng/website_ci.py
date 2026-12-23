@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -72,7 +73,8 @@ def adapt(site, commit):
         for file, digest in original.items():
             text = text.replace(f"{file.name}?rev={digest}", downloads[file])
         prefix = "../" * (len(path.relative_to(site).parts) - 1)
-        text = text.replace(f"{UPSTREAM}/archive/{commit}.zip", prefix + downloads[source])
+        for repository in (REPO, UPSTREAM):
+            text = text.replace(f"{repository}/archive/{commit}.zip", prefix + downloads[source])
         targets.update(unquote(name) for name in pattern.findall(text))
         path.write_text(text, encoding="utf-8")
     for lang in ("", "ja"):
@@ -88,11 +90,17 @@ def adapt(site, commit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--preview-archive", action="store_true",
+                       help="Output a checked archive for the isolated integration preview")
+    modes.add_argument("--project", action="store_true",
                         help="Stage the Immutive project site after separate product CI")
     parser.add_argument("--output", type=Path, help="New or empty folder for the assembled product")
     parser.add_argument("--archive", type=Path, help="Read-only snapshot of previously checked versions")
     args = parser.parse_args()
+    if args.preview_archive and (not args.output or args.archive or args.output.exists() or args.output.is_symlink()):
+        parser.error("--preview-archive needs a new --output and no previous --archive")
+    full = not (args.project or args.preview_archive)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     output = ROOT / "artifacts"
     output.mkdir(exist_ok=True)
@@ -110,14 +118,14 @@ def main():
         archive = Path(directory) / "archive"
         # The full product job covers browser behavior, fake versions and the released sample.
         # Project staging builds the same inputs and checks the exact tree being handed off.
-        if not args.project:
+        if full:
             run("website/test_releases.py", "-v")
             run("-m", "unittest", "discover", "-s", "website/reference", "-v")
             run("website/sample_build.py", "--verify-core")
         run("website/build.py", "--sha", commit, "--output", site)
         adapt(site, commit)
         run("website/check.py", "--site", site)
-        if not args.project:
+        if full:
             run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
             run("website/test_releases.py", "--site", site)
         if args.archive:
@@ -127,6 +135,10 @@ def main():
                     "--source", args.archive.absolute(), "--version", version)
         run("website/releases.py", "put", "--archive", archive, "--site", site,
             "--version", "next", "--sha", commit)
+        if args.preview_archive:
+            # The portal assembles and revalidates this exact tree with its own route base.
+            shutil.copytree(archive, destination)
+            return
         run("website/releases.py", "assemble", "--archive", archive, "--output", destination,
             *(["--url", PROJECT_URL] if args.project else []))
 

@@ -4,7 +4,7 @@
 
 ## 属性で起点とキーを指定する {#model}
 
-点の一覧を `Data`、その中の各要素を `Item` で表します。`Item` は識別用の `Id` と、座標をまとめた `Position` を持ちます。
+[実行例](../guide/#run)の抜粋です。`Point` が座標を表し、`Item` がその位置 `Position` と識別用の `Id` をまとめます。`Data` はその一覧です。
 
 {{code:basicModel}}
 

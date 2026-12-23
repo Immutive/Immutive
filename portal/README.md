@@ -16,7 +16,7 @@ python3 -B portal/browser.py artifacts/project --with-product
 python3 -B portal/production.py verify artifacts/project --commit "$sha"
 ```
 
-最初の生成器はサンプル、API、ソース ZIP、版別の HTML と WebAssembly を検査する。次の生成器は、その出力と制限された案内の8ファイルだけを受け入れ、全ファイルのサイズと SHA-256 を台帳に記録する。正式版は公開時に保管方法を確定し、現行の `next` 限定検査を拡張する。既存の正式版を失う配信は事前検査で拒否する。`portal/site.py build --project` は旧 URL にリンクする案内だけの復帰試験用に残す。
+最初の生成器はサンプル、API、ソース ZIP、版別の HTML と WebAssembly を検査する。次の生成器は、その出力と制限された案内の8ファイルだけを受け入れ、全ファイルのサイズと SHA-256 を台帳に記録する。正式版は公開時に保管方法を確定し、現行の `next` 限定検査を拡張する。既存の正式版を失う配信は事前検査で拒否する。`portal/site.py build --project` は製品を同梱せず、同じ配信先にリンクする案内だけを検査する。本番構成の代わりには配信しない。
 
 公開後は配信した実行の `verified-project` を取得し（保存期間30日）、そのディレクトリを `artifacts/expected`、配信コミットを `sha` として照合する。WASM のハッシュが再ビルドで変わり得るため、比較元には配信した成果物を使う。
 
@@ -33,9 +33,9 @@ python3 -B portal/hosted_sv.py --with-product
 | パス | 内容と責任範囲 |
 |---|---|
 | `/`、`/ja/` | 共通の製品選択、日英切替、品質報告へのリンク |
-| `/StructuralView/` | 現行の[独立サイト](https://immutive.github.io/StructuralView/)を参照。アーカイブ指定時だけ既存の製品スクリプトで同じパスに組み立てる |
-| `/Invariants/` | 生成と検証の例。詳しい手順と候補報告は StructuralView の `next` を参照 |
-| `/ValueCollections/` | 値比較の例。開発版の API 契約と公開版 1.0.2 の報告を日英で表示。原文にもリンク |
+| `/StructuralView/` | [製品サイト](https://immutive.github.io/Immutive/StructuralView/)を参照。アーカイブ指定時だけ既存の製品スクリプトで同じパスに組み立てる |
+| `/Invariants/` | 生成と検証の例。詳しい手順は StructuralView の `next`、検証方法は同梱の報告またはリポジトリを参照 |
+| `/ValueCollections/` | 値比較の例。開発版の API 契約と旧版 1.0.2 の報告を日英で表示。原文にもリンク |
 | `/Immutability/` | 診断の例と 0.1.0-dev.1 の過去の候補記録 |
 | `/quality/` | 任意の検証済み P9 成果物。最新の取り込みと過去の候補を区別する |
 
@@ -49,16 +49,26 @@ python3 -B portal/site.py verify artifacts/portal
 
 製品のビルド、認証情報、ネットワークは不要。P9 の `verify` が成功した同じ出力を取り込むときは `build` に `--quality "$quality_out"` を追加する。入力は生成済みの HTML と JSON のみ。ポータルはパッケージ検査を再実行しない。候補と正式版を混在させず、同じコミットの履歴や候補報告が変更された場合は停止する。
 
-## 既存サイトを含めた検証
+## 掲載する C# の確認
 
-`$archive` は [StructuralView の sv-pages-archive](https://github.com/Immutive/StructuralView/tree/sv-pages-archive) を信頼できるコミットで取得した作業コピー。検証に使った版は [8c78cbcb2a14](https://github.com/Immutive/StructuralView/tree/8c78cbcb2a141e0f4ad2e3cabb6bcfa68e84597dc258b6f2ee0d55b393e679b7)。`catalog.json` と各版のファイルを製品側の [releases.py](../products/StructuralView/website/releases.py) が照合する。WASM、検索、版ごとのページ、従来の `docs/` と `ja/docs/` へのアクセスを維持する。
+日英のトップは [landing.py](landing.py)、製品のプレビューは [views.py](views.py) の同じコードを使う。先に比較の観点や制約を示し、型の定義と使用例をファイル名付きで縦に並べる。トップレベル文と型宣言をこの順で同一ファイルに連結しない。変更時に、表示した各ブロックを対応するファイルに保存し、対象製品の参照を加えた .NET 10 のプロジェクトで確認する。
+
+- Order は同じ並びで `True`、明細を変えると `False`。リスト単体の比較は `True`。
+- Window は逆順で `False`、同じ値で `True`。Invariants の生成器も参照する。
+- Immutability は `IMM001` と `IMM002` が各1件。型を修正後の例に置き換えると両方消える。
+
+## 製品サイトを含めた検証
+
+モノレポから検査済みのプレビュー用アーカイブを作る。製品のビルド要件は本番構成と同じ。`catalog.json` と各版のファイルを製品側の [releases.py](../products/StructuralView/website/releases.py) が照合する。
 
 ```sh
+archive=artifacts/preview-archive
+python3 -B eng/website_ci.py --preview-archive --output "$archive"
 python3 -B portal/site.py build --sv-archive "$archive" --output artifacts/first
 python3 -m http.server --bind 127.0.0.1 --directory artifacts/first 8080
 ```
 
-[日本語トップ](http://127.0.0.1:8080/ja/) から製品・品質・言語切替を確認する。公開前には旧 URL のクエリとフラグメント、404、ブラウザー上での C# 実行も実環境相当で確認する。`/StructuralView/` の既存サイトが運用中のため、同一パスの所有者が競合する構成で公開しない。組織ルートを想定した試験であり、プロジェクトサイトの `/Immutive/` 配下へそのまま公開すると旧 URL は引き継がれない。
+[日本語トップ](http://127.0.0.1:8080/ja/) から製品・品質・言語切替を確認する。製品内の転送でクエリとフラグメントが残ること、404、ブラウザー上での C# 実行も確認する。組織ルートを想定したプレビューは配信しない。
 
 ## 差分更新とロールバック
 
@@ -86,13 +96,14 @@ python3 -m playwright install --with-deps chromium
 python3 -B portal/browser.py artifacts/portal --screens artifacts/screens
 ```
 
-既定では外部リクエストを遮断し、ローカル HTTP サーバーで幅 390、768、1280、1920 px の日英トップと各製品の案内を確認する。品質報告の導線、言語切替、横方向のはみ出しを検査し、日英のトップ・製品・検索・API・品質の PNG をサイト外に保存する。`--sv-archive` を使った出力では日英計8つの旧 URL からクエリとフラグメントが維持されることも確認する。
+既定では外部リクエストを遮断し、ローカル HTTP サーバーで幅 390、768、1280、1920 px の日英トップと各製品の案内を確認する。品質報告の導線、言語切替、横方向のはみ出しを検査し、日英のトップ・製品・検索・API・品質の PNG をサイト外に保存する。`--sv-archive` を使った出力では製品内の日英計8つの案内 URL からクエリとフラグメントが維持されることも確認する。
 
 ## 製品を横断して探す
 
 ヘッダーの検索ボタンまたは `/` キーで検索を開き、「差分」「TryCreate」「IMM002」やパッケージ名を入力する。複数語は空白で区切って絞り込む。英語は `/`、日本語は `/ja/` を使う。検索は NFKC 正規化と大文字小文字の統一を行い、タイトルに一致する項目を先に表示する。検索語や閲覧履歴は送信・保存しない。JavaScript や検索索引の読み込みに失敗したときも課題別の製品一覧と版一覧を使える。
 
-- 「公開版」は ValueCollections の既存 GitHub Release と品質報告、アーカイブに存在する StructuralView 正式版だけを表示する。StructuralView の版は `/StructuralView/v/{版}/` で指定。正式版が存在しない製品に既存版を仮定しない。
+- 「旧版（非推奨）」には ValueCollections 1.0.2 の品質報告を分けて表示する。
+- 「公開版」はアーカイブに存在する StructuralView 正式版を表示する。StructuralView の版は `/StructuralView/v/{版}/` で指定。正式版が存在しない製品に既存版を仮定しない。
 - 「開発版」は開発中のガイドと API。StructuralView は `/StructuralView/next/` に固定して、既定版の更新に依存しない。アーカイブがない場合は既存の製品サイトにリンクする。
 - 「品質評価の候補」は P9 の候補だけが対象。パッケージ・版・コミットの3点で行き先を特定する。既存の公開版と同じ版番号でも公開版の検索結果には含めない。
 - サイトをローカル HTTP サーバーで開く。検索索引はブラウザーで同一ホストから取得する。GitHub Pages の組織ルートに置く `404.html` には日英トップへのリンクを置く。実ホストの 404、独自ドメイン、旧プロジェクトのルーティングは別途確認する。
@@ -101,7 +112,7 @@ python3 -B portal/browser.py artifacts/portal --screens artifacts/screens
 
 ## 現行サイトと併用する場合
 
-現行の StructuralView が URL と履歴を管理している間、組織ルート側に置くのは次の別出力に限る。これは公開前の検証用で、公開操作は行わない。
+組織ルート向けの案内だけを検査する。公開操作は行わない。
 
 ```sh
 python3 -B portal/site.py build --companion --output artifacts/companion
@@ -109,10 +120,10 @@ python3 -B portal/site.py verify --companion artifacts/companion
 python3 -B portal/browser.py artifacts/companion --screens artifacts/companion-screens
 ```
 
-日英トップ、検索、404 の8ファイルだけを生成する。各言語から既存の StructuralView、Invariants、Playground、配布済み ValueCollections 1.0.2 とその API・品質報告に案内する。公開版とガイドを分け、既存リポジトリの公開先だけを許可する。このモードの検索は案内と公開版の情報に限る。未承認の候補版、統合プレビューの品質情報、開発用の参照先、StructuralView 本体は出力しない。ブラウザーでは外部サイトへの通信をブロックし、既存サイトの URL、日英切替、検索、404 を検査する。
+日英トップ、検索、404 の8ファイルだけを生成する。各言語から現行の StructuralView、Invariants、Playground、モノレポの ValueCollections ガイド・API・旧版 1.0.2 の品質報告に案内する。検索ではガイドと旧版を分け、これら6件だけを許可する。未承認の候補版、統合プレビューの品質情報、開発用の参照先、StructuralView 本体は出力しない。ブラウザーでは外部サイトへの通信をブロックし、既存サイトの URL、日英切替、検索、404 を検査する。
 
 `verify --companion` は通常の統合プレビュー、出力先の混入、承認対象外 URL を拒否する。直前の出力、製品別の差し替え、アーカイブ、品質情報との混在を禁止し、毎回新しい出力で確認する。本番の URL 所有権、実ホストの 404、CDN キャッシュ、検索エンジンへの許可設定は切替承認時に別途確認する。
 
 ### 公開中の URL の疎通確認
 
-`python3 -B portal/live.py` は公開中の Pages に GET する。資格情報の指定は不要。日英8つの旧 URL と案内先のステータス、言語、見出しを照合する。組織ルートと `/Immutive/` の HTTP ステータスは別に記録し、そこでの 404 は既存製品の障害に含めない。通信失敗は未確認として終了コード1。ローカルのブラウザー試験で JavaScript の転送、クエリとフラグメント、Playground 動作を補う。
+`python3 -B portal/live.py` は公開中の Pages に GET する。資格情報の指定は不要。`/Immutive/StructuralView/` 配下の案内 URL 日英8つと転送先のステータス、言語、見出しを照合する。旧ホストの確認は廃止前に `--legacy` を明示した場合に限る。組織ルートと `/Immutive/` の HTTP ステータスは別に記録し、そこでの 404 は既存製品の障害に含めない。通信失敗は未確認として終了コード1。ローカルのブラウザー試験で JavaScript の転送、クエリとフラグメント、Playground 動作を補う。

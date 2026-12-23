@@ -6,32 +6,13 @@
 
 The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001, VC002 and VC003 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
-## Install a release
+## Try the development source
 
-### NuGet.org (recommended)
+Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. Run `dotnet run --project examples/QuickStart` from `products/ValueCollections` in the monorepo to see list equality and dictionary snapshots in action.
 
-Add the stable [Immutive.ValueCollections package](https://www.nuget.org/packages/Immutive.ValueCollections), for example:
+Look for a `valuecollections/vX.Y.Z` tag on [GitHub Releases](https://github.com/Immutive/Immutive/releases) when the next stable version ships. Match the package to `release.json` and the quality record for that version. Check NuGet.org availability separately. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
 
-```bash
-dotnet add package Immutive.ValueCollections --version 1.0.1
-```
-
-Use the project's normal NuGet.org package source. In Visual Studio, select nuget.org in the NuGet Package Manager, search for `Immutive.ValueCollections`, and select the intended stable version. The NuGet.org package owner is `Immutive`.
-
-### GitHub Release archive
-
-Download the `.nupkg` and `SHA256SUMS` from the selected [GitHub Release](https://github.com/Immutive/ValueCollections/releases). Verify the checksum, then place the archive in a local package directory. Register that directory as a NuGet package source and add the exact release version:
-
-```bash
-dotnet nuget add source /absolute/path/to/packages --name ImmutiveReleases
-dotnet add package Immutive.ValueCollections --version RELEASE_VERSION
-```
-
-Replace the directory and `RELEASE_VERSION` with the actual values. Keep nuget.org or another source for the package's declared dependencies. A GitHub Release download URL is not itself a NuGet feed. On Visual Studio, the same local directory can be added under NuGet Package Manager > Package Sources.
-
-The [release workflow](releasing.md) validates the package on modern .NET and Windows .NET Framework before attaching it to a versioned GitHub Release. Stable NuGet.org releases are promoted from those archives without rebuilding. The public feed is checked for ownership, signature, matching contents, Source Link, and isolated consumer execution. NuGet.org adds a repository signature, so the archive checksum for the GitHub Release is not the checksum of the signed public-feed package. Development packages are produced by `python3 eng/validate.py` and retained as CI artifacts.
-
-The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTICE`, and its NuGet license expression is `Apache-2.0`.
+The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTICE`.
 
 ## Debug library source code
 

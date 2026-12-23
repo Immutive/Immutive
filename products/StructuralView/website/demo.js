@@ -117,8 +117,8 @@
       else if (['undo','redo'].includes(lastEdit)) chunks.push(lastEdit);
       note = t('Save is an application callback. Edit history lives in this session.', '保存処理はアプリが用意します。編集履歴はこのセッション内だけです。');
     } else {
-      note = t('Generated members · StructureFields / StructureSchema',
-               '属性から自動生成　StructureFields / StructureSchema');
+      note = t('Excerpt · before and after are Service snapshots. Core generates StructureFields and StructureSchema.',
+               '抜粋 · before と after は Service 型です。属性から StructureFields と StructureSchema を生成します。');
       chunks.push(state.scope);
       if (state.compact || ['raw','report'].includes(view)) {
         chunks.push('style',state.compact ? 'compact' : 'display');

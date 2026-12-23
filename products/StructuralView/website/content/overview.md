@@ -41,7 +41,7 @@ For Blazor, Editing is a direct dependency. Validation, Core and Invariants are 
 
 | Project | Required reference |
 |---|---|
-| Model library | Core for the schema. Its NuGet package includes the generator for `StructureSchema` and `StructureFields` |
+| Model library | Core for the schema. Use its generator for `StructureSchema` and `StructureFields` |
 <!-- invariants -->
 | Checked construction | Invariants where you declare `[GenerateInvariantFactory]`. Core is optional |
 <!-- /invariants -->

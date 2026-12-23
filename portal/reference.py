@@ -4,11 +4,12 @@ from pathlib import Path
 import re
 from urllib.parse import urljoin
 
-from companion import REPORT
+from catalog import REPORT, VC
 from shell import brand, footer, header, preview_products
 
 DOCS = Path(__file__).resolve().parents[1] / "products/ValueCollections/docs"
-SOURCE = "https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/docs/"
+SOURCE = VC + "docs/"
+LEGACY = "https://github.com/Immutive/ValueCollections/"
 # The two guides use a small subset of Markdown. Never pass through raw HTML or arbitrary URLs.
 TOKEN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)")
 
@@ -19,10 +20,18 @@ def inline(text, source):
         parts.append(escape(text[end:token.start()]))
         code, strong, label, href = token.groups()
         if href:
+            if href.startswith(LEGACY + "blob/main/"):
+                href = VC + href.removeprefix(LEGACY + "blob/main/")
             url = urljoin(source, href)
             if not url.startswith("https://"):
                 raise ValueError(f"Invalid reference in {source}")
-            parts.append(f'<a href="{escape(url)}">{inline(label, source)}</a>')
+            if source == REPORT and url.startswith(LEGACY):
+                # Retain historical evidence without linking to retired jobs and release assets.
+                parts.append(inline(label, source))
+                if url.startswith(LEGACY + "commit/"):
+                    parts.append(f' <code>{escape(url.removeprefix(LEGACY + "commit/"))}</code>')
+            else:
+                parts.append(f'<a href="{escape(url)}">{inline(label, source)}</a>')
         elif strong:
             parts.append(f"<strong>{escape(strong)}</strong>")
         else:
@@ -89,7 +98,7 @@ def release(ja):
     checks += "|" + (feed_ja + "。" if ja else feed_en) + "|" + end
     note = note_ja + "。" if ja else note_en
     sections = links.split(" · ")
-    links = " · ".join([sections[0 if ja else 1], *sections[2:]])
+    links = sections[0 if ja else 1]
     blocks = [intro_ja if ja else intro_en, "## 検証結果" if ja else "## Checks", checks, coverage,
               counts, "**制約と未測定項目** " + limits_ja if ja else "**Measurement limits** " + limits_en,
               identity, assets, note, links]
@@ -114,7 +123,7 @@ def render(site, lang):
             badge = '<span class="badge">' + ("開発版" if ja else "Development") + "</span>"
         else:
             title, blocks, source = release(ja)
-            badge = '<span class="badge stable">' + ("公開版" if ja else "Release") + "</span>"
+            badge = '<span class="badge">' + ("旧版・非推奨" if ja else "Deprecated") + "</span>"
         body, toc = article(blocks, source)
         links = []
         for name, text in labels.items():

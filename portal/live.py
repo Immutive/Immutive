@@ -10,10 +10,10 @@ from urllib.parse import urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from assemble import verify
-from companion import PROJECT
+from catalog import PROJECT, PROJECT_SV
 
 ROOT = "https://immutive.github.io/"
-SV = ROOT + "StructuralView/"
+LEGACY = ROOT + "StructuralView/"
 PROJECT_URL = urljoin(ROOT, PROJECT)
 
 
@@ -57,7 +57,8 @@ class Markup(HTMLParser):
             self.links.append(dict(attrs).get("href"))
 
 
-def check(fetch=get):
+def check(fetch=get, *, legacy=False):
+    sv = LEGACY if legacy else PROJECT_SV
     failures = []
     for url in (ROOT, ROOT + "Immutive/"):
         try:
@@ -69,7 +70,7 @@ def check(fetch=get):
             failures.append(url)
     for locale, lang in (("", "en"), ("ja/", "ja")):
         for slug in ("", "docs/", "invariants/", "playground/"):
-            alias = SV + locale + slug
+            alias = sv + locale + slug
             route = locale + ("concepts/" if slug == "docs/" else slug)
             try:
                 code, page = fetch(alias)
@@ -80,7 +81,7 @@ def check(fetch=get):
                 if len(old.links) != 1 or not old.links[0]:
                     raise ValueError("missing redirect")
                 target = urljoin(alias, old.links[0])
-                if not re.fullmatch(re.escape(SV) + r"(?:next|v/[0-9]+\.[0-9]+\.[0-9]+)/" +
+                if not re.fullmatch(re.escape(sv) + r"(?:next|v/[0-9]+\.[0-9]+\.[0-9]+)/" +
                                     re.escape(route), target):
                     raise ValueError("unexpected redirect destination")
                 status, body = fetch(target)
@@ -92,7 +93,7 @@ def check(fetch=get):
             except (OSError, ValueError) as error:
                 print(f"FAIL {alias} ({error})", flush=True)
                 failures.append(alias)
-    print(f"Checked 8 legacy URLs and 2 organization routes. Failures: {len(failures)}")
+    print(f"Checked 8 URLs below {sv} and 2 organization routes. Failures: {len(failures)}")
     return int(bool(failures))
 
 
@@ -118,8 +119,9 @@ def check_project(site, fetch=get):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--project", type=Path, help="Compare hosted project to a checked local project directory")
+    cli.add_argument("--legacy", action="store_true", help="Explicit pre-retirement check of the old project")
     args = cli.parse_args()
-    result = check()
+    result = check(legacy=args.legacy)
     if args.project:
         result |= check_project(args.project)
     sys.exit(result)

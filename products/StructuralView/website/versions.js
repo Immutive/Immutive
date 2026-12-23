@@ -50,8 +50,8 @@
 
   if (query.has('case') || query.has('workflow')) {
     const link = document.createElement('a');
-    link.href = 'https://github.com/Immutive/StructuralView/tags';
-    link.textContent = t('Find the original example on GitHub', '以前の例を GitHub で探す');
+    link.href = 'https://github.com/Immutive/Immutive/blob/main/docs/retirement.md';
+    link.textContent = t('View the v0 archive record', 'v0 の保管記録を見る');
     show(t('This v0 example has been retired. The Playground now opens a configuration review.',
            'この v0 の例は終了しました。新しい Playground では設定レビューを表示します。'));
     show(link);

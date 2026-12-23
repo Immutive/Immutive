@@ -2,7 +2,7 @@
 
 [English](../en/complexity.md)
 
-この文書は、現在の実装の漸近的なコストを定義します。格納方式はリンク先のソースコードで確認できる事実で、計算量はそのアルゴリズムから導出したものです。ベンチマークの実測値ではありません。このページでは、スループット、割り当てバイト数、実装間の性能が逆転する要素数を規定していません。実測方法と結果の解釈は[ベンチマークガイド](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.ja.md)を参照してください。
+この文書は、現在の実装の漸近的なコストを定義します。格納方式はリンク先のソースコードで確認できる事実で、計算量はそのアルゴリズムから導出したものです。ベンチマークの実測値ではありません。このページでは、スループット、割り当てバイト数、実装間の性能が逆転する要素数を規定していません。実測方法と結果の解釈は[ベンチマークガイド](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/benchmarks/README.ja.md)を参照してください。
 
 ## 計算モデル
 
@@ -24,26 +24,26 @@
 
 | 実装とソース | `m` 要素からの構築 | 参照・検索 | 単一更新 | 格納領域と共有 |
 | --- | --- | --- | --- | --- |
-| [ValueArray](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueArray.cs) | `O(m)` | インデックス `O(1)`、値の検索 `O(n)` | 追加・挿入・置換・削除 `O(n)` | 連続領域 `O(n)`。変更時に `O(n)` 要素をコピー |
-| [ValueList](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueList.cs) | 入力のインデックス参照・列挙が定数時間なら `O(m)` | インデックス `O(log n)`、値の検索 `O(n)` | 追加・挿入・置換・削除 `O(log n)` | 木のノード `O(n)`。変更経路の新規ノード `O(log n)` |
-| [ValueStack](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueStack.cs) | `O(m)`。互換の Stack を渡すコンストラクターは `O(1)` で共有 | Peek `O(1)`、値の検索 `O(n)` | Push・Pop `O(1)` | 連結ノード `O(n)`。Push は 1 ノード追加、Pop は既存の末尾を返す |
-| [ValueQueue](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueQueue.cs) | `O(m)` | Peek `O(1)`、値の検索 `O(n)` | Enqueue `O(1)`。Dequeue は単一の更新経路で償却 `O(1)`、最悪 `O(n)` | 2 本の永続 Stack。Enqueue の追加領域 `O(1)`、後方 Stack 反転時は最大 `O(n)` ノード追加 |
-| [ValueDeque](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs) | 入力のインデックス参照・列挙が定数時間なら `O(m)` | 両端の Peek `O(log n)`、値の検索 `O(n)` | 両端への追加・削除 `O(log n)` | ImmutableList の木。変更経路の新規ノード `O(log n)` |
+| [ValueArray](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueArray.cs) | `O(m)` | インデックス `O(1)`、値の検索 `O(n)` | 追加・挿入・置換・削除 `O(n)` | 連続領域 `O(n)`。変更時に `O(n)` 要素をコピー |
+| [ValueList](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueList.cs) | 入力のインデックス参照・列挙が定数時間なら `O(m)` | インデックス `O(log n)`、値の検索 `O(n)` | 追加・挿入・置換・削除 `O(log n)` | 木のノード `O(n)`。変更経路の新規ノード `O(log n)` |
+| [ValueStack](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueStack.cs) | `O(m)`。互換の Stack を渡すコンストラクターは `O(1)` で共有 | Peek `O(1)`、値の検索 `O(n)` | Push・Pop `O(1)` | 連結ノード `O(n)`。Push は 1 ノード追加、Pop は既存の末尾を返す |
+| [ValueQueue](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueQueue.cs) | `O(m)` | Peek `O(1)`、値の検索 `O(n)` | Enqueue `O(1)`。Dequeue は単一の更新経路で償却 `O(1)`、最悪 `O(n)` | 2 本の永続 Stack。Enqueue の追加領域 `O(1)`、後方 Stack 反転時は最大 `O(n)` ノード追加 |
+| [ValueDeque](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs) | 入力のインデックス参照・列挙が定数時間なら `O(m)` | 両端の Peek `O(log n)`、値の検索 `O(n)` | 両端への追加・削除 `O(log n)` | ImmutableList の木。変更経路の新規ノード `O(log n)` |
 
 全件列挙は、この計算モデルでは `O(n)` です。Array と Stack の列挙状態は定数領域、木の列挙状態は最大 `O(log n)` 領域です。Queue の列挙は後方 Stack の反転キャッシュを初期化し、`O(n)` ノードを追加する場合があります。PriorityQueue 内の FIFO キューにも同じ性質があります。
 
-Queue の償却計算量は、1 つのバージョンを順次更新する場合の評価です。過去のスナップショットから分岐すると、共有された後方 Stack を別々の Queue インスタンスで再度反転する場合があります。任意のバージョン木全体に対し、各更新の総コストが定数時間になる保証ではありません。同じ Queue インスタンスには、BCL が反転結果をキャッシュできます。[Queue 実装](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueQueue.cs)と末尾の BCL 資料を参照してください。
+Queue の償却計算量は、1 つのバージョンを順次更新する場合の評価です。過去のスナップショットから分岐すると、共有された後方 Stack を別々の Queue インスタンスで再度反転する場合があります。任意のバージョン木全体に対し、各更新の総コストが定数時間になる保証ではありません。同じ Queue インスタンスには、BCL が反転結果をキャッシュできます。[Queue 実装](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueQueue.cs)と末尾の BCL 資料を参照してください。
 
-`ToValue*` は互換の既存インスタンスを `O(1)` で返す場合があります。すべてのコンストラクターや Comparer 明示指定の変換に同じ最適化があるとは限りません。対象オーバーロードは [ValueCollectionExtensions](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) と [SpecializedExtensions](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedBuilders.cs) にあります。
+`ToValue*` は互換の既存インスタンスを `O(1)` で返す場合があります。すべてのコンストラクターや Comparer 明示指定の変換に同じ最適化があるとは限りません。対象オーバーロードは [ValueCollectionExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) と [SpecializedExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedBuilders.cs) にあります。
 
 ## Set
 
 | 実装とソース | `m` 要素からの構築 | `Contains` | 単一追加・削除 | 格納領域と共有 |
 | --- | --- | --- | --- | --- |
-| [ValueSet](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueSet.cs) | 期待 `O(m log m)`、衝突時上界 `O(m²)` | `H(n)` | `H(n)` | 永続ハッシュ木 `O(n)`。変更時の新規の木・バケット経路は `O(log n)` ノード |
-| [ValueHashSet](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueHashSet.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | コピーで期待 `O(n)`。ハッシュ再構築・容量の条件を適用 | 非公開のハッシュテーブル。変更時にコピー。容量は生存要素数を上回る場合あり |
-| [ValueSortedSet](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueSortedSet.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | ソート済み木 `O(n)`。変更経路の新規ノード `O(log n)` |
-| [ValueFrozenSet](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueFrozenSet.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | 再構築で期待 `O(n)`、衝突時上界 `O(n²)` | Frozen 領域 `O(n)` と構築用バッファ。変更時に再構築 |
+| [ValueSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSet.cs) | 期待 `O(m log m)`、衝突時上界 `O(m²)` | `H(n)` | `H(n)` | 永続ハッシュ木 `O(n)`。変更時の新規の木・バケット経路は `O(log n)` ノード |
+| [ValueHashSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueHashSet.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | コピーで期待 `O(n)`。ハッシュ再構築・容量の条件を適用 | 非公開のハッシュテーブル。変更時にコピー。容量は生存要素数を上回る場合あり |
+| [ValueSortedSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedSet.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | ソート済み木 `O(n)`。変更経路の新規ノード `O(log n)` |
+| [ValueFrozenSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueFrozenSet.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | 再構築で期待 `O(n)`、衝突時上界 `O(n²)` | Frozen 領域 `O(n)` と構築用バッファ。変更時に再構築 |
 
 Frozen は参照を重視した格納方式です。実行時に選択する内部形式と構築処理は、要素型・Comparer・データに依存します。検索の漸近計算量だけでは、通常のハッシュ形式より高速だとは判断できません。
 
@@ -57,26 +57,26 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 | 実装とソース | `m` 件からの構築 | キー検索・位置参照 | 単一追加・置換・削除 | 格納領域と共有 |
 | --- | --- | --- | --- | --- |
-| [ValueDictionary](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueDictionary.cs) | 期待 `O(m log m)`、衝突時上界 `O(m²)` | `H(n)` | `H(n)` | 永続ハッシュ木 `O(n)`。変更経路の新規ノード `O(log n)` |
-| [ValueHashDictionary](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueHashDictionary.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | コピーで期待 `O(n)`。直接コピー経路では再ハッシュを省略可能 | 非公開ハッシュテーブル。変更時の新規領域 `O(n)` |
-| [ValueSortedDictionary](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueSortedDictionary.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | ソート済み木 `O(n)`。変更経路の新規ノード `O(log n)` |
-| [ValueSortedArrayDictionary](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs) | 期待 `O(m log m)`。重複排除のハッシュ衝突時上界 `O(m²)` | キー `O(log n)`、`GetAt` `O(1)` | 上界 `O(n log n)` | キーと値のソート済み配列。変更時の新規領域 `O(n)` |
-| [ValueFrozenDictionary](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueFrozenDictionary.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | 再構築で期待 `O(n)`、衝突時上界 `O(n²)` | Frozen テーブル。構築・更新時は一時ハッシュテーブルも使用 |
-| [ValueOrderedDictionary](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueOrderedDictionary.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | キーは期待 `O(1)`、最悪 `O(n)`。`GetAt` は `O(1)` | コピーで期待 `O(n)`。挿入・削除は位置移動も実施 | 順序付きエントリ領域とハッシュ索引。変更時の新規領域 `O(n)` |
+| [ValueDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueDictionary.cs) | 期待 `O(m log m)`、衝突時上界 `O(m²)` | `H(n)` | `H(n)` | 永続ハッシュ木 `O(n)`。変更経路の新規ノード `O(log n)` |
+| [ValueHashDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueHashDictionary.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | コピーで期待 `O(n)`。直接コピー経路では再ハッシュを省略可能 | 非公開ハッシュテーブル。変更時の新規領域 `O(n)` |
+| [ValueSortedDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedDictionary.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | ソート済み木 `O(n)`。変更経路の新規ノード `O(log n)` |
+| [ValueSortedArrayDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs) | 期待 `O(m log m)`。重複排除のハッシュ衝突時上界 `O(m²)` | キー `O(log n)`、`GetAt` `O(1)` | 上界 `O(n log n)` | キーと値のソート済み配列。変更時の新規領域 `O(n)` |
+| [ValueFrozenDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueFrozenDictionary.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | 期待 `O(1)`、最悪 `O(n)` | 再構築で期待 `O(n)`、衝突時上界 `O(n²)` | Frozen テーブル。構築・更新時は一時ハッシュテーブルも使用 |
+| [ValueOrderedDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueOrderedDictionary.cs) | 期待 `O(m)`、衝突時上界 `O(m²)` | キーは期待 `O(1)`、最悪 `O(n)`。`GetAt` は `O(1)` | コピーで期待 `O(n)`。挿入・削除は位置移動も実施 | 順序付きエントリ領域とハッシュ索引。変更時の新規領域 `O(n)` |
 
-`ValueSortedArrayDictionary.Clone()` は `SortedList(IDictionary, IComparer)` を呼び、キーをコピーして再度ソートします。要素の位置移動自体が線形でも、内容が変わる単一更新の上界は `O(n log n)` です。コンストラクターはハッシュテーブルで重複排除した後、1 回ソートし、順に末尾追加します。[実装](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs)と末尾の BCL コンストラクター資料が根拠です。
+`ValueSortedArrayDictionary.Clone()` は `SortedList(IDictionary, IComparer)` を呼び、キーをコピーして再度ソートします。要素の位置移動自体が線形でも、内容が変わる単一更新の上界は `O(n log n)` です。コンストラクターはハッシュテーブルで重複排除した後、1 回ソートし、順に末尾追加します。[実装](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs)と末尾の BCL コンストラクター資料が根拠です。
 
-[ValueCollectionExtensions](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) の辞書一括操作は、組み込み実装に対してネイティブの永続操作または 1 つの Builder を使います。Hash/Frozen は各入力ごとのスナップショット全体コピーを避け、期待 `O(n + m)` のテーブル処理後に 1 回構築します。永続ハッシュは `O(m H(n + m))` に凍結処理を加えた上界、ソート済み木は `O(m log(n + m))` に凍結処理を加えた上界です。SortedArray 出力には最後の `O((n + m) log(n + m))` の構築が加わります。ハッシュ衝突時の条件と、`RemoveRange` の入力キー用バッファも適用されます。外部の `IValueDictionary` 実装には単一操作を反復するため、その更新コストに依存します。
+[ValueCollectionExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) の辞書一括操作は、組み込み実装に対してネイティブの永続操作または 1 つの Builder を使います。Hash/Frozen は各入力ごとのスナップショット全体コピーを避け、期待 `O(n + m)` のテーブル処理後に 1 回構築します。永続ハッシュは `O(m H(n + m))` に凍結処理を加えた上界、ソート済み木は `O(m log(n + m))` に凍結処理を加えた上界です。SortedArray 出力には最後の `O((n + m) log(n + m))` の構築が加わります。ハッシュ衝突時の条件と、`RemoveRange` の入力キー用バッファも適用されます。外部の `IValueDictionary` 実装には単一操作を反復するため、その更新コストに依存します。
 
 `ValueOrderedDictionary.AddRange` と `SetItems` は、呼び出しごとに 1 回コピーしてから編集します。期待時間は `O(n + m)`、結果の格納領域は最大 `O(n + m)` です。既存キーの位置を保ち、新規キーを入力順で末尾に追加します。`RemoveRange` もコピーは 1 回ですが、削除に成功するたびに後続エントリを移動します。実際に削除したキーを `r <= min(n, m)` 件とすると、期待時間の上界は `O(n + m + rn)`、出力領域は `O(n)` です。継承した標準インターフェースも、組み込み型ではこれらの一括操作を呼びます。外部実装は、一括操作とその計算量を自身で定義します。挿入順付きと順序を持たない辞書の値等価性は別のドメインです。
 
 順序付きストレージは、エントリのListと、キーから位置を求めるハッシュ索引を持ちます。途中への挿入・削除ではエントリを移動し、影響する位置を更新します。Builderの操作は期待`O(n)`で、キーのハッシュがすべて衝突する場合は`O(n²)`になり得ます。構築・コピーも衝突時の上界は`O(n²)`です。公開するstruct列挙子は追加領域`O(1)`でエントリを走査し、インターフェース経由の列挙ではboxingが発生する場合があります。
 
-`ValueOrderedDictionary` と Builder は、列挙せずに取得できる入力件数を使って初期容量を確保します。選択した比較方針でキーと値が等しい重複ペアは受け入れて 1 件にまとめるため、最終的な `n` が `m` より大幅に少なくても、バッファ容量 `c = O(m)` を保持する場合があります。件数を取得できない入力は容量 0 から開始し、異なるキーの数に応じて拡張します。`ValueOrderedDictionaryBuilder.Build()` は現在の `Count` に基づいて容量を確保し、現在のエントリを独立したスナップショットにコピーします。Builder 自体の容量は維持されます。[容量選択の実装](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/OrderedMap.cs)を参照してください。 スナップショットの複製時にはエントリのリストと位置索引をそれぞれコピーします。単一挿入時には 1 件分の追加容量を確保します。
+`ValueOrderedDictionary` と Builder は、列挙せずに取得できる入力件数を使って初期容量を確保します。選択した比較方針でキーと値が等しい重複ペアは受け入れて 1 件にまとめるため、最終的な `n` が `m` より大幅に少なくても、バッファ容量 `c = O(m)` を保持する場合があります。件数を取得できない入力は容量 0 から開始し、異なるキーの数に応じて拡張します。`ValueOrderedDictionaryBuilder.Build()` は現在の `Count` に基づいて容量を確保し、現在のエントリを独立したスナップショットにコピーします。Builder 自体の容量は維持されます。[容量選択の実装](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/OrderedMap.cs)を参照してください。 スナップショットの複製時にはエントリのリストと位置索引をそれぞれコピーします。単一挿入時には 1 件分の追加容量を確保します。
 
 ## MultiMap と PriorityQueue
 
-どちらも [SpecializedCollections](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs) に実装しています。
+どちらも [SpecializedCollections](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs) に実装しています。
 
 | 実装 | 構築 | 参照 | 単一更新 | メモリ |
 | --- | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ PriorityQueue の内部構造は、優先度をキーにしたソート済み辞
 
 ## Builder とスナップショット構築
 
-実装: [Builders.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/Builders.cs)、[SpecializedBuilders.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedBuilders.cs)。
+実装: [Builders.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/Builders.cs)、[SpecializedBuilders.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedBuilders.cs)。
 
 ネイティブの木構造 Builder は、互換の不変ルートから作成するときにそのルートを共有します。未凍結の専有ノードは直接編集でき、過去のスナップショットと共有する経路はコピーします。`Build()` は未凍結領域を `O(u + 1)` 時間で確定し、空でない木全体が変更済みなら最大 `O(n)` です。その後、編集せずに再度 Build すると凍結済みルートを `O(1)` で再利用できますが、ValueCollection のラッパーは新規になる場合があります。編集後のすべての Build が定数時間という意味ではありません。
 
@@ -139,7 +139,7 @@ ListのArray経路はBCLの`DrainToImmutable()`を使用するため、余剰容
 
 ## 標準インターフェースと List の共通実装
 
-標準インターフェースへの接続は [Interfaces.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/Interfaces.cs)、[ImmutableLookupOperations.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ImmutableLookupOperations.cs)、[ImmutableListOperations.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ImmutableListOperations.cs) にあります。
+標準インターフェースへの接続は [Interfaces.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/Interfaces.cs)、[ImmutableLookupOperations.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ImmutableLookupOperations.cs)、[ImmutableListOperations.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ImmutableListOperations.cs) にあります。
 
 | API | 現在のアルゴリズムと計算量 |
 | --- | --- |
@@ -157,7 +157,7 @@ ValueSequence の便利操作で使う保存 Comparer は、標準 List 操作�
 
 ## 等価比較とハッシュ
 
-アルゴリズム: [ValueEquality.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/ValueEquality.cs)、[HashCache.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/HashCache.cs)、[SpecializedCollections.cs](https://github.com/Immutive/ValueCollections/blob/main/src/Immutive.ValueCollections/SpecializedCollections.cs)。
+アルゴリズム: [ValueEquality.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueEquality.cs)、[HashCache.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/HashCache.cs)、[SpecializedCollections.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs)。
 
 Comparer の参照同一性と意味上のコレクション種別は定数時間で確認します。要素数や比較方針の不一致なら、その時点で不一致にできます。一部の実装には参照・内部格納領域の同一性を使う省略経路があります。一般の異なるスナップショット同士には次のコストがかかります。
 
@@ -187,7 +187,7 @@ Comparer の参照同一性と意味上のコレクション種別は定数時�
 | 頻繁にスナップショットを作る、過去の版を保持する | 永続木と配列・テーブルのコピーを比較し、実際に参照を保持する版のメモリを測ります。毎回 Build する場合は、木でも過去の版と共有する編集経路をコピーします。 |
 | 等価比較を繰り返す、コレクションを辞書キーにする | 独立した等しいスナップショットの比較と、実際の初回／キャッシュ済みインスタンスハッシュを分けて測ります。ハッシュのキャッシュは一般の等価比較をキャッシュしません。 |
 
-おおむね一定の正の要素数 `n` で、内容の変わった `k` 個のスナップショットを保持するとします。経路コピーを行う永続木の格納量は `O(n + k log n)` に抑えられますが、配列・テーブルを全体コピーする形式では、前述の容量条件のもとで `O(kn)` を要する場合があります。これは到達可能な格納領域であり、編集中の総割り当て量やピークメモリではありません。要素自身のオブジェクトは、アプリケーションで置き換えない限り参照を共有します。[保持メモリの測定](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.ja.md#初回処理とメモリ)では、マネージドヒープの推定値と BenchmarkDotNet の操作当たり割り当て量を分けて報告します。
+おおむね一定の正の要素数 `n` で、内容の変わった `k` 個のスナップショットを保持するとします。経路コピーを行う永続木の格納量は `O(n + k log n)` に抑えられますが、配列・テーブルを全体コピーする形式では、前述の容量条件のもとで `O(kn)` を要する場合があります。これは到達可能な格納領域であり、編集中の総割り当て量やピークメモリではありません。要素自身のオブジェクトは、アプリケーションで置き換えない限り参照を共有します。[保持メモリの測定](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/benchmarks/README.ja.md#初回処理とメモリ)では、マネージドヒープの推定値と BenchmarkDotNet の操作当たり割り当て量を分けて報告します。
 
 ## 委譲先 BCL の根拠
 

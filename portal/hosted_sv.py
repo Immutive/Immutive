@@ -1,4 +1,4 @@
-"""Smoke-test the old or new StructuralView Pages host without modifying its data."""
+"""Smoke-test the StructuralView project site without modifying its data."""
 import argparse
 import os
 from pathlib import Path
@@ -6,7 +6,6 @@ import sys
 
 from playwright.sync_api import expect, sync_playwright
 
-from catalog import EXTERNAL
 from companion import PROJECT_SV
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "products/StructuralView/website"))
@@ -14,7 +13,7 @@ from browser_test import choose, compared, diff_row
 from releases import prefix
 
 
-def check(browser, versions, lang, locale, base=EXTERNAL):
+def check(browser, versions, lang, locale, base=PROJECT_SV):
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -61,7 +60,8 @@ def check(browser, versions, lang, locale, base=EXTERNAL):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--with-product", action="store_true", help="Check /Immutive/StructuralView/")
-    base = PROJECT_SV if parser.parse_args().with_product else EXTERNAL
+    parser.parse_args()
+    base = PROJECT_SV
     with sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH")) as browser:
         response = browser.new_context().request.get(base + "versions.json", fail_on_status_code=True)
         index = response.json()

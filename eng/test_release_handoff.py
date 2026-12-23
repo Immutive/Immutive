@@ -28,6 +28,7 @@ class Handoff(unittest.TestCase):
             z.writestr("lib/net10.0/" + pkg + ".dll", b"MZsample")
             z.writestr(pkg + ".nuspec", f"""<package><metadata>
                        <id>{pkg}</id><version>{version}</version>
+                       <projectUrl>{route.VC_PROJECT_URL}</projectUrl>
                        <repository url="{route.REPOSITORY}" commit="{sha}"/>
                        </metadata></package>""")
         row = dict(product=key, version=version, id=pkg, sha256=sha256(path.read_bytes()).hexdigest(),
@@ -61,6 +62,34 @@ class Handoff(unittest.TestCase):
 
     def check(self):
         return h.check(self.args, self.responses.__getitem__)
+
+    def notes(self, tags):
+        return rr.release_notes(self.root / "bundle", self.args.digest, self.args.product,
+                                self.args.version, self.args.commit, tags)
+
+    def test_notes_only_describe_the_verified_product(self):
+        self.assertNotIn("/compare/", self.notes(["invariants/v1.0.0", "v1.0.2"]))
+        notes = self.notes(["valuecollections/v1.0.2", "valuecollections/v1.0.1", "invariants/v5.0.0"])
+        self.assertIn("# ValueCollections 1.0.3", notes)
+        self.assertIn("Draft", notes)
+        self.assertIn("/compare/valuecollections/v1.0.2..." + self.args.commit, notes)
+        self.assertIn(self.args.digest, notes)
+        for name in self.files:
+            self.assertIn(Path(name).name, notes)
+        self.assertNotIn("invariants", notes)
+        self.assertNotIn("releases/latest", notes)
+        self.assertEqual(self.files, {name: (self.root / "bundle" / name).read_bytes() for name in self.files})
+
+    def test_notes_reject_reuse_tampering_and_other_destinations(self):
+        with self.assertRaises(ValueError):
+            self.notes([self.tag])
+        package, = (self.root / "bundle" / "packages").glob("*.nupkg")
+        package.write_bytes(package.read_bytes() + b"changed")
+        with self.assertRaises(ValueError):
+            self.notes([])
+        with self.assertRaises(ValueError):
+            rr.release_notes(self.root / "bundle", self.args.digest, route.IMM,
+                             "0.1.0-dev.1", self.args.commit, [])
 
     def test_empty_partial_and_complete(self):
         for n in range(4):

@@ -4,8 +4,9 @@ from urllib.parse import urlsplit, unquote
 
 PROJECT = "/Immutive/"
 PROJECT_SV = "https://immutive.github.io" + PROJECT + "StructuralView/"
-EXTERNAL = "https://immutive.github.io/StructuralView/"
-VC_RELEASE = "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2"
+SOURCES = "https://github.com/Immutive/Immutive/blob/main/products/"
+VC = SOURCES + "ValueCollections/"
+REPORT = VC + "docs/quality/1.0.2.md"
 NAMES = {
     "StructuralView": "StructureSchema 表示 差分 構造 comparison tree diff",
     "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 construction",
@@ -34,25 +35,23 @@ def write_catalog(site, lang, info):
         rows.append([title, group, kind, path, " ".join(text.split())])
 
     for name, (purpose, description) in info.items():
-        base = EXTERNAL if name == "StructuralView" and not sv.is_dir() else name + "/"
+        base = PROJECT_SV if name == "StructuralView" and not sv.is_dir() else name + "/"
         if name == "StructuralView":
             base += "next/"
         add(name + " · " + purpose, "Immutive." + name, "dev", base + locale, NAMES[name] + " " + description)
 
-    add("ValueCollections 1.0.2", "GitHub Release", "stable", VC_RELEASE, NAMES["ValueCollections"])
-    add("ValueCollections 1.0.2", "品質報告" if ja else "Quality report", "stable",
-        "https://github.com/Immutive/ValueCollections/blob/main/docs/quality/1.0.2.md",
-        "release quality 品質 成績")
-    for section, kind, label in (("api", "dev", "API"), ("report", "stable", "1.0.2 · " + ("品質報告" if ja else "Quality report"))):
-        target = f"ValueCollections/{locale}{section}/"
-        if (site / target / "index.html").is_file():
-            add("ValueCollections " + label, "Immutive.ValueCollections", kind, target, NAMES["ValueCollections"])
+    api = f"ValueCollections/{locale}api/"
+    if (site / api / "index.html").is_file():
+        add("ValueCollections API", "Immutive.ValueCollections", "dev", api, NAMES["ValueCollections"])
+    report = f"ValueCollections/{locale}report/"
+    add("ValueCollections 1.0.2", "品質報告" if ja else "Quality report", "archive",
+        report if (site / report / "index.html").is_file() else REPORT, "quality 品質 成績")
     versions = json.loads((sv / "versions.json").read_bytes())["versions"] if sv.exists() else ["next"]
     links = []
     for version in versions:
         kind = "dev" if version == "next" else "stable"
         prefix = "next/" if version == "next" else f"v/{version}/"
-        root = "StructuralView/" if sv.exists() else EXTERNAL
+        root = "StructuralView/" if sv.exists() else PROJECT_SV
         links.append((root + prefix + locale, version))
         if kind == "stable":
             add("StructuralView " + version, "公開版" if ja else "Released", kind,
@@ -83,6 +82,7 @@ def form(rel, lang, companion=False):
     def t(ja, en):
         return ja if lang == "ja" else en
     options = (f'<option value="guide">{t("ガイド", "Guide")}</option>' if companion else
+               f'<option value="stable">{t("公開版", "Released")}</option>'
                f'<option value="dev">{t("開発版", "Development")}</option>'
                f'<option value="candidate">{t("品質評価の候補", "Quality candidates")}</option>')
     sample = t("例　差分、TryCreate、ValueList","Try diff, TryCreate or ValueList")
@@ -94,8 +94,8 @@ def form(rel, lang, companion=False):
 <div class="fields">{icon('search',22)}<input type="search" id="query" placeholder="{sample}" maxlength="100">
 <select id="stage" aria-label="{t("対象の版", "Version scope")}">
 <option value="all">{t("すべての版", "All versions")}</option>
-<option value="stable">{t("公開版", "Released")}</option>
-{options}</select></div>
+{options}
+<option value="archive">{t("旧版（非推奨）", "Deprecated")}</option></select></div>
 <p role="status" id="found"></p><ul id="hits"></ul>
 <button type="button" id="more" hidden>{t("さらに表示", "Show more")}</button></form></dialog>
 <script defer src="{rel}lookup.js"></script>"""

@@ -51,6 +51,18 @@ def mounted(public, width, mount="/StructuralView/"):
 
 
 class SampleDownloads(unittest.TestCase):
+    def test_examples_define_types_then_run_the_same_steps_readers_see(self):
+        data = sample_build.snippets(sample_build.HERE / "sample")
+        for program in (sample_build.starter(data), sample_build.walkthrough(data)):
+            order = ["record Point(", "record Item(", "record Data(", "static void Main()",
+                     "var before =", "var after =", "StructureComparison diff =", "Console.WriteLine("]
+            positions = [program.index(item) for item in order]
+            self.assertEqual(positions, sorted(positions))
+            self.assertEqual(program.count("record Data("), 1)
+        model = data["model"]
+        types = ["record Retry(", "record Policy(", "record Route(", "record Service("]
+        self.assertEqual([model.index(t) for t in types], sorted(model.index(t) for t in types))
+
     def test_api_documents_use_the_same_commit_as_each_package(self):
         def guide(key, selector):
             return f"{key}\tinvariants/\tCheck\t判定\tWhen\t選択\tHow\t手順\t{selector}\n"
@@ -68,7 +80,7 @@ class SampleDownloads(unittest.TestCase):
         def read(args, **kwargs):
             spec = args[2]
             self.assertEqual(args[:2], ["git", "show"])
-            self.assertTrue(spec.startswith(OTHER + ":website/reference/"))
+            self.assertTrue(spec.startswith(OTHER + ":./website/reference/"))
             return tagged[spec.rsplit("/", 1)[1]]
 
         with (TemporaryDirectory() as tmp, patch.object(api, "REFERENCE", Path(tmp)),
@@ -187,7 +199,7 @@ class Releases(unittest.TestCase):
         self.assertTrue((self.site / "404.css").is_file())
         self.assertIn('href="/StructuralView/ja/"', missing)
         self.assertIn('href="/StructuralView/"', missing)
-        self.assertIn("https://github.com/Immutive/StructuralView/tags", missing)
+        self.assertIn("https://github.com/Immutive/Immutive/blob/main/docs/retirement.md", missing)
         self.assertFalse((self.site / "sitemap.xml").exists())
 
     def test_project_mount_rebases_metadata_and_keeps_the_archive_intact(self):

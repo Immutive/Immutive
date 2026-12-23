@@ -59,7 +59,7 @@ class SiteTests(unittest.TestCase):
         for lang, prefix in (("en", ""), ("ja", "ja/")):
             page = (self.initial / prefix / "index.html").read_text()
             self.assertIn(f'lang="{lang}"', page)
-            self.assertIn(f'https://immutive.github.io/StructuralView/{prefix}', page)
+            self.assertIn(f'https://immutive.github.io/Immutive/StructuralView/{prefix}', page)
             for product in views.PRODUCTS[1:]:
                 self.assertIn(product, page)
                 product_page = (self.initial / product / prefix / "index.html").read_text()
@@ -208,7 +208,7 @@ class SiteTests(unittest.TestCase):
             rows = assemble.read(self.initial / f"catalog.{lang}.json")
             self.assertTrue(any("IMM001" in row[4] for row in rows))
             self.assertTrue(any("ValueList" in row[4] for row in rows))
-            self.assertTrue(any(row[3].startswith("https://immutive.github.io/StructuralView/") for row in rows))
+            self.assertTrue(any(row[3].startswith("https://immutive.github.io/Immutive/StructuralView/") for row in rows))
             self.assertFalse(any(row[2] == "candidate" for row in rows))
 
     def test_companion_omits_candidates_and_uses_existing_site(self):
@@ -218,8 +218,8 @@ class SiteTests(unittest.TestCase):
             self.assertFalse((self.initial / name).exists())
         for lang, locale in [("ja", "ja/"), ("en", "")]:
             rows = assemble.read(self.initial / f"catalog.{lang}.json")
-            self.assertEqual({r[2] for r in rows}, {"stable", "guide"})
-            self.assertIn("https://immutive.github.io/StructuralView/" + locale, {r[3] for r in rows})
+            self.assertEqual({r[2] for r in rows}, {"archive", "guide"})
+            self.assertIn("https://immutive.github.io/Immutive/StructuralView/" + locale, {r[3] for r in rows})
         with self.assertRaisesRegex(ValueError, "Never extend"):
             assemble.build(self.update, previous=self.initial, product="ValueCollections")
 

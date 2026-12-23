@@ -4,7 +4,13 @@ The point comparison needs **Core only**. The sample targets `net10.0` and uses 
 
 ## Run the sample locally {#run}
 
-Use the .NET 10 SDK, or the .NET 11 SDK with the .NET 10 runtime. Extract the [sample ZIP]({{base}}sample.zip) and run this command from its root.
+Use the .NET 10 SDK, or the .NET 11 SDK with the .NET 10 runtime. Extract the [sample ZIP]({{base}}sample.zip) and work from the extracted folder.
+
+A `Point` holds coordinates. Each `Item` pairs a point with its ID, and `Data` holds the list. In `Main`, compare the original list with one where each X coordinate increases by five.
+
+<details><summary>Show and copy the complete Program.cs</summary>
+{{code:starter}}
+</details>
 
 ```sh
 dotnet run --project website/quickstart
@@ -19,25 +25,16 @@ B: 20 -> 25
 
 In `website/quickstart/Program.cs`, change the second X coordinate of B from 25 back to 20. Run the program again. Only A remains in the output.
 
-<details><summary>Show and copy the complete Program.cs</summary>
-{{code:starter}}
-</details>
-
 ## Add references to your app {#packages}
 
 <!-- next -->
-| What to try | What to reference |
-|---|---|
-| Just the comparison above | Also tested with [Core {{testedCore}} from NuGet](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) |
-| Features in this development build | Source projects at the same commit, as in the download |
-
-For development builds, adapt the `ProjectReference` paths from the extracted `website/quickstart/Sample.props` to your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
+Use source references for this development build. The earlier NuGet packages are unlisted. Adapt the `ProjectReference` paths in the extracted `website/quickstart/Sample.props` to your model project. Keep `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` on the generator reference.
 <!-- /next -->
 <!-- stable -->
 The sample pins its NuGet dependencies to this release. Use the same versions in your projects.
 <!-- /stable -->
 
-[Choose a reference for each project](../overview/#projects). For schemas, the Core NuGet package includes the generator. Run it in the model project. Import `Immutive.StructuralView` and the model namespace in the consumer and rebuild.
+[Choose a reference for each project](../overview/#projects). Run the Core schema generator in the model project. Import `Immutive.StructuralView` and the model namespace in the consumer and rebuild.
 
 <!-- invariants -->
 For [checked construction](../invariants/#run) alone, use `Immutive.Invariants` and its generator. The sample project is `website/invariants/Factories.csproj`.

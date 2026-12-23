@@ -10,7 +10,11 @@
 .portal .preview figcaption{font-weight:400;padding-top:var(--space-4)}
 .portal .preview figcaption span{font-weight:var(--semibold)}
 .portal .preview pre{padding-block:var(--space-3) var(--space-4);line-height:1.55}
-.output{display:flex;align-items:center;gap:var(--space-5);background:var(--soft);padding:10px 22px;font-size:var(--small);font-weight:var(--medium);color:var(--muted)}
+.source-file{background:var(--dark);padding:var(--space-2) 22px 0;color:var(--code-label)}
+.source-file>div{font:var(--medium) var(--caption)/var(--leading) var(--mono)}
+.portal .preview .source-file pre{padding:var(--space-1) 0 var(--space-2);line-height:1.45}
+.source-file+.source-file{border-top:1px solid var(--body)}
+.output{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4);background:var(--soft);padding:10px 22px;font-size:var(--small);font-weight:var(--medium);color:var(--muted)}
 .output code{font-size:var(--label);font-weight:var(--semibold);color:var(--blue)}
 .chooser,.resources{border-top:var(--border);padding-top:var(--space-6)}
 .chooser h2,.resources h2{margin-bottom:var(--space-2)}
@@ -27,7 +31,7 @@
 .resources>div{margin-top:var(--space-4);justify-content:space-between}
 .resources h3{overflow-wrap:anywhere}
 .resources .badge{vertical-align:middle}
-.resources details,.resources p+p{margin-block:var(--space-3)}
+.resources details,.resources p+p,.resources div+p{margin-block:var(--space-3)}
 .resources ul{margin-top:var(--space-2);overflow-wrap:anywhere}
 #versions{margin-block:var(--space-6)}
 .portal summary{font-weight:600;color:var(--blue)}
@@ -53,6 +57,7 @@
 @media (--at-compact){
   .portal .hero{gap:var(--space-6);grid-template-columns:1fr 1fr;padding-block:var(--space-8)}
   .portal .hero h1{font-size:clamp(31px,4.3vw,42px)}
+  .source-file,.portal .preview figcaption{padding-inline:var(--space-4)}
   .portal .preview pre{padding-inline:var(--space-4);font-size:var(--small)}
 }
 @media (--at-sidebar){
@@ -66,6 +71,7 @@
   .portal .hero p:lang(ja){line-height:1.75}
   .portal .actions{margin-top:var(--space-4)}
   .portal .preview{margin-top:var(--space-6)}
+  .source-file{padding-inline:var(--space-3)}
   .portal .preview pre{padding:10px var(--space-3) var(--space-3)}
   .portal .preview figcaption{padding:var(--space-3) var(--space-3) 0}
   .portal .button{padding-inline:var(--space-3)}

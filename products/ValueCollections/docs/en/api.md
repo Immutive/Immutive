@@ -87,7 +87,7 @@ The constructor defaults remain those in the comparison-policy table. The explic
 
 On .NET Framework, standard default floating-point hashing can distinguish NaN payloads that numeric equality considers equal. For such data, choose the explicit policy when first constructing the collection. A hash table already built with an inconsistent policy must be rebuilt with a conforming comparer before ownership transfer.
 
-See the executable [floating-point recipe](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs).
+See the executable [floating-point recipe](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/examples/Recipes/Recipes.cs).
 
 The ownership preconditions still apply. See [supported environments](compatibility.md) for the runtime checks.
 
@@ -175,6 +175,6 @@ These explicit ownership-transfer factories adopt a standard mutable collection 
 
 On success, the source variable is replaced with an empty instance, preserving the source's comparer for hash sets and dictionaries. A null source throws `ArgumentNullException` naming `source`. Existing table capacity is retained by the returned snapshot; element objects are not deep-cloned. `List<T>` has no transfer factory; its normal conversion constructs independent snapshot storage.
 
-See the executable [external transfer recipe](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs).
+See the executable [external transfer recipe](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/examples/Recipes/Recipes.cs).
 
 **The caller must exclusively own the transferred storage.** After transfer, stop using every other alias, span, or memory view that can mutate it; an adopted array must not be returned to a pool. External modification would break snapshot immutability and could invalidate a cached hash code, including when the snapshot is a key in another collection. Resetting one `ref` variable does not establish this ownership, and neither C# nor VC001 verifies all aliases. Use the copying constructor when that precondition cannot be guaranteed. The library's own builder `MoveToImmutable()` manages this ownership internally.

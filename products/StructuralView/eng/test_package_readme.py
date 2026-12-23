@@ -51,7 +51,7 @@ class PackageReadmeTests(unittest.TestCase):
                 self.verify(swapped)
 
     def test_online_guides(self):
-        site = "https://immutive.github.io/StructuralView/"
+        site = "https://immutive.github.io/Immutive/StructuralView/"
         english, japanese = site + "docs/", site + "ja/docs/"
         self.verify(self.readme)
         for link in (english, japanese):

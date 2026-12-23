@@ -2,7 +2,7 @@
 
 ## 適用する開発方針
 
-[Immutive 共通開発方針 第7版](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
+[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
 
 [共通開発手順](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/.agents/skills/immutive-development/SKILL.md)の[手元の固定版](.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使える。製品固有の契約と検査は本書を参照する。
 
@@ -66,7 +66,7 @@
 - 旧Git履歴、旧リポジトリ固有URL、非公開フィード、リリース履歴、旧ビルド成果物を持ち込まない。クリーンビルドでパッケージメタデータ・Source Linkを確認する。
 - 作業コミットのAuthor・CommitterはP-tanとGitHub提供のnoreplyアドレスとし、push前に確認する。
 - Apache-2.0を使用し、必要な著作権表示と第三者ライセンス表示をソース・パッケージに保持する。
-- バージョンタグまたはレビュー済みmainのリリース要求から検証済みパッケージをGitHub Release assetsとして公開する。開発パッケージ・dry-runはCI成果物とする。[リリース手順](docs/ja/releasing.md)に従い、検証の副作用としてリリース作成や履歴書き換えを行わない。
+- [モノレポの配布手順](../../docs/release-route.md)を使う。製品タグは `valuecollections/vX.Y.Z`。旧公開手順を実行せず、検証時にタグ・リリース・配布物を変更しない。
 - NuGet.orgへの配布は既に公開済みの検証済み正式版に限り、手動実行またはレビュー済みmain要求のTrusted Publishingを使う。タグ・manifest・チェックサム・パッケージ識別を照合し、再ビルド・長期APIキー・重複の成功扱いを禁止する。公開後に所有者と公開フィードでの実consumerを確認する。
 - netstandard2.0とnet10.0の契約を維持し、nullable解析を保持する。旧Framework実行と旧参照アセンブリ向けコンパイルを区別する。[対応環境](docs/ja/compatibility.md)を参照する。
 - [現在の保守窓口](https://github.com/Immutive/Immutive/issues/17)に結果を記録する。[旧全体進捗](https://github.com/Immutive/ValueCollections/issues/7) は当時の記録と照合するために残す。未実行検証を成功と報告しない。

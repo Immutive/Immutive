@@ -90,7 +90,7 @@ table{width:100%;border-collapse:collapse;text-align:left}
 .copyable{position:relative;min-width:0}
 .copyable pre{padding:32px 20px 20px;border-radius:var(--radius-lg)}
 .copyable button{position:absolute;right:6px;top:4px;background:var(--dark);color:var(--code);font-size:var(--caption);padding:3px 8px}
-.copyable button:hover{color:var(--paper)}
+.copyable button:enabled:hover{color:var(--paper)}
 
 /* Guide and API reading layouts */
 .docs .wrap{width:min(var(--docs),92%)}
