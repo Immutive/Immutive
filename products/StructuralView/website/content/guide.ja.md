@@ -28,7 +28,7 @@ B: 20 -> 25
 ## 自分のアプリで使う {#packages}
 
 <!-- next -->
-この開発版はソースを参照します。旧版の NuGet パッケージは非掲載です。展開した `website/quickstart/Sample.props` の `ProjectReference` を、モデルのプロジェクトからの相対パスに直します。生成器には `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を指定します。
+この例ではソースを参照します。旧版の NuGet パッケージは非掲載です。展開した `website/quickstart/Sample.props` の `ProjectReference` を、モデルのプロジェクトからの相対パスに直します。生成器には `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を指定します。
 <!-- /next -->
 <!-- stable -->
 サンプルでは NuGet の依存関係をこのリリースに固定しています。利用側も同じ版にそろえます。

@@ -1,45 +1,58 @@
-# GitHub Pages の切替と復旧
+# GitHub Pages の配信と復旧 / Deployment and recovery
 
-[移行記録](https://github.com/Immutive/Immutive/issues/3) ・ [サイト生成と検査](../portal/README.md) ・ [公開ワークフロー](../.github/workflows/pages-route.yml)
+[日本語](https://immutive.github.io/Immutive/ja/) ・ [English](https://immutive.github.io/Immutive/) ・ [生成と検査 / Build and test](../portal/README.md) ・ [移行記録 #3](https://github.com/Immutive/Immutive/issues/3) ・ [作業記録 #7](https://github.com/Immutive/Immutive/issues/7)
 
-## 公開範囲
+**公開先は Immutive/Immutive の `/Immutive/` です。** 日英のトップ、検索、404 と4製品のドキュメントを一緒に配信します。各製品の開発版 `next/` は main から生成します。製品別の公開済み GitHub Release だけを `v/{版}/` に追加します。サイトの更新でタグやパッケージを発行することはありません。
 
-**[日英の製品案内](https://immutive.github.io/Immutive/ja/) と [StructuralView](https://immutive.github.io/Immutive/StructuralView/) を Immutive/Immutive から一緒に配信する。** 公開は承認済みの main の SHA を指定した手動実行に限る。[作業記録 #7](https://github.com/Immutive/Immutive/issues/7) で対象と結果を追跡する。通常のマージでは配信しない。
+**Immutive/Immutive serves one project site at `/Immutive/`.** It includes both languages, search, the shared 404 page and documentation for all four products. Each product has a development build from main and versioned pages for its published GitHub Releases. Deploying documentation creates no tags or packages.
 
-| 対象 | 生成内容 | 公開の扱い |
-|---|---|---|
-| `/Immutive/` | 日英トップ、検索、404、CSS、検証用台帳の計8ファイル | 製品案内の `noindex` を維持 |
-| `/Immutive/StructuralView/` | 版別サイト、Invariants のガイド、API、検索、Playground、ダウンロード | 製品案内に追加する唯一の製品サイト。移行時は開発版 `next/` のみ |
-| `--companion` | 組織ルート用。404 から `/` と `/ja/` に戻る | 検証用。プロジェクト用の検査で拒否 |
-| 統合プレビュー | 開発候補、品質記録、旧サイトを含む検証用出力 | Pages に送信しない |
-| [旧 StructuralView](https://immutive.github.io/StructuralView/) | 旧プロジェクトが所有する既存の公開物 | 廃止対象。転送と URL 維持は要件外 |
+| パス / Path | 内容 / Contents |
+|---|---|
+| `/Immutive/{Product}/`、`/Immutive/{Product}/ja/` | 最新の安定版、なければ最新の公開プレビュー、最後に開発版の順で案内。Redirect to the latest stable release, then the latest public preview if needed, then `next`. |
+| `/Immutive/{Product}/next/`、`/Immutive/{Product}/v/{version}/` | 版を固定した URL。日本語は末尾に `ja/` を追加。Append `ja/` to the version path for Japanese. |
+| `/Immutive/ValueCollections/report/`、`/Immutive/ValueCollections/ja/report/` | 非推奨の 1.0.2 の過去の品質報告。Historical report for the deprecated 1.0.2 package. |
 
-製品案内から StructuralView、Invariants、Playground へは新しいパスを使う。ValueCollections はモノレポの実行例と API に誘導し、非推奨の 1.0.2 の報告は過去の検証として区別する。未公開製品や統合プレビューの品質記録を配信物に混ぜない。
+製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。
 
-## 公開前に確認すること
+Use the exact product names above. In each product’s `versions.json`, `versions[0]` selects the default. The `latest` field is reserved for a stable release and remains `null` until one exists. Candidate quality reports stay in the separate `artifacts/preview` build.
 
-1. モノレポの公開先の所有者、現在の公開物、設定、稼働中のデプロイと復帰先を照合する。既存の別サイトや独自ドメインと競合する場合は停止する。既に公開している場合は直前の正常なコミット、`portal.json` の SHA-256 と実行 URL を控える。
-2. モノレポの Pages の Source が GitHub Actions で、`github-pages` 環境が main に限定され、承認運用に合うことを確認する。設定や権限の変更は別途判断する。ワークフロー自体は設定を作成・変更しない。
-3. main への対象変更の push と手動リハーサルでは、`inspect` が Pages API と公開 URL を読み取る。設定照合の `matched` と HTTP の状態は別項目。`unverified` は未確認、`mismatch` は公開元か URL が異なる。
-4. 対象 main の統合 CI、製品別検査、[Immutive project Pages](https://github.com/Immutive/Immutive/actions/workflows/pages-route.yml) の結果を確認する。PR、通常の push、手動実行の `publish_sha` 空欄はいずれも公開せず、[共通デザイン](../design/README.md) の日英表示・検索・幅390/768/1280/1920 px・404の復帰を Chromium で検査する。
+## 配信の起点 / Triggers
 
-ローカルでは [生成と検査の手順](../portal/README.md) に従い、製品案内と製品サイトの相互遷移を確認する。`portal/site.py build --project` 単独で生成する8ファイルは、移行前の案内を検証するための出力。新しい配信では [公開物の検査](../portal/production.py) で製品サイトを含む台帳、対象コミット、版、許可したファイルと正規 URL を照合する。
+[統合ワークフロー](../.github/workflows/integration.yml) がサイトを生成し、[再利用する配信ワークフロー](../.github/workflows/pages-route.yml) に検査済みの `artifacts/project` を渡します。**main を選んで統合ワークフローを手動実行すると、条件が揃えば本番に反映されます。** 表示だけを確認する場合は PR またはローカル検査を使います。
 
-## 公開記録
+The integration workflow builds the site and passes the checked project to the reusable Pages workflow. **A manual run on main can deploy to production.** Use a pull request or a local build for review only.
 
-2026-12-23 JST に製品案内の8ファイルに限って初回公開を承認。[初回公開 #21](https://github.com/Immutive/Immutive/pull/21) の [配信と検査](https://github.com/Immutive/Immutive/actions/runs/51110377457) は成功。復帰用の [公開コミット](https://github.com/Immutive/Immutive/commit/fc9eca2c3783f2f96f1f28548cf1bb8387f9ae7385368a4f99ce2157156934ac) と、配信台帳 `portal.json` の SHA-256（`787b27483d2594381cffef5be1b6e6d818cc746c6ece1e6a67594e30c010751b`）を保存した。初回専用の配信条件は終了。
+| 起点 / Event | 処理 / Effect |
+|---|---|
+| Pull request | 変更を検査。公開なし。Validate the change without deploying. |
+| Push to main | 現在の main を検査して配信。Verify the current tip and deploy when checks pass. |
+| `workflow_dispatch` on main | 通知漏れや復旧後に、現在の main と公開版一覧から再生成。Rebuild from current main and the live release list after recovery or a missed event. |
+| GitHub Release `published` | 通知の完了を `workflow_run` で受けて main から生成。After the notification workflow completes, rebuild from main. The release tag supplies only its own version’s sources. |
 
-[共通デザイン #24](https://github.com/Immutive/Immutive/pull/24) の [初回更新と公開後検査](https://github.com/Immutive/Immutive/actions/runs/51183819163) は成功。[公開コミット 301b79c](https://github.com/Immutive/Immutive/commit/301b79cbfa06a078f957e6cd006450aa167278279a9e8424f8acae65521ea40d) の `portal.json` の SHA-256 は `a93f05eb838eaa0a3639c4ce1656b1ec47cfb0c5df0381b79da25d0506da0a01`。この時点では製品案内の8ファイルだけを配信し、StructuralView へのリンクは旧 URL を使用した。
+## 配信前後の検査 / Checks
 
-## 公開当日
+main 更新と Release の公開が重なっても、公開中の台帳との照合から配信後の確認までは一度に1件だけ実行します。同じ main のコミットでも、版一覧が古い成果物では更新できません。
 
-1. 公開先と対象の承認後にのみ、上記のワークフローで main を選び、対象コミットの完全な SHA を `publish_sha` に指定する。入力値だけでは承認記録の代わりにならない。再実行による再配信は行わない。
-2. 読み取り専用ジョブで製品案内の8ファイルと `StructuralView/` 配下の公開物を検査し、同じディレクトリだけを Pages に渡す。環境承認の待機後に公開先 URL、最新の main と統合 CI の成功を再確認する。デプロイ権限を持つジョブでは製品コードを実行しない。
-3. 公開後は配信に使った成果物を基準に、案内の8ファイル、製品の主要ページ、版情報、サンプルとソースの ZIP を照合する。`/Immutive/` と `/Immutive/StructuralView/` 配下の存在しない深い URL が HTTP 404 と共通の復帰ページを返すことを確認する。公開先の製品サイトで日英の検索、言語切替、ガイド、ダウンロード、転送時のクエリとフラグメントを確認する。
-4. 新サイトの [日本語 Playground](https://immutive.github.io/Immutive/StructuralView/ja/playground/) と [英語 Playground](https://immutive.github.io/Immutive/StructuralView/playground/) で C# の再計算と版選択を確認する。移行時は `next` のみで、版選択は無効。安定版追加後は `next` との往復を検査する。実行 URL、SHA、結果を移行記録に残す。
+The live inventory check, deployment and hosted tests share one concurrency group. A push and a release notification can target the same main commit with different release lists. Recheck the list inside that group.
 
-## 障害時と旧サイトの廃止
+1. Pages の Source は GitHub Actions、公開先は上記の URL、独自ドメインなしを確認します。`github-pages` 環境は main に制限します。公開先や権限の変更は別途判断します。
+2. main の先端、同じ SHA に対する他の push CI の成功、公開先と公開中の `portal.json` を照合します。既存の各 `versions.json` と版ごとのコミットを確認し、公開済みの版の消失、同じ版の SHA の変更、GitHub Releases の再取得結果との不一致があれば配信を止めます。
+3. 配信権限を持つジョブではリポジトリのコードを実行しません。公開後は配信に使った成果物で [台帳・主要ページ・ZIP・404](../portal/production.py) を照合し、日英の [4幅の操作](../portal/browser.py) と [Playground の再計算](../portal/hosted_sv.py) を確認します。実行 URL、main の SHA、台帳の SHA-256 と確認結果を記録します。
 
-- 公開後の検査失敗は自動復帰を意味しない。追加公開を止め、キャッシュと配信内容を再照合する。直前の正常な配信内容を復元する PR を作り、対象と SHA-256 を照合した後に新しい main から再承認・再公開する。
+Check the Actions source, exact project URL, absence of a custom domain and main-only environment. Require current main, successful peer push checks for the same SHA, matching published inventories and a fresh release lookup. A missing version or changed tag target blocks deployment. The privileged job runs no repository code. Verify the actual uploaded files and browser behavior after deployment, then record the run URL, commit, manifest digest and results.
 
-- 2026-12-23 JST の方針変更により、旧プロジェクトの URL とリダイレクトの維持を終了条件から外した。復旧にはモノレポの正常な配信を使う。旧サイトの停止は[廃止手順](retirement.md)に従う。
+## 障害時 / Recovery
+
+- 配信後の検査が失敗しても自動では戻りません。後続の配信を止め、配信した成果物と公開先の台帳・キャッシュを照合します。原因となった変更を取り消す PR を作り、CI と画面の確認後にマージします。新しい main から通常の経路で復旧し、公開後検査を再確認します。
+- 版別サイトは GitHub Actions のキャッシュで再利用します。キャッシュを失った場合、[history.py](../portal/history.py) がタグに対応するコミットの生成コードから再構築します。タグや配布原本は移動、削除、上書きしません。既存版との不一致は原因を解消してから再検証します。[旧プロジェクト](retirement.md) の URL 維持や転送は復旧手順に含めません。
+
+A failed post-deploy check does not roll back the site. Pause deployments and compare the deployed artifact, hosted inventory and cache. Revert the faulty change through a reviewed PR and verify the new main through the normal pipeline. A GitHub Actions cache miss rebuilds the version from its original commit. Resolve mismatches before retrying. Preserve release tags and original assets. Recovery uses only the monorepo.
+
+## 過去の公開記録 / Deployment history
+
+2026-12-23 JST の初回公開は日英の案内8ファイルに限定されていました。次の記録は当時の公開範囲と検証結果です。The initial deployment covered eight entry files. These records document earlier deployment scopes.
+
+- [初回公開 #21](https://github.com/Immutive/Immutive/pull/21) ・ [配信と検査成功](https://github.com/Immutive/Immutive/actions/runs/51110377457) ・ [fc9eca2](https://github.com/Immutive/Immutive/commit/fc9eca2c3783f2f96f1f28548cf1bb8387f9ae7385368a4f99ce2157156934ac) ・ `portal.json` SHA-256 `787b27483d2594381cffef5be1b6e6d818cc746c6ece1e6a67594e30c010751b`
+- [共通デザイン #24](https://github.com/Immutive/Immutive/pull/24) ・ [案内8ファイルの更新と検査成功](https://github.com/Immutive/Immutive/actions/runs/51183819163) ・ [301b79c](https://github.com/Immutive/Immutive/commit/301b79cbfa06a078f957e6cd006450aa167278279a9e8424f8acae65521ea40d) ・ `portal.json` SHA-256 `a93f05eb838eaa0a3639c4ce1656b1ec47cfb0c5df0381b79da25d0506da0a01`
+- [StructuralView の移行 #26](https://github.com/Immutive/Immutive/pull/26) ・ [製品サイト同梱と検査成功](https://github.com/Immutive/Immutive/actions/runs/51187767256) ・ [d7d76dd](https://github.com/Immutive/Immutive/commit/d7d76dd8d0a67b39e4e2e92c67d904621253279c3c276273a5bbc2cac84bce22)
+- [使用例とリンクの更新 #28](https://github.com/Immutive/Immutive/pull/28) ・ [配信と検査成功](https://github.com/Immutive/Immutive/actions/runs/51214097772) ・ [a7ab7c0](https://github.com/Immutive/Immutive/commit/a7ab7c03883ef8248bb0e5115ad4326c68213bb1a9f3b04fed58103d421fc04a) ・ `portal.json` SHA-256 `59bd8f64d1b2ab4ee94757f6203b510211f627a730bd35eaa8da37511c7c2001`

@@ -7,7 +7,7 @@
 モデルのプロジェクトで [`Immutive.StructuralView.Validation`](../guide/#packages) を参照します。依存先はスキーマと生成器を提供する [Core](../core/) と、生成時の検証に使う [Invariants](../invariants/) です。
 
 <!-- next -->
-開発版では[同じ版のソースプロジェクト](../guide/#packages)を使います。公開済みの Core 単体では実行できません。
+[同じ版のソースプロジェクト](../guide/#packages)を使います。Core 単体では実行できません。
 <!-- /next -->
 
 レコードの**プロパティ**に `Range` を付けます。生成された完全なスキーマの [`Validate`](../api/structurevalidation/#member-validate) に、構築済みのモデルを渡します。

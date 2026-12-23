@@ -33,8 +33,8 @@ python3 -B portal/live.py
 
 ## 公開・配布の独立した確認事項
 
-- [製品案内](https://immutive.github.io/Immutive/ja/) と [StructuralView](https://immutive.github.io/Immutive/StructuralView/) の[配信と復旧](pages-route.md)をモノレポに集約する。製品案内の8ファイルと `/Immutive/StructuralView/` だけを一緒に配信する。組織ルート用・候補品質用のプレビューは公開しない。
-- [旧サイト](https://immutive.github.io/StructuralView/) は新規配信に使わない。廃止後の転送は設けない。新 URL で日英検索・404・Playground を確認する。移行時は `next` のみ。安定版追加時に新サイトで版間の移動を確認する。
+- [製品案内](https://immutive.github.io/Immutive/ja/) と4製品の[配信と復旧](pages-route.md)をモノレポに集約する。main の開発版と製品ごとの公開済み Release を掲載する。組織ルートや検証用の品質候補は対象外。
+- 旧2リポジトリはアーカイブとして履歴を残す。旧 URL への転送・疎通を配信条件に含めない。新 URL で日英検索、版切替、404、Playground を確認する。
 - [タグ接頭辞](routing.md) と対象 ID ごとに、保護環境、権限を持つ配布元、資格情報の対象、既発行版との非衝突を確認する。GitHub Packages は RC のみ直近10世代。最低依存版を巻き込む場合は削除を保留し、依存側の復元を確認する。現在の共通許可先は旧リポジトリに限定。モノレポへの許可追加や NuGet.org への送信をこの移行に含めない。
 - 検査済みファイルを再 pack しない。版・ハッシュ・ソース・対象環境・品質の不足項目を固定し、配布後は取得し直して署名と内容を照合する。公開済み ValueCollections 1.0.2 と同番号の今回の移行候補は配布しない。
 

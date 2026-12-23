@@ -23,10 +23,10 @@
 {{ brand.switcher(lang, products)|safe }}
 {% endset %}
 {% set chooser %}
-<select id="version" aria-label="{{ t('Version','バージョン') }}" disabled><option>{{ t('Development','開発版') if version=='next' else 'v'+version }}</option></select>
+<select id="version" aria-label="{{ t('Version','バージョン') }}" disabled><option>{{ version }}</option></select>
 {% endset %}
 {{ brand.header(lang, identity, navigation, alternate, chooser, tree)|safe }}
-<aside id="version-note" hidden></aside>
+<aside id="version-note"{% if not version_note %} hidden{% endif %}>{{ version_note }}</aside>
 <main id="main" class="wrap" tabindex="-1">
 {% if home %}
 <section class="hero">

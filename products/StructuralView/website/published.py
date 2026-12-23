@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from browser_test import fits, home, independent_tabs, packages_and_api, search
 from branding import PORTAL
-from releases import prefix
+from releases import prefix, version_index
 
 
 def check(root, head):
@@ -20,9 +20,9 @@ def check(root, head):
             return response.read()
 
     index = json.loads(read("versions.json"))
-    default = prefix(index["latest"] or "next") + "/"
+    default = prefix(index["versions"][0]) + "/"
     meta = json.loads(read("next/site.json"))
-    if (index["versions"][0] != (index["latest"] or "next") or "next" not in index["versions"]
+    if (version_index(set(index["versions"])) != index
             or meta["version"] != "next" or meta["sha"] != head):
         raise ValueError(f"Expected next at {head}, got {index} and {meta}")
     snippets = json.loads(read("next/snippets.json"))

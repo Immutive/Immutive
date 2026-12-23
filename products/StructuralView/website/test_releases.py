@@ -24,7 +24,7 @@ import build
 import publish
 import sample_build
 
-from releases import CORE, assemble, catalog, prefix, put, read_json, recover, write_json
+from releases import CORE, VERSION, assemble, catalog, prefix, put, read_json, recover, snapshot, verify, write_json
 
 SHA = "a" * 64
 OTHER = "b" * 40
@@ -274,6 +274,32 @@ class Releases(unittest.TestCase):
         self.assertIn("https://github.com/Immutive/Immutive/blob/main/docs/retirement.md", missing)
         self.assertFalse((self.site / "sitemap.xml").exists())
 
+    def test_preview_default_and_stable_precedence(self):
+        for version in ("1.0.0-preview.2", "1.0.0-preview.10", "0.9.0-preview.12"):
+            self.add(version)
+        assemble(self.archive, self.site, url=PROJECT)
+        previews = ["1.0.0-preview.10", "1.0.0-preview.2", "0.9.0-preview.12", "next"]
+        self.assertEqual(read_json(self.site / "versions.json"), {"latest": None, "versions": previews})
+        self.assertIn("v/1.0.0-preview.10/ja/", (self.site / "ja/index.html").read_text())
+        self.assertFalse((self.site / "sitemap.xml").exists())
+        self.assertIn("noindex,follow", (self.site / "v/1.0.0-preview.10/index.html").read_text())
+        self.add("0.9.0")
+        later = self.root / "later"
+        assemble(self.archive, later, url=PROJECT)
+        self.assertEqual(read_json(later / "versions.json"), {"latest": "0.9.0", "versions": ["0.9.0", *previews]})
+        self.assertIn("v/0.9.0/ja/", (later / "ja/index.html").read_text())
+        self.assertNotIn("preview", (later / "sitemap.xml").read_text())
+
+    def test_snapshot_requires_a_single_untouched_build_of_the_release_commit(self):
+        target = self.root / "published"
+        for version, sha in (("next", SHA), ("0.2.0-preview.1", OTHER)):
+            with self.assertRaises(ValueError):
+                snapshot(target, self.archive, version, sha)
+        (self.archive / "next/engine.wasm").write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "integrity"):
+            snapshot(target, self.archive, "0.2.0-preview.1", SHA)
+        self.assertFalse(target.exists())
+
     def test_project_mount_rebases_metadata_and_keeps_the_archive_intact(self):
         self.add("1.0.0")
         self.add("1.0.1")
@@ -325,7 +351,9 @@ class Releases(unittest.TestCase):
             self.add("1.0.0", revision=OTHER)
         with self.assertRaises(ValueError):
             self.add("1.0.0", sha=OTHER, revision="c" * 40, replace=True)
-        for bad in ("0.4.0", "v1.0.0", "1.0.0-rc.1", "01.0.0", "1.0.01", "../"):
+        self.assertIsNone(VERSION.fullmatch("0.4.0"))  # NuGet publication still requires a stable v1+ tag.
+        for bad in ("v1.0.0", "1.0.0-rc.1", "01.0.0", "1.0.01", "../", "1.0.0-preview.0",
+                    "1.0.0-preview.01", "1.0.0-preview.1/../../other"):
             with self.assertRaises(ValueError):
                 prefix(bad)
 
@@ -435,27 +463,44 @@ class Releases(unittest.TestCase):
             page.goto(base + "v/1.0.0/guide/#removed")
             expect(note).to_contain_text("section or option is unavailable")
 
+    def test_browser_preview_fallback_keeps_language_and_location(self):
+        from playwright.sync_api import expect
+        self.add("1.1.0-preview.7")
+        assemble(self.archive, self.site)
+        with mounted(self.site.parent, 390) as (base, page):
+            page.goto(base + "ja/guide/?q=x#title")
+            expect(page).to_have_url(base + "v/1.1.0-preview.7/ja/guide/?q=x#title")
+            note = page.locator("#version-note")
+            expect(note).to_contain_text("プレビュー")
+            expect(page.locator("#version option:checked")).to_have_text("1.1.0-preview.7")
+            page.locator("#version").select_option("next")
+            expect(note).to_contain_text("開発版")
+            expect(note.locator("a")).to_contain_text("プレビュー")
+            note.locator("a").click()
+            expect(page).to_have_url(base + "v/1.1.0-preview.7/ja/guide/?q=x#title")
+            page.locator("#lang").click()
+            expect(note).to_contain_text("Public preview")
+
 
 def check_mounted_runtime(site):
     """Mount the actual dev build under three temporary paths. Never publish fixtures."""
     from browser_test import choose, compared, diff_row, number
     from playwright.sync_api import expect
+    from source_release import label
 
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        source = root / "site"
-        shutil.copytree(site, source)
         archive = root / "archive"
-        for version in ("next", "1.0.0", "1.0.1"):
-            info = read_json(source / "site.json")
-            previous = info["version"]
-            info["version"] = version
-            write_json(source / "site.json", info)
-            for page in source.rglob("index.html"):
-                text = page.read_text(encoding="utf-8")
-                text = text.replace(f'data-version="{previous}"', f'data-version="{version}"')
-                page.write_text(text, encoding="utf-8")
-            put(archive, source, version, info["sha"])
+        sha = read_json(site / "site.json")["sha"]
+        put(archive, site, "next", sha)
+        preview = "1.1.0-preview.1"
+        for version in (preview, "1.0.1"):
+            # Also exercise the independent product build, which has no monorepo source.zip.
+            source = root / version
+            shutil.copytree(site, source)
+            label(source, version, sha)
+            put(archive, source, version, sha)
+        verify(site, "next", catalog(archive)["next"])
         public = root / "public"
         mount = urlsplit(PROJECT).path
         assemble(archive, public / mount.lstrip("/"), url=PROJECT)
@@ -470,9 +515,10 @@ def check_mounted_runtime(site):
             page.locator("[data-file=compare]").click()
             choose(page, "b")
             page.locator("#keep-b").check()
-            for target in ("1.0.0", "next"):
+            for target in (preview, "next"):
                 page.locator("#version").select_option(target)
                 expect(page).to_have_url(base + prefix(target) + "/ja/?scope=b&keepB=1&file=compare")
+                expect(page.locator("#version-note")).to_contain_text("公開プレビュー" if target == preview else "開発版")
                 expect(page.locator("#diff-pane")).to_be_visible()
                 expect(page.locator("#keep-b")).to_be_checked()
                 number(page, "#count", 0)
@@ -486,7 +532,7 @@ def check_mounted_runtime(site):
             choose(page, "time")
             compared(page, 1)
             expect(page).to_have_url(base + "v/1.0.1/ja/playground/?scope=time")
-            for target in ("1.0.0", "next"):
+            for target in (preview, "next"):
                 urls.clear()
                 page.locator("#version").select_option(target)
                 expected = base + prefix(target) + "/"

@@ -17,7 +17,8 @@ PRODUCT = "products/StructuralView"
 SV = ROOT / PRODUCT
 UPSTREAM = "https://github.com/Immutive/StructuralView"
 REPO = "https://github.com/Immutive/Immutive"
-PROJECT_URL = "https://immutive.github.io/Immutive/StructuralView/"
+PORTAL = "https://immutive.github.io/Immutive/"
+PROJECT_URL = PORTAL + "StructuralView/"
 
 
 def adapt(site, commit):
@@ -78,6 +79,11 @@ def adapt(site, commit):
         targets.update(unquote(name) for name in pattern.findall(text))
         path.write_text(text, encoding="utf-8")
     for lang in ("", "ja"):
+        home = (site / lang / "index.html").read_text(encoding="utf-8")
+        for folder in ("", "StructuralView/", "Invariants/", "ValueCollections/", "Immutability/"):
+            url = PORTAL + folder + ("ja/" if lang else "")
+            if f'href="{url}"' not in home:
+                raise ValueError(f"Missing project navigation to {url}")
         for file, route in ((sample, "guide"), (source, "guide"), (coverage, "api/coverage")):
             html = (site / lang / route / "index.html").read_text(encoding="utf-8")
             if downloads[file] not in html:
@@ -92,7 +98,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--preview-archive", action="store_true",
-                       help="Output a checked archive for the isolated integration preview")
+                       help="Write a checked source archive for project assembly or a release snapshot")
     modes.add_argument("--project", action="store_true",
                         help="Stage the Immutive project site after separate product CI")
     parser.add_argument("--output", type=Path, help="New or empty folder for the assembled product")
@@ -137,7 +143,7 @@ def main():
         run("website/releases.py", "put", "--archive", archive, "--site", site,
             "--version", "next", "--sha", commit)
         if args.preview_archive:
-            # The portal assembles and revalidates this exact tree with its own route base.
+            # Reuse these exact bytes. Canonicals and redirects belong to releases.py assemble --url.
             shutil.copytree(archive, destination)
             return
         run("website/releases.py", "assemble", "--archive", archive, "--output", destination,

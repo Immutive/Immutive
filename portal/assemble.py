@@ -1,4 +1,4 @@
-"""Assemble a read-only preview from approved inputs. No network or deployment."""
+"""Assemble one bilingual project site from verified local inputs."""
 import argparse
 import hashlib
 from html.parser import HTMLParser
@@ -13,7 +13,8 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 from views import PRODUCTS, render
-from companion import PROJECT, PROJECT_SV, audit as audit_companion
+from catalog import PROJECT, PROJECT_SV, prefix, stage
+from releases_index import catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 850 * 1024**2
@@ -78,16 +79,24 @@ def check_links(root, files, base="/", *, with_product=False):
                 require(isinstance(row, list) and len(row) == 5 and all(isinstance(v, str) for v in row),
                         "Invalid search entry")
                 title, group, channel, target, _ = row
-                require(title and group and channel in ("stable", "dev", "candidate", "guide", "archive"), "Invalid result")
+                require(title and group and channel in ("stable", "dev", "preview", "candidate", "archive"), "Invalid result")
                 require(target and (target.startswith(("https://github.com/Immutive/Immutive/", PROJECT_SV)) or
                         not urlsplit(target).scheme and not target.startswith(("/", "."))), "Invalid search target")
                 require(target.startswith("quality/") == (channel == "candidate"), "Mixed quality channel")
+                if channel == "archive":
+                    require(target == "ValueCollections/" + ("ja/" if lang == "ja" else "") + "report/",
+                            "Unexpected archived report")
+                elif channel != "candidate":
+                    local = target.replace(PROJECT_SV, SV + "/")
+                    match = re.fullmatch(r"([^/]+)/(next|v/([^/]+))/(.*)", local)
+                    require(match and match[1] in PRODUCTS and stage(match[3] or "next") == channel
+                            and match[4].startswith("ja/") == (lang == "ja"), "Mixed search channels")
                 pages["index.html"].targets.append(target)
     total = 0
     for name, page in pages.items():
         for target in page.targets:
             url = urlsplit(target)
-            if with_product and target.startswith(PROJECT_SV):
+            if with_product and target.startswith("https://immutive.github.io" + PROJECT):
                 url = url._replace(scheme="", netloc="")
             if url.scheme == "https" and url.netloc:
                 continue
@@ -109,31 +118,30 @@ def check_links(root, files, base="/", *, with_product=False):
     return len(pages), total
 
 
-def verify(root, limit=LIMIT, companion=False, project=False):
+def verify(root, limit=LIMIT):
     files = inventory(root)
     size = sum(x[0] for x in files.values())
     require(0 < size <= min(limit, LIMIT), f"Size {size} exceeds budget")
     metadata = read(root / "portal.json")
     files.pop("portal.json")
-    mode = metadata.get("mode")
-    restricted = mode in ("companion", "project")
-    base = PROJECT if mode == "project" else "/"
-    require(not companion or mode == "companion", "Expected organization entry point, not project or preview")
-    require(not project or mode == "project", "Expected project site, not organization entry point or preview")
-    expected_meta = {"schema": 1, "files": files}
-    if restricted:
-        audit_companion(root, files, Links, base)
-        expected_meta["mode"] = mode
-    require(metadata == expected_meta, "Portal content mismatch")
-    expected = [""] if restricted else ["", *PRODUCTS[1:]]
-    if (root / SV).exists():
-        expected.append(SV)
-        for route in ("next/", "next/ja/", "docs/", "ja/docs/", "next/playground/", "next/ja/playground/"):
-            require(f"{SV}/{route}index.html" in files, f"Missing route {route}")
-    for product in expected:
-        for lang in ("", "ja"):
-            require((Path(product) / lang / "index.html").as_posix() in files, "Missing localized page")
-    pages, links = check_links(root, files, base)
+    require(metadata.get("mode") in ("preview", "pages") and metadata.get("schema") == 2 and
+            metadata.get("files") == files, "Portal content mismatch")
+    releases = metadata["releases"]
+    require(set(releases) == set(PRODUCTS), "Incomplete products")
+    for product in PRODUCTS:
+        if product == SV and not (root / SV).exists():
+            require(metadata["mode"] == "preview" and not releases[SV], "Missing StructuralView")
+            continue
+        versions = catalog(releases[product])
+        require(read(root / product / "versions.json") == versions, f"Wrong versions for {product}")
+        for version in versions["versions"]:
+            folder = root / product / prefix(version)
+            info = read(folder / "site.json")
+            sha = releases[product].get(version, metadata["commit"])
+            require(info["version"] == version and info["sha"] == sha, "Wrong product revision")
+            for lang in ("", "ja"):
+                require((folder / lang / "index.html").is_file(), "Missing localized page")
+    pages, links = check_links(root, files, PROJECT, with_product=(root / SV).exists())
     print(f"Verified {pages} HTML, {links} local references, {len(files)+1} files, {size:,} bytes")
     return metadata
 
@@ -183,17 +191,38 @@ def assemble_sv(site, archive):
         if folder.exists() or folder.is_symlink():
             inventory(folder)
     result = subprocess.run([sys.executable, str(ROOT / "products/StructuralView/website/releases.py"),
-                             "assemble", "--archive", str(archive), "--output", str(site / SV)],
+                             "assemble", "--archive", str(archive), "--output", str(site / SV), "--url", PROJECT_SV],
                             stderr=subprocess.PIPE, text=True)
     require(result.returncode == 0, f"StructuralView archive rejected: {result.stderr}")
 
 
+def entry_routes(name):
+    for locale in ("", "ja/"):
+        yield locale
+        if name == "ValueCollections":
+            yield locale + "api/"
+
+
+def entries(site, name, versions):
+    folder = site / name
+    (folder / "versions.json").write_text(json.dumps(versions))
+    for route in entry_routes(name):
+        path = folder / route
+        path.mkdir(parents=True, exist_ok=True)
+        target = "../" * route.count("/") + prefix(versions["versions"][0]) + route
+        (path / "index.html").write_text(
+            f'<!doctype html><html lang="{"ja" if route.startswith("ja/") else "en"}"><head>'
+            f'<meta charset="utf-8"><title>{name}</title><meta name="robots" content="noindex">'
+            f'<script>location.replace("{target}" + location.search + location.hash)</script>'
+            f'<noscript><meta http-equiv="refresh" content="0;url={target}"></noscript></head>'
+            f'<body><a href="{target}">{name}</a></body></html>', encoding="utf-8")
+
+
 def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None,
-          limit=LIMIT, companion=False, project=False):
-    require(not (project and companion), "Choose exactly one site")
-    restricted = project or companion
-    require(not restricted or not any((previous, product, restore, sv_archive, quality)),
-            "Build a fresh companion without local archives or candidates")
+          limit=LIMIT, releases=None, cache=None):
+    public = releases is not None
+    require(not public or (sv_archive and cache and not any((quality, previous, product, restore))),
+            "Pages requires a fresh site, release index, cache and verified StructuralView archive")
     require(not output.exists() and not output.is_symlink(), "Choose a new output path")
     require(not product or product in PRODUCTS, "Invalid product")
     require(not restore or previous and product and not (quality or sv_archive), "Restore exactly one product")
@@ -201,13 +230,18 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
     require(not product or previous, "Select a previous snapshot for a partial update")
     require(not sv_archive or not previous or product == SV, "Select StructuralView for archive changes")
     require(product != SV or sv_archive or restore, "Provide StructuralView archive or snapshot")
-    for source in (previous, restore, sv_archive, quality):
+    for source in (previous, restore, sv_archive, quality, cache):
         if source:
             require(not output.resolve().is_relative_to(source.resolve()), "Output inside input")
-    if previous:
-        require(not verify(previous, limit).get("mode"), "Never extend a companion")
+    before = verify(previous, limit) if previous else None
     if restore:
-        require(not verify(restore, limit).get("mode"), "Cannot restore from a companion")
+        recovered = verify(restore, limit)
+        require(recovered["releases"][product] == before["releases"][product],
+                "Use per-version recovery to keep later releases")
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    index = read(releases) if public else before["releases"] if before else {key: {} for key in PRODUCTS}
+    if before:
+        commit = before["commit"]
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         site = Path(tmp) / "site"
@@ -215,37 +249,40 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
         if previous:
             shutil.copytree(previous, site, dirs_exist_ok=True)
             (site / "portal.json").unlink()
-        if product:
-            if (site / product).exists():
+        if product and (site / product).exists():
+            # Refresh only the selected development tree. Keep all frozen releases.
+            if product == SV or restore:
                 shutil.rmtree(site / product)
-            if restore:
-                shutil.copytree(restore / product, site / product)
+            else:
+                shutil.rmtree(site / product / "next")
+        if restore:
+            shutil.copytree(restore / product, site / product)
         if sv_archive:
+            if public:
+                from history import stage
+                inventory(sv_archive)
+                sv_archive = shutil.copytree(sv_archive, Path(tmp) / "archive")
+                stage(site, sv_archive, cache, index)
+            assembled = read(sv_archive / "catalog.json")
+            if not public:
+                versions = {v: row["sha"] for v, row in assembled.items() if v != "next"}
+                require(index[SV].items() <= versions.items(), "Use per-version recovery to keep later releases")
+                index[SV] = versions
+                commit = assembled["next"]["sha"]
             assemble_sv(site, sv_archive)
-        if previous and (previous / SV).exists() and product == SV:
-            require((site / SV / "versions.json").is_file(), "Missing StructuralView archive")
-            before = read(previous / SV / "versions.json")["versions"]
-            after = read(site / SV / "versions.json")["versions"]
-            require(set(before) <= set(after), "Use per-version recovery to keep later releases")
-            for version in set(before) - {"next"}:
-                path = Path(SV) / "v" / version / "site.json"
-                original, updated = read(previous / path), read(site / path)
-                for field in ("sha", "packages", "invariants"):
-                    require(original.get(field) == updated.get(field), f"Changed release {version} {field}")
         if quality:
             add_quality(site, quality)
-        if not restricted and (not previous or product == "Immutability" and not restore):
-            folder = site / "Immutability"
-            folder.mkdir(exist_ok=True)
-            shutil.copyfile(ROOT / "evidence/quality/0.1.0-dev.1/final.json", folder / "candidate.json")
+        versions = {name: catalog(rows) for name, rows in index.items()}
         refresh = [] if restore or previous and not product else [product] if product else PRODUCTS[1:]
-        render(site, refresh, companion=restricted, base=PROJECT if project else "/")
-        files = inventory(site)
-        metadata = {"schema": 1, "files": files}
-        if restricted:
-            metadata["mode"] = "project" if project else "companion"
+        render(site, refresh, base=PROJECT, versions=versions, commit=commit)
+        for name in PRODUCTS[1:]:
+            if name in refresh:
+                (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=commit)))
+            entries(site, name, versions[name])
+        metadata = dict(schema=2, mode="pages" if public else "preview", commit=commit,
+                        releases=index, files=inventory(site))
         (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-        verify(site, limit, companion, project)
+        verify(site, limit)
         site.rename(output)
 
 
@@ -256,18 +293,10 @@ def main():
     generate.set_defaults(action=build)
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--product", choices=PRODUCTS)
-    for flag in ("previous", "restore", "sv-archive", "quality"):
+    for flag in ("previous", "restore", "sv-archive", "quality", "releases", "cache"):
         generate.add_argument("--" + flag, type=Path)
     check = actions.add_parser("verify")
     check.set_defaults(action=verify)
-    for command in (generate, check):
-        mode = command.add_mutually_exclusive_group()
-        mode.add_argument("--companion", action="store_true")
-        mode.add_argument("--project", action="store_true")
     check.add_argument("root", type=Path)
     args = vars(cli.parse_args())
     args.pop("action")(**args)
-
-
-if __name__ == "__main__":
-    main()

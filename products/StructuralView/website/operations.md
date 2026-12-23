@@ -4,7 +4,7 @@
 
 ## Check the current build
 
-Run from the root of `Immutive/Immutive` with Python 3.12 and the .NET 10 and 11 SDKs. Start with an empty output directory. The [StructuralView website workflow](https://github.com/Immutive/Immutive/blob/main/.github/workflows/structuralview-website.yml) runs the full check for relevant changes.
+Run from the root of `Immutive/Immutive` with Python 3.12 and the .NET 10 and 11 SDKs. Start with an empty output directory. The [StructuralView website workflow](https://github.com/Immutive/Immutive/blob/main/.github/workflows/structuralview-website.yml) runs the full check for relevant changes. The integration workflow reuses one snapshot for standalone checks and Pages. A manual standalone run still builds from source.
 
 ```sh
 python3 -m pip install -r products/StructuralView/website/requirements.txt
@@ -37,7 +37,7 @@ The standalone assembler uses `https://preview.invalid/StructuralView/` as a pla
 
 | URL suffix | Contents |
 |---|---|
-| `/`, `/ja/` | English and Japanese. Short URLs use the latest stable release when available, then fall back to development. |
+| `/`, `/ja/` | English and Japanese entry points. Prefer the latest stable release, then the latest public preview, then development. |
 | `/next/`, `/next/ja/` | Development build from the current checkout. |
 | `/v/1.2.3/guide/`, `/v/1.2.3/ja/guide/` | Example of a guide tied to a stable product version. |
 
@@ -47,7 +47,7 @@ For a local archive rehearsal, add `--archive PATH` to the product staging comma
 
 ## Publication, corrections and recovery
 
-- The [Immutive project workflow](https://github.com/Immutive/Immutive/blob/main/.github/workflows/pages-route.yml) publishes the bilingual portal and StructuralView together after approval of a specific main commit. The current production check accepts only `next`. Adding stable versions requires a reviewed archive source and a corresponding change to that check. Exclude integration previews and candidate quality reports from Pages.
+- [Integration CI](https://github.com/Immutive/Immutive/blob/main/.github/workflows/integration.yml) checks all four sites after main changes or a GitHub Release is published. Successful checks trigger deployment. Build development pages from main and released pages from the corresponding tag commit. Exclude drafts, private release candidates and candidate quality reports.
 - For a future stable site, use the verified `structuralview/vX.Y.Z` tag and the declared minimum `invariants/vA.B.C`. Record each package version and commit. Use that dependency in installation commands, sample, API and quality report. A separate Invariants release leaves existing archives intact.
 - For a wording correction, review both languages in `website/content/` and the affected translation, supplement or guidance tables in `website/reference/`. Keep the published source, package identities and `surface.json` fixed. Record the documentation revision separately. Check the corrected version and confirm newer versions are preserved. Use `releases.py recover` on a disposable archive to rehearse restoring one version from a verified snapshot.
-- After deployment, compare the hosted site to the exact `verified-project` artifact. WebAssembly fingerprints can change between builds. If verification fails, pause further deployments and follow the [project recovery procedure](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md). Restore the last known good content through a reviewed PR and a newly approved main commit. Keep [historical records](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md) separate from deployment inputs.
+- After deployment, compare the hosted site to the exact `verified-project-{attempt}` artifact. WebAssembly fingerprints can change between builds. If verification fails, pause further deployments and follow the [project recovery procedure](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md). Restore the last known good content through a reviewed PR and confirm the new main commit passes CI and deploys. Keep [historical records](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md) separate from deployment inputs.

@@ -2,7 +2,7 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.md) ・ [配布手順](release-route.md)
 
-**初回は GitHub Release の添付ファイルで試用してもらう。** 対象は `Immutive.Immutability 1.0.0-preview.1`。今回の承認範囲は原本作成と非公開のプレリリース下書きへの添付まで。公開とタグ作成は原本確認後に判断する。初回安定版の互換性基準は未決定。GitHub Packages、NuGet.org、Pages は対象外。非公開 RC は転用しない。
+**初回は GitHub Release の添付ファイルで試用してもらう。** 対象は `Immutive.Immutability 1.0.0-preview.1`。今回の承認範囲は原本作成と非公開のプレリリース下書きへの添付まで。公開とタグ作成は原本確認後に判断する。初回安定版の互換性基準は未決定。GitHub Packages、NuGet.org、Pages へのパッケージ掲載は対象外。[サイト](pages-route.md)には main の開発版を掲載し、下書き中の版は掲載しない。非公開 RC は転用しない。
 
 ## 原本と下書き
 
