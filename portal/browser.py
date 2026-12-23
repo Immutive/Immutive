@@ -10,8 +10,8 @@ from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from assemble import Links, PRODUCTS, read, verify
-from companion import PROJECT, PROJECT_SV, REPORT, approved
+from assemble import Links, PRODUCTS, entry_routes, read, verify
+from catalog import PROJECT, PROJECT_SV, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 
 
@@ -37,12 +37,12 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve(site, project=False, published=False):
+def serve(site, published=False):
     if published:
         yield PROJECT_URL
         return
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
-        server.base_path = PROJECT if project else "/"
+        server.base_path = PROJECT
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
@@ -112,49 +112,124 @@ def check_navigation(page):
     expect(page.locator("#search")).to_be_hidden()
 
 
+def check_versions(page, root, base, product, lang, section=""):
+    """A different product's stable or preview release must not change this selector."""
+    versions = read(root / product / "versions.json")["versions"]
+    locale = "ja/" if lang == "ja" else ""
+    select = page.locator("#version")
+
+    def landed(version):
+        expect(page).to_have_url(base + product + "/" + prefix(version) + locale + section)
+        expect(page.locator("html")).to_have_attribute("lang", lang)
+        expect(select).to_have_value(version)
+        options = select.locator("option")
+        expect(options).to_have_count(len(versions))
+        if options.evaluate_all("items => items.map(item => item.value)") != versions:
+            raise AssertionError(f"{product} has the wrong version order")
+        if version == "next":
+            expect(page.locator("#version-note")).to_contain_text("main")
+        elif "-preview." in version:
+            expect(page.locator("#version-note")).to_contain_text(
+                "公開プレビュー" if locale else "public preview", ignore_case=True)
+
+    landed(versions[0])
+    if len(versions) == 1:
+        expect(select).to_be_disabled()
+        return
+    expect(select).to_be_enabled()
+    # Check one example of each channel, even as the archive grows.
+    preview = next((v for v in versions if "-preview." in v), None)
+    if preview and preview != versions[0]:
+        select.select_option(preview)
+        landed(preview)
+    for version in ("next", versions[0]):
+        select.select_option(version)
+        landed(version)
+
+
 def check_portal(page, base, root, lang, screens):
     locale = "ja/" if lang == "ja" else ""
-    other = "en" if lang == "ja" else "ja"
     home = base + locale
     page.goto(home)
     check_page(page, lang, screens, "home")
     check_navigation(page)
+    expect(page.locator('#quality, a[href$="#quality"], a[href$="report/"]')).to_have_count(0)
     destinations = page.locator(".destination a")
     expect(destinations).to_have_count(len(PRODUCTS))
-    sv = base if (root / "StructuralView").is_dir() else PROJECT_URL
-    if urljoin(home, destinations.first.get_attribute("href")) != sv + "StructuralView/" + locale:
+    sv = base + "StructuralView/" if has_sv(root) else PROJECT_SV
+    sv_default = read(root / "StructuralView/versions.json")["versions"][0] if has_sv(root) else "next"
+    if urljoin(home, destinations.first.get_attribute("href")) != sv + prefix(sv_default) + locale:
         raise AssertionError("Incorrect StructuralView URL")
     for product in PRODUCTS[1:]:
         destinations.filter(has_text=product).click()
-        expect(page).to_have_url(base + product + "/" + locale)
+        check_versions(page, root, base, product, lang)
         check_page(page, lang, screens, product)
         expect(page.locator("pre code").first).to_be_visible()
         switcher = page.locator(".switcher a").first
-        if urljoin(page.url, switcher.get_attribute("href")) != sv + "StructuralView/" + locale:
+        if urljoin(page.url, switcher.get_attribute("href")) not in (sv + locale, PROJECT_SV + locale):
             raise AssertionError(f"{product} changed the StructuralView destination")
-        page.locator("#locale-switch").click()
-        expect(page.locator("html")).to_have_attribute("lang", other)
-        page.locator("#locale-switch").click()
-        if product == "ValueCollections" and (root / product / "api").exists():
-            for name in ("api", "report"):
-                page.locator(f'.start-links a[href="{name}/"]').click()
-                check_page(page, lang, screens, name)
-                expect(page.locator(".prose table").first).to_be_visible()
-                expect(page.locator(".sidebar [aria-current]")).to_have_count(1)
-                page.go_back()
+        original = page.url
+        if product == "ValueCollections":
+            page.locator('.start-links a[href="api/"]').click()
+            check_versions(page, root, base, product, lang, "api/")
+            check_reference(page, lang, screens, "api")
+            check_quality(page, original, lang)
+            # Only the development overview links to the deprecated report.
+            page.goto(base + "ValueCollections/next/" + locale)
+            page.locator('.product-quality a[href$="report/"]').click()
+            expect(page).to_have_url(base + "ValueCollections/" + locale + "report/")
+            expect(page.locator("#version")).to_have_count(0)
+            check_reference(page, lang, screens, "report")
+            page.go_back()
+        else:
+            check_quality(page, original, lang)
         expect(page.locator("html")).to_have_attribute("lang", lang)
-        # A new document can be visible before its stylesheet hides the menu.
-        if page.viewport_size["width"] in (390, 768):
-            page.locator("#menu").click()
-        page.locator('#primary > a[href$="#quality"]').click()
-        expect(page).to_have_url(home + "#quality")
-        expect(page.locator("#quality")).to_be_in_viewport()
         page.locator("header a").first.click()
         expect(page).to_have_url(home)
-    if (root / "quality/index.html").is_file():
-        page.locator('a[href$="quality/"]').first.click()
-        expect(page).to_have_url(base + "quality/")
-        expect(page.locator("body")).to_be_visible()
+
+
+def check_quality(page, overview, lang):
+    if page.viewport_size["width"] in (390, 768):
+        page.locator("#menu").click()
+    page.locator('#primary > a[href$="#quality"]').click()
+    expect(page).to_have_url(overview + "#quality")
+    expect(page.locator("#quality")).to_be_in_viewport()
+    expect(page.locator(".product-quality a").first).to_be_visible()
+    alternate = overview.removesuffix("ja/") if lang == "ja" else overview + "ja/"
+    other = "en" if lang == "ja" else "ja"
+    for target, language in ((alternate, other), (overview, lang)):
+        page.locator("#locale-switch").click()
+        expect(page).to_have_url(target + "#quality")
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        expect(page.locator("#quality")).to_be_in_viewport()
+
+
+def check_reference(page, lang, screens, name):
+    check_page(page, lang, screens, name)
+    expect(page.locator(".prose table").first).to_be_visible()
+    expect(page.locator(".sidebar [aria-current]")).to_have_count(1)
+
+
+def check_candidates(page, base, root, lang):
+    home = base + ("ja/" if lang == "ja" else "")
+    quality = read(root / "quality/index.json")
+    name = "Immutive.StructuralView.Wpf"
+    package = next(p for p in quality["packages"] if p["id"] == name)
+    page.goto(base + "quality/")
+    expect(page).to_have_url(base + "quality/")
+    expect(page.locator(f'a[href="{package["report"]}"]')).to_be_visible()
+    page.goto(home)
+    page.locator("#search-open").click()
+    page.locator("#stage").select_option("candidate")
+    page.locator("#query").fill(name + " " + package["commit"])
+    hit = page.locator("#hits a")
+    url = base + "quality/" + package["report"]
+    expect(hit).to_have_attribute("href", url)
+    hit.click()
+    expect(page).to_have_url(url)
+    expect(page.locator("h1")).to_have_text(name + " " + package["version"])
+    expect(page.locator(".report-heading")).to_contain_text("No release approval")
+    expect(page.locator("main")).to_contain_text(package["sha256"])
 
 
 def check_search(page, base, root, lang, screens):
@@ -164,29 +239,31 @@ def check_search(page, base, root, lang, screens):
     page.locator("#search-open").click()
     query, stage, hits = page.locator("#query"), page.locator("#stage"), page.locator("#hits a")
     query.fill("ＩＭＭ００２")
-    expect(hits.first).to_have_attribute("href", base + "Immutability/" + locale)
-    stage.select_option("stable")
-    expect(hits).to_have_count(0)
+    versions = read(root / "Immutability/versions.json")["versions"]
+    for kind in ("all", "stable", "preview", "dev"):
+        stage.select_option(kind)
+        matching = [v for v in versions if kind == "all" or channel(v) == kind]
+        if matching:
+            expect(hits.first).to_have_attribute("href", base + "Immutability/" + prefix(matching[0]) + locale)
+        else:
+            expect(hits).to_have_count(0)
+    if not (root / "quality/index.json").exists():
+        expect(stage.locator('option[value="candidate"]')).to_have_count(0)
+        expect(page.locator('a[href$="quality/"]')).to_have_count(0)
     stage.select_option("archive")
     query.fill("valuecollections")
     expect(hits).to_have_count(1)
     expect(hits.first).to_have_attribute("href", base + "ValueCollections/" + locale + "report/")
-    if (root / "quality/index.json").exists():
-        stage.select_option("candidate")
-        query.fill("Immutive.StructuralView.Wpf")
-        expect(hits.first).to_be_visible()
-        if not hits.first.get_attribute("href").startswith(base + "quality/Immutive.StructuralView.Wpf/"):
-            raise AssertionError("Expected the WPF candidate, not a release")
     stage.select_option("dev")
     query.fill("TryCreate")
-    expect(page.locator('#hits a[href="' + base + 'Invariants/' + locale + '"]')).to_be_visible()
+    expect(page.locator('#hits a[href="' + base + 'Invariants/next/' + locale + '"]')).to_be_visible()
     check_page(page, lang, screens, "search")
     query.fill("does-not-exist-7392 <hr>")
     expect(hits).to_have_count(0)
     query.fill("")
     expect(hits).to_have_count(8)
     page.locator("#more").click()
-    if (root / "StructuralView/next").exists():
+    if has_sv(root):
         expect(hits).to_have_count(16)
         query.fill("Immutive.StructuralView.Wpf")
         expect(hits.first).to_have_attribute("href", base + "StructuralView/next/" + locale + "wpf/")
@@ -206,52 +283,15 @@ def check_search(page, base, root, lang, screens):
     print(f"Verified localized catalog, version isolation and 404 for {lang}")
 
 
-def check_companion(page, base, lang, screens):
-    locale = "ja/" if lang == "ja" else ""
-    home = base + locale
-    sv = PROJECT_SV + locale
-    page.goto(home)
-    check_page(page, lang, screens, "organization")
-    expect(page.locator(".destination a")).to_have_count(3)
-    expect(page.locator("#StructuralView .destination a")).to_have_attribute("href", sv)
-    expect(page.locator("#Invariants .destination a")).to_have_attribute("href", sv + "invariants/")
-    expect(page.locator(".hero .button:not(.primary)")).to_have_attribute("href", sv + "playground/")
-    check_navigation(page)
-    page.locator("#search-open").click()
-    expect(page.locator("#stage option")).to_have_count(3)
-    query, hits = page.locator("#query"), page.locator("#hits a")
-    query.fill("TryCreate")
-    expect(hits.first).to_have_attribute("href", sv + "invariants/")
-    query.fill("IMM002")
-    expect(hits).to_have_count(0)
-    query.fill("valuecollections")
-    page.locator("#stage").select_option("guide")
-    expect(hits).to_have_count(2)
-    expect(hits.first).to_have_attribute("href", approved(lang)[2])
-    page.locator("#stage").select_option("archive")
-    expect(hits).to_have_count(1)
-    expect(hits.first).to_have_attribute("href", REPORT)
-    page.keyboard.press("Escape")
-    expect(page.locator("#search-open")).to_be_focused()
-    page.locator("#locale-switch").click()
-    expect(page.locator("html")).to_have_attribute("lang", "en" if locale else "ja")
-    missing = page.goto(base + "absent/previous/")
-    if missing.status != 404:
-        raise AssertionError("Expected HTTP 404")
-    page.locator('a[href="' + urlsplit(base).path + locale + '"]').click()
-    expect(page).to_have_url(home)
-
-
 def check_round_trip(page, base, root, lang, screens):
     locale = "ja/" if lang == "ja" else ""
     version = read(root / "StructuralView/versions.json")["versions"][0]
-    prefix = "next/" if version == "next" else f"v/{version}/"
-    path = "StructuralView/" + prefix + locale
+    path = "StructuralView/" + prefix(version) + locale
     page.locator("#StructuralView .destination a").click()
-    expect(page).to_have_url(base + path)
+    check_versions(page, root, base, "StructuralView", lang)
     expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PROJECT_URL + path)
-    expect(page.locator("#version")).to_have_value(version)
     check_page(page, lang, screens, "StructuralView")
+    check_quality(page, base + path, lang)
     if page.viewport_size["width"] in (390, 768):
         page.locator("#menu").click()
     page.locator(".switcher summary").click()
@@ -264,6 +304,15 @@ def check_round_trip(page, base, root, lang, screens):
 
 
 def check_aliases(page, base, root):
+    for product in PRODUCTS[1:]:
+        version = read(root / product / "versions.json")["versions"][0]
+        for route in entry_routes(product):
+            suffix = route + "?source=entry#main"
+            page.goto(base + product + "/" + suffix, wait_until="commit")
+            expect(page).to_have_url(base + product + "/" + prefix(version) + suffix)
+            expect(page.locator("#version")).to_have_value(version)
+    if not has_sv(root):
+        return
     count = 0
     # Even unrecognized parameters must arrive at the target before the demo
     # replaces its address bar with its own canonical state.
@@ -295,23 +344,27 @@ def check_aliases(page, base, root):
     print(f"Verified {count} StructuralView redirects with query and fragment")
 
 
-def run(root, screens, published=False, with_product=False):
-    if with_product:
+def run(root, screens, published=False, candidates=False):
+    public = read(root / "portal.json")["mode"] == "pages"
+    if public:
         import production
         production.verify(root)
-        mode = "project"
     else:
-        mode = verify(root, project=published).get("mode")
+        verify(root)
+    if published and (not public or not has_sv(root)):
+        raise ValueError("--published requires the complete verified Pages build")
+    if candidates and (public or not (root / "quality/index.json").is_file()):
+        raise ValueError("--candidates requires a local preview with candidate reports")
     if screens:
         if screens.resolve().is_relative_to(root.resolve()):
             raise ValueError("Keep screenshots outside the site")
         screens.mkdir(parents=True, exist_ok=True)
-    with serve(root, mode == "project", published) as base, sync_playwright() as driver:
+    with serve(root, published) as base, sync_playwright() as driver:
         def restrict(route):
             url = route.request.url
             if url.startswith(base):
                 route.continue_()
-            elif with_product and not published and route.request.is_navigation_request() and url.startswith(PROJECT_URL):
+            elif not published and route.request.is_navigation_request() and url.startswith(PROJECT_URL):
                 # Follow the real, absolute project links while keeping the test on loopback.
                 route.fulfill(status=302, headers={"Location": base + url.removeprefix(PROJECT_URL)})
             else:
@@ -319,21 +372,22 @@ def run(root, screens, published=False, with_product=False):
 
         browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH"))
         try:
-            for width, height in ((390, 844), (768, 1024), (1280, 900), (1920, 1080)):
+            viewports = [(1280, 900)] if candidates else [(390, 844), (768, 1024), (1280, 900), (1920, 1080)]
+            for width, height in viewports:
                 page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.route("**/*", restrict)
                 for lang in ("ja", "en"):
-                    if mode in ("companion", "project"):
-                        check_companion(page, base, lang, screens)
-                        if with_product:
-                            check_round_trip(page, base, root, lang, screens)
+                    if candidates:
+                        check_candidates(page, base, root, lang)
                     else:
                         check_portal(page, base, root, lang, screens)
                         check_search(page, base, root, lang, screens)
+                        if has_sv(root):
+                            check_round_trip(page, base, root, lang, screens)
                 print(f"Verified both languages at {width}px")
-                if width == 1280 and (root / "StructuralView").is_dir():
+                if width == 1280 and not candidates:
                     check_aliases(page, base, root)
                 if errors:
                     raise AssertionError(errors)
@@ -346,7 +400,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--screens", type=Path)
-    parser.add_argument("--published", action="store_true", help="Test only the hosted /Immutive/ project")
-    parser.add_argument("--with-product", action="store_true", help="Verify the project including StructuralView")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--published", action="store_true", help="Test only the hosted /Immutive/ project")
+    mode.add_argument("--candidates", action="store_true", help="Check candidate reports only, on loopback")
     args = parser.parse_args()
-    run(args.root, args.screens, args.published, args.with_product)
+    run(args.root, args.screens, args.published, args.candidates)

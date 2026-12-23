@@ -1,10 +1,13 @@
 """Build localized search entries only from checked, versioned sources."""
+from html import escape
 import json
+import re
 from urllib.parse import urlsplit, unquote
 
 PROJECT = "/Immutive/"
 PROJECT_SV = "https://immutive.github.io" + PROJECT + "StructuralView/"
-SOURCES = "https://github.com/Immutive/Immutive/blob/main/products/"
+REPO = "https://github.com/Immutive/Immutive"
+SOURCES = REPO + "/blob/main/products/"
 VC = SOURCES + "ValueCollections/"
 REPORT = VC + "docs/quality/1.0.2.md"
 NAMES = {
@@ -26,65 +29,99 @@ def localized(path, ja):
     return path
 
 
-def write_catalog(site, lang, info):
+def has_sv(site):
+    return (site / "StructuralView/next/index.html").is_file()
+
+
+def sources(commit):
+    if not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit):
+        raise ValueError("Expected the exact Git commit")
+    return f"{REPO}/blob/{commit}/products/"
+
+
+def stage(version):
+    if version == "next":
+        return "dev"
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-preview\.[1-9][0-9]*)?", version):
+        raise ValueError(f"Not a public version: {version}")
+    return "preview" if "-" in version else "stable"
+
+
+def prefix(version):
+    return "next/" if stage(version) == "dev" else f"v/{version}/"
+
+
+def description(lang, version):
+    ja = lang == "ja"
+    if version == "next":
+        return "開発版（main）" if ja else "Development (main)"
+    if "-" in version:
+        return ("公開プレビュー " if ja else "Public preview ") + version
+    return ("安定版 " if ja else "Stable ") + version
+
+
+def badge(lang, version):
+    kind = "badge stable" if stage(version) == "stable" else "badge"
+    return f'<span class="{kind}">{escape(description(lang, version))}</span>'
+
+
+def product_root(site, name):
+    return PROJECT_SV if name == "StructuralView" and not has_sv(site) else name + "/"
+
+
+def write_catalog(site, lang, info, versions):
     ja = lang == "ja"
     locale = "ja/" if ja else ""
     sv = site / "StructuralView"
     rows = []
+
     def add(title, group, kind, path, text=""):
         rows.append([title, group, kind, path, " ".join(text.split())])
 
-    for name, (purpose, description) in info.items():
-        base = PROJECT_SV if name == "StructuralView" and not sv.is_dir() else name + "/"
-        if name == "StructuralView":
-            base += "next/"
-        add(name + " · " + purpose, "Immutive." + name, "dev", base + locale, NAMES[name] + " " + description)
+    for name, (purpose, detail) in info.items():
+        for version in versions[name]["versions"]:
+            path = product_root(site, name) + prefix(version) + locale
+            group = "Immutive." + name + " · " + version
+            add(name + " · " + purpose, group, stage(version), path, NAMES[name] + " " + detail)
+            if name != "StructuralView" and 'id="quality"' in (site / path / "index.html").read_text(encoding="utf-8"):
+                add(name + (" の品質評価と制約" if ja else " quality and limitations"), group,
+                    stage(version), path + "#quality", "quality checks limitations 品質 評価 検証 制約")
+            if name == "ValueCollections":
+                add("ValueCollections API", group, stage(version), path + "api/", NAMES[name])
 
-    api = f"ValueCollections/{locale}api/"
-    if (site / api / "index.html").is_file():
-        add("ValueCollections API", "Immutive.ValueCollections", "dev", api, NAMES["ValueCollections"])
-    report = f"ValueCollections/{locale}report/"
     add("ValueCollections 1.0.2", "品質報告" if ja else "Quality report", "archive",
-        report if (site / report / "index.html").is_file() else REPORT, "quality 品質 成績")
-    versions = json.loads((sv / "versions.json").read_bytes())["versions"] if sv.exists() else ["next"]
-    links = []
-    for version in versions:
-        kind = "dev" if version == "next" else "stable"
-        prefix = "next/" if version == "next" else f"v/{version}/"
-        root = "StructuralView/" if sv.exists() else PROJECT_SV
-        links.append((root + prefix + locale, version))
-        if kind == "stable":
-            add("StructuralView " + version, "公開版" if ja else "Released", kind,
-                root + prefix + locale, NAMES["StructuralView"])
-        path = sv / prefix / f"search.{lang}.json"
+        f"ValueCollections/{locale}report/", "quality 品質 成績")
+    root = product_root(site, "StructuralView")
+    for version in versions["StructuralView"]["versions"]:
+        branch = prefix(version)
+        kind = stage(version)
+        path = sv / branch / f"search.{lang}.json"
         source = json.loads(path.read_bytes()) if path.exists() else []
         for row in source:
             add(row["title"], f'StructuralView {version} · {row["page"]}', kind,
-                root + prefix + localized(row["url"], ja), row["text"])
-        if version == "next":
-            for slug, name in (("core", ""), ("validation", ".Validation"), ("editing", ".Editing"),
-                               ("blazor", ".Blazor"), ("winforms", ".WinForms"), ("wpf", ".Wpf")):
-                target = prefix + locale + slug + "/"
-                if not (sv / target / "index.html").is_file():
-                    target = prefix + locale
-                add("Immutive.StructuralView" + name, "NuGet · next", kind, root + target, slug)
+                root + branch + localized(row["url"], ja), row["text"])
+        for slug, name in (("core", ""), ("validation", ".Validation"), ("editing", ".Editing"),
+                           ("blazor", ".Blazor"), ("winforms", ".WinForms"), ("wpf", ".Wpf")):
+            target = branch + locale + slug + "/"
+            if not (sv / target / "index.html").is_file():
+                target = branch + locale
+            add("Immutive.StructuralView" + name, "NuGet · " + version, kind, root + target, slug)
 
-    for f in sorted((site / "quality").glob("*/*/candidate/*/index.html")):
-        name, version, _, commit, _ = f.relative_to(site / "quality").parts
-        add(name + " " + version, ("候補 " if ja else "Candidate ") + commit[:12], "candidate",
-            f.relative_to(site).as_posix(), "品質候補 quality candidate " + commit)
+    if (site / "quality/index.json").is_file():
+        for f in sorted((site / "quality").glob("*/*/candidate/*/index.html")):
+            name, version, _, commit, _ = f.relative_to(site / "quality").parts
+            add(name + " " + version, ("候補 " if ja else "Candidate ") + commit[:12], "candidate",
+                f.relative_to(site).as_posix(), "品質候補 quality candidate " + commit)
     (site / f"catalog.{lang}.json").write_text(
         json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return links
 
 
-def form(rel, lang, companion=False):
+def form(rel, lang):
     def t(ja, en):
         return ja if lang == "ja" else en
-    options = (f'<option value="guide">{t("ガイド", "Guide")}</option>' if companion else
-               f'<option value="stable">{t("公開版", "Released")}</option>'
-               f'<option value="dev">{t("開発版", "Development")}</option>'
-               f'<option value="candidate">{t("品質評価の候補", "Quality candidates")}</option>')
+    options = (f'<option value="stable">{t("安定版", "Stable")}</option>'
+               f'<option value="preview">{t("公開プレビュー", "Public preview")}</option>'
+               f'<option value="dev">{t("開発版", "Development")}</option>')
     sample = t("例　差分、TryCreate、ValueList","Try diff, TryCreate or ValueList")
     from brand import icon
     return f"""<dialog id="search" aria-labelledby="search-title">
@@ -101,7 +138,7 @@ def form(rel, lang, companion=False):
 <script defer src="{rel}lookup.js"></script>"""
 
 
-def not_found(site, base="/"):
+def not_found(site, base=PROJECT):
     from brand import not_found
     # A missing URL can be several directories deep. Always return to the host-specific entry point.
     (site / "404.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">

@@ -62,6 +62,16 @@ def footer_brand(home, product=""):
     return f'<span><a href="{escape(home)}">Immutive</a>{suffix}</span>'
 
 
+def quality(lang, scope, limit, references):
+    """Each product owns its evidence. The link target stays stable across languages and versions."""
+    title = "品質評価と制約" if lang == "ja" else "Quality and limitations"
+    links = "".join(f'<a href="{escape(url)}">{escape(label)}</a>' for url, label in references)
+    return (f'<section class="product-quality" aria-labelledby="quality">'
+            f'<h2 id="quality" tabindex="-1">{title}</h2>'
+            f'<p>{escape(scope)}</p><p>{escape(limit)}</p>'
+            f'<nav class="start-links" aria-label="{title}">{links}</nav></section>')
+
+
 def not_found(en_url, ja_url, title="Immutive", extra_html=""):
     return f"""<main class="wrap not-found" id="main">
 <p>{escape(title)} · 404</p><h1>Page not found</h1>

@@ -7,7 +7,7 @@ Check an import or a saved snapshot in one call. **Validation** finds errors and
 Reference [`Immutive.StructuralView.Validation`](../guide/#packages) in the model project. This depends on [Core](../core/) for the schema and generator, and [Invariants](../invariants/) for checked construction.
 
 <!-- next -->
-For this development build use the [matching source projects](../guide/#packages). Released Core alone cannot run this example.
+Use the [matching source projects](../guide/#packages). Core alone cannot run this example.
 <!-- /next -->
 
 Put `Range` on the record **property**. Pass the constructed model to [`Validate`](../api/structurevalidation/#member-validate) on the full generated schema.

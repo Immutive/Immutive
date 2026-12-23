@@ -15,6 +15,7 @@ ID = "Immutive.Immutability"
 PRODUCT = Path(__file__).resolve().parents[1]
 VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 PACKAGE = f"{ID}.{VERSION}.nupkg"
+READMES = ("README.md", "README.ja.md")
 DLL = f"analyzers/dotnet/cs/{ID}.Analyzers.dll"
 REPOSITORY = "https://github.com/Immutive/Immutive"
 PROJECT_URL = REPOSITORY + "/tree/main/products/Immutability"
@@ -157,7 +158,7 @@ def inspect_package(feed, commit):
         check(DLL in names and spec in names, "Missing analyzer or nuspec")
         for name in names:
             check(name in (DLL, spec, "_rels/.rels", "[Content_Types].xml", "LICENSE", "LICENSE.txt",
-                           "README.md", "README.ja.md", "icon.png")
+                           *READMES, "icon.png")
                   or re.fullmatch(r"package/services/metadata/core-properties/(?:nuget|[a-fA-F0-9]+)\.psmdcp", name),
                   f"Unexpected asset {name}")
         check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
@@ -167,7 +168,7 @@ def inspect_package(feed, commit):
                                 ("license", "MIT"), ("readme", "README.md"), ("developmentDependency", "true")):
             value, = metadata.findall("{*}" + field)
             check(value.text == expected, f"Unexpected {field}")
-        for name in ("README.md", "LICENSE"):
+        for name in (*READMES, "LICENSE"):
             check(name in names and archive.read(name) == (PRODUCT / name).read_bytes(), f"Wrong {name}")
         repo, = metadata.findall("{*}repository")
         check(repo.get("url") == REPOSITORY and repo.get("commit") == commit, "Repository mismatch")
@@ -211,20 +212,29 @@ def parse_sarif(report):
 
 def readme_example(markdown):
     """Keep the advertised diagnostics tied to the compiled cases and their source order."""
-    check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in markdown,
+    # Compare every fenced block, including commands, formulas and unlabelled output.
+    fenced = re.findall(r"^ {0,3}(```+|~~~+)([^\n]*)\n(.*?)^ {0,3}\1[ \t]*$", markdown, re.M | re.S)
+    check(len(fenced) * 2 == len(re.findall(r"^ {0,3}(?:```|~~~)", markdown, re.M)), "Unpaired README fence")
+    blocks = [(lang, body) for _, lang, body in fenced]
+    check([lang for lang, _ in blocks[:3]] == ["xml", "csharp", "sh"], "Missing README setup or build steps")
+    check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in blocks[0][1],
           "README must reference this exact analyzer package")
-    examples = markdown.split("```csharp\n")[1:]
+    examples = [code for lang, code in blocks if lang == "csharp"]
     groups = (("OptedIn", "View", "Snapshot"), ("Catalog", "Entry", "BufferEntry", "OpenCatalog", "Draft"))
     check(len(examples) == len(groups), "Expected both README examples")
-    for snippet, names in zip(examples, groups, strict=True):
-        code = snippet.split("```", 1)[0]
+    for code, names in zip(examples, groups, strict=True):
         rows = [line.split("//") for line in code.splitlines() if line.startswith("[Immutable]")]
         actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
         expected = [(CASES[name][1], CASES[name][0] or "OK") for name in names]
         check(actual == expected, "README must show the compiled declarations and their diagnostics")
     for declaration in (CASES["PartId"][1], "[assembly: AssumeImmutable(typeof(Version))]",
                         "[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]"):
-        check(declaration in examples[1].split("```", 1)[0], "Missing trust declaration in README")
+        check(declaration in examples[1].splitlines(), "Missing trust declaration in README")
+    return blocks
+
+
+def check_readmes(english, japanese):
+    check(readme_example(english) == readme_example(japanese), "English and Japanese README examples differ")
 
 
 def self_tests():
@@ -248,17 +258,19 @@ def self_tests():
     with tempfile.TemporaryDirectory() as tmp:
         feed = Path(tmp)
 
-        def fixture(spec=xml, dll=DLL, extra=None):
+        def fixture(spec=xml, dll=DLL, extra=None, omit=None):
             with ZipFile(feed / PACKAGE, "w") as archive:
                 archive.writestr(ID + ".nuspec", spec)
                 archive.writestr(dll, b"MZ")
-                for name in ("README.md", "LICENSE"):
-                    archive.write(PRODUCT / name, name)
+                for name in (*READMES, "LICENSE"):
+                    if name != omit:
+                        archive.write(PRODUCT / name, name)
                 if extra:
                     archive.writestr(extra, b"MZ")
             inspect_package(feed, sha)
 
         fixture()
+        reject(lambda: fixture(omit="README.ja.md"))
         fixture(extra="package/services/metadata/core-properties/nuget.psmdcp")
         reject(lambda: fixture(extra="package/services/metadata/core-properties/surprise.psmdcp"))
         reject(lambda: inspect_package(feed, "2" * 40))
@@ -296,6 +308,8 @@ def self_tests():
     reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
     reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
     reject(lambda: readme_example(guide.replace("IImmutableList<PartId>", "IReadOnlyList<PartId>")))
+    reject(lambda: check_readmes(guide, guide.replace("```sh\n", "```sh\n# changed\n")))
+    reject(lambda: check_readmes(guide, guide + "\n```\nextra output\n```\n"))
     return rejected + 3
 
 
@@ -354,7 +368,7 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     check(args.feed.is_absolute(), "Expected absolute feed path")
-    readme_example((PRODUCT / "README.md").read_text(encoding="utf-8"))
+    check_readmes(*((PRODUCT / name).read_text(encoding="utf-8") for name in READMES))
     tests = self_tests()
     digest = inspect_package(args.feed, args.commit)
     sdks = [consume(args.feed, digest, *target) for target in SDKS]

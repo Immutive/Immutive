@@ -1,14 +1,13 @@
-"""Read the checked-in ValueCollections contracts and release evidence in the preview only."""
+"""Render versioned ValueCollections contracts and a separate historical release record."""
 from html import escape
 from pathlib import Path
 import re
 from urllib.parse import urljoin
 
-from catalog import REPORT, VC
-from shell import brand, footer, header, preview_products
+import catalog
+from shell import brand, footer, header, switch_targets
 
 DOCS = Path(__file__).resolve().parents[1] / "products/ValueCollections/docs"
-SOURCE = VC + "docs/"
 LEGACY = "https://github.com/Immutive/ValueCollections/"
 # The two guides use a small subset of Markdown. Never pass through raw HTML or arbitrary URLs.
 TOKEN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)")
@@ -20,12 +19,14 @@ def inline(text, source):
         parts.append(escape(text[end:token.start()]))
         code, strong, label, href = token.groups()
         if href:
-            if href.startswith(LEGACY + "blob/main/"):
-                href = VC + href.removeprefix(LEGACY + "blob/main/")
+            for base in (LEGACY + "blob/main/", catalog.VC):
+                if href.startswith(base):
+                    href = source.split("/docs/", 1)[0] + "/" + href.removeprefix(base)
+                    break
             url = urljoin(source, href)
             if not url.startswith("https://"):
                 raise ValueError(f"Invalid reference in {source}")
-            if source == REPORT and url.startswith(LEGACY):
+            if source.endswith("/docs/quality/1.0.2.md") and url.startswith(LEGACY):
                 # Retain historical evidence without linking to retired jobs and release assets.
                 parts.append(inline(label, source))
                 if url.startswith(LEGACY + "commit/"):
@@ -103,44 +104,50 @@ def release(ja):
               counts, "**制約と未測定項目** " + limits_ja if ja else "**Measurement limits** " + limits_en,
               identity, assets, note, links]
     labels = re.compile(r"([ぁ-んァ-ヶー一-龯]+) / ([A-Za-z]+(?: [A-Za-z]+)*)")
-    return title[2:], [labels.sub(r"\1" if ja else r"\2", block) for block in blocks], REPORT
+    return title[2:], [labels.sub(r"\1" if ja else r"\2", block) for block in blocks]
 
 
-def render(site, lang):
+def render(site, lang, commit, version=None):
+    """A historical report has no API version selector or implicit link to the newest API."""
     ja = lang == "ja"
     locale = "ja/" if ja else ""
-    rel = "../../../" if ja else "../../"
+    base = "ValueCollections/" + (catalog.prefix(version) if version else "")
+    section = "api/" if version else "report/"
+    folder = base + locale + section
+    rel = "../" * len(Path(folder).parts)
     home = rel + locale
-    labels = {"api": "API 契約" if ja else "API contracts", "report": "品質評価報告書" if ja else "Quality report"}
-    for route, label in labels.items():
-        other = rel + "ValueCollections/" + ("" if ja else "ja/") + route + "/"
-        if route == "api":
-            path = f"{lang}/api.md"
-            heading, links, *blocks = (DOCS / path).read_text(encoding="utf-8").strip().split("\n\n")
-            title, source = heading[2:], SOURCE + path
-            # The page header handles language switching locally.
-            blocks.insert(0, links.split(" · ", 1)[1])
-            badge = '<span class="badge">' + ("開発版" if ja else "Development") + "</span>"
-        else:
-            title, blocks, source = release(ja)
-            badge = '<span class="badge">' + ("旧版・非推奨" if ja else "Deprecated") + "</span>"
-        body, toc = article(blocks, source)
-        links = []
-        for name, text in labels.items():
-            current = ' aria-current="page"' if name == route else ""
-            links.append(f'<a href="../{name}/"{current}>{text}</a>')
-        page = f"""<!doctype html>
+    other = rel + base + ("" if ja else "ja/") + section
+    source = catalog.sources(commit) + "ValueCollections/docs/"
+    if version:
+        label = "API 契約" if ja else "API contracts"
+        path = f"{lang}/api.md"
+        heading, links, *blocks = (DOCS / path).read_text(encoding="utf-8").strip().split("\n\n")
+        title = heading[2:]
+        source += path
+        blocks.insert(0, links.split(" · ", 1)[1])
+        badge = catalog.badge(lang, version)
+    else:
+        label = "品質評価報告書" if ja else "Quality report"
+        title, blocks = release(ja)
+        source += "quality/1.0.2.md"
+        badge = '<span class="badge">' + ("旧版・非推奨" if ja else "Deprecated") + "</span>"
+    body, toc = article(blocks, source)
+    robots = '<meta name="robots" content="noindex">' if version in (None, "next") else ""
+    top = header(lang, home, other, "ValueCollections", products=switch_targets(site, rel, locale, version),
+                 version=version, section=section)
+    overview = ("概要" if ja else "Overview") if version else ("製品トップ" if ja else "Product home")
+    page = f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>{label} · ValueCollections · Immutive</title>
+{robots}<title>{label} · ValueCollections {version or '1.0.2'} · Immutive</title>
 <link rel="stylesheet" href="{rel}portal.css"></head><body class="docs">
-{header(lang, home, other, "ValueCollections", products=preview_products(site, rel, locale))}
+{top}
 <main class="wrap reading" id="main" tabindex="-1">
 <nav class="sidebar" aria-label="ValueCollections">
 <details open><summary>ValueCollections</summary>
-<a href="../">{"概要" if ja else "Overview"}</a>{"".join(links)}
+<a href="../">{overview}</a><a href="./" aria-current="page">{label}</a>
 <a class="download" href="{source}">{"原文" if ja else "View source"} {brand.icon("external", 14)}</a></details></nav>
 <article class="prose reference">
-<div class="report-heading">{badge} {"ValueCollections" if route == "api" else label}</div>
+<div class="report-heading">{badge} {"ValueCollections" if version else label}</div>
 <h1 id="title">{escape(title)}</h1>
 {body}
 </article>
@@ -148,6 +155,6 @@ def render(site, lang):
 {toc}</nav></main>
 {footer(lang, home, "ValueCollections")}</body></html>
 """
-        folder = site / "ValueCollections" / locale / route
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "index.html").write_text(page, encoding="utf-8")
+    destination = site / folder
+    destination.mkdir(parents=True, exist_ok=True)
+    (destination / "index.html").write_text(page, encoding="utf-8")

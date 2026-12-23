@@ -29,7 +29,7 @@ Before calling `RestoreSelection`, compare the previous `StructureDefinitionSnap
 4. Save migrated choices under a new name only after review. While old clients remain, keep a copy they can still read.
 
 <!-- next -->
-**Trying the development build.** Compare against your installed release before adopting new diagnostics or generated code. A direct call requiring a complete schema immediately after `Select` can trigger `SVGEN006`. Use the original schema to select again. Date and time keys can have a more precise text representation. Use the typed key when matching rows.
+**Trying a different revision.** Compare against your installed release before adopting new diagnostics or generated code. A direct call requiring a complete schema immediately after `Select` can trigger `SVGEN006`. Use the original schema to select again. Date and time keys can have a more precise text representation. Use the typed key when matching rows.
 <!-- /next -->
 
 <!-- editing -->

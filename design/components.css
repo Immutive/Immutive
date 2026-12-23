@@ -51,7 +51,7 @@ kbd{font-size:var(--caption);margin-left:auto;line-height:18px;text-align:center
 #version:disabled{color:var(--muted)}
 #menu{display:none}
 #version-note{color:var(--muted);background:var(--hover);text-align:center;padding:6px 15px;font-size:var(--caption)}
-#version-note a{font-weight:var(--semibold)}
+#version-note a{display:inline-block;font-weight:var(--semibold)}
 footer{gap:20px;flex-wrap:wrap;border-top:var(--border);margin-top:58px;padding-block:26px 34px;font-size:var(--small);color:var(--muted)}
 footer span{font-weight:630;margin-right:auto}
 footer a{color:inherit}
@@ -173,7 +173,7 @@ table{width:100%;border-collapse:collapse;text-align:left}
   .tools{gap:8px}
   .tools svg{width:18px}
   #locale-switch svg{display:none}
-  #version{font-size:var(--caption);max-width:108px}
+  #version{font-size:var(--caption);max-width:112px}
   #version-note{font-size:11px}
   footer{margin-top:32px;gap:12px;font-size:var(--caption)}
   footer span{flex-basis:100%}
@@ -189,21 +189,23 @@ table{width:100%;border-collapse:collapse;text-align:left}
   .brand{font-size:var(--text);gap:4px}
   .tools{gap:4px}
   .tools a{font-size:var(--caption)}
-  #version{max-width:108px}
 }
 @media (--at-narrow){
   .brand{font-size:var(--label)}
-  #version{max-width:72px}
   #search-open{min-width:22px}
 }
 .model pre,.prose pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:415px){
   :lang(en) .tools{gap:2px}
-  :lang(en) #version{font-size:11px;max-width:96px}
+  :lang(en) #version{font-size:11px}
   :lang(en) .tools #locale-switch{font-size:11px}
 }
 .start-links{display:flex;flex-wrap:wrap;gap:5px 22px;font-size:var(--label);font-weight:600;margin-top:12px}
 .start-links a{display:inline-flex;align-items:center;gap:5px}
+.product-quality{margin-block:var(--space-6);border-top:var(--border);padding-top:var(--space-5)}
+.product-quality h2{font-size:20px;line-height:var(--heading);margin:0 0 var(--space-2)}
+.product-quality p{max-width:var(--measure);line-height:var(--reading);color:var(--body)}
+.product-quality p+p{margin-top:var(--space-2)}
 .sidebar strong{display:block;font-size:var(--caption);color:var(--muted);margin:13px 0 4px 12px;font-weight:var(--semibold)}
 .sidebar a{padding-block:5px}
 .sidebar .topic{margin-left:12px;border-left:var(--border);border-radius:0;font-size:var(--small)}

@@ -1,4 +1,4 @@
-"""Task-oriented entry shared by Pages and the four-product preview."""
+"""Task-oriented entry for all four libraries."""
 from html import escape
 import re
 
@@ -36,12 +36,6 @@ def code_file(filename, source):
     return f'<div class="source-file"><div>{escape(filename)}</div>{code(source)}</div>'
 
 
-def retired_packages(lang):
-    return ("NuGet.org では Immutive.ValueCollections 1.0.1・1.0.2 と Immutive.StructuralView 0.4.0 は一覧非表示・非推奨です。"
-            if lang == "ja" else
-            "Immutive.ValueCollections (1.0.1, 1.0.2) and Immutive.StructuralView (0.4.0) are unlisted and deprecated on NuGet.org.")
-
-
 def task_icon(name):
     drawings = {
         "StructuralView": '<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/><path d="M6 8h1m-1 4h1m10-4h1m-1 8h1"/>',
@@ -54,7 +48,7 @@ def task_icon(name):
             f'stroke-linejoin="round">{drawings[name]}</svg>')
 
 
-def start(lang, home, other, info, products, demo, companion=False):
+def start(lang, home, other, info, products, demo, badges):
     def t(ja, en):
         return ja if lang == "ja" else en
 
@@ -65,15 +59,13 @@ def start(lang, home, other, info, products, demo, companion=False):
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
-        badge = ""
-        if name == "Immutability":
-            badge = '<span class="badge">' + t("開発中", "Preview") + '</span>'
+        badge = badges[name]
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
 <div class="destination">{badge}{link(href, name, True)}</div></div>""")
     combine = t("注文管理なら、Invariants で数量を検証し、ValueCollections で明細を保持し、StructuralView で変更箇所を表示できます。各製品は単独でも使えます。",
                 "For an order, use Invariants to validate quantities, ValueCollections to store line items, and StructuralView to show changes. You can adopt each library independently.")
-    return f"""{header(lang, home, other, products=products, companion=companion)}
+    return f"""{header(lang, home, other, products=products, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">
 <div><h1>{heading}</h1><p>{intro}</p>

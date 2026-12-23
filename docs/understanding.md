@@ -20,7 +20,7 @@
 | `External<int>` | IMM002 | 外部の実装クラスが `IValueCollection<int>` を実装するだけでは、クラス固有の状態を確認できない |
 | `IValuePriorityQueue<External<int>, ValueList<int[]>>` | IMM001 | 要素が未確認でも、優先度に含まれる配列は変更できる。既知の可変状態を優先する |
 
-上の例は、[隔離した利用側のテスト](../eng/packages.py)で .NET 10 と 11 のコンパイラーが出力する SARIF と照合する。辞書のキーと値、標準の不変コレクションや Builder も同じ基準で確認する。変更前の [Immutability の初回候補](immutability-release.md)では `ValueList<int>` と `ValueList<int[]>` はどちらも IMM002 だった。認識する型や版を広げるときは、診断が変わる例と外部実装への影響を再確認する。
+上の例は、[隔離した利用側のテスト](../eng/packages.py)で .NET 10 と 11 のコンパイラーが出力する SARIF と照合する。辞書のキーと値、標準の不変コレクションや Builder も同じ基準で確認する。変更前の [旧候補 af07c56](https://github.com/Immutive/Immutive/blob/af07c56def877e44759dd5e735b65621c6f892f462f96b721dcfb9e46d64ce7d/products/Immutability/README.md)では `ValueList<int>` と `ValueList<int[]>` はどちらも IMM002 だった。認識する型や版を広げるときは、診断が変わる例と外部実装への影響を再確認する。
 
 ## 相談の前に AI が行うこと
 

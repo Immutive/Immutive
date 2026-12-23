@@ -88,7 +88,7 @@ def check_target(site, pages, source, url):
     return path
 
 
-def check_pages(site, pages, version, packages, invariants=None):
+def check_pages(site, pages, version, packages, invariants=None, *, source_release=False):
     editing = "Immutive.StructuralView.Editing" in packages
     navigation = {}
     for path, page in pages.items():
@@ -164,7 +164,7 @@ def check_pages(site, pages, version, packages, invariants=None):
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
     installs = [line for line in guide if line.startswith("dotnet package add Immutive.")]
     inv_version = invariants["version"] if invariants else version
-    expected = [] if version == "next" else [
+    expected = [] if version == "next" or source_release else [
         f"dotnet package add {name} --version {inv_version if name == 'Immutive.Invariants' else version}"
         for name in packages]
     if invariants:
@@ -202,7 +202,24 @@ def check_search(site, pages, lang):
     return len(entries)
 
 
-def check_sample(site, editing):
+def check_sample_readmes(archive, version):
+    heading = f"# StructuralView · {version}\n"
+    en = archive.read("README.md").decode("utf-8")
+    require(en.startswith(heading), "Incorrect sample README version")
+    if "README.ja.md" not in archive.namelist():
+        # Older releases retain the single bilingual README generated at the tag.
+        require("README.ja.md" not in en and "Run the comparison and checks" in en
+                and "このフォルダーから比較と検査を実行します。" in en, "Missing Japanese sample README")
+        return
+    ja = archive.read("README.ja.md").decode("utf-8")
+    require(ja.startswith(heading), "Incorrect Japanese sample README version")
+    require("[日本語](README.ja.md)" in en and "[English](README.md)" in ja, "Missing sample README links")
+    commands = re.findall(r"```sh\n(.+?)\n```", en, re.S)
+    require(len(commands) == 1 and commands == re.findall(r"```sh\n(.+?)\n```", ja, re.S),
+            "Sample commands differ between languages")
+
+
+def check_sample(site, editing, version):
     basic = json.loads((site / "basic.json").read_bytes())
     require([(x["name"], x["kind"], x["depth"]) for x in basic["fields"]] == [
         ("Items", "Repeated", 0), ("Id", "Scalar", 1), ("Position", "Group", 1),
@@ -227,6 +244,7 @@ def check_sample(site, editing):
     snippets = json.loads((site / "snippets.json").read_text(encoding="utf-8"))
     with ZipFile(site / "sample.zip") as archive:
         require(archive.testzip() is None, "Corrupted project download")
+        check_sample_readmes(archive, version)
         require(snippets.pop("starter") == archive.read("website/quickstart/Program.cs").decode("utf-8"),
                 "The guide must offer the exact tested standalone file")
         require("website/sample/Review.csproj" in archive.namelist(), "Missing sample project")
@@ -264,6 +282,15 @@ def check_coverage(site, pages, meta):
 
 def check(site):
     meta = json.loads((site / "site.json").read_text(encoding="utf-8"))
+    source_release = "sourceVersion" in meta
+    if source_release:
+        from releases import RELEASE
+        require(meta["sourceVersion"] == "next" and RELEASE.fullmatch(meta["version"]) and "invariants" not in meta,
+                "Invalid source-release metadata")
+        with ZipFile(site / "source.zip") as source, ZipFile(site / "sample.zip") as sample:
+            require(source.testzip() is None and "StructuralView.slnx" in source.namelist()
+                    and b"ProjectReference" in sample.read("website/quickstart/Sample.props"),
+                    "Expected the release checkout and its source-referenced sample")
     editing = "Immutive.StructuralView.Editing" in meta["packages"]
     runtime = site / meta["runtime"]
     require((runtime / "run.js").is_file() and any(runtime.rglob("*.wasm")), "Missing browser runtime")
@@ -277,10 +304,10 @@ def check(site):
         require(not re.search(r"\{\{(code:|github|base|install|packages)", html), f"{path}: unexpanded template")
         page.feed(html)
         page.close()
-    check_pages(site, pages, meta["version"], meta["packages"], meta.get("invariants"))
+    check_pages(site, pages, meta["version"], meta["packages"], meta.get("invariants"), source_release=source_release)
     check_coverage(site, pages, meta)
     size = sum(check_search(site, pages, lang) for lang in ("en", "ja"))
-    check_sample(site, editing)
+    check_sample(site, editing, meta["version"])
     for lang in ("ja", "en"):
         reader_test.evaluate(site, lang)
     print(f"{meta['version']}: {len(pages)} pages, {size} search entries, links, bilingual code and sample OK")

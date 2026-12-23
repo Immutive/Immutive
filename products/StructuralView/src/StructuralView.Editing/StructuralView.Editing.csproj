@@ -18,6 +18,5 @@
     <Compile Include="../Inputs/ClipboardText.cs" Link="Shared/ClipboardText.cs" />
     <Compile Include="../Inputs/Scalar.cs" Link="Shared/Scalar.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

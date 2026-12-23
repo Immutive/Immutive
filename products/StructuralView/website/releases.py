@@ -16,6 +16,8 @@ from branding import brand
 # Independent local previews mount at /StructuralView/. Production passes --url explicitly.
 DEFAULT_URL = "https://preview.invalid/StructuralView/"
 VERSION = re.compile(r"[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2}")
+# A source snapshot does not create or reserve a NuGet tag. Keep VERSION strict for publication.
+RELEASE = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-preview\.[1-9][0-9]*)?")
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 CORE = "Immutive.StructuralView"
 BUDGET = 850 * 1024**2
@@ -24,9 +26,34 @@ BUDGET = 850 * 1024**2
 def prefix(version):
     if version == "next":
         return "next"
-    if not VERSION.fullmatch(version):
-        raise ValueError(f"Expected a stable v1+ version, got {version!r}")
+    if not RELEASE.fullmatch(version):
+        raise ValueError(f"Expected x.y.z or x.y.z-preview.N, got {version!r}")
     return "v/" + version
+
+
+def version_index(entries):
+    """The first item is the entry point. Only stable releases may be indexed."""
+    if "next" not in entries:
+        raise ValueError("Build next before assembling the archive")
+
+    def order(version):
+        prefix(version)
+        base, _, number = version.partition("-preview.")
+        return (not number, *map(int, base.split(".")), int(number or 0))
+
+    versions = sorted((v for v in entries if v != "next"), key=order, reverse=True)
+    latest = next((v for v in versions if "-preview." not in v), None)
+    return {"latest": latest, "versions": [*versions, "next"]}
+
+
+def version_notice(version, lang):
+    if version == "next":
+        return ("開発版（main）です。公開版と仕様が異なる場合があります。" if lang == "ja" else
+                "Development build (main). Features may differ from released versions.")
+    if "-preview." in version:
+        return (f"公開プレビュー版 v{version} です。安定版までに仕様が変わる場合があります。" if lang == "ja" else
+                f"Public preview v{version}. Features may change before the stable release.")
+    return ""
 
 
 def write_json(path, data):
@@ -115,6 +142,27 @@ def recover(archive, source, version):
     put(archive, site, version, entry["sha"], entry["revision"], replace=True)
 
 
+def snapshot(archive, source, version, sha):
+    """Record the tested source build from a release checkout without rebuilding the packages."""
+    from source_release import label
+    from check import check
+
+    if not RELEASE.fullmatch(version):
+        raise ValueError("Expected a release version")
+    entries = catalog(source)
+    if (set(entries) != {"next"} or entries["next"]["sha"] != sha
+            or entries["next"]["revision"] != sha or not COMMIT.fullmatch(sha)):
+        raise ValueError("Expected the single source build of the selected release commit")
+    original = source / "next"
+    verify(original, "next", entries["next"])
+    with TemporaryDirectory() as tmp:
+        site = Path(tmp) / "site"
+        shutil.copytree(original, site)
+        label(site, version, sha)
+        check(site)
+        put(archive, site, version, sha)
+
+
 def redirect(folder, target):
     # Relative URLs support Pages project prefixes and local previews.
     folder.mkdir(parents=True, exist_ok=True)
@@ -133,12 +181,9 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
     if base.scheme != "https" or not base.netloc or base.query or base.fragment:
         raise ValueError("Expected HTTPS site root")
     entries = catalog(archive)
-    if "next" not in entries:
-        raise ValueError("Build next before assembling the archive")
-    versions = sorted((v for v in entries if v != "next"),
-                      key=lambda v: tuple(map(int, v.split("."))), reverse=True)
-    latest = versions[0] if versions else None
-    versions.append("next")
+    listing = version_index(entries)
+    versions, latest = listing["versions"], listing["latest"]
+    default = versions[0]
     if output.exists() and any(output.iterdir()):
         raise ValueError("Choose a new or empty output directory")
     if sum(e["bytes"] for e in entries.values()) > budget:
@@ -166,7 +211,7 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
                 if "</head>" not in page or 'rel="canonical"' in page:
                     raise ValueError(f"Invalid canonical insertion point {index}")
                 index.write_text(page.replace("</head>", meta + "</head>", 1), encoding="utf-8")
-                if version == (latest or "next"):
+                if version == default:
                     if route.split("/")[0] in {"v", "next"}:
                         raise ValueError(f"Reserved route {route}")
                     redirect(root / route, "../" * route.count("/") + folder + "/" + quote(route))
@@ -178,7 +223,7 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
             alias = root / lang / "docs"
             if not (alias / "index.html").exists():
                 target = "concepts/" if (root / lang / "concepts/index.html").exists() else ""
-                redirect(alias, "../" * (1 + lang.count("/")) + prefix(latest or "next") + "/" + lang + target)
+                redirect(alias, "../" * (1 + lang.count("/")) + prefix(default) + "/" + lang + target)
         # GitHub serves the same error document from any depth. Use the project's base path.
         start = base.path.rstrip("/") + "/"
         # This page is assembled outside the archive. The default version may predate the shared CSS.
@@ -191,9 +236,9 @@ def assemble(archive, output, url=DEFAULT_URL, budget=BUDGET):
 <link rel="stylesheet" href="{escape(start)}404.css">
 <title>Page unavailable · StructuralView</title></head>
 <body>{page}</body></html>""", encoding="utf-8")
-        write_json(root / "versions.json", {"latest": latest, "versions": versions})
+        write_json(root / "versions.json", listing)
         size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
-        print(f"{len(versions)} builds, {size:,} / {budget:,} bytes. Default {latest or 'next'}")
+        print(f"{len(versions)} builds, {size:,} / {budget:,} bytes. Default {default}")
         if size > budget:
             raise ValueError("Assembled Pages site exceeds storage budget")
         root.replace(output)
@@ -203,7 +248,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="operation", required=True)
     for action, options in (("put", ("site", "version", "sha")), ("assemble", ("output",)),
-                            ("recover", ("source", "version"))):
+                            ("recover", ("source", "version")), ("snapshot", ("source", "version", "sha"))):
         command = commands.add_parser(action)
         for key in ("archive", *options):
             command.add_argument("--" + key, required=True, type=str if key in {"version", "sha"} else Path)
@@ -214,7 +259,7 @@ def main():
             command.add_argument("--replace", action="store_true")
     args = vars(parser.parse_args())
     action = args.pop("operation")
-    {"put": put, "assemble": assemble, "recover": recover}[action](**args)
+    {"put": put, "assemble": assemble, "recover": recover, "snapshot": snapshot}[action](**args)
 
 
 if __name__ == "__main__":

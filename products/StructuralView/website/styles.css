@@ -231,6 +231,9 @@
   .lab #change-label{margin-top:4px}
 }
 @media (--at-narrow){
+  .brand{font-size:var(--caption)}
+  .brand img{width:18px;height:18px}
+  #locale-switch{white-space:nowrap}
   .summary{gap:7px}
   .diff-table td,.diff-table tbody th{font-size:11px}
 }

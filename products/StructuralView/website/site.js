@@ -2,10 +2,7 @@
   const $ = selector => document.querySelector(selector);
   const {lang, dataset: {base, search}} = document.documentElement;
   const t = (en, ja) => lang === 'ja' ? ja : en;
-  window.addEventListener('hashchange', () => {
-    $('#locale-switch').hash = location.hash;
-  });
-  $('#locale-switch').href += location.search + location.hash;
+  $('#locale-switch').search = location.search;
   document.querySelectorAll('.prose pre, .model pre').forEach(pre => {
     const wrapper = document.createElement('div');
     wrapper.className = 'copyable';

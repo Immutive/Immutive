@@ -1,4 +1,4 @@
-"""Common navigation for restricted entry points and preview documentation."""
+"""Shared navigation for the library index and versioned product documentation."""
 from html import escape
 from pathlib import Path
 import sys
@@ -14,34 +14,52 @@ def link(url, label, arrow=False):
     return f'<a href="{escape(url)}">{escape(label)}{icon}</a>'
 
 
-def preview_products(site, rel, locale):
-    sv = rel + "StructuralView/" if (site / "StructuralView").is_dir() else catalog.PROJECT_SV
-    return {name: (sv if name == "StructuralView" else rel + name + "/") + locale
-            for name in catalog.NAMES}
+def switch_targets(site, rel, locale, version=None):
+    """Frozen releases link to each product's entry route, never to a guessed version."""
+    targets = {name: rel + name + "/" + locale for name in catalog.NAMES}
+    if version in (None, "next") and not catalog.has_sv(site):
+        targets["StructuralView"] = catalog.PROJECT_SV + locale
+    return targets
 
 
-def header(lang, home, other, product="", *, products, companion=False):
+def version_note(version, ja):
+    if version == "next":
+        return ("開発版（main）です。公開版と仕様が異なる場合があります。" if ja else
+                "Development build (main). Features may differ from released versions.")
+    if "-" in version:
+        return ("公開プレビューです。安定版までに仕様が変わる場合があります。" if ja else
+                "Public preview. Features may change before the stable release.")
+    return ""
+
+
+def header(lang, home, other, product="", *, products, version=None, section="", playground=None):
     ja = lang == "ja"
-    rel = ("../" if ja else "./") if home == "./" else (home.removesuffix("ja/") if ja else home)
+    rel = home.removesuffix("ja/") if ja else home
     nav = brand.switcher(lang, products)
     if product:
         nav += link(home + "#libraries", "製品を比較" if ja else "Compare libraries")
-    else:
-        nav += link(products["StructuralView"] + "playground/", "Playground")
-    quality = ("API と品質報告" if ja else "API & quality") if companion else ("品質報告" if ja else "Quality reports")
-    nav += link(home + "#quality", quality)
+        if version:
+            nav += link(("../" if section else "") + "#quality", "品質評価" if ja else "Quality")
+    elif playground:
+        nav += link(playground, "Playground")
     identity = brand.logo(home)
     if product:
         identity += f'<span class="product-name">{escape(product)}</span>'
-    return (brand.header(lang, identity, nav, other)
-            + catalog.form(rel, lang, companion))
+    chooser = note = ""
+    if version:
+        tail = ("ja/" if ja else "") + section
+        chooser = f"""<select id="version" aria-label="{"バージョン" if ja else "Version"}" disabled
+ data-root="{rel}{product}/" data-route="{tail}">
+<option value="{version}">{version}</option></select>"""
+        text = version_note(version, ja)
+        note = (f'<div id="version-note" role="note"{"" if text else " hidden"}>{text}</div>'
+                f'<script defer src="{rel}versions.js"></script>')
+    return brand.header(lang, identity, nav, other, version=chooser) + note + catalog.form(rel, lang)
 
 
-def footer(lang, home, product="", *, companion=False):
+def footer(lang, home, product=""):
     links = link(home + "#libraries", "製品一覧" if lang == "ja" else "Libraries")
-    links += link(home + "#quality", "品質報告" if lang == "ja" else "Quality reports")
-    if not companion:
-        links += link("https://github.com/Immutive", "GitHub")
-        links += link("https://github.com/Immutive/.github/blob/main/docs/quality.md",
-                      "品質保証方針" if lang == "ja" else "Quality policy")
+    links += link("https://github.com/Immutive", "GitHub")
+    links += link("https://github.com/Immutive/.github/blob/main/docs/quality.md",
+                  "品質保証方針" if lang == "ja" else "Quality policy")
     return f'<footer class="wrap">{brand.footer_brand(home, product)}{links}</footer>'

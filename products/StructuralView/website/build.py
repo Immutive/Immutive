@@ -18,7 +18,7 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import CSharpLexer
 from branding import REPO, brand, dress_report, product_source, products
-from releases import COMMIT, VERSION
+from releases import COMMIT, VERSION, version_notice
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -91,7 +91,8 @@ def guide(ctx):
                 for name in ctx["packages"])
         text = text.replace("{{references}}", result)
     if route == "invariants" and ctx["invariants_quality"]:
-        text = text.replace("({{github}}/eng/quality/README.md)",
+        readme = "README.ja.md" if lang == "ja" else "README.md"
+        text = text.replace("({{github}}/eng/quality/" + readme + ")",
                             "(" + ctx["base"] + "quality/invariants/report.html)")
     if "{{diagram}}" in text:
         text = text.replace("{{diagram}}", diagram(ctx))
@@ -207,7 +208,7 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
             dest.mkdir(parents=True, exist_ok=True)
             position = path_order.index(route) if route in chapters else None
             ctx = dict(lang=lang, t=t, chapters=chapters, groups=groups, route=route, base=base, local=local,
-                       brand=brand, products=products(lang, local, INVARIANTS in packages),
+                       brand=brand, products=products(lang), version_note=version_notice(version, lang),
                        previous=path_order[position-1] if position else None,
                        following=path_order[position+1] if position is not None and position+1 < len(path_order) else None,
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),
@@ -231,6 +232,9 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
                 summary = ctx["overview"] if ctx["home"] else (
                     t("C# • Compare • TimeoutMs", "C# • 比較 • TimeoutMs") if ctx["demo"] else title)
                 entries = [(title, "", summary)] + entries
+            if ctx["home"]:
+                entries.append((t("Quality and limitations", "品質評価と制約"), "quality",
+                                t("Comparison, display and API coverage", "比較と表示の検証、API の検証範囲")))
             for item, anchor, description in entries:
                 index.append(dict(title=item, url=(path or "./") + ("#" + anchor if anchor else ""),
                                   text=description, page=(package_labels[route] + " · " + title if route in package_labels else title)))

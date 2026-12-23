@@ -2,7 +2,7 @@
 
 初めて訪れた人は課題から製品を選ぶ。利用中の人は検索とバージョン選択から必要な仕様へ戻る。両方の人が同じブランドの中で現在の製品・版・言語を識別できるようにする。
 
-[サイト生成](https://github.com/Immutive/Immutive/blob/main/portal/README.md) ・ [公開と復旧](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md) ・ [製品サイト](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/README.ja.md) ・ [設計と画面の確認 #23](https://github.com/Immutive/Immutive/issues/23)
+[サイト生成](https://github.com/Immutive/Immutive/blob/main/portal/README.ja.md) ・ [公開と復旧](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.ja.md) ・ [製品サイト](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/README.ja.md) ・ [設計と画面の確認 #23](https://github.com/Immutive/Immutive/issues/23)
 
 ## 見た目を決める場所
 
@@ -41,7 +41,7 @@
 
 1. [製品計画](https://github.com/Immutive/Immutive/blob/main/docs/roadmap.md)と既存の公開範囲を照合する。プレビューの `portal/views.py` に製品、日英の課題、説明、C# 例と確認した出力を、`portal/catalog.py` に検索語を、`portal/landing.py` に課題のアイコンを追加する。製品別のリンクと版・品質の根拠を指定し、案内と検索が同じ版を指すことを検査する。製品の登録だけでは公開を許可しない。
 2. 製品単独の生成器からも同じ入力を読む。下の例はリポジトリ直下を import の起点とする。内容をエスケープし、組み立て後の CSS と JS に対して検証用ハッシュを作る。ビルド済みの他製品への参照は不要。
-3. 本番は `portal/production.py` が案内の8経路と承認された製品サイトを組み立てる。案内単体の `--project` と `--companion` は8経路と許可 URL のみを保つ。`brand.stylesheet()` はフォント・ライセンス・ロゴを同梱する。版別の生成器は `fonts="assets"` とし、`brand.FONTS` を生成先に複製する。ソース ZIP にも同じリビジョンの `design/` を含める。共通変更は次のビルドで反映し、保管済みの版と報告書は当時の表示を保つ。
+3. `portal/assemble.py` が製品ごとの公開済み Release と開発版をまとめ、`portal/production.py` が[配信対象](../docs/pages-route.ja.md)を検査する。新製品は製品台帳、生成・検査対象、日英のブラウザー検査に追加する。`brand.stylesheet()` はフォント・ライセンス・ロゴを同梱する。版別の生成器は `fonts="assets"` とし、`brand.FONTS` を生成先に複製する。ソース ZIP にも同じリビジョンの `design/` を含める。共通変更は次のビルドで反映し、保管済みの版と報告書は当時の表示を保つ。
 
 ```python
 from design import brand
@@ -56,6 +56,6 @@ bar = brand.header("ja", brand.logo(home), nav, alternate)
 
 ## 変更を確かめる
 
-[検査手順](https://github.com/Immutive/Immutive/blob/main/portal/README.md)に従う。`test_design.py` は色の直接指定、生成した案内のインラインスタイル、未解決の変数、通常テキストのコントラスト比 4.5 未満を検出する。SV の `website/check.py` は表の配置と図の位置など、データから決まる値に限定してインライン指定を許可する。
+[検査手順](https://github.com/Immutive/Immutive/blob/main/portal/README.ja.md)に従う。`test_design.py` は色の直接指定、生成した案内のインラインスタイル、未解決の変数、通常テキストのコントラスト比 4.5 未満を検出する。SV の `website/check.py` は表の配置と図の位置など、データから決まる値に限定してインライン指定を許可する。
 
 CI では既存の Chromium ジョブを再利用し、4幅の日英表示、実際の色・書体・折返し・横溢れ、Tab・Enter・Esc、言語、検索、リンク、404、製品の版切替と実行結果を検査する。フォント環境の微差を理由に全面のピクセル一致を必須にしない。変更前後の同一条件の PNG をサイト外で並べ、製品を選べるか、見出しとコードが読めるか、数字の列と状態を見分けられるか、元の案内へ戻れるかを人が確認する。幅を変更してサイドバーの開閉も確認する。
