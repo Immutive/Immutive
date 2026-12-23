@@ -6,7 +6,9 @@
 
 ## 測定を再現する
 
-対象のコミットをクリーンな状態で取得し、`products/StructuralView/` で実行してください。Python 3.10 以上、global.json の SDK と .NET 10 SDK を使います。カバレッジ収集時に coverlet.console 6.0.4 を一時フォルダーへ復元します。
+モノレポを対象コミットで取得し、ルートの `assurance/v1/` を含めてください。`eng/quality/report.py` はこの共通実装を利用します。v1 の実行 URL は旧 StructuralView の履歴専用です。手元での再現には GitHub Actions の環境変数を設定せず、モノレポの実行に旧リポジトリの URL を割り当てないでください。
+
+`products/StructuralView/` で実行してください。Python 3.10 以上、global.json の SDK と .NET 10 SDK を使います。カバレッジ収集時に coverlet.console 6.0.4 を一時フォルダーへ復元します。
 
 ```sh
 python3 -m unittest discover -s eng/quality -v

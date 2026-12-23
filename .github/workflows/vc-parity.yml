@@ -2,10 +2,10 @@ name: ValueCollections Linux and released packages
 on:
   push:
     branches: [main]
-    paths: ['evidence/legacy-assets.zip', 'eng/cutover.*', 'eng/provenance.json', 'products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
+    paths: ['assurance/v1/**', 'evidence/legacy-assets.zip', 'eng/cutover.*', 'eng/provenance.json', 'products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
   pull_request:
     branches: [main]
-    paths: ['evidence/legacy-assets.zip', 'eng/cutover.*', 'eng/provenance.json', 'products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
+    paths: ['assurance/v1/**', 'evidence/legacy-assets.zip', 'eng/cutover.*', 'eng/provenance.json', 'products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
   workflow_dispatch:
 permissions:
   contents: read

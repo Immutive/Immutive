@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-This trial covers E0, E4 and E6 of the [organization’s quality plan](https://github.com/Immutive/.github/issues/8). It checks the eight existing packages and the Immutability candidate. Product checks, published reports and release approvals remain in effect.
+This trial covers E0, E4 and E6 of the [organization’s quality plan](https://github.com/Immutive/Immutive/issues/39). It checks the eight existing packages and the Immutability candidate. Product checks, published reports and release approvals remain in effect.
 
 ## Reproduce the reports
 

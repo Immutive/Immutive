@@ -10,8 +10,20 @@ Refs #
 
 <!-- 使用例を変更した場合は、初出時に必要な型・制約が分かるか、日英の説明と配布コードの出力または診断が一致するかを確認する。 -->
 
+<!-- 共通方針・開発手順・共通品質実装の改訂時だけ、以下をコメントの外に記入する。
+AI-Design 設計への影響と根拠
+AI-Implementation 実装と製品への適用
+AI-Tests 実施した検査と結果
+Evidence 根拠となるファイル、Issue、CI
+Remaining 残件と追跡先
+- StructuralView 影響と理由
+- Invariants 影響と理由
+- ValueCollections 影響と理由
+- Immutability 影響と理由
+-->
+
 ## 人の判断
 
 <!-- 不要なら「なし」。必要な場合だけ、結論が分かれる例、推奨、復帰方法、止まる範囲と判断記録へのリンクを1件。重大事象は別枠で即時に共有。 -->
 
-[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md)
+[Immutive 共通開発方針](https://github.com/Immutive/Immutive/blob/main/policy/development.md)

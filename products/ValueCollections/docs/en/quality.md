@@ -16,6 +16,8 @@ In `quality.zip`, `policy.json` defines the measurement profile and thresholds. 
 
 ## Verifying a download
 
+When verifying from `products/ValueCollections/` in the monorepo, include `assurance/v1/` from the same commit. The product CLI `eng/quality/report.py` uses this shared engine. Version 1 accepts run URLs from the original ValueCollections repository only. Use the default `local` for monorepo replays. Never assign a legacy URL to a new run.
+
 Save all assets from one trusted release in the same directory. From the corresponding source checkout, verify the checksums and, for versions with `quality.zip`, verify the report against the package.
 
 ```sh

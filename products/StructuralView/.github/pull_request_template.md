@@ -1,6 +1,6 @@
 <!-- Use one reference per line, with the actual issue and its acceptance IDs. See eng/github-operations.md.
 1 行に 1 件。例は Refs #240 GOV1 GOV2。継続する場合は Refs。全条件を満たし自動終了してよい場合だけ Closes。
-https://github.com/Immutive/StructuralView/blob/main/eng/github-operations.ja.md -->
+../eng/github-operations.ja.md -->
 
 Refs <!-- #number ID ... -->
 
@@ -13,13 +13,13 @@ Remaining <!-- follow-up or none / 残件と追跡先。なければ「なし」
 
 ## 変更する利用場面
 
-関連する Issue、[利用場面](https://github.com/Immutive/StructuralView/blob/main/docs/use-cases.ja.md)の番号と、利用者の操作で何が変わるかを記載してください。
+関連する Issue、[利用場面](../docs/use-cases.ja.md)の番号と、利用者の操作で何が変わるかを記載してください。
 
 ## 確認結果
 
-<!-- 方針改訂時は [反映手順](https://github.com/Immutive/.github/blob/main/docs/operations.md) に従う -->
+<!-- 方針改訂時は [反映手順](https://github.com/Immutive/Immutive/blob/main/policy/README.md) に従う -->
 
-[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md) ・ [StructuralView と Invariants の版別方針](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md)
+[Immutive 共通開発方針](https://github.com/Immutive/Immutive/blob/main/policy/development.md) ・ [StructuralView と Invariants の版別方針](../AGENTS.md)
 
 - [ ] 概念設計、宣言型・共有定義・配置の違い、対応する定義方法を確認した
 - [ ] 変更に関係する利用場面と実行できる例を照合し、見落としたケースを回帰テストに加えた
@@ -29,7 +29,7 @@ Remaining <!-- follow-up or none / 残件と追跡先。なければ「なし」
 該当する場合は、次の情報をここか関連 Issue に残してください。
 
 - 誤りを直した場合は、元の入力と操作、期待と実際、修正前の失敗と修正後の成功を再現するコマンド。自動で判定できない部分は理由と次の確認方法
-- 反復する手作業があった場合は、再利用・追加した[開発コマンド](https://github.com/Immutive/StructuralView/blob/main/eng/README.ja.md)と検査範囲
+- 反復する手作業があった場合は、再利用・追加した[開発コマンド](../eng/README.ja.md)と検査範囲
 
 実行した検証と結果、性能を比較した条件、未確認の範囲や保留事項を記載してください。
 

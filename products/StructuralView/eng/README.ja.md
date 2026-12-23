@@ -2,7 +2,7 @@
 
 [English](README.md) ・ [エージェントの開発原則](../AGENTS.md) ・ [検証手順](../docs/verification.ja.md)
 
-Python 3.12 と Git を用意し、リポジトリのルートで [dev.py](dev.py) を実行します。途中で失敗すると、次の処理を実行せず非ゼロで終了します。検査の一覧は `python eng/dev.py check --help` で表示できます。
+Python 3.12 と Git を用意し、`products/StructuralView/` で [dev.py](dev.py) を実行します。途中で失敗すると、次の処理を実行せず非ゼロで終了します。検査の一覧は `python eng/dev.py check --help` で表示できます。
 
 ```sh
 python eng/dev.py resume
@@ -108,6 +108,8 @@ python eng/dev.py trace --proposal ../issue.md
 
 ## GitHub の配布物を NuGet.org で公開する
 
+> 現在は[モノレポの配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)に従います。この節にある製品配下のワークフローは旧リポジトリの記録です。モノレポから起動しないでください。
+
 新しいタグでは `check nuget` に `--product structuralview` または `--product invariants` を追加し、ワークフローでも同じ製品を選びます。以下の旧タグではオプションを省略し、ワークフローでは `legacy` を選びます。
 
 まず [GitHub Releases で配布](../docs/distribution.ja.md)します。配布に成功した実行で記録した SHA-256 と添付したファイルを使います。次の例は v0.4.0 の照合だけを行います。事前にタグとその履歴を取得してください。
@@ -139,10 +141,8 @@ python eng/dev.py commit -m "Check old guide links"
 
 既存の動詞と対象を優先します。入力を再現できるようにし、失敗理由を示して、隣接する正常例と区別するテストを加えます。[旧リンクのテスト](../site/test_bookmarks.py)では、見出しが消えた場合と、ID を残した場合を確かめます。互換性、期待値の採否、配布の判断はレビューに残します。
 
-## GitHub Packages で RC を検証する
+## 非公開 RC の保持規則を検証する
 
-[GitHub Packages RC](../.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
+モノレポのルートで `python3 -B eng/rehearse_retention.py` を実行します。[保持規則の検査](https://github.com/Immutive/Immutive/blob/main/eng/rehearse_retention.py)では模擬データを使い、製品ごとに直近10世代を残せるか確認します。レジストリへの接続、登録、削除は行いません。
 
-最初に `invariants` を1件検査します。続いて `structuralview` の6件を一緒に検査します。正式な下限版がない場合は、登録済みの依存版を `invariants_rc`、検証時の SHA-256 を `invariants_sha256` に指定します。保持中の Validation が必要とする版を削除する場合は処理を停止します。
-
-非公開の GitHub Packages に登録する場合に限り、対象、依存版、容量・予算、アクセス権と[10世代の保持規則](https://github.com/Immutive/.github/blob/main/docs/releases.md)を確認します。承認後に `publish` を選び `PRIVATE-RC-10` と入力します。登録ジョブは同じ実行で検証した原本を使います。全件の再取得と SHA-256 照合後に、製品単位で最新10世代を残します。失敗時は反映を待ち、同じ実行の失敗ジョブだけを再実行します。NuGet.org への送信やタグの作成は行いません。
+StructuralView は6パッケージが揃って1世代です。Invariants は独立して管理します。保持中の Validation が必要とする Invariants の版を保護し、RC の混合版試験に対応するまでは[非公開配布を保留](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)します。模擬データでの検査だけでは、依存下限やレジストリの使用量、アクセス権を確認できません。

@@ -8,9 +8,9 @@ Remaining <!-- 残件と追跡先。なければ「なし」 -->
 
 ## 確認結果
 
-<!-- 方針改訂時は [反映手順](https://github.com/Immutive/.github/blob/main/docs/operations.md) に従う -->
+<!-- 方針改訂時は [反映手順](https://github.com/Immutive/Immutive/blob/main/policy/README.md) に従う -->
 
-[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md) ・ [製品契約と検査](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md)
+[Immutive 共通開発方針](https://github.com/Immutive/Immutive/blob/main/policy/development.md) ・ [製品契約と検査](../AGENTS.md)
 
 <!-- 1.x は公開済み 1.0.0 との API 照合を維持する。等価性、比較器、スナップショット、診断のうち影響する振る舞いを別途確認する。 -->
 

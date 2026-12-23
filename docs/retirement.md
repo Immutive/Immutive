@@ -2,7 +2,7 @@
 
 [作業状況 #7](https://github.com/Immutive/Immutive/issues/7) ・ [製品計画](roadmap.md) ・ [引継ぎ一覧](backlog.md) ・ [移行記録](transition.md)
 
-[StructuralView](https://github.com/Immutive/StructuralView) と [ValueCollections](https://github.com/Immutive/ValueCollections) は、2026-12-23 JST に GitHub でアーカイブした。公開のまま読み取り専用になっている。過去の削除方針は撤回し、履歴、タグ、リリース、Issue と PR を残す。開発・新しい課題・変更提案は [Immutive/Immutive](https://github.com/Immutive/Immutive) に統合した。組織の方針を管理する Immutive/.github は対象外。[実施記録 #7](https://github.com/Immutive/Immutive/issues/7) を参照。
+[StructuralView](https://github.com/Immutive/StructuralView) と [ValueCollections](https://github.com/Immutive/ValueCollections) は、2026-12-23 JST に GitHub でアーカイブした。公開のまま読み取り専用になっている。過去の削除方針は撤回し、履歴、タグ、リリース、Issue と PR を残す。開発・新しい課題・変更提案は [Immutive/Immutive](https://github.com/Immutive/Immutive) に統合した。組織プロフィールを管理する Immutive/.github は対象外。[実施記録 #7](https://github.com/Immutive/Immutive/issues/7) を参照。
 
 ## モノレポだけで照合できるもの
 

@@ -110,25 +110,36 @@ def policy(data, root=ROOT):
           and re.fullmatch("[0-9a-f]{40}", rule["commit"]), "Invalid policy pin")
     check(set(quality) == {"commit", "files"} and set(quality["files"]) == QUALITY
           and re.fullmatch("[0-9a-f]{40}", quality["commit"]), "Invalid quality origin")
-    pin = (f'[Immutive 共通開発方針 第{rule["edition"]}版]'
-           f'(https://github.com/Immutive/.github/blob/{rule["commit"]}/policy/development.md)')
+    document = read(root / "policy/development.md").decode()
+    check(document.startswith("# Immutive 共通開発方針\n") and "第8版" in document, "Invalid development policy")
+    skill = ".agents/skills/immutive-development/SKILL.md"
+    check(read(root / skill).startswith(b"---\nname: immutive-development\n"), "Missing common skill")
+    link = "https://github.com/Immutive/Immutive/blob/main/"
     for product in [root, *(root / "products" / name for name in SOURCES)]:
         name = product.relative_to(root).as_posix()
         for rel in ("AGENTS.md", ".github/pull_request_template.md"):
             text = read(product / rel).decode()
-            check(text.count(pin) == 1 and text.count("[Immutive 共通開発方針 第") == 1,
-                  f"Expected one reviewed policy pin at {name}/{rel}")
-        if product == root:
-            continue
-        directory = product / "eng/quality"
-        check(not directory.is_symlink(), f"Unexpected symlink at {directory}")
-        origin = json.loads(read(directory / "origin.json"), object_pairs_hook=unique)
-        check(origin == quality, f"Different quality origin for {name}")
-        for filename, digest in quality["files"].items():
-            check(sha256(read(directory / filename)).hexdigest() == digest,
-                  f"Unexpected shared file {name}/{filename}")
-    return dict(edition=rule["edition"], policy=rule["commit"], quality=quality["commit"],
-                references=(len(SOURCES) + 1) * 2, files=len(SOURCES) * len(QUALITY))
+            prefix = "" if product == root and rel == "AGENTS.md" else link
+            expected = f"[Immutive 共通開発方針]({prefix}policy/development.md)"
+            check(text.count(expected) == 1 and text.count("[Immutive 共通開発方針") == 1
+                  and "Immutive/.github/blob/" not in text, f"Expected one policy link at {name}/{rel}")
+            if rel == "AGENTS.md":
+                check(text.count(f"[共通開発手順]({prefix}{skill})") == 1, f"Check skill link at {name}")
+        if product != root:
+            folder = product / "eng/quality"
+            check(not folder.is_symlink(), f"Unexpected symlink at {folder}")
+            for stale in [product / skill, *(folder / f for f in ("origin.json", "schema.json", "test_origin.py"))]:
+                check(not stale.exists() and not stale.is_symlink(), f"Unexpected shared copy at {stale}")
+            for file in ("report.py", "test_report.py"):
+                check(b"assurance/v1" in read(folder / file), f"Expected v1 entry point at {name}/{file}")
+    directory = root / "assurance/v1"
+    check(not directory.is_symlink(), "Unexpected symlink for quality v1")
+    origin = json.loads(read(directory / "origin.json"), object_pairs_hook=unique)
+    check(origin == quality, "Different quality origin")
+    for filename, digest in quality["files"].items():
+        check(sha256(read(directory / filename)).hexdigest() == digest, f"Unexpected shared file {filename}")
+    return dict(policy="policy/development.md", skill=skill, quality=quality["commit"],
+                references=(len(SOURCES) + 1) * 2, files=len(QUALITY))
 
 
 def main():

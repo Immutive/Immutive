@@ -1,9 +1,0 @@
-{
-  "commit": "a8161f2d26b0a1a5a3b1d6e2ab8e0e3431b27385",
-  "files": {
-    "report.py": "d0ba2cc66cdcceeccc5832a087f1dc67e1b79672b32cc4329521b782972aad6c",
-    "schema.json": "c0ef9a070d1cd458b5d4513aeb8768bcd9bc269c224044fdf23da6990272927a",
-    "test_origin.py": "19962b13658cac82b95639ea0637be192f4dd6b3addc4df532087fb32a19865a",
-    "test_report.py": "3e72213e57e57a3bd4dcfafe73f7a35889cc175e1bffebd73c8dd84ebe127870"
-  }
-}

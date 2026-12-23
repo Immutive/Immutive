@@ -2,9 +2,9 @@
 
 ## 適用する開発方針
 
-[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md)を適用する。改訂時は[最新版](https://github.com/Immutive/.github/blob/main/policy/development.md)との差分と製品への影響を確認し、この文書と PR テンプレートの参照を同じ PR で採用版のコミットに固定する。
+同じチェックアウトのルートにある `policy/development.md`（[Immutive 共通開発方針](https://github.com/Immutive/Immutive/blob/main/policy/development.md)）を適用する。方針改訂の影響と検証結果を同じ PR に記録する。
 
-[共通開発手順](https://github.com/Immutive/.github/blob/e6b5eef7a5764f783cb2fbc76afe87ca61092541/.agents/skills/immutive-development/SKILL.md)の[手元の固定版](.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使える。製品固有の契約と検査は本書を参照する。
+同じルートの[共通開発手順](https://github.com/Immutive/Immutive/blob/main/.agents/skills/immutive-development/SKILL.md)を再開・レビュー・引継ぎに使う。製品固有の契約と検査は本書を参照する。
 
 利用者の結果が変わるときは、実装前に上の手順で要求と期待値の根拠を確かめる。値の等価性と表示される代表値を区別し、単体・一括・Builder の経路を照合する。重要な未決事項だけ判断待ちとし、独立作業は続ける。
 
