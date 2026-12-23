@@ -8,8 +8,10 @@ Refs #
 
 <!-- 対象製品、依存先の検査、根拠、未測定・保留と対応先。採番・配布は検査対象と別に明記。 -->
 
+<!-- 使用例を変更した場合は、初出時に必要な型・制約が分かるか、日英の説明と配布コードの出力または診断が一致するかを確認する。 -->
+
 ## 人の判断
 
 <!-- 不要なら「なし」。必要な場合だけ、結論が分かれる例、推奨、復帰方法、止まる範囲と判断記録へのリンクを1件。重大事象は別枠で即時に共有。 -->
 
-[Immutive 共通開発方針 第7版](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/policy/development.md)
+[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md)
