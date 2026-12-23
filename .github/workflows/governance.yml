@@ -2,7 +2,7 @@ name: Product history and decisions
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
+    paths: ['evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s eng -v
           python3 -B eng/provenance.py
+          python3 -B eng/upstream.py
           python3 -B eng/route.py --audit
       - name: Show pending decisions without requesting approval
         if: always()
@@ -44,21 +45,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B eng/handover.py
-  upstream:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Check both legacy product branches and reconcile open work
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B eng/upstream.py | tee -a "$GITHUB_STEP_SUMMARY"

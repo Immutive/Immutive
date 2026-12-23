@@ -2,18 +2,18 @@
 
 [実施判定と事前検査](transition.md) ・ [進捗 #3](https://github.com/Immutive/Immutive/issues/3) ・ [引継ぎ一覧](backlog.md) ・ [履歴](provenance.md)
 
-開発の正本は [Immutive/Immutive](https://github.com/Immutive/Immutive)、組織の方針は [Immutive/.github](https://github.com/Immutive/.github/blob/main/policy/development.md)。[移行後の運用](transition.md) を参照。以下は移行時に用いた判定表と復帰手順で、配布・公開を許可するものではない。
+開発の正本は [Immutive/Immutive](https://github.com/Immutive/Immutive)、組織の方針は [Immutive/.github](https://github.com/Immutive/.github/blob/main/policy/development.md)。[移行後の運用](transition.md) を参照。旧2リポジトリを参照しない現行の検査と復旧は[廃止手順](retirement.md)にまとめた。以下は移行時に用いた判定表と復帰手順で、配布・公開を許可するものではない。
 
 | 順番 | 条件 | 満たせない場合 |
 |---|---|---|
-| 1 | 旧 main、未完了事項、タグ、配布物、保護設定を再取得。履歴を残したマージで追加差分を反映し、例外3ファイルの変更競合も確認 | `python3 eng/upstream.py` の差分を #3 に戻す。履歴を潰す squash と rebase は使用しない |
+| 1 | 旧 main、未完了事項、タグ、配布物、保護設定を再取得。履歴を残したマージで追加差分を反映し、例外3ファイルの変更競合も確認 | `python3 eng/upstream.py --legacy` の差分を #3 に戻す。履歴を潰す squash と rebase は使用しない |
 | 2 | 同じ入力の旧検査を対応付け、対象 OS、SDK、ベースライン、利用例、性能、UI操作、復旧、品質、時間、再試行を比較 | 未計測・未対応を合格扱いにしない。旧 CI を継続する |
 | 3 | 配布者、保護ルール、必須チェック、タグ接頭辞、GitHub Packages の RC 限定・直近10世代の保持範囲をドライランで照合 | 新しい公開権限を与えない。既存タグの移動、NuGet.org への公開、RC の削除は行わない |
 | 4 | .github の監査・更新 PR・週次確認と外部の反映タスクを対象製品ごとに切り替える計画を照合 | 稼働中の2製品への同期を継続。対象切替時は同一の方針改訂に対する二重 PR を防ぐ |
 | 5 | 旧 URL、検索、日英、Playground、品質と履歴を試験。公開前にロールバック先・容量とホストの所有者を再確認 | 旧公開経路を維持し、統合サイトはプレビューに限る |
 | 6 | 変更される利用者の結果、範囲、責任者、復帰方法をまとめ、切替対象を明示して承認を得る | 未回答の操作は保留。独立して進められる開発は継続 |
 
-## 段階移行する場合
+## 移行時の段階移行案（履歴）
 
 - 製品別に切り替える案では最初に単体の ValueCollections が候補。1.x の互換性と既発行パッケージの照合が前提。Invariants と StructuralView は依存する範囲をまとめて検証し、採番と配布は独立させる。
 - 対象の旧リポジトリで新規変更を調整し、最終差分を確認。保護ブランチでのマージ後に全必須検査を再実行する。Issue と PR には対応先リンクを追加し、履歴や既存成果物の参照先を維持する。切替時に二つの経路から配布しない。

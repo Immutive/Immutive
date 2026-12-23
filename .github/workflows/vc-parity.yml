@@ -2,10 +2,10 @@ name: ValueCollections Linux and released packages
 on:
   push:
     branches: [main]
-    paths: ['products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
+    paths: ['evidence/legacy-assets.zip', 'eng/cutover.*', 'eng/provenance.json', 'products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
   pull_request:
     branches: [main]
-    paths: ['products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
+    paths: ['evidence/legacy-assets.zip', 'eng/cutover.*', 'eng/provenance.json', 'products/ValueCollections/**', 'eng/vc_*.py', 'eng/test_vc_*.py', 'eng/legacy_vc.py', '.github/workflows/valuecollections-legacy.yml', '.github/workflows/vc-parity.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,27 +34,10 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: 10.0.405
-      - name: Check original release tag, digest, manifest and assets
-        working-directory: products/ValueCollections
+      - name: Check retained originals and the unlisted public 1.0.2 package
         env:
-          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ matrix.version }}
-        run: |
-          set -euo pipefail
-          release="$RUNNER_TEMP/release"
-          gh release download "v$VERSION" --repo Immutive/ValueCollections --dir "$release"
-          case "$VERSION" in
-            1.0.0) sha=345d801cd019ea0f0f3cfb39027eeb8f89fc8e66adac62e1281032a54bcf62e7 ;;
-            1.0.2) sha=874985af79d5e1d1478ba3b46e34fd2c6e02c0a40874ef5e66fd1f3c81866fa6 ;;
-            *) exit 1 ;;
-          esac
-          printf '%s  %s\n' "$sha" "$release/Immutive.ValueCollections.$VERSION.nupkg" | sha256sum --check
-          (cd "$release" && sha256sum --check SHA256SUMS)
-          python3 eng/publish_nuget.py --tag "v$VERSION" --directory "$release"
-      - name: Check published 1.0.2 NuGet repository signature, source, owner and isolated consumer
-        if: matrix.version == '1.0.2'
-        working-directory: products/ValueCollections
-        run: python3 eng/verify_public_nuget.py --tag v1.0.2 --directory "$RUNNER_TEMP/release"
+        run: python3 -B eng/vc_baseline.py "$VERSION" "$RUNNER_TEMP/release"
       - name: Test candidate against API baseline 1.0.0, coverage, Linux trimming and AOT
         if: matrix.version == '1.0.0'
         run: |

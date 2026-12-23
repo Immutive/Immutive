@@ -54,15 +54,16 @@ def mapping(rows):
     return links
 
 
-def verify(row, fetch, target):
+def verify(row, fetch, target=None):
     repo, number, to = row['source'], row['number'], row['to']
     pr = 'head' in row
     source_url = f"{ORG}{repo}/{'pull' if pr else 'issues'}/{number}"
     target_url = MONO + str(to)
     src = fetch(repo, f"issues/{number}")
     require(src["html_url"] == source_url and ('pull_request' in src) == pr, 'Source moved')
-    require(target["html_url"] == target_url and "pull_request" not in target and source_url in target["body"],
-            f"Missing reference to {source_url} on {target_url}")
+    if target is not None:
+        require(target["html_url"] == target_url and "pull_request" not in target and source_url in target["body"],
+                f"Missing reference to {source_url} on {target_url}")
     require(src['state'] == 'closed', f'Reconcile reopened work on {source_url}')
     text = src["body"]
     prefix = "> **移管先**　[Immutive/Immutive #" + str(to) + "](" + target_url + ")。以後の作業と判定はこちらに記録します。以下は移行時の原記録です。\n\n"
@@ -76,22 +77,50 @@ def verify(row, fetch, target):
     if src["comments"]:
         comments = fetch(repo, f"issues/{number}/comments?per_page=100")
         require([{"id": c["id"], "hash": digest(c["body"])} for c in comments] == row["comments"]
-                and all(c['html_url'] in target['body'] for c in comments), f"Comment evidence changed on {source_url}")
+                and all(c['html_url'] == source_url + f"#issuecomment-{c['id']}" for c in comments)
+                and (target is None or all(c['html_url'] in target['body'] for c in comments)), f"Comment evidence changed on {source_url}")
     if pr:
         p = fetch(repo, f'pulls/{number}')
-        require(not p["merged"] and p['head']['sha'] == row['head'] and row['head'] in target['body']
+        require(not p["merged"] and p['head']['sha'] == row['head'] and (target is None or row['head'] in target['body'])
                 and p['review_comments'] == 0 and not fetch(repo, f'pulls/{number}/reviews?per_page=100'),
                 f"Review prototype changes on {source_url}")
 
 
-def check(fetch=upstream.get):
+def records():
+    return read("../evidence/legacy-transfers.json")
+
+
+def audit_records(saved, targets=None):
+    """Validate the original records with the pre-existing hashes, even after removal of the source."""
+    used = set()
+
+    def local(repo, path):
+        require(path in saved.get(repo, {}), f"Missing historical record {repo}/{path}")
+        used.add((repo, path))
+        return saved[repo][path]
+
+    rows = read("handover.json")
+    mapping(rows)
+    for row in rows:
+        if row["source"] in upstream.provenance.SOURCES:
+            verify(row, local, None if targets is None else targets[row["to"]])
+    require(set(saved) == set(upstream.provenance.SOURCES) and
+            used == {(repo, path) for repo in saved for path in saved[repo]}, "Unexpected historical records")
+
+
+def check(fetch=upstream.get, *, legacy=False):
     rows = read("handover.json")
     links = mapping(rows)
     targets = {to: fetch('Immutive', f'issues/{to}') for to in sorted(set(links.values()))}
+    audit_records(records(), targets)
     for row in rows:
-        verify(row, fetch, targets[row['to']])
+        if legacy or row["source"] == ".github":
+            verify(row, fetch, targets[row['to']])
     print(f"PASS {len(rows)} sources, {len(targets)} targets, 50 comments, 3 prototype heads. No writes.")
 
 
 if __name__ == "__main__":
-    check()
+    import argparse
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--legacy", action="store_true", help="Also compare the live old repositories before removal")
+    check(legacy=cli.parse_args().legacy)

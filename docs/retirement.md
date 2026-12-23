@@ -1,32 +1,36 @@
-# 旧リポジトリをアーカイブする前に
+# 旧2リポジトリの廃止に向けた検証
 
-[作業状況 #7](https://github.com/Immutive/Immutive/issues/7) ・ [製品計画](roadmap.md) ・ [引継ぎ一覧](backlog.md) ・ [移行と復帰](transition.md)
+[作業状況 #7](https://github.com/Immutive/Immutive/issues/7) ・ [製品計画](roadmap.md) ・ [引継ぎ一覧](backlog.md) ・ [移行記録](transition.md)
 
-**旧リポジトリは保全条件を満たした製品から読み取り専用にする。** 開発先は Immutive/Immutive に統一した。旧リポジトリは削除しない。組織の方針、共通実装と監査を担当する Immutive/.github は対象外。
+対象は Immutive/StructuralView と Immutive/ValueCollections。4製品の開発と配布の準備は Immutive/Immutive で続ける。組織の方針と共通実装を管理する Immutive/.github は対象外。以下の検査は旧リポジトリの停止・削除や新しい版の発行を実行しない。
 
-## どの記録を残すか
+## モノレポだけで照合できるもの
 
-| 対象 | 保全する記録 | アーカイブを保留する条件 |
-|---|---|---|
-| [ValueCollections](https://github.com/Immutive/ValueCollections) | 移行前167コミット、5タグ・15資産、1.0.0 の互換性基準と1.0.2の公開後検査、3件の保守課題 | 新しい発行元の認証・復元・保守が未検証。1.x の既存利用者が旧リリース、ソース、シンボルを引き続き取得できることを確認する |
-| [StructuralView](https://github.com/Immutive/StructuralView) | 移行前376コミット、4タグ・4資産、9件の課題と3件の試作、Invariants、日英の版履歴 | StructuralView と Invariants の配布・復元経路、移行先での再配信と復旧、アーカイブ後の旧 URL の維持が未確認 |
+| 記録 | 保管場所と照合方法 |
+|---|---|
+| 旧 main の履歴 | [移行記録](../eng/provenance.json) の3親マージから StructuralView 376コミット、ValueCollections 167コミットと全9タグの指すコミットをたどる。注釈付きタグのオブジェクト ID も記録。旧タグ名はモノレポに作り直さない |
+| GitHub Release の原本 | [旧19資産](../evidence/legacy-assets.zip) の全パスと各ファイルの SHA-256 を移行時の [照合表](../eng/cutover.json) と比較する。StructuralView 4版のパッケージと ValueCollections 5版のパッケージ、マニフェスト、SHA256SUMS を収録。互換性試験の入力に限る |
+| 移管済みの会話 | [旧2製品の原文](../evidence/legacy-transfers.json) には12件の Issue、3件の試作 PR、50コメントの本文と照合対象の属性を保管。[移管台帳](../eng/handover.json) の原文ハッシュ、未チェック32項目、コメント ID とハッシュ、未統合の試作先端を検査する。旧 URL は履歴上の識別子として扱う |
+| 統合サイト | [検査手順](../portal/README.md) に従い、検査するコミットから `eng/website_ci.py --preview-archive` で一時的な版別アーカイブを生成する。製品ごとのハッシュ、日英の案内、品質候補、検索、WASM、他製品を巻き戻さない復元を検査する |
 
-旧リポジトリの名前、公開範囲、履歴、タグ、配布物、試作先端やサイト保管ブランチは変更・削除しない。旧 [StructuralView #290](https://github.com/Immutive/StructuralView/pull/290) と [ValueCollections #108](https://github.com/Immutive/ValueCollections/pull/108) は開発先の案内。前者は案内のマージで公開処理を起動しないための条件も含む。[移行時の原本](../eng/upstream.json) と [案内の先端・ツリー](../eng/notices.json) は分けて検査する。旧案内を製品のソースに再取り込みしない。
-
-## 停止前の確認順
-
-1. [引継ぎ](backlog.md)の各行で移管先の受入条件、現在の制約、旧記録、再開条件と照合結果を確認する。旧課題は移管済みとして整理し、未採用の試作を統合しない。未処理の新しい要求、コメント、PR、ブランチ差分があればその製品の停止を保留する。
-2. 下の読み取り専用検査を最新 main と旧2製品の先端で実行する。Git の完全な履歴と公衆向け GitHub API の参照権限を使う。旧サイトは [sv-pages-archive](https://github.com/Immutive/StructuralView/tree/sv-pages-archive) の現行先端と検査対象の一致を確認し、[復旧試験](../portal/README.md)を実施する。検証に必要な一時成果物の期限が切れる前に結果と再現手順を移管先へ残す。
-3. [製品別の配布](release-route.md)をリハーサルする。次に実際に版を発行する時点で、承認した公開元から対象版だけを配布し、署名、公開後のパッケージ、ソースへのリンクと外部利用を検証する。確認目的だけの版は発行しない。旧送信元との重複を防ぐ。
-4. [Pages](pages-route.md) の新規配信先は `/Immutive/StructuralView/`。旧 `/StructuralView/` は既存のリンク用に凍結し、新しい版を配信しない。アーカイブ前に新旧それぞれの担当者と復旧手順を確認し、配布済みパッケージからの `docs/`・`ja/docs/`、日英の検索、Playground、版選択、ダウンロードを検査する。新 URL の公開だけで旧 CI や Pages を停止しない。
-5. 製品ごとに実行中のジョブ、保護設定、Actions の有効状態、外部連携と管理者を確認する。根拠、例外、対象と復帰手順を #7 に記録する。承認された対象だけ旧ワークフローを段階停止し、再照合後にアーカイブする。権限や秘密の値は記録しない。
-6. 停止直後に旧 URL、全配布資産、ソース取得、旧 Issue の閲覧、新窓口を再確認する。障害時は後続の停止を中断する。承認済みの復帰範囲で該当リポジトリのアーカイブを解除し、元の有効状態と公開物を復元する。復元中も自動送信を二重に起動しない。配布済みの版は上書きしない。
+完全な履歴を取得したリポジトリのルートで実行する。最後のコマンドは新しいディレクトリに互換性基準を取り出す。
 
 ```sh
 python3 -B eng/provenance.py
-python3 -B eng/handover.py
-python3 -B eng/cutover.py
-python3 -B portal/live.py
+python3 -B eng/upstream.py
+python3 -B -m unittest eng.test_retained eng.test_handover eng.test_cutover
+python3 -B eng/vc_baseline.py 1.0.0 "$(mktemp -d)/release"
 ```
 
-検査が成功してもサイト本番設定、実行中ジョブの終了、管理者権限、実配布と復帰まで自動で保証しない。アーカイブ後の追跡も #7 に記録する。
+## 引き続き外部で照合するもの
+
+- `python3 -B eng/handover.py` はモノレポの移管先13件と組織の .github #7 を読み、対応する旧記録・コメントへの参照と試作先端を照合する。進捗は移管先に記録する。
+- `python3 -B eng/cutover.py` は旧19資産の照合に加え、モノレポの保護ルールとタグ名を確認する。`python3 -B portal/live.py` は [新サイト](https://immutive.github.io/Immutive/StructuralView/) の日英8経路を確認する。
+- `python3 -B eng/vc_baseline.py 1.0.2 "$(mktemp -d)/release"` は非表示の旧版を NuGet.org の版別 URL から取得する。現所有者が Immutive のみであること、署名付きファイルの SHA-256、署名以外の全エントリと旧原本の一致、署名、埋め込み PDB、Source Link 記録、隔離した利用側の復元と診断を検査する。検索一覧に依存しない。所有者欄の形式が変わった場合は照合を停止する。
+
+## 停止・削除の前に
+
+1. 旧側が読めるうちに `eng/upstream.py`、`eng/handover.py`、`eng/cutover.py`、`portal/live.py` をそれぞれ `python3 -B` と `--legacy` で実行する。最終の案内、旧タグの注釈・参照先、配布物、試作、旧サイト保管ブランチ、コメント、未移管の変更を照合する。差異は #7 で処理する。
+2. この検査用の保管物はリポジトリ全体のバックアップを兼ねない。旧タグのオブジェクト、未統合のブランチ・試作の内容、旧サイト保管ブランチ、移管一覧外の会話や必要な配布記録の退避先と復元結果を、削除前に個別に確認する。
+3. 旧側にアクセスできない条件で Linux・Windows の製品検査、配布候補の照合、サイト生成と復旧を確認する。新しいタグ、公開権限と実配布は[配布手順](release-route.md)で別に判定する。既存のパッケージや検証記録を上書きしない。
+4. 旧 URL からの転送は設けない。旧サイト、過去の案内リンクと配布済み DLL の旧 Source Link は削除後に取得不能になり得る。Source Link の検査が保証するのは埋め込み記録の一致まで。旧側の停止対象、未解決事項、削除の承認範囲と復元手順を #7 へ記録する。停止と削除はそれぞれ承認範囲を確認して行う。
