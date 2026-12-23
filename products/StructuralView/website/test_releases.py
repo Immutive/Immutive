@@ -21,8 +21,10 @@ from zipfile import ZipFile
 
 import api
 import build
+import check
 import publish
 import sample_build
+import source_release
 
 from releases import CORE, VERSION, assemble, catalog, prefix, put, read_json, recover, snapshot, verify, write_json
 
@@ -100,6 +102,59 @@ class PreviewBuild(unittest.TestCase):
 
 
 class SampleDownloads(unittest.TestCase):
+    def test_localized_downloads_share_commands_and_link_to_each_other(self):
+        for version, full in (("next", True), ("1.0.0", False)):
+            with self.subTest(version=version):
+                data = BytesIO()
+                sample_build.download(data, version, SHA, full, full, full)
+                with ZipFile(data) as archive:
+                    en = archive.read("README.md").decode()
+                    ja = archive.read("README.ja.md").decode()
+                    self.assertIn("[日本語](README.ja.md)", en)
+                    self.assertIn("[English](README.md)", ja)
+                    self.assertNotIn("このフォルダー", en)
+                    self.assertNotIn("Run the comparison", ja)
+                    self.assertEqual(en.split("```")[1], ja.split("```")[1])
+                    self.assertEqual("dotnet run --project website/invariants" in ja, full)
+                    check.check_sample_readmes(archive, version)
+
+    def test_reject_missing_or_stale_translation(self):
+        data = BytesIO()
+        sample_build.download(data, "next", SHA, False, False, False)
+        with ZipFile(data) as archive:
+            en, ja = archive.read("README.md"), archive.read("README.ja.md")
+        for translation in (None, ja.replace(b"next", b"1.0.0"), ja.replace(b"README.md", b"missing.md"),
+                            ja.replace(b"--core", b"--editing")):
+            broken = BytesIO()
+            with ZipFile(broken, "w") as archive:
+                archive.writestr("README.md", en)
+                if translation is not None:
+                    archive.writestr("README.ja.md", translation)
+            with ZipFile(broken) as archive, self.assertRaises(ValueError):
+                check.check_sample_readmes(archive, "next")
+
+    def test_source_release_labels_current_and_historical_downloads(self):
+        version = "1.0.0-preview.1"
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), TemporaryDirectory() as directory:
+                site = Path(directory)
+                write_json(site / "site.json", {"version": "next", "sha": SHA})
+                write_json(site / "api-coverage.json", {"version": "next", "revision": SHA})
+                (site / "versions.js").write_text("next", encoding="utf-8")
+                sample = site / "sample.zip"
+                if legacy:
+                    with ZipFile(sample, "w") as archive:
+                        archive.writestr("README.md", "# StructuralView · next\n\nRun the comparison and checks "
+                                         "from this folder.\nこのフォルダーから比較と検査を実行します。\n")
+                else:
+                    sample_build.download(sample, "next", SHA, False, False, False)
+                source_release.label(site, version, SHA)
+                with ZipFile(sample) as archive:
+                    self.assertEqual("README.ja.md" in archive.namelist(), not legacy)
+                    check.check_sample_readmes(archive, version)
+                    with self.assertRaises(ValueError):
+                        check.check_sample_readmes(archive, "next")
+
     def test_core_check_runs_only_the_current_checkout(self):
         with (patch.object(sample_build.subprocess, "check_output", return_value=SHA + "\n"),
               patch.object(sample_build, "build") as build):
@@ -486,7 +541,6 @@ def check_mounted_runtime(site):
     """Mount the actual dev build under three temporary paths. Never publish fixtures."""
     from browser_test import choose, compared, diff_row, number
     from playwright.sync_api import expect
-    from source_release import label
 
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -498,7 +552,7 @@ def check_mounted_runtime(site):
             # Also exercise the independent product build, which has no monorepo source.zip.
             source = root / version
             shutil.copytree(site, source)
-            label(source, version, sha)
+            source_release.label(source, version, sha)
             put(archive, source, version, sha)
         verify(site, "next", catalog(archive)["next"])
         public = root / "public"

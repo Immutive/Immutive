@@ -83,6 +83,9 @@ def write_catalog(site, lang, info, versions):
             path = product_root(site, name) + prefix(version) + locale
             group = "Immutive." + name + " · " + version
             add(name + " · " + purpose, group, stage(version), path, NAMES[name] + " " + detail)
+            if name != "StructuralView" and 'id="quality"' in (site / path / "index.html").read_text(encoding="utf-8"):
+                add(name + (" の品質評価と制約" if ja else " quality and limitations"), group,
+                    stage(version), path + "#quality", "quality checks limitations 品質 評価 検証 制約")
             if name == "ValueCollections":
                 add("ValueCollections API", group, stage(version), path + "api/", NAMES[name])
 

@@ -202,6 +202,10 @@ table{width:100%;border-collapse:collapse;text-align:left}
 }
 .start-links{display:flex;flex-wrap:wrap;gap:5px 22px;font-size:var(--label);font-weight:600;margin-top:12px}
 .start-links a{display:inline-flex;align-items:center;gap:5px}
+.product-quality{margin-block:var(--space-6);border-top:var(--border);padding-top:var(--space-5)}
+.product-quality h2{font-size:20px;line-height:var(--heading);margin:0 0 var(--space-2)}
+.product-quality p{max-width:var(--measure);line-height:var(--reading);color:var(--body)}
+.product-quality p+p{margin-top:var(--space-2)}
 .sidebar strong{display:block;font-size:var(--caption);color:var(--muted);margin:13px 0 4px 12px;font-weight:var(--semibold)}
 .sidebar a{padding-block:5px}
 .sidebar .topic{margin-left:12px;border-left:var(--border);border-radius:0;font-size:var(--small)}

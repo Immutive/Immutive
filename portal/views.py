@@ -107,9 +107,7 @@ def example(product, t):
 <h2>{t("両方の型を修正する", "Fix both types")}</h2>
 <p>{t("上の定義を ImmutableArray&lt;int&gt; を使う形に置き換えると、両方の診断が消えます。",
       "Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.")}</p>
-<figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>
-<div class="notice" role="note">{t("警告がなくても所有権やスレッド安全性は保証しません。",
-                                  "A clean build does not establish ownership or thread safety.")}</div>"""
+<figure class="preview"><figcaption>C# · {t("修正後", "After")}</figcaption>{landing.code(FIXED)}</figure>"""
     return body
 
 
@@ -150,17 +148,13 @@ def guides(site, name, lang, version, commit, rel):
     ja = lang == "ja"
     locale = "ja/" if ja else ""
     source = catalog.sources(commit)
+    readme = "README.ja.md" if ja else "README.md"
     if name == "ValueCollections":
-        vc = source + "ValueCollections/"
-        readme = vc + ("README.ja.md" if ja else "README.md")
-        links = [link(readme, "クイックスタート" if ja else "Quick start"), link("api/", "API"),
-                 link(vc + f"docs/{lang}/quality.md", "版別の品質報告" if ja else "Quality by version")]
-        if version == "next":
-            links.append(link(rel + "ValueCollections/" + locale + "report/",
-                              "旧版 1.0.2 の品質報告（非推奨）" if ja else "Report for 1.0.2 (deprecated)"))
+        links = [link(source + "ValueCollections/" + readme, "クイックスタート" if ja else "Quick start"),
+                 link("api/", "API")]
     elif name == "Invariants":
         src = source + "StructuralView/src/Immutive.Invariants/"
-        links = [link(src + "README.md", "使い方" if ja else "Getting started"),
+        links = [link(src + readme, "使い方" if ja else "Getting started"),
                  link(src + "Invariants.cs", "API の実装" if ja else "API source")]
         if version == "next":
             sv = switch_targets(site, rel, "")["StructuralView"]
@@ -168,7 +162,7 @@ def guides(site, name, lang, version, commit, rel):
                               "生成と検証のガイド" if ja else "Construction guide"))
     else:
         src = source + "Immutability/"
-        links = [link(src + "README.md", "導入と診断の仕様" if ja else "Setup and diagnostic rules"),
+        links = [link(src + readme, "導入と診断の仕様" if ja else "Setup and diagnostic rules"),
                  link(src + "src/Immutive.Immutability/ImmutabilityAnalyzer.cs",
                       "診断の実装" if ja else "Analyzer source")]
     if version != "next":
@@ -196,6 +190,7 @@ def render_product(site, name, version, commit, base=catalog.PROJECT):
 <h1>{escape(name)}</h1><h2>{label}</h2><p>{detail}</p>
 {guides(site, name, lang, version, commit, rel)}
 {example(name, lambda jp, en: jp if ja else en)}
+{quality(site, name, lang, version, commit, rel)}
 </main>{footer(lang, home, name)}"""
         html = document(lang, rel, name + " " + version, body, noindex=version == "next")
         dest = site / folder
@@ -205,47 +200,41 @@ def render_product(site, name, version, commit, base=catalog.PROJECT):
             reference.render(site, lang, commit, version)
 
 
-def quality(site, lang, rel, commit, versions):
-    ja = lang == "ja"
-    locale = "ja/" if ja else ""
-    title = "API と品質報告" if ja else "API and quality reports"
+def quality(site, name, lang, version, commit, rel):
+    def t(ja, en):
+        return ja if lang == "ja" else en
+
     source = catalog.sources(commit)
-    rows = [
-        ("StructuralView", "比較と表示の検証" if ja else "Comparison and display checks",
-         source + "StructuralView/docs/" + ("quality.ja.md" if ja else "quality.md")),
-        ("Invariants", "開発版の検証" if ja else "Development checks",
-         rel + "StructuralView/next/quality/invariants/report.html"
-         if (site / "StructuralView/next/quality/invariants/report.html").is_file()
-         else source + "StructuralView/eng/quality/README.md"),
-        ("ValueCollections", "旧版 1.0.2（非推奨）" if ja else "1.0.2 (deprecated)",
-         rel + "ValueCollections/" + locale + "report/"),
-        ("Immutability", "開発版の診断範囲" if ja else "Development diagnostic scope",
-         source + "Immutability/README.md"),
-    ]
-    content = f'<section class="resources"><h2 id="quality">{title}</h2>'
-    content += ('<p>製品と版ごとに検証範囲を確認してください。開発版の結果は公開版の保証には使えません。</p>'
-                if ja else '<p>Check the package and version. Development results do not certify releases.</p>')
-    content += "<dl>"
-    for name, label, target in rows:
-        links = [link(target, label)]
-        default = versions[name]["versions"][0]
-        api = name + "/" + catalog.prefix(default) + locale + "api/"
-        if (site / api / "index.html").is_file():
-            links.insert(0, link(rel + api, "API · " + catalog.description(lang, default)))
-        for version in versions[name]["versions"]:
-            if version != "next":
-                links.append(link(release_url(name, version), "GitHub Release · " + version))
-        content += f'<div><dt>{name}</dt><dd>{" · ".join(links)}</dd></div>'
-    content += f"</dl><p>{landing.retired_packages(lang)}</p>"
-    if (site / "quality/index.json").is_file():
-        content += "<p>" + link(rel + "quality/", "今回の候補報告を開く" if ja else "Browse package candidates") + "</p>"
-        content += "<details><summary>" + ("コミット別の候補報告" if ja else "Candidates by commit") + "</summary><ul>"
-        for path in sorted((site / "quality").glob("*/*/candidate/*/index.html")):
-            package, version, _, sha, _ = path.relative_to(site / "quality").parts
-            content += "<li>" + link(rel + path.relative_to(site).as_posix(),
-                                     f"{package} {version} · {sha[:12]}") + "</li>"
-        content += "</ul></details>"
-    return content + "</section>"
+    locale = t("ja/", "")
+    readme = t("README.ja.md", "README.md")
+    if name == "ValueCollections":
+        scope = t("コレクションごとに、要素の順序やキーの扱いが等価性とハッシュ値にどう影響するかを確認できます。",
+                  "Check how element order and key comparisons affect equality and hash codes for each collection.")
+        limit = t("旧版の測定値は、その配布物だけに適用されます。", "Measurements apply only to the package build tested.")
+        evidence = [(source + f"ValueCollections/docs/{lang}/quality.md", t("版別の検証記録", "Checks by version"))]
+        if version == "next":
+            limit += t("NuGet.org の 1.0.1 と 1.0.2 は一覧非表示・非推奨です。",
+                       " Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.")
+            evidence.append((rel + "ValueCollections/" + locale + "report/",
+                             t("旧版 1.0.2 の品質評価報告書", "Quality report for 1.0.2 (deprecated)")))
+    elif name == "Invariants":
+        scope = t("生成したファクトリが不正な値を拒否することを検査し、生成コードの量とビルド時間への影響を測定します。",
+                  "Tests check that generated factories reject invalid input. Measurements cover generated code size and build time.")
+        limit = t("ビルド時間はモデルの数や実行環境によって変わります。",
+                  "Build time depends on the number of models and the build environment.")
+        evidence = [(source + "StructuralView/eng/quality/" + readme, t("検査範囲と再現手順", "Checks and reproduction steps"))]
+        report = "StructuralView/next/quality/invariants/report.html"
+        if version == "next" and (site / report).is_file():
+            evidence.append((rel + report, t("開発版の測定結果", "Development measurements")))
+    else:
+        scope = t("書き換え可能な状態は IMM001、不変性を確認できない型は IMM002 として区別します。",
+                  "The analyzer distinguishes writable state (IMM001) from types it cannot verify (IMM002).")
+        limit = t("警告がなくても、所有権やスレッド安全性は保証されません。",
+                  "A clean build does not establish ownership or thread safety.")
+        evidence = [(source + "Immutability/" + readme + t("#検査範囲", "#diagnostic-scope"),
+                     t("判定基準と検査対象外の操作", "Diagnostic rules and exclusions")),
+                    (source + "Immutability/tests/Contracts/Program.cs", t("診断のテストケース", "Diagnostic test cases"))]
+    return brand.quality(lang, scope, limit, evidence)
 
 
 def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None):
@@ -286,7 +275,7 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None):
         body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, badges)
         body += '<details id="versions"><summary>' + ("製品と版を選ぶ" if ja else "Browse by product and version") + "</summary><dl>"
         body += "".join(f"<div><dt>{name}</dt><dd>{links}</dd></div>" for name, links in choices.items())
-        body += "</dl></details>" + quality(site, lang, rel, commit, versions) + "</main>" + footer(lang, home)
+        body += "</dl></details></main>" + footer(lang, home)
         page = document(lang, rel, "不変なモデルを扱う .NET ライブラリ" if ja else ".NET libraries for immutable models", body)
         dest = site / locale
         dest.mkdir(exist_ok=True)

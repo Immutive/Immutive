@@ -91,7 +91,8 @@ def guide(ctx):
                 for name in ctx["packages"])
         text = text.replace("{{references}}", result)
     if route == "invariants" and ctx["invariants_quality"]:
-        text = text.replace("({{github}}/eng/quality/README.md)",
+        readme = "README.ja.md" if lang == "ja" else "README.md"
+        text = text.replace("({{github}}/eng/quality/" + readme + ")",
                             "(" + ctx["base"] + "quality/invariants/report.html)")
     if "{{diagram}}" in text:
         text = text.replace("{{diagram}}", diagram(ctx))
@@ -231,6 +232,9 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
                 summary = ctx["overview"] if ctx["home"] else (
                     t("C# • Compare • TimeoutMs", "C# • 比較 • TimeoutMs") if ctx["demo"] else title)
                 entries = [(title, "", summary)] + entries
+            if ctx["home"]:
+                entries.append((t("Quality and limitations", "品質評価と制約"), "quality",
+                                t("Comparison, display and API coverage", "比較と表示の検証、API の検証範囲")))
             for item, anchor, description in entries:
                 index.append(dict(title=item, url=(path or "./") + ("#" + anchor if anchor else ""),
                                   text=description, page=(package_labels[route] + " · " + title if route in package_labels else title)))

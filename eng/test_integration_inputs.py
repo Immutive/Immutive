@@ -8,11 +8,11 @@ else:
 
 class Integration(unittest.TestCase):
     def test_large_diff(self):
-        docs = ["M", "docs/routing.md"] * 360
+        docs = ["M", "docs/routing.md"] * 360 + ["A", "README.ja.md", "M", "docs/pages-route.ja.md"]
         self.assertFalse(required(docs))
         for path in ["products/StructuralView/src/StructuralView/Schema.cs",
                      "products/ValueCollections/Directory.Build.targets",
-                     "products/Immutability/README.md", "eng/packages.py",
+                     "products/Immutability/README.md", "products/Immutability/README.ja.md", "eng/packages.py",
                      "eng/route.py", "eng/products.json", "portal/site.py", "x/unknown"]:
             self.assertTrue(required(docs + ["A", path]), path)
 

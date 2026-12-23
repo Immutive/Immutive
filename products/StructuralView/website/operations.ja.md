@@ -1,6 +1,6 @@
 # 版別サイトを検査・運用する
 
-[English](operations.md) · [生成と復旧](releases.py) · [プロジェクトの検査](https://github.com/Immutive/Immutive/blob/main/portal/README.md) · [公開と復旧](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md)
+[English](operations.md) · [生成と復旧](releases.py) · [プロジェクトの検査](https://github.com/Immutive/Immutive/blob/main/portal/README.ja.md) · [公開と復旧](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.ja.md)
 
 ## 現在のビルドを検査する
 
@@ -29,7 +29,7 @@ python3 -B eng/website_ci.py --project --output artifacts/public/Immutive/Struct
 python3 -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 ```
 
-[ローカルのガイド](http://127.0.0.1:3000/Immutive/StructuralView/ja/) を開く。現在の既定版は `next/ja/`。製品間の移動、プロジェクト共通の 404、日英の案内は[統合プレビュー](https://github.com/Immutive/Immutive/blob/main/portal/README.md)で確認する。
+[ローカルのガイド](http://127.0.0.1:3000/Immutive/StructuralView/ja/) を開く。現在の既定版は `next/ja/`。製品間の移動、プロジェクト共通の 404、日英の案内は[統合プレビュー](https://github.com/Immutive/Immutive/blob/main/portal/README.ja.md)で確認する。
 
 版の組み立て処理は単独実行時に仮の URL `https://preview.invalid/StructuralView/` を使う。`--project` は組み立て時に `--url https://immutive.github.io/Immutive/StructuralView/` を指定し、正規 URL と製品用 404 の復帰先に反映する。
 
@@ -50,4 +50,4 @@ python3 -m http.server --bind 127.0.0.1 --directory artifacts/public 3000
 - [統合 CI](https://github.com/Immutive/Immutive/blob/main/.github/workflows/integration.yml) は main 更新時と GitHub Release 公開時に4製品を検査し、成功後に自動配信する。開発版は main、版別ページは対応するタグのコミットから生成する。下書き、非公開 RC、検証中の品質報告は含めない。
 - 安定版を追加するときは検証済みの `structuralview/vX.Y.Z` と、依存先の最小版 `invariants/vA.B.C` を使用する。各パッケージの版とコミットを記録し、導入例、サンプル、API、品質報告で同じ依存版を使う。Invariants 単独の公開では保管済みサイトを変更しない。
 - 説明を訂正するときは `website/content/` の日英原稿と `website/reference/` の翻訳、補足、案内の表を確認する。公開時のソース、パッケージ、`surface.json` は固定し、文書の改訂コミットを別に記録する。訂正版を検査し、それより新しい版の保持を確認する。一版だけの復旧試験には作業用アーカイブと検証済みのスナップショットを使い、`releases.py recover` を実行する。
-- 公開後は同じ配信で使った `verified-project-{attempt}` 成果物と照合する。WebAssembly のハッシュは再ビルドで変わる場合がある。検査に失敗したら追加配信を止め、[プロジェクトの復旧手順](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md)に従う。最後に正常だった内容を PR で復元し、新しい main コミットの検査と自動配信を確認する。[過去の記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)は配信用の入力から分離する。
+- 公開後は同じ配信で使った `verified-project-{attempt}` 成果物と照合する。WebAssembly のハッシュは再ビルドで変わる場合がある。検査に失敗したら追加配信を止め、[プロジェクトの復旧手順](https://github.com/Immutive/Immutive/blob/main/docs/pages-route.ja.md)に従う。最後に正常だった内容を PR で復元し、新しい main コミットの検査と自動配信を確認する。[過去の記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)は配信用の入力から分離する。

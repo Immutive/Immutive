@@ -3,7 +3,7 @@ import os
 import re
 import subprocess
 
-DOCS = {"README.md", "AGENTS.md", ".github/pull_request_template.md"}
+DOCS = {"README.md", "README.ja.md", "AGENTS.md", ".github/pull_request_template.md"}
 
 
 def required(pairs):
@@ -12,7 +12,7 @@ def required(pairs):
     for status, path in zip(pairs[::2], pairs[1::2]):
         if status not in ("A", "M"):
             return True
-        if path in DOCS or re.fullmatch(r"docs/[a-zA-Z0-9_-]+\.md", path):
+        if path in DOCS or re.fullmatch(r"docs/[a-zA-Z0-9_-]+(?:\.ja)?\.md", path):
             continue
         return True
     return False

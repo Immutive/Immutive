@@ -125,24 +125,39 @@ def download(destination, version, sha, editing, validation, invariants, invaria
             commands += "\ndotnet run --project website/invariants"
         if validation:
             commands += "\ndotnet run --project website/validation"
-        put(Path("README.md"), f"""# StructuralView · {version}
-
-Run the comparison and checks from this folder. Use a .NET 10 SDK or a .NET 11 SDK with the .NET 10 runtime.
-このフォルダーから比較と検査を実行します。.NET 10 SDK または .NET 11 SDK と .NET 10 ランタイムを使用します。
-
-```sh
+        steps = f"""```sh
 dotnet run --project website/quickstart
 dotnet run --project website/sample
 {commands}
-```
+```"""
+        source = product_source(sha, "tree") + "/website"
+        put(Path("README.md"), f"""# StructuralView · {version}
+
+[日本語](README.ja.md)
+
+Run the comparison and checks from this folder. Use a .NET 10 SDK or a .NET 11 SDK with the .NET 10 runtime.
+
+{steps}
 
 The first command runs the Core-only example from the guide.
-最初のコマンドは入門の最小例を Core だけで実行します。
 
 The browser and console hosts share website/sample/Review.cs. All data is fictional and held in memory.
+
+{source}
+""")
+        put(Path("README.ja.md"), f"""# StructuralView · {version}
+
+[English](README.md)
+
+このフォルダーから比較と検査を実行します。.NET 10 SDK または .NET 11 SDK と .NET 10 ランタイムを使用します。
+
+{steps}
+
+最初のコマンドは入門の最小例を Core だけで実行します。
+
 ブラウザーとコンソールは website/sample/Review.cs を共有します。すべて架空のデータで、メモリ上で扱います。
 
-{product_source(sha, "tree")}/website
+{source}
 """)
         for folder in ("sample", "browser"):
             for file in sorted((HERE / folder).iterdir()):
@@ -221,10 +236,15 @@ namespace Checkout { public static class Labels; }
 
 
 def check_invariants_readme(project):
-    """Run the package README verbatim, using the same Invariants references as the download."""
-    readme = (ROOT / "src/Immutive.Invariants/README.md").read_text(encoding="utf-8")
-    example, = re.findall(r"```csharp\n(.*?)\n```\s+```text\n(.*?)\n```", readme, re.S)
-    code, output = example
+    """Run the example shared by both package READMEs in the download."""
+    def example(name):
+        readme = (project.parents[1] / "src/Immutive.Invariants" / name).read_text(encoding="utf-8")
+        pair, = re.findall(r"```csharp\n(.*?)\n```\s+```text\n(.*?)\n```", readme, re.S)
+        return pair
+
+    code, output = example("README.md")
+    if (code, output) != example("README.ja.md"):
+        raise ValueError("Invariants README examples or expected results differ between languages")
     if not code.index("class Window") < code.index("static void Main()") < code.index("Window.Create("):
         raise ValueError("Define Window before running the README example")
     folder = project.parent / "readme"

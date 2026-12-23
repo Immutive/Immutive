@@ -8,7 +8,7 @@ Run the [verification steps](verification.md) from a Git checkout. The [package 
 
 - It checks the list of files, duplicate entries, package ID and version, author, repository, commit and dependencies. It compares both DLLs and the XML documentation byte for byte with the build output.
 - Both DLLs contain a portable PDB. The [symbol reader](../eng/SourceLink/Program.cs) checks its identifier against CodeView and verifies the checksums of the embedded generated sources.
-- The checker compares the packaged README with its [source template](../src/StructuralView/README.md).
+- The checker compares the packaged English and Japanese READMEs with their source templates, including [the English original](../src/StructuralView/README.md).
 
 ## Try a local development build
 
@@ -64,7 +64,7 @@ The [Source Link check](../eng/verify_source_link.py) compares the document path
 
 ## Follow links from the package
 
-A NuGet client can display the README without a checkout. The package therefore uses absolute HTTPS links for both languages. For example, [the build](../src/StructuralView/StructuralView.csproj) replaces `/blob/main/` in the template with the commit recorded in the package. The English guide index ends in `docs/README.md` and the Japanese index in `docs/README.ja.md`. Both open the documentation for that build, even after the default branch changes.
+A NuGet client can display the README without a checkout. The package therefore uses absolute HTTPS links for both languages. [The build](../src/Directory.Build.props) pins the language links and the GitHub guides to the package commit. NuGet displays `README.md` and the package also includes `README.ja.md`. The English guide index ends in `docs/README.md` and the Japanese index in `docs/README.ja.md`. Both open the documentation for that build, even after the default branch changes.
 
 GitHub Pages follows verified changes on `main`. The current quick start targets **v0.4.0**. Check the version on each page. If development has moved ahead, use the package's pinned links for your release.
 

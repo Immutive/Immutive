@@ -8,7 +8,7 @@ StructuralView uses one type-safe schema to read immutable C# models, compare sn
 
 Until v1.0 ships, the site covers the development build. Use a list of points to define a schema, [select a point by ID](https://immutive.github.io/Immutive/StructuralView/selection/) and [compare snapshots](https://immutive.github.io/Immutive/StructuralView/comparison/).
 
-[Invariants quality evidence](https://immutive.github.io/Immutive/StructuralView/next/invariants/#quality) covers generated size, build cost and test scope for the development candidate.
+[Invariants quality evidence](https://immutive.github.io/Immutive/Invariants/next/#quality) covers generated size, build cost and test scope for the development candidate.
 
 ## Try the development build
 

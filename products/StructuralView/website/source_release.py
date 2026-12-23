@@ -29,7 +29,7 @@ def label(site, version, sha):
     with ZipFile(sample) as source, ZipFile(sample.with_suffix(".tmp"), "w") as target:
         for entry in source.infolist():
             data = source.read(entry)
-            if entry.filename == "README.md":
+            if entry.filename in ("README.md", "README.ja.md"):
                 heading = "# StructuralView · next\n".encode()
                 if not data.startswith(heading):
                     raise ValueError("Expected the source sample README")

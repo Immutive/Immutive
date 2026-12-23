@@ -11,7 +11,7 @@
 | 旧 main の履歴 | [移行記録](../eng/provenance.json) の3親マージから StructuralView 376コミット、ValueCollections 167コミットと全9タグの指すコミットをたどる。注釈付きタグのオブジェクト ID も記録。旧タグ名はモノレポに作り直さない |
 | GitHub Release の原本 | [旧19資産](../evidence/legacy-assets.zip) の全パスと各ファイルの SHA-256 を移行時の [照合表](../eng/cutover.json) と比較する。StructuralView 4版のパッケージと ValueCollections 5版のパッケージ、マニフェスト、SHA256SUMS を収録。互換性試験の入力に限る |
 | 移管済みの会話 | [旧2製品の原文](../evidence/legacy-transfers.json) には12件の Issue、3件の試作 PR、50コメントの本文と照合対象の属性を保管。[移管台帳](../eng/handover.json) の原文ハッシュ、未チェック32項目、コメント ID とハッシュ、未統合の試作先端を検査する。旧 URL は履歴上の識別子として扱う |
-| 統合サイト | [検査手順](../portal/README.md) に従い、検査するコミットから `eng/website_ci.py --preview-archive` で一時的な版別アーカイブを生成する。製品ごとのハッシュ、日英の案内、品質候補、検索、WASM、他製品を巻き戻さない復元を検査する |
+| 統合サイト | [検査手順](../portal/README.ja.md) に従い、検査するコミットから `eng/website_ci.py --preview-archive` で一時的な版別アーカイブを生成する。製品ごとのハッシュ、日英の案内、品質候補、検索、WASM、他製品を巻き戻さない復元を検査する |
 
 完全な履歴を取得したリポジトリのルートで実行する。最後のコマンドは新しいディレクトリに互換性基準を取り出す。
 
