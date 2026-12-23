@@ -15,6 +15,7 @@ PRODUCTS = Path(__file__).resolve().parents[1] / "products"
 SV, VC, IMM = (PRODUCTS / p for p in ("StructuralView", "ValueCollections", "Immutability"))
 CORE, INV, COLL = "Immutive.StructuralView", "Immutive.Invariants", "Immutive.ValueCollections"
 IMM_ID = "Immutive.Immutability"
+VC_PROJECT_URL = "https://github.com/Immutive/Immutive/tree/main/products/ValueCollections"
 VAL, EDIT = CORE + ".Validation", CORE + ".Editing"
 EXPECTED = {
     CORE: set(), INV: set(), VAL: {CORE, INV}, EDIT: {CORE, VAL},
@@ -96,6 +97,8 @@ def pack(feed, *, reviewed_floor=None):
         root = {COLL: VC, IMM_ID: IMM}.get(name, SV)
         project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
         flags = ["-p:RepositoryUrl=https://github.com/Immutive/Immutive"]
+        if name == COLL:
+            flags.append("-p:PackageProjectUrl=" + VC_PROJECT_URL)
         if name == IMM_ID:
             stamp = subprocess.check_output(["git", "log", "-1", "--pretty=%ct"], cwd=root, text=True)
             flags.append("-p:DeterministicTimestamp=" + stamp.strip())
@@ -115,6 +118,8 @@ def pack(feed, *, reviewed_floor=None):
             if actual != name or refs != dependencies or package.name != f"{name}.{version}.nupkg":
                 raise ValueError((package, actual, version, refs, dependencies))
             print(f"PASS {name} {version} {package.stat().st_size} bytes, Immutive dependencies {sorted(refs)}")
+            if name == COLL and metadata.findtext("{*}projectUrl") != VC_PROJECT_URL:
+                raise ValueError("Unexpected ValueCollections project page")
             repo = metadata.find(".//{*}repository")
             print("PROVENANCE", name, repo.attrib if repo is not None else "absent")
             if repo is None or repo.get("url") != "https://github.com/Immutive/Immutive" or repo.get("commit") != head():

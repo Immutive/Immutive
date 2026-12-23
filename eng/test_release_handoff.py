@@ -28,6 +28,7 @@ class Handoff(unittest.TestCase):
             z.writestr("lib/net10.0/" + pkg + ".dll", b"MZsample")
             z.writestr(pkg + ".nuspec", f"""<package><metadata>
                        <id>{pkg}</id><version>{version}</version>
+                       <projectUrl>{route.VC_PROJECT_URL}</projectUrl>
                        <repository url="{route.REPOSITORY}" commit="{sha}"/>
                        </metadata></package>""")
         row = dict(product=key, version=version, id=pkg, sha256=sha256(path.read_bytes()).hexdigest(),

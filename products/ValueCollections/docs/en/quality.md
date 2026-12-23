@@ -2,7 +2,7 @@
 
 [日本語](../ja/quality.md) · [Supported environments](compatibility.md) · [Benchmarks](benchmarks.md)
 
-Version 1.0.2 is deprecated. These records describe the checks performed at release time. For new releases, match each package with its evidence using the [product release process](../../../../docs/release-route.md).
+Version 1.0.2 is deprecated. These records describe the checks performed at release time. For new releases, match each package with its evidence using the [product release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
 
 - [Release evidence for 1.0.2](../quality/1.0.2.md) lists test counts, line and branch coverage and the public-feed check. Releases through 1.0.2 have no quality archive.
 - When a release includes `quality.zip`, extract it and open `index.html` for checks, measurements, scope and baseline. The `candidate` stage in `quality.json` records when the package was tested. The release manifest and checksums bind that record to the shipped package. A PR artifact alone cannot establish publication.

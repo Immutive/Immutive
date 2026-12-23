@@ -59,4 +59,4 @@ v1.0 以降はサポート対象の公開範囲に [SemVer](https://semver.org/l
 ホストのテーマを適用するときは、ガイドに明記した設定を使います。内部の HTML 構造、厳密な色やピクセル位置、標準テンプレートの配置は変わることがあります。
 <!-- /ui -->
 
-[この版の互換性情報]({{github}}/docs/compatibility.ja.md) · [移行の検査]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [v1 以前のタグ](https://github.com/Immutive/StructuralView/tags)
+[この版の互換性情報]({{github}}/docs/compatibility.ja.md) · [移行の検査]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [v1 以前の保管記録](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)

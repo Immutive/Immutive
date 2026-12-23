@@ -190,8 +190,8 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"](overview{locale}.md)", index)
                 overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
                 version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", overview)
-                group = "" if version.startswith("0.") else "structuralview/"
-                prefix = f"https://github.com/Immutive/StructuralView/blob/{group}v{version}/docs/overview{locale}.md#"
+                revision = "3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03" if version == "0.4.0" else f"structuralview/v{version}"
+                prefix = f"https://github.com/Immutive/Immutive/blob/{revision}/docs/overview{locale}.md#"
                 targets = set(re.findall(re.escape(prefix) + r"([^)]+)\)", intro))
                 required = ({"公開版を追加する", "ソースからパッケージを作る"} if locale else
                             {"install-the-published-version", "build-the-package-from-source"})
@@ -217,7 +217,7 @@ class GuideEntryTests(unittest.TestCase):
                     self.assertIn(f"](https://www.nuget.org/packages/{package}/{version})", page)
                     if name == "README":
                         self.assertIn("非掲載" if suffix == ".ja.md" else "unlisted", page)
-                        self.assertIn(f"/blob/v{version}/docs/overview", page)
+                        self.assertIn("/Immutive/Immutive/blob/", page)
                     elif name == "docs/quick-start":
                         self.assertIn(f"--version {version} --source https://api.nuget.org/v3/index.json\n", page)
                     else:

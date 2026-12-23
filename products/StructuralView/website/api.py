@@ -108,7 +108,8 @@ def topic(entry):
 def reference_text(name, commit=None):
     if commit is None:
         return (REFERENCE / name).read_text(encoding="utf-8")
-    return subprocess.check_output(["git", "show", f"{commit}:website/reference/{name}"],
+    # Resolve against cwd whether the product is standalone or nested in the monorepo.
+    return subprocess.check_output(["git", "show", f"{commit}:./website/reference/{name}"],
                                    cwd=ROOT, encoding="utf-8")
 
 

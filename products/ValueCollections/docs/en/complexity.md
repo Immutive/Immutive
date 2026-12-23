@@ -2,7 +2,7 @@
 
 [日本語](../ja/complexity.md)
 
-This document specifies the current implementation's asymptotic costs. The storage choices below are established by the linked source files; the bounds are derived from those algorithms. They are not benchmark measurements. This page contains no measured throughput, allocation counts, or crossover sizes. The [benchmark guide](../../benchmarks/README.md) describes reproducible measurements and their interpretation.
+This document specifies the current implementation's asymptotic costs. The storage choices below are established by the linked source files; the bounds are derived from those algorithms. They are not benchmark measurements. This page contains no measured throughput, allocation counts, or crossover sizes. The [benchmark guide](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/benchmarks/README.md) describes reproducible measurements and their interpretation.
 
 ## Cost model
 
@@ -24,26 +24,26 @@ The following tables describe a real change. A duplicate add, absent removal, or
 
 | Implementation and source | Materialize `m` inputs | Access / search | Single update | Storage and sharing |
 | --- | --- | --- | --- | --- |
-| [ValueArray](../../src/Immutive.ValueCollections/ValueArray.cs) | `O(m)` | Index `O(1)`; value search `O(n)` | Add, insert, set, remove: `O(n)` | `O(n)` contiguous storage; a changed snapshot copies `O(n)` elements |
-| [ValueList](../../src/Immutive.ValueCollections/ValueList.cs) | `O(m)` with constant-time input indexing/iteration | Index `O(log n)`; value search `O(n)` | Add, insert, set, remove: `O(log n)` | `O(n)` tree nodes; `O(log n)` new path nodes per change |
-| [ValueStack](../../src/Immutive.ValueCollections/ValueStack.cs) | `O(m)`; compatible stack constructor shares in `O(1)` | Peek `O(1)`; value search `O(n)` | Push/pop `O(1)` | `O(n)` linked nodes; push allocates one node; pop returns the existing tail |
-| [ValueQueue](../../src/Immutive.ValueCollections/ValueQueue.cs) | `O(m)` | Peek `O(1)`; value search `O(n)` | Enqueue `O(1)`; dequeue amortized `O(1)` on one linear version path, worst `O(n)` | Two persistent stacks; enqueue adds `O(1)` storage; a rear-stack reversal adds up to `O(n)` nodes |
-| [ValueDeque](../../src/Immutive.ValueCollections/SpecializedCollections.cs) | `O(m)` with constant-time input indexing/iteration | Both end peeks `O(log n)`; value search `O(n)` | Add/remove at either end `O(log n)` | Immutable list tree; `O(log n)` new path nodes per change |
+| [ValueArray](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueArray.cs) | `O(m)` | Index `O(1)`; value search `O(n)` | Add, insert, set, remove: `O(n)` | `O(n)` contiguous storage; a changed snapshot copies `O(n)` elements |
+| [ValueList](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueList.cs) | `O(m)` with constant-time input indexing/iteration | Index `O(log n)`; value search `O(n)` | Add, insert, set, remove: `O(log n)` | `O(n)` tree nodes; `O(log n)` new path nodes per change |
+| [ValueStack](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueStack.cs) | `O(m)`; compatible stack constructor shares in `O(1)` | Peek `O(1)`; value search `O(n)` | Push/pop `O(1)` | `O(n)` linked nodes; push allocates one node; pop returns the existing tail |
+| [ValueQueue](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueQueue.cs) | `O(m)` | Peek `O(1)`; value search `O(n)` | Enqueue `O(1)`; dequeue amortized `O(1)` on one linear version path, worst `O(n)` | Two persistent stacks; enqueue adds `O(1)` storage; a rear-stack reversal adds up to `O(n)` nodes |
+| [ValueDeque](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs) | `O(m)` with constant-time input indexing/iteration | Both end peeks `O(log n)`; value search `O(n)` | Add/remove at either end `O(log n)` | Immutable list tree; `O(log n)` new path nodes per change |
 
 Full enumeration is `O(n)` under the cost model. Array and stack traversal use constant auxiliary state; tree traversal needs up to `O(log n)` state. Queue enumeration can initialize a reversed rear-stack cache and allocate `O(n)` nodes. Priority-queue enumeration has the same behavior inside its FIFO buckets.
 
-Queue amortization applies to advancing one version at a time. Branching from earlier snapshots can reverse shared rear stacks in separate queue instances, so it does not imply constant total work per edge across an arbitrary version tree. The BCL can reuse a reversal cached on the same queue instance. See the [queue implementation](../../src/Immutive.ValueCollections/ValueQueue.cs) and the BCL evidence below.
+Queue amortization applies to advancing one version at a time. Branching from earlier snapshots can reverse shared rear stacks in separate queue instances, so it does not imply constant total work per edge across an arbitrary version tree. The BCL can reuse a reversal cached on the same queue instance. See the [queue implementation](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueQueue.cs) and the BCL evidence below.
 
-The `ToValue*` conversion shortcuts may return the same compatible instance in `O(1)`. Do not infer the same shortcut for every constructor or an explicit comparer conversion; inspect the selected overload in [ValueCollectionExtensions](../../src/Immutive.ValueCollections/ValueCollectionExtensions.cs) and [SpecializedExtensions](../../src/Immutive.ValueCollections/SpecializedBuilders.cs).
+The `ToValue*` conversion shortcuts may return the same compatible instance in `O(1)`. Do not infer the same shortcut for every constructor or an explicit comparer conversion; inspect the selected overload in [ValueCollectionExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) and [SpecializedExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedBuilders.cs).
 
 ## Sets
 
 | Implementation and source | Materialize `m` inputs | `Contains` | Single add/remove | Storage and sharing |
 | --- | --- | --- | --- | --- |
-| [ValueSet](../../src/Immutive.ValueCollections/ValueSet.cs) | Expected `O(m log m)`; collision bound `O(m²)` | `H(n)` | `H(n)` | `O(n)` persistent hash-tree storage; `O(log n)` new tree/bucket path nodes per change |
-| [ValueHashSet](../../src/Immutive.ValueCollections/ValueHashSet.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Expected `O(n)` copy; hash rebuild/capacity qualifications apply | Private hash table; changed snapshot copies its table; capacity may exceed live count |
-| [ValueSortedSet](../../src/Immutive.ValueCollections/ValueSortedSet.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | `O(n)` sorted-tree nodes; `O(log n)` new path nodes |
-| [ValueFrozenSet](../../src/Immutive.ValueCollections/ValueFrozenSet.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Rebuild: expected `O(n)`, collision bound `O(n²)` | `O(n)` frozen storage plus construction buffers; changed snapshots rebuild storage |
+| [ValueSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSet.cs) | Expected `O(m log m)`; collision bound `O(m²)` | `H(n)` | `H(n)` | `O(n)` persistent hash-tree storage; `O(log n)` new tree/bucket path nodes per change |
+| [ValueHashSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueHashSet.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Expected `O(n)` copy; hash rebuild/capacity qualifications apply | Private hash table; changed snapshot copies its table; capacity may exceed live count |
+| [ValueSortedSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedSet.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | `O(n)` sorted-tree nodes; `O(log n)` new path nodes |
+| [ValueFrozenSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueFrozenSet.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Rebuild: expected `O(n)`, collision bound `O(n²)` | `O(n)` frozen storage plus construction buffers; changed snapshots rebuild storage |
 
 Frozen storage is a read-oriented representation. Its runtime-selected layout and construction work depend on the element type, comparer, and data. The asymptotic lookup bound does not establish a speed advantage over the ordinary hash representation.
 
@@ -57,26 +57,26 @@ Set algebra (`Union`, `Intersect`, `Except`, `SymmetricExcept`) consumes the sup
 
 | Implementation and source | Materialize `m` inputs | Key lookup / positional access | Single add/set/remove | Storage and sharing |
 | --- | --- | --- | --- | --- |
-| [ValueDictionary](../../src/Immutive.ValueCollections/ValueDictionary.cs) | Expected `O(m log m)`; collision bound `O(m²)` | `H(n)` | `H(n)` | `O(n)` persistent hash-tree storage; `O(log n)` new path nodes per change |
-| [ValueHashDictionary](../../src/Immutive.ValueCollections/ValueHashDictionary.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Expected `O(n)` copy; native copy paths can avoid rehashing | Private hash table; `O(n)` new table storage for a change |
-| [ValueSortedDictionary](../../src/Immutive.ValueCollections/ValueSortedDictionary.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | `O(n)` sorted tree; `O(log n)` new path nodes |
-| [ValueSortedArrayDictionary](../../src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs) | Expected `O(m log m)`; hash deduplication collision bound `O(m²)` | Key `O(log n)`; `GetAt` `O(1)` | `O(n log n)` upper bound | Two sorted arrays; `O(n)` new storage for a change |
-| [ValueFrozenDictionary](../../src/Immutive.ValueCollections/ValueFrozenDictionary.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Rebuild: expected `O(n)`, collision bound `O(n²)` | Frozen table plus temporary hash tables during construction/update |
-| [ValueOrderedDictionary](../../src/Immutive.ValueCollections/ValueOrderedDictionary.cs) | Expected `O(m)`; collision bound `O(m²)` | Key expected `O(1)`, worst `O(n)`; `GetAt` `O(1)` | Expected `O(n)` copy; insert/remove also shift positions | Ordered entry buffer and hash index; `O(n)` new storage for a change |
+| [ValueDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueDictionary.cs) | Expected `O(m log m)`; collision bound `O(m²)` | `H(n)` | `H(n)` | `O(n)` persistent hash-tree storage; `O(log n)` new path nodes per change |
+| [ValueHashDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueHashDictionary.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Expected `O(n)` copy; native copy paths can avoid rehashing | Private hash table; `O(n)` new table storage for a change |
+| [ValueSortedDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedDictionary.cs) | `O(m log m)` | `O(log n)` | `O(log n)` | `O(n)` sorted tree; `O(log n)` new path nodes |
+| [ValueSortedArrayDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs) | Expected `O(m log m)`; hash deduplication collision bound `O(m²)` | Key `O(log n)`; `GetAt` `O(1)` | `O(n log n)` upper bound | Two sorted arrays; `O(n)` new storage for a change |
+| [ValueFrozenDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueFrozenDictionary.cs) | Expected `O(m)`; collision bound `O(m²)` | Expected `O(1)`, worst `O(n)` | Rebuild: expected `O(n)`, collision bound `O(n²)` | Frozen table plus temporary hash tables during construction/update |
+| [ValueOrderedDictionary](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueOrderedDictionary.cs) | Expected `O(m)`; collision bound `O(m²)` | Key expected `O(1)`, worst `O(n)`; `GetAt` `O(1)` | Expected `O(n)` copy; insert/remove also shift positions | Ordered entry buffer and hash index; `O(n)` new storage for a change |
 
-For `ValueSortedArrayDictionary`, `Clone()` calls the `SortedList(IDictionary, IComparer)` constructor, which copies and sorts the keys again. A changed update therefore has an `O(n log n)` upper bound even if the position shift itself is linear. Its constructor first deduplicates with a hash table, sorts once, and appends in sorted order. See [its implementation](../../src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs) and the BCL constructor evidence below.
+For `ValueSortedArrayDictionary`, `Clone()` calls the `SortedList(IDictionary, IComparer)` constructor, which copies and sorts the keys again. A changed update therefore has an `O(n log n)` upper bound even if the position shift itself is linear. Its constructor first deduplicates with a hash table, sorts once, and appends in sorted order. See [its implementation](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedArrayDictionary.cs) and the BCL constructor evidence below.
 
-Bulk dictionary operations in [ValueCollectionExtensions](../../src/Immutive.ValueCollections/ValueCollectionExtensions.cs) use the native persistent operation or one builder for built-in representations. Hash/frozen storage therefore avoids a full snapshot copy for every input item: expected total table work is `O(n + m)`, followed by one snapshot build. Persistent hash work is bounded by `O(m H(n + m))` plus freezing; sorted-tree work by `O(m log(n + m))` plus freezing. Sorted-array output includes its final `O((n + m) log(n + m))` construction. Collision bounds and `RemoveRange`'s input-key buffer still apply. An external `IValueDictionary` falls back to repeated single operations, so its own update cost determines the total.
+Bulk dictionary operations in [ValueCollectionExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) use the native persistent operation or one builder for built-in representations. Hash/frozen storage therefore avoids a full snapshot copy for every input item: expected total table work is `O(n + m)`, followed by one snapshot build. Persistent hash work is bounded by `O(m H(n + m))` plus freezing; sorted-tree work by `O(m log(n + m))` plus freezing. Sorted-array output includes its final `O((n + m) log(n + m))` construction. Collision bounds and `RemoveRange`'s input-key buffer still apply. An external `IValueDictionary` falls back to repeated single operations, so its own update cost determines the total.
 
 `ValueOrderedDictionary.AddRange` and `SetItems` make one private copy per call and then edit it: expected `O(n + m)` time and up to `O(n + m)` resulting storage. They preserve existing positions and append new keys in input order. `RemoveRange` also copies once, but each successful removal shifts later entries. With `r <= min(n, m)` removed keys, its expected bound is `O(n + m + rn)`, with `O(n)` output storage. The inherited standard interface dispatches to these concrete bulk operations. External implementations supply their own bulk operations and complexity guarantees. Ordered and unordered value equality remain distinct domains.
 
 Ordered storage uses a list of entries plus a key-to-position hash index. Middle insertion/removal moves entries and updates the affected positions. A builder edit is expected `O(n)`, and can take `O(n²)` with fully colliding keys. Construction/copy likewise has a collision bound of `O(n²)`. The public struct enumerator traverses the entry list with `O(1)` additional storage; enumeration through an interface may box it.
 
-`ValueOrderedDictionary` and its builder use a known input count to reserve capacity without enumerating to obtain that count. Repeated pairs with equivalent keys and equal values under the selected comparison policies are accepted as one entry, so buffer capacity can remain `c = O(m)` even when final `n` is much smaller than `m`. Inputs without a non-enumerated count start with empty buffers and grow with the number of distinct keys. `ValueOrderedDictionaryBuilder.Build()` reserves capacity from the current `Count` and copies the current entries into an independent snapshot; the builder keeps its own buffer capacity. See the [capacity selection implementation](../../src/Immutive.ValueCollections/OrderedMap.cs). Snapshot copies duplicate the entry list and position index independently. Single insertions reserve one additional slot.
+`ValueOrderedDictionary` and its builder use a known input count to reserve capacity without enumerating to obtain that count. Repeated pairs with equivalent keys and equal values under the selected comparison policies are accepted as one entry, so buffer capacity can remain `c = O(m)` even when final `n` is much smaller than `m`. Inputs without a non-enumerated count start with empty buffers and grow with the number of distinct keys. `ValueOrderedDictionaryBuilder.Build()` reserves capacity from the current `Count` and copies the current entries into an independent snapshot; the builder keeps its own buffer capacity. See the [capacity selection implementation](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/OrderedMap.cs). Snapshot copies duplicate the entry list and position index independently. Single insertions reserve one additional slot.
 
 ## Multimap and priority queue
 
-Both implementations are in [SpecializedCollections](../../src/Immutive.ValueCollections/SpecializedCollections.cs).
+Both implementations are in [SpecializedCollections](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs).
 
 | Implementation | Construction | Reads | Single update | Memory |
 | --- | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ The priority queue uses a sorted dictionary of FIFO queues, not a binary heap. I
 
 ## Builders and snapshot cost
 
-Builder implementations: [Builders.cs](../../src/Immutive.ValueCollections/Builders.cs), [SpecializedBuilders.cs](../../src/Immutive.ValueCollections/SpecializedBuilders.cs).
+Builder implementations: [Builders.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/Builders.cs), [SpecializedBuilders.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedBuilders.cs).
 
 Native tree builders share a compatible immutable root when created. Edits can mutate private unfrozen nodes; paths shared with a prior snapshot must be copied. `Build()` freezes the unfrozen region in `O(u + 1)` time, up to `O(n)` for a wholly changed nonempty tree. A subsequent build without edits can reuse the frozen root in `O(1)`, although the value-collection wrapper may be new. This is not a constant-time guarantee for every build after edits.
 
@@ -139,7 +139,7 @@ The list array path uses the BCL's `DrainToImmutable()`, so spare capacity cause
 
 ## Standard interfaces and list fallbacks
 
-The standard bridges are in [Interfaces.cs](../../src/Immutive.ValueCollections/Interfaces.cs), [ImmutableLookupOperations.cs](../../src/Immutive.ValueCollections/ImmutableLookupOperations.cs), and [ImmutableListOperations.cs](../../src/Immutive.ValueCollections/ImmutableListOperations.cs).
+The standard bridges are in [Interfaces.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/Interfaces.cs), [ImmutableLookupOperations.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ImmutableLookupOperations.cs), and [ImmutableListOperations.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ImmutableListOperations.cs).
 
 | API | Current algorithm and cost |
 | --- | --- |
@@ -157,7 +157,7 @@ The stored comparer used by value-sequence conveniences does not change the stan
 
 ## Equality and hashing
 
-Algorithms: [ValueEquality.cs](../../src/Immutive.ValueCollections/ValueEquality.cs), [HashCache.cs](../../src/Immutive.ValueCollections/HashCache.cs), and [SpecializedCollections.cs](../../src/Immutive.ValueCollections/SpecializedCollections.cs).
+Algorithms: [ValueEquality.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueEquality.cs), [HashCache.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/HashCache.cs), and [SpecializedCollections.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs).
 
 Comparer reference identity and semantic domain checks take constant time. Count or policy mismatches can reject equality immediately. Reference/compatible backing-storage shortcuts exist in several implementations; a general pair of distinct snapshots still has the following costs.
 
@@ -187,7 +187,7 @@ The following are deductions from the cost model, not measured rankings or size 
 | Frequent snapshots or retained earlier versions | Compare persistent trees with copied arrays/tables and measure the versions that remain reachable. Freezing after every edit still requires copying paths shared with earlier tree snapshots. |
 | Repeated equality or dictionary-key use of a collection | Measure independent equal snapshots and actual first/cached instance hashes separately. Cached hashing does not cache general equality. |
 
-For `k` retained, changed snapshots of approximately fixed positive size `n`, a persistent tree with path copying can use `O(n + k log n)` collection storage, while full array/table copies can require `O(kn)` under the capacity assumptions above. These describe reachable storage, not all bytes allocated during the edits or peak working memory. Element-owned objects are still shared references unless the application replaces them. The [retention experiment](../../benchmarks/README.md#first-use-and-memory) reports managed-heap estimates separately from BenchmarkDotNet's per-operation allocation counts.
+For `k` retained, changed snapshots of approximately fixed positive size `n`, a persistent tree with path copying can use `O(n + k log n)` collection storage, while full array/table copies can require `O(kn)` under the capacity assumptions above. These describe reachable storage, not all bytes allocated during the edits or peak working memory. Element-owned objects are still shared references unless the application replaces them. The [retention experiment](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/benchmarks/README.md#first-use-and-memory) reports managed-heap estimates separately from BenchmarkDotNet's per-operation allocation counts.
 
 ## BCL evidence
 

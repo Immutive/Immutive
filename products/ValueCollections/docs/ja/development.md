@@ -1,6 +1,6 @@
 # 開発方法
 
-`global.json`で指定した.NET SDK、Python 3.10以降、Gitを使用します。製品の契約と開発規約の入口は[AGENTS.md](../../AGENTS.md)です。
+`global.json`で指定した.NET SDK、Python 3.10以降、Gitを使用します。製品の契約と開発規約の入口は[AGENTS.md](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/AGENTS.md)です。
 
 ## 変更を検証する
 
@@ -76,7 +76,7 @@ python3 eng/validate.py --baseline path/to/Immutive.ValueCollections.previous.nu
 
 ## カバレッジ
 
-通常の検証コマンドは、バージョンを固定した`coverlet.collector`と[eng/coverage.runsettings](../../eng/coverage.runsettings)を使い、VSTest経由で行・分岐カバレッジを収集します。テストSDKとcollectorのバージョン、実行したSDK、測定設定を結果に記録します。collectorにはVSTestのデータ収集機構を使用し、Microsoft Testing Platformは使用しません。設定の根拠は[Coverletの連携ガイド](https://github.com/coverlet-coverage/coverlet/blob/v10.1.1/Documentation/VSTestIntegration.md)を参照してください。
+通常の検証コマンドは、バージョンを固定した`coverlet.collector`と[eng/coverage.runsettings](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/eng/coverage.runsettings)を使い、VSTest経由で行・分岐カバレッジを収集します。テストSDKとcollectorのバージョン、実行したSDK、測定設定を結果に記録します。collectorにはVSTestのデータ収集機構を使用し、Microsoft Testing Platformは使用しません。設定の根拠は[Coverletの連携ガイド](https://github.com/coverlet-coverage/coverlet/blob/v10.1.1/Documentation/VSTestIntegration.md)を参照してください。
 
 次の対象を独立して集計します。
 
@@ -139,7 +139,7 @@ dotnet stryker --config-file stryker-config.json --output ../../artifacts/mutati
 dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release -- --smoke
 ```
 
-BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復元するため、既定のソリューションと通常のCI検証の対象外です。スナップショット保持は別に測定し、JSONへ記録します。操作の比較表、comparer、実行時のフィルター、結果の解釈は[benchmarkガイド](../../benchmarks/README.ja.md)を参照してください。
+BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復元するため、既定のソリューションと通常のCI検証の対象外です。スナップショット保持は別に測定し、JSONへ記録します。操作の比較表、comparer、実行時のフィルター、結果の解釈は[benchmarkガイド](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/benchmarks/README.ja.md)を参照してください。
 
 性能の評価には、コミット、runtime、実行環境、負荷条件、割り当てメモリ量を併記します。測定結果に加えて、文書化した計算量の契約と正しさのテストを維持します。
 
@@ -153,7 +153,7 @@ BenchmarkDotNetのプロジェクトは測定用の依存パッケージを復�
 
 ## パッケージ
 
-パッケージはApache-2.0で提供し、`LICENSE`と`NOTICE`を含めます。通常のCIは開発用パッケージを保持し、公開せずにリリース候補を準備します。バージョンと一致するタグで[リリースワークフロー](releasing.md)を実行し、検証済みアーカイブをGitHub Releaseのassetとして配布します。現在の作業は[移植Issue](https://github.com/Immutive/ValueCollections/issues/7)で管理します。
+パッケージに `LICENSE` と `NOTICE` を含めます。配布は[製品別の手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)、保守状況は [Issue #17](https://github.com/Immutive/Immutive/issues/17) で確認します。
 
 ## 公開用測定データ
 

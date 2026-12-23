@@ -51,11 +51,12 @@ class SymbolTests(unittest.TestCase):
         inv = dict(version="1.0.1", sha="a" * 64)
         with (tempfile.TemporaryDirectory() as tmp, patch.object(symbols, "ROOT", Path(tmp)),
               patch.object(symbols, "analyze", return_value=records),
-              patch.object(symbols.subprocess, "check_output", return_value=b"// notice\nclass Model {}\n")):
+              patch.object(symbols.subprocess, "check_output", return_value=b"// notice\nclass Model {}\n") as show):
             local = Path(tmp) / file
             local.parent.mkdir()
             local.write_bytes(b"class Model {}\n")
             symbols.attach([model], "2.0.0", "b" * 64, [symbols.INVARIANTS], inv)
+            show.assert_called_once_with(["git", "show", f"{inv['sha']}:./{file}"], cwd=Path(tmp))
             self.assertEqual([symbols.product_source(inv["sha"]) + "/" + file + "#L2"], model["evidence"]["source"])
             self.assertEqual([symbols.product_source("b" * 64) + "/website/example.cs#L2"], model["evidence"]["sample"])
             local.write_bytes(b"class Other {}\n")

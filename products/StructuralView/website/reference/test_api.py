@@ -34,6 +34,13 @@ def guidance(members, usage="A を比べます。"):
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_released_surface_is_resolved_from_the_product_directory(self):
+        commit = "a" * 64
+        with patch.object(api.subprocess, "check_output", return_value="{}") as show:
+            self.assertEqual("{}", api.reference_text("surface.json", commit))
+        show.assert_called_once_with(["git", "show", f"{commit}:./website/reference/surface.json"],
+                                     cwd=api.ROOT, encoding="utf-8")
+
     def test_overload_urls_survive_reordering_and_language_switch(self):
         before = sample("T before, T after")
         after = sample("T before, T after, int limit", "T before, T after")

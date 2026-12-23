@@ -24,6 +24,6 @@ dotnet run --project website/quickstart
 
 ## 旧版の記録
 
-[Core 0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) は非掲載です。既存のプロジェクトを調べるときは、[当時の導入手順](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.ja.md#公開版を追加する)、[ソースのビルド](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.ja.md#ソースからパッケージを作る)、[v0 のガイド](docs/README.ja.md)を参照してください。
+[Core 0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) は非掲載です。既存のプロジェクトを調べるときは、[当時の導入手順](https://github.com/Immutive/Immutive/blob/3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03/docs/overview.ja.md#公開版を追加する)、[ソースのビルド](https://github.com/Immutive/Immutive/blob/3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03/docs/overview.ja.md#ソースからパッケージを作る)、[v0 のガイド](docs/README.ja.md)を参照してください。
 
 [MIT License](LICENSE) ・ Copyright (c) 2026 Immutive

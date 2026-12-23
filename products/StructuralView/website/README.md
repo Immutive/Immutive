@@ -49,7 +49,7 @@ Keep `basicModel`, `basicBefore` and `basicAfter` in the schema chapter, and `ba
 1. Identify the reader's question and a counterexample. Prefer extending a relevant walkthrough. Put executable C# in [sample](sample/), mark excerpts with `// <snippet name>` and `// </snippet>`, and assert the expected values in Program.cs.
 2. Write paired English and Japanese [guides](content/) using the same heading IDs and `{{code:name}}` tokens. Use `{{install}}` and `{{diagram}}`, `{{packages}}`, `{{references}}` for version-specific setup. Guard optional sections with package markers such as `<!-- editing -->` and `<!-- /editing -->`. Keep generated API translations current.
 3. After [setup](operations.md), run `python eng/dev.py check quick` and `python eng/dev.py check website`. Check all six home page results against C#, including the case where B stays unchanged and B alone is selected. Verify keyboard navigation, mobile layout and boundaries between packages. Test corrections and recovery when changing version handling.
-4. Separate development behavior from the release decision in [#16](https://github.com/Immutive/StructuralView/issues/16). Editing and device acceptance are tracked in [#171](https://github.com/Immutive/StructuralView/issues/171) and [#191](https://github.com/Immutive/StructuralView/issues/191).
+4. Separate development behavior from the release decision in [#8](https://github.com/Immutive/Immutive/issues/8). Editing and device acceptance are tracked in [#9](https://github.com/Immutive/Immutive/issues/9) and [#10](https://github.com/Immutive/Immutive/issues/10).
 
 ## Shared interface and standalone builds
 

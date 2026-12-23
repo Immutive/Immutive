@@ -697,7 +697,7 @@ def visit(browser, root, site, screens, lang, width, height):
         compared(page, 2)
         expect(page.locator("#version-note")).to_contain_text("v0")
         expect(page.locator("#version-note a")).to_have_attribute(
-            "href", "https://github.com/Immutive/StructuralView/tags")
+            "href", "https://github.com/Immutive/Immutive/blob/main/docs/retirement.md")
     if errors:
         raise AssertionError(errors)
     print(f"{lang} {width}×{height}: navigation, search and review passed ({meta['version']})")

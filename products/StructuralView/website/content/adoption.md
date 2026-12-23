@@ -37,7 +37,7 @@ The [roadmap](https://github.com/Immutive/Immutive/issues/8) and the [developmen
 
 - **Model**  Decide when to [edit by position](../editing/#values) and when to follow a row by both parent and child keys. See the [editing requirements](https://github.com/Immutive/Immutive/issues/9) for supported shapes.
 - **Deployment**  Keep references aligned on .NET 10 and 11. With trimming or Native AOT, exercise generated code, validation attributes and labels under your actual publish settings. Check what metadata reflection and custom rules require.
-- **Interface**  Test the Blazor interactive mode or Windows desktop environment you use. Check the [device results](https://github.com/Immutive/StructuralView/issues/191) for Excel, screen readers, touch and moving windows between displays with different DPI settings.
+- **Interface**  Test the Blazor interactive mode or Windows desktop environment you use. Review the [remaining device checks](https://github.com/Immutive/Immutive/issues/10) and test Excel, screen readers, touch and mixed-DPI displays in your environment.
 
 The [Linux x64 Native AOT check]({{github}}/tests/StructuralView.AotSmoke/EditLimits.cs) uses generated editing, a range attribute and a two-field rule. It does not cover arbitrary reflection, standalone validation or Windows UI publishing. Test your own model in the published application.
 <!-- /next -->

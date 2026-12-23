@@ -195,7 +195,7 @@ def attach(types, version, sha, packages, invariants=None):
         if file not in source_lines:
             from difflib import SequenceMatcher
             local = (ROOT / file).read_bytes().splitlines()
-            tagged = subprocess.check_output(["git", "show", f"{invariants['sha']}:{file}"], cwd=ROOT).splitlines()
+            tagged = subprocess.check_output(["git", "show", f"{invariants['sha']}:./{file}"], cwd=ROOT).splitlines()
             blocks = SequenceMatcher(None, local, tagged, autojunk=False).get_matching_blocks()
             source_lines[file] = {a + i + 1: b + i + 1 for a, b, count in blocks for i in range(count)}
         if line not in source_lines[file]:

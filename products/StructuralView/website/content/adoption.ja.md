@@ -37,7 +37,7 @@
 
 - **モデル**　[値の位置で編集する場合](../editing/#values)と、親子のキーで同じ行を追う場合を区別します。対応する型は[編集要件](https://github.com/Immutive/Immutive/issues/9)で確認できます。
 - **配布環境**　.NET 10 と 11 で参照先をそろえます。トリミングや Native AOT では、生成したコード、検証属性、表示名の取得を実際の発行設定で試してください。Reflection や独自の規則に必要なメタデータを確認します。
-- **画面**　Blazor の対話モードや、WinForms・WPF の環境ごとに確認します。Excel、読み上げ、タッチ、異なる DPI の画面間の移動については[実機での受入結果](https://github.com/Immutive/StructuralView/issues/191)を参照してください。
+- **画面**　Blazor の対話モードや、WinForms・WPF の環境ごとに確認します。Excel、読み上げ、タッチ、異なる DPI の画面間の移動は、[実機での未確認項目](https://github.com/Immutive/Immutive/issues/10)を参照し、利用環境でも試してください。
 
 [Linux x64 の Native AOT 検査]({{github}}/tests/StructuralView.AotSmoke/EditLimits.cs)では、生成した編集処理で範囲属性と 2 項目の規則を使います。独自の Reflection、単独の検証呼び出し、Windows UI の発行はこの検査の対象外です。発行後のアプリで自分のモデルを確認してください。
 <!-- /next -->

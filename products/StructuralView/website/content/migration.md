@@ -59,4 +59,4 @@ The guarantee also covers the documented rules for validating, constructing and 
 Use the documented customization points for the host theme. Internal HTML structure, exact colors, pixels and the layout of native templates can change.
 <!-- /ui -->
 
-[Version-specific compatibility notes]({{github}}/docs/compatibility.md) · [Migration checks]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [Pre-v1 tags](https://github.com/Immutive/StructuralView/tags)
+[Version-specific compatibility notes]({{github}}/docs/compatibility.md) · [Migration checks]({{github}}/tests/SelectionContracts/UpdateAudit.cs) · [Pre-v1 archive](https://github.com/Immutive/Immutive/blob/main/docs/retirement.md)
