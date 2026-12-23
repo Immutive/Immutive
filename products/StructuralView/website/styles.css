@@ -44,8 +44,8 @@
 .files .tabs button[aria-pressed=true],.files .tabs button:hover{color:var(--paper)}
 .files .tabs button[aria-pressed=true]:after{background:var(--editor-accent)}
 .files b{font-weight:600;color:var(--editor-accent);font-family:var(--mono)}
-#copy{margin-left:8px;color:var(--editor-text)}
-#copy:hover,.editor label:hover span{background:var(--editor-hover)}
+#copy{margin-left:8px;color:var(--editor-text);white-space:nowrap}
+#copy:hover,#copy:disabled,.editor label:hover span{background:var(--editor-hover)}
 .source{flex:1;min-width:0}
 .source pre{padding:22px 19px;min-height:208px;max-height:438px;line-height:1.96;font-size:var(--label)}
 .source pre:focus-visible{outline-offset:-3px}
