@@ -12,4 +12,4 @@ Refs #
 
 <!-- 不要なら「なし」。必要な場合だけ、結論が分かれる例、推奨、復帰方法、止まる範囲と判断記録へのリンクを1件。重大事象は別枠で即時に共有。 -->
 
-[Immutive 共通開発方針 第7版](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/policy/development.md)
+[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md)

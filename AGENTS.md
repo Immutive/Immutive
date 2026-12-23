@@ -1,6 +1,6 @@
 # Immutive での開発
 
-[Immutive 共通開発方針 第7版](https://github.com/Immutive/.github/blob/c79bf3e779ea18300bc02507397658e4edde62a6/policy/development.md) を適用する。4製品の開発と新規 Issue・PR の正本は Immutive/Immutive の main。[製品計画](docs/roadmap.md) と各移管先 Issue で進捗を管理し、旧番号には必ずリポジトリ名を添える。過去の検証記録を変更せず、追試や訂正は新番号に記録する。作業ごとに [未完了一覧](docs/backlog.md)、対象製品の現行 Issue、PR、実装の差分を確認する。未統合と確定済みを区別する。
+[Immutive 共通開発方針 第8版](https://github.com/Immutive/.github/blob/8a6dad871b409c01add1b67a99db435c5291da6f/policy/development.md) を適用する。4製品の開発と新規 Issue・PR の正本は Immutive/Immutive の main。[製品計画](docs/roadmap.md) と各移管先 Issue で進捗を管理し、旧番号には必ずリポジトリ名を添える。過去の検証記録を変更せず、追試や訂正は新番号に記録する。作業ごとに [未完了一覧](docs/backlog.md)、対象製品の現行 Issue、PR、実装の差分を確認する。未統合と確定済みを区別する。
 
 ## 分担
 
