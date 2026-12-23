@@ -1,5 +1,6 @@
 """Build and check StructuralView for local review or project Pages. Never deploy."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 import os
@@ -97,6 +98,10 @@ def adapt(site, commit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    parser.add_argument("--install-browser", action="store_true",
+                        help="Prepare Chromium alongside the build or Core check and check both languages in parallel")
+    modes.add_argument("--check-snapshot", type=Path, metavar="SITE",
+                       help="Run standalone checks on the verified next directory without rebuilding it")
     modes.add_argument("--preview-archive", action="store_true",
                        help="Write a checked source archive for project assembly or a release snapshot")
     modes.add_argument("--project", action="store_true",
@@ -107,6 +112,10 @@ def main():
     if args.preview_archive and (not args.output or args.archive or args.output.exists() or args.output.is_symlink()):
         parser.error("--preview-archive needs a new --output and no previous --archive")
     full = not (args.project or args.preview_archive)
+    if args.install_browser and not full:
+        parser.error("--install-browser requires standalone checks")
+    if args.check_snapshot and (args.archive or args.output):
+        parser.error("--check-snapshot does not assemble a site")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     output = ROOT / "artifacts"
     output.mkdir(exist_ok=True)
@@ -119,22 +128,45 @@ def main():
         print("+", *args, flush=True)
         subprocess.run([sys.executable, *args], check=True, cwd=SV, env=env)
 
+    def prepare(*command):
+        # The release tests need Chromium, but the build and Core sample do not.
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            prepared = worker.submit(run, *command)
+            if args.install_browser:
+                run("-m", "playwright", "install", "--with-deps", "--only-shell", "chromium")
+            run("website/test_releases.py", "-v")
+            run("-m", "unittest", "discover", "-s", "website/reference", "-v")
+            prepared.result()
+
+    def check_browsers(site):
+        # Version fixtures mutate only a temporary copy. Each browser has its own loopback port.
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            versions = worker.submit(run, "website/test_releases.py", "--site", site)
+            run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens",
+                *(["--parallel"] if args.install_browser else []))
+            versions.result()
+
+    if args.check_snapshot:
+        # The calling workflow checks the catalog digest and the revision before invoking us.
+        prepare("website/sample_build.py", "--verify-core")
+        check_browsers(args.check_snapshot.absolute())
+        return
+
     with TemporaryDirectory(dir=output) as directory:
         site = Path(directory) / "site"
         archive = Path(directory) / "archive"
-        # The full product job covers browser behavior, fake versions and the Core-only sample.
-        # Project staging builds the same inputs and checks the exact tree being handed off.
+        build = ["website/build.py", "--sha", commit, "--output", site]
+        if not args.project:
+            build.append("--parallel-preview")
         if full:
-            run("website/test_releases.py", "-v")
-            run("-m", "unittest", "discover", "-s", "website/reference", "-v")
-            run("website/sample_build.py", "--verify-core")
-        run("website/build.py", "--sha", commit, "--output", site,
-            *(["--parallel-preview"] if args.preview_archive else []))
+            # Run Core in the sample worker after the full ZIP to avoid competing .NET builds.
+            prepare(*build, "--verify-core")
+        else:
+            run(*build)
         adapt(site, commit)
         run("website/check.py", "--site", site)
         if full:
-            run("website/browser_test.py", "--site", site, "--screenshots", output / "website-screens")
-            run("website/test_releases.py", "--site", site)
+            check_browsers(site)
         if args.archive:
             # Recover verifies each version and its digest before copying into the disposable stage.
             for version in json.loads((args.archive / "catalog.json").read_bytes()):

@@ -4,13 +4,17 @@
 
 ## Check the current build
 
-Run from the root of `Immutive/Immutive` with Python 3.12 and the .NET 10 and 11 SDKs. Start with an empty output directory. The [StructuralView website workflow](https://github.com/Immutive/Immutive/blob/main/.github/workflows/structuralview-website.yml) runs the full check for relevant changes. The integration workflow reuses one snapshot for standalone checks and Pages. A manual standalone run still builds from source.
+Run from the root of `Immutive/Immutive` with Python 3.12 and the .NET 10 and 11 SDKs. Start with an empty output directory. The [StructuralView website workflow](https://github.com/Immutive/Immutive/blob/main/.github/workflows/structuralview-website.yml) runs the full check for relevant changes.
 
 ```sh
 python3 -m pip install -r products/StructuralView/website/requirements.txt
 python3 -m playwright install --with-deps chromium
 python3 -B eng/website_ci.py
 ```
+
+The integration workflow downloads the snapshot by artifact ID and checks the catalog digest and commit. It passes `--check-snapshot artifacts/snapshot/next` to reuse the same site and verify the isolated Core example. A manual standalone run builds from source. While the API reference builds, a worker checks the sample ZIP and then the Core example.
+
+Both CI paths use `--install-browser` to prepare Chromium concurrently. The release tests start once Chromium is ready. After all prerequisites pass, separate browsers check the English and Japanese pages and a temporary copy with simulated versions in parallel.
 
 To check just the Core example, run the following command from the same directory. It builds the Quickstart and comparison console apps from a temporary copy of the downloadable `next` ZIP. Both use Core and its generator from this checkout. The test checks both changed coordinates, six combinations of inputs and scope, and the console results. Release downloads still pin their package versions.
 

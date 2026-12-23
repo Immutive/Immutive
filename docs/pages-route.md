@@ -32,7 +32,7 @@ Check the Actions source, exact project URL, absence of a custom domain and main
 
 ## Recovery
 
-A failed post-deploy check does not roll back the site. Pause deployments and compare the deployed artifact, hosted inventory and cache. Revert the faulty change through a reviewed PR and verify the new main through the normal pipeline. A GitHub Actions cache miss rebuilds the version from its original commit. Resolve mismatches before retrying. Preserve release tags and original assets. Recovery uses only the monorepo.
+A failed post-deploy check does not roll back the site. Pause deployments and compare the deployed artifact, hosted inventory and cache. Revert the faulty change through a reviewed PR and verify the new main through the normal pipeline. A GitHub Actions cache miss rebuilds the version from its original commit. Resolve mismatches before retrying. Preserve release tags and original assets. Recovery uses only the monorepo. It requires no redirects from the old URLs. [Archiving the old repositories](retirement.md) and disabling their Pages sites are separate operations.
 
 ## Deployment history
 

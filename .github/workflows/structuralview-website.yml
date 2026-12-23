@@ -35,26 +35,19 @@ jobs:
           merge-multiple: true
       - run: |
           python3 -m pip install -r products/StructuralView/website/requirements.txt
-          python3 -m playwright install --with-deps --only-shell chromium
+          sudo apt-get update
           sudo apt-get install -y fonts-noto-cjk
       - if: github.event_name == 'workflow_dispatch' && !inputs.snapshot
-        run: python3 -B eng/website_ci.py
+        run: python3 -B eng/website_ci.py --install-browser
       - if: inputs.snapshot
         name: Run standalone checks against the shared snapshot
         env:
           DIGEST: ${{ inputs.digest }}
-          DeterministicSourcePaths: 'false'
         run: |
           set -euo pipefail
           printf '%s  artifacts/snapshot/catalog.json\n' "$DIGEST" | sha256sum -c -
           jq -e --arg sha "$GITHUB_SHA" '.next.sha == $sha and .next.revision == $sha' artifacts/snapshot/catalog.json
-          site="$GITHUB_WORKSPACE/artifacts/snapshot/next"
-          cd products/StructuralView
-          python3 -B website/test_releases.py -v
-          python3 -B -m unittest discover -s website/reference -v
-          python3 -B website/sample_build.py --verify-core
-          python3 -B website/browser_test.py --site "$site" --screenshots "$GITHUB_WORKSPACE/artifacts/website-screens"
-          python3 -B website/test_releases.py --site "$site"
+          python3 -B eng/website_ci.py --check-snapshot artifacts/snapshot/next --install-browser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

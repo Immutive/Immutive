@@ -4,13 +4,17 @@
 
 ## 現在のビルドを検査する
 
-`Immutive/Immutive` のルートで Python 3.12 と .NET 10・11 SDK を使う。出力先は空にしておく。対象ファイルの変更時には [StructuralView website](https://github.com/Immutive/Immutive/blob/main/.github/workflows/structuralview-website.yml) が一連の検査を実行する。 統合 CI では検査用と配信用に同じスナップショットを使う。単独実行ではローカルと同じ手順で生成する。
+`Immutive/Immutive` のルートで Python 3.12 と .NET 10・11 SDK を使う。出力先は空にしておく。対象ファイルの変更時には [StructuralView website](https://github.com/Immutive/Immutive/blob/main/.github/workflows/structuralview-website.yml) が一連の検査を実行する。
 
 ```sh
 python3 -m pip install -r products/StructuralView/website/requirements.txt
 python3 -m playwright install --with-deps chromium
 python3 -B eng/website_ci.py
 ```
+
+統合 CI は生成物の ID でサイトを取得し、台帳のハッシュと対象コミットを確認する。`--check-snapshot artifacts/snapshot/next` で同じサイトを再利用し、Core 単体の使用例を検査する。手動の単体実行ではソースからサイトを作る。API の生成と並行して配布サンプル全体、Core 単体の順に検査する。
+
+どちらの CI も `--install-browser` で Chromium の準備を並行して進める。準備が済んだら模擬リリースを検査し、前提の検査がすべて通ってから日英のページと仮想版のコピーを別々のブラウザーで並行して検証する。
 
 Core 単体の使用例だけを検査する場合は、同じディレクトリで次のコマンドを実行する。`next` の配布用 ZIP を一時ディレクトリに展開し、作業ツリーの Core とそのジェネレーターだけを使って入門例と比較例をビルドする。2 点の座標の変化、入力と比較範囲の全 6 通り、コンソールの実行結果を照合する。正式版の ZIP は引き続き指定したパッケージ版に固定する。
 

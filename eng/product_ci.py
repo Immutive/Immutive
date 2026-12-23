@@ -5,7 +5,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from route import manifest, SV, VC, INV, IMM, ROOT
+if __package__:
+    from .route import manifest, SV, VC, INV, IMM, ROOT
+else:
+    from route import manifest, SV, VC, INV, IMM, ROOT
 
 
 def check(key, release_packages=None):
@@ -46,7 +49,7 @@ def check(key, release_packages=None):
         run(sys.executable, "eng/dev.py", "check", "quick")
         run("dotnet", "build", "StructuralView.slnx", "-c", "Release", "-warnaserror", "-m:2")
         run(sys.executable, "-c", "import sys; sys.path.insert(0,'eng'); "
-            "import verify; verify.contracts(verify.index(verify.ROOT))")
+            "import verify; verify.contracts(verify.index(verify.ROOT), parallel=True)")
         if sys.platform == "linux":
             for target in ["net10.0", "net11.0"]:
                 out = product / "artifacts" / "aot" / target
