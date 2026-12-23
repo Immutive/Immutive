@@ -18,18 +18,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { os: ubuntu-latest, suite: components }
+          - { os: ubuntu-latest, suite: blazor }
           - { os: windows-latest, suite: desktop }
           - { os: ubuntu-latest, suite: editing }
           - { os: ubuntu-latest, suite: managed }
           - { os: windows-latest, suite: managed }
           - { os: ubuntu-latest, suite: native }
           - { os: ubuntu-latest, suite: rebuild }
-          - { os: ubuntu-latest, suite: site }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: |
@@ -38,10 +38,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Install browser for legacy guide and Blazor regression tests
-        if: matrix.suite == 'site'
+      - name: Install the component example parser
+        if: matrix.suite == 'components'
+        run: python -m pip install -r products/StructuralView/site/requirements.txt
+      - name: Install Chromium for interactive UI checks
+        if: matrix.suite == 'blazor' || matrix.suite == 'components'
         run: |
-          python -m pip install -r products/StructuralView/site/requirements.txt
           python -m pip install -r products/StructuralView/site/browser-requirements.txt
           python -m playwright install --with-deps chromium
       - name: Exercise upstream assertions with monorepo paths

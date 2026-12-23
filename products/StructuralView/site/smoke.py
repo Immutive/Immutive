@@ -833,7 +833,7 @@ def check_editor_keyboard(browser, base):
             page.close()
 
 
-def check_editor_touch(browser, base):
+def check_editor_touch(browser, base, *, components=False):
     touch = browser.new_page(has_touch=True, viewport={"width": 390, "height": 844}, is_mobile=True)
     try:
         load_app(touch, base + "playground/")
@@ -890,9 +890,12 @@ def check_editor_touch(browser, base):
         expect(root.locator(".sv-changed")).to_have_count(1)
         root.locator(".sv-reset").tap()
         expect(root.locator(".sv-changed")).to_have_count(0)
-        touch.goto(base + "ja/docs/editing/")
-        fits(touch)
-        touch.locator("article a[href$='?edit=draft']").first.tap()
+        if components:
+            touch.goto(base + "ja/playground/?edit=draft")
+        else:
+            touch.goto(base + "ja/docs/editing/")
+            fits(touch)
+            touch.locator("article a[href$='?edit=draft']").first.tap()
         expect(touch.locator("#draft-original")).to_have_text("1", timeout=60000)
         touch.locator("#draft-batch").tap()
         expect(touch.locator("#draft-total")).to_have_text("12")
@@ -913,8 +916,9 @@ def check_editor_touch(browser, base):
         expect(touch.locator("#saved-total")).to_have_text("12")
         expect(touch.locator("#draft-redo")).to_be_disabled()
         fits(touch)
-        touch.locator("#editing-guide").tap()
-        expect(touch.locator("article h2:target")).to_have_text("同じキーを編集と比較に使う")
+        if not components:
+            touch.locator("#editing-guide").tap()
+            expect(touch.locator("article h2:target")).to_have_text("同じキーを編集と比較に使う")
         touch.goto(base + "ja/playground/?edit=large")
         expect(touch.locator("#auto-large > button")).to_be_visible(timeout=60000)
         expect(touch.locator(".lab-picker")).to_have_value("large")
@@ -2289,10 +2293,13 @@ def check_app(page, base):
     at("#view-Render").click()
     at("#layout").select_option("Tree")
     fits(page)
-    at(".menu").click()
-    at("#primary a").nth(1).click()
+
+
+def check_guide_menu(page, base):
+    page.locator(".menu").click()
+    page.locator("#primary a").nth(1).click()
     page.wait_for_url(base + "ja/docs/")
-    expect(at("article")).to_be_visible()
+    expect(page.locator("article")).to_be_visible()
 
 
 def check_members(page, base):
@@ -2481,7 +2488,7 @@ def check_examples(page, base, revision, full):
     return queries
 
 
-def verify(base, *, full=False):
+def verify(base, *, full=False, components=False):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if base == PAGES:
         check_published(revision)
@@ -2492,56 +2499,66 @@ def verify(base, *, full=False):
         page.on("pageerror", lambda error: failures.append(str(error)))
         page.on("response", lambda r: failures.append(f"{r.status} {r.url}") if r.status >= 400 else None)
         page.on("console", lambda msg: failures.append(msg.text) if msg.type == "error" else None)
-        check_guides(page, base)
+        if not components:
+            check_guides(page, base)
         check_app(page, base)
-        check_editor_touch(browser, base)
+        if not components:
+            check_guide_menu(page, base)
+        check_editor_touch(browser, base, components=components)
         check_editor_keyboard(browser, base)
-        check_members(page, base)
-        queries = check_examples(page, base, revision, full)
-        check_search(page, base)
-        check_decisions(page, base)
-        check_first_visit(page, base)
-        if full:
-            for home, examples in queries.items():
-                check_search_targets(page, home, examples, fits)
-
-        # A late or missing navigation script must never make the next save overwrite earlier entries.
-        # ナビゲーションの読み込みが遅れても、利用例から注文に戻った後の保存で前の設定を失わない。
-        offline = browser.new_page()
-        offline.on("pageerror", lambda error: failures.append(str(error)))
-        offline.route("**/assets/site.js*", lambda route: route.abort())
-        offline.goto(base + "playground/")
-        expect(offline.locator("#save")).to_be_enabled(timeout=60000)
-        offline.locator("#save-name").fill("Keep")
-        offline.locator("#save").click()
-        expect(offline.locator("#saved-list option")).to_have_count(1)
-        offline.goto(base + "playground/?case=35")
-        expect(offline.locator("#example-title")).to_be_visible(timeout=60000)
-        offline.locator("#order-mode").click()
-        offline.locator("#save").click()
-        expect(offline.locator("#saved-list option")).to_have_count(2)
-        expect(offline.locator("#saved-list option").first).to_contain_text("Keep")
-        # Retry the first visit even when the catalog failed before we knew its first key.
-        # 一覧の先頭キーが分かる前に通信が失敗しても、再読み込みで実務例に戻る。
-        offline.route("**/workflows.json*", lambda route: route.abort(), times=1)
-        offline.locator("#workflows-mode").click()
-        expect(offline.get_by_text("Could not load the examples. Reload to retry.")).to_be_visible()
-        expect(offline).to_have_url(base + "playground/?workflow=")
-        offline.reload()
-        expect(offline.locator("#example-title")).to_be_visible(timeout=60000)
-        expect(offline.locator(".case-list button").first).to_have_attribute("aria-current", "true")
-        offline.close()
-
-        check_startup(browser, base)
+        if not components:
+            check_site(browser, page, base, failures, full, revision)
         browser.close()
     if failures:
         raise RuntimeError("\n".join(failures))
-    print("Playground, search and guide navigation passed.")
+    print("Blazor components passed." if components else "Playground, search and guide navigation passed.")
+
+
+def check_site(browser, page, base, failures, full, revision):
+    check_members(page, base)
+    queries = check_examples(page, base, revision, full)
+    check_search(page, base)
+    check_decisions(page, base)
+    check_first_visit(page, base)
+    if full:
+        for home, examples in queries.items():
+            check_search_targets(page, home, examples, fits)
+
+    # A late or missing navigation script must never make the next save overwrite earlier entries.
+    # ナビゲーションの読み込みが遅れても、利用例から注文に戻った後の保存で前の設定を失わない。
+    offline = browser.new_page()
+    offline.on("pageerror", lambda error: failures.append(str(error)))
+    offline.route("**/assets/site.js*", lambda route: route.abort())
+    offline.goto(base + "playground/")
+    expect(offline.locator("#save")).to_be_enabled(timeout=60000)
+    offline.locator("#save-name").fill("Keep")
+    offline.locator("#save").click()
+    expect(offline.locator("#saved-list option")).to_have_count(1)
+    offline.goto(base + "playground/?case=35")
+    expect(offline.locator("#example-title")).to_be_visible(timeout=60000)
+    offline.locator("#order-mode").click()
+    offline.locator("#save").click()
+    expect(offline.locator("#saved-list option")).to_have_count(2)
+    expect(offline.locator("#saved-list option").first).to_contain_text("Keep")
+    # Retry the first visit even when the catalog failed before we knew its first key.
+    # 一覧の先頭キーが分かる前に通信が失敗しても、再読み込みで実務例に戻る。
+    offline.route("**/workflows.json*", lambda route: route.abort(), times=1)
+    offline.locator("#workflows-mode").click()
+    expect(offline.get_by_text("Could not load the examples. Reload to retry.")).to_be_visible()
+    expect(offline).to_have_url(base + "playground/?workflow=")
+    offline.reload()
+    expect(offline.locator("#example-title")).to_be_visible(timeout=60000)
+    expect(offline.locator(".case-list button").first).to_have_attribute("aria-current", "true")
+    offline.close()
+
+    check_startup(browser, base)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--components", action="store_true",
+                       help="Exercise the local Blazor editors and grids without the legacy guide pages")
     modes.add_argument("--full", action="store_true", help="Also check all inputs, search destinations and guide widths.")
     modes.add_argument("--published", action="store_true", help="Run standard checks on GitHub Pages at the current HEAD.")
     args = parser.parse_args()
@@ -2549,4 +2566,4 @@ if __name__ == "__main__":
         verify(PAGES)
     else:
         with serve() as base:
-            verify(base, full=args.full)
+            verify(base, full=args.full, components=args.components)

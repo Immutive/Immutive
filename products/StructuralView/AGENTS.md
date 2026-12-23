@@ -17,9 +17,9 @@ StructuralView と独立パッケージ Immutive.Invariants に適用する。`D
 [モノレポの Issue と PR](https://github.com/Immutive/Immutive/issues) と [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) で進捗を取得し、次の順序で確認してから実装を再開する。接続できないときは GitHub を未確認として記録する。`python eng/dev.py resume` で正本の要点、開発版、Git の状態と参照先を表示できる。
 
 1. [概念設計](docs/design.ja.md)を読み直す。**論理スキーマはツリー。行・列は表の出力時に決める。入力全体は不変かつ非循環。** 定義・選択・評価・比較・編集・検証・表示・出力のどこを変更するかを特定する。
-2. `git status -sb`、`git log -1`、未統合の差分と[旧ロードマップ](https://github.com/Immutive/StructuralView/issues/16)、該当 Issue・PR を照合する。配布版、統合済みの実装、採用済みの設計、試作、保留事項を区別する。
+2. `git status -sb`、`git log -1`、未統合の差分と[製品計画](https://github.com/Immutive/Immutive/issues/8)、該当 Issue・PR を照合する。配布版、統合済みの実装、採用済みの設計、試作、保留事項を区別する。
 3. [利用場面](docs/use-cases.ja.md)から関係する実行例と[互換性](docs/compatibility.ja.md)を確認する。既存の制約に疑問があれば、該当版の設計・公開 API・実装・テストに戻って再現する。
-4. v1 の公式サイトは [設計と執筆方針](website/README.ja.md)、[版別の運用](website/operations.ja.md)を確認する。正式版の配布は別判断。切り戻しと回帰検査に残す v0 専用資産は [旧運用](site/EDITORIAL.ja.md)に従う。旧サイトの分類、例数、URL、目次は新サイトの要件に含めない。
+4. v1 の公式サイトは [設計と執筆方針](website/README.ja.md)、[版別の運用](website/operations.ja.md)を確認する。正式版の配布は別判断。`site/` には製品の検査用コードが残る。旧サイトの分類、例数、URL、目次は新サイトの要件に含めない。
 
 ## GitHub の運用と完了条件
 
@@ -88,7 +88,8 @@ AI は利用者の成果と保守負担の両方に責任を持つ。ユーザ�
 - 目的と入力、観察できる結果を先に示す。比較範囲、表示、権限を分ける。Examples には読者の問いを追加し、同じ目的なら既存の経路を更新する。新しい題材とナビゲーションを機能の数だけ増やさない。
 - 公式ガイドは[目的からパッケージを選ぶ入口](website/content/overview.ja.md)と個々の API をつなぐ。スキーマを起点とするトップの入門、単独の利用、応用例を分け、依存図と導入手順を配布対象に合わせる。
 - 公開 API を変更したら同じ PR で利用目的、翻訳、関連 API、動作を実行できる例と回帰検査を照合する。原則として `website/sample` の検査付き C# から抜粋し、代表例に合わない環境は専用の実行例やテストへの経路を用意する。[使い分けと操作例](website/reference/guidance.tsv)の対応を確認し、宣言差分と説明を確認したパッケージだけ署名の照合値を更新する。行の実行と意味のレビューを区別する。配布物にないパッケージの API、例、導入手順を正式版に混ぜない。
-- [API 生成](website/reference/README.ja.md)に従い、`python eng/dev.py check website` で日英の実行例、公開宣言と説明、欠落リンク、検索、実ブラウザー、版の独立性を確認する。製品範囲の変更、期待値の自動更新、未対応 API の除外で検査を通さない。旧サイトの検証資産は引き続き `python eng/dev.py check site --base origin/main` で独立して照合する。
+- [API 生成](website/reference/README.ja.md)に従い、`python eng/dev.py check website` で日英の実行例、公開宣言と説明、欠落リンク、検索、実ブラウザー、版の独立性を確認する。製品範囲の変更、期待値の自動更新、未対応 API の除外で検査を通さない。
+- [製品の回帰試験](../../docs/sv-parity.md)で、ホスト別の Blazor と実行例・編集操作を個別に確認する。旧サイトのガイド生成や旧 URL の互換性は通常の受入条件に含めない。
 - 利用場面の対応表と実行結果を[検証手順](docs/verification.ja.md)で照合する。性能を述べる場合は同一条件で時間と割り当てを測り、未測定の範囲を区別する。
 - [競合比較](benchmarks/Competitors/README.ja.md)は配布候補が固まったとき、比較や取得の主要な変更後、ランタイムや対象製品の更新時に手動で行う。直近の記録と変更範囲を確認し、同じ条件の測定を重ねない。結果の意味、各製品のキー指定、除外条件を確認し、日時と測定コミット付きの結果を Git に残す。通常の CI で競合製品を復元・計測しない。
 - [追加の品質検査](docs/assurance.ja.md)と[順序と表示の検査](docs/quality.ja.md)から、変更した規則に合う検証を選ぶ。自己参照の宣言、特定の配置での上書き、別の枝が共有する先を区別し、差分の総数に加えて対象と対象外を検査する。

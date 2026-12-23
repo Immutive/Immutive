@@ -10,13 +10,29 @@
 | contracts | editing（Linux） | ドメインと UI の分離、編集用ガイド、Blazor コンポーネント、バインディング計測 |
 | contracts | rebuild（Linux） | 同一 SHA の別々の作業ツリーで Core を pack。DLL・XML・nuspec・README・LICENSE のハッシュ一致、初回利用、比較測定の短縮版 |
 | native-aot | 製品別 structuralview、native（Linux） | プロジェクト参照とパッケージ参照を別に検査。net10.0 と net11.0 の注文と多言語リソースの Native AOT 実行 |
-| site | site（Linux） | Blazor Server・WebAssembly・Auto、旧 URL・アンカー、Playground と公開 API の例、旧サイトの日英操作 |
+| site | blazor（Linux） | .NET 10・11 の Blazor Server・WebAssembly・Auto で生成フォームを Chromium から操作 |
+| site | components（Linux） | .NET 10・11 の日英の実行例と期待値、公開 API の利用と行の実行、編集・保存・表・キーボード・タッチの動作 |
 | versioned-site | 公式サイト website | v1 サイト、検索、版切替、Playground、生成したソース参照 |
 | quality・performance | 品質検査 | カバレッジ、形式検証、ミューテーション、速度・割当量 |
 
 ## 実行と制約
 
-- 追加回帰試験のコマンドはリポジトリのルートで `python -B eng/sv_parity.py managed`。末尾の引数を表中のジョブに置き換える。依存と OS はワークフローで固定。サイト試験には移行元の履歴を含む完全なチェックアウトが必要。
+- 追加回帰試験のコマンドはリポジトリのルートで `python -B eng/sv_parity.py managed`。末尾の引数を表中のジョブに置き換える。依存と OS はワークフローで固定。追加回帰試験は対象コミットだけで実行できる。移行履歴の照合は引き続き全履歴を使う。
 - 配布物の検査では、一時作業ツリー内の旧検査器のうち、リポジトリ URL、PDB のルート、README のリンク、pack の RepositoryUrl を[アダプター](../eng/sv_parity.py)で補正する。書換え対象が変わった場合は停止する。製品ソース・テストの期待値・パッケージの内容は編集しない。配布元のオンライン検証と本番サイトの公開は含まない。
-- 再現性の対象は ZIP 内の利用者向けファイル。アーカイブの時刻やメタデータの識別子は旧検査と同じく対象外。サイト回帰は旧検査器の絶対パス対応を利用し、旧サイトの公開用成果物は作業終了後に破棄する。
-- 旧サイトの変更時限定の追加トレース可視化、手動完全ベンチマーク、実ホストからの配布後の検証は別の確認事項。通常検査の成功から実リリースの可否を判断しない。
+- 再現性の対象は ZIP 内の利用者向けファイル。アーカイブの時刻やメタデータの識別子は旧検査と同じく対象外。手動の完全ベンチマークと実ホストでの配布後の検証は別に行う。
+
+## URL 廃止後も検査するもの
+
+[移行記録 #7](https://github.com/Immutive/Immutive/issues/7) に従い、旧サイトのブックマーク・静的ガイド・メニュー・検索の再現は通常の CI から外す。現行サイトのガイド、検索、API、C# Playground、版の切替と復旧は引き続き [website の検査](../products/StructuralView/website/operations.ja.md)で扱う。
+
+`site/` には実際のライブラリを使う注文・グリッドの例がある。次の検査を独立した作業ディレクトリで並行実行する。ローカルで同じディレクトリを使うときは順番に実行する。
+
+```sh
+python -m pip install -r products/StructuralView/site/browser-requirements.txt
+python -m playwright install --with-deps chromium
+python -B eng/sv_parity.py blazor
+python -m pip install -r products/StructuralView/site/requirements.txt
+python -B eng/sv_parity.py components
+```
+
+`components` は日英で各例の99入力を照合し、カバレッジと公開宣言を突き合わせてから、ローカルの操作用ページを Chromium で開く。グリッドの複数セル貼り付け、1万件のページ移動、仮想化後のフォーカス、保存と取り消しを含む。この出力は公開しない。旧サイト自体の調査が必要な場合に限り、移行時のコードと[当時の手順](../products/StructuralView/site/EDITORIAL.ja.md)を参照する。

@@ -16,7 +16,6 @@ from branding import product_source
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 CORE = "Immutive.StructuralView"
-TESTED_CORE = "0.4.0"
 
 
 def specialize(source, editing, validation):
@@ -320,9 +319,15 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
         shutil.copyfile(root / "website/browser/run.js", runtime / "run.js")
 
 
+def verify_core():
+    """Run the current Core-only download without restoring a previous StructuralView release."""
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    with TemporaryDirectory() as output:
+        build(Path(output), "next", sha, [CORE], console_only=True)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Test sample with the first published Core-only NuGet package.")
+    parser = argparse.ArgumentParser(description=verify_core.__doc__)
     parser.add_argument("--verify-core", action="store_true", required=True)
     parser.parse_args()
-    with TemporaryDirectory() as output:
-        build(Path(output), TESTED_CORE, f"v{TESTED_CORE}", [CORE], console_only=True)
+    verify_core()
