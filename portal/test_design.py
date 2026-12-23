@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 import assemble
+import views
 from shell import brand
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,20 +32,22 @@ class DesignTests(unittest.TestCase):
 
     def test_shared_output(self):
         with tempfile.TemporaryDirectory() as name:
-            for mode in ("project", "companion", "preview"):
-                site = Path(name) / mode
-                assemble.build(site, project=mode == "project", companion=mode == "companion")
-                css = (site / "portal.css").read_text(encoding="utf-8")
-                self.assertIn("--blue:#2156df", css)
-                self.assertIn("data:font/woff2;base64,", css)
-                self.assertNotIn("@media (--", css)
-                self.assertFalse(set(re.findall(r"var\((--[\w-]+)", css)) - set(re.findall(r"(--[\w-]+):", css)))
-                for page in site.rglob("*.html"):
-                    html = page.read_text(encoding="utf-8")
-                    self.assertNotRegex(html, r'(?i)<style\b|\sstyle\s*=')
-                    if page.name != "404.html":
-                        self.assertIn('id="locale-switch"', html)
-                        self.assertIn('id="main"', html)
+            site = Path(name) / "portal"
+            assemble.build(site)
+            views.render_product(site, "ValueCollections", "2.0.0", "a"*64)
+            css = (site / "portal.css").read_text(encoding="utf-8")
+            self.assertIn("--blue:#2156df", css)
+            self.assertIn("data:font/woff2;base64,", css)
+            self.assertNotIn("@media (--", css)
+            self.assertFalse(set(re.findall(r"var\((--[\w-]+)", css)) - set(re.findall(r"(--[\w-]+):", css)))
+            for page in site.rglob("*.html"):
+                html = page.read_text(encoding="utf-8")
+                self.assertNotRegex(html, r'(?i)<style\b|\sstyle\s*=')
+                if page.name != "404.html" and "location.replace(" not in html:
+                    self.assertIn('id="locale-switch"', html)
+                    self.assertIn('id="main"', html)
+                    if {"v", "next"}.intersection(page.relative_to(site).parts):
+                        self.assertIn('id="version"', html)
 
     def test_contrast(self):
         # WCAG 2.2 relative luminance for the normal text and status pairs we own.

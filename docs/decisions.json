@@ -36,7 +36,7 @@
       "example": "添付した nupkg をローカルから復元できる。非公開 RC は流用しない。",
       "revisit": "原本のハッシュ、対象コミット、検査結果を確認し、タグと公開を承認した時点。NuGet.org は安定後に別途判断する。",
       "proof": "docs/immutability-release.md",
-      "blocked": ["Immutability のタグ作成、Release 公開、レジストリ登録、Pages 公開"]
+      "blocked": ["Immutability のタグ作成、Release 公開、レジストリ登録"]
     },
     {
       "id": "distribution",
@@ -54,25 +54,20 @@
     {
       "id": "project-guide",
       "state": "adopted",
-      "scope": "公開済み製品の日英案内の初回公開",
-      "effect": "最終 CI と設定の照合を条件に、Immutive/Immutive から /Immutive/ に案内8ファイルを公開する。",
-      "example": "旧 /StructuralView/ は従来のまま参照できる。開発候補、品質プレビューと組織ルートは対象外。",
-      "revisit": "ホスト、公開範囲、対象ファイルの内容を変更する場合。",
+      "scope": "4製品の日英ドキュメントの自動配信",
+      "effect": "公開済み Release と main の開発版を同じ CI で検査し、成功後に /Immutive/ へ反映する。",
+      "example": "下書きのみの製品では開発版だけを表示する。検証中の品質報告と配布物は掲載しない。",
+      "revisit": "ホスト、公開製品、配布物の扱いを変更する場合。",
       "proof": "docs/pages-route.md"
     },
     {
       "id": "legacy",
-      "state": "hold",
-      "scope": "旧経路の停止と既存サイトの移管",
-      "effect": "旧 CI、履歴と既存の Pages を維持する。",
-      "example": "旧 URL と公開済みのガイドを引き続き利用できる。",
-      "revisit": "公開先、実ホストでの復帰条件と個別の承認が揃った時点。",
-      "proof": "docs/transition.md",
-      "blocked": [
-        "旧CIの停止",
-        "旧リポジトリのアーカイブ",
-        "Pages公開元の変更"
-      ]
+      "state": "adopted",
+      "scope": "旧リポジトリの凍結",
+      "effect": "履歴はアーカイブに残し、開発と配信はモノレポで行う。",
+      "example": "旧 URL の転送や旧 CI の復帰を配信の前提にしない。",
+      "revisit": "アーカイブの削除や公開先の再変更を検討する場合。",
+      "proof": "docs/transition.md"
     }
   ]
 }

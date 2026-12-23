@@ -6,7 +6,8 @@ import sys
 
 from playwright.sync_api import expect, sync_playwright
 
-from companion import PROJECT_SV
+from catalog import PROJECT_SV
+from releases_index import catalog
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "products/StructuralView/website"))
 from browser_test import choose, compared, diff_row
@@ -53,20 +54,20 @@ def check(browser, versions, lang, locale, base=PROJECT_SV):
     diff_row(page, "MaxAttempts", 2, 3)
     if errors:
         raise AssertionError(errors)
-    print(f"{lang}: legacy docs and Playground URLs, query, fragment and recalculation passed", flush=True)
+    print(f"{lang}: docs and Playground URLs, query, fragment and recalculation passed", flush=True)
     page.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--with-product", action="store_true", help="Check /Immutive/StructuralView/")
     parser.parse_args()
     base = PROJECT_SV
     with sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE_PATH")) as browser:
         response = browser.new_context().request.get(base + "versions.json", fail_on_status_code=True)
         index = response.json()
         versions = index["versions"]
-        if versions[0] != (index["latest"] or "next") or versions[-1] != "next" or len(set(versions)) != len(versions):
+        # A preview can be the default without being a stable release.
+        if index != catalog({version: "" for version in versions if version != "next"}):
             raise ValueError(index)
         print(f"StructuralView published versions at {base}: {versions}", flush=True)
         for lang, locale in [("en", ""), ("ja", "ja/")]:

@@ -9,9 +9,9 @@
 | 製品 | できること | 開発と利用 |
 |---|---|---|
 | StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |
-| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/invariants/) |
-| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [実行例](products/ValueCollections/examples/QuickStart/) |
-| Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
+| Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/Invariants/ja/) |
+| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](https://immutive.github.io/Immutive/ValueCollections/ja/) ・ [API](https://immutive.github.io/Immutive/ValueCollections/ja/api/) ・ [実行例](products/ValueCollections/examples/QuickStart/) |
+| Immutability | 型が持つ可変状態と検査できない外部型を区別する | [ガイド](https://immutive.github.io/Immutive/Immutability/ja/) ・ [診断一覧](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
 
 ## 製品計画と移行
 

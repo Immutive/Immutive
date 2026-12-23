@@ -88,7 +88,7 @@ def check_target(site, pages, source, url):
     return path
 
 
-def check_pages(site, pages, version, packages, invariants=None):
+def check_pages(site, pages, version, packages, invariants=None, *, source_release=False):
     editing = "Immutive.StructuralView.Editing" in packages
     navigation = {}
     for path, page in pages.items():
@@ -164,7 +164,7 @@ def check_pages(site, pages, version, packages, invariants=None):
     require("dotnet run --project website/sample" in guide, "Missing sample run command")
     installs = [line for line in guide if line.startswith("dotnet package add Immutive.")]
     inv_version = invariants["version"] if invariants else version
-    expected = [] if version == "next" else [
+    expected = [] if version == "next" or source_release else [
         f"dotnet package add {name} --version {inv_version if name == 'Immutive.Invariants' else version}"
         for name in packages]
     if invariants:
@@ -264,6 +264,16 @@ def check_coverage(site, pages, meta):
 
 def check(site):
     meta = json.loads((site / "site.json").read_text(encoding="utf-8"))
+    source_release = "sourceVersion" in meta
+    if source_release:
+        from releases import RELEASE
+        require(meta["sourceVersion"] == "next" and RELEASE.fullmatch(meta["version"]) and "invariants" not in meta,
+                "Invalid source-release metadata")
+        with ZipFile(site / "source.zip") as source, ZipFile(site / "sample.zip") as sample:
+            require(source.testzip() is None and "StructuralView.slnx" in source.namelist()
+                    and sample.read("README.md").startswith(f"# StructuralView · {meta['version']}\n".encode())
+                    and b"ProjectReference" in sample.read("website/quickstart/Sample.props"),
+                    "Expected the release checkout and its source-referenced sample")
     editing = "Immutive.StructuralView.Editing" in meta["packages"]
     runtime = site / meta["runtime"]
     require((runtime / "run.js").is_file() and any(runtime.rglob("*.wasm")), "Missing browser runtime")
@@ -277,7 +287,7 @@ def check(site):
         require(not re.search(r"\{\{(code:|github|base|install|packages)", html), f"{path}: unexpanded template")
         page.feed(html)
         page.close()
-    check_pages(site, pages, meta["version"], meta["packages"], meta.get("invariants"))
+    check_pages(site, pages, meta["version"], meta["packages"], meta.get("invariants"), source_release=source_release)
     check_coverage(site, pages, meta)
     size = sum(check_search(site, pages, lang) for lang in ("en", "ja"))
     check_sample(site, editing)

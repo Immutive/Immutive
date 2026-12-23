@@ -18,7 +18,7 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import CSharpLexer
 from branding import REPO, brand, dress_report, product_source, products
-from releases import COMMIT, VERSION
+from releases import COMMIT, VERSION, version_notice
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -207,7 +207,7 @@ def render(out, version, sha, packages, runtime, references, coverage, invariant
             dest.mkdir(parents=True, exist_ok=True)
             position = path_order.index(route) if route in chapters else None
             ctx = dict(lang=lang, t=t, chapters=chapters, groups=groups, route=route, base=base, local=local,
-                       brand=brand, products=products(lang, local, INVARIANTS in packages),
+                       brand=brand, products=products(lang), version_note=version_notice(version, lang),
                        previous=path_order[position-1] if position else None,
                        following=path_order[position+1] if position is not None and position+1 < len(path_order) else None,
                        alternate=base + ("" if ja else "ja/") + (route + "/" if route else ""),

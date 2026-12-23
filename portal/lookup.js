@@ -64,6 +64,10 @@
     if (!r.ok) throw Error("Unavailable");
     return r.json();
   }).then(data => {
+    if (data.some(row => row[2] === "candidate")) {
+      labels.candidate = ja ? "品質評価の候補" : "Quality candidates";
+      stage.add(new Option(labels.candidate, "candidate"));
+    }
     entries = data.map(row => ({row, heading:normalize(row[0]), body:normalize([row[0],row[1],row[4]].join(" "))}));
     const refresh = () => {limit = 8; show();};
     query.oninput = stage.onchange = refresh;

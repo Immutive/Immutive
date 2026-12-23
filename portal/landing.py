@@ -1,4 +1,4 @@
-"""Task-oriented entry shared by Pages and the four-product preview."""
+"""Task-oriented entry for all four libraries."""
 from html import escape
 import re
 
@@ -54,7 +54,7 @@ def task_icon(name):
             f'stroke-linejoin="round">{drawings[name]}</svg>')
 
 
-def start(lang, home, other, info, products, demo, companion=False):
+def start(lang, home, other, info, products, demo, badges):
     def t(ja, en):
         return ja if lang == "ja" else en
 
@@ -65,15 +65,13 @@ def start(lang, home, other, info, products, demo, companion=False):
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
-        badge = ""
-        if name == "Immutability":
-            badge = '<span class="badge">' + t("開発中", "Preview") + '</span>'
+        badge = badges[name]
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
 <div class="destination">{badge}{link(href, name, True)}</div></div>""")
     combine = t("注文管理なら、Invariants で数量を検証し、ValueCollections で明細を保持し、StructuralView で変更箇所を表示できます。各製品は単独でも使えます。",
                 "For an order, use Invariants to validate quantities, ValueCollections to store line items, and StructuralView to show changes. You can adopt each library independently.")
-    return f"""{header(lang, home, other, products=products, companion=companion)}
+    return f"""{header(lang, home, other, products=products, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">
 <div><h1>{heading}</h1><p>{intro}</p>
