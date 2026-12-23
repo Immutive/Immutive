@@ -1,31 +1,27 @@
-"""Run the organization's existing retention planner on synthetic data only."""
+"""Run the local retention planner on synthetic data only."""
 import argparse
 from hashlib import sha256
-import importlib.util
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from route import manifest, require
+if __package__:
+    from .route import manifest, require
+    from . import rc_retention as policy
+else:
+    from route import manifest, require
+    import rc_retention as policy
 
 PLANNER = "10a5bab2cea7174df3003968d5af381e6d47cf41c482a99db92a3db5f96d0426"
 
 
-def rehearse(source):
-    data = (source / "tools/rc_retention.py").read_bytes().replace(b"\r\n", b"\n")
-    require(sha256(data).hexdigest() == PLANNER, "Review changed planner before testing")
-    with TemporaryDirectory() as directory:
-        file = Path(directory) / "simulation.py"
-        file.write_bytes(data)
-        spec = importlib.util.spec_from_file_location("simulation", file)
-        policy = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(policy)
+def rehearse(source=None):
+    # Optional historical checkout is only read to verify the previously reported input.
+    # Do not import or execute code from another repository.
+    if source is not None:
+        data = (source / "tools/rc_retention.py").read_bytes().replace(b"\r\n", b"\n")
+        require(sha256(data).hexdigest() == PLANNER, "Historical planner differs")
     expected = {name: tuple(item["packages"]) for name, item in manifest().items()}
-    require(policy.GROUPS == {k: v for k, v in expected.items() if k != "immutability"},
-            "Review scope for new product or new group")
-    # This private module has no registry client. Exercise one extra group only
-    # in memory, leaving the organization's definition and permissions untouched.
-    policy.GROUPS = expected
+    require(policy.GROUPS == expected, "Review scope for new product or new group")
     summary = {}
     for name, packages in expected.items():
         for count in (9, 10, 11, 12):
@@ -42,5 +38,5 @@ def rehearse(source):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("path", type=Path, help="Local checkout of the organization .github repository")
+    parser.add_argument("path", type=Path, nargs="?", help="Optional historical organization checkout (hash check only)")
     print(json.dumps(rehearse(parser.parse_args().path)))
