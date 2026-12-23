@@ -86,9 +86,13 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             token.ThrowIfCancellationRequested();
             if (depth >= 64) return State.Unknown;
             if (symbol.TypeKind == TypeKind.Enum || scalars.Contains(symbol) ||
-                symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal
-                or SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_Double
-                or SpecialType.System_String)
+                symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char
+                or SpecialType.System_Byte or SpecialType.System_SByte
+                or SpecialType.System_Int16 or SpecialType.System_UInt16
+                or SpecialType.System_Int32 or SpecialType.System_UInt32
+                or SpecialType.System_Int64 or SpecialType.System_UInt64
+                or SpecialType.System_Single or SpecialType.System_Double
+                or SpecialType.System_Decimal or SpecialType.System_String)
                 return State.Verified;
             if (symbol is IArrayTypeSymbol) return State.Mutable;
             if (symbol is not INamedTypeSymbol type) return State.Unknown;

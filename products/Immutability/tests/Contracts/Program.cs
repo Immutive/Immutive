@@ -39,6 +39,24 @@ var cases = new Dictionary<string,int>{
     ["Safe"]=0,["Unsafe"]=2,["Setter"]=2,["Cache"]=2,["Unknown"]=1,
     ["External"]=1,["Link"]=0,["Open"]=1,["Child"]=1,["Transit"]=2};
 await Verify(compilation,cases);
+
+var packets = Generate(compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText("""
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Immutive.Immutability;
+[Immutable] sealed record Scalars(byte B, sbyte S, short I16, ushort U16, uint U32, ulong U64, char Symbol, float Ratio);
+[Immutable] sealed record Packet(ImmutableArray<byte> Payload);
+[Immutable] sealed record WritablePacket(byte[] Payload);
+[Immutable] sealed record Segments(ImmutableArray<byte[]> Payload);
+[Immutable] sealed record ExternalPacket(ImmutableArray<IReadOnlyList<byte>> Payload);
+""")));
+foreach (var error in packets.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
+    throw new Exception(error.ToString());
+await Verify(packets, new()
+{
+    ["Scalars"] = 0, ["Packet"] = 0, ["WritablePacket"] = 2, ["Segments"] = 2, ["ExternalPacket"] = 1
+});
+
 foreach(var file in new[]{"Legacy","Orders","Shipment","Stock","ShippingNotice"})
 {
     var text=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,file+".txt"));

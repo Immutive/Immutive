@@ -31,7 +31,7 @@ python3 eng/test_route.py
 ## 単一製品の候補を照合する
 
 ```sh
-python3 eng/route.py --candidate immutability --version 1.0.0-rc.1 \
+python3 eng/route.py --candidate immutability --version 1.0.0-preview.1 \
   --head "$(git rev-parse HEAD)" --feed "$CANDIDATE_DIR"
 ```
 

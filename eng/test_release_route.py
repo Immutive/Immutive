@@ -14,7 +14,37 @@ from eng import release_route as rr, route
 from products.Immutability.eng import verify_package as analyzer
 
 
+def passed_diagnostics(row):
+    cases = analyzer.EXPECTED
+    runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=analyzer.counts(cases))
+            for sdk, tfm in analyzer.SDKS]
+    totals = {k: sum(run["counts"][k] for run in runs) for k in runs[0]["counts"]}
+    return dict(id=row["id"], version=row["version"], commit=row["commit"], repository=route.REPOSITORY,
+                sha256=row["sha256"], passed=True, sdks=runs, totals=totals)
+
+
 class Destinations(unittest.TestCase):
+    def test_only_the_reviewed_immutability_preview_goes_to_github_releases(self):
+        version = "1.0.0-preview.1"
+        tag = "immutability/v" + version
+        self.assertEqual(rr.target(route.IMM, version, "github-release", ["valuecollections/v1.0.3"]), tag)
+        self.assertIsNone(rr.target(route.IMM, version, "rehearsal", []))
+        for key, number, destination, tags in [
+            (route.IMM, version, "nuget.org", []),
+            (route.IMM, version, "github-packages", []),
+            (route.IMM, version, "github-release", [tag]),
+            (route.IMM, version, "github-release", ["immutability/v1.0.0"]),
+            (route.IMM, version, "github-release", ["immutability/v1.0.0-preview.2"]),
+            (route.IMM, "1.0.0-preview.2", "github-release", []),
+            (route.IMM, "1.0.0-rc.1", "github-release", []),
+            (route.VC, version, "rehearsal", []),
+            (route.VC, version, "github-release", []),
+            (route.INV, version, "github-release", []),
+            (route.SV, version, "github-release", []),
+        ]:
+            with self.subTest(key=key, version=number, destination=destination, tags=tags), self.assertRaises(ValueError):
+                rr.target(key, number, destination, tags)
+
     def test_new_stable_and_rc(self):
         for destination in ("github-release", "nuget.org"):
             self.assertEqual(rr.target(route.VC, "1.0.10", destination, ["valuecollections/v1.0.9"]),
@@ -107,12 +137,8 @@ class Transfer(unittest.TestCase):
         row, = self.entries[route.IMM]
         self.assertEqual(package.name, f"{route.IMM_ID}.{row['version']}.nupkg")
         self.assertEqual(package.read_bytes(), (self.feed / package.name).read_bytes())
-        cases = analyzer.EXPECTED
-        runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=analyzer.counts(cases))
-                for sdk, tfm in analyzer.SDKS]
-        totals = {k: sum(run["counts"][k] for run in runs) for k in runs[0]["counts"]}
-        result = dict(id=row["id"], version=row["version"], commit=commit, repository=route.REPOSITORY,
-                      sha256=sha256(package.read_bytes()).hexdigest(), passed=True, sdks=runs, totals=totals)
+        self.assertEqual(sha256(package.read_bytes()).hexdigest(), row["sha256"])
+        result = passed_diagnostics(row)
         output.write_bytes(rr.report.encode(result | getattr(self, "invalid", {})))
 
     @patch.dict("os.environ", GH_TOKEN="test", GITHUB_TOKEN="test")

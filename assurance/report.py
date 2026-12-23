@@ -32,7 +32,7 @@ def packed(products, feed, commit):
         xml = ET.parse(ROOT / product["root"] / "Directory.Build.props")
         field = "InvariantsVersion" if group == "invariants" else "Version"
         version = xml.findtext("PropertyGroup/" + field)
-        require(re.fullmatch(route.CANDIDATE, version or ""), f"Invalid version for {group}")
+        require(route.candidate_version(group, version), f"Invalid version for {group}")
         with TemporaryDirectory() as directory:
             target = Path(directory)
             files = {}

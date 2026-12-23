@@ -20,10 +20,16 @@ DESTINATIONS = ("rehearsal", "github-release", "nuget.org", "github-packages")
 def target(key, version, destination, tags):
     """Reserve no name. Reject reuse of any stable version in the known history."""
     product = route.manifest()[key]
-    require(destination in DESTINATIONS and re.fullmatch(route.CANDIDATE, version), "Invalid request")
+    require(destination in DESTINATIONS and route.candidate_version(key, version), "Invalid request")
     if destination == "rehearsal":
         return None
-    require(key != route.IMM and not version.startswith("0."), "Development only")
+    prefix = product["tagPrefix"]
+    if key == route.IMM:
+        require(version == route.IMM_PREVIEW and destination == "github-release",
+                "Immutability permits only its first GitHub pre-release")
+        require(not any(t.startswith(prefix) for t in tags), "Review existing Immutability tags")
+        return prefix + version
+    require(not version.startswith("0."), "Development only")
     is_rc = destination == "github-packages"
     pattern = route.VERSION + (r"-rc\.[1-9][0-9]*" if is_rc else "")
     require(re.fullmatch(pattern, version), "Unexpected channel for this version")
@@ -31,7 +37,6 @@ def target(key, version, destination, tags):
         minimum = route.read(route.ROOT / route.SV_ROOT / "eng/products.json")[key]["invariantsMinimum"]
         require(re.fullmatch(route.VERSION, minimum) and not minimum.startswith("0."),
                 "Check the released Invariants floor")
-    prefix = product["tagPrefix"]
     known = [name[len(prefix):] for name in tags if name.startswith(prefix)]
     legacy = {route.SV: "StructuralView", route.VC: "ValueCollections"}
     if key in legacy:
@@ -65,7 +70,7 @@ def checked_main(key, commit, fetch=upstream.get):
             label = f"verify ({product}, {system})"
             job, = [j for j in jobs["jobs"] if j["name"] == label]
             require(job["conclusion"] == "success" and job["head_sha"] == commit, "Missing " + label)
-    print(f"PASS main {route.REPOSITORY}/actions/runs/{run['id']}")
+    return f"{route.REPOSITORY}/actions/runs/{run['id']}"
 
 
 def inventory(feed, commit):
@@ -179,7 +184,7 @@ def release_notes(folder, expected, key, version, commit, tags):
     product = route.manifest()[key]
     title = product["packages"][0].removeprefix("Immutive.")
     prefix = product["tagPrefix"]
-    prior = [t for t in tags if t.startswith(prefix)]
+    prior = [t for t in tags if t.startswith(prefix) and re.fullmatch(route.VERSION, t[len(prefix):])]
     previous = max(prior, key=lambda t: tuple(map(int, t[len(prefix):].split("."))), default=None)
     lines = [
         f"# {title} {version}", "",
@@ -194,6 +199,9 @@ def release_notes(folder, expected, key, version, commit, tags):
         f"- Tag: `{prefix}{version}`",
         f"- [Source]({route.REPOSITORY}/tree/{commit}/{product['root']}) · `{commit}`",
     ]
+    if version == route.IMM_PREVIEW:
+        lines[2] = ("**下書き・プレリリース / Draft · Pre-release** · GitHub Releases の添付ファイルのみ。"
+                    " GitHub Release assets only. No GitHub Packages or NuGet.org distribution.")
     if previous:
         lines.append(f"- [Compare from {previous}]({route.REPOSITORY}/compare/{previous}...{commit})")
     lines += [
@@ -224,7 +232,7 @@ def main():
     tags = git("tag", "--list").splitlines()
     if args.check_main:
         require(args.action == "prepare" and args.product, "Expected a single product")
-        checked_main(args.product, args.commit)
+        print("PASS main", checked_main(args.product, args.commit))
     if args.action == "rehearse":
         require(args.feed and not any((args.out, args.product, args.destination, args.digest, args.version)),
                 "Rehearsal takes only the commit and feed")

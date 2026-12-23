@@ -19,6 +19,7 @@ PRODUCT = "products/Immutability"
 PROJECT = "src/Immutive.Immutability"
 PACKAGE = "Immutive.Immutability"
 VERSION = ET.parse(ROOT / PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
+CONTRACT_GROUPS = [(15, 11), (5, 3), (2, 0), (3, 1), (8, 0), (2, 1), (1, 0)]
 
 
 def run(root, *cmd):
@@ -56,7 +57,7 @@ def contracts(root, framework):
     log = run(root, "dotnet", "run", "--project", "tests/Contracts", "--no-restore",
               "-c", "Release", "-f", framework)
     results = re.findall(r"^PASS ([0-9.]+) types=(\d+) diagnostics=(\d+)", log, re.M)
-    if [(int(n), int(c)) for _, n, c in results] != [(15,11),(2,0),(3,1),(8,0),(2,1),(1,0)]:
+    if [(int(n), int(c)) for _, n, c in results] != CONTRACT_GROUPS:
         raise RuntimeError(log)
     return results[0][0]
 
@@ -83,7 +84,8 @@ def candidate(layout, root, work, tree):
     data.update(timestamp=git(root, "log", "-1", "--pretty=%ct"), stage="candidate", layout=layout, first=FIRST, synthetic_commit=layout == "split",
                 source_commit=git(ROOT, "rev-parse", "HEAD"), product_tree=tree,
                 package_bytes=next(feed.glob("*.nupkg")).stat().st_size,
-                os=platform.system(), contract_runtimes=runtimes, contracts_per_runtime=31,
+                os=platform.system(), contract_runtimes=runtimes,
+                contracts_per_runtime=sum(n for n, _ in CONTRACT_GROUPS),
                 run_id=os.environ.get("GITHUB_RUN_ID"), coverage=None,
                 exclusions=["registry", "IDE", "Windows", "AOT", "published compatibility", "line/branch coverage"],
                 contracts_and_pack_s=round(packed-start,4), package_gate_s=round(verified-packed,4))
