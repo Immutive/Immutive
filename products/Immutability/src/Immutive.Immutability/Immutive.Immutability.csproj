@@ -7,7 +7,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Immutive.Immutability.Analyzers</AssemblyName>
     <PackageId>Immutive.Immutability</PackageId>
-    <Description>Opt-in C# diagnostics for mutable and unverified instance state. Development candidate.</Description>
+    <Description>Mark C# types with [Immutable] to detect mutable instance state (IMM001) and distinguish it from unverified state (IMM002) at build time.</Description>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/Immutability</PackageProjectUrl>
+    <PackageTags>roslyn;analyzer;immutability;immutable;csharp;source-generator</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>

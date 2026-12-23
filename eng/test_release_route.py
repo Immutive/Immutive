@@ -2,13 +2,16 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from assurance.test_report import COMMIT, sample
 from eng import release_route as rr, route
+from products.Immutability.eng import verify_package as analyzer
 
 
 class Destinations(unittest.TestCase):
@@ -17,6 +20,7 @@ class Destinations(unittest.TestCase):
             self.assertEqual(rr.target(route.VC, "1.0.10", destination, ["valuecollections/v1.0.9"]),
                              "valuecollections/v1.0.10")
         self.assertIsNone(rr.target(route.VC, "1.0.3-rc.2", "github-packages", []))
+        self.assertIsNone(rr.target(route.IMM, "1.0.0-rc.1", "rehearsal", []))
 
     def test_old_duplicate_and_cross_channel(self):
         for key, version, where, tags in [
@@ -29,6 +33,10 @@ class Destinations(unittest.TestCase):
             (route.VC, "1.0.4", "github-packages", []),
             (route.VC, "1.0.4-rc.1", "nuget.org", []),
             (route.IMM, "1.0.0", "nuget.org", []),
+            (route.IMM, "1.0.0", "github-release", []),
+            (route.IMM, "1.0.0-rc.1", "nuget.org", []),
+            (route.IMM, "1.0.0", "github-packages", []),
+            (route.IMM, "1.0.0-rc.1", "github-packages", []),
             (route.INV, "0.4.0", "github-release", []),
             (route.VC, "1.0.3", "local-copy", []),
         ]:
@@ -85,7 +93,32 @@ class Transfer(unittest.TestCase):
     def check(self, digest, key=route.VC, version=None, destination="rehearsal", commit=COMMIT):
         rr.verify(self.out, digest, key, version or self.version, destination, commit, [])
 
-    def test_isolated_groups(self):
+    def run_verifier(self, command, *, cwd, check, env):
+        self.assertTrue(check)
+        self.assertEqual(cwd, route.ROOT / route.ROOTS[route.IMM])
+        self.assertNotIn("GH_TOKEN", env)
+        self.assertNotIn("GITHUB_TOKEN", env)
+        self.assertEqual(command[:3], [sys.executable, "-B", "eng/verify_package.py"])
+        packages, commit, output = command[3:]
+        self.assertEqual(commit, COMMIT)
+        self.assertTrue(packages.is_absolute())
+        self.assertNotEqual(packages, self.feed)
+        package, = packages.iterdir()
+        row, = self.entries[route.IMM]
+        self.assertEqual(package.name, f"{route.IMM_ID}.{row['version']}.nupkg")
+        self.assertEqual(package.read_bytes(), (self.feed / package.name).read_bytes())
+        cases = analyzer.EXPECTED
+        runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=analyzer.counts(cases))
+                for sdk, tfm in analyzer.SDKS]
+        totals = {k: sum(run["counts"][k] for run in runs) for k in runs[0]["counts"]}
+        result = dict(id=row["id"], version=row["version"], commit=commit, repository=route.REPOSITORY,
+                      sha256=sha256(package.read_bytes()).hexdigest(), passed=True, sdks=runs, totals=totals)
+        output.write_bytes(rr.report.encode(result | getattr(self, "invalid", {})))
+
+    @patch.dict("os.environ", GH_TOKEN="test", GITHUB_TOKEN="test")
+    @patch.object(rr.subprocess, "run")
+    def test_isolated_groups(self, run):
+        run.side_effect = self.run_verifier
         for key, entries in self.entries.items():
             self.out = self.root / key
             version = entries[0]["version"]
@@ -95,6 +128,51 @@ class Transfer(unittest.TestCase):
             self.assertIs(data["publication"], False)
             self.assertEqual(len(data["sha256"]), 6 if key == route.SV else 1)
             self.assertEqual(len(data["quality"]), len(data["sha256"]))
+        run.assert_called_once()
+        path = self.root / route.IMM / "quality" / f"{route.IMM_ID}.json"
+        row = json.loads(path.read_bytes())
+        self.assertEqual(row["checks"]["package_diagnostics"], "pass")
+        self.assertEqual(row["checks"]["contracts"], "unverified")
+        self.assertEqual(row["package_diagnostics"]["sha256"], row["sha256"])
+        self.assertEqual(len(row["package_diagnostics"]["sdks"]), len(analyzer.SDKS))
+        self.assertEqual(row["package_diagnostics"]["sdks"][0]["actual"]["View"], "IMM002")
+
+    def test_mismatched_or_failed_diagnostics_stop_rehearsal(self):
+        version = self.entries[route.IMM][0]["version"]
+        with patch.object(rr.subprocess, "run", side_effect=self.run_verifier):
+            for change in ({"passed": False}, {"sha256": "0"*64}, {"commit": "b"*64},
+                           {"id": route.COLL}, {"version": "99.0.0"}, {"sdks": []}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    self.invalid = change
+                    self.prepare(route.IMM, version)
+                self.assertFalse(self.out.exists())
+        with patch.object(rr.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "verify")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.prepare(route.IMM, version)
+        self.assertFalse(self.out.exists())
+
+    def test_verify_requires_bound_diagnostics_even_with_a_rewritten_digest(self):
+        version = self.entries[route.IMM][0]["version"]
+        with patch.object(rr.subprocess, "run", side_effect=self.run_verifier):
+            self.prepare(route.IMM, version)
+        path = self.out / "quality" / f"{route.IMM_ID}.json"
+        original = path.read_bytes()
+        manifest = self.out / "release.json"
+        data = json.loads(manifest.read_bytes())
+        for change in ("missing", "partial", "changed"):
+            row = json.loads(original)
+            runs = row["package_diagnostics"]["sdks"]
+            if change == "missing":
+                row.pop("package_diagnostics")
+            elif change == "partial":
+                runs.pop()
+            else:
+                runs[0]["expected"]["View"] = runs[0]["actual"]["View"] = "IMM001"
+            path.write_bytes(rr.report.encode(row))
+            data["quality"][path.name] = sha256(path.read_bytes()).hexdigest()
+            manifest.write_bytes(rr.report.encode(data))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.check(sha256(manifest.read_bytes()).hexdigest(), route.IMM, version)
 
     def test_mismatched_request_or_identity(self):
         with self.assertRaises(ValueError):

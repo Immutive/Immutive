@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRST = os.environ.get("FIRST_LAYOUT", "mono")
@@ -17,7 +18,7 @@ if FIRST not in ("mono", "split"):
 PRODUCT = "products/Immutability"
 PROJECT = "src/Immutive.Immutability"
 PACKAGE = "Immutive.Immutability"
-VERSION = "0.1.0-dev.1"
+VERSION = ET.parse(ROOT / PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 
 
 def run(root, *cmd):

@@ -12,7 +12,7 @@ main の手動実行で、製品キー、開発ツリーに設定済みの版、
 | `github-release` / `nuget.org` | 製品別の正式タグ案と1.x以上の安定版。StructuralView は6 ID 全てを同じ版で扱い、Invariants の安定版下限を要求する |
 | `github-packages` | 1.x以上の `X.Y.Z-rc.N` だけ。非公開を前提に原本をここから共有しない。安定版に転用しない |
 
-開発段階の Immutability はリハーサルに限る。旧 StructuralView 0.4.0 と ValueCollections 1.0.2 を含む旧版は [移行時の記録](../eng/cutover.json) で照合する。モノレポの製品別タグと合わせ、同版以下の安定版・その RC を外部用候補から除外する。
+[Immutability の初回候補](immutability-release.md)はリハーサルに限る。配布用に取り分けた nupkg を両 SDK で復元し、診断結果を品質 JSON に記録する。一般利用者向け GitHub Packages の公開方法は別に決める。旧 StructuralView 0.4.0 と ValueCollections 1.0.2 を含む旧版は [移行時の記録](../eng/cutover.json) で照合する。モノレポの製品別タグと合わせ、同版以下の安定版・その RC を外部用候補から除外する。
 
 PR と main でこの経路を変更すると、9パッケージを一度作り、Source Link、利用側、最低依存版と上位版を検査する。4製品の各候補を分離して再照合し、原本は残さない。手動実行で外部用候補を選んだ場合は、main 先端の製品別 CI で対象の Ubuntu と Windows が成功したことも照合する。Invariants では StructuralView の成功も必要。対象検査が省略されたコミットは受け付けない。
 
@@ -28,14 +28,14 @@ commit=$(git rev-parse HEAD)
 python3 eng/integrate.py --feed "$work/feed"
 python3 eng/mixed_trial.py --feed "$work/feed"
 python3 eng/release_route.py prepare --feed "$work/feed" --out "$work/review" \
-  --commit "$commit" --product immutability --version 0.1.0-dev.1 --destination rehearsal
+  --commit "$commit" --product immutability --version 1.0.0-rc.1 --destination rehearsal
 ```
 
 受け手は再 pack しない。引き継いだディレクトリを `review` に、成功した実行のサマリーから別途取得した release.json の SHA-256 を `digest` に設定する。製品・版・想定先も承認対象と照合する。外部用の準備を手元で再現するときは作成時に `--check-main` を付ける。
 
 ```sh
 python3 eng/release_route.py verify --out "$review" --digest "$digest" \
-  --commit "$commit" --product immutability --version 0.1.0-dev.1 --destination rehearsal
+  --commit "$commit" --product immutability --version 1.0.0-rc.1 --destination rehearsal
 ```
 
 `release.json` は製品、コミット、版、想定先、タグ案、各 nupkg と [候補品質記録](../assurance/README.md) のハッシュを固定する。品質記録の未確認項目を合格にしない。原本の紛失・期限切れ・不一致時は保留し、新しい候補を改めて検査する。

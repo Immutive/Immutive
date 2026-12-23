@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -76,6 +77,35 @@ def inventory(feed, commit):
     return entries
 
 
+def package_diagnostics(packages, commit, output):
+    """Run the product's offline SDK consumers on the exact staged analyzer."""
+    # The workflow token is only needed for main CI checks, never by a consumer build.
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    subprocess.run([sys.executable, "-B", "eng/verify_package.py", packages.resolve(), commit, output.resolve()],
+                   cwd=route.ROOT / route.ROOTS[route.IMM], check=True, env=env)
+    return json.loads(output.read_bytes(), object_pairs_hook=route.unique)
+
+
+def check_diagnostics(row):
+    """Verify the recorded results without running code from a received bundle."""
+    from products.Immutability.eng import verify_package as analyzer
+
+    result = row.get("package_diagnostics")
+    require(isinstance(result, dict) and result.get("passed") is True
+            and row.get("checks", {}).get("package_diagnostics") == "pass"
+            and result.get("repository") == route.REPOSITORY
+            and all(result.get(k) == row[k] for k in ("id", "version", "commit", "sha256")),
+            "Missing or stale package diagnostics")
+    # Use the checked-out product's case matrix, not the bundle's own definition of success.
+    cases = analyzer.EXPECTED
+    counts = analyzer.counts(cases)
+    runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=counts)
+            for sdk, tfm in analyzer.SDKS]
+    require(runs and cases and result.get("sdks") == runs
+            and result.get("totals") == {k: n * len(runs) for k, n in counts.items()},
+            "Incomplete or failed SDK diagnostics")
+
+
 def describe(folder, key, version, destination, commit, tags):
     spec = route.manifest()
     tag = target(key, version, destination, tags)
@@ -94,6 +124,8 @@ def describe(folder, key, version, destination, commit, tags):
         require(row["product"] == key and row["id"] == name and row["version"] == version
                 and row["commit"] == commit and row["stage"] == "candidate"
                 and row["publication"] is False and row["sha256"] == digest, "Stale package evidence")
+        if key == route.IMM:
+            check_diagnostics(row)
         hashes[path.name] = sha256(data).hexdigest()
     return report.encode(dict(metadata, schema=1, destination=destination, quality=hashes,
                               repository=route.REPOSITORY, status="review-required"))
@@ -128,6 +160,10 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
             data = path.read_bytes()
             require(sha256(data).hexdigest() == row["sha256"], "Feed changed after testing")
             (folder / "packages" / path.name).write_bytes(data)
+            if key == route.IMM:
+                target(key, version, destination, tags)
+                result = package_diagnostics(folder / "packages", commit, Path(work) / "diagnostics.json")
+                row = dict(row, package_diagnostics=result, checks=dict(row["checks"], package_diagnostics="pass"))
             (folder / "quality" / (name + ".json")).write_bytes(report.encode(row))
         manifest = describe(folder, key, version, destination, commit, tags)
         (folder / "release.json").write_bytes(manifest)

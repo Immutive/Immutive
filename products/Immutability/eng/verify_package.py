@@ -12,10 +12,12 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 ID = "Immutive.Immutability"
-VERSION = "0.1.0-dev.1"
+PRODUCT = Path(__file__).resolve().parents[1]
+VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 PACKAGE = f"{ID}.{VERSION}.nupkg"
 DLL = f"analyzers/dotnet/cs/{ID}.Analyzers.dll"
 REPOSITORY = "https://github.com/Immutive/Immutive"
+PROJECT_URL = REPOSITORY + "/tree/main/products/Immutability"
 SDKS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
 MUTABLE, UNKNOWN = "IMM001", "IMM002"
 MESSAGES = {
@@ -62,6 +64,12 @@ CASES = {
     "Unverified": (UNKNOWN, "[Immutable] sealed record Unverified(ValueLike Value);"),
     "Setter": (MUTABLE, "[Immutable] sealed class Setter { public int X { get; set; } }"),
     "Cache": (MUTABLE, "[Immutable] sealed class Cache { private int n; public int Next() => ++n; }"),
+    "Signal": (MUTABLE, "[Immutable] sealed class Signal { public event Action? Changed; public void Notify() => Changed?.Invoke(); }"),
+    "SignalOwner": (MUTABLE, "[Immutable] sealed record SignalOwner(Signal Value);"),
+    "StaticSignal": (None, "[Immutable] sealed class StaticSignal { public static event Action? Changed; public static void Notify() => Changed?.Invoke(); }"),
+    "CustomSignal": (None, "[Immutable] sealed class CustomSignal { public event Action Changed { add {} remove {} } }"),
+    "PartialSignal": (None, "[Immutable] sealed partial class PartialSignal { public partial event Action Changed; public partial event Action Changed { add {} remove {} } }"),
+    "PartialState": (MUTABLE, "[Immutable] sealed partial class PartialState { public int[] Items { get; } = []; }"),
     "Mixed": (MUTABLE, "[Immutable] sealed record Mixed(ValueLike Unverified, List<int> Items);"),
     "Point": (None, "[Immutable] readonly struct Point { public readonly int X; public Point(int x) => X = x; }"),
     "Alias": (MUTABLE, "[Immutable] readonly ref struct Alias { public readonly ref int Value; public Alias(ref int x) { Value = ref x; } }"),
@@ -108,9 +116,12 @@ def inspect_package(feed, commit):
         check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
         root = ET.fromstring(archive.read(spec))
         metadata, = root.findall("{*}metadata")
-        for field, expected in (("id", ID), ("version", VERSION)):
+        for field, expected in (("id", ID), ("version", VERSION), ("projectUrl", PROJECT_URL),
+                                ("license", "MIT"), ("readme", "README.md"), ("developmentDependency", "true")):
             value, = metadata.findall("{*}" + field)
             check(value.text == expected, f"Unexpected {field}")
+        for name in ("README.md", "LICENSE"):
+            check(name in names and archive.read(name) == (PRODUCT / name).read_bytes(), f"Wrong {name}")
         repo, = metadata.findall("{*}repository")
         check(repo.get("url") == REPOSITORY and repo.get("commit") == commit, "Repository mismatch")
         check(not root.findall(".//{*}dependency"), "Analyzer must have no package dependencies")
@@ -140,8 +151,12 @@ def parse_sarif(report):
         loc, = item["locations"]
         location = loc["physicalLocation"]
         check(location["artifactLocation"]["uri"].split("/")[-1] == "Models.cs", str(item))
-        name = LINES.get(location["region"]["startLine"])
+        region = location["region"]
+        name = LINES.get(region["startLine"])
         check(name and item["message"]["text"] == name + " " + MESSAGES[code], str(item))
+        start = re.search(r"\b" + name + r"\b", CASES[name][1]).start() + 1
+        check(region["startColumn"] == start and region["endColumn"] == start + len(name)
+              and region["endLine"] == region["startLine"], f"Expected the identifier of {name}: {region}")
         check(actual[name] is None, f"Duplicate compiler event: {item}")
         actual[name] = code
     return actual
@@ -149,6 +164,8 @@ def parse_sarif(report):
 
 def readme_example(markdown):
     """Keep the advertised diagnostics tied to the compiled cases and their source order."""
+    check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in markdown,
+          "README must reference this exact analyzer package")
     snippet = markdown.split("```csharp\n", 1)[1].split("```", 1)[0]
     rows = [line.split("//") for line in snippet.splitlines() if line.startswith("[Immutable]")]
     actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
@@ -160,6 +177,8 @@ def self_tests():
     """Mutate synthetic packages and logs. Never change the supplied feed."""
     sha = "1" * 40
     xml = (f'<package><metadata><id>{ID}</id><version>{VERSION}</version>'
+           f'<projectUrl>{PROJECT_URL}</projectUrl><license>MIT</license>'
+           '<readme>README.md</readme><developmentDependency>true</developmentDependency>'
            f'<repository url="{REPOSITORY}" commit="{sha}"/></metadata></package>')
     rejected = 0
 
@@ -179,6 +198,8 @@ def self_tests():
             with ZipFile(feed / PACKAGE, "w") as archive:
                 archive.writestr(ID + ".nuspec", spec)
                 archive.writestr(dll, b"MZ")
+                for name in ("README.md", "LICENSE"):
+                    archive.write(PRODUCT / name, name)
                 if extra:
                     archive.writestr(extra, b"MZ")
             inspect_package(feed, sha)
@@ -191,7 +212,8 @@ def self_tests():
         reject(fixture)
         (feed / "extra.nupkg").unlink()
         reject(lambda: fixture(xml.replace(ID, "Other")))
-        reject(lambda: fixture(xml.replace(VERSION, "1.0.0")))
+        reject(lambda: fixture(xml.replace(VERSION, "0.0.0-invalid")))
+        reject(lambda: fixture(xml.replace(PROJECT_URL, REPOSITORY)))
         reject(lambda: fixture(xml.replace(REPOSITORY, "https://example.invalid")))
         reject(lambda: fixture(xml.replace("</metadata>", '<dependencies><dependency id="X"/></dependencies></metadata>')))
         reject(lambda: fixture(dll="other.dll"))
@@ -199,9 +221,11 @@ def self_tests():
         reject(lambda: fixture(extra="analyzers/dotnet/cs/Unexpected.dll"))
 
     def event(row, name, code):
+        start = re.search(r"\b" + name + r"\b", CASES[name][1]).start() + 1
         return {"level": "warning", "ruleId": code, "message": {"text": name + " " + MESSAGES[code]},
                 "locations": [{"physicalLocation": {"artifactLocation": {"uri": "Models.cs"},
-                                                     "region": {"startLine": row}}}]}
+                    "region": {"startLine": row, "endLine": row,
+                               "startColumn": start, "endColumn": start + len(name)}}}]}
 
     def parse(items):
         return parse_sarif({"runs": [{"results": items}]})
@@ -211,6 +235,8 @@ def self_tests():
     reject(lambda: parse(sample + sample))
     reject(lambda: parse([{"level": "warning", "ruleId": "AD0001"}]))
     reject(lambda: parse([event(min(LINES), "OptedIn", MUTABLE)]))
+    sample[0]["locations"][0]["physicalLocation"]["region"]["startColumn"] = 1
+    reject(lambda: parse(sample))
     check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
     return rejected + 3
 
@@ -228,6 +254,8 @@ def consume(feed, sha256, sdk, tfm):
         ET.SubElement(sources, "clear")
         ET.SubElement(sources, "add", key="local", value=str(feed))
         ET.ElementTree(config).write(root / "NuGet.Config")
+        # Generated declarations can precede the annotated declaration in the user's file.
+        (root / "A.Generated.cs").write_text("// <auto-generated/>\nsealed partial class PartialState {}\n")
         (root / "Models.cs").write_text(SOURCE)
         (root / "Consumer.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -268,7 +296,7 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     check(args.feed.is_absolute(), "Expected absolute feed path")
-    readme_example((Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8"))
+    readme_example((PRODUCT / "README.md").read_text(encoding="utf-8"))
     tests = self_tests()
     digest = inspect_package(args.feed, args.commit)
     sdks = [consume(args.feed, digest, *target) for target in SDKS]

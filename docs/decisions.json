@@ -29,6 +29,16 @@
       "proof": "docs/transition.md"
     },
     {
+      "id": "immutability-delivery",
+      "state": "hold",
+      "scope": "Immutive.Immutability の初回配布",
+      "effect": "一般向け GitHub Packages を目標とし、現在の候補はローカルで照合する。",
+      "example": "公開パッケージの利用者も復元に認証が必要。非公開 RC 用の自動削除を適用しない。",
+      "revisit": "公開方法、権限、対象版、保証範囲、検査結果を確認した時点。NuGet.org は安定後に別途判断する。",
+      "proof": "docs/immutability-release.md",
+      "blocked": ["Immutability の登録と公開範囲の変更"]
+    },
+    {
       "id": "distribution",
       "state": "hold",
       "scope": "配布権限とレジストリ",
