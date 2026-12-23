@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from route import manifest, SV, VC, INV, IMM, ROOT
 
 
-def check(key):
+def check(key, release_packages=None):
     product = ROOT / manifest()[key]["root"]
 
     def run(*args, cwd=product):
@@ -26,16 +26,20 @@ def check(key):
         contracts("InvariantsContracts")
         contracts("InvariantsEditingContracts")
     elif key == IMM:
-        if sys.platform == "linux":
-            run(sys.executable, "-u", "eng/candidate.py", cwd=ROOT)
-        else:
-            contracts("Contracts")
-            # Check the real analyzer in clean Windows SDK consumers as well.
-            with TemporaryDirectory() as directory:
-                feed = Path(directory) / "feed"
-                commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=product, text=True).strip()
-                run("dotnet", "pack", "src/Immutive.Immutability", "--no-restore", "-c", "Release", "-o", feed)
-                run(sys.executable, "eng/verify_package.py", feed, commit, Path(directory) / "quality.json")
+        # Keep checks on the real product. The synthetic repository benchmark
+        # remains available in candidate.py for changes to repository layout.
+        import candidate
+        run("dotnet", "restore", "tests/Contracts")
+        for framework in ("net10.0", "net11.0"):
+            print("PASS contracts", candidate.contracts(product, framework), flush=True)
+        if release_packages is not None and sys.platform == "linux":
+            return  # The Linux pack job already verified both SDK consumers on this file.
+        with TemporaryDirectory() as directory:
+            feed = release_packages or Path(directory) / "feed"
+            if release_packages is None:
+                candidate.pack(product, feed)
+            run(sys.executable, "eng/verify_package.py", feed, candidate.git(product, "rev-parse", "HEAD"),
+                Path(directory) / "quality.json")
     elif key == SV:
         # Run the upstream preflight and case verifier. Package consumers use the
         # monorepo repository URL and are checked separately in the integration job.

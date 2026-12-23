@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from assurance import report
-from eng import route, upstream
+from eng import route
 
 require = route.require
 DESTINATIONS = ("rehearsal", "github-release", "nuget.org", "github-packages")
@@ -52,27 +52,6 @@ def target(key, version, destination, tags):
     return None if is_rc else prefix + version
 
 
-def checked_main(key, commit, fetch=upstream.get):
-    """A green workflow that only ran for an unrelated product is insufficient."""
-    require(fetch("Immutive", "branches/main")["commit"]["sha"] == commit, "main has moved")
-    path = f"actions/runs?event=push&branch=main&head_sha={commit}&per_page=100"
-    runs = fetch("Immutive", path)
-    require(runs["total_count"] == len(runs["workflow_runs"]), "Incomplete main CI list")
-    run, = [r for r in runs["workflow_runs"] if r["path"] == ".github/workflows/products.yml"]
-    require(run["head_sha"] == commit and run["head_repository"]["full_name"] == "Immutive/Immutive"
-            and run["event"] == "push" and run["head_branch"] == "main"
-            and run["status"] == "completed" and run["conclusion"] == "success", "Missing main CI")
-    jobs = fetch("Immutive", f"actions/runs/{run['id']}/jobs?per_page=100")
-    require(jobs["total_count"] == len(jobs["jobs"]), "Incomplete CI job list")
-    products = (key, route.SV) if key == route.INV else (key,)
-    for product in products:
-        for system in ("ubuntu-latest", "windows-latest"):
-            label = f"verify ({product}, {system})"
-            job, = [j for j in jobs["jobs"] if j["name"] == label]
-            require(job["conclusion"] == "success" and job["head_sha"] == commit, "Missing " + label)
-    return f"{route.REPOSITORY}/actions/runs/{run['id']}"
-
-
 def inventory(feed, commit):
     """Use exactly the same evidence and package checks as the integrated build."""
     files = report.render(feed, commit)
@@ -84,7 +63,7 @@ def inventory(feed, commit):
 
 def package_diagnostics(packages, commit, output):
     """Run the product's offline SDK consumers on the exact staged analyzer."""
-    # The workflow token is only needed for main CI checks, never by a consumer build.
+    # The workflow token is only needed for GitHub API calls, never by a consumer build.
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
     subprocess.run([sys.executable, "-B", "eng/verify_package.py", packages.resolve(), commit, output.resolve()],
                    cwd=route.ROOT / route.ROOTS[route.IMM], check=True, env=env)
@@ -133,7 +112,7 @@ def describe(folder, key, version, destination, commit, tags):
             check_diagnostics(row)
         hashes[path.name] = sha256(data).hexdigest()
     return report.encode(dict(metadata, schema=1, destination=destination, quality=hashes,
-                              repository=route.REPOSITORY, status="review-required"))
+                              repository=route.REPOSITORY, status="tested"))
 
 
 def verify(folder, expected, key, version, destination, commit, tags):
@@ -178,45 +157,9 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
     return digest
 
 
-def release_notes(folder, expected, key, version, commit, tags):
-    """Render a review copy only. The release manifest and assets stay byte-for-byte intact."""
-    verify(folder, expected, key, version, "github-release", commit, tags)
-    product = route.manifest()[key]
-    title = product["packages"][0].removeprefix("Immutive.")
-    prefix = product["tagPrefix"]
-    prior = [t for t in tags if t.startswith(prefix) and re.fullmatch(route.VERSION, t[len(prefix):])]
-    previous = max(prior, key=lambda t: tuple(map(int, t[len(prefix):].split("."))), default=None)
-    lines = [
-        f"# {title} {version}", "",
-        "**下書き / Draft** · GitHub Release と NuGet.org の公開は未確認です。"
-        " Publication on each channel must be verified separately.", "",
-        "## 更新の判断 / Upgrade guide", "",
-        "- 対象者と変更点 / Who benefits and what changed — …",
-        "- 互換性・移行例 / Compatibility and migration example — …",
-        "- 必要な依存版 / Minimum dependencies — …",
-        "- 制約・未確認事項 / Limitations and unverified scenarios — …", "",
-        "## 検証した候補 / Tested candidate", "",
-        f"- Tag: `{prefix}{version}`",
-        f"- [Source]({route.REPOSITORY}/tree/{commit}/{product['root']}) · `{commit}`",
-    ]
-    if version == route.IMM_PREVIEW:
-        lines[2] = ("**下書き・プレリリース / Draft · Pre-release** · GitHub Releases の添付ファイルのみ。"
-                    " GitHub Release assets only. No GitHub Packages or NuGet.org distribution.")
-    if previous:
-        lines.append(f"- [Compare from {previous}]({route.REPOSITORY}/compare/{previous}...{commit})")
-    lines += [
-        f"- `release.json` SHA-256: `{expected}`", "",
-        "| Package | 候補の品質記録 / Candidate evidence |",
-        "| --- | --- |",
-    ]
-    for name in product["packages"]:
-        lines.append(f"| `{name}.{version}.nupkg` | `{name}.json` |")
-    return "\n".join(lines)
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=("rehearse", "prepare", "verify", "notes"))
+    p.add_argument("action", choices=("rehearse", "prepare", "verify"))
     p.add_argument("--commit", required=True)
     p.add_argument("--feed", type=Path)
     p.add_argument("--out", type=Path)
@@ -224,15 +167,11 @@ def main():
     p.add_argument("--version")
     p.add_argument("--destination", choices=DESTINATIONS)
     p.add_argument("--digest")
-    p.add_argument("--check-main", action="store_true", help="Require live product checks before handoff")
     args = p.parse_args()
     def git(*cmd):
         return subprocess.check_output(["git", *cmd], cwd=route.ROOT, text=True).strip()
     require(args.commit == git("rev-parse", "HEAD"), "Check out the exact source commit")
     tags = git("tag", "--list").splitlines()
-    if args.check_main:
-        require(args.action == "prepare" and args.product, "Expected a single product")
-        print("PASS main", checked_main(args.product, args.commit))
     if args.action == "rehearse":
         require(args.feed and not any((args.out, args.product, args.destination, args.digest, args.version)),
                 "Rehearsal takes only the commit and feed")
@@ -244,11 +183,6 @@ def main():
         return
     require(args.product and args.version and args.destination and args.out, "Incomplete request")
     request = (args.product, args.version, args.destination, args.commit, tags)
-    if args.action == "notes":
-        require(args.destination == "github-release" and args.digest and not args.feed,
-                "Notes require the digest of a GitHub Release candidate")
-        print(release_notes(args.out, args.digest, args.product, args.version, args.commit, tags))
-        return
     if args.action == "prepare":
         require(args.feed and not args.digest, "Provide the tested feed")
         rows = inventory(args.feed, args.commit)[args.product]

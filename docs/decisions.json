@@ -38,25 +38,34 @@
       "proof": "products/Immutability/README.ja.md"
     },
     {
+      "id": "product-tag-release",
+      "state": "adopted",
+      "scope": "製品別の GitHub Release 公開承認",
+      "effect": "現在の main 先端への製品タグの push でその製品と版の公開を承認する。CI が検査、添付の再取得と照合、公開を行い、成功後に Pages を更新する。",
+      "example": "Invariants のタグでは StructuralView も Linux と Windows で検査し、Invariants だけを公開する。",
+      "revisit": "配布先、許可する版、検査要件、権限や承認単位を変更する場合。",
+      "proof": "docs/release-route.md"
+    },
+    {
       "id": "immutability-delivery",
       "state": "hold",
       "scope": "Immutive.Immutability の初回配布",
-      "effect": "一般試用向けの GitHub Release に 1.0.0-preview.1 の原本を添付する。承認範囲は非公開の下書きまで。",
+      "effect": "1.0.0-preview.1 の GitHub プレリリースはユーザーの公開判断を待つ。",
       "example": "添付した nupkg をローカルから復元できる。非公開 RC は流用しない。",
-      "revisit": "原本のハッシュ、対象コミット、検査結果を確認し、タグと公開を承認した時点。NuGet.org は安定後に別途判断する。",
+      "revisit": "承認後に main 先端に immutability/v1.0.0-preview.1 を作成して push した時点。安定版と NuGet.org は別途判断する。",
       "proof": "docs/immutability-release.md",
-      "blocked": ["Immutability のタグ作成、Release 公開、レジストリ登録"]
+      "blocked": ["初回タグを待つ Immutability のプレリリース公開"]
     },
     {
       "id": "distribution",
       "state": "hold",
       "scope": "配布権限とレジストリ",
-      "effect": "候補を検査し、配布は保留。",
+      "effect": "GitHub Release の承認範囲にレジストリへの送信、権限変更、既存版の削除を含めない。",
       "example": "ValueCollections 1.0.2 の移行ビルドで公開済み版を上書きしない。",
       "revisit": "候補の同一性、権限、RC保持の検証と明示承認が揃うとき。",
-      "proof": "docs/cutover.md",
+      "proof": "docs/release-route.md",
       "blocked": [
-        "外部への配布",
+        "NuGet.org への送信、非公開 RC の配布、権限変更",
         "既存版の削除"
       ]
     },

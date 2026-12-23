@@ -21,6 +21,7 @@
 | Pull request | 変更を検査。公開なし。 |
 | Push to main | 現在の main を検査して配信。 |
 | `workflow_dispatch` on main | 通知漏れや復旧後に、現在の main と公開版一覧から再生成。 |
+| [製品タグの CI](../.github/workflows/release-route.yml) 成功 | 自動公開と添付の再取得を終えたら、完了通知で main から生成。標準トークンで公開した Release は次のイベントを発生させない。 |
 | GitHub Release `published` | 通知の完了を `workflow_run` で受けて main から生成。 |
 
 ## 配信前後の検査
