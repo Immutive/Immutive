@@ -118,7 +118,7 @@ def pack(feed, *, reviewed_floor=None):
             if actual != name or refs != dependencies or package.name != f"{name}.{version}.nupkg":
                 raise ValueError((package, actual, version, refs, dependencies))
             print(f"PASS {name} {version} {package.stat().st_size} bytes, Immutive dependencies {sorted(refs)}")
-            if name == COLL and metadata.findtext("{*}projectUrl") != VC_PROJECT_URL:
+            if name == COLL and metadata.findtext("{*}metadata/{*}projectUrl") != VC_PROJECT_URL:
                 raise ValueError("Unexpected ValueCollections project page")
             repo = metadata.find(".//{*}repository")
             print("PROVENANCE", name, repo.attrib if repo is not None else "absent")
