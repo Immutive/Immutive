@@ -149,7 +149,6 @@ def check_versions(page, root, base, product, lang, section=""):
 
 def check_portal(page, base, root, lang, screens):
     locale = "ja/" if lang == "ja" else ""
-    other = "en" if lang == "ja" else "ja"
     home = base + locale
     page.goto(home)
     check_page(page, lang, screens, "home")
@@ -170,16 +169,11 @@ def check_portal(page, base, root, lang, screens):
         if urljoin(page.url, switcher.get_attribute("href")) not in (sv + locale, PROJECT_SV + locale):
             raise AssertionError(f"{product} changed the StructuralView destination")
         original = page.url
-        page.locator("#locale-switch").click()
-        expect(page.locator("html")).to_have_attribute("lang", other)
-        expect(page).to_have_url(original.removesuffix(locale) + ("" if locale else "ja/"))
-        page.locator("#locale-switch").click()
-        expect(page).to_have_url(original)
         if product == "ValueCollections":
             page.locator('.start-links a[href="api/"]').click()
             check_versions(page, root, base, product, lang, "api/")
             check_reference(page, lang, screens, "api")
-            check_quality(page, original)
+            check_quality(page, original, lang)
             # Only the development overview links to the deprecated report.
             page.goto(base + "ValueCollections/next/" + locale)
             page.locator('.product-quality a[href$="report/"]').click()
@@ -188,19 +182,26 @@ def check_portal(page, base, root, lang, screens):
             check_reference(page, lang, screens, "report")
             page.go_back()
         else:
-            check_quality(page, original)
+            check_quality(page, original, lang)
         expect(page.locator("html")).to_have_attribute("lang", lang)
         page.locator("header a").first.click()
         expect(page).to_have_url(home)
 
 
-def check_quality(page, overview):
+def check_quality(page, overview, lang):
     if page.viewport_size["width"] in (390, 768):
         page.locator("#menu").click()
     page.locator('#primary > a[href$="#quality"]').click()
     expect(page).to_have_url(overview + "#quality")
     expect(page.locator("#quality")).to_be_in_viewport()
     expect(page.locator(".product-quality a").first).to_be_visible()
+    alternate = overview.removesuffix("ja/") if lang == "ja" else overview + "ja/"
+    other = "en" if lang == "ja" else "ja"
+    for target, language in ((alternate, other), (overview, lang)):
+        page.locator("#locale-switch").click()
+        expect(page).to_have_url(target + "#quality")
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        expect(page.locator("#quality")).to_be_in_viewport()
 
 
 def check_reference(page, lang, screens, name):
@@ -290,7 +291,7 @@ def check_round_trip(page, base, root, lang, screens):
     check_versions(page, root, base, "StructuralView", lang)
     expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PROJECT_URL + path)
     check_page(page, lang, screens, "StructuralView")
-    check_quality(page, base + path)
+    check_quality(page, base + path, lang)
     if page.viewport_size["width"] in (390, 768):
         page.locator("#menu").click()
     page.locator(".switcher summary").click()
