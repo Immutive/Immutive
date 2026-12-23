@@ -18,6 +18,5 @@
     <Compile Include="../Inputs/EditorText.cs" Link="Shared/EditorText.cs" />
     <Compile Include="../Inputs/DetailBaseline.cs" Link="Shared/DetailBaseline.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

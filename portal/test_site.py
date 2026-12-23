@@ -127,7 +127,8 @@ class SiteTests(unittest.TestCase):
     def test_quality_is_additive_and_cannot_mutate_past_report(self):
         source, report = self.quality()
         assemble.build(self.initial, quality=source)
-        self.assertIn('href="quality/"', (self.initial / "index.html").read_text())
+        self.assertNotIn('href="quality/"', (self.initial / "index.html").read_text())
+        self.assertIn(report, (self.initial / "quality/index.html").read_text())
         assemble.build(self.update, self.initial, "Invariants")
         self.assertEqual(assemble.inventory(self.initial / "quality"), assemble.inventory(self.update / "quality"))
         write(source / report, "Changed")
@@ -141,7 +142,10 @@ class SiteTests(unittest.TestCase):
         source, current = self.quality("d" * 64)
         assemble.build(self.update, self.initial, quality=source)
         self.assertIn(current, (self.update / "quality/index.html").read_text())
-        self.assertIn(report, (self.update / "ja/index.html").read_text())
+        for lang in ("en", "ja"):
+            rows = assemble.read(self.update / f"catalog.{lang}.json")
+            self.assertEqual({"quality/" + report, "quality/" + current},
+                             {row[3] for row in rows if row[2] == "candidate"})
         self.assertTrue((self.update / "quality" / report).is_file())
 
     def test_reject_quality_report_with_different_commit(self):

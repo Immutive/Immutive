@@ -51,6 +51,7 @@ def check_repository(root=ROOT):
     version = props.findtext("PropertyGroup/Version", "")
     parse_version(version)
     required = {"src/StructuralView/README.md": f"# {NAME} {version}\n",
+                "src/StructuralView/README.ja.md": f"# {NAME} {version}\n",
                 "skills/structuralview/SKILL.md": f"{NAME}.{version}.nupkg",
                 "docs/package-usage.md": f"{NAME}.{version}.nupkg"}
     for source, text in required.items():

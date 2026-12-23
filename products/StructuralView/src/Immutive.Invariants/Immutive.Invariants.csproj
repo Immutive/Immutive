@@ -13,7 +13,6 @@
   <ItemGroup>
     <Compile Include="../Inputs/ResourceText.cs" Link="ResourceText.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>

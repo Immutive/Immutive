@@ -58,7 +58,7 @@ def adapt(site, commit):
     with ZipFile(sample) as src, ZipFile(staged, "w") as dst:
         for entry in src.infolist():
             data = src.read(entry)
-            if entry.filename == "README.md":
+            if entry.filename in ("README.md", "README.ja.md"):
                 data = rebase(data.decode("utf-8")).encode("utf-8")
             dst.writestr(entry, data)
     staged.replace(sample)

@@ -38,9 +38,10 @@ def header(lang, home, other, product="", *, products, version=None, section="",
     nav = brand.switcher(lang, products)
     if product:
         nav += link(home + "#libraries", "製品を比較" if ja else "Compare libraries")
+        if version:
+            nav += link(("../" if section else "") + "#quality", "品質評価" if ja else "Quality")
     elif playground:
         nav += link(playground, "Playground")
-    nav += link(home + "#quality", "品質報告" if ja else "Quality reports")
     identity = brand.logo(home)
     if product:
         identity += f'<span class="product-name">{escape(product)}</span>'
@@ -58,7 +59,6 @@ def header(lang, home, other, product="", *, products, version=None, section="",
 
 def footer(lang, home, product=""):
     links = link(home + "#libraries", "製品一覧" if lang == "ja" else "Libraries")
-    links += link(home + "#quality", "品質報告" if lang == "ja" else "Quality reports")
     links += link("https://github.com/Immutive", "GitHub")
     links += link("https://github.com/Immutive/.github/blob/main/docs/quality.md",
                   "品質保証方針" if lang == "ja" else "Quality policy")

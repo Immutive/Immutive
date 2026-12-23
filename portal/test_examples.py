@@ -48,8 +48,18 @@ class ExampleTests(unittest.TestCase):
             assemble.build(site)
             for lang, prefix in [("ja", "ja/"), ("en", "")]:
                 home = (site / prefix / "index.html").read_text(encoding="utf-8")
-                self.assertIn("非推奨" if prefix else "deprecated", home)
-                self.assertIn(f'ValueCollections/next/{prefix}api/"', home)
+                self.assertNotIn('id="quality"', home)
+                self.assertNotIn('href="#quality"', home)
+                self.assertNotIn(f'ValueCollections/next/{prefix}api/"', home)
+                for name in views.PRODUCTS[1:]:
+                    page = (site / name / "next" / prefix / "index.html").read_text(encoding="utf-8")
+                    self.assertIn('href="#quality"', page)
+                    self.assertEqual(page.count('id="quality"'), 1)
+                    self.assertLess(page.index('class="output"'), page.index('id="quality"'))
+                    if name == "ValueCollections":
+                        self.assertIn("非推奨" if prefix else "deprecated", page)
+                        self.assertIn('href="api/"', page)
+                        self.assertIn(f'ValueCollections/{prefix}report/"', page)
                 rows = assemble.read(site / f"catalog.{lang}.json")
                 self.assertEqual({"archive"}, {row[2] for row in rows if "1.0.2" in row[0]})
             for path in [*site.rglob("*.html"), *site.glob("catalog.*.json")]:
@@ -85,7 +95,10 @@ class ExampleTests(unittest.TestCase):
                         ("Immutability", "next", "c", "Immutability/README.md")]:
                     path = site / name / catalog.prefix(version) / locale / "index.html"
                     html = path.read_text(encoding="utf-8")
+                    if locale:
+                        source = source.replace("README.md", "README.ja.md")
                     self.assertIn(catalog.sources(char*64) + source, html)
+                    self.assertIn('id="quality"', html)
                     self.assertNotIn(catalog.REPO + "/blob/main/", html)
                     self.assertEqual("noindex" in html, version == "next")
                     self.assertIn(catalog.description(lang, version), html)

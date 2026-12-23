@@ -20,6 +20,7 @@
 <a href="{{ local }}#demo" {% if home %}aria-current="page"{% endif %}>{{ t('Tutorial','チュートリアル') }}</a>
 <a href="{{ local }}overview/" {% if not api and not home %}aria-current="page"{% endif %}>{{ t('Guide','ガイド') }}</a>
 <a href="{{ local }}api/" {% if api %}aria-current="page"{% endif %}>API</a>
+<a href="{{ local }}#quality">{{ t('Quality','品質評価') }}</a>
 {{ brand.switcher(lang, products)|safe }}
 {% endset %}
 {% set chooser %}
@@ -73,6 +74,13 @@
 {% endif %}
 {% if home %}
   {% include "steps.html" %}
+  {{ brand.quality(lang,
+    t('Generated inputs, an independent model and mutation tests check how StructuralView compares and displays data.',
+      '生成した入力、独立した比較モデル、変異テストを使い、差分の計算と表示を検査します。'),
+    t('Test your own keys and equality rules with representative data. Version 0.4.0 is unlisted and deprecated on NuGet.org.',
+      '業務固有のキーや等価規則は、実際のデータでも確認してください。NuGet.org の 0.4.0 は一覧非表示・非推奨です。'),
+    [(github + '/docs/' + t('quality.md','quality.ja.md'), t('Comparison and display checks','比較と表示の検証')),
+     (local + 'api/coverage/', t('API coverage','API の検証範囲'))])|safe }}
 {% elif demo %}
   {% include "demo.html" %}
 {% else %}

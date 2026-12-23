@@ -163,7 +163,7 @@ def render(feed, commit):
                       scope=scope, pending=limits)
         files[path + "report.json"] = encode(report)
         data = (f'<p><a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
-                f' · <a href="{method}">再現手順 / Reproduce</a></p>'
+                f' · <a href="{method.removesuffix(".md")}.ja.md">再現手順</a> · <a href="{method}">Reproduce</a></p>'
                 '<h2>パッケージの照合 / Package checks</h2>'
                 + results(report["checks"])
                 + '<div class="notice warning" role="note"><strong>未確認 / Unverified</strong> · '

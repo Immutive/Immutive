@@ -15,6 +15,7 @@ ID = "Immutive.Immutability"
 PRODUCT = Path(__file__).resolve().parents[1]
 VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 PACKAGE = f"{ID}.{VERSION}.nupkg"
+READMES = ("README.md", "README.ja.md")
 DLL = f"analyzers/dotnet/cs/{ID}.Analyzers.dll"
 REPOSITORY = "https://github.com/Immutive/Immutive"
 PROJECT_URL = REPOSITORY + "/tree/main/products/Immutability"
@@ -115,7 +116,7 @@ def inspect_package(feed, commit):
         check(DLL in names and spec in names, "Missing analyzer or nuspec")
         for name in names:
             check(name in (DLL, spec, "_rels/.rels", "[Content_Types].xml", "LICENSE", "LICENSE.txt",
-                           "README.md", "README.ja.md", "icon.png")
+                           *READMES, "icon.png")
                   or re.fullmatch(r"package/services/metadata/core-properties/(?:nuget|[a-fA-F0-9]+)\.psmdcp", name),
                   f"Unexpected asset {name}")
         check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
@@ -125,7 +126,7 @@ def inspect_package(feed, commit):
                                 ("license", "MIT"), ("readme", "README.md"), ("developmentDependency", "true")):
             value, = metadata.findall("{*}" + field)
             check(value.text == expected, f"Unexpected {field}")
-        for name in ("README.md", "LICENSE"):
+        for name in (*READMES, "LICENSE"):
             check(name in names and archive.read(name) == (PRODUCT / name).read_bytes(), f"Wrong {name}")
         repo, = metadata.findall("{*}repository")
         check(repo.get("url") == REPOSITORY and repo.get("commit") == commit, "Repository mismatch")
@@ -171,11 +172,14 @@ def readme_example(markdown):
     """Keep the advertised diagnostics tied to the compiled cases and their source order."""
     check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in markdown,
           "README must reference this exact analyzer package")
-    snippet = markdown.split("```csharp\n", 1)[1].split("```", 1)[0]
+    blocks = re.findall(r"^```(\w+)\n(.*?)^```$", markdown, re.MULTILINE | re.DOTALL)
+    check([lang for lang, _ in blocks[:3]] == ["xml", "csharp", "sh"], "Missing README setup or build steps")
+    snippet = blocks[1][1]
     rows = [line.split("//") for line in snippet.splitlines() if line.startswith("[Immutable]")]
     actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
     expected = [(CASES[name][1], CASES[name][0] or "OK") for name in ("OptedIn", "View", "Snapshot")]
     check(actual == expected, "README must show the compiled violations before their correction")
+    return blocks
 
 
 def self_tests():
@@ -199,17 +203,19 @@ def self_tests():
     with tempfile.TemporaryDirectory() as tmp:
         feed = Path(tmp)
 
-        def fixture(spec=xml, dll=DLL, extra=None):
+        def fixture(spec=xml, dll=DLL, extra=None, omit=None):
             with ZipFile(feed / PACKAGE, "w") as archive:
                 archive.writestr(ID + ".nuspec", spec)
                 archive.writestr(dll, b"MZ")
-                for name in ("README.md", "LICENSE"):
-                    archive.write(PRODUCT / name, name)
+                for name in (*READMES, "LICENSE"):
+                    if name != omit:
+                        archive.write(PRODUCT / name, name)
                 if extra:
                     archive.writestr(extra, b"MZ")
             inspect_package(feed, sha)
 
         fixture()
+        reject(lambda: fixture(omit="README.ja.md"))
         fixture(extra="package/services/metadata/core-properties/nuget.psmdcp")
         reject(lambda: fixture(extra="package/services/metadata/core-properties/surprise.psmdcp"))
         reject(lambda: inspect_package(feed, "2" * 40))
@@ -301,7 +307,8 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     check(args.feed.is_absolute(), "Expected absolute feed path")
-    readme_example((PRODUCT / "README.md").read_text(encoding="utf-8"))
+    english, japanese = (readme_example((PRODUCT / name).read_text(encoding="utf-8")) for name in READMES)
+    check(english == japanese, "English and Japanese README examples differ")
     tests = self_tests()
     digest = inspect_package(args.feed, args.commit)
     sdks = [consume(args.feed, digest, *target) for target in SDKS]

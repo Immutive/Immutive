@@ -154,6 +154,7 @@ def check_portal(page, base, root, lang, screens):
     page.goto(home)
     check_page(page, lang, screens, "home")
     check_navigation(page)
+    expect(page.locator('#quality, a[href$="#quality"], a[href$="report/"]')).to_have_count(0)
     destinations = page.locator(".destination a")
     expect(destinations).to_have_count(len(PRODUCTS))
     sv = base + "StructuralView/" if has_sv(root) else PROJECT_SV
@@ -178,21 +179,28 @@ def check_portal(page, base, root, lang, screens):
             page.locator('.start-links a[href="api/"]').click()
             check_versions(page, root, base, product, lang, "api/")
             check_reference(page, lang, screens, "api")
+            check_quality(page, original)
             # Only the development overview links to the deprecated report.
             page.goto(base + "ValueCollections/next/" + locale)
-            page.locator('.start-links a[href$="report/"]').click()
+            page.locator('.product-quality a[href$="report/"]').click()
             expect(page).to_have_url(base + "ValueCollections/" + locale + "report/")
             expect(page.locator("#version")).to_have_count(0)
             check_reference(page, lang, screens, "report")
             page.go_back()
+        else:
+            check_quality(page, original)
         expect(page.locator("html")).to_have_attribute("lang", lang)
-        if page.viewport_size["width"] in (390, 768):
-            page.locator("#menu").click()
-        page.locator('#primary > a[href$="#quality"]').click()
-        expect(page).to_have_url(home + "#quality")
-        expect(page.locator("#quality")).to_be_in_viewport()
         page.locator("header a").first.click()
         expect(page).to_have_url(home)
+
+
+def check_quality(page, overview):
+    if page.viewport_size["width"] in (390, 768):
+        page.locator("#menu").click()
+    page.locator('#primary > a[href$="#quality"]').click()
+    expect(page).to_have_url(overview + "#quality")
+    expect(page.locator("#quality")).to_be_in_viewport()
+    expect(page.locator(".product-quality a").first).to_be_visible()
 
 
 def check_reference(page, lang, screens, name):
@@ -206,8 +214,7 @@ def check_candidates(page, base, root, lang):
     quality = read(root / "quality/index.json")
     name = "Immutive.StructuralView.Wpf"
     package = next(p for p in quality["packages"] if p["id"] == name)
-    page.goto(home)
-    page.locator('a[href$="quality/"]').click()
+    page.goto(base + "quality/")
     expect(page).to_have_url(base + "quality/")
     expect(page.locator(f'a[href="{package["report"]}"]')).to_be_visible()
     page.goto(home)
@@ -283,6 +290,7 @@ def check_round_trip(page, base, root, lang, screens):
     check_versions(page, root, base, "StructuralView", lang)
     expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PROJECT_URL + path)
     check_page(page, lang, screens, "StructuralView")
+    check_quality(page, base + path)
     if page.viewport_size["width"] in (390, 768):
         page.locator("#menu").click()
     page.locator(".switcher summary").click()

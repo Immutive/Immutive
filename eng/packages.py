@@ -124,11 +124,10 @@ def pack(feed, *, reviewed_floor=None):
             print("PROVENANCE", name, repo.attrib if repo is not None else "absent")
             if repo is None or repo.get("url") != "https://github.com/Immutive/Immutive" or repo.get("commit") != head():
                 raise ValueError("Package repository must match the trial commit")
-            docs = [x for x in archive.namelist() if x.lower() == "readme.md"]
-            if docs:
-                readme = archive.read(docs[0]).decode("utf-8-sig")
+            for doc in ("README.md", "README.ja.md"):
+                readme = archive.read(doc).decode("utf-8-sig")
                 links = re.findall(r"https://github.com/Immutive/(?:StructuralView|ValueCollections)/(?:tree|blob)/[a-f0-9]{64}/",readme)
-                print("LEGACY README REFERENCES", name, len(links))
+                print("LEGACY README REFERENCES", name, doc, len(links))
                 if links:
                     raise ValueError("Monorepo commit in a legacy README URL")
             versions[name] = package

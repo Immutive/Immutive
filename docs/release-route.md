@@ -40,7 +40,7 @@ python3 eng/release_route.py verify --out "$review" --digest "$digest" \
   --commit "$commit" --product immutability --version 1.0.0-preview.1 --destination github-release
 ```
 
-`release.json` は製品、コミット、版、想定先、タグ案、各 nupkg と [候補品質記録](../assurance/README.md) のハッシュを固定する。品質記録の未確認項目を合格にしない。原本の紛失・期限切れ・不一致時は保留し、新しい候補を改めて検査する。
+`release.json` は製品、コミット、版、想定先、タグ案、各 nupkg と [候補品質記録](../assurance/README.ja.md) のハッシュを固定する。品質記録の未確認項目を合格にしない。原本の紛失・期限切れ・不一致時は保留し、新しい候補を改めて検査する。
 
 ## GitHub Releases で更新を判断できるようにする
 
