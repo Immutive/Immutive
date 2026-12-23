@@ -176,7 +176,16 @@ def introduction(page, base, snippets, lang, packages):
         present = "Immutive.StructuralView." + feature in packages
         if (term in hero.inner_text()) != present:
             raise AssertionError(f"Landing page does not match release for {feature}")
-    expect(page.locator("#primary > a")).to_have_count(3)
+    expect(page.locator("#primary > a")).to_have_text(
+        ["チュートリアル", "ガイド", "API", "品質評価"] if lang == "ja"
+        else ["Tutorial", "Guide", "API", "Quality"])
+    if page.locator("#menu").is_visible():
+        page.locator("#menu").press("Enter")
+    page.locator('#primary > a[href$="#quality"]').press("Enter")
+    expect(page).to_have_url(base + "#quality")
+    expect(page.locator("#quality")).to_be_in_viewport()
+    expect(page.locator('.product-quality a[href$="api/coverage/"]')).to_be_visible()
+    page.goto(base)
     expect(page.locator(".try-next a[href$='playground/?scope=time']")).to_be_visible()
     expect(page.locator(".try-next a[href$='examples/']")).to_be_visible()
     expect(page.locator(".prerequisite a[href$='adoption/#manual']")).to_be_visible()
