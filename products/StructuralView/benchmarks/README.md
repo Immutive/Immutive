@@ -162,7 +162,7 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restor
 
 ### Save the same selection with two versions
 
-Download the [v0.3.0 package](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) to `artifacts/baseline`. The [manual comparison](StructuralView.Benchmarks/Restore.cs) checks the package SHA-256 and loads the same generated client with each DLL. It checks for identical JSON and the expected prices in order before timing `SaveSelection`. A short run in separate processes showed large timing variations, so the paired run alternates versions in one process. This measurement runs on demand.
+Download the [v0.3.0 package](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.3.0) to `artifacts/baseline`. The [manual comparison](StructuralView.Benchmarks/Restore.cs) checks the package SHA-256 and loads the same generated client with each DLL. It checks for identical JSON and the expected prices in order before timing `SaveSelection`. A short run in separate processes showed large timing variations, so the paired run alternates versions in one process. This measurement runs on demand.
 
 ```sh
 package=artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg

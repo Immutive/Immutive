@@ -31,6 +31,8 @@ jobs:
         with:
           dotnet-version: 10.0.405
       - name: Verify the unlisted 1.0.2 NuGet signature, symbols and consumer
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -B eng/vc_baseline.py 1.0.2 "$RUNNER_TEMP/public"
   verify:
     runs-on: ubuntu-latest
@@ -39,6 +41,8 @@ jobs:
       - *checkout
       - *sdk
       - name: Stage the verified 1.0.0 API baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -B eng/vc_baseline.py 1.0.0 "$RUNNER_TEMP/baseline"
       - name: Test candidate against API baseline 1.0.0, coverage, Linux trimming and AOT
         run: |

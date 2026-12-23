@@ -6,6 +6,12 @@
 
 [共通方針](../policy/development.md) ・ [品質報告](quality.md) ・ [公開方式と容量の評価](release-evaluation.md) ・ [製品台帳](../eng/products.json) ・ [初回プレビューの確認](immutability-release.md)
 
+## 公開前の必須検査
+
+製品のタグはリリース単位を指定する。全9パッケージを一時フィードで組み合わせ、依存下限と異版を検証する。配布対象のファイルは Linux と Windows で同じものを検査する。StructuralView と Invariants は利用側、品質、Native AOT の検査を行う。ValueCollections は [1.0.0 の原本](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.0.0)との API 互換性、Linux と Windows の同一バイト照合を必須にする。該当ジョブの失敗、取消、スキップは公開を止める。週次検査はタグや Release を作らない。
+
+移行した旧版の9件は[当時の配布物](retirement.md)を保持する。新たな版の採番には旧安定版を含める。移行前の alpha と RC は安定版との比較から除外する。
+
 ## タグを付ける前に
 
 1. 製品の設定にある版と変更理由、互換性、依存下限、検査結果を PR で確認する。初回安定版は製品ごとに保証範囲と以後の比較基準を決める。

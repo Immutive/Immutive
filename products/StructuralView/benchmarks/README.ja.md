@@ -160,7 +160,7 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --restor
 
 ### 同じ選択の保存を二つの版で比較する
 
-[配布版 v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0) のパッケージを `artifacts/baseline` に置きます。[比較用プログラム](StructuralView.Benchmarks/Restore.cs)はパッケージの SHA-256 を照合し、同じ生成コードで両方の DLL を使います。JSON の一致と復元した単価の値・順番を確認し、`SaveSelection` を計測します。別プロセスでの短い計測では時間が大きくぶれたため、一つのプロセス内で両版を交互に動かします。必要なときだけ手動で実行します。
+[配布版 v0.3.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.3.0) のパッケージを `artifacts/baseline` に置きます。[比較用プログラム](StructuralView.Benchmarks/Restore.cs)はパッケージの SHA-256 を照合し、同じ生成コードで両方の DLL を使います。JSON の一致と復元した単価の値・順番を確認し、`SaveSelection` を計測します。別プロセスでの短い計測では時間が大きくぶれたため、一つのプロセス内で両版を交互に動かします。必要なときだけ手動で実行します。
 
 ```sh
 package=artifacts/baseline/Immutive.StructuralView.0.3.0.nupkg

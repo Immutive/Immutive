@@ -26,7 +26,7 @@ With [NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) e
 dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-**Local installation.** Save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` without extracting it. Append `--source ./packages` to restore only from that folder. If you need other feeds too, add the folder to `NuGet.Config` and run the command as shown.
+**Local installation.** Save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` without extracting it. Append `--source ./packages` to restore only from that folder. If you need other feeds too, add the folder to `NuGet.Config` and run the command as shown.
 
 **Rebuild the model and its consumers together when upgrading from v0.2.0.** Both assembly names changed. [Migration checklist](compatibility.md) · [Upgrading from v0.1.0](upgrade-0.2.md)
 
@@ -171,11 +171,11 @@ Browse [all guides](README.md), including [dictionaries and sets](keys.md), [typ
 
 Public APIs and behavior may change during v0. Pin your version and review the [upgrade notes](compatibility.md). Confirm that keys and matching policies still mean the same thing before restoring a saved selection. Recreate `ByKey` and `All` selections saved in format 1. [Restoration rules](keys.md#restore-a-saved-selection)
 
-If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) and its [original installation guide in Japanese](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md).
+If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0) and its [original installation guide in Japanese](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/README.md).
 
 ## Build the package from source
 
-From the repository root, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.0.4.0.nupkg` to `artifacts/packages`.
+From `products/StructuralView`, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.0.4.0.nupkg` to `artifacts/packages`.
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages
@@ -183,9 +183,9 @@ dotnet pack src/StructuralView -c Release -o artifacts/packages
 
 ## Run the example
 
-To run `examples/OrderReview`, clone [the repository](https://github.com/Immutive/StructuralView) first. The NuGet package supplies the library. The checkout supplies the example and its data.
+To run `examples/OrderReview`, clone [the repository](https://github.com/Immutive/Immutive) first. The NuGet package supplies the library. The checkout supplies the example and its data.
 
-Install the .NET 10 and 11 SDKs. Run this command from the repository root.
+Install the .NET 10 and 11 SDKs. Run this command from `products/StructuralView`.
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example

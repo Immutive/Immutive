@@ -7,19 +7,19 @@ from zipfile import ZipFile
 
 from verify_source_link import PRODUCT, is_monorepo, verify_source_link
 
-# Retained release metadata is verified against its original URL.
-REPOSITORY = "https://github.com/Immutive/StructuralView"
-MONOREPO = "https://github.com/Immutive/Immutive"
+REPOSITORY = "https://github.com/Immutive/Immutive"
+# Only a separately checked-out historical release uses the original source identity.
+LEGACY_REPOSITORY = "https://github.com/Immutive/StructuralView"
 NAME = "Immutive.StructuralView"
 COPYRIGHT = "Copyright (c) 2026 Immutive"
 
 
 def repository_for(source):
-    return MONOREPO if is_monorepo(source) else REPOSITORY
+    return REPOSITORY if is_monorepo(source) else LEGACY_REPOSITORY
 
 
 def readme_base(commit):
-    return f"{MONOREPO}/blob/{commit}/{PRODUCT}"
+    return f"{REPOSITORY}/blob/{commit}/{PRODUCT}"
 
 
 def verify_release(package, source, expected):

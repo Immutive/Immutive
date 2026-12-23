@@ -26,7 +26,7 @@
 dotnet package add Immutive.StructuralView --version 0.4.0
 ```
 
-**ローカルフォルダーから追加する場合**は、[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) を展開せずに `./packages` に置きます。このフォルダーだけを使うには、上のコマンドの末尾に `--source ./packages` を付けます。他の取得元も必要なら、`NuGet.Config` にフォルダーを追加し、上のコマンドをそのまま実行します。
+**ローカルフォルダーから追加する場合**は、[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) を展開せずに `./packages` に置きます。このフォルダーだけを使うには、上のコマンドの末尾に `--source ./packages` を付けます。他の取得元も必要なら、`NuGet.Config` にフォルダーを追加し、上のコマンドをそのまま実行します。
 
 **v0.2.0 から更新するときは、モデルと利用側の両方を再ビルドしてください。** 本体と生成器のアセンブリ名が変わりました。[変更点と移行手順](compatibility.ja.md) ・ [v0.1.0 からの更新](upgrade-0.2.ja.md)
 
@@ -167,11 +167,11 @@ var html = comparison.RenderHtml(english);
 
 v0 系では公開 API や動作を変更することがあります。版を固定し、[更新時の確認事項](compatibility.ja.md)を参照してください。保存した選択を復元する前にキーや照合規則の意味が同じか確認します。形式 1 の `ByKey` と `All` は選び直す必要があります。[復元の条件](keys.ja.md#保存した選択を復元する)
 
-v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0)と[当時の導入手順](https://github.com/Immutive/StructuralView/blob/v0.2.0/README.md)を参照してください。
+v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0)と[当時の導入手順](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/README.md)を参照してください。
 
 ## ソースからパッケージを作る
 
-[global.json](../global.json) に合う SDK を使い、リポジトリのルートで次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.0.4.0.nupkg` を出力します。
+[global.json](../global.json) に合う SDK を使い、`products/StructuralView` で次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.0.4.0.nupkg` を出力します。
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages
@@ -179,9 +179,9 @@ dotnet pack src/StructuralView -c Release -o artifacts/packages
 
 ## 手元で動かす
 
-`examples/OrderReview` を実行するには、先に[リポジトリ](https://github.com/Immutive/StructuralView)を取得してください。ライブラリは NuGet から、実行例と入力データはリポジトリから入手できます。
+`examples/OrderReview` を実行するには、先に[リポジトリ](https://github.com/Immutive/Immutive)を取得してください。ライブラリは NuGet から、実行例と入力データはリポジトリから入手できます。
 
-.NET 10 と 11 の SDK をインストールし、リポジトリのルートで実行します。
+.NET 10 と 11 の SDK をインストールし、`products/StructuralView` で実行します。
 
 ```sh
 dotnet run --project examples/OrderReview -c Release -f net10.0 -- artifacts/example

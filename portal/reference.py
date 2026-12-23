@@ -26,8 +26,11 @@ def inline(text, source):
             url = urljoin(source, href)
             if not url.startswith("https://"):
                 raise ValueError(f"Invalid reference in {source}")
-            if source.endswith("/docs/quality/1.0.2.md") and url.startswith(LEGACY):
-                # Retain historical evidence without linking to retired jobs and release assets.
+            if source.endswith("/docs/quality/1.0.2.md") and url == LEGACY + "releases/download/v1.0.2/SHA256SUMS":
+                checksum = catalog.REPO + "/releases/download/valuecollections%2Fv1.0.2/SHA256SUMS"
+                parts.append(f'<a href="{checksum}">{inline(label, source)}</a>')
+            elif source.endswith("/docs/quality/1.0.2.md") and url.startswith(LEGACY):
+                # Preserve the original record without depending on retired CI jobs.
                 parts.append(inline(label, source))
                 if url.startswith(LEGACY + "commit/"):
                     parts.append(f' <code>{escape(url.removeprefix(LEGACY + "commit/"))}</code>')
@@ -99,7 +102,7 @@ def release(ja):
     checks += "|" + (feed_ja + "。" if ja else feed_en) + "|" + end
     note = note_ja + "。" if ja else note_en
     sections = links.split(" · ")
-    links = sections[0 if ja else 1]
+    links = sections[0 if ja else 1] + f" · [GitHub Release]({catalog.REPO}/releases/tag/valuecollections/v1.0.2)"
     blocks = [intro_ja if ja else intro_en, "## 検証結果" if ja else "## Checks", checks, coverage,
               counts, "**制約と未測定項目** " + limits_ja if ja else "**Measurement limits** " + limits_en,
               identity, assets, note, links]

@@ -39,7 +39,7 @@ The guarantee excludes generated helper names and numbering, generated implement
 
 Version 0.4.0 adds [JSON and XML reports](rendering.md#export-the-displayed-report-as-json-or-xml) to trees, comparisons and their displays. Existing selection and definition files keep their formats. Never pass a rendered JSON report to `RestoreSelection`.
 
-When migrating from [v0.3.0](https://github.com/Immutive/StructuralView/releases/tag/v0.3.0), check the following before sharing settings or updating stored definitions.
+When migrating from [v0.3.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.3.0), check the following before sharing settings or updating stored definitions.
 
 - **Saved enum keys.** Both formats (JSON and [separate columns](selection-parts.md)) can store individual enum keys in format 2. Older selections remain readable. v0.3.0 cannot read the new keys. If you share settings with that version, save `All()` and check the bit in the app. Keep the old settings until every reader has been updated. Review the selection if the assembly name, type name, underlying integer type or meaning of a numeric value changes. [Delivery example](../tests/StructuralView.ViewKeys/FlagSelections.cs)
 - **breaking-change — duplicate keys.** Two requests for the same field and enum key, including aliases, now fail at `Select` even when the key would be missing. Keep just one request per key.

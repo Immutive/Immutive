@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from schema_sample import blocks, compose
-from verify_distribution import readme_base
+from verify_distribution import readme_base, repository_for
 from verify_source_link import is_monorepo
 from verify_docs import check_pair
 from verify_matrix import TARGETS, check_runtime
@@ -330,8 +330,9 @@ def _check_examples(package, source, version, versions, guides):
 def verify_quick_start(package, version, source=ROOT):
     check_pair(source / QUICK)
     filename = f"{PACKAGE}.{version}.nupkg"
-    prefix = "structuralview%2F" if (source / "eng/products.json").is_file() and not version.startswith("0.") else ""
-    url = f"https://github.com/Immutive/StructuralView/releases/download/{prefix}v{version}/{filename}"
+    prefix = "structuralview%2F" if is_monorepo(source) or (
+        (source / "eng/products.json").is_file() and not version.startswith("0.")) else ""
+    url = f"{repository_for(source)}/releases/download/{prefix}v{version}/{filename}"
     for file in (source / QUICK, (source / QUICK).with_suffix(".ja.md")):
         if f"]({url})" not in file.read_text(encoding="utf-8"):
             raise RuntimeError(f"{file} の配布版へのリンクを確認してください。")

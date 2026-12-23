@@ -41,6 +41,8 @@ class ReferenceTests(unittest.TestCase):
                 self.assertIn("UnsafeMoveFrom(ref source", api)
                 self.assertEqual(api.count("<table"), source.count("|---|---"))
                 self.assertIn(catalog.sources(commit) + "ValueCollections/docs/quality/1.0.2.md", report)
+                self.assertIn(catalog.REPO + "/releases/tag/valuecollections/v1.0.2", report)
+                self.assertIn(catalog.REPO + "/releases/download/valuecollections%2Fv1.0.2/SHA256SUMS", report)
                 self.assertNotIn('id="version"', report)
                 self.assertNotIn("1.0.2", api)
                 self.assertIn("Immutive.ValueCollections 1.0.2", report)

@@ -29,7 +29,7 @@
 
 ## 製品ごとの入口
 
-[製品計画](roadmap.md)、[引継ぎ一覧](backlog.md)と対象の未統合 PR を照合する。製品内でコマンドを実行し、統合検査は [変更判定](routing.md) に従う。
+[製品計画](roadmap.md)、[引継ぎ一覧](backlog.md)と対象の未統合 PR を照合する。各製品のディレクトリで `python3 eng/ci.py` を実行する。製品単位のパッケージ検証と統合検査は [変更判定](routing.md) に従う。
 
 - StructuralView と Invariants は [製品手順](../products/StructuralView/AGENTS.md)を確認する。製品内で `python3 eng/dev.py context` を使い、要件・設計・実装・検査を逆引きする。Invariants は単独利用と Validation からの参照の両方を確認する。
 - ValueCollections は [製品手順](../products/ValueCollections/AGENTS.md)を確認する。軽量検査は `python3 eng/validate.py --check`。実パッケージを使う側の検証、Analyzer の診断、1.x と公開 1.0.0 の照合は別途行う。
@@ -44,7 +44,7 @@ python3 eng/evidence.py 38
 python3 eng/evidence.py --workflow integration.yml 38
 ```
 
-1件1行の JSON で、既存の `Refs`・`Closes` 行の番号、PR 作成から統合までの秒数、最終 head の `pull_request` と統合 SHA の main `push` を返す。既定は products.yml。対象パスにより main で起動しない場合は未確認になる。必要なワークフローを `--workflow` で指定する。添付の検証や公開ワークフローは別に確認する。未統合の push は null。再試行の経過はその試行の開始から run 更新までで、課金時間・全ジョブの延べ時間とは異なる。
+1件1行の JSON で、既存の `Refs`・`Closes` 行の番号、PR 作成から統合までの秒数、最終 head の `pull_request` と統合 SHA の main `push` を返す。既定では PR の products.yml と main の integration.yml を照合する。結果の push_workflow に main 側の検査名を示す。必要なワークフローを `--workflow` で指定する。添付の検証や公開ワークフローは別に確認する。未統合の push は null。再試行の経過はその試行の開始から run 更新までで、課金時間・全ジョブの延べ時間とは異なる。
 
 `linked` は本文に当該 run の直接 URL があるかを示す。古い本文に参照行や URL がなければ Issue やコメントと突き合わせる。番号の対応は run から、欠ける場合はコミットに対応する PR から確かめる。番号を特定できない候補は保留する。取得失敗・競合・未確認・成功以外は終了値が非ゼロになる。新しい head、再試行、権限、通信を確認して再実行する。成功時も個別条件の充足・レビュー・統合可否は判定しない。
 

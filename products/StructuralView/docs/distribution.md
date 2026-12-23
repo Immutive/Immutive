@@ -72,7 +72,7 @@ The [installation checks](../eng/verify_usage.py) verify both online index URLs 
 
 ## Check a downloaded file
 
-Download the nupkg from [GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0). Run this command in the download directory, then compare the digest with the SHA-256 in the release notes.
+Download the nupkg from [GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.4.0). Run this command in the download directory, then compare the digest with the SHA-256 in the release notes.
 
 ```sh
 sha256sum Immutive.StructuralView.0.4.0.nupkg
