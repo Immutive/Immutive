@@ -41,7 +41,7 @@ Blazor から見れば Editing が直接の依存先で、Validation、Core、In
 
 | プロジェクト | 必要な参照 |
 |---|---|
-| モデル DLL | 構造だけなら Core。NuGet に付属する生成器が `StructureSchema` と `StructureFields` を生成 |
+| モデル DLL | 構造だけなら Core。Core の生成器が `StructureSchema` と `StructureFields` を生成 |
 <!-- invariants -->
 | 生成時の検証 | `[GenerateInvariantFactory]` を宣言するモデル側に Invariants。Core は任意 |
 <!-- /invariants -->

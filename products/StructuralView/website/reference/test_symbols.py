@@ -40,7 +40,7 @@ class SymbolTests(unittest.TestCase):
                 symbols.attach([item], "next", "123", ["A"])
             records.append(dict(package="A", id="M:X.Read", links={"source": [["src/X.cs", 11]]}))
             symbols.attach([item], "next", "456", ["A"])
-            self.assertEqual([symbols.SOURCE + "456/src/X.cs#L11"], item["members"][0]["evidence"]["source"])
+            self.assertEqual(["https://github.com/Immutive/Immutive/blob/456/products/StructuralView/src/X.cs#L11"], item["members"][0]["evidence"]["source"])
             self.assertFalse(item["members"][0]["evidence"]["sample"])
 
     def test_dependency_declarations_and_website_examples_keep_their_own_revisions(self):
@@ -56,8 +56,8 @@ class SymbolTests(unittest.TestCase):
             local.parent.mkdir()
             local.write_bytes(b"class Model {}\n")
             symbols.attach([model], "2.0.0", "b" * 64, [symbols.INVARIANTS], inv)
-            self.assertEqual([symbols.SOURCE + inv["sha"] + "/" + file + "#L2"], model["evidence"]["source"])
-            self.assertEqual([symbols.SOURCE + "b" * 64 + "/website/example.cs#L2"], model["evidence"]["sample"])
+            self.assertEqual([symbols.product_source(inv["sha"]) + "/" + file + "#L2"], model["evidence"]["source"])
+            self.assertEqual([symbols.product_source("b" * 64) + "/website/example.cs#L2"], model["evidence"]["sample"])
             local.write_bytes(b"class Other {}\n")
             with self.assertRaisesRegex(ValueError, "Invariants declaration"):
                 symbols.attach([model], "2.0.0", "b" * 64, [symbols.INVARIANTS], inv)

@@ -4,18 +4,18 @@
 
 [製品ガイド（日本語）](https://immutive.github.io/Immutive/ja/) ・ [English](https://immutive.github.io/Immutive/)
 
-**4製品の開発先はこのリポジトリです。** [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。既存サイト、配布済みパッケージ、旧リポジトリは維持しています。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
+**4製品の開発先はこのリポジトリです。** [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 
 | 製品 | できること | 開発と利用 |
 |---|---|---|
 | StructuralView | スキーマから表示・差分・編集を組み立てる。関連6パッケージ | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |
 | Invariants | 不変条件を検査してインスタンスを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/invariants/) |
-| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [公開版](https://github.com/Immutive/ValueCollections/releases) |
+| ValueCollections | 値として比較できる不変コレクションを使う | [ガイド](products/ValueCollections/README.ja.md) ・ [実行例](products/ValueCollections/examples/QuickStart/) |
 | Immutability | 型が持つ可変状態と検査できない外部型を区別する | [開発候補](products/Immutability/README.md) ・ [試作との対応](docs/immutability-gap.md) |
 
 ## 製品計画と移行
 
-[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.md) ・ [配布候補の検証](docs/release-route.md) ・ [アーカイブの条件](docs/retirement.md)
+[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの廃止条件](docs/retirement.md)
 
 ## 開発者向け
 

@@ -24,7 +24,7 @@ Before calling `RestoreSelection`, compare the previous `StructureDefinitionSnap
 ## Keep a rollback path {#rollback}
 
 1. Save copies of the old package list, user selections, schema definitions, business rule versions and example inputs with their expected results.
-2. Choose the target version in the header. Read its [package list](../guide/#packages) and the [release notes](https://github.com/Immutive/StructuralView/releases). Align versions across projects, then rebuild the model and every consumer together.
+2. Choose the target version in the header. Read its [package list](../guide/#packages) and the [release notes](https://github.com/Immutive/Immutive/releases). Align versions across projects, then rebuild the model and every consumer together.
 3. Run the old and new code on the same inputs. Compare keys, value states, changes and visibility. Include a reordered list and an input where point A is missing.
 4. Save migrated choices under a new name only after review. While old clients remain, keep a copy they can still read.
 

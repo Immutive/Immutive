@@ -1,6 +1,6 @@
 # ValueCollections の配布物と移行版を照合する
 
-[CI](../.github/workflows/vc-parity.yml) は PR と手動起動が対象。読取専用で既存の公開版を検証する。再ビルド品は作業中のランナーの中だけに置く。
+[CI](../.github/workflows/vc-parity.yml) は PR と手動起動が対象。旧配布物は[保管した GitHub Release の原本](retirement.md)から照合し、一覧非表示の NuGet.org 版は版を指定して取得する。再ビルド品は作業中のランナーの中だけに置く。
 
 | 対象 | 検査 |
 |---|---|

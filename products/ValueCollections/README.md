@@ -6,7 +6,9 @@ Immutable .NET collections with explicit value equality and selectable storage.
 
 ## Quick start
 
-Install from [NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections): `dotnet add package Immutive.ValueCollections`.
+Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. Run `dotnet run --project examples/QuickStart` from this directory to try the development source.
+
+First compare the contents of two lists with different storage. Then check that editing a case-insensitive dictionary preserves its earlier snapshot.
 
 Use the `Immutive.ValueCollections` namespace. Targets: `netstandard2.0` and `net10.0`. See [supported environments](docs/en/compatibility.md) for runtime, compiler and analyzer requirements. This example uses C# collection expressions; older compilers can use constructors and arrays.
 
@@ -36,9 +38,9 @@ if (before["item"] != 120 || after["Item"] != 135)
 Console.WriteLine("Immutive.ValueCollections quick start passed.");
 ```
 
-The executable example is [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs).
+The executable example is [examples/QuickStart](examples/QuickStart/Program.cs).
 
-Additional executable examples: [sorted traversal, builder transfer, external ownership, floating point, and record-based snapshots and caching](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
+Additional executable examples: [sorted traversal, builder transfer, external ownership, floating point, and record-based snapshots and caching](examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
 
 ## Choose a collection
 
@@ -86,7 +88,7 @@ The NuGet package includes `skills/immutive-valuecollections/SKILL.md` and its r
 
 ## Develop
 
-Run `python3 eng/validate.py`. See [development commands](docs/en/development.md) for focused checks and package verification. Repository policy is in [AGENTS.md](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md); decisions and outstanding work are tracked in [Issue #7](https://github.com/Immutive/ValueCollections/issues/7).
+Run `python3 eng/validate.py`. See [development commands](docs/en/development.md) for focused checks and package verification. Repository policy is in [AGENTS.md](AGENTS.md); decisions and outstanding work are tracked in [Issue #17](https://github.com/Immutive/Immutive/issues/17).
 
 ## License and distribution
 

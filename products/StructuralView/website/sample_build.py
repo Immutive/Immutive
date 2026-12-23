@@ -7,9 +7,11 @@ import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
-from textwrap import dedent
+from textwrap import dedent, indent
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+from branding import product_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -67,14 +69,26 @@ def project(version, editing, validation, invariants_version=None):
     return ET.tostring(props, encoding="utf-8")
 
 
-def starter(data):
-    """Assemble the guide's C# excerpts in top-level statement order."""
+def program(data, body):
+    """Put the schema before its first use. C# requires an explicit entry point here."""
     return f"""using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Immutive.StructuralView;
 
-{data["basicBefore"]}
+{data["basicModel"]}
+
+internal static class Program
+{{
+    public static void Main()
+    {{
+{indent(body, "        ")}
+    }}
+}}"""
+
+
+def starter(data):
+    return program(data, f"""{data["basicBefore"]}
 {data["basicAfter"]}
 
 {data["basicBoth"]}
@@ -85,9 +99,7 @@ foreach (var change in diff.Changes)
         .OfType<string>().Single();
     Console.WriteLine(
         $"{{id}}: {{change.Before?.Value}} -> {{change.After?.Value}}");
-}}
-
-{data["basicModel"]}"""
+}}""")
 
 
 def walkthrough(data):
@@ -98,9 +110,9 @@ def walkthrough(data):
             names = ["basicBefore", inputs, "lookup", "reversePoints", "allPoints",
                      "missing", scope, "basicDisplay", "restore"]
             code = "\n".join(data[key] for key in names)
-            cases.append("{\n" + code + "\nConsole.WriteLine(diff.Changes.Count());\n}")
-    imports = data["starter"].split(data["basicBefore"], 1)[0]
-    return imports + "\n".join([*cases, data["basicModel"]])
+            code += "\nConsole.WriteLine(diff.Changes.Count());"
+            cases.append("{\n" + indent(code, "    ") + "\n}")
+    return program(data, "\n".join(cases))
 
 
 def download(destination, version, sha, editing, validation, invariants, invariants_version=None):
@@ -131,7 +143,7 @@ The first command runs the Core-only example from the guide.
 The browser and console hosts share website/sample/Review.cs. All data is fictional and held in memory.
 ブラウザーとコンソールは website/sample/Review.cs を共有します。すべて架空のデータで、メモリ上で扱います。
 
-https://github.com/Immutive/StructuralView/tree/{sha}/website
+{product_source(sha, "tree")}/website
 """)
         for folder in ("sample", "browser"):
             for file in sorted((HERE / folder).iterdir()):
@@ -209,6 +221,23 @@ namespace Checkout { public static class Labels; }
                 put(source, (ROOT / source).read_bytes())
 
 
+def check_invariants_readme(project):
+    """Run the package README verbatim, using the same Invariants references as the download."""
+    readme = (ROOT / "src/Immutive.Invariants/README.md").read_text(encoding="utf-8")
+    example, = re.findall(r"```csharp\n(.*?)\n```\s+```text\n(.*?)\n```", readme, re.S)
+    code, output = example
+    if not code.index("class Window") < code.index("static void Main()") < code.index("Window.Create("):
+        raise ValueError("Define Window before running the README example")
+    folder = project.parent / "readme"
+    folder.mkdir()
+    shutil.copyfile(project / "Factories.csproj", folder / "Readme.csproj")
+    (folder / "Program.cs").write_text(code, encoding="utf-8")
+    subprocess.run(["dotnet", "build", folder, "-c", "Release", "--disable-build-servers"], cwd=ROOT, check=True)
+    lines = subprocess.check_output(["dotnet", folder / "bin/Release/net10.0/Readme.dll"], cwd=ROOT, text=True)
+    if lines.splitlines() != output.splitlines() or lines.splitlines() != ["20", "Order"]:
+        raise ValueError(f"Unexpected Invariants README result: {lines}")
+
+
 def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False, invariants_version=None):
     if CORE not in packages or (version != "next" and not re.fullmatch(r"\d+\.\d+\.\d+", version)):
         raise ValueError("Expected Core and an explicit package version or next")
@@ -249,6 +278,8 @@ def build(out: Path, version: str, sha: str, packages: list[str], *, console_onl
             raise ValueError(f"Unexpected counts from the combined guide snippets: {counts}")
         if invariants:
             folder = root / "website/invariants"
+            if version == "next":
+                check_invariants_readme(folder)
             dotnet("build", folder, *options)
             output = folder / "bin/Release/net10.0"
             if list(output.glob(CORE + "*.dll")):

@@ -2,6 +2,10 @@
 
 [English](README.md) · [運用と復旧](operations.ja.md) · [外部サイトでの調査](research.ja.md) · [API 生成](reference/README.ja.md) · [設計課題 #242](https://github.com/Immutive/StructuralView/issues/242)
 
+## 使用例の順序
+
+まず目的と型を示し、明示した `Main` に入力、操作、出力を順に置きます。抜粋には必要な前提と実行例へのリンクを添えます。日英のガイドとダウンロードには同じ `website/quickstart/Program.cs` を載せ、表示順のままビルドして結果を照合します。
+
 ## 読者の問いから設計する
 
 最初に ID と座標だけの一覧を使う。スカラー（`Id`、`X`、`Y`）、グループ（`Position`）、繰り返し（`Items`）の 3 種類を、C# の宣言とツリーで対応させる。選択、読み取り、比較にも同じ点の一覧を使う。

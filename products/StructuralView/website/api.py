@@ -1,6 +1,7 @@
 """Generate localized reference pages from the assemblies an application consumes."""
 from collections import defaultdict
 from hashlib import sha256
+from branding import product_source
 from html import escape
 import json
 from pathlib import Path
@@ -407,7 +408,7 @@ def type_page(entry, lang, sha):
     name, package = entry["name"], entry["package"]
     group = topic(entry)
     category = TOPICS[group]
-    source = f'https://github.com/Immutive/StructuralView/tree/{sha}/src/{project_name(package)}'
+    source = f'{product_source(sha, "tree")}/src/{project_name(package)}'
     text = entry["text"][jp]
     body = [f'<p><a href="../#{group}">API</a> · <a href="../../{category[2]}/">{category[jp]}</a> · '
             f'<a href="{source}">{("Source", "ソース")[jp]}</a></p>',

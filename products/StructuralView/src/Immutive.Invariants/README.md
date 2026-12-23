@@ -4,20 +4,18 @@ Use the package on its own to keep invalid data out of immutable models. The .NE
 
 不変条件を満たす場合だけモデルを生成します。.NET 10 以降のモデル側でこのパッケージを参照してください。C# のソース生成器とアナライザーを同梱し、スキーマや UI に依存しません。
 
-[Quality reports](https://immutive.github.io/StructuralView/invariants/#quality) · [品質報告](https://immutive.github.io/StructuralView/ja/invariants/#quality)
+[Quality reports](https://immutive.github.io/Immutive/StructuralView/invariants/#quality) · [品質報告](https://immutive.github.io/Immutive/StructuralView/ja/invariants/#quality)
 
 Select the exact package version to check tested scenarios and build cost. The development page covers candidates only. 対象の版を選ぶと検査範囲とビルド負担を確認できます。開発版の結果は配布版に適用しません。
 
+Keep the end at 20 minutes. Changing the start from 10 to 30 puts it after the end, which violates the rule.
+
+終了は 20 分に固定し、開始だけを 10 分から 30 分に変えて、開始が終了を超えると検出できることを確かめます。
+
 ```csharp
+using System;
 using System.ComponentModel.DataAnnotations;
 using Immutive.Invariants;
-
-if (Window.TryCreate(30, 20, out var window, out var errors))
-    Console.WriteLine(window.End);
-else
-    Console.WriteLine(errors[0].Code); // Order
-
-var valid = Window.Create(10, 20);
 
 [GenerateInvariantFactory]
 public sealed partial class Window
@@ -30,7 +28,28 @@ public sealed partial class Window
     [Invariant(nameof(Start), nameof(End), Code = "Order")]
     private static bool Ordered(int start, int end) => start <= end;
 }
+
+internal static class Program
+{
+    public static void Main()
+    {
+        var valid = Window.Create(10, 20);
+        Console.WriteLine(valid.End);
+
+        if (!Window.TryCreate(30, valid.End, out _, out var errors))
+            Console.WriteLine(errors[0].Code);
+    }
+}
 ```
+
+```text
+20
+Order
+```
+
+The second start time exceeds the end, so the factory reports `Order`.
+
+2 回目は開始が終了を超えるため、ファクトリが `Order` を返します。
 
 Arguments follow property declaration order. Use named arguments when a mix-up would be costly. A failed `TryCreate` returns false, a null model and all applicable violations. Each violation has a code and property names. `Create` throws `InvariantException` with the same violations. To change one value, pass all values through the factory again. Rules must be pure, deterministic and safe for all inputs, including values outside individual ranges.
 
@@ -38,9 +57,9 @@ Arguments follow property declaration order. Use named arguments when a mix-up w
 
 ## Translate a violation / 違反の文言を翻訳する
 
-For the example above, use `[GenerateInvariantFactory(ResourceType = typeof(Text))]` on `Window`. Declare `internal sealed class Text;` in your project's root namespace. Add `Window_Order` to `Text.resx` and `Text.ja.resx` in the project root. Use the same violation to switch languages without running the rules again.
+For the example above, use `[GenerateInvariantFactory(ResourceType = typeof(Text))]` on `Window`. Declare `internal sealed class Text;` in your project's root namespace. Add `Window_Order` to `Text.resx` and `Text.ja.resx` in the project root. Add the excerpt below at the end of `Main` to translate the same violations without running the rules again.
 
-上の例で `Window` に `[GenerateInvariantFactory(ResourceType = typeof(Text))]` を指定します。ルート名前空間で `internal sealed class Text;` を宣言し、プロジェクト直下の `Text.resx` と `Text.ja.resx` に `Window_Order` を登録します。同じ違反を使って再判定せずに言語を切り替えられます。
+上の例で `Window` に `[GenerateInvariantFactory(ResourceType = typeof(Text))]` を指定します。ルート名前空間で `internal sealed class Text;` を宣言し、プロジェクト直下の `Text.resx` と `Text.ja.resx` に `Window_Order` を登録します。次の抜粋を `Main` の末尾に追加します。同じ違反を再判定せずに翻訳できます。
 
 ```csharp
 foreach (var error in errors)

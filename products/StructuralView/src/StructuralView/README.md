@@ -6,7 +6,7 @@
 
 ## English
 
-The GitHub links below match the source of this package. The [online guides](https://immutive.github.io/StructuralView/docs/) follow the latest verified site.
+The GitHub links below match the source of this package. The [online guides](https://immutive.github.io/Immutive/StructuralView/docs/) follow the latest verified site.
 
 Select fields on immutable, acyclic .NET objects and compare two snapshots. Follow order line 7 by ID after a reorder. Reuse the same comparison in Markdown, HTML, JSON and XML reports. This package includes the .NET 10 library and the C# 14 source generator.
 
@@ -18,7 +18,7 @@ Both DLLs embed debug symbols for Source Link. When upgrading from v0.3.0, revie
 
 ## 日本語
 
-以下の GitHub リンクはこのパッケージのソースに対応します。[オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)は最新の検証済みサイトを参照します。
+以下の GitHub リンクはこのパッケージのソースに対応します。[オンラインガイド](https://immutive.github.io/Immutive/StructuralView/ja/docs/)は最新の検証済みサイトを参照します。
 
 不変かつ非循環のデータから項目を選び、変更前後の値を比較します。並べ替えた明細 7 を ID で追い、同じ比較結果を Markdown・HTML・JSON・XML で出力できます。.NET 10 用の本体と C# 14 用のソース生成器を同梱しています。
 

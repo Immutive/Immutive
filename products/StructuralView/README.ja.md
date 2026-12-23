@@ -10,16 +10,20 @@ StructuralView は、不変の C# モデルの構造を一度定義し、値の�
 
 開発候補の [Invariants 品質報告](https://immutive.github.io/Immutive/StructuralView/next/ja/invariants/#quality) には、生成コードのサイズ、ビルド時間と検査範囲を掲載します。
 
-## 公開版を追加する
+## 開発版を試す
 
-.NET 10 または 11 の SDK を使い、プロジェクトのディレクトリで [NuGet.org の v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加します。
+点の一覧を ID で照合し、座標の変化を調べます。[サンプル一式](https://immutive.github.io/Immutive/StructuralView/next/sample.zip)にモデルと同じ版のソースが含まれます。.NET 10 SDK、または .NET 11 SDK と .NET 10 ランタイムを用意し、展開したフォルダーで実行してください。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0
+dotnet run --project website/quickstart
 ```
 
-[ローカルフォルダーから追加する](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.ja.md#公開版を追加する) ・ [ID で照合する演習](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/package-usage.ja.md) ・ [配布物とリリースノート](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
+変わったのは X 座標だけです。点 A は 10 から 15 に、点 B は 20 から 25 に移動します。[コード全体を読む](https://immutive.github.io/Immutive/StructuralView/next/ja/guide/#run)
 
-[v0.3.0 からの更新](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/compatibility.ja.md#v030-から更新する) ・ [ソースからのビルド](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.ja.md#ソースからパッケージを作る) ・ [オフライン用ガイド](docs/README.ja.md) ・ [サイトを手元で動かす](website/operations.ja.md) ・ [進捗](https://github.com/Immutive/StructuralView/issues/16)
+[サイトを手元で動かす](website/operations.ja.md) ・ [進捗](https://github.com/Immutive/Immutive/issues/8)
+
+## 旧版の記録
+
+[Core 0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) は非掲載です。既存のプロジェクトを調べるときは、[当時の導入手順](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.ja.md#公開版を追加する)、[ソースのビルド](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.ja.md#ソースからパッケージを作る)、[v0 のガイド](docs/README.ja.md)を参照してください。
 
 [MIT License](LICENSE) ・ Copyright (c) 2026 Immutive

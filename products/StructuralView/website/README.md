@@ -44,7 +44,7 @@ The Playground accepts custom settings and, when Editing is included, handles dr
 
 ## Adding a feature
 
-Keep `basicModel`, `basicBefore` and `basicAfter` in the schema chapter, and `basicBoth` and `basicA` in the comparison chapter. [sample_build.py](sample_build.py) assembles the first four into the Core-only `website/quickstart/Program.cs` and runs it. The installation chapter offers the complete source and the commands to run it. Spell out the return type when teaching a result. Show input transformations once, in Inputs.
+Keep `basicModel`, `basicBefore` and `basicAfter` in the schema chapter, and `basicBoth` and `basicA` in the comparison chapter. [sample_build.py](sample_build.py) places the types first, then the inputs and comparison in an explicit `Main` in `website/quickstart/Program.cs`. The guide and the ZIP use this same tested file. Label excerpts and describe their inputs before showing them. The installation chapter offers the complete source and the commands to run it. Spell out the return type when teaching a result. Show input transformations once, in Inputs.
 
 1. Identify the reader's question and a counterexample. Prefer extending a relevant walkthrough. Put executable C# in [sample](sample/), mark excerpts with `// <snippet name>` and `// </snippet>`, and assert the expected values in Program.cs.
 2. Write paired English and Japanese [guides](content/) using the same heading IDs and `{{code:name}}` tokens. Use `{{install}}` and `{{diagram}}`, `{{packages}}`, `{{references}}` for version-specific setup. Guard optional sections with package markers such as `<!-- editing -->` and `<!-- /editing -->`. Keep generated API translations current.

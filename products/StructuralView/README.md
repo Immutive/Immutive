@@ -10,16 +10,20 @@ Until v1.0 ships, the site covers the development build. Use a list of points to
 
 [Invariants quality evidence](https://immutive.github.io/Immutive/StructuralView/next/invariants/#quality) covers generated size, build cost and test scope for the development candidate.
 
-## Install the published version
+## Try the development build
 
-With the .NET 10 or 11 SDK, install [v0.4.0 from NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) in your project directory.
+Compare two lists of points by ID. The [sample ZIP](https://immutive.github.io/Immutive/StructuralView/next/sample.zip) includes the model and the matching source projects. Extract it, then run this command from the extracted folder with the .NET 10 SDK or the .NET 11 SDK with the .NET 10 runtime.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0
+dotnet run --project website/quickstart
 ```
 
-[Install from a local folder](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.md#install-the-published-version) · [Track elements by ID](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/package-usage.md) · [Release notes and downloads](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0)
+Only X changes. Point A moves from 10 to 15 and B from 20 to 25. [Read the full program](https://immutive.github.io/Immutive/StructuralView/next/guide/#run).
 
-[Upgrade from v0.3.0](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/compatibility.md#upgrade-from-v030) · [Build from source](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.md#build-the-package-from-source) · [Offline guides](docs/README.md) · [Run the site locally](website/operations.md) · [Project status](https://github.com/Immutive/StructuralView/issues/16)
+[Run the site locally](website/operations.md) · [Project status](https://github.com/Immutive/Immutive/issues/8)
+
+## Version history
+
+[Core 0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) is unlisted. For existing projects, see the [archived setup](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.md#install-the-published-version), [source build](https://github.com/Immutive/StructuralView/blob/v0.4.0/docs/overview.md#build-the-package-from-source) and [v0 guides](docs/README.md).
 
 [MIT License](LICENSE) · Copyright (c) 2026 Immutive

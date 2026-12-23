@@ -23,8 +23,8 @@ QUICK = "docs/quick-start.md"
 FIRST_SCHEMA = "docs/first-schema.md"
 NUGET_ORG = "https://api.nuget.org/v3/index.json"
 SKILL = "skills/structuralview/SKILL.md"
-ONLINE_GUIDES = {"": "https://immutive.github.io/StructuralView/docs/",
-                 ".ja": "https://immutive.github.io/StructuralView/ja/docs/"}
+ONLINE_GUIDES = {"": "https://immutive.github.io/Immutive/StructuralView/docs/",
+                 ".ja": "https://immutive.github.io/Immutive/StructuralView/ja/docs/"}
 
 
 def readme_paths(readme, prefix, source, online):

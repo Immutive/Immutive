@@ -79,7 +79,7 @@ def build(product, output, commit):
     with TemporaryDirectory(dir=output.parent) as tmp:
         site = Path(tmp) / "project"
         site.mkdir()
-        render(site, [], companion=True, base=PROJECT, with_product=True)
+        render(site, [], companion=True, base=PROJECT)
         shutil.copytree(product, site / SV)
         require(inventory(site / SV) == source, "Product changed during assembly")
         metadata = {"schema": 1, "mode": "project-sv", "commit": commit, "files": inventory(site)}

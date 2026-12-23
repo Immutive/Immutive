@@ -6,7 +6,9 @@
 
 ## クイックスタート
 
-[NuGet.org](https://www.nuget.org/packages/Immutive.ValueCollections)から導入：`dotnet add package Immutive.ValueCollections`。
+旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。開発版の動作はこのディレクトリから `dotnet run --project examples/QuickStart` で確認できます。
+
+最初に、格納方法が異なる2つのリストを内容で比較します。次に、キーの大文字と小文字を区別しない辞書で、編集前の値が保たれることを確かめます。
 
 名前空間は `Immutive.ValueCollections`、対応ターゲットは `netstandard2.0` と `net10.0` です。実行環境・コンパイラー・Analyzerの要件は[対応環境](docs/ja/compatibility.md)を参照してください。以下はC#のコレクション式を使う例です。古いコンパイラーではコンストラクターと配列を使います。
 
@@ -36,9 +38,9 @@ if (before["item"] != 120 || after["Item"] != 135)
 Console.WriteLine("Immutive.ValueCollections quick start passed.");
 ```
 
-実行できるサンプルは [examples/QuickStart](https://github.com/Immutive/ValueCollections/blob/main/examples/QuickStart/Program.cs) にあります。
+実行できるサンプルは [examples/QuickStart](examples/QuickStart/Program.cs) にあります。
 
-追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点、レコードのスナップショットとキャッシュ](https://github.com/Immutive/ValueCollections/blob/main/examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
+追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点、レコードのスナップショットとキャッシュ](examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
 
 ## コレクションの選択
 
@@ -86,7 +88,7 @@ NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資
 
 ## 開発
 
-`python3 eng/validate.py` を実行します。対象を絞った検証とパッケージ検証は[開発手順](docs/ja/development.md)、開発方針は [AGENTS.md](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md) に記載しています。判断の経緯と残作業は [Issue #7](https://github.com/Immutive/ValueCollections/issues/7) で管理します。
+`python3 eng/validate.py` を実行します。対象を絞った検証とパッケージ検証は[開発手順](docs/ja/development.md)、開発方針は [AGENTS.md](AGENTS.md) に記載しています。判断の経緯と残作業は [Issue #17](https://github.com/Immutive/Immutive/issues/17) で管理します。
 
 ## ライセンスと配布
 

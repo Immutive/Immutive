@@ -4,7 +4,13 @@
 
 ## 手元で実行する {#run}
 
-.NET 10 SDK、または .NET 11 SDK と .NET 10 ランタイムを用意します。[サンプル一式]({{base}}sample.zip)を展開し、そのフォルダーで実行してください。
+.NET 10 SDK、または .NET 11 SDK と .NET 10 ランタイムを用意します。[サンプル一式]({{base}}sample.zip)を展開し、そのフォルダーで次の例を試します。
+
+点の座標を表す `Point` に、`Item` が照合用の ID を付けます。`Data` はその一覧です。`Main` で変更前の一覧を作り、各点の X を 5 増やした一覧と比較します。
+
+<details><summary>Program.cs 全体を表示してコピーする</summary>
+{{code:starter}}
+</details>
 
 ```sh
 dotnet run --project website/quickstart
@@ -19,25 +25,16 @@ B: 20 -> 25
 
 `website/quickstart/Program.cs` で B の X を 25 から 20 に戻すと、A の変更だけが残ります。
 
-<details><summary>Program.cs 全体を表示してコピーする</summary>
-{{code:starter}}
-</details>
-
 ## 自分のアプリで使う {#packages}
 
 <!-- next -->
-| 試す範囲 | 参照するもの |
-|---|---|
-| 上の比較だけ | [NuGet の Core {{testedCore}}](https://www.nuget.org/packages/Immutive.StructuralView/{{testedCore}}) でも実行を確認済み |
-| この開発版の機能 | 同じコミットのソース。ダウンロードした例もこの構成 |
-
-開発版では、展開した `website/quickstart/Sample.props` の `ProjectReference` を参考に、モデルのプロジェクトからの相対パスに直します。生成器には `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を指定します。
+この開発版はソースを参照します。旧版の NuGet パッケージは非掲載です。展開した `website/quickstart/Sample.props` の `ProjectReference` を、モデルのプロジェクトからの相対パスに直します。生成器には `OutputItemType="Analyzer"` と `ReferenceOutputAssembly="false"` を指定します。
 <!-- /next -->
 <!-- stable -->
 サンプルでは NuGet の依存関係をこのリリースに固定しています。利用側も同じ版にそろえます。
 <!-- /stable -->
 
-[プロジェクト別の参照](../overview/#projects)を選びます。スキーマを生成する場合、Core の NuGet パッケージには生成器が付属します。モデル側で生成し、利用側で `Immutive.StructuralView` とモデルの名前空間をインポートして再ビルドします。
+[プロジェクト別の参照](../overview/#projects)を選びます。Core のスキーマ生成器をモデル側で実行し、利用側で `Immutive.StructuralView` とモデルの名前空間をインポートして再ビルドします。
 
 <!-- invariants -->
 [生成時の検証](../invariants/#run)だけなら `Immutive.Invariants` とその生成器を使います。サンプルの設定は `website/invariants/Factories.csproj` で確認できます。

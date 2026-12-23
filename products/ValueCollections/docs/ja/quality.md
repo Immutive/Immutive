@@ -2,7 +2,7 @@
 
 [English](../en/quality.md) · [対応環境](compatibility.md) · [性能比較](benchmarks.md)
 
-導入する版と同じ [GitHub Release](https://github.com/Immutive/ValueCollections/releases) を選んでください。版番号だけでなく、生成元コミットと配布元のファイルを確認します。
+1.0.2 は非推奨の旧版です。以下の記録は当時の検証範囲を示します。新しい配布では [製品別の記録](../../../../docs/release-route.md)で原本と品質記録を照合します。
 
 - [1.0.2 の公開時の検証記録](../quality/1.0.2.md)に、対象ごとのテスト結果、行と分岐、公開後の検証先をまとめました。1.0.2 以前の配布物には品質報告書の ZIP はありません。
 - `quality.zip` がある版では、展開して `index.html` を開いてください。検査・測定値・適用範囲と比較元を確認できます。`quality.json` は配布前の検証時点を表すため、公開後も `candidate` のままです。GitHub Release の manifest とチェックサムで実際の配布物に対応付けます。PR の成果物だけでは公開実績を示しません。

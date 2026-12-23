@@ -189,7 +189,7 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"](docs/{name})", intro)
                 self.assertIn(f"](overview{locale}.md)", index)
                 overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
-                version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", intro)
+                version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", overview)
                 group = "" if version.startswith("0.") else "structuralview/"
                 prefix = f"https://github.com/Immutive/StructuralView/blob/{group}v{version}/docs/overview{locale}.md#"
                 targets = set(re.findall(re.escape(prefix) + r"([^)]+)\)", intro))
@@ -200,8 +200,11 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertNotIn("```csharp", intro)
                 self.assertIn("```csharp", overview)
                 install, = re.findall(r"^```sh\n(.*?)^```", intro, re.M | re.S)
-                self.assertIn("dotnet package add Immutive.StructuralView ", install)
-                self.assertIn(f"```sh\n{install}```", overview)
+                self.assertEqual(install, "dotnet run --project website/quickstart\n")
+                self.assertNotIn("dotnet package add", intro)
+                guide = (self.root / f"website/content/guide{locale}.md").read_text(encoding="utf-8")
+                self.assertIn(f"```sh\n{install}```", guide)
+                self.assertIn("https://immutive.github.io/Immutive/StructuralView/next/sample.zip", intro)
 
     def test_release_installation_uses_the_same_published_version_in_both_languages(self):
         for suffix in (".md", ".ja.md"):
@@ -212,7 +215,10 @@ class GuideEntryTests(unittest.TestCase):
                 with self.subTest(page=name + suffix):
                     page = (self.root / (name + suffix)).read_text(encoding="utf-8")
                     self.assertIn(f"](https://www.nuget.org/packages/{package}/{version})", page)
-                    if name == "docs/quick-start":
+                    if name == "README":
+                        self.assertIn("非掲載" if suffix == ".ja.md" else "unlisted", page)
+                        self.assertIn(f"/blob/v{version}/docs/overview", page)
+                    elif name == "docs/quick-start":
                         self.assertIn(f"--version {version} --source https://api.nuget.org/v3/index.json\n", page)
                     else:
                         self.assertIn(f"\ndotnet package add {package} --version {version}\n", page)

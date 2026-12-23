@@ -352,4 +352,4 @@ Check out the measured commit and use the profiles and filters in the benchmark 
 
 - [142-case measurement](https://github.com/Immutive/ValueCollections/issues/14#issuecomment-7753030395)
 - [#34](https://github.com/Immutive/ValueCollections/issues/14#issuecomment-7763990655), [#35](https://github.com/Immutive/ValueCollections/issues/14#issuecomment-7764321462), [#36](https://github.com/Immutive/ValueCollections/issues/14#issuecomment-7764530292), [#37](https://github.com/Immutive/ValueCollections/issues/37), [#38](https://github.com/Immutive/ValueCollections/issues/38)
-- [Benchmark guide](https://github.com/Immutive/ValueCollections/blob/main/benchmarks/README.md)
+- [Benchmark guide](../../benchmarks/README.md)

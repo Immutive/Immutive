@@ -15,7 +15,7 @@ def link(url, label, arrow=False):
 
 
 def preview_products(site, rel, locale):
-    sv = rel + "StructuralView/" if (site / "StructuralView").is_dir() else catalog.EXTERNAL
+    sv = rel + "StructuralView/" if (site / "StructuralView").is_dir() else catalog.PROJECT_SV
     return {name: (sv if name == "StructuralView" else rel + name + "/") + locale
             for name in catalog.NAMES}
 

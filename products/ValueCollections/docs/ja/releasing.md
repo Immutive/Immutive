@@ -1,5 +1,7 @@
 # パッケージのリリース
 
+> **旧リポジトリの手順を記録した資料です。** 現在は [モノレポの配布手順](../../../../docs/release-route.md) に従い、タグに `valuecollections/vX.Y.Z` を使います。以下の旧ワークフローから配布しないでください。
+
 [開発](development.md) · [パッケージの導入](package.md)
 
 ## 採番と試用範囲
@@ -10,7 +12,7 @@
 
 ## リリースに使う情報
 
-リリースワークフローは[release.yml](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/release.yml)です。バージョンタグのpush、またはレビューしたリリース要求の`main`へのコミットで公開を開始します。タグは`Directory.Build.props`の`Version`に`v`を付けた名前と完全に一致する必要があります。安定版とプレリリース版で共通の検証を行い、安定版ではさらに最新の公開用測定データを確認します。プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。
+リリースワークフローは[release.yml](../../.github/workflows/release.yml)です。バージョンタグのpush、またはレビューしたリリース要求の`main`へのコミットで公開を開始します。タグは`Directory.Build.props`の`Version`に`v`を付けた名前と完全に一致する必要があります。安定版とプレリリース版で共通の検証を行い、安定版ではさらに最新の公開用測定データを確認します。プレリリースの接尾辞がある版はGitHubでもプレリリースとして扱います。
 
 ライセンスはApache-2.0で、`LICENSE`と`NOTICE`を含めます。パッケージのメタデータ、Source Link、リリースのmanifestはタグが指すコミットを記録します。公開後のバージョンタグは変更しません。
 
@@ -96,7 +98,7 @@ PRの検証成功後に`main`へ取り込みます。このファイルを変更
 
 ## GitHub Packages で RC を検証する
 
-[GitHub Packages RC](https://github.com/Immutive/ValueCollections/blob/main/.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
+[GitHub Packages RC](../../.github/workflows/github-packages.yml) は main から手動実行します。既定の `check` では `X.Y.Z-rc.N`（X と N は1以上）を作り、実パッケージで利用例を検証します。検査済みの nupkg を Actions 成果物に14日間保持します。登録や削除は行いません。公開リポジトリの成果物は非公開レジストリと閲覧範囲が異なるため、機密情報を含めないでください。
 
 公開済みの版より新しい候補を使います。同梱 Analyzer と本体は同じ版で検査します。Linux の RC 検査は Windows での検証や正式な品質評価とは区別します。
 

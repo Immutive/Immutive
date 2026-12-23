@@ -4,14 +4,17 @@ import re
 
 from shell import brand, header, link
 
-ORDER = """using System;
-using Immutive.ValueCollections;
-
-var a = new Order([1, 2]);
-var b = new Order([1, 2]);
-Console.WriteLine(a == b);
-
+ORDER = """using Immutive.ValueCollections;
 record Order(IValueList<int> Items);"""
+
+COMPARE = """using System;
+var first = new Order([1, 2]);
+var same = new Order([1, 2]);
+Console.WriteLine(first == same);
+
+var changed = new Order([1, 3]);
+Console.WriteLine(first == changed);"""
+
 
 # Only highlight tokens present in these curated snippets. Escape all other input as text.
 TOKENS = re.compile(r'//[^\n]*|"[^"\n]*"|\b(?:using|var|new|record|int|public|class|private|partial|static|bool|string|sealed|get|long|out)\b|\b\d+\b|\b[A-Z]\w*')
@@ -27,6 +30,16 @@ def code(source):
         parts.append(f'<span class="{kind}">{escape(token)}</span>')
         last = match.end()
     return '<pre tabindex="0"><code>' + "".join(parts) + escape(source[last:]) + '</code></pre>'
+
+
+def code_file(filename, source):
+    return f'<div class="source-file"><div>{escape(filename)}</div>{code(source)}</div>'
+
+
+def retired_packages(lang):
+    return ("NuGet.org では Immutive.ValueCollections 1.0.1・1.0.2 と Immutive.StructuralView 0.4.0 は一覧非表示・非推奨です。"
+            if lang == "ja" else
+            "Immutive.ValueCollections (1.0.1, 1.0.2) and Immutive.StructuralView (0.4.0) are unlisted and deprecated on NuGet.org.")
 
 
 def task_icon(name):
@@ -53,9 +66,7 @@ def start(lang, home, other, info, products, demo, companion=False):
     for name, href in products.items():
         purpose, summary = info[name]
         badge = ""
-        if name == "ValueCollections" and companion:
-            badge = '<span class="badge stable">1.0.2</span>'
-        elif name == "Immutability":
+        if name == "Immutability":
             badge = '<span class="badge">' + t("開発中", "Preview") + '</span>'
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
@@ -70,9 +81,13 @@ def start(lang, home, other, info, products, demo, companion=False):
 <a class="button primary" href="#libraries">{t("製品を選ぶ","Choose a library")}{brand.icon("arrow",16)}</a>
 <a class="button" href="{escape(demo)}">{brand.icon("play",16)}{t("差分を試す","Try a diff")}</a>
 </div></div>
-<figure class="preview"><figcaption><span>ValueCollections</span> · {t("明細が同じ注文を比較","Compare two orders")}</figcaption>
-{code(ORDER)}
-<div class="output"><span>{t("実行結果","Output")}</span><code>True</code></div></figure>
+<figure class="preview">
+<figcaption><span>{t("同じ明細の注文は等しい？","Are orders with matching items equal?")}</span>
+<br>{t("IValueList が注文の明細 ID を順に比較します。","IValueList compares each order’s item IDs in order.")}</figcaption>
+{code_file("Order.cs", ORDER)}
+{code_file("Program.cs", COMPARE)}
+<div class="output"><span><code>True</code> {t("同じ並び","Same sequence")}</span>
+<span><code>False</code> {t("2 つ目が 2 → 3","Second ID 2 → 3")}</span></div></figure>
 </section>
 <section class="chooser" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
 {"".join(entries)}

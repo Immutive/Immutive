@@ -8,13 +8,19 @@ sys.path.insert(0, str(ROOT if (ROOT / "design").is_dir() else ROOT.parents[1]))
 from design import brand  # noqa: E402
 
 PORTAL = "https://immutive.github.io/Immutive/"
+REPO = "https://github.com/Immutive/Immutive"
+
+
+def product_source(commit, view="blob"):
+    return f"{REPO}/{view}/{commit}/products/StructuralView"
 
 
 def products(lang, local, invariants):
     links = {"Immutive": PORTAL + ("ja/" if lang == "ja" else ""), "StructuralView": local}
     if invariants:
         links["Invariants"] = local + "invariants/"
-    links["ValueCollections"] = "https://github.com/Immutive/ValueCollections/releases/tag/v1.0.2"
+    readme = "README.ja.md" if lang == "ja" else "README.md"
+    links["ValueCollections"] = f"{REPO}/blob/main/products/ValueCollections/{readme}"
     return links
 
 

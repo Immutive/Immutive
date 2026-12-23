@@ -4,7 +4,7 @@ A **schema** defines fields and how to match items. Here, IDs let you follow poi
 
 ## Mark the root and key with attributes {#model}
 
-`Data` holds a list of points. Each `Item` has an `Id` and a `Position` containing the coordinates.
+In this excerpt from the [runnable example](../guide/#run), a `Point` holds coordinates. An `Item` pairs that `Position` with its `Id`. `Data` holds the list of items.
 
 {{code:basicModel}}
 
