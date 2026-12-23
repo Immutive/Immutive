@@ -21,7 +21,7 @@
 | policy.yml、monorepo-policy.yml、外部タスク | 同期停止後は週次計測と製品影響評価をモノレポ内に残す。監査先のIssueを切替。 |
 | profile/README.md | .github側に維持。案内のみ。 |
 
-既存の組織 Issue [#1](https://github.com/Immutive/.github/issues/1)、[#5](https://github.com/Immutive/.github/issues/5)、[#8](https://github.com/Immutive/.github/issues/8) の本文とコメントを保持し、#3/#13と品質計画の移管先と照合する。終了済み [#12](https://github.com/Immutive/.github/issues/12)、[#14](https://github.com/Immutive/.github/issues/14)、[#17](https://github.com/Immutive/.github/issues/17) の採否・検証値も原本に戻れるようにする。
+既存の組織 Issue [#1](https://github.com/Immutive/.github/issues/1)、[#5](https://github.com/Immutive/.github/issues/5)、[#8](https://github.com/Immutive/.github/issues/8) の本文とコメントを保持し、#3/#13と品質計画の移管先 [#39](https://github.com/Immutive/Immutive/issues/39) と照合する。#8の本文全文を読み戻し照合し、旧Issueを重複として終了した。#5は#13に保留条件と過去の証拠を引継ぐ。#1は同期待ちの間は現役。終了済み [#12](https://github.com/Immutive/.github/issues/12)、[#14](https://github.com/Immutive/.github/issues/14)、[#17](https://github.com/Immutive/.github/issues/17) の採否・検証値も原本に戻れるようにする。
 
 ## 第1段階（並行検証）
 
@@ -29,6 +29,12 @@
 - `eng/rc_retention.py` は既存の純粋な候補選択を再利用し、`eng/products.json` による4製品9 IDに対応する。レジストリクライアントや登録・削除ジョブは起動しない。
 - `eng/rehearse_retention.py` は他リポジトリのコードをimportせず、ローカルコードで16条件を再現する。旧引数は固定した歴史入力のハッシュ検査として利用可能。
 - 既存のgovernanceのeng単体テストから両候補を検証。古い品質報告エンジンの挙動を保持してから、製品の呼出し切替と統合報告の連携へ進む。
+
+## 第2段階の切替候補
+
+- `policy/development.md` は第8版から同期・配置だけを変更する候補。`policy/skill-candidate.md` は配置前の候補。旧採用リンクは変更せず、切替時に全製品の判断とテストを確認する。
+- `eng/cycle*.py` は既存集計・自己申告区間・歴史再集計をモノレポへ移管。旧40件（SV/VC各20、280ジョブ）の計測原本を保存。オフライン10テスト成功、中央値504.5秒/330秒とP90 1,049秒/774秒を再現。CLIはモノレポのGETのみ、旧ワークフローの週次契機はまだ維持。実環境での新しい定常集計は未確認。
+- P1〜P3は候補段階。既存の製品コード・パッケージ配布・権限・既存同期に手を加えていない。
 
 ## 切替と復帰の順序
 
