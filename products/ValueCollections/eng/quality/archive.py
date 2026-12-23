@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from quality.probe import summarize
-from quality.report import bundle, require, unique, validate
 
 NAME = "quality.zip"
 PAGES = {"index.html", "quality.json", "quality.md", "comparison.json", "comparison.md",
@@ -15,6 +14,8 @@ SAMPLES = "paired-samples.json"
 
 
 def encode(site: Path, samples: list) -> bytes:
+    from quality.report import require
+
     require({p.name for p in site.iterdir()} == PAGES, "Incomplete or unexpected report files.")
     stream = BytesIO()
     with ZipFile(stream, "w") as archive:
@@ -27,6 +28,8 @@ def encode(site: Path, samples: list) -> bytes:
 
 
 def verify(data: bytes, package: Path, manifest: dict, *, reproduce: bool) -> None:
+    from quality.report import bundle, require, unique, validate
+
     with ZipFile(BytesIO(data)) as archive:
         names = archive.namelist()
         require(len(names) == len(set(names)) and set(names) == PAGES | {SAMPLES},

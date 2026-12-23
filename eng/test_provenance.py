@@ -1,4 +1,4 @@
-"""Negative checks for the migration and policy contracts using local fixtures."""
+"""Negative checks for the policy contract using local fixtures."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,42 +8,6 @@ if __package__:
     from . import provenance as p
 else:
     import provenance as p
-
-
-class Migration(unittest.TestCase):
-    def test_original_and_pilot_are_distinct(self):
-        source = {"common": "same", "project": "original"}
-        imported = {"common": "same", "project": "fixed"}
-        self.assertEqual(p.compare(source, imported, imported, source, ["project"]), 1)
-        for changed in ({**imported, "extra": "x"}, {"project": "fixed"},
-                        {**imported, "project": "unknown"}, {**imported, "common": "changed"}):
-            with self.assertRaises(ValueError):
-                p.compare(source, changed, imported, source, ["project"])
-        with self.assertRaises(ValueError):
-            p.compare(source, imported, imported, {"project": "stale"}, ["project"])
-
-    def test_migration_and_tags(self):
-        result = p.history(p.manifest())
-        self.assertEqual(result["parents"], 3)
-        self.assertEqual(sum(v["tagTargets"] for v in result["imports"].values()), 9)
-        self.assertEqual(sum(v["overlays"] for v in result["imports"].values()), 3)
-
-    def test_wrong_parent(self):
-        data = p.manifest()
-        data["pilot"] = data["baseline"]
-        with self.assertRaisesRegex(ValueError, "parents"):
-            p.history(data)
-
-    def test_cross_repo_tag_and_missing_overlay(self):
-        for key in ("tags", "overlays"):
-            data = p.manifest()
-            source = data["imports"]["StructuralView"]
-            if key == "tags":
-                source[key]["v0.4.0"]["target"] = data["imports"]["ValueCollections"]["head"]
-            else:
-                source[key] = []
-            with self.assertRaises(ValueError):
-                p.history(data)
 
 
 class Policy(unittest.TestCase):

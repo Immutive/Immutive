@@ -30,11 +30,35 @@ python3 -B portal/production.py verify artifacts/project --commit "$sha"
 python3 -B portal/browser.py artifacts/project --screens artifacts/screens
 ```
 
-[Release discovery](releases_index.py) reads all pages of the GitHub Releases API. An optional read-only `GH_TOKEN` belongs only in the discovery step. Keep it out of historical builds. Use the full main SHA for `--main`. When checking a PR locally, use its main base for this argument and keep the checked-out HEAD for `--commit`.
+[Release discovery](releases_index.py) reads all pages of the monorepo’s Releases API with `gh api`. Use an authenticated GitHub CLI or a read-only `GH_TOKEN` for this step. Keep credentials out of historical builds. Use the full main SHA for `--main`. When checking a PR locally, use its main base for this argument and keep the checked-out HEAD for `--commit`.
+
+For the nine releases from before the monorepo, find the product tag (for example `structuralview/v0.1.0` or `valuecollections/v1.0.0`) in [GitHub Releases](https://github.com/Immutive/Immutive/releases) to read the original notes and download assets. These versions predate the site generator. Discovery checks each tag’s commit against the [import record](../eng/provenance.json) and excludes matching releases from the site and its stable redirects. A mismatch stops the build.
 
 - Use the [product tag prefixes](../eng/products.json) followed by `x.y.z` or `x.y.z-preview.N` with N ≥ 1. Versions starting with 0 are allowed. Drafts and standalone tags stay out of the index. Invalid versions, private RCs, mismatched channels, missing tags or commits outside main stop the build.
 - [history.py](history.py) verifies each cached product, version and commit against `inventory.json`. On a miss, it checks out the tag commit and runs that revision’s generator in a temporary worktree. StructuralView uses [its archive tool](../products/StructuralView/website/releases.py). The other products use `views.render_product`.
 - [Assembly](assemble.py) checks the 850 MiB limit, file inventory, sizes, hashes, revisions, local links and anchors. [Deployment checks](production.py) cover approved paths, redirects, canonical URLs and 404 recovery. Use artifacts and caches from a trusted run.
+
+## Reuse an unchanged product
+
+After the live checks pass, [store.py](store.py) saves the complete site on `gh-pages` as a single parentless commit. It checks the current main SHA and uses a lease on the previous branch tip to avoid overwriting concurrent updates. In `portal.json`, `commit` identifies the assembly, `nextCommits` records the source commit for each product’s `next/` tree and `releases` maps exact versions to tag commits. Keep all release tags and source history.
+
+For example, to rebuild Immutability alone, first obtain a fresh `artifacts/releases.json` as above. Use the previous verified site only when the recorded commits are ancestors of HEAD and the inputs of the three other products, including shared generators, have not changed. CI checks those conditions before selecting products. A first build or a shared change calls for the full build above.
+
+```sh
+set -eu
+mkdir artifacts/previous
+git archive --format=tar --output=artifacts/previous.tar origin/gh-pages
+tar -xf artifacts/previous.tar -C artifacts/previous
+env -u GH_TOKEN -u GITHUB_TOKEN python3 -B portal/site.py build \
+  --reuse-site artifacts/previous --reuse-product StructuralView \
+  --reuse-product Invariants --reuse-product ValueCollections \
+  --cache artifacts/released --releases artifacts/releases.json --output artifacts/partial
+python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-parse HEAD)"
+```
+
+The builder checks the complete input, rejects a missing or moved release, and rebuilds the shared index, search and redirects in a fresh directory. For a StructuralView change or a new StructuralView release, replace `--reuse-product StructuralView` with `--sv-archive artifacts/snapshot` from the full build. Use `--previous` only for local previews and recovery exercises.
+
+Each product keeps its fixed `v/1.2.3/` URLs. `v1.2/` redirects to the highest stable patch in that series and `latest/` to the highest stable release. Both keep the language, route, query string and fragment, without copying downloads or WebAssembly. Before a first stable release, the product root still opens the newest preview or `next/` and there are no stable redirects.
 
 ## Candidate preview
 

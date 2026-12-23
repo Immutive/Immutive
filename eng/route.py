@@ -25,10 +25,13 @@ VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 IMM_PREVIEW = "1.0.0-preview.1"
 CANDIDATE = VERSION + r"(?:-(?:rc|dev)\.[1-9][0-9]*)?"
 REPOSITORY = "https://github.com/Immutive/Immutive"
-# These sources are compiled by a project belonging to a different release unit.
-CROSS_LINKS = {
-    ("Immutive.Invariants.Generator", "StructuralView/Engine/DisplayResourcePattern.cs"),
-    ("StructuralView.Validation", "Immutive.Invariants/RuleMessage.cs"),
+# Each shared source is owned by Inputs. A release unit may not compile the
+# private sources of the other, even when both still use the same pack root.
+SHARED_INPUTS = {
+    "DisplayResourcePattern.cs": ["Immutive.Invariants.Generator", "StructuralView", "StructuralView.Generator"],
+    "DisplayResources.cs": ["Immutive.Invariants.Generator", "StructuralView.Generator"],
+    "ResourceText.cs": ["Immutive.Invariants", "StructuralView"],
+    "RuleMessage.cs": ["Immutive.Invariants", "StructuralView.Validation"],
 }
 
 
@@ -79,23 +82,30 @@ def scope(path):
         return {VC}
     if parts[1] == "Immutability":
         return {IMM}
+    if parts[1] == "Invariants":
+        return {INV}
     if parts[1] != "StructuralView":
         return set(PRODUCTS)
     if parts[2] == "src" and len(parts) >= 5:
         if parts[3] in ("Immutive.Invariants", "Immutive.Invariants.Generator"):
             return {INV}
         if parts[3] == "StructuralView" or parts[3].startswith("StructuralView."):
-            if "/".join(parts[3:]) != "StructuralView/Engine/DisplayResourcePattern.cs":
-                return {SV}
+            return {SV}
     # The two units share build inputs, documentation, tests and product-level tooling.
     return {SV, INV}
+
+
+def documentation(path):
+    return path in {"README.md", "README.ja.md", "AGENTS.md", ".github/pull_request_template.md"} or bool(
+        re.fullmatch(r"docs/[a-zA-Z0-9_-]+(?:\.ja)?\.md", path))
 
 
 def select(paths, products, fallback=None):
     direct = set()
     for path in paths:
-        direct.update(scope(path))
-    if not direct or fallback:
+        if not documentation(path) and not path.startswith(("design/", "portal/")) and path != "eng/website_ci.py":
+            direct.update(scope(path))
+    if not paths or fallback:
         direct = set(PRODUCTS)
         fallback = fallback or "empty"
     affected = direct.copy()
@@ -153,6 +163,7 @@ def audit(products, root=ROOT):
             if not {"bin", "obj"}.intersection(relative.parts):
                 projects[project.resolve()] = (source_owner(path, relative), src)
     found, links = set(), set()
+    consumers = {name: [] for name in SHARED_INPUTS}
     incoming = set()
     refs = 0
     for project, (key, src) in projects.items():
@@ -179,7 +190,16 @@ def audit(products, root=ROOT):
                 require(source.is_relative_to(src), f"Out-of-root reference {name}")
                 if item.tag == "Compile":
                     relative = source.relative_to(src)
-                    if relative.parts[0] not in ("Desktop", "Inputs") and source_owner(ROOTS[key], relative) != key:
+                    if relative.parts[0] == "Inputs" and ROOTS[key] == SV_ROOT:
+                        require(len(relative.parts) == 2 and re.fullmatch(r"[\w.-]+\.cs", source.name),
+                                f"Expected a literal input file {name}")
+                        if key == INV or source.name in SHARED_INPUTS:
+                            require(source.name in SHARED_INPUTS and source.is_file(),
+                                    f"Unregistered or missing shared input {name}")
+                            consumers[source.name].append(project.stem)
+                    elif relative.parts[0] == "Desktop":
+                        require(key == SV, f"Unexpected desktop source {name}")
+                    elif source_owner(ROOTS[key], relative) != key:
                         links.add((project.stem, relative.as_posix()))
                     continue
                 require(source in projects, f"Missing project reference {name}")
@@ -193,10 +213,12 @@ def audit(products, root=ROOT):
                 incoming.add((key, target, item.tag))
     require(incoming == {(SV, INV, "ProjectReference"), (SV, INV, "PackageReference")},
             "Expected both workspace and package Validation references to Invariants")
-    require(links == CROSS_LINKS, f"Review linked sources {links}")
+    require(not links, f"Direct cross-product source links {links}")
+    shared = {name: sorted(users) for name, users in consumers.items()}
+    require(shared == SHARED_INPUTS, f"Review shared input ownership {shared}")
     require({p.casefold() for p in found} == set(owners), "Missing package project")
     return dict(products=list(PRODUCTS), packages=len(found), projects=len(projects),
-                references=refs, linkedSources=sorted(links))
+                references=refs, linkedSources=sorted(links), sharedInputs=shared)
 
 
 def replay(products, root=ROOT):

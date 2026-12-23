@@ -3,10 +3,8 @@ import unittest
 
 if __package__:
     from .decisions import assess, render, pairs
-    from .upstream import compare
 else:
     from decisions import assess, render, pairs
-    from upstream import compare
 
 NOW = datetime(2026, 12, 22, 12, tzinfo=timezone.utc)
 
@@ -55,17 +53,6 @@ class Decisions(unittest.TestCase):
 
     def test_seven_pairs(self):
         self.assertEqual(pairs(), (40, 33))
-
-    def test_drift(self):
-        def fetch(repo, path):
-            if path == "branches/main":
-                return dict(commit=dict(sha="new"))
-            return [dict(number=3), dict(number=2, pull_request={})]
-        base = dict(main="old", issues=[1], pulls=[2])
-        self.assertEqual(compare("StructuralView", base, fetch), dict(main="new", issues=dict(new=[3], closed=[1])))
-        self.assertEqual(compare("ValueCollections", dict(main="new", issues=[3], pulls=[2]), fetch), {})
-        with self.assertRaises(ValueError):
-            compare("unknown", base, fetch)
 
 
 if __name__ == "__main__":

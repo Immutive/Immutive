@@ -247,9 +247,11 @@ def quality(site, name, lang, version, commit, rel):
     return brand.quality(lang, scope, limit, evidence)
 
 
-def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None):
+def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, next_commits=None):
     if commit is None:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=FOLDER, text=True).strip()
+    if next_commits is None:
+        next_commits = dict.fromkeys(PRODUCTS, commit)
     if versions is None:
         versions = {}
         for name in PRODUCTS:
@@ -263,14 +265,14 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None):
     catalog.not_found(site, base)
     for name in refresh:
         if name != "StructuralView":
-            render_product(site, name, "next", commit, base)
+            render_product(site, name, "next", next_commits[name], base)
     for lang in ("en", "ja"):
         ja = lang == "ja"
         rel = "../" if ja else ""
         locale = "ja/" if ja else ""
         home = rel + locale or "./"
         info = product_info(lang)
-        reference.render(site, lang, commit)
+        reference.render(site, lang, next_commits["ValueCollections"])
         catalog.write_catalog(site, lang, info, versions)
         choices, products, badges = {}, {}, {}
         for name in PRODUCTS:

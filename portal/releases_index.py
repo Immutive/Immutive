@@ -4,11 +4,11 @@ from itertools import count
 import json
 from pathlib import Path
 import re
-from subprocess import CalledProcessError
+from subprocess import CalledProcessError, check_output
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from eng import route, upstream
+from eng import provenance, route
 from eng.provenance import git
 from eng.route import require
 
@@ -28,7 +28,7 @@ def catalog(versions: dict[str, str]) -> dict:
 
 def _releases():
     for page in count(1):
-        rows = upstream.get("Immutive", f"releases?per_page=100&page={page}")
+        rows = json.loads(check_output(["gh", "api", f"repos/Immutive/Immutive/releases?per_page=100&page={page}"]))
         require(isinstance(rows, list), "Invalid GitHub release list")
         for row in rows:
             require(isinstance(row, dict) and isinstance(row.get("draft"), bool), "Invalid GitHub release")
@@ -48,6 +48,11 @@ def published(main: str) -> dict[str, dict[str, str]]:
     result = {name: {} for name in names.values()}
     refs = git("for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/tags/")
     tags = dict(line.split() for line in refs.splitlines())
+    historical = {name.lower() + "/" + tag: record["target"]
+                  for name, product in provenance.manifest()["imports"].items()
+                  for tag, record in product["tags"].items()}
+    require(len(historical) == 9, "Incomplete historical release inventory")
+    seen = set()
     for release in _releases():
         tag = release.get("tag_name")
         require(isinstance(tag, str) and tag, "Missing release tag")
@@ -56,18 +61,22 @@ def published(main: str) -> dict[str, dict[str, str]]:
             continue
         prefix = products[key]["tagPrefix"]
         require(tag.startswith(prefix), f"Invalid product tag: {tag}")
-        version = tag[len(prefix):]
-        stable, _, _ = _order(version)
-        require(release.get("prerelease") is (not stable), f"Wrong release channel: {tag}")
-        versions = result[names[key]]
-        require(version not in versions, f"Duplicate release: {tag}")
+        require(tag not in seen, f"Duplicate release: {tag}")
+        seen.add(tag)
         require(tag in tags, f"Missing release tag: {tag}")
         try:
             commit = git("rev-parse", "--verify", tags[tag] + "^{commit}")
+            # Imported releases predate the monorepo generator and retain their original channels.
+            if tag in historical:
+                require(commit == historical[tag], f"Historical release tag moved: {tag}")
+                continue
+            version = tag[len(prefix):]
+            stable, _, _ = _order(version)
+            require(release.get("prerelease") is (not stable), f"Wrong release channel: {tag}")
             git("merge-base", "--is-ancestor", commit, main)
         except CalledProcessError as error:
             raise ValueError(f"Release tag is not a commit on main: {tag}") from error
-        versions[version] = commit
+        result[names[key]][version] = commit
     return result
 
 

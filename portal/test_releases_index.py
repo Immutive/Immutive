@@ -1,7 +1,7 @@
 """Exercise release discovery against a real, isolated Git history and a fake REST API."""
 from functools import partial
+import json
 from pathlib import Path
-import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
@@ -47,22 +47,50 @@ class Discovery(unittest.TestCase):
         self.main = self.git("rev-parse", "HEAD")
         self.git("tag", "invariants/v1.0.0-preview.1")
         self.enterContext(patch.object(index, "git", partial(index.git, root=root)))
-        self.fetch = self.enterContext(patch.object(index.upstream, "get"))
+        self.fetch = self.enterContext(patch.object(index, "check_output"))
 
     def test_every_page_only_published_and_peeled(self):
-        self.fetch.side_effect = [
+        self.fetch.side_effect = [json.dumps(rows) for rows in (
             [release("unrelated/v1.0.0")] * 99 + [release("structuralview/v0.5.0")],
             [release("immutability/v1.0.0-rc.1", draft=True), release("invariants/v1.0.0-preview.1", preview=True)],
-        ]
+        )]
         self.assertEqual(index.published(self.main), {
             "StructuralView": {"0.5.0": self.first},
             "Invariants": {"1.0.0-preview.1": self.main},
             "ValueCollections": {}, "Immutability": {},
         })
         self.assertEqual(self.fetch.call_args_list, [
-            call("Immutive", "releases?per_page=100&page=1"),
-            call("Immutive", "releases?per_page=100&page=2"),
+            call(["gh", "api", "repos/Immutive/Immutive/releases?per_page=100&page=1"]),
+            call(["gh", "api", "repos/Immutive/Immutive/releases?per_page=100&page=2"]),
         ])
+
+    def test_only_original_imports_are_archived_without_running_the_current_generator(self):
+        data = index.provenance.manifest()
+        rows = []
+        for name, product in data["imports"].items():
+            for version, record in product["tags"].items():
+                tag = name.lower() + "/" + version
+                self.git("tag", "-a", tag, "-m", "historical")
+                record["target"] = self.main
+                rows.append(release(tag, preview=True))
+        self.assertEqual(len(rows), 9)
+        self.fetch.return_value = json.dumps(rows)
+        with self.assertRaisesRegex(ValueError, "Historical release tag moved"):
+            index.published(self.main)
+        # Substitute only the recorded commit IDs to match this isolated Git repository.
+        with patch.object(index.provenance, "manifest", return_value=data):
+            self.fetch.return_value = json.dumps(rows + [release("structuralview/v0.5.0")])
+            self.assertEqual(index.published(self.first), {
+                "StructuralView": {"0.5.0": self.first},
+                "ValueCollections": {}, "Immutability": {}, "Invariants": {},
+            })
+            self.fetch.return_value = json.dumps(rows + rows[:1])
+            with self.assertRaisesRegex(ValueError, "Duplicate release"):
+                index.published(self.main)
+            self.git("tag", "valuecollections/v1.0.3-rc.1")
+            self.fetch.return_value = json.dumps([release("valuecollections/v1.0.3-rc.1", preview=True)])
+            with self.assertRaisesRegex(ValueError, "Unsupported public version"):
+                index.published(self.main)
 
     def test_reject_inconsistent_or_repeated_releases(self):
         stable = release("structuralview/v0.5.0")
@@ -70,15 +98,15 @@ class Discovery(unittest.TestCase):
                      [release("invariants/v1.0.0-preview.1")], [release("invariants/1.0.0")],
                      [release("immutability/v1.0.0-rc.1", preview=True)],
                      [release("valuecollections/v1.0.0-dev.1", preview=True)]):
-            self.fetch.return_value = rows
+            self.fetch.return_value = json.dumps(rows)
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 index.published(self.main)
 
     def test_reject_missing_tag_even_when_a_branch_exists_and_commits_after_main(self):
         self.git("branch", "valuecollections/v1.0.0")
-        self.fetch.return_value = [release("valuecollections/v1.0.0")]
+        self.fetch.return_value = json.dumps([release("valuecollections/v1.0.0")])
         with self.assertRaises(ValueError):
             index.published(self.main)
-        self.fetch.return_value = [release("invariants/v1.0.0-preview.1", preview=True)]
+        self.fetch.return_value = json.dumps([release("invariants/v1.0.0-preview.1", preview=True)])
         with self.assertRaises(ValueError):
             index.published(self.first)

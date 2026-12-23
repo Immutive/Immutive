@@ -31,7 +31,7 @@ def review_hints(diff):
 def review(root, base="origin/main"):
     if not any(is_v0(root, p) for p in ("structuralview", "invariants")):
         return
-    diff = subprocess.run(["git", "diff", "--no-ext-diff", "--unified=0", base + "...HEAD",
+    diff = subprocess.run(["git", "diff", "--relative", "--no-ext-diff", "--unified=0", base + "...HEAD",
                            "--", "src"], cwd=root, capture_output=True, encoding="utf-8", errors="replace")
     if diff.returncode:
         print("v0 互換目的の差分点検は未実施。基準ブランチを確認してください。", file=sys.stderr)

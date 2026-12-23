@@ -66,6 +66,15 @@ class Cycle(unittest.TestCase):
             rows = cycle.collect(fetch, "Immutive", "products.yml")
         self.assertEqual([r["after_cutover"] for r in rows], [False, False, True])
 
+    def test_main_measures_site_workflow_not_a_duplicate_of_pr_builds(self):
+        paths = []
+        def fetch(path):
+            paths.append(path)
+            return [] if "pulls?" in path else dict(workflow_runs=[])
+        cycle.collect(fetch, "Immutive", "products.yml")
+        self.assertIn("products.yml/runs?event=pull_request", paths[1])
+        self.assertIn("integration.yml/runs?event=push", paths[2])
+
     def test_monorepo_reader_restricts_scope(self):
         with patch.object(cycle.subprocess, "check_output", return_value=b"[]") as call:
             self.assertEqual(cycle.read_monorepo("repos/Immutive/Immutive/pulls", timeout=2), [])

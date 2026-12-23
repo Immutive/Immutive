@@ -46,7 +46,7 @@ class CommandTests(TestCase):
         output = StringIO()
         with patch("subprocess.run") as git, redirect_stdout(output):
             dev.main(["resume"])
-        for term in ("ツリー", "不変", "非循環", "docs/design.ja.md", "issues/16"):
+        for term in ("ツリー", "不変", "非循環", "docs/design.ja.md", "Immutive/Immutive/issues/8"):
             self.assertIn(term, output.getvalue())
         self.assertEqual([c.args[0][1] for c in git.call_args_list], ["status", "log", "diff"])
 
@@ -99,17 +99,28 @@ class CommandTests(TestCase):
 
 
 class PullRequestTests(TestCase):
-    job = dict(workflowName="Verify", status="COMPLETED", conclusion="SUCCESS",
+    job = dict(name="route", workflowName="Product checks", status="COMPLETED", conclusion="SUCCESS",
                detailsUrl=f"https://github.com/{REPO}/actions/runs/23/job/45")
+    jobs = [job, job | {"name": "verify (structuralview, ubuntu-latest)"},
+            job | {"name": "verify (structuralview, windows-latest)"}]
     pr = dict(number=17, state="OPEN", isDraft=False, isCrossRepository=False, baseRefName="main", headRefOid="abc",
               headRefName="feature/test", mergeable="MERGEABLE", mergeStateStatus="CLEAN", reviewDecision="",
-              statusCheckRollup=[job])
+              statusCheckRollup=jobs)
     run_info = dict(id=23, pull_requests=[{"number": 17, "base": {"ref": "main"}}],
                     head_sha="abc", head_branch="feature/test", head_repository={"full_name": REPO},
-                    path=".github/workflows/verify.yml", event="pull_request", status="completed", conclusion="success")
+                    path=".github/workflows/products.yml", event="pull_request", status="completed", conclusion="success")
+
+    def test_other_workflows_and_external_statuses(self):
+        self.assertEqual("Immutive/Immutive", REPO)
+        preview = self.job | {"workflowName": "Pages", "conclusion": "SKIPPED"}
+        jobs = [*self.jobs, preview, {"state": "SUCCESS"}]
+        self.assertEqual(verify(self.pr | {"statusCheckRollup": jobs}, self.run_info, "abc"), 3)
+        for extra in (preview | {"conclusion": "FAILURE"}, preview | {"status": "QUEUED"}, {"state": "PENDING"}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                verify(self.pr | {"statusCheckRollup": [*self.jobs, extra]}, self.run_info, "abc")
 
     def test_current_run_only(self):
-        self.assertEqual(verify(self.pr, self.run_info, "abc"), 1)
+        self.assertEqual(verify(self.pr, self.run_info, "abc"), 3)
         with self.assertRaises(ValueError):
             verify(self.pr, self.run_info, "another")
         with self.assertRaises(ValueError):
@@ -130,6 +141,7 @@ class PullRequestTests(TestCase):
                                isDraft=True, isCrossRepository=True, reviewDecision="CHANGES_REQUESTED").items():
             with self.subTest(key=key), self.assertRaises(ValueError):
                 verify(self.pr | {key: value}, self.run_info, "abc")
-        for jobs in ([], [self.job, self.job | {"conclusion": "SKIPPED"}], [self.job | {"status": "QUEUED"}]):
+        for jobs in ([], self.jobs[1:], self.jobs[:-1], [*self.jobs, self.job | {"conclusion": "SKIPPED"}],
+                     [*self.jobs, self.job | {"status": "QUEUED"}]):
             with self.subTest(jobs=jobs), self.assertRaises(ValueError):
                 verify(self.pr | {"statusCheckRollup": jobs}, self.run_info, "abc")

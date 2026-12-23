@@ -1,11 +1,8 @@
 name: StructuralView quality
 on:
-  push:
-    branches: [migration/products, main]
-    paths: ['assurance/v1/**', 'products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
-  pull_request:
-    branches: [main]
-    paths: ['assurance/v1/**', 'products/StructuralView/**', '.github/workflows/structuralview-quality.yml']
+  schedule:
+    - cron: '17 18 * * 6'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +26,7 @@ jobs:
           - { os: ubuntu-latest, check: console }
           - { os: ubuntu-latest, check: mutation }
           - { os: ubuntu-latest, check: performance }
+          - { os: ubuntu-latest, check: aot }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -51,8 +49,14 @@ jobs:
       - name: Collect console coverage
         if: matrix.check == 'console'
         run: python eng/qa/console_coverage.py
+      - name: Publish and run both Native AOT smoke tests
+        if: matrix.check == 'aot'
+        shell: bash
+        run: |
+          mkdir -p artifacts/qa/aot
+          python eng/ci.py --aot 2>&1 | tee artifacts/qa/aot/smoke.log
       - name: Verify quality
-        if: matrix.check != 'console' && matrix.check != 'performance'
+        if: matrix.check != 'console' && matrix.check != 'performance' && matrix.check != 'aot'
         run: python eng/qa/check.py ${{ matrix.check }}
       - name: Keep evidence
         if: always()

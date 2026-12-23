@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import os
 import platform
-import re
+import runpy
 import statistics
 import subprocess
 import sys
@@ -19,24 +19,9 @@ PRODUCT = "products/Immutability"
 PROJECT = "src/Immutive.Immutability"
 PACKAGE = "Immutive.Immutability"
 VERSION = ET.parse(ROOT / PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
-CONTRACT_GROUPS = [
-    (15, 11), (5, 3), (2, 0), (3, 1), (8, 0), (2, 1), (1, 0),
-    # Framework collections, nested arguments, shadow types, declarations, external references,
-    # compilation isolation, depth and distinct-type limits.
-    (32, 19), (9, 8), (1, 1), (12, 10), (12, 11), (1, 1), (3, 2), (14, 1),
-]
-
-
-def run(root, *cmd):
-    proc = subprocess.run(cmd, cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if proc.returncode:
-        print(proc.stdout, flush=True)
-        proc.check_returncode()
-    return proc.stdout.strip()
-
-
-def git(root, *cmd):
-    return run(root, "git", *cmd)
+# Share the exact local command with the optional layout comparison.
+checks = runpy.run_path(str(ROOT / PRODUCT / "eng/ci.py"))
+run, git, pack, contracts = (checks[name] for name in ("run", "git", "pack", "contracts"))
 
 
 def checkout(directory, tree=None):
@@ -58,21 +43,6 @@ def checkout(directory, tree=None):
     return directory
 
 
-def contracts(root, framework):
-    log = run(root, "dotnet", "run", "--project", "tests/Contracts", "--no-restore",
-              "-c", "Release", "-f", framework)
-    results = re.findall(r"^PASS ([0-9.]+) types=(\d+) diagnostics=(\d+)", log, re.M)
-    if [(int(n), int(c)) for _, n, c in results] != CONTRACT_GROUPS:
-        raise RuntimeError(log)
-    return results[0][0]
-
-
-def pack(root, folder):
-    stamp = git(root, "log", "-1", "--pretty=%ct")
-    run(root, "dotnet", "pack", PROJECT, "-c", "Release", "--no-restore", "-o", str(folder),
-        "-p:DeterministicTimestamp=" + stamp)
-
-
 def candidate(layout, root, work, tree):
     sha = git(root, "rev-parse", "HEAD")
     feed = work / ("feed-" + layout)
@@ -90,7 +60,7 @@ def candidate(layout, root, work, tree):
                 source_commit=git(ROOT, "rev-parse", "HEAD"), product_tree=tree,
                 package_bytes=next(feed.glob("*.nupkg")).stat().st_size,
                 os=platform.system(), contract_runtimes=runtimes,
-                contracts_per_runtime=sum(n for n, _ in CONTRACT_GROUPS),
+                contracts_per_runtime=sum(n for n, _ in checks["CONTRACT_GROUPS"]),
                 run_id=os.environ.get("GITHUB_RUN_ID"), coverage=None,
                 exclusions=["registry", "IDE", "Windows", "AOT", "published compatibility", "line/branch coverage"],
                 contracts_and_pack_s=round(packed-start,4), package_gate_s=round(verified-packed,4))

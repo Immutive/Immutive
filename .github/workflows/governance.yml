@@ -1,8 +1,8 @@
-name: Product history and decisions
+name: Development policy and decisions
 on:
   push:
     branches: [main]
-    paths: ['assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/upstream.*', 'eng/notices.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
+    paths: ['assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/cutover.*', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
@@ -20,11 +20,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Check history, local policy, dependencies and escalation rules
+      - name: Check local policy and dependency boundaries
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 -B -m unittest discover -s eng -v
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet "$BASE" "$GITHUB_SHA" -- .github/ eng/ evidence/ assurance/ policy/ .agents/ docs/; then
+            python3 -B -m unittest discover -s eng -v
+          fi
           python3 -B eng/provenance.py
-          python3 -B eng/upstream.py
           python3 -B eng/route.py --audit
       - name: Check the impact assessment for shared changes
         if: github.event_name == 'pull_request'
@@ -47,19 +50,3 @@ jobs:
         if: always()
         shell: bash
         run: python3 -B eng/decisions.py | tee -a "$GITHUB_STEP_SUMMARY"
-  transfers:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Verify preserved requirements, comments, links and prototypes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B eng/handover.py

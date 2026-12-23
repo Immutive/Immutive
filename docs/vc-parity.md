@@ -1,14 +1,20 @@
-# ValueCollections の配布物と移行版を照合する
+# ValueCollections の配布物と開発候補を検証する
 
-[CI](../.github/workflows/vc-parity.yml) は PR と手動起動が対象。旧配布物は[保管した GitHub Release の原本](retirement.md)から照合し、一覧非表示の NuGet.org 版は版を指定して取得する。再ビルド品は作業中のランナーの中だけに置く。
+[CI](../.github/workflows/vc-parity.yml) は週次、ValueCollections のリリース前、手動起動が対象。互換性の基準はハッシュを固定した配布物を使う。週次には一覧非表示の NuGet.org 版も版を指定して取得する。再ビルド品は作業中のランナーの中だけに置く。
 
 | 対象 | 検査 |
 |---|---|
 | GitHub Release 1.0.0 | 固定 SHA-256、全資産、タグとコミットを照合。ApiCompat の基準に使用 |
-| GitHub Release と NuGet.org の 1.0.2 | 固定 SHA-256 と公開資産、所有者、署名を除く内容の一致、NuGet リポジトリ署名、3 DLL の埋込 PDB、隔離した利用例 |
+| GitHub Release と NuGet.org の 1.0.2（週次） | 固定 SHA-256 と公開資産、所有者、署名を除く内容の一致、NuGet リポジトリ署名、3 DLL の埋込 PDB、隔離した利用例 |
 | Linux 開発候補 | 現行のテスト、実測カバレッジ、同梱資料、埋込 PDB と誤った SHA の拒否、固定基準との API 比較、利用例・診断、トリミングと Native AOT、配列コピー計測 |
 
-[移行用スクリプト](../eng/vc_parity.py) は元の検査器を一時フォルダで実行する。ソースと RepositoryUrl の参照はモノレポへ、比較用の PackageProjectUrl は従来の製品ページに固定。新しい配布候補の生成時には [eng/packages.py](../eng/packages.py) でモノレポの製品ページを指定し、パッケージ内の値を再照合する。対応する処理の書式が変われば検査を停止する。性能資料は旧入力のツリーと現在の製品ディレクトリを比較し、版番号と検査済みの Source Link 設定だけ差を許す。カバレッジは旧 CI と同じく測定と報告を行う。過去版への増減の自動合否判定は含まない。
+[検査スクリプト](../eng/vc_parity.py)は製品の `eng/validate.py`、`eng/check_aot.py`、`eng/quality/probe.py` を直接実行する。比較用パッケージはモノレポの RepositoryUrl と Source Link を照合し、PackageProjectUrl は従来の製品ページに固定する。公開候補の生成時には [eng/packages.py](../eng/packages.py) でモノレポの製品ページを指定し、パッケージ内の値を再照合する。
+
+[性能資料の検査](../products/ValueCollections/eng/check_publication_evidence.py)は、対象コミットの入力ファイル名、モード、内容の SHA-256 を、確認済みのモノレポの入力と照合する。`Directory.Build.props` の版番号だけを正規化する。記録済みの実行番号・原本コミット・測定値と日英の表を維持し、旧リポジトリの取得や旧履歴の走査を行わない。測定条件を変更した場合は再測定の根拠と入力の指紋を合わせてレビューする。カバレッジは測定と報告を行い、過去版からの増減を自動で合否判定しない。
+
+## 製品ディレクトリでの軽量検査
+
+`products/ValueCollections` で `python3 -B eng/validate.py --check` を実行する。通常のチェックアウトでは共通の `assurance/v1` を含む全件が対象。製品だけをコピーした環境では、履歴の追記、アーカイブの再現、比較方針の差し替え防止、検証結果の改変検出の4件を未実施と明記し、`check-product` として記録する。モノレポの構成ファイルが残っている状態で共通実装が欠落した場合は失敗する。
 
 ## 両 OS で検査する候補を一つに固定する
 

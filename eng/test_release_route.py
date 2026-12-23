@@ -52,6 +52,12 @@ class Destinations(unittest.TestCase):
         self.assertIsNone(rr.target(route.VC, "1.0.3-rc.2", "github-packages", []))
         self.assertIsNone(rr.target(route.IMM, "1.0.0-rc.1", "rehearsal", []))
 
+    def test_imported_prereleases_do_not_block_the_next_stable_version(self):
+        tags = ["valuecollections/v" + v for v in ["0.1.0-alpha.1", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.0.2"]]
+        self.assertEqual(rr.target(route.VC, "1.0.3", "github-release", tags), "valuecollections/v1.0.3")
+        with self.assertRaises(ValueError):
+            rr.target(route.VC, "1.0.3", "github-release", tags + ["valuecollections/v1.0.3-rc.2"])
+
     def test_old_duplicate_and_cross_channel(self):
         for key, version, where, tags in [
             (route.VC, "1.0.2", "nuget.org", []),

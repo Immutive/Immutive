@@ -44,6 +44,8 @@ def target(key, version, destination, tags):
         frozen = old["assets"][legacy[key]]
         require(frozen and all(re.fullmatch("v" + route.VERSION + r"(?:-(?:alpha|rc)\.[1-9][0-9]*)?", s)
                                for s in frozen), "Review legacy tags")
+        # These two historical preview channels predate product tags in this repository.
+        known = [v for v in known if not ("-" in v and "v" + v in frozen)]
         known.extend(name[1:] for name in frozen if "-" not in name)
     proposed = tuple(map(int, version.partition("-")[0].split(".")))
     for prior in known:

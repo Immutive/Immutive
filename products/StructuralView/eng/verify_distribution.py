@@ -5,15 +5,21 @@ import subprocess
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from verify_source_link import verify_source_link
+from verify_source_link import PRODUCT, is_monorepo, verify_source_link
 
+# Retained release metadata is verified against its original URL.
 REPOSITORY = "https://github.com/Immutive/StructuralView"
+MONOREPO = "https://github.com/Immutive/Immutive"
 NAME = "Immutive.StructuralView"
 COPYRIGHT = "Copyright (c) 2026 Immutive"
 
 
+def repository_for(source):
+    return MONOREPO if is_monorepo(source) else REPOSITORY
+
+
 def readme_base(commit):
-    return f"https://github.com/Immutive/Immutive/blob/{commit}/products/StructuralView/"
+    return f"{MONOREPO}/blob/{commit}/{PRODUCT}"
 
 
 def verify_release(package, source, expected):
@@ -27,7 +33,7 @@ def verify_release(package, source, expected):
     digest = sha256(package.read_bytes()).hexdigest()
     if digest != expected.lower():
         raise ValueError("配布物の SHA-256 が一致しません。")
-    tag = ("structuralview/" if (source / "eng/products.json").is_file() else "") + f"v{version}"
+    tag = ("structuralview/" if is_monorepo(source) or (source / "eng/products.json").is_file() else "") + f"v{version}"
     commit, head = subprocess.check_output(
         ["git", "rev-parse", f"refs/tags/{tag}^{{commit}}", "HEAD"], cwd=source, text=True).splitlines()
     if commit != head:
@@ -84,7 +90,7 @@ def verify_distribution(package: Path, source: Path, *, online=False):
                             ("description", description), ("readme", "README.md")]:
             if metadata.findtext(".//{*}" + name) != value:
                 raise RuntimeError("パッケージの登録情報が一致しません。 " + name)
-        if (repo is None or repo.get("url") != REPOSITORY or repo.get("type") != "git"
+        if (repo is None or repo.get("url") != repository_for(source) or repo.get("type") != "git"
                 or repo.get("commit") != commit or metadata.findall(".//{*}dependency")):
             raise RuntimeError("ビルド元または依存関係が一致しません。")
         for name, built in payload.items():

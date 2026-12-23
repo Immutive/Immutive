@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class ReadmeTests(unittest.TestCase):
     def test_language_pairs(self):
         for directory in (".", "portal", "assurance", "products/Immutability",
-                          "products/Immutability/eng/poc-imm", "products/StructuralView",
+                          "products/Immutability/eng/poc-imm", "products/Invariants", "products/StructuralView",
                           "products/ValueCollections"):
             with self.subTest(directory=directory):
                 folder = ROOT / directory

@@ -92,6 +92,7 @@ def notes(tag, commit, run_id, files, tags):
             "Expected bilingual release notes for this version")
     ci = f"{route.REPOSITORY}/actions/runs/{run_id}"
     body = template.replace("__COMMIT__", commit).replace("__CI_URL__", ci).rstrip()
+    tags = [t for t in tags if "-" not in t]
     if tags:
         prefix = route.manifest()[key]["tagPrefix"]
         previous = max(tags, key=lambda t: tuple(map(int, t[len(prefix):].split("."))))

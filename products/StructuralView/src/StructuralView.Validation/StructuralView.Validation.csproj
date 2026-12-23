@@ -14,7 +14,7 @@
     <ProjectReference Condition="'$(VerifiedInvariantsVersion)' == ''" Include="../Immutive.Invariants/Immutive.Invariants.csproj" PrivateAssets="contentfiles;build" />
     <PackageReference Condition="'$(VerifiedInvariantsVersion)' != ''" Include="Immutive.Invariants" Version="$(VerifiedInvariantsVersion)" PrivateAssets="contentfiles;build" />
     <!-- Compile the internal formatter here against Core's ResourceText. Invariants can ship independently. -->
-    <Compile Include="../Immutive.Invariants/RuleMessage.cs" Link="Shared/RuleMessage.cs" />
+    <Compile Include="../Inputs/RuleMessage.cs" Link="Shared/RuleMessage.cs" />
     <InternalsVisibleTo Include="Immutive.StructuralView.Editing" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>

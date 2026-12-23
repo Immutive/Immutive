@@ -108,9 +108,27 @@ class SourceLinkTests(unittest.TestCase):
 
         with patch("verify_source_link.git_sources", return_value=self.expected), \
                 patch("verify_source_link.subprocess.run", side_effect=inspect):
-            verify_modules([Path("Core.nupkg")], Path("."), self.commit, MODULES, online=True)
+            verify_modules([Path("Core.nupkg")], Path("archive/StructuralView"), self.commit, MODULES, online=True)
         urls = [call.args[0] for call in download.call_args_list]
         self.assertCountEqual(urls, [f"{RAW}{self.commit}/{path}" for path in self.expected])
+
+    @patch("verify_source_link.download_source")
+    def test_monorepo_checks_git_paths_and_source_links_under_the_product(self, download):
+        base = f"https://raw.githubusercontent.com/Immutive/Immutive/{self.commit}/"
+        for module in self.modules:
+            module["map"]["documents"]["/_/*"] = base + "*"
+            for doc in module["documents"]:
+                doc["path"] = doc["path"].replace("/_/", "/_/products/StructuralView/")
+        download.return_value = b"code"
+
+        def inspect(args, **kwargs):
+            args[-1].write_text(json.dumps(self.modules), encoding="utf-8")
+
+        with patch("verify_source_link.git_sources", return_value=self.expected), \
+                patch("verify_source_link.subprocess.run", side_effect=inspect):
+            verify_modules([Path("Core.nupkg")], Path("products/StructuralView"), self.commit, MODULES, online=True)
+        self.assertCountEqual([call.args[0] for call in download.call_args_list],
+                              [base + "products/StructuralView/" + path for path in self.expected])
 
     @patch("verify_source_link.download_source")
     def test_remote_content(self, download):

@@ -73,8 +73,27 @@ jobs:
         env:
           DIGEST: ${{ needs.pack.outputs.digest }}
         run: python eng/release_handoff.py verify
+  sv-quality:
+    needs: pack
+    if: &uses-sv startsWith(github.ref_name, 'structuralview/v') || startsWith(github.ref_name, 'invariants/v')
+    uses: ./.github/workflows/structuralview-quality.yml
+  sv-consumers:
+    needs: pack
+    if: *uses-sv
+    uses: ./.github/workflows/sv-parity.yml
+  vc-consumers:
+    needs: pack
+    if: startsWith(github.ref_name, 'valuecollections/v')
+    uses: ./.github/workflows/vc-parity.yml
   publish:
-    needs: [pack, verify]
+    needs: [pack, verify, sv-quality, sv-consumers, vc-consumers]
+    # Other products' jobs are skipped. Only accept success for every required job.
+    if: >-
+      !cancelled() && needs.pack.result == 'success' && needs.verify.result == 'success' &&
+      (((startsWith(github.ref_name, 'structuralview/v') || startsWith(github.ref_name, 'invariants/v')) &&
+        needs.sv-quality.result == 'success' && needs.sv-consumers.result == 'success') ||
+       (startsWith(github.ref_name, 'valuecollections/v') && needs.vc-consumers.result == 'success') ||
+       startsWith(github.ref_name, 'immutability/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

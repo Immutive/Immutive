@@ -1,13 +1,13 @@
-"""Reconcile immutable historical records with their new work items. GET only."""
+"""Validate the saved handover evidence offline."""
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 
 if __package__:
-    from . import upstream
+    from . import provenance
 else:
-    import upstream
+    import provenance
 
 HERE = Path(__file__).resolve().parent
 ORG = 'https://github.com/Immutive/'
@@ -20,7 +20,7 @@ def require(condition, message):
 
 
 def read(name):
-    return json.loads((HERE / name).read_bytes(), object_pairs_hook=upstream.provenance.unique)
+    return json.loads((HERE / name).read_bytes(), object_pairs_hook=provenance.unique)
 
 
 def digest(text):
@@ -29,7 +29,7 @@ def digest(text):
 
 def mapping(rows):
     pins, frozen = read("upstream.json"), read("cutover.json")
-    sources = {(r, n) for r in upstream.provenance.SOURCES
+    sources = {(r, n) for r in provenance.SOURCES
                for key in ("issues", "pulls") for n in pins[r][key]} | {(".github", 7)}
     actual = {(r['source'], r['number']) for r in rows}
     require(actual == sources and len(actual) == len(rows), "Missing, extraneous or duplicate source")
@@ -102,25 +102,12 @@ def audit_records(saved, targets=None):
     rows = read("handover.json")
     mapping(rows)
     for row in rows:
-        if row["source"] in upstream.provenance.SOURCES:
+        if row["source"] in provenance.SOURCES:
             verify(row, local, None if targets is None else targets[row["to"]])
-    require(set(saved) == set(upstream.provenance.SOURCES) and
+    require(set(saved) == set(provenance.SOURCES) and
             used == {(repo, path) for repo in saved for path in saved[repo]}, "Unexpected historical records")
 
 
-def check(fetch=upstream.get, *, legacy=False):
-    rows = read("handover.json")
-    links = mapping(rows)
-    targets = {to: fetch('Immutive', f'issues/{to}') for to in sorted(set(links.values()))}
-    audit_records(records(), targets)
-    for row in rows:
-        if legacy or row["source"] == ".github":
-            verify(row, fetch, targets[row['to']])
-    print(f"PASS {len(rows)} sources, {len(targets)} targets, 50 comments, 3 prototype heads. No writes.")
-
-
 if __name__ == "__main__":
-    import argparse
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--legacy", action="store_true", help="Also compare the live old repositories before removal")
-    check(legacy=cli.parse_args().legacy)
+    audit_records(records())
+    print("Verified archived handover evidence")

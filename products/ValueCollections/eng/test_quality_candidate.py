@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from validate import product_only
 from coverage_summary import COMPONENTS, configuration, read_report
 from quality_candidate import check_history, collect, summarize
 from release import FULL_STEPS, PACKAGE_ID, ROOT, sha256, stage_candidate
@@ -59,12 +60,14 @@ class QualityCandidateTests(unittest.TestCase):
         with patch("quality_candidate.ROOT", self.root), patch("quality_candidate.configuration", return_value=self.settings):
             return collect(self.root, self.version, self.sha)
 
+    @unittest.skipIf(product_only(), "requires assurance/v1")
     def test_committed_history_allows_only_appends(self):
         path = ROOT / "eng/quality/history.json"
         old = json.loads(path.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(old["entries"]), 2)
-        with patch("quality_candidate.git", side_effect=["blob", json.dumps(old)]):
+        with patch("quality_candidate.git", side_effect=["blob", json.dumps(old)]) as git:
             check_history("a" * 64)
+            git.assert_called_with("show", "a" * 64 + ":./eng/quality/history.json")
         old["entries"][0]["report"]["limitations"] = ["unexpected edit"]
         with patch("quality_candidate.git", side_effect=["blob", json.dumps(old)]):
             with self.assertRaisesRegex(ValueError, "append-only"):

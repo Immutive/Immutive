@@ -118,6 +118,15 @@ def check_links(root, files, base="/", *, with_product=False):
     return len(pages), total
 
 
+def origins(metadata):
+    # Sites assembled before product reuse assigned the assembly commit to every next tree.
+    sources = metadata.get("nextCommits", dict.fromkeys(PRODUCTS, metadata["commit"]))
+    require(isinstance(sources, dict) and set(sources) == set(PRODUCTS) and
+            all(isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha)
+                for sha in sources.values()), "Invalid product revisions")
+    return sources.copy()
+
+
 def verify(root, limit=LIMIT):
     files = inventory(root)
     size = sum(x[0] for x in files.values())
@@ -127,6 +136,7 @@ def verify(root, limit=LIMIT):
     require(metadata.get("mode") in ("preview", "pages") and metadata.get("schema") == 2 and
             metadata.get("files") == files, "Portal content mismatch")
     releases = metadata["releases"]
+    sources = origins(metadata)
     require(set(releases) == set(PRODUCTS), "Incomplete products")
     for product in PRODUCTS:
         if product == SV and not (root / SV).exists():
@@ -137,7 +147,7 @@ def verify(root, limit=LIMIT):
         for version in versions["versions"]:
             folder = root / product / prefix(version)
             info = read(folder / "site.json")
-            sha = releases[product].get(version, metadata["commit"])
+            sha = releases[product].get(version, sources[product])
             require(info["version"] == version and info["sha"] == sha, "Wrong product revision")
             for lang in ("", "ja"):
                 require((folder / lang / "index.html").is_file(), "Missing localized page")
@@ -203,6 +213,29 @@ def entry_routes(name):
             yield locale + "api/"
 
 
+def redirect(name, route, target):
+    return (f'<!doctype html><html lang="{"ja" if route.startswith("ja/") else "en"}"><head>'
+            f'<meta charset="utf-8"><title>{name}</title><meta name="robots" content="noindex">'
+            f'<script>location.replace("{target}" + location.search + location.hash)</script>'
+            f'<noscript><meta http-equiv="refresh" content="0;url={target}"></noscript></head>'
+            f'<body><a href="{target}">{name}</a></body></html>')
+
+
+def stable_aliases(folder, name, versions):
+    """Resolve stable channels numerically via catalog order, without copying site assets."""
+    targets = {}
+    for version in versions["versions"]:
+        if stage(version) == "stable":
+            targets.setdefault("latest", version)
+            targets.setdefault("v" + version.rsplit(".", 1)[0], version)
+    for channel, version in targets.items():
+        routes = read(folder / prefix(version) / "route-map.json") if name == SV else entry_routes(name)
+        for route in routes:
+            require(re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*", route), "Invalid alias route")
+            target = "../" * (1 + route.count("/")) + prefix(version) + route
+            yield channel + "/" + route + "index.html", redirect(name, route, target)
+
+
 def entries(site, name, versions):
     folder = site / name
     (folder / "versions.json").write_text(json.dumps(versions))
@@ -210,19 +243,34 @@ def entries(site, name, versions):
         path = folder / route
         path.mkdir(parents=True, exist_ok=True)
         target = "../" * route.count("/") + prefix(versions["versions"][0]) + route
-        (path / "index.html").write_text(
-            f'<!doctype html><html lang="{"ja" if route.startswith("ja/") else "en"}"><head>'
-            f'<meta charset="utf-8"><title>{name}</title><meta name="robots" content="noindex">'
-            f'<script>location.replace("{target}" + location.search + location.hash)</script>'
-            f'<noscript><meta http-equiv="refresh" content="0;url={target}"></noscript></head>'
-            f'<body><a href="{target}">{name}</a></body></html>', encoding="utf-8")
+        (path / "index.html").write_text(redirect(name, route, target), encoding="utf-8")
+
+
+def reuse(site, previous, selected, index, sources):
+    from production import verify as published
+
+    old = published(previous)
+    for name in PRODUCTS:
+        require(old["releases"][name].items() <= index[name].items(), f"Preserve releases of {name}")
+    if SV in selected:
+        # The assembled SV tree includes its own redirects, canonical URLs, sitemap and WASM.
+        require(old["releases"][SV] == index[SV], "Rebuild when StructuralView releases change")
+    old_sources = origins(old)
+    for name in selected:
+        path = Path(name) if name == SV else Path(name) / "next"
+        shutil.copytree(previous / path, site / path)
+        sources[name] = old_sources[name]
 
 
 def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None,
-          limit=LIMIT, releases=None, cache=None):
+          limit=LIMIT, releases=None, cache=None, reuse_site=None, reuse_product=()):
     public = releases is not None
-    require(not public or (sv_archive and cache and not any((quality, previous, product, restore))),
-            "Pages requires a fresh site, release index, cache and verified StructuralView archive")
+    selected = set(reuse_product)
+    require(selected <= set(PRODUCTS) and len(selected) == len(reuse_product)
+            and bool(reuse_site) == bool(selected) and (not selected or public), "Invalid site reuse")
+    require(not public or (bool(sv_archive) != (SV in selected) and cache
+                           and not any((quality, previous, product, restore))),
+            "Pages requires a fresh output, release index, cache and one verified StructuralView source")
     require(not output.exists() and not output.is_symlink(), "Choose a new output path")
     require(not product or product in PRODUCTS, "Invalid product")
     require(not restore or previous and product and not (quality or sv_archive), "Restore exactly one product")
@@ -230,7 +278,7 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
     require(not product or previous, "Select a previous snapshot for a partial update")
     require(not sv_archive or not previous or product == SV, "Select StructuralView for archive changes")
     require(product != SV or sv_archive or restore, "Provide StructuralView archive or snapshot")
-    for source in (previous, restore, sv_archive, quality, cache):
+    for source in (previous, restore, sv_archive, quality, cache, reuse_site):
         if source:
             require(not output.resolve().is_relative_to(source.resolve()), "Output inside input")
     before = verify(previous, limit) if previous else None
@@ -242,6 +290,7 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
     index = read(releases) if public else before["releases"] if before else {key: {} for key in PRODUCTS}
     if before:
         commit = before["commit"]
+    sources = origins(before) if before else dict.fromkeys(PRODUCTS, commit)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         site = Path(tmp) / "site"
@@ -257,30 +306,43 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 shutil.rmtree(site / product / "next")
         if restore:
             shutil.copytree(restore / product, site / product)
-        if sv_archive:
-            if public:
-                from history import stage
+            sources[product] = origins(recovered)[product]
+        if public:
+            from history import stage
+            if reuse_site:
+                reuse(site, reuse_site, selected, index, sources)
+            if sv_archive:
                 inventory(sv_archive)
                 sv_archive = shutil.copytree(sv_archive, Path(tmp) / "archive")
-                stage(site, sv_archive, cache, index)
+            stage(site, sv_archive, cache, index, reuse_site)
+        if sv_archive:
             assembled = read(sv_archive / "catalog.json")
             if not public:
                 versions = {v: row["sha"] for v, row in assembled.items() if v != "next"}
                 require(index[SV].items() <= versions.items(), "Use per-version recovery to keep later releases")
                 index[SV] = versions
                 commit = assembled["next"]["sha"]
+                if not previous:
+                    sources = dict.fromkeys(PRODUCTS, commit)
+                sources[SV] = commit
             assemble_sv(site, sv_archive)
         if quality:
             add_quality(site, quality)
         versions = {name: catalog(rows) for name, rows in index.items()}
-        refresh = [] if restore or previous and not product else [product] if product else PRODUCTS[1:]
-        render(site, refresh, base=PROJECT, versions=versions, commit=commit)
+        refresh = [] if restore or previous and not product else [product] if product else [
+            name for name in PRODUCTS[1:] if name not in selected]
+        render(site, refresh, base=PROJECT, versions=versions, commit=commit, next_commits=sources)
         for name in PRODUCTS[1:]:
             if name in refresh:
-                (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=commit)))
+                (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=sources[name])))
             entries(site, name, versions[name])
+        for name in PRODUCTS:
+            for path, body in stable_aliases(site / name, name, versions[name]):
+                dest = site / name / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(body, encoding="utf-8")
         metadata = dict(schema=2, mode="pages" if public else "preview", commit=commit,
-                        releases=index, files=inventory(site))
+                        nextCommits=sources, releases=index, files=inventory(site))
         (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
         verify(site, limit)
         site.rename(output)
@@ -293,6 +355,8 @@ def main():
     generate.set_defaults(action=build)
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--product", choices=PRODUCTS)
+    generate.add_argument("--reuse-site", type=Path)
+    generate.add_argument("--reuse-product", choices=PRODUCTS, action="append", default=[])
     for flag in ("previous", "restore", "sv-archive", "quality", "releases", "cache"):
         generate.add_argument("--" + flag, type=Path)
     check = actions.add_parser("verify")

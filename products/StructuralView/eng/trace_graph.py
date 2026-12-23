@@ -233,11 +233,11 @@ def generate(root, base, roslyn=False, proposal=None):
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=root, encoding="utf-8").strip()
 
-    graph = build(root, git("rev-parse", "HEAD"), bool(git("status", "--porcelain")))
+    graph = build(root, git("rev-parse", "HEAD"), bool(git("status", "--porcelain", "--", ".")))
     if base:
         sha = git("rev-parse", "--verify", "--end-of-options", base+"^{commit}")
         graph["base"] = sha
-        old = references(*(git("show", sha+":"+p).splitlines() for p in (DESIGN, CASES)))
+        old = references(*(git("show", sha+":./"+p).splitlines() for p in (DESIGN, CASES)))
         now = references(*((root / p).read_text(encoding="utf-8-sig").splitlines() for p in (DESIGN, CASES)))
         graph["removed"] = sorted(old - now)
     if proposal is not None:

@@ -7,7 +7,7 @@ from time import time_ns
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from verify_distribution import NAME, REPOSITORY, verify_terms
+from verify_distribution import NAME, REPOSITORY, repository_for, verify_terms
 from verify_source_link import verify_modules
 
 # This order also defines the lines of the checksum list and the NuGet push order.
@@ -51,13 +51,13 @@ def release_digest(hashes):
     return sha256(lines.encode("ascii")).hexdigest()
 
 
-def check_member(archive, name, version, commit, *, invariants_minimum=None):
+def check_member(archive, name, version, commit, *, invariants_minimum=None, repository=REPOSITORY):
     metadata = ET.fromstring(archive.read(name + ".nuspec"))
     verify_terms(metadata)
     repo = metadata.find(".//{*}repository")
     if (metadata.findtext(".//{*}id") != name or metadata.findtext(".//{*}version") != version
             or metadata.findtext(".//{*}authors") != "P-tan"
-            or repo is None or repo.get("url") != REPOSITORY or repo.get("commit") != commit):
+            or repo is None or repo.get("url") != repository or repo.get("commit") != commit):
         raise ValueError(f"{name} の ID、版、作成者またはソースが一致しません。")
     dependencies = metadata.findall(".//{*}dependency")
     if (sorted(d.get("id") for d in dependencies) != sorted(DEPENDENCIES[name])
@@ -94,11 +94,12 @@ def pack_set(source, feed, *, release_version=None, candidate_version=None):
                 # from a temporary NuGet cache that no longer exists.
                 isolated = ["--disable-build-servers"] if name.endswith(".WinForms") else []
                 subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", feed, "-m:1",
-                                *paths, *isolated, "-warnaserror", "-p:Version=" + version, "-p:PackageReadmeVersion=" + current],
+                                *paths, *isolated, "-warnaserror", "-p:RepositoryUrl=" + repository_for(source),
+                                "-p:Version=" + version, "-p:PackageReadmeVersion=" + current],
                                cwd=source, check=True)
             package = feed / f"{name}.{version}.nupkg"
             with ZipFile(package) as archive:
-                check_member(archive, name, version, commit)
+                check_member(archive, name, version, commit, repository=repository_for(source))
             hashes[package.name] = sha256(package.read_bytes()).hexdigest()
     if set(p.name for p in feed.iterdir()) != hashes.keys():
         raise ValueError("配布フォルダーの構成が一致しません。")

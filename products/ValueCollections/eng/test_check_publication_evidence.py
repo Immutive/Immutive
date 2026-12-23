@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from check_publication_evidence import DOCS, check_freshness, load_rows, ratio, render_competitive
+from check_publication_evidence import DOCS, check_freshness, committed_inputs, load_rows, ratio, render_competitive
 
 
 class PublicationEvidenceTests(unittest.TestCase):
@@ -50,19 +50,20 @@ class PublicationEvidenceTests(unittest.TestCase):
             (root / "src").mkdir()
             (root / "src/code.cs").write_text("original")
             (root / "Directory.Build.props").write_text("<Version>1.0.0-rc.1</Version>")
-            reference = commit()
+            base = commit()
+            reference = committed_inputs(root)
             (root / "README.md").write_text("docs only")
             (root / "Directory.Build.props").write_text("<Version>1.0.0</Version>")
             commit()
             check_freshness(root, reference)
-            for path, content in (("src/code.cs", "changed"), ("benchmarks/new.cs", "new experiment"),
+            for path, content in (("src/code.cs", "changed"), ("Directory.Build.targets", "changed"), ("benchmarks/new.cs", "new experiment"),
                                   ("Directory.Build.props", "<Version>1.0.0</Version><Optimize>false</Optimize>")):
-                git("reset", "--hard", reference)
+                git("reset", "--hard", base)
                 target = root / path
                 target.parent.mkdir(exist_ok=True)
                 target.write_text(content)
                 commit()
-                with self.assertRaisesRegex(ValueError, path):
+                with self.assertRaisesRegex(ValueError, path.split("/")[0]):
                     check_freshness(root, reference)
 
 

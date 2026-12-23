@@ -186,9 +186,13 @@ def sources(folder, feed):
     print("PASS Source Link", len(modules), "modules", sum(counts.values()), "source documents")
 
 
-def pack(feed, *, reviewed_floor=None):
+def pack(feed, *, reviewed_floor=None, only=None):
+    if only is not None and (not only or not set(only) <= EXPECTED.keys() or reviewed_floor):
+        raise ValueError("Select known package IDs or use the complete release feed")
     versions = {}
     for name, dependencies in EXPECTED.items():
+        if only is not None and name not in only:
+            continue
         root = {COLL: VC, IMM_ID: IMM}.get(name, SV)
         project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
         flags = ["-p:RepositoryUrl=https://github.com/Immutive/Immutive"]

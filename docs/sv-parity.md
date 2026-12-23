@@ -1,4 +1,4 @@
-# StructuralView の旧 CI と移行先の対応
+# StructuralView の検証範囲と実行条件
 
 [旧 Verify](../products/StructuralView/.github/workflows/verify.yml) の受入条件を [製品別 CI](../.github/workflows/products.yml)、[品質検査](../.github/workflows/structuralview-quality.yml)、[公式サイト](../.github/workflows/structuralview-website.yml)、[追加回帰試験](../.github/workflows/sv-parity.yml)に分ける。以下は検査の対象。結果は対象コミットの Actions で判定する。
 
@@ -17,8 +17,8 @@
 
 ## 実行と制約
 
-- 追加回帰試験のコマンドはリポジトリのルートで `python -B eng/sv_parity.py managed`。末尾の引数を表中のジョブに置き換える。依存と OS はワークフローで固定。追加回帰試験は対象コミットだけで実行できる。移行履歴の照合は引き続き全履歴を使う。
-- 配布物の検査では、一時作業ツリー内の旧検査器のうち、リポジトリ URL、PDB のルート、README のリンク、pack の RepositoryUrl を[アダプター](../eng/sv_parity.py)で補正する。書換え対象が変わった場合は停止する。製品ソース・テストの期待値・パッケージの内容は編集しない。配布元のオンライン検証と本番サイトの公開は含まない。
+- 追加回帰試験のコマンドはリポジトリのルートで `python -B eng/sv_parity.py managed`。末尾の引数を表中のジョブに置き換える。依存と OS はワークフローで固定。追加回帰試験は対象コミットだけで実行できる。週次、StructuralView または Invariants のリリース前、手動起動で実行する。
+- [配布物の検査](../eng/sv_parity.py)は対象コミットの製品スクリプトをそのまま実行する。モノレポの RepositoryUrl、README のコミット別リンク、PDB 内の `/_/products/StructuralView/`、Git と一致するソースのハッシュを照合する。別製品のパスや別コミットは拒否する。配布元のオンライン検証と本番サイトの公開は含まない。
 - 再現性の対象は ZIP 内の利用者向けファイル。アーカイブの時刻やメタデータの識別子は旧検査と同じく対象外。手動の完全ベンチマークと実ホストでの配布後の検証は別に行う。
 
 ## URL 廃止後も検査するもの
