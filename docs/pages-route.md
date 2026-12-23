@@ -2,15 +2,18 @@
 
 [日本語](pages-route.ja.md) · [Live site](https://immutive.github.io/Immutive/) · [Build and test](../portal/README.md) · [Migration #3](https://github.com/Immutive/Immutive/issues/3) · [Operations #7](https://github.com/Immutive/Immutive/issues/7)
 
-**Immutive/Immutive serves one project site at `/Immutive/`.** It includes both languages, search, the shared 404 page and documentation for all four products. Each product has a development build from main and versioned pages for its published GitHub Releases. Deploying documentation creates no tags or packages.
+**GitHub Actions deploys one project site at `/Immutive/`.** It includes both languages, search, the shared 404 page and documentation for all four products. After the live checks pass, `gh-pages` stores the verified site for reuse. Deploying documentation creates no tags or packages.
 
 | Path | Contents |
 |---|---|
 | `/Immutive/{Product}/`, `/Immutive/{Product}/ja/` | Redirect to the latest stable release, then the latest public preview if needed, then `next`. |
-| `/Immutive/{Product}/next/`, `/Immutive/{Product}/v/{version}/` | Append `ja/` to the version path for Japanese. |
+| `/Immutive/{Product}/next/`, `/Immutive/{Product}/v/{version}/` | Development build from main and fixed version from the release tag, respectively. Append `ja/` for Japanese. |
+| `/Immutive/{Product}/latest/`, `/Immutive/{Product}/v1.2/` | Redirect to the latest stable version overall or in the 1.2 series. Each redirect exists only when a matching stable release is available. |
 | `/Immutive/ValueCollections/report/`, `/Immutive/ValueCollections/ja/report/` | Historical report for the deprecated 1.0.2 package. |
 
 Use `StructuralView`, `Invariants`, `ValueCollections` or `Immutability` for `{Product}`. In each product’s `versions.json`, `versions[0]` selects the default. The `latest` field is reserved for a stable release and remains `null` until one exists. Candidate quality reports stay in the separate `artifacts/preview` build.
+
+For the four StructuralView and five ValueCollections releases that predate the monorepo, use [GitHub Releases](https://github.com/Immutive/Immutive/releases) for the original notes and downloads. [Release discovery](../portal/releases_index.py) checks their tags against the [archive commits](../eng/provenance.json) that omit only the retired workflows and excludes them from the site’s version list and redirects. A moved tag stops the build.
 
 ## Triggers
 
@@ -18,21 +21,33 @@ The [integration workflow](../.github/workflows/integration.yml) builds the site
 
 | Event | Effect |
 |---|---|
-| Pull request | Validate the change without deploying. |
-| Push to main | Verify the current tip and deploy when checks pass. |
-| `workflow_dispatch` on main | Rebuild from current main and the live release list after recovery or a missed event. |
-| Successful [product tag workflow](../.github/workflows/release-route.yml) | Rebuild from main after publication and asset readback. Releases created with the workflow token do not trigger a separate release event. |
-| GitHub Release `published` | After the notification workflow completes, rebuild from main. The release tag supplies only its own version’s sources. |
+| Pull request | Build and check affected sites without deploying. Skip site work if no site is affected. |
+| Push to main | Include changes since the last saved site. Deploy only when a build is needed and checks pass. |
+| Weekly, Saturday 19:40 UTC (Sunday 04:40 JST) | Rebuild all four sites and nine packages. Check mixed versions, candidate reports and isolated recovery, and rehearse release packaging. No deployment or branch update. |
+| `workflow_dispatch` on main | Rebuild all four sites from current main and the live release list, then deploy after checks. The weekly package tests run separately. |
+| Successful [product tag workflow](../.github/workflows/release-route.yml) | After publication and asset readback, rebuild all sites on main. The tag supplies only its own version’s sources. The workflow token does not trigger another release event. |
+| GitHub Release `published` | A successful [notification](../.github/workflows/pages-release.yml) triggers the same full site build on main. |
+
+## Product reuse
+
+On a PR or main push, [the planner](../eng/integration_inputs.py) compares changed paths and checks the saved `portal.json` against the live copy. It reuses an unchanged product’s `next/` only after checking the assembly commit, the product’s original commit and the changes since that revision. StructuralView includes the downloadable sources for Invariants, so some changes affect both. A deletion uses the old path. A move uses both paths. A shared generator change, an unknown path or a missing snapshot calls for a full site build.
+
+Each site build checks all input files, regenerates shared navigation and search, and tests the assembled project in Chromium. PRs rebuilding StructuralView and weekly runs also test its full browser suite against the same snapshot.
 
 ## Checks
 
 The live inventory check, deployment and hosted tests share one concurrency group. A push and a release notification can target the same main commit with different release lists. Recheck the list inside that group.
 
-Check the Actions source, exact project URL, absence of a custom domain and main-only environment. Require current main, successful peer push checks for the same SHA, matching published inventories and a fresh release lookup. A missing version or changed tag target blocks deployment. The privileged job runs no repository code. Verify the actual uploaded files and browser behavior after deployment, then record the run URL, commit, manifest digest and results.
+1. Require current main, successful peer push checks for the same SHA, matching published inventories and a fresh release lookup. A missing version or changed tag target blocks deployment.
+2. Keep the `github-pages` environment restricted to main. The deployment job checks the Actions source, exact project URL, absence of a custom domain and current main. It runs no repository code.
+3. Compare the uploaded files with the live site and check bilingual navigation, 404 recovery and Playground calculations. Record the run URL, commit, manifest digest and results.
+4. Only after these checks, a separate [storage job](../portal/store.py) verifies the same artifact and replaces `gh-pages` with one parentless commit. It rechecks main and uses `--force-with-lease` against the tip observed before assembly.
 
 ## Recovery
 
-A failed post-deploy check does not roll back the site. Pause deployments and compare the deployed artifact, hosted inventory and cache. Revert the faulty change through a reviewed PR and verify the new main through the normal pipeline. A GitHub Actions cache miss rebuilds the version from its original commit. Resolve mismatches before retrying. Preserve release tags and original assets. Recovery uses only the monorepo. It requires no redirects from the old URLs. [Archiving the old repositories](retirement.md) and disabling their Pages sites are separate operations.
+- If a live check or storage fails, the site may already be public. There is no automatic rollback. Pause further deployments and compare the deployed artifact (retained for 30 days), live `portal.json` and saved branch. Revert faulty sources through a reviewed PR, then verify the new main.
+- If another writer changed the branch, inspect the latest run before retrying. For a missed update or stale snapshot, run the integration workflow manually on current main after resolving the cause. An unexpected branch owner or history stops the run. Do not bypass the lease or restore an older tree over later releases.
+- On a full build, [history.py](../portal/history.py) rebuilds any missing release cache entry from its original tag commit. Preserve all tags and original assets. Recovery uses only the monorepo. [Archiving the old repositories](retirement.md) and disabling their Pages sites are separate operations.
 
 ## Deployment history
 

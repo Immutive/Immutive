@@ -2,7 +2,7 @@ name: Development policy and decisions
 on:
   push:
     branches: [main]
-    paths: ['assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/cutover.*', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
+    paths: ['assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/cutover.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
@@ -29,6 +29,22 @@ jobs:
           fi
           python3 -B eng/provenance.py
           python3 -B eng/route.py --audit
+      - name: Exercise the Release reader when the compatibility inputs change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet "$BASE" "$GITHUB_SHA" -- eng/vc_baseline.py eng/cutover.json eng/provenance.json; then exit 0; fi
+          python3 -B - <<'PYTHON'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from eng.vc_baseline import stage
+          with TemporaryDirectory() as tmp:
+              for version in ("1.0.0", "1.0.2"):
+                  row = stage(version, Path(tmp) / version)
+                  print("Verified monorepo Release", version, row["package_sha256"])
+          PYTHON
       - name: Check the impact assessment for shared changes
         if: github.event_name == 'pull_request'
         run: python3 -B eng/impact.py "$GITHUB_EVENT_PATH"

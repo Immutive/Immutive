@@ -4,9 +4,12 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from verify_usage import PACKAGE, ROOT, check_links
+from verify_distribution import REPOSITORY
+from verify_usage import PACKAGE, ROOT, check_links, verify_quick_start
 
 
 class PackageReadmeTests(unittest.TestCase):
@@ -34,6 +37,15 @@ class PackageReadmeTests(unittest.TestCase):
             if japanese != "":
                 archive.writestr("README.ja.md", self.japanese if japanese is None else japanese)
         self.assertEqual(check_links(self.package, ROOT), self.version)
+
+    def test_build_and_quick_start_use_current_repository(self):
+        self.assertEqual(REPOSITORY, "https://github.com/Immutive/Immutive")
+        props = ET.parse(ROOT / "Directory.Build.props")
+        self.assertEqual(props.findtext("PropertyGroup/RepositoryUrl"), REPOSITORY)
+        if "-" not in self.version:
+            with patch("verify_usage.sdks", return_value=()), patch("verify_usage._check_examples") as examples:
+                verify_quick_start(self.package, self.version)
+                examples.assert_called_once()
 
     def test_both_readmes_and_revision_pinned_language_links_are_required(self):
         self.verify(self.readme)

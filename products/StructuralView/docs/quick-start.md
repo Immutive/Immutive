@@ -17,7 +17,7 @@ dotnet new console --name FirstView --no-restore
 dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source https://api.nuget.org/v3/index.json
 ```
 
-To use a local copy, save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/StructuralView/releases/download/v0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` and replace the URL after `--source` with `./packages`.
+To use a local copy, save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` and replace the URL after `--source` with `./packages`.
 
 <a id="select-and-compare-one-price"></a>
 

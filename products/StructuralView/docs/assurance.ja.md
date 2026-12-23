@@ -65,7 +65,7 @@ python3 eng/paired/run.py artifacts/candidate/*.nupkg --quick
 
 ### 新旧のパッケージを同じ入力で測る
 
-手元で 2 版を比較する場合は、同じ処理を実行できるパッケージを選びます。例えば、公開済みの [v0.2.0](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) の nupkg を `artifacts/baseline` に置き、[SHA-256 を確認](distribution.ja.md#v020-の基準を照合する)した上で、前述の候補版と比較します。各フォルダーの nupkg は 1 個にします。
+手元で 2 版を比較する場合は、同じ処理を実行できるパッケージを選びます。例えば、公開済みの [v0.2.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0) の nupkg を `artifacts/baseline` に置き、[SHA-256 を確認](distribution.ja.md#v020-の基準を照合する)した上で、前述の候補版と比較します。各フォルダーの nupkg は 1 個にします。
 
 ```sh
 python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg --quick

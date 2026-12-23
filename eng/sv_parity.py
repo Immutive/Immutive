@@ -9,7 +9,6 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 SV = Path("products/StructuralView")
-REPO = "https://github.com/Immutive/Immutive"
 
 
 def run(root, *command):
@@ -29,7 +28,7 @@ def checkout(path):
 
 def pack(source, feed):
     run(source, "dotnet", "pack", "src/StructuralView", "-c", "Release", "-warnaserror",
-        "-p:RepositoryUrl=" + REPO, "-o", feed)
+        "-o", feed)
     package, = feed.glob("*.nupkg")
     run(source, sys.executable, "-c", "import sys; sys.path.insert(0,'eng'); from pathlib import Path; "
         "from verify_distribution import verify_distribution; "

@@ -2,7 +2,11 @@
 
 [実施判定と事前検査](transition.md) ・ [進捗 #3](https://github.com/Immutive/Immutive/issues/3) ・ [引継ぎ一覧](backlog.md) ・ [履歴](provenance.md)
 
-開発の正本は [Immutive/Immutive](https://github.com/Immutive/Immutive)、組織の方針は [共通開発方針](../policy/development.md)。[移行後の運用](transition.md) を参照。旧2リポジトリを参照しない現行の検査と復旧は[凍結手順](retirement.md)にまとめた。以下は移行時に用いた判定表と復帰手順で、配布・公開を許可するものではない。
+開発の正本は [Immutive/Immutive](https://github.com/Immutive/Immutive)、組織の方針は [共通開発方針](../policy/development.md)。[移行後の運用](transition.md) を参照。現在の検査は[移行記録と配布物の照合](retirement.md)、サイト復旧は [Pages の手順](pages-route.ja.md)に従う。現行の検査には旧リポジトリへの接続も移行用 ZIP の保管も不要。旧リポジトリの削除やアーカイブ設定の変更は行わない。
+
+## 2026-12-22 JST の開発先切替時の判定表（履歴）
+
+以下は当時の判定表と復帰手順で、現在の配布・公開を許可するものではない。表中の旧コマンドは当時の Git 履歴から参照できる。例として `git show ef037caa:eng/upstream.py` で差分照合の実装を確認できる。
 
 | 順番 | 条件 | 満たせない場合 |
 |---|---|---|

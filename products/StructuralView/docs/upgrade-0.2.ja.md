@@ -4,7 +4,7 @@
 
 **このページは v0.1 → v0.2 の移行手順です。** v0.4 に更新する場合は、ここでコードの変更点を読み、[v0.2 以降の変更点](compatibility.ja.md#v020-から更新する)に進みます。途中版のインストールを必須とする根拠はありません。v0.1 から v0.4 への直接移行はこの手順で検証していないので、設定のコピーで試してください。
 
-[v0.2.0 の配布ページ](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0)から `Immutive.StructuralView.0.2.0.nupkg` を取得し、展開せずにローカルの NuGet ソースに置きます。モデルを定義したプロジェクトと利用側の両方で、パッケージの版を `0.2.0` にそろえます。スキーマはデータの読み方を定め、ツリーは一つの入力から得た結果を表します。
+[v0.2.0 の配布ページ](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0)から `Immutive.StructuralView.0.2.0.nupkg` を取得し、展開せずにローカルの NuGet ソースに置きます。モデルを定義したプロジェクトと利用側の両方で、パッケージの版を `0.2.0` にそろえます。スキーマはデータの読み方を定め、ツリーは一つの入力から得た結果を表します。
 
 ## モデルと呼び出し側を更新する
 
@@ -20,7 +20,7 @@
 | `StructureKey`、`StructureId`、`StructureIgnore` | `StructureSchemaKey`、`StructureSchemaMemberId`、`StructureSchemaIgnore` |
 | `StructureLabel`、`StructureOrder` | `StructureDisplayName`、`StructureDisplayOrder` |
 
-名前空間は `Immutive.StructuralView` のままです。`Order.StructureFields`、`Read`、`Compare`、標準の `Display` と `DisplayFormat` は引き続き使えます。[注文モデル](https://github.com/Immutive/StructuralView/blob/v0.2.0/tests/OrderExample/Order.cs)と[比較するコード](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/Program.cs)を参考に、モデルを含めて再ビルドしてください。
+名前空間は `Immutive.StructuralView` のままです。`Order.StructureFields`、`Read`、`Compare`、標準の `Display` と `DisplayFormat` は引き続き使えます。[注文モデル](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/tests/OrderExample/Order.cs)と[比較するコード](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/examples/OrderReview/Program.cs)を参考に、モデルを含めて再ビルドしてください。
 
 ## 表示設定を更新する
 
@@ -32,7 +32,7 @@
 | `Layout = StructureLayout.Grouped` | `Layout = new StructureLayout.Grouped()` |
 | `UseFullPath = false` をスタイルに指定 | 表の設定で指定。平たい表なら `Layout = new StructureLayout.Flat { UseFullPath = false }` |
 
-同じ比較結果を[複数の配置で出力](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/tables.md)できます。独自の画面には `ForDisplay(style)` を使えます。
+同じ比較結果を[複数の配置で出力](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/examples/OrderReview/tables.md)できます。独自の画面には `ForDisplay(style)` を使えます。
 
 ## 保存済みの設定を読み直す
 

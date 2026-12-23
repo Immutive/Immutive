@@ -2,15 +2,18 @@
 
 [English](pages-route.md) ・ [公開サイト](https://immutive.github.io/Immutive/ja/) ・ [生成と検査](../portal/README.ja.md) ・ [移行記録 #3](https://github.com/Immutive/Immutive/issues/3) ・ [作業記録 #7](https://github.com/Immutive/Immutive/issues/7)
 
-**公開先は Immutive/Immutive の `/Immutive/` です。** 日英のトップ、検索、404 と4製品のドキュメントを一緒に配信します。各製品の開発版 `next/` は main から生成します。製品別の公開済み GitHub Release だけを `v/{版}/` に追加します。サイトの更新でタグやパッケージを発行することはありません。
+**GitHub Actions から Immutive/Immutive の `/Immutive/` に配信します。** 日英のトップ、検索、404 と4製品のドキュメントを一緒に配信します。配信後の検査に合格したサイト一式を、次回の再利用に備えて `gh-pages` に保存します。サイトの更新でタグやパッケージを発行することはありません。
 
 | パス | 内容 |
 |---|---|
 | `/Immutive/{Product}/`、`/Immutive/{Product}/ja/` | 最新の安定版、なければ最新の公開プレビュー、最後に開発版の順で案内。 |
-| `/Immutive/{Product}/next/`、`/Immutive/{Product}/v/{version}/` | 版を固定した URL。日本語は末尾に `ja/` を追加。 |
+| `/Immutive/{Product}/next/`、`/Immutive/{Product}/v/{version}/` | 順に main から生成した開発版とリリースタグから生成した固定版。日本語は末尾に `ja/` を追加。 |
+| `/Immutive/{Product}/latest/`、`/Immutive/{Product}/v1.2/` | 順に製品全体の最新安定版と 1.2 系の最新安定版に転送。該当する安定版がある場合だけ作成。 |
 | `/Immutive/ValueCollections/report/`、`/Immutive/ValueCollections/ja/report/` | 非推奨の 1.0.2 の過去の品質報告。 |
 
 製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。
+
+モノレポ移行前の StructuralView 4件と ValueCollections 5件は、[GitHub Releases](https://github.com/Immutive/Immutive/releases) で当時の説明と配布物を確認できます。[版の検出](../portal/releases_index.py)で各タグを[旧CI定義だけを除いた保存用コミット](../eng/provenance.json)と照合し、サイトの版一覧と転送先から除外します。タグの移動を検出した場合は生成を停止します。
 
 ## 配信の起点
 
@@ -18,11 +21,18 @@
 
 | 起点 | 処理 |
 |---|---|
-| Pull request | 変更を検査。公開なし。 |
-| Push to main | 現在の main を検査して配信。 |
-| `workflow_dispatch` on main | 通知漏れや復旧後に、現在の main と公開版一覧から再生成。 |
-| [製品タグの CI](../.github/workflows/release-route.yml) 成功 | 自動公開と添付の再取得を終えたら、完了通知で main から生成。標準トークンで公開した Release は次のイベントを発生させない。 |
-| GitHub Release `published` | 通知の完了を `workflow_run` で受けて main から生成。 |
+| Pull request | 影響を受ける製品サイトを生成・検査。対象がなければ省略。公開なし。 |
+| Push to main | 前回の保存以降の変更も含めて対象を判定。生成が必要な場合に限り検査後に配信。 |
+| 週次、日曜 04:40 JST（土曜 19:40 UTC） | 4製品のサイトと9パッケージを再生成。混合版、候補の品質報告、製品別の復旧を検査し、リリースの予行を実施。配信とブランチ更新はなし。 |
+| `workflow_dispatch` on main | 現在の main と公開版一覧から4製品のサイトを再生成し、検査後に配信。週次のパッケージ統合試験は別途実施。 |
+| [製品タグの CI](../.github/workflows/release-route.yml) 成功 | 自動公開と添付の再取得を終えたら、main から全サイトを再生成。製品タグは該当する固定版の生成元。標準トークンで公開した Release は次のイベントを発生させない。 |
+| GitHub Release `published` | [通知](../.github/workflows/pages-release.yml)の成功を `workflow_run` で受けて main から全サイトを再生成。 |
+
+## 製品別の再利用
+
+PR と main への push では、[変更判定](../eng/integration_inputs.py)で変更パスを調べ、保存済みの `portal.json` と公開中の台帳を照合します。前回の組み立てと各製品の生成元のコミットを履歴で確認し、その製品の生成元から変更の影響がない場合に `next/` を再利用します。StructuralView の配布用ソース ZIP には Invariants も含まれるため、両製品が対象になる変更があります。削除は元のパス、移動は新旧の両パスで対象を判定します。共通の生成処理の変更、範囲不明の変更、初回で保存済みサイトがない場合は全体を生成します。
+
+サイトを生成する場合は、入力ファイル全体を検査し、共通のナビゲーションと検索を再生成して、組み立てたサイトを Chromium で検査します。StructuralView を再生成する PR と週次実行では、同じ成果物に対して製品側のブラウザー試験もすべて行います。
 
 ## 配信前後の検査
 
@@ -31,11 +41,13 @@ main 更新と Release の公開が重なっても、公開中の台帳との照
 1. Pages の Source は GitHub Actions、公開先は上記の URL、独自ドメインなしを確認します。`github-pages` 環境は main に制限します。公開先や権限の変更は別途判断します。
 2. main の先端、同じ SHA に対する他の push CI の成功、公開先と公開中の `portal.json` を照合します。既存の各 `versions.json` と版ごとのコミットを確認し、公開済みの版の消失、同じ版の SHA の変更、GitHub Releases の再取得結果との不一致があれば配信を止めます。
 3. 配信権限を持つジョブではリポジトリのコードを実行しません。公開後は配信に使った成果物で [台帳・主要ページ・ZIP・404](../portal/production.py) を照合し、日英の [4幅の操作](../portal/browser.py) と [Playground の再計算](../portal/hosted_sv.py) を確認します。実行 URL、main の SHA、台帳の SHA-256 と確認結果を記録します。
+4. 配信後の検査に合格してから、別の[保存ジョブ](../portal/store.py)が同じ成果物を再検査し、`gh-pages` を親のない1コミットに置き換えます。直前に main の先端を確認し、組み立て前の `gh-pages` の先端を `--force-with-lease` に指定して同時更新を保護します。
 
 ## 障害時
 
-- 配信後の検査が失敗しても自動では戻りません。後続の配信を止め、配信した成果物と公開先の台帳・キャッシュを照合します。原因となった変更を取り消す PR を作り、CI と画面の確認後にマージします。新しい main から通常の経路で復旧し、公開後検査を再確認します。
-- 版別サイトは GitHub Actions のキャッシュで再利用します。キャッシュを失った場合、[history.py](../portal/history.py) がタグに対応するコミットの生成コードから再構築します。タグや配布原本は移動、削除、上書きしません。既存版との不一致は原因を解消してから再検証します。旧 URL の維持や転送は復旧手順に含めません。[旧リポジトリの凍結](retirement.md) と旧 Pages の停止は別の操作です。
+- 配信後の検査や保存が失敗しても、すでに公開されたサイトは自動では戻りません。後続の配信を止め、配信した成果物（30日間保持）、公開中の `portal.json`、`gh-pages` を照合します。原因となった変更を取り消す PR を作り、レビュー後にマージして、新しい main で配信と検査を確認します。
+- 同時更新で保存を拒否された場合は、再試行の前に最新の実行結果を確認します。通知漏れや保存内容のずれがあれば、原因を解消して現在の main で統合ワークフローを手動実行します。ブランチの履歴やコミットの識別情報が想定外なら処理は停止します。競合の検査を外したり、古いサイト一式で後続の公開版を上書きしたりしません。
+- 全体ビルドで版別キャッシュがない場合は、[history.py](../portal/history.py) がタグに対応するコミットの生成コードから再構築します。タグや配布原本は移動、削除、上書きしません。復旧にはモノレポだけを使います。[旧リポジトリの凍結](retirement.md) と旧 Pages の停止は別の操作です。
 
 ## 過去の公開記録
 

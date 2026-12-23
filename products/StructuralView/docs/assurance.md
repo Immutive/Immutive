@@ -65,7 +65,7 @@ The [benchmark orders](../eng/paired/Program.cs) include no changes, a change at
 
 ### Measure old and new packages with identical inputs
 
-For an optional local comparison, choose two packages that support the same workload. For example, place the [v0.2.0 release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0) nupkg in `artifacts/baseline`. [Check its SHA-256](distribution.md#verify-the-v020-baseline), then compare it with the candidate above. Keep just one nupkg in each directory.
+For an optional local comparison, choose two packages that support the same workload. For example, place the [v0.2.0 release](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0) nupkg in `artifacts/baseline`. [Check its SHA-256](distribution.md#verify-the-v020-baseline), then compare it with the candidate above. Keep just one nupkg in each directory.
 
 ```sh
 python3 eng/paired/run.py artifacts/baseline/*.nupkg artifacts/candidate/*.nupkg --quick

@@ -4,7 +4,7 @@
 
 **Historical migration, v0.1 → v0.2.** For v0.4, read these source changes and continue with [changes since v0.2](compatibility.md#upgrade-from-v020). These instructions document a particular version pair. They do not establish a mandatory intermediate installation or verify a direct v0.1 → v0.4 upgrade. Test a copy of your settings.
 
-Download `Immutive.StructuralView.0.2.0.nupkg` from the [v0.2.0 release](https://github.com/Immutive/StructuralView/releases/tag/v0.2.0). Place the unopened package in a local NuGet source. Use version `0.2.0` for the model project and its consumers. The schema specifies how to read data. A tree contains the results of reading one input.
+Download `Immutive.StructuralView.0.2.0.nupkg` from the [v0.2.0 release](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0). Place the unopened package in a local NuGet source. Use version `0.2.0` for the model project and its consumers. The schema specifies how to read data. A tree contains the results of reading one input.
 
 ## Update the model and callers
 
@@ -20,7 +20,7 @@ Download `Immutive.StructuralView.0.2.0.nupkg` from the [v0.2.0 release](https:/
 | `StructureKey`, `StructureId`, `StructureIgnore` | `StructureSchemaKey`, `StructureSchemaMemberId`, `StructureSchemaIgnore` |
 | `StructureLabel`, `StructureOrder` | `StructureDisplayName`, `StructureDisplayOrder` |
 
-The namespace remains `Immutive.StructuralView`. Keep using `Order.StructureFields`, `Read`, `Compare` and the standard `Display` and `DisplayFormat` attributes. Rebuild the model and all callers together. See the [order model](https://github.com/Immutive/StructuralView/blob/v0.2.0/tests/OrderExample/Order.cs) and [comparison code](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/Program.cs) for this release.
+The namespace remains `Immutive.StructuralView`. Keep using `Order.StructureFields`, `Read`, `Compare` and the standard `Display` and `DisplayFormat` attributes. Rebuild the model and all callers together. See the [order model](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/tests/OrderExample/Order.cs) and [comparison code](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/examples/OrderReview/Program.cs) for this release.
 
 ## Update display settings
 
@@ -32,7 +32,7 @@ The namespace remains `Immutive.StructuralView`. Keep using `Order.StructureFiel
 | `Layout = StructureLayout.Grouped` | `Layout = new StructureLayout.Grouped()` |
 | `UseFullPath = false` on the style | Set it on the table layout. For example, use `Layout = new StructureLayout.Flat { UseFullPath = false }` for a flat table |
 
-Render the same comparison in [several layouts](https://github.com/Immutive/StructuralView/blob/v0.2.0/examples/OrderReview/tables.md). For a custom UI, use `ForDisplay(style)`.
+Render the same comparison in [several layouts](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/examples/OrderReview/tables.md). For a custom UI, use `ForDisplay(style)`.
 
 ## Restore saved settings
 

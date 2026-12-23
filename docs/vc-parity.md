@@ -8,9 +8,13 @@
 | GitHub Release と NuGet.org の 1.0.2（週次） | 固定 SHA-256 と公開資産、所有者、署名を除く内容の一致、NuGet リポジトリ署名、3 DLL の埋込 PDB、隔離した利用例 |
 | Linux 開発候補 | 現行のテスト、実測カバレッジ、同梱資料、埋込 PDB と誤った SHA の拒否、固定基準との API 比較、利用例・診断、トリミングと Native AOT、配列コピー計測 |
 
-[検査スクリプト](../eng/vc_parity.py)は製品の `eng/validate.py`、`eng/check_aot.py`、`eng/quality/probe.py` を直接実行する。比較用パッケージはモノレポの RepositoryUrl と Source Link を照合し、PackageProjectUrl は従来の製品ページに固定する。公開候補の生成時には [eng/packages.py](../eng/packages.py) でモノレポの製品ページを指定し、パッケージ内の値を再照合する。
+[検査スクリプト](../eng/vc_parity.py)は製品の `eng/validate.py`、`eng/check_aot.py`、`eng/quality/probe.py` を直接実行する。ローカルの pack、比較用パッケージ、[公開候補](../eng/packages.py) の RepositoryUrl と Source Link はいずれも Immutive/Immutive を指す。PackageProjectUrl は[製品ディレクトリ](https://github.com/Immutive/Immutive/tree/main/products/ValueCollections)を、パッケージの日英 README はビルドしたコミットの資料を参照する。
 
 [性能資料の検査](../products/ValueCollections/eng/check_publication_evidence.py)は、対象コミットの入力ファイル名、モード、内容の SHA-256 を、確認済みのモノレポの入力と照合する。`Directory.Build.props` の版番号だけを正規化する。記録済みの実行番号・原本コミット・測定値と日英の表を維持し、旧リポジトリの取得や旧履歴の走査を行わない。測定条件を変更した場合は再測定の根拠と入力の指紋を合わせてレビューする。カバレッジは測定と報告を行い、過去版からの増減を自動で合否判定しない。
+
+### 配布元 URL の変更と測定条件
+
+`3325ed76` で確認した入力からの差分は、`Directory.Build.props` の RepositoryUrl、`Directory.Build.targets` の製品直下の SourceLinkUrl、`src/Immutive.ValueCollections/Immutive.ValueCollections.csproj` の PackageProjectUrl の3か所。各 Git blob は該当 URL だけを置換した結果とバイト単位で一致した。計測対象の C# ソース、ベンチマーク、SDK とビルド条件、既存の125件の測定結果に変更はない。入力の照合値はこの3ファイルを含む区分だけを更新し、以後も URL を含めて検査する。公開済みパッケージは当時のソースと署名を照合する。
 
 ## 製品ディレクトリでの軽量検査
 

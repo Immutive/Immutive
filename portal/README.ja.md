@@ -6,14 +6,16 @@
 
 | 出力 | 用途 |
 |---|---|
-| `artifacts/project` | 本番構成。全製品の `next/` と公開された版を含む。 |
+| `artifacts/project` | 本番構成。全製品の `next/` と移行後の公開版を含む。 |
 | `artifacts/preview` | 統合プレビュー。上記に開発候補の品質報告と検索を追加。 |
 | `artifacts/released` | 版別キャッシュ。生成元のコミットごとに分離。 |
 | `artifacts/screens` | 日英の PNG。 |
 
 ## 本番構成を再現する
 
-リポジトリ直下で、対象コミットと一致する作業ツリー、完全な Git 履歴と全タグを使います。Python 3.12、.NET SDK 10.0.405 と 11.0.101、Chromium、日本語フォント（例 Noto CJK）を用意してください。出力先はキャッシュを除き毎回新しいパスを使います。
+通常の製品タグの CI が公開と添付の再取得を終えたときや、main で統合ワークフローを手動実行したときは、4製品のサイトを再生成し、検査後に GitHub Actions から配信します。PR は公開しません。main への push では、前回の保存からの差分も含めて、対象サイトがある場合だけ生成・配信します。
+
+リポジトリ直下で、対象コミットと一致する作業ツリー、完全な Git 履歴と全タグを使います。GitHub CLI、Python 3.12、.NET SDK 10.0.405 と 11.0.101、Chromium、日本語フォント（例 Noto CJK）を用意してください。出力先はキャッシュを除き毎回新しいパスを使います。
 
 ```sh
 set -eu
@@ -42,15 +44,14 @@ python3 -B portal/browser.py artifacts/project --screens artifacts/screens
 
 配信後の検査に合格すると、[store.py](store.py) が公開サイト一式を `gh-pages` に親のない1コミットとして保存します。直前に main の先端を確認し、`--force-with-lease` で同時更新の上書きを防ぎます。`portal.json` の `commit` は組み立て時のコミット、`nextCommits` は各製品の `next/` の生成元、`releases` は版番号とタグが指すコミットの対応です。開発側のソース履歴とリリースタグは保持します。
 
-例として Immutability だけを更新する場合、先に上記の手順で最新の `artifacts/releases.json` を取得します。前回の配信物を再利用できるのは、記録したコミットが HEAD の履歴にあり、他の3製品の生成に使うソースや共通の生成処理に変更がない場合です。CI はこの条件を確認して対象を選びます。初回や共通部分を変更した場合は上記の全体ビルドを使います。
+Immutability だけを更新する例です。先に上記の手順で最新の `artifacts/releases.json` を取得します。CI の[変更判定](../eng/integration_inputs.py)は、保存済みの台帳と公開中の台帳が一致し、生成元が HEAD の履歴にあり、他の3製品の生成に使う入力に影響がないことを確認します。手元では最新の `origin/gh-pages` を取得し、同じ条件を確認してから以下を実行します。初回や共通部分を変更した場合は上記の全体ビルドを使います。
 
 ```sh
 set -eu
-mkdir artifacts/previous
-git archive --format=tar --output=artifacts/previous.tar origin/gh-pages
-tar -xf artifacts/previous.tar -C artifacts/previous
+lease=$(git rev-parse --verify refs/remotes/origin/gh-pages)
+LEASE="$lease" python3 -B eng/integration_inputs.py --extract
 env -u GH_TOKEN -u GITHUB_TOKEN python3 -B portal/site.py build \
-  --reuse-site artifacts/previous --reuse-product StructuralView \
+  --reuse-site artifacts/reused --reuse-product StructuralView \
   --reuse-product Invariants --reuse-product ValueCollections \
   --cache artifacts/released --releases artifacts/releases.json --output artifacts/partial
 python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-parse HEAD)"
@@ -61,6 +62,8 @@ python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-par
 各製品の `v/1.2.3/` は版を固定した URL です。`v1.2/` は 1.2 系の最新の安定パッチ版へ、`latest/` は最新安定版へ転送します。どちらも言語、ページのパス、クエリ、フラグメントを維持し、ダウンロード用のファイルや WebAssembly は複製しません。安定版がまだない製品では両方の転送先を作らず、製品トップからは従来通り最新の公開プレビューか `next/` を開きます。
 
 ## 候補を含む統合プレビュー
+
+CI では毎週日曜 04:40 JST の統合試験で候補の検査と復旧演習を行います。この実行では配信も `gh-pages` の更新も行いません。
 
 同じコミットで[9パッケージの品質報告](../assurance/README.ja.md)を作り、検査済みの `artifacts/quality` を使います。CI で検査済みの報告を取得した場合は、次の `portal/site.py build` から実行できます。
 
@@ -90,7 +93,7 @@ python3 -B portal/browser.py artifacts/local --screens artifacts/local-screens
 
 ## 配信後の読み取り検査
 
-配信した実行の成果物を `artifacts/expected` に展開し、`sha` に配信したコミットを指定します。WASM などが再ビルドで変わる場合があるため、比較元は配信したファイルに固定します。
+配信した実行の `verified-project-*` 成果物（30日間保持）を `artifacts/expected` に展開し、`sha` に配信元の main の SHA を指定します。配信後の検査や保存に失敗した場合は、`gh-pages` に前回の内容が残ることがあります。WASM などが再ビルドで変わる場合があるため、比較元は配信したファイルに固定します。
 
 ```sh
 python3 -B portal/production.py hosted artifacts/expected --commit "$sha"

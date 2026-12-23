@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - &sdk
+      - name: Install SDKs for integration
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: |
@@ -63,7 +63,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   preview:
-    needs: [local-feed, historical-import]
+    needs: local-feed
     if: >-
       !cancelled() &&
       ((github.event_name == 'schedule' && needs.local-feed.result == 'success') ||
@@ -87,11 +87,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B eng/integration_inputs.py | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
-      - name: Check the historical import without writing
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B eng/import_releases.py
       - name: Read published versions and verify their tags on main
         if: steps.plan.outputs.site == 'true'
         id: index
@@ -102,7 +97,6 @@ jobs:
           mkdir -p artifacts
           python3 -B portal/releases_index.py --main "$MAIN" > artifacts/releases.json
           echo "has_versions=$(jq 'any(.[]; length > 0)' artifacts/releases.json)" >> "$GITHUB_OUTPUT"
-          echo "has_sv=$(jq '.StructuralView | length > 0' artifacts/releases.json)" >> "$GITHUB_OUTPUT"
       - id: cache
         if: steps.index.outputs.has_versions == 'true'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -216,20 +210,3 @@ jobs:
       contents: write
       pages: write
       id-token: write
-  historical-import:
-    concurrency: original-releases-42
-    if: >-
-      !cancelled() && github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' && github.repository == 'Immutive/Immutive'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - *checkout
-      - name: Import only the reviewed nine originals and verify every download
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 -Bu eng/import_releases.py --publish | tee -a "$GITHUB_STEP_SUMMARY"

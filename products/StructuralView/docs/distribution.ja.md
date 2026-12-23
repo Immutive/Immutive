@@ -72,7 +72,7 @@ GitHub Pages は `main` で検証を通過した変更を反映します。現�
 
 ## 入手したファイルを確かめる
 
-[GitHub Releases](https://github.com/Immutive/StructuralView/releases/tag/v0.4.0) から nupkg を取得します。ダウンロード先で次のコマンドを実行し、リリースノートに記載された SHA-256 と照合します。
+[GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.4.0) から nupkg を取得します。ダウンロード先で次のコマンドを実行し、リリースノートに記載された SHA-256 と照合します。
 
 ```sh
 sha256sum Immutive.StructuralView.0.4.0.nupkg

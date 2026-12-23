@@ -1,6 +1,6 @@
 # StructuralView の検証範囲と実行条件
 
-[旧 Verify](../products/StructuralView/.github/workflows/verify.yml) の受入条件を [製品別 CI](../.github/workflows/products.yml)、[品質検査](../.github/workflows/structuralview-quality.yml)、[公式サイト](../.github/workflows/structuralview-website.yml)、[追加回帰試験](../.github/workflows/sv-parity.yml)に分ける。以下は検査の対象。結果は対象コミットの Actions で判定する。
+[旧 Verify](../products/StructuralView/.github/workflows/verify.yml) の受入条件を [製品別 CI](../.github/workflows/products.yml)、[品質検査](../.github/workflows/structuralview-quality.yml)、[公式サイト](../.github/workflows/integration.yml)、[追加回帰試験](../.github/workflows/sv-parity.yml)に分ける。以下は検査の対象。結果は対象コミットの Actions で判定する。
 
 | 旧検査 | 移行先のジョブ | 主な証拠 |
 |---|---|---|

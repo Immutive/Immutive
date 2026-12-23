@@ -8,7 +8,7 @@
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' or ('$(Configuration)' == 'Release' and Exists('$(MSBuildThisFileDirectory).git'))">true</ContinuousIntegrationBuild>
     <Authors>P-tan</Authors>
     <Copyright>Copyright (c) 2026 Immutive</Copyright>
-    <RepositoryUrl>https://github.com/Immutive/StructuralView</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
     <Version>0.4.0</Version>
     <InvariantsVersion>0.4.0</InvariantsVersion>
     <FileVersion>$(Version.Split('-')[0]).0</FileVersion>

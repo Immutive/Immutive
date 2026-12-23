@@ -18,7 +18,7 @@ from package_set import DEPENDENCIES, check_member, release_digest
 from verify_distribution import NAME, REPOSITORY, verify_terms
 from verify_usage import GUIDE, NUGET_ORG, QUICK, SKILL, sdks, try_guide
 
-GITHUB_API = "https://api.github.com/repos/Immutive/StructuralView"
+GITHUB_API = "https://api.github.com/repos/Immutive/Immutive"
 NUGET = "https://api.nuget.org"
 SIGNATURE = ".signature.p7s"
 

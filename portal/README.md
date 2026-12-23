@@ -6,14 +6,16 @@ Build the bilingual index and four product sites under `/Immutive/`. Keep deploy
 
 | Output | Purpose |
 |---|---|
-| `artifacts/project` | The Pages build contains development and released versions of each product. |
+| `artifacts/project` | Development versions and releases published since the monorepo migration. |
 | `artifacts/preview` | Local review of candidate reports and search. Never deploy this directory. |
 | `artifacts/released` | Reusable per-commit cache, kept outside both sites. |
 | `artifacts/screens` | Screenshots for visual review. |
 
 ## Reproduce the Pages build
 
-Run from a clean checkout at the intended commit with full history and all tags. Use Python 3.12, .NET SDKs 10.0.405 and 11.0.101, Chromium and a Japanese font. Use fresh output paths except for the release cache.
+After a normal product tag workflow publishes and checks its downloads, or when you run integration manually on main, CI rebuilds all four sites and deploys through GitHub Actions after verification. PRs never deploy. A main push builds and deploys only when a site is affected, including changes since the last saved site.
+
+Run from a clean checkout at the intended commit with full history and all tags. Use GitHub CLI, Python 3.12, .NET SDKs 10.0.405 and 11.0.101, Chromium and a Japanese font. Use fresh output paths except for the release cache.
 
 ```sh
 set -eu
@@ -42,15 +44,14 @@ For the nine releases from before the monorepo, find the product tag (for exampl
 
 After the live checks pass, [store.py](store.py) saves the complete site on `gh-pages` as a single parentless commit. It checks the current main SHA and uses a lease on the previous branch tip to avoid overwriting concurrent updates. In `portal.json`, `commit` identifies the assembly, `nextCommits` records the source commit for each product’s `next/` tree and `releases` maps exact versions to tag commits. Keep all release tags and source history.
 
-For example, to rebuild Immutability alone, first obtain a fresh `artifacts/releases.json` as above. Use the previous verified site only when the recorded commits are ancestors of HEAD and the inputs of the three other products, including shared generators, have not changed. CI checks those conditions before selecting products. A first build or a shared change calls for the full build above.
+For example, to rebuild Immutability alone, first obtain a fresh `artifacts/releases.json` as above. The [CI planner](../eng/integration_inputs.py) checks that the saved and live manifests match, the recorded commits are ancestors of HEAD and no inputs to the other three sites have changed. Fetch the latest `origin/gh-pages` and check these conditions before running the example locally. A first build or a shared change calls for the full build above.
 
 ```sh
 set -eu
-mkdir artifacts/previous
-git archive --format=tar --output=artifacts/previous.tar origin/gh-pages
-tar -xf artifacts/previous.tar -C artifacts/previous
+lease=$(git rev-parse --verify refs/remotes/origin/gh-pages)
+LEASE="$lease" python3 -B eng/integration_inputs.py --extract
 env -u GH_TOKEN -u GITHUB_TOKEN python3 -B portal/site.py build \
-  --reuse-site artifacts/previous --reuse-product StructuralView \
+  --reuse-site artifacts/reused --reuse-product StructuralView \
   --reuse-product Invariants --reuse-product ValueCollections \
   --cache artifacts/released --releases artifacts/releases.json --output artifacts/partial
 python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-parse HEAD)"
@@ -61,6 +62,8 @@ The builder checks the complete input, rejects a missing or moved release, and r
 Each product keeps its fixed `v/1.2.3/` URLs. `v1.2/` redirects to the highest stable patch in that series and `latest/` to the highest stable release. Both keep the language, route, query string and fragment, without copying downloads or WebAssembly. Before a first stable release, the product root still opens the newest preview or `next/` and there are no stable redirects.
 
 ## Candidate preview
+
+CI checks candidate reports and rehearses recovery during weekly integration on Saturday at 19:40 UTC (Sunday 04:40 JST). That run skips deployment and leaves `gh-pages` unchanged.
 
 Use the verified [quality reports](../assurance/README.md) for all nine packages at the same commit. With an existing verified `artifacts/quality`, start at the site build.
 
@@ -90,7 +93,7 @@ python3 -B portal/browser.py artifacts/local --screens artifacts/local-screens
 
 ## Verify a deployment
 
-Extract the exact deployed artifact into `artifacts/expected` and set `sha` to the deployed commit. A rebuild may change the WebAssembly bytes. The commands below read the live site.
+Extract the deployed run’s `verified-project-*` artifact (retained for 30 days) into `artifacts/expected` and set `sha` to the source commit on main. If live checks or storage failed, `gh-pages` may still hold the previous site. A rebuild may change the WebAssembly bytes. The commands below read the live site.
 
 ```sh
 python3 -B portal/production.py hosted artifacts/expected --commit "$sha"
