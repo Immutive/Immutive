@@ -31,6 +31,10 @@ The integration workflow builds the site and passes the checked project to the r
 
 ## 配信前後の検査 / Checks
 
+main 更新と Release の公開が重なっても、公開中の台帳との照合から配信後の確認までは一度に1件だけ実行します。同じ main のコミットでも、版一覧が古い成果物では更新できません。
+
+The live inventory check, deployment and hosted tests share one concurrency group. A push and a release notification can target the same main commit with different release lists. Recheck the list inside that group.
+
 1. Pages の Source は GitHub Actions、公開先は上記の URL、独自ドメインなしを確認します。`github-pages` 環境は main に制限します。公開先や権限の変更は別途判断します。
 2. main の先端、同じ SHA に対する他の push CI の成功、公開先と公開中の `portal.json` を照合します。既存の各 `versions.json` と版ごとのコミットを確認し、公開済みの版の消失、同じ版の SHA の変更、GitHub Releases の再取得結果との不一致があれば配信を止めます。
 3. 配信権限を持つジョブではリポジトリのコードを実行しません。公開後は配信に使った成果物で [台帳・主要ページ・ZIP・404](../portal/production.py) を照合し、日英の [4幅の操作](../portal/browser.py) と [Playground の再計算](../portal/hosted_sv.py) を確認します。実行 URL、main の SHA、台帳の SHA-256 と確認結果を記録します。

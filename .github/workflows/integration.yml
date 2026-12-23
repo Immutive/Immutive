@@ -228,6 +228,11 @@ jobs:
           if-no-files-found: warn
   publish:
     needs: [preview, website]
+    # Serialize the live Release comparison, deployment and hosted checks together.
+    # A push and a Release notification can have the same main SHA but different catalogs.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     if: >-
       github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' &&
       github.event_name != 'pull_request' && needs.preview.result == 'success' && needs.website.result == 'success'
