@@ -27,10 +27,6 @@ def target(key, version, destination, tags):
     require(route.tag_version(key, version), "Invalid release version")
     is_rc = destination == "github-packages"
     stable = "-" not in version
-    if version == route.IMM_PREVIEW:
-        require(key == route.IMM and destination == "github-release"
-                and not any(t.startswith(prefix) for t in tags), "Review existing Immutability tags")
-        return prefix + version
     if key == route.IMM:
         require(destination == "github-release" and not stable,
                 "Immutability stable and registry publication require separate approval")
@@ -53,7 +49,7 @@ def target(key, version, destination, tags):
         known.update(name[1:] for name in frozen)
     proposed = route.version_order(version)
     for prior in known:
-        require(route.tag_version(key, prior) and route.version_order(prior, legacy_preview=True) < proposed,
+        require(route.tag_version(key, prior) and route.version_order(prior) < proposed,
                 f"Version conflict or unsupported tag for {key}: {prior}")
     return None if is_rc else prefix + version
 

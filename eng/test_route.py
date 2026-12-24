@@ -255,18 +255,13 @@ class Boundaries(unittest.TestCase):
             self.assertTrue(r.candidate_version(key, "1.2.3-dev.1"))
             self.assertFalse(r.tag_version(key, "1.2.3-dev.1"))
 
-    def test_preview_version_and_tag_only_apply_to_immutability(self):
+    def test_preview_is_neither_a_candidate_nor_a_tag(self):
         version = "1.0.0-preview.1"
-        tag = "immutability/v" + version
-        for key in (r.IMM, r.VC):
+        for key in r.PRODUCTS:
             feed = self.create_feed(key, version, "b"*64)
-            if key == r.IMM:
-                self.assertEqual(r.candidate(self.rules, key, version, feed, "b"*64, tag)["tag"], tag)
-            else:
-                with self.assertRaises(ValueError):
-                    r.candidate(self.rules, key, version, feed, "b"*64)
-            with self.assertRaises(ValueError):
-                r.candidate(self.rules, key, version, feed, "b"*64, "valuecollections/v" + version)
+            for tag in (None, key + "/v" + version):
+                with self.subTest(key=key, tag=tag), self.assertRaises(ValueError):
+                    r.candidate(self.rules, key, version, feed, "b"*64, tag)
 
     def test_unexpected_dependency(self):
         feed = self.create_feed(r.VC, "1.2.3-rc.1", "b"*64,

@@ -4,7 +4,7 @@
 
 タグを push すると、CI は同じファイルを両 OS で検査するために Actions 成果物として1日間保持する。公開リポジトリの成果物は Release 公開前や後続検査の失敗時にも第三者が取得できる。公開可能なファイルだけを対象にする。
 
-[共通方針](../policy/development.md) ・ [品質報告](quality.md) ・ [公開方式と容量の評価](release-evaluation.md) ・ [製品台帳](../eng/products.json) ・ [初回プレビューの確認](immutability-release.md)
+[共通方針](../policy/development.md) ・ [品質報告](quality.md) ・ [公開方式と容量の評価](release-evaluation.md) ・ [製品台帳](../eng/products.json) ・ [Immutability の初回 Alpha 版](immutability-release.md)
 
 ## 公開前の必須検査
 
@@ -23,7 +23,7 @@
 | StructuralView | `structuralview/vX.Y.Z[-段階.N]` | 同じ版の6パッケージ。安定版は Invariants の最低依存版も v1+ の安定版が必要 |
 | Invariants | `invariants/vX.Y.Z[-段階.N]` | 1パッケージ。Invariants を使う StructuralView も検査する |
 | ValueCollections | `valuecollections/vX.Y.Z[-段階.N]` | 1パッケージ。旧リポジトリの `v` は履歴用 |
-| Immutability | `immutability/vX.Y.Z-段階.N` | プレリリースの1パッケージ。安定版は未決定。既存の `1.0.0-preview.1` は個別例外 |
+| Immutability | `immutability/vX.Y.Z-段階.N` | プレリリースの1パッケージ。安定版は未決定 |
 
 安定版は 1.0.0 以降で、製品別タグと[移行時の記録](../eng/cutover.json)に残る安定版を上回る版にする。旧 StructuralView 0.4.0、ValueCollections 1.0.1 と 1.0.2 は一覧非表示・非推奨。非表示後も採番履歴に含める。
 
@@ -42,7 +42,7 @@ X、Y、Z は 0 または先頭ゼロのない非負整数、N は 1 から始�
 
 **Alpha・Beta・RC は4製品で GitHub Releases に公開できる。** 0.x のプレリリースも対象とする。現在の main 先端への対象タグの push、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。Pages の固定版と版一覧には掲載するが、安定版 `latest`・マイナー別の入口を上書きしない。
 
-履歴（失敗したタグを含む）を製品単位で SemVer の順に比較し、同一版、段階の逆行、連番の逆行、既存の安定版以下の候補を拒否する。RC から同じ基底版の安定版への昇格は可能。過去タグの移管記録も比較に含める。非公開 RC と NuGet.org の別承認・配布保留は維持する。公開した旧タグ・添付は変更しない。既存の承認待ち下書き `immutability/v1.0.0-preview.1` は個別の例外として維持し、新規タグは正規段階を使う。既にこの例外を公開した場合は履歴上 beta と rc の間として扱う。
+履歴（失敗したタグを含む）を製品単位で SemVer の順に比較し、同一版、段階の逆行、連番の逆行、既存の安定版以下の候補を拒否する。RC から同じ基底版の安定版への昇格は可能。過去タグの移管記録も比較に含める。非公開 RC と NuGet.org の別承認・配布保留は維持する。公開した旧タグ・添付は変更しない。新しいタグの段階は4製品とも alpha、beta、rc に限る。
 
 Invariants のプレリリースを最低依存版にする場合は、製品の版と最低依存版を同じ PR でレビューする。最低依存版が現在版と同じ場合は検査済みのローカルパッケージを用い、異なる版ではレビュー済み SHA-256 を持つ原本を要求する。プレリリースの最低依存版は GitHub Releases から取得し、安定版は既存の NuGet.org 取得経路（404 の場合に限り GitHub Releases）を使う。安定版 StructuralView の最低依存版には v1+ 安定版が必要。互換性・混合版の検査は省略しない。
 

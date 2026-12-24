@@ -115,16 +115,6 @@ def find_release(tag, request):
     return (matches[0] if matches else None), published
 
 
-def old_preview(row):
-    # Only migrate the untouched, empty draft that predates the tag workflow.
-    return (row["id"] == 494327783 and row["tag_name"] == "immutability/v1.0.0-preview.1"
-            and row["name"] == "Immutability 1.0.0-preview.1" and row["draft"] is True
-            and row["prerelease"] is True and not row["assets"] and row["published_at"] is None
-            and row["target_commitish"] == "af07c56def877e44759dd5e735b65621c6f892f462f96b721dcfb9e46d64ce7d"
-            and sha256(row["body"].encode()).hexdigest() ==
-            "4c101ac992d134fc3bf3e30939f660a7042f2b1ae59022866cd887547ff38841")
-
-
 def compare_assets(row, files, download):
     pending = set(files)
     seen = set()
@@ -157,9 +147,6 @@ def publish(api, tag, commit, run_id, files):
                   prerelease="-" in version, body=body)
     if row is None:
         row = api.request("releases", "POST", **fields, target_commitish=commit, draft=True, make_latest="false")
-    elif old_preview(row):
-        row = api.request(f"releases/{row['id']}", "PATCH", target_commitish=commit, body=body,
-                          draft=True, prerelease=True, make_latest="false")
     release_id = row["id"]
     endpoint = f"releases/{release_id}"
 

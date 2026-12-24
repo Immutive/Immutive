@@ -2,7 +2,7 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-**初回の一般試用候補は `1.0.0-alpha.1`。現在はタグ作成・公開前。** [日英のリリースノート](../releases/immutability/v1.0.0-alpha.1.md)と同じ版のパッケージを検証する。既存の `1.0.0-preview.1` の下書きと旧原本はそのまま保持する。GitHub Packages と NuGet.org には送信しない。
+**初回の一般試用版は `1.0.0-alpha.1`。** [日英のリリースノート](../releases/immutability/v1.0.0-alpha.1.md) と同じ版を検査し、4製品共通のタグを使う。対象は GitHub Releases のプレリリースのみ。GitHub Packages と NuGet.org には送信しない。公開状況と検証結果は [#16](https://github.com/Immutive/Immutive/issues/16) で確認する。
 
 ## アルファ版の準備と公開
 
@@ -28,14 +28,6 @@ python3 -B eng/measure_build.py "$assets/Immutive.Immutability.1.0.0-alpha.1.nup
 
 最大 RSS は Linux 上の個々のプロセスの最大常駐メモリ。プロセス群の合計や .NET の割当量には換算しない。
 
-## 旧下書きの記録（1.0.0-preview.1）
+## 旧候補の扱い
 
-以下は旧命名の個別例外として準備した当時の手順。アルファ版には適用しない。`preview.1` を先に公開すると、同じ基底版の alpha と beta は版の逆行として拒否される。また、Immutability のタグが既にある場合は旧例外を使えない。
-
-1. [初回版のリリースノート](../releases/immutability/v1.0.0-preview.1.md)を PR でレビューする。日英で対象、試し方、制約、検査範囲を示し、同じコミットの各言語の README にリンクする。
-2. タグの CI で Linux と Windows の製品検査、混合版試験、配布ファイルの診断を行う。配布するファイルはタグのコミットから一度だけ作成する。
-3. 同じ版名の[旧候補 af07c56](https://github.com/Immutive/Immutive/commit/af07c56def877e44759dd5e735b65621c6f892f462f96b721dcfb9e46d64ce7d) はコレクションと利用者の宣言に未対応。旧本文と検査記録は保存し、旧原本と以前のハッシュを流用しない。既存の下書きは記録した ID、旧対象、タグ名などが一致し、未公開かつ添付なしの場合に限り今回の対象と本文に移行する。想定外の状態では停止する。
-4. CI が `release.json`、`Immutive.Immutability.1.0.0-preview.1.nupkg`、`Immutive.Immutability.json` を下書きに添付し、再取得して照合する。一致した下書きをプレリリースとして自動公開し、公開後も再取得する。安定版の Latest にはしない。
-5. 成功後、[Pages](pages-route.ja.md) にプレビューの版別ドキュメントが追加される。外部から再取得・復元した結果を #16 に記録する。品質 JSON は候補の検査記録であり、公開元からの復元実績や実 IDE の対応状況は別に確認する。
-
-旧候補の検査基準は Roslyn の契約120型、各 SDK で単独導入131例と ValueCollections 同時導入200例。[当時の検査記録](https://github.com/Immutive/Immutive/issues/16)は旧版の結果として保持する。
+未公開の `1.0.0-preview.1` は廃止した。旧下書きとそこに記載したパッケージは使用しない。[旧手順](https://github.com/Immutive/Immutive/blob/b4e095ef0db4b8065c719ccdb2859d3a7fb949a1788ff3032f465f43f3663d86/docs/immutability-release.md) と [旧リリースノート](https://github.com/Immutive/Immutive/blob/b4e095ef0db4b8065c719ccdb2859d3a7fb949a1788ff3032f465f43f3663d86/releases/immutability/v1.0.0-preview.1.md) は検証履歴として参照できる。

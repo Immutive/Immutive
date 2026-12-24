@@ -22,7 +22,6 @@ SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
-IMM_PREVIEW = "1.0.0-preview.1"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
 PRERELEASE = r"(?:alpha|beta|rc)\." + PRERELEASE_NUMBER
 TAG_VERSION = VERSION + r"(?:-" + PRERELEASE + r")?"
@@ -255,8 +254,7 @@ def replay(products, root=ROOT):
 
 
 def tag_version(key, version):
-    """Canonical release naming, plus the single pre-existing Immutability exception."""
-    return (key == IMM and version == IMM_PREVIEW) or bool(re.fullmatch(TAG_VERSION, version or ""))
+    return key in PRODUCTS and bool(re.fullmatch(TAG_VERSION, version or ""))
 
 
 def version_order(version, *, legacy_preview=False):
@@ -269,7 +267,7 @@ def version_order(version, *, legacy_preview=False):
 
 
 def candidate_version(key, version):
-    return (key == IMM and version == IMM_PREVIEW) or bool(re.fullmatch(CANDIDATE, version or ""))
+    return key in PRODUCTS and bool(re.fullmatch(CANDIDATE, version or ""))
 
 
 def candidate(products, key, version, feed, head, tag=None):

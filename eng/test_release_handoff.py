@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import release_handoff as h, release_route as rr, route
 from eng.test_release_route import passed_diagnostics
 
-TAG = "immutability/v1.0.0-preview.1"
+VERSION = "1.0.0-alpha.1"
+TAG = "immutability/v" + VERSION
 SHA = "a"*64
 
 
@@ -54,7 +55,7 @@ class TagRelease(unittest.TestCase):
         self.root = Path(temp.name)
         feed, self.folder = self.root / "feed", self.root / "release"
         feed.mkdir()
-        name, version = route.IMM_ID, route.IMM_PREVIEW
+        name, version = route.IMM_ID, VERSION
         path = feed / f"{name}.{version}.nupkg"
         with ZipFile(path, "w") as z:
             z.writestr(f"analyzers/dotnet/cs/{name}.Analyzers.dll", b"MZsample")
@@ -77,22 +78,24 @@ class TagRelease(unittest.TestCase):
             h.main()
 
     def test_tags_and_history(self):
-        self.assertEqual(h.selection(TAG, []), (route.IMM, route.IMM_PREVIEW))
+        self.assertEqual(h.selection(TAG, []), (route.IMM, VERSION))
         self.assertEqual(h.selection("valuecollections/v1.0.3", []), (route.VC, "1.0.3"))
         self.assertEqual(h.selection("invariants/v1.0.0", []), (route.INV, "1.0.0"))
         self.assertEqual(h.selection("invariants/v1.0.0-rc.1", []), (route.INV, "1.0.0-rc.1"))
         for tag in ["valuecollections/v1.0.2", "invariants/v1.0.0-rc.0", "unknown/v1.0.0", TAG + "/../x",
-                    "immutability/v1.0.0", "immutability/v1.0.0-preview.2", "v1.0.0", "immutability"]:
+                    "immutability/v1.0.0", "immutability/v1.0.0-preview.1", "v1.0.0", "immutability"]:
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 h.selection(tag, [])
         with self.assertRaises(ValueError):
             h.selection("invariants/v1.0.0", ["invariants/v1.0.1"])
 
-    def test_preview_published_only_after_readback_and_retry_is_read_only(self):
+    def test_alpha_published_only_after_readback_and_retry_is_read_only(self):
+        self.api.history = [dict(tag_name="immutability/v1.0.0-preview.1", draft=True, prerelease=True)]
         self.publish()
         draft, publish = self.api.writes
         self.assertEqual(draft[:2], ("POST", "releases"))
         self.assertTrue(draft[2]["draft"] and draft[2]["prerelease"])
+        self.assertEqual(draft[2]["tag_name"], TAG)
         self.assertEqual(publish, ("PATCH", "releases/1", dict(draft=False, make_latest="false")))
         self.assertEqual(self.api.reads, [(draft, i) for draft in (True, False) for i in (1, 2, 3)])
         body = self.api.rows[0]["body"]
@@ -198,32 +201,20 @@ class TagRelease(unittest.TestCase):
         row = self.api.rows[0]
         row.update(draft=True, published_at=None)
         before = list(self.api.writes)
-        for field, value in (("id", 494327783), ("name", "other"), ("prerelease", False),
+        for field, value in (("name", "other"), ("prerelease", False),
                              ("body", "edited"), ("assets", row["assets"]*2)):
-            with self.subTest(field=field), patch.dict(row, {field: value}):
-                if field == "id":
-                    self.assertFalse(h.old_preview(row))
-                else:
-                    with self.assertRaises(ValueError):
-                        self.publish()
+            with self.subTest(field=field), patch.dict(row, {field: value}), self.assertRaises(ValueError):
+                self.publish()
         for change in (dict(state="new"), dict(name="other"), dict(size=0), dict(digest="wrong")):
             with patch.dict(row["assets"][0], change), self.assertRaises(ValueError):
                 self.publish()
         self.assertEqual(self.api.writes, before)
 
-    def test_known_empty_preview_draft_only(self):
-        row = dict(id=494327783, name="Immutability 1.0.0-preview.1", tag_name=TAG, assets=[],
-                   target_commitish="af07c56def877e44759dd5e735b65621c6f892f462f96b721dcfb9e46d64ce7d",
-                   draft=True, prerelease=True, published_at=None, body="edited")
-        self.api.rows.append(row)
-        with self.assertRaises(ValueError):
-            self.publish()
-        self.assertEqual(self.api.writes, [])
-        with patch.object(h, "old_preview", return_value=True):
-            self.publish()
-        self.assertEqual(self.api.writes[0][:2], ("PATCH", "releases/494327783"))
-        self.assertEqual(row["target_commitish"], SHA)
-        self.assertFalse(row["draft"])
+    def test_preview_tag_rejected_before_any_api_call(self):
+        with patch.object(self.api, "request") as request:
+            with self.assertRaises(ValueError):
+                h.publish(self.api, "immutability/v1.0.0-preview.1", SHA, 42, {})
+            request.assert_not_called()
 
     def test_post_publication_mismatch_fails_without_overwriting(self):
         with patch.object(self.api, "download", side_effect=lambda i: self.api.data[i] if
