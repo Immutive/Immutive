@@ -57,7 +57,14 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 | 発展研究（上記評価後） | #54 の制約射影による動的なUI入力範囲、修正候補・制約付き最適化、証明済み重複検証の省略。Southerの生成経路、Sum Type/網羅性・結果合成、副作用の解析、業務仕様の網羅性評価も既存手段との比較候補。#12/#13 のテスト・影響解析を重複実装しない。StateMachines の保留を解除しない |
 | 既存の長期候補 | Optics / Changes / Incremental / StateMachines 等の再開条件と採否指標を下記の計画から引き継ぐ。実用途・競合差・性能利益が成立しない場合は採用しない |
 
-代表的な横断評価モデルは分析メソッド（複数チャネル、測定区間、親の測定時間、行間・階層間制約）とする。深さ 1/3/5、1万行、同一子キーを持つ別親、単一/複数項目変更、全体集計、エラー・取消・権限・移動/削除を使い、同じ意味の手書き対照と性能・利用コード量・保証範囲を比較する。追加機能は候補であって、既存製品の受入条件・配布判断の変更を意味しない。研究候補の評価順は下記の段階計画に従う。
+代表的な横断評価モデルは [Configuration Editor](../examples/ConfigurationEditor/README.ja.md) とする。処理キュー、最小稼働数と上限、割当の総和で行間・階層間の制約を検査する。深さ 1/3/5、1万行、同一子キーを持つ別親、単一/複数項目変更、全体集計、エラー・取消・権限・移動/削除を使い、同じ意味の手書き対照と性能・利用コード量・保証範囲を比較する。追加機能は候補であって、既存製品の受入条件・配布判断の変更を意味しない。研究候補の評価順は下記の段階計画に従う。
+
+### 製品を完成させるための実用例
+
+- 既存製品の完成に約半分を充てる。StructuralView の実機受入を進めながら、深い行の再読込・削除、Invariants の検証済み子モデルを使った更新を確認する。任意のコレクションの正当性を属性から推定しない。
+- 実用例に約 3 割を充てる。[Configuration Editor の比較](../examples/ConfigurationEditor/comparison.ja.md)では、最大 32 行の設定は標準の不変配列で十分軽い。4 製品の利点は生成されたフォーム、検証規則、診断と等価性にある。次に必要なのは、親の規則を変更したときにセル別の説明と判定が一致し続けるか、値コレクションと編集用配列の間の変換を減らせるかの確認。
+- 大規模な受注と在庫の一括処理は、設定例にない 1 万行規模で、抽出後の集計・在庫引当の原子性・外部保存失敗の復旧に絞る。処理パイプラインは、設定の再計算が支配的と確認できるか、複数段の純粋な変換を必要とする場合に再検討する。初版の処理順序の再計算は明示的な依存で足りた。
+- 研究に約 2 割を充てる。[しきい値の追試](experiments/value-sequences/composition.ja.md)を踏まえ、整列や非負の公開インターフェースは保留。次は所有権移管時に別名が残る例、設定の上限と割当の矛盾・仕様変更の反例、純粋な変換の再利用を順に調べる。これらの完了は既存製品のリリース条件に含めない。
 
 ## 4製品の現在地
 
@@ -102,7 +109,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | SEM-PERF-01 | Ownership Analysis | 3/5/5 | 88 | P1 | M | Moveで局所alias/escape/移管後利用。IDisposableAnalyzers、Futhark。外部alias未解析は不明。#6/#18 |
 | INV-LOGIC | Contract Analysis | 3/5/5 | 88 | P1 | M | Souther、Z3/Zen/Dafny。既存C#の制限された論理式・反例・差分から開始。#54 |
 | SEM-PERF-03 | Purity Analysis | 3/5/5 | 88 | P1後半 | M | Code Contracts/F*、局所副作用・決定性と外部呼出し。#54のIR/診断を再利用可能なら共有。#6/#54 |
-| SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | [測定軸](experiments/semantic-collections/report.ja.md)・[5 分野の境界検索と等差数列](experiments/value-sequences/report.ja.md)。生成式を使える検索で利得。ValueCollections への追加は保留。#58/#17/#18 |
+| SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | [合成座標列](experiments/semantic-collections/report.ja.md)・[5 分野の境界検索と等差数列](experiments/value-sequences/report.ja.md)・[整列、非負、一意の合成](experiments/value-sequences/composition.ja.md)。生成式を使える検索で利得。ValueCollections への追加は保留。#58/#17/#18 |
 | OPT | Optics | 5/4/4 | 86 | P2 | M | 旧 .github#7の競合・標準with比較。INV-UPD後にも通常record・外部型で残需要がある場合。#6 |
 | CHG | Changes | 4/5/4 | 87 | P2 | M–L | JsonDiffPatch.Net/DynamicData、型付き原子的差分・逆適用。#6 |
 | SEM-PERF-06 | Semantic Quantities / ValueObjects | 4/4/4 | 80 | P2 | M | Vogen/UnitsNet.Modular/Unitzが直接競合。意味型と保証・静的表現で優位がある場合のみ。単位変換→宣言済み演算→任意次元推論は別。#6 |
@@ -123,7 +130,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | 既存候補 | History / Versioning | 4/4/3 | 73 | P4条件付き | M–L | Changesの適用・逆適用・版・保持量が成立した後。#6 |
 | 既存候補 | 独立グリッド | 4/3/2 | 59 | 保留 | L | 各UI内で完結するv1を優先。独立した複数用途と保守減が条件。#11 |
 | 既存候補 | 影響分析・テスト基盤の独立化 | 3/3/3 | 60 | 保留 | M–L | #12/#13の既存運用を使いFsCheck/CsCheck・Roslynと比較。管理増を避ける。 |
-| 既存候補 | 製品横断リファレンスモデル | 5/4/5 | 93 | P0〜P4 | S/段階 | 既存の分析メソッド例に各段階のシナリオを足すだけ。新製品・巨大アプリ・専用CIを作らない。#6 |
+| 既存候補 | 製品横断リファレンスモデル | 5/4/5 | 93 | P0〜P4 | S/段階 | 設定編集の例で4製品を組み合わせ、追加範囲は実需で選ぶ。新製品・巨大アプリ・専用CIを作らない。#6 |
 | #54内 | 生成経路・Sum Type/結果網羅性 | 4/4/4 | 80 | P1後半 | M | 標準C#・Southerとの比較。任意の型に対する網羅性は限定。#54 |
 | #54内 | 意味差分・契約合成・必要条件逆算 | 3/5/5 | 88 | P1→P3 | M–L | INV-LOGICの段階的拡張。SymDiff/Clousot。浮動小数点・副作用を個別に扱う。#54 |
 | #54内 | 制約射影・修復・証明済み省略 | 2/4/4 | 68 | P4条件付き | L–XL | 論理解析の保証・コストを確認してから。UNKNOWNは検証維持。#54 |
@@ -149,7 +156,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 
 **技術の合成関係:** Immutability＋Invariants＋ValueCollectionsの既存契約は土台。Ownership→Semantic Resources/安全な移管（immutableとは別保証）、Invariants→検証付きChanges/Quantities、Opticsは通常recordも対象で必須依存にしない。Semantic Collections→Tensor/Shapes/Storage、Contract Analysis＋Purity→Algorithms/意味差分/証明済み省略、純粋な不変入力＋等価性＋明示DAG→Incremental→必要に応じFingerprinting/Provenance。Changes→History/Merge/Migration。Quantities＋Precision→Uncertainty。各矢印は有望な再利用方向であり、保証範囲が立証されない場合は通常検証を残す。既存の唯一の製品間依存（StructuralView.Validation→Invariants）を変更しない。
 
-**共通の検証モデル:** 既存の分析メソッド例・測定データ（ネスト編集、等間隔時刻、クロマトグラム/スペクトル、NMFの軸・単位、条件変更→再解析→結果の由来）を段階的に使う。入力・誤用・独立期待値を固定して、同等の安全性と結果を持つ手書き最適版、標準、競合と時間・割当・保持量・再計算数・生成/解析/ビルド負荷・利用コード量を比較する。研究結果は #6/#54/#58 と関係する既存製品Issueの既存IDに記録し、採否後に既存品質報告へ接続する。新しい評価台帳・定期処理・CIや必須共通ランタイムは増やさない。
+**共通の検証モデル:** 独自に合成した設定、得点表、キーフレーム、商品別の注文数を使う。階層編集、等間隔と任意の座標、同名次元の不一致、設定変更に依存する再計算と結果の由来を段階的に評価する。第三者のソースやデータは利用条件を確認し、勤務先の資産・情報や本業に関連する題材を使わない。入力・誤用・独立期待値を固定して、同等の安全性と結果を持つ手書き最適版、標準、競合と時間・割当・保持量・再計算数・生成/解析/ビルド負荷・利用コード量を比較する。研究結果は #6/#54/#58 と関係する既存製品Issueの既存IDに記録し、採否後に既存品質報告へ接続する。新しい評価台帳・定期処理・CIや必須共通ランタイムは増やさない。
 
 競合の根拠は上記Issueおよび旧 .github#7 の一次資料を継承。今回再確認した代表資料：Z3 “a theorem prover” https://github.com/Z3Prover/z3 、Fusion “caching, dependency tracking, invalidation” https://github.com/ActualLab/Fusion 、System.Text.Json “use a parameterized constructor” https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/immutability 。全競合の固定版再実行・性能・ライセンス調査および実装テストは今後の各評価で行う。点数と順序を競合に対する実測優位性と解釈しない。
 

@@ -1,0 +1,243 @@
+@using Microsoft.AspNetCore.Components.Web
+@using System.Globalization
+@using Immutive.StructuralView.Blazor
+@using Immutive.StructuralView.Editing
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+
+<div lang="@culture.Name">
+<header><div class="line">
+    <img width="30" height="30" src="immutive.png" alt="" /><strong>Immutive</strong>
+    <span>Configuration Editor</span>
+    <button id="language" @onclick="Switch">@L("日本語", "English")</button>
+</div></header>
+<main>
+    <div class="line">
+        <h1>@L("Background workers", "バックグラウンド処理")</h1>
+        <div class="actions">
+            <label class="upload">@L("Import JSON", "JSON 読込")
+                <InputFile id="upload" accept=".json,application/json" OnChange="Import" disabled="@(busy || Dirty)" />
+            </label>
+            <a id="export" href="@download" download="workers.json">@L("Export JSON", "JSON 書出")</a>
+        </div>
+    </div>
+    <p>@L("Assign slots to each queue. Save applies all edits together. Export a file to keep your settings after reload.",
+        "キューごとに枠を割り当てます。保存すると変更がまとめて反映されます。再読み込み後も使うには JSON を書き出してください。")</p>
+    <div role="status" id="result">@(busy ? L("Reading file…", "読込中…") : notice)</div>
+    <div class="workspace">
+        <section inert="@(busy ? "" : null)" aria-busy="@(busy ? "true" : "false")">
+            <div class="line">
+                <h2>@L("Draft", "下書き")</h2>
+                <div class="actions">
+                    <button id="undo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">@L("Undo", "元に戻す")</button>
+                    <button id="redo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">@L("Redo", "やり直す")</button>
+                </div>
+            </div>
+            @{ int target = selected; }
+            <div class="actions rows">
+                <button id="add" disabled="@(rows.Count >= Settings.MaxRows)" @onclick="Add">@L("+ Add queue", "＋ キュー追加")</button>
+                <select id="row" aria-label="@L("Queue ID", "対象の番号")" @bind="selected">
+                    @foreach (int key in rows.Keys()) { <option value="@key">#@key</option> }
+                </select>
+                <button id="up" disabled="@(position <= 0)" @onclick="() => Move(target, -1)">@L("Move up", "上へ")</button>
+                <button id="down" disabled="@(position >= rows.Count - 1)" @onclick="() => Move(target, 1)">@L("Move down", "下へ")</button>
+                <button id="remove" disabled="@(rows.Count == 1)" @onclick="() => Remove(target)">@L("Remove", "削除")</button>
+            </div>
+            <StructureEditor @key="edit" Session="@edit" Language="@culture" Culture="@culture" Layout="@Layout()" OnCommit="@Commit" />
+        </section>
+        <aside>
+            <h2>@L("Saved settings", "保存済みの設定")</h2>
+            <p class="metric" id="allocation">@current.Pool.Allocated / @current.Pool.Capacity <small>@L("slots", "枠")</small></p>
+            <p>@L("Minimum workers", "最小稼働数") <strong id="min">@current.Pool.Minimum</strong></p>
+            <ol>
+                @foreach (var item in current.Queues)
+                {
+                    <li><span>#@item.Id · @item.Name</span><strong>@item.Slots</strong></li>
+                }
+            </ol>
+            <details>
+                <summary>@L("Dispatch cycle", "処理順序") · @L("runs", "計算回数") <output id="runs">@history.PlanRuns</output></summary>
+                <p id="order">@string.Join(" → ", history.DispatchOrder)</p>
+            </details>
+            <div class="actions">
+                <button id="previous" disabled="@(busy || Dirty || !history.CanUndo)" @onclick="() => Restore(-1)">@L("Previous save", "前の保存")</button>
+                <button id="next" disabled="@(busy || Dirty || !history.CanRedo)" @onclick="() => Restore(1)">@L("Next save", "次の保存")</button>
+            </div>
+            <p class="hint">@L("Import and history require a clean draft. Export always uses the saved settings.",
+                "読込や履歴の移動には下書きの保存かリセットが必要です。書出対象は保存済みの設定です。")</p>
+        </aside>
+    </div>
+</main>
+</div>
+
+@code {
+    private readonly Revisions history = new();
+    private Settings current => history.Current;
+    private DraftEditSession edit = null!;
+    private EditRows<int, QueueRule, DraftStructureEditing.Fields2> rows => edit.Fields.Queues;
+    private bool Dirty => edit.HasChanges || edit.HasInvalidInput || edit.IsSaving;
+    private int selected, nextId;
+    private int position => Array.IndexOf(rows.Keys().ToArray(), selected);
+    private string notice = "", download = "";
+    private bool busy, ja;
+    private CultureInfo culture => CultureInfo.GetCultureInfo(ja ? "ja-JP" : "en-US");
+    private string L(string en, string jp) => ja ? jp : en;
+
+    protected override void OnInitialized() => Open();
+    private void Open()
+    {
+        if (edit != null) edit.Changed -= Refresh;
+        edit = Draft.StructureSchema.BeginEdit(current.Edit());
+        selected = current.Queues[0].Id;
+        nextId = 1;
+        edit.EnableHistory(40);
+        edit.ValidateWith(Validate);
+        edit.Changed += Refresh;
+        Export();
+    }
+
+    private void Export() => download = "data:application/json;base64," + Convert.ToBase64String(Documents.Export(current));
+
+    private void Refresh(object? sender, EventArgs args)
+    {
+        if (!rows.Keys().Contains(selected)) selected = rows.Keys().First();
+        if (Dirty && !busy) notice = "";
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Switch() { ja = !ja; notice = ""; edit.Refresh(); }
+
+    private void Add()
+    {
+        if (edit.IsSaving || rows.Count >= Settings.MaxRows) return;
+        // A deleted original key stays reserved until commit. Undo can also restore a row.
+        while (current.Queues.Any(q => q.Id == nextId) || rows.Keys().Contains(nextId)) nextId++;
+        rows.Add(new(nextId, $"Queue {nextId}", 1));
+        selected = nextId++;
+    }
+
+    // Another click can arrive before the browser receives the disabled state.
+    private void Move(int id, int delta)
+    {
+        int index = position;
+        if (edit.IsSaving || selected != id || index < 0 || (uint)(index + delta) >= rows.Count) return;
+        rows.Move(id, index + delta);
+    }
+
+    private void Remove(int id)
+    {
+        if (!edit.IsSaving && selected == id && rows.Count > 1 && position >= 0) rows.Remove(id);
+    }
+
+    private IEnumerable<EditProblem> Validate(DraftStructureEditing.Fields0 f)
+    {
+        int sum = 0;
+        bool validSlots = true;
+        foreach (int key in f.Queues.Keys())
+        {
+            var q = f.Queues.ByKey(key);
+            if (!Settings.ValidName(q.Name.Value))
+                yield return q.Name.Problem(L("Use 1–40 characters without outer spaces or control characters.",
+                    "名前は 1～40 文字で、前後の空白や制御文字は使えません。"));
+            if (q.Slots.Value is < 1 or > 64)
+            {
+                validSlots = false;
+                yield return q.Slots.Problem(L("Use 1 to 64 slots.", "枠数は 1～64 にしてください。"));
+            }
+            else sum += q.Slots.Value;
+        }
+
+        // Reuse the exact factory rules. Only the mapping to draft cells and captions belongs here.
+        if (Budget.TryCreate(f.Pool.Minimum.Value, f.Pool.Capacity.Value, sum, out _, out var issues)) yield break;
+        foreach (var issue in issues)
+        {
+            switch (issue.Code, issue.Members[0])
+            {
+                case ("Order", _):
+                    yield return f.Pool.Minimum.Problem(L("Minimum cannot exceed capacity.", "最小稼働数は上限以下です。"));
+                    break;
+                case ("RangeAttribute", nameof(Budget.Minimum)):
+                    yield return f.Pool.Minimum.Problem(L("Set minimum to 1–64.", "最小稼働数は 1～64 です。"));
+                    break;
+                case ("RangeAttribute", nameof(Budget.Capacity)):
+                    yield return f.Pool.Capacity.Problem(L("Set capacity to 1–64.", "上限は 1～64 です。"));
+                    break;
+                case ("Total", _) when validSlots && sum > 64:
+                    yield return f.Pool.Capacity.Problem(L($"The queues require {sum} slots. Reduce the total to 64 or fewer.",
+                        $"割り当て合計は {sum} 枠です。キューの合計を 64 枠以下に減らしてください。"));
+                    break;
+                case ("Total", _) when validSlots:
+                    yield return f.Pool.Capacity.Problem(L($"The queues require {sum} slots. Increase capacity or reduce slots.",
+                        $"割り当て合計は {sum} 枠です。上限を増やすか、キューの枠を減らしてください。"));
+                    break;
+            }
+        }
+    }
+
+    private EditorLayout<Draft> Layout() => new EditorLayout<Draft>
+    {
+        Tabs = false, Columns = 2,
+        Translate = (_, name) => ja ? name switch
+        {
+            "Pool" => "ワーカー", "Minimum" => "最小稼働数", "Capacity" => "上限",
+            "Queues" => "キュー", "Slots" => "枠数", "Id" => "番号", "Name" => "名前", _ => name
+        } : name
+    }.Field(Draft.StructureFields.Pool.Capacity, new(Template: Capacity));
+
+    private RenderFragment<EditorInput> Capacity => control => @<div class="capacity">
+        <input @ref="control.Element" id="@control.Id" aria-label="@control.Label" aria-invalid="@(control.Invalid ? "true" : "false")"
+               aria-describedby="@(control.Invalid ? control.Id + "-error" : null)" inputmode="numeric"
+               value="@control.Text" @onchange="e => control.Input(e.Value?.ToString() ?? string.Empty)" />
+        <span>/ 64</span>
+    </div>;
+
+    private Task<Draft?> Commit(Draft draft, CancellationToken token)
+    {
+        if (Settings.Accept(draft) is not { } value || token.IsCancellationRequested)
+            return Task.FromResult<Draft?>(null);
+        history.Apply(value);
+        Export();
+        return Task.FromResult<Draft?>(draft);
+    }
+
+    private void Restore(int delta)
+    {
+        if (busy || Dirty) return;
+        history.Move(delta);
+        notice = "";
+        Open();
+    }
+
+    private async Task Import(InputFileChangeEventArgs args)
+    {
+        if (busy || Dirty) return;
+        var before = current;
+        busy = true;
+        try
+        {
+            notice = "";
+            if (args.FileCount != 1) return;
+            await using var file = args.File.OpenReadStream(Documents.Limit);
+            using var data = new MemoryStream();
+            await file.CopyToAsync(data);
+            if (Dirty || !ReferenceEquals(before, current))
+            {
+                notice = L("Import cancelled because the settings changed.", "編集中に設定が変わったため、読込を中止しました。");
+                return;
+            }
+            if (Documents.Import(data.ToArray()) is not { } value) return;
+            if (history.Apply(value)) Open();
+            notice = L("Settings imported.", "設定を読み込みました。");
+        }
+        catch (Exception ex) when (ex is IOException or Microsoft.JSInterop.JSException or OperationCanceledException) { }
+        finally
+        {
+            busy = false;
+            if (notice.Length == 0)
+                notice = L("Import failed. Check file size, JSON, version and constraints.",
+                    "読込失敗。ファイルの容量、JSON の形式・版・制約を確認してください。");
+        }
+    }
+
+    public void Dispose() => edit.Changed -= Refresh;
+}
