@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from tempfile import TemporaryDirectory
 
 IMM = "Immutive.Immutability"
@@ -12,7 +13,9 @@ APEX = "Apex.Analyzers.Immutable"
 PROTO = "Protomorphine.ImmutableAnalyzer"
 INV = "Immutive.Invariants"
 SV = "Immutive.StructuralView"
-PACKAGES = {IMM: "1.0.0-alpha.1", APEX: "1.2.7", PROTO: "1.0.1", INV: "0.4.0", SV: "0.4.0",
+PRODUCT = Path(__file__).resolve().parents[3]
+VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
+PACKAGES = {IMM: VERSION, APEX: "1.2.7", PROTO: "1.0.1", INV: "0.4.0", SV: "0.4.0",
             APEX + ".Attributes": "1.0.1"}
 PINS = {
     APEX: "c32b085395e9862aa96230573f88ce42b65c1e4f13597be7acd9763a5830a1f9",

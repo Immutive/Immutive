@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
+import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = ("Models.cs", "ClassControls.cs")
@@ -17,8 +18,10 @@ PINNED = {
     "protomorphine.immutableanalyzer.1.0.1": "79abe3658d0f0f53a7e1ad92d83c19b3cd72a28b4403f0d29f88e585a7f3c328",
 }
 TARGET = "Immutive.Immutability"
+PRODUCT = Path(__file__).resolve().parents[2]
+VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 PACKAGES = {
-    TARGET: ("1.0.0-alpha.1", "using Immutive.Immutability;", {"IMM001", "IMM002"}),
+    TARGET: (VERSION, "using Immutive.Immutability;", {"IMM001", "IMM002"}),
     "Apex.Analyzers.Immutable": ("1.2.7", "", {f"IMM00{i}" for i in range(1, 9)}),
     "Protomorphine.ImmutableAnalyzer": ("1.0.1", "using ImmutableAnalyzer.Attributes;", {"IM0001", "IM0002", "IM0003"}),
 }
