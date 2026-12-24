@@ -20,7 +20,8 @@ internal static class Check
     public static void Main(string[] args)
     {
         if (args is ["measure"]) { Timings.Run(); return; }
-        if (args.Length != 0) throw new ArgumentException("Expected no arguments or measure");
+        if (args is ["reload"]) { Timings.Reload(); return; }
+        if (args.Length != 0) throw new ArgumentException("Expected no arguments, measure or reload");
         foreach (var c in new[] { InterningContext.CreateStrong(), InterningContext.CreateWeak() })
         {
             GeneralFactory(c);

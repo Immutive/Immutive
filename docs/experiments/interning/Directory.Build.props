@@ -3,5 +3,6 @@
        These local research builds produce no distribution artifacts. -->
   <PropertyGroup>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>

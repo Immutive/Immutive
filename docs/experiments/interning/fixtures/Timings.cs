@@ -76,4 +76,64 @@ internal static class Timings
         }
         return result;
     }
+
+    // One full catalog loaded four times while earlier snapshots remain live.
+    public static void Reload()
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        var bytes = Catalog.Write(Enumerable.Range(0, N).Select(i => new ItemData
+        {
+            Label = "blue", Cost = new() { Code = " USD ", Amount = i, Bias = 0 }
+        }).ToArray());
+        string[] policies = ["normal", "scoped", "strong", "weak"];
+        Console.WriteLine("phase,policy,round,ns_per_item,bytes_per_item,heap_bytes,parents,children");
+        foreach (bool heap in new[] { false, true })
+        for (int r = -2; r < (heap ? 3 : 8); r++)
+        {
+            foreach (var policy in policies) ReloadOne(bytes, policy, r, heap);
+            Array.Reverse(policies);
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void ReloadOne(byte[] input, string policy, int round, bool heap)
+    {
+        var roots = new Item[4][];
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetTotalMemory(true);
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        long start = Stopwatch.GetTimestamp();
+        var shared = policy switch
+        {
+            "strong" => InterningContext.CreateStrong(),
+            "weak" => InterningContext.CreateWeak(),
+            _ => null
+        };
+        for (int i = 0; i < roots.Length; i++)
+            roots[i] = policy == "normal" ? Catalog.Read(input)
+                : Catalog.Restore(input, shared ?? InterningContext.CreateStrong());
+        double ns = Stopwatch.GetElapsedTime(start).TotalNanoseconds / (N * roots.Length);
+        double bytes = (GC.GetAllocatedBytesForCurrentThread() - allocated) / (double)(N * roots.Length);
+        long retained = heap ? GC.GetTotalMemory(true) - before : 0;
+        var parents = new HashSet<Item>(ReferenceEqualityComparer.Instance);
+        var children = new HashSet<Price>(ReferenceEqualityComparer.Instance);
+        foreach (var batch in roots)
+        {
+            That(batch.Length == N);
+            for (int i = 0; i < N; i++)
+            {
+                var item = batch[i];
+                That(item.Cost.Amount == i && item.Cost.Code == "USD" && item.Cost.Bias == 0 && item.Label == "blue");
+                parents.Add(item);
+                children.Add(item.Cost);
+            }
+        }
+        int expected = shared == null ? roots.Length * N : N;
+        That(parents.Count == expected && children.Count == expected);
+        GC.KeepAlive(shared);
+        GC.KeepAlive(roots);
+        if (round >= 0)
+            Console.WriteLine($"{(heap ? "heap" : "time")},{policy},{round},{(heap ? "" : ns.ToString("F2"))},{(heap ? "" : bytes.ToString("F2"))},{(heap ? retained.ToString() : "")},{parents.Count},{children.Count}");
+    }
 }
