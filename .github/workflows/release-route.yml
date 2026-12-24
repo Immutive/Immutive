@@ -1,21 +1,35 @@
 name: Product tag release
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'GitHub Release tag, e.g. immutability/v1.0.0-alpha.1'
+        type: string
+        required: true
+      commit:
+        description: 'Full commit ID at the tip of main to publish'
+        type: string
+        required: true
   push:
     tags: ['structuralview/v*', 'invariants/v*', 'valuecollections/v*', 'immutability/v*']
 permissions:
   contents: read
 concurrency:
-  group: product-release-${{ github.ref }}
+  group: product-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 env:
+  RELEASE_TAG: ${{ inputs.tag }}
+  RELEASE_COMMIT: ${{ inputs.commit }}
   PYTHONUTF8: '1'
   PYTHONDONTWRITEBYTECODE: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 jobs:
   pack:
     if: >-
-      github.repository == 'Immutive/Immutive' && github.ref_type == 'tag' &&
-      github.event.created && !github.event.deleted && !github.event.forced
+      github.repository == 'Immutive/Immutive' &&
+      ((github.event_name == 'push' && github.ref_type == 'tag' &&
+        github.event.created && !github.event.deleted && !github.event.forced) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -75,7 +89,7 @@ jobs:
         run: python eng/release_handoff.py verify
   sv-quality:
     needs: pack
-    if: &uses-sv startsWith(github.ref_name, 'structuralview/v') || startsWith(github.ref_name, 'invariants/v')
+    if: &uses-sv startsWith(inputs.tag || github.ref_name, 'structuralview/v') || startsWith(inputs.tag || github.ref_name, 'invariants/v')
     uses: ./.github/workflows/structuralview-quality.yml
   sv-consumers:
     needs: pack
@@ -83,17 +97,17 @@ jobs:
     uses: ./.github/workflows/sv-parity.yml
   vc-consumers:
     needs: pack
-    if: startsWith(github.ref_name, 'valuecollections/v')
+    if: startsWith(inputs.tag || github.ref_name, 'valuecollections/v')
     uses: ./.github/workflows/vc-parity.yml
   publish:
     needs: [pack, verify, sv-quality, sv-consumers, vc-consumers]
     # Other products' jobs are skipped. Only accept success for every required job.
     if: >-
       !cancelled() && needs.pack.result == 'success' && needs.verify.result == 'success' &&
-      (((startsWith(github.ref_name, 'structuralview/v') || startsWith(github.ref_name, 'invariants/v')) &&
+      (((startsWith(inputs.tag || github.ref_name, 'structuralview/v') || startsWith(inputs.tag || github.ref_name, 'invariants/v')) &&
         needs.sv-quality.result == 'success' && needs.sv-consumers.result == 'success') ||
-       (startsWith(github.ref_name, 'valuecollections/v') && needs.vc-consumers.result == 'success') ||
-       startsWith(github.ref_name, 'immutability/v'))
+       (startsWith(inputs.tag || github.ref_name, 'valuecollections/v') && needs.vc-consumers.result == 'success') ||
+       startsWith(inputs.tag || github.ref_name, 'immutability/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

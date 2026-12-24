@@ -7,7 +7,7 @@
 ## アルファ版の準備と公開
 
 1. **公開前**　[タグを作らない予行](release-route.md#公開せずに試す)を行う。空のキャッシュから候補を復元し、日英の README の例で `OptedIn.Items` が IMM001、`View.Items` が IMM002 になることを確認する。両方を `ImmutableArray<int>` に直すと警告が消える。ネストした型では `Run.Peaks<T>.Samples` から要素型の配列を特定できることを確認する。予行物は配布しない。
-2. **公開時**　[共通手順](release-route.md)に従い、main 先端、製品の版、既存タグ、Release と下書きを再確認する。現在の main 先端への `immutability/v1.0.0-alpha.1` の push がこの版の公開承認になる。CI は同じ配布物を Linux と Windows で検査し、下書きに添付した `release.json`、`Immutive.Immutability.1.0.0-alpha.1.nupkg`、`Immutive.Immutability.json` の3点を再取得・照合してプレリリースとして公開する。
+2. **公開時**　[共通手順](release-route.md)に従い、main 先端、製品の版、既存タグ、Release と下書きを再確認する。公開を承認するには、[Product tag release](release-route.md#公開の実行) を `main` で手動実行し、`tag` に `immutability/v1.0.0-alpha.1`、`commit` に main 先端の完全な SHA を指定する。CI が必須検査後に先端を再確認してタグを作成する。同じタグを main 先端に作成して push する方法でも承認できる。両方は実行しない。CI は同じ配布物を Linux と Windows で検査し、下書きに添付した `release.json`、`Immutive.Immutability.1.0.0-alpha.1.nupkg`、`Immutive.Immutability.json` の3点を再取得・照合してプレリリースとして公開する。
 3. **公開後**　公開元から再取得した3点を照合し、利用側での復元と診断の再現、[Pages](pages-route.ja.md) の日英の版別表示を確認する。[#16](https://github.com/Immutive/Immutive/issues/16) に候補の試験と公開後の結果を分けて記録する。初回安定版の保証範囲と互換性基準は別途判断する。
 
 ## アルファ版の検査
