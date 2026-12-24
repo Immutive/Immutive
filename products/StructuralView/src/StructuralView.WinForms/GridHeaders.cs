@@ -11,6 +11,7 @@ public sealed partial class StructureGrid
         ColumnDisplayIndexChanged += (_, _) => PlaceTable();
     }
 
+    private bool HostEnabled => Enabled;
     private bool CanArrange => AllowUserToOrderColumns;
     private bool MayMove(int from, int to) => Columns[from].Frozen == Columns[to].Frozen;
     private bool CanSort(int index) => Columns[index].SortMode == DataGridViewColumnSortMode.Programmatic;
@@ -136,6 +137,11 @@ public sealed partial class StructureGrid
     private static void AddCommand(ContextMenuStrip menu, string name, string label, Action run) =>
         menu.Items.Add(new ToolStripMenuItem(label, null, (_, _) => run()) { Name = name });
 
+    private sealed class ApplyFilterItem : ToolStripMenuItem
+    {
+        protected override bool DismissWhenClicked => false;
+    }
+
     private void AddFilter(ContextMenuStrip menu, string label, string previous, Func<string, bool> apply)
     {
         var input = new ToolStripTextBox
@@ -143,14 +149,23 @@ public sealed partial class StructureGrid
             Name = "Filter", Text = previous, AccessibleName = label, ToolTipText = ui.FilterHelp
         };
         menu.Items.Add(input);
+        var error = new ToolStripLabel(ui.InvalidFilter) { Name = "FilterError", Visible = false };
+        menu.Items.Add(error);
+        input.TextChanged += (_, _) =>
+        {
+            error.Visible = false;
+            input.AccessibleDescription = null;
+            input.ToolTipText = ui.FilterHelp;
+        };
         void Submit()
         {
             if (apply(input.Text)) menu.Close();
             else
             {
                 input.AccessibleDescription = input.ToolTipText = ui.InvalidFilter;
+                error.Visible = true;
+                input.Focus();
                 input.SelectAll();
-                System.Media.SystemSounds.Beep.Play();
             }
         }
         input.KeyDown += (_, e) =>
@@ -159,6 +174,8 @@ public sealed partial class StructureGrid
             e.SuppressKeyPress = true;
             Submit();
         };
-        AddCommand(menu, "ApplyFilter", ui.Apply + " · " + label, Submit);
+        var applyItem = new ApplyFilterItem { Name = "ApplyFilter", Text = ui.Apply + " · " + label };
+        applyItem.Click += (_, _) => Submit();
+        menu.Items.Add(applyItem);
     }
 }

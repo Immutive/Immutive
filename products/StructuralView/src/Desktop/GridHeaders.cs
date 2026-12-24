@@ -90,12 +90,15 @@ public sealed partial class StructureGrid
         SelectCells(current, selected);
     }
 
-    private bool Ready => rowView != null && detach != null && !refreshing && !Waiting && editing < 0;
+    private bool Ready => HostEnabled && rowView != null && detach != null && !refreshing && !Waiting && editing < 0;
 
     private string FilterLabel(Field field) => field.Converted ? ui.FilterOriginal : ui.Filter;
 
     private readonly Dictionary<string, string> customHeadings = [];
     private readonly Dictionary<string, string> lastHeadings = [];
+
+    private string SortIndicator(int priority) =>
+        (priority > 0 ? "↑" : "↓") + Math.Abs(priority) + " " + (priority > 0 ? ui.Ascending : ui.Descending);
 
     private string Heading(int index, string current)
     {
@@ -114,9 +117,7 @@ public sealed partial class StructureGrid
             int priority = rowView.SortPriority(id);
             // Native accessible names use the header text. A reader may skip the arrow.
             // 矢印を発話しない読み上げでも、並びの向きと優先順位が分かるようにする。
-            if (priority != 0)
-                label += (priority > 0 ? " ↑" : " ↓") + Math.Abs(priority) + " " +
-                    (priority > 0 ? ui.Ascending : ui.Descending);
+            if (priority != 0) label += " " + SortIndicator(priority);
             if (rowView.GroupPriority(id) is > 0 and var level) label += " · " + ui.GroupBy + " " + level;
             if (rowView.FilterText(id) is { Length: > 0 } condition) label += " · " + FilterLabel(field) + " " + condition;
         }
@@ -167,9 +168,13 @@ public sealed partial class StructureGrid
                 Add("Descending", ui.Descending, () => view.Sort(id, true));
                 Add("ThenAscending", ui.ThenBy + " · " + ui.Ascending, () => view.Sort(id, false, true));
                 Add("ThenDescending", ui.ThenBy + " · " + ui.Descending, () => view.Sort(id, true, true));
-                if (view.SortPriority(id) != 0) Add("ClearSort", ui.ClearSort, () => view.Sort(id, null, true));
+                int priority = view.SortPriority(id);
+                if (priority != 0)
+                    Add("ClearSort", ui.ClearSort + " · " + SortIndicator(priority), () => view.Sort(id, null, true));
             }
-            AddFilter(menu, FilterLabel(field), view.FilterText(id), text => Valid() && view.Filter(id, text));
+            // Dismiss an obsolete menu without applying its input or inviting another retry.
+            // 表が更新済みなら、古い条件の適用も再入力の案内もせずに閉じる。
+            AddFilter(menu, FilterLabel(field), view.FilterText(id), text => !Valid() || view.Filter(id, text));
             if (view.FilterText(id).Length > 0) Add("ClearFilter", ui.ClearFilter, () => view.Filter(id, null));
             int level = view.GroupPriority(id);
             Add("Group", level == 0 ? ui.GroupBy : ui.Ungroup, () => view.GroupBy(id, level == 0));

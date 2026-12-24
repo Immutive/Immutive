@@ -10,6 +10,7 @@ namespace Immutive.StructuralView.Wpf;
 public sealed partial class StructureGrid
 {
     private void EnableHeaders() => CanUserReorderColumns = CanUserSortColumns = true;
+    private bool HostEnabled => IsEnabled;
     private bool CanArrange => CanUserReorderColumns;
     private bool MayMove(int from, int to) =>
         Columns[from].CanUserReorder && Columns[to].CanUserReorder && Columns[from].IsFrozen == Columns[to].IsFrozen;
@@ -92,7 +93,15 @@ public sealed partial class StructureGrid
     {
         var input = new TextBox { Name = "Filter", Text = previous, MinWidth = 140, ToolTip = ui.FilterHelp };
         AutomationProperties.SetName(input, label);
-        menu.Items.Add(new MenuItem { Header = input, StaysOpenOnClick = true });
+        var error = new TextBlock { Text = ui.InvalidFilter, Visibility = Visibility.Collapsed };
+        var panel = new StackPanel { Children = { input, error } };
+        menu.Items.Add(new MenuItem { Header = panel, StaysOpenOnClick = true });
+        input.TextChanged += (_, _) =>
+        {
+            error.Visibility = Visibility.Collapsed;
+            input.ClearValue(AutomationProperties.HelpTextProperty);
+            input.ToolTip = ui.FilterHelp;
+        };
         void Submit()
         {
             if (apply(input.Text)) menu.IsOpen = false;
@@ -100,8 +109,9 @@ public sealed partial class StructureGrid
             {
                 input.ToolTip = ui.InvalidFilter;
                 AutomationProperties.SetHelpText(input, ui.InvalidFilter);
+                error.Visibility = Visibility.Visible;
+                input.Focus();
                 input.SelectAll();
-                System.Media.SystemSounds.Beep.Play();
             }
         }
         input.PreviewKeyDown += (_, e) =>
@@ -110,6 +120,8 @@ public sealed partial class StructureGrid
             e.Handled = true;
             Submit();
         };
-        AddCommand(menu, "ApplyFilter", ui.Apply + " · " + label, Submit);
+        var applyItem = new MenuItem { Header = ui.Apply + " · " + label, Name = "ApplyFilter", StaysOpenOnClick = true };
+        applyItem.Click += (_, _) => Submit();
+        menu.Items.Add(applyItem);
     }
 }

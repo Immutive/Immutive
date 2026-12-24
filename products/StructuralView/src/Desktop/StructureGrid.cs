@@ -106,7 +106,7 @@ public sealed partial class StructureGrid
     public bool TryReveal(EditProblem problem)
     {
         ArgumentNullException.ThrowIfNull(problem);
-        if (detach == null || refreshing || InCommit || Waiting) return false;
+        if (!HostEnabled || detach == null || refreshing || InCommit || Waiting) return false;
         for (int r = 0; r < data.Length; r++)
         for (int c = 0; c < data[r].Length; c++)
         {

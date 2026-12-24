@@ -58,10 +58,47 @@ internal static partial class Program
             left.Rows[0].Cells[0].Value?.ToString() == "8" && left.CopySelection() == "5" &&
             right.CopySelection() == "5" && right.Columns[1].Header is string heading && heading.Contains("↓1") &&
             !session.HasChanges, "Header order, ties and retained selection");
+        // Narrow headers can clip the suffix. The column menu must still identify the active sort.
+        // 狭い見出しで記号が欠けても、メニューから方向と優先順位を確認できる。
+        void CheckSort(int column, string indicator)
+        {
+            var menu = left.Columns[column].HeaderCell.ContextMenuStrip!;
+            menu.Show(new System.Drawing.Point(2, 2));
+            try
+            {
+                Assert(menu.Items["ClearSort"]?.Text == "Clear sort · " + indicator &&
+                    left.Columns[column].HeaderText.EndsWith(indicator, StringComparison.Ordinal) &&
+                    right.Columns[column].Header is string title && title.EndsWith(indicator, StringComparison.Ordinal),
+                    $"Expected the same sort in the menu and both headings: {indicator}");
+            }
+            finally { menu.Close(); }
+        }
+        CheckSort(1, "↓1 Descending");
+        CheckSort(2, "↑2 Ascending");
         Command(1, "ApplyFilter", ">=6");
         Assert(view.FilterText(price) == ">=6" && !view.Filter(price, "bad") && left.RowCount == 2 && right.Items.Count == 2 &&
             view.Rows().Count == 2 && left.CopySelection() == null && right.CopySelection() == null,
             "Filtered target is no longer selectable");
+        var filterMenu = left.Columns[1].HeaderCell.ContextMenuStrip!;
+        filterMenu.Show(new System.Drawing.Point(2, 2));
+        try
+        {
+            var filter = (ToolStripTextBox)filterMenu.Items["Filter"]!;
+            filter.Text = "bad";
+            filterMenu.Items["ApplyFilter"]!.PerformClick();
+            const string invalid = "Invalid condition. Previous filter retained.";
+            Assert(filterMenu.Visible && filterMenu.Items["FilterError"] is { Visible: true, Text: invalid } &&
+                filter.AccessibleDescription == invalid && filter.SelectedText == "bad" &&
+                view.FilterText(price) == ">=6" && left.RowCount == 2 && right.Items.Count == 2,
+                "Keep the invalid condition editable and the previous filter in effect");
+            filter.Text = ">5";
+            Assert(filterMenu.Items["FilterError"] is { Visible: false } && filter.AccessibleDescription != invalid,
+                "Editing the condition clears its old diagnostic");
+            filterMenu.Items["ApplyFilter"]!.PerformClick();
+            Assert(!filterMenu.Visible && view.FilterText(price) == ">5" && !session.HasChanges,
+                "Accept a corrected filter without writing the draft");
+        }
+        finally { filterMenu.Close(); }
         Command(2, "Group");
         Command(1, "Group");
         Assert(left.Rows[0].HeaderCell.Value?.ToString() == "1 (2) / 6 (2)" &&

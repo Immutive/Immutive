@@ -87,11 +87,19 @@ public sealed partial class StructureEditor : UserControl
         private readonly CheckBox? check;
         private readonly StructureEditor owner;
 
-        internal void Reveal()
+        internal bool Reveal()
         {
             Control input = (Control?)text ?? check!;
-            if (Panel.Parent is ScrollableControl container) container.ScrollControlIntoView(Panel);
+            if (!input.Enabled) return false;
+            if (Panel.Parent is ScrollableControl container)
+            {
+                // The diagnostic at the end of the row can be much wider than the viewport.
+                // 行全体を末尾に寄せず、項目名と入力を優先する。
+                container.ScrollControlIntoView(label);
+                container.ScrollControlIntoView(input);
+            }
             input.Focus();
+            return true;
         }
 
         internal Line(StructureEditor owner, Entry entry)

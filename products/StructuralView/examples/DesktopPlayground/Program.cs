@@ -105,15 +105,7 @@ internal static partial class Program
             AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi,
             Width = 1140, Height = 740
         };
-        void DisplaySettings()
-        {
-            var scale = System.Windows.Media.VisualTreeHelper.GetDpi(wpf);
-            window.Text = $"Shipment — WinForms {window.DeviceDpi} DPI / WPF {scale.DpiScaleX:P0} " +
-                $"· Windows high contrast: {SystemInformation.HighContrast}";
-        }
-        window.Shown += (_, _) => DisplaySettings();
-        window.DpiChanged += (_, _) => window.BeginInvoke(DisplaySettings);
-        window.SystemColorsChanged += (_, _) => DisplaySettings();
+        MonitorDisplay(window, wpf, "Shipment");
         var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
         forms.Dock = DockStyle.Fill;
         split.Panel1.Controls.Add(forms);
@@ -238,6 +230,11 @@ internal static partial class Program
             Assert(form.TryReveal(problem) && view.TryReveal(problem) && grid.TryReveal(problem) && table.TryReveal(problem),
                 "Locate computed field");
             Assert(grid.CurrentCell?.ErrorText == problem.Message, "Computed diagnostic missing");
+            grid.Enabled = false;
+            table.IsEnabled = false;
+            Assert(!grid.TryReveal(problem) && !table.TryReveal(problem), "Skip disabled grids");
+            grid.Enabled = true;
+            table.IsEnabled = true;
             totalMode = EditMode.Hidden;
             sample.Refresh();
             Assert(!form.TryReveal(problem) && !view.TryReveal(problem) && !grid.TryReveal(problem) && !table.TryReveal(problem),
@@ -818,7 +815,8 @@ internal static partial class Program
         var slider = new W.Slider { Maximum = 10000, Value = 10000 };
         windowsTabs.Items.Add(new W.TabItem { Header = "Grid", Content = managed });
         windowsTabs.Items.Add(new W.TabItem { Header = "Price", Content = slider });
-        using var window = new Form { Text = "10,000 parcels · price > 9950 · highest first", Width = 1120, Height = 580 };
+        using var window = new Form { Width = 1120, Height = 580 };
+        MonitorDisplay(window, managed, "10,000 parcels · price > 9950");
         var split = new SplitContainer { Dock = DockStyle.Fill, Width = 1100, SplitterDistance = 550 };
         nativeTabs.Dock = native.Dock = DockStyle.Fill;
         amount.AccessibleName = "Parcel 10000 price";
@@ -836,7 +834,9 @@ internal static partial class Program
         var status = new System.Windows.Forms.Label { AutoSize = true };
         var summary = new System.Windows.Forms.Label { AutoSize = true };
         var theme = ThemePicker([native], [managed]);
-        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, theme, status });
+        using var larger = new Font(native.Font.FontFamily, native.Font.SizeInPoints * 1.5f);
+        var scale = TextScale(larger, native, managed, [native], [managed]);
+        actions.Controls.AddRange(new Control[] { summary, reset, reject, save, theme, scale, status });
         window.Controls.Add(split);
         window.Controls.Add(actions);
         var folder = Directory.CreateTempSubdirectory("shipment-demo-");
@@ -910,6 +910,12 @@ internal static partial class Program
                     query.Rows().First().Key == firstId && native.Rows[0].HeaderCell.Value?.ToString() == "A" &&
                     large.Original.Parcels[^1].Price == 10000m, "Filtered native grids");
             CheckRows(50, 10000);
+            double regularSize = managed.FontSize;
+            scale.Checked = true;
+            Assert(native.Font.SizeInPoints == larger.SizeInPoints && managed.FontSize == regularSize * 1.5,
+                "Enlarge both grids without changing the query");
+            CheckRows(50, 10000);
+            scale.Checked = false;
             nativeTabs.SelectedIndex = 1;
             amount.Value = 1;
             nativeTabs.SelectedIndex = 0;

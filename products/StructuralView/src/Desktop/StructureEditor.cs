@@ -45,9 +45,7 @@ public sealed partial class StructureEditor
         ArgumentNullException.ThrowIfNull(problem);
         if (updating || unsubscribe == null) return false;
         var line = lines.FirstOrDefault(l => l.Entry.Matches(problem));
-        if (line == null) return false;
-        line.Reveal();
-        return true;
+        return line?.Reveal() == true;
     }
 
     private void Detach()

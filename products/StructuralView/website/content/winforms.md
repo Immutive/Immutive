@@ -20,7 +20,7 @@ On Windows, unzip [this version’s source]({{repozip}}). From the root, use the
 dotnet run --project website/ui/Desktop -- --winforms
 ```
 
-Before restoring, pass the issue from `session.Problems` to [`grid.TryReveal(issue)`](../api/winforms-structuregrid/#member-tryreveal). If the grid cannot reveal a filtered-out row, try [`editor.TryReveal(issue)`](../api/winforms-structureeditor/#member-tryreveal) on the form. A corrected, disabled or hidden target can return `false`. Summarize unreachable or global issues within the user’s permissions.
+Before restoring, pass the issue from `session.Problems` to [`grid.TryReveal(issue)`](../api/winforms-structuregrid/#member-tryreveal). If the grid cannot reveal a filtered-out row, try [`editor.TryReveal(issue)`](../api/winforms-structureeditor/#member-tryreveal) on the form. A disabled grid or input returns `false`. A hidden or corrected target can also return `false`. When there is room, the form scrolls the field name and its state markers into view with the input. Summarize unreachable or global issues within the user’s permissions.
 
 ## Define the cart and place the controls {#start}
 
@@ -78,7 +78,11 @@ Place `filtered` in a second panel. It groups positive quantities after sorting 
 
 Edits refresh the query without reordering the draft. For large lists, limit the rows shown with `RowView` and combine related writes with [`session.Batch`](../editing/#history) so each grid refreshes once. Even a single edit can reevaluate every row. The grid has no built-in paging. The [Windows example]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs) measures a single edit, 50 edits in one batch and a theme switch for 50 and 10,000 rows. It reports elapsed time and UI thread allocations for both controls together.
 
-Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click or tap a sortable column header to cycle through ascending, descending and unsorted. UI Automation clients can use `Invoke` on the same header. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu. Filter rows or add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
+Reuse the [RowView](../editing/#grid) passed to `CreateView` for summaries. Click or tap a sortable column header to cycle through ascending, descending and unsorted. UI Automation clients can use `Invoke` on the same header. Hold Shift to add a sort key. Right-click or press Alt+Down to open the column menu.
+
+- If the heading is clipped, check **Clear sort** in the menu. For example, `↓1 Descending` marks the first key and `↑2 Ascending` the second.
+- For a numeric column, apply `>=6`, then try `bad`. The previous filter stays active and the menu shows the error. Replace the selected text and press Enter to retry.
+- Add a grouping level, then collapse a group from the row header. The next section covers a separate use of groups as summary cells.
 
 To edit in other units, pass [`conversions: units`](../editing/#units) when creating the form and grid. The [Windows example]({{github}}/examples/DesktopPlayground/UnitViews.cs) stores 2.25 seconds as 2,250 milliseconds and checks paste rejection and undo.
 
