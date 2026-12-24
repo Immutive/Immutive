@@ -19,8 +19,8 @@ try {
     $id = $manifest.package.metadata.id
     $version = $manifest.package.metadata.version
     if ($id -isnot [string] -or $id -cne 'Immutive.Immutability' -or $version -isnot [string] -or
-        $version -cnotmatch '\A1\.0\.0-(alpha|beta)\.[1-9][0-9]{0,8}\z') {
-        throw 'Expected an Immutive.Immutability 1.0.0 alpha or beta package'
+        $version -cnotmatch '\A1\.0\.0(?:-(?:alpha|beta|rc)\.[1-9][0-9]{0,8})?\z') {
+        throw 'Expected an Immutive.Immutability 1.0.0 package (alpha, beta, RC or stable)'
     }
 } finally { $archive.Dispose() }
 $packageName = "$id.$version.nupkg"
