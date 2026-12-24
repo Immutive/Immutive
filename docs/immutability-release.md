@@ -2,11 +2,13 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-**初回安定版は `1.0.0`。承認範囲は GitHub Release の `immutability/v1.0.0` のみ。** [P6 の判断](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526)を基に、[契約・対応環境と互換性](../products/Immutability/quality/README.ja.md)と[日英のリリースノート](../releases/immutability/v1.0.0.md)を照合する。GitHub Packages と NuGet.org への送信は無効のまま。以降の版は個別に判断する。
+## 初回安定版 1.0.0
 
-1. [変更後の main で予行](release-route.md#公開せずに試す)し、同名のタグ・下書き・公開版がないことを確認する。予行物は配布しない。
-2. [Product tag release](release-route.md#公開の実行) を main の完全な SHA と対象タグで一度だけ実行する。両 OS の検査後に CI がタグを作り、検査済みの添付3点を照合して正式版として公開する。リポジトリ共通の Latest は変更しない。
-3. 公開元から3点を再取得し、タグ、コミット、SHA-256、空の環境での導入と診断、Pages の製品別の安定版・固定版と日英切替を確認する。[#16](https://github.com/Immutive/Immutive/issues/16) に結果を残す。公開した nupkg と診断例を v1 の互換性基準とする。
+[GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) は [main 5c37f07](https://github.com/Immutive/Immutive/commit/5c37f07092774d21de2feafd80016b4d60024bd5de02bd77b99d762f43bf26c3) から公開した。[P6 の判断](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526)と[公開 CI](https://github.com/Immutive/Immutive/actions/runs/51581614029) を参照。承認範囲はこの版の GitHub Release のみ。GitHub Packages と NuGet.org への送信は無効のまま。
+
+- [公開前の予行](release-route.md#公開せずに試す)の後に、[Product tag release](release-route.md#公開の実行) で対象コミットを指定した。CI が両 OS の検査後にタグを作成し、添付3点を下書き時と公開後に取得して照合した。既存タグの移動や再作成は行わない。
+- 公開された `Immutive.Immutability.1.0.0.nupkg` と診断例を [v1 の互換性基準](../products/Immutability/quality/README.ja.md#v100) とする。再取得したファイルの SHA-256、空の環境での導入試験、日英 Pages の動作確認は [#16](https://github.com/Immutive/Immutive/issues/16) に記録する。
+- CI は `make_latest=false` を送信した。公開直後に GitHub のリポジトリ共通の `/releases/latest` を確認すると `immutability/v1.0.0` を指していた。他製品の公開でも変わり得るため、配布物は製品のタグで指定する。ドキュメントの入口は [Immutability の最新安定版](https://immutive.github.io/Immutive/Immutability/latest/ja/) を使う。
 
 ## 公開済みの Alpha 版
 
