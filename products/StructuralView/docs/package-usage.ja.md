@@ -2,22 +2,22 @@
 
 [English](package-usage.md) ・ [ガイド一覧](README.ja.md)
 
-一覧の並びが変わっても、同じ要素を比較するには安定した ID を使います。ここでは新しいアプリを作り、注文の明細を ID で選んで変更を帳票に出します。設定の復元も試せます。[属性で比較と表示を試す](quick-start.ja.md)
+一覧の並びが変わっても、同じ要素を比較するには安定した ID を使います。ここでは新しいアプリを作り、注文の明細を ID で選んで変更を帳票に出します。設定の復元も試せます。
 
-[ブラウザーで試す](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)場合は、変更後の単価を 75 にしてみましょう。ID で追うと移動した明細 7 の単価は 75 です。先頭には単価 20 の明細 8 があります。
+.NET 10 または 11 の SDK を使います。Core パッケージには本体と C# 14 用のソース生成器が入っています。
 
-.NET 10 または 11 の SDK を使います。[NuGet.org の StructuralView v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) には本体と C# 14 用のソース生成器が入っています。
+ソースから作る場合は、この版の `products/StructuralView` で `dotnet pack src/StructuralView -c Release -o artifacts/packages` を実行します。パッケージは `artifacts/packages` に出力されます。
 
 ## 新しいアプリに追加する
 
-空の作業ディレクトリを作り、以下のコマンドはすべてそこで実行します。
+空の作業ディレクトリを作り、そこに `./packages` を用意します。`Immutive.StructuralView.1.0.0-alpha.1.nupkg` をその中に置き、以下のコマンドを作業ディレクトリで実行します。
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 0.4.0 --source https://api.nuget.org/v3/index.json
+dotnet package add Immutive.StructuralView --project OrderGuide --version 1.0.0-alpha.1 --source ./packages
 ```
 
-[GitHub の配布物](overview.ja.md#公開版を追加する)や[ソースから作成したパッケージ](overview.ja.md#ソースからパッケージを作る)を使う場合は、`Immutive.StructuralView.0.4.0.nupkg` を `./packages` に置き、`--source` の後ろの URL を `./packages` に替えてください。
+`--source` は今回の復元にだけ適用されます。再度復元するときも `--source ./packages` を指定するか、`NuGet.Config` にこのフォルダーを登録してください。
 
 <a id="明細を-id-で選ぶ"></a>
 
@@ -129,6 +129,8 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 
 [エージェント向け手順](../skills/structuralview/SKILL.ja.md)は、モデルと利用側を別のプロジェクトにして同じ明細を比較します。そちらのコードはこのページのコードと独立して実行できます。
 
+以下は旧版 0.4.0 の検証記録です。
+
 | パッケージ | SDK | このページの手順 | エージェント向けの手順 |
 |---|---|---|---|
 | 0.4.0 | 10.0.405 | 1 件。保存した選択でも上の Markdown と HTML に一致 | 明細 7 の単価 100 → 50。再表示と欠損を確認 |
@@ -136,6 +138,6 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 
 パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では日英のオンラインガイドの URL を確認し、それ以外のリンクがパッケージの作成元と同じコミットの資料を指すことを確かめます。この検査はオフラインで実行できます。
 
-開発時はリポジトリのルートで `python3 eng/verify_usage.py path/to/Immutive.StructuralView.0.4.0.nupkg` を実行すると、[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
+アルファ版を検証するには、`products/StructuralView` で `python3 eng/verify_usage.py artifacts/packages/Immutive.StructuralView.1.0.0-alpha.1.nupkg` を実行します。[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
 
 手元のデータに固定 ID がなければ、設定を保存する前に[要素の照合方法を選びます](keys.ja.md)。

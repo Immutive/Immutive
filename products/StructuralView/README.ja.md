@@ -24,6 +24,12 @@ dotnet run --project website/quickstart
 
 [サイトを手元で動かす](website/operations.ja.md) ・ [進捗](https://github.com/Immutive/Immutive/issues/8)
 
+## 手元で 1.0.0-alpha.1 を試す
+
+[Core で注文を比較する](docs/package-usage.ja.md)か、[モデルとアプリを別々に作る](skills/structuralview/SKILL.ja.md)手順で、手元の `./packages` から導入できます。正式版までに API が変わる可能性があります。
+
+Core 単体で比較できます。Validation を使う場合は、同じフォルダーに Core と Validation のほか、別製品の Immutive.Invariants 1.0.0-alpha.1 も用意してください。[Invariants だけを使う](src/Immutive.Invariants/README.ja.md)こともできます。
+
 ## 旧版の記録
 
 [Core 0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) は非掲載です。既存のプロジェクトを調べるときは、[当時の導入手順](https://github.com/Immutive/Immutive/blob/3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03/docs/overview.ja.md#公開版を追加する)、[ソースのビルド](https://github.com/Immutive/Immutive/blob/3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03/docs/overview.ja.md#ソースからパッケージを作る)、[v0 のガイド](docs/README.ja.md)を参照してください。

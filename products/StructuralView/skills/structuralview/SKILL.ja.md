@@ -18,18 +18,18 @@ description: Immutive.StructuralView を使う .NET アプリで、モデルと�
 
 ## 新しいプロジェクトで確認する
 
-空の作業ディレクトリで両方のプロジェクトに [NuGet.org の v0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加する。以下のコマンドはすべて同じディレクトリで実行する。
+空の作業ディレクトリに `./packages` を作り、[Core の導入例](../../docs/package-usage.ja.md)で用意した `Immutive.StructuralView.1.0.0-alpha.1.nupkg` を入れます。以降のコマンドはすべて作業ディレクトリで実行します。
 
 ```sh
 dotnet new classlib --name Models --no-restore
 dotnet new console --name Review --no-restore
-dotnet package add Immutive.StructuralView --project Models --version 0.4.0 --no-restore
-dotnet package add Immutive.StructuralView --project Review --version 0.4.0 --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 1.0.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 1.0.0-alpha.1 --no-restore
 dotnet reference add Models --project Review
-dotnet restore Review --source https://api.nuget.org/v3/index.json --no-http-cache
+dotnet restore Review --source ./packages --no-http-cache
 ```
 
-[ソースから作成したパッケージ](../../docs/overview.ja.md#ソースからパッケージを作る)や [GitHub の配布物](../../docs/overview.ja.md#公開版を追加する)を使う場合は、`Immutive.StructuralView.0.4.0.nupkg` を `./packages` に置き、`--source` の後ろの URL を `./packages` に替える。
+`--source` は今回の復元にだけ適用されます。再度復元するときも `--source ./packages` を指定するか、`NuGet.Config` にこのフォルダーを登録してください。
 
 `Models/Class1.cs` を置き換える。別のプロジェクトから使う注文と明細を公開し、各注文内で一意な明細 ID を指定する。
 

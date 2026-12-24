@@ -18,18 +18,18 @@ Use `selected.Compare(before, after)` for two inputs. If you already have two in
 
 ## Start with two empty projects
 
-In an empty directory, install [v0.4.0 from NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) in both projects. Run all commands from that directory.
+Create a fresh working directory with a `./packages` subfolder. Put `Immutive.StructuralView.1.0.0-alpha.1.nupkg` from the [Core install guide](../../docs/package-usage.md) in the subfolder. Run all commands from the working directory.
 
 ```sh
 dotnet new classlib --name Models --no-restore
 dotnet new console --name Review --no-restore
-dotnet package add Immutive.StructuralView --project Models --version 0.4.0 --no-restore
-dotnet package add Immutive.StructuralView --project Review --version 0.4.0 --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 1.0.0-alpha.1 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 1.0.0-alpha.1 --no-restore
 dotnet reference add Models --project Review
-dotnet restore Review --source https://api.nuget.org/v3/index.json --no-http-cache
+dotnet restore Review --source ./packages --no-http-cache
 ```
 
-For [a local build](../../docs/overview.md#build-the-package-from-source) or [the GitHub release](../../docs/overview.md#install-the-published-version), put `Immutive.StructuralView.0.4.0.nupkg` in `./packages` and replace the URL after `--source` with `./packages`.
+`--source` applies to this restore only. For subsequent restores, specify `--source ./packages` again or add the folder to `NuGet.Config`.
 
 Replace `Models/Class1.cs`. Both records must be accessible to the caller. Each line ID is unique within its order.
 
