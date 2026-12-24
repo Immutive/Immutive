@@ -102,7 +102,7 @@ public sealed class InterningContext
     {
         private const int FirstSweep = 64;
         private readonly Lock gate = new();
-        private readonly Dictionary<int, Entry> buckets = new();
+        private readonly Dictionary<int, object> buckets = new();
         private readonly bool useWeak;
         private int entries;
         private long nextSweep = FirstSweep;
@@ -114,20 +114,14 @@ public sealed class InterningContext
             this.useWeak = useWeak;
         }
 
-        private sealed class Entry
+        // Keep one slot directly in the dictionary. Only genuinely colliding
+        // hashes pay for a container. No boxed keys and no links to the sources.
+        private sealed class Collisions : List<object>;
+
+        private T? Target(object slot)
         {
-            private readonly T? owner;
-            private readonly WeakReference<T>? reference;
-            internal Entry? Next;
-
-            internal Entry(T value, bool useWeak, Entry? next)
-            {
-                if (useWeak) reference = new(value, trackResurrection: false);
-                else owner = value;
-                Next = next;
-            }
-
-            internal T? Target => owner ?? (reference!.TryGetTarget(out var value) ? value : null);
+            if (!useWeak) return (T)slot;
+            return ((WeakReference<T>)slot).TryGetTarget(out var target) ? target : null;
         }
 
         internal T GetOrAdd<TKey>(TKey key) where TKey : struct, IKey<T>, allows ref struct
@@ -148,8 +142,13 @@ public sealed class InterningContext
             {
                 if (Find(hash, key) is { } winner) return winner;
                 if (useWeak && entries >= nextSweep) Sweep();
-                buckets.TryGetValue(hash, out var head);
-                buckets[hash] = new Entry(built, useWeak, head);
+                object slot = useWeak ? new WeakReference<T>(built, trackResurrection: false) : built;
+                if (!buckets.TryAdd(hash, slot))
+                {
+                    var previous = buckets[hash];
+                    if (previous is Collisions chain) chain.Add(slot);
+                    else buckets[hash] = new Collisions { previous, slot };
+                }
                 entries++;
                 return built;
             }
@@ -157,37 +156,54 @@ public sealed class InterningContext
 
         private T? Find<TKey>(int hash, TKey key) where TKey : struct, IKey<T>, allows ref struct
         {
-            buckets.TryGetValue(hash, out var head);
-            Entry? previous = null;
-            for (var item = head; item is not null; item = item.Next)
+            if (!buckets.TryGetValue(hash, out var bucket)) return null;
+            if (bucket is not Collisions chain)
             {
-                T? value = item.Target;
-                if (value is null) Unlink(hash, previous, item);
-                else if (key.Matches(value)) return value;
-                else previous = item;
+                var value = Target(bucket);
+                if (value != null) return key.Matches(value) ? value : null;
+                buckets.Remove(hash);
+                entries--;
+                return null;
             }
+            for (int i = chain.Count - 1; i >= 0; --i)
+            {
+                var value = Target(chain[i]);
+                if (value == null) RemoveDead(chain, i);
+                else if (key.Matches(value)) return value;
+            }
+            Compact(hash, chain);
             return null;
         }
 
-        private void Unlink(int hash, Entry? previous, Entry dead)
+        private void RemoveDead(Collisions chain, int index)
         {
-            if (previous is not null) previous.Next = dead.Next;
-            else if (dead.Next is { } next) buckets[hash] = next;
-            else buckets.Remove(hash);
+            chain[index] = chain[^1];
+            chain.RemoveAt(chain.Count - 1);
             entries--;
+        }
+
+        private void Compact(int hash, Collisions chain)
+        {
+            if (chain.Count == 0) buckets.Remove(hash);
+            else if (chain.Count == 1) buckets[hash] = chain[0];
         }
 
         private void Sweep()
         {
-            // Only remove keys or overwrite existing values while iterating
-            // (.NET 10 Dictionary). Never insert or resize during this walk.
-            foreach (var (hash, head) in buckets)
+            // Only remove keys or overwrite existing values during iteration (.NET 10).
+            foreach (var (hash, bucket) in buckets)
             {
-                Entry? previous = null;
-                for (var item = head; item is not null; item = item.Next)
+                if (bucket is Collisions chain)
                 {
-                    if (item.Target is null) Unlink(hash, previous, item);
-                    else previous = item;
+                    for (int i = chain.Count - 1; i >= 0; --i)
+                        if (Target(chain[i]) == null) RemoveDead(chain, i);
+                    Compact(hash, chain);
+                    chain.TrimExcess();
+                }
+                else if (Target(bucket) == null)
+                {
+                    buckets.Remove(hash);
+                    entries--;
                 }
             }
             nextSweep = Math.Max(FirstSweep, 2L * entries);

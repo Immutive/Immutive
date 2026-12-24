@@ -1,4 +1,5 @@
 using Node = Interning.Expression;
+using System.Runtime.CompilerServices;
 using Child = Interning.Expression.Bound;
 
 namespace Interning;
@@ -38,6 +39,20 @@ internal sealed class Deep : IEqualityComparer<Node>, IAlternateEqualityComparer
     public Node Create(Parts k) => k.Build();
 }
 
+// Hand-specialized control. This private table is only fed nodes built in the
+// same table, so the direct children are already canonical on every call.
+internal sealed class Shallow : IEqualityComparer<Node>, IAlternateEqualityComparer<Parts, Node>
+{
+    public bool Equals(Node? x, Node? y) => ReferenceEquals(x,y) ||
+        x != null && y != null && Equals(Parts.Of(x), y);
+    public bool Equals(Parts k, Node x) => k.Symbol == x.Symbol &&
+        ReferenceEquals(k.Left, x.Left) && ReferenceEquals(k.Right, x.Right);
+    public int GetHashCode(Node x) => GetHashCode(Parts.Of(x));
+    public int GetHashCode(Parts k) => HashCode.Combine(k.Symbol,
+        RuntimeHelpers.GetHashCode(k.Left!), RuntimeHelpers.GetHashCode(k.Right!));
+    public Node Create(Parts k) => k.Build();
+}
+
 // A bottom-up expression builder. Root ID determines the expression. Subtree classes
 // can repeat even when no root repeats. Reuse is a separate input property.
 internal sealed class Trees
@@ -52,14 +67,15 @@ internal sealed class Trees
     {
         (this.method, this.depth, this.arity, this.classes, this.reuse) = (method, depth, arity, classes, reuse);
         if (method is "full-pre" or "full-post") all = new(new Deep());
+        if (method == "shallow") all = new(new Shallow());
         if (method is "strong" or "weak" or "normalize")
             context = method == "weak" ? InterningContext.CreateWeak() : InterningContext.CreateStrong();
         if (reuse > 0) cache = new();
     }
 
-    private Node Full(Parts parts)
+    private Node Lookup(Parts parts)
     {
-        if (method == "full-pre")
+        if (method is "full-pre" or "shallow")
         {
             var alt = all!.GetAlternateLookup<Parts>();
             lock (all) if (alt.TryGetValue(parts, out var hit)) return hit;
@@ -75,7 +91,7 @@ internal sealed class Trees
 
     private (Child Child, Node? Plain) Build(int symbol, int level)
     {
-        var save = cache != null && level == depth - 1 && symbol % 100 < reuse;
+        var save = cache != null && level == depth - 1 && ((symbol - 1) % (2 * classes)) * 100 < reuse * 2 * classes;
         if (save && cache!.TryGetValue((symbol,level), out var found)) return found;
         (Child Child, Node? Plain) a = default, b = default;
         if (level > 1)
@@ -90,7 +106,7 @@ internal sealed class Trees
         else
         {
             var parts = new Parts(symbol, a.Plain, b.Plain);
-            result = (default, all == null ? parts.Build() : Full(parts));
+            result = (default, all == null ? parts.Build() : Lookup(parts));
         }
         if (save) cache![(symbol,level)] = result;
         return result;

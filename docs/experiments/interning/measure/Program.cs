@@ -15,19 +15,19 @@ internal sealed record Trial(int N, int Duplicates, int Length, int Threads, int
     int Unique => N / 100 * (100 - Duplicates);
     internal int Id(int i) => i % Unique;
 
-    internal Job Start(string method)
+    internal Job Start(string method, string prefix)
     {
         if (Depth > 0) return new(new Trees(method, Depth, Arity, Classes, Reuse).Make);
         if (method == "toolkit")
         {
             var pool = new StringPool();
-            return new(id => pool.GetOrAdd("SKU/" + id.ToString(CultureInfo.InvariantCulture)));
+            return new(id => pool.GetOrAdd(prefix + id.ToString(CultureInfo.InvariantCulture)));
         }
-        if (method == "string") return new(id => string.Intern("SKU/" + id.ToString(CultureInfo.InvariantCulture)));
+        if (method == "string") return new(id => string.Intern(prefix + id.ToString(CultureInfo.InvariantCulture)));
         return Settings.Make(method, Length);
     }
 
-    internal int Validate(string method, object[] roots)
+    internal int Validate(string method, object[] roots, string prefix)
     {
         if (Depth > 0) return Trees.Verify(roots, Unique, Depth, Arity, Classes, method != "raw");
         var distinct = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -36,7 +36,7 @@ internal sealed record Trial(int N, int Duplicates, int Length, int Threads, int
             int id = Id(i);
             if (roots[i] is string s)
             {
-                if (s != "SKU/" + id.ToString(CultureInfo.InvariantCulture)) throw new Exception("String");
+                if (s != prefix + id.ToString(CultureInfo.InvariantCulture)) throw new Exception("String");
             }
             else
             {
@@ -52,7 +52,7 @@ internal sealed record Trial(int N, int Duplicates, int Length, int Threads, int
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal string Run(string method, string mode)
+    internal string Run(string method, string mode, string prefix)
     {
         // Root slots are the same for all methods. Allocate them outside both intervals.
         var roots = new object[N];
@@ -62,7 +62,7 @@ internal sealed record Trial(int N, int Duplicates, int Length, int Threads, int
         long waits = Monitor.LockContentionCount;
         int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
         var start = Stopwatch.GetTimestamp();
-        using var job = Start(method);
+        using var job = Start(method, prefix);
         if (Threads == 1)
         {
             for (int i = 0; i < N; i++) roots[i] = job.Get(Id(i));
@@ -88,7 +88,7 @@ internal sealed record Trial(int N, int Duplicates, int Length, int Threads, int
         long blocked = Monitor.LockContentionCount - waits;
         int c0 = GC.CollectionCount(0)-g0, c1 = GC.CollectionCount(1)-g1, c2 = GC.CollectionCount(2)-g2;
         long heap = mode == "heap" ? GC.GetTotalMemory(true) - before : 0;
-        int distinct = Validate(method, roots);
+        int distinct = Validate(method, roots, prefix);
         GC.KeepAlive(job);
         GC.KeepAlive(roots);
         return mode == "heap" ? $"{distinct},{heap}" :
@@ -115,7 +115,7 @@ internal static class Program
 #else
         var mode = args[0];
         if (mode == "podaga") { Probes.External(); return; }
-        if (mode == "lifetime") { Probes.Lifetime(); return; }
+        if (mode == "lifetime") { Probes.Lifetime(args[1], int.Parse(args[2])); return; }
         if (mode == "edits") { Edits.Run(); return; }
         var methods = args[1].Split(',');
         int Number(int i) => int.Parse(args[i]);
@@ -123,7 +123,7 @@ internal static class Program
         var warm = trial with { N = Math.Min(trial.N, 2000) };
         // One process per input. Never time two methods together. Static pools are separate cases.
         foreach (var method in methods)
-            for (int i = 0; i < 2; ++i) warm.Run(method, "warm");
+            for (int i = 0; i < 2; ++i) warm.Run(method, "warm", $"warm{i}/");
         for (int i = 0; i < Number(10); ++i)
         {
             foreach (string method in methods)
@@ -131,7 +131,7 @@ internal static class Program
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
-                var result = trial.Run(method, mode);
+                var result = trial.Run(method, mode, $"SKU{i:D2}/");
                 Console.WriteLine($"{method},{i},{result}");
             }
             Array.Reverse(methods);

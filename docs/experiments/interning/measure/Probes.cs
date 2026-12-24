@@ -32,24 +32,16 @@ internal static class Probes
         return retained;
     }
 
-    internal static void Lifetime()
+    internal static void Lifetime(string policy, int step)
     {
-        foreach (string policy in new[] { "strong", "weak", "implicit" })
-        foreach (int step in new[] { 0, 10, 1 })
+        var c = policy switch
         {
-            var c = policy switch
-            {
-                "strong" => InterningContext.CreateStrong(),
-                "weak" => InterningContext.CreateWeak(),
-                _ => InterningContext.DefaultWeak
-            };
-            One(c, policy, step);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    static void One(InterningContext c, string policy, int step)
-    {
+            "strong" => InterningContext.CreateStrong(),
+            "weak" => InterningContext.CreateWeak(),
+            "implicit" => InterningContext.DefaultWeak,
+            _ => throw new ArgumentException(policy)
+        };
+        // One process per lifetime so finalization of a previous table cannot shift this baseline.
         GC.Collect();
         c.Trim();
         long baseline = GC.GetTotalMemory(true);

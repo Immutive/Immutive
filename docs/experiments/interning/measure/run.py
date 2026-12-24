@@ -21,7 +21,7 @@ def cases():
             (1, 1, 500, 0), (3, 2, 500, 0), (5, 1, 500, 0),
             (5, 2, 500, 0), (5, 2, 64, 0), (5, 2, 64, 50),
             (5, 2, 64, 100), (5, 2, 1, 100)]:
-        yield 'raw,full-post,full-pre,normalize,strong,weak', 5000, 90, 0, 1, depth, arity, groups, reuse
+        yield 'raw,full-post,full-pre,shallow,normalize,strong,weak', 5000, 90, 0, 1, depth, arity, groups, reuse
 
 
 def run(*args):
@@ -33,6 +33,8 @@ def matrix(mode):
     with (out / (mode + '.csv')).open('w') as f:
         print('n,dup,length,threads,depth,arity,groups,reuse,method,round,nodes,' + cols, file=f)
         for i, (methods, *values) in enumerate(cases()):
+            if values[2] == 1:
+                methods = methods.replace('typed,', '')
             if mode == 'heap' and (values[3] > 1 or methods == 'toolkit,string'):
                 continue
             values += [0] * (8 - len(values))
@@ -62,5 +64,10 @@ for mode in sys.argv[1:] or ['time', 'heap', 'lifetime', 'edits', 'podaga', 'vis
             subprocess.run(['dotnet', 'build', 'measure', '-c', 'Release', '--no-restore',
                             '-p:DefineConstants=COUNT_VISITS', '-o', 'measure/obj/count'], check=True)
             binary = Path('measure/obj/count/Measure.dll')
-        (out / (mode + '.csv')).write_text(header + '\n' + run(mode))
+        if mode == 'lifetime':
+            rows = ''.join(run('lifetime', policy, step) for policy in ['strong', 'weak', 'implicit']
+                           for step in [0, 10, 1])
+        else:
+            rows = run(mode)
+        (out / (mode + '.csv')).write_text(header + '\n' + rows)
         binary = Path('measure/bin/Release/net10.0/Measure.dll')
