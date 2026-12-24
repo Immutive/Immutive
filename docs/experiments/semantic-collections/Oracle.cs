@@ -112,6 +112,13 @@ internal static class Oracle
         var series = LinearSeries.Create(strict, source);
         source[1] = -1;
         Check(sorted[1] == 2 && strict[1] == 2 && nn[1] == 2 && series.At(2) == 2, "Input alias");
+        foreach (Axis part in new Axis[] { sorted.Slice(1, 2), strict.Slice(1, 2), axis.Slice(1, 2) })
+        {
+            double[] exported = part.ToArray();
+            Check(exported.SequenceEqual(new double[] { 2, 4 }), "Slice materialization");
+            exported[0] = 50;
+            Check(part[0] == 2, "Output alias");
+        }
         StrictAxis edited = axis.With(1, 3);
         Check(edited[1] == 3 && axis[1] == 2 && edited.LowerBound(2) == 1, "Drop uniformity");
         Check(sorted.With(0, 2)[0] == 2 && strict.With(2, 3)[2] == 3, "Valid edits");

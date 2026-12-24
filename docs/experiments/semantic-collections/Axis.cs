@@ -23,6 +23,7 @@ internal abstract class Axis(int count, bool descending)
     public double this[int i] { get { CheckIndex(i); return Read(i); } }
     protected abstract double Read(int i);
     public abstract double Sum();
+    public abstract double[] ToArray();
 
     public int LowerBound(double key)
     {
@@ -61,6 +62,8 @@ internal abstract class StoredAxis : Axis
     private readonly int offset;
     protected sealed override double Read(int i) => data[offset + i];
 
+    public sealed override double[] ToArray() => data.AsSpan(offset, Count).ToArray();
+
     public sealed override double Sum()
     {
         double total = 0;
@@ -71,10 +74,12 @@ internal abstract class StoredAxis : Axis
     protected StoredAxis(ReadOnlySpan<double> source, bool down, bool strict) : base(source.Length, down)
     {
         data = source.ToArray();
-        for (int i = 0; i < data.Length; i++)
+        double previous = down ? double.PositiveInfinity : double.NegativeInfinity;
+        foreach (double value in data)
         {
-            Finite(data[i]);
-            if (i > 0) CheckPair(data[i - 1], data[i], strict);
+            Finite(value);
+            CheckPair(previous, value, strict);
+            previous = value;
         }
     }
 
@@ -99,13 +104,7 @@ internal abstract class StoredAxis : Axis
         Finite(value);
         if (index > 0) CheckPair(source[index - 1], value, strict);
         if (index + 1 < Count) CheckPair(value, source[index + 1], strict);
-        if (source is StoredAxis stored)
-            data = stored.data.AsSpan(stored.offset, Count).ToArray();
-        else
-        {
-            data = new double[Count];
-            for (int i = 0; i < Count; i++) data[i] = source[i];
-        }
+        data = source.ToArray();
         data[index] = value;
     }
 }
@@ -166,6 +165,13 @@ internal sealed class UniformAxis : Axis
     }
 
     protected override double Read(int i) => Math.FusedMultiplyAdd(step, offset + i, origin);
+
+    public override double[] ToArray()
+    {
+        var data = new double[Count];
+        for (int i = 0; i < Count; i++) data[i] = Read(i);
+        return data;
+    }
 
     public override double Sum()
     {
