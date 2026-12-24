@@ -202,5 +202,18 @@ using Immutive.Immutability;
 
 ## Adoption
 
-- The generator defines `ImmutableAttribute` and `AssumeImmutableAttribute` as `internal` types in the `Immutive.Immutability` namespace of each consuming assembly. Remove the prototype's global attribute, import the new namespace and check that `OptedIn` produces IMM001.
-- The evaluation targets C# 14 command-line builds on Linux and Windows with SDK 10.0.405 (net10.0) and 11.0.101 (net11.0). Live IDE diagnostics, earlier hosts and compatibility with published releases are unverified.
+### Migrate from the prototype
+
+The generator defines `ImmutableAttribute` and `AssumeImmutableAttribute` as `internal` types in the consuming assembly's `Immutive.Immutability` namespace. If the prototype's global attribute remains in scope, `[Immutable]` can still bind to it after adding `using Immutive.Immutability;`. An array can then go undetected.
+
+1. Apply `[global::Immutive.Immutability.ImmutableAttribute]` to the `OptedIn` example above. Check that the array triggers IMM001.
+2. Remove the old declaration. Switch back to `[Immutable]` and confirm the same diagnostic.
+3. Change `Items` to `ImmutableArray<int>` and check that the warning disappears.
+
+### Use other analyzers
+
+Qualify the attribute if another attribute with the same name causes CS0104. Avoid using Apex.Analyzers.Immutable 1.2.7 in the same project. Its IMM001 and IMM002 have different meanings. Even with fully qualified attributes, a severity setting in the same file affects both analyzers. Setting it to `none` suppresses both.
+
+### Check your build environment
+
+We tested C# 14 command-line builds on Linux and Windows with .NET SDK 10.0.405 (net10.0) and 11.0.101 (net11.0). In a separate C# 13 test Roslyn 4.14.0 loaded the analyzer and 4.13.0 reported CS9057. Live IDE diagnostics remain unverified.

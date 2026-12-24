@@ -48,13 +48,12 @@
     },
     {
       "id": "immutability-delivery",
-      "state": "hold",
+      "state": "adopted",
       "scope": "Immutive.Immutability の初回配布",
-      "effect": "既存の 1.0.0-preview.1 下書きはユーザーの公開判断を待つ。新規 alpha.N、beta.N、rc.N は共通の製品タグ公開承認に従う。",
+      "effect": "初回の一般試用版は 1.0.0-alpha.1。承認済みの版を検査後に GitHub Releases でプレリリースとして公開する。4製品共通のタグを使用し、旧 preview の例外は廃止。",
       "example": "添付した nupkg をローカルから復元できる。非公開 RC は流用しない。",
-      "revisit": "既存下書きは承認後に main 先端に immutability/v1.0.0-preview.1 を作成して push した時点。新規候補は正規の製品タグで承認。安定版と NuGet.org は別途判断する。",
-      "proof": "docs/immutability-release.md",
-      "blocked": ["個別の公開承認タグを待つ Immutability のプレリリース公開"]
+      "revisit": "次の版、配布先、安定版の保証範囲を決める時点。GitHub Packages と NuGet.org は別途判断する。",
+      "proof": "docs/immutability-release.md"
     },
     {
       "id": "distribution",

@@ -24,25 +24,11 @@ def passed_diagnostics(row):
 
 
 class Destinations(unittest.TestCase):
-    def test_legacy_preview_exception_is_only_for_immutability(self):
-        version = "1.0.0-preview.1"
-        tag = "immutability/v" + version
-        self.assertEqual(rr.target(route.IMM, version, "github-release", ["valuecollections/v1.0.3"]), tag)
-        self.assertIsNone(rr.target(route.IMM, version, "rehearsal", []))
-        for key, number, destination, tags in [
-            (route.IMM, version, "nuget.org", []),
-            (route.IMM, version, "github-packages", []),
-            (route.IMM, version, "github-release", [tag]),
-            (route.IMM, version, "github-release", ["immutability/v1.0.0"]),
-            (route.IMM, version, "github-release", ["immutability/v1.0.0-preview.2"]),
-            (route.IMM, "1.0.0-preview.2", "github-release", []),
-            (route.VC, version, "rehearsal", []),
-            (route.VC, version, "github-release", []),
-            (route.INV, version, "github-release", []),
-            (route.SV, version, "github-release", []),
-        ]:
-            with self.subTest(key=key, version=number, destination=destination, tags=tags), self.assertRaises(ValueError):
-                rr.target(key, number, destination, tags)
+    def test_preview_rejected_for_every_destination(self):
+        for key in route.PRODUCTS:
+            for destination in rr.DESTINATIONS:
+                with self.subTest(key=key, destination=destination), self.assertRaises(ValueError):
+                    rr.target(key, "1.0.0-preview.1", destination, [])
 
     def test_all_prerelease_stages_publish_only_to_github_releases(self):
         for key in route.PRODUCTS:
@@ -83,9 +69,9 @@ class Destinations(unittest.TestCase):
                 with self.subTest(version=version, prior=blocked), self.assertRaises(ValueError):
                     rr.target(route.INV, version, "github-release", prior + [prefix + blocked])
         self.assertEqual(rr.target(route.IMM, "1.0.0-rc.1", "github-release",
-                                  ["immutability/v" + route.IMM_PREVIEW]), "immutability/v1.0.0-rc.1")
+                                  ["immutability/v1.0.0-beta.1"]), "immutability/v1.0.0-rc.1")
         with self.assertRaises(ValueError):
-            rr.target(route.IMM, "1.0.0-beta.1", "github-release", ["immutability/v" + route.IMM_PREVIEW])
+            rr.target(route.IMM, "1.0.0-rc.1", "github-release", ["immutability/v1.0.0-preview.1"])
         self.assertEqual(rr.target(route.INV, "0.1.0-alpha.1", "github-release",
                                   ["valuecollections/v9.9.9"]), "invariants/v0.1.0-alpha.1")
 

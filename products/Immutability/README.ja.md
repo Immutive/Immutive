@@ -202,5 +202,18 @@ using Immutive.Immutability;
 
 ## 導入時の注意
 
-- 生成器は利用側の `Immutive.Immutability` 名前空間に `ImmutableAttribute` と `AssumeImmutableAttribute` を `internal` で定義します。旧試作のグローバル属性は削除し、新しい属性を使ってください。上の `OptedIn` で IMM001 が出ることを確認します。
-- 対象は C# 14 のコマンドラインビルドです。確認する組み合わせは Linux と Windows 上の .NET SDK 10.0.405（net10.0）と 11.0.101（net11.0）です。IDE のライブ診断、これより古いホスト、配布済み版との互換性は未確認です。
+### 旧属性から移行する
+
+生成器は利用側の `Immutive.Immutability` 名前空間に `ImmutableAttribute` と `AssumeImmutableAttribute` を `internal` で定義します。旧試作のグローバル属性を残すと、`using Immutive.Immutability;` を追加しても `[Immutable]` が旧属性を指し、配列を見逃すことがあります。
+
+1. 上の `OptedIn` の属性を `[global::Immutive.Immutability.ImmutableAttribute]` と書き、配列に IMM001 が出ることを確認します。
+2. 旧属性の宣言を削除し、短い表記の `[Immutable]` に戻しても同じ診断が出ることを確認します。
+3. `Items` を `ImmutableArray<int>` に変更すると警告が消えます。
+
+### 他の Analyzer と併用する
+
+同名の属性がスコープに入ると CS0104 が出ることがあります。その場合は完全修飾名を使います。Apex.Analyzers.Immutable 1.2.7 は同じ IMM001・IMM002 を別の意味で使うため、同一プロジェクトでの併用を避けてください。完全修飾名でも、同じファイルの両製品に同じ重大度設定が適用されます。`none` を指定すると両方の診断が消えます。
+
+### ビルド環境を確認する
+
+確認済みの対象は Linux と Windows での C# 14 のコマンドラインビルドです。.NET SDK 10.0.405（net10.0）と 11.0.101（net11.0）で検査しています。別途、C# 13 の例で Roslyn 4.14.0 は読み込みに成功し、4.13.0 は CS9057 で失敗しました。IDE のライブ診断は未確認です。
