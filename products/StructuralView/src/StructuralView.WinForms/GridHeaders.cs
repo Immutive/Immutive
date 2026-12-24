@@ -155,6 +155,9 @@ public sealed partial class StructureGrid
         menu.Items.Add(input);
         var error = new ToolStripLabel(ui.InvalidFilter) { Name = "FilterError", Visible = false };
         menu.Items.Add(error);
+        // Drop-downs measure non-command items by their existing bounds, even while hidden.
+        // 初回のメニュー幅に、まだ非表示のエラー文もホストのフォントで含める。
+        error.Size = error.GetPreferredSize(System.Drawing.Size.Empty);
         input.TextChanged += (_, _) =>
         {
             error.Visible = false;
