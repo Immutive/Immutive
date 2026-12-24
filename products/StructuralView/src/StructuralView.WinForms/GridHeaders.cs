@@ -11,6 +11,7 @@ public sealed partial class StructureGrid
         ColumnDisplayIndexChanged += (_, _) => PlaceTable();
     }
 
+    private bool HostEnabled => Enabled;
     private bool CanArrange => AllowUserToOrderColumns;
     private bool MayMove(int from, int to) => Columns[from].Frozen == Columns[to].Frozen;
     private bool CanSort(int index) => Columns[index].SortMode == DataGridViewColumnSortMode.Programmatic;
@@ -122,6 +123,15 @@ public sealed partial class StructureGrid
             var menu = new ContextMenuStrip();
             headerMenus.Add(menu);
             column.HeaderCell.ContextMenuStrip = menu;
+            // WinForms closes a drop-down before the item's Click. Let Submit close it on success.
+            // 適用時の自動終了だけを止め、条件を受理できたときに Submit から閉じる。
+            bool applying = false;
+            menu.ItemClicked += (_, e) => applying = e.ClickedItem?.Name == "ApplyFilter";
+            menu.Closing += (_, e) =>
+            {
+                if (applying && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
+                applying = false;
+            };
             menu.Opening += (_, e) =>
             {
                 var old = menu.Items.Cast<ToolStripItem>().ToArray();
@@ -143,14 +153,26 @@ public sealed partial class StructureGrid
             Name = "Filter", Text = previous, AccessibleName = label, ToolTipText = ui.FilterHelp
         };
         menu.Items.Add(input);
+        var error = new ToolStripLabel(ui.InvalidFilter) { Name = "FilterError", Visible = false };
+        menu.Items.Add(error);
+        // Drop-downs measure non-command items by their existing bounds, even while hidden.
+        // 初回のメニュー幅に、まだ非表示のエラー文もホストのフォントで含める。
+        error.Size = error.GetPreferredSize(System.Drawing.Size.Empty);
+        input.TextChanged += (_, _) =>
+        {
+            error.Visible = false;
+            input.AccessibleDescription = null;
+            input.ToolTipText = ui.FilterHelp;
+        };
         void Submit()
         {
             if (apply(input.Text)) menu.Close();
             else
             {
                 input.AccessibleDescription = input.ToolTipText = ui.InvalidFilter;
+                error.Visible = true;
+                input.Focus();
                 input.SelectAll();
-                System.Media.SystemSounds.Beep.Play();
             }
         }
         input.KeyDown += (_, e) =>

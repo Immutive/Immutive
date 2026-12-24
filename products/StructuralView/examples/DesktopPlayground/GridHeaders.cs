@@ -1,4 +1,11 @@
 using System.Globalization;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
+using X = System.Windows;
 using EditingDomain;
 using Immutive.StructuralView.Editing;
 using FormsGrid = Immutive.StructuralView.WinForms.StructureGrid;
@@ -58,10 +65,56 @@ internal static partial class Program
             left.Rows[0].Cells[0].Value?.ToString() == "8" && left.CopySelection() == "5" &&
             right.CopySelection() == "5" && right.Columns[1].Header is string heading && heading.Contains("↓1") &&
             !session.HasChanges, "Header order, ties and retained selection");
+        // Narrow headers can clip the suffix. The column menu must still identify the active sort.
+        // 狭い見出しで記号が欠けても、メニューから方向と優先順位を確認できる。
+        void CheckSort(int column, string indicator)
+        {
+            var menu = left.Columns[column].HeaderCell.ContextMenuStrip!;
+            menu.Show(new System.Drawing.Point(2, 2));
+            try
+            {
+                Assert(menu.Items["ClearSort"]?.Text == "Clear sort · " + indicator &&
+                    left.Columns[column].HeaderText.EndsWith(indicator, StringComparison.Ordinal) &&
+                    right.Columns[column].Header is string title && title.EndsWith(indicator, StringComparison.Ordinal),
+                    $"Expected the same sort in the menu and both headings: {indicator}");
+            }
+            finally { menu.Close(); }
+        }
+        CheckSort(1, "↓1 Descending");
+        CheckSort(2, "↑2 Ascending");
         Command(1, "ApplyFilter", ">=6");
         Assert(view.FilterText(price) == ">=6" && !view.Filter(price, "bad") && left.RowCount == 2 && right.Items.Count == 2 &&
             view.Rows().Count == 2 && left.CopySelection() == null && right.CopySelection() == null,
             "Filtered target is no longer selectable");
+        var filterMenu = left.Columns[1].HeaderCell.ContextMenuStrip!;
+        filterMenu.Show(new System.Drawing.Point(2, 2));
+        try
+        {
+            var filter = (ToolStripTextBox)filterMenu.Items["Filter"]!;
+            var error = filterMenu.Items["FilterError"]!;
+            string FilterState() =>
+                $"menu visible={filterMenu.Visible}, viewport={filterMenu.ClientRectangle}, error visible={error.Visible} " +
+                $"in {error.Bounds}, message='{error.Text}', description='{filter.AccessibleDescription}', " +
+                $"text='{filter.Text}', selected='{filter.SelectedText}', focused={filter.Focused}, " +
+                $"condition='{view.FilterText(price)}', rows={left.RowCount}/{right.Items.Count}, " +
+                $"keys={string.Join(",", view.Rows().Select(r => r.Key))}, draft changed={session.HasChanges}";
+            filter.Text = "bad";
+            filterMenu.Items["ApplyFilter"]!.PerformClick();
+            const string invalid = "Invalid condition. Previous filter retained.";
+            Assert(filterMenu.Visible && error.Visible && error.Text == invalid &&
+                filterMenu.ClientRectangle.Contains(error.Bounds) && error.Width > 0 && error.Height > 0 &&
+                filter.AccessibleDescription == invalid && filter.SelectedText == "bad" &&
+                view.FilterText(price) == ">=6" && left.RowCount == 2 && right.Items.Count == 2 &&
+                view.Rows().Select(r => r.Key).SequenceEqual([8, 9]) && !session.HasChanges,
+                $"Keep the invalid condition editable and the previous filter in effect: {FilterState()}");
+            filter.Text = ">5";
+            Assert(!error.Visible && filter.AccessibleDescription != invalid,
+                $"Editing the condition clears its old diagnostic: {FilterState()}");
+            filterMenu.Items["ApplyFilter"]!.PerformClick();
+            Assert(!filterMenu.Visible && view.FilterText(price) == ">5" && !session.HasChanges,
+                $"Accept a corrected filter without writing the draft: {FilterState()}");
+        }
+        finally { filterMenu.Close(); }
         Command(2, "Group");
         Command(1, "Group");
         Assert(left.Rows[0].HeaderCell.Value?.ToString() == "1 (2) / 6 (2)" &&
@@ -185,6 +238,13 @@ internal static partial class Program
         Rows(count, count);
         measure("filter", () => Assert(view.Filter(price, ">" + (count / 2).ToString(CultureInfo.InvariantCulture)), "Filter prices"));
         Rows(count / 2, count);
+        if (count == 50)
+        {
+            CheckWpfFilter(managed, view, price);
+            Rows(1, 50);
+            Assert(view.Filter(price, ">25"), "Restore the original price filter");
+            Rows(25, 50);
+        }
         var hostRows = new System.Windows.Style(typeof(W.DataGridRow));
         managed.RowStyle = hostRows;
         measure("group", () => view.GroupBy(quantity, true));
@@ -208,5 +268,56 @@ internal static partial class Program
         Assert(copied == expected && other == expected, "All selected rows agree with the independent parcel list");
         measure("collapse", () => view.ToggleGroup(count));
         Rows(1, count);
+    }
+
+    private static void CheckWpfFilter(WpfGrid grid, EditRowView view, string price)
+    {
+        void Layout() => grid.Dispatcher.Invoke(() => { }, X.Threading.DispatcherPriority.ApplicationIdle);
+        DataGridColumnHeader? Find(X.DependencyObject node)
+        {
+            if (node is DataGridColumnHeader header && header.Column == grid.Columns[1]) return header;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                if (Find(VisualTreeHelper.GetChild(node, i)) is { } result) return result;
+            return null;
+        }
+
+        // Route the context-menu key to this WPF header only, without sending OS keystrokes.
+        // OS 全体へのキー送信はせず、Price 見出しにだけメニューキーを届ける。
+        Layout();
+        var header = Find(grid) ?? throw new InvalidOperationException("WPF Price header missing");
+        var key = new X.Input.KeyEventArgs(Keyboard.PrimaryDevice, X.PresentationSource.FromVisual(grid), Environment.TickCount, Key.Apps)
+            { RoutedEvent = Keyboard.KeyUpEvent, Source = header };
+        InputManager.Current.ProcessInput(key);
+        Layout();
+        if (Mouse.Captured is not W.ContextMenu menu || menu.PlacementTarget != header)
+            throw new InvalidOperationException($"WPF Price menu missing, handled={key.Handled}, capture={Mouse.Captured}");
+        try
+        {
+            W.MenuItem Command(string name) => menu.Items.OfType<W.MenuItem>().Single(item => item.Name == name);
+            var panel = menu.Items.OfType<W.MenuItem>().Select(item => item.Header).OfType<W.StackPanel>().Single();
+            var filter = panel.Children.OfType<W.TextBox>().Single();
+            var error = panel.Children.OfType<W.TextBlock>().Single();
+            var peer = UIElementAutomationPeer.CreatePeerForElement(Command("ApplyFilter"))!;
+            var apply = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!;
+            string State() => $"open={menu.IsOpen}, menu={menu.RenderSize}, error={error.IsVisible}/{error.RenderSize}, " +
+                $"message='{error.Text}', help='{AutomationProperties.GetHelpText(filter)}', text='{filter.Text}', " +
+                $"selection='{filter.SelectedText}', filter='{view.FilterText(price)}', rows={grid.Items.Count}";
+            Assert(Equals(Command("ClearSort").Header, "Clear sort · ↓1 Descending") && filter.Text == ">25",
+                $"WPF current sort and filter: {State()}");
+            filter.Text = "bad";
+            apply.Invoke();
+            Layout();
+            Assert(menu.IsOpen && error.IsVisible && error.ActualWidth > 0 && error.ActualHeight > 0 &&
+                error.Text == "Invalid condition. Previous filter retained." &&
+                AutomationProperties.GetHelpText(filter) == error.Text && filter.SelectedText == "bad" &&
+                view.FilterText(price) == ">25" && grid.Items.Count == 25, $"WPF invalid filter: {State()}");
+            filter.SelectedText = ">49";
+            Assert(!error.IsVisible && string.IsNullOrEmpty(AutomationProperties.GetHelpText(filter)),
+                $"WPF filter edited: {State()}");
+            apply.Invoke();
+            Layout();
+            Assert(!menu.IsOpen && view.FilterText(price) == ">49", $"WPF corrected filter: {State()}");
+        }
+        finally { menu.IsOpen = false; }
     }
 }
