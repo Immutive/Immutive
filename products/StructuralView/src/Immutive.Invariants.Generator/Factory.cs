@@ -33,11 +33,21 @@ public sealed class Factory : IIncrementalGenerator
             });
     }
 
+    // GetTypeByMetadataName returns null even for an inaccessible duplicate in another
+    // reference. Select the runtime's symbol, including when reached via an extern alias.
+    internal static INamedTypeSymbol? RuntimeMarker(Compilation compilation) =>
+        compilation.GetTypesByMetadataName(Marker).FirstOrDefault(t => t.ContainingAssembly.Name == "Immutive.Invariants");
+
+    internal static bool IsMarked(INamedTypeSymbol type, INamedTypeSymbol marker) =>
+        type.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
+
     private static void Generate(SourceProductionContext output, INamedTypeSymbol type, Compilation compilation)
     {
         void Reject(ISymbol target, string reason, DiagnosticDescriptor diagnostic) =>
             output.ReportDiagnostic(Diagnostic.Create(diagnostic, target.Locations.FirstOrDefault(), reason));
 
+        // ForAttributeWithMetadataName also finds unrelated attributes with the same name.
+        if (RuntimeMarker(compilation) is not { } marker || !IsMarked(type, marker)) return;
         var members = type.GetMembers();
         var properties = members.OfType<IPropertySymbol>()
             .Where(p => !p.IsStatic && !p.IsImplicitlyDeclared)
@@ -68,7 +78,7 @@ public sealed class Factory : IIncrementalGenerator
                 Reject(property, "Use the declared reference type without conflicting nullability attributes.", Shape);
                 return;
             }
-            if (!IsSupported(property, compilation))
+            if (!IsSupported(property, marker))
             {
                 Reject(property, "Use public get-only auto-properties of supported scalar types or other factory models in this compilation, without partial, custom getters or initializers.", Shape);
                 return;
@@ -109,9 +119,10 @@ public sealed class Factory : IIncrementalGenerator
             }
         }
 
+        var invariant = marker.ContainingAssembly.GetTypeByMetadataName(Invariant);
         foreach (var method in members.OfType<IMethodSymbol>().OrderBy(m => m.Locations.FirstOrDefault()?.SourceSpan.Start))
         {
-            var rule = method.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == Invariant);
+            var rule = method.GetAttributes().FirstOrDefault(a => a.AttributeClass != null && SymbolEqualityComparer.Default.Equals(a.AttributeClass, invariant));
             if (rule == null)
                 continue;
 
@@ -162,24 +173,23 @@ public sealed class Factory : IIncrementalGenerator
                 a.AttributeClass?.ToDisplayString() == "System.Runtime.InteropServices.FieldOffsetAttribute"));
     }
 
-    private static bool IsSupported(IPropertySymbol p, Compilation compilation) =>
+    private static bool IsSupported(IPropertySymbol p, INamedTypeSymbol marker) =>
         // A partial definition can look like an auto-property but return a different value.
         // partial の宣言側が get; でも、実装側で検証後の値を変えられる。
         !p.IsPartialDefinition && !p.IsExtern && !p.IsIndexer && !p.ReturnsByRef && !p.ReturnsByRefReadonly &&
         p.GetMethod?.DeclaredAccessibility == Accessibility.Public && p.SetMethod == null &&
-        (IsScalar(UnderlyingType(p.Type)) || IsFactoryChild(p, compilation)) &&
+        (IsScalar(UnderlyingType(p.Type)) || IsFactoryChild(p, marker)) &&
         p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax
             { Initializer: null, AccessorList: { } list } && list.Accessors.Count == 1 &&
         list.Accessors[0] is { Body: null, ExpressionBody: null };
 
     // An attribute on a referenced assembly is not evidence that its generator ran.
     // A child declared here must pass the same generator and guard before the build succeeds.
-    private static bool IsFactoryChild(IPropertySymbol property, Compilation compilation) =>
+    private static bool IsFactoryChild(IPropertySymbol property, INamedTypeSymbol marker) =>
         property.Type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } child &&
         !SymbolEqualityComparer.Default.Equals(child, property.ContainingType) &&
-        SymbolEqualityComparer.Default.Equals(child.ContainingModule, compilation.SourceModule) &&
-        compilation.GetTypeByMetadataName(Marker) is { } marker &&
-        child.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
+        SymbolEqualityComparer.Default.Equals(child.ContainingModule, property.ContainingModule) &&
+        IsMarked(child, marker);
 
     private static ITypeSymbol UnderlyingType(ITypeSymbol type) =>
         type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable

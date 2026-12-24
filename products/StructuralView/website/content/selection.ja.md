@@ -70,7 +70,7 @@ C、A の順に X 座標を要求します。入力にあるのは A と B だ�
 {{code:coreState}}
 </details>
 
-[`StructureReportValue<T>`](../api/structurereportvalue-1/) で測定値 `Value`、代替文字 `Text`、未着 `Unavailable`、エラー `Error` を区別します。`Text("0")` と `Value(0)` は表示が同じでも差分になります。
+[`StructureReportValue<T>`](../api/structurereportvalue-1/) で通常の値 `Value`、代替文字 `Text`、未着 `Unavailable`、エラー `Error` を区別します。`Text("0")` と `Value(0)` は表示が同じでも差分になります。
 
 [グループと単一値](../api/structurenode/)は `Root.Children` から、末端の値だけなら `EnumerateScalars()` でたどります。`Value` は単一値だけで読みます。空の一覧は子のないグループ、一覧自体が null なら null の単一値です。
 

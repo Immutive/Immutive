@@ -44,7 +44,30 @@ def verify(root, feed, version, env, *, standalone_only=False, invariants_versio
                 creation = "new global::DeliveryWindow("
                 if code.count(creation) != 1 or code.index("return false;") > code.index(creation):
                     raise ValueError("Construct exactly once, after rejecting invalid input")
+        if package == "Immutive.Invariants":
+            add_attribute_collision(app, feed, env)
         check_diagnostics(app, build, env, standalone=package == "Immutive.Invariants")
+
+
+def add_attribute_collision(app, feed, env):
+    # Inaccessible homonyms in a reference must not disable INV003 (NewInside etc.)
+    # or INV002 (Orphan). Compile once for the oldest TFM, after the clean install.
+    shadow = app.parent / "AttributeCollision"
+    shadow.mkdir()
+    (shadow / "Collision.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>{TARGETS[0]}</TargetFramework></PropertyGroup>
+</Project>""", encoding="utf-8")
+    (shadow / "Attributes.cs").write_text("""namespace Immutive.Invariants;
+internal sealed class InvariantAttribute : System.Attribute {}
+internal sealed class GenerateInvariantFactoryAttribute : System.Attribute {}
+""", encoding="utf-8")
+    subprocess.run(["dotnet", "build", "--disable-build-servers", "-m:1", "-c", "Release",
+                    "--source", feed], cwd=shadow, env=env, check=True)
+    (app / "Directory.Build.targets").write_text(f"""<Project>
+<ItemGroup>
+  <Reference Include="Collision" HintPath="../AttributeCollision/bin/Release/{TARGETS[0]}/Collision.dll" />
+</ItemGroup>
+</Project>""", encoding="utf-8")
 
 
 def check_diagnostics(app, build, env, *, standalone):
