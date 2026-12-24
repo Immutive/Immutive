@@ -8,12 +8,14 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 ## Try it in a new project
 
-`1.0.0-alpha.1` is a prerelease. Diagnostic rules and supported hosts may change. The analyzer adds no runtime DLL and requires no other Immutive package.
+`1.0.0-beta.1` is a prerelease. Diagnostic rules and supported hosts may change. The analyzer adds no runtime DLL and requires no other Immutive package.
 
 - If this version is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attached package.
-- To try it before publication, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
+- For a local build, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
 
-Start with an empty working directory. Save `Immutive.Immutability.1.0.0-alpha.1.nupkg` in a subdirectory named `local-feed/`.
+For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
+
+Start with an empty working directory. Save `Immutive.Immutability.1.0.0-beta.1.nupkg` in a subdirectory named `local-feed/`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -26,7 +28,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-alpha.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0-beta.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -216,4 +218,6 @@ Qualify the attribute if another attribute with the same name causes CS0104. Avo
 
 ### Check your build environment
 
-We tested C# 14 command-line builds on Linux and Windows with .NET SDK 10.0.405 (net10.0) and 11.0.101 (net11.0). In a separate C# 13 test Roslyn 4.14.0 loaded the analyzer and 4.13.0 reported CS9057. Live IDE diagnostics remain unverified.
+We tested C# 14 command-line builds on Linux and Windows with .NET SDK 10.0.405 (net10.0) and 11.0.101 (net11.0). In a separate C# 13 test Roslyn 4.14.0 loaded the analyzer and 4.13.0 reported CS9057.
+
+We also edited a C# 13 sample in Visual Studio 2022 17.14 (Windows, net8.0) and VS Code 1.151.1 (Linux, C# extension 11.10.7, net10.0). Before saving, switching to an array produced IMM001, switching to `IReadOnlyList<int>` produced IMM002 and reverting to `ImmutableArray<int>` cleared the warning. Other editor and extension combinations may behave differently.

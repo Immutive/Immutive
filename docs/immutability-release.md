@@ -1,6 +1,12 @@
-# Immutive.Immutability の初回プレリリース
+# Immutive.Immutability のプレリリース
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
+
+**開発中の版は `1.0.0-beta.1`。** [IDE の診断](../products/Immutability/experiments/hosts/README.ja.md) と [ビルド・再解析の評価](../products/Immutability/experiments/performance/README.ja.md) を反映した候補。[リリースノートの原稿](../releases/immutability/v1.0.0-beta.1.md) とパッケージを [非公開で予行](release-route.md#公開せずに試す) する。Beta の公開は別途判断する。
+
+## 公開済みの Alpha 版
+
+以下は [配布タグ](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) での検査・公開手順の記録。公開済みのタグは再作成しない。[照合結果](https://github.com/Immutive/Immutive/issues/16#issuecomment-8027337787) と [固定版ガイド](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照。
 
 **初回の一般試用版は `1.0.0-alpha.1`。** [日英のリリースノート](../releases/immutability/v1.0.0-alpha.1.md) と同じ版を検査し、4製品共通のタグを使う。対象は GitHub Releases のプレリリースのみ。GitHub Packages と NuGet.org には送信しない。公開状況と検証結果は [#16](https://github.com/Immutive/Immutive/issues/16) で確認する。
 

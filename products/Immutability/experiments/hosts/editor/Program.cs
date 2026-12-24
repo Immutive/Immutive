@@ -7,7 +7,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
-if (args.Length != 1) throw new ArgumentException("Pass one tested Immutive.Immutability nupkg.");
+if (args is not ([_] or [_, "--measure"]))
+    throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure.");
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -80,6 +81,8 @@ try
             throw new InvalidOperationException($"Unexpected diagnostics for {type}: {string.Join(" | ", issues.AsEnumerable())}");
         Console.WriteLine($"{type} -> {issues.SingleOrDefault()?.ToString() ?? "clean"}");
     }
+    if (args.Length == 2)
+        await Reanalysis.Measure(workspace.CurrentSolution.GetProject(project.Id)!, analyzers);
 }
 finally
 {

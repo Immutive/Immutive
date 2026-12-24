@@ -1,0 +1,7 @@
+{
+  "name": "immutability-editor-test",
+  "publisher": "immutive",
+  "version": "0.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.100.0" }
+}

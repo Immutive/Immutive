@@ -1,5 +1,7 @@
 # 移行時の属性解決と Analyzer の共存
 
+検証スクリプトはチェックアウトした製品の版を参照する。Alpha の結果を追試するには [配布タグ](https://github.com/Immutive/Immutive/tree/immutability/v1.0.0-alpha.1) を使用する。
+
 2026-12-24、[b4e095e](https://github.com/Immutive/Immutive/commit/b4e095ef0db4b8065c719ccdb2859d3a7fb949a1788ff3032f465f43f3663d86) の実パッケージを Linux x64 の C# 14 で検査。SDK 10.0.405（net10.0）と 11.0.101（net11.0）で各13条件を試した。各条件で新規プロジェクトと空の NuGet キャッシュを使い、ビルド終了コード、診断 ID・重大度・行は全26件で期待と一致した。各 SDK でビルド成功8件、意図したエラーによる失敗5件。対象は CLI によるコンパイルで、IDE と実行時の挙動は含まない。
 
 ## 旧属性の移行

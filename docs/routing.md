@@ -53,7 +53,7 @@ python3 eng/test_route.py
 Immutability の通常の製品検査は両 OS で実際の製品の契約を両 SDK で照合し、1回の pack で作ったパッケージを利用側で検査する。リリース時はタグの CI が作った同一ファイルを両 OS で使用する。リポジトリ構成を再検討するときは `python3 eng/candidate.py` でモノレポと仮の分割リポジトリの比較を再現できる。
 
 ```sh
-python3 eng/route.py --candidate immutability --version 1.0.0-alpha.1 \
+python3 eng/route.py --candidate immutability --version 1.0.0-beta.1 \
   --head "$(git rev-parse HEAD)" --feed "$CANDIDATE_DIR"
 ```
 

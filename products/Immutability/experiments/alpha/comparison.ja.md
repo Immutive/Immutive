@@ -1,5 +1,7 @@
 # Immutability Alpha の診断比較
 
+検証スクリプトはチェックアウトした製品の版を参照する。Alpha の結果を追試するには [配布タグ](https://github.com/Immutive/Immutive/tree/immutability/v1.0.0-alpha.1) を使用する。
+
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) の P0・P2。確認したいのは、測定後に配列が書き換わるリスクを、分析結果を扱う側で把握できるかどうかである。
 
 ## 測定データの例

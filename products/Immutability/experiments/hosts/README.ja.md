@@ -1,7 +1,9 @@
-# Alpha のホストと移行の検証
+# Immutability の開発環境と移行の検証
 
-[製品化 #16](https://github.com/Immutive/Immutive/issues/16) の P3。通常の製品 CI で検査する C# 14 の SDK 10 / 11 に加え、読み込みの境界、未保存の編集、Analyzer の併用を個別に調べた。実 IDE の表示は確認が必要。
+[製品化 #16](https://github.com/Immutive/Immutive/issues/16) の P3。通常の製品 CI で検査する C# 14 の SDK 10 / 11 に加え、読み込みの境界、未保存の編集、Analyzer の併用を個別に調べた。[公開 Alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) の実パッケージを使って次の2環境で確認した。
 
+- [Visual Studio 2022](visualstudio/results.ja.md) はエラー一覧の警告 ID、本文、ファイル・行を CLI と照合した。列と波線は判定対象外。
+- [VS Code](vscode/results.ja.md) は公式 C# 拡張の診断と CLI を照合し、Problems と波線も画面で確認した。[反映時間と再解析の測定](../performance/README.ja.md)では全体再解析と IDE の通知を区別した。
 - [未保存の編集](editor/results.ja.md) では、Roslyn Workspaces 上で無警告 → IMM001 → IMM002 → 無警告に変化した。
 - [共存と移行](coexistence/results.ja.md) では、旧属性が残ると警告が出ない例と、重大度の変更で別の製品の診断も消える例を再現した。
 

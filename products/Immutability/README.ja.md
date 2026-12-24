@@ -8,12 +8,14 @@
 
 ## 新しいプロジェクトで試す
 
-`1.0.0-alpha.1` は試用版です。診断規則や対応環境は変わる場合があります。実行時 DLL や他の Immutive パッケージは不要です。
+`1.0.0-beta.1` は試用版です。診断規則や対応環境は変わる場合があります。実行時 DLL や他の Immutive パッケージは不要です。
 
 - [GitHub Releases](https://github.com/Immutive/Immutive/releases) でこの版が公開済みの場合は、添付のパッケージをダウンロードします。
-- 公開前に試す場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
+- ローカルでビルドする場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
 
-空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-alpha.1.nupkg` を保存します。
+[公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。
+
+空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-beta.1.nupkg` を保存します。
 
 `local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
 
@@ -26,7 +28,7 @@
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-alpha.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0-beta.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -216,4 +218,6 @@ using Immutive.Immutability;
 
 ### ビルド環境を確認する
 
-確認済みの対象は Linux と Windows での C# 14 のコマンドラインビルドです。.NET SDK 10.0.405（net10.0）と 11.0.101（net11.0）で検査しています。別途、C# 13 の例で Roslyn 4.14.0 は読み込みに成功し、4.13.0 は CS9057 で失敗しました。IDE のライブ診断は未確認です。
+確認済みの対象は Linux と Windows での C# 14 のコマンドラインビルドです。.NET SDK 10.0.405（net10.0）と 11.0.101（net11.0）で検査しています。別途、C# 13 の例で Roslyn 4.14.0 は読み込みに成功し、4.13.0 は CS9057 で失敗しました。
+
+C# 13 のサンプルを Visual Studio 2022 17.14（Windows、net8.0）と VS Code 1.151.1（Linux、C# 拡張 11.10.7、net10.0）で編集しました。保存前に配列へ変更すると IMM001、`IReadOnlyList<int>` に変更すると IMM002 が表示され、`ImmutableArray<int>` に戻すと消えました。他の IDE や拡張の組み合わせでは結果が異なる場合があります。

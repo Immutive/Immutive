@@ -27,10 +27,10 @@
 dotnet run --project experiments/hosts/editor/Editor.csproj -c Release -- "$package"
 ```
 
-既定では製品の `global.json` に従う。SDK 10 で再現する場合は [Editor.csproj](Editor.csproj) と [Program.cs](Program.cs) を空のディレクトリにコピーし、そこで `dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable` を実行してから `dotnet run -c Release -- "$package"` を実行する。Language Server の同梱 DLL を使う場合は別の空のディレクトリで同様に SDK 10 を指定する。上表の版のパッケージ（SHA-256 `f1a38f8a81c1b7d6ebbd27c2a889b87fd64ffa51db4552d6a0598413d3ea7553`）を展開し、`content/LanguageServer/linux-x64` の絶対パスを `host` に設定して `dotnet run -c Release -p:RoslynHost="$host" -- "$package"` を実行する。
+既定では製品の `global.json` に従う。SDK 10 で再現する場合は [Editor.csproj](Editor.csproj)、[Program.cs](Program.cs)、[Reanalysis.cs](Reanalysis.cs) を空のディレクトリにコピーし、そこで `dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable` を実行してから `dotnet run -c Release -- "$package"` を実行する。Language Server の同梱 DLL を使う場合は別の空のディレクトリで同様に SDK 10 を指定する。上表の版のパッケージ（SHA-256 `f1a38f8a81c1b7d6ebbd27c2a889b87fd64ffa51db4552d6a0598413d3ea7553`）を展開し、`content/LanguageServer/linux-x64` の絶対パスを `host` に設定して `dotnet run -c Release -p:RoslynHost="$host" -- "$package"` を実行する。
 
-## 実 IDE での残件
+## 単体の Language Server と実 IDE の違い
 
 Language Server 本体も標準入出力で LSP の初期化まで確認した。`project/open` で MSBuild の [BuildHost への接続](https://github.com/dotnet/roslyn/blob/287a2d5cd5c356e7ec7ba0a73c7fe7a76c1b9bad/src/Workspaces/MSBuild/Core/MSBuild/BuildHostProcessManager.cs#L455-L460)（原文 `NamedPipeUtil.CreateClient`）が失敗した。検査環境で Unix ドメインソケットを作成できず、ログは `SocketException (13): Permission denied`。LSP での診断は未確認。
 
-Visual Studio と VS Code の C# 拡張では、[導入例](../../../README.ja.md) のプロジェクトに同じレコードを置き、上表の操作を自動保存なしで実行する。IDE・拡張・SDK の版とともに、波線、問題一覧、型名の位置、修正後の消失を確認するまで、実 IDE の対応は保証しない。
+その後、[Visual Studio](../visualstudio/results.ja.md) と [VS Code](../vscode/results.ja.md) を GitHub Actions 上で起動し、実際のプロジェクトで未保存の編集を確認した。1,000型の [再解析の負荷](../../performance/README.ja.md) は別に測定した。
