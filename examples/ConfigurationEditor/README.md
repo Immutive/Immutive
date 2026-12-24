@@ -1,0 +1,55 @@
+# Configuration Editor
+
+[日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
+
+**Change worker limits and queue allocations together, then save only a valid configuration.** This local Blazor Server example uses the public APIs of all four libraries.
+
+## Try it
+
+Install SDK 11.0.101 and the ASP.NET Core 10 runtime. Check out the full repository and run this command in this folder. The project builds all libraries from source.
+
+```sh
+dotnet run -c Release --urls http://127.0.0.1:5129
+```
+
+Open the [editor](http://127.0.0.1:5129/). Use the language button to switch between English and Japanese.
+
+1. **Change Capacity from 10 to 5** and press Tab. Save is disabled because the queues require eight slots. The saved settings still show 8 / 10.
+2. Set Slots to 3 and 1. Review the changes, return to editing, then save. The saved settings now show **4 / 5**.
+3. Select Previous save, then Next save. These controls navigate saved configurations. Undo and Redo operate on the draft. Select a queue by ID and move it. Saving changes the dispatch cycle. Changing only the capacity or a name skips that calculation.
+4. Export JSON downloads the saved settings. Import JSON immediately applies a valid file. Finish or reset pending edits before importing.
+
+**Save keeps data in memory for this connection.** Export a file before reloading the page. History covers 20 saved changes and 40 draft edits. This local example uses synthetic data. It provides no authentication, shared storage, secret management or actual job execution.
+
+## JSON and limits
+
+Minimum and capacity are 1–64. Minimum cannot exceed capacity. A configuration has 1–32 queues with 1–64 slots each. Their sum cannot exceed capacity. IDs are unique positive integers. Order matters. Names may repeat and must contain 1–40 valid UTF-16 code units without control characters or leading or trailing whitespace.
+
+Import this version 1 file to set a minimum of one worker. Export writes version 2 with both limits in `pool`.
+
+```json
+{"version":1,"capacity":5,"queues":[{"id":7,"name":"Jobs","slots":4}]}
+```
+
+```json
+{"version":2,"pool":{"minimum":1,"capacity":5},"queues":[{"id":7,"name":"Jobs","slots":4}]}
+```
+
+Import rejects files over 32 KiB, unknown versions, missing, duplicate or unknown fields and invalid configurations. Keys are case-sensitive. Failed imports and equal values leave history unchanged.
+
+## Read the implementation
+
+- [Model.cs](Model.cs) separates incomplete edits in `Draft` from accepted `Settings`. Immutability warnings fail the build. Invariants generates `Budget.TryCreate` for the limits and total. ValueCollections supplies ordered equality through `ValueArray`.
+- [Workspace.razor](Workspace.razor) connects a StructuralView session generated from the C# types to a form and grid. The application maps violations to cells, translates labels, customizes the capacity input, manages IDs and calculates the total. It converts between `ImmutableArray` in the editor and `ValueArray` in the saved settings.
+- [Documents.cs](Documents.cs) uses System.Text.Json for import, migration and export. Explicit dependencies on IDs, order and slots determine when to rebuild the dispatch cycle. The example does not infer dependencies or prove contracts.
+
+## Verify
+
+```sh
+dotnet run -c Release -- --check
+dotnet run -c Release -- --compare
+```
+
+The [model comparison](comparison.ja.md) found that the handwritten .NET implementation allocated less memory. The report covers generated code, handwritten lines and the limits of the comparison. UI timings are outside its scope.
+
+With the app running, optionally run `python3 verify.py` with Python Playwright and Chromium installed. The [browser test](verify.py) checks both languages, four viewport widths, rapid clicks, atomic edits, review, history, migrations and file round trips.

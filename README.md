@@ -1,8 +1,12 @@
 # Immutive
 
-Edit data without losing the original and see exactly what changed. Immutive is a family of .NET libraries for immutable models.
+**Define meaning. Derive behavior.**
+
+Define how your data can change. Immutive uses C# types and rules to generate editors, reject invalid updates and compare immutable values.
 
 [日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
+
+[Try the Configuration Editor](examples/ConfigurationEditor/) to edit worker limits and queues together, review a change and restore a previous configuration.
 
 | Product | What it does | Resources |
 |---|---|---|

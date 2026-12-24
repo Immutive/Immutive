@@ -1,8 +1,12 @@
 # Immutive
 
-Immutive は、元の値を残したままデータを編集し、変更点を確認できる .NET ライブラリ群です。
+**Define meaning. Derive behavior.**
+
+C# の型と規則から編集画面を生成し、不正な更新を防ぎます。Immutive は不変なデータの変更点を比較できる .NET ライブラリ群です。
 
 [English](README.md) ・ [製品ガイド](https://immutive.github.io/Immutive/ja/)
+
+[Configuration Editor を試す](examples/ConfigurationEditor/README.ja.md)と、処理の上限とキューの割当をまとめて編集し、差分を確認して以前の設定に戻せます。
 
 | 製品 | できること | 開発と利用 |
 |---|---|---|
