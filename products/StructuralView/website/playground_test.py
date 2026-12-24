@@ -158,12 +158,23 @@ def playground_states(page, base, snippets, lang):
         attempts.fill("")
         state("invalid-draft")
         expect(page.locator("#edit-summary")).to_be_hidden()
+        expect(attempts).to_have_attribute("aria-invalid", "true")
+        # Converting a second field cannot turn the last typed integer into a
+        # valid edit. Only correcting the unfinished field permits a save.
+        page.locator("#seconds").fill("2.25")
+        expect(page.locator("#draft-ms")).to_have_text("2250")
+        state("invalid-draft")
+        expect(attempts).to_have_value("")
+        page.locator("#save").click()
+        expect(page.locator("#calls")).to_have_text("0")
         attempts.fill("4")
         state("ready")
+        expect(attempts).to_have_attribute("aria-invalid", "false")
         page.locator("#save").click()
         state("ready")
         expect(page.locator("a[data-help=save]")).to_be_visible()
         expect(page.locator("#calls")).to_have_text("1")
+        expect(page.locator("#saved-ms")).to_have_text("2250")
         # Moving between saved baselines must not keep a newer C# session
         # or invoke any save callbacks during restoration.
         for move, value, pair in [(page.go_back, "3", "live-a"), (page.go_forward, "4", "live-b")]:

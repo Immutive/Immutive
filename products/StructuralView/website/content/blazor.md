@@ -103,7 +103,7 @@ Place these custom properties on a parent or on `.sv-editor`. The nearest value 
 | Changes and selection | `--sv-change-background`, `--sv-change-color`, `--sv-change-marker`, `--sv-selection-background`, `--sv-selection-color` |
 | Feedback | `--sv-error-color`, `--sv-warning-color`, `--sv-focus` |
 
-**Changed** fields and summary buttons carry `[data-sv-changed]`. Replacing `ChangedClass` replaces the default `.sv-changed` fill. On a selected cell (`td[data-sv-selected]`), the selection background takes priority and a line marks the change. A focused input uses its own surface and focus ring. Keep the text, `[aria-invalid=true]`, `.sv-warning`, `readonly` and `disabled` states visible, including in forced colors. Check contrast and focus in your own templates and third-party themes.
+**Changed** fields and summary buttons carry `[data-sv-changed]`. Replacing `ChangedClass` replaces the default `.sv-changed` fill. On a selected cell (`td[data-sv-selected]`), the selection background takes priority and a line marks the change. A focused input uses its own surface and focus ring. A double line marks the start edge of an invalid control, even with an empty field or forced colors. Keep the text, `[aria-invalid=true]`, `.sv-warning`, `readonly` and `disabled` states visible, including in forced colors. Check contrast and focus in your own templates and third-party themes.
 
 In the [Playground form]({{github}}/site/Playground/GeneratedEditorDemo.razor), set the fee to **0** to see a warning. Switch **Theme** between **Default**, **Dark** and **Compact** before reviewing the change. The stylesheet leaves the draft, validation and save permissions intact.
 

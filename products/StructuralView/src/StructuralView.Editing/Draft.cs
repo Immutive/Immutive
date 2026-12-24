@@ -53,7 +53,7 @@ internal sealed class Draft(DefinitionContext context, Action notify)
     }
 }
 
-internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = null, int index = 0, Action<int>? check = null)
+internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = null, int index = 0, Action<int, ISequence?>? check = null)
 {
     internal Draft Draft => draft;
     // This cursor's prefix uses its immutable slot or draft row ID. Never share
@@ -119,21 +119,33 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         return field;
     }
 
-    internal Cursor Child(int id, Action<int>? guard = null) => new(draft, path, this, id, guard);
+    internal Cursor Child(int id, Action<int, ISequence?>? guard = null) => new(draft, path, this, id, guard);
     internal int NewId() => checked(--draft.NextId);
     internal Node? Find()
     {
-        draft.Check();
-        check?.Invoke(index);
-        return parent is null ? draft.Root : parent.Find()?.Children?.GetValueOrDefault(index);
+        if (parent is null)
+        {
+            draft.Check();
+            return draft.Root;
+        }
+        // Give each row guard its table delta on the way back down. Looking up
+        // that table again inside each guard doubles the work at every level.
+        var node = parent.Find();
+        check?.Invoke(index, node?.Sequence);
+        return node?.Children?.GetValueOrDefault(index);
     }
 
     internal Node Ensure()
     {
         draft.Check(true);
-        check?.Invoke(index);
+        // Validate the entire path before creating any missing draft nodes.
+        return Find() ?? CreatePath();
+    }
+
+    private Node CreatePath()
+    {
         if (parent is null) return draft.Root ??= new();
-        var children = parent.Ensure().Children ??= new();
+        var children = parent.CreatePath().Children ??= new();
         if (!children.TryGetValue(index, out var node)) children.Add(index, node = new());
         return node;
     }

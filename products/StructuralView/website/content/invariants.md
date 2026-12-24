@@ -15,7 +15,7 @@ Declare a top-level, non-generic `sealed partial class` or a non-positional `sea
 The sample uses `Text` to [translate violations](#messages). If you only need codes and member names, omit the `Text` class and use `[GenerateInvariantFactory]`.
 
 - Apply `partial` to the type only. Use public get-only auto-properties without initializers. [INV001](../api/generator/#INV001) rejects custom getters and partial properties because they could return a different value from the one the factory checked.
-- Use `bool`, `char`, signed and unsigned 8-, 16-, 32- and 64-bit integers, `float`, `double`, `decimal`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid`, enums or their nullable forms. For text, choose `string` or `string?`. Custom structs, nested models and collections are unsupported.
+- Use `bool`, `char`, signed and unsigned 8-, 16-, 32- and 64-bit integers, `float`, `double`, `decimal`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid`, enums or their nullable forms. For text, choose `string` or `string?`. A [child model](#plan) must have its own generated factory in the same compilation. Custom structs, collections, direct self-references and child models from other assemblies are unsupported.
 - For DataAnnotations, use inclusive `Range(int, int)` on an `int` or `int?` property. A null `int?` passes the range check. Use a static rule to require a value. [INV002](../api/generator/#INV002) rejects other validation attributes.
 
 The static method receives values in the order specified by [`Invariant`](../api/invariants-invariantattribute/). Keep it free of side effects and safe to call even when an input falls outside its range. Both properties are reported together if the check fails.
@@ -64,7 +64,7 @@ Select the first nonblank entry in the neutral .resx in field, model, shared ord
 | Rule | Priority in the neutral file | Message |
 |---|---|---|
 | Range | `Type_Member_Range` → `Type_Range` → `Range` | `{0}` is the field label, `{1}` the minimum and `{2}` the maximum. |
-| Required string | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` is the field label. |
+| Required reference | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` is the field label. |
 | Custom rule on one member | `Type_Member_Code` → `Type_Code` → `Code` | Literal text, including braces. |
 | Custom rule on several members | `Type_Code` → `Code` | Literal text. The example uses `DeliveryWindow_Order`. |
 
@@ -91,6 +91,24 @@ Standard delivery lets you pick a date later. Use `DateOnly?` for both the prope
 The first two calls succeed. For express delivery without a date, `accepted` is false and the `CanShip` violation identifies both the method and the date. The factory stores dates and times as supplied, preserving `DateTime.Kind` and `DateTimeOffset.Offset`.
 
 Rules receive unnamed enum values and flag combinations unchanged. This example rejects unknown services with `_ => false`.
+
+## Change a window and its deadline together {#plan}
+
+A window can be valid on its own and still end after the promised deadline. Put that rule on the parent. Declare the following model alongside `DeliveryWindow` and `Dispatch`.
+
+{{code:planModel}}
+
+Start with the `standard` shipment and the 10–20 minute `window` above. Reuse the shipment when moving the window to 30–40 minutes.
+
+{{code:planUpdate}}
+
+With the original deadline of 20, `fits` is false, `rejected` is null and `conflicts` contains `WithinDeadline` for `Window` and `Deadline`. Passing the new deadline of 40 at the same time succeeds. The original plan stays unchanged.
+
+The factory checks the parent rules against the supplied children. It reuses each child without rerunning the child’s rules. A missing required child produces `RequiredAttribute` and skips only dependent rules. For `DeliveryWindow?`, the rule must also take `DeliveryWindow?` and handle null. Use `[Immutable]` from Immutive.Immutability for an additional build check. That attribute alone cannot qualify a type as a child.
+
+<!-- editing -->
+In a generated editor, a rule that needs a child object runs when the parent is built. To show the reason for rejection, inspect the `InvariantException` returned by `TryBuild`. A clean draft alone does not establish that the parent can be built.
+<!-- /editing -->
 
 ## Run the example {#run}
 

@@ -87,3 +87,5 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 - **INV003** — 型の内部でもコンストラクターを直接呼び出さず、ファクトリを使います。
 
 bool、char、8・16・32・64 ビットの符号付き・符号なし整数、float、double、decimal、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid、列挙型と、それぞれの null 許容型を使えます。string と string? にも対応します。省略した値の null や列挙型の未定義値もそのまま規則に渡すので、許可する値やフラグの組み合わせを規則で判定します。int? の Range は null を許可します。string に null を渡すと `RequiredAttribute` 違反となり、その値を必要とする規則のみ保留します。Reflection、unsafe、診断の抑止による迂回は保証対象外です。
+
+同じコンパイルで `[GenerateInvariantFactory]` を指定する別のモデルを子として使えます。部分更新では、変更した子と変更しない子を一緒に親のファクトリへ渡します。ファクトリは子を再検証せずに使い、親の規則を判定します。必須の子が null なら `RequiredAttribute` 違反となり、任意の子なら null も規則に渡ります。コレクション、自分自身の型、別アセンブリの子モデルは対象外です。[配送計画の例](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/invariants/Program.cs)で試せます。

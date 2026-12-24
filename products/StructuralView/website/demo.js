@@ -316,6 +316,12 @@
     }
   }
 
+  function showSeconds(edit) {
+    seconds.setAttribute('aria-invalid', !!edit.inputError || edit.draftMs < 1 || edit.draftMs > 600000);
+    if (document.activeElement !== seconds) seconds.value = edit.seconds;
+    $('#draft-ms').textContent = edit.draftMs;
+  }
+
   function showEdit() {
     const edit = data.edit;
     const message = $('#edit-status');
@@ -331,9 +337,7 @@
       ready:t('Try 2.25 seconds, then compare the saved milliseconds.', '2.25 秒を入力し、保存したミリ秒の値と比較できます。')
     })[edit.status];
     attempts.setAttribute('aria-invalid', edit.draft < 1 || edit.draft > 5);
-    seconds.setAttribute('aria-invalid', !!error || edit.draftMs < 1 || edit.draftMs > 600000);
-    if (document.activeElement !== seconds) seconds.value = edit.seconds;
-    $('#draft-ms').textContent = edit.draftMs;
+    showSeconds(edit);
     $('#saved-ms').textContent = edit.savedMs;
     if (document.activeElement !== attempts) attempts.value = edit.draft;
     $('#undo').disabled = !edit.canUndo;
@@ -416,6 +420,11 @@
     render(mode !== 'ready' || (file === 'inputs' && !code.textContent));
   }
 
+  function invalidAttempts() {
+    attempts.setAttribute('aria-invalid', 'true');
+    phase('invalid-draft', t('Enter a whole number from 1 to 5.', '1〜5 の整数を入力してください。'));
+  }
+
   async function execute(action = 'compare', replace = false) {
     const token = ++pending;
     const request = {...options(), action};
@@ -423,10 +432,7 @@
     if (action === 'seconds') request.seconds = seconds.value;
     if (action === 'set') {
       request.attempts = attempts.valueAsNumber;
-      if (!representable(request.attempts)) {
-        phase('invalid-draft', t('Enter a whole number from 1 to 5.', '1〜5 の整数を入力してください。'));
-        return;
-      }
+      if (!representable(request.attempts)) return invalidAttempts();
     }
     if (!ms.validity.valid) {
       phase('invalid', t('Enter a whole number from 1 to 600000 ms.', '1〜600000 ms の整数を入力してください。'));
@@ -451,6 +457,12 @@
       let next = await run(request);
       initialized = true;
       if (token !== pending) return;
+      // Empty or fractional attempts never reach the integer setter. A successful
+      // time conversion must not replace that unfinished input with the old value.
+      if (action === 'seconds' && !representable(attempts.valueAsNumber)) {
+        showSeconds(next.edit);
+        return invalidAttempts();
+      }
       if (action === 'save' && next.edit.status === 'saved') {
         restore(new URLSearchParams({pair:'live-b', saved:next.edit.saved, savedMs:next.edit.savedMs, tab:view, file}));
         lastEdit = 'save';

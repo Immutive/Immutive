@@ -20,6 +20,8 @@
 .sv-control strong { font-size: .84em; margin-inline-start: .5em }
 .sv-control summary { cursor: pointer }
 .sv-editor :is(button.sv-error,[aria-invalid=true]), .sv-editor [role=alert] { color: var(--sv-error-color, #a22313); border-color: var(--sv-error-color, #c44235) }
+/* Remains visible on empty inputs and when forced colors remove shadows. */
+.sv-editor .sv-control:has([aria-invalid=true]) { border-inline-start: .25rem double var(--sv-error-color, #b52818) }
 .sv-editor .sv-warning { color: var(--sv-warning-color, #815500) }
 .sv-editor .sv-scroll { overflow-x: auto }
 .sv-editor table { width: 100%; border-collapse: collapse; text-align: start }

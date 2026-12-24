@@ -22,17 +22,12 @@ public sealed class Guard : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
         context.RegisterCompilationStartAction(start =>
         {
-            var marker = start.Compilation.GetTypeByMetadataName(Factory.Marker);
-            var invariant = start.Compilation.GetTypeByMetadataName(Factory.Invariant);
-            if (marker == null || invariant == null)
-                return;
-
-            bool IsMarked(INamedTypeSymbol type) =>
-                type.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
+            var marker = Factory.RuntimeMarker(start.Compilation);
+            if (marker == null) return;
 
             start.RegisterOperationAction(c =>
             {
-                if (c.Operation.Type is not INamedTypeSymbol model || !IsMarked(model))
+                if (c.Operation.Type is not INamedTypeSymbol model || !Factory.IsMarked(model, marker))
                     return;
                 // INV001 reserves TryCreate. A filename such as *.Designer.cs is not an exemption.
                 if (c.ContainingSymbol is IMethodSymbol { Name: "TryCreate", IsStatic: true } method &&
@@ -40,6 +35,9 @@ public sealed class Guard : DiagnosticAnalyzer
                     return;
                 c.ReportDiagnostic(Diagnostic.Create(Direct, c.Operation.Syntax.GetLocation(), model.Name));
             }, OperationKind.ObjectCreation, OperationKind.DynamicObjectCreation);
+
+            var invariant = marker.ContainingAssembly.GetTypeByMetadataName(Factory.Invariant);
+            if (invariant == null) return;
 
             // Attributes on local functions and unmarked types never reach the factory generator.
             start.RegisterSyntaxNodeAction(c =>
@@ -49,7 +47,7 @@ public sealed class Guard : DiagnosticAnalyzer
                     return;
                 if (c.Node.Parent?.Parent is MethodDeclarationSyntax method &&
                     c.SemanticModel.GetDeclaredSymbol(method, c.CancellationToken) is IMethodSymbol member &&
-                    IsMarked(member.ContainingType) && member.PartialDefinitionPart == null)
+                    Factory.IsMarked(member.ContainingType, marker) && member.PartialDefinitionPart == null)
                     return;
 
                 c.ReportDiagnostic(Diagnostic.Create(Factory.Rule, c.Node.GetLocation(),

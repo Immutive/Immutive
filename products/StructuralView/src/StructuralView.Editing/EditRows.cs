@@ -1,5 +1,7 @@
 namespace Immutive.StructuralView.Editing
 {
+    internal sealed class MissingRowException : KeyNotFoundException;
+
     // Nonnegative identities refer to the original index. Added rows use session-unique negative IDs.
     // An order vector is allocated only on a structural edit, never on a scalar edit.
     /// <summary>A collection in one draft. Model keys or draft-local row IDs track rows across moves.</summary>
@@ -118,7 +120,7 @@ namespace Immutive.StructuralView.Editing
         }
 
         // Reuse the check, but always pass the original cursor ID, never a display index.
-        private Action<int>? guard;
+        private Action<int, ISequence?>? guard;
         private TFields BindRow(int id, T item) => fields(new(item, cursor.Child(id, guard ??= Check)));
 
         /// <summary>Visit only rows with draft values or invalid text. Structural changes are reported separately.</summary>
@@ -182,10 +184,11 @@ namespace Immutive.StructuralView.Editing
         public int Count => State?.Order.Count ?? original.Count;
         private int IdAt(int index) => State?.Order[index] ?? index;
         private T Read(int id) => id >= 0 ? original[id] : State!.Added[id];
-        private void Check(int id)
+        private void Check(int id, ISequence? sequence)
         {
-            if (id < 0 ? State?.Added.ContainsKey(id) != true :
-                id >= original.Count || State?.Deleted.Contains(id) == true)
+            var delta = (Delta?)sequence;
+            if (id < 0 ? delta?.Added.ContainsKey(id) != true :
+                id >= original.Count || delta?.Deleted.Contains(id) == true)
                 throw new StaleEditException("Removed row");
         }
 
@@ -237,8 +240,8 @@ namespace Immutive.StructuralView.Editing
 
         private int Require(K value)
         {
-            int id = Lookup(value) ?? throw new KeyNotFoundException();
-            Check(id);
+            int id = Lookup(value) ?? throw new MissingRowException();
+            Check(id, State);
             return id;
         }
 
