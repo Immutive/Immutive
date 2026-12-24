@@ -6,7 +6,7 @@
 
 | 目的 | 手順と確認点 |
 |---|---|
-| パッケージを試す | 一つの SDK で[入門](quick-start.ja.md)を動かし、日英で同じ 2 件の変更を確認する |
+| パッケージを試す | ローカルフィードから[注文の実行例](package-usage.ja.md)を動かし、明細 7 の単価の変更を確認する |
 | CI の結果を再現する | コミット、OS、ランタイムを合わせ、両方の対象で[通常の検証](#通常の検証)を実行する |
 | 配布候補を評価する | [配布物](distribution.ja.md)と[追加の検証結果](assurance.ja.md)を調べ、利用環境でも発行したアプリを試す |
 
@@ -125,12 +125,6 @@ python3 eng/verify.py --aot
 
 ## GitHub Release に添付するパッケージ
 
-[配布物とソースの照合](distribution.ja.md) で同梱ファイルとデバッグ情報を確認します。配布が承認されたら、対象コミットの `main` への push で検証が成功したことを確認し、そのコミットのタグと空の Release 下書きを準備します。
-
-1. [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) を main から手動実行します。タグ名は `v0.4.0` の形式で入力します。
-2. ワークフローはタグのソースから一度だけパッケージを作ります。[Source Link](distribution.ja.md#インストールした版をデバッグする) の参照先を GitHub と照合し、同じファイルで .NET 10 と 11 の利用例と Linux x64 の Native AOT を検証します。下書きに添付後、再取得した内容が元のファイルと同一か確認します。
-3. 成功した実行の概要にある SHA-256 を Release ノートに記載し、タグ・対象コミット・添付内容を確認してから、承認済みの版を公開します。
-
-> ワークフローはタグ作成、添付ファイルの置換、Release の公開を行いません。添付後の照合で失敗した場合は下書きを維持して原因を調べてください。
+[製品別の公開手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)に従います。StructuralView は同じ版の6パッケージが対象です。Invariants は別のタグと Release で配布します。公開の承認後に Product tag release を実行すると、CI が配布物を検査し、添付と照合、公開後の再取得を行います。
 
 入手したパッケージは、[取得元に応じてハッシュ値や署名を確認](distribution.ja.md#入手したファイルを確かめる)します。
