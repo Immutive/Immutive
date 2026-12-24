@@ -52,36 +52,51 @@ public sealed class EditCell
 {
     private readonly Func<EditAccess> access;
     private readonly IValue value;
-    private readonly Func<string, bool>? write;
     internal bool IsText { get; }
-    internal string? Unit { get; private init; }
+    internal string? Unit => value.Unit;
     internal Draft Owner => value.Owner;
     internal string Address => value.Address;
 
     // Keep one typed field binding per cell. Read live state and build the address only for paste.
     // セルごとに型付きの項目を一つ保持し、状態は都度読む。アドレスは貼り付け時だけ生成する。
-    private interface IValue
+    internal interface IValue
     {
         Draft Owner { get; }
         string Address { get; }
         bool Changed { get; }
         bool Invalid { get; }
+        string? Unit { get; }
         string Display();
+        bool CanWrite { get; }
+        bool Write(string text);
     }
 
-    private sealed class Value<T>(EditField<T> source, Func<T, string> format, string? unit) : IValue
+    internal abstract class Value<T>(EditField<T> field, string? unit) : IValue
     {
-        public Draft Owner => source.Owner;
-        public string Address => source.Address;
-        public bool Changed => source.IsChanged;
-        public bool Invalid => source.InvalidText != null;
+        protected EditField<T> Field { get; } = field;
+        public string? Unit => unit;
+        public Draft Owner => Field.Owner;
+        public string Address => Field.Address;
+        public bool Changed => Field.IsChanged;
+        public bool Invalid => Field.InvalidText != null;
         // A failed seconds input must never become editable as milliseconds.
-        public string Display() => source.Invalid is { } pending && pending.Unit == unit
-            ? pending.Text : format(source.Value);
+        public string Display() => Field.Invalid is { } pending && pending.Unit == unit
+            ? pending.Text : Format(Field.Value);
+        protected abstract string Format(T value);
+        public abstract bool CanWrite { get; }
+        public abstract bool Write(string text);
     }
 
-    private EditCell(Func<EditAccess> access, IValue value, Func<string, bool>? write, bool text)
-        => (this.access, this.value, this.write, IsText) = (access, value, write, text);
+    internal sealed class Custom<T>(EditField<T> field, Func<T, string> format,
+        Func<string, (bool Success, T Value)>? parse) : Value<T>(field, null)
+    {
+        protected override string Format(T value) => format(value);
+        public override bool CanWrite => parse != null;
+        public override bool Write(string text) => Field.SetInput(text, parse!);
+    }
+
+    internal EditCell(Func<EditAccess> access, IValue value, bool text)
+        => (this.access, this.value, IsText) = (access, value, text);
 
     /// <summary>Current access after applying binding restrictions.</summary>
     public EditAccess Access
@@ -90,7 +105,7 @@ public sealed class EditCell
         {
             _ = value.Changed; // Check generation and row before evaluating the application policy.
             var current = access();
-            return write is null ? current.Restrict(new(EditMode.ReadOnly)) : current;
+            return value.CanWrite ? current : current.Restrict(new(EditMode.ReadOnly));
         }
     }
     /// <summary>Visible input or formatted value. Hidden cells return null.</summary>
@@ -103,10 +118,5 @@ public sealed class EditCell
     // Direct entry preserves malformed text. A paste instead rolls the entire rectangle back.
     /// <summary>Attempt direct input. A failed conversion retains the invalid text for correction.</summary>
     public bool Input(string text) => Access.CanEdit && Stage(text);
-    internal bool Stage(string text) => write?.Invoke(text) == true;
-
-    internal static EditCell Bind<T>(EditField<T> field, Func<EditAccess> policy,
-        Func<T, string> format, Func<string, bool>? write, string? unit = null, bool? text = null)
-        => new(policy, new Value<T>(field, format, unit), write,
-            text ?? typeof(T) == typeof(string)) { Unit = unit };
+    internal bool Stage(string text) => value.CanWrite && value.Write(text);
 }

@@ -87,29 +87,33 @@ public sealed class EditConversions
         RequireSchema(field.Owner.Context);
         if (!rules.TryGetValue(id, out var entry)) return Standard(field, access, culture);
         if (entry is not Rule<T> rule) throw new ArgumentException("Different storage type.", nameof(field));
-        return BindCore(field, access, culture, rule);
+        return new(access, new Conversion<T>(field, culture, rule), rule.Text);
     }
 
     internal static EditCell Standard<T>(EditField<T> field, Func<EditAccess> access, CultureInfo culture) =>
-        BindCore(field, access, culture, null);
+        new(access, new Conversion<T>(field, culture, null), typeof(T) == typeof(string));
 
-    private static EditCell BindCore<T>(EditField<T> field, Func<EditAccess> access, CultureInfo culture, Rule<T>? rule)
+    // Keep field, culture and rule together to avoid two delegate allocations per cell.
+    // セルの書式・入力ごとにデリゲートを作らず、同じ型付きの項目と変換規則を使う。
+    private sealed class Conversion<T>(EditField<T> field, CultureInfo culture, Rule<T>? rule)
+        : EditCell.Value<T>(field, rule?.Unit)
     {
-        bool Write(string text)
+        protected override string Format(T value) =>
+            rule == null ? Scalar<T>.Format(value, culture) : rule.Format(value, culture);
+
+        public override bool CanWrite => rule == null ? Scalar<T>.Supported : rule.Parse != null;
+
+        public override bool Write(string text)
         {
             ArgumentNullException.ThrowIfNull(text);
             var result = rule == null ? Scalar<T>.ParseExact(text, culture) : rule.Parse!(text, culture);
             if (result.Error is { } error)
             {
-                field.Reject(new(text, rule?.Unit, error));
+                Field.Reject(new(text, Unit, error));
                 return false;
             }
-            field.Set(result.Value);
+            Field.Set(result.Value);
             return true;
         }
-
-        bool editable = rule == null ? Scalar<T>.Supported : rule.Parse != null;
-        return EditCell.Bind(field, access, v => rule == null ? Scalar<T>.Format(v, culture) : rule.Format(v, culture),
-            editable ? Write : null, rule?.Unit, rule?.Text);
     }
 }

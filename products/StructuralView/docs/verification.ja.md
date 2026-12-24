@@ -6,7 +6,7 @@
 
 | 目的 | 手順と確認点 |
 |---|---|
-| パッケージを試す | 一つの SDK で[入門](quick-start.ja.md)を動かし、日英で同じ 2 件の変更を確認する |
+| パッケージを試す | ローカルフィードから[注文の実行例](package-usage.ja.md)を動かし、明細 7 の単価の変更を確認する |
 | CI の結果を再現する | コミット、OS、ランタイムを合わせ、両方の対象で[通常の検証](#通常の検証)を実行する |
 | 配布候補を評価する | [配布物](distribution.ja.md)と[追加の検証結果](assurance.ja.md)を調べ、利用環境でも発行したアプリを試す |
 
@@ -75,7 +75,7 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 二つ目のコマンドでは [性能とメモリ](../benchmarks/README.ja.md) を調べます。時間計測は並行ビルドが終わってから実行してください。
 
-[表の抽出の計測](../tests/EditingContracts/RowViewContracts.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid` で実行します。50 件と 1 万件で単価を絞り込み、単価と数量で並べ、数量別にまとめます。型付きの固定条件とヘッダー操作で行キー・順序・件数を含む見出しの一致を確認してから、1 回あたりの時間と割り当てを比較します。UI の描画とクリップボードは計測に含みません。
+[表の抽出の計測](../tests/EditingContracts/RowViewContracts.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid` で実行します。50 件と 1 万件で単価を絞り込み、単価と数量で並べ、数量別にまとめます。型付きの固定条件とヘッダー操作で行キー・順序・件数を含む見出しの一致を確認してから、1 回あたりの時間と割り当てを比較します。行の抽出後、全件の単価と数量をセルにバインドして表示用の文字列にする処理も別に計測します。UI の描画とクリップボードは計測に含みません。
 
 Windows で `dotnet run --project examples/DesktopPlayground -c Release -- --check` を実行すると、[支援技術向けの情報](../examples/DesktopPlayground/AutomationClient.cs)、[文字拡大とフォーカス](../examples/DesktopPlayground/VisualAccess.cs)、[列移動後の貼り付け](../examples/DesktopPlayground/OrderTransfer.cs)を検査します。通常はメモリ内で 2 行分の文字列を渡します。使い捨ての Windows ランナーでだけ `--clipboard` を追加します。このオプションは OS のクリップボードを上書きします。
 
@@ -125,12 +125,6 @@ python3 eng/verify.py --aot
 
 ## GitHub Release に添付するパッケージ
 
-[配布物とソースの照合](distribution.ja.md) で同梱ファイルとデバッグ情報を確認します。配布が承認されたら、対象コミットの `main` への push で検証が成功したことを確認し、そのコミットのタグと空の Release 下書きを準備します。
-
-1. [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) を main から手動実行します。タグ名は `v0.4.0` の形式で入力します。
-2. ワークフローはタグのソースから一度だけパッケージを作ります。[Source Link](distribution.ja.md#インストールした版をデバッグする) の参照先を GitHub と照合し、同じファイルで .NET 10 と 11 の利用例と Linux x64 の Native AOT を検証します。下書きに添付後、再取得した内容が元のファイルと同一か確認します。
-3. 成功した実行の概要にある SHA-256 を Release ノートに記載し、タグ・対象コミット・添付内容を確認してから、承認済みの版を公開します。
-
-> ワークフローはタグ作成、添付ファイルの置換、Release の公開を行いません。添付後の照合で失敗した場合は下書きを維持して原因を調べてください。
+[製品別の公開手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)に従います。StructuralView は同じ版の6パッケージが対象です。Invariants は別のタグと Release で配布します。公開の承認後に Product tag release を実行すると、CI が配布物を検査し、添付と照合、公開後の再取得を行います。
 
 入手したパッケージは、[取得元に応じてハッシュ値や署名を確認](distribution.ja.md#入手したファイルを確かめる)します。

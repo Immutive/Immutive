@@ -17,7 +17,7 @@ from branding import brand
 DEFAULT_URL = "https://preview.invalid/StructuralView/"
 VERSION = re.compile(r"[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2}")
 # A source snapshot does not create or reserve a NuGet tag. Keep VERSION strict for publication.
-RELEASE = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-preview\.[1-9][0-9]*)?")
+RELEASE = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(?:alpha|beta|preview|rc)\.[1-9][0-9]*)?")
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 CORE = "Immutive.StructuralView"
 BUDGET = 850 * 1024**2
@@ -27,7 +27,7 @@ def prefix(version):
     if version == "next":
         return "next"
     if not RELEASE.fullmatch(version):
-        raise ValueError(f"Expected x.y.z or x.y.z-preview.N, got {version!r}")
+        raise ValueError(f"Expected x.y.z with optional -(alpha|beta|preview|rc).N, got {version!r}")
     return "v/" + version
 
 
@@ -38,11 +38,13 @@ def version_index(entries):
 
     def order(version):
         prefix(version)
-        base, _, number = version.partition("-preview.")
-        return (not number, *map(int, base.split(".")), int(number or 0))
+        # Match portal/releases_index without importing the monorepo into standalone builds.
+        base, _, suffix = version.partition("-")
+        stage, _, number = suffix.partition(".")
+        return (not suffix, *map(int, base.split(".")), stage, int(number or 0))
 
     versions = sorted((v for v in entries if v != "next"), key=order, reverse=True)
-    latest = next((v for v in versions if "-preview." not in v), None)
+    latest = next((v for v in versions if "-" not in v), None)
     return {"latest": latest, "versions": [*versions, "next"]}
 
 
@@ -50,7 +52,7 @@ def version_notice(version, lang):
     if version == "next":
         return ("開発版（main）です。公開版と仕様が異なる場合があります。" if lang == "ja" else
                 "Development build (main). Features may differ from released versions.")
-    if "-preview." in version:
+    if "-" in version:
         return (f"公開プレビュー版 v{version} です。安定版までに仕様が変わる場合があります。" if lang == "ja" else
                 f"Public preview v{version}. Features may change before the stable release.")
     return ""

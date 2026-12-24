@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 if __package__:
@@ -206,8 +207,8 @@ class Boundaries(unittest.TestCase):
             feed = self.create_feed(key, "1.2.3", "a"*64)
             tag = key + "/v1.2.3"
             floor = r.read(r.ROOT / r.SV_ROOT / "eng/products.json")[r.SV]["invariantsMinimum"]
-            if key == r.SV and floor.startswith("0."):
-                with self.assertRaises(ValueError):
+            if key == r.SV and (floor.startswith("0.") or "-" in floor):
+                with self.assertRaisesRegex(ValueError, "Stable StructuralView needs stable Invariants"):
                     r.candidate(self.rules, key, "1.2.3", feed, "a"*64, tag)
                 tag = None
             result = r.candidate(self.rules, key, "1.2.3", feed, "a"*64, tag)
@@ -219,6 +220,17 @@ class Boundaries(unittest.TestCase):
             next(feed.iterdir()).unlink()
             with self.assertRaises(ValueError):
                 r.candidate(self.rules, key, "1.2.3", feed, "a"*64)
+
+    def test_stable_dependency_floor(self):
+        for floor in ("0.4.0", "1.0.0-alpha.1", "1.0.0-rc.1", "1.0.0"):
+            with self.subTest(floor=floor), patch.object(r, "read", return_value={r.SV: {"invariantsMinimum": floor}}):
+                feed = self.create_feed(r.SV, "1.2.3", "a"*64)
+                args = (self.rules, r.SV, "1.2.3", feed, "a"*64, "structuralview/v1.2.3")
+                if floor == "1.0.0":
+                    self.assertEqual(len(r.candidate(*args)["sha256"]), 6)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Stable StructuralView needs stable Invariants"):
+                        r.candidate(*args)
 
     def test_scope_checks(self):
         version = "0.1.0-dev.1"

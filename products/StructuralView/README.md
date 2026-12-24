@@ -24,6 +24,12 @@ Only X changes. Point A moves from 10 to 15 and B from 20 to 25. [Read the full 
 
 [Run the site locally](website/operations.md) · [Project status](https://github.com/Immutive/Immutive/issues/8)
 
+## Try 1.0.0-alpha.1 locally
+
+Install Core from `./packages` to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). APIs may change before the stable release.
+
+Core alone supports comparison. For Validation, place Core, Validation and the separate Immutive.Invariants 1.0.0-alpha.1 package in the same folder. You can also [use Invariants on its own](src/Immutive.Invariants/README.md).
+
 ## Version history
 
 [Core 0.4.0](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) is unlisted. For existing projects, see the [archived setup](https://github.com/Immutive/Immutive/blob/3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03/docs/overview.md#install-the-published-version), [source build](https://github.com/Immutive/Immutive/blob/3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03/docs/overview.md#build-the-package-from-source) and [v0 guides](docs/README.md).

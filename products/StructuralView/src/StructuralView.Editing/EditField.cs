@@ -39,7 +39,7 @@ public sealed class EditField<T>
     /// <summary>Bind to a view. Omitting the parser limits the cell to reading.</summary>
     public EditCell Bind(Func<EditAccess> access, Func<T, string> format,
         Func<string, (bool Success, T Value)>? parse = null) =>
-        EditCell.Bind(this, access, format, parse is null ? null : s => SetInput(s, parse));
+        new(access, new EditCell.Custom<T>(this, format, parse), typeof(T) == typeof(string));
 
     /// <summary>Create a diagnostic addressed to this field in its current row.</summary>
     public EditProblem Problem(string message, bool warning = false)

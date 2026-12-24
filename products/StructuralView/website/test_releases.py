@@ -26,7 +26,7 @@ import publish
 import sample_build
 import source_release
 
-from releases import CORE, VERSION, assemble, catalog, prefix, put, read_json, recover, snapshot, verify, write_json
+from releases import CORE, VERSION, assemble, catalog, prefix, put, read_json, recover, snapshot, verify, version_notice, write_json
 
 SHA = "a" * 64
 OTHER = "b" * 40
@@ -362,20 +362,25 @@ class Releases(unittest.TestCase):
         self.assertFalse((self.site / "sitemap.xml").exists())
 
     def test_preview_default_and_stable_precedence(self):
-        for version in ("1.0.0-preview.2", "1.0.0-preview.10", "0.9.0-preview.12"):
+        previews = ["1.0.0-rc.10", "1.0.0-rc.2", "1.0.0-preview.10", "1.0.0-preview.2",
+                    "1.0.0-beta.1", "1.0.0-alpha.2", "0.9.0-rc.12", "next"]
+        for version in reversed(previews[:-1]):
+            self.assertIsNone(VERSION.fullmatch(version))
+            self.assertIn("Public preview v" + version, version_notice(version, "en"))
+            self.assertIn("公開プレビュー版 v" + version, version_notice(version, "ja"))
             self.add(version)
         assemble(self.archive, self.site, url=PROJECT)
-        previews = ["1.0.0-preview.10", "1.0.0-preview.2", "0.9.0-preview.12", "next"]
         self.assertEqual(read_json(self.site / "versions.json"), {"latest": None, "versions": previews})
-        self.assertIn("v/1.0.0-preview.10/ja/", (self.site / "ja/index.html").read_text())
+        self.assertIn("v/1.0.0-rc.10/ja/", (self.site / "ja/index.html").read_text())
         self.assertFalse((self.site / "sitemap.xml").exists())
-        self.assertIn("noindex,follow", (self.site / "v/1.0.0-preview.10/index.html").read_text())
+        self.assertIn("noindex,follow", (self.site / "v/1.0.0-rc.10/index.html").read_text())
         self.add("0.9.0")
         later = self.root / "later"
         assemble(self.archive, later, url=PROJECT)
         self.assertEqual(read_json(later / "versions.json"), {"latest": "0.9.0", "versions": ["0.9.0", *previews]})
         self.assertIn("v/0.9.0/ja/", (later / "ja/index.html").read_text())
-        self.assertNotIn("preview", (later / "sitemap.xml").read_text())
+        for version in previews:
+            self.assertNotIn(version, (later / "sitemap.xml").read_text())
 
     def test_snapshot_requires_a_single_untouched_build_of_the_release_commit(self):
         target = self.root / "published"
@@ -439,7 +444,8 @@ class Releases(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.add("1.0.0", sha=OTHER, revision="c" * 40, replace=True)
         self.assertIsNone(VERSION.fullmatch("0.4.0"))  # NuGet publication still requires a stable v1+ tag.
-        for bad in ("v1.0.0", "1.0.0-rc.1", "01.0.0", "1.0.01", "../", "1.0.0-preview.0",
+        for bad in ("v1.0.0", "1.0.0-rc.0", "1.0.0-beta", "1.0.0-alpha.01", "1.0.0-dev.1",
+                    "1.0.0-rc.1+local", "01.0.0", "1.0.01", "../", "1.0.0-preview.0",
                     "1.0.0-preview.01", "1.0.0-preview.1/../../other"):
             with self.assertRaises(ValueError):
                 prefix(bad)
@@ -550,6 +556,26 @@ class Releases(unittest.TestCase):
             page.goto(base + "v/1.0.0/guide/#removed")
             expect(note).to_contain_text("section or option is unavailable")
 
+    def test_browser_groups_prereleases_and_keeps_the_selected_page(self):
+        from playwright.sync_api import expect
+        previews = ["1.1.0-rc.1", "1.1.0-preview.2", "1.1.0-beta.1", "1.1.0-alpha.1"]
+        for version in ["1.0.0", "1.0.1", *previews]:
+            self.add(version)
+        assemble(self.archive, self.site)
+        with mounted(self.site.parent, 390) as (base, page):
+            page.goto(base + "ja/guide/?q=x#title")
+            expect(page.locator('optgroup[label="公開プレビュー"] option')).to_have_text(previews)
+            for version in previews:
+                page.locator("#version").select_option(version)
+                expect(page).to_have_url(base + "v/" + version + "/ja/guide/?q=x#title")
+                note = page.locator("#version-note")
+                expect(note.locator("a")).to_have_text("最新安定版 v1.0.1")
+                expect(note).to_contain_text("公開プレビュー")
+                expect(note).not_to_contain_text("過去のリリース")
+            page.locator("#lang").click()
+            expect(page.locator('optgroup[label="Public previews"] option')).to_have_text(previews)
+            expect(note).to_contain_text("Public preview")
+
     def test_browser_preview_fallback_keeps_language_and_location(self):
         from playwright.sync_api import expect
         self.add("1.1.0-preview.7")
@@ -579,7 +605,7 @@ def check_mounted_runtime(site):
         archive = root / "archive"
         sha = read_json(site / "site.json")["sha"]
         put(archive, site, "next", sha)
-        preview = "1.1.0-preview.1"
+        preview = "1.1.0-alpha.1"
         for version in (preview, "1.0.1"):
             # Also exercise the independent product build, which has no monorepo source.zip.
             source = root / version

@@ -6,7 +6,7 @@ To try the package in an app, start with the [new app guide](package-usage.md). 
 
 | Goal | What to run and what to check |
 |---|---|
-| Try the package | Run [the quick start](quick-start.md) with one SDK. Verify two changes in both languages. |
+| Try the package | Run the [order example](package-usage.md) from the local feed. Check the price change on line 7. |
 | Reproduce a CI result | Use the same commit, OS and runtimes. [Run the repository checks](#standard-verification) on both targets. |
 | Evaluate a release candidate | Check the [package contents](distribution.md), [additional evidence](assurance.md) and published app on your own target. |
 
@@ -75,7 +75,7 @@ A separate check uses the newest installed stable .NET 10 SDK to build the model
 
 The second command checks [performance and memory](../benchmarks/README.md). Let concurrent builds finish before running timing measurements.
 
-Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. This excludes rendering and clipboard transfer.
+Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. A separate pass binds and formats price and quantity for each row in the full, already selected list. This excludes rendering and clipboard transfer.
 
 On Windows, run `dotnet run --project examples/DesktopPlayground -c Release -- --check` to check [assistive technology access](../examples/DesktopPlayground/AutomationClient.cs), [text scaling and focus](../examples/DesktopPlayground/VisualAccess.cs) and [pasting after moving a column](../examples/DesktopPlayground/OrderTransfer.cs). By default, the two rows are supplied in memory. Add `--clipboard` only on a disposable Windows runner. This option overwrites the system clipboard.
 
@@ -125,12 +125,6 @@ The [consumer project](../eng/package-resources/ResourceClient/ResourceClient.cs
 
 ## Attach a package to a GitHub release
 
-Follow the [package inspection procedure](distribution.md) for bundled files and debug data. Once distribution is approved, confirm that the push of the target commit to `main` passed verification. Prepare a tag for that commit and an empty draft release.
-
-1. Manually run [Attach verified package to draft](https://github.com/Immutive/StructuralView/actions/workflows/release-package.yml) from `main`. Enter the tag in the form `v0.4.0`.
-2. The workflow builds the package once from the tagged source. It verifies [Source Link](distribution.md#debug-the-version-you-installed) against GitHub and tests that file with the .NET 10 and 11 examples and Linux x64 Native AOT. After attaching it to the draft, the workflow downloads it again and compares the bytes with the original.
-3. Copy the SHA-256 from the successful workflow summary into the release notes. Confirm the tag, target commit and attachment before publishing the approved version.
-
-> The workflow leaves tag creation, asset replacement and release publication to the maintainer. If verification after upload fails, keep the release in draft and investigate the discrepancy.
+Follow the [product release procedure](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md). StructuralView ships six packages at the same version. Invariants has its own tag and release. After publication is approved, the Product tag release workflow checks the packages, attaches and verifies them, then downloads them again after publication.
 
 For a downloaded package, [verify the digest or signature for its source](distribution.md#check-a-downloaded-file).
