@@ -8,14 +8,14 @@
 
 ## 新しいプロジェクトで試す
 
-対象は `1.0.0-rc.1` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v100-rc1)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
+対象は `1.0.0` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v100)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
 
 - [GitHub Releases](https://github.com/Immutive/Immutive/releases) でこの版が公開済みの場合は、添付のパッケージをダウンロードします。
 - ローカルでビルドする場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
 
 [公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。
 
-空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-rc.1.nupkg` を保存します。
+空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0.nupkg` を保存します。
 
 `local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
 
@@ -28,7 +28,7 @@
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-rc.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```

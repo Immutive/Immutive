@@ -8,14 +8,14 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 ## Try it in a new project
 
-This guide covers `1.0.0-rc.1`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v100-rc1). The analyzer adds no runtime DLL and requires no other Immutive package.
+This guide covers `1.0.0`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v100). The analyzer adds no runtime DLL and requires no other Immutive package.
 
 - If this version is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attached package.
 - For a local build, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
-Start with an empty working directory. Save `Immutive.Immutability.1.0.0-rc.1.nupkg` in a subdirectory named `local-feed/`.
+Start with an empty working directory. Save `Immutive.Immutability.1.0.0.nupkg` in a subdirectory named `local-feed/`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -28,7 +28,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-rc.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```

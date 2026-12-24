@@ -32,3 +32,9 @@ do
 done
 python3 -B experiments/hosts/compiler.py "$package" "$tools" "$refs"
 ```
+
+### 診断報告中のキャンセル
+
+[実パッケージのプローブ](editor/Cancellation.cs)は、診断が報告される途中で要求を取り消し、同じ要求を再試行する。空のディレクトリにエディターのプロジェクトをコピーして SDK ごとに実行する。[再解析の手順](../performance/README.ja.md#再実行)で `--measure` を `--cancel` に替え、`summarize.py` の代わりに出力の `CANCELED` と `PASS retry=fresh` を確認する。通常 CI には追加しない。
+
+配列、`Lazy<int>`、`int`、`ImmutableArray<int>` を持つ計2,048型を解析する。`SyntaxTreeOptionsProvider` がパッケージ内の呼び出しから IMM001 の設定を問い合わせられた128回目にキャンセルする。両 SDK で再試行と別の解析要求を照合し、IMM001 が512件、IMM002 が512件、無警告が1,024型となり、位置・重大度・本文が一致することを検査する。呼び出しスタックと Roslyn の報告方式に依存するため、ホスト更新時はキャンセルの発火条件を確認する。単一の型の走査途中や IDE の中断遅延はこの試験の対象外。

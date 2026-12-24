@@ -2,9 +2,19 @@
 
 [日本語](README.ja.md) · [Setup and decision table](../README.md) · [Measurements and release decision in #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.0.0
+
+This evaluation covers `Immutive.Immutability 1.0.0`. Match the version, commit and SHA-256 in [#16](https://github.com/Immutive/Immutive/issues/16). For a published version, open the matching [GitHub Release](https://github.com/Immutive/Immutive/releases) and compare the nupkg and `Immutive.Immutability.json` with the hashes in `release.json`. The quality JSON contains expected and observed standalone results by SDK and case. Candidate checks exclude retrieval from a public feed and signature verification.
+
+Check Releases for availability. The RC measurements below apply only to that build.
+
 ## v1.0.0-rc.1
 
-This evaluation covers the `Immutive.Immutability` RC candidate. Match the version, commit and SHA-256 in [#16](https://github.com/Immutive/Immutive/issues/16). For a published version, open the matching [GitHub Release](https://github.com/Immutive/Immutive/releases) and compare the nupkg and `Immutive.Immutability.json` with the hashes in `release.json`. The quality JSON contains expected and observed standalone results by SDK and case. Candidate checks exclude retrieval from a public feed and signature verification.
+[RC results and reproduction conditions](https://github.com/Immutive/Immutive/issues/16#issuecomment-8029922258). This private rehearsal used the 34,654-byte Linux build at `a438825` with SHA-256 `5f1a83cb229fe9ba800f9cc09bc77e1e4bc58351583ee252a12a0bbb546640c4`.
+
+- The two SDKs produced the expected 154 warnings across 284 standalone cases and 312 across 400 ValueCollections cases.
+- The [practical models](../experiments/alpha/qualification.ja.md) produced findings for all 19 witnessed mutable types and none for the 32 expected stable types. All five unknowns produced IMM002.
+- Full reanalysis of 1,000 types took an extra 109.88 / 104.32 ms at p95 on SDK 10 / 11. The p95 allocation deltas were +5.12 / +5.04 MiB over 60 pairs per SDK.
 
 ## v1 contract
 

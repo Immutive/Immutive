@@ -2,7 +2,7 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-**開発中の版は `1.0.0-rc.1`。** [契約・環境・互換性の基準](../products/Immutability/quality/README.ja.md)と[リリースノートの原稿](../releases/immutability/v1.0.0-rc.1.md)に沿って[非公開で予行](release-route.md#公開せずに試す)する。検査対象と結果は [#16](https://github.com/Immutive/Immutive/issues/16) に記録する。Beta・RC・正式版の配布はそれぞれ別途承認が必要。現行の `eng/release_route.py` は正式版の公開とレジストリ送信を拒否する。正式版の公開を決めたら、まず対象製品の GitHub Release に限って制限の変更をレビューし、変更後の main で再度予行する。既存タグは移動しない。
+**`1.0.0` は非公開予行の対象。** [契約・環境・互換性の基準](../products/Immutability/quality/README.ja.md)と[リリースノートの原稿](../releases/immutability/v1.0.0.md)に沿って[非公開で予行](release-route.md#公開せずに試す)する。検査対象と結果は [#16](https://github.com/Immutive/Immutive/issues/16) に記録する。Beta・RC・正式版の配布はそれぞれ別途承認が必要。現行の `eng/release_route.py` は正式版の公開とレジストリ送信を拒否する。正式版の公開を決めたら、まず対象製品の GitHub Release に限って制限の変更をレビューし、変更後の main で再度予行する。既存タグは移動しない。
 
 ## 公開済みの Alpha 版
 

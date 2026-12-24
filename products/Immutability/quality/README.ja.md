@@ -2,9 +2,19 @@
 
 [English](README.md) ・ [導入と判定表](../README.ja.md) ・ [実測値と公開可否 #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.0.0
+
+対象は `Immutive.Immutability 1.0.0`。開発中の測定結果は [#16](https://github.com/Immutive/Immutive/issues/16) で版・コミットと SHA-256 を照合する。公開した版では、[GitHub Releases](https://github.com/Immutive/Immutive/releases) の同じ版の `release.json` から nupkg と `Immutive.Immutability.json` の SHA-256 を照合できる。後者が単独導入時の各例の期待値・実測値と SDK 別集計を含む。配布前の結果は、配布元からの取得や署名の検証を含まない。
+
+公開の有無は Release で確認してください。下の RC の数値は正式版に転用しません。
+
 ## v1.0.0-rc.1
 
-対象は `Immutive.Immutability` の RC 候補。開発中の測定結果は [#16](https://github.com/Immutive/Immutive/issues/16) で版・コミットと SHA-256 を照合する。公開した版では、[GitHub Releases](https://github.com/Immutive/Immutive/releases) の同じ版の `release.json` から nupkg と `Immutive.Immutability.json` の SHA-256 を照合できる。後者が単独導入時の各例の期待値・実測値と SDK 別集計を含む。配布前の結果は、配布元からの取得や署名の検証を含まない。
+[RC の検証記録と再現条件](https://github.com/Immutive/Immutive/issues/16#issuecomment-8029922258)。対象は `a438825`、Linux で作成した 34,654 バイトの候補。SHA-256 は `5f1a83cb229fe9ba800f9cc09bc77e1e4bc58351583ee252a12a0bbb546640c4`。配布前の結果です。
+
+- 単独導入は2 SDK 合計284例で154警告、ValueCollections 併用は400例で312警告。すべて期待と一致。
+- [実務モデル](../experiments/alpha/qualification.ja.md)は変更を再現した19型をすべて検出。不変を想定した32型への指摘なし。判断できない5型には IMM002。
+- 1,000型の全体再解析は、対照との差の p95 が SDK 10 / 11 で +109.88 / +104.32 ms、割り当て量は +5.12 / +5.04 MiB。SDK ごとに60ペア。
 
 ## v1 の契約
 
