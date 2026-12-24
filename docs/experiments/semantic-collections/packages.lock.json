@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "C5": {
+        "type": "Direct",
+        "requested": "[3.0.0, 3.0.0]",
+        "resolved": "3.0.0",
+        "contentHash": "7KH8GEy1e0snW5QzmEjiWjVaazAexuX46ISWFq7QsnXKaTDR5johjYC1JHMY+WNoqMATcAHCza73iBQKBcXR/Q=="
+      },
+      "Immutive.ValueCollections": {
+        "type": "Direct",
+        "requested": "[1.0.2, 1.0.2]",
+        "resolved": "1.0.2",
+        "contentHash": "gI/OjzwrJA/acj6WbTKjVhd4hdQ0arJa9V36cr5h5smCxZgUv+s5n5TOaXaMRUYpDKKeKf+81C/FLHw7fshNJg=="
+      },
+      "MathNet.Numerics": {
+        "type": "Direct",
+        "requested": "[5.0.0, 5.0.0]",
+        "resolved": "5.0.0",
+        "contentHash": "pg1W2VwaEQMAiTpGK840hZgzavnqjlCMTVSbtVCXVyT+7AX4mc1o89SPv4TBlAjhgCOo9c1Y+jZ5m3ti2YgGgA=="
+      }
+    }
+  }
+}
