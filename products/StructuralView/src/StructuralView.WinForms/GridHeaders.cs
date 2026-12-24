@@ -123,6 +123,15 @@ public sealed partial class StructureGrid
             var menu = new ContextMenuStrip();
             headerMenus.Add(menu);
             column.HeaderCell.ContextMenuStrip = menu;
+            // WinForms closes a drop-down before the item's Click. Let Submit close it on success.
+            // 適用時の自動終了だけを止め、条件を受理できたときに Submit から閉じる。
+            bool applying = false;
+            menu.ItemClicked += (_, e) => applying = e.ClickedItem?.Name == "ApplyFilter";
+            menu.Closing += (_, e) =>
+            {
+                if (applying && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
+                applying = false;
+            };
             menu.Opening += (_, e) =>
             {
                 var old = menu.Items.Cast<ToolStripItem>().ToArray();
@@ -136,11 +145,6 @@ public sealed partial class StructureGrid
 
     private static void AddCommand(ContextMenuStrip menu, string name, string label, Action run) =>
         menu.Items.Add(new ToolStripMenuItem(label, null, (_, _) => run()) { Name = name });
-
-    private sealed class ApplyFilterItem : ToolStripMenuItem
-    {
-        protected override bool DismissWhenClicked => false;
-    }
 
     private void AddFilter(ContextMenuStrip menu, string label, string previous, Func<string, bool> apply)
     {
@@ -174,8 +178,6 @@ public sealed partial class StructureGrid
             e.SuppressKeyPress = true;
             Submit();
         };
-        var applyItem = new ApplyFilterItem { Name = "ApplyFilter", Text = ui.Apply + " · " + label };
-        applyItem.Click += (_, _) => Submit();
-        menu.Items.Add(applyItem);
+        AddCommand(menu, "ApplyFilter", ui.Apply + " · " + label, Submit);
     }
 }

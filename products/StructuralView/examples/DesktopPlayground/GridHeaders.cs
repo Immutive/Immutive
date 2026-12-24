@@ -84,19 +84,28 @@ internal static partial class Program
         try
         {
             var filter = (ToolStripTextBox)filterMenu.Items["Filter"]!;
+            var error = filterMenu.Items["FilterError"]!;
+            string FilterState() =>
+                $"menu visible={filterMenu.Visible}, viewport={filterMenu.ClientRectangle}, error visible={error.Visible} " +
+                $"in {error.Bounds}, message='{error.Text}', description='{filter.AccessibleDescription}', " +
+                $"text='{filter.Text}', selected='{filter.SelectedText}', focused={filter.Focused}, " +
+                $"condition='{view.FilterText(price)}', rows={left.RowCount}/{right.Items.Count}, " +
+                $"keys={string.Join(",", view.Rows().Select(r => r.Key))}, draft changed={session.HasChanges}";
             filter.Text = "bad";
             filterMenu.Items["ApplyFilter"]!.PerformClick();
             const string invalid = "Invalid condition. Previous filter retained.";
-            Assert(filterMenu.Visible && filterMenu.Items["FilterError"] is { Visible: true, Text: invalid } &&
+            Assert(filterMenu.Visible && error.Visible && error.Text == invalid &&
+                filterMenu.ClientRectangle.Contains(error.Bounds) && error.Width > 0 && error.Height > 0 &&
                 filter.AccessibleDescription == invalid && filter.SelectedText == "bad" &&
-                view.FilterText(price) == ">=6" && left.RowCount == 2 && right.Items.Count == 2,
-                "Keep the invalid condition editable and the previous filter in effect");
+                view.FilterText(price) == ">=6" && left.RowCount == 2 && right.Items.Count == 2 &&
+                view.Rows().Select(r => r.Key).SequenceEqual([8, 9]) && !session.HasChanges,
+                $"Keep the invalid condition editable and the previous filter in effect: {FilterState()}");
             filter.Text = ">5";
-            Assert(filterMenu.Items["FilterError"] is { Visible: false } && filter.AccessibleDescription != invalid,
-                "Editing the condition clears its old diagnostic");
+            Assert(!error.Visible && filter.AccessibleDescription != invalid,
+                $"Editing the condition clears its old diagnostic: {FilterState()}");
             filterMenu.Items["ApplyFilter"]!.PerformClick();
             Assert(!filterMenu.Visible && view.FilterText(price) == ">5" && !session.HasChanges,
-                "Accept a corrected filter without writing the draft");
+                $"Accept a corrected filter without writing the draft: {FilterState()}");
         }
         finally { filterMenu.Close(); }
         Command(2, "Group");

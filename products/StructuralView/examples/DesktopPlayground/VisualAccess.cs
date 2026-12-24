@@ -117,14 +117,18 @@ internal static partial class Program
         Layout();
         var viewport = panel.RectangleToScreen(panel.ClientRectangle);
         Assert(viewport.Contains(caption.RectangleToScreen(caption.ClientRectangle)) &&
-            viewport.Contains(input.RectangleToScreen(input.ClientRectangle)), "Price and input must fit in WinForms");
+            viewport.Contains(input.RectangleToScreen(input.ClientRectangle)),
+            $"WinForms viewport {viewport}, label {caption.RectangleToScreen(caption.ClientRectangle)}, " +
+            $"input {input.RectangleToScreen(input.ClientRectangle)}, scroll {panel.AutoScrollPosition}, DPI {input.DeviceDpi}");
         bridge.Focus();
         Assert(view.TryReveal(warning), "Reveal an enlarged WPF price");
         Layout();
         var visible = new System.Windows.Rect(-1, -1, scroll.ActualWidth + 2, scroll.ActualHeight + 2);
-        bool OnScreen(System.Windows.FrameworkElement element) =>
-            visible.Contains(element.TransformToAncestor(scroll).TransformBounds(new System.Windows.Rect(element.RenderSize)));
-        Assert(field.IsKeyboardFocused && OnScreen(label) && OnScreen(field), "Price and input must fit in WPF");
+        System.Windows.Rect Bounds(System.Windows.FrameworkElement element) =>
+            element.TransformToAncestor(scroll).TransformBounds(new System.Windows.Rect(element.RenderSize));
+        Assert(field.IsKeyboardFocused && visible.Contains(Bounds(label)) && visible.Contains(Bounds(field)),
+            $"WPF viewport {visible}, label {Bounds(label)}, input {Bounds(field)}, focused={field.IsKeyboardFocused}, " +
+            $"scroll {scroll.HorizontalOffset}/{scroll.VerticalOffset}, DPI {dpi.PixelsPerInchX}");
         Diagnostics("Invalid input · Review price");
 
         // A local two-colour host removes state-specific backgrounds.
