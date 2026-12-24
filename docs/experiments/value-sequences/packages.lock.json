@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Immutive.ValueCollections": {
+        "type": "Direct",
+        "requested": "[1.0.2, 1.0.2]",
+        "resolved": "1.0.2",
+        "contentHash": "gI/OjzwrJA/acj6WbTKjVhd4hdQ0arJa9V36cr5h5smCxZgUv+s5n5TOaXaMRUYpDKKeKf+81C/FLHw7fshNJg=="
+      }
+    }
+  }
+}
