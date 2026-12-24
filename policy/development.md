@@ -61,6 +61,8 @@ StructuralView、Immutive.Invariants、Immutive.ValueCollections、Immutive.Immu
 
 [製品別の公開方針](../docs/release-route.md)に従い、StructuralView の6パッケージを同時採番し、Invariants、ValueCollections、Immutability はそれぞれ独立採番します。製品ごとに公開を承認し、保証はパッケージと版ごとに示します。候補の生成・検査と外部への配布を別の操作にします。
 
+新規製品タグの版は `X.Y.Z` または `X.Y.Z-alpha.N`、`X.Y.Z-beta.N`、`X.Y.Z-rc.N` とします。段階、採番規則、既存の例外と配布可否は[公開手順](../docs/release-route.md#プレリリースの採番)に定めます。版の形式に適合しても公開承認にはなりません。
+
 実際の NuGet パッケージを独立した利用側から復元し、依存、対象環境、生成結果や診断を検証します。配布元のコミットと Source Link の対応を確認します。公開には製品ごとの承認と配布手順を使い、検証だけで公開しません。
 
 共通の検証目的と製品固有の実行手順を区別します。CI の共通化は重複修正の実績、更新の波及、権限、検証範囲を比較して決めます。現在の実行手順と配布権限はモノレポ内で製品別に管理します。

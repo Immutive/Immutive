@@ -45,6 +45,21 @@ class Destinations(unittest.TestCase):
             with self.subTest(key=key, version=number, destination=destination, tags=tags), self.assertRaises(ValueError):
                 rr.target(key, number, destination, tags)
 
+    def test_naming_does_not_expand_distribution(self):
+        for key in route.PRODUCTS:
+            for suffix in ("alpha.1", "beta.1", "rc.1"):
+                version = "1.2.3-" + suffix
+                with self.subTest(key=key, version=version):
+                    self.assertIsNone(rr.target(key, version, "rehearsal", []))
+                    for destination in ("github-release", "nuget.org"):
+                        with self.assertRaises(ValueError):
+                            rr.target(key, version, destination, [])
+                    if suffix != "rc.1" or key == route.IMM:
+                        with self.assertRaises(ValueError):
+                            rr.target(key, version, "github-packages", [])
+            with self.assertRaises(ValueError):
+                rr.target(key, "1.2.3-dev.1", "github-release", [])
+
     def test_new_stable_and_rc(self):
         for destination in ("github-release", "nuget.org"):
             self.assertEqual(rr.target(route.VC, "1.0.10", destination, ["valuecollections/v1.0.9"]),
