@@ -223,7 +223,23 @@ internal static class RowViewContracts
             MeasureQuery("typed", Direct);
             MeasureQuery("headers", Interactive);
 
-            void MeasureQuery(string name, Func<(int, string?)[]> query)
+            var rows = edit.RowView(f => f.Parcels).Rows();
+            var conversions = new EditConversions();
+            static EditAccess Allow() => new(EditMode.Editable);
+            int BindCells()
+            {
+                int length = 0;
+                foreach (var row in rows)
+                {
+                    length += conversions.Bind(row.Fields.Price, Allow, CultureInfo.InvariantCulture).Text!.Length;
+                    length += conversions.Bind(row.Fields.Quantity, Allow, CultureInfo.InvariantCulture).Text!.Length;
+                }
+                return length;
+            }
+            Check(BindCells() == Enumerable.Range(0, count).Sum(i => i % 43 < 10 ? 2 : 3), "price and quantity lengths");
+            MeasureQuery("bind and format two cells per row", BindCells);
+
+            void MeasureQuery<T>(string name, Func<T> query)
             {
                 int iterations = count == 50 ? 200 : 10;
                 for (int i = 0; i < 3; i++) query();

@@ -75,7 +75,7 @@ A separate check uses the newest installed stable .NET 10 SDK to build the model
 
 The second command checks [performance and memory](../benchmarks/README.md). Let concurrent builds finish before running timing measurements.
 
-Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. This excludes rendering and clipboard transfer.
+Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. A separate pass binds and formats price and quantity for each row in the full, already selected list. This excludes rendering and clipboard transfer.
 
 On Windows, run `dotnet run --project examples/DesktopPlayground -c Release -- --check` to check [assistive technology access](../examples/DesktopPlayground/AutomationClient.cs), [text scaling and focus](../examples/DesktopPlayground/VisualAccess.cs) and [pasting after moving a column](../examples/DesktopPlayground/OrderTransfer.cs). By default, the two rows are supplied in memory. Add `--clipboard` only on a disposable Windows runner. This option overwrites the system clipboard.
 

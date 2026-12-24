@@ -28,10 +28,18 @@ static class ReversibleContracts
         var first = edit.Fields.Samples.ByKey(7).Milliseconds;
         var second = edit.Fields.Samples.ByKey(8).Milliseconds;
         var units = TimingLog.Seconds(first);
-        var seconds = units.Bind(first, Allow, culture);
+        var mode = EditMode.Editable;
+        EditAccess Policy() => new(mode);
+        var seconds = units.Bind(first, Policy, culture);
         var rounded = new EditConversions().Add(first, "s", ms => ms / 1000m, s => checked((int)(s * 1000m)),
             (s, c) => s.ToString("0.0", c));
-        var direct = first.Bind(Allow, v => v.ToString(culture), s => (int.TryParse(s, out var ms), ms));
+        var direct = first.Bind(Policy, v => v.ToString(culture), s => (int.TryParse(s, out var ms), ms));
+        var cells = new[] { seconds, direct, new EditConversions().Bind(first, Policy, culture) };
+        mode = EditMode.Hidden;
+        Check(cells.All(cell => cell.Text == null && !cell.Input("3")) && !edit.HasChanges, "Hide after binding");
+        mode = EditMode.ReadOnly;
+        Check(cells.All(cell => cell.Text != null && !cell.Input("3")) && !edit.HasChanges, "Lock after binding");
+        mode = EditMode.Editable;
         var descending = edit.RowView(f => f.Samples, r => r.Milliseconds.Value, true,
             filter: r => r.Milliseconds.Value > 1000);
         edit.EnableHistory(12);
