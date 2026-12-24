@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "CommunityToolkit.HighPerformance": {
+        "type": "Direct",
+        "requested": "[8.4.1, 8.4.1]",
+        "resolved": "8.4.1",
+        "contentHash": "BqHc86nn0Dop4zVvA6kDHrREd9Xv+k+qJUpAtxq3VVAdGaCj6xNshIM3FMGynGYxFJc7V2I+HiU3XerLBYwXgA=="
+      },
+      "Podaga.Interning": {
+        "type": "Direct",
+        "requested": "[1.0.3, 1.0.3]",
+        "resolved": "1.0.3",
+        "contentHash": "mFVtcq7DQdAdxeb5BTlMoP84+/IzVfL19AB8fW7GO1ts26lYZftMVLdbB4q8iC01OaCPDDIKG+WRDdfhe5Hgnw=="
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<Project>
+  <!-- The SDK's GitHub SourceLink provider expects a 40-character revision.
+       These local research builds produce no distribution artifacts. -->
+  <PropertyGroup>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>
