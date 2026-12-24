@@ -53,7 +53,7 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 |---|---|
 | 既存製品を優先 | 下記の段階計画P0と既存受入条件を維持。[Immutability #16](https://github.com/Immutive/Immutive/issues/16)、[ValueCollections #17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18)、[StructuralView #8](https://github.com/Immutive/Immutive/issues/8)、[Invariants #15](https://github.com/Immutive/Immutive/issues/15) の既存性能・品質測定を活かす。新規構想で出荷をブロックしない |
 | 既存製品の統合拡張（候補） | [深いネストの監査 NEST-INV-01〜04](https://github.com/Immutive/Immutive/issues/9#issuecomment-8029284050) を #9/#15/#11 で評価。Invariant付き親・集合の生成、Draftと確定済み状態の分離、複数表を跨ぐ原子的更新、階層横断制約、複数セル診断、差分検証。手書きの安全な構築経路＋現行編集を対照とし、不足だけ拡張 |
-| 論理解析の独立研究（未着手） | [#54](https://github.com/Immutive/Immutive/issues/54) の INV-LOGIC-01〜03/DECISION：RoslynとSMT等による不変条件の矛盾・冗長性・等価性、意味的差分/互換性、反例、呼び出し側への意味的変更影響、生成時の違反可能性、契約合成と保存性、必要条件の逆算。合理的な範囲に限定し、先行技術・競合の再利用を優先。有限テストに頼らず保証できる範囲を広げるが、独立した仕様妥当性と実装テストは維持 |
+| 論理解析の独立研究（[設定契約の実験](experiments/contract-analysis/report.ja.md)） | [#54](https://github.com/Immutive/Immutive/issues/54) の INV-LOGIC-01〜03/DECISION：RoslynとSMT等による不変条件の矛盾・冗長性・等価性、意味的差分/互換性、反例、呼び出し側への意味的変更影響、生成時の違反可能性、契約合成と保存性、必要条件の逆算。合理的な範囲に限定し、先行技術・競合の再利用を優先。有限テストに頼らず保証できる範囲を広げるが、独立した仕様妥当性と実装テストは維持 |
 | 発展研究（上記評価後） | #54 の制約射影による動的なUI入力範囲、修正候補・制約付き最適化、証明済み重複検証の省略。Southerの生成経路、Sum Type/網羅性・結果合成、副作用の解析、業務仕様の網羅性評価も既存手段との比較候補。#12/#13 のテスト・影響解析を重複実装しない。StateMachines の保留を解除しない |
 | 既存の長期候補 | Optics / Changes / Incremental / StateMachines 等の再開条件と採否指標を下記の計画から引き継ぐ。実用途・競合差・性能利益が成立しない場合は採用しない |
 
@@ -64,7 +64,7 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 - 既存製品の完成に約半分を充てる。StructuralView の実機受入を進めながら、深い行の再読込・削除、Invariants の検証済み子モデルを使った更新を確認する。任意のコレクションの正当性を属性から推定しない。
 - 実用例に約 3 割を充てる。[Configuration Editor の比較](../examples/ConfigurationEditor/comparison.ja.md)では、最大 32 行の設定は標準の不変配列で十分軽い。4 製品の利点は生成されたフォーム、検証規則、診断と等価性にある。次に必要なのは、親の規則を変更したときにセル別の説明と判定が一致し続けるか、値コレクションと編集用配列の間の変換を減らせるかの確認。
 - 大規模な受注と在庫の一括処理は、設定例にない 1 万行規模で、抽出後の集計・在庫引当の原子性・外部保存失敗の復旧に絞る。処理パイプラインは、設定の再計算が支配的と確認できるか、複数段の純粋な変換を必要とする場合に再検討する。初版の処理順序の再計算は明示的な依存で足りた。
-- 研究に約 2 割を充てる。[しきい値の追試](experiments/value-sequences/composition.ja.md)を踏まえ、整列や非負の公開インターフェースは保留。次は所有権移管時に別名が残る例、設定の上限と割当の矛盾・仕様変更の反例、純粋な変換の再利用を順に調べる。これらの完了は既存製品のリリース条件に含めない。
+- 研究に約 2 割を充てる。[しきい値の追試](experiments/value-sequences/composition.ja.md)を踏まえ、整列や非負の公開インターフェースは保留。[所有権](experiments/ownership/report.ja.md)は別名経由の書き込みで値が変わった34例中21例が不明。次は別名が局所で閉じる場合の検出範囲を調べる。[契約解析](experiments/contract-analysis/report.ja.md)は設定の上限変更による非互換を再現。実行時の検査は維持し、開発時の仕様差分と純粋な変換の再利用を優先する。これらの完了は既存製品のリリース条件に含めない。
 
 ## 4製品の現在地
 
@@ -106,8 +106,8 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | 既存 | Invariants | 5/5/5 | 100 | P0 | M | INV-UPD と親・集合の構築保証を分離。既存試作あり。#15 |
 | 既存 | StructuralView | 5/5/4 | 93 | P0 | M | 144 DPI実機・EVAL/SCOPE/CANDIDATE優先。#8/#9/#10/#11 |
 | NEST-INV-01〜04 | 深いモデルの統合編集 | 4/5/5 | 94 | P0後半 | M–L | まず手書きモデル＋既存Editingで比較。原子性・階層制約・差分・セル診断。v1必須化しない。#9/#15/#11 |
-| SEM-PERF-01 | Ownership Analysis | 3/5/5 | 88 | P1 | M | Moveで局所alias/escape/移管後利用。IDisposableAnalyzers、Futhark。外部alias未解析は不明。#6/#18 |
-| INV-LOGIC | Contract Analysis | 3/5/5 | 88 | P1 | M | Souther、Z3/Zen/Dafny。既存C#の制限された論理式・反例・差分から開始。#54 |
+| SEM-PERF-01 | Ownership Analysis | 3/5/5 | 88 | P1 | M | [Moveの実験](experiments/ownership/report.ja.md)で局所alias/escape/移管後利用。IDisposableAnalyzers、Futhark。外部alias未解析は不明。#6/#18 |
+| INV-LOGIC | Contract Analysis | 3/5/5 | 88 | P1 | M | Souther、Z3/Zen/Dafny。[設定の整数制約で反例・差分を追試](experiments/contract-analysis/report.ja.md)。#54 |
 | SEM-PERF-03 | Purity Analysis | 3/5/5 | 88 | P1後半 | M | Code Contracts/F*、局所副作用・決定性と外部呼出し。#54のIR/診断を再利用可能なら共有。#6/#54 |
 | SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | [合成座標列](experiments/semantic-collections/report.ja.md)・[5 分野の境界検索と等差数列](experiments/value-sequences/report.ja.md)・[整列、非負、一意の合成](experiments/value-sequences/composition.ja.md)。生成式を使える検索で利得。ValueCollections への追加は保留。#58/#17/#18 |
 | OPT | Optics | 5/4/4 | 86 | P2 | M | 旧 .github#7の競合・標準with比較。INV-UPD後にも通常record・外部型で残需要がある場合。#6 |
