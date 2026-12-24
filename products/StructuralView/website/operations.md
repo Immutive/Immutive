@@ -45,7 +45,7 @@ The standalone assembler uses `https://preview.invalid/StructuralView/` as a pla
 | `/next/`, `/next/ja/` | Development build from the current checkout. |
 | `/v/1.2.3/guide/`, `/v/1.2.3/ja/guide/` | Example of a guide tied to a stable product version. |
 
-Share the address after redirection. Switching languages keeps the version. Switching versions keeps the language, page, query and fragment when available. A missing destination opens the localized home page with an explanation. Patches are sorted numerically. More than five releases are grouped by minor version. Only the latest stable release enters the sitemap.
+Share the address after redirection. Switching languages keeps the version. Switching versions keeps the language, page, query and fragment when available. A missing destination opens the localized home page with an explanation. Stable releases come first. For the same numeric version, public previews appear in descending order by stage (rc, legacy preview, beta, alpha), then by number. With more than five releases, the selector groups stable versions by minor version and public previews together. Only the latest stable release enters the sitemap.
 
 For a local archive rehearsal, add `--archive PATH` to the product staging command. Use a trusted snapshot containing `catalog.json` and the version directories. Each entry records product and documentation revisions, package IDs, size and a content digest. Assembly verifies each version and copies it to temporary storage before replacing `next`. It rejects an output larger than 850 MiB and never updates the input snapshot.
 

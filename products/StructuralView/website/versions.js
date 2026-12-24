@@ -14,7 +14,7 @@
   const current = location.pathname.slice(local.pathname.length).replace(/index\.html$/, '');
   const query = new URLSearchParams(location.search);
   const messages = note.hidden ? [] : [note.textContent];
-  const preview = id => id.includes('-preview.');
+  const preview = id => id.includes('-');
 
   function show(message) {
     messages.push(message);
