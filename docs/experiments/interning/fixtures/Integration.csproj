@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <PublishAot Condition="'$(Native)' == 'true'">true</PublishAot>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <Products>../../../../products</Products>
+    <DefineConstants>$(DefineConstants);$(Probe)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../core/*.cs;../factory/*.cs;../serialization/*.cs"/>
+    <ProjectReference Include="../factory/external/Supplier.csproj"/>
+    <ProjectReference Include="$(Products)/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
+    <ProjectReference Include="$(Products)/StructuralView/src/Immutive.Invariants/Immutive.Invariants.csproj"/>
+    <ProjectReference Include="$(Products)/StructuralView/src/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
+    <ProjectReference Include="$(Products)/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Products>../../../../../products</Products>
+    <DefineConstants Condition="'$(OnlyFactory)' == 'true'">$(DefineConstants);FACTORY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OnlyFactory)' == 'true'">
+    <Compile Include="../../core/*.cs;../../factory/General.cs"/>
+    <ProjectReference Include="../../factory/external/Supplier.csproj"/>
+    <ProjectReference Include="$(Products)/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnlyFactory)' != 'true'">
+    <ProjectReference Include="$(Products)/StructuralView/src/Immutive.Invariants/Immutive.Invariants.csproj"/>
+    <ProjectReference Include="$(Products)/StructuralView/src/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
+  </ItemGroup>
+</Project>
