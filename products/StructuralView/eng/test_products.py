@@ -48,6 +48,22 @@ class Products(TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 p.parse(json.dumps(manifest()), PROPS.replace("1.2.3", version), p.SV)
 
+    def test_prerelease_versions_can_be_planned_but_not_sent_by_legacy_route(self):
+        data = manifest()
+        data["products"][p.SV]["invariantsMinimum"] = "1.0.0-alpha.1"
+        props = PROPS.replace("1.2.3", "1.2.3-beta.1").replace("1.1.0", "1.1.0-rc.1")
+        self.assertEqual(p.parse(json.dumps(data), props, p.SV).version, "1.2.3-beta.1")
+        self.assertEqual(p.parse(json.dumps(data), props, p.INV).version, "1.1.0-rc.1")
+        with self.assertRaises(ValueError):
+            p.parse(json.dumps(data), PROPS, p.SV)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "eng").mkdir()
+            (root / p.MARKER).write_text(json.dumps(data))
+            (root / "Directory.Build.props").write_text(props)
+            with self.assertRaises(ValueError):
+                p.read(root, p.SV, tag="structuralview/v1.2.3-beta.1")
+
     def test_tag_selection(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

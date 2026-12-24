@@ -41,7 +41,7 @@
       "id": "product-tag-release",
       "state": "adopted",
       "scope": "製品別の GitHub Release 公開承認",
-      "effect": "現在の main 先端への製品タグの push でその製品と版の公開を承認する。CI が検査、添付の再取得と照合、公開を行い、成功後に Pages を更新する。",
+      "effect": "現在の main 先端への製品タグの push でその製品と版の公開を承認する。alpha.N、beta.N、rc.N は4製品に適用する。CI が検査、添付の再取得と照合、公開を行い、成功後に Pages を更新する。",
       "example": "Invariants のタグでは StructuralView も Linux と Windows で検査し、Invariants だけを公開する。",
       "revisit": "配布先、許可する版、検査要件、権限や承認単位を変更する場合。",
       "proof": "docs/release-route.md"
@@ -50,11 +50,11 @@
       "id": "immutability-delivery",
       "state": "hold",
       "scope": "Immutive.Immutability の初回配布",
-      "effect": "1.0.0-preview.1 の GitHub プレリリースはユーザーの公開判断を待つ。",
+      "effect": "既存の 1.0.0-preview.1 下書きはユーザーの公開判断を待つ。新規 alpha.N、beta.N、rc.N は共通の製品タグ公開承認に従う。",
       "example": "添付した nupkg をローカルから復元できる。非公開 RC は流用しない。",
-      "revisit": "承認後に main 先端に immutability/v1.0.0-preview.1 を作成して push した時点。安定版と NuGet.org は別途判断する。",
+      "revisit": "既存下書きは承認後に main 先端に immutability/v1.0.0-preview.1 を作成して push した時点。新規候補は正規の製品タグで承認。安定版と NuGet.org は別途判断する。",
       "proof": "docs/immutability-release.md",
-      "blocked": ["初回タグを待つ Immutability のプレリリース公開"]
+      "blocked": ["個別の公開承認タグを待つ Immutability のプレリリース公開"]
     },
     {
       "id": "distribution",

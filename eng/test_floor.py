@@ -2,7 +2,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
 if __package__:
@@ -70,10 +70,51 @@ class Dependency(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source"):
                 floor.fetch("1.0.0", self.digest)
 
+    def test_stable_floor_falls_back_to_pinned_github_release_only_on_404(self):
+        from urllib.error import HTTPError
+        with patch.object(floor, "build_opener") as create:
+            first, second = create.return_value, MagicMock()
+            create.side_effect = [first, second]
+            first.open.side_effect = HTTPError("https://api.nuget.org", 404, "missing", {}, None)
+            response = second.open.return_value.__enter__.return_value
+            response.status = 200
+            response.geturl.return_value = "https://release-assets.githubusercontent.com/download"
+            response.read.return_value = self.low.read_bytes()
+            self.assertEqual(floor.fetch("1.0.0", self.digest), self.low.read_bytes())
+            self.assertIn("releases/download/invariants/v1.0.0/", second.open.call_args.args[0])
+        with patch.object(floor, "build_opener") as create:
+            create.return_value.open.side_effect = HTTPError("https://api.nuget.org", 403, "denied", {}, None)
+            with self.assertRaises(HTTPError):
+                floor.fetch("1.0.0", self.digest)
+            self.assertEqual(create.call_count, 1)
+
+    def test_prerelease_floor_can_be_the_local_candidate_or_a_pinned_release(self):
+        path = self.root / "Immutive.Invariants.1.0.0-alpha.1.nupkg"
+        with ZipFile(path, "w") as z:
+            z.writestr("Immutive.Invariants.nuspec", "<package><metadata><id>Immutive.Invariants</id>"
+                       "<version>1.0.0-alpha.1</version></metadata></package>")
+        pin = sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(floor.minimum_package(self.root, "1.0.0-alpha.1", path), (None, None))
+        floor.prepare(self.root / "same", "1.0.0-alpha.1", path)
+        self.assertLess(floor.order("1.0.0-alpha.1"), floor.order("1.0.0-beta.1"))
+        self.assertLess(floor.order("1.0.0-rc.10"), floor.order("1.0.0"))
+        with patch.object(floor, "build_opener") as create:
+            response = create.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.geturl.return_value = "https://release-assets.githubusercontent.com/download"
+            response.read.return_value = path.read_bytes()
+            source, digest = floor.minimum_package(self.root, "1.0.0-alpha.1", self.new, digest=pin)
+            self.assertEqual(source.read_bytes(), path.read_bytes())
+            floor.prepare(self.root / "mixed", "1.0.0-alpha.1", self.new, source, digest)
+            self.assertIn("releases/download/invariants/v1.0.0-alpha.1/", create.return_value.open.call_args.args[0])
+            response.geturl.return_value = "https://unexpected.invalid"
+            with self.assertRaisesRegex(ValueError, "source"):
+                floor.fetch("1.0.0-alpha.1", pin)
+
     def test_missing_or_invalid_pin_stops_before_network(self):
         with patch.object(floor, "build_opener") as create, patch.dict(floor.os.environ, {}, clear=True):
             for version, pin in [("1.0.0", None), ("1.0.0", "0"*64), ("1.0.0", "abc"),
-                                 ("../1.0.0", self.digest), ("1.0.0-rc.1", self.digest)]:
+                                 ("../1.0.0", self.digest), ("1.0.0-rc.0", self.digest)]:
                 with self.subTest(version=version), self.assertRaises(ValueError):
                     floor.minimum_package(self.root, version, self.new, digest=pin)
             create.assert_not_called()

@@ -18,43 +18,44 @@ DESTINATIONS = ("rehearsal", "github-release", "nuget.org", "github-packages")
 
 
 def target(key, version, destination, tags):
-    """Reserve no name. Reject reuse of any stable version in the known history."""
+    """Reserve no name. Reject reuse or regression in the known product history."""
     product = route.manifest()[key]
     require(destination in DESTINATIONS and route.candidate_version(key, version), "Invalid request")
     if destination == "rehearsal":
         return None
     prefix = product["tagPrefix"]
     require(route.tag_version(key, version), "Invalid release version")
-    # The naming convention does not widen the approved destinations or products.
-    if key == route.IMM:
-        require(version == route.IMM_PREVIEW and destination == "github-release",
-                "Immutability permits only its first GitHub pre-release")
-        require(not any(t.startswith(prefix) for t in tags), "Review existing Immutability tags")
-        return prefix + version
-    require(not version.startswith("0."), "Development only")
     is_rc = destination == "github-packages"
-    pattern = route.VERSION + (r"-rc\." + route.PRERELEASE_NUMBER if is_rc else "")
-    require(re.fullmatch(pattern, version), "Unexpected channel for this version")
+    stable = "-" not in version
+    if version == route.IMM_PREVIEW:
+        require(key == route.IMM and destination == "github-release"
+                and not any(t.startswith(prefix) for t in tags), "Review existing Immutability tags")
+        return prefix + version
+    if key == route.IMM:
+        require(destination == "github-release" and not stable,
+                "Immutability stable and registry publication require separate approval")
+    if destination != "github-release" or stable:
+        require(not version.startswith("0."), "Development only")
+        pattern = route.VERSION + (r"-rc\." + route.PRERELEASE_NUMBER if is_rc else "")
+        require(re.fullmatch(pattern, version), "Unexpected channel for this version")
     if key == route.SV:
         minimum = route.read(route.ROOT / route.SV_ROOT / "eng/products.json")[key]["invariantsMinimum"]
-        require(re.fullmatch(route.VERSION, minimum) and not minimum.startswith("0."),
-                "Check the released Invariants floor")
-    known = [name[len(prefix):] for name in tags if name.startswith(prefix)]
+        require(route.tag_version(route.INV, minimum), "Check the Invariants floor")
+        if stable or is_rc:
+            require(re.fullmatch(route.VERSION, minimum) and not minimum.startswith("0."),
+                    "Check the released Invariants floor")
+    known = {name[len(prefix):] for name in tags if name.startswith(prefix)}
     legacy = {route.SV: "StructuralView", route.VC: "ValueCollections"}
     if key in legacy:
         old = json.loads((route.ROOT / "eng/cutover.json").read_bytes(), object_pairs_hook=route.unique)
         frozen = old["assets"][legacy[key]]
-        require(frozen and all(re.fullmatch("v" + route.VERSION + r"(?:-(?:alpha|rc)\.[1-9][0-9]*)?", s)
-                               for s in frozen), "Review legacy tags")
-        # These two historical preview channels predate product tags in this repository.
-        known = [v for v in known if not ("-" in v and "v" + v in frozen)]
-        known.extend(name[1:] for name in frozen if "-" not in name)
-    proposed = tuple(map(int, version.partition("-")[0].split(".")))
+        require(frozen and all(re.fullmatch("v" + route.TAG_VERSION, s) for s in frozen), "Review legacy tags")
+        known.update(name[1:] for name in frozen)
+    proposed = route.version_order(version)
     for prior in known:
-        require(re.fullmatch(route.VERSION, prior) and tuple(map(int, prior.split("."))) < proposed,
+        require(route.tag_version(key, prior) and route.version_order(prior, legacy_preview=True) < proposed,
                 f"Version conflict or unsupported tag for {key}: {prior}")
     return None if is_rc else prefix + version
-
 
 def inventory(feed, commit):
     """Use exactly the same evidence and package checks as the integrated build."""

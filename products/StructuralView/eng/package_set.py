@@ -81,7 +81,7 @@ def pack_set(source, feed, *, release_version=None, candidate_version=None):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
     current = ET.parse(source / "Directory.Build.props").findtext("PropertyGroup/Version")
     # Keep local packages out of the published cache, even for different edits of the same commit.
-    major, minor, _ = current.split(".")
+    major, minor, _ = current.partition("-")[0].split(".")
     version = release_version or candidate_version or f"{major}.{int(minor)+1}.0-dev.g{commit[:8]}.{time_ns()}"
     hashes = {}
     # Preserve the standard Release output for subsequent byte-for-byte Core rebuild checks.

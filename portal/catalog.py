@@ -42,7 +42,7 @@ def sources(commit):
 def stage(version):
     if version == "next":
         return "dev"
-    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-preview\.[1-9][0-9]*)?", version):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(?:alpha|beta|rc|preview)\.[1-9][0-9]*)?", version):
         raise ValueError(f"Not a public version: {version}")
     return "preview" if "-" in version else "stable"
 

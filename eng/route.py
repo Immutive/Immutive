@@ -259,6 +259,15 @@ def tag_version(key, version):
     return (key == IMM and version == IMM_PREVIEW) or bool(re.fullmatch(TAG_VERSION, version or ""))
 
 
+def version_order(version, *, legacy_preview=False):
+    """SemVer precedence for canonical versions; read legacy preview without emitting it."""
+    stages = "alpha|beta|rc" + ("|preview" if legacy_preview else "")
+    match = re.fullmatch(f"({VERSION})" + r"(?:-(" + stages + r")\.(" + PRERELEASE_NUMBER + r"))?", version)
+    require(match, f"Unsupported release version: {version}")
+    base, stage, number = match.groups()
+    return tuple(map(int, base.split("."))), {"alpha": 0, "beta": 1, "preview": 2, "rc": 3, None: 4}[stage], int(number or 0)
+
+
 def candidate_version(key, version):
     return (key == IMM and version == IMM_PREVIEW) or bool(re.fullmatch(CANDIDATE, version or ""))
 
@@ -269,17 +278,16 @@ def candidate(products, key, version, feed, head, tag=None):
     require(re.fullmatch(SHA, head or "") and head.strip("0"), "Expected a full candidate commit")
     product = products[key]
     if tag is not None:
-        stable = re.fullmatch(VERSION, version) and not version.startswith("0.")
-        # Naming validity alone does not authorize a channel.
-        require(tag_version(key, version) and (stable or version == IMM_PREVIEW)
+        require(tag_version(key, version) and ("-" in version or not version.startswith("0."))
                 and tag == product["tagPrefix"] + version,
                 "Unexpected release tag")
     minimum = None
     if key == SV:
         minimum = read(ROOT / SV_ROOT / "eng/products.json")[SV]["invariantsMinimum"]
-        require(re.fullmatch(VERSION, minimum), "Invalid Invariants dependency floor")
-        if tag is not None:
-            require(not minimum.startswith("0."), "Stable StructuralView needs stable Invariants")
+        require(tag_version(INV, minimum), "Invalid Invariants dependency floor")
+        if tag is not None and "-" not in version:
+            require(re.fullmatch(VERSION, minimum) and not minimum.startswith("0."),
+                    "Stable StructuralView needs stable Invariants")
     expected = {f"{p}.{version}.nupkg": p for p in product["packages"]}
     require(feed and not feed.is_symlink() and feed.is_dir() and
             {p.name for p in feed.iterdir()} == set(expected), "Unexpected candidate files")

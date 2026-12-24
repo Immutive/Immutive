@@ -2,7 +2,7 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-**初回の `immutability/v1.0.0-preview.1` はユーザーの公開判断待ち。** 現在の main 先端へのこのタグの push が、`Immutive.Immutability 1.0.0-preview.1` を GitHub プレリリースで一般試用向けに公開する承認になる。準備中にタグを作らない。初回安定版の採否と互換性基準は未決定。GitHub Packages、NuGet.org への送信や非公開 RC の転用は行わない。
+**既存の `immutability/v1.0.0-preview.1` 下書きはユーザーの公開判断待ち（旧命名の個別例外）。** 新規の Alpha・Beta・RC は[共通のタグ公開手順](release-route.md)に従い、現在の main 先端への対象タグの push で個別承認する。ここでは既存下書きの手順を保存する。 現在の main 先端へのこのタグの push が、`Immutive.Immutability 1.0.0-preview.1` を GitHub プレリリースで一般試用向けに公開する承認になる。準備中にタグを作らない。初回安定版の採否と互換性基準は未決定。GitHub Packages、NuGet.org への送信や非公開 RC の転用は行わない。
 
 ## タグと初回の下書き
 

@@ -5,7 +5,7 @@
   const {root, route} = select.dataset;
   const current = select.value;
   const ja = document.documentElement.lang === "ja";
-  const release = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-preview\.[1-9]\d*)?$/;
+  const release = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(alpha|beta|rc|preview)\.[1-9]\d*)?$/;
   const target = version => {
     const path = version === "next" ? "next/" : "v/" + version + "/";
     const url = new URL(root + path + route, location.href);
