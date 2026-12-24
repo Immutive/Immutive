@@ -12,11 +12,11 @@ internal static class EditingContracts
     {
         var owner = CSharpSyntaxTree.ParseText("""
             using Immutive.Immutability;
-            [Immutable] sealed record Owner(System.Collections.Immutable.ImmutableArray<Leaf> Items);
+            [Immutable] sealed record Owner(int Id, System.Collections.Immutable.ImmutableArray<Leaf> Items, Leaf Alias);
             """, path: "Owner.cs");
         var leaf = CSharpSyntaxTree.ParseText("""
             using Immutive.Immutability;
-            [Immutable] sealed record Leaf(int Samples);
+            [Immutable] sealed record Leaf(int Id, int Samples, Leaf? Next);
             """, path: "Leaf.cs");
         var compilation = empty.AddSyntaxTrees(owner, leaf);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new MarkerGenerator());
@@ -27,6 +27,8 @@ internal static class EditingContracts
             ("int[]", "IMM001", "array int[]"),
             ("System.Lazy<int>", "IMM002", "unverified type Lazy<int>"),
             ("System.Collections.Immutable.ImmutableArray<int>", "", ""),
+            ("int", "", ""),
+            ("int[]", "IMM001", "array int[]"),
         })
         {
             var text = leaf.GetText();
@@ -41,6 +43,13 @@ internal static class EditingContracts
             requests.Add(Verify(output.WithAnalyzers([analyzer]), leaf, id, suffix));
         }
         await Task.WhenAll(requests);
+
+        // While editing, a misplaced marker must not add an IMM002 to the compiler error.
+        var invalid = CSharpSyntaxTree.ParseText("using Immutive.Immutability; [Immutable] enum Choice { A }");
+        driver.RunGeneratorsAndUpdateCompilation(empty.AddSyntaxTrees(invalid), out var misplaced, out _);
+        if (!misplaced.GetDiagnostics().Any(d => d.Id == "CS0592") ||
+            (await misplaced.WithAnalyzers([analyzer]).GetAnalyzerDiagnosticsAsync()).Length != 0)
+            throw new Exception("Unexpected analyzer result for a misplaced marker");
 
         async Task Verify(CompilationWithAnalyzers analysis, SyntaxTree edited, string id, string reason)
         {

@@ -7,8 +7,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
-if (args is not ([_] or [_, "--measure"] or [_, "--scale"] or [_, "--cancel"]))
-    throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --scale or --cancel.");
+if (args is not ([_] or [_, "--measure"] or [_, "--scale"] or [_, "--cancel"] or [_, "--profile"]))
+    throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --profile, --scale or --cancel.");
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -86,6 +86,8 @@ try
         var template = workspace.CurrentSolution.GetProject(project.Id)!;
         if (args[1] == "--cancel")
             await Cancellation.Check(template, analyzers.Single());
+        else if (args[1] == "--profile")
+            await Reanalysis.Profile(template, analyzers);
         else if (args[1] == "--measure")
             await Reanalysis.Measure(template, analyzers, 1000, 20);
         else

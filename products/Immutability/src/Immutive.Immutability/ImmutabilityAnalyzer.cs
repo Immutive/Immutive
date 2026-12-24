@@ -210,9 +210,10 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         public void Analyze(SymbolAnalysisContext context)
         {
             var type = (INamedTypeSymbol)context.Symbol;
-            if (FindMarker(type) is not { } attribute) return;
-            var depthLimited = false;
-            var finding = Inspect(type, new(SymbolEqualityComparer.Default), 0, ref depthLimited, context.CancellationToken);
+            if (type.TypeKind == TypeKind.Enum || FindMarker(type) is not { } attribute) return;
+            var walk = new Traversal(type);
+            // A marked source declaration cannot be one of the referenced framework containers.
+            var finding = InspectMembers(type, 0, ref walk, context.CancellationToken);
             if (finding.Severity == State.Verified) return;
             // The first partial declaration may be generated, which would suppress the diagnostic.
             var declaration = attribute.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken)
@@ -222,23 +223,32 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 location, type.Name, finding.Path(type.Name), finding.Reason));
         }
 
-        private Finding Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth,
-            ref bool depthLimited, CancellationToken token)
+        // Scalar-only roots never need a visited set. On the first graph edge,
+        // count the root too, so cycles and the 4,096-type budget stay unchanged.
+        private struct Traversal(INamedTypeSymbol root)
+        {
+            private Dictionary<ITypeSymbol, int>? depths;
+            public bool DepthLimited;
+            public Dictionary<ITypeSymbol, int> Depths =>
+                depths ??= new(SymbolEqualityComparer.Default) { [root] = 0 };
+        }
+
+        private Finding Inspect(ITypeSymbol symbol, int depth, ref Traversal walk, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             if (depth >= 64)
             {
-                depthLimited = true;
+                walk.DepthLimited = true;
                 return new(State.Unknown, "depth limit 64");
             }
-            if (symbol.TypeKind == TypeKind.Enum || scalars.Contains(symbol) ||
-                symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char
+            if (symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char
                 or SpecialType.System_Byte or SpecialType.System_SByte
                 or SpecialType.System_Int16 or SpecialType.System_UInt16
                 or SpecialType.System_Int32 or SpecialType.System_UInt32
                 or SpecialType.System_Int64 or SpecialType.System_UInt64
                 or SpecialType.System_Single or SpecialType.System_Double
-                or SpecialType.System_Decimal or SpecialType.System_String)
+                or SpecialType.System_Decimal or SpecialType.System_String ||
+                symbol.TypeKind == TypeKind.Enum || scalars.Contains(symbol))
                 return default;
             if (symbol is IArrayTypeSymbol) return new(State.Mutable, "array", symbol);
             if (symbol is ITypeParameterSymbol) return new(State.Unknown, "unbound type parameter", symbol);
@@ -246,33 +256,38 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             var definition = type.OriginalDefinition;
             if (mutable.Contains(definition)) return new(State.Mutable, "mutable collection", type);
             var contract = definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition);
-            // The root marker was already checked in Analyze.
-            if (!contract && depth != 0 && FindMarker(type) is null)
+            if (!contract && FindMarker(type) is null)
             {
                 if (!IsAssumed(type)) return new(State.Unknown, "unverified type", type);
                 contract = true;
             }
             // A shorter path can reveal new findings only after a depth cutoff.
             // Revisiting an existing type never consumes a new slot.
+            var depths = walk.Depths;
             if (depths.TryGetValue(type, out var prior))
             {
-                if (!depthLimited || prior <= depth) return default;
+                if (!walk.DepthLimited || prior <= depth) return default;
             }
             else if (depths.Count >= 4096) return new(State.Unknown, "type limit 4096");
             depths[type] = depth;
+            if (!contract) return InspectMembers(type, depth, ref walk, token);
+
+            // A contract covers the wrapper only, never the key, value, priority, or outer type arguments.
             Finding result = default;
-            if (contract)
-            {
-                // A contract covers the wrapper only, never the key, value, priority, or outer type arguments.
-                for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
-                    for (var i = 0; i < current.TypeArguments.Length; ++i)
-                    {
-                        var child = Inspect(current.TypeArguments[i], depths, depth + 1, ref depthLimited, token);
-                        if (child.Severity > result.Severity) result = child.At(current.TypeParameters[i]);
-                        if (result.Severity == State.Mutable) return result;
-                    }
-                return result;
-            }
+            for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
+                for (var i = 0; i < current.TypeArguments.Length; ++i)
+                {
+                    var child = Inspect(current.TypeArguments[i], depth + 1, ref walk, token);
+                    if (child.Severity > result.Severity) result = child.At(current.TypeParameters[i]);
+                    if (result.Severity == State.Mutable) return result;
+                }
+            return result;
+        }
+
+        private Finding InspectMembers(INamedTypeSymbol type, int depth, ref Traversal walk, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Finding result = default;
             if (type.TypeKind != TypeKind.Struct)
             {
                 if (type.TypeKind != TypeKind.Class) result = new(State.Unknown, "unverified type", type);
@@ -288,7 +303,8 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                         IsPartialDefinition: false, AddMethod.IsImplicitlyDeclared: true })
                     return new Finding(State.Mutable, "field-like event").At(member);
                 if (member is not IFieldSymbol { IsStatic: false } field) continue;
-                var source = SourceMember(field);
+                // Resolve the source of a readonly field only for a reported path.
+                var source = field.IsReadOnly ? null : SourceMember(field);
                 Finding child = field switch
                 {
                     { RefKind: RefKind.Ref } => new(State.Mutable, "writable ref"),
@@ -299,9 +315,9 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     { IsReadOnly: false } when source is IPropertySymbol => new(State.Mutable, "writable backing field"),
                     { IsReadOnly: false } => new(State.Mutable, "writable field"),
                     { RefKind: not RefKind.None } => new(State.Unknown, "readonly reference"),
-                    _ => Inspect(field.Type, depths, depth + 1, ref depthLimited, token)
+                    _ => Inspect(field.Type, depth + 1, ref walk, token)
                 };
-                if (child.Severity > result.Severity) result = child.At(source);
+                if (child.Severity > result.Severity) result = child.At(source ?? SourceMember(field));
                 if (result.Severity == State.Mutable) break;
             }
             return result;
