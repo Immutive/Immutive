@@ -3,25 +3,25 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 
 // One annotated type per line. The suffix is the reference label, independent of the analyzer.
-// LC-MS: a sealed report can still alias a mutable spectrum through a peak.
-[Immutable] public sealed record Peak(double Area, double[] Spectrum); // M
-[Immutable] public sealed record FrozenPeak(double Area, ImmutableArray<double> Spectrum); // S
-[Immutable] public sealed record Result(string Sample, ImmutableArray<Peak> Peaks); // M
-[Immutable] public sealed record FrozenResult(string Sample, ImmutableArray<FrozenPeak> Peaks); // S
-[Immutable] public sealed record Calibration(ImmutableDictionary<string, double[]> Curves); // M
-[Immutable] public sealed record FrozenCalibration(ImmutableDictionary<string, ImmutableArray<double>> Curves); // S
-[Immutable] public sealed class Chromatogram { public double[] Counts { get; } = [1]; } // M
-[Immutable] public sealed class FrozenChromatogram { public ImmutableArray<double> Counts { get; } = [1]; } // S
+// A sealed report can still alias a mutable daily capacity array in a team.
+[Immutable] public sealed record Team(double Load, double[] Capacity); // M
+[Immutable] public sealed record FrozenTeam(double Load, ImmutableArray<double> Capacity); // S
+[Immutable] public sealed record Result(string Office, ImmutableArray<Team> Teams); // M
+[Immutable] public sealed record FrozenResult(string Office, ImmutableArray<FrozenTeam> Teams); // S
+[Immutable] public sealed record StaffRoster(ImmutableDictionary<string, double[]> Shifts); // M
+[Immutable] public sealed record FrozenStaffRoster(ImmutableDictionary<string, ImmutableArray<double>> Shifts); // S
+[Immutable] public sealed class DailyTraffic { public double[] Counts { get; } = [1]; } // M
+[Immutable] public sealed class FrozenDailyTraffic { public ImmutableArray<double> Counts { get; } = [1]; } // S
 
-// Sample tracking and quality control.
-[Immutable] public sealed class Batch { public List<string> Vials { get; } = []; } // M
-[Immutable] public sealed class FrozenBatch { public ImmutableList<string> Vials { get; } = []; } // S
-[Immutable] public sealed class Limits { public decimal Tolerance { get; set; } } // M
-[Immutable] public sealed class FrozenLimits { public decimal Tolerance { get; init; } } // S
+// Task scheduling and queue ownership.
+[Immutable] public sealed class Batch { public List<string> Tasks { get; } = []; } // M
+[Immutable] public sealed class FrozenBatch { public ImmutableList<string> Tasks { get; } = []; } // S
+[Immutable] public sealed class Limits { public decimal Allowance { get; set; } } // M
+[Immutable] public sealed class FrozenLimits { public decimal Allowance { get; init; } } // S
 [Immutable] public sealed class Counter { public int Accepted; } // M
 [Immutable] public sealed class FrozenCounter { public readonly int Accepted = 1; } // S
-[Immutable] public sealed record WorkQueue(Queue<string> Samples); // M
-[Immutable] public sealed record FrozenWorkQueue(ImmutableQueue<string> Samples); // S
+[Immutable] public sealed record WorkQueue(Queue<string> Tickets); // M
+[Immutable] public sealed record FrozenWorkQueue(ImmutableQueue<string> Tickets); // S
 
 // Inventory and event processing.
 [Immutable] public sealed class Inventory { public Dictionary<string, int> Stock { get; } = []; } // M
@@ -34,13 +34,13 @@ using System.Collections.Immutable;
 [Immutable] public sealed record FrozenPayload(ImmutableList<ImmutableArray<byte>> Frames); // S
 
 // The declaration alone does not identify the concrete representation.
-[Immutable] public sealed record TraceView(IReadOnlyList<double> Values); // U
+[Immutable] public sealed record ShiftView(IReadOnlyList<double> Values); // U
 [Immutable] public sealed class Export { public object Format { get; init; } = "csv"; } // U
-[Immutable] public sealed class SampleInfo { public IReadOnlyDictionary<string, string> Labels { get; init; } = ImmutableDictionary<string, string>.Empty; } // U
-[Immutable] public sealed record Instrument<T>(T Configuration); // U
+[Immutable] public sealed class WorkerInfo { public IReadOnlyDictionary<string, string> Labels { get; init; } = ImmutableDictionary<string, string>.Empty; } // U
+[Immutable] public sealed record Preference<T>(T Configuration); // U
 
 // Different policies: static checks need not capture these semantic or lifetime properties.
 [Immutable] public sealed class Memo { private string cache; public string Label => cache ??= "ok"; } // X
 [Immutable] public sealed class LiveClock { public DateTime Timestamp => DateTime.UtcNow; } // X
 [Immutable] public sealed class Publication { public Publication(Action<Publication> register) => register(this); } // X
-[Immutable] public sealed class OwnedTrace { private readonly double[] data; public OwnedTrace(double[] source) => data = (double[])source.Clone(); public double At(int index) => data[index]; } // X
+[Immutable] public sealed class OwnedHours { private readonly double[] data; public OwnedHours(double[] source) => data = (double[])source.Clone(); public double At(int index) => data[index]; } // X

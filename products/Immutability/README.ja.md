@@ -62,7 +62,7 @@ dotnet build Demo.csproj --no-restore
 
 `OptedIn` と `View` のメンバーを `ImmutableArray<int>` に変更し、もう一度ビルドすると両方の警告が消えます。要素も検査するため、`ImmutableArray<byte>` は無警告ですが、`ImmutableArray<byte[]>` には IMM001 が出ます。
 
-**ネストした型を直す例**　`[Immutable]` を付けた2つのレコード `Run` と `Peak` があり、`Run.Peaks` が `ImmutableArray<Peak>`、`Peak.Samples` が `double[]` だとします。`Run` の警告にある `Run.Peaks<T>.Samples` の `<T>` は、コレクションの要素型 `Peak` を指します。`Samples` を `ImmutableArray<double>` に変更し、計測時の配列 `samples` から `ImmutableArray.CreateRange(samples)` でコピーを作ります。元の配列が再利用されても、保存した測定値は変わりません。
+**ネストした型を直す例**　`[Immutable]` を付けた2つのレコード `Job` と `Team` があり、`Job.Teams` が `ImmutableArray<Team>`、`Team.Targets` が `double[]` だとします。`Job` の警告にある `Job.Teams<T>.Targets` の `<T>` は、コレクションの要素型 `Team` を指します。`Targets` を `ImmutableArray<double>` に変更し、週ごとの目標値を入れた配列 `targets` から `ImmutableArray.CreateRange(targets)` でコピーを作ります。元の配列が再利用されても、保存した目標値は変わりません。
 
 既存のプロジェクトでは上記の `PackageReference` を追加し、既存の復元元にローカルフォルダーを追加してください。例の `--source` は、このプロジェクトの復元元を1か所に限定します。
 

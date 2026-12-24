@@ -150,7 +150,7 @@ def diagnose(directory, package, output, extended, *, echo=True):
                     or not declaration.startswith("[Immutable]")):
                 raise ValueError("Unexpected diagnostic location or severity: " + str(entry))
             path = {"Deployment": "Deployment.Regions<TValue>.Hosts", "History": "History.Undo<T>.Tags",
-                    "Result": "Result.Peaks<T>.Spectrum"}.get(name)
+                    "Result": "Result.Teams<T>.Capacity"}.get(name)
             if path and " at " + path + " (" not in entry["message"]["text"]:
                 raise ValueError("Unexpected cause: " + str(entry))
         findings[case].append(entry["ruleId"])

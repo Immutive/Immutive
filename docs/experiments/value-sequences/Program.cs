@@ -7,7 +7,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Oracle.Run();
 DomainCases.Run();
 Interop.Run();
-if (args.Length != 0) Bench.Run(args);
+Composition.Run();
+if (args is ["thresholds", var rounds, var path]) ThresholdBench.Run(int.Parse(rounds), path);
+else if (args.Length != 0) Bench.Run(args);
 
 #if MISUSE
 var sorted = ValueSortedSequence<int>.FromSorted([1, 2, 2]);

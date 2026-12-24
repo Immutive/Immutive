@@ -42,19 +42,19 @@ internal static class Reanalysis
         int models, int parents)
     {
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(),
-            "Measurements", "Measurements", LanguageNames.CSharp, compilationOptions: template.CompilationOptions,
+            "WorkingHours", "WorkingHours", LanguageNames.CSharp, compilationOptions: template.CompilationOptions,
             parseOptions: template.ParseOptions, metadataReferences: template.MetadataReferences,
             analyzerReferences: marker is null ? template.AnalyzerReferences : []));
         if (marker is not null)
             workspace.AddDocument(project.Id, "Immutive.ImmutableAttribute.g.cs", marker);
         var sources = Enumerable.Range(0, models - 1).Select(n => n < parents
-            ? $"[Immutable] sealed record Batch{n}(ImmutableArray<Peak> Peaks);"
-            : $"[Immutable] sealed record Reading{n}(int Id, double Value);");
+            ? $"[Immutable] sealed record Batch{n}(ImmutableArray<Team> Teams);"
+            : $"[Immutable] sealed record Booking{n}(int Id, double Value);");
         workspace.AddDocument(project.Id, "Batches.cs", SourceText.From(
             "using System.Collections.Immutable;\nusing Immutive.Immutability;\n" + string.Join("\n", sources)));
-        var doc = workspace.AddDocument(project.Id, "Peak.cs", SourceText.From(
+        var doc = workspace.AddDocument(project.Id, "Team.cs", SourceText.From(
             "using System.Collections.Generic;\nusing System.Collections.Immutable;\nusing Immutive.Immutability;\n" +
-            $"[Immutable] sealed record Peak({Clean} Points);"));
+            $"[Immutable] sealed record Team({Clean} Shifts);"));
         workspace.OpenDocument(doc.Id);
         return (workspace, doc.Id);
     }
@@ -82,12 +82,12 @@ internal static class Reanalysis
         var allocated = GC.GetTotalAllocatedBytes(true) - bytes;
 
         var issues = diagnostics.Where(d => d.Severity >= DiagnosticSeverity.Warning).ToArray();
-        var peak = await workspace.CurrentSolution.GetDocument(id)!.GetSyntaxTreeAsync();
+        var team = await workspace.CurrentSolution.GetDocument(id)!.GetSyntaxTreeAsync();
         var expected = new Dictionary<string, string>();
         if (measure && Types[index] != Clean)
         {
-            expected.Add("Peak", "Peak.Points");
-            for (int n = 0; n < parents; n++) expected.Add($"Batch{n}", $"Batch{n}.Peaks<T>.Points");
+            expected.Add("Team", "Team.Shifts");
+            for (int n = 0; n < parents; n++) expected.Add($"Batch{n}", $"Batch{n}.Teams<T>.Shifts");
         }
         foreach (var issue in issues)
         {
@@ -96,9 +96,9 @@ internal static class Reanalysis
             var position = issue.Location.GetLineSpan().StartLinePosition;
             if (!expected.Remove(name, out var path) || issue.Id != (index == 0 ? "IMM001" : "IMM002")
                 || position.Character != 26
-                || (name == "Peak"
-                    ? issue.Location.SourceTree != peak || position.Line != 3
-                    : issue.Location.SourceTree == peak || position.Line != 2 + int.Parse(name[5..]))
+                || (name == "Team"
+                    ? issue.Location.SourceTree != team || position.Line != 3
+                    : issue.Location.SourceTree == team || position.Line != 2 + int.Parse(name[5..]))
                 || issue.Severity != DiagnosticSeverity.Warning ||
                 !issue.GetMessage().EndsWith($" at {path} ({reason})", StringComparison.Ordinal))
                 throw new InvalidOperationException(issue.ToString());
