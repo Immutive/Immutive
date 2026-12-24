@@ -61,12 +61,12 @@ Check [`StructureValue.Status`](../api/structurevalue/#member-status) before int
 | The requested key is absent | `Missing` | Check the requested ID. |
 | A parent was null | `NullAncestor` | Inspect the parent. |
 | The field itself is null | `Present` | Handle the null value. |
-| A sensor reported an error | `Present` | Inspect the error stored in the field. |
+| A job service reported an error | `Present` | Inspect the error stored in the field. |
 | A getter threw | Exception when evaluated | Fix the input or rule and start a new evaluation. Reusing the result can repeat the failure. |
 
-A sensor goes from `Error("OFFLINE")` to a valid zero. [Run this check](../core/#start). `old.Status` is **Present** and `recovered` is **true**.
+A job service goes from `Error("OFFLINE")` to a valid zero. [Run this check](../core/#start). `old.Status` is **Present** and `recovered` is **true**.
 
-<details><summary>Check the sensor’s reported state in C#</summary>
+<details><summary>Check the job service’s reported state in C#</summary>
 {{code:coreState}}
 </details>
 

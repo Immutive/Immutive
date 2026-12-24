@@ -61,12 +61,12 @@ C、A の順に X 座標を要求します。入力にあるのは A と B だ�
 | 指定したキーの要素がない | `Missing` | 要求した ID を確認 |
 | 途中の親が null | `NullAncestor` | 親の値を確認 |
 | 項目自体が null | `Present` | 到達した値を null として処理 |
-| センサーがエラーを報告 | `Present` | 項目に記録されたエラーを確認 |
+| ジョブサービスがエラーを報告 | `Present` | 項目に記録されたエラーを確認 |
 | 取得関数が例外を投げた | 評価時に例外 | 入力や規則を直して再評価。同じ結果を使うと同じ失敗が返る場合がある |
 
-[実行例](../core/#start)ではセンサーの `Error("OFFLINE")` が正常値の 0 に変わります。`old.Status` は **Present**、`recovered` は **true** です。
+[実行例](../core/#start)ではジョブサービスの `Error("OFFLINE")` が正常値の 0 に変わります。`old.Status` は **Present**、`recovered` は **true** です。
 
-<details><summary>センサーが報告した状態を確認する C# コード</summary>
+<details><summary>ジョブサービスが報告した状態を確認する C# コード</summary>
 {{code:coreState}}
 </details>
 

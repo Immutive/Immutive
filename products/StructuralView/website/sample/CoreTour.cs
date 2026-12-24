@@ -182,11 +182,11 @@ internal static class CoreTour
     private static void ValueStates(TextWriter? output)
     {
         // <snippet coreState>
-        var reading = StructureSchema.Define<StructureReportValue<int>>(
-            "sensor", b => b.Scalar("reading", r => r));
+        var queue = StructureSchema.Define<StructureReportValue<int>>(
+            "jobs", b => b.Scalar("pendingCount", r => r));
         var error = new StructureReportValue<int>.Error("OFFLINE");
         var online = new StructureReportValue<int>.Value(0);
-        var diff = reading.Compare(error, online);
+        var diff = queue.Compare(error, online);
         var old = diff.Before.Values.Single();
         var recovered = old.Value is StructureReportValue<int>.Error
             && diff.After.Values.Single().Value is StructureReportValue<int>.Value;
@@ -195,10 +195,10 @@ internal static class CoreTour
         Check(diff.Changes.Single().Kind == StructureChangeKind.Modified);
         var pending = new StructureReportValue<int>.Unavailable("WAIT");
         var text = new StructureReportValue<int>.Text("0");
-        Check(reading.Read(pending).Values.Single() is
+        Check(queue.Read(pending).Values.Single() is
             { Status: StructureValueStatus.Present, Value: StructureReportValue<int>.Unavailable });
-        Check(reading.Compare(text, online).ForDisplay(new()).After.Values.Single().HasDisplayCollision);
-        output?.WriteLine($"Sensor: {old.Status}, recovered = {recovered}");
+        Check(queue.Compare(text, online).ForDisplay(new()).After.Values.Single().HasDisplayCollision);
+        output?.WriteLine($"Jobs: {old.Status}, recovered = {recovered}");
     }
 
     private static void Output(TextWriter? output, Data before, Data after)
