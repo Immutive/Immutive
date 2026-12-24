@@ -88,13 +88,20 @@ static partial class Program
     private static WeakReference Temporary(InterningContext context, int number)
         => new(context.Intern(new Probe(number)));
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (Probe, WeakReference, Probe, WeakReference) SeedCollisions(InterningContext context)
+    {
+        // Do not let a GC during insertion remove the middle slot before we start the test.
+        var values = Enumerable.Range(1, 4).Select(i => context.Intern(new Probe(i))).ToArray();
+        var result = (values[0], new WeakReference(values[1]), values[2], new WeakReference(values[3]));
+        GC.KeepAlive(values);
+        return result;
+    }
+
     private static void DeadCollisions()
     {
         var context = InterningContext.CreateWeak();
-        var tail = context.Intern(new Probe(1));
-        var middle = Temporary(context, 2);
-        var kept = context.Intern(new Probe(3));
-        var head = Temporary(context, 4);
+        var (tail, middle, kept, head) = SeedCollisions(context);
         AwaitRelease(head, middle);
         Check(context.Inspect<Probe>().Entries == 4);
         Throws<Failure>(() => context.GetOrAdd<Probe, Key>(new(1, fault: Fault.Match)));

@@ -12,13 +12,13 @@ internal readonly record struct Parts(int Symbol, Node? Left, Node? Right)
     internal static Parts Of(Node value) => new(value.Symbol, value.Left, value.Right);
 }
 
-internal sealed class Deep : IEqualityComparer<Node>, IAlternateEqualityComparer<Parts, Node>
+internal sealed class Deep(bool shortcut = false) : IEqualityComparer<Node>, IAlternateEqualityComparer<Parts, Node>
 {
 #if COUNT_VISITS
     internal static long Hashes, Comparisons;
 #endif
     public bool Equals(Node? x, Node? y) =>
-        x == null || y == null ? x == y : Equals(Parts.Of(x), y);
+        (shortcut && ReferenceEquals(x, y)) || (x == null || y == null ? x == y : Equals(Parts.Of(x), y));
 
     public bool Equals(Parts k, Node v)
     {
@@ -123,14 +123,18 @@ internal sealed class Trees
     // The same (remaining height, symbol) denotes the same subtree for this workload.
     internal static int Verify(object[] roots, int count, int depth, int arity, int classes, bool canonical)
     {
-        var nodes = new HashSet<Node>(ReferenceEqualityComparer.Instance);
+        var nodes = new Dictionary<Node, (int Height, int Symbol)>(ReferenceEqualityComparer.Instance);
         var representatives = new Dictionary<(int, int), Node>();
         void Visit(Node? x, int height, int expected)
         {
             if (x == null || x.Symbol != expected) throw new Exception("Unexpected node");
             if (canonical && !representatives.TryAdd((height,expected), x) &&
                 !ReferenceEquals(representatives[(height,expected)], x)) throw new Exception("Two representatives");
-            if (!nodes.Add(x)) return;
+            if (!nodes.TryAdd(x, (height, expected)))
+            {
+                if (nodes[x] != (height, expected)) throw new Exception("Different subtrees were merged");
+                return;
+            }
             if (height == 1)
             {
                 if (x.Left != null || x.Right != null) throw new Exception("Expected leaf");

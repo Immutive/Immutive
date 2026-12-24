@@ -17,7 +17,7 @@ internal static class Edits
         int matches = 0, expected = 0;
         var startBytes = GC.GetAllocatedBytesForCurrentThread();
         var start = Stopwatch.GetTimestamp();
-        var deep = new Deep();
+        var deep = new Deep(shortcut: true);
         var ctx = mode == "bound" ? InterningContext.CreateStrong() : null;
         var a = ctx == null ? default : Node.Bind(ctx, input[0]);
         var b = ctx == null ? default : Node.Bind(ctx, input[1]);
