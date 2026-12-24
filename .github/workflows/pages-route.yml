@@ -14,6 +14,11 @@ jobs:
     if: github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 32
+    # A rerun can keep earlier archives. A deploy-only retry must use the gate's attempt.
+    env:
+      PAGES_ARCHIVE: github-pages-${{ github.run_attempt }}
+    outputs:
+      archive: ${{ env.PAGES_ARCHIVE }}
     permissions:
       contents: read
       actions: read
@@ -59,6 +64,7 @@ jobs:
           python3 -B portal/production.py preflight artifacts/project --commit "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
+          name: ${{ env.PAGES_ARCHIVE }}
           path: artifacts/project
   deploy:
     needs: gate
@@ -86,6 +92,8 @@ jobs:
           test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        with:
+          artifact_name: ${{ needs.gate.outputs.archive }}
   hosted:
     needs: deploy
     runs-on: ubuntu-latest
