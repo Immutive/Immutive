@@ -128,7 +128,7 @@ def check_versions(page, root, base, product, lang, section=""):
             raise AssertionError(f"{product} has the wrong version order")
         if version == "next":
             expect(page.locator("#version-note")).to_contain_text("main")
-        elif "-preview." in version:
+        elif "-" in version:
             expect(page.locator("#version-note")).to_contain_text(
                 "公開プレビュー" if locale else "public preview", ignore_case=True)
 
@@ -138,7 +138,7 @@ def check_versions(page, root, base, product, lang, section=""):
         return
     expect(select).to_be_enabled()
     # Check one example of each channel, even as the archive grows.
-    preview = next((v for v in versions if "-preview." in v), None)
+    preview = next((v for v in versions if "-" in v), None)
     if preview and preview != versions[0]:
         select.select_option(preview)
         landed(preview)

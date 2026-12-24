@@ -196,7 +196,7 @@ class Publication(unittest.TestCase):
 
     def test_minor_aliases_follow_highest_stable_patch_and_preserve_history(self):
         self.versions["ValueCollections"] = {
-            "1.2.1": "a" * 40, "1.2.10": "b" * 40, "1.2.9": "c" * 40, "1.3.0-preview.1": "d" * 40,
+            "1.2.1": "a" * 40, "1.2.10": "b" * 40, "1.2.9": "c" * 40, "1.3.0-rc.1": "d" * 40,
             "1.1.0": "e" * 40}
         self.versions["Invariants"] = {"1.0.0-preview.1": "a" * 40}
         with patch.object(history, "generate", side_effect=views.render_product):

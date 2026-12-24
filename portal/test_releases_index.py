@@ -19,6 +19,15 @@ class VersionOrder(unittest.TestCase):
                          "3.0.0-preview.2", "2.10.0-preview.8", "next"],
         })
 
+    def test_canonical_channels_and_numeric_order_keep_latest_stable(self):
+        versions = ["2.0.0-alpha.10", "2.0.0-alpha.2", "2.0.0-beta.1", "2.0.0-rc.1",
+                    "2.0.0-rc.10", "1.0.0", "1.9.0"]
+        self.assertEqual(index.catalog(dict.fromkeys(versions, "sha")), {
+            "latest": "1.9.0",
+            "versions": ["1.9.0", "1.0.0", "2.0.0-rc.10", "2.0.0-rc.1", "2.0.0-beta.1",
+                         "2.0.0-alpha.10", "2.0.0-alpha.2", "next"]})
+        self.assertIsNone(index.catalog({"0.5.0-alpha.1": "sha"})["latest"])
+
     def test_no_stable_release(self):
         self.assertEqual(index.catalog({}), {"latest": None, "versions": ["next"]})
         self.assertEqual(index.catalog({"0.1.0-preview.1": "sha"}),
@@ -89,7 +98,19 @@ class Discovery(unittest.TestCase):
                 index.published(self.main)
             self.git("tag", "valuecollections/v1.0.3-rc.1")
             self.fetch.return_value = json.dumps([release("valuecollections/v1.0.3-rc.1", preview=True)])
-            with self.assertRaisesRegex(ValueError, "Unsupported public version"):
+            self.assertEqual(index.published(self.main)["ValueCollections"], {"1.0.3-rc.1": self.main})
+
+    def test_public_prerelease_requires_matching_flag_and_ignores_draft(self):
+        for stage in ("alpha", "beta", "rc"):
+            version = "1.0.0-" + stage + ".1"
+            tag = "immutability/v" + version
+            self.git("tag", tag)
+            self.fetch.return_value = json.dumps([release(tag, preview=True)])
+            self.assertEqual(index.published(self.main)["Immutability"], {version: self.main})
+            self.fetch.return_value = json.dumps([release(tag, preview=True, draft=True)])
+            self.assertEqual(index.published(self.main)["Immutability"], {})
+            self.fetch.return_value = json.dumps([release(tag)])
+            with self.assertRaisesRegex(ValueError, "Wrong release channel"):
                 index.published(self.main)
 
     def test_reject_inconsistent_or_repeated_releases(self):

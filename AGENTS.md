@@ -27,7 +27,7 @@
 ## GitHub Releases
 
 - [製品別の公開手順](docs/release-route.md)に従い、製品の版と日英の `releases/<タグ名>.md` を同じ PR で確認する。現在の main 先端への製品タグの push がその製品・版の GitHub Release 公開承認になる。検査、下書きへの添付と照合、公開、再取得を CI が行う。
-- 開発や検査のために公開タグを作らない。[Immutability の初回タグ](docs/immutability-release.md)は公開の明示承認を待つ。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
+- 開発や検査のために公開タグを作らない。[Immutability の旧下書き](docs/immutability-release.md)は公開の明示承認を待つ。新規の alpha.N、beta.N、rc.N は4製品共通の承認タグ経路を使う。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
 
 ## Web サイトの変更
 

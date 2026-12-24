@@ -24,7 +24,7 @@ def passed_diagnostics(row):
 
 
 class Destinations(unittest.TestCase):
-    def test_only_the_reviewed_immutability_preview_goes_to_github_releases(self):
+    def test_legacy_preview_exception_is_only_for_immutability(self):
         version = "1.0.0-preview.1"
         tag = "immutability/v" + version
         self.assertEqual(rr.target(route.IMM, version, "github-release", ["valuecollections/v1.0.3"]), tag)
@@ -36,7 +36,6 @@ class Destinations(unittest.TestCase):
             (route.IMM, version, "github-release", ["immutability/v1.0.0"]),
             (route.IMM, version, "github-release", ["immutability/v1.0.0-preview.2"]),
             (route.IMM, "1.0.0-preview.2", "github-release", []),
-            (route.IMM, "1.0.0-rc.1", "github-release", []),
             (route.VC, version, "rehearsal", []),
             (route.VC, version, "github-release", []),
             (route.INV, version, "github-release", []),
@@ -45,15 +44,15 @@ class Destinations(unittest.TestCase):
             with self.subTest(key=key, version=number, destination=destination, tags=tags), self.assertRaises(ValueError):
                 rr.target(key, number, destination, tags)
 
-    def test_naming_does_not_expand_distribution(self):
+    def test_all_prerelease_stages_publish_only_to_github_releases(self):
         for key in route.PRODUCTS:
             for suffix in ("alpha.1", "beta.1", "rc.1"):
                 version = "1.2.3-" + suffix
                 with self.subTest(key=key, version=version):
                     self.assertIsNone(rr.target(key, version, "rehearsal", []))
-                    for destination in ("github-release", "nuget.org"):
-                        with self.assertRaises(ValueError):
-                            rr.target(key, version, destination, [])
+                    self.assertEqual(rr.target(key, version, "github-release", []), key + "/v" + version)
+                    with self.assertRaises(ValueError):
+                        rr.target(key, version, "nuget.org", [])
                     if suffix != "rc.1" or key == route.IMM:
                         with self.assertRaises(ValueError):
                             rr.target(key, version, "github-packages", [])
@@ -70,8 +69,25 @@ class Destinations(unittest.TestCase):
     def test_imported_prereleases_do_not_block_the_next_stable_version(self):
         tags = ["valuecollections/v" + v for v in ["0.1.0-alpha.1", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.0.2"]]
         self.assertEqual(rr.target(route.VC, "1.0.3", "github-release", tags), "valuecollections/v1.0.3")
+        self.assertEqual(rr.target(route.VC, "1.0.3", "github-release",
+                                  tags + ["valuecollections/v1.0.3-rc.2"]), "valuecollections/v1.0.3")
+
+    def test_prerelease_progression_is_numeric_and_per_product(self):
+        prefix = "invariants/v"
+        versions = ["0.5.0-alpha.1", "0.5.0-alpha.2", "0.5.0-beta.1", "0.5.0-rc.1", "0.5.0-rc.10",
+                    "1.0.0-alpha.1", "1.0.0-rc.1", "1.0.0"]
+        for i, version in enumerate(versions):
+            prior = [prefix + v for v in versions[:i]]
+            self.assertEqual(rr.target(route.INV, version, "github-release", prior), prefix + version)
+            for blocked in versions[i:]:
+                with self.subTest(version=version, prior=blocked), self.assertRaises(ValueError):
+                    rr.target(route.INV, version, "github-release", prior + [prefix + blocked])
+        self.assertEqual(rr.target(route.IMM, "1.0.0-rc.1", "github-release",
+                                  ["immutability/v" + route.IMM_PREVIEW]), "immutability/v1.0.0-rc.1")
         with self.assertRaises(ValueError):
-            rr.target(route.VC, "1.0.3", "github-release", tags + ["valuecollections/v1.0.3-rc.2"])
+            rr.target(route.IMM, "1.0.0-beta.1", "github-release", ["immutability/v" + route.IMM_PREVIEW])
+        self.assertEqual(rr.target(route.INV, "0.1.0-alpha.1", "github-release",
+                                  ["valuecollections/v9.9.9"]), "invariants/v0.1.0-alpha.1")
 
     def test_old_duplicate_and_cross_channel(self):
         for key, version, where, tags in [

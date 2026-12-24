@@ -80,7 +80,8 @@ class TagRelease(unittest.TestCase):
         self.assertEqual(h.selection(TAG, []), (route.IMM, route.IMM_PREVIEW))
         self.assertEqual(h.selection("valuecollections/v1.0.3", []), (route.VC, "1.0.3"))
         self.assertEqual(h.selection("invariants/v1.0.0", []), (route.INV, "1.0.0"))
-        for tag in ["valuecollections/v1.0.2", "invariants/v1.0.0-rc.1", "unknown/v1.0.0", TAG + "/../x",
+        self.assertEqual(h.selection("invariants/v1.0.0-rc.1", []), (route.INV, "1.0.0-rc.1"))
+        for tag in ["valuecollections/v1.0.2", "invariants/v1.0.0-rc.0", "unknown/v1.0.0", TAG + "/../x",
                     "immutability/v1.0.0", "immutability/v1.0.0-preview.2", "v1.0.0", "immutability"]:
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 h.selection(tag, [])
@@ -101,6 +102,41 @@ class TagRelease(unittest.TestCase):
         self.publish()
         self.assertEqual(len(self.api.writes), 2)
         self.assertEqual(len(self.api.data), 3)
+
+    def test_every_canonical_stage_publishes_as_non_latest_after_readback(self):
+        from eng.test_route import Boundaries
+        self.rules = route.manifest()
+        for key, spec in self.rules.items():
+            for stage in ("alpha", "beta", "rc"):
+                version = ("0.5.0-" if key in (route.SV, route.INV) else "2.0.0-") + stage + ".1"
+                tag = spec["tagPrefix"] + version
+                api = GitHub()
+                api.refs[0]["ref"] = "refs/tags/" + tag
+                feed = Boundaries.create_feed(self, key, version, SHA)
+                rows = [dict(product=key, version=version, id=name,
+                             sha256=sha256((feed / f"{name}.{version}.nupkg").read_bytes()).hexdigest(),
+                             commit=SHA, publication=False, stage="candidate", checks={})
+                        for name in spec["packages"]]
+                runner = self.root / (key + "-" + stage)
+                with patch.object(rr, "package_diagnostics", side_effect=lambda *_: passed_diagnostics(rows[0])):
+                    digest = rr.prepare(feed, runner / "release", rows, key, version, "github-release", SHA, [])
+                notes = f"## English\n{version}\n## 日本語\n{version}"
+                env = dict(self.env, RUNNER_TEMP=str(runner), GITHUB_REF_NAME=tag, DIGEST=digest)
+                expected = 1 + 2 * len(spec["packages"])
+                with self.subTest(tag=tag), patch.dict(os.environ, env), \
+                        patch.object(Path, "read_text", return_value=notes), \
+                        patch.object(sys, "argv", ["tag", "publish"]), \
+                        patch.object(h, "git", side_effect=[SHA, SHA, tag] * 2), \
+                        patch.object(h, "GitHub", return_value=api):
+                    h.main()
+                    self.assertTrue(api.rows[0]["prerelease"])
+                    self.assertFalse(api.rows[0]["draft"])
+                    self.assertEqual(api.writes[-1][2], dict(draft=False, make_latest="false"))
+                    self.assertEqual(len(api.data), expected)
+                    self.assertEqual(api.reads, [(draft, i) for draft in (True, False)
+                                                for i in range(1, expected + 1)])
+                    h.main()
+                    self.assertEqual(len(api.writes), 2)
 
     def test_stable_release_notes_compare_the_previous_product_version(self):
         tag = "invariants/v2.0.0"

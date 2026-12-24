@@ -88,7 +88,7 @@ class ExampleTests(unittest.TestCase):
     def test_saved_release_has_no_dependency_on_future_versions(self):
         with TemporaryDirectory() as temp:
             site = Path(temp)
-            preview = "1.0.0-preview.1"
+            preview = "1.0.0-alpha.1"
             views.render_product(site, "Immutability", preview, "a"*64)
             views.render_product(site, "Invariants", "1.0.0", "b"*64)
             frozen = assemble.inventory(site)
@@ -128,7 +128,7 @@ class ExampleTests(unittest.TestCase):
     def test_invalid_releases_cannot_write_paths(self):
         with TemporaryDirectory() as temp:
             site = Path(temp)
-            for value in ("1.0.0-rc.1", "1.0.0-dev.1", "0.2.0-preview.0", "../tmp", "draft"):
+            for value in ("1.0.0-rc.0", "1.0.0-dev.1", "0.2.0-preview.0", "../tmp", "draft"):
                 with self.assertRaises(ValueError):
                     views.render_product(site, "Immutability", value, "a"*64)
             with self.assertRaises(ValueError):

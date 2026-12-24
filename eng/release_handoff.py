@@ -154,7 +154,7 @@ def publish(api, tag, commit, run_id, files):
     body = notes(tag, commit, run_id, files, [t for t in tags if t in published])
     title = spec["packages"][0].removeprefix("Immutive.") + " " + version
     fields = dict(name=title, tag_name=tag,
-                  prerelease=version == route.IMM_PREVIEW, body=body)
+                  prerelease="-" in version, body=body)
     if row is None:
         row = api.request("releases", "POST", **fields, target_commitish=commit, draft=True, make_latest="false")
     elif old_preview(row):

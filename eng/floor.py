@@ -3,11 +3,18 @@ from hashlib import sha256
 from pathlib import Path
 import json
 import os
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 import re
 import shutil
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
+
+if __package__:
+    from . import route
+else:
+    import route
 
 PACKAGE = "Immutive.Invariants"
 
@@ -17,29 +24,58 @@ class NoRedirect(HTTPRedirectHandler):
         raise ValueError("Unexpected dependency redirect")
 
 
-def version(value):
-    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", value):
+def order(value):
+    if not isinstance(value, str) or not route.tag_version(route.INV, value):
         raise ValueError("Invalid Invariants version")
-    return tuple(map(int, value.split(".")))
+    return route.version_order(value)
+
+
+class ReleaseRedirect(HTTPRedirectHandler):
+    @staticmethod
+    def allowed(url):
+        parsed = urlsplit(url)
+        return parsed.scheme == "https" and parsed.netloc in (
+            "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not self.allowed(newurl):
+            raise ValueError("Unexpected Release dependency redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def fetch(minimum, checksum):
-    version(minimum)
+    order(minimum)
     if not checksum or not re.fullmatch("[a-f0-9]{64}", checksum) or not checksum.strip("0"):
         raise ValueError("A reviewed SHA-256 is required before downloading a dependency")
     name = PACKAGE.lower()
     url = f"https://api.nuget.org/v3-flatcontainer/{name}/{minimum}/{name}.{minimum}.nupkg"
-    with build_opener(NoRedirect()).open(url, timeout=30) as response:
-        if response.status != 200 or response.geturl() != url:
-            raise ValueError("Unexpected dependency source")
-        data = response.read(16 * 1024 * 1024 + 1)
+    def download_release():
+        # Read the exact public Release asset, not a package registry upload.
+        release = f"https://github.com/Immutive/Immutive/releases/download/invariants/v{minimum}/{PACKAGE}.{minimum}.nupkg"
+        with build_opener(ReleaseRedirect()).open(release, timeout=30) as response:
+            if response.status != 200 or not ReleaseRedirect.allowed(response.geturl()):
+                raise ValueError("Unexpected Release dependency source")
+            return response.read(16 * 1024 * 1024 + 1)
+
+    if "-" in minimum:
+        data = download_release()
+    else:
+        try:
+            with build_opener(NoRedirect()).open(url, timeout=30) as response:
+                if response.status != 200 or response.geturl() != url:
+                    raise ValueError("Unexpected dependency source")
+                data = response.read(16 * 1024 * 1024 + 1)
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            data = download_release()
     if len(data) > 16 * 1024 * 1024 or sha256(data).hexdigest() != checksum:
         raise ValueError("Downloaded minimum package hash mismatch")
     return data
 
 
 def minimum_package(root, minimum, current, external=None, digest=None):
-    version(minimum)
+    order(minimum)
     name = f"{PACKAGE}.{minimum}.nupkg"
     if current.name != name and external is None:
         digest = digest or os.getenv("IMMUTIVE_INVARIANTS_MINIMUM_SHA256")
@@ -52,7 +88,7 @@ def minimum_package(root, minimum, current, external=None, digest=None):
 
 
 def prepare(root, minimum, current, external=None, digest=None):
-    version(minimum)
+    order(minimum)
     expected = f"{PACKAGE}.{minimum}.nupkg"
     if external is not None or digest is not None:
         if not external or not digest or current.name == expected:

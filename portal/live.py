@@ -77,7 +77,7 @@ def check(fetch=get):
                 if len(old.links) != 1 or not old.links[0]:
                     raise ValueError("missing redirect")
                 target = urljoin(alias, old.links[0])
-                if not re.fullmatch(re.escape(sv) + r"(?:next|v/[0-9]+\.[0-9]+\.[0-9]+(?:-preview\.[1-9][0-9]*)?)/" +
+                if not re.fullmatch(re.escape(sv) + r"(?:next|v/[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc|preview)\.[1-9][0-9]*)?)/" +
                                     re.escape(route), target):
                     raise ValueError("unexpected redirect destination")
                 status, body = fetch(target)

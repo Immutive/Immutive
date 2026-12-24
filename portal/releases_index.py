@@ -14,10 +14,8 @@ from eng.route import require
 
 
 def _order(version):
-    match = re.fullmatch(f"({route.VERSION})" + r"(?:-preview\.([1-9][0-9]*))?", version)
-    require(match, f"Unsupported public version: {version}")
-    base, preview = match.groups()
-    return preview is None, tuple(map(int, base.split("."))), int(preview or 0)
+    # Stable versions remain the default even when a newer pre-release exists.
+    return "-" not in version, route.version_order(version, legacy_preview=True)
 
 
 def catalog(versions: dict[str, str]) -> dict:
@@ -71,7 +69,7 @@ def published(main: str) -> dict[str, dict[str, str]]:
                 require(commit == historical[tag], f"Historical release tag moved: {tag}")
                 continue
             version = tag[len(prefix):]
-            stable, _, _ = _order(version)
+            stable, _ = _order(version)
             require(release.get("prerelease") is (not stable), f"Wrong release channel: {tag}")
             git("merge-base", "--is-ancestor", commit, main)
         except CalledProcessError as error:

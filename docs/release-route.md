@@ -10,7 +10,7 @@
 
 製品のタグはリリース単位を指定する。全9パッケージを一時フィードで組み合わせ、依存下限と異版を検証する。配布対象のファイルは Linux と Windows で同じものを検査する。StructuralView と Invariants は利用側、品質、Native AOT の検査を行う。ValueCollections は [1.0.0 の原本](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.0.0)との API 互換性、Linux と Windows の同一バイト照合を必須にする。該当ジョブの失敗、取消、スキップは公開を止める。週次検査はタグや Release を作らない。
 
-移行した旧版の9件は[当時の配布物](retirement.md)を保持する。新たな版の採番には旧安定版を含める。移行前の alpha と RC は安定版との比較から除外する。
+移行した旧版の9件は[当時の配布物](retirement.md)を保持する。新たな版の採番には旧安定版を含める。移行前の alpha と RC は直前の安定版との比較リンクには使用しない。
 
 ## タグを付ける前に
 
@@ -20,10 +20,10 @@
 
 | 製品 | タグ | 公開単位と条件 |
 |---|---|---|
-| StructuralView | `structuralview/vX.Y.Z` | 同じ版の6パッケージ。Invariants の最低依存版も安定版が必要 |
-| Invariants | `invariants/vX.Y.Z` | 1パッケージ。Invariants を使う StructuralView も検査する |
-| ValueCollections | `valuecollections/vX.Y.Z` | 1パッケージ。旧リポジトリの `v` は履歴用 |
-| Immutability | `immutability/v1.0.0-preview.1` | 初回プレリリースの1パッケージに限定。安定版は未決定 |
+| StructuralView | `structuralview/vX.Y.Z[-段階.N]` | 同じ版の6パッケージ。安定版は Invariants の最低依存版も v1+ の安定版が必要 |
+| Invariants | `invariants/vX.Y.Z[-段階.N]` | 1パッケージ。Invariants を使う StructuralView も検査する |
+| ValueCollections | `valuecollections/vX.Y.Z[-段階.N]` | 1パッケージ。旧リポジトリの `v` は履歴用 |
+| Immutability | `immutability/vX.Y.Z-段階.N` | プレリリースの1パッケージ。安定版は未決定。既存の `1.0.0-preview.1` は個別例外 |
 
 安定版は 1.0.0 以降で、製品別タグと[移行時の記録](../eng/cutover.json)に残る安定版を上回る版にする。旧 StructuralView 0.4.0、ValueCollections 1.0.1 と 1.0.2 は一覧非表示・非推奨。非表示後も採番履歴に含める。
 
@@ -40,7 +40,11 @@
 
 X、Y、Z は 0 または先頭ゼロのない非負整数、N は 1 から始まる先頭ゼロのない正整数。段階名は小文字に限定し、同じ基底版・段階で N を単調増加させる。優先順位は SemVer の `alpha < beta < rc < 安定版`、同一段階は N の数値順。全段階を経る必要はない。一度発行した版は再利用しない。新規タグには `dev`、`preview`、`nightly`、ビルドメタデータなどを使わない。`dev.N` は従来どおりローカル・CI 候補専用。
 
-**命名と配布条件を分離する。** 3段階の版は4製品でオフライン候補の生成・検証に使えるが、現在の GitHub Release は上記表の範囲のみ。命名規則の追加で公開可能な製品・段階を増やさない。非公開 RC と NuGet.org の既存条件、Pages の公開版選別は変更しない。公開した旧タグ・添付は変更しない。既存の承認待ち下書き `immutability/v1.0.0-preview.1` は、置換・新規公開を行わず個別の例外として維持する。
+**Alpha・Beta・RC は4製品で GitHub Releases に公開できる。** 0.x のプレリリースも対象とする。現在の main 先端への対象タグの push、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。Pages の固定版と版一覧には掲載するが、安定版 `latest`・マイナー別の入口を上書きしない。
+
+履歴（失敗したタグを含む）を製品単位で SemVer の順に比較し、同一版、段階の逆行、連番の逆行、既存の安定版以下の候補を拒否する。RC から同じ基底版の安定版への昇格は可能。過去タグの移管記録も比較に含める。非公開 RC と NuGet.org の別承認・配布保留は維持する。公開した旧タグ・添付は変更しない。既存の承認待ち下書き `immutability/v1.0.0-preview.1` は個別の例外として維持し、新規タグは正規段階を使う。既にこの例外を公開した場合は履歴上 beta と rc の間として扱う。
+
+Invariants のプレリリースを最低依存版にする場合は、製品の版と最低依存版を同じ PR でレビューする。最低依存版が現在版と同じ場合は検査済みのローカルパッケージを用い、異なる版ではレビュー済み SHA-256 を持つ原本を要求する。プレリリースの最低依存版は GitHub Releases から取得し、安定版は既存の NuGet.org 取得経路（404 の場合に限り GitHub Releases）を使う。安定版 StructuralView の最低依存版には v1+ 安定版が必要。互換性・混合版の検査は省略しない。
 
 ### 公開せずに試す
 
@@ -66,7 +70,7 @@ python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed
 
 検査失敗、証拠の欠測、想定外の下書き、添付の過不足・不一致があれば、追加の送信を止める。実行 URL、タグの参照先、Release の公開状態、添付とハッシュを照合する。既存のタグや原本を削除・上書きしない。公開後の不具合は新しい版で訂正する。Pages だけが失敗した場合は[サイトの復旧手順](pages-route.ja.md)を使う。
 
-- **NuGet.org** は製品・版・検証済みハッシュ・送信先を別途承認する。所有権、既発行版、Trusted Publishing の設定を確認し、GitHub Release の配布ファイルを再取得して照合する。送信後に署名、内容と実アプリの復元を確認するまで導入先として案内しない。
+- **NuGet.org** は引き続き送信を保留する。製品・版・検証済みハッシュ・送信先を別途承認する。所有権、既発行版、Trusted Publishing の設定を確認し、GitHub Release の配布ファイルを再取得して照合する。送信後に署名、内容と実アプリの復元を確認するまで導入先として案内しない。
 - **非公開 RC** は GitHub Packages 向けの保持候補をオフラインで検証する。採番履歴の安定版を上回る 1.x 以降の `X.Y.Z-rc.N` に限り、対象、権限、容量、直近10世代の保持、依存下限と検査対応を確認する。Invariants の混合版試験は安定版形式に限る。必要な試験が RC に対応するまで配布を保留する。公開タグを使わず、公開版への転用や公開 Actions 成果物での共有をしない。
 
 ## 採番と依存の変更

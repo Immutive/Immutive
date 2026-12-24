@@ -37,8 +37,8 @@ def rehearse(feed, minimum_file=None, minimum_hash=None):
     sv = props.findtext("PropertyGroup/Version")
     current = props.findtext("PropertyGroup/InvariantsVersion")
     minimum = floor.read_minimum(packages.SV)
-    baseline = floor.version(minimum)
-    route.require(floor.version(current) >= baseline, "Current version is below the reviewed floor")
+    baseline = floor.order(minimum)
+    route.require(floor.order(current) >= baseline, "Current version is below the reviewed floor")
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         local = root / "feed"
@@ -52,7 +52,7 @@ def rehearse(feed, minimum_file=None, minimum_hash=None):
         shutil.copyfile(root / "minimum/feed" / low, local / low)
         hashes[low] = actual
         if current == minimum:
-            major, minor, patch = baseline
+            major, minor, patch = baseline[0]
             upper = f"{major}.{minor}.{patch + 1}"
             packs = root / "packs"
             packages.run(packages.SV, "pack", "src/" + packages.INV, "-c", "Release",
