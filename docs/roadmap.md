@@ -1,6 +1,6 @@
 # Immutive の製品計画
 
-**次に検証するのは Immutability の診断範囲と利用者側のビルド負荷。** 並行して StructuralView の実機確認と ValueCollections の安定版保守を続ける。新製品の検討で既存製品の出荷を止めない。
+**Immutability の初回アルファ版で、診断から原因を特定して修正できるか、利用者側のビルド負荷がどれだけ増えるかを検証する。** 並行して StructuralView の実機確認と ValueCollections の安定版保守を続ける。新製品の検討で既存製品の出荷を止めない。
 
 [計画の進捗 #6](https://github.com/Immutive/Immutive/issues/6) ・ [旧リポジトリ凍結 #7](https://github.com/Immutive/Immutive/issues/7)
 
@@ -15,7 +15,7 @@
 | [StructuralView](https://github.com/Immutive/Immutive/issues/8) ・同じスキーマで取得、比較、編集、検証、表示 | Core v0.4.0 は一覧非表示・非推奨。開発版は Core、Validation、Editing、Blazor、WPF、WinForms の6件 | 下記の実機結果から v1 の保証範囲を選び、候補版で再検証する |
 | [Invariants](../products/StructuralView/src/Immutive.Invariants/) ・不変条件を満たすモデルの生成 | 独立パッケージ。生成した `Create` / `TryCreate` と診断を利用可能 | 単独導入と Validation 連携の両方を確認。部分更新の採否は別に決める |
 | [ValueCollections](https://github.com/Immutive/Immutive/issues/17) ・値等価性を持つ不変コレクション | v1.0.1 と v1.0.2 は一覧非表示・非推奨。1.x の契約を維持 | [公開契約と Analyzer](https://github.com/Immutive/Immutive/issues/18)の変更時に等価性、所有権移管、診断を再検査し、1.0.0 実パッケージと API を照合する |
-| [Immutability](../products/Immutability/README.ja.md) ・到達可能な可変状態の静的診断 | `1.0.0-preview.1` は一般試用向けの候補。標準と ValueCollections の型引数を検査し、利用者の明示的な前提を扱う | [初回タグ](immutability-release.md)はユーザーの作成待ち。タグの CI で検査・公開後に利用側の復元を確認する。NuGet.org は安定後に判断する |
+| [Immutability](../products/Immutability/README.ja.md) ・到達可能な可変状態の静的診断 | `1.0.0-alpha.1` は公開前の候補。可変と未確認を区別し、原因までの経路と理由を表示する | [初回配布の準備](immutability-release.md)ではタグを作らずに実パッケージで診断と修正を確認する。公開承認後に GitHub Release からの復元を確認する。NuGet.org は安定後に判断する |
 
 ### StructuralView の受入順
 
@@ -31,7 +31,7 @@
 
 | 順 | 候補・段階 | 次の検証と採否の条件 |
 |---|---|---|
-| 1 | **Immutability** の製品化検証。IMM-01〜04、IMM-DECISION | [試作と製品版の比較](immutability-gap.md)で合成15型・実モデル由来16型の期待値を継承。既存 Analyzer と誤検出・見逃しを比べ、外部型や所有権の境界、Windows・IDE・最小ホスト、通常ビルドの時間・メモリを検証する。旧属性からの移行と保証対象を明示し、独立配布の必要性を判断する |
+| 1 | **Immutability** の製品化検証。IMM-01〜04、IMM-DECISION | [試作と製品版の比較](immutability-gap.md)で合成15型・実モデル由来16型の期待値を継承。[業務モデルでの競合比較](../products/Immutability/experiments/alpha/comparison.ja.md)を基に、独立パッケージとして CLI 向けの Alpha 候補を採用。IDE・最小ホスト、他の Analyzer との併用、通常ビルドの時間・メモリ、正式な保証範囲は [P3 以降](https://github.com/Immutive/Immutive/issues/16)で判断する |
 | 2 | **Invariants** の検証付き部分更新。INV-UPD-01〜03、INV-UPD-DECISION | [With / TryWith の試作](https://github.com/Immutive/Immutive/issues/15)は .NET 10/11 で36境界条件に合格。10〜20 を 30〜40 に一括変更し、30〜20 は元の状態を保って拒否する。省略と明示的な `default`、命名衝突、翻訳、実パッケージを再検査。生成量と再ビルド時間の増加を踏まえ、明示指定で生成する案を比較する |
 | 3 | **Optics** の独立性調査。OPT-01〜04 | 部分更新後も通常の record や外部モデルで要求が残れば、1・3・10階層で取得、更新、合成を手書き・標準 `with`・既存実装と比較する。少なくとも2用途での簡潔さ、型安全性、失敗時の不変条件、時間・割当・生成コストを確認。既存 API で十分なら新設しない |
 | 4 | **Changes** の内部試作候補。CHG-01〜04 | 編集以外にも可逆な差分が必要な場合、同一プロセスで適用と逆適用を検証する。表示上同じ 5 と 5.00 の保存精度、順序、競合時の一括拒否を確認。差分密度を変え、全保存との時間・割当・保持量を比較。UI に依存しない第2の用途と保守削減が成立すれば独立化を検討する |

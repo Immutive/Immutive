@@ -1,9 +1,11 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text;
 using System.Threading;
 
 namespace Immutive.Immutability;
@@ -13,10 +15,70 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
 {
     private enum State { Verified, Unknown, Mutable }
 
+    // Keep the first path at the highest severity. Prepend symbols on the way back
+    // up, so a successful traversal allocates no path and we format only the winner.
+    private readonly struct Finding(State state, string reason, ITypeSymbol? type = null,
+        ImmutableStack<ISymbol>? path = null)
+    {
+        public State Severity { get; } = state;
+        public Finding At(ISymbol step) =>
+            new(Severity, reason, type, (path ?? ImmutableStack<ISymbol>.Empty).Push(step));
+
+        public string Reason
+        {
+            get
+            {
+                if (type is null) return reason;
+                // A shared generic argument can expand exponentially when formatted.
+                // Keep the member path and reason even when omitting a large type name.
+                var budget = 64;
+                if (!Fits(type, ref budget)) return reason + " (type name omitted)";
+                var format = SymbolDisplayFormat.CSharpShortErrorMessageFormat;
+                if (Severity == State.Unknown && type is INamedTypeSymbol { ContainingNamespace: { } ns })
+                {
+                    // Show e.g. Other.Guid instead of suggesting that System.Guid failed.
+                    while (ns.ContainingNamespace is { IsGlobalNamespace: false } parent) ns = parent;
+                    if (!ns.IsGlobalNamespace && ns.Name != "System")
+                        format = SymbolDisplayFormat.CSharpErrorMessageFormat;
+                }
+                return reason + " " + type.ToDisplayString(format);
+            }
+        }
+
+        private static bool Fits(ITypeSymbol symbol, ref int budget)
+        {
+            if (--budget < 0) return false;
+            if (symbol is IArrayTypeSymbol array) return Fits(array.ElementType, ref budget);
+            if (symbol is IPointerTypeSymbol pointer) return Fits(pointer.PointedAtType, ref budget);
+            if (symbol is not INamedTypeSymbol named) return symbol is not IFunctionPointerTypeSymbol;
+            foreach (var argument in named.TypeArguments)
+                if (!Fits(argument, ref budget)) return false;
+            return named.ContainingType is null || Fits(named.ContainingType, ref budget);
+        }
+
+        private static string Identifier(string name) =>
+            SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;
+
+        public string Path(string root)
+        {
+            if (path is null) return Identifier(root);
+            var result = new StringBuilder(Identifier(root));
+            foreach (var step in path)
+            {
+                if (step is ITypeParameterSymbol)
+                    result.Append('<').Append(Identifier(step.Name)).Append('>');
+                else
+                    result.Append('.').Append(Identifier(step.Name));
+            }
+            return result.ToString();
+        }
+    }
+
     private static readonly DiagnosticDescriptor Mutable = new(
-        "IMM001", "Mutable state", "{0} contains mutable state", "Immutability", DiagnosticSeverity.Warning, true);
+        "IMM001", "Mutable state", "{0} contains mutable state at {1} ({2})",
+        "Immutability", DiagnosticSeverity.Warning, true);
     private static readonly DiagnosticDescriptor Unknown = new(
-        "IMM002", "Unverified state", "{0} contains state whose immutability is unknown",
+        "IMM002", "Unverified state", "{0} contains state whose immutability is unknown at {1} ({2})",
         "Immutability", DiagnosticSeverity.Warning, true);
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Mutable, Unknown];
@@ -120,23 +182,36 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         private AttributeData? FindMarker(INamedTypeSymbol type) => type.GetAttributes().FirstOrDefault(attribute =>
             SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker));
 
+        private static ISymbol SourceMember(IFieldSymbol field)
+        {
+            if (field.AssociatedSymbol is { } member) return member;
+            // Captured primary constructor parameters share the field's location,
+            // but Roslyn does not expose them through AssociatedSymbol.
+            if (field.IsImplicitlyDeclared && field.Locations.Length == 1 && field.Locations[0] is { IsInSource: true } location)
+                foreach (var constructor in field.ContainingType.InstanceConstructors)
+                    foreach (var parameter in constructor.Parameters)
+                        if (parameter.Locations.Contains(location)) return parameter;
+            return field;
+        }
+
         public void Analyze(SymbolAnalysisContext context)
         {
             var type = (INamedTypeSymbol)context.Symbol;
             if (FindMarker(type) is not { } attribute) return;
-            var state = Inspect(type, new(SymbolEqualityComparer.Default), 0, context.CancellationToken);
-            if (state == State.Verified) return;
+            var finding = Inspect(type, new(SymbolEqualityComparer.Default), 0, context.CancellationToken);
+            if (finding.Severity == State.Verified) return;
             // The first partial declaration may be generated, which would suppress the diagnostic.
             var declaration = attribute.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken)
                 .FirstAncestorOrSelf<TypeDeclarationSyntax>();
             var location = declaration?.Identifier.GetLocation() ?? type.Locations.First(l => l.IsInSource);
-            context.ReportDiagnostic(Diagnostic.Create(state == State.Mutable ? Mutable : Unknown, location, type.Name));
+            context.ReportDiagnostic(Diagnostic.Create(finding.Severity == State.Mutable ? Mutable : Unknown,
+                location, type.Name, finding.Path(type.Name), finding.Reason));
         }
 
-        private State Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth, CancellationToken token)
+        private Finding Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (depth >= 64) return State.Unknown;
+            if (depth >= 64) return new(State.Unknown, "depth limit 64");
             if (symbol.TypeKind == TypeKind.Enum || scalars.Contains(symbol) ||
                 symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char
                 or SpecialType.System_Byte or SpecialType.System_SByte
@@ -145,63 +220,67 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 or SpecialType.System_Int64 or SpecialType.System_UInt64
                 or SpecialType.System_Single or SpecialType.System_Double
                 or SpecialType.System_Decimal or SpecialType.System_String)
-                return State.Verified;
-            if (symbol is IArrayTypeSymbol) return State.Mutable;
-            if (symbol is not INamedTypeSymbol type) return State.Unknown;
+                return default;
+            if (symbol is IArrayTypeSymbol) return new(State.Mutable, "array", symbol);
+            if (symbol is ITypeParameterSymbol) return new(State.Unknown, "unbound type parameter", symbol);
+            if (symbol is not INamedTypeSymbol type) return new(State.Unknown, "unverified type", symbol);
             var definition = type.OriginalDefinition;
-            if (mutable.Contains(definition)) return State.Mutable;
+            if (mutable.Contains(definition)) return new(State.Mutable, "mutable collection", type);
             var contract = definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition);
             if (!contract && FindMarker(type) is null)
             {
-                if (!IsAssumed(type)) return State.Unknown;
+                if (!IsAssumed(type)) return new(State.Unknown, "unverified type", type);
                 contract = true;
             }
             // A prior visit at a shallower depth already contributes its findings to this root.
             // Avoid exponential work for repeated fields and stop with Unknown on expansion.
-            if (depths.TryGetValue(type, out var prior) && prior <= depth) return State.Verified;
-            if (depths.Count >= 4096) return State.Unknown;
+            if (depths.TryGetValue(type, out var prior) && prior <= depth) return default;
+            if (depths.Count >= 4096) return new(State.Unknown, "type limit 4096");
             depths[type] = depth;
+            Finding result = default;
             if (contract)
             {
                 // A contract covers the wrapper only, never the key, value, priority, or outer type arguments.
-                var result = State.Verified;
                 for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
-                    foreach (var argument in current.TypeArguments)
+                    for (var i = 0; i < current.TypeArguments.Length; ++i)
                     {
-                        var child = Inspect(argument, depths, depth + 1, token);
-                        if (child == State.Mutable) return State.Mutable;
-                        if (child == State.Unknown) result = State.Unknown;
+                        var child = Inspect(current.TypeArguments[i], depths, depth + 1, token);
+                        if (child.Severity > result.Severity) result = child.At(current.TypeParameters[i]);
+                        if (result.Severity == State.Mutable) return result;
                     }
                 return result;
             }
-            var state = type.TypeKind switch
+            if (type.TypeKind != TypeKind.Struct)
             {
-                TypeKind.Struct => State.Verified,
-                TypeKind.Class when type.IsSealed && type.BaseType?.SpecialType == SpecialType.System_Object
-                    => State.Verified,
-                _ => State.Unknown
-            };
+                if (type.TypeKind != TypeKind.Class) result = new(State.Unknown, "unverified type", type);
+                else if (!type.IsSealed) result = new(State.Unknown, "unsealed class");
+                else if (type.BaseType?.SpecialType != SpecialType.System_Object)
+                    result = new(State.Unknown, "non-object base class");
+            }
             foreach (var member in type.GetMembers())
             {
                 // Roslyn omits the backing field of a field-like event from GetMembers().
                 if (member is IEventSymbol { IsStatic: false, IsAbstract: false, IsExtern: false,
                         IsPartialDefinition: false, AddMethod.IsImplicitlyDeclared: true })
-                    return State.Mutable;
+                    return new Finding(State.Mutable, "field-like event").At(member);
                 if (member is not IFieldSymbol { IsStatic: false } field) continue;
-                var child = field switch
+                var source = SourceMember(field);
+                Finding child = field switch
                 {
-                    { IsReadOnly: false } or { RefKind: RefKind.Ref } => State.Mutable,
-                    { RefKind: not RefKind.None } => State.Unknown,
+                    { RefKind: RefKind.Ref } => new(State.Mutable, "writable ref"),
+                    { IsReadOnly: false, RefKind: not RefKind.None } => new(State.Mutable, "rebindable ref readonly"),
+                    { IsReadOnly: false } when source is IParameterSymbol => new(State.Mutable, "writable captured parameter"),
+                    { IsReadOnly: false } when source is IPropertySymbol { SetMethod.IsInitOnly: false } =>
+                        new(State.Mutable, "settable property"),
+                    { IsReadOnly: false } when source is IPropertySymbol => new(State.Mutable, "writable backing field"),
+                    { IsReadOnly: false } => new(State.Mutable, "writable field"),
+                    { RefKind: not RefKind.None } => new(State.Unknown, "readonly reference"),
                     _ => Inspect(field.Type, depths, depth + 1, token)
                 };
-                if (child == State.Mutable)
-                {
-                    state = State.Mutable;
-                    break;
-                }
-                if (child == State.Unknown) state = State.Unknown;
+                if (child.Severity > result.Severity) result = child.At(source);
+                if (result.Severity == State.Mutable) break;
             }
-            return state;
+            return result;
         }
     }
 }

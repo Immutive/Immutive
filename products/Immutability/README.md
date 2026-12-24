@@ -4,13 +4,16 @@
 
 **Enforce immutability at build time.**
 
-Adding an array to a type marked with `[Immutable]` triggers a warning by default. [Treat warnings as errors](#enforce-the-rules-in-your-build) to fail the build when a type breaks the immutability rules or the analyzer cannot verify it.
+Adding an array to a type marked with `[Immutable]` triggers a warning by default. The message shows which members lead to the array. [Treat warnings as errors](#enforce-the-rules-in-your-build) to fail the build when a type breaks the immutability rules or the analyzer cannot verify it.
 
 ## Try it in a new project
 
-Diagnostic rules and supported hosts may change during the preview. Use the package attached to `1.0.0-preview.1` on [GitHub Releases](https://github.com/Immutive/Immutive/releases) once published. Until then, build it from the same commit as this README. It adds no runtime DLL.
+`1.0.0-alpha.1` is a prerelease. Diagnostic rules and supported hosts may change. The analyzer adds no runtime DLL and requires no other Immutive package.
 
-Start with an empty working directory. Save `Immutive.Immutability.1.0.0-preview.1.nupkg` in a subdirectory named `local-feed/`.
+- If this version is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attached package.
+- To try it before publication, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
+
+Start with an empty working directory. Save `Immutive.Immutability.1.0.0-alpha.1.nupkg` in a subdirectory named `local-feed/`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -23,7 +26,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-preview.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0-alpha.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -47,13 +50,17 @@ dotnet restore Demo.csproj --source ./local-feed
 dotnet build Demo.csproj --no-restore
 ```
 
-| Type | Build result |
+| Type | Diagnostic and message |
 |---|---|
-| `OptedIn` | **IMM001** The array can be modified. |
-| `View` | **IMM002** The implementation’s immutability is unknown. |
+| `OptedIn` | **IMM001** `OptedIn contains mutable state at OptedIn.Items (array int[])` |
+| `View` | **IMM002** `View contains state whose immutability is unknown at View.Items (unverified type IReadOnlyList<int>)` |
 | `Snapshot` | Neither warning is expected. |
 
+The path after `at` leads to the cause. The reason appears in parentheses. The elements in `OptedIn.Items` can change. The declared type of `View.Items` leaves the implementation’s immutability unknown.
+
 Change the member types in `OptedIn` and `View` to `ImmutableArray<int>` and rebuild to clear both warnings. The analyzer checks elements too. An `ImmutableArray<byte>` passes, while an `ImmutableArray<byte[]>` triggers IMM001.
+
+**Fix a nested member.** Suppose two records, `Run` and `Peak`, are marked with `[Immutable]`. The type of `Run.Peaks` is `ImmutableArray<Peak>`, and the type of `Peak.Samples` is `double[]`. In the warning on `Run`, the `<T>` in `Run.Peaks<T>.Samples` refers to the element type `Peak`. Change `Samples` to `ImmutableArray<double>` and copy the measurement buffer `samples` with `ImmutableArray.CreateRange(samples)`. Reusing the buffer now leaves the saved measurements intact.
 
 For an existing project, add the `PackageReference` above and keep your current sources when adding the local folder. The sample’s `--source` restricts that restore to one directory.
 
@@ -66,6 +73,8 @@ Restore the original `Models.cs` and add these settings to a file named `.editor
 dotnet_diagnostic.IMM001.severity = error
 dotnet_diagnostic.IMM002.severity = error
 ```
+
+If you use other analyzers, check for duplicate diagnostic IDs. These settings also affect any other rules that use `IMM001` or `IMM002`.
 
 The original example now fails to build with errors on `OptedIn` and `View`. Change both `Items` members to `ImmutableArray<int>` and the build succeeds.
 
@@ -98,7 +107,7 @@ Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
 
 The analyzer approximates the invariant using declared types and fields. A clean result is conditional on the contracts and assumptions below. It does not prove the formula for all executions.
 
-For each type marked `[Immutable]`, use the first applicable row. A warning points to the type name. When mutable and unknown state coexist, IMM001 takes precedence.
+For each type marked `[Immutable]`, use the first applicable row. The analyzer reports at most one warning per type, on the type name. When mutable and unknown state coexist, IMM001 takes precedence. The message shows one cause. Rebuild after each fix to check for other causes. For very complex types, the diagnostic can omit the expanded type name while retaining the path and reason.
 
 | Result | Condition |
 |---|---|

@@ -41,6 +41,8 @@ class ExampleTests(unittest.TestCase):
                     self.assertIn("ImmutableArray<int>", blocks[1])
                     for locale, readme in [("", "README.md"), ("ja", "README.ja.md")]:
                         html = unescape((path / locale / "index.html").read_text(encoding="utf-8"))
+                        self.assertIn("Batch.Ids (array int[])", html)
+                        self.assertIn("View.Ids (unverified type IReadOnlyList<int>)", html)
                         self.assertIn("IImmutableList<int[]>", html)
                         self.assertIn("AssumeImmutable", html)
                         # The static link checker cannot follow GitHub links to Markdown headings.

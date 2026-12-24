@@ -4,13 +4,16 @@
 
 **データ構造の不変性をビルドの合格条件にできます。**
 
-`[Immutable]` を付けた型に配列を追加すると、既定では警告が出ます。[警告をエラーに設定](#不変性のルールをビルドで強制する)すれば、可変な状態がある場合も、不変性を確認できない場合もビルドが失敗します。
+`[Immutable]` を付けた型に配列を追加すると、既定では警告が出ます。メッセージから、どのメンバーを経由して配列を参照しているかが分かります。[警告をエラーに設定](#不変性のルールをビルドで強制する)すれば、可変な状態がある場合も、不変性を確認できない場合もビルドが失敗します。
 
 ## 新しいプロジェクトで試す
 
-`1.0.0-preview.1` は診断規則や対応環境が変わる可能性のあるプレビューです。[GitHub Releases](https://github.com/Immutive/Immutive/releases) で公開後は添付のパッケージを、公開前はこの README と同じコミットからビルドしたものを使ってください。実行時 DLL は追加されません。
+`1.0.0-alpha.1` は試用版です。診断規則や対応環境は変わる場合があります。実行時 DLL や他の Immutive パッケージは不要です。
 
-空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-preview.1.nupkg` を保存します。
+- [GitHub Releases](https://github.com/Immutive/Immutive/releases) でこの版が公開済みの場合は、添付のパッケージをダウンロードします。
+- 公開前に試す場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
+
+空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-alpha.1.nupkg` を保存します。
 
 `local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
 
@@ -23,7 +26,7 @@
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-preview.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0-alpha.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -47,13 +50,17 @@ dotnet restore Demo.csproj --source ./local-feed
 dotnet build Demo.csproj --no-restore
 ```
 
-| 型 | ビルド結果 |
+| 型 | 診断とメッセージ |
 |---|---|
-| `OptedIn` | **IMM001** 配列の要素を書き換えられます。 |
-| `View` | **IMM002** 実装の不変性を確認できません。 |
+| `OptedIn` | **IMM001** `OptedIn contains mutable state at OptedIn.Items (array int[])` |
+| `View` | **IMM002** `View contains state whose immutability is unknown at View.Items (unverified type IReadOnlyList<int>)` |
 | `Snapshot` | どちらの警告も出ません。 |
 
+`at` の後に原因までの経路、括弧内に判定理由が表示されます。`OptedIn.Items` は要素を書き換えられる配列です。`View.Items` の宣言型からは実装の不変性を確認できません。
+
 `OptedIn` と `View` のメンバーを `ImmutableArray<int>` に変更し、もう一度ビルドすると両方の警告が消えます。要素も検査するため、`ImmutableArray<byte>` は無警告ですが、`ImmutableArray<byte[]>` には IMM001 が出ます。
+
+**ネストした型を直す例**　`[Immutable]` を付けた2つのレコード `Run` と `Peak` があり、`Run.Peaks` が `ImmutableArray<Peak>`、`Peak.Samples` が `double[]` だとします。`Run` の警告にある `Run.Peaks<T>.Samples` の `<T>` は、コレクションの要素型 `Peak` を指します。`Samples` を `ImmutableArray<double>` に変更し、計測時の配列 `samples` から `ImmutableArray.CreateRange(samples)` でコピーを作ります。元の配列が再利用されても、保存した測定値は変わりません。
 
 既存のプロジェクトでは上記の `PackageReference` を追加し、既存の復元元にローカルフォルダーを追加してください。例の `--source` は、このプロジェクトの復元元を1か所に限定します。
 
@@ -66,6 +73,8 @@ dotnet build Demo.csproj --no-restore
 dotnet_diagnostic.IMM001.severity = error
 dotnet_diagnostic.IMM002.severity = error
 ```
+
+他の Analyzer と併用する場合は、診断 ID の重複を確認してください。同じ `IMM001` や `IMM002` を使う規則にも、この設定が適用されます。
 
 元の例では `OptedIn` と `View` がエラーになり、ビルドが失敗します。両方の `Items` を `ImmutableArray<int>` に直すと成功します。
 
@@ -98,7 +107,7 @@ Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
 
 解析器はすべての実行経路を証明できません。代わりに宣言型とフィールドから、以下の規則で判定します。無警告は契約と前提のもとでの検査結果であり、上の式の証明ではありません。
 
-`[Immutable]` を付けた型ごとに、次の表の上から順に判定します。警告はその型名に付きます。可変と未確認が混在すれば IMM001 を優先します。
+`[Immutable]` を付けた型ごとに、次の表の上から順に判定します。警告は型名に付き、1型につき最大1件です。可変と未確認が混在すれば IMM001 を優先します。メッセージは原因を1つ示すので、修正後に再ビルドして他の原因が残っていないか確認してください。型名の展開が大きくなる場合は、経路と理由を残して型名を省略します。
 
 | 判定 | 条件 |
 |---|---|

@@ -97,6 +97,7 @@ CASES = {
     "FakeList": (UNKNOWN, "[Immutable] sealed record FakeList(Other.List<int> Items);"),
     "Generic": (UNKNOWN, "[Immutable] sealed record Generic<T>(T Value);"),
     "Link": (None, "[Immutable] sealed record Link(Link? Next, int Id);"),
+    "Keyword": (MUTABLE, "[Immutable] sealed record Keyword(int[] @class);"),
     "BadLink": (MUTABLE, "[Immutable] sealed record BadLink(BadLink? Next, int[] Items);"),
     "PartId": (None, "[AssumeImmutable] sealed record PartId(string Text);"),
     "Catalog": (None, "[Immutable] sealed record Catalog(IImmutableList<PartId> Parts, Version Revision);"),
@@ -120,7 +121,72 @@ CASES = {
     "DictionaryValue": (MUTABLE, "[Immutable] sealed record DictionaryValue(ImmutableDictionary<Other.Guid, byte[]> Map);"),
     "DictionaryUnknown": (UNKNOWN, "[Immutable] sealed record DictionaryUnknown(ImmutableSortedDictionary<int, Other.Guid> Map);"),
     "RecursiveMap": (MUTABLE, "[Immutable] sealed record RecursiveMap(IImmutableDictionary<int, RecursiveMap> Next, int[] State);"),
+    # Paired consumer models: one change at the leaf must change every marked owner.
+    "Peak": (MUTABLE, "[Immutable] sealed record Peak(double Area, double[] Spectrum);"),
+    "AnalysisResult": (MUTABLE, "[Immutable] sealed record AnalysisResult(string SampleName, ImmutableArray<Peak> Peaks);"),
+    "Batch": (MUTABLE, "[Immutable] sealed record Batch(ImmutableDictionary<string, AnalysisResult> Results);"),
+    "FrozenPeak": (None, "[Immutable] sealed record FrozenPeak(double Area, ImmutableArray<double> Spectrum);"),
+    "FrozenResult": (None, "[Immutable] sealed record FrozenResult(string SampleName, ImmutableArray<FrozenPeak> Peaks);"),
+    "FrozenBatch": (None, "[Immutable] sealed record FrozenBatch(ImmutableDictionary<string, FrozenResult> Results);"),
+    "Calibration": (UNKNOWN, "[Immutable] sealed record Calibration(IReadOnlyList<double> Coefficients);"),
+    "InstrumentMethod": (UNKNOWN, "[Immutable] sealed record InstrumentMethod(Calibration Curve);"),
     "ReadmeDictionary": (MUTABLE, "[Immutable] sealed record ReadmeDictionary(IImmutableDictionary<int, byte[]> Map);"),
+}
+# Expected member paths and reasons are a consumer contract, independent of the traversal.
+CAUSES = {
+    "OptedIn": ".Items (array int[])",
+    "Payload": ".Data (array byte[])",
+    "Payloads": ".Data<T> (array byte[])",
+    "PayloadViews": ".Data<T> (unverified type IReadOnlyList<byte>)",
+    "QueueCase": ".Items (mutable collection Queue<int>)",
+    "StackCase": ".Items (mutable collection Stack<int>)",
+    "ListCase": ".Items (mutable collection List<int>)",
+    "MapCase": ".Items (mutable collection Dictionary<string, int>)",
+    "SetCase": ".Items (mutable collection HashSet<int>)",
+    "View": ".Items (unverified type IReadOnlyList<int>)",
+    "ArrayOfLists": ".Items<T> (mutable collection List<int>)",
+    "ListOfArrays": ".Items<T> (array int[])",
+    "NestedView": ".Items<T><T>.Items (unverified type IReadOnlyList<int>)",
+    "Transit": ".Value.Items (mutable collection List<int>)",
+    "Unverified": ".Value (unverified type ValueLike)",
+    "Setter": ".X (settable property)",
+    "Cache": ".n (writable field)",
+    "Signal": ".Changed (field-like event)",
+    "SignalOwner": ".Value.Changed (field-like event)",
+    "PartialState": ".Items (array int[])",
+    "Mixed": ".Items (mutable collection List<int>)",
+    "Alias": ".Value (writable ref)",
+    "Rebindable": ".Value (rebindable ref readonly)",
+    "ReadAlias": ".Value (readonly reference)",
+    "Counter": ".N (writable field)",
+    "Open": " (unsealed class)",
+    "Derived": " (non-object base class)",
+    "FakeGuid": ".Id (unverified type Other.Guid)",
+    "FakeArray": ".Items (unverified type Other.ImmutableArray<int>)",
+    "FakeList": ".Items (unverified type Other.List<int>)",
+    "Generic": ".Value (unbound type parameter T)",
+    "Keyword": ".@class (array int[])",
+    "BadLink": ".Items (array int[])",
+    "BufferEntry": ".Pair<TValue> (array byte[])",
+    "OpenCatalog": ".Parts (unverified type IReadOnlyList<PartId>)",
+    "Draft": ".Parts (mutable collection ImmutableList<PartId>.Builder)",
+    "ClosedMismatch": ".Item (unverified type Other.Box<int>)",
+    "ForeignOwner": ".Value (unverified type Foreign)",
+    "Pretender": ".Items (unverified type Other.IImmutableList<int>)",
+    "Conflict": ".Data (array byte[])",
+    "ConflictOwner": ".Value.Data (array byte[])",
+    "TrustedOwner": ".Value<T><T> (array int[])",
+    "UnverifiedOwner": ".Value<T> (unverified type Other.Guid)",
+    "DictionaryKey": ".Map<TKey> (array byte[])",
+    "DictionaryValue": ".Map<TValue> (array byte[])",
+    "DictionaryUnknown": ".Map<TValue> (unverified type Other.Guid)",
+    "RecursiveMap": ".State (array int[])",
+    "ReadmeDictionary": ".Map<TValue> (array byte[])",
+    "Peak": ".Spectrum (array double[])",
+    "AnalysisResult": ".Peaks<T>.Spectrum (array double[])",
+    "Batch": ".Results<TValue>.Peaks<T>.Spectrum (array double[])",
+    "Calibration": ".Coefficients (unverified type IReadOnlyList<double>)",
+    "InstrumentMethod": ".Curve.Coefficients (unverified type IReadOnlyList<double>)",
 }
 # The standalone package has no dependency on Immutive.ValueCollections.
 # eng/packages.py additionally verifies both real packages in one consumer.
@@ -131,7 +197,18 @@ for collection in ("IImmutableList", "IImmutableSet", "IImmutableQueue", "IImmut
                                        ("Unknown", "Other.Guid", UNKNOWN)):
         args = ("string, " if collection.endswith("Dictionary") else "") + argument
         name = collection + suffix
+        if expected:
+            param = "TValue" if collection.endswith("Dictionary") else "T"
+            reason = "array byte[]" if expected == MUTABLE else "unverified type Other.Guid"
+            CAUSES[name] = f".Items<{param}> ({reason})"
         CASES[name] = (expected, f"[Immutable] sealed record {name}({collection}<{args}> Items);")
+# The diagnostic must not expand arbitrarily large types to a string.
+for depth, display in ((63, "Other.Box<" * 63 + "int" + ">" * 63), (64, "(type name omitted)")):
+    name = f"Large{depth}"
+    argument = "Other.Box<" * depth + "int" + ">" * depth
+    # The outer box is untrusted, so its type name budget is independent of the traversal limit.
+    CASES[name] = (UNKNOWN, f"[Immutable] sealed record {name}({argument} Item);")
+    CAUSES[name] = f".Item (unverified type {display})"
 # Shared subgraphs would take exponential time if every incoming edge were expanded.
 for n in range(26):
     child = f"Layer{n - 1}" if n else "int"
@@ -187,6 +264,10 @@ def counts(actual):
     }
 
 
+def expected_message(name, code):
+    return f"{name} {MESSAGES[code]} at {name}{CAUSES[name]}"
+
+
 def parse_sarif(report):
     # Console loggers can repeat warnings in the final build summary. Use compiler events.
     actual = dict.fromkeys(CASES)
@@ -201,7 +282,7 @@ def parse_sarif(report):
         check(location["artifactLocation"]["uri"].split("/")[-1] == "Models.cs", str(item))
         region = location["region"]
         name = LINES.get(region["startLine"])
-        check(name and item["message"]["text"] == name + " " + MESSAGES[code], str(item))
+        check(name in CAUSES and item["message"]["text"] == expected_message(name, code), str(item))
         start = re.search(r"\b" + name + r"\b", CASES[name][1]).start() + 1
         check(region["startColumn"] == start and region["endColumn"] == start + len(name)
               and region["endLine"] == region["startLine"], f"Expected the identifier of {name}: {region}")
@@ -230,6 +311,8 @@ def readme_example(markdown):
     for declaration in (CASES["PartId"][1], "[assembly: AssumeImmutable(typeof(Version))]",
                         "[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]"):
         check(declaration in examples[1].splitlines(), "Missing trust declaration in README")
+    for name in ("OptedIn", "View"):
+        check(expected_message(name, EXPECTED[name]) in markdown, f"Stale README diagnostic for {name}")
     return blocks
 
 
@@ -288,7 +371,7 @@ def self_tests():
 
     def event(row, name, code):
         start = re.search(r"\b" + name + r"\b", CASES[name][1]).start() + 1
-        return {"level": "warning", "ruleId": code, "message": {"text": name + " " + MESSAGES[code]},
+        return {"level": "warning", "ruleId": code, "message": {"text": expected_message(name, code)},
                 "locations": [{"physicalLocation": {"artifactLocation": {"uri": "Models.cs"},
                     "region": {"startLine": row, "endLine": row,
                                "startColumn": start, "endColumn": start + len(name)}}}]}
@@ -296,8 +379,14 @@ def self_tests():
     def parse(items):
         return parse_sarif({"runs": [{"results": items}]})
 
+    check(set(CAUSES) == {name for name, code in EXPECTED.items() if code}, "Missing or stale cause")
     sample = [event(row, name, EXPECTED[name]) for row, name in LINES.items() if EXPECTED[name]]
     check(parse(sample) == EXPECTED, "Compiler report parser failed")
+    for fault in ("Batch.Results<TKey>.Peaks<T>.Spectrum (array double[])",
+                  "Batch.Results<TValue>.Peaks<T>.Spectrum (writable field)", "Batch"):
+        damaged = event(next(k for k, v in LINES.items() if v == "Batch"), "Batch", MUTABLE)
+        damaged["message"]["text"] = f"Batch {MESSAGES[MUTABLE]} at {fault}"
+        reject(lambda: parse([damaged]))
     reject(lambda: parse(sample + sample))
     reject(lambda: parse([{"level": "warning", "ruleId": "AD0001"}]))
     reject(lambda: parse([event(min(LINES), "OptedIn", MUTABLE)]))
@@ -305,6 +394,7 @@ def self_tests():
     reject(lambda: parse(sample))
     check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
     guide = (PRODUCT / "README.md").read_text(encoding="utf-8")
+    reject(lambda: readme_example(guide.replace("OptedIn.Items (array int[])", "OptedIn")))
     reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
     reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
     reject(lambda: readme_example(guide.replace("IImmutableList<PartId>", "IReadOnlyList<PartId>")))
