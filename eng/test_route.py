@@ -234,6 +234,25 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.candidate(self.rules, r.IMM, version, feed, "a"*40)
 
+    def test_canonical_prerelease_naming(self):
+        for key in r.PRODUCTS:
+            for suffix in ("alpha.1", "beta.1", "rc.1", "rc.10"):
+                version = "1.2.3-" + suffix
+                with self.subTest(key=key, version=version):
+                    self.assertTrue(r.tag_version(key, version))
+                    feed = self.create_feed(key, version, "b"*64)
+                    self.assertFalse(r.candidate(self.rules, key, version, feed, "b"*64)["publication"])
+                    with self.assertRaises(ValueError):
+                        r.candidate(self.rules, key, version, feed, "b"*64, key + "/v" + version)
+            for version in ("01.2.3-alpha.1", "1.2.3-alpha.0", "1.2.3-beta.01",
+                            "1.2.3-RC.1", "1.2.3-rc", "1.2.3-rc.1+local",
+                            "1.2.3-preview.2", "1.2.3-nightly.1", "1.2.3-rc.1\n"):
+                with self.subTest(key=key, version=version):
+                    self.assertFalse(r.tag_version(key, version))
+                    self.assertFalse(r.candidate_version(key, version))
+            self.assertTrue(r.candidate_version(key, "1.2.3-dev.1"))
+            self.assertFalse(r.tag_version(key, "1.2.3-dev.1"))
+
     def test_preview_version_and_tag_only_apply_to_immutability(self):
         version = "1.0.0-preview.1"
         tag = "immutability/v" + version

@@ -24,6 +24,8 @@ def target(key, version, destination, tags):
     if destination == "rehearsal":
         return None
     prefix = product["tagPrefix"]
+    require(route.tag_version(key, version), "Invalid release version")
+    # The naming convention does not widen the approved destinations or products.
     if key == route.IMM:
         require(version == route.IMM_PREVIEW and destination == "github-release",
                 "Immutability permits only its first GitHub pre-release")
@@ -31,7 +33,7 @@ def target(key, version, destination, tags):
         return prefix + version
     require(not version.startswith("0."), "Development only")
     is_rc = destination == "github-packages"
-    pattern = route.VERSION + (r"-rc\.[1-9][0-9]*" if is_rc else "")
+    pattern = route.VERSION + (r"-rc\." + route.PRERELEASE_NUMBER if is_rc else "")
     require(re.fullmatch(pattern, version), "Unexpected channel for this version")
     if key == route.SV:
         minimum = route.read(route.ROOT / route.SV_ROOT / "eng/products.json")[key]["invariantsMinimum"]
