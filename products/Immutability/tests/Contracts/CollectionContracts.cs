@@ -152,24 +152,28 @@ internal static class CollectionContracts
             [Immutable] sealed record Unapproved(Partner.Box<int> Data);
             """).AddReferences(reference), new() { ["Unapproved"] = Unknown });
 
-        static string Nested(int count) => string.Concat(Enumerable.Repeat("ImmutableList<", count)) +
-            "int" + new string('>', count);
+        static string Nested(int count, string element = "int") => string.Concat(Enumerable.Repeat("ImmutableList<", count)) +
+            element + new string('>', count);
         yield return (Parse($$"""
             using System.Collections.Immutable;
             using Immutive.Immutability;
             [Immutable] sealed record WithinLimit({{Nested(62)}} Data);
             [Immutable] sealed record AtLimit({{Nested(63)}} Data);
             [Immutable] sealed record LimitAndArray({{Nested(63)}} Data, int[] Items);
-            """), new() { ["WithinLimit"] = Verified, ["AtLimit"] = Unknown, ["LimitAndArray"] = Mutable });
+            [Immutable] sealed record ShallowAlias({{Nested(62, "ImmutableArray<byte[]>")}} Data, ImmutableArray<byte[]> Alias);
+            """), new()
+        {
+            ["WithinLimit"] = Verified, ["AtLimit"] = Unknown, ["LimitAndArray"] = Mutable, ["ShallowAlias"] = Mutable
+        });
 
         // Each path constructs a distinct closed node type without thousands of source declarations.
-        // Node11 occupies 2^12 - 1 slots. The enclosing root fills the 4,096th slot.
+        // Node11 occupies 2^12 - 1 slots. Full is the 4,096th. Alias reaches a known child by a shorter path.
         var tree = new StringBuilder("""
             using Immutive.Immutability;
             class Left<T> {}
             class Right<T> {}
             [Immutable] sealed class Node0<T> {}
-            [Immutable] sealed record Full(Node11<int> Root);
+            [Immutable] sealed record Full(Node11<int> Root, Node10<Left<int>> Alias);
             [Immutable] sealed record Overflow(Full Root);
             """).AppendLine();
         var limits = new Dictionary<string, int> { ["Node0"] = Verified, ["Full"] = Verified, ["Overflow"] = Unknown };
@@ -185,5 +189,30 @@ internal static class CollectionContracts
             limits.Add("Node" + n, Verified);
         }
         yield return (Parse(tree.ToString()), limits);
+
+        // Every substitution is distinct even though the definition is recursive.
+        yield return (Parse("""
+            using Immutive.Immutability;
+            sealed class Pair<TLeft, TRight> { }
+            [Immutable] sealed class Expanding<T> { public Expanding<Pair<T, T>> Next { get; } }
+            [Immutable] sealed record HigherPriority(Expanding<int> Deep, byte[] Buffer);
+            """), new() { ["Expanding"] = Unknown, ["HigherPriority"] = Mutable });
+
+        // Also reject an unsigned dependency with the framework assembly's simple name.
+        var consumer = empty.RemoveReferences(empty.References.Where(
+            r => Path.GetFileName(r.Display) == "System.Collections.Immutable.dll"));
+        var replacement = consumer.WithAssemblyName("System.Collections.Immutable")
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("""
+                namespace System.Collections.Immutable;
+                public sealed class ImmutableList<T> { public int[] Data; }
+                """));
+        using var replacementImage = new MemoryStream();
+        var emit = replacement.Emit(replacementImage);
+        if (!emit.Success) throw new Exception(string.Join(Environment.NewLine, emit.Diagnostics));
+        yield return (consumer.AddReferences(MetadataReference.CreateFromImage(replacementImage.ToArray()))
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("""
+                using Immutive.Immutability;
+                [Immutable] sealed record DifferentAssembly(System.Collections.Immutable.ImmutableList<int> Items);
+                """)), new() { ["DifferentAssembly"] = Unknown });
     }
 }

@@ -24,8 +24,8 @@ with ZipFile(BytesIO(source_bytes)) as archive:
     identity, = metadata.findall("{*}id")
     release, = metadata.findall("{*}version")
     version = release.text or ""
-    if identity.text != package_id or not re.fullmatch(r"1\.0\.0-(alpha|beta)\.[1-9][0-9]{0,8}", version):
-        raise ValueError("Expected an Immutive.Immutability 1.0.0 alpha or beta package")
+    if identity.text != package_id or not re.fullmatch(r"1\.0\.0(?:-(?:alpha|beta|rc)\.[1-9][0-9]{0,8})?", version):
+        raise ValueError("Expected an Immutive.Immutability 1.0.0 package (alpha, beta, RC or stable)")
 print(package_id, version, "SHA-256", hashlib.sha256(source_bytes).hexdigest(), flush=True)
 cache = Path(os.environ["NUGET_PACKAGES"]).resolve()
 cache.mkdir(exist_ok=True)

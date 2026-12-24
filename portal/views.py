@@ -248,6 +248,11 @@ def quality(site, name, lang, version, commit, rel):
         evidence = [(source + "Immutability/" + readme + t("#静的な判定基準", "#static-decision-rules"),
                      t("判定基準と検査対象外の操作", "Diagnostic rules and exclusions")),
                     (source + "Immutability/tests/Contracts/Program.cs", t("診断のテストケース", "Diagnostic test cases"))]
+        evidence.insert(0, (source + "Immutability/quality/" + readme,
+                            t("v1 の保証範囲と再現手順", "v1 compatibility and verification")))
+        if version != "next":
+            evidence.append((f"{catalog.REPO}/releases/download/immutability/v{version}/Immutive.Immutability.json",
+                             t("この版の診断結果（JSON）", "Diagnostic results for this version (JSON)")))
     return brand.quality(lang, scope, limit, evidence)
 
 

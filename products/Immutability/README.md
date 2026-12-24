@@ -8,14 +8,14 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 ## Try it in a new project
 
-`1.0.0-beta.1` is a prerelease. Diagnostic rules and supported hosts may change. The analyzer adds no runtime DLL and requires no other Immutive package.
+This guide covers `1.0.0`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v100). The analyzer adds no runtime DLL and requires no other Immutive package.
 
 - If this version is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attached package.
 - For a local build, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
-Start with an empty working directory. Save `Immutive.Immutability.1.0.0-beta.1.nupkg` in a subdirectory named `local-feed/`.
+Start with an empty working directory. Save `Immutive.Immutability.1.0.0.nupkg` in a subdirectory named `local-feed/`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -28,7 +28,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-beta.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -221,3 +221,17 @@ Qualify the attribute if another attribute with the same name causes CS0104. Avo
 We tested C# 14 command-line builds on Linux and Windows with .NET SDK 10.0.405 (net10.0) and 11.0.101 (net11.0). In a separate C# 13 test Roslyn 4.14.0 loaded the analyzer and 4.13.0 reported CS9057.
 
 We also edited a C# 13 sample in Visual Studio 2022 17.14 (Windows, net8.0) and VS Code 1.151.1 (Linux, C# extension 11.10.7, net10.0). Before saving, switching to an array produced IMM001, switching to `IReadOnlyList<int>` produced IMM002 and reverting to `ImmutableArray<int>` cleared the warning. Other editor and extension combinations may behave differently.
+
+### v1 contract and migration
+
+| Generated attribute | Supported placement | Effect |
+|---|---|---|
+| `ImmutableAttribute()` | Class or struct, including records | Check the declared type's fields. |
+| `AssumeImmutableAttribute()` | Class, struct or interface | Take responsibility for the type's internals. |
+| `AssumeImmutableAttribute(Type)` | Assembly | Trust the named type in this compilation. |
+
+Use the combinations above. For example, a parameterless assembly attribute grants no trust. Roslyn loads the generator and analyzer classes. Consumer code need not call them.
+
+To migrate from Alpha or Beta, update the package version and rebuild. Revisiting a type by a shorter path after counting 4,096 distinct types no longer exceeds the limit. An unsigned assembly with the standard immutable collections' name is now unverified. Check the provenance of dependencies separately. In particular, the analyzer identifies ValueCollections by assembly name, major version and type name.
+
+Review what `Lazy<T>` captures. A deferred calculation that reads a changing exchange rate can give a different result for the same original data. Prefer storing a snapshot when the rate becomes known. The checks exclude generated-only declarations, builds with diagnostics disabled and the behavior of arbitrary getters. On a partial type, place `[Immutable]` on a hand-written declaration so the diagnostic can appear there.

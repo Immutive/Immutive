@@ -10,36 +10,36 @@ using Microsoft.CodeAnalysis.Text;
 internal static class Reanalysis
 {
     const string Clean = "ImmutableArray<double>";
-    const int Parents = 50;
-    const int Models = 1000;
-    const int Rounds = 20;
     static readonly string[] Types = ["double[]", "IReadOnlyList<double>", Clean];
 
-    public static async Task Measure(Project template, ImmutableArray<DiagnosticAnalyzer> analyzers)
+    public static async Task Measure(Project template, ImmutableArray<DiagnosticAnalyzer> analyzers,
+        int models, int rounds)
     {
+        int parents = models / 20;
         var generated = (await template.GetSourceGeneratedDocumentsAsync()).Single();
         var marker = await generated.GetTextAsync();
         using var baseline = new AdhocWorkspace();
         using var measured = new AdhocWorkspace();
-        var control = Open(baseline, template, marker);
-        var package = Open(measured, template, null);
+        var control = Open(baseline, template, marker, models, parents);
+        var package = Open(measured, template, null, models, parents);
         var rows = new List<object>();
-        for (int round = -2; round < Rounds; round++)
+        for (int round = -2; round < rounds; round++)
         {
             bool controlFirst = round % 2 == 0;
             for (int i = 0; i < Types.Length; i++)
             {
-                var first = await Edit(controlFirst ? control : package, i, analyzers);
-                var second = await Edit(controlFirst ? package : control, i, analyzers);
+                var first = await Edit(controlFirst ? control : package, i, analyzers, parents);
+                var second = await Edit(controlFirst ? package : control, i, analyzers, parents);
                 if (round >= 0)
                     rows.Add(new { round, type = Types[i], controlFirst,
                         control = controlFirst ? first : second, package = controlFirst ? second : first });
             }
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { models = Models, parents = Parents, rows }));
+        Console.WriteLine(JsonSerializer.Serialize(new { models, parents, rows }));
     }
 
-    static (Workspace workspace, DocumentId id) Open(AdhocWorkspace workspace, Project template, SourceText? marker)
+    static (Workspace workspace, DocumentId id) Open(AdhocWorkspace workspace, Project template, SourceText? marker,
+        int models, int parents)
     {
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(),
             "Measurements", "Measurements", LanguageNames.CSharp, compilationOptions: template.CompilationOptions,
@@ -47,7 +47,7 @@ internal static class Reanalysis
             analyzerReferences: marker is null ? template.AnalyzerReferences : []));
         if (marker is not null)
             workspace.AddDocument(project.Id, "Immutive.ImmutableAttribute.g.cs", marker);
-        var sources = Enumerable.Range(0, Models - 1).Select(n => n < Parents
+        var sources = Enumerable.Range(0, models - 1).Select(n => n < parents
             ? $"[Immutable] sealed record Batch{n}(ImmutableArray<Peak> Peaks);"
             : $"[Immutable] sealed record Reading{n}(int Id, double Value);");
         workspace.AddDocument(project.Id, "Batches.cs", SourceText.From(
@@ -62,7 +62,7 @@ internal static class Reanalysis
     internal record Sample(double Milliseconds, long AllocatedBytes, int Warnings);
 
     static async Task<Sample> Edit((Workspace workspace, DocumentId id) target, int index,
-        ImmutableArray<DiagnosticAnalyzer> analyzers)
+        ImmutableArray<DiagnosticAnalyzer> analyzers, int parents)
     {
         var (workspace, id) = target;
         var before = workspace.CurrentSolution.GetDocument(id)!;
@@ -87,7 +87,7 @@ internal static class Reanalysis
         if (measure && Types[index] != Clean)
         {
             expected.Add("Peak", "Peak.Points");
-            for (int n = 0; n < Parents; n++) expected.Add($"Batch{n}", $"Batch{n}.Peaks<T>.Points");
+            for (int n = 0; n < parents; n++) expected.Add($"Batch{n}", $"Batch{n}.Peaks<T>.Points");
         }
         foreach (var issue in issues)
         {

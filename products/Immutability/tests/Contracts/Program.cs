@@ -101,6 +101,8 @@ await Verify(Generate(compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(models, 
     ["Captured"] = 2, ["TwoArrays"] = 2, ["Split"] = 2
 });
 
+await EditingContracts.Check(compilation.RemoveAllSyntaxTrees(), analyzer);
+
 async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
 {
     foreach (var error in c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
@@ -124,8 +126,12 @@ async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
             "OuterUnknown" => ".Data<T> (unverified type Uri)",
             "InnerArray" => ".Data<U> (array int[])",
             "LimitAndArray" => ".Items (array int[])",
+            "ShallowAlias" => ".Alias<T> (array byte[])",
             "AtLimit" => ".Data" + string.Concat(Enumerable.Repeat("<T>", 63)) + " (depth limit 64)",
             "Overflow" => ".Root.Root" + string.Concat(Enumerable.Repeat(".B", 11)) + " (type limit 4096)",
+            "Expanding" => string.Concat(Enumerable.Repeat(".Next", 64)) + " (depth limit 64)",
+            "HigherPriority" => ".Buffer (array byte[])",
+            "DifferentAssembly" => ".Items (unverified type ImmutableList<int>)",
             "Peak" => ".Samples (array double[])",
             "Run" => ".Peaks<T>.Samples (array double[])",
             "Captured" => ".samples (writable captured parameter)",

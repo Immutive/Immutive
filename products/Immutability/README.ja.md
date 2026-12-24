@@ -8,14 +8,14 @@
 
 ## 新しいプロジェクトで試す
 
-`1.0.0-beta.1` は試用版です。診断規則や対応環境は変わる場合があります。実行時 DLL や他の Immutive パッケージは不要です。
+対象は `1.0.0` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v100)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
 
 - [GitHub Releases](https://github.com/Immutive/Immutive/releases) でこの版が公開済みの場合は、添付のパッケージをダウンロードします。
 - ローカルでビルドする場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
 
 [公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。
 
-空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0-beta.1.nupkg` を保存します。
+空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.0.nupkg` を保存します。
 
 `local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
 
@@ -28,7 +28,7 @@
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0-beta.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -221,3 +221,17 @@ using Immutive.Immutability;
 確認済みの対象は Linux と Windows での C# 14 のコマンドラインビルドです。.NET SDK 10.0.405（net10.0）と 11.0.101（net11.0）で検査しています。別途、C# 13 の例で Roslyn 4.14.0 は読み込みに成功し、4.13.0 は CS9057 で失敗しました。
 
 C# 13 のサンプルを Visual Studio 2022 17.14（Windows、net8.0）と VS Code 1.151.1（Linux、C# 拡張 11.10.7、net10.0）で編集しました。保存前に配列へ変更すると IMM001、`IReadOnlyList<int>` に変更すると IMM002 が表示され、`ImmutableArray<int>` に戻すと消えました。他の IDE や拡張の組み合わせでは結果が異なる場合があります。
+
+### v1 の契約と移行
+
+| 生成される属性 | 有効な指定 | 効果 |
+|---|---|---|
+| `ImmutableAttribute()` | クラス、構造体（record を含む） | 宣言した型のフィールドを検査します。 |
+| `AssumeImmutableAttribute()` | クラス、構造体、インターフェイス | 内部の状態について利用者が責任を持ちます。 |
+| `AssumeImmutableAttribute(Type)` | アセンブリ | 指定した型をこのコンパイル内で信頼します。 |
+
+上記の組み合わせを使ってください。例えばアセンブリに引数なしで指定しても信頼は付与されません。生成器と解析器のクラスは Roslyn が読み込みます。利用コードから直接呼び出す必要はありません。
+
+Alpha・Beta からはパッケージの版を更新して再ビルドします。4,096 個の型を数えた後で同じ型を短い経路から再訪しても、上限超過にはなりません。標準コレクションと同じ名前の未署名アセンブリは未確認になります。参照するライブラリの出所は別途確認してください。特に ValueCollections はアセンブリ名、メジャー版、型名で識別します。
+
+遅延計算を使うときは `Lazy<T>` が保持する処理と外部状態を確認してください。たとえば構築後に変わる為替レートを読み込む場合、同じデータから常に同じ値を得られるとは限りません。値が確定した時点でスナップショットを保存する方が安全です。自動生成コードだけの宣言、診断を無効にしたビルド、任意の getter の動作は保証対象外です。partial 型では診断が表示されるように、手書きの宣言に `[Immutable]` を付けてください。

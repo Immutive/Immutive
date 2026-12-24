@@ -318,6 +318,12 @@ def readme_example(markdown):
 
 def check_readmes(english, japanese):
     check(readme_example(english) == readme_example(japanese), "English and Japanese README examples differ")
+    for filename, guide in zip(READMES, (english, japanese), strict=True):
+        path = f"products/Immutability/quality/{filename}"
+        anchor = "v" + VERSION.replace(".", "")
+        check(f"]({REPOSITORY}/blob/main/{path}#{anchor})" in guide, "Missing versioned quality link")
+        headings = (PRODUCT / "quality" / filename).read_text(encoding="utf-8").splitlines()
+        check(headings.count("## v" + VERSION) == 1, "Missing or duplicate version in quality report")
 
 
 def self_tests():
@@ -398,8 +404,11 @@ def self_tests():
     reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
     reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
     reject(lambda: readme_example(guide.replace("IImmutableList<PartId>", "IReadOnlyList<PartId>")))
-    reject(lambda: check_readmes(guide, guide.replace("```sh\n", "```sh\n# changed\n")))
-    reject(lambda: check_readmes(guide, guide + "\n```\nextra output\n```\n"))
+    japanese = (PRODUCT / "README.ja.md").read_text(encoding="utf-8")
+    anchor = "#v" + VERSION.replace(".", "")
+    reject(lambda: check_readmes(guide, japanese.replace(anchor + ")", anchor + "-rc1)")))
+    reject(lambda: check_readmes(guide, japanese.replace("```sh\n", "```sh\n# changed\n")))
+    reject(lambda: check_readmes(guide, japanese + "\n```\nextra output\n```\n"))
     return rejected + 3
 
 

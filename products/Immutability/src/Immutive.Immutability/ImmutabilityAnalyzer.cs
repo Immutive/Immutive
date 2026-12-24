@@ -100,6 +100,8 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
     // Shared, read-only after construction. Traversal state belongs to one root symbol.
     private sealed class Rules
     {
+        private static readonly ImmutableArray<byte> FrameworkToken =
+            [0xb0, 0x3f, 0x5f, 0x7f, 0x11, 0xd5, 0x0a, 0x3a];
         private readonly INamedTypeSymbol marker;
         private readonly INamedTypeSymbol? assumption;
         private readonly HashSet<ITypeSymbol> assumed = new(SymbolEqualityComparer.Default);
@@ -135,7 +137,10 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             // implement a snapshot interface, do not acquire the interface's contract.
             foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
             {
-                if (assembly.Name == "System.Collections.Immutable")
+                // Match the framework identity across versions. An unsigned reference
+                // can have the same assembly name and metadata names.
+                if (assembly.Name == "System.Collections.Immutable" &&
+                    assembly.Identity.PublicKeyToken.SequenceEqual(FrameworkToken))
                     Register(assembly, containers, [
                         "ImmutableArray`1", "ImmutableList`1", "ImmutableStack`1", "ImmutableQueue`1",
                         "ImmutableHashSet`1", "ImmutableSortedSet`1", "ImmutableDictionary`2",
@@ -173,14 +178,22 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     target.Add(type);
         }
 
-        private bool IsAssumed(INamedTypeSymbol type) =>
-            assumed.Contains(type) || assumed.Contains(type.OriginalDefinition) ||
-            (assumption is not null && type.GetAttributes().Any(attribute =>
-                SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, assumption) &&
-                attribute.ConstructorArguments.Length == 0));
+        private bool IsAssumed(INamedTypeSymbol type)
+        {
+            if (assumed.Contains(type) || assumed.Contains(type.OriginalDefinition)) return true;
+            if (assumption is null) return false;
+            foreach (var attribute in type.GetAttributes())
+                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, assumption) &&
+                    attribute.ConstructorArguments.Length == 0) return true;
+            return false;
+        }
 
-        private AttributeData? FindMarker(INamedTypeSymbol type) => type.GetAttributes().FirstOrDefault(attribute =>
-            SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker));
+        private AttributeData? FindMarker(INamedTypeSymbol type)
+        {
+            foreach (var attribute in type.GetAttributes())
+                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker)) return attribute;
+            return null;
+        }
 
         private static ISymbol SourceMember(IFieldSymbol field)
         {
@@ -198,7 +211,8 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         {
             var type = (INamedTypeSymbol)context.Symbol;
             if (FindMarker(type) is not { } attribute) return;
-            var finding = Inspect(type, new(SymbolEqualityComparer.Default), 0, context.CancellationToken);
+            var depthLimited = false;
+            var finding = Inspect(type, new(SymbolEqualityComparer.Default), 0, ref depthLimited, context.CancellationToken);
             if (finding.Severity == State.Verified) return;
             // The first partial declaration may be generated, which would suppress the diagnostic.
             var declaration = attribute.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken)
@@ -208,10 +222,15 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 location, type.Name, finding.Path(type.Name), finding.Reason));
         }
 
-        private Finding Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth, CancellationToken token)
+        private Finding Inspect(ITypeSymbol symbol, Dictionary<ITypeSymbol, int> depths, int depth,
+            ref bool depthLimited, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (depth >= 64) return new(State.Unknown, "depth limit 64");
+            if (depth >= 64)
+            {
+                depthLimited = true;
+                return new(State.Unknown, "depth limit 64");
+            }
             if (symbol.TypeKind == TypeKind.Enum || scalars.Contains(symbol) ||
                 symbol.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char
                 or SpecialType.System_Byte or SpecialType.System_SByte
@@ -227,15 +246,19 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             var definition = type.OriginalDefinition;
             if (mutable.Contains(definition)) return new(State.Mutable, "mutable collection", type);
             var contract = definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition);
-            if (!contract && FindMarker(type) is null)
+            // The root marker was already checked in Analyze.
+            if (!contract && depth != 0 && FindMarker(type) is null)
             {
                 if (!IsAssumed(type)) return new(State.Unknown, "unverified type", type);
                 contract = true;
             }
-            // A prior visit at a shallower depth already contributes its findings to this root.
-            // Avoid exponential work for repeated fields and stop with Unknown on expansion.
-            if (depths.TryGetValue(type, out var prior) && prior <= depth) return default;
-            if (depths.Count >= 4096) return new(State.Unknown, "type limit 4096");
+            // A shorter path can reveal new findings only after a depth cutoff.
+            // Revisiting an existing type never consumes a new slot.
+            if (depths.TryGetValue(type, out var prior))
+            {
+                if (!depthLimited || prior <= depth) return default;
+            }
+            else if (depths.Count >= 4096) return new(State.Unknown, "type limit 4096");
             depths[type] = depth;
             Finding result = default;
             if (contract)
@@ -244,7 +267,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
                     for (var i = 0; i < current.TypeArguments.Length; ++i)
                     {
-                        var child = Inspect(current.TypeArguments[i], depths, depth + 1, token);
+                        var child = Inspect(current.TypeArguments[i], depths, depth + 1, ref depthLimited, token);
                         if (child.Severity > result.Severity) result = child.At(current.TypeParameters[i]);
                         if (result.Severity == State.Mutable) return result;
                     }
@@ -259,6 +282,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             }
             foreach (var member in type.GetMembers())
             {
+                token.ThrowIfCancellationRequested();
                 // Roslyn omits the backing field of a field-like event from GetMembers().
                 if (member is IEventSymbol { IsStatic: false, IsAbstract: false, IsExtern: false,
                         IsPartialDefinition: false, AddMethod.IsImplicitlyDeclared: true })
@@ -275,7 +299,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     { IsReadOnly: false } when source is IPropertySymbol => new(State.Mutable, "writable backing field"),
                     { IsReadOnly: false } => new(State.Mutable, "writable field"),
                     { RefKind: not RefKind.None } => new(State.Unknown, "readonly reference"),
-                    _ => Inspect(field.Type, depths, depth + 1, token)
+                    _ => Inspect(field.Type, depths, depth + 1, ref depthLimited, token)
                 };
                 if (child.Severity > result.Severity) result = child.At(source);
                 if (result.Severity == State.Mutable) break;
