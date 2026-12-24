@@ -1,4 +1,11 @@
 using System.Globalization;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
+using X = System.Windows;
 using EditingDomain;
 using Immutive.StructuralView.Editing;
 using FormsGrid = Immutive.StructuralView.WinForms.StructureGrid;
@@ -231,6 +238,13 @@ internal static partial class Program
         Rows(count, count);
         measure("filter", () => Assert(view.Filter(price, ">" + (count / 2).ToString(CultureInfo.InvariantCulture)), "Filter prices"));
         Rows(count / 2, count);
+        if (count == 50)
+        {
+            CheckWpfFilter(managed, view, price);
+            Rows(1, 50);
+            Assert(view.Filter(price, ">25"), "Restore the original price filter");
+            Rows(25, 50);
+        }
         var hostRows = new System.Windows.Style(typeof(W.DataGridRow));
         managed.RowStyle = hostRows;
         measure("group", () => view.GroupBy(quantity, true));
@@ -254,5 +268,56 @@ internal static partial class Program
         Assert(copied == expected && other == expected, "All selected rows agree with the independent parcel list");
         measure("collapse", () => view.ToggleGroup(count));
         Rows(1, count);
+    }
+
+    private static void CheckWpfFilter(WpfGrid grid, EditRowView view, string price)
+    {
+        void Layout() => grid.Dispatcher.Invoke(() => { }, X.Threading.DispatcherPriority.ApplicationIdle);
+        DataGridColumnHeader? Find(X.DependencyObject node)
+        {
+            if (node is DataGridColumnHeader header && header.Column == grid.Columns[1]) return header;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                if (Find(VisualTreeHelper.GetChild(node, i)) is { } result) return result;
+            return null;
+        }
+
+        // Route the context-menu key to this WPF header only, without sending OS keystrokes.
+        // OS 全体へのキー送信はせず、Price 見出しにだけメニューキーを届ける。
+        Layout();
+        var header = Find(grid) ?? throw new InvalidOperationException("WPF Price header missing");
+        var key = new X.Input.KeyEventArgs(Keyboard.PrimaryDevice, X.PresentationSource.FromVisual(grid), Environment.TickCount, Key.Apps)
+            { RoutedEvent = Keyboard.KeyUpEvent, Source = header };
+        InputManager.Current.ProcessInput(key);
+        Layout();
+        if (Mouse.Captured is not W.ContextMenu menu || menu.PlacementTarget != header)
+            throw new InvalidOperationException($"WPF Price menu missing, handled={key.Handled}, capture={Mouse.Captured}");
+        try
+        {
+            W.MenuItem Command(string name) => menu.Items.OfType<W.MenuItem>().Single(item => item.Name == name);
+            var panel = menu.Items.OfType<W.MenuItem>().Select(item => item.Header).OfType<W.StackPanel>().Single();
+            var filter = panel.Children.OfType<W.TextBox>().Single();
+            var error = panel.Children.OfType<W.TextBlock>().Single();
+            var peer = UIElementAutomationPeer.CreatePeerForElement(Command("ApplyFilter"))!;
+            var apply = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!;
+            string State() => $"open={menu.IsOpen}, menu={menu.RenderSize}, error={error.IsVisible}/{error.RenderSize}, " +
+                $"message='{error.Text}', help='{AutomationProperties.GetHelpText(filter)}', text='{filter.Text}', " +
+                $"selection='{filter.SelectedText}', filter='{view.FilterText(price)}', rows={grid.Items.Count}";
+            Assert(Equals(Command("ClearSort").Header, "Clear sort · ↓1 Descending") && filter.Text == ">25",
+                $"WPF current sort and filter: {State()}");
+            filter.Text = "bad";
+            apply.Invoke();
+            Layout();
+            Assert(menu.IsOpen && error.IsVisible && error.ActualWidth > 0 && error.ActualHeight > 0 &&
+                error.Text == "Invalid condition. Previous filter retained." &&
+                AutomationProperties.GetHelpText(filter) == error.Text && filter.SelectedText == "bad" &&
+                view.FilterText(price) == ">25" && grid.Items.Count == 25, $"WPF invalid filter: {State()}");
+            filter.SelectedText = ">49";
+            Assert(!error.IsVisible && string.IsNullOrEmpty(AutomationProperties.GetHelpText(filter)),
+                $"WPF filter edited: {State()}");
+            apply.Invoke();
+            Layout();
+            Assert(!menu.IsOpen && view.FilterText(price) == ">49", $"WPF corrected filter: {State()}");
+        }
+        finally { menu.IsOpen = false; }
     }
 }
