@@ -1,5 +1,7 @@
 # Immutability 導入時のビルドと編集の負荷
 
+[公開 1.0.0 と変更版の再解析の追試](maintenance.ja.md)に割り当て量、時間の分解、未解決の遅延を記録しています。
+
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) の P4 では、[公開 Alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を使い、通常のビルドと未保存の編集を分けて測定した。2026-12-24 時点の結果では、診断ロジックを変更せずに Beta 候補へ進める。以下の許容値は開発上の暫定基準で、個別環境の性能保証ではない。
 
 ## 利用側のビルド
