@@ -40,6 +40,20 @@ public sealed partial record Dispatch
 }
 // </snippet>
 
+// <snippet planModel>
+[GenerateInvariantFactory]
+public sealed partial class DeliveryPlan
+{
+    public Dispatch Shipment { get; }
+    public DeliveryWindow Window { get; }
+    public int Deadline { get; }
+
+    [Invariant(nameof(Window), nameof(Deadline))]
+    private static bool WithinDeadline(DeliveryWindow window, int deadline) =>
+        window.End <= deadline;
+}
+// </snippet>
+
 internal static class Program
 {
     public static void Main()
@@ -98,8 +112,8 @@ internal static class Program
         }
         catch (InvariantException e)
         {
-            var rejected = e.Violations.Single();
-            if (rejected.Code != "Order" || rejected.GetMessage(ja) != failures[0].GetMessage(ja))
+            var violation = e.Violations.Single();
+            if (violation.Code != "Order" || violation.GetMessage(ja) != failures[0].GetMessage(ja))
                 throw new InvalidOperationException("Both factories must explain the same rejection.");
         }
 
@@ -114,5 +128,19 @@ internal static class Program
             issues[0].GetMessage(en) != "CanShip" ||
             Dispatch.TryCreate((Service)42, express.ShipDate, out _, out _))
             throw new InvalidOperationException("Express needs a date and every service must be known.");
+
+        // <snippet planUpdate>
+        var plan = DeliveryPlan.Create(standard, window, 20);
+        var later = DeliveryWindow.Create(30, 40);
+        bool fits = DeliveryPlan.TryCreate(plan.Shipment, later, plan.Deadline,
+            out var rejected, out var conflicts);
+        var moved = DeliveryPlan.Create(plan.Shipment, later, 40);
+        // </snippet>
+
+        if (fits || rejected is not null ||
+            conflicts is not [{ Code: "WithinDeadline", Members: ["Window", "Deadline"] }] ||
+            !ReferenceEquals(plan.Shipment, moved.Shipment) ||
+            plan is not { Window.End: 20, Deadline: 20 } || moved is not { Window.End: 40, Deadline: 40 })
+            throw new InvalidOperationException("Check the window and its deadline together.");
     }
 }

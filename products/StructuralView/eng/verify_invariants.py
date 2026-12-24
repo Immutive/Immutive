@@ -78,6 +78,13 @@ def check_diagnostics(app, build, env, *, standalone):
             "Primary": ("INV001", "[GenerateInvariantFactory] public sealed partial record Sample(int Value);"),
             "Field": ("INV001", model("public int State;")),
             "Array": ("INV001", model(prop="public int[] Value { get; }")),
+            "UnvalidatedChild": ("INV001", model("public Child? Detail { get; }") +
+                                 " public sealed class Child { public int Count { get; set; } }"),
+            "SelfCopy": ("INV001", model("public Sample? Parent { get; }", kind="record")),
+            "ChildFlow": ("INV001", model("[System.Diagnostics.CodeAnalysis.NotNull] "
+                                "public global::DeliveryWindow? Extra { get; }")),
+            "NullableChildRule": ("INV002", model("public global::DeliveryWindow? Extra { get; }"
+                                "[Invariant(nameof(Extra))] static bool Valid(global::DeliveryWindow d) => true;")),
             "Lookalike": ("INV001", model("public Guid Id { get; }") +
                           " public struct Guid { public object? State; }"),
             "NullableStruct": ("INV001", model("public Custom? Extra { get; }") +

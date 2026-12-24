@@ -59,18 +59,18 @@ public sealed class Factory : IIncrementalGenerator
         foreach (var property in properties)
         {
             // Reflection observes getter flow attributes as well as the declared nullable type.
-            if (property.Type.SpecialType == SpecialType.System_String && property.GetMethod is { } getter &&
+            if (property.Type.IsReferenceType && property.GetMethod is { } getter &&
                 property.GetAttributes().Concat(getter.GetReturnTypeAttributes()).Any(a =>
-                    a.AttributeClass?.ToDisplayString() == (IsRequiredString(property)
+                    a.AttributeClass?.ToDisplayString() == (IsRequiredReference(property)
                         ? "System.Diagnostics.CodeAnalysis.MaybeNullAttribute"
                         : "System.Diagnostics.CodeAnalysis.NotNullAttribute")))
             {
-                Reject(property, "Use string or string? without conflicting nullability attributes.", Shape);
+                Reject(property, "Use the declared reference type without conflicting nullability attributes.", Shape);
                 return;
             }
-            if (!IsSupported(property))
+            if (!IsSupported(property, compilation))
             {
-                Reject(property, "Use public get-only scalar auto-properties without partial, custom getters or initializers.", Shape);
+                Reject(property, "Use public get-only auto-properties of supported scalar types or other factory models in this compilation, without partial, custom getters or initializers.", Shape);
                 return;
             }
         }
@@ -87,7 +87,7 @@ public sealed class Factory : IIncrementalGenerator
         bool hasExplicitRule = false;
         foreach (var property in properties)
         {
-            if (IsRequiredString(property))
+            if (IsRequiredReference(property))
                 source.AddCheck($"@{property.Name} is null", "RequiredAttribute",
                     resources.Constraint(property, "RequiredAttribute()"), property.Name);
 
@@ -135,7 +135,7 @@ public sealed class Factory : IIncrementalGenerator
 
             var arguments = inputs.Select(p => p!.Name).ToArray();
             // A null input already has its own violation. Do not pass it to a non-nullable rule.
-            string guard = string.Concat(inputs.Where(p => IsRequiredString(p!)).Select(p => $"@{p!.Name} is not null && "));
+            string guard = string.Concat(inputs.Where(p => IsRequiredReference(p!)).Select(p => $"@{p!.Name} is not null && "));
             string call = $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{method.Name}({string.Join(", ", arguments.Select(n => "@" + n))})";
             source.AddCheck($"{guard}!{call}", code, "", arguments);
             hasExplicitRule = true;
@@ -162,15 +162,24 @@ public sealed class Factory : IIncrementalGenerator
                 a.AttributeClass?.ToDisplayString() == "System.Runtime.InteropServices.FieldOffsetAttribute"));
     }
 
-    private static bool IsSupported(IPropertySymbol p) =>
+    private static bool IsSupported(IPropertySymbol p, Compilation compilation) =>
         // A partial definition can look like an auto-property but return a different value.
         // partial の宣言側が get; でも、実装側で検証後の値を変えられる。
         !p.IsPartialDefinition && !p.IsExtern && !p.IsIndexer && !p.ReturnsByRef && !p.ReturnsByRefReadonly &&
         p.GetMethod?.DeclaredAccessibility == Accessibility.Public && p.SetMethod == null &&
-        IsScalar(UnderlyingType(p.Type)) &&
+        (IsScalar(UnderlyingType(p.Type)) || IsFactoryChild(p, compilation)) &&
         p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax
             { Initializer: null, AccessorList: { } list } && list.Accessors.Count == 1 &&
         list.Accessors[0] is { Body: null, ExpressionBody: null };
+
+    // An attribute on a referenced assembly is not evidence that its generator ran.
+    // A child declared here must pass the same generator and guard before the build succeeds.
+    private static bool IsFactoryChild(IPropertySymbol property, Compilation compilation) =>
+        property.Type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } child &&
+        !SymbolEqualityComparer.Default.Equals(child, property.ContainingType) &&
+        SymbolEqualityComparer.Default.Equals(child.ContainingModule, compilation.SourceModule) &&
+        compilation.GetTypeByMetadataName(Marker) is { } marker &&
+        child.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
 
     private static ITypeSymbol UnderlyingType(ITypeSymbol type) =>
         type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
@@ -187,8 +196,8 @@ public sealed class Factory : IIncrementalGenerator
         type is { TypeKind: TypeKind.Struct, Name: "Guid" or "DateOnly" or "TimeOnly" or "DateTimeOffset" or "TimeSpan" } &&
         SymbolEqualityComparer.Default.Equals(type, type.BaseType?.ContainingAssembly.GetTypeByMetadataName("System." + type.Name));
 
-    internal static bool IsRequiredString(IPropertySymbol p) =>
-        p.Type.SpecialType == SpecialType.System_String && p.NullableAnnotation != NullableAnnotation.Annotated;
+    internal static bool IsRequiredReference(IPropertySymbol p) =>
+        p.Type.IsReferenceType && p.NullableAnnotation != NullableAnnotation.Annotated;
 
     private static bool Matches(IParameterSymbol parameter, IPropertySymbol? property) =>
         property != null && parameter.RefKind == RefKind.None &&

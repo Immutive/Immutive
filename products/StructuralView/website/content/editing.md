@@ -192,6 +192,8 @@ Conditions on different columns are combined with AND. Use the storage type and 
 
 Pass the current access, row visibility and culture to `Project`. `Rows()` includes collapsed and off-screen matches. Apply application permissions before aggregating. Refresh on both `view.Changed` and `session.Changed`, then unsubscribe when done.
 
+For [nested rows]({{github}}/tests/EditingContracts/NestedRows.cs), select the parent by key in the `RowView` callback. After the parent is removed, `Project` returns null for the remaining tables. Undo restores the child view, including its sort order. Call `Rows()` only while its parent exists. Bind fields again after reloading an external snapshot.
+
 <details><summary>Connect an external grid and compute totals across pages</summary>
 <p>Keep the user's column choices outside the draft. For a column the user may read and copy, apply the row allowlist before building value choices, counts and totals. Here A and B give 2 rows, a sum of 30 and a mean of 15. With no matches the mean is null.</p>
 

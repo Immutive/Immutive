@@ -103,7 +103,7 @@ section[aria-label="Second view"] {
 | 変更と選択 | `--sv-change-background`、`--sv-change-color`、`--sv-change-marker`、`--sv-selection-background`、`--sv-selection-color` |
 | エラー、警告、フォーカス | `--sv-error-color`、`--sv-warning-color`、`--sv-focus` |
 
-変更した項目と要約ボタンには `[data-sv-changed]` が付きます。`ChangedClass` を差し替えると標準の `.sv-changed` による塗りが外れます。選択中のセル（`td[data-sv-selected]`）では選択の背景を優先し、線で変更を示します。フォーカス中の入力欄には入力用の背景とフォーカス枠が付きます。強制カラーでも文言、`[aria-invalid=true]`、`.sv-warning`、`readonly`、`disabled` の違いを残し、独自部品や外部テーマのコントラストとフォーカスは組み込み先で確認してください。
+変更した項目と要約ボタンには `[data-sv-changed]` が付きます。`ChangedClass` を差し替えると標準の `.sv-changed` による塗りが外れます。選択中のセル（`td[data-sv-selected]`）では選択の背景を優先し、線で変更を示します。フォーカス中の入力欄には入力用の背景とフォーカス枠が付きます。エラーのある欄は行頭側の二重線で識別できます。空欄や強制カラーでも残ります。強制カラーでも文言、`[aria-invalid=true]`、`.sv-warning`、`readonly`、`disabled` の違いを残し、独自部品や外部テーマのコントラストとフォーカスは組み込み先で確認してください。
 
 [Playground のフォーム]({{github}}/site/Playground/GeneratedEditorDemo.razor)で送料を **0** にすると警告が出ます。変更確認を開く前に「外観」を「標準」「ダーク」「コンパクト」に切り替えてください。下書き、検証結果、保存権限は外観に左右されません。
 

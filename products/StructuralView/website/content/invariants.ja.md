@@ -15,7 +15,7 @@
 この例の `Text` は[違反の翻訳](#messages)に使います。コードと対象の項目名だけで十分な場合は、`Text` クラスを省き、`[GenerateInvariantFactory]` と書けます。
 
 - `partial` は型にだけ付けます。状態は初期値のない公開の get 専用自動プロパティにします。検証した値を getter で変更できないように、手書きの getter や `partial` プロパティは [INV001](../api/generator/#INV001) で拒否されます。
-- `bool`、`char`、8・16・32・64 ビットの符号付き・符号なし整数、`float`、`double`、`decimal`、`DateOnly`、`TimeOnly`、`DateTime`、`DateTimeOffset`、`TimeSpan`、`Guid`、列挙型と、これらの null 許容型を使えます。文字列は `string` と `string?` を選べます。独自の構造体、子モデル、コレクションは対象外です。
+- `bool`、`char`、8・16・32・64 ビットの符号付き・符号なし整数、`float`、`double`、`decimal`、`DateOnly`、`TimeOnly`、`DateTime`、`DateTimeOffset`、`TimeSpan`、`Guid`、列挙型と、これらの null 許容型を使えます。文字列は `string` と `string?` を選べます。[子モデル](#plan)には、同じコンパイルでファクトリを生成する別の型を指定できます。独自の構造体、コレクション、自分自身の型、別アセンブリの子モデルは対象外です。
 - DataAnnotations では `int` と `int?` に両端を含む `Range(int, int)` を指定できます。`int?` の null は範囲検査を通ります。必須条件は静的メソッドで定義します。ほかの検証属性は [INV002](../api/generator/#INV002) で拒否されます。
 
 静的メソッドには [`Invariant`](../api/invariants-invariantattribute/) で指定した順に値が渡ります。範囲外の値でも例外を投げずに判定できる、副作用のない規則を定義します。違反した場合は両方のプロパティが報告されます。
@@ -64,7 +64,7 @@ Order: Start, End
 | 規則 | 既定ファイルでの選択順 | 文言の扱い |
 |---|---|---|
 | 範囲 | `Type_Member_Range` → `Type_Range` → `Range` | `{0}` は項目の表示名、`{1}` は下限、`{2}` は上限です。 |
-| 必須の文字列 | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` は項目の表示名です。 |
+| 必須の参照型 | `Type_Member_Required` → `Type_Required` → `Required` | `{0}` は項目の表示名です。 |
 | 1 項目の独自規則 | `Type_Member_Code` → `Type_Code` → `Code` | 波括弧も含めてそのまま表示します。 |
 | 複数項目の独自規則 | `Type_Code` → `Code` | そのまま表示します。例では `DeliveryWindow_Order` を使います。 |
 
@@ -91,6 +91,24 @@ Order: Start, End
 最初の 2 件は成功します。日付のない速達では `accepted` が false になり、`CanShip` の違反が配送方法と出荷日を指します。ファクトリは日時を変換せず、`DateTime.Kind` や `DateTimeOffset.Offset` も保持します。
 
 列挙型の未定義値やフラグの組み合わせもそのまま規則に渡ります。この例では `_ => false` で未知の配送方法を拒否します。
+
+## 時間帯と期限をまとめて変更する {#plan}
+
+時間帯自体が妥当でも、配送期限を過ぎる場合があります。この条件は親モデルで検証します。`DeliveryWindow`、`Dispatch` と同じプロジェクトに次の型を宣言します。
+
+{{code:planModel}}
+
+上で作った通常便の `standard` と 10～20 分の `window` から始めます。通常便の設定をそのまま使い、時間帯を 30～40 分に移します。
+
+{{code:planUpdate}}
+
+期限が元の 20 分のままでは、`fits` が false、`rejected` が null になり、`conflicts` に `Window` と `Deadline` を対象とする `WithinDeadline` 違反が入ります。期限も同時に 40 分に変えると成功します。元の計画は変わりません。
+
+ファクトリは、検証済みの子を再検証せずに使い、親の規則を判定します。必須の子が null なら `RequiredAttribute` 違反となり、その子を必要とする規則だけを保留します。`DeliveryWindow?` を使う場合は、規則の引数も `DeliveryWindow?` にして null を扱います。Immutive.Immutability の `[Immutable]` を併用すると、ビルド時に不変性も検査できます。この属性だけでは子モデルに指定できません。
+
+<!-- editing -->
+生成エディターで子オブジェクトを必要とする規則を判定するのは親の構築時です。拒否理由を表示するには、`TryBuild` が返す `InvariantException` を確認してください。下書きにエラーがなくても親の構築が失敗する場合があります。
+<!-- /editing -->
 
 ## 手元で実行する {#run}
 

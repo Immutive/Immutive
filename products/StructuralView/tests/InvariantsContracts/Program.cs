@@ -207,6 +207,35 @@ foreach (int retries in new[] { -1, 4 })
         options == null, "Reject unknown channel bits and retry limits outside the range");
     CheckViolations(issues, ["RangeAttribute:Retries", "KnownChannels:Channels"]);
 }
+// A valid child may still violate a sibling or parent rule. Publish only the final candidate.
+var first = DeliveryWindow.Create(10, 20);
+var second = DeliveryWindow.Create(20, 30);
+Checks.Order = Checks.Sign = 0;
+var schedule = Schedule.Create(first, second, 30);
+var route = Route.Create(schedule, 10);
+Check(!Route.TryCreate(schedule, 11, out var tooEarly, out issues) && tooEarly == null,
+    "Grandparent rule reads a validated grandchild");
+CheckViolations(issues, ["Ready:Schedule,Departure"]);
+Check(!Schedule.TryCreate(first, first, 19, out var rejected, out issues) && rejected == null,
+    "One rejected attempt reports both sibling and parent rules");
+CheckViolations(issues, ["InSequence:First,Second", "OnTime:First,Second,Deadline"]);
+Check(!Schedule.TryCreate(null!, second, -1, out _, out issues),
+    "Skip only rules requiring the missing child");
+CheckViolations(issues, ["RequiredAttribute:First", "RangeAttribute:Deadline"]);
+Check(issues[0].GetMessage(en) == "Enter First." && issues[0].GetMessage(ja) == "Firstは必須です。",
+    "The normal required-message policy also applies to children");
+Check(!Schedule.TryCreate(first, null, 19, out _, out issues),
+    "An optional missing child is passed to its rules");
+CheckViolations(issues, ["OnTime:First,Second,Deadline"]);
+Check(Checks.Order == 0 && Checks.Sign == 0, "Do not rerun rules on unchanged child snapshots");
+
+var later = DeliveryWindow.Create(30, 40);
+Check(!Schedule.TryCreate(later, second, 30, out _, out _) &&
+    Schedule.TryCreate(later, null, 40, out var rescheduled, out _) &&
+    Route.TryCreate(rescheduled, route.Departure, out var moved, out _) &&
+    moved.Schedule.First == later && moved.Schedule.Second == null &&
+    route.Schedule.First == first && route.Schedule.Second == second && route.Schedule.Deadline == 30,
+    "Change a child and deadline atomically, clear an optional child and reuse an unchanged departure");
 Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)");
 
 internal static class Checks
@@ -233,6 +262,32 @@ public sealed partial class DeliveryWindow
         Checks.Sign++;
         return start >= 0;
     }
+}
+
+[GenerateInvariantFactory(ResourceType = typeof(Text))]
+internal sealed partial record Schedule
+{
+    public DeliveryWindow First { get; }
+    public DeliveryWindow? Second { get; }
+    [Range(0, 60)] public int Deadline { get; }
+
+    [Invariant(nameof(First), nameof(Second))]
+    private static bool InSequence(DeliveryWindow first, DeliveryWindow? second) =>
+        second is null || first.End <= second.Start;
+
+    [Invariant(nameof(First), nameof(Second), nameof(Deadline))]
+    private static bool OnTime(DeliveryWindow first, DeliveryWindow? second, int deadline) =>
+        first.End <= deadline && (second is null || second.End <= deadline);
+}
+
+[GenerateInvariantFactory]
+internal sealed partial class Route
+{
+    public Schedule Schedule { get; }
+    public int Departure { get; }
+
+    [Invariant(nameof(Schedule), nameof(Departure))]
+    private static bool Ready(Schedule schedule, int departure) => schedule.First.Start >= departure;
 }
 
 [GenerateInvariantFactory(ResourceType = typeof(Text))]

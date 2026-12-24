@@ -88,6 +88,7 @@ static void Reject(Action action)
 await CheckOrders(args.Contains("--measure-reflection"));
 await ValueListContracts.Run();
 await RowViewContracts.Run();
+await NestedRows.Check();
 if (args.Contains("--measure-grid")) RowViewContracts.Measure();
 await ReversibleContracts.Run(args.Contains("--measure-conversions"));
 static void CheckEditorTranslations()

@@ -19,7 +19,11 @@ public abstract partial class EditRowView
         where K : notnull
     {
         ArgumentNullException.ThrowIfNull(table);
-        if (Source != table.Source) return null;
+        // Editors try each configured view against every table. A deleted parent
+        // leaves no matching child table, but undo may bring it back. Keep host
+        // callbacks and the actual row query outside this exception boundary.
+        try { if (Source != table.Source) return null; }
+        catch (Exception e) when (e is StaleEditException or MissingRowException) { return null; }
         this.culture = culture ?? CultureInfo.CurrentCulture;
         return Order(access, include == null ? null : key => include((K)key)).Select(r => ((K)r.Key, r.Group)).ToArray();
     }

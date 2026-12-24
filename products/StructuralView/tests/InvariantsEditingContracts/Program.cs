@@ -233,6 +233,19 @@ Check(parcel.Validation?.Issues is [{ Code: "MissingAlias" } aliasMissing, { Cod
         absent[0].GetMessage(language) == alias.GetMessage(language)),
     "Use the same member key for both languages. Keep braces literal and resume the length warning.");
 
+// A valid change to a child can still exceed its parent's deadline.
+var plan = DeliveryPlan.Create(original, 20);
+var schedule = DeliveryPlan.StructureSchema.BeginEdit(plan);
+schedule.Fields.Window.End.Set(40);
+Check(!schedule.TryBuild(out var invalidPlan, out var parentFailure) && invalidPlan is null &&
+    parentFailure is InvariantException { Violations: [{ Code: "WithinDeadline", Members: ["Window", "Deadline"] }] } &&
+    !await schedule.CommitConfirmedAsync((_, _) => throw new Exception("Saved past the deadline")) &&
+    ReferenceEquals(schedule.Original, plan), "Check the new child against the parent before saving");
+schedule.Fields.Deadline.Set(40);
+Check(await schedule.CommitAsync((value, _) => Task.FromResult<DeliveryPlan?>(value)) &&
+    schedule.Original is { Window.End: 40, Deadline: 40 } && plan is { Window.End: 20, Deadline: 20 },
+    "Commit both levels together, preserving the old snapshot");
+
 var (booked, shipped) = await Consignment.CheckEdit();
 foreach (bool generated in new[] { true, false })
 {
@@ -260,6 +273,16 @@ timed.Fields.Local.Set(DateTime.SpecifyKind(stamp.DateTime, DateTimeKind.Utc));
 Check(timed.Validation!.Issues is [{ Code: "Matches" }], "Recheck a changed kind at the same ticks");
 
 Console.WriteLine("Invariants editing contracts passed (snapshots, drafts, translation, history, commits, asynchronous checks, consignments)");
+
+[GenerateInvariantFactory, GenerateStructureSchema("delivery-plan"), GenerateStructureEdits]
+public sealed partial class DeliveryPlan
+{
+    public DeliveryWindow Window { get; }
+    public int Deadline { get; }
+
+    [Invariant(nameof(Window), nameof(Deadline))]
+    private static bool WithinDeadline(DeliveryWindow window, int deadline) => window.End <= deadline;
+}
 
 [GenerateInvariantFactory, GenerateStructureSchema("order-revision"), GenerateStructureEdits]
 public sealed partial class OrderRevision
