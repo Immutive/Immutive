@@ -96,14 +96,18 @@ def example(product, t):
                   "The IDs must stay fixed. Mark both types with [Immutable] to compare an array with a read-only list.")
         snippet = landing.code(source)
         result = "IMM001 · IMM002"
-        note = t("配列は要素を書き換えられます（IMM001）。IReadOnlyList だけでは実装の不変性を確認できません（IMM002）。",
-                 "An array allows writes (IMM001). IReadOnlyList leaves the implementation’s immutability unverified (IMM002).")
+        note = t("警告の <code>at</code> の後に、原因となるメンバーと判定理由が表示されます。",
+                 "After <code>at</code>, each warning identifies the member and explains the finding.")
     body = f"""<h2>{title}</h2><p>{intro}</p>
 <figure class="preview"><figcaption>C# · {t("使用例", "Example")}</figcaption>{snippet}
 <div class="output">{t("結果","Result")}<code>{result}</code></div></figure>
 <p>{note}</p>"""
     if product == "Immutability":
         body += f"""
+<ul><li>IMM001 · <code>Batch.Ids (array int[])</code><br>
+{t("配列の要素は後から書き換えられます。", "The array elements can still change.")}</li>
+<li>IMM002 · <code>View.Ids (unverified type IReadOnlyList&lt;int&gt;)</code><br>
+{t("宣言型だけでは実装の不変性を確認できません。", "The declared type leaves the implementation’s immutability unverified.")}</li></ul>
 <h2>{t("両方の型を修正する", "Fix both types")}</h2>
 <p>{t("上の定義を ImmutableArray&lt;int&gt; を使う形に置き換えると、両方の診断が消えます。",
       "Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.")}</p>

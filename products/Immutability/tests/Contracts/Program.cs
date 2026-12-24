@@ -80,6 +80,27 @@ foreach(var file in new[]{"Legacy","Orders","Shipment","Stock","ShippingNotice"}
 foreach (var (input, expected) in CollectionContracts.Groups(compilation.RemoveAllSyntaxTrees()))
     await Verify(Generate(input), expected);
 
+// Check the guide's repair, a tie, compiler-generated fields and a higher-priority
+// cause in another file. Diagnostics must still point at the annotated type.
+var models = CSharpSyntaxTree.ParseText("""
+    using System.Collections.Generic;
+    using System.Collections.Immutable;
+    using Immutive.Immutability;
+    [Immutable] sealed record Peak(double[] Samples);
+    [Immutable] sealed record Run(ImmutableArray<Peak> Peaks);
+    [Immutable] sealed record FrozenPeak(ImmutableArray<double> Samples);
+    [Immutable] sealed record FrozenRun(ImmutableArray<FrozenPeak> Peaks);
+    [Immutable] sealed class Captured(double[] samples) { public double First => samples[0]; }
+    [Immutable] sealed record TwoArrays(byte[] Left, int[] Right);
+    [Immutable] sealed partial class Split { public IReadOnlyList<int> View { get; } }
+    """, path: "Models.cs");
+var part = CSharpSyntaxTree.ParseText("sealed partial class Split { public byte[] Data { get; } }", path: "Part.cs");
+await Verify(Generate(compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(models, part)), new()
+{
+    ["Peak"] = 2, ["Run"] = 2, ["FrozenPeak"] = 0, ["FrozenRun"] = 0,
+    ["Captured"] = 2, ["TwoArrays"] = 2, ["Split"] = 2
+});
+
 async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
 {
     foreach (var error in c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
@@ -92,6 +113,28 @@ async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
         if(d.Id is not ("IMM001" or "IMM002") || !d.Location.IsInSource) throw new Exception(d.ToString());
         var identifier = d.Location.SourceTree!.GetText().ToString(d.Location.SourceSpan);
         if (!d.GetMessage().StartsWith(identifier + " ", StringComparison.Ordinal)) throw new Exception(d.ToString());
+        if (identifier == "Split" && d.Location.SourceTree != c.SyntaxTrees.First()) throw new Exception(d.ToString());
+        var cause = identifier switch
+        {
+            "Segments" => ".Payload<T> (array byte[])",
+            "BadKey" => ".Items<TKey> (array int[])",
+            "BadValue" => ".Items<TValue><T> (array int[])",
+            "Cycle" => ".Data (array int[])",
+            "UncheckedCycle" => ".Data (unverified type Uri)",
+            "OuterUnknown" => ".Data<T> (unverified type Uri)",
+            "InnerArray" => ".Data<U> (array int[])",
+            "LimitAndArray" => ".Items (array int[])",
+            "AtLimit" => ".Data" + string.Concat(Enumerable.Repeat("<T>", 63)) + " (depth limit 64)",
+            "Overflow" => ".Root.Root" + string.Concat(Enumerable.Repeat(".B", 11)) + " (type limit 4096)",
+            "Peak" => ".Samples (array double[])",
+            "Run" => ".Peaks<T>.Samples (array double[])",
+            "Captured" => ".samples (writable captured parameter)",
+            "TwoArrays" => ".Left (array byte[])",
+            "Split" => ".Data (array byte[])",
+            _ => null
+        };
+        if (cause is not null && !d.GetMessage().EndsWith(" at " + identifier + cause, StringComparison.Ordinal))
+            throw new Exception($"Expected {identifier}{cause}, got {d}");
     }
     var names=c.SyntaxTrees.First().GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.TypeDeclarationSyntax>()
         .Select(t=>t.Identifier.ValueText).ToHashSet();
