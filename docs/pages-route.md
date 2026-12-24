@@ -25,8 +25,10 @@ The [integration workflow](../.github/workflows/integration.yml) builds the site
 | Push to main | Include changes since the last saved site. Deploy only when a build is needed and checks pass. |
 | Weekly, Saturday 19:40 UTC (Sunday 04:40 JST) | Rebuild all four sites and nine packages. Check mixed versions, candidate reports and isolated recovery, and rehearse release packaging. No deployment or branch update. |
 | `workflow_dispatch` on main | Rebuild all four sites from current main and the live release list, then deploy after checks. The weekly package tests run separately. |
-| Successful [product tag workflow](../.github/workflows/release-route.yml) | After publication and asset readback, rebuild all sites on main. The tag supplies only its own version’s sources. The workflow token does not trigger another release event. |
+| Notification from the [product tag workflow](../.github/workflows/release-route.yml) | After verifying the published assets, the workflow sends the `product-release-verified` type of `repository_dispatch`. The site build reads the public releases and tags again on main and rebuilds all sites. The tag supplies only its own version’s sources. |
 | GitHub Release `published` | A successful [notification](../.github/workflows/pages-release.yml) triggers the same full site build on main. |
+
+If the notification fails or the site build does not start, check the published release and its assets, then run the [site workflow](https://github.com/Immutive/Immutive/actions/workflows/integration.yml) manually on main. Leave the published release in place.
 
 ## Product reuse
 
