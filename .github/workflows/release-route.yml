@@ -120,3 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ needs.pack.outputs.digest }}
         run: python3 eng/release_handoff.py publish
+      - name: Refresh Pages from the verified public Releases on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=product-release-verified

@@ -25,8 +25,10 @@
 | Push to main | 前回の保存以降の変更も含めて対象を判定。生成が必要な場合に限り検査後に配信。 |
 | 週次、日曜 04:40 JST（土曜 19:40 UTC） | 4製品のサイトと9パッケージを再生成。混合版、候補の品質報告、製品別の復旧を検査し、リリースの予行を実施。配信とブランチ更新はなし。 |
 | `workflow_dispatch` on main | 現在の main と公開版一覧から4製品のサイトを再生成し、検査後に配信。週次のパッケージ統合試験は別途実施。 |
-| [Product tag release](../.github/workflows/release-route.yml) 成功（手動実行・製品タグの push） | 自動公開と添付の再取得を終えたら、main から全サイトを再生成。製品タグは該当する固定版の生成元。標準トークンで公開した Release は次のイベントを発生させない。 |
+| [Product tag release](../.github/workflows/release-route.yml) からの通知（手動実行・製品タグの push） | 公開後に添付を再取得して照合し、`repository_dispatch` の `product-release-verified` を送信。main で公開版一覧とタグを再取得し、全サイトを再生成。製品タグは該当する固定版の生成元。 |
 | GitHub Release `published` | [通知](../.github/workflows/pages-release.yml)の成功を `workflow_run` で受けて main から全サイトを再生成。 |
+
+通知の送信に失敗した場合や、更新が起動しない場合は、公開済みの版と添付を確認し、[サイトのワークフロー](https://github.com/Immutive/Immutive/actions/workflows/integration.yml)を main で手動実行します。製品を再公開する必要はありません。
 
 ## 製品別の再利用
 

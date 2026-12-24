@@ -7,8 +7,10 @@ on:
   schedule:
     - cron: '40 19 * * 6'
   workflow_dispatch:
+  repository_dispatch:
+    types: [product-release-verified]
   workflow_run:
-    workflows: [Published documentation release, Product tag release]
+    workflows: [Published documentation release]
     types: [completed]
 permissions:
   contents: read
@@ -69,10 +71,8 @@ jobs:
       ((github.event_name == 'schedule' && needs.local-feed.result == 'success') ||
        (github.event_name != 'schedule' && needs.local-feed.result == 'skipped')) &&
       (github.event_name != 'workflow_run' ||
-       (((github.event.workflow_run.event == 'release' && github.event.workflow_run.path == '.github/workflows/pages-release.yml') ||
-         ((github.event.workflow_run.event == 'push' ||
-           (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main')) &&
-          github.event.workflow_run.path == '.github/workflows/release-route.yml')) &&
+       (github.event.workflow_run.event == 'release' &&
+        github.event.workflow_run.path == '.github/workflows/pages-release.yml' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
@@ -201,7 +201,8 @@ jobs:
       cancel-in-progress: false
     if: >-
       github.repository == 'Immutive/Immutive' && github.ref == 'refs/heads/main' &&
-      !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') &&
+      !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_run' ||
+        github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch') &&
       needs.preview.result == 'success' && needs.preview.outputs.site == 'true' && needs.preview.outputs.artifact != ''
     uses: ./.github/workflows/pages-route.yml
     with:
