@@ -54,6 +54,13 @@ internal static class Interop
         Require(!array.Equals((object)stored) && !stored.Equals((object)array));
         Require(array.Equals(generated.ToValueList()));
         Require(!stored.Equals((object)new ValueSortedSet<int>(array)));
+        Require(stored.Equals(stored));
+        Require(!generated.Equals(stored.SetItem(1, 1)));
+        var enumerator = ((IEnumerable)stored).GetEnumerator();
+        Require(enumerator.MoveNext() && (int)enumerator.Current == 1);
+        (enumerator as IDisposable)?.Dispose();
+        Reject(() => ValueSortedSequence<int>.FromSorted(stored, Comparer<int>.Create((a, b) => b.CompareTo(a))));
+        Require(ReferenceEquals(stored, ValueSortedSequence<int>.FromSorted(stored, stored.OrderingComparer)));
         Require(!stored.Equals(null));
         Require(ReferenceEquals(generated, ValueSortedSequence<int>.FromSorted(generated)));
         var asc = ValueSortedSequence.Progression(5, 1, 1);
@@ -78,6 +85,8 @@ internal static class Interop
         Require(ValueSortedSequence<string>.FromSorted(singleton, ignore).Contains("a"));
         var catalog = ValueSortedSequence<string>.FromSorted(input, ignore);
         Require(ReferenceEquals(catalog.ElementComparer, ignore));
+        Require(ReferenceEquals(ValueSortedSequence<string>.FromSorted(catalog, ignore, StringComparer.Ordinal).ElementComparer,
+            StringComparer.Ordinal));
         Require(ReferenceEquals(ValueSortedSequence<string>.FromSorted(catalog), catalog));
         Require(catalog.Contains("A") && !catalog.Contains("C"));
         var differentlyCased = catalog.SetItem(0, "A");

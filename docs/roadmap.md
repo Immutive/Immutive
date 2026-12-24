@@ -102,7 +102,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | SEM-PERF-01 | Ownership Analysis | 3/5/5 | 88 | P1 | M | Moveで局所alias/escape/移管後利用。IDisposableAnalyzers、Futhark。外部alias未解析は不明。#6/#18 |
 | INV-LOGIC | Contract Analysis | 3/5/5 | 88 | P1 | M | Souther、Z3/Zen/Dafny。既存C#の制限された論理式・反例・差分から開始。#54 |
 | SEM-PERF-03 | Purity Analysis | 3/5/5 | 88 | P1後半 | M | Code Contracts/F*、局所副作用・決定性と外部呼出し。#54のIR/診断を再利用可能なら共有。#6/#54 |
-| SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | [隔離実験](experiments/semantic-collections/report.ja.md)。生成式が既知の読み取り中心の軸で利得。実測時刻を保持し、製品化は保留。#58/#17 |
+| SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | [測定軸](experiments/semantic-collections/report.ja.md)・[5 分野の境界検索と等差数列](experiments/value-sequences/report.ja.md)。生成式を使える検索で利得。ValueCollections への追加は保留。#58/#17/#18 |
 | OPT | Optics | 5/4/4 | 86 | P2 | M | 旧 .github#7の競合・標準with比較。INV-UPD後にも通常record・外部型で残需要がある場合。#6 |
 | CHG | Changes | 4/5/4 | 87 | P2 | M–L | JsonDiffPatch.Net/DynamicData、型付き原子的差分・逆適用。#6 |
 | SEM-PERF-06 | Semantic Quantities / ValueObjects | 4/4/4 | 80 | P2 | M | Vogen/UnitsNet.Modular/Unitzが直接競合。意味型と保証・静的表現で優位がある場合のみ。単位変換→宣言済み演算→任意次元推論は別。#6 |
