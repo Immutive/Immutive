@@ -122,14 +122,14 @@ CASES = {
     "DictionaryUnknown": (UNKNOWN, "[Immutable] sealed record DictionaryUnknown(ImmutableSortedDictionary<int, Other.Guid> Map);"),
     "RecursiveMap": (MUTABLE, "[Immutable] sealed record RecursiveMap(IImmutableDictionary<int, RecursiveMap> Next, int[] State);"),
     # Paired consumer models: one change at the leaf must change every marked owner.
-    "Peak": (MUTABLE, "[Immutable] sealed record Peak(double Area, double[] Spectrum);"),
-    "AnalysisResult": (MUTABLE, "[Immutable] sealed record AnalysisResult(string SampleName, ImmutableArray<Peak> Peaks);"),
-    "Batch": (MUTABLE, "[Immutable] sealed record Batch(ImmutableDictionary<string, AnalysisResult> Results);"),
-    "FrozenPeak": (None, "[Immutable] sealed record FrozenPeak(double Area, ImmutableArray<double> Spectrum);"),
-    "FrozenResult": (None, "[Immutable] sealed record FrozenResult(string SampleName, ImmutableArray<FrozenPeak> Peaks);"),
+    "Team": (MUTABLE, "[Immutable] sealed record Team(double Load, double[] Capacity);"),
+    "ResourceReport": (MUTABLE, "[Immutable] sealed record ResourceReport(string OfficeName, ImmutableArray<Team> Teams);"),
+    "Batch": (MUTABLE, "[Immutable] sealed record Batch(ImmutableDictionary<string, ResourceReport> Results);"),
+    "FrozenTeam": (None, "[Immutable] sealed record FrozenTeam(double Load, ImmutableArray<double> Capacity);"),
+    "FrozenResult": (None, "[Immutable] sealed record FrozenResult(string OfficeName, ImmutableArray<FrozenTeam> Teams);"),
     "FrozenBatch": (None, "[Immutable] sealed record FrozenBatch(ImmutableDictionary<string, FrozenResult> Results);"),
-    "Calibration": (UNKNOWN, "[Immutable] sealed record Calibration(IReadOnlyList<double> Coefficients);"),
-    "InstrumentMethod": (UNKNOWN, "[Immutable] sealed record InstrumentMethod(Calibration Curve);"),
+    "StaffRoster": (UNKNOWN, "[Immutable] sealed record StaffRoster(IReadOnlyList<double> Availability);"),
+    "ScheduleTemplate": (UNKNOWN, "[Immutable] sealed record ScheduleTemplate(StaffRoster Staff);"),
     "ReadmeDictionary": (MUTABLE, "[Immutable] sealed record ReadmeDictionary(IImmutableDictionary<int, byte[]> Map);"),
 }
 # Expected member paths and reasons are a consumer contract, independent of the traversal.
@@ -182,11 +182,11 @@ CAUSES = {
     "DictionaryUnknown": ".Map<TValue> (unverified type Other.Guid)",
     "RecursiveMap": ".State (array int[])",
     "ReadmeDictionary": ".Map<TValue> (array byte[])",
-    "Peak": ".Spectrum (array double[])",
-    "AnalysisResult": ".Peaks<T>.Spectrum (array double[])",
-    "Batch": ".Results<TValue>.Peaks<T>.Spectrum (array double[])",
-    "Calibration": ".Coefficients (unverified type IReadOnlyList<double>)",
-    "InstrumentMethod": ".Curve.Coefficients (unverified type IReadOnlyList<double>)",
+    "Team": ".Capacity (array double[])",
+    "ResourceReport": ".Teams<T>.Capacity (array double[])",
+    "Batch": ".Results<TValue>.Teams<T>.Capacity (array double[])",
+    "StaffRoster": ".Availability (unverified type IReadOnlyList<double>)",
+    "ScheduleTemplate": ".Staff.Availability (unverified type IReadOnlyList<double>)",
 }
 # The standalone package has no dependency on Immutive.ValueCollections.
 # eng/packages.py additionally verifies both real packages in one consumer.
@@ -388,8 +388,8 @@ def self_tests():
     check(set(CAUSES) == {name for name, code in EXPECTED.items() if code}, "Missing or stale cause")
     sample = [event(row, name, EXPECTED[name]) for row, name in LINES.items() if EXPECTED[name]]
     check(parse(sample) == EXPECTED, "Compiler report parser failed")
-    for fault in ("Batch.Results<TKey>.Peaks<T>.Spectrum (array double[])",
-                  "Batch.Results<TValue>.Peaks<T>.Spectrum (writable field)", "Batch"):
+    for fault in ("Batch.Results<TKey>.Teams<T>.Capacity (array double[])",
+                  "Batch.Results<TValue>.Teams<T>.Capacity (writable field)", "Batch"):
         damaged = event(next(k for k, v in LINES.items() if v == "Batch"), "Batch", MUTABLE)
         damaged["message"]["text"] = f"Batch {MESSAGES[MUTABLE]} at {fault}"
         reject(lambda: parse([damaged]))

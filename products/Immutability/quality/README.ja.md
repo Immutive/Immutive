@@ -35,7 +35,7 @@
 | 探索 | 浅い経路での再訪は件数を増やさない。4,096型まで、深さ0〜63を探索。4,097型目、深さ64は未確認。循環と拡大するジェネリックを区別 | [境界例](../tests/Contracts/CollectionContracts.cs) |
 | 導入 | SDK 10.0.405 と 11.0.101 で空のキャッシュ、ローカル復元。両言語の例、重大度変更、修正、単独と ValueCollections 併用 | [パッケージ検査](../eng/verify_package.py) |
 | 開発環境 | Linux・Windows の C# 14、Roslyn 4.14 の C# 13。4.13 は CS9057。VS 2022 17.14 と VS Code の指定構成で未保存編集、他製品と診断 ID 衝突を確認 | [ホスト別の再現](../experiments/hosts/README.ja.md) |
-| 実用性 | 計測・受注・在庫・設定・履歴。変化を実行で示せる型、安定、未確認、委任を別集計 | [実務比較](../experiments/alpha/compare.py) |
+| 実用性 | 人員計画・受注・在庫・設定・履歴。変化を実行で示せる型、安定、未確認、委任を別集計 | [実務比較](../experiments/alpha/compare.py) |
 | 性能 | 同じ属性を手書きした対照とビルド時間・RSS・生成量・再解析遅延・割り当てを比較 | [負荷の測定](../experiments/performance/README.ja.md) |
 | 配布物 | 同じ SDK・OS・コミットで2回生成し、Source Link、埋め込みソース、ZIP と DLL の差を検査 | [再現性](../experiments/reproducibility/README.ja.md) |
 

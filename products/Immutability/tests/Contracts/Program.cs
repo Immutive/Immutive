@@ -86,18 +86,18 @@ var models = CSharpSyntaxTree.ParseText("""
     using System.Collections.Generic;
     using System.Collections.Immutable;
     using Immutive.Immutability;
-    [Immutable] sealed record Peak(double[] Samples);
-    [Immutable] sealed record Run(ImmutableArray<Peak> Peaks);
-    [Immutable] sealed record FrozenPeak(ImmutableArray<double> Samples);
-    [Immutable] sealed record FrozenRun(ImmutableArray<FrozenPeak> Peaks);
-    [Immutable] sealed class Captured(double[] samples) { public double First => samples[0]; }
+    [Immutable] sealed record Team(double[] Targets);
+    [Immutable] sealed record Job(ImmutableArray<Team> Teams);
+    [Immutable] sealed record FrozenTeam(ImmutableArray<double> Targets);
+    [Immutable] sealed record FrozenJob(ImmutableArray<FrozenTeam> Teams);
+    [Immutable] sealed class Captured(double[] targets) { public double First => targets[0]; }
     [Immutable] sealed record TwoArrays(byte[] Left, int[] Right);
     [Immutable] sealed partial class Split { public IReadOnlyList<int> View { get; } }
     """, path: "Models.cs");
 var part = CSharpSyntaxTree.ParseText("sealed partial class Split { public byte[] Data { get; } }", path: "Part.cs");
 await Verify(Generate(compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(models, part)), new()
 {
-    ["Peak"] = 2, ["Run"] = 2, ["FrozenPeak"] = 0, ["FrozenRun"] = 0,
+    ["Team"] = 2, ["Job"] = 2, ["FrozenTeam"] = 0, ["FrozenJob"] = 0,
     ["Captured"] = 2, ["TwoArrays"] = 2, ["Split"] = 2
 });
 
@@ -132,9 +132,9 @@ async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
             "Expanding" => string.Concat(Enumerable.Repeat(".Next", 64)) + " (depth limit 64)",
             "HigherPriority" => ".Buffer (array byte[])",
             "DifferentAssembly" => ".Items (unverified type ImmutableList<int>)",
-            "Peak" => ".Samples (array double[])",
-            "Run" => ".Peaks<T>.Samples (array double[])",
-            "Captured" => ".samples (writable captured parameter)",
+            "Team" => ".Targets (array double[])",
+            "Job" => ".Teams<T>.Targets (array double[])",
+            "Captured" => ".targets (writable captured parameter)",
             "TwoArrays" => ".Left (array byte[])",
             "Split" => ".Data (array byte[])",
             _ => null

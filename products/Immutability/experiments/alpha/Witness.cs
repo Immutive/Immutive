@@ -4,15 +4,15 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 
 double[] buffer = [1.0];
-var report = new Result("A", [new Peak(20, buffer)]);
-var frozen = new FrozenResult("A", [new FrozenPeak(20, ImmutableArray.CreateRange(buffer))]);
-var owned = new OwnedTrace(buffer);
-var curve = new Calibration(ImmutableDictionary<string, double[]>.Empty.Add("STD", buffer));
-var live = new TraceView(buffer);
-var snapshot = new TraceView(ImmutableArray.CreateRange(buffer));
+var report = new Result("A", [new Team(20, buffer)]);
+var frozen = new FrozenResult("A", [new FrozenTeam(20, ImmutableArray.CreateRange(buffer))]);
+var owned = new OwnedHours(buffer);
+var staff = new StaffRoster(ImmutableDictionary<string, double[]>.Empty.Add("Mon", buffer));
+var live = new ShiftView(buffer);
+var snapshot = new ShiftView(ImmutableArray.CreateRange(buffer));
 buffer[0] = 2.0;
-if (report.Peaks[0].Spectrum[0] != 2 || curve.Curves["STD"][0] != 2 ||
-    frozen.Peaks[0].Spectrum[0] != 1 || owned.At(0) != 1 ||
+if (report.Teams[0].Capacity[0] != 2 || staff.Shifts["Mon"][0] != 2 ||
+    frozen.Teams[0].Capacity[0] != 1 || owned.At(0) != 1 ||
     live.Values[0] != 2 || snapshot.Values[0] != 1)
     throw new Exception("Alias, copy or interface behavior changed");
 
@@ -21,21 +21,21 @@ var stock = new Inventory();
 var queue = new WorkQueue(new Queue<string>());
 var shipment = new Shipment([]);
 var packets = new Payload([new byte[] { 0 }]);
-var trace = new Chromatogram();
+var stats = new DailyTraffic();
 var ledger = new Ledger();
 var limits = new Limits();
 var counter = new Counter();
-batch.Vials.Add("B");
+batch.Tasks.Add("B");
 stock.Stock.Add("B", 7);
-queue.Samples.Enqueue("B");
+queue.Tickets.Enqueue("B");
 shipment.Packages.Add(Guid.Empty);
 packets.Frames[0][0] = 1;
-trace.Counts[0]++;
-limits.Tolerance = 1;
+stats.Counts[0]++;
+limits.Allowance = 1;
 counter.Accepted++;
-if (batch.Vials.Count != 1 || stock.Stock["B"] != 7 || queue.Samples.Count != 1 ||
-    shipment.Packages.Count != 1 || packets.Frames[0][0] != 1 || trace.Counts[0] != 2 ||
-    ledger.Next() == ledger.Next() || limits.Tolerance != 1 || counter.Accepted != 1)
+if (batch.Tasks.Count != 1 || stock.Stock["B"] != 7 || queue.Tickets.Count != 1 ||
+    shipment.Packages.Count != 1 || packets.Frames[0][0] != 1 || stats.Counts[0] != 2 ||
+    ledger.Next() == ledger.Next() || limits.Allowance != 1 || counter.Accepted != 1)
     throw new Exception("Mutation was not observable");
 
 // Check the unmodified storage contracts in the inherited stock and order examples.

@@ -1,20 +1,20 @@
 # Immutability Alpha の診断比較
 
-検証スクリプトはチェックアウトした製品の版を参照する。Alpha の結果を追試するには [配布タグ](https://github.com/Immutive/Immutive/tree/immutability/v1.0.0-alpha.1) を使用する。
+検証スクリプトはチェックアウトした製品の版を参照する。Alpha の結果を追試するには [配布タグ](https://github.com/Immutive/Immutive/tree/immutability/v1.0.0-alpha.1) を使用する。現行の追試例では型とメンバーの識別子を同じ長さの業務用語に置き換えた。型の構造、正解ラベルと診断位置を維持し、以下の集計は当時の記録として残す。
 
-[製品化 #16](https://github.com/Immutive/Immutive/issues/16) の P0・P2。確認したいのは、測定後に配列が書き換わるリスクを、分析結果を扱う側で把握できるかどうかである。
+[製品化 #16](https://github.com/Immutive/Immutive/issues/16) の P0・P2。確認したいのは、人員計画を保存した後に元の配列が書き換わるリスクを、計画を扱う側で把握できるかどうかである。
 
-## 測定データの例
+## 人員計画の例
 
-[実務を想定したモデル](Models.cs)の `Result` はピークのリストを `ImmutableArray<Peak>` に格納する。ピークの `Spectrum` が `double[]` なら、測定に使った配列を再利用したときに保存済みの結果も変化する。[実行例](Witness.cs)では元の配列の値を 1 から 2 に更新すると、結果と検量線の値も 2 に変わった。`ImmutableArray.CreateRange` で要素をコピーした結果は 1 を保持した。
+[実務を想定したモデル](Models.cs)の `Result` はチームの一覧を `ImmutableArray<Team>` に格納する。チームの `Capacity` が `double[]` なら、曜日別の稼働可能時間を入れた配列を再利用したときに保存済みの結果も変化する。[実行例](Witness.cs)では元の配列の値を 1 から 2 に更新すると、計画と勤務表の値も 2 に変わった。`ImmutableArray.CreateRange` で要素をコピーした結果は 1 を保持した。
 
-Immutive は親の型で原因まで表示した。
+現在の例では親の型から次の経路をたどれる。
 
 ```text
-IMM001 Result contains mutable state at Result.Peaks<T>.Spectrum (array double[])
+IMM001 Result contains mutable state at Result.Teams<T>.Capacity (array double[])
 ```
 
-`<T>` はコンテナーの型引数を表す。`FrozenResult` ではピークのスペクトルも `ImmutableArray<double>` に変更した。こちらは3製品とも無警告だった。
+`<T>` はコンテナーの型引数を表す。`FrozenResult` ではチーム別の稼働可能時間も `ImmutableArray<double>` に変更した。こちらは3製品とも無警告だった。
 
 ## 比較方法
 
@@ -49,15 +49,15 @@ U と X は誤検出・見逃しの集計対象から除外した。U に含む 
 | 可変な通常クラスへの指摘 | 6 | 5 | 2 |
 | 修正後の通常クラスへの指摘 | 0 | 0 | 0 |
 
-通常クラスでは Apex も `Peak.Spectrum` を指摘した。`Result` での指摘がなくても子の修正にはつながる。主集計の差にはモデル表現の違いが強く影響するため、異なるプロジェクトにそのまま一般化できない。
+通常クラスでは Apex も `Team.Capacity` を指摘した。`Result` での指摘がなくても子の修正にはつながる。主集計の差にはモデル表現の違いが強く影響するため、異なるプロジェクトにそのまま一般化できない。
 
 境界例 X は次の4型である。
 
 - `Publication` のコンストラクターで外部に `this` を渡す箇所は Apex だけが警告した。Immutive はオブジェクトの公開タイミングを検査しない。
-- `Memo` の内部キャッシュと `OwnedTrace` の防御的コピーは Immutive と Apex がともに指摘した。論理値が一定でも可変な内部表現を保持すると警告され得る。
+- `Memo` の内部キャッシュと `OwnedHours` の防御的コピーは Immutive と Apex がともに指摘した。論理値が一定でも可変な内部表現を保持すると警告され得る。
 - `LiveClock` は時刻を getter から直接返す。3製品とも無警告だった。観測値が一定とは限らない。
 
-Apex と Immutive の IMM001 と IMM002 は意味が異なる。例えば setter 付きの `Limits.Tolerance` に対し、Apex は IMM002、Immutive は IMM001 だった。診断 ID を使った重大度設定を製品間で区別できないため、同一プロジェクトでの併用を避ける。IDE、Code Fix、速度、実案件全体の誤検出率は今回の評価対象外とした。
+Apex と Immutive の IMM001 と IMM002 は意味が異なる。例えば setter 付きの `Limits.Allowance` に対し、Apex は IMM002、Immutive は IMM001 だった。診断 ID を使った重大度設定を製品間で区別できないため、同一プロジェクトでの併用を避ける。IDE、Code Fix、速度、実案件全体の誤検出率は今回の評価対象外とした。
 
 ## 再実行
 

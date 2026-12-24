@@ -62,7 +62,7 @@ The path after `at` leads to the cause. The reason appears in parentheses. The e
 
 Change the member types in `OptedIn` and `View` to `ImmutableArray<int>` and rebuild to clear both warnings. The analyzer checks elements too. An `ImmutableArray<byte>` passes, while an `ImmutableArray<byte[]>` triggers IMM001.
 
-**Fix a nested member.** Suppose two records, `Run` and `Peak`, are marked with `[Immutable]`. The type of `Run.Peaks` is `ImmutableArray<Peak>`, and the type of `Peak.Samples` is `double[]`. In the warning on `Run`, the `<T>` in `Run.Peaks<T>.Samples` refers to the element type `Peak`. Change `Samples` to `ImmutableArray<double>` and copy the measurement buffer `samples` with `ImmutableArray.CreateRange(samples)`. Reusing the buffer now leaves the saved measurements intact.
+**Fix a nested member.** Suppose two records, `Job` and `Team`, are marked with `[Immutable]`. The type of `Job.Teams` is `ImmutableArray<Team>`, and the type of `Team.Targets` is `double[]`. In the warning on `Job`, the `<T>` in `Job.Teams<T>.Targets` refers to the element type `Team`. Change `Targets` to `ImmutableArray<double>` and copy the array of weekly targets `targets` with `ImmutableArray.CreateRange(targets)`. Reusing the buffer now leaves the saved targets intact.
 
 For an existing project, add the `PackageReference` above and keep your current sources when adding the local folder. The sample’s `--source` restricts that restore to one directory.
 

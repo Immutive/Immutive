@@ -15,41 +15,41 @@ internal static class Examples
 
     internal static void Run()
     {
-        // Chromatogram on an instrument-defined 0.25 s grid. The midpoint of 4 and 10 is 7.
+        // Animation keyframes at 0.25 s intervals. The midpoint of 4 and 10 is 7.
         var seconds = UniformAxis.Create(0, 0.25, 5);
-        double[] intensity = [1, 4, 10, 2, 1];
-        var trace = LinearSeries.Create(seconds, intensity);
-        intensity[2] = 0;
+        double[] positions = [1, 4, 10, 2, 1];
+        var motion = LinearSeries.Create(seconds, positions);
+        positions[2] = 0;
         var window = seconds.Range(0.25, 0.75);
-        double midpoint = trace.At(0.375);
+        double midpoint = motion.At(0.375);
         bool mismatch = Rejected(() => LinearSeries.Create(seconds, [1, 4, 10, 2]));
         Check(window == (1, 3) && midpoint == 7 && mismatch,
-            $"Chromatogram: window={window}, at 0.375 s={midpoint}, missing sample rejected={mismatch}");
+            $"Animation: window={window}, at 0.375 s={midpoint}, missing frame rejected={mismatch}");
 
-        // Descending spectrum. Keep both observations at 501 nm until an aggregation rule is chosen.
-        double[] nm = [503, 501, 501, 500, 498];
-        var spectrum = SortedAxis.Copy(nm, descending: true);
-        var band = spectrum.Range(500, 501);
-        var repeats = spectrum.Range(501, 501);
-        bool ambiguous = Rejected(() => StrictAxis.Copy(nm, descending: true));
-        Check(band == (1, 3) && repeats == (1, 2) && ambiguous,
-            $"Spectrum: 500..501 nm={band}, 501 nm={repeats}, strict axis rejected={ambiguous}");
+        // Leaderboard in descending order. Keep both players with 501 points.
+        double[] scores = [503, 501, 501, 500, 498];
+        var ranking = SortedAxis.Copy(scores, descending: true);
+        var group = ranking.Range(500, 501);
+        var repeats = ranking.Range(501, 501);
+        bool ambiguous = Rejected(() => StrictAxis.Copy(scores, descending: true));
+        Check(group == (1, 3) && repeats == (1, 2) && ambiguous,
+            $"Ranking: 500..501 points={group}, 501 points={repeats}, strict axis rejected={ambiguous}");
 
-        // Sensor timestamps. The measured ramp rises 9 units in 9/8 s, hence 8 units at 1 s.
-        var measured = StrictAxis.Copy([0, 1.125, 2]);
+        // Replay keyframes. Moving 9 pixels in 9/8 s gives 8 pixels at 1 s.
+        var recorded = StrictAxis.Copy([0, 1.125, 2]);
         var nominal = UniformAxis.Create(0, 1, 3);
-        double[] readings = [0, 9, 2];
-        double actual = LinearSeries.Create(measured, readings).At(1);
-        double rounded = LinearSeries.Create(nominal, readings).At(1);
-        Check(actual == 8 && rounded == 9 && measured.Range(1, 1).Count == 0 && nominal.Range(1, 1).Count == 1,
-            $"Sensor: at 1 s measured={actual}, rounded={rounded}, bias={rounded - actual}");
+        double[] offsets = [0, 9, 2];
+        double actual = LinearSeries.Create(recorded, offsets).At(1);
+        double rounded = LinearSeries.Create(nominal, offsets).At(1);
+        Check(actual == 8 && rounded == 9 && recorded.Range(1, 1).Count == 0 && nominal.Range(1, 1).Count == 1,
+            $"Replay: at 1 s recorded={actual}, rounded={rounded}, bias={rounded - actual}");
 
-        // NMF row. Subtracting a baseline can violate nonnegativity even on valid input.
+        // Credits per account. A debit can leave a negative balance.
         var row = NonNegative.Copy([0, 1, 2, 3]);
         var corrected = row.With(2, row[2] - 0.5);
         double residual = row[0] - 0.5;
         bool negative = Rejected(() => row.With(0, residual));
         Check(corrected[2] == 1.5 && row[2] == 2 && row[0] == 0 && negative,
-            $"NMF: original={row[2]}, corrected={corrected[2]}, residual {residual} rejected={negative}");
+            $"Credits: original={row[2]}, corrected={corrected[2]}, residual {residual} rejected={negative}");
     }
 }
