@@ -109,6 +109,8 @@ internal static class Oracle
         var strict = StrictAxis.Copy(source);
         var axis = UniformAxis.Create(0, 2, 3);
         var nn = NonNegative.Copy(source);
+        Reject(() => _ = nn[-1]);
+        Reject(() => nn.With(nn.Count, 0));
         var series = LinearSeries.Create(strict, source);
         source[1] = -1;
         Check(sorted[1] == 2 && strict[1] == 2 && nn[1] == 2 && series.At(2) == 2, "Input alias");

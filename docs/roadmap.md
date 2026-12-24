@@ -102,7 +102,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | SEM-PERF-01 | Ownership Analysis | 3/5/5 | 88 | P1 | M | Moveで局所alias/escape/移管後利用。IDisposableAnalyzers、Futhark。外部alias未解析は不明。#6/#18 |
 | INV-LOGIC | Contract Analysis | 3/5/5 | 88 | P1 | M | Souther、Z3/Zen/Dafny。既存C#の制限された論理式・反例・差分から開始。#54 |
 | SEM-PERF-03 | Purity Analysis | 3/5/5 | 88 | P1後半 | M | Code Contracts/F*、局所副作用・決定性と外部呼出し。#54のIR/診断を再利用可能なら共有。#6/#54 |
-| SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | Math.NET/Numerics.NET、Sorted/等間隔軸の保持と検索。#58/#17 |
+| SEM-PERF-09 | Semantic Collections | 5/4/4 | 86 | P1 | S–M | [隔離実験](experiments/semantic-collections/report.ja.md)。生成式が既知の読み取り中心の軸で利得。実測時刻を保持し、製品化は保留。#58/#17 |
 | OPT | Optics | 5/4/4 | 86 | P2 | M | 旧 .github#7の競合・標準with比較。INV-UPD後にも通常record・外部型で残需要がある場合。#6 |
 | CHG | Changes | 4/5/4 | 87 | P2 | M–L | JsonDiffPatch.Net/DynamicData、型付き原子的差分・逆適用。#6 |
 | SEM-PERF-06 | Semantic Quantities / ValueObjects | 4/4/4 | 80 | P2 | M | Vogen/UnitsNet.Modular/Unitzが直接競合。意味型と保証・静的表現で優位がある場合のみ。単位変換→宣言済み演算→任意次元推論は別。#6 |
@@ -140,7 +140,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | 段階 | 次に着手する内容 | 終了／次への条件 |
 |---|---|---|
 | P0 製品優先（最優先） | StructuralView/Invariantsの現行v1受入を継続。Immutability/ValueCollectionsは保守。空き枠で #15 のINV-UPDを先に再評価し、#9/#11のNEST-INVは同じ実務例で追加候補として分ける | 既存v1受入・残件を記録し、研究がリリースをブロックしない。新しい保証は既存の受入を勝手に拡張しない |
-| P1 基盤の最小実証 | (1) Semantic CollectionsのSorted/等間隔軸を最短で比較、(2) OwnershipのMove局所解析、(3) #54 の整数/論理式の矛盾・差分・反例、(4) Purityの局所分類。#54の既存IRを使える場合のみ共有。先行研究同士の完成を相互に待たない | 同一意味を満たす標準/手書き/競合と正常・誤用例を比較。誤保証の反例なし（検査範囲を明示）、UNKNOWN分離、測定された追加価値か明確な見送り理由。完全な解析器や共通基盤を先行構築しない |
+| P1 基盤の最小実証 | (1) Semantic Collectionsは[比較済み](experiments/semantic-collections/report.ja.md)。具体的な利用先で再評価、(2) OwnershipのMove局所解析、(3) #54 の整数/論理式の矛盾・差分・反例、(4) Purityの局所分類。#54の既存IRを使える場合のみ共有。先行研究同士の完成を相互に待たない | 同一意味を満たす標準/手書き/競合と正常・誤用例を比較。誤保証の反例なし（検査範囲を明示）、UNKNOWN分離、測定された追加価値か明確な見送り理由。完全な解析器や共通基盤を先行構築しない |
 | P2 構造・意味の高性能化 | Optics→Changesの既存再開順を保持（残需要が条件）。QuantitiesはVogen/Modular/Unitzとの組合せ比較、Tensor→Shapesは単一実務例の安全な軸付き演算。必要なSerialization・Relationsは既存Invariants等で十分か確認 | 既存APIで十分なら不採用。型・保証・表現・生成量・割当で実利益のある最小機能のみ製品採否を提案 |
 | P3 計算・変更処理 | 明示DAGのIncremental、Algorithms、Precision、Resources。Fingerprintingは必要な場合のみ、MergeはChangesの成立後。契約合成・逆算の対象を拡張 | 全再計算/手書き/既存OSSと同一結果。キャッシュ・例外・キャンセル・精度・寿命の費用を含めて利益を確認 |
 | P4 システム統合・発展 | Provenance/History、Storage、Interning、Semantic Optimization、条件付きUncertainty/Migration/Concurrency、制約射影等 | 先行PoCの証拠と実際のボトルネックを条件とし、未証明の最適化はしない。保留候補は需要が生じた場合のみ再評価 |
