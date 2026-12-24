@@ -51,7 +51,7 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 
 | 段階 | 評価候補と既存管理先 |
 |---|---|
-| 既存製品を優先 | 上記の現行の開発順を維持。[Immutability #16](https://github.com/Immutive/Immutive/issues/16)、[ValueCollections #17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18)、[StructuralView #8](https://github.com/Immutive/Immutive/issues/8)、[Invariants #15](https://github.com/Immutive/Immutive/issues/15) の既存性能・品質測定を活かす。新規構想で出荷をブロックしない |
+| 既存製品を優先 | 下記の現行の開発順を維持。[Immutability #16](https://github.com/Immutive/Immutive/issues/16)、[ValueCollections #17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18)、[StructuralView #8](https://github.com/Immutive/Immutive/issues/8)、[Invariants #15](https://github.com/Immutive/Immutive/issues/15) の既存性能・品質測定を活かす。新規構想で出荷をブロックしない |
 | 既存製品の統合拡張（候補） | [深いネストの監査 NEST-INV-01〜04](https://github.com/Immutive/Immutive/issues/9#issuecomment-8029284050) を #9/#15/#11 で評価。Invariant付き親・集合の生成、Draftと確定済み状態の分離、複数表を跨ぐ原子的更新、階層横断制約、複数セル診断、差分検証。手書きの安全な構築経路＋現行編集を対照とし、不足だけ拡張 |
 | 論理解析の独立研究（未着手） | [#54](https://github.com/Immutive/Immutive/issues/54) の INV-LOGIC-01〜03/DECISION：RoslynとSMT等による不変条件の矛盾・冗長性・等価性、意味的差分/互換性、反例、呼び出し側への意味的変更影響、生成時の違反可能性、契約合成と保存性、必要条件の逆算。合理的な範囲に限定し、先行技術・競合の再利用を優先。有限テストに頼らず保証できる範囲を広げるが、独立した仕様妥当性と実装テストは維持 |
 | 発展研究（上記評価後） | #54 の制約射影による動的なUI入力範囲、修正候補・制約付き最適化、証明済み重複検証の省略。Southerの生成経路、Sum Type/網羅性・結果合成、副作用の解析、業務仕様の網羅性評価も既存手段との比較候補。#12/#13 のテスト・影響解析を重複実装しない。StateMachines の保留を解除しない |
