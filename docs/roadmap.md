@@ -8,7 +8,7 @@
 
 ## 4製品の現在地
 
-[製品台帳](../eng/products.json)の9パッケージ ID には未公開の候補も含む。StructuralView.Validation が Invariants を参照するため、Invariants の変更時には両製品を検査する。[検査範囲](routing.md)と[公開対象](release-route.md)は別に決める。現在の main 先端に製品タグを push すると、その製品・版だけを CI の検査と添付照合の成功後に GitHub Release で公開する。
+[製品台帳](../eng/products.json)の9パッケージ ID には未公開の候補も含む。StructuralView.Validation が Invariants を参照するため、Invariants の変更時には両製品を検査する。[検査範囲](routing.md)と[公開対象](release-route.md)は別に決める。現在の main 先端を対象に Product tag release の手動実行または製品タグの push で公開を承認すると、その製品・版だけを CI の検査と添付照合の成功後に GitHub Release で公開する。
 
 | 製品と目的 | 確認済みの範囲 | 次の判断に必要なこと |
 |---|---|---|

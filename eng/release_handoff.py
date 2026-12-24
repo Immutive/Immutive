@@ -1,4 +1,4 @@
-"""Pack, test and publish the exact packages selected by a new product tag."""
+"""Pack, test and publish the exact packages selected by an approved product tag."""
 import argparse
 from hashlib import sha256
 import json
@@ -83,6 +83,47 @@ def selection(tag, tags):
     require(key in route.PRODUCTS and release.target(key, version, "github-release", tags) == tag,
             "Expected an allowed product release tag")
     return key, version
+
+
+def requested_tag(env, checkout):
+    commit = env["GITHUB_SHA"]
+    require(env["GITHUB_REPOSITORY"] == "Immutive/Immutive" and checkout == commit
+            and re.fullmatch(route.SHA, commit), "Unexpected release checkout")
+    manual = env["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+    if manual:
+        require(env["GITHUB_REF_TYPE"] == "branch" and env["GITHUB_REF_NAME"] == "main"
+                and env.get("RELEASE_COMMIT") == commit, "Select main and its full commit ID")
+        tag = env.get("RELEASE_TAG", "")
+    else:
+        require(env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_TYPE"] == "tag",
+                "Expected a new product tag")
+        tag = env["GITHUB_REF_NAME"]
+    selection(tag, [])
+    return tag, manual
+
+
+def create_tag(api, tag, commit, retry_run):
+    """Run only after all checks on the same artifact. Never move a ref."""
+    key, _ = selection(tag, [])
+    prefix = route.manifest()[key]["tagPrefix"]
+    require(api.request("git/ref/heads/main")["object"]["sha"] == commit, "main advanced")
+    refs = api.request("git/matching-refs/tags/" + prefix)
+    names = [row["ref"].removeprefix("refs/tags/") for row in refs]
+    selection(tag, [name for name in names if name != tag])
+    if tag in names:
+        row = refs[names.index(tag)]
+        require(retry_run and row["object"]["type"] == "commit" and row["object"]["sha"] == commit,
+                "Existing tag requires review")
+        existing, _ = find_release(tag, api.request)
+        # publish() verifies the entire body and every asset again before any write.
+        require(existing and f"({route.REPOSITORY}/actions/runs/{retry_run})" in existing["body"],
+                "Existing tag does not belong to this release run")
+        return
+    existing, _ = find_release(tag, api.request)
+    require(existing is None, "Existing release requires review")
+    ref = "refs/tags/" + tag
+    created = api.request("git/refs", "POST", ref=ref, sha=commit)
+    require(created["ref"] == ref and created["object"]["sha"] == commit, "Unexpected tag")
 
 
 def notes(tag, commit, run_id, files, tags):
@@ -176,14 +217,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["pack", "verify", "publish"])
     action = parser.parse_args().action
-    tag, commit = os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_SHA"]
-    require(os.environ["GITHUB_REPOSITORY"] == "Immutive/Immutive" and
-            os.environ["GITHUB_EVENT_NAME"] == "push" and os.environ["GITHUB_REF_TYPE"] == "tag"
-            and git("rev-parse", "HEAD") == commit, "Expected a product tag checkout")
+    commit = os.environ["GITHUB_SHA"]
+    tag, manual = requested_tag(os.environ, git("rev-parse", "HEAD"))
     key, version = selection(tag, [])
     spec = route.manifest()[key]
-    require(git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}") == commit,
-            "Checked out tag changed")
+    retry = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")) > 1
+    if not manual:
+        require(git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}") == commit,
+                "Checked out tag changed")
+    elif not retry:
+        require(not git("tag", "--list", tag), "Tag already exists")
     tags = [t for t in git("tag", "--list", spec["tagPrefix"] + "*").splitlines() if t != tag]
     selection(tag, tags)
     root = Path(os.environ["RUNNER_TEMP"]).resolve()
@@ -206,7 +249,10 @@ def main():
         if key == route.INV:
             product_ci.check(route.SV)
     else:
-        publish(GitHub(), tag, commit, os.environ["GITHUB_RUN_ID"], files)
+        api = GitHub()
+        if manual:
+            create_tag(api, tag, commit, os.environ["GITHUB_RUN_ID"] if retry else None)
+        publish(api, tag, commit, os.environ["GITHUB_RUN_ID"], files)
 
 
 if __name__ == "__main__":

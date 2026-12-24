@@ -41,7 +41,7 @@
       "id": "product-tag-release",
       "state": "adopted",
       "scope": "製品別の GitHub Release 公開承認",
-      "effect": "現在の main 先端への製品タグの push でその製品と版の公開を承認する。alpha.N、beta.N、rc.N は4製品に適用する。CI が検査、添付の再取得と照合、公開を行い、成功後に Pages を更新する。",
+      "effect": "main で製品タグ名と先端の完全な SHA を指定して手動実行するか、先端に製品タグを push して公開を承認する。4製品の alpha.N、beta.N、rc.N を含め、共通の検査・添付照合後に公開し、Pages を更新する。",
       "example": "Invariants のタグでは StructuralView も Linux と Windows で検査し、Invariants だけを公開する。",
       "revisit": "配布先、許可する版、検査要件、権限や承認単位を変更する場合。",
       "proof": "docs/release-route.md"
