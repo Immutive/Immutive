@@ -10,7 +10,7 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 This guide covers `1.0.0`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v100). The analyzer adds no runtime DLL and requires no other Immutive package.
 
-- If this version is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attached package.
+- Download the attached `.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) and verify its SHA-256 against the release notes.
 - For a local build, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).

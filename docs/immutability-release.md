@@ -2,7 +2,11 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-**`1.0.0` は非公開予行の対象。** [契約・環境・互換性の基準](../products/Immutability/quality/README.ja.md)と[リリースノートの原稿](../releases/immutability/v1.0.0.md)に沿って[非公開で予行](release-route.md#公開せずに試す)する。検査対象と結果は [#16](https://github.com/Immutive/Immutive/issues/16) に記録する。Beta・RC・正式版の配布はそれぞれ別途承認が必要。現行の `eng/release_route.py` は正式版の公開とレジストリ送信を拒否する。正式版の公開を決めたら、まず対象製品の GitHub Release に限って制限の変更をレビューし、変更後の main で再度予行する。既存タグは移動しない。
+**初回安定版は `1.0.0`。承認範囲は GitHub Release の `immutability/v1.0.0` のみ。** [P6 の判断](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526)を基に、[契約・対応環境と互換性](../products/Immutability/quality/README.ja.md)と[日英のリリースノート](../releases/immutability/v1.0.0.md)を照合する。GitHub Packages と NuGet.org への送信は無効のまま。以降の版は個別に判断する。
+
+1. [変更後の main で予行](release-route.md#公開せずに試す)し、同名のタグ・下書き・公開版がないことを確認する。予行物は配布しない。
+2. [Product tag release](release-route.md#公開の実行) を main の完全な SHA と対象タグで一度だけ実行する。両 OS の検査後に CI がタグを作り、検査済みの添付3点を照合して正式版として公開する。リポジトリ共通の Latest は変更しない。
+3. 公開元から3点を再取得し、タグ、コミット、SHA-256、空の環境での導入と診断、Pages の製品別の安定版・固定版と日英切替を確認する。[#16](https://github.com/Immutive/Immutive/issues/16) に結果を残す。公開した nupkg と診断例を v1 の互換性基準とする。
 
 ## 公開済みの Alpha 版
 

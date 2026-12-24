@@ -4,9 +4,9 @@
 
 ## v1.0.0
 
-対象は `Immutive.Immutability 1.0.0`。開発中の測定結果は [#16](https://github.com/Immutive/Immutive/issues/16) で版・コミットと SHA-256 を照合する。公開した版では、[GitHub Releases](https://github.com/Immutive/Immutive/releases) の同じ版の `release.json` から nupkg と `Immutive.Immutability.json` の SHA-256 を照合できる。後者が単独導入時の各例の期待値・実測値と SDK 別集計を含む。配布前の結果は、配布元からの取得や署名の検証を含まない。
+[Immutive.Immutability 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) の添付3点をリリースノートの SHA-256 と照合してください。`release.json` に対象コミットとパッケージ、品質報告書のハッシュがあります。`Immutive.Immutability.json` の `package_diagnostics` で単独導入時の期待値・実測値と SDK 別集計を確認できます。
 
-公開の有無は Release で確認してください。下の RC の数値は正式版に転用しません。
+[公開前の評価](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526)と[配布物の確認状況](https://github.com/Immutive/Immutive/issues/16)を区別してください。下の RC の数値は RC 固有です。
 
 ## v1.0.0-rc.1
 
@@ -25,7 +25,7 @@
 | 適用範囲 | `Immutive.Immutability` の属性をコンパイルごとに内部生成する。利用側に実行時依存を増やさず、既存コード全体への検査を強制しない。別アセンブリの同名属性は根拠にしない。 |
 | 診断 | 既定は Warning。可変があれば IMM001、未確認だけなら IMM002、どちらもなければ無警告。型名に最大1件。可変を先に直せるよう、型の宣言からメンバーや型引数を通る原因経路を1つ示す。 |
 | 信頼 | `[Immutable]` の検査が優先。`[AssumeImmutable]` は依存先の契約をレビューできる場合に限る。派生型や実装クラスには引き継がない。配列・既知の可変型・外側を含む型引数の検査は省略しない。標準コレクションでは公開鍵トークンも照合するが、依存先の真正性は利用者が管理する。 |
-| 互換性 | 最初の公開安定版の nupkg と診断例を v1 の比較基準とする。それまではこの候補と公開 Alpha からの差を追う。属性の名前・引数・対象、ID・既定重大度、優先順位、型名位置と経路の意味、対応ホストの下限を維持。意図的な非互換変更は次のメジャー版にする。修正で警告が変わる場合は反例と移行方法を残す。メッセージ全文や同順位の原因の順序には依存しない。 |
+| 互換性 | 公開した 1.0.0 の nupkg と診断例を v1 の比較基準とする。属性の名前・引数・対象、ID・既定重大度、優先順位、型名位置と経路の意味、対応ホストの下限を維持。意図的な非互換変更は次のメジャー版にする。修正で警告が変わる場合は反例と移行方法を残す。メッセージ全文や同順位の原因の順序には依存しない。 |
 
 ## 保証の根拠と再現
 

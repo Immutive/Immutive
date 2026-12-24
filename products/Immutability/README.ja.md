@@ -10,7 +10,7 @@
 
 対象は `1.0.0` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v100)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
 
-- [GitHub Releases](https://github.com/Immutive/Immutive/releases) でこの版が公開済みの場合は、添付のパッケージをダウンロードします。
+- [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) から添付の `.nupkg` をダウンロードし、リリースノートの SHA-256 と照合します。
 - ローカルでビルドする場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
 
 [公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。

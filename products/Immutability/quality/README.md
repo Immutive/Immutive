@@ -4,9 +4,9 @@
 
 ## v1.0.0
 
-This evaluation covers `Immutive.Immutability 1.0.0`. Match the version, commit and SHA-256 in [#16](https://github.com/Immutive/Immutive/issues/16). For a published version, open the matching [GitHub Release](https://github.com/Immutive/Immutive/releases) and compare the nupkg and `Immutive.Immutability.json` with the hashes in `release.json`. The quality JSON contains expected and observed standalone results by SDK and case. Candidate checks exclude retrieval from a public feed and signature verification.
+Check all three assets for [Immutive.Immutability 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) against the SHA-256 values in the release notes. `release.json` records the source commit and the hashes of the package and quality report. In `Immutive.Immutability.json`, see `package_diagnostics` for expected and observed standalone results by SDK and case.
 
-Check Releases for availability. The RC measurements below apply only to that build.
+See the [pre-release evaluation](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526) and [distribution checks](https://github.com/Immutive/Immutive/issues/16) separately. The RC measurements below apply only to that build.
 
 ## v1.0.0-rc.1
 
@@ -25,7 +25,7 @@ Check Releases for availability. The RC measurements below apply only to that bu
 | Scope | Generate internal attributes in `Immutive.Immutability` per compilation. Teams can opt in without a runtime dependency or checking their entire codebase. A same-name attribute from another assembly confers no trust. |
 | Diagnostics | One warning at most on the declared type name. Mutable state wins (IMM001), then unverified state (IMM002), otherwise no warning. A path through members and type arguments identifies one cause to fix first. |
 | Trust | `[Immutable]` takes precedence. Only use `[AssumeImmutable]` for a reviewed contract. Trust never passes to derived types or implementing classes. Arrays, known mutable types and generic arguments including those of enclosing types remain checked. The framework collection check includes the public key token. Consumers remain responsible for dependency provenance. |
-| Compatibility | Use the first published stable nupkg and diagnostic cases as the v1 baseline. Until then compare with this candidate and published Alpha. Preserve attribute names, arguments and targets, diagnostic IDs, default severities, priority, identifier location, meaning of paths and minimum host. Reserve intentional breaking changes for a major version. Document cases and migration when corrections affect warnings. Message wording and tie order can vary. |
+| Compatibility | Use the published 1.0.0 nupkg and its diagnostic cases as the v1 baseline. Preserve attribute names, arguments and targets, diagnostic IDs, default severities, priority, identifier location, meaning of paths and minimum host. Reserve intentional breaking changes for a major version. Document cases and migration when corrections affect warnings. Message wording and tie order can vary. |
 
 ## Evidence and reproduction
 

@@ -83,7 +83,7 @@ class TagRelease(unittest.TestCase):
         self.assertEqual(h.selection("invariants/v1.0.0", []), (route.INV, "1.0.0"))
         self.assertEqual(h.selection("invariants/v1.0.0-rc.1", []), (route.INV, "1.0.0-rc.1"))
         for tag in ["valuecollections/v1.0.2", "invariants/v1.0.0-rc.0", "unknown/v1.0.0", TAG + "/../x",
-                    "immutability/v1.0.0", "immutability/v1.0.0-preview.1", "v1.0.0", "immutability"]:
+                    "immutability/v1.0.1", "immutability/v1.0.0-preview.1", "v1.0.0", "immutability"]:
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 h.selection(tag, [])
         with self.assertRaises(ValueError):
@@ -140,6 +140,19 @@ class TagRelease(unittest.TestCase):
                                                 for i in range(1, expected + 1)])
                     h.main()
                     self.assertEqual(len(api.writes), 2)
+
+    def test_first_immutability_stable_uses_reviewed_notes_and_skips_alpha_comparison(self):
+        tag = "immutability/v1.0.0"
+        self.api.refs.append(dict(ref="refs/tags/" + tag, object=dict(type="commit", sha=SHA)))
+        self.api.history = [dict(tag_name=TAG, draft=False, prerelease=True)]
+        h.publish(self.api, tag, SHA, 42, {"release.json": self.folder / "release.json"})
+        row, = self.api.rows
+        self.assertFalse(row["prerelease"])
+        self.assertFalse(row["draft"])
+        self.assertEqual(row["tag_name"], tag)
+        self.assertNotIn("/compare/", row["body"])
+        for phrase in ("## English", "## 日本語", "Immutive.Immutability.1.0.0.nupkg", SHA, "/actions/runs/42"):
+            self.assertIn(phrase, row["body"])
 
     def test_stable_release_notes_compare_the_previous_product_version(self):
         tag = "invariants/v2.0.0"
