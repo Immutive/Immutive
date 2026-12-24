@@ -43,11 +43,18 @@ internal abstract class ValueSortedSequence<T> : IValueSequence<T>, IReadOnlyLis
         return result;
     }
 
+    // Keep the exact comparer instances. Expose default calls to the JIT for value types.
+    private int Compare(T x, T y) => ReferenceEquals(OrderingComparer, Comparer<T>.Default)
+        ? Comparer<T>.Default.Compare(x, y) : OrderingComparer.Compare(x, y);
+
+    private bool Same(T x, T y) => ReferenceEquals(ElementComparer, EqualityComparer<T>.Default)
+        ? EqualityComparer<T>.Default.Equals(x, y) : ElementComparer.Equals(x, y);
+
     private void CheckPair(T first, T second)
     {
-        int comparison = OrderingComparer.Compare(first, second);
+        int comparison = Compare(first, second);
         if (comparison > 0) throw new ArgumentException("Input violates the requested order.");
-        if ((comparison == 0) != ElementComparer.Equals(first, second))
+        if ((comparison == 0) != Same(first, second))
             throw new ArgumentException("Order and equality disagree on these neighbors.");
     }
 
@@ -86,7 +93,7 @@ internal abstract class ValueSortedSequence<T> : IValueSequence<T>, IReadOnlyLis
     public bool Contains(T item)
     {
         int index = LowerBound(item);
-        return index < Count && ElementComparer.Equals(Read(index), item);
+        return index < Count && Same(Read(index), item);
     }
 
     private protected abstract int Bound(T key, bool upper);
@@ -109,7 +116,7 @@ internal abstract class ValueSortedSequence<T> : IValueSequence<T>, IReadOnlyLis
     private protected virtual bool SameValues(ValueSortedSequence<T> other)
     {
         for (int i = 0; i < Count; i++)
-            if (!ElementComparer.Equals(Read(i), other.Read(i))) return false;
+            if (!Same(Read(i), other.Read(i))) return false;
         return true;
     }
 
@@ -147,8 +154,8 @@ internal abstract class ValueSortedSequence<T> : IValueSequence<T>, IReadOnlyLis
             {
                 int mid = lo + ((hi - lo) >> 1);
                 T value = data[offset + mid];
-                int c = OrderingComparer.Compare(value, key);
-                if (c == 0 && !ElementComparer.Equals(value, key))
+                int c = Compare(value, key);
+                if (c == 0 && !Same(value, key))
                     throw new ArgumentException("Ordering collision.", nameof(key));
                 if (c < 0 || (upper && c == 0)) lo = mid + 1;
                 else hi = mid;
