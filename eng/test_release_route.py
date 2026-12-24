@@ -52,6 +52,10 @@ class Destinations(unittest.TestCase):
         self.assertIsNone(rr.target(route.VC, "1.0.3-rc.2", "github-packages", []))
         self.assertIsNone(rr.target(route.IMM, "1.0.0-rc.1", "rehearsal", []))
 
+    def test_first_immutability_stable_after_alpha(self):
+        self.assertEqual(rr.target(route.IMM, "1.0.0", "github-release", ["immutability/v1.0.0-alpha.1"]),
+                         "immutability/v1.0.0")
+
     def test_imported_prereleases_do_not_block_the_next_stable_version(self):
         tags = ["valuecollections/v" + v for v in ["0.1.0-alpha.1", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.0.2"]]
         self.assertEqual(rr.target(route.VC, "1.0.3", "github-release", tags), "valuecollections/v1.0.3")
@@ -86,7 +90,8 @@ class Destinations(unittest.TestCase):
             (route.VC, "1.0.4", "github-packages", []),
             (route.VC, "1.0.4-rc.1", "nuget.org", []),
             (route.IMM, "1.0.0", "nuget.org", []),
-            (route.IMM, "1.0.0", "github-release", []),
+            (route.IMM, "1.0.1", "github-release", []),
+            (route.IMM, "1.0.0", "github-release", ["immutability/v1.0.0"]),
             (route.IMM, "1.0.0-rc.1", "nuget.org", []),
             (route.IMM, "1.0.0", "github-packages", []),
             (route.IMM, "1.0.0-rc.1", "github-packages", []),

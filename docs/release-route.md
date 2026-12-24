@@ -4,7 +4,7 @@
 
 どちらの方法でも、CI は同じファイルを両 OS で検査するために Actions 成果物として1日間保持する。公開リポジトリの成果物は Release 公開前や後続検査の失敗時にも第三者が取得できる。公開可能なファイルだけを対象にする。
 
-[共通方針](../policy/development.md) ・ [品質報告](quality.md) ・ [公開方式と容量の評価](release-evaluation.md) ・ [製品台帳](../eng/products.json) ・ [Immutability の初回 Alpha 版](immutability-release.md)
+[共通方針](../policy/development.md) ・ [品質報告](quality.md) ・ [公開方式と容量の評価](release-evaluation.md) ・ [製品台帳](../eng/products.json) ・ [Immutability の配布判断](immutability-release.md)
 
 ## 公開前の必須検査
 
@@ -23,7 +23,7 @@
 | StructuralView | `structuralview/vX.Y.Z[-段階.N]` | 同じ版の6パッケージ。安定版は Invariants の最低依存版も v1+ の安定版が必要 |
 | Invariants | `invariants/vX.Y.Z[-段階.N]` | 1パッケージ。Invariants を使う StructuralView も検査する |
 | ValueCollections | `valuecollections/vX.Y.Z[-段階.N]` | 1パッケージ。旧リポジトリの `v` は履歴用 |
-| Immutability | `immutability/vX.Y.Z-段階.N` | プレリリースの1パッケージ。[1.0.0 は非公開予行のみ](immutability-release.md)。正式版の公開は別途承認と制限変更が必要 |
+| Immutability | `immutability/vX.Y.Z[-段階.N]` | 1パッケージ。安定版は [1.0.0 の GitHub Release](immutability-release.md) のみ許可。両レジストリへの送信は無効 |
 
 安定版は 1.0.0 以降で、製品別タグと[移行時の記録](../eng/cutover.json)に残る安定版を上回る版にする。旧 StructuralView 0.4.0、ValueCollections 1.0.1 と 1.0.2 は一覧非表示・非推奨。非表示後も採番履歴に含める。
 

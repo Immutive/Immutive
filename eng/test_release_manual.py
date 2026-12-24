@@ -22,11 +22,15 @@ class ManualRelease(TestCase):
             self.assertEqual(release.requested_tag(manual, self.sha), (tag, True))
             self.assertEqual(release.requested_tag(pushed, self.sha), (tag, False))
 
+    def test_first_immutability_stable_on_main(self):
+        tag = "immutability/v1.0.0"
+        self.assertEqual(release.requested_tag(dict(self.env, RELEASE_TAG=tag), self.sha), (tag, True))
+
     def test_invalid_request_stops_before_packing(self):
         for change in (dict(GITHUB_REPOSITORY="example/other"), dict(GITHUB_REF_NAME="feature"),
                        dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_REF_TYPE="tag"),
                        dict(RELEASE_COMMIT="a" * 10), dict(RELEASE_COMMIT="b" * 64),
-                       dict(RELEASE_TAG=""), dict(RELEASE_TAG="immutability/v1.0.0"),
+                       dict(RELEASE_TAG=""), dict(RELEASE_TAG="immutability/v1.0.1"),
                        dict(RELEASE_TAG="immutability/v1.0.0-preview.1"), dict(RELEASE_TAG=self.tag + "\n")):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 release.requested_tag(dict(self.env, **change), self.sha)
