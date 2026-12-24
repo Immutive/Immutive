@@ -86,6 +86,8 @@ On a disposable GitHub-hosted Windows runner, a [separate check](../eng/WindowsI
 - With 50 of 10,000 rows visible, activate the WinForms Price header and then the WPF header. Run the sequence once with Windows synthetic touch and once with UI Automation `Invoke`. Both grids must show the first ID changing from 10000 to 9951 and back to 10000. Check direction, priority and notification count. The draft must stay unchanged.
 - Enable a Windows contrast theme and start a fresh process. Check an invalid price and its correction, colours, diagnostics, focus, layout and taps with text enlarged to 150%. Restore the setting on exit. Running the app with `--check` does not change the Windows theme.
 
+To check 144 DPI on Windows, run the Playground without `--check`. Confirm **144 DPI** and **150%** in the title. Enter `1e-` in Price, then Tab away and Shift+Tab back. Check the label, error, focus and Narrator output. Open **10,000 parcels** on the same monitor, sort Price descending and Shift-click Quantity. In each grid, check that Price is the first key and Quantity the second. Repeat with **Text 150%**, contrast themes and narrow columns. Press Alt+Down on each cell to compare the menu with the heading. Record the display setting and any clipping separately from the spoken text.
+
 The log reports monitor DPI separately from font size. Enlarging text at 96 DPI does not test a 144 DPI display. These checks cannot assess what a person hears, how physical touch feels or how Excel itself behaves.
 
 ## Measure field extensions and evaluation

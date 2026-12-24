@@ -61,11 +61,20 @@ public sealed partial class StructureEditor : UserControl, IDisposable
         private readonly CheckBox? check;
         private DependencyProperty? labelState;
 
-        internal void Reveal()
+        internal bool Reveal()
         {
             Control input = (Control?)text ?? check!;
-            input.BringIntoView();
+            if (!input.IsEnabled) return false;
+            // Include the label and its state markers when scrolling back from a long diagnostic.
+            // 長い診断から戻るときは、項目名と状態記号も一緒に表示する。
+            Rect Bounds(FrameworkElement element) =>
+                element.TransformToAncestor(Panel).TransformBounds(new Rect(element.RenderSize));
             input.Focus();
+            var target = Rect.Union(Bounds(label), Bounds(input));
+            if (Panel.Parent is StackPanel { Parent: ScrollViewer scroll } && target.Width <= scroll.ViewportWidth)
+                Panel.BringIntoView(target);
+            else input.BringIntoView();
+            return true;
         }
 
         internal Line(StructureEditor owner, Entry entry)

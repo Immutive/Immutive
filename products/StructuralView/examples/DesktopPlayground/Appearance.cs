@@ -16,7 +16,20 @@ using X = System.Windows;
 
 internal static partial class Program
 {
-    private static CheckBox TextScale(Font large, FormsEditor forms, WpfEditor wpf, FormsGrid[] native, WpfGrid[] managed)
+    private static void MonitorDisplay(Form window, W.Control wpf, string title)
+    {
+        void DisplaySettings()
+        {
+            var scale = VisualTreeHelper.GetDpi(wpf);
+            window.Text = $"{title} — WinForms {window.DeviceDpi} DPI / WPF {scale.DpiScaleX:P0} " +
+                $"· Windows high contrast: {SystemInformation.HighContrast}";
+        }
+        window.Shown += (_, _) => DisplaySettings();
+        window.DpiChanged += (_, _) => window.BeginInvoke(DisplaySettings);
+        window.SystemColorsChanged += (_, _) => DisplaySettings();
+    }
+
+    private static CheckBox TextScale(Font large, Control forms, W.Control wpf, FormsGrid[] native, WpfGrid[] managed)
     {
         var scale = new CheckBox { Text = "Text 150%", AutoSize = true };
         var regular = forms.Font;

@@ -20,7 +20,7 @@ Windows で[この版のソース]({{repozip}})を展開し、`global.json` の 
 dotnet run --project website/ui/Desktop -- --winforms
 ```
 
-修正前に `session.Problems` の 1 件を [`grid.TryReveal(issue)`](../api/winforms-structuregrid/#member-tryreveal) に渡すと該当箇所が開きます。抽出対象外ならフォームで [`editor.TryReveal(issue)`](../api/winforms-structureeditor/#member-tryreveal) を試します。修正済み、無効、非表示の項目では `false` になることがあります。全体のエラーや移動先のない診断は権限に応じて要約します。
+修正前に `session.Problems` の 1 件を [`grid.TryReveal(issue)`](../api/winforms-structuregrid/#member-tryreveal) に渡すと該当箇所が開きます。抽出対象外ならフォームで [`editor.TryReveal(issue)`](../api/winforms-structureeditor/#member-tryreveal) を試します。グリッドや入力欄が無効なら `false` を返します。修正済み・非表示の項目でも `false` になることがあります。フォームでは表示幅に余裕があれば、入力欄と一緒に項目名と状態記号も見える位置までスクロールします。全体のエラーや移動先のない診断は権限に応じて要約します。
 
 ## カートを定義して部品を配置する {#start}
 
@@ -78,7 +78,11 @@ dotnet run --project website/ui/Desktop -- --winforms
 
 格納順は変わりません。大量の行を扱う場合は `RowView` で表示対象を絞り、関連する書き込みを [`session.Batch`](../editing/#history) でまとめて、各表の更新を 1 回にします。1 セルの変更でも全行を再評価することがあります。ページ分割はありません。[Windows の計測例]({{github}}/examples/DesktopPlayground/MeasureDesktop.cs)は 50 行と 1 万行で、1 セルの変更、50 セルの一括変更、テーマ切り替えを比較します。表示するのは両 UI 合計の経過時間と UI スレッドの割り当てです。
 
-`CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。並べ替え可能な列の見出しをクリック、タップ、または UI Automation の `Invoke` で操作すると、昇順、降順、解除の順に切り替わります。Shift を押しながらクリックすると条件を追加できます。右クリックまたは Alt＋↓ で列メニューを開きます。条件を指定して絞り込み、列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
+`CreateView` に渡す [RowView](../editing/#grid) は集計にも使えます。並べ替え可能な列の見出しをクリック、タップ、または UI Automation の `Invoke` で操作すると、昇順、降順、解除の順に切り替わります。Shift を押しながらクリックすると条件を追加できます。右クリックまたは Alt＋↓ で列メニューを開きます。
+
+- 見出しが切れる場合は、メニューの **並べ替えを解除** に表示される順序を確認します。`↓1 降順` は第1キー、`↑2 昇順` は第2キーです。
+- 数値列に `>=6` を適用してから `bad` を試します。前の条件を維持したまま、メニュー内にエラーが表示されます。選択された文字列を書き換え、Enter で再試行できます。
+- 列をグループに追加すると行見出しから折りたためます。グループを要約する列は次節で指定します。
 
 同じデータを別単位で入力するには、フォームと表の生成時に [`conversions: units`](../editing/#units) を渡します。[Windows 実行例]({{github}}/examples/DesktopPlayground/UnitViews.cs)で 2.25 秒を 2,250 ミリ秒に戻し、貼り付けの失敗と取消も確認できます。
 

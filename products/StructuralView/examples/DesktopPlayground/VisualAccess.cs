@@ -72,6 +72,11 @@ internal static partial class Program
         var dpi = Media.VisualTreeHelper.GetDpi(field);
         Assert(Math.Abs(dpi.PixelsPerInchX - input.DeviceDpi) < 1 &&
             Math.Abs(dpi.PixelsPerInchY - input.DeviceDpi) < 1, "Hosted controls must agree on monitor DPI");
+        form.Enabled = false;
+        view.IsEnabled = false;
+        Assert(!form.TryReveal(warning) && !view.TryReveal(warning), "Disabled hosts must allow a fallback target");
+        form.Enabled = true;
+        view.IsEnabled = true;
         Assert(form.TryReveal(warning) && input.Focused, "WinForms must focus the nested diagnostic");
         picker.SelectedIndex = 1;
         Contrast();
@@ -101,6 +106,30 @@ internal static partial class Program
             caption.GetPreferredSize(new(caption.Width, 0)).Height <= caption.Height && !caption.AutoEllipsis &&
             label.ActualHeight >= label.FontSize && label.ActualHeight + 1 >= label.DesiredSize.Height &&
             label.TextWrapping == System.Windows.TextWrapping.Wrap, "Expanded price labels must fit without ellipsis");
+
+        // Start at the end of the long diagnostic. Focusing the input alone can leave its label off screen.
+        // 長い診断の末尾から戻ったときも、項目名と入力を同時に見分けられることを確認する。
+        panel.AutoScrollPosition = new Point(panel.DisplayRectangle.Width, 0);
+        var scroll = (W.ScrollViewer)view.Content;
+        scroll.ScrollToRightEnd();
+        Layout();
+        Assert(form.TryReveal(warning) && input.Focused, "Reveal an enlarged WinForms price");
+        Layout();
+        var viewport = panel.RectangleToScreen(panel.ClientRectangle);
+        Assert(viewport.Contains(caption.RectangleToScreen(caption.ClientRectangle)) &&
+            viewport.Contains(input.RectangleToScreen(input.ClientRectangle)),
+            $"WinForms viewport {viewport}, label {caption.RectangleToScreen(caption.ClientRectangle)}, " +
+            $"input {input.RectangleToScreen(input.ClientRectangle)}, scroll {panel.AutoScrollPosition}, DPI {input.DeviceDpi}");
+        bridge.Focus();
+        Assert(view.TryReveal(warning), "Reveal an enlarged WPF price");
+        Layout();
+        var visible = new System.Windows.Rect(-1, -1, scroll.ActualWidth + 2, scroll.ActualHeight + 2);
+        System.Windows.Rect Bounds(System.Windows.FrameworkElement element) =>
+            element.TransformToAncestor(scroll).TransformBounds(new System.Windows.Rect(element.RenderSize));
+        Assert(field.IsKeyboardFocused && visible.Contains(Bounds(label)) && visible.Contains(Bounds(field)),
+            $"WPF viewport {visible}, label {Bounds(label)}, input {Bounds(field)}, focused={field.IsKeyboardFocused}, " +
+            $"scroll {scroll.HorizontalOffset}/{scroll.VerticalOffset}, DPI {dpi.PixelsPerInchX}");
+        Diagnostics("Invalid input · Review price");
 
         // A local two-colour host removes state-specific backgrounds.
         form.StateColors = default;
