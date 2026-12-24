@@ -45,6 +45,8 @@ class ExampleTests(unittest.TestCase):
                         self.assertIn("View.Ids (unverified type IReadOnlyList<int>)", html)
                         self.assertIn("IImmutableList<int[]>", html)
                         self.assertIn("AssumeImmutable", html)
+                        self.assertIn(f"Immutability/quality/{readme}", html)
+                        self.assertNotIn("releases/download/immutability/", html)
                         # The static link checker cannot follow GitHub links to Markdown headings.
                         source = Path(__file__).resolve().parents[1] / "products" / folder / readme
                         guide = source.read_text(encoding="utf-8")
@@ -123,6 +125,8 @@ class ExampleTests(unittest.TestCase):
                     self.assertIn('id="version"', html)
                     self.assertEqual("/releases/tag/" in html, version != "next")
                     if version != "next":
+                        if name == "Immutability":
+                            self.assertIn(f"/releases/download/immutability/v{version}/Immutive.Immutability.json", html)
                         self.assertNotIn("/next/", html)
                         self.assertIn(f"/releases/tag/{name.lower()}/v{version}", html)
                         self.assertNotIn(catalog.PROJECT_SV, html)
