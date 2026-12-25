@@ -25,14 +25,16 @@ internal static class Acceptance
             Check(Inspect(at.Book).Roots == Inspect(plain.Book).Roots - (gap <= 20 ? 1 : 0));
             if (gap > 2) Check(Replay.Run(trace, Mode.Last2).Hits == 0);
         }
-        foreach (var input in Trace.All())
+        foreach (var input in Trace.All().Append(Trace.FollowUp().First()))
         {
             foreach (var mode in Enum.GetValues<Mode>())
             {
                 var session = Replay.Run(input, mode);
                 Compare(Replay.Run(input, Mode.Off).Book, session.Book);
                 if (input.Source == Source.Same) Check(Inspect(session.Book).Roots == 2 && session.Hits == 0);
-                if (mode == Mode.Fresh && input.Source != Source.Import) Check(session.Hits == 0);
+                if (mode == Mode.Fresh && input.Source is not (Source.Import or Source.Mixed)) Check(session.Hits == 0);
+                if (input.Source == Source.Mixed && mode == Mode.Session)
+                    Check(session.Hits == 128 - 2 * 28);
                 if (input.Gap > 0 && mode == Mode.Session && input.Source != Source.Same)
                     Check(session.Hits == Math.Max(0, input.Count - input.Gap));
             }
@@ -41,6 +43,10 @@ internal static class Acceptance
         var imports = Inspect(Replay.Run(new(Source.Import, 32, 2, 64), Mode.Off).Book);
         Check(edits == (21, 32, 32) && imports == (21, 672, 672));
         Check(Inspect(Replay.Run(new(Source.Rename, 32, 2, 64), Mode.Off).Book) == (21, 52, 52));
+        Check(!RestoredByIdentity(Mode.Off));
+        Check(RestoredByIdentity(Mode.Session));
+        Check(RestoredByIdentity(Mode.Last2));
+        CheckArraySharing();
         Lifetime();
         Console.WriteLine("PASS history boundaries, saved values, identity, undo/redo, branch, isolation and release");
     }
@@ -111,6 +117,52 @@ internal static class Acceptance
                 .SequenceEqual(y.Queues.Select(q => (q.Id, q.Name, q.Slots))));
             Check(Documents.Export(x).SequenceEqual(Documents.Export(y)));
         }
+    }
+
+    // The import guard in Workspace uses reference identity. A value that
+    // returns to its old state is not evidence of an unchanged revision.
+    private static bool RestoredByIdentity(Mode mode)
+    {
+        var run = new Replay(mode);
+        var a = Capacity(run.Book.Current, 11);
+        Check(run.Save(a, false));
+        Check(run.Save(Capacity(a, 12), false));
+        Check(run.Save(Capacity(a, 11), false));
+        return ReferenceEquals(a, run.Book.Current);
+    }
+
+    private static void CheckArraySharing()
+    {
+        var state = Documents.Import(new Trace(Source.Edit, 32, 2, 2).Files[0])!;
+        var draft = state.Edit();
+        Check(draft.Queues != state.Edit().Queues);
+        var edit = Draft.StructureSchema.BeginEdit(draft);
+        edit.EnableHistory(40);
+        for (int i = 2; i <= 3; i++)
+        {
+            edit.Fields.Pool.Minimum.Set(i);
+            Check(edit.CommitAsync((next, _) =>
+            {
+                Check(next.Queues == draft.Queues);
+                return Task.FromResult<Draft?>(next);
+            }).GetAwaiter().GetResult());
+        }
+        // Validate the x64 estimates used by the admission heuristic.
+        Check(Allocated(() => new QueueRule(1, "q", 1)) == 32);
+        Check(Allocated(() => new string('x', 40)) == 104);
+        Check(Allocated(() => new QueueRule[32]) == 280);
+        Check(Cache.RowBytes(state) == 4352);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static long Allocated(Func<object> build)
+    {
+        GC.KeepAlive(build());
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        object value = build();
+        long count = GC.GetAllocatedBytesForCurrentThread() - start;
+        GC.KeepAlive(value);
+        return count;
     }
 
     private static void Lifetime()

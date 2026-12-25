@@ -11,13 +11,13 @@ internal static class Measurements
     private readonly record struct Sample(double Ns, long Allocated, int Hits, int Collections);
     private readonly record struct Heap(long WithCache, long History, long Released, double Entries);
 
-    internal static void Run(string file)
+    internal static void Run(string file, IEnumerable<Trace> cases)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         using var csv = new StreamWriter(file);
         csv.WriteLine("source,rows,gap,saves,mode,nsPerSave,allocatedPerSave,hits,entries,roots,rowsByRef,namesByRef,bothB,historyB,releasedB,gen0,nsRounds,bothRounds,historyRounds");
         var random = new Random(863);
-        foreach (var trace in Trace.All())
+        foreach (var trace in cases)
         {
             var modes = Modes(trace).ToArray();
             var samples = modes.ToDictionary(m => m, _ => new List<Sample>());

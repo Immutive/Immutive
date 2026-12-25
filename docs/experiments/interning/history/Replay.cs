@@ -2,7 +2,7 @@ using ConfigurationEditor;
 
 namespace HistoryStudy;
 
-internal enum Source { Edit, Rename, Import, Same }
+internal enum Source { Edit, Rename, Import, Same, Mixed }
 
 // Only serialized input survives between circuits. No trace holds a Settings or any of its children.
 internal sealed class Trace
@@ -16,7 +16,7 @@ internal sealed class Trace
     internal Trace(Source source, int rows, int gap, int count)
     {
         (Source, Rows, Gap, Count) = (source, rows, gap, count);
-        int variants = source is Source.Edit or Source.Rename ? 1 : gap == 0 ? count : gap;
+        int variants = source == Source.Mixed ? 28 : source is Source.Edit or Source.Rename ? 1 : gap == 0 ? count : gap;
         Files = new byte[variants][];
         for (int i = 0; i < variants; i++)
         {
@@ -28,6 +28,14 @@ internal sealed class Trace
 
     internal static string Label(int id, int version, int rows) =>
         $"Queue-{id}-{version}".PadRight(rows == 32 ? 40 : 12, 'x');
+
+    internal static IEnumerable<Trace> FollowUp()
+    {
+        yield return new(Source.Mixed, 32, -1, 128);
+        foreach (var t in All())
+            if (t.Rows == 32 && t.Gap is 2 or 8 or 20 or 21 && t.Source is Source.Edit or Source.Import)
+                yield return t;
+    }
 
     internal static IEnumerable<Trace> All()
     {
@@ -67,9 +75,40 @@ internal sealed class Replay(Mode mode)
         return Book.Apply(result);
     }
 
+    private void Mixed(Trace trace)
+    {
+        // Each file is followed by one successful minimum-only edit.
+        ReadOnlySpan<int> order = [0,1,0,2,0,3,1,4,5,6,7,8,9,10,0,11,
+                                   12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27];
+        for (int i = 0; i < trace.Count / 2; i++)
+        {
+            if (i > 0 && i % 4 == 0)
+            {
+                Book.Move(-1);
+                if (Save(Settings.Accept(Book.Current.Edit()), false) || !Book.CanRedo)
+                    throw new InvalidOperationException("no-op invalidated redo");
+                if (i % 8 != 0) Book.Move(1); // otherwise branch from the older revision
+            }
+            int id = order[i % order.Length];
+            if (!Save(Documents.Import(trace.Files[id]), true) || Book.CanRedo)
+                throw new InvalidOperationException("import");
+            var edit = Draft.StructureSchema.BeginEdit(Book.Current.Edit());
+            edit.EnableHistory(40);
+            edit.Fields.Pool.Minimum.Set(id + 33);
+            if (!edit.CommitAsync((draft, _) => Task.FromResult(
+                    Save(Settings.Accept(draft), false) ? draft : null)).GetAwaiter().GetResult())
+                throw new InvalidOperationException("edit");
+        }
+    }
+
     internal static Replay Run(Trace t, Mode mode)
     {
         var run = new Replay(mode);
+        if (t.Source == Source.Mixed)
+        {
+            run.Mixed(t);
+            return run;
+        }
         var start = Documents.Import(t.Files[0])!;
         if (!run.Save(start, true)) throw new InvalidOperationException("seed");
         if (t.Source is Source.Import or Source.Same)
