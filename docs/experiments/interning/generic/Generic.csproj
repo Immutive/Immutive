@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The original #75 context and hand-written factories are comparison controls. -->
+    <Compile Include="../core/InterningContext.cs;../factory/General.cs" />
+    <Compile Include="../selective/Asset.cs;../selective/Store.cs" />
+    <PackageReference Include="protobuf-net" Version="[3.4.68]" />
+    <PackageReference Include="MessagePack" Version="[4.1.2]" ExcludeAssets="analyzers" />
+    <PackageReference Include="protobuf-net.Core" Version="[3.4.68]" ExcludeAssets="analyzers;build" />
+    <PackageReference Include="SerializerFoundation" Version="[1.4.2]" ExcludeAssets="analyzers" />
+  </ItemGroup>
+  <!-- The SDK also discovers tools inside the runtime packages. Keep the
+       experiment independent of serializer and model source generators. -->
+  <Target Name="ExcludeSerializerTools" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'MessagePack.SourceGenerator'
+        Or '%(Analyzer.Filename)' == 'MessagePack.SourceGenerator.CodeFixes'
+        Or '%(Analyzer.Filename)' == 'protobuf-net.BuildTools'
+        Or '%(Analyzer.Filename)' == 'SerializerFoundation.Analyzers'" />
+    </ItemGroup>
+  </Target>
+</Project>
