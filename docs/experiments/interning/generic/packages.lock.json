@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "MessagePack": {
+        "type": "Direct",
+        "requested": "[4.1.2, 4.1.2]",
+        "resolved": "4.1.2",
+        "contentHash": "8CsjMfy56ivujRm3bhJAZGHfDQOXRthGdKfq/ZmKLXOCK+qXUGwdZTvTwLknkDkZy6ux2j3iGZdtFjM8v0bYQA==",
+        "dependencies": {
+          "SerializerFoundation": "1.4.2"
+        }
+      },
+      "protobuf-net": {
+        "type": "Direct",
+        "requested": "[3.4.68, 3.4.68]",
+        "resolved": "3.4.68",
+        "contentHash": "gfavHCOe4RuXIsYo2uTXTCy28rMT8FQHU/0TNGPUo5q6SESN+X4zdCeZZAAh3Zm3mb0S1Xku4tDODb7xU/0B5Q==",
+        "dependencies": {
+          "protobuf-net.Core": "3.4.68"
+        }
+      },
+      "protobuf-net.Core": {
+        "type": "Direct",
+        "requested": "[3.4.68, 3.4.68]",
+        "resolved": "3.4.68",
+        "contentHash": "idl+6c3AJQJ0a0gGp6V7m8RiXX77KmZd4q8DxiOray+aI+ULp6MA15rLyMvO/JS1Y+VHUVRdtzHK1jLPrwhgnA=="
+      },
+      "SerializerFoundation": {
+        "type": "Direct",
+        "requested": "[1.4.2, 1.4.2]",
+        "resolved": "1.4.2",
+        "contentHash": "EA0K1OxHMO04Av1UTkuSEOkS2ZEAThACSZKz6HTY5tzCAUOBMAB+mBFLdEhz8VU6FRZ5CSqarsLl04HWBgTmjA=="
+      }
+    }
+  }
+}
