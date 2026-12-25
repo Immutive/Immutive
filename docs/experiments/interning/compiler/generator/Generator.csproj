@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="../../../../../products/Immutability/src/Immutive.Immutability/*.cs" Link="Product/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

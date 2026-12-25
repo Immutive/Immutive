@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Editor>../../../../examples/ConfigurationEditor</Editor>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(Editor)/ConfigurationEditor.csproj" />
+    <!-- Revisions and Documents are internal. Compile the real source without
+         opening the application assembly or duplicating the implementation. -->
+    <Compile Include="$(Editor)/Documents.cs" Link="Editor/Documents.cs" />
+    <Compile Include="../core/*.cs;../selective/Asset.cs;../selective/Store.cs" />
+  </ItemGroup>
+</Project>
