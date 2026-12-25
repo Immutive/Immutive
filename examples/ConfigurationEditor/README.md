@@ -4,6 +4,8 @@
 
 **Change worker limits and queue allocations together, then save only a valid configuration.** This local Blazor Server example uses the public APIs of all four libraries.
 
+[Orders & inventory](../BusinessDataManagement/) covers large catalogues and cross-order reservations. Import checks the saved revision even when undo restores the original settings.
+
 ## Try it
 
 Install SDK 11.0.101 and the ASP.NET Core 10 runtime. Check out the full repository and run this command in this folder. The project builds all libraries from source.

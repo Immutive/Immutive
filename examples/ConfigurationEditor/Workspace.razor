@@ -211,7 +211,7 @@
     private async Task Import(InputFileChangeEventArgs args)
     {
         if (busy || Dirty) return;
-        var before = current;
+        long before = history.Revision;
         busy = true;
         try
         {
@@ -220,7 +220,7 @@
             await using var file = args.File.OpenReadStream(Documents.Limit);
             using var data = new MemoryStream();
             await file.CopyToAsync(data);
-            if (Dirty || !ReferenceEquals(before, current))
+            if (Dirty || before != history.Revision)
             {
                 notice = L("Import cancelled because the settings changed.", "編集中に設定が変わったため、読込を中止しました。");
                 return;
