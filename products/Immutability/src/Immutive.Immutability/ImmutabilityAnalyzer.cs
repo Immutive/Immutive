@@ -81,7 +81,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         "IMM002", "Unverified state", "{0} contains state whose immutability is unknown at {1} ({2})",
         "Immutability", DiagnosticSeverity.Warning, true);
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Mutable, Unknown];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Mutable, Unknown];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -223,14 +223,43 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 location, type.Name, finding.Path(type.Name), finding.Reason));
         }
 
-        // Scalar-only roots never need a visited set. On the first graph edge,
-        // count the root too, so cycles and the 4,096-type budget stay unchanged.
+        // Most roots reach at most a wrapper and its element. Keep these visits
+        // inline until the graph grows. No state survives a root, edit or cancellation.
         private struct Traversal(INamedTypeSymbol root)
         {
+            private INamedTypeSymbol? first, second;
+            private int secondDepth;
             private Dictionary<ITypeSymbol, int>? depths;
             public bool DepthLimited;
-            public Dictionary<ITypeSymbol, int> Depths =>
-                depths ??= new(SymbolEqualityComparer.Default) { [root] = 0 };
+
+            public bool Seen(INamedTypeSymbol type, int depth)
+            {
+                // A shorter path can expose a new cause only after hitting the depth
+                // limit, when a traversal necessarily has more than two descendants.
+                if (depths is not null)
+                    return depths.TryGetValue(type, out var prior) && (!DepthLimited || prior <= depth);
+                var comparer = SymbolEqualityComparer.Default;
+                return comparer.Equals(root, type) || comparer.Equals(first, type) || comparer.Equals(second, type);
+            }
+
+            public bool Visit(INamedTypeSymbol type, int depth)
+            {
+                if (first is null) first = type;
+                else if (second is null)
+                {
+                    second = type;
+                    secondDepth = depth;
+                }
+                else
+                {
+                    // The first edge always leaves the root. Preserve its depth and
+                    // count the root itself against the same 4,096-type budget.
+                    depths ??= new(SymbolEqualityComparer.Default) { [root] = 0, [first] = 1, [second] = secondDepth };
+                    if (depths.Count >= 4096 && !depths.ContainsKey(type)) return false;
+                    depths[type] = depth;
+                }
+                return true;
+            }
         }
 
         private Finding Inspect(ITypeSymbol symbol, int depth, ref Traversal walk, CancellationToken token)
@@ -253,6 +282,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             if (symbol is IArrayTypeSymbol) return new(State.Mutable, "array", symbol);
             if (symbol is ITypeParameterSymbol) return new(State.Unknown, "unbound type parameter", symbol);
             if (symbol is not INamedTypeSymbol type) return new(State.Unknown, "unverified type", symbol);
+            if (walk.Seen(type, depth)) return default;
             var definition = type.OriginalDefinition;
             if (mutable.Contains(definition)) return new(State.Mutable, "mutable collection", type);
             var contract = definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition);
@@ -261,15 +291,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 if (!IsAssumed(type)) return new(State.Unknown, "unverified type", type);
                 contract = true;
             }
-            // A shorter path can reveal new findings only after a depth cutoff.
-            // Revisiting an existing type never consumes a new slot.
-            var depths = walk.Depths;
-            if (depths.TryGetValue(type, out var prior))
-            {
-                if (!walk.DepthLimited || prior <= depth) return default;
-            }
-            else if (depths.Count >= 4096) return new(State.Unknown, "type limit 4096");
-            depths[type] = depth;
+            if (!walk.Visit(type, depth)) return new(State.Unknown, "type limit 4096");
             if (!contract) return InspectMembers(type, depth, ref walk, token);
 
             // A contract covers the wrapper only, never the key, value, priority, or outer type arguments.

@@ -13,7 +13,7 @@ internal static class Reanalysis
     static readonly string[] Types = ["double[]", "IReadOnlyList<double>", Clean];
 
     public static async Task Measure(Project template, ImmutableArray<DiagnosticAnalyzer> analyzers,
-        int models, int rounds)
+        int models, int rounds, bool controlOnly = false)
     {
         int parents = models / 20;
         var generated = (await template.GetSourceGeneratedDocumentsAsync()).Single();
@@ -21,7 +21,7 @@ internal static class Reanalysis
         using var baseline = new AdhocWorkspace();
         using var measured = new AdhocWorkspace();
         var control = Open(baseline, template, marker, models, parents);
-        var package = Open(measured, template, null, models, parents);
+        var package = Open(measured, template, controlOnly ? marker : null, models, parents);
         var rows = new List<object>();
         for (int round = -2; round < rounds; round++)
         {
