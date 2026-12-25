@@ -29,6 +29,9 @@ internal sealed class Trace
     internal static string Label(int id, int version, int rows) =>
         $"Queue-{id}-{version}".PadRight(rows == 32 ? 40 : 12, 'x');
 
+    internal static IEnumerable<Trace> Prefixes() =>
+        Enumerable.Range(1, 7).Select(i => new Trace(Source.Mixed, 32, -1, i * 16));
+
     internal static IEnumerable<Trace> FollowUp()
     {
         yield return new(Source.Mixed, 32, -1, 128);

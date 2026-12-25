@@ -25,7 +25,7 @@ internal static class Acceptance
             Check(Inspect(at.Book).Roots == Inspect(plain.Book).Roots - (gap <= 20 ? 1 : 0));
             if (gap > 2) Check(Replay.Run(trace, Mode.Last2).Hits == 0);
         }
-        foreach (var input in Trace.All().Append(Trace.FollowUp().First()))
+        foreach (var input in Trace.All().Append(Trace.FollowUp().First()).Concat(Trace.Prefixes()))
         {
             foreach (var mode in Enum.GetValues<Mode>())
             {
@@ -33,7 +33,7 @@ internal static class Acceptance
                 Compare(Replay.Run(input, Mode.Off).Book, session.Book);
                 if (input.Source == Source.Same) Check(Inspect(session.Book).Roots == 2 && session.Hits == 0);
                 if (mode == Mode.Fresh && input.Source is not (Source.Import or Source.Mixed)) Check(session.Hits == 0);
-                if (input.Source == Source.Mixed && mode == Mode.Session)
+                if (input.Source == Source.Mixed && input.Count == 128 && mode == Mode.Session)
                     Check(session.Hits == 128 - 2 * 28);
                 if (input.Gap > 0 && mode == Mode.Session && input.Source != Source.Same)
                     Check(session.Hits == Math.Max(0, input.Count - input.Gap));
