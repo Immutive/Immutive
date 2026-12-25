@@ -128,6 +128,15 @@ internal static class Checks
             var two = new Projection(m).Read(format, Wire.Encode(format, repeats));
             Require(!ReferenceEquals(two[0], two[1]) && ReferenceEquals(two[0].Cost, two[1].Cost));
         }
+        foreach (int first in new[] { 1, 2 })
+        {
+            Row[] pair = [new("x","USD",first,0,0), new("x","USD",3 - first,0,0)];
+            var bytes = Wire.Encode(format, pair);
+            var pool = new InterningContext();
+            var wrong = Wire.Decode(format, bytes).Select(r => pool.Intern(Price.Create(r.Code, r.Units, 0))).ToArray();
+            Require(wrong[0].Amount == first && wrong[1].Amount == first && wrong[1].Amount != pair[1].Units);
+            Verify(pair, new Projection(Mode.Generic).Read(format, bytes), Mode.Generic);
+        }
         Row[] input = [new("A","USD",10,1,0), new("A","USD",10,1,0), new("B","USD",10,1,0),
             new("A","USD",100,2,0), new("A","USD",10,1,long.MinValue), new("A","USD",20,1,0),
             new(null,"USD",10,1,0), new("","USD",10,1,0), new("東京","JPY",200,0,0)];
@@ -137,13 +146,6 @@ internal static class Checks
             var decoded = Wire.Decode(format, bytes);
             Require(decoded.Length == rows.Length);
             for (int i = 0; i < rows.Length; i++) Require(rows[i].Fields == decoded[i].Fields);
-            var unsafePool = new InterningContext();
-            decimal first = decoded[0].Units / (decimal)Math.Pow(10, decoded[0].Scale);
-            var unsafePrices = decoded.Select(r => unsafePool.Intern(Price.Create(
-                r.Code, r.Units / (decimal)Math.Pow(10, r.Scale), BitConverter.Int64BitsToDouble(r.Bits)))).ToArray();
-            Require(unsafePrices[0].Amount == first);
-            Require(unsafePrices.Select((p, i) => p.Amount != decoded[i].Units /
-                (decimal)Math.Pow(10, decoded[i].Scale)).Any(changed => changed));
             foreach (var mode in Enum.GetValues<Mode>().Where(m => m is not (Mode.Bcl or Mode.Adaptive or Mode.ChildGeneric or Mode.ChildSet)))
             {
                 if (mode is not (Mode.StrictPost or Mode.StrictPre))
