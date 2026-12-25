@@ -4,6 +4,8 @@
 
 [研究依頼 #68](https://github.com/Immutive/Immutive/issues/68#issuecomment-8047154655) ・ [測定手順と各方式](measure/method.ja.md) ・ [実測データ](measure/results) ・ [最小の型定義](compiler/native/Model.cs) ・ [実行例](compiler/native/Program.cs)
 
+[追試 IN-25〜27](selective/report.ja.md) では、サイズと再出現の頻度から共有対象を選び、型専用の標準実装と比較した。選択方式では同じ値が別参照で返るため、以下の厳密な代表とは区別する。
+
 ## 何を同じとみなすか
 
 商品コードだけを比較する型で、同じコードの異なる価格を共有すると金額を失う。逆に、通常のクラスなら全項目が同じでも既定の等価性で別物になる。そこで利用者の等価性 V を使わず、対応型を限定して構造等価性 S を定めた。参照同一性を R とする。
