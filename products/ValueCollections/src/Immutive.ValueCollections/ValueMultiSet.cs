@@ -17,8 +17,8 @@ internal sealed class GroupKeyComparer<T>(IEqualityComparer<T> policy) : IEquali
 }
 
 /// <summary>Unordered values with multiplicity. Enumeration repeats the first representative of each class.</summary>
-[CollectionBuilder(typeof(ValueMultiSet), nameof(ValueMultiSet.Create))]
-public interface IValueMultiSet<T> : IReadOnlyCollection<T>, IEquatable<IValueMultiSet<T>>
+[CollectionBuilder(typeof(ValueMultiSet), nameof(ValueMultiSet.CreateInterface))]
+public interface IValueMultiSet<T> : IValueCollection<T>, IEquatable<IValueMultiSet<T>>
 {
     /// <summary>Gets the comparison policy. Its identity participates in equality.</summary>
     IEqualityComparer<T> ElementComparer { get; }
@@ -37,6 +37,9 @@ public interface IValueMultiSet<T> : IReadOnlyCollection<T>, IEquatable<IValueMu
 /// <summary>Collection expressions and sequence conversions for multisets.</summary>
 public static class ValueMultiSet
 {
+    /// <summary>Creates an interface-typed snapshot for a collection expression.</summary>
+    public static IValueMultiSet<T> CreateInterface<T>(ReadOnlySpan<T> items) => Create(items);
+
     /// <summary>Counts occurrences without retaining the input span.</summary>
     public static ValueMultiSet<T> Create<T>(ReadOnlySpan<T> items)
     {
@@ -50,7 +53,8 @@ public static class ValueMultiSet
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
         comparer ??= (source as IValueMultiSet<T>)?.ElementComparer
-            ?? (source as IValueSequence<T>)?.ElementComparer;
+            ?? (source as IValueSequence<T>)?.ElementComparer
+            ?? (source as IValueSet<T>)?.ElementComparer;
         if (source is ValueMultiSet<T> set && ReferenceEquals(comparer, set.ElementComparer)) return set;
         var builder = new ValueMultiSetBuilder<T>(comparer);
         foreach (var item in source) builder.Add(item);
@@ -91,6 +95,11 @@ public sealed class ValueMultiSetBuilder<T>
 public sealed class ValueMultiSet<T> : IValueMultiSet<T>
 {
     private readonly ImmutableDictionary<GroupKey<T>, int> counts;
+    private HashCache hashCache;
+
+    /// <summary>Gets an empty snapshot using default comparison policies.</summary>
+    public static ValueMultiSet<T> Empty { get; } = new ValueMultiSetBuilder<T>().Build();
+
     internal ValueMultiSet(ImmutableDictionary<GroupKey<T>, int> counts, int count, IEqualityComparer<T> policy)
     {
         this.counts = counts;
@@ -145,10 +154,11 @@ public sealed class ValueMultiSet<T> : IValueMultiSet<T>
     /// <inheritdoc/>
     public override int GetHashCode()
     {
+        if (hashCache.TryGet(out int cached)) return cached;
         int hash = RuntimeHelpers.GetHashCode(ElementComparer);
         foreach (var pair in counts)
             hash = unchecked(hash + (counts.KeyComparer.GetHashCode(pair.Key) * 397 ^ pair.Value));
-        return hash;
+        return hashCache.Store(hash);
     }
 
     /// <summary>Compares multiplicities and policy identity.</summary>

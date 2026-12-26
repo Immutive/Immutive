@@ -5,6 +5,49 @@ namespace Immutive.ValueCollections.Tests;
 
 public class GroupedValueTests
 {
+    private sealed class CollisionPolicy : IEqualityComparer<string>
+    {
+        public bool Equals(string? x, string? y) => StringComparer.OrdinalIgnoreCase.Equals(x, y);
+        public int GetHashCode(string item) => 0;
+    }
+
+    [Fact]
+    public void HashCollisionsDoNotMergeClassesOrDistinctPolicies()
+    {
+        var policy = new CollisionPolicy();
+        string[] items = ["X", "x", "y"];
+        var bag = items.ToValueMultiSet(policy);
+        var other = items.Reverse().ToValueMultiSet(policy);
+        Assert.True(bag.Equals(other));
+        Assert.Equal(bag.GetHashCode(), other.GetHashCode());
+        Assert.Equal(2, bag.CountOf("X"));
+        Assert.False(bag.Equals(items.ToValueMultiSet(new CollisionPolicy())));
+        var groups = items.ToValueLookup(x => x, policy, policy);
+        Assert.True(groups.Equals(items.Reverse().ToValueLookup(x => x, policy, policy)));
+        Assert.False(groups.Equals(items.ToValueLookup(x => x, policy, new CollisionPolicy())));
+        Assert.Equal(2, groups.Count);
+        Assert.True(ValueMultiSet<string>.Empty.Add("a").Remove("a").Equals(ValueMultiSet<string>.Empty));
+        Assert.Empty(ValueLookup<int, string>.Empty);
+    }
+
+    [Fact]
+    public void RepeatedGroupViewsAllocateNoManagedStorage()
+    {
+        var groups = Enumerable.Range(0, 32).ToValueLookup(i => i % 2);
+        static int Read(ValueLookup<int, int> values)
+        {
+            int sum = 0;
+            for (int i = 0; i < 1024; i++) sum += values[i % 2].AsSpan()[0];
+            return sum;
+        }
+        Assert.Equal(512, Read(groups));
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        int sum = Read(groups);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(512, sum);
+        Assert.Equal(0L, allocated);
+    }
+
     [Fact]
     public void GroupsPreserveDuplicatesAndNullKeysButIgnoreKeyOrder()
     {

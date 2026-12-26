@@ -5,8 +5,10 @@ using System.Runtime.CompilerServices;
 namespace Immutive.ValueCollections;
 
 /// <summary>Unordered keys mapped to ordered, nonempty lists. Missing keys return an empty list.</summary>
-public interface IValueLookup<TKey, T> : ILookup<TKey, T>, IEquatable<IValueLookup<TKey, T>>
+public interface IValueLookup<TKey, T> : ILookup<TKey, T>, IValueCollection<IGrouping<TKey, T>>, IEquatable<IValueLookup<TKey, T>>
 {
+    /// <summary>Gets the number of distinct keys.</summary>
+    new int Count { get; }
     /// <summary>Gets the key comparison policy.</summary>
     IEqualityComparer<TKey> KeyComparer { get; }
     /// <summary>Gets the within-group comparison policy.</summary>
@@ -32,6 +34,7 @@ public static class ValueLookup
         IEqualityComparer<T>? elementComparer = null)
         => source.ToValueLookup(keySelector, static x => x, keyComparer,
             elementComparer ?? (source as IValueSequence<T>)?.ElementComparer
+                ?? (source as IValueSet<T>)?.ElementComparer
                 ?? (source as IValueMultiSet<T>)?.ElementComparer);
 
     /// <summary>Groups projected elements. Projection starts a new element policy by default.</summary>
@@ -85,6 +88,11 @@ public sealed class ValueLookup<TKey, T> : IValueLookup<TKey, T>
 {
     private readonly ImmutableDictionary<GroupKey<TKey>, ValueArray<T>> groups;
     private readonly ValueArray<T> empty;
+
+    private HashCache hashCache;
+
+    /// <summary>Gets an empty snapshot using default comparison policies.</summary>
+    public static ValueLookup<TKey, T> Empty { get; } = new ValueLookupBuilder<TKey, T>().Build();
 
     internal ValueLookup(ImmutableDictionary<GroupKey<TKey>, ValueArray<T>> groups,
         IEqualityComparer<TKey> keys, IEqualityComparer<T> elements)
@@ -153,10 +161,11 @@ public sealed class ValueLookup<TKey, T> : IValueLookup<TKey, T>
     /// <inheritdoc/>
     public override int GetHashCode()
     {
+        if (hashCache.TryGet(out int cached)) return cached;
         int hash = RuntimeHelpers.GetHashCode(KeyComparer) ^ RuntimeHelpers.GetHashCode(ElementComparer);
         foreach (var pair in groups)
             hash = unchecked(hash + (groups.KeyComparer.GetHashCode(pair.Key) * 397 ^ pair.Value.GetHashCode()));
-        return hash;
+        return hashCache.Store(hash);
     }
 
     /// <summary>Tests equality across groups and comparison policies.</summary>

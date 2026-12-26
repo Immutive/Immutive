@@ -131,6 +131,23 @@ Deque、MultiMap、PriorityQueueには対応する.NET標準のイミュータ�
 
 等価な優先度は同じFIFOバケットに格納します。最初の優先度をバケットが空になるまで代表値として保持し、最初の要素を取り出した後も変更しません。コンストラクター、イミュータブル操作、一括操作、Builderで同じ規則を使います。`Peek` と列挙ではこの代表優先度を返すため、各入力の表記そのものとは異なる場合があります。バケットを新しく作る場合は、そのときの優先度を新しい代表値にします。
 
+## グループの順序と出現数（開発版）
+
+キーごとに重複と順序を保持する場合は Lookup、重複を除く場合は MultiMap、キーを付けずに出現数を比較する場合は MultiSet を使います。
+
+```csharp
+string[] items = ["A1", "B2", "A1"];
+var groups = items.ToValueLookup(x => x[0]);
+ReadOnlySpan<string> group = groups['A'].AsSpan(); // ["A1", "A1"]
+IValueMultiSet<string> bag = items.ToValueMultiSet();
+int copies = bag.CountOf("A1"); // 2
+```
+
+- `IValueLookup<TKey,T>` は `ILookup<TKey,T>` を実装します。キーの列挙順は未規定で、等価性には影響しません。null キーにも対応し、欠損時は空のリストを返します。Remove は最初の一致を削除し、空になったグループを取り除きます。RemoveKey はグループ全体を削除します。
+- `ValueLookup` の具象インデクサーは `ValueArray<T>` を返します。AsSpan はコピーせずに現在のスナップショットを参照します。要素自体は深くコピーしません。更新時に対象グループをコピーするため、連続追加には ValueLookupBuilder を使ってください。Build は毎回全グループをコピーします。
+- `IValueMultiSet<T>` の Count は総数、DistinctCount は種類数です。列挙順は未規定で、最初の代表値を出現数分繰り返します。Remove は1件だけ削除します。総数が Int32.MaxValue を超える追加は OverflowException になります。
+- 両型とも比較器の参照同一性を等価性に含めます。キーは最初の表記を維持し、要素を射影する場合は既定で射影先の標準比較器を使います。外部実装は同一の比較器を指定した組み込み型にハッシュ計算を委譲できます。
+
 ## 列挙
 
 ジェネリック版と非ジェネリック版の列挙は、同じイミュータブルスナップショットを参照します。Sequence系は各コレクションで定めた順序、OrderedDictionaryは挿入順、Sorted系は順序Comparerに従います。順序を持たないSet／Dictionaryでは、内部表現をまたぐ共通の列挙順を保証しません。別々に取得した列挙子は、同じスナップショットを独立して列挙できます。
