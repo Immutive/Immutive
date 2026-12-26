@@ -68,7 +68,7 @@ AI は利用者の成果と保守負担の両方に責任を持つ。ユーザ�
 
 ## 一度起きた誤りを次の検査にする
 
-[共通開発手順](../../.agents/skills/immutive-development/SKILL.md#失敗を次の保証に変える) を適用する。生成と Reflection、編集と保存、日英のガイドと配布例、UI ごとの操作などは上の影響確認と結び付け、製品契約と実際の利用例で水平展開の必要性を判定する。
+[共通開発手順](https://github.com/Immutive/Immutive/blob/main/.agents/skills/immutive-development/SKILL.md#失敗を次の保証に変える) を適用する。生成と Reflection、編集と保存、日英のガイドと配布例、UI ごとの操作などは上の影響確認と結び付け、製品契約と実際の利用例で水平展開の必要性を判定する。
 
 ## 繰り返す開発作業に名前を付ける
 
