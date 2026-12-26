@@ -42,7 +42,25 @@ def check(page, url):
     expect(save).to_be_disabled()
     expect(find("#upload")).to_be_disabled()
     find("#language").click()
+    # The invalid input survives the language switch, so its value alone
+    # cannot tell us whether Blazor has applied the new render.
+    expect(find('div[lang="en-US"]')).to_be_visible()
     expect(capacity).to_have_value("invalid")
+    # 5 + 3 is fixed. A queue is only responsible for its own excess.
+    for limit, first, second in ((4, True, False), (5, False, False), (2, True, True), (8, False, False)):
+        change(capacity, limit)
+        expect(capacity).to_have_attribute("aria-invalid", str(limit < 8).lower())
+        for cell, invalid in ((slots.first, first), (slots.nth(1), second)):
+            expect(cell).to_have_attribute("aria-invalid", str(invalid).lower())
+            if invalid:
+                expect(find("#" + cell.get_attribute("aria-describedby"))).to_contain_text(f"capacity of {limit}")
+        expect(find("#allocation")).to_contain_text("8 / 10")
+    expect(save).to_be_enabled()
+    change(capacity, 4)
+    find("#language").click()
+    expect(find("#" + slots.first.get_attribute("aria-describedby"))).to_contain_text("上限の 4 枠")
+    find("#language").click()
+    expect(find('div[lang="en-US"]')).to_be_visible()
     change(capacity, 5)
     expect(find(".sv-error").first).to_contain_text("8 slots")
     expect(save).to_be_disabled()
@@ -90,8 +108,99 @@ def check(page, url):
         assert [q["id"] for q in saved["queues"]] == [1, 3, 2]
         assert saved["pool"] == {"minimum": 2, "capacity": 8}
         upload = find("#upload")
-        upload.set_input_files({"name": "old.json", "mimeType": "application/json",
-                                "buffer": b'{"version":1,"capacity":4,"queues":[{"id":5,"name":"Jobs","slots":2}]}'})
+        original_export = find("#export").get_attribute("href")
+        legacy = {"name": "old.json", "mimeType": "application/json",
+                  "buffer": b'{"version":1,"capacity":4,"queues":[{"id":5,"name":"Jobs","slots":2}]}'}
+
+        # Gate the browser's actual Blob read. Deliver a queued event even though
+        # inert now blocks new pointer input. No sleeps or server test endpoints.
+        def pause_import():
+            expect(upload).to_be_enabled()
+            expect(find("#cancel-import")).to_have_count(0)
+            page.evaluate("""() => {
+                const read = Blob.prototype.arrayBuffer;
+                Blob.prototype.arrayBuffer = function () {
+                    Blob.prototype.arrayBuffer = read;
+                    return new Promise(resolve => {
+                        window.finishRead = () => { delete window.finishRead; resolve(read.call(this)); };
+                    });
+                };
+            }""")
+            upload.set_input_files(legacy)
+            page.wait_for_function("!!window.finishRead", timeout=5000)
+            expect(find("#cancel-import")).to_be_visible()
+            expect(find("section[inert]")).to_be_visible()
+
+        def resume_import():
+            page.evaluate("window.finishRead()")
+            expect(find("#result")).to_contain_text("cancelled")
+            expect(find("section[inert]")).to_have_count(0)
+            expect(find("#allocation")).to_contain_text("5 / 8")
+            expect(find("#export")).to_have_attribute("href", original_export)
+
+        def pending_change(text):
+            capacity.evaluate("""(cell, text) => {
+                cell.value = text;
+                cell.dispatchEvent(new Event('change', {bubbles:true}));
+            }""", text)
+
+        # File selection without pressing Tab must not discard uncommitted text.
+        slots.first.fill("oops")
+        upload.set_input_files(legacy)
+        expect(slots.first).to_have_attribute("aria-invalid", "true")
+        expect(slots.first).to_have_value("oops")
+        expect(find("#allocation")).to_contain_text("5 / 8")
+        find("#undo").click()
+        expect(slots.first).to_have_value("3")
+
+        pause_import()
+        find("#cancel-import").click()
+        resume_import()
+        expect(capacity).to_have_value("8")
+        pause_import()
+        pending_change("bad")
+        expect(capacity).to_have_attribute("aria-invalid", "true")
+        resume_import()
+        expect(capacity).to_have_value("bad")
+        expect(upload).to_be_disabled()
+        find("#undo").click()
+        expect(capacity).to_have_value("8")
+
+        # A clean draft after Undo still has redo history to protect.
+        pause_import()
+        pending_change("9x")
+        expect(capacity).to_have_attribute("aria-invalid", "true")
+        find("#undo").evaluate("button => button.click()")
+        expect(capacity).to_have_value("8")
+        expect(find("section[inert]")).to_be_visible()
+        resume_import()
+        expect(find("#redo")).to_be_enabled()
+        expect(find("#allocation")).to_contain_text("5 / 8")
+        expect(upload).to_be_enabled()
+        upload.set_input_files({"name": "broken.json", "mimeType": "application/json", "buffer": b'{'})
+        expect(find("#result")).to_contain_text("failed")
+        find("#redo").click()
+        expect(capacity).to_have_value("9x")
+        expect(capacity).to_have_attribute("aria-invalid", "true")
+        expect(find("#export")).to_have_attribute("href", original_export)
+        find("#undo").click()
+        expect(capacity).to_have_value("8")
+
+        # Process the last queued edit and Save before the file read completes.
+        pause_import()
+        pending_change("10")
+        expect(save).to_be_enabled()
+        save.evaluate("button => button.click()")
+        expect(find("#allocation")).to_contain_text("5 / 10")
+        expect(find("section[inert]")).to_be_visible()
+        page.evaluate("window.finishRead()")
+        expect(find("#result")).to_contain_text("cancelled")
+        expect(upload).to_be_enabled()
+        expect(find("#allocation")).to_contain_text("5 / 10")
+        find("#previous").click()
+        expect(find("#allocation")).to_contain_text("5 / 8")
+
+        upload.set_input_files(legacy)
         expect(find("#allocation")).to_contain_text("2 / 4")
         expect(find("#min")).to_have_text("1")
         upload.set_input_files({"name": "bad.json", "mimeType": "application/json",
@@ -102,7 +211,7 @@ def check(page, url):
         expect(find("#allocation")).to_contain_text("5 / 8")
         expect(find("#result")).to_contain_text("imported")
     assert not errors, errors
-    print("Two languages × four widths, atomic edits, review, history, reordering, dispatch, migration and JSON passed.")
+    print("Two languages × four widths, cell errors, review, history, dispatch, read conflicts and JSON passed.")
 
 
 if __name__ == "__main__":

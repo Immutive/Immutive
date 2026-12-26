@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Immutive.StructuralView.Editing;
 
 namespace ConfigurationEditor;
 
@@ -188,6 +189,85 @@ internal static class Comparison
             if (!Same(changed, PlainSettings.Accept(changed)!.Edit()) || !Same(changed, Settings.Accept(changed)!.Edit()))
                 throw new InvalidOperationException("Round trip");
             Compare(n, "roundtrip", () => PlainSettings.Accept(changed)!.Edit(), () => Settings.Accept(changed)!.Edit());
+        }
+        CompareEditor();
+    }
+
+    // Same generated session, domain rules and JSON. Only repeat work with identical outputs.
+    private static void CompareEditor()
+    {
+        Console.WriteLine("rows,scenario,mode,ns,allocated_B,draft_conversions,pool_errors");
+        foreach (int rows in new[] { 2, 32 })
+        {
+            var input = Sample(rows) with { Queues = [.. Enumerable.Range(1, rows)
+                .Select(i => new QueueRule(i, $"Queue {i}", 2))] };
+            var value = Settings.Accept(input)!;
+            int conversions = 0;
+            int errors = 0;
+            byte[] Export(bool reuse)
+            {
+                if (reuse) return Documents.Export(value);
+                var draft = value.Edit();
+                conversions++;
+                return Documents.Serialize(draft.Pool, draft.Queues);
+            }
+            if (!Export(false).AsSpan().SequenceEqual(Export(true))) throw new InvalidOperationException("Export");
+            Measure("export", Export);
+
+            var edit = Draft.StructureSchema.BeginEdit(input);
+            bool reusePool = false;
+            (DraftRules.Inputs Key, EditProblem[] Diagnostics)? last = null;
+            IEnumerable<EditProblem> CheckPool(DraftStructureEditing.Fields1 pool, DraftRules.Inputs input)
+            {
+                if (reusePool && last is { } hit && hit.Key == input) return hit.Diagnostics;
+                // Every operation checks below that each fresh pass produced exactly one error.
+                errors++;
+                var diagnostics = DraftRules.PoolProblems(pool, input);
+                if (!reusePool) return diagnostics;
+                last = (input, diagnostics.ToArray());
+                return last.Value.Diagnostics;
+            }
+            edit.ValidateWith(f => DraftRules.Validate(f, false, CheckPool));
+            int limit = 2 * rows - 1;
+            object Preview(bool reuse)
+            {
+                // Alternate two different limits, each exceeded by the total alone.
+                reusePool = reuse;
+                edit.Fields.Pool.Capacity.Set(limit);
+                limit = limit == 2 * rows - 1 ? 2 * rows - 2 : 2 * rows - 1;
+                var first = edit.Problems.Single();
+                var second = edit.Problems.Single();
+                if (first != second) throw new InvalidOperationException("Repeated diagnostic");
+                return second;
+            }
+            var expected = Preview(false);
+            limit = 2 * rows - 1;
+            if (!expected.Equals(Preview(true))) throw new InvalidOperationException("Pool diagnostic");
+            Measure("change-and-read-twice", Preview);
+
+            void Measure(string operation, Func<bool, object> run)
+            {
+                Func<object>[] modes = [() => run(false), () => run(true)];
+                var samples = new List<(double Ns, double Bytes)>[] { [], [] };
+                const int iterations = 512;
+                foreach (var mode in modes) Batch(mode, iterations);
+                for (int round = 0; round < 10; round++)
+                for (int i = 0; i < 2; i++)
+                {
+                    int mode = (round + i) % 2;
+                    conversions = errors = 0;
+                    samples[mode].Add(Batch(modes[mode], iterations));
+                    if (conversions != (operation == "export" && mode == 0 ? iterations : 0) ||
+                        errors != (operation == "export" ? 0 : (2 - mode) * iterations))
+                        throw new InvalidOperationException("Unexpected repeated work");
+                    if (round == 9)
+                    {
+                        double ns = samples[mode].Select(x => x.Ns).Order().Skip(4).Take(2).Average();
+                        double bytes = samples[mode].Average(x => x.Bytes);
+                        Console.WriteLine($"{rows},{operation},{(mode == 0 ? "repeat" : "reuse")},{ns:F2},{bytes:F2},{conversions / iterations},{errors / iterations}");
+                    }
+                }
+            }
         }
     }
 
