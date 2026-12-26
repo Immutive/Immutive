@@ -8,6 +8,8 @@ import unittest
 from unittest.mock import patch
 
 import assemble
+import example_apps
+import test_example_apps
 import history
 import production
 import views
@@ -17,6 +19,8 @@ class Publication(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
+        self.enterContext(patch.object(example_apps, "publish", test_example_apps.fixture))
+        self.enterContext(patch.object(example_apps, "check_catalogue"))
         self.root = Path(temp.name)
         self.target = self.root / "project"
         self.snapshot = self.root / "snapshot"
@@ -72,13 +76,21 @@ class Publication(unittest.TestCase):
 
     def test_unapproved_files_fail_even_if_reindexed(self):
         self.build()
-        for name in ("quality/index.json", "Immutability/candidate.json", "StructuralView/next/candidate.json",
+        for name in ("examples/unknown/index.html", "examples/business-data-management/storage/other.db",
+                     "examples/business-data-management/storage/probe.mjs", "examples/configuration-editor/_framework/debug.wasm",
+                     "quality/index.json", "Immutability/candidate.json", "StructuralView/next/candidate.json",
                      "StructuralView/v/1.0.0/index.html", "ValueCollections/next/private.nupkg", "Invariants/.env"):
             path = self.target / name
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.reindex(path, "{}")
                 production.verify(self.target)
             path.unlink()
+
+    def test_reject_reindexed_wasm_not_matching_boot_manifest(self):
+        self.build()
+        self.reindex(self.target / "examples/configuration-editor/_framework/System.wasm", "modified")
+        with self.assertRaisesRegex(ValueError, "System.wasm"):
+            production.verify(self.target)
 
     def test_reject_wrong_sha_and_unverified_changes(self):
         self.build()

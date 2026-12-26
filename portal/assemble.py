@@ -12,6 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
+import example_apps
 from views import PRODUCTS, render
 from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, prefix, stage
 from releases_index import catalog
@@ -151,6 +152,8 @@ def verify(root, limit=LIMIT):
             require(info["version"] == version and info["sha"] == sha, "Wrong product revision")
             for lang in ("", "ja"):
                 require((folder / lang / "index.html").is_file(), "Missing localized page")
+    if (root / "examples").exists():
+        example_apps.verify(root, files)
     pages, links = check_links(root, files, PROJECT, with_product=(root / SV).exists())
     print(f"Verified {pages} HTML, {links} local references, {len(files)+1} files, {size:,} bytes")
     return metadata
@@ -264,7 +267,7 @@ def entries(site, name, versions):
 def reuse(site, previous, selected, index, sources):
     from production import verify as published
 
-    old = published(previous)
+    old = published(previous, reuse=True)
     for name in PRODUCTS:
         require(old["releases"][name].items() <= index[name].items(), f"Preserve releases of {name}")
     if SV in selected:
@@ -278,8 +281,9 @@ def reuse(site, previous, selected, index, sources):
 
 
 def build(output, previous=None, product=None, restore=None, sv_archive=None, quality=None,
-          limit=LIMIT, releases=None, cache=None, reuse_site=None, reuse_product=()):
+          limit=LIMIT, releases=None, cache=None, reuse_site=None, reuse_product=(), examples=False):
     public = releases is not None
+    require(not examples or not previous, "Use previous examples on a partial update")
     selected = set(reuse_product)
     require(selected <= set(PRODUCTS) and len(selected) == len(reuse_product)
             and bool(reuse_site) == bool(selected) and (not selected or public), "Invalid site reuse")
@@ -341,6 +345,8 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                     sources = dict.fromkeys(PRODUCTS, commit)
                 sources[SV] = commit
             assemble_sv(site, sv_archive)
+        if public or examples:
+            example_apps.publish(site)
         if quality:
             add_quality(site, quality)
         versions = {name: catalog(rows) for name, rows in index.items()}
@@ -377,6 +383,7 @@ def main():
     generate.set_defaults(action=build)
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--product", choices=PRODUCTS)
+    generate.add_argument("--examples", action="store_true", help="Also publish both examples for a local preview")
     generate.add_argument("--reuse-site", type=Path)
     generate.add_argument("--reuse-product", choices=PRODUCTS, action="append", default=[])
     for flag in ("previous", "restore", "sv-archive", "quality", "releases", "cache"):

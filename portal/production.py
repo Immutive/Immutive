@@ -8,6 +8,7 @@ import re
 from urllib.request import build_opener
 
 import assemble
+import example_apps
 from assemble import Links, PRODUCTS, SV, entry_routes, read, require
 from catalog import PROJECT, PROJECT_SV, prefix
 from live import Direct, PROJECT_URL, get
@@ -63,13 +64,18 @@ def check_product(site, files, versions):
     require(allowed == files, f"Unexpected StructuralView files: {sorted(allowed ^ files)[:5]}")
 
 
-def verify(root, commit=None):
+def verify(root, commit=None, *, reuse=False):
     metadata = assemble.verify(root)
     commit = commit or metadata["commit"]
     require(metadata["mode"] == "pages" and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit)
             and metadata["commit"] == commit, "Expected a verified main Pages build")
     files = set(metadata["files"])
     allowed = set(COMMON)
+    # Only the source of a product-only copy may predate the live examples.
+    if not reuse or (root / "examples").exists():
+        require((root / "examples").is_dir(), "Missing live examples")
+        # assemble.verify has already validated the exact SDK assets and the synthetic database.
+        allowed.update(name for name in files if name.startswith("examples/"))
     sv_files = {file.removeprefix(SV + "/") for file in files if file.startswith(SV + "/")}
     check_product(root / SV, sv_files, catalog(metadata["releases"][SV]))
     for name in PRODUCTS[1:]:
@@ -119,6 +125,10 @@ def hosted(root, commit):
     data = (root / "portal.json").read_bytes()
     files["portal.json"] = [len(data), sha256(data).hexdigest()]
     checks = COMMON | {"portal.json", "StructuralView/next/source.zip", "StructuralView/next/sample.zip"}
+    for slug in example_apps.PROJECTS:
+        checks.add(f"examples/{slug}/index.html")
+    checks.update(f"examples/{example_apps.ORDERS}/storage/{name}"
+                  for name in ("client.mjs", "worker.mjs", "database.mjs", "catalogue.db", "sqlite/sqlite3.wasm"))
     for name in PRODUCTS:
         checks.add(name + "/versions.json")
         listing = catalog(metadata["releases"][name])

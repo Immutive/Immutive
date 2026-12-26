@@ -9,6 +9,7 @@
 | `/Immutive/{Product}/`, `/Immutive/{Product}/ja/` | Redirect to the latest stable release, then the latest public preview if needed, then `next`. |
 | `/Immutive/{Product}/next/`, `/Immutive/{Product}/v/{version}/` | Development build from main and fixed version from the release tag, respectively. Append `ja/` for Japanese. |
 | `/Immutive/{Product}/latest/`, `/Immutive/{Product}/v1.2/` | Redirect to the latest stable version overall or in the 1.2 series. Each redirect exists only when a matching stable release is available. |
+| `/Immutive/examples/configuration-editor/`, `/Immutive/examples/business-data-management/` | Browser examples built from main for synthetic data only. These stay independent of archived product versions and per-product recovery. |
 | `/Immutive/ValueCollections/report/`, `/Immutive/ValueCollections/ja/report/` | Historical report for the deprecated 1.0.2 package. |
 
 Use `StructuralView`, `Invariants`, `ValueCollections` or `Immutability` for `{Product}`. In each product’s `versions.json`, `versions[0]` selects the default. The `latest` field is reserved for a stable release and remains `null` until one exists. Candidate quality reports stay in the separate `artifacts/preview` build.
