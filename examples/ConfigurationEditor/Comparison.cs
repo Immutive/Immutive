@@ -164,6 +164,30 @@ internal static class Comparison
     private static object Publish<T>(T current, T? candidate) where T : class, IEquatable<T> =>
         candidate is null || current.Equals(candidate) ? current : candidate;
 
+    internal static void Snapshots()
+    {
+        Console.Error.WriteLine($"Acceptance and equality cases passed: {Verify()}");
+        Console.WriteLine("rows,changes,mode,round,ns,bytes,shared");
+        foreach (int n in new[] { 2, Settings.MaxRows })
+        foreach (int count in new[] { 0, 1, Math.Min(n, 8) })
+        {
+            var current = Settings.Accept(Sample(n))!;
+            var input = current.Edit();
+            var edit = Draft.StructureSchema.BeginEdit(input);
+            edit.Batch(f =>
+            {
+                for (int id = 1; id <= count; id++) f.Queues.ByKey(id).Slots.Set(2);
+            });
+            if (!edit.TryBuild(out var candidate, out _) || candidate.Pool != input.Pool ||
+                Settings.Accept(candidate)?.Pool.Allocated != n + count)
+                throw new InvalidOperationException("Batch allocation");
+            SnapshotComparison.Run(input, current.Queues, count,
+                () => edit.TryBuild(out var draft, out var error) ? draft : throw error!,
+                d => d.Queues, q => q.Id, q => q with { Slots = 2 }, d => Settings.Accept(d)!.Queues);
+            if (current.Pool.Allocated != n) throw new InvalidOperationException("Previous allocation");
+        }
+    }
+
     public static void Run()
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;

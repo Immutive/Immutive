@@ -117,6 +117,38 @@ internal static class Comparison
         GC.KeepAlive(store);
     }
 
+    internal static void Snapshots()
+    {
+        using var file = new TestFile();
+        var products = new Store(file.Path).Catalog;
+        Console.WriteLine("rows,changes,mode,round,ns,bytes,shared");
+        foreach (int n in new[] { 10, Book.Limit })
+        foreach (int count in new[] { 0, 1, 8 })
+        {
+            var initial = new Draft("Sales", [.. Enumerable.Range(1, n).Select(i => new Line(i, 1 + (i - 1) * 101, 1))]);
+            Checks.Require(Book.Empty.Add(products, 1, initial, out var prior) is null, "Initial order");
+            var current = prior.Orders[1];
+            var input = current.Edit();
+            var edit = Draft.StructureSchema.BeginEdit(input);
+            edit.Batch(f =>
+            {
+                for (int id = 1; id <= count; id++) f.Lines.ByKey(id).Quantity.Set(2);
+            });
+            var released = prior.Without(1);
+            Checks.Require(edit.TryBuild(out var candidate, out _) && candidate.Customer == input.Customer &&
+                released.Add(products, 1, candidate, out var updated) is null && updated.Reserved.Count == n &&
+                current.Lines.All(l => updated.Reserved[l.Product] == (l.Id <= count ? 2 : 1)), "Updated reservations");
+            SnapshotComparison.Run(input, current.Lines, count,
+                () => edit.TryBuild(out var draft, out var error) ? draft : throw error!,
+                d => d.Lines, l => l.Id, l => l with { Quantity = 2 }, d =>
+                {
+                    if (released.Add(products, 1, d, out var next) is { } error) throw new InvalidOperationException(error);
+                    return next.Orders[1].Lines;
+                });
+            Checks.Require(prior.Reserved.Count == n && prior.Reserved.Values.All(x => x == 1), "Previous reservations");
+        }
+    }
+
     public static void Run()
     {
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;

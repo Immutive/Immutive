@@ -51,6 +51,7 @@ dotnet run -c Release --urls http://127.0.0.1:5129
 ```sh
 dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
+dotnet run -c Release -- --compare snapshots  # 行の再構築と確定値への変換を比較
 ```
 
 [確定処理の比較](comparison.ja.md)では、標準 .NET の手書き実装が少ない割当で済みました。生成コード、手書き行数、測定対象の違いを示しています。[追加の比較](comparison.ja.md#親の上限変更と読込の競合)は JSON 書出と診断の再生成を扱います。UI の速度比較ではありません。

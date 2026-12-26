@@ -30,6 +30,7 @@ dotnet run -c Release --urls http://127.0.0.1:5263
 ```sh
 dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
+dotnet run -c Release -- --compare snapshots  # 行の再構築と確定値への変換を比較
 dotnet run -c Release -- --compare collections  # 保存済み明細を SKU 別にまとめ、明細行数を集計
 python3 verify.py
 python3 sessions.py  # Linux、ブラウザー6接続

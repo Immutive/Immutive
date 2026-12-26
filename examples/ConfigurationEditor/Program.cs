@@ -1,5 +1,6 @@
 using ConfigurationEditor;
 
+if (args is ["--compare", "snapshots"]) { Comparison.Snapshots(); return; }
 if (args is ["--compare"]) { Comparison.Run(); return; }
 if (args is ["--check"]) { await Checks.Run(); return; }
 
