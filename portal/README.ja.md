@@ -11,6 +11,17 @@
 | `artifacts/released` | 版別キャッシュ。生成元のコミットごとに分離。 |
 | `artifacts/screens` | 日英の PNG。 |
 
+## 設定編集と受注管理を試す
+
+本番構成では両アプリを同じコミットから生成します。製品タグや個別製品の復旧ではアプリの版を切り替えません。製品アーカイブの生成を省いてアプリをローカルで確認する場合は、下記の SDK と Playwright を用意し、リポジトリ直下で実行します。
+
+```sh
+python3 -B portal/site.py build --examples --output artifacts/apps
+python3 -B portal/browser.py artifacts/apps --screens artifacts/app-screens
+```
+
+[SQLite の指定版](../examples/BusinessDataManagement/storage.ja.md)は npm から取得し、展開前に SHA-512 を検査します。手元の同一アーカイブは `SQLITE_WASM_TGZ` で指定できます。新規生成した合成 DB、実行時に必要なファイル、ライセンスだけを配置します。検査用の DB 取出し・失敗注入は公開しません。ブラウザー検査では使い捨てのプロファイルで設定の言語切替と、合成注文の保存・再読込を実行します。
+
 ## 本番構成を再現する
 
 通常の製品タグの CI が公開と添付の再取得を終えたときや、main で統合ワークフローを手動実行したときは、4製品のサイトを再生成し、検査後に GitHub Actions から配信します。PR は公開しません。main への push では、前回の保存からの差分も含めて、対象サイトがある場合だけ生成・配信します。

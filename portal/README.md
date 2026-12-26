@@ -11,6 +11,17 @@ Build the bilingual index and four product sites under `/Immutive/`. Keep deploy
 | `artifacts/released` | Reusable per-commit cache, kept outside both sites. |
 | `artifacts/screens` | Screenshots for visual review. |
 
+## Try the two browser examples
+
+The Pages build publishes both apps from its own checkout. Switching or restoring a product version leaves these apps alone. To preview them without the product archives, install the SDKs and Playwright described below and run these commands from the repository root.
+
+```sh
+python3 -B portal/site.py build --examples --output artifacts/apps
+python3 -B portal/browser.py artifacts/apps --screens artifacts/app-screens
+```
+
+The pinned [SQLite archive](../examples/BusinessDataManagement/storage.ja.md) is downloaded from npm and checked against its SHA-512 before extraction. Set `SQLITE_WASM_TGZ` to use the same local archive. Only a freshly generated synthetic catalogue, runtime assets and notices are staged. Database export and failure injection stay in the local probe. Browser checks use a disposable profile to change the editor language and save and reload a synthetic order.
+
 ## Reproduce the Pages build
 
 After a normal product tag workflow publishes and checks its downloads, or when you run integration manually on main, CI rebuilds all four sites and deploys through GitHub Actions after verification. PRs never deploy. A main push builds and deploys only when a site is affected, including changes since the last saved site.

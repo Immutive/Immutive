@@ -2,6 +2,7 @@
 from html import escape
 import re
 
+import catalog
 from shell import brand, header, link
 
 ORDER = """using Immutive.ValueCollections;
@@ -48,7 +49,7 @@ def task_icon(name):
             f'stroke-linejoin="round">{drawings[name]}</svg>')
 
 
-def start(lang, home, other, info, products, demo, badges):
+def start(lang, home, other, info, products, demo, badges, apps):
     def t(ja, en):
         return ja if lang == "ja" else en
 
@@ -56,6 +57,7 @@ def start(lang, home, other, info, products, demo, badges):
                 "Immutable models <span>for .NET</span>")
     intro = t("元の値を残したままデータを編集し、どこが変わったかを確認できます。",
               "Edit data without losing the original, then see exactly what changed.")
+    jump = link("#examples", t("実例", "Examples")) if apps else ""
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
@@ -71,7 +73,7 @@ def start(lang, home, other, info, products, demo, badges):
 <div><h1>{heading}</h1><p>{intro}</p>
 <div class="actions">
 <a class="button primary" href="#libraries">{t("製品を選ぶ","Choose a library")}{brand.icon("arrow",16)}</a>
-<a class="button" href="{escape(demo)}">{brand.icon("play",16)}{t("差分を試す","Try a diff")}</a>
+<a class="button" href="{escape(demo)}">{brand.icon("play",16)}{t("差分を試す","Try a diff")}</a>{jump}
 </div></div>
 <figure class="preview">
 <figcaption><span>{t("同じ明細の注文は等しい？","Are orders with matching items equal?")}</span>
@@ -84,3 +86,34 @@ def start(lang, home, other, info, products, demo, badges):
 <section class="chooser" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
 {"".join(entries)}
 <p class="together">{combine}</p></section>"""
+
+
+def examples(lang, apps):
+    if not apps:
+        return ""
+
+    def t(ja, en):
+        return ja if lang == "ja" else en
+
+    descriptions = {
+        "ConfigurationEditor": (
+            "Configuration Editor", t("設定を編集", "Open editor"),
+            t("キューごとの割り当てと全体の上限を変更し、差分を確認できます。設定を残すには、再読み込みの前に JSON を書き出してください。",
+              "Adjust queue limits and review the changes. Export JSON to keep your settings after reload.")),
+        "BusinessDataManagement": (
+            "Business Data Management", t("注文を編集", "Open orders"),
+            t("10 万件の商品から選び、注文の保存と同時に在庫を引き当てます。画面は英語です。注文はブラウザー内（OPFS）に保存されます。1 つのタブで開いてください。",
+              "Choose from 100,000 products and reserve stock when you save an order. The app runs in English only. Orders stay in this browser (OPFS). Open one tab at a time.")),
+    }
+    rows = []
+    for name, url in apps.items():
+        title, action, summary = descriptions[name]
+        readme = f"{catalog.REPO}/blob/main/examples/{name}/" + t("README.ja.md", "README.md")
+        server = link(readme, t("Blazor Server 版の手順", "Blazor Server setup"), True)
+        rows.append(f'''<article><div><h3>{title}</h3><p>{summary}</p></div>
+<div class="start-links"><a class="button" href="{escape(url)}">{brand.icon("play",16)}{action}</a>{server}</div></article>''')
+    return f'''<section class="examples" aria-labelledby="examples">
+<h2 id="examples">{t("アプリで試す", "Example apps")} {catalog.badge(lang, "next")}</h2>
+<p>{t("合成データだけでお試しください。実際のデータや秘密情報は入力しないでください。",
+      "Use synthetic data only. Do not enter real data or secrets.")}</p>
+{"".join(rows)}</section>'''
