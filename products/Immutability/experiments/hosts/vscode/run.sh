@@ -58,7 +58,8 @@ with open(sys.argv[1],"w") as out:
 PY
   set +e
   # The CLI wrapper can return before the test host is ready. Wait on Electron.
-  timeout --kill-after=10s 300s xvfb-run -a "$electron" --user-data-dir "$profile" --extensions-dir "$extensions" \
+  # Keep the selected SDK on PATH when launching Electron from a non-login shell.
+  VSCODE_CLI=1 timeout --kill-after=10s 300s xvfb-run -a "$electron" --user-data-dir "$profile" --extensions-dir "$extensions" \
     --disable-gpu --no-sandbox --disable-workspace-trust --skip-welcome --skip-release-notes \
     --extensionDevelopmentPath="$here" --extensionTestsPath="$here/test.js" "$work" \
     2>&1 | tee "$results/editor-$n.log"

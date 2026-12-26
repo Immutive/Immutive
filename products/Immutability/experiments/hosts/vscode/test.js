@@ -27,6 +27,10 @@ exports.run = async function () {
   const result = process.env.IMM_EDITOR_RESULT;
   const capture = process.env.IMM_EDITOR_CAPTURE === '1' && path.basename(result) === '1.json';
   const saved = fs.readFileSync(file, 'utf8');
+  const dependent = fs.existsSync(path.join(root, 'parents.json'));
+  const parents = dependent ? JSON.parse(fs.readFileSync(path.join(root, 'parents.json'), 'utf8')) : undefined;
+  const owner = dependent ? await vscode.workspace.openTextDocument(path.join(root, 'Owner.cs')) : undefined;
+  if (owner) await vscode.window.showTextDocument(owner, { preview: false });
   const doc = await vscode.workspace.openTextDocument(file);
   const editor = await vscode.window.showTextDocument(doc);
   const cs = vscode.extensions.getExtension('ms-dotnettools.csharp');
@@ -38,13 +42,20 @@ exports.run = async function () {
   const offset = saved.indexOf(clean);
   let previous = clean;
   let changes = 0;
+  let parentChanges = 0;
+  function matches(actual, expected) {
+    return actual.every(d => d.severity === vscode.DiagnosticSeverity.Warning)
+      && JSON.stringify(actual.map(({id, message, span}) => ({id, message, span}))) === JSON.stringify(expected);
+  }
   const observer = vscode.languages.onDidChangeDiagnostics(event => {
     if (event.uris.some(u => u.toString() === doc.uri.toString())) changes++;
+    if (owner && event.uris.some(u => u.toString() === owner.uri.toString())) parentChanges++;
   });
 
   async function edit(type, limit = 15000) {
     const version = doc.version;
     const before = changes;
+    const parentBefore = parentChanges;
     const range = new vscode.Range(doc.positionAt(offset), doc.positionAt(offset + previous.length));
     assert.equal(doc.getText(range), previous);
     const start = performance.now();
@@ -56,27 +67,32 @@ exports.run = async function () {
 
     // The first match is provisional. A transient clear or stale notification
     // must not pass when the final diagnostics disagree with the CLI.
-    let first;
+    let first, parentFirst;
     let nextLog = 10000;
     while (performance.now() - start < limit) {
       const current = diagnostics(doc.uri);
+      const parent = owner && diagnostics(owner.uri);
       const elapsed = performance.now() - start;
-      if (changes > before && current.every(d => d.severity === vscode.DiagnosticSeverity.Warning)
-          && JSON.stringify(current.map(({id, message, span}) => ({id, message, span}))) === JSON.stringify(expected[type])) {
-        first ??= elapsed;
-        if (elapsed - first >= (type === clean ? 500 : 150)) {
-          assert.equal(fs.readFileSync(file, 'utf8'), saved);
-          assert.equal(doc.getText(), saved.replace(clean, type));
-          return {type, ms: +first.toFixed(2), version: doc.version, events: changes - before, current};
-        }
-      } else first = undefined;
+      if (changes > before && matches(current, expected[type])) first ??= elapsed;
+      else first = undefined;
+      if (owner && parentChanges > parentBefore && matches(parent, parents[type])) parentFirst ??= elapsed;
+      else parentFirst = undefined;
+      if (first !== undefined && (!owner || parentFirst !== undefined)
+          && elapsed - Math.max(first, parentFirst ?? 0) >= (type === clean ? 500 : 150)) {
+        assert.equal(fs.readFileSync(file, 'utf8'), saved);
+        assert.equal(doc.getText(), saved.replace(clean, type));
+        if (owner) assert.equal(owner.isDirty, false);
+        return {type, ms: +first.toFixed(2), version: doc.version, events: changes - before, current,
+          parentMs: parentFirst === undefined ? undefined : +parentFirst.toFixed(2),
+          parentEvents: owner ? parentChanges - parentBefore : undefined, parent};
+      }
       if (elapsed > nextLog) {
         console.log('Waiting', type, changes - before, JSON.stringify(current));
         nextLog += 10000;
       }
       await sleep(15);
     }
-    throw Error(JSON.stringify({type, expected: expected[type], actual: diagnostics(doc.uri), events: changes - before}));
+    throw Error(JSON.stringify({type, expected: expected[type], actual: diagnostics(doc.uri), events: changes - before, parent: owner && diagnostics(owner.uri), parentEvents: parentChanges - parentBefore}));
   }
 
   try {
@@ -112,6 +128,12 @@ exports.run = async function () {
       const values = rows.filter(r => type === 'all' || r.type === type).map(r => r.ms).sort((a,b) => a-b);
       const percentile = p => values[Math.ceil(p * values.length) - 1];
       summary[type] = {n: values.length, p50ms: percentile(.50), p95ms: percentile(.95)};
+    }
+    if (owner) {
+      const values = rows.map(r => r.parentMs).sort((a,b) => a-b);
+      summary.parent = {n: values.length, p50ms: values[Math.ceil(values.length * .50) - 1],
+                        p95ms: values[Math.ceil(values.length * .95) - 1]};
+      assert.deepEqual(diagnostics(owner.uri), []);
     }
     assert.equal(doc.getText(), saved);
     assert.equal(fs.readFileSync(file, 'utf8'), saved);
