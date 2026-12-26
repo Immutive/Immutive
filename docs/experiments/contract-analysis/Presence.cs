@@ -87,10 +87,12 @@ internal static class Presence
         catch (JsonException) { return Result.JsonException; }
     }
 
-    // Only the prefix up to the row loop. next short-circuits reject (0),
+    // Only the prefix through the array guard. next short-circuits reject (0),
     // exception (2) and opaque (3). Continue (1) never implies a valid draft.
     private static void Prefix(bool order, int limit)
     {
+        var (guard, swapped) = ArrayGuard.Check(order);
+        static string Checks(ArrayGuard g) => g.LengthFirst ? "lengthCheck initialized" : "initialized lengthCheck";
         using var solver = new Solver();
         solver.Run($"""
             (set-option :timeout 2000)
@@ -104,9 +106,9 @@ internal static class Presence
             (define-fun ready () Bool {(order ? "idOK" : "true")})
             (define-fun outer () Int (ite ready (ite missing {(order ? 2 : 0)} meta) 0))
             (define-fun initialized () Int (ite (> n 0) 1 0))
-            (define-fun lengthCheck () Int (ite (= n (- 1)) 2 (ite (> n {limit}) 0 1)))
-            (define-fun current () Int (next outer (next initialized lengthCheck)))
-            (define-fun swapped () Int (next outer (next lengthCheck initialized)))
+            (define-fun lengthCheck () Int (ite (= n (- 1)) 2 (ite (> n {guard.Limit}) 0 1)))
+            (define-fun current () Int (next outer (next {Checks(guard)})))
+            (define-fun swapped () Int (next outer (next {Checks(swapped)})))
             (define-fun reached () Bool (and ready (not missing)))
             (define-fun start () Bool (and reached (= meta 1)))
             """);
