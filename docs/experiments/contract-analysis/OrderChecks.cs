@@ -9,6 +9,7 @@ internal static class OrderChecks
 {
     private const string Identity = "Enter a customer name of up to 60 characters without outer spaces.";
     private const string Count = "Use 1 to 100 lines.";
+    private const int MaxRows = 100;
     private enum Result { Accepted, IdOrCustomerError, CountError, NullReference }
 
     // ValidName describes the fixture independently of the parsed helper.
@@ -20,7 +21,7 @@ internal static class OrderChecks
             if (Missing) return Result.NullReference;
             if (!ValidName || Name!.Length > customerLimit) return Result.IdOrCustomerError;
             // All lines have distinct SKUs, sufficient stock and one unit each.
-            return Rows is 1 or 100 ? Result.Accepted : Result.CountError;
+            return Rows is >= 1 and <= MaxRows ? Result.Accepted : Result.CountError;
         }
 
         internal Result Observe(Presence.Add add)
@@ -102,11 +103,56 @@ internal static class OrderChecks
 
     private static (Presence.Add Add, int? Limit) Read(string ledger)
     {
-        if (ArrayGuard.Read(true, ledger, Impact.Resource("Business.cs"), out _) != new ArrayGuard(100, false))
+        if (ArrayGuard.Read(true, ledger, Impact.Resource("Business.cs"), out _) != new ArrayGuard(MaxRows, false))
             throw new NotSupportedException("Recheck row bounds and short-circuit order.");
         int? limit = null;
         var replay = Presence.Order(ledger, compilation => limit = CustomerLimit(compilation));
         return (replay, limit);
+    }
+
+    // Construct the shortest distinguishing ASCII name from two recognized bounds.
+    // Book.Empty, a fresh positive ID and valid distinct lines belong to the adapter.
+    // This finite search makes no claim about other strings or other program changes.
+    private static (int Length, int Lost, int Gained, int Reasons)? Generate(
+        (Presence.Add Add, int? Limit) before, (Presence.Add Add, int? Limit) after)
+    {
+        if (before.Limit is not int left || after.Limit is not int right)
+            throw new NotSupportedException("Unknown customer predicate.");
+        if (left == right) return null;
+        if (Math.Min(left, right) >= 4096)
+            throw new NotSupportedException("Name would exceed the experiment's allocation budget.");
+        string name = new('x', Math.Min(left, right) + 1);
+        int lost = 0, gained = 0, reasons = 0;
+        foreach (int rows in new[] { -1, 0, 1, MaxRows, MaxRows + 1 })
+        {
+            var sample = new Sample(1, false, false, name, true, rows);
+            var oldResult = sample.Observe(before.Add);
+            var newResult = sample.Observe(after.Add);
+            if (oldResult != sample.Expected(left) || newResult != sample.Expected(right) || oldResult == newResult)
+                throw new InvalidOperationException($"Boundary replay failed at length {name.Length}, rows {rows}.");
+            if (oldResult == Result.Accepted) lost++;
+            else if (newResult == Result.Accepted) gained++;
+            else reasons++;
+            string shape = rows < 0 ? "default" : rows.ToString();
+            Console.WriteLine($"Generated ID {sample.Id}, 'x' x {name.Length}, rows {shape}: {oldResult} -> {newResult}");
+        }
+        Console.WriteLine($"Generated name length {name.Length} ({left} -> {right}): " +
+            $"{lost} lost, {gained} gained, {reasons} changed first errors.");
+        return (name.Length, lost, gained, reasons);
+    }
+
+    internal static void Automatic()
+    {
+        var ledger = Impact.Resource("Ledger.cs");
+        var current = Read(ledger);
+        var tighter = Read(Impact.ReplaceOnce(ledger, "<= 60", "<= 59"));
+        var smaller = Read(Impact.ReplaceOnce(ledger, "<= 60", "<= 36"));
+        if (Generate(current, tighter) != (60, 2, 0, 3) || Generate(smaller, current) != (37, 0, 2, 3) ||
+            Generate(current, current) != null)
+            throw new Exception("Generated order boundary mismatch.");
+        var unsupported = Read(Impact.ReplaceOnce(ledger, "name is { Length:", "name != \"X\" && name is { Length:"));
+        try { Generate(current, unsupported); throw new Exception("Unknown predicate accepted."); }
+        catch (NotSupportedException) when (unsupported.Limit == null) { }
     }
 
     internal static void Run()
