@@ -69,6 +69,7 @@ public sealed class EditCell
         string Display();
         bool CanWrite { get; }
         bool Write(string text);
+        void Revert();
     }
 
     internal abstract class Value<T>(EditField<T> field, string? unit) : IValue
@@ -85,6 +86,7 @@ public sealed class EditCell
         protected abstract string Format(T value);
         public abstract bool CanWrite { get; }
         public abstract bool Write(string text);
+        public void Revert() => Field.Revert();
     }
 
     internal sealed class Custom<T>(EditField<T> field, Func<T, string> format,
@@ -118,5 +120,8 @@ public sealed class EditCell
     // Direct entry preserves malformed text. A paste instead rolls the entire rectangle back.
     /// <summary>Attempt direct input. A failed conversion retains the invalid text for correction.</summary>
     public bool Input(string text) => Access.CanEdit && Stage(text);
+    // Desktop commands check current access before reverting the bound field.
+    // デスクトップ側で操作時の編集権限を確認し、表示位置によらず元の項目に戻す。
+    internal void Revert() => value.Revert();
     internal bool Stage(string text) => value.CanWrite && value.Write(text);
 }
