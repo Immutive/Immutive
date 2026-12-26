@@ -8,7 +8,7 @@
 
 2026-12-26、共有 Linux x64、Intel Xeon Platinum 8573C、SDK 10.0.405、.NET 10.0.16、BenchmarkDotNet 0.15.8。4096 件の int、seed 42。検索は64操作を1操作に換算し、辞書と集合のヒット率は50%。一括更新は16回の編集と最終スナップショットの生成。等価比較には同じ内容の別の値を使用。競合は BCL、Badeend.ValueCollections 0.3.2、ImTools.dll 4.0.0、TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74。
 
-再現には製品直下で下記のコマンドを使います。3 種類の比較を独立した作業ディレクトリで並列実行し、各プロセスを別の論理 CPU に固定しました。各ケースは起動1回、準備3回、計測3回です。CSV には表の114件と出力契約が異なる11件を収録。共有負荷と少数試行による誤差があるため、わずかな差で優劣を判断できません。Lookup と MultiSet は[注文データで別途比較](https://github.com/Immutive/Immutive/tree/bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41/examples/BusinessDataManagement)しています。
+再現には製品直下で下記のコマンドを使います。3 種類の比較を独立した作業ディレクトリで並列実行し、各プロセスを別の論理 CPU に固定しました。各ケースは起動1回、準備3回、計測3回です。CSV には表の114件と実装経路や出力契約を変えた11件を収録。125件のうち92件で99.9%信頼区間の半幅が平均を超えました。この共有環境での少数試行から速度の順位を判断することはできません。Lookup と MultiSet は[注文データで別途比較](https://github.com/Immutive/Immutive/tree/bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41/examples/BusinessDataManagement)しています。
 
 ```sh
 python3 benchmarks/run.py smoke
