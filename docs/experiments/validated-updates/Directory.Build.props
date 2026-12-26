@@ -8,6 +8,7 @@
     <Root>$(MSBuildThisFileDirectory)../../../</Root>
     <SV>$(Root)products/StructuralView/src</SV>
     <Shipping>$(Root)products/StructuralView/website/invariants</Shipping>
+    <DefineConstants Condition="'$(CountCalls)' == 'true'">$(DefineConstants);COUNT_CALLS</DefineConstants>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
   </PropertyGroup>
 </Project>
