@@ -8,14 +8,14 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 ## Try it in a new project
 
-This guide covers `1.0.0`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v100). The analyzer adds no runtime DLL and requires no other Immutive package.
+This guide covers `1.0.1`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v101). The analyzer adds no runtime DLL and requires no other Immutive package.
 
-- Download the attached `.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) and verify its SHA-256 against the release notes.
+- Download the attached `.nupkg` from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) and verify its SHA-256 against the release notes.
 - For a local build, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
-Start with an empty working directory. Save `Immutive.Immutability.1.0.0.nupkg` in a subdirectory named `local-feed/`.
+Start with an empty working directory. Save `Immutive.Immutability.1.0.1.nupkg` in a subdirectory named `local-feed/`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -28,7 +28,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.0" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.0.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -154,8 +154,8 @@ For the declared types below, the analyzer accepts the collection’s snapshot c
 | Stacks and queues | `ValueStack<T>`, `ValueQueue<T>`, `ValueDeque<T>` | `IValueStack<T>`, `IValueQueue<T>`, `IValueDeque<T>` |
 | Sets | `ValueSet<T>`, `ValueHashSet<T>`, `ValueFrozenSet<T>`, `ValueSortedSet<T>` | `IValueSet<T>`, `IValueSortedSet<T>` |
 | Dictionaries | `ValueDictionary<TKey, TValue>`, `ValueHashDictionary<TKey, TValue>`, `ValueFrozenDictionary<TKey, TValue>`, `ValueSortedDictionary<TKey, TValue>`, `ValueSortedArrayDictionary<TKey, TValue>`, `ValueOrderedDictionary<TKey, TValue>` | `IValueDictionary<TKey, TValue>`, `IValueSortedDictionary<TKey, TValue>`, `IValueOrderedDictionary<TKey, TValue>` |
-| Frequencies (development) | `ValueMultiSet<T>` | `IValueMultiSet<T>` |
-| Groups (development) | `ValueLookup<TKey, T>` | `IValueLookup<TKey, T>` |
+| Frequencies | `ValueMultiSet<T>` | `IValueMultiSet<T>` |
+| Groups | `ValueLookup<TKey, T>` | `IValueLookup<TKey, T>` |
 | Multimaps | `ValueMultiMap<TKey, TValue>` | `IValueMultiMap<TKey, TValue>` |
 | Priority queues | `ValuePriorityQueue<TElement, TPriority>` | `IValuePriorityQueue<TElement, TPriority>` |
 
@@ -170,9 +170,9 @@ The following types trigger IMM001 regardless of their type arguments. Store the
 | `System.Collections.Generic` | `List<T>`, `Dictionary<TKey, TValue>`, `HashSet<T>`, `Queue<T>`, `Stack<T>` |
 | `System.Collections.Immutable` | `ImmutableArray<T>.Builder`, `ImmutableList<T>.Builder`, `ImmutableHashSet<T>.Builder`, `ImmutableSortedSet<T>.Builder`, `ImmutableDictionary<TKey, TValue>.Builder`, `ImmutableSortedDictionary<TKey, TValue>.Builder` |
 | `Immutive.ValueCollections` 1.x | `ValueListBuilder<T>`, `ValueSetBuilder<T>`, `ValueDictionaryBuilder<TKey, TValue>`, `ValueOrderedDictionaryBuilder<TKey, TValue>`, `ValueStackBuilder<T>`, `ValueQueueBuilder<T>`, `ValueDequeBuilder<T>`, `ValueMultiMapBuilder<TKey, TValue>`, `ValuePriorityQueueBuilder<TElement, TPriority>` |
-| `Immutive.ValueCollections` development | `ValueLookupBuilder<TKey, T>`, `ValueMultiSetBuilder<T>` |
+| `Immutive.ValueCollections` 1.1.0 | `ValueLookupBuilder<TKey, T>`, `ValueMultiSetBuilder<T>` |
 
-The entries marked development require development builds of both products. Immutability 1.0.0 does not recognize those types. Standard `ILookup<TKey, T>` remains unverified.
+Use ValueCollections 1.1.0 with Immutability 1.0.1 for ValueLookup and ValueMultiSet. Immutability 1.0.0 does not recognize these types. Standard `ILookup<TKey, T>` remains unverified.
 
 ## Declaring an assumption
 
