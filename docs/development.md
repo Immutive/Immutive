@@ -5,21 +5,21 @@
 | 判断すること | 正本と確認方法 |
 |---|---|
 | 何を、どの範囲で変更できるか | 人が承認した目的・制約・権限の範囲で、同じコミットの[共通方針](../policy/development.md)を適用する。製品の契約・検査はその上に具体的な条件を加える。手順は判断を補助する。矛盾した箇所の作業だけを止め、例外の対象・根拠・期限または再検討条件と承認を該当 Issue に残す。 |
-| 何が残っているか | [Project](https://github.com/orgs/Immutive/projects/1)、対象 Issue の子・依存関係、関連 PR を確認する。採否の根拠は設計文書と検証記録からたどる。 |
+| 何が残っているか | [Issues](https://github.com/Immutive/Immutive/issues)、対象 Issue の子・依存関係、関連 PR を確認する。採否の根拠は設計文書と検証記録からたどる。 |
 | 何が保証されているか | 対象版の利用例・契約・実装・検査から実際の CI ジョブと配布物に戻る。開発スキルの更新だけで製品契約・必須検査・公開権限は変わらない。 |
 
 ## 作業を選ぶ
 
-[Project](https://github.com/orgs/Immutive/projects/1) は一覧、[Issue](https://github.com/Immutive/Immutive/issues) は要求と現在地、PR は変更と検証、Actions は実行結果を担う。Project が見えない場合も Issues で同じ状態・ラベルを検索できる。
+[Issue](https://github.com/Immutive/Immutive/issues) は要求・現在地・作業一覧の正本、PR は変更と検証、Actions は実行結果を担う。Projects の権限や登録状態にかかわらず Issues の検索で作業を選ぶ。
 
-新規 Issue は重複を確認し、Project 標準の自動追加を使う。漏れがあれば権限のある範囲で追加し、未確認の間も Issues を参照する。対象・優先度・受入条件が明確で、依存・実機・判断待ちのない作業だけを `Todo` にする。
+新規 Issue は重複を確認し、既存の分類ラベル・状態・親子関係を設定する。Projects への追加や同期を確認する必要はない。対象・優先度・受入条件が明確で、依存・実機・判断待ちのない作業だけを `Todo` にする。
 
 1. 指名された作業を優先する。自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20status%3ATodo%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に、該当する `area-製品名` を絞る。未分類・保留を自動選定しない。
 2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、Issue の Status を `In progress` にして再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
 3. 待機中は `Backlog` に戻し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。保留・親の一覧は `Backlog` に置く。独立して完了できる部分だけ子に分ける。
 4. レビュー時は `In review` にする。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、完了なら閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
 
-[GitHub 標準の状態同期](https://docs.github.com/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses#syncing-statuses-with-projects) を有効にすると、同名の選択肢に双方向で反映される。ボードの `Done` への移動も Issue を閉じる操作になる。追加・再開時に一律で `Todo` にすると、保留中の作業も候補に入るため避ける。状態の不一致や未設定時は Issue を確認する。優先度・対象・待機理由のラベルはそのまま絞り込みに使う。
+状態の正本は Issue Status とする。追加・再開時に一律で `Todo` にすると、保留中の作業も候補に入るため避ける。利用環境の検索や状態更新が未対応の場合は対象 Issue の取得で照合し、更新できない状態を未更新と明記する。必要な着手確認ができない場合は競合する実装を始めない。優先度・対象・待機理由のラベルはそのまま絞り込みに使う。既存 Projects は任意の閲覧用とし、状態同期・自動追加・ビュー設定やボードでの状態更新を開発手順に含めない。
 
 計画の見直しには[ロードマップ](roadmap.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
 
