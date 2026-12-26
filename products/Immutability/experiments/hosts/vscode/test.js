@@ -29,7 +29,9 @@ exports.run = async function () {
   const saved = fs.readFileSync(file, 'utf8');
   const dependent = fs.existsSync(path.join(root, 'parents.json'));
   const parents = dependent ? JSON.parse(fs.readFileSync(path.join(root, 'parents.json'), 'utf8')) : undefined;
-  const owner = dependent ? await vscode.workspace.openTextDocument(path.join(root, 'Owner.cs')) : undefined;
+  const ownerUri = dependent ? vscode.Uri.file(path.join(root, 'Owner.cs')) : undefined;
+  const closed = dependent && process.env.IMM_EDITOR_CLOSED === '1';
+  let owner = dependent && !closed ? await vscode.workspace.openTextDocument(ownerUri) : undefined;
   if (owner) await vscode.window.showTextDocument(owner, { preview: false });
   const doc = await vscode.workspace.openTextDocument(file);
   const editor = await vscode.window.showTextDocument(doc);
@@ -49,10 +51,15 @@ exports.run = async function () {
   }
   const observer = vscode.languages.onDidChangeDiagnostics(event => {
     if (event.uris.some(u => u.toString() === doc.uri.toString())) changes++;
-    if (owner && event.uris.some(u => u.toString() === owner.uri.toString())) parentChanges++;
+    if (ownerUri && event.uris.some(u => u.toString() === ownerUri.toString())) parentChanges++;
   });
 
-  async function edit(type, limit = 15000) {
+  let ownerOpened = false;
+  const opened = vscode.workspace.onDidOpenTextDocument(d => {
+    if (d.uri.toString() === ownerUri?.toString()) ownerOpened = true;
+  });
+
+  async function edit(type, limit = 15000, observeClosed = false) {
     const version = doc.version;
     const before = changes;
     const parentBefore = parentChanges;
@@ -71,20 +78,27 @@ exports.run = async function () {
     let nextLog = 10000;
     while (performance.now() - start < limit) {
       const current = diagnostics(doc.uri);
-      const parent = owner && diagnostics(owner.uri);
+      const parent = ownerUri && diagnostics(ownerUri);
       const elapsed = performance.now() - start;
       if (changes > before && matches(current, expected[type])) first ??= elapsed;
       else first = undefined;
-      if (owner && parentChanges > parentBefore && matches(parent, parents[type])) parentFirst ??= elapsed;
+      if (ownerUri && parentChanges > parentBefore && matches(parent, parents[type])) parentFirst ??= elapsed;
       else parentFirst = undefined;
+      // A quiet, closed parent is not evidence of a clean diagnostic run.
+      // Observe the entire interval even if the current edit matches early.
+      if (observeClosed) {
+        assert.ok(!ownerOpened && !vscode.workspace.textDocuments.some(d => d.uri.toString() === ownerUri.toString()));
+      }
       if (first !== undefined && (!owner || parentFirst !== undefined)
+          && (!observeClosed || elapsed >= 2000)
           && elapsed - Math.max(first, parentFirst ?? 0) >= (type === clean ? 500 : 150)) {
         assert.equal(fs.readFileSync(file, 'utf8'), saved);
         assert.equal(doc.getText(), saved.replace(clean, type));
         if (owner) assert.equal(owner.isDirty, false);
+        if (observeClosed && parent.length) assert.ok(matches(parent, parents[type]), 'Stale closed parent');
         return {type, ms: +first.toFixed(2), version: doc.version, events: changes - before, current,
           parentMs: parentFirst === undefined ? undefined : +parentFirst.toFixed(2),
-          parentEvents: owner ? parentChanges - parentBefore : undefined, parent};
+          parentEvents: ownerUri ? parentChanges - parentBefore : undefined, parent};
       }
       if (elapsed > nextLog) {
         console.log('Waiting', type, changes - before, JSON.stringify(current));
@@ -120,8 +134,8 @@ exports.run = async function () {
     }
     console.log('CLI and unsaved editor agree', JSON.stringify(check));
     const rows = [];
-    for (let i = 0; i < 12; ++i) {
-      for (const type of cycle) rows.push(await edit(type));
+    for (let i = 0; i < (closed ? 4 : 12); ++i) {
+      for (const type of cycle) rows.push(await edit(type, 15000, closed));
     }
     const summary = {};
     for (const type of [...cycle, 'all']) {
@@ -135,6 +149,33 @@ exports.run = async function () {
                         p95ms: values[Math.ceil(values.length * .95) - 1]};
       assert.deepEqual(diagnostics(owner.uri), []);
     }
+    if (closed) {
+      summary.closed = {
+        n: rows.length,
+        warnings: rows.filter(r => r.type !== clean && r.parentMs !== undefined).length,
+        cleanEvents: rows.filter(r => r.type === clean && r.parentMs !== undefined).length
+      };
+      const state = await edit('int[]', 15000, true);
+      const start = performance.now();
+      owner = await vscode.workspace.openTextDocument(ownerUri);
+      await vscode.window.showTextDocument(owner, { preview: false, viewColumn: vscode.ViewColumn.Beside });
+      while (!matches(diagnostics(ownerUri), parents['int[]'])) {
+        assert.ok(performance.now() - start < 15000, 'Opening Owner.cs did not show the expected warning');
+        await sleep(15);
+      }
+      const ms = +(performance.now() - start).toFixed(2);
+      await sleep(150);
+      assert.ok(matches(diagnostics(ownerUri), parents['int[]']));
+      summary.reopen = {closed: state, ms, current: diagnostics(ownerUri)};
+      // A programmatic edit in a background pane may have different notification
+      // behaviour. Require both warnings to clear under the same deadline.
+      const background = process.env.IMM_EDITOR_BACKGROUND_REPAIR === '1';
+      if (!background) await vscode.window.showTextDocument(doc, { preview: false, viewColumn: editor.viewColumn });
+      assert.equal(vscode.window.activeTextEditor?.document, background ? owner : doc);
+      console.log('Closed parent observations', JSON.stringify({summary, rows, background}));
+      summary.repair = {background, ...await edit(clean)};
+      assert.deepEqual(diagnostics(ownerUri), []);
+    }
     assert.equal(doc.getText(), saved);
     assert.equal(fs.readFileSync(file, 'utf8'), saved);
     assert.deepEqual(diagnostics(doc.uri), []);
@@ -142,5 +183,6 @@ exports.run = async function () {
     console.log('PASS editor', JSON.stringify(summary));
   } finally {
     observer.dispose();
+    opened.dispose();
   }
 };

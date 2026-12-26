@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.Text;
 
 // Re-run full solution diagnostics after an in-memory edit. This measures the
 // compiler and analyzer together, not the debounce time of an IDE.
-internal static class Reanalysis
+internal static partial class Reanalysis
 {
     const string Clean = "ImmutableArray<double>";
     static readonly string[] Types = ["double[]", "IReadOnlyList<double>", Clean];
@@ -173,7 +173,7 @@ internal static class Reanalysis
             new AnalyzerOptions([]), null, concurrentAnalysis: true, logAnalyzerExecutionTime: true, reportSuppressedDiagnostics: false));
 
     static (Workspace workspace, DocumentId id) Open(AdhocWorkspace workspace, Project template, SourceText? marker,
-        int models, int parents, bool aliases = false)
+        int models, int parents, bool aliases = false, bool split = false)
     {
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(),
             "WorkingHours", "WorkingHours", LanguageNames.CSharp, compilationOptions: template.CompilationOptions,
@@ -185,11 +185,20 @@ internal static class Reanalysis
             ? $"[Immutable] sealed record Batch{n}(Team Current, Team Backup);"
             : n < parents ? $"[Immutable] sealed record Batch{n}(ImmutableArray<Team> Teams);"
             : $"[Immutable] sealed record Booking{n}(int Id, double Value);");
+        string extra = "";
+        if (split)
+        {
+            // Keep the model graph intact. Five parents and 44 unrelated records share Team.cs.
+            extra = "\n" + string.Join("\n", sources.Take(LocalParents).Concat(sources.Skip(parents).Take(44)));
+            workspace.AddDocument(project.Id, "Bookings.cs", SourceText.From(
+                "using Immutive.Immutability;\n" + string.Join("\n", sources.Skip(parents + 44))));
+            sources = sources.Take(parents).Skip(LocalParents);
+        }
         workspace.AddDocument(project.Id, "Batches.cs", SourceText.From(
             "using System.Collections.Immutable;\nusing Immutive.Immutability;\n" + string.Join("\n", sources)));
         var doc = workspace.AddDocument(project.Id, "Team.cs", SourceText.From(
             "using System.Collections.Generic;\nusing System.Collections.Immutable;\nusing Immutive.Immutability;\n" +
-            $"[Immutable] sealed record Team({Clean} Shifts);"));
+            $"[Immutable] sealed record Team({Clean} Shifts);" + extra));
         workspace.OpenDocument(doc.Id);
         return (workspace, doc.Id);
     }
@@ -234,26 +243,30 @@ internal static class Reanalysis
     }
 
     static async Task<int> Verify(Workspace workspace, DocumentId id, ImmutableArray<Diagnostic> diagnostics,
-        int index, int parents, bool measure)
+        int index, int parents, bool measure, int localParents = 0, bool closedOnly = false)
     {
         var issues = diagnostics.Where(d => d.Severity >= DiagnosticSeverity.Warning).ToArray();
         var team = await workspace.CurrentSolution.GetDocument(id)!.GetSyntaxTreeAsync();
         var expected = new Dictionary<string, string>();
         if (measure && Types[index] != Clean)
         {
-            expected.Add("Team", "Team.Shifts");
-            for (int n = 0; n < parents; n++) expected.Add($"Batch{n}", $"Batch{n}.Teams<T>.Shifts");
+            if (!closedOnly) expected.Add("Team", "Team.Shifts");
+            for (int n = closedOnly ? localParents : 0; n < parents; n++) expected.Add($"Batch{n}", $"Batch{n}.Teams<T>.Shifts");
         }
+        var project = workspace.CurrentSolution.GetProject(id.ProjectId)!;
+        var closed = await project.Documents.Single(d => d.Name == "Batches.cs").GetSyntaxTreeAsync();
         foreach (var issue in issues)
         {
             var name = issue.Location.SourceTree?.GetText().ToString(issue.Location.SourceSpan) ?? "";
             var reason = index == 0 ? "array double[]" : "unverified type IReadOnlyList<double>";
             var position = issue.Location.GetLineSpan().StartLinePosition;
-            if (!expected.Remove(name, out var path) || issue.Id != (index == 0 ? "IMM001" : "IMM002")
+            if (!expected.Remove(name, out var path)) throw new InvalidOperationException(issue.ToString());
+            int number = name == "Team" ? -1 : int.Parse(name[5..]);
+            if (issue.Id != (index == 0 ? "IMM001" : "IMM002")
                 || position.Character != 26
-                || (name == "Team"
-                    ? issue.Location.SourceTree != team || position.Line != 3
-                    : issue.Location.SourceTree == team || position.Line != 2 + int.Parse(name[5..]))
+                || (number < localParents
+                    ? issue.Location.SourceTree != team || position.Line != 4 + number
+                    : issue.Location.SourceTree != closed || position.Line != 2 + number - localParents)
                 || issue.Severity != DiagnosticSeverity.Warning ||
                 !issue.GetMessage().EndsWith($" at {path} ({reason})", StringComparison.Ordinal))
                 throw new InvalidOperationException(issue.ToString());

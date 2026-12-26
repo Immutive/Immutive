@@ -45,12 +45,15 @@ filename = f"{package_id}.{version}.nupkg"
 </PropertyGroup>
 <ItemGroup><PackageReference Include="{package_id}" Version="[{version}]" PrivateAssets="all" /></ItemGroup>
 </Project>""")
-dependent = count > 1 and os.getenv("IMM_EDITOR_DEPENDENTS") == "1"
+closed = os.getenv("IMM_EDITOR_CLOSED") == "1"
+dependent = count > 1 and (closed or os.getenv("IMM_EDITOR_DEPENDENTS") == "1")
 if dependent:
     (root / "Owner.cs").write_text("using Immutive.Immutability;\n[Immutable] sealed record Owner(Sample Child);\n")
+siblings = [f"[Immutable] sealed record Reading{i}(int Id, double Value);\n"
+            for i in range(count - 1 - int(dependent))]
+local = min(49, len(siblings)) if dependent and closed else 0
 if count > 1:
-    (root / "Related.cs").write_text("using Immutive.Immutability;\n" + "".join(
-        f"[Immutable] sealed record Reading{i}(int Id, double Value);\n" for i in range(count-1-int(dependent))))
+    (root / "Related.cs").write_text("using Immutive.Immutability;\n" + "".join(siblings[local:]))
 subprocess.run(["dotnet", "restore", "--configfile", "NuGet.Config"], cwd=root, check=True)
 assets = json.loads((root / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
 key = f"{package_id}/{version}"
@@ -65,7 +68,7 @@ source = """using System.Collections.Generic;
 using System.Collections.Immutable;
 using Immutive.Immutability;
 [Immutable] sealed record Sample(ImmutableArray<int> Values);
-"""
+""" + "".join(siblings[:local])
 cases = {}
 parents = {}
 for index, (kind, expected) in enumerate([
