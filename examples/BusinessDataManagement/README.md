@@ -58,3 +58,9 @@ Open [the browser app](http://127.0.0.1:5264/) in Chromium. Use sample data only
 The app requires a secure context (including loopback), OPFS and Web Locks. Use one tab per origin. Close the other tab and reload if the database is busy. Clearing site data or browser eviction can erase orders. There is no synchronization across devices. Use Server to edit in multiple sessions. Both hosts reject writes at the maximum signed 64-bit revision and keep existing orders readable.
 
 With Playwright and Chromium installed, run `python3 verify_browser.py` to check a static subpath, a failed write, an offline retry after startup and a browser restart. [Storage checks and measurements](storage.ja.md) cover the database round trip and the limits of this comparison.
+
+### Loading 100,000 products
+
+The browser worker now returns fixed JSON rows `[id, name, category, cents, stock]`. The 25 batches total 4,278,151 UTF-8 bytes inside the browser, down from 7,978,151 with named fields (`e79ecca`). The SQLite format stays the same. The reader checks row length, types, consecutive IDs and ranges. The browser test swaps price and stock to check that an invalid row blocks startup.
+
+On shared Linux with SDK 10.0.405 and Chromium 156 at 1280×900 over loopback, median time from navigation to 100,000 matches fell from 2.81 to 2.18 seconds on first load and from 2.29 to 1.70 seconds on reload. We used a fresh profile for each variant in three pairs, alternating the order. Production and device timings remain unmeasured.

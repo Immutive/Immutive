@@ -98,23 +98,32 @@ def verify(chromium, profile, url):
             "Cannot open local storage", timeout=45000)
         expect(failed.locator("#orders")).to_have_count(0)
         failed.goto("about:blank")
-        # The real worker opens successfully, then the domain rejects a malformed order.
-        # Leave this tab open. A new tab must be able to acquire the released lock.
+        # Swap cents and stock in a product row, then reject a malformed order separately.
         failed.add_init_script("""(() => {
+            const swapped = location.search === '?swapped';
             const send = Worker.prototype.postMessage;
             Worker.prototype.postMessage = function(payload, ...rest) {
-                if (payload?.message?.operation !== 'snapshot') return send.call(this, payload, ...rest);
+                const message = payload?.message;
+                if (swapped ? message?.operation !== 'products' || message.first !== 1
+                            : message?.operation !== 'snapshot') return send.call(this, payload, ...rest);
+                const result = swapped ? [[1, 'Notebook · Slate 0001', 0, 40, 395]] : {
+                    token: 'a'.repeat(32), version: '1', orders: [['1', '{"Customer":"Invalid","Lines":[]}']]
+                };
                 queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: {
-                    id: payload.id, result: JSON.stringify({
-                        token: 'a'.repeat(32), version: '1', orders: [['1', '{"Customer":"Invalid","Lines":[]}']]
-                    })
+                    id: payload.id, result: JSON.stringify(result)
                 }})));
             };
         })()""")
+        failed.goto(url + "?swapped")
+        expect(failed.locator("#storage-error")).to_contain_text("Invalid stored catalogue", timeout=45000)
+        expect(failed.locator("#orders")).to_have_count(0)
         failed.goto(url)
         expect(failed.locator("#storage-error")).to_contain_text("Invalid stored order 1", timeout=45000)
         expect(failed.locator("#orders")).to_have_count(0)
+        # Leave this tab open while a second tab acquires the released lock.
         page = check(context, url, storage_check=check_storage)
+        # Session restore could reopen either app URL and acquire the lock before the test.
+        failed.goto("about:blank")
         page.goto("about:blank")
 
     # A new process on the same profile must recover the two real orders and stock.

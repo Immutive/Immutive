@@ -28,12 +28,7 @@ internal sealed class Store(IJSObjectReference client, Catalog catalog, string t
             for (int offset = 0; offset < products.Length;)
             {
                 var bytes = await module.InvokeAsync<byte[]>("products", offset + 1);
-                var batch = JsonSerializer.Deserialize(bytes, StorageJson.Default.ProductArray);
-                if (batch == null || batch.Length == 0 || batch.Length > products.Length - offset ||
-                    batch.Any(p => p is not { Name: not null, Group: >= 0 and < 5, Price: >= 1 and <= 100000, OnHand: >= 0 and <= 100 }))
-                    throw new InvalidDataException("Invalid stored catalogue.");
-                batch.CopyTo(products, offset);
-                offset += batch.Length;
+                offset = ReadProducts(bytes, products, offset);
             }
 
             var snapshot = await SnapshotAsync(module);
@@ -53,6 +48,38 @@ internal sealed class Store(IJSObjectReference client, Catalog catalog, string t
                 await module.DisposeAsync();
             }
         }
+    }
+
+    // The worker sends ordered [id, name, category, cents, stock] rows.
+    private static int ReadProducts(ReadOnlySpan<byte> bytes, Product[] products, int offset)
+    {
+        static int Integer(ref Utf8JsonReader row, int min, int max)
+        {
+            if (row.Read() && row.TokenType == JsonTokenType.Number &&
+                row.TryGetInt32(out int value) && value >= min && value <= max)
+                return value;
+            throw new InvalidDataException("Invalid stored catalogue.");
+        }
+
+        var reader = new Utf8JsonReader(bytes);
+        int next = offset;
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray) throw new JsonException();
+        while (reader.Read() && reader.TokenType == JsonTokenType.StartArray)
+        {
+            if (next == products.Length) throw new InvalidDataException("Invalid stored catalogue.");
+            int id = Integer(ref reader, next + 1, next + 1);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.String) throw new JsonException();
+            string name;
+            try { name = reader.GetString()!; }
+            catch (InvalidOperationException error) { throw new JsonException("Invalid product name.", error); }
+            int group = Integer(ref reader, 0, Catalog.Groups.Length - 1);
+            int price = Integer(ref reader, 1, 100000);
+            int stock = Integer(ref reader, 0, 100);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray) throw new JsonException();
+            products[next++] = new Product(id, name, group, price, stock);
+        }
+        if (next == offset || reader.TokenType != JsonTokenType.EndArray || reader.Read()) throw new JsonException();
+        return next;
     }
 
     internal static bool Unavailable(Exception error) => error is JSException or JsonException or OperationCanceledException;
@@ -98,7 +125,6 @@ internal sealed class Store(IJSObjectReference client, Catalog catalog, string t
 
 internal sealed record Snapshot(string Token, string Version, string[][] Orders);
 
-[JsonSerializable(typeof(Product[]))]
 [JsonSerializable(typeof(Snapshot))]
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 internal sealed partial class StorageJson : JsonSerializerContext;
