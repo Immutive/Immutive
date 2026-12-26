@@ -202,15 +202,7 @@ public abstract partial class EditRowView
             result = result.Where(i => filter.Matches(column[i]));
         }
 
-        IOrderedEnumerable<int>? ordered = null;
-        var comparer = Comparer<object?>.Create((a, b) => Compare(a, b, culture));
-        foreach (var (id, descending) in sorts)
-        {
-            var column = values[id];
-            ordered = ordered == null
-                ? descending ? result.OrderByDescending(i => column[i], comparer) : result.OrderBy(i => column[i], comparer)
-                : descending ? ordered.ThenByDescending(i => column[i], comparer) : ordered.ThenBy(i => column[i], comparer);
-        }
+        var ordered = SortOffsets(result, values);
         result = ordered ?? result;
         if (groups.Count == 0)
         {
@@ -261,6 +253,46 @@ public abstract partial class EditRowView
                 }
             }
         }
+    }
+
+    private IOrderedEnumerable<int>? SortOffsets(IEnumerable<int> result, Dictionary<string, object?[]> values)
+    {
+        IOrderedEnumerable<int>? ordered = null;
+        var comparer = Comparer<object?>.Create((a, b) => Compare(a, b, culture));
+        foreach (var (id, descending) in sorts)
+        {
+            var column = values[id];
+            ordered = ordered == null
+                ? descending ? result.OrderByDescending(i => column[i], comparer) : result.OrderBy(i => column[i], comparer)
+                : descending ? ordered.ThenByDescending(i => column[i], comparer) : ordered.ThenBy(i => column[i], comparer);
+        }
+        return ordered;
+    }
+
+    // A plain sort cannot change the page count. Recheck every identity and
+    // read the live keys once, but keep only the requested ranks. In particular,
+    // never reverse equal keys or carry values into another permission scope.
+    internal bool CanPageSort => StorageOrder && sorts.Count > 0 && groups.Count == 0 && filters.Count == 0;
+
+    internal IEnumerable<(K Key, int Position)> SortedPage<K, V, F>(EditRows<K, V, F> table, int start, int size)
+        where K : notnull where F : IEditFields
+    {
+        headings.Clear();
+        var keys = new K[table.Count];
+        var values = sorts.ToDictionary(s => s.Id, _ => new object?[keys.Length]);
+        var reader = new ColumnReader(null, values);
+        int index = 0;
+        foreach (var (key, fields) in table.ViewRows())
+        {
+            keys[index++] = key;
+            reader.Read(fields);
+        }
+        columns = reader.Columns;
+        // A failed computed getter removes that term, just as in a full projection.
+        sorts.RemoveAll(s => !columns.ContainsKey(s.Id));
+        var offsets = Enumerable.Range(0, keys.Length);
+        var order = SortOffsets(offsets, values) ?? offsets;
+        foreach (int i in order.Skip(start).Take(size)) yield return (keys[i], i + 1);
     }
 
     private void CollectChoices(ValueChoices choices, Dictionary<string, object?[]> values, ParseCondition parse)
