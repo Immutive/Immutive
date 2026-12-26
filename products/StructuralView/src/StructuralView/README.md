@@ -1,4 +1,4 @@
-# Immutive.StructuralView 1.0.0-alpha.1
+# Immutive.StructuralView 1.0.0-beta.1
 
 **Define once. View anywhere.**
 
@@ -10,7 +10,7 @@ Compare selected fields on immutable, acyclic .NET objects. Track order line 7 b
 
 The package includes the .NET 10 library and the C# 14 source generator. GitHub links point to this package’s source. The [online guides](https://immutive.github.io/Immutive/StructuralView/docs/) cover the latest verified build.
 
-APIs may change before the stable release. The examples install this alpha from a Core `.nupkg` in `./packages`.
+APIs may change before the stable release. The examples install this beta from a Core `.nupkg` in `./packages`.
 
 Both DLLs embed debug symbols for Source Link. When upgrading from v0.3.0, review comparison IDs and duplicate enum keys. Update all readers before saving individual enum keys. For v0.2.0, rebuild the model and its consumers together.
 
