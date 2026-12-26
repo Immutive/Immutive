@@ -51,7 +51,10 @@ Import rejects files over 32 KiB, unknown versions, missing, duplicate or unknow
 ```sh
 dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
+dotnet run -c Release -- --compare snapshots  # Compare row reconstruction and snapshot conversion
 ```
+
+[Snapshot measurements (Japanese)](comparison.ja.md#設定と注文の行の再構築) show conversion costs and how many unchanged rows each approach shares.
 
 The [model comparison](comparison.ja.md) found that the handwritten .NET implementation allocated less memory. The report covers generated code, handwritten lines and the limits of the comparison. The [editor comparison](comparison.ja.md#親の上限変更と読込の競合) checks JSON export and repeated diagnostics. UI timings are outside its scope.
 
