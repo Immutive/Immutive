@@ -8,6 +8,8 @@ C# の型と規則から編集画面を生成し、不正な更新を防ぎま�
 
 [Configuration Editor を試す](examples/ConfigurationEditor/README.ja.md)と、処理の上限とキューの割当をまとめて編集し、差分を確認して以前の設定に戻せます。
 
+[注文と在庫の管理](examples/BusinessDataManagement/README.ja.md)では、商品10万件の検索と、複数の注文にまたがる在庫引当を SQLite で試せます。
+
 | 製品 | できること | 開発と利用 |
 |---|---|---|
 | StructuralView | モデルの変更点がひと目でわかる | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |

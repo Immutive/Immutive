@@ -1,0 +1,121 @@
+using Microsoft.Data.Sqlite;
+
+namespace BusinessDataManagement;
+
+internal static class Checks
+{
+    private static int count;
+    internal static void Require(bool condition, string reason)
+    {
+        if (!condition) throw new InvalidOperationException(reason);
+        count++;
+    }
+
+    internal static Draft For(params int[] quantities) =>
+        new("North", [.. quantities.Select((q, i) => new Line(i + 1, 1, q))]);
+
+    public static async Task Run()
+    {
+        using var file = new TestFile();
+        var store = new Store(file.Path);
+        var book = new Ledger(store);
+        var stale = new Ledger(store);
+        var products = store.Catalog;
+        var stock = products.Get(1)!.OnHand;
+        Require(stock >= 4 && products.Get(0) == null && products.Get(100001) == null, "Product boundaries");
+        var first = products.Search(book.Current, new(), 0);
+        Require(first.Count == 100000 && first.Rows.Length == Query.Size &&
+            first.Groups.Sum(g => g.Count) == 100000, "Full set, page and grouping");
+        var last = products.Search(book.Current, new(), 99999);
+        Require(last.Rows.Last().Id == 100000 && last.Index == last.Pages - 1, "Last page");
+        Require(products.Search(book.Current, new("100000"), 0).Rows.Single().Id == 100000, "SKU search");
+        Require(products.Search(book.Current, new("1", Sort: Sort.HighPrice), 0).Rows.Single().Id == 1,
+            "A short SKU is not a substring of product names");
+        Require(products.Search(book.Current, new("#100"), 0).Rows.Single().Id == 100, "Displayed SKU");
+        Require(products.Search(book.Current, new("0"), 0).Count == 0, "Missing SKU");
+        Require(products.Search(book.Current, new("Nothing here"), 9).Rows.Length == 0, "Empty page");
+
+        var filter = products.Search(book.Current, new("slate", 0, true, Sort.HighPrice), 0);
+        var expected = Enumerable.Range(1, Catalog.Size).Select(i => products.Get(i)!)
+            .Where(p => p.OnHand > 0 && p.Group == 0 && p.Name.Contains("Slate"))
+            .OrderByDescending(p => p.Price).ThenByDescending(p => p.Id).ToArray();
+        Require(filter.Rows.SequenceEqual(expected.Take(Query.Size)) && filter.Count == expected.Length &&
+            filter.Groups[0].Value == expected.Sum(p => (long)p.Price * p.OnHand), "Filter and subtotal before paging");
+
+        var snapshot = book.Current;
+        foreach (var bad in new Draft[] {
+            For(), For(0), For(-1), For(101), For(stock, 1), For(int.MaxValue, 2), For(1) with { Customer = " " },
+            new("A", [new(1, 1, 1), new(1, 2, 1)]), new("A", [new(1, 100001, 1)]),
+            new("A", [new(1, 1, 2), new(2, 0, 1)]), new("A", default) })
+        {
+            Require(book.Save(0, bad) != null && book.Current == snapshot && !book.CanUndo, "Invalid transaction");
+        }
+        Require(book.Save(0, For(stock - 1, 1)) == null && book.Current.Reserved[1] == stock, "Two lines exactly at limit");
+        long id = book.Current.Orders.Single().Key;
+        Require(book.Save(0, For(1)) != null, "A second customer cannot oversell");
+        Require(stale.Save(0, For(1)) != null && !stale.CanUndo, "A stale writer cannot commit");
+        Require(book.Save(id, For(1, 1)) == null && book.Current.Reserved[1] == 2, "Exclude previous order");
+        Require(book.Save(0, For(stock - 2)) == null && book.Current.Reserved[1] == stock, "Two orders exactly at limit");
+        Require(book.Save(id, For(2, 1)) != null && book.Current.Reserved[1] == stock, "Failed replacement");
+        Require(book.Delete(id) == null && book.Current.Reserved[1] == stock - 2, "Delete releases only its lines");
+        Require(book.Move(-1) == null && book.Current.Reserved[1] == stock, "Undo delete");
+        var before = book.Version;
+        Require(book.Save(id, For(1, 1)) == null && book.Version == before && book.CanRedo, "Equal lines preserve redo");
+        Require(book.Move(1) == null && !book.Current.Orders.ContainsKey(id), "Redo delete");
+        Require(book.Move(-1) == null && book.Save(id, For(1)) == null && !book.CanRedo, "Fork history");
+        var restored = new Ledger(new Store(file.Path));
+        Require(restored.Current.Orders.SequenceEqual(book.Current.Orders) &&
+            restored.Current.Reserved[1] == stock - 1 && !restored.CanUndo, "Reopen SQLite");
+        var page = products.Search(book.Current, new(), 0);
+        Require(first.Groups.Sum(g => g.Available) - page.Groups.Sum(g => g.Available) == stock - 1, "Aggregate change");
+        Require(restored.Save(id, For(1)) == null && restored.Selected == id && !restored.CanUndo,
+            "Select the correct order even when re-saving the same values");
+        Require(book.Save(id, For(2)) == null && restored.Delete(id) != null, "Concurrent delete conflict");
+        Require(restored.Save(id, For(1)) != null, "No-op cannot conceal a stale writer");
+        Require(book.Move(-1) == null && restored.Delete(id) != null, "ABA version cannot be reused");
+
+        using var file2 = new TestFile();
+        var exact = new Ledger(new Store(file2.Path));
+        Require(exact.Save(0, For(13)) == null && exact.Save(0, For(10, 18)) != null &&
+            exact.Save(0, For(10, 17)) == null, "Contract Analysis witness, 13 reserved and 27 requested");
+        for (int i = 0; i < 22; i++) Require(exact.Save(exact.Selected, For(1 + i)) == null, "Repeated edit");
+        for (int i = 0; i < 20; i++) Require(exact.Move(-1) == null, "20 undo steps");
+        Require(!exact.CanUndo && exact.Move(-1) != null && exact.CanRedo, "Bounded history");
+
+        // A failure after the revision increment must roll back both the disk and the live cursor.
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            { DataSource = file2.Path, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TRIGGER reject BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'test'); END";
+            command.ExecuteNonQuery();
+            long old = exact.Version;
+            Require(exact.Save(exact.Selected, For(10)) != null && exact.Version == old && exact.CanRedo,
+                "Rollback leaves cursor intact");
+            var after = new Ledger(new Store(file2.Path));
+            Require(after.Version == old && after.Current.Orders.SequenceEqual(exact.Current.Orders), "Rollback on disk");
+            command.CommandText = "DROP TRIGGER reject";
+            command.ExecuteNonQuery();
+            Require(exact.Move(1) == null, "Retry after I/O failure");
+        }
+
+        var edit = Draft.StructureSchema.BeginEdit(For(1, 2));
+        edit.EnableHistory(5);
+        edit.Fields.Lines.ByKey(2).Quantity.Set(3);
+        Require(edit.HasChanges && edit.CanUndo, "Generated edit");
+        edit.Undo();
+        Require(!edit.HasChanges && edit.CanRedo, "Draft undo");
+        edit.Redo();
+        await edit.CommitAsync((draft, _) => Task.FromResult<Draft?>(draft));
+        Require(!edit.HasChanges, "Draft commit");
+        Comparison.Verify();
+        Console.WriteLine($"PASS {count} catalogue, ordering, isolation, history and comparison checks");
+    }
+}
+
+internal sealed class TestFile : IDisposable
+{
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"business-{Guid.NewGuid():N}.db");
+    public void Dispose() => File.Delete(Path);
+}
