@@ -778,6 +778,23 @@ def check_column_accessibility(page, lang, tab_to):
     expect(sort).to_be_focused()
     press("Space")
     expect(price).to_have_attribute("aria-sort", "descending")
+    # aria-sort belongs only to the primary key. The other header and its
+    # keyboard action must still expose their current direction and rank.
+    quantity = page.locator('#group-demo th[data-sv-column$=":Quantity"]')
+    second = quantity.locator(".sv-sort")
+    tab_to(second)
+    label = "数量" if lang == "ja" else "Quantity"
+    for key, direction in [("Shift+Enter", "昇順" if lang == "ja" else "Ascending"),
+                           ("Shift+Space", "降順" if lang == "ja" else "Descending"),
+                           ("Shift+Enter", None)]:
+        press(key)
+        name = f"{label} · {direction} 2" if direction else label
+        expect(quantity).to_have_accessible_name(name)
+        expect(second).to_have_accessible_name(name if direction else label + (" · 並べ替え" if lang == "ja" else " · Sort"))
+        expect(second).to_be_focused()
+        expect(price).to_have_attribute("aria-sort", "descending")
+        expect(page.locator("#group-demo thead [aria-sort]")).to_have_count(1)
+    tab_to(sort, reverse=True)
     press("Space")
     expect(price).not_to_have_attribute("aria-sort", re.compile(".+"))
     page.emulate_media(forced_colors="none")
