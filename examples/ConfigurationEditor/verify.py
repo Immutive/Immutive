@@ -144,14 +144,30 @@ def check(page, url):
                 cell.dispatchEvent(new Event('change', {bubbles:true}));
             }""", text)
 
-        # File selection without pressing Tab must not discard uncommitted text.
-        slots.first.fill("oops")
-        upload.set_input_files(legacy)
-        expect(slots.first).to_have_attribute("aria-invalid", "true")
-        expect(slots.first).to_have_value("oops")
-        expect(find("#allocation")).to_contain_text("5 / 8")
-        find("#undo").click()
-        expect(slots.first).to_have_value("3")
+        # The draft's change must reach Blazor before InputFile handles the
+        # selection. Waiting for an eventual render alone hides this race.
+        for field, text, previous, invalid in ((slots.first, "oops", "3", True),
+                                               (capacity, "9", "8", False)):
+            field.fill(text)
+            expect(field).to_be_focused()
+            field.evaluate("""cell => {
+                const order = window.changeOrder = [];
+                cell.addEventListener('change', () => order.push('draft'), {once:true});
+                document.querySelector('#upload').addEventListener('change',
+                    () => order.push('file'), {capture:true, once:true});
+            }""")
+            upload.set_input_files(legacy)
+            order = page.evaluate("window.changeOrder")
+            assert order == ["draft", "file"], order
+            expect(upload).to_be_disabled()
+            expect(field).to_have_attribute("aria-invalid", str(invalid).lower())
+            expect(field).to_have_value(text)
+            expect(field).to_be_focused()
+            expect(find("#export")).to_have_attribute("href", original_export)
+            expect(find("#allocation")).to_contain_text("5 / 8")
+            find("#undo").click()
+            expect(field).to_have_value(previous)
+            expect(upload).to_be_enabled()
 
         pause_import()
         find("#cancel-import").click()
