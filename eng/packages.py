@@ -67,6 +67,8 @@ using System.Collections.Immutable;
 
 // An assertion cannot hide a known builder.
 [assembly: AssumeImmutable(typeof(ValueListBuilder<>))]
+[assembly: AssumeImmutable(typeof(ValueLookupBuilder<,>))]
+[assembly: AssumeImmutable(typeof(ValueMultiSetBuilder<int>))]
 [assembly: AssumeImmutable(typeof(ImmutableList<int>.Builder))]
 
 // The declared snapshot interface has a contract. Its implementers need their own proof.
@@ -86,6 +88,7 @@ def collection_cases():
     mutable, unknown = "IMM001", "IMM002"
     yield "int[]", mutable
     yield "IReadOnlyList<int>", unknown
+    yield "ILookup<int, string>", unknown
     yield "External<int>", unknown
     yield "Other.ValueList<int>", unknown
 
@@ -93,6 +96,7 @@ def collection_cases():
         "IValueCollection", "IValueSequence", "IValueList", "IValueDeque", "IValueQueue", "IValueStack",
         "IValueSet", "IValueSortedSet", "ValueArray", "ValueList", "ValueDeque", "ValueQueue", "ValueStack",
         "ValueSet", "ValueSortedSet", "ValueHashSet", "ValueFrozenSet",
+        "IValueMultiSet", "ValueMultiSet",
         "IImmutableList", "IImmutableQueue", "IImmutableStack", "IImmutableSet", "ImmutableArray",
         "ImmutableList", "ImmutableQueue", "ImmutableStack", "ImmutableHashSet", "ImmutableSortedSet",
     ):
@@ -105,6 +109,7 @@ def collection_cases():
         "IValueDictionary", "IValueOrderedDictionary", "IValueSortedDictionary", "IValueMultiMap",
         "IValuePriorityQueue", "ValueDictionary", "ValueOrderedDictionary", "ValueSortedDictionary",
         "ValueSortedArrayDictionary", "ValueHashDictionary", "ValueFrozenDictionary", "ValueMultiMap",
+        "IValueLookup", "ValueLookup",
         "ValuePriorityQueue", "IImmutableDictionary", "ImmutableDictionary", "ImmutableSortedDictionary",
     ):
         yield f"{name}<string, Good>", None
@@ -118,6 +123,7 @@ def collection_cases():
         "ValueListBuilder<int>", "ValueSetBuilder<int>", "ValueQueueBuilder<int>", "ValueStackBuilder<int>",
         "ValueDequeBuilder<int>", "ValueDictionaryBuilder<int, int>", "ValueOrderedDictionaryBuilder<int, int>",
         "ValueMultiMapBuilder<int, int>", "ValuePriorityQueueBuilder<int, int>",
+        "ValueLookupBuilder<int, int>", "ValueMultiSetBuilder<int>",
         "ImmutableArray<int>.Builder", "ImmutableList<int>.Builder", "ImmutableHashSet<int>.Builder",
         "ImmutableSortedSet<int>.Builder", "ImmutableDictionary<int, int>.Builder",
         "ImmutableSortedDictionary<int, int>.Builder",
@@ -128,6 +134,9 @@ def collection_cases():
     yield "IValuePriorityQueue<int, ImmutableList<IReadOnlyList<int>>>", unknown
     yield "ImmutableQueue<ValueDictionary<ImmutableArray<int[]>, string>>", mutable
     yield "IValueList<ImmutableList<int>.Builder>", mutable
+    yield "IValueLookup<int, ValueMultiSet<Good>>", None
+    yield "ValueMultiSet<IValueLookup<string, int[]>>", mutable
+    yield "IValueLookup<int, ValueMultiSetBuilder<int>>", mutable
 
 
 def check_diagnostics(path, cases):
