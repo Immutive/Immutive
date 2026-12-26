@@ -27,14 +27,14 @@ internal static class DraftRules
             if (count is < 1 or > 64)
             {
                 sum = null;
-                yield return slots.Problem(ja ? "枠数は 1～64 にしてください。" : "Use 1 to 64 slots.");
+                yield return slots.Problem(ja ? $"枠数 {count} は範囲外です。1～64 にしてください。" : $"{count} is outside the range of 1 to 64 slots.");
                 continue;
             }
 
             sum += count;
             if (capacity is >= 1 and <= 64 && count > capacity)
-                yield return slots.Problem(ja ? $"このキューだけで上限の {capacity} 枠を超えています。" :
-                    $"This queue alone exceeds the capacity of {capacity} slots.");
+                yield return slots.Problem(ja ? $"このキューの {count} 枠だけで上限の {capacity} 枠を超えています。" :
+                    $"This queue needs {count} slots, exceeding the capacity of {capacity} slots.");
         }
 
         var input = new Inputs(minimum, capacity, sum, ja);
@@ -55,20 +55,20 @@ internal static class DraftRules
             switch (issue.Code, issue.Members[0])
             {
                 case ("Order", _) when minimum is >= 1 and <= 64 && capacity is >= 1 and <= 64:
-                    yield return pool.Minimum.Problem(ja ? "最小稼働数は上限以下です。" : "Minimum cannot exceed capacity.");
+                    yield return pool.Minimum.Problem(ja ? $"最小稼働数 {minimum} が上限 {capacity} を超えています。" : $"Minimum {minimum} exceeds capacity {capacity}.");
                     break;
                 case ("RangeAttribute", nameof(Budget.Minimum)) when minimum.HasValue:
-                    yield return pool.Minimum.Problem(ja ? "最小稼働数は 1～64 です。" : "Set minimum to 1–64.");
+                    yield return pool.Minimum.Problem(ja ? $"最小稼働数 {minimum} は範囲外です。1～64 にしてください。" : $"Minimum {minimum} must be between 1 and 64.");
                     break;
                 case ("RangeAttribute", nameof(Budget.Capacity)) when capacity.HasValue:
-                    yield return pool.Capacity.Problem(ja ? "上限は 1～64 です。" : "Set capacity to 1–64.");
+                    yield return pool.Capacity.Problem(ja ? $"上限 {capacity} は範囲外です。1～64 にしてください。" : $"Capacity {capacity} must be between 1 and 64.");
                     break;
                 case ("Total", _) when sum.HasValue && capacity is >= 1 and <= 64:
                     yield return pool.Capacity.Problem(sum > 64
-                        ? ja ? $"割り当て合計は {sum} 枠です。キューの合計を 64 枠以下に減らしてください。" :
-                            $"The queues require {sum} slots. Reduce the total to 64 or fewer."
-                        : ja ? $"割り当て合計は {sum} 枠です。上限を増やすか、キューの枠を減らしてください。" :
-                            $"The queues require {sum} slots. Increase capacity or reduce slots.");
+                        ? ja ? $"上限 {capacity} 枠に対して合計 {sum} 枠です。合計を 64 枠以下に減らしてください。" :
+                            $"Capacity is {capacity}. The queues require {sum} slots. Reduce the total to 64 or fewer."
+                        : ja ? $"上限は {capacity} 枠です。{sum} 枠以上にしてください。" :
+                            $"Capacity is {capacity}. The queues need at least {sum} slots.");
                     break;
             }
         }

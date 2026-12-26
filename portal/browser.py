@@ -161,7 +161,7 @@ def check_portal(page, base, root, lang, screens):
     if (root / "examples/configuration-editor/index.html").is_file():
         check_examples(page, base, home, lang, screens)
     expect(page.locator('#quality, a[href$="#quality"], a[href$="report/"]')).to_have_count(0)
-    destinations = page.locator(".destination a")
+    destinations = page.locator(".destination > a")
     expect(destinations).to_have_count(len(PRODUCTS))
     sv = base + "StructuralView/" if has_sv(root) else PROJECT_SV
     sv_default = read(root / "StructuralView/versions.json")["versions"][0] if has_sv(root) else "next"
@@ -200,35 +200,60 @@ def check_examples(page, base, home, lang, screens):
     expect(page.locator("#examples")).to_be_in_viewport()
     editor, orders = "configuration-editor", "business-data-management"
     for slug in (editor, orders):
-        link = page.locator(f'.examples a.button[href$="examples/{slug}/"]')
+        target = f"examples/{slug}/?lang={lang}"
+        link = page.locator(f'.examples a.button[href$="{target}"]')
         expect(link).to_be_visible()
-        expect(link).to_have_js_property("href", base + f"examples/{slug}/")
+        expect(link).to_have_js_property("href", base + target)
 
     # Load each WASM app from one locale only, then resize the same isolated page.
     if page.viewport_size["width"] != 1280:
         return
     slug = editor if lang == "ja" else orders
-    page.locator(f'.examples a.button[href$="examples/{slug}/"]').press("Enter")
-    expect(page).to_have_url(base + f"examples/{slug}/")
+    target = f"examples/{slug}/?lang={lang}"
+    page.locator(f'.examples a.button[href$="{target}"]').press("Enter")
+    expect(page).to_have_url(base + target)
     expect(page.locator('script[src*="blazor.webassembly"]')).to_have_count(1)
     if slug == editor:
         expect(page.locator("#allocation")).to_contain_text("8 / 10", timeout=30_000)
-        expect(page.locator('div[lang="en-US"]')).to_be_visible()
-        page.locator("#language").click()
         expect(page.locator('div[lang="ja-JP"]')).to_be_visible()
         expect(page.locator("h1")).to_have_text("バックグラウンド処理")
     else:
         check_order_storage(page)
 
+    expect(page.locator("html")).to_have_attribute("lang", lang)
+    expect(page.locator(".guide")).to_be_visible()
+    page.locator("#language").click()
+    expect(page.locator("h1")).to_have_text("Background workers" if slug == editor else "注文と在庫")
+    expect(page.locator("html")).to_have_attribute("lang", "en" if lang == "ja" else "ja")
+    page.locator("#language").click()
+    expect(page).to_have_url(base + target)
+    expect(page.locator("header a.brand")).to_have_js_property("href", home + "#examples")
     page.wait_for_function("""document.images[0]?.naturalWidth > 0 &&
         !!getComputedStyle(document.body).getPropertyValue('--ink')""")
     for width, height in ((390, 844), (1280, 900)):
         page.set_viewport_size({"width": width, "height": height})
+        if slug == editor and width == 390:
+            capacity = page.locator(".capacity input")
+            capacity.fill("7")
+            capacity.press("Tab")
+            expect(page.locator(".sv-save")).to_be_disabled()
+            page.locator(".sv-review").click()
+            diff = page.locator(".sv-diff")
+            expect(diff.locator("tbody td").last).to_contain_text("7 枠")
+            if not diff.locator("thead th").evaluate_all("""cells => cells.every(cell => {
+                const text = document.createRange();
+                text.selectNodeContents(cell);
+                return text.getClientRects().length === 1;
+            })"""):
+                raise AssertionError("Wrapped comparison headings on mobile")
+            page.locator(".sv-review").click()
+            page.locator("#undo").click()
+            expect(capacity).to_have_value("10")
         if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
             raise AssertionError(f"{slug} overflows at {width}px")
         if screens:
             page.screenshot(path=screens / f"{slug}-{width}.png", full_page=True, animations="disabled")
-    page.go_back()
+    page.locator("header a.brand").click()
     expect(page).to_have_url(home + "#examples")
     print(f"Verified {slug} from {lang} at 390px and 1280px")
 
@@ -321,6 +346,17 @@ def check_search(page, base, root, lang, screens):
     page.goto(home)
     page.locator("#search-open").click()
     query, stage, hits = page.locator("#query"), page.locator("#stage"), page.locator("#hits a")
+    query.fill("Quality policy")
+    expect(hits.first).to_have_attribute("href", QUALITY_POLICY)
+    if (root / "examples").is_dir():
+        for name, slug in (("ConfigurationEditor" if locale else "Configuration Editor", "configuration-editor"),
+                           ("注文と在庫" if locale else "Business Data Management", "business-data-management")):
+            query.fill(name)
+            expect(hits.first).to_have_attribute("href", base + f"examples/{slug}/?lang={lang}")
+    if has_sv(root):
+        query.fill("Playground")
+        current = read(root / "StructuralView/versions.json")["versions"][0]
+        expect(hits.first).to_have_attribute("href", base + "StructuralView/" + prefix(current) + locale + "playground/")
     query.fill("ＩＭＭ００２")
     versions = read(root / "Immutability/versions.json")["versions"]
     for kind in ("all", "stable", "preview", "dev"):
@@ -356,8 +392,22 @@ def check_search(page, base, root, lang, screens):
         page.goto(home)
     if page.locator("#search").is_visible():
         page.keyboard.press("Escape")
-    page.locator("#versions summary").click()
-    expect(page.locator("#versions dd").first).to_be_visible()
+    for name in PRODUCTS:
+        if name == "StructuralView" and not has_sv(root):
+            continue
+        versions = read(root / name / "versions.json")["versions"]
+        picker = page.locator(f"#versions #{name} .versions")
+        if len(versions) == 1:
+            expect(picker).to_have_count(0)
+            continue
+        picker.locator("summary").press("Enter")
+        expect(picker.locator("a").first).to_be_visible()
+        urls = picker.locator("a").evaluate_all("rows => rows.map(a => a.href)")
+        if urls != [base + name + "/" + prefix(v) + locale for v in versions]:
+            raise AssertionError(f"Incorrect version links for {name}")
+        page.keyboard.press("Tab")
+        expect(picker.locator("a").first).to_be_focused()
+        picker.locator("summary").press("Enter")
     missing = page.goto(base + "absent/old/entry.html")
     if missing.status != 404:
         raise AssertionError("Expected a real 404")
@@ -370,7 +420,7 @@ def check_round_trip(page, base, root, lang, screens):
     locale = "ja/" if lang == "ja" else ""
     version = read(root / "StructuralView/versions.json")["versions"][0]
     path = "StructuralView/" + prefix(version) + locale
-    page.locator("#StructuralView .destination a").click()
+    page.locator("#StructuralView .destination > a").click()
     check_versions(page, root, base, "StructuralView", lang)
     expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PROJECT_URL + path)
     check_page(page, lang, screens, "StructuralView")

@@ -11,6 +11,8 @@ var app = builder.Build();
 app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapGet("/tokens.css", () => Asset("tokens.css", "text/css"));
+app.MapGet("/app.css", () => Asset("app.css", "text/css"));
+app.MapGet("/app.js", () => Asset("app.js", "text/javascript"));
 app.MapGet("/immutive.png", () => Asset("immutive.png", "image/png"));
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();

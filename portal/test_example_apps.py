@@ -15,7 +15,7 @@ def fixture(site):
     """Stand in for dotnet publish only. Exercise import maps and payload hashes."""
     for slug, project in apps.PROJECTS.items():
         root = site / "examples" / slug
-        for key in apps.COMMON | apps.ENTRY[slug]:
+        for key in apps.COMMON | apps.APP_UI | apps.ENTRY[slug]:
             (root / key).parent.mkdir(parents=True, exist_ok=True)
             (root / key).touch()
         fw = root / "_framework"
@@ -36,7 +36,7 @@ def fixture(site):
             imports[f"./_framework/{module}.js"] = url
             integrity[url] = "sha256-" + b64encode(sha256(source.encode()).digest()).decode()
         (root / "index.html").write_text('<script type="importmap">' + json.dumps(
-            dict(imports=imports, integrity=integrity)) + '</script>')
+            dict(imports=imports, integrity=integrity)) + '</script><link href="app.css"><script src="app.js"></script>')
 
 
 class Database(unittest.TestCase):

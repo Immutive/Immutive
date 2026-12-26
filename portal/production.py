@@ -127,6 +127,8 @@ def hosted(root, commit):
     checks = COMMON | {"portal.json", "StructuralView/next/source.zip", "StructuralView/next/sample.zip"}
     for slug in example_apps.PROJECTS:
         checks.add(f"examples/{slug}/index.html")
+        checks.update(f"examples/{slug}/{asset}" for asset in example_apps.APP_UI
+                      if f"examples/{slug}/{asset}" in files)
     checks.update(f"examples/{example_apps.ORDERS}/storage/{name}"
                   for name in ("client.mjs", "worker.mjs", "database.mjs", "catalogue.db", "sqlite/sqlite3.wasm"))
     for name in PRODUCTS:

@@ -68,7 +68,12 @@
       labels.candidate = ja ? "品質評価の候補" : "Quality candidates";
       stage.add(new Option(labels.candidate, "candidate"));
     }
-    entries = data.map(row => ({row, heading:normalize(row[0]), body:normalize([row[0],row[1],row[4]].join(" "))}));
+    entries = data.map(row => {
+      const aliases = row[3].endsWith("/docs/quality.md") ? " quality policy 品質保証方針" :
+        row[3].endsWith("#quality") ? " quality 品質" :
+        row[3].startsWith("examples/") ? " アプリ app" : "";
+      return {row, heading:normalize(row[0] + aliases), body:normalize([row[0],row[1],row[4],aliases].join(" "))};
+    });
     const refresh = () => {limit = 8; show();};
     query.oninput = stage.onchange = refresh;
     el("more").onclick = () => {limit += 8; show();};

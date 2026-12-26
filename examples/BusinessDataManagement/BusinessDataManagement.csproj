@@ -15,6 +15,6 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
-    <EmbeddedResource Include="../../design/tokens.css;../../design/immutive.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../design/tokens.css;../../design/immutive.png;../app.css;../app.js" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

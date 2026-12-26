@@ -10,11 +10,13 @@
     <link rel="icon" href="immutive.png" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="@Assets["_content/Immutive.StructuralView.Blazor/editor.css"]" />
+    <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="@Assets["business.css"]" />
     <ImportMap />
 </head>
 <body>
     <Workspace @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    <script src="app.js" data-ja="注文と在庫"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 </html>

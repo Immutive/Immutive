@@ -75,6 +75,7 @@ def check_links(root, files, base="/", *, with_product=False):
             key = f"catalog.{lang}.json"
             require(key in files, f"Missing {key}")
             rows = read(root / key)
+            app_urls = set(example_apps.routes(root, lang).values())
             require(rows and isinstance(rows, list), "Empty search data")
             for row in rows:
                 require(isinstance(row, list) and len(row) == 5 and all(isinstance(v, str) for v in row),
@@ -87,6 +88,8 @@ def check_links(root, files, base="/", *, with_product=False):
                 if channel == "archive":
                     require(target == "ValueCollections/" + ("ja/" if lang == "ja" else "") + "report/",
                             "Unexpected archived report")
+                elif target == QUALITY_POLICY or target in app_urls:
+                    require(channel == "dev", "Only main includes site policy and example apps")
                 elif channel != "candidate":
                     local = target.replace(PROJECT_SV, SV + "/")
                     match = re.fullmatch(r"([^/]+)/(next|v/([^/]+))/(.*)", local)

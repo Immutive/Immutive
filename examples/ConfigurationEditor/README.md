@@ -8,13 +8,17 @@
 
 ## Try it
 
+[Open the editor in your browser](https://immutive.github.io/Immutive/examples/configuration-editor/?lang=en). Lower Capacity from 10 to 7. The two queues need eight slots, so Save stays disabled. Set Capacity to 8 and select Review. The previous value (10) and the new one (8) appear side by side. Select the field name to return to its input. Switching languages keeps the draft and history.
+
+## Run locally
+
 Install SDK 11.0.101 and the ASP.NET Core 10 runtime. Check out the full repository and run this command in this folder. The project builds all libraries from source.
 
 ```sh
 dotnet run -c Release --urls http://127.0.0.1:5129
 ```
 
-Open the [editor](http://127.0.0.1:5129/). Use the language button to switch between English and Japanese.
+Open the [editor](http://127.0.0.1:5129/?lang=en). This time, change the limit and both queues together.
 
 1. **Change Capacity from 10 to 4** and press Tab. The first queue alone needs five slots, so its Slots cell and Capacity both show errors. Raise Capacity to 5. The cell error clears, but the total is eight, so Save stays disabled. The saved settings still show 8 / 10.
 2. Set Slots to 3 and 1. Review the changes, return to editing, then save. The saved settings now show **4 / 5**.

@@ -11,6 +11,7 @@ QUALITY_POLICY = REPO + "/blob/main/docs/quality.md"
 SOURCES = REPO + "/blob/main/products/"
 VC = SOURCES + "ValueCollections/"
 REPORT = VC + "docs/quality/1.0.2.md"
+APP_NAMES = {"ConfigurationEditor": "Configuration Editor", "BusinessDataManagement": "Business Data Management"}
 NAMES = {
     "StructuralView": "StructureSchema 表示 差分 構造 変更点 編集 comparison tree diff edit",
     "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 不正な値 検証 construction validation",
@@ -70,7 +71,7 @@ def product_root(site, name):
     return PROJECT_SV if name == "StructuralView" and not has_sv(site) else name + "/"
 
 
-def write_catalog(site, lang, info, versions):
+def write_catalog(site, lang, info, versions, apps):
     ja = lang == "ja"
     locale = "ja/" if ja else ""
     sv = site / "StructuralView"
@@ -90,6 +91,16 @@ def write_catalog(site, lang, info, versions):
             if name == "ValueCollections":
                 add("ValueCollections API", group, stage(version), path + "api/", NAMES[name])
 
+    add("品質保証方針" if ja else "Quality policy", "Immutive", "dev", QUALITY_POLICY, "quality policy 品質保証方針")
+    for name, url in apps.items():
+        if name == "ConfigurationEditor":
+            task = "設定の差分表示" if ja else "Compare settings"
+            terms = "設定エディター 設定編集 設定変更 バックグラウンド処理 JSON キュー capacity queues"
+        else:
+            task = "注文を編集・在庫を確認" if ja else "Edit orders and check inventory"
+            terms = "ビジネスデータ管理 業務データ管理 注文と在庫 受注 商品 在庫 SQLite Orders inventory"
+        add(APP_NAMES[name] + " · " + task, "サンプルアプリ" if ja else "Sample app", "dev", url, name + " " + terms)
+
     add("ValueCollections 1.0.2", "品質報告" if ja else "Quality report", "archive",
         f"ValueCollections/{locale}report/", "quality 品質 成績")
     root = product_root(site, "StructuralView")
@@ -98,7 +109,15 @@ def write_catalog(site, lang, info, versions):
         kind = stage(version)
         path = sv / branch / f"search.{lang}.json"
         source = json.loads(path.read_bytes()) if path.exists() else []
+        playground = locale + "playground/"
+        has_playground = (sv / branch / playground / "index.html").is_file()
+        if has_playground:
+            intro = " ".join(r["title"] + " " + r["text"] for r in source if r["url"] == playground)
+            add("Playground · " + ("差分表示を試す" if ja else "Try a diff"), "StructuralView " + version,
+                kind, root + branch + playground, "StructuralView 差分 比較 diff " + intro)
         for row in source:
+            if has_playground and row["url"] == playground:
+                continue
             add(row["title"], f'StructuralView {version} · {row["page"]}', kind,
                 root + branch + localized(row["url"], ja), row["text"])
         for slug, name in (("core", ""), ("validation", ".Validation"), ("editing", ".Editing"),
@@ -127,7 +146,7 @@ def form(rel, lang):
     from brand import icon
     return f"""<dialog id="search" aria-labelledby="search-title">
 <form role="search" id="lookup" data-root="{rel or './'}" hidden>
-<div class="search-heading"><label id="search-title" for="query">{t("製品・ガイド・品質報告を検索", "Search products, guides and quality reports")}</label>
+<div class="search-heading"><label id="search-title" for="query">{t("製品・ガイド・アプリ・品質評価を検索", "Search products, guides, apps and quality reports")}</label>
 <button type="button" aria-label="{t('閉じる','Close')}" id="close-search">{icon('close')}</button></div>
 <div class="fields">{icon('search',22)}<input type="search" id="query" placeholder="{sample}" maxlength="100">
 <select id="stage" aria-label="{t("対象の版", "Version scope")}">

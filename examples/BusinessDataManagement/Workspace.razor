@@ -2,101 +2,123 @@
 @using Microsoft.AspNetCore.Components.Web
 @using Immutive.StructuralView.Blazor
 @using Immutive.StructuralView.Editing
+@using Microsoft.JSInterop
 @inject Store Data
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 @implements IDisposable
 
 <header>
     <div class="bar">
-        <img alt="" width="30" height="30" src="immutive.png" /><strong>Immutive</strong>
-        <span>Business Data Management</span>
-        <span class="local" role="status">@(Busy ? "Updating…" : "Local · SQLite")</span>
+        <a class="brand" href="@Examples" aria-label="@L("Immutive examples", "Immutive の実例に戻る")">
+            <img alt="" width="30" height="30" src="immutive.png" /><strong>Immutive</strong>
+        </a>
+        <span>@L("Business Data Management", "業務データ管理")</span>
+        <span class="local" role="status">@(Busy ? L("Updating…", "更新中…") : L("Local · SQLite", "端末内 · SQLite"))</span>
+        <button id="language" lang="@L("ja", "en")" disabled="@Busy" @onclick="Switch">@L("日本語", "English")</button>
     </div>
 </header>
 <main inert="@(Busy ? "" : null)" aria-busy="@(Busy ? "true" : "false")">
-    @if (OperatingSystem.IsBrowser())
-    {
-        <p>Use sample data only. Orders are stored in this browser (OPFS). Open one tab at a time. Clearing site data deletes your orders.</p>
-    }
     <div class="line title">
-        <h1>Orders &amp; inventory</h1>
+        <h1>@L("Orders & inventory", "注文と在庫")</h1>
         <div class="line">
-            <span id="version">Revision @ledger.Version</span>
-            <button id="undo" disabled="@(Dirty || !ledger.CanUndo)" @onclick="() => History(-1)">Undo save</button>
-            <button id="redo" disabled="@(Dirty || !ledger.CanRedo)" @onclick="() => History(1)">Redo save</button>
+            <span id="version">@L("Revision", "更新番号") @ledger.Version</span>
+            <button id="undo" disabled="@(Dirty || !ledger.CanUndo)" @onclick="() => History(-1)">@L("Undo save", "保存を元に戻す")</button>
+            <button id="redo" disabled="@(Dirty || !ledger.CanRedo)" @onclick="() => History(1)">@L("Redo save", "保存をやり直す")</button>
         </div>
     </div>
+    <div class="guide">
+        <strong>@L("Try a stock check", "在庫を超える注文を試す")</strong>
+        @L("In a new database, add product #1 and enter 41 for Quantity. Only 40 are free, so Save is disabled. Change it to 1 and save. Free stock drops to 39.",
+           "初回は商品 #1 を追加し、注文の数量を 41 に変更します。在庫は 40 個なので保存できません。数量を 1 に直して保存すると、在庫が 39 個に減ります。")
+        <details>
+            <summary>@L("How Immutive checks the order", "Immutive が注文を検証する仕組み")</summary>
+            <p>@L("Try adding the same product twice. The app sums both lines and checks the total with Invariants. StructuralView shows the error in the form and lets you review changes before saving.",
+                "同じ商品を 2 行に分けて追加しても、アプリが合計した数量を Invariants で検証します。StructuralView が入力欄にエラーを示し、保存前に変更内容を確認できます。")</p>
+            <p>@L("Immutability checks the model at build time. ValueCollections compares saved lines by value and order, so an unchanged order needs no database update.",
+                "Immutability がモデルの不変性をビルド時に検査します。ValueCollections が明細の値と順序を比較するため、変更のない注文はデータベースを更新しません。")</p>
+        </details>
+    </div>
+    @if (OperatingSystem.IsBrowser())
+    {
+        <p>@L("Use sample data in one tab. Orders are saved in this browser (SQLite). Clearing site data deletes them.",
+              "サンプルデータだけを使い、1 タブで開いてください。注文はこのブラウザー内に保存され、サイトデータを消すと失われます。")</p>
+    }
     <div class="split">
-        <section aria-label="Inventory">
+        <section aria-label="@L("Inventory", "在庫一覧")">
             <div class="line">
-                <h2>Products</h2>
-                <span id="matches" role="status">@N(page.Count) @(page.Count == 1 ? "match" : "matches")</span>
+                <h2>@L("Products", "商品一覧")</h2>
+                <button class="jump" aria-live="polite" aria-atomic="true" @onclick='async () => await JS.InvokeVoidAsync("focusSection", orderTitle)'>
+                    @L("Go to order", "注文へ") (@edit.Fields.Lines.Count) ↓
+                </button>
+                <span id="matches" role="status">@N(page.Count) @(ja ? "件" : page.Count == 1 ? "match" : "matches")</span>
             </div>
             <form class="line" @onsubmit="() => Search()" @onsubmit:preventDefault>
-                <input type="search" aria-label="Search by name or SKU" placeholder="Name or SKU" maxlength="64" @bind="text" />
-                <select aria-label="Category" @bind="group" @bind:after="Filter">
-                    <option value="-1">All categories</option>
-                    @for (int i = 0; i < Catalog.Groups.Length; i++) { <option value="@i">@Catalog.Groups[i]</option> }
+                <input type="search" aria-label="@L("Search by name or SKU", "商品名または SKU で検索")" placeholder="@L("Name or SKU", "商品名または SKU")" maxlength="64" @bind="text" />
+                <select aria-label="@L("Category", "分類")" @bind="group" @bind:after="Filter">
+                    <option value="-1">@L("All categories", "すべての分類")</option>
+                    @for (int i = 0; i < Catalog.Groups.Length; i++) { <option value="@i">@Category(i)</option> }
                 </select>
-                <button class="primary">Search</button>
+                <button class="primary">@L("Search", "検索")</button>
             </form>
             <div class="line controls">
-                <label><input type="checkbox" @bind="inStock" @bind:after="Filter" /> In stock</label>
-                <label>Sort by <select @bind="sort" @bind:after="Filter" aria-label="Sort by">
+                <label><input type="checkbox" @bind="inStock" @bind:after="Filter" /> @L("In stock", "在庫あり")</label>
+                <label>@L("Sort by", "並べ替え") <select @bind="sort" @bind:after="Filter" aria-label="@L("Sort by", "並べ替え")">
                     <option value="Sku">SKU</option>
-                    <option value="Name">Product name</option>
-                    <option value="LowPrice">Price ↑</option>
-                    <option value="HighPrice">Price ↓</option>
+                    <option value="Name">@L("Product name", "商品名")</option>
+                    <option value="LowPrice">@L("Price ↑", "価格の安い順")</option>
+                    <option value="HighPrice">@L("Price ↓", "価格の高い順")</option>
                 </select></label>
             </div>
             <details>
-                <summary>Available <b id="units">@N(page.Groups.Sum(g => g.Available)) units</b> · @Money(page.Groups.Sum(g => g.Value))</summary>
+                <summary>@L("Available", "在庫合計") <b id="units">@N(page.Groups.Sum(g => g.Available)) @L("units", "個")</b> · @Money(page.Groups.Sum(g => g.Value))</summary>
                 <table class="summary">
-                    <thead><tr><th>Category</th><th>Products</th><th>Available</th><th>Value</th></tr></thead>
+                    <thead><tr><th>@L("Category", "分類")</th><th>@L("Products", "商品数")</th><th>@L("Available", "在庫数")</th><th>@L("Value", "在庫金額")</th></tr></thead>
                     <tbody>
                     @for (int i = 0; i < page.Groups.Length; i++)
                     {
                         var total = page.Groups[i];
                         if (total.Count > 0)
                         {
-                            <tr><td>@Catalog.Groups[i]</td><td>@N(total.Count)</td><td>@N(total.Available)</td><td>@Money(total.Value)</td></tr>
+                            <tr><td>@Category(i)</td><td>@N(total.Count)</td><td>@N(total.Available)</td><td>@Money(total.Value)</td></tr>
                         }
                     }
                     </tbody>
                 </table>
             </details>
             <div class="catalog">
-                <table aria-label="Products">
-                    <thead><tr><th>Product</th><th>Price</th><th>Free</th><th>Order</th></tr></thead>
+                <table aria-label="@L("Products", "商品一覧")">
+                    <thead><tr><th>@L("Product", "商品")</th><th>@L("Price", "単価")</th><th>@L("Free", "在庫")</th><th>@L("Order", "注文")</th></tr></thead>
                     <tbody>
                         @foreach (var p in page.Rows)
                         {
                             int available = ledger.Current.Available(p);
                             <tr @key="p.Id">
-                                <td>@p.Name<small>#@p.Id · @Catalog.Groups[p.Group]</small></td>
+                                <td>@p.Name<small>#@p.Id · @Category(p.Group)</small></td>
                                 <td>@Money(p.Price)</td><td>@available</td>
                                 <td><button disabled="@(!CanAdd(p) || edit.Fields.Lines.Count == Book.Limit || Busy)"
-                                    aria-label="Add product @p.Id" @onclick="() => Add(p.Id)">+ Add</button></td>
+                                    aria-label="@L($"Add product {p.Id}", $"商品 {p.Id} を追加")" @onclick="() => Add(p.Id)">@L("+ Add", "＋ 追加")</button></td>
                             </tr>
                         }
                     </tbody>
                 </table>
-                @if (page.Count == 0) { <p>No matches. Try a different name or category.</p> }
+                @if (page.Count == 0) { <p>@L("No matches. Try a different name or category.", "該当する商品がありません。商品名や分類を変えてください。")</p> }
             </div>
-            <nav class="line" aria-label="Product pages">
-                <button id="prev" disabled="@(page.Index == 0)" @onclick="() => Search(page.Index - 1)">Previous</button>
-                <label>Page <input id="page" type="number" min="1" max="@(page.Pages)" @bind:get="@(page.Index + 1)"
-                    @bind:set="Jump" /> of @(page.Pages)</label>
-                <button id="next" disabled="@(page.Index + 1 >= page.Pages)" @onclick="() => Search(page.Index + 1)">Next</button>
+            <nav class="line" aria-label="@L("Product pages", "商品のページ")">
+                <button id="prev" disabled="@(page.Index == 0)" @onclick="() => Search(page.Index - 1)">@L("Previous", "前へ")</button>
+                <label>@L("Page", "ページ") <input id="page" type="number" min="1" max="@(page.Pages)" @bind:get="@(page.Index + 1)"
+                    @bind:set="Jump" /> @L("of", "/") @(page.Pages)</label>
+                <button id="next" disabled="@(page.Index + 1 >= page.Pages)" @onclick="() => Search(page.Index + 1)">@L("Next", "次へ")</button>
             </nav>
         </section>
-        <section aria-label="Order">
+        <section aria-label="@L("Order", "注文")">
             <div class="line">
-                <h2>Order</h2>
-                <select @key="orders" id="orders" aria-label="Open order" @bind:get="order" @bind:set="SelectOrder" disabled="@Dirty">
-                    <option value="0">New order</option>
+                <h2 @ref="orderTitle" tabindex="-1">@L("Order", "注文")</h2>
+                <select @key="orders" id="orders" aria-label="@L("Open order", "注文を開く")" @bind:get="order" @bind:set="SelectOrder" disabled="@Dirty">
+                    <option value="0">@L("New order", "新規注文")</option>
                     @if (order != 0 && !orders.Rows.Any(o => o.Id == order))
                     {
-                        <option value="@order">#@order · @ledger.Current.Orders[order].Customer (open)</option>
+                        <option value="@order">#@order · @ledger.Current.Orders[order].Customer @L("(open)", "（表示中）")</option>
                     }
                     @foreach (var entry in orders.Rows)
                     {
@@ -106,51 +128,72 @@
                 @if (order > 0)
                 {
                     long target = order;
-                    <button id="delete" disabled="@Dirty" @onclick="() => Delete(target)" class="danger">Delete order</button>
+                    <button id="delete" disabled="@Dirty" @onclick="() => Delete(target)" class="danger">@L("Delete order", "注文を削除")</button>
                 }
             </div>
             @if (orders.Pages > 1)
             {
-                <nav class="line" aria-label="Order pages">
-                    <button id="order-prev" disabled="@(Dirty || orders.Index == 0)" @onclick="() => Browse(orders.Index - 1)">Newer</button>
-                    <label>Order page <input id="order-page" type="number" min="1" max="@orders.Pages" disabled="@Dirty"
-                        @bind:get="@(orders.Index + 1)" @bind:set="OrderJump" /> of @orders.Pages</label>
-                    <button id="order-next" disabled="@(Dirty || orders.Index + 1 >= orders.Pages)" @onclick="() => Browse(orders.Index + 1)">Older</button>
+                <nav class="line" aria-label="@L("Order pages", "注文のページ")">
+                    <button id="order-prev" disabled="@(Dirty || orders.Index == 0)" @onclick="() => Browse(orders.Index - 1)">@L("Newer", "新しい注文")</button>
+                    <label>@L("Order page", "注文ページ") <input id="order-page" type="number" min="1" max="@orders.Pages" disabled="@Dirty"
+                        @bind:get="@(orders.Index + 1)" @bind:set="OrderJump" /> @L("of", "/") @orders.Pages</label>
+                    <button id="order-next" disabled="@(Dirty || orders.Index + 1 >= orders.Pages)" @onclick="() => Browse(orders.Index + 1)">@L("Older", "古い注文")</button>
                 </nav>
             }
-            <p>Add products from the list. Save reserves all lines together. Free stock reflects saved orders.</p>
-            <div id="notice" role="status">@notice</div>
+            <p>@L("Add products from the list. Save reserves all lines together. Free stock reflects saved orders.", "商品一覧から追加します。保存すると全明細の在庫をまとめて確保し、一覧の在庫数が変わります。")</p>
+            <div id="notice" role="status">@notice?.Invoke()</div>
             @if (ledger.Conflict)
             {
                 <div class="line">
-                    <button id="refresh-stock" disabled="@Busy" @onclick="Reload">Reload stock</button>
-                    <small>Keep the draft if the order is unchanged. Clears saved history.</small>
+                    <button id="refresh-stock" disabled="@Busy" @onclick="Reload">@L("Reload stock", "在庫を再読込")</button>
+                    <small>@L("Keep the draft if the order is unchanged. Clears saved history.", "注文が変わっていなければ下書きを保持します。保存履歴は消えます。")</small>
                 </div>
             }
             <div class="line">
-                <button id="draftUndo" disabled="@(Busy || !edit.CanUndo)" @onclick="() => { if (!Busy) edit.Undo(); }">Undo edit</button>
-                <button id="draftRedo" disabled="@(Busy || !edit.CanRedo)" @onclick="() => { if (!Busy) edit.Redo(); }">Redo edit</button>
+                <button id="draftUndo" disabled="@(Busy || !edit.CanUndo)" @onclick="() => { if (!Busy) edit.Undo(); }">@L("Undo edit", "編集を元に戻す")</button>
+                <button id="draftRedo" disabled="@(Busy || !edit.CanRedo)" @onclick="() => { if (!Busy) edit.Redo(); }">@L("Redo edit", "編集をやり直す")</button>
                 @if (edit.Fields.Lines.Count > 0)
                 {
                     int key = selected;
-                    <select aria-label="Line to remove" disabled="@Busy" @bind="selected">
-                        @foreach (int id in edit.Fields.Lines.Keys()) { <option value="@id">Line @id</option> }
+                    <select aria-label="@L("Line to remove", "削除する明細")" disabled="@Busy" @bind="selected">
+                        @foreach (int id in edit.Fields.Lines.Keys()) { <option value="@id">@L("Line", "明細") @id</option> }
                     </select>
-                    <button id="remove" disabled="@Busy" @onclick="() => Remove(key)">Remove</button>
+                    <button id="remove" disabled="@Busy" @onclick="() => Remove(key)">@L("Remove", "行を削除")</button>
                 }
             </div>
-            <StructureEditor @key="edit" Session="@edit" Layout="@(layout)" Culture="@Us" Language="@Us" OnCommit="@Commit" />
+            <StructureEditor @key="edit" Session="@edit" Layout="@(layout)" Culture="@Us" Language="@(ja ? Ja : Us)" OnCommit="@Commit" />
             <div class="line bill">
-                <span>Draft total · @edit.Fields.Lines.Count @(edit.Fields.Lines.Count == 1 ? "line" : "lines")</span>
+                <span>@L("Draft total", "下書き合計") · @edit.Fields.Lines.Count @(ja ? "行" : edit.Fields.Lines.Count == 1 ? "line" : "lines")</span>
                 <strong id="total">@Total()</strong>
             </div>
-            <p>Save or reset the draft before switching orders or using saved history. Reloading opens the latest database and clears undo history.</p>
+            <p>@L("Save or reset the draft before switching orders or using saved history. Reloading opens the latest database and clears undo history.", "別の注文や保存履歴に移る前に、下書きを保存するか、すべて元に戻してください。再読み込みで下書きと操作履歴は消えます。")</p>
         </section>
     </div>
 </main>
 
 @code {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private static readonly CultureInfo Ja = CultureInfo.GetCultureInfo("ja-JP");
+    private ElementReference orderTitle;
+    private bool ja;
+    private string L(string en, string jp) => ja ? jp : en;
+    private string Examples => (Navigation.BaseUri.EndsWith("/examples/business-data-management/", StringComparison.Ordinal)
+        ? "../../" : "https://immutive.github.io/Immutive/") + L("#examples", "ja/#examples");
+    private string Category(int index) => !ja ? Catalog.Groups[index] : Catalog.Groups[index] switch
+    {
+        "Office" => "事務用品", "Storage" => "収納", "Tools" => "工具", "Lighting" => "照明", "Travel" => "旅行用品",
+        var name => name
+    };
+
+    private async Task Switch()
+    {
+        if (Busy) return;
+        ja = !ja;
+        edit.Refresh();
+        await JS.InvokeVoidAsync("setAppLanguage", ja);
+    }
+
+    // The synthetic catalogue keeps the same product names and USD cents in both languages.
     private static string Money(long cents) => (cents / 100m).ToString("C2", Us);
     private static string N(int n) => n.ToString("N0", Us);
     private Ledger ledger = null!;
@@ -160,7 +203,8 @@
     private EditorLayout<Draft> layout = null!;
     private long order;
     private int nextId, selected, group = -1;
-    private string text = "", notice = "";
+    private string text = "", defaultCustomer = "";
+    private Func<string>? notice;
     private Sort sort;
     private bool inStock;
     private bool pending;
@@ -169,6 +213,7 @@
 
     protected override void OnInitialized()
     {
+        ja = OrderText.Japanese(Navigation.Uri);
         ledger = new Ledger(Data);
         Search();
         Browse(0);
@@ -190,7 +235,7 @@
         try
         {
             if (await operation() is not { } error) return true;
-            notice = error;
+            notice = () => OrderText.Error(error, ja);
             return false;
         }
         finally { pending = false; }
@@ -202,7 +247,7 @@
         Browse(orders.Index);
         Search(page.Index);
         edit.Refresh();
-        notice = "Stock refreshed. Check the draft before saving.";
+        notice = () => L("Stock refreshed. Check the draft before saving.", "在庫を更新しました。下書きを確認してから保存してください。");
     }
 
     private void Jump(int number)
@@ -221,7 +266,8 @@
     {
         if (edit != null) edit.Changed -= Refresh;
         order = id;
-        var draft = id == 0 ? new Draft("Walk-in", []) : ledger.Current.Orders[id].Edit();
+        defaultCustomer = L("Walk-in", "店頭");
+        var draft = id == 0 ? new Draft(defaultCustomer, []) : ledger.Current.Orders[id].Edit();
         nextId = draft.Lines.Select(l => l.Id).DefaultIfEmpty().Max() + 1;
         selected = draft.Lines.FirstOrDefault()?.Id ?? 0;
         edit = Draft.StructureSchema.BeginEdit(draft);
@@ -231,10 +277,14 @@
         layout = new EditorLayout<Draft>
         {
             Tabs = false, PageSize = 8,
+            Translate = (_, name) => ja ? name switch
+            {
+                "Customer" => "顧客名", "Lines" => "注文明細", "Id" => "番号", "Quantity" => "数量", _ => name
+            } : name,
             // A queued change can arrive after the workspace becomes inert.
             Access = _ => new(pending ? EditMode.Disabled : EditMode.Editable)
         }.Field(Draft.StructureFields.Lines.All().Product, new(Label: "SKU", Template: ProductCell));
-        notice = "";
+        notice = null;
     }
 
     private RenderFragment<EditorInput> ProductCell => control => @<div class="product">
@@ -244,9 +294,11 @@
         @if (int.TryParse(control.Text, out var id) && Data.Catalog.Get(id) is { } p) { <small>@p.Name</small> }
     </div>;
 
+    private string Saved() => L($"Order #{order} saved.", $"注文 #{order} を保存しました。");
+
     private void Refresh(object? sender, EventArgs args)
     {
-        if (edit.HasChanges && !edit.IsSaving && notice.EndsWith(" saved.", StringComparison.Ordinal)) notice = "";
+        if (edit.HasChanges && !edit.IsSaving && notice == Saved) notice = null;
         if (!edit.Fields.Lines.Keys().Contains(selected)) selected = edit.Fields.Lines.Keys().FirstOrDefault();
         _ = InvokeAsync(StateHasChanged);
     }
@@ -260,7 +312,7 @@
         if (Busy || edit.Fields.Lines.Count >= Book.Limit) return;
         selected = nextId++;
         edit.Fields.Lines.Add(new(selected, id, 1));
-        notice = "";
+        notice = null;
     }
 
     private void Remove(int id)
@@ -270,10 +322,12 @@
 
     private IEnumerable<EditProblem> Validate(DraftStructureEditing.Fields0 f)
     {
-        if (!Book.ValidCustomer(f.Customer.Value)) yield return f.Customer.Problem("Use 1–60 characters without outer spaces.");
+        if (!Book.ValidCustomer(f.Customer.Value))
+            yield return f.Customer.Problem(L("Use 1–60 characters without outer spaces.", "前後に空白を入れず 1～60 文字で入力してください。"));
         if (f.Lines.Count == 0)
         {
-            if (order != 0 || f.Customer.Value != "Walk-in") yield return f.Customer.Problem("Add a product before saving.");
+            if (order != 0 || f.Customer.Value != defaultCustomer)
+                yield return f.Customer.Problem(L("Add a product before saving.", "商品を追加してから保存してください。"));
             yield break;
         }
         var basis = ledger.Current.Without(order);
@@ -282,7 +336,7 @@
             var row = f.Lines.ByKey(lines.First());
             if (Data.Catalog.Get(lines.Key) is not { } p)
             {
-                yield return row.Product.Problem("Unknown SKU.");
+                yield return row.Product.Problem(L("Unknown SKU.", "該当する SKU がありません。"));
                 continue;
             }
             int sum = 0;
@@ -290,11 +344,12 @@
             foreach (int key in lines)
             {
                 var q = f.Lines.ByKey(key).Quantity;
-                if (q.Value is < 1 or > 100) { valid = false; yield return q.Problem("Use 1–100 units."); }
+                if (q.Value is < 1 or > 100) { valid = false; yield return q.Problem(L("Use 1–100 units.", "数量は 1～100 個にしてください。")); }
                 else sum += q.Value;
             }
             if (valid && !Allocation.TryCreate(p.OnHand, basis.Reserved.GetValueOrDefault(p.Id), sum, out _, out _))
-                yield return row.Quantity.Problem($"SKU {p.Id} has {basis.Available(p)} available for this order. Requested {sum}.");
+                yield return row.Quantity.Problem(L($"SKU {p.Id} has {basis.Available(p)} available for this order. Requested {sum}.",
+                    $"SKU {p.Id} で使える在庫は {basis.Available(p)} 個です。注文は合計 {sum} 個です。"));
         }
     }
 
@@ -316,12 +371,12 @@
         if (pending || token.IsCancellationRequested) return null;
         if (await ledger.SaveAsync(order, draft) is { } error)
         {
-            notice = error;
+            notice = () => OrderText.Error(error, ja);
             return null;
         }
         Browse(order == 0 ? 0 : orders.Index);
         order = ledger.Selected;
-        notice = $"Order #{order} saved.";
+        notice = Saved;
         Search(page.Index);
         return draft;
     }
@@ -333,7 +388,7 @@
         Open(0);
         Browse(orders.Index);
         Search(page.Index);
-        notice = "Order deleted. Undo save restores it.";
+        notice = () => L("Order deleted. Undo save restores it.", "注文を削除しました。「保存を元に戻す」で復元できます。");
     }
 
     private async Task History(int step)

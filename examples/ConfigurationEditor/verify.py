@@ -4,8 +4,68 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+
+
+def check_review(page):
+    find = page.locator
+    capacity, review = find(".capacity input"), find(".sv-review")
+    page.set_viewport_size({"width": 390, "height": 844})
+    review.click()
+    expect(find(".review-tip")).to_be_visible()
+    expect(find(".review-tip")).to_contain_text("変更はありません")
+    expect(find(".sv-diff")).to_be_hidden()
+    review.click()
+
+    capacity.fill("7")
+    capacity.press("Tab")
+    expect(find(".sv-save")).to_be_disabled()
+    review.click()
+    diff = find(".sv-diff")
+    expect(diff.locator("tbody td").first).to_have_text("10")
+    expect(diff.locator("tbody td").last).to_contain_text("7 枠")
+    expect(diff.locator("tbody td").last).to_contain_text("8 枠")
+    expect(find("#allocation")).to_contain_text("8 / 10")
+
+    def readable():
+        # Long error text and unbroken names used to squeeze 変更前 to one character per line.
+        assert diff.evaluate("""table => {
+            const [, before, after] = table.tHead.rows[0].cells;
+            return Math.abs(before.offsetWidth - after.offsetWidth) <= 1 &&
+                table.offsetWidth <= table.parentElement.clientWidth &&
+                [...table.tHead.rows[0].cells].every(cell => {
+                    const range = document.createRange();
+                    range.selectNodeContents(cell);
+                    return range.getClientRects().length === 1;
+                });
+        }"""), page.viewport_size
+
+    readable()
+    diff.locator("button").first.click()
+    expect(capacity).to_be_focused()
+    capacity.fill("8")
+    capacity.press("Tab")
+    name = find(".sv-table tbody td:nth-last-child(2) input").first
+    name.fill("W" * 40)
+    name.press("Tab")
+    review.click()
+    expect(diff.locator("tbody td").nth(1)).to_have_text("8")
+    expect(diff.locator("tbody td").last).to_have_text("W" * 40)
+    for lang in ("ja", "en"):
+        if lang == "en":
+            find("#language").click()
+        expect(find("html")).to_have_attribute("lang", lang)
+        assert parse_qs(urlsplit(page.url).query)["lang"] == [lang]
+        expect(diff.locator("tbody td").last).to_have_text("W" * 40)
+        for width in (390, 768, 1280, 1920):
+            page.set_viewport_size({"width": width, "height": 900})
+            readable()
+    find("#language").click()
+    expect(find('div[lang="ja-JP"]')).to_be_visible()
+    find(".sv-reset").click()
+    expect(capacity).to_have_value("10")
 
 
 def check(page, url):
@@ -13,21 +73,30 @@ def check(page, url):
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda response: errors.append(response.status) if response.status >= 400 else None)
-    page.goto(url)
     find = page.locator
+    page.goto(urljoin(url, "?lang=ja"))
+    expect(find("html")).to_have_attribute("lang", "ja", timeout=30_000)
+    expect(find(".brand")).to_have_js_property("hash", "#examples", timeout=30_000)
+    expect(find("h1")).to_have_text("バックグラウンド処理")
+    page.goto(urljoin(url, "?lang=en"))
     expect(find("#language")).to_be_visible()
     page.wait_for_function("document.images[0].naturalWidth > 0 && !!getComputedStyle(document.body).getPropertyValue('--ink')")
     # A static host only supplies the initial files. Edits and imports must
     # keep working even when the host is unavailable after startup.
     if find('script[src*="blazor.webassembly"]').count():
+        # The clipboard module loads asynchronously after the form first appears.
+        page.wait_for_function("""performance.getEntriesByType('resource').some(
+            r => r.name.endsWith('/grid.js') && r.decodedBodySize > 0)""")
         page.context.set_offline(True)
     for locale in ("en-US", "ja-JP"):
         if locale == "ja-JP":
             find("#language").click()
         expect(find(f"[lang={locale}]")).to_be_visible()
+        expect(find("html")).to_have_attribute("lang", locale[:2])
         for width in (390, 768, 1280, 1920):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, locale)
+    check_review(page)
     page.set_viewport_size({"width": 1280, "height": 900})
 
     def change(target, value):
