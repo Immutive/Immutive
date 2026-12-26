@@ -1,6 +1,9 @@
 import { connect } from './channel.mjs';
 
-const channel = connect(new URL('./worker.mjs', import.meta.url));
+// Keep the catalogue wire format in sync even when the previous worker is cached.
+const worker = new URL('./worker.mjs', import.meta.url);
+worker.search = new URL(import.meta.url).search;
+const channel = connect(worker);
 const utf8 = new TextEncoder();
 
 export function stop() { channel.stop(); }

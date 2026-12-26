@@ -17,7 +17,7 @@ internal sealed class Store(IJSObjectReference client, Catalog catalog, string t
         IJSObjectReference? module = null;
         try
         {
-            module = await js.InvokeAsync<IJSObjectReference>("import", "./storage/client.mjs");
+            module = await js.InvokeAsync<IJSObjectReference>("import", "./storage/client.mjs?rows=2");
             var state = await module.InvokeAsync<string>("ready");
             if (state == "busy")
                 throw new InvalidDataException("Orders are already open in another tab. Close it and reload.");
