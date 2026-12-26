@@ -79,13 +79,14 @@ def fetch(minimum, checksum):
 def minimum_package(root, minimum, current, external=None, digest=None):
     order(minimum)
     name = f"{PACKAGE}.{minimum}.nupkg"
-    if current.name != name and external is None:
-        if digest is None:
-            configured = os.getenv("IMMUTIVE_INVARIANTS_MINIMUM_SHA256")
-            reviewed = RELEASE_PINS.get(minimum)
-            if configured and reviewed and configured != reviewed:
-                raise ValueError("Configured and reviewed dependency hashes conflict")
-            digest = reviewed or configured
+    if current.name == name:
+        return external, digest
+    reviewed = RELEASE_PINS.get(minimum)
+    if digest is None and external is None:
+        digest = os.getenv("IMMUTIVE_INVARIANTS_MINIMUM_SHA256") or reviewed
+    if reviewed and digest != reviewed:
+        raise ValueError("Configured and reviewed dependency hashes conflict")
+    if external is None:
         data = fetch(minimum, digest)
         folder = root / "reviewed"
         folder.mkdir(parents=True)

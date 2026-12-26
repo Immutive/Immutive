@@ -67,6 +67,6 @@ python3 eng/route.py --candidate immutability --version 1.0.0 \
 
 `eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。現行版と最低版が同じときは今作ったパッケージを使う。版が分かれるときは、[版別の確認済み SHA-256](../eng/floor.py) または `IMMUTIVE_INVARIANTS_MINIMUM_SHA256` で取得内容を照合する。両方あれば一致を要求する。プレリリースは GitHub Releases、安定版は NuGet.org（404 の場合だけ GitHub Releases）から取得する。確認値の欠落や不一致では停止する。
 
-オフラインで試すには、検証済みの最低版を `--minimum-file`、確認済み SHA-256 を `--minimum-sha256` で指定する。未公開の版にはこの方法を使う。
+オフラインで試すには、検証済みの最低版を `--minimum-file`、確認済み SHA-256 を `--minimum-sha256` で指定する。未公開の版にはこの方法を使う。版別の確認値がある場合は手動の指定にも同じ値を要求する。
 
 [混合版の利用試験](../eng/mixed_trial.py)では最低版・直接参照での上位版・再コンパイルなしでの上位版を net10.0 と net11.0 で検証する。最低版と現行版が同じ間は隔離した一時領域で同一ソースのパッチ版を作る。実装の異なる将来版の適合性はその都度検証する。
