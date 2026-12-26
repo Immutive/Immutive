@@ -22,6 +22,14 @@
 
 ## 両 OS で検査する候補を一つに固定する
 
+リリース用の一式を手元で照合する場合は、リポジトリ直下で次のコマンドを実行する。引数には検証済みの 1.0.0、同じコミットで作成した配布用ディレクトリ、作成ジョブが記録した `release.json` の SHA-256 を渡す。製品の `artifacts` に既存の nupkg がある場合は別のクリーンな作業場所を使う。
+
+```sh
+python3 -B eng/vc_parity.py "$BASELINE" --release "$BUNDLE" "$MANIFEST_SHA256"
+```
+
+製品・版・コミット・ハッシュを照合し、ソースのビルド、テスト、カバレッジ測定を維持したまま、配布物をそのまま API 比較と利用側の検査に使う。入力が不正な場合や検査後の nupkg が配布物と異なる場合は失敗する。このコマンドはタグ作成や公開を行わない。
+
 [別ビルドでの比較](https://github.com/Immutive/Immutive/actions/runs/51069381053/job/157688321107)では、同じソースと版でも nupkg、3 DLL、3埋込 PDB、生の nuspec が不一致。改行を LF に揃えた nuspec だけが一致した。PDB を含む DLL の差だけから、実行コードの相違を断定できない。
 
 通常の検査では Linux で全検査を通過した1個の候補とハッシュを同一 CI 実行の一時成果物 `verified-linux-input`（保持1日）として Windows へ渡す。Windows は復元前に版、コミット、SHA-256 と個別の内容を照合し、再 pack せずに .NET Framework 4.8、4.7.2 向けコンパイル、Roslyn 4.8、.NET 10 の利用例、トリミングと Native AOT を確認。検査後は両 OS の [9項目](../eng/vc_hashes.py) がすべて一致しなければ失敗する。手動起動した Windows 単独ビルドは再現性の調査専用。

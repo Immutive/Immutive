@@ -310,11 +310,24 @@ FloatingPointConsumer.Verify(condition =>
     print("Isolated package consumer passed.", flush=True)
 
 
+def prepare_package(version: str, release_package: Path | None) -> None:
+    if release_package is None:
+        run("dotnet", "pack", str(RUNTIME_PROJECT), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",
+            "-o", str(ARTIFACTS), "-warnaserror", f"-p:PackageReadmePython={sys.executable}")
+        return
+    require(release_package.name == f"{PACKAGE_ID}.{version}.nupkg" and release_package.is_file()
+            and not release_package.is_symlink(), "Expected the release package for this project version.")
+    require(not any(ARTIFACTS.glob("*.nupkg")), "Use a clean package feed for release validation.")
+    with (ARTIFACTS / release_package.name).open("xb") as output:
+        output.write(release_package.read_bytes())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Run repository and Python harness checks without invoking .NET.")
     mode.add_argument("--package-only", action="store_true", help="Check an already built package and its isolated consumer.")
+    mode.add_argument("--release-package", type=Path, help="Run the full checks with this release package instead of packing again.")
     mode.add_argument("--legacy", action="store_true", help="On Windows, validate the packed portable asset with .NET Framework and the minimum compiler host.")
     parser.add_argument("--nuget-config", type=Path, help="Explicit restore configuration for the repository and API compatibility tool.")
     parser.add_argument("--baseline", type=Path, help="Previously released package for an explicit API comparison; never compares a package with itself.")
@@ -439,10 +452,8 @@ def main() -> int:
                     require(False, "TRX contains test failures despite a zero test process exit code.")
                 require(not regressions, "Coverage regressed: " + "; ".join(regressions))
                 report["steps"].append(phase)
-                phase = "pack"
-                run("dotnet", "pack", str(RUNTIME_PROJECT), "-c", "Release", "--no-build", "--no-restore", "-m:1", "-nr:false",
-                    "-o", str(ARTIFACTS), "-warnaserror",
-                    f"-p:PackageReadmePython={sys.executable}")
+                phase = "release package" if args.release_package else "pack"
+                prepare_package(current, args.release_package)
                 report["steps"].append(phase)
             phase = "package assets"
             package = ARTIFACTS / f"{PACKAGE_ID}.{current}.nupkg"
@@ -467,7 +478,7 @@ def main() -> int:
             if baseline:
                 report["steps"].append(phase)
             phase = "package consumer"
-            check_consumer(current)
+            check_consumer(current, expected_package=args.release_package)
             report["steps"].append(phase)
             report["package_sha256"] = hashlib.sha256(package.read_bytes()).hexdigest()
         report["status"] = "passed"
