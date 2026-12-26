@@ -48,7 +48,7 @@ public partial class EditSession<T, TFields> where T : class
 
     private void Edited()
     {
-        InvalidateCheck();
+        if (AsyncState is not (EditCheckState.Disabled or EditCheckState.Required)) InvalidateCheck();
         if (position != null && history != null)
         {
             while (position.Next != null) history.RemoveLast();

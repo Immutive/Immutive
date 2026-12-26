@@ -10,4 +10,6 @@ Generated editors apply declared validation rules by default. You can add `Valid
 
 Select a keyed row with `edit.Fields.Items.ByKey("A")` or a scalar in a list with `edit.Fields.Values.ByIndex(1)`. Indices start at zero and follow the current storage order of the draft.
 
+Use `Batch` to change a parent and several rows together. An exception restores the previous draft. If external conditions change, call `Refresh()`. Even if the batch rolls back, run any configured async check again with `ValidateAsync()` before saving.
+
 With `[GenerateInvariantFactory]`, the generated editor rebuilds through `Create`. Disabling draft validation or confirming warnings cannot bypass the factory. Inspect the `InvariantException` returned by `TryBuild` if construction fails.

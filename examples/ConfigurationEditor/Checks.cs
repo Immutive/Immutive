@@ -1,4 +1,5 @@
 using System.Text;
+using Immutive.StructuralView.Editing;
 
 namespace ConfigurationEditor;
 
@@ -62,29 +63,54 @@ internal static class Checks
         }
         Require(!book.CanUndo && book.PlanRuns == 3, "History capacity");
 
+        await Reallocate(Require);
+        await ParentChanges(Require);
+        Console.WriteLine($"Passed {passed} document, history, diagnostic and commit checks.");
+    }
+
+    private static async Task Reallocate(Action<bool, string> require)
+    {
+        var book = new Revisions();
+        var original = book.Current;
         var edit = Draft.StructureSchema.BeginEdit(original.Edit());
         edit.EnableHistory(10);
         int attempts = 0;
         Task<Draft?> Save(Draft draft, CancellationToken token)
         {
             attempts++;
-            return Task.FromResult(Settings.Accept(draft) is null ? null : draft);
+            if (Settings.Accept(draft) is not { } accepted) return Task.FromResult<Draft?>(null);
+            if (attempts == 2) return Task.FromResult<Draft?>(null); // Simulate one failed write.
+            book.Apply(accepted);
+            return Task.FromResult<Draft?>(draft);
         }
 
         edit.Fields.Pool.Capacity.Set(5);
-        Require(!await edit.CommitAsync(Save) && edit.HasChanges && edit.Original.Pool.Capacity == 10, "Rejected commit");
-        edit.Batch(f =>
-        {
-            f.Queues.ByKey(1).Slots.Set(3);
-            f.Queues.ByKey(2).Slots.Set(1);
-        });
-        Require(edit.Undo() && edit.Fields.Queues.ByKey(1).Slots.Value == 5 && edit.Redo(), "Atomic change");
-        Require(!await edit.CommitAsync((_, _) => Task.FromResult<Draft?>(null)) &&
-            edit.HasChanges && edit.Original.Pool.Capacity == 10, "Failed write retains draft");
-        Require(await edit.CommitAsync(Save) && attempts == 2 && !edit.HasChanges &&
-            Settings.Accept(edit.Original)?.Pool.Allocated == 4 && original.Pool.Allocated == 8, "Retry");
-        await ParentChanges(Require);
-        Console.WriteLine($"Passed {passed} document, history, diagnostic and commit checks.");
+        require(!await edit.CommitAsync(Save) && attempts == 1 && edit.HasChanges && book.Revision == 0,
+            "Publication rejects eight slots at a capacity of five");
+        edit.ValidateWith(f => DraftRules.Validate(f, false));
+        var limit = edit.Fields.Pool.Capacity;
+        var first = edit.Fields.Queues.ByKey(1).Slots;
+        var second = edit.Fields.Queues.ByKey(2).Slots;
+        static EditCell Bind(EditField<int> field) => field.Bind(() => new(EditMode.Editable),
+            value => value.ToString(), text => (int.TryParse(text, out int n), n));
+        var range = new EditRange([[Bind(limit), Bind(first), Bind(second)]]);
+        foreach (var text in new[] { "4\t3\t?", "4\t3\t2" })
+            require(edit.Paste(range, text) == PasteResult.Invalid && !edit.HasInvalidInput &&
+                (limit.Value, first.Value, second.Value) == (5, 5, 3) &&
+                edit.Problems.Single().Target == limit.Problem("").Target, "Keep the previous draft and diagnostics");
+
+        // After the first two cells, 3 + 3 still exceeds 4. The last cell restores validity.
+        require(edit.Paste(range, "4\t3\t1") == PasteResult.Applied && edit.Problems.Count == 0 &&
+            edit.Undo() && (limit.Value, first.Value, second.Value) == (5, 5, 3) &&
+            edit.Redo() && (limit.Value, first.Value, second.Value) == (4, 3, 1), "One undo for all three fields");
+        require(!await edit.CommitAsync(Save) && attempts == 2 &&
+            edit.HasChanges && edit.Original.Pool.Capacity == 10 && book.Revision == 0 && book.PlanRuns == 1,
+            "Failed write retains the draft without dispatching it");
+        require(await edit.CommitAsync(Save) && attempts == 3 && !edit.HasChanges && !edit.CanUndo &&
+            book.Revision == 1 && book.PlanRuns == 2 && book.DispatchOrder.SequenceEqual([1, 1, 1, 2]) &&
+            book.Current.Pool is { Capacity: 4, Allocated: 4 } && original.Pool.Allocated == 8 &&
+            Documents.Import(Documents.Export(book.Current)) == Settings.Accept(edit.Original),
+            "Retry publishes one complete revision shared by the editor, dispatch plan and JSON");
     }
 
     private static async Task ParentChanges(Action<bool, string> require)

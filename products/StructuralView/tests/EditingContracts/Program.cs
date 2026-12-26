@@ -542,6 +542,55 @@ static async Task CheckLifecycle(Shipment original)
         "Explicit reload resets history");
     Reject(() => price.Set(22m));
     session.Fields.Fee.Set(10m);
+    // Rolling back an edit cannot roll back a change in external conditions.
+    foreach (bool refresh in new[] { false, true })
+    foreach (string finish in new[] { "before", "during", "after" })
+    {
+        var approval = new TaskCompletionSource<IReadOnlyList<EditProblem>>();
+        session.ValidateWithAsync((_, _) => approval.Task);
+        if (finish == "before") approval.SetResult([]);
+        var checking = session.ValidateAsync();
+        int prior = count;
+        var fee = session.Fields.Fee;
+        var rejected = new EditRange([[Number(fee)]]);
+        Check(session.Paste(rejected, "?") == PasteResult.Invalid && count == prior &&
+            session.AsyncState == (finish == "before" ? EditCheckState.Completed : EditCheckState.Pending),
+            "A rejected paste without a refresh keeps the existing check");
+        var observed = new List<decimal>();
+        void Observe(object? sender, EventArgs args) => observed.Add(fee.Value);
+        session.Changed += Observe;
+        try
+        {
+            session.Batch(f =>
+            {
+                f.Fee.Set(20m);
+                if (refresh) session.Refresh();
+                if (finish == "during")
+                {
+                    approval.SetResult([]);
+                    Check(checking.IsCompleted && observed.Count == 0, "Do not publish an intermediate fee");
+                }
+                throw new FormatException("Rejected import");
+            });
+            throw new Exception("Expected the import failure");
+        }
+        catch (FormatException) { }
+        if (finish == "after") approval.SetResult([]);
+        await checking;
+        session.Changed -= Observe;
+        Check((refresh || finish != "before" ? observed is [10m] : observed.Count == 0) &&
+            fee.Value == 10m && session.CanUndo, "Notify once on the restored draft only when validation changes");
+        Check(session.AsyncState == (refresh ? EditCheckState.Required : EditCheckState.Completed),
+            "Only a refresh invalidates approval on rollback");
+        if (refresh)
+            Check(!await session.CommitAsync((_, _) => throw new Exception("Saved with obsolete approval")),
+                "Recheck after rollback");
+    }
+    int beforeRefresh = count;
+    session.Batch(_ => session.Refresh());
+    Check(count == beforeRefresh + 1 && session.Undo() && session.Fields.Fee.Value == 99m &&
+        !session.CanUndo && session.Redo() && session.Fields.Fee.Value == 10m,
+        "Refresh and rejected batches leave only the original fee change in history");
     var reply = new TaskCompletionSource<IReadOnlyList<EditProblem>>();
     session.ValidateWithAsync((_, _) => reply.Task);
     var first = session.ValidateAsync();

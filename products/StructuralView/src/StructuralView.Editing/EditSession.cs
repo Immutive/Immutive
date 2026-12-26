@@ -121,6 +121,13 @@ public partial class EditSession<T, TFields> where T : class
     public event EventHandler? Changed;
     private void Notify()
     {
+        // An awaited check can resume inline during a batch. Publish only its final draft.
+        // 検査の継続が一括編集中に同期実行されても、途中の下書きは通知しない。
+        if (draft.Batching)
+        {
+            draft.BatchNotify = true;
+            return;
+        }
         if (completed is { } last && (last.Draft != draft || last.Revision != draft.Revision)) completed = null;
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -180,10 +187,10 @@ public partial class EditSession<T, TFields> where T : class
     /// <summary>Reevaluate dependent view state after external conditions change.</summary>
     public void Refresh()
     {
+        completed = null;
         cleanRows?.Clear();
         previewRules?.Clear();
         draft.Revision++;
-        if (draft.Batching) return;
         InvalidateCheck();
         Notify();
     }
@@ -221,20 +228,23 @@ public partial class EditSession<T, TFields> where T : class
         var saved = draft.Root?.Copy();
         var revision = draft.Revision;
         draft.BatchEdited = false;
+        draft.BatchNotify = false;
         draft.Batching = true;
         try { update(Fields); }
         catch
         {
             draft.Root = saved;
             draft.Revision = revision;
+            draft.BatchEdited = false;
             throw;
         }
-        finally { draft.Batching = false; }
-        if (draft.BatchEdited) Edited();
-        else if (draft.Revision != revision)
+        finally
         {
-            InvalidateCheck();
-            Notify();
+            // Roll back local edits, never a change in external conditions.
+            // 下書きを戻しても、外部条件の変更による再検査は取り消さない。
+            draft.Batching = false;
+            if (draft.BatchEdited) Edited();
+            else if (draft.BatchNotify) Notify();
         }
     }
 
