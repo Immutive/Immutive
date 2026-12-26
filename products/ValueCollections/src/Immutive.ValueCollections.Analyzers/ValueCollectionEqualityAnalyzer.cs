@@ -111,7 +111,10 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
                 declaration.Name is "Build" or "ToValueList" or "ToValueArray";
         if (owner.Name is "ValueCollectionFactories" or "SpecializedFactories")
             return IsCollectionType(returnType, marker) && declaration.Name.StartsWith("Create", System.StringComparison.Ordinal);
-        if (!declaration.IsExtensionMethod || owner.Name is not ("ValueCollectionExtensions" or "SpecializedExtensions"))
+        if (owner.Name == "ValueMultiSet" && declaration.Name is "Create" or "CreateInterface")
+            return IsCollectionType(returnType, marker);
+        if (!declaration.IsExtensionMethod || owner.Name is not ("ValueCollectionExtensions" or "SpecializedExtensions" or
+            "ValueLookup" or "ValueMultiSet" or "ValueBufferExtensions"))
             return false;
         if (declaration.Name == "ToBuilder") return IsBuilderType(returnType, marker);
         return IsCollectionType(returnType, marker) && declaration.Name is
@@ -119,7 +122,8 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             "ToValueSet" or "ToValueHashSet" or "ToValueSortedSet" or "ToValueFrozenSet" or
             "ToValueDictionary" or "ToValueHashDictionary" or "ToValueSortedDictionary" or
             "ToValueSortedArrayDictionary" or "ToValueFrozenDictionary" or "ToValueOrderedDictionary" or
-            "ToValueDeque" or "ToValueMultiMap" or "ToValuePriorityQueue";
+            "ToValueDeque" or "ToValueMultiMap" or "ToValuePriorityQueue" or
+            "ToValueLookup" or "ToValueMultiSet" or "SelectToValueArray";
     }
 
     private static bool IsBuilderType(ITypeSymbol type, INamedTypeSymbol marker)
@@ -128,7 +132,8 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             SymbolEqualityComparer.Default.Equals(named.ContainingNamespace, marker.ContainingNamespace) &&
             named.Name is "ValueListBuilder" or "ValueSetBuilder" or "ValueDictionaryBuilder" or
                 "ValueOrderedDictionaryBuilder" or "ValueStackBuilder" or "ValueQueueBuilder" or
-                "ValueDequeBuilder" or "ValueMultiMapBuilder" or "ValuePriorityQueueBuilder";
+                "ValueDequeBuilder" or "ValueMultiMapBuilder" or "ValuePriorityQueueBuilder" or
+                "ValueLookupBuilder" or "ValueMultiSetBuilder";
 
     private static void AnalyzeTuple(OperationAnalysisContext context, INamedTypeSymbol marker)
     {

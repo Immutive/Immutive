@@ -34,6 +34,17 @@ internal static class AnalyzerValidCases
         var copyBuilder = snapshot.ToBuilder();
         copyBuilder.Add(2);
     }
+    internal static void ValidGroups(int[] items, ValueLookupBuilder<int, int> lookup, ValueMultiSetBuilder<int> bag)
+    {
+        lookup.AddRange(0, items);
+        bag.AddRange(items);
+        _ = lookup.Build();
+        _ = bag.Build();
+        _ = items.ToValueLookup(x => x);
+        _ = items.ToValueMultiSet();
+        _ = items.SelectToValueArray(x => x);
+        _ = ValueMultiSet.Create<int>(items);
+    }
     internal static bool ExplicitEquality(IValueList<int> left, IValueList<int> right)
         => object.Equals(left, right) || object.ReferenceEquals(left, right);
     internal static bool NullComparison(IValueList<int> value) => value == null;
@@ -63,6 +74,42 @@ internal static class AnalyzerValidCases
 """
 
 MISUSES = {
+    "IgnoredCreationLookup.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationLookup
+{
+    internal static void Create(int[] items) { items.ToValueLookup(x => x); }
+}
+""",
+    "IgnoredCreationMultiSet.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationMultiSet
+{
+    internal static void Create(int[] items) { items.ToValueMultiSet(); }
+}
+""",
+    "IgnoredCreationProjection.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationProjection
+{
+    internal static void Create(int[] items) { items.SelectToValueArray(x => x); }
+}
+""",
+    "IgnoredCreationMultiSetFactory.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationMultiSetFactory
+{
+    internal static void Create(int[] items) { ValueMultiSet.Create<int>(items); }
+}
+""",
+    "IgnoredCreationLookupBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationLookupBuilder
+{
+    internal static void Create(ValueLookupBuilder<int, int> builder) { builder.Build(); }
+}
+""",
+    "IgnoredCreationMultiSetBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationMultiSetBuilder
+{
+    internal static void Create(ValueMultiSetBuilder<int> builder) { builder.Build(); }
+}
+""",
     "IgnoredCreationBuilder.cs": """using Immutive.ValueCollections;
 internal static class IgnoredCreationBuilder
 {
