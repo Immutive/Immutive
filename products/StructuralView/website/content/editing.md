@@ -148,6 +148,8 @@ The sample simulates confirmation. Its in-memory `Save` rejects the first call a
 
 Return the actual accepted snapshot, including server corrections. Success resets history and replaces `edit.Original`. Reacquire bindings. The initial `original` stays (9, 17).
 
+Changing a child’s end time may reveal a missed parent deadline only when the factory runs. With validation enabled, a commit or `ValidateAsync` stops before saving or contacting the remote validator. The failure stays visible until the next edit. The exception lacks the full path, so `Validation.Issues` targets `$` and `Problems` has an empty `Target`. Show `GetMessage(culture)` in the form’s error summary.
+
 <details><summary>Construction exceptions, conflicts and retries</summary>
 <p><code>TryBuild</code> reports unconverted text with false and a <code>FormatException</code> in the error output. For models with <a href="../invariants/#create">checked factories</a>, construction still checks invariants with <code>validation: false</code>. A violation makes <code>TryBuild</code> return false with an <code>InvariantException</code> in the error output. The save callback does not run. The optional <code>expected</code> predicate converts selected construction exceptions to false. Others propagate.</p>
 <p>A false commit can occur before storage runs. Check whether your callback ran. An <a href="#external">external update or unfinished required check</a> blocks both methods. Cancellation and unexpected exceptions can propagate. Failure leaves the draft intact. Check the stored revision before retrying an uncertain write. The app owns authorization, server validation, conflicts and durability. <a href="{{github}}/examples/EditingStorage/ShipmentFile.cs">File example</a>.</p>

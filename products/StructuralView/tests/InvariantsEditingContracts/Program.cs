@@ -241,10 +241,51 @@ Check(!schedule.TryBuild(out var invalidPlan, out var parentFailure) && invalidP
     parentFailure is InvariantException { Violations: [{ Code: "WithinDeadline", Members: ["Window", "Deadline"] }] } &&
     !await schedule.CommitConfirmedAsync((_, _) => throw new Exception("Saved past the deadline")) &&
     ReferenceEquals(schedule.Original, plan), "Check the new child against the parent before saving");
+Check(!DeliveryPlan.TryCreate(DeliveryWindow.Create(10, 40), 20, out _, out var deadlineErrors) &&
+    schedule.Validation is { IsValid: false, Issues: [{ Code: "WithinDeadline", Warning: false, Targets: ["$"] }] } &&
+    schedule.Problems is [{ Code: "WithinDeadline", Target: "" } rejectedPlan] &&
+    new[] { ja, en }.All(language => rejectedPlan.GetMessage(language) == deadlineErrors.Single().GetMessage(language) &&
+        schedule.Validation.Issues.Single().GetMessage(language) == rejectedPlan.GetMessage(language)),
+    "An invariant rejected during construction must remain visible after the failed commit");
 schedule.Fields.Deadline.Set(40);
+Check(schedule.Problems.Count == 0, "Invalidate construction errors when the draft changes");
 Check(await schedule.CommitAsync((value, _) => Task.FromResult<DeliveryPlan?>(value)) &&
     schedule.Original is { Window.End: 40, Deadline: 40 } && plan is { Window.End: 20, Deadline: 20 },
     "Commit both levels together, preserving the old snapshot");
+
+var queued = DeliveryPlan.StructureSchema.BeginEdit(plan);
+int remoteCalls = 0;
+queued.ValidateWithAsync((_, _) =>
+{
+    remoteCalls++;
+    return Task.FromResult<IReadOnlyList<EditProblem>>([]);
+});
+queued.Fields.Window.End.Set(40);
+await queued.ValidateAsync();
+Check(queued.AsyncState == EditCheckState.Required && remoteCalls == 0 &&
+    queued.Problems is [{ Code: "WithinDeadline", Target: "" }] && queued.Validation?.IsValid == false,
+    "Report construction failures before requesting remote validation");
+queued.Fields.Window.End.Revert();
+Check(queued.Problems.Count == 0, "Reverting must discard the rejected build");
+queued.Fields.Window.End.Set(19);
+await queued.ValidateAsync();
+Check(queued.AsyncState == EditCheckState.Completed && remoteCalls == 1 && queued.Validation!.IsValid,
+    "Only a repaired draft reaches the remote validator");
+
+var warned = DeliveryPlan.StructureSchema.BeginEdit(plan);
+warned.Fields.Window.End.Set(95);
+Check(!await warned.CommitAsync((_, _) => throw new Exception("Saved before confirmation")),
+    "Pause for warning confirmation");
+var beforeBuild = warned.Validation!;
+warned.ValidateWithAsync((_, _) => throw new Exception("Sent rejected plan"));
+await warned.ValidateAsync();
+Check(beforeBuild.Issues is [{ Code: "Short", Warning: true }] &&
+    warned.Validation?.Issues is [{ Code: "Short" }, { Code: "WithinDeadline" }],
+    "A failed build must not change an earlier validation result");
+
+await Capacity.Check();
+Check(StructureSchema.From<OrdinaryLimit>("ordinary").Validate(new OrdinaryLimit(0)).Issues.Single().GetMessage(ja) ==
+    "Choose between 1 and 64.", "Keep the supplied fallback for ordinary DataAnnotations");
 
 var (booked, shipped) = await Consignment.CheckEdit();
 foreach (bool generated in new[] { true, false })

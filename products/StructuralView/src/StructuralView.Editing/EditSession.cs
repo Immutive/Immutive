@@ -270,6 +270,14 @@ public partial class EditSession<T, TFields> where T : class
     public Task<bool> CommitConfirmedAsync(Func<T, CancellationToken, Task<T?>> save,
         CancellationToken cancellationToken = default) => CommitCore(save, true, cancellationToken);
 
+    private bool RememberFailure(EditValidation<T>? validation, Exception? error)
+    {
+        if (validation == null || error is not Immutive.Invariants.InvariantException rejected) return false;
+        validation.Reject(rejected);
+        completed = (draft, draft.Revision, validation);
+        return true;
+    }
+
     private async Task<bool> CommitCore(Func<T, CancellationToken, Task<T?>> save,
         bool confirmed, CancellationToken cancellationToken)
     {
@@ -292,7 +300,11 @@ public partial class EditSession<T, TFields> where T : class
                 completed = (draft, draft.Revision, check);
                 return false;
             }
-            if (!TryBuild(out var candidate, out _)) return false;
+            if (!TryBuild(out var candidate, out var error))
+            {
+                RememberFailure(check, error);
+                return false;
+            }
             if (check != null)
             {
                 completeValidation!(check, candidate);

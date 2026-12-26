@@ -24,4 +24,5 @@
   <data name="Label_NotEmpty" xml:space="preserve"><value>荷札名を入力してください。</value></data>
   <data name="ParcelLabel_Alias_MissingAlias" xml:space="preserve"><value>別名 {alias} が必要です。</value></data>
   <data name="ParcelSize_Height_Range" xml:space="preserve"><value>{0}は{2}以下、{1}以上</value></data>
+  <data name="DeliveryPlan_WithinDeadline" xml:space="preserve"><value>配送期限を確認してください。</value></data>
 </root>

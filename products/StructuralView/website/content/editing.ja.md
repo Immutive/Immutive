@@ -148,6 +148,8 @@
 
 保存関数はサーバー側の補正も含め、保存先が受け入れたモデルを返します。成功すると履歴が消え、`edit.Original` が更新されます。項目を取り直してください。最初に渡した `original` は (9, 17) のままです。
 
+例えば、子の終了時刻を変えると、親の期限超過が構築時に初めて分かる場合があります。検証を有効にしていると、確定処理や `ValidateAsync` は保存や外部検査の前に止まり、次の編集まで違反を表示できます。例外には親子の経路がないため、`Validation.Issues` の対象は `$`、`Problems` の `Target` は空文字です。画面全体のエラー欄に `GetMessage(culture)` を表示します。
+
 <details><summary>構築時の例外、競合、再試行の注意点</summary>
 <p>未変換の入力があると <code>TryBuild</code> は false を返し、エラー出力に <code>FormatException</code> が入ります。<a href="../invariants/#create">検証付きファクトリ</a>を使うモデルでは、<code>validation: false</code> でも不変条件を検証します。違反時は <code>TryBuild</code> が false を返し、エラー出力に <code>InvariantException</code> が入ります。保存関数は呼ばれません。<code>expected</code> で指定した構築時の例外も false にできます。ほかの例外は呼び出し側に伝わります。</p>
 <p>保存関数を呼ぶ前に確定が false になることがあります。呼び出しの有無も確認します。<a href="#external">外部更新や必須の検査の未完了</a>ではどちらの確定も止まります。キャンセルや予期しない例外は呼び出し側に伝わる場合があります。失敗しても下書きは残ります。書き込みが完了した可能性があれば再試行前に保存先の版を確認します。認可、サーバーでの再検証、競合検出、永続化はアプリが担当します。<a href="{{github}}/examples/EditingStorage/ShipmentFile.cs">ファイル保存の例</a>。</p>

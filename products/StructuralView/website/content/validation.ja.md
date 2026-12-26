@@ -77,7 +77,7 @@ dotnet run --project website/validation
 
 {{code:validationMessages}}
 
-同じ[違反](../api/structureviolation/)から「開始時刻は終了時刻より前にしてください。」と「Start must precede end.」が得られます。[`GetMessage`](../api/structureviolation/#member-getmessage) は翻訳が見つからなければ `Message` を返します。
+同じ[違反](../api/structureviolation/)から「開始時刻は終了時刻より前にしてください。」と「Start must precede end.」が得られます。[`GetMessage`](../api/structureviolation/#member-getmessage) は通常、翻訳が見つからなければ `Message` を返します。生成ファクトリを使うモデルの必須・範囲検査では、翻訳がない場合や書式が不正な場合、単独の生成時と同じ `RequiredAttribute` または `RangeAttribute` を返します。
 
 [Model.cs]({{github}}/website/sample/Model.cs) で `[assembly: StructureDisplayResource(typeof(Labels))]` を指定し、[既定言語]({{github}}/website/sample/Labels.resx)と[日本語]({{github}}/website/sample/Labels.ja.resx)に次のキーを用意します。
 

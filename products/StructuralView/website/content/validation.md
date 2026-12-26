@@ -77,7 +77,7 @@ Use `nameof` with CLR member names in parameter order. Match types exactly and g
 
 {{code:validationMessages}}
 
-The same [violation](../api/structureviolation/) yields “Start must precede end.” and “開始時刻は終了時刻より前にしてください。” [`GetMessage`](../api/structureviolation/#member-getmessage) falls back to `Message` if no translation resolves.
+The same [violation](../api/structureviolation/) yields “Start must precede end.” and “開始時刻は終了時刻より前にしてください。” [`GetMessage`](../api/structureviolation/#member-getmessage) normally falls back to `Message` if no translation resolves. For required and range checks on models with a generated factory, a missing or malformed template returns `RequiredAttribute` or `RangeAttribute`, matching standalone construction.
 
 [Model.cs]({{github}}/website/sample/Model.cs) declares `[assembly: StructureDisplayResource(typeof(Labels))]`. The [default]({{github}}/website/sample/Labels.resx) and [Japanese]({{github}}/website/sample/Labels.ja.resx) resources use these keys.
 
