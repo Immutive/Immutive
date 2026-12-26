@@ -134,6 +134,16 @@ class NuGetTests(TestCase):
                 check_published(app, feed, self.version)
             (app / "coreclr.dll").touch()
             check_published(app, feed, self.version)
+            # Keep the same-version archive in the feed. The client must load the selected floor.
+            # 同じ版が取得元にあっても、実行する DLL は指定した依存下限と照合する。
+            minimum = "1.0.0-alpha.1"
+            with ZipFile(feed / f"{INVARIANTS}.{minimum}.nupkg", "w") as archive:
+                archive.writestr(f"lib/net10.0/{INVARIANTS}.dll", b"minimum")
+            with self.assertRaisesRegex(ValueError, "Invariants"):
+                check_published(app, feed, self.version, invariants_version=minimum)
+            (app / (INVARIANTS + ".dll")).write_bytes(b"minimum")
+            check_published(app, feed, self.version, invariants_version=minimum)
+            (app / (INVARIANTS + ".dll")).write_bytes(b"data")
             (app / (NAME + ".Wpf.dll")).write_bytes(b"replaced")
             with self.assertRaisesRegex(ValueError, "Wpf"):
                 check_published(app, feed, self.version)

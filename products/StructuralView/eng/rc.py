@@ -66,7 +66,7 @@ def verify_consumers(source, home, feed, selected, floor):
     shutil.copytree(feed, local)
     shutil.copy(floor, local)
     editing(local, selected.version, invariants_version=selected.minimum)
-    desktop(local, selected.version)
+    desktop(local, selected.version, invariants_version=selected.minimum)
 
 
 def build(source, name, version, output, floor_file=None):

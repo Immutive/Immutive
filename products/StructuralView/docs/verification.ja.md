@@ -120,6 +120,20 @@ Windows 実機で 144 DPI を確認するときは `--check` を付けずに Pla
 
 OS の実測 DPI と文字拡大率は別に記録します。96 DPI での文字拡大では 144 DPI の表示を確認できません。人が聞く発話、物理タッチの操作感、Excel 自体の動作も自動検査の範囲外です。
 
+### 未公開の候補で 3 UI のグリッドを確認する
+
+[グリッドの受入範囲](design.ja.md#抽出した表を編集する)を確認するには、現在のコミットから作成した StructuralView 6 個と [Invariants の依存下限](../eng/products.json) 1 個の nupkg だけを `artifacts/grid-beta/feed` に置きます。Windows で製品のルートから実行します。最初のコマンドで例の出力を用意し、[次のコマンド](../site/check_grid_candidate.py)で候補のコミット、版、SHA-256 を記録します。各アプリは空のキャッシュに復元します。公開済みの下限パッケージとの組み合わせは別の検査です。
+
+```sh
+python site/build.py --components
+python site/check_grid_candidate.py artifacts/grid-beta/feed 1.0.0-beta.1
+```
+
+- [Windows の検査](../eng/verify_desktop.py)では .NET 10・11 で実行する前に、WinForms・WPF と依存先の計 6 DLL を各パッケージの内容と照合します。Invariants には専用の引数 `invariants_version` で下限版を指定します。
+- Blazor では [Playground](../site/Playground/Playground.csproj)、Playground.Core、Scenarios、EditingDomain の検査用コピーで製品への参照を候補版のパッケージ参照に替えます。生成器はパッケージに含まれます。`project.assets.json` で製品 5 件の種別がすべて `package` であること、版、復元したファイルの SHA-256、CSS・JavaScript を照合します。その出力で [Chromium の検査](../site/smoke.py)の `--components` と同じ操作を実行します。
+
+3 UI とも、同じ数量の注文を市区で並べ替え、市区の昇順で注文 8 を Osaka から Zurich に変更すると、表示順は 8、9、7 から 9、7、8 に変わり、保存順は 7、8、9 のままです。候補版の結果と未確認事項を [#11](https://github.com/Immutive/Immutive/issues/11) から [編集の統合受入](https://github.com/Immutive/Immutive/issues/9) に戻します。
+
 ## 項目の追加と評価を計測する
 
 [追加先ごとの計測](../tests/ExtensionScopes/Measurements.cs) を個別に実行できます。生成した型と手書き定義を使う通常のテストは、引数を付けずに実行します。
