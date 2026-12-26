@@ -8,6 +8,7 @@
     <SV>../../products/StructuralView/src</SV>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../ConfigurationEditor/SnapshotComparison.cs" Link="SnapshotComparison.cs" />
     <ProjectReference Include="$(SV)/StructuralView.Blazor/StructuralView.Blazor.csproj" />
     <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

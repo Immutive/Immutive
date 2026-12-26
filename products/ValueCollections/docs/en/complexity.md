@@ -74,6 +74,12 @@ Ordered storage uses a list of entries plus a key-to-position hash index. Middle
 
 `ValueOrderedDictionary` and its builder use a known input count to reserve capacity without enumerating to obtain that count. Repeated pairs with equivalent keys and equal values under the selected comparison policies are accepted as one entry, so buffer capacity can remain `c = O(m)` even when final `n` is much smaller than `m`. Inputs without a non-enumerated count start with empty buffers and grow with the number of distinct keys. `ValueOrderedDictionaryBuilder.Build()` reserves capacity from the current `Count` and copies the current entries into an independent snapshot; the builder keeps its own buffer capacity. See the [capacity selection implementation](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/OrderedMap.cs). Snapshot copies duplicate the entry list and position index independently. Single insertions reserve one additional slot.
 
+## Multiset
+
+For `m` occurrences, `d` distinct classes and `r` classes occurring at least three times, [ValueMultiSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueMultiSet.cs) stores `O(d)` entries. `Create` and `ToValueMultiSet` read the input once. They count the first two occurrences of each class in the tree, then accumulate further occurrences in an `O(r)` temporary hash table and update the tree once per such class. This can cost extra space when many classes occur exactly three times. Expected construction time is `O(m + d log(d + 1))`, with a conservative `O(m²)` collision bound. A concrete snapshot with the same comparer is reused in `O(1)`.
+
+`Count` and `DistinctCount` take `O(1)`. Membership, multiplicity, single updates and each builder addition take `H(d)`. The reusable builder updates the tree immediately, so a failed enumeration leaves the successfully counted prefix.
+
 ## Multimap and priority queue
 
 Both implementations are in [SpecializedCollections](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs).

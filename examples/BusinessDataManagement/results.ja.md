@@ -4,6 +4,29 @@
 
 **同じ商品の合計を一度検証し、全明細をまとめて保存できる。** 在庫40個のうち13個を別の注文に確保した場合、10個と17個を同時に発注できる。片方を18個に増やすと保存前に理由が分かり、確定済みの注文と在庫は変わらない。版が進めば自分の手元で成立する注文でも書き込みを拒否する。
 
+## 保存した明細を SKU 別に照合する
+
+**1回の集計には標準 LINQ を使い、在庫引当は現在の数量合算を維持する。** 例えば、20行に登場する商品の確保数は38個だった。`ValueMultiSet` が数えるのは出現回数で、数量とは異なる。明細を順序付きの不変値として渡すには `ValueLookup` が候補になる。今回の入力では既存の合成型より構築時の割当が99,040 B少なく、照合時間も短かった。画面と保存処理は変更していない。
+
+[比較コード](OrderIndexes.cs)で一時 SQLite に1,000注文を保存し、全件再読込した。900商品、各注文10行（先頭と末尾が同じ商品）、1行1～3個の合成データ。全方式が同じ10,000行から構築し、900キーと欠損1キーを照合。明細表（`groups`）では注文番号・行番号・SKU・数量を注文順、明細順に全行比較し、SKU ごとの合計を台帳の引当（全体19,900個）と照合した。行数表（`lines`）では SKU ごとの出現回数を照合した。結果はすべて一致した。
+
+| 対象 | 方式 | 構築 µs（対 LINQ） | 構築 B | 照合 µs（対 LINQ） | 照合 B |
+|---|---|---:|---:|---:|---:|
+| 明細 | LINQ ToLookup | 410.00（1.00倍） | 923,728 | 173.00（1.00倍） | 28,800 |
+| 明細 | GroupBy → ValueDictionary + ValueArray | 786.80（2.11倍） | 1,308,032 | 333.60（2.00倍） | 28,800 |
+| 明細 | ValueLookup | 855.55（2.07倍） | 1,208,992 | 208.60（1.21倍） | 28,800 |
+| 行数 | LINQ CountBy → Dictionary | 328.75（1.00倍） | 69,144 | 12.25（1.00倍） | 0 |
+| 行数 | CountBy → ValueDictionary | 495.10（1.61倍） | 85,120 | 38.80（3.21倍） | 0 |
+| 行数 | ValueMultiSet | 4,338.45（13.77倍） | 560,328 | 41.80（3.41倍） | 0 |
+
+[全測定値](order-indexes.csv)は下記環境の CPU 4、開発版 `d6d6106` に[比較コード](https://github.com/Immutive/Immutive/tree/2fff765470b24edb2975fbd0964352eec2c51d40b30edcc147e6ea33e9908f17/examples/BusinessDataManagement)を追加して測定。各方式で結果を確認し、予備3周後に実行順6通りを各3回、独立した3プロセスで反復。時間と同一スレッドの管理割当は54回の中央値、倍率は同じ周の LINQ に対する比の中央値。共有環境で明細表の LINQ 構築は291.2～4,213.3 µs、行数表の3プロセス別構築中央値は LINQ が161.90～348.55 µs、ValueMultiSet が2,893.90～4,606.55 µs。DB、入力配列の準備、保持量、更新、索引同士の値等価比較は対象外。LINQ の結果に値等価性は求めていない。
+
+### 同じ SKU を繰り返し数える費用
+
+[一括構築の変更](https://github.com/Immutive/Immutive/commit/19d416d020fcdc968952ffee13d98d51cbb6e26f6bd0e43718039117d260251d)では、3回目から一時辞書で数え、最後に種類ごとに1回だけ木に反映する。[同じ条件での再測定](order-indexes-batched.csv)で全件一致。上表と比べて `ValueMultiSet` の構築は4,338.45 → 1,625.35 µs（3プロセス別中央値1,617.95～1,664.60 µs）、560,328 → 185,984 B。照合は41.80 → 42.35 µs、両方0 B。変更前後は別の実行で、同じ周の LINQ に対する構築時間比の中央値は13.77 → 4.56倍。単発集計には引き続き LINQ を選ぶ。
+
+整数配列を先頭から Builder に追加し最後に1回 Build する従来の経路と、変更後の `ToValueMultiSet` の割当も比べた。3件中2種類は480 → 440 B。10,000件で `i % 種類数` を並べると全件一意と5,000種類はともに560,312 → 560,272 B、3,333種類では560,312 → 714,416 B。3回目の直後に終わる種類が多いと一時辞書の負担が上回る。いずれも入力作成を除き、予備2周後に順序を交替して12周。再利用する Builder 自体の動作は変えていない。
+
 ## 同じ版の注文を6接続で開く
 
 **同じ版の2接続目からは、全注文の再読込を省けた。** 1,001注文のうち50件を候補に出し、開いている注文がページ外なら追加で1件残す。画面はページ単位で操作でき、全体の在庫引当と古い版の保存拒否は維持する。
@@ -76,6 +99,9 @@ dotnet build -c Release -m:1 -p:EmitCompilerGeneratedFiles=true
 dotnet bin/Release/net10.0/BusinessDataManagement.dll --check
 for i in 1 2 3; do
   DOTNET_TieredCompilation=0 DOTNET_gcServer=0 DOTNET_PROCESSOR_COUNT=1 taskset -c 4 dotnet bin/Release/net10.0/BusinessDataManagement.dll --compare > "run-$i.csv"
+done
+for i in 1 2 3; do
+  DOTNET_TieredCompilation=0 DOTNET_gcServer=0 DOTNET_PROCESSOR_COUNT=1 taskset -c 4 dotnet bin/Release/net10.0/BusinessDataManagement.dll --compare collections > "indexes-$i.csv"
 done
 taskset -c 4 python3 verify.py
 ```
