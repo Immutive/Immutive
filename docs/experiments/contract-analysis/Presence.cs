@@ -98,26 +98,26 @@ internal static class Presence
             (set-option :timeout 2000)
             (declare-const idOK Bool)
             (declare-const missing Bool)
+            (declare-const poolMissing Bool)
             (declare-const meta Int)
             (declare-const n Int)
             (assert (or (= meta 0) (= meta 1) (= meta 3)))
             (assert (and (<= (- 1) n) (<= n 2147483647)))
             (define-fun next ((x Int) (y Int)) Int (ite (= x 1) y x))
-            (define-fun ready () Bool {(order ? "idOK" : "true")})
-            (define-fun outer () Int (ite ready (ite missing {(order ? 2 : 0)} meta) 0))
+            (define-fun outer () Int {(order ? "(ite idOK (ite missing 2 meta) 0)" : "(ite missing 0 (ite poolMissing 0 1))")})
             (define-fun initialized () Int (ite (> n 0) 1 0))
             (define-fun lengthCheck () Int (ite (= n (- 1)) 2 (ite (> n {guard.Limit}) 0 1)))
             (define-fun current () Int (next outer (next {Checks(guard)})))
             (define-fun swapped () Int (next outer (next {Checks(swapped)})))
-            (define-fun reached () Bool (and ready (not missing)))
-            (define-fun start () Bool (and reached (= meta 1)))
+            (define-fun reached () Bool (and {(order ? "idOK" : "true")} (not missing)))
+            (define-fun start () Bool (and reached {(order ? "(= meta 1)" : "(not poolMissing)")}))
             """);
 
         // Independent decision table. For each status, any deviation is a counterexample.
         string mismatch = $"""
             (or (distinct (= current 1) (and start (<= 1 n {limit})))
                 (distinct (= current 2) {(order ? "(and idOK missing)" : "false")})
-                (distinct (= current 3) (and reached (= meta 3)))
+                (distinct (= current 3) {(order ? "(and reached (= meta 3))" : "false")})
                 (distinct swapped (ite (and start (= n (- 1))) 2 current)))
             """;
         if (solver.Satisfiable(solver.Run($"(push) (assert {mismatch}) (check-sat)")))

@@ -4,8 +4,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-// Only the two array predicates in the application fixtures. The earlier checks
-// remain explicit assumptions of the prefix model, not inferred contracts.
+// Only the stored pool check and two array predicates in the application
+// fixtures. The earlier order checks remain assumptions of the prefix model.
 internal sealed record ArrayGuard(int Limit, bool LengthFirst)
 {
     private static readonly MetadataReference[] References = new[] {
@@ -56,7 +56,7 @@ internal sealed record ArrayGuard(int Limit, bool LengthFirst)
         {
             if (left is not IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalOr,
                     OperatorMethod: null, IsLifted: false } priorCheck ||
-                !SyntaxFactory.AreEquivalent(priorCheck.LeftOperand.Syntax, SyntaxFactory.ParseExpression("draft?.Pool is not { } p")))
+                !StoredPool(priorCheck.LeftOperand))
                 throw unsupported;
             left = priorCheck.RightOperand;
         }
@@ -71,6 +71,20 @@ internal sealed record ArrayGuard(int Limit, bool LengthFirst)
             throw unsupported;
         parts = (left.Syntax, test.RightOperand.Syntax, initializer);
         return new(limit, lengthFirst);
+
+        // The sealed positional record above has no base or declared members.
+        // A property supplied by an extension may run arbitrary code.
+        bool StoredPool(IOperation check) =>
+            SyntaxFactory.AreEquivalent(check.Syntax, SyntaxFactory.ParseExpression("draft?.Pool is not { } p")) &&
+            check is IIsPatternOperation { Value: IConditionalAccessOperation {
+                Operation: IParameterReferenceOperation { Parameter: var receiver },
+                WhenNotNull: IPropertyReferenceOperation { Instance: IConditionalAccessInstanceOperation,
+                    Property: var pool } } } &&
+            SymbolEqualityComparer.Default.Equals(receiver.Type, draftType) &&
+            SymbolEqualityComparer.Default.Equals(pool.ContainingType, draftType) &&
+            pool.DeclaringSyntaxReferences is [var origin] && origin.GetSyntax() is ParameterSyntax &&
+            pool.Type.TypeKind == TypeKind.Class &&
+            SymbolEqualityComparer.Default.Equals(pool.Type, compilation.GetTypeByMetadataName("ConfigurationEditor.Limits"));
 
         bool Member(IOperation op, string name) =>
             op is IPropertyReferenceOperation { Instance: IPropertyReferenceOperation {
@@ -115,6 +129,61 @@ internal sealed record ArrayGuard(int Limit, bool LengthFirst)
             "\npublic struct Other<T> { public bool IsDefaultOrEmpty => false; public int Length => 1; }";
         Reject(order ? source : fake, order ? fake : null);
         Console.WriteLine($"Read guard for {current.Limit} rows, order and limit changes detected, five unsupported changes rejected.");
+        if (!order) CheckPool(edited => Reject(edited, null));
         return (current, swapped);
+    }
+
+    // Run each variant before checking support, so a compiler error cannot
+    // masquerade as successful rejection of an unsupported binding.
+    private static void CheckPool(Action<string> reject)
+    {
+        const string direct = """
+            using System.Collections.Immutable;
+            namespace ConfigurationEditor;
+            public sealed record Limits(int Minimum, int Capacity);
+            public sealed record Draft(Limits Pool, ImmutableArray<int> Queues);
+            public sealed record Settings
+            {
+                const int MaxRows = 32;
+                public static Settings? Accept(Draft? draft)
+                {
+                    if (draft?.Pool is not { } p || draft.Queues.IsDefaultOrEmpty || draft.Queues.Length > MaxRows) return null;
+                    return new();
+                }
+            }
+            public static class Replay
+            {
+                public static bool Accept(bool missing, bool absent) =>
+                    Settings.Accept(missing ? null : new Draft(absent ? default : new(1, 1), [1])) != null;
+            }
+            """;
+        string extension = direct.Replace("Limits Pool,", "Limits Raw,") + """
+
+            public static class Access
+            {
+                extension(Draft draft)
+                {
+                    public Limits Pool => draft.Raw ?? throw new System.InvalidOperationException("Missing pool");
+                }
+            }
+            """;
+        string value = direct.Replace("sealed record Limits(", "readonly record struct Limits(");
+        string other = direct.Replace("Draft(Limits Pool,", "Draft(Other.Limits Pool,") +
+            "\npublic static class Other { public sealed record Limits(int Minimum, int Capacity); }";
+
+        foreach (var (code, expected) in new[] { (direct, "reject"), (extension, "throw"), (value, "pass"), (other, "reject") })
+        {
+            var accept = IntegerSource.CompileReplay<Func<bool, bool, bool>>(code, "ConfigurationEditor.Replay",
+                "System.Collections.Immutable.dll");
+            if (accept(true, true) || !accept(false, false))
+                throw new Exception("Unexpected draft presence decision.");
+            string actual;
+            try { actual = accept(false, true) ? "pass" : "reject"; }
+            catch (InvalidOperationException e) when (e.Message == "Missing pool") { actual = "throw"; }
+            if (actual != expected) throw new Exception($"Expected {expected} for the default pool, got {actual}.");
+            if (code == direct) Read(false, direct, null, out _);
+            else reject(code);
+        }
+        Console.WriteLine("Pool: 12 C# decisions matched, extension, value type and unrelated type unsupported.");
     }
 }
