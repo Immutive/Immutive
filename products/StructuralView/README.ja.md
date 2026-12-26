@@ -24,7 +24,7 @@ dotnet run --project website/quickstart
 
 [サイトを手元で動かす](website/operations.ja.md) ・ [進捗](https://github.com/Immutive/Immutive/issues/8)
 
-## 手元で 1.0.0 を試す
+## 手元で 1.0.1 を試す
 
 [Core で注文を比較する](docs/package-usage.ja.md)か、[モデルとアプリを別々に作る](skills/structuralview/SKILL.ja.md)手順で、手元の `./packages` から導入できます。更新時は[互換性と移行手順](docs/compatibility.ja.md)を確認してください。
 

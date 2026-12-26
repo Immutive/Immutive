@@ -2,7 +2,7 @@
 
 [日本語](compatibility.ja.md) · [All guides](README.md)
 
-**Upgrading to 1.0.0** — Align the StructuralView packages you use at 1.0.0 and rebuild both models and callers. Core comparisons work without Invariants. Validation, Editing and the UI adapters require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later. Update any direct alpha.1 reference before restoring.
+**Upgrading to 1.0.1** — Align the StructuralView packages you use at 1.0.1 and rebuild both models and callers. Core comparisons work without Invariants. Validation, Editing and the UI adapters require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later. Update any direct alpha.1 reference before restoring.
 
 Pass the complete schema to `Validate` and `BeginEdit`. SVGEN006 flags unsupported calls chained directly after [selection](selection.md). Match rows using typed `Paths` instead of diagnostic `Targets`. Timestamp keys now retain their precision in text. The saved selection format is unchanged.
 

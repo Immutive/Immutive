@@ -138,7 +138,7 @@ For the [grid acceptance checks](design.md#editing-a-filtered-table), put only t
 
 ```sh
 python site/build.py --components
-python site/check_grid_candidate.py artifacts/grid-v1/feed 1.0.0
+python site/check_grid_candidate.py artifacts/grid-v1/feed 1.0.1
 ```
 
 - Before running on .NET 10 and 11, the [Windows check](../eng/verify_desktop.py) compares all six DLLs for WinForms, WPF and their dependencies with the package contents. The separate `invariants_version` argument selects the minimum.

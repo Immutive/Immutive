@@ -6,7 +6,7 @@
 
 See exactly what changed in your model. Compare two versions of an order once and generate reports in English and Japanese.
 
-- [Quick start · 1.0.0](quick-start.md)
+- [Quick start · 1.0.1](quick-start.md)
 - [Validate an existing model](editing.md#validate-an-existing-model)
 - [Edit and validate a draft](editing.md)
 

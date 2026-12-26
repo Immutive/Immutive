@@ -4,20 +4,20 @@
 
 C# のモデルと翻訳リソースを宣言すると、入れ子や一覧を含むツリー全体のスキーマが自動生成されます。一度比較すれば、現在の設定と変更点をそれぞれ英語と日本語で表示できます。
 
-この例は .NET 10 または 11 の SDK と Core 1.0.0 を使います。[実行結果](#実行結果を確認する)では、表示言語を切り替えても同じ明細を追跡できることを確認します。
+この例は .NET 10 または 11 の SDK と Core 1.0.1 を使います。[実行結果](#実行結果を確認する)では、表示言語を切り替えても同じ明細を追跡できることを確認します。
 
 ## パッケージを追加する
 
 この例の対象は `net10.0` または `net11.0` です。生成された項目には C# 14 以降を使います。追加する前に[対象と SDK の組み合わせ](overview.ja.md)を確認してください。
 
-作業用の空のフォルダーで、`./packages` に `Immutive.StructuralView.1.0.0.nupkg` を置きます。ソース生成器も含まれます。[ソースから作成](overview.ja.md#ソースからパッケージを作る)したファイルも使えます。
+作業用の空のフォルダーで、`./packages` に `Immutive.StructuralView.1.0.1.nupkg` を置きます。ソース生成器も含まれます。[ソースから作成](overview.ja.md#ソースからパッケージを作る)したファイルも使えます。
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 1.0.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 1.0.1 --source ./packages
 ```
 
-1.0.0 が [GitHub Releases](https://github.com/Immutive/Immutive/releases) に公開された後は、GitHub CLI で添付ファイルを取得できます。`gh release download structuralview/v1.0.0 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.0.nupkg --dir ./packages`
+1.0.1 が [GitHub Releases](https://github.com/Immutive/Immutive/releases) に公開された後は、GitHub CLI で添付ファイルを取得できます。`gh release download structuralview/v1.0.1 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.1.nupkg --dir ./packages`
 
 <a id="単価を選んで比べる"></a>
 

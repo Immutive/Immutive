@@ -138,7 +138,7 @@ OS の実測 DPI と文字拡大率は別に記録します。96 DPI での文�
 
 ```sh
 python site/build.py --components
-python site/check_grid_candidate.py artifacts/grid-v1/feed 1.0.0
+python site/check_grid_candidate.py artifacts/grid-v1/feed 1.0.1
 ```
 
 - [Windows の検査](../eng/verify_desktop.py)では .NET 10・11 で実行する前に、WinForms・WPF と依存先の計 6 DLL を各パッケージの内容と照合します。Invariants には専用の引数 `invariants_version` で下限版を指定します。

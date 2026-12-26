@@ -1,4 +1,4 @@
-# Immutive.StructuralView 1.0.0
+# Immutive.StructuralView 1.0.1
 
 **Define once. View anywhere.**
 

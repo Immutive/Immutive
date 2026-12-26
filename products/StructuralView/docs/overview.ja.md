@@ -8,9 +8,9 @@
 
 ## プロジェクトに追加する
 
-**v1.0.0** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[属性とリソースを使った入門](quick-start.ja.md)に沿ってモデルから実行結果まで確認できます。
+**v1.0.1** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[属性とリソースを使った入門](quick-start.ja.md)に沿ってモデルから実行結果まで確認できます。
 
-| 確認する場所 | v1.0.0 の条件 |
+| 確認する場所 | v1.0.1 の条件 |
 |---|---|
 | プロジェクトの対象 | パッケージに含まれるライブラリは `net10.0` 用です。利用側は `net10.0` と `net11.0` で検証しています。 |
 | ビルド環境 | .NET 10 には SDK 10、.NET 11 には SDK 11 を使えます。生成した項目を使うには C# 14 以降が必要です。 |
@@ -20,10 +20,10 @@
 
 ### 公開版を追加する
 
-プロジェクトのディレクトリに `./packages` を作り、Core の `Immutive.StructuralView.1.0.0.nupkg` を置きます。取得方法は[入門](quick-start.ja.md)を参照してください。
+プロジェクトのディレクトリに `./packages` を作り、Core の `Immutive.StructuralView.1.0.1.nupkg` を置きます。取得方法は[入門](quick-start.ja.md)を参照してください。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 1.0.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 1.0.1 --source ./packages
 ```
 
 **v0.2.0 から更新するときは、モデルと利用側の両方を再ビルドしてください。** 本体と生成器のアセンブリ名が変わりました。[変更点と移行手順](compatibility.ja.md) ・ [v0.1.0 からの更新](upgrade-0.2.ja.md)
@@ -169,7 +169,7 @@ v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/
 
 ## ソースからパッケージを作る
 
-[global.json](../global.json) に合う SDK を使い、`products/StructuralView` で次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.1.0.0.nupkg` を出力します。
+[global.json](../global.json) に合う SDK を使い、`products/StructuralView` で次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.1.0.1.nupkg` を出力します。
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages
