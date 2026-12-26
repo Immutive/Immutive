@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja" data-version="1.0.0-alpha.1" data-base="../../" data-search="7e59a4ccea58f8eb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI を選ぶ · StructuralView</title>
+<meta name="description" content="UI を選ぶ · モデルのどこが変わったか、一目でわかる。同じ差分をツリーや表、多言語レポートで確認できます。元のモデルを変えずに下書きを編集・検証できます。">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="preload" href="../../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/v/1.0.0-alpha.1/ja/ui/"><meta name="sv-revision" content="dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d"><meta name="robots" content="noindex,follow"></head>
+<body class="docs">
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../ja/"><img width="31" height="31" src="../../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="メイン"><a href="../../ja/#demo" >チュートリアル</a>
+<a href="../../ja/overview/" aria-current="page">ガイド</a>
+<a href="../../ja/api/" >API</a>
+<a href="../../ja/#quality">品質評価</a>
+<details class="switcher"><summary>製品</summary><div><a href="https://immutive.github.io/Immutive/ja/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/ja/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/ja/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/ja/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/ja/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled><option>1.0.0-alpha.1</option></select>
+
+<a id="locale-switch" href="../../ui/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">公開プレビュー版 v1.0.0-alpha.1 です。安定版までに仕様が変わる場合があります。</aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="ドキュメント">
+      <details open><summary>ガイド</summary>
+      <a href="../../ja/#demo">チュートリアル</a>
+        <strong>はじめに</strong>
+          <a href="../../ja/overview/" >パッケージを選ぶ</a>
+          <a href="../../ja/guide/" >導入と実行</a>
+        <strong>パッケージ</strong>
+          <a href="../../ja/core/" >Core</a>
+          <a href="../../ja/concepts/" class="topic">スキーマとデータ</a>
+          <a href="../../ja/selection/" class="topic">選択と読み取り</a>
+          <a href="../../ja/comparison/" class="topic">比較</a>
+          <a href="../../ja/display/" class="topic">表示と出力</a>
+          <a href="../../ja/invariants/" >Invariants</a>
+          <a href="../../ja/validation/" >Validation</a>
+          <a href="../../ja/editing/" >Editing</a>
+        <strong>画面を作る</strong>
+          <a href="../../ja/ui/" aria-current="page">UI の選び方</a>
+          <a href="../../ja/blazor/" >Blazor</a>
+          <a href="../../ja/wpf/" >WPF</a>
+          <a href="../../ja/winforms/" >WinForms</a>
+        <strong>活用と評価</strong>
+          <a href="../../ja/examples/" >目的別の実行例</a>
+          <a href="../../ja/performance/" >性能とメモリ</a>
+          <a href="../../ja/adoption/" >採用の判断</a>
+          <a href="../../ja/migration/" >移行</a>
+      <a href="../../ja/api/" >API リファレンス</a>
+      <a class="download" href="../../sample.zip?rev=1b92b60e70cc068f" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> サンプル一式</a>
+      </details>
+    </nav>
+    <article class="prose">
+      <h1>UI を選ぶ</h1>
+      <p>オブジェクト全体を編集するなら<strong>フォーム</strong>、行の見比べや範囲の貼り付けには<strong>表</strong>を使います。同じ編集セッションにつなぐと、フォームで直した値が表にも反映されます。下書き、検証結果、有効にした取り消し履歴を共有できます。</p>
+<h2 id="screens">作りたい画面から選ぶ</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>作りたい画面</th>
+<th>最初に試す例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一覧も編集できる対話型 Web フォーム</td>
+<td><a href="../blazor/">Blazor</a> · 配置の違う 2 画面で下書きを共有</td>
+</tr>
+<tr>
+<td>WPF のフォームと DataGrid</td>
+<td><a href="../wpf/">WPF</a> · 行を絞り込み、住所を 1 列に要約</td>
+</tr>
+<tr>
+<td>Windows フォームにエディターと DataGridView を配置</td>
+<td><a href="../winforms/">WinForms</a> · 数量 2 件を貼り付けてカートをリセット</td>
+</tr>
+<tr>
+<td>既存の入力部品と画面遷移を維持</td>
+<td><a href="../editing/#integrate">Editing</a> · 入力、通知、エラーへの移動、購読の解除を自分で実装</td>
+</tr>
+<tr>
+<td>読み取り専用の表やツリー</td>
+<td><a href="../display/#tables">Core</a> · 下書きを作らずに値を出力</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../guide/#packages">UI の参照を追加する</a>のは画面のプロジェクトです。<a href="../overview/#projects">モデルを別プロジェクトに置く</a>と UI への依存を避けられます。</p>
+<h2 id="platforms">UI ごとの違い</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>UI</th>
+<th>配置と表</th>
+<th>クリップボードと後始末</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../blazor/#layout">Blazor</a></td>
+<td>Razor テンプレート、ページ分割あり。子表はタブかセル内</td>
+<td>ブラウザーの許可が必要。メニューはアプリで用意。コンポーネントは Blazor が破棄</td>
+</tr>
+<tr>
+<td><a href="../wpf/#views">WPF</a></td>
+<td>標準コントロール、子表はセル内。ページ分割なし</td>
+<td>OS と <code>ContextMenu</code> を使用。ウィンドウを閉じたら UI スレッドで両方の部品を破棄</td>
+</tr>
+<tr>
+<td><a href="../winforms/#views">WinForms</a></td>
+<td>標準コントロール、子表はセル内。ページ分割なし</td>
+<td>OS と <code>ContextMenuStrip</code> を使用。親フォームの破棄で子も破棄。取り外した部品は自分で破棄</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/examples/DesktopPlayground/Program.cs">Windows Playground</a> の左下で、注文を <strong>Price</strong> の降順にします。左の <strong>Quantity</strong> に上から 3、4 の 2 行を貼り付けます。右の表は格納順のまま <strong>ID 7 が 4、ID 8 が 3</strong> になり、合計は 100 です。表示順を変えずに 2、1 を貼ると合計は 50 に戻ります。<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/examples/DesktopPlayground/OrderTransfer.cs">貼り付けの検査</a>では、列の移動後も同じ行を更新し、2 行目が編集禁止なら 1 行目も変更しないことを確認します。</p>
+<h2 id="shared">画面間で何を共有するか</h2>
+<ul>
+<li><strong>下書き</strong>　独立して編集するならセッションを分けます。<a href="../editing/#commit">確定</a>の前に各画面で入力を終え、<a href="../editing/#input">変換できない文字列</a>と検証エラーを確認します。</li>
+<li><strong>一覧</strong>　絞り込み、並べ替え、行のグループ分けでは格納順は変わりません。抽出対象外の行のエラーも保存を妨げます。グループ列は 1 行の複数項目をセルにまとめ、詳細を開くために使います。</li>
+<li><strong>保存</strong>　<a href="../editing/#external">競合の解決</a>とデータベースへの書き込みはアプリが担当します。失敗時は下書きを残します。</li>
+</ul>
+<h2 id="access">読み取りを許可し、コピーを禁止する</h2>
+<p><code>ReadOnly</code> はフォーカスでき、既定ではコピーも可能です。フォーカスを許してコピーを禁止するなら <code>new EditAccess(EditMode.ReadOnly, AllowCopy: false)</code> を使います。フォーカスも禁止するなら <code>Disabled</code>、非表示にするなら <code>Hidden</code> です。</p>
+<p><a href="../editing/#permissions">操作の制限</a>は各画面に適用し、サーバーでも権限を確認します。フィルターだけでは解除すると行が見えます。</p>
+      <nav class="article-end" aria-label="前後の章">
+        <a rel="prev" href="../../ja/editing/">← Editing</a>
+        <a rel="next" href="../../ja/blazor/">Blazor →</a>
+      </nav>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/website/content/ui.ja.md">原稿・ソース ↗</a></div>
+    </article>
+<nav class="toc" aria-label="このページの内容">
+      <strong>このページの内容</strong>
+<a href="#screens">作りたい画面から選ぶ</a><a href="#platforms">UI ごとの違い</a><a href="#shared">画面間で何を共有するか</a><a href="#access">読み取りを許可し、コピーを禁止する</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/ja/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView">ビルド dfa2a651</a>
+  <a href="https://github.com/Immutive/Immutive/releases">リリース</a>
+  <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="この版を検索">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="ガイド・API を検索" aria-label="検索語">
+  <button aria-label="閉じる"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

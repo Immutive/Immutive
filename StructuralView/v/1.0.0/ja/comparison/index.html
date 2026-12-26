@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ja" data-version="1.0.0" data-base="../../" data-search="5305d59bd961faeb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>比較 · StructuralView</title>
+<meta name="description" content="比較 · モデルのどこが変わったか、一目でわかる。同じ差分をツリーや表、多言語レポートで確認できます。元のモデルを変えずに下書きを編集・検証できます。">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="preload" href="../../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/v/1.0.0/ja/comparison/"><meta name="sv-revision" content="7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc"></head>
+<body class="docs">
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../ja/"><img width="31" height="31" src="../../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="メイン"><a href="../../ja/#demo" >チュートリアル</a>
+<a href="../../ja/overview/" aria-current="page">ガイド</a>
+<a href="../../ja/api/" >API</a>
+<a href="../../ja/#quality">品質評価</a>
+<details class="switcher"><summary>製品</summary><div><a href="https://immutive.github.io/Immutive/ja/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/ja/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/ja/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/ja/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/ja/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled><option>1.0.0</option></select>
+
+<a id="locale-switch" href="../../comparison/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note" hidden></aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="ドキュメント">
+      <details open><summary>ガイド</summary>
+      <a href="../../ja/#demo">チュートリアル</a>
+        <strong>はじめに</strong>
+          <a href="../../ja/overview/" >パッケージを選ぶ</a>
+          <a href="../../ja/guide/" >導入と実行</a>
+        <strong>パッケージ</strong>
+          <a href="../../ja/core/" >Core</a>
+          <a href="../../ja/concepts/" class="topic">スキーマとデータ</a>
+          <a href="../../ja/selection/" class="topic">選択と読み取り</a>
+          <a href="../../ja/comparison/" aria-current="page"class="topic">比較</a>
+          <a href="../../ja/display/" class="topic">表示と出力</a>
+          <a href="../../ja/invariants/" >Invariants</a>
+          <a href="../../ja/validation/" >Validation</a>
+          <a href="../../ja/editing/" >Editing</a>
+        <strong>画面を作る</strong>
+          <a href="../../ja/ui/" >UI の選び方</a>
+          <a href="../../ja/blazor/" >Blazor</a>
+          <a href="../../ja/wpf/" >WPF</a>
+          <a href="../../ja/winforms/" >WinForms</a>
+        <strong>活用と評価</strong>
+          <a href="../../ja/examples/" >目的別の実行例</a>
+          <a href="../../ja/performance/" >性能とメモリ</a>
+          <a href="../../ja/adoption/" >採用の判断</a>
+          <a href="../../ja/migration/" >移行</a>
+      <a href="../../ja/api/" >API リファレンス</a>
+      <a class="download" href="../../sample.zip?rev=6d8a58f873637582" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> サンプル一式</a>
+      </details>
+    </nav>
+    <article class="prose">
+      <h1>比較</h1>
+      <p>1 つの時点の値を読むなら <a href="../selection/#read"><code>Read</code></a>、2 つの時点の要素を照合するなら <code>Compare</code> を使います。<a href="#reuse">変更の有無・件数・明細から操作を選ぶ</a></p>
+<h2 id="compare">一覧全体を比較する</h2>
+<p><a href="../concepts/#model">生成したスキーマ</a>は <code>Item.Id</code> で点を照合します。<a href="../concepts/#inputs">変更前後の一覧</a>を渡します。</p>
+<pre tabindex="0"><code class="language-csharp"><span class="n">StructureComparison</span><span class="w"> </span><span class="n">diff</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureSchema</span>
+<span class="w">        </span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">after</span><span class="p">);</span></code></pre>
+<p><code>diff.Changes</code> に <code>Position.X</code> の<a href="../?file=compare#demo">変更が 2 件</a>あります。各変更の <code>Path</code> で要素と項目を特定できます。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>A の X</th>
+<th>B の X</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Read(before)</code></td>
+<td>10</td>
+<td>20</td>
+</tr>
+<tr>
+<td><code>Read(after)</code></td>
+<td>15</td>
+<td>25</td>
+</tr>
+<tr>
+<td><code>Compare(before, after)</code></td>
+<td>10 → 15</td>
+<td>20 → 25</td>
+</tr>
+</tbody>
+</table></div>
+<p>すでに <a href="../api/structurecomparison/"><code>StructureComparison</code></a> があれば、<code>diff.Before</code> と <code>diff.After</code> のツリーで比較に使った値を確認できます。<a href="#matching">絞り込みの条件によっては単独で読んだ場合と対象が変わります</a>。</p>
+<h2 id="select">A の X 座標だけを比較する</h2>
+<p>一覧全体の比較を次のコードに置き換えます。<code>ByKey("A")</code> で要素を指定し、<code>Select</code> でその X 座標だけに比較対象を絞ります。</p>
+<pre tabindex="0"><code class="language-csharp"><span class="n">StructureComparison</span><span class="w"> </span><span class="n">diff</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureSchema</span>
+<span class="w">        </span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureFields</span><wbr/><span class="p">.</span><span class="n">Items</span>
+<span class="w">            </span><wbr/><span class="p">.</span><span class="nf">ByKey</span><span class="p">(</span><span class="s">"A"</span><span class="p">).</span><span class="n">Position</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">)</span>
+<span class="w">        </span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">after</span><span class="p">);</span></code></pre>
+<ul>
+<li><a href="../?scope=a&amp;file=compare#demo">A のみ</a>では <strong>1 件</strong>（10 → 15）。B は比較対象外です。</li>
+<li><a href="../?scope=b&amp;keepB=1&amp;file=compare#demo">B のみで B を変更しない場合</a>は <strong>0 件</strong>。一覧全体には A の変更が 1 件残ります。</li>
+</ul>
+<p>2 件とも数えて A だけを表示するには、一覧全体を比較してから <a href="../display/#visibility"><code>ForDisplay</code> で B の X の変更を隠します</a>。比較対象外の変更は表示時に戻せません。</p>
+<details class="related"><summary>関連 API と使い分け (1)</summary><a href="../api/structureschema-1/#use-scope">比較の範囲を決める · StructureSchema&lt;T&gt;</a></details><h2 id="reuse">変更の有無・件数・明細で操作を選ぶ</h2>
+<p>点 A と B が両方変わる例で、結果をどう使うかによって選びます。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>目的</th>
+<th>操作</th>
+<th>停止条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>変更の有無だけ知る</td>
+<td><a href="../api/structurecomparison/#member-haschanges"><code>diff.HasChanges</code></a> → <code>true</code></td>
+<td>最初の差分まで。変更なしなら最後まで。照合用のキーは先に読む場合がある</td>
+</tr>
+<tr>
+<td>1 回で全件を集計する</td>
+<td><a href="../performance/#evaluation"><code>schema.VisitChanges</code></a> → カウンターは <strong>2</strong></td>
+<td>通知ごとに <code>true</code> で続行、<code>false</code> で停止。メソッドの戻り値は完了の有無</td>
+</tr>
+<tr>
+<td>後で明細を開く</td>
+<td><a href="../api/structurecomparison/#member-changes"><code>diff.Changes</code></a> → A と B</td>
+<td>必要なところまで列挙。読み取った変更を再利用できる</td>
+</tr>
+</tbody>
+</table></div>
+<p>有無を確認してから詳細を開くなら、<code>HasChanges</code> を調べた後も<strong>同じ <code>diff</code> を保持</strong>します。<code>Read</code> や <code>Compare</code> を呼び直すと新しい評価になります。<a href="../display/#language">表示</a>を終えるまで両側の入力を固定してください。</p>
+<p>基準を共有するには、<strong>同じスキーマインスタンス</strong>で単独に読んだ 2 つのツリーを <a href="../api/structureschema-1/#member-comparetrees"><code>CompareTrees</code></a> に渡します。<code>Select</code> や <code>RestoreSelection</code> をやり直した別のインスタンスのツリーや、前の比較の <code>After</code> を渡すと <code>ArgumentException</code> が発生します。<a href="#matching">絞り込みで対象が変わる例</a></p>
+<p><a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/tests/ChangeReuse/CommonOrder.cs">入力の単位と型をそろえる例</a> · <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/tests/ChangeReuse/TreeReuse.cs">再利用と例外のテスト</a></p>
+<details class="related"><summary>関連 API と使い分け (1)</summary><a href="../api/structurecomparison/#use-compare">比較元を再利用 · StructureComparison</a></details><h2 id="changes">変更の種類ごとに結果を読む</h2>
+<p>前後のノードを参照する前に <a href="../api/structurechange/#member-kind"><code>change.Kind</code></a> を確認します。枝全体が 1 件の変更なら、<a href="../display/#tables">帳票で子を展開</a>しても件数は変わりません。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>種類</th>
+<th>例</th>
+<th>確認する値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Added</code></td>
+<td>C を追加</td>
+<td><code>After</code> と、順序があれば <code>AfterIndex</code>。<code>Before</code> は null</td>
+</tr>
+<tr>
+<td><code>Removed</code></td>
+<td>B を削除</td>
+<td><code>Before</code> と、順序があれば <code>BeforeIndex</code>。<code>After</code> は null</td>
+</tr>
+<tr>
+<td><code>Modified</code></td>
+<td>A.X を増加</td>
+<td>両側のノード。単一値を読む前に種類を確認。グループの境界やコレクションの規則が変わる場合もある</td>
+</tr>
+<tr>
+<td><code>Reordered</code></td>
+<td>A と B を逆順に変更</td>
+<td><code>BeforeOrder</code> は A、B、<code>AfterOrder</code> は B、A。両側のノードは null で <code>Path</code> は一覧の位置</td>
+</tr>
+</tbody>
+</table></div>
+<p>並べ替えは両側に残るキーの相対順で判定します。先頭に C を挿入しただけなら A と B の相対順は変わりません。通常の辞書や集合は列挙順を無視し、<code>OrderedDictionary</code> では残ったキーの順も比較します。コレクション全体の変更では <a href="../api/structurecollectionpolicychange/"><code>PolicyChanges</code></a> で種類、キーの等価性、値の等価性、順序の規則の変化を区別できます。<a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/tests/ChangeReuse/CollectionSemantics.cs">コレクションのテスト</a></p>
+<details class="related"><summary>関連 API と使い分け (1)</summary><a href="../api/structurechange/#use-changes">差分の内訳を追う · StructureChange</a></details><h2 id="matching">行を照合し、前後の値で絞り込む</h2>
+<p>先に<a href="../selection/#keys">キーと位置</a>のどちらで照合するかを決めます。既存のスキーマが位置照合の場合、最上位にある非再帰のオブジェクト一覧には、合成や選択の前に <a href="../api/structureschema-1/#member-withkey"><code>WithKey</code></a> でキーを追加できます。変更後のスキーマから一覧を取得し直してください。入れ子の一覧は定義時にキーを指定します。</p>
+<p>次に <strong>X が 15 未満</strong>の点に絞ります。A は 10 から 15 に移動して条件から外れます。削除と判定されるでしょうか。</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureFields</span><wbr/><span class="p">.</span><span class="n">Items</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">low</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><wbr/><span class="p">.</span><span class="nf">Where</span><span class="p">(</span><span class="n">items</span><wbr/><span class="p">.</span><span class="n">Position</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">15</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">selected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureSchema</span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">low</span><wbr/><span class="p">.</span><span class="n">Position</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">original</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">before</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">revised</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">after</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">diff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">CompareTrees</span><span class="p">(</span><span class="n">original</span><span class="p">,</span><span class="w"> </span><span class="n">revised</span><span class="p">);</span></code></pre>
+<p><code>original.Values</code> は 10 の 1 件、<code>revised.Values</code> は空です。A 自体は残っています。比較では<strong>片側でも条件を満たす</strong>と両側が対象になるため、<code>diff.Changes</code> は 10 → 15 の <code>Modified</code> が 1 件で、<code>diff.After</code> にも 15 が残ります。<a href="../core/#start">手元で実行する</a></p>
+<p>型付きの値で判定するなら <code>Where</code>、表示文字列を検索するなら <code>WhereDisplayValue</code> を使います。後者は言語や丸めで対象が変わります。どちらも関数を含むため、<code>SaveSelection</code> では <code>NotSupportedException</code> が発生します。検索条件は別途保存してください。</p>
+<details class="related"><summary>関連 API と使い分け (2)</summary><a href="../api/structureelementrules-2/#use-key-rule">時点をまたいで行を照合 · StructureElementRules&lt;T, TElement&gt;</a><a href="../api/structureelementselector/#use-filter">条件をまたぐ変更を拾う · StructureElementSelector</a></details><h2 id="equality">行の照合と値の等価性を分ける</h2>
+<p>A の ID の表記だけを <code>a</code> に変え、座標と B は元のままにします。<a href="../concepts/#model">生成したスキーマ</a>では、表記が変わると別のキーになります。行の照合で大文字と小文字を区別しない場合、さらに ID の文字列の比較でも区別しない場合を試します。</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">lower</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">Data</span><span class="p">([</span><span class="n">before</span><wbr/><span class="p">.</span><span class="n">Items</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"a"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">before</span><wbr/><span class="p">.</span><span class="n">Items</span><span class="p">[</span><span class="mi">1</span><span class="p">]]);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">relaxed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StructureSchema</span><wbr/><span class="p">.</span><span class="n">From</span><span class="o">&lt;</span><span class="n">Data</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"labels"</span><span class="p">,</span><span class="w"> </span><span class="n">rules</span><span class="w"> </span><span class="o">=&gt;</span>
+<span class="w">    </span><span class="n">rules</span><wbr/><span class="p">.</span><span class="n">For</span><span class="o">&lt;</span><span class="n">Item</span><span class="o">&gt;</span><span class="p">().</span><span class="nf">KeyMember</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">i</span><wbr/><span class="p">.</span><span class="n">Id</span><span class="p">,</span>
+<span class="w">        </span><span class="n">StringComparer</span><wbr/><span class="p">.</span><span class="n">OrdinalIgnoreCase</span><span class="p">,</span><span class="w"> </span><span class="s">"id/v1"</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">rename</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">relaxed</span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">lower</span><span class="p">).</span><span class="n">Changes</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">folded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">relaxed</span><wbr/><span class="p">.</span><span class="nf">Transform</span><span class="p">(</span><span class="n">relaxed</span><wbr/><span class="p">.</span><span class="n">GetRepeat</span><span class="o">&lt;</span><span class="n">Item</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"Items"</span><span class="p">),</span>
+<span class="w">    </span><span class="n">row</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">row</span><wbr/><span class="p">.</span><span class="nf">WithComparer</span><span class="p">(</span><span class="n">row</span><wbr/><span class="p">.</span><span class="nf">GetField</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">i</span><wbr/><span class="p">.</span><span class="n">Id</span><span class="p">),</span>
+<span class="w">        </span><span class="n">StringComparer</span><wbr/><span class="p">.</span><span class="n">OrdinalIgnoreCase</span><span class="p">,</span><span class="w"> </span><span class="s">"text/v1"</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">changed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">folded</span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">lower</span><span class="p">).</span><span class="n">HasChanges</span><span class="p">;</span></code></pre>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>スキーマ</th>
+<th>同じ行か</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Data.StructureSchema</code></td>
+<td>別の行</td>
+<td>A を削除し a を追加</td>
+</tr>
+<tr>
+<td><code>relaxed</code></td>
+<td>同じ行</td>
+<td><code>Id</code> の <code>Modified</code> が 1 件</td>
+</tr>
+<tr>
+<td><code>folded</code></td>
+<td>同じ行</td>
+<td><code>HasChanges</code> が false</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reflection で直下の項目をキーにするなら <code>KeyMember</code>、計算したキーなら <code>KeyBy</code> を使います。<a href="../api/structureschema-1/#member-withcomparer"><code>WithComparer</code></a> は照合後の値の判定に使います。等価なキーには同じハッシュ値が必要です。大文字と小文字を区別しないと、<strong>同じ一覧にある</strong> A と a は重複になります。<a href="../selection/#contracts">設定の保存</a>には安定した規則 ID を使います。</p>
+<p><a href="../selection/#states">状態を持つ値</a>が独自の型なら <a href="../api/structureschema-1/#member-withvariant"><code>WithVariant</code></a> で元のオブジェクトを保持したまま通常の金額を抽出できます。<code>WithVariantComparer</code> と <code>WithVariantFormat</code> には通常値とそれ以外の規則を別々に指定します。価格未着を 0 と表示しても確定した 0 と区別できます。<a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/tests/TypedPricing/StatefulPrices.cs">独自の価格型を使った例</a></p><details class="related"><summary>関連 API と使い分け (2)</summary><a href="../api/structureschema-1/#use-equal">等価性と書式を分ける · StructureSchema&lt;T&gt;</a><a href="../api/structureschema-1/#use-variant">独自の状態型を保つ · StructureSchema&lt;T&gt;</a></details>
+      <nav class="article-end" aria-label="前後の章">
+        <a rel="prev" href="../../ja/selection/">← 選択と読み取り</a>
+        <a rel="next" href="../../ja/display/">表示と出力 →</a>
+      </nav>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/website/content/comparison.ja.md">原稿・ソース ↗</a></div>
+    </article>
+<nav class="toc" aria-label="このページの内容">
+      <strong>このページの内容</strong>
+<a href="#compare">一覧全体を比較する</a><a href="#select">A の X 座標だけを比較する</a><a href="#reuse">変更の有無・件数・明細で操作を選ぶ</a><a href="#changes">変更の種類ごとに結果を読む</a><a href="#matching">行を照合し、前後の値で絞り込む</a><a href="#equality">行の照合と値の等価性を分ける</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/ja/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView">ビルド 7285603f</a>
+  <a href="https://github.com/Immutive/Immutive/releases">リリース</a>
+  <a href="https://github.com/Immutive/Immutive/tree/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="この版を検索">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="ガイド・API を検索" aria-label="検索語">
+  <button aria-label="閉じる"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

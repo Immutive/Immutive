@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" data-version="next" data-base="./" data-search="eede4370ea5bcada">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Define once. View anywhere. · StructuralView</title>
+<meta name="description" content="Define once. View anywhere. · See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports. You can edit drafts and validate input without changing the original.">
+<link rel="icon" href="./assets/mark.svg">
+<link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="./site.js?rev=d77c95890969dbf0"></script>
+<script defer src="./versions.js?rev=62689e6367194a4d"></script>
+<script defer src="./demo.js?rev=e1412926f5bb7dfb"></script><link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/next/"><meta name="sv-revision" content="be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63"><meta name="robots" content="noindex,follow"></head>
+<body class="home">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="./"><img width="31" height="31" src="./assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="Main"><a href="./#demo" aria-current="page">Tutorial</a>
+<a href="./overview/" >Guide</a>
+<a href="./api/" >API</a>
+<a href="./#quality">Quality</a>
+<details class="switcher"><summary>Products</summary><div><a href="https://immutive.github.io/Immutive/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled><option>next</option></select>
+
+<a id="locale-switch" href="./ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">Development build (main). Features may differ from released versions.</aside>
+<main id="main" class="wrap" tabindex="-1">
+<section class="hero">
+  <div>
+    <h1>Define once. <span>View anywhere.</span></h1>
+    <p>See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports. You can edit drafts and validate input without changing the original.</p>
+    <nav class="start-links" aria-label="Explore">
+      <a href="#demo">Try it <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      <a href="./overview/">Packages <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      <a href="./guide/">Install and run <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    </nav>
+  </div>
+  <figure class="preview">
+    <figcaption>Core excerpt · Compare two Data snapshots by point ID</figcaption>
+    <pre tabindex="0"><code><span class="n">StructureComparison</span><span class="w"> </span><span class="n">diff</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">Data</span><span class="p">.</span><span class="n">StructureSchema</span>
+<span class="w">        </span><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">after</span><span class="p">);</span></code></pre>
+    <table aria-label="Changes to the X coordinates in the original example">
+      <thead><tr><th scope="col">Id</th><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">A</th><td>Position.X</td><td>10</td><td>15</td></tr>
+        <tr><th scope="row">B</th><td>Position.X</td><td>20</td><td>25</td></tr>
+      </tbody>
+    </table>
+  </figure>
+</section>
+<div class="prerequisite">
+  <span>You supply the model, C# attributes and input lists. Core generates Data.StructureSchema for comparison and Data.StructureFields for selection.</span>
+  <a href="./adoption/#manual">Compare with handwritten C# <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+</div>
+<nav class="package-links" aria-label="Package guides">
+  <a href="./core/">Core · Read and compare</a>
+  <a href="./invariants/">Invariants · Guard creation</a>
+  <a href="./validation/">Validation · Check data</a>
+  <a href="./editing/">Editing · Edit a draft</a>
+  <a href="./ui/">UI · Forms and grids</a>
+</nav>
+
+<section id="demo" class="demo" aria-label="From schema to comparison">
+  <div class="lesson">
+    <div data-step="model">
+      <h2>Define a schema with attributes</h2>
+      <p>A schema describes the structure of your data. Use two C# attributes to define a list of points with IDs and coordinates.</p>
+    </div>
+    <div data-step="inputs" hidden>
+      <h2>Create two lists of points</h2>
+      <p>Create a new list (after) without modifying the original (before). Which coordinates are different?</p>
+    </div>
+    <div data-step="compare" hidden>
+      <h2>Compare the two lists</h2>
+      <p>Compare matches points by ID. Choose A or B to compare just its X coordinate with Select.</p>
+    </div>
+  </div>
+  <div class="workspace">
+    <section class="editor">
+      <div class="files">
+        <div class="tabs" role="group" aria-label="C# example, step by step">
+          <button data-file="model" aria-pressed="true"><span>1</span> Schema</button>
+          <button data-file="inputs" aria-pressed="false"><span>2</span> Inputs</button>
+          <button data-file="compare" aria-pressed="false"><span>3</span> Compare</button>
+        </div>
+        <button id="copy" aria-label="Copy C#" title="Copy code"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V4a1 1 0 0 1 1-1h12v1"/></svg></button>
+      </div>
+      <p id="file-note">GenerateStructureSchema marks the root.</p>
+      <div class="source">
+        <pre tabindex="0"><code id="code"><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">record</span><span class="w"> </span><span class="nf">Point</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">X</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">Y</span><span class="p">);</span>
+<span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">record</span><span class="w"> </span><span class="nf">Item</span><span class="p">(</span>
+<span class="w">    </span><span class="na">[property: StructureSchemaKey]</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="n">Id</span><span class="p">,</span>
+<span class="w">    </span><span class="n">Point</span><span class="w"> </span><span class="n">Position</span><span class="p">);</span>
+<span class="na">[GenerateStructureSchema("data")]</span>
+<span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">partial</span><span class="w"> </span><span class="k">record</span><span class="w"> </span><span class="nf">Data</span><span class="p">(</span>
+<span class="w">    </span><span class="n">ImmutableArray</span><span class="o">&lt;</span><span class="n">Item</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Items</span><span class="p">);</span></code></pre>
+      </div>
+      <fieldset class="scope" hidden>
+        <legend class="sr">Comparison scope</legend>
+        <span>Scope</span>
+        <label><input type="radio" name="scope" value="both" checked><span>All items</span></label>
+        <label><input type="radio" name="scope" value="a" ><span>A only</span></label>
+        <label><input type="radio" name="scope" value="b" ><span>B only</span></label>
+      </fieldset>
+    </section>
+    <section id="result" data-state="snapshot" aria-labelledby="result-title">
+      <div class="result-top">
+        <h2 id="result-title" aria-live="polite">
+          <span data-step="model"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="18" cy="11" r="2"/><path d="M6 7v9q0 3 3 3h7M6 8q0 3 3 3h7"/></svg> Generated tree</span>
+          <span data-step="inputs" hidden>Two immutable lists</span>
+          <span data-step="compare" hidden>Comparison result</span>
+        </h2>
+        <code data-step="model">Data.StructureSchema</code>
+        <strong id="change-label" data-step="compare" hidden><span id="count"></span> <span></span></strong>
+      </div>
+      <div id="tree-pane" data-step="model">
+        <table class="structure" aria-labelledby="result-title">
+          <thead><tr><th>Data</th><th>Kind</th></tr></thead>
+          <tbody>
+            <tr data-field="Items">
+              <th scope="row"><i aria-hidden="true">└</i>Items</th>
+              <td>Repetition</td>
+            </tr>
+            <tr data-field="Id">
+              <th scope="row"><i aria-hidden="true">  ├</i>Id<small>key</small></th>
+              <td>Scalar</td>
+            </tr>
+            <tr data-field="Position">
+              <th scope="row"><i aria-hidden="true">  └</i>Position</th>
+              <td>Group</td>
+            </tr>
+            <tr data-field="X">
+              <th scope="row"><i aria-hidden="true">    ├</i>X</th>
+              <td>Scalar</td>
+            </tr>
+            <tr data-field="Y">
+              <th scope="row"><i aria-hidden="true">    └</i>Y</th>
+              <td>Scalar</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="inputs-pane" data-step="inputs" hidden>
+        <table class="points">
+          <caption><code>before</code> Before</caption>
+          <thead><tr><th>Id</th><th>X</th><th>Y</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <table class="points">
+          <caption><code>after</code> After</caption>
+          <thead><tr><th>Id</th><th>X</th><th>Y</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="diff-pane" data-step="compare" aria-live="polite" aria-atomic="true" hidden>
+        <div class="crumbs"></div>
+        <table class="diff-table">
+          <thead><tr><th>Item.Id</th><th>Before</th><th><span class="sr">Direction</span></th><th>After</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="summary">
+        <span data-step="model">Id is the key for each item.</span>
+        <label hidden><input type="checkbox" id="keep-b">Keep B unchanged</label>
+        <button id="next-step"><span data-step="model">Set inputs</span><span data-step="inputs" hidden>Compare</span> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+        <span data-step="compare" hidden>Changes in list <b id="total"></b></span>
+      </div>
+    </section>
+  </div>
+  <div class="footline">
+    <small id="run-status">Generated by C# at build time</small>
+    <a data-step="compare" hidden href="./guide/#run">Run locally</a>
+    <a id="continue" data-step="compare" hidden href="./concepts/">Next in the guide · Schema and data <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+  </div>
+</section>
+<nav class="try-next" aria-label="Beyond the tutorial">
+  <a href="./examples/">Examples by task</a>
+  <a href="./playground/?scope=time">Playground · Compare one setting in C# <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+</nav>
+<script type="application/json" id="sample-data">{"initial": {"cases": {"a": [{"beforeRows": [{"id": "A", "position": {"x": 10, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "changes": [{"after": 15, "before": 10, "id": "A"}], "count": 1, "rows": [{"id": "A", "position": {"x": 15, "y": 1}}, {"id": "B", "position": {"x": 25, "y": 2}}], "total": 2}, {"beforeRows": [{"id": "A", "position": {"x": 10, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "changes": [{"after": 15, "before": 10, "id": "A"}], "count": 1, "rows": [{"id": "A", "position": {"x": 15, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "total": 1}], "b": [{"beforeRows": [{"id": "A", "position": {"x": 10, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "changes": [{"after": 25, "before": 20, "id": "B"}], "count": 1, "rows": [{"id": "A", "position": {"x": 15, "y": 1}}, {"id": "B", "position": {"x": 25, "y": 2}}], "total": 2}, {"beforeRows": [{"id": "A", "position": {"x": 10, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "changes": [], "count": 0, "rows": [{"id": "A", "position": {"x": 15, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "total": 1}], "both": [{"beforeRows": [{"id": "A", "position": {"x": 10, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "changes": [{"after": 15, "before": 10, "id": "A"}, {"after": 25, "before": 20, "id": "B"}], "count": 2, "rows": [{"id": "A", "position": {"x": 15, "y": 1}}, {"id": "B", "position": {"x": 25, "y": 2}}], "total": 2}, {"beforeRows": [{"id": "A", "position": {"x": 10, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "changes": [{"after": 15, "before": 10, "id": "A"}], "count": 1, "rows": [{"id": "A", "position": {"x": 15, "y": 1}}, {"id": "B", "position": {"x": 20, "y": 2}}], "total": 1}]}, "fields": [{"depth": 0, "kind": "Repeated", "name": "Items"}, {"depth": 1, "kind": "Scalar", "name": "Id"}, {"depth": 1, "kind": "Group", "name": "Position"}, {"depth": 2, "kind": "Scalar", "name": "X"}, {"depth": 2, "kind": "Scalar", "name": "Y"}]}, "source": {"basicA": "\u003cspan class=\"n\"\u003eStructureComparison\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003ediff\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"o\"\u003e=\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"n\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eStructureSchema\u003c/span\u003e\n\u003cspan class=\"w\"\u003e        \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eSelect\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"n\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eStructureFields\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eItems\u003c/span\u003e\n\u003cspan class=\"w\"\u003e            \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eByKey\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"A\"\u003c/span\u003e\u003cspan class=\"p\"\u003e).\u003c/span\u003e\u003cspan class=\"n\"\u003ePosition\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eX\u003c/span\u003e\u003cspan class=\"p\"\u003e)\u003c/span\u003e\n\u003cspan class=\"w\"\u003e        \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eCompare\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"n\"\u003ebefore\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eafter\u003c/span\u003e\u003cspan class=\"p\"\u003e);\u003c/span\u003e", "basicAfter": "\u003cspan class=\"kt\"\u003evar\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eafter\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"o\"\u003e=\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e([\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eItem\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"A\"\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003ePoint\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"mi\"\u003e15\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"mi\"\u003e1\u003c/span\u003e\u003cspan class=\"p\"\u003e)),\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eItem\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"B\"\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003ePoint\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"mi\"\u003e25\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"mi\"\u003e2\u003c/span\u003e\u003cspan class=\"p\"\u003e))\u003c/span\u003e\n\u003cspan class=\"p\"\u003e]);\u003c/span\u003e", "basicB": "\u003cspan class=\"n\"\u003eStructureComparison\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003ediff\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"o\"\u003e=\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"n\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eStructureSchema\u003c/span\u003e\n\u003cspan class=\"w\"\u003e        \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eSelect\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"n\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eStructureFields\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eItems\u003c/span\u003e\n\u003cspan class=\"w\"\u003e            \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eByKey\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"B\"\u003c/span\u003e\u003cspan class=\"p\"\u003e).\u003c/span\u003e\u003cspan class=\"n\"\u003ePosition\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eX\u003c/span\u003e\u003cspan class=\"p\"\u003e)\u003c/span\u003e\n\u003cspan class=\"w\"\u003e        \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eCompare\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"n\"\u003ebefore\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eafter\u003c/span\u003e\u003cspan class=\"p\"\u003e);\u003c/span\u003e", "basicBefore": "\u003cspan class=\"kt\"\u003evar\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003ebefore\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"o\"\u003e=\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e([\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eItem\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"A\"\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003ePoint\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"mi\"\u003e10\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"mi\"\u003e1\u003c/span\u003e\u003cspan class=\"p\"\u003e)),\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eItem\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"B\"\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003ePoint\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"mi\"\u003e20\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"mi\"\u003e2\u003c/span\u003e\u003cspan class=\"p\"\u003e))\u003c/span\u003e\n\u003cspan class=\"p\"\u003e]);\u003c/span\u003e", "basicBoth": "\u003cspan class=\"n\"\u003eStructureComparison\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003ediff\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"o\"\u003e=\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"n\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eStructureSchema\u003c/span\u003e\n\u003cspan class=\"w\"\u003e        \u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"nf\"\u003eCompare\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"n\"\u003ebefore\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eafter\u003c/span\u003e\u003cspan class=\"p\"\u003e);\u003c/span\u003e", "basicKeep": "\u003cspan class=\"kt\"\u003evar\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eafter\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"o\"\u003e=\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e([\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eItem\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"s\"\u003e\"A\"\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003enew\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003ePoint\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"mi\"\u003e15\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"mi\"\u003e1\u003c/span\u003e\u003cspan class=\"p\"\u003e)),\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"n\"\u003ebefore\u003c/span\u003e\u003cspan class=\"p\"\u003e.\u003c/span\u003e\u003cspan class=\"n\"\u003eItems\u003c/span\u003e\u003cspan class=\"p\"\u003e[\u003c/span\u003e\u003cspan class=\"mi\"\u003e1\u003c/span\u003e\u003cspan class=\"p\"\u003e]\u003c/span\u003e\n\u003cspan class=\"p\"\u003e]);\u003c/span\u003e", "basicModel": "\u003cspan class=\"k\"\u003epublic\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003esealed\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003erecord\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003ePoint\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\u003cspan class=\"kt\"\u003eint\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eX\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"kt\"\u003eint\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eY\u003c/span\u003e\u003cspan class=\"p\"\u003e);\u003c/span\u003e\n\u003cspan class=\"k\"\u003epublic\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003esealed\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003erecord\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eItem\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"na\"\u003e[property: StructureSchemaKey]\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"kt\"\u003estring\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eId\u003c/span\u003e\u003cspan class=\"p\"\u003e,\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"n\"\u003ePoint\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003ePosition\u003c/span\u003e\u003cspan class=\"p\"\u003e);\u003c/span\u003e\n\u003cspan class=\"na\"\u003e[GenerateStructureSchema(\"data\")]\u003c/span\u003e\n\u003cspan class=\"k\"\u003epublic\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003esealed\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003epartial\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"k\"\u003erecord\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"nf\"\u003eData\u003c/span\u003e\u003cspan class=\"p\"\u003e(\u003c/span\u003e\n\u003cspan class=\"w\"\u003e    \u003c/span\u003e\u003cspan class=\"n\"\u003eImmutableArray\u003c/span\u003e\u003cspan class=\"o\"\u003e\u0026lt;\u003c/span\u003e\u003cspan class=\"n\"\u003eItem\u003c/span\u003e\u003cspan class=\"o\"\u003e\u0026gt;\u003c/span\u003e\u003cspan class=\"w\"\u003e \u003c/span\u003e\u003cspan class=\"n\"\u003eItems\u003c/span\u003e\u003cspan class=\"p\"\u003e);\u003c/span\u003e"}}</script>  <section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Generated inputs, an independent model and mutation tests check how StructuralView compares and displays data.</p><p>Test your own keys and equality rules with representative data. Version 0.4.0 is unlisted and deprecated on NuGet.org.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/docs/quality.md">Comparison and display checks</a><a href="./api/coverage/">API coverage</a></nav></section>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView">Build be48486f</a>
+  <a href="https://github.com/Immutive/Immutive/releases">Releases</a>
+  <a href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="Search this version">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="Search guide and API" aria-label="Search terms">
+  <button aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

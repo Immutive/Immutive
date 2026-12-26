@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja" data-version="1.0.0-alpha.1" data-base="../../../" data-search="7e59a4ccea58f8eb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StructureValidationResult · StructuralView</title>
+<meta name="description" content="StructureValidationResult · モデルのどこが変わったか、一目でわかる。同じ差分をツリーや表、多言語レポートで確認できます。元のモデルを変えずに下書きを編集・検証できます。">
+<link rel="icon" href="../../../assets/mark.svg">
+<link rel="preload" href="../../../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../../../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../../../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/v/1.0.0-alpha.1/ja/api/structurevalidationresult/"><meta name="sv-revision" content="dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d"><meta name="robots" content="noindex,follow"></head>
+<body class="docs">
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../ja/"><img width="31" height="31" src="../../../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="メイン"><a href="../../../ja/#demo" >チュートリアル</a>
+<a href="../../../ja/overview/" >ガイド</a>
+<a href="../../../ja/api/" aria-current="page">API</a>
+<a href="../../../ja/#quality">品質評価</a>
+<details class="switcher"><summary>製品</summary><div><a href="https://immutive.github.io/Immutive/ja/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/ja/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/ja/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/ja/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/ja/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled><option>1.0.0-alpha.1</option></select>
+
+<a id="locale-switch" href="../../../api/structurevalidationresult/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">公開プレビュー版 v1.0.0-alpha.1 です。安定版までに仕様が変わる場合があります。</aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="ドキュメント">
+      <details open><summary>ガイド</summary>
+      <a href="../../../ja/#demo">チュートリアル</a>
+        <strong>はじめに</strong>
+          <a href="../../../ja/overview/" >パッケージを選ぶ</a>
+          <a href="../../../ja/guide/" >導入と実行</a>
+        <strong>パッケージ</strong>
+          <a href="../../../ja/core/" >Core</a>
+          <a href="../../../ja/concepts/" class="topic">スキーマとデータ</a>
+          <a href="../../../ja/selection/" class="topic">選択と読み取り</a>
+          <a href="../../../ja/comparison/" class="topic">比較</a>
+          <a href="../../../ja/display/" class="topic">表示と出力</a>
+          <a href="../../../ja/invariants/" >Invariants</a>
+          <a href="../../../ja/validation/" >Validation</a>
+          <a href="../../../ja/editing/" >Editing</a>
+        <strong>画面を作る</strong>
+          <a href="../../../ja/ui/" >UI の選び方</a>
+          <a href="../../../ja/blazor/" >Blazor</a>
+          <a href="../../../ja/wpf/" >WPF</a>
+          <a href="../../../ja/winforms/" >WinForms</a>
+        <strong>活用と評価</strong>
+          <a href="../../../ja/examples/" >目的別の実行例</a>
+          <a href="../../../ja/performance/" >性能とメモリ</a>
+          <a href="../../../ja/adoption/" >採用の判断</a>
+          <a href="../../../ja/migration/" >移行</a>
+      <a href="../../../ja/api/" aria-current="page">API リファレンス</a>
+      <a class="download" href="../../../sample.zip?rev=1b92b60e70cc068f" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> サンプル一式</a>
+      </details>
+    </nav>
+    <article class="prose">
+<a href="../../../ja/api/">← API リファレンス</a>      <h1>StructureValidationResult</h1>
+      <p><a href="../#Validation">API</a> · <a href="../../validation/">入力を検証する</a> · <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/src/StructuralView.Validation">ソース</a></p><p>一回の検証で得られたすべての診断です。</p><p>NuGet · <code>Immutive.StructuralView.Validation</code><br/>namespace · <code>Immutive.StructuralView</code></p><pre class="api-signature"><code>class StructureValidationResult</code></pre><div class="api-use" id="use-issues"><p><strong>一つの違反を複数の項目へ</strong></p><p>警告だけなら IsValid は true です。警告も表示するには Issues を確認します。Code は規則を識別し、型付きの Paths は診断文字列を解析せずに項目を特定できます。</p><p><strong>操作例</strong> · 開始 18、終了 9 で読み取り結果に issue.Paths.Contains(value.Path) を適用すると、一つの違反に両方の項目が一致します。new StructureViolation("Order", message, ["$/Start"], false) で手作りした診断には文字列の Targets があり、Paths は空です。</p><p><a href="../../validation/#issues">ガイド · 一つの違反を複数の項目へ</a> · <a href="../../api/structureviolation/">StructureViolation</a></p><p><a href="#member-isvalid">IsValid</a> · <a href="#member-issues">Issues</a></p></div><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/src/StructuralView.Validation/Validation.cs#L62">定義 · Validation.cs · L62</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/website/sample/EditTour.cs#L40">実行した例の行 · EditTour.cs · L40</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/website/sample/Exercises.cs#L65">使用例 · Exercises.cs · L65</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/tests/EditingContracts/DeclaredValidation.cs#L21">関連テスト · DeclaredValidation.cs · L21</a></p><h2 id="member-issues">Issues</h2><section class="api-entry" id="member-issues-0715e4f095"><pre class="api-signature"><code>IReadOnlyList&lt;<a href="../structureviolation/">StructureViolation</a>&gt; Issues { get; }</code></pre><p>複数の対象に共通する規則も含め、検出されたエラーと警告を示します。</p><p><a href="#use-issues">使い分けと操作例 · 一つの違反を複数の項目へ</a> · <a href="../../validation/#issues">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/src/StructuralView.Validation/Validation.cs#L66">定義 · Validation.cs · L66</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/website/sample/EditTour.cs#L40">実行した例の行 · EditTour.cs · L40</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/tests/EditingContracts/DeclaredValidation.cs#L24">関連テスト · DeclaredValidation.cs · L24</a></p></section><h2 id="member-isvalid">IsValid</h2><section class="api-entry" id="member-isvalid-5ab9edc01b"><pre class="api-signature"><code>bool IsValid { get; }</code></pre><p>エラーがなければ true です。警告だけの場合も有効です。</p><p><a href="#use-issues">使い分けと操作例 · 一つの違反を複数の項目へ</a> · <a href="../../validation/#issues">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/src/StructuralView.Validation/Validation.cs#L68">定義 · Validation.cs · L68</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/website/sample/EditTour.cs#L61">実行した例の行 · EditTour.cs · L61</a>　<a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/tests/EditingContracts/DeclaredValidation.cs#L21">関連テスト · DeclaredValidation.cs · L21</a></p></section>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/src">原稿・ソース ↗</a></div>
+    </article>
+<nav class="toc" aria-label="このページの内容">
+      <strong>このページの内容</strong>
+<a href="#member-issues">Issues</a><a href="#member-isvalid">IsValid</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/ja/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView">ビルド dfa2a651</a>
+  <a href="https://github.com/Immutive/Immutive/releases">リリース</a>
+  <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="この版を検索">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="ガイド・API を検索" aria-label="検索語">
+  <button aria-label="閉じる"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

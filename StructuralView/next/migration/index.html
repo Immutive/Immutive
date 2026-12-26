@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-version="next" data-base="../" data-search="eede4370ea5bcada">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save a selection and reopen it after an upgrade · StructuralView</title>
+<meta name="description" content="Save a selection and reopen it after an upgrade · See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports. You can edit drafts and validate input without changing the original.">
+<link rel="icon" href="../assets/mark.svg">
+<link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/next/migration/"><meta name="sv-revision" content="be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63"><meta name="robots" content="noindex,follow"></head>
+<body class="docs">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../"><img width="31" height="31" src="../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="Main"><a href="../#demo" >Tutorial</a>
+<a href="../overview/" aria-current="page">Guide</a>
+<a href="../api/" >API</a>
+<a href="../#quality">Quality</a>
+<details class="switcher"><summary>Products</summary><div><a href="https://immutive.github.io/Immutive/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled><option>next</option></select>
+
+<a id="locale-switch" href="../ja/migration/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">Development build (main). Features may differ from released versions.</aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="Documentation">
+      <details open><summary>Guide</summary>
+      <a href="../#demo">Tutorial</a>
+        <strong>Start here</strong>
+          <a href="../overview/" >Choose packages</a>
+          <a href="../guide/" >Install and run</a>
+        <strong>Packages</strong>
+          <a href="../core/" >Core</a>
+          <a href="../concepts/" class="topic">Schema and data</a>
+          <a href="../selection/" class="topic">Select and read</a>
+          <a href="../comparison/" class="topic">Compare</a>
+          <a href="../display/" class="topic">Display and export</a>
+          <a href="../invariants/" >Invariants</a>
+          <a href="../validation/" >Validation</a>
+          <a href="../editing/" >Editing</a>
+        <strong>User interfaces</strong>
+          <a href="../ui/" >Compare UI options</a>
+          <a href="../blazor/" >Blazor</a>
+          <a href="../wpf/" >WPF</a>
+          <a href="../winforms/" >WinForms</a>
+        <strong>Resources</strong>
+          <a href="../examples/" >Examples</a>
+          <a href="../performance/" >Performance</a>
+          <a href="../adoption/" >Evaluate the fit</a>
+          <a href="../migration/" aria-current="page">Upgrade safely</a>
+      <a href="../api/" >API reference</a>
+      <a class="download" href="../sample.zip?rev=875bc2538fff9178" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> Sample project</a>
+      </details>
+    </nav>
+    <article class="prose">
+      <h1>Save a selection and reopen it after an upgrade</h1>
+      <p>Suppose a user wants to see point A’s X coordinate every time they open the app. Save that choice once and read the current value from each new input.</p>
+<h2 id="restore">Save and restore the selection</h2>
+<p>Continue the <a href="../selection/#read">exercise for point A</a> in <code>website/sample/Exercises.cs</code>. Here <code>schema</code> is the full definition and <code>selected</code> picks A’s X coordinate. Keep the model and matching rules unchanged for this first run.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">saved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">SaveSelection</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">restored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">RestoreSelection</span><span class="p">(</span><span class="n">saved</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">again</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">restored</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">before</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">latest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">restored</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">after</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+<p><code>SaveSelection()</code> produces JSON that identifies the key and field. The app stores this JSON. After <code>RestoreSelection</code>, the same selection reads <strong>10</strong> from <code>before</code> and <strong>15</strong> from <code>after</code>. Both results refer to the same path in the <a href="../concepts/#inputs">two inputs</a>.</p>
+<details class="related"><summary>Related APIs and decisions (1)</summary><a href="../api/structureschema-1/#use-profile">Reopen a saved choice · StructureSchema&lt;T&gt;</a></details><h2 id="changes">Check what changed before restoring</h2>
+<p>See <a href="../selection/#contracts">exporting a definition</a> for the information to compare.</p>
+<p>Imagine an upgrade that switches coordinates from pixels to millimetres. The field name <code>X</code> and key <code>"A"</code> can still match. A successful restore alone cannot tell you that the unit changed.</p>
+<p>Before calling <code>RestoreSelection</code>, compare the previous <code>StructureDefinitionSnapshot</code> against the rebuilt definition. Check field IDs, calculation IDs and key policies. Verify units and replay known values as well. A calculation can change while its ID stays the same.</p>
+<ul>
+<li>A restore error can indicate a retired field or incompatible selector. Inspect <a href="../api/structureselectionrestoreexception/"><code>StructureSelectionRestoreException.Errors</code></a>, keep the old data and ask the user to select a replacement.</li>
+<li>If a read returns <code>Missing</code> after a successful restore, this input may lack point A. <a href="../selection/#missing">Check the requested key</a> before changing the saved selection.</li>
+</ul>
+<h2 id="rollback">Keep a rollback path</h2>
+<ol>
+<li>Save copies of the old package list, user selections, schema definitions, business rule versions and example inputs with their expected results.</li>
+<li>Choose the target version in the header. Read its <a href="../guide/#packages">package list</a> and the <a href="https://github.com/Immutive/Immutive/releases">release notes</a>. Align versions across projects, then rebuild the model and every consumer together.</li>
+<li>Run the old and new code on the same inputs. Compare keys, value states, changes and visibility. Include a reordered list and an input where point A is missing.</li>
+<li>Save migrated choices under a new name only after review. While old clients remain, keep a copy they can still read.</li>
+</ol>
+<p><strong>Trying a different revision.</strong> Compare against your installed release before adopting new diagnostics or generated code. A direct call requiring a complete schema immediately after <code>Select</code> can trigger <code>SVGEN006</code>. Use the original schema to select again. Date and time keys can have a more precise text representation. Use the typed key when matching rows.</p>
+<p>When migrating editing code, start <code>BeginEdit</code> and <code>Validate</code> from the full schema. Use typed <code>Paths</code> to match validation issues to rows. Display strings in <code>Targets</code> can vary.</p>
+<p>When updating a preview that used per-view converters, register the <a href="../editing/#units">typed conversion</a> on the schema used to create the session. Check that saving a different field leaves 1,501 ms intact, and that 0.0005 seconds cannot be saved. Reapply <a href="../editing/#grid">grid filters</a> in storage units only after checking current permissions. Saved selections do not include view order, drafts or undo history.</p>
+<h2 id="storage">What does the app save?</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Library operation</th>
+<th>Application responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Selected fields and item ID</td>
+<td><code>SaveSelection</code> or <code>ExportSelection</code></td>
+<td>Store the JSON or preserve the order and depth of selector parts</td>
+</tr>
+<tr>
+<td>Schema definition</td>
+<td><code>ExportStructure</code></td>
+<td>Choose durable type and rule IDs, compare the previous definition with the rebuilt schema</td>
+</tr>
+<tr>
+<td>Input values and revision history</td>
+<td><code>Read</code> and <code>Compare</code> consume snapshots</td>
+<td>Keep the actual data, permissions and provenance</td>
+</tr>
+<tr>
+<td>Rendered content</td>
+<td><code>RenderJson</code> or <code>RenderXml</code></td>
+<td>Treat as output for a reader. It cannot restore a selection</td>
+</tr>
+</tbody>
+</table></div>
+<p>A selection containing <code>Where</code> uses executable code. <code>SaveSelection</code> rejects it. Store the predicate parameters and rebuild the rule from trusted application code.</p>
+<h2 id="compatibility">Understand compatibility</h2>
+<p>Starting with v1.0, <a href="https://semver.org/">SemVer</a> applies to the supported public surface. This covers public source and binary compatibility, generated entry points after a rebuild, documented comparison semantics and reading supported older selections under the same contract. Avoid depending on generated helper names, exception text, unspecified iteration order or JSON whitespace. Newer selections may be unreadable by older clients.</p>
+<p>The guarantee also covers the documented rules for validating, constructing and saving a model. Check your application's storage, authorization and conflict handling separately.</p>
+<p>Use the documented customization points for the host theme. Internal HTML structure, exact colors, pixels and the layout of native templates can change.</p>
+<p><a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/docs/compatibility.md">Version-specific compatibility notes</a> · <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/tests/SelectionContracts/UpdateAudit.cs">Migration checks</a> · <a href="https://github.com/Immutive/Immutive/blob/main/docs/retirement.md">Pre-v1 archive</a></p>
+      <nav class="article-end" aria-label="Guide chapters">
+        <a rel="prev" href="../adoption/">← Evaluate the fit</a>
+        <a rel="next" href="../api/">API reference →</a>
+      </nav>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/website/content/migration.md">View source ↗</a></div>
+    </article>
+<nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+<a href="#restore">Save and restore the selection</a><a href="#changes">Check what changed before restoring</a><a href="#rollback">Keep a rollback path</a><a href="#storage">What does the app save?</a><a href="#compatibility">Understand compatibility</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView">Build be48486f</a>
+  <a href="https://github.com/Immutive/Immutive/releases">Releases</a>
+  <a href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="Search this version">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="Search guide and API" aria-label="Search terms">
+  <button aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

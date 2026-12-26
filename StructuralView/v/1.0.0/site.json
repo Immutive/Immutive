@@ -1,0 +1,15 @@
+{
+  "packages": [
+    "Immutive.StructuralView",
+    "Immutive.Invariants",
+    "Immutive.StructuralView.Validation",
+    "Immutive.StructuralView.Editing",
+    "Immutive.StructuralView.Blazor",
+    "Immutive.StructuralView.WinForms",
+    "Immutive.StructuralView.Wpf"
+  ],
+  "runtime": "runtime-c0b843c509d2d007",
+  "sha": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
+  "sourceVersion": "next",
+  "version": "1.0.0"
+}

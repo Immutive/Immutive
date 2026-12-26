@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ValueCollections 1.1.0 · Immutive</title>
+<link rel="stylesheet" href="../../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">ValueCollections</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../../StructuralView/">StructuralView</a><a href="../../../Invariants/">Invariants</a><a href="../../../ValueCollections/">ValueCollections</a><a href="../../../Immutability/">Immutability</a></div></details><a href="../../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../../ValueCollections/" data-route="">
+<option value="1.1.0">1.1.0</option></select>
+<a id="locale-switch" href="../../../ValueCollections/v/1.1.0/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note" hidden></div><script defer src="../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../../lookup.js"></script>
+<main class="wrap portal product" id="main" tabindex="-1">
+<span class="badge stable">Stable 1.1.0</span>
+<h1>ValueCollections</h1><h2>Compare immutable collections by content</h2><p>Two orders can compare equal even when their item lists were created separately.</p>
+<nav class="start-links"><a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/ValueCollections/README.md">Quick start</a> <a href="api/">API</a> <a href="https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0">GitHub Release · 1.1.0</a></nav>
+<h2>Can lists built in different ways compare equal?</h2><p>Two lists compare equal when they have the same elements in the same order and use the same equality rules.</p>
+<figure class="preview"><figcaption>C# · Example</figcaption><pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">ValueCollections</span>;
+
+<span class="nf">IValueList</span>&lt;<span class="k">int</span>&gt; a = [<span class="m">1</span>, <span class="m">2</span>, <span class="m">3</span>];
+<span class="nf">IValueList</span>&lt;<span class="k">int</span>&gt; b =
+    <span class="k">new</span> <span class="nf">ValueList</span>&lt;<span class="k">int</span>&gt;([<span class="m">1</span>, <span class="m">2</span>, <span class="m">3</span>]);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(a.<span class="nf">Equals</span>(b));</code></pre>
+<div class="output">Result<code>True</code></div></figure>
+<p>Both lists contain 1, 2, 3 in order and use the same equality policy. Check element immutability separately.</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Check how element order and key comparisons affect equality and hash codes for each collection.</p><p>Measurements apply only to the package build tested.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/ValueCollections/docs/en/quality.md">Checks by version</a></nav></section>
+</main><footer class="wrap"><span><a href="../../../">Immutive</a> / ValueCollections</span><a href="../../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

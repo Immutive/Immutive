@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-version="1.0.0-alpha.1" data-base="../" data-search="4b3d4a22d46463e4">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read a point by ID · StructuralView</title>
+<meta name="description" content="Read a point by ID · See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports. You can edit drafts and validate input without changing the original.">
+<link rel="icon" href="../assets/mark.svg">
+<link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/v/1.0.0-alpha.1/selection/"><meta name="sv-revision" content="dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d"><meta name="robots" content="noindex,follow"></head>
+<body class="docs">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../"><img width="31" height="31" src="../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="Main"><a href="../#demo" >Tutorial</a>
+<a href="../overview/" aria-current="page">Guide</a>
+<a href="../api/" >API</a>
+<a href="../#quality">Quality</a>
+<details class="switcher"><summary>Products</summary><div><a href="https://immutive.github.io/Immutive/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled><option>1.0.0-alpha.1</option></select>
+
+<a id="locale-switch" href="../ja/selection/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">Public preview v1.0.0-alpha.1. Features may change before the stable release.</aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="Documentation">
+      <details open><summary>Guide</summary>
+      <a href="../#demo">Tutorial</a>
+        <strong>Start here</strong>
+          <a href="../overview/" >Choose packages</a>
+          <a href="../guide/" >Install and run</a>
+        <strong>Packages</strong>
+          <a href="../core/" >Core</a>
+          <a href="../concepts/" class="topic">Schema and data</a>
+          <a href="../selection/" aria-current="page"class="topic">Select and read</a>
+          <a href="../comparison/" class="topic">Compare</a>
+          <a href="../display/" class="topic">Display and export</a>
+          <a href="../invariants/" >Invariants</a>
+          <a href="../validation/" >Validation</a>
+          <a href="../editing/" >Editing</a>
+        <strong>User interfaces</strong>
+          <a href="../ui/" >Compare UI options</a>
+          <a href="../blazor/" >Blazor</a>
+          <a href="../wpf/" >WPF</a>
+          <a href="../winforms/" >WinForms</a>
+        <strong>Resources</strong>
+          <a href="../examples/" >Examples</a>
+          <a href="../performance/" >Performance</a>
+          <a href="../adoption/" >Evaluate the fit</a>
+          <a href="../migration/" >Upgrade safely</a>
+      <a href="../api/" >API reference</a>
+      <a class="download" href="../sample.zip?rev=1b92b60e70cc068f" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> Sample project</a>
+      </details>
+    </nav>
+    <article class="prose">
+      <h1>Read a point by ID</h1>
+      <p>Point A is at (10, 1) and B is at (20, 2). <a href="#keys">Track A by key</a> to get <strong>10</strong> for X even when B comes first.</p>
+<h2 id="read">Read one value</h2>
+<p>Use the <a href="../concepts/#model">generated fields</a> and <a href="../concepts/#inputs">first input</a>. Follow <code>Items</code> to A, then <code>Position.X</code>.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">schema</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureSchema</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureFields</span><wbr/><span class="p">.</span><span class="n">Items</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">xA</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><wbr/><span class="p">.</span><span class="nf">ByKey</span><span class="p">(</span><span class="s">"A"</span><span class="p">).</span><span class="n">Position</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">selected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">xA</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">before</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+<p><strong><code>current.Value</code> is 10</strong> and <code>current.Status</code> is <code>Present</code>. <code>Select</code> creates a reusable definition. <code>Read</code> applies it to one input. LINQ’s <code>Single()</code> expects exactly one result. <a href="../guide/#app">Run Exercises.cs</a>.</p>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/structureelementselection-2/#use-handles">Build a typed selection · StructureElementSelection&lt;T, TElement&gt;</a><a href="../api/structurenode/#use-node">Inspect only part of a tree · StructureNode</a></details><h2 id="keys">Track a key or a position after sorting</h2>
+<p>Reverse A, B to B, A without moving either point in space. Choose the matching rule when defining the list.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Follow</th>
+<th>Selection</th>
+<th>Before → after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The same point</td>
+<td><a href="../api/generator/#ByKey"><code>ByKey("A")</code></a></td>
+<td>A → A, X stays <strong>10</strong></td>
+</tr>
+<tr>
+<td>The first slot</td>
+<td><code>ByIndex(0)</code></td>
+<td>A → B, X goes <strong>10 → 20</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>For the <a href="#read">keyed list</a>, <code>StructureSchemaKey</code> marks <code>Id</code>. Keys must be unique and non-null within the list. An integer key still identifies an item by key.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">reversed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">before</span><span class="w"> </span><span class="k">with</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">Items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[..</span><span class="w"> </span><span class="n">before</span><wbr/><span class="p">.</span><span class="n">Items</span><wbr/><span class="p">.</span><span class="nf">Reverse</span><span class="p">()]</span>
+<span class="p">};</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">moved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">reversed</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+<p><code>moved.Value</code> is <strong>10</strong>. Comparing the full keyed lists gives one <a href="../comparison/#changes"><code>Reordered</code></a>.</p>
+<p><code>ByIndex</code> requires a positional list. It counts from zero before filtering. <a href="../core/#start">Run the example</a> to see the first slot’s ID change from <strong>A → B</strong> (<code>Modified</code>).</p>
+<details><summary>Override the key with a positional reflection schema</summary>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StructureSchema</span><wbr/><span class="p">.</span><span class="n">From</span><span class="o">&lt;</span><span class="n">Data</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"slots"</span><span class="p">,</span><span class="w"> </span><span class="n">rules</span><span class="w"> </span><span class="o">=&gt;</span>
+<span class="w">    </span><span class="n">rules</span><wbr/><span class="p">.</span><span class="n">For</span><span class="o">&lt;</span><span class="n">Item</span><span class="o">&gt;</span><span class="p">().</span><span class="nf">Positional</span><span class="p">());</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">list</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slots</span><wbr/><span class="p">.</span><span class="n">GetRepeat</span><span class="o">&lt;</span><span class="n">Item</span><span class="o">&gt;</span><span class="p">(</span><span class="k">nameof</span><span class="p">(</span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">Items</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">list</span><wbr/><span class="p">.</span><span class="n">Element</span><wbr/><span class="p">.</span><span class="nf">GetField</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">i</span><wbr/><span class="p">.</span><span class="n">Id</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slots</span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">list</span><wbr/><span class="p">.</span><span class="nf">ByIndex</span><span class="p">(</span><span class="mi">0</span><span class="p">).</span><span class="nf">Get</span><span class="p">(</span><span class="n">id</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">occupant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">reversed</span><span class="p">).</span><span class="n">Changes</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+</details>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/structurebuilder-1/#use-map">Read dictionary keys and sets · StructureBuilder&lt;T&gt;</a><a href="../api/structureelementselector/#use-identity">Choose by row identity or slot · StructureElementSelector</a></details><h2 id="scope">Read every X coordinate</h2>
+<p>Replace <code>ByKey("A")</code> with <code>All()</code> to visit every item. A single selection can now return zero or more results.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">allX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">items</span><wbr/><span class="p">.</span><span class="nf">All</span><span class="p">().</span><span class="n">Position</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">coordinates</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">allX</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">before</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">ToArray</span><span class="p">();</span></code></pre>
+<p>Here <code>coordinates</code> holds two results, <strong>10</strong> and <strong>20</strong>. Both have <code>SelectionIndex</code> 0 because both came from the first and only selection.</p>
+<h2 id="missing">Request an ID that is missing</h2>
+<p>Ask for C first, then A. The input contains only A and B.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">xC</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><wbr/><span class="p">.</span><span class="nf">ByKey</span><span class="p">(</span><span class="s">"C"</span><span class="p">).</span><span class="n">Position</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">requested</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">xC</span><span class="p">,</span><span class="w"> </span><span class="n">xA</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">requested</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">before</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">ToArray</span><span class="p">();</span></code></pre>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th><code>SelectionIndex</code></th>
+<th><code>Status</code></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C</td>
+<td>0</td>
+<td><code>Missing</code></td>
+<td><code>Path</code> stops at <code>Items</code></td>
+</tr>
+<tr>
+<td>A</td>
+<td>1</td>
+<td><code>Present</code></td>
+<td>X is 10</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep IDs in request order. Use <code>SelectionIndex</code> to identify the request because <code>All()</code> can return several values.</p>
+<h2 id="states">Distinguish null, missing values and failures</h2>
+<p>Check <a href="../api/structurevalue/#member-status"><code>StructureValue.Status</code></a> before interpreting <code>Value</code>.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Result</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The requested key is absent</td>
+<td><code>Missing</code></td>
+<td>Check the requested ID.</td>
+</tr>
+<tr>
+<td>A parent was null</td>
+<td><code>NullAncestor</code></td>
+<td>Inspect the parent.</td>
+</tr>
+<tr>
+<td>The field itself is null</td>
+<td><code>Present</code></td>
+<td>Handle the null value.</td>
+</tr>
+<tr>
+<td>A job service reported an error</td>
+<td><code>Present</code></td>
+<td>Inspect the error stored in the field.</td>
+</tr>
+<tr>
+<td>A getter threw</td>
+<td>Exception when evaluated</td>
+<td>Fix the input or rule and start a new evaluation. Reusing the result can repeat the failure.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A job service goes from <code>Error("OFFLINE")</code> to a valid zero. <a href="../core/#start">Run this check</a>. <code>old.Status</code> is <strong>Present</strong> and <code>recovered</code> is <strong>true</strong>.</p>
+<details><summary>Check the job service’s reported state in C#</summary>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">queue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StructureSchema</span><wbr/><span class="p">.</span><span class="n">Define</span><span class="o">&lt;</span><span class="n">StructureReportValue</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="s">"jobs"</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">b</span><wbr/><span class="p">.</span><span class="nf">Scalar</span><span class="p">(</span><span class="s">"pendingCount"</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">r</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">StructureReportValue</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><wbr/><span class="p">.</span><span class="nf">Error</span><span class="p">(</span><span class="s">"OFFLINE"</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">online</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">StructureReportValue</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><wbr/><span class="p">.</span><span class="nf">Value</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">diff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="n">online</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">diff</span><wbr/><span class="p">.</span><span class="n">Before</span><wbr/><span class="p">.</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">recovered</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">old</span><wbr/><span class="p">.</span><span class="n">Value</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="n">StructureReportValue</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><wbr/><span class="p">.</span><span class="n">Error</span>
+<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">diff</span><wbr/><span class="p">.</span><span class="n">After</span><wbr/><span class="p">.</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">().</span><span class="n">Value</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="n">StructureReportValue</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><wbr/><span class="p">.</span><span class="n">Value</span><span class="p">;</span></code></pre>
+</details>
+<p><a href="../api/structurereportvalue-1/"><code>StructureReportValue&lt;T&gt;</code></a> distinguishes <code>Value</code>, <code>Text</code>, <code>Unavailable</code> and <code>Error</code>. <code>Text("0")</code> and <code>Value(0)</code> look alike but compare differently.</p>
+<p>Follow <code>Root.Children</code> for <a href="../api/structurenode/">groups and scalars</a> or use <code>EnumerateScalars()</code> for leaves. Only scalars have a <code>Value</code>. An empty list is a group with no children. A null list is a null scalar.</p>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/structurereportvalue-1/#use-state">Represent a value with a business status · StructureReportValue&lt;T&gt;</a><a href="../api/structureschema-1/#use-values">Tell absence from a null value · StructureSchema&lt;T&gt;</a></details><h2 id="lists">Build a picker and navigate nested lists</h2>
+<p>For a picker, enumerate the full schema before loading any input. This example simulates choosing <code>X</code> in a model with only one such field. For a real menu, show <code>GetDisplayName(uiCulture)</code> and retain the IDs.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">schema</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureSchema</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">GetFields</span><span class="p">().</span><span class="nf">Single</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">choice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">GetDescendants</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+<span class="w">    </span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">(</span><span class="n">f</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">f</span><wbr/><span class="p">.</span><span class="n">MemberId</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">nameof</span><span class="p">(</span><span class="n">Point</span><wbr/><span class="p">.</span><span class="n">X</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">saved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">choice</span><wbr/><span class="p">.</span><span class="n">SchemaId</span><span class="p">,</span><span class="w"> </span><span class="n">choice</span><wbr/><span class="p">.</span><span class="n">Id</span><span class="p">,</span><span class="w"> </span><span class="n">Key</span><span class="p">:</span><span class="w"> </span><span class="s">"A"</span><span class="p">);</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">TryGetField</span><span class="p">(</span><span class="n">saved</span><wbr/><span class="p">.</span><span class="n">SchemaId</span><span class="p">,</span><span class="w"> </span><span class="n">saved</span><wbr/><span class="p">.</span><span class="n">Id</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">column</span><span class="p">))</span>
+<span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">InvalidOperationException</span><span class="p">(</span><span class="s">"Choose a column again."</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">GetSelection</span><span class="p">(</span><span class="n">column</span><span class="p">,</span>
+<span class="w">    </span><span class="n">StructureElementSelector</span><wbr/><span class="p">.</span><span class="nf">ByKey</span><span class="p">(</span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="n">saved</span><wbr/><span class="p">.</span><span class="n">Key</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">selected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">Select</span><span class="p">(</span><span class="n">request</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="k">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">before</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+<p>A still gives <strong>10</strong>. If an old ID cannot be resolved, offer a fresh choice and preserve the previous setting. <code>GetSelection</code> takes a scalar and one <a href="../api/structureelementselector/">selector</a> per repeated ancestor, outermost first. Reverse <code>GetAncestors(column)</code> and keep only ancestors of kind <code>Repeated</code> to obtain that order. Convert user input to the declared <code>KeyType</code> first. A wrong key type can raise <code>ArgumentException</code> before you read any data. Pass all requests in one <code>Select</code> call. To choose again, start from the full schema.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Collection</th>
+<th>What to select</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nested lists</td>
+<td>Use a key for the outer object and <code>ByIndex(1)</code> for the second slot of its positional child list. <a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/tests/StructuralView.ViewKeys/OrderFlow.cs">Nested example</a></td>
+</tr>
+<tr>
+<td>Dictionary or set</td>
+<td>In a dictionary, <code>Key("A")</code> returns the key, <code>ByKey("A")</code> targets its value. For a set, the value itself identifies the element.</td>
+</tr>
+<tr>
+<td>Rectangular array</td>
+<td><code>Cells.ByCoordinate(0, 1)</code> selects one cell. <code>Shape</code> supplies the bounds and lengths. <a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/tests/StructuralView.ViewKeys/MapAndCoordinate.cs">Map and coordinate examples</a></td>
+</tr>
+<tr>
+<td>Flags</td>
+<td>Use <a href="../api/structureflags/"><code>StructureFlags</code></a> to treat enabled bits as set elements. Use an enum scalar to compare the combination as one value.</td>
+</tr>
+</tbody>
+</table></div>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/structurebuilder-1/#use-bits">Compare individual flags · StructureBuilder&lt;T&gt;</a><a href="../api/structurebuilder-1/#use-array">Select array coordinates · StructureBuilder&lt;T&gt;</a></details><h2 id="identity">Distinguish the field, request and result</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Identity</th>
+<th>Example</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MemberId</code></td>
+<td><code>X</code> within <code>Position</code></td>
+<td>Address a member under one parent. <code>StructureSchemaMemberId</code> lets its ID survive a C# rename.</td>
+</tr>
+<tr>
+<td><code>SchemaId</code> and <code>Id</code></td>
+<td>The X field at this placement</td>
+<td>Find it with <a href="../api/structureschema-1/#member-trygetfield"><code>TryGetField</code></a>. To track a planned move, assign a fixed <code>WithFieldId</code> before saving.</td>
+</tr>
+<tr>
+<td><code>SelectionIndex</code></td>
+<td>1 for A in the <a href="#missing">missing key example</a></td>
+<td>Link back to the request. Null for an unselected read.</td>
+</tr>
+<tr>
+<td><a href="../api/structurepath/"><code>StructurePath</code></a></td>
+<td><code>Items</code>, key A, <code>Position</code>, <code>X</code></td>
+<td>Locate a result with <code>TryGetNode</code>. For dictionary keys and values sharing a path, also check <code>IsMapKey</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use <code>path.Equals(other)</code> to compare logical locations. The text <code>[7]</code> might mean a key or an index. Use <code>StartsWith</code> before <code>RelativeTo</code> to navigate from an ancestor and <code>Concat</code> to reassemble the path. A lookup can return <code>true</code> even for a scalar holding null. An absent item or a location outside the tree returns <code>false</code>.</p>
+<p><code>choice.Reference</code> combines the two field IDs in a <a href="../api/structurefieldreference/"><code>StructureFieldReference</code></a>. Pass it to <code>TryGetField</code> and keep row selectors separately.</p>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/structureelementselector/#use-lookup">Resolve fields across screens · StructureElementSelector</a><a href="../api/structurepath/#use-path">Retain a logical location · StructurePath</a></details><h2 id="restore">Save a choice and read fresh values</h2>
+<p>Continue with the <a href="#lists">picker</a>. Compare a direct lookup with restoring the request from <a href="../api/structureselectionparts/">selection parts</a>.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">value</span><wbr/><span class="p">.</span><span class="n">Path</span><span class="p">;</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">after</span><span class="p">).</span><span class="nf">TryGetNode</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">node</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">parts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">selected</span><wbr/><span class="p">.</span><span class="nf">ExportSelection</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">reopened</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">schema</span><wbr/><span class="p">.</span><span class="nf">RestoreSelectionParts</span><span class="p">(</span><span class="n">parts</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reopened</span><wbr/><span class="p">.</span><span class="nf">Read</span><span class="p">(</span><span class="n">after</span><span class="p">).</span><span class="n">Values</span><wbr/><span class="p">.</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+<p>Both find <strong>15</strong>. Use <code>ExportSelection</code> when storing settings in columns. Preserve field order, nested selector order, matching policy, and each key's codec, version and payload. For one JSON document use <a href="../migration/#restore"><code>SaveSelection</code> and <code>RestoreSelection</code></a>. Neither format stores values or executable functions. <a href="../comparison/#matching">Filters</a> require rebuilding from application settings.</p>
+<details class="related"><summary>Related APIs and decisions (1)</summary><a href="../api/structureschema-1/#use-columns">Store selectors in columns · StructureSchema&lt;T&gt;</a></details><h2 id="contracts">Check units before reopening</h2>
+<p>Continue the <a href="../core/#start">tuple example</a>. The same <code>x</code> now uses millimetres. A saved request can still resolve, so compare the old and new <strong>definitions</strong> first.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="k">static</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="nf">TypeId</span><span class="p">(</span><span class="n">Type</span><span class="w"> </span><span class="n">type</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span>
+<span class="w">    </span><span class="n">type</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">typeof</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"int32"</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">NotSupportedException</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">point</span><wbr/><span class="p">.</span><span class="n">GetField</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"x"</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">pixels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">point</span><wbr/><span class="p">.</span><span class="nf">WithContract</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="n">unitId</span><span class="p">:</span><span class="w"> </span><span class="s">"px"</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">stored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pixels</span><wbr/><span class="p">.</span><span class="nf">ExportStructure</span><span class="p">(</span><span class="n">TypeId</span><span class="p">).</span><span class="nf">ToJson</span><span class="p">();</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">millimetres</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">point</span><wbr/><span class="p">.</span><span class="nf">WithContract</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="p">(</span><span class="n">unitId</span><span class="p">:</span><span class="w"> </span><span class="s">"mm"</span><span class="p">));</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">previous</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">StructureDefinitionSnapshot</span><wbr/><span class="p">.</span><span class="nf">FromJson</span><span class="p">(</span><span class="n">stored</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">mismatch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">previous</span><wbr/><span class="p">.</span><span class="nf">Compare</span><span class="p">(</span><span class="n">millimetres</span><wbr/><span class="p">.</span><span class="nf">ExportStructure</span><span class="p">(</span><span class="n">TypeId</span><span class="p">)).</span><span class="nf">Single</span><span class="p">();</span></code></pre>
+<p><code>mismatch.Kind</code> is <code>Modified</code>. The <a href="../api/structurefieldcontract/">contract</a> changed from <code>px</code> to <code>mm</code>. This metadata does no unit conversion. Use distinct, durable IDs for every stored type and version your calculations and comparers. Changing a function while keeping its ID can pass this check. <a href="../migration/#changes">Replay known inputs and handle restore errors</a>.</p><details class="related"><summary>Related APIs and decisions (1)</summary><a href="../api/structuredefinitionchangekind/#use-contract">Audit changes in meaning · StructureDefinitionChangeKind</a></details>
+      <nav class="article-end" aria-label="Guide chapters">
+        <a rel="prev" href="../concepts/">← Schema and data</a>
+        <a rel="next" href="../comparison/">Compare →</a>
+      </nav>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/website/content/selection.md">View source ↗</a></div>
+    </article>
+<nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+<a href="#read">Read one value</a><a href="#keys">Track a key or a position after sorting</a><a href="#scope">Read every X coordinate</a><a href="#missing">Request an ID that is missing</a><a href="#states">Distinguish null, missing values and failures</a><a href="#lists">Build a picker and navigate nested lists</a><a href="#identity">Distinguish the field, request and result</a><a href="#restore">Save a choice and read fresh values</a><a href="#contracts">Check units before reopening</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView">Build dfa2a651</a>
+  <a href="https://github.com/Immutive/Immutive/releases">Releases</a>
+  <a href="https://github.com/Immutive/Immutive/tree/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="Search this version">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="Search guide and API" aria-label="Search terms">
+  <button aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en" data-version="1.0.0" data-base="../" data-search="11d1a60f69cd5573">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance and memory · StructuralView</title>
+<meta name="description" content="Performance and memory · See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports. You can edit drafts and validate input without changing the original.">
+<link rel="icon" href="../assets/mark.svg">
+<link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/v/1.0.0/performance/"><meta name="sv-revision" content="7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc"></head>
+<body class="docs">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../"><img width="31" height="31" src="../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="Main"><a href="../#demo" >Tutorial</a>
+<a href="../overview/" aria-current="page">Guide</a>
+<a href="../api/" >API</a>
+<a href="../#quality">Quality</a>
+<details class="switcher"><summary>Products</summary><div><a href="https://immutive.github.io/Immutive/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled><option>1.0.0</option></select>
+
+<a id="locale-switch" href="../ja/performance/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note" hidden></aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="Documentation">
+      <details open><summary>Guide</summary>
+      <a href="../#demo">Tutorial</a>
+        <strong>Start here</strong>
+          <a href="../overview/" >Choose packages</a>
+          <a href="../guide/" >Install and run</a>
+        <strong>Packages</strong>
+          <a href="../core/" >Core</a>
+          <a href="../concepts/" class="topic">Schema and data</a>
+          <a href="../selection/" class="topic">Select and read</a>
+          <a href="../comparison/" class="topic">Compare</a>
+          <a href="../display/" class="topic">Display and export</a>
+          <a href="../invariants/" >Invariants</a>
+          <a href="../validation/" >Validation</a>
+          <a href="../editing/" >Editing</a>
+        <strong>User interfaces</strong>
+          <a href="../ui/" >Compare UI options</a>
+          <a href="../blazor/" >Blazor</a>
+          <a href="../wpf/" >WPF</a>
+          <a href="../winforms/" >WinForms</a>
+        <strong>Resources</strong>
+          <a href="../examples/" >Examples</a>
+          <a href="../performance/" aria-current="page">Performance</a>
+          <a href="../adoption/" >Evaluate the fit</a>
+          <a href="../migration/" >Upgrade safely</a>
+      <a href="../api/" >API reference</a>
+      <a class="download" href="../sample.zip?rev=6d8a58f873637582" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> Sample project</a>
+      </details>
+    </nav>
+    <article class="prose">
+      <h1>Performance and memory</h1>
+      <p>Decide whether you need one answer, a one-pass aggregate or a result people can reopen. A timer around <code>Compare</code> alone misses work performed as you read the result.</p>
+<h2 id="evaluation">Choose how much to evaluate</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Measure</th>
+<th>Stopping point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Detect a change</td>
+<td><a href="../api/structurecomparison/#member-haschanges"><code>diff.HasChanges</code></a></td>
+<td>First difference or end. Matching may have read all keys.</td>
+</tr>
+<tr>
+<td>Count once</td>
+<td><a href="../api/structureschema-1/#member-visitchanges"><code>schema.VisitChanges</code></a></td>
+<td>End for a full count. Returning <code>false</code> from a callback stops the visit and makes it return <code>false</code>.</td>
+</tr>
+<tr>
+<td>Reopen details</td>
+<td><code>diff.Changes</code></td>
+<td>As far as you enumerate. <code>ToArray()</code> consumes all changes and allocates an array.</td>
+</tr>
+<tr>
+<td>Show another view</td>
+<td><a href="../display/#tables"><code>ForDisplay</code> and rendering</a></td>
+<td>Measure each separately. Formatting and layout can cost more than change detection.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../core/#start">Run the counter</a> on the <a href="../concepts/#inputs">two point lists</a>. Call this inside a method.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">Counter</span><span class="p">();</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">complete</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Data</span><wbr/><span class="p">.</span><span class="n">StructureSchema</span><wbr/><span class="p">.</span><span class="nf">VisitChanges</span><span class="p">(</span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">after</span><span class="p">,</span><span class="w"> </span><span class="k">ref</span><span class="w"> </span><span class="n">counter</span><span class="p">);</span></code></pre>
+<p><strong><code>counter.Total</code> is 2</strong> and <code>complete</code> is <code>true</code>. If A changes and B disappears, the total is still 2. Count both <code>Modified</code> and <code>Structural</code> callbacks to include the removal.</p>
+<details><summary>Counter definition to put inside the containing class</summary>
+<pre tabindex="0"><code class="language-csharp"><span class="k">private</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Counter</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">IStructureChangeVisitor</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">Total</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="k">private</span><span class="w"> </span><span class="k">set</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">Modified</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(</span><span class="k">in</span><span class="w"> </span><span class="n">StructureVisitPath</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">before</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">after</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="n">Total</span><span class="o">++</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">true</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Structural</span><span class="p">(</span><span class="n">StructureChange</span><span class="w"> </span><span class="n">change</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="n">Total</span><span class="o">++</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">true</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
+</details>
+<p>Pass a struct by <code>ref</code> or a class directly. Stopping or throwing never undoes earlier callbacks. Call <a href="../api/structurevisitpath/"><code>path.ToPath()</code></a> inside a callback to retain the path.</p>
+<p>For one input, use <a href="../api/istructurevaluevisitor/"><code>VisitValues</code></a>. <code>Enter</code> precedes children, <code>Leave</code> follows a completed group and <code>Value&lt;T&gt;</code> receives each scalar, including null. <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/tests/SelectionContracts/ArrayVisits.cs">Early termination tests</a>.</p>
+<details class="related"><summary>Related APIs and decisions (1)</summary><a href="../api/istructurechangevisitor/#use-visitor">Process a stream and stop early · IStructureChangeVisitor</a></details><h2 id="memory">Share definitions or evaluated results?</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Reuse</th>
+<th>What it saves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Same schema across inputs</td>
+<td>Field definitions and rules. Each <code>Read</code> or <code>Compare</code> starts a new evaluation.</td>
+</tr>
+<tr>
+<td>Same <a href="../comparison/#reuse">comparison</a> for summary and detail</td>
+<td>Already evaluated values, failures and changes. Keep <code>diff.Before</code> and <code>diff.After</code> for this comparison.</td>
+</tr>
+<tr>
+<td>One baseline for multiple comparisons</td>
+<td>Use <code>CompareTrees</code> on standalone reads from the same schema instance.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>Select</code> can skip unrequested calculations. Keys and predicates may still need values. Identical references can bypass reads. <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/benchmarks/price-sharing.md">Share expensive intermediate calculations</a> explicitly.</p>
+<p>Release comparisons, trees and displays after use. With <code>Where</code> or <code>WhereDisplayValue</code>, <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/tests/ChangeReuse/SnapshotSharing.cs">keeping one side can retain both inputs</a>. For large exports, <code>WriteHtml</code> avoids a single output string. Display data and writer buffers still use memory.</p>
+<h2 id="measure">Read the numbers and reproduce the checks</h2>
+<p>A <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/benchmarks/Competitors/results/2026-12-17T233433Z-52884938f6e1/README.md">historical benchmark</a> measured <strong>103 changed prices across 1,024 keyed lines</strong>, with distinct snapshots in the same order. The first two rows below both compute a count. The last keeps all changes.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Generated schema, .NET 10.0.16</th>
+<th style="text-align: right;">Median per operation</th>
+<th style="text-align: right;">Allocated per operation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VisitChanges</code> counter</td>
+<td style="text-align: right;">63.61 μs</td>
+<td style="text-align: right;">13,640 B</td>
+</tr>
+<tr>
+<td><code>Changes.Count()</code></td>
+<td style="text-align: right;">186.83 μs</td>
+<td style="text-align: right;">107,608 B</td>
+</tr>
+<tr>
+<td><code>Changes.ToArray()</code></td>
+<td style="text-align: right;">189.12 μs</td>
+<td style="text-align: right;">108,456 B</td>
+</tr>
+</tbody>
+</table></div>
+<p>Measured on Linux x64, AMD EPYC 7763, two logical processors exposed to .NET, Release, tiered compilation disabled, commit <code>52884938f6e1</code> (0.4.0-alpha.1). These are warmed-up medians across four processes. Allocations cover the calling thread. Startup, retained memory, UI costs and the current build require separate measurements.</p>
+<p>Run the <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/benchmarks/README.md">standard checks</a> from the repository root with the SDK in <code>global.json</code> and the .NET 10 runtime. They use a separate 512-line workload.</p>
+<pre><code class="language-sh">dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
+</code></pre>
+<p>Compare <code>median_us</code>, <code>B/op</code> and retained bytes (<code>live_B</code>) separately. Try <code>--display</code> for rendering or <code>--keys</code> for irregular and reversed IDs. Verify IDs, change kinds and counts before comparing speed. Repeat on your target runtime with no changes, the first or last item changed and a typical edit.</p>
+<p>For <a href="../editing/">Editing</a>, measure session creation, per-keystroke validation and rebuilding the model separately. A small number of visible rows does not bound the work of validation rules spanning the whole draft.</p>
+      <nav class="article-end" aria-label="Guide chapters">
+        <a rel="prev" href="../examples/">← Examples</a>
+        <a rel="next" href="../adoption/">Evaluate the fit →</a>
+      </nav>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/website/content/performance.md">View source ↗</a></div>
+    </article>
+<nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+<a href="#evaluation">Choose how much to evaluate</a><a href="#memory">Share definitions or evaluated results?</a><a href="#measure">Read the numbers and reproduce the checks</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView">Build 7285603f</a>
+  <a href="https://github.com/Immutive/Immutive/releases">Releases</a>
+  <a href="https://github.com/Immutive/Immutive/tree/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="Search this version">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="Search guide and API" aria-label="Search terms">
+  <button aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>不変なモデルを扱う .NET ライブラリ · Immutive</title>
+<link rel="stylesheet" href="../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../StructuralView/v/1.0.0/ja/">StructuralView</a><a href="../Invariants/v/1.0.0/ja/">Invariants</a><a href="../ValueCollections/v/1.1.0/ja/">ValueCollections</a><a href="../Immutability/v/1.0.1/ja/">Immutability</a></div></details><a href="../StructuralView/v/1.0.0/ja/playground/">Playground</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+
+<a id="locale-switch" href="../" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・品質報告を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../lookup.js"></script>
+<main class="wrap portal" id="main" tabindex="-1">
+<section class="hero">
+<div><h1>不変モデルを扱う <span>.NET ライブラリ</span></h1><p>元の値を残したままデータを編集し、どこが変わったかを確認できます。</p>
+<div class="actions">
+<a class="button primary" href="#libraries">製品を選ぶ<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a class="button" href="../StructuralView/v/1.0.0/ja/playground/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 13 8-13 8z"/></svg>差分を試す</a><a href="#examples">実例</a>
+</div></div>
+<figure class="preview">
+<figcaption><span>同じ明細の注文は等しい？</span>
+<br>明細 ID の並びが同じなら、注文は等しくなります。</figcaption>
+<div class="source-file"><div>Order.cs</div><pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">ValueCollections</span>;
+<span class="k">record</span> <span class="nf">Order</span>(<span class="nf">IValueList</span>&lt;<span class="k">int</span>&gt; <span class="nf">Items</span>);</code></pre></div>
+<div class="source-file"><div>Program.cs</div><pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">var</span> first = <span class="k">new</span> <span class="nf">Order</span>([<span class="m">1</span>, <span class="m">2</span>]);
+<span class="k">var</span> same = <span class="k">new</span> <span class="nf">Order</span>([<span class="m">1</span>, <span class="m">2</span>]);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(first == same);
+
+<span class="k">var</span> changed = <span class="k">new</span> <span class="nf">Order</span>([<span class="m">1</span>, <span class="m">3</span>]);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(first == changed);</code></pre></div>
+<div class="output"><span><code>True</code> 同じ並び</span>
+<span><code>False</code> 2 つ目が 2 → 3</span></div></figure>
+</section>
+<section class="chooser" aria-labelledby="libraries"><h2 id="libraries">課題から製品を選ぶ</h2>
+<div class="task" id="StructuralView">
+<svg class="task-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/><path d="M6 8h1m-1 4h1m10-4h1m-1 8h1"/></svg><div><h3>モデルの変更点がひと目でわかる</h3><p>表やツリーで差分を確認し、元の値を残したまま下書きを編集できます。</p></div>
+<div class="destination"><span class="badge stable">安定版 1.0.0</span><a href="../StructuralView/v/1.0.0/ja/">StructuralView<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></div><div class="task" id="Invariants">
+<svg class="task-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM8 12l3 3 5-6"/></svg><div><h3>条件を満たすモデルだけを作る</h3><p>たとえば、終了日が開始日より早い予約は作れません。</p></div>
+<div class="destination"><span class="badge stable">安定版 1.0.0</span><a href="../Invariants/v/1.0.0/ja/">Invariants<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></div><div class="task" id="ValueCollections">
+<svg class="task-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4H4v16h3M17 4h3v16h-3M9 10h6m-6 4h6"/></svg><div><h3>不変コレクションを中身で比べる</h3><p>別々に作った注文でも、明細を含めて同じ値なら等しいと判定できます。</p></div>
+<div class="destination"><span class="badge stable">安定版 1.1.0</span><a href="../ValueCollections/v/1.1.0/ja/">ValueCollections<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></div><div class="task" id="Immutability">
+<svg class="task-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 6v5m0 2v1"/></svg><div><h3>不変性をビルドの合格条件にする</h3><p>[Immutable] を付けた型に配列を追加すると、既定では警告が出ます。エラーに設定すれば、ビルドを止められます。</p></div>
+<div class="destination"><span class="badge stable">安定版 1.0.1</span><a href="../Immutability/v/1.0.1/ja/">Immutability<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></div>
+<p class="together">各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。</p></section><details id="versions"><summary>製品と版を選ぶ</summary><dl><div><dt>StructuralView</dt><dd><a href="../StructuralView/v/1.0.0/ja/">安定版 1.0.0</a> · <a href="../StructuralView/v/1.0.0-alpha.1/ja/">公開プレビュー 1.0.0-alpha.1</a> · <a href="../StructuralView/next/ja/">開発版（main）</a></dd></div><div><dt>Invariants</dt><dd><a href="../Invariants/v/1.0.0/ja/">安定版 1.0.0</a> · <a href="../Invariants/v/1.0.0-alpha.1/ja/">公開プレビュー 1.0.0-alpha.1</a> · <a href="../Invariants/next/ja/">開発版（main）</a></dd></div><div><dt>ValueCollections</dt><dd><a href="../ValueCollections/v/1.1.0/ja/">安定版 1.1.0</a> · <a href="../ValueCollections/next/ja/">開発版（main）</a></dd></div><div><dt>Immutability</dt><dd><a href="../Immutability/v/1.0.1/ja/">安定版 1.0.1</a> · <a href="../Immutability/v/1.0.0/ja/">安定版 1.0.0</a> · <a href="../Immutability/v/1.0.0-alpha.1/ja/">公開プレビュー 1.0.0-alpha.1</a> · <a href="../Immutability/next/ja/">開発版（main）</a></dd></div></dl></details><section class="examples" aria-labelledby="examples">
+<h2 id="examples">アプリで試す <span class="badge">開発版（main）</span></h2>
+<p>合成データだけでお試しください。実際のデータや秘密情報は入力しないでください。</p>
+<article><div><h3>Configuration Editor</h3><p>キューごとの割り当てと全体の上限を変更し、差分を確認できます。設定を残すには、再読み込みの前に JSON を書き出してください。</p></div>
+<div class="start-links"><a class="button" href="../examples/configuration-editor/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 13 8-13 8z"/></svg>設定を編集</a><a href="https://github.com/Immutive/Immutive/blob/main/examples/ConfigurationEditor/README.ja.md">Blazor Server 版の手順<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div></article><article><div><h3>Business Data Management</h3><p>10 万件の商品から選び、注文の保存と同時に在庫を引き当てます。画面は英語です。注文はブラウザー内（OPFS）に保存されます。1 つのタブで開いてください。</p></div>
+<div class="start-links"><a class="button" href="../examples/business-data-management/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 13 8-13 8z"/></svg>注文を編集</a><a href="https://github.com/Immutive/Immutive/blob/main/examples/BusinessDataManagement/README.ja.md">Blazor Server 版の手順<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div></article></section></main><footer class="wrap"><span><a href="../ja/">Immutive</a></span><a href="../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

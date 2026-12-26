@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Invariants next · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Invariants</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../Invariants/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../Invariants/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap portal product" id="main" tabindex="-1">
+<span class="badge">Development (main)</span>
+<h1>Invariants</h1><h2>Create only valid models</h2><p>For example, prevent a booking from ending before it starts.</p>
+<nav class="start-links"><a href="https://github.com/Immutive/Immutive/blob/d4b8e907268d10e39b740a927083bafca8f615b5edebbc7517ad7fc64ee4ad15/products/StructuralView/src/Immutive.Invariants/README.md">Getting started</a> <a href="https://github.com/Immutive/Immutive/blob/d4b8e907268d10e39b740a927083bafca8f615b5edebbc7517ad7fc64ee4ad15/products/StructuralView/src/Immutive.Invariants/Invariants.cs">API source</a> <a href="../../StructuralView/next/invariants/">Construction guide</a></nav>
+<h2>Can a window start and end at the same time?</h2><p>A window can start and end at the same time, but it cannot end before it starts.</p>
+<figure class="preview"><figcaption>C# · Example</figcaption><div class="source-file"><div>Window.cs</div><pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Invariants</span>;
+
+[<span class="nf">GenerateInvariantFactory</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">partial</span> <span class="k">class</span> <span class="nf">Window</span>
+{
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Start</span> { <span class="k">get</span>; }
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">End</span> { <span class="k">get</span>; }
+
+    [<span class="nf">Invariant</span>(
+        nameof(<span class="nf">Start</span>), nameof(<span class="nf">End</span>),
+        <span class="nf">Code</span> = <span class="s">&quot;Order&quot;</span>)]
+    <span class="k">private</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">Ordered</span>(
+        <span class="k">int</span> start, <span class="k">int</span> end)
+        =&gt; start &lt;= end;
+}</code></pre></div><div class="source-file"><div>Program.cs</div><pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+
+<span class="k">var</span> reversed = <span class="nf">Window</span>.<span class="nf">TryCreate</span>(
+    <span class="m">20</span>, <span class="m">10</span>, <span class="k">out</span> _, <span class="k">out</span> _);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(reversed);
+
+<span class="k">var</span> equal = <span class="nf">Window</span>.<span class="nf">TryCreate</span>(
+    <span class="m">10</span>, <span class="m">10</span>, <span class="k">out</span> _, <span class="k">out</span> _);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(equal);</code></pre></div>
+<div class="output">Result<code>False → True</code></div></figure>
+<p>20 is greater than 10, so creation fails. Both endpoints can be 10 because the rule allows equality.</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Tests check that generated factories reject invalid input. Measurements cover generated code size and build time.</p><p>Build time depends on the number of models and the build environment.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/blob/d4b8e907268d10e39b740a927083bafca8f615b5edebbc7517ad7fc64ee4ad15/products/StructuralView/eng/quality/README.md">Checks and reproduction steps</a></nav></section>
+</main><footer class="wrap"><span><a href="../../">Immutive</a> / Invariants</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

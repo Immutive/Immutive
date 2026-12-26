@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immutability 1.0.0-alpha.1 · Immutive</title>
+<link rel="stylesheet" href="../../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Immutability</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../../StructuralView/">StructuralView</a><a href="../../../Invariants/">Invariants</a><a href="../../../ValueCollections/">ValueCollections</a><a href="../../../Immutability/">Immutability</a></div></details><a href="../../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../../Immutability/" data-route="">
+<option value="1.0.0-alpha.1">1.0.0-alpha.1</option></select>
+<a id="locale-switch" href="../../../Immutability/v/1.0.0-alpha.1/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Public preview. Features may change before the stable release.</div><script defer src="../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../../lookup.js"></script>
+<main class="wrap portal product" id="main" tabindex="-1">
+<span class="badge">Public preview 1.0.0-alpha.1</span>
+<h1>Immutability</h1><h2>Enforce immutability at build time</h2><p>Adding an array to a type marked [Immutable] triggers a warning by default. Treat it as an error to stop the build.</p>
+<nav class="start-links"><a href="https://github.com/Immutive/Immutive/blob/b54c2b7ff1df82f2079da3bcd0c804098688216c6e90501c1cf5d3bcfadee87f/products/Immutability/README.md">Setup and diagnostic rules</a> <a href="https://github.com/Immutive/Immutive/blob/b54c2b7ff1df82f2079da3bcd0c804098688216c6e90501c1cf5d3bcfadee87f/products/Immutability/src/Immutive.Immutability/ImmutabilityAnalyzer.cs">Analyzer source</a> <a href="https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1">GitHub Release · 1.0.0-alpha.1</a></nav>
+<h2>Does read-only imply immutable?</h2><p>The IDs must stay fixed. Mark both types with [Immutable] to compare an array with a read-only list.</p>
+<figure class="preview"><figcaption>C# · Example</figcaption><pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Generic</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Immutability</span>;
+
+[<span class="nf">Immutable</span>] <span class="c">// IMM001</span>
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">Batch</span>(<span class="k">int</span>[] <span class="nf">Ids</span>);
+
+[<span class="nf">Immutable</span>] <span class="c">// IMM002</span>
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">View</span>(
+    <span class="nf">IReadOnlyList</span>&lt;<span class="k">int</span>&gt; <span class="nf">Ids</span>);</code></pre>
+<div class="output">Result<code>IMM001 · IMM002</code></div></figure>
+<p>After <code>at</code>, each warning identifies the member and explains the finding.</p>
+<ul><li>IMM001 · <code>Batch.Ids (array int[])</code><br>
+The array elements can still change.</li>
+<li>IMM002 · <code>View.Ids (unverified type IReadOnlyList&lt;int&gt;)</code><br>
+The declared type leaves the implementation’s immutability unverified.</li></ul>
+<h2>Fix both types</h2>
+<p>Replace the definitions above with these ImmutableArray&lt;int&gt; versions to clear both diagnostics.</p>
+<figure class="preview"><figcaption>C# · After</figcaption><pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Immutability</span>;
+
+[<span class="nf">Immutable</span>]
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">Batch</span>(
+    <span class="nf">ImmutableArray</span>&lt;<span class="k">int</span>&gt; <span class="nf">Ids</span>);
+
+[<span class="nf">Immutable</span>]
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">View</span>(
+    <span class="nf">ImmutableArray</span>&lt;<span class="k">int</span>&gt; <span class="nf">Ids</span>);</code></pre></figure>
+<p>The analyzer also checks the elements. <code>IImmutableList&lt;int&gt;</code> passes. <code>IImmutableList&lt;int[]&gt;</code> triggers IMM001 because each array can still change.</p>
+<h2>Treat warnings as errors</h2>
+<p>Add these settings to your project’s <code>.editorconfig</code>.</p>
+<figure class="preview"><figcaption>.editorconfig</figcaption><pre tabindex="0"><code>[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error</code></pre></figure>
+<p>The first example now fails to build. The revised one passes. The rules apply to declared types and fields.</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>The analyzer distinguishes writable state (IMM001) from types it cannot verify (IMM002).</p><p>[AssumeImmutable] asks the analyzer to trust the internals of a type. It still checks type arguments. A clean build does not establish ownership or thread safety.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/blob/b54c2b7ff1df82f2079da3bcd0c804098688216c6e90501c1cf5d3bcfadee87f/products/Immutability/README.md#static-decision-rules">Diagnostic rules and exclusions</a><a href="https://github.com/Immutive/Immutive/blob/b54c2b7ff1df82f2079da3bcd0c804098688216c6e90501c1cf5d3bcfadee87f/products/Immutability/tests/Contracts/Program.cs">Diagnostic test cases</a></nav></section>
+</main><footer class="wrap"><span><a href="../../../">Immutive</a> / Immutability</span><a href="../../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

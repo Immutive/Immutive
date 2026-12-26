@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-version="next" data-base="../" data-search="eede4370ea5bcada">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invariants · Check values before creating a model · StructuralView</title>
+<meta name="description" content="Invariants · Check values before creating a model · See exactly what changed in your model. Show the same changes in trees, tables and multilingual reports. You can edit drafts and validate input without changing the original.">
+<link rel="icon" href="../assets/mark.svg">
+<link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../site.js?rev=d77c95890969dbf0"></script>
+<script defer src="../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/next/invariants/"><meta name="sv-revision" content="be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63"><meta name="robots" content="noindex,follow"></head>
+<body class="docs">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../"><img width="31" height="31" src="../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="Main"><a href="../#demo" >Tutorial</a>
+<a href="../overview/" aria-current="page">Guide</a>
+<a href="../api/" >API</a>
+<a href="../#quality">Quality</a>
+<details class="switcher"><summary>Products</summary><div><a href="https://immutive.github.io/Immutive/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/">Immutability</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled><option>next</option></select>
+
+<a id="locale-switch" href="../ja/invariants/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">Development build (main). Features may differ from released versions.</aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="Documentation">
+      <details open><summary>Guide</summary>
+      <a href="../#demo">Tutorial</a>
+        <strong>Start here</strong>
+          <a href="../overview/" >Choose packages</a>
+          <a href="../guide/" >Install and run</a>
+        <strong>Packages</strong>
+          <a href="../core/" >Core</a>
+          <a href="../concepts/" class="topic">Schema and data</a>
+          <a href="../selection/" class="topic">Select and read</a>
+          <a href="../comparison/" class="topic">Compare</a>
+          <a href="../display/" class="topic">Display and export</a>
+          <a href="../invariants/" aria-current="page">Invariants</a>
+          <a href="../validation/" >Validation</a>
+          <a href="../editing/" >Editing</a>
+        <strong>User interfaces</strong>
+          <a href="../ui/" >Compare UI options</a>
+          <a href="../blazor/" >Blazor</a>
+          <a href="../wpf/" >WPF</a>
+          <a href="../winforms/" >WinForms</a>
+        <strong>Resources</strong>
+          <a href="../examples/" >Examples</a>
+          <a href="../performance/" >Performance</a>
+          <a href="../adoption/" >Evaluate the fit</a>
+          <a href="../migration/" >Upgrade safely</a>
+      <a href="../api/" >API reference</a>
+      <a class="download" href="../sample.zip?rev=875bc2538fff9178" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> Sample project</a>
+      </details>
+    </nav>
+    <article class="prose">
+      <h1>Invariants · Check values before creating a model</h1>
+      <p><strong>Reject delivery windows that end before they start.</strong> Use <code>Immutive.Invariants</code> to check both times when you create the model. Each must fall between 0 and 60 minutes after dispatch. The times can be equal.</p>
+<p>The package works on .NET 10 without a StructuralView schema.</p>
+<h2 id="model">Define the model and the rule</h2>
+<p>These excerpts come from <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/website/invariants/Program.cs">Program.cs</a>. <code>DeliveryWindow</code> describes the time window and <code>Text</code> identifies the translation resources. The <code>InOrder</code> rule checks that <code>Start</code> is no later than <code>End</code>.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="k">using</span><span class="w"> </span><span class="nn">System.ComponentModel.DataAnnotations</span><span class="p">;</span>
+<span class="k">using</span><span class="w"> </span><span class="nn">System.Globalization</span><span class="p">;</span>
+<span class="k">using</span><span class="w"> </span><span class="nn">Immutive.Invariants</span><span class="p">;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">Factories</span><span class="p">;</span>
+
+<span class="k">internal</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Text</span><span class="p">;</span>
+
+<span class="na">[GenerateInvariantFactory(ResourceType = typeof(Text))]</span>
+<span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">partial</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">DeliveryWindow</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="na">[Range(0, 60)]</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">Start</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="na">[Range(0, 60)]</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">End</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">    </span><span class="na">[Invariant(nameof(Start), nameof(End), Code = "Order")]</span>
+<span class="w">    </span><span class="k">private</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">InOrder</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">end</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">end</span><span class="p">;</span>
+<span class="p">}</span></code></pre>
+<p>Declare a top-level, non-generic <code>sealed partial class</code> or a non-positional <code>sealed partial record</code> in one place. The generator adds a private constructor and two public factories.</p>
+<p>The sample uses <code>Text</code> to <a href="#messages">translate violations</a>. If you only need codes and member names, omit the <code>Text</code> class and use <code>[GenerateInvariantFactory]</code>.</p>
+<ul>
+<li>Apply <code>partial</code> to the type only. Use public get-only auto-properties without initializers. <a href="../api/generator/#INV001">INV001</a> rejects custom getters and partial properties because they could return a different value from the one the factory checked.</li>
+<li>Use <code>bool</code>, <code>char</code>, signed and unsigned 8-, 16-, 32- and 64-bit integers, <code>float</code>, <code>double</code>, <code>decimal</code>, <code>DateOnly</code>, <code>TimeOnly</code>, <code>DateTime</code>, <code>DateTimeOffset</code>, <code>TimeSpan</code>, <code>Guid</code>, enums or their nullable forms. For text, choose <code>string</code> or <code>string?</code>. A <a href="#plan">child model</a> must have its own generated factory in the same compilation. Custom structs, collections, direct self-references and child models from other assemblies are unsupported.</li>
+<li>For DataAnnotations, use inclusive <code>Range(int, int)</code> on an <code>int</code> or <code>int?</code> property. A null <code>int?</code> passes the range check. Use a static rule to require a value. <a href="../api/generator/#INV002">INV002</a> rejects other validation attributes.</li>
+</ul>
+<p>The static method receives values in the order specified by <a href="../api/invariants-invariantattribute/"><code>Invariant</code></a>. Keep it free of side effects and safe to call even when an input falls outside its range. Both properties are reported together if the check fails.</p>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/invariants-generateinvariantfactoryattribute/#use-invariant-model">Require checked construction · GenerateInvariantFactoryAttribute</a><a href="../api/invariants-invariantattribute/#use-invariant-rule">Check related values · InvariantAttribute</a></details><h2 id="create">Choose a factory</h2>
+<p>In this excerpt from <code>Main</code>, keep the end at 20 minutes and change only the start from 10 to 30 minutes.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeliveryWindow</span><wbr/><span class="p">.</span><span class="nf">Create</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+<span class="n">Console</span><wbr/><span class="p">.</span><span class="nf">WriteLine</span><span class="p">(</span><span class="s">$"{window.Start}–{window.End}"</span><span class="p">);</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">DeliveryWindow</span><wbr/><span class="p">.</span><span class="nf">TryCreate</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">candidate</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">failures</span><span class="p">))</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">foreach</span><span class="w"> </span><span class="p">(</span><span class="kt">var</span><span class="w"> </span><span class="n">failure</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">failures</span><span class="p">)</span>
+<span class="w">        </span><span class="n">Console</span><wbr/><span class="p">.</span><span class="nf">WriteLine</span><span class="p">(</span><span class="s">$"{failure.Code}: {string.Join("</span><span class="p">,</span><span class="w"> </span><span class="s">", failure.Members)}"</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
+<pre><code class="language-text">10–20
+Order: Start, End
+</code></pre>
+<p>Use <a href="../api/generator/#Create"><code>Create</code></a> when a violation is exceptional. It throws <a href="../api/invariants-invariantexception/"><code>InvariantException</code></a> on failure. For user input, <a href="../api/generator/#TryCreate"><code>TryCreate</code></a> gives you the result and the <a href="../api/invariants-violation/">violations</a> in one call.</p>
+<ul>
+<li><strong>10, 20</strong> creates a window. <strong>20, 20</strong> also succeeds. On success <code>TryCreate</code> supplies a non-null model and an empty list.</li>
+<li><strong>30, 20</strong> returns <code>false</code>. The model is <code>null</code>. The list contains one violation with code <code>Order</code> and members <code>Start</code> and <code>End</code>. Show that message next to both controls.</li>
+</ul>
+<p>To change just the start time, pass the existing end time back to the factory with <code>DeliveryWindow.TryCreate(30, window.End, out var updated, out var errors)</code>. If the new start is later than the end, <code>updated</code> is null and the original <code>window</code> stays unchanged.</p>
+<p>A null value for a <code>string</code> produces a <code>RequiredAttribute</code> violation. Only the invariants that need that value are deferred. For <code>string?</code>, the rule receives null.</p>
+<details class="related"><summary>Related APIs and decisions (2)</summary><a href="../api/invariants-invariantexception/#use-invariant-exception">Inspect a failed Create call · InvariantException</a><a href="../api/invariants-violation/#use-invariant-failure">Explain a rejected input · Violation</a></details><h2 id="messages">Show one violation in two languages</h2>
+<p>The factory checks the input once. Call <a href="../api/invariants-violation/#member-getmessage"><code>GetMessage</code></a> on the same violation when the user switches languages. If you used <code>Create</code>, read the violations from <code>InvariantException.Violations</code>.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">en</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CultureInfo</span><wbr/><span class="p">.</span><span class="nf">GetCultureInfo</span><span class="p">(</span><span class="s">"en-US"</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">ja</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CultureInfo</span><wbr/><span class="p">.</span><span class="nf">GetCultureInfo</span><span class="p">(</span><span class="s">"ja-JP"</span><span class="p">);</span>
+<span class="k">foreach</span><span class="w"> </span><span class="p">(</span><span class="kt">var</span><span class="w"> </span><span class="n">failure</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">failures</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">Console</span><wbr/><span class="p">.</span><span class="nf">WriteLine</span><span class="p">(</span><span class="n">failure</span><wbr/><span class="p">.</span><span class="nf">GetMessage</span><span class="p">(</span><span class="n">en</span><span class="p">));</span>
+<span class="w">    </span><span class="n">Console</span><wbr/><span class="p">.</span><span class="nf">WriteLine</span><span class="p">(</span><span class="n">failure</span><wbr/><span class="p">.</span><span class="nf">GetMessage</span><span class="p">(</span><span class="n">ja</span><span class="p">));</span>
+<span class="p">}</span></code></pre>
+<p>For <strong>30, 20</strong> the two lines read “End cannot be earlier than start.” and “終了時刻を開始時刻以降にしてください。” Both refer to <code>Order</code> on <code>Start</code> and <code>End</code>.</p>
+<p>Put <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/website/invariants/Text.resx">Text.resx</a> and <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/website/invariants/Text.ja.resx">Text.ja.resx</a> at the project root. Here <code>Factories.Text</code> matches the project's root namespace and the resource name. The lookup for <code>ja-JP</code> finds the parent language <code>ja</code>. The lookup for <code>en-US</code> falls back to the default English file.</p>
+<details class="related"><summary>Related APIs and decisions (1)</summary><a href="../api/invariants-generateinvariantfactoryattribute/#use-invariant-messages">Show a violation in two languages · GenerateInvariantFactoryAttribute</a></details><h3 id="shared">Share a message and override it for one field</h3>
+<p>Both languages use the field override for Start and the model override for End.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Key and English result</th>
+<th>Japanese result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>-1, 20</strong></td>
+<td><code>DeliveryWindow_Start_Range</code> · Choose a start time between 0 and 60 minutes.</td>
+<td>開始時刻は0～60の範囲で指定してください。</td>
+</tr>
+<tr>
+<td><strong>10, 61</strong></td>
+<td><code>DeliveryWindow_Range</code> · End time must be between 0 and 60 minutes.</td>
+<td>終了時刻は0～60の範囲で指定してください。</td>
+</tr>
+</tbody>
+</table></div>
+<p>Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Priority in the neutral file</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Range</td>
+<td><code>Type_Member_Range</code> → <code>Type_Range</code> → <code>Range</code></td>
+<td><code>{0}</code> is the field label, <code>{1}</code> the minimum and <code>{2}</code> the maximum.</td>
+</tr>
+<tr>
+<td>Required reference</td>
+<td><code>Type_Member_Required</code> → <code>Type_Required</code> → <code>Required</code></td>
+<td><code>{0}</code> is the field label.</td>
+</tr>
+<tr>
+<td>Custom rule on one member</td>
+<td><code>Type_Member_Code</code> → <code>Type_Code</code> → <code>Code</code></td>
+<td>Literal text, including braces.</td>
+</tr>
+<tr>
+<td>Custom rule on several members</td>
+<td><code>Type_Code</code> → <code>Code</code></td>
+<td>Literal text. The example uses <code>DeliveryWindow_Order</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Give labels and messages distinct keys. For example, <code>Limit_Range</code> can be both the label for <code>Limit.Range</code> and a model-wide range message. Supply a field message under <code>Limit_Range_Range</code>, or use <code>[Display]</code> to point the label to a different resource. Deploy translations before the first lookup.</p>
+<p>Replace <code>Type</code> and <code>Member</code> with the model and property names. The default label key is <code>Type_Member</code>. For custom rules, <code>Code</code> defaults to the method name. If no message is found or the selected template is malformed, <code>GetMessage</code> returns the violation code, such as <code>RangeAttribute</code>. See the <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/tests/InvariantsContracts/Program.cs">standalone checks</a>.</p>
+<p>For a model with a schema, you can omit <code>ResourceType</code> and use <code>[StructureDisplayResource(typeof(Text))]</code> on the model or assembly. Lookup checks the model, then the assembly, then the factory attribute. If the factory also names a resource, a different type triggers <a href="../api/generator/#INV002">INV002</a>. When generating a schema in another assembly, make the resource type accessible there too. <a href="../validation/#messages">Validation</a> shares the message format. Use a <a href="../validation/#rules">warning</a> there when the value is acceptable but deserves attention. A failed invariant always prevents construction.</p>
+<p><a href="../editing/#input">Editing</a> uses the same templates for typed draft values, so you can reuse the translations before saving.</p>
+<h2 id="dispatch">Require a shipping date only for express delivery</h2>
+<p>Standard delivery lets you pick a date later. Use <code>DateOnly?</code> for both the property and the rule parameter so the rule receives null when the date is missing.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="k">public</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="n">Service</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Standard</span><span class="p">,</span><span class="w"> </span><span class="n">Express</span><span class="w"> </span><span class="p">}</span>
+
+<span class="na">[GenerateInvariantFactory]</span>
+<span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">partial</span><span class="w"> </span><span class="k">record</span><span class="w"> </span><span class="n">Dispatch</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">Service</span><span class="w"> </span><span class="n">Method</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">DateOnly</span><span class="o">?</span><span class="w"> </span><span class="n">ShipDate</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">    </span><span class="na">[Invariant(nameof(Method), nameof(ShipDate))]</span>
+<span class="w">    </span><span class="k">private</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">CanShip</span><span class="p">(</span><span class="n">Service</span><span class="w"> </span><span class="n">method</span><span class="p">,</span><span class="w"> </span><span class="n">DateOnly</span><span class="o">?</span><span class="w"> </span><span class="n">date</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span>
+<span class="w">        </span><span class="n">method</span><span class="w"> </span><span class="k">switch</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">            </span><span class="n">Service</span><wbr/><span class="p">.</span><span class="n">Standard</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">true</span><span class="p">,</span>
+<span class="w">            </span><span class="n">Service</span><wbr/><span class="p">.</span><span class="n">Express</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">date</span><wbr/><span class="p">.</span><span class="n">HasValue</span><span class="p">,</span>
+<span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">false</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="p">}</span></code></pre>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">standard</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Dispatch</span><wbr/><span class="p">.</span><span class="nf">Create</span><span class="p">(</span><span class="n">Service</span><wbr/><span class="p">.</span><span class="n">Standard</span><span class="p">,</span><span class="w"> </span><span class="k">null</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">express</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Dispatch</span><wbr/><span class="p">.</span><span class="nf">Create</span><span class="p">(</span><span class="n">Service</span><wbr/><span class="p">.</span><span class="n">Express</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">DateOnly</span><span class="p">(</span><span class="mi">2028</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">29</span><span class="p">));</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">accepted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Dispatch</span><wbr/><span class="p">.</span><span class="nf">TryCreate</span><span class="p">(</span><span class="n">Service</span><wbr/><span class="p">.</span><span class="n">Express</span><span class="p">,</span><span class="w"> </span><span class="k">null</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">issues</span><span class="p">);</span></code></pre>
+<p>The first two calls succeed. For express delivery without a date, <code>accepted</code> is false and the <code>CanShip</code> violation identifies both the method and the date. The factory stores dates and times as supplied, preserving <code>DateTime.Kind</code> and <code>DateTimeOffset.Offset</code>.</p>
+<p>Rules receive unnamed enum values and flag combinations unchanged. This example rejects unknown services with <code>_ =&gt; false</code>.</p>
+<h3 id="draft">Keep an omitted field or clear it explicitly</h3>
+<p>To switch an express shipment to standard delivery and clear its date, edit a draft in your application. The draft can hold incomplete input while the original <code>Dispatch</code> stays valid.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="k">internal</span><span class="w"> </span><span class="k">readonly</span><span class="w"> </span><span class="k">record</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nf">DispatchDraft</span><span class="p">(</span><span class="n">Service</span><span class="w"> </span><span class="n">Method</span><span class="p">,</span><span class="w"> </span><span class="n">DateOnly</span><span class="o">?</span><span class="w"> </span><span class="n">ShipDate</span><span class="p">);</span></code></pre>
+<p>Start with the current values. Each time the user submits the form, pass the complete draft to <code>TryCreate</code> once.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">draft</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">DispatchDraft</span><span class="p">(</span><span class="n">express</span><wbr/><span class="p">.</span><span class="n">Method</span><span class="p">,</span><span class="w"> </span><span class="n">express</span><wbr/><span class="p">.</span><span class="n">ShipDate</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">retained</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">draft</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Method</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="p">};</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">cleared</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">draft</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">ShipDate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">null</span><span class="w"> </span><span class="p">};</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">canClear</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Dispatch</span><wbr/><span class="p">.</span><span class="nf">TryCreate</span><span class="p">(</span><span class="n">cleared</span><wbr/><span class="p">.</span><span class="n">Method</span><span class="p">,</span><span class="w"> </span><span class="n">cleared</span><wbr/><span class="p">.</span><span class="n">ShipDate</span><span class="p">,</span>
+<span class="w">    </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">invalid</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">reasons</span><span class="p">);</span>
+
+<span class="kt">var</span><span class="w"> </span><span class="n">both</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cleared</span><span class="w"> </span><span class="k">with</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Method</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="p">};</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">changed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Dispatch</span><wbr/><span class="p">.</span><span class="nf">TryCreate</span><span class="p">(</span><span class="n">both</span><wbr/><span class="p">.</span><span class="n">Method</span><span class="p">,</span><span class="w"> </span><span class="n">both</span><wbr/><span class="p">.</span><span class="n">ShipDate</span><span class="p">,</span>
+<span class="w">    </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">replacement</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">remaining</span><span class="p">);</span></code></pre>
+<ul>
+<li><code>retained</code> sets <code>Method</code> to its default value, <code>Service.Standard</code>. Omitting <code>ShipDate</code> keeps February 29.</li>
+<li><code>cleared</code> explicitly sets the date to <code>null</code>. Express delivery still needs a date, so <code>canClear</code> is false and <code>invalid</code> is null.</li>
+<li>Changing the method on that draft makes both edits valid together. Replace the original with <code>replacement</code> only when <code>changed</code> is true.</li>
+</ul>
+<p>For a partial JSON request, check which fields were supplied before applying the edits. A nullable value alone cannot distinguish an absent field from an explicit <code>null</code>.</p>
+<h2 id="plan">Change a window and its deadline together</h2>
+<p>A window can be valid on its own and still end after the promised deadline. Put that rule on the parent. Declare the following model alongside <code>DeliveryWindow</code> and <code>Dispatch</code>.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="na">[GenerateInvariantFactory]</span>
+<span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">partial</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">DeliveryPlan</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">Dispatch</span><span class="w"> </span><span class="n">Shipment</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">DeliveryWindow</span><span class="w"> </span><span class="n">Window</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">Deadline</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">get</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">    </span><span class="na">[Invariant(nameof(Window), nameof(Deadline))]</span>
+<span class="w">    </span><span class="k">private</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WithinDeadline</span><span class="p">(</span><span class="n">DeliveryWindow</span><span class="w"> </span><span class="n">window</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">deadline</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span>
+<span class="w">        </span><span class="n">window</span><wbr/><span class="p">.</span><span class="n">End</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">deadline</span><span class="p">;</span>
+<span class="p">}</span></code></pre>
+<p>Start with the <code>standard</code> shipment and the 10–20 minute <code>window</code> above. Reuse the shipment when moving the window to 30–40 minutes.</p>
+<pre tabindex="0"><code class="language-csharp"><span class="kt">var</span><span class="w"> </span><span class="n">plan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeliveryPlan</span><wbr/><span class="p">.</span><span class="nf">Create</span><span class="p">(</span><span class="n">standard</span><span class="p">,</span><span class="w"> </span><span class="n">window</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">later</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeliveryWindow</span><wbr/><span class="p">.</span><span class="nf">Create</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">);</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">fits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeliveryPlan</span><wbr/><span class="p">.</span><span class="nf">TryCreate</span><span class="p">(</span><span class="n">plan</span><wbr/><span class="p">.</span><span class="n">Shipment</span><span class="p">,</span><span class="w"> </span><span class="n">later</span><span class="p">,</span><span class="w"> </span><span class="n">plan</span><wbr/><span class="p">.</span><span class="n">Deadline</span><span class="p">,</span>
+<span class="w">    </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">rejected</span><span class="p">,</span><span class="w"> </span><span class="k">out</span><span class="w"> </span><span class="kt">var</span><span class="w"> </span><span class="n">conflicts</span><span class="p">);</span>
+<span class="kt">var</span><span class="w"> </span><span class="n">moved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeliveryPlan</span><wbr/><span class="p">.</span><span class="nf">Create</span><span class="p">(</span><span class="n">plan</span><wbr/><span class="p">.</span><span class="n">Shipment</span><span class="p">,</span><span class="w"> </span><span class="n">later</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">);</span></code></pre>
+<p>With the original deadline of 20, <code>fits</code> is false, <code>rejected</code> is null and <code>conflicts</code> contains <code>WithinDeadline</code> for <code>Window</code> and <code>Deadline</code>. Passing the new deadline of 40 at the same time succeeds. The original plan stays unchanged.</p>
+<p>The factory checks the parent rules against the supplied children. It reuses each child without rerunning the child’s rules. A missing required child produces <code>RequiredAttribute</code> and skips only dependent rules. For <code>DeliveryWindow?</code>, the rule must also take <code>DeliveryWindow?</code> and handle null. Use <code>[Immutable]</code> from Immutive.Immutability for an additional build check. That attribute alone cannot qualify a type as a child.</p>
+<p>In a generated editor, a rule that needs a child object runs when the parent is built. To show the reason for rejection, inspect the <code>InvariantException</code> returned by <code>TryBuild</code>. A clean draft alone does not establish that the parent can be built.</p>
+<h2 id="run">Run the example</h2>
+<p>Unzip the <a href="../sample.zip?rev=875bc2538fff9178">sample</a> and run it from the extracted folder.</p>
+<pre><code class="language-sh">dotnet run --project website/invariants
+</code></pre>
+<p>This example uses the source at the displayed commit. See <code>website/invariants/Factories.csproj</code> for the library and analyzer references. These factories come from Invariants and its generator.</p>
+<p>The <a href="../api/generator/#INV001">build diagnostics</a> flag unsupported model shapes, invalid rules and direct calls to the private constructor from model code. Reflection, unsafe code and suppressed diagnostics are outside this safeguard.</p>
+<p>Use <a href="../validation/">Validation</a> to locate issues in a model that already exists. Its <code>schema.Validate(model)</code> operates on the complete schema. The factory generator adds no public <code>Validate</code> method.</p>
+<h2 id="quality">Quality for this version</h2>
+<p><a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/eng/quality/README.md">Measurements and reproduction steps</a> cover runtime lines and branches on .NET 10 and 11, generated bytes for 40 models, consumer DLL size (including IL), and build times relative to a handwritten control. The ratios apply to the measured environment.</p>
+<p>These checks cover only the source at that commit.</p>
+      <nav class="article-end" aria-label="Guide chapters">
+        <a rel="prev" href="../display/">← Display and export</a>
+        <a rel="next" href="../validation/">Validation →</a>
+      </nav>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/website/content/invariants.md">View source ↗</a></div>
+    </article>
+<nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+<a href="#model">Define the model and the rule</a><a href="#create">Choose a factory</a><a href="#messages">Show one violation in two languages</a><a href="#dispatch">Require a shipping date only for express delivery</a><a href="#plan">Change a window and its deadline together</a><a href="#run">Run the example</a><a href="#quality">Quality for this version</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView">Build be48486f</a>
+  <a href="https://github.com/Immutive/Immutive/releases">Releases</a>
+  <a href="https://github.com/Immutive/Immutive/tree/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/be48486fbb1e0c2d75d28b8a191c4fc8096d4ac4de730611f2d03b4738a77c63/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="Search this version">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="Search guide and API" aria-label="Search terms">
+  <button aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>
