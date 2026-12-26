@@ -9,7 +9,7 @@ public abstract partial class EditRowView
     internal abstract (Draft Draft, string Address) Source { get; }
     internal abstract IEditFields? FirstRow();
     internal abstract IEnumerable<(object Key, string? Group)> Order(
-        Func<EditMember, EditAccess>? access, Func<object, bool>? include);
+        Func<EditMember, EditAccess>? access, Func<object, bool>? include, ValueChoices? choices);
 
     /// <summary>Project the permitted rows, retaining a representative key for each collapsed group.
     /// Returns null for another table. Pass the table's inherited access policy and row visibility on every refresh.
@@ -18,14 +18,34 @@ public abstract partial class EditRowView
         Func<EditMember, EditAccess>? access = null, Func<K, bool>? include = null, CultureInfo? culture = null)
         where K : notnull
     {
+        if (!Prepare(table, culture)) return null;
+        return Order(access, include == null ? null : key => include((K)key), null)
+            .Select(r => ((K)r.Key, r.Group)).ToArray();
+    }
+
+    internal bool Prepare<K, V, F>(EditRows<K, V, F> table, CultureInfo? culture) where K : notnull
+    {
         ArgumentNullException.ThrowIfNull(table);
         // Editors try each configured view against every table. A deleted parent
         // leaves no matching child table, but undo may bring it back. Keep host
         // callbacks and the actual row query outside this exception boundary.
-        try { if (Source != table.Source) return null; }
-        catch (Exception e) when (e is StaleEditException or MissingRowException) { return null; }
+        try { if (Source != table.Source) return false; }
+        catch (Exception e) when (e is StaleEditException or MissingRowException) { return false; }
         this.culture = culture ?? CultureInfo.CurrentCulture;
-        return Order(access, include == null ? null : key => include((K)key)).Select(r => ((K)r.Key, r.Group)).ToArray();
+        return true;
+    }
+
+    internal bool StorageOrder { get; init; }
+
+    // Only for an unrestricted table whose view has neither host nor header operations.
+    internal bool TryStorageOrder<K, V, F>(EditRows<K, V, F> table) where K : notnull
+    {
+        if (!StorageOrder || HasQuery) return false;
+        headings.Clear();
+        var reader = new ColumnReader(null, []);
+        foreach (var row in table.ViewRows(headersOnly: true)) reader.Read(row.Fields as IEditFields);
+        columns = reader.Columns;
+        return true;
     }
 }
 
@@ -42,8 +62,8 @@ public sealed class EditRowView<K, F> : EditRowView where K : notnull
     internal override IEditFields? FirstRow() => query().FirstOrDefault().Fields as IEditFields;
 
     internal override IEnumerable<(object Key, string? Group)> Order(
-        Func<EditMember, EditAccess>? access, Func<object, bool>? include) =>
-        Evaluate(include == null ? query() : Included(include), access, project: true)
+        Func<EditMember, EditAccess>? access, Func<object, bool>? include, ValueChoices? choices) =>
+        Evaluate(include == null ? query() : Included(include), access, project: true, choices)
             .Select(row => ((object)row.Key, row.Group));
 
     private IEnumerable<(K Key, F Fields, string? Group)> Included(Func<object, bool> include)

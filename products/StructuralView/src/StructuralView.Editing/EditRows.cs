@@ -105,7 +105,9 @@ namespace Immutive.StructuralView.Editing
             return result;
         }
 
-        internal IEnumerable<(K Key, TFields Fields)> ViewRows()
+        // A paged editor can discover the columns from one row. Still validate every
+        // identity, including duplicates that never appear on the current page.
+        internal IEnumerable<(K Key, TFields Fields)> ViewRows(bool headersOnly = false)
         {
             var seen = new HashSet<K>(Count);
             for (int i = 0; i < Count; i++)
@@ -115,7 +117,7 @@ namespace Immutive.StructuralView.Editing
                 var value = Identity(id, item);
                 ArgumentNullException.ThrowIfNull(value);
                 if (!seen.Add(value)) throw new InvalidOperationException("Duplicate row key");
-                yield return (value, BindRow(id, item));
+                if (!headersOnly || i == 0) yield return (value, BindRow(id, item));
             }
         }
 

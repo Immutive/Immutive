@@ -53,7 +53,7 @@
         </button>
         @if (!review)
         {
-            @if (view.Orders.Count > 0)
+            @if (view.Queries.Count > 0)
             {
                 <label><input type="checkbox" class="sv-all-rows" @bind="allRows" @bind:after="ResetRange" /> @Text.IncludeFiltered</label>
             }
@@ -215,7 +215,7 @@
                         </div>
                         <div class="sv-scroll">
                         <table class="sv-table" aria-label="@panel.Key.Table">
-                            @Headers(columns, parents, query, preferences)
+                            @Headers(columns, parents, query, preferences, view.Choices)
                             <tbody>
                             @foreach (var line in entries)
                             {
@@ -371,6 +371,7 @@
     private void ResetRange()
     {
         revision++;
+        requestedValues = null;
         ranges.Clear();
         notice = null;
     }
@@ -422,7 +423,7 @@
             <th scope="rowgroup" rowspan="0">@parent.Label</th>
         }
     </text>;
-    private RenderFragment Headers(Item[] columns, Band[] parents, EditRowView? query, GridColumns? layout) => @<thead>
+    private RenderFragment Headers(Item[] columns, Band[] parents, EditRowView? query, GridColumns? layout, EditRowView.ValueChoices? choices) => @<thead>
         @{ int levels = columns.Max(c => c.Bands.Length) + 1; }
         @for (int depth = 0; depth < levels; depth++)
         {
@@ -448,11 +449,12 @@
                 }
                 else
                 {
-                    int priority = query.SortPriority(id);
+                    int priority = sortable ? query.SortPriority(id) : 0;
                     var direction = priority < 0 ? Text.Descending : Text.Ascending;
-                    var group = query.GroupPriority(id);
-                    var condition = query.FilterText(id);
+                    var group = sortable ? query.GroupPriority(id) : 0;
+                    var condition = sortable ? query.FilterText(id) : string.Empty;
                     var filter = column.Converted ? Text.FilterOriginal : Text.Filter;
+                    var choosing = sortable && requestedValues == (query, id) && choices != null;
                     @* Keep menu commands and unsubmitted filter text out of the header name. *@
                     var order = priority == 0 ? header.Label : $"{header.Label} · {direction} {Math.Abs(priority)}";
                     var heading = order + (condition.Length == 0 ? "" : $" · {filter} {condition}")
@@ -473,7 +475,8 @@
                         }
                         else { @header.Label }
                         <details class="sv-column">
-                            <summary aria-label="@Text.Columns · @header.Label">⋯</summary>
+                            <summary aria-label="@Text.Columns · @header.Label"
+                                @onclick="@(choosing ? EventCallback.Factory.Create(this, HideChoices) : default)">⋯</summary>
                             <div class="sv-column-actions">
                                 @if (sortable)
                                 {
@@ -484,6 +487,25 @@
                                             @bind:get="@(rejected ?? condition)" @bind:set="(string? value) => SetFilter(query, id, value ?? string.Empty)" />
                                     </label>
                                     @if (rejected != null) { <span role="alert">@Text.InvalidFilter</span> }
+                                    var browse = prefix + "browse-" + column.TableAddress + "-" + id;
+                                    <button @ref="elements[browse]" type="button" class="sv-browse-values" aria-expanded="@Pressed(choosing)"
+                                        @onclick="() => requestedValues = choosing ? null : (query, id)">@(choosing ? Text.HideValues : Text.ChooseValue)</button>
+                                    @if (choosing)
+                                    {
+                                        @if (choices!.TooMany) { <span class="sv-many-values" role="status">@Text.ManyValues</span> }
+                                        else if (choices.Options.Count == 0) { <span role="status">@Text.NoValues</span> }
+                                        else
+                                        {
+                                            <select class="sv-values" aria-label="@($"{Text.ChooseValue} · {column.Label}")"
+                                                @onchange="args => Choose(query, choices, args, browse)">
+                                                <option selected disabled>@Text.ChooseValue</option>
+                                                @for (int i = 0; i < choices.Options.Count; i++)
+                                                {
+                                                    <option value="@i">@choices.Options[i].Label</option>
+                                                }
+                                            </select>
+                                        }
+                                    }
                                     <button type="button" class="sv-clear-filter" @onclick="() => SetFilter(query, id, string.Empty)">@Text.ClearFilter</button>
                                     <button type="button" class="sv-then-by" @onclick="() => SortColumn(query, id, true)">@Text.ThenBy</button>
                                     <button type="button" disabled="@(priority == 0)" @onclick="() => query.Sort(id, null)">@Text.ClearSort</button>
@@ -588,7 +610,7 @@
     private Projection<T, TFields> Project()
     {
         Projection<T, TFields> Build(string? selected) =>
-            new(edit, Options, prefix, Text, Culture, elements, ProblemText, selected, pages, onlyChanges, allRows);
+            new(edit, Options, prefix, Text, Culture, elements, ProblemText, selected, pages, onlyChanges, allRows, allRows ? null : requestedValues);
         var view = Build(tab);
         return tab != null && !view.Tabs.Contains(tab) ? Build(null) : view;
     }
@@ -659,6 +681,7 @@
     private void ClearRows(bool keepPage = false)
     {
         mount++;
+        requestedValues = null;
         target = openAddress = null;
         focusClose = false;
         baseline.Clear();
@@ -693,6 +716,7 @@
             ancestor = parent;
         }
         tab = item.Tab;
+        requestedValues = null;
         review = onlyChanges = false;
         revision++;
         ranges.Clear();

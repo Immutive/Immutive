@@ -56,6 +56,8 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     private readonly bool changesOnly, allRows;
     internal Dictionary<string, (TablePages.Page Page, HashSet<object> Keys)> Windows { get; } = new();
     internal Dictionary<string, Dictionary<object, (int Rank, string? Group)>> Orders { get; } = new();
+    private readonly (EditRowView View, string Id)? requested;
+    internal EditRowView.ValueChoices? Choices { get; private set; }
     internal Dictionary<string, EditRowView> Queries { get; } = new();
     internal Dictionary<string, Band[]> RowHeaders { get; } = new();
     internal List<string> Tabs { get; } = [];
@@ -72,9 +74,11 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
 
     internal Projection(EditSession<T, F> session, EditorLayout<T> layout, string prefix,
         EditorText text, CultureInfo culture, Dictionary<string, ElementReference> elements,
-        Func<EditProblem, string>? translate, string? selected, TablePages pages, bool changesOnly, bool allRows)
+        Func<EditProblem, string>? translate, string? selected, TablePages pages, bool changesOnly, bool allRows,
+        (EditRowView View, string Id)? requested)
     {
         this.selected = selected;
+        this.requested = requested;
         this.pages = pages;
         this.allRows = allRows;
         this.changesOnly = changesOnly;
@@ -223,22 +227,32 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                 Operations.Add($"{table} [{caption}] {op} {delta.Before + offset} → {delta.After + offset}");
             }
         }
-        // Keep all authorized changes in review even when they leave the query.
-        foreach (var view in layout.RowViews)
-            if (view.Project(rows,
-                layout.Access == null && layout.ShowRow == null ? null : field => policy().Restrict(Access(field)),
-                layout.ShowRow == null ? null : key => policy().Visible && layout.ShowRow(m, key.ToString()!), culture) is { } order)
-            {
-                Queries.Add(m.Address, view);
-                if (ancestors.Length > 0 && !layout.Flatten) RowHeaders.Add(m.Address, ancestors);
-                Orders.Add(m.Address, order.Select((r, i) => (r.Key, Rank: i, r.Group))
-                    .ToDictionary(r => (object)r.Key, r => (r.Rank, r.Group)));
-            }
         // A hidden flat table needs only the fields that contribute to counters and review.
         // Arbitrary policy or validation callbacks may depend on unedited siblings.
         bool simple = scalarRows && rows.Count > 0 && layout.Access == null &&
             layout.ShowRow == null && layout.Error == null && Problems.Count == 0 &&
             !styles.Values.Any(s => s.Tab != null);
+        // Keep all authorized changes in review even when they leave the query.
+        // A plain paged table already has a storage order. Validate all keys but
+        // avoid building rows just to reconstruct that order in a second index.
+        foreach (var view in layout.RowViews)
+        {
+            if (!view.Prepare(rows, culture)) continue;
+            Queries.Add(m.Address, view);
+            if (ancestors.Length > 0 && !layout.Flatten) RowHeaders.Add(m.Address, ancestors);
+            EditRowView.ValueChoices? request = null;
+            if (requested is { } choice && choice.View == view)
+                Choices = request = new(choice.Id);
+            if (request == null && simple && layout.PageSize > 0 && rows.Count > layout.PageSize &&
+                view.TryStorageOrder(rows)) continue;
+            var order = view.Order(
+                layout.Access == null && layout.ShowRow == null ? null : field => policy().Restrict(Access(field)),
+                layout.ShowRow == null ? null : key => policy().Visible && layout.ShowRow(m, key.ToString()!), request);
+            var ranks = new Dictionary<object, (int Rank, string? Group)>(
+                layout.ShowRow == null && view.ProjectsAll ? rows.Count : 0);
+            foreach (var (key, label) in order) ranks.Add(key, (ranks.Count, label));
+            Orders.Add(m.Address, ranks);
+        }
         bool sparse = simple && layout.Tabs && (selected ?? Tabs.FirstOrDefault()) is { } active &&
             active != table;
         Dictionary<K, int>? positions = null;

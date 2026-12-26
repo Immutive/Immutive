@@ -12,6 +12,7 @@ public abstract partial class EditRowView
     private readonly Dictionary<object, (string Label, int Count, bool Collapsed, object Id)[]> headings = [];
     private CultureInfo culture = CultureInfo.CurrentCulture;
     private Dictionary<string, ParseCondition>? columns;
+    internal bool ProjectsAll => StorageOrder && filters.Count == 0 && collapsed.Count == 0;
     private protected bool HasQuery => sorts.Count + groups.Count + filters.Count != 0;
 
     /// <summary>Raised synchronously for a header operation. Observe the session separately for draft changes.</summary>
@@ -130,18 +131,27 @@ public abstract partial class EditRowView
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    // One request per render. Never keep values from a previous permission scope.
+    internal sealed class ValueChoices(string id)
+    {
+        internal string Id => id;
+        internal List<(string Expression, string Label)> Options { get; } = [];
+        internal bool TooMany { get; set; }
+    }
+
     // Paths use typed values, including null. Labels are not unique and may change with culture.
     // 表示名は重複し、カルチャでも変わる。折り畳みの識別には親と型付きの値を使う。
     private sealed record GroupPath(GroupPath? Parent, string? Field, object? Value);
 
     private protected IEnumerable<(K Key, F Fields, string? Group)> Evaluate<K, F>(
-        IEnumerable<(K Key, F Fields, string? Group)> source, Func<EditMember, EditAccess>? access, bool project)
+        IEnumerable<(K Key, F Fields, string? Group)> source, Func<EditMember, EditAccess>? access, bool project,
+        ValueChoices? choices = null)
         where K : notnull
     {
         // Visit once per row, reading only the active keys. A denied cell disables that
         // column for the entire projection, before it can affect membership, order or counts.
         if (project) headings.Clear();
-        if (!HasQuery)
+        if (!HasQuery && choices == null)
         {
             // No header operation: preserve streaming and avoid allocating a value vector for every match.
             var available = new ColumnReader(access, []);
@@ -162,6 +172,7 @@ public abstract partial class EditRowView
         var data = source.ToArray();
         var values = filters.Keys.Concat(sorts.Select(s => s.Id)).Concat(groups)
             .Distinct().ToDictionary(id => id, _ => new object?[data.Length]);
+        if (choices != null && !values.ContainsKey(choices.Id)) values.Add(choices.Id, new object?[data.Length]);
         var reader = new ColumnReader(access, values);
         foreach (var row in data) reader.Read(row.Fields as IEditFields);
         if (project) columns = reader.Columns;
@@ -180,6 +191,10 @@ public abstract partial class EditRowView
             if (groups.RemoveAll(id => !reader.Columns.ContainsKey(id)) > 0) collapsed.Clear();
             headings.Clear();
         }
+        // Count after visibility and copy checks, before grouping, collapsing or paging.
+        // Replacing a filter must also offer alternatives hidden by that very filter.
+        if (choices != null && reader.Columns.TryGetValue(choices.Id, out var parse))
+            CollectChoices(choices, values, parse);
         var result = Enumerable.Range(0, data.Length);
         foreach (var (id, filter) in filters)
         {
@@ -245,6 +260,37 @@ public abstract partial class EditRowView
                     }
                 }
             }
+        }
+    }
+
+    private void CollectChoices(ValueChoices choices, Dictionary<string, object?[]> values, ParseCondition parse)
+    {
+        var others = filters.Where(f => f.Key != choices.Id).ToArray();
+        var column = values[choices.Id];
+        var counts = new SortedDictionary<int, int>(
+            Comparer<int>.Create((a, b) => Compare(column[a], column[b], culture)));
+        for (int i = 0; i < column.Length; ++i)
+        {
+            bool keep = true;
+            foreach (var (id, filter) in others)
+                if (!filter.Matches(values[id][i])) { keep = false; break; }
+            if (!keep) continue;
+            counts[i] = counts.GetValueOrDefault(i) + 1;
+            if (counts.Count > 100) { choices.TooMany = true; break; }
+        }
+        if (choices.TooMany) return;
+        foreach (var (i, count) in counts)
+        {
+            var value = column[i];
+            var text = Scalar<object?>.Format(value, culture);
+            string expression = value == null ? "null" : "=" + text;
+            // Only offer values the existing filter understands without losing precision.
+            if (parse(expression, culture)?.Invoke(value) != true) { choices.Options.Clear(); break; }
+            string label = value switch
+            {
+                null => "null", string => "\"" + text.Replace("\"", "\"\"") + "\"", _ => text
+            };
+            choices.Options.Add((expression, $"{label} ({count})"));
         }
     }
 

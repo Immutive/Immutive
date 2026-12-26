@@ -99,6 +99,10 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string FilterOriginal => Get("Filter in stored units", "保存単位で絞り込み");
     internal string FilterHelp => Get("e.g. >=10, =Tokyo, null", "入力例　>=10、=Tokyo、null");
     internal string InvalidFilter => Get("Invalid condition. Previous filter retained.", "条件を確認してください。前の条件を維持しています。");
+    internal string ChooseValue => Get("Choose a value", "値を選択");
+    internal string HideValues => Get("Hide values", "候補を閉じる");
+    internal string ManyValues => Get("More than 100 values. Enter a filter above.", "100 種類を超えています。上の欄で絞り込んでください。");
+    internal string NoValues => Get("No choices available. Enter a filter above.", "選択できる値がありません。上の欄で絞り込んでください。");
     internal string ClearFilter => Get("Clear filter", "絞り込みを解除");
     internal string GroupBy => Get("Group by this column", "この列でグループ化");
     internal string Ungroup => Get("Ungroup this column", "この列のグループ化を解除");

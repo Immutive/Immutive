@@ -75,7 +75,7 @@
 .sv-sheet .sv-table .sv-column[open] { display: block }
 .sv-sheet .sv-table .sv-column summary { display: inline-block; cursor: pointer; padding: .4em .6em; min-width: 1.25em; text-align: center }
 .sv-sheet .sv-column-actions { display: grid; gap: var(--sv-gap,.35rem); white-space: normal; min-width: 9rem; max-width: 15rem; max-height: 16rem; overflow: auto; padding: .25rem }
-.sv-sheet .sv-column-actions input { display: block; box-sizing: border-box; width: 100% }
+.sv-sheet .sv-column-actions :is(input,select) { min-width: 0; display: block; box-sizing: border-box; width: 100% }
 .sv-sheet .sv-condition { padding-block-start: .25rem; white-space: normal; overflow-wrap: anywhere }
 .sv-sheet .sv-table .sv-pinned { position: sticky; inset-inline-start: 0; z-index: 1 }
 .sv-sheet .sv-table td.sv-pinned:not([data-sv-selected]) { background: var(--sv-background,var(--sv-input-background,white)) }
