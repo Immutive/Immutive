@@ -10,4 +10,4 @@ Include the public members you validate in the schema. Metadata lookup uses refl
 
 Immutive.Invariants is included. Use `[GenerateInvariantFactory]` and `[Invariant]` for conditions that must hold before construction. Validation maps these rules to schema paths and translated messages. Use `[StructureRule]` for additional validation such as warnings.
 
-Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only. Call `issue.GetMessage(culture)` to display the result.
+Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only. Call `issue.GetMessage(culture)` to display the result. For required and range checks on models with a generated factory, a missing or malformed template falls back to the same violation code as standalone construction.

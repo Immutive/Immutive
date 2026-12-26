@@ -12,7 +12,7 @@ internal sealed class EditValidation<T>(StructureSchema<T> schema, Dictionary<st
     private readonly RuleCache? cache = rules;
     private readonly Dictionary<E.StructurePath, string> addresses = new();
     private Dictionary<E.StructurePath, object?>? checkedValues = rules is null ? new() : null;
-    private readonly List<StructureViolation> issues = [];
+    private List<StructureViolation> issues = [];
     private Dictionary<E.StructurePath, (object Model, IEditFields Fields, Reader Reader)>? originals;
 
     [RequiresUnreferencedCode("Preserve validation metadata.")]
@@ -31,6 +31,18 @@ internal sealed class EditValidation<T>(StructureSchema<T> schema, Dictionary<st
             return false;
         }
         issues.AddRange(StructureValidation.ValidateSnapshot(schema, candidate, true, checkedValues, Checked).Issues);
+        ReleaseInputs();
+    }
+
+    internal void Reject(Immutive.Invariants.InvariantException error)
+    {
+        // A warning-only result may already have been read before ValidateAsync.
+        issues = [.. issues];
+        // Names in a factory exception are local to its model. Without an owning
+        // path, a nested member can have the same name as a different root field.
+        foreach (var failure in error.Violations)
+            issues.Add(new(failure.Code, failure.Code, [E.StructurePath.Root], false)
+                { Text = new ValidationText(null, Failure: failure) });
         ReleaseInputs();
     }
 

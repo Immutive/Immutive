@@ -146,9 +146,14 @@ public partial class EditSession<T, TFields> where T : class
         RequireIdle();
         var check = remote ?? throw new InvalidOperationException("Configure an asynchronous validator first.");
         cancellationToken.ThrowIfCancellationRequested();
-        if (HasInvalidInput || ExternalUpdate != null || Combine(CurrentValidation).Any(p => !p.Warning))
+        if (HasInvalidInput || ExternalUpdate != null) return;
+        var validation = CurrentValidation;
+        if (Combine(validation).Any(p => !p.Warning)) return;
+        if (!TryBuild(out var candidate, out var error))
+        {
+            if (RememberFailure(validation, error)) Notify();
             return;
-        if (!TryBuild(out var candidate, out _)) return;
+        }
         InvalidateCheck();
         var ticket = request;
         AsyncState = EditCheckState.Pending;

@@ -236,6 +236,7 @@ Check(!Schedule.TryCreate(later, second, 30, out _, out _) &&
     moved.Schedule.First == later && moved.Schedule.Second == null &&
     route.Schedule.First == first && route.Schedule.Second == second && route.Schedule.Deadline == 30,
     "Change a child and deadline atomically, clear an optional child and reuse an unchanged departure");
+ApplicationUpdates.Check();
 Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)");
 
 internal static class Checks
