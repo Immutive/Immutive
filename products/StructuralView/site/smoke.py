@@ -1402,6 +1402,61 @@ def check_grid_headers(page, section, root):
     expect(root.locator(".sv-save")).to_be_disabled()
 
 
+def check_review_access(section, root):
+    buttons = root.locator(".sv-group-cell")
+    detail = root.locator(".sv-group-detail")
+    floor = detail.locator('[data-field$=":Floor"] input')
+    mode = section.locator("#group-mode")
+    # Move the invalid order behind its sibling, then filter it out.
+    buttons.first.click()
+    floor.fill("0")
+    # Blur publishes the edit immediately before the close click on Server.
+    detail.locator(".sv-close-group").click()
+    expect(buttons.first).to_be_focused()
+    expect(root.locator(".sv-error")).to_contain_text("Choose a floor")
+    section.locator("#group-move").click()
+    expect(buttons.last).to_contain_text("Tokyo")
+    minimum = section.locator("#order-min")
+    minimum.fill("15")
+    minimum.press("Tab")
+    expect(buttons).to_have_count(1)
+    expect(buttons).to_contain_text("Osaka")
+
+    # Disabled cells can remain visible in the diff but cannot receive focus.
+    mode.select_option("Disabled")
+    expect(root.locator(".sv-error")).to_have_count(0)
+    expect(root.locator('[role="alert"]').filter(has_text="Choose a floor")).to_be_visible()
+    root.locator(".sv-review").click()
+    destination = root.locator(".sv-diff button").filter(has_text="Orders [7] / ShipTo / Floor")
+    expect(destination).to_be_disabled()
+    mode.select_option("Hidden")
+    expect(destination).to_have_count(0)
+    mode.select_option("ReadOnly")
+    destination.press("Enter")
+    expect(root.locator(".sv-all-rows")).to_be_checked()
+    expect(floor).to_be_focused()
+    expect(floor).to_have_attribute("readonly", "")
+    expect(floor).to_have_value("0")
+    expect(detail.locator("legend").first).to_contain_text("Orders [7]")
+
+    # Queue a click from the previous rendering immediately after removing the parent.
+    mode.select_option("Editable")
+    expect(section.locator("#group-remove")).to_be_enabled()
+    section.evaluate("""demo => {
+        const error = demo.querySelector('.sv-error');
+        demo.querySelector('#group-remove').click();
+        error.click();
+    }""")
+    expect(detail).to_have_count(0)
+    expect(root.locator(".sv-error")).to_have_count(0)
+    expect(buttons).to_contain_text("Osaka")
+    root.locator(".sv-all-rows").uncheck()
+    minimum.fill("0")
+    minimum.press("Tab")
+    root.locator(".sv-reset").click()
+    expect(buttons.first).to_contain_text("Tokyo")
+
+
 def check_group_column(page):
     section = page.locator("#group-demo")
     page.locator("#lab-address").click()
@@ -1412,6 +1467,7 @@ def check_group_column(page):
     floor = detail.locator('[data-field$=":Floor"] input')
     mode = section.locator("#group-mode")
     check_grid_headers(page, section, root)
+    check_review_access(section, root)
     expect(buttons).to_have_count(2)
     expect(buttons.first).to_contain_text("Tokyo · HQ")
     total = section.locator("#order-total")
