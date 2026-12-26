@@ -144,9 +144,39 @@ int copies = bag.CountOf("A1"); // 2
 ```
 
 - `IValueLookup<TKey,T>` implements `ILookup<TKey,T>`. Key order is unspecified and ignored in equality. Null keys are supported. Missing keys return an empty list. Remove drops the first match and removes empty groups. RemoveKey drops the whole group.
-- The concrete `ValueLookup` indexer returns a `ValueArray<T>`. AsSpan views the current snapshot without copying. Elements are not deep-copied. Updates copy the affected group. Use ValueLookupBuilder for repeated appends. Each Build copies all groups.
+- The concrete `ValueLookup` indexer returns a `ValueArray<T>`. AsSpan views the current snapshot without copying. Elements are not deep-copied. Updates copy the affected group. Use ValueLookupBuilder for repeated appends. Build copies only groups changed since the previous snapshot.
 - `IValueMultiSet<T>` counts all occurrences in Count and equivalence classes in DistinctCount. Enumeration repeats each first representative by frequency in unspecified order. Remove drops one occurrence. Adding beyond Int32.MaxValue throws OverflowException.
 - Both domains include comparer identity in equality. The first key spelling survives updates. Projection defaults to the target element type's default comparer. External implementations can delegate hashing to a built-in snapshot with matching policies.
+
+## Synchronous and asynchronous access and bulk operations (development version)
+
+```csharp
+ValueArray<int> samples = [2, 3, 5];
+IValueList<int> list = samples;
+if (list.TryGetSpan(out var view))
+    Console.WriteLine(view[0]); // 2
+ReadOnlyMemory<int> memory = samples.UnsafeAsMemory();
+var squares = list.SelectToValueArray(x => x * x); // [4, 9, 25]
+```
+
+TryGetSpan succeeds for ValueArray, including empty arrays. For tree lists and external implementations it returns false and an empty span without enumeration. Reacquire AsSpan after an await, or pass UnsafeAsMemory only to trusted read-only consumers. Neither path copies. **Mutating the array via MemoryMarshal or another alias can corrupt shared values, cached hashes and dictionary lookups.** Use ToArray to isolate a potentially mutating consumer.
+
+SelectToValueArray projects once in order with the default or supplied destination comparer. ValueArray inputs allow exact sizing. Lookup and MultiSet builder AddRange calls retain the successfully added prefix if source enumeration fails.
+
+## JSON round trips (.NET 10 development version)
+
+```csharp
+var options = new System.Text.Json.JsonSerializerOptions()
+    .AddValueLists<int>()
+    .AddValueMultiSets<int>()
+    .AddValueLookups<string, int>();
+IValueLookup<string, int> lookup = new[] { 1, 1, 2 }.ToValueLookup(_ => "A");
+string json = System.Text.Json.JsonSerializer.Serialize(lookup, options);
+var copy = System.Text.Json.JsonSerializer.Deserialize<IValueLookup<string, int>>(json, options);
+Console.WriteLine(lookup.Equals(copy)); // True
+```
+
+Register each type once before use. Lists and multisets use arrays. Lookup stores one pair per group, for example `[["A",[1,1,2]]]`. Empty groups and duplicate keys are rejected. IValueList reads as ValueArray. Writing with a different comparer instance than registered throws JsonException. Policies are not serialized. Configure matching policies at both ends because mismatches cannot always be detected. Keys and elements must themselves round-trip as equal values. For example, a byte[] with default reference equality reads back as a different object.
 
 ## Enumeration
 

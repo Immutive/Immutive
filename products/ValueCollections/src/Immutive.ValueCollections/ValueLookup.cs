@@ -58,28 +58,51 @@ public sealed class ValueLookupBuilder<TKey, T>
     private readonly IEqualityComparer<TKey> keys;
     private readonly IEqualityComparer<T> elements;
 
+    private readonly HashSet<GroupKey<TKey>> dirty;
+    private ImmutableDictionary<GroupKey<TKey>, ValueArray<T>> frozen;
+    private ValueLookup<TKey, T>? snapshot;
+
     /// <summary>Starts an empty lookup. Both policies participate in snapshot equality.</summary>
     public ValueLookupBuilder(IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<T>? elementComparer = null)
     {
         keys = keyComparer ?? EqualityComparer<TKey>.Default;
         elements = elementComparer ?? EqualityComparer<T>.Default;
         groups = new(new GroupKeyComparer<TKey>(keys));
+        dirty = new(groups.Comparer);
+        frozen = ImmutableDictionary.Create<GroupKey<TKey>, ValueArray<T>>(groups.Comparer);
     }
+
+    internal bool ContainsKey(TKey key) => groups.ContainsKey(new(key));
 
     /// <summary>Appends an item, retaining the first key representative.</summary>
     public void Add(TKey key, T item)
     {
         var wrapped = new GroupKey<TKey>(key);
         if (!groups.TryGetValue(wrapped, out var list)) groups.Add(wrapped, list = new());
+        dirty.Add(wrapped);
         list.Add(item);
     }
 
-    /// <summary>Copies each group into its own contiguous snapshot.</summary>
+    /// <summary>Appends in one pass. A failing source leaves its successfully appended prefix.</summary>
+    public void AddRange(TKey key, IEnumerable<T> items)
+    {
+        if (items is null) throw new ArgumentNullException(nameof(items));
+        foreach (var item in items) Add(key, item);
+    }
+
+    /// <summary>Freezes only changed groups and shares all untouched groups with earlier snapshots.</summary>
     public ValueLookup<TKey, T> Build()
     {
-        var result = ImmutableDictionary.CreateBuilder<GroupKey<TKey>, ValueArray<T>>(groups.Comparer);
-        foreach (var pair in groups) result.Add(pair.Key, new ValueArray<T>(pair.Value, elements));
-        return new(result.ToImmutable(), keys, elements);
+        if (dirty.Count == 0 && snapshot is not null) return snapshot;
+        var next = frozen.ToBuilder();
+        foreach (var key in dirty)
+        {
+            var representative = frozen.TryGetKey(key, out var stored) ? stored : key;
+            next[representative] = new ValueArray<T>(groups[key], elements);
+        }
+        frozen = next.ToImmutable();
+        dirty.Clear();
+        return snapshot = new(frozen, keys, elements);
     }
 }
 

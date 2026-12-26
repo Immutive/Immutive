@@ -12,6 +12,11 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
     /// <summary>Views this snapshot without copying. The elements themselves are not deep-frozen.</summary>
     public ReadOnlySpan<T> AsSpan() => items.AsSpan();
 
+    /// <summary>Returns a zero-copy view that may be retained across awaits by trusted read-only consumers.</summary>
+    /// <remarks>Never mutate the storage through MemoryMarshal, aliases or native calls. Doing so can
+    /// invalidate snapshots, cached hashes and dictionary keys. Copy before passing to untrusted code.</remarks>
+    public ReadOnlyMemory<T> UnsafeAsMemory() => items.AsMemory();
+
     private HashCache hashCache;
     /// <summary>Gets the element equality comparer; its reference identity is part of the value domain.</summary>
     public IEqualityComparer<T> ElementComparer { get; }
