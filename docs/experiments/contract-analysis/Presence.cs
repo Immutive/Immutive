@@ -2,22 +2,23 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using ConfigurationEditor;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 internal static class Presence
 {
     private enum Result { Accepted, Rejected, NullReference, JsonException }
-    private delegate bool Add(int id, bool missing, string? customer, int?[]? units,
+    internal delegate string? Add(long id, bool missing, string? customer, int?[]? units,
         string? json = null, int? expectedLength = null, bool occupied = false);
 
     // Compile the application's Book.Add and Catalog without a database. Keep
     // the generated allocation checks, omitting editor and analyzer attributes.
-    private static Add Order()
+    internal static Add Order(string ledger, Action<Compilation>? inspect = null)
     {
-        static string Record(string file, string name)
+        string Record(string file, string name)
         {
-            var root = CSharpSyntaxTree.ParseText(Impact.Resource(file)).GetRoot();
+            var root = CSharpSyntaxTree.ParseText(file == "Ledger.cs" ? ledger : Impact.Resource(file)).GetRoot();
             var record = root.DescendantNodes().OfType<RecordDeclarationSyntax>()
                 .Single(r => r.Identifier.ValueText == name);
             // Never silently remove a new serialization attribute or pick one side of an #if.
@@ -52,7 +53,7 @@ internal static class Presence
             {
                 private static readonly Catalog Products = new([.. Enumerable.Range(1, Catalog.Size)
                     .Select(i => new Product(i, "File", 0, 1, 100))]);
-                public static bool Accept(int id, bool missing, string? customer, int?[]? units,
+                public static string? Accept(long id, bool missing, string? customer, int?[]? units,
                     string? json, int? expectedLength, bool occupied)
                 {
                     Draft? draft;
@@ -61,7 +62,7 @@ internal static class Presence
                         draft = JsonSerializer.Deserialize<Draft>(json);
                         int? n = draft == null ? null : draft.Lines.IsDefault ? -1 : draft.Lines.Length;
                         if (n != expectedLength) throw new Exception("Unexpected decoded order shape.");
-                        if (draft == null) return false;
+                        if (draft == null) return "Missing JSON draft.";
                     }
                     // Each row gets a distinct SKU so stock cannot mask a missing count limit.
                     else draft = missing ? null : new Draft(customer!, units == null ? default :
@@ -69,15 +70,15 @@ internal static class Presence
                     var before = Book.Empty;
                     if (occupied && Book.Empty.Add(Products, id, new("B", [new(1, 1, 1)]), out before) != null)
                         throw new Exception("Failed to reserve the order number.");
-                    bool ok = before.Add(Products, id, draft!, out var after) == null;
-                    if (!ok && !ReferenceEquals(after, before)) throw new Exception("Partial publication.");
-                    return ok;
+                    var error = before.Add(Products, id, draft!, out var after);
+                    if (error != null && !ReferenceEquals(after, before)) throw new Exception("Partial publication.");
+                    return error;
                 }
             }
             """;
         return IntegerSource.CompileReplay<Add>(code, "BusinessDataManagement.Replay",
-            "System.Collections.Immutable.dll", "System.Linq.dll", "System.Text.Json.dll", "System.Memory.dll",
-            "Immutive.StructuralView.dll", "Immutive.ValueCollections.dll");
+            ["System.Collections.Immutable.dll", "System.Linq.dll", "System.Text.Json.dll", "System.Memory.dll",
+             "Immutive.StructuralView.dll", "Immutive.ValueCollections.dll"], inspect);
     }
 
     private static Result Observe(Func<bool> operation)
@@ -136,7 +137,15 @@ internal static class Presence
     {
         Prefix(false, 32);
         Prefix(true, 100);
-        var add = Order();
+        Cases();
+    }
+
+    internal static void Cases()
+    {
+        var replay = Order(Impact.Resource("Ledger.cs"));
+        bool add(long id, bool missing, string? customer, int?[]? units,
+            string? json = null, int? expectedLength = null, bool occupied = false) =>
+            replay(id, missing, customer, units, json, expectedLength, occupied) == null;
         int total = 0, accepted = 0, rejected = 0;
         void Check(Result expected, Func<bool> operation)
         {

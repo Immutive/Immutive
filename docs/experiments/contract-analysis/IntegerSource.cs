@@ -128,7 +128,11 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
         return CompileReplay<Func<int, int, int, bool>>(code, "Replay");
     }
 
-    internal static T CompileReplay<T>(string code, string entry, params string[] additional) where T : Delegate
+    internal static T CompileReplay<T>(string code, string entry, params string[] additional) where T : Delegate =>
+        CompileReplay<T>(code, entry, additional, null);
+
+    internal static T CompileReplay<T>(string code, string entry, string[] additional,
+        Action<Compilation>? inspect) where T : Delegate
     {
         var tree = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.CSharp14));
         var references = additional.Length == 0 ? References : References.Concat(Platform
@@ -144,6 +148,7 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
         var result = generated.Emit(bytes);
         if (!result.Success || diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
             throw new InvalidOperationException(string.Join(Environment.NewLine, diagnostics.Concat(result.Diagnostics)));
+        inspect?.Invoke(generated);
         var replay = Assembly.Load(bytes.ToArray()).GetType(entry)!;
         return replay.GetMethod("Accept")!.CreateDelegate<T>();
     }
