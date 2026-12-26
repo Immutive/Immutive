@@ -16,10 +16,10 @@ dotnet run -c Release --urls http://127.0.0.1:5129
 
 Open the [editor](http://127.0.0.1:5129/). Use the language button to switch between English and Japanese.
 
-1. **Change Capacity from 10 to 5** and press Tab. Save is disabled because the queues require eight slots. The saved settings still show 8 / 10.
+1. **Change Capacity from 10 to 4** and press Tab. The first queue alone needs five slots, so its Slots cell and Capacity both show errors. Raise Capacity to 5. The cell error clears, but the total is eight, so Save stays disabled. The saved settings still show 8 / 10.
 2. Set Slots to 3 and 1. Review the changes, return to editing, then save. The saved settings now show **4 / 5**.
 3. Select Previous save, then Next save. These controls navigate saved configurations. Undo and Redo operate on the draft. Select a queue by ID and move it. Saving changes the dispatch cycle. Changing only the capacity or a name skips that calculation.
-4. Export JSON downloads the saved settings. Import JSON immediately applies a valid file. Finish or reset pending edits before importing.
+4. Export JSON downloads the saved settings. Import JSON immediately applies a valid file. Finish or reset pending edits before importing. Choose Cancel import while the file is being read to keep the current settings. A pending edit or save also cancels the import, even if Undo restores the original value.
 
 **Save keeps data in memory for this connection.** Export a file before reloading the page. History covers 20 saved changes and 40 draft edits. This local example uses synthetic data. It provides no authentication, shared storage, secret management or actual job execution.
 
@@ -43,6 +43,7 @@ Import rejects files over 32 KiB, unknown versions, missing, duplicate or unknow
 
 - [Model.cs](Model.cs) separates incomplete edits in `Draft` from accepted `Settings`. Immutability warnings fail the build. Invariants generates `Budget.TryCreate` for the limits and total. ValueCollections supplies ordered equality through `ValueArray`.
 - [Workspace.razor](Workspace.razor) connects a StructuralView session generated from the C# types to a form and grid. The application maps violations to cells, translates labels, customizes the capacity input, manages IDs and calculates the total. It converts between `ImmutableArray` in the editor and `ValueArray` in the saved settings.
+- [DraftRules.cs](DraftRules.cs) highlights an individual queue only when it breaks its own limit. A combined excess appears on Capacity. If text cannot be parsed, the draft keeps it and skips diagnostics that require the missing number. Saving and importing still validate the complete candidate.
 - [Documents.cs](Documents.cs) uses System.Text.Json for import, migration and export. Explicit dependencies on IDs, order and slots determine when to rebuild the dispatch cycle. The example does not infer dependencies or prove contracts.
 
 ## Verify
@@ -52,6 +53,6 @@ dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
 ```
 
-The [model comparison](comparison.ja.md) found that the handwritten .NET implementation allocated less memory. The report covers generated code, handwritten lines and the limits of the comparison. UI timings are outside its scope.
+The [model comparison](comparison.ja.md) found that the handwritten .NET implementation allocated less memory. The report covers generated code, handwritten lines and the limits of the comparison. The [editor comparison](comparison.ja.md#親の上限変更と読込の競合) checks JSON export and repeated diagnostics. UI timings are outside its scope.
 
-With the app running, optionally run `python3 verify.py` with Python Playwright and Chromium installed. The [browser test](verify.py) checks both languages, four viewport widths, rapid clicks, atomic edits, review, history, migrations and file round trips.
+With the app running, optionally run `python3 verify.py` with Python Playwright and Chromium installed. The [browser test](verify.py) checks both languages, four viewport widths, rapid clicks, individual cell errors, atomic edits, review, history, migrations and file round trips. It pauses a real file read to test cancellation and overlapping edits, undo and save.

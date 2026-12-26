@@ -83,6 +83,89 @@ internal static class Checks
             edit.HasChanges && edit.Original.Pool.Capacity == 10, "Failed write retains draft");
         Require(await edit.CommitAsync(Save) && attempts == 2 && !edit.HasChanges &&
             Settings.Accept(edit.Original)?.Pool.Allocated == 4 && original.Pool.Allocated == 8, "Retry");
-        Console.WriteLine($"Passed {passed} document, history and commit checks.");
+        await ParentChanges(Require);
+        Console.WriteLine($"Passed {passed} document, history, diagnostic and commit checks.");
+    }
+
+    private static async Task ParentChanges(Action<bool, string> require)
+    {
+        // Explicit expectations. Vary only the parent, retaining non-consecutive queue IDs.
+        var original = new Draft(new(5, 6), [new(41, "A", 2), new(7, "B", 3)]);
+        var edit = Draft.StructureSchema.BeginEdit(original);
+        edit.EnableHistory(20);
+        bool ja = false;
+        edit.ValidateWith(f => DraftRules.Validate(f, ja));
+
+        void Cells(string expected)
+        {
+            var f = edit.Fields;
+            string[] targets = [f.Pool.Minimum.Problem("").Target, f.Pool.Capacity.Problem("").Target,
+                f.Queues.ByKey(41).Slots.Problem("").Target, f.Queues.ByKey(7).Slots.Problem("").Target];
+            var actual = edit.Problems.Select(p => "MCAB"[Array.IndexOf(targets, p.Target)]);
+            require(actual.Order().SequenceEqual(expected.Order()), "Expected errors only on " + expected);
+        }
+
+        Cells("");
+        foreach (var (limit, errors) in new[]
+        {
+            (5, ""), (4, "MC"), (5, ""), (2, "MCB"), (1, "MCAB"), (0, "C"), (64, ""), (65, "C"), (5, "")
+        })
+        {
+            edit.Fields.Pool.Capacity.Set(limit);
+            Cells(errors);
+            var draft = original with { Pool = new(5, limit) };
+            // Compare both publication paths even if the editor blocks the save callback.
+            bool valid = errors.Length == 0;
+            require((Settings.Accept(draft) is not null) == valid &&
+                (PlainSettings.Accept(draft) is not null) == valid, $"Publication at {limit}");
+            var attempt = Draft.StructureSchema.BeginEdit(original);
+            attempt.ValidateWith(f => DraftRules.Validate(f, false));
+            attempt.Fields.Pool.Capacity.Set(limit);
+            int calls = 0;
+            bool saved = await attempt.CommitAsync((candidate, _) =>
+            {
+                calls++;
+                return Task.FromResult(Settings.Accept(candidate) is null ? null : candidate);
+            });
+            require(saved == valid && calls == (valid ? 1 : 0) && attempt.HasChanges != valid &&
+                attempt.Original.Pool.Capacity == (valid ? limit : 6) &&
+                attempt.Original.Queues.SequenceEqual(original.Queues), $"Save at {limit}");
+        }
+
+        edit.Fields.Pool.Capacity.Set(2);
+        Cells("MCB");
+        ja = true;
+        edit.Refresh();
+        require(edit.Problems.Any(p => p.Message.Contains("5 枠")) &&
+            edit.Problems.Any(p => p.Message.Contains("上限の 2 枠")), "Translate current diagnostics");
+        edit.Fields.Queues.Move(7, 0);
+        Cells("MCB");
+        edit.Batch(f =>
+        {
+            f.Queues.ByKey(7).Slots.Set(2);
+            f.Queues.ByKey(41).Slots.Set(3);
+        });
+        Cells("MCA");
+        require(edit.Undo(), "Undo swap");
+        Cells("MCB");
+        edit.Fields.Pool.Capacity.SetInput("bad", _ => (false, 0));
+        Cells("");
+        require(edit.HasInvalidInput && !await edit.CommitAsync((_, _) => throw new InvalidOperationException()),
+            "Conversion failure blocks save without stale errors");
+        edit.Fields.Pool.Capacity.Set(2);
+        edit.Fields.Queues.ByKey(7).Slots.SetInput("?", _ => (false, 0));
+        Cells("M");
+        edit.Fields.Queues.ByKey(7).Slots.Set(65);
+        Cells("MB");
+        edit.Fields.Queues.ByKey(7).Slots.Set(62);
+        edit.Fields.Pool.Capacity.Set(64);
+        Cells("");
+        edit.Fields.Queues.ByKey(7).Slots.Set(63);
+        Cells("C");
+        require(edit.Problems.Single().Message.Contains("65 枠"), "Absolute total above 64");
+        edit.Fields.Queues.ByKey(7).Slots.Set(62);
+        Cells("");
+        require(await edit.CommitAsync((d, _) => Task.FromResult(Settings.Accept(d) is null ? null : d)) &&
+            Settings.Accept(edit.Original)?.Pool.Allocated == 64, "Save after correction");
     }
 }

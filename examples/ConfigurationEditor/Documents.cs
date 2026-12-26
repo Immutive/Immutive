@@ -9,7 +9,7 @@ internal static class Documents
 {
     public const int Limit = 32 * 1024;
     private sealed record Legacy(int Version, int Capacity, ImmutableArray<QueueRule> Queues);
-    private sealed record FileData(int Version, Limits Pool, ImmutableArray<QueueRule> Queues);
+    private sealed record FileData<T>(int Version, Limits Pool, T Queues);
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -21,11 +21,11 @@ internal static class Documents
         MaxDepth = 8
     };
 
-    public static byte[] Export(Settings value)
-    {
-        var draft = value.Edit();
-        return JsonSerializer.SerializeToUtf8Bytes(new FileData(2, draft.Pool, draft.Queues), Options);
-    }
+    public static byte[] Export(Settings value) =>
+        Serialize(new(value.Pool.Minimum, value.Pool.Capacity), value.Queues);
+
+    internal static byte[] Serialize<T>(Limits pool, T queues) =>
+        JsonSerializer.SerializeToUtf8Bytes(new FileData<T>(2, pool, queues), Options);
 
     public static Settings? Import(ReadOnlyMemory<byte> bytes)
     {
@@ -39,7 +39,7 @@ internal static class Documents
             var candidate = version switch
             {
                 1 when root.Deserialize<Legacy>(Options) is { } old => new Draft(new(1, old.Capacity), old.Queues),
-                2 when root.Deserialize<FileData>(Options) is { } file => new Draft(file.Pool, file.Queues),
+                2 when root.Deserialize<FileData<ImmutableArray<QueueRule>>>(Options) is { } file => new Draft(file.Pool, file.Queues),
                 _ => null
             };
             return Settings.Accept(candidate);
