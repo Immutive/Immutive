@@ -3,8 +3,7 @@ import { read, write, start } from './database.mjs';
 function request(db, message) {
     switch (message.operation) {
         case 'products':
-            return db.selectValue(`SELECT json_group_array(json_object('Id',id,'Name',name,
-                'Group',category,'Price',cents,'OnHand',stock) ORDER BY id)
+            return db.selectValue(`SELECT json_group_array(json_array(id,name,category,cents,stock) ORDER BY id)
                 FROM products WHERE id >= ? AND id < ?`, [message.first, message.first + 4096]);
         case 'snapshot': return JSON.stringify(read(db));
         case 'current':
