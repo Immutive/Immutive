@@ -31,6 +31,26 @@ public class DictionaryDiffExperiment(Xunit.Abstractions.ITestOutputHelper outpu
     }
 
     [Fact]
+    public void RemovingAndReinsertingAnEquivalentKeyPreservesTheNewRepresentative()
+    {
+        var comparer = new Magnitude();
+        var before = Build([new(1, 2), new(3, 4)], 64, comparer, comparer);
+        var after = Update(before, [new(-1, null), new(-1, -2)]);
+
+        Assert.Equal(1, Assert.Single(before[1]).Key);
+        Assert.Equal(-1, Assert.Single(after[1]).Key);
+        Assert.Same(before[3], after[3]);
+
+        var full = Diff(before, after, skipShared: false);
+        var skipped = Diff(before, after);
+        var expected = new Change(1, 2, -2, -1, RepresentativeOnly: true);
+        Assert.Equal(expected, Assert.Single(full.Changes));
+        Assert.Equal(expected, Assert.Single(skipped.Changes));
+        Assert.Equal(4, full.Visits);
+        Assert.Equal(2, skipped.Visits);
+    }
+
+    [Fact]
     public void MixedRepresentativesMatchAnIndependentFullJoin()
     {
         var comparer = new Magnitude();
