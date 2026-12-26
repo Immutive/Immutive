@@ -66,7 +66,7 @@ def pack_members(source, output, selected, commit, floor=None, *, rehearsal=Fals
                 for filename in hashes:
                     shutil.copy(output / filename, local)
                 editing(local, selected.version, invariants_version=selected.minimum)
-                desktop(local, selected.version)
+                desktop(local, selected.version, invariants_version=selected.minimum)
         verify_hashes(output, hashes)
         return hashes
 

@@ -120,6 +120,20 @@ To check 144 DPI on Windows, run the Playground without `--check`. Confirm **144
 
 The log reports monitor DPI separately from font size. Enlarging text at 96 DPI does not test a 144 DPI display. These checks cannot assess what a person hears, how physical touch feels or how Excel itself behaves.
 
+### Check the three grids with an unpublished candidate
+
+For the [grid acceptance checks](design.md#editing-a-filtered-table), put only the six StructuralView packages and the [minimum Invariants package](../eng/products.json) built from the current commit in `artifacts/grid-beta/feed`. Run these commands from the product root on Windows. The first prepares the example outputs. The [second](../site/check_grid_candidate.py) records the commit, versions and SHA-256 hashes and restores each app into an empty cache. Testing against an already published minimum package is a separate check.
+
+```sh
+python site/build.py --components
+python site/check_grid_candidate.py artifacts/grid-beta/feed 1.0.0-beta.1
+```
+
+- Before running on .NET 10 and 11, the [Windows check](../eng/verify_desktop.py) compares all six DLLs for WinForms, WPF and their dependencies with the package contents. The separate `invariants_version` argument selects the minimum.
+- For Blazor, make test copies of [Playground](../site/Playground/Playground.csproj), Playground.Core, Scenarios and EditingDomain. Replace references to the product projects with references to the candidate packages. The packages include the generators. Verify that all five product entries in `project.assets.json` have type `package`. Check their versions, the SHA-256 of the restored files, CSS and JavaScript. Run the [Chromium checks](../site/smoke.py) for `--components` against that build.
+
+In all three grids, break a quantity tie by city. With cities in ascending order, changing order 8 from Osaka to Zurich changes the display order from 8, 9, 7 to 9, 7, 8. The stored order stays 7, 8, 9. Return candidate results and gaps from [#11](https://github.com/Immutive/Immutive/issues/11) to the [editing acceptance review](https://github.com/Immutive/Immutive/issues/9).
+
 ## Measure field extensions and evaluation
 
 Run [measurements by extension scope](../tests/ExtensionScopes/Measurements.cs) separately. Omit `--measure` to run the standard tests for generated types and handwritten definitions.

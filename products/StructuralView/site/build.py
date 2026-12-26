@@ -53,9 +53,9 @@ def write(path, html):
     path.write_text(html, encoding="utf-8")
 
 
-def generate(*, components=False):
+def generate(*, components=False, version=None):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    version = ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
+    version = version or ElementTree.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
     app = PUBLISH / "wwwroot"
     shell = (app / "index.html").read_text(encoding="utf-8")
     clean(PUBLIC)
