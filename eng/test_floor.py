@@ -111,6 +111,20 @@ class Dependency(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source"):
                 floor.fetch("1.0.0-alpha.1", pin)
 
+    def test_published_alpha_floor_works_without_a_repository_variable(self):
+        version = "1.0.0-alpha.1"
+        expected = "acdb85cabb7ab5691d880ce1efaca2702554fb8defa2bac1a3e449557187b745"
+        with patch.dict(floor.os.environ, {"IMMUTIVE_INVARIANTS_MINIMUM_SHA256": ""}), \
+                patch.object(floor, "fetch", return_value=b"asset") as fetch:
+            source, pin = floor.minimum_package(self.root, version, self.low)
+            self.assertEqual(pin, expected)
+            fetch.assert_called_once_with(version, expected)
+            self.assertEqual(source.read_bytes(), b"asset")
+            floor.os.environ["IMMUTIVE_INVARIANTS_MINIMUM_SHA256"] = "a" * 64
+            with self.assertRaisesRegex(ValueError, "conflict"):
+                floor.minimum_package(self.root, version, self.low)
+            self.assertEqual(fetch.call_count, 1)
+
     def test_missing_or_invalid_pin_stops_before_network(self):
         with patch.object(floor, "build_opener") as create, patch.dict(floor.os.environ, {}, clear=True):
             for version, pin in [("1.0.0", None), ("1.0.0", "0"*64), ("1.0.0", "abc"),
