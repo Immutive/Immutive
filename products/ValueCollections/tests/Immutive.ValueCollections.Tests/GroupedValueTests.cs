@@ -1,0 +1,105 @@
+using System.Linq;
+using Xunit;
+
+namespace Immutive.ValueCollections.Tests;
+
+public class GroupedValueTests
+{
+    [Fact]
+    public void GroupsPreserveDuplicatesAndNullKeysButIgnoreKeyOrder()
+    {
+        var input = new (string? Key, int N)[] { ("a", 1), (null, 2), ("A", 3), ("a", 3) };
+        var policy = StringComparer.OrdinalIgnoreCase;
+        IValueLookup<string?, int> x = input.ToValueLookup(p => p.Key, p => p.N, policy);
+        ILookup<string?, int> standard = x;
+        Assert.Equal(2, standard.Count);
+        Assert.Equal(new[] { 1, 3, 3 }, standard["A"]);
+        Assert.Equal(new[] { 2 }, standard[null]);
+        Assert.Empty(x["missing"]);
+        Assert.True(standard.Contains(null));
+        Assert.Equal("a", standard.Single(g => g.Key != null).Key);
+        var y = input.Skip(1).Take(1).Concat(input.Take(1)).Concat(input.Skip(2))
+            .ToValueLookup(p => p.Key, p => p.N, policy);
+        Assert.True(x.Equals(y));
+        Assert.Equal(x.GetHashCode(), y.GetHashCode());
+        Assert.False(x.Equals(input.Reverse().ToValueLookup(p => p.Key, p => p.N, policy)));
+        Assert.False(x.Equals(input.ToValueLookup(p => p.Key, p => p.N)));
+        Assert.False(x.Remove(null, 2).Contains(null));
+        Assert.False(x.RemoveKey("A").Contains("a"));
+        Assert.True(x.Remove("a", 3).Add("A", 3).Equals(x));
+        Assert.Same(x, x.Remove("a", 7));
+        Assert.Same(x, x.Remove("b", 1));
+        Assert.Same(x, x.RemoveKey("b"));
+        Assert.Same(x, x.AddRange("b", Array.Empty<int>()));
+    }
+
+    [Fact]
+    public void SnapshotsKeepSpansAndPolicies()
+    {
+        var policy = StringComparer.OrdinalIgnoreCase;
+        var b = new ValueLookupBuilder<int, string>(elementComparer: policy);
+        b.Add(1, "A");
+        var first = b.Build();
+        var span = first[1].AsSpan();
+        b.Add(1, "B");
+        Assert.Equal("A", span[0]);
+        Assert.True(span.Overlaps(first[1].AsSpan()));
+        Assert.False(span.Overlaps(b.Build()[1].AsSpan()));
+        Assert.Same(policy, first[0].ElementComparer);
+        Assert.True(first.Remove(1, "a")[1].AsSpan().IsEmpty);
+        Assert.True(first.AddRange(1, new[] { "b" }).Equals(b.Build()));
+        Assert.True(first.Equals(new[] { "a" }.ToValueLookup(_ => 1, elementComparer: policy)));
+        var source = new[] { 1, 2 };
+        var array = new ValueArray<int>(source);
+        source[0] = 42;
+        Assert.Equal(1, array.AsSpan()[0]);
+        Assert.Equal(2, array.AsSpan().Slice(1)[0]);
+    }
+
+    [Fact]
+    public void CountsIncludeDuplicatesAndRetainFirstRepresentative()
+    {
+        IValueMultiSet<int> a = [1, 2, 1];
+        Assert.True(a.Equals(new[] { 2, 1, 1 }.ToValueMultiSet()));
+        Assert.False(a.Equals(new[] { 2, 1, 2 }.ToValueMultiSet()));
+        Assert.False(a.Equals(a.Remove(1)));
+        Assert.Same(a, a.Remove(3));
+        var b = new ValueMultiSetBuilder<string?>(StringComparer.OrdinalIgnoreCase);
+        b.Add(null);
+        b.Add("a");
+        var old = b.Build();
+        b.Add("A");
+        var next = b.Build();
+        Assert.Equal(3, next.Count);
+        Assert.Equal(2, next.DistinctCount);
+        Assert.Equal(2, next.CountOf("A"));
+        Assert.Equal(2, next.Count(x => x == "a"));
+        Assert.Equal(1, old.CountOf("a"));
+        Assert.True(next.Remove("a").Equals(old));
+        Assert.False(next.Remove(null).Contains(null));
+        Assert.True(next.Equals(next.ToValueMultiSet()));
+        Assert.False(next.Equals(next.ToValueMultiSet(EqualityComparer<string?>.Default)));
+    }
+
+    [Fact]
+    public void SmallInputsMatchLinqAndFrequencyModel()
+    {
+        for (int code = 0; code < 729; code++)
+        {
+            int n = code;
+            var data = Enumerable.Range(0, 6).Select(_ => { int item = n % 3; n /= 3; return item; }).ToArray();
+            var lookup = data.ToValueLookup(i => i % 2);
+            var bag = data.ToValueMultiSet();
+            var reverse = data.Reverse().ToValueMultiSet();
+            Assert.True(bag == reverse);
+            Assert.Equal(reverse.GetHashCode(), bag.GetHashCode());
+            Assert.Equal(data.OrderBy(i => i), bag.OrderBy(i => i));
+            foreach (var key in Enumerable.Range(0, 4))
+            {
+                Assert.Equal(data.Where(i => i % 2 == key), lookup[key]);
+                Assert.Equal(data.Count(i => i == key), bag.CountOf(key));
+                Assert.True(bag.Add(key).Remove(key).Equals(bag));
+            }
+        }
+    }
+}
