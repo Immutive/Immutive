@@ -51,22 +51,6 @@ public class InteropTests
         Assert.Equal(0L, delta);
     }
 
-#if NET10_0_OR_GREATER
-    public class RejectAccess : System.Reflection.DispatchProxy
-    {
-        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
-            => throw new InvalidOperationException();
-    }
-
-    [Fact]
-    public void UnknownListDoesNotNeedToBeEnumerated()
-    {
-        var list = System.Reflection.DispatchProxy.Create<IValueList<int>, RejectAccess>();
-        Assert.False(list.TryGetSpan(out var span));
-        Assert.True(span.IsEmpty);
-    }
-#endif
-
     [Fact]
     public void ProjectionRunsOnceAndPreservesExplicitPolicy()
     {

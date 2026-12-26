@@ -11,6 +11,15 @@ public sealed class ExternalCollectionContractTests
     private static readonly StringComparer ValuePolicy = StringComparer.InvariantCultureIgnoreCase;
 
     [Fact]
+    public void UnknownListDoesNotNeedToBeEnumerated()
+    {
+        // Every member delegates to the inner list. Any access would fail on this probe.
+        IValueList<int> probe = new ExternalList<int>(null!);
+        Assert.False(probe.TryGetSpan(out var span));
+        Assert.True(span.IsEmpty);
+    }
+
+    [Fact]
     public void External_list_bulk_extensions_preserve_positions_policies_and_snapshots()
     {
         var source = ListSource();
