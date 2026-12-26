@@ -309,6 +309,9 @@ foreach (var (rules, expected) in new[] { (schema, 6m), (strict, 6.00m) })
         return Task.FromResult<Shipment?>(null);
     }) && rejected != null && exact.Equals(rejected.Parcels[1].Price, expected) &&
         exact.Equals(cell.Value, expected) && ReferenceEquals(repair.Original, original), "Keep precision after rejection");
+    Check(!cell.SetInput("-", _ => (false, 0m)) && cell.SetInput("5", _ => (true, 5m)) &&
+        !cell.IsChanged && !repair.HasInvalidInput && repair.TryBuild(out var reverted, out _) &&
+        ReferenceEquals(reverted.Parcels[1], original.Parcels[0]), "Repair to original value retains the moved row");
 }
 var label = Label.StructureSchema.BeginEdit(new Label("West", "A"));
 label.Fields.Text.Set("B");
