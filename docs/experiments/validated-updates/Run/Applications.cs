@@ -25,40 +25,42 @@ internal readonly struct LineShape : IRow<Line>
 // gets a Settings or an intermediate Book and no operation retains a mutable editor.
 internal static class Applications
 {
+    private static SettingsDraft Edit(Mode mode, SettingsDraft input, int? capacity, QueueEdit[] edits)
+    {
+        var session = SettingsDraft.StructureSchema.BeginEdit(input, validation: mode == Mode.Interactive);
+        if (mode == Mode.Interactive)
+        {
+            session.EnableHistory(20);
+            session.ValidateWith(SettingsChecks.Validate);
+        }
+        session.Batch(fields =>
+        {
+            if (capacity.HasValue) fields.Pool.Capacity.Set(capacity.Value);
+            var queues = fields.Queues;
+            HashSet<int>? retired = null;
+            foreach (var op in edits)
+                switch (op.Kind)
+                {
+                    case Kind.Set: queues.ByKey(op.Key).Slots.Set(op.Value); break;
+                    case Kind.Add:
+                        if (retired?.Contains(op.Item!.Id) == true) throw new ArgumentException("Reserved row key");
+                        queues.Add(op.Item!);
+                        break;
+                    case Kind.Remove:
+                        queues.Remove(op.Key);
+                        (retired ??= []).Add(op.Key);
+                        break;
+                    case Kind.Move: queues.Move(op.Key, op.Value); break;
+                    default: throw new ArgumentException();
+                }
+        });
+        if (mode == Mode.Interactive) _ = session.Problems.Count;
+        return session.TryBuild(out var result, out var error) ? result : throw error!;
+    }
+
     internal static SettingsDraft Stage(Mode mode, SettingsDraft input, int? capacity, QueueEdit[] edits)
     {
-        if (mode is Mode.D or Mode.Interactive)
-        {
-            var session = SettingsDraft.StructureSchema.BeginEdit(input, validation: mode == Mode.Interactive);
-            if (mode == Mode.Interactive)
-            {
-                session.EnableHistory(20);
-                session.ValidateWith(SettingsChecks.Validate);
-            }
-            session.Batch(fields =>
-            {
-                if (capacity.HasValue) fields.Pool.Capacity.Set(capacity.Value);
-                var queues = fields.Queues;
-                HashSet<int>? retired = null;
-                foreach (var op in edits)
-                    switch (op.Kind)
-                    {
-                        case Kind.Set: queues.ByKey(op.Key).Slots.Set(op.Value); break;
-                        case Kind.Add:
-                            if (retired?.Contains(op.Item!.Id) == true) throw new ArgumentException("Reserved row key");
-                            queues.Add(op.Item!);
-                            break;
-                        case Kind.Remove:
-                            queues.Remove(op.Key);
-                            (retired ??= []).Add(op.Key);
-                            break;
-                        case Kind.Move: queues.Move(op.Key, op.Value); break;
-                        default: throw new ArgumentException();
-                    }
-            });
-            if (mode == Mode.Interactive) _ = session.Problems.Count;
-            return session.TryBuild(out var result, out var error) ? result : throw error!;
-        }
+        if (mode is Mode.D or Mode.Interactive) return Edit(mode, input, capacity, edits);
 
         var pool = capacity is int limit && limit != input.Pool.Capacity
             ? input.Pool with { Capacity = limit } : input.Pool;
@@ -100,21 +102,23 @@ internal static class Applications
         return new(pool, rows.DrainToImmutable());
     }
 
+    private static OrderDraft Edit(Mode mode, OrderDraft input, LineEdit[] edits)
+    {
+        var session = OrderDraft.StructureSchema.BeginEdit(input, validation: false);
+        session.Batch(fields =>
+        {
+            foreach (var op in edits)
+            {
+                if (op.Kind != Kind.Set) throw new ArgumentException();
+                fields.Lines.ByKey(op.Key).Quantity.Set(op.Value);
+            }
+        });
+        return session.TryBuild(out var result, out var error) ? result : throw error!;
+    }
+
     internal static OrderDraft Stage(Mode mode, OrderDraft input, LineEdit[] edits)
     {
-        if (mode == Mode.D)
-        {
-            var session = OrderDraft.StructureSchema.BeginEdit(input, validation: false);
-            session.Batch(fields =>
-            {
-                foreach (var op in edits)
-                {
-                    if (op.Kind != Kind.Set) throw new ArgumentException();
-                    fields.Lines.ByKey(op.Key).Quantity.Set(op.Value);
-                }
-            });
-            return session.TryBuild(out var result, out var error) ? result : throw error!;
-        }
+        if (mode == Mode.D) return Edit(mode, input, edits);
         if (edits.Length == 0) return input;
         if (mode != Mode.C) return input with { Lines = Rows<Line, LineShape>.Apply(input.Lines, edits) };
 

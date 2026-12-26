@@ -60,6 +60,12 @@ internal static partial class Depth
 {{
     internal static readonly {level} Original{n} = {create};
     internal static int Read({level} root) => root.{path};
+    private static {level}? Edit{n}({level} root, int value)
+    {{
+        var e = Box{n}.StructureSchema.BeginEdit(new(root), validation: false);
+        e.Batch(f => f.Root.{path}.Set(value));
+        return e.TryBuild(out var b, out _) ? b.Root : null;
+    }}
     internal static {level}? Run{n}(Mode mode, int value)
     {{
         var root = Original{n};
@@ -72,10 +78,7 @@ internal static partial class Depth
             case Mode.C:
                 {' '.join(by_hand)}
                 return x{n};
-            case Mode.D:
-                var e = Box{n}.StructureSchema.BeginEdit(new(root), validation: false);
-                e.Batch(f => f.Root.{path}.Set(value));
-                return e.TryBuild(out var b, out _) ? b.Root : null;
+            case Mode.D: return Edit{n}(root, value);
             default: throw new ArgumentException();
         }}
     }}

@@ -31,6 +31,11 @@ internal static class Wide
             }
             return new(rows.DrainToImmutable());
         }
+        return Edit(input, changes);
+    }
+
+    private static Sheet Edit(Sheet input, Q[] changes)
+    {
         var edit = Sheet.StructureSchema.BeginEdit(input, validation:false);
         edit.Batch(fields =>
         {

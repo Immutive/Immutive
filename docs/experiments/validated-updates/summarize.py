@@ -29,6 +29,8 @@ with (folder / 'summary.csv').open('w') as file:
         for key, rows in groups.items():
             ns = distribution(rows,'ns',8)
             allocated = distribution(rows,'allocated_B',8)
+            if key[:2] == ('none', 'stage') and key[2] in ('A','B','C') and allocated[2] != 0:
+                raise ValueError(f'Unexpected allocation before an edit: {key}')
             live = distribution(rows,'live_B',3) if key[1] in ('apply','total') else ['']*3
             out.writerow([version,*key,*ns,*allocated,*live])
             if key[1] in ('apply','total'):
