@@ -277,6 +277,39 @@ precise.Fields.Parcels.ByKey(7).Price.Set(5.00m);
 Check(precise.Fields.Fee.IsChanged && precise.Fields.Parcels.ByKey(7).Price.IsChanged &&
     precise.TryBuild(out next, out _) && strict.Compare(original, next).HasChanges &&
     !schema.Compare(original, next).HasChanges, "Schema comparison rules");
+foreach (var (rules, expected) in new[] { (schema, 6m), (strict, 6.00m) })
+{
+    var repair = rules.BeginEdit(original);
+    repair.EnableHistory(10);
+    var table = repair.Fields.Parcels;
+    var cell = table.ByKey(7).Price;
+    cell.Set(6m);
+    repair.Fields.Fee.Set(6m);
+    table.Move(7, 1);
+    Check(!cell.SetInput("-", _ => (false, 0m)) && !repair.TryBuild(out _, out _), "Incomplete price");
+    table.Remove(7);
+    Reject(() => cell.Set(6.00m));
+    Check(!repair.HasInvalidInput && repair.Undo() && cell.InvalidText == "-", "Restore input by row key");
+
+    int events = 0;
+    repair.Changed += (_, _) => events++;
+    Check(cell.SetInput("6.00", _ => (true, 6.00m)) && events == 1 && !repair.HasInvalidInput &&
+        exact.Equals(cell.Value, expected), "Repair once without replacing an equivalent draft value");
+    cell.Set(6.00m);
+    Check(events == 1 && repair.Undo() && cell.InvalidText == "-" && exact.Equals(cell.Value, 6m) &&
+        repair.Redo() && cell.InvalidText == null && exact.Equals(cell.Value, expected), "Undo and redo repair");
+    repair.Fields.Fee.Set(6.00m);
+    Check(repair.TryBuild(out var candidate, out _) && exact.Equals(candidate.Fee, expected) &&
+        candidate.Parcels[1].Id == 7 && exact.Equals(candidate.Parcels[1].Price, expected) &&
+        ReferenceEquals(candidate.Parcels[0], original.Parcels[1]), "Direct and repaired edits use the same precision");
+    Shipment? rejected = null;
+    Check(!await repair.CommitAsync((item, _) =>
+    {
+        rejected = item;
+        return Task.FromResult<Shipment?>(null);
+    }) && rejected != null && exact.Equals(rejected.Parcels[1].Price, expected) &&
+        exact.Equals(cell.Value, expected) && ReferenceEquals(repair.Original, original), "Keep precision after rejection");
+}
 var label = Label.StructureSchema.BeginEdit(new Label("West", "A"));
 label.Fields.Text.Set("B");
 Check(label.TryBuild(out var printed, out _) && printed.Print() == "West/B", "Factory");

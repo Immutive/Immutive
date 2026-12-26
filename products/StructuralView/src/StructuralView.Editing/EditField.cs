@@ -55,8 +55,13 @@ public sealed class EditField<T>
         // Reading a column does not need a comparison rule. Reuse the path checked for writing.
         comparer ??= cursor.Draft.Context.EditComparer<T>(path);
         if (comparer.Equals(OriginalValue, value)) { Revert(); return; }
-        if (InvalidText is null && IsChanged && comparer.Equals(Value, value)) return;
         var node = cursor.Ensure();
+        if (node.Values?.TryGetValue(index, out var previous) == true && comparer.Equals((T)previous!, value))
+        {
+            // Repair the text without replacing the equivalent typed value.
+            if (node.Invalid?.Remove(index) == true) cursor.Draft.Publish();
+            return;
+        }
         node.Invalid?.Remove(index);
         (node.Values ??= new())[index] = value;
         cursor.Draft.Publish();
