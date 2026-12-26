@@ -69,7 +69,7 @@ internal static class Comparison
         return successes;
     }
 
-    private static void Measure(string name, int round, Action action)
+    internal static void Measure(string name, int round, Action action)
     {
         long start = GC.GetAllocatedBytesForCurrentThread();
         long t = Stopwatch.GetTimestamp();

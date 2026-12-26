@@ -30,6 +30,7 @@ The [Configuration Editor](../ConfigurationEditor/) deals with hierarchical sett
 ```sh
 dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
+dotnet run -c Release -- --compare collections  # Group saved lines by SKU and count line occurrences
 python3 verify.py
 python3 sessions.py  # Linux, six browser sessions
 ```

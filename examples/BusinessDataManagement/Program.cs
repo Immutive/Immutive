@@ -1,6 +1,7 @@
 using BusinessDataManagement;
 
 if (args is ["--compare", "orders", var path]) { Comparison.Readers(path); return; }
+if (args is ["--compare", "collections"]) { OrderIndexes.Run(); return; }
 if (args is ["--compare"]) { Comparison.Run(); return; }
 if (args is ["--check"]) { await Checks.Run(); return; }
 
