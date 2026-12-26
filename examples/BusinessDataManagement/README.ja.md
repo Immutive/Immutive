@@ -36,4 +36,6 @@ python3 verify.py
 python3 sessions.py  # Linux、ブラウザー6接続
 ```
 
+[設定と注文の行の再構築](../ConfigurationEditor/comparison.ja.md#設定と注文の行の再構築)では、変更行数ごとに確定値への変換費と未変更行の共有を確認できます。
+
 任意のブラウザー検査には Python の Playwright と Chromium を使います。Release ビルドを一時データベースでローカル起動します。通常の C# の不変 record を対照に、[モデル処理、SQLite 保存、画面応答](results.ja.md)を分けて評価しました。専用 CI や新製品の配布は不要です。

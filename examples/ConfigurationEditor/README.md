@@ -54,6 +54,8 @@ dotnet run -c Release -- --compare
 dotnet run -c Release -- --compare snapshots  # Compare row reconstruction and snapshot conversion
 ```
 
+[Snapshot measurements (Japanese)](comparison.ja.md#設定と注文の行の再構築) show conversion costs and how many unchanged rows each approach shares.
+
 The [model comparison](comparison.ja.md) found that the handwritten .NET implementation allocated less memory. The report covers generated code, handwritten lines and the limits of the comparison. The [editor comparison](comparison.ja.md#親の上限変更と読込の競合) checks JSON export and repeated diagnostics. UI timings are outside its scope.
 
 With the app running, optionally run `python3 verify.py` with Python Playwright and Chromium installed. The [browser test](verify.py) checks both languages, four viewport widths, rapid clicks, individual cell errors, atomic edits, review, history, migrations and file round trips. It pauses a real file read to test cancellation and overlapping edits, undo and save.
