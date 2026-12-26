@@ -18,19 +18,22 @@ jobs:
     env:
       PAGES_ARCHIVE: github-pages-${{ github.run_attempt }}
     outputs:
+      current: ${{ steps.freshness.outputs.current }}
       archive: ${{ env.PAGES_ARCHIVE }}
     permissions:
       contents: read
       actions: read
     steps:
-      - name: Wait for the other push workflows on the same main commit
+      - id: wait
+        name: Wait for the other push workflows on the same main commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
           for attempt in {1..100}; do
-            test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+            tip=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+            if [[ "$tip" != "$GITHUB_SHA" ]]; then echo "moved=true" >> "$GITHUB_OUTPUT"; exit 0; fi
             gh api "$repo/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" > runs.json
             jq -e --arg sha "$GITHUB_SHA" '
               .total_count > 0 and .total_count == (.workflow_runs | length) and
@@ -62,12 +65,56 @@ jobs:
           python3 -B portal/releases_index.py --main "$GITHUB_SHA" > releases.json
           jq -e --slurpfile index releases.json '.releases == $index[0]' artifacts/project/portal.json
           python3 -B portal/production.py preflight artifacts/project --commit "$GITHUB_SHA"
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+      - &freshness
+        id: freshness
+        name: Confirm main or hand off to a descendant push
+        env:
+          ADVANCED: ${{ steps.persist.outputs.advanced }}
+          WAIT_MOVED: ${{ steps.wait.outputs.moved }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_JOB" == store && "$ADVANCED" != true ]]; then exit 0; fi
+          repo="repos/$GITHUB_REPOSITORY"
+          tip=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$tip" == "$GITHUB_SHA" ]]; then
+            [[ "$WAIT_MOVED" != true && "$ADVANCED" != true ]]
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Only automatic pushes have the same catch-up contract. Never inherit a manual approval.
+          [[ "$GITHUB_EVENT_NAME" == push && "$tip" =~ ^[0-9a-f]+$ && ${#tip} == ${#GITHUB_SHA} ]]
+          gh api "$repo/compare/$GITHUB_SHA...$tip" |
+            jq -e --arg old "$GITHUB_SHA" '.status == "ahead" and .merge_base_commit.sha == $old'
+          # Allow time for the push event to register. The newer preview runs outside the publish lock.
+          for retry in {1..6}; do
+            runs=$(gh api "$repo/actions/runs?event=push&branch=main&head_sha=$tip&per_page=100")
+            next=$(jq -er --arg tip "$tip" --arg repo "$GITHUB_REPOSITORY" '
+              [.workflow_runs[] | select(.path == ".github/workflows/integration.yml" and
+                .head_sha == $tip and .head_branch == "main" and .event == "push" and
+                .head_repository.full_name == $repo)] |
+              if length == 0 then "pending"
+              elif length == 1 and (.[0].status | IN("queued","in_progress","waiting","pending")) and
+                .[0].conclusion == null and (.[0].id | type == "number") then .[0].id
+              else error("No unambiguous active successor") end' <<< "$runs")
+            if [[ "$next" != pending ]]; then
+              echo "current=false" >> "$GITHUB_OUTPUT"
+              echo "Superseded by $tip ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$next). Check its publication separately." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - if: steps.freshness.outputs.current == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           name: ${{ env.PAGES_ARCHIVE }}
           path: artifacts/project
   deploy:
     needs: gate
+    if: needs.gate.outputs.current == 'true'
+    outputs:
+      deployed: ${{ steps.deployment.outcome }}
     permissions:
       actions: read
       contents: read
@@ -89,13 +136,15 @@ jobs:
           gh api "$repo/pages" | jq -e '
             .build_type == "workflow" and .cname == null and
             .html_url == "https://immutive.github.io/Immutive/"'
-          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - *freshness
       - id: deployment
+        if: steps.freshness.outputs.current == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
         with:
           artifact_name: ${{ needs.gate.outputs.archive }}
   hosted:
     needs: deploy
+    if: needs.deploy.outputs.deployed == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -132,7 +181,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - *download
-      - name: Replace the single gh-pages commit only if no writer intervened
+      - id: persist
+        name: Replace the single gh-pages commit only if no writer intervened
         env:
           LEASE: ${{ inputs.lease }}
-        run: python3 -B portal/store.py artifacts/project --commit "$GITHUB_SHA" --lease "$LEASE"
+        run: python3 -B portal/store.py artifacts/project --commit "$GITHUB_SHA" --lease "$LEASE" --defer-advanced
+      - *freshness
