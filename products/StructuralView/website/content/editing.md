@@ -174,6 +174,10 @@ Registering a new callback replaces the previous one of that kind. Use `field.Pr
 | `Completed` | Inspect `Problems`. Errors block saving. Warnings require confirmation. |
 | `Failed` | Handle the exception and retry. Cancelling a running check returns it to `Required`. |
 
+In the [stock transfer example]({{github}}/tests/EditingContracts/NestedRows.cs), two branches hold **11 and 9** units under a shared limit of **20**. Change the quantities to **12 and 10** and raise the limit to **22** in one `Batch`. One undo restores all three values. Pasting the same quantities with a limit of **21** rejects the entire paste.
+
+If a `Changed` handler calls `Refresh()` when saving starts, a configured async check becomes `Required`. Neither commit method calls the save callback. Keep the draft, run `ValidateAsync()` again and review any warnings before retrying. If the write has already started, the storage layer must check the current conditions.
+
 {{code:editExternal}}
 
 `ObserveExternal` compares references. A different instance becomes `ExternalUpdate`, keeps the local start at **11** and blocks saving. Compare before merging. [`ReloadExternal()`](../api/editing-editsession-2/#member-reloadexternal) discards the draft and history, accepts (8, 16) and invalidates old bindings. Reapply any changes the app chooses to retain.
