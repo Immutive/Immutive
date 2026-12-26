@@ -2,7 +2,9 @@
 
 [English](compatibility.md) ・ [ガイド一覧](README.ja.md)
 
-**開発版への移行**　利用するパッケージを同じ版にそろえ、モデルと呼び出し側を再ビルドしてください。`Validate` と `BeginEdit` には選択前のスキーマを渡します。[選択](selection.ja.md)を直後に誤用すると SVGEN006 が通知します。検証結果の行を照合する場合は、表示用の `Targets` から型付きの `Paths` に切り替えてください。日時キーの文字列表現は精度を保つ形式に変わります。保存済みの選択の形式は変わりません。
+**1.0.0 に更新する場合**　使用中の StructuralView パッケージを 1.0.0 に揃え、モデルと呼び出し側を再ビルドします。Core 単独の比較では Invariants は不要です。Validation、Editing、各 UI では [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。alpha.1 を直接参照している場合は、復元前に参照を更新してください。
+
+`Validate` と `BeginEdit` には選択前のスキーマを渡します。[選択](selection.ja.md)を直後に誤用すると SVGEN006 が通知します。検証結果の行を照合する場合は、表示用の `Targets` から型付きの `Paths` に切り替えてください。日時キーの文字列表現は精度を保つ形式に変わります。保存済みの選択の形式は変わりません。
 
 編集コードの生成では、キーのないスカラーの `ImmutableArray<T>` と `IReadOnlyList<T>` に対する SVGEN002 が解消します。キーなしのレコードの一覧は引き続き対象外です。生成器用の `EditScope.Rows` は値リストに限りキー取得関数に null を受け取ります。キー付きの行では、見出しにキーを表示する前に権限を確認できるよう、生成器がキーの項目位置と ID を渡します。手書きの連携でこれらを省くと、見出しにキーを表示しません。Blazor で `Tabs = false` を指定した場合は子表が親のセル内に表示されます。既定のタブ表示は変わりません。
 

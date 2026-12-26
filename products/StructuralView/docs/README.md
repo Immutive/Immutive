@@ -2,17 +2,17 @@
 
 **Define once. View anywhere.**
 
-[日本語](README.ja.md) · [Website](https://immutive.github.io/StructuralView/) · [Online guides](https://immutive.github.io/StructuralView/docs/)
+[日本語](README.ja.md) · [Website](https://immutive.github.io/Immutive/StructuralView/) · [Online guides](https://immutive.github.io/Immutive/StructuralView/docs/)
 
 See exactly what changed in your model. Compare two versions of an order once and generate reports in English and Japanese.
 
-- [Quick start · v0.4.0](quick-start.md)
-- [Validate an existing model · preview](editing.md#validate-an-existing-model)
-- [Edit and validate a draft · preview](editing.md)
+- [Quick start · 1.0.0](quick-start.md)
+- [Validate an existing model](editing.md#validate-an-existing-model)
+- [Edit and validate a draft](editing.md)
 
 Look up an API · [Core](public-types.md) · [Validation, editing and UI](editing.md#choose-a-package)
 
-Use **v0.4.0** for [comparing orders](https://immutive.github.io/StructuralView/playground/) and reports. Try draft editing and validation in the [development Playground](https://immutive.github.io/StructuralView/playground/?edit=draft). [Install the package](overview.md#install-the-published-version) · [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Previous guides](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.md)
+[Compare and save orders](package-usage.md) · [Edit settings in the browser](https://immutive.github.io/Immutive/StructuralView/playground/?tab=edit) · [Install the package](overview.md#install-the-published-version) · [Upgrade guide](compatibility.md)
 
 <a id="how-far-do-i-need-to-go"></a>
 
@@ -20,7 +20,7 @@ Use **v0.4.0** for [comparing orders](https://immutive.github.io/StructuralView/
 
 New here? Start with [a running app](quick-start.md), see [how one input supports multiple views](concepts.md), then [pick a definition for your model](schema-sources.md). Stop after the first page if the generated schema fits.
 
-[Download the example](https://immutive.github.io/StructuralView/assets/FirstView.zip), extract it and run `dotnet run`.
+Try comparing values in the [Playground](https://immutive.github.io/Immutive/StructuralView/playground/) before installing.
 
 1. [Declare the model with attributes](quick-start.md#declare-the-model-and-compare-two-snapshots). Compare the entire schema once.
 2. [Translate field names](quick-start.md#name-fields-with-resources). Supply English and Japanese labels in .resx files.

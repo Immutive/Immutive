@@ -2,7 +2,9 @@
 
 [日本語](compatibility.ja.md) · [All guides](README.md)
 
-**Moving to the development version**　Use matching package versions and rebuild both the model and callers. Pass the complete schema to `Validate` and `BeginEdit`. SVGEN006 flags unsupported calls chained directly after [selection](selection.md). Match rows using typed `Paths` instead of diagnostic `Targets`. Timestamp keys now retain their precision in text. The saved selection format is unchanged.
+**Upgrading to 1.0.0** — Align the StructuralView packages you use at 1.0.0 and rebuild both models and callers. Core comparisons work without Invariants. Validation, Editing and the UI adapters require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later. Update any direct alpha.1 reference before restoring.
+
+Pass the complete schema to `Validate` and `BeginEdit`. SVGEN006 flags unsupported calls chained directly after [selection](selection.md). Match rows using typed `Paths` instead of diagnostic `Targets`. Timestamp keys now retain their precision in text. The saved selection format is unchanged.
 
 Edit generation now accepts unkeyed scalar lists declared as `ImmutableArray<T>` and `IReadOnlyList<T>` that previously raised SVGEN002. Lists of records still need a key. The generator binding `EditScope.Rows` accepts a null key selector only for scalar lists. For keyed rows the generator passes the declared key slot and ID so editors can check access before showing a key in a caption. Handwritten bindings without this information omit the key from captions. With Blazor’s `Tabs = false`, child tables now appear in parent cells. The default tab layout is unchanged.
 

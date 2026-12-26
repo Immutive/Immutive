@@ -696,7 +696,7 @@ Find the active row by its key, independent of display order.	表示順にかか
 Append a row. A model key, when present, must be unused.	末尾に行を追加します。モデルにキーがある場合は未使用のキーを指定します。
 Remove the active row with this key.	このキーを持つ現在有効な行を削除します。
 Move a row to the specified zero-based storage position.	0 から始まる格納位置を指定して行を移動します。
-Reset a row to its original state and position, or remove a draft addition.	行を元の状態と位置に戻します。下書きで追加した行は削除します。
+Reset a row to its original state and relative position among surviving originals, or remove a draft addition.	行の値を元に戻し、残っている原本の行との相対的な順序を復元します。下書きで追加した行は削除します。
 Discard all changes to this collection.	このコレクションに対するすべての変更を破棄します。
 Rebuild the current sequence in storage order for the generated editor.	生成されたエディターのために現在の並びを格納順で再構築します。
 Row count including additions and excluding removals.	追加した行を含み、削除した行を除いた行数です。

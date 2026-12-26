@@ -39,6 +39,28 @@ namespace Immutive.StructuralView.Editing
                 PositionById = null;
             }
             internal readonly Dictionary<int, T> Added = new();
+
+            internal int RestoreIndex(int id, int current)
+            {
+                // Use the same rank among surviving originals as Changes().
+                int rank = id;
+                foreach (int removed in Deleted)
+                    if (removed < id) rank--;
+                if (Added.Count == 0) return rank;
+
+                // Adjacent additions allow multiple slots at the same rank.
+                // Keep the closest one to the current slot, or the original slot for a deleted row.
+                int preferred = current < 0 ? id : current;
+                int index = 0;
+                foreach (int row in Order)
+                {
+                    if (row == id) continue;
+                    if (rank == 0 && (row >= 0 || index >= preferred)) break;
+                    if (row >= 0) rank--;
+                    index++;
+                }
+                return index;
+            }
         }
 
         private Delta? State => (Delta?)cursor.Find()?.Sequence;
@@ -296,24 +318,28 @@ namespace Immutive.StructuralView.Editing
             cursor.Draft.Publish();
         }
 
-        /// <summary>Reset a row to its original state and position, or remove a draft addition.</summary>
+        /// <summary>Reset a row to its original state and relative position among surviving originals, or remove a draft addition.</summary>
         public void Revert(K value)
         {
             cursor.Draft.Check(true);
             int id = Lookup(value) ?? throw new KeyNotFoundException();
             if (id < 0) { Remove(value); return; }
             bool changed = cursor.Child(id).Revert();
-            if (State is not { } state || state.Order.IndexOf(id) == id)
+            if (State is { } state)
             {
-                if (changed) cursor.Draft.Publish();
-                return;
+                int current = state.Order.IndexOf(id);
+                int target = state.RestoreIndex(id, current);
+                if (current != target)
+                {
+                    state.InvalidatePositions();
+                    if (current < 0) state.Deleted.Remove(id);
+                    else state.Order.RemoveAt(current);
+                    state.Order.Insert(target, id);
+                    Normalize(state);
+                    changed = true;
+                }
             }
-            state.InvalidatePositions();
-            state.Order.Remove(id);
-            state.Deleted.Remove(id);
-            state.Order.Insert(Math.Min(id, state.Order.Count), id);
-            Normalize(state);
-            cursor.Draft.Publish();
+            if (changed) cursor.Draft.Publish();
         }
 
         private void Normalize(Delta state)

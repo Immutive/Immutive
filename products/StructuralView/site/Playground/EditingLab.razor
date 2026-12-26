@@ -44,11 +44,12 @@
         @if (Scene == "local")
         {
             <div class="lab-local">
-                <a class="lab-download" href="https://github.com/Immutive/StructuralView/actions/workflows/desktop-playground.yml?query=branch%3Amain">
-                    @T("Get the Windows app from GitHub Actions", "GitHub Actions から Windows 版を入手") ↗
+                <a class="lab-download" href="https://github.com/Immutive/Immutive/tree/main/products/StructuralView/examples/DesktopPlayground">
+                    @T("Windows example source", "Windows 版のソース") ↗
                 </a>
-                <p>@T("Sign in, open a successful main run and download StructuralView-DesktopPlayground-win-x64 under Artifacts. Extract the ZIP and run DesktopPlayground.exe.",
-                    "GitHub にログインし、main の成功した実行を開きます。Artifacts の StructuralView-DesktopPlayground-win-x64 をダウンロードし、ZIP をすべて展開して DesktopPlayground.exe を起動します。")</p>
+                <p>@T("On Windows, run this command from products/StructuralView in the Immutive checkout.",
+                    "Windows で Immutive の products/StructuralView から次のコマンドを実行します。")</p>
+                <pre><code>dotnet run --project examples/DesktopPlayground -c Release</code></pre>
     <details class="panel" id="reflection-editor">
         <summary>@(Japanese ? "属性のない既存 DLL の注文を編集する" : "Edit orders from an unannotated DLL")</summary>
         <p>@(Japanese ? "検査例では明細 7 の単価を 9、数量を 3 に変更し、合計 27 と出荷元の維持を確認します。" :

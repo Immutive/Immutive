@@ -10,11 +10,11 @@
 
 ## 新しいアプリに追加する
 
-空の作業ディレクトリを作り、そこに `./packages` を用意します。`Immutive.StructuralView.1.0.0-beta.1.nupkg` をその中に置き、以下のコマンドを作業ディレクトリで実行します。
+空の作業ディレクトリを作り、そこに `./packages` を用意します。`Immutive.StructuralView.1.0.0.nupkg` をその中に置き、以下のコマンドを作業ディレクトリで実行します。
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 1.0.0-beta.1 --source ./packages
+dotnet package add Immutive.StructuralView --project OrderGuide --version 1.0.0 --source ./packages
 ```
 
 `--source` は今回の復元にだけ適用されます。再度復元するときも `--source ./packages` を指定するか、`NuGet.Config` にこのフォルダーを登録してください。
@@ -138,6 +138,6 @@ dotnet run --project OrderGuide -c Release --no-restore -- order-definition.json
 
 パッケージの取得先をローカルフォルダーに限定し、モデルの宣言、必要な名前空間、生成プロパティを使うコードを各手順に含めました。パッケージの README では日英のオンラインガイドの URL を確認し、それ以外のリンクがパッケージの作成元と同じコミットの資料を指すことを確かめます。この検査はオフラインで実行できます。
 
-ベータ版を検証するには、`products/StructuralView` で `python3 eng/verify_usage.py artifacts/packages/Immutive.StructuralView.1.0.0-beta.1.nupkg` を実行します。[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
+この版を検証するには、`products/StructuralView` で `python3 eng/verify_usage.py artifacts/packages/Immutive.StructuralView.1.0.0.nupkg` を実行します。[検証スクリプト](../eng/verify_usage.py)が SDK と手順ごとに作業場所とパッケージキャッシュを分けて確認します。
 
 手元のデータに固定 ID がなければ、設定を保存する前に[要素の照合方法を選びます](keys.ja.md)。

@@ -11,7 +11,7 @@
         "Immutive.StructuralView.WinForms",
         "Immutive.StructuralView.Wpf"
       ],
-      "invariantsMinimum": "1.0.0-alpha.1"
+      "invariantsMinimum": "1.0.0"
     },
     "invariants": {
       "tagPrefix": "invariants/v",

@@ -172,10 +172,9 @@ class GuideEntryTests(unittest.TestCase):
         for name, locale in (("README.md", ""), ("README.ja.md", "ja/")):
             for page, routes in ((self.root / name, ("", "concepts/", "api/")),
                                  (self.root / "docs" / name, ("", "playground/", "docs/"))):
-                # Version-zero guides retain their historic URL. The current README follows the project.
-                prefix = "Immutive/" if page.parent == self.root else ""
-                site = f"https://immutive.github.io/{prefix}StructuralView/{locale}"
+                site = f"https://immutive.github.io/Immutive/StructuralView/{locale}"
                 links = re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8"))
+                self.assertFalse(any(url.startswith("https://immutive.github.io/StructuralView/") for url in links))
                 for path in routes:
                     with self.subTest(page=page, path=path):
                         self.assertIn(site + path, links)
@@ -189,8 +188,8 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"](docs/{name})", intro)
                 self.assertIn(f"](overview{locale}.md)", index)
                 overview = (self.root / "docs" / f"overview{locale}.md").read_text(encoding="utf-8")
-                version, = re.findall(r"--version (\d+\.\d+\.\d+)\n", overview)
-                revision = "3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03" if version == "0.4.0" else f"structuralview/v{version}"
+                # The two historical installation links are pinned to the archived 0.4.0 guide.
+                revision = "3711fc43d00c30c4c8c84c72120580f08016d2ec11098110296c7c6cccc3ad03"
                 prefix = f"https://github.com/Immutive/Immutive/blob/{revision}/docs/overview{locale}.md#"
                 targets = set(re.findall(re.escape(prefix) + r"([^)]+)\)", intro))
                 required = ({"公開版を追加する", "ソースからパッケージを作る"} if locale else
@@ -206,19 +205,27 @@ class GuideEntryTests(unittest.TestCase):
                 self.assertIn(f"```sh\n{install}```", guide)
                 self.assertIn("https://immutive.github.io/Immutive/StructuralView/next/sample.zip", intro)
 
-    def test_release_installation_uses_the_same_published_version_in_both_languages(self):
+    def test_installation_uses_the_product_version_and_local_feed_in_both_languages(self):
+        props = ET.parse(self.root / "Directory.Build.props")
+        version = props.findtext("PropertyGroup/Version")
+        package = "Immutive.StructuralView"
         for suffix in (".md", ".ja.md"):
-            quick = (self.root / ("docs/quick-start" + suffix)).read_text(encoding="utf-8")
-            version, = re.findall(r"--version (\d+\.\d+\.\d+) --source", quick)
-            package = "Immutive.StructuralView"
-            for name in ("README", "docs/overview", "docs/quick-start"):
+            intro = (self.root / ("README" + suffix)).read_text(encoding="utf-8")
+            self.assertIn(f"](https://www.nuget.org/packages/{package}/0.4.0)", intro)
+            self.assertIn("非掲載" if suffix == ".ja.md" else "unlisted", intro)
+            self.assertIn(version, intro)
+            for name, project in (("overview", ""), ("quick-start", " --project FirstView"),
+                                  ("package-usage", " --project OrderGuide")):
                 with self.subTest(page=name + suffix):
-                    page = (self.root / (name + suffix)).read_text(encoding="utf-8")
-                    self.assertIn(f"](https://www.nuget.org/packages/{package}/{version})", page)
-                    if name == "README":
-                        self.assertIn("非掲載" if suffix == ".ja.md" else "unlisted", page)
-                        self.assertIn("/Immutive/Immutive/blob/", page)
-                    elif name == "docs/quick-start":
-                        self.assertIn(f"--version {version} --source https://api.nuget.org/v3/index.json\n", page)
-                    else:
-                        self.assertIn(f"\ndotnet package add {package} --version {version}\n", page)
+                    page = (self.root / "docs" / (name + suffix)).read_text(encoding="utf-8")
+                    self.assertIn(f"\ndotnet package add {package}{project} --version {version} --source ./packages\n", page)
+                    self.assertIn(f"{package}.{version}.nupkg", page)
+                    self.assertNotIn("https://api.nuget.org/", page)
+                    self.assertNotIn("https://immutive.github.io/StructuralView/", page)
+
+    def test_editor_links_distinguish_the_hosted_and_local_examples(self):
+        for locale, suffix in (("", ".md"), ("ja/", ".ja.md")):
+            text = (self.root / "docs" / ("editing" + suffix)).read_text(encoding="utf-8")
+            links = re.findall(r"\]\((https://immutive.github.io/[^)]+)\)", text)
+            self.assertEqual(links, [f"https://immutive.github.io/Immutive/StructuralView/{locale}playground/?tab=edit"])
+            self.assertIn(f"http://127.0.0.1:8000/{locale}playground/?edit=draft", text)

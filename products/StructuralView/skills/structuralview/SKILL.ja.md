@@ -18,13 +18,13 @@ description: Immutive.StructuralView を使う .NET アプリで、モデルと�
 
 ## 新しいプロジェクトで確認する
 
-空の作業ディレクトリに `./packages` を作り、[Core の導入例](../../docs/package-usage.ja.md)で用意した `Immutive.StructuralView.1.0.0-beta.1.nupkg` を入れます。以降のコマンドはすべて作業ディレクトリで実行します。
+空の作業ディレクトリに `./packages` を作り、[Core の導入例](../../docs/package-usage.ja.md)で用意した `Immutive.StructuralView.1.0.0.nupkg` を入れます。以降のコマンドはすべて作業ディレクトリで実行します。
 
 ```sh
 dotnet new classlib --name Models --no-restore
 dotnet new console --name Review --no-restore
-dotnet package add Immutive.StructuralView --project Models --version 1.0.0-beta.1 --no-restore
-dotnet package add Immutive.StructuralView --project Review --version 1.0.0-beta.1 --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 1.0.0 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 1.0.0 --no-restore
 dotnet reference add Models --project Review
 dotnet restore Review --source ./packages --no-http-cache
 ```

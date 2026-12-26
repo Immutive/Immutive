@@ -468,7 +468,7 @@ Blazor value selection replaces the column’s current filter with one equality 
 
 Filters control presentation. Set access rules separately and only use permitted data for application predicates, headings and totals. Blazor review retains edits outside the filter. Navigating to one temporarily shows all authorized rows in storage order. Range operations target the current page. The [Windows example](../examples/DesktopPlayground/Program.cs) passes the query to CreateView and shows storage order in another grid. Call Refresh on the session after changing external conditions.
 
-**1.0.0-beta.1 scope for [grid editing](https://github.com/Immutive/Immutive/issues/11)**
+**1.0.0 scope for [grid editing](https://github.com/Immutive/Immutive/issues/11)**
 
 All three editors use typed conditions, multi-key sorting, grouping and row identities. For example, orders 7 and 9 have the same quantity. Sort by quantity, then by destination city. Clearing the quantity sort promotes city to the primary key. With cities in ascending order, changing Osaka to Zurich moves order 8 from first to last while the stored order stays 7, 8, 9. The [Windows checks](../examples/DesktopPlayground/GridHeaders.cs) and [Blazor checks](../site/smoke.py) also verify that filtering by the new city leaves only order 8.
 

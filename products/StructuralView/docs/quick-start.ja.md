@@ -4,20 +4,20 @@
 
 C# のモデルと翻訳リソースを宣言すると、入れ子や一覧を含むツリー全体のスキーマが自動生成されます。一度比較すれば、現在の設定と変更点をそれぞれ英語と日本語で表示できます。
 
-[FirstView のサンプル一式](https://immutive.github.io/StructuralView/assets/FirstView.zip)を展開し、`FirstView.csproj` のあるフォルダーで `dotnet run` を実行します。.NET 10 または 11 の SDK と**配布版 v0.4.0** を使います。[実行結果を確認する](#実行結果を確認する)か、以下の手順で同じアプリを作れます。
+この例は .NET 10 または 11 の SDK と Core 1.0.0 を使います。[実行結果](#実行結果を確認する)では、表示言語を切り替えても同じ明細を追跡できることを確認します。
 
 ## パッケージを追加する
 
 この例の対象は `net10.0` または `net11.0` です。生成された項目には C# 14 以降を使います。追加する前に[対象と SDK の組み合わせ](overview.ja.md)を確認してください。
 
-空のフォルダーでコンソールアプリを作り、[NuGet.org から StructuralView](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) を追加します。ソース生成器も一緒に入ります。
+作業用の空のフォルダーで、`./packages` に `Immutive.StructuralView.1.0.0.nupkg` を置きます。ソース生成器も含まれます。[ソースから作成](overview.ja.md#ソースからパッケージを作る)したファイルも使えます。
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source https://api.nuget.org/v3/index.json
+dotnet package add Immutive.StructuralView --project FirstView --version 1.0.0 --source ./packages
 ```
 
-手元のファイルを使う場合は、[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) を `./packages` に保存し、`--source` の後ろの URL を `./packages` に替えてください。
+1.0.0 が [GitHub Releases](https://github.com/Immutive/Immutive/releases) に公開された後は、GitHub CLI で添付ファイルを取得できます。`gh release download structuralview/v1.0.0 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.0.nupkg --dir ./packages`
 
 <a id="単価を選んで比べる"></a>
 
@@ -164,4 +164,4 @@ var diff = schema.Compare(before, after);
 - [同じモデルとレポートで、リフレクションと手書きの定義を試す](schema-sources.ja.md)
 - [翻訳の不足や書式を確認する](display-defaults.ja.md) ・ [HTML、JSON、XML で出力する](rendering.ja.md)
 - [図で見方を変える](concepts.ja.md) ・ [実行時の定義や計算項目を試す](first-schema.ja.md) ・ [要素を ID で追う](package-usage.ja.md)
-- [v0.3.0 からの更新](compatibility.ja.md#v030-から更新する) ・ [Playground で並べ替えを試す](https://immutive.github.io/StructuralView/ja/playground/?case=48&value=50)
+[互換性と移行手順](compatibility.ja.md) ・ [明細の並べ替えを試す](package-usage.ja.md)

@@ -18,7 +18,10 @@ else:
 
 PACKAGE = "Immutive.Invariants"
 # Released dependency of StructuralView.Validation, independent of the next Invariants build.
-RELEASE_PINS = {"1.0.0-alpha.1": "acdb85cabb7ab5691d880ce1efaca2702554fb8defa2bac1a3e449557187b745"}
+RELEASE_PINS = {
+    "1.0.0-alpha.1": "acdb85cabb7ab5691d880ce1efaca2702554fb8defa2bac1a3e449557187b745",
+    "1.0.0": "af53fd73c530ba2e5295454cf2cfee72e8179c63c3399ccd9127f3edb7703a0b",
+}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -59,7 +62,7 @@ def fetch(minimum, checksum):
                 raise ValueError("Unexpected Release dependency source")
             return response.read(16 * 1024 * 1024 + 1)
 
-    if "-" in minimum:
+    if minimum in RELEASE_PINS or "-" in minimum:
         data = download_release()
     else:
         try:
@@ -79,9 +82,10 @@ def fetch(minimum, checksum):
 def minimum_package(root, minimum, current, external=None, digest=None):
     order(minimum)
     name = f"{PACKAGE}.{minimum}.nupkg"
-    if current.name == name:
-        return external, digest
     reviewed = RELEASE_PINS.get(minimum)
+    # Once released, a local build with the same version is a different input.
+    if not reviewed and current.name == name:
+        return external, digest
     if digest is None and external is None:
         digest = os.getenv("IMMUTIVE_INVARIANTS_MINIMUM_SHA256") or reviewed
     if reviewed and digest != reviewed:
@@ -98,9 +102,12 @@ def minimum_package(root, minimum, current, external=None, digest=None):
 def prepare(root, minimum, current, external=None, digest=None):
     order(minimum)
     expected = f"{PACKAGE}.{minimum}.nupkg"
+    reviewed = RELEASE_PINS.get(minimum)
+    if reviewed and digest != reviewed:
+        raise ValueError("Expected the reviewed dependency hash")
     if external is not None or digest is not None:
-        if not external or not digest or current.name == expected:
-            raise ValueError("Use an explicit hash and a separate floor only for mixed versions")
+        if not external or not digest or (not reviewed and current.name == expected):
+            raise ValueError("Use a pinned external package for a released or mixed version")
         source = external
     else:
         source = current
