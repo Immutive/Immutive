@@ -39,19 +39,20 @@ def server(folder, root=Path(__file__).parent):
                 app.wait(timeout=15)
 
 
-def check(browser, url):
+def check(browser, url, *, storage_check=None):
     errors = []
 
     def open_page():
-        p = browser.new_page(viewport={"width": 1440, "height": 920})
+        p = browser.new_page()
+        p.set_viewport_size({"width": 1440, "height": 920})
         p.on("pageerror", lambda error: errors.append(str(error)))
         p.on("response", lambda response: errors.append(response.status) if response.status >= 400 else None)
         p.goto(url)
-        expect(p.locator("#matches")).to_have_text("100,000 matches", timeout=15000)
+        expect(p.locator("#matches")).to_have_text("100,000 matches", timeout=45000)
         return p
 
     page = open_page()
-    stale = open_page()
+    stale = None if storage_check else open_page()
     find = page.locator
     save = find(".sv-save")
     customer = find(".sv-fields input").first
@@ -86,8 +87,8 @@ def check(browser, url):
     find("summary").first.click()
     expect(find(".summary tbody tr")).to_have_count(5)
     find("summary").first.click()
-    # In-browser timing from a change event through server filtering, diff,
-    # SignalR delivery and two animation frames after the result changed.
+    # Change event to updated DOM and two animation frames, including
+    # SignalR delivery only when running against the Server host.
     times = page.evaluate("""async () => {
       const samples = {category: [], all: [], price: [], sku: []};
       const afterFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -147,15 +148,18 @@ def check(browser, url):
     find(".sv-review").click()
     expect(find(".sv-diff")).to_be_visible()
     find(".sv-review").click()
+    if storage_check:
+        storage_check(page)
     save.click()
     expect(find("#version")).to_have_text("Revision 1")
     expect(free).to_have_text("0")
     expect(add).to_be_enabled()
-    stale.locator("[aria-label='Add product 2']").click()
-    stale.locator(".sv-save").click()
-    expect(stale.locator("#notice")).to_contain_text("Another session")
-    expect(stale.locator(".sv-reset")).to_be_enabled()
-    stale.close()
+    if stale:
+        stale.locator("[aria-label='Add product 2']").click()
+        stale.locator(".sv-save").click()
+        expect(stale.locator("#notice")).to_contain_text("Another session")
+        expect(stale.locator(".sv-reset")).to_be_enabled()
+        stale.close()
     find("#remove").click()
     expect(quantities).to_have_count(1)
     find("#draftUndo").click()
@@ -176,16 +180,26 @@ def check(browser, url):
     change(quantities.first, 27)
     save.click()
     expect(free).to_have_text("0")
+    expect(find("#version")).to_have_text("Revision 5")
+    if storage_check:
+        page.context.set_offline(False)
     page.reload()
+    expect(find("#version")).to_have_text("Revision 5", timeout=45000)
     expect(find("#orders option")).to_have_count(3)
+    expect(find("#undo")).to_be_disabled()
+    expect(find("#redo")).to_be_disabled()
     find("#orders").select_option("1")
     expect(customer).to_have_value("North")
     find("#delete").click()
     expect(free).to_have_text("13")
     find("#undo").click()
     expect(free).to_have_text("0")
+    expect(find("#version")).to_have_text("Revision 7")
     assert not errors, errors
-    print("PASS catalogue, summary, editing, rejected save, conflict, undo, redo, reopen, delete, four widths")
+    print("PASS catalogue, summary, editing, rejected save, undo, redo, reopen, delete, four widths")
+    if stale:
+        print("PASS Server conflict")
+    return page
 
 
 if __name__ == "__main__":

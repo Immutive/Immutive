@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Configuration Editor](../ConfigurationEditor/) · [Measurements and trade-offs (Japanese)](results.ja.md)
 
-**Reserve stock for a whole order in one save.** Browse 100,000 synthetic products, add lines, review changes and undo a reservation. This local Blazor Server example uses public APIs from the four products.
+**Reserve stock for a whole order in one save.** Browse 100,000 synthetic products, add lines, review changes and undo a reservation. The Blazor Server and standalone WebAssembly apps share an editor built with public APIs from the four products.
 
 ## Try it
 
@@ -40,8 +40,21 @@ python3 sessions.py  # Linux, six browser sessions
 
 The optional Python test uses Playwright and Chromium. It starts the Release build on loopback with a temporary database. The model comparison uses an ordinary immutable C# record as its control. [Results](results.ja.md) distinguish model cost, SQLite transactions and browser response. No new CI or production package is required.
 
-## Check browser storage locally
+## Run the same editor in a browser
 
-[Run the SQLite storage probe](storage.ja.md) to round-trip a synthetic order through a private browser profile and the existing .NET server. The probe requires a local copy of the pinned SQLite archive. It runs independently of the ordering UI. Use the Server app above for stock checks and multi-session editing.
+The [standalone host](Browser/) keeps orders in local SQLite storage across restarts. Run these commands in this folder with the SDK and runtime above, Python 3 and curl. The staging script verifies the pinned SQLite archive and builds a new catalogue from synthetic data in a temporary directory.
 
-The server now stops writes when the signed 64-bit revision counter is exhausted. Existing orders remain readable. A new save, update, deletion or history write cannot wrap the revision or change the current order.
+```sh
+dotnet build -c Release
+dotnet publish Browser -c Release -o Browser/bin/site
+export SQLITE_WASM_TGZ="$(mktemp)"
+curl -fsSL https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/sqlite-wasm-3.55.0-build1.tgz -o "$SQLITE_WASM_TGZ"
+python3 publish_storage.py
+python3 -m http.server 5264 --bind 127.0.0.1 --directory Browser/bin/site/wwwroot
+```
+
+Open [the browser app](http://127.0.0.1:5264/) in Chromium. Use sample data only. Repeat the order above, reload and check that the order and its reservation remain. Undo history and unsaved edits end when the page closes or reloads.
+
+The app requires a secure context (including loopback), OPFS and Web Locks. Use one tab per origin. Close the other tab and reload if the database is busy. Clearing site data or browser eviction can erase orders. There is no synchronization across devices. Use Server to edit in multiple sessions. Both hosts reject writes at the maximum signed 64-bit revision and keep existing orders readable.
+
+With Playwright and Chromium installed, run `python3 verify_browser.py` to check a static subpath, a failed write, an offline retry after startup and a browser restart. [Storage checks and measurements](storage.ja.md) cover the database round trip and the limits of this comparison.

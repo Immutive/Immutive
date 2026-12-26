@@ -1,0 +1,27 @@
+@inject BrowserStorage Storage
+
+@if (error != null)
+{
+    <main>
+        <h1>Orders &amp; inventory</h1>
+        <p id="storage-error" role="alert">@error</p>
+    </main>
+}
+else if (Storage.Current == null)
+{
+    <main id="startup-status" role="status">Opening local storage and loading 100,000 products…</main>
+}
+else
+{
+    <Workspace />
+}
+
+@code {
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { await Storage.OpenAsync(); }
+        catch (InvalidDataException ex) { error = ex.Message; }
+    }
+}

@@ -6,6 +6,14 @@ if (args is ["--compare", "snapshots"]) { Comparison.Snapshots(); return; }
 if (args is ["--compare"]) { Comparison.Run(); return; }
 if (args is ["--check"]) { await Checks.Run(); return; }
 
+if (args is ["--seed-browser"])
+{
+    const string seedPath = "catalogue.db";
+    File.Open(seedPath, FileMode.CreateNew).Dispose();
+    _ = new Store(seedPath);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

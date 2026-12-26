@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace BusinessDataManagement;
@@ -104,12 +103,7 @@ internal sealed class Store
             {
                 fetched++;
                 long key = reader.GetInt64(0);
-                Draft? draft;
-                try { draft = JsonSerializer.Deserialize<Draft>(reader.GetString(1)); }
-                catch (JsonException e) { throw new InvalidDataException($"Invalid stored order {key}.", e); }
-                if (draft == null || key > version || current.Add(Catalog, key, draft, out var next) != null)
-                    throw new InvalidDataException($"Invalid stored order {key}.");
-                current = next;
+                current = Wire.Append(current, Catalog, version, key, reader.GetString(1));
             }
             latest = (current, version);
             return (current, version);
@@ -140,7 +134,7 @@ internal sealed class Store
         if (next.Orders.TryGetValue(key, out var order))
         {
             cmd.CommandText = "INSERT OR REPLACE INTO orders VALUES ($id,$data)";
-            cmd.Parameters.AddWithValue("$data", JsonSerializer.Serialize(order.Edit()));
+            cmd.Parameters.AddWithValue("$data", Wire.Encode(order));
         }
         if (cmd.ExecuteNonQuery() != 1) return false;
         tx.Commit();
@@ -148,4 +142,20 @@ internal sealed class Store
             if (latest is null || latest.Value.Version <= version) latest = (next, version + 1);
         return true;
     }
+
+    // Microsoft.Data.Sqlite executes synchronously. Do not offload these calls to a worker thread.
+    internal (Book, long) Initial() => Read(out _);
+    internal ValueTask<(Book, long)> ReloadAsync() => new(Read(out _));
+    internal ValueTask<bool> IsCurrentAsync(long version) => new(IsCurrent(version));
+    internal ValueTask<bool> WriteAsync(long version, long key, Book next) => new(Write(version, key, next));
+    internal static bool Unavailable(Exception error) => error is SqliteException;
+}
+
+// Keep the synchronous Server checks and timing harness on their original execution path.
+internal sealed partial class Ledger
+{
+    internal string? Save(long id, Draft draft) => SaveAsync(id, draft).Result;
+    internal string? Delete(long id) => DeleteAsync(id).Result;
+    internal string? Reload(long id) => ReloadAsync(id).Result;
+    internal string? Move(int delta) => MoveAsync(delta).Result;
 }
