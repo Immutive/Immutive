@@ -97,8 +97,13 @@ jobs:
     uses: ./.github/workflows/sv-parity.yml
   vc-consumers:
     needs: pack
-    if: startsWith(inputs.tag || github.ref_name, 'valuecollections/v')
+    if: >-
+      startsWith(inputs.tag || github.ref_name, 'valuecollections/v') &&
+      needs.pack.outputs.artifact != '' && needs.pack.outputs.digest != ''
     uses: ./.github/workflows/vc-parity.yml
+    with:
+      artifact: ${{ needs.pack.outputs.artifact }}
+      digest: ${{ needs.pack.outputs.digest }}
   publish:
     needs: [pack, verify, sv-quality, sv-consumers, vc-consumers]
     # Other products' jobs are skipped. Only accept success for every required job.

@@ -3,6 +3,13 @@ on:
   schedule:
     - cron: '17 20 * * 6'
   workflow_call:
+    inputs:
+      artifact:
+        type: string
+        required: true
+      digest:
+        type: string
+        required: true
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,10 +51,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B eng/vc_baseline.py 1.0.0 "$RUNNER_TEMP/baseline"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: inputs.artifact
+        with:
+          artifact-ids: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/release
+          merge-multiple: true
       - name: Test candidate against API baseline 1.0.0, coverage, Linux trimming and AOT
+        env:
+          ARTIFACT: ${{ inputs.artifact }}
+          DIGEST: ${{ inputs.digest }}
         run: |
           python3 -B -m unittest eng.test_vc_parity
-          python3 -B eng/vc_parity.py "$RUNNER_TEMP/baseline/Immutive.ValueCollections.1.0.0.nupkg"
+          release=()
+          if [[ -n "$ARTIFACT" || -n "$DIGEST" ]]; then
+            release=(--release "$RUNNER_TEMP/release" "$DIGEST")
+          fi
+          python3 -B eng/vc_parity.py "$RUNNER_TEMP/baseline/Immutive.ValueCollections.1.0.0.nupkg" "${release[@]}"
           python3 eng/vc_hashes.py collect products/ValueCollections/artifacts products/ValueCollections/artifacts/vc-hashes-linux.json linux
           cat products/ValueCollections/artifacts/coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
