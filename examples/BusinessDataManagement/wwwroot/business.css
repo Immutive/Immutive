@@ -47,13 +47,11 @@ table:not(.sv-table) { width: 100%; border-collapse: collapse }
 .catalog tr:hover { background: var(--soft) }
 #notice:not(:empty) { border-left: 3px solid var(--blue); background: var(--soft); margin-bottom: var(--space-3); padding: var(--space-2) }
 .sv-editor fieldset { border-color: var(--line) }
-.sv-editor .sv-table td input { width: 100%; min-width: 4em }
-.sv-sheet .sv-table td:nth-child(3) { width: 34% }
 @media (max-width: 990px) {
   .jump { display: inline-block }
   .split { grid-template-columns: minmax(0,1fr); gap: var(--space-4) }
   .split > section:last-child { padding: var(--space-4) 0 0; border-left: 0; border-top: var(--border) }
-  .catalog { max-height: 36vh }
+  .catalog { max-height: 18rem }
 }
 @media (max-width: 600px) {
   main, .bar { padding: var(--space-3) }
@@ -61,22 +59,6 @@ table:not(.sv-table) { width: 100%; border-collapse: collapse }
   .catalog :is(th,td) { padding: var(--space-1); font-size: var(--small) }
   .catalog button { padding-inline: 6px }
 }
-.sv-sheet table td:nth-child(2) .sv-control { min-width: 2em; padding: var(--space-2) }
-.sv-sheet table td:nth-child(2) { width: 8% }
-.sv-sheet table td .sv-control input[type=text] { flex-basis: 3.8em; min-width: 3.8em; width: 3.8em }
-.sv-sheet table td details { padding: var(--space-1) }
-.sv-sheet table td .sv-control { gap: var(--space-1) }
-.sv-sheet .sv-table th:first-child { width: 17%; white-space: normal; overflow-wrap: anywhere }
-.sv-sheet .sv-table td .sv-control { min-width: 0 }
 .product { width: 100%; min-width: 0 }
-.product small { overflow-wrap: anywhere; padding: 0 var(--space-2) var(--space-1) }
-.sv-sheet table .sv-control .product input { min-width: 0; width: 100% }
-@media (max-width: 600px) {
-  .sv-sheet .sv-table { table-layout: fixed }
-  .sv-sheet .sv-table thead th:nth-child(2) { width: 11% }
-  .sv-sheet .sv-table thead th:nth-child(3) { width: 33% }
-  .sv-sheet .sv-table td { overflow-wrap: anywhere }
-  .sv-sheet .sv-table th, .sv-sheet .sv-table td .sv-control { padding: var(--space-1) }
-  .sv-editor .sv-table .sv-control input[type=text] { min-width: 3.2em; padding-inline: var(--space-1) }
-  .sv-sheet .sv-table .sv-control details { max-width: 100% }
-}
+.product small { overflow-wrap: anywhere; line-height: var(--heading); font-size: var(--caption) }
+.sv-sheet .sv-table td .sv-control:has(.product) { min-height: 7.5rem }

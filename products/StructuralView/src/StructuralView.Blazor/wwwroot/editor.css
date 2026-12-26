@@ -28,6 +28,9 @@
 .sv-editor :is(td,th) { text-align: start; padding: var(--sv-padding, .45rem); border-bottom: 1px solid var(--sv-border, #d9e3ed) }
 .sv-editor td .sv-control { min-width: 8rem }
 .sv-editor .sv-diff td { white-space: pre-wrap; overflow-wrap: anywhere }
+.sv-editor .sv-diff th { overflow-wrap: anywhere }
+.sv-editor .sv-operation { display: block; width: fit-content; padding: .1em .5em; margin-block-start: .25em; border: 1px solid currentColor; border-radius: var(--sv-radius,.4rem); font-size: .9em }
+.sv-editor .sv-summary { min-height: 1lh }
 .sv-editor :focus-visible { outline: 3px solid var(--sv-focus, #216fd2); outline-offset: 2px }
 @container (max-width: 34rem) { .sv-editor .sv-fields { grid-template-columns: 1fr } }
 .sv-editor .sv-range input[type=number] { width: 5em }
@@ -36,8 +39,10 @@
 
 /* Keep the selection frame independent of draft highlights and the host's ChangedClass. */
 .sv-sheet { min-width: 0 }
-.sv-grid-help { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sv-gap,.5rem); margin:var(--sv-gap,.5rem) 0; font-size:.87em; color:var(--sv-color,#455d74) }
-.sv-selection:not(:empty) { margin-inline-start:auto; background:var(--sv-selection-background,#e5f0ff); color:var(--sv-selection-color,#114b92); font-weight:650; font-variant-numeric:tabular-nums; padding:var(--sv-padding,.12rem .55rem); border-radius:var(--sv-radius,.35rem) }
+/* The first selection appears between pointerdown and click. Keep its slot even when empty. */
+.sv-grid-help { display:grid; grid-template-columns:minmax(0,1fr) min(7em,40%); align-items:center; gap:var(--sv-gap,.5rem); margin:var(--sv-gap,.5rem) 0; font-size:.87em; color:var(--sv-color,#455d74); overflow-wrap:anywhere }
+.sv-selection { justify-self:end; min-block-size:1lh; box-sizing:content-box; text-align:end; font-weight:650; font-variant-numeric:tabular-nums; padding:var(--sv-padding,.12rem .55rem); border-radius:var(--sv-radius,.35rem) }
+.sv-selection:not(:empty) { background:var(--sv-selection-background,#e5f0ff); color:var(--sv-selection-color,#114b92) }
 .sv-sheet :is(.sv-scroll,.grid-scroll) { border:1px solid var(--sv-border,#bfcedb); border-radius:var(--sv-radius,.55rem); overflow:auto; max-height:min(60vh,38rem); overscroll-behavior:contain }
 .sv-sheet table { border-spacing:0; border-collapse:separate; font-variant-numeric:tabular-nums }
 .sv-sheet table :is(th,td) { padding:var(--sv-padding,.4rem .55rem); border:0; border-bottom:1px solid var(--sv-border,#d6e0e9); border-inline-end:1px solid var(--sv-border,#d6e0e9) }

@@ -51,6 +51,4 @@ button:enabled:hover, .upload:hover { background: var(--hover); color: var(--pre
   main, header > div { padding: var(--space-3) }
   main > .line > :last-child { margin: 0 0 var(--space-3) }
   .sv-editor .sv-fields { grid-template-columns: minmax(0, 1fr) }
-  .sv-editor .sv-table th:nth-child(4) { width: 24% }
-  .sv-editor .sv-table th:nth-child(3) { width: 42% }
 }

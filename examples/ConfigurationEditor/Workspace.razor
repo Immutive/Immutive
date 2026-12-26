@@ -66,8 +66,8 @@
             </div>
             <p class="review-tip" role="status">
                 @(Dirty
-                    ? L("Select a field to return to its editor. Invalid entries show the error in the After column.",
-                        "項目名を選ぶと編集に戻ります。入力に問題がある場合は「変更後」にエラーを表示します。")
+                    ? L("Select a field to edit it. For queue changes, [ID] identifies the queue and the row numbers show its position before and after.",
+                        "項目名を選ぶと編集に戻ります。キューの [番号] は識別子です。追加・削除・移動では、変更前後の並び順を表示します。")
                     : L("No changes yet. Return to editing and change Capacity to compare the values.",
                         "変更はありません。「編集に戻る」を選んで上限を変更すると、差分を確認できます。"))
             </p>

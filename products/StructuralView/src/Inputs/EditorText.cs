@@ -59,9 +59,11 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
         return error == null ? message : message + " · " + error;
     }
     internal string LastRow => Get("Last row", "終了行");
+    internal string ListIndex => Get("Index {0}", "添字 {0}");
     internal string Locked => Get("Some edits are locked. Restore access or reset before saving.", "編集制限を解除するか変更を取り消してください。");
     internal string Moved => labels?.Reordered ?? Get("Moved", "移動");
     internal string Next => Get("Next", "次へ");
+    internal string NoRow => Get("No row", "なし");
     internal string Original => Get("Original", "変更前");
     internal string OriginalPrefix => Get("Original ", "元の値 ");
     internal string Page => Get("Page", "ページ");
@@ -80,6 +82,7 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string Restricted => Get("A restricted or unavailable field needs attention.", "現在表示できない項目に確認が必要です。");
     internal string Review => Get("Review", "変更確認");
     internal string Row => Get("Row", "行");
+    internal string RowPosition => Get("Row {0}", "{0} 行目");
     internal string Save => Get("Save", "保存");
     internal string SaveFailed => Get("Not saved. Check the values and retry.", "保存できませんでした。入力内容を確認してください。");
     internal string Saved => Get("Saved", "保存しました");

@@ -83,6 +83,13 @@ def check(browser, url, *, storage_check=None):
     expect(save).to_be_disabled()
     find(".sv-review").click()
     expect(find(".sv-diff")).to_be_visible()
+    # Keep the added line distinct from its invalid field in the same review.
+    added = find('.sv-diff tr[data-sv-operation="added"]')
+    expect(added.locator("th[scope=row]")).to_contain_text("注文明細 [1]")
+    expect(added.locator(".sv-operation")).to_have_text("追加")
+    expect(added.locator("td")).to_have_text(["なし", "1 行目"])
+    quantity = find(".sv-diff tbody tr:has(button)").filter(has_text="数量")
+    expect(quantity.locator("td").last).to_contain_text("合計 41 個")
     assert find(".sv-diff").evaluate("""table => {
         const [,before,after] = table.tHead.rows[0].cells;
         return Math.abs(before.offsetWidth - after.offsetWidth) <= 1 &&
