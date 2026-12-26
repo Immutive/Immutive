@@ -471,7 +471,7 @@ Blazor の値選択は列 ID ごとに現在の条件を 1 つの等価条件で
 
 フィルタは表示条件です。アクセス制御は別に設定し、アプリ側の条件・見出し・集計には表示を許可した値だけを使います。Blazor の変更確認には抽出対象外に移った変更も残ります。対象外の変更に移動すると絞り込みを一時的に解除し、保存順で表示します。表の範囲操作は表示中のページの行を対象にします。[Windows の例](../examples/DesktopPlayground/Program.cs)では CreateView に抽出条件を渡し、別の表に保存順を表示します。外部の条件を変更した場合はセッションの Refresh で再評価します。
 
-**[表の編集](https://github.com/Immutive/Immutive/issues/11)で 1.0.0-beta.1 に含める範囲**
+**[表の編集](https://github.com/Immutive/Immutive/issues/11)で 1.0.0 に含める範囲**
 
 3 UI で型付き条件、複数キーの並べ替え、グループ化、行の識別を共通に扱います。例えば数量が同じ注文 7 と 9 を配送先の市区で並べ替え、数量の並べ替えだけを解除すると、市区が第 1 キーになります。市区の昇順で注文 8 の Osaka を Zurich に変えると、注文 8 は先頭から末尾に移り、保存順は 7、8、9 のままです。[Windows の検査](../examples/DesktopPlayground/GridHeaders.cs)と [Blazor の検査](../site/smoke.py)では、変更後の市区で絞り込んで注文 8 だけが残ることも確認します。
 

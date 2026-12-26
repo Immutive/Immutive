@@ -1,4 +1,4 @@
-# Immutive.StructuralView 1.0.0-beta.1
+# Immutive.StructuralView 1.0.0
 
 **Define once. View anywhere.**
 
@@ -10,7 +10,7 @@
 
 .NET 10 用の本体と C# 14 用のソース生成器を同梱しています。GitHub のリンクはこのパッケージのソースを、[オンラインガイド](https://immutive.github.io/Immutive/StructuralView/ja/docs/)は最新の検証済みサイトを参照します。
 
-このベータ版の API は正式版までに変わる可能性があります。導入例では Core の `.nupkg` を `./packages` に置きます。
+導入例では Core の `.nupkg` を `./packages` に置きます。
 
 両方の DLL に Source Link 用のデバッグ情報を埋め込んでいます。v0.3.0 から更新するときは、比較 ID と列挙キーの重複を確認します。個別の列挙キーは読み手をすべて更新してから保存します。v0.2.0 からの更新ではモデルと利用側を一緒に再ビルドしてください。
 

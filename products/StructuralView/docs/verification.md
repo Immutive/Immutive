@@ -132,11 +132,11 @@ The log reports monitor DPI separately from font size. Enlarging text at 96 DPI 
 
 ### Check the three grids with an unpublished candidate
 
-For the [grid acceptance checks](design.md#editing-a-filtered-table), put only the six StructuralView packages and the [minimum Invariants package](../eng/products.json) built from the current commit in `artifacts/grid-beta/feed`. Run these commands from the product root on Windows. The first prepares the example outputs. The [second](../site/check_grid_candidate.py) records the commit, versions and SHA-256 hashes and restores each app into an empty cache. Testing against an already published minimum package is a separate check.
+For the [grid acceptance checks](design.md#editing-a-filtered-table), put only the six StructuralView packages and the [minimum Invariants package](../eng/products.json) built from the current commit in `artifacts/grid-v1/feed`. Run these commands from the product root on Windows. The first prepares the example outputs. The [second](../site/check_grid_candidate.py) records the commit, versions and SHA-256 hashes and restores each app into an empty cache. Testing against an already published minimum package is a separate check.
 
 ```sh
 python site/build.py --components
-python site/check_grid_candidate.py artifacts/grid-beta/feed 1.0.0-beta.1
+python site/check_grid_candidate.py artifacts/grid-v1/feed 1.0.0
 ```
 
 - Before running on .NET 10 and 11, the [Windows check](../eng/verify_desktop.py) compares all six DLLs for WinForms, WPF and their dependencies with the package contents. The separate `invariants_version` argument selects the minimum.

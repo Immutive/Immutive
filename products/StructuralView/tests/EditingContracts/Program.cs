@@ -85,6 +85,46 @@ static void Reject(Action action)
     throw new Exception("Stale or concurrent operation succeeded");
 }
 
+static void CheckRowRevert()
+{
+    var source = new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 4m, 2), new(9, 3m, 3)], 5m, "box");
+    var session = Shipment.StructureSchema.BeginEdit(source);
+    session.EnableHistory(12);
+    var table = session.Fields.Parcels;
+
+    table.Remove(7);
+    table.Remove(8);
+    table.Revert(8);
+    Check(table.Keys().SequenceEqual([8, 9]) && table.Changes() is [{ Key: 7, Operation: RowOperation.Removed }],
+        "Restoring a row must not move surviving rows while an earlier row is deleted");
+    table.Revert(7);
+    Check(!session.HasChanges && session.TryBuild(out var rebuilt, out _) && ReferenceEquals(rebuilt, source),
+        "Restoring deletions in reverse order must recover the original");
+    Check(session.Undo() && table.Keys().SequenceEqual([8, 9]) && session.Redo() && !session.HasChanges,
+        "Undo and redo preserve restored order");
+
+    table.Remove(7);
+    table.ByKey(8).Quantity.Set(4);
+    table.ByKey(8).Quantity.SetInput("-", _ => (false, 0));
+    table.Revert(8);
+    Check(table.Keys().SequenceEqual([8, 9]) && table.ByKey(8).Quantity.Value == 2 &&
+        session.HasChanges && !session.HasInvalidInput,
+        "A field reset must not introduce a move after deletion");
+    table.RevertAll();
+    table.Add(new(10, 3m, 1));
+    table.Move(10, 0);
+    table.ByKey(8).Quantity.Set(4);
+    table.Revert(8);
+    Check(table.Keys().SequenceEqual([10, 7, 8, 9]) && table.Changes() is [{ Key: 10, Operation: RowOperation.Added }],
+        "A field reset must not introduce a move after insertion");
+    table.Move(8, 1);
+    table.Revert(8);
+    table.Revert(8);
+    Check(table.Keys().SequenceEqual([10, 7, 8, 9]) && session.Undo() && table.Keys().SequenceEqual([10, 8, 7, 9]),
+        "Restore a true move even at the original absolute index, with no history entry for the second reset");
+}
+
+CheckRowRevert();
 await CheckOrders(args.Contains("--measure-reflection"));
 await ValueListContracts.Run();
 await RowViewContracts.Run();

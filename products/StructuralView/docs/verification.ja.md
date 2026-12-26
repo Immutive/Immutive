@@ -132,11 +132,11 @@ OS の実測 DPI と文字拡大率は別に記録します。96 DPI での文�
 
 ### 未公開の候補で 3 UI のグリッドを確認する
 
-[グリッドの受入範囲](design.ja.md#抽出した表を編集する)を確認するには、現在のコミットから作成した StructuralView 6 個と [Invariants の依存下限](../eng/products.json) 1 個の nupkg だけを `artifacts/grid-beta/feed` に置きます。Windows で製品のルートから実行します。最初のコマンドで例の出力を用意し、[次のコマンド](../site/check_grid_candidate.py)で候補のコミット、版、SHA-256 を記録します。各アプリは空のキャッシュに復元します。公開済みの下限パッケージとの組み合わせは別の検査です。
+[グリッドの受入範囲](design.ja.md#抽出した表を編集する)を確認するには、現在のコミットから作成した StructuralView 6 個と [Invariants の依存下限](../eng/products.json) 1 個の nupkg だけを `artifacts/grid-v1/feed` に置きます。Windows で製品のルートから実行します。最初のコマンドで例の出力を用意し、[次のコマンド](../site/check_grid_candidate.py)で候補のコミット、版、SHA-256 を記録します。各アプリは空のキャッシュに復元します。公開済みの下限パッケージとの組み合わせは別の検査です。
 
 ```sh
 python site/build.py --components
-python site/check_grid_candidate.py artifacts/grid-beta/feed 1.0.0-beta.1
+python site/check_grid_candidate.py artifacts/grid-v1/feed 1.0.0
 ```
 
 - [Windows の検査](../eng/verify_desktop.py)では .NET 10・11 で実行する前に、WinForms・WPF と依存先の計 6 DLL を各パッケージの内容と照合します。Invariants には専用の引数 `invariants_version` で下限版を指定します。
