@@ -177,7 +177,7 @@ dotnet pack src/StructuralView -c Release -o artifacts/packages
 
 ## 手元で動かす
 
-`examples/OrderReview` を実行するには、先に[リポジトリ](https://github.com/Immutive/Immutive)を取得してください。ライブラリは NuGet から、実行例と入力データはリポジトリから入手できます。
+`examples/OrderReview` を実行するには、先に[リポジトリ](https://github.com/Immutive/Immutive)を取得してください。既定ではリポジトリ内のライブラリと入力データを使います。
 
 .NET 10 と 11 の SDK をインストールし、`products/StructuralView` で実行します。
 

@@ -2,13 +2,13 @@
 
 [日本語](overview.ja.md) · [All guides](README.md)
 
-Compare three values in two versions of an order. The shipping fee and the unit price on line 7 change, while its subtotal stays the same. Edit the order in the [Run the example locally](#run-the-example).
+Compare three values in two versions of an order. The shipping fee and the unit price on line 7 change, while its subtotal stays the same. [Run the example locally](#run-the-example).
 
 **Use immutable, acyclic snapshots.** Create a new order for a revision. It can share unchanged objects and collections with the previous order. Keep keys stable and use deterministic, side-effect-free accessors and comparisons. [Why this matters](design.md) · [An immutable update](../tests/ChangeReuse/ImmutableInputs.cs)
 
 ## Add StructuralView to a project
 
-Use the .NET 10 or 11 SDK for the **v1.0.0**. To start from an empty directory, follow the [v1.0.0 quick start](quick-start.md) from model to output.
+Use the .NET 10 or 11 SDK for **v1.0.0**. To start from an empty directory, follow the [v1.0.0 quick start](quick-start.md) from model to output.
 
 | Check | Requirement for v1.0.0 |
 |---|---|
@@ -181,7 +181,7 @@ dotnet pack src/StructuralView -c Release -o artifacts/packages
 
 ## Run the example
 
-To run `examples/OrderReview`, clone [the repository](https://github.com/Immutive/Immutive) first. The NuGet package supplies the library. The checkout supplies the example and its data.
+To run `examples/OrderReview`, clone [the repository](https://github.com/Immutive/Immutive) first. The example uses the library source and data in the checkout by default.
 
 Install the .NET 10 and 11 SDKs. Run this command from `products/StructuralView`.
 

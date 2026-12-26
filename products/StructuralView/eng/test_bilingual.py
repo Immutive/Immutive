@@ -172,10 +172,9 @@ class GuideEntryTests(unittest.TestCase):
         for name, locale in (("README.md", ""), ("README.ja.md", "ja/")):
             for page, routes in ((self.root / name, ("", "concepts/", "api/")),
                                  (self.root / "docs" / name, ("", "playground/", "docs/"))):
-                # Version-zero guides retain their historic URL. The current README follows the project.
-                prefix = "Immutive/" if page.parent == self.root else ""
-                site = f"https://immutive.github.io/{prefix}StructuralView/{locale}"
+                site = f"https://immutive.github.io/Immutive/StructuralView/{locale}"
                 links = re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8"))
+                self.assertFalse(any(url.startswith("https://immutive.github.io/StructuralView/") for url in links))
                 for path in routes:
                     with self.subTest(page=page, path=path):
                         self.assertIn(site + path, links)

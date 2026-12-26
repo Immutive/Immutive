@@ -2,17 +2,17 @@
 
 **Define once. View anywhere.**
 
-[English](README.md) ・ [公式サイト](https://immutive.github.io/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/StructuralView/ja/docs/)
+[English](README.md) ・ [公式サイト](https://immutive.github.io/Immutive/StructuralView/ja/) ・ [オンラインガイド](https://immutive.github.io/Immutive/StructuralView/ja/docs/)
 
 モデルのどこが変わったか、一目でわかる。注文の変更前後を一度比較するだけで、日英のレポートを作れます。
 
-- [属性で試す · v0.4.0](quick-start.ja.md)
-- [構築済みのモデルを検証する · 開発版](editing.ja.md#構築済みのモデルを検証する)
-- [下書きを編集・検証する · 開発版](editing.ja.md)
+- [属性で試す · 1.0.0](quick-start.ja.md)
+- [構築済みのモデルを検証する](editing.ja.md#構築済みのモデルを検証する)
+- [下書きを編集・検証する](editing.ja.md)
 
 API 名で探す · [コア](public-types.ja.md) · [検証・編集・UI](editing.ja.md#パッケージを選ぶ)
 
-[注文の比較](https://immutive.github.io/StructuralView/ja/playground/)とレポートは **v0.4.0** で試せます。下書きの編集と入力検証は開発版の [Playground](https://immutive.github.io/StructuralView/ja/playground/?edit=draft) で動きます。[パッケージの導入](overview.ja.md#公開版を追加する) ・ [v0.3.0 からの更新](compatibility.ja.md#v030-から更新する) ・ [旧版のガイド](https://github.com/Immutive/StructuralView/blob/v0.3.0/docs/README.ja.md)
+[注文の比較と保存](package-usage.ja.md) ・ [ブラウザーで設定を編集](https://immutive.github.io/Immutive/StructuralView/ja/playground/?tab=edit) ・ [パッケージを追加](overview.ja.md#公開版を追加する) ・ [移行ガイド](compatibility.ja.md)
 
 <a id="どこまで読めばいい"></a>
 
@@ -20,7 +20,7 @@ API 名で探す · [コア](public-types.ja.md) · [検証・編集・UI](editi
 
 初めてなら、[入門のアプリ](quick-start.ja.md)を動かし、[同じ入力で見方を変える図](concepts.ja.md)を試してから、[手元の型に合う定義方法](schema-sources.ja.md)を選べます。属性で生成した定義が目的に合えば、入門だけで使い始められます。
 
-[サンプル一式](https://immutive.github.io/StructuralView/assets/FirstView.zip)を展開し、`dotnet run` で実行できます。
+インストール前に[Playground](https://immutive.github.io/Immutive/StructuralView/ja/playground/)で変更前後の値と差分を確かめられます。
 
 1. [属性でモデルを宣言する](quick-start.ja.md#モデルを宣言して変更前後を比べる)　スキーマ全体を一度だけ比較します。
 2. [項目名を翻訳する](quick-start.ja.md#リソースで項目名を翻訳する)　英語と日本語の名前を .resx に用意します。
