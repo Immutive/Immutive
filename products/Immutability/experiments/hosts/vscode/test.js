@@ -106,7 +106,49 @@ exports.run = async function () {
       }
       await sleep(15);
     }
-    throw Error(JSON.stringify({type, expected: expected[type], actual: diagnostics(doc.uri), events: changes - before, parent: owner && diagnostics(owner.uri), parentEvents: parentChanges - parentBefore}));
+    const failure = {type, expected: expected[type], actual: diagnostics(doc.uri), events: changes - before,
+      parent: owner && diagnostics(owner.uri), parentEvents: parentChanges - parentBefore};
+    if (closed && owner && type === clean && process.env.IMM_EDITOR_BACKGROUND_REPAIR === '1'
+        && matches(failure.actual, []) && matches(failure.parent, parents['int[]'])) {
+      console.log('Stale after repair', JSON.stringify(failure));
+      await observeRecovery();
+    }
+    // A later notification must never turn a missed deadline into success.
+    throw Error(JSON.stringify(failure));
+  }
+
+  async function observeRecovery() {
+    assert.equal(vscode.window.activeTextEditor?.document, owner);
+    const column = vscode.window.activeTextEditor.viewColumn;
+    for (const step of ['focus-child', 'focus-parent', 'reopen-parent']) {
+      const start = performance.now();
+      if (step === 'reopen-parent') {
+        assert.equal(vscode.window.activeTextEditor?.document, owner);
+        assert.equal(owner.isDirty, false);
+        await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+        assert.ok(!vscode.window.visibleTextEditors.some(e => e.document.uri.toString() === ownerUri.toString()));
+        owner = await vscode.workspace.openTextDocument(ownerUri);
+      }
+      const before = parentChanges;
+      const child = step === 'focus-child';
+      await vscode.window.showTextDocument(child ? doc : owner,
+        {preview: false, viewColumn: child ? editor.viewColumn : column});
+      assert.equal(vscode.window.activeTextEditor?.document, child ? doc : owner);
+      let first;
+      while (performance.now() - start < 5500) {
+        if (parentChanges > before && matches(diagnostics(ownerUri), [])) first ??= performance.now() - start;
+        else first = undefined;
+        await sleep(15);
+      }
+      assert.equal(doc.getText(), saved);
+      assert.equal(fs.readFileSync(file, 'utf8'), saved);
+      assert.deepEqual(diagnostics(doc.uri), []);
+      const parent = diagnostics(ownerUri);
+      const cleared = first !== undefined && performance.now() - start - first >= 500 && matches(parent, []);
+      console.log('Recovery', JSON.stringify({step, events: parentChanges - before, parent,
+        clearedAfterMs: cleared ? +first.toFixed(2) : null}));
+      if (cleared) break;
+    }
   }
 
   try {

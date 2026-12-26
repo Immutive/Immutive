@@ -1,0 +1,9 @@
+extension,package,activeDocument,closedEdits,closedParentEvents,openMs,parentAtReturnOrDeadline,parentEvents,parentCleanMs,modelRequests,ownerRequests,focusModelEvents,focusOwnerEvents,reopenMs,reopenEvents,laterOwnerRequests
+11.10.7,stable,Models.cs,12,0,1116.01,clean,2,1626.06,9,9,,,,,
+11.10.7,stable,Owner.cs,12,0,557.59,IMM001,1,,18,0,0,0,347.15,4,12
+11.10.7,candidate,Models.cs,12,0,500.8,clean,2,1670.07,9,9,,,,,
+11.10.7,candidate,Owner.cs,12,0,602.3,IMM001,0,,18,0,0,0,616.2,5,12
+11.17.17,stable,Models.cs,12,0,501.78,clean,3,1368.35,9,9,,,,,
+11.17.17,stable,Owner.cs,12,0,589.25,IMM001,0,,18,0,0,0,345.69,2,12
+11.17.17,candidate,Models.cs,12,0,435.46,clean,2,1610.41,9,9,,,,,
+11.17.17,candidate,Owner.cs,12,0,448.39,IMM001,1,,18,0,0,0,420.1,4,12
