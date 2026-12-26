@@ -154,6 +154,8 @@ D(IImmutableDictionary<int, byte[]>) = max(OK, IMM001) = IMM001
 | スタックとキュー | `ValueStack<T>`, `ValueQueue<T>`, `ValueDeque<T>` | `IValueStack<T>`, `IValueQueue<T>`, `IValueDeque<T>` |
 | 集合 | `ValueSet<T>`, `ValueHashSet<T>`, `ValueFrozenSet<T>`, `ValueSortedSet<T>` | `IValueSet<T>`, `IValueSortedSet<T>` |
 | 辞書 | `ValueDictionary<TKey, TValue>`, `ValueHashDictionary<TKey, TValue>`, `ValueFrozenDictionary<TKey, TValue>`, `ValueSortedDictionary<TKey, TValue>`, `ValueSortedArrayDictionary<TKey, TValue>`, `ValueOrderedDictionary<TKey, TValue>` | `IValueDictionary<TKey, TValue>`, `IValueSortedDictionary<TKey, TValue>`, `IValueOrderedDictionary<TKey, TValue>` |
+| 出現数（開発版） | `ValueMultiSet<T>` | `IValueMultiSet<T>` |
+| キー別の列（開発版） | `ValueLookup<TKey, T>` | `IValueLookup<TKey, T>` |
 | 複数値 | `ValueMultiMap<TKey, TValue>` | `IValueMultiMap<TKey, TValue>` |
 | 優先度付きキュー | `ValuePriorityQueue<TElement, TPriority>` | `IValuePriorityQueue<TElement, TPriority>` |
 
@@ -168,6 +170,9 @@ D(IImmutableDictionary<int, byte[]>) = max(OK, IMM001) = IMM001
 | `System.Collections.Generic` | `List<T>`, `Dictionary<TKey, TValue>`, `HashSet<T>`, `Queue<T>`, `Stack<T>` |
 | `System.Collections.Immutable` | `ImmutableArray<T>.Builder`, `ImmutableList<T>.Builder`, `ImmutableHashSet<T>.Builder`, `ImmutableSortedSet<T>.Builder`, `ImmutableDictionary<TKey, TValue>.Builder`, `ImmutableSortedDictionary<TKey, TValue>.Builder` |
 | `Immutive.ValueCollections` 1.x | `ValueListBuilder<T>`, `ValueSetBuilder<T>`, `ValueDictionaryBuilder<TKey, TValue>`, `ValueOrderedDictionaryBuilder<TKey, TValue>`, `ValueStackBuilder<T>`, `ValueQueueBuilder<T>`, `ValueDequeBuilder<T>`, `ValueMultiMapBuilder<TKey, TValue>`, `ValuePriorityQueueBuilder<TElement, TPriority>` |
+| `Immutive.ValueCollections` 開発版 | `ValueLookupBuilder<TKey, T>`, `ValueMultiSetBuilder<T>` |
+
+両製品の開発版を組み合わせた場合の追加対応です。Immutability 1.0.0 は上記の開発版の型を認識しません。標準の `ILookup<TKey, T>` は引き続き未確認です。
 
 ## 自分で確認した型を指定する
 

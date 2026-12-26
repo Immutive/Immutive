@@ -162,6 +162,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     Register(assembly, containers, [
                         "ValueArray`1", "ValueList`1", "ValueDeque`1", "ValueQueue`1", "ValueStack`1",
                         "ValueSet`1", "ValueSortedSet`1", "ValueHashSet`1", "ValueFrozenSet`1",
+                        "ValueMultiSet`1", "IValueMultiSet`1", "ValueLookup`2", "IValueLookup`2",
                         "IValueCollection`1", "IValueSequence`1", "IValueList`1", "IValueDeque`1",
                         "IValueQueue`1", "IValueStack`1", "IValueSet`1", "IValueSortedSet`1",
                         "ValueDictionary`2", "ValueHashDictionary`2", "ValueOrderedDictionary`2",
@@ -172,7 +173,8 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                     Register(assembly, mutable, [
                         "ValueListBuilder`1", "ValueSetBuilder`1", "ValueStackBuilder`1", "ValueQueueBuilder`1",
                         "ValueDequeBuilder`1", "ValueDictionaryBuilder`2", "ValueOrderedDictionaryBuilder`2",
-                        "ValueMultiMapBuilder`2", "ValuePriorityQueueBuilder`2"
+                        "ValueMultiMapBuilder`2", "ValuePriorityQueueBuilder`2",
+                        "ValueLookupBuilder`2", "ValueMultiSetBuilder`1"
                     ]);
                 }
             }
