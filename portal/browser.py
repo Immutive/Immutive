@@ -158,6 +158,8 @@ def check_portal(page, base, root, lang, screens):
     page.goto(home)
     check_page(page, lang, screens, "home")
     check_navigation(page)
+    if (root / "examples/configuration-editor/index.html").is_file():
+        check_examples(page, base, home, lang, screens)
     expect(page.locator('#quality, a[href$="#quality"], a[href$="report/"]')).to_have_count(0)
     destinations = page.locator(".destination a")
     expect(destinations).to_have_count(len(PRODUCTS))
@@ -191,6 +193,71 @@ def check_portal(page, base, root, lang, screens):
         expect(page.locator("html")).to_have_attribute("lang", lang)
         page.locator("header a").first.click()
         expect(page).to_have_url(home)
+
+
+def check_examples(page, base, home, lang, screens):
+    page.locator('.hero a[href="#examples"]').press("Enter")
+    expect(page.locator("#examples")).to_be_in_viewport()
+    editor, orders = "configuration-editor", "business-data-management"
+    for slug in (editor, orders):
+        link = page.locator(f'.examples a.button[href$="examples/{slug}/"]')
+        expect(link).to_be_visible()
+        expect(link).to_have_js_property("href", base + f"examples/{slug}/")
+
+    # Load each WASM app from one locale only, then resize the same isolated page.
+    if page.viewport_size["width"] != 1280:
+        return
+    slug = editor if lang == "ja" else orders
+    page.locator(f'.examples a.button[href$="examples/{slug}/"]').press("Enter")
+    expect(page).to_have_url(base + f"examples/{slug}/")
+    expect(page.locator('script[src*="blazor.webassembly"]')).to_have_count(1)
+    if slug == editor:
+        expect(page.locator("#allocation")).to_contain_text("8 / 10", timeout=30_000)
+        expect(page.locator('div[lang="en-US"]')).to_be_visible()
+        page.locator("#language").click()
+        expect(page.locator('div[lang="ja-JP"]')).to_be_visible()
+        expect(page.locator("h1")).to_have_text("バックグラウンド処理")
+    else:
+        check_order_storage(page)
+
+    page.wait_for_function("""document.images[0]?.naturalWidth > 0 &&
+        !!getComputedStyle(document.body).getPropertyValue('--ink')""")
+    for width, height in ((390, 844), (1280, 900)):
+        page.set_viewport_size({"width": width, "height": height})
+        if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+            raise AssertionError(f"{slug} overflows at {width}px")
+        if screens:
+            page.screenshot(path=screens / f"{slug}-{width}.png", full_page=True, animations="disabled")
+    page.go_back()
+    expect(page).to_have_url(home + "#examples")
+    print(f"Verified {slug} from {lang} at 390px and 1280px")
+
+
+def check_order_storage(page):
+    find = page.locator
+    stock = find(".catalog tbody tr:first-child td:nth-child(3)")
+    expect(find("#matches")).to_have_text("100,000 matches", timeout=45_000)
+    expect(find("#version")).to_have_text("Revision 0")
+    expect(stock).to_have_text("40")
+    find('[aria-label="Add product 1"]').click()
+    # The first line loads the grid clipboard module lazily. Let it finish before disconnecting.
+    page.wait_for_function("""performance.getEntriesByType('resource').some(
+        r => r.name.endsWith('/grid.js') && r.decodedBodySize > 0)""")
+    # Synthetic data in this disposable context's OPFS only, even on --published.
+    page.context.set_offline(True)
+    try:
+        find(".sv-save").click()
+        expect(find("#version")).to_have_text("Revision 1")
+        expect(stock).to_have_text("39")
+        expect(find("#undo")).to_be_enabled()
+    finally:
+        page.context.set_offline(False)
+    page.reload()
+    expect(find("#version")).to_have_text("Revision 1", timeout=45_000)
+    expect(stock).to_have_text("39")
+    expect(find("#undo")).to_be_disabled()
+    find("#orders").select_option("1")
+    expect(find("#total")).to_have_text("$3.95")
 
 
 def open_navigation(page):

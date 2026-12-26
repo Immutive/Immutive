@@ -36,6 +36,14 @@ def site(folder):
     database = folder / "shop.db"
     # Only this fresh, disposable database is used as a template. Identity is per browser.
     image = template(database, root)
+    with closing(sqlite3.connect(database)) as db:
+        seed = db.execute("SELECT token FROM database_id").fetchone()[0]
+    assert seed.encode() not in image.read_bytes()
+    with TemporaryDirectory() as other:
+        second = Path(other)
+        with server(second):
+            pass
+        assert template(second / "shop.db", second).read_bytes() == image.read_bytes()
     with closing(sqlite3.connect(image)) as db:
         products = db.execute("SELECT * FROM products ORDER BY id").fetchall()
     (root / "products.json").write_text(json.dumps(products, ensure_ascii=False), encoding="utf-8")

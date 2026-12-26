@@ -9,6 +9,7 @@
 | `/Immutive/{Product}/`、`/Immutive/{Product}/ja/` | 最新の安定版、なければ最新の公開プレビュー、最後に開発版の順で案内。 |
 | `/Immutive/{Product}/next/`、`/Immutive/{Product}/v/{version}/` | 順に main から生成した開発版とリリースタグから生成した固定版。日本語は末尾に `ja/` を追加。 |
 | `/Immutive/{Product}/latest/`、`/Immutive/{Product}/v1.2/` | 順に製品全体の最新安定版と 1.2 系の最新安定版に転送。該当する安定版がある場合だけ作成。 |
+| `/Immutive/examples/configuration-editor/`、`/Immutive/examples/business-data-management/` | main の設定編集と受注管理をブラウザーで試す。合成データ専用。製品の固定版・復旧対象とは独立。 |
 | `/Immutive/ValueCollections/report/`、`/Immutive/ValueCollections/ja/report/` | 非推奨の 1.0.2 の過去の品質報告。 |
 
 製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。

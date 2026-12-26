@@ -49,6 +49,24 @@ class DesignTests(unittest.TestCase):
                     if {"v", "next"}.intersection(page.relative_to(site).parts):
                         self.assertIn('id="version"', html)
 
+    def test_portal_links_only_to_staged_apps(self):
+        paths = {"configuration-editor": "ConfigurationEditor", "business-data-management": "BusinessDataManagement"}
+        for staged in ((), ("configuration-editor",), ("business-data-management",), tuple(paths)):
+            with self.subTest(staged=staged), tempfile.TemporaryDirectory() as name:
+                site = Path(name)
+                for slug in staged:
+                    folder = site / "examples" / slug
+                    folder.mkdir(parents=True)
+                    (folder / "index.html").touch()
+                views.render(site, views.PRODUCTS[1:], commit="a"*40)
+                for index, prefix, readme in (("index.html", "", "README.md"), ("ja/index.html", "../", "README.ja.md")):
+                    html = (site / index).read_text(encoding="utf-8")
+                    self.assertEqual(bool(staged), 'href="#examples"' in html)
+                    self.assertEqual(bool(staged), 'id="examples"' in html)
+                    for slug, source in paths.items():
+                        self.assertEqual(slug in staged, f'href="{prefix}examples/{slug}/"' in html)
+                        self.assertEqual(slug in staged, f"/blob/main/examples/{source}/{readme}" in html)
+
     def test_contrast(self):
         # WCAG 2.2 relative luminance for the normal text and status pairs we own.
         values = dict(re.findall(r"(--[\w-]+):#([\da-f]{3,6});", brand.css("tokens.css")))

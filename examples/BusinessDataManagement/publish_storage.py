@@ -34,6 +34,7 @@ def install(root):
     _, schema, _ = (ROOT / "Store.cs").read_text(encoding="utf-8").split('"""')
     (root / "schema.sql").write_text(textwrap.dedent(schema), encoding="utf-8")
 
+
 def template(database, root):
     image = root / "catalogue.db"
     shutil.copyfile(database, image)
@@ -42,6 +43,8 @@ def template(database, root):
                 db.execute("SELECT version FROM revision").fetchall() != [(0,)] or
                 db.execute("SELECT count(*) FROM products").fetchone() != (100_000,)):
             raise ValueError("Expected a fresh synthetic catalogue")
+        # Also remove the random seed token from the unused bytes of its SQLite page.
+        db.execute("PRAGMA secure_delete=ON")
         db.execute("DELETE FROM database_id")
     return image
 

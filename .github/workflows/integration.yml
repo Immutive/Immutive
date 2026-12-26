@@ -106,7 +106,7 @@ jobs:
           path: artifacts/released
           key: pages-releases-v1-${{ hashFiles('artifacts/releases.json') }}
           restore-keys: pages-releases-v1-
-      - if: steps.plan.outputs.sv == 'true'
+      - if: steps.plan.outputs.site == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: |

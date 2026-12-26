@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 import catalog
+import example_apps
 import landing
 import reference
 from shell import brand, footer, header, link, switch_targets
@@ -293,10 +294,12 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, n
             products[name], default = entries[0]
             badges[name] = catalog.badge(lang, default)
         demo = products["StructuralView"] + "playground/"
-        body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, badges)
+        apps = {name: f"{rel}examples/{slug}/" for slug, name in example_apps.PROJECTS.items()
+                if (site / "examples" / slug / "index.html").is_file()}
+        body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, badges, apps)
         body += '<details id="versions"><summary>' + ("製品と版を選ぶ" if ja else "Browse by product and version") + "</summary><dl>"
         body += "".join(f"<div><dt>{name}</dt><dd>{links}</dd></div>" for name, links in choices.items())
-        body += "</dl></details></main>" + footer(lang, home)
+        body += "</dl></details>" + landing.examples(lang, apps) + "</main>" + footer(lang, home)
         page = document(lang, rel, "不変なモデルを扱う .NET ライブラリ" if ja else ".NET libraries for immutable models", body)
         dest = site / locale
         dest.mkdir(exist_ok=True)
