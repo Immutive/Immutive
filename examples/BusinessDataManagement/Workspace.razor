@@ -1,0 +1,287 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+@using Immutive.StructuralView.Blazor
+@using Immutive.StructuralView.Editing
+@inject Store Data
+@implements IDisposable
+
+<header>
+    <div class="bar">
+        <img alt="" width="30" height="30" src="immutive.png" /><strong>Immutive</strong>
+        <span>Business Data Management</span>
+        <span class="local">Local · SQLite</span>
+    </div>
+</header>
+<main>
+    <div class="line title">
+        <h1>Orders &amp; inventory</h1>
+        <div class="line">
+            <span id="version">Revision @ledger.Version</span>
+            <button id="undo" disabled="@(Dirty || !ledger.CanUndo)" @onclick="() => History(-1)">Undo save</button>
+            <button id="redo" disabled="@(Dirty || !ledger.CanRedo)" @onclick="() => History(1)">Redo save</button>
+        </div>
+    </div>
+    <div class="split">
+        <section aria-label="Inventory">
+            <div class="line">
+                <h2>Products</h2>
+                <span id="matches" role="status">@N(page.Count) @(page.Count == 1 ? "match" : "matches")</span>
+            </div>
+            <form class="line" @onsubmit="() => Search()" @onsubmit:preventDefault>
+                <input type="search" aria-label="Search by name or SKU" placeholder="Name or SKU" maxlength="64" @bind="text" />
+                <select aria-label="Category" @bind="group" @bind:after="Filter">
+                    <option value="-1">All categories</option>
+                    @for (int i = 0; i < Catalog.Groups.Length; i++) { <option value="@i">@Catalog.Groups[i]</option> }
+                </select>
+                <button class="primary">Search</button>
+            </form>
+            <div class="line controls">
+                <label><input type="checkbox" @bind="inStock" @bind:after="Filter" /> In stock</label>
+                <label>Sort by <select @bind="sort" @bind:after="Filter" aria-label="Sort by">
+                    <option value="Sku">SKU</option>
+                    <option value="Name">Product name</option>
+                    <option value="LowPrice">Price ↑</option>
+                    <option value="HighPrice">Price ↓</option>
+                </select></label>
+            </div>
+            <details>
+                <summary>Available <b id="units">@N(page.Groups.Sum(g => g.Available)) units</b> · @Money(page.Groups.Sum(g => g.Value))</summary>
+                <table class="summary">
+                    <thead><tr><th>Category</th><th>Products</th><th>Available</th><th>Value</th></tr></thead>
+                    <tbody>
+                    @for (int i = 0; i < page.Groups.Length; i++)
+                    {
+                        var total = page.Groups[i];
+                        if (total.Count > 0)
+                        {
+                            <tr><td>@Catalog.Groups[i]</td><td>@N(total.Count)</td><td>@N(total.Available)</td><td>@Money(total.Value)</td></tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </details>
+            <div class="catalog">
+                <table aria-label="Products">
+                    <thead><tr><th>Product</th><th>Price</th><th>Free</th><th>Order</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in page.Rows)
+                        {
+                            int available = ledger.Current.Available(p);
+                            <tr @key="p.Id">
+                                <td>@p.Name<small>#@p.Id · @Catalog.Groups[p.Group]</small></td>
+                                <td>@Money(p.Price)</td><td>@available</td>
+                                <td><button disabled="@(!CanAdd(p) || edit.Fields.Lines.Count == Book.Limit || edit.IsSaving)"
+                                    aria-label="Add product @p.Id" @onclick="() => Add(p.Id)">+ Add</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (page.Count == 0) { <p>No matches. Try a different name or category.</p> }
+            </div>
+            <nav class="line" aria-label="Product pages">
+                <button id="prev" disabled="@(page.Index == 0)" @onclick="() => Search(page.Index - 1)">Previous</button>
+                <label>Page <input id="page" type="number" min="1" max="@(page.Pages)" @bind:get="@(page.Index + 1)"
+                    @bind:set="Jump" /> of @(page.Pages)</label>
+                <button id="next" disabled="@(page.Index + 1 >= page.Pages)" @onclick="() => Search(page.Index + 1)">Next</button>
+            </nav>
+        </section>
+        <section aria-label="Order">
+            <div class="line">
+                <h2>Order</h2>
+                <select id="orders" aria-label="Open order" @bind:get="order" @bind:set="SelectOrder" disabled="@Dirty">
+                    <option value="0">New order</option>
+                    @foreach (var entry in ledger.Current.Orders.Values.Reverse())
+                    {
+                        <option value="@entry.Id">#@entry.Id · @entry.Customer</option>
+                    }
+                </select>
+                @if (order > 0)
+                {
+                    long target = order;
+                    <button id="delete" disabled="@Dirty" @onclick="() => Delete(target)" class="danger">Delete order</button>
+                }
+            </div>
+            <p>Add products from the list. Save reserves all lines together. Free stock reflects saved orders.</p>
+            <div id="notice" role="status">@notice</div>
+            <div class="line">
+                <button id="draftUndo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">Undo edit</button>
+                <button id="draftRedo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">Redo edit</button>
+                @if (edit.Fields.Lines.Count > 0)
+                {
+                    int key = selected;
+                    <select aria-label="Line to remove" @bind="selected">
+                        @foreach (int id in edit.Fields.Lines.Keys()) { <option value="@id">Line @id</option> }
+                    </select>
+                    <button id="remove" @onclick="() => Remove(key)">Remove</button>
+                }
+            </div>
+            <StructureEditor @key="edit" Session="@edit" Layout="@(layout)" Culture="@Us" Language="@Us" OnCommit="@Commit" />
+            <div class="line bill">
+                <span>Draft total · @edit.Fields.Lines.Count @(edit.Fields.Lines.Count == 1 ? "line" : "lines")</span>
+                <strong id="total">@Total()</strong>
+            </div>
+            <p>Save or reset the draft before switching orders or using saved history. Reloading opens the latest database and clears undo history.</p>
+        </section>
+    </div>
+</main>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private static string Money(long cents) => (cents / 100m).ToString("C2", Us);
+    private static string N(int n) => n.ToString("N0", Us);
+    private Ledger ledger = null!;
+    private Page page = null!;
+    private DraftEditSession edit = null!;
+    private EditorLayout<Draft> layout = null!;
+    private long order;
+    private int nextId, selected, group = -1;
+    private string text = "", notice = "";
+    private Sort sort;
+    private bool inStock;
+    private bool Dirty => edit.HasChanges || edit.HasInvalidInput || edit.IsSaving;
+
+    protected override void OnInitialized()
+    {
+        ledger = new Ledger(Data);
+        Search();
+        Open(0);
+    }
+
+    private void Jump(int number)
+    {
+        if (number >= 1) Search(number - 1);
+    }
+    private void Filter() => Search();
+    private void Search(int index = 0) => page = Data.Catalog.Search(ledger.Current, new(text, group, inStock, sort), index);
+    private void SelectOrder(long id)
+    {
+        if (!Dirty && (id == 0 || ledger.Current.Orders.ContainsKey(id)))
+            Open(id);
+    }
+
+    private void Open(long id)
+    {
+        if (edit != null) edit.Changed -= Refresh;
+        order = id;
+        var draft = id == 0 ? new Draft("Walk-in", []) : ledger.Current.Orders[id].Edit();
+        nextId = draft.Lines.Select(l => l.Id).DefaultIfEmpty().Max() + 1;
+        selected = draft.Lines.FirstOrDefault()?.Id ?? 0;
+        edit = Draft.StructureSchema.BeginEdit(draft);
+        edit.EnableHistory(30);
+        edit.ValidateWith(Validate);
+        edit.Changed += Refresh;
+        layout = new EditorLayout<Draft> { Tabs = false, PageSize = 8 }
+            .Field(Draft.StructureFields.Lines.All().Product, new(Label: "SKU", Template: ProductCell));
+        notice = "";
+    }
+
+    private RenderFragment<EditorInput> ProductCell => control => @<div class="product">
+        <input @ref="control.Element" id="@control.Id" aria-label="@control.Label" inputmode="numeric" value="@control.Text"
+            aria-invalid="@(control.Invalid ? "true" : "false")" aria-describedby="@(control.Invalid ? control.Id + "-error" : null)"
+            @onchange="e => control.Input(e.Value?.ToString() ?? string.Empty)" />
+        @if (int.TryParse(control.Text, out var id) && Data.Catalog.Get(id) is { } p) { <small>@p.Name</small> }
+    </div>;
+
+    private void Refresh(object? sender, EventArgs args)
+    {
+        if (edit.HasChanges && !edit.IsSaving && notice.EndsWith(" saved.", StringComparison.Ordinal)) notice = "";
+        if (!edit.Fields.Lines.Keys().Contains(selected)) selected = edit.Fields.Lines.Keys().FirstOrDefault();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // A fully reserved product may still be reallocated within this draft.
+    private bool CanAdd(Product p) => ledger.Current.Available(p) > 0 ||
+        ledger.Current.Orders.TryGetValue(order, out var existing) && existing.Lines.Any(l => l.Product == p.Id);
+
+    private void Add(int id)
+    {
+        if (edit.IsSaving || edit.Fields.Lines.Count >= Book.Limit) return;
+        selected = nextId++;
+        edit.Fields.Lines.Add(new(selected, id, 1));
+        notice = "";
+    }
+
+    private void Remove(int id)
+    {
+        if (!edit.IsSaving && selected == id && edit.Fields.Lines.Keys().Contains(id)) edit.Fields.Lines.Remove(id);
+    }
+
+    private IEnumerable<EditProblem> Validate(DraftStructureEditing.Fields0 f)
+    {
+        if (!Book.ValidCustomer(f.Customer.Value)) yield return f.Customer.Problem("Use 1–60 characters without outer spaces.");
+        if (f.Lines.Count == 0)
+        {
+            if (order != 0 || f.Customer.Value != "Walk-in") yield return f.Customer.Problem("Add a product before saving.");
+            yield break;
+        }
+        var basis = ledger.Current.Without(order);
+        foreach (var lines in f.Lines.Keys().GroupBy(i => f.Lines.ByKey(i).Product.Value))
+        {
+            var row = f.Lines.ByKey(lines.First());
+            if (Data.Catalog.Get(lines.Key) is not { } p)
+            {
+                yield return row.Product.Problem("Unknown SKU.");
+                continue;
+            }
+            int sum = 0;
+            bool valid = true;
+            foreach (int key in lines)
+            {
+                var q = f.Lines.ByKey(key).Quantity;
+                if (q.Value is < 1 or > 100) { valid = false; yield return q.Problem("Use 1–100 units."); }
+                else sum += q.Value;
+            }
+            if (valid && !Allocation.TryCreate(p.OnHand, basis.Reserved.GetValueOrDefault(p.Id), sum, out _, out _))
+                yield return row.Quantity.Problem($"SKU {p.Id} has {basis.Available(p)} available for this order. Requested {sum}.");
+        }
+    }
+
+    private string Total()
+    {
+        if (edit.HasInvalidInput) return "—";
+        long cents = 0;
+        foreach (int id in edit.Fields.Lines.Keys())
+        {
+            var line = edit.Fields.Lines.ByKey(id);
+            if (Data.Catalog.Get(line.Product.Value) is not { } p || line.Quantity.Value is < 1 or > 100) return "—";
+            cents += (long)p.Price * line.Quantity.Value;
+        }
+        return Money(cents);
+    }
+
+    private Task<Draft?> Commit(Draft draft, CancellationToken token)
+    {
+        if (token.IsCancellationRequested) return Task.FromResult<Draft?>(null);
+        if (ledger.Save(order, draft) is { } error)
+        {
+            notice = error;
+            return Task.FromResult<Draft?>(null);
+        }
+        order = ledger.Selected;
+        notice = $"Order #{order} saved.";
+        Search(page.Index);
+        return Task.FromResult<Draft?>(draft);
+    }
+
+    private void Delete(long target)
+    {
+        if (Dirty || order == 0 || order != target) return;
+        if (ledger.Delete(order) is { } error) { notice = error; return; }
+        Open(0);
+        Search(page.Index);
+        notice = "Order deleted. Undo save restores it.";
+    }
+
+    private void History(int step)
+    {
+        if (Dirty) return;
+        if (ledger.Move(step) is { } error) { notice = error; return; }
+        Open(ledger.Selected);
+        Search(page.Index);
+    }
+
+    public void Dispose()
+    {
+        if (edit != null) edit.Changed -= Refresh;
+    }
+}

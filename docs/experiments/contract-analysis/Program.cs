@@ -19,8 +19,10 @@ internal readonly record struct Input(int Minimum, int Capacity, int Allocated)
 
 internal static class Experiment
 {
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args is ["--impact"]) { Impact.Run(); return; }
+        if (args.Length != 0) throw new ArgumentException("Expected no arguments or --impact.");
         long allocated = GC.GetAllocatedBytesForCurrentThread();
         var watch = Stopwatch.StartNew();
         void Report(string phase)
@@ -36,12 +38,12 @@ internal static class Experiment
         {
             const string before = "allocated <= capacity";
             if (!source.Contains(before)) throw new Exception("Example changed. Recheck variants.");
-            return BudgetSource.Read(source.Replace(before, replacement));
+            return IntegerSource.BudgetRules(source.Replace(before, replacement));
         }
-        var contract = BudgetSource.Read(source);
+        var contract = IntegerSource.BudgetRules(source);
         var strict = Variant("allocated < capacity");
         var reversed = Variant("capacity >= allocated && (allocated <= capacity || capacity < allocated)");
-        var remapped = BudgetSource.Read(source
+        var remapped = IntegerSource.BudgetRules(source
             .Replace("nameof(Allocated), nameof(Capacity)", "nameof(Capacity), nameof(Allocated)")
             .Replace("allocated <= capacity", "capacity <= allocated"));
         Report("Roslyn extraction (four models)");

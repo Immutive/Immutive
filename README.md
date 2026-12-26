@@ -8,6 +8,8 @@ Define how your data can change. Immutive uses C# types and rules to generate ed
 
 [Try the Configuration Editor](examples/ConfigurationEditor/) to edit worker limits and queues together, review a change and restore a previous configuration.
 
+[Try Orders & inventory](examples/BusinessDataManagement/) to search 100,000 products and reserve stock across orders with SQLite.
+
 | Product | What it does | Resources |
 |---|---|---|
 | StructuralView | See exactly what changed in a model. | [Guide](https://immutive.github.io/Immutive/StructuralView/) · [Source](products/StructuralView/) |

@@ -54,6 +54,8 @@ internal sealed class Revisions
     private readonly List<Settings> entries = [Settings.Accept(new(new(2, 10),
         [new(1, "Exports", 5), new(2, "Notifications", 3)]))!];
     private int index;
+    // A → B → A can recover the very same object while a file is being read.
+    public long Revision { get; private set; }
     public Settings Current => entries[index];
     public bool CanUndo => index > 0;
     public bool CanRedo => index + 1 < entries.Count;
@@ -81,6 +83,7 @@ internal sealed class Revisions
         if (delta != 1 && delta != -1 || (uint)(index + delta) >= entries.Count) return;
         var before = Current;
         index += delta;
+        Revision++;
         if (!before.Queues.Select(q => (q.Id, q.Slots)).SequenceEqual(Current.Queues.Select(q => (q.Id, q.Slots))))
         {
             DispatchOrder = Plan(Current);

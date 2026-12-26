@@ -38,11 +38,17 @@ internal static class Checks
         })
             Require(Documents.Import(Encoding.UTF8.GetBytes(invalid)) is null, "Invalid JSON accepted");
 
+        long revision = book.Revision;
+        book.Move(-1);
+        Require(book.Revision == revision, "No history movement");
         Require(book.Apply(migrated) && book.PlanRuns == 2 && book.DispatchOrder.SequenceEqual([7, 7, 7, 7]),
             "Recalculate the dispatch order");
         book.Move(-1);
+        Require(ReferenceEquals(original, book.Current) && book.Revision == revision + 2, "Detect ABA during import");
+        revision = book.Revision;
         Require(!book.Apply(Documents.Import(Documents.Export(original))!) && book.CanRedo && book.PlanRuns == 3,
             "No-op preserves redo");
+        Require(book.Revision == revision, "Equal import keeps revision");
         var renamed = Settings.Accept(original.Edit() with
         {
             Queues = [original.Queues[0] with { Name = "同期" }, original.Queues[1]]

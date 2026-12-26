@@ -1,0 +1,195 @@
+"""Run the built example against a fresh disposable SQLite file, using local Chromium."""
+from contextlib import contextmanager
+from pathlib import Path
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import tempfile
+import time
+
+from playwright.sync_api import expect, sync_playwright
+
+
+@contextmanager
+def server(folder):
+    log = folder / "server.log"
+    with log.open("wb") as out:
+        app = subprocess.Popen(
+            ["dotnet", "bin/Release/net10.0/BusinessDataManagement.dll", "--urls", "http://127.0.0.1:0"],
+            env=dict(os.environ, InventoryPath=str(folder / "shop.db"), ASPNETCORE_ENVIRONMENT="Production"),
+            stdout=out, stderr=subprocess.STDOUT, cwd=Path(__file__).parent)
+        try:
+            for _ in range(300):
+                result = re.search(r"Now listening on: (http://127\.0\.0\.1:\d+)", log.read_text(errors="replace"))
+                if result:
+                    yield result.group(1)
+                    return
+                if app.poll() is not None:
+                    break
+                time.sleep(.1)
+            raise RuntimeError(log.read_text(errors="replace")[-1200:])
+        except Exception:
+            print(log.read_text(errors="replace")[-1600:])
+            raise
+        finally:
+            if app.poll() is None:
+                app.terminate()
+                app.wait(timeout=15)
+
+
+def check(browser, url):
+    errors = []
+
+    def open_page():
+        p = browser.new_page(viewport={"width": 1440, "height": 920})
+        p.on("pageerror", lambda error: errors.append(str(error)))
+        p.on("response", lambda response: errors.append(response.status) if response.status >= 400 else None)
+        p.goto(url)
+        expect(p.locator("#matches")).to_have_text("100,000 matches", timeout=15000)
+        return p
+
+    page = open_page()
+    stale = open_page()
+    find = page.locator
+    save = find(".sv-save")
+    customer = find(".sv-fields input").first
+    add = find("[aria-label='Add product 1']")
+    quantities = find(".sv-table tbody tr td:last-child input")
+    free = find(".catalog tbody tr:first-child td:nth-child(3)")
+
+    def change(target, value):
+        target.fill(str(value))
+        target.press("Tab")
+
+    expect(free).to_have_text("40")
+    find("#next").click()
+    expect(find("#page")).to_have_value("2")
+    find("#prev").click()
+    expect(find("#page")).to_have_value("1")
+    change(find("#page"), 5000)
+    expect(find(".catalog tbody tr").last).to_contain_text("#100000")
+    change(find("#page"), 5001)
+    expect(find("#page")).to_have_value("5000")
+    find("input[type=search]").fill("1")
+    find("form button").click()
+    expect(find("#matches")).to_have_text("1 match")
+    expect(add).to_be_enabled()
+    find("input[type=search]").fill("100000")
+    find("form button").click()
+    expect(find(".catalog tbody tr")).to_have_count(1)
+    expect(find(".catalog tbody tr")).to_contain_text("#100000")
+    find("input[type=search]").fill("")
+    find("form button").click()
+    expect(find("#matches")).to_have_text("100,000 matches")
+    find("summary").first.click()
+    expect(find(".summary tbody tr")).to_have_count(5)
+    find("summary").first.click()
+    # In-browser timing from a change event through server filtering, diff,
+    # SignalR delivery and two animation frames after the result changed.
+    times = page.evaluate("""async () => {
+      const samples = {category: [], all: [], price: [], sku: []};
+      const afterFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+      const category = document.querySelector('[aria-label=Category]');
+      const sort = document.querySelector('[aria-label="Sort by"]');
+      for(let round = -2; round < 15; round++) {
+        for (const [label, input, value, selector, expected] of [
+              ['category', category, '0', '#matches', '20,000'],
+              ['all', category, '-1', '#matches', '100,000'],
+              ['price', sort, 'HighPrice', '.catalog tbody td:nth-child(2)', '$148.94'],
+              ['sku', sort, 'Sku', '.catalog tbody td:nth-child(2)', '$3.95']]) {
+          const rendered = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(Error(label)), 8000);
+            const observer = new MutationObserver(() => {
+              if (document.querySelector(selector)?.innerText.includes(expected)) {
+                observer.disconnect();
+                clearTimeout(timer);
+                resolve(performance.now());
+              }
+            });
+            observer.observe(document.querySelector("main"), {subtree:true, childList:true, characterData:true});
+          });
+          input.value = value;
+          const start = performance.now();
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          const updated = await rendered;
+          await afterFrame(); await afterFrame();
+          if (round >= 0) samples[label].push([+(updated - start).toFixed(1), +(performance.now() - start).toFixed(1)]);
+        }
+      }
+      return samples;
+    }""")
+    for name, values in times.items():
+        dom, frame = zip(*values)
+        print(name, "median ms DOM/frame", statistics.median(dom), statistics.median(frame), values)
+    # Keep only two lines while evaluating stock. The edit must be atomic.
+    change(customer, "North")
+    add.click()
+    add.click()
+    expect(quantities).to_have_count(2)
+    change(quantities.first, "oops")
+    expect(save).to_be_disabled()
+    change(quantities.first, 13)
+    change(quantities.last, 28)
+    expect(find(".sv-error").first).to_contain_text("Requested 41")
+    expect(save).to_be_disabled()
+    expect(free).to_have_text("40")
+    change(quantities.last, 27)
+    expect(save).to_be_enabled()
+    expect(find("#total")).to_have_text("$158.00")
+    for width in (390, 768, 1280, 1920, 1440):
+        page.set_viewport_size({"width": width, "height": 950})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        assert find(".sv-table").evaluate("t => t.scrollWidth <= t.parentElement.clientWidth + 2"), width
+        if os.environ.get("CAPTURE_DIR") and width in (390, 1440):
+            page.screenshot(path=str(Path(os.environ["CAPTURE_DIR"]) / f"orders-{width}.png"), full_page=True)
+    find(".sv-review").click()
+    expect(find(".sv-diff")).to_be_visible()
+    find(".sv-review").click()
+    save.click()
+    expect(find("#version")).to_have_text("Revision 1")
+    expect(free).to_have_text("0")
+    expect(add).to_be_enabled()
+    stale.locator("[aria-label='Add product 2']").click()
+    stale.locator(".sv-save").click()
+    expect(stale.locator("#notice")).to_contain_text("Another session")
+    expect(stale.locator(".sv-reset")).to_be_enabled()
+    stale.close()
+    find("#remove").click()
+    expect(quantities).to_have_count(1)
+    find("#draftUndo").click()
+    expect(quantities).to_have_count(2)
+    find("#draftRedo").click()
+    expect(quantities).to_have_count(1)
+    save.click()
+    expect(free).to_have_text("27")
+    find("#undo").click()
+    expect(free).to_have_text("0")
+    find("#redo").click()
+    expect(free).to_have_text("27")
+    find("#orders").select_option("0")
+    expect(customer).to_have_value("Walk-in")
+    add.click()
+    change(quantities.first, 28)
+    expect(find(".sv-error").first).to_contain_text("27 available")
+    change(quantities.first, 27)
+    save.click()
+    expect(free).to_have_text("0")
+    page.reload()
+    expect(find("#orders option")).to_have_count(3)
+    find("#orders").select_option("1")
+    expect(customer).to_have_value("North")
+    find("#delete").click()
+    expect(free).to_have_text("13")
+    find("#undo").click()
+    expect(free).to_have_text("0")
+    assert not errors, errors
+    print("PASS catalogue, summary, editing, rejected save, conflict, undo, redo, reopen, delete, four widths")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as url, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        check(browser, url)
+        browser.close()

@@ -1,0 +1,79 @@
+* { box-sizing: border-box }
+body {
+  margin: 0; color: var(--body); font: var(--label)/var(--leading) var(--sans); font-variant-numeric: tabular-nums;
+  --sv-accent: var(--blue); --sv-color: var(--body); --sv-error-color: var(--danger);
+  --sv-border: var(--control-line); --sv-radius: var(--radius); --sv-gap: var(--space-2);
+  --sv-change-background: var(--warning-bg); --sv-change-color: var(--warning)
+}
+header { border-bottom: var(--border) }
+main, .bar { max-width: var(--docs); margin: auto; padding: var(--space-4) var(--space-6) }
+.bar, .line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center }
+.bar strong { font-size: 19px; color: var(--ink) }
+.bar span { padding-left: var(--space-3); border-left: var(--border); margin-left: var(--space-2) }
+.bar .local, #matches, #version { margin-left: auto; border: 0; color: var(--muted); font-size: var(--small) }
+#version { margin-inline-end: var(--space-2) }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-8); align-items: start }
+.split > section:last-child { padding-inline-start: var(--space-8); border-left: var(--border) }
+h1, h2, .bill strong { margin: 0; color: var(--ink); line-height: var(--heading) }
+h1 { font-size: var(--title); letter-spacing: -.04em }
+h2 { font-size: 20px; margin-right: var(--space-2) }
+.title, .controls, .bill, nav { justify-content: space-between }
+.title { margin: var(--space-2) 0 var(--space-5); padding-bottom: var(--space-4); border-bottom: var(--border) }
+section > .line { margin-bottom: var(--space-3) }
+p, small { color: var(--muted); font-size: var(--small) }
+small { display: block }
+button, input, select { font: inherit; color: var(--ink); border: 1px solid var(--control-line);
+  border-radius: var(--radius); padding: 6px 10px; background: var(--paper); max-width: 100% }
+button, select, summary { cursor: pointer }
+input[type=search] { min-width: 10em; flex: 1 }
+#orders { max-width: min(22em, 100%) }
+button:enabled:hover { background: var(--hover); color: var(--pressed) }
+button:disabled { opacity: .5; cursor: default }
+button.primary { background: var(--blue); border-color: var(--blue); color: var(--paper) }
+button.primary:hover { background: var(--pressed); color: var(--paper) }
+button.danger { color: var(--danger) }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+section > details, .bill { background: var(--soft); padding: var(--space-3); border-radius: var(--radius); overflow: auto }
+.bill strong { font-size: 20px }
+.catalog { max-height: 54vh; overflow: auto; margin-bottom: var(--space-3); border-bottom: var(--border) }
+table:not(.sv-table) { width: 100%; border-collapse: collapse }
+.catalog :is(th,td), .summary :is(th,td) { padding: var(--space-2); border-bottom: var(--border); text-align: right }
+.catalog :is(th,td):first-child, .summary :is(th,td):first-child { text-align: left }
+#page { width: 6em }
+.catalog th { position: sticky; top: 0; background: var(--paper); box-shadow: var(--shadow) }
+.catalog button { color: var(--blue); white-space: nowrap }
+.catalog tr:hover { background: var(--soft) }
+#notice:not(:empty) { border-left: 3px solid var(--blue); background: var(--soft); margin-bottom: var(--space-3); padding: var(--space-2) }
+.sv-editor fieldset { border-color: var(--line) }
+.sv-editor .sv-table td input { width: 100%; min-width: 4em }
+.sv-sheet .sv-table td:nth-child(3) { width: 34% }
+@media (max-width: 990px) {
+  .split { grid-template-columns: minmax(0,1fr); gap: var(--space-4) }
+  .split > section:last-child { padding: var(--space-4) 0 0; border-left: 0; border-top: var(--border) }
+  .catalog { max-height: 36vh }
+}
+@media (max-width: 600px) {
+  main, .bar { padding: var(--space-3) }
+  .bar span:not(.local) { display: none }
+  .catalog :is(th,td) { padding: var(--space-1); font-size: var(--small) }
+  .catalog button { padding-inline: 6px }
+}
+.sv-sheet table td:nth-child(2) .sv-control { min-width: 2em; padding: var(--space-2) }
+.sv-sheet table td:nth-child(2) { width: 8% }
+.sv-sheet table td .sv-control input[type=text] { flex-basis: 3.8em; min-width: 3.8em; width: 3.8em }
+.sv-sheet table td details { padding: var(--space-1) }
+.sv-sheet table td .sv-control { gap: var(--space-1) }
+.sv-sheet .sv-table th:first-child { width: 17%; white-space: normal; overflow-wrap: anywhere }
+.sv-sheet .sv-table td .sv-control { min-width: 0 }
+.product { width: 100%; min-width: 0 }
+.product small { overflow-wrap: anywhere; padding: 0 var(--space-2) var(--space-1) }
+.sv-sheet table .sv-control .product input { min-width: 0; width: 100% }
+@media (max-width: 600px) {
+  .sv-sheet .sv-table { table-layout: fixed }
+  .sv-sheet .sv-table thead th:nth-child(2) { width: 11% }
+  .sv-sheet .sv-table thead th:nth-child(3) { width: 33% }
+  .sv-sheet .sv-table td { overflow-wrap: anywhere }
+  .sv-sheet .sv-table th, .sv-sheet .sv-table td .sv-control { padding: var(--space-1) }
+  .sv-editor .sv-table .sv-control input[type=text] { min-width: 3.2em; padding-inline: var(--space-1) }
+  .sv-sheet .sv-table .sv-control details { max-width: 100% }
+}

@@ -1,0 +1,20 @@
+@page "/"
+@using Microsoft.AspNetCore.Components.Web
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <base href="/" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orders &amp; inventory · Immutive</title>
+    <link rel="icon" href="immutive.png" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="@Assets["_content/Immutive.StructuralView.Blazor/editor.css"]" />
+    <link rel="stylesheet" href="@Assets["business.css"]" />
+    <ImportMap />
+</head>
+<body>
+    <Workspace @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>
