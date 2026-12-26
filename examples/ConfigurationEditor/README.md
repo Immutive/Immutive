@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
 
-**Change worker limits and queue allocations together, then save only a valid configuration.** This local Blazor Server example uses the public APIs of all four libraries.
+**Change worker limits and queue allocations together, then save only a valid configuration.** The Blazor Server and standalone WebAssembly hosts share the same editor and use the public APIs of all four libraries.
 
 [Orders & inventory](../BusinessDataManagement/) covers large catalogues and cross-order reservations. Import checks the saved revision even when undo restores the original settings.
 
@@ -21,7 +21,20 @@ Open the [editor](http://127.0.0.1:5129/). Use the language button to switch bet
 3. Select Previous save, then Next save. These controls navigate saved configurations. Undo and Redo operate on the draft. Select a queue by ID and move it. Saving changes the dispatch cycle. Changing only the capacity or a name skips that calculation.
 4. Export JSON downloads the saved settings. Import JSON immediately applies a valid file. If you select a file while typing, the editor keeps your changes in the draft. Save or reset pending edits before importing. Choose Cancel import while the file is being read to keep the current settings. A pending edit or save also cancels the import, even if Undo restores the original value.
 
-**Save keeps data in memory for this connection.** Export a file before reloading the page. History covers 20 saved changes and 40 draft edits. This local example uses synthetic data. It provides no authentication, shared storage, secret management or actual job execution.
+**Save keeps data in memory for this session.** Export a file before reloading the page. History covers 20 saved changes and 40 draft edits. This local example uses synthetic data. It provides no authentication, shared storage, secret management or actual job execution.
+
+## Run in the browser
+
+To run the same editor without an application server, publish the [WebAssembly host](Browser/) from this folder and serve its static files.
+
+```sh
+dotnet publish Browser -c Release -o Browser/bin/site
+python3 -m http.server 5130 --bind 127.0.0.1 --directory Browser/bin/site/wwwroot
+```
+
+Open the [browser editor](http://127.0.0.1:5130/) and try the steps above. Edits, history and file imports stay in the tab. Export JSON to transfer settings between hosts. Reloading discards unsaved and saved state alike.
+
+With Playwright and Chromium installed, run `python3 verify.py http://127.0.0.1:5130/` in another terminal. After loading the editor, the test takes the browser offline and runs the same checks as the server version. This does not test offline startup.
 
 ## JSON and limits
 

@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <SV>../../products/StructuralView/src</SV>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Browser/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(SV)/StructuralView.Blazor/StructuralView.Blazor.csproj" />
