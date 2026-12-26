@@ -16,7 +16,7 @@ class Policy(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        files = ["policy/development.md", ".agents/skills/immutive-development/SKILL.md"]
+        files = ["policy/development.md", "docs/quality.md", ".agents/skills/immutive-development/SKILL.md"]
         files += ["assurance/v1/" + f for f in p.QUALITY | {"origin.json"}]
         for prefix in ["", *("products/" + name + "/" for name in p.SOURCES)]:
             files += [prefix + f for f in ("AGENTS.md", ".github/pull_request_template.md")]
@@ -26,6 +26,11 @@ class Policy(unittest.TestCase):
             target = self.root / file
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(p.read(p.ROOT / file).replace(b"\n", b"\r\n"))
+
+    def test_quality_policy_must_remain_available_to_the_site(self):
+        (self.root / "docs/quality.md").rename(self.root / "docs/moved.md")
+        with self.assertRaisesRegex(ValueError, "quality.md"):
+            p.policy(self.data, self.root)
 
     def test_next_edition_needs_no_external_pin_or_code_change(self):
         document = self.root / "policy/development.md"

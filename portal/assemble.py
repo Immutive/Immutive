@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 from views import PRODUCTS, render
-from catalog import PROJECT, PROJECT_SV, prefix, stage
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, prefix, stage
 from releases_index import catalog
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -236,6 +236,21 @@ def stable_aliases(folder, name, versions):
             yield channel + "/" + route + "index.html", redirect(name, route, target)
 
 
+def policy_footer(path, *, copied=False):
+    # Old release generators and verified snapshots can still contain the pre-migration URL.
+    # Update only the shared footer in the staged copy, before computing the new inventory.
+    page = path.read_bytes()
+    body, start, tail = page.rpartition(b"<footer")
+    footer, end, rest = tail.partition(b"</footer>")
+    current = f'<a href="{QUALITY_POLICY}"'.encode()
+    legacy = b'<a href="https://github.com/Immutive/.github/blob/main/docs/quality.md"'
+    if copied and legacy in footer:
+        footer = footer.replace(legacy, current)
+        path.write_bytes(body + start + footer + end + rest)
+    require(start and end and footer.count(current) == 1 and legacy not in footer,
+            f"Invalid quality policy link in {path}")
+
+
 def entries(site, name, versions):
     folder = site / name
     (folder / "versions.json").write_text(json.dumps(versions))
@@ -332,7 +347,14 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
         refresh = [] if restore or previous and not product else [product] if product else [
             name for name in PRODUCTS[1:] if name not in selected]
         render(site, refresh, base=PROJECT, versions=versions, commit=commit, next_commits=sources)
+        for locale in ("", "ja"):
+            policy_footer(site / locale / "index.html")
+            policy_footer(site / "ValueCollections" / locale / "report/index.html")
         for name in PRODUCTS[1:]:
+            for version in versions[name]["versions"]:
+                for route in entry_routes(name):
+                    policy_footer(site / name / prefix(version) / route / "index.html",
+                                  copied=version != "next" or name not in refresh)
             if name in refresh:
                 (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=sources[name])))
             entries(site, name, versions[name])

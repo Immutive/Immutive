@@ -43,6 +43,7 @@ def policy(data, root=ROOT):
           and re.fullmatch("[0-9a-f]{40}", rule["commit"]), "Invalid policy pin")
     check(set(quality) == {"commit", "files"} and set(quality["files"]) == QUALITY
           and re.fullmatch("[0-9a-f]{40}", quality["commit"]), "Invalid quality origin")
+    check(read(root / "docs/quality.md").strip(), "Empty docs/quality.md")
     document = read(root / "policy/development.md").decode()
     check(document.startswith("# Immutive 共通開発方針\n"), "Invalid development policy")
     edition = re.search(r"^第([1-9][0-9]*)版(?:\s|$)", document, re.M)

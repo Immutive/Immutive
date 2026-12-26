@@ -60,6 +60,5 @@ def header(lang, home, other, product="", *, products, version=None, section="",
 def footer(lang, home, product=""):
     links = link(home + "#libraries", "製品一覧" if lang == "ja" else "Libraries")
     links += link("https://github.com/Immutive", "GitHub")
-    links += link("https://github.com/Immutive/.github/blob/main/docs/quality.md",
-                  "品質保証方針" if lang == "ja" else "Quality policy")
+    links += link(catalog.QUALITY_POLICY, "品質保証方針" if lang == "ja" else "Quality policy")
     return f'<footer class="wrap">{brand.footer_brand(home, product)}{links}</footer>'

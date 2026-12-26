@@ -7,6 +7,7 @@ from urllib.parse import urlsplit, unquote
 PROJECT = "/Immutive/"
 PROJECT_SV = "https://immutive.github.io" + PROJECT + "StructuralView/"
 REPO = "https://github.com/Immutive/Immutive"
+QUALITY_POLICY = REPO + "/blob/main/docs/quality.md"
 SOURCES = REPO + "/blob/main/products/"
 VC = SOURCES + "ValueCollections/"
 REPORT = VC + "docs/quality/1.0.2.md"
