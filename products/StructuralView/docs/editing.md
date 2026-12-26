@@ -128,6 +128,8 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 - **Business rules**　Declare the allowed quantity with the model’s `Range` attribute. For rules involving two fields, try [start and end times](../site/Scenarios/Case50.cs). See [validation before and after construction](design.md#validate-a-time-window).
 - **External state**　Your application checks stock and concurrent updates. A successful `TryBuild` does not authorize a save. Supply the [save callback](design.md#editing-an-immutable-shipment) to `CommitAsync`. The model it accepts and returns becomes the new reference.
 
+**Correct an incomplete price.** Change the price from `5m` to `6m`, type `-`, then enter `6.00`. The error clears. The default comparer treats the two prices as equal, so the draft keeps `6m`, just as it would if you entered `6.00` directly after `6`. If the number of decimal places matters, use [`WithComparer`](../tests/EditingContracts/Program.cs) to distinguish `6.00m` from `6m`.
+
 **Retry a failed write.** The [file example](../examples/EditingStorage/ShipmentFile.cs) uses `await edit.CommitAsync(store.SaveAsync)`. The application writes a separate file in the same directory before replacing the saved JSON. An I/O error leaves the draft available for retry. The [executable check](../tests/EditingContracts/ShipmentStorage.cs) reopens all 10,000 parcels and checks their original order even after the edited rows disappear from a filtered view. The sample assumes one writer. A shared store needs its own concurrency and authorization checks.
 
 ## Change the inputs or presentation
