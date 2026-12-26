@@ -13,8 +13,9 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
 {
     private static readonly string[] BudgetAxes = [nameof(Budget.Minimum), nameof(Budget.Capacity), nameof(Budget.Allocated)];
     private static readonly string[] StockAxes = ["OnHand", "Reserved", "Quantity"];
-    private static readonly MetadataReference[] References =
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+    private static readonly string[] Platform =
+        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+    private static readonly MetadataReference[] References = Platform
         .Where(file => Path.GetFileName(file) is "System.Runtime.dll" or "System.Private.CoreLib.dll"
             or "System.ComponentModel.Annotations.dll" or "Immutive.Invariants.dll" or "System.Collections.dll")
         .Select(file => MetadataReference.CreateFromFile(file)).ToArray();
@@ -124,8 +125,16 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
                 public static bool Accept(int x, int y, int z) => {{Name}}.TryCreate(x, y, z, out _, out _);
             }
             """;
+        return CompileReplay<Func<int, int, int, bool>>(code, "Replay");
+    }
+
+    internal static T CompileReplay<T>(string code, string entry, params string[] additional) where T : Delegate
+    {
         var tree = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.CSharp14));
-        var compilation = CSharpCompilation.Create($"Sample_{Guid.NewGuid():N}", [tree], References,
+        var references = additional.Length == 0 ? References : References.Concat(Platform
+            .Where(file => additional.Contains(Path.GetFileName(file)))
+            .Select(file => MetadataReference.CreateFromFile(file)));
+        var compilation = CSharpCompilation.Create($"Sample_{Guid.NewGuid():N}", [tree], references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 optimizationLevel: OptimizationLevel.Release, checkOverflow: false));
         CSharpGeneratorDriver.Create([new Immutive.Invariants.Generator.Factory().AsSourceGenerator()],
@@ -135,7 +144,7 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
         var result = generated.Emit(bytes);
         if (!result.Success || diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
             throw new InvalidOperationException(string.Join(Environment.NewLine, diagnostics.Concat(result.Diagnostics)));
-        var replay = Assembly.Load(bytes.ToArray()).GetType("Replay")!;
-        return replay.GetMethod("Accept")!.CreateDelegate<Func<int, int, int, bool>>();
+        var replay = Assembly.Load(bytes.ToArray()).GetType(entry)!;
+        return replay.GetMethod("Accept")!.CreateDelegate<T>();
     }
 }

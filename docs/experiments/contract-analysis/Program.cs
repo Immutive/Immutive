@@ -23,7 +23,8 @@ internal static class Experiment
     {
         if (args is ["--impact"]) { Impact.Run(); return; }
         if (args is ["--aggregate"]) { Aggregate.Run(); return; }
-        if (args.Length != 0) throw new ArgumentException("Expected no arguments, --impact or --aggregate.");
+        if (args is ["--presence"]) { Presence.Run(); return; }
+        if (args.Length != 0) throw new ArgumentException("Expected no arguments, --impact, --aggregate or --presence.");
         long allocated = GC.GetAllocatedBytesForCurrentThread();
         var watch = Stopwatch.StartNew();
         void Report(string phase)

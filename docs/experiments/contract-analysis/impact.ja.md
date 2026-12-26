@@ -109,3 +109,30 @@ for i in 1 2 3; do
   taskset -c 1 dotnet obj/out/bin/Contracts/release/Contracts.dll --aggregate
 done
 ```
+
+## 行数を調べる前に未初期化を除く
+
+**`ImmutableArray<T>.IsDefaultOrEmpty` を `Length` より前に評価する。** 未初期化と空はどちらも拒否するが、未初期化で先に長さを読むと `NullReferenceException` になる。入力を受け付けるかだけで制約の互換性を比べると、拒否が例外に変わったことを見落とす。
+
+[追試](Presence.cs)では [Settings.Accept](../../../examples/ConfigurationEditor/Model.cs) と [Book.Add](../../../examples/BusinessDataManagement/Ledger.cs) の行ループに入るまでを手でモデル化した。未初期化は記号 −1、空は 0、その他は 1〜`int.MaxValue`。先行条件で拒否・例外・未判定となったら後続の判定は使わない。設定は下書きとプールが存在し、注文は ID が正の未使用値で下書きが存在し顧客名が有効であれば、1〜32 行または 1〜100 行でそれぞれ明細検査に進む。
+
+- **式の証明**　短絡評価と独立した決定表で、明細検査に進む条件・例外・未判定の不一致は UNSAT 2 問。ここを通っても明細の妥当性や注文の成立は未確認。
+- **変更案の反例**　長さの上限検査を先にする場合、先行条件を通った未初期化配列でのみ拒否と例外が入れ替わる。SAT 2 問を C# の同じ配列操作で再現した。
+- **有限検査**　C# 71 件で受理 16、拒否 53、例外 2。すべて事前の期待値と一致した。先頭・末尾の null 行、空白・制御文字・単独サロゲート、40・60 文字とその直後、行数の境界を含む。注文では在庫不足が行数違反を隠さないよう各行に別商品を割り当て、拒否時には元の帳簿と同一参照であることも確認した。
+
+| 入力 | 観測 |
+|---|---|
+| 設定の下書きが null、またはプールが null で行も未初期化 | 拒否 |
+| 注文の非 nullable 引数に強制的に null を渡す | ID −1・0 と使用済み ID 1 は拒否。未使用 ID 1 は契約外の `NullReferenceException` |
+| 設定 v2 の JSON で queues を省略・null・空配列にする | [Documents.Import](../../../examples/ConfigurationEditor/Documents.cs) はいずれも拒否 |
+| 注文 JSON で Lines を省略・null・空配列にする | 省略は未初期化、空配列は長さ 0 として拒否。明示 null は復元時に `JsonException` |
+
+**範囲と限界**　設定は実装を参照し、注文は現行ソースから帳簿と関連する型を取り出し、既知の表示・解析用の型属性を除いて Invariants とともに .NET 11 で再コンパイルした。未知の型属性やプリプロセッサ指令を見つけた場合は中止する。注文の JSON は既定の復元と null 検査までを再現して帳簿に渡した。[Store](../../../examples/BusinessDataManagement/Store.cs) は null を事前に除き、復元エラーも不正データとして扱う。任意の C# 式の自動翻訳、文字列規則の全域証明、永続化層の証明は対象外。先行条件の真偽が不明なら未判定のままにし、ソルバーの UNKNOWN は検査を止める。実行時検査は維持する。
+
+**実アプリでの別検査**　.NET 10 の注文アプリの一時コピーで、空の SQLite に `Ledger.Save(0, Checks.For(1))` で1件保存し、正常な `orders.data` と `Store.Read(out _, true)` の帳簿を退避した。版は固定し、別接続から data だけを順に置換した。ルート null、顧客名 A で Lines を省略・null・空配列・[null] の計5件すべてで、強制再読込時に `InvalidDataException` を確認した。内部例外が `JsonException` になるのは Lines が null の場合だけ。通常読込は直前の正常な帳簿と同一参照を返し、元の JSON に戻した後の強制再読込で1件を復元できた。この手動検査は上の71件に含まない。
+
+`0d914cc` を基準に、上記と同じビルド手順で実行した。
+
+```sh
+taskset -c 3 dotnet obj/out/bin/Contracts/release/Contracts.dll --presence
+```
