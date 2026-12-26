@@ -39,3 +39,9 @@ python3 sessions.py  # Linux, six browser sessions
 [Snapshot measurements (Japanese)](../ConfigurationEditor/comparison.ja.md#設定と注文の行の再構築) show conversion costs and how many unchanged rows each approach shares.
 
 The optional Python test uses Playwright and Chromium. It starts the Release build on loopback with a temporary database. The model comparison uses an ordinary immutable C# record as its control. [Results](results.ja.md) distinguish model cost, SQLite transactions and browser response. No new CI or production package is required.
+
+## Check browser storage locally
+
+[Run the SQLite storage probe](storage.ja.md) to round-trip a synthetic order through a private browser profile and the existing .NET server. The probe requires a local copy of the pinned SQLite archive. It runs independently of the ordering UI. Use the Server app above for stock checks and multi-session editing.
+
+The server now stops writes when the signed 64-bit revision counter is exhausted. Existing orders remain readable. A new save, update, deletion or history write cannot wrap the revision or change the current order.

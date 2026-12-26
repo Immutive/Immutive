@@ -135,6 +135,21 @@ BDN の `MemoryDiagnoser` は測定操作のマネージドメモリ割り当て
 
 `retained --profile competitive-dictionary` は同じ手順を辞書 7 実装へ適用します。最新のみ／初期版＋64 回の更新結果の 14 条件を別プロセスで測り、各 5 サンプルを取得します。ルート配列には不変の結果だけを保持します。一時的な Builder やコピーは割り当て量へ含まれますが、保持対象へ意図的に残しません。列・集合の競合保持量は未実装なので、そのプロファイルでの retained 指定はエラーにします。
 
+## 辞書差分の実験（#17）
+
+通常 CI とは別に `products/ValueCollections` から実行します。
+
+```sh
+dotnet build benchmarks/Immutive.ValueCollections.Benchmarks -c Release
+DOTNET_TieredCompilation=0 dotnet benchmarks/Immutive.ValueCollections.Benchmarks/bin/Release/net10.0/Immutive.ValueCollections.Benchmarks.dll --dictionary-diff
+```
+
+CSV で単一の永続辞書、64 分割の全走査、**同じ 64 分割で共有された区画を省く方式**を比較します。省略の効果は後者 2 方式で判断します。単一辞書のコンストラクターと分割時の Builder では構築コストも変わります。同一参照なら全方式で走査を省きます。比較器のハッシュを符号なし整数として分割数で割った余りに振り分けるのは、この実験だけです。
+
+連番 4,096 件と 65,536 件で、同一参照（`same`）、64 件を 1・8・64 区画に配置した変更（`one`・`eight`・`spread`）、更新・削除・追加を各 8 件（`mixed`）、全件変更（`dense`）、`one` と同じ変更後の内容を独立入力から再構築する場合（`rebuilt`）を比べます。各方式で 1 回の予備実行後、順番を入れ替えて 9 回測定し、毎回、走査件数の期待値と独立した単一辞書の全走査結果に照合します。走査件数には区画の参照比較や検索内部の処理を含めません。未変更区画の共有が残る場合に限り走査を省けます。
+
+時間（µs）と現スレッドの割り当て（B）は構築、一括変更または再構築、ソート済み差分の生成までを含みます。保持量は変更前後と結果を保持した強制 GC 後の管理ヒープ増分です。準備済み入力とネイティブメモリは対象外で、ピーク使用量は分かりません。ばらつきがあるため同一環境の中央値と範囲で比較します。測定は整数の既定等価性に限定し、追加・削除、キーや値の代表値、比較器の参照不一致の拒否は `DictionaryDiffExperiment` で検査します。辞書差分の公開 API は未採用です。
+
 ## 出力
 
 `artifacts/benchmarks/` にコミット・作業ツリー・ランタイムの情報、ログ、検出したメソッド、`dry/` と `measurement/<profile>/` の BDN レポート、`retained/` の条件別 JSON と `summary.json` を保存します。CI は失敗時も成果物をアップロードし、30 日間保持します。測定コミット、ランタイム、ハードウェア、入力、操作単位、BDN の信頼区間・警告・割り当て列を合わせて確認してください。結論や過去の比較は Issue・PR に記録します。

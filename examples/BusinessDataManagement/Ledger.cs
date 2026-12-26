@@ -79,6 +79,7 @@ internal sealed class Ledger
         return "Another session saved changes. Reload stock to keep your edits if this order is unchanged.";
     }
 
+    private const string Exhausted = "Revision limit reached. The database is read-only.";
     private const string Unavailable = "Storage unavailable. Check the database and retry.";
     private readonly Store store;
     private readonly List<Change> changes = [];
@@ -115,6 +116,7 @@ internal sealed class Ledger
     internal string? Save(long id, Draft draft)
     {
         if (id != 0 && !Current.Orders.ContainsKey(id)) return "Order not found.";
+        if (id == 0 && Version == long.MaxValue) return Exhausted;
         if (id == 0) id = checked(Version + 1);
         var error = Current.Without(id).Add(store.Catalog, id, draft, out var next);
         if (error != null) return error;
@@ -154,6 +156,8 @@ internal sealed class Ledger
 
     private string? Publish(long id, Book next)
     {
+        // Reject before SQLite promotes version + 1 to REAL and invalidates future reads.
+        if (Version == long.MaxValue) return Exhausted;
         try
         {
             if (!store.Write(Version, id, next))
