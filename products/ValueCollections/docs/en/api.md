@@ -131,6 +131,23 @@ Deque, MultiMap, and priority queue expose their own immutable operations and re
 
 Equivalent priorities share a FIFO bucket. Its first priority remains the representative until the bucket becomes empty, including after the first element is dequeued. Constructors, immutable updates, bulk updates, and builders use the same rule. `Peek` and enumeration return this representative, which can differ from the original spelling of an equivalent input priority. Enqueuing into a newly created bucket selects a new representative.
 
+## Group order and multiplicity (development version)
+
+Use Lookup to preserve order and duplicates per key, MultiMap for distinct values per key, or MultiSet to compare frequencies without grouping by a separate key.
+
+```csharp
+string[] items = ["A1", "B2", "A1"];
+var groups = items.ToValueLookup(x => x[0]);
+ReadOnlySpan<string> group = groups['A'].AsSpan(); // ["A1", "A1"]
+IValueMultiSet<string> bag = items.ToValueMultiSet();
+int copies = bag.CountOf("A1"); // 2
+```
+
+- `IValueLookup<TKey,T>` implements `ILookup<TKey,T>`. Key order is unspecified and ignored in equality. Null keys are supported. Missing keys return an empty list. Remove drops the first match and removes empty groups. RemoveKey drops the whole group.
+- The concrete `ValueLookup` indexer returns a `ValueArray<T>`. AsSpan views the current snapshot without copying. Elements are not deep-copied. Updates copy the affected group. Use ValueLookupBuilder for repeated appends. Each Build copies all groups.
+- `IValueMultiSet<T>` counts all occurrences in Count and equivalence classes in DistinctCount. Enumeration repeats each first representative by frequency in unspecified order. Remove drops one occurrence. Adding beyond Int32.MaxValue throws OverflowException.
+- Both domains include comparer identity in equality. The first key spelling survives updates. Projection defaults to the target element type's default comparer. External implementations can delegate hashing to a built-in snapshot with matching policies.
+
 ## Enumeration
 
 Generic and nongeneric enumeration observe the same immutable snapshot. Sequence domains enumerate in their documented order; ordered dictionaries retain insertion order, and sorted representations use their ordering comparer. Unordered set/map enumeration has no shared order across representations. Independently obtained enumerators can traverse the same snapshot independently.

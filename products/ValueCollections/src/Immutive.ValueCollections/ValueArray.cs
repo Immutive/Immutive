@@ -9,6 +9,9 @@ namespace Immutive.ValueCollections;
 public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
 {
     private readonly ImmutableArray<T> items;
+    /// <summary>Views this snapshot without copying. The elements themselves are not deep-frozen.</summary>
+    public ReadOnlySpan<T> AsSpan() => items.AsSpan();
+
     private HashCache hashCache;
     /// <summary>Gets the element equality comparer; its reference identity is part of the value domain.</summary>
     public IEqualityComparer<T> ElementComparer { get; }
