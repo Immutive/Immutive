@@ -92,6 +92,22 @@ The first two calls succeed. For express delivery without a date, `accepted` is 
 
 Rules receive unnamed enum values and flag combinations unchanged. This example rejects unknown services with `_ => false`.
 
+### Keep an omitted field or clear it explicitly {#draft}
+
+To switch an express shipment to standard delivery and clear its date, edit a draft in your application. The draft can hold incomplete input while the original `Dispatch` stays valid.
+
+{{code:dispatchDraft}}
+
+Start with the current values. Each time the user submits the form, pass the complete draft to `TryCreate` once.
+
+{{code:dispatchUpdate}}
+
+- `retained` sets `Method` to its default value, `Service.Standard`. Omitting `ShipDate` keeps February 29.
+- `cleared` explicitly sets the date to `null`. Express delivery still needs a date, so `canClear` is false and `invalid` is null.
+- Changing the method on that draft makes both edits valid together. Replace the original with `replacement` only when `changed` is true.
+
+For a partial JSON request, check which fields were supplied before applying the edits. A nullable value alone cannot distinguish an absent field from an explicit `null`.
+
 ## Change a window and its deadline together {#plan}
 
 A window can be valid on its own and still end after the promised deadline. Put that rule on the parent. Declare the following model alongside `DeliveryWindow` and `Dispatch`.

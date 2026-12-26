@@ -40,6 +40,10 @@ public sealed partial record Dispatch
 }
 // </snippet>
 
+// <snippet dispatchDraft>
+internal readonly record struct DispatchDraft(Service Method, DateOnly? ShipDate);
+// </snippet>
+
 // <snippet planModel>
 [GenerateInvariantFactory]
 public sealed partial class DeliveryPlan
@@ -128,6 +132,25 @@ internal static class Program
             issues[0].GetMessage(en) != "CanShip" ||
             Dispatch.TryCreate((Service)42, express.ShipDate, out _, out _))
             throw new InvalidOperationException("Express needs a date and every service must be known.");
+
+        // <snippet dispatchUpdate>
+        var draft = new DispatchDraft(express.Method, express.ShipDate);
+        var retained = draft with { Method = default };
+        var cleared = draft with { ShipDate = null };
+        bool canClear = Dispatch.TryCreate(cleared.Method, cleared.ShipDate,
+            out var invalid, out var reasons);
+
+        var both = cleared with { Method = default };
+        bool changed = Dispatch.TryCreate(both.Method, both.ShipDate,
+            out var replacement, out var remaining);
+        // </snippet>
+
+        if (retained.Method != Service.Standard || retained.ShipDate != new DateOnly(2028, 2, 29) ||
+            canClear || invalid is not null ||
+            reasons is not [{ Code: "CanShip", Members: ["Method", "ShipDate"] }] ||
+            !changed || replacement is not { Method: Service.Standard, ShipDate: null } ||
+            remaining.Count != 0 || express.Method != Service.Express || express.ShipDate != new DateOnly(2028, 2, 29))
+            throw new InvalidOperationException("Keep omitted values and validate the complete draft on each attempt.");
 
         // <snippet planUpdate>
         var plan = DeliveryPlan.Create(standard, window, 20);
