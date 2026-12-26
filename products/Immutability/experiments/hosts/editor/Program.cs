@@ -7,10 +7,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
-if (args is not ([_] or [_, "--measure" or "--control" or "--scale" or "--cancel" or "--profile"
+if (args is not ([_] or [_, "--measure" or "--control" or "--dispatch" or "--scale" or "--cancel" or "--profile"
                             or "--shared" or "--shared-profile" or "--callbacks" or "--documents"]))
     throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --control, " +
-        "--scale, --cancel, --profile, --shared, --shared-profile, --callbacks or --documents.");
+        "--dispatch, --scale, --cancel, --profile, --shared, --shared-profile, --callbacks or --documents.");
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -94,8 +94,8 @@ try
             await Reanalysis.Documents(template, analyzers);
         else if (args[1] == "--profile")
             await Reanalysis.Profile(template, analyzers);
-        else if (args[1] is "--measure" or "--control")
-            await Reanalysis.Measure(template, analyzers, 1000, 20, args[1] == "--control");
+        else if (args[1] is "--measure" or "--control" or "--dispatch")
+            await Reanalysis.Measure(template, analyzers, 1000, 20, args[1]);
         else
             foreach (int size in new[] { 100, 1000, 5000 })
                 await Reanalysis.Measure(template, analyzers, size, 4);

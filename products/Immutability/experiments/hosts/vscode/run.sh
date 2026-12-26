@@ -25,6 +25,8 @@ for version in "${IMM_EDITOR_CODE_VERSION:-}" "${IMM_EDITOR_CSHARP_VERSION:-}"; 
 done
 release=${IMM_EDITOR_CODE_VERSION:-latest}
 csharp=ms-dotnettools.csharp${IMM_EDITOR_CSHARP_VERSION:+@$IMM_EDITOR_CSHARP_VERSION}
+trace=()
+if [[ ${IMM_EDITOR_CLOSED:-} == 1 ]]; then trace=(--log ms-dotnettools.csharp:trace); fi
 curl -fsSL --retry 3 --max-time 150 "https://update.code.visualstudio.com/$release/linux-x64/stable" -o "$tmp/code.tgz"
 tar -xzf "$tmp/code.tgz" -C "$tmp"
 code="$tmp/VSCode-linux-x64/bin/code"
@@ -60,7 +62,7 @@ PY
   # The CLI wrapper can return before the test host is ready. Wait on Electron.
   # Keep the selected SDK on PATH when launching Electron from a non-login shell.
   VSCODE_CLI=1 timeout --kill-after=10s 300s xvfb-run -a "$electron" --user-data-dir "$profile" --extensions-dir "$extensions" \
-    --disable-gpu --no-sandbox --disable-workspace-trust --skip-welcome --skip-release-notes \
+    "${trace[@]}" --disable-gpu --no-sandbox --disable-workspace-trust --skip-welcome --skip-release-notes \
     --extensionDevelopmentPath="$here" --extensionTestsPath="$here/test.js" "$work" \
     2>&1 | tee "$results/editor-$n.log"
   status=${PIPESTATUS[0]}

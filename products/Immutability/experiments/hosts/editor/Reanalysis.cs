@@ -14,7 +14,7 @@ internal static partial class Reanalysis
     static readonly string[] Types = ["double[]", "IReadOnlyList<double>", Clean];
 
     public static async Task Measure(Project template, ImmutableArray<DiagnosticAnalyzer> analyzers,
-        int models, int rounds, bool controlOnly = false)
+        int models, int rounds, string mode = "--scale")
     {
         int parents = models / 20;
         var generated = (await template.GetSourceGeneratedDocumentsAsync()).Single();
@@ -22,7 +22,8 @@ internal static partial class Reanalysis
         using var baseline = new AdhocWorkspace();
         using var measured = new AdhocWorkspace();
         var control = Open(baseline, template, marker, models, parents);
-        var package = Open(measured, template, controlOnly ? marker : null, models, parents);
+        var package = Open(measured, template, mode == "--control" ? marker : null, models, parents);
+        if (mode == "--dispatch") analyzers = [new DispatchProbe(analyzers.Single())];
         var rows = new List<object>();
         for (int round = -2; round < rounds; round++)
         {
@@ -31,12 +32,30 @@ internal static partial class Reanalysis
             {
                 var first = await Edit(controlFirst ? control : package, i, analyzers, parents);
                 var second = await Edit(controlFirst ? package : control, i, analyzers, parents);
+                if (analyzers[0] is DispatchProbe probe && probe.TakeCount() != models)
+                    throw new InvalidOperationException("Expected a named-type callback for every model.");
                 if (round >= 0)
                     rows.Add(new { round, type = Types[i], controlFirst,
                         control = controlFirst ? first : second, package = controlFirst ? second : first });
             }
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { models, parents, rows }));
+        Console.WriteLine(JsonSerializer.Serialize(new { mode, models, parents, rows }));
+    }
+
+    // Same generator, descriptors, analysis driver and symbol registration, but no rules.
+    // This isolates host overhead. It is not a functioning immutability check.
+    sealed class DispatchProbe(DiagnosticAnalyzer analyzer) : DiagnosticAnalyzer
+    {
+        private int count;
+        public int TakeCount() => Interlocked.Exchange(ref count, 0);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => analyzer.SupportedDiagnostics;
+        public override void Initialize(AnalysisContext context)
+        {
+            context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+            context.EnableConcurrentExecution();
+            context.RegisterCompilationStartAction(start =>
+                start.RegisterSymbolAction(_ => Interlocked.Increment(ref count), SymbolKind.NamedType));
+        }
     }
 
     // Isolate repeated references within one root. Run fresh analyzer drivers
@@ -203,7 +222,7 @@ internal static partial class Reanalysis
         return (workspace, doc.Id);
     }
 
-    internal record Sample(double Milliseconds, long AllocatedBytes, int Warnings);
+    internal record Sample(double Milliseconds, long AllocatedBytes, int Warnings, double CpuMilliseconds);
 
     static async Task<(Document before, TextChange change, SourceText old)> Prepare(
         (Workspace workspace, DocumentId id) target, int index)
@@ -230,6 +249,7 @@ internal static partial class Reanalysis
         var (workspace, id) = target;
         var (before, change, old) = await Prepare(target, index);
         var measure = before.Project.AnalyzerReferences.Count != 0;
+        var cpu = Environment.CpuUsage.TotalTime;
         var bytes = GC.GetTotalAllocatedBytes(true);
         var clock = Stopwatch.StartNew();
         var compilation = (await Apply(workspace, before, change, old))!;
@@ -237,9 +257,10 @@ internal static partial class Reanalysis
                                   : compilation.GetDiagnostics();
         clock.Stop();
         var allocated = GC.GetTotalAllocatedBytes(true) - bytes;
+        var elapsedCpu = Environment.CpuUsage.TotalTime - cpu;
 
-        var count = await Verify(workspace, id, diagnostics, index, parents, measure);
-        return new Sample(clock.Elapsed.TotalMilliseconds, allocated, count);
+        var count = await Verify(workspace, id, diagnostics, index, parents, measure && analyzers[0] is not DispatchProbe);
+        return new Sample(clock.Elapsed.TotalMilliseconds, allocated, count, elapsedCpu.TotalMilliseconds);
     }
 
     static async Task<int> Verify(Workspace workspace, DocumentId id, ImmutableArray<Diagnostic> diagnostics,
