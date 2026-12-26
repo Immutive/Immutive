@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from assemble import Links, PRODUCTS, entry_routes, read, verify
-from catalog import PROJECT, PROJECT_SV, has_sv, prefix, stage as channel
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 
 
@@ -55,6 +55,11 @@ def serve(site, published=False):
 def check_page(page, lang, screens, name):
     expect(page.locator("html")).to_have_attribute("lang", lang)
     expect(page.locator("h1")).to_be_visible()
+    if name not in ("StructuralView", "search"):
+        label = "品質保証方針" if lang == "ja" else "Quality policy"
+        policy = page.locator("footer").get_by_role("link", name=label, exact=True)
+        expect(policy).to_be_visible()
+        expect(policy).to_have_attribute("href", QUALITY_POLICY)
     page.evaluate("document.fonts.ready")
     expect(page.locator("h1")).to_have_css("color", "rgb(16, 26, 50)")
     expect(page.locator("header")).to_have_css("position", "sticky")

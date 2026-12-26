@@ -123,6 +123,37 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Preserve"):
             production.preflight(another, self.commit, fetch)
 
+    def test_fresh_page_with_retired_policy_link_fails_before_handoff(self):
+        legacy = "https://github.com/Immutive/.github/blob/main/docs/quality.md"
+        footer = f'<footer><a href="{legacy}">Quality policy</a></footer>'
+        with patch.object(views, "footer", return_value=footer), self.assertRaisesRegex(ValueError, "quality policy"):
+            self.build()
+        self.assertFalse(self.target.exists())
+
+    def test_quality_policy_in_current_and_reused_footers(self):
+        current = "https://github.com/Immutive/Immutive/blob/main/docs/quality.md"
+        legacy = "https://github.com/Immutive/.github/blob/main/docs/quality.md"
+        self.versions["Invariants"]["1.0.0"] = "d" * 40
+        with patch.object(history, "generate", side_effect=views.render_product):
+            source = self.build()
+        old = {}
+        for locale, label in (("", "Quality policy"), ("ja/", "品質保証方針")):
+            for route in (locale, f"ValueCollections/{locale}report/",
+                          f"ValueCollections/next/{locale}api/", f"Invariants/v/1.0.0/{locale}"):
+                path = Path(route) / "index.html"
+                html = (source / path).read_text()
+                self.assertIn(f'<a href="{current}">{label}</a>', html.partition("<footer")[2])
+                if "/next/" in route or "/v/" in route:
+                    old[path] = html.replace(current, legacy)
+                    self.reindex(source / path, old[path])
+        target = self.root / "updated"
+        assemble.build(target, releases=self.index, cache=self.cache, reuse_site=source,
+                       reuse_product=assemble.PRODUCTS)
+        production.verify(target)
+        for path, original in old.items():
+            self.assertEqual((target / path).read_text(), original.replace(legacy, current))
+            self.assertEqual((source / path).read_text(), original)
+
     def test_reuse_release_html_and_reject_tampered_cache(self):
         self.versions["Immutability"] = {"1.0.0-preview.2": "b" * 64}
         self.versions["ValueCollections"] = {"2.0.0-preview.1": "d" * 40, "1.9.0": "e" * 40}
