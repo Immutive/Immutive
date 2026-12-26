@@ -18,6 +18,11 @@ internal static partial class Program
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
+        if (args is ["--measure-grid"])
+        {
+            MeasureGridChange(10000);
+            return;
+        }
         var shipment = new Shipment(new(10, 20), [new(7, 5m, 2), new(8, 6m, 1)], 1m, "Box");
         var session = Shipment.StructureSchema.BeginEdit(shipment);
         var price = session.FieldId(Shipment.StructureFields.Parcels.All().Price);
@@ -89,6 +94,7 @@ internal static partial class Program
             Exercise(CheckAutomationClient);
             Exercise(() => CheckOrderTransfer(args.Contains("--clipboard")));
             Exercise(CheckHeaders);
+            Exercise(() => MeasureGridChange(50));
             Exercise(() => MeasureDesktop(50));
             Exercise(() => MeasureDesktop(10000));
             Exercise(CheckSeconds);

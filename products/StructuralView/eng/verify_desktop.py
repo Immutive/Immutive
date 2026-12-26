@@ -34,7 +34,9 @@ def check_libraries(app, packages, version, invariants_version):
                 raise ValueError(f"Windows Playground の {name}.dll が候補版と一致しません。")
 
 
-def verify(packages, version, *, clipboard=False, publish=None, invariants_version=None):
+def verify(packages, version, *, clipboard=False, publish=None, invariants_version=None, measure_grid=False):
+    if measure_grid and os.name != "nt":
+        raise RuntimeError("--measure-grid requires Windows to run both grids")
     with TemporaryDirectory() as folder:
         root = Path(folder)
         feed = root / "feed"
@@ -72,6 +74,8 @@ def verify(packages, version, *, clipboard=False, publish=None, invariants_versi
             check_libraries(dll.parent, packages, version, invariants_version)
             if os.name == "nt":
                 subprocess.run([*command, "--check", *flags], cwd=root, env=env, check=True, timeout=90)
+                if measure_grid:
+                    subprocess.run([*command, "--measure-grid"], cwd=root, env=env, check=True, timeout=90)
         if publish is not None:
             # Resolve the Windows runtime in the same project, isolated feed and package cache.
             app = root / "publish"
@@ -89,5 +93,5 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         feed = Path(folder)
         version, hashes = pack_set(ROOT, feed)
-        verify(feed, version, clipboard="--clipboard" in sys.argv)
+        verify(feed, version, clipboard="--clipboard" in sys.argv, measure_grid="--measure-grid" in sys.argv)
         verify_hashes(feed, hashes)

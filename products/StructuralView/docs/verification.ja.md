@@ -77,6 +77,14 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 [表の抽出の計測](../tests/EditingContracts/RowViewContracts.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid` で実行します。50 件と 1 万件で単価を絞り込み、単価と数量で並べ、数量別にまとめます。型付きの固定条件とヘッダー操作で行キー・順序・件数を含む見出しの一致を確認してから、1 回あたりの時間と割り当てを比較します。行の抽出後、全件の単価と数量をセルにバインドして表示用の文字列にする処理も別に計測します。UI の描画とクリップボードは計測に含みません。
 
+Windows で [1 セル変更の影響](../examples/DesktopPlayground/MeasureGridChange.cs)を調べるには、製品のルートで `python eng/verify_desktop.py --measure-grid` を実行します。通常の `--check` では 50 件で選択と診断を検査します。追加の計測は .NET 10・11 それぞれで別プロセスを起動し、同じ下書きの 1 万件を WinForms と WPF で表示します。
+
+単価が 5000 を超える荷物を単価の降順に並べ、ID 10000 を選択します。数量を 2 にすると先頭のまま合計が 20000 に変わります。単価を 9998.5 にすると先頭は 9999、10000、9998 の順になり、選択と数量の診断は ID 10000 に残ります。単価を 5000 にすると 4999 件になり、元の選択はコピーできず、`TryReveal` も別の行に移動しません。保存順は変わりません。
+
+- `visits` は `Set` の呼び出し中、列の条件を適用する前に各表のホスト条件が呼ばれた回数です。この条件は全行を許可します。セルの読み取り回数や描画回数は含めません。`Set` は同期更新の総時間です。`Changed` が 1 回だけ発生することを確認し、括弧内には WinForms、WPF の順に各表の通知処理を挟む購読者間の時間を示します。最初の表には共通の検証時間が含まれ得ます。
+- 更新後に WinForms の `Refresh` とその間のデータセルの `CellPainting` 回数、WPF の `UpdateLayout`、その後ディスパッチャーが `ApplicationIdle` の処理に到達するまでの時間を順に記録します。合成や実画面への表示時間は測れません。
+- `Project` は順位変更後の同じ下書きで、条件なし、並べ替えのみ、絞り込みのみ、両方を表から独立して各 1 回予備実行し、次の 1 回を計測します。全件のキーと順序を照合します。各条件は処理全体の時間で、`Set` の内訳には使えません。
+
 ブラウザーの応答は製品ルートで `python site/build.py --components` を実行し、[手動計測](../site/measure_grid.py)を `python site/measure_grid.py --rounds 9` で開始します。比較元には別途生成したディレクトリを `--pages artifacts/pages-before` で指定します。Chromium で荷物 1 万件を 50 件ずつ表示し、ページ移動、並べ替え、抽出、リセット後の表示中の 50 件の単価、方向、ページ数を照合します。予備 2 周を除き、クリックまたは変更イベントから DOM の更新と 2 回目の描画コールバックまでをミリ秒で記録します。実機の画面表示や読み上げの遅延は測れません。
 
 [表の操作の検証](https://github.com/Immutive/Immutive/issues/11)で、変更前 A（`76a8e8d`）と値選択対応後 B を A、B、B、A の順に計測しました。Linux x64、Xeon Platinum 8573C の仮想 CPU 2 個、SDK 11.0.101、.NET 10 Release WASM、ヘッドレス Chromium 156.0.8078.79、英語、1366 × 900。各回は新しいブラウザーで 9 周し、操作ごとに計 18 回の DOM 更新と描画コールバックまでの中央値を「DOM / 描画（描画の最小–最大）」で示します。
