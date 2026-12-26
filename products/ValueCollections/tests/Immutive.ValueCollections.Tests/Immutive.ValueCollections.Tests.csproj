@@ -7,6 +7,7 @@
     <TestingPlatformDotnetTestSupport>false</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../benchmarks/Immutive.ValueCollections.Benchmarks/DictionaryDiffModel.cs" Link="DictionaryDiffModel.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
