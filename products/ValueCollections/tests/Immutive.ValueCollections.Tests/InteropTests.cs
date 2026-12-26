@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+#if NET10_0_OR_GREATER
 using System.Text.Json;
+#endif
 using Xunit;
 
 namespace Immutive.ValueCollections.Tests;
@@ -49,6 +51,7 @@ public class InteropTests
         Assert.Equal(0L, delta);
     }
 
+#if NET10_0_OR_GREATER
     public class RejectAccess : System.Reflection.DispatchProxy
     {
         protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
@@ -62,6 +65,7 @@ public class InteropTests
         Assert.False(list.TryGetSpan(out var span));
         Assert.True(span.IsEmpty);
     }
+#endif
 
     [Fact]
     public void ProjectionRunsOnceAndPreservesExplicitPolicy()
@@ -101,6 +105,7 @@ public class InteropTests
         Assert.Equal(2, bag.Build().CountOf(2));
     }
 
+#if NET10_0_OR_GREATER
     [Fact]
     public void JsonRoundTripsBothDeclaredTypesAndPolicyIdentity()
     {
@@ -145,6 +150,7 @@ public class InteropTests
         Assert.Equal(new[] { 1, 2 }, Assert.Single(round).ToArray());
         Assert.False(round.Equals(values)); // byte[] uses reference equality.
     }
+#endif
 
     [Fact]
     public void FailureKeepsOnlyTheSuccessfullyReadPrefix()

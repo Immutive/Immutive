@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Xunit;
 using Bucket = Immutive.ValueCollections.ValueDictionary<int, int>;
 
@@ -70,12 +71,12 @@ public class DictionaryDiffExperiment(Xunit.Abstractions.ITestOutputHelper outpu
     // 工程ごとの測定値はテスト出力に残し、経過時間を合否条件にしない。
     private TResult Measure<TResult>(string phase, Func<TResult> action)
     {
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var start = Stopwatch.GetTimestamp();
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         var result = action();
         long delta = GC.GetAllocatedBytesForCurrentThread() - bytes;
-        var time = System.Diagnostics.Stopwatch.GetElapsedTime(start);
-        output.WriteLine($"{phase}: {time.TotalMicroseconds:F1} us, {delta} B");
+        double microseconds = (Stopwatch.GetTimestamp() - start) * 1_000_000d / Stopwatch.Frequency;
+        output.WriteLine($"{phase}: {microseconds:F1} us, {delta} B");
         return result;
     }
 
@@ -115,7 +116,7 @@ public class DictionaryDiffExperiment(Xunit.Abstractions.ITestOutputHelper outpu
         var result = Measure("partition diff", () => Diff(before, after));
         Assert.Equal(expected, result.Changes);
         Assert.Equal(visits, result.Visits);
-        Assert.Equal(touched, before.Zip(after).Count(pair => !ReferenceEquals(pair.First, pair.Second)));
+        Assert.Equal(touched, before.Zip(after, (a, b) => !ReferenceEquals(a, b)).Count(changed => changed));
 
         var rebuilt = Measure("rebuild", () => after.Select(b => new Bucket(b.ToArray())).ToArray());
         var again = Measure("rebuilt diff", () => Diff(before, rebuilt));

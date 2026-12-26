@@ -17,13 +17,13 @@ public class GroupedValueTests
         var policy = new CollisionPolicy();
         string[] items = ["X", "x", "y"];
         var bag = items.ToValueMultiSet(policy);
-        var other = items.Reverse().ToValueMultiSet(policy);
+        var other = Enumerable.Reverse(items).ToValueMultiSet(policy);
         Assert.True(bag.Equals(other));
         Assert.Equal(bag.GetHashCode(), other.GetHashCode());
         Assert.Equal(2, bag.CountOf("X"));
         Assert.False(bag.Equals(items.ToValueMultiSet(new CollisionPolicy())));
         var groups = items.ToValueLookup(x => x, policy, policy);
-        Assert.True(groups.Equals(items.Reverse().ToValueLookup(x => x, policy, policy)));
+        Assert.True(groups.Equals(Enumerable.Reverse(items).ToValueLookup(x => x, policy, policy)));
         Assert.False(groups.Equals(items.ToValueLookup(x => x, policy, new CollisionPolicy())));
         Assert.Equal(2, groups.Count);
         Assert.True(ValueMultiSet<string>.Empty.Add("a").Remove("a").Equals(ValueMultiSet<string>.Empty));
@@ -65,7 +65,7 @@ public class GroupedValueTests
             .ToValueLookup(p => p.Key, p => p.N, policy);
         Assert.True(x.Equals(y));
         Assert.Equal(x.GetHashCode(), y.GetHashCode());
-        Assert.False(x.Equals(input.Reverse().ToValueLookup(p => p.Key, p => p.N, policy)));
+        Assert.False(x.Equals(Enumerable.Reverse(input).ToValueLookup(p => p.Key, p => p.N, policy)));
         Assert.False(x.Equals(input.ToValueLookup(p => p.Key, p => p.N)));
         Assert.False(x.Remove(null, 2).Contains(null));
         Assert.False(x.RemoveKey("A").Contains("a"));
@@ -203,7 +203,7 @@ public class GroupedValueTests
             var data = Enumerable.Range(0, 6).Select(_ => { int item = n % 3; n /= 3; return item; }).ToArray();
             var lookup = data.ToValueLookup(i => i % 2);
             var bag = data.ToValueMultiSet();
-            var reverse = data.Reverse().ToValueMultiSet();
+            var reverse = Enumerable.Reverse(data).ToValueMultiSet();
             Assert.True(bag == reverse);
             Assert.True(bag == ValueMultiSet.Create<int>(data));
             Assert.Equal(reverse.GetHashCode(), bag.GetHashCode());
