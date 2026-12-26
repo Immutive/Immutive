@@ -125,6 +125,76 @@ public class GroupedValueTests
     }
 
     [Fact]
+    public void BulkCountsKeepFirstRepresentativesAcrossCollisions()
+    {
+        var policy = new CollisionPolicy();
+        var first = new string('X', 2);
+        string[] items = [first, "y", "xx", "Y", "XX", "z", "y", "xX"];
+        int reads = 0;
+        IEnumerable<string> Once()
+        {
+            Assert.Equal(1, ++reads);
+            foreach (var item in items) yield return item;
+        }
+        var bag = Once().ToValueMultiSet(policy);
+        var builder = new ValueMultiSetBuilder<string>(policy);
+        builder.AddRange(items);
+        Assert.True(bag.Equals(builder.Build()));
+        Assert.Same(policy, bag.ElementComparer);
+        Assert.Same(bag, bag.ToValueMultiSet());
+        Assert.Equal(4, bag.CountOf("xx"));
+        Assert.All(bag.Where(x => policy.Equals(x, "xx")), x => Assert.Same(first, x));
+        Assert.Equal(3, bag.Count(x => x == "y"));
+        Assert.Equal(1, bag.CountOf("z"));
+        Assert.Equal(3, bag.Remove("xx").CountOf("XX"));
+        Assert.Equal(items.Length, bag.Count);
+    }
+
+    [Fact]
+    public void BulkCountsPreserveNullAndPropagateEnumerationFailure()
+    {
+        string?[] values = [null, "a", null, "A", null];
+        var bag = new ValueArray<string?>(values, StringComparer.OrdinalIgnoreCase).ToValueMultiSet();
+        Assert.Equal(3, bag.CountOf(null));
+        Assert.Equal(2, bag.CountOf("a"));
+        Assert.Same(StringComparer.OrdinalIgnoreCase, bag.ElementComparer);
+        Assert.True(ValueMultiSet.Create<string?>(values).Equals(values.ToValueMultiSet()));
+        bool disposed = false;
+        IEnumerable<string?> Fail()
+        {
+            try
+            {
+                foreach (var item in values) yield return item;
+                throw new FormatException();
+            }
+            finally { disposed = true; }
+        }
+        Assert.Throws<FormatException>(() => Fail().ToValueMultiSet());
+        Assert.True(disposed);
+    }
+
+#if NET10_0_OR_GREATER
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RepeatingOneClassDoesNotAllocatePerOccurrence(bool span)
+    {
+        long Measure(int[] source)
+        {
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            var result = span ? ValueMultiSet.Create<int>(source) : source.ToValueMultiSet();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.Equal(source.Length, result.CountOf(0));
+            return bytes;
+        }
+        int[] small = new int[16], large = new int[1024];
+        Measure(small);
+        Measure(large);
+        Assert.Equal(Measure(small), Measure(large));
+    }
+#endif
+
+    [Fact]
     public void SmallInputsMatchLinqAndFrequencyModel()
     {
         for (int code = 0; code < 729; code++)
@@ -135,6 +205,7 @@ public class GroupedValueTests
             var bag = data.ToValueMultiSet();
             var reverse = data.Reverse().ToValueMultiSet();
             Assert.True(bag == reverse);
+            Assert.True(bag == ValueMultiSet.Create<int>(data));
             Assert.Equal(reverse.GetHashCode(), bag.GetHashCode());
             Assert.Equal(data.OrderBy(i => i), bag.OrderBy(i => i));
             foreach (var key in Enumerable.Range(0, 4))

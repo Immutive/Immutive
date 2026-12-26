@@ -43,7 +43,7 @@ public static class ValueMultiSet
     /// <summary>Counts occurrences without retaining the input span.</summary>
     public static ValueMultiSet<T> Create<T>(ReadOnlySpan<T> items)
     {
-        var builder = new ValueMultiSetBuilder<T>();
+        var builder = new Batch<T>(EqualityComparer<T>.Default);
         foreach (var item in items) builder.Add(item);
         return builder.Build();
     }
@@ -56,9 +56,40 @@ public static class ValueMultiSet
             ?? (source as IValueSequence<T>)?.ElementComparer
             ?? (source as IValueSet<T>)?.ElementComparer;
         if (source is ValueMultiSet<T> set && ReferenceEquals(comparer, set.ElementComparer)) return set;
-        var builder = new ValueMultiSetBuilder<T>(comparer);
+        var builder = new Batch<T>(comparer ?? EqualityComparer<T>.Default);
         foreach (var item in source) builder.Add(item);
         return builder.Build();
+    }
+
+    // Keep the first representative in the tree. Count pairs directly so a
+    // single duplicate does not force a second table. Batch further updates.
+    private struct Batch<T>(IEqualityComparer<T> policy)
+    {
+        private readonly ImmutableDictionary<GroupKey<T>, int>.Builder counts =
+            ImmutableDictionary.CreateBuilder<GroupKey<T>, int>(new GroupKeyComparer<T>(policy));
+        private Dictionary<GroupKey<T>, int>? repeated;
+        private int total;
+
+        internal void Add(T item)
+        {
+            total = checked(total + 1);
+            var key = new GroupKey<T>(item);
+            if (repeated is not null && repeated.TryGetValue(key, out int count))
+                repeated[key] = count + 1;
+            else if (!counts.TryGetKey(key, out var stored))
+                counts.Add(key, 1);
+            else if (counts[stored] == 1)
+                counts[stored] = 2;
+            else
+                (repeated ??= new(counts.KeyComparer)).Add(stored, 3);
+        }
+
+        internal readonly ValueMultiSet<T> Build()
+        {
+            if (repeated is not null)
+                foreach (var pair in repeated) counts[pair.Key] = pair.Value;
+            return new(counts.ToImmutable(), total, policy);
+        }
     }
 }
 

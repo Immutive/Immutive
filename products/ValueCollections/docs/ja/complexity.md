@@ -74,6 +74,12 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 `ValueOrderedDictionary` と Builder は、列挙せずに取得できる入力件数を使って初期容量を確保します。選択した比較方針でキーと値が等しい重複ペアは受け入れて 1 件にまとめるため、最終的な `n` が `m` より大幅に少なくても、バッファ容量 `c = O(m)` を保持する場合があります。件数を取得できない入力は容量 0 から開始し、異なるキーの数に応じて拡張します。`ValueOrderedDictionaryBuilder.Build()` は現在の `Count` に基づいて容量を確保し、現在のエントリを独立したスナップショットにコピーします。Builder 自体の容量は維持されます。[容量選択の実装](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/OrderedMap.cs)を参照してください。 スナップショットの複製時にはエントリのリストと位置索引をそれぞれコピーします。単一挿入時には 1 件分の追加容量を確保します。
 
+## MultiSet
+
+入力件数を `m`、種類数を `d`、3回以上現れる種類数を `r` とすると、[ValueMultiSet](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueMultiSet.cs) は `O(d)` 件を保持します。`Create` と `ToValueMultiSet` は入力を1回だけ読みます。各種類の2回目までを木で数え、3回目以降は `O(r)` の一時ハッシュ表に集計して最後に種類ごとに1回だけ木へ反映します。ちょうど3回現れる種類が多いと、一時領域の負担が増えます。構築時間は期待 `O(m + d log(d + 1))`、衝突時の保守的な上界は `O(m²)` です。比較器が同じ具体型のスナップショットは `O(1)` で再利用します。
+
+`Count` と `DistinctCount` は `O(1)` です。所属と出現回数の検索、単一更新、Builder への1件の追加は `H(d)` です。再利用可能な Builder は毎回木を更新するため、列挙が失敗しても追加済みの要素が残ります。
+
 ## MultiMap と PriorityQueue
 
 どちらも [SpecializedCollections](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedCollections.cs) に実装しています。
