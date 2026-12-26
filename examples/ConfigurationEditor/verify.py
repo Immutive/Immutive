@@ -17,6 +17,10 @@ def check(page, url):
     find = page.locator
     expect(find("#language")).to_be_visible()
     page.wait_for_function("document.images[0].naturalWidth > 0 && !!getComputedStyle(document.body).getPropertyValue('--ink')")
+    # A static host only supplies the initial files. Edits and imports must
+    # keep working even when the host is unavailable after startup.
+    if find('script[src*="blazor.webassembly"]').count():
+        page.context.set_offline(True)
     for locale in ("en-US", "ja-JP"):
         if locale == "ja-JP":
             find("#language").click()
@@ -216,6 +220,13 @@ def check(page, url):
         find("#previous").click()
         expect(find("#allocation")).to_contain_text("5 / 8")
 
+        # Generated JSON metadata must still reject duplicate properties,
+        # even when either capacity would be valid on its own.
+        duplicate = legacy["buffer"].replace(b'"capacity":4', b'"capacity":3,"capacity":4')
+        upload.set_input_files({**legacy, "buffer": duplicate})
+        expect(find("#result")).to_contain_text("failed")
+        expect(find("#allocation")).to_contain_text("5 / 8")
+        expect(find("#export")).to_have_attribute("href", original_export)
         upload.set_input_files(legacy)
         expect(find("#allocation")).to_contain_text("2 / 4")
         expect(find("#min")).to_have_text("1")
