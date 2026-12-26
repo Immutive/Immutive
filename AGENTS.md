@@ -1,6 +1,6 @@
 # Immutive での開発
 
-[Immutive 共通開発方針](policy/development.md) を適用する。4製品の開発先は Immutive/Immutive。指名された Issue を優先し、自律選定時は [Project](https://github.com/orgs/Immutive/projects/1) または [AI Ready（Issue 検索）](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ablocked%20-label%3Adecision%20-label%3Aactive) から始める。[作業の選び方](docs/development.md#作業を選ぶ) に従い、対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue に残す。
+[Immutive 共通開発方針](policy/development.md) を適用する。4製品の開発先は Immutive/Immutive。指名された Issue を優先し、自律選定時は [Project](https://github.com/orgs/Immutive/projects/1) または [AI Ready の検索手順](docs/development.md#作業を選ぶ) から始める。対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue に残す。
 
 ## 分担
 
