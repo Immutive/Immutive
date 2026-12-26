@@ -27,7 +27,7 @@
 dotnet run --project experiments/hosts/editor/Editor.csproj -c Release -- "$package"
 ```
 
-既定では製品の `global.json` に従う。SDK 10 で再現する場合は [Editor.csproj](Editor.csproj)、[Program.cs](Program.cs)、[Reanalysis.cs](Reanalysis.cs) を空のディレクトリにコピーし、そこで `dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable` を実行してから `dotnet run -c Release -- "$package"` を実行する。Language Server の同梱 DLL を使う場合は別の空のディレクトリで同様に SDK 10 を指定する。上表の版のパッケージ（SHA-256 `f1a38f8a81c1b7d6ebbd27c2a889b87fd64ffa51db4552d6a0598413d3ea7553`）を展開し、`content/LanguageServer/linux-x64` の絶対パスを `host` に設定して `dotnet run -c Release -p:RoslynHost="$host" -- "$package"` を実行する。
+既定では製品の `global.json` に従う。SDK 10 で再現する場合は [Editor.csproj](Editor.csproj) と同じディレクトリの `*.cs` をすべて空のディレクトリにコピーし、そこで `dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable` を実行してから `dotnet run -c Release -- "$package"` を実行する。Language Server の同梱 DLL を使う場合は別の空のディレクトリで同様に SDK 10 を指定する。上表の版のパッケージ（SHA-256 `f1a38f8a81c1b7d6ebbd27c2a889b87fd64ffa51db4552d6a0598413d3ea7553`）を展開し、`content/LanguageServer/linux-x64` の絶対パスを `host` に設定して `dotnet run -c Release -p:RoslynHost="$host" -- "$package"` を実行する。
 
 ## 単体の Language Server と実 IDE の違い
 

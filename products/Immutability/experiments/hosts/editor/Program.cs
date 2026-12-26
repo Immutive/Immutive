@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 if (args is not ([_] or [_, "--measure" or "--control" or "--scale" or "--cancel" or "--profile"
-                            or "--shared" or "--shared-profile" or "--callbacks"]))
+                            or "--shared" or "--shared-profile" or "--callbacks" or "--documents"]))
     throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --control, " +
-        "--scale, --cancel, --profile, --shared, --shared-profile or --callbacks.");
+        "--scale, --cancel, --profile, --shared, --shared-profile, --callbacks or --documents.");
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -90,6 +90,8 @@ try
             await Cancellation.Check(template, analyzers.Single());
         else if (args[1] is "--shared" or "--shared-profile" or "--callbacks")
             await Reanalysis.Shared(template, analyzers, args[1]);
+        else if (args[1] == "--documents")
+            await Reanalysis.Documents(template, analyzers);
         else if (args[1] == "--profile")
             await Reanalysis.Profile(template, analyzers);
         else if (args[1] is "--measure" or "--control")
