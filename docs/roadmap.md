@@ -1,10 +1,10 @@
 # Immutive の製品計画
 
-**Immutability は [P6 の検証結果](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526)を基に、1.0.0 を初回安定版とする。** 並行して StructuralView の実機確認と ValueCollections の安定版保守を続ける。新製品の検討で既存製品の出荷を止めない。
+**[4製品の機能ロードマップと優先順位を開く（Issue #6）](https://github.com/Immutive/Immutive/issues/6)** ・ [対象版ごとの受入状況](https://github.com/Immutive/Immutive/milestones)
 
-[計画の進捗 #6](https://github.com/Immutive/Immutive/issues/6) ・ [旧リポジトリ凍結 #7](https://github.com/Immutive/Immutive/issues/7)
+対象版と順序は #6、作業状態・受入結果は担当 Issue、版別の集計はマイルストーンで管理する。日常の進捗更新は GitHub Issues で完結する。この文書には設計思想、評価方法、採否と再開の条件、判断時点の記録を残す。
 
-2026-12-23 JST からこのページを開発計画の正本とする。[旧製品構想 .github#7](https://github.com/Immutive/.github/issues/7) の比較調査・API 案・評価 ID は判断の根拠として保存する。MONO-01〜03 の[構成比較](measurements.md)を経て、[モノレポへの移行](transition.md)を決定した。旧番号は[移管表](backlog.md)で照合する。
+[旧製品構想 .github#7](https://github.com/Immutive/.github/issues/7) の比較調査・API 案・評価 ID は判断の根拠として保存する。MONO-01〜03 の[構成比較](measurements.md)を経て、[モノレポへの移行](transition.md)を決定した。旧番号は[移管表](backlog.md)で照合する。
 
 ## Immutive の設計思想（2026-12-24 合意）
 
@@ -51,7 +51,7 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 
 | 段階 | 評価候補と既存管理先 |
 |---|---|
-| 既存製品を優先 | 下記の段階計画P0と既存受入条件を維持。[Immutability #16](https://github.com/Immutive/Immutive/issues/16)、[ValueCollections #17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18)、[StructuralView #8](https://github.com/Immutive/Immutive/issues/8)、[Invariants #15](https://github.com/Immutive/Immutive/issues/15) の既存性能・品質測定を活かす。新規構想で出荷をブロックしない |
+| 既存製品を優先 | 既存の受入条件を維持。[Immutability #16](https://github.com/Immutive/Immutive/issues/16)、[ValueCollections #17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18)、[StructuralView #8](https://github.com/Immutive/Immutive/issues/8)、[Invariants #15](https://github.com/Immutive/Immutive/issues/15) の既存性能・品質測定を活かす。新規構想で出荷をブロックしない |
 | 既存製品の統合拡張（候補） | [深いネストの監査 NEST-INV-01〜04](https://github.com/Immutive/Immutive/issues/9#issuecomment-8029284050) を #9/#15/#11 で評価。Invariant付き親・集合の生成、Draftと確定済み状態の分離、複数表を跨ぐ原子的更新、階層横断制約、複数セル診断、差分検証。手書きの安全な構築経路＋現行編集を対照とし、不足だけ拡張 |
 | 論理解析の独立研究（[設定契約の実験](experiments/contract-analysis/report.ja.md)） | [#54](https://github.com/Immutive/Immutive/issues/54) の INV-LOGIC-01〜03/DECISION：RoslynとSMT等による不変条件の矛盾・冗長性・等価性、意味的差分/互換性、反例、呼び出し側への意味的変更影響、生成時の違反可能性、契約合成と保存性、必要条件の逆算。合理的な範囲に限定し、先行技術・競合の再利用を優先。有限テストに頼らず保証できる範囲を広げるが、独立した仕様妥当性と実装テストは維持 |
 | 発展研究（上記評価後） | #54 の制約射影による動的なUI入力範囲、修正候補・制約付き最適化、証明済み重複検証の省略。Southerの生成経路、Sum Type/網羅性・結果合成、副作用の解析、業務仕様の網羅性評価も既存手段との比較候補。#12/#13 のテスト・影響解析を重複実装しない。StateMachines の保留を解除しない |
@@ -61,7 +61,7 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 
 ### 実用例と評価の入口
 
-[現在の優先度と進捗](https://github.com/Immutive/Immutive/issues/6) は GitHub で管理する。下記の段階計画は技術的な前提と再評価条件を示す。
+[現在の優先度と進捗](https://github.com/Immutive/Immutive/issues/6) は GitHub で管理する。下記の過去の評価は技術的な前提と再評価条件を示す。
 
 - [グリッドの対応範囲](../products/StructuralView/docs/design.ja.md) と [再解析の比較 #78](https://github.com/Immutive/Immutive/pull/78) で部分処理の改善と操作全体の待ち時間を区別する。小さな型グラフの割当削減だけでは .NET 11 の目標を満たさなかった。
 - [設定編集](../examples/ConfigurationEditor/comparison.ja.md) で階層制約・競合・再計算を、[受注と在庫](https://github.com/Immutive/Immutive/pull/77) で大量データ・引当・保存失敗を検証する。処理パイプラインは多段再計算の需要が生じたときに再検討する。
@@ -69,29 +69,33 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 
 ## 4製品の現在地
 
+最新の状態は [製品別 Issue](https://github.com/Immutive/Immutive/issues/6) と [公開版](https://github.com/Immutive/Immutive/releases) を参照。
+
 [製品台帳](../eng/products.json)の9パッケージ ID には未公開の候補も含む。StructuralView.Validation が Invariants を参照するため、Invariants の変更時には両製品を検査する。[検査範囲](routing.md)と[公開対象](release-route.md)は別に決める。現在の main 先端を対象に Product tag release の手動実行または製品タグの push で公開を承認すると、その製品・版だけを CI の検査と添付照合の成功後に GitHub Release で公開する。
 
-| 製品と目的 | 確認済みの範囲 | 次の判断に必要なこと |
-|---|---|---|
-| [StructuralView](https://github.com/Immutive/Immutive/issues/8) ・同じスキーマで取得、比較、編集、検証、表示 | Core v0.4.0 は一覧非表示・非推奨。開発版は Core、Validation、Editing、Blazor、WPF、WinForms の6件 | 下記の実機結果から v1 の保証範囲を選び、候補版で再検証する |
-| [Invariants](../products/StructuralView/src/Immutive.Invariants/) ・不変条件を満たすモデルの生成 | 独立パッケージ。生成した `Create` / `TryCreate` と診断を利用可能 | 単独導入と Validation 連携の両方を確認。部分更新の採否は別に決める |
-| [ValueCollections](https://github.com/Immutive/Immutive/issues/17) ・値等価性を持つ不変コレクション | v1.0.1 と v1.0.2 は一覧非表示・非推奨。1.x の契約を維持 | [公開契約と Analyzer](https://github.com/Immutive/Immutive/issues/18)の変更時に等価性、所有権移管、診断を再検査し、1.0.0 実パッケージと API を照合する |
-| [Immutability](../products/Immutability/README.ja.md) ・到達可能な可変状態の静的診断 | [`1.0.0`](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) を [GitHub Release 限定で公開](immutability-release.md) | [v1 の契約と評価](../products/Immutability/quality/README.ja.md)を実パッケージで検査する。公開は版ごとに判断する |
+| 製品 | 安定版の判定に使う観点 |
+|---|---|
+| [StructuralView](https://github.com/Immutive/Immutive/issues/8) | 3 UI の編集・表示・検証と対応範囲 |
+| [Invariants](https://github.com/Immutive/Immutive/issues/99) | 単独導入と StructuralView.Validation 連携 |
+| [ValueCollections](https://github.com/Immutive/Immutive/issues/95) | 1.0.0 実パッケージ互換性、等価性、比較器、所有権 |
+| [Immutability](https://github.com/Immutive/Immutive/issues/73) | 診断回帰と編集時の遅延・割当 |
 
 ### StructuralView の受入順
 
-1. Windows 144 DPI の同じ画面で、[Price の項目名・エラー・フォーカス](https://github.com/Immutive/Immutive/issues/10)と[見出しの方向・優先順位](https://github.com/Immutive/Immutive/issues/11)を目視する。合成タッチ、コントラスト分岐、行順の CI 結果は別に残す。
+1. [テーマ](https://github.com/Immutive/Immutive/issues/10)と[グリッド](https://github.com/Immutive/Immutive/issues/11)で自動検査の結果と未検証範囲を分ける。物理144 DPI・実際の読み上げ・実タッチの手動確認は必須にしない。未実施の条件は合格に含めない。
 2. [編集要件 E01〜E37](https://github.com/Immutive/Immutive/issues/9) の THEME・GRID と[統合受入](https://github.com/Immutive/StructuralView/issues/191)・[逆変換と精度保持](https://github.com/Immutive/StructuralView/issues/255)を照合し、EVAL で採用・サンプル限定・後続を区分する。
 3. SCOPE で6件と Invariants の対応環境・制約を定める。CANDIDATE で API、生成、比較と保存、性能、単独参照、日英ガイドを再検査する。製品別の配布は別途判断する。
 
 ## 全構想の優先度・段階的開発計画（2026-12-24 JST 改訂）
+
+> 以下は当時の評価根拠。点数・段階・当時の状態を現在の着手指示に使わない。[現在の計画は #6](https://github.com/Immutive/Immutive/issues/6) を参照。
 
 対象基準は [main 62aa504](https://github.com/Immutive/Immutive/commit/62aa50447fd55430942e9cf771580d35001fda0a4b3c9c0dd853a04918d9c0cc) と [#6](https://github.com/Immutive/Immutive/issues/6)、[#54](https://github.com/Immutive/Immutive/issues/54)、[#58](https://github.com/Immutive/Immutive/issues/58)、[#8](https://github.com/Immutive/Immutive/issues/8)〜[#18](https://github.com/Immutive/Immutive/issues/18) の関連記録。旧 [.github#7](https://github.com/Immutive/.github/issues/7) の採否基準・競合調査も継承する。**計画更新のみ。実装・配布・製品台帳追加の承認ではない。** 既存の製品別受入、対応環境、互換性、CIを維持する。
 
 ### 現状（確認した事実）
 - Immutability は #16 のP0〜P6を経て **1.0.0 GitHub Releases公開済み** ([公開後検証](https://github.com/Immutive/Immutive/issues/16#issuecomment-8032584331))。初回製品化を再実施しない。診断の未確認・信頼境界を保ち1.x保守へ。
 - ValueCollectionsは1.x保守中。#18 に Builder/Move・比較器・診断・互換性の継続確認がある。新研究のために公開契約を緩めない。
-- StructuralView v1は #8/#9/#10/#11 の144 DPI実機確認、EVAL→SCOPE→CANDIDATEが先。正式版の依存であるInvariantsのv1条件は既存の公開手順に従う。Invariants #15 のWith/TryWithは旧試作が36条件合格、40型の再ビルド中央値800.5→1052.5 ms、未統合・AOT未測定。親/集合の生成保証は別のNEST-INV候補。
+- StructuralView v1は #8/#9/#10/#11 の自動検査、EVAL→SCOPE→CANDIDATEが先。正式版の依存であるInvariantsのv1条件は既存の公開手順に従う。Invariants #15 のWith/TryWithは旧試作が36条件合格、40型の再ビルド中央値800.5→1052.5 ms、未統合・AOT未測定。親/集合の生成保証は別のNEST-INV候補。
 - SEM-PERF-01〜07 は [#6の原記録](https://github.com/Immutive/Immutive/issues/6#issuecomment-8030295708)、06詳細は [Semantic Quantities](https://github.com/Immutive/Immutive/issues/6#issuecomment-8031862429)、08〜14は [#58](https://github.com/Immutive/Immutive/issues/58)。新候補は資料ベースの仮説であり採用実績や性能保証ではない。
 
 ### 共通評価（計画判断の推論）
@@ -105,7 +109,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 | 既存 | Immutability | 5/5/5 | 100 | 保守 | — | v1公開済み、Apex/Protomorphine比較済み。診断の保証範囲を保護。#16 |
 | 既存 | ValueCollections | 5/5/5 | 100 | 保守 | — | 1.x公開契約・Move/Builder・等価性の性能回帰を監視。#17/#18 |
 | 既存 | Invariants | 5/5/5 | 100 | P0 | M | INV-UPD と親・集合の構築保証を分離。既存試作あり。#15 |
-| 既存 | StructuralView | 5/5/4 | 93 | P0 | M | 144 DPI実機・EVAL/SCOPE/CANDIDATE優先。#8/#9/#10/#11 |
+| 既存 | StructuralView | 5/5/4 | 93 | P0 | M | 自動検査・EVAL/SCOPE/CANDIDATE優先。#8/#9/#10/#11 |
 | NEST-INV-01〜04 | 深いモデルの統合編集 | 4/5/5 | 94 | P0後半 | M–L | まず手書きモデル＋既存Editingで比較。原子性・階層制約・差分・セル診断。v1必須化しない。#9/#15/#11 |
 | SEM-PERF-01 | Ownership Analysis | 3/5/5 | 88 | P1 | M | [Moveの実験](experiments/ownership/report.ja.md)で局所alias/escape/移管後利用。IDisposableAnalyzers、Futhark。外部alias未解析は不明。#6/#18 |
 | INV-LOGIC | Contract Analysis | 3/5/5 | 88 | P1 | M | Souther、Z3/Zen/Dafny。[設定の整数制約で反例・差分を追試](experiments/contract-analysis/report.ja.md)。#54 |
@@ -163,7 +167,7 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 
 ## 既存製品・既存候補の詳細な受入・再開条件
 
-上記の段階計画が全候補の評価順の正本となる。以下は従来の個別採否条件を継承し、Optics→Changes→Incremental の再開条件を保持する。番号は従来の記録順であり、新規研究の優先順位と混同しない。後続の製品に先行製品の導入を強制しない。
+以下は従来の個別採否条件を継承し、Optics→Changes→Incremental の再開条件を保持する。番号は従来の記録順であり、新規研究の優先順位と混同しない。後続の製品に先行製品の導入を強制しない。
 
 旧試作の扱いは分ける。[Immutability の要求](https://github.com/Immutive/Immutive/issues/16)と[試作](https://github.com/Immutive/StructuralView/pull/274)は比較用に残し、修正は製品側に集約する。[Invariants の試作](https://github.com/Immutive/StructuralView/pull/273)は未統合で、採用時にモノレポ上で再検証する。
 
