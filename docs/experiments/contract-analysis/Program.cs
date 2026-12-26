@@ -25,8 +25,9 @@ internal static class Experiment
         if (args is ["--aggregate"]) { Aggregate.Run(); return; }
         if (args is ["--presence"]) { Presence.Run(); return; }
         if (args is ["--orders"]) { Presence.Cases(); OrderChecks.Run(); OrderChecks.Automatic(); return; }
-        if (args is ["--auto"]) { CounterexampleChecks.Run(); OrderChecks.Automatic(); return; }
-        if (args.Length != 0) throw new ArgumentException("Expected no arguments, --impact, --aggregate, --presence, --orders or --auto.");
+        if (args is ["--rows"]) { RowChecks.Run(); return; }
+        if (args is ["--auto"]) { CounterexampleChecks.Run(); OrderChecks.Automatic(); RowChecks.Run(); return; }
+        if (args.Length != 0) throw new ArgumentException("Expected no arguments, --impact, --aggregate, --presence, --orders, --rows or --auto.");
         long allocated = GC.GetAllocatedBytesForCurrentThread();
         var watch = Stopwatch.StartNew();
         void Report(string phase)

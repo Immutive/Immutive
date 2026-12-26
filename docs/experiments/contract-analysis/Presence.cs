@@ -14,7 +14,8 @@ internal static class Presence
 
     // Compile the application's Book.Add and Catalog without a database. Keep
     // the generated allocation checks, omitting editor and analyzer attributes.
-    internal static Add Order(string ledger, Action<Compilation>? inspect = null)
+    internal static T CompileOrder<T>(string ledger, string replay, Action<Compilation>? inspect = null)
+        where T : Delegate
     {
         string Record(string file, string name)
         {
@@ -49,6 +50,15 @@ internal static class Presence
             {{Record("Business.cs", "Order")}}
             {{Record("Ledger.cs", "Book")}}
 
+            {{replay}}
+            """;
+        return IntegerSource.CompileReplay<T>(code, "BusinessDataManagement.Replay",
+            ["System.Collections.Immutable.dll", "System.Linq.dll", "System.Text.Json.dll", "System.Memory.dll",
+             "Immutive.StructuralView.dll", "Immutive.ValueCollections.dll"], inspect);
+    }
+
+    internal static Add Order(string ledger, Action<Compilation>? inspect = null) =>
+        CompileOrder<Add>(ledger, """
             public static class Replay
             {
                 private static readonly Catalog Products = new([.. Enumerable.Range(1, Catalog.Size)
@@ -75,11 +85,7 @@ internal static class Presence
                     return error;
                 }
             }
-            """;
-        return IntegerSource.CompileReplay<Add>(code, "BusinessDataManagement.Replay",
-            ["System.Collections.Immutable.dll", "System.Linq.dll", "System.Text.Json.dll", "System.Memory.dll",
-             "Immutive.StructuralView.dll", "Immutive.ValueCollections.dll"], inspect);
-    }
+            """, inspect);
 
     private static Result Observe(Func<bool> operation)
     {

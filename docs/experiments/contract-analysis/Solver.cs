@@ -46,11 +46,17 @@ internal sealed class Solver : IDisposable
 
     internal (int First, int Second, int Third)? Point(string condition, string first, string second, string third)
     {
+        var values = Values(condition, first, second, third);
+        return values == null ? null : (values[0], values[1], values[2]);
+    }
+
+    internal int[]? Values(string condition, params string[] names)
+    {
         string answer = Run($"(push) (assert {condition}) (check-sat)");
         try
         {
             if (!Satisfiable(answer)) return null;
-            string values = Run($"(get-value ({first} {second} {third}))");
+            string values = Run($"(get-value ({string.Join(' ', names)}))");
             static int Read(string values, string name)
             {
                 var match = Regex.Match(values, $@"\({name}\s+(\(-\s+)?(\d+)\)");
@@ -58,7 +64,7 @@ internal sealed class Solver : IDisposable
                 long magnitude = long.Parse(match.Groups[2].Value);
                 return checked((int)(match.Groups[1].Success ? -magnitude : magnitude));
             }
-            return (Read(values, first), Read(values, second), Read(values, third));
+            return names.Select(name => Read(values, name)).ToArray();
         }
         finally { Run("(pop)"); }
     }
