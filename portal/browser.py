@@ -232,6 +232,8 @@ def check_examples(page, base, home, lang, screens):
         !!getComputedStyle(document.body).getPropertyValue('--ink')""")
     for width, height in ((390, 844), (1280, 900)):
         page.set_viewport_size({"width": width, "height": height})
+        if width == 390:
+            check_touch_edit(page, slug)
         if slug == editor and width == 390:
             capacity = page.locator(".capacity input")
             capacity.fill("7")
@@ -249,6 +251,16 @@ def check_examples(page, base, home, lang, screens):
             page.locator(".sv-review").click()
             page.locator("#undo").click()
             expect(capacity).to_have_value("10")
+            # Exercise both sides together. A single colspan row used to hide what disappeared.
+            page.locator("#remove").tap()
+            page.locator("#add").tap()
+            page.locator(".sv-review").tap()
+            expect(diff.locator(".sv-operation")).to_have_text(["削除", "追加"])
+            expect(diff.locator("tbody td")).to_have_text(["1 行目", "なし", "なし", "2 行目"])
+            if not diff.evaluate("t => t.scrollWidth <= t.parentElement.clientWidth + 1"):
+                raise AssertionError("Row operations overflow the change review")
+            page.locator(".sv-reset").click()
+            expect(page.locator(".sv-table tbody tr")).to_have_count(2)
         if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
             raise AssertionError(f"{slug} overflows at {width}px")
         if screens:
@@ -256,6 +268,51 @@ def check_examples(page, base, home, lang, screens):
     page.locator("header a.brand").click()
     expect(page).to_have_url(home + "#examples")
     print(f"Verified {slug} from {lang} at 390px and 1280px")
+
+
+def check_touch_edit(page, slug):
+    # fill() focuses the element itself and masks taps lost between pointerdown and click.
+    page.wait_for_function("""performance.getEntriesByType('resource').some(
+        r => r.name.endsWith('/grid.js') && r.decodedBodySize > 0)""")
+    cells = page.locator(".sv-table tbody tr td:last-child input")
+    first = cells.first
+    original = first.input_value()
+    first.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+    if not page.locator(".sv-table input").evaluate_all(
+            "inputs => inputs.every(el => parseFloat(getComputedStyle(el).fontSize) >= 16)"):
+        raise AssertionError(f"{slug} small touch input risks zooming on focus")
+
+    def boxes():
+        return cells.evaluate_all("""inputs => inputs.map(el => {
+            const {x,y,width,height} = el.getBoundingClientRect();
+            return [x,y,width,height];
+        })""")
+
+    initial = boxes()
+
+    def stable(action):
+        current = boxes()
+        if any(abs(a-b) > 1 for old, new in zip(initial, current, strict=True)
+               for a, b in zip(old, new)):
+            raise AssertionError(f"{slug} moved on {action}: {initial} -> {current}")
+
+    for value in ("2", "41", "3"):
+        first.tap()
+        expect(first).to_be_focused(timeout=2000)
+        stable("tap")
+        first.fill(value)
+        stable("input")
+        first.blur()
+        errors = page.locator(".sv-error")
+        if value == "41":
+            expect(errors.first).to_be_visible()
+            expect(page.locator(".sv-save")).to_be_disabled()
+        else:
+            expect(errors).to_have_count(0)
+            expect(page.locator(".sv-save")).to_be_enabled()
+        stable(f"commit {value}")
+    page.locator(".sv-reset").click()
+    expect(first).to_have_value(original)
 
 
 def check_order_storage(page):
@@ -506,7 +563,8 @@ def run(root, screens, published=False, candidates=False):
         try:
             viewports = [(1280, 900)] if candidates else [(390, 844), (768, 1024), (1280, 900), (1920, 1080)]
             for width, height in viewports:
-                page = browser.new_page(viewport={"width": width, "height": height}, service_workers="block")
+                page = browser.new_page(viewport={"width": width, "height": height},
+                                        has_touch=width == 1280, service_workers="block")
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.route("**/*", restrict)

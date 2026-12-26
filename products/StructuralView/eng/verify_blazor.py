@@ -97,6 +97,15 @@ def exercise_scores(page):
     scores.get_by_role("button", name="Move second score up").press("Enter")
     expect(first).to_have_value("6")
     expect(second).to_have_value("5")
+    # One field edit and two reordered survivors. Keyless lists use zero-based indices.
+    review = scores.locator(".sv-review")
+    expect(review).to_contain_text("(3)")
+    expect(scores.locator(".sv-summary")).to_have_text("3 changed · 0 errors")
+    review.press("Enter")
+    expect(scores.locator(".sv-diff tbody td")).to_have_text([
+        "5", "6", "Index 1", "Index 0", "Index 0", "Index 1"
+    ])
+    review.press("Enter")
     undo.press("Enter")
     expect(first).to_have_value("5")
     expect(second).to_have_value("6")

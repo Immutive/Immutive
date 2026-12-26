@@ -61,18 +61,7 @@
             <label><input type="checkbox" class="sv-only" @bind="onlyChanges" @bind:after="ResetRange" /> @Text.ChangesOnly</label>
         }
     </div>
-    <div aria-live="polite" class="sv-summary">@Count(view.Items, restricted || view.Issues.Global.Any(p => !p.Warning))</div>
-    @foreach (var item in errors)
-    {
-        @if (CanReveal(item))
-        {
-            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view, stamp)">@item.Path · @Describe(item)</button>
-        }
-        else
-        {
-            <p role="alert" id="@ErrorId(item)">@item.Path · @Describe(item)</p>
-        }
-    }
+    <div aria-live="polite" class="sv-summary">@Count(changes, errors.Length, restricted || view.Issues.Global.Any(p => !p.Warning))</div>
     @if (restricted)
     {
         <p role="alert">@Text.Restricted</p>
@@ -122,7 +111,10 @@
                 }
                 @foreach (var operation in view.Operations)
                 {
-                    <tr><td colspan="3">@operation</td></tr>
+                    <tr data-sv-operation="@operation.Kind">
+                        <th scope="row"><span>@operation.Path</span> <strong class="sv-operation">@operation.Label</strong></th>
+                        <td>@operation.Before</td><td>@operation.After</td>
+                    </tr>
                 }
                 </tbody>
             </table>
@@ -255,7 +247,7 @@
                                 if (Collapsed(query, key)) continue;
                                 <tr @key="key">
                                 @if (first) { @ParentHeaders(parents) }
-                                <th scope="row">@line.First().Row @Count(line)</th>
+                                <th scope="row">@line.First().Row <span class="sv-row-count">@Count(line)</span></th>
                                 @foreach (var column in columns)
                                 {
                                     <td @key="column.Member.Id" data-sv-cell="" tabindex="-1"
@@ -327,6 +319,18 @@
                 }
             }
         </fieldset>
+    }
+    @* Changing a field on blur must not insert diagnostics above the next tap target. *@
+    @foreach (var item in errors)
+    {
+        @if (CanReveal(item))
+        {
+            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view, stamp)">@item.Path · @Describe(item)</button>
+        }
+        else
+        {
+            <p role="alert" id="@ErrorId(item)">@item.Path · @Describe(item)</p>
+        }
     }
     <div class="sv-actions">
         <button type="button" class="sv-reset" disabled="@(!dirty || edit.IsSaving)" @onclick="Reset">@Text.Reset</button>
@@ -549,13 +553,14 @@
     private string Describe(Item item) => item.Error == null ? Text.InvalidInput :
         item.Input?.Binding.Cell.IsInvalid == true ? Text.InvalidInput + " · " + item.Error : item.Error;
 
-    private string Count(IEnumerable<Item> items, bool unlisted = false)
+    private string Count(IEnumerable<Item> items)
     {
         if (!Options.Tabs || Options.GroupColumns.Count > 0) items = Leaves(items);
-        int changed = items.Count(i => i.Changed), invalid = items.Count(i => i.Invalid);
-        return changed + invalid == 0 || (unlisted && invalid == 0) ? "" :
-            string.Format(Language, invalid == 1 ? Text.CountOne : Text.CountMany, changed, invalid);
+        return Count(items.Count(i => i.Changed), items.Count(i => i.Invalid));
     }
+    private string Count(int changed, int invalid, bool unlisted = false) =>
+        changed + invalid == 0 || (unlisted && invalid == 0) ? "" :
+            string.Format(Language, invalid == 1 ? Text.CountOne : Text.CountMany, changed, invalid);
     private TablePages pages = new();
     // Consult the same row filter and page as rendering, including expanded
     // parent rows. A projection can also contain off-screen edits for review.

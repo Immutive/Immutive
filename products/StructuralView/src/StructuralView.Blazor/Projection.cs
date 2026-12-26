@@ -25,6 +25,8 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
     internal bool Pending => Changed || Invalid;
 }
 
+internal sealed record RowReview(string Path, string Kind, string Label, string Before, string After);
+
 internal sealed class Projection<T, F> : IEditVisitor where T : class where F : IEditFields
 {
     private readonly EditorLayout<T> layout;
@@ -67,7 +69,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     }
     internal List<Item> Items { get; } = [];
     internal Dictionary<string, Item> Embedded { get; } = new();
-    internal List<string> Operations { get; } = [];
+    internal List<RowReview> Operations { get; } = [];
     internal bool CanCopyOperations { get; private set; } = true;
     internal bool Locked { get; private set; }
     internal string General => text.General;
@@ -209,22 +211,25 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         table = Join(trail, name);
         tableAddress = m.Address;
         group = "";
+        // Keep the authorized row caption separate from the stored position on either side.
+        string Position(int? index) => index is null ? text.NoRow : rows.Positional
+            ? string.Format(language, text.ListIndex, index.Value)
+            : string.Format(language, text.RowPosition, index.Value + 1);
         foreach (var delta in rows.Changes())
         {
             var access = policy();
             if (!access.CanEdit || layout.ShowRow?.Invoke(m, delta.Key.ToString()!) == false) Locked = true;
             else
             {
-                string op = delta.Operation switch
+                var (kind, label) = delta.Operation switch
                 {
-                    RowOperation.Added => text.Added,
-                    RowOperation.Removed => text.Removed,
-                    _ => text.Moved
+                    RowOperation.Added => ("added", text.Added),
+                    RowOperation.Removed => ("removed", text.Removed),
+                    _ => ("moved", text.Moved)
                 };
                 CanCopyOperations &= access.CanCopy;
-                int offset = rows.Positional ? 0 : 1;
                 var caption = MayLabel(delta.Key) ? rows.Caption(delta) : $"#{(delta.After ?? delta.Before) + 1}";
-                Operations.Add($"{table} [{caption}] {op} {delta.Before + offset} → {delta.After + offset}");
+                Operations.Add(new($"{table} [{caption}]", kind, label, Position(delta.Before), Position(delta.After)));
             }
         }
         // A hidden flat table needs only the fields that contribute to counters and review.

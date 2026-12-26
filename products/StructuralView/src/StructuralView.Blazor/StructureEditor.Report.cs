@@ -24,9 +24,11 @@ public partial class StructureEditor<T, TFields> where T : class where TFields :
             var pending = Leaves(view.Items).Where(i => i.Pending).ToArray();
             if (!CanReport(view, pending)) return;
             string[] headers = [Text.Field, Text.Before, Text.After];
-            var rows = pending.Select(i => new[] { i.Path, i.Before, i.After }).ToArray();
+            var rows = pending.Select(i => new[] { i.Path, i.Before, i.After })
+                .Concat(view.Operations.Select(o => new[] { $"{o.Path} {o.Label}", o.Before, o.After })).ToArray();
+            // The unversioned report module also accepts legacy single-cell operation rows.
             await module.InvokeVoidAsync("download", Language.Equals(System.Globalization.CultureInfo.InvariantCulture) ? "en" : Language.TwoLetterISOLanguageName,
-                Text.DraftChanges, headers, rows, view.Operations);
+                Text.DraftChanges, headers, rows, Array.Empty<string>());
         }
         catch (JSException)
         {
