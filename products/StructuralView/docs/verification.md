@@ -77,7 +77,7 @@ The second command checks [performance and memory](../benchmarks/README.md). Let
 
 Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. A separate pass binds and formats price and quantity for each row in the full, already selected list. This excludes rendering and clipboard transfer.
 
-For browser response, run `python site/build.py --components` from the product root, then start the [manual measurement](../site/measure_grid.py) with `python site/measure_grid.py --rounds 9`. Pass `--pages artifacts/pages-before` to test a separately built baseline. Chromium displays 10,000 parcels in pages of 50. The script checks the first price, sort direction and page count after navigation, sorting, filtering and reset. After two warm-up rounds, it records milliseconds from the click or change event to the DOM update and to the second animation frame callback. This does not measure physical display or screen reader latency.
+For browser response, run `python site/build.py --components` from the product root, then start the [manual measurement](../site/measure_grid.py) with `python site/measure_grid.py --rounds 9`. Pass `--pages artifacts/pages-before` to test a separately built baseline. Chromium displays 10,000 parcels in pages of 50. The script checks all 50 visible prices, sort direction and page count after navigation, sorting, filtering and reset. After two warm-up rounds, it records milliseconds from the click or change event to the DOM update and to the second animation frame callback. This does not measure physical display or screen reader latency.
 
 [Grid response check](https://github.com/Immutive/Immutive/issues/11) comparing A (`76a8e8d`) with B (value picker and projection changes) in order A, B, B, A. Linux x64, two virtual CPUs on a Xeon Platinum 8573C, SDK 11.0.101, .NET 10 Release WASM, headless Chromium 156.0.8078.79, en-US, 1366 × 900. Each run used a fresh browser for nine measured rounds. Each cell gives the median DOM and frame delays over 18 actions as DOM / frame (frame minimum–maximum).
 
@@ -91,7 +91,21 @@ For browser response, run `python site/build.py --components` from the product r
 | Price >=9901 | 78.5 / 87.7 (75.4–97.9) | 78.9 / 86.2 (77.0–98.8) |
 | Reset | 41.8 / 58.8 (50.5–79.9) | 26.1 / 41.3 (35.4–61.7) |
 
-Only a plain table in storage order avoids rebuilding the complete row order. Every key is still checked. Sorting and filtering still evaluate the full list, and the shared machine introduces variation. These timings do not establish a general speedup for queries. These runs preceded a wording change inside the open picker. They exclude opening the picker and Windows rendering.
+In that comparison, only a plain table in storage order avoided rebuilding the complete row order. Every key is still checked. Sorting and filtering still evaluate the full list, and the shared machine introduces variation. These timings do not establish a general speedup for queries. These runs preceded a wording change inside the open picker. They exclude opening the picker and Windows rendering.
+
+**[Paging sorted rows](https://github.com/Immutive/Immutive/issues/80)** took 85.6 ms to the second frame callback, down from 141.2 ms, when only the visible ranks were needed. We repeated the procedure above with a four-CPU quota, comparing A (`e7cc163`) with B (page selection). Each browser ran two warm-ups and nine measured rounds in the A, B, B, A series. We checked all 50 prices after each action. Cells show median DOM / frame delays (frame minimum–maximum) across 18 observations per version.
+
+| Action | Before (ms) | After (ms) |
+| --- | ---: | ---: |
+| Unsorted next page | 25.8 / 41.5 (35.3–84.4) | 24.9 / 39.2 (34.1–50.5) |
+| Price ascending | 102.0 / 108.2 (96.1–132.6) | 68.5 / 72.5 (66.9–117.5) |
+| Price descending | 119.7 / 135.2 (127.9–153.4) | 72.4 / 88.1 (81.4–118.6) |
+| Next page after sorting | 120.9 / 141.2 (126.8–178.2) | 72.1 / 85.6 (80.2–99.3) |
+| Price >=9901 | 71.7 / 78.8 (71.4–123.3) | 75.7 / 84.7 (72.8–128.4) |
+
+In separate builds, we counted key checks in `ViewRows` and reads in `ColumnReader` for nine rounds, using `Stopwatch` and `GC.GetAllocatedBytesForCurrentThread()` around render tree construction. Each action checked every key once and built one tree. Unsorted navigation read no sort values. Sorting and advancing a sorted page each read 10,000 values. For that page change, median row and column acquisition went from 49.5 to 49.9 ms. Including acquisition, `Project()` went from 106.6 to 61.3 ms. Building the tree including projection took 111.0 then 66.7 ms and allocated 7,321,264 then 6,627,368 bytes. This excludes browser allocations and retained memory.
+
+Each render [recomputes the order](../src/StructuralView.Editing/EditRowQuery.cs) to observe edits and permission changes. Only a plain, unedited table sorted by its headers can skip the full rank map. Filters, groups, access rules, change review and revealing an error still use the full query. The filter was slightly slower in this sample. Check other input distributions and devices separately.
 
 On Windows, run `dotnet run --project examples/DesktopPlayground -c Release -- --check` to check [assistive technology access](../examples/DesktopPlayground/AutomationClient.cs), [text scaling and focus](../examples/DesktopPlayground/VisualAccess.cs) and [pasting after moving a column](../examples/DesktopPlayground/OrderTransfer.cs). By default, the two rows are supplied in memory. Add `--clipboard` only on a disposable Windows runner. This option overwrites the system clipboard.
 

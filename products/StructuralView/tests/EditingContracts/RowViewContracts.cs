@@ -167,6 +167,25 @@ internal static class RowViewContracts
             "reproject with the new generation and reject the old range");
         Check(original.Bookings[1].Price == 2m, "snapshot stays immutable");
 
+        // A new snapshot can keep both the row count and every sort value.
+        // The final row still needs a fresh identity check before showing page one.
+        var list = new Schedule([.. Enumerable.Range(1, 103).Select(i => original.Bookings[0] with { Id = i })]);
+        var live = Schedule.StructureSchema.BeginEdit(list);
+        var sorted = live.RowView(f => f.Bookings);
+        sorted.Sort(price, true);
+        int[] PageTwo() => sorted.Project(live.Fields.Bookings)!.Skip(50).Take(50).Select(r => r.Key).ToArray();
+        Check(PageTwo().SequenceEqual(Enumerable.Range(51, 50)), "ties across two page boundaries");
+        var replaced = list.Bookings.SetItem(50, list.Bookings[50] with { Id = 701 });
+        live.ObserveExternal(new Schedule(replaced));
+        Check(live.ReloadExternal() && PageTwo().SequenceEqual(Enumerable.Range(52, 49).Prepend(701)),
+            "same count and sort values, new row key");
+        live.ObserveExternal(new Schedule(replaced.SetItem(102, replaced[0])));
+        Check(live.ReloadExternal(), "receive the replacement snapshot");
+        bool rejected = false;
+        try { PageTwo(); }
+        catch (InvalidOperationException e) when (e.Message == "Duplicate row key") { rejected = true; }
+        Check(rejected, "off-page duplicate must fail a sorted projection");
+
         var empty = Schedule.StructureSchema.BeginEdit(new Schedule([]));
         var added = empty.RowView(f => f.Bookings);
         Check(!added.CanQuery(price), "no header binding without a row");

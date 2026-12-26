@@ -232,6 +232,11 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         bool simple = scalarRows && rows.Count > 0 && layout.Access == null &&
             layout.ShowRow == null && layout.Error == null && Problems.Count == 0 &&
             !styles.Values.Any(s => s.Tab != null);
+        bool sparse = simple && layout.Tabs && (selected ?? Tabs.FirstOrDefault()) is { } active &&
+            active != table;
+        bool paged = simple && layout.PageSize > 0 && rows.Count > layout.PageSize &&
+            !styles.Values.Any(s => s.Group != null);
+        EditRowView? pageSort = null;
         // Keep all authorized changes in review even when they leave the query.
         // A plain paged table already has a storage order. Validate all keys but
         // avoid building rows just to reconstruct that order in a second index.
@@ -245,6 +250,13 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                 Choices = request = new(choice.Id);
             if (request == null && simple && layout.PageSize > 0 && rows.Count > layout.PageSize &&
                 view.TryStorageOrder(rows)) continue;
+            // Pending review, reveal, policies and grouping need the full projection.
+            if (paged && !sparse && !changesOnly && !allRows && pages.Reveal == null && request == null &&
+                !session.HasChanges && !session.HasInvalidInput && view.CanPageSort)
+            {
+                pageSort = view;
+                continue;
+            }
             var order = view.Order(
                 layout.Access == null && layout.ShowRow == null ? null : field => policy().Restrict(Access(field)),
                 layout.ShowRow == null ? null : key => policy().Visible && layout.ShowRow(m, key.ToString()!), request);
@@ -253,16 +265,24 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
             foreach (var (key, label) in order) ranks.Add(key, (ranks.Count, label));
             Orders.Add(m.Address, ranks);
         }
-        bool sparse = simple && layout.Tabs && (selected ?? Tabs.FirstOrDefault()) is { } active &&
-            active != table;
         Dictionary<K, int>? positions = null;
         if (sparse || (simple && changesOnly && layout.PageSize > 0))
         {
             Register(table);
             foreach (var pending in rows.PendingRows()) VisitRow(pending.Key, pending.Fields);
         }
-        else if (simple && layout.PageSize > 0 && rows.Count > layout.PageSize &&
-            !styles.Values.Any(s => s.Group != null))
+        else if (pageSort != null)
+        {
+            var page = pages.Get(m.Address, "", layout.Tabs ? table : "", false, layout.PageSize, rows.Count);
+            var shown = new HashSet<object>();
+            Windows[m.Address] = (page, shown);
+            foreach (var (key, position) in pageSort.SortedPage(rows, page.Start, page.Size))
+            {
+                shown.Add(key);
+                VisitRow(key, rows.ByKey(key), position);
+            }
+        }
+        else if (paged)
         {
             // Preserve model order for review, and project pending rows exactly once.
             // 確認画面の順序を維持し、ページ外の変更・エラーも一度だけ集計する。

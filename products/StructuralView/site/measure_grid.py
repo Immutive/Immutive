@@ -68,7 +68,9 @@ def run(browser, base, rounds):
         else:
             button.click()
         dom, frame = page.evaluate("window.gridTime")
-        assert values.first.input_value() == first
+        step = -1 if direction == "descending" else 1
+        expected = [str(int(first) + i * step) for i in range(50)]
+        assert values.evaluate_all("cells => cells.map(c => c.value)") == expected
         assert price.get_attribute("aria-sort") == direction
         assert root.locator(".sv-pages input").get_attribute("max") == str(pages)
         if iteration >= 0:
