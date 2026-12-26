@@ -24,11 +24,11 @@ Only X changes. Point A moves from 10 to 15 and B from 20 to 25. [Read the full 
 
 [Run the site locally](website/operations.md) · [Project status](https://github.com/Immutive/Immutive/issues/8)
 
-## Try 1.0.0-alpha.1 locally
+## Try 1.0.0-beta.1 locally
 
 Install Core from `./packages` to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). APIs may change before the stable release.
 
-Core alone supports comparison. For Validation, place Core, Validation and the separate Immutive.Invariants 1.0.0-alpha.1 package in the same folder. You can also [use Invariants on its own](src/Immutive.Invariants/README.md).
+Core alone supports comparison. Keep the StructuralView packages you use at the same version. For Validation, place Core, Validation and [Immutive.Invariants 1.0.0-alpha.1](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0-alpha.1), the minimum supported version, in the same folder. You can also [use Invariants on its own](src/Immutive.Invariants/README.md).
 
 ## Version history
 
