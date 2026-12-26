@@ -39,7 +39,7 @@ section > details, .bill { background: var(--soft); padding: var(--space-3); bor
 table:not(.sv-table) { width: 100%; border-collapse: collapse }
 .catalog :is(th,td), .summary :is(th,td) { padding: var(--space-2); border-bottom: var(--border); text-align: right }
 .catalog :is(th,td):first-child, .summary :is(th,td):first-child { text-align: left }
-#page { width: 6em }
+#page, #order-page { width: 6em }
 .catalog th { position: sticky; top: 0; background: var(--paper); box-shadow: var(--shadow) }
 .catalog button { color: var(--blue); white-space: nowrap }
 .catalog tr:hover { background: var(--soft) }

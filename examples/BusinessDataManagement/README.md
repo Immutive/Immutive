@@ -16,14 +16,14 @@ Open [the local app](http://127.0.0.1:5263). First launch creates `inventory.db`
 
 1. Search by part of a name or an exact SKU (1 or #1). Filter by category and availability, sort by price, or jump to a page. Expand **Available** for subtotals over all matching products. Values are US dollars, stored in cents.
 2. With a fresh database, add SKU 1 twice. Change the quantities to 13 and 28. The two lines need 41 units but only 40 are free. Change 28 to 27 and open **Review**. Return to the editor and **Save**. Free stock becomes zero.
-3. Select another saved order or **New order**. An existing reservation counts against other orders. Editing its owner releases the old quantities privately before checking the replacement. Remove a line, save, delete the order and try **Undo save** and **Redo save**. Reset a dirty draft before switching orders.
-4. Reload to see persisted orders. If another tab has saved in the meantime, a stale save fails and the draft stays open. Copy any needed edits before reloading.
+3. Choose a saved order or **New order**. With more than 50 orders, use **Older**, **Newer** or an order page number. The open order stays selected even on another page. An existing reservation counts against other orders. Editing its owner releases the old quantities privately before checking the replacement. Remove a line, save, delete the order and try **Undo save** and **Redo save**. Reset a dirty draft before switching orders.
+4. A save from an older revision fails and leaves your edits in place. Choose **Reload stock** to recheck your draft against the latest reservations. This clears saved history but keeps draft undo and redo. If the same order changed or disappeared, the application refuses to apply your draft. Copy your edits before refreshing the browser and review the latest order before entering them again.
 
 ## What the libraries do
 
 [Model.cs](Model.cs) declares the data first. Immutability warnings fail the build. Invariants generates `Allocation.TryCreate`. The application checks keys, bounds and duplicate lines, then sums quantities by product. ValueCollections gives stored orders ordered value equality. [Workspace.razor](Workspace.razor) uses StructuralView for the generated form, keyed lines, SKU editor, validation, draft history and review. [Ledger.cs](Ledger.cs) validates again before publication. [Store.cs](Store.cs) saves the order and checks the revision in one SQLite transaction.
 
-The [Configuration Editor](../ConfigurationEditor/) deals with hierarchical settings, file migration and selective recalculation. This app exercises cross-order constraints, conflict handling and larger datasets. The host searches the shared, read-only catalogue and sends a 20-row page. Only the selected order, at most 100 lines, needs an edit session. Saved history retains 20 changes per circuit. Reloading clears history. All orders are loaded per circuit, so this design targets bounded local use. It does not handle authentication, catalogue edits, external writes or distributed operations.
+The [Configuration Editor](../ConfigurationEditor/) deals with hierarchical settings, file migration and selective recalculation. This app exercises cross-order constraints, conflict handling and larger datasets. The host searches the shared, read-only catalogue and sends a 20-row page. Only the selected order, at most 100 lines, needs an edit session. Saved history retains 20 changes per circuit. Reloading clears history. Each circuit checks the database ID and revision. The first reader loads and validates the entire order book. Readers at the same revision share it. A save publishes the next immutable snapshot only after SQLite commits. The application adds a single-row `database_id` table to existing files when opened. This bounded local example excludes authentication, catalogue edits and direct writes outside the application. Stop all instances before copying or restoring a database. Copies retain the same ID.
 
 ## Verify
 
@@ -31,6 +31,7 @@ The [Configuration Editor](../ConfigurationEditor/) deals with hierarchical sett
 dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
 python3 verify.py
+python3 sessions.py  # Linux, six browser sessions
 ```
 
 The optional Python test uses Playwright and Chromium. It starts the Release build on loopback with a temporary database. The model comparison uses an ordinary immutable C# record as its control. [Results](results.ja.md) distinguish model cost, SQLite transactions and browser response. No new CI or production package is required.

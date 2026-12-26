@@ -53,11 +53,32 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
     }
 }
 
+internal sealed record OrderPage(Order[] Rows, int Index, int Pages)
+{
+    internal const int Size = 50;
+
+    internal static OrderPage Get(Book book, int index)
+    {
+        int count = book.Orders.Count;
+        int pages = Math.Max(1, (count - 1) / Size + 1);
+        index = Math.Clamp(index, 0, pages - 1);
+        int end = count - index * Size;
+        // Reverse the slice, not the full dictionary. IDs need not be contiguous.
+        return new([.. book.Orders.Values.Skip(Math.Max(0, end - Size)).Take(Math.Min(Size, end)).Reverse()], index, pages);
+    }
+}
+
 // Each browser circuit has a private cursor. SQLite arbitrates between writers.
 internal sealed class Ledger
 {
     private sealed record Change(long Key, Book Before, Book After);
-    private const string Stale = "Another session saved changes. Reload before editing. Reload discards this draft.";
+    internal bool Conflict { get; private set; }
+    private string Stale()
+    {
+        Conflict = true;
+        return "Another session saved changes. Reload stock to keep your edits if this order is unchanged.";
+    }
+
     private const string Unavailable = "Storage unavailable. Check the database and retry.";
     private readonly Store store;
     private readonly List<Change> changes = [];
@@ -71,7 +92,24 @@ internal sealed class Ledger
     internal Ledger(Store store)
     {
         this.store = store;
-        (Current, Version) = store.Read();
+        (Current, Version) = store.Read(out _);
+    }
+
+    internal string? Reload(long id)
+    {
+        try
+        {
+            var (book, version) = store.Read(out _);
+            if (id != 0 && (!Current.Orders.TryGetValue(id, out var original) || original != book.Orders.GetValueOrDefault(id)))
+                return "This order changed or was deleted. Copy your edits before refreshing the browser.";
+            (Current, Version, Selected) = (book, version, id);
+            changes.Clear();
+            cursor = 0;
+            Conflict = false;
+            return null;
+        }
+        catch (SqliteException) { return Unavailable; }
+        catch (InvalidDataException e) { return e.Message; }
     }
 
     internal string? Save(long id, Draft draft)
@@ -82,8 +120,9 @@ internal sealed class Ledger
         if (error != null) return error;
         if (Current.Orders.GetValueOrDefault(id) == next.Orders[id])
         {
-            try { if (!store.IsCurrent(Version)) return Stale; }
+            try { if (!store.IsCurrent(Version)) return Stale(); }
             catch (SqliteException) { return Unavailable; }
+            catch (InvalidDataException e) { return e.Message; }
             Selected = id;
             return null;
         }
@@ -117,8 +156,8 @@ internal sealed class Ledger
     {
         try
         {
-            if (!store.Write(Version, id, next.Orders.GetValueOrDefault(id)))
-                return Stale;
+            if (!store.Write(Version, id, next))
+                return Stale();
         }
         catch (SqliteException) { return Unavailable; }
         Version++;

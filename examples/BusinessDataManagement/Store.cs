@@ -6,6 +6,9 @@ namespace BusinessDataManagement;
 internal sealed class Store
 {
     private readonly string connection;
+    private readonly string identity;
+    private readonly Lock reading = new();
+    private (Book Book, long Version)? latest;
     internal Catalog Catalog { get; }
 
     internal Store(string path)
@@ -23,8 +26,12 @@ internal sealed class Store
                 stock INTEGER NOT NULL CHECK(stock BETWEEN 0 AND 100));
             CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
             INSERT OR IGNORE INTO revision VALUES (1,0);
+            CREATE TABLE IF NOT EXISTS database_id (id INTEGER PRIMARY KEY CHECK(id=1), token TEXT NOT NULL);
+            INSERT OR IGNORE INTO database_id VALUES (1,lower(hex(randomblob(16))));
             """;
         cmd.ExecuteNonQuery();
+        cmd.CommandText = "SELECT token FROM database_id WHERE id=1";
+        identity = (string)cmd.ExecuteScalar()!;
         cmd.CommandText = "SELECT count(*) FROM products";
         if ((long)cmd.ExecuteScalar()! == 0) Seed(cmd);
         cmd.CommandText = "SELECT * FROM products ORDER BY id";
@@ -69,55 +76,76 @@ internal sealed class Store
         cmd.Parameters.Clear();
     }
 
-    internal (Book, long) Read()
+    private long Revision(SqliteCommand cmd)
     {
-        using var db = Open();
-        using var tx = db.BeginTransaction(deferred: true);
-        using var cmd = db.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT version FROM revision WHERE id=1";
-        long version = (long)cmd.ExecuteScalar()!;
-        cmd.CommandText = "SELECT id, data FROM orders ORDER BY id";
-        using var reader = cmd.ExecuteReader();
-        var current = Book.Empty;
-        while (reader.Read())
+        cmd.CommandText = "SELECT version FROM revision WHERE id=1 AND (SELECT token FROM database_id WHERE id=1)=$token";
+        cmd.Parameters.AddWithValue("$token", identity);
+        return cmd.ExecuteScalar() is long version ? version : throw new InvalidDataException("Database replaced. Restart the app.");
+    }
+
+    // One immutable book per revision. A different app process still invalidates it via SQLite.
+    // Read revision and orders in a single transaction, including after a cache miss.
+    internal (Book, long) Read(out int fetched, bool force = false)
+    {
+        lock (reading)
         {
-            long key = reader.GetInt64(0);
-            var draft = JsonSerializer.Deserialize<Draft>(reader.GetString(1));
-            if (draft == null || key > version || current.Add(Catalog, key, draft, out var next) != null)
-                throw new InvalidDataException($"Invalid stored order {key}.");
-            current = next;
+            using var db = Open();
+            using var tx = db.BeginTransaction(deferred: true);
+            using var cmd = db.CreateCommand();
+            cmd.Transaction = tx;
+            long version = Revision(cmd);
+            fetched = 0;
+            if (!force && latest is { } saved && saved.Version == version) return saved;
+            cmd.Parameters.Clear();
+            cmd.CommandText = "SELECT id, data FROM orders ORDER BY id";
+            using var reader = cmd.ExecuteReader();
+            var current = Book.Empty;
+            while (reader.Read())
+            {
+                fetched++;
+                long key = reader.GetInt64(0);
+                Draft? draft;
+                try { draft = JsonSerializer.Deserialize<Draft>(reader.GetString(1)); }
+                catch (JsonException e) { throw new InvalidDataException($"Invalid stored order {key}.", e); }
+                if (draft == null || key > version || current.Add(Catalog, key, draft, out var next) != null)
+                    throw new InvalidDataException($"Invalid stored order {key}.");
+                current = next;
+            }
+            latest = (current, version);
+            return (current, version);
         }
-        return (current, version);
     }
 
     internal bool IsCurrent(long version)
     {
         using var db = Open();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "SELECT version FROM revision WHERE id=1";
-        return (long)cmd.ExecuteScalar()! == version;
+        return Revision(cmd) == version;
     }
 
-    internal bool Write(long version, long key, Order? order)
+    internal bool Write(long version, long key, Book next)
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "UPDATE revision SET version=version+1 WHERE id=1 AND version=$expected";
+        cmd.CommandText = "UPDATE revision SET version=version+1 WHERE id=1 AND version=$expected " +
+            "AND (SELECT token FROM database_id WHERE id=1)=$token";
+        cmd.Parameters.AddWithValue("$token", identity);
         cmd.Parameters.AddWithValue("$expected", version);
         if (cmd.ExecuteNonQuery() != 1) return false;
         cmd.Parameters.Clear();
         cmd.Parameters.AddWithValue("$id", key);
         cmd.CommandText = "DELETE FROM orders WHERE id=$id";
-        if (order != null)
+        if (next.Orders.TryGetValue(key, out var order))
         {
             cmd.CommandText = "INSERT OR REPLACE INTO orders VALUES ($id,$data)";
             cmd.Parameters.AddWithValue("$data", JsonSerializer.Serialize(order.Edit()));
         }
         if (cmd.ExecuteNonQuery() != 1) return false;
         tx.Commit();
+        lock (reading)
+            if (latest is null || latest.Value.Version <= version) latest = (next, version + 1);
         return true;
     }
 }

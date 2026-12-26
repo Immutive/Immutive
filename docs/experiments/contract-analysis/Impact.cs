@@ -6,7 +6,7 @@ using Rule = System.Func<int, int, int, bool>;
 // Both hypothetical changes are compiled in memory and never alter the examples.
 internal static class Impact
 {
-    private static string Resource(string name)
+    internal static string Resource(string name)
     {
         using var reader = new StreamReader(typeof(Impact).Assembly.GetManifestResourceStream(name)!);
         return reader.ReadToEnd();

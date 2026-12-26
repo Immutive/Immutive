@@ -88,9 +88,13 @@
         <section aria-label="Order">
             <div class="line">
                 <h2>Order</h2>
-                <select id="orders" aria-label="Open order" @bind:get="order" @bind:set="SelectOrder" disabled="@Dirty">
+                <select @key="orders" id="orders" aria-label="Open order" @bind:get="order" @bind:set="SelectOrder" disabled="@Dirty">
                     <option value="0">New order</option>
-                    @foreach (var entry in ledger.Current.Orders.Values.Reverse())
+                    @if (order != 0 && !orders.Rows.Any(o => o.Id == order))
+                    {
+                        <option value="@order">#@order · @ledger.Current.Orders[order].Customer (open)</option>
+                    }
+                    @foreach (var entry in orders.Rows)
                     {
                         <option value="@entry.Id">#@entry.Id · @entry.Customer</option>
                     }
@@ -101,8 +105,24 @@
                     <button id="delete" disabled="@Dirty" @onclick="() => Delete(target)" class="danger">Delete order</button>
                 }
             </div>
+            @if (orders.Pages > 1)
+            {
+                <nav class="line" aria-label="Order pages">
+                    <button id="order-prev" disabled="@(Dirty || orders.Index == 0)" @onclick="() => Browse(orders.Index - 1)">Newer</button>
+                    <label>Order page <input id="order-page" type="number" min="1" max="@orders.Pages" disabled="@Dirty"
+                        @bind:get="@(orders.Index + 1)" @bind:set="OrderJump" /> of @orders.Pages</label>
+                    <button id="order-next" disabled="@(Dirty || orders.Index + 1 >= orders.Pages)" @onclick="() => Browse(orders.Index + 1)">Older</button>
+                </nav>
+            }
             <p>Add products from the list. Save reserves all lines together. Free stock reflects saved orders.</p>
             <div id="notice" role="status">@notice</div>
+            @if (ledger.Conflict)
+            {
+                <div class="line">
+                    <button id="refresh-stock" disabled="@edit.IsSaving" @onclick="Reload">Reload stock</button>
+                    <small>Keep the draft if the order is unchanged. Clears saved history.</small>
+                </div>
+            }
             <div class="line">
                 <button id="draftUndo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">Undo edit</button>
                 <button id="draftRedo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">Redo edit</button>
@@ -131,6 +151,7 @@
     private static string N(int n) => n.ToString("N0", Us);
     private Ledger ledger = null!;
     private Page page = null!;
+    private OrderPage orders = null!;
     private DraftEditSession edit = null!;
     private EditorLayout<Draft> layout = null!;
     private long order;
@@ -144,7 +165,25 @@
     {
         ledger = new Ledger(Data);
         Search();
+        Browse(0);
         Open(0);
+    }
+
+    private void Browse(int index) => orders = OrderPage.Get(ledger.Current, index);
+
+    private void OrderJump(int number)
+    {
+        if (!Dirty && number > 0) Browse(number - 1);
+    }
+
+    private void Reload()
+    {
+        if (edit.IsSaving || !ledger.Conflict) return;
+        if (ledger.Reload(order) is { } error) { notice = error; return; }
+        Browse(orders.Index);
+        Search(page.Index);
+        edit.Refresh();
+        notice = "Stock refreshed. Check the draft before saving.";
     }
 
     private void Jump(int number)
@@ -257,6 +296,7 @@
             notice = error;
             return Task.FromResult<Draft?>(null);
         }
+        Browse(order == 0 ? 0 : orders.Index);
         order = ledger.Selected;
         notice = $"Order #{order} saved.";
         Search(page.Index);
@@ -268,6 +308,7 @@
         if (Dirty || order == 0 || order != target) return;
         if (ledger.Delete(order) is { } error) { notice = error; return; }
         Open(0);
+        Browse(orders.Index);
         Search(page.Index);
         notice = "Order deleted. Undo save restores it.";
     }
@@ -277,6 +318,7 @@
         if (Dirty) return;
         if (ledger.Move(step) is { } error) { notice = error; return; }
         Open(ledger.Selected);
+        Browse(orders.Index);
         Search(page.Index);
     }
 
