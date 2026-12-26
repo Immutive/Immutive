@@ -7,8 +7,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
-if (args is not ([_] or [_, "--measure"] or [_, "--scale"] or [_, "--cancel"] or [_, "--profile"]))
-    throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --profile, --scale or --cancel.");
+if (args is not ([_] or [_, "--measure" or "--control" or "--scale" or "--cancel" or "--profile"
+                            or "--shared" or "--shared-profile" or "--callbacks"]))
+    throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --control, " +
+        "--scale, --cancel, --profile, --shared, --shared-profile or --callbacks.");
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -86,10 +88,12 @@ try
         var template = workspace.CurrentSolution.GetProject(project.Id)!;
         if (args[1] == "--cancel")
             await Cancellation.Check(template, analyzers.Single());
+        else if (args[1] is "--shared" or "--shared-profile" or "--callbacks")
+            await Reanalysis.Shared(template, analyzers, args[1]);
         else if (args[1] == "--profile")
             await Reanalysis.Profile(template, analyzers);
-        else if (args[1] == "--measure")
-            await Reanalysis.Measure(template, analyzers, 1000, 20);
+        else if (args[1] is "--measure" or "--control")
+            await Reanalysis.Measure(template, analyzers, 1000, 20, args[1] == "--control");
         else
             foreach (int size in new[] { 100, 1000, 5000 })
                 await Reanalysis.Measure(template, analyzers, size, 4);

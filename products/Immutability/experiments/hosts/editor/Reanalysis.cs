@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -13,7 +14,7 @@ internal static class Reanalysis
     static readonly string[] Types = ["double[]", "IReadOnlyList<double>", Clean];
 
     public static async Task Measure(Project template, ImmutableArray<DiagnosticAnalyzer> analyzers,
-        int models, int rounds)
+        int models, int rounds, bool controlOnly = false)
     {
         int parents = models / 20;
         var generated = (await template.GetSourceGeneratedDocumentsAsync()).Single();
@@ -21,7 +22,7 @@ internal static class Reanalysis
         using var baseline = new AdhocWorkspace();
         using var measured = new AdhocWorkspace();
         var control = Open(baseline, template, marker, models, parents);
-        var package = Open(measured, template, null, models, parents);
+        var package = Open(measured, template, controlOnly ? marker : null, models, parents);
         var rows = new List<object>();
         for (int round = -2; round < rounds; round++)
         {
@@ -36,6 +37,100 @@ internal static class Reanalysis
             }
         }
         Console.WriteLine(JsonSerializer.Serialize(new { models, parents, rows }));
+    }
+
+    // Isolate repeated references within one root. Run fresh analyzer drivers
+    // over a warm compilation. These are not edit-to-diagnostic measurements.
+    public static async Task Shared(Project template, ImmutableArray<DiagnosticAnalyzer> analyzers, string mode)
+    {
+        using var workspace = new AdhocWorkspace();
+        var project = Open(workspace, template, null, 1000, 999, aliases: true);
+        var compilation = (await workspace.CurrentSolution.GetProject(project.id.ProjectId)!.GetCompilationAsync())!;
+        if (compilation.GetDiagnostics().Any(d => d.Severity >= DiagnosticSeverity.Warning))
+            throw new InvalidOperationException("Invalid shared model.");
+        if (mode == "--callbacks")
+        {
+            await Callbacks(compilation, analyzers.Single());
+            return;
+        }
+        var rows = new List<object>();
+        for (int i = -3; i < 15; i++)
+        {
+            var before = GC.GetTotalAllocatedBytes(true);
+            var start = Stopwatch.GetTimestamp();
+            var analysis = mode == "--shared-profile" ? LoggedAnalysis(compilation, analyzers)
+                                                      : compilation.WithAnalyzers(analyzers);
+            var diagnostics = await analysis.GetAnalyzerDiagnosticsAsync();
+            var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            var allocated = GC.GetTotalAllocatedBytes(true) - before;
+            if (!diagnostics.IsEmpty) throw new InvalidOperationException(diagnostics.First().ToString());
+            double? callbackMs = null;
+            if (mode == "--shared-profile")
+            {
+                var telemetry = await analysis.GetAnalyzerTelemetryInfoAsync(analyzers.Single(), CancellationToken.None);
+                callbackMs = telemetry.ExecutionTime.TotalMilliseconds;
+            }
+            if (i >= 0) rows.Add(new { elapsed, allocated, callbackMs });
+        }
+        Console.WriteLine(JsonSerializer.Serialize(rows));
+    }
+
+    // A white-box microbenchmark for the two builds with the same Rules entry point.
+    // Bind once before timing. This bypasses Roslyn scheduling, never an acceptance test.
+    static async Task Callbacks(Compilation compilation, DiagnosticAnalyzer analyzer)
+    {
+        var probe = new Probe(analyzer);
+        var measured = await compilation.WithAnalyzers([probe]).GetAnalyzerDiagnosticsAsync();
+        if (!measured.IsEmpty || probe.Models != 1000) throw new InvalidOperationException("Invalid probe results.");
+        Console.WriteLine(JsonSerializer.Serialize(probe.Rows));
+    }
+
+    // Serial symbol actions use the real compiler context. Repeat on each warm symbol
+    // to reduce stopwatch noise. The model must be clean, including the child type.
+    sealed class Probe(DiagnosticAnalyzer analyzer) : DiagnosticAnalyzer
+    {
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => analyzer.SupportedDiagnostics;
+        public int Models { get; private set; }
+        private (double elapsed, double allocated)[] Totals { get; } = new (double, double)[15];
+        public IEnumerable<object> Rows => Totals.Select(x => new { x.elapsed, x.allocated });
+
+        public override void Initialize(AnalysisContext context)
+        {
+            context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+            context.RegisterCompilationStartAction(start =>
+            {
+                // Roslyn may fork a compilation when it builds the driver. Resolve
+                // symbols in the fork whose declarations are actually being visited.
+                var marker = start.Compilation.Assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute")!;
+                var rules = analyzer.GetType().GetNestedType("Rules", BindingFlags.NonPublic)!;
+                var target = Activator.CreateInstance(rules, start.Compilation, marker);
+                var analyze = rules.GetMethod("Analyze")!.CreateDelegate<Action<SymbolAnalysisContext>>(target);
+                start.RegisterSymbolAction(symbol =>
+                {
+                    if (symbol.Symbol.Name != "Team" && !symbol.Symbol.Name.StartsWith("Batch", StringComparison.Ordinal)) return;
+                    if (!symbol.Symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker)))
+                        throw new InvalidOperationException("Missing marker.");
+                    Measure(symbol, analyze);
+                }, SymbolKind.NamedType);
+            });
+        }
+
+        void Measure(SymbolAnalysisContext context, Action<SymbolAnalysisContext> analyze)
+        {
+            Models++;
+            const int repeats = 20;
+            for (int i = -3; i < Totals.Length; i++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                var start = Stopwatch.GetTimestamp();
+                for (int pass = 0; pass < repeats; pass++) analyze(context);
+                var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds / repeats;
+                var allocated = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)repeats;
+                if (i < 0) continue;
+                Totals[i].elapsed += elapsed;
+                Totals[i].allocated += allocated;
+            }
+        }
     }
 
     // Separating the compiler from the analyzer changes scheduling. Keep the
@@ -60,8 +155,7 @@ internal static class Reanalysis
                     throw new InvalidOperationException("Unexpected compiler diagnostic.");
                 var bytes = GC.GetTotalAllocatedBytes(true);
                 start = Stopwatch.GetTimestamp();
-                var analysis = compilation.WithAnalyzers(analyzers, new CompilationWithAnalyzersOptions(
-                    new AnalyzerOptions([]), null, concurrentAnalysis: true, logAnalyzerExecutionTime: true, reportSuppressedDiagnostics: false));
+                var analysis = LoggedAnalysis(compilation, analyzers);
                 var diagnostics = await analysis.GetAnalyzerDiagnosticsAsync();
                 var analyzerMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 var allocated = GC.GetTotalAllocatedBytes(true) - bytes;
@@ -74,8 +168,12 @@ internal static class Reanalysis
         Console.WriteLine(JsonSerializer.Serialize(new { models, parents, rows }));
     }
 
+    static CompilationWithAnalyzers LoggedAnalysis(Compilation compilation, ImmutableArray<DiagnosticAnalyzer> analyzers) =>
+        compilation.WithAnalyzers(analyzers, new CompilationWithAnalyzersOptions(
+            new AnalyzerOptions([]), null, concurrentAnalysis: true, logAnalyzerExecutionTime: true, reportSuppressedDiagnostics: false));
+
     static (Workspace workspace, DocumentId id) Open(AdhocWorkspace workspace, Project template, SourceText? marker,
-        int models, int parents)
+        int models, int parents, bool aliases = false)
     {
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(),
             "WorkingHours", "WorkingHours", LanguageNames.CSharp, compilationOptions: template.CompilationOptions,
@@ -83,8 +181,9 @@ internal static class Reanalysis
             analyzerReferences: marker is null ? template.AnalyzerReferences : []));
         if (marker is not null)
             workspace.AddDocument(project.Id, "Immutive.ImmutableAttribute.g.cs", marker);
-        var sources = Enumerable.Range(0, models - 1).Select(n => n < parents
-            ? $"[Immutable] sealed record Batch{n}(ImmutableArray<Team> Teams);"
+        var sources = Enumerable.Range(0, models - 1).Select(n => aliases
+            ? $"[Immutable] sealed record Batch{n}(Team Current, Team Backup);"
+            : n < parents ? $"[Immutable] sealed record Batch{n}(ImmutableArray<Team> Teams);"
             : $"[Immutable] sealed record Booking{n}(int Id, double Value);");
         workspace.AddDocument(project.Id, "Batches.cs", SourceText.From(
             "using System.Collections.Immutable;\nusing Immutive.Immutability;\n" + string.Join("\n", sources)));

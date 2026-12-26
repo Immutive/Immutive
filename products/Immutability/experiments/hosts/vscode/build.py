@@ -45,9 +45,12 @@ filename = f"{package_id}.{version}.nupkg"
 </PropertyGroup>
 <ItemGroup><PackageReference Include="{package_id}" Version="[{version}]" PrivateAssets="all" /></ItemGroup>
 </Project>""")
+dependent = count > 1 and os.getenv("IMM_EDITOR_DEPENDENTS") == "1"
+if dependent:
+    (root / "Owner.cs").write_text("using Immutive.Immutability;\n[Immutable] sealed record Owner(Sample Child);\n")
 if count > 1:
     (root / "Related.cs").write_text("using Immutive.Immutability;\n" + "".join(
-        f"[Immutable] sealed record Reading{i}(int Id, double Value);\n" for i in range(count-1)))
+        f"[Immutable] sealed record Reading{i}(int Id, double Value);\n" for i in range(count-1-int(dependent))))
 subprocess.run(["dotnet", "restore", "--configfile", "NuGet.Config"], cwd=root, check=True)
 assets = json.loads((root / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
 key = f"{package_id}/{version}"
@@ -64,6 +67,7 @@ using Immutive.Immutability;
 [Immutable] sealed record Sample(ImmutableArray<int> Values);
 """
 cases = {}
+parents = {}
 for index, (kind, expected) in enumerate([
     ("ImmutableArray<int>", None), ("int[]", "IMM001"), ("IReadOnlyList<int>", "IMM002")
 ]):
@@ -77,7 +81,18 @@ for index, (kind, expected) in enumerate([
         if rows:
             raise ValueError(rows)
         cases[kind] = []
+        parents[kind] = []
         continue
+    if dependent:
+        child, parent = sorted(rows, key=lambda r: r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"])
+        loc = parent["locations"][0]["physicalLocation"]
+        span = [loc["region"][k] for k in ("startLine", "startColumn", "endLine", "endColumn")]
+        message = parent["message"]["text"]
+        if (parent["ruleId"] != expected or parent["level"] != "warning" or span != [2, 27, 2, 32]
+                or not loc["artifactLocation"]["uri"].endswith("Owner.cs") or " at Owner.Child.Values (" not in message):
+            raise ValueError(parent)
+        parents[kind] = [dict(id=expected, message=message, span=span)]
+        rows = [child]
     row, = rows
     position = row["locations"][0]["physicalLocation"]
     region = position["region"]
@@ -90,3 +105,5 @@ for index, (kind, expected) in enumerate([
 (root / "Models.cs").write_text(source)
 (root / "expected.json").write_text(json.dumps(cases))
 print("CLI", count, cases, flush=True)
+if dependent:
+    (root / "parents.json").write_text(json.dumps(parents))

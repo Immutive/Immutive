@@ -12,11 +12,14 @@ internal static class EditingContracts
     {
         var owner = CSharpSyntaxTree.ParseText("""
             using Immutive.Immutability;
-            [Immutable] sealed record Owner(int Id, System.Collections.Immutable.ImmutableArray<Leaf> Items, Leaf Alias);
+            using System.Collections.Immutable;
+            [Immutable] sealed record Owner(int Id, ImmutableArray<Leaf> Items, Leaf Alias);
+            [Immutable] sealed record Short(Leaf Head, Leaf Tail);
+            [Immutable] sealed record Branch(ImmutableArray<int> Ids, ImmutableArray<Leaf> Rows, Leaf Alias);
             """, path: "Owner.cs");
         var leaf = CSharpSyntaxTree.ParseText("""
             using Immutive.Immutability;
-            [Immutable] sealed record Leaf(int Id, int Samples, Leaf? Next);
+            [Immutable] sealed record Leaf(Leaf? Next, int Id, int Samples);
             """, path: "Leaf.cs");
         var compilation = empty.AddSyntaxTrees(owner, leaf);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new MarkerGenerator());
@@ -41,6 +44,11 @@ internal static class EditingContracts
             if (output.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
                 throw new Exception("Invalid edited model");
             requests.Add(Verify(output.WithAnalyzers([analyzer]), leaf, id, suffix));
+            // Fresh syntax and generator, independent of the incremental compilation.
+            var fresh = CSharpSyntaxTree.ParseText(leaf.GetText(), path: "Leaf.cs");
+            CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+                empty.AddSyntaxTrees(owner, fresh), out var rebuilt, out _);
+            requests.Add(Verify(rebuilt.WithAnalyzers([analyzer]), fresh, id, suffix));
         }
         await Task.WhenAll(requests);
 
@@ -63,14 +71,18 @@ internal static class EditingContracts
             catch (OperationCanceledException) when (canceled.IsCancellationRequested) { }
 
             var diagnostics = await analysis.GetAnalyzerDiagnosticsAsync();
-            if (diagnostics.Length != (id == "" ? 0 : 2))
+            if (diagnostics.Length != (id == "" ? 0 : 4))
                 throw new Exception("Unexpected diagnostics after edit: " + string.Join(", ", diagnostics));
             if (id == "") return;
-            foreach (var tree in new[] { owner, edited })
+            foreach (var (tree, type, path) in new[]
             {
-                var diagnostic = diagnostics.Single(d => d.Location.SourceTree == tree);
-                var type = tree == owner ? "Owner" : "Leaf";
-                var path = tree == owner ? "Owner.Items<T>.Samples" : "Leaf.Samples";
+                (owner, "Owner", "Owner.Items<T>.Samples"), (owner, "Short", "Short.Head.Samples"),
+                (owner, "Branch", "Branch.Rows<T>.Samples"), (edited, "Leaf", "Leaf.Samples"),
+            })
+            {
+                var start = tree.GetText().ToString().IndexOf(type + "(", StringComparison.Ordinal);
+                var diagnostic = diagnostics.Single(d => d.Location.SourceTree == tree &&
+                    d.Location.SourceSpan == new TextSpan(start, type.Length));
                 if (diagnostic.Id != id || diagnostic.Severity != DiagnosticSeverity.Warning ||
                     tree.GetText().ToString(diagnostic.Location.SourceSpan) != type ||
                     !diagnostic.GetMessage().EndsWith($" at {path} ({reason})", StringComparison.Ordinal))
