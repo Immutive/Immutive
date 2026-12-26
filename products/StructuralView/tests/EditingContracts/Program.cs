@@ -542,6 +542,36 @@ static async Task CheckLifecycle(Shipment original)
         "Explicit reload resets history");
     Reject(() => price.Set(22m));
     session.Fields.Fee.Set(10m);
+    // Rolling back an edit cannot roll back a change in external conditions.
+    foreach (bool stillChecking in new[] { false, true })
+    {
+        var approval = new TaskCompletionSource<IReadOnlyList<EditProblem>>();
+        session.ValidateWithAsync((_, _) => approval.Task);
+        if (!stillChecking) approval.SetResult([]);
+        var checking = session.ValidateAsync();
+        int prior = count;
+        var fee = session.Fields.Fee;
+        var rejected = new EditRange([[Number(fee)]]);
+        Check(session.Paste(rejected, "?") == PasteResult.Invalid && count == prior &&
+            session.AsyncState == (stillChecking ? EditCheckState.Pending : EditCheckState.Completed),
+            "A rejected paste without a refresh keeps the existing check");
+        try
+        {
+            session.Batch(f =>
+            {
+                f.Fee.Set(20m);
+                session.Refresh();
+                throw new FormatException("Rejected import");
+            });
+            throw new Exception("Expected the import failure");
+        }
+        catch (FormatException) { }
+        if (stillChecking) approval.SetResult([]);
+        await checking;
+        Check(!await session.CommitAsync((_, _) => throw new Exception("Saved with obsolete approval")) &&
+            session.AsyncState == EditCheckState.Required && count == prior + 1 &&
+            fee.Value == 10m && session.CanUndo, "Invalidate only the external approval on rollback");
+    }
     var reply = new TaskCompletionSource<IReadOnlyList<EditProblem>>();
     session.ValidateWithAsync((_, _) => reply.Task);
     var first = session.ValidateAsync();

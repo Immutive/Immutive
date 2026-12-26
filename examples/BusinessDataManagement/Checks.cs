@@ -78,6 +78,7 @@ internal static class Checks
         var exact = new Ledger(new Store(file2.Path));
         Require(exact.Save(0, For(13)) == null && exact.Save(0, For(10, 18)) != null &&
             exact.Save(0, For(10, 17)) == null, "Contract Analysis witness, 13 reserved and 27 requested");
+        await RebalanceLines(exact, file2.Path);
         for (int i = 0; i < 22; i++) Require(exact.Save(exact.Selected, For(1 + i)) == null, "Repeated edit");
         for (int i = 0; i < 20; i++) Require(exact.Move(-1) == null, "20 undo steps");
         Require(!exact.CanUndo && exact.Move(-1) != null && exact.CanRedo, "Bounded history");
@@ -100,18 +101,48 @@ internal static class Checks
             Require(exact.Move(1) == null, "Retry after I/O failure");
         }
 
-        var edit = Draft.StructureSchema.BeginEdit(For(1, 2));
-        edit.EnableHistory(5);
-        edit.Fields.Lines.ByKey(2).Quantity.Set(3);
-        Require(edit.HasChanges && edit.CanUndo, "Generated edit");
-        edit.Undo();
-        Require(!edit.HasChanges && edit.CanRedo, "Draft undo");
-        edit.Redo();
-        await edit.CommitAsync((draft, _) => Task.FromResult<Draft?>(draft));
-        Require(!edit.HasChanges, "Draft commit");
         CheckOrderPages();
         Comparison.Verify();
         Console.WriteLine($"PASS {count} catalogue, ordering, isolation, history and comparison checks");
+    }
+
+    private static async Task RebalanceLines(Ledger ledger, string path)
+    {
+        long order = ledger.Selected;
+        long other = ledger.Current.Orders.Keys.Single(key => key != order);
+        long before = ledger.Version;
+        var original = ledger.Current.Orders[order];
+        var edit = Draft.StructureSchema.BeginEdit(original.Edit());
+        edit.EnableHistory(5);
+        int attempts = 0;
+        Task<Draft?> Save(Draft candidate, CancellationToken token)
+        {
+            attempts++;
+            return Task.FromResult(ledger.Save(order, candidate) is null ? candidate : null);
+        }
+
+        // The first line alone would oversell the same SKU. Publish both lines and the name together.
+        edit.Batch(f =>
+        {
+            f.Customer.Set("South");
+            f.Lines.ByKey(1).Quantity.Set(11);
+            f.Lines.ByKey(2).Quantity.Set(16);
+        });
+        Require(edit.Undo() && !edit.HasChanges && !edit.CanUndo && edit.Redo(), "One change across two lines");
+        var writer = new Ledger(new Store(path));
+        Require(writer.Save(other, For(12, 1)) == null, "Concurrent edit keeps 13 units reserved");
+        Require(!await edit.CommitAsync(Save) && attempts == 1 && ledger.Conflict && ledger.Version == before &&
+            ledger.Current.Orders[order] == original && edit.CanUndo && edit.HasChanges,
+            "Revision conflict preserves both the order and the complete draft");
+        Require(ledger.Reload(order) == null, "Only the other order changed");
+        edit.Refresh();
+        Require(await edit.CommitAsync(Save) && attempts == 2 && !edit.HasChanges && !edit.CanUndo &&
+            ledger.Version == before + 2 && ledger.Current.Reserved[1] == 40, "Retry reserves the final total exactly once");
+        Require(writer.Reload(other) == null && writer.Current.Orders[order] is { Customer: "South" } result &&
+            result.Lines.SequenceEqual([new Line(1, 1, 11), new Line(2, 1, 16)]) &&
+            writer.Current.Orders[other].Lines.SequenceEqual(For(12, 1).Lines) &&
+            original.Customer == "North" && original.Lines.SequenceEqual(For(10, 17).Lines),
+            "Independent SQLite reader sees both complete orders and the old snapshot remains intact");
     }
 
     private static void CheckOrderPages()

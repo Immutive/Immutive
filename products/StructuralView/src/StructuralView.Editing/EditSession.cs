@@ -183,7 +183,11 @@ public partial class EditSession<T, TFields> where T : class
         cleanRows?.Clear();
         previewRules?.Clear();
         draft.Revision++;
-        if (draft.Batching) return;
+        if (draft.Batching)
+        {
+            draft.BatchRefreshed = true;
+            return;
+        }
         InvalidateCheck();
         Notify();
     }
@@ -221,20 +225,23 @@ public partial class EditSession<T, TFields> where T : class
         var saved = draft.Root?.Copy();
         var revision = draft.Revision;
         draft.BatchEdited = false;
+        draft.BatchRefreshed = false;
         draft.Batching = true;
         try { update(Fields); }
         catch
         {
             draft.Root = saved;
             draft.Revision = revision;
+            draft.BatchEdited = false;
             throw;
         }
-        finally { draft.Batching = false; }
-        if (draft.BatchEdited) Edited();
-        else if (draft.Revision != revision)
+        finally
         {
-            InvalidateCheck();
-            Notify();
+            // Roll back local edits, never a change in external conditions.
+            // 下書きを戻しても、外部条件の変更による再検査は取り消さない。
+            draft.Batching = false;
+            if (draft.BatchEdited) Edited();
+            else if (draft.BatchRefreshed) Refresh();
         }
     }
 
