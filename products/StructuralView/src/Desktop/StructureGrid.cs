@@ -219,9 +219,10 @@ public sealed partial class StructureGrid
             if (columnsChanged) lastHeadings.Clear();
             displayed = fields;
             rowKeys = table.Keys;
+            var previous = rebuild ? null : data;
             data = next;
             if (containerGrid != null) PrefixParentRows(table.Headings);
-            DisplayRows(fields, rebuild, columnsChanged, table.Headings);
+            DisplayRows(fields, previous, columnsChanged, table.Headings);
             if (columnsChanged && settings.Count != 0) RestoreLayout();
             if (rowView != null) RefreshHeaders();
             if (selection != null) RestoreSelection(selection);

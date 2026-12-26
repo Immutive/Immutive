@@ -169,8 +169,9 @@ public sealed partial class StructureGrid : DataGridView
 
     private bool rowHeadings;
 
-    private void DisplayRows(Field[] fields, bool rebuild, bool columnsChanged, List<string?> headings)
+    private void DisplayRows(Field[] fields, StructureEditor.Entry?[][]? previousRows, bool columnsChanged, List<string?> headings)
     {
+        bool rebuild = previousRows == null;
         if (rebuild)
         {
             CancelEdit();
@@ -209,15 +210,31 @@ public sealed partial class StructureGrid : DataGridView
         if (rowHeadings || clearHeadings)
             for (int i = 0; i < headings.Count; i++) Rows[i].HeaderCell.Value = headings[i];
         for (int i = 0; i < data.Length; i++)
+        {
+            var cells = Rows[i].Cells;
             for (int j = 0; j < fields.Length; j++)
             {
-                var cell = Rows[i].Cells[j];
+                var cell = cells[j];
                 var entry = data[i][j];
-                cell.ReadOnly = entry?.Cell == null || !entry.Access.CanEdit;
-                cell.Value = entry?.Text;
-                cell.ToolTipText = entry?.Hint ?? "";
-                cell.ErrorText = entry?.Error ?? "";
+                bool readOnly = entry?.Cell == null || !entry.Access.CanEdit;
+                string hint = entry?.Hint ?? "", error = entry?.Error ?? "";
+                // A host may replace or change a different cell during an update.
+                // アプリが更新中に別のセルを差し替えても、実際の値を照合して同期する。
+                if (rebuild || cell.ReadOnly != readOnly) cell.ReadOnly = readOnly;
+                if (rebuild || !Equals(entry?.Text, cell.Value)) cell.Value = entry?.Text;
+                if (rebuild || cell.ToolTipText != hint) cell.ToolTipText = hint;
+                if (rebuild || cell.ErrorText != error) cell.ErrorText = error;
+                // Formatting can change without any native value changing.
+                // 表示値が同じでも権限や診断で色が変わることがある。
+                if (previousRows != null)
+                {
+                    var before = previousRows[i][j];
+                    if (before?.Access != entry?.Access || before?.Original != entry?.Original ||
+                        before?.Error != entry?.Error || before?.Warning != entry?.Warning)
+                        InvalidateCell(cell);
+                }
             }
+        }
     }
 
     /// <inheritdoc/>
