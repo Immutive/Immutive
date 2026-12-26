@@ -6,11 +6,9 @@
 
 .NET 10 または 11 の SDK を使います。Core パッケージには本体と C# 14 用のソース生成器が入っています。
 
-ソースから作る場合は、この版の `products/StructuralView` で `dotnet pack src/StructuralView -c Release -o artifacts/packages` を実行します。パッケージは `artifacts/packages` に出力されます。
-
 ## 新しいアプリに追加する
 
-空の作業ディレクトリを作り、そこに `./packages` を用意します。`Immutive.StructuralView.1.0.1.nupkg` をその中に置き、以下のコマンドを作業ディレクトリで実行します。
+空の作業ディレクトリを作り、そこに `./packages` を用意します。[GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.0.1) の `Immutive.StructuralView.1.0.1.nupkg` をその中に置き、以下のコマンドを作業ディレクトリで実行します。
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
@@ -18,6 +16,8 @@ dotnet package add Immutive.StructuralView --project OrderGuide --version 1.0.1 
 ```
 
 `--source` は今回の復元にだけ適用されます。再度復元するときも `--source ./packages` を指定するか、`NuGet.Config` にこのフォルダーを登録してください。
+
+ソースから作る場合は、この版の `products/StructuralView` で `dotnet pack src/StructuralView -c Release -o artifacts/packages` を実行します。パッケージは `artifacts/packages` に出力されます。
 
 <a id="明細を-id-で選ぶ"></a>
 
@@ -33,44 +33,50 @@ dotnet package add Immutive.StructuralView --project OrderGuide --version 1.0.1 
 using System.Globalization;
 using Immutive.StructuralView;
 
-Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-var schema = Order.StructureSchema;
-// Follow a unique ID because the line can move.
-// 明細の位置が変わるので、一意な ID で追跡する。
-var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
-if (args.Length == 2)
-{
-    // Check the saved definition before restoring a selection on the current schema.
-    // 保存時の定義と照合してから、現在のスキーマで選択を復元する。
-    var previous = StructureDefinitionSnapshot.FromJson(File.ReadAllText(args[0]));
-    if (previous.Compare(schema.ExportStructure(type => type.Name)).Count != 0)
-        throw new InvalidDataException("定義が変わりました。選択内容を確認してください。");
-    selected = schema.RestoreSelection(File.ReadAllText(args[1]));
-}
-
-var before = new Order([new(7, 100m), new(8, 25m)]);
-var after = new Order([new(8, 40m), new(7, 50m)]);
-var result = selected.Compare(before, after);
-var value = result.After.Values.Single();
-if (value.Status != StructureValueStatus.Present || value.Value is not 50m ||
-    schema.RestoreSelection(selected.SaveSelection()).Read(before).Values.Single().Value is not 100m)
-    throw new InvalidOperationException("復元した明細の単価を確認してください。");
-var change = result.Changes.Single();
-if (change.Kind != StructureChangeKind.Modified || change.Path[1].Key is not 7 ||
-    change.Before?.Value is not 100m || change.After?.Value is not 50m)
-    throw new InvalidOperationException("明細 7 の単価を確認してください。");
-
-var ja = CultureInfo.GetCultureInfo("ja-JP");
-var screen = result.ForDisplay(new() { UICulture = ja, Culture = ja, PathSeparator = "・" });
-Console.Write(screen.RenderMarkdown());
-File.WriteAllText("order.html", screen.RenderHtml());
-
 [GenerateStructureSchema("orders")]
 public sealed record Order([property: StructureDisplayName("明細")] Line[] Lines);
 
 public sealed record Line(
     [property: StructureSchemaKey] int Id,
     [property: StructureSchemaMemberId("price"), StructureDisplayName("単価")] decimal UnitPrice);
+
+internal static class Program
+{
+    public static void Main(string[] args)
+    {
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        var schema = Order.StructureSchema;
+        // Follow a unique ID because the line can move.
+        // 明細の位置が変わるので、一意な ID で追跡する。
+        var selected = schema.Select(Order.StructureFields.Lines.ByKey(7).UnitPrice);
+        if (args.Length == 2)
+        {
+            // Check the saved definition before restoring a selection on the current schema.
+            // 保存時の定義と照合してから、現在のスキーマで選択を復元する。
+            var previous = StructureDefinitionSnapshot.FromJson(File.ReadAllText(args[0]));
+            if (previous.Compare(schema.ExportStructure(type => type.Name)).Count != 0)
+                throw new InvalidDataException("定義が変わりました。選択内容を確認してください。");
+            selected = schema.RestoreSelection(File.ReadAllText(args[1]));
+        }
+
+        var before = new Order([new(7, 100m), new(8, 25m)]);
+        var after = new Order([new(8, 40m), new(7, 50m)]);
+        var result = selected.Compare(before, after);
+        var value = result.After.Values.Single();
+        if (value.Status != StructureValueStatus.Present || value.Value is not 50m ||
+            schema.RestoreSelection(selected.SaveSelection()).Read(before).Values.Single().Value is not 100m)
+            throw new InvalidOperationException("復元した明細の単価を確認してください。");
+        var change = result.Changes.Single();
+        if (change.Kind != StructureChangeKind.Modified || change.Path[1].Key is not 7 ||
+            change.Before?.Value is not 100m || change.After?.Value is not 50m)
+            throw new InvalidOperationException("明細 7 の単価を確認してください。");
+
+        var ja = CultureInfo.GetCultureInfo("ja-JP");
+        var screen = result.ForDisplay(new() { UICulture = ja, Culture = ja, PathSeparator = "・" });
+        Console.Write(screen.RenderMarkdown());
+        File.WriteAllText("order.html", screen.RenderHtml());
+    }
+}
 ```
 
 ```sh

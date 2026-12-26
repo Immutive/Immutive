@@ -8,7 +8,13 @@ Two lists can be equal even if they use different storage. They need the same el
 
 ## Quick start
 
-Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. Run `dotnet run --project examples/QuickStart` from this directory to try the development source.
+In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) in `./packages`. Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
+
+```sh
+dotnet package add Immutive.ValueCollections --version 1.1.0 --source ./packages
+```
+
+Replace `Program.cs` with the example below. Run `dotnet run` and look for `Immutive.ValueCollections quick start passed.`
 
 First compare the contents of two lists with different storage. Then check that editing a case-insensitive dictionary preserves its earlier snapshot.
 
@@ -40,7 +46,7 @@ if (before["item"] != 120 || after["Item"] != 135)
 Console.WriteLine("Immutive.ValueCollections quick start passed.");
 ```
 
-The executable example is [examples/QuickStart](examples/QuickStart/Program.cs).
+To try the [development example](examples/QuickStart/Program.cs), run `dotnet run --project examples/QuickStart` from this directory.
 
 Additional executable examples: [sorted traversal, builder transfer, external ownership, floating point, and record-based snapshots and caching](examples/Recipes/Recipes.cs). Both QuickStart and these recipes are run against the packed package in CI.
 

@@ -10,14 +10,14 @@ C# のモデルと翻訳リソースを宣言すると、入れ子や一覧を�
 
 この例の対象は `net10.0` または `net11.0` です。生成された項目には C# 14 以降を使います。追加する前に[対象と SDK の組み合わせ](overview.ja.md)を確認してください。
 
-作業用の空のフォルダーで、`./packages` に `Immutive.StructuralView.1.0.1.nupkg` を置きます。ソース生成器も含まれます。[ソースから作成](overview.ja.md#ソースからパッケージを作る)したファイルも使えます。
+作業用の空のフォルダーを用意し、[GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.0.1) の `Immutive.StructuralView.1.0.1.nupkg` を `./packages` に置きます。ソース生成器も含まれます。[ソースから作成](overview.ja.md#ソースからパッケージを作る)したファイルも使えます。
+
+GitHub CLI で取得する場合は、作業フォルダーで `gh release download structuralview/v1.0.1 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.1.nupkg --dir ./packages` を実行します。
 
 ```sh
 dotnet new console --name FirstView --no-restore
 dotnet package add Immutive.StructuralView --project FirstView --version 1.0.1 --source ./packages
 ```
-
-1.0.1 が [GitHub Releases](https://github.com/Immutive/Immutive/releases) に公開された後は、GitHub CLI で添付ファイルを取得できます。`gh release download structuralview/v1.0.1 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.1.nupkg --dir ./packages`
 
 <a id="単価を選んで比べる"></a>
 
@@ -25,7 +25,9 @@ dotnet package add Immutive.StructuralView --project FirstView --version 1.0.1 -
 
 **変更前と変更後のデータをそれぞれ固定します。** 入力全体を非循環に保ち、結果を使い終えるまで子や配列も変更しません。`record` の `with` は子を共有することがあります。`Compare` は必要になった時点で値を読み、再利用します。過去の状態を保存するのはアプリの役割です。[編集用のデータをコピーする例](overview.ja.md#編集中のデータを比較用にコピーする)
 
-`FirstView/Program.cs` を次の内容に置き換えます。アプリ名は単一値（`Scalar`）、制限はグループ（`Group`）、ノードの一覧は繰り返し（`Repeated`）です。`App` に付けた属性から、この 3 種類の枝が生成されます。ノードには並べ替えても変わらない ID を使います。
+`App` はアプリ名（`Scalar`）、タイムアウトを持つ `Limits`（`Group`）、ID とポートを持つ `Node` の一覧（`Repeated`）で構成します。`App` の属性から 3 種類の枝を生成します。ノードには並べ替えても変わらない ID を使います。
+
+`FirstView/Program.cs` を次の内容に置き換えます。
 
 ```csharp
 using System.Collections.Immutable;
@@ -35,30 +37,36 @@ using Immutive.StructuralView;
 
 [assembly: StructureDisplayResource(typeof(Labels))]
 
-var before = new App("prod", new(30), [new("web", 80), new("db", 5432)]);
-var after = before with
-{
-    Limits = new(60),
-    Nodes = [new("web", 443), new("db", 5432)]
-};
-
-var diff = App.StructureSchema.Compare(before, after);
-foreach (var language in new[] { "en", "ja" })
-{
-    var culture = CultureInfo.GetCultureInfo(language);
-    var style = new StructureStyle { UICulture = culture };
-    var current = diff.After.RenderMarkdown(style);
-    var changes = diff.RenderMarkdown(style);
-    Console.WriteLine(current);
-    Console.WriteLine(changes);
-}
-
 [GenerateStructureSchema("app")]
 record App(string Name, Limits Limits, ImmutableArray<Node> Nodes);
 record Limits(int Timeout);
 record Node([property: StructureSchemaKey] string Id, int Port);
 
 namespace FirstView { public static class Labels; }
+
+internal static class Program
+{
+    public static void Main(string[] args)
+    {
+        var before = new App("prod", new(30), [new("web", 80), new("db", 5432)]);
+        var after = before with
+        {
+            Limits = new(60),
+            Nodes = [new("web", 443), new("db", 5432)]
+        };
+
+        var diff = App.StructureSchema.Compare(before, after);
+        foreach (var language in new[] { "en", "ja" })
+        {
+            var culture = CultureInfo.GetCultureInfo(language);
+            var style = new StructureStyle { UICulture = culture };
+            var current = diff.After.RenderMarkdown(style);
+            var changes = diff.RenderMarkdown(style);
+            Console.WriteLine(current);
+            Console.WriteLine(changes);
+        }
+    }
+}
 ```
 
 `Compare` は既定でスキーマ全体を比較します。`diff.After` から現在の設定をすべて表示でき、`diff` からは変更点を表示できます。今の値だけが必要なら `App.StructureSchema.Read(after)` を使えます。対象を絞るときは[項目を選択](selection.ja.md)します。

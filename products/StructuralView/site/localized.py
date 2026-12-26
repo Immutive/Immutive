@@ -89,7 +89,8 @@ def report_tables(output):
 def preview(sources, output, typed, page):
     t = page.t
     code = sources["Program.cs"]
-    _, resources, _, loop, model, _ = code.strip().split("\n\n")
+    _, resources, model, _, _, main_end = code.strip().split("\n\n")
+    loop = dedent(main_end.removesuffix("\n    }\n}"))
     comparison = loop.splitlines()[0]
     render = dedent(loop[loop.index("    var culture"):loop.index("    Console.Write")]).rstrip()
     if (code.count(".Compare(") != 1 or ".Select(" in code

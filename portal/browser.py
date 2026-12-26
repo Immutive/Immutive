@@ -1,6 +1,7 @@
 """Check a verified site over loopback, or opt into the fixed project URL after deployment."""
 import argparse
 import os
+import re
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -222,6 +223,13 @@ def check_examples(page, base, home, lang, screens):
 
     expect(page.locator("html")).to_have_attribute("lang", lang)
     expect(page.locator(".guide")).to_be_visible()
+    review = page.locator(".sv-review")
+    review.press("Enter")
+    expect(page.locator(".review-tip")).to_be_visible()
+    expect(page.locator(".sv-diff")).to_be_hidden()
+    expect(review).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator(".review-tip")).to_be_hidden()
     page.locator("#language").click()
     expect(page.locator("h1")).to_have_text("Background workers" if slug == editor else "注文と在庫")
     expect(page.locator("html")).to_have_attribute("lang", "en" if lang == "ja" else "ja")
@@ -330,6 +338,7 @@ def check_order_storage(page):
     try:
         find(".sv-save").click()
         expect(find("#version")).to_have_text("Revision 1")
+        expect(find("#notice")).to_be_focused()
         expect(stock).to_have_text("39")
         expect(find("#undo")).to_be_enabled()
     finally:
@@ -421,6 +430,7 @@ def check_search(page, base, root, lang, screens):
         matching = [v for v in versions if kind == "all" or channel(v) == kind]
         if matching:
             expect(hits.first).to_have_attribute("href", base + "Immutability/" + prefix(matching[0]) + locale)
+            expect(hits.first).to_have_accessible_name(re.compile(re.escape("Immutive.Immutability · " + matching[0])))
         else:
             expect(hits).to_have_count(0)
     if not (root / "quality/index.json").exists():
@@ -436,11 +446,22 @@ def check_search(page, base, root, lang, screens):
     check_page(page, lang, screens, "search")
     query.fill("does-not-exist-7392 <hr>")
     expect(hits).to_have_count(0)
+    more = page.locator("#more")
+    expect(more).to_be_hidden()
+    expect(page.locator("#found")).to_contain_text("絞り込み" if locale else "filter")
     query.fill("")
     expect(hits).to_have_count(8)
-    page.locator("#more").click()
+    more.press("Enter")
+    expect(hits.nth(8)).to_be_focused()
+    expect(hits.nth(8)).to_be_in_viewport()
+    page.keyboard.press("Escape")
+    expect(page.locator("#search-open")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(query).to_be_focused()
     if has_sv(root):
         expect(hits).to_have_count(16)
+        query.fill("StructuralView")
+        expect(hits.first).to_be_in_viewport()
         query.fill("Immutive.StructuralView.Wpf")
         expect(hits.first).to_have_attribute("href", base + "StructuralView/next/" + locale + "wpf/")
         hits.first.click()

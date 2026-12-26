@@ -10,14 +10,14 @@ Use the .NET 10 or 11 SDK and Core 1.0.1. [Check the output](#check-the-output) 
 
 Use `net10.0` or `net11.0` for this example and C# 14 or later for generated fields. [Check the target and SDK](overview.md) before adding the package.
 
-In an empty working directory, put `Immutive.StructuralView.1.0.1.nupkg` in `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
+In an empty working directory, download `Immutive.StructuralView.1.0.1.nupkg` from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.0.1) into `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
+
+To download with the GitHub CLI, run `gh release download structuralview/v1.0.1 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.1.nupkg --dir ./packages` from the working directory.
 
 ```sh
 dotnet new console --name FirstView --no-restore
 dotnet package add Immutive.StructuralView --project FirstView --version 1.0.1 --source ./packages
 ```
-
-Once 1.0.1 is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attachment with the GitHub CLI. `gh release download structuralview/v1.0.1 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.1.nupkg --dir ./packages`
 
 <a id="select-and-compare-one-price"></a>
 
@@ -25,7 +25,9 @@ Once 1.0.1 is available on [GitHub Releases](https://github.com/Immutive/Immutiv
 
 **Freeze both snapshots.** Keep the entire graph acyclic and leave children and collections unchanged until you finish using the results. A record `with` can share children. `Compare` can read values on demand and reuse them later. Your app keeps the history. [Copy an editable model](overview.md#take-snapshots-of-editable-data).
 
-Replace `FirstView/Program.cs` with this file. The application name is a single value (`Scalar`), the limits form a group (`Group`) and the nodes form a collection (`Repeated`). One attribute on `App` generates all three branches. A node keeps its ID when its position changes.
+`App` contains a name (`Scalar`), a `Limits` record with a timeout (`Group`) and a list of `Node` records with IDs and ports (`Repeated`). One attribute on `App` generates all three branches. A node keeps its ID when its position changes.
+
+Replace `FirstView/Program.cs` with this file.
 
 ```csharp
 using System.Collections.Immutable;
@@ -35,30 +37,36 @@ using Immutive.StructuralView;
 
 [assembly: StructureDisplayResource(typeof(Labels))]
 
-var before = new App("prod", new(30), [new("web", 80), new("db", 5432)]);
-var after = before with
-{
-    Limits = new(60),
-    Nodes = [new("web", 443), new("db", 5432)]
-};
-
-var diff = App.StructureSchema.Compare(before, after);
-foreach (var language in new[] { "en", "ja" })
-{
-    var culture = CultureInfo.GetCultureInfo(language);
-    var style = new StructureStyle { UICulture = culture };
-    var current = diff.After.RenderMarkdown(style);
-    var changes = diff.RenderMarkdown(style);
-    Console.WriteLine(current);
-    Console.WriteLine(changes);
-}
-
 [GenerateStructureSchema("app")]
 record App(string Name, Limits Limits, ImmutableArray<Node> Nodes);
 record Limits(int Timeout);
 record Node([property: StructureSchemaKey] string Id, int Port);
 
 namespace FirstView { public static class Labels; }
+
+internal static class Program
+{
+    public static void Main(string[] args)
+    {
+        var before = new App("prod", new(30), [new("web", 80), new("db", 5432)]);
+        var after = before with
+        {
+            Limits = new(60),
+            Nodes = [new("web", 443), new("db", 5432)]
+        };
+
+        var diff = App.StructureSchema.Compare(before, after);
+        foreach (var language in new[] { "en", "ja" })
+        {
+            var culture = CultureInfo.GetCultureInfo(language);
+            var style = new StructureStyle { UICulture = culture };
+            var current = diff.After.RenderMarkdown(style);
+            var changes = diff.RenderMarkdown(style);
+            Console.WriteLine(current);
+            Console.WriteLine(changes);
+        }
+    }
+}
 ```
 
 `Compare` uses the whole schema by default. `diff.After` gives you all current settings. `diff` gives you the changes. For a single snapshot, call `App.StructureSchema.Read(after)`. Use [selection](selection.md) only when you want to narrow the scope.

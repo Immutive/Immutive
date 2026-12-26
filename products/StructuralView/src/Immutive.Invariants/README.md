@@ -8,7 +8,9 @@ For example, require a booking to end on or after its start date. A booking that
 
 The .NET 10 package includes a C# source generator and analyzer. It works without a StructuralView schema, UI or runtime package dependency.
 
-To try the package locally, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Copy the resulting `.nupkg` into `./packages` under your model project. From the project directory, run `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages`.
+Download the `.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) into `./packages` under your model project. From the project directory, run `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages`.
+
+To build the package yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView` and copy the resulting `.nupkg` into the same folder.
 
 [Quality reports](https://immutive.github.io/Immutive/Invariants/#quality)
 

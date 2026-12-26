@@ -12,9 +12,12 @@ class FirstSchemaTests(unittest.TestCase):
         quick = (ROOT / QUICK).read_text(encoding="utf-8")
         guide = (ROOT / "docs/schema-sources.md").read_text(encoding="utf-8")
         main = blocks(quick, "csharp")[0]
+        for model in ("App", "Limits", "Node"):
+            self.assertLess(main.index("record " + model + "("), main.index("new App("))
         sample = compose(main, guide)
         self.assertEqual(sample.program.count(".Compare("), 1)
-        self.assertTrue(sample.program.endswith(main[main.index("[GenerateStructureSchema"):]))
+        self.assertTrue(sample.program.startswith(main[:main.index("var diff = ")]))
+        self.assertIn(sample.selected, sample.program)
         for old, new in [('StructureSchema.From<App>("app")', "App.StructureSchema"),
                          ("diff.After.RenderMarkdown", "diff.RenderMarkdown"),
                          ("dotnet run -- code", "dotnet run -- attributes")]:

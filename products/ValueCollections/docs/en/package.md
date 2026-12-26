@@ -6,13 +6,15 @@
 
 The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001, VC002 and VC003 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
-## Try the development source
+Download the `.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report](https://immutive.github.io/Immutive/ValueCollections/v/1.1.0/#quality).
 
-Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. Run `dotnet run --project examples/QuickStart` from `products/ValueCollections` in the monorepo to see list equality and dictionary snapshots in action.
-
-Look for a `valuecollections/vX.Y.Z` tag on [GitHub Releases](https://github.com/Immutive/Immutive/releases) when the next stable version ships. Match the package to `release.json` and the quality record for that version. Check NuGet.org availability separately. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
+Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
 
 The source and package use Apache-2.0. The archive includes `LICENSE` and `NOTICE`.
+
+## Try the development source
+
+Run `dotnet run --project examples/QuickStart` from `products/ValueCollections` in the monorepo to see list equality and dictionary snapshots in action.
 
 ## Debug library source code
 

@@ -6,11 +6,17 @@
 
 See exactly what changed in your model.
 
-Use one schema to compare immutable C# models, show changes in trees and tables, and [generate multilingual reports](https://immutive.github.io/Immutive/StructuralView/display/#language). In the development build, use the same schema to [edit a draft](https://immutive.github.io/Immutive/StructuralView/next/editing/) and [validate input](https://immutive.github.io/Immutive/StructuralView/next/editing/#validate) without changing the original.
+Use one schema to compare immutable C# models, show changes in trees and tables, and [generate multilingual reports](https://immutive.github.io/Immutive/StructuralView/display/#language). Use the same schema to [edit a draft](https://immutive.github.io/Immutive/StructuralView/editing/) and [validate input](https://immutive.github.io/Immutive/StructuralView/editing/#validate) without changing the original.
 
-Until v1.0 ships, the site covers the development build. Use a list of points to define a schema, [select a point by ID](https://immutive.github.io/Immutive/StructuralView/selection/) and [compare snapshots](https://immutive.github.io/Immutive/StructuralView/comparison/).
+Use a list of points to define a schema, [select a point by ID](https://immutive.github.io/Immutive/StructuralView/selection/) and [compare snapshots](https://immutive.github.io/Immutive/StructuralView/comparison/).
 
-[Invariants quality evidence](https://immutive.github.io/Immutive/Invariants/next/#quality) covers generated size, build cost and test scope for the development candidate.
+## Try the stable release
+
+Download the Core package from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.0.1) into `./packages`. Follow the guide to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). See [compatibility and migration](docs/compatibility.md) before upgrading.
+
+Core alone supports comparison. Keep the StructuralView packages you use at the same version. For Validation, place Core, Validation and [Immutive.Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0), the minimum supported version, in the same folder. You can also [use Invariants on its own](src/Immutive.Invariants/README.md).
+
+[Invariants quality evidence](https://immutive.github.io/Immutive/Invariants/#quality) covers generated size, build cost and test scope for each version.
 
 ## Try the development build
 
@@ -23,12 +29,6 @@ dotnet run --project website/quickstart
 Only X changes. Point A moves from 10 to 15 and B from 20 to 25. [Read the full program](https://immutive.github.io/Immutive/StructuralView/next/guide/#run).
 
 [Run the site locally](website/operations.md) · [Project status](https://github.com/Immutive/Immutive/issues/8)
-
-## Try 1.0.1 locally
-
-Install Core from `./packages` to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). See [compatibility and migration](docs/compatibility.md) before upgrading.
-
-Core alone supports comparison. Keep the StructuralView packages you use at the same version. For Validation, place Core, Validation and [Immutive.Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0), the minimum supported version, in the same folder. You can also [use Invariants on its own](src/Immutive.Invariants/README.md).
 
 ## Version history
 
