@@ -36,7 +36,7 @@ internal sealed class Draft(DefinitionContext context, Action notify)
     internal bool Saving;
     internal bool Batching;
     internal bool BatchEdited;
-    internal bool BatchRefreshed;
+    internal bool BatchNotify;
     internal long Revision;
     internal int NextId;
 
