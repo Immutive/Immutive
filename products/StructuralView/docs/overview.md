@@ -8,9 +8,9 @@ Compare three values in two versions of an order. The shipping fee and the unit 
 
 ## Add StructuralView to a project
 
-Use the .NET 10 or 11 SDK for **v1.0.0**. To start from an empty directory, follow the [v1.0.0 quick start](quick-start.md) from model to output.
+Use the .NET 10 or 11 SDK for **v1.0.1**. To start from an empty directory, follow the [v1.0.1 quick start](quick-start.md) from model to output.
 
-| Check | Requirement for v1.0.0 |
+| Check | Requirement for v1.0.1 |
 |---|---|
 | Target | The package contains a `net10.0` library. Applications targeting `net10.0` and `net11.0` are tested. |
 | Build | Use SDK 10 for .NET 10 or SDK 11 for .NET 11. Generated members use C# 14 or later. |
@@ -20,10 +20,10 @@ To work with nested collections and saved settings, follow the [matching tutoria
 
 ### Install the published version
 
-From your project directory, create `./packages` and place `Immutive.StructuralView.1.0.0.nupkg` there. See the [quick start](quick-start.md) for package sources.
+From your project directory, create `./packages` and place `Immutive.StructuralView.1.0.1.nupkg` there. See the [quick start](quick-start.md) for package sources.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 1.0.0 --source ./packages
+dotnet package add Immutive.StructuralView --version 1.0.1 --source ./packages
 ```
 
 **Rebuild the model and its consumers together when upgrading from v0.2.0.** Both assembly names changed. [Migration checklist](compatibility.md) · [Upgrading from v0.1.0](upgrade-0.2.md)
@@ -173,7 +173,7 @@ If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/Im
 
 ## Build the package from source
 
-From `products/StructuralView`, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.1.0.0.nupkg` to `artifacts/packages`.
+From `products/StructuralView`, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.1.0.1.nupkg` to `artifacts/packages`.
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages

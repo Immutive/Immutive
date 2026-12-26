@@ -4,20 +4,20 @@
 
 Declare your model and its translation resources. StructuralView generates a typed schema for the whole tree, including nested records and collections. One comparison supplies both the current report and the changes, in either language.
 
-Use the .NET 10 or 11 SDK and Core 1.0.0. [Check the output](#check-the-output) to see how the same line is tracked in both languages.
+Use the .NET 10 or 11 SDK and Core 1.0.1. [Check the output](#check-the-output) to see how the same line is tracked in both languages.
 
 ## Add the package
 
 Use `net10.0` or `net11.0` for this example and C# 14 or later for generated fields. [Check the target and SDK](overview.md) before adding the package.
 
-In an empty working directory, put `Immutive.StructuralView.1.0.0.nupkg` in `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
+In an empty working directory, put `Immutive.StructuralView.1.0.1.nupkg` in `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 1.0.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 1.0.1 --source ./packages
 ```
 
-Once 1.0.0 is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attachment with the GitHub CLI. `gh release download structuralview/v1.0.0 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.0.nupkg --dir ./packages`
+Once 1.0.1 is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attachment with the GitHub CLI. `gh release download structuralview/v1.0.1 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.1.nupkg --dir ./packages`
 
 <a id="select-and-compare-one-price"></a>
 

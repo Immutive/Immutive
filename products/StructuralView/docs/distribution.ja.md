@@ -12,7 +12,7 @@ Git で取得したソースから [検証手順](verification.ja.md) を実行�
 
 ## 開発版をローカルで試す
 
-v0.4.0 の配布物は本体のみです。開発中の検証・編集・UI を試す場合は、検査するコミットをチェックアウトし、リポジトリのルートで次のコマンドを実行します。出力先には存在しないディレクトリを指定します。C# や Razor のソースがコミットと異なる場合は Source Link の照合で止まります。
+検査対象のコミットをチェックアウトし、`products/StructuralView` で未作成の出力先を指定します。
 
 ```sh
 python eng/dev.py check packages --output artifacts/packages
@@ -26,38 +26,27 @@ python eng/dev.py check packages --output artifacts/packages
 
 スキーマを使った検証には `Immutive.StructuralView.Validation`、編集には `Immutive.StructuralView.Editing` を直接参照します。UI には対応するアダプターを指定します。出力したディレクトリを NuGet の取得元に追加し、コマンドの最後に表示される版に統一してください。Validation は本体と Invariants に依存し、両方の生成器を利用できます。Blazor や Windows 向けの Microsoft 製パッケージは NuGet.org から取得できます。
 
-## 未公開の 1.0.0 候補を検査する
+## 1.0.1 を公開せずに検査する
 
-確認するコミットで [Unpublished candidate](../.github/workflows/candidate.yml) を実行します。Linux で版を 1.0.0 に指定し、7 パッケージを一度だけ作成してデバッグ情報を検査します。検査用の成果物の保存期間は 14 日です。プロジェクトの版やタグは変更せず、NuGet・Releases・Pages に公開する操作も行いません。
-
-同じ実行の[パッケージ別候補検証記録](../eng/candidate-quality.ja.md)を確認できます。混在試験では同じソースから別の版として作成した Invariants でもビルド済みクライアントを実行します。公開版との互換性は別途検証します。
-
-手元で実行する場合は Linux x64 で変更のない作業ツリーから始め、新規のディレクトリを指定します。Windows でも**同じコミット**を取得し、同じパスに 7 ファイルすべてをコピーします。`HASH` は `pack` が表示した一覧全体の SHA-256 に置き換えます。各検査は利用前に 7 ファイルが一覧と一致することと、ビルド元のコミットを確認します。
+モノレポのルートから、変更のない作業ツリーと空きのディレクトリ名を使って次を実行します。CI と同じビルド設定で検査し、タグ作成やパッケージ送信は行いません。
 
 ```sh
-python eng/dev.py check candidate pack --feed artifacts/candidate
-python eng/dev.py check candidate apps --feed artifacts/candidate --sha256 HASH
-python eng/dev.py check candidate website --feed artifacts/candidate --sha256 HASH
-python eng/dev.py check candidate desktop --feed artifacts/candidate --sha256 HASH
+export CI=true ContinuousIntegrationBuild=true
+python3 -B eng/integrate.py --feed artifacts/local-feed
+python3 -B eng/mixed_trial.py --feed artifacts/local-feed
+python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed artifacts/local-feed
 ```
 
-- **Linux x64**。`apps` で SDK 10 の利用例、.NET 10・11 のガイド例、生成したファクトリ、編集、Blazor の描画、Core の Native AOT を検査します。`website` には [Chromium の準備](../website/operations.ja.md)が必要です。パッケージの版を固定して日英サイトを生成し、復元したファイル、API リファレンス、サンプル ZIP とブラウザーでの動作を照合します。
-- **Windows**。`desktop` で .NET 10・11 の WinForms、WPF とクリップボードを検査します。
-
-`apps` では Editing 経由のアナライザーを含め、生成器の正常利用と誤用を検査し、行の抽出・単位変換・Blazor の描画を計測します。[Core の比較](../eng/paired/run.py)では同じ nupkg の生成・Reflection・選択を計測します。候補が固まったら `python eng/paired/run.py artifacts/candidate/Immutive.StructuralView.1.0.0.nupkg --external` を手動で実行して外部 4 製品と比べます。時間と割り当ての比較は結果が一致する条件に限ります。入力、結果と除外理由は `artifacts/paired` で確認できます。[より広い競合比較](../benchmarks/Competitors/README.ja.md)は別途ソースからビルドします。
-
-Windows で実際の候補を試すには、その実行の `candidate-DesktopPlayground-win-x64-` で始まる ZIP をすべて展開します。`BUILD.txt` のコミットと一覧の SHA-256 を照合し、`DesktopPlayground.exe` を起動します。実行に必要な 6 個の Immutive DLL は各 nupkg とバイト単位で照合します。Blazor とコンパイル専用の生成器はこのアプリの実行には不要です。タイトルには両 UI の表示倍率と Windows のコントラスト設定を表示します。[自動検査](verification.ja.md)と実機での確認を区別してください。
-
-対象コミット、ワークフロー、ハッシュ、実機確認の残件を [#16](https://github.com/Immutive/StructuralView/issues/16) に記録します。公開前にはタグから作成した配布物を改めて確認します。
+4 製品の 9 パッケージを組み合わせ、Source Link と利用側からの動作を検査します。StructuralView の配布対象は同一版の 6 パッケージです。Validation の依存下限には公開済みの Invariants 1.0.0 を使用し、更新した依存先でも利用側が動くことを確認します。
 
 ## インストールした版をデバッグする
 
-v0.4.0 では本体とソース生成器のそれぞれにデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にしてください。IDE が外部コードをスキップする場合は、ライブラリ内にステップインできるように設定します。デバッガーはビルド時のコミットを指定して GitHub からソースを取得できます。生成ファイルは埋め込んだ PDB に含まれます。別途シンボルパッケージを用意する必要はありません。ソースのパスは `/_/src/` で始まるように正規化し、CodeView には PDB のファイル名だけを記録します。
+Core では本体とソース生成器のそれぞれにデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にしてください。IDE が外部コードをスキップする場合は、ライブラリ内にステップインできるように設定します。デバッガーはビルド時のコミットを指定して GitHub からソースを取得できます。生成ファイルは埋め込んだ PDB に含まれます。別途シンボルパッケージを用意する必要はありません。ソースのパスは `/_/src/` で始まるように正規化し、CodeView には PDB のファイル名だけを記録します。
 
-ダウンロードしたパッケージを調べる場合は、同じ版のタグをチェックアウトし、ファイルを `packages` に置いてリポジトリのルートで次のコマンドを実行します。
+公開後に同じ版のタグをチェックアウトし、取得したファイルを `products/StructuralView/packages` に置いて `products/StructuralView` で実行します。
 
 ```sh
-python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.4.0.nupkg --online
+python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.0.1.nupkg --online
 ```
 
 [Source Link の検査](../eng/verify_source_link.py)では、各 PDB にあるソースのパスと SHA-256 を、同じコミットの Git の内容と照合します。`--online` を付けると、GitHub から対象ファイルを取得し、内容も照合します。通常の CI では手元の照合を行い、配布ワークフローではアップロード前に両方を検査します。
@@ -66,21 +55,21 @@ python3 eng/verify_source_link.py packages/Immutive.StructuralView.0.4.0.nupkg -
 
 NuGet のクライアントでは、手元にリポジトリがなくても README を読めます。そこで、英語版と日本語版のどちらにも HTTPS の絶対 URL を使います。[パッケージの作成時](../src/Directory.Build.props)に、言語の切り替えと GitHub の資料へのリンクをパッケージのコミットに固定します。NuGet には `README.md` が表示され、パッケージには `README.ja.md` も含まれます。英語の一覧は `docs/README.md`、日本語の一覧は `docs/README.ja.md` です。開発が進んでも、そのパッケージを作った時点のガイドが開きます。
 
-GitHub Pages は `main` で検証を通過した変更を反映します。現在の入門は**配布版 v0.4.0** が対象です。ページに記載した版を確認してください。開発が先に進んだ場合も、パッケージの版固定リンクから配布時点の説明を読めます。
+GitHub Pages の版選択でパッケージと同じ版を開きます。main は開発版です。パッケージ内のリンクからはビルドに使用したコミットを確認できます。
 
 [導入手順の検査](../eng/verify_usage.py)では、オンラインガイド一覧の URL を言語ごとに確認し、版を固定したリンクの言語と参照先を同じコミットのファイルと照合します。相対リンク、`main` へのリンク、存在しないファイルへのリンクは検査でエラーになります。この照合で GitHub への接続は不要です。
 
 ## 入手したファイルを確かめる
 
-[GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.4.0) から nupkg を取得します。ダウンロード先で次のコマンドを実行し、リリースノートに記載された SHA-256 と照合します。
+公開後に [GitHub Releases](https://github.com/Immutive/Immutive/releases) から nupkg を取得し、次のコマンドの結果をリリースノートの同名ファイルのハッシュと照合します。
 
 ```sh
-sha256sum Immutive.StructuralView.0.4.0.nupkg
+sha256sum Immutive.StructuralView.1.0.1.nupkg
 ```
 
 リリースノートの SHA-256 は GitHub から取得したファイルの値です。NuGet.org では公開時にリポジトリ署名が加わるため、ファイル全体のハッシュ値は変わります。NuGet.org で配布された版では[署名を検証して内容を照合](../eng/README.ja.md#github-の配布物を-nugetorg-で公開する)します。`.signature.p7s` 以外の全ファイルが GitHub の配布物と一致することを確認します。
 
-PowerShell では `Get-FileHash Immutive.StructuralView.0.4.0.nupkg -Algorithm SHA256` を使えます。照合先は v0.4.0 のリリースノートです。
+PowerShell では `Get-FileHash Immutive.StructuralView.1.0.1.nupkg -Algorithm SHA256` を使えます。照合先は v1.0.1 のリリースノートです。
 
 ### v0.2.0 の基準を照合する
 
@@ -100,13 +89,7 @@ README と XML、サンプルの識別子に個人情報が含まれていない
 
 ## 製品ごとに配布する
 
-最初に `python eng/dev.py check products` で [製品定義](../eng/products.json)を確認します。開発中の 0.x は未公開の検査専用です。製品別の配布は v1 から始めます。初回は `InvariantsVersion` を決め、単独の `invariants/vX.Y.Z` を検証します。StructuralView は `Version` を使い、`structuralview/vX.Y.Z` で本体、Validation、Editing、Blazor、WinForms、Wpf の 6 件を同時に配布します。既存のタグは変更しません。
-
-Validation が必要とする最小の公開済み Invariants を `invariantsMinimum` に指定します。新しい Invariants が出ても自動で引き上げません。正式版では下限のタグ、品質記録、NuGet.org の署名と配布内容を確認し、その版の原本でコンパイルします。未公開のリハーサルでは、代わりに隔離した 1.0.0 を使って 1.1.0 の 6 件を作り、利用側から復元します。混在版の検査は 1.0.1 への更新も試します。どちらも今回のソースを使うため、過去の公開版との互換性を保証しません。
-
-製品ごとに、検査済みのコミットを指すタグと空の下書きを用意し、[配布用ワークフロー](../.github/workflows/release-package.yml)を実行します。下書きの対象には完全なコミット SHA を指定します。承認時に実行結果の `**SHA-256**` と `**StructuralView quality SHA-256**` または `**Invariants quality SHA-256**` を添付物と照合し、リリースノートに転記します。各 ID の `.quality.json` には対象版と検査範囲があります。Windows 実行や性能を含まない検査を、それらの合格として扱いません。
-
-GitHub Release と NuGet.org の公開は個別に承認します。公開対象の製品と版、原本のハッシュを固定します。一部の送信に失敗した場合は反映を待ち、公開済みの署名、所有者、内容を再照合してから不足分だけを送信します。通常は 14 日間の Actions 成果物を使います。GitHub Packages の利用は権限と容量を確認した承認済みの RC に限ります。
+[製品別の配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md) に従います。StructuralView では同じコミットで 6 パッケージと品質報告、Invariants の依存下限、日英のリリースノートを確認します。承認後にだけタグを作成します。レジストリへの送信には別途承認が必要です。
 
 ## タグから配布候補を作る
 

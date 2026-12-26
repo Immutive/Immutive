@@ -24,7 +24,7 @@ Only X changes. Point A moves from 10 to 15 and B from 20 to 25. [Read the full 
 
 [Run the site locally](website/operations.md) · [Project status](https://github.com/Immutive/Immutive/issues/8)
 
-## Try 1.0.0 locally
+## Try 1.0.1 locally
 
 Install Core from `./packages` to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). See [compatibility and migration](docs/compatibility.md) before upgrading.
 

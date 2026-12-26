@@ -18,13 +18,13 @@ Use `selected.Compare(before, after)` for two inputs. If you already have two in
 
 ## Start with two empty projects
 
-Create a fresh working directory with a `./packages` subfolder. Put `Immutive.StructuralView.1.0.0.nupkg` from the [Core install guide](../../docs/package-usage.md) in the subfolder. Run all commands from the working directory.
+Create a fresh working directory with a `./packages` subfolder. Put `Immutive.StructuralView.1.0.1.nupkg` from the [Core install guide](../../docs/package-usage.md) in the subfolder. Run all commands from the working directory.
 
 ```sh
 dotnet new classlib --name Models --no-restore
 dotnet new console --name Review --no-restore
-dotnet package add Immutive.StructuralView --project Models --version 1.0.0 --no-restore
-dotnet package add Immutive.StructuralView --project Review --version 1.0.0 --no-restore
+dotnet package add Immutive.StructuralView --project Models --version 1.0.1 --no-restore
+dotnet package add Immutive.StructuralView --project Review --version 1.0.1 --no-restore
 dotnet reference add Models --project Review
 dotnet restore Review --source ./packages --no-http-cache
 ```
