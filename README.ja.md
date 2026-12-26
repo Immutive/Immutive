@@ -21,7 +21,7 @@ C# の型と規則から編集画面を生成し、不正な更新を防ぎま�
 
 ## 製品計画と移行
 
-[製品ごとの計画と新しい構想](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.ja.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの凍結手順](docs/retirement.md)
+[製品計画](https://github.com/Immutive/Immutive/issues/6) ・ [設計思想と採否基準](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.ja.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの凍結手順](docs/retirement.md)
 
 ## 開発者向け
 
