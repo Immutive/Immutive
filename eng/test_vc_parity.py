@@ -6,6 +6,7 @@ import subprocess
 import sys
 import unittest
 from unittest.mock import call, patch
+from zipfile import ZipFile
 
 if __package__:
     from . import vc_parity as parity
@@ -56,3 +57,47 @@ class Migration(unittest.TestCase):
             path.write_bytes(b"incorrect")
             with self.assertRaisesRegex(ValueError, "baseline"):
                 parity.verify(path)
+
+    def test_release_is_verified_and_cannot_be_replaced_by_another_validated_build(self):
+        release = parity.release_route
+        route = release.route
+        commit, version, name = "a" * 40, "1.1.0", route.COLL
+        with TemporaryDirectory() as temp, patch.object(parity, "run") as run, \
+                patch.object(parity, "git", return_value=commit.encode()):
+            root = Path(temp)
+            baseline = root / f"{name}.1.0.0.nupkg"
+            baseline.write_bytes(b"baseline")
+            feed = root / "feed"
+            feed.mkdir()
+            source = feed / f"{name}.{version}.nupkg"
+            with ZipFile(source, "w") as z:
+                z.writestr(f"lib/net10.0/{name}.dll", b"MZsample")
+                z.writestr(name + ".nuspec", f"""<package><metadata>
+                    <id>{name}</id><version>{version}</version><projectUrl>{route.VC_PROJECT_URL}</projectUrl>
+                    <repository url="{route.REPOSITORY}" commit="{commit}"/></metadata></package>""")
+            row = dict(product=route.VC, id=name, version=version, commit=commit, stage="candidate",
+                       publication=False, sha256=parity.sha256(source.read_bytes()).hexdigest())
+            folder = root / "release"
+            digest = release.prepare(feed, folder, [row], route.VC, version, "github-release", commit, [])
+            candidate = folder / "packages" / source.name
+            with patch.object(parity, "OUT", root), patch.object(
+                    parity, "BASELINE", parity.sha256(baseline.read_bytes()).hexdigest()):
+                with self.assertRaisesRegex(ValueError, "digest"):
+                    parity.verify(baseline, (folder, "0" * 64))
+                run.assert_not_called()
+
+                def verified_output(data):
+                    (root / source.name).write_bytes(data)
+                    evidence = dict(package=name, version=version, commit=commit, status="passed",
+                                    api_baseline=str(baseline), package_sha256=parity.sha256(data).hexdigest())
+                    (root / "verification.json").write_text(json.dumps(evidence))
+                    (root / "quality-probe.json").write_text(json.dumps(evidence))
+                    (root / "coverage-summary.json").write_text(json.dumps(dict(status="measured", commit=commit)))
+
+                verified_output(candidate.read_bytes())
+                with patch("builtins.print"):
+                    parity.verify(baseline, (folder, digest))
+                run.assert_any_call("eng/validate.py", "--baseline", baseline, "--release-package", candidate)
+                verified_output(b"another package")
+                with self.assertRaisesRegex(ValueError, "identity"):
+                    parity.verify(baseline, (folder, digest))

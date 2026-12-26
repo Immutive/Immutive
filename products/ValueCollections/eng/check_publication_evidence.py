@@ -123,16 +123,14 @@ def normalize_props(data):
     return re.sub(rb"<Version>[^<]+</Version>", b"<Version>VERSION</Version>", data)
 
 
-# The inputs at 3325ed76 plus the three packaging URL changes in docs/vc-parity.md.
-# Every changed file remains pinned, including its complete XML content.
-# Preserve the published run and input_reference as provenance, not a Git dependency.
+# Re-measured at bf5b819 on Linux. Only the release version is normalized.
 REVIEWED_INPUTS = {
     ".config": "d7cfe65f8ca3d848ea9c8b58f98219946657b4dcb6b7bbef74fdee0540c74c42",
     "Directory.Build.props": "70a04822828d3df3ef418b75a0293ab4ffa0934f46f43e30d250cfb7fa4a7d74",
     "Directory.Build.targets": "a7eeccea5074684e557ffdddd2c241b5aabdc69d92e1ff25bb6665bafa2f4a3a",
     "benchmarks": "90522c6b48c79db53c7b46a89d84502b23b7158ddb1a117484feb5becee5019f",
     "global.json": "56e13cab5fc8bfcb4b5622bd54cbe1be3c0ec095b4b6e562ee0b4ae66f0f1056",
-    "src": "483ed33dd5f8f942a65e09e37b272fc7298394b62a3ed137cc5cad3764ce8ae0"
+    "src": "574d75e465c70e1d7e4c0d94288ca530346a97f38d2fa8e8d07633842affa3a8"
 }
 
 

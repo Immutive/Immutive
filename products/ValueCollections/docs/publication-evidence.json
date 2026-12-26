@@ -1,22 +1,17 @@
 {
-  "run_id": 50022650896,
-  "measured_commit": "07e5457cde104e0793727fe7ab8a889fd6d06df2e5ae7f43be3e305fedd6a626",
-  "input_reference": "771b5a65a9727c4e3d05847bb33b835839b0abdc8260600e1eda9c5b0b1fea28",
-  "competitive_csv": "benchmark-results-50022650896-competitive.csv",
-  "retained_json": "benchmark-retained-50022650896.json",
-  "profiles": {
-    "competitive-sequence": 154199861417,
-    "competitive-dictionary": 154199857631,
-    "competitive-set": 154199857539,
-    "ordered": 154199857531,
-    "analysis": 154199857370,
-    "equality-paths": 154199857442,
-    "ownership": 154199857633
-  },
+  "measured_commit": "bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41",
+  "input_reference": "bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41",
+  "competitive_csv": "benchmark-results-bf5b819-competitive.csv",
+  "retained_json": "benchmark-retained-bf5b819.json",
+  "profiles": [
+    "competitive-dictionary",
+    "competitive-sequence",
+    "competitive-set"
+  ],
   "files": {
-    "benchmark-results-50022650896-competitive.csv": "21040291d72869405e30d14fecdc9f668c16acd32e1e26b2a66e01a61a738f24",
-    "benchmark-retained-50022650896.json": "dc82563ac6849b2a113017cec80a1771479bee33323f6c6834f071a459eeabb0",
-    "en/benchmarks.md": "4f2f37881b4166869b4f145a54ba1a77d218aba9cda781bac789d6b9e14d0076",
-    "ja/benchmarks.md": "a74bb06d2fc9c35468b8333c94a38ea7991c460c83d3282c62e5db524eb65fa9"
+    "benchmark-results-bf5b819-competitive.csv": "97be70765b3a15e1cb9652b19ffa8bd893b1c4429a7e33858a0083ae6664e879",
+    "benchmark-retained-bf5b819.json": "1ab37b6b34039ab4dd3a9491a297997a36ff4ae60cd9ccc8ca58b5b006fadbb5",
+    "en/benchmarks.md": "7a146afe2163c9e2609e51912061af77d1d9065f002d6b4b7df4d322fd4cc99c",
+    "ja/benchmarks.md": "a7b768455eeae154b48df94b93d30202016a9622cc23a7aca5462e46aa55d3f0"
   }
 }

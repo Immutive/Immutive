@@ -12,7 +12,11 @@
 
 [性能資料の検査](../products/ValueCollections/eng/check_publication_evidence.py)は、対象コミットの入力ファイル名、モード、内容の SHA-256 を、確認済みのモノレポの入力と照合する。`Directory.Build.props` の版番号だけを正規化する。記録済みの実行番号・原本コミット・測定値と日英の表を維持し、旧リポジトリの取得や旧履歴の走査を行わない。測定条件を変更した場合は再測定の根拠と入力の指紋を合わせてレビューする。カバレッジは測定と報告を行い、過去版からの増減を自動で合否判定しない。
 
-### 配布元 URL の変更と測定条件
+### 1.1.0 候補の測定
+
+[bf5b819](https://github.com/Immutive/Immutive/commit/bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41) で [競合125件と辞書の保持量](../products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定した入力との差分は版番号のみ。測定済みソースの SHA-256 を更新し、版番号を除く入力が違う場合は従来どおり拒否する。旧版の実測と混ぜない。ベンチマークを並列実行するときは生成先の競合を避けるため、別の作業ディレクトリを使う。
+
+### 過去の配布元 URL の変更と測定条件
 
 `3325ed76` で確認した入力からの差分は、`Directory.Build.props` の RepositoryUrl、`Directory.Build.targets` の製品直下の SourceLinkUrl、`src/Immutive.ValueCollections/Immutive.ValueCollections.csproj` の PackageProjectUrl の3か所。各 Git blob は該当 URL だけを置換した結果とバイト単位で一致した。計測対象の C# ソース、ベンチマーク、SDK とビルド条件、既存の125件の測定結果に変更はない。入力の照合値はこの3ファイルを含む区分だけを更新し、以後も URL を含めて検査する。公開済みパッケージは当時のソースと署名を照合する。
 
@@ -21,6 +25,16 @@
 `products/ValueCollections` で `python3 -B eng/validate.py --check` を実行する。通常のチェックアウトでは共通の `assurance/v1` を含む全件が対象。製品だけをコピーした環境では、履歴の追記、アーカイブの再現、比較方針の差し替え防止、検証結果の改変検出の4件を未実施と明記し、`check-product` として記録する。モノレポの構成ファイルが残っている状態で共通実装が欠落した場合は失敗する。
 
 ## 両 OS で検査する候補を一つに固定する
+
+[リリース時](../.github/workflows/release-route.yml)は `pack` ジョブが渡す成果物 ID とマニフェストの SHA-256 が必須。Linux でこの配布物を検査して Windows に渡す。週次と `vc-parity.yml` の単独手動実行では Linux で候補を作成する。
+
+リリース用の一式を手元で照合する場合は、リポジトリ直下で次のコマンドを実行する。引数には検証済みの 1.0.0、同じコミットで作成した配布用ディレクトリ、作成ジョブが記録した `release.json` の SHA-256 を渡す。製品の `artifacts` に既存の nupkg がある場合は別のクリーンな作業場所を使う。
+
+```sh
+python3 -B eng/vc_parity.py "$BASELINE" --release "$BUNDLE" "$MANIFEST_SHA256"
+```
+
+製品・版・コミット・ハッシュを照合し、ソースのビルド、テスト、カバレッジ測定を維持したまま、配布物をそのまま API 比較と利用側の検査に使う。入力が不正な場合や検査後の nupkg が配布物と異なる場合は失敗する。このコマンドはタグ作成や公開を行わない。
 
 [別ビルドでの比較](https://github.com/Immutive/Immutive/actions/runs/51069381053/job/157688321107)では、同じソースと版でも nupkg、3 DLL、3埋込 PDB、生の nuspec が不一致。改行を LF に揃えた nuspec だけが一致した。PDB を含む DLL の差だけから、実行コードの相違を断定できない。
 
