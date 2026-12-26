@@ -5,6 +5,7 @@ using System.Windows.Forms.Integration;
 using EditingDomain;
 using Immutive.StructuralView.Editing;
 using FormsEditor = Immutive.StructuralView.WinForms.StructureEditor;
+using Input = System.Windows.Input;
 using Label = System.Windows.Forms.Label;
 using WpfEditor = Immutive.StructuralView.Wpf.StructureEditor;
 using W = System.Windows.Controls;
@@ -92,7 +93,8 @@ internal static partial class Program
         field.Text = "1e-";
         Diagnostics("Invalid input · Review price");
         form.Font = enlarged;
-        view.FontSize *= 2;
+        double enlargedSize = view.FontSize * 2;
+        view.FontSize = enlargedSize;
         foreach (int choice in new[] { 0, 1, 2 })
         {
             picker.SelectedIndex = choice;
@@ -102,6 +104,8 @@ internal static partial class Program
                 "Both diagnostic markers and the draft must survive a palette change");
         }
 
+        Assert(input.Font.SizeInPoints == enlarged.SizeInPoints && caption.Font.SizeInPoints == enlarged.SizeInPoints &&
+            field.FontSize == enlargedSize && label.FontSize == enlargedSize, "Price inputs and labels inherit enlarged text");
         Assert(caption.Height >= caption.Font.Height &&
             caption.GetPreferredSize(new(caption.Width, 0)).Height <= caption.Height && !caption.AutoEllipsis &&
             label.ActualHeight >= label.FontSize && label.ActualHeight + 1 >= label.DesiredSize.Height &&
@@ -129,7 +133,17 @@ internal static partial class Program
         Assert(field.IsKeyboardFocused && visible.Contains(Bounds(label)) && visible.Contains(Bounds(field)),
             $"WPF viewport {visible}, label {Bounds(label)}, input {Bounds(field)}, focused={field.IsKeyboardFocused}, " +
             $"scroll {scroll.HorizontalOffset}/{scroll.VerticalOffset}, DPI {dpi.PixelsPerInchX}");
+
+        // Traverse the WPF tab order without sending keys to the foreground application.
+        // 前面のアプリにキーを送らず、WPF のタブ順で誤入力のある欄を往復する。
+        Assert(field.MoveFocus(new(Input.FocusNavigationDirection.Next)), "Leave the invalid WPF price");
+        Layout();
+        Assert(!field.IsKeyboardFocused && Input.Keyboard.FocusedElement is System.Windows.UIElement next &&
+            next.MoveFocus(new(Input.FocusNavigationDirection.Previous)), "Navigate back to Price");
         Diagnostics("Invalid input · Review price");
+        Assert(field.IsKeyboardFocused && peer.HasKeyboardFocus() && session.HasInvalidInput &&
+            input.Text == "1e-" && field.Text == input.Text && price.Value == 12m,
+            "Returning focus must preserve the invalid draft and the last valid price");
 
         // A local two-colour host removes state-specific backgrounds.
         form.StateColors = default;
@@ -150,8 +164,9 @@ internal static partial class Program
         field.Text = "9";
         Diagnostics("");
         Contrast();
-        Assert(!form.TryReveal(warning) && !view.TryReveal(warning) &&
-            !caption.Text.Contains('!') && !label.Text.Contains('⚠'), "The resolved problem is no longer reachable");
+        Assert(!session.HasInvalidInput && price.Value == 9m && field.Text == "9" && input.Text == field.Text &&
+            caption.Text == label.Text && !caption.Text.Contains('!') && !caption.Text.Contains('⚠') &&
+            !form.TryReveal(warning) && !view.TryReveal(warning), "Both editors clear the error and warning after correction");
         price.Set(12m);
         mode = EditMode.Disabled;
         session.Refresh();
