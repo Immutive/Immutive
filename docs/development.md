@@ -10,16 +10,18 @@
 
 ## 作業を選ぶ
 
-[Project](https://github.com/orgs/Immutive/projects/1) は一覧、[Issue](https://github.com/Immutive/Immutive/issues) は要求と現在地、PR は変更と検証、Actions は実行結果を担う。Project が見えない場合にも同じラベルを Issues から検索できる。
+[Project](https://github.com/orgs/Immutive/projects/1) は一覧、[Issue](https://github.com/Immutive/Immutive/issues) は要求と現在地、PR は変更と検証、Actions は実行結果を担う。Project が見えない場合も Issues で同じ状態・ラベルを検索できる。
 
-新規 Issue は重複を確認し、Project 標準の自動追加を使う。漏れがあれば権限のある範囲で追加し、未確認の間も Issues を参照する。対象・優先度・受入条件が明確で、依存・実機・判断待ちのない作業だけに `ready` を付ける。
+新規 Issue は重複を確認し、Project 標準の自動追加を使う。漏れがあれば権限のある範囲で追加し、未確認の間も Issues を参照する。対象・優先度・受入条件が明確で、依存・実機・判断待ちのない作業だけを `Todo` にする。
 
-1. 指名された作業を優先する。自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ablocked%20-label%3Adecision%20-label%3Aactive) で `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に、該当する `area-製品名` を絞る。未分類・保留を自動選定しない。
-2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`ready` を `active` に替えて再取得する。ラベルの更新は排他制御にならない。競合や取得失敗を「空き」とみなさない。
-3. 作業のラベルは同時に一つ。実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価する。保留・親の一覧には `ready` を付けない。独立して完了できる部分だけ子に分ける。
-4. [レビュー中の PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、完了なら閉じる。継続なら `active` を外して次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
+1. 指名された作業を優先する。自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20status%3ATodo%20-label%3Ablocked%20-label%3Adecision) で `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に、該当する `area-製品名` を絞る。未分類・保留を自動選定しない。
+2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、Issue の Status を `In progress` にして再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
+3. 待機中は `Backlog` に戻し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。保留・親の一覧は `Backlog` に置く。独立して完了できる部分だけ子に分ける。
+4. レビュー時は `In review` にする。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、完了なら閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
 
-優先度と作業ラベルは Project のフィルターにそのまま使う。別のフィールドへの転記・同期はしない。計画の見直しには[ロードマップ](roadmap.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
+[GitHub 標準の状態同期](https://docs.github.com/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses#syncing-statuses-with-projects) は同名の選択肢に双方向で反映する。ボードの `Done` への移動も Issue を閉じる操作になる。状態の不一致や未設定時は Issue を確認する。優先度・対象・待機理由のラベルはそのまま絞り込みに使う。
+
+計画の見直しには[ロードマップ](roadmap.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
 
 ## 仕様の妥当性を確かめる
 
