@@ -5,12 +5,21 @@
 | 判断すること | 正本と確認方法 |
 |---|---|
 | 何を、どの範囲で変更できるか | 人が承認した目的・制約・権限の範囲で、同じコミットの[共通方針](../policy/development.md)を適用する。製品の契約・検査はその上に具体的な条件を加える。手順は判断を補助する。矛盾した箇所の作業だけを止め、例外の対象・根拠・期限または再検討条件と承認を該当 Issue に残す。 |
-| 何が残っているか | [製品の現行一覧と親子関係](backlog.md)、未統合 PR、対象版の履歴を照合する。継続的な設計判断は既存の設計文書、検討経緯は Issue・PR に置く。採否・保留や試作と実装済みの差を確認する。 |
+| 何が残っているか | [Project](https://github.com/orgs/Immutive/projects/1)、対象 Issue の子・依存関係、関連 PR を確認する。採否の根拠は設計文書と検証記録からたどる。 |
 | 何が保証されているか | 対象版の利用例・契約・実装・検査から実際の CI ジョブと配布物に戻る。開発スキルの更新だけで製品契約・必須検査・公開権限は変わらない。 |
 
-## 開始時に残す情報
+## 作業を選ぶ
 
-開始時刻と種類を取得できる場合は[開発時間の計測](cycle.md)を参照。同じ要求の作業は同じ追跡先を使い、CI 実行中は互いに依存しない検証やレビューを進める。取得できない記録を埋めるために作業を待たせない。
+[Project](https://github.com/orgs/Immutive/projects/1) は一覧、[Issue](https://github.com/Immutive/Immutive/issues) は要求と現在地、PR は変更と検証、Actions は実行結果を担う。Project が見えない場合にも同じラベルを Issues から検索できる。
+
+新規 Issue は重複を確認し、Project 標準の自動追加を使う。漏れがあれば権限のある範囲で追加し、未確認の間も Issues を参照する。対象・優先度・受入条件が明確で、依存・実機・判断待ちのない作業だけに `ready` を付ける。
+
+1. 指名された作業を優先する。自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ablocked%20-label%3Adecision%20-label%3Aactive) で `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に、該当する `area-製品名` を絞る。未分類・保留を自動選定しない。
+2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`ready` を `active` に替えて再取得する。ラベルの更新は排他制御にならない。競合や取得失敗を「空き」とみなさない。
+3. 作業のラベルは同時に一つ。実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価する。保留・親の一覧には `ready` を付けない。独立して完了できる部分だけ子に分ける。
+4. [レビュー中の PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、完了なら閉じる。継続なら `active` を外して次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
+
+優先度と作業ラベルは Project のフィルターにそのまま使う。別のフィールドへの転記・同期はしない。計画の見直しには[ロードマップ](roadmap.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
 
 ## 仕様の妥当性を確かめる
 
@@ -29,7 +38,7 @@
 
 ## 製品ごとの入口
 
-[製品計画](roadmap.md)、[引継ぎ一覧](backlog.md)と対象の未統合 PR を照合する。各製品のディレクトリで `python3 eng/ci.py` を実行する。製品単位のパッケージ検証と統合検査は [変更判定](routing.md) に従う。
+各製品のディレクトリで `python3 eng/ci.py` を実行する。製品単位のパッケージ検証と統合検査は [変更判定](routing.md) に従う。
 
 - StructuralView と Invariants は [製品手順](../products/StructuralView/AGENTS.md)を確認する。製品内で `python3 eng/dev.py context` を使い、要件・設計・実装・検査を逆引きする。Invariants は単独利用と Validation からの参照の両方を確認する。
 - ValueCollections は [製品手順](../products/ValueCollections/AGENTS.md)を確認する。軽量検査は `python3 eng/validate.py --check`。実パッケージを使う側の検証、Analyzer の診断、1.x と公開 1.0.0 の照合は別途行う。

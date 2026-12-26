@@ -14,7 +14,7 @@ StructuralView と独立パッケージ Immutive.Invariants に適用する。`D
 
 ## 開始時と再開時
 
-[モノレポの Issue と PR](https://github.com/Immutive/Immutive/issues) と [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) で進捗を取得し、次の順序で確認してから実装を再開する。接続できないときは GitHub を未確認として記録する。`python eng/dev.py resume` で正本の要点、開発版、Git の状態と参照先を表示できる。
+[作業の選び方](https://github.com/Immutive/Immutive/blob/main/docs/development.md#作業を選ぶ) に従い、対象 Issue から再開する。接続できないときは GitHub を未確認とする。`python eng/dev.py resume` で正本の要点、開発版、Git の状態と参照先を表示できる。
 
 1. [概念設計](docs/design.ja.md)を読み直す。**論理スキーマはツリー。行・列は表の出力時に決める。入力全体は不変かつ非循環。** 定義・選択・評価・比較・編集・検証・表示・出力のどこを変更するかを特定する。
 2. `git status -sb`、`git log -1`、未統合の差分と[製品計画](https://github.com/Immutive/Immutive/issues/8)、該当 Issue・PR を照合する。配布版、統合済みの実装、採用済みの設計、試作、保留事項を区別する。
@@ -27,7 +27,7 @@ StructuralView と独立パッケージ Immutive.Invariants に適用する。`D
 
 1. 担当する Issue の親、分類ラベル、マイルストーン、受入条件 ID、次の操作を確認する。現在の親課題は [Immutive/Immutive#8](https://github.com/Immutive/Immutive/issues/8) からたどり、担当する要件とモノレポの PR を相互参照する。新たな要件や保留理由をコメントだけに残さない。
 2. PR に対象 Issue と受入条件、実行結果、残件を記す。継続する親課題は Refs を使う。統合後は対象 Issue に結果を逆引きできるリンクを残す。移管先の同じ ID を照合してから元の Issue を閉じる。実機・採否・公開の未確認を区別する。
-3. 引継ぎ前に関連 Issue の対象と残件を [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) と照合する。GitHub で変更した内容を再取得する。未確認や並行作業の指摘は原因・追跡先を示す。CI 成功で採否や配布を決めない。
+3. 引継ぎ前に変更した Issue と残件の追跡先を再取得する。未確認や並行作業の指摘は原因・追跡先を示す。CI 成功で採否や配布を決めない。
 
 ## 人と AI の役割
 
@@ -97,5 +97,5 @@ AI は利用者の成果と保守負担の両方に責任を持つ。ユーザ�
 ## 重要な設計を変更するとき
 
 - 採用した原則、理由、利用例で守る振る舞いを [概念設計](docs/design.ja.md) の該当節に反映し、対応するテストや実行例へのリンクを添える。実装やテストと同じ PR に含める。
-- 使い方や互換性への影響は該当する利用ガイドに書く。検討案、採否の経緯、未解決事項は Issue・PR に、進捗は [Issues](https://github.com/Immutive/StructuralView/issues) と [Milestones](https://github.com/Immutive/StructuralView/milestones) に残す。
+- 使い方や互換性への影響は利用ガイドに書く。検討・採否は対象 Issue と PR、版の範囲は[マイルストーン](https://github.com/Immutive/Immutive/milestones)で確認する。
 - 会話の履歴がなくても、チェックアウトした版から現在の設計とその根拠をたどれることを確認する。

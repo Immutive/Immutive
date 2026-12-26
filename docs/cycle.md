@@ -27,23 +27,7 @@
 
 ## 着手から PR 作成まで
 
-担当 AI は開始時に UTC を取得できた場合、PR 本文に次の形式の1行を入れる。日時と種類は実際の値を使う。対象が不明なら省略する。作業の内容や会話を記録しない。
-
-```text
-<!-- immutive-cycle start=2026-12-21T22:50:48Z kind=ci -->
-```
-
-種類は ci、policy、quality、release、feature、fix、docs、other。内訳を取れる場合は次の例のように専用の一時ファイルで区間を切り替え、最後の出力を上記の1行として使う。同時に別の作業をする場合は記録を分ける。作業者の判断で実際に待機しているときだけ wait、既に完了した同じ調査の繰り返しは repeat、従来の条件に照らした修正は rework、通常に戻ったら resume。追加要望や必要な意思決定を手直しに含めない。
-
-```sh
-tmp=$(mktemp -d)
-python3 eng/cycle_clock.py "$tmp/clock" start --kind ci
-python3 eng/cycle_clock.py "$tmp/clock" wait
-python3 eng/cycle_clock.py "$tmp/clock" resume
-python3 eng/cycle_clock.py "$tmp/clock" finish
-```
-
-PR 作成前の経過は実作業や推論時間とは異なる。重複した印、未来の開始、不正な区間は除外する。未観測の内訳は null。本人の負担、トークン、金額は別の裏付けがなければ未測定。本人による入力は不要。記録は統計の参考に限る。
+通常の作業で開始印や専用タイマーは使わない。PR 作成前の経過や待機は GitHub に開始の根拠がある場合だけ別途比較する。Issue 作成日時を着手日時に置き換えない。過去の `immutive-cycle` は引き続き読み、重複・不正な区間を除く。未観測の区間は欠測。推論時間、本人の負担、金額を PR の経過から推定しない。
 
 ## 実行構成の効果を評価する
 

@@ -21,7 +21,7 @@ All four libraries are developed here. [Open an issue](https://github.com/Immuti
 
 ## Roadmap and migration
 
-[Product plans](docs/roadmap.md) · [Issue mapping](docs/backlog.md) · [Pages](docs/pages-route.md) · [Release checks](docs/release-route.md) · [Archived repositories](docs/retirement.md) · [Migration record](https://github.com/Immutive/Immutive/issues/3)
+[Product plans](docs/roadmap.md) · [Development status](https://github.com/Immutive/Immutive/issues/6) · [Legacy issue mapping](docs/backlog.md) · [Pages](docs/pages-route.md) · [Release checks](docs/release-route.md) · [Archived repositories](docs/retirement.md) · [Migration record](https://github.com/Immutive/Immutive/issues/3)
 
 ## Development
 

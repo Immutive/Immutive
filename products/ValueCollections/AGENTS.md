@@ -42,8 +42,8 @@
 ## 完了条件
 
 - 新規作業は [Immutive/Immutive](https://github.com/Immutive/Immutive/issues) に起票し、[ルートの手順](https://github.com/Immutive/Immutive/blob/main/AGENTS.md) に従う。旧課題は [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) から参照する。対象版を決めた場合のみマイルストーンを設定する。
-- 各 Issue に受入条件と `Next work 次の作業` を記載する。保留時は `Next hold 理由` に変更し、別の行に `Revisit 再開条件` を記載する。各項目は行頭から書く。
-- PR に追跡先、検証根拠、残件を記載する。統合後は対象 Issue に `Result #PR番号 結果と残件` を追記し、旧課題を終了する場合は Immutive/ValueCollections#7 との参照関係を維持する。
+- 対象 Issue に受入条件と次の作業、保留時には理由と再開条件を残す。
+- PR に追跡先、検証根拠、残件を記載する。統合後は対象 Issue から PR と main の検証結果をたどれるようにする。
 
 - マイルストーン完了を報告する前に、Issueの受入条件と実際に統合されたtree・検証証拠を照合する。実装、検証、文書化、統合、公開を区別し、CIの成功だけで完了としない。
 - 公開準備では未完了Issue/PR、現行API・計算量仕様、日英文書、XML・同梱スキル、実行可能なconsumer、互換性基準、公開用性能測定を確認し、例外・未検証範囲をマイルストーンIssueへ記録する。
@@ -69,4 +69,4 @@
 - [モノレポの配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を使う。製品タグは `valuecollections/vX.Y.Z`。旧公開手順を実行せず、検証時にタグ・リリース・配布物を変更しない。
 - NuGet.orgへの配布は既に公開済みの検証済み正式版に限り、手動実行またはレビュー済みmain要求のTrusted Publishingを使う。タグ・manifest・チェックサム・パッケージ識別を照合し、再ビルド・長期APIキー・重複の成功扱いを禁止する。公開後に所有者と公開フィードでの実consumerを確認する。
 - netstandard2.0とnet10.0の契約を維持し、nullable解析を保持する。旧Framework実行と旧参照アセンブリ向けコンパイルを区別する。[対応環境](docs/ja/compatibility.md)を参照する。
-- [現在の保守窓口](https://github.com/Immutive/Immutive/issues/17)に結果を記録する。[旧全体進捗](https://github.com/Immutive/ValueCollections/issues/7) は当時の記録と照合するために残す。未実行検証を成功と報告しない。
+- [現在の保守窓口](https://github.com/Immutive/Immutive/issues/17) から子 Issue をたどる。結果は対象 Issue だけに記録する。[旧全体進捗](https://github.com/Immutive/ValueCollections/issues/7) は当時の記録と照合するために残す。未実行検証を成功と報告しない。
