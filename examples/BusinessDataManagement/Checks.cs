@@ -169,6 +169,20 @@ internal static class Checks
         File.Copy(replacement.Path, file.Path, true);
         Require(a.Save(0, new("Other", [new(1, 2, 1)])) != null && a.Reload(0) != null,
             "A matching revision in another file is not current");
+
+        // SQLite would promote MAX_INT + 1 to REAL, which cannot be read as a revision.
+        Execute(file.Path, $"UPDATE revision SET version={long.MaxValue - 1}");
+        var last = new Ledger(new Store(file.Path));
+        Require(last.Save(0, For(1)) == null && last.Version == long.MaxValue &&
+            last.Selected == long.MaxValue, "Last representable revision");
+        var snapshot = last.Current;
+        Require(last.Delete(last.Selected) != null && last.Move(-1) != null && last.CanUndo &&
+            last.Save(last.Selected, For(2)) != null && last.Save(0, For(3)) != null &&
+            last.Selected == long.MaxValue && last.Version == long.MaxValue && ReferenceEquals(last.Current, snapshot),
+            "Exhausted revisions must leave selection, history and orders intact");
+        var reopened = new Ledger(new Store(file.Path));
+        Require(reopened.Version == long.MaxValue && reopened.Current.Orders.SequenceEqual(snapshot.Orders),
+            "Revision and data remain readable at the limit");
     }
 }
 
