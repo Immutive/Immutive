@@ -94,6 +94,7 @@ internal static partial class Program
             Exercise(CheckAutomationClient);
             Exercise(() => CheckOrderTransfer(args.Contains("--clipboard")));
             Exercise(CheckHeaders);
+            Exercise(CheckGridWrites);
             Exercise(() => MeasureGridChange(50));
             Exercise(() => MeasureDesktop(50));
             Exercise(() => MeasureDesktop(10000));

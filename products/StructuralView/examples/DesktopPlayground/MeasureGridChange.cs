@@ -10,6 +10,55 @@ using W = System.Windows.Controls;
 
 internal static partial class Program
 {
+    // CellValueChanged alone cannot distinguish a redundant assignment from no write.
+    // 同じ値を書き戻しても CellValueChanged は発生しないため、書き込み自体を数える。
+    private sealed class CountingCell : DataGridViewTextBoxCell
+    {
+        internal int Writes { get; private set; }
+
+        protected override bool SetValue(int rowIndex, object? value)
+        {
+            Writes++;
+            return base.SetValue(rowIndex, value);
+        }
+    }
+
+    private static void CheckGridWrites()
+    {
+        var session = Shipment.StructureSchema.BeginEdit(new Shipment(new(1, 2),
+            [new(7, 5m, 1), new(8, 6m, 1), new(9, 7m, 1)], 0m, null));
+        var parcels = Shipment.StructureFields.Parcels;
+        var first = session.Fields.Parcels.ByKey(7).Quantity;
+        var problem = session.Fields.Parcels.ByKey(8).Price.Problem("Review price");
+        session.ValidateWith(_ => first.Value == 2 ? [problem] : []);
+        EditAccess Access(EditMember member) => member.Address == problem.Target && first.Value == 2
+            ? new(EditMode.ReadOnly, AllowCopy: false) : new(EditMode.Editable);
+        int visits = 0;
+        var view = session.RowView(f => f.Parcels, filter: _ => { visits++; return true; });
+        using var grid = FormsGrid.CreateView(session, parcels.Source, [], view, Access, CultureInfo.InvariantCulture);
+        var unchanged = new CountingCell { Value = grid[1, 2].Value };
+        grid[1, 2] = unchanged;
+        session.Refresh();
+        int writes = unchanged.Writes;
+        visits = 0;
+        first.Set(2);
+        Assert(visits == 3 && Equals(grid[2, 0].Value, "2") && Equals(grid[3, 0].Value, "10"),
+            "Recheck the entire host filter and update quantity and total");
+        Assert(grid[1, 1].ReadOnly && grid[1, 1].ErrorText == problem.Message && grid.TryReveal(problem),
+            "Another row can gain a diagnostic and lose write access without changing its text");
+        grid.ClearSelection();
+        grid[1, 1].Selected = true;
+        Assert(grid.CopySelection() == null, "The other row also lost copy access");
+        first.Revert();
+        Assert(!grid[1, 1].ReadOnly && grid[1, 1].ErrorText.Length == 0 && !grid.TryReveal(problem) &&
+            grid.CopySelection() == "6", "Revert restores permissions and clears stale diagnostics");
+        Assert(grid[1, 2] == unchanged && unchanged.Writes == writes,
+            "Do not write to an unchanged row when another row is edited or reverted");
+        unchanged.Value = "stale";
+        session.Refresh();
+        Assert(Equals(unchanged.Value, "7"), "Refresh repairs a native edit outside the draft");
+    }
+
     private static void MeasureGridChange(int count)
     {
         Console.WriteLine($"Grid changes: {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}, {count} rows");
@@ -63,9 +112,11 @@ internal static partial class Program
             Assert(native.CopySelection() == key && managed.CopySelection() == key, "Select the target ID before editing");
             notified = formsDone = wpfDone = 0;
             notifications = leftVisits = rightVisits = 0;
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp();
             edit();
             long changed = Stopwatch.GetTimestamp();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
             int formsRows = leftVisits, wpfRows = rightVisits;
             paints = 0;
             native.Refresh();
@@ -78,7 +129,8 @@ internal static partial class Program
             Assert(notifications == 1 && start <= notified && notified <= formsDone && formsDone <= wpfDone && wpfDone <= changed,
                 "Expected one synchronous change in subscription order");
             Console.WriteLine($"Grid {count} {name}: visits WinForms={formsRows} WPF={wpfRows}, " +
-                $"Set={Ms(start, changed):F2} ms (WinForms={Ms(notified, formsDone):F2}, WPF={Ms(formsDone, wpfDone):F2}), " +
+                $"Set={Ms(start, changed):F2} ms / {bytes} B on UI thread " +
+                $"(WinForms={Ms(notified, formsDone):F2}, WPF={Ms(formsDone, wpfDone):F2}), " +
                 $"Refresh={Ms(changed, refreshed):F2} ms ({refreshedCells} cell paints), " +
                 $"UpdateLayout={Ms(refreshed, laidOut):F2} ms, to idle={Ms(laidOut, idle):F2} ms");
         }
