@@ -240,7 +240,7 @@ internal static partial class Program
         Rows(count / 2, count);
         if (count == 50)
         {
-            CheckWpfFilter(managed, view, price);
+            CheckHeaderAccess(native, managed, view, price, quantity);
             Rows(1, 50);
             Assert(view.Filter(price, ">25"), "Restore the original price filter");
             Rows(25, 50);
@@ -270,21 +270,40 @@ internal static partial class Program
         Rows(1, count);
     }
 
-    private static void CheckWpfFilter(WpfGrid grid, EditRowView view, string price)
+    private static void CheckHeaderAccess(FormsGrid native, WpfGrid grid, EditRowView view, string price, string quantity)
     {
         void Layout() => grid.Dispatcher.Invoke(() => { }, X.Threading.DispatcherPriority.ApplicationIdle);
-        DataGridColumnHeader? Find(X.DependencyObject node)
+        DataGridColumnHeader? Find(X.DependencyObject node, int column)
         {
-            if (node is DataGridColumnHeader header && header.Column == grid.Columns[1]) return header;
+            if (node is DataGridColumnHeader header && header.Column == grid.Columns[column]) return header;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-                if (Find(VisualTreeHelper.GetChild(node, i)) is { } result) return result;
+                if (Find(VisualTreeHelper.GetChild(node, i), column) is { } result) return result;
             return null;
         }
+
+        // Read the names exposed to assistive technology, including the secondary sort.
+        // 表示用文字列だけでなく、第2キーの追加・反転・解除後に支援技術に渡る名前を調べる。
+        void CheckName(int column, string expected)
+        {
+            Layout();
+            var header = Find(grid, column) ?? throw new InvalidOperationException($"Missing WPF header {column}");
+            var wpf = UIElementAutomationPeer.CreatePeerForElement(header)?.GetName();
+            var forms = native.Columns[column].HeaderCell.AccessibilityObject.Name;
+            Assert(wpf == expected && forms == expected,
+                $"Expected '{expected}' in both accessible names, WPF '{wpf}', WinForms '{forms}'");
+        }
+        view.Sort(quantity, false, append: true);
+        CheckName(2, "Quantity ↑2 Ascending");
+        view.Sort(quantity, true, append: true);
+        CheckName(2, "Quantity ↓2 Descending");
+        view.Sort(quantity, null);
+        CheckName(2, "Quantity");
+        Assert(view.SortPriority(price) == -1, "Removing a secondary key must keep the first sort");
 
         // Route the context-menu key to this WPF header only, without sending OS keystrokes.
         // OS 全体へのキー送信はせず、Price 見出しにだけメニューキーを届ける。
         Layout();
-        var header = Find(grid) ?? throw new InvalidOperationException("WPF Price header missing");
+        var header = Find(grid, 1) ?? throw new InvalidOperationException("WPF Price header missing");
         var key = new X.Input.KeyEventArgs(Keyboard.PrimaryDevice, X.PresentationSource.FromVisual(grid), Environment.TickCount, Key.Apps)
             { RoutedEvent = Keyboard.KeyUpEvent, Source = header };
         InputManager.Current.ProcessInput(key);
