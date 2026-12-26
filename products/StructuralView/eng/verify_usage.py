@@ -333,9 +333,13 @@ def verify_quick_start(package, version, source=ROOT):
     prefix = "structuralview%2F" if is_monorepo(source) or (
         (source / "eng/products.json").is_file() and not version.startswith("0.")) else ""
     url = f"{repository_for(source)}/releases/download/{prefix}v{version}/{filename}"
+    # A pending release has no public download link. Check its exact tag and asset in the CLI example.
+    instruction = (f"`gh release download structuralview/v{version} --repo Immutive/Immutive "
+                   f"--pattern {filename} --dir ./packages`" if prefix and not version.startswith("0.")
+                   else f"]({url})")
     for file in (source / QUICK, (source / QUICK).with_suffix(".ja.md")):
-        if f"]({url})" not in file.read_text(encoding="utf-8"):
-            raise RuntimeError(f"{file} の配布版へのリンクを確認してください。")
+        if instruction not in file.read_text(encoding="utf-8"):
+            raise RuntimeError(f"{file} の配布版の取得手順を確認してください。")
     _check_examples(package, source, version, sdks(), (QUICK,))
 
 

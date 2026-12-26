@@ -6,7 +6,15 @@
 
 ## 最初の変更を確かめる
 
-[Playground で下書きを開く](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=draft)。荷物 7 は単価 5、数量 1 です。保存済みの列を見ながら操作してください。
+公開 [Playground](https://immutive.github.io/Immutive/StructuralView/ja/playground/?tab=edit) では設定値の編集と保存の拒否を試せます。以下の荷物の例は[ローカルの編集サンプル](../site/Playground/EditingLab.razor)で操作します。`products/StructuralView` で次のコマンドを実行してください。
+
+```sh
+python -m pip install -r site/requirements.txt
+python site/build.py --components
+python -m http.server 8000 --bind 127.0.0.1 --directory artifacts/pages
+```
+
+ブラウザーで `http://127.0.0.1:8000/ja/playground/?edit=draft` を開きます。他の例では `?edit=draft` を表のクエリに置き換えてください。荷物 7 は単価 5、数量 1 です。保存済みの列を確認してください。
 
 | 操作 | 下書きで起きること | 保存済みの小計 |
 |---|---|---|
@@ -67,7 +75,7 @@ Quantity must be between 1 and 999.
 
 `Range` の引数は項目名、下限、上限の順です。規則には `Code`（省略時はメソッド名）を使います。表示名のキーは `KeyPattern` や `StructureDisplayResourceKey` で変更できます。検証文言は型名・メンバー名・属性名（Attribute を除く）または型名・コードで検索します。DataAnnotations の明示的なリソース指定を優先します。該当する翻訳がなければ `Message` を表示します。
 
-`GetMessage` は検証を再実行しません。項目別の `EditProblem` でも同じ操作ができます。[フォーム](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=form)で終了を 10 にして言語を切り替えてください。保存ボタンなど標準 UI の翻訳には `StructureLabels.ResourceResolver` を指定します。保存のキーは `EditorLabels.Save` です。Blazor には `Labels` と `Language`、Windows のファクトリには `labels` と `language` を渡します。 [フォームの設定例](../site/Playground/GeneratedEditorDemo.razor)では、[共通のキー](../src/Inputs/EditorText.cs)を使い、数値の書式と UI 言語を別々に選べます。[検証メッセージの翻訳漏れ](display-defaults.ja.md)は `schema.GetMissingTranslations(ja, includeValidation: true)` で調べます。
+`GetMessage` は検証を再実行しません。項目別の `EditProblem` でも同じ操作ができます。フォーム (`?edit=form`)で終了を 10 にして言語を切り替えてください。保存ボタンなど標準 UI の翻訳には `StructureLabels.ResourceResolver` を指定します。保存のキーは `EditorLabels.Save` です。Blazor には `Labels` と `Language`、Windows のファクトリには `labels` と `language` を渡します。 [フォームの設定例](../site/Playground/GeneratedEditorDemo.razor)では、[共通のキー](../src/Inputs/EditorText.cs)を使い、数値の書式と UI 言語を別々に選べます。[検証メッセージの翻訳漏れ](display-defaults.ja.md)は `schema.GetMissingTranslations(ja, includeValidation: true)` で調べます。
 
 **アプリが指定する訳を確認する。** 操作名やレポートの見出し、実行時に組み立てるメッセージのキーは、[検査するキー](../tests/EditingContracts/Program.cs)として `GetMissingTranslations` に追加します。たとえば、保存ボタンの訳は `EditorLabels.Save` です。画面に親言語 `ja` の訳が表示されても、`ja-JP` のファイルに訳がなければ検査で分かります。`EditorLabels.DraftChanges` に対してアプリが `null` を返すと、レポートには標準の表題が付きます。アプリが実行時に要求するキーは、スキーマだけでは特定できません。
 
@@ -117,7 +125,7 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 ## 保存を止める条件を決める
 
 - **入力形式**　数量に `-` と入れると、入力文字列と直前の数値を別に保持します。数値に変換できない間は `HasInvalidInput` が true です。
-- **業務規則**　数量の範囲はモデルの `Range` 属性で指定します。複数項目にまたがる規則は[開始と終了の例](https://immutive.github.io/Immutive/StructuralView/ja/playground/?case=50&value=33)で確認できます。[編集中と構築後の検証](design.ja.md#時間範囲を検証する)も参照してください。
+- **業務規則**　数量の範囲はモデルの `Range` 属性で指定します。複数項目にまたがる規則は[開始と終了の例](../site/Scenarios/Case50.cs)で確認できます。[編集中と構築後の検証](design.ja.md#時間範囲を検証する)も参照してください。
 - **外部の状態**　在庫や他の利用者の更新は、アプリが確認します。`TryBuild` が成功しても保存が許可されたとは限りません。[保存処理](design.ja.md#不変の出荷データを編集する)は `CommitAsync` に渡します。保存先が受理したモデルを返したときに基準が更新されます。
 
 **ファイル保存に失敗したら再試行する。** [ファイルに保存する例](../examples/EditingStorage/ShipmentFile.cs)では `await edit.CommitAsync(store.SaveAsync)` を呼びます。アプリが同じディレクトリの別ファイルに書き終えてから、保存済みの JSON を置き換えます。書き込みに失敗しても下書きは残ります。[実行例](../tests/EditingContracts/ShipmentStorage.cs)では、編集した行が抽出条件から外れても、保存した荷物 1 万件を開き直すと元の順序で値を読めることを確認します。この例は書き手が 1 人の場合を扱います。複数人で共有する場合は、保存先で競合と権限を確認してください。
@@ -126,11 +134,11 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 
 | 試す操作 | 確認する結果 | C# と設計 |
 |---|---|---|
-| [入力部品を替える](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=form) | 単価に `1e-` と入力し、言語や部品を替えても入力途中の文字列が残る | [生成フォーム](design.ja.md#blazor-で編集画面を生成する) |
-| [表から詳細を開く](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=address) | Tokyo · HQ の階を 2 から 4 にすると、要約が同じでも変更が 1 件残る | [グループ列](design.ja.md#グループ列から詳細を開く) |
-| [比較基準を替える](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=compare) | 単価を 8 にして標準テンプレートと比べると差分が消える。保存値 5 との違いは残る | [比較処理](../site/Playground/ComparisonDemo.razor.cs) |
-| [在庫を確認する](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=draft) | 在庫確認を有効にすると数量 12 は在庫不足、7 は保存可能。外部更新を再現すると保存が止まる | [非同期の検査](../site/Playground/EditingDemo.razor) |
-| [保険と配送種別を変更する](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=options) | 変更確認で 2 項目を見比べられる | [画面の定義](../site/Playground/GeneratedEditorDemo.razor) |
+| 入力部品を替える (`?edit=form`) | 単価に `1e-` と入力し、言語や部品を替えても入力途中の文字列が残る | [生成フォーム](design.ja.md#blazor-で編集画面を生成する) |
+| 表から詳細を開く (`?edit=address`) | Tokyo · HQ の階を 2 から 4 にすると、要約が同じでも変更が 1 件残る | [グループ列](design.ja.md#グループ列から詳細を開く) |
+| 比較基準を替える (`?edit=compare`) | 単価を 8 にして標準テンプレートと比べると差分が消える。保存値 5 との違いは残る | [比較処理](../site/Playground/ComparisonDemo.razor.cs) |
+| 在庫を確認する (`?edit=draft`) | 在庫確認を有効にすると数量 12 は在庫不足、7 は保存可能。外部更新を再現すると保存が止まる | [非同期の検査](../site/Playground/EditingDemo.razor) |
+| 保険と配送種別を変更する (`?edit=options`) | 変更確認で 2 項目を見比べられる | [画面の定義](../site/Playground/GeneratedEditorDemo.razor) |
 
 ## 複数の行を扱う
 
@@ -138,9 +146,9 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 
 | 試す操作 | 確認する結果 | C# と設計 |
 |---|---|---|
-| [表に貼り付ける](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=grid) | 見本をコピーして Pen の単価に貼り付けると合計が 16 から 22 に変わる。初期状態で単価 8 と手数料 2 を同時に貼ると両方とも変わらない | [権限と一括更新](design.ja.md#抽出した表を編集する) |
-| [1 万行を絞り込む](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=large) | 単価 5001 以上を降順で表示し、先頭の単価を 31 に変更する。表から消えた荷物 10000 の数量を 1 増やすと小計は 62 になる | [行の追跡](design.ja.md#抽出した行を複数の画面で使う) |
-| [重複したコードを探す](https://immutive.github.io/Immutive/StructuralView/ja/playground/?edit=virtual) | コード変更を許可し、先頭を P00002 にすると 2 行にエラーが出る。Box に直すと両方消える | [画面外の行](design.ja.md#画面外の行を編集する) |
+| 表に貼り付ける (`?edit=grid`) | 見本をコピーして Pen の単価に貼り付けると合計が 16 から 22 に変わる。初期状態で単価 8 と手数料 2 を同時に貼ると両方とも変わらない | [権限と一括更新](design.ja.md#抽出した表を編集する) |
+| 1 万行を絞り込む (`?edit=large`) | 単価 5001 以上を降順で表示し、先頭の単価を 31 に変更する。表から消えた荷物 10000 の数量を 1 増やすと小計は 62 になる | [行の追跡](design.ja.md#抽出した行を複数の画面で使う) |
+| 重複したコードを探す (`?edit=virtual`) | コード変更を許可し、先頭を P00002 にすると 2 行にエラーが出る。Box に直すと両方消える | [画面外の行](design.ja.md#画面外の行を編集する) |
 
 ## Windows で同じデータを共有する
 

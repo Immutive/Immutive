@@ -4,20 +4,20 @@
 
 Declare your model and its translation resources. StructuralView generates a typed schema for the whole tree, including nested records and collections. One comparison supplies both the current report and the changes, in either language.
 
-With the .NET 10 or 11 SDK, [download FirstView](https://immutive.github.io/StructuralView/assets/FirstView.zip), extract the files and run `dotnet run` in the folder with `FirstView.csproj`. It uses **release v0.4.0**. [Check the output](#check-the-output) or build the same example from scratch below.
+Use the .NET 10 or 11 SDK and Core 1.0.0. [Check the output](#check-the-output) to see how the same line is tracked in both languages.
 
 ## Add the package
 
 Use `net10.0` or `net11.0` for this example and C# 14 or later for generated fields. [Check the target and SDK](overview.md) before adding the package.
 
-In an empty directory, create a console app and install [StructuralView from NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0). The package includes the source generator.
+In an empty working directory, put `Immutive.StructuralView.1.0.0.nupkg` in `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 0.4.0 --source https://api.nuget.org/v3/index.json
+dotnet package add Immutive.StructuralView --project FirstView --version 1.0.0 --source ./packages
 ```
 
-To use a local copy, save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` and replace the URL after `--source` with `./packages`.
+Once 1.0.0 is available on [GitHub Releases](https://github.com/Immutive/Immutive/releases), download the attachment with the GitHub CLI. `gh release download structuralview/v1.0.0 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.0.0.nupkg --dir ./packages`
 
 <a id="select-and-compare-one-price"></a>
 
@@ -164,4 +164,4 @@ var diff = schema.Compare(before, after);
 - [Try reflection or handwritten code with the same model and reports](schema-sources.md)
 - [Check translations and formatting](display-defaults.md) · [Export HTML, JSON and XML](rendering.md)
 - [Change what you display](concepts.md) · [Choose fields at runtime or add calculations](first-schema.md) · [Track elements by ID](package-usage.md)
-- [Upgrade from v0.3.0](compatibility.md#upgrade-from-v030) · [Try a reordered list in the Playground](https://immutive.github.io/StructuralView/playground/?case=48&value=50)
+[Compatibility and migration](compatibility.md) · [Try a reordered list](package-usage.md)

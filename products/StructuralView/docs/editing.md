@@ -6,7 +6,15 @@ Edit a draft without changing the original model and review the differences befo
 
 ## Check the first change
 
-[Open the draft in the Playground](https://immutive.github.io/Immutive/StructuralView/playground/?edit=draft). Parcel 7 starts with a unit price of 5 and a quantity of 1. Watch the saved column as you work.
+Use the [public Playground](https://immutive.github.io/Immutive/StructuralView/playground/?tab=edit) to edit settings and try a rejected save. For the parcel examples below, run the [local editor](../site/Playground/EditingLab.razor) from `products/StructuralView`.
+
+```sh
+python -m pip install -r site/requirements.txt
+python site/build.py --components
+python -m http.server 8000 --bind 127.0.0.1 --directory artifacts/pages
+```
+
+Open `http://127.0.0.1:8000/playground/?edit=draft` in a browser. For the other examples, replace `?edit=draft` with the query shown in each table. Parcel 7 starts with a unit price of 5 and a quantity of 1. Watch the saved column as you work.
 
 | Action | Draft | Saved total |
 |---|---|---|
@@ -67,7 +75,7 @@ Quantity must be between 1 and 999.
 
 `Range` receives the label, minimum and maximum. Rules use `Code` or the method name. Customize labels with `KeyPattern` or `StructureDisplayResourceKey`. Validation uses the type, member and attribute name without the Attribute suffix, or the type and rule code. Explicit DataAnnotations resource settings take precedence. Missing translations fall back to `Message`.
 
-`GetMessage` also works on individual `EditProblem` values without revalidating. Set End to 10 in the [form](https://immutive.github.io/Immutive/StructuralView/playground/?edit=form) and switch languages. For built-in controls such as Save, configure `StructureLabels.ResourceResolver` (key `EditorLabels.Save`). Pass `Labels` and `Language` to Blazor or `labels` and `language` to the Windows factories. The [form example](../site/Playground/GeneratedEditorDemo.razor) uses [shared keys](../src/Inputs/EditorText.cs) and separates UI language from number formatting. Check for [missing translations](display-defaults.md) with `schema.GetMissingTranslations(ja, includeValidation: true)`.
+`GetMessage` also works on individual `EditProblem` values without revalidating. Set End to 10 in the form (`?edit=form`) and switch languages. For built-in controls such as Save, configure `StructureLabels.ResourceResolver` (key `EditorLabels.Save`). Pass `Labels` and `Language` to Blazor or `labels` and `language` to the Windows factories. The [form example](../site/Playground/GeneratedEditorDemo.razor) uses [shared keys](../src/Inputs/EditorText.cs) and separates UI language from number formatting. Check for [missing translations](display-defaults.md) with `schema.GetMissingTranslations(ja, includeValidation: true)`.
 
 **Check the words your app supplies.** Pass the [additional keys](../tests/EditingContracts/Program.cs) for actions, reports and dynamic messages to `GetMissingTranslations`. For example, check `EditorLabels.Save` for your own save button. An audit for `ja-JP` can flag a missing local entry even when the UI finds its parent `ja` translation. If the resolver returns `null` for `EditorLabels.DraftChanges`, the report uses its built-in title. The schema cannot infer which keys your callback will request.
 
@@ -117,7 +125,7 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 ## Decide when to block a save
 
 - **Input format**　Enter `-` for quantity. The draft holds the incomplete text separately from the last valid number. `HasInvalidInput` remains true until the text parses.
-- **Business rules**　Declare the allowed quantity with the model’s `Range` attribute. For rules involving two fields, try [start and end times](https://immutive.github.io/Immutive/StructuralView/playground/?case=50&value=33). See [validation before and after construction](design.md#validate-a-time-window).
+- **Business rules**　Declare the allowed quantity with the model’s `Range` attribute. For rules involving two fields, try [start and end times](../site/Scenarios/Case50.cs). See [validation before and after construction](design.md#validate-a-time-window).
 - **External state**　Your application checks stock and concurrent updates. A successful `TryBuild` does not authorize a save. Supply the [save callback](design.md#editing-an-immutable-shipment) to `CommitAsync`. The model it accepts and returns becomes the new reference.
 
 **Retry a failed write.** The [file example](../examples/EditingStorage/ShipmentFile.cs) uses `await edit.CommitAsync(store.SaveAsync)`. The application writes a separate file in the same directory before replacing the saved JSON. An I/O error leaves the draft available for retry. The [executable check](../tests/EditingContracts/ShipmentStorage.cs) reopens all 10,000 parcels and checks their original order even after the edited rows disappear from a filtered view. The sample assumes one writer. A shared store needs its own concurrency and authorization checks.
@@ -126,11 +134,11 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 
 | Try it | What to look for | C# and design |
 |---|---|---|
-| [Change input controls](https://immutive.github.io/Immutive/StructuralView/playground/?edit=form) | Enter `1e-` for a price. The incomplete text survives a change of language or controls. | [Generated form](design.md#generate-a-blazor-editor) |
-| [Open details from a table](https://immutive.github.io/Immutive/StructuralView/playground/?edit=address) | Change the floor in Tokyo · HQ from 2 to 4. The summary stays the same but one change remains. | [Group column](design.md#open-details-from-a-group-column) |
-| [Switch the comparison baseline](https://immutive.github.io/Immutive/StructuralView/playground/?edit=compare) | A price of 8 matches Standard. It still differs from the saved price of 5. | [Comparison](../site/Playground/ComparisonDemo.razor.cs) |
-| [Check stock](https://immutive.github.io/Immutive/StructuralView/playground/?edit=draft) | Enable stock checks. Quantity 12 exceeds stock, and 7 allows saving. Simulate an external update to block saving again. | [Async validation](../site/Playground/EditingDemo.razor) |
-| [Change insurance and service](https://immutive.github.io/Immutive/StructuralView/playground/?edit=options) | Review shows both changes. | [Form setup](../site/Playground/GeneratedEditorDemo.razor) |
+| Change input controls (`?edit=form`) | Enter `1e-` for a price. The incomplete text survives a change of language or controls. | [Generated form](design.md#generate-a-blazor-editor) |
+| Open details from a table (`?edit=address`) | Change the floor in Tokyo · HQ from 2 to 4. The summary stays the same but one change remains. | [Group column](design.md#open-details-from-a-group-column) |
+| Switch the comparison baseline (`?edit=compare`) | A price of 8 matches Standard. It still differs from the saved price of 5. | [Comparison](../site/Playground/ComparisonDemo.razor.cs) |
+| Check stock (`?edit=draft`) | Enable stock checks. Quantity 12 exceeds stock, and 7 allows saving. Simulate an external update to block saving again. | [Async validation](../site/Playground/EditingDemo.razor) |
+| Change insurance and service (`?edit=options`) | Review shows both changes. | [Form setup](../site/Playground/GeneratedEditorDemo.razor) |
 
 ## Work across rows
 
@@ -138,9 +146,9 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 
 | Try it | What to look for | C# and design |
 |---|---|---|
-| [Paste a range](https://immutive.github.io/Immutive/StructuralView/playground/?edit=grid) | Copy the sample and paste at the price of Pen. The total goes from 16 to 22. From the initial state, pasting price 8 and fee 2 together changes neither. | [Permissions and batch updates](design.md#editing-a-filtered-table) |
-| [Filter 10,000 rows](https://immutive.github.io/Immutive/StructuralView/playground/?edit=large) | Sort prices from 5001 highest first. Set the first price to 31. Parcel 10000 leaves the table. Add one unit to it to see a subtotal of 62. | [Tracking a row](design.md#share-a-row-query-across-views) |
-| [Find duplicate codes](https://immutive.github.io/Immutive/StructuralView/playground/?edit=virtual) | Allow renaming and set the first code to P00002. Two errors appear. Change the code to Box to clear both. | [Off-screen rows](design.md#edit-off-screen-rows) |
+| Paste a range (`?edit=grid`) | Copy the sample and paste at the price of Pen. The total goes from 16 to 22. From the initial state, pasting price 8 and fee 2 together changes neither. | [Permissions and batch updates](design.md#editing-a-filtered-table) |
+| Filter 10,000 rows (`?edit=large`) | Sort prices from 5001 highest first. Set the first price to 31. Parcel 10000 leaves the table. Add one unit to it to see a subtotal of 62. | [Tracking a row](design.md#share-a-row-query-across-views) |
+| Find duplicate codes (`?edit=virtual`) | Allow renaming and set the first code to P00002. Two errors appear. Change the code to Box to clear both. | [Off-screen rows](design.md#edit-off-screen-rows) |
 
 ## Share the data on Windows
 

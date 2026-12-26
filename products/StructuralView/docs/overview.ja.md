@@ -2,15 +2,15 @@
 
 [English](overview.md) ・ [ガイド一覧](README.ja.md)
 
-注文の変更前後で 3 項目を比較します。送料と明細 7 の単価は変わり、小計は同じです。[Playground](https://immutive.github.io/StructuralView/ja/playground/) で注文を編集するか、[実行例を手元で動かす](#手元で動かす)と確かめられます。
+注文の変更前後で 3 項目を比較します。送料と明細 7 の単価は変わり、小計は同じです。[実行例を手元で動かして](#手元で動かす)確かめられます。
 
 **入力は不変かつ非循環とします。** 訂正するときは新しい注文を作ります。子やコレクションも含め、変更のない部分はそのまま共有できます。照合に使うキーは変えず、値の取得や比較には、同じ入力で結果が変わらず、副作用のない関数を使います。[設計の理由](design.ja.md) ・ [注文を改訂する例](../tests/ChangeReuse/ImmutableInputs.cs)
 
 ## プロジェクトに追加する
 
-公開版 **v0.4.0** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[属性とリソースを使った入門](quick-start.ja.md)に沿ってモデルから実行結果まで確認できます。
+**v1.0.0** には .NET 10 または 11 の SDK を使います。初めて試す場合は、[属性とリソースを使った入門](quick-start.ja.md)に沿ってモデルから実行結果まで確認できます。
 
-| 確認する場所 | v0.4.0 の条件 |
+| 確認する場所 | v1.0.0 の条件 |
 |---|---|
 | プロジェクトの対象 | パッケージに含まれるライブラリは `net10.0` 用です。利用側は `net10.0` と `net11.0` で検証しています。 |
 | ビルド環境 | .NET 10 には SDK 10、.NET 11 には SDK 11 を使えます。生成した項目を使うには C# 14 以降が必要です。 |
@@ -20,13 +20,11 @@
 
 ### 公開版を追加する
 
-[NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) がパッケージの取得元にある場合は、プロジェクトのディレクトリで次を実行します。他の取得元もそのまま使えます。
+プロジェクトのディレクトリに `./packages` を作り、Core の `Immutive.StructuralView.1.0.0.nupkg` を置きます。取得方法は[入門](quick-start.ja.md)を参照してください。
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0
+dotnet package add Immutive.StructuralView --version 1.0.0 --source ./packages
 ```
-
-**ローカルフォルダーから追加する場合**は、[Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) を展開せずに `./packages` に置きます。このフォルダーだけを使うには、上のコマンドの末尾に `--source ./packages` を付けます。他の取得元も必要なら、`NuGet.Config` にフォルダーを追加し、上のコマンドをそのまま実行します。
 
 **v0.2.0 から更新するときは、モデルと利用側の両方を再ビルドしてください。** 本体と生成器のアセンブリ名が変わりました。[変更点と移行手順](compatibility.ja.md) ・ [v0.1.0 からの更新](upgrade-0.2.ja.md)
 
@@ -165,13 +163,13 @@ var html = comparison.RenderHtml(english);
 
 ## バージョンと互換性
 
-v0 系では公開 API や動作を変更することがあります。版を固定し、[更新時の確認事項](compatibility.ja.md)を参照してください。保存した選択を復元する前にキーや照合規則の意味が同じか確認します。形式 1 の `ByKey` と `All` は選び直す必要があります。[復元の条件](keys.ja.md#保存した選択を復元する)
+版を固定し、[更新時の確認事項](compatibility.ja.md)を参照してください。保存した選択を復元する前にキーや照合規則の意味が同じか確認します。形式 1 の `ByKey` と `All` は選び直す必要があります。[復元の条件](keys.ja.md#保存した選択を復元する)
 
 v0.2.0 を引き続き使う場合は、[配布ファイル](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0)と[当時の導入手順](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/README.md)を参照してください。
 
 ## ソースからパッケージを作る
 
-[global.json](../global.json) に合う SDK を使い、`products/StructuralView` で次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.0.4.0.nupkg` を出力します。
+[global.json](../global.json) に合う SDK を使い、`products/StructuralView` で次を実行します。このブランチでは `artifacts/packages` に `Immutive.StructuralView.1.0.0.nupkg` を出力します。
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages

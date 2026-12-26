@@ -2,15 +2,15 @@
 
 [日本語](overview.ja.md) · [All guides](README.md)
 
-Compare three values in two versions of an order. The shipping fee and the unit price on line 7 change, while its subtotal stays the same. Edit the order in the [Playground](https://immutive.github.io/StructuralView/playground/) or [run the example locally](#run-the-example).
+Compare three values in two versions of an order. The shipping fee and the unit price on line 7 change, while its subtotal stays the same. Edit the order in the [Run the example locally](#run-the-example).
 
 **Use immutable, acyclic snapshots.** Create a new order for a revision. It can share unchanged objects and collections with the previous order. Keep keys stable and use deterministic, side-effect-free accessors and comparisons. [Why this matters](design.md) · [An immutable update](../tests/ChangeReuse/ImmutableInputs.cs)
 
 ## Add StructuralView to a project
 
-Use the .NET 10 or 11 SDK for the **v0.4.0 release**. To start from an empty directory, follow the [v0.4.0 quick start](quick-start.md) from model to output.
+Use the .NET 10 or 11 SDK for the **v1.0.0**. To start from an empty directory, follow the [v1.0.0 quick start](quick-start.md) from model to output.
 
-| Check | Requirement for v0.4.0 |
+| Check | Requirement for v1.0.0 |
 |---|---|
 | Target | The package contains a `net10.0` library. Applications targeting `net10.0` and `net11.0` are tested. |
 | Build | Use SDK 10 for .NET 10 or SDK 11 for .NET 11. Generated members use C# 14 or later. |
@@ -20,13 +20,11 @@ To work with nested collections and saved settings, follow the [matching tutoria
 
 ### Install the published version
 
-With [NuGet.org](https://www.nuget.org/packages/Immutive.StructuralView/0.4.0) enabled as a package source, run this command from your project directory. It keeps your existing package sources.
+From your project directory, create `./packages` and place `Immutive.StructuralView.1.0.0.nupkg` there. See the [quick start](quick-start.md) for package sources.
 
 ```sh
-dotnet package add Immutive.StructuralView --version 0.4.0
+dotnet package add Immutive.StructuralView --version 1.0.0 --source ./packages
 ```
-
-**Local installation.** Save [Immutive.StructuralView.0.4.0.nupkg](https://github.com/Immutive/Immutive/releases/download/structuralview%2Fv0.4.0/Immutive.StructuralView.0.4.0.nupkg) in `./packages` without extracting it. Append `--source ./packages` to restore only from that folder. If you need other feeds too, add the folder to `NuGet.Config` and run the command as shown.
 
 **Rebuild the model and its consumers together when upgrading from v0.2.0.** Both assembly names changed. [Migration checklist](compatibility.md) · [Upgrading from v0.1.0](upgrade-0.2.md)
 
@@ -169,13 +167,13 @@ Browse [all guides](README.md), including [dictionaries and sets](keys.md), [typ
 
 ## Versions and compatibility
 
-Public APIs and behavior may change during v0. Pin your version and review the [upgrade notes](compatibility.md). Confirm that keys and matching policies still mean the same thing before restoring a saved selection. Recreate `ByKey` and `All` selections saved in format 1. [Restoration rules](keys.md#restore-a-saved-selection)
+Pin your version and review the [upgrade notes](compatibility.md). Confirm that keys and matching policies still mean the same thing before restoring a saved selection. Recreate `ByKey` and `All` selections saved in format 1. [Restoration rules](keys.md#restore-a-saved-selection)
 
 If you still use v0.2.0, see the [v0.2.0 package](https://github.com/Immutive/Immutive/releases/tag/structuralview/v0.2.0) and its [original installation guide in Japanese](https://github.com/Immutive/Immutive/blob/5c3472c0871b46f887ef33fd2449443266fb8ac1ca76c7b10d5e838718b19938/README.md).
 
 ## Build the package from source
 
-From `products/StructuralView`, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.0.4.0.nupkg` to `artifacts/packages`.
+From `products/StructuralView`, use the SDK specified by [global.json](../global.json). On this branch the following command writes `Immutive.StructuralView.1.0.0.nupkg` to `artifacts/packages`.
 
 ```sh
 dotnet pack src/StructuralView -c Release -o artifacts/packages
