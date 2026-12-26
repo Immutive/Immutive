@@ -1,6 +1,6 @@
-# 製品別の作業と検証記録
+# 移管時の Issue・PR と検証記録
 
-**進捗は「現在の Issue」に記録する。** [全体計画](roadmap.md) ・ [移行の確認 #7](https://github.com/Immutive/Immutive/issues/7) ・ [移行記録と配布物の照合](retirement.md)
+この表は旧番号を調べるための移管記録。[現在の作業](https://github.com/Immutive/Immutive/issues/6) ・ [移行の確認 #7](https://github.com/Immutive/Immutive/issues/7) ・ [移行記録と配布物の照合](retirement.md)
 
 旧番号は仕様、会話、実測の記録。旧リポジトリでの終了は開発先の変更を表す。要件の合否や試作の採用は移管先の判定を参照する。今後の PR は現在の Issue と受入 ID を記載し、過去の判断に関わるときは旧 URL も付ける。
 
@@ -32,5 +32,5 @@
 
 [対応表](../eng/handover.json) には移行時の本文・全コメントの SHA-256 と3件の試作先端を記録した。旧2製品の原文は[保存した会話](../evidence/legacy-transfers.json)から確認できる。旧 URL は移行時の出典を識別するために保持する。実行ログや一時成果物には期限があるため、記録済みの試験結果と、[移行先から再取得できる配布物](retirement.md)を区別する。
 
-- `python3 -B eng/handover.py` で旧2製品の保存記録と対応表をオフラインで照合する。移行時の終了状態、本文、コメント、移行先、試作の先端を確認する。現在の進捗は上表の「現在の Issue」で確認する。
+- `python3 -B eng/handover.py` で旧2製品の保存記録と対応表をオフラインで照合する。移行時の終了状態、本文、コメント、移行先、試作の先端を確認する。現在の進捗は [GitHub](https://github.com/Immutive/Immutive/issues/6) で確認する。
 - 旧 main の監視、旧リポジトリへの問い合わせ、自動転送や自動取り込みは行わない。移行時の手順は `git show ef037caa:docs/backlog.md` で参照できる。検証中の差分があれば、原文を上書きせず対象の Issue で評価する。

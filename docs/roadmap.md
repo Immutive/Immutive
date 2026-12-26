@@ -4,7 +4,7 @@
 
 [計画の進捗 #6](https://github.com/Immutive/Immutive/issues/6) ・ [旧リポジトリ凍結 #7](https://github.com/Immutive/Immutive/issues/7)
 
-2026-12-23 JST からこのページを開発計画の正本とする。[旧製品構想 .github#7](https://github.com/Immutive/.github/issues/7) の比較調査・API 案・評価 ID は判断の根拠として保存する。MONO-01〜03 の[構成比較](measurements.md)を経て、[モノレポへの移行](transition.md)を決定した。個別の進捗・検証結果は[引継ぎ一覧](backlog.md)からたどる。
+2026-12-23 JST からこのページを開発計画の正本とする。[旧製品構想 .github#7](https://github.com/Immutive/.github/issues/7) の比較調査・API 案・評価 ID は判断の根拠として保存する。MONO-01〜03 の[構成比較](measurements.md)を経て、[モノレポへの移行](transition.md)を決定した。旧番号は[移管表](backlog.md)で照合する。
 
 ## Immutive の設計思想（2026-12-24 合意）
 
@@ -59,14 +59,13 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 
 代表的な横断評価モデルは [Configuration Editor](../examples/ConfigurationEditor/README.ja.md) とする。処理キュー、最小稼働数と上限、割当の総和で行間・階層間の制約を検査する。深さ 1/3/5、1万行、同一子キーを持つ別親、単一/複数項目変更、全体集計、エラー・取消・権限・移動/削除を使い、同じ意味の手書き対照と性能・利用コード量・保証範囲を比較する。追加機能は候補であって、既存製品の受入条件・配布判断の変更を意味しない。研究候補の評価順は下記の段階計画に従う。
 
-### 製品を完成させるための実用例
+### 実用例と評価の入口
 
-[全体計画 #6](https://github.com/Immutive/Immutive/issues/6) の実証結果に合わせて順序を見直す。配分は目安とし、既存製品の出荷は研究の完了を待たない。
+[現在の優先度と進捗](https://github.com/Immutive/Immutive/issues/6) は GitHub で管理する。下記の段階計画は技術的な前提と再評価条件を示す。
 
-- **StructuralView（40%）**　[グリッドの対応範囲](../products/StructuralView/docs/design.ja.md)を基準に、通常のページ移動と、全件を評価する並べ替え・抽出を分ける。次は後者の列値取得と再描画の負担を切り分ける。権限確認は維持し、物理 144 DPI と読み上げの実機結果を下記の受入に戻す。
-- **Immutability（20%）**　[再解析の比較 #78](https://github.com/Immutive/Immutive/pull/78)では小さな型グラフの割当を減らせた。編集全体の .NET 11 p95 目標は未達。[#73](https://github.com/Immutive/Immutive/issues/73) で変更文書だけの診断要求とプロジェクト全体の解析を比較し、別ファイルの親の診断更新も検査する。
-- **実用例（25%）**　[設定編集](../examples/ConfigurationEditor/comparison.ja.md)では階層制約、読込競合、変換と再計算を検査。[受注・在庫 #77](https://github.com/Immutive/Immutive/pull/77)では10万商品の集計、複数注文の引当と保存失敗の復旧を検査した。次は接続ごとの全注文読込と失敗時の診断生成を測り、変更が必要な箇所を絞る。処理パイプラインは多段の再計算に実需が出たときに再検討する。
-- **契約解析（15%）**　[#54](https://github.com/Immutive/Immutive/issues/54) で設定と在庫の非互換を反例で説明できた。次は数量と行数から合計の安全域を検査する。実行時の検査を維持する。[整列・非負の公開インターフェース](experiments/value-sequences/composition.ja.md)は保留。[所有権](experiments/ownership/report.ja.md)は別名の追跡が局所で閉じる場合を再評価候補とする。共有済みの履歴に対する効果が小さい [Interning](https://github.com/Immutive/Immutive/issues/68) は新たな需要を待つ。
+- [グリッドの対応範囲](../products/StructuralView/docs/design.ja.md) と [再解析の比較 #78](https://github.com/Immutive/Immutive/pull/78) で部分処理の改善と操作全体の待ち時間を区別する。小さな型グラフの割当削減だけでは .NET 11 の目標を満たさなかった。
+- [設定編集](../examples/ConfigurationEditor/comparison.ja.md) で階層制約・競合・再計算を、[受注と在庫](https://github.com/Immutive/Immutive/pull/77) で大量データ・引当・保存失敗を検証する。処理パイプラインは多段再計算の需要が生じたときに再検討する。
+- [再解析](https://github.com/Immutive/Immutive/issues/73)、[契約解析](https://github.com/Immutive/Immutive/issues/54)、[整列と非負](experiments/value-sequences/composition.ja.md)、[所有権](experiments/ownership/report.ja.md)、[値共有](https://github.com/Immutive/Immutive/issues/68) の比較条件と制約を再利用する。
 
 ## 4製品の現在地
 
@@ -191,6 +190,6 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 
 ## 進捗を更新する場所
 
-- 着手時は[モノレポの Issue](https://github.com/Immutive/Immutive/issues)で既存の受入 ID を引き継ぎ、期待する動作、試験名、対象コミット、測定条件、結果と未確認範囲を対応付ける。採否・優先順・再開条件が変わったらこのページを更新する。
+- 着手時は[モノレポの Issue](https://github.com/Immutive/Immutive/issues)で既存の受入 ID を引き継ぎ、期待する動作、試験名、対象コミット、測定条件、結果と未確認範囲を対応付ける。このページは製品方針・採否基準・長期の前提が変わったときに更新する。
 - [品質台帳](../assurance/README.ja.md)の候補と配布済みの記録を区別する。版別報告の拡充は[組織の品質計画 E0〜E7](https://github.com/Immutive/Immutive/issues/39)と照合する。運用の切替・復帰は[移行手順](transition.md)で管理する。
 - 実例で結論が分かれる判断は[判断手順](understanding.md)に従い、通常は一度に1件に絞る。採用判断、公開承認、旧経路の停止を個別に記録する。

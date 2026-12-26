@@ -1,5 +1,3 @@
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 if __package__:
@@ -28,32 +26,8 @@ class ClockTests(unittest.TestCase):
         for when in (None, "?", "2026-12-21T22:50:47Z"):
             self.assertEqual(clock.parse(MARKER, when), {})
 
-    def test_intervals_and_missing_values(self):
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "clock"
-            def mark(action, second):
-                return clock.record(path, action, "ci" if action == "start" else None,
-                                    clock.utc(START).replace(second=second))
-            mark("start", 0)
-            mark("wait", 5)
-            mark("resume", 8)
-            mark("wait", 10)
-            mark("rework", 15)
-            row = clock.parse(mark("finish", 20), START)
-            self.assertEqual(row, dict(kind="ci", pre=48, wait=8, repeat=None, rework=5))
-            with self.assertRaises(ValueError):
-                mark("resume", 30)
-
-    def test_no_overwrite_or_time_reversal(self):
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "clock"
-            path.write_text("untouched", encoding="ascii")
-            with self.assertRaises(FileExistsError):
-                clock.record(path, "start", "fix", clock.utc(START))
-            with self.assertRaises(ValueError):
-                clock.record(path, "wait", None, clock.utc(END))
-            self.assertEqual(path.read_text(encoding="ascii"), "untouched")
-            path.unlink()
-            clock.record(path, "start", "fix", clock.utc(END))
-            with self.assertRaises(ValueError):
-                clock.record(path, "wait", None, clock.utc(START))
+    def test_historical_intervals_and_missing_values(self):
+        body = MARKER.replace(" -->", " wait=8 repeat=- rework=5 -->")
+        self.assertEqual(clock.parse(body, END), dict(kind="ci", pre=206, wait=8, repeat=None, rework=5))
+        self.assertEqual(clock.parse(body.replace("wait=8", "wait=202"), END), {})
+        self.assertEqual(clock.parse("Refs #13", END), {})

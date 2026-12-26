@@ -1,6 +1,6 @@
 # Immutive での開発
 
-[Immutive 共通開発方針](policy/development.md) を適用する。4製品の開発と新規 Issue・PR の正本は Immutive/Immutive の main。[製品計画](docs/roadmap.md) と各移管先 Issue で進捗を管理し、旧番号には必ずリポジトリ名を添える。過去の検証記録を変更せず、追試や訂正は新番号に記録する。作業ごとに [未完了一覧](docs/backlog.md)、対象製品の現行 Issue、PR、実装の差分を確認する。未統合と確定済みを区別する。
+[Immutive 共通開発方針](policy/development.md) を適用する。4製品の開発先は Immutive/Immutive。指名された Issue を優先し、自律選定時は [Project](https://github.com/orgs/Immutive/projects/1) または [AI Ready（Issue 検索）](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ablocked%20-label%3Adecision%20-label%3Aactive) から始める。[作業の選び方](docs/development.md#作業を選ぶ) に従い、対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue に残す。
 
 ## 分担
 
@@ -17,7 +17,7 @@
 
 1. 共通開発方針の「適応的なエージェント実行」と共通開発手順に従い、作業の難易度・リスク・不確実性から推論・分業・検証の水準を選ぶ。目的と結果を区別できる一例を確認し、最小の検査を先に用意する。既決事項は [判断記録](docs/decisions.json) とテストを確認し、共通方針の「前提・制約に基づく知見の再評価」に従って関係する条件の現時点での有効性を照合して再利用する。
 2. 同じ結論に至る選択肢は AI が処理する。利用者に見える違いがあり既存の要件から決められない場合は [判断の手順](docs/understanding.md) に従う。人向けの通常依頼を1件までに絞り、保留対象だけを止める。重大事故は同時でも即時報告する。判断に必要な例外や未確認事項は省かない。
-3. 検査範囲は [変更判定](docs/routing.md) に従う。製品の変更後に `python3 eng/route.py --audit` を実行。共通変更は `python3 -B -m unittest discover -s eng` と関連する統合試験を行い、証拠と残作業を同じ Issue にまとめる。
+3. 検査範囲は [変更判定](docs/routing.md) に従う。製品の変更後に `python3 eng/route.py --audit` を実行。共通変更は `python3 -B -m unittest discover -s eng` と関連する統合試験を行い、検証の詳細は PR、残件は対象 Issue に残す。
 4. 共通の方針・手順・品質実装の改訂は[改訂手順](policy/README.md)に従い、4製品の影響、根拠、残件を同じ PR に記す。方針・移管履歴の監査で見つかった例外は #3、継続評価は #13、版別の品質報告は #39 に集約する。
 5. 配布・権限変更・削除・本番切替は承認の範囲を個別に照合する。未回答で実行しない。技術的に検証できる作業は継続する。
 
