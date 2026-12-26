@@ -12,7 +12,7 @@ internal static class Impact
         return reader.ReadToEnd();
     }
 
-    private static string ReplaceOnce(string source, string before, string after)
+    internal static string ReplaceOnce(string source, string before, string after)
     {
         int index = source.IndexOf(before, StringComparison.Ordinal);
         if (index < 0 || index != source.LastIndexOf(before, StringComparison.Ordinal))

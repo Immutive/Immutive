@@ -12,7 +12,7 @@ internal sealed record ArrayGuard(int Limit, bool LengthFirst)
         typeof(object).Assembly, typeof(ImmutableArray<>).Assembly, System.Reflection.Assembly.Load("System.Runtime")
     }.Select(a => MetadataReference.CreateFromFile(a.Location)).ToArray();
 
-    private static ArrayGuard Read(bool order, string source, string? orders, out (SyntaxNode Left, SyntaxNode Right, SyntaxNode Bound) parts)
+    internal static ArrayGuard Read(bool order, string source, string? orders, out (SyntaxNode Left, SyntaxNode Right, SyntaxNode Bound) parts)
     {
         var tree = CSharpSyntaxTree.ParseText(source);
         var draftTree = orders == null ? tree : CSharpSyntaxTree.ParseText(orders);
