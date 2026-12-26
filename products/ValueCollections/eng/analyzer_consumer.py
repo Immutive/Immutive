@@ -44,6 +44,8 @@ internal static class AnalyzerValidCases
         _ = items.ToValueMultiSet();
         _ = items.SelectToValueArray(x => x);
         _ = ValueMultiSet.Create<int>(items);
+        _ = items?.ToValueMultiSet()?.Add(1);
+        items?.ToValueMultiSet()?.Add(1)?.Contains(1);
     }
     internal static bool ExplicitEquality(IValueList<int> left, IValueList<int> right)
         => object.Equals(left, right) || object.ReferenceEquals(left, right);
@@ -138,6 +140,18 @@ internal static class IgnoredCreationFactory
 internal static class IgnoredCreationConditional
 {
     internal static void Create(ValueListBuilder<int> value) { value?.Build(); }
+}
+""",
+    "IgnoredUpdateChained.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateChained
+{
+    internal static void Update(ValueLookup<int, int>[] groups) { groups?[0]?.RemoveKey(1); }
+}
+""",
+    "IgnoredCreationChained.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationChained
+{
+    internal static void Create(ValueMultiSetBuilder<int>[] builders) { builders?[0]?.Build(); }
 }
 """,
     "IgnoredUpdateExtension.cs": """using Immutive.ValueCollections;

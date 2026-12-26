@@ -62,13 +62,13 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
         var declaration = method.ReducedFrom ?? method;
-        // A direct conditional call is discarded only when the invocation is the
-        // conditional's result, not when it supplies the receiver for another call.
-        if (invocation.Parent is not IExpressionStatementOperation &&
-            !(invocation.Parent is IConditionalAccessOperation conditional &&
-              ReferenceEquals(conditional.WhenNotNull, invocation) &&
-              conditional.Parent is IExpressionStatementOperation))
-            return;
+        // Follow the final result of a?.Items?.Add(x), never a call whose
+        // result is consumed as the receiver of a later conditional access.
+        IOperation result = invocation;
+        while (result.Parent is IConditionalAccessOperation conditional &&
+               ReferenceEquals(conditional.WhenNotNull, result))
+            result = conditional;
+        if (result.Parent is not IExpressionStatementOperation) return;
         if (!SymbolEqualityComparer.Default.Equals(declaration.ContainingAssembly, marker.ContainingAssembly))
             return;
         foreach (var parameter in declaration.Parameters)
@@ -76,8 +76,7 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
 
         if (IsCreationMethod(declaration, method.ReturnType, marker))
         {
-            var syntax = invocation.Parent is IConditionalAccessOperation access ? access.Syntax : invocation.Syntax;
-            context.ReportDiagnostic(Diagnostic.Create(IgnoredCreationRule, syntax.GetLocation(), method.Name));
+            context.ReportDiagnostic(Diagnostic.Create(IgnoredCreationRule, result.Syntax.GetLocation(), method.Name));
             return;
         }
         if (!IsCollectionType(method.ReturnType, marker)) return;

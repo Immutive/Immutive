@@ -438,6 +438,35 @@ public sealed class EqualityAnalyzerTests
         Assert.Empty(await Analyze("static class C { static void M(IValueList<int>? a) { _ = a?.Add(1); a?.Add(1).Contains(1); } }"));
     }
 
+    [Theory]
+    [InlineData("ValueLookup<int, int>?[]? a", "a?[0]?.RemoveKey(1)", "VC002")]
+    [InlineData("int[]? a", "a?.ToValueMultiSet()?.Add(1)", "VC002")]
+    [InlineData("ValueMultiSetBuilder<int>?[]? a", "a?[0]?.Build()", "VC003")]
+    [InlineData("int[]?[]?[]? a", "a?[0]?[0]?.ToValueLookup(x => x)", "VC003")]
+    public async Task Only_the_final_discarded_result_of_conditional_chains_is_reported(
+        string argument, string expression, string id)
+    {
+        var diagnostic = Assert.Single(await Analyze($"static class C {{ static void M({argument}) {{ {expression}; }} }}"));
+        Assert.Equal(id, diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+    }
+
+    [Fact]
+    public async Task Conditional_chain_results_can_be_consumed_or_explicitly_discarded()
+    {
+        Assert.Empty(await Analyze("""
+            static class C
+            {
+                static void M(int[]?[]? a)
+                {
+                    _ = a?[0]?.ToValueMultiSet()?.Add(1);
+                    a?[0]?.ToValueMultiSet()?.Add(1)?.Contains(1);
+                    Console.WriteLine(a?[0]?.ToValueLookup(x => x));
+                }
+            }
+            """));
+    }
+
     [Fact]
     public async Task Out_value_and_user_extensions_are_not_reported()
     {

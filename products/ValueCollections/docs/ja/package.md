@@ -30,6 +30,8 @@ VC002はライブラリの値コレクション型とライブラリ自身の更
 
 VC003は、ライブラリのスナップショット構築・変換（`Build`、`ToValue*`、`SelectToValueArray`、コレクションファクトリー）と `ToBuilder` の戻り値の直接破棄を検出します。`ToValueLookup`、`ToValueMultiSet`、両方の Builder の `Build()`、`ValueMultiSet` のファクトリーも対象です。戻り値を保持するか意図的な破棄を明示します。直接のコンストラクター式、`MoveToImmutable`、`UnsafeMoveFrom`、ref/out引数のあるメソッド、外部メソッドはVC003の対象外です。Analyzerは所有権の独占や要素の深い不変性を証明しません。移行時には.editorconfigで `dotnet_diagnostic.VC001.severity = warning` などの設定もできますが、明示的に正しい操作を記述することを推奨します。
 
+1.1.0 では、条件付きアクセスが続く式でも最後の戻り値を破棄すると VC002 または VC003 が出ます。たとえば `groups?[0]?.RemoveKey(1);` は元のグループを変更しません。更新結果を使うには `var updated = groups?[0]?.RemoveKey(1);` とし、意図して破棄するときは `_ = groups?[0]?.RemoveKey(1);` と明示します。
+
 ## 同梱スキル
 
 restoreされたパッケージの `skills/immutive-valuecollections/SKILL.md` と、隣接する参照資料を読みます。プロジェクトで解決されたパッケージバージョンに対応するスキルを使ってください。
