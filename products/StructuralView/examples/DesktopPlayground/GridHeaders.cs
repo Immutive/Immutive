@@ -203,25 +203,69 @@ internal static partial class Program
         session.Refresh();
         Captions(true);
 
+        CheckNestedOrder();
+        Console.WriteLine("Windows grid headers: sort, filter, groups, selection, layout, nested fields and protected paste");
+    }
+
+    private static void CheckNestedOrder()
+    {
         var orders = Deliveries.StructureFields.Orders;
         var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries(
-            [new(7, 1, new("Tokyo", "HQ", 2), 10m), new(8, 2, new("Osaka", "West", 3), 20m)]));
+            [new(7, 1, new("Tokyo", "HQ", 2), 10m), new(8, 2, new("Osaka", "West", 3), 20m),
+             new(9, 1, new("Otsu", "East", 1), 15m)]));
         var places = deliveries.RowView(f => f.Orders);
         using var native = FormsGrid.CreateView(deliveries, orders.Source, [], places, culture: CultureInfo.InvariantCulture);
         using var managed = WpfGrid.CreateView(deliveries, orders.Source, [], places, culture: CultureInfo.InvariantCulture);
+        int id = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText == "Id").Index;
         var city = native.Columns.Cast<DataGridViewColumn>().Single(c => c.HeaderText.EndsWith("\nCity", StringComparison.Ordinal));
         Assert(Equals(managed.Columns[city.Index].Header, city.HeaderText), "Nested column heading");
         city.HeaderText = "City";
         managed.Columns[city.Index].Header = "City";
-        places.Sort(deliveries.FieldId(orders.All().ShipTo.City), false);
+        string cityId = deliveries.FieldId(orders.All().ShipTo.City);
+        string quantityId = deliveries.FieldId(orders.All().Quantity);
+
+        // Copy the actual ID columns. Computing the expectation from the view would miss stale UI bindings.
+        // 各表から ID 列をコピーし、期待順は共有ビューと独立に指定する。
+        void CheckIds(params int[] expected)
+        {
+            native.ClearSelection();
+            managed.SelectedCells.Clear();
+            foreach (DataGridViewRow row in native.Rows) row.Cells[id].Selected = true;
+            foreach (var item in managed.Items)
+                managed.SelectedCells.Add(new W.DataGridCellInfo(item, managed.Columns[id]));
+            string ids = string.Join("\r\n", expected);
+            string? winFormsIds = native.CopySelection(), wpfIds = managed.CopySelection();
+            Assert(winFormsIds == ids && wpfIds == ids,
+                $"Expected {ids} in both native grids, got {winFormsIds} and {wpfIds}");
+        }
+
+        places.Sort(quantityId, true);
+        CheckIds(8, 7, 9);
+        places.Sort(cityId, false, append: true);
+        CheckIds(8, 9, 7);
+        Assert(city.HeaderText == "City ↑2 Ascending" && Equals(managed.Columns[city.Index].Header, city.HeaderText),
+            "Sort equal quantities by the nested city");
+        places.Sort(cityId, true, append: true);
+        CheckIds(8, 7, 9);
+        places.Sort(quantityId, null);
+        CheckIds(7, 9, 8);
+        Assert(city.HeaderText == "City ↓1 Descending" && Equals(managed.Columns[city.Index].Header, city.HeaderText) &&
+            !deliveries.HasChanges, "Promote the nested key without editing the orders");
+        places.Sort(cityId, false);
         Assert(city.HeaderText == "City ↑1 Ascending" && Equals(managed.Columns[city.Index].Header, city.HeaderText),
             "Flatten the header without losing its sort indicator");
+        CheckIds(8, 9, 7);
         native.ClearSelection();
         native.Rows[0].Cells[city.Index].Selected = true;
-        Assert(native.PasteSelection("Kobe") == PasteResult.Applied &&
-            deliveries.Fields.Orders.ByKey(8).ShipTo.City.Value == "Kobe" &&
-            deliveries.Fields.Orders.ByKey(7).ShipTo.City.Value == "Tokyo", "Sort a nested leaf, then edit the right row");
-        Console.WriteLine("Windows grid headers: sort, filter, groups, selection, layout, nested fields and protected paste");
+        Assert(native.PasteSelection("Zurich") == PasteResult.Applied &&
+            deliveries.Fields.Orders.ByKey(8).ShipTo.City.Value == "Zurich" &&
+            deliveries.Fields.Orders.ByKey(7).ShipTo.City.Value == "Tokyo" &&
+            deliveries.Fields.Orders.ByKey(9).ShipTo.City.Value == "Otsu" &&
+            deliveries.Fields.Orders.Keys().SequenceEqual([7, 8, 9]), "Edit the sorted leaf without changing storage order");
+        CheckIds(9, 7, 8);
+        Assert(places.Filter(cityId, "=Zurich"), "Filter the edited city");
+        CheckIds(8);
+        Console.WriteLine("Nested city sort: quantity tie, promotion, reorder after editing order 8, filtered IDs in both grids");
     }
 
     private static void CheckGridOperations(int count, FormsGrid native, WpfGrid managed, EditRowView view,
