@@ -109,8 +109,66 @@ internal static class Checks
         edit.Redo();
         await edit.CommitAsync((draft, _) => Task.FromResult<Draft?>(draft));
         Require(!edit.HasChanges, "Draft commit");
+        CheckOrderPages();
         Comparison.Verify();
         Console.WriteLine($"PASS {count} catalogue, ordering, isolation, history and comparison checks");
+    }
+
+    private static void CheckOrderPages()
+    {
+        using var file = new TestFile();
+        var store = new Store(file.Path);
+        var seed = new Ledger(store);
+        Require(seed.Save(0, For(30)) == null, "Oldest order holds 30");
+        for (int i = 0; i < 49; i++)
+            Require(seed.Save(0, new("Other", [new(1, 2, 1)])) == null, "Fill first page");
+        Require(seed.Save(0, For(4, 6)) == null, "Latest order fills stock");
+        var sessions = Enumerable.Range(0, 6).Select(_ => new Ledger(store)).ToArray();
+        var a = sessions[0];
+        var b = sessions[5];
+        Require(sessions.All(l => ReferenceEquals(a.Current, l.Current)) && a.Current.Available(store.Catalog.Get(1)!) == 0,
+            "Six readers share the same complete snapshot");
+        Require(OrderPage.Get(a.Current, 0).Rows.Select(o => o.Id).SequenceEqual(Enumerable.Range(2, 50).Reverse().Select(i => (long)i)) &&
+            OrderPage.Get(a.Current, 1).Rows.Single().Id == 1, "50th / 51st order across page boundary");
+        Require(a.Save(51, For(5, 6)) != null && !a.CanUndo, "Off-page allocations constrain every line");
+        Require(b.Save(1, For(29)) == null && a.Save(51, For(3, 6)) != null && a.Conflict &&
+            a.Version == 51 && !a.CanUndo && a.Current.Orders[1].Lines[0].Quantity == 30, "Off-page edit rejects a stale writer");
+        Require(a.Reload(51) == null && !a.Conflict && a.Current.Available(store.Catalog.Get(1)!) == 1 &&
+            a.Save(51, For(3, 6)) == null && a.Current.Available(store.Catalog.Get(1)!) == 2, "Refresh and retry");
+        var reference = new Ledger(new Store(file.Path));
+        Require(reference.Current.Orders.SequenceEqual(a.Current.Orders) && reference.Current.Reserved.Count == 2 &&
+            reference.Current.Reserved[1] == 38 && reference.Current.Reserved[2] == 49, "Full persisted snapshot");
+        Require(sessions[1].Save(1, For(30)) != null && sessions[1].Reload(1) != null && sessions[1].Version == 51,
+            "A changed order cannot be rebased, even on an equal draft");
+        Require(a.Delete(1) == null && OrderPage.Get(a.Current, 1) is { Index: 0, Pages: 1 } &&
+            b.Delete(1) != null && b.Reload(1) != null, "Clamp after deletion and preserve stale target");
+        Require(a.Move(-1) == null && OrderPage.Get(a.Current, 1).Rows.Single().Id == 1 &&
+            a.Move(1) == null && a.Save(0, For(1)) == null && OrderPage.Get(a.Current, 0).Rows[0].Id == 57 &&
+            OrderPage.Get(a.Current, 1).Rows.Single().Id == 2, "Gaps after undo, redo and insert");
+        // A separate Store commits on a different connection, without updating our cache.
+        var peer = new Ledger(new Store(file.Path));
+        Require(peer.Save(57, For(30)) == null && a.Save(51, For(5, 6)) != null && a.Conflict &&
+            a.Reload(51) == null && a.Version == 58 && a.Save(51, For(5, 6)) != null &&
+            !a.Conflict && a.Save(51, For(4, 6)) == null, "External refresh invalidates a previously valid allocation");
+        static void Execute(string path, string sql)
+        {
+            using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+        }
+
+        Execute(file.Path, "UPDATE orders SET data='{' WHERE id=2; UPDATE revision SET version=60");
+        var before = a.Current;
+        Require(a.Reload(51) != null && a.Version == 59 && a.CanUndo && ReferenceEquals(a.Current, before),
+            "Malformed JSON leaves the circuit intact");
+        using var replacement = new TestFile();
+        _ = new Store(replacement.Path);
+        Execute(replacement.Path, "UPDATE revision SET version=59");
+        File.Copy(replacement.Path, file.Path, true);
+        Require(a.Save(0, new("Other", [new(1, 2, 1)])) != null && a.Reload(0) != null,
+            "A matching revision in another file is not current");
     }
 }
 

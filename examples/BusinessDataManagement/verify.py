@@ -13,18 +13,18 @@ from playwright.sync_api import expect, sync_playwright
 
 
 @contextmanager
-def server(folder):
+def server(folder, root=Path(__file__).parent):
     log = folder / "server.log"
     with log.open("wb") as out:
         app = subprocess.Popen(
             ["dotnet", "bin/Release/net10.0/BusinessDataManagement.dll", "--urls", "http://127.0.0.1:0"],
             env=dict(os.environ, InventoryPath=str(folder / "shop.db"), ASPNETCORE_ENVIRONMENT="Production"),
-            stdout=out, stderr=subprocess.STDOUT, cwd=Path(__file__).parent)
+            stdout=out, stderr=subprocess.STDOUT, cwd=root)
         try:
             for _ in range(300):
                 result = re.search(r"Now listening on: (http://127\.0\.0\.1:\d+)", log.read_text(errors="replace"))
                 if result:
-                    yield result.group(1)
+                    yield result.group(1), app.pid
                     return
                 if app.poll() is not None:
                     break
@@ -189,7 +189,7 @@ def check(browser, url):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as url, sync_playwright() as pw:
+    with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as (url, _), sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
         check(browser, url)
         browser.close()

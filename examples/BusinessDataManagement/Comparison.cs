@@ -79,6 +79,44 @@ internal static class Comparison
         if (round >= 0) Console.WriteLine($"{name},{round},{dt.TotalNanoseconds:F0},{bytes}");
     }
 
+    // sessions.py supplies the same saved database as the browser. Keep all six
+    // books alive, excluding the product catalogue and UI from retained bytes.
+    internal static void Readers(string path)
+    {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        for (int r = -1; r < 4; r++)
+        for (int k = 0; k < 2; k++)
+            MeasureBooks(new Store(path), r, ((k + r) & 1) == 0);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void MeasureBooks(Store store, int round, bool force)
+    {
+        var books = new Book[6];
+        var samples = new (int Rows, double Ms, long Bytes, long Retained)[6];
+        long start = GC.GetTotalMemory(true);
+        for (int i = 0; i < books.Length; i++)
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            long t = Stopwatch.GetTimestamp();
+            (books[i], var version) = store.Read(out var rows, force);
+            var elapsed = Stopwatch.GetElapsedTime(t);
+            long delta = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            samples[i] = (rows, elapsed.TotalMilliseconds, delta, GC.GetTotalMemory(true) - start);
+            Checks.Require(version == 1001 && rows == (force || i == 0 ? 1001 : 0) &&
+                books[i].Orders.Count == 1001 && books[i].Reserved.Count == 10010 &&
+                books[i].Orders.SequenceEqual(books[0].Orders), "All orders survive sharing");
+        }
+        if (round >= 0)
+            for (int i = 0; i < samples.Length; i++)
+            {
+                var (rows, ms, bytes, retained) = samples[i];
+                Console.WriteLine($"read,{round},{(force ? "full" : "shared")},{i + 1},{rows},{ms:F3},{bytes},{retained}");
+            }
+        GC.KeepAlive(books);
+        GC.KeepAlive(store);
+    }
+
     public static void Run()
     {
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
