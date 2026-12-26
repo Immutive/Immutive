@@ -1410,8 +1410,15 @@ def check_review_access(section, root):
     # Move the invalid order behind its sibling, then filter it out.
     buttons.first.click()
     floor.fill("0")
-    # Blur publishes the edit immediately before the close click on Server.
-    detail.locator(".sv-close-group").click()
+    # Cancelling a press must not close the detail. On a real click, inserting
+    # the validation error must not move the button out from under the pointer.
+    close = detail.locator(".sv-close-group")
+    close.hover()
+    section.page.mouse.down()
+    section.page.mouse.move(2, 2)
+    section.page.mouse.up()
+    expect(floor).to_be_focused()
+    close.click()
     expect(buttons.first).to_be_focused()
     expect(root.locator(".sv-error")).to_contain_text("Choose a floor")
     section.locator("#group-move").click()
