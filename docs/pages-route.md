@@ -32,6 +32,8 @@ If the notification fails or the site build does not start, check the published 
 
 ## Product reuse
 
+Changes limited to [known experiments](../eng/integration_inputs.py) under `docs/experiments/` keep the product checks and skip the site build. A push to main still picks up pending site changes since the last deployment. New experiment directories and the top-level `examples/` still trigger a full build. When a site starts consuming an experiment, remove it from the exclusions in the same PR.
+
 On a PR or main push, [the planner](../eng/integration_inputs.py) compares changed paths and checks the saved `portal.json` against the live copy. It reuses an unchanged product’s `next/` only after checking the assembly commit, the product’s original commit and the changes since that revision. StructuralView includes the downloadable sources for Invariants, so some changes affect both. A deletion uses the old path. A move uses both paths. A shared generator change, an unknown path or a missing snapshot calls for a full site build.
 
 Each site build checks all input files, regenerates shared navigation and search, and tests the assembled project in Chromium. PRs rebuilding StructuralView and weekly runs also test its full browser suite against the same snapshot.
