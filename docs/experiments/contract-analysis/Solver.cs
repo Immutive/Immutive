@@ -32,14 +32,25 @@ internal sealed class Solver : IDisposable
 
     internal Input? Witness(string condition)
     {
+        var point = Point(condition, "m", "c", "a");
+        return point is { } p ? new(p.First, p.Second, p.Third) : null;
+    }
+
+    internal bool Satisfiable(string answer) => answer switch
+    {
+        "sat" => true,
+        "unsat" => false,
+        "unknown" => throw new InvalidOperationException("UNKNOWN " + Run("(get-info :reason-unknown)")),
+        _ => throw new InvalidOperationException(answer)
+    };
+
+    internal (int First, int Second, int Third)? Point(string condition, string first, string second, string third)
+    {
         string answer = Run($"(push) (assert {condition}) (check-sat)");
         try
         {
-            if (answer == "unsat") return null;
-            if (answer == "unknown")
-                throw new InvalidOperationException("UNKNOWN " + Run("(get-info :reason-unknown)"));
-            if (answer != "sat") throw new InvalidOperationException(answer);
-            string values = Run("(get-value (m c a))");
+            if (!Satisfiable(answer)) return null;
+            string values = Run($"(get-value ({first} {second} {third}))");
             static int Read(string values, string name)
             {
                 var match = Regex.Match(values, $@"\({name}\s+(\(-\s+)?(\d+)\)");
@@ -47,7 +58,7 @@ internal sealed class Solver : IDisposable
                 long magnitude = long.Parse(match.Groups[2].Value);
                 return checked((int)(match.Groups[1].Success ? -magnitude : magnitude));
             }
-            return new(Read(values, "m"), Read(values, "c"), Read(values, "a"));
+            return (Read(values, first), Read(values, second), Read(values, third));
         }
         finally { Run("(pop)"); }
     }

@@ -7,10 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Editor>../../../examples/ConfigurationEditor</Editor>
+    <Business>../../../examples/BusinessDataManagement</Business>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(Editor)/ConfigurationEditor.csproj" />
     <EmbeddedResource Include="$(Editor)/Model.cs" LogicalName="Model.cs" />
+    <EmbeddedResource Include="$(Business)/Model.cs" LogicalName="Business.cs" />
+    <ProjectReference Include="../../../products/StructuralView/src/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj" />
     <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
     <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
   </ItemGroup>

@@ -4,9 +4,11 @@
 
 [Configuration Editor の Budget](../../../examples/ConfigurationEditor/Model.cs) を題材とする [#54](https://github.com/Immutive/Immutive/issues/54) の独立実験。数えるのは `(最小稼働数 m, 上限 c, 割当合計 a)` の組で、キューの内訳や設定ファイルの個数は含めない。各 c に対して m と a を独立に 1〜c から選ぶので、全件数は c²、失う件数は a = c の c 通り。c を 1 から 64 まで動かした総和を検査の期待値にした。
 
+[追試](impact.ja.md) では設定と注文の制約を変更し、影響と反例を実際の生成器で再現した。
+
 ## 比較した契約
 
-[抽出処理](BudgetSource.cs) は SDK の Roslyn を使い、元の C# から整数の `Range` 属性 3 件と `Invariant` 属性付きの規則 2 件を読み取る。メソッドの引数は属性に指定したメンバーの順に対応させる。[検査コード](Program.cs) は取り出した式を [Z3](Solver.cs) に渡す。例えば現行契約を I、厳格化した契約を J とすると、I ∧ ¬J と J ∧ ¬I を別々に解く。
+[抽出処理](IntegerSource.cs) は SDK の Roslyn を使い、元の C# から整数の `Range` 属性 3 件と `Invariant` 属性付きの規則 2 件を読み取る。メソッドの引数は属性に指定したメンバーの順に対応させる。[検査コード](Program.cs) は取り出した式を [Z3](Solver.cs) に渡す。例えば現行契約を I、厳格化した契約を J とすると、I ∧ ¬J と J ∧ ¬I を別々に解く。
 
 [利用ガイド](../../../examples/ConfigurationEditor/README.ja.md) から独立に書いた期待値は `m ≥ 1 ∧ a ≥ 1 ∧ max(m, a) ≤ c ≤ 64`。m が a 以下という条件はない。生成された `Budget.TryCreate` と期待値を 0〜65 と int の両端の直積 68³ = 314,432 件で照合し、不一致は 0 件。実行試験はこの有限集合に限る。
 
