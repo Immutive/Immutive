@@ -13,7 +13,7 @@ CONTRACT_GROUPS = [
     # Framework collections, nested arguments, shadow types, declarations, external references,
     # compilation isolation, depth and distinct-type limits.
     (32, 19), (9, 8), (1, 1), (12, 10), (12, 11), (1, 1), (4, 3), (14, 1),
-    (2, 2), (1, 1),  # Expanding generics and a same-name framework substitute.
+    (2, 2), (6, 5), (1, 1),  # Expanding generics, aliased collections and a same-name substitute.
     (7, 5),  # Member paths, partial declarations and the documented repair.
 ]
 

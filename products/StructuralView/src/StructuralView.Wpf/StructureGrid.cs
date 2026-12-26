@@ -215,11 +215,11 @@ public sealed partial class StructureGrid : DataGrid, IDisposable
         base.OnLoadingRow(e);
     }
 
-    private void DisplayRows(Field[] fields, bool rebuild, bool columnsChanged, List<string?> headings)
+    private void DisplayRows(Field[] fields, StructureEditor.Entry?[][]? previousRows, bool columnsChanged, List<string?> headings)
     {
         bool previous = rowHeadings;
         rowHeadings = headings.Any(h => !string.IsNullOrEmpty(h));
-        if (rebuild)
+        if (previousRows == null)
         {
             CancelEdit();
             SelectedCells.Clear();

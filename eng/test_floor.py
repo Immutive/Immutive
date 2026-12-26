@@ -89,27 +89,44 @@ class Dependency(unittest.TestCase):
             self.assertEqual(create.call_count, 1)
 
     def test_prerelease_floor_can_be_the_local_candidate_or_a_pinned_release(self):
-        path = self.root / "Immutive.Invariants.1.0.0-alpha.1.nupkg"
+        path = self.root / "Immutive.Invariants.1.0.0-alpha.2.nupkg"
         with ZipFile(path, "w") as z:
             z.writestr("Immutive.Invariants.nuspec", "<package><metadata><id>Immutive.Invariants</id>"
-                       "<version>1.0.0-alpha.1</version></metadata></package>")
+                       "<version>1.0.0-alpha.2</version></metadata></package>")
         pin = sha256(path.read_bytes()).hexdigest()
-        self.assertEqual(floor.minimum_package(self.root, "1.0.0-alpha.1", path), (None, None))
-        floor.prepare(self.root / "same", "1.0.0-alpha.1", path)
-        self.assertLess(floor.order("1.0.0-alpha.1"), floor.order("1.0.0-beta.1"))
+        self.assertEqual(floor.minimum_package(self.root, "1.0.0-alpha.2", path), (None, None))
+        floor.prepare(self.root / "same", "1.0.0-alpha.2", path)
+        self.assertLess(floor.order("1.0.0-alpha.2"), floor.order("1.0.0-beta.1"))
         self.assertLess(floor.order("1.0.0-rc.10"), floor.order("1.0.0"))
         with patch.object(floor, "build_opener") as create:
             response = create.return_value.open.return_value.__enter__.return_value
             response.status = 200
             response.geturl.return_value = "https://release-assets.githubusercontent.com/download"
             response.read.return_value = path.read_bytes()
-            source, digest = floor.minimum_package(self.root, "1.0.0-alpha.1", self.new, digest=pin)
+            source, digest = floor.minimum_package(self.root, "1.0.0-alpha.2", self.new, digest=pin)
             self.assertEqual(source.read_bytes(), path.read_bytes())
-            floor.prepare(self.root / "mixed", "1.0.0-alpha.1", self.new, source, digest)
-            self.assertIn("releases/download/invariants/v1.0.0-alpha.1/", create.return_value.open.call_args.args[0])
+            floor.prepare(self.root / "mixed", "1.0.0-alpha.2", self.new, source, digest)
+            self.assertIn("releases/download/invariants/v1.0.0-alpha.2/", create.return_value.open.call_args.args[0])
             response.geturl.return_value = "https://unexpected.invalid"
             with self.assertRaisesRegex(ValueError, "source"):
-                floor.fetch("1.0.0-alpha.1", pin)
+                floor.fetch("1.0.0-alpha.2", pin)
+
+    def test_published_alpha_floor_works_without_a_repository_variable(self):
+        version = "1.0.0-alpha.1"
+        expected = "acdb85cabb7ab5691d880ce1efaca2702554fb8defa2bac1a3e449557187b745"
+        with patch.dict(floor.os.environ, {"IMMUTIVE_INVARIANTS_MINIMUM_SHA256": ""}), \
+                patch.object(floor, "fetch", return_value=b"asset") as fetch:
+            source, pin = floor.minimum_package(self.root, version, self.low)
+            self.assertEqual(pin, expected)
+            fetch.assert_called_once_with(version, expected)
+            self.assertEqual(source.read_bytes(), b"asset")
+            floor.os.environ["IMMUTIVE_INVARIANTS_MINIMUM_SHA256"] = "a" * 64
+            with self.assertRaisesRegex(ValueError, "conflict"):
+                floor.minimum_package(self.root, version, self.low)
+            for file in (None, source):
+                with self.assertRaisesRegex(ValueError, "conflict"):
+                    floor.minimum_package(self.root, version, self.low, file, "a" * 64)
+            self.assertEqual(fetch.call_count, 1)
 
     def test_missing_or_invalid_pin_stops_before_network(self):
         with patch.object(floor, "build_opener") as create, patch.dict(floor.os.environ, {}, clear=True):

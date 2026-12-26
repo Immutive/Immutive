@@ -17,6 +17,8 @@ else:
     import route
 
 PACKAGE = "Immutive.Invariants"
+# Released dependency of StructuralView.Validation, independent of the next Invariants build.
+RELEASE_PINS = {"1.0.0-alpha.1": "acdb85cabb7ab5691d880ce1efaca2702554fb8defa2bac1a3e449557187b745"}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -77,8 +79,14 @@ def fetch(minimum, checksum):
 def minimum_package(root, minimum, current, external=None, digest=None):
     order(minimum)
     name = f"{PACKAGE}.{minimum}.nupkg"
-    if current.name != name and external is None:
-        digest = digest or os.getenv("IMMUTIVE_INVARIANTS_MINIMUM_SHA256")
+    if current.name == name:
+        return external, digest
+    reviewed = RELEASE_PINS.get(minimum)
+    if digest is None and external is None:
+        digest = os.getenv("IMMUTIVE_INVARIANTS_MINIMUM_SHA256") or reviewed
+    if reviewed and digest != reviewed:
+        raise ValueError("Configured and reviewed dependency hashes conflict")
+    if external is None:
         data = fetch(minimum, digest)
         folder = root / "reviewed"
         folder.mkdir(parents=True)

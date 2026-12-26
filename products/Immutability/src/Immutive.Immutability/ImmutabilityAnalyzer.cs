@@ -102,6 +102,14 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
     {
         private static readonly ImmutableArray<byte> FrameworkToken =
             [0xb0, 0x3f, 0x5f, 0x7f, 0x11, 0xd5, 0x0a, 0x3a];
+        private static readonly ImmutableArray<byte> DesktopToken =
+            [0xb7, 0x7a, 0x5c, 0x56, 0x19, 0x34, 0xe0, 0x89];
+        private static readonly ImmutableArray<string> MutableCollections =
+        [
+            "System.Collections.Generic.List`1", "System.Collections.Generic.Dictionary`2",
+            "System.Collections.Generic.HashSet`1", "System.Collections.Generic.Queue`1",
+            "System.Collections.Generic.Stack`1"
+        ];
         private readonly INamedTypeSymbol marker;
         private readonly INamedTypeSymbol? assumption;
         private readonly HashSet<ITypeSymbol> assumed = new(SymbolEqualityComparer.Default);
@@ -126,17 +134,19 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 if (core.GetTypeByMetadataName("System." + name) is { } scalar)
                     scalars.Add(scalar);
 
-            foreach (var name in new[] { "List`1", "Dictionary`2", "HashSet`1", "Queue`1", "Stack`1" })
-                if (compilation.GetTypeByMetadataName("System.Collections.Generic." + name) is { } type &&
-                    !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly) &&
-                    (SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, core) ||
-                     type.ContainingAssembly.Name is "System.Collections" or "System" or "System.Core"))
-                    mutable.Add(type);
-
             // Resolve the exact declarations once. Implementations, including classes that merely
             // implement a snapshot interface, do not acquire the interface's contract.
             foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
             {
+                // Resolve by assembly. A local type can hide the framework declaration from
+                // a compilation-wide lookup even when an extern alias still exposes it.
+                if (SymbolEqualityComparer.Default.Equals(assembly, core) ||
+                    (assembly.Name == "System.Collections" && assembly.Identity.PublicKeyToken.SequenceEqual(FrameworkToken)) ||
+                    (assembly.Name is "System" or "System.Core" && assembly.Identity.PublicKeyToken.SequenceEqual(DesktopToken)))
+                    foreach (var name in MutableCollections)
+                        if (assembly.GetTypeByMetadataName(name) is { } type)
+                            mutable.Add(type);
+
                 // Match the framework identity across versions. An unsigned reference
                 // can have the same assembly name and metadata names.
                 if (assembly.Name == "System.Collections.Immutable" &&

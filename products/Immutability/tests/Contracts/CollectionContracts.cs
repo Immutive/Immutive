@@ -198,6 +198,38 @@ internal static class CollectionContracts
             [Immutable] sealed record HigherPriority(Expanding<int> Deep, byte[] Buffer);
             """), new() { ["Expanding"] = Unknown, ["HigherPriority"] = Mutable });
 
+        // A local namesake must not hide the framework collection reached through an extern alias.
+        var core = empty.GetSpecialType(SpecialType.System_Object).ContainingAssembly;
+        var referenceToCore = empty.GetMetadataReference(core)!;
+        var substitute = Parse("namespace System.Collections.Generic { public sealed class List<T> {} }")
+            .WithAssemblyName("System.Collections").ToMetadataReference(aliases: ["Other"]);
+        yield return (Parse("""
+            extern alias Framework;
+            extern alias Other;
+            using Immutive.Immutability;
+            using Collections = Framework::System.Collections.Generic;
+            [assembly: AssumeImmutable(typeof(Collections.List<>))]
+            [assembly: AssumeImmutable(typeof(Other::System.Collections.Generic.List<string>))]
+            [assembly: AssumeImmutable(typeof(Other::System.Collections.Generic.List<byte[]>))]
+            namespace System.Collections.Generic
+            {
+                public sealed class List<T> {}
+                public sealed class Dictionary<TKey, TValue> {}
+            }
+            [Immutable] sealed record AliasedList(Collections.List<int> Items);
+            [Immutable] sealed record AliasedDictionary(Collections.Dictionary<int, int> Items);
+            [Immutable] sealed record LocalList(System.Collections.Generic.List<int> Items);
+            [Immutable] sealed record OtherList(Other::System.Collections.Generic.List<int> Items);
+            [Immutable] sealed record OtherTrusted(Other::System.Collections.Generic.List<string> Items);
+            [Immutable] sealed record OtherArray(Other::System.Collections.Generic.List<byte[]> Items);
+            """).AddReferences(substitute)
+                .ReplaceReference(referenceToCore, referenceToCore.WithAliases(["global", "Framework"])),
+            new()
+            {
+                ["AliasedList"] = Mutable, ["AliasedDictionary"] = Mutable, ["LocalList"] = Unknown,
+                ["OtherList"] = Unknown, ["OtherTrusted"] = Verified, ["OtherArray"] = Mutable
+            });
+
         // Also reject an unsigned dependency with the framework assembly's simple name.
         var consumer = empty.RemoveReferences(empty.References.Where(
             r => Path.GetFileName(r.Display) == "System.Collections.Immutable.dll"));
