@@ -470,11 +470,17 @@ Filters control presentation. Set access rules separately and only use permitted
 
 **Proposed beta scope for [grid editing](https://github.com/Immutive/Immutive/issues/11)**
 
-- All three editors use typed conditions, multi-key sorting, grouping and row identities. Use the existing batch and validation APIs for changes across rows. A host must decide who may add, duplicate, move or delete a row.
-- Blazor supports spanning headers, a single value filter per column, one pinned top-level input column and custom input templates. WinForms and WPF use native column headers with group labels. Keep native keyboard and accessibility behavior on Windows. The value picker is Blazor only.
-- The host can calculate totals and group subtotals from authorized matches before paging. Units, rounding and permitted rows depend on the application. Keep those rules and custom menus in the host.
-- Keep column preferences local to a grid. Postpone portable layout restoration until there are migration and permission checks for renamed and removed fields. Multiple pinned columns need scroll and focus checks. Global search and selecting multiple values require clear rules for restricted columns and high cardinality.
-- Physical 144 DPI and screen reader checks remain [open](verification.md). Browser and synthetic input results alone cannot establish support.
+All three editors use typed conditions, multi-key sorting, grouping and row identities. For example, orders 7 and 9 have the same quantity. Sort by quantity, then by destination city. Clearing the quantity sort promotes city to the primary key. With cities in ascending order, changing Osaka to Zurich moves order 8 from first to last while the stored order stays 7, 8, 9. The [Windows checks](../examples/DesktopPlayground/GridHeaders.cs) and [Blazor checks](../site/smoke.py) also verify that filtering by the new city leaves only order 8.
+
+| Operation | Blazor | WinForms and WPF | Host decisions and deferred features |
+|---|---|---|---|
+| Nested columns (GRID-COLUMN-HEADERS) | Parent headings span the child columns. Sort and filter each leaf. | Native headings show parent and leaf names. Hosts can shorten them. | Merging Windows headers needs theme checks during column moves and scaling. |
+| Value selection (GRID-VALUES) | Pick one value per column. Type a condition for more than 100 distinct values. | Type a condition. | Multiple selection and global search need rules for restricted columns and large sets of values. |
+| Pinning and layout (GRID-PIN, GRID-LAYOUT) | Pin one top-level input column. | Use the native control’s pinning features. | Keep preferences local to each grid. Shared multi-column pinning needs scroll and focus checks. Persistence needs field migration and permission checks. |
+| Aggregates (GRID-SUMMARY) | Read matching rows before paging. | Read the same matches. | The host defines units, rounding, totals and group subtotals over authorized rows. |
+| Editing (GRID-EDITORS) | Supply custom input templates. | Extend or replace the native context menu. | Batch and validate multi-row edits. The host assigns new keys and controls who can add, duplicate, move or delete rows. |
+
+[Automated checks](verification.md) cover header names and keyboard operations. Visual inspection at 144 DPI, actual screen reader speech and physical touch remain unverified and are optional for both beta and stable releases.
 
 ## Edit off-screen rows
 

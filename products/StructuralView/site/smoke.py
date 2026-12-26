@@ -1148,6 +1148,60 @@ def check_nested_tables(page):
     section.locator(":scope > summary").click()
 
 
+def check_nested_order(page, section, root):
+    # Match CheckNestedOrder on Windows. Orders 7 and 9 both have quantity 1.
+    # 市区を第2キーから第1キーに繰り上げ、編集後も注文 8 を追う。
+    section.locator("#group-add").click()
+    rows = root.locator("tbody th[scope=row]")
+    quantity = root.locator('th[data-sv-column$=":Quantity"] .sv-sort')
+    city = root.locator('th[data-sv-column$=":City"]')
+    sort = city.locator(".sv-sort")
+
+    def check_ids(*keys):
+        # Added or edited rows can also carry change counts.
+        expect(rows).to_have_text([re.compile(rf"^{key}\b") for key in keys])
+
+    quantity.click()
+    quantity.click()
+    check_ids(8, 7, 9)
+    sort.click(modifiers=["Shift"])
+    expect(city).to_have_accessible_name("City · Ascending 2")
+    check_ids(8, 9, 7)
+    sort.click(modifiers=["Shift"])
+    check_ids(8, 7, 9)
+    quantity.click()
+    expect(city).to_have_attribute("aria-sort", "descending")
+    expect(city).to_have_accessible_name("City · Descending 1")
+    expect(root.locator("thead [aria-sort]")).to_have_count(1)
+    check_ids(7, 9, 8)
+    page.locator("#auto-ja").check()
+    expect(root.locator("th[scope=colgroup]")).to_have_text("配送先")
+    expect(city).to_have_accessible_name("市区 · 降順 1")
+    check_ids(7, 9, 8)
+    page.locator("#auto-ja").uncheck()
+    sort.click()  # Clear the descending key, then sort ascending.
+    sort.click()
+    check_ids(8, 9, 7)
+    cities = root.locator('tbody [data-field$=":City"] input')
+    expect(cities.first).to_have_value("Osaka")
+    cities.first.fill("Zurich")
+    cities.first.press("Tab")
+    check_ids(9, 7, 8)
+    expect(cities.last).to_have_value("Zurich")
+    city.locator("summary").click()
+    condition = city.locator(".sv-filter")
+    condition.fill("=Zurich")
+    condition.press("Tab")
+    check_ids(8)
+    expect(section.locator("#order-total")).to_have_text("40")
+    city.locator("summary").click()
+    root.locator(".sv-clear-grid").click()
+    check_ids(7, 8, 9)
+    root.locator(".sv-reset").click()
+    check_ids(7, 8)
+    expect(cities.last).to_have_value("Osaka")
+
+
 def check_grid_headers(page, section, root):
     # The detail buttons and subtotal cover the whole filtered result, including the next page.
     price = root.locator('th[data-sv-column$=":Price"]')
@@ -1285,6 +1339,7 @@ def check_grid_headers(page, section, root):
     section.locator("#group-band").check()
     expect(root.locator('th[scope=colgroup]')).to_have_text("ShipTo")
     expect(root.locator('th[scope=colgroup]')).to_have_attribute("colspan", "3")
+    check_nested_order(page, section, root)
     site = root.locator('th[data-sv-column$=":Site"]')
     expect(site.locator(".sv-sort")).to_have_count(1)
     sites = root.locator('tbody [data-field$=":Site"] input')
