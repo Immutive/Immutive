@@ -278,6 +278,8 @@ public partial class EditSession<T, TFields> where T : class
         return true;
     }
 
+    private bool AsyncCheckReady => AsyncState is EditCheckState.Disabled or EditCheckState.Completed;
+
     private async Task<bool> CommitCore(Func<T, CancellationToken, Task<T?>> save,
         bool confirmed, CancellationToken cancellationToken)
     {
@@ -286,7 +288,7 @@ public partial class EditSession<T, TFields> where T : class
         if (draft.Batching) throw new InvalidOperationException("Finish the batch before committing.");
         cancellationToken.ThrowIfCancellationRequested();
         if (!HasChanges || HasInvalidInput || ExternalUpdate != null ||
-            AsyncState is not (EditCheckState.Disabled or EditCheckState.Completed) ||
+            !AsyncCheckReady ||
             remoteProblems.Any(p => !p.Warning || !confirmed)) return false;
         draft.Saving = true;
         try
@@ -313,6 +315,9 @@ public partial class EditSession<T, TFields> where T : class
             }
             else if (Problems.Any(Blocks)) return false;
             cancellationToken.ThrowIfCancellationRequested();
+            // A synchronous Changed observer can call Refresh when saving starts.
+            // 保存開始通知で外部条件が変わり、検査結果が無効になっている場合がある。
+            if (!AsyncCheckReady) return false;
             var accepted = await save(candidate, cancellationToken);
             if (accepted is null) return false;
             ReplaceBaseline(accepted);

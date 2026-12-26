@@ -3,7 +3,7 @@ using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
 [GenerateStructureSchema("catalog-tree"), GenerateStructureEdits]
-internal sealed record CatalogTree(IReadOnlyList<Region> Regions);
+internal sealed record CatalogTree(IReadOnlyList<Region> Regions, int Capacity = 20);
 internal sealed record Region([property: StructureSchemaKey] int Id, IReadOnlyList<Branch> Branches);
 internal sealed record Branch([property: StructureSchemaKey] int Id, IReadOnlyList<Aisle> Aisles);
 internal sealed record Aisle([property: StructureSchemaKey] int Id, IReadOnlyList<Shelf> Shelves);
@@ -98,16 +98,16 @@ internal static class NestedRows
         // constrains their combined stock without binding to display indexes.
         var transfer = CatalogTree.StructureSchema.BeginEdit(original);
         transfer.EnableHistory(5);
-        var regions = transfer.Fields.Regions;
         EditField<int> Item(int id) =>
-            regions.ByKey(id).Branches.ByKey(2).Aisles.ByKey(3).Shelves.ByKey(4).Items.ByKey(5).Count;
+            transfer.Fields.Regions.ByKey(id).Branches.ByKey(2).Aisles.ByKey(3).Shelves.ByKey(4).Items.ByKey(5).Count;
         var left = Item(1);
         var right = Item(7);
-        transfer.ValidateWith(_ => left.Value + right.Value > 20
-            ? [left.Problem("Capacity"), right.Problem("Capacity")] : []);
-        var range = new EditRange(new[] { new[] { left, right }.Select(field => field.Bind(
+        transfer.ValidateWith(f => Item(1).Value + Item(7).Value > f.Capacity.Value
+            ? [Item(1).Problem("Capacity"), Item(7).Problem("Capacity")] : []);
+        static EditCell Bind(EditField<int> field) => field.Bind(
             () => new(EditMode.Editable), value => value.ToString(),
-            text => (int.TryParse(text, out var value), value))) });
+            text => (int.TryParse(text, out var value), value));
+        var range = new EditRange([[Bind(left), Bind(right)]]);
         left.Set(11);
         Require(transfer.Problems.Select(p => p.Target).ToHashSet().SetEquals(
             [left.Problem("").Target, right.Problem("").Target]), "Both endpoints of a capacity violation");
@@ -116,5 +116,62 @@ internal static class NestedRows
             transfer.Paste(range, "11	9") == PasteResult.Applied && transfer.Problems.Count == 0 &&
             left.Value == 11 && right.Value == 9 && transfer.Undo() && !transfer.HasChanges &&
             transfer.Redo() && left.Value == 11 && right.Value == 9, "Atomic transfer and one history step");
+
+        // A new parent limit and two line edits form one operation. The last
+        // write makes the candidate valid. Undo and redo must move all three.
+        var all = new EditRange([[Bind(left), Bind(right), Bind(transfer.Fields.Capacity)]]);
+        Require(transfer.Paste(all, "12\t10\t21") == PasteResult.Invalid &&
+            left.Value == 11 && right.Value == 9 && transfer.Fields.Capacity.Value == 20,
+            "A rejected paste restores the previous transfer and limit");
+        transfer.Batch(f =>
+        {
+            left.Set(12);
+            right.Set(10);
+            f.Capacity.Set(22);
+        });
+        Require(transfer.Problems.Count == 0 && transfer.Undo() && transfer.Fields.Capacity.Value == 20 &&
+            left.Value == 11 && right.Value == 9 && transfer.Redo() && transfer.Fields.Capacity.Value == 22 &&
+            left.Value == 12 && right.Value == 10, "Adjust the limit and both branches together");
+        await CheckExternalApproval(original, transfer);
+    }
+
+    private static async Task CheckExternalApproval<F>(CatalogTree original, EditSession<CatalogTree, F> edit)
+    {
+        static int Quantity(CatalogTree tree, int region) =>
+            tree.Regions[region].Branches[0].Aisles[0].Shelves[0].Items[0].Count;
+        static bool Updated(CatalogTree tree) => tree.Capacity == 22 && Quantity(tree, 0) == 12 && Quantity(tree, 1) == 10;
+        int calls = 0;
+        Task<CatalogTree?> Save(CatalogTree tree, CancellationToken token)
+        {
+            Require(Updated(tree), "Save only the complete transfer");
+            calls++;
+            return Task.FromResult<CatalogTree?>(calls == 1 ? null : tree);
+        }
+        bool refresh = false;
+        edit.Changed += (_, _) =>
+        {
+            if (!edit.IsSaving || !refresh) return;
+            refresh = false;
+            edit.Refresh(); // External availability changed before the write.
+        };
+        foreach (bool warn in new[] { false, true })
+        {
+            edit.ValidateWithAsync((tree, _) => Updated(tree)
+                ? Task.FromResult<IReadOnlyList<EditProblem>>(warn ? [new("", "Low stock", true)] : [])
+                : throw new Exception("Checked an intermediate candidate"));
+            await edit.ValidateAsync();
+            refresh = true;
+            bool saved = warn ? await edit.CommitConfirmedAsync(Save) : await edit.CommitAsync(Save);
+            Require(!saved && calls == 0 && edit.AsyncState == EditCheckState.Required &&
+                ReferenceEquals(edit.Original, original) && edit.CanUndo && !edit.IsSaving &&
+                edit.TryBuild(out var pending, out _) && Updated(pending),
+                "Refresh during save notification invalidates approval for the entire transfer");
+        }
+        await edit.ValidateAsync();
+        Require(!await edit.CommitConfirmedAsync(Save) && calls == 1 && edit.CanUndo &&
+            ReferenceEquals(edit.Original, original), "Storage rejection keeps the transfer");
+        Require(await edit.CommitConfirmedAsync(Save) && calls == 2 && !edit.CanUndo && !edit.HasChanges &&
+            Updated(edit.Original) && original.Capacity == 20 && Quantity(original, 0) == 10 &&
+            Quantity(original, 1) == 10, "Retry saves both branches and the parent together");
     }
 }
