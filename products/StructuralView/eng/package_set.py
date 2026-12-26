@@ -86,7 +86,9 @@ def pack_set(source, feed, *, release_version=None, candidate_version=None):
     hashes = {}
     # Preserve the standard Release output for subsequent byte-for-byte Core rebuild checks.
     with TemporaryDirectory() as folder:
-        paths = [] if release_version else ["--artifacts-path", folder]
+        # Source Link verification expects /_/* even outside GitHub Actions.
+        # モノレポでは製品直下に .git がなく、ローカルの Release でもパスが正規化されない。
+        local_args = [] if release_version else ["--artifacts-path", folder, "-p:ContinuousIntegrationBuild=true"]
         for name in DEPENDENCIES:
             project = source / "src" / project_name(name)
             if not release_version or name != NAME:  # Core has already passed the release/AOT checks.
@@ -94,7 +96,7 @@ def pack_set(source, feed, *, release_version=None, candidate_version=None):
                 # from a temporary NuGet cache that no longer exists.
                 isolated = ["--disable-build-servers"] if name.endswith(".WinForms") else []
                 subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", feed, "-m:1",
-                                *paths, *isolated, "-warnaserror", "-p:RepositoryUrl=" + repository_for(source),
+                                *local_args, *isolated, "-warnaserror", "-p:RepositoryUrl=" + repository_for(source),
                                 "-p:Version=" + version, "-p:PackageReadmeVersion=" + current],
                                cwd=source, check=True)
             package = feed / f"{name}.{version}.nupkg"
