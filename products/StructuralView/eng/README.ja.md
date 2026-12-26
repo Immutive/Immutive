@@ -45,7 +45,7 @@ python eng/dev.py check bookmarks --base origin/main
 
 ## 環境ごとに編集の結果を照合する
 
-[`check blazor`](verify_blazor.py) は Release ビルドした同じ[生成フォーム](BlazorModes/Client/Editor.razor)を手元の Chromium で開きます。操作可能になった時点のレンダラーを確認し、Auto では初回の Server と WebAssembly 取得後の WebAssembly の両方を検査します。数量が 0 なら保存できず、言語を切り替えても入力値とエラーの関連を維持します。モデルの既定リソースは英語で、英語ブラウザーでも日本語のサテライトアセンブリを読み込むように[ホスト](BlazorModes/Host/App.razor)で指定しています。訂正後に Undo でエラーを復元し、Redo で訂正後の値に戻します。実機のタッチ操作と読み上げは[別に確認](https://github.com/Immutive/StructuralView/issues/191)します。
+[`check blazor`](verify_blazor.py) は Release ビルドした同じ[生成フォーム](BlazorModes/Client/Editor.razor)を手元の Chromium で開きます。操作可能になった時点のレンダラーを確認し、Auto では初回の Server と WebAssembly 取得後の WebAssembly の両方を検査します。数量が 0 なら保存できず、言語を切り替えても入力値とエラーの関連を維持します。モデルの既定リソースは英語で、英語ブラウザーでも日本語のサテライトアセンブリを読み込むように[ホスト](BlazorModes/Host/App.razor)で指定しています。訂正後に Undo でエラーを復元し、Redo で訂正後の値に戻します。画面幅 390 px・文字サイズ 32 px で、2 行目の単価の入力エラーから同じ欄に戻り、英語と日本語で項目名・理由・フォーカス・修正後の解除を照合します。日本語では強制カラーも使います。実機のタッチ操作と読み上げは[別に確認](https://github.com/Immutive/StructuralView/issues/191)します。
 
 #191 のキーボード操作を手元で確認するには、リポジトリ直下から検査アプリを起動します。
 

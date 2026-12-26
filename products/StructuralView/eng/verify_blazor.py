@@ -107,6 +107,57 @@ def exercise_scores(page):
     expect(save).to_be_disabled()
 
 
+def exercise_price(page, language):
+    """Use the second Price to catch a jump or description bound to the wrong row."""
+    viewport = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    editor = page.locator("main > .sv-editor")
+    editor.evaluate("host => host.style.setProperty('--sv-font', '32px sans-serif')")
+    prices = editor.locator('[data-field$=":Price"] input')
+    price = prices.nth(1)
+    expect(price).to_have_value("9")
+    price.fill("1e-")
+    price.press("Tab")
+    for label, error in (("Price", "Invalid input"), ("単価", "入力エラー")):
+        if label == "単価":
+            language.check()
+            page.emulate_media(forced_colors="active")
+        message = f"Parcels [8] / {label} · {error}"
+        issue = editor.get_by_role("button", name=message, exact=True)
+        expect(issue).to_be_visible()
+        issue.press("Enter")
+        expect(price).to_be_focused()
+        expect(price).to_have_accessible_name(label)
+        expect(price).to_have_accessible_description(message)
+        expect(price).to_have_attribute("aria-invalid", "true")
+        expect(price).to_have_value("1e-")
+        expect(price).to_have_css("font-size", "32px")
+        expect(price).to_have_css("outline-style", "solid")
+        expect(price.locator("..")).to_have_css("border-inline-start-style", "double")
+        # Native scrolling rounds fractional cell positions to whole CSS pixels.
+        expect(price).to_be_in_viewport(ratio=0.99)
+        # A sticky header can cover a cell that still intersects the viewport.
+        assert price.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 3, r.bottom - 3].every(y =>
+                document.elementFromPoint(r.left + r.width / 2, y) === el);
+        }""")
+        expect(prices.first).to_have_value("5")
+        expect(prices.first).not_to_have_attribute("aria-describedby", re.compile(".+"))
+        # A wide grid scrolls inside its viewport. Hidden labels must stay there too.
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    price.fill("9")
+    price.press("Tab")
+    expect(price).to_have_attribute("aria-invalid", "false")
+    expect(price).to_have_accessible_description("")
+    expect(price.locator("..")).to_have_css("border-inline-start-style", "none")
+    expect(issue).to_have_count(0)
+    page.emulate_media(forced_colors="none")
+    language.uncheck()
+    editor.evaluate("host => host.style.removeProperty('--sv-font')")
+    page.set_viewport_size(viewport)
+
+
 def exercise_second_view(page):
     """The Blazor guide shows two layouts editing one draft."""
     toggle = page.get_by_role("checkbox", name="Customize")
@@ -207,6 +258,7 @@ def exercise(page, url, renderer):
     expect(saved).to_have_text("4")
     expect(undo).to_be_disabled()
     expect(save).to_be_disabled()
+    exercise_price(page, language)
     exercise_second_view(page)
     exercise_scores(page)
     exercise_seconds(page)

@@ -45,7 +45,8 @@
 .sv-sheet table th { font-size:.86em; white-space:nowrap }
 .sv-sheet table thead { position:sticky; top:0; z-index:1 }
 .sv-sheet table td[data-sv-cell] { padding:0; cursor:cell; vertical-align:top; scroll-margin-top:3rem }
-.sv-sheet table td .sv-control { min-width:6rem; padding:var(--sv-padding,.2rem); gap:var(--sv-gap,.25rem); border-radius:0 }
+/* Keep visually hidden labels inside the scrolling grid, even at large font sizes. */
+.sv-sheet table td .sv-control { position:relative; min-width:6rem; padding:var(--sv-padding,.2rem); gap:var(--sv-gap,.25rem); border-radius:0 }
 .sv-sheet .sv-control > label:not(:has(strong)) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap }
 .sv-sheet :is(td[data-sv-cell] > input, .sv-control input):not([type=checkbox]) { color:inherit; border:1px solid transparent; border-radius:0; background:transparent; font:inherit; font-variant-numeric:tabular-nums; padding:var(--sv-padding,.35rem .55rem); width:100%; min-width:4.2rem; box-sizing:border-box; cursor:cell }
 .sv-sheet :is(td[data-sv-cell] > input, .sv-control input):not([type=checkbox]):focus { cursor:text; color:var(--sv-input-color,var(--sv-color,#223c56)); background:var(--sv-input-background,var(--sv-background,white)); outline:2px solid var(--sv-focus,#1162bd); outline-offset:-2px }
