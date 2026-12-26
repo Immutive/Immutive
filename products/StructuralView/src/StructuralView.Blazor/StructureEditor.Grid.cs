@@ -1,4 +1,5 @@
 using Immutive.StructuralView.Editing;
+using Microsoft.AspNetCore.Components;
 
 namespace Immutive.StructuralView.Blazor;
 
@@ -7,6 +8,7 @@ public partial class StructureEditor<T, TFields>
     private readonly Dictionary<string, GridColumns> columnLayouts = new();
     private readonly Dictionary<(EditRowView View, string Id), string> rejectedFilters = new();
     private (GridColumns Layout, string Id)? drag;
+    private (EditRowView View, string Id)? requestedValues;
     private readonly HashSet<EditRowView> listening = [];
 
     private void ObserveViews(IReadOnlyList<EditRowView> views)
@@ -31,6 +33,7 @@ public partial class StructureEditor<T, TFields>
 
     private void ClearRejected(EditRowView query)
     {
+        if (requestedValues?.View == query) requestedValues = null;
         foreach (var key in rejectedFilters.Keys.Where(k => k.View == query).ToArray())
             rejectedFilters.Remove(key);
     }
@@ -38,6 +41,8 @@ public partial class StructureEditor<T, TFields>
     private string Summary(EditRowView query, Item column)
     {
         string id = column.Member.Id;
+        // An empty host result retains its filters but cannot establish copy access.
+        if (!query.CanQuery(id)) return "";
         int priority = query.SortPriority(id);
         string state = priority == 0 ? "" : (priority > 0 ? "↑" : "↓") + Math.Abs(priority);
         if (query.GroupPriority(id) is > 0 and var level) state += $" · {Text.GroupBy} {level}";
@@ -62,6 +67,18 @@ public partial class StructureEditor<T, TFields>
             ResetRange();
         }
         drag = null;
+    }
+
+    private void HideChoices() => requestedValues = null;
+
+    private void Choose(EditRowView view, EditRowView.ValueChoices choices, ChangeEventArgs args, string browse)
+    {
+        if (requestedValues != (view, choices.Id) || !view.CanQuery(choices.Id)) return;
+        if (int.TryParse(args.Value?.ToString(), out int index) && (uint)index < (uint)choices.Options.Count)
+        {
+            target = browse;
+            SetFilter(view, choices.Id, choices.Options[index].Expression);
+        }
     }
 
     private void SetFilter(EditRowView query, string id, string value)

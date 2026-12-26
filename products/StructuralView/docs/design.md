@@ -464,7 +464,17 @@ The view filters the host query on typed values from generated columns and sorts
 
 `Project` uses `include` to limit visible rows before header operations. If it hides every row, the previous header query is cleared. An empty host result or a filter with no matches keeps the query. If `access` on a column or ancestor denies copying in any included row, the projection removes that column from sorting, filtering and grouping. Each condition uses the culture at entry. A failed `Filter` returns false and retains the previous condition. The first row key identifies a collapsed heading. `Rows()` returns every match before UI visibility and collapse. Use only authorized data for totals. See the [input, access and save contracts](../tests/EditingContracts/RowViewContracts.cs).
 
+Blazor value selection replaces the column’s current filter with one equality condition. An empty host result keeps the filter but hides its text in headings and column controls until copy access can be checked. Only the requested column contributes choices and counts. Calculate them during rendering after visibility, copy permissions and other columns’ filters, before grouping and paging. Checking permissions first prevents counts from disclosing restricted values. Do not reuse choices across renders. A simple table in storage order still checks every key for duplicates but avoids binding rows solely to reconstruct the order. See the [browser tests](../site/smoke.py).
+
 Filters control presentation. Set access rules separately and only use permitted data for application predicates, headings and totals. Blazor review retains edits outside the filter. Navigating to one temporarily shows all authorized rows in storage order. Range operations target the current page. The [Windows example](../examples/DesktopPlayground/Program.cs) passes the query to CreateView and shows storage order in another grid. Call Refresh on the session after changing external conditions.
+
+**Proposed beta scope for [grid editing](https://github.com/Immutive/Immutive/issues/11)**
+
+- All three editors use typed conditions, multi-key sorting, grouping and row identities. Use the existing batch and validation APIs for changes across rows. A host must decide who may add, duplicate, move or delete a row.
+- Blazor supports spanning headers, a single value filter per column, one pinned top-level input column and custom input templates. WinForms and WPF use native column headers with group labels. Keep native keyboard and accessibility behavior on Windows. The value picker is Blazor only.
+- The host can calculate totals and group subtotals from authorized matches before paging. Units, rounding and permitted rows depend on the application. Keep those rules and custom menus in the host.
+- Keep column preferences local to a grid. Postpone portable layout restoration until there are migration and permission checks for renamed and removed fields. Multiple pinned columns need scroll and focus checks. Global search and selecting multiple values require clear rules for restricted columns and high cardinality.
+- Physical 144 DPI and screen reader checks remain [open](verification.md). Browser and synthetic input results alone cannot establish support.
 
 ## Edit off-screen rows
 

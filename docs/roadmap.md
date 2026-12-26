@@ -61,10 +61,12 @@ Immutive は、C# の型・属性・関数を使って値の意味を明示し�
 
 ### 製品を完成させるための実用例
 
-- 既存製品の完成に約半分を充てる。StructuralView の実機受入を進めながら、深い行の再読込・削除、Invariants の検証済み子モデルを使った更新を確認する。任意のコレクションの正当性を属性から推定しない。
-- 実用例に約 3 割を充てる。[Configuration Editor の比較](../examples/ConfigurationEditor/comparison.ja.md)では、最大 32 行の設定は標準の不変配列で十分軽い。4 製品の利点は生成されたフォーム、検証規則、診断と等価性にある。次に必要なのは、親の規則を変更したときにセル別の説明と判定が一致し続けるか、値コレクションと編集用配列の間の変換を減らせるかの確認。
-- 大規模な受注と在庫の一括処理は、設定例にない 1 万行規模で、抽出後の集計・在庫引当の原子性・外部保存失敗の復旧に絞る。処理パイプラインは、設定の再計算が支配的と確認できるか、複数段の純粋な変換を必要とする場合に再検討する。初版の処理順序の再計算は明示的な依存で足りた。
-- 研究に約 2 割を充てる。[しきい値の追試](experiments/value-sequences/composition.ja.md)を踏まえ、整列や非負の公開インターフェースは保留。[所有権](experiments/ownership/report.ja.md)は別名経由の書き込みで値が変わった34例中21例が不明。次は別名が局所で閉じる場合の検出範囲を調べる。[契約解析](experiments/contract-analysis/report.ja.md)は設定の上限変更による非互換を再現。実行時の検査は維持し、開発時の仕様差分と純粋な変換の再利用を優先する。これらの完了は既存製品のリリース条件に含めない。
+[全体計画 #6](https://github.com/Immutive/Immutive/issues/6) の実証結果に合わせて順序を見直す。配分は目安とし、既存製品の出荷は研究の完了を待たない。
+
+- **StructuralView（40%）**　[グリッドの対応範囲](../products/StructuralView/docs/design.ja.md)を基準に、通常のページ移動と、全件を評価する並べ替え・抽出を分ける。次は後者の列値取得と再描画の負担を切り分ける。権限確認は維持し、物理 144 DPI と読み上げの実機結果を下記の受入に戻す。
+- **Immutability（20%）**　[再解析の比較 #78](https://github.com/Immutive/Immutive/pull/78)では小さな型グラフの割当を減らせた。編集全体の .NET 11 p95 目標は未達。[#73](https://github.com/Immutive/Immutive/issues/73) で変更文書だけの診断要求とプロジェクト全体の解析を比較し、別ファイルの親の診断更新も検査する。
+- **実用例（25%）**　[設定編集](../examples/ConfigurationEditor/comparison.ja.md)では階層制約、読込競合、変換と再計算を検査。[受注・在庫 #77](https://github.com/Immutive/Immutive/pull/77)では10万商品の集計、複数注文の引当と保存失敗の復旧を検査した。次は接続ごとの全注文読込と失敗時の診断生成を測り、変更が必要な箇所を絞る。処理パイプラインは多段の再計算に実需が出たときに再検討する。
+- **契約解析（15%）**　[#54](https://github.com/Immutive/Immutive/issues/54) で設定と在庫の非互換を反例で説明できた。次は数量と行数から合計の安全域を検査する。実行時の検査を維持する。[整列・非負の公開インターフェース](experiments/value-sequences/composition.ja.md)は保留。[所有権](experiments/ownership/report.ja.md)は別名の追跡が局所で閉じる場合を再評価候補とする。共有済みの履歴に対する効果が小さい [Interning](https://github.com/Immutive/Immutive/issues/68) は新たな需要を待つ。
 
 ## 4製品の現在地
 

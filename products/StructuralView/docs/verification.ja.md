@@ -77,6 +77,22 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 [表の抽出の計測](../tests/EditingContracts/RowViewContracts.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid` で実行します。50 件と 1 万件で単価を絞り込み、単価と数量で並べ、数量別にまとめます。型付きの固定条件とヘッダー操作で行キー・順序・件数を含む見出しの一致を確認してから、1 回あたりの時間と割り当てを比較します。行の抽出後、全件の単価と数量をセルにバインドして表示用の文字列にする処理も別に計測します。UI の描画とクリップボードは計測に含みません。
 
+ブラウザーの応答は製品ルートで `python site/build.py --components` を実行し、[手動計測](../site/measure_grid.py)を `python site/measure_grid.py --rounds 9` で開始します。比較元には別途生成したディレクトリを `--pages artifacts/pages-before` で指定します。Chromium で荷物 1 万件を 50 件ずつ表示し、ページ移動、並べ替え、抽出、リセット後の先頭値、方向、ページ数を照合します。予備 2 周を除き、クリックまたは変更イベントから DOM の更新と 2 回目の描画コールバックまでをミリ秒で記録します。実機の画面表示や読み上げの遅延は測れません。
+
+[表の操作の検証](https://github.com/Immutive/Immutive/issues/11)で、変更前 A（`76a8e8d`）と値選択対応後 B を A、B、B、A の順に計測しました。Linux x64、Xeon Platinum 8573C の仮想 CPU 2 個、SDK 11.0.101、.NET 10 Release WASM、ヘッドレス Chromium 156.0.8078.79、英語、1366 × 900。各回は新しいブラウザーで 9 周し、操作ごとに計 18 回の DOM 更新と描画コールバックまでの中央値を「DOM / 描画（描画の最小–最大）」で示します。
+
+| 操作 | 変更前 (ms) | 変更後 (ms) |
+| --- | ---: | ---: |
+| 次ページ | 42.0 / 55.6 (46.5–91.1) | 23.5 / 37.4 (34.1–58.7) |
+| 前ページ | 37.0 / 51.1 (47.3–78.1) | 22.7 / 37.6 (32.6–61.4) |
+| 単価昇順 | 105.2 / 110.0 (104.2–137.6) | 100.9 / 106.3 (97.4–127.2) |
+| 単価降順 | 125.8 / 141.6 (131.7–177.0) | 120.6 / 135.9 (125.7–155.4) |
+| 降順で次ページ | 125.0 / 144.6 (136.2–172.2) | 120.0 / 140.9 (128.5–164.6) |
+| 単価 >=9901 | 78.5 / 87.7 (75.4–97.9) | 78.9 / 86.2 (77.0–98.8) |
+| リセット | 41.8 / 58.8 (50.5–79.9) | 26.1 / 41.3 (35.4–61.7) |
+
+単純な表を格納順で表示する場合に限り、全件の表示順を作り直さずに済みます。キーの検査は全件に必要です。並べ替えや抽出には引き続き全件の評価が必要で、共有マシンでのばらつきもあるため、これらの操作全般の高速化は主張しません。計測後に候補表示中の文言を変更しました。測定に候補メニューを開く操作と Windows の描画は含みません。
+
 Windows で `dotnet run --project examples/DesktopPlayground -c Release -- --check` を実行すると、[支援技術向けの情報](../examples/DesktopPlayground/AutomationClient.cs)、[文字拡大とフォーカス](../examples/DesktopPlayground/VisualAccess.cs)、[列移動後の貼り付け](../examples/DesktopPlayground/OrderTransfer.cs)を検査します。通常はメモリ内で 2 行分の文字列を渡します。使い捨ての Windows ランナーでだけ `--clipboard` を追加します。このオプションは OS のクリップボードを上書きします。
 
 項目名、値、エラーの解除は Windows UI Automation の利用側から読み取ります。Web では [Chromium のアクセシビリティツリー](../site/smoke.py)で、列名に開いたメニューや未確定の検索文字列が混ざらないことを確認します。

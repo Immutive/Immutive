@@ -135,6 +135,10 @@ If a row key is excluded, hidden or unavailable for copying, the editor uses a s
 
 Drag an input heading within its group or use the move buttons in its menu. Set a width of 96–1,024 pixels, hide the column or pin one top-level input column. The editor keeps layout choices locally. **Reset table view** restores the initial layout and base query. A hidden column may still filter the result. Restore it from the action bar to edit its condition.
 
+Use **Choose a value** in a column menu to replace its condition with one equality filter. Counts include rows on every page that match the app query and the other columns’ filters, before collapsing groups. For example, filter price with `>=9901`, then open **Choose a value** on quantity to see `1 (100)`. If any permitted row blocks copying that column, the editor withholds both the choices and the counts. If the app query returns no rows, the editor retains the filter and hides its text until it can recheck access.
+
+Choices use the same comparisons as typed conditions. The labels `null`, `""` and `"null"` mean a missing value, an empty string and the literal string null. Enter a condition directly if there are more than 100 distinct values or a value cannot round-trip through the filter.
+
 For large tables, try [paging through 10,000 parcels]({{github}}/site/Playground/GeneratedEditorDemo.razor). Enable header operations, sort by price and filter with `>=9901` to see 100 parcels over two pages. For fixed-height rows, [the virtual catalog]({{github}}/site/Playground/VirtualCatalog.razor) uses Blazor’s `Virtualize` with an ordered snapshot of IDs. Edit a quantity, reverse the order with **ID** and choose **Return to cell**. The [application]({{github}}/examples/EditingDomain/CatalogEditor.cs) keeps focus and selection by ID. `StructureEditor` itself uses paging.
 
 ### Try a two-cell paste {#paste}

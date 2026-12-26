@@ -66,7 +66,8 @@ public partial class EditSession<T, TFields> where T : class
         Func<R, string?>? group = null, IComparer<S>? comparer = null) where K : notnull
     {
         ArgumentNullException.ThrowIfNull(table);
-        return new(() => table(Fields).Source, Query);
+        return new(() => table(Fields).Source, Query)
+        { StorageOrder = orderBy == null && filter == null && group == null };
 
         IEnumerable<(K, R, string?)> Query()
         {

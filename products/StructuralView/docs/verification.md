@@ -77,6 +77,22 @@ The second command checks [performance and memory](../benchmarks/README.md). Let
 
 Run the [row query measurement](../tests/EditingContracts/RowViewContracts.cs) with `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid`. At 50 and 10,000 rows, filter on price, sort by price and quantity, then group by quantity. The typed query and header operations must produce the same keys, order and headings with counts before comparing time and allocated bytes per query. A separate pass binds and formats price and quantity for each row in the full, already selected list. This excludes rendering and clipboard transfer.
 
+For browser response, run `python site/build.py --components` from the product root, then start the [manual measurement](../site/measure_grid.py) with `python site/measure_grid.py --rounds 9`. Pass `--pages artifacts/pages-before` to test a separately built baseline. Chromium displays 10,000 parcels in pages of 50. The script checks the first price, sort direction and page count after navigation, sorting, filtering and reset. After two warm-up rounds, it records milliseconds from the click or change event to the DOM update and to the second animation frame callback. This does not measure physical display or screen reader latency.
+
+[Grid response check](https://github.com/Immutive/Immutive/issues/11) comparing A (`76a8e8d`) with B (value picker and projection changes) in order A, B, B, A. Linux x64, two virtual CPUs on a Xeon Platinum 8573C, SDK 11.0.101, .NET 10 Release WASM, headless Chromium 156.0.8078.79, en-US, 1366 × 900. Each run used a fresh browser for nine measured rounds. Each cell gives the median DOM and frame delays over 18 actions as DOM / frame (frame minimum–maximum).
+
+| Action | Before (ms) | After (ms) |
+| --- | ---: | ---: |
+| Next page | 42.0 / 55.6 (46.5–91.1) | 23.5 / 37.4 (34.1–58.7) |
+| Previous page | 37.0 / 51.1 (47.3–78.1) | 22.7 / 37.6 (32.6–61.4) |
+| Price ascending | 105.2 / 110.0 (104.2–137.6) | 100.9 / 106.3 (97.4–127.2) |
+| Price descending | 125.8 / 141.6 (131.7–177.0) | 120.6 / 135.9 (125.7–155.4) |
+| Next page after sorting | 125.0 / 144.6 (136.2–172.2) | 120.0 / 140.9 (128.5–164.6) |
+| Price >=9901 | 78.5 / 87.7 (75.4–97.9) | 78.9 / 86.2 (77.0–98.8) |
+| Reset | 41.8 / 58.8 (50.5–79.9) | 26.1 / 41.3 (35.4–61.7) |
+
+Only a plain table in storage order avoids rebuilding the complete row order. Every key is still checked. Sorting and filtering still evaluate the full list, and the shared machine introduces variation. These timings do not establish a general speedup for queries. These runs preceded a wording change inside the open picker. They exclude opening the picker and Windows rendering.
+
 On Windows, run `dotnet run --project examples/DesktopPlayground -c Release -- --check` to check [assistive technology access](../examples/DesktopPlayground/AutomationClient.cs), [text scaling and focus](../examples/DesktopPlayground/VisualAccess.cs) and [pasting after moving a column](../examples/DesktopPlayground/OrderTransfer.cs). By default, the two rows are supplied in memory. Add `--clipboard` only on a disposable Windows runner. This option overwrites the system clipboard.
 
 A Windows UI Automation client reads the field name, value and cleared error. On the web, [Chromium's accessibility tree](../site/smoke.py) reveals whether an open menu or unsubmitted filter text becomes part of a column name.
