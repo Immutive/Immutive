@@ -11,3 +11,5 @@ Reference `Immutive.StructuralView.Editing` in the model project and enable `[Ge
 Set `Tabs = false` on `EditorLayout<T>` to open a repeated child inside its parent row. Press Enter on the cell button or tap it. Tab moves through the child controls and Escape closes the table. Each child table has its own pages and clipboard range. A row key belongs to its parent, so the same key in a second table addresses a different row. Access policies apply at both levels. Tabs remain the default.
 
 An unkeyed list displays zero-based storage indices. After a move the caption changes while the binding follows the same draft row. In `ShowRow`, use the supplied draft-local row identity only within this session.
+
+Review and error links follow the field in its parent row after a move or filter change. Read-only fields can receive focus. Disabled fields remain visible in review without a navigation action. Hidden fields and removed rows have no cell link.

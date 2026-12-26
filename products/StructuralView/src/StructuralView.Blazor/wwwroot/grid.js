@@ -87,6 +87,13 @@ export function attach(root, receiver) {
         return cell && element.closest('.sv-subtable') === cell.closest('.sv-subtable') ? cell : null;
     }
     const target = e => cellAt(e.target);
+    // A change on blur can insert errors above the button between down and up.
+    // Let a real click commit the input before Blazor closes the detail.
+    // 入力確定によるエラー表示で、押下中に閉じるボタンが移動するのを防ぐ。
+    const closing = e => e.target.matches('button.sv-close-group') &&
+        e.target.closest('.sv-group-detail')?.contains(document.activeElement);
+    on('mousedown', e => { if (e.button === 0 && closing(e)) e.preventDefault(); });
+    on('click', e => { if (closing(e)) e.target.focus({preventScroll: true}); });
     on('pointerdown', e => {
         const cell = target(e);
         if (!cell || e.target.closest('button,summary,select,input[type=checkbox],label')) return clear();

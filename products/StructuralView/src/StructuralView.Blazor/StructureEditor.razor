@@ -12,10 +12,11 @@
 @{
     grid.BeginRender();
     var view = Project();
+    var stamp = (mount, revision);
     hasEmbeddedTables = view.Embedded.Count > 0;
     expanded.RemoveWhere(address => !view.Embedded.TryGetValue(address, out var parent) || !parent.Access.Focusable);
     var leaves = Options.GroupColumns.Count == 0 && view.Embedded.Count == 0 ? view.Items : Leaves(view.Items).ToList();
-    var opened = openAddress == null ? null : view.Items.Concat(view.Embedded.Values.SelectMany(t => t.Children!)).FirstOrDefault(i =>
+    var opened = openAddress == null ? null : Cells(view).FirstOrDefault(i =>
         !i.IsTable && i.Member.Address == openAddress && i.Children != null && i.Access.Focusable && !edit.IsSaving);
     if (opened == null) { openAddress = null; baseline.Clear(); }
     var sinceOpen = opened == null ? 0 : baseline.Count(opened.Member.Address,
@@ -63,9 +64,9 @@
     <div aria-live="polite" class="sv-summary">@Count(view.Items, restricted || view.Issues.Global.Any(p => !p.Warning))</div>
     @foreach (var item in errors)
     {
-        @if (item.Input?.Access.Focusable ?? item.Access.Focusable)
+        @if (CanReveal(item))
         {
-            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view)">@item.Path · @Describe(item)</button>
+            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view, stamp)">@item.Path · @Describe(item)</button>
         }
         else
         {
@@ -115,7 +116,8 @@
                 <tbody>
                 @foreach (var item in pending)
                 {
-                    <tr><th scope="row"><button type="button" @onclick="() => Reveal(item, view)">@item.Path</button></th>
+                    <tr><th scope="row"><button type="button" disabled="@(!CanReveal(item))"
+                            @onclick="() => Reveal(item, view, stamp)">@item.Path</button></th>
                         <td>@item.Before</td><td>@(item.Invalid ? Describe(item) : item.After)</td></tr>
                 }
                 @foreach (var operation in view.Operations)
@@ -312,7 +314,7 @@
         <fieldset class="sv-group-detail" @key="opened.Member.Address">
             <legend>@opened.Path @Count(children)</legend>
             <span class="sv-since-open">@Text.ChangedSinceOpen @sinceOpen</span>
-            <button type="button" class="sv-close-group" @ref="closeButton" @onclick="() => Close(opened, view)">@Text.Close</button>
+            <button type="button" class="sv-close-group" @ref="closeButton" @onclick="() => Reveal(opened, view, stamp)">@Text.Close</button>
             @foreach (var sectionItems in children.GroupBy(i => i.Style.Group ?? ""))
             {
                 @if (sectionItems.Key.Length == 0) { @DetailFields(sectionItems) }
@@ -390,11 +392,6 @@
         openAddress = item.Member.Address;
         focusClose = true;
     }
-    private void Close(Item item, Projection<T, TFields> view)
-    {
-        Reveal(item, view);
-        target = GroupId(item);
-    }
     private readonly HashSet<string> expanded = new();
     private static IEnumerable<IGrouping<(string Panel, string? Table, string? TableAddress), Item>> Panels(IEnumerable<Item> items) =>
         items.OrderBy(i => i.Style.Order).GroupBy(i => (i.Panel, i.Table, i.TableAddress));
@@ -408,6 +405,9 @@
             target = GroupId(item);
         }
     }
+    private static IEnumerable<Item> Cells(Projection<T, TFields> view) =>
+        view.Items.Concat(view.Embedded.Values.SelectMany(t => t.Children!));
+
     private static IEnumerable<Item> Leaves(IEnumerable<Item> items)
     {
         foreach (var item in items)
@@ -702,8 +702,24 @@
         if (!await JS.InvokeAsync<bool>("confirm", Text.Discard))
             context.PreventNavigation();
     }
-    private void Reveal(Item item, Projection<T, TFields> view)
+    private static bool CanReveal(Item item) => item.Input?.Access.Focusable ?? item.Access.Focusable;
+
+    private void Reveal(Item item, Projection<T, TFields> view, (int Mount, long Revision) stamp)
     {
+        // A blur can commit input just before the click. Rebind within the same
+        // draft only: a replacement draft may reuse the previous row addresses.
+        // フォーカス移動で入力が先に確定したら、同じ下書きの配置だけを追う。
+        if (stamp.Mount != mount) return;
+        if (stamp.Revision != revision)
+        {
+            view = Project();
+            var candidates = item.Children == null ? Leaves(view.Items) : Cells(view);
+            var current = candidates.FirstOrDefault(i =>
+                i.Member.Address == item.Member.Address && i.Member.Id == item.Member.Id);
+            if (current == null || (current.Children == null && !current.Pending)) return;
+            item = current;
+        }
+        if (!CanReveal(item)) return;
         var ancestor = item;
         while (ancestor.TableAddress is { } address)
         {
@@ -722,22 +738,19 @@
         ranges.Clear();
         pages.Reveal = item;
         openAddress = item.ParentAddress;
-        target = FocusId(item);
+        target = item.Children == null ? FocusId(item) : GroupId(item);
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         pages.Reveal = null;
+        // A second render can arrive during the initial clipboard module import.
+        var (id, close, requested) = (target, focusClose, revision);
+        target = null;
+        focusClose = false;
         await grid.Attach(JS, gridRoot);
-        if (focusClose)
-        {
-            focusClose = false;
-            if (openAddress != null) await closeButton.FocusAsync();
-        }
-        if (target is { } id)
-        {
-            target = null;
-            if (elements.TryGetValue(id, out var element)) await element.FocusAsync();
-        }
+        if (requested != revision) return;
+        if (close && openAddress != null) await closeButton.FocusAsync();
+        else if (id != null && elements.TryGetValue(id, out var element)) await element.FocusAsync();
     }
     private void Reset()
     {
