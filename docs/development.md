@@ -19,7 +19,7 @@
 3. 待機中は `Backlog` に戻し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。保留・親の一覧は `Backlog` に置く。独立して完了できる部分だけ子に分ける。
 4. レビュー時は `In review` にする。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、完了なら閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
 
-[GitHub 標準の状態同期](https://docs.github.com/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses#syncing-statuses-with-projects) は同名の選択肢に双方向で反映する。ボードの `Done` への移動も Issue を閉じる操作になる。状態の不一致や未設定時は Issue を確認する。優先度・対象・待機理由のラベルはそのまま絞り込みに使う。
+[GitHub 標準の状態同期](https://docs.github.com/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses#syncing-statuses-with-projects) を有効にすると、同名の選択肢に双方向で反映される。ボードの `Done` への移動も Issue を閉じる操作になる。追加・再開時に一律で `Todo` にすると、保留中の作業も候補に入るため避ける。状態の不一致や未設定時は Issue を確認する。優先度・対象・待機理由のラベルはそのまま絞り込みに使う。
 
 計画の見直しには[ロードマップ](roadmap.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
 
