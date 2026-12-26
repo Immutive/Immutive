@@ -4,7 +4,7 @@ namespace Immutive.ValueCollections;
 public static class ValueCollectionFactories
 {
     /// <summary>Creates the target immutable snapshot from the supplied span with default policies.</summary>
-    public static ValueArray<T> CreateValueArray<T>(ReadOnlySpan<T> items) => items.IsEmpty ? ValueArray<T>.Empty : new(items.ToArray());
+    public static ValueArray<T> CreateValueArray<T>(ReadOnlySpan<T> items) => items.IsEmpty ? ValueArray<T>.Empty : ValueArray<T>.FromImmutable(System.Collections.Immutable.ImmutableArray.Create<T>(items), EqualityComparer<T>.Default);
     /// <summary>Creates the target immutable snapshot from the supplied span with default policies.</summary>
     public static ValueList<T> CreateValueList<T>(ReadOnlySpan<T> items) => items.IsEmpty ? ValueList<T>.Empty : new(items.ToArray());
     /// <summary>Creates the target immutable snapshot from the supplied span with default policies.</summary>

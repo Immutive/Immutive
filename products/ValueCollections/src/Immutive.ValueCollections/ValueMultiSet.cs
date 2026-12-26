@@ -86,6 +86,13 @@ public sealed class ValueMultiSetBuilder<T>
         total = next;
     }
 
+    /// <summary>Counts in one pass. A failing source leaves its successfully counted prefix.</summary>
+    public void AddRange(IEnumerable<T> items)
+    {
+        if (items is null) throw new ArgumentNullException(nameof(items));
+        foreach (var item in items) Add(item);
+    }
+
     /// <summary>Returns a snapshot without consuming the builder.</summary>
     public ValueMultiSet<T> Build() => new(counts.ToImmutable(), total, policy);
 }
