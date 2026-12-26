@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <SV>../../products/StructuralView/src</SV>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Browser/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../ConfigurationEditor/SnapshotComparison.cs" Link="SnapshotComparison.cs" />

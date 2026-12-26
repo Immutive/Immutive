@@ -1,7 +1,6 @@
 """Offline Chromium probe. Only synthetic data and a temporary, isolated origin."""
 from contextlib import closing, contextmanager
 from functools import partial
-from hashlib import sha512
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,31 +11,13 @@ import os
 import re
 import shutil
 import sqlite3
-import tarfile
-import textwrap
 import time
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from verify import server
 
-ROOT = Path(__file__).resolve().parent
-ARCHIVE = "sqlite-wasm-3.55.0-build1.tgz"
-INTEGRITY = "2ajHNbyUy2uYQRSRJzHOV/AofeV2Cf0EuXg/3oCvlvJa7QXurx2BEn5YiDsCpnUcilXbtc178Tf5um1ZpYZ5BA=="
-
-
-def install(root):
-    archive = Path(os.environ["SQLITE_WASM_TGZ"])
-    if base64.b64encode(sha512(archive.read_bytes()).digest()).decode() != INTEGRITY:
-        raise ValueError(f"Expected @sqlite.org/{ARCHIVE}")
-    vendor = root / "sqlite"
-    vendor.mkdir()
-    with tarfile.open(archive) as source:
-        for member in source:
-            name = Path(member.name)
-            if name.parent == Path("package/dist") and name.suffix in (".js", ".mjs", ".wasm", ".md"):
-                (vendor / name.name).write_bytes(source.extractfile(member).read())
-        (vendor / "LICENSE.md").write_bytes(source.extractfile("package/LICENSE.md").read())
+from publish_storage import ROOT, install, template
 
 
 class Static(SimpleHTTPRequestHandler):
@@ -49,23 +30,16 @@ def site(folder):
     root = folder / "static" / "Immutive" / "examples" / "orders"
     shutil.copytree(ROOT / "wasm", root)
     install(root)
-    # Replay the exact schema from Store. Refuse to run if it ceases to be one raw SQL literal.
-    _, schema, _ = (ROOT / "Store.cs").read_text(encoding="utf-8").split('"""')
-    (root / "schema.sql").write_text(textwrap.dedent(schema), encoding="utf-8")
     # Seed using the real .NET 10 server. No application server remains during the OPFS checks.
     with server(folder):
         pass
     database = folder / "shop.db"
     # Only this fresh, disposable database is used as a template. Identity is per browser.
-    template = root / "catalogue.db"
-    shutil.copyfile(database, template)
-    with closing(sqlite3.connect(template)) as db, db:
-        assert db.execute("SELECT count(*) FROM orders").fetchone() == (0,)
-        db.execute("DELETE FROM database_id")
+    image = template(database, root)
+    with closing(sqlite3.connect(image)) as db:
         products = db.execute("SELECT * FROM products ORDER BY id").fetchall()
-        assert len(products) == 100_000
     (root / "products.json").write_text(json.dumps(products, ensure_ascii=False), encoding="utf-8")
-    print("Seed bytes (json/db)", (root / "products.json").stat().st_size, template.stat().st_size)
+    print("Seed bytes (json/db)", (root / "products.json").stat().st_size, image.stat().st_size)
     handler = partial(Static, directory=str(folder / "static"))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
         worker = Thread(target=http.serve_forever, daemon=True)

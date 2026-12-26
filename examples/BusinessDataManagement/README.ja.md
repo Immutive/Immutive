@@ -2,7 +2,7 @@
 
 [English](README.md) · [Configuration Editor](../ConfigurationEditor/README.ja.md) · [測定結果と制約](results.ja.md)
 
-**注文の全明細を一度に保存し、在庫を引き当てます。** 合成データ10万件から商品を探し、明細追加、変更確認、引当の取り消しを試せます。4製品の公開 API を使うローカル向け Blazor Server アプリです。
+**注文の全明細を一度に保存し、在庫を引き当てます。** 合成データ10万件から商品を探し、明細追加、変更確認、引当の取り消しを試せます。Blazor Server 版と単独で動く WebAssembly 版は、4製品の公開 API を使った同じ編集画面を共有します。
 
 ## 試す
 
@@ -40,8 +40,21 @@ python3 sessions.py  # Linux、ブラウザー6接続
 
 任意のブラウザー検査には Python の Playwright と Chromium を使います。Release ビルドを一時データベースでローカル起動します。通常の C# の不変 record を対照に、[モデル処理、SQLite 保存、画面応答](results.ja.md)を分けて評価しました。専用 CI や新製品の配布は不要です。
 
-## ブラウザーへの保存を試す
+## ブラウザーだけで注文を保存する
 
-[SQLite の保存試験](storage.ja.md)では、使い捨てのブラウザープロファイルと既存の .NET サーバーの間で合成注文を往復させます。指定版の SQLite アーカイブを手元に用意してください。注文画面とは独立した試験です。在庫の検証や複数セッションでの編集には上記の Server 版を利用します。
+[ブラウザー版](Browser/)は、再起動後も注文を端末内の SQLite に保持します。上記の SDK とランタイム、Python 3、curl を用意し、このフォルダーで実行します。指定版の SQLite アーカイブを照合し、一時フォルダーで合成商品だけの新しい DB を作ります。
 
-サーバーは版番号が符号付き64ビット整数の上限に達すると、保存を停止します。登録済みの注文は引き続き読めます。新規作成、更新、削除、履歴からの復元で版番号が一周したり、保存済みの注文が変わったりすることはありません。
+```sh
+dotnet build -c Release
+dotnet publish Browser -c Release -o Browser/bin/site
+export SQLITE_WASM_TGZ="$(mktemp)"
+curl -fsSL https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/sqlite-wasm-3.55.0-build1.tgz -o "$SQLITE_WASM_TGZ"
+python3 publish_storage.py
+python3 -m http.server 5264 --bind 127.0.0.1 --directory Browser/bin/site/wwwroot
+```
+
+Chromium で[ブラウザー版](http://127.0.0.1:5264/)を開き、合成データで上記の注文を試してください。再読み込み後も注文と引当数は残り、下書きと操作履歴は消えます。
+
+HTTPS またはループバック接続、OPFS、Web Locks が必要です。同じ配信元で開けるのは1タブです。使用中と表示されたら、先に開いたタブを閉じて再読み込みします。サイトデータの消去やブラウザーの容量管理で注文が失われる場合があります。複数端末への同期は行いません。複数セッションでの編集には Server 版を使います。どちらも符号付き64ビットの版番号上限では注文の読み取りだけが可能です。
+
+Playwright と Chromium を用意し、`python3 verify_browser.py` でサブパスからの起動、保存失敗、起動後のオフライン再試行、再起動を検査できます。[保存試験と実測](storage.ja.md)に DB の往復と比較の制約をまとめました。

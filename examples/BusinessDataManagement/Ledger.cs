@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Microsoft.Data.Sqlite;
 
 namespace BusinessDataManagement;
 
@@ -69,7 +68,7 @@ internal sealed record OrderPage(Order[] Rows, int Index, int Pages)
 }
 
 // Each browser circuit has a private cursor. SQLite arbitrates between writers.
-internal sealed class Ledger
+internal sealed partial class Ledger
 {
     private sealed record Change(long Key, Book Before, Book After);
     internal bool Conflict { get; private set; }
@@ -93,14 +92,14 @@ internal sealed class Ledger
     internal Ledger(Store store)
     {
         this.store = store;
-        (Current, Version) = store.Read(out _);
+        (Current, Version) = store.Initial();
     }
 
-    internal string? Reload(long id)
+    internal async ValueTask<string?> ReloadAsync(long id)
     {
         try
         {
-            var (book, version) = store.Read(out _);
+            var (book, version) = await store.ReloadAsync();
             if (id != 0 && (!Current.Orders.TryGetValue(id, out var original) || original != book.Orders.GetValueOrDefault(id)))
                 return "This order changed or was deleted. Copy your edits before refreshing the browser.";
             (Current, Version, Selected) = (book, version, id);
@@ -109,11 +108,11 @@ internal sealed class Ledger
             Conflict = false;
             return null;
         }
-        catch (SqliteException) { return Unavailable; }
+        catch (Exception failure) when (Store.Unavailable(failure)) { return Unavailable; }
         catch (InvalidDataException e) { return e.Message; }
     }
 
-    internal string? Save(long id, Draft draft)
+    internal async ValueTask<string?> SaveAsync(long id, Draft draft)
     {
         if (id != 0 && !Current.Orders.ContainsKey(id)) return "Order not found.";
         if (id == 0 && Version == long.MaxValue) return Exhausted;
@@ -122,22 +121,22 @@ internal sealed class Ledger
         if (error != null) return error;
         if (Current.Orders.GetValueOrDefault(id) == next.Orders[id])
         {
-            try { if (!store.IsCurrent(Version)) return Stale(); }
-            catch (SqliteException) { return Unavailable; }
+            try { if (!await store.IsCurrentAsync(Version)) return Stale(); }
+            catch (Exception failure) when (Store.Unavailable(failure)) { return Unavailable; }
             catch (InvalidDataException e) { return e.Message; }
             Selected = id;
             return null;
         }
-        return Record(id, next);
+        return await RecordAsync(id, next);
     }
 
-    internal string? Delete(long id) =>
-        Current.Orders.ContainsKey(id) ? Record(id, Current.Without(id)) : "Order not found.";
+    internal async ValueTask<string?> DeleteAsync(long id) =>
+        Current.Orders.ContainsKey(id) ? await RecordAsync(id, Current.Without(id)) : "Order not found.";
 
-    private string? Record(long id, Book next)
+    private async ValueTask<string?> RecordAsync(long id, Book next)
     {
         var change = new Change(id, Current, next);
-        if (Publish(id, next) is { } error) return error;
+        if (await PublishAsync(id, next) is { } error) return error;
         changes.RemoveRange(cursor, changes.Count - cursor);
         changes.Add(change);
         if (changes.Count > 20) changes.RemoveAt(0);
@@ -145,25 +144,25 @@ internal sealed class Ledger
         return null;
     }
 
-    internal string? Move(int delta)
+    internal async ValueTask<string?> MoveAsync(int delta)
     {
         if (!(delta == -1 && CanUndo || delta == 1 && CanRedo)) return "No saved change.";
         var change = changes[delta < 0 ? cursor - 1 : cursor];
-        if (Publish(change.Key, delta < 0 ? change.Before : change.After) is { } error) return error;
+        if (await PublishAsync(change.Key, delta < 0 ? change.Before : change.After) is { } error) return error;
         cursor += delta;
         return null;
     }
 
-    private string? Publish(long id, Book next)
+    private async ValueTask<string?> PublishAsync(long id, Book next)
     {
         // Reject before SQLite promotes version + 1 to REAL and invalidates future reads.
         if (Version == long.MaxValue) return Exhausted;
         try
         {
-            if (!store.Write(Version, id, next))
+            if (!await store.WriteAsync(Version, id, next))
                 return Stale();
         }
-        catch (SqliteException) { return Unavailable; }
+        catch (Exception failure) when (Store.Unavailable(failure)) { return Unavailable; }
         Version++;
         Current = next;
         Selected = next.Orders.ContainsKey(id) ? id : 0;

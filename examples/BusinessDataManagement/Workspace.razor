@@ -9,10 +9,14 @@
     <div class="bar">
         <img alt="" width="30" height="30" src="immutive.png" /><strong>Immutive</strong>
         <span>Business Data Management</span>
-        <span class="local">Local · SQLite</span>
+        <span class="local" role="status">@(Busy ? "Updating…" : "Local · SQLite")</span>
     </div>
 </header>
-<main>
+<main inert="@(Busy ? "" : null)" aria-busy="@(Busy ? "true" : "false")">
+    @if (OperatingSystem.IsBrowser())
+    {
+        <p>Use sample data only. Orders are stored in this browser (OPFS). Open one tab at a time. Clearing site data deletes your orders.</p>
+    }
     <div class="line title">
         <h1>Orders &amp; inventory</h1>
         <div class="line">
@@ -70,7 +74,7 @@
                             <tr @key="p.Id">
                                 <td>@p.Name<small>#@p.Id · @Catalog.Groups[p.Group]</small></td>
                                 <td>@Money(p.Price)</td><td>@available</td>
-                                <td><button disabled="@(!CanAdd(p) || edit.Fields.Lines.Count == Book.Limit || edit.IsSaving)"
+                                <td><button disabled="@(!CanAdd(p) || edit.Fields.Lines.Count == Book.Limit || Busy)"
                                     aria-label="Add product @p.Id" @onclick="() => Add(p.Id)">+ Add</button></td>
                             </tr>
                         }
@@ -119,20 +123,20 @@
             @if (ledger.Conflict)
             {
                 <div class="line">
-                    <button id="refresh-stock" disabled="@edit.IsSaving" @onclick="Reload">Reload stock</button>
+                    <button id="refresh-stock" disabled="@Busy" @onclick="Reload">Reload stock</button>
                     <small>Keep the draft if the order is unchanged. Clears saved history.</small>
                 </div>
             }
             <div class="line">
-                <button id="draftUndo" disabled="@(!edit.CanUndo)" @onclick="() => edit.Undo()">Undo edit</button>
-                <button id="draftRedo" disabled="@(!edit.CanRedo)" @onclick="() => edit.Redo()">Redo edit</button>
+                <button id="draftUndo" disabled="@(Busy || !edit.CanUndo)" @onclick="() => { if (!Busy) edit.Undo(); }">Undo edit</button>
+                <button id="draftRedo" disabled="@(Busy || !edit.CanRedo)" @onclick="() => { if (!Busy) edit.Redo(); }">Redo edit</button>
                 @if (edit.Fields.Lines.Count > 0)
                 {
                     int key = selected;
-                    <select aria-label="Line to remove" @bind="selected">
+                    <select aria-label="Line to remove" disabled="@Busy" @bind="selected">
                         @foreach (int id in edit.Fields.Lines.Keys()) { <option value="@id">Line @id</option> }
                     </select>
-                    <button id="remove" @onclick="() => Remove(key)">Remove</button>
+                    <button id="remove" disabled="@Busy" @onclick="() => Remove(key)">Remove</button>
                 }
             </div>
             <StructureEditor @key="edit" Session="@edit" Layout="@(layout)" Culture="@Us" Language="@Us" OnCommit="@Commit" />
@@ -159,7 +163,9 @@
     private string text = "", notice = "";
     private Sort sort;
     private bool inStock;
-    private bool Dirty => edit.HasChanges || edit.HasInvalidInput || edit.IsSaving;
+    private bool pending;
+    private bool Busy => pending || edit.IsSaving;
+    private bool Dirty => Busy || edit.HasChanges || edit.HasInvalidInput;
 
     protected override void OnInitialized()
     {
@@ -176,10 +182,23 @@
         if (!Dirty && number > 0) Browse(number - 1);
     }
 
-    private void Reload()
+    // EditSession owns the save lock. Guard the other database operations across awaits.
+    private async Task<bool> Update(Func<ValueTask<string?>> operation)
     {
-        if (edit.IsSaving || !ledger.Conflict) return;
-        if (ledger.Reload(order) is { } error) { notice = error; return; }
+        if (Busy) return false;
+        pending = true;
+        try
+        {
+            if (await operation() is not { } error) return true;
+            notice = error;
+            return false;
+        }
+        finally { pending = false; }
+    }
+
+    private async Task Reload()
+    {
+        if (!ledger.Conflict || !await Update(() => ledger.ReloadAsync(order))) return;
         Browse(orders.Index);
         Search(page.Index);
         edit.Refresh();
@@ -209,8 +228,12 @@
         edit.EnableHistory(30);
         edit.ValidateWith(Validate);
         edit.Changed += Refresh;
-        layout = new EditorLayout<Draft> { Tabs = false, PageSize = 8 }
-            .Field(Draft.StructureFields.Lines.All().Product, new(Label: "SKU", Template: ProductCell));
+        layout = new EditorLayout<Draft>
+        {
+            Tabs = false, PageSize = 8,
+            // A queued change can arrive after the workspace becomes inert.
+            Access = _ => new(pending ? EditMode.Disabled : EditMode.Editable)
+        }.Field(Draft.StructureFields.Lines.All().Product, new(Label: "SKU", Template: ProductCell));
         notice = "";
     }
 
@@ -234,7 +257,7 @@
 
     private void Add(int id)
     {
-        if (edit.IsSaving || edit.Fields.Lines.Count >= Book.Limit) return;
+        if (Busy || edit.Fields.Lines.Count >= Book.Limit) return;
         selected = nextId++;
         edit.Fields.Lines.Add(new(selected, id, 1));
         notice = "";
@@ -242,7 +265,7 @@
 
     private void Remove(int id)
     {
-        if (!edit.IsSaving && selected == id && edit.Fields.Lines.Keys().Contains(id)) edit.Fields.Lines.Remove(id);
+        if (!Busy && selected == id && edit.Fields.Lines.Keys().Contains(id)) edit.Fields.Lines.Remove(id);
     }
 
     private IEnumerable<EditProblem> Validate(DraftStructureEditing.Fields0 f)
@@ -288,35 +311,34 @@
         return Money(cents);
     }
 
-    private Task<Draft?> Commit(Draft draft, CancellationToken token)
+    private async Task<Draft?> Commit(Draft draft, CancellationToken token)
     {
-        if (token.IsCancellationRequested) return Task.FromResult<Draft?>(null);
-        if (ledger.Save(order, draft) is { } error)
+        if (pending || token.IsCancellationRequested) return null;
+        if (await ledger.SaveAsync(order, draft) is { } error)
         {
             notice = error;
-            return Task.FromResult<Draft?>(null);
+            return null;
         }
         Browse(order == 0 ? 0 : orders.Index);
         order = ledger.Selected;
         notice = $"Order #{order} saved.";
         Search(page.Index);
-        return Task.FromResult<Draft?>(draft);
+        return draft;
     }
 
-    private void Delete(long target)
+    private async Task Delete(long target)
     {
         if (Dirty || order == 0 || order != target) return;
-        if (ledger.Delete(order) is { } error) { notice = error; return; }
+        if (!await Update(() => ledger.DeleteAsync(target))) return;
         Open(0);
         Browse(orders.Index);
         Search(page.Index);
         notice = "Order deleted. Undo save restores it.";
     }
 
-    private void History(int step)
+    private async Task History(int step)
     {
-        if (Dirty) return;
-        if (ledger.Move(step) is { } error) { notice = error; return; }
+        if (Dirty || !await Update(() => ledger.MoveAsync(step))) return;
         Open(ledger.Selected);
         Browse(orders.Index);
         Search(page.Index);
