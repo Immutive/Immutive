@@ -86,6 +86,18 @@ class Publication(unittest.TestCase):
                 production.verify(self.target)
             path.unlink()
 
+    def test_search_requires_a_staged_app_in_the_requested_language_on_main(self):
+        self.build()
+        path = self.target / "catalog.ja.json"
+        rows = assemble.read(path)
+        app = next(r for r in rows if r[3].startswith("examples/"))
+        for channel, url in (("stable", app[3]), ("dev", app[3].replace("lang=ja", "lang=en")),
+                             ("dev", "examples/unknown/?lang=ja"), ("dev", "examples/configuration-editor/app.js")):
+            with self.subTest(channel=channel, url=url), self.assertRaisesRegex(ValueError, "Only main|Mixed search"):
+                app[2:4] = channel, url
+                self.reindex(path, json.dumps(rows))
+                production.verify(self.target)
+
     def test_reject_reindexed_wasm_not_matching_boot_manifest(self):
         self.build()
         self.reindex(self.target / "examples/configuration-editor/_framework/System.wasm", "modified")

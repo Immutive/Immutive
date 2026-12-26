@@ -3,13 +3,18 @@
 @using Immutive.StructuralView.Blazor
 @using Immutive.StructuralView.Editing
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 @implements IDisposable
 
 <div lang="@culture.Name">
 <header><div class="line">
-    <img width="30" height="30" src="immutive.png" alt="" /><strong>Immutive</strong>
-    <span>Configuration Editor</span>
-    <button id="language" @onclick="Switch">@L("日本語", "English")</button>
+    <a class="brand" href="@Examples" aria-label="@L("Immutive examples", "Immutive の実例に戻る")">
+        <img width="30" height="30" src="immutive.png" alt="" /><strong>Immutive</strong>
+    </a>
+    <span>@L("Configuration Editor", "設定エディター")</span>
+    <button id="language" lang="@L("ja", "en")" @onclick="Switch">@L("日本語", "English")</button>
 </div></header>
 <main>
     <div class="line">
@@ -25,8 +30,20 @@
             <a id="export" href="@download" download="workers.json">@L("Export JSON", "JSON 書出")</a>
         </div>
     </div>
-    <p>@L("Assign slots to each queue. Save applies all edits together. Export a file to keep your settings after reload.",
-        "キューごとに枠を割り当てます。保存すると変更がまとめて反映されます。再読み込み後も使うには JSON を書き出してください。")</p>
+    <div class="guide">
+        <strong>@L("Try a capacity limit", "同時に処理できる枠数を変えてみる")</strong>
+        @L("Change Capacity from 10 to 7 and press Tab. The two queues need 8 slots, so you can’t save yet. Set Capacity to 8, select Review to compare 10 with 8, then save.",
+            "「上限」を 10 から 7 に変えて入力欄を離れます。2 つのキューで計 8 枠を使うため、まだ保存できません。上限を 8 に直し、「変更確認」で 10 から 8 への変更を見てから保存します。")
+        <details>
+            <summary>@L("How Immutive checks the settings", "Immutive が設定を検証する仕組み")</summary>
+            <p>@L("Invariants checks the total against the limit. StructuralView builds the form and grid from C# types and shows errors and changes before you save.",
+                "Invariants が割り当て合計と上限の関係を検査します。StructuralView が C# の型からフォームと表を作り、エラーと保存前の差分を表示します。")</p>
+            <p>@L("Immutability checks the model at build time. ValueCollections compares queues by value and order so identical settings don’t add a history entry.",
+                "Immutability がモデルの不変性をビルド時に検査します。ValueCollections がキューの値と順序を比較するため、同じ設定は保存履歴に重複しません。")</p>
+        </details>
+    </div>
+    <p>@L("Use sample data. Reloading resets the editor. Export JSON to keep your saved settings.",
+        "サンプルデータで試してください。再読み込みで初期状態に戻ります。保存済みの設定を残すには JSON を書き出してください。")</p>
     <div role="status" id="result">@(busy ? L("Reading file…", "読込中…") : notice)</div>
     <div class="workspace">
         <section inert="@(busy ? "" : null)" aria-busy="@(busy ? "true" : "false")">
@@ -47,6 +64,13 @@
                 <button id="down" disabled="@(position >= rows.Count - 1)" @onclick="() => Move(target, 1)">@L("Move down", "下へ")</button>
                 <button id="remove" disabled="@(rows.Count == 1)" @onclick="() => Remove(target)">@L("Remove", "削除")</button>
             </div>
+            <p class="review-tip" role="status">
+                @(Dirty
+                    ? L("Select a field to return to its editor. Invalid entries show the error in the After column.",
+                        "項目名を選ぶと編集に戻ります。入力に問題がある場合は「変更後」にエラーを表示します。")
+                    : L("No changes yet. Return to editing and change Capacity to compare the values.",
+                        "変更はありません。「編集に戻る」を選んで上限を変更すると、差分を確認できます。"))
+            </p>
             <StructureEditor @key="edit" Session="@edit" Language="@culture" Culture="@culture" Layout="@Layout()" OnCommit="@Commit" />
         </section>
         <aside>
@@ -89,7 +113,15 @@
     private CultureInfo culture => CultureInfo.GetCultureInfo(ja ? "ja-JP" : "en-US");
     private string L(string en, string jp) => ja ? jp : en;
 
-    protected override void OnInitialized() => Open();
+    private string Examples =>
+        (Navigation.BaseUri.EndsWith("/examples/configuration-editor/", StringComparison.Ordinal)
+            ? "../../" : "https://immutive.github.io/Immutive/") + L("#examples", "ja/#examples");
+
+    protected override void OnInitialized()
+    {
+        ja = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)["lang"] == "ja";
+        Open();
+    }
     private void Open()
     {
         if (edit != null) edit.Changed -= Refresh;
@@ -116,7 +148,13 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void Switch() { ja = !ja; notice = ""; edit.Refresh(); }
+    private async Task Switch()
+    {
+        ja = !ja;
+        notice = "";
+        edit.Refresh();
+        await JS.InvokeVoidAsync("setAppLanguage", ja);
+    }
 
     private void Add()
     {

@@ -1,4 +1,5 @@
 """Check what every generation path consumes, independently of browser screenshots."""
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -63,9 +64,28 @@ class DesignTests(unittest.TestCase):
                     html = (site / index).read_text(encoding="utf-8")
                     self.assertEqual(bool(staged), 'href="#examples"' in html)
                     self.assertEqual(bool(staged), 'id="examples"' in html)
+                    lang = "ja" if prefix else "en"
+                    results = json.loads((site / f"catalog.{lang}.json").read_bytes())
                     for slug, source in paths.items():
-                        self.assertEqual(slug in staged, f'href="{prefix}examples/{slug}/"' in html)
+                        url = f"examples/{slug}/?lang={lang}"
+                        self.assertEqual(slug in staged, f'href="{prefix}{url}"' in html)
+                        self.assertEqual(int(slug in staged), sum(row[2:4] == ["dev", url] for row in results))
                         self.assertEqual(slug in staged, f"/blob/main/examples/{source}/{readme}" in html)
+
+    def test_one_local_version_list_per_task(self):
+        with tempfile.TemporaryDirectory() as name:
+            site = Path(name)
+            versions = {p: {"versions": ["next"]} for p in views.PRODUCTS}
+            versions["StructuralView"]["versions"] = ["1.0.1", "1.0.0", "1.0.0-alpha.1", "next"]
+            views.render(site, views.PRODUCTS[1:], versions=versions, commit="a"*40)
+            for locale in ("", "ja/"):
+                html = (site / locale / "index.html").read_text(encoding="utf-8")
+                self.assertIn('id="versions"', html)  # discovery fallback on archived pages
+                self.assertIn('id="libraries"', html)
+                task = html.split('id="StructuralView"')[1].split('id="Invariants"')[0]
+                for path in ("v/1.0.1", "v/1.0.0", "v/1.0.0-alpha.1", "next"):
+                    self.assertIn(f'StructuralView/{path}/{locale}"', task)
+                self.assertEqual(1, html.count("<details class=\"versions\""))
 
     def test_contrast(self):
         # WCAG 2.2 relative luminance for the normal text and status pairs we own.

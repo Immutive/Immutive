@@ -15,7 +15,7 @@ header span { border-left: var(--border); margin-left: var(--space-2); padding-l
 h1, h2, .metric { color: var(--ink); margin: var(--space-2) 0; line-height: var(--heading) }
 h1 { font-size: var(--title); letter-spacing: -.04em }
 h2 { font-size: 19px }
-main > p { font-size: var(--text); color: var(--muted); margin: 0 0 var(--space-5) }
+main > p { font-size: var(--small); color: var(--muted); margin: 0 0 var(--space-4) }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 295px; gap: var(--space-8); align-items: start; border-top: var(--border); padding-top: var(--space-4) }
 aside { padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); background: var(--soft); overflow-wrap: anywhere }
 .metric { color: var(--blue); font-size: 30px; font-weight: var(--bold); font-variant-numeric: tabular-nums }
@@ -26,11 +26,11 @@ aside details { border-block: var(--border); padding: var(--space-3) 0; margin-b
 summary { cursor: pointer; font-weight: var(--semibold) }
 .hint { margin-bottom: 0; color: var(--muted); font-size: var(--small) }
 .rows { margin-top: var(--space-3) }
-button, select, .upload, a { display: inline-block; font: inherit; background: var(--paper); cursor: pointer;
+button, select, .upload, #export { display: inline-block; font: inherit; background: var(--paper); cursor: pointer;
   color: var(--ink); border: 1px solid var(--control-line); border-radius: var(--radius);
   text-decoration: none; padding: 6px 11px; min-height: 36px }
-a { background: var(--blue); color: var(--paper); border-color: var(--blue); font-weight: var(--semibold) }
-a:hover { background: var(--pressed) }
+#export { background: var(--blue); color: var(--paper); border-color: var(--blue); font-weight: var(--semibold) }
+#export:hover { background: var(--pressed) }
 button:enabled:hover, .upload:hover { background: var(--hover); color: var(--pressed) }
 :focus-visible, .upload:focus-within { outline: 3px solid var(--focus); outline-offset: 2px }
 :disabled, .upload:has(:disabled) { opacity: .55; cursor: default }
@@ -40,15 +40,17 @@ button:enabled:hover, .upload:hover { background: var(--hover); color: var(--pre
 .sv-editor fieldset { border-color: var(--line) }
 .sv-editor .capacity input { width: 7em }
 .sv-editor .sv-grid-help { font-size: var(--small); color: var(--muted) }
+.review-tip { display: none; margin: var(--space-3) 0; color: var(--muted) }
+.review-tip:has(+ .sv-editor .sv-review[aria-pressed="true"]) { display: block }
+.sv-editor:not(:has(.sv-diff tbody tr)) :is(.sv-report, .sv-diff) { display: none }
 @media (max-width: 920px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: var(--space-3) }
 }
 @media (max-width: 700px) {
-  header span { display: none }
+  header span { font-size: var(--small); padding-left: var(--space-2); margin-left: 0 }
   main, header > div { padding: var(--space-3) }
   main > .line > :last-child { margin: 0 0 var(--space-3) }
   .sv-editor .sv-fields { grid-template-columns: minmax(0, 1fr) }
-  main > p { font-size: var(--label) }
   .sv-editor .sv-table th:nth-child(4) { width: 24% }
   .sv-editor .sv-table th:nth-child(3) { width: 42% }
 }

@@ -283,23 +283,18 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, n
         home = rel + locale or "./"
         info = product_info(lang)
         reference.render(site, lang, next_commits["ValueCollections"])
-        catalog.write_catalog(site, lang, info, versions)
-        choices, products, badges = {}, {}, {}
+        apps = example_apps.routes(site, lang)
+        catalog.write_catalog(site, lang, info, versions, apps)
+        choices, products = {}, {}
         for name in PRODUCTS:
             root = catalog.product_root(site, name)
             if not root.startswith("https:"):
                 root = rel + root
-            entries = [(root + catalog.prefix(v) + locale, v) for v in versions[name]["versions"]]
-            choices[name] = " · ".join(link(url, catalog.description(lang, v)) for url, v in entries)
-            products[name], default = entries[0]
-            badges[name] = catalog.badge(lang, default)
+            choices[name] = [(root + catalog.prefix(v) + locale, v) for v in versions[name]["versions"]]
+            products[name] = choices[name][0][0]
         demo = products["StructuralView"] + "playground/"
-        apps = {name: f"{rel}examples/{slug}/" for slug, name in example_apps.PROJECTS.items()
-                if (site / "examples" / slug / "index.html").is_file()}
-        body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, badges, apps)
-        body += '<details id="versions"><summary>' + ("製品と版を選ぶ" if ja else "Browse by product and version") + "</summary><dl>"
-        body += "".join(f"<div><dt>{name}</dt><dd>{links}</dd></div>" for name, links in choices.items())
-        body += "</dl></details>" + landing.examples(lang, apps) + "</main>" + footer(lang, home)
+        body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, choices, apps)
+        body += landing.examples(lang, apps, rel) + "</main>" + footer(lang, home)
         page = document(lang, rel, "不変なモデルを扱う .NET ライブラリ" if ja else ".NET libraries for immutable models", body)
         dest = site / locale
         dest.mkdir(exist_ok=True)

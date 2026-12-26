@@ -24,6 +24,12 @@ STORAGE = {"storage/" + name for name in (
     "sqlite/index.mjs", "sqlite/LICENSE.md", "sqlite/sqlite3.wasm", "sqlite/sqlite3-opfs-async-proxy.js",
     "sqlite/sqlite3-worker1-promiser.mjs", "sqlite/sqlite3-bundler-friendly-CKJF5XEn.mjs")}
 ENTRY = {CONFIG: {"editor.css", "upload.js"}, ORDERS: {"business.css"} | STORAGE}
+APP_UI = {"app.css", "app.js"}
+
+
+def routes(site, lang):
+    return {name: f"examples/{slug}/?lang={lang}" for slug, name in PROJECTS.items()
+            if (site / "examples" / slug / "index.html").is_file()}
 
 
 def require(ok, message):
@@ -88,7 +94,11 @@ def verify(site, files):
         folder = "examples/" + slug + "/"
         root = site / folder
         require((root / "index.html").is_file(), f"missing {slug}")
-        expected.update(folder + key for key in COMMON | ENTRY[slug] | runtime(root, project))
+        assets = COMMON | ENTRY[slug] | runtime(root, project)
+        # Snapshots predating bilingual examples have neither shared asset.
+        if 'src="app.js"' in (root / "index.html").read_text(encoding="utf-8"):
+            assets.update(APP_UI)
+        expected.update(folder + key for key in assets)
     actual = {name for name in files if name.startswith("examples/")}
     require(expected == actual, f"unexpected files {sorted(actual ^ expected)[:5]}")
     check_catalogue(site / "examples" / ORDERS / "storage/catalogue.db")
@@ -122,7 +132,7 @@ def publish(site):
 
 
 def stage(source, dest, slug):
-    for key in COMMON | ENTRY[slug] | runtime(source, PROJECTS[slug]):
+    for key in COMMON | APP_UI | ENTRY[slug] | runtime(source, PROJECTS[slug]):
         path = source / key
         require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(source.resolve()), key)
         target = dest / key

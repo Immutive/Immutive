@@ -6,6 +6,10 @@
 
 ## Try it
 
+[Open orders in your browser](https://immutive.github.io/Immutive/examples/business-data-management/?lang=en). On your first visit, add product #1 and set Quantity to 41. Only 40 are available, so you cannot save. Change the quantity to 1 and save to see 39 left in stock. Orders stay in this browser. Use sample data only and open one tab at a time.
+
+## Run locally
+
 Use the full repository, SDK 11.0.101 and ASP.NET Core 10. In this folder run the following command.
 
 ```sh
@@ -13,6 +17,8 @@ dotnet run -c Release --urls http://127.0.0.1:5263
 ```
 
 Open [the local app](http://127.0.0.1:5263). First launch creates `inventory.db` here. Set `InventoryPath` to a new file in a writable folder for another dataset. Use a dedicated file and trusted local clients. This example has no authentication or user isolation.
+
+Both hosts open in English by default. Append `?lang=ja` for Japanese or `?lang=en` for English. The language button preserves the draft, validation and history. Product and customer names stay as entered.
 
 1. Search by part of a name or an exact SKU (1 or #1). Filter by category and availability, sort by price, or jump to a page. Expand **Available** for subtotals over all matching products. Values are US dollars, stored in cents.
 2. With a fresh database, add SKU 1 twice. Change the quantities to 13 and 28. The two lines need 41 units but only 40 are free. Change 28 to 27 and open **Review**. Return to the editor and **Save**. Free stock becomes zero.

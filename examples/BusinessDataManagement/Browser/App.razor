@@ -1,15 +1,16 @@
+@inject NavigationManager Navigation
 @inject BrowserStorage Storage
 
 @if (error != null)
 {
     <main>
-        <h1>Orders &amp; inventory</h1>
-        <p id="storage-error" role="alert">@error</p>
+        <h1>@(ja ? "注文と在庫" : "Orders & inventory")</h1>
+        <p id="storage-error" role="alert">@OrderText.Error(error, ja)</p>
     </main>
 }
 else if (Storage.Current == null)
 {
-    <main id="startup-status" role="status">Opening local storage and loading 100,000 products…</main>
+    <main id="startup-status" role="status">@(ja ? "保存領域を開き、商品 10 万件を読み込んでいます…" : "Opening local storage and loading 100,000 products…")</main>
 }
 else
 {
@@ -17,6 +18,7 @@ else
 }
 
 @code {
+    private bool ja => OrderText.Japanese(Navigation.Uri);
     private string? error;
 
     protected override async Task OnInitializedAsync()

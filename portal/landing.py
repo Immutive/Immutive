@@ -49,7 +49,17 @@ def task_icon(name):
             f'stroke-linejoin="round">{drawings[name]}</svg>')
 
 
-def start(lang, home, other, info, products, demo, badges, apps):
+def version_links(lang, name, entries):
+    badge = catalog.badge(lang, entries[0][1])
+    if len(entries) == 1:
+        return badge
+    label = f"{name} の版を選ぶ" if lang == "ja" else f"Choose a {name} version"
+    links = "".join(link(url, catalog.description(lang, version)) for url, version in entries)
+    return f"""<details class="versions"><summary><span class="sr">{label} </span>{badge}</summary>
+<div class="version-links">{links}</div></details>"""
+
+
+def start(lang, home, other, info, products, demo, choices, apps):
     def t(ja, en):
         return ja if lang == "ja" else en
 
@@ -57,14 +67,13 @@ def start(lang, home, other, info, products, demo, badges, apps):
                 "Immutable models <span>for .NET</span>")
     intro = t("元の値を残したままデータを編集し、どこが変わったかを確認できます。",
               "Edit data without losing the original, then see exactly what changed.")
-    jump = link("#examples", t("実例", "Examples")) if apps else ""
+    jump = link("#examples", t("設定と注文の例", "Sample apps")) if apps else ""
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
-        badge = badges[name]
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
-<div class="destination">{badge}{link(href, name, True)}</div></div>""")
+<div class="destination">{link(href, name, True)}{version_links(lang, name, choices[name])}</div></div>""")
     combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。",
                 "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed.")
     return f"""{header(lang, home, other, products=products, playground=demo)}
@@ -83,12 +92,12 @@ def start(lang, home, other, info, products, demo, badges, apps):
 <div class="output"><span><code>True</code> {t("同じ並び","Same sequence")}</span>
 <span><code>False</code> {t("2 つ目が 2 → 3","Second ID 2 → 3")}</span></div></figure>
 </section>
-<section class="chooser" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
+<section class="chooser" id="versions" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
 {"".join(entries)}
 <p class="together">{combine}</p></section>"""
 
 
-def examples(lang, apps):
+def examples(lang, apps, rel):
     if not apps:
         return ""
 
@@ -97,23 +106,30 @@ def examples(lang, apps):
 
     descriptions = {
         "ConfigurationEditor": (
-            "Configuration Editor", t("設定を編集", "Open editor"),
-            t("キューごとの割り当てと全体の上限を変更し、差分を確認できます。設定を残すには、再読み込みの前に JSON を書き出してください。",
-              "Adjust queue limits and review the changes. Export JSON to keep your settings after reload.")),
+            t("設定の変更前と変更後を比べる", "Compare draft and saved settings"),
+            t("設定を開く", "Open editor"),
+            t("上限を 10 から 7 に下げると、割り当て済みの 8 枠を下回り、保存できません。8 に直して「変更確認」を押すと、変更前の 10 と変更後の 8 が並びます。",
+              "Lower capacity from 10 to 7. With 8 slots assigned, you can’t save. Set capacity to 8 and select Review to see 10 and 8 side by side."),
+            t("再読み込みで設定が消えます。残すには JSON を書き出してください。",
+              "Export JSON to keep saved settings after a reload.")),
         "BusinessDataManagement": (
-            "Business Data Management", t("注文を編集", "Open orders"),
-            t("10 万件の商品から選び、注文の保存と同時に在庫を引き当てます。画面は英語です。注文はブラウザー内（OPFS）に保存されます。1 つのタブで開いてください。",
-              "Choose from 100,000 products and reserve stock when you save an order. The app runs in English only. Orders stay in this browser (OPFS). Open one tab at a time.")),
+            t("在庫を超える注文を防ぐ", "Prevent orders that exceed stock"),
+            t("注文を開く", "Open orders"),
+            t("商品を追加し、在庫より多い数量を入力します。エラーの出たセルを直して保存すると、注文した分だけ在庫が減ります。",
+              "Add a product and enter more units than are available. Correct the highlighted quantity and save. Available stock drops by the quantity ordered."),
+            t("注文はこのブラウザーに保存されます。1 つのタブで開いてください。",
+              "Orders stay in this browser. Open one tab at a time.")),
     }
     rows = []
     for name, url in apps.items():
-        title, action, summary = descriptions[name]
+        title, action, summary, storage = descriptions[name]
         readme = f"{catalog.REPO}/blob/main/examples/{name}/" + t("README.ja.md", "README.md")
         server = link(readme, t("Blazor Server 版の手順", "Blazor Server setup"), True)
-        rows.append(f'''<article><div><h3>{title}</h3><p>{summary}</p></div>
-<div class="start-links"><a class="button" href="{escape(url)}">{brand.icon("play",16)}{action}</a>{server}</div></article>''')
+        rows.append(f'''<article><div><span class="app-name">{catalog.APP_NAMES[name]}</span>
+<h3>{title}</h3><p>{summary}</p><p class="storage">{storage}</p></div>
+<div class="start-links"><a class="button" href="{escape(rel+url)}">{brand.icon("play",16)}{action}</a>{server}</div></article>''')
     return f'''<section class="examples" aria-labelledby="examples">
-<h2 id="examples">{t("アプリで試す", "Example apps")} {catalog.badge(lang, "next")}</h2>
-<p>{t("合成データだけでお試しください。実際のデータや秘密情報は入力しないでください。",
-      "Use synthetic data only. Do not enter real data or secrets.")}</p>
+<h2 id="examples">{t("サンプルアプリで編集と検証を試す", "Try editing and validation in sample apps")} {catalog.badge(lang, "next")}</h2>
+<p>{t("ブラウザーですぐに操作できます。サンプルデータを使い、実際のデータや秘密情報は入力しないでください。",
+      "Run these apps in your browser with sample data. Do not enter real data or secrets.")}</p>
 {"".join(rows)}</section>'''

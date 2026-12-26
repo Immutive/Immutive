@@ -13,6 +13,8 @@ Build the bilingual index and four product sites under `/Immutive/`. Keep deploy
 
 ## Try the two browser examples
 
+Each product name opens the default version. The adjacent version label expands that product’s version list. Both `#versions` and `#libraries` lead to this list. App links and search results carry the selected language in `?lang=ja` or `?lang=en`. The examples share [language switching](../examples/app.js) and [styles for guides and comparisons](../examples/app.css).
+
 The Pages build publishes both apps from its own checkout. Switching or restoring a product version leaves these apps alone. To preview them without the product archives, install the SDKs and Playwright described below and run these commands from the repository root.
 
 ```sh

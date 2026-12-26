@@ -1,0 +1,16 @@
+/* Shared by the two interactive examples in Server and WebAssembly. */
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none }
+.brand:hover strong, .guide summary { color: var(--blue) }
+.guide { line-height: var(--reading); margin-bottom: var(--space-2) }
+.guide strong { color: var(--ink); margin-right: var(--space-2) }
+.guide summary { width: fit-content; cursor: pointer; font-weight: var(--semibold) }
+.guide p { margin: var(--space-1) 0; max-width: var(--measure) }
+
+.sv-editor .sv-report, .sv-editor > .sv-error { display: block; margin-block: var(--space-2) }
+/* Keep the comparison columns stable even with an unbroken name or a validation message. */
+.sv-editor .sv-diff { table-layout: fixed; font-variant-numeric: tabular-nums }
+.sv-editor .sv-diff thead th:first-child { width: 40% }
+.sv-editor .sv-diff tbody :is(th,td) { vertical-align: top }
+.sv-editor .sv-diff tbody th { background: var(--soft) }
+.sv-editor .sv-diff button { padding-inline: var(--space-1); overflow-wrap: anywhere; text-align: start }
+.sv-editor .sv-diff td + td { border-inline-start: var(--border) }

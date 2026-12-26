@@ -8,6 +8,8 @@ body {
 header { border-bottom: var(--border) }
 main, .bar { max-width: var(--docs); margin: auto; padding: var(--space-4) var(--space-6) }
 .bar, .line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center }
+.guide { margin-bottom: var(--space-4) }
+.jump { display: none }
 .bar strong { font-size: 19px; color: var(--ink) }
 .bar span { padding-left: var(--space-3); border-left: var(--border); margin-left: var(--space-2) }
 .bar .local, #matches, #version { margin-left: auto; border: 0; color: var(--muted); font-size: var(--small) }
@@ -48,6 +50,7 @@ table:not(.sv-table) { width: 100%; border-collapse: collapse }
 .sv-editor .sv-table td input { width: 100%; min-width: 4em }
 .sv-sheet .sv-table td:nth-child(3) { width: 34% }
 @media (max-width: 990px) {
+  .jump { display: inline-block }
   .split { grid-template-columns: minmax(0,1fr); gap: var(--space-4) }
   .split > section:last-child { padding: var(--space-4) 0 0; border-left: 0; border-top: var(--border) }
   .catalog { max-height: 36vh }

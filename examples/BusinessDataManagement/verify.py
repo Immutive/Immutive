@@ -42,16 +42,16 @@ def server(folder, root=Path(__file__).parent):
 def check(browser, url, *, storage_check=None):
     errors = []
 
-    def open_page():
+    def open_page(ja=False):
         p = browser.new_page()
         p.set_viewport_size({"width": 1440, "height": 920})
         p.on("pageerror", lambda error: errors.append(str(error)))
         p.on("response", lambda response: errors.append(response.status) if response.status >= 400 else None)
-        p.goto(url)
-        expect(p.locator("#matches")).to_have_text("100,000 matches", timeout=45000)
+        p.goto(url + ("?lang=ja&trial=1#start" if ja else ""))
+        expect(p.locator("#matches")).to_have_text("100,000 件" if ja else "100,000 matches", timeout=45000)
         return p
 
-    page = open_page()
+    page = open_page(ja=True)
     stale = None if storage_check else open_page()
     find = page.locator
     save = find(".sv-save")
@@ -64,7 +64,50 @@ def check(browser, url, *, storage_check=None):
         target.fill(str(value))
         target.press("Tab")
 
+    expect(find("html")).to_have_attribute("lang", "ja")
+    expect(find("h1")).to_have_text("注文と在庫")
+    expect(page).to_have_title("注文と在庫 · Immutive")
+    expect(find(".guide")).to_contain_text("在庫は 40 個")
     expect(free).to_have_text("40")
+    page.set_viewport_size({"width": 390, "height": 844})
+    find('[aria-label="商品 1 を追加"]').click()
+    expect(find(".jump")).to_contain_text("(1)")
+    find(".jump").click()
+    expect(find("h2").last).to_be_focused()
+    expect(quantities.first).to_be_in_viewport()
+    expect(find(".sv-table thead")).to_contain_text("数量")
+    long_name = "試用" * 30
+    change(customer, long_name)
+    change(quantities.first, 41)
+    expect(find(".sv-error").first).to_contain_text("合計 41 個")
+    expect(save).to_be_disabled()
+    find(".sv-review").click()
+    expect(find(".sv-diff")).to_be_visible()
+    assert find(".sv-diff").evaluate("""table => {
+        const [,before,after] = table.tHead.rows[0].cells;
+        return Math.abs(before.offsetWidth - after.offsetWidth) <= 1 &&
+            table.scrollWidth <= table.parentElement.clientWidth;
+    }""")
+    find(".sv-review").click()
+    for width in (390, 768, 1280, 1920):
+        page.set_viewport_size({"width": width, "height": 950})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        assert find(".sv-table").evaluate("t => t.scrollWidth <= t.parentElement.clientWidth + 2"), width
+    find("#language").click()
+    expect(find("html")).to_have_attribute("lang", "en")
+    expect(page).to_have_url(re.compile(r"\?lang=en&trial=1#start$"))
+    expect(customer).to_have_value(long_name)
+    expect(quantities.first).to_have_value("41")
+    expect(find(".sv-error").first).to_contain_text("Requested 41")
+    find("#draftUndo").click()
+    expect(quantities.first).to_have_value("1")
+    find("#draftUndo").click()
+    expect(customer).to_have_value("店頭")
+    find("#draftUndo").click()
+    expect(quantities).to_have_count(0)
+    expect(find("#version")).to_have_text("Revision 0")
+    page.set_viewport_size({"width": 1440, "height": 920})
+    print("PASS Japanese launch, mobile jump, stock error, language switch with draft and history")
     find("#next").click()
     expect(find("#page")).to_have_value("2")
     find("#prev").click()
@@ -84,9 +127,9 @@ def check(browser, url, *, storage_check=None):
     find("input[type=search]").fill("")
     find("form button").click()
     expect(find("#matches")).to_have_text("100,000 matches")
-    find("summary").first.click()
+    find("summary:has(#units)").click()
     expect(find(".summary tbody tr")).to_have_count(5)
-    find("summary").first.click()
+    find("summary:has(#units)").click()
     # Change event to updated DOM and two animation frames, including
     # SignalR delivery only when running against the Server host.
     times = page.evaluate("""async () => {
@@ -151,6 +194,12 @@ def check(browser, url, *, storage_check=None):
     if storage_check:
         storage_check(page)
     save.click()
+    expect(find("#version")).to_have_text("Revision 1")
+    find("#language").click()
+    expect(find("#notice")).to_have_text("注文 #1 を保存しました。")
+    expect(find("#version")).to_have_text("更新番号 1")
+    expect(find("#undo")).to_be_enabled()
+    find("#language").click()
     expect(find("#version")).to_have_text("Revision 1")
     expect(free).to_have_text("0")
     expect(add).to_be_enabled()
