@@ -2,6 +2,14 @@
 
 [日本語](README.ja.md) · [Setup and decision table](../README.md) · [Measurements and release decision in #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.0.1
+
+The [1.0.0 compatibility baseline](#v100) still applies. Attributes, diagnostic IDs, default warning levels and host requirements are unchanged. See the attached `Immutive.Immutability.json` for standalone checks by SDK.
+
+- A local namesake could let `AssumeImmutable` hide a framework `List<int>` reached via `extern alias`. [The fix](https://github.com/Immutive/Immutive/issues/73#issuecomment-8089883654) reports IMM001. If warnings fail your build, remove the assumption and store immutable elements in a collection such as `ImmutableArray<int>`.
+- With ValueCollections 1.1.0, `ValueLookup` and `ValueMultiSet` clear IMM002 when all type arguments qualify. Mutable builders and array elements give IMM001. Standard `ILookup` remains unverified.
+- In the [1,000-type edit comparison](https://github.com/Immutive/Immutive/issues/73#issuecomment-8090280508), diagnostic counts matched expectations across .NET 10 and 11 (8,160 warnings). On shared Linux with .NET 11, p95 added allocation fell from 4.821 to 4.607 MiB and p95 added time rose from 425.33 to 469.84 ms. A time regression remains possible. The 250 ms target was missed. [Dedicated-host measurements](https://github.com/Immutive/Immutive/issues/73) are pending. IDE latency is outside the guarantee.
+
 ## v1.0.0
 
 Check all three assets for [Immutive.Immutability 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) against the SHA-256 values in the release notes. `release.json` records the source commit and the hashes of the package and quality report. In `Immutive.Immutability.json`, see `package_diagnostics` for expected and observed standalone results by SDK and case.

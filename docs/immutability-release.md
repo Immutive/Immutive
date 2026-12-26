@@ -2,6 +2,10 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
+## 保守版 1.0.1
+
+[1.0.1 の評価](../products/Immutability/quality/README.ja.md#v101)に基づき、別名経由の診断修正と ValueCollections 1.1.0 対応を GitHub Release で配布する。承認の追加はこの版だけで、両レジストリへの送信は無効。1.0.0 の互換性基準と両 OS の配布検査を維持する。再解析の 250 ms 目標は未達で、今回の配布条件から切り離して [#73](https://github.com/Immutive/Immutive/issues/73) で追跡する。
+
 ## 初回安定版 1.0.0
 
 [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) は [main 5c37f07](https://github.com/Immutive/Immutive/commit/5c37f07092774d21de2feafd80016b4d60024bd5de02bd77b99d762f43bf26c3) から公開した。[P6 の判断](https://github.com/Immutive/Immutive/issues/16#issuecomment-8030464526)と[公開 CI](https://github.com/Immutive/Immutive/actions/runs/51581614029) を参照。承認範囲はこの版の GitHub Release のみ。GitHub Packages と NuGet.org への送信は無効のまま。

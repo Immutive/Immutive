@@ -2,6 +2,14 @@
 
 [English](README.md) ・ [導入と判定表](../README.ja.md) ・ [実測値と公開可否 #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.0.1
+
+[1.0.0 の互換性基準](#v100)を維持します。属性、診断 ID、既定の警告レベル、ホスト要件は同じです。添付の `Immutive.Immutability.json` で SDK ごとの単独導入結果を確認できます。
+
+- 同名型があると、`extern alias` で参照した標準の `List<int>` を `AssumeImmutable` で信頼できてしまいました。[修正後](https://github.com/Immutive/Immutive/issues/73#issuecomment-8089883654)は IMM001 です。警告をエラーにしている場合は、信頼宣言を外し、要素も不変な `ImmutableArray<int>` などに置き換えてください。
+- ValueCollections 1.1.0 の `ValueLookup` と `ValueMultiSet` は、全型引数が適合すれば IMM002 が解消します。可変の Builder や配列を含む要素は IMM001、標準の `ILookup` は引き続き未確認です。
+- [公開版と変更版の編集試験](https://github.com/Immutive/Immutive/issues/73#issuecomment-8090280508)では 1,000 型のモデルで .NET 10・11 計 8,160 件の診断数が期待と一致しました。共有 Linux の .NET 11 で追加割当 p95 は 4.821 → 4.607 MiB、追加時間 p95 は 425.33 → 469.84 ms でした。時間の回帰は否定できません。250 ms の目標は未達で、[専有環境での再測定](https://github.com/Immutive/Immutive/issues/73)が残ります。実際の IDE 応答時間は保証しません。
+
 ## v1.0.0
 
 [Immutive.Immutability 1.0.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0) の添付3点をリリースノートの SHA-256 と照合してください。`release.json` に対象コミットとパッケージ、品質報告書のハッシュがあります。`Immutive.Immutability.json` の `package_diagnostics` で単独導入時の期待値・実測値と SDK 別集計を確認できます。

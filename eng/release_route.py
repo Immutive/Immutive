@@ -28,8 +28,8 @@ def target(key, version, destination, tags):
     is_rc = destination == "github-packages"
     stable = "-" not in version
     if key == route.IMM:
-        require(destination == "github-release" and (not stable or version == "1.0.0"),
-                "Only Immutability 1.0.0 and prereleases may use GitHub Releases. Registries are disabled.")
+        require(destination == "github-release" and (not stable or version in {"1.0.0", "1.0.1"}),
+                "Only Immutability 1.0.0, 1.0.1 and prereleases may use GitHub Releases. Registries are disabled.")
     if destination != "github-release" or stable:
         require(not version.startswith("0."), "Development only")
         pattern = route.VERSION + (r"-rc\." + route.PRERELEASE_NUMBER if is_rc else "")
