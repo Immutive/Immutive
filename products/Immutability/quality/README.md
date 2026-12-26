@@ -35,9 +35,9 @@ See the [pre-release evaluation](https://github.com/Immutive/Immutive/issues/16#
 | Trust | `[Immutable]` takes precedence. Only use `[AssumeImmutable]` for a reviewed contract. Trust never passes to derived types or implementing classes. Arrays, known mutable types and generic arguments including those of enclosing types remain checked. The framework collection check includes the public key token. Consumers remain responsible for dependency provenance. |
 | Compatibility | Use the published 1.0.0 nupkg and its diagnostic cases as the v1 baseline. Preserve attribute names, arguments and targets, diagnostic IDs, default severities, priority, identifier location, meaning of paths and minimum host. Reserve intentional breaking changes for a major version. Document cases and migration when corrections affect warnings. Message wording and tie order can vary. |
 
-### Development build — mutable collections through an extern alias
+### 1.0.1 — mutable collections through an extern alias
 
-In 1.0.0 a local `System.Collections.Generic.List<T>` could hide the framework type from the analyzer. With `extern alias Framework`, storing a `Framework::System.Collections.Generic.List<int>` could then produce IMM002 or no warning if the framework list was marked with `AssumeImmutable`. The development build reports IMM001 in both cases. The [alias tests](../tests/Contracts/CollectionContracts.cs) also cover the local type and an unsigned dependency with the same name.
+In 1.0.0 a local `System.Collections.Generic.List<T>` could hide the framework type from the analyzer. With `extern alias Framework`, storing a `Framework::System.Collections.Generic.List<int>` could then produce IMM002 or no warning if the framework list was marked with `AssumeImmutable`. Version 1.0.1 reports IMM001 in both cases. The [alias tests](../tests/Contracts/CollectionContracts.cs) also cover the local type and an unsigned dependency with the same name.
 
 If this warning appears, copy the values into an `ImmutableList<int>` before storing them and remove the assumption about the mutable list.
 
