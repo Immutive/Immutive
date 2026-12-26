@@ -76,6 +76,6 @@ public sealed partial class StructureGrid
         var (row, col) = Position();
         var entry = At(row, col);
         return entry?.Cell is { Access.CanEdit: true } cell && (cell.IsChanged || cell.IsInvalid)
-            ? entry.Revert : null;
+            ? cell.Revert : null;
     }
 }

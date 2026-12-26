@@ -751,10 +751,16 @@ internal static partial class Program
             Select();
             Assert(native.PasteSelection("19") == PasteResult.Applied && target.Value == 19m &&
                 first.Value == 12m && managed.CopySelection() == "19", "Nested edit follows moved parent");
+            native.CurrentCell = native[price, 0];
+            var restore = native.ContextMenuStrip!.Items["Restore"]!;
+            restore.PerformClick();
+            Assert(target.Value == 3m && first.Value == 12m && next.Value == 9m &&
+                session.Undo() && target.Value == 19m, "Restore only the moved parent's selected field");
             mode = EditMode.ReadOnly;
             copy = false;
             session.Refresh();
-            Assert(native.CopySelection() == null && managed.CopySelection() == null &&
+            restore.PerformClick();
+            Assert(target.Value == 19m && native.CopySelection() == null && managed.CopySelection() == null &&
                 native.PasteSelection("6") == PasteResult.Denied && managed.PasteSelection("6") == PasteResult.Denied,
                 "Parent access restricts both children");
             ((Panel)native.Parent!).Controls.OfType<Button>().Single().PerformClick();

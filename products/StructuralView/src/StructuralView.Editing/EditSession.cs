@@ -69,9 +69,9 @@ public partial class EditSession<T, TFields> where T : class
         return new(() => table(Fields).Source, Query)
         { StorageOrder = orderBy == null && filter == null && group == null };
 
-        IEnumerable<(K, R, string?)> Query()
+        IEnumerable<(K, R, string?)> Query(IEnumerable<(K Key, R Fields)>? boundRows)
         {
-            var result = table(Fields).ViewRows();
+            var result = boundRows ?? table(Fields).ViewRows();
             if (filter != null) result = result.Where(r => filter(r.Fields));
             if (orderBy != null)
                 result = descending ? result.OrderByDescending(r => orderBy(r.Fields), comparer)

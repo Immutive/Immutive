@@ -33,15 +33,16 @@ internal static partial class Program
         session.ValidateWith(_ => first.Value == 2 ? [problem] : []);
         EditAccess Access(EditMember member) => member.Address == problem.Target && first.Value == 2
             ? new(EditMode.ReadOnly, AllowCopy: false) : new(EditMode.Editable);
-        int visits = 0;
-        var view = session.RowView(f => f.Parcels, filter: _ => { visits++; return true; });
+        int visits = 0, sources = 0;
+        var view = session.RowView(f => { sources++; return f.Parcels; }, filter: _ => { visits++; return true; });
         using var grid = FormsGrid.CreateView(session, parcels.Source, [], view, Access, CultureInfo.InvariantCulture);
         var unchanged = new CountingCell { Value = grid[1, 2].Value };
         grid[1, 2] = unchanged;
         session.Refresh();
         int writes = unchanged.Writes;
-        visits = 0;
+        sources = visits = 0;
         first.Set(2);
+        Assert(sources == 1, "Use the verified table for the query instead of resolving it again");
         Assert(visits == 3 && Equals(grid[2, 0].Value, "2") && Equals(grid[3, 0].Value, "10"),
             "Recheck the entire host filter and update quantity and total");
         Assert(grid[1, 1].ReadOnly && grid[1, 1].ErrorText == problem.Message && grid.TryReveal(problem),
@@ -84,6 +85,27 @@ internal static partial class Program
         replacement.ToolTipText = "stale";
         session.Refresh();
         Assert(replacement.ToolTipText.Length == 0, "Clear a stale hint even when text matches");
+
+        first.Revert();
+        session.EnableHistory(4);
+        // Added rows use draft-local identities. Their display rank must never become the edit target.
+        // 追加行の並べ替え・抽出後も、表示位置ではなく下書き内の同じ行を編集する。
+        session.Fields.Parcels.Add(new(10, 8m, 1));
+        session.Fields.Parcels.Add(new(11, 9m, 1));
+        string price = session.FieldId(parcels.All().Price);
+        view.Sort(price, true);
+        Assert(view.Filter(price, ">=8") && grid.RowCount == 2 && Equals(grid[0, 1].Value, "10"),
+            "Filter and sort include both additions");
+        grid.ClearSelection();
+        grid[1, 1].Selected = true;
+        Assert(grid.PasteSelection("10") == PasteResult.Applied &&
+            session.Fields.Parcels.ByKey(10).Price.Value == 10m &&
+            session.Fields.Parcels.ByKey(11).Price.Value == 9m &&
+            session.Fields.Parcels.Keys().SequenceEqual([7, 8, 9, 10, 11]) &&
+            Equals(grid[0, 0].Value, "10") && grid.CopySelection() == "10",
+            "Paste into the selected added row and follow it when its rank changes");
+        Assert(session.Undo() && Equals(grid[0, 1].Value, "10") && grid.CopySelection() == "8",
+            "Undo restores values and selection on the same added row");
     }
 
     private static void MeasureGridChange(int count)

@@ -99,11 +99,11 @@ public sealed partial class StructureEditor
     private void Undo(Line line)
     {
         if (unsubscribe != null && lines.Contains(line) && line.Entry.Cell?.Access.CanEdit == true)
-            line.Entry.Revert?.Invoke();
+            line.Entry.Cell.Revert();
     }
 
     internal sealed record Entry(string Id, string Address, string Group, string Label, string Text, bool Boolean,
-        EditCell? Cell, Action? Revert, EditAccess Access, string? Original, string? Error, string Undo)
+        EditCell? Cell, EditAccess Access, string? Original, string? Error, string Undo)
     {
         internal IEnumerable<EditProblem> Diagnostics { get; init; } = [];
         internal string? Warning { get; init; }
@@ -175,7 +175,7 @@ public sealed partial class StructureEditor
                 (field.OriginalValue is null ? "null" : Scalar<V>.Format(field.OriginalValue, culture)) : null;
             if (cell.Unit != null) label += $" ({cell.Unit})";
             Items.Add(new(m.Id, m.Address, group, label, cell.Text!, cell.Unit == null && typeof(V) == typeof(bool),
-                cell, field.Revert, rule, before, error, ui.Restore)
+                cell, rule, before, error, ui.Restore)
                 { Diagnostics = diagnostics, Warning = EditorIssues.Describe(diagnostics, ui.Language, warnings: true),
                   TextValue = cell.IsText, DetailState = insideGroup ? (field.Value, field.InvalidText) : null });
         }
@@ -191,7 +191,7 @@ public sealed partial class StructureEditor
             try { text = Scalar<V>.Format(read(), culture); }
             catch (ArgumentException) { text = "—"; }
             var diagnostics = issues.AtVisibleField(m.Address);
-            Items.Add(new(m.Id, m.Address, group, m.Label(ui.Language), text, false, null, null, rule, null,
+            Items.Add(new(m.Id, m.Address, group, m.Label(ui.Language), text, false, null, rule, null,
                 EditorIssues.Describe(diagnostics, ui.Language), "")
                 { Diagnostics = diagnostics, Warning = EditorIssues.Describe(diagnostics, ui.Language, warnings: true),
                   TextValue = typeof(V) == typeof(string), DisplayAccess = Policy });
@@ -224,7 +224,7 @@ public sealed partial class StructureEditor
             var (changes, issues, caution) = StateSummary(children);
             string caption = string.IsNullOrEmpty(text) ? m.Label(ui.Language) : text;
             Items.Add(new(m.Id, m.Address, group, m.Label(ui.Language),
-                $"{caption} ↗ {changes} {issues} {caution}".TrimEnd(), false, null, null,
+                $"{caption} ↗ {changes} {issues} {caution}".TrimEnd(), false, null,
                 saving ? new(EditMode.Disabled) : policy, changes, issues, "") { Children = children, Warning = caution });
         }
 
@@ -271,7 +271,7 @@ public sealed partial class StructureEditor
                     var (changed, invalid, caution) = StateSummary(child.Grid.Rows.SelectMany(row => row));
                     string title = Path(m.Label(ui.Language));
                     Items.Add(new(m.Id, m.Address, group, title,
-                        $"{title} ({child.Grid.Rows.Count}) ▾ {changed} {invalid} {caution}".TrimEnd(), false, null, null,
+                        $"{title} ({child.Grid.Rows.Count}) ▾ {changed} {invalid} {caution}".TrimEnd(), false, null,
                         saving || child.Grid.Rows.Count == 0 ? new(EditMode.Disabled) : rule, changed, invalid, "")
                         { Table = child.Grid, Warning = caution });
                     return;
@@ -281,12 +281,13 @@ public sealed partial class StructureEditor
                 if (!container.Visible) return;
                 collecting = true;
                 Grid.Projected = view != null;
-                var order = view == null ? rows.Keys().Select(k => (k, (string?)null))
-                    : view.Project(rows, access == null ? null : member => container.Restrict(Access(member)), culture: culture)
+                var order = view == null ? rows.ViewRows().Select(r => (r.Key, r.Fields, (string?)null))
+                    : (view as EditRowView<K, F>)?.ProjectFields(rows,
+                        access == null ? null : member => container.Restrict(Access(member)), culture)
                         ?? throw new ArgumentException("View belongs to another table.");
-                foreach (var (key, heading) in order)
+                foreach (var (key, fields, heading) in order)
                 {
-                    Visit(m, "", rows.ByKey(key));
+                    Visit(m, "", fields);
                     if (Items.Count != 0)
                     {
                         Grid.Rows.Add(Items.ToArray());

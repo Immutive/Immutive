@@ -53,10 +53,20 @@ public abstract partial class EditRowView
 public sealed class EditRowView<K, F> : EditRowView where K : notnull
 {
     private readonly Func<(Draft, string)> source;
-    private readonly Func<IEnumerable<(K Key, F Fields, string? Group)>> query;
+    internal delegate IEnumerable<(K Key, F Fields, string? Group)> RowQuery(
+        IEnumerable<(K Key, F Fields)>? boundRows = null);
 
-    internal EditRowView(Func<(Draft, string)> source, Func<IEnumerable<(K, F, string?)>> query)
+    private readonly RowQuery query;
+
+    internal EditRowView(Func<(Draft, string)> source, RowQuery query)
         => (this.source, this.query) = (source, query);
+
+    // Bind the actual table once per refresh. Rebinding every projected key scans all
+    // additions for each visible row. Finish checking permissions before displaying any cell.
+    // 表示行ごとに追加行を再検索しない。権限の検査を終え、今回の表の行だけを表示する。
+    internal (K Key, F Fields, string? Group)[]? ProjectFields<V>(EditRows<K, V, F> table,
+        Func<EditMember, EditAccess>? access, CultureInfo culture) =>
+        Prepare(table, culture) ? Evaluate(query(table.ViewRows()), access, project: true).ToArray() : null;
 
     internal override (Draft Draft, string Address) Source => source();
     internal override IEditFields? FirstRow() => query().FirstOrDefault().Fields as IEditFields;
