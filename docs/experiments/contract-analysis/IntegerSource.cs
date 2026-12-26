@@ -9,8 +9,10 @@ using Microsoft.CodeAnalysis.Operations;
 
 // Two fixed three-integer models. The symbolic path and the generated C# replay
 // both consume the same record declaration. No arbitrary external source is run.
-internal sealed record IntegerSource(string Formula, string Name, string Members)
+internal sealed record IntegerSource(string Name, string Members, string[] Axes, IntegerSource.Clause[] Clauses)
 {
+    internal sealed record Clause(string Label, string Expression, string Code, string[] Targets);
+    internal string Formula => $"(and {string.Join(' ', Clauses.Select(c => c.Expression))})";
     private static readonly string[] BudgetAxes = [nameof(Budget.Minimum), nameof(Budget.Capacity), nameof(Budget.Allocated)];
     private static readonly string[] StockAxes = ["OnHand", "Reserved", "Quantity"];
     private static readonly string[] Platform =
@@ -50,7 +52,8 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
             attr.AttributeClass is { } symbol && symbol.ContainingAssembly?.Identity.ToString() == expected.Assembly.FullName &&
             symbol.ToDisplayString() == expected.FullName;
 
-        List<string> terms = [];
+        List<Clause> terms = [];
+        int axis = 0;
         foreach (var property in declaration.Members.OfType<PropertyDeclarationSyntax>())
         {
             var symbol = model.GetDeclaredSymbol(property)!;
@@ -58,14 +61,16 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
                 symbol.RefKind != RefKind.None || property.Initializer != null ||
                 property.AccessorList?.Accessors is not [{ Body: null, ExpressionBody: null }] || symbol.GetMethod == null ||
                 symbol.Type.SpecialType != SpecialType.System_Int32 ||
-                terms.Count >= axes.Length || symbol.Name != axes[terms.Count] ||
+                axis >= axes.Length || symbol.Name != axes[axis] ||
                 symbol.GetAttributes() is not [var attr] || !Matches(attr, typeof(RangeAttribute)) ||
                 attr.NamedArguments.Length != 0 || attr.ConstructorArguments is not [{ Value: int lo }, { Value: int hi }] ||
                 lo < 0 || hi < lo)
                 throw new NotSupportedException("Expected a non-negative inclusive integer range.");
-            terms.Add($"(<= {lo} {symbol.Name} {hi})");
+            axis++;
+            terms.Add(new($"{symbol.Name}.min", $"(<= {lo} {symbol.Name})", "RangeAttribute", [symbol.Name]));
+            terms.Add(new($"{symbol.Name}.max", $"(<= {symbol.Name} {hi})", "RangeAttribute", [symbol.Name]));
         }
-        if (terms.Count != 3) throw new NotSupportedException("Expected three properties.");
+        if (axis != axes.Length) throw new NotSupportedException("Expected three properties.");
 
         foreach (var method in declaration.Members.OfType<MethodDeclarationSyntax>())
         {
@@ -82,11 +87,13 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
                 names.Values.Select(x => x.Value).Distinct().Count() != names.Values.Length ||
                 method.ExpressionBody == null)
                 throw new NotSupportedException("Expected a Boolean invariant over the named integers.");
-            terms.Add(Translate(model.GetOperation(method.ExpressionBody.Expression),
-                names.Values.Select(x => (string)x.Value!).ToArray(), stock));
+            string[] targets = names.Values.Select(x => (string)x.Value!).ToArray();
+            string code = attr.NamedArguments.FirstOrDefault(arg => arg.Key == "Code").Value.Value as string ?? rule.Name;
+            terms.Add(new(rule.Name, Translate(model.GetOperation(method.ExpressionBody.Expression), targets, stock),
+                code, targets));
         }
-        if (terms.Count != expectedMembers) throw new NotSupportedException("Unexpected rules.");
-        return new($"(and {string.Join(' ', terms)})", name, declaration.Members.ToFullString());
+        if (terms.Count != expectedMembers + axes.Length) throw new NotSupportedException("Unexpected rules.");
+        return new(name, declaration.Members.ToFullString(), axes, [.. terms]);
     }
 
     private static string Translate(IOperation? op, string[] names, bool stock)
@@ -112,6 +119,14 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
     // generator, independent of the SMT translation and expected values.
     internal Func<int, int, int, bool> Compile()
     {
+        var replay = CompileCheck();
+        return (x, y, z) => replay(x, y, z, out _);
+    }
+
+    internal delegate bool Check(int x, int y, int z, out IReadOnlyList<Violation> errors);
+
+    internal Check CompileCheck()
+    {
         string code = $$"""
             using System.ComponentModel.DataAnnotations;
             using Immutive.Invariants;
@@ -122,10 +137,11 @@ internal sealed record IntegerSource(string Formula, string Name, string Members
             }
             public static class Replay
             {
-                public static bool Accept(int x, int y, int z) => {{Name}}.TryCreate(x, y, z, out _, out _);
+                public static bool Accept(int x, int y, int z, out System.Collections.Generic.IReadOnlyList<Violation> errors)
+                    => {{Name}}.TryCreate(x, y, z, out _, out errors);
             }
             """;
-        return CompileReplay<Func<int, int, int, bool>>(code, "Replay");
+        return CompileReplay<Check>(code, "Replay");
     }
 
     internal static T CompileReplay<T>(string code, string entry, params string[] additional) where T : Delegate =>
