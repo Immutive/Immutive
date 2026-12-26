@@ -57,6 +57,33 @@ internal static partial class Program
         unchanged.Value = "stale";
         session.Refresh();
         Assert(Equals(unchanged.Value, "7"), "Refresh repairs a native edit outside the draft");
+
+        // A host event can also change another row during rendering, without touching the draft.
+        // 表の更新中にアプリが別の行を上書きしても、次の同期で下書きに戻す。
+        bool overwritten = false;
+        grid.CellValueChanged += (_, e) =>
+        {
+            if (overwritten || e.ColumnIndex != 2 || e.RowIndex != 0) return;
+            overwritten = true;
+            grid[1, 2].Value = "stale";
+        };
+        first.Set(2);
+        session.Refresh();
+        Assert(overwritten && Equals(grid[1, 2].Value, "7"), "Repair a value overwritten during a different cell's update");
+
+        var replacement = new DataGridViewTextBoxCell { Value = "stale" };
+        grid[1, 2] = replacement;
+        session.Refresh();
+        Assert(Equals(replacement.Value, "7"), "Repair a prepopulated replacement cell");
+        replacement.ReadOnly = true;
+        session.Refresh();
+        Assert(!replacement.ReadOnly, "Restore edit access even when text matches");
+        replacement.ErrorText = "stale";
+        session.Refresh();
+        Assert(replacement.ErrorText.Length == 0, "Clear a stale error even when text matches");
+        replacement.ToolTipText = "stale";
+        session.Refresh();
+        Assert(replacement.ToolTipText.Length == 0, "Clear a stale hint even when text matches");
     }
 
     private static void MeasureGridChange(int count)

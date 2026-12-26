@@ -22,19 +22,6 @@ public sealed partial class StructureGrid : DataGridView
         AlternatingRowsDefaultCellStyleChanged += (_, _) => ApplyHost();
         GridColorChanged += (_, _) => ApplyHost();
         BackgroundColorChanged += (_, _) => ApplyHost();
-        // A native edit or host override invalidates the last rendered snapshot for that row.
-        // ネイティブ編集やアプリ側の上書きがあった行は次回必ず同期する。
-        void Changed(int row)
-        {
-            if (!refreshing && row >= 0) modifiedRows.Add(row);
-        }
-        CellValueChanged += (_, e) => Changed(e.RowIndex);
-        CellErrorTextChanged += (_, e) => Changed(e.RowIndex);
-        CellToolTipTextChanged += (_, e) => Changed(e.RowIndex);
-        CellStateChanged += (_, e) =>
-        {
-            if (e.StateChanged == DataGridViewElementStates.ReadOnly) Changed(e.Cell.RowIndex);
-        };
     }
 
     /// <inheritdoc/>
@@ -182,22 +169,9 @@ public sealed partial class StructureGrid : DataGridView
 
     private bool rowHeadings;
 
-    private readonly HashSet<int> modifiedRows = [];
-    private bool displayComplete;
-
-    // Compare only the rendered snapshot. Live bindings, access and diagnostics have
-    // already been refreshed for every row, including those with unchanged text.
-    // 表示に使う値だけを比較する。権限・診断・操作対象は全行で再評価済み。
-    private static bool SameDisplay(StructureEditor.Entry? before, StructureEditor.Entry? after) =>
-        before?.Text == after?.Text && before?.Access == after?.Access &&
-        (before?.Cell == null) == (after?.Cell == null) &&
-        before?.Original == after?.Original && before?.Error == after?.Error && before?.Warning == after?.Warning;
-
     private void DisplayRows(Field[] fields, StructureEditor.Entry?[][]? previousRows, bool columnsChanged, List<string?> headings)
     {
         bool rebuild = previousRows == null;
-        if (!displayComplete) previousRows = null;
-        displayComplete = false;
         if (rebuild)
         {
             CancelEdit();
@@ -237,21 +211,30 @@ public sealed partial class StructureGrid : DataGridView
             for (int i = 0; i < headings.Count; i++) Rows[i].HeaderCell.Value = headings[i];
         for (int i = 0; i < data.Length; i++)
         {
-            var before = modifiedRows.Contains(i) ? null : previousRows?[i];
+            var cells = Rows[i].Cells;
             for (int j = 0; j < fields.Length; j++)
             {
+                var cell = cells[j];
                 var entry = data[i][j];
-                if (before != null && SameDisplay(before[j], entry)) continue;
-                var cell = Rows[i].Cells[j];
-                cell.ReadOnly = entry?.Cell == null || !entry.Access.CanEdit;
-                cell.Value = entry?.Text;
-                cell.ToolTipText = entry?.Hint ?? "";
-                cell.ErrorText = entry?.Error ?? "";
-                if (!rebuild) InvalidateCell(cell);
+                bool readOnly = entry?.Cell == null || !entry.Access.CanEdit;
+                string hint = entry?.Hint ?? "", error = entry?.Error ?? "";
+                // A host may replace or change a different cell during an update.
+                // アプリが更新中に別のセルを差し替えても、実際の値を照合して同期する。
+                if (rebuild || cell.ReadOnly != readOnly) cell.ReadOnly = readOnly;
+                if (rebuild || !Equals(entry?.Text, cell.Value)) cell.Value = entry?.Text;
+                if (rebuild || cell.ToolTipText != hint) cell.ToolTipText = hint;
+                if (rebuild || cell.ErrorText != error) cell.ErrorText = error;
+                // Formatting can change without any native value changing.
+                // 表示値が同じでも権限や診断で色が変わることがある。
+                if (previousRows != null)
+                {
+                    var before = previousRows[i][j];
+                    if (before?.Access != entry?.Access || before?.Original != entry?.Original ||
+                        before?.Error != entry?.Error || before?.Warning != entry?.Warning)
+                        InvalidateCell(cell);
+                }
             }
         }
-        modifiedRows.Clear();
-        displayComplete = true;
     }
 
     /// <inheritdoc/>
