@@ -30,9 +30,12 @@ The [Configuration Editor](../ConfigurationEditor/) deals with hierarchical sett
 ```sh
 dotnet run -c Release -- --check
 dotnet run -c Release -- --compare
+dotnet run -c Release -- --compare snapshots  # Compare row reconstruction and snapshot conversion
 dotnet run -c Release -- --compare collections  # Group saved lines by SKU and count line occurrences
 python3 verify.py
 python3 sessions.py  # Linux, six browser sessions
 ```
+
+[Snapshot measurements (Japanese)](../ConfigurationEditor/comparison.ja.md#設定と注文の行の再構築) show conversion costs and how many unchanged rows each approach shares.
 
 The optional Python test uses Playwright and Chromium. It starts the Release build on loopback with a temporary database. The model comparison uses an ordinary immutable C# record as its control. [Results](results.ja.md) distinguish model cost, SQLite transactions and browser response. No new CI or production package is required.
