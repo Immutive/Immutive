@@ -6,13 +6,15 @@
 
 PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002・VC003 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
-## 開発版を試す
+[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[品質報告](https://immutive.github.io/Immutive/ValueCollections/v/1.1.0/ja/#quality)を参照してください。
 
-1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。モノレポの `products/ValueCollections` から `dotnet run --project examples/QuickStart` を実行すると、リストの値比較と辞書の編集前後の振る舞いを確認できます。
-
-次の安定版は [GitHub Releases](https://github.com/Immutive/Immutive/releases) の製品タグ `valuecollections/vX.Y.Z` で識別します。パッケージと `release.json`、同じ版の品質記録を照合してください。NuGet.org での公開は別に確認します。[配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
+旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。[配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
 
 ソースとパッケージには Apache-2.0 を適用し、アーカイブに `LICENSE` と `NOTICE` を含めます。
+
+## 開発版を試す
+
+モノレポの `products/ValueCollections` から `dotnet run --project examples/QuickStart` を実行すると、リストの値比較と辞書の編集前後の振る舞いを確認できます。
 
 ## ライブラリのソースコードをデバッグする
 

@@ -1,8 +1,10 @@
-# Developing Immutive.Invariants
+# Immutive.Invariants
 
 [日本語](README.ja.md)
 
-Invariants creates models only when their values satisfy your rules. For example, a delivery window can require its end to be later than its start. See the [package example](../StructuralView/src/Immutive.Invariants/README.md).
+Invariants creates models only when their values satisfy your rules. For example, reject a delivery window that ends before it starts.
+
+Download the `.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
 
 ## Run the contracts
 

@@ -6,11 +6,17 @@
 
 モデルのどこが変わったか、一目でわかる。
 
-一つのスキーマで不変の C# モデルを比較し、差分をツリーや表、[多言語レポート](https://immutive.github.io/Immutive/StructuralView/ja/display/#language)で確認できます。開発版では同じスキーマで、元のモデルを変えずに[下書きを編集](https://immutive.github.io/Immutive/StructuralView/next/ja/editing/)し、[入力を検証](https://immutive.github.io/Immutive/StructuralView/next/ja/editing/#validate)できます。
+一つのスキーマで不変の C# モデルを比較し、差分をツリーや表、[多言語レポート](https://immutive.github.io/Immutive/StructuralView/ja/display/#language)で確認できます。同じスキーマで、元のモデルを変えずに[下書きを編集](https://immutive.github.io/Immutive/StructuralView/ja/editing/)し、[入力を検証](https://immutive.github.io/Immutive/StructuralView/ja/editing/#validate)できます。
 
-公式サイトでは v1.0 の公開まで開発版を案内します。点の一覧を使って、スキーマの定義から[ID による選択](https://immutive.github.io/Immutive/StructuralView/ja/selection/)と[変更の比較](https://immutive.github.io/Immutive/StructuralView/ja/comparison/)まで試せます。
+点の一覧を使って、スキーマの定義から[ID による選択](https://immutive.github.io/Immutive/StructuralView/ja/selection/)と[変更の比較](https://immutive.github.io/Immutive/StructuralView/ja/comparison/)まで試せます。
 
-開発候補の [Invariants 品質報告](https://immutive.github.io/Immutive/Invariants/next/ja/#quality) には、生成コードのサイズ、ビルド時間と検査範囲を掲載します。
+## 安定版を試す
+
+[GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.0.1) から Core パッケージをダウンロードし、`./packages` に置きます。[Core で注文を比較する](docs/package-usage.ja.md)か、[モデルとアプリを別々に作る](skills/structuralview/SKILL.ja.md)手順に沿って導入できます。更新時は[互換性と移行手順](docs/compatibility.ja.md)を確認してください。
+
+比較には Core だけで十分です。使用する StructuralView パッケージの版を揃えてください。Validation を使う場合は、Core、Validation と依存下限の [Immutive.Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) を同じフォルダーに置きます。[Invariants だけを使う](src/Immutive.Invariants/README.ja.md)こともできます。
+
+[Invariants 品質報告](https://immutive.github.io/Immutive/Invariants/ja/#quality) で、版ごとの生成コードのサイズ、ビルド時間と検査範囲を確認できます。
 
 ## 開発版を試す
 
@@ -23,12 +29,6 @@ dotnet run --project website/quickstart
 変わったのは X 座標だけです。点 A は 10 から 15 に、点 B は 20 から 25 に移動します。[コード全体を読む](https://immutive.github.io/Immutive/StructuralView/next/ja/guide/#run)
 
 [サイトを手元で動かす](website/operations.ja.md) ・ [進捗](https://github.com/Immutive/Immutive/issues/8)
-
-## 手元で 1.0.1 を試す
-
-[Core で注文を比較する](docs/package-usage.ja.md)か、[モデルとアプリを別々に作る](skills/structuralview/SKILL.ja.md)手順で、手元の `./packages` から導入できます。更新時は[互換性と移行手順](docs/compatibility.ja.md)を確認してください。
-
-比較には Core だけで十分です。使用する StructuralView パッケージの版を揃えてください。Validation を使う場合は、Core、Validation と依存下限の [Immutive.Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) を同じフォルダーに置きます。[Invariants だけを使う](src/Immutive.Invariants/README.ja.md)こともできます。
 
 ## 旧版の記録
 

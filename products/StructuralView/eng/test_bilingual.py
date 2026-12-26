@@ -89,7 +89,9 @@ class BilingualTests(unittest.TestCase):
 
             model, = [code for code in snippets("keys") if "[property: StructureSchemaKey]" in code]
             self.assertIn('[GenerateStructureSchema("orders")]', model)
-            self.assertIn(model, snippets("package-usage")[0])
+            program, = snippets("package-usage")
+            self.assertIn(model, program)
+            self.assertLess(program.index(model), program.index("Order.StructureSchema"))
 
     def test_language_switches(self):
         self.other.write_text(self.translation, encoding="utf-8")

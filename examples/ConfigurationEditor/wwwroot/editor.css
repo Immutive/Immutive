@@ -40,9 +40,6 @@ button:enabled:hover, .upload:hover { background: var(--hover); color: var(--pre
 .sv-editor fieldset { border-color: var(--line) }
 .sv-editor .capacity input { width: 7em }
 .sv-editor .sv-grid-help { font-size: var(--small); color: var(--muted) }
-.review-tip { display: none; margin: var(--space-3) 0; color: var(--muted) }
-.review-tip:has(+ .sv-editor .sv-review[aria-pressed="true"]) { display: block }
-.sv-editor:not(:has(.sv-diff tbody tr)) :is(.sv-report, .sv-diff) { display: none }
 @media (max-width: 920px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: var(--space-3) }
 }

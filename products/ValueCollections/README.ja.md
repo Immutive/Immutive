@@ -8,7 +8,13 @@
 
 ## クイックスタート
 
-旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。開発版の動作はこのディレクトリから `dotnet run --project examples/QuickStart` で確認できます。
+新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) の `.nupkg` をプロジェクト直下の `./packages` に置きます。旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。
+
+```sh
+dotnet package add Immutive.ValueCollections --version 1.1.0 --source ./packages
+```
+
+`Program.cs` を次のコードに置き換え、`dotnet run` を実行します。`Immutive.ValueCollections quick start passed.` と表示されれば成功です。
 
 最初に、格納方法が異なる2つのリストを内容で比較します。次に、キーの大文字と小文字を区別しない辞書で、編集前の値が保たれることを確かめます。
 
@@ -40,7 +46,7 @@ if (before["item"] != 120 || after["Item"] != 135)
 Console.WriteLine("Immutive.ValueCollections quick start passed.");
 ```
 
-実行できるサンプルは [examples/QuickStart](examples/QuickStart/Program.cs) にあります。
+[開発版のサンプル](examples/QuickStart/Program.cs)を試すには、このディレクトリで `dotnet run --project examples/QuickStart` を実行します。
 
 追加の実行可能サンプルは[ソート順の列挙、Builderの移管、外部所有権、浮動小数点、レコードのスナップショットとキャッシュ](examples/Recipes/Recipes.cs)です。CIではQuickStartと追加サンプルを実パッケージで実行します。
 

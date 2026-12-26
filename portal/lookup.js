@@ -4,24 +4,40 @@
   const dialog = el("search");
   const query = el("query");
   const stage = el("stage");
+  const hits = el("hits");
+  const more = el("more");
   const lang = document.documentElement.lang;
   const ja = lang === "ja";
   const labels = Object.fromEntries(Array.from(stage.options, o => [o.value, o.text]));
   const root = new URL(form.dataset.root, location.href);
   const normalize = text => text.normalize("NFKC").toLowerCase();
   let entries;
-  let limit = 8;
-  function show() {
+  let rows = [];
+  let offset = 0;
+  function refresh() {
     const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean);
     const active = tokens.length || stage.value !== "all";
-    const rows = active ? entries.filter(entry =>
+    rows = active ? entries.filter(entry =>
       (stage.value === "all" || entry.row[2] === stage.value) &&
       tokens.every(word => entry.body.includes(word))) : [];
     rows.sort((a,b) => tokens.filter(word => b.heading.includes(word)).length -
                        tokens.filter(word => a.heading.includes(word)).length);
-    el("found").textContent = !active ? "" : ja ? rows.length + " 件" : rows.length + " results";
-    el("hits").replaceChildren();
-    for (const {row:[title, group, kind, path]} of rows.slice(0,limit)) {
+    let message = ja ? rows.length + " 件" : rows.length + " results";
+    if (!rows.length) {
+      message = stage.value === "all"
+        ? (ja ? "0 件。別の検索語を試してください。" : "0 results. Try another search term.")
+        : (ja ? "0 件。絞り込みを「すべての版」に変更してみてください。" : "0 results. Change the filter to All versions.");
+    }
+    el("found").textContent = active ? message : "";
+    hits.replaceChildren();
+    offset = 0;
+    appendResults();
+    hits.scrollTop = 0;
+  }
+  function appendResults() {
+    const batch = rows.slice(offset, offset + 8);
+    let first;
+    for (const {row:[title, group, kind, path]} of batch) {
       const href = new URL(path, root);
       if (href.origin !== root.origin && !["https://github.com","https://immutive.github.io"].includes(href.origin)) continue;
       const item = document.createElement("li");
@@ -30,10 +46,14 @@
       anchor.href = href;
       const meta = document.createElement("small");
       meta.textContent = labels[kind] + " · " + group;
+      anchor.setAttribute("aria-label", title + " · " + meta.textContent);
       item.append(anchor, meta);
-      el("hits").append(item);
+      hits.append(item);
+      first ??= anchor;
     }
-    el("more").hidden = rows.length <= limit;
+    offset += batch.length;
+    more.hidden = offset >= rows.length;
+    return first;
   }
   form.hidden = false;
   const open = () => {
@@ -74,9 +94,8 @@
         row[3].startsWith("examples/") ? " アプリ app" : "";
       return {row, heading:normalize(row[0] + aliases), body:normalize([row[0],row[1],row[4],aliases].join(" "))};
     });
-    const refresh = () => {limit = 8; show();};
     query.oninput = stage.onchange = refresh;
-    el("more").onclick = () => {limit += 8; show();};
+    more.onclick = () => appendResults()?.focus();
     refresh();
   }).catch(() => {
     query.disabled = stage.disabled = true;

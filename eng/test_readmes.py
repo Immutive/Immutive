@@ -7,6 +7,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReadmeTests(unittest.TestCase):
+    def test_stable_installation_entry(self):
+        # A development build can be ahead of the release offered to new users.
+        for name in ("StructuralView", "Invariants", "Immutability", "ValueCollections"):
+            folders = [ROOT / "products" / name]
+            if name == "Invariants":
+                folders.append(ROOT / "products/StructuralView/src/Immutive.Invariants")
+            tags = set()
+            for folder in folders:
+                for file in ("README.md", "README.ja.md"):
+                    with self.subTest(path=folder / file):
+                        intro = (folder / file).read_text(encoding="utf-8-sig").partition("/next/")[0]
+                        entry = re.search(r"\]\(https://github\.com/Immutive/Immutive/releases/tag/"
+                                          r"([^/)]+/v\d+\.\d+\.\d+)\)", intro)
+                        self.assertIsNotNone(entry, "Link the stable release before development examples")
+                        tag = entry[1]
+                        self.assertEqual(tag.split("/")[0], name.lower())
+                        self.assertTrue((ROOT / f"releases/{tag}.md").is_file(), tag)
+                        tags.add(tag)
+            self.assertLessEqual(len(tags), 1, f"Different installation targets for {name}: {tags}")
+
     def test_language_pairs(self):
         for directory in (".", "portal", "assurance", "products/Immutability",
                           "products/Immutability/eng/poc-imm", "products/Invariants", "products/StructuralView",

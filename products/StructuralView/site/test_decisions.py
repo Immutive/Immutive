@@ -78,6 +78,7 @@ class DecisionTests(TestCase):
             html = article("README", ja)["html"]
             shortcuts = start_links(html)
             self.assertIn('class="shortcuts"', shortcuts)
+            self.assertIn("モデルのどこが変わったか" if ja else "See exactly what changed", shortcuts)
             self.assertEqual(html.count("href="), shortcuts.count("href="))
         with self.assertRaises(ValueError):
             start_links("<ul><li>Just text</li></ul>")

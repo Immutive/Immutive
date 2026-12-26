@@ -7,6 +7,9 @@
 .guide p { margin: var(--space-1) 0; max-width: var(--measure) }
 
 .sv-editor .sv-report, .sv-editor > .sv-error { display: block; margin-block: var(--space-2) }
+.review-tip { display: none; margin: var(--space-3) 0; color: var(--muted) }
+.review-tip:has(+ .sv-editor .sv-review[aria-pressed="true"]) { display: block }
+.sv-editor:not(:has(.sv-diff tbody tr)) :is(.sv-report, .sv-diff) { display: none }
 /* Keep the comparison columns stable even with an unbroken name or a validation message. */
 .sv-editor .sv-diff { table-layout: fixed; font-variant-numeric: tabular-nums }
 .sv-editor .sv-diff thead th:first-child { width: 40% }

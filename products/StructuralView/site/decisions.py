@@ -162,10 +162,11 @@ def start_links(html):
     """Present the guide's opening list as three shortcuts with the same URLs and names."""
     # The Pages landing page already displays the tagline.
     html = html.removeprefix("<p><strong>Define once. View anywhere.</strong></p>\n")
-    first, end, tail = html.partition("</ul>")
+    intro, start, rest = html.partition("<ul>")
+    first, end, tail = rest.partition("</ul>")
     icons = ("code", "search", "play")
-    if not end or not first.startswith("<ul>") or first.count("<a ") != len(icons):
+    if not start or not end or not re.fullmatch(r"(?:<p>.*</p>\n)?", intro) or first.count("<a ") != len(icons):
         raise ValueError("Expected three entry points at the top of the guide index.")
     symbols = iter(icons)
     first = re.sub(r"<a [^>]*>", lambda tag: tag[0] + icon(next(symbols)), first)
-    return first.replace("<ul>", '<ul class="shortcuts">') + end + tail
+    return intro + '<ul class="shortcuts">' + first + end + tail

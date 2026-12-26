@@ -26,6 +26,8 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet "$BASE" "$GITHUB_SHA" -- .github/ eng/ evidence/ assurance/ policy/ .agents/ docs/; then
             python3 -B -m unittest discover -s eng -v
+          elif ! git diff --quiet "$BASE" "$GITHUB_SHA" -- 'README*.md' '*/README*.md' releases/; then
+            python3 -B -m unittest eng.test_readmes -v
           fi
           python3 -B eng/provenance.py
           python3 -B eng/route.py --audit

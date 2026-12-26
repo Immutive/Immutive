@@ -29,8 +29,8 @@
     </div>
     <div class="guide">
         <strong>@L("Try a stock check", "在庫を超える注文を試す")</strong>
-        @L("In a new database, add product #1 and enter 41 for Quantity. Only 40 are free, so Save is disabled. Change it to 1 and save. Free stock drops to 39.",
-           "初回は商品 #1 を追加し、注文の数量を 41 に変更します。在庫は 40 個なので保存できません。数量を 1 に直して保存すると、在庫が 39 個に減ります。")
+        @L("In a new database, add product #1 and enter 41 for Quantity. Leave the field to check stock. Only 40 are free, so Save is disabled. Change it to 1, leave the field and save. Free stock drops to 39.",
+           "初回は商品 #1 を追加し、数量を 41 に変えて入力欄を離れます。在庫は 40 個なので保存できません。数量を 1 に直し、入力欄を離れて保存すると、在庫が 39 個に減ります。")
         <details>
             <summary>@L("How Immutive checks the order", "Immutive が注文を検証する仕組み")</summary>
             <p>@L("Try adding the same product twice. The app sums both lines and checks the total with Invariants. StructuralView shows the error in the form and lets you review changes before saving.",
@@ -49,7 +49,7 @@
             <div class="line">
                 <h2>@L("Products", "商品一覧")</h2>
                 <button class="jump" aria-live="polite" aria-atomic="true" @onclick='async () => await JS.InvokeVoidAsync("focusSection", orderTitle)'>
-                    @L("Go to order", "注文へ") (@edit.Fields.Lines.Count) ↓
+                    @L("Go to order", "注文へ") (@edit.Fields.Lines.Count)
                 </button>
                 <span id="matches" role="status">@N(page.Count) @(ja ? "件" : page.Count == 1 ? "match" : "matches")</span>
             </div>
@@ -141,7 +141,7 @@
                 </nav>
             }
             <p>@L("Add products from the list. Save reserves all lines together. Free stock reflects saved orders.", "商品一覧から追加します。保存すると全明細の在庫をまとめて確保し、一覧の在庫数が変わります。")</p>
-            <div id="notice" role="status">@notice?.Invoke()</div>
+            <div id="notice" role="status" tabindex="-1" @ref="orderNotice">@notice?.Invoke()</div>
             @if (ledger.Conflict)
             {
                 <div class="line">
@@ -161,6 +161,13 @@
                     <button id="remove" disabled="@Busy" @onclick="() => Remove(key)">@L("Remove", "行を削除")</button>
                 }
             </div>
+            @if (!Dirty)
+            {
+                <p class="review-tip" role="status">
+                    @L("No changes yet. Select Back to editor, then add a product or edit an order line.",
+                       "変更はありません。「編集に戻る」を選び、商品を追加するか注文明細を編集してください。")
+                </p>
+            }
             <StructureEditor @key="edit" Session="@edit" Layout="@(layout)" Culture="@Us" Language="@(ja ? Ja : Us)" OnCommit="@Commit" />
             <div class="line bill">
                 <span>@L("Draft total", "下書き合計") · @edit.Fields.Lines.Count @(ja ? "行" : edit.Fields.Lines.Count == 1 ? "line" : "lines")</span>
@@ -174,7 +181,8 @@
 @code {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
     private static readonly CultureInfo Ja = CultureInfo.GetCultureInfo("ja-JP");
-    private ElementReference orderTitle;
+    private ElementReference orderTitle, orderNotice;
+    private bool focusSaved;
     private bool ja;
     private string L(string en, string jp) => ja ? jp : en;
     private string Examples => (Navigation.BaseUri.EndsWith("/examples/business-data-management/", StringComparison.Ordinal)
@@ -218,6 +226,14 @@
         Search();
         Browse(0);
         Open(0);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Wait until the save lock has released and the workspace is no longer inert.
+        if (!focusSaved || Busy) return;
+        focusSaved = false;
+        if (notice == Saved) await orderNotice.FocusAsync();
     }
 
     private void Browse(int index) => orders = OrderPage.Get(ledger.Current, index);
@@ -377,6 +393,7 @@
         Browse(order == 0 ? 0 : orders.Index);
         order = ledger.Selected;
         notice = Saved;
+        focusSaved = true;
         Search(page.Index);
         return draft;
     }

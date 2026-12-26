@@ -1,8 +1,10 @@
-# Immutive.Invariants の開発
+# Immutive.Invariants
 
 [English](README.md)
 
-Invariants は条件を満たすデータだけでモデルを作ります。たとえば配達時間帯に「終了時刻が開始時刻より後」という条件を指定できます。[パッケージの使用例](../StructuralView/src/Immutive.Invariants/README.ja.md)を参照してください。
+Invariants は条件を満たすデータだけでモデルを作ります。たとえば、終了時刻が開始時刻より前の配達時間帯を拒否できます。
+
+[GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) から `.nupkg` をダウンロードします。[導入手順と使用例](../StructuralView/src/Immutive.Invariants/README.ja.md)に沿って、生成された `Create` と `TryCreate` を試せます。StructuralView は不要です。
 
 ## 契約テストを実行する
 

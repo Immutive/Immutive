@@ -8,7 +8,9 @@
 
 .NET 10 以降のモデル定義プロジェクトでこのパッケージを参照します。C# のソース生成器とアナライザーを同梱し、スキーマや UI に依存しません。
 
-手元で試すには、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行します。作成した `.nupkg` をモデルのプロジェクト直下の `./packages` に置き、そのプロジェクトで `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` を実行します。
+[GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) から `.nupkg` をダウンロードし、モデルのプロジェクト直下の `./packages` に置きます。そのプロジェクトで `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` を実行します。
+
+自分でパッケージを作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、作成した `.nupkg` を同じ `./packages` に置きます。
 
 [品質報告](https://immutive.github.io/Immutive/Invariants/ja/#quality)
 
