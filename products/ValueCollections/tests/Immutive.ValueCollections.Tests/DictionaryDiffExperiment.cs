@@ -4,7 +4,7 @@ using Bucket = Immutive.ValueCollections.ValueDictionary<int, int>;
 namespace Immutive.ValueCollections.Tests;
 
 // 実験専用。既存の辞書内部を推測せず、外側の固定分割で共有を明示する。
-public class DictionaryDiffExperiment
+public class DictionaryDiffExperiment(Xunit.Abstractions.ITestOutputHelper output)
 {
     private readonly record struct Change(int Key, int? Before, int? After);
 
@@ -65,5 +65,61 @@ public class DictionaryDiffExperiment
         var result = Diff(before, after);
         Assert.Equal(expected, result.Changes);
         Assert.Equal(expectedVisits, result.Visits);
+    }
+
+    // 工程ごとの測定値はテスト出力に残し、経過時間を合否条件にしない。
+    private TResult Measure<TResult>(string phase, Func<TResult> action)
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        var result = action();
+        long delta = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        var time = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        output.WriteLine($"{phase}: {time.TotalMicroseconds:F1} us, {delta} B");
+        return result;
+    }
+
+    [Theory]
+    [InlineData(1, 1, 8192)]
+    [InlineData(64, 1, 128)]
+    [InlineData(64, 8, 1024)]
+    [InlineData(64, 64, 8192)]
+    public void SameEditCountDifferentLocality(int partitions, int touched, int visits)
+    {
+        const int size = 4096;
+        var input = Enumerable.Range(0, size).ToDictionary(k => k);
+        var keys = Enumerable.Range(0, 64).Select(i => i % touched + partitions * (i / touched)).ToArray();
+        var expected = keys.OrderBy(k => k).Select(k => new Change(k, k, ~k)).ToArray();
+
+        Bucket[] Build(int count) => input.GroupBy(p => p.Key % count).OrderBy(g => g.Key)
+            .Select(g => new Bucket(g)).ToArray();
+        Bucket[] Update(Bucket[] source)
+        {
+            var next = source.ToArray();
+            foreach (int key in keys)
+            {
+                int slot = key % next.Length;
+                next[slot] = next[slot].SetItem(key, ~key);
+            }
+            return next;
+        }
+
+        var flat = Measure("flat build", () => new[] { new Bucket(input) });
+        var flatNext = Measure("flat update", () => Update(flat));
+        var baseline = Measure("flat diff", () => Diff(flat, flatNext));
+        Assert.Equal(expected, baseline.Changes);
+        Assert.Equal(2 * size, baseline.Visits);
+
+        var before = Measure("partition build", () => Build(partitions));
+        var after = Measure("partition update", () => Update(before));
+        var result = Measure("partition diff", () => Diff(before, after));
+        Assert.Equal(expected, result.Changes);
+        Assert.Equal(visits, result.Visits);
+        Assert.Equal(touched, before.Zip(after).Count(pair => !ReferenceEquals(pair.First, pair.Second)));
+
+        var rebuilt = Measure("rebuild", () => after.Select(b => new Bucket(b.ToArray())).ToArray());
+        var again = Measure("rebuilt diff", () => Diff(before, rebuilt));
+        Assert.Equal(expected, again.Changes);
+        Assert.Equal(2 * size, again.Visits);
     }
 }

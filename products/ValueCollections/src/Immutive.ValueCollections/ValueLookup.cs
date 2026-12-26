@@ -72,6 +72,8 @@ public sealed class ValueLookupBuilder<TKey, T>
         frozen = ImmutableDictionary.Create<GroupKey<TKey>, ValueArray<T>>(groups.Comparer);
     }
 
+    internal bool ContainsKey(TKey key) => groups.ContainsKey(new(key));
+
     /// <summary>Appends an item, retaining the first key representative.</summary>
     public void Add(TKey key, T item)
     {

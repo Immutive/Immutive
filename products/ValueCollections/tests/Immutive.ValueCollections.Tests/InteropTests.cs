@@ -49,6 +49,20 @@ public class InteropTests
         Assert.Equal(0L, delta);
     }
 
+    public class RejectAccess : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+            => throw new InvalidOperationException();
+    }
+
+    [Fact]
+    public void UnknownListDoesNotNeedToBeEnumerated()
+    {
+        var list = System.Reflection.DispatchProxy.Create<IValueList<int>, RejectAccess>();
+        Assert.False(list.TryGetSpan(out var span));
+        Assert.True(span.IsEmpty);
+    }
+
     [Fact]
     public void ProjectionRunsOnceAndPreservesExplicitPolicy()
     {
@@ -115,9 +129,38 @@ public class InteropTests
     public void JsonRejectsMalformedPairsAndPreservesOrder()
     {
         var options = new JsonSerializerOptions().AddValueLookups<int, string?>();
-        var groups = JsonSerializer.Deserialize<IValueLookup<int, string?>>("[[1,null],[2,\"b\"],[1,null]]", options)!;
-        Assert.Equal(new string?[] { null, null }, groups[1]);
-        foreach (var invalid in new[] { "{}", "[[]]", "[[1]]", "[[1,null,2]]", "[null]" })
+        var groups = JsonSerializer.Deserialize<IValueLookup<int, string?>>("[[1,[null,\"a\",null]],[2,[\"b\"]]]", options)!;
+        Assert.Equal(new string?[] { null, "a", null }, groups[1]);
+        foreach (var invalid in new[] { "{}", "[[]]", "[[1]]", "[[1,null,2]]", "[null]", "[[1,[]]]", "[[1,[null]],[1,[null]]]", "[[1,[null],2]]" })
             Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IValueLookup<int, string?>>(invalid, options));
+    }
+
+    [Fact]
+    public void AReferenceKeyIsSerializedOncePerGroup()
+    {
+        var key = new byte[] { 1 };
+        var values = new[] { 1, 2 }.ToValueLookup(_ => key);
+        var options = new JsonSerializerOptions().AddValueLookups<byte[], int>();
+        var round = JsonSerializer.Deserialize<ValueLookup<byte[], int>>(JsonSerializer.Serialize(values, options), options)!;
+        Assert.Equal(new[] { 1, 2 }, Assert.Single(round).ToArray());
+        Assert.False(round.Equals(values)); // byte[] uses reference equality.
+    }
+
+    [Fact]
+    public void FailureKeepsOnlyTheSuccessfullyReadPrefix()
+    {
+        static IEnumerable<int> Input()
+        {
+            yield return 1;
+            throw new FormatException();
+        }
+        var lookup = new ValueLookupBuilder<int, int>();
+        var old = lookup.Build();
+        var bag = new ValueMultiSetBuilder<int>();
+        Assert.Throws<FormatException>(() => lookup.AddRange(0, Input()));
+        Assert.Throws<FormatException>(() => bag.AddRange(Input()));
+        Assert.Empty(old);
+        Assert.Single(lookup.Build()[0]);
+        Assert.Single(bag.Build());
     }
 }

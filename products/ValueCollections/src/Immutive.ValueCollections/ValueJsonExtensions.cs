@@ -31,7 +31,7 @@ public static class ValueJsonExtensions
         return options;
     }
 
-    /// <summary>Registers arrays of [key, element] pairs for ValueLookup and IValueLookup.</summary>
+    /// <summary>Registers arrays of [key, [elements]] pairs for ValueLookup and IValueLookup.</summary>
     public static JsonSerializerOptions AddValueLookups<TKey, T>(this JsonSerializerOptions options,
         IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<T>? elementComparer = null)
     {
@@ -92,10 +92,15 @@ public static class ValueJsonExtensions
                 if (reader.TokenType == JsonTokenType.EndArray) return create(builder.Build());
                 Require(reader.TokenType == JsonTokenType.StartArray && reader.Read());
                 var key = JsonSerializer.Deserialize(ref reader, keyInfo);
-                Require(reader.Read());
-                var item = JsonSerializer.Deserialize(ref reader, elementInfo);
+                Require(!builder.ContainsKey(key!));
+                Require(reader.Read() && reader.TokenType == JsonTokenType.StartArray);
+                Require(reader.Read() && reader.TokenType != JsonTokenType.EndArray);
+                do
+                {
+                    builder.Add(key!, JsonSerializer.Deserialize(ref reader, elementInfo)!);
+                    Require(reader.Read());
+                } while (reader.TokenType != JsonTokenType.EndArray);
                 Require(reader.Read() && reader.TokenType == JsonTokenType.EndArray);
-                builder.Add(key!, item!);
             }
             throw new JsonException();
         }
@@ -108,13 +113,12 @@ public static class ValueJsonExtensions
             writer.WriteStartArray();
             foreach (var group in value)
             {
-                foreach (var item in group)
-                {
-                    writer.WriteStartArray();
-                    JsonSerializer.Serialize(writer, group.Key, keyInfo);
-                    JsonSerializer.Serialize(writer, item, elementInfo);
-                    writer.WriteEndArray();
-                }
+                writer.WriteStartArray();
+                JsonSerializer.Serialize(writer, group.Key, keyInfo);
+                writer.WriteStartArray();
+                foreach (var item in group) JsonSerializer.Serialize(writer, item, elementInfo);
+                writer.WriteEndArray();
+                writer.WriteEndArray();
             }
             writer.WriteEndArray();
         }

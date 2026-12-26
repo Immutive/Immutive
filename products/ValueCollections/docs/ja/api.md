@@ -144,9 +144,39 @@ int copies = bag.CountOf("A1"); // 2
 ```
 
 - `IValueLookup<TKey,T>` は `ILookup<TKey,T>` を実装します。キーの列挙順は未規定で、等価性には影響しません。null キーにも対応し、欠損時は空のリストを返します。Remove は最初の一致を削除し、空になったグループを取り除きます。RemoveKey はグループ全体を削除します。
-- `ValueLookup` の具象インデクサーは `ValueArray<T>` を返します。AsSpan はコピーせずに現在のスナップショットを参照します。要素自体は深くコピーしません。更新時に対象グループをコピーするため、連続追加には ValueLookupBuilder を使ってください。Build は毎回全グループをコピーします。
+- `ValueLookup` の具象インデクサーは `ValueArray<T>` を返します。AsSpan はコピーせずに現在のスナップショットを参照します。要素自体は深くコピーしません。更新時に対象グループをコピーするため、連続追加には ValueLookupBuilder を使ってください。Build は前回から変更されたグループだけをコピーします。
 - `IValueMultiSet<T>` の Count は総数、DistinctCount は種類数です。列挙順は未規定で、最初の代表値を出現数分繰り返します。Remove は1件だけ削除します。総数が Int32.MaxValue を超える追加は OverflowException になります。
 - 両型とも比較器の参照同一性を等価性に含めます。キーは最初の表記を維持し、要素を射影する場合は既定で射影先の標準比較器を使います。外部実装は同一の比較器を指定した組み込み型にハッシュ計算を委譲できます。
+
+## 同期・非同期の参照と一括処理（開発版）
+
+```csharp
+ValueArray<int> samples = [2, 3, 5];
+IValueList<int> list = samples;
+if (list.TryGetSpan(out var view))
+    Console.WriteLine(view[0]); // 2
+ReadOnlyMemory<int> memory = samples.UnsafeAsMemory();
+var squares = list.SelectToValueArray(x => x * x); // [4, 9, 25]
+```
+
+TryGetSpan は空を含む ValueArray で成功します。木構造の ValueList や外部実装では列挙せず false と空の Span を返します。await の前後で AsSpan を再取得するか、信頼できる読み取り専用の相手に限って UnsafeAsMemory の結果を渡せます。どちらもコピーしません。**MemoryMarshal などで内部配列を書き換えると、共有中の値、キャッシュ済みハッシュ、辞書の検索が壊れるおそれがあります。** 相手が書き換える可能性があれば ToArray でコピーしてください。
+
+SelectToValueArray は入力順に一度だけ射影し、結果型の既定または指定した比較器を使います。ValueArray 入力では結果の長さを先に確定します。Lookup と MultiSet の Builder の AddRange は途中で列挙が失敗した場合も追加済みの要素を残します。
+
+## JSON の往復（.NET 10 開発版）
+
+```csharp
+var options = new System.Text.Json.JsonSerializerOptions()
+    .AddValueLists<int>()
+    .AddValueMultiSets<int>()
+    .AddValueLookups<string, int>();
+IValueLookup<string, int> lookup = new[] { 1, 1, 2 }.ToValueLookup(_ => "A");
+string json = System.Text.Json.JsonSerializer.Serialize(lookup, options);
+var copy = System.Text.Json.JsonSerializer.Deserialize<IValueLookup<string, int>>(json, options);
+Console.WriteLine(lookup.Equals(copy)); // True
+```
+
+型ごとに使用前に一度登録します。リストと MultiSet は配列、Lookup は `[["A",[1,1,2]]]` のようにグループ単位で保存します。空グループや重複キーは拒否します。IValueList は ValueArray に復元します。登録した型の比較器と異なるインスタンスでの書き込みは JsonException になります。比較器は保存されないため、読み手側も同じ規則で登録してください。異なる設定を常に検出できるわけではありません。キーや要素自体が JSON 往復後に等価であることも必要です。たとえば既定の byte[] は別インスタンスになるため等価にはなりません。
 
 ## 列挙
 
