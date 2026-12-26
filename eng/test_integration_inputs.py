@@ -25,6 +25,58 @@ class Integration(unittest.TestCase):
             self.assertEqual(affected(["M", "docs/experiments/ownership/a.cs", "A", path]), ALL, path)
         self.assertEqual(affected(["T", "docs/experiments/ownership/a.cs"]), ALL)
 
+    def test_pages_handoff(self):
+        import os
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        import textwrap
+        import shutil
+        if not shutil.which("jq") or os.name != "posix":
+            self.skipTest("Pages runs on Linux with jq")
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/pages-route.yml").read_text()
+        script = textwrap.dedent(workflow.split("- &freshness", 1)[1].split("run: |", 1)[1].split("\n      - ", 1)[0])
+        self.assertEqual(workflow.count("- *freshness"), 2)
+        old, tip = "a"*64, "b"*64
+        repo = "Immutive/Immutive"
+        run = dict(path=".github/workflows/integration.yml", head_sha=tip, head_branch="main",
+                   event="push", head_repository=dict(full_name=repo), status="queued", conclusion=None, id=123)
+        stub = """
+gh() {
+  case "$2" in
+    */git/ref/heads/main) echo "$TIP" ;;
+    */compare/*) echo "$COMPARE" ;;
+    */actions/runs*) echo "$RUNS" ;;
+    *) return 1 ;;
+  esac
+}
+sleep() { :; }
+"""
+        with tempfile.TemporaryDirectory() as temp:
+            output, summary = Path(temp)/"out", Path(temp)/"summary"
+            def check(job, target=tip, relation="ahead", runs=None, event="push", expected=None):
+                output.write_text("")
+                summary.write_text("")
+                env = dict(os.environ, GITHUB_SHA=old, GITHUB_JOB=job, GITHUB_REPOSITORY=repo,
+                           GITHUB_EVENT_NAME=event, GITHUB_SERVER_URL="https://github.com",
+                           GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(summary), TIP=target,
+                           ADVANCED="true" if job == "store" else "", WAIT_MOVED="",
+                           COMPARE=json.dumps(dict(status=relation, merge_base_commit=dict(sha=old))),
+                           RUNS=json.dumps(dict(workflow_runs=[run] if runs is None else runs)))
+                result = subprocess.run(["bash", "-c", stub + script], env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, expected is not None, result.stderr)
+                self.assertEqual(output.read_text().strip(), expected or "")
+                self.assertEqual("runs/123" in summary.read_text(), expected == "current=false")
+            check("gate", target=old, expected="current=true")
+            for job in ("gate", "deploy", "store"):
+                check(job, expected="current=false")
+                check(job, relation="diverged")
+                check(job, runs=[])
+                check(job, runs=[dict(run, status="completed", conclusion="failure")])
+                check(job, target="")
+                check(job, event="workflow_dispatch")
+            check("store", target=old)
+
     def test_research_push_catches_up_missing_site_changes(self):
         source, base, head = "a"*64, "b"*64, "c"*64
         def changes(old, new):

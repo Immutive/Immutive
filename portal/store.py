@@ -15,7 +15,7 @@ PAGES = "refs/heads/gh-pages"
 MAIN = "refs/heads/main"
 
 
-def save(root, commit, lease):
+def save(root, commit, lease, defer_advanced=False):
     metadata = verify(root, commit)
     require(not lease or (re.fullmatch(r"[0-9a-f]+", lease) and len(lease) == len(commit)
                           and lease.strip("0")), "Expected an exact gh-pages lease or empty for creation")
@@ -42,7 +42,18 @@ def save(root, commit, lease):
             entries.append(f"100644 {blob}\t{name}\0")
         git("update-index", "-z", "--index-info", data="".join(entries).encode())
         snapshot = git("commit-tree", git("write-tree"), "-m", "Immutive Pages " + commit)
-        require(git("ls-remote", "--exit-code", "--refs", "origin", MAIN) == f"{commit}\t{MAIN}", "Stale main")
+        remote = git("ls-remote", "--refs", "origin", MAIN, PAGES).splitlines()
+        expected = [f"{lease}\t{PAGES}"] if lease else []
+        if defer_advanced:
+            require([row for row in remote if not row.endswith("\t" + MAIN)] == expected, "Pages lease changed")
+        refs = [row for row in remote if row.endswith("\t" + MAIN)]
+        require(len(refs) == 1 and re.fullmatch("[0-9a-f]{%d}" % len(commit), refs[0].split("\t")[0])
+                and refs[0].split("\t")[0].strip("0"), "Invalid main ref")
+        if refs != [f"{commit}\t{MAIN}"]:
+            require(defer_advanced, "Stale main")
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print("advanced=true", file=output)
+            return
         git("push", "--no-follow-tags", f"--force-with-lease={PAGES}:{lease}", "origin", f"{snapshot}:{PAGES}")
 
 
@@ -51,4 +62,5 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--lease", required=True)
+    parser.add_argument("--defer-advanced", action="store_true", help="Require the Pages workflow to verify succession")
     save(**vars(parser.parse_args()))

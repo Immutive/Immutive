@@ -86,3 +86,10 @@ class Storage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "main"):
             store.save(self.site, self.sha, "")
         self.assertEqual(self.remote("for-each-ref", "--format=%(refname)"), "refs/heads/main")
+        output = Path("output")
+        with patch.dict(os.environ, GITHUB_OUTPUT=str(output)):
+            store.save(self.site, self.sha, "", defer_advanced=True)
+            self.assertEqual(output.read_text(), "advanced=true\n")
+            with self.assertRaisesRegex(ValueError, "lease"):
+                store.save(self.site, self.sha, self.sha, defer_advanced=True)
+        self.assertEqual(self.remote("for-each-ref", "--format=%(refname)"), "refs/heads/main")
