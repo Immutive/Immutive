@@ -210,6 +210,60 @@ internal static class Checks
 
         var ordinal = d with { Products = d.Products.Add(new(2, "a", "Lower-case product")) };
         Require(Factory.Validate(ordinal).Count == 0, "Product codes use ordinal identity rather than translated display names");
+        DuplicateDiagnostics();
+    }
+
+    private static void DuplicateDiagnostics()
+    {
+        var draft = Factory.Sample();
+        var products = draft with
+        {
+            Products = [new(1, "A", "One"), new(2, "B", "Two"), new(3, "B", "Three"),
+                new(4, "A", "Four"), new(5, "B", "Five"), new(6, "a", "Six")]
+        };
+        var codes = Factory.Validate(products);
+        Require(codes.All(p => p is { Table: "Products", Field: "Code" }) &&
+            codes.Select(p => p.Id).SequenceEqual([2, 3, 5, 1, 4]),
+            "Report code groups at the first repeat, respecting case and row order");
+
+        var missingCodes = products with
+        {
+            Products = [.. products.Products, new(7, null!, "Seven"), new(8, null!, "Eight")]
+        };
+        Require(Factory.Validate(missingCodes).Select(p => p.Id).SequenceEqual([2, 3, 5, 1, 4, 7, 8]),
+            "Missing product codes remain separate input errors when other codes repeat");
+
+        var rates = draft with
+        {
+            Rates = [.. draft.Rates, new(3, 2, "A", 0m), new(4, 1, "A", 10m),
+                new(5, 2, "A", 20m), new(6, 1, "missing", 10m), new(7, 1, "missing", 10m)]
+        };
+        var problems = Factory.Validate(rates);
+        Require(problems.All(p => p.Table == "Rates") && problems.Select(p => (p.Id, p.Field)).SequenceEqual(
+            [(3, "Speed"), (2, "Product"), (3, "Product"), (5, "Product"), (1, "Product"),
+             (4, "Product"), (6, "Product"), (7, "Product")]),
+            "Keep earlier speed errors and do not group unregistered products");
+
+        long Measure(int count)
+        {
+            var repeated = draft with
+            {
+                Rates = [draft.Rates[1], .. Enumerable.Range(1, count).Select(id => new RateRow(id + 2, 1, "A", 10m))]
+            };
+            _ = Factory.Validate(repeated);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var result = Factory.Validate(repeated);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Require(result.Count == count && result.Select(p => p.Id).SequenceEqual(Enumerable.Range(3, count)),
+                "Report each repeated rate exactly once in input order");
+            return allocated;
+        }
+
+        long small = Measure(64);
+        long large = Measure(256);
+        Console.WriteLine($"Repeated rate validation: 64 rows {small} B, 256 rows {large} B");
+        // Four times as many rows: allow collection resizing, but catch quadratic diagnostic creation.
+        Require(large < 8 * small, "Repeated rate diagnostics must not allocate once per pair");
     }
 
     private static void SafetyBounds()
@@ -270,6 +324,15 @@ internal static class Checks
         string firstKey = JsonNode.Parse(json)!.AsObject().First().Key;
         string duplicate = json.Insert(json.IndexOf('{') + 1, $"\"{firstKey}\":null,");
         Require(Documents.Import(duplicate) is null, "Reject duplicate JSON properties");
+        var repeated = JsonNode.Parse(json)!.AsObject();
+        var rates = repeated["settings"]!["rates"]!.AsArray();
+        for (int id = 3; id <= 5; id++)
+        {
+            var copy = rates[0]!.DeepClone();
+            copy["id"] = id;
+            rates.Add(copy);
+        }
+        Require(Documents.Import(repeated.ToJsonString()) is null, "Reject repeated rates even with unique row IDs");
         foreach (string field in new[] { "lines", "steps", "machines", "rates", "products", "shifts", "breaks" })
         {
             var missing = JsonNode.Parse(json)!.AsObject();
