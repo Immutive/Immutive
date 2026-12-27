@@ -4,16 +4,12 @@ from html import escape
 import json
 from pathlib import Path
 import re
-import shutil
 import sys
-from tempfile import TemporaryDirectory
-import xml.etree.ElementTree as ET
-from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from assurance import profiles
+from assurance import inventory, profiles
 from design import brand
 from eng import route
 
@@ -22,43 +18,6 @@ require = route.require
 
 def read(name):
     return json.loads((HERE / name).read_bytes(), object_pairs_hook=route.unique)
-
-
-def packed(products, feed, commit):
-    """Re-use the product-specific tag, package and dependency checks on isolated subsets."""
-    require(feed.is_dir() and not feed.is_symlink(), "Expected a local candidate directory")
-    pending = {p.name for p in feed.iterdir()}
-    rows = []
-    for group, product in products.items():
-        xml = ET.parse(ROOT / product["root"] / "Directory.Build.props")
-        field = "InvariantsVersion" if group == "invariants" else "Version"
-        version = xml.findtext("PropertyGroup/" + field)
-        require(route.candidate_version(group, version), f"Invalid version for {group}")
-        with TemporaryDirectory() as directory:
-            target = Path(directory)
-            files = {}
-            for package in product["packages"]:
-                path = feed / f"{package}.{version}.nupkg"
-                require(path.is_file() and not path.is_symlink(), f"Missing {path.name}")
-                pending.remove(path.name)
-                files[package] = Path(shutil.copyfile(path, target / path.name))
-            hashes = route.candidate(products, group, version, target, commit)["sha256"]
-            for package, path in files.items():
-                with ZipFile(path) as z:
-                    spec = ET.fromstring(z.read(package + ".nuspec"))
-                    metadata, = spec.findall("{*}metadata")
-                    license_node, = metadata.findall("{*}license")
-                    require(license_node.get("type") == "expression" and license_node.text, package)
-                    dlls = sorted(n for n in z.namelist() if n.endswith(".dll"))
-                    require(all(z.read(n).startswith(b"MZ") for n in dlls), package)
-                    require(z.testzip() is None, "Corrupted archive")
-                    deps = sorted({(d.get("id"), d.get("version")) for d in
-                                   metadata.findall(".//{*}dependency")})
-                rows.append(dict(product=group, id=package, version=version, stage="candidate",
-                                 commit=commit, sha256=hashes[path.name], bytes=path.stat().st_size,
-                                 license=license_node.text, assets=dlls, dependencies=deps))
-    require(not pending, f"Unexpected feed entries {sorted(pending)}")
-    return rows
 
 
 def encode(data):
@@ -150,7 +109,7 @@ def render(feed, commit):
            '<table class="packages"><thead><tr><th scope="col">パッケージ / Package</th>'
            '<th scope="col">版 / Version</th><th scope="col">対象 / Scope</th>'
            '<th scope="col">容量 / Bytes</th></tr></thead><tbody>']
-    for row in packed(products, feed, commit):
+    for row in inventory.packed(products, feed, commit):
         package, version = row["id"], row["version"]
         profile = catalog[package]
         path = f"{package}/{version}/candidate/{commit}/"

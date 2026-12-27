@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import release_route, route
-from assurance import profiles
+from assurance import inventory, profiles
 from assurance.v1 import report as legacy
 
 KINDS = ("candidate-v1", "measured-source-v1", "measured-report-v1")
@@ -49,9 +49,8 @@ def candidate(data, package, expected):
         shutil.copyfile(package, feed / filename)
         subset = {owner: dict(products[owner], packages=[name])}
         checked = route.candidate(subset, owner, version, feed, commit)
-    require(data["sha256"] == checked["sha256"][filename]
-            and type(data["bytes"]) is int and data["bytes"] == package.stat().st_size,
-            "Candidate package digest or size")
+        require(data["sha256"] == checked["sha256"][filename], "Candidate package digest")
+        inventory.check(data, feed / filename)
     return dict(package=name, version=version, commit=commit, stage="candidate",
                 package_sha256=data["sha256"], package_bytes=data["bytes"],
                 checks=[dict(id=key, status=value, evidence=None) for key, value in data["checks"].items()],

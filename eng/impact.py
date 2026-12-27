@@ -20,7 +20,8 @@ PLACEHOLDER = re.compile(r"TODO|TBD|FIXME|placeholder|プレースホルダー|�
 
 def validate(paths, body):
     if not any(p.startswith(("policy/", ".agents/skills/immutive-development/", "assurance/v1/"))
-               or p in ("assurance/report.py", "assurance/profiles.py", "assurance/profiles.json") for p in paths):
+               or p in ("assurance/report.py", "assurance/profiles.py", "assurance/profiles.json",
+                        "assurance/inventory.py") for p in paths):
         return False
     if {name.lower() for name in PRODUCTS} != set(manifest()):
         raise ValueError("Review the product list")

@@ -74,8 +74,10 @@ class Migration(unittest.TestCase):
                 z.writestr(f"lib/net10.0/{name}.dll", b"MZsample")
                 z.writestr(name + ".nuspec", f"""<package><metadata>
                     <id>{name}</id><version>{version}</version><projectUrl>{route.VC_PROJECT_URL}</projectUrl>
+                    <license type="expression">MIT</license>
                     <repository url="{route.REPOSITORY}" commit="{commit}"/></metadata></package>""")
             row = dict(product=route.VC, id=name, version=version, commit=commit, stage="candidate",
+                       bytes=source.stat().st_size, license="MIT", assets=[f"lib/net10.0/{name}.dll"], dependencies=[],
                        publication=False, sha256=parity.sha256(source.read_bytes()).hexdigest(),
                        schema=1, checks=release.report.candidate_checks(),
                        **vars(release.profiles.load(route.manifest(), commit)[name]))

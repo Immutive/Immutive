@@ -129,7 +129,7 @@ class Quality(unittest.TestCase):
                        [data[r.INV_ID][0], scope, pending], ["ValueCollections/../StructuralView", scope, pending],
                        ["ValueCollections/tests/./", scope, pending]):
             cases[str(fields)] = data | {r.COLL: fields}
-        with patch.object(profiles, "SOURCE", source), patch.object(report, "packed") as pack:
+        with patch.object(profiles, "SOURCE", source), patch.object(report.inventory, "packed") as pack:
             for reason, invalid in cases.items():
                 source.write_bytes(report.encode(invalid))
                 with self.subTest(reason=reason), self.assertRaises(ValueError):

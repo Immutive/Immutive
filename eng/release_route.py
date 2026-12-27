@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from assurance import profiles, report
+from assurance.inventory import check as check_inventory
 from eng import route
 
 require = route.require
@@ -124,6 +125,7 @@ def describe(folder, key, version, destination, commit, tags):
                 and row["publication"] is False and row["sha256"] == digest, "Stale package evidence")
         check_candidate(row, diagnostics=key == route.IMM)
         profiles.check(row, catalog)
+        check_inventory(row, folder / "packages" / f"{name}.{version}.nupkg")
         hashes[path.name] = sha256(data).hexdigest()
     return report.encode(dict(metadata, schema=1, destination=destination, quality=hashes,
                               repository=route.REPOSITORY, status="tested"))
@@ -161,7 +163,9 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
             require(path.is_file() and not path.is_symlink(), "Missing package")
             data = path.read_bytes()
             require(sha256(data).hexdigest() == row["sha256"], "Feed changed after testing")
-            (folder / "packages" / path.name).write_bytes(data)
+            staged = folder / "packages" / path.name
+            staged.write_bytes(data)
+            check_inventory(row, staged)
             if key == route.IMM:
                 target(key, version, destination, tags)
                 result = package_diagnostics(folder / "packages", commit, Path(work) / "diagnostics.json")

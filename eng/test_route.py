@@ -192,6 +192,7 @@ class Boundaries(unittest.TestCase):
                     metadata += f'<dependency id="{name}" version="{required}"/>'
                 archive.writestr(package + ".nuspec", f"""<package xmlns="urn:test"><metadata>
                   <id>{package}</id><version>{version}</version>
+                  <license type="expression">MIT</license>
                   <repository url="{r.REPOSITORY}" commit="{commit}"/>{metadata}
                   </metadata></package>""")
         return feed

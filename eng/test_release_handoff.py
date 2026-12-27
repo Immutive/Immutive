@@ -61,9 +61,12 @@ class TagRelease(unittest.TestCase):
             z.writestr(f"analyzers/dotnet/cs/{name}.Analyzers.dll", b"MZsample")
             z.writestr(name + ".nuspec", f"""<package><metadata>
                        <id>{name}</id><version>{version}</version>
+                       <license type="expression">MIT</license>
                        <repository url="{route.REPOSITORY}" commit="{SHA}"/>
                        </metadata></package>""")
         row = dict(product=route.IMM, version=version, id=name, sha256=sha256(path.read_bytes()).hexdigest(),
+                   bytes=path.stat().st_size, license="MIT", dependencies=[],
+                   assets=[f"analyzers/dotnet/cs/{name}.Analyzers.dll"],
                    commit=SHA, publication=False, stage="candidate", schema=1, checks=rr.report.candidate_checks(),
                    **vars(rr.profiles.load(route.manifest(), SHA)[name]))
         with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)):
@@ -108,6 +111,7 @@ class TagRelease(unittest.TestCase):
         self.assertEqual(len(self.api.data), 3)
 
     def test_every_canonical_stage_publishes_as_non_latest_after_readback(self):
+        from assurance import inventory
         from eng.test_route import Boundaries
         self.rules = route.manifest()
         catalog = rr.profiles.load(self.rules, SHA)
@@ -121,7 +125,8 @@ class TagRelease(unittest.TestCase):
                 rows = [dict(product=key, version=version, id=name,
                              sha256=sha256((feed / f"{name}.{version}.nupkg").read_bytes()).hexdigest(),
                              commit=SHA, publication=False, stage="candidate", schema=1,
-                             checks=rr.report.candidate_checks(), **vars(catalog[name]))
+                             checks=rr.report.candidate_checks(), **vars(catalog[name]),
+                             **inventory.contents(name, feed / f"{name}.{version}.nupkg"))
                         for name in spec["packages"]]
                 runner = self.root / (key + "-" + stage)
                 with patch.object(rr, "package_diagnostics", side_effect=lambda *_: passed_diagnostics(rows[0])):
