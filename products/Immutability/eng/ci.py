@@ -86,7 +86,11 @@ for index in 0 1 2 3; do
   if [[ $index == 0 || $index == 3 ]]; then package=$original; else package=$2; fi
   echo "ARM $index"
 """).replace('cache-$n','cache-$index').replace('project-$n','project-$index').replace('profile-$n','profile-$index')
-        s = s.replace('print("Verified",', 'print("TIMES", [(x["type"], x["ms"], x.get("parentMs")) for x in result["rows"]])\\nprint("Verified",')
+        s = s.replace('print("Verified",', 'print("TIMES", [(x["type"], x["ms"], x.get("parentMs"), x.get("notifiedMs"), x.get("parentNotifiedMs")) for x in result["rows"]])\nprint("Verified",')
+        s = s.replace("trace=()", "trace=(--log ms-dotnettools.csharp:trace)").replace("\n  python3 - \"$IMM_EDITOR_RESULT\"", """
+  find "$profile/logs" -name 'C#.log' -exec awk '/didChange.*Starting request handler/ {print "EDIT", $2; a=0; b=0} /textDocument\\/diagnostic.*Models.cs.*found in workspace/ && !a {print "CHILD", $2; a=1} /textDocument\\/diagnostic.*Owner.cs.*found in workspace/ && !b {print "PARENT", $2; b=1}' {} \\;
+  find "$profile/logs" -name 'C# LSP Trace Logs.log' -exec awk '/Sending notification .*textDocument\\/didChange/ {print "SEND",$2} /workspace\\/diagnostic\\/refresh/ {print "REFRESH",$2}' {} \\;
+  python3 - "$IMM_EDITOR_RESULT" """.rstrip())
         script.write_text(s)
         env = dict(os.environ, IMM_EDITOR_CODE_VERSION="1.151.1", IMM_EDITOR_CSHARP_VERSION="11.10.7", IMM_EDITOR_DEPENDENTS="1")
         subprocess.run(["bash",str(script),str(next((Path(directory)/"before").glob("*.nupkg"))), str(next(feed.glob("*.nupkg")))],cwd=ROOT,env=env,check=True)
