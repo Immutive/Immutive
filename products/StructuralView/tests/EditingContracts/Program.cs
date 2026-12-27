@@ -734,6 +734,74 @@ static async Task CheckLifecycle(Shipment original)
     Console.WriteLine("Editing lifecycle: history, conflict, asynchronous checks");
 }
 await CheckLifecycle(original);
+
+// A validator can return a list that runs application code as it is enumerated.
+static async Task CheckValidationReply(Shipment original)
+{
+    foreach (bool refresh in new[] { false, true })
+    foreach (bool confirm in new[] { false, true })
+    {
+        var session = Shipment.StructureSchema.BeginEdit(original);
+        session.EnableHistory(4);
+        session.Fields.Fee.Set(10m);
+        int saves = 0;
+        Task<Shipment?> Save(Shipment value, CancellationToken token)
+        {
+            saves++;
+            return Task.FromResult<Shipment?>(value);
+        }
+        void Invalidate()
+        {
+            if (refresh) session.Refresh();
+            else session.Fields.Fee.Set(11m);
+        }
+        session.ValidateWithAsync((value, _) => value.Fee == 10m
+            ? Task.FromResult<IReadOnlyList<EditProblem>>(new ValidationReply(Invalidate,
+                confirm ? [new("", "old warning", true)] : []))
+            : throw new Exception("Unexpected initial fee"));
+        await session.ValidateAsync();
+        bool saved = confirm ? await session.CommitConfirmedAsync(Save) : await session.CommitAsync(Save);
+        Check(!saved && saves == 0,
+            $"Obsolete check reached storage: checked 10, current {session.Fields.Fee.Value}, calls {saves}");
+        decimal current = refresh ? 10m : 11m;
+        Check(session.AsyncState == EditCheckState.Required && session.Problems.Count == 0 &&
+            ReferenceEquals(session.Original, original) && session.Fields.Fee.Value == current &&
+            session.CanUndo && !session.CanRedo && !session.IsSaving, "Keep the draft for a new check");
+        session.ValidateWithAsync((value, _) => value.Fee == current
+            ? Task.FromResult<IReadOnlyList<EditProblem>>([])
+            : throw new Exception("Rechecked the wrong draft"));
+        await session.ValidateAsync();
+        Check(await session.CommitAsync(Save) && saves == 1 && session.Original.Fee == current &&
+            !session.CanUndo, "Recheck before saving once");
+    }
+
+    var edit = Shipment.StructureSchema.BeginEdit(original);
+    edit.Fields.Fee.Set(10m);
+    Task? newer = null;
+    void Recheck()
+    {
+        edit.ValidateWithAsync((_, _) => Task.FromResult<IReadOnlyList<EditProblem>>([new("", "current")]));
+        newer = edit.ValidateAsync();
+    }
+    edit.ValidateWithAsync((_, _) => Task.FromResult<IReadOnlyList<EditProblem>>(new ValidationReply(Recheck, [])));
+    await edit.ValidateAsync();
+    await (newer ?? throw new Exception("Reply was not read"));
+    Check(edit.AsyncState == EditCheckState.Completed && edit.Problems.Single().Message == "current" &&
+        !await edit.CommitConfirmedAsync((_, _) => throw new Exception("Overwrote a newer result")),
+        "Keep the newer error even if the first result was empty");
+
+    using var cancel = new CancellationTokenSource();
+    edit.ValidateWithAsync((_, _) => Task.FromResult<IReadOnlyList<EditProblem>>(
+        new ValidationReply(cancel.Cancel, [new("", "cancelled")])));
+    try { await edit.ValidateAsync(cancel.Token); throw new Exception("Missing cancellation during copy"); }
+    catch (OperationCanceledException ex) when (ex.CancellationToken == cancel.Token) { }
+    Check(edit.AsyncState == EditCheckState.Required && edit.Problems.Count == 0 &&
+        !await edit.CommitAsync((_, _) => throw new Exception("Saved a cancelled check")),
+        "Do not publish a cancelled result");
+    Console.WriteLine("Editing validation reply: edit, refresh, recheck, cancellation");
+}
+await CheckValidationReply(original);
+
 static void CheckAccessLayers(Shipment shipment)
 {
     var session = Shipment.StructureSchema.BeginEdit(shipment);
@@ -898,4 +966,16 @@ internal sealed class ManualSubset(EditScope<Shipment> scope) : IEditFields
         if (scope.Describe(visitor, 0, "Fee") is { } member)
             visitor.Field(member, scope.Field(0, "Fee", scope.Original.Fee), false);
     }
+}
+
+internal sealed class ValidationReply(Action onRead, EditProblem[] problems) : IReadOnlyList<EditProblem>
+{
+    public int Count => problems.Length;
+    public EditProblem this[int index] => problems[index];
+    public IEnumerator<EditProblem> GetEnumerator()
+    {
+        onRead();
+        return ((IEnumerable<EditProblem>)problems).GetEnumerator();
+    }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
