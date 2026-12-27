@@ -35,6 +35,8 @@ h3{font-size:var(--label);font-weight:var(--semibold);margin:var(--space-4) 0 va
 .entry+.entry,.panel details{border-top:var(--border)}
 .entry:hover{color:var(--blue)}
 .entry .copy{flex:1;min-width:0}
+.work-info{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:var(--space-1);font-size:var(--small);font-weight:400;color:var(--body)}
+.work-info strong{color:var(--ink);font-weight:var(--semibold)}
 .stamp{display:block;margin-top:4px;font-size:var(--caption);font-weight:400}
 .tag{display:inline-block;flex:none;color:var(--pressed);background:var(--hover);border-radius:var(--radius-sm);font:var(--semibold) var(--caption)/1.6 var(--sans);padding:2px 7px}
 .tag.good{background:var(--success-bg);color:var(--success)}

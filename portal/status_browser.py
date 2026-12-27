@@ -23,6 +23,15 @@ def check_status(page, base, screens, products):
     tasks = [task(51, "priority-A", "release-StructuralView-1.1.0"), task(52, "priority-S"),
              task(53, "priority-S", "in-progress"), task(54, "priority-S", "blocked"),
              task(55, "priority-S", "decision"), task(56, "priority-S", "incident"), task(57)]
+    header = "**概要** 行の更新\n**現状** 変更行を識別  \n**次の作業** 保存順を比較"
+    tasks[0]["body"] = "## 過去の計画\n\n" + header + "\n\n"
+    tasks[1]["body"] = header + "\n\n**現状** 過去の状態"
+    tasks[2]["body"] = "\n " + header.replace("変更行を識別", "<i>編集中</i> " + "x" * 120) + "\n\n"
+    tasks[3]["body"] = (header + "\n**再開条件** 依存先を更新\n\n本文").replace("\n", "\r\n")
+    tasks[4]["body"] = header + "\n**判断事項** 並び順を維持するか\n\n"
+    tasks[5]["body"] = header + "\n**次の作業** 重複\n\n"
+    tasks[6]["body"] = (header + "\n**再開条件** 実例の提供\n\n## 受入条件\n\n"
+                        "- [x] 確認済み\n- [ ] 残件\n\n## 履歴\n- [x] 過去の項目")
     merged = dict(number=42, title="在庫の診断を統合", state="closed", body="", labels=[],
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
                   closed_at=when, pull_request={"merged_at": when})
@@ -71,8 +80,25 @@ def check_status(page, base, screens, products):
     expect(page.locator("#tasks .entry")).to_have_count(3)
     for index, number in enumerate((53, 52, 51)):
         expect(page.locator("#tasks .entry").nth(index)).to_contain_text(f"Task {number}")
+    active, ready, legacy = page.locator("#tasks .entry").all()
+    expect(active).to_contain_text("<i>編集中</i>")
+    expect(active.locator("i")).to_have_count(0)
+    expect(ready).to_contain_text("変更行を識別")
+    expect(ready).to_contain_text("保存順を比較")
+    expect(ready).not_to_contain_text("過去の状態")
+    expect(legacy).not_to_contain_text("変更行を識別")
+    expect(page.locator('#attention a[href$="/54"]')).to_contain_text("依存先を更新")
+    expect(page.locator('#attention a[href$="/55"]')).to_contain_text("並び順を維持するか")
+    expect(page.locator("#attention")).not_to_contain_text("保存順を比較")
+    expect(page.locator('#attention a[href$="/56"]')).not_to_contain_text("変更行を識別")
     expect(page.locator('#versions a[href*="release-StructuralView-1.1.0"]')).to_have_count(1)
     expect(page.locator("#pulls")).to_have_text("0")
+    backlog = page.locator("#backlog")
+    backlog.locator("summary").press("Enter")
+    expect(backlog.locator(".entry")).to_have_count(1)
+    expect(backlog).to_contain_text("実例の提供")
+    expect(backlog).to_contain_text("1 / 2 件")
+    backlog.locator("summary").press("Enter")
     expect(page.locator("#events .entry")).to_have_count(2)
     expect(page.locator("#activity")).to_contain_text(merged["title"])
     expect(page.locator("#changes")).to_contain_text("初回")
