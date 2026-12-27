@@ -40,7 +40,9 @@ public sealed class Violation
         ArgumentNullException.ThrowIfNull(model);
         if (members.IsEmpty) throw new ArgumentException("Expected an affected property.", nameof(members));
         Code = code;
-        Members = Array.AsReadOnly(members.ToArray());
+        // A ReadOnlyCollection over an array exposes the array via ICollection.SyncRoot.
+        // Keep the copy private even when a generated factory reuses this descriptor.
+        Members = [.. members];
         message = attribute == null
             ? RuleMessage.Rule(model, resourceType, code, Members)
             : RuleMessage.For(model, resourceType, members[0], attribute);

@@ -93,7 +93,7 @@ public sealed class Factory : IIncrementalGenerator
         }
 
         var resources = new FactoryResources(type, compilation);
-        var source = new FactorySource(type, properties, resources.Arguments());
+        var source = new FactorySource(type, properties, resources);
         bool hasExplicitRule = false;
         foreach (var property in properties)
         {
