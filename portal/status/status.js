@@ -174,17 +174,113 @@
   const complete = source => !!source.value && !limited(source) && !stale(source);
   const priorityOrder = (a, b) => ("SABC".indexOf(level(a)) + 1 || 5) -
     ("SABC".indexOf(level(b)) + 1 || 5) || a.number - b.number;
-  function concerns(item) {
+  function concerns(item, graph) {
+    const relation = graph.get(item.number);
     const problems = [];
     const statuses = statusLabels(item);
     if (statuses.length > 1) problems.push("状態ラベルの競合: " + statuses.join(" / "));
+    if (relation.invalid) problems.push("関係欄の書式を確認してください");
+    if (relation.cycle) problems.push("親子または先行の関係が循環しています");
     if (label(item, "ready")) {
+      if (hasOpenChild(relation, graph)) problems.push("未完了の子があるため親を着手候補から除外しました");
+      for (const n of relation.blockedBy) {
+        const state = relationState(graph.get(n));
+        if (state !== "完了") problems.push("先行 #" + n + " は" + state + "です");
+      }
       const priorities = item.labels.filter(l => /^priority-[SABC]$/.test(l.name));
       if (priorities.length !== 1) problems.push(priorities.length ? "優先度が複数あります" : "優先度がありません");
       if (!item.labels.some(l => /^area-.+/.test(l.name))) problems.push("担当分野がありません");
     }
     return problems;
   }
+  // A single explicit section is authoritative. A broken declaration contributes no edges.
+  function issueRelations(body, number) {
+    const refs = new Map();
+    let inside = false, found = false, fence = "", comment = false, details = 0;
+    for (const line of (typeof body === "string" ? body : "").split(/\r?\n/)) {
+      if (fence) {
+        if (line.trim().startsWith(fence) && /^(`+|~+)$/.test(line.trim())) fence = "";
+        continue;
+      }
+      const opening = !comment && /^\s*(`{3,}|~{3,})/.exec(line);
+      if (opening) {
+        fence = opening[1];
+        continue;
+      }
+      if (comment || line.includes("<!--")) {
+        if (inside && !comment && !line.trimStart().startsWith("<!--")) return null;
+        if (line.includes("-->") || !comment) comment = line.lastIndexOf("<!--") > line.lastIndexOf("-->");
+        continue;
+      }
+      if (details || /<details\b/i.test(line)) {
+        if (inside && !details && !/^\s*<details\b/i.test(line)) return null;
+        for (const match of line.matchAll(/<(\/?)details\b/gi)) details += match[1] ? -1 : 1;
+        continue;
+      }
+      if (/^## 関係[ \t]*$/.test(line)) {
+        if (found) return null;
+        found = inside = true;
+      } else if (/^#{1,6}[ \t]/.test(line)) {
+        inside = false;
+      } else if (inside && line.trim()) {
+        const match = /^- (親|先行|関連)((?:[ \t]+#[1-9]\d*)+)[ \t]*$/.exec(line);
+        if (!match || refs.has(match[1])) return null;
+        const ids = match[2].trim().split(/\s+/).map(id => Number(id.slice(1)));
+        if (ids.length > 50 || !ids.every(Number.isSafeInteger) || ids.includes(number) ||
+            (match[1] === "親" && ids.length !== 1) || new Set(ids).size !== ids.length) return null;
+        refs.set(match[1], ids);
+      }
+    }
+    return refs;
+  }
+
+  function issueGraph(openItems, historyItems) {
+    const graph = new Map();
+    function node(number) {
+      if (!graph.has(number)) graph.set(number, {parent: null, children: [], blockedBy: [],
+        blocks: [], related: [], invalid: false, cycle: false, state: "unknown", item: null});
+      return graph.get(number);
+    }
+    // The open sample wins over historical copies. Absence does not prove closure.
+    for (const item of historyItems) {
+      if (!item.pull_request && item.state === "closed") Object.assign(node(item.number), {item, state: "closed"});
+    }
+    for (const item of openItems) {
+      if (!item.pull_request) Object.assign(node(item.number), {item, state: "open"});
+    }
+    for (const [id, source] of graph) {
+      if (!source.item) continue;
+      const refs = issueRelations(source.item.body, id);
+      if (!refs) {
+        source.invalid = true;
+        continue;
+      }
+      source.parent = refs.get("親")?.[0] ?? null;
+      if (source.parent) node(source.parent).children.push(id);
+      source.blockedBy = refs.get("先行") || [];
+      for (const target of source.blockedBy) node(target).blocks.push(id);
+      for (const target of refs.get("関連") || []) {
+        if (!source.related.includes(target)) {
+          source.related.push(target);
+          node(target).related.push(id);
+        }
+      }
+    }
+    // Completion depends on children and prerequisites, never on informational links.
+    for (const [start, source] of graph) {
+      const seen = new Set();
+      function reachesStart(id) {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        const next = graph.get(id);
+        const returns = target => target === start || reachesStart(target);
+        return next.children.some(returns) || next.blockedBy.some(returns);
+      }
+      if (source.item) source.cycle = reachesStart(start);
+    }
+    return graph;
+  }
+
   // Only the opening paragraph is current. Never infer state from the issue text.
   function workFields(body, preferred) {
     if (typeof body !== "string") return [];
@@ -312,7 +408,59 @@
     return box;
   }
 
-  function itemLink(item, badge, tone = "", preferred, related) {
+  function relationState(node) {
+    if (node.state === "open") return "未完了";
+    if (node.state !== "closed" || !complete(sources.open)) return "未確認";
+    return node.item.state_reason === "completed" ? "完了" : "終了（完了未確認）";
+  }
+  const hasOpenChild = (node, graph) => node.children.some(n => graph.get(n).state === "open");
+
+  function relationLinks(node, graph) {
+    if (!node) return;
+    const box = el("div", null, "issue-relations");
+    for (const [name, ids] of [["親", node.parent ? [node.parent] : []], ["子", node.children],
+        ["先行", node.blockedBy], ["後続", node.blocks], ["関連", node.related]]) {
+      if (!ids.length) continue;
+      const row = el("div");
+      row.dataset.kindRef = name;
+      row.append(el("strong", name));
+      for (const id of ids) {
+        const other = graph.get(id);
+        const a = link("/issues/" + id, "#" + id + " " + relationState(other));
+        if (other.item) {
+          a.title = other.item.title;
+          a.setAttribute("aria-label", name + " " + a.textContent + " " + other.item.title);
+        }
+        row.append(a);
+      }
+      box.append(row);
+    }
+    if (box.childElementCount) return box;
+  }
+
+  function showRelations(issues, graph) {
+    const list = [];
+    let leaves = 0, reliable = complete(sources.open);
+    for (const issue of issues) {
+      const node = graph.get(issue.number);
+      if (node.invalid || node.cycle) reliable = false;
+      if (!hasOpenChild(node, graph)) leaves++;
+      const links = relationLinks(node, graph);
+      if (!links && !node.invalid && !node.cycle) continue;
+      const row = el("article", null, "linked");
+      row.dataset.issue = issue.number;
+      row.append(link("/issues/" + issue.number, "#" + issue.number + " " + issue.title, "entry"));
+      if (node.invalid || node.cycle) row.append(note(node.invalid ? "関係欄の書式を確認してください" : "関係が循環しています", true));
+      if (links) row.append(links);
+      list.push(row);
+    }
+    byId("relations").hidden = !list.length;
+    byId("relations-summary").textContent = "Issue の関係 · " + (reliable ?
+      "未完了の子を持たない Issue " + leaves + " 件（取得分）" : "集計保留");
+    byId("relation-items").replaceChildren(...list);
+  }
+
+  function itemLink(item, badge, tone = "", preferred, {related, graph} = {}) {
     const pr = item.pull_request;
     const kind = pr?.merged_at ? "統合" : item.state === "closed" ? "終了" : pr ? "PR" : "Issue";
     const path = (pr ? "/pull/" : "/issues/") + item.number;
@@ -323,7 +471,8 @@
     const refs = info ? info.issues.map(n => link("/issues/" + n, "Issue #" + n)) :
       (related?.get(item.number) || []).map(p => link("/pull/" + p.number, "PR #" + p.number));
     const showChecks = pr && related;
-    if (!refs.length && !showChecks) return primary;
+    const relations = !pr && relationLinks(graph?.get(item.number), graph);
+    if (!refs.length && !showChecks && !relations) return primary;
     const group = el("article", null, "linked");
     group.append(primary);
     if (refs.length) {
@@ -331,6 +480,7 @@
       links.append("関連", ...refs);
       group.append(links);
     }
+    if (relations) group.append(relations);
     if (showChecks) group.append(prChecks(item));
     return group;
   }
@@ -357,6 +507,9 @@
         related.get(number).push(pr);
       }
     }
+    const graph = issueGraph(all, stale(sources.history) ? [] : items(sources.history));
+    const links = {related, graph};
+    showRelations(issues, graph);
     const decisions = issues.filter(i => label(i, "decision"));
     const external = issues.filter(i => label(i, "blocked"));
     const other = issues.filter(i => !statusLabels(i).length);
@@ -371,32 +524,34 @@
     for (const [name, text, tone, field] of [["incident","重大障害","bad","次の作業"],
                                             ["decision","判断待ち","wait","判断事項"],
                                             ["blocked","外部待ち","dim","再開条件"]]) {
-      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone, field, related));
+      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone, field, links));
     }
     if (open.failed) alerts.unshift(note("判断・待ち状況を取得できません。" +
       (open.at ? time(open.at) + " 時点の記録です。" : ""), true));
     rows("attention", alerts);
     const tasks = [];
-    const ready = issues.filter(i => label(i, "ready") && !concerns(i).length);
-    metric("ready", open, ready.length);
+    const ready = issues.filter(i => label(i, "ready") && !concerns(i, graph).length);
+    // An unseen child can disqualify a parent. A partial candidate count is not a lower bound.
+    if (limited(open)) byId("ready").textContent = "—";
+    else metric("ready", open, ready.length);
     if (open.failed) tasks.push(note("作業一覧を取得できません。" + (open.at ? time(open.at) + " 時点" : ""), true));
-    tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR", "", null, related)),
-      ...active.map(i => itemLink(i, "作業中", "", "次の作業", related)),
-      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim", "次の作業", related)));
+    tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR", "", null, links)),
+      ...active.map(i => itemLink(i, "作業中", "", "次の作業", links)),
+      ...ready.map(i => itemLink(i, (limited(open) ? "候補未確認 " : "候補 ") + level(i), "dim", "次の作業", links)));
     if (!tasks.length) tasks.push(note(!open.value ? "作業一覧は未取得です。0件とは判定していません。" :
       complete(open) ? "作業中の項目・着手候補はありません。" : "取得した記録に作業中の項目・着手候補はありません。全体は未確認です。"));
     rows("tasks", tasks);
-    const flagged = issues.filter(i => concerns(i).length);
+    const flagged = issues.filter(i => concerns(i, graph).length);
     const warningRows = flagged.map(item => {
       const group = el("article");
-      group.append(itemLink(item, "要確認" + (level(item) ? " " + level(item) : ""), "wait", "次の作業", related),
-        note(concerns(item).join("。"), true));
+      group.append(itemLink(item, "要確認" + (level(item) ? " " + level(item) : ""), "wait", "次の作業", links),
+        note(concerns(item, graph).join("。"), true));
       return group;
     });
     if (flagged.length) warningRows.unshift(el("h3", "着手条件・状態の確認が必要 · " + flagged.length + " 件"));
     rows("work-warnings", warningRows, 1000);
     byId("backlog-summary").textContent = "Backlog · " + byId("backlog-count").textContent + (open.value ? " 件" : " 未取得");
-    const backlogRows = other.map(i => itemLink(i, "Backlog" + (level(i) ? " " + level(i) : ""), "dim", "再開条件", related));
+    const backlogRows = other.map(i => itemLink(i, "Backlog" + (level(i) ? " " + level(i) : ""), "dim", "再開条件", links));
     if (!other.length) backlogRows.push(note(complete(open) ? "状態ラベルのない未完了 Issue はありません。" : "Backlog の全体は未確認です。"));
     rows("other-issues", backlogRows);
     const inventory = byId("inventory-note");
@@ -418,14 +573,14 @@
     byId("waiting-summary").textContent = "待機理由・再開条件と Backlog · " + held.length + " 件" + (complete(open) ? "" : "（取得済み記録）");
     rows("waiting-items", held.map(item => {
       const tag = label(item, "decision") ? "判断待ち" : label(item, "blocked") ? "外部待ち" :
-        concerns(item).length ? "要確認" : label(item, "incident") ? "重大障害" : "Backlog";
+        concerns(item, graph).length ? "要確認" : label(item, "incident") ? "重大障害" : "Backlog";
       const group = el("article");
       group.append(itemLink(item, tag + (level(item) ? " " + level(item) : ""), "dim",
-        label(item, "decision") ? "判断事項" : "再開条件", related));
+        label(item, "decision") ? "判断事項" : "再開条件", links));
       if (!workFields(item.body, label(item, "decision") ? "判断事項" : "再開条件")
           .some(([name]) => ["再開条件", "判断事項"].includes(name)))
         group.append(note(label(item, "decision") ? "判断事項は Issue 本文で確認してください。" : "再開条件は定型欄に未記載です。Issue 本文で確認してください。"));
-      if (concerns(item).length) group.append(note(concerns(item).join("。"), true));
+      if (concerns(item, graph).length) group.append(note(concerns(item, graph).join("。"), true));
       return group;
     }), 1000);
     if (complete(open)) {
@@ -539,6 +694,8 @@
   }
   function draw() {
     const focus = document.activeElement;
+    const relationRow = focus?.closest("[data-issue]")?.dataset.issue;
+    const relationKind = focus?.closest("[data-kind-ref]")?.dataset.kindRef;
     const scope = focus?.closest("section")?.id;
     const focusId = focus?.id || (focus?.matches("summary") && focus.parentElement.id);
     const scroll = [window.scrollX, window.scrollY];
@@ -552,8 +709,11 @@
     if (focus && (!focus.isConnected || focus.closest("[hidden]")) && scope) {
       let replacement = focusId ? byId(focusId) : null;
       if (replacement?.matches("details")) replacement = replacement.querySelector("summary");
-      if (!replacement && focus.matches("a"))
-        replacement = [...byId(scope).querySelectorAll("a")].find(a => a.href === focus.href);
+      if (!replacement && focus.matches("a")) {
+        replacement = [...byId(scope).querySelectorAll("a")].find(a => a.href === focus.href &&
+          a.closest("[data-issue]")?.dataset.issue === relationRow &&
+          a.closest("[data-kind-ref]")?.dataset.kindRef === relationKind && a.getClientRects().length);
+      }
       if (replacement?.closest("[hidden]")) replacement = null;
       if (replacement) {
         replacement.focus({preventScroll: true});

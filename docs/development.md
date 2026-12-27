@@ -20,6 +20,8 @@
 
 [開発状況](https://immutive.github.io/Immutive/status/ja/) では未完了 Issue の合計と、そのうち状態ラベルがない Backlog を分けて見る。状態は `ready`、`in-progress`、`decision`、`blocked`、`incident` で示す。PR は別に数える。取得失敗や部分取得では候補ゼロと判断しない。分類不足や状態の競合は最新の担当・変更を照合して解消する。
 
+`ready` の検索結果も本文の関係と照合する。未完了の子を持つ親、先行作業の完了を確認できない Issue、関係の書式不備や循環がある Issue は候補から外す。表示だけでラベルは変わらない。元の Issue で条件を確認し、解消時に後続の着手可否を再評価する。
+
 開始時、統合後、中断前に次の段階を見直す。対象と優先度が決まり、利用者から確認できる結果と最小の検査を示せて、依存、委譲範囲、実行環境に問題がなく担当や PR が競合しなければ、選定根拠と次の一手を残して `ready` にする。実行枠が尽きただけなら候補に残す。別の担当やレビューが進行中のものは変更しない。
 
 例えば同じ形式番号の候補報告と実測報告を取り違える入力が再現できれば、その照合だけを先に検証できる。複数段階の課題は対象の段階と範囲を明示し、独立して完了できる場合に限り子に分ける。実アプリの保存履歴が必要な比較は、優先度を付けても入力がそろうまで保留する。理由と再開条件は [Issue の冒頭](issue-patterns.md) に残す。
@@ -28,7 +30,7 @@
 
 [Issue](https://github.com/Immutive/Immutive/issues) は要求・現在地・作業一覧の正本、PR は変更と検証、Actions は実行結果を担う。Projects の権限や登録状態にかかわらず Issues の検索で作業を選ぶ。
 
-AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を確認し、本文に受入条件、次の作業、親・内訳・必須の先行 Issue のリンクを役割別に記す。対象は `area-製品名` 等、優先度は1つ。対象版が決まったら `release-製品名-版` を付ける。例は [StructuralView 1.1.0](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20label%3Arelease-StructuralView-1.1.0)。未定なら付けない。移管時は元の版と理由、検証記録を本文に残す。
+AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を確認し、本文に受入条件、次の作業、必要な[関係](issue-patterns.md#issue-間の関係を一度だけ書く)を記す。対象は `area-製品名` 等、優先度は1つ。対象版が決まったら `release-製品名-版` を付ける。例は [StructuralView 1.1.0](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20label%3Arelease-StructuralView-1.1.0)。未定なら付けない。移管時は元の版と理由、検証記録を本文に残す。
 
 1. 指名された作業を優先する。自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ain-progress%20-label%3Aincident%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に、該当する `area-製品名` を絞る。未分類・保留を自動選定しない。 必須条件が揃った Issue にだけ `ready` を付ける。重大障害は別途優先する。
 2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`in-progress` を追加し、`ready` を外して再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
