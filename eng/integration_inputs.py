@@ -16,7 +16,8 @@ ALL = frozenset(SITES)
 # No Pages build reads these standalone experiments.
 # Keep new directories and the applications themselves on the full-build path.
 RESEARCH = tuple(f"docs/experiments/{name}/" for name in (
-    "contract-analysis", "interning", "ownership", "semantic-collections", "value-sequences"))
+    "contract-analysis", "interning", "ownership", "semantic-collections",
+    "validated-updates", "value-sequences"))
 
 
 def affected(pairs):
