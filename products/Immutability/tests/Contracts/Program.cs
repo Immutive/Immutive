@@ -111,7 +111,7 @@ async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
     foreach (var error in all.Where(d => d.Severity == DiagnosticSeverity.Error))
         throw new Exception(error.ToString());
     // Compiler warnings are permitted in these examples. Keep unexpected analyzer diagnostics.
-    var diagnostics = all.Where(d => !d.Id.StartsWith("CS", StringComparison.Ordinal)).ToImmutableArray();
+    var diagnostics = all.Where(d => !d.Descriptor.CustomTags.Contains(WellKnownDiagnosticTags.Compiler)).ToImmutableArray();
     foreach(var d in diagnostics)
     {
         Console.WriteLine(d);

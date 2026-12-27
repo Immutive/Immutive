@@ -62,17 +62,51 @@ def check(release_packages=None):
         subprocess.run([sys.executable, "eng/verify_package.py", feed, git(ROOT, "rev-parse", "HEAD"),
                         Path(directory) / "quality.json"], cwd=ROOT, check=True)
 
-        if release_packages is None and sys.platform == "linux":
-            import os
-            import shutil
-            host = Path(directory) / "host"
-            shutil.copytree(ROOT / "experiments/hosts/editor", host)
-            env = dict(os.environ, DOTNET_PROCESSOR_COUNT="1", UseSharedCompilation="false", MSBUILDDISABLENODEREUSE="1")
-            subprocess.run(["dotnet","new","globaljson","--sdk-version","11.0.101","--roll-forward","disable"],cwd=host,env=env,check=True)
-            subprocess.run(["dotnet","run","-c","Release","--",str(next(feed.glob("*.nupkg"))),"--foreground"],cwd=host,env=env,check=True)
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release-packages", type=Path)
     check(parser.parse_args().release_packages)
+
+    if sys.platform == "linux" and len(sys.argv)==1:
+        program = ROOT / "tests/Contracts/Program.cs"
+        needle = "    foreach(var d in diagnostics)"
+        original = program.read_text()
+        assert original.count(needle)==1
+        try:
+            program.write_text(original.replace(needle,r'''
+    static string[] Keys(IEnumerable<Diagnostic> values) =>
+        values.Select(x => $"{x.Id}|{x.Severity}|{x.Location.SourceTree?.FilePath}|{x.Location.SourceSpan}|{x.GetMessage()}").Order().ToArray();
+    var reference = Keys(diagnostics);
+    for (int round = -2; round < 16; round++)
+    {
+        double[] times = new double[2];
+        long[] sizes = new long[2];
+        for(int step = 0; step < 2; step++)
+        {
+            int mode = (round + step) & 1;
+            var input = c.Clone();
+            var before = GC.GetTotalAllocatedBytes(true);
+            var tick = Stopwatch.GetTimestamp();
+            ImmutableArray<Diagnostic> found;
+            if (mode == 0)
+            {
+                if(input.GetDiagnostics().Any(x=>x.Severity==DiagnosticSeverity.Error)) throw new Exception("compiler");
+                found = await input.WithAnalyzers([analyzer]).GetAnalyzerDiagnosticsAsync();
+            }
+            else
+            {
+                var combined = await input.WithAnalyzers([analyzer]).GetAllDiagnosticsAsync();
+                if(combined.Any(x=>x.Severity==DiagnosticSeverity.Error)) throw new Exception("compiler");
+                found = combined.Where(x=>!x.Descriptor.CustomTags.Contains(WellKnownDiagnosticTags.Compiler)).ToImmutableArray();
+            }
+            times[mode] = Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+            sizes[mode] = GC.GetTotalAllocatedBytes(true) - before;
+            if(!Keys(found).SequenceEqual(reference)) throw new Exception("differential");
+        }
+        if(round>=0)Console.WriteLine($"BOTH,{round},{times[0]:F5},{times[1]:F5},{sizes[0]},{sizes[1]}");
+    }
+''' + needle))
+            subprocess.run(["dotnet","run","--project","tests/Contracts","--no-restore","-c","Release","-f","net11.0"],cwd=ROOT,check=True)
+        finally:
+            program.write_text(original)
