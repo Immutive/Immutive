@@ -3,6 +3,7 @@ from html import escape
 import json
 from pathlib import Path
 import subprocess
+from urllib.parse import quote
 
 import catalog
 import example_apps
@@ -257,6 +258,26 @@ def quality(site, name, lang, version, commit, rel):
     return brand.quality(lang, scope, limit, evidence)
 
 
+def decision_html(row):
+    state = {"adopted": "採用", "trial": "試行", "hold": "保留", "incident": "重大障害"}[row["state"]]
+    proof = catalog.REPO + "/blob/main/" + quote(row["proof"])
+    return (f'<details><summary><span class="tag">{state}</span> {escape(row["scope"])}</summary>'
+            f'<p>{escape(row["effect"])}</p><p>見直す条件　{escape(row["revisit"])}</p>'
+            f'{link(proof, "根拠を開く")}</details>')
+
+
+def render_status(site, commit):
+    source, target = FOLDER / "status", site / "status"
+    (target / "ja").mkdir(parents=True, exist_ok=True)
+    rows = json.loads((FOLDER.parent / "docs/decisions.json").read_bytes())["decisions"]
+    page = (source / "ja/index.html").read_text(encoding="utf-8")
+    page = page.replace("{{BRAND}}", brand.logo("../../ja/")).replace("{{COMMIT}}", escape(commit))
+    page = page.replace("{{DECISIONS}}", "\n".join(map(decision_html, rows)))
+    (target / "ja/index.html").write_text(page, encoding="utf-8")
+    (target / "status.css").write_text(brand.css(source / "status.css"), encoding="utf-8")
+    (target / "status.js").write_bytes((source / "status.js").read_bytes())
+
+
 def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, next_commits=None):
     if commit is None:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=FOLDER, text=True).strip()
@@ -272,6 +293,7 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, n
     for file in ("lookup.js", "versions.js"):
         source = (FOLDER / file).read_text(encoding="utf-8")
         (site / file).write_text((brand.script() if file == "lookup.js" else "") + source, encoding="utf-8")
+    render_status(site, commit)
     catalog.not_found(site, base)
     for name in refresh:
         if name != "StructuralView":

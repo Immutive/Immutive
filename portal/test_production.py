@@ -76,7 +76,8 @@ class Publication(unittest.TestCase):
 
     def test_unapproved_files_fail_even_if_reindexed(self):
         self.build()
-        for name in ("examples/unknown/index.html", "examples/business-data-management/storage/other.db",
+        for name in ("status/internal.json", "examples/unknown/index.html",
+                     "examples/business-data-management/storage/other.db",
                      "examples/business-data-management/storage/probe.mjs", "examples/configuration-editor/_framework/debug.wasm",
                      "quality/index.json", "Immutability/candidate.json", "StructuralView/next/candidate.json",
                      "StructuralView/v/1.0.0/index.html", "ValueCollections/next/private.nupkg", "Invariants/.env"):
@@ -85,6 +86,38 @@ class Publication(unittest.TestCase):
                 self.reindex(path, "{}")
                 production.verify(self.target)
             path.unlink()
+
+    def test_status_is_rebuilt_from_main_even_when_reusing_all_products_from_an_older_site(self):
+        self.index.write_text(json.dumps(self.versions))
+        with patch.object(views, "render_status"):
+            assemble.build(self.target, sv_archive=self.snapshot, releases=self.index, cache=self.cache)
+        with self.assertRaisesRegex(ValueError, "Unexpected project files"):
+            production.verify(self.target)
+        other = self.root / "new"
+        new = "a" * 64
+        with patch.object(assemble.subprocess, "check_output", return_value=new):
+            assemble.build(other, releases=self.index, cache=self.cache, reuse_site=self.target,
+                           reuse_product=assemble.PRODUCTS)
+        production.verify(other, new)
+        self.assertEqual(set(assemble.inventory(other / "status")), {"ja/index.html", "status.js", "status.css"})
+        page = (other / "status/ja/index.html").read_text(encoding="utf-8")
+        self.assertIn(new, page)
+        self.assertIn(views.brand.logo("../../ja/"), page)
+        for row in assemble.read(assemble.ROOT / "docs/decisions.json")["decisions"]:
+            self.assertIn(views.decision_html(row), page)
+        self.assertNotIn("(--at-", (other / "status/status.css").read_text(encoding="utf-8"))
+        self.reindex(self.target / "status/status.js", "")
+        with self.assertRaisesRegex(ValueError, "Unexpected project files"):
+            production.verify(self.target, reuse=True)
+
+    def test_status_decisions_escape_text_and_link_to_repository_proofs(self):
+        row = dict(state="trial", scope="<title>", effect="a & b", revisit="<script>", proof='docs/a"b.md')
+        html = views.decision_html(row)
+        self.assertIn("試行", html)
+        self.assertIn("&lt;title&gt;", html)
+        self.assertIn("a &amp; b", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn('href="https://github.com/Immutive/Immutive/blob/main/docs/a%22b.md"', html)
 
     def test_search_requires_a_staged_app_in_the_requested_language_on_main(self):
         self.build()
