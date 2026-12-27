@@ -43,6 +43,19 @@ internal static class ApplicationUpdates
             repaired is not { Capacity: 7, Allocated: 7 } || original is not { Capacity: 8, Allocated: 8 })
             throw new Exception("A new parent limit must include all allocations.");
 
+        // The two range failures share a code. Fixing one must leave the other attached to its own member.
+        if (QueueBudget.TryCreate(original.Minimum, 65, 65, out invalid, out errors) || invalid != null ||
+            errors is not [{ Code: "RangeAttribute", Members: ["Capacity"] },
+                           { Code: "RangeAttribute", Members: ["Allocated"] }] ||
+            QueueBudget.TryCreate(original.Minimum, 65, 64, out invalid, out errors) || invalid != null ||
+            errors is not [{ Code: "RangeAttribute", Members: ["Capacity"] }] ||
+            QueueBudget.TryCreate(original.Minimum, 64, 65, out invalid, out errors) || invalid != null ||
+            errors is not [{ Code: "RangeAttribute", Members: ["Allocated"] },
+                           { Code: "Total", Members: ["Allocated", "Capacity"] }] ||
+            !QueueBudget.TryCreate(original.Minimum, 64, 64, out repaired, out errors) || errors.Count != 0 ||
+            repaired is not { Capacity: 64, Allocated: 64 })
+            throw new Exception("Capacity and allocation errors must clear independently.");
+
         var before = new Dictionary<int, Reservation>
         {
             [1] = Reservation.Create(8, 2, 1),
