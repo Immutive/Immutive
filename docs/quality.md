@@ -8,6 +8,26 @@
 - 旧版の根拠は [ValueCollections 1.0.2](https://github.com/Immutive/ValueCollections/blob/main/docs/quality/1.0.2.md)、[Invariants の試行](https://github.com/Immutive/StructuralView/issues/278)、[移管前の報告仕様](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/quality.md) を参照する。
 - 開発候補と公開済みパッケージに同じ版番号が使われる場合があります。コミット、実行記録と配布元別ハッシュを確認してください。報告書の `candidate` は配布前の検査時点を示します。
 
+### ValueCollections 1.x の保存済み試験結果を確認する
+
+同じ版の別ビルドを取り違えないように、[オフライン照合](../eng/vc_evidence.py)に検査時の nupkg、Linux と Windows の元の ZIP、取得時に別途確認した実行情報を渡します。リポジトリのルートで実行します。
+
+```sh
+python3 -B eng/vc_evidence.py --source run.json --source-sha256 "$trusted_sha256" \
+  --run "$run_id" --commit "$full_commit" --version "$version" \
+  --package "Immutive.ValueCollections.$version.nupkg" --linux linux.zip --windows windows.zip
+```
+
+`run.json` は同じ GitHub Actions 実行について取得時に照合した次の情報を1オブジェクトにまとめます。ID・試行番号は整数です。
+
+- `repo` は `Immutive/Immutive`。実行の `id`、`sha`（完全な head SHA）、`workflow`（`.github/workflows/vc-parity.yml` または `.github/workflows/release-route.yml`）、`event`（`workflow_dispatch`）、`attempt`（1）、`conclusion` を含めます。成果物一覧から生成した試行を識別できないため再実行は対象外です。
+- `jobs` は `verify`、`framework / windows`、`compare` の3件の `id`、`name`、`attempt`、`conclusion` の配列です。release-route では各名前に `vc-consumers / ` が付きます。実行と3ジョブすべてに `success` が必要です。
+- `artifacts` は `valuecollections-linux-evidence` と `windows-compatibility` の `id`、`name`、GitHub が示した `digest`（`sha256:` 付き）の配列です。各成果物の `expiry` は任意で、照合に使いません。中間成果物 `verified-linux-input` は省略できます。
+
+`trusted_sha256` は取得時に独立に固定した run.json の SHA-256（小文字64桁）です。検査時に入力一式から計算し直した値では出所を確認できません。信頼できる記録がない場合は未確認のままにします。
+
+成功時は同じ実物での Linux `full` と Windows `shared-input` を照合し、各 TRX の個別結果から数えた件数を `job_tests` に返します。ソース試験を含むため、配布物を直接実行した試験数には使えません。入力不足や不一致は非ゼロで終了します。公開の成否、性能、カバレッジは判定せず、既存の報告も変更しません。
+
 ## 報告する範囲
 
 | 観点 | 残す根拠 |
