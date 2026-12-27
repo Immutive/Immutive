@@ -52,6 +52,7 @@ On Windows, the default sandbox temporary path can exceed the path limit when a 
 New-Item -ItemType Directory -Force artifacts/tmp | Out-Null
 $env:TEMP = (Resolve-Path artifacts/tmp).Path
 $env:TMP = $env:TEMP
+$env:PYTHONUTF8 = '1'
 ```
 
 The command prints JSON to standard output. For a legacy input, replace only the kind with the matching name above and use that input’s pins and package. Python callers can use `assurance.evidence.read(kind, source_path, package_path, (id, version, commit), json_sha256)`; paths are `pathlib.Path` objects. Wrong kinds, identity mismatches, changed bytes, missing required measurements and unsupported result claims are rejected. Synthetic tests use the same package for all three kinds and check that existing inputs and generated output bytes stay unchanged.

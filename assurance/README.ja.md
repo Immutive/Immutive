@@ -52,6 +52,7 @@ Windows では、既定の sandbox 一時パスにレポートを生成すると
 New-Item -ItemType Directory -Force artifacts/tmp | Out-Null
 $env:TEMP = (Resolve-Path artifacts/tmp).Path
 $env:TMP = $env:TEMP
+$env:PYTHONUTF8 = '1'
 ```
 
 コマンドは標準出力に JSON を表示します。旧入力では、種別を表の対応する名前に替え、その入力の固定値とパッケージを指定します。Python からは `assurance.evidence.read(kind, source_path, package_path, (id, version, commit), json_sha256)` を呼べます。パスは `pathlib.Path` です。形式の取り違え、対象の不一致、バイト列の改変、必須実測の欠落、対応しない結果の主張を拒否します。合成テストでは同じパッケージを3種別で読み、既存の入力・生成物のバイト列が変わらないことも検査します。

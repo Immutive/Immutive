@@ -170,7 +170,7 @@ class Evidence(unittest.TestCase):
             self.invoke("measured-source-v1", package, dict(data, version="99.0.0"), (expected[0], "99.0.0", expected[2]))
 
     def test_input_digest_duplicate_keys_and_read_only_cli(self):
-        row = self.rows[0]
+        row = next(row for row in self.rows if row["id"] == "Immutive.ValueCollections")
         package, data, expected = self.fixture(row)
         pinned = sha256(report.encode(data)).hexdigest()
         with self.assertRaisesRegex(ValueError, "Evidence JSON digest"):
@@ -180,12 +180,20 @@ class Evidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             evidence.read("candidate-v1", source, package, expected, sha256(source.read_bytes()).hexdigest())
         source.write_bytes(report.encode(data))
+        _, measured, _ = self.fixture(row, legacy=True)
+        old_source = self.root / "measured.json"
+        old_source.write_bytes(report.encode(measured))
+        old_output = self.root / "legacy"
+        evidence.legacy.run("build", old_source, package, old_output, expected)
+        inputs = {"candidate-v1": source, "measured-source-v1": old_source,
+                  "measured-report-v1": old_output / "quality.json"}
         before = {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
-        result = subprocess.run([sys.executable, "-B", str(Path(evidence.__file__)), "candidate-v1",
-                                 "--source", str(source), "--source-sha256", pinned, "--package", str(package),
-                                 "--id", expected[0], "--version", expected[1], "--commit", expected[2]],
-                                capture_output=True, text=True, check=True)
-        self.assertEqual("candidate-v1", json.loads(result.stdout)["input"]["kind"])
+        for kind, path in inputs.items():
+            result = subprocess.run([sys.executable, "-B", str(Path(evidence.__file__)), kind,
+                                     "--source", str(path), "--source-sha256", sha256(path.read_bytes()).hexdigest(),
+                                     "--package", str(package), "--id", expected[0], "--version", expected[1],
+                                     "--commit", expected[2]], capture_output=True, text=True, check=True)
+            self.assertEqual(kind, json.loads(result.stdout)["input"]["kind"])
         after = {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
         self.assertEqual(before, after)
         self.assertEqual(self.files, report.render(self.feed, COMMIT))
