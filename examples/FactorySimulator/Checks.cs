@@ -24,6 +24,7 @@ internal static class Checks
         PendingEdits();
         PartialApplication();
         DiagnosticTargets();
+        BreakTargets();
         ProductRename();
         IdentityAndHistory();
         ImportConflict();
@@ -61,6 +62,41 @@ internal static class Checks
         e.Set(new("Lines", line, "Name"), "");
         Require(e.Problems.Any(p => p.Table == "Lines" && p.Id == line && p.Field == "Name"),
             "Independent name validation still targets the field");
+    }
+
+    private static void BreakTargets()
+    {
+        var initial = Factory.Sample() with { Shifts = [new(7, 480, 1020)] };
+        void Expect(int start, int end, params (string Table, int Id, string Field)[] targets)
+        {
+            var draft = initial with { Breaks = [new(9, 7, start, end)] };
+            var actual = Factory.Validate(draft).Select(p => (p.Table, p.Id, p.Field)).ToHashSet();
+            Require(actual.SetEquals(targets), $"Wrong repair targets for break {start}–{end}");
+        }
+
+        var early = ("Breaks", 9, "Start");
+        var late = ("Breaks", 9, "End");
+        var open = ("Shifts", 7, "Start");
+        var close = ("Shifts", 7, "End");
+        Expect(479, 500, early, open);
+        Expect(1000, 1021, late, close);
+        Expect(479, 1020, early, open);
+        Expect(480, 1021, late, close);
+        Expect(479, 1021, early, open, late, close);
+        Expect(-1, 500, early, open);
+        Expect(1000, 1441, late, close);
+        Expect(480, 1020);
+        Expect(720, 720, late);
+
+        // 1,441 minutes in total violates the range as well as containment and overlap.
+        var overlap = Factory.Validate(initial with
+        {
+            Shifts = [new(7, 1, 1440)],
+            Breaks = [new(9, 7, 0, 720), new(10, 7, 719, 1440)]
+        });
+        Require(overlap.Select(p => (p.Table, p.Id, p.Field)).ToHashSet().SetEquals(
+            [early, open, ("Breaks", 9, "End"), ("Breaks", 10, "Start")]),
+            "Overlapping breaks must not point to the unrelated shift end");
     }
 
     private static void Calculation()
