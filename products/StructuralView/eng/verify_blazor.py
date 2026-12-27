@@ -155,6 +155,28 @@ def exercise_price(page, language):
         expect(prices.first).not_to_have_attribute("aria-describedby", re.compile(".+"))
         # A wide grid scrolls inside its viewport. Hidden labels must stay there too.
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # Same field and reason, different keys. A jump to the first invalid cell
+    # must not pass just because both rows are marked invalid.
+    prices.first.fill("2e-")
+    prices.first.press("Tab")
+    for label, error in (("単価", "入力エラー"), ("Price", "Invalid input")):
+        if label == "Price":
+            language.uncheck()
+        expect(editor.locator(".sv-error")).to_have_count(2)
+        for key, cell, raw in ((7, prices.first, "2e-"), (8, price, "1e-")):
+            message = f"Parcels [{key}] / {label} · {error}"
+            editor.get_by_role("button", name=message, exact=True).press("Enter")
+            expect(cell).to_be_focused()
+            expect(cell).to_have_accessible_description(message)
+            expect(cell).to_have_value(raw)
+    prices.first.fill("5")
+    prices.first.press("Tab")
+    expect(prices.first).to_have_accessible_description("")
+    issue = editor.locator(".sv-error")
+    expect(issue).to_have_text("Parcels [8] / Price · Invalid input")
+    issue.press("Enter")
+    expect(price).to_be_focused()
     price.fill("9")
     price.press("Tab")
     expect(price).to_have_attribute("aria-invalid", "false")
@@ -162,7 +184,6 @@ def exercise_price(page, language):
     expect(price.locator("..")).to_have_css("border-inline-start-style", "none")
     expect(issue).to_have_count(0)
     page.emulate_media(forced_colors="none")
-    language.uncheck()
     editor.evaluate("host => host.style.removeProperty('--sv-font')")
     page.set_viewport_size(viewport)
 
