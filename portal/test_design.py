@@ -45,7 +45,12 @@ class DesignTests(unittest.TestCase):
                 html = page.read_text(encoding="utf-8")
                 self.assertNotRegex(html, r'(?i)<style\b|\sstyle\s*=')
                 if page.name != "404.html" and "location.replace(" not in html:
-                    self.assertIn('id="locale-switch"', html)
+                    if page.relative_to(site).as_posix() == "status/ja/index.html":
+                        self.assertIn('<html lang="ja">', html)
+                        self.assertNotIn('id="locale-switch"', html)
+                        self.assertIn('href="../../portal.css"', html)
+                    else:
+                        self.assertIn('id="locale-switch"', html)
                     self.assertIn('id="main"', html)
                     if {"v", "next"}.intersection(page.relative_to(site).parts):
                         self.assertIn('id="version"', html)

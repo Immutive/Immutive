@@ -219,8 +219,10 @@
         link("/issues?q=sort%3Aupdated-desc", "GitHub で履歴を確認 ↗", "button"));
     }
     if (!saved) delta.push(note("このブラウザーでは閲覧時刻を保存できません。", true));
-    byId("baseline").textContent = previous ? time(previous) + " 以降 · " + (incomplete ? "取得分 " : "") +
-      changed.length + " 件" + (truncated ? "以上" : "") : "初回の閲覧です。次回から変更を比較します。";
+    const total = history.value ? (incomplete ? "取得分 " : "") + changed.length + " 件" +
+      (truncated ? "以上" : "") : "未確認";
+    byId("baseline").textContent = previous ? time(previous) + " 以降 · " + total :
+      saved && recorded ? "初回の閲覧です。次回から変更を比較します。" : "比較できる前回の記録がありません。";
     if (previous) {
       delta.push(...changed.map(i => itemLink(i)));
       if (!delta.length) delta.push(note("新しい変更はありません。"));

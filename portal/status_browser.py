@@ -69,6 +69,9 @@ def check_status(page, base, screens, products):
     expect(item).to_have_js_property("open", True)
 
     if width in (390, 1280):
+        page.get_by_role("button", name="統合済み", exact=True).click()
+        expect(page.locator("#events")).to_contain_text(merged["title"])
+        expect(page.locator("#events")).not_to_contain_text(title)
         # This PR was both opened and merged between visits. Refresh must not erase that change.
         page.evaluate("localStorage.setItem('immutive.status.last', String(Date.now() - 3600000))")
         page.reload()
