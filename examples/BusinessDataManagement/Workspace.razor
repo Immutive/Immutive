@@ -363,12 +363,18 @@
                 else sum += units;
             }
             if (lines.Key is not int sku) continue;
-            var first = lines.First();
             if (Data.Catalog.Get(sku) is not { } p)
-                yield return first.Product.Problem(L("Unknown SKU.", "該当する SKU がありません。"));
+            {
+                foreach (var line in lines)
+                    yield return line.Product.Problem(L("Unknown SKU.", "該当する SKU がありません。"));
+            }
             else if (sum is int requested && !Allocation.TryCreate(p.OnHand, basis.Reserved.GetValueOrDefault(sku), requested, out _, out _))
-                yield return first.Quantity.Problem(L($"SKU {sku} has {basis.Available(p)} available for this order. Requested {requested}.",
-                    $"SKU {sku} で使える在庫は {basis.Available(p)} 個です。注文は合計 {requested} 個です。"));
+            {
+                var message = L($"SKU {sku} has {basis.Available(p)} available for this order. Requested {requested}.",
+                    $"SKU {sku} で使える在庫は {basis.Available(p)} 個です。注文は合計 {requested} 個です。");
+                foreach (var line in lines)
+                    yield return line.Quantity.Problem(message);
+            }
         }
     }
 

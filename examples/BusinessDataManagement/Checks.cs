@@ -43,6 +43,7 @@ internal static class Checks
             filter.Groups[0].Value == expected.Sum(p => (long)p.Price * p.OnHand), "Filter and subtotal before paging");
 
         var snapshot = book.Current;
+        CheckReplacement(products);
         foreach (var bad in new Draft[] {
             For(), For(0), For(-1), For(101), For(stock, 1), For(int.MaxValue, 2), For(1) with { Customer = " " },
             new("A", [new(1, 1, 1), new(1, 2, 1)]), new("A", [new(1, 100001, 1)]),
@@ -107,6 +108,23 @@ internal static class Checks
         CheckOrderPages();
         Comparison.Verify();
         Console.WriteLine($"PASS {count} catalogue, ordering, isolation, history and comparison checks");
+    }
+
+    private static void CheckReplacement(Catalog products)
+    {
+        Require(Book.Empty.Add(products, 1, For(5, 3), out var one) == null, "Existing allocation");
+        Require(one.Add(products, 2, For(10), out var old) == null, "Independent allocation");
+        Draft Change(int units) => new("North", [new(41, 1, 20), new(5, 2, 1), new(7, 1, units)]);
+        foreach (var draft in new[] { Change(11), Change(10) with { Lines = [new(5, 2, 1), new(7, 1, 31)] },
+                 new Draft("North", [new(41, 1, 1), new(5, 100001, 1)]),
+                 new Draft("North", [new(7, 1, 1), new(7, 2, 1)]), For(0), new Draft("North", default) })
+            Require(old.WithOrder(products, 1, draft, out var rejected) != null &&
+                ReferenceEquals(old, rejected) && rejected.Reserved[1] == 18 && !rejected.Reserved.ContainsKey(2) &&
+                rejected.Orders[1].Lines.SequenceEqual(For(5, 3).Lines), "Reject without releasing or partly reserving");
+        Require(old.WithOrder(products, 1, Change(10), out var next) == null &&
+            next.Reserved[1] == 40 && next.Reserved[2] == 1 &&
+            next.Orders[1].Lines.SequenceEqual(Change(10).Lines) &&
+            ReferenceEquals(old.Orders[2], next.Orders[2]) && old.Reserved[1] == 18, "Replace all lines once");
     }
 
     private static async Task RebalanceLines(Ledger ledger, string path)

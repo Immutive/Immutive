@@ -21,6 +21,15 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
     }
 
     internal const int Limit = 100;
+    // Without may return a book in which the old order has already disappeared.
+    // A rejected replacement must give the caller the original snapshot instead.
+    internal string? WithOrder(Catalog products, long id, Draft draft, out Book result)
+    {
+        var error = Without(id).Add(products, id, draft, out var candidate);
+        result = error == null ? candidate : this;
+        return error;
+    }
+
     internal static bool ValidCustomer(string? name) => name is { Length: > 0 and <= 60 } &&
         name == name.Trim() && !name.Any(char.IsControl) && System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(name)) == name;
 
@@ -117,7 +126,7 @@ internal sealed partial class Ledger
         if (id != 0 && !Current.Orders.ContainsKey(id)) return "Order not found.";
         if (id == 0 && Version == long.MaxValue) return Exhausted;
         if (id == 0) id = checked(Version + 1);
-        var error = Current.Without(id).Add(store.Catalog, id, draft, out var next);
+        var error = Current.WithOrder(store.Catalog, id, draft, out var next);
         if (error != null) return error;
         if (Current.Orders.GetValueOrDefault(id) == next.Orders[id])
         {

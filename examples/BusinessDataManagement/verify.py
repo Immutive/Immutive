@@ -214,7 +214,11 @@ def check(browser, url, *, storage_check=None):
         for previous in (28, 27):
             change(quantities.nth(1), previous)
             if previous == 28:
-                expect(find(".sv-error")).to_contain_text(stock)
+                related = find(".sv-error").filter(has_text=stock)
+                expect(related).to_have_count(2)
+                for i in (1, 0):
+                    related.nth(i).press("Enter")
+                    expect(quantities.nth(i)).to_be_focused()
                 expect(save).to_be_disabled()
             else:
                 expect(find(".sv-error")).to_have_count(0)
@@ -297,6 +301,8 @@ def check(browser, url, *, storage_check=None):
     change(sku, 1)
     expect(sku).to_have_attribute("aria-invalid", "false")
     check_field_error(quantities.first, "Requested 41")
+    check_field_error(quantities.nth(1), "Requested 41")
+    check_field_error(quantities.nth(2), "Requested 72")
     expect(save).to_be_disabled()
     expect(free).to_have_text("40")
     expect(find("#version")).to_have_text("Revision 0")
@@ -305,6 +311,11 @@ def check(browser, url, *, storage_check=None):
     find("#remove").click()
     expect(quantities).to_have_count(2)
     change(customer, "North")
+    change(sku, 2)
+    expect(find(".sv-error")).to_have_count(0)
+    expect(save).to_be_enabled()
+    change(sku, 1)
+    expect(find(".sv-error").filter(has_text="Requested 41")).to_have_count(2)
     change(quantities.last, 27)
     expect(find(".sv-error")).to_have_count(0)
     expect(save).to_be_enabled()
