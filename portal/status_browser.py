@@ -41,13 +41,15 @@ def check_status(page, base, screens, products):
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
                   closed_at=when, pull_request={"merged_at": when})
     merged["body"] = "Refs #53 · #52\n\n## 利用者にとっての変更\n\n旧形式の効果。\n\n## 検査と残件"
-    changes = ("**変更概要** 設定を編集  \r\n**利用者への効果** 同じ行に戻る  \r\n"
-               "**検証結果** 往復を確認  \r\n**残る課題** 大量データは未検証\r\n\r\n"
-               "## 利用者にとっての変更\n\nRefs #56")
+    summary = ("**変更概要** 設定を編集  \r\n**利用者への効果** 同じ行に戻る  \r\n"
+               "**検証結果** 往復を確認  \r\n**残る課題** 大量データは未検証  \r\n\r\n")
+    context = ("**変更の背景** 並べ替えた後に設定を保存すると別の行に戻り、編集した行を再び探す必要があった。  \r\n"
+               "**妥当性の根拠** 行番号は並べ替えで変わるため、保存の前後で変わらない識別子を使う。  \r\n\r\n")
+    detail = "## 利用者にとっての変更\n\nRefs #56"
     pr = dict(merged, number=43, title="設定の往復編集", pull_request={}, state="open", closed_at=None,
-              body="Refs #53\r\nCloses #52\r\n\r\n" + changes)
+              body="Refs #53\r\nCloses #52\r\n\r\n" + summary + context + detail)
     draft = dict(pr, number=44, title="計画中", draft=True,
-                 body="Refs Other/Other#56\n\n" + changes)
+                 body="Refs Other/Other#56\n\n" + summary + detail)
     sha = "c" * 40
     old = dict(id=12, name="Product checks", event="push", head_branch="main", head_sha="a" * 40,
                html_url=f"https://github.com/{repo}/actions/runs/12", status="completed",
@@ -147,6 +149,13 @@ def check_status(page, base, screens, products):
     card = page.locator("#tasks article").filter(has_text=pr["title"])
     for text in ("設定を編集", "同じ行に戻る", "往復を確認", "大量データは未検証", "CI cccccccc"):
         expect(card).to_contain_text(text)
+    labels = ["変更概要", "利用者への効果", "検証結果", "残る課題"]
+    expect(card.locator(".work-info strong")).to_have_text(
+        ["変更概要", "変更の背景", "妥当性の根拠", *labels[1:]])
+    for text in ("編集した行を再び探す必要があった。", "保存の前後で変わらない識別子を使う。"):
+        line = card.locator(".work-info").filter(has_text=text)
+        expect(line).to_be_visible()
+        assert line.evaluate("el => el.scrollHeight <= el.clientHeight + 1"), f"Clipped PR context at {width}px"
     expect(card.locator(".crosslinks a")).to_have_count(2)
     expect(card.locator('a[href$="/issues/53"]')).to_have_count(1)
     expect(card.locator('a[href$="/issues/52"]')).to_have_count(1)
@@ -328,11 +337,25 @@ def check_status(page, base, screens, products):
     expect(page.locator("#backlog-count")).to_have_text("0")
     expect(page.locator("#work-status")).to_contain_text("未完了 Issue は0件")
     expect(page.locator("#waiting")).to_be_hidden()
+    # The same summary must survive missing, unfinished or duplicate context.
+    merged["body"] = pr["body"].replace("\r\n", "\n")
+    pr["body"] = "Refs #53\n\n" + summary + detail + "\n\n" + context
+    draft["body"] = ("Refs #52\n\n" + summary + context.split("**妥当性の根拠**")[0] +
+                     "**妥当性の根拠** <!-- 未記入 -->\n\n" + detail)
     mode = "pr-only"
     page.locator("#refresh").click()
     expect(page.locator("#open-issues")).to_have_text("0")
     expect(page.locator("#pulls")).to_have_text("2")
     expect(page.locator("#work-status")).to_contain_text("未統合 PR は 2 件あります")
+    expect(page.locator("#events")).to_contain_text("保存の前後で変わらない識別子を使う。")
+    expect(page.locator("#recent-decisions")).not_to_contain_text(merged["title"])
+    for old_card in (card, other_pr):
+        expect(old_card.locator(".work-info strong")).to_have_text(labels)
+        expect(old_card.locator(".crosslinks a")).to_have_count(1)
+    draft["body"] = "Refs #52\n\n" + summary + context.replace("妥当性の根拠", "変更の背景") + detail
+    page.locator("#refresh").click()
+    expect(page.locator("#refresh")).to_be_enabled()
+    expect(other_pr.locator(".work-info strong")).to_have_text(labels)
     if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
         raise AssertionError(f"Dashboard state overflow at {width}px")
     # Reverse links come from one declaration. Only an explicitly completed prerequisite clears a wait.

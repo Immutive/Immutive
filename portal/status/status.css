@@ -22,7 +22,7 @@ h3{font-size:var(--label);font-weight:var(--semibold);margin:var(--space-4) 0 va
 .metrics a:focus-visible{outline-offset:-2px}
 #availability{margin-block:var(--space-3)}
 #work-status{font-size:var(--label);line-height:var(--reading)}
-#waiting .work-info{display:block;overflow:visible}
+#waiting .work-info,.work-info.pr-context{display:block;overflow:visible}
 #waiting .entry{align-items:flex-start}
 #work-warnings:not(:empty){border-top:var(--border);margin-top:var(--space-3)}
 #attention:not(:empty){background:var(--paper);margin-top:12px;border:var(--border);border-radius:var(--radius-lg);padding:4px 18px}
