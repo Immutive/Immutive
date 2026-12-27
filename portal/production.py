@@ -17,6 +17,7 @@ from releases_index import catalog
 COMMON = {"404.html", "portal.css", "index.html", "ja/index.html", "versions.js", "lookup.js",
           "catalog.en.json", "catalog.ja.json", "ValueCollections/report/index.html",
           "ValueCollections/ja/report/index.html"}
+STATUS = {"status/ja/index.html", "status/status.js", "status/status.css"}
 
 
 def check_aliases(site, name, versions):
@@ -71,6 +72,9 @@ def verify(root, commit=None, *, reuse=False):
             and metadata["commit"] == commit, "Expected a verified main Pages build")
     files = set(metadata["files"])
     allowed = set(COMMON)
+    # A verified snapshot used only for product reuse may predate the dashboard.
+    if not reuse or (root / "status").exists():
+        allowed.update(STATUS)
     # Only the source of a product-only copy may predate the live examples.
     if not reuse or (root / "examples").exists():
         require((root / "examples").is_dir(), "Missing live examples")
@@ -124,7 +128,7 @@ def hosted(root, commit):
     files = metadata["files"]
     data = (root / "portal.json").read_bytes()
     files["portal.json"] = [len(data), sha256(data).hexdigest()]
-    checks = COMMON | {"portal.json", "StructuralView/next/source.zip", "StructuralView/next/sample.zip"}
+    checks = COMMON | STATUS | {"portal.json", "StructuralView/next/source.zip", "StructuralView/next/sample.zip"}
     for slug in example_apps.PROJECTS:
         checks.add(f"examples/{slug}/index.html")
         checks.update(f"examples/{slug}/{asset}" for asset in example_apps.APP_UI

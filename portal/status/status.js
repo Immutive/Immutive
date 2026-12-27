@@ -1,0 +1,349 @@
+"use strict";
+
+(() => {
+  const repo = "Immutive/Immutive";
+  const web = "https://github.com/" + repo;
+  const api = "https://api.github.com";
+  const products = ["StructuralView", "Invariants", "ValueCollections", "Immutability"];
+  const byId = id => document.getElementById(id);
+  const minute = 60000;
+  const clock = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+  const time = date => clock.format(new Date(date));
+  const key = "immutive.status.last";
+  const visit = Date.now();
+  let saved = true;
+  function readVisit() {
+    try {
+      const n = Number(localStorage.getItem(key));
+      return Number.isSafeInteger(n) && n > 0 && n <= Date.now() ? n : 0;
+    } catch {
+      saved = false;
+      return 0;
+    }
+  }
+  // A refresh, including a manual one, never moves the comparison point of this page.
+  const previous = readVisit();
+  let recorded = false;
+  function remember() {
+    if (recorded || document.hidden) return;
+    try {
+      if (readVisit() < visit) localStorage.setItem(key, String(visit));
+      recorded = true;
+    } catch {
+      saved = false;
+    }
+  }
+
+  function el(name, text, cls) {
+    const node = document.createElement(name);
+    if (text != null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  }
+  const note = (text, warn = false) => el("p", text, warn ? "note problem" : "note");
+  function link(path, label, cls) {
+    const a = el("a", label, cls);
+    a.href = web + path;
+    return a;
+  }
+  function entry(path, title, badge, tone, detail) {
+    const a = link(path, null, "entry");
+    const copy = el("span", title, "copy");
+    if (detail) copy.append(el("span", detail, "stamp"));
+    a.append(el("span", badge, "tag " + tone), copy);
+    return a;
+  }
+  function rows(target, items, count = 5) {
+    const box = byId(target);
+    const expanded = box.querySelector("details")?.open;
+    const first = items.slice(0, count);
+    if (items.length > count) {
+      const more = el("details");
+      more.open = !!expanded;
+      more.append(el("summary", "残り " + (items.length - count) + " 件"), ...items.slice(count));
+      first.push(more);
+    }
+    box.replaceChildren(...first);
+  }
+
+  // Keep each last good response independent. A failed request never means an empty list.
+  const sources = {};
+  const retry = {};
+  function search(terms, limit = 100) {
+    const q = ("repo:" + repo + " " + terms).trim();
+    return api + "/search/issues?" + new URLSearchParams({
+      q, sort: "updated", order: "desc", per_page: limit, advanced_search: "true"
+    });
+  }
+  function searchResult(data) {
+    if (!Number.isInteger(data.total_count) || !Array.isArray(data.items) ||
+        !data.items.every(i => Number.isSafeInteger(i.number) && typeof i.title === "string" &&
+          Array.isArray(i.labels) && Number.isFinite(Date.parse(i.updated_at)))) throw Error("items");
+    return data;
+  }
+  function source(name, url, interval, parse) {
+    const bucket = url.startsWith(api + "/search") ? "search" : url.startsWith(api) ? "core" : "site";
+    sources[name] = {url, interval, parse, bucket, next: 0};
+  }
+  source("open", search("is:open"), 1, searchResult);
+  source("history", search("", 50), 1, searchResult);
+  for (const [id, status] of [["active", "In progress"], ["reviewing", "In review"], ["todo", "Todo"]]) {
+    source(id, search('is:issue is:open status:"' + status + '"'), 1, searchResult);
+  }
+  source("main", api + "/repos/" + repo + "/git/ref/heads/main", 3, data => {
+    if (!/^[0-9a-f]{40,64}$/.test(data.object?.sha)) throw Error("ref");
+    return data.object.sha;
+  });
+  source("actions", api + "/repos/" + repo + "/actions/runs?per_page=40", 3, data => {
+    if (!Array.isArray(data.workflow_runs) || !data.workflow_runs.every(run =>
+      Number.isSafeInteger(run.id) && typeof run.head_sha === "string" &&
+      Number.isFinite(Date.parse(run.updated_at)))) throw Error("runs");
+    return data.workflow_runs;
+  });
+  for (const product of products) {
+    source(product, "../../" + product + "/versions.json", 10, data => {
+      if (data.latest === null) return "安定版なし";
+      if (typeof data.latest !== "string" || !data.latest) throw Error("version");
+      return data.latest;
+    });
+  }
+
+  async function load(s) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      if (retry[s.bucket] > Date.now()) throw Error("paused");
+      const result = await fetch(s.url, {credentials: "omit", referrerPolicy: "no-referrer",
+        cache: "no-store", signal: controller.signal});
+      if (result.status === 429 || result.status === 403 ||
+          result.headers.get("x-ratelimit-remaining") === "0") {
+        const wait = Number(result.headers.get("retry-after"));
+        const reset = Number(result.headers.get("x-ratelimit-reset"));
+        retry[s.bucket] = Math.max(Date.now() + Math.max(wait || 0, 60) * 1000, (reset || 0) * 1000);
+      }
+      if (!result.ok) throw Error("http");
+      s.value = s.parse(await result.json());
+      s.at = Date.now();
+      s.failed = false;
+    } catch {
+      s.failed = true;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  const limited = s => s.value && (s.value.incomplete_results || s.value.total_count > s.value.items.length);
+  const items = s => s.value?.items || [];
+  const label = (item, name) => item.labels.some(l => l.name === name);
+  const level = item => item.labels.find(l => /^priority-[SABC]$/.test(l.name))?.name.slice(-1);
+  function itemLink(item, badge, tone = "") {
+    const pr = item.pull_request;
+    const kind = pr?.merged_at ? "統合" : item.state === "closed" ? "終了" : pr ? "PR" : "Issue";
+    const path = (pr ? "/pull/" : "/issues/") + item.number;
+    return entry(path, item.title, badge || kind, badge ? tone : pr?.merged_at ? "good" : "dim",
+      "#" + item.number + "　" + time(item.updated_at) + " 更新");
+  }
+  function metric(id, data, value, urgent = false) {
+    const field = byId(id);
+    field.textContent = !data.value || data.failed ? "—" : value + (limited(data) ? "+" : "");
+    field.classList.toggle("urgent", urgent && value > 0);
+  }
+
+  function work() {
+    const {open, active, reviewing, todo} = sources;
+    const all = items(open);
+    const issues = all.filter(i => !i.pull_request);
+    const prs = all.filter(i => i.pull_request);
+    const decisions = issues.filter(i => label(i, "decision"));
+    const external = issues.filter(i => label(i, "blocked"));
+    metric("decide", open, decisions.length, true);
+    metric("blocked", open, external.length);
+    metric("pulls", open, prs.length);
+    metric("started", active, items(active).length);
+    metric("review", reviewing, items(reviewing).length);
+    const alerts = [];
+    for (const [name, text, tone] of [["incident","重大障害","bad"], ["decision","判断待ち","wait"],
+                                     ["blocked","外部待ち","dim"]]) {
+      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone));
+    }
+    if (open.failed) alerts.unshift(note("判断・待ち状況を取得できません。" +
+      (open.at ? time(open.at) + " 時点の記録です。" : ""), true));
+    rows("attention", alerts);
+    const tasks = [];
+    const lane = (data, name, list) => {
+      if (data.failed) tasks.push(note(name + "を取得できません。" + (data.at ? time(data.at) + " 時点" : ""), true));
+      tasks.push(...list);
+    };
+    lane(open, "PR", prs.map(i => itemLink(i, i.draft ? "下書き" : "PR")));
+    lane(active, "作業中", items(active).map(i => itemLink(i, "作業中")));
+    lane(reviewing, "レビュー中", items(reviewing).map(i => itemLink(i, "レビュー")));
+    const ready = items(todo).filter(i => level(i) && !["blocked","decision","incident"].some(l => label(i,l)))
+      .sort((a,b) => "SABC".indexOf(level(a)) - "SABC".indexOf(level(b)));
+    lane(todo, "着手候補", ready.map(i => itemLink(i, "候補 " + level(i), "dim")));
+    if (!tasks.length) tasks.push(note("取得範囲に作業中の項目・着手候補はありません。"));
+    rows("tasks", tasks);
+    const versions = byId("versions");
+    versions.replaceChildren();
+    for (const name of products) {
+      const product = sources[name];
+      const area = "area-" + name;
+      const count = issues.filter(i => label(i, area)).length;
+      const row = el("div", null, "line");
+      row.append(link("/issues?q=is%3Aopen+is%3Aissue+label%3A" + area, name),
+        el("span", product.value ?? "未確認"),
+        note((open.failed ? "件数未確認" : "未完了 " + count + (limited(open) ? "件以上" : "件")) +
+          (product.failed ? " · 版の取得に失敗" : ""), product.failed));
+      versions.append(row);
+    }
+  }
+
+  let kind = "all";
+  function timeline() {
+    const {history} = sources;
+    const recent = items(history);
+    const visible = recent.filter(i => kind === "all" || (kind === "merged" ? i.pull_request?.merged_at : !i.pull_request));
+    const events = visible.map(i => itemLink(i));
+    if (!events.length) events.push(note(history.failed ? "履歴を取得できません。" : "該当する履歴はありません。"));
+    rows("events", events, 8);
+    byId("extent").textContent = history.value ?
+      time(history.at) + " 時点 · 最近の " + recent.length + " 件を更新順に表示" : "未取得";
+    const changed = recent.filter(i => Date.parse(i.updated_at) >= previous);
+    const truncated = previous > 0 && limited(history) && (!recent.length || changed.length === recent.length);
+    const incomplete = history.failed || history.value?.incomplete_results;
+    const delta = [];
+    if (!incomplete) remember();
+    if (incomplete || truncated) {
+      delta.push(note(incomplete ? "差分を確認できません。前回の基準を維持します。" :
+        "変更が多いため直近50件を表示します。これより前の更新は GitHub で確認できます。", true),
+        link("/issues?q=sort%3Aupdated-desc", "GitHub で履歴を確認 ↗", "button"));
+    }
+    if (!saved) delta.push(note("このブラウザーでは閲覧時刻を保存できません。", true));
+    byId("baseline").textContent = previous ? time(previous) + " 以降 · " + (incomplete ? "取得分 " : "") +
+      changed.length + " 件" + (truncated ? "以上" : "") : "初回の閲覧です。次回から変更を比較します。";
+    if (previous) {
+      delta.push(...changed.map(i => itemLink(i)));
+      if (!delta.length) delta.push(note("新しい変更はありません。"));
+    }
+    rows("difference", delta, 3);
+    const decisions = recent.filter(i => /^(?:#{1,6}\s+|\*\*)(?:採否|設計判断|採用理由|決定事項)/m.test(i.body || ""));
+    const selected = decisions.slice(0, 3).map(i => itemLink(i, i.pull_request ? "PR" : "Issue"));
+    if (selected.length) selected.unshift(el("h3", "最近の採否・判断へのリンク"));
+    byId("recent-decisions").replaceChildren(...selected);
+  }
+  function ci() {
+    const {main, actions} = sources;
+    const commit = main.value;
+    const deployed = document.body.dataset.revision;
+    const runList = actions.value || [];
+    const result = [];
+    const revision = (name, sha) => sha ? link("/commit/" + sha, name + " " + sha.slice(0,8)) :
+      el("span", name + " 未確認");
+    const line = el("div", null, "line");
+    line.append(revision("main", commit), revision("この画面", deployed));
+    result.push(line);
+    if (main.failed || actions.failed) {
+      result.push(note("最新の CI または main を取得できません。現在の状態は未確認です。", true));
+    } else if (commit !== deployed) {
+      result.push(note("この画面の生成元と main が異なります。配信対象外の変更もあります。"));
+    }
+    if (actions.at) result.push(note("Actions " + time(actions.at) + " 時点 · 直近 " + runList.length + " 実行から表示"));
+    const latest = new Map();
+    const newestPush = runList.find(r => r.event === "push" && r.head_branch === "main");
+    for (const run of runList) {
+      if (run.event === "push" && run.head_branch === "main" && run.head_sha === commit) {
+        if (!latest.has(run.name)) latest.set(run.name, run);
+      }
+    }
+    const descriptions = {success:"成功", failure:"失敗", cancelled:"取消", skipped:"省略",
+      in_progress:"実行中", queued:"待機", pending:"保留", waiting:"待機", timed_out:"時間超過",
+      action_required:"要対応", startup_failure:"起動失敗", neutral:"中立", stale:"失効"};
+    function runRow(run) {
+      const state = run.conclusion || run.status;
+      const tone = state === "success" ? "good" : ["failure","timed_out","startup_failure"].includes(state) ?
+        "bad" : ["skipped","cancelled","neutral"].includes(state) ? "dim" : "wait";
+      return entry("/actions/runs/" + run.id, run.name, descriptions[state] || "未確認",
+        tone, run.head_branch + " · " + run.head_sha.slice(0,8) + " · " + time(run.updated_at));
+    }
+    if (!actions.failed && !main.failed && newestPush?.head_sha === commit && latest.size) {
+      result.push(...Array.from(latest.values(), runRow));
+    }
+    else result.push(note("main 先端の push 検査は未確認です。"));
+    const pending = runList.filter(run => run.status !== "completed" && ![...latest.values()].includes(run));
+    if (pending.length && !actions.failed && !main.failed) {
+      result.push(el("h3", "そのほかの進行中の検査"), ...pending.slice(0,5).map(runRow));
+    }
+    const failures = runList.filter(r => r.event === "pull_request" &&
+      ["failure", "timed_out", "startup_failure"].includes(r.conclusion));
+    if (!actions.failed && failures.length) {
+      const detail = el("details");
+      detail.append(el("summary", "PR の失敗履歴（解消済みを含む）"), ...failures.slice(0, 5).map(runRow));
+      result.push(detail);
+    }
+    byId("runs").replaceChildren(...result);
+  }
+  function draw() {
+    const focus = document.activeElement;
+    const restore = focus?.matches("main a") && [focus.closest("section")?.id, focus.href];
+    work();
+    timeline();
+    ci();
+    if (restore && !focus.isConnected && restore[0]) {
+      const replacement = Array.from(byId(restore[0]).querySelectorAll("a")).find(a => a.href === restore[1]);
+      replacement?.focus({preventScroll: true});
+    }
+    const errors = [];
+    const {open, active, reviewing, todo, history} = sources;
+    if ([open, active, reviewing, todo].some(s => s.failed || limited(s))) {
+      errors.push("作業一覧は一部または未確認です。＋は取得分の下限です。");
+    }
+    if (history.failed || history.value?.incomplete_results) errors.push("最新の履歴は未確認です。");
+    const until = Math.max(0, ...Object.values(retry));
+    if (until > Date.now()) errors.push("API の利用制限のため " + time(until) + " 以降に再試行します。");
+    byId("notice").textContent = errors.join(" ");
+    const failed = Object.values(sources).some(s => s.failed);
+    const fresh = byId("fresh");
+    fresh.textContent = (failed || errors.length ? "一部未確認" : "最終確認") + "　" + time(Date.now()) + " JST";
+    fresh.style.color = failed || errors.length ? "var(--warning)" : "var(--success)";
+  }
+  let busy = false;
+  let timer;
+  async function update(force = false) {
+    if (busy || document.hidden) return;
+    clearTimeout(timer);
+    busy = true;
+    const refresh = byId("refresh");
+    refresh.disabled = true;
+    const queue = Object.values(sources).filter(s => force || Date.now() >= s.next);
+    try {
+      if (queue.length) {
+        byId("fresh").textContent = "GitHub を確認中";
+        // The site files don't consume GitHub REST API quota.
+        const versions = Promise.all(queue.filter(s => s.bucket === "site").map(load));
+        for (const s of queue.filter(s => s.bucket !== "site")) await load(s);
+        await versions;
+        const finished = Date.now();
+        for (const s of queue) s.next = finished + s.interval * minute;
+        draw();
+      }
+    } finally {
+      busy = false;
+      refresh.disabled = false;
+      const next = Math.min(...Object.values(sources).map(s => Math.max(s.next, retry[s.bucket] || 0)));
+      if (!document.hidden) timer = setTimeout(update, Math.max(1000, next - Date.now()));
+    }
+  }
+  document.querySelectorAll("[data-kind]").forEach(button => {
+    button.addEventListener("click", () => {
+      kind = button.dataset.kind;
+      document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+      if (sources.history.value) timeline();
+    });
+  });
+  byId("refresh").addEventListener("click", () => update(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearTimeout(timer);
+    else update();
+  });
+  update();
+})();

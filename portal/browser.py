@@ -14,6 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 from assemble import Links, PRODUCTS, entry_routes, read, verify
 from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage as channel
 from live import PROJECT_URL
+from status_browser import check_status
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -600,6 +601,8 @@ def run(root, screens, published=False, candidates=False):
                 print(f"Verified both languages at {width}px")
                 if width == 1280 and not candidates:
                     check_aliases(page, base, root)
+                if not candidates and (root / "status/ja/index.html").is_file():
+                    check_status(page, base, screens, PRODUCTS)
                 if errors:
                     raise AssertionError(errors)
                 page.close()
