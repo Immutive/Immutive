@@ -85,7 +85,7 @@ internal sealed record RowSearch(IntegerSource Parent, int MaxRows, int MaxUnits
             if (collect.Statements.Count != 5 || !Matches(collect.Statements[2], $$"""
                     if (slots is < 1 or > {{cap}})
                     {
-                        (issues ??= []).Add(new("Slots", [Slots(key)], slots));
+                        (issues ??= []).Add(new("Slots", Slots(key), slots));
                         sum = null;
                         return;
                     }

@@ -41,6 +41,27 @@ internal static class NestedRows
         var items = parents.ByKey(1).Branches.ByKey(2).Aisles.ByKey(3).Shelves.ByKey(4).Items;
         var sibling = parents.ByKey(7).Branches.ByKey(2).Aisles.ByKey(3).Shelves.ByKey(4).Items;
         var count = items.ByKey(5).Count;
+        var table = StructurePath.Root.AppendMember("Regions").AppendKey(1)
+            .AppendMember("Branches").AppendKey(2).AppendMember("Aisles").AppendKey(3)
+            .AppendMember("Shelves").AppendKey(4).AppendMember("Items");
+        var limit = StructurePath.Root.AppendMember("Capacity");
+        int[] keys = [6, 5];
+        var targets = EditTargets.Rows(table, keys, "Count", limit);
+        keys[0] = 5;
+        Require(targets.Count == 3 && targets.SequenceEqual([limit, table.AppendKey(6).AppendMember("Count"),
+            table.AppendKey(5).AppendMember("Count")]), "Snapshot keys and preserve the declared order");
+        var first = items.ByKey(6).Count.Problem("total").Target;
+        void VerifyTargets()
+        {
+            var errors = targets.Problems(edit.Fields, "Capacity", "total", warning: true);
+            Require(errors.Count == 3 && errors.All(e => e.Code == "Capacity" && e.Warning && e.Message == "total") &&
+                errors.Select(e => e.Target).SequenceEqual([edit.Fields.Capacity.Problem("").Target, first,
+                    count.Problem("").Target]) && errors.All(e => e.Target != sibling.ByKey(5).Count.Problem("").Target),
+                "Same child keys in a different parent cannot receive this aggregate");
+            Require(EditTargets.At(targets[2]).Problems(edit.Fields, "Single", "item").Single().Target == errors[2].Target,
+                "Same cell through its full path");
+        }
+        VerifyTargets();
         reads = 0;
         Require(count.Value == 10 && reads <= 5, $"Five row guards read {reads} source counts");
         Console.WriteLine($"Five nested rows: {reads} source counts for one attached scalar read");
@@ -57,6 +78,7 @@ internal static class NestedRows
         Invalid();
         edit.Batch(_ => { parents.Move(1, 1); items.Move(5, 1); });
         Invalid();
+        VerifyTargets();
         Require(!await edit.CommitAsync((_, _) => throw new Exception("Invalid candidate saved")),
             "Deep validation blocks commit");
 

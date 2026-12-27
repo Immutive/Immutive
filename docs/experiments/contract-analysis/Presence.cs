@@ -41,6 +41,7 @@ internal static class Presence
             using System.Text.Json;
             using Immutive.Invariants;
             using Immutive.StructuralView;
+            using Immutive.StructuralView.Editing;
             using Immutive.ValueCollections;
             {{Impact.Resource("Catalog.cs")}}
             [GenerateInvariantFactory]
@@ -54,7 +55,7 @@ internal static class Presence
             """;
         return IntegerSource.CompileReplay<T>(code, "BusinessDataManagement.Replay",
             ["System.Collections.Immutable.dll", "System.Linq.dll", "System.Text.Json.dll", "System.Memory.dll",
-             "Immutive.StructuralView.dll", "Immutive.ValueCollections.dll"], inspect);
+             "Immutive.StructuralView.dll", "Immutive.StructuralView.Editing.dll", "Immutive.ValueCollections.dll"], inspect);
     }
 
     internal static Add Order(string ledger, Action<Compilation>? inspect = null) =>

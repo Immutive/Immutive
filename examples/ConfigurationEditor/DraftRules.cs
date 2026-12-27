@@ -21,19 +21,8 @@ internal static class DraftRules
             // Above 64 both the absolute range and the capacity rule can fail.
             // Preserve both in the result but show the actionable absolute limit once.
             if (issue.Code == "Total" && issue.Value > 64) continue;
-            string message = Describe(issue, ja);
-            foreach (var path in issue.Paths)
-            {
-                var problem = path.LastSegment?.MemberId switch
-                {
-                    nameof(Limits.Minimum) => pool.Minimum.Problem(message),
-                    nameof(Limits.Capacity) => pool.Capacity.Problem(message),
-                    nameof(QueueRule.Slots) when path[1].Key is int key => rows.ByKey(key).Slots.Problem(message),
-                    nameof(QueueRule.Name) when path[1].Key is int key => rows.ByKey(key).Name.Problem(message),
-                    _ => new EditProblem("", message)
-                };
-                yield return problem with { Code = issue.Code };
-            }
+            foreach (var problem in issue.Paths.Problems(fields, issue.Code, Describe(issue, ja)))
+                yield return problem;
         }
     }
 

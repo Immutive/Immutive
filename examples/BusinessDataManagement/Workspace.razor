@@ -357,12 +357,8 @@
             var message = issue.Product == null ? L("Unknown SKU.", "該当する SKU がありません。") :
                 L($"SKU {issue.Sku} has {issue.Available} available for this order. Requested {issue.Requested}.",
                     $"SKU {issue.Sku} で使える在庫は {issue.Available} 個です。注文は合計 {issue.Requested} 個です。");
-            foreach (var path in issue.Paths)
-            {
-                var row = rows.ByKey((int)path[1].Key!);
-                var target = issue.Product == null ? row.Product : row.Quantity;
-                yield return target.Problem(message) with { Code = issue.Code };
-            }
+            foreach (var problem in issue.Paths.Problems(f, issue.Code, message))
+                yield return problem;
         }
     }
 

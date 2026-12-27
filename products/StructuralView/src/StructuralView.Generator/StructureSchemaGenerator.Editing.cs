@@ -113,7 +113,7 @@ public sealed partial class StructureSchemaGenerator
                     Reject(m.Symbol, "Reserved editing name");
                     return;
                 }
-                visit.Append($"if (scope.Describe({j}, {id}) is {{ }} m{j}) visitor.");
+                visit.Append($"if (scope.Describe(visitor, {j}, {id}) is {{ }} m{j}) visitor.");
                 if (!parameters.Contains(m) || SymbolEqualityComparer.Default.Equals(m.Symbol, node.Key))
                 {
                     if (!parameters.Contains(m) && !factory && !m.Symbol.DeclaringSyntaxReferences.Any(r =>
