@@ -8,6 +8,14 @@
 | 何が残っているか | [Issues](https://github.com/Immutive/Immutive/issues)、対象 Issue の子・依存関係、関連 PR を確認する。採否の根拠は設計文書と検証記録からたどる。 |
 | 何が保証されているか | 対象版の利用例・契約・実装・検査から実際の CI ジョブと配布物に戻る。開発スキルの更新だけで製品契約・必須検査・公開権限は変わらない。 |
 
+## 自律開発を依頼する
+
+- 「自律開発を進めて」なら、[委譲範囲](../policy/development.md#自律開発の委譲範囲)内で検証・レビュー・マージ後も次の作業へ進む。
+- 「StructuralView を優先して自律開発を進めて」なら、同製品を優先し、独立した他製品の作業も選べる。
+- 「#11 だけ自律開発を進めて」なら、対象外に広げずに終了する。
+
+候補が空なら [再選定の手順](../.agents/skills/immutive-development/SKILL.md#着手候補がないとき) に従う。
+
 ## 作業を選ぶ
 
 [Issue](https://github.com/Immutive/Immutive/issues) は要求・現在地・作業一覧の正本、PR は変更と検証、Actions は実行結果を担う。Projects の権限や登録状態にかかわらず Issues の検索で作業を選ぶ。

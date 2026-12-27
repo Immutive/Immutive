@@ -2,6 +2,10 @@
 
 [Immutive 共通開発方針](policy/development.md) を適用する。4製品の開発先は Immutive/Immutive。指名された Issue を優先し、自律選定時は [AI Ready の検索手順](docs/development.md#作業を選ぶ) から始める。対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue に残す。
 
+## 自律開発
+
+本人から「自律開発を進めて」などの実行依頼を受けたら、[委譲範囲](policy/development.md#自律開発の委譲範囲)を確認し、[共通スキルの連続実行手順](.agents/skills/immutive-development/SKILL.md#承認済みの作業を連続して進める)を適用する。優先指定は順序を変え、「この Issue だけ」「調査まで」などの限定は範囲を狭める。相談、引用、手順の編集だけでは開始しない。
+
 ## 分担
 
 - [共通開発手順](.agents/skills/immutive-development/SKILL.md)、方針、[品質報告の共通実装](assurance/v1/README.md)、製品への振り分けと統合試験をルートに置く。仕様、製品固有の検査と品質判定は各製品で管理する。
